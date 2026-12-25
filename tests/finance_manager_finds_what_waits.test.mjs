@@ -58,3 +58,16 @@ test("the list of refunds says for whom and by whom, as every other list of requ
  const sql=java.slice(java.indexOf("public List<Map<String,Object>> refunds("),java.indexOf("private Map<String,Object> lockRefund"));
  assert.match(sql,/AS \\"requestedByMe\\"/);assert.match(sql,/AS \\"patientRef\\"/);assert.match(sql,/a\.actor\(\),a\.cell\(\),a\.facility\(\),status,status/);
 });
+test("invoices: from the 51st invoice on, drafts, unpaid and disputed ones are still counted and found",()=>{
+ const a=cx("Accounts.tsx");
+ for(const x of ['usePaged("invoices",{status:"DRAFT"},[tick],200)','usePaged("invoices",{status:"ISSUED"},[tick],200)','useGet<R[]>("disputes",undefined,[tick])','String(openIds.length)'])assert.ok(a.includes(x),x);
+ assert.doesNotMatch(a,/v:list\.more\.has\?"—"/);
+});
+test("approvals: what waits stands first",()=>assert.match(cx("Approvals.tsx"),/rows\.sort\(\(x,y\)=>Number\(str\(y\.status\)==="REQUESTED"\)-Number\(str\(x\.status\)==="REQUESTED"\)\)/));
+test("a charge step pressed before the account is read reads the version first, instead of being refused",()=>{
+ const a=cx("Accounts.tsx");assert.match(a,/const v=async\(\)=>\{if\(ch\.version!=null\)return numv\(ch\.version\);/);
+ assert.equal((a.match(/expectedVersion:await v\(\)/g)??[]).length,3);
+});
+test("credit or exemption: the opened account is filled in, and an account found by the search can be chosen",()=>{
+ const a=cx("Accounts.tsx");assert.ok(a.includes("<FolioExtras accounts={seen} chosen={sel}"));assert.ok(a.includes("options:acctOpts,def:openAcct}"));
+});

@@ -111,3 +111,6 @@ test("without the right to manage the hospital settings the profile is read, not
  const p=read(FC+"ProfileSection.tsx");
  assert.match(p,/useMayRead\("hospitalSettings"\)/);assert.match(p,/<fieldset className=\{styles\.plainSet\} disabled=\{!mayChange\}>/);assert.match(p,/\{mayChange&&<FormActions/);
 });
+test("the time zone is shown from the hospital profile when the job may not read the appointments settings",()=>{
+ assert.match(read(UI+"shared-settings.ts"),/zone\.value\?\?profile\.timeZone/);
+});

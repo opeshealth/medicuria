@@ -68,18 +68,25 @@ public final class MedicationRelease extends MedicationSupport {
   * id stands for that one refusal, so sending it again never makes a second message. When the doctor has written a newer version since, nobody is told:
   * the pharmacy judges that one by itself. The caller is a service and has no patient list, so the patient scope of a person does not apply here.
   */
- public Map<String,Object> pharmacyRefused(TrustedAccessContext a,UUID command,UUID order,int version,String reason){
+ public Map<String,Object> pharmacyRefused(TrustedAccessContext a,UUID command,UUID order,int version,String reason){return pharmacyNotice(a,command,order,version,reason,false);}
+ /** The pharmacist recorded "Not supplied": the prescriber gets one message with the medicine and the reason, under the same rules. A hospital may add its own reasons. */
+ public Map<String,Object> notSupplied(TrustedAccessContext a,UUID command,UUID order,int version,String reason){return pharmacyNotice(a,command,order,version,reason,true);}
+ private Map<String,Object> pharmacyNotice(TrustedAccessContext a,UUID command,UUID order,int version,String reason,boolean notSupplied){
   String op="medication.order.pharmacy_refused",auth=gate.authorizationRef();Objects.requireNonNull(command);
   try{
    need(a,REFUSAL_FEED);
-   if(version<1||!reason.matches("[A-Z][A-Z0-9_]{1,63}"))throw new SafetyRefused("invalid_request");
-   String hash=MedicationModel.fingerprint(order,version,reason);
+   if(version<1||!reason.matches(notSupplied?"[A-Z0-9_.-]{1,40}":"[A-Z][A-Z0-9_]{1,63}"))throw new SafetyRefused("invalid_request");
+   String hash=notSupplied?MedicationModel.fingerprint(order,version,reason,"NOT_SUPPLIED"):MedicationModel.fingerprint(order,version,reason);
    return tx(c->{
     var prior=replay(c,a,command,op,hash);if(prior.isPresent())return prior.get();
     OrderHead h=SafetySql.one(c,HEAD,MedicationSupport::head,a.tenantId(),order).orElseThrow(()->new SafetyRefused("not_found"));
     if(version>h.version())throw new SafetyRefused("not_found");
     boolean told=version==h.version();
-    if(told)event(c,a,PharmacyQuestionRelay.AGGREGATE,command,1,PharmacyQuestionRelay.REFUSED,command,map("orderId",order.toString(),"recipientId",h.prescriberId().toString(),"reason",reason));
+    if(told){
+     Map<String,Object> news=map("orderId",order.toString(),"recipientId",h.prescriberId().toString(),"reason",reason);
+     if(notSupplied)news.put("notSupplied",SafetySql.one(c,"SELECT medication_display FROM medication_order_versions WHERE tenant_id=? AND order_id=? AND version=?",r->r.getString(1),a.tenantId(),order,version).orElseThrow(()->new SafetyRefused("not_found")));
+     event(c,a,PharmacyQuestionRelay.AGGREGATE,command,1,PharmacyQuestionRelay.REFUSED,command,news);
+    }
     return finish(c,a,command,op,hash,auth,h.patientId(),map("orderId",order.toString(),"orderVersion",version,"told",told));
    });
   }catch(SafetyRefused r){SafetyAudit.recordRefusal(connections,a,null,MedicationModel.MODULE,op,command,auth,r.code());throw r;}

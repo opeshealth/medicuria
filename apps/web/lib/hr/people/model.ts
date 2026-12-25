@@ -89,7 +89,7 @@ export const isWaitingAction=(a:Action)=>!a.danger&&!SKIP_WAITING.has(a.k);
 /** Records that are simply in use (a shift template, a verified paper, a key a person holds). They can still be ended from their own page,
  *  but nobody has to do anything now, so they are not work in "Waiting for me" and "Take next" never opens them. */
 const IN_USE:Record<string,readonly string[]>={"shift-templates":["ACTIVE"],documents:["VERIFIED"],permits:["VALID"],housing:["ALLOCATED"],secondments:["ACTIVE"],
- keys:["ISSUED"],assets:["ACKED"],"hr-rules":["APPROVED"],"id-cards":["REVOKED"]};
+ keys:["ISSUED"],assets:["ACKED"],"hr-rules":["APPROVED"],"id-cards":["REVOKED"],attendance:["APPROVED"],"salary-scales":["APPROVED"]};
 /** A record that waits for this person: it is not simply in use, and a step that moves it forward is theirs to take. */
 export const rowWaits=(c:Collection,r:{status:string;own?:boolean;may?:May},role:Role):boolean=>
  !IN_USE[c.key]?.includes(r.status)&&offersFor(c,r.status,role,role==="self"||!!r.own,r.may).some(isWaitingAction);

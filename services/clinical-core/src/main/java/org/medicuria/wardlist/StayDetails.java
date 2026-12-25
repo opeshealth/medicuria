@@ -68,6 +68,11 @@ public final class StayDetails {
   }
   res.put("revision",cur==null?0:cur.get("revision"));
   res.put("details",cur);
+  // What the doctor wrote when asking for the admission (V1163), so the ward need not type it again; null when nobody asked.
+  String requested=null;
+  try(PreparedStatement s=ps(c,"SELECT reason FROM admission_request_details WHERE tenant_id=? AND facility_id=? AND encounter_id=? AND patient_id=? ORDER BY revision DESC LIMIT 1",t,f,encounter,patient);
+      ResultSet r=s.executeQuery()){if(r.next())requested=r.getString(1);}
+  res.put("requestedReason",requested);
   try(PreparedStatement s=ps(c,"SELECT x.assigned_at,x.assigned_by,b.bed_code,x.released_at,x.released_by,x.release_reason FROM bed_assignments x JOIN ward_beds b ON b.tenant_id=x.tenant_id AND b.facility_id=x.facility_id AND b.bed_id=x.bed_id WHERE x.tenant_id=? AND x.facility_id=? AND x.encounter_id=? AND x.patient_id=? LIMIT 50",t,f,encounter,patient);
       ResultSet r=s.executeQuery()){
    while(r.next()){hist.add(event(iso(r,1),"BED_ASSIGNED",r.getString(2),r.getString(3)));if(r.getString(4)!=null)hist.add(event(iso(r,4),"BED_RELEASED",r.getString(5),r.getString(3)+" · "+r.getString(6)));}

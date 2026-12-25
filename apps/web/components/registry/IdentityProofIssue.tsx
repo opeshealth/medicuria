@@ -93,7 +93,7 @@ export function IdentityProofIssue({id,lang,purpose,initialPatient,onProof}:{id:
    {(kind==="DOCUMENT"||kind==="GUARDIAN")&&input("ref",t.ref)}
    {kind==="GUARDIAN"&&<label className={styles.field} htmlFor={id+"-relation"}>{t.relation}<select id={id+"-relation"} value={f.relation} onChange={set("relation")}><option value="">{t.choose}</option>{RELATIONS.map(r=><option key={r} value={r}>{t.relations[r]}</option>)}</select></label>}
   </div>
-  <div className={styles.actions}><button type="button" disabled={busy||!patient} onClick={()=>void get()}><ShieldCheck className={ps.icon} size={20} aria-hidden="true"/>{t.get}</button></div>
+  <div className={styles.actions}><button type="button" className="button-secondary" disabled={busy||!patient} onClick={()=>void get()}><ShieldCheck className={ps.icon} size={20} aria-hidden="true"/>{t.get}</button></div>
   <p role="status" aria-live="polite">{note}</p>
  </fieldset>;
 }

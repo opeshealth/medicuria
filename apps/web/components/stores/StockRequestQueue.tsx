@@ -20,7 +20,9 @@ import {NoUnit,ActionProblem,LoadProblem,useCommand,useDates,useStockText,type L
 import {OfficePriorityTag,OfficeStatusTag,OfficeTag} from "./OfficeTags";
 import {Chips,Empty,Head,SearchBox,Table,cx,drawnCss as css} from "../drawn-work/DrawnWork";
 import {DrawnDialog} from "../drawn-work/DrawnKit";
+import {useCapabilities} from "../ui/ActionButton";
 import {StockShell} from "../stock-office/StockShell";
+import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import {stepHref} from "../stock-office/open-step";
 import {StockPager,daysWaiting,daysWords,linesWords,stockClassName,useStockSwitch,useStockUnitNames} from "../stock-office/StockOfficeShared";
 import {MedicineRequests} from "./MedicineRequests";
@@ -75,7 +77,11 @@ export function StockRequestQueue({view}:{view:QueueView}){
  // Queues update: read again every 30 seconds while the page is visible.
  useEffect(()=>{const id=setInterval(()=>{if(document.visibilityState==="visible")load();},30000);return ()=>clearInterval(id);},[load]);
 
- const read=rows.state==="ok"?rows.value:[];
+ // The service sends no names: who asked comes from the staff directory, for the list and for its search.
+ const staff=useStaffDirectory();
+ // Approving belongs to the stores supervisor: the row of anybody else opens the record, which says whom it waits for.
+ const mayApprove=useCapabilities("operations",office?["m22:approve"]:[]).can("m22:approve")!==false;
+ const read=useMemo(()=>rows.state==="ok"?rows.value.map(r=>({...r,requestedByName:r.requestedByName??staff.entries.find(e=>e.userRef===r.requestedBy||e.id===r.requestedBy)?.displayName??null})):[],[rows,staff.entries]);
  const base=useMemo(()=>view==="picking"?read.filter(r=>r.status==="APPROVED"||r.status==="PICKED"||r.status==="PART_ISSUED"||owed(r)):view==="deliveries"?read.filter(r=>r.status==="ISSUED"||r.status==="PART_ISSUED"):read,[read,view]);
  const units=useMemo(()=>[...new Set(base.map(r=>r.unitCode))].sort(),[base]);
  const cats=useMemo(()=>[...new Set(base.flatMap(r=>r.stockClasses??[]))].sort(),[base]);
@@ -90,7 +96,7 @@ export function StockRequestQueue({view}:{view:QueueView}){
  // A row button that names a step opens the form of that step; "Open" and the request number show the record.
  // The drawn icon of each row button: check, basket, truck, double check, arrow.
  const next=(r:StockRequestSummary):[string,boolean,LucideIcon]=>!office?(view==="deliveries"?[w.confirm,true,CheckCheck]:[t.open,false,ArrowRight])
-  :r.status==="SUBMITTED"?[w.approve,true,Check]:r.status==="APPROVED"||r.status==="PART_ISSUED"&&view==="picking"?[w.pick,true,ShoppingBasket]:r.status==="PICKED"?[w.issue,true,Truck]:[t.open,false,ArrowRight];
+  :r.status==="SUBMITTED"?(mayApprove?[w.approve,true,Check]:[t.open,false,ArrowRight]):r.status==="APPROVED"||r.status==="PART_ISSUED"&&view==="picking"?[w.pick,true,ShoppingBasket]:r.status==="PICKED"?[w.issue,true,Truck]:[t.open,false,ArrowRight];
  const waited=(r:StockRequestSummary)=>{const n=daysWaiting(r.submittedAt??r.createdAt);return n===null?"—":daysWords(n,lang);};
  /** The rest of a received part delivery becomes a new approved request; the page then opens it so it can be picked. */
  const backOrder=(r:StockRequestSummary)=>void run("back-"+r.requestNo,commandId=>createBackOrder(r.requestNo,{expectedVersion:r.version,commandId}))

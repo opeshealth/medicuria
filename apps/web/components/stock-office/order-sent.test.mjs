@@ -59,3 +59,8 @@ test("the condition agrees with what is accepted, and codes have no spaces, as t
  assert.deepEqual(receiptMissing({...v,condition:"REJECTED"},true),["condition"]);assert.deepEqual(receiptMissing({...v,condition:"SHORT"},true),[]);
  assert.deepEqual(receiptMissing({...v,lot:"LOT 7",bin:"A 1"},true),["lot","bin"]);
 });
+test("a draft requisition is sent for approval with one press, by people who hold that right",()=>{
+ const b=read("./OrderSentButton.tsx");
+ assert.ok(b.includes('may.can("m21:submit")===false)return null'));assert.ok(b.includes('action:"SUBMIT",expectedVersion:now.version'));assert.ok(b.includes("{costCentre:pays}"),"the paying department goes with the step when the request names none");
+ for(const f of ["./StockDetailPages.tsx","./StockDrawnPages.tsx"])assert.match(read(f),/=== "DRAFT" && [^\n]*<SubmitRequisitionButton/);
+});

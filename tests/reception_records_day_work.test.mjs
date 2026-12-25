@@ -277,3 +277,12 @@ test("each part's proxy gives the merge check of one record and no more",()=>{
  for(const [f,route] of [["scheduling-core/src/main/java/org/medicuria/scheduling","/api/v1/scheduling/"],["operations-core/src/main/java/org/medicuria/operations/billing","/api/v1/operations/M19/billing/"],["insurance-core/src/main/java/org/medicuria/insurance","/api/v1/insurance/"],["pharmacy-core/src/main/java/org/medicuria/pharmacy","/api/v1/pharmacy/"]]){
   assert.ok(read("services/"+f+"/MergeCheckApi.java").includes('@GetMapping("'+route+'merge-check/{patientRef}")'),route);assert.ok(spec.includes("  "+route+"merge-check/{patientRef}:"),route);}
 });
+test("the desk asks for Health ID links only when the job holds the right",async()=>{
+ const {featureStatuses}=await import(pathToFileURL(path.join(root,web+"lib/app-shell/module-status.mjs")).href);
+ const of=programmes=>featureStatuses({programmes})["read.healthIds"];
+ assert.equal(of({ok:false,status:403}),"role");assert.equal(of({ok:true,permissions:["programmes:coverage:read"]}),"role");
+ assert.equal(of({ok:true,permissions:["programmes:identity:read"]}),"available");assert.equal(of(undefined),"check","not known: the service answers");
+ const src=read(web+"components/dashboards/office/ReceptionPages.tsx");
+ assert.equal((src.match(/health-id-links\?patientRef=/g)??[]).length,2);
+ assert.match(src,/may\?"\/api\/programmes\/proxy\/identity\/health-id-links/);assert.match(src,/if\(!idKey\|\|!mayHid\)return;/);
+});

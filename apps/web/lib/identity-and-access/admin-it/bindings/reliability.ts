@@ -41,6 +41,9 @@ export const HEALTH:Binding={
  map:r=>{const sig=(r.signals as Record<string,unknown>)||{};
   return row(s(r.id??r.serviceKey),stateOf(r.health),
    {svc:s(r.name),resp:s(sig.responseMs??sig.response_ms??""),back:s(sig.backlog??""),cap:s(sig.capacityPct??sig.capacity_pct??"")},{title:s(r.name)});},
+ /* An empty list would read as "all is well". */
+ none:["No service reports its health to this list yet, so an empty list does not mean that everything works. The state of the server and of the links between services is under Other forms.",
+  "Aucun service n’envoie encore son état à cette liste : une liste vide ne veut pas dire que tout fonctionne. L’état du serveur et des liens entre les services est sous Autres formulaires."],
  why:REL_WHY
 };
 const incStatus=new Map<string,string>();
@@ -70,6 +73,9 @@ export const INCIDENTS:Binding={
  why:REL_WHY
 };
 
+/** A small backup is told in kB: "0 MB" would look like an empty one. */
+const sizeWord=(n:number)=>n<1048576?Math.ceil(n/1024)+" kB":Math.round(n/1048576)+" MB";
+
 export const BACKUPS:Binding={
  /* Record a restore test: the service's artifact verification, with the drawn result as the restore-readiness evidence. */
  acts:{verify:{noReason:true,check:v=>{const x=s(v.res).trim();return x&&x.length<=500?null:"res";},
@@ -83,7 +89,7 @@ export const BACKUPS:Binding={
   for(const target of targets){const r=await reliability<unknown>("POST","backup-runs",{body:{target,keyRef}});if(!r.ok)return {ok:false,code:r.code};}
   return {ok:true,text:"done"};}},
  map:(r,ctx)=>row(s(r.id),r.status==="VERIFIED"||r.status==="SUCCEEDED"||r.status==="COMPLETED"?"DONE":stateOf(r.status),
-  {at:when(r.finishedAt,ctx.lang),what:[r.snapshotId?partWord(ctx.lang,r.snapshotId):"",word(ctx.lang,r.kind)].filter(Boolean).join(" · "),size:r.sizeBytes!=null?String(Math.round(Number(r.sizeBytes)/1048576))+" MB":"",
+  {at:when(r.finishedAt,ctx.lang),what:[r.snapshotId?partWord(ctx.lang,r.snapshotId):"",word(ctx.lang,r.kind)].filter(Boolean).join(" · "),size:r.sizeBytes!=null?sizeWord(Number(r.sizeBytes)):"",
    keys:r.keyRef?(ctx.lang==="fr"?"Oui":"Yes"):"",restore:""},{title:when(r.finishedAt,ctx.lang),at:s(r.finishedAt)}),
  why:REL_WHY
 };

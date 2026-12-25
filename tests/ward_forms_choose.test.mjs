@@ -47,3 +47,27 @@ test("the bed board shows care plans, checks and a printable handover sheet, not
  assert.doesNotMatch(board,/NotYet|printLater|not available yet|Unbilled WIP|" OOS"/);
  assert.match(board,/<WardCarePlans /);assert.match(board,/<ChecksLeft /);assert.match(board,/<PrintListButton l=\{lang\} title=\{\["Handover sheet"/);
 });
+
+test("a new ward is opened at once, so its beds are not added to the ward that was open before",()=>{
+ const panel=read("apps/web/components/beds/WardAdminPanel.tsx"),board=read("apps/web/components/beds/BedBoard.tsx");
+ assert.match(panel,/await onCreated\?\.\(r\.data\.wardId\)/);assert.match(board,/onCreated=\{chooseWard\}/);assert.match(panel,/t\.bedSection\+\(chosenName/);
+ assert.match(board,/mayNurse&&<WardCarePlans/);
+});
+
+test("maternity: the form a link asks for opens one time, and dates are written as dates",()=>{
+ const page=read("apps/web/components/wards-maternity/MaternityDrawn.tsx");
+ assert.match(page,/searchParams\.delete\("do"\);window\.history\.replaceState/);
+ assert.doesNotMatch(page,/dueDate\?\?notRecorded|,x\.nextVisitOn\]|showDate\([^)]*,lang\)/);
+});
+
+test("a ward form shows its fields when its lists are read, so nothing typed is lost",()=>{
+ assert.match(dialogs,/waiting=Boolean\(asksList\)&&!choices/);assert.match(dialogs,/fields=\{\(waiting\?\[\]:s\.fields\)\.map/);
+});
+
+test("a ward handover never shows a piece of an internal number as the writer's name",()=>{
+ assert.match(read("apps/web/components/wards-maternity/WardScreens.tsx"),/n===id\.slice\(0,8\)\?tw\(l,\["Name not known"/);
+});
+
+test("a stock request is made for a department of the stock office, not for a ward it does not know",()=>{
+ assert.match(dialogs,/options:UNITS\},\{name:"item"/);assert.match(dialogs,/unitCode:v\.unit,/);assert.doesNotMatch(dialogs,/You may not request stock for this ward/);
+});

@@ -3,6 +3,7 @@ package org.medicuria.operations.billing;
 import org.medicuria.operations.api.FacilityClock;
 import org.medicuria.operations.api.FacilitySettingValues;
 import org.medicuria.operations.api.FacilityBranding;
+import org.medicuria.operations.api.StaffNames;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.Instant;
@@ -99,7 +100,20 @@ public class BillingPrintService {
  /** Puts a template in force. Needs m19:config_approve, never its author. The one in force must be retired first. */
  public Map<String,Object> approveTemplate(Cmd c,UUID id){
   OperationWorkflow.Actor a=c.actor();a.require("m19:config_approve");
-  return core.command(c,BillingCore.fingerprint("print.template.approve","id",id),()->{
+  return core.command(c,BillingCore.fingerprint("print.template.approve","id",id),()->approveOne(c,id));
+ }
+ /** The second person puts all listed proposals in force in one step: every one of them, or none. Needs m19:config_approve, never an author. */
+ public Map<String,Object> approveTemplates(Cmd c,Map<String,Object> raw){
+  OperationWorkflow.Actor a=c.actor();a.require("m19:config_approve");
+  List<UUID> ids=Body.of(raw,"templateIds").uuids("templateIds",200);
+  return core.command(c,BillingCore.fingerprint("print.template.approve_all","ids",ids),()->{
+   for(UUID id:ids)approveOne(c,id);
+   return Map.of("approved",ids.size());
+  });
+ }
+ /** Inside the command's transaction: checks and approves one proposal. */
+ private Map<String,Object> approveOne(Cmd c,UUID id){
+   OperationWorkflow.Actor a=c.actor();
    Map<String,Object> t=template(a,id);
    if(!"DRAFT".equals(t.get("status")))throw BillingException.conflict("invalid_state");
    if(a.actor().equals(t.get("created_by")))throw BillingException.denied("maker_checker_violation");
@@ -110,6 +124,29 @@ public class BillingPrintService {
     a.actor(),a.cell(),a.facility(),id);
    core.event(c,"PRINT_TEMPLATE",id,"APPROVED","DRAFT","ACTIVE",null,Map.of());
    return Map.of("templateId",id.toString(),"status","ACTIVE");
+ }
+ /**
+  * Proposes the standard wording for every document and language that has no template in force or waiting. A new hospital starts with no template at
+  * all; one person presses this once and a second person approves them once. It proposes only: nobody's approval is written here. The hospital name
+  * is the one in the hospital profile, which the letterhead follows afterwards. Needs m19:config.
+  */
+ public Map<String,Object> prepareTemplates(Cmd c){
+  OperationWorkflow.Actor a=c.actor();a.require("m19:config");
+  return core.command(c,BillingCore.fingerprint("print.template.prepare"),()->{
+   String hospital=FacilityBranding.read(core.jdbc,a.cell(),a.facility()).name();
+   if(hospital==null||hospital.isBlank())throw BillingException.conflict("hospital_name_not_set");
+   Set<String> there=new HashSet<>(core.jdbc.queryForList("SELECT doc_code||' '||locale FROM medicuria_operations.m19_print_templates WHERE cell_id=? AND facility_id=? AND status IN('DRAFT','ACTIVE')",
+    String.class,a.cell(),a.facility()));
+   int made=0;
+   for(String code:new TreeSet<>(DOC_CODES))for(String locale:List.of("en","fr")){
+    if(there.contains(code+" "+locale))continue;
+    UUID id=UUID.randomUUID();
+    core.jdbc.update("INSERT INTO medicuria_operations.m19_print_templates(cell_id,facility_id,template_id,doc_code,locale,issuer_name,legal_notice_text,created_by) VALUES(?,?,?,?,?,?,?,?)",
+     a.cell(),a.facility(),id,code,locale,hospital.length()>240?hospital.substring(0,240):hospital,"fr".equals(locale)?"Document non fiscal":"Not a fiscal document",a.actor());
+    core.event(c,"PRINT_TEMPLATE",id,"CREATED",null,"DRAFT",null,Map.of("docCode",code,"locale",locale));
+    made++;
+   }
+   return Map.of("prepared",made);
   });
  }
  /** Takes a template out of force. Needs m19:config. Until another is approved, the documents that need it are refused. */
@@ -289,6 +326,12 @@ public class BillingPrintService {
    s.put("openingFloatMinor",sh.get("opening_float_minor"));s.put("expectedCashMinor",sh.get("expected_cash_minor"));s.put("countedCashMinor",sh.get("counted_cash_minor"));
    s.put("varianceMinor",sh.get("variance_minor"));s.put("varianceReason",sh.get("variance_reason"));
    s.put("paymentsByTender",pays);s.put("settledRefundCount",rf.get("n"));s.put("settledRefundMinor",rf.get("total_minor"));
+   // The other cash that passed through the drawer, the same records as CashDrawer.expected: without them the paper does not add up to the expected cash.
+   String own=" WHERE cell_id=? AND facility_id=? AND shift_id=?";
+   s.put("depositsMinor",core.jdbc.queryForObject("SELECT COALESCE(sum(amount_minor),0) FROM medicuria_operations.m19_folio_deposits"+own,Long.class,a.cell(),a.facility(),shiftId));
+   s.put("depositRefundsMinor",core.jdbc.queryForObject("SELECT COALESCE(sum(amount_minor),0) FROM medicuria_operations.m19_deposit_refunds"+own+" AND status='SETTLED'",Long.class,a.cell(),a.facility(),shiftId));
+   s.put("billsPaidMinor",core.jdbc.queryForObject("SELECT COALESCE(sum(net_minor+tax_minor),0) FROM medicuria_operations.m19_expenses"+own+" AND status='PAID'",Long.class,a.cell(),a.facility(),shiftId));
+   s.put("cashMovedMinor",core.jdbc.queryForObject("SELECT COALESCE(sum(amount_minor),0) FROM medicuria_operations.m19_treasury_transfers"+own,Long.class,a.cell(),a.facility(),shiftId));
    return store(c,a,"DOC-M19-03","SHIFT",shiftId,locale,t,s,null,null,dg,cur);
   });
  }
@@ -1218,13 +1261,37 @@ private PrintRender.Letterhead letterhead(OperationWorkflow.Actor a,Map<String,O
   try{return FacilitySettingValues.codes(core.jdbc,a.cell(),a.facility(),"M19",key);}
   catch(WorkflowViolation notInCatalogue){return drawn;}
  }
- /** The snapshot as it reads on paper: the patient's name with the hospital patient number, and every time in the hospital's own zone. The stored snapshot is unchanged. */
+ /** Snapshot fields that hold a person's sign-in identity, and those that hold a cashier shift. */
+ private static final Set<String> STAFF_FIELDS=Set.of("cashierRef","closedByRef","requestedByRef","decidedByRef","settledByRef","movedByRef","createdBy","approvedBy","paidBy","cashier_id"),
+  SHIFT_FIELDS=Set.of("shiftRef","shiftId","shift_id");
+ /** The names of the staff and the drawn shift number (SH-0011) in place of internal identifiers. What is not known stays as it was. */
+ @SuppressWarnings("unchecked") private void named(OperationWorkflow.Actor a,Map<String,Object> d,Map<UUID,String> shifts){
+  for(Map.Entry<String,Object> e:d.entrySet()){
+   if(e.getValue() instanceof List<?> rows){for(Object row:rows)if(row instanceof Map<?,?> m)named(a,(Map<String,Object>)m,shifts);continue;}
+   boolean staff=STAFF_FIELDS.contains(e.getKey());
+   if(!staff&&!SHIFT_FIELDS.contains(e.getKey()))continue;
+   UUID id=e.getValue()==null?null:uuidOrNull(String.valueOf(e.getValue()));
+   if(id==null)continue;
+   if(!staff&&shifts.isEmpty())shifts.putAll(shiftNumbers(a));
+   String shown=(staff?StaffNames.known():shifts).get(id);
+   if(shown!=null)e.setValue(shown);
+  }
+ }
+ /** The numbers the cashier screens show (CashierService.shifts): a shift's place in the hospital's own sequence. Read once for a paper that names a shift. */
+ private Map<UUID,String> shiftNumbers(OperationWorkflow.Actor a){
+  Map<UUID,String> out=new HashMap<>();
+  core.jdbc.query("SELECT shift_id,row_number() OVER(ORDER BY opened_at,shift_id)::text AS n FROM medicuria_operations.m19_shifts WHERE cell_id=? AND facility_id=?",
+   (org.springframework.jdbc.core.RowCallbackHandler)r->{String n=r.getString("n");out.put(r.getObject("shift_id",UUID.class),"SH-"+"0".repeat(Math.max(0,4-n.length()))+n);},a.cell(),a.facility());
+  return out;
+ }
+ /** The snapshot as it reads on paper: the patient's name with the hospital patient number, staff names, shift numbers, and every time in the hospital's own zone. The stored snapshot is unchanged. */
  private Map<String,Object> printed(OperationWorkflow.Actor a,Map<String,Object> snapshot,ZoneId zone){
   Map<String,Object> d=PrintRender.localTimes(snapshot,zone);
   if(d.get("patientRef")!=null){
    String ref=String.valueOf(d.get("patientRef")),name=patientName(a,ref);
    if(name!=null){String number=patientNumber(a,ref);d.put("patientRef",number==null?name:name+" · "+number);}
   }
+  named(a,d,new HashMap<>());
   return d;
  }
 
@@ -1269,6 +1336,7 @@ private PrintRender.Letterhead letterhead(OperationWorkflow.Actor a,Map<String,O
    put("payer","Insurer","Assureur");put("claim","Claim","Demande");put("validUntil","Valid until","Valide jusqu'au");put("limit","Limit","Plafond");put("book","Books balance","Solde des livres");put("statement","Statement balance","Solde du relevé");put("difference","Difference","Écart");put("fromAccount","From account","Compte source");put("toAccount","To account","Compte destination");put("journalId","Journal entry","Écriture comptable");put("tarifs","Tariffs","Tarifs");put("asOf","As at","Au");put("days","Days","Jours");
    put("noteCoin","Note / coin","Billet / pièce");put("totalCounted","Total counted","Total compté");put("amountDeposited","Amount deposited","Montant versé");put("credited","Credited","Avoirs");
    put("notFinal","INTERIM SUMMARY - NOT A FINAL INVOICE","RÉCAPITULATIF PROVISOIRE - CE N'EST PAS UNE FACTURE DÉFINITIVE");
+   put("depositsGivenBack","Deposits given back","Dépôts rendus");put("billsPaidCash","Bills paid in cash","Factures payées en espèces");put("cashMoved","Cash moved out of the drawer","Espèces sorties de la caisse");
    put("deposits","Deposits","Dépôts");put("applied","Applied","Imputé");put("depositsHeld","Deposits held","Dépôts détenus");put("unbilled","Not yet invoiced","Non encore facturé");
    put("billedDue","Due on issued invoices","Dû sur les factures émises");put("outstanding","Outstanding","Encours");put("netPayable","Net payable","Net à payer");
    put("note","Note","Note");put("clearance","Payment clearance","Statut de règlement");put("ward","Ward","Service");put("admittedAt","Admitted","Admis");put("releasedAt","Discharged","Sorti");
@@ -1568,7 +1636,11 @@ private PrintRender.Letterhead letterhead(OperationWorkflow.Actor a,Map<String,O
      kv(h,l,"variance",money(s.get("varianceMinor"),dg,cur));kv(h,l,"varianceReason",s.get("varianceReason"));h.append("</section>");
      h.append("<section><h2>").append(l.apply("payments")).append("</h2><table><thead><tr><th>").append(l.apply("tender")).append("</th><th>").append(l.apply("count")).append("</th><th>").append(l.apply("amount")).append("</th></tr></thead><tbody>");
      for(Map<String,Object> r:rows(s.get("paymentsByTender")))h.append("<tr><td>").append(esc(r.get("tender_code"))).append("</td><td>").append(esc(r.get("n"))).append("</td><td>").append(esc(money(r.get("total_minor"),dg,cur))).append("</td></tr>");
-     h.append("</tbody></table>");kv(h,l,"refunds",s.get("settledRefundCount")+" / "+money(s.get("settledRefundMinor"),dg,cur));h.append("</section>");
+     h.append("</tbody></table>");kv(h,l,"refunds",s.get("settledRefundCount")+" / "+money(s.get("settledRefundMinor"),dg,cur));
+     // Printed only when there was some; a copy stored before these figures were kept has none.
+     for(String[] m:new String[][]{{"deposits","depositsMinor"},{"depositsGivenBack","depositRefundsMinor"},{"billsPaidCash","billsPaidMinor"},{"cashMoved","cashMovedMinor"}})
+      if(s.get(m[1]) instanceof Number n&&n.longValue()!=0)kv(h,l,m[0],money(n,dg,cur));
+     h.append("</section>");
     }
     case "DOC-M19-04"->{
      kv(h,l,"account",s.get("accountId"));kv(h,l,"patient",s.get("patientRef"));kv(h,l,"encounter",s.get("encounterRef"));
@@ -1811,7 +1883,7 @@ private PrintRender.Letterhead letterhead(OperationWorkflow.Actor a,Map<String,O
   static Object shortRef(Object v){String t=String.valueOf(v);return UUID_RE.matcher(t).matches()?t.substring(0,8):v;}
   private static void kv(StringBuilder h,java.util.function.Function<String,String> l,String k,Object v){
    if(v==null||"".equals(v))return;   // a figure that does not apply (change on a mobile money payment) is left out, never printed blank
-   // Staff, till and journal are shown as a short reference, never the full internal identifier: no staff directory is reachable from this service.
+   // What still is an internal identifier here (the journal; a person or a shift whose name could not be read) is shown as a short reference, never in full.
    if(REF_KEYS.contains(k))v=shortRef(v);
    h.append("<p><span>").append(l.apply(k)).append("</span>: <span>").append(esc(v)).append("</span></p>");
   }

@@ -34,6 +34,8 @@ test("the HR manager's waiting list also asks for the lists the hospital may giv
 });
 test("a record that is simply in use does not wait for anybody, and a new one does",()=>{
  const waits=(list,status,role="officer")=>rowWaits(col(list),{status},role);
+ // An approved line of the time book or of the salary scale is finished: nobody has to open it.
+ assert.equal(waits("attendance","APPROVED","self"),false);assert.equal(waits("salary-scales","APPROVED","director"),false);
  for(const [list,status] of [["shift-templates","ACTIVE"],["documents","VERIFIED"],["permits","VALID"],["keys","ISSUED"],["hr-rules","APPROVED"]]){
   assert.ok(!waits(list,status),`${list} ${status}`);
   assert.ok(keys(list,status,"officer").length>0,`${list}: the step stays on the record`);

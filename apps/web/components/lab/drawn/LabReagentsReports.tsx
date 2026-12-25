@@ -259,6 +259,11 @@ export function Reports({t}:{t:LabPageText}){
  useEffect(()=>{if(report!==1)return;let live=true;
   void get<{versions:Row[]}>("config/TEST",true).then(r=>{if(live&&r)setSectionOf(Object.fromEntries(rows(r.versions).filter(v=>v.status==="ACTIVE").map(v=>[s(v.testCode),s(v.sectionCode)])));});
   return()=>{live=false;};},[report,get]);
+ // The quality control report names each analyser as the equipment page does; the code stands only while the register is not read.
+ const [analyserNames,setAnalyserNames]=useState<Record<string,string>>({});
+ useEffect(()=>{if(report!==7)return;let live=true;
+  void get<{analyzers:Row[]}>("analyzers",true).then(r=>{if(live&&r)setAnalyserNames(Object.fromEntries(rows(r.analyzers).filter(a=>s(a.display)).map(a=>[s(a.analyzerCode),s(a.display)])));});
+  return()=>{live=false;};},[report,get]);
  // Drawn "prepared by": the signed-in person's own staff record; left out when there is none.
  const [person,setPerson]=useState("");
  useEffect(()=>{let live=true;
@@ -333,7 +338,7 @@ export function Reports({t}:{t:LabPageText}){
    case 6:return {head:[t.repStaff,t.repCollected,t.repReceivedStaff,t.repEntered,t.repVerified,t.repRejected,t.repCriticalCalls],
     rows:rows(data?.staff).map(r=>[staffName(r.actorId),num(r.collected),num(r.received),num(r.entered),num(r.verified),num(r.rejected),num(r.criticalCalls)])};
    case 7:{const list=rows(data?.qc);return {head:[t.repAnalyzer,t.repRuns,t.repPassed,t.repWarnings,t.repFailed,t.repActionTaken],
-    rows:list.map(r=>[s(r.analyzerCode),num(r.runs),num(r.passed),num(r.warnings),num(r.failed),s(r.actionTaken)||"—"]),note:list.length?"":t.repNoQc};}
+    rows:list.map(r=>[analyserNames[s(r.analyzerCode)]??s(r.analyzerCode),num(r.runs),num(r.passed),num(r.warnings),num(r.failed),s(r.actionTaken)||"—"]),note:list.length?"":t.repNoQc};}
    case 8:return {note:t.repReagentNote,head:[t.repReagent,t.rgLot,t.repOpening,t.repReceivedStock,t.repUsed,t.repDiscarded,t.repLeft,t.rgExpiry,t.repDaysLeft],
     // Days left means days of stock. The stores give no use per day, so it stays a dash: days to expiry would read as a wrong forecast.
     rows:(stock.lots??[]).map(l=>[l.title,l.lot||"—","—","—","—","—",num(l.onHand),whenDay(l.expiryDate),"—"])};

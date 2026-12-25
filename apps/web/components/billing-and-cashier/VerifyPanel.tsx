@@ -5,6 +5,7 @@ import jsQR from "jsqr";
 import {Camera,CheckCircle2,QrCode,Search,ShieldAlert,ShieldX,Upload,X} from "lucide-react";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {call} from "../../lib/billing-and-cashier/client";
+import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {styles,useBilling,useBillingFlow} from "./ui";
 
 /** The verification answer: the service's own field names (documentId, generatedAt, verificationCode, contentDigest) and the names this panel shows. */
@@ -149,7 +150,10 @@ export function normalizeVerify(raw: VerifyResult | null | undefined): VerifyRes
 export function VerifyPanel({publicMode = false, initialDoc = "", initialSig = ""}: {publicMode?: boolean; initialDoc?: string; initialSig?: string}) {
   const billing = useBilling();
   const flow = useBillingFlow();
-  const [publicLang, setPublicLang] = useState<"en" | "fr">("fr");
+  // The public page opens in the language of the person (own choice, then the hospital, then the browser), until they choose here.
+  const [shellLang] = useShellLanguage();
+  const [chosenLang, setPublicLang] = useState<"en" | "fr" | null>(null);
+  const publicLang = chosenLang ?? shellLang;
   const lang = publicMode ? publicLang : billing.lang;
   const tx = L[lang];
 

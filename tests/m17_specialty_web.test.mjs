@@ -81,6 +81,25 @@ test("M17 package screens P01-P08 cover the 24 canonical screens, bilingual and 
  const ui=read(root+"components/specialty/SpecialtyPackageScreen.tsx");
  for(const n of ["module_not_authorized","role=\"alert\"","noReview","Français"])assert.ok(ui.includes(n),n);
 });
+test("one person may switch on a programme or pathway: a hospital setting, yes as shipped, checked by the service and the database",async()=>{
+ const {policy,upstreamRoute}=await import("../apps/web/lib/specialty/proxy-policy.ts");
+ const {proposal,valueAt}=await import("../apps/web/lib/facility-configuration/facility-settings.ts");
+ assert.ok(policy("POST","cfg-one-person")&&!policy("GET","cfg-one-person"));
+ assert.equal(upstreamRoute("cfg-one-person"),"/api/v1/specialty/config/one-person");
+ const s=JSON.parse(read(root+"lib/facility-configuration/facility-settings.json")).find(x=>x.key==="m17.specialty.onePersonSwitchesOn");
+ assert.equal(s.default,true);assert.equal(s.state,"form_here");
+ const answer={onePerson:{value:true,version:3,mayChange:true,maySwitchOn:true}};
+ assert.equal(valueAt(answer,s.web.valuePath),true);
+ assert.deepEqual(proposal(s.web.write,{value:false,reason:"Two specialists now"},U,answer),{body:{expectedVersion:3,value:false,reason:"Two specialists now"}});
+ // The database reads the stamp, and only a trigger writes the stamp.
+ const sql=read("services/specialty-core/db/migration/V112__m17_one_person_switches_on.sql"),store=read("services/specialty-core/src/main/java/org/medicuria/specialty/SpecialtyStore.java");
+ assert.match(sql,/LIMIT 1\),true\)/);assert.match(sql,/approved_by<>proposed_by OR single_person_allowed IS TRUE/);
+ assert.equal(store.split('r.get("proposed_by"))&&!onePerson(a))').length-1,2);assert.ok(!store.includes("single_person_allowed="));
+ // The page: one press proposes and switches on; the second-person note is shown only where the hospital asks for one.
+ const ui=read(root+"components/specialty/SpecialtyWorkbench.tsx");
+ assert.match(ui,/if\(direct&&r\?\.ok&&r\.data\.id\)await run\(route\+"\/"\+r\.data\.id\+"\/approve"/);
+ assert.ok(ui.includes('switchOn:"Switch on"')&&ui.includes('switchOn:"Activer"')&&ui.includes("cfg?.onePerson?.value===true?say("));
+});
 test("bound printables bind only real source fields and refuse without a source",async()=>{
  const {load,present,validRef,isBoundCode}=await import("../apps/web/lib/print-bound/bindings.ts");
  // P03 (specimen collection label) is now bound to the lab service (lib/lab/specimen-collection-label.ts); P06 is still a blank template only.

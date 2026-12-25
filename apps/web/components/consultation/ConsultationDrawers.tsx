@@ -32,6 +32,7 @@ import {TerminologyPicker} from "../medication/TerminologyPicker";
 import {MoreDetails} from "../lab/MoreDetails";
 import {RoutePicker} from "../medication/RoutePicker";
 import {AllergyMatchNotice,AllergyReading,type AllergyChoice} from "../medication/AllergyReading";
+import {PatientTaskLink} from "../encounters/PatientTaskLink";
 import {OfferedImagingPicker,type OfferedExam} from "../imaging/OfferedImagingPicker";
 import {InFrontDialog} from "../dashboards/kit";
 import type {VisitNoteDesk} from "./use-visit-note";
@@ -696,6 +697,8 @@ export function ConsultationDrawers({
 
     {kind==="img"&&<form className="cvw-form" onSubmit={submitImg}>
      <OfferedImagingPicker lang={locale} placeholder={fr?"Rechercher des examens et radiographies…":"Search scans and X-rays…"} value={imgExam?.exam.refCode??""} onPick={(exam,display)=>{setImgExam({exam,display});setScrAnswers({});setScrOutcome("");setScrWhy("");}}/>
+     {/* This form knows the examinations of the hospital's list only. One that is not listed is written on the full request form, with this patient and visit. */}
+     {!imgExam&&<p className="cvw-note-meta"><PatientTaskLink screen="M12-S02" patient={patient.patientId} encounter={patient.encounterId}>{fr?"L’examen n’est pas dans la liste : l’écrire dans la demande complète":"The examination is not in the list: write it on the full request"}</PatientTaskLink></p>}
      <label>{fr?"Priorité":"Priority"}
       <select value={imgPriority} onChange={e=>setImgPriority(e.target.value)}>
        {["ROUTINE","URGENT","STAT"].map(v=><option key={v} value={v}>{PRIORITY_WORDS[v][locale]}</option>)}

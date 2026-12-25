@@ -6,8 +6,8 @@
  */
 import {createContext,useContext} from "react";
 
-export type ReadName="statPrepare"|"statApprove"|"statSubmit"|"statReopen"|"staffNames"|"patients"|"patientSearch"|"duplicates"|"allergies"|"bedOutcomes"|"maternity"|"maternityForms"|"labOrder"|"imagingAudit"|"imagingDraft"|"imagingApprove"|"specialty"|"restrictedSpecialty"|"theatre"|"theatreIncoming"|"theatreReceivers"|"theatreAnaesthesiaEntry"|"theatreMedicineEntry"|"theatreSettingsPropose"|"theatreSettingsApprove"
- |"transportRequests"|"bloodRequests"|"billing"|"medicinePrices"|"insurerAnswer"|"claimAnswer"|"stockRequests"|"stockItems"|"hospitalIncidents"|"accessRequests"|"adminSteps"|"recordTrail"|"documentCreate"|"documentSign"|"accessReviewSteps"|"inbox"|"hospitalSettings"|"backupSettings"|"offlineSettings"|"programmeCoverage"|"programmeFollowUp"|"programmeFinance"|"hrStaff"|"hrRosters"|"hrAttendance"|"hrAttendanceImports"|"hrProfileReviews"|"hrVisitors"|"operationsList"|"competencies"|"referrals"|"transport";
+export type ReadName="statPrepare"|"statApprove"|"statSubmit"|"statReopen"|"staffNames"|"patients"|"patientSearch"|"duplicates"|"allergies"|"bedOutcomes"|"maternity"|"maternityForms"|"labOrder"|"nursingRecord"|"imagingAudit"|"imagingDraft"|"imagingApprove"|"specialty"|"restrictedSpecialty"|"theatre"|"theatreIncoming"|"theatreReceivers"|"theatreAnaesthesiaEntry"|"theatreMedicineEntry"|"theatreSettingsPropose"|"theatreSettingsApprove"
+ |"transportRequests"|"bloodRequests"|"billing"|"medicinePrices"|"insurerAnswer"|"claimAnswer"|"stockRequests"|"stockItems"|"hospitalIncidents"|"accessRequests"|"adminSteps"|"recordTrail"|"documentCreate"|"documentSign"|"accessReviewSteps"|"inbox"|"hospitalSettings"|"backupSettings"|"offlineSettings"|"programmeCoverage"|"healthIds"|"programmeFollowUp"|"programmeFinance"|"hrStaff"|"hrRosters"|"hrAttendance"|"hrAttendanceImports"|"hrProfileReviews"|"hrVisitors"|"operationsList"|"competencies"|"referrals"|"transport";
 type Statuses=Readonly<Record<string,string>>;
 
 const allowed=(statuses:Statuses|null,read:ReadName)=>statuses?.["read."+read]!=="role";

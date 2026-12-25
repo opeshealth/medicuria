@@ -46,7 +46,7 @@ type Source={id:string;billing?:string;insurance?:string;query?:Record<string,st
 const B=(id:string,billing:string,query?:Record<string,string|number>):Source=>({id,billing,query});
 const INS=(id:string,insurance:string):Source=>({id,insurance});
 const SOURCES:Record<Job,Source[]>={
- cashier:[B("currencies","config/currencies"),B("settings","settings"),B("unpaid","worklists/unpaid",{limit:100}),B("payments","payments"),B("totals","payments/totals",{days:1}),B("shifts","shifts"),B("invoices","invoices",{limit:100}),
+ cashier:[B("currencies","config/currencies"),B("settings","settings"),B("unpaid","worklists/unpaid",{limit:200}),B("payments","payments"),B("totals","payments/totals",{days:1}),B("shifts","shifts"),B("invoices","invoices",{limit:100}),
   // Every refund, not only the ones waiting: a receipt given back must not still say "Paid" here, and an approved one has to be paid out.
   B("refunds","refunds"),B("discounts","worklists/discount-requests")],
  billing:[B("currencies","config/currencies"),B("settings","settings"),B("uninvoiced","worklists/uninvoiced",{limit:100}),B("drafts","invoices",{status:"DRAFT",limit:100}),
@@ -57,7 +57,7 @@ const SOURCES:Record<Job,Source[]>={
   // The other requests that wait on the Approvals page, and the transfers nobody has checked yet: counted here as they are counted there.
   B("depositRefunds","deposit-refunds",{status:"REQUESTED"}),B("cancellations","worklists/cancellation-requests",{status:"REQUESTED"}),B("corrections","worklists/correction-requests",{status:"REQUESTED"}),B("unchecked","payments",{unchecked:"true"}),
   B("debt","worklists/patient-debt",{limit:100}),B("expenses","expenses",{status:"APPROVED"}),B("reconciliations","reconciliations"),B("shifts","shifts",{status:"SUBMITTED"}),
-  B("trial","ledger/trial-balance"),B("disputes","disputes"),// Only how many wait for approval (total): the price list has about 1,800 lines and this page refreshes itself.
+  B("trial","ledger/trial-balance"),B("tenders","config/tender-types"),B("disputes","disputes"),// Only how many wait for approval (total): the price list has about 1,800 lines and this page refreshes itself.
   B("tariffs","config/tariff-prices/page",{status:"DRAFT",limit:1}),B("serviceTariffs","config/service-tariffs/page",{status:"DRAFT",limit:1}),
   INS("claims","claims?limit=100"),INS("auths","authorizations?limit=100")]
 };
@@ -107,6 +107,8 @@ export function joined(...l:(Src|undefined)[]):Src["phase"]{
 
 // ------------------------------------------------------------------ money
 export type Money={sum:(list:Row[],field:string,currencyField?:string)=>string;one:(minor:unknown,currency:unknown)=>string;short:(minor:number,currency:string)=>string;name:(currency:string)=>string};
+/** " · given back: 2 000 FCFA" after the receipts of today; nothing when no money went back. */
+export function givenBack(received:Row[],money:Money,word:string):string{const back=received.filter(c=>num(c.givenBackMinor)>0);return back.length?" · "+word+": "+money.sum(back,"givenBackMinor"):"";}
 /** Totals are kept per currency (never added across currencies); the decimals come only from the hospital's currency list. */
 export function useMoney(src:Record<string,Src>,lang:Lang):Money{
  const digits:DecimalsMap=src.currencies?.phase==="ready"?decimalsFromCurrencyList(src.currencies.data):{};
@@ -152,7 +154,7 @@ export const TEXT={
   cashier:"Cashier",cashierDept:"Cashier and billing",billingOfficer:"Billing",insuranceOfficer:"Insurance",finance:"Finance",
   takeNext:"Take next payment",findPayment:"Find payment",resumePayment:"Resume payment",attendClaim:"Attend next claim",findAccount:"Find account",resumeClaim:"Resume claim",
   decideNext:"Decide next request",findDocument:"Find document",resumeRec:"Resume reconciliation",resumeSoon:"Not available yet: resuming where you stopped is to be built.",
-  waitingToPay:"Waiting to pay",bills:"{n} bills",receivedToday:"Received today",receipts:"{n} receipts",toCollect:"To collect",fromPatients:"from {n} patients",
+  waitingToPay:"Waiting to pay",bills:"{n} bills",receivedToday:"Received today",givenBack:"given back",receipts:"{n} receipts",toCollect:"To collect",fromPatients:"from {n} patients",
   waitingSupervisor:"Waiting for supervisor",myRequests:"my requests",
   quick:"Quick actions",takePayment:"Take a payment",myShift:"My shift",reprint:"Reprint or refund",checkPrice:"Check a price",cover:"Cover & permission",printReport:"Print a report",
   nextToPay:"Next to pay",patient:"Patient",bill:"Bill",balance:"Balance",take:"Take payment",
@@ -176,7 +178,7 @@ export const TEXT={
   cashier:"Caissier",cashierDept:"Caisse et facturation",billingOfficer:"Facturation",insuranceOfficer:"Assurance",finance:"Finances",
   takeNext:"Encaisser le suivant",findPayment:"Chercher un paiement",resumePayment:"Reprendre le paiement",attendClaim:"Traiter la demande suivante",findAccount:"Trouver un compte",resumeClaim:"Reprendre la demande",
   decideNext:"Décider la demande suivante",findDocument:"Trouver un document",resumeRec:"Reprendre le rapprochement",resumeSoon:"Pas encore disponible : reprendre là où vous vous êtes arrêté est à construire.",
-  waitingToPay:"En attente de paiement",bills:"{n} factures",receivedToday:"Reçu aujourd’hui",receipts:"{n} reçus",toCollect:"À encaisser",fromPatients:"de {n} patients",
+  waitingToPay:"En attente de paiement",bills:"{n} factures",receivedToday:"Reçu aujourd’hui",givenBack:"rendu",receipts:"{n} reçus",toCollect:"À encaisser",fromPatients:"de {n} patients",
   waitingSupervisor:"En attente du superviseur",myRequests:"mes demandes",
   quick:"Actions rapides",takePayment:"Encaisser un paiement",myShift:"Mon poste",reprint:"Réimprimer ou rembourser",checkPrice:"Vérifier un prix",cover:"Prise en charge et autorisations",printReport:"Imprimer un rapport",
   nextToPay:"Prochains à payer",patient:"Patient",bill:"Facture",balance:"Solde",take:"Encaisser",

@@ -51,7 +51,7 @@ const dictionary={
   transfer:"Receiving facility",close:"Close episode",cancel:"Cancel enrolment (before assessment only)",
   confirmClose:"Close this episode? Closure is final and cannot be reopened.",confirmCancel:"Cancel this enrolment? This is final.",
   config:"Programme settings",proposePkg:"Propose package activation",protocol:"Approved protocol reference",
-  approve:"Approve",suspend:"Suspend",retire:"Retire",proposePath:"Propose pathway",pathCode:"Pathway code",pathVersion:"Pathway version",
+  approve:"Approve",switchOn:"Switch on",suspend:"Suspend",retire:"Retire",proposePath:"Propose pathway",pathCode:"Pathway code",pathVersion:"Pathway version",
   labelEn:"Label (English)",labelFr:"Label (French)",addReason:"Add closure reason",reasonCode:"Reason code",
   legacyLink:"Historical link · owner confirmation unavailable",ownerUnavailable:"The owning service has not confirmed this record for this patient and episode.",
   withdrawnLink:"Withdrawn or changed by the owning service · do not rely on this link",referralUsed:"This referral already belongs to another specialty episode.",
@@ -73,7 +73,7 @@ const dictionary={
   transfer:"Établissement d’accueil",close:"Clôturer l'épisode",cancel:"Annuler l'inscription (avant évaluation seulement)",
   confirmClose:"Clôturer cet épisode ? La clôture est définitive.",confirmCancel:"Annuler cette inscription ? C'est définitif.",
   config:"Réglages des programmes",proposePkg:"Proposer l'activation d'un programme",protocol:"Référence du protocole approuvé",
-  approve:"Approuver",suspend:"Suspendre",retire:"Retirer",proposePath:"Proposer un parcours",pathCode:"Code du parcours",pathVersion:"Version du parcours",
+  approve:"Approuver",switchOn:"Activer",suspend:"Suspendre",retire:"Retirer",proposePath:"Proposer un parcours",pathCode:"Code du parcours",pathVersion:"Version du parcours",
   labelEn:"Libellé (anglais)",labelFr:"Libellé (français)",addReason:"Ajouter un motif de clôture",reasonCode:"Code du motif",
   legacyLink:"Lien historique · confirmation du service indisponible",ownerUnavailable:"Le service responsable n’a pas confirmé ce dossier pour ce patient et cet épisode.",
   withdrawnLink:"Retiré ou modifié par le service responsable · ne pas se fier à ce lien",referralUsed:"Cette référence appartient déjà à un autre épisode de spécialité.",
@@ -118,9 +118,11 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
  const [tried,setTried]=useState(false);
  const say=(en:string,fr:string)=>lang==="fr"?fr:en;
  const staffList=useStaffNames();
- // R-W4-01: who proposed and who approved each entry; a different person must approve (the service refuses the proposer).
+ // R-W4-01: who proposed and who approved each entry. Whether the proposer may also switch it on is a hospital setting (V112); the service decides.
  const person=(id:string|null|undefined)=>id?staffList.people.find(x=>x.practitionerId.toLowerCase()===id.toLowerCase())?.displayName??say("Name not available","Nom non disponible"):"—";
- const checkerNote=say("A different person from the proposer must approve.","Une personne autre que l’auteur de la proposition doit approuver.");
+ const direct=cfg?.onePerson?.maySwitchOn===true;
+ const checkerNote=cfg?.onePerson?.value===true?say("One person may propose and switch on a programme or pathway.","Une seule personne peut proposer et activer un programme ou un parcours.")
+  :say("A different person from the proposer must approve.","Une personne autre que l’auteur de la proposition doit approuver.");
  const codeHint=say("Capital letters, digits and underscores.","Majuscules, chiffres et tirets bas.");
  const missing=(bad:boolean)=>tried&&bad?say("Complete this field.","Renseignez ce champ."):null;
  const badId=(v:string,optional?:boolean)=>tried&&!(optional&&!v)&&!uuid.test(v)?say("Choose a value from the list.","Choisissez une valeur dans la liste."):null;
@@ -162,10 +164,15 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
   if(busy)return;
   setNotice("");
   {
-   const r=await command.send<{id?:string;status?:string}>(route,body);
+   const r=await command.send<{id?:string;status?:string;version?:number}>(route,body);
    if(!r.ok){setNotice(r.error==="patient_identity_unverified"?t.unverified:r.error==="record_owner_unverified"?t.ownerUnavailable:r.error==="referral_already_used"?t.referralUsed:t.denied+refusalText(r.error,lang));return r;}
    await refresh();if(selected)await loadDetail(selected);setNotice(t.success);after?.();return r;
   }
+ };
+ // Where one person may do both, the same press switches on what it proposed. If the second call fails, the line stays with its "Switch on" button.
+ const propose=async(route:"cfg-package"|"cfg-pathway",body:object,after:()=>void)=>{
+  const r=await run(route,body,after);
+  if(direct&&r?.ok&&r.data.id)await run(route+"/"+r.data.id+"/approve",{expectedVersion:r.data.version??1});
  };
  const need=()=>{if(!detail){setNotice(t.noSelection);return false;}return true;};
  const enrol=()=>{
@@ -282,24 +289,24 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
     <p className={styles.muted} role="note">{checkerNote}</p>
     <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>{t.pkg}</th><th>{t.protocol}</th><th>{t.status}</th><th>{say("Proposed by","Proposé par")}</th><th>{say("Approved by","Approuvé par")}</th><th>{say("Action","Action")}</th></tr></thead>
      <tbody>{(cfg?.packages??[]).map(p=><tr key={p.id}><td>{packageName(p.package_code,lang)}</td><td>{p.protocol_ref}</td><td>{statusLabel(p.status,lang)}</td><td>{person(p.proposed_by)}</td><td>{person(p.approved_by)}</td><td>
-      {p.status!=="ACTIVE"&&<button type="button" className={secondary} disabled={busy} onClick={()=>void run("cfg-package/"+p.id+"/approve",{expectedVersion:p.version})}><Check aria-hidden="true"/>{t.approve}</button>}
+      {p.status!=="ACTIVE"&&<button type="button" className={secondary} disabled={busy} onClick={()=>void run("cfg-package/"+p.id+"/approve",{expectedVersion:p.version})}><Check aria-hidden="true"/>{direct?t.switchOn:t.approve}</button>}
       {p.status==="ACTIVE"&&<button type="button" className={secondary} disabled={busy} onClick={()=>{void ask({title:t.suspend,message:`${t.suspend} ${packageName(p.package_code,lang)}?`,confirmLabel:t.suspend,tone:"danger"}).then(ok=>{if(ok)void run("cfg-package/"+p.id+"/suspend",{expectedVersion:p.version});});}}><Pause aria-hidden="true"/>{t.suspend}</button>}
      </td></tr>)}</tbody></table></div>
-    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if((!PACKAGES.includes(f.cfgPackage as (typeof PACKAGES)[number])&&!SPECIALTY_PACKAGES.some(sp=>sp.code===f.cfgPackage))||f.protocol.trim().length<3){setNotice(t.invalid);return;}void run("cfg-package",{packageCode:f.cfgPackage,protocolRef:f.protocol.trim()},()=>setF(s=>({...s,cfgPackage:"",protocol:""})));}}>
-     <FormSection legend={t.proposePkg} columns={2}>
+    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if((!PACKAGES.includes(f.cfgPackage as (typeof PACKAGES)[number])&&!SPECIALTY_PACKAGES.some(sp=>sp.code===f.cfgPackage))||f.protocol.trim().length<3){setNotice(t.invalid);return;}void propose("cfg-package",{packageCode:f.cfgPackage,protocolRef:f.protocol.trim()},()=>setF(s=>({...s,cfgPackage:"",protocol:""})));}}>
+     <FormSection legend={direct?say("Switch on a specialty programme","Activer un programme de spécialité"):t.proposePkg} columns={2}>
       <Field label={t.pkg} lang={lang} required><select value={f.cfgPackage} onChange={e=>set("cfgPackage")(e.target.value)}>
        <option value="">—</option>{PACKAGES.map(x=><option key={x} value={x}>{packageName(x,lang)}</option>)}</select></Field>
       <Text lang={lang} label={t.protocol} value={f.protocol} onChange={set("protocol")} required/>
      </FormSection>
-     <FormActions primary={t.proposePkg} icon={<Send aria-hidden="true"/>} busy={busy} primaryClassName={secondary}/></form>
+     <FormActions primary={direct?t.switchOn:t.proposePkg} icon={direct?<Check aria-hidden="true"/>:<Send aria-hidden="true"/>} busy={busy} primaryClassName={secondary}/></form>
     <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>{t.pathway}</th><th>{t.pkg}</th><th>{t.status}</th><th>{say("Proposed by","Proposé par")}</th><th>{say("Approved by","Approuvé par")}</th><th>{say("Action","Action")}</th></tr></thead>
      <tbody>{(cfg?.pathways??[]).map(p=><tr key={p.id}><td>{lang==="fr"?p.label_fr:p.label_en} v{p.pathway_version}</td><td>{packageName(p.package_code,lang)}</td><td>{statusLabel(p.status,lang)}</td><td>{person(p.proposed_by)}</td><td>{person(p.approved_by)}</td><td>
-      {p.status==="PROPOSED"&&<button type="button" className={secondary} disabled={busy} onClick={()=>void run("cfg-pathway/"+p.id+"/approve",{expectedVersion:p.version})}><Check aria-hidden="true"/>{t.approve}</button>}
+      {p.status==="PROPOSED"&&<button type="button" className={secondary} disabled={busy} onClick={()=>void run("cfg-pathway/"+p.id+"/approve",{expectedVersion:p.version})}><Check aria-hidden="true"/>{direct?t.switchOn:t.approve}</button>}
       {p.status==="APPROVED"&&<button type="button" className={secondary} disabled={busy} onClick={()=>{void ask({title:t.retire,message:`${t.retire} ${p.pathway_code} v${p.pathway_version}?`,confirmLabel:t.retire,tone:"danger"}).then(ok=>{if(ok)void run("cfg-pathway/"+p.id+"/retire",{expectedVersion:p.version});});}}><Archive aria-hidden="true"/>{t.retire}</button>}
      </td></tr>)}</tbody></table></div>
     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if((!PACKAGES.includes(f.pathPackage as (typeof PACKAGES)[number])&&!SPECIALTY_PACKAGES.some(sp=>sp.code===f.pathPackage))||!code.test(f.pathCode)||f.labelEn.trim().length<3||f.labelFr.trim().length<3||f.pathProtocol.trim().length<3||!(Number(f.pathVersion)>=1)){setNotice(t.invalid);return;}
-     void run("cfg-pathway",{packageCode:f.pathPackage,pathwayCode:f.pathCode,pathwayVersion:Number(f.pathVersion),labelEn:f.labelEn.trim(),labelFr:f.labelFr.trim(),protocolRef:f.pathProtocol.trim()},()=>setF(s=>({...s,pathCode:"",pathVersion:"1",labelEn:"",labelFr:"",pathProtocol:""})));}}>
-     <FormSection legend={t.proposePath} columns={2}>
+     void propose("cfg-pathway",{packageCode:f.pathPackage,pathwayCode:f.pathCode,pathwayVersion:Number(f.pathVersion),labelEn:f.labelEn.trim(),labelFr:f.labelFr.trim(),protocolRef:f.pathProtocol.trim()},()=>setF(s=>({...s,pathCode:"",pathVersion:"1",labelEn:"",labelFr:"",pathProtocol:""})));}}>
+     <FormSection legend={direct?say("Switch on a care pathway","Activer un parcours de soins"):t.proposePath} columns={2}>
       <Field label={t.pkg} lang={lang} required><select value={f.pathPackage} onChange={e=>set("pathPackage")(e.target.value)}>
        <option value="">—</option>{PACKAGES.map(x=><option key={x} value={x}>{packageName(x,lang)}</option>)}</select></Field>
       <Text lang={lang} label={t.protocol} value={f.pathProtocol} onChange={set("pathProtocol")} required/>
@@ -307,7 +314,7 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
       <Text lang={lang} label={t.pathVersion} type="number" value={f.pathVersion} onChange={set("pathVersion")} required/>
       <Text lang={lang} label={t.labelEn} value={f.labelEn} onChange={set("labelEn")} required/><Text lang={lang} label={t.labelFr} value={f.labelFr} onChange={set("labelFr")} required/>
      </FormSection>
-     <FormActions primary={t.proposePath} icon={<Send aria-hidden="true"/>} busy={busy} primaryClassName={secondary}/></form>
+     <FormActions primary={direct?t.switchOn:t.proposePath} icon={direct?<Check aria-hidden="true"/>:<Send aria-hidden="true"/>} busy={busy} primaryClassName={secondary}/></form>
     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(!code.test(f.newReason)||f.reasonEn.trim().length<3||f.reasonFr.trim().length<3){setNotice(t.invalid);return;}
      void run("cfg-reason",{code:f.newReason,labelEn:f.reasonEn.trim(),labelFr:f.reasonFr.trim()},()=>setF(s=>({...s,newReason:"",reasonEn:"",reasonFr:""})));}}>
      <FormSection legend={t.addReason} columns={2}><Text lang={lang} label={t.reasonCode} value={f.newReason} onChange={set("newReason")} required hint={codeHint}/>

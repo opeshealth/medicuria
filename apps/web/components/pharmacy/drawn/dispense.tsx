@@ -23,6 +23,7 @@ import {isBatchOf,mayBeBatchOf} from "../../../lib/pharmacy/medicine-codes.mjs";
 import {usableBatch} from "../../record-detail/medicine-links.mjs";
 import {allergyNotRead,releaseBody,substituteProblem,type SubstituteCheck} from "../../../lib/pharmacy/release-checks.mjs";
 import {isExpired} from "../../../lib/pharmacy/expired-stock.mjs";
+import {otherUnitWords,sameUnit} from "../../../lib/pharmacy/quantity-words.mjs";
 import {PAYMENT_REFUSALS,paymentKind} from "../../../lib/payment-state";
 import {WITNESS_WORDS} from "../../../lib/pharmacy/witness-words.mjs";
 import {useCurrentStaff} from "../../app-shell/CurrentStaff";
@@ -62,6 +63,8 @@ const OWN:Record<string,[string,string]>={...WITNESS_WORDS,...PAYMENT_REFUSALS,
  already_handed_over:["This medicine was already handed over. Do not give it a second time.","Ce médicament a déjà été remis. Ne le remettez pas une seconde fois."],
  invalid_transition:["Somebody has already gone on with this. Close and open it again to see where it stands.","Quelqu’un a déjà poursuivi cette étape. Fermez et rouvrez pour voir où elle en est."],
  order_on_hold:["This prescription is on hold. Remove the hold first.","Cette ordonnance est en attente. Levez d’abord l’attente."],
+ // An earlier check that nobody finished keeps its quantity at the prescribing service until it runs out (hospital setting, often an hour).
+ release_quantity_exceeded:["An earlier check of this medicine is still open, although its stock was freed. It closes by itself. The stock is reserved: try again later, or call the doctor if the patient cannot wait.","Un contrôle précédent de ce médicament est encore ouvert, bien que son stock ait été libéré. Il se ferme tout seul. Le stock est réservé : réessayez plus tard, ou appelez le médecin si le patient ne peut pas attendre."],
  order_quantity_exceeded:["This is more than what is still to give. Close and open it again from the queue.","C’est plus que ce qui reste à remettre. Fermez et rouvrez depuis la file."],
  dispense_limit_exceeded:["This is more than is allowed for this medicine. Write a smaller quantity.","C’est plus que ce qui est autorisé pour ce médicament. Écrivez une quantité plus petite."],
  fefo_batch_insufficient:["The batch that expires first does not hold enough any more. Close and open it again from the queue.","Le lot qui périme en premier n’en contient plus assez. Fermez et rouvrez depuis la file."],
@@ -171,7 +174,9 @@ export function DispenseDrawer({row,med,onDone,onLabel,onCare}:{row:Row;med:Medi
  const [careMode,setCareMode]=useState<""|"counsel">(""),[careMsg,setCareMsg]=useState(""),[shortReason,setShortReason]=useState(""),[docSlip,setDocSlip]=useState(false);
  const heldActive=s(row.holdStatus)==="ACTIVE";
  // As the service reserves: active, not expired and not reserved. An expired batch is never offered, counted or used for its place.
- const today=facilityToday(),canGive=(b:Row)=>usableBatch(b,today)&&Number(s(b.available)||"0")>0;
+ const today=facilityToday(),onShelf=(b:Row)=>usableBatch(b,today)&&Number(s(b.available)||"0")>0;
+ // The service only gives a batch recorded in the unit of the prescription, so a batch in another unit is neither offered nor counted here.
+ const canGive=(b:Row)=>onShelf(b)&&sameUnit(b.unit,row.unit);
  // FEFO: the batch that expires first with stock for this medicine; its location is where the stock is taken from.
  const batches=Array.isArray(stock)?stock.filter(b=>isBatchOf(b,product)&&canGive(b)).sort((a,b)=>(Boolean(b.useFirst)?1:0)-(Boolean(a.useFirst)?1:0)||s(a.expiryDate).localeCompare(s(b.expiryDate))):null;
  const fefo=batches?.[0];
@@ -179,7 +184,9 @@ export function DispenseDrawer({row,med,onDone,onLabel,onCare}:{row:Row;med:Medi
  const unclear=!fefo&&Array.isArray(stock)&&stock.some(b=>mayBeBatchOf(b,product)&&canGive(b));
  // Boxes are on the shelf and every one is out of date: said in words, so nobody looks for a fault or gives one of them.
  const onlyExpired=!fefo&&!unclear&&Array.isArray(stock)&&stock.some(b=>isBatchOf(b,product)&&isExpired(b,today)&&Number(s(b.available)||"0")>0);
- const noStock=onlyExpired?say("Expired stock only. Do not give it.","Stock périmé seulement. Ne le remettez pas."):say("No usable batch in stock","Aucun lot utilisable en stock");
+ // Boxes are on the shelf but were recorded in another unit (tablets, while prescriptions count units): the page says which, and what to do.
+ const otherUnit=!fefo&&!unclear&&Array.isArray(stock)?stock.find(b=>isBatchOf(b,product)&&onShelf(b)&&!sameUnit(b.unit,row.unit)):undefined;
+ const noStock=otherUnit?otherUnitWords(s(otherUnit.batchNo),s(otherUnit.unit),s(row.unit),lang):onlyExpired?say("Expired stock only. Do not give it.","Stock périmé seulement. Ne le remettez pas."):say("No usable batch in stock","Aucun lot utilisable en stock");
  const inStock=batches?batches.reduce((n,b)=>n+Number(s(b.available)||"0"),0):null;
  const refused=(e:string)=>setErr(e==="busy"?"":refusalWords(e,lang));
  const scr=screen&&screen!=="failed"?screen:null;

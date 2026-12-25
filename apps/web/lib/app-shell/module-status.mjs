@@ -61,6 +61,8 @@ const FEATURES=Object.freeze({
  "M34.retention":["audit",["m34:retention_request","m34:retention_review"]],
  // Menu lines added for a step a job must do elsewhere: shown to the people who hold the right, in a menu that other jobs share.
  "M03.emergency":["clinical",["triage:read"]],
+ // The nurse's menu lines to maternity: only for nurses who record maternity care.
+ "M10.maternity":["clinical",["maternity:write"]],
  "M06.limits":["clinical",["observation:policy_review"]],
  "M18.read":["portal",["m18:read"]],
  "M25.request":["operations",["m25:request","m25:read"]],
@@ -93,6 +95,8 @@ const READS=Object.freeze({
  // Who may add to a maternity or child record; the ward manager and the director only read it.
  "read.maternityForms":["clinical",["maternity:write"]],
  // Who may order laboratory tests: the ward's order page offers "New order" to these jobs only.
+ // Care plans and ward checks of the patients in a ward (nursing service).
+ "read.nursingRecord":["clinical",["nursing_plan:read"]],
  "read.labOrder":["clinical",["lab:order"]],
  "read.imagingAudit":["clinical",["imaging:audit"]],
  // Rights to record: adding a machine or a stock item, and changing a machine's state or entering a badge. Others see the lists without these forms.
@@ -130,6 +134,8 @@ const READS=Object.freeze({
  "read.offlineSettings":["offline",["m38:sync_read"]],
  "read.hospitalSettings":["operations",["m29:settings_manage"]],
  "read.restrictedSpecialty":["specialty",["m17:restricted_specialty"]],
+ // The Health ID links (OHN) of a patient: the reception lists ask only when the job holds this right.
+ "read.healthIds":["programmes",["programmes:identity:read"]],
  "read.programmeFollowUp":["programmes",["programmes:followup:read"]],
  "read.programmeCoverage":["programmes",["programmes:coverage:read"]],
  "read.programmeFinance":["programmes",["programmes:finance:read"]],

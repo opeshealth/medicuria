@@ -35,7 +35,7 @@ const T={
  en:{triage:"Triage",vitals:"Vital signs",record:"Record",safety:"Safety and background",note:"History and examination",dx:"Diagnosis and plan",rx:"Prescription",lab:"Laboratory",img:"Imaging",blood:"Blood",
   history:"History — starts from the triage answers",exam:"Examination findings",plan:"Plan and advice to the patient",more:"Title and assessment",
   findDx:"Search diagnosis (ICD-10)…",findRx:"Search medicines…",findLab:"Search laboratory tests…",findImg:"Search scans and X-rays…",findBlood:"Order blood or cross-match…",
-  noMatch:"Nothing matches.",otherDx:"Other diagnosis: type its code",fullForm:"Open the full form",reading:"Reading the list…",unread:"The list could not be read. This does not mean it is empty.",
+  noMatch:"Nothing matches.",noExams:"No examination is set up for this hospital yet. Ask the administrator, or write it in the full form.",otherDx:"Other diagnosis: type its code",fullForm:"Open the full form",reading:"Reading the list…",unread:"The list could not be read. This does not mean it is empty.",
   certainty:"Certainty",CONFIRMED:"Confirmed",PROVISIONAL:"Provisional",SUSPECTED:"Suspected",recordDx:"Record",remove:"Remove",chosen:"{n} chosen",
   question:"Question for the radiologist",bloodNote:"The blood bank reserves the units after the cross-match.",send:"Send requests",send1:"Send 1 request",sendN:"Send {n} requests",
   sendNone:"Choose a test, a scan or a blood product first.",needsForm:"The imaging request opens for its safety questions.",
@@ -50,7 +50,7 @@ const T={
  fr:{triage:"Triage",vitals:"Constantes",record:"Saisir",safety:"Sécurité et antécédents",note:"Anamnèse et examen",dx:"Diagnostic et conduite à tenir",rx:"Ordonnance",lab:"Laboratoire",img:"Imagerie",blood:"Sang",
   history:"Anamnèse — part des réponses du triage",exam:"Résultats de l’examen clinique",plan:"Conduite à tenir et conseils au patient",more:"Titre et évaluation",
   findDx:"Rechercher un diagnostic (CIM-10)…",findRx:"Rechercher des médicaments…",findLab:"Rechercher des analyses…",findImg:"Rechercher des examens et radiographies…",findBlood:"Commander du sang ou une épreuve de compatibilité…",
-  noMatch:"Aucune correspondance.",otherDx:"Autre diagnostic : saisir son code",fullForm:"Ouvrir le formulaire complet",reading:"Lecture de la liste…",unread:"La liste n’a pas pu être lue. Cela ne signifie pas qu’elle est vide.",
+  noMatch:"Aucune correspondance.",noExams:"Aucun examen n’est encore configuré pour cet hôpital. Demandez à l’administrateur, ou écrivez-le dans le formulaire complet.",otherDx:"Autre diagnostic : saisir son code",fullForm:"Ouvrir le formulaire complet",reading:"Lecture de la liste…",unread:"La liste n’a pas pu être lue. Cela ne signifie pas qu’elle est vide.",
   certainty:"Certitude",CONFIRMED:"Confirmé",PROVISIONAL:"Provisoire",SUSPECTED:"Suspecté",recordDx:"Enregistrer",remove:"Retirer",chosen:"{n} choisi(s)",
   question:"Question au radiologue",bloodNote:"La banque de sang réserve les poches après l’épreuve de compatibilité.",send:"Envoyer les demandes",send1:"Envoyer 1 demande",sendN:"Envoyer {n} demandes",
   sendNone:"Choisissez d’abord une analyse, un examen ou un produit sanguin.",needsForm:"La demande d’imagerie s’ouvre pour ses questions de sécurité.",
@@ -207,7 +207,7 @@ export function ConsultationOnePage(p:OnePageProps){
   <Chosen items={desk.lab.selected.map(id=>({id,label:labName(id)}))} icon={FlaskConical} remove={id=>[t.remove,()=>desk.lab.toggle(id)]}/>
   <Sent of={p.labs} none={labs?undefined:t.none}/></Box>;
  const imaging=<Box n="6" icon={Radiation} title={t.img} card="img" extra={count(scans)}>
-  <SearchPick name="img" label={t.findImg} icon={Radiation} empty={t.noMatch} state={listState(exams)}
+  <SearchPick name="img" label={t.findImg} icon={Radiation} empty={/* An empty list is not a wrong word: say so. */Array.isArray(exams)&&!exams.length?t.noExams:t.noMatch} state={listState(exams)}
    options={Array.isArray(exams)?[...exams].sort((a,b)=>a.modality.localeCompare(b.modality)).map(e=>({id:e.refCode,label:examName(e),group:e.modality,chosen:desk.img.exam?.exam.refCode===e.refCode})):[]}
    onPick={id=>{const e=Array.isArray(exams)?exams.find(x=>x.refCode===id):undefined;if(e){desk.img.choose({exam:e,display:examName(e)});p.openForm("img");}}} more={formLink("img",t.fullForm)}/>
   {desk.img.exam&&<><Chosen items={[{id:desk.img.exam.exam.refCode,label:desk.img.exam.display}]} icon={Radiation} remove={()=>[t.remove,()=>desk.img.choose(null)]}/>

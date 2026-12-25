@@ -73,7 +73,7 @@ export function PriceListPage(){
  const newItem:Act={id:"newp",label:w("New item"),icon:<Plus aria-hidden="true"/>,kind:"p",disabled:canConfig?undefined:w("Your job does not change prices."),
   form:{title:w("New item"),ok:w("Send for approval"),icon:<Send aria-hidden="true"/>,onChange:(k,v)=>{if(k==="c")setNewCat(v);},
    fields:[{k:"n",label:w("Name"),type:"text"},{k:"c",label:w("Category"),type:"select",options:CATS.map(c=>({v:c,l:w(c)}))},{k:"p",label:w("Price"),type:"money"},
-    {k:"u",label:w("Unit"),type:"select",options:UNITS.map(([v,l])=>({v,l:w(l)}))},
+    {k:"u",label:w("Unit"),type:"select",options:UNITS.map(([v,l])=>({v,l:w(l)})),def:"EACH"},
     // Asked only when the hospital's own set-up does not settle them: the income account of a category used for the first time, and one of several currencies.
     ...(newCat&&fresh.data&&!fresh.data.revenueAccountCode?[{k:"acct",label:w("Income account"),type:"select" as const,options:income.map(x=>({v:str(x.code),l:str(x.code)+" "+str(x.name)}))}]:[]),
     ...(curs.length>1?[{k:"cur",label:w("Currency"),type:"select" as const,options:curs.map(x=>({v:str(x.code),l:str(x.code)}))}]:[]),
@@ -123,7 +123,7 @@ export function PriceListPage(){
   return <>
    <div className="cx-who"><span className="cx-mark" aria-hidden="true">{CAT_ICON[cat(r)]}</span><div><h2>{nm(r)}</h2><small>{r.chargeCode} · {w(cat(r))}</small></div></div>
    <Amount label={unit(r)==="—"?w("Price"):w("Price")+", "+unit(r)}>{price(r)}</Amount>
-   <KV rows={[[w("State"),<Badge key="s" s={st(r)}/>],[w("In use since"),f.day(r.effectiveFrom)||"—"],[w("Tax"),tax(r)],[w("Insurers may cover"),coverWord]]}/>
+   <KV rows={[[w("State"),<Badge key="s" s={st(r)}/>],[w(str(r.status)==="DRAFT"?"Starts on":"In use since"),f.day(r.effectiveFrom)||"—"],[w("Tax"),tax(r)],[w("Insurers may cover"),coverWord]]}/>
    {next&&<Note tone="warn" icon={<Clock aria-hidden="true"/>}>{w("New price")} {price(next)} {w("from")} {f.day(next.effectiveFrom)||"—"}, {w("proposed by")} {by}.</Note>}
    {next?decide(next):prop?decide(r):null}
    <Actions items={[canConfig&&active&&change,canConfig&&active&&fee,(canConfig||flow.can("m19:config_approve"))&&active&&retire]} open={open} setOpen={setOpen} onDone={done}/>

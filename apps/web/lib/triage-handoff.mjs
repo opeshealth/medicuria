@@ -1,3 +1,4 @@
+import {hasDoctor} from "./consultation-rooms.mjs";
 /**
  * Nurse side of the first delivery (triage → doctor's queue → consultation). Pure helpers shared by the triage queue, the triage
  * assessment, the "move to another consultation point" form and their tests.
@@ -101,9 +102,10 @@ export function arrivalPoint(arrivals,patientId){
  return best?best.pointId:null;
 }
 
-/** The point offered first: the arrival ticket's point when it is open, else the only open point, else none (the nurse chooses). */
+/** The point offered first: the arrival ticket's point when it is open, else the only open point, else none (the nurse chooses). A point known to have
+ * no doctor is never offered by itself. */
 export function defaultPoint(points,arrivalPointId){
- const open=(Array.isArray(points)?points:[]).filter(p=>p&&p.active===true);
+ const open=(Array.isArray(points)?points:[]).filter(p=>p&&p.active===true&&hasDoctor(p)!==false);
  if(arrivalPointId&&open.some(p=>p.pointId===arrivalPointId))return arrivalPointId;
  return open.length===1?open[0].pointId:"";
 }

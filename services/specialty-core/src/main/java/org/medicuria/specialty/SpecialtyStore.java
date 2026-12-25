@@ -21,7 +21,7 @@ import static org.medicuria.specialty.SpecialtyApplication.*;
 /**
  * M17 episode lifecycle: REGISTERED -> ASSESSED -> TREATMENT_FOLLOWUP -> CLOSED (REGISTERED -> CANCELLED).
  * No clinical rule lives here. Packages, pathways and closure reasons are configured data (empty by default,
- * packages and pathways need an independent approver); assessments are clinician-authored and never scored.
+ * packages and pathways need an independent approver only when the hospital asks for one, V112); assessments are clinician-authored and never scored.
  */
 @Component
 public class SpecialtyStore{
@@ -37,6 +37,8 @@ public class SpecialtyStore{
  public record LinkRequest(String linkKind,String ownerModule,UUID externalRef){}
  public record ActivationRequest(String packageCode,String protocolRef){}
  public record PathwayRequest(String packageCode,String pathwayCode,int pathwayVersion,String labelEn,String labelFr,String protocolRef){}
+ /** The hospital setting "one person may switch on a programme or pathway" (V112), with the version the screen showed. */
+ public record OnePersonRequest(Boolean value,Long expectedVersion,String reason){}
  public record ReasonRequest(String code,String labelEn,String labelFr){}
  public static final Set<String> PACKAGES=InstalledSpecialtyCodes.VALUES;
  public static final Set<String> STATUSES=Set.of("REGISTERED","ASSESSED","TREATMENT_FOLLOWUP","CLOSED","CANCELLED");
@@ -206,7 +208,34 @@ public class SpecialtyStore{
    return result(201,id,"PROPOSED",1);
   });
  }
- /** operation: approve (PROPOSED or SUSPENDED -> ACTIVE) or suspend (ACTIVE -> SUSPENDED); always by an approver who did not propose it. */
+ /** Whether the proposer may also switch on, by the setting in force (yes unless the hospital changed it). The database checks the same rule again. */
+ private boolean onePerson(Actor a){
+  return Boolean.TRUE.equals(jdbc.queryForObject("SELECT medicuria_specialty.one_person_switches_on(?,?)",Boolean.class,a.cell(),a.facility()));
+ }
+ private static final String ONE_PERSON="one_person_switches_on";
+ private long onePersonVersion(Actor a){
+  Long v=jdbc.queryForObject("SELECT coalesce(max(version),0) FROM medicuria_specialty.configuration_settings WHERE cell_id=? AND facility_id=? AND setting_key=?",Long.class,a.cell(),a.facility(),ONE_PERSON);
+  return v==null?0:v;
+ }
+ /** Saves a new version of the setting, with a reason. Older versions stay; a screen that shows an older version is refused. */
+ public Reply changeOnePerson(Actor a,UUID key,OnePersonRequest r){
+  a.require("m17:approve_config");
+  if(r==null||r.value()==null||r.expectedVersion()==null||r.expectedVersion()<0)throw new Problem("invalid_request");
+  String reason=r.reason()==null?"":r.reason().strip();
+  if(reason.length()<5||reason.length()>300)throw new Problem("invalid_request");
+  return command(a,key,"CHANGE_ONE_PERSON",r,()->{
+   // One change at a time, so that two administrators cannot both write the same version.
+   jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?,17))::text","m17|configuration-settings|"+a.cell()+"|"+a.facility());
+   if(onePersonVersion(a)!=r.expectedVersion())throw new Problem("stale_version");
+   long next=r.expectedVersion()+1;
+   jdbc.update("INSERT INTO medicuria_specialty.configuration_settings(cell_id,facility_id,setting_key,version,value,reason,changed_by,command_id) VALUES(?,?,?,?,?,?,?,?)",
+    a.cell(),a.facility(),ONE_PERSON,next,r.value(),reason,a.id(),key);
+   UUID agg=UUID.nameUUIDFromBytes((a.cell()+"|"+a.facility()+"|"+ONE_PERSON).getBytes(StandardCharsets.UTF_8));
+   audit(a,key,agg,"ONE_PERSON_SETTING_CHANGED",next,"m17.setting.changed",Map.of("key",ONE_PERSON,"value",r.value(),"version",next));
+   return new Reply(200,Map.of("key",ONE_PERSON,"value",r.value(),"version",next));
+  });
+ }
+ /** operation: approve (PROPOSED or SUSPENDED -> ACTIVE) or suspend (ACTIVE -> SUSPENDED). The proposer may do it when the hospital allows one person (V112). */
  public Reply actOnActivation(Actor a,UUID key,UUID id,String operation,Action act){
   a.require("m17:approve_config");
   if(act==null)throw new Problem("invalid_request");version(act.expectedVersion());
@@ -220,7 +249,7 @@ public class SpecialtyStore{
    String target="approve".equals(operation)?"ACTIVE":"SUSPENDED";
    boolean ok="approve".equals(operation)?Set.of("PROPOSED","SUSPENDED").contains(cur):"ACTIVE".equals(cur);
    if(!ok)throw new Problem("invalid_transition");
-   if(a.id().equals(r.get("proposed_by")))throw new Problem("independent_approver_required");
+   if(a.id().equals(r.get("proposed_by"))&&!onePerson(a))throw new Problem("independent_approver_required");
    long next=act.expectedVersion()+1;
    jdbc.update("UPDATE medicuria_specialty.package_activations SET status=?,approved_by=?,version=?,updated_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND id=?",
     target,a.id(),next,a.cell(),a.facility(),id);
@@ -244,7 +273,7 @@ public class SpecialtyStore{
    return result(201,id,"PROPOSED",1);
   });
  }
- /** operation: approve (PROPOSED -> APPROVED, independent approver) or retire (APPROVED -> RETIRED). */
+ /** operation: approve (PROPOSED -> APPROVED) or retire (APPROVED -> RETIRED). The proposer may do it when the hospital allows one person (V112). */
  public Reply actOnPathway(Actor a,UUID key,UUID id,String operation,Action act){
   a.require("m17:approve_config");
   if(act==null)throw new Problem("invalid_request");version(act.expectedVersion());
@@ -257,7 +286,7 @@ public class SpecialtyStore{
    String cur=(String)r.get("status");
    String target="approve".equals(operation)?"APPROVED":"RETIRED";
    if(!("approve".equals(operation)?"PROPOSED":"APPROVED").equals(cur))throw new Problem("invalid_transition");
-   if(a.id().equals(r.get("proposed_by")))throw new Problem("independent_approver_required");
+   if(a.id().equals(r.get("proposed_by"))&&!onePerson(a))throw new Problem("independent_approver_required");
    long next=act.expectedVersion()+1;
    jdbc.update("UPDATE medicuria_specialty.pathways SET status=?,approved_by=?,version=?,updated_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND id=?",
     target,a.id(),next,a.cell(),a.facility(),id);
@@ -288,6 +317,10 @@ public class SpecialtyStore{
    out.put("packages",jdbc.queryForList("SELECT id,package_code,protocol_ref,status,version,proposed_by,approved_by FROM medicuria_specialty.package_activations WHERE cell_id=? AND facility_id=? ORDER BY package_code",a.cell(),a.facility()));
    out.put("pathways",jdbc.queryForList("SELECT id,package_code,pathway_code,pathway_version,label_en,label_fr,protocol_ref,status,version,proposed_by,approved_by FROM medicuria_specialty.pathways WHERE cell_id=? AND facility_id=? ORDER BY package_code,pathway_code,pathway_version",a.cell(),a.facility()));
    out.put("closureReasons",jdbc.queryForList("SELECT code,label_en,label_fr,active FROM medicuria_specialty.closure_reasons WHERE cell_id=? AND facility_id=? ORDER BY code",a.cell(),a.facility()));
+   // maySwitchOn: this person holds both rights and the hospital allows one person, so the page offers one direct step.
+   boolean allowed=onePerson(a),approver=a.permissions().contains("m17:approve_config");
+   out.put("onePerson",Map.of("value",allowed,"version",onePersonVersion(a),"mayChange",approver,
+    "maySwitchOn",allowed&&approver&&a.permissions().contains("m17:configure")));
    return out;
   });
  }

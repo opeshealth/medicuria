@@ -12,7 +12,7 @@ import {useState,type ReactNode} from "react";
 import {Check,CheckCheck,Eye,FileInput,Filter,Link2,List,Plus,Printer,RefreshCw,Truck,X} from "lucide-react";
 import {DualPreview,type PreviewContent} from "../../drawn-support/DualPreview";
 import {useCurrencyCode} from "../../../lib/facility-currency";
-import {TaskLink,useLab,useLabList,usePatientLabel,s as str,when,type Row,whenDay} from "../lab-kit";
+import {TaskLink,useLab,useLabList,usePatientLabel,useTestNames,s as str,when,type Row,whenDay} from "../lab-kit";
 import {plainCode} from "../lab-text";
 import {criticalGap} from "../../../lib/lab/critical-check.mjs";
 import {DrawnTable,EmptyLine,ReadLine} from "../lab-drawn-bits";
@@ -240,9 +240,10 @@ function SendoutRow({r,lang,onOpen}:{r:Row;lang:"en"|"fr";onOpen:(r:Row,step:str
    <button type="button" className={css.chip} aria-haspopup="dialog" onClick={()=>onOpen(r,"open")}><Eye aria-hidden="true"/>{i?"Ouvrir":"Open"}</button></td>
  </tr>;
 }
-function OrderOption({o,lang}:{o:Row;lang:"en"|"fr"}){
+/** One order in the list: the patient, the tests by the names of the hospital's test list, and the moment of the request. */
+function OrderOption({o,names}:{o:Row;names:(codes:unknown)=>string}){
  const who=usePatientLabel(o.patientId);
- return <option value={str(o.orderId)}>{(who||shownPatientNumber(str(o.patientId)))+" · "+(Array.isArray(o.testCodes)?(o.testCodes as unknown[]).map(c=>plainCode(str(c),lang)).join(", "):"")+" · "+when(o.requestedAt)}</option>;
+ return <option value={str(o.orderId)}>{(who||shownPatientNumber(str(o.patientId)))+" · "+names(o.testCodes)+" · "+when(o.requestedAt)}</option>;
 }
 
 /** Samples sent to outside laboratories, and the list of those laboratories. */
@@ -253,6 +254,10 @@ export function SentOutTests(){
  const so=useLabList("sendouts","sendouts"),labs=useLabList("outside-labs","outsideLabs"),orders=useLabList("orders","orders");
  const [nf,setNf]=useState({order:"",test:"",lab:"",why:"",due:"",cost:""}),[lf,setLf]=useState({n:"",d:"",t:""});
  const [sf,setSf]=useState({who:"",temp:"",n:"",res:"",ref:"",ok:"",c:"",why:""}),[err,setErr]=useState("");
+ const testNames=useTestNames();
+ // Choosing the order writes its test, so it is not typed again; a test typed by hand is kept.
+ const testsOf=(id:string)=>{const o=(orders.rows??[]).find(x=>str(x.orderId)===id);return o?testNames(o.testCodes).replace(/^—$/,"").slice(0,200):"";};
+ const pickOrder=(id:string)=>setNf({...nf,order:id,test:!nf.test.trim()||nf.test===testsOf(nf.order)?testsOf(id):nf.test});
  const people=useStaffNames(),nameOf=usePaperNames(so.rows??[],l);
  const all=so.rows??[];const count=(k:number)=>so.rows?String(k===0?all.length:all.filter(r=>r.status===SO_STATUS[k]).length):"—";
  const shown=tab===0?all:all.filter(r=>r.status===SO_STATUS[tab]);
@@ -332,7 +337,7 @@ export function SentOutTests(){
   </LiveDialog>}
   <DualPreview content={pv} lang={l} onClose={()=>setPv(null)}/>
   {open==="new"&&<LiveDialog lang={l} title={w.soNew} save={l==="fr"?"Créer":"Create"} busy={busy} onSave={()=>void submitNew()} onClose={close}>
-   <Fld id="so-new-order" label={i?"Patient":"Patient"}><select id="so-new-order" className={f.in} value={nf.order} onChange={e=>setNf({...nf,order:e.target.value})}><option value="">—</option>{(orders.rows??[]).filter(o=>o.status!=="CANCELLED").map(o=><OrderOption key={str(o.orderId)} o={o} lang={l}/>)}</select></Fld>
+   <Fld id="so-new-order" label={i?"Patient":"Patient"}><select id="so-new-order" className={f.in} value={nf.order} onChange={e=>pickOrder(e.target.value)}><option value="">—</option>{(orders.rows??[]).filter(o=>o.status!=="CANCELLED").map(o=><OrderOption key={str(o.orderId)} o={o} names={testNames}/>)}</select></Fld>
    <Fld id="so-new-test" label={i?"Examen":"Test"}><input id="so-new-test" className={f.in} value={nf.test} onChange={e=>setNf({...nf,test:e.target.value})}/></Fld>
    <Fld id="so-new-lab" label={i?"Laboratoire extérieur":"Outside laboratory"}><select id="so-new-lab" className={f.in} value={nf.lab} onChange={e=>setNf({...nf,lab:e.target.value})}><option value="">—</option>{activeLabs.map(x=><option key={str(x.outsideLabId)} value={str(x.outsideLabId)}>{str(x.name)}</option>)}</select></Fld>
    <Fld id="so-new-why" label={i?"Motif":"Reason"}><select id="so-new-why" className={f.in} value={nf.why} onChange={e=>setNf({...nf,why:e.target.value})}><option value="">—</option>{SO_REASONS.map(o=><option key={o[0]} value={o[0]}>{o[i+1]}</option>)}</select></Fld>

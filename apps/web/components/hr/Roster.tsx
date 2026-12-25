@@ -5,6 +5,7 @@ import {ArrowRightLeft,CalendarCheck,CalendarDays,CalendarPlus,Copy,FolderOpen,L
 import {StaffPicker} from "./StaffPicker";
 import {ModuleSettingsPanel} from "../settings/ModuleSettingsPanel";
 import {SettingProposals} from "../operations/SettingProposals";
+import {useMayRead} from "../../lib/app-shell/viewer-access";
 import {useFacilityNumber} from "../../lib/settings/use-facility-codes";
 import {useRef,useState} from "react";
 import {call,newKey,UUID_RE} from "../../lib/hr/client";
@@ -20,7 +21,9 @@ import {PrintListLink} from "../print-lists/PrintListLink";
 const STATUSES=["DRAFT","SUBMITTED","PUBLISHED","SUPERSEDED","REJECTED"] as const;
 
 function Inner(){
- const {t,lang}=useHr();
+ const {t,lang,caps}=useHr();
+ // The forms are offered to those who make rosters only; the service checks again.
+ const makes=caps.phase!=="loading"&&caps.can(M24.rosterManage)!==false;
  const [dept,setDept]=useState("");const [status,setStatus]=useState("");const [page,setPage]=useState(0);
  const [sel,setSel]=useState<string|null>(null);
  const [nr,setNr]=useState({dept:"",start:"",end:""});
@@ -49,6 +52,9 @@ function Inner(){
  const newReason=!UUID_RE.test(nr.dept)||!nr.start||!nr.end||nr.end<nr.start?t("disabled.input"):null;
  const shiftReason=why(["DRAFT"])??(!UUID_RE.test(sh.template)||!sh.date||(sh.staff!==""&&!UUID_RE.test(sh.staff))?t("disabled.input"):null);
 
+ // Refused the rosters means refused everything on this page (same rule in the service): said once, without empty cards and forms.
+ if(list.phase==="failed"&&list.failure?.status===403)return <DwCard title={t("ro.list")}><FailureView failure={list.failure} onRetry={list.reload}/></DwCard>;
+
  return <>
  <SwapList version={swapTick}/>
  <div className="cx-grid2">
@@ -71,7 +77,7 @@ function Inner(){
        <button type="button" className="button-secondary b" aria-haspopup="dialog" onClick={()=>{setSel(x.id);setChk(null);setFailure(null);setRejecting(false);setSwapFor(null);}}><FolderOpen aria-hidden="true"/><span>{t("dir.open")}</span></button>])}/>
      <DwPages page={list.data.page} size={list.data.size} total={list.data.total} onPage={setPage} previous={t("common.previous")} next={t("common.next")}/></>}
    </div>
-   <form className="cx-form" noValidate onSubmit={e=>e.preventDefault()}>
+   {makes&&<form className="cx-form" noValidate onSubmit={e=>e.preventDefault()}>
     <h3>{t("ro.new")}</h3>
     <DwField required label={t("common.department")}><select value={nr.dept} onChange={e=>{setNr({...nr,dept:e.target.value});key.current=newKey();}}>
      <option value="">-</option>{(org.data?.departments??[]).map((d:any)=><option key={d.id} value={d.id}>{d.name||d.code}</option>)}</select></DwField>
@@ -79,31 +85,31 @@ function Inner(){
     <DwField required label={t("ro.periodEnd")}><DateInput type="date" value={nr.end} onChange={e=>{setNr({...nr,end:e.target.value});key.current=newKey();}}/></DwField>
     <DwRow><ActionButton need={M24.rosterManage} icon={CalendarPlus} tone="primary" label={t("ro.create")} reason={newReason} busy={busy}
      onClick={()=>void run<any>(()=>call("POST","rosters",{key:key.current,body:{departmentId:nr.dept,periodStart:nr.start,periodEnd:nr.end}}),d=>{key.current=newKey();setSel(d.id);setDone(t("ro.create"));})}/></DwRow>
-   </form>
+   </form>}
   </DwCard>
   <DwCard title={t("ro.templates")}>
-   {org.phase==="failed"&&org.failure&&<FailureView failure={org.failure} onRetry={org.reload}/>}
+   {makes&&org.phase==="failed"&&org.failure&&<FailureView failure={org.failure} onRetry={org.reload}/>}
    {tpls.phase==="loading"&&!tpls.data&&<Loading/>}
    {tpls.phase==="failed"&&tpls.failure&&<FailureView failure={tpls.failure} onRetry={tpls.reload}/>}
    {tpls.phase==="ready"&&tpls.data?.length===0&&<DwEmpty>{t("common.noneYet")}</DwEmpty>}
    {(tpls.data??[]).length>0&&<DwTable label={t("ro.templates")} keys={(tpls.data??[]).map((x:any)=>x.id)} cols={[t("ro.templateCode"),t("pr.colTime"),t("ro.minutes")]}
     rows={(tpls.data??[]).map((x:any)=>[<b>{x.code}</b>,String(x.startTime).slice(0,5),String(x.durationMinutes)])}/>}
-   <form className="cx-form" noValidate onSubmit={e=>e.preventDefault()}>
+   {makes&&<form className="cx-form" noValidate onSubmit={e=>e.preventDefault()}>
     <h3>{t("ro.addTemplate")}</h3>
     <DwField required label={t("ro.templateCode")}><input value={tp.code} maxLength={32} onChange={e=>setTp({...tp,code:e.target.value.trim().toUpperCase()})}/></DwField>
     <DwField required label={t("ro.start")}><input type="time" value={tp.start} onChange={e=>setTp({...tp,start:e.target.value.trim()})}/></DwField>
     <DwField required label={t("ro.minutes")}><input inputMode="numeric" value={minutes} onChange={e=>setTp({...tp,minutes:e.target.value.trim()})}/></DwField>
     <DwRow><ActionButton need={M24.rosterManage} icon={Plus} label={t("ro.addTemplate")} busy={busy} reason={/^[A-Z0-9_-]{1,32}$/.test(tp.code)&&/^\d{2}:\d{2}$/.test(tp.start)&&/^\d{2,3}$/.test(minutes)?null:t("disabled.input")}
      onClick={()=>void run(()=>call("POST","shift-templates",{body:{code:tp.code,startTime:tp.start,durationMinutes:Number(minutes)}}),()=>{setTp({...tp,code:""});setDone(t("ro.addTemplate"));})}/></DwRow>
-   </form>
-   <form className="cx-form" noValidate onSubmit={e=>e.preventDefault()}>
+   </form>}
+   {makes&&<form className="cx-form" noValidate onSubmit={e=>e.preventDefault()}>
     <h3>{t("ro.coverage")}</h3>
     <DwField required label={t("common.department")}><select value={cov.dept} onChange={e=>setCov({...cov,dept:e.target.value})}><option value="">-</option>{(org.data?.departments??[]).map((d:any)=><option key={d.id} value={d.id}>{d.name||d.code}</option>)}</select></DwField>
     <DwField required label={t("ro.template")}><select value={cov.template} onChange={e=>setCov({...cov,template:e.target.value})}><option value="">-</option>{(tpls.data??[]).map((x:any)=><option key={x.id} value={x.id}>{x.code}</option>)}</select></DwField>
     <DwField required label={t("ro.minStaff")}><input inputMode="numeric" value={cov.min} onChange={e=>setCov({...cov,min:e.target.value.trim()})}/></DwField>
     <DwRow><ActionButton need={M24.rosterManage} icon={Save} label={t("ro.setCoverage")} busy={busy} reason={UUID_RE.test(cov.dept)&&UUID_RE.test(cov.template)&&/^\d{1,3}$/.test(cov.min)?null:t("disabled.input")}
      onClick={()=>void run(()=>call("POST","coverage",{body:{departmentId:cov.dept,templateId:cov.template,minStaff:Number(cov.min)}}),()=>setDone(t("ro.setCoverage")))}/></DwRow>
-   </form>
+   </form>}
   </DwCard>
  </div>
  {!sel&&(failure||done)&&<div>
@@ -156,7 +162,7 @@ function Inner(){
         {x.staffId&&["DRAFT","SUBMITTED","PUBLISHED"].includes(r.status)&&<ActionButton icon={ArrowRightLeft} label={t("sw.request")} reason={swapReason} onClick={()=>setSwapFor(x)}/>}
        </DwRow>])}/>}
      {swapFor&&<SwapAsk key={swapFor.id} shift={swapFor} onClose={()=>setSwapFor(null)} onSent={()=>{setSwapFor(null);setSwapTick(n=>n+1);setDone(t("sw.sent"));}}/>}
-     <form className="cx-form" noValidate onSubmit={e=>e.preventDefault()}>
+     {makes&&<form className="cx-form" noValidate onSubmit={e=>e.preventDefault()}>
       <h3>{t("ro.addShift")}</h3>
       <DwField required label={t("ro.template")}><select value={sh.template} onChange={e=>setSh({...sh,template:e.target.value})}><option value="">-</option>{(tpls.data??[]).map((x:any)=><option key={x.id} value={x.id}>{x.code}</option>)}</select></DwField>
       <DwField required label={t("common.date")}><DateInput type="date" value={sh.date} onChange={e=>setSh({...sh,date:e.target.value})}/></DwField>
@@ -164,7 +170,7 @@ function Inner(){
       <DwField label={t("ro.isOvertime")}><input type="checkbox" checked={sh.ot} onChange={e=>setSh({...sh,ot:e.target.checked})}/></DwField>
       <DwRow><ActionButton need={M24.rosterManage} icon={CalendarPlus} label={t("ro.add")} reason={shiftReason} busy={busy}
        onClick={()=>void run(()=>call("POST",`rosters/${r.id}/shifts`,{body:{templateId:sh.template,staffId:sh.staff||null,date:sh.date,overtime:sh.ot}}),()=>setDone(t("ro.add")))}/></DwRow>
-     </form>
+     </form>}
     </>}
    </section>
   </DwRoot>
@@ -172,5 +178,5 @@ function Inner(){
  </>;
 }
 // Drawing 9 leave settings: the self-approval rule is shown as a fixed line, never a toggle (AGENTS 5); the leave service refuses it on the server.
-function Settings(){const {t,lang}=useHr();return <><p role="note"><strong>{t("lv.selfRule")}</strong></p><ModuleSettingsPanel base="/api/hr/proxy/facility-settings" lang={lang}/><SettingProposals base="/api/hr/proxy/facility-settings" lang={lang}/></>;}
+function Settings(){const {t,lang}=useHr();const may=useMayRead("hrRosters");if(!may)return null;return <><p role="note"><strong>{t("lv.selfRule")}</strong></p><ModuleSettingsPanel base="/api/hr/proxy/facility-settings" lang={lang}/><SettingProposals base="/api/hr/proxy/facility-settings" lang={lang}/></>;}
 export function Roster({lead}:{lead?:{en:string;fr:string}}={}){return <HrFrame screen="M24-S03" intro="ro.intro" lead={lead} drawn={9} icon={CalendarDays}><Inner/><Settings/></HrFrame>;}

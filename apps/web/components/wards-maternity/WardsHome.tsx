@@ -6,6 +6,7 @@
  * vital-sign alerts from M06 observation alerts. Women in labour (midwife) come from the maternity service. Requests
  * waiting for a bed come from M04 adt/admission-requests (V1163): approval first (Open), then Give a bed. A list that cannot be read says so.
  */
+import {stayReason,type StayReasonRead} from "../../lib/beds/stay-reason";
 import {readOpenAlerts} from "../../lib/nursing/patient-alerts.mjs";
 import {Bed,BedDouble,Clock,DoorOpen,HeartPulse,NotebookPen,Play,Siren,UserPlus,Users} from "lucide-react";
 import {BedMark} from "../ui/BedMark";
@@ -127,9 +128,9 @@ export function WardRoleHome({role,user}:{role:WardRole;user?:string|null}){
    const found:Record<string,{reason:string;doctor:string|null}>={};
    for(let i=0;i<ids.length;i+=4){
     await Promise.all(ids.slice(i,i+4).map(async id=>{
-     const r=await bff<{details?:{admissionReason?:string;responsibleDoctorId?:string|null}|null}>("beds","GET","stay-details/"+id.toLowerCase());
-     const d=r.ok?r.data?.details:null;
-     if(d&&typeof d.admissionReason==="string")found[id]={reason:d.admissionReason,doctor:typeof d.responsibleDoctorId==="string"?d.responsibleDoctorId:null};
+     const r=await bff<StayReasonRead&{details?:{responsibleDoctorId?:string|null}|null}>("beds","GET","stay-details/"+id.toLowerCase());
+     const why=r.ok?stayReason(r.data):null,doctor=r.ok?r.data?.details?.responsibleDoctorId:null;
+     if(why)found[id]={reason:why,doctor:typeof doctor==="string"?doctor:null};
     }));
     if(!live)return;
    }

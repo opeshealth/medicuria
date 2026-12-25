@@ -30,6 +30,19 @@ class PrescriberAllergyMessageTest {
   }
   assertThrows(RuntimeException.class,()->PharmacyQuestionRelay.request(event(PharmacyQuestionRelay.REFUSED,"{\"recipientId\":\""+prescriber+"\",\"reason\":\"INVALID_CODE\"}")),"no prescription, no link");
  }
+ /** "Not supplied" names the medicine and the reason in both languages; the hospital's own reason is never shown as a code. */
+ @Test void notSuppliedNamesTheMedicineAndTheReason(){
+  UUID prescriber=UUID.randomUUID(),order=UUID.randomUUID();
+  Map<String,String> words=Map.of("BOUGHT_OUTSIDE","acheté dehors","NO_MONEY","pas d’argent","PATIENT_REFUSED","le patient a refusé","OUT_OF_STOCK","rupture de stock","NOT_COLLECTED","jamais retiré","3_DAYS.LATE","Ouvrez l’ordonnance");
+  words.forEach((reason,french)->{
+   var m=PharmacyQuestionRelay.request(event(PharmacyQuestionRelay.REFUSED,"{\"recipientId\":\""+prescriber+"\",\"orderId\":\""+order+"\",\"reason\":\""+reason+"\",\"notSupplied\":\"Amoxicillin 500 mg\"}"));
+   String body=m.get("body").toString();
+   assertEquals(prescriber.toString(),m.get("recipientRef"));assertEquals("/workforce/prescriptions/orders/"+order,m.get("link"));
+   assertTrue(m.get("title").toString().contains("did not supply")&&m.get("title").toString().contains("pas remis"));
+   assertTrue(body.startsWith("Amoxicillin 500 mg: ")&&body.contains(" / Amoxicillin 500 mg : "),"the medicine, in both languages");
+   assertTrue(body.contains(french),reason);assertFalse(body.contains(reason),"words, not a code");
+  });
+ }
  @Test void anUnknownEventOrNoPrescriberIsNeverSent(){
   assertThrows(RuntimeException.class,()->PharmacyQuestionRelay.request(event("medication.other","{}")));
   assertThrows(RuntimeException.class,()->PharmacyQuestionRelay.request(event(PharmacyQuestionRelay.ALLERGY,"{}")));

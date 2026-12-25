@@ -1620,14 +1620,19 @@ export function handleM19Get(path, url, jsonRes) {
     const span = Array.from({length: days}, (_x, k) => dayOf(Date.now() - (days - 1 - k) * 86400000));
     const today = span[span.length - 1];
     const paid = st.payments.filter((p) => p.status === "CONFIRMED" && span.includes(dayOf(p.createdAt)));
+    const kept = (st.deposits || []).filter((d) => span.includes(dayOf(d.issuedAt)));
+    const back = st.refunds.filter((r) => r.status === "SETTLED" && r.settledAt && dayOf(r.settledAt) === today);
     const sum = (l) => l.reduce((s, p) => s + Number(p.amountMinor || 0), 0);
-    const currencies = [...new Set(paid.map((p) => p.currency))].map((currency) => {
+    const currencies = [...new Set([...paid, ...kept, ...back].map((p) => p.currency))].map((currency) => {
+      const dep = kept.filter((d) => d.currency === currency), depNow = dep.filter((d) => dayOf(d.issuedAt) === today);
       const all = paid.filter((p) => p.currency === currency);
       const now = all.filter((p) => dayOf(p.createdAt) === today);
       const hour = (p) => Number(new Intl.DateTimeFormat("en-GB", {timeZone: zone, hour: "2-digit", hourCycle: "h23"}).format(new Date(p.createdAt)));
       return {
         currency, todayMinor: sum(now), todayReceipts: now.length,
-        byDay: span.map((d) => { const l = all.filter((p) => dayOf(p.createdAt) === d); return {day: d, amountMinor: sum(l), receipts: l.length}; }),
+        todayDepositsMinor: sum(depNow), todayDepositReceipts: depNow.length, todayGivenBackMinor: sum(back.filter((r) => r.currency === currency)),
+        depositsByTender: [...new Set(depNow.map((d) => d.tenderCode))].map((tenderCode) => { const l = depNow.filter((d) => d.tenderCode === tenderCode); return {tenderCode, amountMinor: sum(l), receipts: l.length}; }),
+        byDay: span.map((d) => { const l = all.filter((p) => dayOf(p.createdAt) === d); return {day: d, amountMinor: sum(l), receipts: l.length, depositsMinor: sum(dep.filter((x) => dayOf(x.issuedAt) === d))}; }),
         byHour: [...new Set(now.map(hour))].sort((a, b) => a - b).map((h) => { const l = now.filter((p) => hour(p) === h); return {hour: h, amountMinor: sum(l), receipts: l.length}; }),
         byTender: [...new Set(now.map((p) => p.tenderCode))].map((tenderCode) => {
           const l = now.filter((p) => p.tenderCode === tenderCode), waiting = sum(l.filter((p) => p.verified === false));
@@ -2316,6 +2321,7 @@ export function handleM19Post(path, parsedBody, claims, jsonRes) {
     }
     if (refAct[2] === "settle") {
       ref.status = "SETTLED";
+      ref.settledAt = nowIso(0);
       ref.settlementRef = body.settlementRef || "REF-OUT";
       const inv = ref.invoiceId ? st.invoices.find((i) => i.invoiceId === ref.invoiceId) : null;
       if (inv) {

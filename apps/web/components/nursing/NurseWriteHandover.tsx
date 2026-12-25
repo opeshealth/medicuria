@@ -17,6 +17,8 @@
  * opened again, dropped on send or Cancel; nothing is stored or sent). One command id per patient and intent, kept until
  * answered: a retry after a lost answer is a replay, and a patient already sent is not sent again.
  */
+import {startWard} from "../../lib/nursing/my-ward";
+import {stayReason,type StayReasonRead} from "../../lib/beds/stay-reason";
 import {SavedNotice,useSavedNotice} from "../ui/SavedNotice";
 import {useEffect,useMemo,useRef,useState} from "react";
 import {ArrowLeft,Bed,Clock,LayoutGrid,NotebookText,Pencil,Save,Send,UserRound,X} from "lucide-react";
@@ -87,12 +89,12 @@ let kept:Draft|null=null;
 /** The records of one stay for the handover. null: that part could not be read. */
 async function readStay(patientId:string,encounterId:string,tasks:Json[]|null,lang:Lang):Promise<StayRecords>{
  const [stay,rounds,doses,allergy]=await Promise.all([
-  bff<{details?:{admissionReason?:string}|null}>("beds","GET","stay-details/"+encounterId),
+  bff<StayReasonRead>("beds","GET","stay-details/"+encounterId),
   bff<{rounds?:Json[]}>("beds","GET","stay-rounds/"+encounterId),
   medicationCall<{doses?:Json[]}>("GET","mar/"+patientId),
   mayRead("allergies")?allergyCall<unknown>("GET","summary/"+patientId):null]);
  const state=allergy?.ok?allergyStateFrom(allergy.data,patientId,lang):null;
- return {reason:stay.ok?str(stay.data?.details?.admissionReason):null,allergy:state?allergyWords(state,lang):null,
+ return {reason:stay.ok?stayReason(stay.data)??"":null,allergy:state?allergyWords(state,lang):null,
   rounds:rounds.ok&&Array.isArray(rounds.data?.rounds)?rows(rounds.data.rounds).filter(x=>str(x.encounterId).toLowerCase()===encounterId):null,
   doses:doses.ok&&Array.isArray(doses.data?.doses)?rows(doses.data.doses):null,
   tasks:tasks&&tasks.filter(x=>str(x.encounterId).toLowerCase()===encounterId&&str(x.status)==="ASSIGNED")};
@@ -111,6 +113,8 @@ export function NurseWriteHandover({received,onClose}:{received:Json[];onClose:(
  useEffect(()=>{if(!kept?.ward)try{const w=window.localStorage.getItem(WARD_KEY)??"";if(isId(w))setWard(w.toLowerCase());}catch{/* no storage */}
   void fetch("/api/beds/proxy/occupancy",{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",redirect:"error"}).then(async r=>{
    const b=r.ok?await r.json() as {wards?:unknown}:null;
+   // Nothing kept: the handover starts on the same ward as the nurse's other pages; it can be changed above the patients.
+   if(b&&Array.isArray(b.wards))setWard(w=>w||startWard(rows(b.wards).filter(x=>isId(x.wardId)) as {wardId:string;occupied?:unknown}[]));
    setWards(b&&Array.isArray(b.wards)?{failed:false,rows:rows(b.wards).filter(w=>isId(w.wardId)).map(w=>({wardId:str(w.wardId).toLowerCase(),name:str(w.name)||str(w.ward)}))}:{rows:null,failed:true});
   }).catch(()=>setWards({rows:null,failed:true}));},[]);
  useEffect(()=>{let live=true;setBeds({rows:null,failed:false});if(!isId(ward))return;

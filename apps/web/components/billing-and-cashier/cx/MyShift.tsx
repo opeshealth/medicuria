@@ -106,7 +106,7 @@ export function MyShift(){
  const otherWays=tenders.active.filter(x=>str(x.kind)!=="CASH");
  const daily:Act={id:"daily",label:w("Print daily cashier report"),icon:<Printer aria-hidden="true"/>,onClick:()=>void print("print/daily-reports",{from:str(current?.openedAt),until:new Date().toISOString()},w("Daily cashier report"))};
  return <Page>
-  <Head icon={<Clock/>} title={w("My shift")} sub={w(alone?"Open, take payments, count and close.":"Open, take payments, count, submit. A supervisor closes.")}/>
+  <Head icon={<Clock/>} title={w("My shift")} sub={w(alone||!current?"Open, take payments, count and close.":"Open, take payments, count, submit. A supervisor closes.")}/>
   {shifts.failure&&<Note tone="urg">{w("The billing service is not answering")}</Note>}
   {!current?<Card><Note tone="warn" icon={<Lock aria-hidden="true"/>}>{w("No shift is open.")}</Note><Actions items={[openAct]} open={open} setOpen={setOpen} onDone={done}/></Card>
   :<Card><div className="cx-row between"><h2>{shiftNo(current)} · {who(current)}</h2><Badge s={str(current.status)==="SUBMITTED"?"Counted":"Open"}/></div>

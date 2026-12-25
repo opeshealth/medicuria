@@ -30,7 +30,7 @@ public class DepositService {
 
  static final String REFUND_SQL="SELECT r.refund_id AS \"refundId\",r.deposit_id AS \"depositId\",r.account_id AS \"accountId\",d.receipt_number AS \"depositReceiptNumber\","+
   "r.amount_minor AS \"amountMinor\",r.currency,r.reason,r.status,r.requested_at AS \"requestedAt\",r.decided_at AS \"decidedAt\",r.decision_note AS \"decisionNote\","+
-  "r.settled_at AS \"settledAt\",r.settlement_ref AS \"settlementRef\",r.journal_id AS \"journalId\",r.kind,r.version,(r.requested_by=?) AS \"requestedByMe\","+
+  "r.settled_at AS \"settledAt\",r.settlement_ref AS \"settlementRef\",r.journal_id AS \"journalId\",r.kind,r.version,(r.requested_by=?) AS \"requestedByMe\",r.requested_by AS \"requestedBy\","+
   "(SELECT ac.patient_ref FROM "+S+"m19_accounts ac WHERE ac.cell_id=r.cell_id AND ac.facility_id=r.facility_id AND ac.account_id=r.account_id) AS \"patientRef\" "+
   "FROM "+S+"m19_deposit_refunds r JOIN "+S+"m19_folio_deposits d ON d.cell_id=r.cell_id AND d.facility_id=r.facility_id AND d.deposit_id=r.deposit_id ";
 

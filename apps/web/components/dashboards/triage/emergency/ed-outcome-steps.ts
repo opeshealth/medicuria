@@ -34,7 +34,7 @@ async function openVisit(patientId:string):Promise<EncounterRow|null|"unread">{
 }
 
 const visitIds=new Map<string,string>();
-/** Opens a visit for a patient who never had one (brought in dead, or died before the consultation); its id, or null when refused. */
+/** Opens a visit for a patient who never had one (admitted straight from the emergency room, brought in dead, or died before the consultation); its id, or null when refused. */
 async function startVisit(patientId:string):Promise<string|null>{
  const patient=patientId.toLowerCase();let encounter=visitIds.get(patient);if(!encounter){encounter=uuidV4();visitIds.set(patient,encounter);}
  try{
@@ -50,14 +50,16 @@ export async function requestWardBed(patientId:string,wardId:string,reason:strin
  const why=reason.replace(/\s+/g," ").trim().slice(0,400);
  const visit=await openVisit(patientId);
  if(visit==="unread")return tr("The visit could not be read, so no bed was requested.","La visite n’a pas pu être lue : aucun lit n’a été demandé.");
- if(!visit)return tr("No open visit yet, so no bed was requested: the doctor opens the consultation, then asks for the admission.","Aucune visite ouverte : aucun lit n’a été demandé. Le médecin ouvre la consultation, puis demande l’hospitalisation.");
- const sum=await readEncounterSummary(patientId,visit.encounterId);
+ // A patient treated in the emergency room often has no visit yet: it is opened here, so the bed is asked in the same press. The service decides who may.
+ const encounterId=visit?visit.encounterId:await startVisit(patientId);
+ if(!encounterId)return tr("No open visit yet, so no bed was requested: the doctor opens the consultation, then asks for the admission.","Aucune visite ouverte : aucun lit n’a été demandé. Le médecin ouvre la consultation, puis demande l’hospitalisation.");
+ const sum=await readEncounterSummary(patientId,encounterId);
  if(!("revision" in sum))return refusedWords(sum.code,L);
  if(!sum.adt?.admissionRequested){
-  const asked=await adtCommand(patientId,visit.encounterId,"encounter.request_admission",{reason:why},adtIds,sum.revision);
+  const asked=await adtCommand(patientId,encounterId,"encounter.request_admission",{reason:why},adtIds,sum.revision);
   if(!asked.ok)return refusedWords(asked.code,L);
  }
- const details=await sendAdmissionDetails({patientId,encounterId:visit.encounterId},wardId,why,adtIds);
+ const details=await sendAdmissionDetails({patientId,encounterId},wardId,why,adtIds);
  return details.ok?null:tr("The bed was requested, but the ward and the reason were not saved with it.","Le lit est demandé, mais le service et le motif n’ont pas été enregistrés.");
 }
 

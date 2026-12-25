@@ -387,6 +387,12 @@ export function ConsultationQueue({lang,onRead,reload,headerAction,otherDay=fals
   }
   // The sentence depends on what the queue says now: the ticket as read after the answer, none when it has left, unknown when unread.
   const after=fresh?fresh.entries.find(e=>e.entryId===entry.entryId)??null:undefined;
+  // The answer was lost but the queue shows this patient in consultation with this very doctor: the press worked, so the consultation opens as it would have.
+  if(action==="START"&&outcome.kind==="unreachable"&&me&&after?.state==="IN_CONSULTATION"&&after.startedBy?.toLowerCase()===me.toLowerCase()){
+   kept.current=null;setSaid({code:"done",action,entry});
+   if(prepareChart(after,{encounterId:after.encounterId??null})){wantFocus.current=null;setGo(CLINICAL_WORKSPACE_ROUTE);}
+   return;
+  }
   const why=refusalReason(outcome,after,me);
   setSaid(null);setNotice(why===""?null:{reason:why,action,entry});
  }

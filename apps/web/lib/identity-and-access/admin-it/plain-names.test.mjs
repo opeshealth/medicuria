@@ -30,7 +30,25 @@ test("a failed message is named in words, in both languages", () => {
 });
 test("a backup says which part of the system it holds, without its identifier", () => {
   assert.equal(BACKUPS.map({id: "1", snapshotId: "identity-" + ID, kind: "FULL", status: "VERIFIED"}, ctx("en")).v.what, "Staff accounts · Full");
+  assert.equal(BACKUPS.map({id: "1", kind: "FULL", sizeBytes: 40000}, ctx("en")).v.size, "40 kB");
 });
 test("a recovery without a target time names the backup it starts from in words", () => {
   assert.equal(RECOVERY.map({id: "1", baseSnapshot: "clinical-" + ID}, ctx("fr")).v.point, "Soins aux patients");
+});
+// An access request, a form template and a place show words of one language (seen on the demo: "Allergy:read, Incident:read…", "French and English|Français et anglais", "Medicine|Médecine").
+const spec = load("./spec.ts", {});
+const reads = load("./bindings/facility-reads.ts", {"./shared": shared, "../model.ts": {L2: (o, l) => o.split("|")[l === "fr" ? 1 : 0], optionCode: o => o.split("|")[0]}, "../spec.ts": spec, "../../../../components/reliability/state-words": words});
+test("a stored choice is shown in the reader's language, kept by its half or whole", () => {
+  assert.equal(reads.departmentWord("Medicine", "fr"), "Médecine");
+  assert.equal(reads.departmentWord("Medicine|Médecine", "en"), "Medicine");
+  const {TEMPLATES} = load("./bindings/templates.ts", {"./shared": shared, "./facility-reads": reads, "../spec.ts": spec, "../../../../components/reliability/state-words": words, "../../../app-shell/workforce-routes.mjs": {screenPath: s}});
+  assert.equal(TEMPLATES.map({id: "1", status: "DRAFT", version: 1, fields: {language: "French and English|Français et anglais"}}, ctx("fr")).v.lang, "Français et anglais");
+});
+test("an access request is named by its job only when its rights are exactly that job's", async () => {
+  const jobs = [{code: "x", name_en: "Anaesthetist", name_fr: "Anesthésiste", permissions: ["b:read", "a:read"]}];
+  const {REQUESTS} = load("./bindings/access-requests.ts", {"./shared": shared, "../spec.ts": spec, "./choices": {choices: () => ({})}, "../../../../components/reliability/state-words": words,
+    "../../staff-accounts": {readJobs: async () => ({ok: true, data: {jobs}})}, "./identity-calls": {grantList: async () => ({ok: true, items: []})}});
+  await REQUESTS.read();
+  assert.equal(REQUESTS.map({request_id: "1", permissions: ["a:read", "b:read"]}, ctx("fr")).v.what, "Anesthésiste");
+  assert.notEqual(REQUESTS.map({request_id: "1", permissions: ["a:read", "b:read", "c:write"]}, ctx("fr")).v.what, "Anesthésiste");
 });

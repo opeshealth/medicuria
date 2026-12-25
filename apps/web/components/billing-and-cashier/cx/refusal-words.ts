@@ -20,6 +20,8 @@ export const REFUSALS:Record<string,readonly [string,string]>={
  tax_rate_not_active:["This tax rate is not approved yet. Approve it in Billing setup.","Ce taux de taxe n’est pas encore approuvé. Approuvez-le dans les réglages de facturation."],
  tender_not_configured:["This way to pay is not set up yet. Approve it in Billing setup.","Ce mode de paiement n’est pas encore réglé. Approuvez-le dans les réglages de facturation."],
  "print_template_not_configured:":["This paper has no approved print template yet. Approve it in Billing setup.","Ce document n’a pas encore de modèle approuvé. Approuvez-le dans les réglages de facturation."],
+ hospital_name_not_set:["Enter the hospital name in the hospital profile first. The papers carry it.","Saisissez d’abord le nom de l’hôpital dans son profil. Les documents le portent."],
+ template_active_exists:["A template for this paper is already in use. Retire it first.","Un modèle de ce document est déjà en vigueur. Retirez-le d’abord."],
  // Accounts, charges and invoices
  not_found:["This record was not found. Open the list again.","Cet enregistrement est introuvable. Rouvrez la liste."],
  account_already_open:["This patient already has an open account. Use that one.","Ce patient a déjà un compte ouvert. Utilisez-le."],

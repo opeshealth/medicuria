@@ -21,6 +21,7 @@ import {dischargeSummaryPrintPath} from "../../../../lib/print-bound/source-link
 import {screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
 import {facilityDayOf,facilityToday,showTime,useFacilityProfile} from "../../../../lib/facility-profile";
 import {useStaffDirectory} from "../../../../lib/hr/staff-directory";
+import {useCurrentStaff} from "../../../app-shell/CurrentStaff";
 import {usePatientIdentities,patientLabel} from "../../../shared-pickers/pickers";
 import {PatientTaskLink} from "../../../encounters/PatientTaskLink";
 import {OpenOrdersNotice} from "../../../encounters/OpenOrdersNotice";
@@ -407,6 +408,9 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
  const tasksGiven=useJsonRead<Record<string,unknown>[]>(sub===1?"/api/nursing/proxy/tasks-assigned-by-me?limit=100":null,pTasks);
  const staff=useStaffDirectory();
  const taskWho=usePatientIdentities([...(tasksMine.data??[]),...(tasksGiven.data??[])].map(x=>String(x.patientId??"").toLowerCase()).filter(x=>UUID.test(x)));
+ // The doctor who opens the discharge is proposed as the one who authorises it; the field stays theirs to change.
+ const me=useCurrentStaff(),mine=staff.entries.find(x=>me&&x.userRef?.toLowerCase()===me.toLowerCase())?.displayName??"";
+ useEffect(()=>{if(drawer?.kind==="discharge"&&mine)setDisAuthority(a=>a||mine);},[drawer,mine]);
  const sname=(ref:unknown)=>typeof ref==="string"?staff.find(ref)?.displayName??"—":"—";
  const taskState=(x:Record<string,unknown>)=>["PERFORMED","REVIEWED","CHECKED","VERIFIED"].includes(String(x.status??"").toUpperCase())?<Pill tone="ok">{t.doneW}</Pill>:x.overdue===true?<Pill tone="urg">{t.lateW}</Pill>:<Pill tone="warn">{t.dueW}</Pill>;
  const wired={
@@ -460,7 +464,7 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
     {ready&&<Table lang={lang} caption={t.mine} empty={list.length===0} cols={[{icon:Bed,label:t.bed},{icon:User,label:t.patient},{icon:IdCard,label:t.mrn},{icon:Clock,label:t.day},{icon:ClipboardList,label:t.diagnosis},{icon:HeartPulse,label:t.vitals},{icon:ListChecks,label:t.state},{icon:MousePointerClick,label:t.action}]}>
      {list.map(v=><tr key={v.encounterId}>
       <td>{places[v.encounterId]&&places[v.encounterId]!=="unread"?<BedMark/>:null}{where(v)}</td><td><PatientWho who={who[v.patientId]} lang={lang}/><SameNameNote is={same.get(v.patientId)} lang={lang}/></td>
-      <td>{v.recordNumber?v.recordNumber:<><span aria-hidden="true">—</span><span className={cx.why}>{t.noDetail}</span></>}</td><td>{daysSince(v.startedAt,now)??"—"}</td>
+      <td>{v.recordNumber||who[v.patientId]?.number?v.recordNumber||who[v.patientId]?.number:who[v.patientId]?.loading?"…":<><span aria-hidden="true">—</span><span className={cx.why}>{t.noDetail}</span></>}</td><td>{daysSince(v.startedAt,now)??"—"}</td>
       <td>{dxText(v.encounterId)}</td><td><LatestVitals patientId={v.patientId} encounterId={v.encounterId} lang={lang}/></td>
       <td>{v.stage==="DISCHARGED"?<Pill tone="warn">{t.signedInBed}</Pill>:v.stage==="DISCHARGE_PLANNED"?<Pill tone="warn">{t.planned}</Pill>:seenToday(v)?<Pill tone="ok">{t.seenToday}</Pill>:<Pill tone="rou">{t.active}</Pill>}</td>
       <td><span data-row-actions=""><Btn primary icon={ArrowRight} onClick={()=>setDrawer({kind:"stay",v})}>{t.open}</Btn></span></td>

@@ -10,6 +10,7 @@ import {screenLabel,screenPath} from "../../../lib/app-shell/workforce-routes.mj
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState,type MouseEvent} from "react";
 import Link from "next/link";
+import {useRouter} from "next/navigation";
 import q from "./triage-queue.module.css";
 import {facilityToday,showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import {yearsOld} from "../../../lib/facility-format";
@@ -308,13 +309,15 @@ export default function TriageQueueWorkspace(){
  // HAZ-24: two people of the same name, triaged or still waiting for triage, are both marked.
  const same=sameNames([...rows.map(r=>r.patientId),...reception.waiting.map(a=>a.patientId)],id=>identity[id]??receptionNames[id]);
  const nameOfArrival=(a:WaitingArrival)=>receptionNames[a.patientId]?.name??patientRef(a.patientId);
- const [opening,setOpening]=useState("");
+ const [opening,setOpening]=useState(""),router=useRouter();
  async function triageArrival(a:WaitingArrival){
   if(opening)return;
   setOpening(a.arrivalId);setReceptionSaid("");
   try{
    const answer=await reception.open(a);
    if(answer.kind!=="opened"){setReceptionSaid(wt[answer.kind]);void load(true);void reception.reload();return;}
+   // One press: the triage card opens at once and sends the first look, queue, call and start itself when it is signed.
+   if(canAssess!==false){setPatientHandoff(a.patientId);router.push(screenPath("M03-S03")+"?"+new URLSearchParams({patient:a.patientId,case:answer.caseId}).toString());return;}
    // The new case still waits for the first look, and often for the cashier: it is shown whatever the payment filter says.
    setFPay("all");await load(true);setFocusedCaseId(answer.caseId);
    requestAnimationFrame(()=>document.getElementById("m03-focused")?.focus());
@@ -349,16 +352,18 @@ export default function TriageQueueWorkspace(){
   // One next step per row, filled and first: the first look, the queue, the call, the start of the assessment, then its continuation.
   const next=triageNextStep(r,canAssess);
   const main=next==="firstLook"?"look":next==="enqueue"?"enq":next==="call"?"call":next==="start"?"start":"";
+  // Who may assess goes straight to the triage card, which sends the first look, queue, call and start on signing; no press for each step.
+  const card=canAssess===true&&["firstLook","enqueue","call","start"].includes(next);
   const i=list.findIndex(a=>a.key===main);if(i>0)list.unshift(...list.splice(i,1));
-  // Drawn row: one button. Starting or continuing the assessment reads "Triage", as drawn; the other first steps (first look, queue, call)
-  // keep their own words. Every other step and link is in the panel that opens on the row (Next steps for this patient).
+  // Drawn row: one button. For who may assess it reads "Triage", as drawn; the other first steps (first look, queue, call) keep their own
+  // words for the other jobs. Every single step and link is in the panel that opens on the row (Next steps for this patient).
   if(where==="row"){
    const first=list.find(a=>a.key===main),busy=(k:string)=>(pressed?.caseId===r.caseId&&pressed.key===k)||undefined;
-   if(next==="continue")return <Link className="button-primary" href={caseHref(r)} onClick={handoff(r.patientId)}><ClipboardCheck aria-hidden="true"/>{t.triageBtn}</Link>;
+   if(next==="continue"||card)return <Link className="button-primary" href={caseHref(r)} onClick={handoff(r.patientId)}><ClipboardCheck aria-hidden="true"/>{t.triageBtn}</Link>;
    if(first){const Icon=first.key==="start"?Stethoscope:actionIcons[first.key]??Check;return <button type="button" disabled={first.disabled} aria-busy={busy(first.key)} className="button-primary" onClick={first.run}><Icon aria-hidden="true"/>{first.key==="start"?t.triageBtn:first.label}</button>;}
    return <Link className="button-secondary" href={caseHref(r)} onClick={handoff(r.patientId)}><Stethoscope aria-hidden="true"/>{t.triageBtn}</Link>;
   }
-  const rest=list.filter(a=>a.key!==main);
+  const rest=list.filter(a=>card||a.key!==main);// what the row no longer offers stays here
   return <div className={q.actions} role="group" aria-label={t.actions}>
    {rest.map(a=>{const Icon=actionIcons[a.key]??Check;return <button key={a.key} type="button" disabled={a.disabled} aria-busy={(pressed?.caseId===r.caseId&&pressed.key===a.key)||undefined} className="button-secondary" onClick={a.run}><Icon aria-hidden="true"/>{a.label}</button>;})}
   </div>;

@@ -171,7 +171,8 @@ function ListView({s,page,role,user,rights,data,rows,phase,forms,preview,name,wh
       <td data-l={t.state}><div><Pill code={r.st} lang={lang}/></div></td>
       <td><div>
        <Btn label={t.open} icon="eye" onClick={()=>onOpen(r)}/>
-       {first&&<Btn primary label={stepLabel(page,first,lang)+(BINDINGS[page]?.acts?.[first.id]?.recordOnly?" — "+t.recordOnly:"")} icon={first.icon} haspopup
+       {/* The row says the short name, one line per record; the opened record and the form say when a step is only a note. */}
+       {first&&<Btn primary label={stepLabel(page,first,lang)} icon={first.icon} haspopup
         disabled={secondBlocked(first,r,user)} title={secondBlocked(first,r,user)?anotherPerson(lang):undefined} onClick={()=>forms.act(first,r)}/>}
       </div></td></tr>;})}</tbody></table></div>
     :phase!=="ready"&&phase!=="none"?<PhaseMessage bare phase={phase as never} lang={lang} holder={readerWords(page,lang)} onRetry={()=>void data.reloadAll()}/>

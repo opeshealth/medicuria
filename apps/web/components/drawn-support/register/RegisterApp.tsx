@@ -285,17 +285,21 @@ function RegisterView({spec,screen,recordKey}:{spec:RegSpec;screen:RegScreen;rec
  }
  return <Dw><div className={css.reg} data-register={screen.id}>
   {body}
-  {dialog&&<FormDialog key={dialog.kind+("row" in dialog?dialog.row.key:"")+("step" in dialog?dialog.step.id:"")} spec={spec} screen={screen} conn={conn} dialog={dialog} ctx={state.ctx} lang={lang}
+  {dialog&&<FormDialog key={dialog.kind+("row" in dialog?dialog.row.key:"")+("step" in dialog?dialog.step.id:"")} spec={spec} screen={screen} conn={conn} dialog={dialog} ctx={state.ctx} lang={lang} title1={"row" in dialog&&dialog.row.patientRef?names(dialog.row.patientRef).replace(/^—$/,""):undefined}
    facts={dialog.kind==="act"?[...screen.f.map(f=>[f.l[lang],shown(dialog.row,f)] as [string,string]),...(dialog.row.facts??[]).map(([k,v])=>[k[lang],typeof v==="string"?v:v[lang]] as [string,string])].filter(x=>x[1]):undefined}
    onClose={()=>setDialog(null)} onDone={(text)=>{setDialog(null);setNotice({ok:true,text});setDocTurn(n=>n+1);reload();}}/>}
   {preview.node}
  </div></Dw>;
 }
 
+/** The codes for a write that was sent and never answered. A list that could not be read before the write is another matter: nothing was sent then. */
+const ANSWER_LOST=/^(?:operations|insurance|referrals?)_(?:upstream_)?unavailable$/;
 /** Why a step or a new record was refused, in plain words. */
 function refusalText(res:Extract<ActResult,{ok:false}>,lang:Lang):string{
  const r=R[lang],own=refusedWords(res.error,lang);
  if(own)return r.notSaved+own;
+ // The answer did not come back: the service may have saved it all the same, so "Not saved" would be a guess and invite a second record.
+ if(ANSWER_LOST.test(res.error)&&(res.status===503||res.status===0&&(typeof navigator==="undefined"||navigator.onLine)))return r.answerLost;
  return res.status===0?r.offline:res.status===401?r.login:res.status===403&&!isKnownServerCode(res.error)?r.denied:res.error==="stale_version"?r.changed:
   // The mismatch itself was saved: "Not saved" would send the bag back to the bed.
   res.error==="bedside_identity_mismatch"?serverMessage(res.error,lang):r.notSaved+serverMessage(res.error,lang);
@@ -309,7 +313,7 @@ const show=(v:string|undefined,f:Field,lang:Lang)=>{
  return v;
 };
 
-function FormDialog({spec,screen,conn,dialog,ctx,lang,facts,onClose,onDone}:{spec:RegSpec;screen:RegScreen;conn:Connector|undefined;dialog:Dialog;ctx:unknown;lang:Lang;/** What the record says, for the person who checks it. */facts?:[string,string][];onClose:()=>void;onDone:(text:string)=>void}){
+function FormDialog({spec,screen,conn,dialog,ctx,lang,title1,facts,onClose,onDone}:{spec:RegSpec;screen:RegScreen;conn:Connector|undefined;dialog:Dialog;ctx:unknown;lang:Lang;/** The patient of the record, by name and number. */title1?:string;/** What the record says, for the person who checks it. */facts?:[string,string][];onClose:()=>void;onDone:(text:string)=>void}){
  const r=R[lang];
  const refused=dialog.kind==="act"?dialog.refused??"":"";
  const [err,setErr]=useState(refused),[busy,setBusy]=useState(false);
@@ -382,7 +386,7 @@ function FormDialog({spec,screen,conn,dialog,ctx,lang,facts,onClose,onDone}:{spe
  };
  return <InFrontDialog open onClose={onClose} title={title} icon={step?iconOf(step.icon):Plus} size="form" placement="side" lang={lang} busy={busy}>
   <div className={css.regForm}><form className="cx-form" noValidate ref={form} onSubmit={submit}>
-   {row&&<p><b>{show(row.v[screen.f[0].k],screen.f[0],lang)||row.id}</b></p>}
+   {row&&<p><b>{title1||show(row.v[screen.f[0].k],screen.f[0],lang)||row.id}</b></p>}
    {(step?.second&&facts||plain&&facts)&&<dl className="cx-kv">{facts.map(([k,v])=><div key={k} style={{display:"contents"}}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
    {step?.second&&!row?.onePerson&&<p className="fnote">{r.second}</p>}
    {dialog.kind==="attach"&&<p className="fnote">{fn?r.attachStored:r.attachNote}</p>}

@@ -1,6 +1,6 @@
 // A quantity on the pharmacy pages is written as staff read it, never as the record holds it (6.0000 UNIT).
 import test from "node:test";import assert from "node:assert/strict";import {readFileSync} from "node:fs";
-import {quantityWords} from "../apps/web/lib/pharmacy/quantity-words.mjs";
+import {otherUnitWords,quantityWords,sameUnit} from "../apps/web/lib/pharmacy/quantity-words.mjs";
 test("the amount loses its empty decimals and the unit is a word",()=>{
  assert.equal(quantityWords("6.0000","UNIT","en"),"6 units");assert.equal(quantityWords("1.0000","UNIT","en"),"1 unit");
  assert.equal(quantityWords("6.0000","UNIT","fr"),"6 unités");assert.equal(quantityWords("2.5000","ML","fr"),"2,5 ml");
@@ -28,4 +28,19 @@ test("a pharmacy rule is decided with its own words on the form, and only offere
 });
 test("one batch is written as one batch",()=>{
  assert.match(readFileSync(new URL("../apps/web/components/pharmacy/PharmacyStockPages.tsx",import.meta.url),"utf8"),/all\.length===1\?y\.batchWord:y\.batchesWord/);
+});
+test("a batch in another unit is not offered as stock, and the drawer says what to do",()=>{
+ assert.equal(sameUnit("TABLET","UNIT"),false);assert.equal(sameUnit("unit","UNIT"),true);assert.equal(sameUnit("",null),true,"an unwritten unit hides nothing");
+ assert.equal(otherUnitWords("E-A1","TABLET","UNIT","en"),"Batch E-A1 is recorded in tablets, the prescription in units. It cannot be given. Take it out of stock, then receive it again in units.");
+ assert.match(otherUnitWords("E-A1","TABLET","UNIT","fr"),/enregistré en comprimés, l’ordonnance en unités/);
+ const drawer=readFileSync(new URL("../apps/web/components/pharmacy/drawn/dispense.tsx",import.meta.url),"utf8");
+ assert.match(drawer,/onShelf\(b\)&&sameUnit\(b\.unit,row\.unit\)/);assert.match(drawer,/noStock=otherUnit\?otherUnitWords/);
+});
+test("the birth date in a drawer's title is a day, without a time zone",()=>{
+ const data=readFileSync(new URL("../apps/web/components/pharmacy/drawn/data.ts",import.meta.url),"utf8");
+ assert.match(data,/showDay\(s\(v\?\.dateOfBirth\)\)/);assert.doesNotMatch(data,/dateOfBirth\),\{part:"date",utc:true\}/);
+});
+test("a check left open after its stock was freed is explained, not shown as a code",()=>{
+ const src=readFileSync(new URL("../apps/web/components/pharmacy/drawn/dispense.tsx",import.meta.url),"utf8");
+ assert.match(src,/release_quantity_exceeded:\["An earlier check of this medicine is still open/);
 });

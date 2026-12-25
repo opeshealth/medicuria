@@ -56,6 +56,8 @@ export function Approvals(){
   ...listOf(covR.data).map(x=>({...x,refundId:x.coverageId,amountMinor:x.limitMinor??undefined,reason:x.basisRef,patientName:str(x.patientName)||(()=>{const n=names(x.patientRef);return n&&n!=="—"?n:"";})(),kind:(str(x.kind)==="EXEMPTION"?"Exemption":"Credit") as Req["kind"],path:"coverages/"+str(x.coverageId)})),
   ...listOf(corr.data).filter(x=>!!CORRECTIONS[str(x.kind)]).map(x=>({...x,refundId:x.requestId,patientName:str(x.patientName)||(()=>{const n=x.patientRef?names(x.patientRef):"";return n&&n!=="—"?n:"";})(),kind:CORRECTIONS[str(x.kind)],path:"correction-requests/"+str(x.requestId)})),
   ...wo.rows.map(x=>({...x,refundId:x.claim_id,amountMinor:x.amount_minor,patientName:(()=>{const n=names(x.patient_ref);return n&&n!=="—"?n:"";})(),requestedBy:x.requested_by,requestedByMe:x.requested_by_me===true,decisionNote:x.decision_note,kind:"Write-off" as const,path:"claim-writeoff-decision/"+str(x.id)}))];
+ // What waits for a decision stands first; the rest keeps its order.
+ rows.sort((x,y)=>Number(str(y.status)==="REQUESTED")-Number(str(x.status)==="REQUESTED"));
  const st=(r:R)=>stateWord(r.status);const dir=useStaffDirectory();
  const asker=(r:R)=>r.requestedByMe===true||r.capturedByMe===true?w("You"):dir.find(str(r.requestedBy))?.displayName?.trim()||"—";
  const cols:Col<Req>[]=[{t:w("Request"),f:r=><><b>{w(r.kind)}</b><small>{str(r.refundId).slice(0,8).toUpperCase()}</small></>,sort:r=>r.kind},

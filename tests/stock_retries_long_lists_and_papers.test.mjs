@@ -142,3 +142,11 @@ test("the ward home reads every ward, six at a time",async()=>{
  const s=read("apps/web/components/wards-maternity/WardsHome.tsx");
  assert.doesNotMatch(s,/ws\.slice\(/);assert.match(s,/boards=await readBoards\(ws\.map\(x=>x\.wardId\)/);
 });
+test("papers write quantities, places and dates as people read them, in both languages",()=>{
+ const {docTable}=loader()("apps/web/components/pharmacy/drawn/prints-data.ts");
+ const d={today:"2026-12-25",med:()=>"AMOXICILLIN 500MG TABS",person:()=>"Test Patient",stock:[{productCode:"A",batchNo:"B1",locationCode:"MAIN_SHELVES",available:"94.0000",reserved:"0.0000",onHand:"94.0000",unit:"TABLET",status:"ACTIVE",expiryDate:"2027-02-28"}]};
+ const restock=docTable("restock",d).rows[0];
+ assert.equal(restock[2],"Rayons principaux · Main shelves");assert.equal(restock[3],"94");assert.equal(restock[5],"28/02/2027");
+ assert.equal(docTable("expiry",d).rows[0][4],"94 comprimés · tablets");
+ assert.equal(docTable("partial",{...d,summary:{partials:[{productCode:"A",given:"4.0000",ordered:"9.0000",unit:"UNIT"}]}}).rows[0][2],"4 / 9 unités · units");
+});

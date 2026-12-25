@@ -4,6 +4,7 @@ import {useCallback,useContext,useEffect,useState} from "react";
 import {appliedTheme,DARK_THEME_PREVIEW,defaultPreferences,decodePreferences,encodePreferences,formatTime,PREFERENCE_KEY,sessionOnlyPreferences} from "../../../lib/workforce-preferences.mjs";
 import type {UiPreferences} from "../../../lib/workforce-preferences.mjs";
 import {InitialShellLanguage,readShellLang,setShellLang,useShellLangSync} from "../../../lib/app-shell/lang-sync";
+import {ViewerAccess} from "../../../lib/app-shell/viewer-access";
 import {screenLabel} from "../../../lib/app-shell/workforce-routes.mjs";
 import {Button,Field,FormActions,FormSection} from "../../../components/dashboards/kit";
 import "./settings.css";
@@ -16,13 +17,15 @@ function applyNonclinicalPreferences(p:UiPreferences){
  document.documentElement.dataset.medicuriaTheme=appliedTheme(p.theme);
 }
 const copy={
- en:{intro:"These preferences are saved in this browser.",display:"Display",language:"Language",time:"Time display",density:"Layout density",contrast:"Contrast",motion:"Animation and motion",theme:"Colour theme",themeLight:"Light",themeDark:"Dark",comfortable:"Comfortable",compact:"Compact",standard:"Standard",high:"Higher contrast",system:"Follow device preference",reduced:"Reduce motion",save:"Save preferences",reset:"Reset to defaults",saved:"Preferences saved.",error:"This browser did not keep the preferences. They apply until you close the page.",sample:"Time display preview",hours24:"24-hour",hours12:"12-hour"},
- fr:{intro:"Ces préférences sont enregistrées dans ce navigateur.",display:"Affichage",language:"Langue",time:"Format de l’heure",density:"Densité de l’interface",contrast:"Contraste",motion:"Animation et mouvement",theme:"Thème de couleur",themeLight:"Clair",themeDark:"Sombre",comfortable:"Confortable",compact:"Compact",standard:"Standard",high:"Contraste élevé",system:"Selon l'appareil",reduced:"Réduire les animations",save:"Enregistrer les préférences",reset:"Rétablir les valeurs par défaut",saved:"Préférences enregistrées.",error:"Ce navigateur n’a pas conservé les préférences. Elles s’appliquent jusqu’à la fermeture de la page.",sample:"Aperçu de l’heure",hours24:"24 heures",hours12:"12 heures"}
+ en:{intro:"These preferences are saved in this browser.",display:"Display",language:"Language",time:"Time display",density:"Layout density",contrast:"Contrast",motion:"Animation and motion",theme:"Colour theme",themeLight:"Light",themeDark:"Dark",comfortable:"Comfortable",compact:"Compact",standard:"Standard",high:"Higher contrast",system:"Follow device preference",reduced:"Reduce motion",save:"Save preferences",reset:"Reset to defaults",saved:"Preferences saved.",error:"This browser did not keep the preferences. They apply until you close the page.",sample:"Time display preview",hours24:"24-hour",start:"Start page",startHint:"Used from your next sign-in.",startWork:"My work",startQueue:"Patient queue",hours12:"12-hour"},
+ fr:{intro:"Ces préférences sont enregistrées dans ce navigateur.",display:"Affichage",language:"Langue",time:"Format de l’heure",density:"Densité de l’interface",contrast:"Contraste",motion:"Animation et mouvement",theme:"Thème de couleur",themeLight:"Clair",themeDark:"Sombre",comfortable:"Confortable",compact:"Compact",standard:"Standard",high:"Contraste élevé",system:"Selon l'appareil",reduced:"Réduire les animations",save:"Enregistrer les préférences",reset:"Rétablir les valeurs par défaut",saved:"Préférences enregistrées.",error:"Ce navigateur n’a pas conservé les préférences. Elles s’appliquent jusqu’à la fermeture de la page.",sample:"Aperçu de l’heure",hours24:"24 heures",start:"Page d’accueil",startHint:"Prise en compte à votre prochaine connexion.",startWork:"Mon travail",startQueue:"File d’attente",hours12:"12 heures"}
 };
 /** Language, theme, density, contrast and motion of this browser. They are kept in the browser only and touch no clinical data. */
 export default function StaffPreferences(){
  const requestLocale=useContext(InitialShellLanguage);
  const [p,setP]=useState<UiPreferences>(()=>({...defaultPreferences(),language:requestLocale??"en"}));
+ // The patient queue is offered as start page only to a person who may open it.
+ const queue=useContext(ViewerAccess)?.M03==="available";
  const [message,setMessage]=useState(""),[mounted,setMounted]=useState(false);
  useEffect(()=>{
   try{
@@ -71,6 +74,7 @@ export default function StaffPreferences(){
     <Field label={t.contrast} lang={p.language}><select disabled={!mounted} value={p.contrast} onChange={e=>update("contrast",e.target.value as UiPreferences["contrast"])}><option value="standard">{t.standard}</option><option value="high">{t.high}</option></select></Field>
     <Field label={t.motion} lang={p.language}><select disabled={!mounted} value={p.motion} onChange={e=>update("motion",e.target.value as UiPreferences["motion"])}><option value="system">{t.system}</option><option value="reduced">{t.reduced}</option></select></Field>
     <Field label={t.theme} lang={p.language}><select disabled={!mounted} value={appliedTheme(p.theme)} onChange={e=>update("theme",e.target.value as UiPreferences["theme"])}><option value="light">{t.themeLight}</option>{DARK_THEME_PREVIEW&&<option value="dark">{t.themeDark}</option>}</select></Field>
+    {queue&&<Field label={t.start} lang={p.language} hint={t.startHint}><select disabled={!mounted} value={p.startPage} onChange={e=>update("startPage",e.target.value as UiPreferences["startPage"])}><option value="work">{t.startWork}</option><option value="queue">{t.startQueue}</option></select></Field>}
     <div className="syn-settings-note form-note"><span>{t.sample}</span><p>{mounted?formatTime("2026-11-05T14:15:00.000Z",p.language,p.timeFormat):"—"}</p></div>
     <p role="status" aria-live="polite" className="syn-settings-status">{message}</p>
     <FormActions primary={t.save} icon={<Save aria-hidden="true"/>} secondary={<Button icon={RotateCcw} onClick={reset}>{t.reset}</Button>}/>

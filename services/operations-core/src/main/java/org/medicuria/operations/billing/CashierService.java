@@ -450,8 +450,8 @@ public class CashierService {
  /**
   * GET payments/totals?days=n: money received on each of the last n days of the hospital (today included) and today's money by hour, way to pay and
   * category, added up here over every confirmed payment. The lists of payments stop at 200 rows, so no screen adds up a day from them.
-  * Payments only, on the day they were confirmed, as on the receipts: refunds are not taken off and deposits are not included. Currencies are never
-  * added together. A payment is shared over the categories of its bill in proportion to their amounts on it; the parts add up to the payment.
+  * Payments are counted on the day they were confirmed, as on the receipts. Deposits and money given back stand beside them in fields of their own, so a
+  * page can show the same money as the shift. A transfer marked as never received is not money given back. Currencies are never added together. A payment is shared over the categories of its bill in proportion to their amounts on it; the parts add up to the payment.
   */
  public Map<String,Object> totals(OperationWorkflow.Actor a,int days){
   a.require("m19:read");
@@ -464,18 +464,35 @@ public class CashierService {
   String where="WHERE p.cell_id=? AND p.facility_id=? AND p.status='CONFIRMED' AND p.resolved_at>=? AND p.resolved_at<? ";
   return core.scoped(a,()->{
    Map<String,Map<String,Object>> out=new TreeMap<>();
+   // A currency is listed as soon as it has a payment, a deposit or money given back.
+   java.util.function.Function<Map<String,Object>,Map<String,Object>> of=row->out.computeIfAbsent(row.get("currency").toString().trim(),k->{
+    Map<String,Object> m=new LinkedHashMap<>();List<Map<String,Object>> all=new ArrayList<>();
+    for(java.time.LocalDate x=first;!x.isAfter(today);x=x.plusDays(1)){Map<String,Object> one=amount("day",x.toString(),0,0);one.put("depositsMinor",0L);all.add(one);}
+    m.put("currency",k);m.put("todayMinor",0L);m.put("todayReceipts",0L);m.put("todayDepositsMinor",0L);m.put("todayDepositReceipts",0L);m.put("todayGivenBackMinor",0L);m.put("byDay",all);
+    for(String part:List.of("byHour","byTender","byCategory","depositsByTender"))m.put(part,new ArrayList<Map<String,Object>>());
+    return m;});
    for(Map<String,Object> r:core.jdbc.queryForList("SELECT p.currency,to_char(p.resolved_at AT TIME ZONE ?,'YYYY-MM-DD') AS d,sum(p.amount_minor) AS amount,count(*) AS receipts FROM medicuria_operations.m19_payments p "+where+"GROUP BY 1,2",
      tz,a.cell(),a.facility(),from,until)){
-    Map<String,Object> c=out.computeIfAbsent(r.get("currency").toString().trim(),k->{
-     Map<String,Object> m=new LinkedHashMap<>();List<Map<String,Object>> all=new ArrayList<>();
-     for(java.time.LocalDate x=first;!x.isAfter(today);x=x.plusDays(1))all.add(amount("day",x.toString(),0,0));
-     m.put("currency",k);m.put("todayMinor",0L);m.put("todayReceipts",0L);m.put("byDay",all);
-     m.put("byHour",new ArrayList<Map<String,Object>>());m.put("byTender",new ArrayList<Map<String,Object>>());m.put("byCategory",new ArrayList<Map<String,Object>>());
-     return m;});
+    Map<String,Object> c=of.apply(r);
     long amount=((Number)r.get("amount")).longValue(),receipts=((Number)r.get("receipts")).longValue();
     for(Map<String,Object> x:list(c,"byDay"))if(x.get("day").equals(r.get("d"))){x.put("amountMinor",amount);x.put("receipts",receipts);}
     if(today.toString().equals(r.get("d"))){c.put("todayMinor",amount);c.put("todayReceipts",receipts);}
    }
+   // Deposits (direct payments too) count on the day they are received, not again when they are used on a bill.
+   for(Map<String,Object> r:core.jdbc.queryForList("SELECT d.currency,to_char(d.issued_at AT TIME ZONE ?,'YYYY-MM-DD') AS d,d.tender_code,sum(d.amount_minor) AS amount,count(*) AS receipts FROM medicuria_operations.m19_folio_deposits d "+
+     "WHERE d.cell_id=? AND d.facility_id=? AND d.issued_at>=? AND d.issued_at<? GROUP BY 1,2,3 ORDER BY 1,2,3",tz,a.cell(),a.facility(),from,until)){
+    Map<String,Object> c=of.apply(r);
+    long amount=((Number)r.get("amount")).longValue(),receipts=((Number)r.get("receipts")).longValue();
+    for(Map<String,Object> x:list(c,"byDay"))if(x.get("day").equals(r.get("d")))x.merge("depositsMinor",amount,(o,n)->(Long)o+(Long)n);
+    if(today.toString().equals(r.get("d"))){
+     c.merge("todayDepositsMinor",amount,(o,n)->(Long)o+(Long)n);c.merge("todayDepositReceipts",receipts,(o,n)->(Long)o+(Long)n);
+     list(c,"depositsByTender").add(amount("tenderCode",r.get("tender_code"),amount,receipts));
+    }
+   }
+   String back="SELECT currency,amount_minor FROM medicuria_operations.%s WHERE cell_id=? AND facility_id=? AND status='SETTLED' AND kind IS DISTINCT FROM 'NOT_RECEIVED' AND settled_at>=? AND settled_at<?";
+   for(Map<String,Object> r:core.jdbc.queryForList("SELECT x.currency,sum(x.amount_minor) AS amount FROM ("+back.formatted("m19_refunds")+" UNION ALL "+back.formatted("m19_deposit_refunds")+") x GROUP BY 1",
+     a.cell(),a.facility(),day,until,a.cell(),a.facility(),day,until))
+    of.apply(r).put("todayGivenBackMinor",((Number)r.get("amount")).longValue());
    for(Map<String,Object> r:core.jdbc.queryForList("SELECT p.currency,extract(hour FROM p.resolved_at AT TIME ZONE ?)::int AS h,sum(p.amount_minor) AS amount,count(*) AS receipts FROM medicuria_operations.m19_payments p "+where+"GROUP BY 1,2 ORDER BY 1,2",
      tz,a.cell(),a.facility(),day,until))
     list(out.get(r.get("currency").toString().trim()),"byHour").add(amount("hour",((Number)r.get("h")).intValue(),((Number)r.get("amount")).longValue(),((Number)r.get("receipts")).longValue()));

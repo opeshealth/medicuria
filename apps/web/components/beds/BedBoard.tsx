@@ -34,6 +34,7 @@ import {equipmentInfo,resolveWardInfo} from "../../lib/beds/ward-directory";
 import styles from "../../app/workforce/referrals/referrals.module.css";
 import {CensusPanel,DispositionPanel} from "./AdtPanel";
 import {WardAdminPanel} from "./WardAdminPanel";
+import {useMayRead} from "../../lib/app-shell/viewer-access";
 import {WardRoundsPanel} from "./WardRoundsPanel";
 import {DetailPanel} from "../ui/DetailPanel";
 import act from "../shared-pickers/actions.module.css";
@@ -333,6 +334,8 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
   if(first)setBed(first);
  },[screen,ward,beds,bed]);
 
+ // Care plans and checks are nursing records: a job that may not read them, such as the IT administrator, is not shown empty cards.
+ const mayNurse=useMayRead("nursingRecord");
  const who=usePatientIdentities(beds.flatMap(b=>b.patientId?[b.patientId]:b.reservation?[b.reservation.patientId]:[]));
  const bedAllergy=usePatientAllergyStatus(bed?.patientId,lang);
  const occupantOf=(b:Bed)=>b.patientId?patientLabel(who[b.patientId],lang):"—";
@@ -841,13 +844,13 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
    /></div>}
   {screen==="M04-S04"&&state==="ready"&&activeWard&&bedView!=="rounds"&&<div data-inpatients-drawn="">
    <div className={drawnStyles.section} data-free-beds=""><b><BedMark/>{t.beds}</b><p>{beds.some(b=>bedKind(b)==="free")?t.freeBeds+": "+beds.filter(b=>bedKind(b)==="free").map(b=>b.bed).join(" · "):t.noFreeBeds}</p></div>
-   <WardCarePlans lang={lang} beds={beds} nameOf={id=>patientLabel(who[id],lang)}/>
+   {mayNurse&&<WardCarePlans lang={lang} beds={beds} nameOf={id=>patientLabel(who[id],lang)}/>}
    {/* The sheet for the nurses who take over: every bed with a patient and its warning score, seen before it is printed. */}
    <PrintRow><PrintListButton l={lang} title={["Handover sheet","Feuille de relève"]} cols={[["Bed","Lit"],["Patient","Patient"],["Warning score","Score d’alerte"]]}
     rows={beds.filter(b=>b.patientId).map(b=>[b.bed,occupantOf(b),b.lastNews2==null?"—":String(b.lastNews2)])}/></PrintRow>
    <ChartGrid data-inpatients-charts="">
     <ChartCard title={t.scoreChart}><Bars rows={beds.filter(b=>b.patientId&&b.lastNews2!=null).map(b=>[b.bed,b.lastNews2 as number] as ChartRow)} empty={t.noScores}/></ChartCard>
-    <ChartCard title={t.checksChart}><ChecksLeft lang={lang} beds={beds}/></ChartCard>
+    {mayNurse&&<ChartCard title={t.checksChart}><ChecksLeft lang={lang} beds={beds}/></ChartCard>}
    </ChartGrid>
   </div>}
   {screen==="M04-S04"&&<div className="cx-card">
@@ -920,7 +923,7 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
    </form>
   </div>}
 
-  {screen==="M04-S04"&&<WardAdminPanel lang={lang} ward={ward} onManage={setMayAddBed} onChanged={async()=>{await load();if(ward)await loadBeds(ward);}}/>}
+  {screen==="M04-S04"&&<WardAdminPanel lang={lang} ward={ward} wardName={activeWard?wardTitle(activeWardInfo?.wardNumber,activeWard.ward,activeWard.name):undefined} onCreated={chooseWard} onManage={setMayAddBed} onChanged={async()=>{await load();if(ward)await loadBeds(ward);}}/>}
   {screen==="M04-S04"&&<CensusPanel lang={lang}/>}
   {screen==="M04-S05"&&<TransferCommandsPanel lang={lang}/>}
   {screen==="M04-S05"&&<DispositionPanel lang={lang}/>}

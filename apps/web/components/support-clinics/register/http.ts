@@ -113,5 +113,8 @@ export function refusal(error:string,lang:"en"|"fr",details:readonly string[]=[]
  const meal=dictionaries[lang]["err."+error as Key]??operationsRefusal(error,lang);
  return meal??(fr?"L'étape a été refusée. Rien n'a été enregistré. Référence pour l'assistance : ":"The step was refused. Nothing was saved. Reference for support: ")+error;
 }
-export const fail=(r:{status:number;error:string}):ActResult=>({ok:false,status:r.status,error:r.status===403?"forbidden":r.error});
+/** The operations service answers 403 to every refusal, also to a missing detail. Only a refusal about rights, or one without words of its own, is told
+ *  as "not your job"; before, a location written "Ward A" sent the technician away as if the job did not allow it. */
+const rightsRefusal=(error:string)=>/denied|forbidden|grant|permission|authori[sz]ed/.test(error)||refusal(error,"en").includes("Reference for support");
+export const fail=(r:{status:number;error:string}):ActResult=>({ok:false,status:r.status,error:r.status===403&&rightsRefusal(r.error)?"forbidden":r.error});
 

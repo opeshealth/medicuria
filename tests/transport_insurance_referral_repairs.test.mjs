@@ -217,3 +217,17 @@ test("the history of a transport or insurance record names the person, and a lis
  const app=readFileSync(new URL("../apps/web/components/drawn-support/register/RegisterApp.tsx",import.meta.url),"utf8");
  assert.match(app,/i===0\?<><b>\{who\(x,f\)\|\|shown\(x,f\)\|\|x\.id\}<\/b>/);
 });
+
+test("a request for transport starts with the signed-in person as requester; a write without an answer is not called unsaved",async()=>{
+ const before=globalThis.fetch;
+ globalThis.fetch=async(url,init)=>String(url).includes("me/profile")?Response.json({linked:true,employment:{givenName:"Esther",familyName:"Ngo"}}):before(url,init);
+ try{
+  answers={board:403,"registers/trequest":[request]};
+  const r=await TRANSPORT.trequest.read();
+  assert.equal(r.ctx.start.f5,"Esther Ngo");assert.equal(r.ctx.ownOnly,true);
+ }finally{globalThis.fetch=before;}
+ const app=readFileSync(new URL("../apps/web/components/drawn-support/register/RegisterApp.tsx",import.meta.url),"utf8");
+ const lost=new RegExp(/ANSWER_LOST=\/(.+)\/;/.exec(app)[1]);
+ for(const x of ["operations_upstream_unavailable","operations_unavailable","insurance_unavailable"])assert.ok(lost.test(x),x);
+ for(const x of ["vehicles_unavailable","trips_unavailable"])assert.ok(!lost.test(x),x);
+});

@@ -161,6 +161,10 @@ class SpecialtyJwtHttpIntegrationTest{
   assertEquals(201,created.statusCode(),created.body());
   assertTrue(created.headers().firstValue("Cache-Control").orElse("").contains("no-store"));
   String id=created.body().replaceAll(".*\"id\":\"([^\"]+)\".*","$1");
+  // This hospital asks for a second person (V112, off as shipped).
+  String two="{\"value\":false,\"expectedVersion\":0,\"reason\":\"Two specialists here\"}";
+  assertEquals(403,call("POST","/api/v1/specialty/config/one-person",good(MAKER,"m17:configure"),two).statusCode());
+  assertEquals(200,call("POST","/api/v1/specialty/config/one-person",good(CHECKER,"m17:approve_config"),two).statusCode());
   assertEquals(403,call("POST","/api/v1/specialty/config/packages/"+id+"/approve",good(MAKER,"m17:approve_config"),"{\"expectedVersion\":1}").statusCode(),"proposer cannot approve");
   assertEquals(403,call("POST","/api/v1/specialty/config/packages/"+id+"/approve",good(CHECKER,"m17:configure"),"{\"expectedVersion\":1}").statusCode(),"configure is not approve");
   assertEquals(200,call("POST","/api/v1/specialty/config/packages/"+id+"/approve",good(CHECKER,"m17:approve_config"),"{\"expectedVersion\":1}").statusCode());

@@ -6,7 +6,7 @@
 // service sends it, the figure keeps the bill count and no patient is marked.
 import {Bandage,Banknote,Bed,Clock,Coins,FlaskConical,History,Lock,LockOpen,Pill as PillIcon,Play,Printer,Radiation,ReceiptText,Search,Smartphone,Stethoscope,Tags,TriangleAlert,Undo2,Users,type LucideIcon} from "lucide-react";
 import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
-import {CATEGORY,TEXT,billingHref,dayWords,fill,isToday,joined,mainCurrency,num,rows,receiptStateOf,screenHref,str,useFinanceHome,useMoney,tenderWord,words,
+import {CATEGORY,TEXT,billingHref,dayWords,fill,givenBack,isToday,joined,mainCurrency,num,rows,receiptStateOf,screenHref,str,useFinanceHome,useMoney,tenderWord,words,
  type Lang,type Row,type Src,type Statuses,type Who} from "./finance-home";
 import {Card,Chart,Empty,Hero,HomePage,Kpis,Line,NavLink,Person,Pill,ReadState,RowLink,Rows,Soon,Tiles,Bars,plural,stateWhy,styles,type Task} from "./FinanceHomeParts";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
@@ -82,7 +82,7 @@ export function CashierHomeView({lang,statuses,who,staffId,now,src,refresh}:{lan
    {key:"resume",label:t.resumePayment,icon:History,title:t.resumeSoon}]}/>
   <Kpis t={t} items={[
    {key:"waiting",label:t.waitingToPay,value:src.unpaid?.phase==="ready"?patients:null,sub:emergencyKnown?fill(t.nEmergency,emergencies):fill(t.bills,unpaidTotal),icon:Users,href:desk,why:stateWhy(ph("unpaid"),t)},
-   {key:"received",label:t.receivedToday,value:src.totals?.phase==="ready"?money.sum(received,"todayMinor"):null,sub:fill(t.receipts,receiptsToday(received)),icon:Banknote,tone:"ok",href:billingHref(statuses,"reports"),why:stateWhy(ph("totals"),t)},
+   {key:"received",label:t.receivedToday,value:src.totals?.phase==="ready"?money.sum(received,"receivedMinor"):null,sub:fill(t.receipts,receiptsToday(received))+givenBack(received,money,t.givenBack),icon:Banknote,tone:"ok",href:billingHref(statuses,"reports"),why:stateWhy(ph("totals"),t)},
    {key:"collect",label:t.toCollect,value:src.unpaid?.phase==="ready"?money.sum(unpaid,"patientDueMinor"):null,sub:fill(t.fromPatients,patients),icon:Coins,tone:"warn",href:desk,why:stateWhy(ph("unpaid"),t)},
    {key:"supervisor",label:t.waitingSupervisor,value:joined(src.refunds,src.discounts)==="ready"?mine:null,sub:t.myRequests,icon:Clock,href:refundHref,why:stateWhy(joined(src.refunds,src.discounts),t)}]}/>
   <Card id="quick" title={t.quick} t={t}>

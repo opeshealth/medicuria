@@ -124,6 +124,14 @@ async function printing() {
       return "approved";
     });
   }
+  // Every other money paper (cash pay-out slip, deposit receipt, price list and the rest): the same two presses a hospital makes in Billing setup.
+  await step("M19 print templates of the other papers", async () => {
+    const made = must(await maker.post(`${base}/prepare`, {}), "prepare").prepared;
+    const list = must(await checker.get(base), "list"), inForce = new Set(list.filter(x => x.status === "ACTIVE").map(x => `${x.docCode} ${x.locale}`)), newest = new Map();
+    for (const x of list) if (x.status === "DRAFT" && !x.proposedByMe && !inForce.has(`${x.docCode} ${x.locale}`) && !newest.has(`${x.docCode} ${x.locale}`)) newest.set(`${x.docCode} ${x.locale}`, x.templateId);
+    if (!newest.size) return "already in force";
+    return `${made} prepared, ${must(await checker.post(`${base}/approve`, {templateIds: [...newest.values()]}), "approve").approved} approved`;
+  });
 }
 
 // ---- M03 triage acuity policy (maker medconfigmaker holds triage:policy_propose, a different checker medconfigchecker holds triage:policy_review).

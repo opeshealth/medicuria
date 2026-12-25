@@ -14,10 +14,10 @@ import {PatientTaskLink} from "./PatientTaskLink";
 import {readVisit,sendVisitCommand,type VisitState} from "./visit-commands";
 
 const T={
- en:{title:"Admit",why:"Reason for admission *",ask:"Request admission",need:"Write the reason first.",reading:"Reading the visit.",failed:"The visit could not be read, so nothing was sent. Try again.",
+ en:{title:"Admit",why:"Reason for admission",ask:"Request admission",need:"Write the reason first.",reading:"Reading the visit.",failed:"The visit could not be read, so nothing was sent. Try again.",
   notOpen:"Admission is possible only while the visit is open.",already:"Admission is already requested for this visit.",approved:"This admission is approved.",done:"Admission requested. The ward gives the bed.",
   lost:"The answer did not arrive. Press again: it is never recorded twice.",refused:"Not requested: ",ward:"Ward asked for",notTold:"Admission requested, but the ward does not see it yet. Press again: ",full:"Ward and bed"},
- fr:{title:"Hospitaliser",why:"Motif de l’hospitalisation *",ask:"Demander l’hospitalisation",need:"Écrivez d’abord le motif.",reading:"Lecture de la consultation.",failed:"La consultation n’a pas pu être lue\u00a0: rien n’a été envoyé. Réessayez.",
+ fr:{title:"Hospitaliser",why:"Motif de l’hospitalisation",ask:"Demander l’hospitalisation",need:"Écrivez d’abord le motif.",reading:"Lecture de la consultation.",failed:"La consultation n’a pas pu être lue\u00a0: rien n’a été envoyé. Réessayez.",
   notOpen:"L’hospitalisation n’est possible que pendant une consultation ouverte.",already:"L’hospitalisation est déjà demandée pour cette consultation.",approved:"Cette hospitalisation est approuvée.",done:"Hospitalisation demandée. Le service attribue le lit.",
   lost:"La réponse n’est pas arrivée. Appuyez de nouveau\u00a0: ce n’est jamais enregistré deux fois.",refused:"Non demandée\u00a0: ",ward:"Service demandé",notTold:"Hospitalisation demandée, mais le service ne la voit pas encore. Appuyez de nouveau\u00a0: ",full:"Service et lit"}
 } as const;

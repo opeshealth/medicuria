@@ -121,3 +121,18 @@ test("a sign the service refuses in the reason is said before anything is record
  const s=hospital(),p=await page(s);await fill(p,{why:"Fever > 39"});await send(p);
  assert.deepEqual(s.names(),[]);assert.match(p.host.textContent,/without the signs/);
 });
+test("an emergency room is never the consultation that stands chosen, although it is first in the alphabet",async()=>{
+ const s=hospital(),p=await page(s,{points:[point(OTHER,"Emergency consultation"),point(POINT,"General consultation 1")]});
+ assert.equal(p.host.querySelector("[data-reception-service-point]").value,POINT);
+});
+test("no consultation fee is set: the desk says that the patient went to triage, not to the cashier",async()=>{
+ const s=hospital(),was=s.answer;s.answer=(url,init)=>{const r=was(url,init);if(url.endsWith("/identify"))Object.assign([...s.arrivals.values()][0],{paymentState:"FEE_NOT_CONFIGURED"});return r;};
+ const p=await page(s);await fill(p);await send(p);
+ assert.match(p.host.textContent,/New Person is in the triage queue\. Queue number G-012/);assert.doesNotMatch(p.host.textContent,/was sent to the cashier/);
+});
+test("booking with an identity document: the kind of document is enough, no reference is typed",()=>{
+ const {seenRef,NO_PROOF}=load("apps/web/components/dashboards/office/ReceptionWorkflows.tsx"),{proofBody}=load("apps/web/components/registry/IdentityProofIssue.tsx");
+ const body=(kind,v)=>proofBody("BOOK",kind,{...NO_PROOF,...v,name:"",ref:seenRef({...NO_PROOF,...v})});
+ assert.equal(body("DOCUMENT",{document:"PASSPORT"}).evidenceRef,"PASSPORT:SEEN-AT-DESK");assert.equal(body("GUARDIAN",{relation:"MOTHER"}).evidenceRef,"MOTHER:SEEN-AT-DESK");
+ assert.equal(body("DOCUMENT",{}),null,"without the kind of document nothing is sent");
+});

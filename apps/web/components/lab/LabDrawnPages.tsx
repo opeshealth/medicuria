@@ -10,7 +10,7 @@ import {formatMinor} from "../../lib/billing-and-cashier/format";
 import {useCallback,useEffect,useMemo,useState,type CSSProperties,type ReactNode} from "react";
 import {Check,ChevronLeft,ChevronRight,ClipboardCheck,Clock4,FileText,Pencil,Phone,Plus,Send,X} from "lucide-react";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
-import {nameAlone} from "../../lib/lab/row-words";
+import {escalationChoices,escalationWords,nameAlone} from "../../lib/lab/row-words";
 import {useFacilityProfile} from "../../lib/facility-profile";
 import {useStaffNames} from "../notes/use-staff-names";
 import {recordNumber} from "../../lib/registry/patient-search";
@@ -213,7 +213,7 @@ function TestCatalog({t}:{t:LabPageText}){
  // Drawn: "<7.0 or >20".
  const critical=(r:Row)=>criticalText(r,t.or)||"—";
  const who=(r:Row)=>r.proposedByMe?t.you:staff.people.find(p=>p.practitionerId.toLowerCase()===s(r.proposedBy).toLowerCase())?.displayName??t.staff;
- const value=(k:Kind,r:Row)=>k==="TEST"?s(r.testCode)+" · "+name(r):k==="REJECTION_REASON"?s(r.reasonCode)+" · "+s(r.display):k==="ESCALATION_TIMER"?Math.round(Number(r.timerSeconds)/60)+" "+t.minutes+" · "+plainCode(s(r.escalateToRoleCode),lang)
+ const value=(k:Kind,r:Row)=>k==="TEST"?s(r.testCode)+" · "+name(r):k==="REJECTION_REASON"?s(r.reasonCode)+" · "+s(r.display):k==="ESCALATION_TIMER"?Math.round(Number(r.timerSeconds)/60)+" "+t.minutes+" · "+escalationWords(s(r.escalateToRoleCode),lang==="fr"?"fr":"en")
   :s(r.testCode)+" · "+s(r.analyteCode)+" · "+(k==="CRITICAL_LIMIT"?w.critShort+" "+critical(r):bounds(r))+" "+s(r.unit);
  const [proposeKind,setProposeKind]=useState<Kind|null>(null),[proposeErr,setProposeErr]=useState("");
  const [pf,setPf]=useState<Record<string,string>>({}),[pfBad,setPfBad]=useState<string[]>([]),[otherList,setOtherList]=useState(false);
@@ -323,7 +323,7 @@ function TestCatalog({t}:{t:LabPageText}){
      {list.map(r=><tr key={s(r.configId)}><td>{s(r.reasonCode)}</td><td>{s(r.display)||plainCode(s(r.reasonCode),lang)}</td><td>{state}</td><td>{proposeBtn(t.proposeChange,"REJECTION_REASON",{reasonCode:s(r.reasonCode),display:s(r.display)})}</td></tr>)}</Table>;}
    case "timer":{const list=active("ESCALATION_TIMER");
     return <Table label={t.catalogTabs.timer} head={[t.cols.after,t.cols.escalateTo,t.cols.state,<span key="a" className="visually-hidden">{t.cols.action}</span>]} note={!list.length&&unset}>
-     {list.map(r=><tr key={s(r.configId)}><td>{Math.round(Number(r.timerSeconds)/60)} {t.minutes}</td><td>{plainCode(s(r.escalateToRoleCode),lang)}</td><td>{state}</td><td>{proposeBtn(t.proposeChange,"ESCALATION_TIMER",{timerMin:String(Math.round(Number(r.timerSeconds)/60)),escalateToRoleCode:s(r.escalateToRoleCode)})}</td></tr>)}</Table>;}
+     {list.map(r=><tr key={s(r.configId)}><td>{Math.round(Number(r.timerSeconds)/60)} {t.minutes}</td><td>{escalationWords(s(r.escalateToRoleCode),lang==="fr"?"fr":"en")}</td><td>{state}</td><td>{proposeBtn(t.proposeChange,"ESCALATION_TIMER",{timerMin:String(Math.round(Number(r.timerSeconds)/60)),escalateToRoleCode:s(r.escalateToRoleCode)})}</td></tr>)}</Table>;}
    case "waiting":return <><p className={css.hint}>{w.approver}</p><Table label={t.catalogTabs.waiting} head={[t.cols.what,t.cols.change,t.cols.by,t.cols.source,<span key="a" className="visually-hidden">{t.cols.action}</span>]} note={!waiting.length&&!retiring?.length&&<Empty inside>{t.noRows}</Empty>}>
      {waiting.map(({kind,r})=>{const id=s(r.configId);return <tr key={id}><td>{t.kinds[kind]}</td><td>{value(kind,r)}{forWhom(r)}{changeLines(kind,r).map(x=><div key={x} className={css.muted} style={{whiteSpace:"normal"}}>{x}</div>)}</td><td>{who(r)}</td><td>{s(r.sourceRef)||"—"}</td>
       <td>{r.proposedByMe&&r.ownProposalAllowed!==true?<span className={css.muted}>{t.ownProposal}</span>:!may.review?<span className={css.muted}>{w.noReview}</span>:<span className={css.decide}>
@@ -339,6 +339,8 @@ function TestCatalog({t}:{t:LabPageText}){
        {noteError===id&&<span className={css.red} role="alert">{t.needNote}</span>}</span>}</td></tr>;})}</Table></>;
   }
  };
+ // The button at the right adds what the open tab lists: a rejection reason had no way in, and a hospital without a timer could not propose its first.
+ const newKind:Kind=tab==="reasons"?"REJECTION_REASON":tab==="timer"&&!active("ESCALATION_TIMER").length?"ESCALATION_TIMER":"TEST";
  // The analytes of the opened test with their ranges and limits, all from the hospital's settings.
  const lines=chosen?testLines(chosen,active("REFERENCE_INTERVAL"),active("CRITICAL_LIMIT")):[];
  const pendingHere=chosen&&(waiting.some(x=>s(x.r.testCode)===s(chosen.testCode))||(retiring??[]).some(r=>s(r.testCode)===s(chosen.testCode)));
@@ -351,7 +353,7 @@ function TestCatalog({t}:{t:LabPageText}){
     {["",...sections].map(x=><button key={x||"all"} type="button" className={css.chip} aria-pressed={sec===x} onClick={()=>setSec(x)}>{x?plainCode(x,lang):t.allSections}</button>)}</div>
    {tab==="tests"&&critsRead&&<button type="button" className={css.chip} aria-pressed={noCrit} onClick={()=>setNoCrit(x=>!x)}>{w.onlyNoCrit} ({bare.length})</button>}
    <span className={css.spacer}/><LabTestListOutput lang={own} all={active("TEST")} shown={tests} filter={[query.trim(),sec?plainCode(sec,lang):"",onlyBare?w.onlyNoCrit:""].filter(Boolean).join(" · ")} refs={lists?.REFERENCE_INTERVAL?active("REFERENCE_INTERVAL"):null} crits={lists?.CRITICAL_LIMIT?active("CRITICAL_LIMIT"):null} prices={prices instanceof Map?prices:null} ready={readyText}/>
-   <button type="button" className={css.chip+" "+css.chipPrimary} aria-haspopup="dialog" disabled={busy||!may.propose} title={may.propose?undefined:w.noPropose} onClick={()=>openPropose("TEST")}><Plus aria-hidden="true"/>{t.proposeTest}</button></div>
+   <button type="button" className={css.chip+" "+css.chipPrimary} aria-haspopup="dialog" disabled={busy||!may.propose} title={may.propose?undefined:w.noPropose} onClick={()=>openPropose(newKind)}><Plus aria-hidden="true"/>{newKind==="TEST"?<>{t.proposeTest}</>:PROPOSE[own].titles[newKind]}</button></div>
   {tab==="tests"&&lists&&!lists.REFERENCE_INTERVAL&&<StaleLine reload={()=>void load()}/>}
   {body()}
   {(tab==="critical"||tab==="timer")&&lists?.ESCALATION_TIMER&&!active("ESCALATION_TIMER").length&&<p className={css.hint} role="status">{w.noTimer}</p>}
@@ -374,7 +376,8 @@ function TestCatalog({t}:{t:LabPageText}){
      <select id="pf-sex" className={css.input} value={pf.appliesToSex??""} onChange={e=>{const v=e.target.value;setPf(x=>({...x,appliesToSex:v}));}}><option value="">{lang==="fr"?"Tous les patients":"Every patient"}</option><option value="MALE">{lang==="fr"?"Hommes":"Male"}</option><option value="FEMALE">{lang==="fr"?"Femmes":"Female"}</option></select></div>
      {pfField("ageFromDays",lang==="fr"?"À partir de l’âge de (jours, facultatif)":"From the age of (days, optional)",{inputMode:"numeric"})}{pfField("ageToDays",lang==="fr"?"Jusqu’à l’âge de (jours, facultatif)":"Up to the age of (days, optional)",{inputMode:"numeric"},lang==="fr"?"1 an = 365 jours. Un patient dont l’âge ou le sexe n’est pas noté reçoit la ligne valable pour tous.":"1 year = 365 days. A patient whose age or sex is not recorded gets the row for every patient.")}</>}
     {proposeKind==="REJECTION_REASON"&&<>{pfField("reasonCode",t.pfReason)}{pfField("display",t.pfDisplay)}</>}
-    {proposeKind==="ESCALATION_TIMER"&&<>{pfField("timerMin",t.pfTimerMin,{type:"number",min:1,inputMode:"numeric"})}{pfField("escalateToRoleCode",t.pfEscalateTo)}</>}
+    {proposeKind==="ESCALATION_TIMER"&&<>{pfField("timerMin",t.pfTimerMin,{type:"number",min:1,inputMode:"numeric"})}<div><label htmlFor="pf-escalateToRoleCode">{t.pfEscalateTo} *</label><select id="pf-escalateToRoleCode" className={css.input} required aria-invalid={pfBad.includes("escalateToRoleCode")||undefined} value={pf.escalateToRoleCode??""} onChange={e=>{const v=e.target.value;setPfBad(x=>x.filter(k=>k!=="escalateToRoleCode"));setPf(x=>({...x,escalateToRoleCode:v}));}}><option value="">—</option>
+     {escalationChoices(pf.escalateToRoleCode??"",lang==="fr"?"fr":"en").map(x=><option key={x.code} value={x.code}>{x.words}</option>)}</select></div></>}
     {pfField("sourceRef",t.pfSource)}
    </div>
    {newUnit&&<p className={css.hint} role="status">{w.unitChange}</p>}

@@ -10,6 +10,7 @@ import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {usePatientIdentities,patientLabel} from "../shared-pickers/pickers";
 import {setPatientHandoff} from "../encounters/patient-handoff";
 import {isEncounterNavigation} from "../encounters/encounter-context";
+import {doctorRoomsFirst,roomLabel,roomWarning} from "../../lib/consultation-rooms.mjs";
 import {bringStep,defaultPoint,fill,moveAction,readOrder,sendToPoint,type SignedStanding} from "../../lib/triage-handoff.mjs";
 import {loadSignedCases,type ConsultationPoint as Point,type SignedRow as Row} from "./signed-cases";
 import styles from "./TriageAssessmentWorkspace.module.css";
@@ -108,7 +109,7 @@ export function ConsultationAssignStep({lang,refreshKey,preselect=null}:{lang:"e
   setLoads(n=>n+1);
   if(read.state!=="ready"){setState(read.state);return;}
   // A patient who is with the doctor cannot be moved and is not listed.
-  setRows(read.rows.filter(r=>read.standings[r.caseId]?.kind!=="withDoctor"));setStandings(read.standings);setTruncated(read.truncated);setPoints(read.points);setState("ready");
+  setRows(read.rows.filter(r=>read.standings[r.caseId]?.kind!=="withDoctor"));setStandings(read.standings);setTruncated(read.truncated);setPoints(doctorRoomsFirst(read.points));setState("ready");
  },[order]);
  useEffect(()=>{void load();},[load,refreshKey]);
  useAutoRefresh(load,state!=="hidden");
@@ -196,11 +197,11 @@ export function ConsultationAssignStep({lang,refreshKey,preselect=null}:{lang:"e
      <div className={styles.field}><label htmlFor="m03-s03-point">{t.point}</label>
       <select id="m03-s03-point" ref={pointRef} value={pointId} aria-invalid={missing&&!point?true:undefined} aria-describedby={missing&&!point?"m03-s03-point-err":point&&doctors.length>0?"m03-s03-point-doctors":undefined}
        onChange={e=>{setPointChoice(e.target.value);setNotice(null);}}><option value="">{t.none}</option>
-       {points.map(p=><option key={p.pointId} value={p.pointId}>{name(p)}</option>)}</select>
+       {points.map(p=><option key={p.pointId} value={p.pointId}>{roomLabel(p,lang)}</option>)}</select>
       {point&&doctors.length>0&&<span id="m03-s03-point-doctors" className={styles.hint}>{fill(t.doctors,{names:doctors.join(", ")})}</span>}
       {missing&&!point&&<span id="m03-s03-point-err" className={styles.error}>{t.needPoint}</span>}</div>
     </div>
-    {point&&doctors.length===0&&<p className={styles.note} role="note"><CircleAlert aria-hidden="true"/>{t.noDoctor}</p>}
+    {roomWarning(points,pointId,lang)&&<p className={styles.note} role="note" data-room-without-doctor=""><CircleAlert aria-hidden="true"/>{roomWarning(points,pointId,lang)}</p>}
     {row&&!row.priorityCode&&<p className={styles.hint} role="note">{t.unranked}</p>}
     {truncated&&<p className={styles.hint} role="note">{t.truncated}</p>}
     {/* Filled only for the patient the screen brought in after signing; the label says what the press will do. */}

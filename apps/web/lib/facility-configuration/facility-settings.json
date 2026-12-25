@@ -15985,6 +15985,58 @@
   }
  },
  {
+  "key": "m17.specialty.onePersonSwitchesOn",
+  "module": "M17",
+  "labelEn": "One person may switch on a specialty programme",
+  "labelFr": "Une seule personne peut activer un programme de spécialité",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "specialty-core",
+  "readApi": "GET /api/v1/specialty/config",
+  "writeApi": "POST /api/v1/specialty/config/one-person",
+  "screenId": "M17-S02",
+  "permission": "m17:approve_config",
+  "effect": "immediate",
+  "basis": "Shortest workable path (owner, December 2026): a hospital with one specialist could never switch on a programme or pathway. It is a set-up step, not access, pay or leave granted to oneself. The rule in force is stamped on the row at each step (single_person_allowed) and checked by the database (V112).",
+  "table": "configuration_settings; package_activations; pathways",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "On (default): the person who proposes a programme or care pathway may also switch it on, suspend it or retire it. Off: another person does.",
+  "helpFr": "Activé (défaut) : la personne qui propose un programme ou un parcours de soins peut aussi l'activer, le suspendre ou le retirer. Désactivé : une autre personne le fait.",
+  "web": {
+   "read": "/api/specialty/proxy/config",
+   "valuePath": "onePerson.value",
+   "write": {
+    "path": "/api/specialty/proxy/cfg-one-person",
+    "secondPerson": false,
+    "versionFrom": "onePerson.version",
+    "mayPath": "onePerson.mayChange",
+    "whoEn": "Changed by a person who may approve specialty programmes.",
+    "whoFr": "Modifié par une personne qui peut approuver les programmes de spécialité.",
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean",
+      "currentPath": "onePerson.value"
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 5,
+      "max": 300
+     }
+    ]
+   },
+   "screen": "form"
+  }
+ },
+ {
   "key": "m17.specialty.restrictedPackages",
   "module": "M17",
   "allowed": [],

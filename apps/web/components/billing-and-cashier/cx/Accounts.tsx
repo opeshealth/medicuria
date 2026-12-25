@@ -125,7 +125,7 @@ export function PatientAccounts(){
   {/* Who waits for a release, and who is gone and still owes; draws nothing when there is nobody. */}
   <DischargesWaiting lang={lang==="fr"?"fr":"en"} digitsOf={c=>decimalsFor(digits,c)??undefined} onReleased={()=>setTick(x=>x+1)}/>
   {flow.can("m19:coverage_approve")&&<InsurerSharesToCheck lang={lang==="fr"?"fr":"en"} digitsOf={c=>decimalsFor(digits,c)??undefined}/>}
-  <FolioExtras accounts={accts.items} debt={listOf(debt.data)} rowName={rowName} done={done}/>
+  <FolioExtras accounts={seen} chosen={sel} debt={listOf(debt.data)} rowName={rowName} done={done}/>
   <Grid2 insight>
    <Chart title={w("Balance owed")} sub={w("By kind of visit")}><Donut rows={oneCur&&knownKind?visits.map(([k,v])=>[k?w(k):w("Not recorded"),v]):[]} label={w("Balance by visit")} fmt={n=>f.money(n,debtCur)} short={n=>f.short(n,debtCur)} unit={debtCur} none={visits.length&&!knownKind?w("Not available yet: an account keeps no kind of visit."):w("Nothing yet")}/></Chart>
    <Chart title={w("Largest balances")} sub={w("Name only")}><HBars rows={accts.items.map(a=>[rowName(a),balance(a)??0] as [string,number]).filter(x=>x[1]>0).sort((x,y)=>y[1]-x[1]).slice(0,5)} fmt={n=>f.money(n,str(accts.items[0]?.currency))} none={w("Nothing yet")}/></Chart>
@@ -258,18 +258,20 @@ function ChargePanel({r,name,open,setOpen,done}:{r:R;name:string;open:string|nul
  const w=useW();const f=useFmt();const {digits}=useBilling();const flow=useBillingFlow();
  const acct=useGet<R>("accounts/"+str(r.accountId)).data;const ch=listOf(acct?.charges).find(x=>str(x.chargeId)===str(r.chargeId))??{};
  const st=str(r.status)==="CALCULATED"?"Captured":stateWord(r.status);const cur=str(r.currency);const q=numv(r.quantity)||1;
- const v=()=>numv(ch.version);
+ // The version of the charge comes with its account. On a slow line a person can press before that is read: it is then read first, because a missing
+ // version was refused as "A colleague has just changed this entry".
+ const v=async()=>{if(ch.version!=null)return numv(ch.version);const now=await call<R>("GET","accounts/"+str(r.accountId));return numv(now.ok?listOf(now.data?.charges).find(x=>str(x.chargeId)===str(r.chargeId))?.version:0);};
  const post:Act={id:"post",label:w("Post"),icon:<CheckCheck aria-hidden="true"/>,kind:"p",disabled:flow.can("m19:post")||flow.can("m19:capture")?undefined:w("Your job does not post charges."),
   form:{title:w("Post this charge"),ok:w("Post"),info:w("Once posted it counts on the account and in the books."),fields:[{k:"c",label:w("The service was given"),type:"check"}],
-   run:async()=>{if(str(ch.discountRequestStatus)==="PENDING")return w("A discount is waiting on this charge");const x=await call("POST","charges/"+str(r.chargeId)+"/post",{body:{expectedVersion:v()}});if(!x.ok)return refusal(w,x.code);done(w("Saved"));return "";}}};
+   run:async()=>{if(str(ch.discountRequestStatus)==="PENDING")return w("A discount is waiting on this charge");const x=await call("POST","charges/"+str(r.chargeId)+"/post",{body:{expectedVersion:await v()}});if(!x.ok)return refusal(w,x.code);done(w("Saved"));return "";}}};
  const rev:Act={id:"rev",label:st==="Captured"?w("Remove"):w("Reverse"),icon:<Undo2 aria-hidden="true"/>,disabled:flow.can("m19:reverse_charge")?undefined:w("Your job does not reverse charges."),
   form:{title:w("Reverse this charge"),ok:w("Reverse"),icon:<Undo2 aria-hidden="true"/>,info:w("It stays on record with your name and the reason."),
    fields:[{k:"why",label:w("Why"),type:"select",options:["Entered by mistake","Service not done","Wrong patient"].map(x=>({v:x,l:w(x)}))}],
-   run:async o=>{const x=await call("POST","charges/"+str(r.chargeId)+"/reverse",{body:{reason:o.why,expectedVersion:v()}});if(!x.ok)return refusal(w,x.code);done(sentOrSaved(w,x.data));return "";}}};
+   run:async o=>{const x=await call("POST","charges/"+str(r.chargeId)+"/reverse",{body:{reason:o.why,expectedVersion:await v()}});if(!x.ok)return refusal(w,x.code);done(sentOrSaved(w,x.data));return "";}}};
  const disc:Act={id:"cdisc",label:w("Discount"),icon:<Percent aria-hidden="true"/>,
   form:{title:w("Ask for a discount on this charge"),ok:w("Send"),icon:<Send aria-hidden="true"/>,fields:[{k:"amt",label:w("Amount"),type:"money"},{k:"why",label:w("Reason"),type:"area"}],
    run:async o=>{const m=toMinor(o.amt,decimalsFor(digits,cur));if(!m.ok||m.minor<=0)return w("Fill in:")+" "+w("Amount");if(m.minor>numv(r.amountMinor))return w("No more than the charge");
-    const x=await call("POST","charges/"+str(r.chargeId)+"/discount",{body:{discountMinor:m.minor,basisRef:o.why.trim(),expectedVersion:v()}});if(!x.ok)return refusal(w,x.code);done(w("Saved"));return "";}}};
+    const x=await call("POST","charges/"+str(r.chargeId)+"/discount",{body:{discountMinor:m.minor,basisRef:o.why.trim(),expectedVersion:await v()}});if(!x.ok)return refusal(w,x.code);done(w("Saved"));return "";}}};
  return <>
   <Who n={name} sub={short(r.accountId)}/>
   <KV rows={[[w("Item"),str(r.description)||"—"],[w("Quantity"),str(r.quantity)],[w("Unit price"),f.money(Math.round(numv(r.amountMinor)/q),cur)],[w("Total"),f.money(r.amountMinor,cur)],[w("State"),<Badge key="s" s={st}/>],[w("From"),f.day(r.createdAt)+" "+f.time(r.createdAt)]]}/>
@@ -282,18 +284,26 @@ export function Invoices(){
  const view=useStartView();
  const w=useW();const f=useFmt();const toast=useToast();
  const [tick,setTick]=useState(0);const [sel,setSel]=useState<string|null>(null);const [open,setOpen]=useState<string|null>(null);
- const list=usePaged("invoices",{},[tick]);const seek=useSeek("invoices",[tick]);const seen=oneList(i=>str(i.invoiceId),list.items,seek.items);const names=usePatientNames(seen.filter(r=>!r.patientName).map(r=>str(r.patientRef)));const payers=usePayers();
+ const list=usePaged("invoices",{},[tick]);const seek=useSeek("invoices",[tick]);
+ // The list is read 50 at a time. What still needs work (drafts, unpaid and disputed invoices) is read in full, so that the counts and the filters are right from the 51st invoice on.
+ const drafts=usePaged("invoices",{status:"DRAFT"},[tick],200),unpaid=usePaged("invoices",{status:"ISSUED"},[tick],200);
+ const dsp=useGet<R[]>("disputes",undefined,[tick]);const openIds=[...new Set(listOf(dsp.data).filter(x=>str(x.status)==="OPEN").map(x=>str(x.invoiceId)))];
+ const read=oneList(i=>str(i.invoiceId),list.items,drafts.items,unpaid.items);const have=new Set(read.map(i=>str(i.invoiceId)));
+ // A dispute can also be on a paid invoice further down: those few are read one by one.
+ const far=list.loading||drafts.loading||unpaid.loading?"":openIds.filter(x=>!have.has(x)).slice(0,20).join(",");const [farRows,setFarRows]=useState<R[]>([]);
+ useEffect(()=>{if(!far){setFarRows([]);return;}let live=true;void Promise.all(far.split(",").map(x=>call<R>("GET","invoices/"+x))).then(rs=>{if(live)setFarRows(rs.flatMap(r=>r.ok&&r.data?[r.data]:[]));});return()=>{live=false;};},[far,tick]);
+ const seen=oneList(i=>str(i.invoiceId),read,farRows,seek.items);const names=usePatientNames(seen.filter(r=>!r.patientName).map(r=>str(r.patientRef)));const payers=usePayers();
  const st=invoiceState;const rows=list.items;const cur=str(rows[0]?.currency);const one=rows.every(i=>str(i.currency)===cur);
- const issuedUnpaid=rows.filter(i=>str(i.status)==="ISSUED");
+ const oneCur=unpaid.items.every(i=>str(i.currency)===str(unpaid.items[0]?.currency));const plus=(p:typeof drafts)=>p.items.length+(p.more.has?"+":"");
  const cols:Col<R>[]=[{t:w("Invoice"),f:i=><b>{str(i.invoiceNumber)||short(i.invoiceId)}</b>,sort:i=>str(i.invoiceNumber)},{t:w("Patient"),f:i=><Who n={nameOf(names,i)}/>,sort:i=>nameOf(names,i)},
   {t:w("Billed to"),f:i=>str(i.billToPayerRef)?payers.name(i.billToPayerRef):numv(i.payerAllocatedMinor)>0?w("Patient and payers"):w("Patient")},{t:w("Amount"),num:true,f:i=>f.money(i.totalMinor,i.currency),sort:i=>numv(i.totalMinor)},{t:w("State"),f:i=><Badge s={st(i)}/>,sort:i=>st(i)}];
  return <Page>
   <Head icon={<FileText/>} title={w("Invoices")} sub={w("Draft, issue, dispute, cancel")}/>
-  <Kpis items={[{t:w("Drafts"),v:list.more.has?"—":String(rows.filter(i=>str(i.status)==="DRAFT").length),icon:<Pencil/>},
-   {t:w("Issued, unpaid"),v:list.more.has||!one?"—":f.money(issuedUnpaid.reduce((s,i)=>s+numv(i.patientDueMinor),0),cur),icon:<Clock/>,tone:"warn"},
-   {t:w("Disputed"),v:list.more.has?"—":String(rows.filter(i=>str(i.status)==="DISPUTED"||i.disputeOpen===true).length),icon:<MessageSquareWarning/>,tone:"urg"}]}/>
+  <Kpis items={[{t:w("Drafts"),v:drafts.loading||drafts.failure?"—":plus(drafts),icon:<Pencil/>},
+   {t:w("Issued, unpaid"),v:unpaid.loading||unpaid.failure||unpaid.more.has||!oneCur?"—":f.money(unpaid.items.reduce((s,i)=>s+numv(i.patientDueMinor),0),str(unpaid.items[0]?.currency)||cur),icon:<Clock/>,tone:"warn"},
+   {t:w("Disputed"),v:dsp.data===undefined?"—":String(openIds.length),icon:<MessageSquareWarning/>,tone:"urg"}]}/>
   {list.failure&&<Note tone="urg">{w("The billing service is not answering")}</Note>}
-  <List label={w("Invoices")} loading={list.loading} startChip={({draft:"Draft",disputed:"Disputed"} as Record<string,string>)[view]} rows={seen} seek={{onQ:seek.onQ,q:seek.q,hit:i=>seek.items.some(x=>x.invoiceId===i.invoiceId),busy:seek.busy,failed:!!seek.failure,more:seek.more}} total={list.total} cols={cols} rowKey={i=>str(i.invoiceId)} search={i=>str(i.invoiceNumber)+" "+nameOf(names,i)} more={list.more}
+  <List label={w("Invoices")} loading={list.loading} startChip={({draft:"Draft",disputed:"Disputed"} as Record<string,string>)[view]} rows={seen} seek={{onQ:seek.onQ,q:seek.q,hit:i=>seek.items.some(x=>x.invoiceId===i.invoiceId),busy:seek.busy,failed:!!seek.failure,more:seek.more}} total={Math.max(list.total,seen.length)} cols={cols} rowKey={i=>str(i.invoiceId)} search={i=>str(i.invoiceNumber)+" "+nameOf(names,i)} more={list.more}
    chips={["Draft","Issued","Disputed","Paid","Cancelled"].map(k=>({key:k,label:w(k)}))} chipOf={i=>[st(i)]} sel={sel} onSel={k=>{setSel(k);setOpen(null);}}
    panel={i=><InvoicePanel key={str(i.invoiceId)} i={i} payers={payers} name={nameOf(names,i)} open={open} setOpen={setOpen} done={m=>{setTick(x=>x+1);toast.show(m);}}/>}/>
   <Grid2 insight>
@@ -397,7 +407,7 @@ function InvoicePanel({i,payers,name,open,setOpen,done}:{i:R;payers:ReturnType<t
 }
 
 /** EXTRA["Patient accounts"]: the folio figures, "Folios and clearance" with its chips, Credit or exemption and Verify funds. */
-function FolioExtras({accounts,debt,rowName,done}:{accounts:R[];debt:R[];rowName:(a:R)=>string;done:(m:string)=>void}){
+function FolioExtras({accounts,chosen,debt,rowName,done}:{accounts:R[];chosen:string|null;debt:R[];rowName:(a:R)=>string;done:(m:string)=>void}){
  const w=useW();const f=useFmt();const {digits}=useBilling();const flow=useBillingFlow();const [chip,setChip]=useState("All");const [open,setOpen]=useState<string|null>(null);const [busy,setBusy]=useState("");
  const setting=useSetting();const keepsTriage=Array.isArray(setting("account_visit_kinds"));const tenders=useTenders();
  // Verify funds: the payments of the chosen account that nobody checked yet. An answer for an account chosen earlier is dropped.
@@ -410,11 +420,12 @@ function FolioExtras({accounts,debt,rowName,done}:{accounts:R[];debt:R[];rowName
  const cur=str(debt[0]?.currency);const one=debt.every(d=>str(d.currency)===cur);const sum=(k:string)=>one?f.money(debt.reduce((s,d)=>s+numv(d[k]),0),cur):"—";
  const out=(d:R)=>numv(d.outstandingDebtMinor??numv(d.unbilledWipMinor)+numv(d.billedDueMinor));
  const shown=debt.filter(d=>chip==="All"||chip==="Inpatients"&&d.isAdmitted===true||chip==="Not cleared"&&d.cleared!==true||chip==="Credit balance"&&out(d)<numv(d.depositsHeldMinor));
- const acctOpts=accounts.filter(a=>str(a.status)==="OPEN").map(a=>({v:str(a.accountId),l:short(a.accountId)+" "+rowName(a)}));
+ // The accounts of the list above, with what a search there found, so an account beyond the first 50 can be chosen too; the opened one is already filled in.
+ const acctOpts=accounts.filter(a=>str(a.status)==="OPEN").map(a=>({v:str(a.accountId),l:rowName(a)+" · "+short(a.accountId)}));const openAcct=acctOpts.find(o=>o.v===chosen)?.v;
  const clear:Act={id:"clear",label:w("Credit or exemption"),icon:<HeartHandshake aria-hidden="true"/>,disabled:flow.can("m19:coverage_request")?undefined:w("Your job does not ask for credit or exemption."),
   form:{title:w("Credit or exemption for routine clearance"),ok:w("Send for approval"),icon:<Send aria-hidden="true"/>,
    info:w("It covers this account only. A patient with another open account needs a request for each."),
-   fields:[{k:"p",label:w("Account"),type:"select",options:acctOpts},{k:"t",label:w("Type"),type:"select",options:[{v:"CREDIT",l:w("Credit")},{v:"EXEMPTION",l:w("Exemption")}]},
+   fields:[{k:"p",label:w("Account"),type:"select",options:acctOpts,def:openAcct},{k:"t",label:w("Type"),type:"select",options:[{v:"CREDIT",l:w("Credit")},{v:"EXEMPTION",l:w("Exemption")}]},
     {k:"lim",label:w("Limit"),type:"money",optional:true},{k:"basis",label:w("Basis"),type:"area"},{k:"to",label:w("Valid until"),type:"date"}],
    run:async o=>{const a=accounts.find(x=>str(x.accountId)===o.p);const dec=decimalsFor(digits,str(a?.currency));let lim:number|undefined;
     if(o.t==="CREDIT"){const m=toMinor(o.lim,dec);if(!m.ok||m.minor<=0)return w("Fill in:")+" "+w("Limit");lim=m.minor;}

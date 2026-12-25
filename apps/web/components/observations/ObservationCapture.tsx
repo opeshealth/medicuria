@@ -172,6 +172,11 @@ export default function ObservationCapture({embedded}:{embedded?:EmbeddedVitals}
   const input={respiratoryRate:vitals.rr?Number(vitals.rr):undefined,spo2:vitals.spo2?Number(vitals.spo2):undefined,onSupplementalOxygen:vitals.onO2,spo2Scale2:vitals.spo2Scale2,systolicBp:vitals.sbp?Number(vitals.sbp):undefined,heartRate:vitals.hr?Number(vitals.hr):undefined,temperatureC:vitals.temp?Number(vitals.temp):undefined,avpu:vitals.avpu};
   return calculateNews2(input);
  },[vitals]);
+ // A reading that is missing adds no points to NEWS2. Until all five are entered the score is not shown as if it were finished: nothing entered must never read "0, low".
+ const newsMissing=vitals.scale==="NEWS2"?[!vitals.rr&&(lang==="fr"?"respiration":"breaths"),!vitals.spo2&&"SpO₂",!vitals.sbp&&(lang==="fr"?"tension systolique":"systolic pressure"),!vitals.hr&&(lang==="fr"?"pouls":"heart rate"),!vitals.temp&&(lang==="fr"?"température":"temperature")].filter(Boolean).join(", "):"";
+ // Points already reached are shown as "at least": a high reading is not hidden while the others are typed.
+ const newsWord=!newsMissing?null:liveScore.total>0?(lang==="fr"?"au moins ":"at least ")+liveScore.total:"—";
+ const newsHint=newsMissing?(lang==="fr"?"Score incomplet. Il manque : ":"Score not complete. Still missing: ")+newsMissing+".":"";
  const loaded=loadedFor===scope&&revision!==null;
  const ids=uuid.test(patient)&&uuid.test(encounter);
  const base="/api/clinical/longitudinal/"+patient+"/"+encounter;
@@ -386,10 +391,10 @@ export default function ObservationCapture({embedded}:{embedded?:EmbeddedVitals}
   {ids&&<TabList tabs={[{key:"vitals",label:x.modeVitals},{key:"single",label:x.modeSingle}]} active={mode} onChange={k=>setMode(k as "single"|"vitals")} label={x.modeLabel} idPrefix="obs-mode"/>}
   {ids&&<TabPanel idPrefix="obs-mode" tabKey="vitals" active={mode==="vitals"}>
   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void (embedded?submitVitalsBatch():confirmed(submitVitalsBatch));}} aria-label={x.modeVitals}>
-   <div className="syn-m06-score" data-band={vitals.scale==="NEWS2"&&!newsCounts?undefined:liveScore.band}>
+   <div className="syn-m06-score" data-band={(vitals.scale==="NEWS2"&&!newsCounts)||newsWord==="—"?undefined:liveScore.band}>
     <div className="syn-m06-score-head">
-     <div><strong>{vitals.scale}{lang==="fr"?" : ":": "}{vitals.scale==="NEWS2"&&!newsCounts?"—":<>{liveScore.total} — {x["band_"+liveScore.band as "band_low"]}</>}</strong>
-      <p className="text-helper">{vitals.scale==="NEWS2"&&!newsCounts?NEWS_NOT_FOR[lang]:liveScore.clinicalResponse[lang]}</p></div>
+     <div><strong>{vitals.scale}{lang==="fr"?" : ":": "}{vitals.scale==="NEWS2"&&!newsCounts?"—":newsWord!==null?newsWord:<>{liveScore.total} — {x["band_"+liveScore.band as "band_low"]}</>}</strong>
+      <p className="text-helper">{vitals.scale==="NEWS2"&&!newsCounts?NEWS_NOT_FOR[lang]:<>{newsHint}{liveScore.total>0&&newsHint?" ":""}{newsMissing&&!liveScore.total?"":liveScore.clinicalResponse[lang]}</>}</p></div>
      <Field label={x.scale} lang={lang}><select value={vitals.scale} onChange={e=>setVitals(v=>({...v,scale:e.target.value as "NEWS2"|"PEWS"}))}><option value="NEWS2">NEWS2 ({x.adult})</option><option value="PEWS">PEWS ({x.child})</option></select></Field>
      {askPregnant&&<Field label={lang==="fr"?"Enceinte ?":"Pregnant?"} lang={lang}><select value={pregnant} onChange={e=>setPregnantFor({patient,value:e.target.value})}><option value="">{lang==="fr"?"Choisir":"Choose"}</option><option value="no">{lang==="fr"?"Non":"No"}</option><option value="yes">{lang==="fr"?"Oui":"Yes"}</option><option value="unknown">{lang==="fr"?"Ne sait pas":"Not known"}</option></select></Field>}
     </div>

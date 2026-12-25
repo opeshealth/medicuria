@@ -9,6 +9,7 @@ import {nextReadDelay} from "../../../lib/pharmacy/keep-reading.mjs";
 import {quantityInPacks,sellingUnitLabel} from "../../../lib/pharmacy/selling-unit.mjs";
 import {facilityDay} from "../../../lib/facility-format";
 import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
+import {showDay} from "../../record-detail/medicine-links.mjs";
 import {copiedName,holdForName,patientNameOf,patientTitle,rowName,withCopy,type PatientName} from "../../../lib/pharmacy/patient-name.mjs";
 import {readShellLang} from "../../../lib/app-shell/lang-sync";
 import {sexShort} from "../../../lib/registry/patient-search";
@@ -125,9 +126,9 @@ export const sortedWaiting=(rows:Row[])=>rows.map((r,i)=>({r,i})).sort((a,b)=>ur
 export function useClock(){useFacilityProfile();return {time:(v:unknown)=>s(v)?showTime(s(v),{part:"time"}):"—",date:(v:unknown)=>s(v)?showTime(s(v),{part:"date"}):"—",isToday:(v:unknown)=>Boolean(s(v))&&facilityDay(s(v))===facilityDay(new Date())};}
 /** The patient's present name from the patient record; the copy sent with the prescription only without it, and marked. */
 export const nameOf=(r:Row,names:(id:unknown)=>string)=>rowName(r,names,readShellLang()==="fr"?"fr":"en");
-/** Birth date and sex from the patient record, for the identity check. */
+/** Birth date and sex from the patient record, for the identity check. A birth date is a day: it never carries a time zone ("01/02/1986 UTC"). */
 const facts=(v:{dateOfBirth?:unknown;administrativeSex?:unknown}|null|undefined,lang:Lang)=>
- [s(v?.dateOfBirth)?showTime(s(v?.dateOfBirth),{part:"date",utc:true}):"",sexShort(s(v?.administrativeSex),lang)].filter(Boolean).join(" · ");
+ [s(v?.dateOfBirth)?showDay(s(v?.dateOfBirth)):"",sexShort(s(v?.administrativeSex),lang)].filter(Boolean).join(" · ");
 /**
  * Whose medicine an open drawer is about. The drawer may open before the names of the list are read (right after a reload), so it asks for this one
  * patient itself, asks again while the registry cannot answer, and holds every giving step (`hold`) until the name is there.

@@ -48,6 +48,7 @@ import {CalendarPlus,ScanLine,Banknote,Check,CheckCheck,CircleAlert,ClipboardChe
 import {PAYMENT_REFUSALS,paymentKind} from "../../lib/payment-state";
 import {ThIcon} from "../dashboards/doctor/DrawnPage";
 import {ImagingShell} from "../imaging-drawn/ImagingShell";
+import {modalityWord} from "../imaging-drawn/imaging-drawn-text";
 import {AttachImages,DrawnActions,DrawnCheck,DrawnField,DrawnSection,EchoMeasurements,echoGroup,StudyRecordParts,type StoredMeasurement} from "../imaging-drawn/ReportKit";
 import {NcField,NO_STORE_WHY,OrderExtras} from "../imaging-drawn/DrawnExtras";
 import {fullAddress,linkAddress} from "../../lib/patient-context/plain-address.ts";
@@ -551,7 +552,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
    {key:"patient",label:t.patient,render:r=>who(r.patientId)},
    {key:"exam",label:t.procedure,render:r=>r.procedureDisplay},
    {key:"number",label:t.number,render:r=>r.accessionNumber},
-   {key:"modality",label:t.modality,render:r=>r.modalityCode},
+   {key:"modality",label:t.modality,render:r=>modalityWord(r.modalityCode,lang)},
    {key:"priority",label:t.priority,render:r=>priorityBadge(r.priority)},
    {key:"screening",label:t.screening,render:r=>stateLabel(r.screeningState,lang)},
    {key:"state",label:t.state,render:r=>r.cancelledAt?<Badge>{t.cancelled}</Badge>:stateLabel(r.lifecycleState,lang)},
@@ -576,7 +577,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
  const allergy=usePatientAllergyStatus(activePatient,lang);
  const requestFacts=detail&&<dl className="kv">
   <div><dt>{t.indication}</dt><dd>{detail.indication||"—"}</dd></div>
-  <div><dt>{t.technique}</dt><dd>{detail.procedureDisplay} · {detail.modalityCode}{detail.contrastRequired!==undefined?" · "+t.contrast+": "+(detail.contrastRequired?t.yes:t.no):""}</dd></div>
+  <div><dt>{t.technique}</dt><dd>{detail.procedureDisplay} · {modalityWord(detail.modalityCode,lang)}{detail.contrastRequired!==undefined?" · "+t.contrast+": "+(detail.contrastRequired?t.yes:t.no):""}</dd></div>
   <div><dt>{t.priority}</dt><dd>{priorityBadge(detail.priority)}</dd></div>
   <div><dt>{t.state}</dt><dd>{detail.cancelledAt?t.cancelled:stateLabel(detail.lifecycleState,lang)} · {t.screening}: {stateLabel(detail.screeningState,lang)}</dd></div>
   {detail.acquisition&&<div><dt>{t.acquisition}</dt><dd>{stateLabel(detail.acquisition.outcome,lang)} · {t.series}: {detail.acquisition.numberOfSeries} · {t.instances}: {detail.acquisition.numberOfInstances}</dd></div>}
@@ -697,7 +698,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
     <RequiredNote lang={lang}/>
     <FormSection legend={t.acquisition} columns={2}>
      <div className={styles.wide}><dl className="kv"><div className={styles.wide}><dt>{t.study}</dt><dd><code>{chosen.worklistStudyUid||t.notAnswered}</code> <span className={styles.helper}>{t.studyNote}</span></dd></div>
-      <div><dt>{t.modality}</dt><dd>{acquiredModality||"—"}</dd></div></dl></div>
+      <div><dt>{t.modality}</dt><dd>{acquiredModality?modalityWord(acquiredModality,lang):"—"}</dd></div></dl></div>
      <Field label={t.outcome} lang={lang} required><select id="im-out" value={f.outcome} onChange={e=>set("outcome")(e.target.value)}><option value="COMPLETED">{stateLabel("COMPLETED",lang)}</option><option value="PARTIAL">{stateLabel("PARTIAL",lang)}</option></select></Field>
      <Field label={t.series} lang={lang} required><input id="im-ser" type="number" min={0} max={10000} step={1} inputMode="numeric" value={f.series} onChange={e=>set("series")(e.target.value)}/></Field>
      <Field label={t.instances} lang={lang} required><input id="im-ins" type="number" min={0} max={1000000} step={1} inputMode="numeric" value={f.instances} onChange={e=>set("instances")(e.target.value)}/></Field>
@@ -739,7 +740,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
     {tried==="request"&&!(uuid.test(f.patient)&&uuid.test(f.encounter))&&<FormError message={t.pickBoth}/>}
     <FormSection legend={t.exam} columns={2}>
      <OfferedImagingPicker lang={lang} value={f.procCode} onPick={(e,display)=>setF(previous=>({...previous,procSystem:"LOCAL",procCode:e.refCode,procDisplay:display.slice(0,200),modality:modalities.includes(e.modalityCode)?e.modalityCode:previous.modality}))}/>
-     <Field label={t.modality} lang={lang} required error={need("request",!!f.modality)}><select id="im-mo" value={f.modality} onChange={e=>set("modality")(e.target.value)}><option value="">—</option>{modalities.map(m=><option key={m}>{m}</option>)}</select></Field>
+     <Field label={t.modality} lang={lang} required error={need("request",!!f.modality)}><select id="im-mo" value={f.modality} onChange={e=>set("modality")(e.target.value)}><option value="">—</option>{modalities.map(m=><option key={m} value={m}>{modalityWord(m,lang)}{/* CR and DX are both X-ray: the code then tells them apart. */}{modalities.filter(x=>modalityWord(x,lang)===modalityWord(m,lang)).length>1?" ("+m+")":""}</option>)}</select></Field>
      <Field label={t.priority} lang={lang} required><select id="im-pr" value={f.priority} onChange={e=>set("priority")(e.target.value)}>{Object.keys(URGENCY).reverse().map(x=><option key={x} value={x}>{stateLabel(x,lang)}</option>)}</select></Field>
      <details className={styles.wide} open={tried==="request"&&(!f.procCode.trim()||!f.procDisplay.trim())}><summary>{t.otherExam}</summary>
       <div className="form-section" data-columns={2}>

@@ -51,6 +51,9 @@
 .cvw-primary:hover{background:var(--action-hover)}
 /* The drawn sheet gives every button under the pointer a light background; a navy button keeps its white words readable. */
 .cvw .cvw-primary.cvw-primary:hover:not(:disabled),.cvw .cvw-bar .cvw-step-end .cvw-secondary.cvw-secondary:hover:not(:disabled){background-color:var(--navy-hover-drawn);color:var(--surface)}
+/* The drawn page takes the look off every button; in the forms at the side the main button is navy and the other one has its line, as on the page itself. */
+.cvw-drawer .cvw-primary{padding:var(--space-2) var(--space-4);border:1px solid var(--action);background-color:var(--action);color:var(--on-action)}
+.cvw-drawer .cvw-secondary{padding:var(--space-2) var(--space-4);border:1px solid var(--control-border)}
 .cvw .cvw-doc-view.cvw-doc-view[aria-pressed="true"]:hover{background-color:var(--navy);color:var(--surface)}
 .cvw-secondary{background:var(--surface);color:var(--navy);border-color:var(--control-border)}
 .cvw-secondary:hover{background:var(--surface-subtle)}
@@ -152,9 +155,11 @@
 .cvw-drawer-ok{background:var(--success-bg);border:1px solid var(--success-border);color:var(--success-fg)}
 .cvw-drawer-err{background:var(--danger-bg);border:1px solid var(--danger-border);color:var(--danger-fg)}
 .cvw-form{display:grid;gap:var(--space-4)}
-.cvw-form label{display:grid;gap:var(--space-2);font-size:var(--type-label);font-weight:var(--weight-title);color:var(--text)}
+.cvw-form label{display:block;font-size:var(--type-label);font-weight:var(--weight-title);color:var(--text)}
 .cvw-form small{font-size:var(--type-helper);font-weight:400;color:var(--text-muted)}
 .cvw-form :is(input[type="text"],input[type="search"],input[type="number"],input[type="date"],input[type="time"],select,textarea){width:100%;padding:var(--space-2) var(--space-3);border-radius:var(--radius-control);border:1px solid var(--control-border);background:var(--surface);color:var(--text);font:inherit;font-size:var(--type-body);font-weight:400;min-height:var(--control-height)}
+/* The label and its star stay on one line; the field stands under them. */
+.cvw-form label>:is(input:not([type="checkbox"],[type="radio"]),select,textarea,small){display:block;margin-top:var(--space-2)}
 .cvw-form textarea{resize:vertical;line-height:var(--lh-body)}
 .cvw-form-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,calc(var(--space-9)*2)),1fr));gap:var(--space-3)}
 .cvw-check{display:flex;align-items:center;gap:var(--space-2);min-height:var(--control-height);cursor:pointer}

@@ -29,7 +29,8 @@ import {bff,csrfHeader} from "../../lib/clinical-bff";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {takeActivePatient} from "../../lib/patient-context/active-patient";
 import {triageNews,type NewsResponse} from "../../lib/triage-news.mjs";
-import {staffName,useStaffNames} from "../notes/use-staff-names";
+import {staffName} from "../notes/use-staff-names";
+import {useWardStaff} from "./use-ward-staff";
 import {nursingCall} from "../../lib/nursing/client";
 import {uuidV4} from "../../lib/uuid";
 import {recordVitalRound,ROUND_NOT_NOTED} from "../../lib/nursing/vital-round";
@@ -360,7 +361,7 @@ function Bedside({lang,role,t,bed,wardId,where,nameOf,heading,plan,setPlan,next,
  const concern=useRef<DoctorReport|null>(null);
  const mounted=useRef(false);
  const b=BEDSIDE_TEXT[lang];
- const staff=useStaffNames();
+ const staff=useWardStaff();
  const [chartTick,setChartTick]=useState(0);
  const chart=useStayChart(pid,enc,chartTick);
  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);

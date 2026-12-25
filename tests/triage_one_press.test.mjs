@@ -4,7 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {load,mount,settle,press,change,serve,h,dom} from "./one_press_harness.mjs";
-import {nextForTriage,priorityWords} from "../apps/web/lib/triage/next-patient.mjs";
+import {emergencyCodes,nextForTriage,priorityWords,routineCodes} from "../apps/web/lib/triage/next-patient.mjs";
 const P="5f2a6c1e-8b4d-4e2f-9a1b-0c2d3e4f5a6b",C="3f2a6c1e-8b4d-4e2f-9a1b-0c2d3e4f5a6b",POINT="7f2a6c1e-8b4d-4e2f-9a1b-0c2d3e4f5a6b",STATION="8f2a6c1e-8b4d-4e2f-9a1b-0c2d3e4f5a6b";
 /** The service has its own clock; its answers carry it, as every web server's do. This computer's clock plays no part. */
 const SERVICE_NOW="2026-12-24T07:05:00Z",plainFetch=globalThis.fetch;
@@ -123,4 +123,27 @@ test("every Triage button leads to the form of its patient, for every job that t
  assert.match(ctx,/BEFORE_CALL\.has\(r\.stage\)\)return qs\(SCREENS\.assess/);assert.match(ctx,/router\.push\(qs\(SCREENS\.assess,answer\.caseId/);
  assert.match(page,/screenId==="M03-S03"&&\(await searchParams\)\?\.details!=="1"\)return <TriageCard\/>/);
  assert.match(read("apps/web/components/triage/TriageAssessmentWorkspace.tsx"),/screenPath\("M03-S03"\)\}\?\$\{caseQs\(row\)\}`\} onClick=\{handoffClick\(row\.patientId\)\} data-m03-next-step/);
+});
+
+test("a danger sign can be signed with any hospital's own list of priorities, and never with a low one",()=>{
+ const list=(...names)=>names.map((labelEn,i)=>({code:"P"+(i+1),labelEn}));
+ // No level has the word "Emergency": the highest is the emergency. Before, no choice was accepted and the triage could not be signed.
+ const own=list("Immediate","Urgent","Standard","Non-urgent");
+ assert.deepEqual(emergencyCodes(own),["P1"]);assert.deepEqual(routineCodes(own),["P3","P4"]);
+ // A level above "Emergency" is an emergency too.
+ const five=list("Resuscitation","Emergency","Urgent","Less urgent","Non-urgent");
+ assert.deepEqual(emergencyCodes(five),["P1","P2"]);assert.deepEqual(routineCodes(five),["P5"]);
+ assert.deepEqual(emergencyCodes(list("Red","Yellow","Green")),["P1"]);assert.deepEqual(routineCodes(list("Red","Yellow","Green")),["P3"]);
+ assert.deepEqual(emergencyCodes(list("Emergency","Urgent","Non-emergency")),["P1"]);
+ for(const none of [null,[]]){assert.deepEqual(emergencyCodes(none),["EMERGENCY"]);assert.deepEqual(routineCodes(none),["ROUTINE"]);}
+ for(const f of ["NurseTriage","NurseTriageAgain"]){const src=readFileSync(new URL("../apps/web/components/nursing/"+f+".tsx",import.meta.url),"utf8");
+  assert.match(src,/form\.ds!=="none"&&!em(ergencyLevels\.includes\(form\.ac\))?\)return "ac:"/,f);assert.match(src,/emergencyCodes\(labels\)/,f);}
+});
+
+test("signing or escalating at once waits for the steps the opened card is still sending: no false \"someone else changed this record\"",()=>{
+ const src=readFileSync(new URL("../apps/web/components/nursing/NurseTriage.tsx",import.meta.url),"utf8").replace(/\r\n/g,"\n");
+ assert.match(src,/const run=preSteps\(r\);greeting\.current=run\.catch\(\(\)=>null\);await run;/);
+ const sign=src.slice(src.indexOf("async function sign()"));
+ assert.ok(sign.indexOf("greeted.current=row.caseId;")<sign.indexOf("await greeting.current;")&&sign.indexOf("await greeting.current;")<sign.indexOf("await preSteps(row,"));
+ assert.match(src,/async function escalateNow\([^)]*\):Promise<boolean>\{\n  await greeting\.current;/);
 });

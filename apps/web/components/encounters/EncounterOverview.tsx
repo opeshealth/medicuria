@@ -11,7 +11,7 @@ import {roleHomes,screenLabel,screenPath} from "../../lib/app-shell/workforce-ro
 import {ticketToFinish} from "../../lib/consultation/consultation-progress.mjs";
 import {OWN_CONSULTATIONS_API,postQueueAction,QUEUE_API} from "../../lib/consultation/queue-client";
 import {queueCommand,sendQueueCommand,ticketForVisit,type OwnConsultation,type QueueCommand} from "../../lib/consultation/queue-commands.mjs";
-import {usePatientIdentities,patientLabel} from "../shared-pickers/pickers";
+import {usePatientIdentities,patientLabel,type EncounterRow} from "../shared-pickers/pickers";
 import {useSidebarRoutes} from "../app-shell/ShellControls";
 import {finishWarnings,type FinishWarning} from "../../lib/consultation/active-problems.mjs";
 import {finishGate,seenResults,type FinishGate,type GateRead} from "../../lib/consultation/finish-gate.mjs";
@@ -216,7 +216,13 @@ export function EncounterOverview({screen="M04-S02"}:{screen?:"M04-S02"|"M05-S01
   plannedTried.current=key;setStateBusy(true);
   void openPlannedVisit(visit.patient,visit.encounter,newIntentKey).then(()=>{setStateBusy(false);again();});
  },[phase,stage,consult,visit,again]);
- const onVisitsLoaded=useCallback((rows:unknown[],listed?:boolean)=>setNoVisits(listed===true&&rows.length===0),[]);
+ const onVisitsLoaded=useCallback((rows:EncounterRow[],listed?:boolean)=>{
+  setNoVisits(listed===true&&rows.length===0);
+  // A ticket whose visit is not known: when the patient has one visit and it is active, that is the visit, and there is nothing to choose.
+  // Any other case (several visits, or one that is not active) still asks.
+  const only=listed===true&&rows.length===1&&rows[0].stage==="ACTIVE"?rows[0]:null;
+  if(only)setVisit(v=>!v.encounter&&v.patient.toLowerCase()===only.patientId.toLowerCase()?{patient:v.patient,encounter:only.encounterId}:v);
+ },[]);
  const chartReady=phase==="ready"&&opened.current===visit.patient+"/"+visit.encounter;
  // The drawn consultation page (2-doctor.html) opens first; "Full record" and "Step view" switch it. Another patient or visit starts on it again.
  const consulting=screen==="M05-S01"&&chartReady;
@@ -468,7 +474,8 @@ export function EncounterOverview({screen="M04-S02"}:{screen?:"M04-S02"|"M05-S01
     ?"Ce patient a retiré dans son portail l’accord « L’équipe soignante peut lire mon dossier ». Vous pouvez soigner : cette ouverture du dossier est enregistrée."
     :"This patient withdrew “Care team can read my record” in their portal. You can still treat them: this opening of the chart is recorded."}</p>}
    {screen!=="M05-S01"&&<p className={workspace.context}>{t.status} <Badge tone={stage==="ACTIVE"?"good":undefined}>{stateLabel(stage,lang)}</Badge> <CareChartLink patient={visit.patient} encounter={visit.encounter} lang={lang}/> {sidebar.includes(screenPath("M31-S04"))&&<PatientTaskLink screen="M31-S04" patient={visit.patient} encounter={visit.encounter} className="sm"><FileText className="icon-md" aria-hidden="true"/>{t.documents}</PatientTaskLink>}</p>}
-   {stage==="PLANNED"&&!(consult?.patient===visit.patient&&stateBusy)&&<EncounterStatePanel embedded initialContext={visit} onBusyChange={setStateBusy} onCommandComplete={again}/>}
+   {/* Hidden, never taken away, while Consult starts the visit: taking the busy panel away says "not busy", which brings it back, without end. */}
+   {stage==="PLANNED"&&<div hidden={consult?.patient===visit.patient&&stateBusy}><EncounterStatePanel embedded initialContext={visit} onBusyChange={setStateBusy} onCommandComplete={again}/></div>}
    <ConsultationOverview key={visit.patient+"/"+visit.encounter} patientId={visit.patient} encounterId={visit.encounter} locale={lang} onWriteNote={sendNoteContext}
     visitStage={stage||undefined}
     // On the patient page the visit's other ways in sit in the one action row, and finishing the consultation ends it (owner design 2026-12-12).

@@ -16,6 +16,8 @@ import {facilityInputToIso,Badge,Button,FacilityDateTimeInput,Field,FormActions,
  InFrontDialog,TabList,TabPanel,WithInFrontConfirm,WorklistTable,useConfirmDialog,type Column,type ConfirmRequest,type Tone} from "../dashboards/kit";
 import {SubjectPicker} from "../privacy/SubjectPicker";
 import {RecordOpenings} from "./RecordOpenings";
+import {readPeople,type People} from "../../lib/audit/people";
+import {numbered} from "../../lib/audit/numbered.mjs";
 import {toCode,usePatientLabel,useStaffLabel} from "../privacy/people";
 
 export type Screen="M34-S01"|"M34-S02"|"M34-S03"|"M34-S04"|"M34-S05";
@@ -131,6 +133,13 @@ const codeOk=(words:string)=>code.test(toCode(words));
 const requestTone=(status:string):Tone|undefined=>status==="PROPOSED"?"warning":status==="APPROVED"?"good":undefined;
 const outcomeTone=(outcome:string):Tone|undefined=>/DENI|FAIL|REJECT|ERROR|REFUS/.test(outcome)?"warning":undefined;
 
+/** The people of the staff files and sign-in accounts, read once; null until then, or when this person may not read them. */
+function useAccountPeople():People|null{
+ const [people,setPeople]=useState<People|null>(null);
+ useEffect(()=>{const stop=new AbortController();void readPeople(stop.signal).then(p=>{if(!stop.signal.aborted)setPeople(p);}).catch(()=>{});return ()=>stop.abort();},[]);
+ return people;
+}
+
 export function Pager({page,more,onPage,busy,lang}:{page:number;more:boolean;onPage:(n:number)=>void;busy:boolean;lang:Locale}){
  const t=texts[lang];
  if(page===0&&!more)return null;
@@ -167,7 +176,9 @@ export function AuditWorkbench({screen}:{screen:Screen}){
  const [tab,setTab]=useState("all");
  const {ask,dialog}=useConfirmDialog(lang);
  const name=usePatientLabel([...records,...(history??[])].map(e=>e.subject_ref),lang);
- const staff=useStaffLabel(lang);
+ const clinical=useStaffLabel(lang),people=useAccountPeople();
+ // The register of clinicians first; a person outside it (administration, stores, cash desk) by the staff file or the sign-in account.
+ const staff=(id:unknown):string=>people?.byRef.get(String(id??"").toLowerCase())?.name??clinical(id);
  const t=texts[lang];
  const title=screenLabel(screen,lang);
  const change=(field:keyof Fields)=>(v:string)=>setForm(x=>({...x,[field]:v}));
@@ -315,7 +326,7 @@ export function AuditWorkbench({screen}:{screen:Screen}){
  const options=(key:"subject_ref"|"source_actor"|"action")=>[...new Set(records.map(e=>e[key]).filter(Boolean))] as string[];
  const pick=(key:"patient"|"actor"|"action",label:string,values:string[],text:(v:string)=>string)=>
   <Field label={label} lang={lang}><select value={form[key]} onChange={e=>change(key)(e.target.value)}><option value="">{t.anyValue}</option>
-   {values.map(v=><option key={v} value={v}>{text(v)}</option>)}</select></Field>;
+   {numbered(values.map(v=>[v,text(v)] as const)).map(([v,words])=><option key={v} value={v}>{words}</option>)}</select></Field>;
  const codeInput=(key:"purpose"|"recipient"|"policy"|"reason"|"rescindReason",label:string,owner:Attempt)=>
   <Field label={label} lang={lang} required hint={t.codeHint} error={attempted===owner&&!codeOk(form[key])?t.codeError:null}>
    <input value={form[key]} maxLength={64} autoComplete="off" onChange={e=>change(key)(e.target.value)}/></Field>;

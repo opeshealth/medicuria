@@ -271,7 +271,11 @@ export function GlobalSearchModal({
  };
 
  const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-  if (e.key === "ArrowDown") {
+  // The window says "Esc to close": the first press closes it. Left to the browser, it would only empty the field.
+  if (e.key === "Escape") {
+   e.preventDefault();
+   onClose();
+  } else if (e.key === "ArrowDown") {
    e.preventDefault();
    if (allResults.length) setActiveIndex((i) => (i + 1) % allResults.length);
   } else if (e.key === "ArrowUp") {

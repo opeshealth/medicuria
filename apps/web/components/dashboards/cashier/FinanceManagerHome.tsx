@@ -8,7 +8,7 @@ import {facilityDay} from "../../../lib/facility-format";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {mainTotals,receiptNo,receiptsToday,totalsOf} from "../../../lib/billing-and-cashier/totals";
 import {useStaffDirectory} from "../../../lib/hr/staff-directory";
-import {TEXT,billingHref,dayWords,fill,isToday,joined,mainCurrency,num,receiptStateOf,rows,screenHref,str,useFinanceHome,useMoney,tenderWord,
+import {TEXT,billingHref,dayWords,fill,givenBack,isToday,joined,mainCurrency,num,receiptStateOf,rows,screenHref,str,useFinanceHome,useMoney,tenderWord,
  type Lang,type Row,type Src,type Statuses,type Who} from "./finance-home";
 import {Card,Chart,Columns,Hero,HomePage,Kpis,Pill,ReadState,Ring,Rows,Tiles,stateWhy,styles,type Point} from "./FinanceHomeParts";
 
@@ -50,7 +50,9 @@ export function FinanceManagerHomeView({lang,statuses,who,now,src,refresh}:{lang
   const label=new Intl.DateTimeFormat(lang==="fr"?"fr":"en-GB",{timeZone:"UTC",day:"numeric",month:"short"}).format(new Date(d+"T00:00:00Z"));
   return [label,main?.byDay.find(x=>x.day===d)?.amountMinor??0];});
  const trial=rows(src.trial)??[];
- const held:Point[]=trial.filter(a=>/^5/.test(str(a.accountCode))).map(a=>[str(a.accountCode)+" "+(str(a.name)||str(a.accountName)),num(a.debitMinor)-num(a.creditMinor)] as Point).filter(x=>x[1]);
+ // Money is held in the accounts of class 5 and in the account of each way to pay, whatever number the hospital gave it (the same rule as Cash & transfers).
+ const payAccounts=new Set((rows(src.tenders)??[]).filter(x=>x.status==="ACTIVE").map(x=>str(x.ledger_account_code??x.ledgerAccountCode)));
+ const held:Point[]=trial.filter(a=>str(a.accountCode).startsWith("5")||payAccounts.has(str(a.accountCode))).map(a=>[str(a.accountCode)+" "+(str(a.name)||str(a.accountName)),num(a.debitMinor)-num(a.creditMinor)] as Point).filter(x=>x[1]);
  const tcur=mainCurrency(trial)||cur;
  const approvals=billingHref(statuses,"approvals"),expensesHref=billingHref(statuses,"expenses"),recHref=expensesHref&&expensesHref+"&view=reconciliation",pricesHref=billingHref(statuses,"prices"),receiptHref=screenHref(statuses,"M19-S05");
  const asker=(r:Row)=>r.requestedByMe===true?t.you:directory.find(str(r.requestedBy))?.displayName?.trim()||"—";
@@ -62,7 +64,7 @@ export function FinanceManagerHomeView({lang,statuses,who,now,src,refresh}:{lang
    {key:"resume",label:t.resumeRec,icon:History,href:recs.length?recHref:undefined,title:t.resumeSoon}]}/>
   <Kpis t={t} items={[
    {key:"approval",label:t.waitingApproval,value:joined(src.refunds,src.discounts)==="ready"?waiting.length:null,sub:t.discountsRefunds,icon:CheckCheck,tone:waiting.length?"warn":"ok",href:approvals,why:stateWhy(joined(src.refunds,src.discounts),t)},
-   {key:"received",label:t.receivedToday,value:src.totals?.phase==="ready"?money.sum(received,"todayMinor"):null,sub:fill(t.receipts,receiptsToday(received)),icon:Banknote,tone:"ok",href:billingHref(statuses,"reports"),why:stateWhy(ph("totals"),t)},
+   {key:"received",label:t.receivedToday,value:src.totals?.phase==="ready"?money.sum(received,"receivedMinor"):null,sub:fill(t.receipts,receiptsToday(received))+givenBack(received,money,t.givenBack),icon:Banknote,tone:"ok",href:billingHref(statuses,"reports"),why:stateWhy(ph("totals"),t)},
    {key:"owed",label:t.stillOwedK,value:src.debt?.phase==="ready"?money.sum(debt,"outstandingDebtMinor"):null,sub:t.byPatients,icon:Coins,tone:"warn",href:billingHref(statuses,"reports"),why:stateWhy(ph("debt"),t)},
    {key:"bills",label:t.billsToPay,value:src.expenses?.phase==="ready"?money.sum(bills,"totalMinor"):null,sub:fill(t.overdue,overdue.length),icon:Wallet,tone:overdue.length?"urg":"",href:expensesHref,why:stateWhy(ph("expenses"),t)}]}/>
   <div className={styles.grid3}>

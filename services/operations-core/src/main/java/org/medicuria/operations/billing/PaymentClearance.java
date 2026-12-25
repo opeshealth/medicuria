@@ -297,7 +297,7 @@ public class PaymentClearance {
  public List<Map<String,Object>> coverageRequests(OperationWorkflow.Actor a,String status){
   a.require("m19:read");
   if(status!=null&&!status.isBlank()&&!List.of("REQUESTED","APPROVED","REJECTED","REVOKED").contains(status))throw BillingException.bad("invalid_status");
-  return core.scoped(a,()->core.jdbc.queryForList("SELECT c.coverage_id AS \"coverageId\",c.account_id AS \"accountId\",ac.patient_ref AS \"patientRef\",c.kind,c.limit_minor AS \"limitMinor\",ac.currency,c.basis_ref AS \"basisRef\",c.valid_until AS \"validUntil\",c.status,c.requested_at AS \"requestedAt\",c.decided_at AS \"decidedAt\",c.decision_note AS \"decisionNote\",c.version,(c.requested_by=?) AS \"requestedByMe\" "+
+  return core.scoped(a,()->core.jdbc.queryForList("SELECT c.coverage_id AS \"coverageId\",c.account_id AS \"accountId\",ac.patient_ref AS \"patientRef\",c.kind,c.limit_minor AS \"limitMinor\",ac.currency,c.basis_ref AS \"basisRef\",c.valid_until AS \"validUntil\",c.status,c.requested_at AS \"requestedAt\",c.decided_at AS \"decidedAt\",c.decision_note AS \"decisionNote\",c.version,(c.requested_by=?) AS \"requestedByMe\",c.requested_by AS \"requestedBy\" "+
    "FROM "+T+"m19_coverages c JOIN "+T+"m19_accounts ac ON ac.cell_id=c.cell_id AND ac.facility_id=c.facility_id AND ac.account_id=c.account_id "+
    "WHERE c.cell_id=? AND c.facility_id=? AND (?::text IS NULL OR c.status=?) ORDER BY c.requested_at DESC,c.coverage_id LIMIT 200",a.actor(),a.cell(),a.facility(),status,status));
  }

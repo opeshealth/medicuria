@@ -44,6 +44,7 @@ test("the statistician reads money as money, counts as counts, and is shown no c
  const c=read("components/support-clinics/connections-18.ts"),figures=block(c,"function statConn(","type Rep=");
  // Sums come split by currency only: leaving every split out hid all the money.
  assert.match(figures,/split\.length===1&&currency/);
+ assert.match(figures,/if\(currency&&ind\.get\(x\.indicator\)\?\.unit!=="AMOUNT"\)continue;/);
  assert.match(figures,/displayValue\(read,"fr"\)/);
  // A plain count has no denominator; its number must not become a dash.
  assert.match(figures,/x\.numerator\?\?\(x\.denominator==null\?val:""\)/);
@@ -63,4 +64,11 @@ test("what is in use is not counted as work that waits, and New report opens the
  for(const n of ["catalogue","indicators","schedules"])assert.match(block(c,"const "+n+":Conn=","list:async"),/settled:\["ACTIVE","OFF"\]/,n);
  assert.match(c,/createHref:screenPath\("M28-S24"\)\+"\?do=new"/);
  assert.match(read("components/statistics/StatReports.tsx"),/get\("do"\)!==NEW/);
+});
+test("reports carry their names and dates as staff write them, and the service still gets plain dates",()=>{
+ const c=read("components/support-clinics/connections-18.ts");
+ assert.doesNotMatch(c,/ref:x\.reportType|f0:codeWords\(x\.reportType\)/);
+ // What is sent keeps the year first; only what is read on the screen is turned round.
+ assert.match(c,/periodStart:day\(x\.periodStart\),periodEnd:day\(x\.periodEnd\),/);
+ assert.doesNotMatch(c,/body:\{[^}]*dayShown\(/);
 });

@@ -76,7 +76,9 @@ type WardNote={noteId:string;senderId:string;body:string;status:string;createdAt
 export function WardNotes({l}:{l:"en"|"fr"}){
  const [notes,setNotes]=useState<WardNote[]|"denied"|"failed"|null>(null);const [turn,setTurn]=useState(0);
  const [open,setOpen]=useState<string|null>(null);const [busy,setBusy]=useState(false);const [msg,setMsg]=useState<string|null>(null);
- const [cmd]=useState(()=>new Map<string,string>());const staff=useStaffNames();
+ const [cmd]=useState(()=>new Map<string,string>());const nameOf=useStaffNames();
+ // Somebody who is not in the staff register is said in words: the register's helper answers with a piece of the internal number.
+ const staff=(id:string)=>{const n=nameOf(id);return n===id.slice(0,8)?tw(l,["Name not known","Nom non connu"]):n;};
  useEffect(()=>{const on=()=>setTurn(x=>x+1);window.addEventListener(HANDOVER_CHANGED,on);return()=>window.removeEventListener(HANDOVER_CHANGED,on);},[]);
  useEffect(()=>{let live=true;void nursingCall("GET","handover-notes",undefined,"scope=unit&limit=100").then(r=>{if(!live)return;
   setNotes(o=>r.ok&&Array.isArray(r.data.notes)?(r.data.notes as WardNote[]).filter(x=>typeof x?.noteId==="string"&&typeof x.body==="string"):Array.isArray(o)?o:!r.ok&&(r.status===401||r.status===403)?"denied":"failed");});return()=>{live=false;};},[turn]);

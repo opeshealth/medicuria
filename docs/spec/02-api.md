@@ -173,6 +173,7 @@ All files in `contracts/openapi/` declare OpenAPI 3.1.0. Counted by a script on 
 | `medicuria-referrals-registers-v1.yaml` | Referrals and transitions | 10 | 10 |
 | `medicuria-registration-draft.yaml` | Patient registration | 0 | 0 |
 | `medicuria-registration-release-gate.yaml` | Patient registration | 0 | 0 |
+| `medicuria-specialty-configuration-v1.json` | Specialty clinical packages | 2 | 2 |
 | `medicuria-specialty-planned-sessions-v1.json` | Specialty clinical packages | 4 | 4 |
 | `medicuria-staff-signin-leaving-v1.yaml` | Identity and access | 2 | 2 |
 | `medicuria-staff-signin-v1.yaml` | Identity and access | 42 | 42 |

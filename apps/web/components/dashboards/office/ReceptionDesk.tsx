@@ -333,7 +333,7 @@ export function ReceptionDesk({lang,arrivals,statuses,loaded,now,who}:{lang:Lang
   <div className="cx-note warn" role="note" data-reception-handover data-not-available><Info aria-hidden="true"/>
    <span>{t.handoverFailed} <Link href={receptionViewHref("handover")} className="button-secondary rc-note-act" onClick={e=>workspaceNavigationIntent(e,receptionViewHref("handover"))}><ArrowRightLeft aria-hidden="true"/><span>{t.openHandover}</span></Link></span></div></>
     :hoCount>0?<div className="cx-note warn" role="note" data-reception-handover><Info aria-hidden="true"/>
-    <span>{hoCount} {t.handoverToRead} <Link href={receptionViewHref("handover")} className="button-secondary rc-note-act" onClick={e=>workspaceNavigationIntent(e,receptionViewHref("handover"))}><ArrowRightLeft aria-hidden="true"/><span>{t.openHandover}</span></Link></span></div>
+    <span>{hoCount} {/* one note is said in the singular, in both languages */hoCount===1?t.handoverToRead.replace("notes","note"):t.handoverToRead} <Link href={receptionViewHref("handover")} className="button-secondary rc-note-act" onClick={e=>workspaceNavigationIntent(e,receptionViewHref("handover"))}><ArrowRightLeft aria-hidden="true"/><span>{t.openHandover}</span></Link></span></div>
     :null}
   <div className="cx-kpis" role="group" aria-label={t.counts} data-reception-counts>
    <Kpi n={1} tone="warn" icon={UserCheck} label={t.toConfirm} value={tile(dc?.byStage.TO_CONFIRM,toConfirm.length)} sub={t.atDesk} why={why} href={receptionViewHref("arrivals")}/>

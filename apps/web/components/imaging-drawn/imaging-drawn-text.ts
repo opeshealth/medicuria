@@ -82,6 +82,9 @@ export const STATUS_TONE:Record<Drawn,"warn"|"info"|"urg"|"ok"|"rou">={New:"warn
 export type Pri="Emergency"|"Urgent"|"Routine";
 export const PRIORITY:Record<Lang,Record<Pri,string>>={en:{Emergency:"Emergency",Urgent:"Urgent",Routine:"Routine"},fr:{Emergency:"Urgence",Urgent:"Urgent",Routine:"Routine"}};
 export const PRIORITY_TONE:Record<Pri,"crit"|"urg"|"info">={Emergency:"crit",Urgent:"urg",Routine:"info"};
+const SCANNER_WORDS:Record<string,[string,string]>={CR:["X-ray","Radio"],DX:["X-ray","Radio"],DR:["X-ray","Radio"],XR:["X-ray","Radio"],CT:["CT scanner","Scanner"],US:["Ultrasound","Échographie"],MR:["MRI","IRM"],MG:["Mammography","Mammographie"],RF:["Fluoroscopy","Radioscopie"],NM:["Nuclear medicine","Médecine nucléaire"]};
+/** A scanner code in plain words; a code without a word stays as it is. */
+export const modalityWord=(code:string,lang:Lang)=>SCANNER_WORDS[code]?.[lang==="fr"?1:0]??code;
 /** The drawn group of a scanner code (CR, DX… are X-ray). */
 export const modOf=(code:string):"XR"|"CT"|"US"|"OTHER"=>/^(CT)$/i.test(code)?"CT":/^(US)$/i.test(code)?"US":/^(CR|DX|RF|MG|XA|DR|XR|PX|IO)$/i.test(code)?"XR":"OTHER";
 export const MODALITY:Record<Lang,Record<"XR"|"CT"|"US"|"OTHER",string>>={en:{XR:"X-ray",CT:"CT scanner",US:"Ultrasound",OTHER:"Other"},fr:{XR:"Radio",CT:"Scanner",US:"Échographie",OTHER:"Autre"}};
@@ -114,7 +117,7 @@ export const T={
   notBuiltList:"Still done on the existing imaging screens: taking the PACS viewer launch and the scanner settings. Payment is read from the cashier — imaging never takes money. A patient who does not come is marked on the appointment in scheduling.",
   modalityLabel:"Modality",criticalShort:"Critical finding",printReport:"Print report",
    saved:"Saved.",refused:"Not done: ",invalidForm:"Check the marked fields.",tryAgain:"Try again",loading:"Loading…",print:"Print",preview:"Preview",close:"Close",verified:"Verified",releasedTab:"Released",releaseRegisterTo:"Released to",collectorWord:"Collector",doseLabel:"Dose",doneWord:"Done",requestedWord:"Requested",scanWord:"Request to scan (h)",reportWord:"Scan to verified (h)",totalWord:"Total (h)",recordsWord:"Records",openWord:"Open records",medianWord:"median",byDay:"Verified by day",tariffsWord:"Tariffs with a price",rejectsWord:"Rejects",
-   reasonWords:"Reason (in your own words)",noteOptional:"Note (optional)",wordsHint:"Written as a reason code by the service.",
+   reasonWords:"Reason (in your own words)",noteOptional:"Note (optional)",wordsHint:"A few words are enough.",
    vetTitle:"Vet and set protocol",acceptProtocol:"Accept with a protocol",returnToDoctorBtn:"Return to the doctor",protocol:"Protocol",keepPriority:"Keep the priority",keepContrast:"Keep the contrast answer",
    contrastGivenYes:"Contrast required",resendBtn:"Resend to the request queue",resendNote:"Note for radiology (optional)",
    checkInTitle:"Arrival and identity check",nameConfirmed:"Patient said their full name and it matches",dobConfirmed:"Date of birth or age matches",examConfirmed:"Examination and side confirmed with the patient",
@@ -170,7 +173,7 @@ export const T={
   notBuiltList:"Toujours sur les écrans d'imagerie existants : le lancement de la visionneuse PACS et les réglages du scanner. Le paiement est lu depuis la caisse — l'imagerie n'encaisse jamais d'argent. Un patient absent est marqué sur le rendez-vous, dans le planning.",
   modalityLabel:"Modalité",criticalShort:"Résultat critique",printReport:"Imprimer le rapport",
    saved:"Enregistré.",refused:"Non effectué : ",invalidForm:"Vérifiez les champs signalés.",tryAgain:"Réessayer",loading:"Chargement…",print:"Imprimer",preview:"Aperçu",close:"Fermer",verified:"Vérifié",releasedTab:"Libéré",releaseRegisterTo:"Remis à",collectorWord:"Destinataire",doseLabel:"Dose",doneWord:"Terminé",requestedWord:"Demandé",scanWord:"Demande → examen (h)",reportWord:"Examen → vérifié (h)",totalWord:"Total (h)",recordsWord:"Dossiers",openWord:"Enregistrements ouverts",medianWord:"médiane",byDay:"Vérifiés par jour",tariffsWord:"Tarifs avec un prix",rejectsWord:"Rejets",
-   reasonWords:"Motif (avec vos propres mots)",noteOptional:"Note (facultative)",wordsHint:"Transformé en code de motif par le service.",
+   reasonWords:"Motif (avec vos propres mots)",noteOptional:"Note (facultative)",wordsHint:"Quelques mots suffisent.",
    vetTitle:"Valider et fixer le protocole",acceptProtocol:"Accepter avec un protocole",returnToDoctorBtn:"Renvoyer au médecin",protocol:"Protocole",keepPriority:"Garder la priorité",keepContrast:"Garder la réponse sur le contraste",
    contrastGivenYes:"Produit de contraste requis",resendBtn:"Renvoyer dans la file des demandes",resendNote:"Note pour la radiologie (facultative)",
    checkInTitle:"Arrivée et vérification d'identité",nameConfirmed:"Le patient a dit son nom complet et il correspond",dobConfirmed:"La date de naissance ou l'âge correspond",examConfirmed:"Examen et côté confirmés avec le patient",

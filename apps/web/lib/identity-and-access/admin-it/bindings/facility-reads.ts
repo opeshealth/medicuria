@@ -18,8 +18,8 @@ export const FACILITY_WHY:Bi=["The administrator prepares the draft; another per
  "L’administrateur prépare le brouillon ; une autre personne, en principe le directeur de l’hôpital, le met en vigueur."];
 /** Asked on every draft: the person who approves reads what it changes, and the service puts nothing in force without it. */
 export const IMPACT:FieldDef={k:"impact",en:"What this changes for the hospital",fr:"Ce que cela change pour l’hôpital",type:"area",opts:"",req:true};
-/** A drawn choice kept by its English half ("Ward") is shown in the reader's language; any other word stays as it is. */
-export const drawnWord=(opts:string,v:string,lang:Lang)=>{const o=opts.split(";").find(x=>optionCode(x)===v);return o?L2(o,lang):v;};
+/** A drawn choice kept by its English half ("Ward"), or whole by the older form ("Ward|Service"), is shown in the reader's language; any other word stays as it is. */
+export const drawnWord=(opts:string,v:string,lang:Lang)=>{const o=opts.split(";").find(x=>optionCode(x)===v||x===v);return o?L2(o,lang):v;};
 const optsOf=(page:string,k:string)=>SPEC.screens[page].f.find(f=>f.k===k)?.opts??"";
 export const departmentWord=(v:string,lang:Lang)=>drawnWord(optsOf("services","dept"),v,lang);
 const kind=(n:Node,page:string,k:string,lang:Lang)=>n.areaKind?drawnWord(optsOf(page,k),n.areaKind,lang):word(lang,n.recordType);

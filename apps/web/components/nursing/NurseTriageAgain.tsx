@@ -24,10 +24,12 @@ import {useFacilityProfile} from "../../lib/facility-profile";
 import {csrfHeader} from "../../lib/clinical-bff";
 import {waitText} from "../../lib/wait-text";
 import {uuidV4} from "../../lib/uuid";
+import {doctorRoomsFirst,roomLabel,roomWarning,type RoomStaff} from "../../lib/consultation-rooms.mjs";
 import {commandLedger,sendToPoint,sendTriageSteps,type TriageStep} from "../../lib/triage-handoff.mjs";
 import {buildObservations} from "../../lib/triage-vitals.mjs";
 import {NEWS_NOT_FOR,NEWS_RESPONSE,newsApplies,triageNews} from "../../lib/triage-news.mjs";
 import {NOT_FOR_PREGNANCY,NO_RANGE,PREGNANT_ROUTINE,ageInMonths,judgeVitals} from "../../lib/triage/vital-range.mjs";
+import {emergencyCodes,routineCodes} from "../../lib/triage/next-patient.mjs";
 import {useTriageOptions} from "../../lib/triage/use-triage-options";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import {allergyGapWords} from "../../lib/allergies/allergy-reading.mjs";
@@ -89,10 +91,10 @@ export function NurseTriageAgain({patientId,caseId,waited,labels,priority=null,o
  const allergy=usePatientAllergyStatus(patientId,L);
  const [revision,setRevision]=useState<number|null|"unreadable">(null);
  // >>> enable-nurse-2: the drawn "Send to" list, read from the triage service's consultation points.
- const [sendTo,setSendTo]=useState(""),[points,setPoints]=useState<{pointId:string;nameEn:string;nameFr:string;active:boolean}[]>([]);
+ const [sendTo,setSendTo]=useState(""),[points,setPoints]=useState<({pointId:string;nameEn:string;nameFr:string;active:boolean}&RoomStaff)[]>([]);
  useEffect(()=>{let live=true;void fetch("/api/clinical/triage/consultation/points",{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}}).then(r=>{noteServiceTime(r);return r;})
-  .then(async r=>{if(live&&r.status===200){const v=await r.json() as {points?:{pointId:string;nameEn:string;nameFr:string;active:boolean}[]};
-   if(live)setPoints((v.points??[]).filter(p=>p&&p.active&&typeof p.pointId==="string"));}}).catch(()=>{});return()=>{live=false;};},[]);
+  .then(async r=>{if(live&&r.status===200){const v=await r.json() as {points?:({pointId:string;nameEn:string;nameFr:string;active:boolean}&RoomStaff)[]};
+   if(live)setPoints(doctorRoomsFirst((v.points??[]).filter(p=>p&&p.active&&typeof p.pointId==="string")));}}).catch(()=>{});return()=>{live=false;};},[]);
  // <<< enable-nurse-2
  const [form,setForm]=useState<Form>(blank()),[bad,setBad]=useState(""),[busy,setBusy]=useState(false);
  const [why,setWhy]=useState<NotMeasured>({}),[sure,setSure]=useState<string[]>([]);
@@ -113,8 +115,8 @@ export function NurseTriageAgain({patientId,caseId,waited,labels,priority=null,o
  const outside=news?Object.entries(news.points).filter(([,p])=>p>0).map(([code])=>{const v=VITALS.find(x=>x.code===code||(x.id==="o2"&&code.startsWith("SPO2")));return v?t[v.label].replace(/ \(.*/,"")+" "+form[v.id]:code;}):newsApplies(patient)?[]:judged.outside.map(id=>vitalName(id)+" "+form[id]);
  const notMade=(judged.notMade??[]).map(id=>vitalName(id)+" "+form[id]).join(", "),keptRoutine=useRef("");
  const priorities=labels?labels.map(l=>({value:l.code,label:L==="fr"?l.labelFr:l.labelEn})):[{value:"ROUTINE",label:t.routine},{value:"URGENT",label:t.urgent},{value:"EMERGENCY",label:t.emergency}];
- const emergencyCode=(labels??[]).find(l=>/emerg|urgence$/i.test(l.labelEn+" "+l.code))?.code??"EMERGENCY";
- const routineCode=(labels??[]).find(l=>/routine|non.?urgent|standard/i.test(l.labelEn+" "+l.code))?.code??"ROUTINE";
+ // The same levels as the first triage: a list without the word "Emergency" still signs.
+ const emergencyLevels=emergencyCodes(labels),routineLevels=routineCodes(labels);
  const set=(k:keyof Form)=>(e:{target:{value:string}})=>{setBad("");setForm(f=>({...f,[k]:e.target.value}));};
  /** The drawing's checks, in its order (the same as the first triage). */
  function check():string{
@@ -128,9 +130,9 @@ export function NurseTriageAgain({patientId,caseId,waited,labels,priority=null,o
   if(form.pain.trim()&&!(num(form.pain)>=0&&num(form.pain)<=10))return "pain:"+t.ePain;
   if(why.o2===undefined&&!form.oxygen)return "oxygen:"+t.eOxygen;
   if(!form.ac)return "ac:"+t.ePriority;
-  if(form.ds!=="none"&&form.ac!==emergencyCode)return "ac:"+t.eDangerEm;
-  if((outside.length>(judged.notMade?.length??0)||Object.values(why).includes("UNOBTAINABLE"))&&form.ac===routineCode)return "ac:"+t.eAbnormal;
-  if(notMade&&form.ac===routineCode&&keptRoutine.current!==notMade){keptRoutine.current=notMade;return "ac:"+PREGNANT_ROUTINE[L].replace("{l}",notMade);}
+  if(form.ds!=="none"&&!emergencyLevels.includes(form.ac))return "ac:"+t.eDangerEm.replace("{p}",emergencyLevels.map(c=>priorities.find(p=>p.value===c)?.label??c).join(" / "));
+  if((outside.length>(judged.notMade?.length??0)||Object.values(why).includes("UNOBTAINABLE"))&&routineLevels.includes(form.ac))return "ac:"+t.eAbnormal;
+  if(notMade&&routineLevels.includes(form.ac)&&keptRoutine.current!==notMade){keptRoutine.current=notMade;return "ac:"+PREGNANT_ROUTINE[L].replace("{l}",notMade);}
   return "";
  }
  /** "Escalate now" from this card: the same case command as on the assessment screen. */
@@ -160,7 +162,7 @@ export function NurseTriageAgain({patientId,caseId,waited,labels,priority=null,o
   setBusy(true);setToast("");
   try{
    // An emergency found now calls the doctor first, before the rest of the record. 409: the doctor was already called for this case.
-   const worse=form.ds!=="none"||form.ac===emergencyCode,call:TriageStep={action:"ESCALATION_RAISED",extra:{rationale:form.ds==="none"?a.rationale:danger}};
+   const worse=form.ds!=="none"||emergencyLevels.includes(form.ac),call:TriageStep={action:"ESCALATION_RAISED",extra:{rationale:form.ds==="none"?a.rationale:danger}};
    let raised=true;
    if(worse&&!done.current.has(key(call))){
     const e=await sendTriageSteps({ledger:ledger.current,caseId,revision:rev.current??revision,screen:"M03-S04",steps:[call],post:post(patientId,caseId),onStepDone:(_,receipt)=>{rev.current=receipt.revision;}});
@@ -236,7 +238,7 @@ export function NurseTriageAgain({patientId,caseId,waited,labels,priority=null,o
     {opt("ac",t.priority,Flag,[["",t.choose],...priorities.map(p=>[p.value,p.label] as [string,string])])}
     <div className={s.field}><label className={s.label} htmlFor="na-to"><Send aria-hidden="true"/>{t.narrative.sendTo}</label>
      {/* The consultation points come from the triage service. A choice is kept on the triage case and then moves the patient to that queue. */}
-     <select className={s.in} id="na-to" value={sendTo} aria-describedby="na-to-why" onChange={e=>setSendTo(e.target.value)}><option value="">—</option>{points.map(p=><option key={p.pointId} value={p.pointId}>{L==="fr"?p.nameFr:p.nameEn}</option>)}</select><span id="na-to-why" className={s.sr}>{a.sendToHint}</span></div>
+     <select className={s.in} id="na-to" value={sendTo} aria-describedby="na-to-why" onChange={e=>setSendTo(e.target.value)}><option value="">—</option>{points.map(p=><option key={p.pointId} value={p.pointId}>{roomLabel(p,L)}</option>)}</select><span id="na-to-why" className={s.sr}>{a.sendToHint}</span>{roomWarning(points,sendTo,L)&&<p className={s.g} role="status" data-room-without-doctor="">{roomWarning(points,sendTo,L)}</p>}</div>
    </div>
    <EscalationReminder lang={L} months={months} disabled={busy||typeof revision!=="number"} onEscalate={escalateNow} className={s.g}
     readings={VITALS.map(v=>({code:v.id==="o2"?(form.oxygen==="SUPPLEMENTAL_OXYGEN"?"SPO2_ON_OXYGEN":"SPO2_ROOM_AIR"):v.code,unit:v.unit,value:why[v.id]===undefined?form[v.id]:"",label:t[v.label].replace(/ \(.*/,"")}))}/>

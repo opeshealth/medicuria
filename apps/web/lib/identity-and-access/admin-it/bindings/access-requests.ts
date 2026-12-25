@@ -21,6 +21,11 @@ const requestState=(r:R)=>{const st=s(r.status).toUpperCase();return st==="APPRO
 
 /** The people and jobs the open form offers, and the rights each job gives. */
 let people=choices([]),jobs=choices([]),rights=new Map<string,string[]>();
+/** The names of the jobs by the exact set of rights each gives. A request is named by its job only when its rights are exactly that job's: one right more
+ * or less and the rights themselves are listed, so whoever decides is never told a wrong name. */
+const rightsKey=(x:readonly unknown[])=>[...new Set(x.map(s))].sort().join("|");
+let jobNames=new Map<string,readonly [string,string]>();
+const wanted=(r:R,lang:"en"|"fr")=>{const name=jobNames.get(rightsKey(arr(r.permissions)));return name?name[lang==="fr"?1:0]:arr(r.permissions).map(x=>word(lang,x)).join(", ");};
 /** The start and the end are fixed at the first press: sending the same request again after a lost reply is then the same request. */
 const asked=new Map<string,{key:string;body:R}>();
 const wholeDays=(v:unknown)=>{const n=Number(s(v).trim());return Number.isInteger(n)&&n>=1&&n<=365?n:0;};
@@ -50,9 +55,12 @@ export const REQUESTS:Binding={
    if(r.ok||(r.status>=400&&r.status<500&&r.status!==401))asked.delete(intent);
    return r.ok?{ok:true}:refusal(r);}
  },
- read:()=>grantList("requests"),
+ read:async()=>{
+  const [list,jobList]=await Promise.all([grantList("requests"),readJobs().catch(()=>null)]);
+  if(jobList?.ok)jobNames=new Map(jobList.data.jobs.filter(j=>j.permissions?.length).map(j=>[rightsKey(j.permissions!),[j.name_en,j.name_fr] as const]));
+  return list;},
  map:(r,ctx)=>row(s(r.request_id),requestState(r),
-  {who:ctx.who(r.actor_id),what:arr(r.permissions).map(x=>word(ctx.lang,x)).join(", "),why:s(r.reason),days:days(r)},
+  {who:ctx.who(r.actor_id),what:wanted(r,ctx.lang),why:s(r.reason),days:days(r)},
   {title:ctx.who(r.actor_id),at:s(r.created_at),by:ctx.who(r.requested_by)}),
  why:["Another person decides a request for access. Approved, it adds to the person’s job and ends by itself; it can be ended before.","Une autre personne décide d’une demande d’accès. Approuvée, elle s’ajoute au poste de la personne et prend fin d’elle-même ; on peut l’arrêter avant."],
  acts:{

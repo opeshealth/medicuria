@@ -18,6 +18,7 @@ import {isEncounterNavigation} from "../encounters/encounter-context";
 import {usePatientIdentities,patientLabel} from "../shared-pickers/pickers";
 import {Activity,Baby,Ban,BedDouble,CircleAlert,CircleCheck,ClipboardCheck,ClipboardList,CreditCard,FileText,HeartPulse,Info,MessagesSquare,PenLine,Play,RefreshCw,Save,Send,Siren,Stethoscope,TriangleAlert,Users} from "lucide-react";
 import {VITAL_FIELDS,AVPU,bodyMassIndex,buildObservations,readDeepLink} from "../../lib/triage-vitals.mjs";
+import {doctorRoomsFirst,roomLabel,roomWarning} from "../../lib/consultation-rooms.mjs";
 import {arrivalPoint,commandLedger,defaultPoint,fill,outcomeTone,readHandoff,readOrder,recordedVitals,sendTriageSteps,signRefusal,staleChange,type HandoffKind,type RecordedObservation,type SignedStanding,type StepsResult,type TriageStep} from "../../lib/triage-handoff.mjs";
 import {stepWords,triageStepOf} from "../../lib/triage/emergency-record.mjs";
 import {SecondClinicianStep} from "./TriagePriorityPanel";
@@ -272,7 +273,7 @@ export function TriageAssessmentWorkspace(){
    const r=await fetch(CONSULTATION+"/points",READ);
    const v=r.status===200?await r.json() as {points?:Point[]}:null;
    if(!v||!Array.isArray(v.points)){setPointsState("failed");return;}
-   setPoints(v.points.filter(p=>p&&p.active===true&&typeof p.pointId==="string"));setPointsState("ready");
+   setPoints(doctorRoomsFirst(v.points.filter(p=>p&&p.active===true&&typeof p.pointId==="string")));setPointsState("ready");
   }catch{setPointsState("failed");}
  },[]);
  /** The patient's arrival ticket only preselects the point; when it cannot be read the nurse chooses. */
@@ -683,8 +684,9 @@ export function TriageAssessmentWorkspace(){
      {sendMode&&<div className={styles.field}><label htmlFor="m03-s03-send-point">{t.point}</label>
       <select id="m03-s03-send-point" ref={pointRef} required value={pointId} aria-invalid={pointMissing&&!pointId?true:undefined} aria-describedby={"m03-s03-send-point-hint"+(pointMissing&&!pointId?" m03-s03-send-point-err":"")}
        onChange={e=>{setChosen({caseId:row.caseId,pointId:e.target.value});setPointMissing(false);}}>
-       <option value="">{t.pointNone}</option>{points.map(p=><option key={p.pointId} value={p.pointId}>{locale==="fr"?p.nameFr:p.nameEn}</option>)}</select>
+       <option value="">{t.pointNone}</option>{points.map(p=><option key={p.pointId} value={p.pointId}>{roomLabel(p,locale)}</option>)}</select>
       <span id="m03-s03-send-point-hint" className={styles.hint}>{t.sendHint}</span>
+      {roomWarning(points,pointId,locale)&&<p className={styles.note} role="status" data-room-without-doctor=""><TriangleAlert aria-hidden="true"/>{roomWarning(points,pointId,locale)}</p>}
       {doctors.length>0&&<span className={styles.hint}>{fill(t.doctors,{names:doctors.join(", ")})}</span>}
       {pointMissing&&!pointId&&<span id="m03-s03-send-point-err" role="alert" className={styles.error}>{t.needPoint}</span>}</div>}
      {canSend&&pointsState==="ready"&&points.length===0&&<p className={styles.note} role="note"><Info aria-hidden="true"/>{t.noPoint}</p>}

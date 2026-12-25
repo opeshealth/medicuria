@@ -96,7 +96,7 @@ export function FormDialog({form,lang,onClose}:{form:FormSpec;lang:Lang;onClose:
       {f.opts.map((o,i)=>{const val=f.vals?.[i]??o[0];return <label key={val} className="chk"><input type="checkbox" name={name} value={val} defaultChecked={init.split(",").includes(val)}/> {pickOpt(o,lang)}</label>;})}</fieldset>;
      if(f.type==="patient")return <PatientField key={f.k} name={name} lang={lang} label={label+(f.req?" *":"")}/>;
      return <label key={f.k}><span>{label}{f.req?" *":""}</span>
-      {f.type==="select"?<select name={name} defaultValue={init}><option value="">-</option>{f.opts.map((o,i)=><option key={f.vals?.[i]??o[0]} value={f.vals?.[i]??o[0]}>{pickOpt(o,lang)}</option>)}</select>
+      {f.type==="select"?<><select name={name} defaultValue={init}><option value="">-</option>{f.opts.map((o,i)=><option key={f.vals?.[i]??o[0]} value={f.vals?.[i]??o[0]}>{pickOpt(o,lang)}</option>)}</select>{f.req&&!f.opts.length&&<small className="fnote">{f.none?(lang==="fr"?f.none[1]:f.none[0]):lang==="fr"?"Rien à choisir pour le moment.":"Nothing to choose yet."}</small>}</>
        :f.type==="area"?<textarea name={name} rows={3} defaultValue={init}/>
        :f.type==="file"?<input type="file" name={name}/>
        :<DateInput name={name} type={f.type==="number"?"number":f.type==="date"?"date":f.type==="time"?"time":"text"} min={f.type==="number"?0:undefined} defaultValue={init}/>}

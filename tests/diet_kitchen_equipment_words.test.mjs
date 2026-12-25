@@ -41,3 +41,16 @@ test("a programme line names the person of its case, not the reference",()=>{
  assert.equal(caseWords(list,"MAL-7",name,day),"Cluster");
  assert.equal(caseWords(list,"other",name,day),null,"a case that was not read keeps its reference");
 });
+test("a required list with nothing to choose says what must come first",()=>{
+ assert.match(file("register/FormDialog.tsx"),/f\.req&&!f\.opts\.length&&<small/);
+ assert.equal((file("connections-18.ts").match(/none:\[/g)??[]).length>=3,true);
+});
+test("a place or a reason written in words becomes one code, and a missing detail is not told as a missing right",()=>{
+ const src=file("connections-18.ts"),line=src.match(/export const refOf=\(words:string\)=>(.*);/)[1];
+ const refOf=new Function("words","return "+line);
+ for(const [a,b] of [["Ward A","Ward_A"],["Salle d'opération 2, étage 1","Salle_d_operation_2_etage_1"],["INSP-7/2026","INSP-7/2026"]]){
+  assert.equal(refOf(a),b);assert.match(refOf(a),/^[A-Za-z0-9_.:/-]{1,160}$/);
+ }
+ assert.match(src,/F\(i,"dueAt"\)\?\{\}:\{dueAt:instant\(facilityToday\(\)\)\}/);
+ assert.match(file("register/http.ts"),/r\.status===403&&rightsRefusal\(r\.error\)/);
+});

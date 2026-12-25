@@ -5,6 +5,7 @@
  * (V700) read their services; the fluid and care-plan forms save. Cards and forms without a service keep "Not connected: <reason>".
  * Nothing here invents a patient, a reading or a dose.
  */
+import {stayReason} from "../../lib/beds/stay-reason";
 import {readOpenAlerts} from "../../lib/nursing/patient-alerts.mjs";
 import {BedMark} from "../ui/BedMark";
 import {useEffect,useRef,useState} from "react";
@@ -731,7 +732,7 @@ function useStayBed(patientId?:string,encounter?:string,n=0):StayBed|"none"|null
 function summaryLine(j:number,stay:StayBed|"none"|null,bed:string|undefined,l:L,sd?:StayDetailsRead,staff?:(id:string)=>string):string{
  const s=stay&&stay!=="none"?stay:null;
  const d=sd&&sd!=="unavailable"?sd.details:null;
- if(j===0)return d?.admissionReason||"—";
+ if(j===0)return (sd&&sd!=="unavailable"?stayReason(sd):null)??"—";
  if(j===1)return d?.responsibleDoctorId&&staff?staff(d.responsibleDoctorId):"—";
  if(j===2)return sd&&sd!=="unavailable"&&sd.nurseOnShiftId&&staff?staff(sd.nurseOnShiftId):"—";
  if(j===6)return d?.diet||"—";
@@ -741,7 +742,7 @@ function summaryLine(j:number,stay:StayBed|"none"|null,bed:string|undefined,l:L,
  if(j===5){const iso=s?.bed.meta?.iso;const M:Record<string,[string,string]>={NONE:["None","Aucune"],CONTACT:["Contact","Contact"],DROPLET:["Droplet","Gouttelettes"],AIRBORNE:["Airborne","Aérienne"]};return iso&&M[iso]?tr(l,M[iso]):"—";}
  return "—";
 }
-type StayDetailsRead={revision:number;nurseOnShiftId?:string|null;details:{admissionReason:string;responsibleDoctorId:string|null;diet:string;allergies:string;resuscitationStatus:string}|null;
+type StayDetailsRead={revision:number;requestedReason?:string|null;nurseOnShiftId?:string|null;details:{admissionReason:string;responsibleDoctorId:string|null;diet:string;allergies:string;resuscitationStatus:string}|null;
  history:{at:string;kind:string;by:string;detail:string|null}[]}|"unavailable"|null;
 const HISTORY_KIND:Record<string,[string,string]>={DETAILS_CHANGED:["Details changed","Détails modifiés"],BED_ASSIGNED:["Bed assigned","Lit attribué"],BED_RELEASED:["Bed released","Lit libéré"],
  ROUND_RECORDED:["Round recorded","Visite notée"],OUTCOME_PROPOSED:["Outcome proposed","Issue proposée"],OUTCOME_CONFIRMED:["Outcome confirmed","Issue confirmée"],OUTCOME_WITHDRAWN:["Outcome withdrawn","Issue retirée"]};

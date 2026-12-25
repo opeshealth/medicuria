@@ -19,7 +19,7 @@ import {useBilling,useBillingFlow} from "../ui";
 import {Actions,Btn,Card,Line,Note,Chart,Donut,Grid2,HBars,Head,List,Page,Row,useToast,Badge,Who} from "./Kit";
 import type {Act,Col} from "./Kit";
 import {mainTotals,totalsOf} from "../../../lib/billing-and-cashier/totals";
-import {CAT_ICON,CATS,isToday,listOf,numv,receiptNo,shareByCategory,str,useFmt,useGet,usePaged,useSeek,useTenders} from "./data";
+import {CAT_ICON,CATS,listOf,numv,receiptNo,shareByCategory,str,useFmt,useGet,usePaged,useSeek,useTenders} from "./data";
 import type {Cat,Row as R} from "./data";
 import {RecordLink} from "../../record-detail/RecordDetail";
 import {recordPath} from "../../record-detail/detail-routes.mjs";
@@ -106,15 +106,15 @@ function CancelledServices({tick,done,fail}:{tick:number;done:(m:string)=>void;f
 }
 /** INSIGHT["Receipts & refunds"]: today's receipts by way of paying, and by category when the payment read gives what was paid for. */
 function ReceiptCharts({rows,tick}:{rows:R[];tick:number}){
- const w=useW();const f=useFmt();const tenders=useTenders();
- // The payments of today come added up from the service; the list above stops at 200. Deposits are receipts too and are added from their own list.
+ const {currencyName}=useBilling();const w=useW();const f=useFmt();const tenders=useTenders();
+ // The payments of today come added up from the service; the list above stops at 200. Deposits are receipts too.
  const totals=mainTotals(totalsOf(useGet<unknown>("payments/totals",{days:1},[tick]).data));
- const deposits=rows.filter(p=>p.isDeposit===true&&isToday(p.createdAt));const cur=totals?.currency||str(deposits[0]?.currency);
- const today:R[]=[...(totals?.byTender??[]).map(x=>({currency:cur,tenderCode:x.tenderCode,amountMinor:x.amountMinor})),...deposits];
- const ways=Object.entries(today.filter(p=>str(p.currency)===cur).reduce<Record<string,number>>((m,p)=>{const k=tenders.name(p.tenderCode);m[k]=(m[k]??0)+numv(p.amountMinor);return m;},{}));
+ const cur=totals?.currency??"";
+ const today:R[]=[...(totals?.byTender??[]),...(totals?.depositsByTender??[])].map(x=>({tenderCode:x.tenderCode,amountMinor:x.amountMinor}));
+ const ways=Object.entries(today.reduce<Record<string,number>>((m,p)=>{const k=tenders.name(p.tenderCode);m[k]=(m[k]??0)+numv(p.amountMinor);return m;},{}));
  const cats=Object.entries(rows.filter(p=>!cur||str(p.currency)===cur).reduce<Record<string,number>>((m,p)=>{for(const [c,v] of catsOf(p))m[w(c)]=(m[w(c)]??0)+v;return m;},{})).sort((a,b)=>b[1]-a[1]);
  const catCur=cur||str(rows[0]?.currency);
- return <Grid2 insight><Chart title={w("By way of paying")} sub={w("Today")}><Donut rows={ways} label={w("Receipts by way of paying")} fmt={n=>f.money(n,cur)} short={n=>f.short(n,cur)} unit={cur} none={w("Nothing yet")}/></Chart>
+ return <Grid2 insight><Chart title={w("By way of paying")} sub={w("Today")}><Donut rows={ways} label={w("Receipts by way of paying")} fmt={n=>f.money(n,cur)} short={n=>f.short(n,cur)} unit={currencyName(cur)} none={w("Nothing yet")}/></Chart>
   <Chart title={w("By category")} sub={w("What was paid for")}><HBars rows={cats} fmt={n=>f.money(n,catCur)} none={w("Not available yet: payments do not carry the service they paid for.")}/></Chart></Grid2>;
 }
 

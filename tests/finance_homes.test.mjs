@@ -122,11 +122,11 @@ test("insurance officer home: claims blocks only; says insurance is off when M20
 });
 test("finance manager home: needs attention, approvals waiting, money held from class 5 accounts only",()=>{
  const src={...cur,payments,totals,refunds:R([{refundId:"r1",amountMinor:2000,currency:"XAF",requestedBy:"x"}]),discounts:R([]),debt:R({items:[]}),expenses:R({items:[{totalMinor:304500,currency:"XAF",dueDate:"2026-12-01"}]}),
-  reconciliations:R({items:[{status:"OPEN"}]}),shifts:R([]),trial:R([{accountCode:"5711",name:"Cash",debitMinor:5000,creditMinor:0,currency:"XAF"},{accountCode:"4111",name:"Patients",debitMinor:9000,creditMinor:0,currency:"XAF"}]),
+  reconciliations:R({items:[{status:"OPEN"}]}),shifts:R([]),tenders:R([{code:"MOMO",status:"ACTIVE",ledger_account_code:"MOMO-1"}]),trial:R([{accountCode:"MOMO-1",name:"Mobile money",debitMinor:700,creditMinor:0,currency:"XAF"},{accountCode:"5711",name:"Cash",debitMinor:5000,creditMinor:0,currency:"XAF"},{accountCode:"4111",name:"Patients",debitMinor:9000,creditMinor:0,currency:"XAF"}]),
   disputes:R([{status:"OPEN"}]),tariffs:R({items:[{status:"DRAFT"}],total:1}),serviceTariffs:R({items:[],total:0}),claims:{phase:"off"},auths:{phase:"off"}};
  const html=renderToStaticMarkup(React.createElement(FinanceManagerHomeView,{lang:"fr",statuses:{M19:"available"},now:NOW,src,refresh(){}}));
  assert.match(html,/À traiter : 1 facture contestée/);assert.match(html,/Remboursement/);assert.match(html,/1 en retard/);
- assert.match(html,/5711 Cash/);assert.doesNotMatch(html,/4111 Patients/);
+ assert.match(html,/5711 Cash/);assert.match(html,/MOMO-1 Mobile money/,"the account of a way to pay holds money whatever its number");assert.doesNotMatch(html,/4111 Patients/);
  assert.match(html,/1\s250\s000\sFCFA/,"the day is the service's own sum");assert.match(html,/700\s000\sFCFA/,"and so is each of the seven days");
  for(const k of ['data-finance-card="decision"','data-finance-card="closing"','data-finance-chart="received7"','data-finance-chart="held"','data-finance-card="receipts"'])assert.match(html,new RegExp(k));
 });
@@ -217,4 +217,10 @@ test("billing pages carry the drawn page names, documents come first in Reports,
  assert.match(pages,/\["P11","Payment receipt","Reçu de paiement","80mm",true,\["C","F"\]\]/);
  // Stock requests (total-cashier): the drawn page reads the department's own requests from the stock request service (scope=mine); nothing is kept in the browser.
  const st=read("cx/Stock.tsx");assert.match(st,/listRequests\(\{scope:"mine"\}\)/);assert.doesNotMatch(st,/localStorage/);assert.doesNotMatch(pages,/function StockRequestsScreen/);
+});
+test("received today counts deposits, and says what was given back only when money went back",()=>{
+ const day=R({...totals.data,currencies:[{...totals.data.currencies[0],todayDepositsMinor:50000,todayDepositReceipts:2,todayGivenBackMinor:2000}]});
+ const html=cashier({...base,totals:day});assert.match(html,/1\s300\s000\sFCFA/);assert.match(html,/252 receipts · given back: 2\s000\sFCFA/);
+ assert.match(cashier({...base,totals:day},"fr"),/252 reçus · rendu\s?: 2\s000\sFCFA/);
+ assert.doesNotMatch(cashier(base),/given back/);
 });

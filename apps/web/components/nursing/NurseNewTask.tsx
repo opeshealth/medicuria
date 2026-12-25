@@ -26,6 +26,7 @@ import {nursingCall} from "../../lib/nursing/client";
 import {commandIds,directedTaskRequest,isId,refusal,type DirectedForm} from "../../lib/nursing/task-direction";
 import {facilityInputToIso,isoToFacilityInput} from "../dashboards/kit";
 import {bff} from "../../lib/clinical-bff";
+import {startWard} from "../../lib/nursing/my-ward";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 
 type Json=Record<string,unknown>;
@@ -54,6 +55,10 @@ export const NEW_TASK_TEXT={
    h2:"Toutes les 2 heures",h4:"Toutes les 4 heures",h8:"Toutes les 8 heures",twice:"Deux fois par jour"},
 } as const;
 
+/** Kinds of task that a hospital saved with their code as the name. A name the hospital wrote itself is shown as it is. */
+const KINDS:Record<string,{en:string;fr:string}>={HYGIENE_AND_COMFORT:{en:"Hygiene and comfort",fr:"Hygiène et confort"},MEDICATION_SUPPORT:{en:"Help with medicines",fr:"Aide aux médicaments"},
+ MOBILISATION:{en:"Moving the patient",fr:"Mobilisation"},OBSERVATION_ROUND:{en:"Observation round",fr:"Tour de surveillance"},WOUND_CARE:{en:"Wound care",fr:"Soins de plaie"}};
+const kindWords=(name:string,lang:"en"|"fr")=>KINDS[name]?.[lang]??name;
 /** The next full hour in the hospital's time: the usual first proposal for "Due". It can be changed. */
 const nextHour=(zone?:string)=>isoToFacilityInput(new Date(Math.floor(Date.now()/3600000+1)*3600000),zone);
 /**
@@ -66,7 +71,11 @@ export function NurseNewTask({onClose,onSaved,initialTo="",initialWard="",initia
  const staff=useStaffDirectory();
  const cmds=useRef(commandIds(uuidV4)).current;
  const [ward,setWard]=useState(isId(initialWard)?initialWard.toLowerCase():"");
- useEffect(()=>{if(isId(initialWard))return;try{const w=window.localStorage.getItem(WARD_KEY)??"";if(isId(w))setWard(w.toLowerCase());}catch{/* no storage */}},[initialWard]);
+ useEffect(()=>{if(isId(initialWard))return;let live=true;
+  // No ward given with the row: the ward the nurse's other pages show, so nobody is sent to Inpatients first to choose it.
+  try{const w=window.localStorage.getItem(WARD_KEY)??"";if(isId(w)){setWard(w.toLowerCase());return;}}catch{/* no storage */}
+  void bff<{wards?:unknown}>("beds","GET","occupancy").then(r=>{if(live&&r.ok)setWard(w=>w||startWard(rows(r.data?.wards).filter(x=>isId(x.wardId)) as {wardId:string;occupied?:unknown}[]));});
+  return()=>{live=false;};},[initialWard]);
  const [beds,setBeds]=useState<{rows:{bed:string;patientId:string;encounterId:string}[]|null;failed:boolean}>({rows:null,failed:false});
  useEffect(()=>{
   let live=true;setBeds({rows:null,failed:false});
@@ -159,7 +168,7 @@ export function NurseNewTask({onClose,onSaved,initialTo="",initialWard="",initia
      <option value="ROUTINE">{t.routine}</option><option value="URGENT">{t.urgent}</option></select></label>
    {/* Not drawn: shown only when the hospital has more than one active task category (the command needs one). */}
    {active.length>1&&<label><WordIcon words={t.kind}/>{t.kind}<select className="in" id="nt-new-kind" value={f.policy} onChange={e=>set("policy")(e.target.value)}>
-    <option value="">{t.choose}</option>{active.map(p=><option key={str(p.policyId)} value={str(p.policyId)}>{str(p.categoryDisplay)||str(p.categoryCode)}</option>)}</select></label>}
+    <option value="">{t.choose}</option>{active.map(p=><option key={str(p.policyId)} value={str(p.policyId)}>{kindWords(str(p.categoryDisplay)||str(p.categoryCode),lang)}</option>)}</select></label>}
   </div>
   {error&&<p className="cx-note urg" role="alert" data-nurse-new-task-error="">{error}</p>}
   <div className="cx-row end">

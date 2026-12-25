@@ -17,11 +17,11 @@ const copy={
  en:{title:"My schedule",previous:"Previous week",current:"This week",next:"Next week",week:"Week of",loading:"Loading your week…",
   hours:(h:number,n:number)=>`${h} published hours in ${n} shift${n===1?"":"s"}`,off:"No published shift",today:"Today",open:"Clock-out pending",
   shifts:"Shifts",attendance:"Attendance",denied:"Your account cannot read a schedule here.",onSite:"Entry recorded",
-  more:"Places, duty names and swap requests are not available yet."},
+  more:"Your published shifts and your recorded attendance."},
  fr:{title:"Mon planning",previous:"Semaine précédente",current:"Cette semaine",next:"Semaine suivante",week:"Semaine du",loading:"Chargement de votre semaine…",
   hours:(h:number,n:number)=>`${String(h).replace(".",",")} heures publiées en ${n} garde${n===1?"":"s"}`,off:"Aucune garde publiée",today:"Aujourd’hui",open:"Heure de sortie en attente",
   shifts:"Gardes",attendance:"Présence",denied:"Votre compte ne peut pas consulter de planning ici.",onSite:"Entrée enregistrée",
-  more:"Les lieux, les intitulés de garde et les demandes d’échange ne sont pas encore disponibles."}
+  more:"Vos gardes publiées et vos présences enregistrées."}
 };
 
 /** The person's own week, one read per day from the HR service (published shifts and recorded attendance). */

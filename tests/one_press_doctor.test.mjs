@@ -17,13 +17,13 @@ Object.defineProperty(dom.window.navigator,"locks",{value:{request:(_key,work)=>
 dom.window.matchMedia=()=>({matches:false,addEventListener(){},removeEventListener(){}});
 const React=app("react"),{createRoot}=app("react-dom/client"),{act}=React,h=React.createElement;
 const P="b0000000-0000-4000-8000-000000000001",V="c0000000-0000-4000-8000-000000000001",T="a0000000-0000-4000-8000-000000000001";
-let pushed=[],handed=null,noteState;
+let pushed=[],handed=null,noteState,picker=null;
 const nothing=new Proxy({},{get:(_,k)=>k==="__esModule"?true:()=>null});
 /** Pieces of the page that these tests are not about; the workspace itself, the queue commands and the finish are the real code. */
 const stubs={
  "/ConsultationOverview":{__esModule:true,default:p=>h("div",{"data-chart":p.encounterId},p.finishAction)},
  "/use-visit-note":{useVisitNote:()=>({state:noteState,current:()=>noteState,flush:async()=>true,sign:async()=>{calls.push("SIGN");return true;}})},
- "/PatientContext":{PatientContextBar:({children})=>h("div",{"data-picker":""},children),takeHandedPatient:()=>{const v=handed;handed=null;return v;}},
+ "/PatientContext":{PatientContextBar:p=>{picker=p;return h("div",{"data-picker":""},p.children);},takeHandedPatient:()=>{const v=handed;handed=null;return v;}},
  "/ConsultationsPage":{ConsultationsPage:()=>h("div",{"data-list":""})},
  "/CareConsentNotice":nothing,"/DeathMark":nothing,"/QueueTriageRecord":nothing,"/CareChartLink":nothing,"/EncounterCommands":nothing,
 };
@@ -91,6 +91,8 @@ async function show(node){
  return {host,button:w=>[...host.querySelectorAll("button")].find(b=>b.textContent.trim()===w),close:async()=>{await act(async()=>page.unmount());host.remove();}};
 }
 const press=async b=>{assert.ok(b,"the button is there");assert.equal(b.disabled,false);await act(async()=>b.click());await wait();};
+/** The real queue, with the person who is signed in given to it. */
+const queueOf=me=>{stubs["/CurrentStaff"]={useCurrentStaff:()=>me};try{return loader(true)("apps/web/components/triage/ConsultationQueue.tsx");}finally{delete stubs["/CurrentStaff"];}};
 const {EncounterOverview}=loader(true)("apps/web/components/encounters/EncounterOverview.tsx");
 const consult=async()=>{dom.window.history.replaceState(null,"","/workforce/consultation?do=consult");handed={patient:P,encounter:"",note:""};return show(h(EncounterOverview,{screen:"M05-S01"}));};
 
@@ -315,4 +317,52 @@ test("Blood: a second press after the request was sent makes no second request; 
  assert.equal(asked(),2);assert.match(document.body.textContent,/Sent to the blood bank\./);assert.equal(document.querySelector("#txr-w").value,"");
  await press(anyButton("Send request"));assert.equal(asked(),2,"one press, one request");assert.match(document.body.textContent,/write why it is needed/);
  await page.close();
+});
+/** The allergy form asks for the substance only: which list holds it is the system's work, and lists of units or routes are not offered. */
+test("Allergy: the substance is searched in every list at once, without choosing a list first",async()=>{
+ const list=(id,name)=>({id,name,systemUri:"urn:x:"+id,effectiveVersion:{id}});
+ serve({route:p=>/code-systems/.test(p)?{items:[list("m1","Hospital medicines, part 1"),list("m2","Hospital medicines, part 2"),list("u","Demo units"),list("r","Demo routes"),list("f","Demo frequencies")]}
+  :/concepts\?/.test(p)?{items:/systemId=m2/.test(p)?[{code:"7",displayEn:"Penicillin",displayFr:"Pénicilline"}]:/systemId=m1/.test(p)?[{code:"7",displayEn:"Aspirin",displayFr:null}]:[{code:"MG",displayEn:"milligram",displayFr:null}]}:undefined});
+ const {SubstancePicker}=real("apps/web/components/allergies/SubstancePicker.tsx");let got=null;
+ const page=await show(h(SubstancePicker,{id:"al",lang:"en",value:{system:"",code:"",display:"",text:""},onChange:v=>{got=v;}}));await wait(500);
+ assert.equal(document.querySelectorAll("#al-sys").length,0,"no question about the list");
+ assert.deepEqual([...document.querySelectorAll("#al-code option")].map(o=>o.textContent).slice(1),["Aspirin","Penicillin"]);
+ await type("#al-code",[...document.querySelectorAll("#al-code option")].at(-1).value);
+ assert.deepEqual(got,{system:"urn:x:m2",code:"7",display:"Penicillin",text:""},"the same code in two lists keeps its own list");await page.close();
+});
+/** An early warning score needs its readings: an empty form must not say that the patient is well. */
+test("Vital signs: the score says what is missing, and an empty form never reads 0, low",()=>{
+ const ui=readFileSync(path.join(root,"apps/web/components/observations/ObservationCapture.tsx"),"utf8");
+ for(const reading of ["rr","spo2","sbp","hr","temp"])assert.ok(ui.includes("!vitals."+reading+"&&"),reading);
+ assert.match(ui,/newsWord=!newsMissing\?null:liveScore\.total>0\?.*:"—"/);assert.match(ui,/newsWord!==null\?newsWord:<>\{liveScore\.total\}/);
+});
+/** The queue knew the patient but not the visit: with one active visit there is nothing to choose; several, or one that is not active, are still asked. */
+test("a patient with one active visit opens on it; two visits, or one that is not active, are asked",async()=>{
+ const row=(id,stage)=>({patientId:P,encounterId:id,stage,revision:1,startedAt:null,updatedAt:""});
+ for(const [rows,opens] of [[[row(V,"ACTIVE"),row(T,"ACTIVE")],false],[[row(V,"PLANNED")],false],[[row(V,"ACTIVE")],true]]){
+  serve({queueDown:true});const page=await consult();
+  await act(async()=>picker.onVisitsLoaded(rows,true));await wait();
+  assert.equal(page.host.querySelector("[data-chart]")?.getAttribute("data-chart")??null,opens?V:null);await page.close();
+ }
+});
+/** Seen on 25 December: the service answered 503 after it had started the consultation, and the doctor had to look for the patient again. */
+test("Consult: the answer is lost, but the queue says the patient is with this doctor: the consultation opens; with a colleague it does not",async()=>{
+ const ME="d0000000-0000-4000-8000-000000000001";document.cookie="__Host-synq_ops_csrf=synthetic-session; Path=/; Secure";
+ for(const [by,opens] of [[ME,true],["d0000000-0000-4000-8000-000000000002",false]]){
+  serve();
+  const served=globalThis.fetch;let started=false;
+  const row=()=>ticket({state:started?"IN_CONSULTATION":"CALLED",startedBy:started?by:null,startedAt:started?"2026-12-24T08:10:00Z":null,pointId:T,source:"TRIAGE",emergency:false});
+  globalThis.fetch=async(input,init={})=>{const p=String(input?.url??input);
+   if(/consultation\/queue\/[^?]+$/.test(p)&&init.method==="POST"){started=true;return new Response("{}",{status:503});}
+   if(/consultation\/queue($|\?)/.test(p)&&!/scope=/.test(p))return new Response(JSON.stringify({entries:[row()],assignedPoints:1,hidden:0,truncated:false}),{status:200,headers:{"content-type":"application/json"}});
+   return served(input,init);};
+  const {ConsultationQueue}=queueOf(ME);let went=0;const click=dom.window.HTMLAnchorElement.prototype.click;
+  dom.window.HTMLAnchorElement.prototype.click=function(){went++;};
+  const page=await show(h(ConsultationQueue,{lang:"en"}));await wait(300);
+  const main=page.host.querySelector("tr[data-entry] button[data-main]");assert.ok(main,page.host.textContent.slice(0,300));
+  await act(async()=>main.click());await wait(600);
+  dom.window.HTMLAnchorElement.prototype.click=click;
+  assert.equal(started,true);assert.equal(went>0,opens,by);await page.close();
+ }
+ document.cookie="__Host-synq_ops_csrf=; Path=/; Secure; Max-Age=0";
 });

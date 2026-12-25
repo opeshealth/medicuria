@@ -16,6 +16,8 @@ const VITALS:Record<string,[string,string]>={HEART_RATE:["Heart rate","Fréquenc
  SPO2_ROOM_AIR:["Oxygen saturation (room air)","Saturation (air ambiant)"],SPO2_ON_OXYGEN:["Oxygen saturation (on oxygen)","Saturation (sous oxygène)"],BODY_TEMPERATURE:["Temperature","Température"],
  BP_SYSTOLIC:["Systolic blood pressure","Pression systolique"],BP_DIASTOLIC:["Diastolic blood pressure","Pression diastolique"],AVPU:["Consciousness (AVPU)","Conscience (AVPU)"],
  BODY_WEIGHT:["Weight","Poids"],HEIGHT:["Height","Taille"],BODY_HEIGHT:["Height","Taille"],GCS_TOTAL:["Glasgow Coma Scale","Échelle de Glasgow"],OXYGEN_FLOW_RATE:["Oxygen flow rate","Débit d’oxygène"],PAIN_SCORE:["Pain score","Score de douleur"],BLOOD_GLUCOSE:["Blood glucose","Glycémie"]};
+/** A reading's code in words, for every page that lists triage readings; an unknown code is written without its underscores. */
+export const signWord=(code:string,fr:boolean)=>VITALS[code]?.[fr?1:0]??code.replace(/_/g," ").toLowerCase().replace(/^./,c=>c.toUpperCase());
 /** The drawn triage card of the consultation page (2-doctor.html): one row per answer. */
 const ROWS:Record<TriageRowKey,[string,string]>={complaint:["Complaint","Motif"],since:["Since","Depuis"],danger:["Danger signs","Signes de danger"],medicine:["Medicine taken","Médicament pris"],pregnant:["Pregnant","Enceinte"],pain:["Pain","Douleur"],
  reason:["Reason at arrival","Motif à l’arrivée"],allergies:["Allergies said","Allergies déclarées"],notes:["Notes","Notes"],free:["Assessment","Évaluation"],addendum:["Added","Ajout"]};

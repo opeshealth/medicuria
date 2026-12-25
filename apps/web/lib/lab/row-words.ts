@@ -18,3 +18,15 @@ export function dayMoment(day:unknown):string{
  const x=/^\d{4}-\d{2}-\d{2}/.exec(typeof day==="string"?day:"");
  return x?x[0]+"T12:00:00Z":"";
 }
+/** Who can be told of a critical result nobody answered: the notice service knows hospital management and every job by these codes. */
+const ESCALATE_TO:Record<string,[string,string]>={HOSPITAL_MANAGEMENT:["Hospital management","Direction de l’hôpital"],DOCTOR_ON_DUTY:["Doctor on duty","Médecin de garde"],JOB_MEDICAL_DIRECTOR:["Medical director","Directeur médical"],
+ JOB_DOCTOR:["Doctors","Médecins"],JOB_SPECIALIST_DOCTOR:["Specialist doctors","Médecins spécialistes"],JOB_WARD_MANAGER:["Ward managers","Majors de service"],
+ JOB_LABORATORY_MANAGER:["Laboratory manager","Major du laboratoire"]};
+/** The choices of "Escalate to", in words. A code of the hospital's own that is already saved stays in the list, so opening the form never changes it. */
+export function escalationChoices(saved:string,lang:"en"|"fr"):{code:string;words:string}[]{
+ const codes=Object.keys(ESCALATE_TO);
+ return (saved&&!codes.includes(saved)?[...codes,saved]:codes).map(code=>({code,words:escalationWords(code,lang)}));
+}
+export function escalationWords(code:string,lang:"en"|"fr"):string{
+ return ESCALATE_TO[code]?.[lang==="fr"?1:0]??plainCode(code,lang);
+}

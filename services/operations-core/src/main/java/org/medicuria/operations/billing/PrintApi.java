@@ -1,9 +1,11 @@
 package org.medicuria.operations.billing;
 
 import java.util.*;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
+import org.medicuria.operations.api.StaffNames;
 import org.medicuria.operations.billing.BillingCore.Cmd;
 import org.medicuria.operations.domain.OperationWorkflow;
 
@@ -16,7 +18,17 @@ import org.medicuria.operations.domain.OperationWorkflow;
 public final class PrintApi {
  private final BillingAdmission admission;
  private final BillingPrintService print;
- public PrintApi(BillingAdmission admission,BillingPrintService print){this.admission=admission;this.print=print;}
+ private final StaffNames staff;
+ @Autowired public PrintApi(BillingAdmission admission,BillingPrintService print,StaffNames staff){this.admission=admission;this.print=print;this.staff=staff;}
+ /** Test seam: no staff register, so papers keep the short staff reference. */
+ PrintApi(BillingAdmission admission,BillingPrintService print){this(admission,print,null);}
+ /**
+  * Runs before each request here. The web proxy sends the person's own HR token along with a print, so the paper can name the cashier. It is asked
+  * before the print's transaction starts, and a paper is never refused because HR does not answer.
+  */
+ @ModelAttribute void staffRegister(@RequestHeader(value="X-Medicuria-Hr-Token",required=false) String hrToken,@AuthenticationPrincipal Jwt jwt){
+  if(staff!=null&&jwt!=null&&hrToken!=null)staff.ask(jwt.getSubject(),hrToken);
+ }
  private OperationWorkflow.Actor actor(Jwt jwt){return admission.requireAuthoritativeGrant(jwt);}
  private Cmd cmd(Jwt jwt,String key){
   OperationWorkflow.Actor a=actor(jwt);
@@ -28,6 +40,11 @@ public final class PrintApi {
  @PostMapping("/templates") public Map<String,Object> createTemplate(@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return print.createTemplate(cmd(jwt,k),body);}
  @PostMapping("/templates/{id}/approve") public Map<String,Object> approve(@PathVariable String id,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return print.approveTemplate(cmd(jwt,k),id(id));}
  @PostMapping("/templates/{id}/retire") public Map<String,Object> retire(@PathVariable String id,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return print.retireTemplate(cmd(jwt,k),id(id));}
+
+ /** One press for a new hospital: the standard wording of every paper that has no template yet, as proposals. */
+ @PostMapping("/templates/prepare") public Map<String,Object> prepareTemplates(@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return print.prepareTemplates(cmd(jwt,k));}
+ /** One press of the second person: the listed proposals come into force together. */
+ @PostMapping("/templates/approve") public Map<String,Object> approveTemplates(@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return print.approveTemplates(cmd(jwt,k),body);}
 
  @PostMapping("/invoices/{id}") public Map<String,Object> invoice(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
   return print.printInvoice(cmd(jwt,k),id(id),Body.of(body,"locale").text("locale",2));

@@ -108,3 +108,10 @@ test("the stock pages show none of the drawing's sample pairs, prices, suppliers
  for(const href of [links.stockViewHref("expiry"),links.stockViewHref("out"),links.stockViewHref("count")])assert.ok(stock.includes('href="'+href+'"'),href);
  assert.ok(render("M13-S03",null).includes('href="'+links.interactionListHref()+'"'),"release review links the interaction list");
 });
+
+test("a started count opens at once, and places are written in words",()=>{
+ const src=read("apps/web/components/pharmacy/PharmacyStockPages.tsx");
+ assert.match(src,/const made=await post\("counts",[\s\S]{0,400}setOpenId\(/,"no second press to open the count just started");
+ assert.match(src,/label=\{y\.approveWord\} onClick=\{\(\)=>void decide\(true\)\}/,"a count is approved with one press on the form");
+ assert.ok(!src.includes(">{s(b.locationCode)}</option>")&&!src.includes('[s(b.locationCode)||"—"'),"no stored place code on the batch page");
+});

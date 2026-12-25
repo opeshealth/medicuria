@@ -4,6 +4,7 @@
  * service decides, and a merge needs its own decision.
  */
 // The drawing's own sheet first, so this page's overrides come after it.
+import {takePatientHandoff} from "../encounters/patient-handoff";
 import {stayOpen} from "../../lib/ui/forget-on-new-person";
 import {DateInput} from "../ui/DateInput";
 import "../drawn/Dw21";
@@ -113,10 +114,14 @@ export function RegistryWorkbench({screen}:{screen:Screen}){
   if(screen==="M01-S05"){const c=await bff<{items:Cand[]}>("registry","GET","candidates/"+id);if(epoch!==pickEpoch.current)return;if(c.ok)setCands(c.data.items);else setCandErr(true);}
   setF(s=>({...s,name:r.data.legalName||"",dob:r.data.dateOfBirth||"",birth:(BIRTH as readonly string[]).includes(r.data.birthInformation)?r.data.birthInformation as Birth:"UNKNOWN",age:r.data.estimatedAgeYears==null?"":String(r.data.estimatedAgeYears),lang:r.data.language,sex:(SEX as readonly string[]).includes(r.data.administrativeSex??"")?r.data.administrativeSex as Sex:""}));
  };
- const run=async(route:string,body:object,intent="")=>{
+ // "Request a correction" and "Review duplicates" hand the open patient over: this page opens on that patient, without a second search.
+ useEffect(()=>{if(screen==="M01-S02")return;const id=takePatientHandoff();if(id)void pick(id);},[screen]);// eslint-disable-line react-hooks/exhaustive-deps -- read once, when the page opens
+ const run=async(route:string,body:object,intent="",other?:{body:object;intent:string})=>{
   if(busy)return;setBusy(true);setNotice("");
   try{
-   const r=await bff<Record<string,unknown>>("registry","POST",route,{body});
+   let r=await bff<Record<string,unknown>>("registry","POST",route,{body});
+   // The service has two rights for one change: updating and correcting. Whoever holds only the other one is sent that way; the service checks it again.
+   if(!r.ok&&r.status===403&&other){r=await bff<Record<string,unknown>>("registry","POST",route,{body:other.body});if(r.ok)delete intents.current[other.intent];}
    if(!r.ok){setNotice(r.error==="administrative_sex_required"?t.sexRequired:t.denied+serverMessage(r.error,lang));return;}
    delete intents.current[intent];
    setNotice(t.success);await load();if(sel)await pick(sel.patientId);
@@ -135,7 +140,9 @@ export function RegistryWorkbench({screen}:{screen:Screen}){
   const body={expectedRevision:sel!.revision,correction:f.correction,reasonCode:f.reason,
    legalName:f.name.trim()||null,dateOfBirth:f.birth==="KNOWN"?f.dob:null,estimatedAgeYears:f.birth==="ESTIMATED_AGE"?age:null,birthInformation:f.birth,language:f.lang,administrativeSex:f.sex||null};
   const intent="demographics|"+sel!.patientId+"|"+JSON.stringify(body);
-  void run("demographics/"+sel!.patientId,{commandId:intentId(intent),...body},intent);
+  // A records officer holds the right to correct, not to update: without the box ticked every change of theirs was refused.
+  const corrected={...body,correction:true},correctedIntent="demographics|"+sel!.patientId+"|"+JSON.stringify(corrected);
+  void run("demographics/"+sel!.patientId,{commandId:intentId(intent),...body},intent,f.correction?undefined:{body:{commandId:intentId(correctedIntent),...corrected},intent:correctedIntent});
  };
  const proof=evidenceRef(f.evidenceKind,f.evidence);
  const verify=()=>{if(!need())return;if(!proof||!evidence.test(proof)){setNotice(t.invalid);return;}

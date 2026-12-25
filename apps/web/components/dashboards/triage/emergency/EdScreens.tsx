@@ -218,6 +218,8 @@ export function ListView({kind}:{kind:ListKind}){
   // eslint-disable-next-line react-hooks/exhaustive-deps
  },[queue,chip,query,sort,live,L,ed.nameOf,kind,resusOf,arrival,states]);
  const q4=(n:number)=>queueState||!live?"—":n;
+ // The patients already triaged are read after the first list: until they are here their number is unknown, never 0 (as on My work).
+ const partly=!!ed.loaded.queue?.waiting,q5=(n:number)=>partly?"—":q4(n);
  const b4=(n:number)=>queueState||!boardOk?"—":n;
  // E30: the stage chips show the service's own counts (every visible case), and fall back to counting the rows read when an older service answers.
  const sc=boardOk?(board.value as {stageCounts?:Record<string,number>}).stageCounts:undefined;
@@ -225,8 +227,8 @@ export function ListView({kind}:{kind:ListKind}){
  const chips=kind==="leaving"
   ?[{id:"all",label:t.cAll,n:b4(queue.filter(isLeaving).length)},{id:"confirm",label:tr("Leaving: to confirm","Sortie à confirmer"),n:bs("LEAVING_TO_CONFIRM",queue.filter(leavingToConfirm).length)}]
   :kind==="resus"?[]:[
-   {id:"all",label:t.cAll,n:q4(queue.length)},{id:"triage",label:t.cTriage,n:q4(queue.filter(r=>TRIAGE_STAGES.has(r.stage)).length)},{id:"being",label:t.cBeing,n:q4(queue.filter(r=>BEING_STAGES.has(r.stage)).length)},
-   {id:"doctor",label:t.cDoctor,n:q4(queue.filter(r=>WAITING_DOCTOR.has(r.stage)).length)},{id:"handed",label:t.cHanded,n:q4(queue.filter(r=>r.stage==="HANDED_OVER").length)},
+   {id:"all",label:t.cAll,n:q5(queue.length)},{id:"triage",label:t.cTriage,n:q4(queue.filter(r=>TRIAGE_STAGES.has(r.stage)).length)},{id:"being",label:t.cBeing,n:q4(queue.filter(r=>BEING_STAGES.has(r.stage)).length)},
+   {id:"doctor",label:t.cDoctor,n:q5(queue.filter(r=>WAITING_DOCTOR.has(r.stage)).length)},{id:"handed",label:t.cHanded,n:q5(queue.filter(r=>r.stage==="HANDED_OVER").length)},
    {id:"treat",label:tr("In treatment","En soins"),n:bs("TREATMENT",queue.filter(r=>inStage(r,"TREATMENT")).length)},{id:"obs",label:tr("In observation","En observation"),n:bs("OBSERVATION",queue.filter(r=>inStage(r,"OBSERVATION")).length)},{id:"leave",label:tr("Leaving: to confirm","Sortie à confirmer"),n:bs("LEAVING_TO_CONFIRM",queue.filter(leavingToConfirm).length)}];
  const lastCol=kind==="resus"?tr("Resuscitation","Réanimation"):kind==="leaving"?tr("Outcome","Issue"):t.where;
  const listHead=[t.patient,t.priority,t.waiting,tr("Concern","Motif"),lastCol];
@@ -249,8 +251,9 @@ export function ListView({kind}:{kind:ListKind}){
    </div>
    {!live?<NcTable cols={[...listHead,""]} why={ncWhy}/>
     :queueState?<StateMessage {...queueState}/>:nonChip?<><Empty>{t.nothingHere}</Empty><NotConnected why={board.value===undefined?t.loading:t.unavailable}/></>
-    :shown.length===0?<Empty>{queue.length===0?t.empty:t.nothingHere}</Empty>
+    :shown.length===0?<Empty>{partly?t.loading:queue.length===0?t.empty:t.nothingHere}</Empty>
     :<Table cols={[...listHead,""]} rows={shown.map(r=>({key:r.caseId,urgent:isUrgentRow(r),cells:[<Who key="w" r={r}/>,<PriorityPill key="p" r={r}/>,<Wait key="t" r={r}/>,r.concern??"—",kind==="resus"?<span key="s">{resusOf.get(r.caseId)?.running?<Pill tone="crit">{resusWord(resusOf.get(r.caseId))}</Pill>:resusWord(resusOf.get(r.caseId))}</span>:kind==="leaving"?<span key="s">{outWord(r.caseId)}</span>:<span key="s"><StagePill r={r}/>{r.consultationPoint&&<small>{r.consultationPoint}</small>}</span>,<OpenCase key="o" r={r}/>]}))}/>}
+   {live&&partly&&<p className="note" role="status">{t.loading}</p>}
    {live&&hasRows(ed.loaded.queue)&&ed.loaded.queue!.more&&<p className="note" role="status">{t.truncated}</p>}
   </div>
   <ListTools>
@@ -294,7 +297,8 @@ export function HandoverView({keyId,nav}:{keyId:string|null;nav:(k:string|null)=
  const statusPill=(h:Handover)=><Pill tone={h.status==="WAITING"?"warn":"ok"}>{h.status==="WAITING"?tr("Waiting","En attente"):tr("Accepted","Acceptée")}</Pill>;
  const where=(caseId:string)=>{const r=queue.find(q=>q.caseId===caseId);return r?(t[("st"+r.stage) as keyof EmText] as string)+(r.consultationPoint?" · "+r.consultationPoint:""):tr("No longer in the queue","Plus dans la file");};
  const state=list===undefined?<StateMessage kind="loading" message={t.loading}/>:list==="denied"?<StateMessage kind="error" message={tr("Your role may not read shift handovers.","Votre rôle ne peut pas lire les relèves.")}/>:list==="unavailable"?<StateMessage kind="error" message={unav}/>:null;
- const present=queue.filter(r=>!hasLeft(r,ed.states.get(r.caseId))),inDept=present.slice(0,HANDOVER_MAX);
+ // Somebody still waiting to be opened from reception has no triage case yet: the service refuses a handover that names one.
+ const present=queue.filter(r=>!ed.arrivals.has(r.caseId)&&!hasLeft(r,ed.states.get(r.caseId))),inDept=present.slice(0,HANDOVER_MAX);
  const writeRun=async(v:Record<string,string>)=>cmd.write(v.text??"",inDept.map(r=>({caseId:r.caseId,patientId:r.patientId})));
  if(keyId){
   const h=Array.isArray(list)?list.find(x=>x.reference===keyId||x.handoverId===keyId):undefined;

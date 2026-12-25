@@ -31,7 +31,7 @@ import {useStockUnitNames} from "./StockOfficeShared";
 import {StockFormBar,SupplierSteps} from "./StockDrawnForms";
 import {STOCK_ICON} from "./StockOfficePages";
 import {StockLinkedRecords} from "./StockLinkedRecords";
-import {OrderSentButton} from "./OrderSentButton";
+import {OrderSentButton,SubmitRequisitionButton} from "./OrderSentButton";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {officeRefusal} from "../../lib/stock-requests/labels";
 const DAY_ZONE = "Africa/Douala"; // platform default time zone (AGENTS section 4) when no facility zone is supplied
@@ -162,6 +162,7 @@ export function RequisitionDetail({itemId, kind}: {itemId: string; kind: "requis
      {(kind !== "requisition" || summary?.status === "SUBMITTED") && <StockFormBar page={kind === "requisition" ? "purchase-requisitions" : kind === "order" ? "purchase-orders" : "quotations"} lang={lang} record
       row={{...(order ?? {}), itemId}} refText={str(order?.purchaseRef)} onSaved={read.load}/>}
      {/* Approved: the order goes to the supplier with one press. */}
+     {kind === "requisition" && summary?.status === "DRAFT" && <div className={css.actions}><SubmitRequisitionButton itemId={itemId} lang={lang} onSent={read.load}/></div>}
      {summary?.status === "APPROVED" && <div className={css.actions}><OrderSentButton itemId={itemId} lang={lang} onSent={read.load}/></div>}
      <section className={css.card} aria-label={w.detail}><h2 className={css.cardTitle}>{w.detail}</h2>
       <KV rows={[[lang === "fr" ? "État" : "Status", codeWord(summary?.status ?? order?.status, lang)], [lang === "fr" ? "Référence commande" : "Purchase reference", str(order?.purchaseRef)], [lang === "fr" ? "Fournisseur" : "Supplier", str(order?.supplierTitle) || supplierName(order?.supplierRef)], [lang === "fr" ? "Commandé" : "Ordered", money(summary?.orderedMinor ?? order?.amountMinor, cur, lang)], [lang === "fr" ? "Accepté" : "Accepted", money(summary?.acceptedMinor, cur, lang)], [lang === "fr" ? "Facture" : "Invoice", summary?.invoice ? summary.invoice.invoice_ref + " · " + money(summary.invoice.amount_minor, summary.invoice.currency, lang) : "—"], [lang === "fr" ? "Rapprochement à trois" : "Three-way match", summary ? (summary.threeWayAgrees ? (lang === "fr" ? "Concordant" : "Agrees") : summary.withinTolerance ? (lang === "fr" ? `Dans la tolérance (${summary.tolerancePercent ?? ""} %)` : `Within tolerance (${summary.tolerancePercent ?? ""}%)`) : (lang === "fr" ? "Non concordant / en attente" : "Does not agree / waiting")) : "—"]]}/>

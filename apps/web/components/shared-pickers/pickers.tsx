@@ -56,7 +56,6 @@ export function PatientPicker({id,value,onChange,lang="en",label,includeMerged=f
  const [listNote,setListNote]=useState("");
  const [name,setName]=useState(""),[dob,setDob]=useState(""),[busy,setBusy]=useState(false);
  const [detail,setDetail]=useState<{patient:string;data:Detail}|null>(null);
- const [names,setNames]=useState<Record<string,Detail>>({});
  /** The list is the first page of the facility and more patients follow; the search was refused. Both are said, never left to be guessed. */
  const [more,setMore]=useState(false),[refused,setRefused]=useState(false);
  const noRight=!useMayRead("patientSearch");
@@ -78,16 +77,9 @@ export function PatientPicker({id,value,onChange,lang="en",label,includeMerged=f
   }finally{setBusy(false);}
  };
  const options=rows.filter(r=>includeMerged||r.identityStatus!=="MERGED");
- const optionKey=options.map(r=>r.patientId).join(",");
- useEffect(()=>{let live=true;void (async()=>{
-  for(const r of options){
-   if(!live)return;
-   if(names[r.patientId]||!uuid.test(r.patientId))continue;
-   const d=await bff<Detail>("registry","GET","read/"+r.patientId);
-   if(live&&d.ok)setNames(p=>({...p,[r.patientId]:{legalName:d.data.legalName??null,dateOfBirth:d.data.dateOfBirth??null}}));
-  }
- })();return()=>{live=false;};},[optionKey]);// eslint-disable-line react-hooks/exhaustive-deps
- const rowLabel=(id:string)=>{const d=names[id];return (d?.legalName??t.unnamed)+" · "+(d?.dateOfBirth??"—")+" · "+recordNumber(id);};
+ // All the names of the list in one read. Read one by one, the list said "Name not shown" for most patients for many seconds.
+ const names=usePatientIdentities(options.map(r=>r.patientId));
+ const rowLabel=(id:string)=>{const d=names[id];return (d?.name??(d?.loading?patientLabel(d,lang):t.unnamed))+" · "+(d?.dob??"—")+" · "+recordNumber(id);};
  const known=!value||options.some(r=>r.patientId===value);
  return <div className={css.picker} data-patient-picker={id} role="group" aria-labelledby={id+"-group"}>
   <span id={id+"-group"} className={css.legend}>{label??t.patient}</span>
@@ -257,7 +249,7 @@ export function EncounterPicker({id,patient,value,onChange,lang="en",label,onLoa
    <select id={id} value={value} disabled={!patient||!current||!result.ready} onChange={e=>{if(!e.target.value||rows.some(row=>row.encounterId===e.target.value))onChange(e.target.value);}}>
     <option value="">{t.none}</option>
     {!known&&<option value={value}>{t.selected}</option>}
-    {rows.map(r=><option key={r.encounterId} value={r.encounterId}>{stateLabel(r.stage,lang)} · {r.startedAt?t.started+" "+when(r.startedAt):t.notStarted} · {r.encounterId.slice(0,8)}</option>)}
+    {rows.map(r=><option key={r.encounterId} value={r.encounterId}>{stateLabel(r.stage,lang)} · {r.startedAt?t.started+" "+when(r.startedAt):t.notStarted}{/* The short code only when two visits would read the same. */rows.some(x=>x!==r&&x.stage===r.stage&&x.startedAt===r.startedAt)?" · "+r.encounterId.slice(0,8):""}</option>)}
    </select></label>
   {note&&<p className={css.note} role="status">{note}</p>}
  </div>;

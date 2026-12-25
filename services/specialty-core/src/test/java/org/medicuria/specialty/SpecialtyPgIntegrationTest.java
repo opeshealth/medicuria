@@ -189,8 +189,37 @@ class SpecialtyPgIntegrationTest{
   assertEquals(0,admin.queryForObject("SELECT count(*) FROM medicuria_specialty.episodes",Integer.class));
  }
 
- @Test void configurationNeedsAnIndependentApprover(){
+ /** V112: as shipped one person proposes and switches on. The rule in force is stamped by the database, whatever the caller writes. */
+ @Test void onePersonSwitchesOnAProgrammeAndItsPathway(){
+  var one=actor(MAKER,"m17:read","m17:configure","m17:approve_config");
+  assertEquals(Map.of("value",true,"version",0L,"mayChange",true,"maySwitchOn",true),store.configuration(one).get("onePerson"));
+  assertEquals(false,((Map<?,?>)store.configuration(actor(MAKER,"m17:read","m17:configure")).get("onePerson")).get("maySwitchOn"));
+  UUID act=id(store.proposeActivation(one,key(),new ActivationRequest("DENTISTRY","PROTOCOL-REF-SYNTHETIC")));
+  assertNull(admin.queryForObject("SELECT single_person_allowed FROM medicuria_specialty.package_activations WHERE id=?",Boolean.class,act));
+  assertEquals("permission_denied",err(()->store.actOnActivation(actor(MAKER,"m17:configure"),key(),act,"approve",new Action(1))));
+  UUID press=key();
+  assertEquals(200,store.actOnActivation(one,press,act,"approve",new Action(1)).status());
+  assertEquals(200,store.actOnActivation(one,press,act,"approve",new Action(1)).status(),"a retry gives the same answer");
+  UUID path=id(store.proposePathway(one,key(),new PathwayRequest("DENTISTRY","PATH_ONE",1,"a b c","a b c","REF-123")));
+  store.actOnPathway(one,key(),path,"approve",new Action(1));
+  for(String table:List.of("package_activations","pathways"))
+   assertEquals(true,admin.queryForObject("SELECT single_person_allowed AND approved_by=proposed_by FROM medicuria_specialty."+table,Boolean.class),table);
+  // The setting: right, version and reason are asked for; a retry writes one version; the history cannot be changed.
+  assertEquals("permission_denied",err(()->store.changeOnePerson(actor(MAKER,"m17:configure"),key(),new OnePersonRequest(false,0L,"Two specialists now"))));
+  assertEquals("invalid_request",err(()->store.changeOnePerson(one,key(),new OnePersonRequest(false,0L,"no"))));
+  UUID change=key();
+  store.changeOnePerson(one,change,new OnePersonRequest(false,0L,"Two specialists now"));store.changeOnePerson(one,change,new OnePersonRequest(false,0L,"Two specialists now"));
+  assertEquals("stale_version",err(()->store.changeOnePerson(one,key(),new OnePersonRequest(true,0L,"Older screen"))));
+  assertEquals(1,admin.queryForObject("SELECT count(*) FROM medicuria_specialty.configuration_settings",Integer.class));
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_specialty.configuration_settings SET value=true"));
+  // Switched off: the proposer is refused again, by the service and by the database, and the stamp cannot be chosen.
+  assertEquals("independent_approver_required",err(()->store.actOnActivation(one,key(),act,"suspend",new Action(2))));
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_specialty.package_activations SET status='SUSPENDED',single_person_allowed=true,version=version+1 WHERE id=?",act));
+ }
+
+ @Test void configurationNeedsAnIndependentApproverWhenTheHospitalAsksForOne(){
   var mk=actor(MAKER,"m17:configure","m17:approve_config");
+  store.changeOnePerson(actor(CHECKER,"m17:approve_config"),key(),new OnePersonRequest(false,0L,"Two specialists here"));
   UUID act=id(store.proposeActivation(mk,key(),new ActivationRequest("DENTISTRY","PROTOCOL-REF-SYNTHETIC")));
   assertEquals("independent_approver_required",err(()->store.actOnActivation(mk,key(),act,"approve",new Action(1))));
   assertEquals("permission_denied",err(()->store.actOnActivation(actor(CHECKER,"m17:read"),key(),act,"approve",new Action(1))));
@@ -366,8 +395,8 @@ class SpecialtyPgIntegrationTest{
  }
 
  @Test void everyTableForcesRlsAndRuntimeRoleIsRestricted(){
-  // V104-V106 add four tables V107 the statistics settings, V110 the session hand-offs and V111 the planned sessions. The full post-migration inventory must force RLS.
-  assertEquals(20,admin.queryForObject("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='medicuria_specialty' AND c.relkind='r' AND c.relrowsecurity AND c.relforcerowsecurity",Integer.class));
+  // V104-V106 add four tables V107 the statistics settings, V110 the session hand-offs, V111 the planned sessions and V112 the configuration settings. The full post-migration inventory must force RLS.
+  assertEquals(21,admin.queryForObject("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='medicuria_specialty' AND c.relkind='r' AND c.relrowsecurity AND c.relforcerowsecurity",Integer.class));
   for(String name:List.of("package_definitions","compiled_definition_installations","typed_episode_bindings","typed_clinical_records")){
    assertTrue(admin.queryForObject("SELECT EXISTS(SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='medicuria_specialty' AND c.relname=? AND c.relkind='r' AND c.relrowsecurity AND c.relforcerowsecurity)",Boolean.class,name));
    assertFalse(admin.queryForObject("SELECT has_table_privilege('medicuria_specialty_runtime',?, 'INSERT')",Boolean.class,"medicuria_specialty."+name));

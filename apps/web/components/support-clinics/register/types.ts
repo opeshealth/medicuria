@@ -13,6 +13,8 @@ export type FieldDef={k:string;en:string;fr:string;type:FieldType;opts:readonly 
  vals?:readonly string[];
  /** The usual answer, already written and free to change. Never a finding, a measured value, a reason or a confirmation. */
  init?:string|(()=>string);
+ /** Said under a list that has nothing to choose, so the person knows what must come first. */
+ none?:Both;
  /** Optional and seldom used: shown behind "More details". */
  later?:boolean};
 export type ActDef={id:string;en:string;fr:string;icon:string;from:readonly string[];to:string;by:readonly string[];second:boolean;reason:boolean;confirm:boolean};

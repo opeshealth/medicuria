@@ -17,6 +17,7 @@ import {WithoutPrice} from "./BillingGaps";
 import {facilityCurrencyCode} from "../../../lib/facility-profile";
 import type {Row as R} from "./data";
 import {refusal} from "./CashierDesk";
+import {papersToApprove,papersWithoutTemplate} from "../../../lib/billing-and-cashier/print-papers";
 import {overlappingServices} from "../../../lib/billing-and-cashier/overlapping-services";
 import {ConsultationFeeCard} from "./ConsultationFee";
 import {useW} from "./words";
@@ -91,6 +92,10 @@ const [tick,setTick]=useState(0);const [open,setOpen]=useState<string|null>(null
  const addAuto:Act={id:"aadd",label:w("Propose new"),icon:<Plus aria-hidden="true"/>,disabled:flow.can("m19:config")?undefined:w("Your job does not change billing setup."),
   form:proposeForm("service-tariffs",lang,w,opt,done,w("Propose:")+" "+w("Services charged automatically").toLowerCase())};
  const step=async(r:R,op:"approve"|"retire",of:string=kind)=>{const x=await call("POST",pathOf(of)+"/"+encodeURIComponent(keyOf(of,r))+"/"+op);if(!x.ok){toast.fail(refusal(w,x.code));return;}done(w("Saved"));};
+ // The papers of a new hospital: one press proposes the standard wording of every paper that has none, one press of a second person puts them in use.
+ const templates=listOf(tpl.data);const waiting=papersToApprove(templates);const missing=papersWithoutTemplate(templates);
+ const [papers,setPapers]=useState(false);
+ const allPapers=async(op:"prepare"|"approve")=>{setPapers(true);const x=await call("POST","print/templates/"+op,{body:op==="approve"?{templateIds:waiting}:{}});setPapers(false);if(!x.ok){toast.fail(refusal(w,x.code));return;}done(w("Saved"));};
  const cols:Col<R>[]=[{t:w("Code"),f:r=><code>{keyOf(kind,r)}</code>,sort:long?undefined:r=>keyOf(kind,r)},{t:w("Name or value"),f:r=><b>{valueOf(kind,r,opt)}</b>},{t:w("State"),f:r=><Badge s={stateOf(r)}/>}];
  return <Page>
   <Head icon={<Settings aria-hidden="true"/>} title={w("Billing setup")} sub={w("Set once by the hospital. One person proposes, another approves.")}><Actions items={[add]} open={open} setOpen={setOpen} onDone={done}/></Head>
@@ -101,7 +106,8 @@ const [tick,setTick]=useState(0);const [open,setOpen]=useState<string|null>(null
    panel={r=><><h2>{valueOf(kind,r,opt)}</h2><KV rows={[[w("Code"),keyOf(kind,r)],[w("State"),<Badge key="s" s={stateOf(r)}/>]]}/>
     {stateOf(r)==="Proposed"&&<Row><Btn kind="p" label={w("Second person: approve")} icon={<CheckCheck aria-hidden="true"/>} onClick={()=>void step(r,"approve")}
       disabled={r.proposedByMe===true||!flow.can("m19:config_approve")} reason={r.proposedByMe===true?w("You proposed it: another person must approve"):w("Your job does not approve billing setup.")}/>
-     <Btn label={w("Refuse")} icon={<X aria-hidden="true"/>} disabled={!flow.can("m19:config_approve")} reason={w("Your job does not approve billing setup.")} onClick={()=>void step(r,"retire")}/></Row>}
+     {/* A proposed paper wording cannot be taken back: the service keeps it, and another proposal replaces it. */}
+     {kind!=="print-templates"&&<Btn label={w("Refuse")} icon={<X aria-hidden="true"/>} disabled={!flow.can("m19:config_approve")} reason={w("Your job does not approve billing setup.")} onClick={()=>void step(r,"retire")}/>}</Row>}
     {stateOf(r)==="Active"&&<Row><Btn label={w("Retire")} icon={<Archive aria-hidden="true"/>} disabled={!flow.can("m19:config_approve")} reason={w("Your job does not approve billing setup.")} onClick={()=>void step(r,"retire")}/></Row>}</>}/>
   <ConsultationFeeCard tick={tick} changed={done} fail={toast.fail}/>
   <Card title={w("Services charged automatically")}>
@@ -119,6 +125,10 @@ const [tick,setTick]=useState(0);const [open,setOpen]=useState<string|null>(null
   </Card>
   <WithoutPrice tick={tick}/>
   <Card title={w("Receipt and invoice templates")}>
+   {!tpl.failure&&tpl.data!=null&&(missing>0||waiting.length>0)&&<Row>
+    {missing>0&&<Btn label={w("Prepare the missing papers")+" ("+missing+")"} icon={<Plus aria-hidden="true"/>} disabled={papers||!flow.can("m19:config")} reason={papers?undefined:w("Your job does not change billing setup.")} onClick={()=>void allPapers("prepare")}/>}
+    {waiting.length>0&&<Btn kind="p" label={w("Second person: approve all")+" ("+waiting.length+")"} icon={<CheckCheck aria-hidden="true"/>} disabled={papers||!flow.can("m19:config_approve")} reason={papers?undefined:w("Your job does not approve billing setup.")} onClick={()=>void allPapers("approve")}/>}
+   </Row>}
    {tpl.failure?<Note tone="urg">{w("The billing service is not answering")}</Note>
    :listOf(tpl.data).length?<table className="list-rows cx-tb"><caption className="sr">{w("Receipt and invoice templates")}</caption><thead><tr><th scope="col">{w("Document")}</th><th scope="col">{w("Language")}</th><th scope="col">{w("Issuer")}</th><th scope="col">{w("Tax ID, address, legal notice")}</th><th scope="col">{w("State")}</th></tr></thead>
     <tbody>{listOf(tpl.data).map(r=><tr key={str(r.templateId)}><td data-l={w("Document")}>{opt(str(r.docCode))}</td><td data-l={w("Language")}>{opt(str(r.locale))}</td><td data-l={w("Issuer")}>{str(r.issuerName??"—")}</td>

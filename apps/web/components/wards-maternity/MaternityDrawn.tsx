@@ -26,7 +26,7 @@ import Link from "next/link";
 import {bff,uuid} from "../../lib/clinical-bff";
 import {postEncounterCommand,readEncounterSummary} from "../dashboards/doctor/drawn/encounter-commands";
 import {stateLabel} from "../../lib/clinical/server-message";
-import {facilityClock,facilityDayOf,facilityInstant,showTime,useFacilityProfile} from "../../lib/facility-profile";
+import {facilityClock,facilityDayOf,facilityInstant,showDate,showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {motherNeedsLook,newbornDetails} from "../../lib/maternity/birth-reading";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -237,7 +237,9 @@ export function MaternityDrawn({view="anc",id}:{view?:MaternityView;id?:string}=
   if(view==="labour"&&labours.some(x=>x.labourId===id&&x.state==="ACTIVE"))setLabourSel(id);
   if((view==="births"||view==="newborn")&&births.some(b=>b.birthId===id))setBirthSel(id);
   asked.current=view+id;
-  const act=new URLSearchParams(fullAddress().search).get("do");
+  const full=new URL(fullAddress().href),act=full.searchParams.get("do");
+  // The form is asked for one time. Without this a refresh after saving opened an empty form again, and a second visit or reading could be written.
+  if(act){full.searchParams.delete("do");window.history.replaceState(window.history.state,"",full.pathname+full.search+full.hash);}
   if(!mayWrite)return;
   if(view==="labour"&&act==="reading"&&labours.some(x=>x.labourId===id&&x.state==="ACTIVE"))openForm("reading");
   if(view==="labour"&&act==="caesarean"&&labours.some(x=>x.labourId===id&&x.state==="ACTIVE"&&!x.theatreCalledAt))openForm("caesarean");
@@ -304,7 +306,7 @@ const w=(s:string)=>w14(locale,s);
    if(k==="reading")return labourOpen?timed(base,opened):[sel("labourId",w("Woman"),activeLabours.map(x=>[x.labourId,matWho(x.patientId)+" · "+x.bed])),...timed(base,opened)];
    if(k==="correct"&&birthSelected)return timed(base,birthSelected.bornAt).map(f=>f.name==="sex"?{...f,value:birthSelected.babySex}:f.name==="weight"?{...f,value:String(birthSelected.weightGrams)}:f);
    if(k==="pregnancy")return base.map(f=>f.name==="record"?{...f,value:ancEpisode?who(ancEpisode.patient_ref):""}:f.name==="age"?{...f,required:false}:f);
-   if(k==="labstart")return [sel("pregnancyId",w("Woman"),preg.filter(p=>!p.delivered&&!p.closedAt&&!activeLabours.some(x=>x.pregnancyId===p.pregnancyId)).map(p=>[p.pregnancyId,matWho(p.patientId)+(p.dueDate?" · "+w("Due date")+" "+p.dueDate:"")])),
+   if(k==="labstart")return [sel("pregnancyId",w("Woman"),preg.filter(p=>!p.delivered&&!p.closedAt&&!activeLabours.some(x=>x.pregnancyId===p.pregnancyId)).map(p=>[p.pregnancyId,matWho(p.patientId)+(p.dueDate?" · "+w("Due date")+" "+showDate(p.dueDate,locale):"")])),
     // A bed of the hospital's own maternity wards: the free ones, and the beds these women already hold. Typed only when no board can be read.
     ...base.map(f=>f.name==="bed"&&bedChoices.length?{...f,type:"select" as const,options:bedChoices.map(b=>[b.key,b.label+(b.patientId?" · "+matWho(b.patientId):"")] as [string,string])}:f)];
    if(k==="birth"){
@@ -408,7 +410,7 @@ const w=(s:string)=>w14(locale,s);
   /** Register number, the hospital's patient record number, the name, and which baby of several. */
   const babyLine=(b:Birth)=>[b.babyRecordNo,b.babyPatientNumber&&why("Patient record ","Dossier patient ")+b.babyPatientNumber,b.babyName,(b.babyNumber??1)>1||b.lastBaby===false?why("baby ","bébé ")+(b.babyNumber??1):null].filter(Boolean).join(" · ")||"—";
   const docBody=(()=>{
-   if(doc==="anc"&&ancPreg)return <>{kvTable([[w("Woman"),matWho(ancPreg.patientId)],["G / P",ancPreg.gravida+" / "+ancPreg.para],[w("Due date"),ancPreg.dueDate??notRecorded],[w("Blood group"),ancPreg.bloodGroup??notRecorded],
+   if(doc==="anc"&&ancPreg)return <>{kvTable([[w("Woman"),matWho(ancPreg.patientId)],["G / P",ancPreg.gravida+" / "+ancPreg.para],[w("Due date"),(ancPreg.dueDate?showDate(ancPreg.dueDate,locale):notRecorded)],[w("Blood group"),ancPreg.bloodGroup??notRecorded],
      [w("HIV"),ancPreg.hivStatus?stateLabel(ancPreg.hivStatus,locale):"—"],[w("Risk"),ancPreg.risk??"—"]])}
      {listTable([w("Date"),w("Weeks"),w("Pressure"),w("Weight"),w("Fundal height"),w("Fetal heart"),w("Note")],visits.map(x=>[showTime(x.visitedAt),x.gestationWeeks==null?"—":String(x.gestationWeeks),x.bloodPressure,String(x.weightKg),x.fundalHeightCm==null?"—":String(x.fundalHeightCm),x.fetalHeartRate==null?"—":String(x.fetalHeartRate),x.note??"—"]))}
      {signLine([why("Midwife","Sage-femme")])}</>;
@@ -470,7 +472,7 @@ const w=(s:string)=>w14(locale,s);
      {matError}{cutNote("pregnancies")}
      <div className="cx-bar fil"><SearchBox value={pregQuery} onChange={setPregQuery} label={t.search}/></div>
      <Table caption={why("Pregnancies","Grossesses")} cols={[w("Woman"),"G / P",w("Due date"),w("Blood group"),w("Risk"),""]} rows={preg.filter(p=>!pregQuery.trim()||matWho(p.patientId).toLowerCase().includes(pregQuery.trim().toLowerCase())).map(p=>({key:p.pregnancyId,cells:[
-      <b key="w">{matWho(p.patientId)}</b>,p.gravida+" / "+p.para,p.dueDate??notRecorded,p.bloodGroup??notRecorded,p.risk??"—",
+      <b key="w">{matWho(p.patientId)}</b>,p.gravida+" / "+p.para,(p.dueDate?showDate(p.dueDate,locale):notRecorded),p.bloodGroup??notRecorded,p.risk??"—",
       <span key="o" className="cx-row">{mayWrite&&!p.delivered&&!p.closedAt&&<Link className="button-primary b" style={{whiteSpace:"nowrap"}} href={tab("anc")+"&do=visit&id="+encodeURIComponent(p.pregnancyId)}><Baby aria-hidden="true"/><span>{w("Antenatal visit")}</span></Link>}
        <Link className="button-secondary b" style={{whiteSpace:"nowrap"}} href={tab("anc")+"&id="+encodeURIComponent(p.pregnancyId)}><ClipboardCheck aria-hidden="true"/><span>{t.open}</span></Link></span>]}))}/>
      {matRead&&preg.length===0&&!matErr&&<Empty>{why("No pregnancy is registered yet.","Aucune grossesse n’est encore enregistrée.")}</Empty>}
@@ -500,7 +502,7 @@ const w=(s:string)=>w14(locale,s);
     <p className="crumb"><Link className="lnk" href={tab("anc")}>{w("Antenatal care")}</Link> / {ancPreg?matWho(ancPreg.patientId):e?who(e.patient_ref):"…"}</p>
     <Card id="anc-bg" title={w("Background")} actions={ancPreg?<div className="cx-row">{formOpener("background",ClipboardCheck)}{!ancPreg.delivered&&!ancPreg.closedAt&&formOpener("pregend",DoorClosed)}{printBtnFor("anc",w("Antenatal card"))}</div>:formOpener("pregnancy",ClipboardCheck,true)}>
      {(e||ancPreg)&&<Kv rows={[...(e?[[t.status,stateLabel(e.status,locale)],[t.since,e.episode_start?showTime(e.episode_start):"—"],[t.nextDue,e.next_followup_due??"—"]] as [string,string][]:[]),
-      ...(ancPreg?[[w("Pregnancies (gravida)"),String(ancPreg.gravida)],[w("Births (para)"),String(ancPreg.para)],[w("Due date"),ancPreg.dueDate??notRecorded],[w("Blood group"),ancPreg.bloodGroup??notRecorded],
+      ...(ancPreg?[[w("Pregnancies (gravida)"),String(ancPreg.gravida)],[w("Births (para)"),String(ancPreg.para)],[w("Due date"),(ancPreg.dueDate?showDate(ancPreg.dueDate,locale):notRecorded)],[w("Blood group"),ancPreg.bloodGroup??notRecorded],
        [w("HIV"),ancPreg.hivStatus?stateLabel(ancPreg.hivStatus,locale):"—"],[w("Risk"),ancPreg.risk??"—"],...(ancPreg.closedAt?[[why("Closed","Close"),showTime(ancPreg.closedAt)+" · "+(maternityForm("pregend",locale).fields[0].options?.find(o=>o[0]===ancPreg.closeReason)?.[1]??"")+(ancPreg.closeNote?" · "+ancPreg.closeNote:"")]]:[])] as [string,string][]:[])]}/>}
      {matError}
      {matRead&&!ancPreg&&!matErr&&<Line>{why("No pregnancy is registered for this woman yet.","Aucune grossesse n'est encore enregistrée pour cette patiente.")}</Line>}
@@ -508,7 +510,7 @@ const w=(s:string)=>w14(locale,s);
     {ancPreg&&<MaternityPaidFirst pregnancyId={ancPreg.pregnancyId} lang={locale} recorded={visits.length}/>}
     <Card id="anc-visits" title={w("Visits")} actions={<div className="cx-row">{!ancPreg?.closedAt&&formOpener("visit",Baby,true)}{e&&<Link className="button-secondary b" href={screenPath("M17-P01-S03")} onClick={()=>handOffEpisode(e.id)}><ClipboardCheck aria-hidden="true"/><span>{t.open}</span></Link>}</div>}>
      <Table caption={w("Visits")} cols={[w("Date"),w("Weeks"),w("Pressure"),w("Weight"),w("Fundal height"),w("Fetal heart"),w("Note"),w("Next")]} rows={visits.map(x=>({key:x.visitId,cells:[
-      showTime(x.visitedAt),x.gestationWeeks==null?"—":String(x.gestationWeeks),x.alert?<span key="p"><span className="pill warn">{why("Check now","À vérifier")}</span> {x.bloodPressure}</span>:x.bloodPressure,String(x.weightKg),x.fundalHeightCm==null?"—":String(x.fundalHeightCm),x.fetalHeartRate==null?"—":String(x.fetalHeartRate),x.note??"—",x.nextVisitOn]}))}/>
+      showTime(x.visitedAt),x.gestationWeeks==null?"—":String(x.gestationWeeks),x.alert?<span key="p"><span className="pill warn">{why("Check now","À vérifier")}</span> {x.bloodPressure}</span>:x.bloodPressure,String(x.weightKg),x.fundalHeightCm==null?"—":String(x.fundalHeightCm),x.fetalHeartRate==null?"—":String(x.fetalHeartRate),x.note??"—",x.nextVisitOn?showDate(x.nextVisitOn,locale):"—"]}))}/>
      {ancPreg&&readNote("visits",()=>void loadVisits(ancPreg.pregnancyId))}
      {!reads.visits&&visits.length===0&&<Empty>{ancPreg?why("No visit is recorded yet.","Aucune visite n'est encore enregistrée."):why("Register the pregnancy to record visits.","Enregistrez la grossesse pour noter les visites.")}</Empty>}
     </Card>
@@ -540,7 +542,7 @@ const w=(s:string)=>w14(locale,s);
      {labourSelected&&<Line>{matWho(labourSelected.patientId)} · <BedMark/>{w("Bed")+" "+labourSelected.bed}</Line>}
      {/* What the birth team must know of the pregnancy, without leaving the partograph. */}
      {labourSelected&&matRead&&(()=>{const p=preg.find(x=>x.pregnancyId===labourSelected.pregnancyId);
-      return <Line>{p?["G / P "+p.gravida+" / "+p.para,w("Due date")+": "+(p.dueDate??notRecorded),w("Blood group")+": "+(p.bloodGroup??notRecorded),w("HIV")+": "+(p.hivStatus?stateLabel(p.hivStatus,locale):notRecorded),w("Risk")+": "+(p.risk??notRecorded)].join(" · "):why("Her pregnancy record is older than this list: open it under Antenatal care.","Son dossier de grossesse est plus ancien que cette liste : ouvrez-le sous Suivi prénatal.")}</Line>;})()}
+      return <Line>{p?["G / P "+p.gravida+" / "+p.para,w("Due date")+": "+((p.dueDate?showDate(p.dueDate,locale):notRecorded)),w("Blood group")+": "+(p.bloodGroup??notRecorded),w("HIV")+": "+(p.hivStatus?stateLabel(p.hivStatus,locale):notRecorded),w("Risk")+": "+(p.risk??notRecorded)].join(" · "):why("Her pregnancy record is older than this list: open it under Antenatal care.","Son dossier de grossesse est plus ancien que cette liste : ouvrez-le sous Suivi prénatal.")}</Line>;})()}
      {labourSelected?.theatreCalledAt&&<Line>{w("Sent to theatre")+" · "+showTime(labourSelected.theatreCalledAt)+(labourSelected.theatreIndication?" · "+w("Indication")+": "+labourSelected.theatreIndication:"")}</Line>}
      {labourSelected?.theatreCalledAt&&<p className="fnote" role="status">{labourSelected.theatreToldAt?why("Theatre was told at ","Le bloc a été prévenu à ")+showTime(labourSelected.theatreToldAt):why("Theatre has not confirmed the request yet. Call theatre by phone too.","Le bloc n’a pas encore confirmé la demande. Appelez aussi le bloc par téléphone.")}</p>}
      {(labourSelected?.babies??0)>0&&<Line>{why("Babies already born in this labour: ","Bébés déjà nés dans ce travail : ")+labourSelected?.babies}</Line>}

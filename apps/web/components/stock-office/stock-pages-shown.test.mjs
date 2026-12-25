@@ -104,3 +104,10 @@ test("a disposal is asked for by picking the batch, and only with a chosen metho
  assert.ok(!form(),"the window closes once it is saved");assert.ok(host.textContent.includes("Recorded."));
  close();
 });
+test("a stock window is a sheet that scrolls, so its Save button can always be reached",()=>{
+ const sheet=readFileSync(path.join(web,"styles/drawn/7-stock-office.css"),"utf8"),kit=readFileSync(path.join(web,"components/drawn-work/DrawnKit.tsx"),"utf8");
+ const box=kit.match(/<div id="box"[^>]*>/)[0],rule=sheet.match(/\.dw-7 #box:not\(\.page\)\{([^}]*)\}/)?.[1]??"";
+ assert.doesNotMatch(box,/className/,"the window carries classes now: look again whether the rule still applies");
+ for(const x of ["position:absolute","top:0","bottom:0","overflow:auto","background:var(--white)"])assert.ok(rule.includes(x),x+" is missing");
+ assert.match(sheet,/\.dw-7 #veil\{z-index:var\(--layer-modal\)\}/);
+});

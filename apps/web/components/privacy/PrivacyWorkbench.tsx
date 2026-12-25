@@ -8,6 +8,7 @@ import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {useCallback,useEffect,useRef,useState} from "react";
+import {useSearchParams} from "next/navigation";
 import {Ban,Check,CircleCheck,Eye,FolderCheck,LogIn,Power,RefreshCw,Send,TimerOff,X} from "lucide-react";
 import {code,uuid,type RecordRow} from "../../lib/privacy/client";
 import {PrivacySessionExpired,usePrivacyRequest} from "./session-access";
@@ -142,7 +143,10 @@ function PrivacyContent({screen}:{screen:Screen}){
  const [busy,setBusy]=useState(false);
  const [tab,setTab]=useState("all");
  const [search,setSearch]=useState("");
- const [view,setView]=useState<GovView>("cases");
+ // The menu entry "Data erasure requests" is this screen with ?view=erasure: it opens on the erasure forms, not on the privacy cases.
+ const asked:GovView=useSearchParams().get("view")==="erasure"?"erasure":"cases";
+ const [view,setView]=useState<GovView>(asked);
+ useEffect(()=>setView(asked),[asked]);
  const {ask,dialog}=useConfirmDialog(lang);
  const [tried,setTried]=useState(false);
  const [proofs,setProofs]=useState<EvidenceRow[]|null>(null);

@@ -75,3 +75,16 @@ test("a form the service refuses to this job is not offered: machines, badges an
  assert.equal(right("createStockItem"),"imaging:config-draft");assert.equal(right("changeMachineState"),"imaging:config-approve");
  assert.equal(right("enterBadge"),"imaging:config-approve");assert.equal(right("sendBadgeForReading"),"imaging:config-approve");
 });
+
+test("a hospital without an examination list says so to the doctor, instead of \"Nothing matches\"",()=>{
+ assert.match(read("consultation/ConsultationOnePage.tsx"),/Array\.isArray\(exams\)&&!exams\.length\?t\.noExams:t\.noMatch/);
+});
+
+test("a repeat is logged for a scan that was done, as the service asks",()=>{
+ assert.match(pages,/useImaging\(\["repeats","requests"\]\)/);
+ assert.match(pages,/\["ACQUIRED","REPORTED","VERIFIED"\]\.includes\(r\.lifecycleState\)\):null;/);
+});
+
+test("the scan form of the consultation leads on for an examination that is not in the hospital's list",()=>{
+ assert.match(read("consultation/ConsultationDrawers.tsx"),/!imgExam&&<p[^\n]*<PatientTaskLink screen="M12-S02" patient=\{patient\.patientId\} encounter=\{patient\.encounterId\}>/);
+});

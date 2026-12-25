@@ -163,7 +163,7 @@ const TEXTURES=["NORMAL","SOFT_BITE_SIZED","MINCED_MOIST","PUREED","LIQUIDISED",
 /** The admitted patients the nutrition service knows (its worklist), by the label shown in a choice. */
 const wardPatients=new Map<string,WorklistRow>();
 let wardRead=false;
-const dayShown=(v:string)=>day(v).split("-").reverse().join("/");
+const dayShown=(v:unknown)=>day(v).split("-").reverse().join("/");
 const wLabel=(w:WorklistRow)=>[w.patientLabel,[w.wardCode,w.bedCode].filter(Boolean).join(" ")].filter(Boolean).join(" · ");
 async function worklistChoices(signal?:AbortSignal){
  const rows:WorklistRow[]=[];
@@ -329,7 +329,7 @@ const delivery:Conn={
    const both=joined([m.patientLabel,m.wardCode+" "+m.bedCode,said("meal",m.mealType),said("diet",m.dietCategory)]," · "),text=lg(both,"en");
    mealPick.set(text,m.id);mealOf.set(m.patientRef,text);shown.push([text,lg(both,"fr")]);
   }
-  return [fd("meal","Meal to put on a tray","Repas à mettre sur un plateau","select",true,shown),fd("tray","Tray code","Code du plateau","text",true)];
+  return [{...fd("meal","Meal to put on a tray","Repas à mettre sur un plateau","select",true,shown),none:["No meal may leave the kitchen yet. It appears here once the dietitian has allowed it on Meal production.","Aucun repas ne peut encore quitter la cuisine. Il apparaît ici quand le diététicien l'a autorisé dans Production des repas."]},fd("tray","Tray code","Code du plateau","text",true)];
  },
  create:async(v,key)=>{
   const meal=mealPick.get(v.meal??"");
@@ -407,7 +407,7 @@ const subst:Conn={
   const meals=await plannedMeals(env.signal);
   if(!meals)return null;
   return [
-   fd("f1","Planned meal","Repas prévu","select",true,meals.map(m=>[m.label,m.fr] as const)),
+   {...fd("f1","Planned meal","Repas prévu","select",true,meals.map(m=>[m.label,m.fr] as const)),none:["No meal is planned yet. Plan it on Meal production first.","Aucun repas n'est encore prévu. Planifiez-le d'abord dans Production des repas."]},
    fd("f2","Replacement","Remplacement","text",true),
    fd("f3","Reason","Motif","area",true),
    fd("allergens","Allergens in the replacement (in words, separated by commas; write None if there are none)","Allergènes du remplacement (en mots, séparés par des virgules ; écrivez Aucun s'il n'y en a pas)","text",true),
@@ -456,7 +456,7 @@ const kincident:Conn={
   return [
    fd("f0","What happened","Ce qui s'est passé","area",true),
    fd("f1","Severity","Gravité","select",true,[["Low","Faible"],["High","Élevée"],["Critical","Critique"]]),
-   fd("f2","Meal or ward","Repas ou service","select",true,shown),
+   {...fd("f2","Meal or ward","Repas ou service","select",true,shown),none:["No tray is on its way or delivered yet. An incident is reported about a tray.","Aucun plateau n'est encore parti ni servi. Un incident se signale sur un plateau."]},
    fd("kind","Kind of incident","Type d'incident","select",true,words(INC_TYPES,"incidentType")),
   ];
  },
@@ -494,14 +494,19 @@ async function items(signal?:AbortSignal):Promise<{ok:true;items:Item[]}|{ok:fal
 }
 /** The last equipment list read, for the choices of a form and the facts a step needs (the asset of a work order, its technician). */
 let opsAll:Item[]=[];
-const F=(i:Item,k:string)=>str(i.fields?.[k]);
+/** The service keeps a place, an inspection and a disposal as one code without spaces or accents. Staff write words: they are joined when sent and
+ *  shown as words again. */
+const TYPED_REFS=["locationRef","inspectionRef","disposalRef","noticeRef","releaseRef"];
+export const refOf=(words:string)=>words.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/œ/g,"oe").replace(/Œ/g,"OE").replace(/[’']/g," ").replace(/[^A-Za-z0-9_.:/\-\s]/g,"").trim().replace(/\s+/g,"_").slice(0,160);
+const joinRefs=(o:Record<string,unknown>)=>Object.fromEntries(Object.entries(o).map(([k,v])=>[k,TYPED_REFS.includes(k)&&typeof v==="string"?refOf(v):v]));
+const F=(i:Item,k:string)=>TYPED_REFS.includes(k)?str(i.fields?.[k]).replace(/_/g," "):str(i.fields?.[k]);
 const ASSET_STATE:Record<string,string>={REGISTERED:"OFF",COMMISSIONED:"OK",ACTIVE:"OK",SERVICEABLE:"OK",MAINTENANCE:"ALERT",OUT_OF_SERVICE_HOLD:"ALERT",RETIRED:"OFF"};
 const COMM_STATE:Record<string,string>={REGISTERED:"NEW",COMMISSIONED:"PENDING",ACTIVE:"OK",SERVICEABLE:"OK",MAINTENANCE:"ALERT",OUT_OF_SERVICE_HOLD:"ALERT",RETIRED:"CLOSED",COMMISSION_REJECTED:"REJECTED"};
 const WORK_STATE:Record<string,string>={WORK_DRAFT:"NEW",WORK_OPEN:"NEW",WORK_ASSIGNED:"PROGRESS",WORK_HELD:"HELD",WORK_ESCALATED:"ALERT",WORK_COMPLETE_PENDING_VERIFICATION:"PENDING",WORK_VERIFIED:"DONE"};
 const opsItem=(id:string)=>opsAll.find(x=>x.id===id);
 /** A command of the operations service: the step's key is both the Idempotency-Key and the commandId the service records. */
 async function opsPost(path:string,body:Record<string,unknown>,key:string):Promise<ActResult>{
- const r=await http<unknown>("POST","/api/operations/proxy/M23/"+path,{body:{...body,commandId:key},key});
+ const r=await http<unknown>("POST","/api/operations/proxy/M23/"+path,{body:{...joinRefs(body),...(body.fields?{fields:joinRefs(body.fields as Record<string,unknown>)}:{}),commandId:key},key});
  return r.ok?{ok:true}:fail(r);
 }
 /** Only the values typed; an empty field is not sent (the service keeps what the record already holds). */
@@ -612,7 +617,8 @@ const work:Conn={
     if(!off.ok)return off;
    }
    if(i.status==="WORK_DRAFT"){
-    const r=await http<{version:number}>("POST","/api/operations/proxy/M23/items/"+row.id+"/transitions",{key:sub(key,1),body:{action:"OPEN_WORK",expectedVersion:version,fields:{},commandId:sub(key,1)}});
+    // A fault reported without a due day (from the ward) is due today; the service opens no work without one.
+    const r=await http<{version:number}>("POST","/api/operations/proxy/M23/items/"+row.id+"/transitions",{key:sub(key,1),body:{action:"OPEN_WORK",expectedVersion:version,fields:F(i,"dueAt")?{}:{dueAt:instant(facilityToday())},commandId:sub(key,1)}});
     if(!r.ok)return fail(r);
     version=Number(r.data?.version??version+1);
    }
@@ -722,8 +728,8 @@ function clinic(code:string,screen:string):Conn{
    ];
   },
   /** Without an approved pathway nobody can be enrolled: said when the form opens, not after it is filled in. */
-  createAbout:(_v,lang)=>pathwayPick.size?null:{notes:[],warn:lang==="fr"?"Aucun parcours approuvé n'a été trouvé pour cette clinique : aucun patient ne peut être inscrit. Il se propose et s'approuve dans le poste des spécialités."
-   :"No approved pathway was found for this clinic, so no patient can be enrolled. It is proposed and approved in the specialty workbench."},
+  createAbout:(_v,lang)=>pathwayPick.size?null:{notes:[],warn:lang==="fr"?"Aucun parcours approuvé n'a été trouvé pour cette clinique : aucun patient ne peut être inscrit. Il s'active dans le poste des spécialités, sous Réglages des programmes."
+   :"No approved pathway was found for this clinic, so no patient can be enrolled. It is switched on in the specialty workbench, under Programme settings."},
   create:async(v,key)=>{
    const patientRef=trim(v.f0),pathwayId=pathwayPick.get(v.pathway??""),clinician=staffPick.get(v.clinician??"");
    if(!patientRef||!pathwayId||!clinician||!v.start)return bad("invalid_enrolment");
@@ -850,6 +856,8 @@ function statConn(areas:string[],kind:"ops"|"clinical"|"finance"):Conn{
      // A sum of money is given for each currency, never as one total: that split is the total. Every other split stays on the statistics pages.
      const split=Object.keys(x.breakdown??{}),currency=x.breakdown?.currency;
      if(split.length&&!(split.length===1&&currency))continue;
+     // A count comes both whole and by currency: only the whole one is listed, else the same line stands there twice.
+     if(currency&&ind.get(x.indicator)?.unit!=="AMOUNT")continue;
      const i=ind.get(x.indicator),name=i?bi(i.en,i.fr):x.indicator,state=x.status==="OBSERVED"?"ACTIVE":"OFF",period=p.from.slice(8)+"/"+p.from.slice(5,7)+" - "+p.to.slice(8)+"/"+p.to.slice(5,7);
      const read={status:x.status,value:x.value??x.numerator??"",unit:i?.unit??"",dims:x.breakdown??{}} as Parameters<typeof displayValue>[0];
      const val=bi(displayValue(read,"en"),displayValue(read,"fr"));
@@ -928,8 +936,8 @@ const history_:Conn={
   if(!r.ok)return nFail(r);
   const l=Array.isArray(r.data)?r.data as unknown as Exp[]:r.data?.items;
   if(!Array.isArray(l))return {ok:false,phase:"unavailable"};
-  return {ok:true,rows:l.map(x=>({id:x.id,ref:day(x.periodStart)+" - "+day(x.periodEnd),state:/PEND|REQUEST/.test(x.status)?"PENDING":/REJECT|DENIED/.test(x.status)?"REJECTED":/EXPIR/.test(x.status)?"CLOSED":"DONE",version:x.version,
-   values:{f0:named.get(x.reportKey)??codeWords(x.reportKey.split(".").pop()),f1:day(x.periodStart)+" - "+day(x.periodEnd),f2:x.format,f3:day(x.expiresAt)}}))};
+  return {ok:true,rows:l.map(x=>({id:x.id,ref:dayShown(x.periodStart)+" - "+dayShown(x.periodEnd),state:/PEND|REQUEST/.test(x.status)?"PENDING":/REJECT|DENIED/.test(x.status)?"REJECTED":/EXPIR/.test(x.status)?"CLOSED":"DONE",version:x.version,
+   values:{f0:named.get(x.reportKey)??codeWords(x.reportKey.split(".").pop()),f1:dayShown(x.periodStart)+" - "+dayShown(x.periodEnd),f2:x.format,f3:dayShown(x.expiresAt)}}))};
  },
  /** An export is asked for on a finished run of a report; its scope is the purpose the second person reads before approving. The service
   * writes the file as CSV and sets its expiry. */
@@ -937,7 +945,7 @@ const history_:Conn={
   const r=await analytics<Page<Run>>("GET","runs",{query:{size:100,status:"SUCCEEDED"},signal:env.signal});
   if(!r.ok)return null;
   const l=Array.isArray(r.data)?r.data as unknown as Run[]:r.data?.items??[];
-  runPick.clear();for(const x of l)runPick.set(x.id,both(" · ",bi(x.nameEn,x.nameFr),day(x.periodStart)+" - "+day(x.periodEnd)));
+  runPick.clear();for(const x of l)runPick.set(x.id,both(" · ",bi(x.nameEn,x.nameFr),dayShown(x.periodStart)+" - "+dayShown(x.periodEnd)));
   return [
    {...fd("f0","Report","Rapport","select",true,[...runPick.values()].map(x=>[lg(x,"en"),lg(x,"fr")] as const)),vals:[...runPick.keys()]},
    fd("f1","What it is for","Motif de l'export","area",true),
@@ -966,8 +974,12 @@ const history_:Conn={
  jobs:{},
 };
 type SRep={id:string;reportType:string;periodStart:string;periodEnd:string;status:string;version:number;revisionNo?:number;submittedAt?:string|null;recipient?:string|null;totalRows?:number|null};
+/** The names of the hospital's reports in both languages, by type; a type whose name was not read is shown in words. */
+const reportNames=new Map<string,string>();
+const reportName=(k:string)=>reportNames.get(k)??codeWords(k);
 async function reports(signal?:AbortSignal):Promise<{ok:true;list:SRep[]}|{ok:false;res:ListResult}>{
- const r=await analytics<Page<SRep>>("GET","stat-reports",{query:{size:100},signal});
+ const [r]=await Promise.all([analytics<Page<SRep>>("GET","stat-reports",{query:{size:100},signal}),
+  reportNames.size?null:analytics<{key:string;en:string;fr:string}[]>("GET","stat-report-types",{signal}).then(t=>{if(t.ok&&Array.isArray(t.data))for(const x of t.data)reportNames.set(x.key,bi(x.en,x.fr));})]);
  if(!r.ok)return {ok:false,res:nFail(r)};
  const l=Array.isArray(r.data)?r.data as unknown as SRep[]:r.data?.items;
  return Array.isArray(l)?{ok:true,list:l}:{ok:false,res:{ok:false,phase:"unavailable"}};
@@ -981,8 +993,8 @@ const submissions:Conn={
  quick:["a0"],plain:["a0"],
  why:b("The analytics service did not give the statistical reports.","Le service d'analyse n'a pas fourni les rapports statistiques."),
  actWhy:b("Submitting needs the route and recipient, and the receipt needs its reference; the statistics workbench records them with the signed figures.","La transmission demande la voie et le destinataire, l'accusé sa référence ; le poste de statistiques les saisit avec les chiffres signés."),
- list:async({signal})=>{const r=await reports(signal);return r.ok?{ok:true,rows:r.list.map(x=>({id:x.id,ref:x.reportType+" "+day(x.periodStart),state:REP_STATE[x.status]??"NEW",version:x.version,
-  values:{f0:codeWords(x.reportType),f1:day(x.periodStart)+" - "+day(x.periodEnd),f2:x.totalRows!=null?x.totalRows?x.totalRows+bi(" figures"," chiffres"):bi("No figures yet","Aucun chiffre pour le moment"):""}}))}:r.res;},
+ list:async({signal})=>{const r=await reports(signal);return r.ok?{ok:true,rows:r.list.map(x=>({id:x.id,ref:"",state:REP_STATE[x.status]??"NEW",version:x.version,
+  values:{f0:reportName(x.reportType),f1:dayShown(x.periodStart)+" - "+dayShown(x.periodEnd),f2:x.totalRows!=null?x.totalRows?x.totalRows+bi(" figures"," chiffres"):bi("No figures yet","Aucun chiffre pour le moment"):""}}))}:r.res;},
  acts:{
   a0:async(row,v,key)=>act(await analytics("POST","stat-reports/"+encodeURIComponent(row.id)+"/ready",{body:{expectedVersion:row.version},key})),
   a1:async(row,v,key)=>act(await analytics("POST","stat-reports/"+encodeURIComponent(row.id)+"/decision",{body:{expectedVersion:row.version,approve:true,note:v.why??""},key})),
@@ -1000,8 +1012,8 @@ const submissions:Conn={
 };
 const archive:Conn={
  why:submissions.why,actWhy:noMore,
- list:async({signal})=>{const r=await reports(signal);return r.ok?{ok:true,rows:r.list.filter(x=>["SUBMITTED","ACKNOWLEDGED","SUPERSEDED"].includes(x.status)).map(x=>({id:x.id,ref:x.reportType+" "+day(x.periodStart),state:"CLOSED",version:x.version,
-  values:{f0:codeWords(x.reportType)+" "+day(x.periodStart),f1:String(x.revisionNo??""),f2:day(x.submittedAt),f3:str(x.recipient)}}))}:r.res;},
+ list:async({signal})=>{const r=await reports(signal);return r.ok?{ok:true,rows:r.list.filter(x=>["SUBMITTED","ACKNOWLEDGED","SUPERSEDED"].includes(x.status)).map(x=>({id:x.id,ref:dayShown(x.periodStart)+" - "+dayShown(x.periodEnd),state:"CLOSED",version:x.version,
+  values:{f0:reportName(x.reportType),f1:String(x.revisionNo??""),f2:dayShown(x.submittedAt),f3:str(x.recipient)}}))}:r.res;},
 };
 type Manual={id:string;area:string;periodStart:string;periodEnd:string;value:string;note?:string|null;status:string;indicatorKey:string;registerName?:string|null};
 const areas:Conn={
@@ -1013,7 +1025,7 @@ const areas:Conn={
   const l=Array.isArray(r.data)?r.data as unknown as Manual[]:r.data?.items;
   if(!Array.isArray(l))return {ok:false,phase:"unavailable"};
   await readFigures(l.map(x=>x.area),signal);
-  return {ok:true,rows:l.map(x=>{manualRaw.set(x.id,x);return {id:x.id,ref:figureName(x.indicatorKey),state:x.status==="REVIEWED"?"DONE":x.status==="REJECTED"?"REJECTED":"OPEN",values:{f0:areaBi(x.area),f1:day(x.periodStart)+" - "+day(x.periodEnd),f2:x.value,f3:str(x.note)}};})};
+  return {ok:true,rows:l.map(x=>{manualRaw.set(x.id,x);return {id:x.id,ref:figureName(x.indicatorKey),state:x.status==="REVIEWED"?"DONE":x.status==="REJECTED"?"REJECTED":"OPEN",values:{f0:areaBi(x.area),f1:dayShown(x.periodStart)+" - "+dayShown(x.periodEnd),f2:x.value,f3:str(x.note)}};})};
  },
  /** A paper register total names its area, indicator, period and register; what the register did not capture makes the coverage partial. */
  createFields:async env=>[
@@ -1219,7 +1231,7 @@ const schedules:Conn={
   const l=Array.isArray(r.data)?r.data as unknown as Sched[]:r.data?.items;
   if(!Array.isArray(l))return {ok:false,phase:"unavailable"};
   return {ok:true,rows:l.map(x=>({id:x.id,ref:bi("Covers "+x.lookbackDays+" days",x.lookbackDays+" jours couverts"),state:x.enabled?"ACTIVE":"OFF",
-   values:{f0:bi(x.nameEn,x.nameFr),f1:every(Number(x.everyMinutes)),f2:day(x.nextRunAt),f3:""}}))};
+   values:{f0:bi(x.nameEn,x.nameFr),f1:every(Number(x.everyMinutes)),f2:dayShown(x.nextRunAt),f3:""}}))};
  },
  /** A schedule is set on an approved report: how often it runs and how many days each run covers. The first run is one interval from now. */
  createFields:async env=>{

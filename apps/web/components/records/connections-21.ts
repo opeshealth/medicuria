@@ -55,6 +55,8 @@ const mergeFacts=async(row:Row,lang:"en"|"fr"):Promise<ActCheck>=>{
 };
 /** The merges done and the requests to undo one are decided on the registry's own page, which shows the effect first. */
 const undoLink=(()=>{const href=link("M01-S06");return href?{label:b("Undo a merge or decide an undo request","Annuler une fusion ou décider d’une demande d’annulation"),href}:undefined;})();
+/** The line under a patient name: when it was asked. The first eight characters of an internal reference tell the reader nothing. */
+const whenOf=(at:string|null|undefined,id:string):string=>at?showTime(at):shortCode(id);
 /* Reporting a duplicate and proposing a merge are one request of the registry: both patients are chosen here, by name and number, with the document
  * seen. Nothing is joined by it; a second person decides it in Merge approval and history. */
 const evidenceFields:FieldDef[]=[{k:"kind",en:"Document seen",fr:"Pièce présentée",type:"select",req:true,opts:EVIDENCE_KINDS.map(k=>[k.en,k.fr] as const)},
@@ -86,7 +88,7 @@ const merges:Conn={
   if(signal?.aborted)return {ok:false,phase:"unavailable"};
   if(!r.ok)return {ok:false,phase:phaseOf(r.status,r.error)};
   if(!Array.isArray(r.data?.merges))return {ok:false,phase:"unavailable"};
-  return {ok:true,cut:r.data.merges.length>=MERGE_LIST_MAX?"end":undefined,rows:r.data.merges.map(m=>({id:m.requestId,ref:shortCode(m.requestId),patientRef:m.targetPatientId,refs:{f1:m.sourcePatientId},openWork:m.openWork,state:"PENDING",at:m.requestedAt,
+  return {ok:true,cut:r.data.merges.length>=MERGE_LIST_MAX?"end":undefined,rows:r.data.merges.map(m=>({id:m.requestId,ref:whenOf(m.requestedAt,m.requestId),patientRef:m.targetPatientId,refs:{f1:m.sourcePatientId},openWork:m.openWork,state:"PENDING",at:m.requestedAt,
    values:{f0:recordNumber(m.targetPatientId),f1:recordNumber(m.sourcePatientId),f2:bi(describeEvidence(m.evidenceRef,"en"),describeEvidence(m.evidenceRef,"fr"))}}))};
  },
  acts:{a0:decide(true),a1:decide(false)},
@@ -277,7 +279,7 @@ const obsverify:Conn={
    const r:Http<QPage>=await http<QPage>("GET","/api/clinical/observation-governance/quarantine?limit=50"+(after?"&afterId="+after:""),{signal});
    if(!r.ok)return {ok:false,phase:phaseOf(r.status,r.error)};
    if(!Array.isArray(r.data?.items))return {ok:false,phase:"unavailable"};
-   rows.push(...r.data.items.map(q=>({id:q.quarantineId,ref:shortCode(q.quarantineId),patientRef:q.patientId,state:"NEW",at:q.at,
+   rows.push(...r.data.items.map(q=>({id:q.quarantineId,ref:whenOf(q.at,q.quarantineId),patientRef:q.patientId,state:"NEW",at:q.at,
     values:{f0:recordNumber(q.patientId),f1:codeWords(q.code),f2:q.unit?codeWords(q.unit):"",f3:codeWords(q.reason),f4:showTime(q.at)}})));
    after=r.data.nextCursor;if(!after)break;
   }
@@ -304,7 +306,7 @@ const allergyfix:Conn={
   const r=await http<{reconciliations:Recon[]}>("GET","/api/allergies/proxy/pending");
   if(!r.ok)return {ok:false,phase:phaseOf(r.status,r.error)};
   if(!Array.isArray(r.data?.reconciliations))return {ok:false,phase:"unavailable"};
-  return {ok:true,rows:r.data.reconciliations.map(x=>({id:x.reconciliationId,ref:shortCode(x.reconciliationId),patientRef:x.patientId,state:"PENDING",at:x.preparedAt,
+  return {ok:true,rows:r.data.reconciliations.map(x=>({id:x.reconciliationId,ref:whenOf(x.preparedAt,x.reconciliationId),patientRef:x.patientId,state:"PENDING",at:x.preparedAt,
    // Drawn columns: the allergen(s), the new status, and why (the preparer's reason codes; the context when none was given).
    values:{f0:recordNumber(x.patientId),f1:x.allergens||String(x.lineCount),f2:codeWords(x.declaredState),
     f3:x.reasonCodes?x.reasonCodes.split(", ").map(codeWords).join(", "):codeWords(x.contextType)}}))};
@@ -401,7 +403,7 @@ const obsfix:Conn={
   if(!r.ok)return {ok:false,phase:phaseOf(r.status,r.error)};
   if(!Array.isArray(r.data?.items))return {ok:false,phase:"unavailable"};
   return {ok:true,rows:r.data.items.map(c=>{encounters.set(c.correctionId,c.encounterId);
-   return {id:c.correctionId,ref:shortCode(c.correctionId),patientRef:c.patientId,state:"PENDING",at:c.recordedAt,
+   return {id:c.correctionId,ref:whenOf(c.recordedAt,c.correctionId),patientRef:c.patientId,state:"PENDING",at:c.recordedAt,
     values:{f0:recordNumber(c.patientId),f1:codeWords(c.code),f2:"",f3:c.correctedValue+(c.unit?" "+c.unit:""),f4:""}};})};
  },
  acts:{
@@ -426,7 +428,7 @@ const medreassess:Conn={
   const r=await http<{items:DueOrder[]}>("GET",MED+"reviewDue",{signal});
   if(!r.ok)return {ok:false,phase:phaseOf(r.status,r.error)};
   if(!Array.isArray(r.data?.items))return {ok:false,phase:"unavailable"};
-  return {ok:true,rows:r.data.items.map(o=>({id:o.orderId,ref:shortCode(o.orderId),patientRef:o.patientId,state:"OPEN",version:o.version,at:o.updatedAt,
+  return {ok:true,rows:r.data.items.map(o=>({id:o.orderId,ref:whenOf(o.updatedAt,o.orderId),patientRef:o.patientId,state:"OPEN",version:o.version,at:o.updatedAt,
    values:{f0:recordNumber(o.patientId),f1:o.medication??"",f2:o.startedAt?showTime(o.startedAt):"",f3:showTime(o.reviewDueAt)}}))};
  },
  acts:{
@@ -457,7 +459,7 @@ const medfix:Conn={
     // Drawn: "Medicine and time" (name of the original dose with its time) and "What was recorded" (the original dose, never changed).
    const first=[k.originalDoseValue?k.originalDoseValue+(k.originalDoseUnitCode?" "+k.originalDoseUnitCode:""):"",k.originalRouteCode?codeWords(k.originalRouteCode):"",k.originalOccurredAt?showTime(k.originalOccurredAt):""].filter(Boolean).join(" · ");
    const when=k.originalOccurredAt??k.occurredAt??k.recordedAt;
-   return {id:k.correctionId,ref:shortCode(k.correctionId),patientRef:k.patientId,state:"PENDING",by:k.correctedBy,at:k.recordedAt,
+   return {id:k.correctionId,ref:whenOf(k.recordedAt,k.correctionId),patientRef:k.patientId,state:"PENDING",by:k.correctedBy,at:k.recordedAt,
     values:{f0:recordNumber(k.patientId),f1:(k.medicationDisplay?k.medicationDisplay+" · ":"")+showTime(when),f2:first||shortCode(k.doseId),
      f3:codeWords(k.kind)+(amended?": "+amended:"")+" ("+codeWords(k.reasonCode)+")"}};
   })};

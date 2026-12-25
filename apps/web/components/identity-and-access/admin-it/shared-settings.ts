@@ -21,6 +21,8 @@ export function useSharedSettings():Record<string,SharedValue>{
   })();
   return ()=>{live=false;};
  },[]);
- return {tz:{...zone,href:screenPath(SHARED_ROWS.tz.screen)},
+ // The hospital's zone comes with its profile, which every signed-in job may read: a job without the appointments settings (the IT administrator) sees it too.
+ const known=zone.value??profile.timeZone??undefined;
+ return {tz:{value:known,refused:!known&&zone.refused,href:screenPath(SHARED_ROWS.tz.screen)},
   lang:{value:profile.configured?profile.values.defaultLanguage:undefined,href:screenPath(SHARED_ROWS.lang.screen)}};
 }

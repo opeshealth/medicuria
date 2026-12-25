@@ -44,3 +44,14 @@ test("Report a duplicate, Propose a merge and New document save, instead of open
  // The two pickers of one form say which record is which.
  assert.match(read("apps/web/components/support-clinics/register/FormDialog.tsx"),/label=\{label\+\(f\.req\?" \*":""\)\}/);
 });
+test("a page opened from a patient or from a button shows that patient and that form",()=>{
+ // Request a correction opens on the patient whose file was open.
+ const registry=read("apps/web/components/registry/RegistryWorkbench.tsx");
+ assert.match(registry,/takePatientHandoff\(\);if\(id\)void pick\(id\)/);
+ // New request, Record one, New export: the form is brought onto the screen (it stood more than a page below the button).
+ assert.match(read("apps/web/components/identity-and-access/admin-it/OlderForms.tsx"),/querySelector<HTMLElement>\("form"\)/);
+ // Data erasure requests opens on the erasure forms.
+ assert.match(read("apps/web/components/privacy/PrivacyWorkbench.tsx"),/get\("view"\)==="erasure"\?"erasure":"cases"/);
+ // The public check of a document follows the reader's language.
+ assert.match(read("apps/web/components/billing-and-cashier/VerifyPanel.tsx"),/chosenLang \?\? shellLang/);
+});

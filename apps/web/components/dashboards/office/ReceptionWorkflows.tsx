@@ -40,7 +40,7 @@ const W={
   takenNow:"That time is already taken",overlap:"It overlaps another slot",
   past:"That date has passed",taken:"No open clinic slot of this service starts at that time",timesFailed:"The free times could not be read.",noTimes:"No free time on this day. Choose another day.",timesLoading:"Reading the free times…",timesFirst:"Choose the service and the date first.",retry:"Retry",
   mergeRefused:"The request of {d} to merge with {n} was refused: {r}.",endBefore:"The end date is before the start date",endAfter:"The end must be after the start",
-  patient:"Patient",proof:"Identity checked with",proofs:["Identity document","Hospital card","Guardian","Known patient, date of birth asked"],proofDob:"Date of birth told by the patient",proofOff:"The record has no name and date of birth to ask for",docType:"Type of document",proofRef:"Document or note reference (8 to 200 characters, no document number)",numType:"Type of number",numValue:"Number on the card",relation:"Relationship to the patient",relations:["Mother","Father","Legal guardian","Next of kin"],
+  patient:"Patient",proof:"Identity checked with",proofs:["Identity document","Hospital card","Guardian","Known patient, date of birth asked"],proofDob:"Date of birth told by the patient",proofOff:"The record has no name and date of birth to ask for",docType:"Type of document",numType:"Type of number",numValue:"Number on the card",relation:"Relationship to the patient",relations:["Mother","Father","Legal guardian","Next of kin"],
   service:"Service",date:"Date",time:"Time",reason:"Reason",book:"Book",newAppt:"New appointment",checkFirst:"Check who the patient is before booking.",
   moveTitle:"Move {n}",newDate:"New date",newTime:"New time",moveReason:"Reason for moving",moveReasons:["Patient asked","Doctor not available","Hospital closed"],
   cancelTitle:"Cancel {n} at {t}",cancelReasons:["Patient asked","Doctor not available","Booked twice"],cancelAppt:"Cancel appointment",
@@ -66,7 +66,7 @@ const W={
   takenNow:"Cette heure est déjà prise",overlap:"Il chevauche un autre créneau",
   past:"Cette date est passée",taken:"Aucun créneau ouvert de ce service ne commence à cette heure",timesFailed:"Les heures libres n’ont pas pu être lues.",noTimes:"Aucune heure libre ce jour-là. Choisissez un autre jour.",timesLoading:"Lecture des heures libres…",timesFirst:"Choisissez d’abord le service et la date.",retry:"Réessayer",
   mergeRefused:"La demande du {d} de fusion avec {n} a été refusée : {r}.",endBefore:"La date de fin est avant la date de début",endAfter:"La fin doit être après le début",
-  patient:"Patient",proof:"Identité contrôlée avec",proofs:["Pièce d’identité","Carte de l’hôpital","Tuteur","Patient connu, date de naissance demandée"],proofDob:"Date de naissance dite par le patient",proofOff:"Le dossier n’a pas de nom et de date de naissance à demander",docType:"Type de document",proofRef:"Référence du document ou de la note (8 à 200 caractères, sans numéro de pièce)",numType:"Type de numéro",numValue:"Numéro sur la carte",relation:"Lien avec le patient",relations:["Mère","Père","Tuteur légal","Proche"],
+  patient:"Patient",proof:"Identité contrôlée avec",proofs:["Pièce d’identité","Carte de l’hôpital","Tuteur","Patient connu, date de naissance demandée"],proofDob:"Date de naissance dite par le patient",proofOff:"Le dossier n’a pas de nom et de date de naissance à demander",docType:"Type de document",numType:"Type de numéro",numValue:"Numéro sur la carte",relation:"Lien avec le patient",relations:["Mère","Père","Tuteur légal","Proche"],
   service:"Service",date:"Date",time:"Heure",reason:"Motif",book:"Réserver",newAppt:"Nouveau rendez-vous",checkFirst:"Vérifiez qui est le patient avant de réserver.",
   moveTitle:"Déplacer {n}",newDate:"Nouvelle date",newTime:"Nouvelle heure",moveReason:"Motif du déplacement",moveReasons:["Demande du patient","Médecin indisponible","Hôpital fermé"],
   cancelTitle:"Annuler {n} à {t}",cancelReasons:["Demande du patient","Médecin indisponible","Réservé deux fois"],cancelAppt:"Annuler le rendez-vous",
@@ -171,8 +171,10 @@ function useCommand(t:WT){
  *  service's own checks; the fields a check needs appear under it when it is chosen (the service refuses the proof without them). */
 const PROOF_KINDS=["DOCUMENT","MRN","GUARDIAN","DEMOGRAPHICS"] as const;
 const RELATION_CODES=["MOTHER","FATHER","LEGAL_GUARDIAN","NEXT_OF_KIN"];
-export type ProofInput={proof:string;dob:string;code:string;value:string;ref:string;relation:string;document:string};
-export const NO_PROOF:ProofInput={proof:"",dob:"",code:"",value:"",ref:"",relation:"",document:""};
+export type ProofInput={proof:string;dob:string;code:string;value:string;relation:string;document:string};
+export const NO_PROOF:ProofInput={proof:"",dob:"",code:"",value:"",relation:"",document:""};
+/** The reference of the check is made from the choice (PASSPORT:SEEN-AT-DESK). It was asked as a note, but the service takes no spaces or accents, so what a person wrote was refused. */
+export const seenRef=(v:ProofInput)=>v.document||v.relation?(v.document||v.relation)+":SEEN-AT-DESK":"";
 /** Asks the registry for a proof of identity for booking or the waiting list. Gives words for the desk when the proof cannot be made. */
 async function proofFor(patientId:string,purpose:"BOOK"|"WAITLIST",input:ProofInput,t:WT):Promise<{ok:true;proofId:string}|{ok:false;message:string}>{
  const kind=PROOF_KINDS[Number(input.proof)];
@@ -182,8 +184,8 @@ async function proofFor(patientId:string,purpose:"BOOK"|"WAITLIST",input:ProofIn
   if(!d.ok||!d.data.legalName)return {ok:false,message:t.noProof+(d.ok?t.proofOff:t.unknown)};
   name=d.data.legalName;
  }
- const body=proofBody(purpose,kind,{name,dob:input.dob,code:input.code,value:input.value,ref:input.ref.trim(),relation:input.relation,document:input.document});
- if(!body)return {ok:false,message:t.need+(kind==="DEMOGRAPHICS"?t.proofDob:kind==="MRN"?t.numType+", "+t.numValue:t.proofRef+", "+(kind==="DOCUMENT"?t.docType:t.relation))};
+ const body=proofBody(purpose,kind,{name,dob:input.dob,code:input.code,value:input.value,ref:seenRef(input),relation:input.relation,document:input.document});
+ if(!body)return {ok:false,message:t.need+(kind==="DEMOGRAPHICS"?t.proofDob:kind==="MRN"?t.numType+", "+t.numValue:(kind==="DOCUMENT"?t.docType:t.relation))};
  const intent=requestIntent("POST","registry/identity-proof/"+patientId,body),commandId=clientIntents.id(intent);
  const p=await bff<{token:string}>("registry","POST","identity-proof/"+patientId,{body:{...body,commandId},idempotencyKey:commandId});
  clientIntents.settle(intent,p.status);
@@ -207,7 +209,6 @@ function ProofFields({t,lang,value,onChange}:{t:WT;lang:Lang;value:ProofInput;on
   {kind==="DOCUMENT"&&<Sel t={t} label={t.docType} value={value.document} onChange={set("document")} options={documentTypes(rules?.documentTypes??"").map(d=>[d.code,d[lang]] as [string,string])}/>}
   {kind==="MRN"&&<><Sel t={t} label={t.numType} value={value.code} onChange={set("code")} options={activeCodes(codes,"IDENTIFIER").map(c=>[c.code,lang==="fr"?c.labelFr:c.labelEn] as [string,string])}/><Text label={t.numValue} value={value.value} onChange={set("value")}/></>}
   {kind==="GUARDIAN"&&<Sel t={t} label={t.relation} value={value.relation} onChange={set("relation")} options={t.relations.map((x,k)=>[RELATION_CODES[k],x] as [string,string])}/>}
-  {(kind==="DOCUMENT"||kind==="GUARDIAN")&&<Text label={t.proofRef} value={value.ref} onChange={set("ref")}/>}
  </>;
 }
 /** The drawn Service list: the active services (clinics and imaging) by name in the page language, the code while a service has no name.

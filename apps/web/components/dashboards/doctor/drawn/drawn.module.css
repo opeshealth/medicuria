@@ -222,6 +222,9 @@ form.card{padding:20px}
 
 /* #veil and #box (side()): the drawer from the right, 720px (side's default), white, 24px 28px; backdrop rgba(10,25,45,.45). */
 .box{position:fixed;inset:0 0 0 auto;margin:0;height:100%;max-height:none;width:720px;max-width:100%;border:0;background:var(--surface);padding:24px 28px;overflow:auto;color:var(--text);font-size:16px}
+/* The general rule for dialogs (html body dialog:modal) is stronger than .box: it cut the drawer to a part of the height and to 560px. On a phone it already fills the screen. */
+@media(min-width:601px) and (min-height:481px){html body dialog.box:modal{width:720px;max-width:100%;height:100%;max-height:none;border:0;border-radius:0;padding:24px 28px}
+html body dialog.box[data-w="860"]:modal{width:860px}html body dialog.box[data-w="900"]:modal{width:900px}html body dialog.box[data-w="560"]:modal{width:560px}}
 .box::backdrop{background:rgba(10,25,45,.45)}
 .box[data-w="860"]{width:860px}.box[data-w="900"]{width:900px}.box[data-w="560"]{width:560px}
 .box *{margin:0;padding:0;box-sizing:border-box}

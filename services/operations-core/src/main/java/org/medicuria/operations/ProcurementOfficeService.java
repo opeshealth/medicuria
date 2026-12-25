@@ -246,7 +246,11 @@ public final class ProcurementOfficeService {
   return q(a, page.sql("invoiceRef,purchaseRef,supplierTitle", "SELECT v.invoice_ref AS \"invoiceRef\",v.item_id::text AS \"itemId\",i.fields->>'title' AS title,"
     + "o.purchase_ref AS \"purchaseRef\",o.supplier_ref AS \"supplierRef\",s.fields->>'title' AS \"supplierTitle\","
     + "v.amount_minor AS \"amountMinor\",v.currency,v.recorded_at::text AS \"recordedAt\","
-    + "o.amount_minor AS \"orderedMinor\",m.accepted_minor AS \"acceptedMinor\",m.invoice_minor AS \"invoiceMinor\","
+    // Received value: from the match when there is one, else from the goods accepted so far at the order price; empty while nothing arrived.
+    + "o.amount_minor AS \"orderedMinor\",COALESCE(m.accepted_minor,(SELECT sum(rl.quantity_accepted::numeric*l.unit_price_minor)::bigint"
+    + " FROM medicuria_operations.procurement_receipt_lines rl JOIN medicuria_operations.procurement_lines l"
+    + " ON l.cell_id=rl.cell_id AND l.facility_id=rl.facility_id AND l.item_id=rl.item_id AND l.line_no=rl.line_no"
+    + " WHERE rl.cell_id=v.cell_id AND rl.facility_id=v.facility_id AND rl.item_id=v.item_id)) AS \"acceptedMinor\",m.invoice_minor AS \"invoiceMinor\","
     + "CASE WHEN m.match_id IS NOT NULL OR EXISTS(SELECT 1 FROM medicuria_operations.procurement_office_forms f WHERE f.cell_id=v.cell_id AND f.facility_id=v.facility_id"
     + " AND f.subject_id=v.item_id AND f.form_kind='INVOICE_MATCH' AND f.fields->>'outcome'='MATCHED') THEN 'MATCHED'"
     + " WHEN EXISTS(SELECT 1 FROM medicuria_operations.procurement_office_forms f WHERE f.cell_id=v.cell_id AND f.facility_id=v.facility_id"

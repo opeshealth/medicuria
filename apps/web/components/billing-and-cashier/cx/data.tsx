@@ -140,7 +140,9 @@ export function useTenders(){
  const opt=useOptionLabel();
  const active=useMemo(()=>listOf(t.data).filter(x=>str(x.status)==="ACTIVE"),[t.data]);
  const name=useCallback((code:unknown)=>opt(str(code)),[opt]);
- return {active,name,failure:t.failure};
+ /** False while the list is being read: a money form opened before then would have no way to pay in it. */
+ const known=t.data!==undefined||!!t.failure;
+ return {active,name,known,failure:t.failure};
 }
 /** The accounts money can be moved between, as the service accepts them: assets of class 5, or the account of a way of paying. */
 export function moneyAccounts(accounts:Row[],tenders:Row[]):Row[]{

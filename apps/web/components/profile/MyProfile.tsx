@@ -1,6 +1,6 @@
 "use client";
 import {DateInput} from "../ui/DateInput";
-import {Activity,BadgeCheck,IdCard,KeyRound,LayoutGrid,PenLine,Plus,Save,Send,Settings,ShieldCheck,Trash2} from "lucide-react";
+import {BadgeCheck,IdCard,KeyRound,LayoutGrid,PenLine,Plus,Save,Send,Trash2} from "lucide-react";
 import nextDynamic from "next/dynamic";
 import {useCallback,useEffect,useState} from "react";
 import type {FormEvent,ReactNode} from "react";
@@ -12,8 +12,10 @@ import type {Result} from "../../lib/hr/client";
 import {hireDateText} from "../../lib/hr/hire-date";
 import {facilityToday} from "../../lib/facility-profile";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
-import {COPY,CredentialBadge,day,errorText,expired,Facts,KIND_LABEL,label,LoadFailure,NotYet,StatusBadge} from "./profile-ui";
+import {COPY,CredentialBadge,day,errorText,expired,Facts,KIND_LABEL,label,LoadFailure,StatusBadge} from "./profile-ui";
 import type {Contacts,Credential,Employment,Lang} from "./profile-ui";
+import {OwnActivity,OwnNotices,OwnRights,OwnSignature,OwnSignIns,useOwnParts} from "./MyAccountParts";
+import {useMayRead} from "../../lib/app-shell/viewer-access";
 import {MyLeaveRecord} from "./MyLeaveRecord";
 import {MyPay} from "./MyPay";
 import type {Pay} from "./MyPay";
@@ -50,21 +52,11 @@ const more={
  en:{tabs:"Parts of my profile",record:"Staff record",licenceActive:"Licence active",personal:"Personal particulars",appointment:"Appointment",
   surname:"Surname",otherNames:"Other names",telephone:"Telephone",homeAddress:"Home address",onFile:"On file",notRecorded:"Not recorded",
   room:"Consultation points",licenceSummary:"Licence and qualifications",editContacts:"My contact details",
-  privilegesTitle:"What you are allowed to do",privilegesMissing:"The list of what your jobs allow you to do (prescribe, sign notes, order tests, admit and discharge…) is not available here yet. Your hospital administrator sets it.",
-  signatureTitle:"Signature",stampTitle:"Professional stamp",signatureMissing:"Storing your signature image for printed documents is not available yet.",
-  stampMissing:"Storing your professional stamp image is not available yet.",
-  activityTitle:"My recent activity",activityMissing:"A list of your own recent actions is not available here yet.",
-  prefsMore:"Start page and result notifications",prefsMissing:"Choosing your start page and whether you are told of all results or critical results only is not available yet: these choices need to be kept with your account, not only in this browser.",
-  securityTitle:"Security",signinMethod:"Sign-in",signinValue:"Staff ID and PIN",sessionsMissing:"Your last sign-in time and the devices signed in with your account are not available here yet."},
+  securityTitle:"Security",signinMethod:"Sign-in",signinValue:"Staff ID and PIN"},
  fr:{tabs:"Parties de mon profil",record:"Dossier du personnel",licenceActive:"Autorisation valide",personal:"État civil",appointment:"Affectation",
   surname:"Nom",otherNames:"Prénoms",telephone:"Téléphone",homeAddress:"Adresse du domicile",onFile:"Enregistré",notRecorded:"Non renseigné",
   room:"Lieux de consultation",licenceSummary:"Autorisation et diplômes",editContacts:"Mes coordonnées",
-  privilegesTitle:"Ce que vous êtes autorisé à faire",privilegesMissing:"La liste de ce que vos emplois vous permettent (prescrire, signer des notes, demander des examens, admettre et faire sortir…) n’est pas encore disponible ici. L’administrateur de l’hôpital la définit.",
-  signatureTitle:"Signature",stampTitle:"Cachet professionnel",signatureMissing:"L’enregistrement de l’image de votre signature pour les documents imprimés n’est pas encore disponible.",
-  stampMissing:"L’enregistrement de l’image de votre cachet professionnel n’est pas encore disponible.",
-  activityTitle:"Mon activité récente",activityMissing:"La liste de vos propres actions récentes n’est pas encore disponible ici.",
-  prefsMore:"Page d’accueil et notifications de résultats",prefsMissing:"Le choix de votre page d’accueil et des résultats signalés (tous ou critiques seulement) n’est pas encore disponible : ces choix doivent être conservés avec votre compte, pas seulement dans ce navigateur.",
-  securityTitle:"Sécurité",signinMethod:"Connexion",signinValue:"Matricule et code PIN",sessionsMissing:"L’heure de votre dernière connexion et les appareils connectés avec votre compte ne sont pas encore disponibles ici."}};
+  securityTitle:"Sécurité",signinMethod:"Connexion",signinValue:"Matricule et code PIN"}};
 
 export function MyProfile(){
  const [lang]=useShellLanguage();
@@ -81,7 +73,10 @@ export function MyProfile(){
  },[tick]);
  const done=(message:string)=>()=>{setNotice(message);reload();};
  const data=state?.ok?state.data:null;
- const tabs:TabItem<Tab>[]=TAB_ORDER.map(key=>({key,label:TABS[lang][key]}));
+ // A part with nothing behind it for this job has no tab, so nobody meets a dead page.
+ const own=useOwnParts(!!data?.linked),signs=useMayRead("documentSign"),inbox=useMayRead("inbox");
+ const hidden=(key:Tab)=>key==="privileges"&&!own.showRights||key==="activity"&&!own.showActivity||key==="signature"&&!signs;
+ const tabs:TabItem<Tab>[]=TAB_ORDER.filter(key=>!hidden(key)).map(key=>({key,label:TABS[lang][key]}));
  const panel=(key:Tab,children:ReactNode)=><TabPanel idPrefix="my-profile" tabKey={key} active={tab===key}>{children}</TabPanel>;
  return <div className={styles.page}>
   <header className={styles.noPrint}><h1>{p.title}</h1><p>{p.intro}</p></header>
@@ -98,17 +93,14 @@ export function MyProfile(){
    {panel("leave",<MyLeaveRecord lang={lang}/>)}
    {panel("pay",<MyPay lang={lang} pay={data.pay}/>)}
    {panel("licence",<Credentials lang={lang} items={data.credentials??[]} onDone={done}/>)}
-   {panel("privileges",<Panel title={more[lang].privilegesTitle} icon={ShieldCheck}><NotYet lang={lang} what={more[lang].privilegesMissing}/></Panel>)}
-   {panel("signature",<div className={styles.grid}>
-    <Panel title={more[lang].signatureTitle} icon={PenLine}><NotYet lang={lang} what={more[lang].signatureMissing}/></Panel>
-    <Panel title={more[lang].stampTitle} icon={BadgeCheck}><NotYet lang={lang} what={more[lang].stampMissing}/></Panel></div>)}
-   {panel("activity",<Panel title={more[lang].activityTitle} icon={Activity}><NotYet lang={lang} what={more[lang].activityMissing}/></Panel>)}
-   {panel("preferences",<><StaffPreferences/>
-    <Panel title={more[lang].prefsMore} icon={Settings}><NotYet lang={lang} what={more[lang].prefsMissing}/></Panel></>)}
+   {panel("privileges",<OwnRights lang={lang} own={own}/>)}
+   {signs&&panel("signature",<OwnSignature lang={lang} employment={data.employment} credentials={data.credentials??[]}/>)}
+   {panel("activity",<OwnActivity lang={lang} own={own}/>)}
+   {panel("preferences",<><StaffPreferences/>{inbox&&<OwnNotices lang={lang}/>}</>)}
    {panel("security",<Panel title={more[lang].securityTitle} icon={KeyRound} description={t.signinNote}>
     <Facts rows={[[more[lang].signinMethod,more[lang].signinValue]]}/>
     {data.employment.staffId&&<p><a className="button-secondary" href="/staff-signin/change-pin"><KeyRound aria-hidden="true"/>{t.changePin}</a> <a className="button-secondary" href="/workforce/my-profile?view=workspace"><LayoutGrid aria-hidden="true"/>{t.changeWorkspace}</a></p>}
-    <NotYet lang={lang} what={more[lang].sessionsMissing}/>
+    <OwnSignIns lang={lang} active={tab==="security"}/>
    </Panel>)}
   </>}
   <div className={styles.noPrint}><ProfileReviews lang={lang}/></div>

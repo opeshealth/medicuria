@@ -33,7 +33,7 @@ export function DepartmentRoleDialog({person,candidate,departmentId,onClose,onSa
  const [saved,setSaved]=useState<Saved|null>(null);
  const [failure,setFailure]=useState<Failure|null>(null);const [busy,setBusy]=useState(false);
  const [done,setDone]=useState<OutcomeLine[]|null>(null);
- const personKey=useMemo(()=>stableKey(newKey),[]);const roleKey=useMemo(()=>stableKey(newKey),[]);
+ const personKey=useMemo(()=>stableKey(newKey),[]);const roleKey=useMemo(()=>stableKey(newKey),[]);const startKey=useMemo(()=>stableKey(newKey),[]);
  const starting=person?person.status==="ONBOARDING":true;
  // HR creates the record with its department and position; the position is asked again only when an existing person moves.
  const positionNeeded=person?choice.departmentId!==person.departmentId:true;
@@ -46,9 +46,18 @@ export function DepartmentRoleDialog({person,candidate,departmentId,onClose,onSa
  useEffect(()=>{const d=ref.current;if(d&&!d.open)d.showModal();d?.querySelector<HTMLElement>("input,select")?.focus();},[]);
  const missing=person||saved?null:!who.given.trim()?t("Fill in: Given name","À remplir : Prénom"):!who.family.trim()?t("Fill in: Family name","À remplir : Nom"):!who.hire?t("Fill in: Hired on","À remplir : Embauché le"):null;
  const problem=lists.phase==="failed"?t("The list of departments could not be read, so nothing can be saved.","La liste des services n’a pas pu être lue ; rien ne peut être enregistré."):missing??choiceProblem(choice,{holder,positionNeeded,starting},t);
+ /** A new person can start only when somebody else in Human Resources has approved it. The request goes out by itself with the record:
+  *  otherwise the person stayed in "Onboarding" and nobody was told. A failure is said; the staff file offers the same request again. */
+ const askStart=async(file:Saved|Existing):Promise<OutcomeLine[]>=>{
+  if(person)return [];
+  const head=await call<{version:number}>("GET",`staff/${file.id}`);
+  const body={expectedVersion:head.ok?head.data.version:file.version,kind:"ACTIVATE",effectiveDate:who.hire,reason:t("Start of work","Prise de service"),toDepartmentId:null,toPositionId:null};
+  const r=await call("POST",`staff/${file.id}/changes`,{key:startKey(body),body});
+  return r.ok||r.code==="duplicate_record"?[]:[{tone:"warn",text:t("The start of work was not sent for approval. Open the staff file and press Start work.","La prise de service n’a pas été envoyée pour approbation. Ouvrez le dossier et appuyez sur Prise de service.")}];
+ };
  /** A new person with every part saved: the form closes and the page says so, like every other form. A part that waits for somebody stays on screen. */
  const finish=(file:Saved|Existing,lines:OutcomeLine[])=>{
-  if(!person&&lines.every(l=>l.tone==="ok")){say(t("Staff record saved: ","Fiche enregistrée : ")+file.name+" · "+file.number+". "+t("The person starts as Onboarding; a second person activates the record.","La personne commence en intégration ; une seconde personne active la fiche."));onClose();return;}
+  if(!person&&lines.every(l=>l.tone==="ok")){say(t("Staff record saved: ","Fiche enregistrée : ")+file.name+" · "+file.number+". "+t("The person starts as Onboarding; the start of work waits for a second person in Human Resources.","La personne commence en intégration ; la prise de service attend une seconde personne des Ressources humaines."));onClose();return;}
   setDone(lines);
  };
  async function submit(e:React.FormEvent){
@@ -61,14 +70,14 @@ export function DepartmentRoleDialog({person,candidate,departmentId,onClose,onSa
    if(!r.ok){setBusy(false);setFailure(r);return;}
    target={id:r.data.id,version:r.data.version,number:r.data.staffNumber,name:`${who.given.trim()} ${who.family.trim()}`};
    setSaved(target);onSaved();
-   if(choice.role==="MEMBER"){setBusy(false);finish(target,[{tone:"ok",text:t("The department is saved.","Le service est enregistré.")}]);return;}
+   if(choice.role==="MEMBER"){const start=await askStart(target);setBusy(false);onSaved();finish(target,[{tone:"ok",text:t("The department is saved.","Le service est enregistré.")},...start]);return;}
   }
   // The version guards a record somebody has open; after this dialog has just made the record there is nobody else to guard against.
   const version=person?.version??null;
   const r=await sendDepartmentRole(target.id,choice,roleKey(departmentRoleBody(choice,version)),version);
-  setBusy(false);
-  if(!r.ok){setFailure(r);if(r.kind==="conflict")lists.reload();return;}
-  onSaved();finish(target,outcomeLines(r.data,t));
+  if(!r.ok){setBusy(false);setFailure(r);if(r.kind==="conflict")lists.reload();return;}
+  const start=await askStart(target);setBusy(false);
+  onSaved();finish(target,[...outcomeLines(r.data,t),...start]);
  }
  const title=person?t("Department and role","Service et rôle"):t("Add staff member","Ajouter un employé");
  const known=person??saved;
@@ -76,7 +85,7 @@ export function DepartmentRoleDialog({person,candidate,departmentId,onClose,onSa
   <form className="cx-form" onSubmit={e=>void submit(e)} noValidate>
    <div className="ch"><h2 id="hrp-dept-title">{title}</h2><Btn label={t("Close","Fermer")} icon={X} onClick={onClose}/></div>
    {person&&<p className="fnote">{person.name} · {person.number}</p>}
-   {saved&&<DwNote tone="ok">{t("The staff record is saved: ","La fiche de l’employé est enregistrée : ")}<b>{saved.name}</b> · {saved.number}. {t("The person starts as Onboarding; a second person activates the record.","La personne commence en intégration ; une seconde personne active la fiche.")}</DwNote>}
+   {saved&&<DwNote tone="ok">{t("The staff record is saved: ","La fiche de l’employé est enregistrée : ")}<b>{saved.name}</b> · {saved.number}. {t("The person starts as Onboarding; the start of work waits for a second person in Human Resources.","La personne commence en intégration ; la prise de service attend une seconde personne des Ressources humaines.")}</DwNote>}
    {!known&&<>
     <label><span>{t("Given name","Prénom")} *</span><input value={who.given} maxLength={200} required onChange={e=>setWho({...who,given:e.target.value})}/></label>
     <label><span>{t("Family name","Nom")} *</span><input value={who.family} maxLength={200} required onChange={e=>setWho({...who,family:e.target.value})}/></label></>}

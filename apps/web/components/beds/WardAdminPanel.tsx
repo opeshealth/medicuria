@@ -62,7 +62,7 @@ const dict={
   noGrants:"No access given by name for this ward yet.",
   permanent:"Permanent (home ward)",
   revoke:"Revoke",
-  readOnlyNotice:"You can look only. The ward manager or the nursing supervisor adds wards and beds and gives access.",
+  readOnlyNotice:"You can look only. The IT administrator adds wards and beds and gives access.",
   colStaff:"Staff member",
   colPrivilege:"Access",
   colExpiry:"Validity",
@@ -112,7 +112,7 @@ const dict={
   noGrants:"Aucun accès nominatif pour ce service.",
   permanent:"Permanent (service d'affectation)",
   revoke:"Révoquer",
-  readOnlyNotice:"Lecture seule. Le responsable du service ou le cadre infirmier ajoute les services et les lits et donne les accès.",
+  readOnlyNotice:"Lecture seule. L’administrateur informatique ajoute les services et les lits et donne les accès.",
   colStaff:"Personnel",
   colPrivilege:"Droit",
   colExpiry:"Validité",
@@ -142,7 +142,7 @@ export function newWardBody(v:{code:string;name:string;wardNumber:string;floor:s
 
 const failure=(status:number):Phase=>status===401?"signin":status===403||status===404?"denied":status===409?"conflict":status===400||status===422?"invalid":"unavailable";
 
-export function WardAdminPanel({lang,ward,onChanged,onManage}:{lang:Locale;ward:string;onChanged:()=>Promise<void>;/** Told whether this person may change the ward, so a page can offer its shortcut. */onManage?:(may:boolean)=>void}){
+export function WardAdminPanel({lang,ward,wardName:chosenName,onCreated,onChanged,onManage}:{lang:Locale;ward:string;/** Name of the chosen ward, shown where a bed is added to it. */wardName?:string;/** Opens the ward that was just made. */onCreated?:(wardId:string)=>Promise<void>;onChanged:()=>Promise<void>;/** Told whether this person may change the ward, so a page can offer its shortcut. */onManage?:(may:boolean)=>void}){
  const t=dict[lang];
  const [code,setCode]=useState("");
  const [staff,setStaff]=useState(""),[privilege,setPrivilege]=useState<typeof PRIVILEGES[number]>(PRIVILEGES[0]);
@@ -204,6 +204,8 @@ export function WardAdminPanel({lang,ward,onChanged,onManage}:{lang:Locale;ward:
   clientIntents.settle(intent,r.status);
   if(!r.ok){setPhase(await refused(r.status,r.error));return;}
   setWardCode("");setWardName("");setWardNumber("");setWardFloor("");setWardWing("");setPhase("done");await onChanged();
+  // The new ward becomes the chosen one: the beds added next belong to it, not to the ward that was open before.
+  if(typeof r.data?.wardId==="string")await onCreated?.(r.data.wardId);
  };
 
  const create=async()=>{
@@ -294,7 +296,7 @@ export function WardAdminPanel({lang,ward,onChanged,onManage}:{lang:Locale;ward:
    </form>
 
    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void create();}}>
-    <FormSection legend={t.bedSection} columns={2}>
+    <FormSection legend={t.bedSection+(chosenName?": "+chosenName:"")} columns={2}>
      <Field label={t.code} lang={lang} required hint={t.codeHint}><input id="wa-code" value={code} maxLength={32} spellCheck={false} autoComplete="off" onChange={e=>setCode(e.target.value.toUpperCase())} placeholder={t.phCode}/></Field>
     </FormSection>
     <div className="cx-row"><button className="button" type="submit" disabled={busy||Boolean(createWhy)} aria-describedby={createWhy?"wa-create-why":undefined}><Plus aria-hidden="true"/>{t.create}</button></div>

@@ -6,6 +6,8 @@
 import {stateLabel} from "../../../lib/clinical/server-message";
 import {withMedicineTotals} from "../../../lib/pharmacy/medicine-totals";
 import {rowName} from "../../../lib/pharmacy/patient-name.mjs";
+import {quantityWords} from "../../../lib/pharmacy/quantity-words.mjs";
+import {showDay} from "../../record-detail/medicine-links.mjs";
 export type Row=Record<string,unknown>;
 export const s=(v:unknown)=>v==null?"":String(v);
 /** The drawn part-supply reasons (dispense drawer), in both languages for the bilingual printout; a hospital's own code is shown as recorded. */
@@ -65,6 +67,10 @@ export function bilingual(code:unknown):string{
 const num=(v:unknown)=>{const n=Number(s(v)||"0");return Number.isFinite(n)?n:0;};
 /** A quantity without the zeros the database keeps after the point. */
 const plain=(v:unknown)=>{const t=s(v);return /^-?\d+\.\d+$/.test(t)?t.replace(/\.?0+$/,""):t;};
+/** A quantity with its unit in both languages, as the rest of the paper: "13 unités · units", never "13.0000 UNIT". */
+const amount=(q:unknown,unit:unknown)=>{const fr=quantityWords(q,unit,"fr"),en=quantityWords(q,unit,"en").replace(/^\S+ ?/,"");return !fr||!en||fr.endsWith(" "+en)?fr:fr+" · "+en;};
+/** A date and a place as they are read: 28/02/2027 and Main shelves, never the stored text. */
+const day=(v:unknown)=>s(v)?showDay(s(v)):"—",place=(v:unknown)=>bilingual(v);
 const dayMs=(d:string)=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(d);return m?Date.UTC(+m[1],+m[2]-1,+m[3]):NaN;};
 export const daysUntil=(expiry:unknown,today:string):number|null=>{const a=dayMs(s(expiry)),b=dayMs(today);return Number.isNaN(a)||Number.isNaN(b)?null:Math.round((a-b)/86400000);};
 const handed=(d:DocData)=>(d.dispenses??[]).filter(x=>["HANDED_OVER","RECONCILED"].includes(s(x.status)));
@@ -100,13 +106,13 @@ export function docTable(id:DocId,d:DocData):DocTable{
    const x=d.dispense??handed(d)[0]??null;
    const hand=(x?.handover as Row[]|undefined)?.[0];
    const when=s(x?.handedOverAt)||s(hand?.occurredAt),given=["HANDED_OVER","RECONCILED"].includes(s(x?.status));
-   return {lead:x&&s(x.patientRef)?d.person(x.patientRef):undefined,banner:x&&!given?"NON REMIS · NOT YET HANDED OVER":undefined,head:["Médicament · Medicine","Qté · Qty","Lot · Batch","Exp. · Expiry"],rows:x?[[d.med(x.productCode),s(x.quantity)+" "+s(x.unit),s(x.batchNo)||"—",s(x.expiryDate)||"—"]]:[],second:x&&d.how!==undefined?{head:["Comment prendre · How to take"],rows:d.how?[[d.how.fr],[d.how.en]]:[["Consignes non lues, demandez au pharmacien · Instructions not read, ask the pharmacist"]]}:undefined,note:x?(given?`Délivré · Dispensed ${at(d,when)} par · by ${by(d,x.handedOverBy??hand?.handedOverBy??hand?.actorId)}`:`Préparé · Prepared par · by ${by(d,x.preparedBy)}`)+` · Réf. ${short(x.dispenseId)}`:"Aucune dispensation remise · No handed-over dispense"};}
+   return {lead:x&&s(x.patientRef)?d.person(x.patientRef):undefined,banner:x&&!given?"NON REMIS · NOT YET HANDED OVER":undefined,head:["Médicament · Medicine","Qté · Qty","Lot · Batch","Exp. · Expiry"],rows:x?[[d.med(x.productCode),amount(x.quantity,x.unit),s(x.batchNo)||"—",day(x.expiryDate)]]:[],second:x&&d.how!==undefined?{head:["Comment prendre · How to take"],rows:d.how?[[d.how.fr],[d.how.en]]:[["Consignes non lues, demandez au pharmacien · Instructions not read, ask the pharmacist"]]}:undefined,note:x?(given?`Délivré · Dispensed ${at(d,when)} par · by ${by(d,x.handedOverBy??hand?.handedOverBy??hand?.actorId)}`:`Préparé · Prepared par · by ${by(d,x.preparedBy)}`)+` · Réf. ${short(x.dispenseId)}`:"Aucune dispensation remise · No handed-over dispense"};}
   case "restock":{
    const stock=withMedicineTotals(d.stock??[],d.today);
    const hasLevel=stock.some(r=>s(r.reorderLevel)!==""&&Number.isFinite(Number(s(r.reorderLevel))));
    const rows=stock.filter(r=>{const days=daysUntil(r.expiryDate,d.today);const expired=days!==null&&days<0;return expired||!hasLevel||r.medicineAvailable<=num(r.reorderLevel);});
    return {head:["Produit · Product","Lot · Batch","Lieu · Location","Dispo. · Available","Réservé · Reserved","Exp.","Seuil · Level","État · State"],
-    rows:rows.map(r=>[d.med(r.productCode),s(r.batchNo),s(r.locationCode)||"—",s(r.available),s(r.reserved),s(r.expiryDate)||"—",s(r.reorderLevel)||"—",batchState(r,d.today)]),
+    rows:rows.map(r=>[d.med(r.productCode),s(r.batchNo),place(r.locationCode),plain(r.available),plain(r.reserved),day(r.expiryDate),plain(r.reorderLevel)||"—",batchState(r,d.today)]),
     note:hasLevel?undefined:"Aucun seuil de réapprovisionnement défini · No reorder level is set. The list shows the stock read."};}
   case "daily":{
    const fromSummary=(d.summary?.handedRows as Row[]|undefined);
@@ -115,14 +121,14 @@ export function docTable(id:DocId,d:DocData):DocTable{
    const patients=new Set(rows.map(x=>s(x.patientRef)).filter(Boolean)).size,more=fromSummary&&rows.length>=500?"+":"";
    const units=(d.summary?.byProduct as Row[]|undefined)??[...rows.reduce((m,x)=>{const k=s(x.productCode)+"|"+s(x.unit),y=m.get(k);m.set(k,{productCode:x.productCode,unit:x.unit,units:num(y?.units)+num(x.quantity)});return m;},new Map<string,Row>()).values()];
    return {lead:`Médicaments remis · Medicines handed over: ${s(d.summary?.handedEvents??rows.length)} · Patients: ${patients}${more} · Ordonnances · Prescriptions: ${s(d.summary?.handedPrescriptions??"—")}`,
-    head:["Médicament · Medicine","Unités · Units"],rows:units.map(x=>[d.med(x.productCode),s(x.units)+" "+s(x.unit)]),
+    head:["Médicament · Medicine","Unités · Units"],rows:units.map(x=>[d.med(x.productCode),amount(x.units,x.unit)]),
     second:{head:["Heure · Time","Patient","Médicament · Medicine","Qté · Qty","Par · By"],
-     rows:rows.map(x=>[at(d,x.occurredAt||x.handedOverAt,"time"),d.person(x.patientRef),d.med(x.productCode),s(x.quantity)+" "+s(x.unit),by(d,x.handedOverBy)])}};}
+     rows:rows.map(x=>[at(d,x.occurredAt||x.handedOverAt,"time"),d.person(x.patientRef),d.med(x.productCode),amount(x.quantity,x.unit),by(d,x.handedOverBy)])}};}
   case "partial":{
    const rows=(d.summary?.partials as Row[]|undefined)??[];
    // Last column as drawn: the reason recorded with the part supply (reports/summary partials.partialReasonCode); none recorded says so.
    return {head:["Patient","Médicament · Medicine","Remis / demandé · Given / ordered","Motif · Reason"],
-    rows:rows.map(r=>[rowName(r,d.person,"both"),d.med(r.productCode),`${s(r.given)} / ${s(r.ordered)} ${s(r.unit)}`,partialReason(r.partialReasonCode)])};}
+    rows:rows.map(r=>[rowName(r,d.person,"both"),d.med(r.productCode),`${plain(r.given)} / ${amount(r.ordered,r.unit)}`,partialReason(r.partialReasonCode)])};}
   case "slip":{
    const items=d.rx?.items??[];
    return {lead:d.rx?.patientLine||undefined,head:["Médicament · Medicine","Comment · How"],rows:items.map(i=>[i.medicine,i.how||[i.dose,i.route,i.frequency,i.duration].filter(Boolean).join(" · ")||"—"]),
@@ -131,28 +137,28 @@ export function docTable(id:DocId,d:DocData):DocTable{
    if(d.register){
     // Each medicine opens with the balance carried over; each line then says what is left after it.
     const rows=(d.register.medicines as Row[]).flatMap(m=>{
-     const name=d.med(m.productCode)+" ("+s(m.unit)+")";
-     return [[name,s(d.register!.from),"Solde reporté · Balance brought forward","","","",plain(m.opening)],
+     const name=d.med(m.productCode)+" ("+amount(2,m.unit).replace(/^2 /,"")+")";
+     return [[name,day(d.register!.from),"Solde reporté · Balance brought forward","","","",plain(m.opening)],
       ...(m.lines as Row[]).map(x=>[name+" · "+s(x.batchNo),at(d,x.at),
        s(x.patientRef)?d.person(x.patientRef)+(s(x.recipientName)||s(x.recipientRef)?" → "+(s(x.recipientName)||s(x.recipientRef)):"")+(s(x.givenInErrorAt)?" · Remis par erreur · Given in error":""):bilingual(x.entryType)+(s(x.sourceRef)?" · "+s(x.sourceRef):""),
        (num(x.change)>0?"+ ":"− ")+plain(String(Math.abs(num(x.change)))),by(d,x.actorId),by(d,x.witnessId),plain(x.balance)])];});
-    return {lead:`Du · From ${s(d.register.from)} au · to ${s(d.register.to)}`,head:["Médicament, lot · Medicine, batch","Date","Patient ou mouvement · Patient or movement","Qté · Qty","Par · By","Témoin · Witness","Solde · Balance"],rows,
-     second:{head:["Médicament · Medicine","Solde final · Closing balance"],rows:(d.register.medicines as Row[]).map(m=>[d.med(m.productCode),plain(m.closing)+" "+s(m.unit)])}};
+    return {lead:`Du · From ${day(d.register.from)} au · to ${day(d.register.to)}`,head:["Médicament, lot · Medicine, batch","Date","Patient ou mouvement · Patient or movement","Qté · Qty","Par · By","Témoin · Witness","Solde · Balance"],rows,
+     second:{head:["Médicament · Medicine","Solde final · Closing balance"],rows:(d.register.medicines as Row[]).map(m=>[d.med(m.productCode),amount(m.closing,m.unit)])}};
    }
    const outs=(d.summary?.controlledOuts as Row[]|undefined)??[];
    const bals=(d.summary?.controlled as Row[]|undefined)??[];
    return {head:["Médicament · Medicine","Lot · Batch","Patient","Sortie · Out","Par · By","Témoin · Witness"],
-    rows:[...outs.map(x=>[d.med(x.productCode),s(x.batchNo),d.person(x.patientRef),s(x.quantity)+" "+s(x.unit),by(d,x.handedOverBy),by(d,x.witnessId)]),
+    rows:[...outs.map(x=>[d.med(x.productCode),s(x.batchNo),d.person(x.patientRef),amount(x.quantity,x.unit),by(d,x.handedOverBy),by(d,x.witnessId)]),
      // Stock movements of controlled medicines (receipts, returns, adjustments) with the second person who approved them.
-     ...((d.summary?.controlledMoves as Row[]|undefined)??[]).map(x=>[d.med(x.productCode),s(x.batchNo),bilingual(x.movementType)+" · "+(s(x.sourceRef)||bilingual(x.reasonCode)),(s(x.movementType)==="ADJUST_OUT"?"− ":"+ ")+s(x.quantity)+" "+s(x.unit),by(d,x.proposedBy),by(d,x.witnessId)])],
-    second:{head:["Médicament · Medicine","Solde actuel · Balance now"],rows:bals.map(b=>[d.med(b.productCode),`${s(b.available)} ${s(b.unit)}`])}};}
+     ...((d.summary?.controlledMoves as Row[]|undefined)??[]).map(x=>[d.med(x.productCode),s(x.batchNo),bilingual(x.movementType)+" · "+(s(x.sourceRef)||bilingual(x.reasonCode)),(s(x.movementType)==="ADJUST_OUT"?"− ":"+ ")+amount(x.quantity,x.unit),by(d,x.proposedBy),by(d,x.witnessId)])],
+    second:{head:["Médicament · Medicine","Solde actuel · Balance now"],rows:bals.map(b=>[d.med(b.productCode),amount(b.available,b.unit)])}};}
   case "moves":{
    return {head:["N°","Type","Médicament · Medicine","Qté · Qty","Motif · Reason","Par · By","État · State"],
-    rows:(d.moves??[]).map(m=>[short(m.movementId),bilingual(m.movementType),d.med(m.productCode),s(m.quantity),bilingual(m.reasonCode),s(m.proposedByName)||by(d,m.proposedBy),bilingual(m.status)])};}
+    rows:(d.moves??[]).map(m=>[short(m.movementId),bilingual(m.movementType),d.med(m.productCode),plain(m.quantity),bilingual(m.reasonCode),s(m.proposedByName)||by(d,m.proposedBy),bilingual(m.status)])};}
   case "expiry":{
    const rows=(d.stock??[]).filter(r=>num(r.onHand)>0).map(r=>({r,days:daysUntil(r.expiryDate,d.today)})).filter(x=>x.days!==null&&(x.days<=90||s(x.r.status)!=="ACTIVE")).sort((a,b)=>(a.days??0)-(b.days??0));
    return {head:["Médicament · Medicine","Lot · Batch","Exp.","Jours · Days","Qté · Qty","État · State"],
-    rows:rows.map(x=>[d.med(x.r.productCode),s(x.r.batchNo),s(x.r.expiryDate),x.days===null?"—":String(x.days),s(x.r.onHand)+" "+s(x.r.unit),batchState(x.r,d.today)]),
+    rows:rows.map(x=>[d.med(x.r.productCode),s(x.r.batchNo),day(x.r.expiryDate),x.days===null?"—":String(x.days),amount(x.r.onHand,x.r.unit),batchState(x.r,d.today)]),
     note:"Les prix ne sont pas enregistrés pour la pharmacie · Prices are not stored for the pharmacy."};}
   case "problems":{
    return {head:["N°","Type","Patient","Faits · What","État · State"],
@@ -164,25 +170,25 @@ export function docTable(id:DocId,d:DocData):DocTable{
     note:d.rx?`${d.rx.patientLine} · Prescripteur · Prescriber: ${d.rx.prescriber||"—"} · Allergies: ${d.rx.allergy||"non lues, à vérifier avec le patient · not read, check with the patient"}`:undefined};}
   case "drugsheet":{
    const code=s(d.drug?.name);
-   const rows=(d.stock??[]).filter(b=>d.med(b.productCode)===code||s(b.productCode)===code).map(b=>[s(b.batchNo),s(b.expiryDate)||"—",s(b.available)+" "+s(b.unit),batchState(b,d.today)]);
+   const rows=(d.stock??[]).filter(b=>d.med(b.productCode)===code||s(b.productCode)===code).map(b=>[s(b.batchNo),day(b.expiryDate),amount(b.available,b.unit),batchState(b,d.today)]);
    return {head:["Lot · Batch","Exp.","Disponible · Available","État · State"],rows,
     note:d.drug?`${d.drug.formulation} · ${d.drug.route} · ${d.drug.permittedUse} · ${d.drug.caution}`.replace(/ · $/,""):undefined};}
   case "countsheet":{
    const c=d.count;const lines=(c?.lines as Row[]|undefined)??[];
    return {head:["Médicament · Medicine","Lot · Batch","Lieu · Location","Exp.","Quantité comptée · Counted"],
-    rows:lines.map(l=>[d.med(l.productCode),s(l.batchNo),s(l.locationCode),s(l.expiryDate),""]),
+    rows:lines.map(l=>[d.med(l.productCode),s(l.batchNo),place(l.locationCode),day(l.expiryDate),""]),
     note:c?`${short(c.countId)} · ${s(c.scopeLabel)}`:undefined};}
   case "variance":{
    const c=d.count;const lines=(c?.lines as Row[]|undefined)??[];
    if(!c||s(c.status)==="COUNTING")return {head:["Médicament · Medicine","Lot · Batch","Attendu · Expected","Compté · Counted","Écart · Variance","Motif · Reason"],rows:[],note:"Comptage en cours · Count in progress: quantities hidden."};
    return {head:["Médicament · Medicine","Lot · Batch","Attendu · Expected","Compté · Counted","Écart · Variance","Motif · Reason"],
-    rows:lines.map(l=>[d.med(l.productCode),s(l.batchNo),s(l.expectedOnHand),s(l.countedOnHand),s(l.variance),s(l.reasonCode)?bilingual(l.reasonCode):"—"]),
+    rows:lines.map(l=>[d.med(l.productCode),s(l.batchNo),plain(l.expectedOnHand),plain(l.countedOnHand),plain(l.variance),s(l.reasonCode)?bilingual(l.reasonCode):"—"]),
     note:`${short(c.countId)} · ${s(c.scopeLabel)} · ${bilingual(c.status)}`};}
   // Everybody who received this batch, to be warned after a recall: the caller writes the time and the answer by hand.
   case "calllist":{
    const rows=(d.dispenses??[]).filter(r=>s(r.handedOverAt)&&!s(r.givenInErrorAt));
    return {head:["Patient","Qté · Qty","Remis le · Given on","Retiré par · Collected by","Appelé le · Called on","Réponse · Answer"],
-    rows:rows.map(r=>[d.person(r.patientRef),s(r.quantity)+" "+s(r.unit),d.clock?.(r.handedOverAt,"date")??s(r.handedOverAt).slice(0,10),[s(r.recipientName),s(r.recipientPhone)].filter(Boolean).join(" · ")||"—","",""]),
+    rows:rows.map(r=>[d.person(r.patientRef),amount(r.quantity,r.unit),d.clock?.(r.handedOverAt,"date")??s(r.handedOverAt).slice(0,10),[s(r.recipientName),s(r.recipientPhone)].filter(Boolean).join(" · ")||"—","",""]),
     lead:d.batch?`${d.med(d.batch.productCode)} · Lot · Batch ${s(d.batch.batchNo)} · ${bilingual(d.batch.status)} · ${rows.length}`:undefined};}
   case "shelf":{
    return {head:[],rows:[]};}
@@ -193,5 +199,5 @@ export function shelfLines(d:DocData):{headline:string;lines:string[]}{
  const b=d.batch;if(!b)return {headline:"—",lines:[]};
  const days=daysUntil(b.expiryDate,d.today);
  const headline=days!==null&&days<0?"PÉRIMÉ · EXPIRED":"À UTILISER EN PREMIER · USE FIRST";
- return {headline,lines:[d.med(b.productCode),`Lot · Batch ${s(b.batchNo)}`,`Exp. ${s(b.expiryDate)}${days!==null&&days>=0?` · ${days} jours · days`:""}`,s(b.locationCode)||"—"]};
+ return {headline,lines:[d.med(b.productCode),`Lot · Batch ${s(b.batchNo)}`,`Exp. ${day(b.expiryDate)}${days!==null&&days>=0?` · ${days} jours · days`:""}`,place(b.locationCode)]};
 }

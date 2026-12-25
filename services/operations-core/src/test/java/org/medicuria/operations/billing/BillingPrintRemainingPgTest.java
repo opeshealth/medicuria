@@ -94,6 +94,20 @@ final class BillingPrintRemainingPgTest {
   assertEquals(2,s.printShift(f.c(p),shift,"en").get("copyNo"));
   code("not_found",()->s.printShift(f.c(p),UUID.randomUUID(),"en"));
  }
+ /** A cash deposit is in the expected cash, so the paper names it: opening + payments + deposits = expected. */
+ @Test void shiftReconciliationNamesTheCashDepositsOfTheDrawer(){
+  ready();var f=fx();var s=svc(f);var p=printer(f);template(f,s,"DOC-M19-03","en","Test Hospital");
+  f.cfg("ledger-accounts",f.m("code","A_DEP","name","Test deposits","accountType","LIABILITY","normalSide","CREDIT"));
+  f.cfg("system-accounts",f.m("role","PATIENT_DEPOSITS","accountCode","A_DEP"));
+  var folios=new FolioService(f.core,f.billing,new ChargeCaptureService(f.core,f.billing),(c,x)->java.util.Optional.of(java.time.ZoneOffset.UTC),
+   ()->java.time.Instant.now().minus(java.time.Duration.ofDays(30)),java.time.Clock.systemUTC());
+  UUID acct=f.account();UUID shift=f.openShift(f.cashierA,500);
+  folios.collectDeposit(f.c(f.cashierA),acct,f.m("amountMinor",700,"tenderCode","CASH"));
+  f.cashier.closeShift(f.c(f.supervisor),shift,f.m("countedCashMinor",1200));
+  var d=s.printShift(f.c(p),shift,"en");
+  assertEquals(700,((Number)snap(s,p,d).get("depositsMinor")).intValue());
+  assertTrue(((String)d.get("html")).contains("Deposits")&&((String)d.get("html")).contains("7.00 XTS"));
+ }
 
  @Test void chargeRequestListsOnlyOpenChargesAndADifferentSetIsADifferentOriginal(){
   ready();var f=fx();var s=svc(f);var p=printer(f);

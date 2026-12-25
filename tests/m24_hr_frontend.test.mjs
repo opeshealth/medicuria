@@ -272,3 +272,10 @@ test("nobody approves their own pay: the line is held out on the server, in the 
  assert.ok(run.includes('"held-pay/approval"')&&run.includes('t("run.paysMe")')&&run.includes("r.heldPayIsMine===true"));
  assert.ok(read("components/hr/pay/PayApprovals.tsx").includes("r.heldPayWaiting===true"));
 });
+test("the roster page offers its forms only to those who make rosters, and says a refusal once",()=>{
+ const src=read("components/hr/Roster.tsx");
+ assert.match(src,/const makes=caps\.phase!=="loading"&&caps\.can\(M24\.rosterManage\)!==false;/);
+ for(const k of ["ro.new","ro.addTemplate","ro.coverage","ro.addShift"])assert.match(src,new RegExp('\\{makes&&<form [^\\n]*\\r?\\n\\s*<h3>\\{t\\("'+k.replace(".","\\.")+'"\\)\\}</h3>'),k);
+ assert.match(src,/list\.failure\?\.status===403\)return /);
+ assert.match(src,/useMayRead\("hrRosters"\);if\(!may\)return null;/);
+});

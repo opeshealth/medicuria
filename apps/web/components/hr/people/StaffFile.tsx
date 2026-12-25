@@ -203,6 +203,8 @@ export function StaffFile({id}:{id:string}){
   run:(v,key)=>call("POST",`staff/${s.id}/changes`,{key,body:{expectedVersion:s.version,kind,effectiveDate:v[dateKey],reason:reasonOf(v),toDepartmentId:kind==="TRANSFER"?v.dept:null,toPositionId:kind==="TRANSFER"?v.pos:null}}),onDone:reload});
  const date=(k:string,label:string):FormField=>({k,label,type:"date",req:true});
  const suspend=()=>p.openForm(changeSpec("SUSPEND",t("Propose suspension","Proposer une suspension"),[{k:"why",label:t("Allegation","Griefs"),type:"area",req:true},date("from",t("From","À partir du"))],v=>v.why.trim(),"from"));
+ // Somebody new starts work once a second person has approved it; "Add staff member" sends this request too.
+ const startWork=()=>p.openForm(changeSpec("ACTIVATE",t("Start work","Prise de service"),[date("from",t("Starts on","Commence le"))],()=>t("Start of work","Prise de service"),"from"));
  const reinstate=()=>p.openForm(changeSpec("REINSTATE",t("Reinstate","Réintégrer"),[date("from",t("From","À partir du")),{k:"why",label:t("Reason","Motif"),type:"area",req:true}],v=>v.why.trim(),"from"));
  // The checklist of the leaving case replaces the clearance questions the old form put into the reason text.
  const exit=()=>p.openForm(startLeavingSpec({t,fr:lang==="fr",staffId:s.id,name:`${s.givenName} ${s.familyName}`,onDone:()=>{setLeft(x=>x+1);go("work");reload();}}));
@@ -238,7 +240,7 @@ export function StaffFile({id}:{id:string}){
      <Btn kind="p" label={t(`Approve grade ${proposal.gradeCode} · ${proposal.step}`,`Approuver le grade ${proposal.gradeCode} · ${proposal.step}`)} icon={Check} onClick={()=>decideGrade(true)}/>
      <Btn label={t("Refuse grade","Refuser le grade")} icon={X} onClick={()=>decideGrade(false)}/></>}
     {staffAdmin&&!own&&s.status!=="TERMINATED"&&<>
-     {s.status==="SUSPENDED"?<Btn label={t("Reinstate","Réintégrer")} icon={RotateCcw} onClick={reinstate}/>:<Btn label={t("Suspend","Suspendre")} icon={Pause} onClick={suspend}/>}
+     {s.status==="SUSPENDED"?<Btn label={t("Reinstate","Réintégrer")} icon={RotateCcw} onClick={reinstate}/>:s.status==="ONBOARDING"?<Btn kind="p" label={t("Start work","Prise de service")} icon={Check} onClick={startWork}/>:<Btn label={t("Suspend","Suspendre")} icon={Pause} onClick={suspend}/>}
      <Btn label={t("Start leaving","Lancer le départ")} icon={DoorOpen} onClick={exit}/></>}
    </div>
   </div>

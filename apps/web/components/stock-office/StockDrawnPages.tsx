@@ -46,7 +46,7 @@ import {STOCK_SPEC,stockRecordName,type StockSpecPage} from "./stock-office-text
 import {STOCK_ICON,stockHref} from "./StockOfficePages";
 import {useStockFilters} from "./StockFilterBar";
 import {showForm,useOpenOnce,useOpenStep} from "./open-step";
-import {OrderSentButton} from "./OrderSentButton";
+import {OrderSentButton,SubmitRequisitionButton} from "./OrderSentButton";
 import {batchKey,batchValues,codeWord,dueDay,piecesOnShelf,transferNumber} from "./stock-words";
 import {isShortDated,nextReceiptNumber,openLines,receiptDefaults,receiptMissing,receiptToClose, shortDatedRule} from "./receiving";
 const DAY_ZONE = "Africa/Douala"; // platform default time zone (AGENTS section 4) when no facility zone is supplied
@@ -316,7 +316,7 @@ const CFG: Partial<Record<StockSpecPage, Cfg>> = {
   chipOf: r => [(num(r.orderedMinor) ?? 0) !== (num(r.invoicedMinor) ?? 0) ? 1 : 3, (num(r.orderedMinor) ?? 0) === 0 ? 4 : -1],
   cells: (r, w, lang) => [<b key="s">{str(r.title) || "—"}</b>, num(r.orders) ?? "—",
    money(r.orderedMinor, r.currency, lang), money(r.invoicedMinor, r.currency, lang),
-   (num(r.orderedMinor) ?? 0) - (num(r.invoicedMinor) ?? 0),
+   money((num(r.orderedMinor) ?? 0) - (num(r.invoicedMinor) ?? 0), r.currency, lang),
    statePill((num(r.orderedMinor) ?? 0) === (num(r.invoicedMinor) ?? 0) ? w.balanced : w.difference, null)],
   detailHref: r => "/workforce/procurement/suppliers/" + str(r.supplierId)},
  contracts: {path: BUY + "contracts?limit=100",
@@ -327,7 +327,7 @@ const CFG: Partial<Record<StockSpecPage, Cfg>> = {
  budgets: {path: BUY + "budgets?limit=100",
   // S303: drawn order Category, Budget, Spent, On order, Left. Spent is the accepted deliveries at the order price;
   // On order is what was ordered and has not come yet.
-  cells: (r, w, lang) => [str(r.costCentre), money(r.limitMinor, r.currency, lang), r.spentMinor != null ? money(r.spentMinor, r.currency, lang) : lang === "fr" ? "Rien reçu" : "Nothing received",
+  cells: (r, w, lang) => [unitOf({...r, unitCode: r.costCentre}), money(r.limitMinor, r.currency, lang), r.spentMinor != null ? money(r.spentMinor, r.currency, lang) : lang === "fr" ? "Rien reçu" : "Nothing received",
    money(r.onOrderMinor ?? r.committedMinor, r.currency, lang), money(r.remainingMinor, r.currency, lang)]},
  "supplier-returns": {path: BUY + "supplier-returns-credit?limit=100",
   chipOf: r => [str(r.creditState) === "EXPECTED" ? 1 : 2],
@@ -433,7 +433,7 @@ const FORMS: Partial<Record<StockSpecPage, {fields: FormField[]; submit: (v: Rec
    {key: "itemCategories", label: ["Item categories covered", "Catégories d’articles couvertes"], wide: true}],
   submit: v => v.nameEn.trim() && v.nameFr.trim() ? {path: BUY + "supplier-categories", body: {nameEn: v.nameEn.trim(), nameFr: v.nameFr.trim(), itemCategories: v.itemCategories.trim(), commandId: uuidV4()}} : null},
  budgets: {fields: [
-   {key: "costCentre", label: ["Cost centre / category", "Centre de coût / catégorie"]}, {key: "currency", label: ["Currency", "Devise"]},
+   {key: "costCentre", label: ["Department that pays", "Service qui paie"], kind: "units"}, {key: "currency", label: ["Currency", "Devise"]},
    {key: "limitMinor", label: ["Budget", "Budget"], kind: "number"}],
   submit: v => v.costCentre.trim() && /^[A-Za-z]{3}$/.test(v.currency.trim()) && /^\d+$/.test(v.limitMinor.trim()) ? {path: BUY + "budgets", body: {costCentre: v.costCentre.trim(), currency: v.currency.trim().toUpperCase(), limitMinor: Number(v.limitMinor), commandId: uuidV4()}} : null},
  contracts: {fields: [
@@ -575,7 +575,7 @@ const HEAD_ICON: Partial<Record<StockSpecPage, LucideIcon>> = {"cold-chain": The
 function useNamedRows(lang: Lang): (r: Row) => Row {
  const staff = useStaffNames(), directory = useStaffDirectory(), unitName = useStockUnitNames(true, lang);
  return useCallback((r: Row) => {
-  const id = (str(r.receivedBy) || str(r.recordedBy) || str(r.inspectedBy) || str(r.actor)).toLowerCase(), unit = str(r.unitCode) || str(r.unitRef);
+  const id = (str(r.receivedBy) || str(r.recordedBy) || str(r.inspectedBy) || str(r.actor)).toLowerCase(), unit = str(r.unitCode) || str(r.unitRef) || str(r.costCentre);
   const personName = id ? staff.people.find(p => p.practitionerId.toLowerCase() === id)?.displayName || directory.find(id)?.displayName || "" : "";
   return {...r, ...(id ? {personName} : {}), ...(unit ? {unitName: unitName(unit)} : {})};
  }, [staff.people, directory.entries, unitName]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -715,7 +715,7 @@ export function StockDrawnPage({page}: {page: StockSpecPage}) {
       const cells = [...cellsFor(r)].slice(0, dataColCount);
       while (cells.length < dataColCount) cells.push("—");
       cells.push(href
-       ? <span key="a" className={css.actions}>{page === "purchase-requisitions" && str(r.status) === "APPROVED" && <OrderSentButton itemId={str(r.itemId)} name={str(r.title)} lang={lang}/>}<Link className={cx("button-secondary", css.rowBtn)} href={href}><FileText aria-hidden="true"/>{openLabel}</Link><button type="button" className={cx("button-secondary", css.rowBtn)} onClick={() => { setStartForm(undefined); setSel(sel === r ? null : r); }}><Eye aria-hidden="true"/>{w.detail}</button></span>
+       ? <span key="a" className={css.actions}>{page === "purchase-requisitions" && str(r.status) === "DRAFT" && <SubmitRequisitionButton itemId={str(r.itemId)} name={str(r.title)} lang={lang}/>}{page === "purchase-requisitions" && str(r.status) === "APPROVED" && <OrderSentButton itemId={str(r.itemId)} name={str(r.title)} lang={lang}/>}<Link className={cx("button-secondary", css.rowBtn)} href={href}><FileText aria-hidden="true"/>{openLabel}</Link><button type="button" className={cx("button-secondary", css.rowBtn)} onClick={() => { setStartForm(undefined); setSel(sel === r ? null : r); }}><Eye aria-hidden="true"/>{w.detail}</button></span>
        : <button type="button" key="a" className={cx("button-secondary", css.rowBtn)} onClick={() => { setStartForm(undefined); setSel(sel === r ? null : r); }}><Eye aria-hidden="true"/>{w.detail}</button>);
       return {key: rk(r, i), cells};
      })}/>}

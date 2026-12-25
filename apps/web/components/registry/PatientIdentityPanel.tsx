@@ -67,7 +67,7 @@ export function PatientIdentityPanel({screen}:{screen:"M01-S01"|"M01-S03"}){
   {!sel&&!state&&<Panel title={t.find} headingLevel={2}><PatientSearch lang={lang} showRegister={false} onPick={p=>attributeGuard.current(()=>void open(p.patientId))}/></Panel>}
   {state&&<StateMessage {...state} action={state.kind!=="loading"?<button type="button" className={s.secondary} onClick={change}><RefreshCw size={20} aria-hidden="true"/>{t.change}</button>:undefined}/>}
   {sel&&<DeceasedNote patient={sel.patientId} lang={lang} known={sel.deceased===true}/>}
-  {sel&&<PatientBanner lang={lang} name={sel.legalName??t.unknownName} identifier={t.record+" "+recordNumber(sel.patientId)}
+  {sel&&<PatientBanner lang={lang} name={sel.legalName??t.unknownName} identifier={recordNumber(sel.patientId)/* the banner writes "Record no." itself */}
    demographics={[age===null||age===undefined?"":age+" "+t.years+(sel.dateOfBirth?"":" ("+t.estimated+")"),sexShort(sel.administrativeSex,lang)].filter(Boolean).join(" · ")||undefined}
    action={<button type="button" className={s.secondary} onClick={change}><RefreshCw size={20} aria-hidden="true"/>{t.change}</button>}/>}
   {sel&&<Panel title={t.profile} headingLevel={2}>

@@ -14,7 +14,7 @@ import org.medicuria.security.TrustedAccessContext;
  * Hands the pharmacist's question on a prescription (event medication.question.asked), the news that a new allergy stopped a prescription (event
  * medication.order.allergy_stopped) and the news that the pharmacy did not take one (event medication.order.pharmacy_refused), to M37 as one message to the prescriber, over the connection of the
  * clinical alerts (MEDICURIA_M06_ALERTS_*, permission m37:create), so no new account is needed. The message carries a fixed bilingual title and sentence:
- * no patient, no medicine and not the question itself; the doctor reads and answers it on the orders page, where the permissions apply. The outbox event id
+ * no patient, no medicine and not the question itself (only the news "not supplied" names the medicine, so the doctor knows which one); the doctor reads and answers it on the orders page, where the permissions apply. The outbox event id
  * is the M37 command id, so a retry after a lost answer finds the same message. While M37 is away the event stays pending and is tried again.
  */
 public final class PharmacyQuestionRelay implements ClinicalOutboxDispatcher.Sink {
@@ -47,6 +47,9 @@ public final class PharmacyQuestionRelay implements ClinicalOutboxDispatcher.Sin
    "title","New allergy: your prescription waits for you / Nouvelle allergie : votre ordonnance vous attend",
    "body","The medicine is not given until you have checked it. Open the prescriptions to reassess. / Le médicament n’est pas donné tant que vous ne l’avez pas vérifié. Ouvrez les ordonnances à réévaluer.","severity","HIGH","locale","en","link",REASSESS_PAGE);
   // The message opens the prescription itself; the page checks whether the reader may see that patient.
+  if(refused&&p.get("notSupplied")!=null)return Map.of("commandId",e.eventId().toString(),"recipientRef",UUID.fromString(String.valueOf(p.get("recipientId"))).toString(),
+   "title","The pharmacy did not supply your prescription / La pharmacie n’a pas remis votre ordonnance",
+   "body",notSupplied(String.valueOf(p.get("notSupplied")),String.valueOf(p.get("reason"))),"severity","HIGH","locale","en","link",ORDER_PAGE+UUID.fromString(String.valueOf(p.get("orderId"))));
   if(refused)return Map.of("commandId",e.eventId().toString(),"recipientRef",UUID.fromString(String.valueOf(p.get("recipientId"))).toString(),
    "title","The pharmacy did not take your prescription / La pharmacie n’a pas pris votre ordonnance",
    "body",refusal(String.valueOf(p.get("reason"))),"severity","HIGH","locale","en","link",ORDER_PAGE+UUID.fromString(String.valueOf(p.get("orderId"))));
@@ -64,6 +67,21 @@ public final class PharmacyQuestionRelay implements ClinicalOutboxDispatcher.Sin
    case "INVALID_CODE"->"The pharmacy does not know this medicine. Call the pharmacy, or stop this prescription and prescribe another medicine. / La pharmacie ne connaît pas ce médicament. Appelez la pharmacie, ou arrêtez cette ordonnance et prescrivez un autre médicament.";
    default->"The pharmacy could not read it, so the medicine is not prepared. Open the prescription and call the pharmacy. / La pharmacie n’a pas pu la lire : le médicament n’est pas préparé. Ouvrez l’ordonnance et appelez la pharmacie.";
   };
+ }
+ /**
+  * Which medicine the patient did not get from the pharmacy, or not all of it, and why. The words of the reasons are those of apps/web/lib/pharmacy/not-supplied.ts;
+  * a reason the hospital added itself is read on the prescription, never shown as a code.
+  */
+ static String notSupplied(String medicine,String reason){
+  String[] why=switch(reason){
+   case "BOUGHT_OUTSIDE"->new String[]{"Reason: bought outside.","Motif : acheté dehors."};
+   case "NO_MONEY"->new String[]{"Reason: no money.","Motif : pas d’argent."};
+   case "PATIENT_REFUSED"->new String[]{"Reason: the patient refused.","Motif : le patient a refusé."};
+   case "OUT_OF_STOCK"->new String[]{"Reason: out of stock.","Motif : rupture de stock."};
+   case "NOT_COLLECTED"->new String[]{"Reason: never collected.","Motif : jamais retiré."};
+   default->new String[]{"Open the prescription to read the reason.","Ouvrez l’ordonnance pour lire le motif."};
+  };
+  return medicine+": not supplied, or not in full. "+why[0]+" / "+medicine+" : non remis, ou pas en totalité. "+why[1];
  }
  /** Sends one question to M37. An outage leaves the event waiting; an answer that does not match what was sent is an error, tried again up to the attempt limit. */
  @Override public void publish(Event e) throws Exception {

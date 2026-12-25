@@ -1188,6 +1188,7 @@ services/pharmacy-core/db/migration/V571__m13_payment_before_the_handover.sql
 services/pharmacy-core/db/migration/V572__m13_prescription_without_quantity.sql
 services/pharmacy-core/db/migration/V573__m13_returned_medicine_condition_and_money.sql
 services/pharmacy-core/db/migration/V574__m13_the_doctor_is_told_of_a_question.sql
+services/pharmacy-core/db/migration/V575__m13_the_prescriber_is_told_what_was_not_supplied.sql
 services/pharmacy-core/db/runtime-authority/R001__m13_runtime_authority.sql
 services/pharmacy-core/db/runtime-authority/R002__m13_feed_relay_authority.sql
 services/pharmacy-core/db/runtime-authority/R003__m13_counts_counselling_authority.sql
@@ -1198,7 +1199,9 @@ services/pharmacy-core/db/runtime-authority/R007__m13_medicine_reference_authori
 services/pharmacy-core/db/runtime-authority/R008__m13_order_stops_authority.sql
 services/pharmacy-core/db/runtime-authority/R009__m13_prescription_numbers_supplier_follow_up_authority.sql
 services/pharmacy-core/db/runtime-authority/R010__m13_supply_records_authority.sql
+services/pharmacy-core/db/runtime-authority/R011__m13_not_supplied_notices_authority.sql
 services/pharmacy-core/db/undo/U1573__m13_the_prescriber_is_told_of_a_refusal.sql
+services/pharmacy-core/db/undo/U575__m13_the_prescriber_is_told_what_was_not_supplied.sql
 services/portal-core/db/migration/V110__m18_portal_accounts_proxy_grants.sql
 services/portal-core/db/migration/V111__m18_portal_transition_guards.sql
 services/portal-core/db/migration/V112__m18_portal_rls_grants.sql
@@ -1344,7 +1347,9 @@ services/specialty-core/db/migration/V107__m17_statistics_settings.sql
 services/specialty-core/db/migration/V109__m17_foreign_key_indexes.sql
 services/specialty-core/db/migration/V110__m17_session_handoffs.sql
 services/specialty-core/db/migration/V111__m17_planned_sessions.sql
+services/specialty-core/db/migration/V112__m17_one_person_switches_on.sql
 services/specialty-core/db/undo/U111__m17_planned_sessions.sql
+services/specialty-core/db/undo/U112__m17_one_person_switches_on.sql
 services/staff-signin/db/migration/V001__staff_credentials.sql
 services/staff-signin/db/migration/V002__password_only.sql
 services/staff-signin/db/migration/V003__row_security.sql

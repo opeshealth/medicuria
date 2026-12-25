@@ -1885,7 +1885,7 @@
   "/api/v1/medication/orders/{orderId}/pharmacy-refusals": {
    "post": {
     "operationId": "post_orders_orderId_pharmacy_refusals",
-    "description": "The pharmacy did not take a version of a prescription (sent by the pharmacy's order relay, a service): the prescriber gets one M37 message with the reason in plain words and a link to that prescription. commandId stands for that one refusal: a repeat never makes a second message, a new refusal after 'send again' does. told=false: the prescriber has written a newer version since, so nobody is told.",
+    "description": "The pharmacy did not take a version of a prescription (sent by the pharmacy's order relay, a service): the prescriber gets one M37 message with the reason in plain words and a link to that prescription. commandId stands for that one refusal: a repeat never makes a second message, a new refusal after 'send again' does. told=false: the prescriber has written a newer version since, so nobody is told. With outcome NOT_SUPPLIED the pharmacist recorded that the patient did not get the medicine, or not all of it: the message names the medicine and the reason, and commandId stands for that one record.",
     "x-capability": "pharmacy.refusal.feed",
     "security": [
      {
@@ -2014,7 +2014,15 @@
          },
          "reasonCode": {
           "type": "string",
-          "pattern": "^[A-Z][A-Z0-9_]{1,63}$"
+          "pattern": "^[A-Z0-9_.-]{1,64}$",
+          "description": "A refusal: ^[A-Z][A-Z0-9_]{1,63}$. With outcome NOT_SUPPLIED: a reason of the hospital's list, ^[A-Z0-9_.-]{1,40}$."
+         },
+         "outcome": {
+          "type": "string",
+          "enum": [
+           "NOT_SUPPLIED"
+          ],
+          "description": "Absent: the pharmacy refused the prescription."
          }
         }
        }

@@ -80,3 +80,13 @@ test("the browser may read the entries of a ward round and the notes of one stay
  assert.equal(b.policy("GET","stay-rounds/"+id),true);assert.equal(b.policy("POST","stay-rounds/"+id),false);assert.equal(b.policy("GET","stay-rounds/all"),false);
  assert.equal(b.upstreamRoute("stay-rounds/"+id),"/api/v1/clinical/adt/encounters/"+id+"/rounds");
 });
+test("the reason of an admission is the ward's own words, else what the doctor wrote when asking",async()=>{
+ const {stayReason}=await import("../apps/web/lib/beds/stay-reason.ts");
+ assert.equal(stayReason({details:{admissionReason:"Pneumonia"},requestedReason:"Fever"}),"Pneumonia");
+ assert.equal(stayReason({details:null,requestedReason:"Fever"}),"Fever");
+ assert.equal(stayReason({details:{admissionReason:" "},requestedReason:"Fever"}),"Fever","a saved diet without a reason hides nothing");
+ assert.equal(stayReason({details:null,requestedReason:null}),null);assert.equal(stayReason(null),null);
+ const {readFileSync}=await import("node:fs");
+ for(const f of ["wards-maternity/InpatientRecord","wards-maternity/WardLists","wards-maternity/WardsHome","nursing/NurseWriteHandover"])
+  assert.match(readFileSync(new URL("../apps/web/components/"+f+".tsx",import.meta.url),"utf8"),/stayReason\(/,f);
+});

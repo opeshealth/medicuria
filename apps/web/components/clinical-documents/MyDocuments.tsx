@@ -15,6 +15,7 @@ import {showTime} from "../../lib/facility-profile";
 import {rowFacts} from "../../lib/consultation/queue-row-words.mjs";
 import {documentNo,ownDocumentsUrl,parseOwnDocuments,useDocumentTitles,type OwnDocument} from "../../lib/clinical-documents/own-documents";
 import styles from "./clinical-documents.module.css";
+import {noteTitle} from "../../lib/clinical-documents/note-title";
 
 const SIZE=10;
 const TEXT={
@@ -48,7 +49,7 @@ export function MyDocuments({lang,again,onOpen}:{lang:"en"|"fr";again:number;onO
     <table className={"list-rows "+drawn.list}><caption className="visually-hidden">{t.title}</caption>
      <thead><tr><th scope="col"><ThIcon icon={Hash}/>{t.number}</th><th scope="col"><ThIcon icon={FileText}/>{t.document}</th><th scope="col"><ThIcon icon={User}/>{t.patient}</th>
       <th scope="col"><ThIcon icon={CalendarDays}/>{t.date}</th><th scope="col"><ThIcon icon={ListTree}/>{t.state}</th><th scope="col"><ThIcon icon={MousePointerClick}/>{t.action}</th></tr></thead>
-     <tbody>{items.map(x=>{const row=titles[x.noteId.toLowerCase()],title=row?.title||t.untitled,p=who[x.patientId.toLowerCase()],signed=x.status==="SIGNED"||x.status==="AMENDED";
+     <tbody>{items.map(x=>{const row=titles[x.noteId.toLowerCase()],title=row?noteTitle(row.title,lang):t.untitled,p=who[x.patientId.toLowerCase()],signed=x.status==="SIGNED"||x.status==="AMENDED";
       return <tr key={x.noteId}>
        <td data-label={t.number} className="tabular">{documentNo(x.documentNumber)}</td>
        <td data-primary="" data-label={t.document}><span className={styles.docTitle}>{row?.confidential?<Lock className="icon-md" aria-label={t.hidden}/>:<FileText className="icon-md" aria-hidden="true"/>}<span>{title}</span></span></td>

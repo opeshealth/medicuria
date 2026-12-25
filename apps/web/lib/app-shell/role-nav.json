@@ -5686,6 +5686,40 @@
      ]
     },
     {
+     "en": "Maternity",
+     "fr": "Maternité",
+     "items": [
+      {
+       "en": "Antenatal care",
+       "fr": "Consultations prénatales",
+       "icon": "Heart",
+       "href": "/workforce/wards/maternity?view=anc",
+       "area": "M10.maternity"
+      },
+      {
+       "en": "Labour ward",
+       "fr": "Salle de travail",
+       "icon": "HeartPulse",
+       "href": "/workforce/wards/maternity?view=labour",
+       "area": "M10.maternity"
+      },
+      {
+       "en": "Births and newborns",
+       "fr": "Naissances et nouveau-nés",
+       "icon": "Baby",
+       "href": "/workforce/wards/maternity?view=births",
+       "area": "M10.maternity"
+      },
+      {
+       "en": "Newborn records",
+       "fr": "Dossiers des nouveau-nés",
+       "icon": "Baby",
+       "href": "/workforce/wards/views/newborn",
+       "area": "M10.maternity"
+      }
+     ]
+    },
+    {
      "en": "All patients",
      "fr": "Tous les patients",
      "gap": 21,

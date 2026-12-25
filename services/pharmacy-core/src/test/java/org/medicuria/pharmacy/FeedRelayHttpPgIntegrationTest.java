@@ -36,7 +36,7 @@ import org.medicuria.pharmacy.Domain.*;
  * The relay against the real clinical-core schema (all migrations and overlays, read through the restricted reader role and the printed authority SQL) and the real M13 HTTP API with signed JWTs,
  * on PostgreSQL 18.6. M08's release authority is the labelled TEST DOUBLE of PharmacyPgIntegrationTest; synthetic data only, seeded straight into the M08 tables.
  */
-@SpringBootTest(classes={Api.class,Platform.Errors.class,Db.class,ConfigService.class,StockService.class,DispenseService.class,ExceptionService.class,CountsCounsellingService.class,ReportsService.class,FeedRelayHttpPgIntegrationTest.Cfg.class},
+@SpringBootTest(classes={Api.class,Platform.Errors.class,Db.class,ConfigService.class,StockService.class,DispenseService.class,ExceptionService.class,SupplyService.class,CountsCounsellingService.class,ReportsService.class,FeedRelayHttpPgIntegrationTest.Cfg.class},
  webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT,properties={"medicuria.pharmacy.db-runtime-role=medicuria_pharmacy_runtime","medicuria.pharmacy.facility-zone=UTC"})
 class FeedRelayHttpPgIntegrationTest {
  static final String ISSUER="https://issuer.synthetic.test",AUDIENCE="medicuria-pharmacy",READER_PW="m13-feed-reader-ci-only",UNIT="SYN-UNIT",LOC="SYN-LOC",SYSTEM="urn:synthetic:units",PROD_ACTOR="SYN-PROD-A";
@@ -63,7 +63,7 @@ class FeedRelayHttpPgIntegrationTest {
   }
  }
  @LocalServerPort int port;
- @Autowired ConfigService config;@Autowired StockService stock;@Autowired DispenseService dispense;@Autowired ExceptionService exceptions;@Autowired PharmacyPgIntegrationTest.FakeM08 m08;@Autowired Db db;
+ @Autowired ConfigService config;@Autowired StockService stock;@Autowired DispenseService dispense;@Autowired ExceptionService exceptions;@Autowired SupplyService supply;@Autowired PharmacyPgIntegrationTest.FakeM08 m08;@Autowired Db db;
 
  UUID cell,tenant,fac;Actor maker,checker,pharm,second,feed;
 
@@ -177,6 +177,47 @@ class FeedRelayHttpPgIntegrationTest {
    r.runOnce();r.runOnce();
    assertEquals(3,told.size());assertNotEquals(told.get(1),told.get(2),"a new refusal");
   }finally{clinical.stop(0);}
+ }
+ /** Each "Not supplied" is told once: again with the same command after a lost answer, never after that, and a second record is told by itself. */
+ @Test void whatWasNotSuppliedIsToldOncePerRecord()throws Exception{
+  List<String> told=Collections.synchronizedList(new ArrayList<>());var answer=new java.util.concurrent.atomic.AtomicInteger(0);
+  var clinical=com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1",0),0);
+  // 0: the request arrives and the answer is lost
+  clinical.createContext("/",x->{told.add(x.getRequestURI().getPath()+" "+new String(x.getRequestBody().readAllBytes(),java.nio.charset.StandardCharsets.UTF_8));if(answer.get()>0)x.sendResponseHeaders(answer.get(),-1);x.close();});
+  clinical.start();
+  try{
+   UUID order=UUID.randomUUID();orderVersion(order,UUID.randomUUID(),UUID.randomUUID(),1,"AUTHORIZED","5",Instant.now());
+   FeedRelay r=relay().withPrescribers(new PrescriberNotices("http://127.0.0.1:"+clinical.getAddress().getPort(),this::token,Duration.ZERO,Clock.systemUTC()));
+   r.runOnce();assertEquals(0,told.size());
+   UUID first=id(supply.notSupplied(pharm,k(),order,new SupplyService.NotSupplied("OUT_OF_STOCK",null)),"recordId");
+   String noted="SELECT count(*) FROM medicuria_pharmacy.not_supplied_notices WHERE record_id=?";
+   r.runOnce();int lost=told.size();assertTrue(lost>=1);assertEquals(0L,m13Count(noted,first),"no answer: still to be told");
+   answer.set(201);r.runOnce();r.runOnce();
+   assertEquals(lost+1,told.size(),"tried again after the lost answer, then never again");assertEquals(1,new HashSet<>(told).stream().map(t->commandOf(t)).distinct().count(),"the same command");
+   assertEquals(1L,m13Count(noted,first));
+   assertTrue(told.get(0).startsWith("/api/v1/medication/orders/"+order+"/pharmacy-refusals "));
+   assertTrue(told.get(0).contains("OUT_OF_STOCK")&&told.get(0).contains("\"outcome\":\"NOT_SUPPLIED\""));
+   supply.notSupplied(pharm,k(),order,new SupplyService.NotSupplied("NO_MONEY",null));
+   r.runOnce();r.runOnce();
+   assertEquals(lost+2,told.size());assertNotEquals(commandOf(told.get(0)),commandOf(told.getLast()),"a new record");
+   // the review's cancellation reaches the doctor as a question, so it is not told twice
+   dispense.reviewDecision(pharm,k(),order,new DispenseService.ReviewDecision("CANCEL","synthetic reason",null));
+   r.runOnce();assertEquals(lost+2,told.size());
+  }finally{clinical.stop(0);}
+ }
+ static String commandOf(String told){var m=java.util.regex.Pattern.compile("\"commandId\":\"([0-9a-f-]{36})\"").matcher(told);assertTrue(m.find());return m.group(1);}
+ /** The note of who was told: one facility cannot see another's, and it is never changed or removed. */
+ @Test void theNoteOfWhoWasToldIsScopedAndAddedOnly()throws Exception{
+  var rights=new JdbcTemplate(PgFixture.admin()).queryForMap("SELECT c.relrowsecurity AND c.relforcerowsecurity AS forced,has_table_privilege('medicuria_pharmacy_runtime',c.oid,'SELECT') AND has_table_privilege('medicuria_pharmacy_runtime',c.oid,'INSERT') AS adds,"+
+   "has_table_privilege('medicuria_pharmacy_runtime',c.oid,'UPDATE') OR has_table_privilege('medicuria_pharmacy_runtime',c.oid,'DELETE') AS changes FROM pg_class c WHERE c.oid='medicuria_pharmacy.not_supplied_notices'::regclass");
+  assertEquals(true,rights.get("forced"));assertEquals(true,rights.get("adds"));assertEquals(false,rights.get("changes"));
+  UUID order=UUID.randomUUID();orderVersion(order,UUID.randomUUID(),UUID.randomUUID(),1,"AUTHORIZED","5",Instant.now());relay().runOnce();
+  UUID record=id(supply.notSupplied(pharm,k(),order,new SupplyService.NotSupplied("NO_MONEY",null)),"recordId");
+  db.scoped(pharm,()->db.jdbc.update("INSERT INTO medicuria_pharmacy.not_supplied_notices(cell_id,facility_id,record_id) VALUES (?,?,?)",cell,fac,record));
+  String seen="SELECT record_id FROM medicuria_pharmacy.not_supplied_notices WHERE record_id=?";
+  assertEquals(1,db.scoped(pharm,()->db.rows(seen,record)).size());
+  Actor elsewhere=new Actor(k(),cell,UUID.randomUUID(),Perm.ALL);
+  assertEquals(0,db.scoped(elsewhere,()->db.rows(seen,record)).size());
  }
  @Test void anOrderCancelledAfterConsumeStopsTheAuthorizedDispenseThroughTheRelay()throws Exception{
   UUID order=UUID.randomUUID(),patient=UUID.randomUUID(),formulary=UUID.randomUUID();

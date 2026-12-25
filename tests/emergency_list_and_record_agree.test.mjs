@@ -27,7 +27,7 @@ test("a signed patient is counted as waiting for the doctor, not as being triage
  assert.deepEqual([...BEING_TRIAGED],["ASSESSING"]);
  for(const s of ["ASSESSED","PRIORITIZED","ASSIGNED"])assert.ok(WAITS_DOCTOR.includes(s),s);
  const list=read(ED+"EdScreens.tsx");
- assert.match(list,/id:"doctor",label:t\.cDoctor,n:q4\(queue\.filter\(r=>WAITING_DOCTOR\.has\(r\.stage\)\)/);
+ assert.match(list,/id:"doctor",label:t\.cDoctor,n:q5\(queue\.filter\(r=>WAITING_DOCTOR\.has\(r\.stage\)\)/);
  assert.match(list,/chip==="doctor"\?WAITING_DOCTOR\.has/);
 });
 test("the record offers the step the patient is at, on the screen that does it",()=>{

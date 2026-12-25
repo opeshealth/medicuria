@@ -4,6 +4,7 @@
  * Needs the installed npm packages; no database, browser or running service.
  */
 import {screenPath,homePath} from "../apps/web/lib/app-shell/workforce-routes.mjs";
+import {featureStatuses} from "../apps/web/lib/app-shell/module-status.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {existsSync,readFileSync,readdirSync} from "node:fs";
@@ -267,7 +268,7 @@ const RIGHT_LINES={"M25.request":["Transport requests",["R01","R02","R03","R04",
  "M06.limits":["Alert limits",["R40"]],"M18.read":["Patient portal",["R37"]],"M23.report":["Report a fault",["R06","R07","R57"]]};
 const allAvailable=()=>Object.fromEntries([...catalog.groups.flatMap(g=>g.modules).map(m=>[m.id,"available"]),["programmes","available"],
  // Finer rights a drawn line can name as its area (module-status.mjs).
- ...["M34.exports","M34.holds","pharmacy.adminRequests","gov.confirmEntry",...Object.keys(RIGHT_LINES)].map(id=>[id,"available"])]);
+ ...["M34.exports","M34.holds","pharmacy.adminRequests","gov.confirmEntry","M10.maternity",...Object.keys(RIGHT_LINES)].map(id=>[id,"available"])]);
 const sectionLabels=rail=>[...rail.matchAll(/<div data-menu-section="[^"]*"[^>]*><p class="sideLabel">([^<]*)<\/p>/g)].map(m=>m[1]);
 const menuLabels=rail=>[...(rail.match(/<div data-role-menu[\s\S]*$/)?.[0]??"").matchAll(/<li><a[^>]*><svg[\s\S]*?<\/svg><span(?: data-text="[^"]*")?>([^<]*)/g)].map(m=>m[1].replaceAll("&#x27;","'").replaceAll("&amp;","&"));
 // Updated 2026-12-13 (owner: sidebars "exactly as drawn"): a job with a drawing shows only the drawn sections, items and order (role-nav.json "drawn");
@@ -289,7 +290,7 @@ test("doctor, nurse, reception, laboratory, pharmacy, cashier, billing and finan
  }
  // The owner's nurse drawing, word for word: Reports in My department, Help, then Stock requests below Help.
  const nurseRail=sidebar(render({statuses:allAvailable(),extra:{roleProfile:"R06"}}));
- assert.deepEqual(drawnItems(nurseRail),["Triage queue","Vital signs","Doctor's orders","Samples","Inpatients","Medication round","Ward round","Patients","Clinical documents","Emergency","Transport requests","My workday","Tasks","Handover","Incidents","Team & roster","Reports","Report a fault","Stock requests"]);
+ assert.deepEqual(drawnItems(nurseRail),["Triage queue","Vital signs","Doctor's orders","Samples","Inpatients","Medication round","Ward round","Antenatal care","Labour ward","Births and newborns","Newborn records","Patients","Clinical documents","Emergency","Transport requests","My workday","Tasks","Handover","Incidents","Team & roster","Reports","Report a fault","Stock requests"]);
  assert.ok(nurseRail.indexOf("data-shell-help")<nurseRail.indexOf("data-drawn-after"),"Stock requests is drawn below Help");
  assert.match(nurseRail,/href="\/workforce\/patients\/patient-search"/,"drawn Patients opens patient search");
  // The owner's doctor drawing, word for word.
@@ -413,6 +414,17 @@ test("a line added for a missing step shows only with its right, once, and chang
    assert.deepEqual(without,all.filter(l=>l!==line[0][language]),key+" without "+label+": every other line stays");
   }
  }
+ // Maternity on the nurse's menu: a whole section, for nurses who record maternity care only.
+ const maternity=nav.drawn.R06.sections.find(s=>s.en==="Maternity");
+ assert.deepEqual(maternity.items.map(i=>i.href),["/workforce/wards/maternity?view=anc","/workforce/wards/maternity?view=labour","/workforce/wards/maternity?view=births","/workforce/wards/views/newborn"]);
+ for(const language of ["en","fr"]){
+  const rail=s=>sidebar(render({language,statuses:s,extra:{roleProfile:"R06"}})),words=maternity.items.map(i=>i[language]);
+  const all=rail(allAvailable()),without=rail({...allAvailable(),"M10.maternity":"role"});
+  assert.ok(sectionLabels(all).includes(maternity[language])&&!sectionLabels(without).includes(maternity[language]),"no empty heading");
+  assert.deepEqual(drawnItems(without),drawnItems(all).filter(l=>!words.includes(l)),"every other line stays");
+ }
+ const held=permissions=>featureStatuses({clinical:{ok:true,permissions}})["M10.maternity"];
+ assert.equal(held(["maternity:write"]),"available");assert.equal(held(["maternity:read"]),"role");assert.equal(featureStatuses({})["M10.maternity"],"role");
  // The reception menu is pinned word for word nowhere else.
  assert.deepEqual(flat("R08").filter(i=>!RIGHT_LINES[i.area]).map(i=>i.en),["Arrivals","Register patient","Appointments","Today's queue","Check-in points","Patient phone","Waiting room screen","Patients","Patient documents","Messages","My workday","Tasks","Handover","Incidents","Team & roster","Reports","Help"]);
  assert.equal(nav.drawn.R08.sections.find(s=>s.en==="Records").items.at(-1).en,"Transport requests");

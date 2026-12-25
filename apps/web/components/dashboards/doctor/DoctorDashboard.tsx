@@ -388,7 +388,8 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date(),who
  const criticalName=firstCritical?nameOf(firstCritical.patientId)+" ("+mrn(firstCritical.patientId,lang)+")":"";
  const tileState=(phase:Loaded)=>phase==="loading"?{kind:"loading" as const,message:t.loading}:stateOf(phase,t,<HomeRetry lang={lang} onRetry={data.refresh}/>);
  const queueHref=routes.get("M03-S01")??"#doctor-queue",consultingHref=routes.get("M05-S01")??"#doctor-queue";
- const resultsScreen=results[0]?.source==="imaging"?"M12-S01":"M11-S08";
+ /* The Results inbox holds laboratory and imaging results together; the imaging list is only for a session that has no inbox. */
+ const resultsScreen=!routes.has("M11-S08")&&results[0]?.source==="imaging"?"M12-S01":"M11-S08";
  const resultsHref=routes.get(resultsScreen),ordersHref=routes.get("M08-S01");
  // "View all" of Needs attention opens the full list of patients to attend (the encounter worklist's My patients, ?list=needs);
  // "View all" of Follow-ups opens the follow-ups page of the drawn menu. Each only when this session may open it.
@@ -420,7 +421,7 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date(),who
    {criticalDown&&<HomeFailed lang={lang} onRetry={data.refresh}/>}
    {firstCritical&&<CriticalAlerts label={t.urgent}><CriticalAlert id="criticalResults" title={critical.length===1?t.criticalOne:fill(t.criticalMany,critical.length)}
     detail={t.criticalDetail.replace("{name}",criticalName).replace("{what}",firstCritical.source==="imaging"?t.criticalImagingWhat:t.criticalLabWhat)}
-    href={routes.get(firstCritical.source==="imaging"?"M12-S01":"M11-S08")} actionLabel={t.reviewResult}/></CriticalAlerts>}
+    href={routes.has("M11-S08")?routes.get("M11-S08")+(firstCritical.sourceId?"?result="+encodeURIComponent(firstCritical.sourceId):""):routes.get(firstCritical.source==="imaging"?"M12-S01":"M11-S08")} actionLabel={t.reviewResult}/></CriticalAlerts>}
   </div>}
 
   {criticalReading&&barWasShown&&!hasCritical&&!criticalDown&&<div className={styles.urgent} data-doctor-urgent-reading><HomeSkeleton lang={lang} rows={1}/></div>}

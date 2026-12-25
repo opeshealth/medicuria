@@ -227,10 +227,21 @@ const vehicleChoices=(list:ReadResult):Choices=>({f1:{
 const NONE=b("","");
 /** The only vehicle in service, already written; with several, the person chooses. */
 const oneVehicle=(list:ReadResult,field:string):Record<string,string>=>{const free=list.phase==="ready"?list.rows.filter(x=>x.st!=="OFF"):[];return free.length===1?{[field]:free[0].v.f0}:{};};
+/** The signed-in person's name from their own staff record; "" when it cannot be read (the requester is then typed, as before). */
+async function myName():Promise<string>{
+ try{
+  const res=await fetch("/api/hr/proxy/me/profile",{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}});
+  if(!res.ok)return "";
+  const e=(await res.json() as {employment?:Record<string,unknown>|null})?.employment;
+  return [str(e?.givenName).trim(),str(e?.familyName).trim()].filter(Boolean).join(" ");
+ }catch{return "";}
+}
 /** Asking is open to the wards; the dispatch board is not. A person who only asks sees the own requests and no dispatcher's step. */
 const askers=(conn:Connector):Connector=>({...conn,read:async()=>{
- const [own,desk]=await Promise.all([conn.read!(),trequest.read!()]);
- return own.phase==="ready"&&desk.phase==="denied"?{...own,ctx:{ownOnly:true}}:own;
+ const [own,desk,me]=await Promise.all([conn.read!(),trequest.read!(),myName()]);
+ // The person who asks is the one signed in: already written, and it can be changed when somebody else asked.
+ const ctx=me?{start:{f5:me}}:{};
+ return own.phase==="ready"&&desk.phase==="denied"?{...own,ctx:{...ctx,ownOnly:true}}:own.phase==="ready"&&me?{...own,ctx:{...((own.ctx as object|undefined)??{}),...ctx}}:own;
 }});
 /** Accepted requests that have no assignment yet, on the page where the dispatcher assigns: the number to write, the route and the destination. */
 const assignWaiting:Connector={...assign,read:async()=>{

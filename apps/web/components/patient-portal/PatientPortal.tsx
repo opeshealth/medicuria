@@ -168,7 +168,7 @@ function S02({c}:{c:Ctx}){
    if(x2.ok){const p=x2.data&&typeof x2.data==="object"?x2.data:{};
     setOpened({category:typeof p.category==="string"?p.category:item.category,summary:typeof p.summary==="string"?p.summary:typeof p.text==="string"?p.text:item.summary,
      page:typeof p.html==="string"?p.html:undefined,language:typeof p.language==="string"?p.language:undefined,details:p});}
-   else{if(losesScope(x2))c.scopeLost(x2.status);setMsg(serverMessage(x2.code,lang));}
+   else{if(losesScope(x2))c.scopeLost(x2.status,x2.code);setMsg(serverMessage(x2.code,lang));}
   });
   return()=>{live=false;};// eslint-disable-next-line react-hooks/exhaustive-deps
  },[item?.releaseId,c.subject]);
@@ -276,7 +276,7 @@ function S03({c}:{c:Ctx}){
   if(!valid())return;
   setSlots({phase:"loading",code:"",rows:[]});
   const r=await pcall<unknown>("GET","appointments/slots",{query:{service:f.service,from:at(f.day,f.from)!.toISOString(),to:at(f.day,f.to)!.toISOString(),subject:c.subject||undefined}});
-  if(!r.ok&&losesScope(r))c.scopeLost(r.status);
+  if(!r.ok&&losesScope(r))c.scopeLost(r.status,r.code);
   setSlots(r.ok?{phase:"ready",code:"",rows:r.data}:{phase:classify(r),code:r.code,rows:[]});
  };
  // A request given up is gone: the next booking starts empty, and an appointment that was to be moved is no longer named in it.
@@ -702,8 +702,8 @@ export function PatientPortal({initial="S01",initialLocale="en",brand}:{initial?
  const [correctionTarget,setCorrectionTarget]=useState("");
  const [busy,setBusy]=useState(false);const [message,setMessage]=useState<ReactNode>("");
  const [offline,setOffline]=useState(false);
- const [epoch,setEpoch]=useState(0),[scopeLoss,setScopeLoss]=useState<number|null>(null);const lost=useRef(false);
- const scopeLost=useCallback((status:number)=>{if(lost.current)return;lost.current=true;commandEpoch.current++;forms.current.clear();setSubject("");setMessage("");setScopeLoss(status);setEpoch(value=>value+1);},[]);
+ const [epoch,setEpoch]=useState(0),[scopeLoss,setScopeLoss]=useState<number|null>(null),[lossCode,setLossCode]=useState("");const lost=useRef(false);
+ const scopeLost=useCallback((status:number,code="")=>{if(lost.current)return;lost.current=true;setLossCode(code);commandEpoch.current++;forms.current.clear();setSubject("");setMessage("");setScopeLoss(status);setEpoch(value=>value+1);},[]);
  useEffect(()=>{
   const sync=()=>setOffline(typeof navigator!=="undefined"&&navigator.onLine===false);
   sync();window.addEventListener("online",sync);window.addEventListener("offline",sync);
@@ -719,7 +719,7 @@ export function PatientPortal({initial="S01",initialLocale="en",brand}:{initial?
    if(!intent.current||intent.current.sig!==sig)intent.current={sig,key:uuidV4()};
    const r=await pcall<{status?:string}>("POST",route,{body,query,key:intent.current.key});
    if(!alive.current||ticket!==commandEpoch.current)return false;
-   if(!r.ok){if(losesScope(r)){scopeLost(r.status);return false;}const f:Failure=r;setMessage(f.code==="thread_team_mismatch"?t.teamMismatch:serverMessage(f.code,lang));return false;}
+   if(!r.ok){if(losesScope(r)){scopeLost(r.status,r.code);return false;}const f:Failure=r;setMessage(f.code==="thread_team_mismatch"?t.teamMismatch:serverMessage(f.code,lang));return false;}
    intent.current=null;setMessage(t.ok);return true;
   }finally{pending.current=false;if(alive.current)setBusy(false);}
  },[t,lang,scopeLost]);
@@ -748,7 +748,7 @@ export function PatientPortal({initial="S01",initialLocale="en",brand}:{initial?
  };
  const signOut=()=>{if(!leaving)guardLeave(()=>{void executeSignOut();});};
  const contextTicket=commandEpoch.current;
- const scopeFailure=useCallback((status:number)=>{if(alive.current&&contextTicket===commandEpoch.current)scopeLost(status);},[contextTicket,scopeLost]);
+ const scopeFailure=useCallback((status:number,code?:string)=>{if(alive.current&&contextTicket===commandEpoch.current)scopeLost(status,code);},[contextTicket,scopeLost]);
  const zoneRead=useLoad<unknown>("time-zone","");const zone=portalZone(zoneRead.data);
  const proxyHome=useLoad<Home>("home","");
  const proxyList=Array.isArray(proxyHome.data?.proxySubjects)?proxyHome.data.proxySubjects:[];
@@ -803,7 +803,7 @@ export function PatientPortal({initial="S01",initialLocale="en",brand}:{initial?
    </section>}
    {offline&&<p role="alert" className="cx-note urg">{t.offline}</p>}
    {message&&<p role={message===t.ok?"status":"alert"} aria-live="polite" className={message===t.ok?"cx-note":"cx-note urg"}>{message}</p>}
-   {scopeLoss!==null?<StateView phase={scopeLoss===401?"signin":"forbidden"} code="" t={t} onRetry={()=>{if(pending.current)return;lost.current=false;setScopeLoss(null);setEpoch(value=>value+1);}}/>:<ScopeLossContext.Provider value={scopeFailure}><fieldset disabled={busy} className="stack" style={{border:0,padding:0,margin:0,minWidth:0}}><div key={shown+subject+epoch+(target?.n??0)}>{body}</div></fieldset></ScopeLossContext.Provider>}
+   {scopeLoss!==null?<StateView phase={scopeLoss===401?"signin":"forbidden"} code={lossCode==="account_not_found"?lossCode:""} t={t} onRetry={()=>{if(pending.current)return;lost.current=false;setScopeLoss(null);setEpoch(value=>value+1);}}/>:<ScopeLossContext.Provider value={scopeFailure}><fieldset disabled={busy} className="stack" style={{border:0,padding:0,margin:0,minWidth:0}}><div key={shown+subject+epoch+(target?.n??0)}>{body}</div></fieldset></ScopeLossContext.Provider>}
   </main>
   <nav id="mbar" aria-label={x.search}>
    {[["S01","home",screenName("S01",lang)],[second,MENU_ICON[second],screenName(second,lang)]].map(([s,i,l])=><button key={s} type="button" onClick={()=>navigate(s)} aria-current={s===shown?"page":undefined}><Ico name={i}/><span>{l}</span></button>)}

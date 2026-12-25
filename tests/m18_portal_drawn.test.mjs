@@ -54,3 +54,10 @@ test("words given up in a form are gone, and a cancellation by the desk is told 
  assert.match(more,/APPOINTMENT_CANCELLED:\["Appointment cancelled by the hospital","Rendez-vous annulé par l'hôpital"\]/);
  assert.match(read("services/portal-core/src/main/java/org/medicuria/portal/PatientStore.java"),/status='CANCELLED' AND cancel_reason='BOOKING_CANCELLED'/);
 });
+
+test("a patient whose portal was never opened is told to ask the reception",async()=>{
+ const {readFileSync}=await import("node:fs"),read=f=>readFileSync(new URL("../apps/web/"+f,import.meta.url),"utf8");
+ assert.match(read("components/patient-portal/portal-core.tsx"),/code==="account_not_found"\)return <Empty icon="info">\{t\.notOpened\}/);
+ assert.match(read("components/patient-portal/PatientPortal.tsx"),/lossCode==="account_not_found"\?lossCode:""/);
+ assert.equal((read("lib/patient-portal/patient-i18n.ts").match(/notOpened:"/g)??[]).length,2);
+});

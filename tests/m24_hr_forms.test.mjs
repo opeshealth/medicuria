@@ -98,3 +98,8 @@ test("an HR record prints its whole title",()=>{
 test("an HR form stands in the middle of the page",()=>{
  assert.match(readFileSync(new URL("../apps/web/components/hr/people/people.module.css",import.meta.url),"utf8"),/\.dialog\.dialog\{margin:auto\}/);
 });
+test("a new person's start of work is sent for approval by itself, and the staff file offers it too",()=>{
+ const read=f=>readFileSync(new URL("../apps/web/components/hr/people/"+f,import.meta.url),"utf8");
+ assert.match(read("DepartmentRole.tsx"),/kind:"ACTIVATE"/);
+ assert.match(read("StaffFile.tsx"),/s\.status==="ONBOARDING"\?<Btn kind="p"/);
+});

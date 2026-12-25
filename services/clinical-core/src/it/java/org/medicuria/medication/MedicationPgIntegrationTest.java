@@ -369,6 +369,12 @@ final class MedicationPgIntegrationTest {
   assertEquals(false,s.rel(relay).pharmacyRefused(relay,UUID.randomUUID(),o.order(),o.version()-1,"INVALID_CODE").get("told"),"the doctor has written a newer version");
   assertEquals(2,n(told,a.actorId().toString()));
   assertEquals(3,n("SELECT count(*) FROM safety_command_audit WHERE patient_id=? AND operation='medication.order.pharmacy_refused' AND outcome='OK'",p));
+  // "Not supplied": one message for the record, with the name of the medicine; a hospital's own reason is taken too
+  UUID record=UUID.randomUUID();String named="SELECT count(*) FROM clinical_outbox WHERE event_type='medication.order.pharmacy_refused' AND payload->>'recipientId'=? AND payload->>'reason'='3_DAYS.LATE' AND length(payload->>'notSupplied')>0";
+  assertEquals(true,s.rel(relay).notSupplied(relay,record,o.order(),o.version(),"3_DAYS.LATE").get("told"));
+  assertEquals(true,s.rel(relay).notSupplied(relay,record,o.order(),o.version(),"3_DAYS.LATE").get("replay"));
+  assertEquals(1,n(named,a.actorId().toString()));
+  refused("permission_denied",()->s.rel(a).notSupplied(a,UUID.randomUUID(),o.order(),o.version(),"NO_MONEY"));
   refused("permission_denied",()->s.rel(a).pharmacyRefused(a,UUID.randomUUID(),o.order(),o.version(),"INVALID_CODE"));
   refused("not_found",()->s.rel(relay).pharmacyRefused(relay,UUID.randomUUID(),UUID.randomUUID(),1,"INVALID_CODE"));
  }
