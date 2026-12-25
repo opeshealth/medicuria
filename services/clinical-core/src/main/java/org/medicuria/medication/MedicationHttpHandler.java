@@ -40,7 +40,7 @@ public final class MedicationHttpHandler implements HttpHandler {
  private static final String P="^/api/v1/medication/";
  private static final Pattern WORKLIST=Pattern.compile(P+"worklists/(orders|reassessment|review-due)$"),PATIENT_ORDERS=Pattern.compile(P+"patients/("+U+")/orders$"),PATIENT_RECON=Pattern.compile(P+"patients/("+U+")/reconciliations$"),
   ORDERS=Pattern.compile(P+"orders$"),ORDER=Pattern.compile(P+"orders/("+U+")$"),ORDER_CMD=Pattern.compile(P+"orders/("+U+")/(revise|assessments|independent-checks|authorize|reassess|transition|release-tickets|pharmacy-questions|pharmacy-refusals|doses|as-needed-dose)$"),INTERACTIONS=Pattern.compile(P+"orders/("+U+")/interaction-screen$"),IX_REVIEW=Pattern.compile(P+"orders/("+U+")/interaction-reviews$"),
-  RECON_DECIDE=Pattern.compile(P+"reconciliations/("+U+")/decision$"),TICKET_CMD=Pattern.compile(P+"release-tickets/("+U+")/(consume|handover-confirmation|stop-resolution)$"),BY_DISPENSE=Pattern.compile(P+"release-decisions/by-dispense/("+U+")$"),ORDER_RX=Pattern.compile(P+"orders/("+U+")/prescription$"),
+  RECON_DECIDE=Pattern.compile(P+"reconciliations/("+U+")/decision$"),TICKET_CMD=Pattern.compile(P+"release-tickets/("+U+")/(consume|handover-confirmation|stop-resolution|reservation-release)$"),BY_DISPENSE=Pattern.compile(P+"release-decisions/by-dispense/("+U+")$"),ORDER_RX=Pattern.compile(P+"orders/("+U+")/prescription$"),
   REVIEW=Pattern.compile(P+"content-review$"),CONFIG=Pattern.compile(P+"config$"),CONFIG_CMD=Pattern.compile(P+"config/(M08_RULE_PACKAGE|M08_RELEASE_POLICY|M08_INTERACTION_CONTENT)/([1-9][0-9]{0,8})/(approve|retire)$"),INTERACTION_LIST=Pattern.compile(P+"interaction-list$"),REVIEW_SETTINGS=Pattern.compile(P+"review-settings$"),ROUND_TIMES=Pattern.compile(P+"round-times$"),
   ENTRY_ROUTES=Pattern.compile(P+"formulary/("+U+")/versions/([1-9][0-9]{0,8})/routes$"),ALLERGY_CHECK=Pattern.compile(P+"patients/("+U+")/allergy-check$");
  private static final List<String> FORBIDDEN=List.of("Origin","Cookie","Expect","Transfer-Encoding","X-HTTP-Method-Override","X-Tenant-Id","X-Facility-Id","X-Patient-Id","X-Actor-Id","X-Role","X-Capabilities","X-Forwarded-User");
@@ -208,6 +208,7 @@ public final class MedicationHttpHandler implements HttpHandler {
   switch(verb){
    case "consume"->{allow(b,Set.of("commandId","dispenseId","orderVersion","reservationDigest"),Set.of());replyOk(x,rel.consume(a,command,id,dispense,integer(b,"orderVersion"),text(b,"reservationDigest"),now),rid);}
    case "handover-confirmation"->{allow(b,Set.of("commandId","dispenseId","handedOverBy","occurredAt","dispensedQuantity"),Set.of());replyOk(x,rel.confirmHandover(a,command,id,dispense,uuid(b.get("handedOverBy")),instant(b,"occurredAt"),quantity(b.get("dispensedQuantity")),now),rid);}
+   case "reservation-release"->{allow(b,Set.of("commandId","dispenseId"),Set.of());replyOk(x,rel.releaseReservation(a,command,id,dispense,now),rid);}
    default->{allow(b,Set.of("commandId","dispenseId","outcome","resolvedBy"),Set.of());replyOk(x,rel.resolveStop(a,command,id,dispense,text(b,"outcome"),uuid(b.get("resolvedBy")),now),rid);}
   }
  }

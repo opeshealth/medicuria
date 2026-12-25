@@ -56,8 +56,14 @@ test("deliveries and repairs: the person who does the step confirms its papers, 
   assert.match(java.slice(java.indexOf('"'+k+'"')),/^[^;]*?",0,0,1\)/);assert.equal(list.find(s=>s.key===k).default,0);assert.ok(guard.includes(k)&&sql.includes("'"+k+"'"),k);
  }
  for(const step of ["RECEIVE","MATCH","COMPLETE_WORK","VERIFY_WORK","RETURN_TO_SERVICE"])assert.ok(guard.includes("|"+step+'"')&&sql.includes("THEN '"+step+"'"),step);
- for(const strict of ["COMMISSION\"","RECORD_CALIBRATION","QUALIFY"])assert.ok(!guard.includes("|"+strict),strict);
+ for(const strict of ["RECORD_CALIBRATION","QUALIFY"])assert.ok(!guard.includes("|"+strict),strict);
  assert.match(sql,/records_office_proof_required:=medicuria_operations\.hospital_setting/);assert.match(sql,/approver_id<>OLD\.created_by/);
+});
+test("new equipment: the technician's own recorded inspection is enough, unless the hospital has a records office for it",()=>{
+ const k="commissioning_proof_by_records_office",java=read(JAVA+"FacilitySettings.java"),guard=read(JAVA+"RecordsOfficeProof.java"),sql=read(MIG+"V1640__m23_who_confirms_the_first_inspection.sql");
+ assert.match(java.slice(java.indexOf('"'+k+'"')),/^[^;]*?",0,0,1\)/);assert.equal(register("who-confirms-the-papers.json").find(s=>s.key===k).default,0);
+ assert.ok(guard.includes('"M23|ASSET|COMMISSION"')&&guard.includes(k));assert.match(sql,/REGISTERED\|COMMISSIONED' THEN 'COMMISSION'/);assert.ok(sql.includes("step='COMMISSION' THEN '"+k+"'"));
+ assert.match(sql,/approver_id<>OLD\.created_by/);
 });
 test("billing setup offers every posting account the database knows",()=>{
  const known=read(MIG+"V512__m19_expense_accrual_on_approval.sql").match(/CHECK\(role IN\(([^)]*)\)/)[1].match(/[A-Z_]+/g),i18n=read("apps/web/lib/billing-and-cashier/i18n.ts");

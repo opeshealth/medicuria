@@ -59,3 +59,34 @@ test("the refusals of a repair have their own words, and the person who starts t
  for(const c of ["technician_not_on_verified_shift","asset_under_safety_hold","verifier_must_be_independent_of_technician","trusted_evidence_required"])assert.match(http,new RegExp("  "+c+':\\["[^"]+","[^"]+"\\]'));
  assert.match(file("connections-18.ts"),/usual\(fd\("tech","Technician","Technicien","select",true,techs\),me\)/);
 });
+/** Round 3: forms that can never be saved are not offered, and a list that billing did not give says so. */
+test("Correct details only where the service keeps a correction; no Attach a file; commissioning asks what the service needs",()=>{
+ const web=p=>readFileSync(new URL("../apps/web/"+p,import.meta.url),"utf8"),page=web("components/support-clinics/register/Workspace.tsx"),prog=web("components/programmes/drawn/Register.tsx"),conn=web("components/support-clinics/connections-18.ts");
+ assert.match(page,/scr\.create&&!looks&&!!conn\?\.acts\?\.edit&&<Btn ic="pencil"/);
+ for(const s of [page,prog])assert.doesNotMatch(s,/w\.attach|attachFile/);
+ assert.doesNotMatch(prog,/w\.correct\b/);
+ const c=conn.slice(conn.indexOf("const commissioning:Conn"));
+ for(const k of ["inspectionRef","serial","locationRef"])assert.ok(c.slice(0,c.indexOf("const work:Conn")).includes('has("'+k+'")'),k);
+});
+test("the financing pages say that billing gave nothing, in both languages, and the stack gives the service its address",()=>{
+ const web=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+ assert.match(web("apps/web/components/programmes/drawn/useRead.ts"),/state==="UNAVAILABLE"\?"owner":"unavailable"/);
+ assert.equal(web("apps/web/lib/programmes/drawn/words.ts").split('owner:"').length,3);
+ const compose=web("deploy/synthetic/compose.e2e.yaml");assert.match(compose,/MEDICURIA_PROGRAMMES_OWNER_M19_ORIGIN: https:/);assert.match(compose,/OWNER_TOKEN_DIR: \/run\/medicuria-peers\/programmes-owners/);
+ assert.match(web("deploy/synthetic/e2e/peer-tokens.mjs"),/t\.module\?"\."\+t\.module:""/);
+});
+/** "Patient share (%)" was sent as a patient, so no cover tariff could be saved: every programme form must send the names the service keeps. */
+test("each programme form sends the field names and choices of the service",async()=>{
+ const {FORM_REGISTERS}=await import("../apps/web/lib/programmes/drawn/forms.generated.ts");
+ const java=readFileSync(new URL("../services/programmes-core/src/main/java/org/medicuria/programmes/RegistersForms.java",import.meta.url),"utf8");
+ const defs=java.split("new Def(").slice(1);let seen=0;
+ for(const d of defs){
+  const name=d.match(/^"(\w+)"/)[1],form=FORM_REGISTERS[name];if(!form)continue;seen++;
+  const keep=new Map([...d.matchAll(/Field\.patient\(\)|(?:new Field|Field\.\w+)\("(\w+)"/g)].map(m=>[m[1]??"patientRef",m[0]]));
+  for(const [field,kind,codes] of form.fields){
+   assert.ok(keep.has(field),name+"."+field);assert.equal(kind==="PATIENT",field==="patientRef",name+"."+field);
+   for(const c of codes)assert.ok(d.includes('"'+c+'"'),name+"."+field+" "+c);
+  }
+ }
+ assert.equal(seen,Object.keys(FORM_REGISTERS).length);
+});

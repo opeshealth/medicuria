@@ -570,6 +570,34 @@ public class LedgerReportService {
    return out;
   });
  }
+ /**
+  * The general ledger of one account in one currency: the balance before the From day, the entries of the period oldest first with the balance after
+  * each, and the closing balance. The database adds up over all entries, so the balances are right on every page. Balances are debit less credit.
+  */
+ public Map<String,Object> accountMovements(OperationWorkflow.Actor a,String code,String currency,String from,String to,int offset,int limit){
+  a.require("m19:read");
+  if(!code.matches("[A-Za-z0-9_.:-]{1,40}"))throw BillingException.bad("invalid_accountCode");
+  if(offset<0||limit<1||limit>200)throw BillingException.bad("invalid_limit");
+  String asked=currencyParam(currency);LedgerSpan span=LedgerSpan.of(from,to,zone(a));
+  return core.scoped(a,()->{
+   List<String> name=core.jdbc.queryForList("SELECT "+LedgerAccountNames.shown("x.name")+" FROM "+S+"m19_ledger_accounts x WHERE x.cell_id=? AND x.facility_id=? AND x.code=?",String.class,a.cell(),a.facility(),code);
+   if(name.isEmpty())throw BillingException.notFound("not_found");
+   String cur=reportCurrency(a,asked);
+   // One row for each entry: an entry may have several lines on the same account.
+   String entries="WITH e AS (SELECT j.journal_id,j.posted_at,j.kind,sum(l.debit_minor)::bigint AS d,sum(l.credit_minor)::bigint AS c FROM "+S+"m19_journal_lines l "+
+    "JOIN "+S+"m19_journals j ON j.cell_id=l.cell_id AND j.facility_id=l.facility_id AND j.journal_id=l.journal_id "+
+    "WHERE l.cell_id=? AND l.facility_id=? AND l.account_code=? AND j.currency=? AND (?::timestamptz IS NULL OR j.posted_at<?::timestamptz) GROUP BY j.journal_id,j.posted_at,j.kind) ";
+   Map<String,Object> sums=core.jdbc.queryForMap(entries+"SELECT coalesce(sum(d-c) FILTER(WHERE posted_at<?::timestamptz),0)::bigint AS before,coalesce(sum(d-c),0)::bigint AS closing,"+
+    "count(*) FILTER(WHERE ?::timestamptz IS NULL OR posted_at>=?::timestamptz) AS total FROM e",a.cell(),a.facility(),code,cur,span.until(),span.until(),span.from(),span.from(),span.from());
+   Map<String,Object> out=new LinkedHashMap<>();
+   out.put("accountCode",code);out.put("accountName",name.getFirst());out.put("currency",cur);
+   out.put("broughtForwardMinor",num(sums.get("before")));out.put("closingMinor",num(sums.get("closing")));out.put("total",num(sums.get("total")));out.put("offset",offset);out.put("limit",limit);
+   out.put("items",core.jdbc.queryForList(entries+"SELECT journal_id::text AS \"journalId\",posted_at AS \"postedAt\",kind,d AS \"debitMinor\",c AS \"creditMinor\",b AS \"balanceMinor\" "+
+    "FROM (SELECT e.*,(sum(d-c) OVER(ORDER BY posted_at,journal_id))::bigint AS b FROM e) x WHERE ?::timestamptz IS NULL OR posted_at>=?::timestamptz ORDER BY posted_at,journal_id LIMIT ? OFFSET ?",
+    a.cell(),a.facility(),code,cur,span.until(),span.until(),span.from(),span.from(),limit,offset));
+   return out;
+  });
+ }
  /** Flat journal-line export of one currency (the screen turns these real rows into CSV). */
  public Map<String,Object> exportJournals(OperationWorkflow.Actor a,String currency,String from,String to){
   a.require("m19:read");

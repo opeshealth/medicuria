@@ -85,23 +85,37 @@ const READS=Object.freeze({
  "read.statReopen":["analytics",["m28:stat_reopen"]],
  "read.staffNames":["clinical",["authority:read"]],
  "read.patients":["clinical",["patient:read"]],
+ // Counts of the hospital's work by period (the statistics of each service), without names: also shown to the head of a department who holds the right.
+ "read.statistics":["clinical",["statistics:read"]],
+ "read.opsStatistics":["operations",["ops:statistics_read"]],
+ "read.pharmacyStatistics":["pharmacy",["pharmacy.statistics_read"]],
+ // Who the patients of a list are: transport reads the name and the number only.
+ "read.patientNames":["clinical",["patient:read","patient:names"]],
  "read.patientSearch":["clinical",["patient:search"]],
  "read.duplicates":["clinical",["patient:identity-review"]],
  // The hospital's incident reports; without it a person reads their own only.
  "read.hospitalIncidents":["clinical",["incident:read_unit"]],
  "read.allergies":["clinical",["allergy:read"]],
+ // The emergency page: today's arrivals at the desk, registering a new arrival, and doing the triage. The ward manager sees the patients without these steps.
+ "read.arrivals":["clinical",["triage:intake","triage:queue","consultation:arrival","consultation:manage"]],
+ "read.emergencyIntake":["clinical",["triage:emergency-intake"]],
+ "read.triageEntry":["clinical",["triage:assess"]],
  "read.bedOutcomes":["clinical",["adt:outcome:propose","adt:outcome:confirm"]],
  "read.maternity":["clinical",["maternity:read","maternity:write"]],
  // Who may add to a maternity or child record; the ward manager and the director only read it.
  "read.maternityForms":["clinical",["maternity:write"]],
- // Who may order laboratory tests: the ward's order page offers "New order" to these jobs only.
+ // Right to record on a stay: asking for an admission or a transfer and planning a discharge (nurse or prescriber). The ward manager moves patients on the bed board.
+ "read.stayWrite":["clinical",["nursing_task:perform","medication:prescribe"]],
  // Care plans and ward checks of the patients in a ward (nursing service).
  "read.nursingRecord":["clinical",["nursing_plan:read"]],
+ // Who may order laboratory tests: the ward's order page offers "New order" to these jobs only.
  "read.labOrder":["clinical",["lab:order"]],
  "read.imagingAudit":["clinical",["imaging:audit"]],
  // Rights to record: adding a machine or a stock item, and changing a machine's state or entering a badge. Others see the lists without these forms.
  "read.imagingDraft":["clinical",["imaging:config-draft"]],
  "read.imagingApprove":["clinical",["imaging:config-approve"]],
+ // Booking a room time from the imaging schedule: without it the form links an appointment made at the reception.
+ "read.imagingBook":["scheduling",["m02:book"]],
  "read.specialty":["specialty",["m17:read"]],
  "read.theatre":["operations",["m14:read"]],
  "read.theatreIncoming":["operations",["m14:receive"]],
@@ -116,8 +130,13 @@ const READS=Object.freeze({
  // The insurer's answer to a request for agreement, and to a claim: rights to record, held by the finance manager. Other jobs read who is waited for.
  "read.insurerAnswer":["insurance",["m20:auth_record"]],
  "read.claimAnswer":["insurance",["m20:adjudicate"]],
+ // Writing, checking and sending a claim or an appeal: the insurance officer's work. The finance manager reads whose turn it is.
+ "read.claimSend":["insurance",["m20:claim_submit"]],
  "read.medicinePrices":["operations",["m19:medicine_price_read","m19:read"]],
  "read.stockItems":["operations",["m22:read"]],
+ // Rights to record: counting stock and recording a delivered batch. The laboratory's Reagents page offers these steps only to who holds them.
+ "read.stockCount":["operations",["m22:count"]],
+ "read.stockReceive":["operations",["m22:receive"]],
  "read.stockRequests":["operations",["m22:request"]],
  "read.adminSteps":["operations",["m31:read"]],
  // Rights to write and to sign a document: the archive offers these steps only to the jobs that hold them.
@@ -136,6 +155,9 @@ const READS=Object.freeze({
  "read.restrictedSpecialty":["specialty",["m17:restricted_specialty"]],
  // The Health ID links (OHN) of a patient: the reception lists ask only when the job holds this right.
  "read.healthIds":["programmes",["programmes:identity:read"]],
+ // The insurance cover of the patient in front of the person (card facts), and the hospital's list of insurers.
+ "read.patientCover":["insurance",["m20:read","m20:cover_read"]],
+ "read.insurers":["insurance",["m20:read"]],
  "read.programmeFollowUp":["programmes",["programmes:followup:read"]],
  "read.programmeCoverage":["programmes",["programmes:coverage:read"]],
  "read.programmeFinance":["programmes",["programmes:finance:read"]],

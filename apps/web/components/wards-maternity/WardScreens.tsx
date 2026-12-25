@@ -27,6 +27,7 @@ import {RegisterButtons,useStayFacts} from "./WardLists";
 import {ListButtons} from "../drawn-support/ListButtons";
 import {HANDOVER_CHANGED,PrintListButton,WardFormButton} from "./WardDialogs";
 import {useWardNames} from "./use-ward-names";
+import {useCurrentStaff} from "../app-shell/CurrentStaff";
 import {showTime} from "../../lib/facility-profile";
 import {nursingCall} from "../../lib/nursing/client";
 import {uuidV4} from "../../lib/uuid";
@@ -77,11 +78,13 @@ export function WardNotes({l}:{l:"en"|"fr"}){
  const [notes,setNotes]=useState<WardNote[]|"denied"|"failed"|null>(null);const [turn,setTurn]=useState(0);
  const [open,setOpen]=useState<string|null>(null);const [busy,setBusy]=useState(false);const [msg,setMsg]=useState<string|null>(null);
  const [cmd]=useState(()=>new Map<string,string>());const staff=useWardNames();
+ // The service refuses the writer's own acceptance, so the writer is not offered the button.
+ const me=useCurrentStaff()?.toLowerCase()??null,mine=(x:WardNote)=>me!==null&&x.senderId.toLowerCase()===me;
  useEffect(()=>{const on=()=>setTurn(x=>x+1);window.addEventListener(HANDOVER_CHANGED,on);return()=>window.removeEventListener(HANDOVER_CHANGED,on);},[]);
  useEffect(()=>{let live=true;void nursingCall("GET","handover-notes",undefined,"scope=unit&limit=100").then(r=>{if(!live)return;
   setNotes(o=>r.ok&&Array.isArray(r.data.notes)?(r.data.notes as WardNote[]).filter(x=>typeof x?.noteId==="string"&&typeof x.body==="string"):Array.isArray(o)?o:!r.ok&&(r.status===401||r.status===403)?"denied":"failed");});return()=>{live=false;};},[turn]);
  useAutoRefresh(()=>setTurn(x=>x+1),!busy);
- const list=Array.isArray(notes)?notes:[];const shown=list.find(x=>x.noteId===open)??list.find(x=>x.status==="OPEN")??list[0];
+ const list=Array.isArray(notes)?notes:[];const shown=list.find(x=>x.noteId===open)??list.find(x=>x.status==="OPEN"&&!mine(x))??list.find(x=>x.status==="OPEN")??list[0];
  const wardOf=(b:string)=>{const i=b.indexOf(": ");return i>0&&i<=60?b.slice(0,i):"—";};
  const state=(s:string)=>s==="ACKNOWLEDGED"?tw(l,["Accepted","Acceptée"]):tw(l,["To accept","À accepter"]);
  const accept=async(x:WardNote)=>{
@@ -97,7 +100,7 @@ export function WardNotes({l}:{l:"en"|"fr"}){
      <button key="o" type="button" className="button-secondary b" aria-pressed={shown?.noteId===x.noteId} onClick={()=>setOpen(x.noteId)}><FileText aria-hidden="true"/><span>{tw(l,["Open","Ouvrir"])}</span></button>]}))}/>}
    {list.length===100&&<p className="fnote">{tw(l,["Only the 100 latest are shown.","Seules les 100 dernières sont affichées."])}</p>}
   </Card>
-  {shown&&<Card id="wh-note" title={wardOf(shown.body)+" · "+staff(shown.senderId)} actions={shown.status==="OPEN"?<div className="cx-row"><button type="button" className="button-primary b" disabled={busy} aria-busy={busy} onClick={()=>void accept(shown)}><Check aria-hidden="true"/>{w14(l,"Accept")}</button></div>:undefined}>
+  {shown&&<Card id="wh-note" title={wardOf(shown.body)+" · "+staff(shown.senderId)} actions={shown.status==="OPEN"&&!mine(shown)?<div className="cx-row"><button type="button" className="button-primary b" disabled={busy} aria-busy={busy} onClick={()=>void accept(shown)}><Check aria-hidden="true"/>{w14(l,"Accept")}</button></div>:undefined}>
    <p className="fnote">{w14(l,"Another person accepts.")}</p>{msg&&<p className="fnote" role="status">{msg}</p>}
    <p>{shown.body}</p>{shown.acknowledgedBy&&<p className="fnote">{tw(l,["Accepted by ","Acceptée par "])+staff(shown.acknowledgedBy)}</p>}
   </Card>}

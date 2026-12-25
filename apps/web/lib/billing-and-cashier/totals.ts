@@ -8,7 +8,7 @@ export type CurrencyTotals = {
   /** Refunds paid out today, of payments and of deposits. */ givenBackMinor: number;
   /** Payments and deposits of each day. */ byDay: {day: string; amountMinor: number}[];
   depositsByTender: {tenderCode: string; amountMinor: number}[];
-  byHour: {hour: number; amountMinor: number}[];
+  /** Payments and deposits of each hour of today. */ byHour: {hour: number; amountMinor: number}[];
   byTender: {tenderCode: string; kind: string; amountMinor: number; checkedMinor: number; toCheckMinor: number}[];
   byCategory: {category: string; amountMinor: number}[];
 };
@@ -22,7 +22,7 @@ export function totalsOf(data: unknown): CurrencyTotals[] {
     todayDepositsMinor: num(c.todayDepositsMinor), todayDepositReceipts: num(c.todayDepositReceipts), receivedMinor: num(c.todayMinor) + num(c.todayDepositsMinor), givenBackMinor: num(c.todayGivenBackMinor),
     depositsByTender: list(c.depositsByTender).map((x) => ({tenderCode: String(x.tenderCode ?? ""), amountMinor: num(x.amountMinor)})),
     byDay: list(c.byDay).map((x) => ({day: String(x.day ?? ""), amountMinor: num(x.amountMinor) + num(x.depositsMinor)})),
-    byHour: list(c.byHour).map((x) => ({hour: num(x.hour), amountMinor: num(x.amountMinor)})),
+    byHour: list(c.byHour).map((x) => ({hour: num(x.hour), amountMinor: num(x.amountMinor) + num(x.depositsMinor)})),
     byTender: list(c.byTender).map((x) => ({tenderCode: String(x.tenderCode ?? ""), kind: String(x.kind ?? ""), amountMinor: num(x.amountMinor), checkedMinor: num(x.checkedMinor), toCheckMinor: num(x.toCheckMinor)})),
     byCategory: list(c.byCategory).map((x) => ({category: String(x.category ?? ""), amountMinor: num(x.amountMinor)})),
   }));

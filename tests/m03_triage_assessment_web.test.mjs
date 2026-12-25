@@ -46,6 +46,9 @@ test("vitals validate ranges and map to accepted OBSERVATION_RECORD bodies",()=>
  assert.ok(ok.observations.some(o=>o.code==="SPO2_ROOM_AIR"&&o.unit==="%"));
  assert.ok(ok.observations.every(o=>o.takenAt===now.toISOString()));
  for(const o of ok.observations)assert.ok(parseTriageCommand({screen:"M03-S03",commandId:id(),expectedRevision:3,action:"OBSERVATION_RECORD",observation:o}));
+ const set=observations=>parseTriageCommand({screen:"M03-S03",commandId:id(),expectedRevision:3,action:"OBSERVATION_SET",observations});
+ assert.deepEqual(set(ok.observations).observations,ok.observations,"the whole set goes in one command");
+ assert.equal(set([]),null);assert.equal(set([ok.observations[0],ok.observations[0]]),null,"one id twice");assert.equal(set([ok.observations[0],{...ok.observations[1],recordedBy:"x"}]),null);
  assert.equal(buildObservations({heartRate:"400"},now).errors.heartRate,"range");
  assert.equal(buildObservations({systolic:"120"},now).errors.diastolic,"pair");
  assert.equal(buildObservations({spo2:"95"},now).errors.oxygen,"oxygen");

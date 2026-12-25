@@ -6,7 +6,7 @@
  * head, chips, filters, columns and empty line; a chip or column the service does not give stays with no count or "—". Nothing is computed
  * here except counting the rows that were read. The decisions stay on the existing stores screens, which the service re-authorises.
  */
-import {useStaffNames} from "../notes/use-staff-names";
+import {colleague,useStaffNames} from "../notes/use-staff-names";
 import Link from "next/link";
 import {useCallback,useEffect,useMemo,useState,type ReactNode} from "react";
 import {ArrowRight,Check,ClipboardList,Eye,Flag,Printer,Snowflake,Trash2} from "lucide-react";
@@ -26,7 +26,8 @@ import {StockListPreview} from "./StockHeadActions";
 import {STOCK_EXISTING,STOCK_SPEC,stockRecordName} from "./stock-office-text";
 import {STOCK_ICON} from "./StockOfficePages";
 import {useStockFilters} from "./StockFilterBar";
-import {StockPager,useStockDisplay} from "./StockOfficeShared";
+import {StockPager,useOwnStaffRecord,useStockDisplay} from "./StockOfficeShared";
+import {useCapabilities} from "../ui/ActionButton";
 import {officeRefusal} from "../../lib/stock-requests/labels";
 import {useCurrencyCode} from "../../lib/facility-currency";
 import {stepHref,useOpenOnce,useOpenStep} from "./open-step";
@@ -103,7 +104,7 @@ function chipOf(page:LivePage,r:Row):number[]{
 const KNOWN:Record<LivePage,number[]>={reorder:[0],"batches-and-expiry":[1,2],adjustments:[0,1,3,4],"stock-counts":[0,1,2,3,4,5]};
 
 // quick: setting stock_show_batch_quick_actions ("Use first" and "Dispose" on batch rows), shown as shipped.
-type RowActions={useFirst:(r:Row)=>void;decide:(r:Row,accept:boolean)=>void;/** A refusal needs its reason: it goes through the drawn form. */lang:Lang;reload:()=>void;/** The hospital currency: a recorded price in another one is not proposed. */currency:string;reqSaved:()=>void;/** The row whose form another page asked to open. */startId:string;busy:boolean;quick?:boolean};
+type RowActions={useFirst:(r:Row)=>void;decide:(r:Row,accept:boolean)=>void;/** A refusal needs its reason: it goes through the drawn form. */lang:Lang;reload:()=>void;/** Another person's adjustment, and a job that decides on them: only then Approve and Reject are offered. */mayDecide:(r:Row)=>boolean;/** The hospital currency: a recorded price in another one is not proposed. */currency:string;reqSaved:()=>void;/** The row whose form another page asked to open. */startId:string;busy:boolean;quick?:boolean};
 /** The cells of one row on each page. */
 function cells(page:LivePage,r:Row,w:Words,href:string,acts:RowActions):ReactNode[]{
  const open=<Link key="o" className={cx("button-secondary",css.rowBtn)} href={href}><Eye aria-hidden="true"/>{w.open}</Link>;
@@ -124,7 +125,7 @@ function cells(page:LivePage,r:Row,w:Words,href:string,acts:RowActions):ReactNod
    return [<span key="a"><b>{stockRecordName(r,timeOf(r))}</b><small className={css.sub}>{[str(r.recordNo)?timeOf(r):"",str(r.askedBy)].filter(Boolean).join(" · ")}</small></span>,
     <span key="i">{str(r.lot)}<small className={css.sub}>{str(r.bin)}</small></span>,(w.dir[str(r.direction) as "INCREASE"]??"")+(num(r.quantity)??"—"),
     w.reasons[reason]??reason,<span key="s" className={cx(css.opill,st==="APPROVED"?css.ok:st==="REJECTED"?css.urg:css.warn)}>{w.status[st as "PENDING"]??st}{str(r.reviewNote)&&<small className={css.sub}>{str(r.reviewNote)}</small>}</span>,
-    <span key="a" className={css.actions}>{open}<Link key="p" className={cx("button-secondary",css.rowBtn)} href={"/workforce/stores/adjustments/"+str(r.adjustmentId)+"/print"}><Printer aria-hidden="true"/>{w.print}</Link>{st==="PENDING"&&<><button type="button" data-approve={str(r.adjustmentId)} className={cx("button-primary",css.rowBtn)} disabled={acts.busy} onClick={()=>acts.decide(r,true)}>{w.approve}</button>
+    <span key="a" className={css.actions}>{open}<Link key="p" className={cx("button-secondary",css.rowBtn)} href={"/workforce/stores/adjustments/"+str(r.adjustmentId)+"/print"}><Printer aria-hidden="true"/>{w.print}</Link>{st==="PENDING"&&acts.mayDecide(r)&&<><button type="button" data-approve={str(r.adjustmentId)} className={cx("button-primary",css.rowBtn)} disabled={acts.busy} onClick={()=>acts.decide(r,true)}>{w.approve}</button>
      <StockFormButton page="adjustments" id="adjno" lang={acts.lang} label={w.reject} row={r} refText={stockRecordName(r,timeOf(r))} onSaved={acts.reload}/></>}</span>];}
   case "stock-counts":if(str(r.sheetId)){const st=str(r.state);
    // A planned sheet: what to count and how far it is. Counting is one press from here.
@@ -167,7 +168,9 @@ export function StockLivePage({page}:{page:LivePage}){
   if(page==="batches-and-expiry")void read(OFFICE+"held-batches?limit=100").then(r=>setHeldCount(r.state==="ok"?r.rows.length:null));},[page]);
  const act=useCallback(async(fn:()=>Promise<unknown>)=>{setBusy(true);setProblem(null);setDone(null);
   try{await fn();load();}catch(e){setProblem(e instanceof OperationsError?e.message:"operations_unavailable");}finally{setBusy(false);}},[load]);
+ const mine=useOwnStaffRecord().actorId,rights=useCapabilities("operations",[page==="adjustments"?"m22:adjust":null]);
  const rowActs:RowActions={
+  mayDecide:r=>rights.can("m22:adjust")!==false&&(!mine||str(r.requestedBy).toLowerCase()!==mine.toLowerCase()),
   quick:display("stock_show_batch_quick_actions"),
   useFirst:r=>void act(async()=>{await commandOnce(OFFICE+"lots/use-first",{itemId:str(r.itemId),lot:str(r.lot),commandId:uuidV4()});}),
   decide:(r,accept)=>void act(async()=>{await call("M22/stores/adjustments/"+str(r.adjustmentId)+"/decision",{method:"POST",body:{accept}});}),
@@ -177,7 +180,7 @@ export function StockLivePage({page}:{page:LivePage}){
  useEffect(()=>{const id=setInterval(()=>{if(document.visibilityState==="visible")load();},30000);return ()=>clearInterval(id);},[load]);
  const staff=useStaffNames();
  const rows=useMemo<Row[]>(()=>data.state!=="ok"?[]:page==="reorder"?data.rows.filter(r=>r.belowReorderPoint===true)
-  :data.rows.map(r=>str(r.requestedBy)?{...r,askedBy:staff.people.find(p=>p.practitionerId.toLowerCase()===str(r.requestedBy).toLowerCase())?.displayName??""}:r),[data,page,staff]);
+  :data.rows.map(r=>str(r.requestedBy)?{...r,askedBy:colleague(staff,str(r.requestedBy))?.displayName??""}:r),[data,page,staff]);
  const flt=useStockFilters({labels:spec.filters??[],enLabels:STOCK_SPEC[page].en.filters??[],rows,lang,partial:w.partial,onChange:()=>setPg(1)});
  const chips=(spec.chips??[]).map((label,i)=>({key:String(i),label,count:data.state==="ok"&&KNOWN[page].includes(i)?(i===0?rows.length:rows.filter(r=>chipOf(page,r).includes(i)).length):undefined}));
  const known=chip===0||KNOWN[page].includes(chip);
@@ -260,7 +263,7 @@ function FreezePanel({lang,hideIdle=false}:{lang:Lang;hideIdle?:boolean}){
   <div className={css.bar}><h2 className={css.cardTitle}>{L.title}</h2></div>
   {problem&&<p className={css.crit} role="alert">{officeRefusal(lang,problem)}</p>}
   {rows===null?<StateMessage kind="loading" lang={lang} message={fr?"Chargement…":"Loading…"}/>
-   :active?<><p className={css.line} role="status">{L.active} {L.by} {staff.people.find(p=>p.practitionerId.toLowerCase()===str(active.startedBy).toLowerCase())?.displayName??(fr?"un membre du personnel":"a member of staff")} {L.at} {showTime(str(active.startedAt))} — {str(active.reason)}</p>
+   :active?<><p className={css.line} role="status">{L.active} {L.by} {colleague(staff,str(active.startedBy))?.displayName??(fr?"un membre du personnel":"a member of staff")} {L.at} {showTime(str(active.startedAt))} — {str(active.reason)}</p>
     <div className={css.bar}><button type="button" className={cx("button-primary",css.rowBtn)} disabled={busy} onClick={()=>void run(async()=>{await commandOnce(OFFICE+"count-freezes/"+str(active.freezeId)+"/end",{commandId:uuidV4()});})}><Check aria-hidden="true"/>{L.end}</button></div></>
    :<><div className={css.bar}><p className={css.line} role="status">{L.none}</p></div>
     <div className={css.bar}><label className={css.filter}>{L.reason}<input className={css.select} value={reason} onChange={e=>setReason(e.target.value)}/></label>

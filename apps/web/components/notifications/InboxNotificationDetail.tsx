@@ -73,12 +73,12 @@ export function InboxNotificationDetail({id}:{id:string}){
  const canAck=item&&item.state!=="ACKNOWLEDGED"&&(item.state==="DELIVERED"||item.state==="ESCALATED"||Boolean(item.local_escalated_at));
  return <section className={styles.root} lang={lang}>
   <Link href={screenPath("M37-S01")}><ArrowLeft className="icon-sm" aria-hidden="true"/> {t.inbox}</Link>
-  <div className={styles.head}><h1 data-screen-id="M37-S02">{own(item?.title??"",lang==="fr")||noticeKind(item?.template_ref,lang)||t.heading}</h1></div>
+  <div className={styles.head}><h1 data-screen-id="M37-S02">{own(item?.title??"",lang==="fr",item?.template_ref)||noticeKind(item?.template_ref,lang)||t.heading}</h1></div>
   {outcome&&<p className={styles.notice} role={outcome==="done"?"status":"alert"}>{t[outcome]}{outcome==="refused"&&refusal&&refusal!=="—"?" ("+refusal+")":""}</p>}
   {state==="loading"&&<p role="status">{t.loading}</p>}
   {state==="missing"&&<p role="status">{t.missing}</p>}
   {state==="failed"&&<div role="alert"><p>{t.failed}</p><button className={buttons.secondary} onClick={refresh}><RefreshCw className="icon-md" aria-hidden="true"/>{t.retry}</button></div>}
-  {item&&<div className={styles.details}>{item.body&&<p style={{whiteSpace:"pre-line",overflowWrap:"anywhere"}}>{own(item.body,lang==="fr")}</p>}<dl>
+  {item&&<div className={styles.details}>{item.body&&<p style={{whiteSpace:"pre-line",overflowWrap:"anywhere"}}>{own(item.body,lang==="fr",item.template_ref)}</p>}<dl>
    <div><dt>{t.status}</dt><dd>{stateWord(lang,item.state)}</dd></div>
    <div><dt>{t.channel}</dt><dd>{stateWord(lang,item.channel)}</dd></div>
    {item.severity&&<div><dt>{t.priority}</dt><dd>{stateWord(lang,item.severity)}</dd></div>}

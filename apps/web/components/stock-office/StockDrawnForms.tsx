@@ -15,7 +15,8 @@ import {STOCK_FORMS,type DrawnForm} from "./stock-forms-generated";
 import {StockStepButton} from "./StockStepActions";
 import {call,OperationsError} from "../../lib/facility-configuration/api";
 import {uuidV4} from "../../lib/uuid";
-import {FORM_FIELDS,RECORD_FORMS,wireFor,wireId,wireRequest,type WireRow} from "./stock-form-wiring";
+import {useCapabilities} from "../ui/ActionButton";
+import {FORM_FIELDS,FORM_RIGHT,RECORD_FORMS,wireFor,wireId,wireRequest,type WireRow} from "./stock-form-wiring";
 import {OPTION_SOURCES,toOptions,type Opt} from "./stock-form-options";
 import {listRows} from "./stock-lists";
 import {payingDepartments} from "./OrderSentButton";
@@ -170,7 +171,8 @@ export function StockFormBar({page,lang,refText,record=false,row,omit,onSaved,st
  /** Forms the page already draws elsewhere (its head or its cards): not repeated here. */
  omit?:readonly string[];onSaved?:()=>void}){
  /** On a requisition's comparison the drawn "Choose" sits on each quotation row (QuoteRows), not in the bar. */
- const list=stockForms(page,record).filter(f=>!(record&&page==="quotations"&&f.id==="choose")&&!omit?.includes(f.id));const [open,setOpen]=useState<DrawnForm|null>(()=>start?list.find(f=>f.id===start)??null:null);
+ const may=useCapabilities("operations",stockForms(page,record).map(f=>FORM_RIGHT[page+"/"+f.id]));
+ const list=stockForms(page,record).filter(f=>may.can(FORM_RIGHT[page+"/"+f.id])!==false&&!(record&&page==="quotations"&&f.id==="choose")&&!omit?.includes(f.id));const [open,setOpen]=useState<DrawnForm|null>(()=>start?list.find(f=>f.id===start)??null:null);
  const quotes=record&&page==="quotations"&&typeof row?.itemId==="string"?<QuoteRows itemId={row.itemId} lang={lang} row={row}/>:null;
  const steps=record||omit?.includes("steps")?[]:PAGE_STEPS[page]??[];
  if(!list.length&&!steps.length&&!quotes)return null;
@@ -185,8 +187,8 @@ export function StockFormBar({page,lang,refText,record=false,row,omit,onSaved,st
 
 /** One drawn form behind its own button, for the page head and the cards the drawing puts a button in. Nothing is drawn for an unknown form. */
 export function StockFormButton({page,id,lang,label,primary,row,refText,onSaved,title,start}:{title?:string;/** Opens at once. */start?:boolean;page:string;id:string;lang:Lang;label:string;primary?:boolean;row?:WireRow;refText?:string;onSaved?:()=>void}){
- const [open,setOpen]=useState(!!start);const form=(STOCK_FORMS[page]??[]).find(f=>f.id===id);
- if(!form)return null;
+ const [open,setOpen]=useState(!!start);const form=(STOCK_FORMS[page]??[]).find(f=>f.id===id);const right=FORM_RIGHT[page+"/"+id],may=useCapabilities("operations",[right]);
+ if(!form||may.can(right)===false)return null;
  const I=iconOf(form.en);
  return <><button type="button" className={(primary?"button-primary":"button-secondary")+" b"} onClick={()=>setOpen(true)}><I aria-hidden="true" strokeWidth={2}/><span>{label}</span></button>
   {open&&<Dialog form={form} page={page} lang={lang} refText={refText??""} row={row} title={title} onSaved={onSaved} onClose={()=>setOpen(false)}/>}</>;

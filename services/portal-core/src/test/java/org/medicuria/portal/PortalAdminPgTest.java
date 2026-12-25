@@ -56,7 +56,7 @@ class PortalAdminPgTest {
   var jdbc=new JdbcTemplate(runtime);
   var portal=new PortalStore(jdbc,JsonMapper.builder().build(),new DataSourceTransactionManager(runtime),
    Clock.systemUTC(),"medicuria_portal_runtime");
-  store=new PortalAdminStore(portal,jdbc,true,72,true);
+  store=new PortalAdminStore(portal,jdbc,true,72,true,true);
  }
 
  @Test void defaultsAreServedUntilAChangeIsApproved(){

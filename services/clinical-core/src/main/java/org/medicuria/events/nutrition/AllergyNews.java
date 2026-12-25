@@ -66,7 +66,7 @@ public final class AllergyNews {
         return sent;
     }
 
-    /** Patients in a bed whose newest list is known and already at the kitchen. A list that is unknown, withdrawn or still on its way is left out. */
+    /** Patients in a bed whose newest list is known and already at the kitchen. A list that is unknown, withdrawn without words or still on its way is left out. */
     private List<Bed> inBeds() throws SQLException {
         return lists.transaction(db -> {
             List<Bed> out=new ArrayList<>();
@@ -80,7 +80,8 @@ public final class AllergyNews {
                         (o.tenant_id,o.facility_id,o.event_id,o.aggregate_id,o.aggregate_revision)
                     JOIN m07_nutrition_delivery.receipts r ON (r.tenant_id,r.facility_id,r.source_event_id)=(o.tenant_id,o.facility_id,o.event_id)
                      AND r.disposition='DELIVERED'
-                    WHERE c.admitted AND COALESCE(f.projection->'feed'->>'state','LISTED') IN ('LISTED','NO_KNOWN')
+                    WHERE c.admitted AND (COALESCE(f.projection->'feed'->>'state','LISTED') IN ('LISTED','NO_KNOWN')
+                        OR f.projection->'feed'->'allergyWords' IS NOT NULL)
                       AND NOT EXISTS (SELECT FROM public.clinical_outbox n WHERE (n.tenant_id,n.facility_id,n.aggregate_type,n.aggregate_id)=
                             (o.tenant_id,o.facility_id,o.aggregate_type,o.aggregate_id) AND n.aggregate_revision>o.aggregate_revision)
                     ORDER BY f.patient_id

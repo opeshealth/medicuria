@@ -206,6 +206,16 @@ _verify["responses"] = {"200": {"description": "Verification result", "content":
     "valid": {"type": "boolean"}, "employmentCurrent": {"type": "boolean"}, "staffNumber": {"type": "string"}, "name": {"type": "string"},
     "jobTitle": {"type": ["string", "null"]}, "department": {"type": ["string", "null"]}, "issuedAt": {"type": "string"}}}}}},
     "503": {"description": "card_signing_not_configured", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}}
+# The names of the staff for every signed-in member of staff: name and job title only, nothing else of the staff file.
+_names = paths["/staff-names"]["get"]
+_names["summary"] = "Names and jobs of the staff"
+_names["description"] = ("Who did something, by name, for every signed-in member of staff (`staff:self_profile`, or `m24:staff_read`). Each item holds the account "
+    "reference, the name and the job title only: no staff record number, department, telephone or any other part of the staff file. People without an account "
+    "are left out, and a confidential staff record follows the same rule as in the staff directory.")
+_names["responses"]["200"] = {"description": "The names of the staff with an account, by family name", "content": {"application/json": {"schema": {
+    "type": "object", "required": ["items"], "properties": {"items": {"type": "array", "maxItems": 5000, "items": {
+        "type": "object", "additionalProperties": False, "required": ["userRef", "displayName", "role"], "properties": {
+            "userRef": {"type": "string", "format": "uuid"}, "displayName": {"type": "string"}, "role": {"type": "string", "description": "Job title"}}}}}}}}}
 _LEAD_WRITE = ("The head of the department may do this for the own department without that permission; so may the assistant "
                "(setting `department_assistant_prepares_roster`, or while acting for an absent head). Any other department answers `403 permission_denied`.")
 _LEAD_READ = "The head and the assistant of a department may read the own department without that permission; lists then contain only that department."
@@ -245,7 +255,7 @@ READ_NOTES = {
     "rosterReview": "Who may decide is the setting `department_roster_approver`: DIRECTOR (default, holder of `m24:department_head_manage`), REVIEWER (`m24:roster_review`) or EITHER; anybody else gets `403 permission_denied` with the detail `ROSTER_APPROVER_<setting>`. "
                     "Never a person who opened, filled, changed or submitted the roster (`403 reviewer_must_be_independent`, repeated by the database). Returning it needs a note (`422 reason_required`).",
     "leaveDecision": "The leave of a head of department or assistant is decided by whom the setting `head_leave_approver` names: DIRECTOR (`m24:department_head_manage`), HR (`m24:leave_decide`) or EITHER (default); anybody else gets `403 permission_denied` with the detail `HEAD_LEAVE_APPROVER_<setting>`. "
-                     "Other leave needs `m24:leave_decide`. Nobody decides their own leave, whoever asked for it (`403 decider_is_subject`), nor a request they entered (`403 decider_must_be_independent`). The person and whoever asked get a message.",
+                     "Other leave is decided by whom `staff_leave_approver` names: HEAD (default: the head of the person's department, or the assistant standing in; a holder of `m24:department_head_manage` where there is no head or the head is away; holders of `m24:leave_decide` always) or HR (`m24:leave_decide` only); the detail is then `STAFF_LEAVE_APPROVER_<setting>`. Nobody decides their own leave, whoever asked for it (`403 decider_is_subject`), nor a request they entered (`403 decider_must_be_independent`). The person and whoever asked get a message.",
     "leaveEnd": "Ends approved leave early (`lastDay`) or cancels it (no `lastDay`), with a reason, by whoever may decide that leave; never one's own (`403 decider_is_subject`). The days not taken come back and the earlier dates stay in the history. Refused for leave that is over (`409 invalid_transition`) and for unpaid leave already in a live payroll run (`409 run_already_live`). List items carry `canEnd` and `endReason`.",
     "headcountDecide": _RECRUITS + " The asker gets a message.",
     "establishment": "Each proposal carries `canDecide`, true when the reader can decide it now.",

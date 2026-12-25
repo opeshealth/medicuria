@@ -54,7 +54,7 @@ const W={
   askMerge:"Ask to merge",mergeTitle:"Ask to merge records",mergeInfo:"Merging cannot be undone easily. The record you have open is kept. A second person decides.",send:"Send to records officer",merged:"Merge {a} with {b} requested. A second person in the records office decides.",none:"None found.",noChanges:"No changes.",historyFailed:"The change history could not be read.",changedOld:"{o} changed ({r})",changedPhone:"phone {o} changed",verifiedBy:"identity verified by {n} ({e})",ageAbout:"{n} years (estimated)",born:"born",
   steps:["Point","Location","Team","Questions","Review"],fiveSteps:"Five short steps",newPoint:"New check-in point",editPoint:"Edit check-in point",nameEn:"Name in English",nameFr:"Name in French",dept:"Department",
   depts:["Outpatients","Maternal and child health","Surgery","Emergency","Laboratory","Pharmacy"],block:"Block",floor:"Floor",door:"Door number",doorShort:"Door",doctor:"Doctor",nurse:"Assisting nurse",noneOpt:"None",
-  noStaffYet:"Nobody can be chosen yet. The administrator gives the first doctor a room in Hospital settings, Departments, wards and consultation points.",
+  noStaffYet:"The staff list is empty. Create the point now and add the doctor later with Edit. The administrator adds staff in Hospital settings, Departments, wards and consultation points.",staffUnread:"The staff list could not be read. You can still create the point and add the doctor later with Edit.",doctorLater:"Added later",
   onDuty:"Only staff on duty today are listed. They see this point's queue.",onDutyAll:"All staff are listed: no duty roster limits today's list. They see this point's queue.",always:"1. What brings you today? (always asked)",pregnant:"Also ask: Are you pregnant?",pregnantQ:"Pregnancy question",yes:"Yes",no:"No",
   back:"Back",continue:"Continue",create:"Create with QR code",saveChanges:"Save changes",changed:"(changed)",nothingChanged:"Nothing has changed",
   qrSame:"The QR code stays the same. Print the poster and door card again.",qrCard:"The QR code stays the same. Print the door card again; the poster is still right.",
@@ -80,7 +80,7 @@ const W={
   askMerge:"Demander la fusion",mergeTitle:"Demander la fusion des dossiers",mergeInfo:"Une fusion s’annule difficilement. Le dossier ouvert est conservé. Une seconde personne décide.",send:"Envoyer au responsable des dossiers",merged:"Fusion de {a} avec {b} demandée. Une seconde personne du service des dossiers décide.",none:"Aucun trouvé.",noChanges:"Aucune modification.",historyFailed:"L’historique des modifications n’a pas pu être lu.",changedOld:"{o} modifié ({r})",changedPhone:"téléphone {o} modifié",verifiedBy:"identité vérifiée par {n} ({e})",ageAbout:"{n} ans (estimé)",born:"né(e) le",
   steps:["Point","Emplacement","Équipe","Questions","Vérification"],fiveSteps:"Cinq étapes courtes",newPoint:"Nouveau point d’enregistrement",editPoint:"Modifier le point d’enregistrement",nameEn:"Nom en anglais",nameFr:"Nom en français",dept:"Département",
   depts:["Consultations externes","Santé maternelle et infantile","Chirurgie","Urgences","Laboratoire","Pharmacie"],block:"Bloc",floor:"Étage",door:"Numéro de porte",doorShort:"Porte",doctor:"Médecin",nurse:"Infirmier(e) assistant(e)",noneOpt:"Aucun",
-  noStaffYet:"Personne ne peut encore être choisi. L’administrateur affecte le premier médecin dans Paramètres de l’hôpital, Services, unités et points de consultation.",
+  noStaffYet:"La liste du personnel est vide. Créez le point maintenant et ajoutez le médecin plus tard avec Modifier. L’administrateur ajoute le personnel dans Paramètres de l’hôpital, Services, unités et points de consultation.",staffUnread:"La liste du personnel n’a pas pu être lue. Vous pouvez créer le point et ajouter le médecin plus tard avec Modifier.",doctorLater:"Ajouté plus tard",
   onDuty:"Seul le personnel de service aujourd’hui est listé. Il voit la file de ce point.",onDutyAll:"Tout le personnel est listé : aucun planning de garde ne limite la liste du jour. Il voit la file de ce point.",always:"1. Quel est le motif de votre visite ? (toujours posée)",pregnant:"Demander aussi : Êtes-vous enceinte ?",pregnantQ:"Question sur la grossesse",yes:"Oui",no:"Non",
   back:"Retour",continue:"Continuer",create:"Créer avec le QR code",saveChanges:"Enregistrer les modifications",changed:"(modifié)",nothingChanged:"Rien n’a changé",
   qrSame:"Le QR code reste le même. Imprimez de nouveau l’affiche et la carte de porte.",qrCard:"Le QR code reste le même. Imprimez de nouveau la carte de porte ; l’affiche reste juste.",
@@ -561,9 +561,9 @@ export function PointWizard({point,points,waiting=0,lang,t,onDone}:{point?:Point
  },[place]);
  const [step,setStep]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState("");
  // dutyOnly: the server limited the list to the published roster of today (setting m03.checkInPoints.staffOnDutyOnly); the sentence says which it is.
- const [staff,setStaff]=useState<Practitioner[]|null>(null),[dutyOnly,setDutyOnly]=useState(false),[doors,setDoors]=useState<Map<string,{block?:string|null;floor?:string|null;door?:string|null}>|null>(null);
+ const [staff,setStaff]=useState<Practitioner[]|null>(null),[dutyOnly,setDutyOnly]=useState(false),[staffFailed,setStaffFailed]=useState(false),[doors,setDoors]=useState<Map<string,{block?:string|null;floor?:string|null;door?:string|null}>|null>(null);
  useEffect(()=>{let live=true;void request<{practitioners:Practitioner[];limitedToDuty?:boolean}>(STAFF_PATH+"?duty=today").then(r=>{if(!live)return;
-   setStaff(r.ok&&Array.isArray(r.data.practitioners)?r.data.practitioners:[]);setDutyOnly(r.ok&&r.data.limitedToDuty===true);});
+   setStaff(r.ok&&Array.isArray(r.data.practitioners)?r.data.practitioners:[]);setStaffFailed(!r.ok);setDutyOnly(r.ok&&r.data.limitedToDuty===true);});
   void readPlaces(false).then(m=>{if(live)setDoors(m as typeof doors);});return()=>{live=false;};},[]);
  // "Are you pregnant?" is one of the point's own yes/no check-in questions; ticking it adds (or switches on) that question for this point.
  const [asks,setAsks]=useState<Question[]>([]),[preg,setPreg]=useState(!point);   // ticked at the start of a new point, as drawn
@@ -578,7 +578,8 @@ export function PointWizard({point,points,waiting=0,lang,t,onDone}:{point?:Point
    // Said here: the point is created before its door is sent, so a door refused by the service would leave a point without a place.
    const bad=doorRefusal(d.dn,lang);if(bad)return bad;
    for(const [id,p] of doors??new Map())if(id!==point?.pointId&&p?.block===d.block&&p?.floor===d.floor&&p?.door===d.dn.trim())return t.doorUsed;}
-  if(k===2&&!d.doc)return t.needDoctor;
+  // With nobody to choose, the point is made without its doctor (shown as "No doctor" in the list) and the doctor is added later.
+  if(k===2&&!d.doc&&staff?.length!==0)return t.needDoctor;
   if(k===2){const o=points.find(p=>p.pointId!==point?.pointId&&p.active&&(p.staff??[]).some(s=>s.role==="DOCTOR"&&s.staffId===d.doc));
    if(o)return fill(t.doctorBusy,{n:nameOf(d.doc),p:lang==="fr"?o.nameFr:o.nameEn});}
   return "";
@@ -588,7 +589,7 @@ export function PointWizard({point,points,waiting=0,lang,t,onDone}:{point?:Point
  if(point&&preg!==!!asked?.active)changed.push("preg");
  // Department, block and floor are stored as codes: Review shows the words of the hospital's lists in the screen's language.
  const LISTS:Partial<Record<keyof Draft,ReceptionOption[]>>={dept:places.departments,block:places.blocks,floor:places.floors};
- const show=(k:keyof Draft)=>{if(k==="doc"||k==="nurse")return nameOf(d[k])||(k==="nurse"?t.noneOpt:"");const o=LISTS[k]?.find(x=>x.code===d[k]);return o?word(o):d[k];};
+ const show=(k:keyof Draft)=>{if(k==="doc"||k==="nurse")return nameOf(d[k])||(k==="nurse"?t.noneOpt:staff?.length===0?t.doctorLater:"");const o=LISTS[k]?.find(x=>x.code===d[k]);return o?word(o):d[k];};
  /** The register's people of one profession; the person already at the point always stays. When no profession code of the register matches
   *  (each hospital names its own), everyone is listed rather than nobody. The server still decides who may be assigned. */
  const staffFor=(codes:RegExp,kept:string):[string,string][]=>{const all=staff??[],own=all.filter(s=>codes.test((s.professionCode??"").toUpperCase()));
@@ -637,7 +638,7 @@ export function PointWizard({point,points,waiting=0,lang,t,onDone}:{point?:Point
   ()=><div className="cx-fields"><Text field="nameEn" label={t.nameEn+" *"} value={d.n} onChange={set("n")}/><Text field="nameFr" label={t.nameFr+" *"} value={d.fr} onChange={set("fr")}/>
    {sel("dept",t.dept+" *",places.departments.map(o=>[o.code,word(o)] as [string,string]))}</div>,
   ()=><div className="cx-fields">{sel("block",t.block+" *",places.blocks.map(o=>[o.code,word(o)] as [string,string]))}{sel("floor",t.floor+" *",places.floors.map(o=>[o.code,word(o)] as [string,string]))}<Text field="door" label={t.door+" *"} value={d.dn} onChange={set("dn")}/></div>,
-  ()=><><div className="cx-fields">{sel("doc",t.doctor+" *",staffFor(/DOCTOR|PHYSICIAN|SURGEON|MEDECIN/,d.doc))}{sel("nurse",t.nurse,staffFor(/NURSE|MIDWIFE|INFIRMI|SAGE_FEMME/,d.nurse),t.noneOpt)}</div><p className="g">{staff?.length===0?t.noStaffYet:dutyOnly?t.onDuty:t.onDutyAll}</p></>,
+  ()=><><div className="cx-fields">{sel("doc",t.doctor+(staff?.length===0?"":" *"),staffFor(/DOCTOR|PHYSICIAN|SURGEON|MEDECIN/,d.doc))}{sel("nurse",t.nurse,staffFor(/NURSE|MIDWIFE|INFIRMI|SAGE_FEMME/,d.nurse),t.noneOpt)}</div><p className="g">{staffFailed?t.staffUnread:staff?.length===0?t.noStaffYet:dutyOnly?t.onDuty:t.onDutyAll}</p></>,
   ()=><><p>{t.always}</p><label className="rc-tick"><input type="checkbox" checked={preg} onChange={e=>setPreg(e.target.checked)}/>{t.pregnant}</label></>,
   ()=><><Kv rows={[...LAB.map(([k,l])=>[l,<>{show(k)}{changed.includes(k)?" "+t.changed:""}</>] as [string,ReactNode]),
     // m01.reception.reviewQuestionRow: the drawn Review has the seven card facts only; a changed answer is still shown, so nothing is saved unseen.

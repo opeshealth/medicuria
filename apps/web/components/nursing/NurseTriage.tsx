@@ -32,7 +32,7 @@ import {emergencyCodes,priorityWords,routineCodes} from "../../lib/triage/next-p
 import {MoreDetails} from "../lab/MoreDetails";
 import {buildObservations} from "../../lib/triage-vitals.mjs";
 import {doctorRoomsFirst,hasDoctor,roomLabel,roomWarning,usualRoom,type RoomStaff} from "../../lib/consultation-rooms.mjs";
-import {arrivalPoint,commandLedger,readHandoff,sendTriageSteps,type TriageStep} from "../../lib/triage-handoff.mjs";
+import {arrivalPoint,commandLedger,observationSteps,readHandoff,sendTriageSteps,type TriageStep} from "../../lib/triage-handoff.mjs";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import {allergyGapWords} from "../../lib/allergies/allergy-reading.mjs";
 import {allergyCall} from "../../lib/allergies/client";
@@ -450,13 +450,13 @@ export function NurseTriage({again:openAgain=false}:{again?:boolean}={}){
    // The same values keep the same observation (same id) across presses, so a repeat after a lost reply is a replay, never a second reading.
    const obs=built.observations.map(o=>{const key=[row.caseId,o.code,o.value,form.paperAt].join("|");const kept=measured.current.get(key)??o;measured.current.set(key,kept);return kept;});
    const to=canSend?sendTo:"";
-   const steps:TriageStep[]=[...(raise?[{action:"ESCALATION_RAISED",extra:{rationale:danger||t.emergencyPriority}}]:[]),{action:"ASSESSMENT_NARRATIVE",extra:{text}},...declinedSteps(why,L).map(extra=>({action:"MEASUREMENT_DECLINED",extra})),...obs.map(o=>({action:"OBSERVATION_RECORD",extra:{observation:o}})),{action:"ASSESSMENT_ATTEST",...(to?{extra:{reference:to}}:{})}]
+   const steps:TriageStep[]=[...(raise?[{action:"ESCALATION_RAISED",extra:{rationale:danger||t.emergencyPriority}}]:[]),{action:"ASSESSMENT_NARRATIVE",extra:{text}},...declinedSteps(why,L).map(extra=>({action:"MEASUREMENT_DECLINED",extra})),...observationSteps(obs),{action:"ASSESSMENT_ATTEST",...(to?{extra:{reference:to}}:{})}]
     .filter(st=>!done.current.has(stepKey(row.caseId,st)));
    const result=await sendTriageSteps({ledger:ledger.current,caseId:row.caseId,revision,screen:"M03-S03",steps,post:post(row.patientId,row.caseId),
     onStepDone:(st,receipt)=>{done.current.add(stepKey(row.caseId,st));if(st.action==="ESCALATION_RAISED")flagged.current.add(row.caseId);revs.current.set(row.caseId,receipt.revision);}});
    if(result.kind!=="done"){
-    // A refused reading was not recorded: the next press measures the time again, instead of sending the refused one for ever.
-    if(result.kind==="refused")for(const [key,o] of measured.current)if(!done.current.has(stepKey(row.caseId,{action:"OBSERVATION_RECORD",extra:{observation:o}})))measured.current.delete(key);
+    // A refused set was not recorded: the next press measures the time again, instead of sending the refused one for ever.
+    if(result.kind==="refused"&&observationSteps(obs).some(st=>!done.current.has(stepKey(row.caseId,st))))measured.current.clear();
     explain(result);void load();return;
    }
    const attest=result.receipts[result.receipts.length-1],h=readHandoff(attest);

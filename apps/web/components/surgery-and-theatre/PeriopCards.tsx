@@ -8,13 +8,15 @@
  * so a retry after a lost reply replays instead of recording twice. The service checks every permission and case state.
  */
 import {Activity,ClipboardCheck,FileText,PenLine,Syringe} from "lucide-react";
-import {useState} from "react";
+import {useRef,useState} from "react";
 import {facilityClock,facilityDayOf,facilityInstant,showTime} from "../../lib/facility-profile";
 import {Empty,Table} from "../drawn-work/DrawnWork";
 import {FormDialog,Kv,pick,type FieldSpec,type L} from "../drawn-work/DrawnKit";
 import {w13} from "../drawn-work/words13";
-import {useStaffNames} from "../notes/use-staff-names";
+import {colleague,useStaffNames} from "../notes/use-staff-names";
 import {cssdError,newCommand,post,useCssd} from "./cssd-data";
+import {NowInput} from "./NowInput";
+import {facilityInputToIso} from "../dashboards/kit";
 
 type Assessment={assessmentId:string;asaClass:number;emergency:boolean;airway:string;lastFoodAt:string|null;plannedAnaesthesia:string;bloodReserved:boolean;resultsSeen:boolean;correctsId:string|null;recordedBy:string;recordedAt:string};
 type OpNote={noteId:string;procedureDone:string;findings:string;bloodLossMl:number;postOpOrders:string;countedAtClosing:boolean;correctsId:string|null;correctionReason:string|null;recordedBy:string;recordedAt:string;signedBy?:string|null;signedAt?:string|null};
@@ -75,7 +77,7 @@ export function AssessmentCard({caseId,lang,canRecord=true}:{caseId:string;lang:
 }
 
 /** Operation note: write, sign, correct. A correction is a new entry that names the earlier one. */
-export function OperativeNoteCard({caseId,lang,canRecord=true}:{caseId:string;lang:L;canRecord?:boolean}){
+export function OperativeNoteCard({caseId,lang,canRecord=true,first=true}:{caseId:string;lang:L;canRecord?:boolean;/** The first record may be written here (not while another form on the page asks for it). */first?:boolean}){
  const w=(s:string)=>w13(lang,s);
  const list=useCssd<{items:OpNote[]}>(path(caseId,"operative-notes"));
  const [form,setForm]=useState<{command:string;corrects?:OpNote}|null>(null);
@@ -96,7 +98,7 @@ export function OperativeNoteCard({caseId,lang,canRecord=true}:{caseId:string;la
    :<Kv rows={[[w("Procedure done"),n.procedureDone],[w("Findings"),n.findings],[w("Blood loss (mL)"),String(n.bloodLossMl)],[w("Orders after the operation"),n.postOpOrders],
      [w("Counted at closing"),yes(lang,n.countedAtClosing)],[pick(lang,"Recorded","Noté"),showTime(n.recordedAt)+(n.correctionReason?" · "+n.correctionReason:"")],
      [w("Sign record"),n.signedAt?pick(lang,"Signed","Signé")+" · "+showTime(n.signedAt):pick(lang,"Not signed","Non signé")]]}/>}
-  {canRecord&&<div className="cx-row"><button type="button" className="button-secondary b" aria-haspopup="dialog" disabled={list.phase!=="ready"} onClick={()=>setForm({command:newCommand(),corrects:n})}>
+  {canRecord&&(n||first)&&<div className="cx-row"><button type="button" className="button-secondary b" aria-haspopup="dialog" disabled={list.phase!=="ready"} onClick={()=>setForm({command:newCommand(),corrects:n})}>
    {n?<PenLine aria-hidden="true"/>:<FileText aria-hidden="true"/>}<span>{n?w("Correct details"):w("Write the operation record")}</span></button>
    {/* "Sign record" (V1077): the surgeon signs their own record, once; the service refuses anyone else. Corrections stay new rows. */}
    {n&&!n.signedAt&&<button type="button" className="button-primary b" disabled={signing} onClick={()=>void sign(n)}><PenLine aria-hidden="true"/><span>{w("Sign record")}</span></button>}</div>}
@@ -119,6 +121,69 @@ export function OperativeNoteCard({caseId,lang,canRecord=true}:{caseId:string;la
  </>;
 }
 
+/**
+ * The end of the operation in one form: the operation record, then the case moves to recovery. The record is saved first; when the case may not move yet
+ * (a count or the sign-out is missing) it is kept and only the time is asked at the next press. The summary of the case is made from the record.
+ */
+export function FinishOperation({caseId,lang,counted,off,words,confirm,finish}:{caseId:string;lang:L;counted:boolean;off:boolean;words:{title:string;time:string;save:string};
+ confirm:(run:()=>Promise<void>)=>void;finish:(completedAt:string,summary:string)=>Promise<void>}){
+ const w=(s:string)=>w13(lang,s);
+ const list=useCssd<{items:OpNote[]}>(path(caseId,"operative-notes"));
+ const n=current(list.data?.items??[],r=>r.noteId);
+ const [msg,setMsg]=useState(""),[busy,setBusy]=useState(false);
+ // The same words sent again after a lost answer are the same command; changed words are a new one.
+ const intent=useRef({sig:"",id:""});
+ const save=(f:FormData)=>{
+  const v=(k:string)=>String(f.get(k)??"").trim(),at=facilityInputToIso(v("at"));setMsg("");
+  if(!at)return setMsg(w("Check the values."));
+  if(!n){
+   if([v("done"),v("findings"),v("orders")].some(x=>x.length<3))return setMsg(pick(lang,"Write the procedure done, the findings and the orders.","Écrivez l’acte réalisé, les constatations et les consignes."));
+   if(!/^\d{1,5}$/.test(v("loss"))||Number(v("loss"))>20000)return setMsg(w("Check the blood loss."));
+  }
+  confirm(async()=>{
+   setBusy(true);
+   try{
+    let done=n?.procedureDone??"",findings=n?.findings??"";
+    if(!n){
+     done=v("done");findings=v("findings");
+     const body={procedureDone:done,findings,bloodLossMl:Number(v("loss")),postOpOrders:v("orders"),countedAtClosing:counted},sig=caseId+JSON.stringify(body);
+     if(intent.current.sig!==sig)intent.current={sig,id:newCommand()};
+     const err=await post(path(caseId,"operative-notes"),{commandId:intent.current.id,...body});
+     if(err)return setMsg(refusal(lang,err));
+     await list.reload();
+    }
+    await finish(at,(done+". "+findings).slice(0,2000));
+   }finally{setBusy(false);}
+  });
+ };
+ return <form className="cx-form" noValidate onSubmit={e=>{e.preventDefault();save(new FormData(e.currentTarget));}}>
+  <h3>{words.title}</h3>
+  <p className="fnote">{n?pick(lang,"The operation record is saved. Only the end of the operation is missing.","Le compte rendu est enregistré. Il ne manque que la fin de l’opération."):pick(lang,"Fields marked * are required.","Les champs marqués * sont obligatoires.")}</p>
+  <div className="cx-fields">
+   <NowInput name="at" label={words.time} lang={lang}/>
+   {!n&&<>
+    <label><span>{w("Blood loss (mL)")} *</span><input name="loss" type="number" min={0} max={20000} step={1} inputMode="numeric"/></label>
+    <label className="w"><span>{w("Procedure done")} *</span><input name="done" type="text" maxLength={500} autoComplete="off"/></label>
+    <label className="w"><span>{w("Findings")} *</span><textarea name="findings" rows={3} maxLength={4000}/></label>
+    <label className="w"><span>{w("Orders after the operation")} *</span><textarea name="orders" rows={3} maxLength={4000}/></label></>}
+  </div>
+  {msg&&<p role="alert">{msg}</p>}
+  <div className="cx-row"><button type="submit" className="button-primary b" disabled={off||busy||list.phase!=="ready"}><ClipboardCheck aria-hidden="true"/><span>{words.save}</span></button></div>
+ </form>;
+}
+
+/** The consent paper: what is agreed, and the lines to sign. The signed paper is then recorded under Consent; printing it proves nothing. */
+export function ConsentPaper({lang,surgeon}:{lang:L;surgeon:string}){
+ const line=(en:string,fr:string)=><tr key={en}><th scope="row" style={{textAlign:"start"}}>{pick(lang,en,fr)}</th><td style={{height:44,minWidth:260,borderBlockEnd:"1px solid"}}/></tr>;
+ return <>
+  <p>{pick(lang,"Surgeon","Chirurgien")}: <b>{surgeon}</b></p>
+  <p>{pick(lang,"The operation named above, its reason, its main risks and the other choices were explained to me in a language I understand. I could ask questions. I agree to this operation and to the anaesthesia it needs. I may change my mind before it starts.",
+   "L’opération nommée ci-dessus, sa raison, ses principaux risques et les autres choix m’ont été expliqués dans une langue que je comprends. J’ai pu poser des questions. J’accepte cette opération et l’anesthésie nécessaire. Je peux changer d’avis avant le début.")}</p>
+  <table><tbody>{line("Name of the person who agrees","Nom de la personne qui consent")}{line("Relationship, if not the patient","Lien avec le patient, si ce n’est pas le patient")}{line("Signature or thumbprint","Signature ou empreinte")}{line("Date and time","Date et heure")}
+   {line("Signature of the surgeon","Signature du chirurgien")}{line("Name and signature of the witness","Nom et signature du témoin")}</tbody></table>
+ </>;
+}
+
 /** Medicines given during the operation, with dose, route, time and who gave them. A correction is a new entry. */
 export function MedicationCard({caseId,lang,canRecord}:{caseId:string;lang:L;canRecord:boolean}){
  const w=(s:string)=>w13(lang,s);
@@ -127,7 +192,7 @@ export function MedicationCard({caseId,lang,canRecord}:{caseId:string;lang:L;can
  // at: the time the form opens with. A correction keeps the time already recorded; a new entry starts at this moment and can be changed.
  const [form,setForm]=useState<{command:string;at:string;corrects?:Medication}|null>(null);
  const rows=list.data?.items??[];const corrected=new Set(rows.map(r=>r.correctsId).filter(Boolean));
- const name=(id:string)=>staff.people.find(p=>p.practitionerId.toLowerCase()===id.toLowerCase())?.displayName??"—";
+ const name=(id:string)=>colleague(staff,id)?.displayName??"—";
  return <>
   {list.phase==="loading"?<Empty icon={false}>{pick(lang,"Loading…","Chargement…")}</Empty>
    :list.phase!=="ready"?<Empty>{pick(lang,"The medicines given could not be read.","Les médicaments donnés n'ont pas pu être lus.")}</Empty>

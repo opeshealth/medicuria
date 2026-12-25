@@ -2383,6 +2383,130 @@
     }
    }
   },
+  "/api/v1/medication/release-tickets/{ticketId}/reservation-release": {
+   "post": {
+    "operationId": "post_release_tickets_ticketId_reservation_release",
+    "x-capability": "medication:release:request",
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "401": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "403": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "404": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "409": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "412": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "422": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "503": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "200": {
+      "description": "Success",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "decisionId",
+          "ticketId",
+          "dispenseId",
+          "decision",
+          "denialCode",
+          "safetyRevision",
+          "decidedAt"
+         ],
+         "properties": {
+          "decisionId": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "ticketId": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "dispenseId": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "decision": {
+           "type": "string",
+           "const": "DENIED"
+          },
+          "denialCode": {
+           "type": "string"
+          },
+          "safetyRevision": {
+           "type": "integer"
+          },
+          "decidedAt": {
+           "type": "string",
+           "format": "date-time"
+          },
+          "replay": {
+           "type": "boolean"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "ticketId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "dispenseId"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "dispenseId": {
+          "type": "string",
+          "format": "uuid"
+         }
+        }
+       }
+      }
+     }
+    },
+    "description": "The pharmacy put the reserved stock back before the release was decided: the ticket is decided DENIED, reservation_released, and its quantity is free at once. Safe to repeat. Never authorises anything; an authorised ticket is refused with ticket_already_decided."
+   }
+  },
   "/api/v1/medication/release-decisions/by-dispense/{dispenseId}": {
    "get": {
     "operationId": "get_release_decisions_by_dispense_dispenseId",

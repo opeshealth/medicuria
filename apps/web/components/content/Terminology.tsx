@@ -1,7 +1,7 @@
 "use client";
 /** Code systems: browse and search codes, import a new version from a CSV file, and map codes between systems. Inactive codes stay hidden
    unless they are asked for. */
-import {ArrowRightLeft,Check,ChevronDown,ChevronUp,GitBranchPlus,List,Plus,Upload,X} from "lucide-react";
+import {ArrowRightLeft,Check,ChevronDown,ChevronUp,FileText,GitBranchPlus,List,Plus,Upload,X} from "lucide-react";
 import {useEffect,useRef,useState} from "react";
 import {call,contentChecksum,newKey,parseConceptCsv} from "../../lib/content/client";
 import type {Failure,Page} from "../../lib/content/client";
@@ -10,6 +10,7 @@ import {ActionButton,ActionError,Badge,ContentFrame,Empty,FailureView,Field,fmtT
 import {facilityInputToIso,FacilityDateTimeInput,facilityNowInput} from "../dashboards/kit";
 import {Steps} from "../ui/Steps";
 import {ConceptPicker} from "./pickers";
+import {usualCsv,usualList} from "../../lib/content/usual-lists.mjs";
 
 type Sys={id:string;systemUri:string;name:string;licensingClass:string;rejectedImports:number;effectiveVersion:null|{id:string;versionLabel:string;conceptCount:number}};
 type Hit={id:string;code:string;status:string;displayEn:string;displayFr:string|null;parentCode:string|null;versionId:string;versionLabel:string;systemUri:string};
@@ -136,6 +137,8 @@ function Inner(){
     {tab==="import"&&<section className={styles.panel} role="tabpanel" id="tm-panel-import" aria-labelledby="tm-tab-import">
      <h2>{t("tm.import")}{sys?` — ${sys.name}`:""}</h2>
      {!sys&&<p>{t("tm.select")}</p>}
+     {/* A new hospital starts from the usual list, reads it, changes it and publishes it below. Offered only while the list has nothing published. */}
+     {sys&&!sys.effectiveVersion&&usualList(sys.systemUri)&&<div className={styles.actions}><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>{setImp({...imp,label:imp.label||"1",provenance:imp.provenance||t("tm.usualSource"),csv:usualCsv(usualList(sys.systemUri)!)});impKey.current=newKey();}}><FileText aria-hidden="true"/>{t("tm.usual")}</button></div>}
      {sys&&<Steps of="terminology"><form onSubmit={e=>e.preventDefault()} noValidate>
       <div className={styles.formGrid}>
        <Field id="im-l" label={t("tm.versionLabel")}><input id="im-l" className={styles.input} value={imp.label} maxLength={64} onChange={e=>{setImp({...imp,label:e.target.value.trim()});impKey.current=newKey();}}/></Field>

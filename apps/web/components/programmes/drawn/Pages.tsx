@@ -54,10 +54,10 @@ export function HomePage({role,known,user}:{role:RoleId;known:boolean;user?:stri
  const label=(id:string)=>pick(SPEC.screens[id].n,lang);
  // A patient and a case are shown by the name of the person, as on their own page; the line itself keeps only a reference.
  const cases=useMemo(()=>caseChoices(["mcase","notify"].map(from=>({from,items:all[from]?.phase==="ready"?all[from].items:[]}))),[all]);
- const shownPatients=[...todo.slice(0,8),...latest].flatMap(({id,item})=>{const f=SPEC.screens[id].f[0];return isPatientField(f)?[item.v.f0]:isCaseField(f)?cases.filter(c=>c.id===item.v.f0||c.value===item.v.f0).map(c=>c.patient):[];}).filter(x=>UUID.test(x??""));
+ const shownPatients=[...todo.slice(0,8),...latest].flatMap(({id,item})=>{const f=SPEC.screens[id].f[0];return isPatientField(f)?[item.v.f0]:isCaseField(f)?[item.patientRef??"",...cases.filter(c=>c.id===item.v.f0||c.value===item.v.f0).map(c=>c.patient)]:[];}).filter(x=>UUID.test(x??""));
  const people=usePatientIdentities(shownPatients),named=(p:string)=>UUID.test(p)?patientLabel(people[p],lang):"";
  const title=(id:string,r:Item)=>{const f=SPEC.screens[id].f[0];
-  return isPatientField(f)&&UUID.test(r.v.f0??"")?named(r.v.f0):(isCaseField(f)&&caseWords(cases,r.v.f0,named,dayText))||showValue(f,r.v.f0,lang,w);};
+  return isPatientField(f)&&UUID.test(r.v.f0??"")?named(r.v.f0):(isCaseField(f)&&(caseWords(cases,r.v.f0,named,dayText)||named(r.patientRef??"")))||showValue(f,r.v.f0,lang,w);};
  return <Frame area="home">
   {/* The drawing has no visible page title: the one h1 names the page "My work", as on the other drawn homes. */}
   <h1 id="my-work" className="visually-hidden">{lang==="fr"?"Mon travail":"My work"}</h1>

@@ -12,7 +12,7 @@ import {docMeta,docRecord,docReference,docTable,shelfLines,type DocData,type Doc
 import {css} from "./kit";
 import {printWithRelease} from "../../print/print-release";
 import {facilityToday,showTime,useFacilityProfile} from "../../../lib/facility-profile";
-import {useStaffNames} from "../../notes/use-staff-names";
+import {colleague,useStaffNames} from "../../notes/use-staff-names";
 
 /** The shelf label's facts, each on its own line as drawn. */
 function ShelfFacts({lines}:{lines:string[]}){return <div style={{fontSize:16}}>{lines.map((l,i)=>i===0?<p key={i}><b>{l}</b></p>:<p key={i}>{l}</p>)}</div>;}
@@ -35,7 +35,7 @@ export function DocPreview({docId,lang,data:given,onClose}:{docId:DocId;lang:"en
  useFacilityProfile();const staff=useStaffNames();
  // Every paper: today at the hospital, moments on the hospital's clock, and staff by name (a short reference while the name cannot be read).
  const data:DocData={...given,today:facilityToday()||given.today,clock:(v,part)=>{try{return showTime(String(v),{part,zone:true});}catch{return String(v);}},
-  staff:id=>staff.people.find(p=>p.practitionerId.toLowerCase()===String(id).toLowerCase())?.displayName??""};
+  staff:id=>colleague(staff,String(id))?.displayName??""};
  const meta=docMeta(docId);
  const [docLang,setDocLang]=useState<"en"|"fr">(lang);
  const [view,setView]=useState<"paper"|"screen">("paper");

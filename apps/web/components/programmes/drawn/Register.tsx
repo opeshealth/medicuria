@@ -81,11 +81,12 @@ export function RegisterPage({id,role,known,recordKey,detailedHref}:{id:string;r
  const patientKey=s.f.find(isPatientField)?.k;
  // A line that keeps only the reference of its case shows whose case it is, for the same reason.
  const caseKey=s.f.find(isCaseField)?.k,cases=useCasesOf(id,!!caseKey&&source.items.length>0);
- const people=usePatientIdentities([...(patientKey?source.items.map(x=>x.v[patientKey]):[]),...cases.map(c=>c.patient)].filter(x=>UUID.test(x??"")));
- const read=useMemo(()=>patientKey||cases.length?{...source,items:source.items.map(x=>{
+ const people=usePatientIdentities([...(patientKey?source.items.map(x=>x.v[patientKey]):[]),...(caseKey?source.items.map(x=>x.patientRef):[]),...cases.map(c=>c.patient)].filter((x):x is string=>!!x&&UUID.test(x)));
+ const read=useMemo(()=>patientKey||caseKey?{...source,items:source.items.map(x=>{
   const v={...x.v},named=(p:string)=>UUID.test(p)?patientLabel(people[p],lang):"";
   if(patientKey&&UUID.test(v[patientKey]??""))v[patientKey]=named(v[patientKey]);
-  if(caseKey)v[caseKey]=caseWords(cases,v[caseKey],named,dayText)??v[caseKey];
+  // The patient the service sends with the line counts when the case itself is not in the list that was read (older, or another disease).
+  if(caseKey)v[caseKey]=caseWords(cases,v[caseKey],named,dayText)||named(x.patientRef??"")||v[caseKey];
   return {...x,v};})}:source,[source,people,cases,patientKey,caseKey,lang]);
  const orderKind=orderKindOf(id);
  const conn=connectorOf(id);

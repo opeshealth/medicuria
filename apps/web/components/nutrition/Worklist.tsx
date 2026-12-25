@@ -41,7 +41,9 @@ function Inner(){
  function allergyCell(r:WorklistRow){
   const al=r.allergenCodes;
   return <>
-   {al===null?<Badge tone="warn">{t("wl.allergyUnknown")}</Badge>
+   {/* An allergy without a code is shown in the words of the record, as loud as the others. */}
+   {r.allergyWords?.length?<span className={styles.badges}>{r.allergyWords.map(a=><Badge key={a} tone="danger">{a}</Badge>)}</span>
+    :al===null?<Badge tone="warn">{t("wl.allergyUnknown")}</Badge>
     :al.length===0?(r.noKnownAllergies===true?<span>{t("wl.noAllergy")}</span>:<Badge tone="warn">{t("wl.allergyUnknown")}</Badge>)
     :<span className={styles.badges}>{al.map(a=><Badge key={a} tone="danger">{allergenName(a,lang==="fr"?"fr":"en")}</Badge>)}</span>}
    {(r.restrictions??[]).length>0&&<div className={styles.badges+" "+styles.gapTop}>{r.restrictions!.map(x=><Badge key={x} tone="neutral">{x}</Badge>)}</div>}

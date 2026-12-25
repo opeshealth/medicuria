@@ -41,12 +41,13 @@ export function OrderSentButton({itemId,name,lang,onSent}:{itemId:string;/** Wha
 export async function payingDepartments(fr:boolean):Promise<[string,string][]>{
  const [budgets,units]=await Promise.all([listRows("M21/procurement/office/budgets?limit=100").catch(()=>[]),listRows(OPTION_SOURCES.departments.path).catch(()=>[])]);
  const names=toOptions("departments",units,false,fr),funded=[...new Set(budgets.map(x=>String(x.costCentre??"")).filter(Boolean))];
- return funded.length?funded.map(c=>[c,names.find(n=>n[0]===c)?.[1]??c]):names;
+ // Departments with a budget first, then the others: an order needs no budget unless the hospital asks for one.
+ return [...funded.map(c=>[c,names.find(n=>n[0]===c)?.[1]??c] as [string,string]),...names.filter(n=>!funded.includes(n[0]))];
 }
 /**
  * One press sends a draft requisition for approval (step SUBMIT, right m21:submit). Drafts come from "Create requisition for all" and from a
  * person without a department; without this button they could go no further on the buying pages. The step needs the department that pays:
- * when the request names none it is chosen here, from the departments that have a budget (all departments while no budget is recorded).
+ * when the request names none it is chosen here, those with a budget first.
  */
 export function SubmitRequisitionButton({itemId,name,lang,onSent}:{itemId:string;/** What is asked for, read by a screen reader with the button. */name?:string;lang:Lang;onSent?:()=>void}){
  const fr=lang==="fr",may=useCapabilities("operations",["m21:submit"]);

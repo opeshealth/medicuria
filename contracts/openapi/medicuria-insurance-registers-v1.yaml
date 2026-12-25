@@ -5,7 +5,9 @@ info:
   description: >-
     Eligibility, Authorisation requests, Authorisation tracking, Claim preparation, Submission and answers, Appeals and settlement as recorded cases (insurance-core V537). Drawn pre-authorisation requests are also listed by GET /api/v1/insurance/authorizations with source REGISTER. A case keeps the drawn fields as written (f0..f9), the drawn state and every step. The drawn steps, their permission, the second
     person and the reason are read from the register transition table that the database also checks. A second-person step is refused for
-    the person who created the case or took the previous step unless the hospital setting register_single_person_allowed allows it.
+    the person who created the case or took the previous step unless the hospital setting register_single_person_allowed allows it. Approve for sending (claims, a1)
+    follows its own setting claim_second_person_required, off for a hospital that never decided; an approval of one's own work is marked self_approved. Chasing the
+    payer (tracking, a0) records no answer: m20:auth_request, or m20:auth_record, is enough.
     Every write is idempotent (Idempotency-Key header) and writes its step, audit and outbox rows in one transaction; FORCE row-level security per cell
     and facility. Send to payer, Approve for sending, Correct and send again and Send appeal only write an outbox row m20.register.outward_held (held, transmit false); nothing is sent to a payer.
 servers:
@@ -54,7 +56,7 @@ paths:
   /api/v1/insurance/registers/settings:
     get:
       operationId: insRegisterSettings
-      summary: register_single_person_allowed, payer_chase_days and insurer_answer_recorder in force (settings list), mayRecordAnswer (whether the caller may record the insurer's answer under the choice in force), (newest approved change, else the deployment seed), whether the caller may propose, and the last 20 proposals.
+      summary: register_single_person_allowed, claim_second_person_required, payer_chase_days and insurer_answer_recorder in force (settings list), mayRecordAnswer (whether the caller may record the insurer's answer under the choice in force), (newest approved change, else the deployment seed), whether the caller may propose, and the last 20 proposals.
       responses:
         '200': {description: Setting and proposals, content: {application/json: {schema: {type: object}}}}
   /api/v1/insurance/registers/settings/proposals:
@@ -62,7 +64,7 @@ paths:
       operationId: insProposeRegisterSetting
       parameters:
         - {name: Idempotency-Key, in: header, required: true, schema: {type: string, format: uuid}}
-      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [reason], description: 'Drawing 17. Without key, or with key register_single_person_allowed, value (boolean) is required. With key payer_chase_days, number (1-365) is required. With key insurer_answer_recorder, choice is required: the job that records the insurer''s answer. A person who would gain that step themselves is refused (403 own_access_forbidden), as proposer and as approver.', properties: {key: {type: string, enum: [register_single_person_allowed, payer_chase_days, insurer_answer_recorder]}, choice: {type: string, enum: [FINANCE_MANAGER, INSURANCE_OFFICER, EITHER], default: FINANCE_MANAGER}, value: {type: boolean}, number: {type: integer, minimum: 1, maximum: 365}, reason: {type: string, minLength: 3, maxLength: 500}}}}}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [reason], description: 'Drawing 17. Without key, or with key register_single_person_allowed or claim_second_person_required, value (boolean) is required. With key payer_chase_days, number (1-365) is required. With key insurer_answer_recorder, choice is required: the job that records the insurer''s answer. A person who would gain that step themselves is refused (403 own_access_forbidden), as proposer and as approver.', properties: {key: {type: string, enum: [register_single_person_allowed, claim_second_person_required, payer_chase_days, insurer_answer_recorder]}, choice: {type: string, enum: [FINANCE_MANAGER, INSURANCE_OFFICER, EITHER], default: FINANCE_MANAGER}, value: {type: boolean}, number: {type: integer, minimum: 1, maximum: 365}, reason: {type: string, minLength: 3, maxLength: 500}}}}}}
       responses:
         '201': {description: Proposed, content: {application/json: {schema: {type: object}}}}
         '403': {$ref: '#/components/responses/Error'}
@@ -132,5 +134,6 @@ components:
         actor_id: {type: string, format: uuid}
         note: {type: [string, 'null']}
         second_person: {type: boolean}
+        self_approved: {type: boolean, description: 'The person who wrote or last moved the record took this second-person step themselves, as the hospital allows. Worked out by the database.'}
         version: {type: integer}
         occurred_at: {type: string, format: date-time}

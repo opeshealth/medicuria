@@ -6,7 +6,7 @@ classification and is not clinical approval.
 
 ## Behaviour
 * Item fields `stockClass` (closed list) and `medication` (boolean; only `false` accepted) are allowed on M22 records.
-* Closed list (provisional, clearly non-medication): `GENERAL_SUPPLIES`, `HOUSEKEEPING`, `LINEN`, `STATIONERY`, `MAINTENANCE_SPARES`.
+* Closed list (provisional, clearly non-medication): `GENERAL_SUPPLIES`, `HOUSEKEEPING`, `LINEN`, `STATIONERY`, `MAINTENANCE_SPARES`, `LABORATORY_SUPPLIES` (V1620: tubes, slides, reagents).
 * Registering a `STOCK_ITEM` without `stockClass` is refused. Existing items without a class default safe (treated as `GENERAL_SUPPLIES`).
 * Stable error codes (WorkflowViolation message / PostgreSQL exception message, SQLSTATE 23514):
   `m22_medication_item_refused` (medication flag not false, or a class containing MEDIC/PHARM/DRUG/SYRINGE/DRESSING/IV_/INFUSION/GAS/NARCOTIC/CONTROLLED/VACCINE/STERILE),

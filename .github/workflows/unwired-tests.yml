@@ -35,6 +35,8 @@ jobs:
         run: sh deploy/synthetic/tests/retire_grants_test.sh
       - name: Every top-level test is wired or listed
         run: python3 tests/test_every_test_wired.py
+      - name: A low migration number passes only by name and with a reason
+        run: python3 tests/test_migration_order_exceptions.py
       - name: Recovery DDL checks
         run: python3 docs/recovery/v0271/test_v0271_scheduling_ddl.py
       - name: Install web dependencies (tests import modules that use qrcode-generator)
@@ -88,9 +90,10 @@ jobs:
             tests/consultation_paper_and_record.test.mjs tests/last_round_consultation_records.test.mjs tests/last_findings_repairs.test.mjs tests/ward_doctor_round_repairs.test.mjs tests/insurer_share_as_agreed_web.test.mjs tests/merged_chart_reads.test.mjs tests/consultation_take_over_and_return.test.mjs tests/referral_receiving_hospitals.test.mjs tests/alert_cover_by_job_and_rota.test.mjs tests/report_notifiable_disease.test.mjs tests/record_reports_round9.test.mjs \
             tests/consultation_admin_web.test.mjs \
             tests/diet_order_allergies.test.mjs tests/hr_and_accounts_one_press.test.mjs tests/one_press_doctor.test.mjs tests/one_press_lab_imaging_blood.test.mjs \
-            tests/one_press_support.test.mjs tests/one_press_support_steps.test.mjs tests/one_press_wards.test.mjs tests/support_known_values.test.mjs \
+            tests/one_press_support.test.mjs tests/one_press_support_steps.test.mjs tests/one_press_wards.test.mjs tests/nurse_handover_withdraw.test.mjs tests/usual_lists_new_hospital.test.mjs tests/support_known_values.test.mjs \
             tests/reception_one_press.test.mjs tests/triage_one_press.test.mjs \
             tests/access_request_notice_link.test.mjs tests/beds_nothing_carried_over.test.mjs tests/blood_bedside_and_retries.test.mjs tests/document_draft_steps.test.mjs tests/follow_up_drawer_phone.test.mjs \
+            tests/blood_first_rules.test.mjs tests/imaging_booking_and_names.test.mjs tests/m18_one_person_opens.test.mjs tests/referral_consent_choice.test.mjs tests/staff_names_and_added_rights.test.mjs \
             tests/m24_hr_forms.test.mjs tests/nurse_handover_carry_over.test.mjs tests/theatre_forms_time_and_refusal.test.mjs tests/ward_record_save_again.test.mjs \
             tests/ops_proxy_route_execution.test.mjs \
             tests/demo_login.test.mjs \
@@ -244,7 +247,7 @@ jobs:
             tests/blood_drawn_create_forms.test.mjs \
             tests/tests_stage_repairs.test.mjs \
             tests/cx_pages.test.mjs \
-            tests/consultation_rooms.test.mjs \
+            tests/consultation_rooms.test.mjs tests/vital_signs_one_command.test.mjs \
             tests/print_papers_of_a_new_hospital.test.mjs \
             tests/audit_choices_and_requests.test.mjs \
             tests/cashier_patient_search.test.mjs \
@@ -345,6 +348,7 @@ jobs:
             apps/web/lib/hr/my-department.test.mjs \
             apps/web/lib/hr/pay-i18n.test.mjs \
             tests/blood_register_steps.test.mjs \
+            tests/department_results.test.mjs \
             tests/diet_kitchen_equipment_words.test.mjs \
             tests/finance_manager_finds_what_waits.test.mjs \
             tests/maternity_refusals_named.test.mjs \

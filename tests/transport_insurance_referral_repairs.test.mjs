@@ -254,3 +254,46 @@ test("who only asks for transport never sends the read of the dispatch board, an
   assert.ok(asked.some(u=>u.includes("/transport/board")),"the transport desk still reads it");
  }finally{setViewerAccess(null);globalThis.fetch=before;delete globalThis.window;}
 });
+
+test("one insurance officer can send a claim and chase the payer; the finance manager is offered no step the service would refuse",async()=>{
+ const {featureStatuses}=await import("../apps/web/lib/app-shell/module-status.mjs");
+ const can=permissions=>featureStatuses({insurance:{ok:true,permissions}});
+ const finance=can(["m20:read","m20:settle","m20:auth_record"]),officer=can(["m20:read","m20:auth_request","m20:claim_submit","m20:adjudicate"]);
+ for(const right of ["claimSend","claimAnswer"]){assert.equal(finance["read."+right],"role",right);assert.notEqual(officer["read."+right],"role",right);}
+ // Writing, checking, approving and correcting a claim, and the steps of an appeal, wait for the officer.
+ for(const [screen,may] of [["claims","claimSend"],["submissions","claimAnswer"],["appeals","claimSend"]]){
+  const w=INSURANCE[screen].waits;
+  assert.deepEqual([w.may,w.steps,w.create,w.who.en],[may,["a0","a1","a2"],true,"Waiting for the insurance officer"],screen);
+ }
+ assert.deepEqual(INSURANCE.tracking.waits.steps,["a1"],"chasing the payer is not kept for the finance manager");
+ // The setting on the page is the claim's own one, and the service and the database know it.
+ const at=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+ assert.match(at("apps/web/components/drawn-support/register/settings-17.ts"),/two:regIO\(insRead,insWrite,"claim_second_person_required","bool"\)/);
+ const sql=at("services/insurance-core/db/migration/V1300__m20_one_officer_and_the_chase.sql");
+ assert.match(sql,/self_approved boolean\s+GENERATED ALWAYS AS \(second_person AND/);assert.match(sql,/SET permission='m20:auth_request' WHERE screen='tracking' AND step='a0'/);
+ assert.match(sql,/register_transitions FORCE ROW LEVEL SECURITY;\r?\nCOMMIT;/);
+ const setting=JSON.parse(at("registers/facility-settings.d/drawn-registers-17.json")).find(s=>s.key==="claim_second_person_required");
+ assert.equal(setting.default,false);assert.equal(setting.approval,"two-person");
+});
+
+test("a claim one person approved alone says so in its history",async()=>{
+ const by="44444444-4444-4444-8444-444444444444";
+ answers={["/api/insurance/proxy/register-steps/"+CLM]:[{step:"a1",from_status:"PENDING",to_status:"OK",actor_id:by,second_person:true,self_approved:true,occurred_at:"2026-12-25T10:00:00Z"},
+  {step:"a1",from_status:"PENDING",to_status:"OK",actor_id:by,second_person:true,self_approved:false,occurred_at:"2026-12-25T11:00:00Z"}]};
+ const claims=[{...request,id:CLM,screen:"claims",status:"PENDING"}],settings=value=>({settings:[{key:"claim_second_person_required",value}]});
+ answers={...answers,"/api/insurance/proxy/registers/claims":claims,"/api/insurance/proxy/register-settings":settings(false)};
+ assert.equal((await INSURANCE.claims.read()).rows.find(x=>x.key===CLM).onePerson,true,"the form does not ask for another person");
+ answers["/api/insurance/proxy/register-settings"]=settings(true);
+ assert.ok(!(await INSURANCE.claims.read()).rows.find(x=>x.key===CLM).onePerson);
+ const d=await INSURANCE.claims.detail(row({...request,id:CLM,screen:"claims"}));
+ assert.match(d.log[0].what.en,/\(no second person\)$/);assert.match(d.log[0].what.fr,/\(sans seconde personne\)$/);assert.doesNotMatch(d.log[1].what.en,/second person/);
+});
+
+test("a trip that arrived shows its arrival and its receiver in the columns, not only in the history",async()=>{
+ const {withArrival}=await import("../apps/web/components/drawn-support/register/connect-transport.ts");
+ const at="2026-12-25T18:51:00Z",row_=raw=>({id:"x",key:"x",st:"DONE",raw,log:[],v:{f0:"A",f1:"19:40",f2:"",f3:"",f4:"Regional hospital"}});
+ const rows=[row_({screen:"trips",arrived_at:at,handover_note:"Received by / Reçu par : Nurse B, 15:10"}),row_({screen:"trips",arrived_at:null,handover_note:null}),row_({screen:"assign"})];
+ const r=await withArrival({read:async()=>({phase:"ready",rows})},ms=>new Date(ms).toISOString().slice(11,16)).read();
+ assert.equal(r.rows[0].v.f2,"18:51");assert.equal(r.rows[0].v.f4,"Nurse B, 15:10");
+ assert.deepEqual([r.rows[1].v.f2,r.rows[1].v.f4,r.rows[2].v.f4],["","Regional hospital","Regional hospital"]);
+});

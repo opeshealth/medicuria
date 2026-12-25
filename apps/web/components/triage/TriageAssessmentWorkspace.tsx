@@ -19,7 +19,7 @@ import {usePatientIdentities,patientLabel} from "../shared-pickers/pickers";
 import {Activity,Baby,Ban,BedDouble,CircleAlert,CircleCheck,ClipboardCheck,ClipboardList,CreditCard,FileText,HeartPulse,Info,MessagesSquare,PenLine,Play,RefreshCw,Save,Send,Siren,Stethoscope,TriangleAlert,Users} from "lucide-react";
 import {VITAL_FIELDS,AVPU,bodyMassIndex,buildObservations,readDeepLink} from "../../lib/triage-vitals.mjs";
 import {doctorRoomsFirst,roomLabel,roomWarning} from "../../lib/consultation-rooms.mjs";
-import {arrivalPoint,commandLedger,defaultPoint,fill,outcomeTone,readHandoff,readOrder,recordedVitals,sendTriageSteps,signRefusal,staleChange,type HandoffKind,type RecordedObservation,type SignedStanding,type StepsResult,type TriageStep} from "../../lib/triage-handoff.mjs";
+import {arrivalPoint,commandLedger,observationSteps,defaultPoint,fill,outcomeTone,readHandoff,readOrder,recordedVitals,sendTriageSteps,signRefusal,staleChange,type HandoffKind,type RecordedObservation,type SignedStanding,type StepsResult,type TriageStep} from "../../lib/triage-handoff.mjs";
 import {stepWords,triageStepOf} from "../../lib/triage/emergency-record.mjs";
 import {SecondClinicianStep} from "./TriagePriorityPanel";
 import {EscalationReminder} from "./EscalationReminder";
@@ -402,7 +402,7 @@ export function TriageAssessmentWorkspace(){
   try{
    const stable=built.observations.map(o=>{const key=[row?.caseId,o.code,o.value,form.takenAt].join("|");const kept=measured.current.get(key)??o;measured.current.set(key,kept);return kept;});
    const fieldsOf=(code:string):(keyof Form)[]=>code==="AVPU"?["avpu"]:code.startsWith("SPO2")?["spo2"]:VITAL_FIELDS.filter(f=>f.code===code).map(f=>f.key as keyof Form);
-   const steps:Step[]=[...(narrative?[{action:"ASSESSMENT_NARRATIVE",extra:{text:narrative},tag:["complaint","redFlags"] as (keyof Form)[]}]:[]),...stable.map(o=>({action:"OBSERVATION_RECORD",extra:{observation:o},tag:fieldsOf(o.code)}))];
+   const steps:Step[]=[...(narrative?[{action:"ASSESSMENT_NARRATIVE",extra:{text:narrative},tag:["complaint","redFlags"] as (keyof Form)[]}]:[]),...observationSteps(stable).map(st=>({...st,tag:stable.flatMap(o=>fieldsOf(o.code))}))];
    const {result,fresh}=await run(row,steps);
    if(result.kind==="done"){
     measured.current.clear();setForm(blank());setErrors({});

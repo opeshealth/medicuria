@@ -3,12 +3,13 @@
  * commands, so the second person and every other check still apply. */
 import {ArrowRight,Check,CheckCheck,Clock,Eye,RefreshCw,Send,TriangleAlert,X} from "lucide-react";
 import Link from "next/link";
-import {useCallback,useEffect,useMemo,useState,type ReactNode} from "react";
+import {useCallback,useContext,useEffect,useMemo,useState,type ReactNode} from "react";
 import {serverMessage} from "../../lib/clinical/server-message";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
-import {canRefuse,controlProposal,decision,GROUPS,ITEMS,listPath,listSystem,proposal,RULES_KEY,stateOf,versionsOf,withoutControl,type FormularyEntry,type SetupCall,type SetupContext,type SetupItem,type SetupVersion,type Words} from "../../lib/clinical/first-day-setup.mjs";
+import {canRefuse,controlProposal,decision,GROUPS,ITEMS,LINKS,listPath,listSystem,proposal,RULES_KEY,stateOf,versionsOf,withoutControl,type FormularyEntry,type SetupCall,type SetupContext,type SetupItem,type SetupVersion,type Words} from "../../lib/clinical/first-day-setup.mjs";
 import {csrf} from "../../lib/facility-configuration/api";
 import {clientIntents,requestIntent} from "../../lib/uuid";
+import {ViewerAccess} from "../../lib/app-shell/viewer-access";
 import {useOpsLang} from "../OpsLang";
 import {Badge,Field,InFrontDialog,StateMessage} from "../dashboards/kit";
 import {staffName,useStaffNames} from "../notes/use-staff-names";
@@ -28,6 +29,7 @@ const TEXT={
   read:"Read everything below before you send it. It is a starting set your hospital can change later, by a new proposal.",decide:"Read everything below before you decide.",reason:"Reason for refusing",needReason:"Write the reason (at least 3 characters).",fill:"Fill in every field with the hospital’s own value.",
   waits:"This needs the published list of units, routes and prescribing rules first. See “Published prescribing content” below.",by:"Proposed by {who}",
   rules:"Published prescribing content",rulesText:"The units, routes and prescribing rules are published in clinical content, not from this page.",rulesWho:{THREE_JOBS:"A pharmacist writes and validates the rule package. The head pharmacist does the policy review. The medical director does the clinical review and puts it in force. They are three different people.",MEDICAL_DIRECTORS:"At this hospital only medical directors do this: one writes the rule package, two others approve it, one for the clinical side and one for the policy side.",unread:"Who writes and approves the rule package is a hospital setting."},openRules:"Write and validate the rules",openApproval:"Submit and review the rules",rulesReady:"Published",
+  others:"Set up on their own page",openPage:"Open the set-up page",
   meds:"Medicines on the hospital’s list",medsLead:"A medicine can be dispensed only when it is approved on the hospital’s list and has a rule saying whether it is controlled and the largest quantity per dispense. Names and forms are shown exactly as loaded; strength is shown only when it is part of the loaded name.",
   drafts:"{n} waiting to be sent to the medical director",sendDrafts:"Send up to 25 for approval",submitted:"{n} waiting for the medical director",openList:"Open the hospital’s list",noRule:"{n} approved with no dispensing rule",ruleWait:"{n} dispensing rules waiting for another pharmacist",
   qty:"Largest quantity per dispense, in units, for the medicines ticked",qtyHint:"The hospital decides this number; none is suggested.",controlled:"Controlled",include:"Include",medicine:"Medicine",form:"Form and route",sendRules:"Propose for the ticked medicines",controlledHint:"Tick “Controlled” for every narcotic or controlled medicine. A controlled medicine always needs a witness.",
@@ -39,6 +41,7 @@ const TEXT={
   read:"Lisez tout le contenu ci-dessous avant de l’envoyer. C’est un jeu de départ que votre hôpital pourra modifier par une nouvelle proposition.",decide:"Lisez tout le contenu ci-dessous avant de décider.",reason:"Motif du refus",needReason:"Écrivez le motif (au moins 3 caractères).",fill:"Remplissez chaque champ avec la valeur de l’hôpital.",
   waits:"Il faut d’abord la liste publiée des unités, des voies et des règles de prescription. Voir « Contenu de prescription publié » ci-dessous.",by:"Proposé par {who}",
   rules:"Contenu de prescription publié",rulesText:"Les unités, les voies et les règles de prescription sont publiées dans le contenu clinique, pas depuis cette page.",rulesWho:{THREE_JOBS:"Un pharmacien rédige et valide l’ensemble de règles. Le pharmacien responsable du service fait la revue de politique. Le directeur médical fait la revue clinique et le met en vigueur. Ce sont trois personnes différentes.",MEDICAL_DIRECTORS:"Dans cet hôpital, seuls des directeurs médicaux le font : l’un rédige l’ensemble de règles, deux autres l’approuvent, l’un pour le volet clinique, l’autre pour le volet politique.",unread:"Qui rédige et approuve l’ensemble de règles est un paramètre de l’hôpital."},openRules:"Rédiger et valider les règles",openApproval:"Soumettre et revoir les règles",rulesReady:"Publié",
+  others:"À mettre en place sur leur propre page",openPage:"Ouvrir la page de mise en place",
   meds:"Médicaments de la liste de l’hôpital",medsLead:"Un médicament ne peut être délivré que s’il est approuvé sur la liste de l’hôpital et s’il a une règle indiquant s’il est contrôlé et la quantité maximale par délivrance. Les noms et les formes sont affichés exactement comme chargés ; le dosage n’apparaît que s’il fait partie du nom chargé.",
   drafts:"{n} à envoyer au directeur médical",sendDrafts:"En envoyer jusqu’à 25 pour approbation",submitted:"{n} en attente du directeur médical",openList:"Ouvrir la liste de l’hôpital",noRule:"{n} approuvés sans règle de délivrance",ruleWait:"{n} règles de délivrance en attente d’un autre pharmacien",
   qty:"Quantité maximale par délivrance, en unités, pour les médicaments cochés",qtyHint:"L’hôpital décide de ce nombre ; aucun n’est proposé.",controlled:"Contrôlé",include:"Inclure",medicine:"Médicament",form:"Forme et voie",sendRules:"Proposer pour les médicaments cochés",controlledHint:"Cochez « Contrôlé » pour chaque stupéfiant ou médicament contrôlé. Un médicament contrôlé exige toujours un témoin.",
@@ -75,7 +78,7 @@ function Content({value,lang}:{value:unknown;lang:Lang}):ReactNode{
 type Open={item:SetupItem;version?:SetupVersion};
 export function FirstDaySetup({pharmacyProposes,pharmacyReviews}:{pharmacyProposes:boolean;pharmacyReviews:boolean}){
  const {lang}=useOpsLang(),t=TEXT[lang],say=(w:Words)=>w[lang];
- const staff=useStaffNames();
+ const staff=useStaffNames(),access=useContext(ViewerAccess);
  const [answers,setAnswers]=useState<Record<string,Answer>|null>(null),[rights,setRights]=useState<string[]>([]),[ctx,setCtx]=useState<SetupContext>({units:null,routes:null,rulesKey:null}),[published,setPublished]=useState(false),[rule,setRule]=useState<{who:"THREE_JOBS"|"MEDICAL_DIRECTORS"|"unread";reach:boolean}>({who:"unread",reach:false});
  const [open,setOpen]=useState<Open|null>(null),[form,setForm]=useState<Record<string,string>>({}),[note,setNote]=useState(""),[error,setError]=useState(""),[notice,setNotice]=useState(""),[busy,setBusy]=useState(false),[turn,setTurn]=useState(0);
  const load=useCallback(async()=>{
@@ -126,6 +129,15 @@ export function FirstDaySetup({pharmacyProposes,pharmacyReviews}:{pharmacyPropos
     {g.id==="pharmacy"&&<Medicines lang={lang} proposes={pharmacyProposes} reviews={pharmacyReviews} turn={turn} onReview={start}/>}
     {g.id==="laboratory"&&<div className={styles.row}><p className={styles.note}>{t.tests}</p><div className={styles.rowActions}><Link className="button-secondary" href="/workforce/laboratory/laboratory-orders?view=settings"><ArrowRight aria-hidden="true"/>{t.openLab}</Link></div></div>}
    </section>)}
+   <section className={styles.group} aria-labelledby="setup-others"><h2 id="setup-others">{t.others}</h2>
+    <ul className={styles.rows}>{LINKS.map(l=>{
+     // The state of the kitchen codes is in the same answer as the safety rules above; the other two are read on their own pages.
+     const a=l.kind?answers[listPath(ITEMS[0])]:null,v=a?.ok?versionsOf({...ITEMS[0],kind:l.kind!},a.data):null,s=v?stateOf(v):null;
+     return <li key={l.id} className={styles.row}><div className={styles.rowHead}><h4>{say(l.title)}</h4>
+       {s&&<Badge tone={s.inForce?"good":s.waiting.length?"warning":"urgent"} icon={s.inForce?CheckCheck:s.waiting.length?Clock:TriangleAlert}>{s.inForce?t.inForce:s.waiting.length?fill(t.waiting,{who:say(l.approver)}):t.missing}</Badge>}</div>
+      <p className={styles.note}>{say(l.text)}</p>
+      <dl className={styles.values}><div><dt>{t.proposes}</dt><dd>{say(l.proposer)}</dd></div><div><dt>{t.approves}</dt><dd>{say(l.approver)}</dd></div></dl>
+      {access?.[l.module]==="available"&&<div className={styles.rowActions}><Link className="button-secondary" href={l.href}><ArrowRight aria-hidden="true"/>{t.openPage}</Link></div>}</li>;})}</ul></section>
    {/* The triage priority list: a pharmacist proposes and the head pharmacist approves, and neither opens the triage pages. Hidden from a job that may not read it. */}
    <AcuityPolicyGovernance lang={lang}/>
   </>}

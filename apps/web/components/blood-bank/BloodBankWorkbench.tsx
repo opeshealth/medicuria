@@ -295,6 +295,8 @@ function ClassicBloodBankWorkbench({screen,first="",onLeave}:{screen:Screen;firs
   setState("ready");
  },[screen,loadDetail]);
  useEffect(()=>{void refresh();},[refresh]);
+ // The drawn pages say when the rules are missing; the address "?classic=1&section=rules" opens them directly.
+ useEffect(()=>{if((screen==="M15-S02"||screen==="M15-S03")&&new URLSearchParams(window.location.search).get("section")==="rules")setSection("rules");},[screen]);
  useEffect(()=>{
   if(screen!=="M15-S03"||!uuid.test(form.patient)){setAsked(undefined);return;}
   let live=true;setAsked(undefined);setTypedRef(false);

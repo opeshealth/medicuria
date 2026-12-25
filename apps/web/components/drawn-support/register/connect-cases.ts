@@ -98,7 +98,9 @@ export function withCases(conn:Connector,screen:string,io:CaseIO,opts?:{amountFi
    const say=(l:"en"|"fr")=>[act?.[l],str(s.from_status)===str(s.to_status)&&act?"":to?.[l]].filter(Boolean).join(" → ");
    return {en:say("en"),fr:say("fr")};
   };
-  return {extra,log:(r.data as Rec[]).map(s=>({at:str(s.occurred_at)||null,by:nameOf(names,str(s.actor_id))||undefined,what:what(s),note:str(s.note)||undefined}))};
+  // A step one person took on their own work, as the hospital allows, is said in the history (self_approved, worked out by the database).
+  const own=(s:Rec):Bi=>{const w=what(s);return s.self_approved===true?{en:w.en+" (no second person)",fr:w.fr+" (sans seconde personne)"}:w;};
+  return {extra,log:(r.data as Rec[]).map(s=>({at:str(s.occurred_at)||null,by:nameOf(names,str(s.actor_id))||undefined,what:own(s),note:str(s.note)||undefined}))};
  };
  return {...conn,read,act,create,detail};
 }

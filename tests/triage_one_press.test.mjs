@@ -18,7 +18,7 @@ function triageService({emergency=false,firstLook=null,late=0,cleared=true,arriv
   QUEUE_ENQUEUE:b=>{need(s.stage==="ARRIVED"&&b.reference===STATION,"stage");s.stage="WAITING";},
   QUEUE_CALL:()=>{need(s.stage==="WAITING","stage");need(s.emergency||s.firstLook,"first_look_required");need(s.emergency||s.cleared,"payment_not_cleared");s.stage="CALLED";},
   ASSESSMENT_BEGIN:()=>{need(s.stage==="CALLED","stage");s.stage="ASSESSING";},
-  ASSESSMENT_NARRATIVE:b=>{need(s.stage==="ASSESSING","stage");s.note=b.text;},OBSERVATION_RECORD:b=>{need(s.stage==="ASSESSING","stage");const at=micros(b.observation.takenAt);need(at>=micros(arrived)&&at<=micros(SERVICE_NOW)+6e7,"observation_time");},
+  ASSESSMENT_NARRATIVE:b=>{need(s.stage==="ASSESSING","stage");s.note=b.text;},OBSERVATION_SET:b=>{need(s.stage==="ASSESSING","stage");for(const o of b.observations){const at=micros(o.takenAt);need(at>=micros(arrived)&&at<=micros(SERVICE_NOW)+6e7,"observation_time");}s.vitals=b.observations;},
   MEASUREMENT_DECLINED:()=>need(s.stage==="ASSESSING","stage"),ESCALATION_RAISED:()=>{need(!s.escalated,"escalation already active");s.escalated=true;},
   ASSESSMENT_ATTEST:b=>{need(s.stage==="ASSESSING","stage");s.stage="ASSESSED";s.doctor=b.reference;},CLINICIAN_PRIORITY_SET:b=>{need(s.stage==="ASSESSED","stage");s.stage="PRIORITIZED";s.priority=b.text;}};
  s.answer=(url,init)=>{
@@ -52,6 +52,7 @@ test("from Arrived to signed and in the doctor's queue: one form, one press",asy
  await fill(p);await press(p.host.querySelector('[data-nurse-triage-card] button[type="submit"]'));await settle();
  assert.deepEqual(s.refused,[]);assert.deepEqual(s.done.slice(0,5),["FIRST_LOOK","QUEUE_ENQUEUE","QUEUE_CALL","ASSESSMENT_BEGIN","ASSESSMENT_NARRATIVE"]);
  assert.equal(s.doctor,POINT,p.host.textContent);assert.equal(s.stage,"PRIORITIZED");assert.match(s.note,/Fever since Tuesday/);
+ assert.equal(s.done.filter(a=>a.startsWith("OBSERVATION")).length,1,"all vital signs go in one command");assert.equal(s.vitals.length,6);
  assert.match(p.host.textContent,/Patient is in the doctor's queue/);
 });
 test("a workstation whose clock is days behind or ahead still signs: the readings carry the service's time",async()=>{

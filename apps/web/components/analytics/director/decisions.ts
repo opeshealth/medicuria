@@ -6,9 +6,9 @@ import {proxyPost} from "./shared";
 
 type Item=Record<string,unknown>;
 /** Posts and offers of employment have no refusal in the drawing, and the pay of an approver is reversed on the payroll page: no Refuse button. */
-export const refusable=(x:Item):boolean=>x.refusable!==false&&!["POSTS","OFFER","PAYROLL_HELD_PAY"].includes(String(x.kind));
+export const refusable=(x:Item):boolean=>x.refusable!==false&&!["POSTS","OFFER","PAYROLL_HELD_PAY","DOCUMENT_TEMPLATES"].includes(String(x.kind));
 /** Whether the owning service keeps the words of an approval. Where it does not, the form does not ask for any. */
-export const keepsNote=(x:Item):boolean=>x.stage!=="FIRST_SIGNATURE"&&!["EXPENSE","PRICE_CHANGE","PAYROLL_HELD_PAY"].includes(String(x.kind));
+export const keepsNote=(x:Item):boolean=>x.stage!=="FIRST_SIGNATURE"&&!["EXPENSE","PRICE_CHANGE","PAYROLL_HELD_PAY","DOCUMENT_TEMPLATES"].includes(String(x.kind));
 
 /**
  * The director's decision on an approvals-inbox item. Each service checks the right and the version again and refuses a person deciding their
@@ -36,6 +36,8 @@ export async function decideItem(x:Item,approve:boolean,note:string,key:string,n
    return proxyPost("/api/operations/proxy/M22/stores/office/disposals/"+id+"/decision",{accept:approve,...(n?{note:n}:{}),commandId:key},key);
   case "GOV:OUTGOING_REPORT":
    return proxyPost("/api/operations/proxy/governance/reports/"+id+(approve?"/approve":"/refuse"),{expectedVersion:ver,...(n?{note:n}:{}),commandId:key},key);
+  // The usual templates of a new hospital are one decision: all that wait are approved and published together. One that is not wanted is withdrawn later.
+  case "M31:DOCUMENT_TEMPLATES":return approve?proxyPost("/api/operations/proxy/M31/usual-templates/publish",{commandId:key},key):"not_decidable_here";
   case "M19:DISCOUNT":return proxyPost("/api/billing-and-cashier/proxy/charges/"+id+"/discount/decision",money,key);
   case "M19:DEPOSIT_REFUND":return proxyPost("/api/billing-and-cashier/proxy/deposit-refunds/"+id+"/decision",money,key);
   case "M19:PAYMENT_REFUND":return proxyPost("/api/billing-and-cashier/proxy/refunds/"+id+"/decision",money,key);

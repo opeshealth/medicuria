@@ -42,7 +42,10 @@ export function MyShift(){
  const who=(s:R)=>dir.find(str(s.cashierId))?.displayName?.trim()||str(s.cashierLabel)||(s.mine?w("You"):"—");
  const closer=(s:R)=>dir.find(str(s.closedBy))?.displayName?.trim()||str(s.closedByLabel)||"—";
  const myOpen=all.find(s=>s.mine===true&&str(s.status)==="OPEN");const mine=myOpen??all.find(s=>s.mine===true&&str(s.status)==="SUBMITTED");
- const current=mine??all.find(s=>s.canClose===true);
+ // Several drawers can wait at once: what was handed over stands first, and with more than one the person chooses which to count.
+ const toClose=all.filter(s=>s.mine!==true&&s.canClose===true).sort((a,b)=>Number(str(b.status)==="SUBMITTED")-Number(str(a.status)==="SUBMITTED"));
+ const offered=mine?[mine,...toClose]:toClose;const [chosen,setChosen]=useState<string|null>(null);
+ const current=offered.find(s=>str(s.shiftId)===chosen)??offered[0];
  const active=listOf(currencies.data).filter(x=>str(x.status)==="ACTIVE");
  // "Move money" is drawn on Ledger, Cash & transfers; a hospital may also show it here (setting shift_show_move_money, default 0 as drawn).
  const showMove=numv((settings.data?.settings??[]).find(x=>x.key==="shift_show_move_money")?.value)===1;
@@ -110,6 +113,8 @@ export function MyShift(){
  return <Page>
   <Head icon={<Clock/>} title={w("My shift")} sub={w(alone||!current?"Open, take payments, count and close.":"Open, take payments, count, submit. A supervisor closes.")}/>
   {shifts.failure&&<Note tone="urg">{w("The billing service is not answering")}</Note>}
+  {offered.length>1&&<Card title={w("Choose the shift to count")}><Row>{offered.map(s=><Btn key={str(s.shiftId)} label={shiftNo(s)+" · "+who(s)+" · "+w(str(s.status)==="SUBMITTED"?"Handed over":"Open")} icon={<Clock aria-hidden="true"/>}
+   pressed={s===current} kind={s===current?"p":""} onClick={()=>{setChosen(str(s.shiftId));setOpen(null);}}/>)}</Row></Card>}
   {!current?<Card><Note tone="warn" icon={<Lock aria-hidden="true"/>}>{w("No shift is open.")}</Note><Actions items={[openAct]} open={open} setOpen={setOpen} onDone={done}/></Card>
   :<Card><div className="cx-row between"><h2>{shiftNo(current)} · {who(current)}</h2><Badge s={str(current.status)==="SUBMITTED"?"Counted":"Open"}/></div>
    <Line a={w("Opened")} b={f.when(current.openedAt)}/>

@@ -30,7 +30,7 @@ import {useFacilityProfile} from "../../lib/facility-profile";
 import {StockFindDialog,StockRing,stockActionWords,stockClassName,stockMoney,useStockDisplay,useStockUnitNames} from "./StockOfficeShared";
 import {HOME_WAIT,ask,askOnce,listRows,requestsOnce,unreadWords,type Unread} from "./stock-lists";
 import {OFFICE_STATUS} from "../../lib/stock-requests/labels";
-import {useStaffNames} from "../notes/use-staff-names";
+import {colleague,useStaffNames} from "../notes/use-staff-names";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import {DrawnDialog} from "../drawn-work/DrawnKit";
 
@@ -228,7 +228,7 @@ export function StockOfficeHome({user,area,profile}:{user:string|null;area:"M21"
  const facilityZone=useFacilityProfile().timeZone;
  // S351: date and time of each activity line in the hospital time zone (setting), the person's name, and a phrase.
  const atText=(iso:string)=>{const d=new Date(iso);return isNaN(d.getTime())?iso:new Intl.DateTimeFormat(lang==="fr"?"fr-FR":"en-GB",{dateStyle:"short",timeStyle:"short",timeZone:facilityZone||undefined}).format(d);};
- const nameOf=(id:string)=>{if(!id)return "—";const p=staff.people.find(x=>x.practitionerId.toLowerCase()===id.toLowerCase());return p?.displayName||directory.find(id)?.displayName||w.someone;};
+ const nameOf=(id:string)=>{if(!id)return "—";const p=colleague(staff,id);return p?.displayName||directory.find(id)?.displayName||w.someone;};
  const today=useMemo(()=>new Intl.DateTimeFormat(lang==="fr"?"fr-FR":"en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:facilityZone||undefined}).format(new Date()),[lang,facilityZone]);
  const rank=(r:StockRequestSummary)=>r.priority==="EMERGENCY"?0:r.priority==="URGENT"?1:2;
  const urgentFirst=(list:StockRequestSummary[]|null)=>list?[...list].sort((x,y)=>rank(x)-rank(y)||String(x.createdAt).localeCompare(String(y.createdAt))):null;

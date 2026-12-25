@@ -357,6 +357,7 @@ services/clinical-core/db/migration/V1450__undelivered_hand_offs_told_another_wa
 services/clinical-core/db/migration/V1451__m10_pregnancy_that_ended_is_closed.sql
 services/clinical-core/db/migration/V1453__m05_director_reads_notes_when_opened.sql
 services/clinical-core/db/migration/V1455__m10_task_without_published_shift.sql
+services/clinical-core/db/migration/V1500__m10_m09_open_handover_and_dose_batch.sql
 services/clinical-core/db/migration/V145__m39_cell_write_fence.sql
 services/clinical-core/db/migration/V147__m08_m09_content_pins.sql
 services/clinical-core/db/migration/V148__m12_scheduling_resource_and_result_receipt.sql
@@ -713,6 +714,7 @@ services/clinical-core/db/undo/U1452__m03_takeover_tells_the_first_doctor.sql
 services/clinical-core/db/undo/U1453__m05_director_reads_notes_when_opened.sql
 services/clinical-core/db/undo/U1454__m08_m10_messages_of_24_december.sql
 services/clinical-core/db/undo/U1455__m10_task_without_published_shift.sql
+services/clinical-core/db/undo/U1500__m10_m09_open_handover_and_dose_batch.sql
 services/hr-payroll-core/db/migration/V001__m24_hr_payroll.sql
 services/hr-payroll-core/db/migration/V002__m24_db_bound_maker_checker.sql
 services/hr-payroll-core/db/migration/V003__m24_payment_account_maker_checker.sql

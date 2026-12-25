@@ -10,6 +10,8 @@ export type FormularyEntry={id:string;productCode:string;productDisplayEn?:strin
 export const EVIDENCE:string;export const SOURCE:string;export const RULES_KEY:string;
 export const GROUPS:{id:string;title:Words}[];
 export const ITEMS:SetupItem[];
+/** A set-up that has its own page. */
+export const LINKS:{id:string;kind?:string;module:string;href:string;title:Words;text:Words;proposer:Words;approver:Words}[];
 export function listPath(item:SetupItem):string;
 export function versionsOf(item:SetupItem,answer:unknown):SetupVersion[]|null;
 export function stateOf(versions:SetupVersion[]):{state:"missing"|"waiting"|"inForce";waiting:SetupVersion[];inForce:SetupVersion|null};

@@ -4,6 +4,8 @@
 type Lang = "en" | "fr";
 const W: Record<string, [string, string]> = {
   OK: ["Within policy", "Conforme"], SUCCEEDED: ["Succeeded", "Réussi"], READY: ["Ready", "Prêt"],
+  CARE: ["Care", "Soins"], CARE_TEAM: ["Care team", "Équipe de soins"], TEACHING: ["Teaching", "Enseignement"], RESEARCH: ["Research", "Recherche"], CLINICAL_SUMMARY: ["Clinical summary", "Résumé clinique"],
+  CONTACT_DETAILS: ["Contact details", "Coordonnées"], CLINICAL_RECORD: ["Clinical record", "Dossier clinique"], LABORATORY_RESULT: ["Laboratory result", "Résultat de laboratoire"], KEEP_THIS_RECORD: ["Keep this record", "Conserver ce dossier"],
   APPROVED: ["Approved", "Approuvé"], VERIFIED: ["Verified", "Vérifié"], HEALTHY: ["Healthy", "En bon état"],
   PASS: ["Passed", "Réussi"], RESOLVED: ["Resolved", "Résolu"], REOPENED: ["Reopened", "Rouvert"],
   QUEUED: ["Waiting to run", "En attente"], REQUESTED: ["Requested", "Demandé"], PENDING: ["Pending", "En attente"],

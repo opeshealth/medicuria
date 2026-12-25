@@ -28,7 +28,7 @@ import {StockPager,stockActionWords,stockClassName,useStockUnitNames} from "./St
 import {StockItemsOutput} from "./StockItemsOutput";
 import {StockReportTabs} from "./StockReportTabs";
 import {PrepareForSignOff,RECONCILIATION_PAGES,StockListPreview} from "./StockHeadActions";
-import {useStaffNames} from "../notes/use-staff-names";
+import {colleague,useStaffNames} from "../notes/use-staff-names";
 import {useCurrentStaff} from "../app-shell/CurrentStaff";
 import {facilityToday} from "../../lib/facility-profile";
 import {useCurrencyCode} from "../../lib/facility-currency";
@@ -47,6 +47,7 @@ import {STOCK_ICON,stockHref} from "./StockOfficePages";
 import {useStockFilters} from "./StockFilterBar";
 import {showForm,useOpenOnce,useOpenStep} from "./open-step";
 import {OrderSentButton,SubmitRequisitionButton} from "./OrderSentButton";
+import {NO_BUDGET} from "./order-sent";
 import {batchKey,batchValues,codeWord,dueDay,piecesOnShelf,transferNumber} from "./stock-words";
 import {isShortDated,nextReceiptNumber,openLines,receiptDefaults,receiptMissing,receiptToClose, shortDatedRule} from "./receiving";
 const DAY_ZONE = "Africa/Douala"; // platform default time zone (AGENTS section 4) when no facility zone is supplied
@@ -281,7 +282,7 @@ const CFG: Partial<Record<StockSpecPage, Cfg>> = {
  "purchase-orders": {path: BUY + "orders?limit=100",
   chipOf: r => [str(r.status) === "APPROVED" ? 3 : str(r.status) === "ORDERED" ? 4 : str(r.status) === "RECEIVED" ? 6 : str(r.status) === "MATCHED" || str(r.status) === "CLOSED" ? 6 : -1],
   knownChips: [0, 3, 4, 6],
-  cells: (r, w, lang) => [<span key="o"><b>{str(r.purchaseRef)}</b><small className={css.sub}>{str(r.title)}</small></span>,
+  cells: (r, w, lang) => [<span key="o"><b>{str(r.purchaseRef)}</b><small className={css.sub}>{str(r.title)}</small>{r.withoutBudget === true && <small className={css.sub}>{NO_BUDGET[lang === "fr" ? 1 : 0]}</small>}</span>,
    // S313: Due shows the due date (never the order date); one status word.
    str(r.supplierTitle) || str(r.supplierRef), dueDay(r) ? dayOf(dueDay(r), lang) : "—", money(r.amountMinor, r.currency, lang),
    codePill(str(r.state) || str(r.status), str(r.state) === "MATCHED" || str(r.state) === "CLOSED" ? true : null, lang)],
@@ -440,7 +441,7 @@ const FORMS: Partial<Record<StockSpecPage, {fields: FormField[]; submit: (v: Rec
    {key: "supplierId", label: ["Supplier", "Fournisseur"], kind: "suppliers"}, {key: "contractRef", label: ["Contract reference", "Référence du contrat"]},
    {key: "currency", label: ["Currency", "Devise"]}, {key: "ceilingMinor", label: ["Ceiling (optional)", "Plafond (facultatif)"], kind: "number"},
    {key: "validFrom", label: ["From", "De"], kind: "date"}, {key: "validUntil", label: ["To", "Au"], kind: "date"}],
-  submit: v => v.supplierId && v.contractRef.trim() && /^[A-Za-z]{3}$/.test(v.currency.trim()) && v.validFrom && v.validUntil ? {path: BUY + "suppliers/" + v.supplierId + "/contracts", body: {contractRef: v.contractRef.trim(), currency: v.currency.trim().toUpperCase(), ceilingMinor: v.ceilingMinor.trim() ? Number(v.ceilingMinor) : null, validFrom: v.validFrom, validUntil: v.validUntil, commandId: uuidV4()}} : null},
+  submit: v => v.supplierId && v.contractRef.trim() && /^[A-Za-z]{3}$/.test(v.currency.trim()) && v.validFrom && v.validUntil ? {path: "M21/procurement/suppliers/" + v.supplierId + "/contracts", body: {contractRef: v.contractRef.trim(), currency: v.currency.trim().toUpperCase(), ceilingMinor: v.ceilingMinor.trim() ? Number(v.ceilingMinor) : null, validFrom: v.validFrom, validUntil: v.validUntil, commandId: uuidV4()}} : null},
  "invoice-matching": {fields: [
    {key: "itemId", label: ["Order (requisition)", "Commande (demande d’achat)"], kind: "orders"},
    {key: "invoiceRef", label: ["Invoice reference", "Référence de la facture"]},
@@ -914,7 +915,7 @@ function ReceivingSecondList({lang, w, tick, onReceive}: {lang: Lang; w: Words; 
 function PeriodPanel({lang, w, onDone}: {lang: Lang; w: Words; onDone: () => void}) {
  const [periods, setPeriods] = useState<Read>({state: "loading"}); const people = useStaffNames(), directory = useStaffDirectory();
  /** Who closed or signed a month, by name; a person whose name cannot be read is said so, never as a piece of an internal number. */
- const who = (id: unknown) => !str(id) ? "—" : people.people.find(p => p.practitionerId.toLowerCase() === str(id).toLowerCase())?.displayName ?? directory.find(str(id))?.displayName ?? (lang === "fr" ? "Membre du personnel" : "Member of staff");
+ const who = (id: unknown) => !str(id) ? "—" : colleague(people,str(id))?.displayName ?? directory.find(str(id))?.displayName ?? (lang === "fr" ? "Membre du personnel" : "Member of staff");
  const [selMonth, setSelMonth] = useState(""); const [check, setCheck] = useState<Row | null>(null);
  const [problem, setProblem] = useState<string | null>(null);
  const load = useCallback(() => { void readRows(OFFICE + "periods").then(r => { setPeriods(r); if (r.state === "ok" && r.rows[0]) setSelMonth(m => m || str(r.rows[0].month)); }); }, []);

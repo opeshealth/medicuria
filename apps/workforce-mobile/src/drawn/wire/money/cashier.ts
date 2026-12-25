@@ -189,7 +189,9 @@ async function dailyDoc(ctx: Ctx): Promise<DocData> {
   return {
     facts: [['Day|Jour', showDate(s(r.today) || hospitalToday(), ctx.lang)]],
     lines: cur.flatMap((c) => rowsOf(c.byTender).map((t) => [tenderName(t.tenderCode, ctx.lang), s(t.receipts), m.show(t.amountMinor, c.currency)])),
-    totals: cur.flatMap((c) => [['Receipts|Reçus', s(c.todayReceipts)], ['Total received|Total encaissé', m.show(c.todayMinor, c.currency)]] as [string, string][]),
+    // Payments and deposits together, as the shift counts them; money paid back stands on its own line.
+    totals: cur.flatMap((c) => [['Receipts|Reçus', s((Number(c.todayReceipts) || 0) + (Number(c.todayDepositReceipts) || 0))], ['Total received|Total encaissé', m.show((Number(c.todayMinor) || 0) + (Number(c.todayDepositsMinor) || 0), c.currency)],
+      ...(Number(c.todayGivenBackMinor) > 0 ? [['Given back|Remboursé', m.show(c.todayGivenBackMinor, c.currency)]] : [])] as [string, string][]),
   };
 }
 

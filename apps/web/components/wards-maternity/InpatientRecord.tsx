@@ -16,7 +16,7 @@ import {FirstDayLink} from "../facility-configuration/FirstDayLink";
 import {useRouter} from "next/navigation";
 import {handOffActivePatient} from "../../lib/patient-context/active-patient";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
-import {useMayChange} from "../../lib/app-shell/viewer-access";
+import {useMayChange,useMayRead} from "../../lib/app-shell/viewer-access";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {Card,Empty,Head,Pill,Table} from "../drawn-work/DrawnWork";
 import {Crumb,FormDialog,Kv,NotConnected,PTabs,Profile,Stack,type L} from "../drawn-work/DrawnKit";
@@ -24,7 +24,7 @@ import {WardTheatreCard} from "../surgery-and-theatre/TheatreCare";
 import {StoredDocuments} from "../document-store/StoredDocuments";
 import {GOES_STRAIGHT,MAIN_ACTIONS,PRINT_ICON as Printer,RECORD_TABS,WARD_SETTINGS,recordForm,tabOfForm,tr} from "./ward-record-spec";
 import {WardShell} from "./WardShell";
-import {sendCommands,type SentCommands} from "./send-again";
+import {heldWords,sendVitalSet,vitalSetDraft,type VitalSetDraft,type VitalSetResult} from "../../lib/observations/vital-set.mjs";
 import {bff,csrfHeader,uuid,type Result} from "../../lib/clinical-bff";
 import {isDischargeWait,stayPaymentWords,withoutPayment,type StayPayment,type WithoutPayment} from "../../lib/beds/discharge-payment.mjs";
 import {serverMessage} from "../../lib/clinical/server-message";
@@ -61,7 +61,9 @@ const useL=():L=>{const [lang]=useShellLanguage();return lang==="fr"?"fr":"en";}
  * Record of an inpatient with its drawn tabs and forms: fluids, care plan, discharge. Each open form has one command id, so a repeat after a lost
  * answer is not recorded twice.
  */
-type Attempt={cmd:string;base:string;values:string;at:string;settled:boolean;/** Who prepared the discharge that was sent back. */to?:string;sent:SentCommands};
+type Attempt={cmd:string;base:string;values:string;at:string;settled:boolean;/** Who prepared the discharge that was sent back. */to?:string;/** The vital signs sent and not yet answered. */vitals?:VitalSetDraft};
+/** The service takes these from a nurse or a prescriber only. The ward manager uses "Open the bed board" on this page instead, which moves the patient at once. */
+const STAY_WRITE=["transfer","dcplan","care"];
 /** The forms that end the stay: they show what is still open for the patient. */
 const ENDS_STAY=["dcplan","dcok","ama","gone","sentout","death"];
 export function InpatientRecord({patient,bed,patientId,encounter,act}:{patient?:string;bed?:string;patientId?:string;encounter?:string;/** The form to open at once, asked by the list button that was pressed. */act?:string}){
@@ -85,7 +87,7 @@ export function InpatientRecord({patient,bed,patientId,encounter,act}:{patient?:
  const [savedAllergy,setSavedAllergy]=useState("");
  const limits=useWardLimits(),ranges=useTriageOptions().vitalRanges;
  /** Readings just saved that the doctor may have to know: the hospital's limits raised an alert, a value is outside the usual range, or the alerts could not be read. */
- const [toTell,setToTell]=useState<{ids:string[];note:string;alert:boolean;unread:boolean}|null>(null);
+ const [toTell,setToTell]=useState<{ids:string[];note:string;alert:boolean;unread:boolean;held:string}|null>(null);
  const who0=ids?idn[patientId!]??idn[patientId!.toLowerCase()]:undefined;
  const wards=useWardChoices(form==="transfer"),freeBeds=useFreeBeds(form==="transfer",wards);
  /** Forms wired to a service: the fluid chart (V700) and a new care-plan draft (M10). The command id is fixed per open form, so a retry after a
@@ -97,9 +99,10 @@ export function InpatientRecord({patient,bed,patientId,encounter,act}:{patient?:
   const values=JSON.stringify(v),was=attempt.current?.cmd===cmd?attempt.current:null;
   if(was&&was.values===values)return was;
   // Other words after a first try are another command, except for a decision that was already saved.
-  const fresh:Attempt={cmd,base:was?crypto.randomUUID():cmd,values,at:was?.at??new Date().toISOString(),settled:was?.settled??false,to:was?.to,sent:{}};
+  const fresh:Attempt={cmd,base:was?crypto.randomUUID():cmd,values,at:was?.at??new Date().toISOString(),settled:was?.settled??false,to:was?.to};
   attempt.current=fresh;return fresh;};
  /** One button of the record: its form, or straight to the page that does the work for this patient. */
+ const stayWrite=useMayRead("stayWrite"),offered=(a:{form:string})=>stayWrite||!STAY_WRITE.includes(a.form);
  const press=(k:string)=>{if(ids&&GOES_STRAIGHT.includes(k))void save(k)?.({});else setForm(k);};
  const save=(k:string):((v:Record<string,string>)=>Promise<string|null>)|undefined=>{
   if(!ids)return undefined;
@@ -264,27 +267,34 @@ export function InpatientRecord({patient,bed,patientId,encounter,act}:{patient?:
     [v.air==="On oxygen"?"SPO2_ON_OXYGEN":"SPO2_ROOM_AIR",String(v.spo2).replace(",","."),"%"]];
    if(v.air!=="On oxygen"&&v.air!=="In room air")return tr(l,["Say if SpO2 was measured in room air or on oxygen.","Indiquez si la SpO2 a été mesurée à l’air ambiant ou sous oxygène."]);
    const base="/api/clinical/longitudinal/"+p+"/"+e;
-   const sum=await fetch(base+"/summary",{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}}).catch(()=>null);
-   if(!sum||!sum.ok)return refused(sum?.status??0);
-   const rev=((await sum.json().catch(()=>null)) as {data?:{revision?:number}}|null)?.data?.revision;
-   if(!Number.isSafeInteger(rev))return refused(503);
    const t=tryOf(v);
-   const commands=readings.flatMap(([code,value,unit],i)=>{
-    const observationId=uuidV5ish(t.base,i);
-    return ([["observation.capture_numeric",{observationId,code,value,unit,measuredAt:at}],["observation.attach_source",{observationId,source:"MANUAL_ENTRY"}],...(sheet?[["observation.record_context",{observationId,context:"PAPER_SHEET "+sheet}]]:[]),["observation.request_verification",{observationId}]] as [string,Record<string,string>][])
-     .map(([operation,inputs],j)=>({operation,inputs,commandId:uuidV5ish(t.base,110+i*10+j)}));});
-   const status=await sendCommands(commands,rev!,t.sent,async(c,revision)=>{
-    const r=await fetch(base+"/observation-commands",{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},
-     body:JSON.stringify({...c,expectedRevision:revision})}).catch(()=>null);
-    return {status:r?.status??0,next:r?.status===200?((await r.json().catch(()=>null)) as {revision?:number}|null)?.revision:undefined};});
-   if(status!==200)return refused(status);
+   // All readings in one command: saved together or not at all. A lost answer keeps the command, and the next press sends the very same one.
+   let result:VitalSetResult=0;
+   for(let turn=0;turn<2;turn++){
+    const repeated=!!t.vitals;
+    if(!t.vitals){
+     const sum=await fetch(base+"/summary",{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}}).catch(()=>null);
+     if(!sum||!sum.ok)return refused(sum?.status??0);
+     const rev=((await sum.json().catch(()=>null)) as {data?:{revision?:number}}|null)?.data?.revision;
+     if(!Number.isSafeInteger(rev))return refused(503);
+     t.vitals=vitalSetDraft({entries:readings.map(([code,value,unit])=>({code,value,unit,context:sheet?"PAPER_SHEET "+sheet:null})),measuredAt:at,source:"MANUAL_ENTRY",revision:rev!,newId:()=>crypto.randomUUID()});
+    }
+    result=await sendVitalSet(t.vitals,c=>fetch(base+"/observation-commands",{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},
+     body:JSON.stringify(c)}).catch(()=>new Response(null,{status:503})));
+    // The repeated command had never arrived and the stay moved on: it goes again as a new one on the stay as it is now.
+    if(!(repeated&&result===409))break;
+    t.vitals=undefined;
+   }
+   const sentSet=t.vitals,held=heldWords(sentSet?.held,l);
+   if(result==="held"){t.vitals=undefined;return held;}
+   if(result!=="complete"){if(typeof result==="number"&&result<500)t.vitals=undefined;return refused(typeof result==="number"?result:503);}
    // What the hospital's limits made of these readings: a dangerous value is not closed over in silence.
-   const saved=readings.map((_,j)=>uuidV5ish(t.base,j)),note=readings.map(([,value,unit])=>value+" "+unit).join(" · ");
+   const saved=sentSet!.observations.map(o=>o.observationId),note=readings.map(([,value,unit])=>value+" "+unit).join(" · ");
    const reads=await Promise.all(saved.map(async id=>{const r=await fetch("/api/clinical/observation-governance/alerts?observationId="+id,{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}}).catch(()=>null);
     const j=r?.status===200?await r.json().catch(()=>null) as {items?:unknown[]}|null:null;return Array.isArray(j?.items)?j.items.length:null;}));
    const outside=judgeVitals({t:readings[0][1],sys:bp[1],dia:bp[2],hr:readings[3][1],rr:readings[4][1],o2:readings[5][1]},ageInMonths(who0),ranges).outside.length>0;
    const alert=reads.some(x=>!!x),unread=reads.some(x=>x===null);
-   setToTell(alert||outside||unread?{ids:saved,note:(sheet||time?hhmm(at)+" · ":"")+note,alert,unread}:null);
+   setToTell(alert||outside||unread||held?{ids:saved,note:(sheet||time?hhmm(at)+" · ":"")+note,alert,unread,held}:null);
    done();return null;};
   // M10 new task (same call as the nursing workbench) under the hospital's first active nursing task policy.
   if(k==="tasknew")return async v=>{
@@ -430,16 +440,16 @@ export function InpatientRecord({patient,bed,patientId,encounter,act}:{patient?:
   {/* Drawn: an allergy stays in red at the top of the record. The hospital's list first, then what was told on the ward. */}
   {ids&&(allergy.status==="present"||allergyNamed?<CriticalAlerts label={tr(l,["Allergies","Allergies"])}><CriticalAlert id="ward-allergy" title={tr(l,["Allergies","Allergies"])} detail={allergyNamed||tr(l,["Documented allergies","Allergies documentées"])}/></CriticalAlerts>:null)}
   {ids&&allergy.status==="unknown"&&<div><Pill tone="waiting"><ShieldAlert aria-hidden="true"/> {allergyGapWords(allergy.why,l)}</Pill></div>}
-  {ids&&toTell&&<div role="status"><Pill tone="waiting"><ShieldAlert aria-hidden="true"/> {toTell.alert?tr(l,["These readings raised an alert. Tell the doctor.","Ces mesures ont déclenché une alerte. Prévenez le médecin."]):toTell.unread?tr(l,["Saved, but the alerts could not be read. If a value worries you, tell the doctor.","Enregistré, mais les alertes n’ont pas pu être lues. Si une valeur vous inquiète, prévenez le médecin."]):tr(l,["A reading is outside the usual range. Tell the doctor if it worries you.","Une mesure est hors de la plage habituelle. Prévenez le médecin si elle vous inquiète."])}</Pill>
+  {ids&&toTell&&<div role="status">{toTell.held?<p>{toTell.held}</p>:null}<Pill tone="waiting"><ShieldAlert aria-hidden="true"/> {toTell.alert?tr(l,["These readings raised an alert. Tell the doctor.","Ces mesures ont déclenché une alerte. Prévenez le médecin."]):toTell.unread?tr(l,["Saved, but the alerts could not be read. If a value worries you, tell the doctor.","Enregistré, mais les alertes n’ont pas pu être lues. Si une valeur vous inquiète, prévenez le médecin."]):tr(l,["A reading is outside the usual range. Tell the doctor if it worries you.","Une mesure est hors de la plage habituelle. Prévenez le médecin si elle vous inquiète."])}</Pill>
    <NurseTellDoctor key={toTell.ids[0]} patientId={patientId!.toLowerCase()} observationIds={toTell.alert?toTell.ids:undefined} direct={toTell.alert?undefined:{note:toTell.note,encounterId:encounter!.toLowerCase()}}/></div>}
   {/* The daily actions, one press on every tab. */}
-  <div className="cx-row" role="group" aria-label={tr(l,["Actions for this patient","Actions pour ce patient"])} data-record-actions="">{MAIN_ACTIONS.filter(a=>tabOfForm(a.form)!==T.key).map(a=><button key={a.form} type="button" className={a.primary?"button-primary b":"button-secondary b"} aria-haspopup={GOES_STRAIGHT.includes(a.form)?undefined:"dialog"} onClick={()=>press(a.form)}><a.icon aria-hidden="true"/>{tr(l,a.label)}</button>)}</div>
+  <div className="cx-row" role="group" aria-label={tr(l,["Actions for this patient","Actions pour ce patient"])} data-record-actions="">{MAIN_ACTIONS.filter(a=>offered(a)&&tabOfForm(a.form)!==T.key).map(a=><button key={a.form} type="button" className={a.primary?"button-primary b":"button-secondary b"} aria-haspopup={GOES_STRAIGHT.includes(a.form)?undefined:"dialog"} onClick={()=>press(a.form)}><a.icon aria-hidden="true"/>{tr(l,a.label)}</button>)}</div>
   <PTabs tabs={RECORD_TABS.map(x=>({key:x.key,label:tr(l,x.label),icon:x.icon}))} active={tab} onChange={setTab} label={tr(l,["Inpatient record","Dossier d’hospitalisation"])}/>
   <Stack>
    {!read.connected&&!(T.key==="notes"&&Array.isArray(notes))&&!(T.key==="history"&&sd&&sd!=="unavailable")&&!(T.key==="summary"&&stay&&stay!=="none")&&<NotConnected lang={l} why={why}/>}
    {T.key==="summary"&&<div className="cx-row"><WardFormButton k="action" l={l} ctx={{patient:patient||(patientId&&uuid.test(patientId)?patientLabel(idn[patientId],l):undefined)}}/></div>}
    {T.cards.map((c,i)=><Card key={i} id={"rec-"+T.key+"-"+i} title={tr(l,c.title)}
-     actions={c.actions&&!(T.key==="docs"&&i===1&&ids)?<div className="cx-row">{c.actions.map(a=><button key={a.form} type="button" className={a.primary?"button-primary b":"button-secondary b"} onClick={()=>press(a.form)}><a.icon aria-hidden="true"/>{tr(l,a.label)}</button>)}</div>:undefined}>
+     actions={c.actions&&!(T.key==="docs"&&i===1&&ids)?<div className="cx-row">{c.actions.filter(offered).map(a=><button key={a.form} type="button" className={a.primary?"button-primary b":"button-secondary b"} onClick={()=>press(a.form)}><a.icon aria-hidden="true"/>{tr(l,a.label)}</button>)}</div>:undefined}>
     {c.kv&&<Kv rows={c.kv.map((k,j)=>[tr(l,k),((T.key==="dc"&&(j===6||j===7)||T.key==="move"&&j===2)&&read.kv?.[i]?.[j]&&uuid.test(read.kv[i][j])?staff(read.kv[i][j]):read.kv?.[i]?.[j])??(T.key==="summary"&&i===1?summaryLine(j,stay,bed,l,sd,staff):"—")] as [string,string])}/>}
     {c.cols&&<Table caption={tr(l,c.title)} cols={c.cols.map(x=>tr(l,x))} rows={(read.cards[i]??[]).map((cells,k)=>({key:String(k),urgent:T.key==="vitals"&&i===0&&outOfLimits(cells,limits).some(Boolean),
      cells:T.key==="vitals"&&i===0?cells.map((x,j)=>j===6&&uuid.test(x)?staff(x):outOfLimits(cells,limits)[j]?<span key={j} className="pill warn">{x} · {tr(l,outOfLimits(cells,limits)[j]!)}</span>:x):cells}))}/>}

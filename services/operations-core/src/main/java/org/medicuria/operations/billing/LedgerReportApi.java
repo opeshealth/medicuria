@@ -67,6 +67,11 @@ public final class LedgerReportApi {
  @GetMapping("/ledger/subledger") public Map<String,Object> subledger(@RequestParam String kind,@RequestParam(required=false) String currency,@AuthenticationPrincipal Jwt jwt){
   return ledger.subledger(actor(jwt),kind,currency);
  }
+ /** The general ledger of one account, one page at a time, with the balance brought forward and the running balance. */
+ @GetMapping("/ledger/movements/{code}") public Map<String,Object> accountMovements(@PathVariable String code,@RequestParam(required=false) String currency,@RequestParam(required=false) String from,
+   @RequestParam(required=false) String to,@RequestParam(defaultValue="0") int offset,@RequestParam(defaultValue="100") int limit,@AuthenticationPrincipal Jwt jwt){
+  return ledger.accountMovements(actor(jwt),code,currency,from,to,offset,limit);
+ }
  @GetMapping("/ledger/export") public Map<String,Object> exportJournals(@RequestParam(required=false) String currency,@RequestParam(required=false) String from,@RequestParam(required=false) String to,@AuthenticationPrincipal Jwt jwt){
   return ledger.exportJournals(actor(jwt),currency,from,to);
  }

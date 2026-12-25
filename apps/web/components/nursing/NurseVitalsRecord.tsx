@@ -32,7 +32,8 @@ import {recordVitalRound,ROUND_NOT_NOTED} from "../../lib/nursing/vital-round";
 import {NEWS_NOT_FOR,NEWS_RESPONSE,newsApplies,pregnancyAsked,triageNews} from "../../lib/triage-news.mjs";
 import {NOT_FOR_PREGNANCY,ageInMonths,judgeVitals} from "../../lib/triage/vital-range.mjs";
 import {useTriageOptions} from "../../lib/triage/use-triage-options";
-import {VITAL_CODES,checkVitals,newsReadings,vitalsCommands,type VitalsForm} from "../../lib/nursing/carry-out.mjs";
+import {VITAL_CODES,checkVitals,newsReadings,vitalsEntries,type VitalsForm} from "../../lib/nursing/carry-out.mjs";
+import {heldWords,sendVitalSet,vitalSetDraft,type VitalSetDraft} from "../../lib/observations/vital-set.mjs";
 import {patientRef} from "../../lib/dashboards/nurse.mjs";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import {allergyGapWords} from "../../lib/allergies/allergy-reading.mjs";
@@ -60,8 +61,8 @@ export const VITALS_RECORD_TEXT={
   saved:"Readings saved",flagged:"Saved and flagged. Tell the doctor.",unchecked:"Alerts could not be checked.",
   noPatient:"Choose the patient from the Vital signs list first.",loadFailed:"The patient's stay could not be read. Try again.",denied:"Your role cannot record vital signs for this patient.",
   session:"Your session has ended. Sign in again.",lost:"The answer did not arrive. Press Save readings again: nothing is recorded twice.",
-  refused:"Not saved: the observation service did not accept a reading. Check the readings and try again.",held:"Not saved: the record changed or a reading is held for review. Open the patient again before retrying.",
-  partial:"Some readings were saved before the service stopped. Press Save readings again to send the rest."},
+  refused:"Not saved: the observation service did not accept a reading. Check the readings and try again.",held:"Not saved: the record changed meanwhile. Press Save readings again.",
+  },
  fr:{title:"Noter les constantes",years:"ans",female:"Femme",male:"Homme",notRecorded:"Non renseigné",allergy:"Allergie : {a}",
   temp:"Température (°C)",sys:"TA systolique (mmHg)",dia:"TA diastolique (mmHg)",hr:"Pouls (par minute)",rr:"Respiration (par minute)",o2:"SpO₂ (%)",pain:"Douleur (0 à 10)",
   weight:"Poids (kg)",comment:"Commentaire",oxygen:"SpO₂ prise sous",air:"Air ambiant",onOxygen:"Oxygène",avpu:"Conscience",choose:"Choisir",pregnant:"Enceinte ?",no:"Non",yes:"Oui",notKnown:"Ne sait pas",
@@ -73,8 +74,8 @@ export const VITALS_RECORD_TEXT={
   saved:"Mesures enregistrées",flagged:"Enregistré et signalé. Prévenez le médecin.",unchecked:"Les alertes n’ont pas pu être vérifiées.",
   noPatient:"Choisissez d’abord le patient dans la liste Signes vitaux.",loadFailed:"Le séjour du patient n’a pas pu être lu. Réessayez.",denied:"Votre rôle ne permet pas de saisir les signes vitaux de ce patient.",
   session:"Votre session a pris fin. Reconnectez-vous.",lost:"La réponse n’est pas arrivée. Appuyez de nouveau sur Enregistrer les mesures : rien n’est enregistré deux fois.",
-  refused:"Non enregistré : le service des observations a refusé une mesure. Vérifiez les mesures et réessayez.",held:"Non enregistré : le dossier a changé ou une mesure est retenue pour revue. Rouvrez le patient avant de réessayer.",
-  partial:"Une partie des mesures a été enregistrée avant l’arrêt du service. Appuyez de nouveau sur Enregistrer les mesures pour envoyer le reste."},
+  refused:"Non enregistré : le service des observations a refusé une mesure. Vérifiez les mesures et réessayez.",held:"Non enregistré : le dossier a changé entre-temps. Appuyez de nouveau sur Enregistrer les mesures.",
+  },
 } as const;
 type T=typeof VITALS_RECORD_TEXT.en|typeof VITALS_RECORD_TEXT.fr;
 
@@ -83,7 +84,7 @@ const ICONS={t:TemperatureIcon,sys:ActivityBeatIcon,dia:ActivityBeatIcon,hr:Hear
 export const VITALS=VITAL_CODES.map(v=>({...v,icon:ICONS[v.id]}));
 type Form=VitalsForm;
 /** What was saved, kept so that the alerts can be read again without sending a reading twice. */
-type Saved={ids:string[];note:string;line:string;worrying:boolean;noted:boolean};
+type Saved={ids:string[];note:string;line:string;worrying:boolean;noted:boolean;/** What waits for a second person, in words. */held:string};
 /** The alerts of one reading; null when the register refused, failed or answered without its list. Null is never "no alert". */
 async function readingAlerts(id:string):Promise<{kind?:string}[]|null>{
  try{
@@ -115,7 +116,7 @@ export function NurseVitalsRecord({patientId,encounterId,where,onClose}:{patient
  // Saved readings outside the range for which the hospital's limits raised no alert: the nurse tells the doctor from here (V1165).
  // unchecked: the alert register could not be read for some readings; raised: the doctor is to be told (HAZ-18).
  const [after,setAfter]=useState<Saved&{raised:boolean;unchecked:boolean}|null>(null);
- const batch=useRef<{key:string;commands:ReturnType<typeof vitalsCommands>;next:number;revision:number|null}|null>(null);
+ const batch=useRef<{key:string;draft:VitalSetDraft}|null>(null);
  const mounted=useRef(true);useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
  // setToast: what was refused or must be corrected (stays until closed).
  const notice=useSavedNotice(),setToast=notice.fail;
@@ -137,6 +138,7 @@ export function NurseVitalsRecord({patientId,encounterId,where,onClose}:{patient
   const unchecked=reads.some(r=>r===null),alerts=reads.flatMap(r=>r??[]);
   const raised=alerts.length>0||saved.worrying,critical=alerts.some(x=>x?.kind==="CRITICAL");
   flash=raised?t.flagged:unchecked?t.saved+". "+t.unchecked:t.saved;
+  if(saved.held)flash+=(/[.!]$/.test(flash)?" ":". ")+saved.held;
   if(!saved.noted)flash+=(/[.!]$/.test(flash)?" ":". ")+ROUND_NOT_NOTED[L];
   // A critical alert stands in the list with its own Tell doctor. Without one the list has no row to press, so the button is offered here.
   if(!critical&&(saved.worrying||unchecked)){setAfter({...saved,raised,unchecked});window.scrollTo(0,0);return;}
@@ -155,43 +157,35 @@ export function NurseVitalsRecord({patientId,encounterId,where,onClose}:{patient
   const boundary=observationSessionBoundary();
   setBusy(true);setToast("");
   try{
-   if(!batch.current||batch.current.key!==key)batch.current={key,commands:vitalsCommands(f,new Date().toISOString(),uuidV4,patient),next:0,revision:null};
-   const b=batch.current;
-   if(b.revision===null){
+   if(!batch.current||batch.current.key!==key){
     const r=await fetch(base+"/summary",{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}});
     if(r.status===401){setToast(t.session);return;}
     if(r.status===403||r.status===404){setToast(t.denied);return;}
     const j=r.ok?await r.json() as {patientId?:string;encounterId?:string;data?:{revision?:number}}:null;
     if(!j||j.patientId!==patientId.toLowerCase()&&j.patientId!==patientId||!Number.isSafeInteger(j.data?.revision)){setToast(t.loadFailed);return;}
-    b.revision=j.data!.revision as number;
+    batch.current={key,draft:vitalSetDraft({...vitalsEntries(f,patient),measuredAt:new Date().toISOString(),revision:j.data!.revision as number,newId:()=>uuidV4()})};
    }
-   for(let i=b.next;i<b.commands.length;i++){
-    if(!mounted.current||observationSessionBoundary()!==boundary)return;
-    const cmd=b.commands[i];
-    const r=await fetch(base+"/observation-commands",{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",
-     headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},
-     body:JSON.stringify({operation:cmd.operation,inputs:cmd.inputs,commandId:cmd.commandId,expectedRevision:b.revision})});
-    if(r.status===401){setToast(t.session);return;}
-    if(r.status===403||r.status===404){setToast(t.denied);return;}
-    if(r.status!==200){
-     // A definite refusal renews the refused and later commands (a new intent); a lost answer (5xx) keeps them for a replay.
-     if(r.status<500)for(let k=i;k<b.commands.length;k++)b.commands[k]={...b.commands[k],commandId:uuidV4()};
-     if(r.status===409){b.revision=null;setToast(i>0?t.partial:t.held);return;}
-     setToast(r.status>=500?t.lost:i>0?t.partial:t.refused);return;
-    }
-    const ack=await r.json() as {revision?:number};
-    if(!Number.isSafeInteger(ack.revision)){setToast(t.lost);return;}
-    b.revision=ack.revision as number;b.next=i+1;
+   // All readings in one command: saved together or not at all. The draft stays after a lost answer, so the next press sends the same command.
+   const draft=batch.current.draft;
+   const result=await sendVitalSet(draft,cmd=>fetch(base+"/observation-commands",{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",
+     headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},body:JSON.stringify(cmd)}),
+    ()=>mounted.current&&observationSessionBoundary()===boundary);
+   if(result==="interrupted")return;
+   const held=heldWords(draft.held,L);
+   if(result!=="complete"){
+    // A definite refusal is a new intent on the next press; a session that ended or a lost answer keeps the command.
+    if(result==="held"||typeof result==="number"&&result<500&&result!==401)batch.current=null;
+    setToast(result==="held"?held:result===401?t.session:result===403||result===404?t.denied:result===409?t.held:typeof result!=="number"||result>=500?t.lost:t.refused);return;
    }
    // The observation service's own alert register: any alert raised for these readings means the doctor is to be told.
-   const scored=[...new Set(b.commands.filter(x=>x.operation.startsWith("observation.capture")).map(x=>x.observationId))];
+   const scored=draft.observations.map(o=>o.observationId);
    const worrying=news?.response==="urgent"||news?.response==="emergency"||outside.length>0;
    batch.current=null;
    const noted=await recordVitalRound(encounterId,news,roundId.current??=uuidV4(),L);
    roundId.current=null;
    const word=(label:string)=>label.replace(/ \(.*/,"").toLowerCase();
    const line=[clean(f.t)+" °C",clean(f.sys)+"/"+clean(f.dia),word(t.hr)+" "+clean(f.hr),word(t.rr)+" "+clean(f.rr),"SpO₂ "+clean(f.o2)+"%"].join(" · ");
-   await checkAlerts({ids:scored,line,worrying,noted,note:[outside.length?outside.join(", "):line,news?t.news.replace("{n}",String(news.total)):""].filter(Boolean).join(" · ")});
+   await checkAlerts({ids:scored,line,worrying,noted,held,note:[outside.length?outside.join(", "):line,news?t.news.replace("{n}",String(news.total)):""].filter(Boolean).join(" · ")});
   }catch{setToast(t.lost);}
   finally{if(mounted.current)setBusy(false);}
  }
@@ -238,7 +232,7 @@ export function NurseVitalsRecord({patientId,encounterId,where,onClose}:{patient
      <select className={s.in} id="nv-pg" value={pg} onChange={e=>setPg(e.target.value)}><option value="">{t.choose}</option><option value="no">{t.no}</option><option value="yes">{t.yes}</option><option value="unknown">{t.notKnown}</option></select></div>}
     {opt("avpu",t.avpu,Brain,[["",t.choose],...t.avpuOpts])}
    </div>
-   <div className={s.row}>{fld("wt",t.weight,ScaleIcon,{inputMode:"decimal"})}{fld("com",t.comment,NotesIcon,{maxLength:"500"})}</div>
+   <div className={s.row}>{fld("wt",t.weight,ScaleIcon,{inputMode:"decimal"})}{fld("com",t.comment,NotesIcon,{maxLength:"256"})}</div>
    <div className={s.end}>
     <button type="button" className={"button-secondary "+s.btn} onClick={()=>onClose("")} disabled={busy}><ArrowLeft aria-hidden="true"/>{t.cancel}</button>
     <button type="submit" className={"button-primary "+s.btn} disabled={busy} aria-busy={busy||undefined} data-nurse-vitals-save=""><Check aria-hidden="true"/>{busy?t.saving:t.save}</button>

@@ -113,6 +113,28 @@ public class DepartmentService {
   }
   return out;
  }
+ /**
+  * For the leave of ordinary staff: the departments whose leave the caller decides as head (or as the assistant standing in), and the
+  * departments where nobody can do that today (no head, or the head is away and no assistant stands in). Closed departments count as the second.
+  */
+ record LeaveDesks(Set<String> mine,Set<String> withoutHead){}
+ static LeaveDesks leaveDesks(Db db,Actor a){
+  Set<String> mine=new HashSet<>(),without=new HashSet<>();boolean actsFor=on(db,"department_assistant_acts_for_head");
+  for(var d:leads(db,a.id())){
+   String id=d.get("departmentId").toString();
+   if(yes(d,"headIsActor")||acting(db,d))mine.add(id);
+   if(yes(d,"closed")||d.get("headStaffId")==null||yes(d,"headAway")&&!(actsFor&&yes(d,"assistantActive")))without.add(id);
+  }
+  return new LeaveDesks(mine,without);
+ }
+ /** The sign-in of whoever leads the department today, to tell them a request waits. Empty: no head with a sign-in that can be seen here. */
+ static Optional<UUID> leadAccount(Db db,Object department){
+  var d=of(leads(db,null),department).orElse(null);
+  if(d==null||yes(d,"closed")||d.get("headStaffId")==null)return Optional.empty();
+  Object person=!yes(d,"headAway")?d.get("headStaffId"):yes(d,"assistantActive")&&on(db,"department_assistant_acts_for_head")?d.get("assistantStaffId"):null;
+  if(person==null)return Optional.empty();
+  return db.rows("SELECT user_ref FROM medicuria_hr.staff WHERE id=? AND user_ref IS NOT NULL",person).stream().findFirst().map(x->(UUID)x.get("userRef"));
+ }
  static boolean inDepartment(Db db,Object staff,Object department){
   return !db.rows("SELECT 1 AS x FROM medicuria_hr.staff WHERE id=? AND department_id=?",staff,department).isEmpty();
  }

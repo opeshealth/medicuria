@@ -79,6 +79,8 @@ export function DrawnDialog({label,onClose,children,wide}:{label:string;onClose:
     const first=box.current?.querySelector<HTMLElement>("input:not([disabled]),select:not([disabled]),textarea:not([disabled]),button:not([disabled])");
     (first??box.current)?.focus();
     const key=(e:KeyboardEvent)=>{
+      // A question asked over this sheet has its own keys: Escape answers the question and leaves the sheet, with what was typed, open.
+      const over=(e.target as Element|null)?.closest?.("dialog");if(over&&!over.contains(box.current))return;
       if(e.key==="Escape"){e.stopPropagation();onClose();return;}
       if(e.key!=="Tab"||!box.current)return;
       const f=[...box.current.querySelectorAll<HTMLElement>("a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled])")].filter(x=>x.offsetParent!==null);

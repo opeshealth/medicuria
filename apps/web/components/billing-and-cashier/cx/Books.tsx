@@ -21,7 +21,7 @@ import {useBilling,useBillingFlow} from "../ui";
 import {buildConfigBody} from "../../../lib/billing-and-cashier/i18n";
 import {Actions,Badge,Btn,Card,Chart,Donut,Grid2,HBars,Head,KV,Kpis,Line,List,Note,Page,Row,Tabs,useToast} from "./Kit";
 import type {Act,Col} from "./Kit";
-import {isCashAccount,isRequest,listOf,moneyAccounts,numv,sentOrSaved,stateWord,str,useFmt,useGet,usePaged,useTenders} from "./data";
+import {isCashAccount,isRequest,listOf,moneyAccounts,numv,sentOrSaved,stateWord,str,useFmt,useGet,usePaged,useStartView,useTenders} from "./data";
 import type {Row as R} from "./data";
 import {expenseState as st,oneList,sameBill,stillOwed} from "../../../lib/billing-and-cashier/receipt-state";
 import {refusal} from "./CashierDesk";
@@ -74,7 +74,7 @@ export function Ledger(){
  // General ledger: the service gives the balance brought forward, each running balance and the closing one. A service without that read answers 404:
  // the page then adds up the latest entries of the account, as before.
  const glAcc=acc||str(accounts[0]?.code);
- const gl=useGet<R>(tab==="General ledger"&&glAcc&&cur?"ledger/accounts/"+glAcc+"/movements":null,{currency:cur,...range,offset:glAt},[tick]);
+ const gl=useGet<R>(tab==="General ledger"&&glAcc&&cur?"ledger/movements/"+glAcc:null,{currency:cur,...range,offset:glAt},[tick]);
  const glOld=useGet<unknown>(tab==="General ledger"&&gl.failure?.status===404?"ledger/journals":null,{accountCode:glAcc},[tick]);
  // An entry opened from the general ledger may be on a page of the journals that is not read yet: it is read by its account and day.
  const sought=useGet<unknown>(seek&&tab==="Journals"&&!entries.some(e=>e.entryId===seek.id)?"ledger/journals":null,seek?{accountCode:seek.acc,from:seek.day,to:seek.day}:undefined,[tick]);
@@ -299,6 +299,7 @@ export function Expenses(){
  const w=useW();const f=useFmt();const {digits,lang}=useBilling();const flow=useBillingFlow();const toast=useToast();const tenders=useTenders();const pr=usePrint();const setting=useSetting();
  const noPrint=flow.can("m19:print")?undefined:w("Your job does not print these papers.");
  const [tick,setTick]=useState(0);const [open,setOpen]=useState<string|null>(null);const [sel,setSel]=useState<string|null>(null);
+ const startView=useStartView();
  const list=usePaged("expenses",{},[tick],200);
  // Every bill still to be paid is read apart, so that the ages and the duplicate check never lose the oldest ones.
  const owed=usePaged("expenses",{status:"DRAFT,APPROVED"},[tick],READ_ALL);const twice=useRef("");const accounts=listOf(useGet<R[]>("config/ledger-accounts").data);
@@ -334,7 +335,8 @@ export function Expenses(){
   <Kpis items={["Not due","1–30 days","31–60 days","Over 60 days"].map((b,k)=>({t:w(b),v:owed.failure||owed.loading&&!owed.items.length?"—":f.money(openBills.filter(e=>band(e)===b).reduce((s,e)=>s+numv(e.totalMinor),0),cur),icon:<CalendarClock/>,tone:k===3?"urg" as const:k?"warn" as const:undefined}))}/>
   {list.failure&&<Note tone="urg">{w("The billing service is not answering")}</Note>}
   {cut&&<Note tone="warn">{w("There are more unpaid bills than this page adds up. The four amounts are not complete.")}</Note>}
-  <List label={w("Expenses")} rows={rows} more={list.more} cols={cols} rowKey={e=>str(e.expenseId)} search={e=>str(e.billNumber)+" "+str(e.vendorName)+" "+str(e.description)} chips={["Draft","Approved","Paid",...(rows.some(e=>st(e)==="Refused")?["Refused"]:[])].map(k=>({key:k,label:w(k)}))} chipOf={e=>[st(e)]}
+  {/* "Supplier bills to approve" on Approvals opens the drafts only. */}
+  <List key={startView} startChip={startView==="draft"?"Draft":undefined} label={w("Expenses")} rows={rows} more={list.more} cols={cols} rowKey={e=>str(e.expenseId)} search={e=>str(e.billNumber)+" "+str(e.vendorName)+" "+str(e.description)} chips={["Draft","Approved","Paid",...(rows.some(e=>st(e)==="Refused")?["Refused"]:[])].map(k=>({key:k,label:w(k)}))} chipOf={e=>[st(e)]}
    sel={sel} onSel={k=>{setSel(k);setOpen(null);}} empty={w("Nothing to show.")} panel={e=>{
     const appr:Act={id:"appr",label:w("Approve"),icon:<CheckCheck aria-hidden="true"/>,kind:"p",disabled:e.recordedByMe===true?w("You recorded it: another person must approve"):!flow.can("m19:refund_approve")?w("Your job does not approve bills."):e.canApprove===false?w("Another person must give the second signature."):undefined,
      form:{title:w("Approve"),ok:w("Approve"),info:w("Never your own expense."),fields:[{k:"c",label:w("Bill and delivery checked"),type:"check"}],

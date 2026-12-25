@@ -378,6 +378,7 @@
      }
     },
     "x-response-fields": [
+     "withoutBudget",
      "itemId",
      "status",
      "title",

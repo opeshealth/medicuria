@@ -6,13 +6,16 @@ import java.util.function.UnaryOperator;
 
 /** Authenticated application command gateway. Requires server-verified actor/evidence; not an HTTP endpoint. */
 public final class TriageAuthenticatedCommandGateway {
- public record Input(String action,String text,UUID reference,TriageCase.Observation observation) {
-  public Input {if(action==null||!action.matches("[A-Z_]{2,80}")||text!=null&&text.length()>4000)throw new IllegalArgumentException("invalid triage action");}
+ /** @param observations one set of vital signs (OBSERVATION_SET); null for every other action */
+ public record Input(String action,String text,UUID reference,TriageCase.Observation observation,List<TriageCase.Observation> observations) {
+  public Input(String action,String text,UUID reference,TriageCase.Observation observation){this(action,text,reference,observation,null);}
+  public Input {observations=observations==null?null:List.copyOf(observations);if(action==null||!action.matches("[A-Z_]{2,80}")||text!=null&&text.length()>4000)throw new IllegalArgumentException("invalid triage action");}
   public static Input simple(String action){return new Input(action,null,null,null);}
   public static Input text(String action,String value){return new Input(action,value,null,null);}
   public static Input reference(String action,UUID value){return new Input(action,null,value,null);}
   public static Input observation(String action,TriageCase.Observation value){return new Input(action,null,null,value);}
-  String canonical(){return "action="+action+"|text="+(text==null?"null":text.length()+":"+text)+"|ref="+reference+"|observation="+observation;}
+  // The set is added only where there is one, so the fingerprint of every other command stays what it was.
+  String canonical(){return "action="+action+"|text="+(text==null?"null":text.length()+":"+text)+"|ref="+reference+"|observation="+observation+(observations==null?"":"|observations="+observations);}
  }
  private final TriageCommandCoordinator coordinator;
  private final TriageIntakeService intake=new TriageIntakeService();
@@ -105,6 +108,7 @@ public final class TriageAuthenticatedCommandGateway {
    case "SAFETY_HOLD_RELEASE" -> c->queue.releaseSafetyHold(actor,proof,c,command);
    case "ASSESSMENT_BEGIN" -> c->assessment.begin(actor,proof,c,command);
    case "OBSERVATION_RECORD" -> c->assessment.recordObservation(actor,proof,c,command,input.observation());
+   case "OBSERVATION_SET" -> c->assessment.recordObservationSet(actor,proof,c,command,input.observations());
    case "OBSERVATION_CORRECTION" -> c->assessment.correctObservation(actor,proof,c,command,input.observation());
    case "ASSESSMENT_NARRATIVE" -> c->assessment.recordFreeText(actor,proof,c,command,input.text());
    case "ASSESSMENT_DEVICE_SOURCE" -> c->assessment.recordSourceDevice(actor,proof,c,command,input.text());
@@ -279,7 +283,7 @@ public final class TriageAuthenticatedCommandGateway {
  private static void validateInput(Input input){
   // ASSESSMENT_ATTEST may carry the consultation point the patient is sent to; without one it signs only, as before.
   if(input.action().equals("ASSESSMENT_ATTEST")){
-   if(input.observation()!=null||input.text()!=null)throw new IllegalArgumentException("triage command argument shape invalid");
+   if(input.observation()!=null||input.observations()!=null||input.text()!=null)throw new IllegalArgumentException("triage command argument shape invalid");
    return;
   }
   boolean needsRef=switch(input.action()){
@@ -291,14 +295,14 @@ public final class TriageAuthenticatedCommandGateway {
    case "ARRIVAL_REASON","LANGUAGE","INTERPRETER_REQUEST","ACCESSIBILITY_SUPPORT","IDENTITY_VERIFICATION","ARRIVAL_CHANNEL","REFERRAL_REFERENCE","ATTENDANT_CONTACT","CONSENT_EVIDENCE", "ASSESSMENT_NARRATIVE","ASSESSMENT_DEVICE_SOURCE","PATIENT_STATEMENT","ALLERGY_REVIEW_REFERENCE","ASSESSMENT_ADDENDUM","MEASUREMENT_DECLINED","CLINICIAN_PRIORITY_SET","CLINICIAN_PRIORITY_REVISED","REASSESSMENT_DOCUMENTED","REASSESSMENT_SEND_TO","PRIORITY_EVIDENCE_LINK","HANDOVER_NOTE","HANDOVER_DESTINATION","FIRST_LOOK" -> true;
    default -> false;
   };
-  if((input.reference()!=null)!=needsRef||(input.observation()!=null)!=needsObs||(input.text()!=null)!=needsText||needsText&&!TriageCase.safe(input.text(),4000))throw new IllegalArgumentException("triage command argument shape invalid");
+  if((input.reference()!=null)!=needsRef||(input.observation()!=null)!=needsObs||(input.observations()!=null)!=input.action().equals("OBSERVATION_SET")||(input.text()!=null)!=needsText||needsText&&!TriageCase.safe(input.text(),4000))throw new IllegalArgumentException("triage command argument shape invalid");
  }
  /** The permission an action needs. A new action must be listed here, or it is refused. */
  public static String capability(String action){return switch(action){
   case "ARRIVAL_REASON","LANGUAGE","INTERPRETER_REQUEST","ACCESSIBILITY_SUPPORT","IDENTITY_VERIFICATION","ARRIVAL_CHANNEL","REFERRAL_REFERENCE","ATTENDANT_CONTACT","CONSENT_EVIDENCE" -> "triage:intake";
   case "QUEUE_ENQUEUE","QUEUE_CALL","QUEUE_RECALL","QUEUE_RETURN","QUEUE_PAUSE","QUEUE_RESUME","QUEUE_MOVE_STATION","QUEUE_PATIENT_UNAVAILABLE","PAYMENT_CHECK" -> "triage:queue";
   case "SAFETY_HOLD","SAFETY_HOLD_RELEASE" -> "triage:manage";
-  case "FIRST_LOOK","ASSESSMENT_BEGIN","OBSERVATION_RECORD","OBSERVATION_CORRECTION","ASSESSMENT_NARRATIVE","ASSESSMENT_DEVICE_SOURCE","PATIENT_STATEMENT","ALLERGY_REVIEW_REFERENCE","MEASUREMENT_DECLINED","ESCALATION_RAISED" -> "triage:assess";
+  case "FIRST_LOOK","ASSESSMENT_BEGIN","OBSERVATION_RECORD","OBSERVATION_SET","OBSERVATION_CORRECTION","ASSESSMENT_NARRATIVE","ASSESSMENT_DEVICE_SOURCE","PATIENT_STATEMENT","ALLERGY_REVIEW_REFERENCE","MEASUREMENT_DECLINED","ESCALATION_RAISED" -> "triage:assess";
   case "ASSESSMENT_ATTEST","ASSESSMENT_ADDENDUM" -> "triage:sign";
   case "CLINICIAN_PRIORITY_SET","CLINICIAN_PRIORITY_REVISED","REASSESSMENT_REQUESTED","REASSESSMENT_STARTED","REASSESSMENT_DOCUMENTED","REASSESSMENT_SEND_TO","REASSESSMENT_COMPLETED","ESCALATION_ACKNOWLEDGED","ESCALATION_RESOLVED","PRIORITY_EVIDENCE_LINK" -> "triage:prioritize";
   case "CLINICIAN_ASSIGNMENT","CLINICIAN_REASSIGNMENT","HANDOVER_REQUEST","HANDOVER_NOTE","HANDOVER_FINALIZED","TRIAGE_CLOSED","HANDOVER_DESTINATION" -> "triage:handover";

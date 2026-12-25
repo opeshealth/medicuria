@@ -65,3 +65,47 @@ test("the records officer's correction is accepted, a case names its patient, an
 test("a disclosure reads the consents of its own patient, not the first hundred of the hospital",()=>{
  assert.match(read("apps/web/components/privacy/PrivacyWorkbench.tsx"),/query:\{limit:100,status:"ACTIVE",subjectRef:activeOf\}/);
 });
+test("the usual templates: a list in both languages the designer accepts, one press to prepare, one to publish by another person",()=>{
+ const list=JSON.parse(read("services/operations-core/src/main/resources/usual-document-templates.json"));
+ assert.ok(list.length>=6);assert.equal(new Set(list.map(x=>x.code)).size,list.length);
+ for(const x of list){
+  assert.match(x.code,/^[a-z][a-z-]+$/);for(const l of ["en","fr"]){assert.ok(x.title[l]);assert.ok(x.about[l]);}
+  const fields=x.definition.sections.flatMap(s=>{assert.ok(s.title.en&&s.title.fr);return s.fields;});
+  assert.equal(new Set(fields.map(f=>f.key)).size,fields.length,x.code+": a field key twice");
+  for(const f of fields){assert.ok(f.label.en&&f.label.fr&&f.label.en.length<=200);assert.match(f.key,/^[a-z][a-zA-Z0-9_]{0,63}$/);assert.equal(f.type==="select",Array.isArray(f.options));}
+  assert.ok(fields.some(f=>f.key==="patientName"&&f.required),x.code+" names its patient");
+ }
+ const api=read("services/operations-core/src/main/java/org/medicuria/operations/M31TemplateApi.java"),contract=JSON.parse(read("contracts/openapi/medicuria-operations-m31-usual-templates-v1.json"));
+ for(const path of Object.keys(contract.paths))assert.ok(api.includes('"'+path.replace("/api/v1/operations/M31","")+'"'),path);
+ const proxy=read("apps/web/app/api/operations/proxy/[...segments]/route.ts");
+ assert.ok(proxy.includes("usual-templates$/")&&proxy.includes("(?:prepare|publish)$/"));
+ assert.match(read("apps/web/components/analytics/director/decisions.ts"),/case "M31:DOCUMENT_TEMPLATES":return approve\?proxyPost\("\/api\/operations\/proxy\/M31\/usual-templates\/publish"/);
+});
+test("a blank paper has the hospital's name when it is drawn, and a missed read is tried again",()=>{
+ assert.match(read("apps/web/app/ui/printables/layout.tsx"),/readPublicIdentity/);
+ for(const page of ["page.tsx","[templateId]/page.tsx"])assert.doesNotMatch(read("apps/web/app/ui/printables/"+page),/force-static/);
+ assert.match(read("apps/web/lib/facility-profile.ts"),/setTimeout\(load,AGAIN_MS\[missed\+\+\]\)/);
+});
+test("an erasure request offers the record classes that have an active keeping rule, and says what to do when there is none",()=>{
+ const panel=read("apps/web/components/privacy/GovernancePanels.tsx"),words=read("apps/web/lib/privacy/strings.ts");
+ const form=panel.slice(panel.indexOf("export function ErasureRequests"));
+ assert.match(form,/"retention-policies",\{query:\{limit:100,status:"ACTIVE"\}\}/);
+ assert.match(form,/classes\.map\(c=><option/);
+ assert.equal(words.match(/erasureNoPolicy:/g).length,2);
+});
+test("privacy words read French in French, and a done erasure is not called \"Seen\"",async()=>{
+ const {codeLabel}=await import("../apps/web/lib/dashboards/doctor.mjs");
+ for(const [code,fr] of [["DENIED","Refusé"],["CARE","Soins"],["CARE_TEAM","Équipe de soins"],["CLINICAL_RECORD","Dossier clinique"]])assert.equal(codeLabel(code,"fr"),fr);
+ assert.doesNotMatch(read("apps/web/components/privacy/GovernancePanels.tsx"),/codeLabel\(r\.status/);
+});
+test("the public document check names the document and its time in the language and time zone of the reader",()=>{
+ const src=read("apps/web/components/billing-and-cashier/VerifyPanel.tsx");
+ assert.match(src,/translate\(lang, "opt\."/);
+ assert.doesNotMatch(src,/slice\(0, 19\)/);
+});
+test("a check of a document that gave no answer says why in words, never as a code",()=>{
+ const src=read("apps/web/components/billing-and-cashier/VerifyPanel.tsx");
+ assert.match(src,/noAnswer\(err, lang\)/);
+ for(const code of ["sign_in_required","invalid_document_number","invalid_signature"])assert.ok(src.includes(code+": ["),code);
+ assert.match(read("apps/web/app/api/operations/billing-and-cashier/verify/route.ts"),/upstream\.status===401\)return NextResponse\.json\(\{error:"sign_in_required"\}/);
+});

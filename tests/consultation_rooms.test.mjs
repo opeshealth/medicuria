@@ -30,8 +30,15 @@ test("a room whose staff could not be read is not called empty",()=>{
  assert.equal(roomLabel(x,"en"),"X");assert.equal(roomWarning([x],"x","en"),"");assert.equal(usualRoom([x],"x"),"x");
  assert.equal(withRoomStaff([x],[{pointId:"x",staff:nurse}])[0].staff,nurse);assert.deepEqual(withRoomStaff([x],null),[x]);
 });
+test("the arrival desk's list says yes or no without staff names, and names win when they are read",()=>{
+ const none={...room("n","N"),doctorAssigned:false},some={...room("s","S"),doctorAssigned:true};
+ assert.equal(usualRoom([none,some]),"s");assert.match(roomLabel(none,"en"),/No doctor assigned/);assert.equal(roomLabel(some,"en"),"S");
+ assert.equal(roomLabel({...none,staff:doc},"en"),"N");
+ const page=readFileSync(new URL("../apps/web/components/dashboards/office/ReceptionPages.tsx",import.meta.url),"utf8");
+ assert.doesNotMatch(page,/pointsOf\(ctx\)\.map\(p=><option[^\n]*p\.nameFr:p\.nameEn/,"the appointment form marks the rooms too");
+});
 test("triage and reception both use the shared rule",()=>{
  const read=f=>readFileSync(new URL("../apps/web/components/"+f,import.meta.url),"utf8");
- for(const f of ["nursing/NurseTriage.tsx","nursing/NurseTriageAgain.tsx","triage/TriageAssessmentWorkspace.tsx","triage/ConsultationAssignStep.tsx","triage/QueueSteps.tsx","dashboards/office/ReceptionPages.tsx"]){
+ for(const f of ["nursing/NurseTriage.tsx","nursing/NurseTriageAgain.tsx","triage/TriageAssessmentWorkspace.tsx","triage/ConsultationAssignStep.tsx","triage/QueueSteps.tsx","dashboards/office/ReceptionPages.tsx","consultation/ArrivalDesk.tsx"]){
   const src=read(f);assert.match(src,/doctorRoomsFirst\(/,f);assert.match(src,/roomLabel\(p,/,f);assert.match(src,/roomWarning\(/,f);}
 });

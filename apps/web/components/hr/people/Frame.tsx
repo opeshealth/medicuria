@@ -25,7 +25,7 @@ import {M24} from "../ui";
 import {Btn} from "./blocks";
 import styles from "./people.module.css";
 
-export type FormField={k:string;label:string;type:"text"|"area"|"date"|"number"|"select"|"staff"|"dept"|"job"|"file";req?:boolean;opts?:[string,string][];hint?:string;
+export type FormField={k:string;label:string;type:"text"|"area"|"date"|"time"|"number"|"select"|"staff"|"dept"|"job"|"file";req?:boolean;opts?:[string,string][];hint?:string;
  /** shown but not editable (a value another path owns, such as the grade) */
  readOnly?:boolean;
  /** longest text of an area; empty: the 300 characters the service keeps for a note or a reason */
@@ -133,7 +133,7 @@ function FormDialog({spec,onClose}:{spec:FormSpec;onClose:()=>void}){
       {f.type==="dept"&&org?.departments.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}
      </select>:
      f.type==="file"?<input type="file" required={f.req} onChange={e=>set(f.k,e.target.files?.[0]?.name??"")}/>:
-     <DateInput type={f.type==="date"?"date":f.type==="number"?"number":"text"} inputMode={f.type==="number"?"decimal":undefined} value={values[f.k]??""} onChange={e=>set(f.k,e.target.value)} required={f.req} readOnly={f.readOnly} aria-readonly={f.readOnly||undefined} maxLength={200}/>}
+     <DateInput type={f.type==="date"||f.type==="time"?f.type:f.type==="number"?"number":"text"} inputMode={f.type==="number"?"decimal":undefined} value={values[f.k]??""} onChange={e=>set(f.k,e.target.value)} required={f.req} readOnly={f.readOnly} aria-readonly={f.readOnly||undefined} maxLength={200}/>}
     {f.hint&&<small className="fnote">{f.hint}</small>}
     {f.choices&&read[f.k]===null&&<small className={styles.err} role="alert">{t("The choices could not be read. Close the form and open it again.","Les choix n’ont pas pu être lus. Fermez le formulaire et rouvrez-le.")}</small>}
     {f.choices&&read[f.k]?.length===0&&<small className={styles.err} role="alert">{f.noChoice}</small>}</label>)}

@@ -96,6 +96,8 @@ final class NursingFixture {
  void handoverWithoutShift(boolean allowed)throws SQLException{rule(org.medicuria.workflowrules.WorkflowRule.NURSING_HANDOVER_WITHOUT_VERIFIED_SHIFT,allowed);}
  /** Sets the rule nursing.task_without_verified_shift (on at installation) for this hospital. */
  void taskWithoutShift(boolean allowed)throws SQLException{rule(org.medicuria.workflowrules.WorkflowRule.NURSING_TASK_WITHOUT_VERIFIED_SHIFT,allowed);}
+ /** Sets the rule nursing.handover_withdrawn_by_colleague (on at installation) for this hospital. */
+ void handoverWithdrawnByColleague(boolean allowed)throws SQLException{rule(org.medicuria.workflowrules.WorkflowRule.NURSING_HANDOVER_WITHDRAWN_BY_COLLEAGUE,allowed);}
  private void rule(org.medicuria.workflowrules.WorkflowRule rule,boolean on)throws SQLException{
   var admin=who(Set.of("clinical:workflow_rules"));
   try(Connection c=scoped(admin).open()){

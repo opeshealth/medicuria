@@ -377,6 +377,16 @@
            "receipts": {
             "type": "integer",
             "minimum": 0
+           },
+           "depositsMinor": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Deposits received in this hour. Not part of amountMinor."
+           },
+           "givenBackMinor": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Refunds of payments and deposits paid out in this hour."
            }
           }
          }
@@ -12919,6 +12929,195 @@
       "description": "Workflow rule or missing facility configuration."
      }
     }
+   }
+  },
+  "/api/v1/operations/M19/billing/ledger/movements/{code}": {
+   "get": {
+    "operationId": "LedgerReportApi_get_ledger_movements",
+    "tags": [
+     "LedgerReportApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "LedgerReportApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
+    "x-browser-reachable": true,
+    "x-java-service-method": "ledger.accountMovements",
+    "x-required-permission": "m19:read",
+    "parameters": [
+     {
+      "name": "code",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[A-Za-z0-9_.:-]{1,40}$"
+      }
+     },
+     {
+      "name": "currency",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "pattern": "^[A-Z]{3}$"
+      },
+      "description": "Needed only when the ledger holds more than one currency."
+     },
+     {
+      "name": "from",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "format": "date"
+      },
+      "description": "First day, in the facility's time zone."
+     },
+     {
+      "name": "to",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "format": "date"
+      },
+      "description": "Last day, included."
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 0,
+       "default": 0
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 200,
+       "default": 100
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "The page asked for, with the balances of the whole period.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "accountCode",
+          "accountName",
+          "currency",
+          "broughtForwardMinor",
+          "closingMinor",
+          "total",
+          "offset",
+          "limit",
+          "items"
+         ],
+         "properties": {
+          "accountCode": {
+           "type": "string"
+          },
+          "accountName": {
+           "type": "string"
+          },
+          "currency": {
+           "type": [
+            "string",
+            "null"
+           ]
+          },
+          "broughtForwardMinor": {
+           "type": "integer"
+          },
+          "closingMinor": {
+           "type": "integer"
+          },
+          "total": {
+           "type": "integer",
+           "minimum": 0
+          },
+          "offset": {
+           "type": "integer"
+          },
+          "limit": {
+           "type": "integer"
+          },
+          "items": {
+           "type": "array",
+           "maxItems": 200,
+           "items": {
+            "type": "object",
+            "required": [
+             "journalId",
+             "postedAt",
+             "kind",
+             "debitMinor",
+             "creditMinor",
+             "balanceMinor"
+            ],
+            "properties": {
+             "journalId": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "postedAt": {
+              "type": "string"
+             },
+             "kind": {
+              "type": "string"
+             },
+             "debitMinor": {
+              "type": "integer"
+             },
+             "creditMinor": {
+              "type": "integer"
+             },
+             "balanceMinor": {
+              "type": "integer"
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "No current workforce grant or missing permission."
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule or missing facility configuration."
+     }
+    },
+    "description": "General ledger of one account in one currency: the balance brought forward, the entries of the period oldest first with the running balance, and the closing balance. Balances are debit less credit."
    }
   },
   "/api/v1/operations/M19/billing/ledger/export": {

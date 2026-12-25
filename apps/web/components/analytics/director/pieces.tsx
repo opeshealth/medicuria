@@ -36,7 +36,7 @@ export function directorPieces(w:DirectorData){
   PAYMENT_REFUND:["Payment refund","Remboursement d’un paiement"],INVOICE_CANCELLATION:["Invoice cancellation","Annulation de facture"],
   CORRECTION:["Billing correction","Correction de facturation"],CREDIT:["Credit","Crédit"],EXEMPTION:["Fee exemption","Exonération"],
   EXPENSE:["Supplier bill","Facture fournisseur"],PRICE_CHANGE:["Price change","Changement de prix"],STOCK_DISPOSAL:["Stock to destroy","Stock à détruire"],
-  OUTGOING_REPORT:["Outgoing report","Rapport à envoyer"],VACANCY:["Vacancy","Offre d’emploi"],WORKFORCE_PLAN:["Staffing plan","Plan d’effectifs"],
+  OUTGOING_REPORT:["Outgoing report","Rapport à envoyer"],DOCUMENT_TEMPLATES:["Document templates","Modèles de documents"],VACANCY:["Vacancy","Offre d’emploi"],WORKFORCE_PLAN:["Staffing plan","Plan d’effectifs"],
   POSTS:["Posts","Postes"],OFFER:["Offer of employment","Proposition d’embauche"],HEADCOUNT:["Headcount","Effectif"],
   DEPOSIT_REFUND:["Deposit refund","Remboursement d’acompte"],LEAVE:["Leave","Congé"],PAYROLL_RUN:["Payroll","Paie"],
   PAYROLL_HELD_PAY:["Pay of an approver","Paie d’un approbateur"]};

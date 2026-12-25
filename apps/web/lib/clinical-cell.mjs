@@ -30,18 +30,21 @@ export function configuredCellOrigin(env=process.env){
  }catch{return null;}
 }
 /** The upstream refusal code when it is on the caller's list. Anything else, or a body over 1 KiB, gives null. */
-async function refusalCode(r,allowed){
+async function refusalCode(r,allowed,member){
  if(!r.body||!r.headers.get("content-type")?.toLowerCase().startsWith("application/json"))return null;
  const reader=r.body.getReader(),decoder=new TextDecoder();let text="",size=0;
  try{for(;;){const n=await reader.read();if(n.done)break;size+=n.value.byteLength;if(size>1024){await reader.cancel();return null;}text+=decoder.decode(n.value,{stream:true});}
-  const code=JSON.parse(text)?.code;return allowed.includes(code)?code:null;
+  const body=JSON.parse(text),code=allowed.includes(body?.code)?body.code:null;if(!code)return null;
+  // member: a list of ids that comes with the reason (which readings of a set are held); anything but ids is left out.
+  const ids=member&&Array.isArray(body[member])&&body[member].length<=20&&body[member].every(validUuid)?body[member]:null;
+  return ids?{code,ids}:{code};
  }catch{return null;}finally{reader.releaseLock();}
 }
 /**
  * One call to clinical-core with a limit on time and size, and without redirects. It never throws: a doubtful answer is status 503. A 403
  * is given back as 404, so that nobody learns whether a patient exists.
  */
-export async function safeFetch(origin,path,bearer,fetcher,{method="GET",body=null,maxBytes=8192,timeoutMs=7000,requireNoStore=process.env.MEDICURIA_REQUIRE_UPSTREAM_NO_STORE==="1",acceptStatus=[200],acceptStatuses=acceptStatus,passthroughStatuses=[],refusalCodes=[],noContentType=false,extraHeaders={}}={}){
+export async function safeFetch(origin,path,bearer,fetcher,{method="GET",body=null,maxBytes=8192,timeoutMs=7000,requireNoStore=process.env.MEDICURIA_REQUIRE_UPSTREAM_NO_STORE==="1",acceptStatus=[200],acceptStatuses=acceptStatus,passthroughStatuses=[],refusalCodes=[],refusalIds=null,noContentType=false,extraHeaders={}}={}){
  const controller=new AbortController();
  const timeout=setTimeout(()=>controller.abort(),Math.min(Math.max(Number(timeoutMs)||7000,1000),25000));
  try{
@@ -53,8 +56,8 @@ export async function safeFetch(origin,path,bearer,fetcher,{method="GET",body=nu
   if(requireNoStore&&!r.headers.get("cache-control")?.toLowerCase().includes("no-store"))return {status:503};
   if(r.status===401)return {status:401};
   if(r.status===403||r.status===404)return {status:404};
-  const code=refusalCodes.length&&[409,422,503].includes(r.status)?await refusalCode(r,refusalCodes):null;
-  if(code)return {status:r.status,code};
+  const code=refusalCodes.length&&[409,422,503].includes(r.status)?await refusalCode(r,refusalCodes,refusalIds):null;
+  if(code)return {status:r.status,...code};
   if(r.status===503)return {status:503};
   if(passthroughStatuses.includes(r.status))return {status:r.status};
   if(!acceptStatuses.includes(r.status)||!r.headers.get("content-type")?.toLowerCase().startsWith("application/json"))return {status:503};

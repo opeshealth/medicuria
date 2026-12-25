@@ -21,6 +21,10 @@ final class DecisionNotices {
   HEAD=new Matter("Head of department","Chef de service",false),ASSISTANT=new Matter("Assistant head of department","Adjoint au chef de service",false),
   STAFF_CHANGE=new Matter("Change of a staff file","Changement d’un dossier du personnel",false),CONTRACT=new Matter("Contract","Contrat",false),
   CONTRACT_END=new Matter("End of contract","Fin de contrat",true),UNIT_CLOSE=new Matter("Closing of a unit","Fermeture d’un service",true);
+ /** What a person asked about themselves (SelfRequestService). */
+ static final Map<String,Matter> OWN=Map.of("CARD_LOST",new Matter("Card reported lost","Badge déclaré perdu",false),"ATTENDANCE_CORRECTION",new Matter("Clock correction","Correction de pointage",true),
+  "PAY_QUERY",new Matter("Question about pay","Question sur la paie",true),"RESIGNATION",new Matter("Resignation","Démission",true),"TRANSFER",new Matter("Transfer asked by the person","Mutation demandée par la personne",true),
+  "OVERTIME",new Matter("Overtime","Heures supplémentaires",true),"BADGE_NEW",new Matter("New badge","Nouveau badge",false));
  /** The jobs that hold the deciding rights. The notification service finds who holds a job now, and a hospital can name other jobs there. */
  enum Job{
   DIRECTOR("JOB_HOSPITAL_DIRECTOR"),HR("JOB_HR_OFFICER"),PAYROLL("JOB_PAYROLL_OFFICER"),ADMINISTRATOR("JOB_IT_ADMINISTRATOR"),MEDICAL_DIRECTOR("JOB_MEDICAL_DIRECTOR");
@@ -53,9 +57,14 @@ final class DecisionNotices {
  }
  /** Tells the jobs that may decide it that the request waits. */
  static void ask(Db db,Actor a,UUID cmd,Matter what,UUID request,String link,Collection<Job> jobs){
-  for(Job j:jobs)write(db,a,cmd,null,j,"Waits for your decision: "+what.en()+" / Attend votre décision : "+what.fr(),
-   "Somebody asked for this. Open the page to read it and decide.\nQuelqu’un a fait cette demande. Ouvrez la page pour la lire et décider.",pageOf(j,request,link));
+  for(Job j:jobs)write(db,a,cmd,null,j,ASK_EN+what.en()+" / "+ASK_FR+what.fr(),ASK_BODY,pageOf(j,request,link));
  }
+ /** The same for one person: the head of the department, whose post is a relationship and not a job. */
+ static void askPerson(Db db,Actor a,UUID cmd,Matter what,UUID person,String link){
+  write(db,a,cmd,person,null,ASK_EN+what.en()+" / "+ASK_FR+what.fr(),ASK_BODY,link);
+ }
+ private static final String ASK_EN="Waits for your decision: ",ASK_FR="Attend votre décision : ",
+  ASK_BODY="Somebody asked for this. Open the page to read it and decide.\nQuelqu’un a fait cette demande. Ouvrez la page pour la lire et décider.";
  /** After a transfer: what the person may open is decided in Administration, never by HR, so the administrators are asked to look at it. */
  static void checkJob(Db db,Actor a,UUID cmd,Object staffNumber){
   write(db,a,cmd,null,Job.ADMINISTRATOR,"Check this person’s job: "+staffNumber+" / Vérifiez la fonction de cette personne : "+staffNumber,

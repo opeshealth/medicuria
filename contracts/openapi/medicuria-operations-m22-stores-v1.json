@@ -7346,7 +7346,8 @@
                       "HOUSEKEEPING",
                       "LINEN",
                       "STATIONERY",
-                      "MAINTENANCE_SPARES"
+                      "MAINTENANCE_SPARES",
+                      "LABORATORY_SUPPLIES"
                     ]
                   },
                   "reorderPoint": {

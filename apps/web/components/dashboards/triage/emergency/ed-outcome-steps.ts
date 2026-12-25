@@ -63,6 +63,15 @@ export async function requestWardBed(patientId:string,wardId:string,reason:strin
  return details.ok?null:tr("The bed was requested, but the ward and the reason were not saved with it.","Le lit est demandé, mais le service et le motif n’ont pas été enregistrés.");
 }
 
+/** Whether the bed of an admitted patient was certainly never asked for (no visit, or a visit without an admission request). False when it cannot be read: nothing is claimed. */
+export async function bedNotAsked(patientId:string):Promise<boolean>{
+ const visit=await openVisit(patientId);
+ if(visit==="unread")return false;
+ if(!visit)return true;
+ const sum=await readEncounterSummary(patientId,visit.encounterId);
+ return "revision" in sum&&!!sum.adt&&!sum.adt.admissionRequested;
+}
+
 /** The doctor's signed death confirmation; the body goes to the mortuary's list. Null when signed, else the sentence that says why not. */
 export async function signDeath(patientId:string,v:Record<string,string>,tr:Tr,L:"en"|"fr"):Promise<string|null>{
  if(v.identity!=="1"||v.examined!=="1"||v.life!=="1")return tr("Tick the identity check, your examination and the absence of signs of life.","Cochez la vérification d’identité, votre examen et l’absence de signes de vie.");

@@ -127,9 +127,9 @@ export function RunDetail({id}:{id:string}){
    {r.status==="SUBMITTED"&&r.approvalSteps===3&&!r.checkedBy&&<><PayBtn kind="p" label={t("run.check")} icon={Check} need={M24.payrollApprove} busy={cmd.busy} confirmFor={label} reason={r.preparedByMe===true?t("run.selfPrepared"):null}
      onClick={()=>void step("check",{expectedVersion:r.version},t("run.checked"))}/>
     <PayBtn label={t("run.sendBack")} icon={Undo2} need={M24.payrollApprove} onClick={()=>setDlg("refuse")}/></>}
-   {r.status==="SUBMITTED"&&!(r.approvalSteps===3&&!r.checkedBy)&&<><PayBtn kind="p" label={t("run.approve")} icon={Check} need={M24.payrollApprove} busy={cmd.busy} confirmFor={label} reason={r.preparedByMe===true?t("run.selfPrepared"):r.ownPayUnknown===true&&!notPaidHere?t("run.sayNotPaid"):null}
+   {r.status==="SUBMITTED"&&!(r.approvalSteps===3&&!r.checkedBy)&&<><PayBtn kind="p" label={t("run.approve")} icon={Check} need={M24.payrollApprove} busy={cmd.busy} confirmFor={label} reason={r.preparedByMe===true?t("run.selfPrepared"):r.checkedByMe===true?t("run.selfChecked"):r.ownPayUnknown===true&&!notPaidHere?t("run.sayNotPaid"):null}
      onClick={()=>void step("decision",{expectedVersion:r.version,approve:true,...(r.ownPayUnknown===true?{notPaidHere}:{})},r.paysMe===true?t("run.approvedOwnHeld"):t("c.approved"))}/>
-    <PayBtn label={t("run.sendBack")} icon={Undo2} need={M24.payrollApprove} onClick={()=>setDlg("refuse")}/></>}
+    <PayBtn label={t("run.sendBack")} icon={Undo2} need={M24.payrollApprove} reason={r.preparedByMe===true?t("run.selfPrepared"):r.checkedByMe===true?t("run.selfChecked"):null} onClick={()=>setDlg("refuse")}/></>}
    {(r.status==="REJECTED"||r.status==="REVERSED")&&period?.status==="OPEN"&&<PayBtn kind="p" label={t("run.recalc")} icon={RefreshCw} need={M24.payrollPrepare} busy={cmd.busy}
      onClick={()=>void cmd.run(()=>call<Run>("POST",`periods/${r.periodId}/runs`,{body:{}}),d=>router.push(payHref("runs",d.id)),t("run.recalculated"))}/>}
    {r.status==="APPROVED"&&<>{r.paymentFile!==false&&<PayBtn kind="p" label={t("run.makeFile")} icon={FileDown} need={M24.exportRun} busy={cmd.busy}

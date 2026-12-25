@@ -124,6 +124,8 @@ components:
         created_by: {type: string, format: uuid}
         last_actor: {type: string, format: uuid}
         source: {type: string, const: REGISTER}
+        arrived_at: {type: [string, 'null'], format: date-time, description: 'Trips only: when the crew pressed Arrived (step a1).'}
+        handover_note: {type: [string, 'null'], description: 'Trips only: who received the patient and when, as written at Hand over patient (step a2).'}
     Step:
       type: object
       properties:

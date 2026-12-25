@@ -26,7 +26,7 @@ import {OpenOrdersNotice} from "../../../encounters/OpenOrdersNotice";
 import {StayOpenWork} from "../../../encounters/StayOpenWork";
 import {CareConsentNotice} from "../../../privacy/CareConsentNotice";
 import {csrfHeader} from "../../../../lib/clinical-bff";
-import {useStaffNames} from "../../../notes/use-staff-names";
+import {colleague,useStaffNames} from "../../../notes/use-staff-names";
 import {useCurrentStaff} from "../../../app-shell/CurrentStaff";
 import {oneLine} from "../../../../lib/one-line.mjs";
 import {adtCommand,commandLedger,createNoteDraft,readEncounterSummary,refusedWords,type EncounterSummary} from "./encounter-commands";
@@ -264,7 +264,7 @@ export function DischargePlanningDrawn({lang:asked,start,medicines="",onPlanned}
 /* ---------- Discharge authorisation ---------- */
 export function DischargeAuthorisationDrawn({lang:asked,start}:{lang?:Lang;start?:Start}){
  const lang=useLang(asked),e=useEncounterForms(lang,()=>{setCondition("Improved");setSummary("");setAuthority("");},start),t=e.t;
- const staff=useStaffNames(),me=useCurrentStaff(),mine=staff.people.find(p=>p.practitionerId.toLowerCase()===me?.toLowerCase())?.displayName??"",named=useRef(false);
+ const staff=useStaffNames(),me=useCurrentStaff(),mine=colleague(staff,me)?.displayName??"",named=useRef(false);
  const [condition,setCondition]=useState("Improved"),[summary,setSummary]=useState(""),[authority,setAuthority]=useState("");
  // Opened from the chart, the person signed in is proposed once as the one who authorises; the field stays theirs to change.
  useEffect(()=>{if(start&&mine&&!named.current){named.current=true;setAuthority(a=>a||mine);}},[start,mine]);

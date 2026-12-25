@@ -4,7 +4,7 @@ import {Building2,Lock,Plus,ShieldCheck,Trash2,UserCheck} from "lucide-react";
 import {FacilityDateTimeInput,StaffPicker} from "../dashboards/kit/SafetyControls";
 import {Field,FormSection,RequiredNote} from "../dashboards/kit/Form";
 import {stateLabel} from "../../lib/clinical/server-message";
-import {staffName,useStaffNames} from "../notes/use-staff-names";
+import {colleague,staffName,useStaffNames} from "../notes/use-staff-names";
 import {showTime} from "../../lib/facility-profile";
 import {useCallback,useEffect,useState} from "react";
 import {bff,csrfHeader,uuid} from "../../lib/clinical-bff";
@@ -187,7 +187,7 @@ export function WardAdminPanel({lang,ward,wardName:chosenName,onCreated,onChange
  const grantWhy=!ward?t.needWard:!uuid.test(staff)?t.needStaff:until&&!(Date.parse(until)>Date.now())?t.badUntil:"";
 
  /** A person whose name is not in the staff list is said in words, never as a piece of an internal number. */
- const named=(id:string)=>people.people.some(p=>p.practitionerId.toLowerCase()===id.toLowerCase());
+ const named=(id:string)=>!!colleague(people,id);
  const privLabel=(p:string)=>{
   const k=`priv_${p}` as keyof typeof t;
   return k in t?String(t[k]):stateLabel(p,lang);

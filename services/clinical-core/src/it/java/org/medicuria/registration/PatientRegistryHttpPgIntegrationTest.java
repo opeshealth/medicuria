@@ -22,7 +22,7 @@ final class PatientRegistryHttpPgIntegrationTest {
  private static Connection runtime()throws SQLException{return DriverManager.getConnection(env("MEDICURIA_CC_TEST_JDBC_URL"),env("MEDICURIA_CC_TEST_DB_USER"),env("MEDICURIA_CC_TEST_DB_PASSWORD"));}
  private static final Set<String> FULL=Set.of("patient:register","patient:identity-review","patient:read","patient:update","patient:correct","patient:identity-verify","patient:merge-request","patient:merge-decide");
  private final UUID cell=UUID.randomUUID(),tenant=UUID.randomUUID(),fac=UUID.randomUUID(),fac2=UUID.randomUUID();
- private final UUID alice=UUID.randomUUID(),bob=UUID.randomUUID(),reader=UUID.randomUUID(),elsewhere=UUID.randomUUID();
+ private final UUID alice=UUID.randomUUID(),bob=UUID.randomUUID(),reader=UUID.randomUUID(),driver=UUID.randomUUID(),elsewhere=UUID.randomUUID();
  private static String tok(String n){return ("MEDICURIA_HTTP_TEST_TOKEN_"+n+"_0123456789");}
  private void exec(Connection c,String sql,Object...a)throws SQLException{try(PreparedStatement s=c.prepareStatement(sql)){for(int i=0;i<a.length;i++)s.setObject(i+1,a[i]);s.executeUpdate();}}
  private long count(String sql,Object...a)throws SQLException{try(Connection c=admin();PreparedStatement s=c.prepareStatement(sql)){for(int i=0;i<a.length;i++)s.setObject(i+1,a[i]);try(ResultSet r=s.executeQuery()){r.next();return r.getLong(1);}}}
@@ -41,10 +41,10 @@ final class PatientRegistryHttpPgIntegrationTest {
    exec(c,"INSERT INTO hospital_facilities(tenant_id,cell_id,facility_id,facility_code,facility_status) VALUES(?,?,?,?,'ACTIVE')",tenant,cell,fac,"H1-"+fac);
    exec(c,"INSERT INTO hospital_facilities(tenant_id,cell_id,facility_id,facility_code,facility_status) VALUES(?,?,?,?,'ACTIVE')",tenant,cell,fac2,"H2-"+fac2);
   }
-  Map<String,UUID> actors=Map.of(tok("ALICE"),alice,tok("BOB"),bob,tok("READER"),reader,tok("ELSE"),elsewhere);
+  Map<String,UUID> actors=Map.of(tok("ALICE"),alice,tok("BOB"),bob,tok("READER"),reader,tok("DRIVER"),driver,tok("ELSE"),elsewhere);
   Instant now=Instant.now();
   var session=new TrustedSessionAdmission(t->{UUID a=actors.get(t);return a==null?Optional.empty():Optional.of(new TrustedSessionAdmission.VerifiedIdentity("synthetic-issuer","medicuria-tests",a,tenant,a.equals(elsewhere)?fac2:fac,now.minusSeconds(60),now.plusSeconds(600),true,false));},
-   id->Optional.of(new TrustedSessionAdmission.Privileges(id.actor().equals(reader)?Set.of("patient:read"):FULL,Set.of(),true,true)),"synthetic-issuer","medicuria-tests");
+   id->Optional.of(new TrustedSessionAdmission.Privileges(id.actor().equals(reader)?Set.of("patient:read"):id.actor().equals(driver)?Set.of("patient:names"):FULL,Set.of(),true,true)),"synthetic-issuer","medicuria-tests");
   var handler=new PatientRegistryHttpHandler(new BearerAdmission(session),
    a->()->{Connection c=runtime();c.setAutoCommit(false);ScopedDbTransaction.bind(c,a);return c;},
    new PatientRegistryHttpHandler.Posture(){
@@ -254,6 +254,11 @@ final class PatientRegistryHttpPgIntegrationTest {
    }
    var other=call("GET","/api/v1/clinical/patients/names?ids="+p,tok("ELSE"),null);
    assertEquals(200,other.statusCode(),other.body());assertFalse(other.body().contains(p),"another facility's patient is left out");
+   // The ambulance crew (patient:names) learns the name and the number, and nothing else: no birth date, no sex, no record.
+   var crew=call("GET","/api/v1/clinical/patients/names?ids="+p,tok("DRIVER"),null);
+   assertEquals(200,crew.statusCode(),crew.body());assertTrue(crew.body().contains("List First"),crew.body());
+   for(String hidden:List.of("dateOfBirth","estimatedAgeYears","administrativeSex"))assertTrue(crew.body().contains("\""+hidden+"\":null"),hidden+" "+crew.body());
+   assertEquals(403,call("GET","/api/v1/clinical/patients/"+p,tok("DRIVER"),null).statusCode());
    assertEquals(400,call("GET","/api/v1/clinical/patients/names",tok("ALICE"),null).statusCode());
    assertEquals(400,call("GET","/api/v1/clinical/patients/names?ids=x",tok("ALICE"),null).statusCode());
    assertEquals(400,call("GET","/api/v1/clinical/patients/names?ids="+String.join(",",Collections.nCopies(51,p)),tok("ALICE"),null).statusCode());

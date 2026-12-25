@@ -23,7 +23,7 @@ import {printElement} from "../consultation/print-document";
 import {Empty,Head,Kpis,Line,Table,cx,drawnCss as css,paperClass,pillClass,type Lang} from "../drawn-work/DrawnWork";
 import {StockShell} from "./StockShell";
 import {stockRecordName} from "./stock-office-text";
-import {useStaffNames} from "../notes/use-staff-names";
+import {colleague,useStaffNames} from "../notes/use-staff-names";
 import {listRows} from "./stock-lists";
 import {codeWord} from "./stock-words";
 import {useStockUnitNames} from "./StockOfficeShared";
@@ -32,6 +32,7 @@ import {StockFormBar,SupplierSteps} from "./StockDrawnForms";
 import {STOCK_ICON} from "./StockOfficePages";
 import {StockLinkedRecords} from "./StockLinkedRecords";
 import {OrderSentButton,SubmitRequisitionButton} from "./OrderSentButton";
+import {NO_BUDGET} from "./order-sent";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {officeRefusal} from "../../lib/stock-requests/labels";
 const DAY_ZONE = "Africa/Douala"; // platform default time zone (AGENTS section 4) when no facility zone is supplied
@@ -43,7 +44,7 @@ const OFFICE = "M22/stores/office/", BUY = "M21/procurement/office/";
 /** The registered name of a member of staff, or "" when this person may not read it. */
 function useNameOf(): (id: unknown) => string {
  const staff = useStaffNames();
- return id => staff.people.find(p => p.practitionerId.toLowerCase() === str(id).toLowerCase())?.displayName ?? "";
+ return id => colleague(staff,str(id))?.displayName ?? "";
 }
 /** The name of a supplier from its internal reference; "" while unread. A paper or a page never shows the reference itself. */
 function useSupplierName(): (ref: unknown) => string {
@@ -164,6 +165,7 @@ export function RequisitionDetail({itemId, kind}: {itemId: string; kind: "requis
      {/* Approved: the order goes to the supplier with one press. */}
      {kind === "requisition" && summary?.status === "DRAFT" && <div className={css.actions}><SubmitRequisitionButton itemId={itemId} lang={lang} onSent={read.load}/></div>}
      {summary?.status === "APPROVED" && <div className={css.actions}><OrderSentButton itemId={itemId} lang={lang} onSent={read.load}/></div>}
+     {order?.withoutBudget === true && <p className={css.line} role="status">{NO_BUDGET[lang === "fr" ? 1 : 0]}</p>}
      <section className={css.card} aria-label={w.detail}><h2 className={css.cardTitle}>{w.detail}</h2>
       <KV rows={[[lang === "fr" ? "État" : "Status", codeWord(summary?.status ?? order?.status, lang)], [lang === "fr" ? "Référence commande" : "Purchase reference", str(order?.purchaseRef)], [lang === "fr" ? "Fournisseur" : "Supplier", str(order?.supplierTitle) || supplierName(order?.supplierRef)], [lang === "fr" ? "Commandé" : "Ordered", money(summary?.orderedMinor ?? order?.amountMinor, cur, lang)], [lang === "fr" ? "Accepté" : "Accepted", money(summary?.acceptedMinor, cur, lang)], [lang === "fr" ? "Facture" : "Invoice", summary?.invoice ? summary.invoice.invoice_ref + " · " + money(summary.invoice.amount_minor, summary.invoice.currency, lang) : "—"], [lang === "fr" ? "Rapprochement à trois" : "Three-way match", summary ? (summary.threeWayAgrees ? (lang === "fr" ? "Concordant" : "Agrees") : summary.withinTolerance ? (lang === "fr" ? `Dans la tolérance (${summary.tolerancePercent ?? ""} %)` : `Within tolerance (${summary.tolerancePercent ?? ""}%)`) : (lang === "fr" ? "Non concordant / en attente" : "Does not agree / waiting")) : "—"]]}/>
       <p className={css.line}><Link className={css.link} href={screenPath(kind === "order" ? "M21-S04" : "M21-S02")}>{w.today}{lang === "fr" ? "Écran achats existant" : "Existing buying screen"}</Link></p>
@@ -447,7 +449,7 @@ export function OfficeDocPrint({kind, docRef, backHref}: {kind: OfficeKind; docR
   rows = lines.map(l => [`${str(l.title)} ${str(l.sku)}`, str(l.lot), str(l.bin), str(l.quantity), str(l.reason)]);
   signs = [fr ? "Approuvé par" : "Approved by", fr ? "Témoin" : "Witness"];
  }
- return <PrintShell lang={lang} title={title} number={kind === "ADJUSTMENT" ? stockRecordName(rowsOf(d.adjustment)[0] ?? {}, dayOf(rowsOf(d.adjustment)[0]?.requestedAt, lang), nameOf(rowsOf(d.adjustment)[0]?.requestedBy)) : docRef} facts={facts} cols={cols} rows={rows} signs={signs} backHref={backHref}/>;
+ return <PrintShell lang={lang} title={title} number={kind === "ADJUSTMENT" ? stockRecordName(rowsOf(d.adjustment)[0] ?? {}, dayOf(rowsOf(d.adjustment)[0]?.requestedAt, lang), nameOf(rowsOf(d.adjustment)[0]?.requestedBy)) : /* A recall is known by its batch; its internal reference is too long to read out. */ kind === "RECALL_NOTICE" ? str((d.recall as Row | undefined)?.recordNo) || str((d.recall as Row | undefined)?.lot) : docRef} facts={facts} cols={cols} rows={rows} signs={signs} backHref={backHref}/>;
 }
 /** Purchase request on paper. */
 export function RequisitionPrint({itemId}: {itemId: string}) {

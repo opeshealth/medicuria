@@ -58,6 +58,7 @@ const REFUSED: Record<string, Bi> = {
   approver_must_be_independent: 'Another person must approve: you wrote this order.|Une autre personne doit approuver : vous avez écrit cette prescription.',
   pending_order_exists: 'A diet order already waits for approval for this patient. Approve or stop it first.|Un régime attend déjà une approbation pour ce patient. Approuvez-le ou arrêtez-le d’abord.',
   approved_order_exists: 'This patient already has a diet in force. Stop it first, then approve this one.|Ce patient a déjà un régime en cours. Arrêtez-le d’abord, puis approuvez celui-ci.',
+  allergy_words_confirmation_required: 'The allergies of this patient changed. Read them again in the list, then approve.|Les allergies de ce patient ont changé. Relisez-les dans la liste, puis approuvez.',
   allergy_reconciliation_required: 'The allergies of this patient have not been checked recently. Ask the ward to check them first.|Les allergies de ce patient n’ont pas été vérifiées récemment. Demandez d’abord au service de les vérifier.',
   allergen_not_excluded: 'This diet does not leave out every recorded allergy. Stop it and write a new one.|Ce régime n’exclut pas toutes les allergies du dossier. Arrêtez-le et écrivez-en un nouveau.',
   not_placed: 'This patient has no bed yet. Give the patient a bed first.|Ce patient n’a pas encore de lit. Attribuez-lui d’abord un lit.',

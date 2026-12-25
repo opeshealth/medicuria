@@ -189,8 +189,13 @@ final class ProcurementFormsPgTest {
   UUID gloves=item("M22","STOCK_ITEM","AVAILABLE",maker,"{\"title\":\"Gloves\",\"sku\":\"GLV-D\",\"unit\":\"box\",\"stockClass\":\"GENERAL_SUPPLIES\"}");
   admin().update("INSERT INTO medicuria_operations.procurement_budgets(cell_id,facility_id,cost_centre,currency,limit_minor) VALUES(?,?,'WARD_PAYS','XAF',100000)",cell,facility);
   var buyer=actor(maker,"m21:create","m21:submit");
-  var out=s.newRequisition(buyer,new ProcurementFormsService.RequisitionRequest(gloves,5L,2500L,null,null,null,"below reorder level","XAF","WARD_PAYS",UUID.randomUUID()));
+  var sent=new ProcurementFormsService.RequisitionRequest(gloves,5L,2500L,null,null,null,"below reorder level","XAF","WARD_PAYS",UUID.randomUUID());
+  var out=s.newRequisition(buyer,sent);
   assertEquals("SUBMITTED",out.get("status"));assertEquals("WARD_PAYS",out.get("costCentre"));
+  // A retry after a lost reply answers the same requisition, although its lines are frozen by now.
+  var again=s.newRequisition(buyer,sent);
+  assertEquals(out.get("itemId"),again.get("itemId"));assertEquals("SUBMITTED",again.get("status"));
+  assertEquals(1L,count("SELECT count(*) FROM medicuria_operations.procurement_lines WHERE item_id=?::uuid",out.get("itemId")));
   assertThrows(WorkflowViolation.class,()->s.newRequisition(buyer,
    new ProcurementFormsService.RequisitionRequest(gloves,5L,2500L,null,null,null,"below reorder level","XAF","NOT_A_DEPARTMENT",UUID.randomUUID())));
  }

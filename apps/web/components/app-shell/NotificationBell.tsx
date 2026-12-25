@@ -3,7 +3,7 @@
 import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
 import {useRouter} from "next/navigation";
-import {noticeKind,noticeSeverity,noticeWhen} from "../../lib/app-shell/notice-words";
+import {noticeKind,noticeSeverity,noticeWhen,ownWords} from "../../lib/app-shell/notice-words";
 import {ArrowRight,Bell,Check,CircleAlert,Clock,ExternalLink,Stethoscope,X} from "lucide-react";
 import {markNoticesRead,noticeFacts} from "../../lib/app-shell/notice-read";
 import {csrfHeader} from "../../lib/clinical-bff";
@@ -166,14 +166,16 @@ export function NotificationBell({
      : Array.isArray(body?.notifications)
       ? body.notifications
       : [];
+   // Each text in the language of the reader; a colleague's own message stays whole.
+   const words = (v: string, x: Record<string, unknown>) => ownWords(v, lang, typeof x.template_ref === "string" ? x.template_ref : typeof x.templateRef === "string" ? x.templateRef : null);
    const all: NotificationItem[] = list
     .filter((x): x is Record<string, unknown> => !!x && typeof x === "object")
     // A row without a server id can never be acknowledged, so it is not shown with an acknowledge button under an invented id.
     .filter((x) => (x.item_id ?? x.itemId ?? x.notificationId ?? x.id) != null)
     .map((x) => ({
      id: String(x.item_id ?? x.itemId ?? x.notificationId ?? x.id),
-     title: String(x.title ?? x.subject ?? x.template_ref ?? x.templateKey ?? x.message ?? t.fallbackTitle),
-     body: typeof x.summary === "string" ? x.summary : typeof x.body === "string" ? x.body : typeof x.reference === "string" ? x.reference : undefined,
+     title: words(String(x.title ?? x.subject ?? x.template_ref ?? x.templateKey ?? x.message ?? t.fallbackTitle), x),
+     body: typeof x.summary === "string" ? words(x.summary, x) : typeof x.body === "string" ? words(x.body, x) : typeof x.reference === "string" ? x.reference : undefined,
      severity: typeof x.severity === "string" ? x.severity.toUpperCase() : typeof x.priority === "string" ? x.priority.toUpperCase() : "MEDIUM",
      state: typeof x.state === "string" ? x.state : typeof x.status === "string" ? x.status : "DELIVERED",
      category: typeof x.category === "string" ? x.category : undefined,

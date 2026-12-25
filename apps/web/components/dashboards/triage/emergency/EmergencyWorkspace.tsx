@@ -27,6 +27,7 @@ import {MassCasualtyView,ReportsView} from "./EmergencyViews";
 import {ArrivalView,HandoverView,HelpView,HomeView,ListView,ObsView,SettingsView,StockView} from "./EdScreens";
 import {CaseView} from "./EdCase";
 import {EdProvider} from "./ed-context";
+import {useMayRead} from "../../../../lib/app-shell/viewer-access";
 import {caseStates,useBoard} from "./ed-events";
 import {boardRowsCut,useBoardRows} from "./ed-board-rows";
 import {MENUS,ROLES,ROLE_TITLE,isView,roleOf,type View} from "./ed-config";
@@ -53,7 +54,7 @@ export function EmergencyWorkspace({profile:shellProfile=null,person=null}:{prof
  const known=useMemo(()=>loaded.queue&&loaded.queue.phase!=="loading"&&!loaded.queue.waiting?new Set(triageRows.map(r=>r.caseId)):null,[loaded.queue]); // eslint-disable-line react-hooks/exhaustive-deps
  const boardRows=useBoardRows(states,known),cut=boardRowsCut(states,known);
  // Registered at reception and waiting for triage, with no case yet: the triage queue does not list them, so they are added here for the jobs that triage.
- const triages=role==="triage"||role==="nurse"||role==="charge";
+ const triages=useMayRead("arrivals")&&(role==="triage"||role==="nurse"||role==="charge"),mayArrive=useMayRead("emergencyIntake");
  const fromReception=useWaitingArrivals(triageRows,triages&&hasRows(loaded.queue)),w=WAITING_TEXT[L];
  const arrivals=useMemo(()=>new Map(fromReception.waiting.map(a=>[a.caseId,a])),[fromReception.waiting]);
  const arrivalRows=fromReception.waiting.map((a):QueueRow=>({caseId:a.caseId,patientId:a.patientId,stage:"ARRIVED",arrivedAt:a.arrivedAt,emergency:false,firstLook:null,paymentState:null,paymentCheckedAt:null,...(a.owes?{paymentCleared:false}:{}),
@@ -86,7 +87,7 @@ export function EmergencyWorkspace({profile:shellProfile=null,person=null}:{prof
  }),[role,L,loaded,labels,queue,handovers,names,now,zone,params.toString(),reads.reload,person,board.value,arrivals]);
 
  const key=params.get("key");
- const allowed=MENUS[role].includes(view)||(!!caseId&&MENUS[role].includes("patients"));
+ const allowed=MENUS[role].includes(view)&&(view!=="arrival"||mayArrive)||(!!caseId&&MENUS[role].includes("patients"));
  const nav=(k:string|null)=>go(view,{key:k});
  let body:ReactNode;
  if(!allowed)body=<><Head icon={ShieldAlert} title={L==="fr"?"Non autorisé":"Not allowed"} sub={L==="fr"?"Votre poste ne permet pas d’ouvrir cette page.":"Your job cannot open this page."}><Btn primary label={L==="fr"?"Revenir":"Back to work"} onClick={()=>go("home")}/></Head></>;

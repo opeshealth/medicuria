@@ -5,8 +5,9 @@ import {call as decideAccess} from "../../../lib/identity-and-access/client";
 import type {Action,Collection,Field,Role} from "../../../lib/hr/people/catalogue";
 import {leaveTypeChoices,pick,type Lang} from "../../../lib/hr/people/model";
 import {RECORD_KINDS,loadPersonShifts,type Row} from "../../../lib/hr/people/source";
+import {OWN_FIELDS,ownOptions,ownRequest,ownWord,readChoices,type Choices,type OwnKind} from "../../../lib/hr/own-requests";
 import {localiseCurrency} from "../../../lib/facility-currency";
-import {facilityCurrencyCode,facilityDayOf,facilityInstant,facilityToday} from "../../../lib/facility-profile";
+import {facilityCurrencyCode,facilityDayOf,facilityInstant,facilityToday,showTime} from "../../../lib/facility-profile";
 import {addDays} from "../../../lib/hr/people/staff-work";
 import type {FormField,FormSpec} from "./Frame";
 /** Drops empty values: the service keeps only what was filled in. */
@@ -55,8 +56,20 @@ export const ownReport=(key:string,role:Role)=>key==="exposures"||key==="acciden
  *  or is one of the requests a person sends about themselves. Other lists have their own right, which the service checks. */
 /** Only the holder declares these, from their own space; anybody else would fill in a form that is always refused. They check it instead. */
 const HOLDER_ONLY=["licences","qualifications","account-links"];
-/** The other way round: a person has no address yet to send these about themselves, so their department head or Human Resources enters them. */
-const OFFICE_ONLY=["exits","overtime","transfers","shifts","id-cards"];
+/** What a person asks about themselves has its own short form and its own address, whatever the office's form for the same list needs. */
+const OWN_KIND:Record<string,OwnKind>={exits:"RESIGNATION",transfers:"TRANSFER",overtime:"OVERTIME",shifts:"SWAP","id-cards":"BADGE_NEW"};
+const NO_CHOICE:Record<string,[string,string]>={shift:["You have no coming shift on a published roster.","Vous n’avez aucune garde à venir sur un planning publié."],with:["Nobody else works in your department.","Personne d’autre ne travaille dans votre service."],
+ post:["No post is set up yet.","Aucun poste n’est encore défini."]};
+function ownSpec(kind:OwnKind,env:Env,onDone?:()=>void):FormSpec{
+ const fr=env.lang==="fr";let read:Promise<Choices|null>|null=null;
+ const choices=()=>read??(read=readChoices().then(r=>r.ok?r.data:null));   // one read for the whole form
+ return {title:ownWord(kind,fr),ok:env.t("Save and send","Enregistrer et envoyer"),onDone,note:env.t("Somebody else decides. You get a message, and the request stays under My requests.","Une autre personne décide. Vous recevez un message, et la demande reste dans Mes demandes."),
+  fields:OWN_FIELDS[kind].map(f=>({k:f.k,label:f.l[fr?1:0],type:f.type,req:!f.optional,...(f.type==="select"?{opts:[],noChoice:NO_CHOICE[f.k]?.[fr?1:0],
+   choices:async()=>{const c=await choices();return c?ownOptions(f.k,c,iso=>showTime(iso)):null;}}:{})})),
+  run:async(v,key)=>{const c=await choices();
+   if(!c)return local(env.t("The choices could not be read. Close the form and open it again.","Les choix n’ont pas pu être lus. Fermez le formulaire et rouvrez-le."));
+   const r=ownRequest(kind,v,c);return r.ok?call("POST",r.path,{key,body:r.body}):local(r.message[fr?1:0]);}};
+}
 /** No form here can save these: a payment account is changed on the pay pages, one's own details with "Edit details", a settlement in Payroll,
  *  and access is asked in the access administration. */
 const ELSEWHERE=["accounts","profile","settlements","access","stock"];
@@ -64,7 +77,7 @@ const ELSEWHERE=["accounts","profile","settlements","access","stock"];
 const NOT_KEPT:Record<string,readonly string[]>={contracts:["type","probation","hours"],assignments:["to"],units:["dept","lead","since"],positions:["approved","filled","grade"],
  exits:["property","access","finance","handover"],attendance:["hours","overtime","source","comment"],overtime:["hours","why"],"salary-scales":["transport","housing","risk"],
  "shift-templates":["rest"],"pay-periods":["period","payday"],visitors:["host"],advances:["repaid"],"id-cards":["why"]};
-export const mayCreate=(c:Collection,own:boolean,staffManage:boolean|null)=>!ELSEWHERE.includes(c.key)&&!(own?OFFICE_ONLY:HOLDER_ONLY).includes(c.key)&&(!(RECORD_KINDS as readonly string[]).includes(c.key)||staffManage!==false
+export const mayCreate=(c:Collection,own:boolean,staffManage:boolean|null)=>!ELSEWHERE.includes(c.key)&&(own||!HOLDER_ONLY.includes(c.key))&&(!(RECORD_KINDS as readonly string[]).includes(c.key)||staffManage!==false
  ||own&&(SELF_RECORD_KINDS as readonly string[]).includes(c.key));
 /** The service keeps 300 characters of a reason; these lists send theirs behind a kind, and a register keeps longer text. */
 const REASON_WITH_KIND=["exits","assignments"];
@@ -75,6 +88,7 @@ const withRoom=(c:Collection,fields:FormField[])=>{const max=roomOf(c);return ma
 export function createSpec(c:Collection,env:Env,o:{staffId?:string;own?:boolean;onDone?:()=>void}={}):FormSpec{
  const {t,lang,role}=env;
  const self=role==="self"||role==="health"||!!o.own;
+ if(self&&OWN_KIND[c.key])return ownSpec(OWN_KIND[c.key],env,o.onDone);
  const own=!o.staffId&&ownReport(c.key,role);
  const fields=withRoom(c,formFields(c,env,{noStaff:!!o.staffId||own})).filter(f=>!NOT_KEPT[c.key]?.includes(f.k)&&!(c.key==="advances"&&self&&f.k==="kind"))
   .map(f=>c.key==="leave"&&f.k==="type"?{...f,opts:[],choices:leaveChoices(c,lang),

@@ -237,9 +237,14 @@ test("Allergy: the substance and one press record it for this patient; an empty 
  const page=await show(h(AllergyDrawer,{patient:P,encounter:V,name:"Synthetic One",lang:"en",onClose(){}}));
  const save=()=>[...document.querySelectorAll("button")].find(b=>/^Record (an )?allergy/i.test(b.textContent.trim()));
  await press(save());assert.equal(sent.length,0);
- const free=[...document.querySelectorAll("button")].find(b=>/word|text/i.test(b.textContent));await press(free);
- await type("#cw-al-sub-text","Penicillin");await press(save());
- assert.equal(sent.length,1);assert.match(sent[0].p,new RegExp("record/"+P));assert.equal(sent[0].body.substance.text,"Penicillin");assert.match(sent[0].body.commandId,/^[0-9a-f-]{36}$/);
+ // The lists may not be read here: the words are asked at once, and never a system or a code.
+ assert.equal(document.querySelector("#cw-al-sub-sys,#cw-al-sub-code"),null);
+ await type("#cw-al-sub-text","Penicillin");
+ // A reaction is chosen by name; one in words needs its words before it is sent.
+ await type("#cw-al-react","RASH");await type("#cw-al-react-v0","severe");await type("#cw-al-react","OTHER");await press(save());assert.equal(sent.length,0);
+ await type("#cw-al-react-w1","Red eyes");await press(save());
+ assert.equal(sent.length,1);
+ assert.deepEqual(sent[0].body.reactions,[{system:"urn:medicuria:allergy-reactions",code:"RASH",display:"Skin rash",severity:"severe"},{system:"urn:medicuria:allergy-reactions",code:"OTHER",display:"Red eyes"}]);assert.match(sent[0].p,new RegExp("record/"+P));assert.equal(sent[0].body.substance.text,"Penicillin");assert.match(sent[0].body.commandId,/^[0-9a-f-]{36}$/);
  await page.close();
 });
 test("Discharge: the plan opens with the medicines filled in; saved, the same panel goes on with the authorisation",async()=>{
@@ -320,16 +325,19 @@ test("Blood: a second press after the request was sent makes no second request; 
  await page.close();
 });
 /** The allergy form asks for the substance only: which list holds it is the system's work, and lists of units or routes are not offered. */
-test("Allergy: the substance is searched in every list at once, without choosing a list first",async()=>{
+test("Allergy: one search over every list, medicines first; a miss goes on in the words already typed",async()=>{
  const list=(id,name)=>({id,name,systemUri:"urn:x:"+id,effectiveVersion:{id}});
- serve({route:p=>/code-systems/.test(p)?{items:[list("m1","Hospital medicines, part 1"),list("m2","Hospital medicines, part 2"),list("u","Demo units"),list("r","Demo routes"),list("f","Demo frequencies")]}
-  :/concepts\?/.test(p)?{items:/systemId=m2/.test(p)?[{code:"7",displayEn:"Penicillin",displayFr:"Pénicilline"}]:/systemId=m1/.test(p)?[{code:"7",displayEn:"Aspirin",displayFr:null}]:[{code:"MG",displayEn:"milligram",displayFr:null}]}:undefined});
+ serve({route:p=>/code-systems/.test(p)?{items:[list("o","Foods"),list("m1","Hospital medicines, part 1"),list("m2","Hospital medicines, part 2"),list("u","Demo units"),list("r","Demo routes")]}
+  :/concepts\?/.test(p)?{items:/q=Zz/.test(p)?[]:/systemId=m2/.test(p)?[{code:"7",displayEn:"Penicillin",displayFr:"Pénicilline"}]:/systemId=m1/.test(p)?[{code:"7",displayEn:"Aspirin",displayFr:null}]:/systemId=o/.test(p)?[{code:"1",displayEn:"Egg",displayFr:null}]:[{code:"MG",displayEn:"milligram",displayFr:null}]}:undefined});
  const {SubstancePicker}=real("apps/web/components/allergies/SubstancePicker.tsx");let got=null;
  const page=await show(h(SubstancePicker,{id:"al",lang:"en",value:{system:"",code:"",display:"",text:""},onChange:v=>{got=v;}}));await wait(500);
- assert.equal(document.querySelectorAll("#al-sys").length,0,"no question about the list");
- assert.deepEqual([...document.querySelectorAll("#al-code option")].map(o=>o.textContent).slice(1),["Aspirin","Penicillin"]);
- await type("#al-code",[...document.querySelectorAll("#al-code option")].at(-1).value);
- assert.deepEqual(got,{system:"urn:x:m2",code:"7",display:"Penicillin",text:""},"the same code in two lists keeps its own list");await page.close();
+ assert.equal(document.querySelectorAll("input,select").length,1,"one field");
+ const found=()=>[...document.querySelectorAll("[data-substance]")];
+ assert.deepEqual(found().map(o=>o.textContent),["Aspirin","Penicillin","Egg"]);
+ await press(found()[1]);
+ assert.deepEqual(got,{system:"urn:x:m2",code:"7",display:"Penicillin",text:""},"the same code in two lists keeps its own list");
+ await type("#al-q","Zzz");await wait(500);
+ await press(anyButton("Not in the list: write “Zzz” in words"));assert.equal(got.text,"Zzz");assert.equal(got.code,"");await page.close();
 });
 /** An early warning score needs its readings: an empty form must not say that the patient is well. */
 test("Vital signs: the score says what is missing, and an empty form never reads 0, low",()=>{
@@ -375,4 +383,21 @@ test("a result on a phone keeps whole words, and its allergy and critical lines 
 /** The nurse worked in English, the doctor reads in French: chosen answers are translated, typed words are not touched. */
 test("triage answers chosen from a list are read in the doctor's language",()=>{
  assert.equal(answerIn("No known allergy","fr"),"Aucune allergie connue");assert.equal(answerIn("Non","en"),"No");assert.equal(answerIn("Peanuts, swelling","fr"),"Peanuts, swelling");
+});
+/** What a doctor may not read was asked on every consultation; an admission that was asked for and a new follow-up were not said on the page. */
+test("Consultation page: refused reads are not sent; the admission asked for and the follow-up without an appointment are shown",async()=>{
+ const load=loader(false),{ViewerAccess}=load("apps/web/lib/app-shell/viewer-access.ts"),Overview=load("apps/web/components/consultation/ConsultationOverview.tsx").default;
+ const asked=[];
+ for(const may of [false,true]){
+  asked.length=0;
+  const world=serve({route:p=>{asked.push(p);return /beds\/proxy\/placement/.test(p)?404:/scheduling\/proxy\/follow-ups/.test(p)?[{followUpId:T,patientRef:P,dueOn:"2026-12-30",reason:"Check the wound",status:"OPEN",stands:"DUE",appointmentId:null},{followUpId:R,patientRef:V,dueOn:"2026-12-30",reason:"Someone else",status:"OPEN",appointmentId:null}]:undefined;}});
+  world.admission=true;
+  const word=may?"available":"role";
+  const page=await show(h(ViewerAccess.Provider,{value:{"read.patientCover":word,"read.insurers":word,"read.healthIds":word}},h(Overview,{patientId:P,encounterId:V,locale:"en"})));await wait(900);
+  for(const read of [/insurance\/proxy\/coverages/,/insurance\/proxy\/payers/,/health-id-links/])assert.equal(asked.some(p=>read.test(p)),may,String(read));
+  assert.match(page.host.querySelector("[data-band-waiting]")?.textContent??"",/Admission requested, waiting for a bed/);
+  await press(anyButton("Full record"));const tab=[...page.host.querySelectorAll("[role=tab]")].find(b=>/follow-up/i.test(b.textContent));assert.match(tab.textContent,/1/,"counted");await press(tab);
+  assert.match(page.host.querySelector("[data-follow-ups]")?.textContent??page.host.textContent,/Check the wound/);assert.doesNotMatch(page.host.textContent,/Someone else/);
+  await page.close();
+ }
 });

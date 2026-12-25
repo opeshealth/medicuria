@@ -7,7 +7,7 @@ import {reasonOf,rightFor} from "../../../lib/programmes/drawn/rights.ts";
 import {mayRead} from "../../../lib/app-shell/viewer-access";
 import {caseChoices,caseSources,type CaseChoice} from "../../../lib/programmes/drawn/cases.ts";
 
-export type Phase="loading"|"ready"|"login"|"denied"|"off"|"offline"|"unavailable"|"none";
+export type Phase="loading"|"ready"|"login"|"denied"|"off"|"offline"|"unavailable"|"owner"|"none";
 /** total: what the service says the whole list holds. more: a further page can still be read. */
 export type Read={phase:Phase;items:Item[];total?:number;more?:boolean};
 const PAGE=/([?&])page=0&size=(\d+)/;
@@ -23,7 +23,8 @@ async function readOne(read:ReadDef,pages=1):Promise<Read>{
  const r=await get(read.path);
  if(r.ok){
   const rows=read.list(r.data);
-  if(!rows)return {phase:"unavailable",items:[]};
+  // The programmes service answered, but billing or insurance gave it nothing: said as such, never shown as empty.
+  if(!rows)return {phase:(r.data as {state?:unknown}|null)?.state==="UNAVAILABLE"?"owner":"unavailable",items:[]};
   const size=Number(PAGE.exec(read.path)?.[2]??0),said=(r.data as {total?:unknown}|null)?.total,whole=typeof said==="number"?said:0;
   if(!size||whole<=size)return {phase:"ready",items:rows.map(read.row),total:rows.length};
   const all=[...rows];

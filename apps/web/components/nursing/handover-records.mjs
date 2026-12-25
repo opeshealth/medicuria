@@ -41,8 +41,11 @@ export function ownTodo(old){
 }
 /** One refusal of the handover service in plain words, or "" when the code has its own words elsewhere. */
 export const handoverRefusal=(code,lang)=>code!=="handover_open_exists"?"":lang==="fr"
- ?"Une transmission attend déjà d’être acceptée. Laissez le destinataire l’accepter, ou retirez-la avant d’en envoyer une autre."
- :"A handover is already waiting to be accepted. Let the receiver accept it, or withdraw it before sending another.";
+ ?"Une transmission attend déjà d’être acceptée. Laissez le destinataire l’accepter, ou retirez-la (vous ou un collègue du service) avant d’en envoyer une autre."
+ :"A handover is already waiting to be accepted. Let the receiver accept it, or withdraw it (you or a colleague on the ward) before sending another.";
+
+/** The one handover of a stay that nobody accepted yet, or null. It stands in the way of a new one until it is accepted or withdrawn. */
+export const openHandover=list=>(Array.isArray(list)?list:[]).find(h=>h&&h.status==="SUBMITTED"&&text(h.handoverId))??null;
 
 /** The old text without the lines an earlier filling-in wrote, so they are replaced and never pile up. */
 export const ownWords=old=>text(old).split(/\r?\n/).filter(line=>!BEGINS.some(b=>line.startsWith(b+": "))).join("\n").trim();

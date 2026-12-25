@@ -723,7 +723,8 @@ function HandoverScreen({t,get,post,busy,setNotice}:Props){
   if(pin.current)pin.current.value="";
  };
  const switchDispense=async(value:string)=>{
-  if(f.recipient||f.check||f.quantity||f.witness||ack){
+  // Only a form that is on the screen can hold typed text: while the next dispense is still being read there is nothing to drop, so nothing is asked.
+  if(d&&(f.recipient||f.check||f.quantity||f.witness||ack)){
    const ok=await ask({title:t.dispense,message:t.discard,tone:"danger"});
    if(!ok)return;
   }

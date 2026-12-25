@@ -1813,9 +1813,9 @@
    "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/TimeService.java",
    "kind": "duration",
    "text": "plusDays(1)",
-   "count": 8,
+   "count": 9,
    "category": "protocol_constant",
-   "reason": "Calendar arithmetic (next or previous day), not a chosen duration. The staff work reading (22 December 2026) adds three: the end of the last day, the walk over the days, and the clock record made after midnight. A corrected night shift ends on the next day. The days not taken begin the day after the last day of leave."
+   "reason": "Calendar arithmetic (next or previous day), not a chosen duration. The staff work reading (22 December 2026) adds three: the end of the last day, the walk over the days, and the clock record made after midnight. A corrected night shift ends on the next day. The days not taken begin the day after the last day of leave. A time out written by hand that is earlier than the time in belongs to the next day."
   },
   {
    "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/TimeService.java",

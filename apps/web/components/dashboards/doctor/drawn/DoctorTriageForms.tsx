@@ -11,7 +11,7 @@
  *    recorded on the case with ARRIVAL_REASON, exactly as EmergencyIntakeWorkbench saves its concern.
  *    The drawn Priority is not sent at intake: the priority is set after the signed assessment.
  *  - Triage assessment: the case is picked from the facility queue; ASSESSMENT_BEGIN (when not yet
- *    assessing), ASSESSMENT_NARRATIVE and OBSERVATION_RECORD steps run in order on the case revision
+ *    assessing), ASSESSMENT_NARRATIVE and OBSERVATION_SET (all readings together) steps run in order on the case revision
  *    (sendTriageSteps, one command id per step), then ASSESSMENT_ATTEST signs. The drawn Acuity is
  *    shown from the hospital's acuity policy but disabled: it is set after signing (by a second clinician only when the hospital asks for that).
  *  - Triage reassessment: REASSESSMENT_REQUESTED / STARTED / DOCUMENTED / COMPLETED in order (the
@@ -24,7 +24,7 @@ import {Check,ClipboardPlus,Save} from "lucide-react";
 import {csrfHeader} from "../../../../lib/clinical-bff";
 import {uuidV4} from "../../../../lib/uuid";
 import {buildObservations} from "../../../../lib/triage-vitals.mjs";
-import {commandLedger,sendTriageSteps} from "../../../../lib/triage-handoff.mjs";
+import {commandLedger,observationSteps,sendTriageSteps} from "../../../../lib/triage-handoff.mjs";
 import {againSteps} from "../../../../lib/nursing/carry-out.mjs";
 import {TriageCasePicker,type TriageRow} from "../../../shared-pickers/pickers";
 import {deriveProgress} from "../../../triage/TriageCommandPanel";
@@ -184,7 +184,7 @@ export function TriageAssessmentDrawn({lang:asked}:{lang?:Lang}){
   const steps:{action:string;extra?:Record<string,unknown>}[]=[
    ...(row.stage!=="ASSESSING"?[{action:"ASSESSMENT_BEGIN"}]:[]),
    ...(narrative?[{action:"ASSESSMENT_NARRATIVE",extra:{text:narrative}}]:[]),
-   ...built.observations.map(o=>({action:"OBSERVATION_RECORD",extra:{observation:o}}))];
+   ...observationSteps(built.observations)];
   try{
    const saved=await runSteps(target,"M03-S03",steps,ledger,postFor);
    if(saved.kind!=="done"){setError((saved.sent?t.partial+" ":"")+triageError(t,saved.kind==="refused"?saved.status:503));return;}

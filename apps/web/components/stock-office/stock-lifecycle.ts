@@ -30,7 +30,7 @@ export function openWorkLines(p:Position,lang:"en"|"fr"):string[]{
 
 /** General stores classes the service accepts for a new item (StockClassGuard); medicines belong to the pharmacy. */
 export const STOCK_CLASSES:[string,string,string][]=[["GENERAL_SUPPLIES","General supplies","Fournitures générales"],["HOUSEKEEPING","Housekeeping","Entretien"],
- ["LINEN","Linen","Linge"],["STATIONERY","Stationery","Papeterie"],["MAINTENANCE_SPARES","Maintenance spares","Pièces de maintenance"]];
+ ["LINEN","Linen","Linge"],["STATIONERY","Stationery","Papeterie"],["MAINTENANCE_SPARES","Maintenance spares","Pièces de maintenance"],["LABORATORY_SUPPLIES","Laboratory supplies and reagents","Fournitures et réactifs de laboratoire"]];
 
 /** Supplier steps that do not fit the open supplier's state: they are not drawn (drawing 7, supplier page). */
 export function supplierOmit(row:Record<string,unknown>):string[]{

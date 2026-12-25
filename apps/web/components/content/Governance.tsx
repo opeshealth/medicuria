@@ -62,9 +62,10 @@ export function GovernancePanel(){
   {list.phase==="loading"&&!list.data&&<Loading/>}
   {list.phase==="failed"&&list.failure&&<FailureView failure={list.failure} onRetry={list.reload}/>}
   {list.data&&list.phase!=="failed"&&<ul className={styles.list}>{list.data.items.map(x=><li key={x.moduleId+(x.workflow??"")}>
-   <button type="button" className={styles.row} disabled={!x.submissionId} aria-pressed={!!sel&&sel===x.submissionId} onClick={()=>{setSel(x.submissionId);setDec(NEW_DEC);setDone(false);}}>
-    <span><Badge tone={x.review==="CURRENT"?"ok":"danger"}>{enumLabel(lang,"review",x.review)}</Badge> <strong>{moduleLabel(x.moduleId,lang)}</strong> {specificationLabel(x.workflow??"",lang)} {x.versionLabel}</span>
-    {x.expiresAt&&<span className={styles.hint}>{t("ap.expires")} {fmtTime(lang,x.expiresAt)}</span>}</button>
+   {/* A part nobody has submitted has nothing to open: it is a line of the list, never a button that is switched off. */}
+   {(()=>{const words=<><span><Badge tone={x.review==="CURRENT"?"ok":"danger"}>{enumLabel(lang,"review",x.review)}</Badge> <strong>{moduleLabel(x.moduleId,lang)}</strong> {specificationLabel(x.workflow??"",lang)} {x.versionLabel}</span>
+    {x.expiresAt&&<span className={styles.hint}>{t("ap.expires")} {fmtTime(lang,x.expiresAt)}</span>}</>;
+    return x.submissionId?<button type="button" className={styles.row} aria-pressed={sel===x.submissionId} onClick={()=>{setSel(x.submissionId);setDec(NEW_DEC);setDone(false);}}>{words}</button>:<div>{words}</div>;})()}
    {x.conditions.map(c=><p key={c}>{c}</p>)}</li>)}</ul>}
   {sel&&detail.phase==="failed"&&detail.failure&&<FailureView failure={detail.failure} onRetry={detail.reload}/>}
   {d&&<div className={styles.card}><h3>{moduleLabel(d.moduleId,lang)} {specificationLabel(d.workflow??"",lang)} {d.versionLabel}</h3>

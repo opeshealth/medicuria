@@ -40,12 +40,13 @@ Other pages in the menus: Payers and plans, Eligibility, Authorisation requests,
 
 ## Settings
 
-3 settings, from the settings register.
+4 settings, from the settings register.
 
 | Setting | Meaning | Default | Changed |
 |---|---|---|---|
 | `m20.payerRules` | Payer rules | none (the hospital enters it) | on a page |
 | `m20_register_single_person_allowed` | Let one person take the second-person steps of the drawn insurance registers | off | on a page |
+| `claim_second_person_required` | A second person approves claims | off | on a page |
 | `payer_chase_days` | Chase a payer after (days) | `30` | on a page |
 
 How settings work: [configuration](../04-configuration.md).
@@ -65,7 +66,7 @@ How settings work: [configuration](../04-configuration.md).
 ## Not built or not proven
 
 - No insurer is connected. Claims, papers and answers are handled by hand.
-- Drawn registers still ask for a second person unless `m20_register_single_person_allowed` is switched on.
+- The write-off of an appeal asks for a second person unless `m20_register_single_person_allowed` is switched on. The approval of a claim asks for one only when `claim_second_person_required` is on.
 - None of the 47 acceptance items of this module is accepted. Automatic tests on GitHub use fictional data; they are not hospital approval.
 
 ## Traceability

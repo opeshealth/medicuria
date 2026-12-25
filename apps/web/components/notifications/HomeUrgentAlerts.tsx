@@ -1,4 +1,5 @@
 "use client";
+import {ownWords} from "../../lib/app-shell/notice-words";
 import {CriticalAlert,CriticalAlerts} from "../dashboards/kit";
 import {m37When,useM37Inbox} from "../../lib/m37-client";
 import {notificationHref} from "../../lib/notification-links";
@@ -19,5 +20,5 @@ export function HomeUrgentAlerts({lang,href}:{lang:"en"|"fr";href:string}){
   {more>0&&<CriticalAlert id="more" title={fr?`${more} autre(s) alerte(s) urgente(s)`:`${more} more urgent alert(s)`} href={href} actionLabel={open}/>}
  </CriticalAlerts>;
 }
-/** Service titles carry both languages as "English / Français": the reader sees their own. Any other title is shown whole, also one with two numbers ("5 / 10"). */
-export function own(title:string,fr:boolean):string{const p=title.split(" / ");return p.length===2&&!(/\d$/.test(p[0])&&/^\d/.test(p[1]))?p[fr?1:0]:title;}
+/** Service texts carry both languages as "English / Français": the reader sees their own (lib/app-shell/notice-words.ts). */
+export const own=(title:string,fr:boolean,templateRef?:string|null):string=>ownWords(title,fr?"fr":"en",templateRef);

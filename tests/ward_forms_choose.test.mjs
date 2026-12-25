@@ -77,3 +77,15 @@ test("a stock request is made for a department of the stock office, not for a wa
 test("a nurse can be assigned to the whole ward: the empty choice is not refused by the browser",()=>{
  assert.match(read("apps/web/components/beds/NurseAssignmentsPanel.tsx"),/<Field label=\{t\.bed\} lang=\{lang\}><select id="na-bed"/);
 });
+
+test("the writer of a ward handover is not offered Accept, everybody else is",()=>{
+ const s=read("apps/web/components/wards-maternity/WardScreens.tsx");
+ assert.match(s,/shown\.status==="OPEN"&&!mine\(shown\)/);assert.match(s,/me!==null&&x\.senderId\.toLowerCase\(\)===me/);
+});
+
+test("asking for an admission or a transfer is offered only to a job the service accepts",()=>{
+ assert.match(read("apps/web/lib/app-shell/module-status.mjs"),/"read\.stayWrite":\["clinical",\["nursing_task:perform","medication:prescribe"\]\]/);
+ assert.match(read("apps/web/components/beds/BedBoard.tsx"),/\{mayAskStay&&<WardFormButton k="admission"/);
+ const r=read("apps/web/components/wards-maternity/InpatientRecord.tsx");
+ assert.match(r,/STAY_WRITE=\["transfer","dcplan","care"\]/);assert.match(r,/MAIN_ACTIONS\.filter\(a=>offered\(a\)/);assert.match(r,/c\.actions\.filter\(offered\)/);
+});

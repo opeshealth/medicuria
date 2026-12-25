@@ -23,6 +23,8 @@ Keeps staff records, gives staff IDs, runs rosters, attendance and leave, and ca
 - Recruitment, training, discipline and licences have their own pages. The hospital director decides vacancies, posts, the staffing plan and job offers (`recruitment_approver`); payroll makes the finance check of the plan.
 - The hospital director reads every staff file, also a confidential one, and decides lost cards, clock corrections and pay questions, never an own one. Occupational health entries stay closed.
 - The leave of a head or assistant is decided by the director or human resources (`head_leave_approver`).
+- The leave of other staff is decided by the head of the department; where none is named, by the hospital director or human resources (`staff_leave_approver`). Nobody decides about themselves.
+- A person asks for overtime, a shift swap, a transfer, a resignation, a badge or a clock correction in My profile, My requests; one other person approves and the service carries it out (V1560). A badge is then printed at the staff file.
 - Approved leave can be ended early or cancelled, with a reason, by whoever may decide it and never by the person on leave. The days not taken come back.
 - Whoever may decide is told that a request waits, and the asker is told the answer (leave, posts, vacancy, plan, offer, payroll run). After a transfer the administrators are asked to check the person's job.
 - A pay run takes the month's part of advances, court orders, dues and loans. The payment of an approved final settlement is recorded beside it, never by the person who entered it or for oneself.
@@ -71,6 +73,7 @@ Other pages in the menus: Waiting for me, Staff, Recruitment, Contracts and lett
 | `department_roster_approver` | Who approves a department roster: DIRECTOR (hospital director), REVIEWER (roster reviewer in human resources) or EITHER | `DIRECTOR` | on a page |
 | `department_roster_needs_assistant` | A department must have an assistant head before its roster can be submitted (1 = yes, 0 = no) | `0` | on a page |
 | `head_leave_approver` | Who decides the leave of a head of department or assistant: DIRECTOR (hospital director), HR (human resources) or EITHER | `EITHER` | on a page |
+| `staff_leave_approver` | Who decides the leave of other staff: HEAD (the head of the department; where there is none, the hospital director or human resources) or HR | `HEAD` | on a page |
 | `hr_expiry_warning_days` | Days ahead the HR home warns of contracts ending and licences expiring | `90` | on a page |
 | `hr_occupational_health_visible_to_hr` | HR staff readers also see confidential staff files and occupational-health details (1 = yes, 0 = no); every read is audited | `1` | on a page |
 | `leave_days_earned_per_year` | Days earned a year | `18` | on a page |

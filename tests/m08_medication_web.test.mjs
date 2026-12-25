@@ -170,3 +170,12 @@ test("the prescription editor picks unit, route and frequency from the published
  assert.match(picker,/\/api\/content\/proxy\/code-systems/);assert.match(picker,/\/api\/content\/proxy\/concepts/);
  assert.match(picker,/displayFr/);   // EN/FR label
 });
+test("nothing can be typed into the prescription or reconciliation form before the page listens: such words would be lost without the leave question",()=>{
+ const editor=read("apps/web/components/medication/MedicationWorkbench.tsx");
+ for(const send of ["const body=lines.map(lineBody)","const b=orderBody(editor)"]){
+  const at=editor.indexOf(send);assert.ok(at>0,send);
+  assert.match(editor.slice(editor.lastIndexOf("<form ",at),at),/ inert=\{!seeded\} /,send);
+ }
+ assert.match(editor,/const \[seeded,setSeeded\]=useState\(false\)/);
+ assert.match(editor,/ setSeeded\(true\);\r?\n \/\/ eslint-disable-next-line react-hooks\/exhaustive-deps\r?\n \},\[\]\);/);
+});

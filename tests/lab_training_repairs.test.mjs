@@ -74,3 +74,10 @@ test("the laboratory names a doctor of the staff directory, and never offers tha
  for(const f of ["ExpectedResultWorklist.tsx","LabDrawnPages.tsx","drawn/LabAnalyserSendout.tsx","drawn/LabFlow.tsx","drawn/LabQualityEquipment.tsx","drawn/LabReagentsReports.tsx"])
   assert.doesNotMatch(read("apps/web/components/lab/"+f),/useStaffNames[^\n]*from "[./]*notes\/use-staff-names"/,f);
 });
+
+test("the laboratory is not offered a patient search, a stock count or a batch receipt that its job may not do",()=>{
+ const status=read("apps/web/lib/app-shell/module-status.mjs"),flow=read("apps/web/components/lab/drawn/LabFlow.tsx"),stock=read("apps/web/components/lab/drawn/LabReagentsReports.tsx");
+ assert.match(status,/"read\.stockCount":\["operations",\["m22:count"\]\]/);assert.match(status,/"read\.stockReceive":\["operations",\["m22:receive"\]\]/);
+ assert.match(flow,/\{!maySearch\?<p[^\n]*\{noSearch\}<\/p>:<>/);assert.match(flow,/r\.status===403\)\{setSearchErr\(noSearch\)/);
+ assert.match(stock,/\{mayCount&&<button/);assert.match(stock,/statusWord==="EXPIRED"&&mayCount/);assert.match(stock,/:<Link className=\{css\.chip\} href=\{STOCK_REQUESTS\}>/);
+});

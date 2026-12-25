@@ -39,6 +39,28 @@ test("a register entry is offered to who may write it, or about oneself where th
  assert.equal(mayCreate(col("transfers"),false,false),true,"not a register entry: its own right is checked");
  assert.equal(mayCreate(col("bonds"),false,null),true,"rights not read yet: the service decides");
 });
+test("resignation, transfer, overtime, swap and badge about oneself go to the own address, with only what that request needs",async()=>{
+ const P="423e4567-e89b-42d3-a456-426614174000",D="523e4567-e89b-42d3-a456-426614174000",S="623e4567-e89b-42d3-a456-426614174000";
+ const choices={linked:true,staffId:ME,departments:[{id:D,name:"Ward 2"}],positions:[{id:P,title:"Midwife",departmentId:D}],shifts:[{id:S,startsAt:"2027-02-03T07:00:00Z",endsAt:"2027-02-03T15:00:00Z",templateCode:"DAY"}],colleagues:[{id:ID,givenName:"A",familyName:"B"}]};
+ const send=async(k,v)=>{const out=await sent(()=>createSpec(col(k),env("officer"),{own:true,staffId:ME}).run(v,KEY),u=>u.includes("request-choices")?choices:{});assert.equal(out.length,1,k);assert.equal(out[0].key,KEY);return [out[0].url.split("/").slice(-2).join("/"),out[0].body];};
+ assert.deepEqual(await send("exits",{date:"2027-03-31",reason:"new job"}),["me/requests",{kind:"RESIGNATION",reason:"new job",workDate:"2027-03-31"}]);
+ assert.deepEqual(await send("transfers",{date:"2027-03-31",post:P,reason:"closer"}),["me/requests",{kind:"TRANSFER",reason:"closer",workDate:"2027-03-31",toPositionId:P,toDepartmentId:D}]);
+ assert.deepEqual(await send("overtime",{date:"2027-03-01",in:"20:00",out:"01:00",reason:"two emergencies"}),["me/requests",{kind:"OVERTIME",reason:"two emergencies",workDate:"2027-03-01",clockIn:"20:00",clockOut:"01:00"}]);
+ assert.deepEqual(await send("id-cards",{reason:"photo changed"}),["me/requests",{kind:"BADGE_NEW",reason:"photo changed"}]);
+ const swap=await send("shifts",{shift:S,with:ID,reason:"family event"});assert.match(swap[0],/roster-swaps$/);assert.deepEqual(swap[1],{staffId:ME,shiftId:S,colleagueStaffId:ID,reason:"family event"});
+ const short=await sent(()=>createSpec(col("exits"),env("self")).run({date:"2027-03-31",reason:"x"},KEY),()=>choices);assert.equal(short.length,0,"nothing is sent without a reason");
+ // the office keeps its own form for somebody else
+ assert.ok(createSpec(col("exits"),env("officer")).fields.some(x=>x.k==="staff"));
+});
+test("a leaving stands on the exits list, never as a suspension: 'Order suspension' would have accepted it (demo, 25 December 2026)",async()=>{
+ const {loadRows}=await import("../apps/web/lib/hr/people/source.ts");
+ const item=(id,kind)=>({id,kind,status:"REQUESTED",effectiveDate:"2027-01-24",reason:"r",leavingReason:kind==="TERMINATE"?"RESIGNATION":null,canDecide:false,version:1,staffNumber:"S1",familyName:"F",givenName:"G",createdAt:"2026-12-25T10:00:00Z"});
+ const real=globalThis.fetch;globalThis.fetch=async()=>new Response(JSON.stringify({items:[item("a","TERMINATE"),item("b","SUSPEND")],page:0,size:100,total:2}),{status:200,headers:{"content-type":"application/json"}});
+ try{const s=await loadRows("suspensions"),x=await loadRows("exits");
+  assert.deepEqual(s.data.rows.map(r=>r.id),["b"]);assert.deepEqual(x.data.rows.map(r=>[r.id,r.f.kind]),[["a","RESIGN"]]);
+  assert.deepEqual(x.data.rows[0].may,{accept:false,reject:false},"no Accept for who may not decide (the director was offered one that is refused)");
+ }finally{globalThis.fetch=real;}
+});
 test("in their own file every job sends its own request to the own address",async()=>{
  for(const role of ["payroll","director","head","officer"])for(const k of ["letters","missions"]){
   const out=await sent(()=>createSpec(col(k),env(role),{staffId:ME,own:true}).run({place:"x"},KEY));
@@ -85,7 +107,7 @@ test("a form asks nothing the service would throw away, and a form that cannot b
  const keys=(k,r="officer")=>createSpec(col(k),env(r)).fields.map(f=>f.k);
  assert.deepEqual(keys("contracts"),["staff","from","to","base"]);assert.deepEqual(keys("units"),["name"]);assert.ok(!keys("exits").includes("property"));
  for(const k of ["accounts","profile","settlements","access","stock"])assert.equal(mayCreate(col(k),true,true),false,k);
- assert.equal(mayCreate(col("exits"),false,true),true);assert.equal(mayCreate(col("exits"),true,true),false);
+ assert.equal(mayCreate(col("exits"),false,true),true);assert.equal(mayCreate(col("exits"),true,true),true,"one's own resignation has an address (V1560)");
  const own=await sent(()=>createSpec(col("advances"),env("self")).run({amount:"10000",months:"3",reason:"School"},KEY));
  assert.equal(own[0].url.split("/proxy/")[1],"me/advances");assert.equal(own[0].body.monthlyAmount,"3334");
 });

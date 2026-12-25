@@ -27,6 +27,7 @@ import {medicationCall} from "../../../lib/medication/client";
 import {listIncidents} from "../../../lib/nursing/incidents";
 import {NurseSheetButton,useNurseSheet} from "../../nursing/NursePrintSheet";
 import {prepareBedsideCapture,sendBedsideCapture,type BedsideCapture,type VitalEntry} from "../../../lib/observations/bedside-capture";
+import {heldWords} from "../../../lib/observations/vital-set.mjs";
 import {observationSessionBoundary} from "../../../lib/clinical-notes-and-diagnoses/observation-handoff";
 import {homeTime,showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import {countWords,oneOnly,unitWords} from "../../../lib/dashboards/count-words";
@@ -2043,13 +2044,15 @@ function News2QuickCard({lang,recordLabel,occupiedBeds,nameOf,selectedBedKey,onS
     headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},body:JSON.stringify(command),
    }),current);
    if(!current())return;
+   const held=heldWords(attempt.current?.held,lang);
+   if(result==="held"){resetReadings();setSaveMsg({kind:"err",text:held});return;}
    if(result!=="complete"){
     const refused=typeof result==="number"&&[400,403,404,409,422].includes(result);
     setReview(refused);
     setSaveMsg({kind:"err",text:refused?checkChart:uncertain});return;
    }
    resetReadings();
-   setSaveMsg({kind:"ok",text:lang==="fr"?"Constantes enregistrées et soumises à vérification.":"Vitals recorded and submitted for verification."});
+   setSaveMsg({kind:held?"err":"ok",text:(lang==="fr"?"Constantes enregistrées et soumises à vérification.":"Vitals recorded and submitted for verification.")+(held?" "+held:"")});
    onSaved?.();
   }catch{
    if(current())setSaveMsg({kind:"err",text:uncertain});

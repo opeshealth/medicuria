@@ -4,7 +4,8 @@
  * a scanned bag or a patient identifier the drawn form does not carry stay on the working screen (the "classic" link), never guessed.
  * M15 is a gated module: a 503 module_not_authorized reads as "not switched on", never as an empty list.
  */
-import {patientNumberSearch} from "../../../lib/registry/patient-number.mjs";
+import {isPatientNumber,patientNumberSearch,samePatientNumber} from "../../../lib/registry/patient-number.mjs";
+import {cachedGetJson} from "../../../lib/request-cache.mjs";
 import {allUnits,api,type LabResult,type Result,type TxEvent,type OpenReaction,type Unit} from "../../../lib/blood-bank/client";
 import {b,day as utcDay,fromClient,str,upper,words} from "./connect-util";
 import {decisionOf,patientGroupOf,REVIEW,SECOND_CHECK} from "./blood-second-check";
@@ -61,9 +62,20 @@ const PRODUCT:Record<string,string>={"Whole blood":"WHOLE_BLOOD","Red cells":"PA
 const URGENCY:Record<string,string>={"Routine":"ROUTINE","Urgent":"URGENT","Life-threatening":"EMERGENCY"};
 /** The service's product code as the drawing's own option, so the screen shows it in the reader's language. */
 const productWord=(code:string)=>Object.keys(PRODUCT).find(k=>PRODUCT[k]===code)??code;
-const PRODUCT_FR:Record<string,string>={WHOLE_BLOOD:"sang total",PACKED_RED_CELLS:"culot globulaire",PLASMA:"plasma",PLATELETS:"plaquettes"};
+const PRODUCT_FR:Record<string,string>={WHOLE_BLOOD:"sang total",PACKED_RED_CELLS:"globules rouges",PLASMA:"plasma",PLATELETS:"plaquettes"};
 const DISCARD_REASON:Record<string,string>={"Expired":"EXPIRED","Broken":"BROKEN","Screening positive":"SCREENING_POSITIVE","Returned warm":"RETURNED_WARM"};
 const PATIENT_REF=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
+/** Which of these patients has the number read: each record is opened by its own reference. The blood bank may read a patient's record but may not search
+ * the patient list, so the number on the request is compared with the patient the bag is kept for. Null when none, or more than one, has it. */
+async function withNumber(v:unknown,ids:readonly (string|null|undefined)[]):Promise<string|null>{
+ if(!isPatientNumber(v))return null;
+ const hits:string[]=[];
+ for(const id of new Set(ids.filter((x):x is string=>!!x).map(x=>x.toLowerCase()))){
+  const r=await cachedGetJson("/api/registry/proxy/read/"+id,{ttlMs:0}).catch(()=>null);
+  if(r?.status===200&&samePatientNumber((r.body as {patientNumber?:unknown}|null)?.patientNumber,v))hits.push(id);
+ }
+ return hits.length===1?hits[0]:null;
+}
 /** The patient named on the form: the patient reference scanned from the wristband, or the record number resolved through the M01
  * registry search; only an exact, single match is accepted (never a name guess, never the first of several). */
 async function patientOf(v:unknown):Promise<string|null>{
@@ -102,6 +114,10 @@ async function rulesInForce():Promise<Rule[]|null>{
  const r=await api<Rule[]>("GET","policy-rows"),now=Date.now();
  return r.ok&&Array.isArray(r.data)?r.data.filter(x=>(!x.validFrom||Date.parse(x.validFrom)<=now)&&(!x.validUntil||Date.parse(x.validUntil)>now)):null;
 }
+/** A new hospital: said above the list, before the first bag is stuck without a place, a test or a compatibility rule. Nothing is said when the rules were not read. */
+const missingRules=(rules:Rule[]|null):{warn?:Bi}=>rules&&["STORAGE","SCREENING","COMPATIBILITY"].some(k=>!rules.some(x=>x.kind===k))
+ ?{warn:b("The blood bank rules are not complete, so no bag can be released or given yet. Open the working screen, tab Blood bank rules: one person prepares them, another approves.",
+  "Les règles de la banque de sang ne sont pas complètes : aucune poche ne peut encore être libérée ni donnée. Ouvrez l’écran de travail, onglet Règles de la banque de sang : une personne les prépare, une autre les approuve.")}:{};
 const placesOf=(rules:Rule[]|null)=>rules?[...new Set(rules.filter(x=>x.kind==="STORAGE").map(x=>x.label))]:null;
 const placeChoice=(rules:Rule[]|null):Choices[string]=>({list:placesOf(rules)?.map(v=>({v,l:b(v,v)}))??null,
  other:b("This place is not among the approved storage places of the blood bank.","Ce lieu ne figure pas parmi les lieux de stockage approuvés de la banque de sang."),
@@ -222,7 +238,7 @@ const intake:Connector={
   // the bag number and the collection day are not typed again; the blood group and the place are never guessed.
   const fromDonors:RegRow[]=(bags.ok?bags.data:[]).map(x=>({id:str(x.bagRef),key:x.donorId,st:"NEW",raw:x,at:x.updatedAt??null,log:[],
    v:{f0:str(x.bagRef),f1:x.updatedAt?facilityDayOf(x.updatedAt)??day(x.updatedAt):"",f2:"Whole blood",f3:"",f4:""}}));
-  return {phase:"ready",rows:[...fromDonors,...r.rows],ctx:{rules,choices:{f4:placeChoice(rules)},start:onePlace(rules),fill:Object.fromEntries(fromDonors.map(x=>[x.key,Object.fromEntries(Object.entries(x.v).filter(([,v])=>v))]))}};
+  return {phase:"ready",...missingRules(rules),rows:[...fromDonors,...r.rows],ctx:{rules,choices:{f4:placeChoice(rules)},start:onePlace(rules),fill:Object.fromEntries(fromDonors.map(x=>[x.key,Object.fromEntries(Object.entries(x.v).filter(([,v])=>v))]))}};
  },
  // Release to stock (second person): goes to the place written at intake. The service checks the results against the hospital's rules, the
  // place, the expiry and that this is another person; a unit with an unaccepted result is quarantined instead and then reads Refused.
@@ -322,8 +338,12 @@ const compat:Connector={
  * grouping, crossmatch and compatibility at this moment. The issue time is the service's clock. A free bag whose
  * cross-match was accepted is first kept for the patient, in the same press. */
 const giveOut=async(input:Input):Promise<ActResult>=>{
-  const patient=await patientOf(input.f1);if(!patient)return fail("patient_not_found_exactly");
   const found=await unitByNumber(input.f0);if(!isUnit(found))return found;
+  // The patient the bag is kept for; for a free bag, the patients whose request is open (only such a bag can be kept in this press).
+  let patient=await withNumber(input.f1,[found.reservation?.patientRef])??await patientOf(input.f1);
+  if(!patient&&upper(found.state)==="AVAILABLE"){const due=await allPages<BloodReq>("requests");
+   if(due.ok)patient=await withNumber(input.f1,due.data.filter(q=>["REQUESTED","ACKNOWLEDGED"].includes(upper(q.status))).map(q=>q.patientRef));}
+  if(!patient)return fail("patient_not_found_exactly");
   let u=found;
   if(upper(u.state)==="AVAILABLE"){const kept=await keepFor(u,patient);if("refused" in kept)return kept.refused;u=kept.unit;}
   if(!samePatient(u,patient))return fail("patient_does_not_match_reservation",409);

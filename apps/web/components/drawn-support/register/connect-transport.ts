@@ -287,6 +287,13 @@ const tripsToStart=(conn:Connector):Connector=>({...conn,read:async()=>{
  });
  return {...r,rows:[...rows_,...r.rows],ctx:{...((r.ctx as object|undefined)??{}),fill:Object.fromEntries(rows_.map(x=>[x.key,{f0:x.id}]))}};
 }});
+/** The arrival and the receiver are written by the steps "Arrived" and "Hand over patient": the trip shows them in its own columns, never an empty arrival. */
+export const withArrival=(conn:Connector,clock:(at:number)=>string=facilityClock):Connector=>({...conn,read:async()=>{
+ const r=await conn.read!();
+ return r.phase!=="ready"?r:{...r,rows:r.rows.map(x=>{
+  const raw=(x.raw??{}) as Record<string,unknown>,at=Date.parse(str(raw.arrived_at)),who=str(raw.handover_note).replace(/^Received by \/ Reçu par : /,"");
+  return raw.screen!=="trips"?x:{...x,v:{...x.v,f2:x.v.f2||(Number.isNaN(at)?"":clock(at)),f4:who||x.v.f4}};})};
+}});
 const nowTime=()=>facilityClock(Date.now());
 /** Mark busy / Back and free: a manual availability (V921), with a reason when one is typed, shown on the board until the vehicle's next trip event. */
 const availability=(value:"BUSY"|"FREE")=>async(row:RegRow,input:Record<string,string|boolean>):Promise<ActResult>=>
@@ -297,7 +304,7 @@ const DISPATCH="m25:dispatch",CREW="m25:respond",COST="m25:cost";
 export const TRANSPORT:Connectors={board:{...boardWired,rights:{act:{a0:DISPATCH,a1:DISPATCH,a2:DISPATCH,a3:DISPATCH}}},
  trequest:{...askers(withPatient(withCases(trequest,"trequest",io,{patient:linkedPatient}),"f0")),rights:{act:{a0:DISPATCH,a1:"m25:cancel"}},quick:["a0"],start:()=>({f4:nowTime()})},
  assign:{...withCases(assignWaiting,"assign",io,{facts:assignmentFacts}),rights:{create:"m25:assign",act:{a0:CREW,a1:DISPATCH}},quick:["a1"]},
- trips:{...tripsToStart(withCases(trips,"trips",io,{facts:tripFacts,note:handoverNote})),rights:{create:CREW,act:{a0:"m25:track",a1:"m25:arrive",a2:"m25:handover"}},quick:["a1"],later:["f2","f3","f4"],start:()=>({f1:nowTime()}),actFields:(_row,step)=>step==="a2"?HANDOVER:[]},
+ trips:{...tripsToStart(withArrival(withCases(trips,"trips",io,{facts:tripFacts,note:handoverNote}))),rights:{create:CREW,act:{a0:"m25:track",a1:"m25:arrive",a2:"m25:handover"}},quick:["a1"],later:["f2","f3","f4"],start:()=>({f1:nowTime()}),actFields:(_row,step)=>step==="a2"?HANDOVER:[]},
  exceptions:{...offering(withCases(exceptions,"exceptions",io),async()=>({choices:await tripChoices("f0",NONE)})),rights:{create:CREW,act:{a0:"m25:escalate",a1:"m25:resolve"}},later:["f2"]},
  fleet:{...fleet,rights:{create:DISPATCH,act:{a0:DISPATCH,a1:DISPATCH}}},
  checks:{...offering(checks,async()=>{const v=await rows("vehicles?limit=100",vehicleRow);return {choices:{f0:{...vehicleChoices(v).f1,other:b("This vehicle is not in the fleet: add it there first.","Ce véhicule n’est pas dans le parc : ajoutez-le d’abord.")}},start:oneVehicle(v,"f0")};}),rights:{create:CREW,act:{a0:CREW,a1:CREW,a2:DISPATCH}}},

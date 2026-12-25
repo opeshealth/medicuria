@@ -147,3 +147,18 @@ test("no button shows the {ref} of the drawing, and a quotation shows its last d
  const text=readFileSync(path.join(web,"components/stock-office/StockDrawnForms.tsx"),"utf8");
  assert.ok(!/<span>\{fr\?form\.fr:form\.en\}<\/span>/.test(text));assert.ok(text.includes("dayWords(q.valid_until,fr)"));
 });
+test("an order without a budget says so, and Approve is offered only to a job that may approve",async()=>{
+ rows["office/orders"]=[{...rows["office/orders"][0],withoutBudget:true}];
+ const {host,close}=await shown("purchase-orders");
+ assert.ok(host.textContent.includes("No budget was set for this department"));close();
+ const forms=path.join(web,"components/stock-office/StockDrawnForms.tsx"),before=globalThis.fetch;await ready(forms);
+ const wiring=load(path.join(web,"components/stock-office/stock-form-wiring.ts"));
+ for(const k of Object.keys(wiring.FORM_RIGHT))assert.ok(wiring.STOCK_WIRES[k],k+" is not a form");
+ const buttons=async(page,held)=>{globalThis.fetch=dom.window.fetch=async(u,o)=>String(u).includes("/capabilities")?answer({granted:held}):before(u,o);
+  const box=dom.window.document.createElement("div");dom.window.document.body.append(box);const r=createRoot(box);
+  r.render(React.createElement(load(forms).StockFormBar,{page,lang:"en",record:true,row:{itemId:id(9),adjustmentId:id(9)}}));await wait(300);
+  const words=[...box.querySelectorAll("button")].map(b=>b.textContent).join(" | ");r.unmount();box.remove();globalThis.fetch=dom.window.fetch=before;return words;};
+ // The answer about rights is kept for a minute, so each question is asked once: the buyer here, the approver on another page.
+ const buyer=await buttons("purchase-orders",["m21:order"]);assert.match(buyer,/Cancel/);assert.doesNotMatch(buyer,/Approve|Reject/);
+ assert.match(await buttons("purchase-requisitions",["m21:approve","m21:create"]),/Approve/);
+});

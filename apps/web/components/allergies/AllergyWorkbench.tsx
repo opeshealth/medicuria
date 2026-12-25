@@ -17,6 +17,8 @@ import {uuid,reason as reasonPattern} from "../../lib/clinical-bff";
 import {allergyCall} from "../../lib/allergies/client";
 import {createCommandIntents} from "../../lib/allergies/command-intent";
 import {SubstancePicker} from "./SubstancePicker";
+import {ReactionPicker} from "./ReactionPicker";
+import {inWords,reactionName} from "../../lib/allergies/reactions";
 import {MoreDetails} from "../lab/MoreDetails";
 import {dict,errorText,label,type Lang,type Key} from "./allergy-i18n";
 import styles from "../../app/workforce/referrals/referrals.module.css";
@@ -42,7 +44,7 @@ type Summary={patientId:string;assessmentState:string;listVersion:number;assessm
 type Recon={reconciliationId:string;contextType:string;basisListVersion:number;declaredState:string;status:string;preparedBy:string;preparedAt:string;decidedBy:string|null;decisionReasonCode:string|null;lines:{lineNo:number;disposition:string;allergyId:string|null}[]};
 export type Draft={type:string;category:string;criticality:string;verification:string;clinical:string;system:string;code:string;codeVersion:string;display:string;text:string;onset:string;sourceType:string;sourceRef:string;reasonCode:string;reactions:{system:string;code:string;display:string;severity:string}[]};
 const TYPES=["allergy","intolerance"],CATEGORIES=["food","medication","environment","biologic"],CRIT=["low","high","unable-to-assess"],VERIF=["unconfirmed","presumed","confirmed","refuted","entered-in-error"],CLIN=["active","inactive","resolved"];
-const SEV=["mild","moderate","severe"],SRC=["PATIENT","CAREGIVER","CLINICIAN","EXTERNAL_RECORD","TRANSFER_DOCUMENT"],CTX=["ADMISSION","TRANSFER","DISCHARGE"],DECL=["UNKNOWN","NO_KNOWN_ALLERGIES","HAS_ALLERGIES"];
+const SRC=["PATIENT","CAREGIVER","CLINICIAN","EXTERNAL_RECORD","TRANSFER_DOCUMENT"],CTX=["ADMISSION","TRANSFER","DISCHARGE"],DECL=["UNKNOWN","NO_KNOWN_ALLERGIES","HAS_ALLERGIES"];
 const DISP=["CONFIRM_CURRENT","RESOLVE","REFUTE","ENTER_IN_ERROR"];
 const SCREENS:{id:AllergyScreen;key:Key}[]=[{id:"M07-S01",key:"s01"},{id:"M07-S02",key:"s02"},{id:"M07-S03",key:"s03"},{id:"M07-S04",key:"s04"},{id:"M07-S05",key:"s05"}];
 const SCREEN_ICONS={"M07-S01":ListChecks,"M07-S02":FilePlus2,"M07-S03":ClipboardCheck,"M07-S04":History,"M07-S05":PenLine} as const;
@@ -56,7 +58,7 @@ export function entryBody(d:Draft,mode:"new"|"correct"):Record<string,unknown>|n
  const substance:Record<string,string>=coded?{system:d.system.trim(),code:d.code.trim(),...(d.text.trim()?{text:d.text.trim()}:{})}:{text:d.text.trim()};
  if(coded&&d.codeVersion.trim())substance.version=d.codeVersion.trim();
  if(coded&&d.display.trim())substance.display=d.display.trim();
- if(d.reactions.some(r=>!r.system.trim()||!r.code.trim()))return null;
+ if(d.reactions.some(r=>!r.system.trim()||!r.code.trim()||(inWords(r)&&!r.display.trim())))return null; // a reaction in words needs its words
  if(d.reasonCode.trim()&&!reasonPattern.test(d.reasonCode.trim()))return null;
  if(mode==="correct"&&!reasonPattern.test(d.reasonCode.trim()))return null;
  const body:Record<string,unknown>={type:d.type,verificationStatus:d.verification,substance,sourceType:d.sourceType};
@@ -76,15 +78,16 @@ function Field({id,label:text,value,onChange,hint,lang,required,type,max}:{id:st
 function Select({id,label:text,value,onChange,options,render,allowEmpty,emptyLabel,disabled,lang,required}:{id:string;label:string;value:string;onChange:(v:string)=>void;options:string[];render:(v:string)=>string;allowEmpty?:boolean;emptyLabel?:string;disabled?:boolean;lang:Lang;required?:boolean}){
  return <KitField label={text} lang={lang} required={required}><select id={id} value={value} disabled={disabled} onChange={e=>onChange(e.target.value)}>{allowEmpty&&<option value="">{emptyLabel}</option>}{options.map(o=><option key={o} value={o}>{render(o)}</option>)}</select></KitField>;
 }
-const substanceName=(i:Item)=>i.substance.display??i.substance.text??(i.substance.system+" | "+i.substance.code);
+const substanceName=(i:Item)=>i.substance.display??i.substance.text??i.substance.code??"-";
 
-/** `short`: the form over the consultation asks the substance and the risk; the same other fields wait under More details, with their usual answers. */
+/** `short`: the form over the consultation asks the substance, the reactions and the risk; the same other fields wait under More details, with their usual answers. */
 export function EntryFields({prefix,d,set,lang,t,mode,short=false}:{prefix:string;d:Draft;set:(next:Draft)=>void;lang:Lang;t:(k:Key)=>string;mode:"new"|"correct";short?:boolean}){
  const up=<K extends keyof Draft>(k:K)=>(v:Draft[K])=>set({...d,[k]:v});
  const errorEntry=d.verification==="entered-in-error";
  const risk=<Select lang={lang} id={prefix+"-crit"} label={t("criticality")} value={d.criticality} onChange={up("criticality")} options={CRIT} render={v=>stateLabel(v,lang)} allowEmpty emptyLabel={t("none")}/>;
  const substance=<SubstancePicker id={prefix+"-sub"} lang={lang} value={{system:d.system,code:d.code,display:d.display,text:d.text}}
     onChange={v=>set({...d,...v,codeVersion:v.system===d.system&&v.code===d.code?d.codeVersion:""})}/>;
+ const reactions=<ReactionPicker id={prefix+"-react"} lang={lang} value={d.reactions} onChange={v=>set({...d,reactions:v})}/>;
  const rest=<>
   <FormSection legend={t("sectionClassification")} columns={2}>
    <Select lang={lang} required id={prefix+"-type"} label={t("type")} value={d.type} onChange={up("type")} options={TYPES} render={v=>stateLabel(v,lang)}/>
@@ -100,20 +103,9 @@ export function EntryFields({prefix,d,set,lang,t,mode,short=false}:{prefix:strin
    <Field lang={lang} id={prefix+"-sref"} label={t("sourceRef")} value={d.sourceRef} onChange={up("sourceRef")}/>
    <Field lang={lang} id={prefix+"-reason"} label={t("reasonCode")} value={d.reasonCode} onChange={up("reasonCode")} required={mode==="correct"} hint={t("reasonHint")}/>
   </FormSection>
-  <fieldset className="form-section"><legend>{t("reactionsHeading")}</legend>
-   {d.reactions.map((r,i)=><div key={i} className={styles.grid}>
-    <Field lang={lang} id={prefix+"-rs"+i} label={t("reactionSystem")} value={r.system} onChange={v=>set({...d,reactions:d.reactions.map((x,j)=>j===i?{...x,system:v}:x)})}/>
-    <Field lang={lang} id={prefix+"-rc"+i} label={t("reactionCode")} value={r.code} onChange={v=>set({...d,reactions:d.reactions.map((x,j)=>j===i?{...x,code:v}:x)})}/>
-    <Field lang={lang} id={prefix+"-rd"+i} label={t("reactionDisplay")} value={r.display} onChange={v=>set({...d,reactions:d.reactions.map((x,j)=>j===i?{...x,display:v}:x)})}/>
-    <Select lang={lang} id={prefix+"-rv"+i} label={t("severity")} value={r.severity} onChange={v=>set({...d,reactions:d.reactions.map((x,j)=>j===i?{...x,severity:v}:x)})} options={SEV} render={v=>stateLabel(v,lang)} allowEmpty emptyLabel={t("none")}/>
-   </div>)}
-   <div className={styles.actions}>
-    <button type="button" disabled={d.reactions.length>=20} onClick={()=>set({...d,reactions:[...d.reactions,{system:"",code:"",display:"",severity:""}]})} className={actions.secondary}><Plus className="icon-md" aria-hidden="true"/>{t("addReaction")}</button>
-    <button type="button" disabled={!d.reactions.length} onClick={()=>set({...d,reactions:d.reactions.slice(0,-1)})} className={actions.secondary}><Minus className="icon-md" aria-hidden="true"/>{t("removeReaction")}</button>
-   </div>
-  </fieldset>
+  {!short&&<FormSection legend={t("reactionsHeading")}>{reactions}</FormSection>}
  </>;
- return short?<><FormSection legend={t("sectionSubstance")} columns={2}>{substance}{risk}</FormSection><MoreDetails lang={lang}>{rest}</MoreDetails></>:rest;
+ return short?<><FormSection legend={t("sectionSubstance")} columns={2}>{substance}{reactions}{risk}</FormSection><MoreDetails lang={lang}>{rest}</MoreDetails></>:rest;
 }
 
 function EntryTable({items,lang,t,detail,who}:{who:(id:string|null)=>string;items:Item[];lang:Lang;t:(k:Key)=>string;detail:(id:string,label:string,children:ReactNode)=>ReactNode}){
@@ -122,10 +114,10 @@ function EntryTable({items,lang,t,detail,who}:{who:(id:string|null)=>string;item
   <thead><tr><th scope="col">{t("colSubstance")}</th><th scope="col">{t("colType")}</th><th scope="col">{t("colReactions")}</th><th scope="col">{t("colCriticality")}</th><th scope="col">{t("colClinical")}</th>
    <th scope="col">{t("colVerification")}</th><th scope="col">{t("colSource")}</th><th scope="col">{t("colRecorded")}</th><th scope="col">{t("colVersion")}</th></tr></thead>
   <tbody>{items.map(i=><tr key={i.allergyId}>
-   <td>{i.substance.system?<>{i.substance.display?<>{i.substance.display}<br/></>:null}{i.substance.system} | {i.substance.code}{i.substance.version?" | "+i.substance.version:""}</>
+   <td>{i.substance.system?substanceName(i)
     :<>{i.substance.text}<br/><strong><TriangleAlert className="icon-md" aria-hidden="true"/> {t("uncodedBadge")}</strong></>}{i.onsetOn?<><br/>{t("onsetShort")}: {i.onsetOn}</>:null}</td>
    <td>{stateLabel(i.type,lang)}{i.category?" / "+stateLabel(i.category,lang):""}</td>
-   <td>{i.reactions.length?<ul>{i.reactions.map((r,k)=><li key={k}>{r.system} | {r.code}{r.display?" - "+r.display:""}{r.severity?" ("+stateLabel(r.severity,lang)+")":""}</li>)}</ul>:"-"}</td>
+   <td>{i.reactions.length?<ul>{i.reactions.map((r,k)=><li key={k}>{reactionName(r,lang)}{r.severity?" ("+stateLabel(r.severity,lang)+")":""}</li>)}</ul>:"-"}</td>
    <td>{i.criticality?stateLabel(i.criticality,lang):"-"}</td><td>{i.clinicalStatus?stateLabel(i.clinicalStatus,lang):"-"}</td><td>{stateLabel(i.verificationStatus,lang)}</td>
    <td>{label(lang,"src",i.sourceType)}{i.sourceRef?" "+i.sourceRef:""}</td>
    <td>{who(i.recordedBy)}<br/>{showTime(i.recordedAt)}</td>

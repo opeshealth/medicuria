@@ -85,3 +85,11 @@ test("an admission from the emergency room opens the missing visit, so the bed i
  assert.match(bed,/visit==="unread"/,"a visit that could not be read never leads to a second one");
  assert.match(bed,/adtCommand\(patientId,encounterId,"encounter\.request_admission"/);
 });
+
+test("a bed that was not asked for can still be asked after a reload, and only when that is certain",()=>{
+ const read=f=>readFileSync(new URL("../apps/web/components/dashboards/triage/emergency/"+f,import.meta.url),"utf8");
+ const steps=read("ed-outcome-steps.ts"),asked=steps.slice(steps.indexOf("export async function bedNotAsked"),steps.indexOf("export async function signDeath"));
+ assert.match(asked,/visit==="unread"\)return false/);assert.match(asked,/!!sum\.adt&&!sum\.adt\.admissionRequested/);
+ const page=read("EdCase.tsx"),at=page.indexOf("void bedNotAsked(");
+ assert.ok(at>0&&at<page.indexOf(" if(!row){"),"a hook never stands behind the early answer of the page");
+});

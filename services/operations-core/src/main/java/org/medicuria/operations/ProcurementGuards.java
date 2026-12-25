@@ -110,7 +110,8 @@ final class ProcurementGuards {
    item.cell(),item.facility(),item.id(),text(item,"currency"));
   if(have==null||have<min)throw new WorkflowViolation("insufficient_quotations");
  }
- /** Atomic budget commitment; a missing budget fails closed. */
+ /** Atomic budget commitment. A department without a budget stops the order only when the hospital asks for one (M21 order_needs_budget, off as
+  *  installed): the order then has no commitment row, which the order lists show as "withoutBudget". An existing budget is never exceeded. */
  static void onOrder(JdbcTemplate jdbc,OperationWorkflow.Item item){
   long total=orderedMinor(jdbc,item);
   if(total!=amount(item))throw new WorkflowViolation("requisition_total_mismatch");
@@ -122,6 +123,7 @@ final class ProcurementGuards {
    "SELECT limit_minor,committed_minor,released_minor FROM medicuria_operations.procurement_budgets "+
    "WHERE cell_id=? AND facility_id=? AND cost_centre=? AND currency=? FOR UPDATE",
    item.cell(),item.facility(),centre,currency);
+  if(budget.isEmpty()&&FacilitySettings.number(jdbc,item.cell(),item.facility(),"M21","order_needs_budget")!=1)return;
   if(budget.size()!=1)throw new WorkflowViolation("budget_not_provisioned");
   long limit=((Number)budget.getFirst().get("limit_minor")).longValue();
   // Released amounts (cancelled orders, V981) are available again: committed - released is what is still held.

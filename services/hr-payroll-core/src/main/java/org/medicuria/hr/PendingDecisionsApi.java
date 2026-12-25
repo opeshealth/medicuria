@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
  * Filtered by the caller's own permissions and the hospital's choice of who decides (DecisionRules), and never an item the caller asked
  * for, prepared or submitted (the same independence rules as TimeService.decideLeave, StaffRecordService.step and PayrollService.decide).
  * The pay of an approver, held out of the run that person approved (V1546), waits here for every other approver, never for its owner.
- * A caller with none of these permissions gets an empty list, not an error, so the combined inbox still answers.
+ * A caller who may decide none of these gets an empty list, not an error, so the combined inbox still answers.
  */
 @RestController
 public class PendingDecisionsApi {
@@ -40,11 +40,10 @@ public class PendingDecisionsApi {
 
  /** Collects the waiting items the caller may decide, oldest first and at most LIMIT of each kind. The services check every rule again at the decision. */
  List<Map<String,Object>> items(Actor a){
-  boolean leave=a.has(Perm.LEAVE_DECIDE),heads=a.has(Perm.DEPARTMENT_HEAD_MANAGE),recruits=a.has(Perm.RECRUITMENT_DECIDE)||a.has(Perm.STAFF_APPROVE),pay=a.has(Perm.PAYROLL_APPROVE);
-  if(!leave&&!heads&&!recruits&&!pay)return List.of();
+  boolean recruits=a.has(Perm.RECRUITMENT_DECIDE)||a.has(Perm.STAFF_APPROVE),pay=a.has(Perm.PAYROLL_APPROVE);
   return db.scoped(a,()->{
    List<Map<String,Object>> out=new ArrayList<>();
-   if(leave||heads)leave(a,out);
+   leave(a,out);   // also for a head of department, who holds no permission for it
    if(recruits&&DecisionRules.decidesRecruitment(db,a))recruitment(a,out);
    if(pay)payroll(a,out);
    return out;
@@ -56,17 +55,18 @@ public class PendingDecisionsApi {
   m.put("since",since);m.put("version",version);m.put("decidePermission",permission);
   return m;
  }
- /** Leave of a head or assistant goes to whom the hospital chose, other leave to m24:leave_decide; never one's own leave or request. */
+ /** Leave the caller may decide (settings head_leave_approver and staff_leave_approver); never one's own leave or request. */
  private void leave(Actor a,List<Map<String,Object>> out){
-  Map<String,String> posts=DepartmentService.posts(db,a);
-  boolean others=a.has(Perm.LEAVE_DECIDE),heads=DecisionRules.decidesHeadLeave(db,a);
+  var right=DecisionRules.leaveRight(db,a);
+  if(right.none())return;
+  Set<String> desks=new HashSet<>(right.desks().mine());if(right.director())desks.addAll(right.desks().withoutHead());
   for(var r:db.rows("SELECT l.id,l.staff_id,l.requested_by,"+NAME_OF.formatted("l.requested_by")+" AS asker,s.family_name AS who,t.code AS leave_type,l.from_date,l.to_date,l.days,l.created_at,l.version FROM medicuria_hr.leave_requests l "+
     "JOIN medicuria_hr.staff s ON s.id=l.staff_id JOIN medicuria_hr.leave_types t ON t.id=l.leave_type_id "+
-    "WHERE l.status='SUBMITTED' AND l.requested_by<>? AND s.user_ref IS DISTINCT FROM ? AND CASE WHEN l.staff_id::text=ANY(?) THEN ? ELSE ? END ORDER BY l.created_at,l.id LIMIT ?",
-    a.id(),a.id(),posts.keySet().toArray(new String[0]),heads,others,LIMIT)){
-   String post=posts.get(r.get("staffId").toString());
+    "WHERE l.status='SUBMITTED' AND l.requested_by<>? AND s.user_ref IS DISTINCT FROM ? AND CASE WHEN l.staff_id::text=ANY(?) THEN ? ELSE ? OR s.department_id::text=ANY(?) END ORDER BY l.created_at,l.id LIMIT ?",
+    a.id(),a.id(),right.posts().keySet().toArray(new String[0]),right.heads(),right.all(),desks.toArray(new String[0]),LIMIT)){
+   String post=right.posts().get(r.get("staffId").toString());
    Map<String,Object> m=item("LEAVE",r.get("id"),r.get("leaveType")+" "+r.get("fromDate")+" – "+r.get("toDate"),r.get("requestedBy"),r.get("asker"),r.get("createdAt"),r.get("version"),
-    others?Perm.LEAVE_DECIDE:Perm.DEPARTMENT_HEAD_MANAGE);
+    right.all()?Perm.LEAVE_DECIDE:a.has(Perm.DEPARTMENT_HEAD_MANAGE)?Perm.DEPARTMENT_HEAD_MANAGE:null);   // null: decided as head of the department
    m.put("who",r.get("who"));m.put("days",r.get("days"));m.put("post",post);
    out.add(m);
   }

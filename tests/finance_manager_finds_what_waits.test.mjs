@@ -81,3 +81,33 @@ test("no 36-sign reference in Billing setup or in the recent documents, and each
  assert.match(cx("CheckDocument.tsx"),/const shortRef=/);assert.ok(cx("CheckDocument.tsx").includes('w(NAME[str(x.docCode)])+" ":""}{numberOf(x)}'));
  assert.ok(!cx("Setup.tsx").includes('· {str(r.source_code??"")}'));
 });
+test("Retire asks before it acts, in every list of Billing setup",()=>{
+ const setup=cx("Setup.tsx"),fee=cx("ConsultationFee.tsx");
+ assert.equal((setup.match(/<RetireAsk /g)??[]).length,2);assert.equal((fee.match(/<RetireAsk /g)??[]).length,1);
+ assert.doesNotMatch(setup+fee,/<Btn label=\{w\("Retire"\)\}/);assert.match(cx("words.ts"),/"It is not used any more from now on\./);
+});
+test("the ledger of one account is read with its running balance, through the proxy",async()=>{
+ const {isAllowed}=await import("../apps/web/lib/billing-and-cashier/proxy-policy.ts");
+ assert.equal(isAllowed("GET","ledger/movements/PPH-REV-PHARMACY"),true);assert.equal(isAllowed("POST","ledger/movements/PPH-REV-PHARMACY"),false);
+ assert.equal(isAllowed("GET","ledger/movements/a/b"),false);
+});
+test("the hours of today count deposits like the day does",async()=>{
+ const {totalsOf}=await import("../apps/web/lib/billing-and-cashier/totals.ts");
+ assert.equal(totalsOf({currencies:[{currency:"XAF",byHour:[{hour:9,amountMinor:500,depositsMinor:300}]}]})[0].byHour[0].amountMinor,800);
+});
+test("supplier bills nobody has approved are counted on Approvals and open as drafts",()=>{
+ assert.match(cx("Approvals.tsx"),/"Supplier bills to approve"/);assert.match(cx("Approvals.tsx"),/tab=expenses&view=draft/);
+ assert.match(cx("Books.tsx"),/^import .*\buseStartView\b.* from "\.\/data";/m);
+ assert.match(cx("Books.tsx"),/startChip=\{startView==="draft"\?"Draft":undefined\}/);
+});
+test("with several drawers waiting, the one to count can be chosen, and what was handed over stands first",()=>{
+ const m=cx("MyShift.tsx");
+ assert.match(m,/offered\.length>1&&<Card title=\{w\("Choose the shift to count"\)\}/);assert.match(m,/s\.canClose===true\)\.sort\(/);
+ assert.match(cx("words.ts"),/"Choose the shift to count":"Choisissez/);assert.match(cx("words.ts"),/"Handed over":"/);
+});
+test("Billing setup lets the ledger account be chosen, not typed from memory",()=>{
+ const s=cx("Setup.tsx");assert.match(s,/options:isAccount\(f\.name\)\?accounts/);assert.match(s,/label\.toLowerCase\(\),accounts\)/);
+});
+test("Billing setup says which posting roles have no account yet",()=>{
+ assert.match(cx("Setup.tsx"),/rolesLeft\.length>0&&<Note tone="warn">/);assert.match(cx("words.ts"),/"No account chosen yet, so the steps that need it are refused:":"Aucun/);
+});

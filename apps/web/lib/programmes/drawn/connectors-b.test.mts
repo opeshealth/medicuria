@@ -54,3 +54,11 @@ test("the five remaining pages: owner views fail closed, thresholds and words co
  const v = CONNECTORS.vaccine.read.row({ id: "v", status: "RECORDED", patientRef: "p", productCode: "RTS-S", quantity: "1", unit: "dose", deliveredAt: "2026-12-01T08:00:00Z" });
  assert.deepEqual([v.v.f1, v.v.f3, v.st], ["RTS-S 1 dose", "2026-12-01", "NEW"], "recorded, not yet signed");
 });
+
+test("an outcome keeps the whole number of its case and its patient, so the page can show the person", () => {
+ const caseId = "0f0e0d0c-1111-4222-8333-444455556666", patientRef = "aaaaaaaa-1111-4222-8333-444455556666";
+ for (const id of ["outcome", "outcomes"]) {
+  const o = CONNECTORS[id].read!.row({ id: "o", caseId, patientRef, outcome: "RECOVERED", status: "PROPOSED" });
+  assert.deepEqual([o.v.f0, o.patientRef, o.ref], [caseId, patientRef, "0f0e0d0c"]);
+ }
+});

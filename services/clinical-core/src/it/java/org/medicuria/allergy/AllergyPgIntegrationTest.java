@@ -419,7 +419,8 @@ final class AllergyPgIntegrationTest {
    var unmapped=s.feed(a,q,fx.now);assertEquals("READY",unmapped.get("feedStatus"));assertEquals("UNMAPPED_ENTRY",unmapped.get("reason"));
    var sent=m(unmapped.get("feed"));assertEquals("WITHDRAWN",sent.get("state"));assertEquals(List.of(),sent.get("allergenCodes"));assertEquals(2L,sent.get("sourceVersion"));
    assertEquals(1,count("SELECT count(*) FROM m07_nutrition_feed_events WHERE patient_id=? AND list_version=2 AND projection=?::jsonb",q,SafetyJson.render(unmapped)));
-   assertFalse(SafetyJson.render(unmapped).contains("Synthetic"),"no substance text in the projection");
+   // The kitchen reads what cannot be translated in the words of the record; a person there confirms the diet against them (M26 V015).
+   assertEquals(List.of(unmappable.substanceText()!=null?unmappable.substanceText():unmappable.substanceDisplay()),sent.get("allergyWords"));
   }
   // a code map approved later reaches nutrition with the next confirmed reconciliation, under a new version and event id
   UUID w=fx.patient();var blocked=s.record(a,UUID.randomUUID(),w,e("S9"),fx.now);var before=m(s.feed(a,w,fx.now).get("feed"));

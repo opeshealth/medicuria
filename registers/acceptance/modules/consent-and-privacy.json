@@ -557,6 +557,7 @@
     "Engineering only, 23 December 2026: a right the service does not know, or one named twice, is ignored and logged instead of refusing the whole person; nothing known at all is still refused. No requirement status changed; Java tests not run, not deployed. Test: tests/rights_ceiling.test.mjs (run).",
     "Engineering only, 23 December 2026 (hospital clock): days, months and typed times are read on the hospital's clock, not on UTC or the computer's. No requirement status changed; node tests only, no PostgreSQL or browser run, not deployed. Test: hospital_clock_screens.test.mjs, print_lists_stores.test.mjs.",
     "Engineering only, 24 December 2026 (code comments): file headers and method comments were added or corrected; no code of this module changed. No requirement status changed.",
-    "Engineering only, 24 December 2026: The registers open the working forms instead of drawn forms no service receives, and read every page of 100. Java tests, browser and hospital checks are still to run. No requirement status changed."
+    "Engineering only, 24 December 2026: The registers open the working forms instead of drawn forms no service receives, and read every page of 100. Java tests, browser and hospital checks are still to run. No requirement status changed.",
+    "Engineering only, 25 December 2026 (round 3): a disclosure reads the active consents of its own patient; the list of privacy cases names the patient and the day to answer by. Test: walk_records_documents. No requirement status changed; not compiled here, not run on PostgreSQL, not seen in a browser; not a clinical, legal or production approval."
   ]
 }

@@ -335,7 +335,7 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
  },[screen,ward,beds,bed]);
 
  // Care plans and checks are nursing records: a job that may not read them, such as the IT administrator, is not shown empty cards.
- const mayNurse=useMayRead("nursingRecord");
+ const mayNurse=useMayRead("nursingRecord"),mayAskStay=useMayRead("stayWrite");
  const who=usePatientIdentities(beds.flatMap(b=>b.patientId?[b.patientId]:b.reservation?[b.reservation.patientId]:[]));
  const bedAllergy=usePatientAllergyStatus(bed?.patientId,lang);
  const occupantOf=(b:Bed)=>b.patientId?patientLabel(who[b.patientId],lang):"—";
@@ -750,7 +750,9 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
    {bedsideLink("M09-S01",b.patientId,b.encounterId,<><Pill aria-hidden="true"/>{t.mar}</>)}
    <CareChartLink patient={b.patientId} encounter={b.encounterId} lang={lang} className="button-secondary b"/>
    {bedsideLink("M04-S06",b.patientId,b.encounterId,<><LogOut aria-hidden="true"/>{t.discharge}</>)}
-  </div>:"—";
+  </div>:bedKind(b)==="free"&&metaOf(b).evs!=="CLEAN"?<div className="cx-row"><button type="button" className="button-secondary b" aria-label={t.markClean+" · "+b.bed} onClick={()=>void setMeta(b,{evs:"CLEAN"})}><Check aria-hidden="true"/>{t.markClean}</button></div>:"—";
+  /** An empty bed that still waits for cleaning never reads as simply free. */
+  const cleaningWords=(b:Bed)=>{const m=metaOf(b).evs;return bedKind(b)!=="free"||m==="CLEAN"?"":" · "+(m==="DIRTY"?(lang==="fr"?"À nettoyer":"To clean"):(lang==="fr"?"Nettoyage en cours":"Cleaning in progress"));};
   const drawnBoard=<>
    <Head variant="stock" icon={BedDouble} title={wardDrawnTitle} sub={screen==="M04-S04"?t.inpatientsSub:undefined} actions={<>
     {screen==="M04-S04"&&state==="ready"&&<>
@@ -758,7 +760,8 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
      <button type="button" className="button-secondary b" data-open-release-bed="" aria-haspopup="dialog" onClick={()=>openBedForm("release")}><LogOut aria-hidden="true"/><span>{t.releaseBed}</span></button>
      {/* Drawn "Add a bed": goes to the bed form of the ward administration below, for those who may use it. */}
      {mayAddBed&&<button type="button" className="button-secondary b" onClick={()=>{const code=document.getElementById("wa-code");code?.scrollIntoView({block:"center"});code?.focus();}}><Plus aria-hidden="true"/><span>{lang==="fr"?"Ajouter un lit":"Add a bed"}</span></button>}</>}
-    <WardFormButton k="admission" l={lang==="fr"?"fr":"en"}/>
+    {/* Asking for an admission is the doctor's or nurse's step; the ward manager gives the bed. */}
+    {mayAskStay&&<WardFormButton k="admission" l={lang==="fr"?"fr":"en"}/>}
     <OutsideShell><label className="fsel" htmlFor="bb-lang">{t.language}<select id="bb-lang" value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></>}/>
    <p className="fnote" role="note">{t.warning}</p>
    <OutsideShell><nav className="cx-row" data-workspace-peer-navigation aria-label={lang==="fr"?"Gestion des lits":"Bed management"}>{screens.map(s2=><Link key={s2.id} className="button-secondary b" data-screen-id={s2.id} href={screenPath(s2.id)} aria-current={s2.id===screen?"page":undefined}>{s2.id==="M04-S04"?<BedDouble aria-hidden="true"/>:<ArrowRightLeft aria-hidden="true"/>}<span>{s2[lang]}</span></Link>)}</nav></OutsideShell>
@@ -826,7 +829,7 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
       </Card>)}
      </>:<Card id="bb-beds" title={t.beds} flush><Table caption={t.beds} cols={[t.bed,lang==="fr"?"Secteur":"Bay / Room",t.state,t.occupant,t.since,t.openFor]} rows={visibleBeds.map(b=>({key:b.bedId,selected:bed?.bedId===b.bedId||undefined,cells:[
       <button key="b" className="button-secondary b" type="button" aria-pressed={bed?.bedId===b.bedId} onClick={()=>selectBed(b)}><BedSingle aria-hidden="true"/><span>{b.bed}</span></button>,
-      b.room||"—",bedKind(b)==="reserved"?<span key="s" className={bb.bedStateLabel} data-kind="reserved">{stateOf(b)}</span>:stateOf(b),<b key="o">{heldText(b)||occupantOf(b)}</b>,b.assignedAt?showTime(b.assignedAt):"—",bedLinks(b)]}))}/></Card>}
+      b.room||"—",bedKind(b)==="reserved"?<span key="s" className={bb.bedStateLabel} data-kind="reserved">{stateOf(b)}</span>:stateOf(b)+cleaningWords(b),<b key="o">{heldText(b)||occupantOf(b)}</b>,b.assignedAt?showTime(b.assignedAt):"—",bedLinks(b)]}))}/></Card>}
     </>}
    </>}
   </>;

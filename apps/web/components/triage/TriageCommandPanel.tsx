@@ -80,7 +80,7 @@ const dict={
 const TRIAGE_WORDS:Record<string,[string,string]>={
  ARRIVED:["Arrived","Arrivé"],WAITING:["Waiting","En attente"],CALLED:["Called","Appelé"],ASSESSING:["Being assessed","Évaluation en cours"],ASSESSED:["Assessed","Évalué"],
  PRIORITIZED:["Priority recorded","Priorité enregistrée"],ASSIGNED:["Assigned to clinician","Affecté à un clinicien"],HANDED_OVER:["Handed over","Transmis"],CLOSED:["Closed","Clôturé"],
- ASSESSMENT_BEGIN:["Assessment started","Évaluation commencée"],OBSERVATION_RECORD:["Observation recorded","Observation enregistrée"],OBSERVATION_CORRECTION:["Observation corrected","Observation corrigée"],
+ ASSESSMENT_BEGIN:["Assessment started","Évaluation commencée"],OBSERVATION_RECORD:["Observation recorded","Observation enregistrée"],OBSERVATION_SET:["Vital signs recorded","Constantes enregistrées"],OBSERVATION_CORRECTION:["Observation corrected","Observation corrigée"],
  ASSESSMENT_NARRATIVE:["Symptoms recorded","Symptômes enregistrés"],MEASUREMENT_DECLINED:["Measurement declined","Mesure refusée"],ASSESSMENT_ATTEST:["Assessment signed","Évaluation signée"],ASSESSMENT_ADDENDUM:["Assessment addendum","Addendum à l'évaluation"],
  CLINICIAN_PRIORITY_SET:["Priority recorded","Priorité enregistrée"],CLINICIAN_PRIORITY_REVISED:["Priority revised","Priorité révisée"],
  REASSESSMENT_REQUESTED:["Reassessment requested","Réévaluation demandée"],REASSESSMENT_STARTED:["Reassessment started","Réévaluation commencée"],REASSESSMENT_DOCUMENTED:["Reassessment findings recorded","Constats de réévaluation enregistrés"],REASSESSMENT_COMPLETED:["Reassessment completed","Réévaluation terminée"],

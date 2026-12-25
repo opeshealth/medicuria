@@ -480,7 +480,7 @@ public class PayrollService {
    String f=" FROM medicuria_hr.payroll_runs r JOIN medicuria_hr.pay_periods p ON p.id=r.period_id";
    long total=db.jdbc.queryForObject("SELECT count(*)"+f+w,Long.class,base);
    Object[] args=Arrays.copyOf(base,base.length+2);args[base.length]=size;args[base.length+1]=(long)page*size;
-   return db.pageOf(db.rows("SELECT r.id,r.period_id,p.period_start,p.period_end,p.employer_code,p.country_code,r.run_no,r.status,r.currency,r.staff_count,r.total_gross,r.total_net,r.total_employer_charges,r.batch_hash,r.prepared_by,r.approved_by,(r.held_staff_id IS NOT NULL AND r.held_approved_by IS NULL) AS held_pay_waiting,r.version"+f+w+
+   return db.pageOf(db.rows("SELECT r.id,r.period_id,p.period_start,p.period_end,p.employer_code,p.country_code,r.run_no,r.status,r.currency,r.staff_count,r.total_gross,r.total_net,r.total_employer_charges,r.batch_hash,r.prepared_by,r.submitted_by,r.checked_by,r.approval_steps,r.approved_by,(r.held_staff_id IS NOT NULL AND r.held_approved_by IS NULL) AS held_pay_waiting,r.version"+f+w+
     " ORDER BY p.period_start DESC,r.run_no DESC LIMIT ? OFFSET ?",args),page,size,total);
   });
  }
@@ -499,6 +499,7 @@ public class PayrollService {
    r.put("preparedByMe",a.id().equals(r.get("preparedBy"))||a.id().equals(r.get("submittedBy")));
    // Approving a run that pays the reader leaves their own line out; a line already held out needs another person than its subject.
    r.put("paysMe",!db.rows("SELECT 1 FROM medicuria_hr.payroll_lines WHERE run_id=? AND medicuria_hr.leaving_is_own(staff_id) LIMIT 1",id).isEmpty());
+   r.put("checkedByMe",a.id().equals(r.get("checkedBy"))); // the one who checked cannot approve or send back: the page says so before the press
    r.put("ownPayUnknown",ownPayUnknown(db,a,id));
    r.put("heldPayWaiting",heldOut(r));
    r.put("heldPayIsMine",heldOut(r)&&ownPay(r.get("heldStaffId")));

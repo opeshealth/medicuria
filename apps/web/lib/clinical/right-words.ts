@@ -13,5 +13,5 @@ export const CAP_WORDS:Record<string,{en:string;fr:string}>={
  "allergy:record":{en:"Record allergies",fr:"Enregistrer des allergies"},"note.write":{en:"Write clinical notes",fr:"Rédiger des notes cliniques"},
  "triage:assess":{en:"Triage patients",fr:"Trier les patients"},"lab:specimen":{en:"Take samples",fr:"Faire des prélèvements"},
  "lab:result_enter":{en:"Enter laboratory results",fr:"Saisir des résultats de laboratoire"},"lab:verify":{en:"Verify laboratory results",fr:"Valider des résultats de laboratoire"},
- "patient:search":{en:"Find patients",fr:"Rechercher des patients"},"patient:read":{en:"Read patient details",fr:"Lire les informations des patients"},
+ "patient:search":{en:"Find patients",fr:"Rechercher des patients"},"patient:names":{en:"Read patient names and numbers",fr:"Lire les noms et numéros des patients"},"patient:read":{en:"Read patient details",fr:"Lire les informations des patients"},
 };

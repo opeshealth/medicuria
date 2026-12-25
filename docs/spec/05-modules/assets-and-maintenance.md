@@ -15,7 +15,7 @@ Registers equipment and buildings, plans preventive maintenance, records repairs
 
 ## How the work goes
 
-- Equipment is registered, checked and put into service.
+- Equipment is registered, checked and put into service. The technician who records the first tests confirms them by their reference; the records office can do it instead (`commissioning_proof_by_records_office`, off).
 - A department reports a fault. A work order is made, done and closed.
 - The technician confirms the inspection that ends a repair. The records office can do it instead (`repair_proof_by_records_office`, off).
 - Unsafe equipment cannot be used until it is returned to service.
@@ -38,7 +38,7 @@ Other pages in the menus: Equipment register, Commissioning, Work orders, Mainte
 
 ## Settings
 
-8 settings, from the settings register.
+9 settings, from the settings register.
 
 | Setting | Meaning | Default | Changed |
 |---|---|---|---|
@@ -48,6 +48,7 @@ Other pages in the menus: Equipment register, Commissioning, Work orders, Mainte
 | `m23.maintenancePolicy` | Preventive maintenance intervals | `Safe default per safety class` | on a page |
 | `planner_horizon_days` | Days ahead that maintenance is planned | `30` | on a page |
 | `planner_stale_minutes` | Minutes without a planner run before it is shown as stale | `120` | on a page |
+| `commissioning_proof_by_records_office` | The records office confirms the inspection before new equipment is put into service (1 = yes, 0 = no: the technician who records the tests does) | `0` | on a page |
 | `repair_proof_by_records_office` | The records office confirms the inspection before a repair is finished, verified or the equipment returns to service (1 = yes, 0 = no: the person who does the step does) | `0` | on a page |
 | `service_document_kinds` | Service document types | `[{"code": "SUPPLIER_REPORT", "en": "Supplier report", "fr...` | on a page |
 

@@ -30,7 +30,7 @@ import {setPatientHandoff} from "../encounters/patient-handoff";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {takeActivePatient} from "../../lib/patient-context/active-patient";
 import {PatientContextBar} from "../encounters/PatientContext";
-import {useStaffNames} from "../notes/use-staff-names";
+import {colleague,useStaffNames} from "../notes/use-staff-names";
 import {api} from "../../lib/scheduling/client";
 import {imaging,uuid,reason} from "../../lib/imaging/client";
 import {uuidV4} from "../../lib/uuid";
@@ -49,6 +49,8 @@ import {PAYMENT_REFUSALS,paymentKind} from "../../lib/payment-state";
 import {ThIcon} from "../dashboards/doctor/DrawnPage";
 import {ImagingShell} from "../imaging-drawn/ImagingShell";
 import {modalityWord} from "../imaging-drawn/imaging-drawn-text";
+import {BookSlot} from "../imaging-drawn/BookSlot";
+import {useMayRead} from "../../lib/app-shell/viewer-access";
 import {AttachImages,DrawnActions,DrawnCheck,DrawnField,DrawnSection,EchoMeasurements,echoGroup,StudyRecordParts,type StoredMeasurement} from "../imaging-drawn/ReportKit";
 import {NcField,NO_STORE_WHY,OrderExtras} from "../imaging-drawn/DrawnExtras";
 import {fullAddress,linkAddress} from "../../lib/patient-context/plain-address.ts";
@@ -64,7 +66,7 @@ const I={size:20,"aria-hidden":true};
  * Every list loads when its screen opens and refreshes itself; a row opened on one screen is carried to the next step with its patient. */
 export type Screen="M12-S01"|"M12-S02"|"M12-S03"|"M12-S04"|"M12-S05"|"M12-S06"|"M12-S07";
 type Locale="en"|"fr";
-type Row={requestId:string;accessionNumber:string;patientId:string;encounterId?:string;procedureCode:string;procedureDisplay:string;modalityCode:string;priority:string;screeningState:string;lifecycleState:string;version:number;cancelledAt:string|null;indication?:string;contrastRequired?:boolean;worklistStudyUid?:string;/** The latest report version was written by the person signed in. */reportByMe?:boolean;/** Safety questions at arrival: null when they were not asked. */arrivalScreening?:string|null;/** Not paid yet and not checked in (V1249). */paymentHolds?:boolean;paymentState?:string;arrivedAt?:string|null;screeningConfirmReason?:string|null};
+type Row={requestId:string;procedureSystem?:string;accessionNumber:string;patientId:string;encounterId?:string;procedureCode:string;procedureDisplay:string;modalityCode:string;priority:string;screeningState:string;lifecycleState:string;version:number;cancelledAt:string|null;indication?:string;contrastRequired?:boolean;worklistStudyUid?:string;/** The latest report version was written by the person signed in. */reportByMe?:boolean;/** Safety questions at arrival: null when they were not asked. */arrivalScreening?:string|null;/** Not paid yet and not checked in (V1249). */paymentHolds?:boolean;paymentState?:string;arrivedAt?:string|null;screeningConfirmReason?:string|null};
 type Acquisition={studyInstanceUid:string;outcome:string;numberOfSeries:number;numberOfInstances:number;contrastGiven?:boolean|null;contrastAgent?:string|null;contrastVolumeMl?:string|null;ctdiVolMgy?:string|null;dlpMgyCm?:string|null;dapGyCm2?:string|null;fluoroSeconds?:number|null};
 type Report={versionId:string;versionNo:number;kind:string;status:string;findings:string;impression:string;comparison:string;criticalFinding:boolean;authorId:string;rowVersion:number;verifiedBy:string|null;amendmentReasonCode:string|null;amendsVersionId?:string|null;criticalDefinitionId?:string|null;returnReasonCode?:string|null};
 type Detail=Row&{/** The safety questions asked at arrival and their reviews, oldest first. */arrivalScreenings?:ArrivalScreening[];screeningAnswers?:Record<string,unknown>;bookings:{bookingId:string;appointmentRef:string;resourceRef:string;startsAt:string;status:string}[];acquisition:Acquisition|null;reports:Report[];events:{seq:number;eventType:string;occurredAt:string;authorizationRef:string}[]};
@@ -240,6 +242,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
  const [protocols,setProtocols]=useState<ConfigRow[]|null>(null),[definitions,setDefinitions]=useState<ConfigRow[]|null>(null),[templates,setTemplates]=useState<ConfigRow[]|null>(null);
  const [failures,setFailures]=useState<Record<string,ReadFailure|null>>({});
  const [loadedDetail,setDetail]=useState<Detail|null>(null),[viewer,setViewer]=useState<ViewerAnswer|null>(null);
+ const mayBook=useMayRead("imagingBook");
  const [slots,setSlots]=useState<Slot[]|null>(null),[slotsFailure,setSlotsFailure]=useState<ReadFailure|null>(null);
  const [machines,setMachines]=useState<MachineChoice[]|null>(null);
  const [target,setTarget]=useState<{id:string;mode:"book"|"acquire"}|null>(null),[tried,setTried]=useState("");
@@ -337,7 +340,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
  useEffect(()=>{const id=focusAlert.current.toLowerCase();if(!alerts||!uuid.test(id))return;focusAlert.current="";if(alerts.some(a=>a.alertId===id&&a.canAcknowledge)){setAckFor(id);setReadBack(false);setAckNote("");}},[alerts]);
  const identities=usePatientIdentities([...new Set([...(rows??[]),...(queue??[]),...(results??[]),...(alerts??[]),...(detail?[detail]:[])].map(r=>r.patientId??"").concat(f.patient).filter(id=>uuid.test(id)))]);
  const who=(id:string|undefined)=>patientLabel(id?identities[id]:undefined,lang);
- const staff=(id:string|null)=>id?staffList.people.find(p=>p.practitionerId.toLowerCase()===id.toLowerCase())?.displayName??t.staffUnknown:"—";
+ const staff=(id:string|null)=>id?colleague(staffList,id)?.displayName??t.staffUnknown:"—";
  const studyName=(r:{procedureDisplay?:string;accessionNumber:string})=>r.procedureDisplay?r.procedureDisplay+" ("+r.accessionNumber+")":r.accessionNumber;
  const named=(r:{patientId?:string;procedureDisplay?:string;accessionNumber:string})=>({patient:who(r.patientId),study:studyName(r)});
  /** The command id of an action is kept until the service gives a definite answer, so a retry after an outage cannot act twice. */
@@ -688,6 +691,9 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
      {slotsFailure&&<StateMessage kind={isOutage(slotsFailure)?"unavailable":"error"} message={t.slotsFailed} action={<button type="button" className={secondary} onClick={()=>void loadSlots(f.day,chosen.patientId.toLowerCase())}><RefreshCw {...I}/>{t.tryAgain}</button>}/>}
     </FormSection>
     <FormActions primary={t.book} icon={<CalendarPlus {...I}/>} busy={busy} disabled={!screeningDone(chosen)} secondary={<button type="button" className={secondary} onClick={resetTarget}><X {...I}/>{t.close}</button>}/>
+    {/* No appointment yet: a person who may book takes a free time here; it is booked and put on the examination with one press. */}
+    {mayBook&&slots&&!slots.length&&<BookSlot lang={lang} patientId={chosen.patientId.toLowerCase()} modality={chosen.modalityCode} system={chosen.procedureSystem} code={chosen.procedureCode} disabled={busy||!screeningDone(chosen)}
+     onBooked={async id=>{await run("requests/"+chosen.requestId+"/book",{appointmentRef:id,expectedVersion:chosen.version},resetTarget);}}/>}
     <FormSection legend={t.cancel}>
      {reasonField("im-rsn",t.reasonText,"cancel",false)}
      <div className={"row "+styles.actions}><button type="button" className="button button-danger" onClick={()=>void cancel(chosen)}><Undo2 {...I}/>{t.cancel}</button></div>

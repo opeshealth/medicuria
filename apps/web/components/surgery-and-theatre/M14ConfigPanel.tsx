@@ -1,12 +1,12 @@
 "use client";
 import {Archive,Check,Eye,Flame,RefreshCw,Send,Settings,ShieldCheck,Stethoscope,Clock,X,Plus,Undo2} from "lucide-react";
 import {useCallback,useEffect,useRef,useState} from "react";
-import {createPortal} from "react-dom";
 import {StateMessage,useConfirmDialog} from "../dashboards/kit";
 import {Pill} from "../drawn-work/DrawnWork";
 import {NotConnected} from "../drawn-work/DrawnKit";
 import {w13} from "../drawn-work/words13";
-import {useStaffNames} from "../notes/use-staff-names";
+import {colleague,useStaffNames} from "../notes/use-staff-names";
+import {useCurrentStaff} from "../app-shell/CurrentStaff";
 import {useMayRead} from "../../lib/app-shell/viewer-access";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {LoadFence,CONFIG_CODE,CONFIG_PHASES,configKindLabel,errorText,intentKeys,missingConfig,type Locale,type ScreenId} from "../../lib/surgery-and-theatre/theatre-workflow";
@@ -84,7 +84,7 @@ export function M14ConfigPanel({lang,onChanged}:{lang:Locale;onChanged?:()=>void
    catch(e){if(!read.current())return;setState(e instanceof CallError&&(e.status===401||e.status===403)?"denied":"unavailable");}
   },[]);
   useEffect(()=>{void load();const fence=reads.current;return()=>fence.cancel();},[load]);
-  const name=(id:unknown)=>typeof id==="string"&&id?staff.people.find(p=>p.practitionerId.toLowerCase()===id.toLowerCase())?.displayName??t.nameMissing:"—";
+  const name=(id:unknown)=>typeof id==="string"&&id?colleague(staff,id)?.displayName??t.nameMissing:"—";
   const run=async(path:string,body:Record<string,unknown>,after?:()=>void)=>{
    if(busy)return;setBusy(true);setNotice(null);
    const intent=intents.current.key(path,body);
@@ -104,7 +104,9 @@ export function M14ConfigPanel({lang,onChanged}:{lang:Locale;onChanged?:()=>void
   const kinds=sec.kinds;
   // A type chosen in another section is not kept; a section with one type has it chosen.
   const kind=kinds.includes(form.kind)?form.kind:kinds.length===1?kinds[0]:"";
-  const standard=standardToPropose(entries),waiting=entries.filter(e=>e.status==="DRAFT");
+  const standard=standardToPropose(entries),me=useCurrentStaff()?.toLowerCase();
+  // Nobody approves an own entry (the service refuses it), so the button is not offered for it.
+  const mine=(e:Entry)=>!!me&&String(e.createdBy).toLowerCase()===me,waiting=entries.filter(e=>e.status==="DRAFT"&&!mine(e));
   const codeBad=!CONFIG_CODE.test(form.code),labelBad=!form.labelEn.trim()||!form.labelFr.trim()||form.labelEn.length>200||form.labelFr.length>200;
   const phaseBad=kind==="CHECKLIST_ITEM"&&!form.phase;
   const usualBad=kind==="PROCEDURE"&&form.usual!==""&&!(/^\d{1,4}$/.test(form.usual)&&Number(form.usual)>=1&&Number(form.usual)<=1440);
@@ -146,7 +148,7 @@ export function M14ConfigPanel({lang,onChanged}:{lang:Locale;onChanged?:()=>void
         <tbody>{rows.map(e=><tr key={e.kind+e.code}><td data-l={t.labelEn}><div>{label(e)}</div></td><td data-l={t.code}><div>{e.code}</div></td>{kind==="CHECKLIST_ITEM"&&<td data-l={t.phase}><div>{stateLabel(e.phase,lang)}</div></td>}{kind==="PROCEDURE"&&<td data-l={w("Usual minutes")}><div>{e.usualMinutes??"—"}</div></td>}
          <td data-l={t.status}><div><Pill tone={e.status==="ACTIVE"?"done":e.status==="DRAFT"?"waiting":"idle"}>{stateLabel(e.status==="DRAFT"?"PROPOSED":e.status,lang)}</Pill></div></td>
          <td data-l={t.proposedBy}><div>{name(e.createdBy)}</div></td><td data-l={t.approvedBy}><div>{name(e.approvedBy)}</div></td>
-         <td data-action=""><div>{mayDecide&&e.status==="DRAFT"&&<button type="button" className="button-secondary b" disabled={busy} onClick={()=>void decide(e,true)}><Check aria-hidden="true"/><span>{t.approve}</span></button>}
+         <td data-action=""><div>{mayDecide&&e.status==="DRAFT"&&!mine(e)&&<button type="button" className="button-secondary b" disabled={busy} onClick={()=>void decide(e,true)}><Check aria-hidden="true"/><span>{t.approve}</span></button>}
           {mayDecide&&e.status==="ACTIVE"&&<button type="button" className="button-secondary b" disabled={busy} onClick={()=>void ask({title:t.retireTitle,message:label(e)+". "+t.retireBody,confirmLabel:t.confirm,cancelLabel:t.cancel,tone:"danger"}).then(ok=>{if(ok)void decide(e,false);})}><Archive aria-hidden="true"/><span>{t.retire}</span></button>}</div></td></tr>)}</tbody></table></div>}
       </div>;})}
      </section>
@@ -168,8 +170,7 @@ export function M14ConfigPanel({lang,onChanged}:{lang:Locale;onChanged?:()=>void
      </form>}
     </div>
    </div>
-   {/* On the page itself: inside the drawn sheet its reset moved the question to the corner and wrote navy on navy. */}
-   {typeof document==="undefined"?null:createPortal(dialog,document.body)}
+   {dialog}
   </>;
 }
 

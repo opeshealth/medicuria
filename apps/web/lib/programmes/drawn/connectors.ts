@@ -79,9 +79,9 @@ export const CONNECTORS:Record<string,Conn>={
  delivery:{read:{path:"mal/interventions?kind=CAMPAIGN",list:items(),row:r=>base(r,"",stateOf(r.status),[str(r.campaignRound),str(r.productCode),num(r.quantity),""],r.deliveredAt)}},
  pregnancy:{read:{path:"mal/interventions?kind=ANTENATAL",list:items(),row:r=>base(r,"",stateOf(r.status),[str(r.patientRef),"","",str(r.productCode)],r.deliveredAt)}},
  dash:{read:{path:"uhc/overview",list:items("applications"),row:r=>base({...r,id:str(r.kind)+"-"+str(r.status)},"",stateOf(r.status),[str(r.kind)+" ("+str(r.status)+")",num(r.n),""])}},
- enrol:{read:app("ENROLMENT",r=>[str(r.patientRef),str(r.schemeRef),str(r.subject)])},
+ enrol:{read:app("ENROLMENT",r=>[str(r.patientRef),wordsOfCode(r.schemeRef),str(r.subject)])},
  support:{read:app("SUBSIDY",r=>[str(r.patientRef),"Subsidy|Subvention",money(r.amountMinor,r.currency),str(r.subject)])},
- renew:{read:app("CONTRIBUTION",r=>[str(r.patientRef),str(r.schemeRef),money(r.amountMinor,r.currency),""])},
+ renew:{read:app("CONTRIBUTION",r=>[str(r.patientRef),wordsOfCode(r.schemeRef),money(r.amountMinor,r.currency),""])},
  /** Grievance (UHC): the drawn Investigate and Answer are the service's independent review and its decision (Coverage.review/decide); both take the written reason the drawing asks for. */
  complaint:{read:{path:"uhc/applications?kind=GRIEVANCE",list:items(),row:(r:Raw)=>base(r,"",stateOf(r.status,GRIEVANCE_STATE),[str(r.patientRef),str(r.subject),""],r.createdAt)},
   steps:{
@@ -267,11 +267,14 @@ addSteps("maps",{a0:{when:i=>str(i.raw.status)==="ACTIVE",path:i=>"mappings/"+i.
 addSteps("claims2",{a0:{via:"insurance",when:i=>str(i.raw.status)==="DRAFT",path:i=>"claim-validate/"+i.id,body:(_v,i)=>({expectedVersion:typeof i.raw.version==="number"?i.raw.version:i.version})}});
 // Create forms on existing programme commands: enrolment and contribution requests (uhc/applications), cost centres (fin/cost-centres).
 const lines=(t:string|undefined)=>(t??"").split(/[\n,;]+/).map(x=>x.trim()).filter(Boolean);
+/** A scheme and its evidence are kept as codes (Domain.CODE: no space, no accent). Staff write words: they are joined when sent, and shown apart again. */
+export const codeOfWords=(t:string)=>t.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/œ/g,"oe").replace(/Œ/g,"OE").replace(/[^A-Za-z0-9_.:/-]+/g,"_").replace(/^[^A-Za-z0-9]+|_+$/g,"").slice(0,120);
+const wordsOfCode=(x:unknown)=>str(x).replace(/_/g," ");
 const minor=(t:string|undefined)=>{const n=Number(t);return Number.isFinite(n)&&n>0?Math.round(n):null;};
 const withCreate=(screen:string,cr:Create)=>{const c=CONNECTORS[screen];if(c)CONNECTORS[screen]={...c,create:cr};};
-withCreate("enrol",{path:"uhc/applications",body:v=>v.f0&&v.f1&&v.f2?{kind:"ENROLMENT",patientRef:v.f0.trim(),schemeRef:v.f1.trim(),subject:"Enrolment request / Demande d'inscription",
- evidenceRefs:lines(v.f2),reason:"Enrolment request recorded on the programme page"}:null});
-withCreate("renew",{path:"uhc/applications",body:v=>{const amt=minor(v.f2),cur=currencyCodeNow();return v.f0&&v.f1&&v.f3&&amt&&cur?{kind:"CONTRIBUTION",patientRef:v.f0.trim(),schemeRef:v.f1.trim(),
+withCreate("enrol",{path:"uhc/applications",body:v=>v.f0&&v.f1&&v.f2?{kind:"ENROLMENT",patientRef:v.f0.trim(),schemeRef:codeOfWords(v.f1),subject:"Enrolment request / Demande d'inscription",
+ evidenceRefs:lines(v.f2).map(codeOfWords).filter(Boolean),reason:"Enrolment request recorded on the programme page"}:null});
+withCreate("renew",{path:"uhc/applications",body:v=>{const amt=minor(v.f2),cur=currencyCodeNow();return v.f0&&v.f1&&v.f3&&amt&&cur?{kind:"CONTRIBUTION",patientRef:v.f0.trim(),schemeRef:codeOfWords(v.f1),
  subject:"Contribution until "+v.f3,amountMinor:amt,currency:cur,reason:"Contribution renewal recorded on the programme page"}:null;}});
 withCreate("costs",{path:"fin/cost-centres",body:v=>v.f0?{code:v.f0.trim().toUpperCase().replace(/[^A-Z0-9_.-]+/g,"_").slice(0,80),labelEn:v.f0.trim(),labelFr:v.f0.trim(),reason:"Cost centre added on the programme page"}:null});
 

@@ -8,7 +8,7 @@ import {Ban,Check,FileCheck2,FileUp,RefreshCw,RotateCw,Send,ShieldCheck,X} from 
 import {useCallback,useEffect,useId,useRef,useState} from "react";
 import {SPECS,STATES,buildClaim,decideEvidence,digestFile,listEvidence,requestEvidence,revokeEvidence,type EvidenceRow,type FieldSpec,type Lang,type Module} from "../../lib/evidence/client";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
-import {useStaffNames} from "../notes/use-staff-names";
+import {colleague,useStaffNames} from "../notes/use-staff-names";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {EvidenceSettings} from "./EvidenceSettings";
@@ -107,7 +107,7 @@ export function EvidencePanel({module,lang}:{module:Module;lang:Lang}){
  const startReview=(id:string)=>{setReviewing(id);setConfirmed(false);setNotice("");};
  const label=(key:string)=>{const f=spec.fields.find(x=>x.key===key);return f?f[lang]:key;};
  const staffName=(ref:unknown)=>{const id=typeof ref==="string"?ref:"";if(!id)return t.notGiven;
-  return directory.find(id)?.displayName??practitioners.people.find(p=>p.practitionerId.toLowerCase()===id.toLowerCase())?.displayName??t.unknownPerson;};
+  return directory.find(id)?.displayName??colleague(practitioners,id)?.displayName??t.unknownPerson;};
  const subjectLabel=(r:EvidenceRow)=>(module==="M27"?t.decedent:t.patient)+": "+patientLabel(identities[subjectOf(r)],lang);
  /** The server reads the chosen file and returns its fingerprint; nothing is recorded until it has. */
  const chooseFile=async(key:string,file:File|undefined)=>{

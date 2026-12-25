@@ -59,6 +59,8 @@ const D={
   // accounts (PA-06)
   accounts:"Portal accounts",accountsEmpty:"No patient has a portal account yet.",
   accountsNote:"Each step of opening an account is done by a different member of staff: one invites the patient, another confirms the identity check, a third opens the account. A suspended account can be reinstated only by someone other than the person who suspended it.",
+  accountsNoteOne:"One member of staff may check the patient’s identity and open the account. The reference of the identity check is always kept. A suspended account can be reinstated only by another person.",
+  openAction:"Confirm the identity and open the portal",openNote:"Check the patient’s identity document first, then open the portal in one press.",
   waiting:"Waiting",activeTab:"Active",suspendedTab:"Suspended",closedTab:"Closed",opened:"Invited",
   invite:"Invite a patient to the portal",invitePatient:"Patient to invite",inviteAction:"Send the invitation",needPatient:"Choose the patient first.",
   inviteNote:"The patient receives the invitation once the account is checked and opened.",
@@ -108,6 +110,8 @@ const D={
   noStatement:"Pas de texte (demande ouverte par le personnel avec une référence).",
   accounts:"Comptes du portail",accountsEmpty:"Aucun patient n’a encore de compte sur le portail.",
   accountsNote:"Chaque étape de l’ouverture d’un compte est faite par un membre du personnel différent : l’un invite le patient, un autre confirme la vérification d’identité, un troisième ouvre le compte. Un compte suspendu ne peut être rétabli que par une autre personne que celle qui l’a suspendu.",
+  accountsNoteOne:"Un seul membre du personnel peut vérifier l’identité du patient et ouvrir le compte. La référence de la vérification d’identité est toujours conservée. Un compte suspendu ne peut être rétabli que par une autre personne.",
+  openAction:"Confirmer l’identité et ouvrir le portail",openNote:"Vérifiez d’abord la pièce d’identité du patient, puis ouvrez le portail en une seule fois.",
   waiting:"En attente",activeTab:"Actifs",suspendedTab:"Suspendus",closedTab:"Fermés",opened:"Invité le",
   invite:"Inviter un patient sur le portail",invitePatient:"Patient à inviter",inviteAction:"Envoyer l’invitation",needPatient:"Choisissez d’abord le patient.",
   inviteNote:"Le patient reçoit l’invitation une fois le compte vérifié et ouvert.",
@@ -548,7 +552,11 @@ function AccountsDesk(s:Shared){
  const [selected,setSelected]=useState<AccountRow|null>(null);
  const [patient,setPatient]=useState("");const [evidence,setEvidence]=useState("");const [reason,setReason]=useState("");
  const [error,setError]=useState("");const [inviteError,setInviteError]=useState("");const [ask,setAsk]=useState<AccountAsk>(null);
- const inviteIntent=useIntentKey(),stepIntent=useIntentKey();
+ const inviteIntent=useIntentKey(),stepIntent=useIntentKey(),checkIntent=useIntentKey(),openIntent=useIntentKey();
+ const [inviteEvidence,setInviteEvidence]=useState("");
+ // Whether this hospital lets one person open an account. Until that is read, the page keeps to the separate steps.
+ const [onePerson,setOnePerson]=useState(false);
+ useEffect(()=>{let live=true;void call<{onePerson?:boolean}>("GET","accounts/opening-rule").then(r=>{if(live&&r.ok)setOnePerson(r.data?.onePerson===true);});return()=>{live=false;};},[]);
  const who=usePatientIdentities([...list.rows.map(r=>r.subject_ref),patient].filter(Boolean));
  const name=(id:string)=>who[id]?.name?patientLabel(who[id],lang):t.noName;
  // A new selection, or the same account at a new version, starts a new intent.
@@ -566,7 +574,29 @@ function AccountsDesk(s:Shared){
   {key:"open",label:t.action,render:r=><button type="button" className="button-open" aria-haspopup="dialog" aria-label={t.open+": "+name(r.subject_ref)} onClick={()=>setSelected(r)}><Eye aria-hidden="true"/>{t.open}</button>},
  ];
  const after=async(ok:string|null)=>{if(ok){stepIntent.done();setAsk(null);await list.reload(true);}};
+ /** Identity check and opening in one press. Each step keeps its key until the account is open, so pressing again goes on where it stopped. */
+ const checkAndOpen=async(id:string,version:number,reference:string):Promise<string|null>=>{
+  const check={expectedVersion:version,evidenceRef:reference},open={expectedVersion:version+1};
+  if(!await command(s,"accounts/"+id+"/verify",check,checkIntent.key(id+JSON.stringify(check))))return null;
+  const ok=await command(s,"accounts/"+id+"/activate",open,openIntent.key(id+JSON.stringify(open)));
+  if(ok){checkIntent.done();openIntent.done();}
+  return ok;
+ };
+ const inviteAndOpen=async()=>{
+  const reference=inviteEvidence.trim();
+  if(!patient){setInviteError(t.needPatient);return;}
+  if(reference.length<3){setInviteError(t.needRef);return;}
+  if(s.busy)return;
+  setInviteError("");s.setBusy(true);
+  const r=await call<{id?:string}>("POST","accounts",{body:{subjectRef:patient},key:inviteIntent.key(patient)});
+  s.setBusy(false);
+  if(!r.ok||!r.data?.id){s.say(failText(t,r.ok?{code:"invalid_response"}:r,lang),false);return;}
+  const ok=await checkAndOpen(r.data.id,1,reference);
+  if(ok){inviteIntent.done();setPatient("");setInviteEvidence("");}
+  await list.reload(true);
+ };
  const invite=async()=>{
+  if(onePerson){await inviteAndOpen();return;}
   if(!patient){setInviteError(t.needPatient);return;}
   setInviteError("");
   const ok=await command(s,"accounts",{subjectRef:patient},inviteIntent.key(patient));
@@ -577,6 +607,7 @@ function AccountsDesk(s:Shared){
   let body:object={expectedVersion:selected.version};
   if(action==="verify"){
    if(evidence.trim().length<3){setError(t.needRef);return;}
+   if(onePerson){setError("");const ok=await checkAndOpen(selected.id,selected.version,evidence.trim());if(ok)await after(ok);else await list.reload(true);return;}
    body={expectedVersion:selected.version,evidenceRef:evidence.trim()};
   }
   setError("");
@@ -596,7 +627,7 @@ function AccountsDesk(s:Shared){
  };
  const st=selected?.status??"";
  return <>
-  <p className={styles.note} role="note">{t.accountsNote}</p>
+  <p className={styles.note} role="note">{onePerson?t.accountsNoteOne:t.accountsNote}</p>
   <Panel title={t.accounts} action={<Button icon={RefreshCw} onClick={()=>void list.reload()} disabled={s.busy}>{t.refresh}</Button>}>
    <ListState phase={list.phase} t={t} lang={lang} onRetry={()=>void list.reload()}/>
    {list.phase==="ready"&&(list.rows.length===0?<StateMessage kind="empty" message={t.accountsEmpty}/>:<div className={styles.tools}>
@@ -618,7 +649,7 @@ function AccountsDesk(s:Shared){
     <FormError message={error||null}/>
     <Steps of="M18">{st==="INVITED"&&<FormSection legend={t.identity}>
      <Field label={t.evidence} lang={lang} required hint={t.evidenceHint}><input value={evidence} maxLength={160} spellCheck={false} autoComplete="off" onChange={e=>setEvidence(e.target.value)}/></Field>
-     <div className="form-actions"><Button variant="primary" icon={ShieldCheck} busy={s.busy} disabled={s.offline} onClick={()=>void step("verify")}>{t.verify}</Button></div>
+     <div className="form-actions"><Button variant="primary" icon={ShieldCheck} busy={s.busy} disabled={s.offline} onClick={()=>void step("verify")}>{onePerson?t.openAction:t.verify}</Button></div>
     </FormSection>}
     {st==="VERIFIED"&&<div className="form-actions"><Button variant="primary" icon={Play} busy={s.busy} disabled={s.offline} onClick={()=>void step("activate")}>{t.activate}</Button></div>}
     {st==="SUSPENDED"&&<div className="form-actions"><Button variant="primary" icon={Play} busy={s.busy} disabled={s.offline} onClick={()=>request("REINSTATE")}>{t.reinstate}</Button></div>}
@@ -633,10 +664,11 @@ function AccountsDesk(s:Shared){
   </DetailPanel>
   <Steps of="M18"><Panel title={t.invite}>
    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void invite();}}>
-    <p className="text-helper">{t.inviteNote}</p>
+    <p className="text-helper">{onePerson?t.openNote:t.inviteNote}</p>
     <FormError message={inviteError||null}/>
     <PatientPicker id="m18-invite-patient" lang={lang} label={t.invitePatient} value={patient} onChange={setPatient}/>
-    <div className="form-actions"><Button type="submit" variant="primary" icon={UserPlus} busy={s.busy} disabled={s.offline||!patient}>{t.inviteAction}</Button></div>
+    {onePerson&&<Field label={t.evidence} lang={lang} required hint={t.evidenceHint}><input value={inviteEvidence} maxLength={160} spellCheck={false} autoComplete="off" onChange={e=>setInviteEvidence(e.target.value)}/></Field>}
+    <div className="form-actions"><Button type="submit" variant="primary" icon={onePerson?ShieldCheck:UserPlus} busy={s.busy} disabled={s.offline||!patient}>{onePerson?t.openAction:t.inviteAction}</Button></div>
    </form>
   </Panel></Steps>
   <ConfirmDialog open={ask!==null&&Boolean(selected)} lang={lang} tone={ask==="REINSTATE"?"primary":"danger"} busy={s.busy}

@@ -56,7 +56,13 @@ public final class TransportRegisterService {
    ev,a.cell(),a.facility(),subject,"M25_"+action,ver==null?1:ver,"{\"digest\":\""+sha+"\"}");
  }
  private static final String COLS="id::text AS id,screen,status,fields::text AS fields,patient_ref::text AS patient_ref,source_case::text AS source_case,version,"
-  +"created_by::text AS created_by,last_actor::text AS last_actor,created_at::text AS created_at,updated_at::text AS updated_at";
+  +"created_by::text AS created_by,last_actor::text AS last_actor,created_at::text AS created_at,updated_at::text AS updated_at,"
+  // What the crew wrote at "Arrived" and "Hand over patient" lives on those steps: the list shows it instead of an empty arrival. Trips only.
+  +tripStep("a1","to_char(s.occurred_at AT TIME ZONE 'UTC','YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"')")+" AS arrived_at,"+tripStep("a2","s.note")+" AS handover_note";
+ private static String tripStep(String step,String what){
+  return "(SELECT "+what+" FROM "+S+"steps s WHERE transport_register_cases.screen='trips' AND s.cell_id=transport_register_cases.cell_id AND s.facility_id=transport_register_cases.facility_id "
+   +"AND s.case_id=transport_register_cases.id AND s.step='"+step+"' ORDER BY s.version DESC LIMIT 1)";
+ }
  @SuppressWarnings("unchecked")
  private Map<String,Object> shape(Map<String,Object> r){
   Map<String,Object> m=new LinkedHashMap<>(r);m.put("fields",json.readValue((String)r.get("fields"),Map.class));m.put("source","REGISTER");return m;

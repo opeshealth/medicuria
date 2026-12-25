@@ -21,7 +21,7 @@ import {call} from "../../lib/billing-and-cashier/client";
 import {everyPage} from "../../lib/billing-and-cashier/price-list";
 import type {PriceItem} from "../../lib/billing-and-cashier/price-list";
 import {decimalsFromCurrencyList,decimalsFor,type DecimalsMap} from "../../lib/billing-and-cashier/amount";
-import {useStaffNames} from "../notes/use-staff-names";
+import {colleague,useStaffNames} from "../notes/use-staff-names";
 import {NO_ANSWERS,arrivalAnswers,type SafetyAnswers} from "../../lib/imaging/arrival-safety";
 import {cx,imagingCss as css,imagingFormCss as fcss,type Lang} from "../drawn-work/DrawnWork";
 import type {ImagingText} from "./imaging-drawn-text";
@@ -224,7 +224,7 @@ export function ReleaseForm({requestId,expectedVersion,lang,t,onDone}:{requestId
 }
 
 /** One critical-finding communication attempt and the read-back acknowledgement, as the old imaging screens do them. */
-export type CriticalAlertLike={alertId:string;version:number;canAcknowledge?:boolean;dueAt?:string|null;escalatedAt?:string|null;
+export type CriticalAlertLike={alertId:string;recipientId?:string|null;recipientName?:string|null;version:number;canAcknowledge?:boolean;dueAt?:string|null;escalatedAt?:string|null;
  attempts:{attemptId?:string;methodCode:string;outcomeCode:string;attemptedAt?:string;attemptedBy?:string|null}[]};
 const METHOD_W:Record<Lang,Record<string,string>>={en:{PHONE:"Telephone",PAGER:"Pager",IN_PERSON:"In person",SECURE_MESSAGE:"Secure message"},
  fr:{PHONE:"Téléphone",PAGER:"Bip",IN_PERSON:"En personne",SECURE_MESSAGE:"Message sécurisé"}};
@@ -235,7 +235,10 @@ export function CriticalActions({alert,lang,t,onDone}:{alert:CriticalAlertLike;l
  const post=useImagingPost(),staff=useStaffNames();
  const [method,setMethod]=useState("PHONE"),[outcome,setOutcome]=useState(""),[reached,setReached]=useState(""),
   [readBack,setReadBack]=useState(false),[note,setNote]=useState(""),[busy,setBusy]=useState(false),[notice,setNotice]=useState<Notice>(null);
- const staffName=(id:string|null|undefined)=>staff.people.find(p=>p.practitionerId.toLowerCase()===String(id??"").toLowerCase())?.displayName??(id?String(id).slice(0,8):"—");
+ const staffName=(id:string|null|undefined)=>colleague(staff,String(id??""))?.displayName??(id?String(id).slice(0,8):"—");
+ // The doctor who ordered stands first and is chosen already: the call is for them, and it can be recorded even when the staff list cannot be read.
+ const doctor=alert.recipientId??"",doctorName=alert.recipientName||staff.people.find(p=>p.practitionerId.toLowerCase()===doctor.toLowerCase())?.displayName;
+ const others=staff.people.filter(p=>p.practitionerId.toLowerCase()!==doctor.toLowerCase());
  const attempt=async(e:FormEvent)=>{
   e.preventDefault();if(busy)return;
   if(!outcome||(outcome==="REACHED"&&!reached)){setNotice({kind:"err",text:t.invalidForm});return;}
@@ -263,11 +266,11 @@ export function CriticalActions({alert,lang,t,onDone}:{alert:CriticalAlertLike;l
    <div className={fcss.row2}>
     <Field label={t.method}><select className={fcss.input} value={method} onChange={e=>setMethod(e.target.value)}>
      {Object.entries(METHOD_W[lang]).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></Field>
-    <Field label={t.outcome}><select className={fcss.input} value={outcome} onChange={e=>setOutcome(e.target.value)} required>
+    <Field label={t.outcome}><select className={fcss.input} value={outcome} onChange={e=>{setOutcome(e.target.value);if(!reached)setReached(doctor);}} required>
      <option value="">{t.chooseOne}</option>{Object.entries(OUTCOME_W[lang]).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></Field>
    </div>
    {outcome==="REACHED"&&<Field label={t.reachedClinician}><select className={fcss.input} value={reached} onChange={e=>setReached(e.target.value)} required>
-    <option value="">{t.chooseOne}</option>{staff.people.map(p=><option key={p.practitionerId} value={p.practitionerId}>{p.displayName}</option>)}</select></Field>}
+    <option value="">{t.chooseOne}</option>{doctor&&<option value={doctor}>{(doctorName?doctorName+" · ":"")+(lang==="fr"?"Médecin demandeur":"Ordering doctor")}</option>}{others.map(p=><option key={p.practitionerId} value={p.practitionerId}>{p.displayName}</option>)}</select></Field>}
    <button type="submit" className={cx("button-secondary",css.btn)} disabled={busy}><Phone aria-hidden="true"/>{t.recordAttempt}</button>
   </form>
   {alert.canAcknowledge!==false&&<form onSubmit={e=>void ack(e)} className={fcss.form}>

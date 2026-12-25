@@ -193,11 +193,13 @@ function parseLetterSetting(body:unknown):{on:boolean}|null{
  return Array.isArray(list)?{on:(list as {key?:unknown;value?:unknown}[]).some(x=>x?.key==="referral_letter_on_each_row"&&x.value===true)}:null;
 }
 /** Whether this hospital wants a second person to authorise a referral, and the patient's consent proof for it (both off by default); the service decides again on every step. */
-function parseReferralRules(body:unknown):{second:boolean;consent:boolean}|null{
+function parseReferralRules(body:unknown):{second:boolean;consent:boolean;proofs:boolean}|null{
  const list=body&&typeof body==="object"?(body as {settings?:unknown}).settings:null;
  if(!Array.isArray(list))return null;
  const on=(key:string)=>(list as {key?:unknown;value?:unknown}[]).some(x=>x?.key===key&&x.value===true);
- return {second:on("referral_second_person"),consent:on("referral_consent_required")};
+ return {second:on("referral_second_person"),consent:on("referral_consent_required"),
+  // An older service does not say it: then the list is asked for, as before.
+  proofs:(body as {mayReadProofs?:unknown}).mayReadProofs!==false};
 }
 type Words=(typeof TEXT)[Lang];
 /** One command at a time, through the same intent ledger as the referral workbench: a retry after a lost reply reuses its key. True when recorded. */
@@ -344,7 +346,7 @@ const future=(v:string)=>{const at=Date.parse(v);return Number.isFinite(at)&&at>
 function ReferPanel({lang,scope,fullScreen,hospitals,onClose,onDone,start}:{/** The patient and visit the form was opened from; absent on the Referrals page. */start?:ReferStart;hospitals:string[];lang:Lang;scope:()=>string;fullScreen:boolean;onClose:()=>void;onDone:(m:string)=>void}){
  const t=TEXT[lang],{busy,error,setError,run,sendOwn}=useReferralCommand(scope,t,lang);
  const rules=useJsonRead("/api/referrals/proxy/register-settings",parseReferralRules).data,second=rules?.second===true,needConsent=rules?.consent===true;
- const [patient,setPatient]=useState(start?.patient??""),[consent,setConsent]=useState(""),[to,setTo]=useState(""),[toName,setToName]=useState(""),[urgency,setUrgency]=useState("ROUTINE"),[reason,setReason]=useState("");
+ const [patient,setPatient]=useState(start?.patient??""),[consent,setConsent]=useState(""),[to,setTo]=useState(""),[toName,setToName]=useState(""),[fromProof,setFromProof]=useState(false),[urgency,setUrgency]=useState("ROUTINE"),[reason,setReason]=useState("");
  const [visit,setVisit]=useState(start?.encounter??""),[note,setNote]=useState(""),[replyBy,setReplyBy]=useState("");
  // Opened from the consultation: the visit's signed note is taken by itself. When only the doctor's own draft exists, the one press signs it first,
  // and the button says so. "unread" keeps the ordinary list of notes on the form.
@@ -381,18 +383,19 @@ function ReferPanel({lang,scope,fullScreen,hospitals,onClose,onDone,start}:{/** 
  return <Drawer title={start?t.refer+" · "+start.name:t.refer} onClose={()=>{if(!busy&&!signing)close();}} lang={lang} width={900}><div className={cx.grid2}>
   <div>
    <fieldset className={k.plain} disabled={saved}>
-   {!start&&<PatientPicker id="rp-patient" lang={lang} label={t.patient} value={patient} onChange={v=>{setPatient(v);setConsent("");setTo("");setToName("");setVisit("");setNote("");
+   {!start&&<PatientPicker id="rp-patient" lang={lang} label={t.patient} value={patient} onChange={v=>{setPatient(v);setConsent("");setTo("");setToName("");setFromProof(false);setVisit("");setNote("");
     // Another patient: nothing written about the previous one stays.
     setUrgency("ROUTINE");setReason("");setReplyBy("");setError("");}}/>}
    {needConsent&&<p className={cx.note}>{t.sendToHint}</p>}
    {/* An optional consent does not stand in the way of the form: it is added with its own button. */}
-   {(needConsent||moreOpen)&&<EvidenceProofPicker label={needConsent?t.consent:t.consent.replace(" *","")} lang={lang} kind="PATIENT_CONSENT" referralId={null} required={needConsent} value={consent} patient={patient||undefined}
+   {(needConsent||moreOpen)&&<EvidenceProofPicker label={needConsent?t.consent:t.consent.replace(" *","")} lang={lang} kind="PATIENT_CONSENT" referralId={null} required={needConsent} value={consent} patient={patient||undefined} mayRead={rules?.proofs!==false}
     onChange={(id,proof)=>{
      // Wrong-patient check: a consent of another patient is never taken over.
      if(proof&&patient&&proof.patientRef.toLowerCase()!==patient.toLowerCase()){setError(t.otherPatient);return;}
-     setConsent(id);setToName("");if(proof)setTo(proof.recipientFacility);else if(consent)setTo("");if(proof&&!patient)setPatient(proof.patientRef.toLowerCase());setError("");}}/>}
-   {/* Without a consent the doctor names the hospital: one this hospital has already exchanged referrals with, or another one by name. */}
-   {!consent&&!needConsent&&<HospitalField id="rp-to" label={t.hospital+" *"} lang={lang} value={to} known={hospitals} onChange={(id,name)=>{setTo(id);setToName(name);setError("");}}/>}
+     setConsent(id);if(proof){setTo(proof.recipientFacility);setToName("");setFromProof(true);}else if(fromProof){setTo("");setToName("");setFromProof(false);}if(proof&&!patient)setPatient(proof.patientRef.toLowerCase());setError("");}}/>}
+   {/* A consent chosen from the list names the hospital. Otherwise, also with a reference entered by hand, the doctor names it; the service refuses a
+       consent given for another hospital. */}
+   {!fromProof&&(!needConsent||!!consent||rules?.proofs===false)&&<HospitalField id="rp-to" label={t.hospital+" *"} lang={lang} value={to} known={hospitals} onChange={(id,name)=>{setTo(id);setToName(name);setError("");}}/>}
    <div role="group" aria-label={t.howUrgent}><b>{t.howUrgent}</b><div className={cx.f}>{levels.map(([c,w])=>
     <button key={c} type="button" className={cx.sm+(urgency===c?" "+cx.p:"")} aria-pressed={urgency===c} onClick={()=>setUrgency(c)}>{w}</button>)}</div></div>
    <div className={cx.gap10}/>

@@ -199,6 +199,7 @@ const D = {
  "run.whatMustChange": ["What must change", "Ce qu’il faut corriger"],
  "run.sentBack": ["Sent back or reversed", "Renvoyée ou annulée"],
  // The accountant's check of a 3-step run (setting pay_run_approval_steps), drawn as "Checked: send to director"
+ "run.selfChecked": ["You checked it. Another person decides.", "Vous l’avez contrôlée. Une autre personne décide."],
  "run.check": ["Checked: send to director", "Contrôlé : au directeur"],
  "run.checked": ["Sent to the director", "Envoyée au directeur"],
  "run.h.checked": ["Checked by the accountant", "Contrôlée par le comptable"],

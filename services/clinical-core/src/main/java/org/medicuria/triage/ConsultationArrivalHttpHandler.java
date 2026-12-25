@@ -431,9 +431,11 @@ public final class ConsultationArrivalHttpHandler implements HttpHandler {
      // No triage case has been opened since this arrival: the triage lists show the patient from here, or nobody would call them.
      "awaitingTriage",untriaged.contains(r.arrivalId()));
   }).toList();
-  // The active points to register at: names only, so the gate can choose without the consultation-point administration rights.
+  // The active points to register at: names, and whether a doctor is assigned (yes or no, never who), so the gate can choose without the
+  // consultation-point administration rights and does not send a patient where nobody will see them.
   var points=queue.apply(a).points().stream().filter(ConsultationJdbc.Point::active)
-   .map(p->map("pointId",p.pointId(),"nameEn",p.nameEn(),"nameFr",p.nameFr(),"department",p.department())).toList();
+   .map(p->map("pointId",p.pointId(),"nameEn",p.nameEn(),"nameFr",p.nameFr(),"department",p.department(),
+    "doctorAssigned",hasDoctor(p))).toList();
   send(x,200,map("serviceDay",day.toString(),"arrivals",out,"truncated",truncated,"points",points,"lastSevenDays",store.week(day,point),
    // Uncapped day totals (codes and counts only) so reports stay right when the item list is truncated.
    "counts",store.dayCounts(day,point,zone.of(a),fee),
@@ -482,6 +484,12 @@ public final class ConsultationArrivalHttpHandler implements HttpHandler {
   String s=v.replaceAll("[\\p{Cntrl}<>]"," ").strip();
   return s.isEmpty()?null:s.length()>200?s.substring(0,200).strip():s;
  }
+ static boolean hasDoctor(ConsultationJdbc.Point p){return p.staff().stream().anyMatch(s->"DOCTOR".equals(s.role()));}
+ /** False when the point has no doctor while another open one has: the patient is then not sent there without anybody choosing it. */
+ static boolean seesADoctor(UUID point,List<ConsultationJdbc.Point> points){
+  var open=points.stream().filter(ConsultationJdbc.Point::active).toList();
+  return open.stream().noneMatch(ConsultationArrivalHttpHandler::hasDoctor)||open.stream().anyMatch(p->p.pointId().equals(point)&&hasDoctor(p));
+ }
  /**
   * V1157 (drawing 4, Appointments "Arrived"): the person of an M02 appointment marked Arrived gets today's next number at the check-in point of that
   * service and waits for identity, like every other arrival. The appointment is read from M02, never taken from the caller. Without a mapping the
@@ -500,7 +508,7 @@ public final class ConsultationArrivalHttpHandler implements HttpHandler {
   if(!"ARRIVED".equals(booked.status()))throw new ConsultationJdbc.Refused("appointment_not_arrived");
   LocalDate day=today(a,now);
   if(!zone.today(a,booked.startsAt()).equals(day))throw new ConsultationJdbc.Refused("appointment_not_today");
-  if(point==null)point=store.pointForService(booked.resourceCode()).orElseThrow(()->new ConsultationJdbc.Refused("point_required"));
+  if(point==null)point=store.pointForService(booked.resourceCode()).filter(p->seesADoctor(p,queue.apply(a).points())).orElseThrow(()->new ConsultationJdbc.Refused("point_required"));
   // The reason given when booking answers the point's first written question, as a walk-in's reason does. A point without one keeps it in the
   // arrival's own booking reason (V1160), so it is never lost and never stored twice.
   String why=clean(booked.reason());

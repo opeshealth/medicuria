@@ -206,18 +206,27 @@ const withLimit=(conn:Connector):Connector=>({...conn,read:async()=>{
 }});
 /** Who records what the insurer answered; the officer who asked is not that person (15-I01). */
 const FINANCE=b("Waiting for the finance manager","En attente du responsable financier");
+const OFFICER=b("Waiting for the insurance officer","En attente du chargé d’assurance");
 /** Who records the insurer's answer is a hospital setting (insurer_answer_recorder). The service decides; the page only offers the step to that job. */
-const ANSWER_WHO:Record<string,Bi>={FINANCE_MANAGER:FINANCE,INSURANCE_OFFICER:b("Waiting for the insurance officer","En attente du chargé d’assurance"),
+const ANSWER_WHO:Record<string,Bi>={FINANCE_MANAGER:FINANCE,INSURANCE_OFFICER:OFFICER,
  EITHER:b("Waiting for the finance manager or the insurance officer","En attente du responsable financier ou du chargé d’assurance")};
 const askAnswer=async()=>{
  const r=await api<{mayRecordAnswer?:unknown;settings?:{key:string;value:unknown}[]}>("GET","register-settings");
  if(!r.ok||typeof r.data?.mayRecordAnswer!=="boolean")return null;
  return {may:r.data.mayRecordAnswer,who:ANSWER_WHO[str(r.data.settings?.find(s=>s.key==="insurer_answer_recorder")?.value)]??FINANCE};
 };
+/** "Another person must do this" stands on the approval of a claim only when the hospital asks for it (claim_second_person_required). */
+const claimChecker=(conn:Connector):Connector=>({...conn,read:async()=>{
+ const [r,s]=await Promise.all([conn.read!(),api<{settings?:{key:string;value:unknown}[]}>("GET","register-settings").catch(()=>null)]);
+ const alone=!!s?.ok&&s.data?.settings?.find(x=>x.key==="claim_second_person_required")?.value===false;
+ return alone&&r.phase==="ready"?{...r,rows:r.rows.map(x=>({...x,onePerson:true}))}:r;
+}});
 export const INSURANCE:Connectors={payers,
  eligibility:{...withPatient(payerChoices(eligibilityWithCover),"f0"),follow:eligibilityKnown},
  preauth:{waits:{may:"insurerAnswer",steps:["a1","a2"],who:FINANCE,ask:askAnswer},...withPatient({...payerChoices(withCases(preauth,"preauth",io,{amountField:"f4",patient:pf,more:(step,input)=>step==="a1"?limit(input):{}})),actFields:(row,step)=>step==="a1"&&registered(row)?[LIMIT]:[]},"f0"),plain:["a0"],follow:preauthKnown,start:()=>({f5:facilityToday()})},
- tracking:{waits:{may:"insurerAnswer",steps:["a0","a1"],create:true,who:FINANCE,ask:askAnswer},...withLimit(withCases(tracking,"tracking",io,{amountField:"f2",more:(step,input)=>step==="a1"?answer(input):{}})),actFields:(row,step)=>step==="a1"&&registered(row)?ANSWER:[]},
- claims:{...withPatient(payerChoices(withCases(claims,"claims",io,{amountField:"f5",patient:pf})),"f0"),plain:["a0"],later:["f6"],follow:claimKnown},
- submissions:{waits:{may:"claimAnswer",steps:["a0","a1"],who:ANSWER_WHO.INSURANCE_OFFICER},...claimsToSend(claimChoices(withCases(submissions,"submissions",io,{amountField:"f4",facts:moneyPlace,note:paidNote}))),later:["f3","f4"],start:()=>({f1:"1",f2:facilityToday()}),actFields:(row,step)=>step==="a1"&&registered(row)?[PAID]:[]},
- appeals:{...claimsToAppeal(claimChoices(withCases(appeals,"appeals",io,{amountField:"f3"}))),plain:["a0"]}};
+ // Chasing the payer records no answer: the officer who asked does it. Only the answer (a1) waits for the job the hospital chose.
+ tracking:{waits:{may:"insurerAnswer",steps:["a1"],create:true,who:FINANCE,ask:askAnswer},...withLimit(withCases(tracking,"tracking",io,{amountField:"f2",more:(step,input)=>step==="a1"?answer(input):{}})),actFields:(row,step)=>step==="a1"&&registered(row)?ANSWER:[]},
+ // The finance manager reads the claims and the appeals; writing, checking and sending them is the insurance officer's work.
+ claims:{waits:{may:"claimSend",steps:["a0","a1","a2"],create:true,who:OFFICER},...withPatient(payerChoices(claimChecker(withCases(claims,"claims",io,{amountField:"f5",patient:pf}))),"f0"),plain:["a0"],later:["f6"],follow:claimKnown},
+ submissions:{waits:{may:"claimAnswer",steps:["a0","a1","a2"],create:true,who:OFFICER},...claimsToSend(claimChoices(withCases(submissions,"submissions",io,{amountField:"f4",facts:moneyPlace,note:paidNote}))),later:["f3","f4"],start:()=>({f1:"1",f2:facilityToday()}),actFields:(row,step)=>step==="a1"&&registered(row)?[PAID]:[]},
+ appeals:{waits:{may:"claimSend",steps:["a0","a1","a2"],create:true,who:OFFICER},...claimsToAppeal(claimChoices(withCases(appeals,"appeals",io,{amountField:"f3"}))),plain:["a0"]}};

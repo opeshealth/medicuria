@@ -216,6 +216,10 @@ final class DepositPgTest {
   t=day(f);
   assertEquals(10L,t.get("todayMinor"));assertEquals(3000L,t.get("todayDepositsMinor"));assertEquals(1004L,t.get("todayGivenBackMinor"));
   @SuppressWarnings("unchecked") var last=((List<Map<String,Object>>)t.get("byDay")).getLast();assertEquals(3000L,last.get("depositsMinor"));
+  // The hours of today add up to the same deposits and the same money given back as the day.
+  @SuppressWarnings("unchecked") var hours=(List<Map<String,Object>>)t.get("byHour");
+  assertEquals(((Number)t.get("todayDepositsMinor")).longValue(),hours.stream().mapToLong(h->((Number)h.get("depositsMinor")).longValue()).sum());
+  assertEquals(((Number)t.get("todayGivenBackMinor")).longValue(),hours.stream().mapToLong(h->((Number)h.get("givenBackMinor")).longValue()).sum());
   @SuppressWarnings("unchecked") var ways=(List<Map<String,Object>>)t.get("depositsByTender");
   assertEquals("CASH",ways.getFirst().get("tenderCode"));assertEquals(3000L,ways.getFirst().get("amountMinor"));
   long drawer=((Number)f.cashier.submitShift(f.c(f.cashierA),shift,f.m()).get("expectedCashMinor")).longValue();

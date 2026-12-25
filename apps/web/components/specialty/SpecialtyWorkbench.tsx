@@ -27,7 +27,7 @@ import {SPECIALTY_PACKAGES,packageName} from "../../lib/specialty/package-screen
 import clinicalStyles from "./specialty-clinical.module.css";
 import {OwnerRecordPicker,ReferralPicker,TransferFacilityPicker,pickable} from "./SpecialtyPickers";
 import {recordNumber} from "../../lib/registry/patient-search";
-import {useStaffNames} from "../notes/use-staff-names";
+import {colleague,useStaffNames} from "../notes/use-staff-names";
 type Locale="en"|"fr";
 /** The page heading is the sidebar label of the screen. */
 const screens:{id:Screen;en:string;fr:string}[]=(["M17-S01","M17-S02","M17-S03","M17-S04"] as const).map(id=>({id,en:screenLabel(id,"en"),fr:screenLabel(id,"fr")}));
@@ -119,7 +119,7 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
  const say=(en:string,fr:string)=>lang==="fr"?fr:en;
  const staffList=useStaffNames();
  // R-W4-01: who proposed and who approved each entry. Whether the proposer may also switch it on is a hospital setting (V112); the service decides.
- const person=(id:string|null|undefined)=>id?staffList.people.find(x=>x.practitionerId.toLowerCase()===id.toLowerCase())?.displayName??say("Name not available","Nom non disponible"):"—";
+ const person=(id:string|null|undefined)=>id?colleague(staffList,id)?.displayName??say("Name not available","Nom non disponible"):"—";
  const direct=cfg?.onePerson?.maySwitchOn===true;
  const checkerNote=cfg?.onePerson?.value===true?say("One person may propose and switch on a programme or pathway.","Une seule personne peut proposer et activer un programme ou un parcours.")
   :say("A different person from the proposer must approve.","Une personne autre que l’auteur de la proposition doit approuver.");

@@ -179,29 +179,40 @@ public class PortalStore {
    return new Reply(201,result("accounts",actor,id));
   });
  }
- /** Records that the patient's identity was checked. Needs m18:account_verify and never the person who invited the patient. */
+ /** Whether the person who invited may also check the identity and open the account (hospital setting, yes as shipped). Inside a scoped transaction. */
+ private boolean onePerson(Actor actor){return Boolean.TRUE.equals(setting(actor,"m18.onePersonOpensAccount"));}
+ /** The rule in force, so that the page offers one press or tells who comes next. */
+ public Map<String,Object> openingRule(Actor actor){
+  actor.require("m18:read");
+  return scoped(actor,()->Map.of("onePerson",onePerson(actor)));
+ }
+ /** Records that the patient's identity was checked, with the reference of the check. Needs m18:account_verify; another person than the inviter unless
+  * the hospital lets one person open an account. The stamp sent here is only the installation value: the database puts the hospital's own choice on it. */
  public Reply verifyAccount(Actor actor,UUID key,UUID id,Verification v){
   actor.require("m18:account_verify");
   if(v==null)throw new Problem("invalid_evidence");
   return command(actor,key,"VERIFY_ACCOUNT",List.of(id,v),()->{
    var a=row("accounts",actor,id);version(a,v.expectedVersion());
    accountTransition((String)a.get("status"),"VERIFIED");
-   if(actor.id().equals(a.get("inviter_id")))throw new Problem("independent_checker_required");
+   boolean alone=onePerson(actor);
+   if(!alone&&actor.id().equals(a.get("inviter_id")))throw new Problem("independent_checker_required");
    return step(actor,key,"accounts","account",id,v.expectedVersion(),"VERIFY",
-    "status='VERIFIED',verified_by=?,identity_evidence_ref=?",actor.id(),v.evidenceRef());
+    "status='VERIFIED',verified_by=?,identity_evidence_ref=?,verify_alone_allowed=?",actor.id(),v.evidenceRef(),alone);
   });
  }
- /** Opens the account for use. Needs m18:account_activate and a person who neither invited nor verified the patient. */
+ /** Opens the account for use, only after the identity check. Needs m18:account_activate; a person who neither invited nor verified the patient, unless
+  * the hospital lets one person open an account. */
  public Reply activateAccount(Actor actor,UUID key,UUID id,Version v){
   actor.require("m18:account_activate");
   if(v==null)throw new Problem("invalid_version");
   return command(actor,key,"ACTIVATE_ACCOUNT",List.of(id,v),()->{
    var a=row("accounts",actor,id);version(a,v.expectedVersion());
    accountTransition((String)a.get("status"),"ACTIVE");
-   if(actor.id().equals(a.get("verified_by"))||actor.id().equals(a.get("inviter_id")))
+   boolean alone=onePerson(actor);
+   if(!alone&&(actor.id().equals(a.get("verified_by"))||actor.id().equals(a.get("inviter_id"))))
     throw new Problem("independent_checker_required");
    return step(actor,key,"accounts","account",id,v.expectedVersion(),"ACTIVATE",
-    "status='ACTIVE',activated_by=?",actor.id());
+    "status='ACTIVE',activated_by=?,open_alone_allowed=?",actor.id(),alone);
   });
  }
  /** Blocks an account, with a reason. Needs m18:account_manage. */
@@ -418,7 +429,8 @@ public class PortalStore {
    "ORDER BY revision DESC LIMIT 1",Boolean.class,actor.cell(),actor.facility(),subject).contains(Boolean.TRUE);
  }
  /** Installation values of the settings an administrator can change (PortalAdminStore.KEYS). Open and at once until the service sets them at start. */
- private volatile Map<String,Object> settingDefaults=Map.of("m18.portalOpen",true,"m18.resultsReleaseHours",0L,"m18.patientAppointmentRequests",true);
+ private volatile Map<String,Object> settingDefaults=Map.of("m18.portalOpen",true,"m18.resultsReleaseHours",0L,"m18.patientAppointmentRequests",true,
+  "m18.onePersonOpensAccount",true);
  void settingDefaults(Map<String,Object> values){this.settingDefaults=Map.copyOf(values);}
  /** The setting in force: the newest applied change, else the installation value. Call it inside a scoped transaction. */
  Object setting(Actor actor,String key){

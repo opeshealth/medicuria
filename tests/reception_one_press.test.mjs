@@ -148,3 +148,27 @@ test("booking: a date of birth that is not the one of the record is said so, in 
  const {workflowText}=load("apps/web/components/dashboards/office/ReceptionWorkflows.tsx");
  assert.match(workflowText("en").noMatchProof,/not what the record says/);assert.match(workflowText("fr").noMatchProof,/ne correspond pas au dossier/);
 });
+test("a message of the system is read in one language and has a sender in words; a colleague's own words stay whole",()=>{
+ const {ownWords,noticeSender}=load("apps/web/lib/app-shell/notice-words.ts");
+ // Texts as the services send them (DecisionNotices, AskerNotice, PortalStaffNotices, DeskNotices).
+ for(const [both,en,fr] of [["Your request was approved / Votre demande a été approuvée","Your request was approved","Votre demande a été approuvée"],
+  ["Leave: refused / Congé : refusé · Reason / Motif : ward A / bed 2","Leave: refused · Reason: ward A / bed 2","Congé : refusé · Motif : ward A / bed 2"],
+  ["Booked appointments without their doctor / Rendez-vous sans leur médecin","Booked appointments without their doctor","Rendez-vous sans leur médecin"]]){
+  assert.equal(ownWords(both,"en"),en);assert.equal(ownWords(both,"fr"),fr);}
+ for(const whole of ["Beds 5 / 10 used","Ward A / bed 2","Hello"])assert.equal(ownWords(whole,"fr"),whole);
+ assert.equal(ownWords("Give paracetamol / pas d’ibuprofène","en","staff-message"),"Give paracetamol / pas d’ibuprofène","nothing a person wrote is cut");
+ assert.equal(noticeSender("M22_DECISION",null,"en"),"Automatic message");assert.equal(noticeSender("staff-message",null,"fr"),"Un collègue");assert.equal(noticeSender("staff-message","Sylvie Ekambi","fr"),"Sylvie Ekambi");
+});
+for(const [name,answer,words] of [["empty",{body:{practitioners:[],limitedToDuty:false}},/staff list is empty/],["unread",{status:503,body:{code:"unavailable"}},/could not be read/]])
+test("a new check-in point is made although the staff list is "+name+": the doctor is added later",async()=>{
+ const s=serve(url=>url.includes("staff-candidates")?answer:url.endsWith("/questions")?{body:{questions:[]}}:url.endsWith("/points")?{body:{pointId:POINT,canManage:true,points:[]}}:{body:{items:[]}});
+ const {PointWizard,workflowText}=load("apps/web/components/dashboards/office/ReceptionWorkflows.tsx");let said=null;
+ const p=await mount(h(PointWizard,{points:[],lang:"en",t:workflowText("en"),onDone:m=>{said=m;}}));await settle();
+ const next=async()=>{await press(p.host.querySelector("[data-point-wizard-next]"));await settle();},f=n=>p.host.querySelector('[data-point-field="'+n+'"]')??p.host.querySelector('[data-point-field="'+n+'"] input'),input=n=>{const e=f(n);return e.matches("input,select")?e:e.querySelector("input,select");};
+ const first=n=>[...input(n).options].find(o=>o.value).value;
+ await change(input("nameEn"),"Room 9");await change(input("nameFr"),"Salle 9");await change(input("department"),first("department"));await next();
+ await change(input("block"),first("block"));await change(input("floor"),first("floor"));await change(input("door"),"14");await next();
+ assert.match(p.host.textContent,words);await next();
+ assert.doesNotMatch(p.host.textContent,/Choose the doctor/);await next();assert.match(p.host.textContent,/Added later/);
+ assert.ok(p.host.querySelector("[data-reception-save-point]"),"the last step offers to create the point");void s;
+});

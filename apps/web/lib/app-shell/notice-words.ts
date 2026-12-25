@@ -21,6 +21,23 @@ const KINDS:Record<string,{en:string;fr:string}>={"staff-message":{en:"Message",
 export function noticeKind(ref:string|null|undefined,lang:"en"|"fr"):string{
  return ref?KINDS[ref]?.[lang]??ref.replace(/[-_]+/g," "):"";
 }
+/** Words only a French text has: an accent, a small French word, or a space before a colon. */
+const FRENCH=/[éèêàâçùûîôœ]|(^|[\s’'])(le|la|les|de|des|du|une?|votre|vos|pour|pas|sur|sans|par|en|au|aux|est|leur)([\s’']|$)| : /i;
+/**
+ * The reader's half of a text of the hospital system, which is sent as "English / Français" (also part by part: "... / ... · Reason / Motif : ...").
+ * A text whose second half is not French ("5 / 10", "Ward A / bed 2") and every message a colleague wrote are shown whole: nothing may be lost.
+ */
+export function ownWords(text:string,lang:"en"|"fr",templateRef?:string|null):string{
+ if(templateRef?.startsWith("staff-"))return text;
+ const fr=lang==="fr";
+ // The label before a typed note is a pair of its own; the note behind it is what somebody wrote and stays as it is.
+ const cut=text.search(/( · )?Reason \/ Motif : /),head=cut<0?text:text.slice(0,cut),note=cut<0?"":text.slice(cut).replace("Reason / Motif : ",fr?"Motif : ":"Reason: ");
+ return head.split(" · ").map(x=>{const p=x.split(" / ");return p.length===2&&FRENCH.test(p[1])?p[fr?1:0]:x;}).join(" · ")+note;
+}
+/** Who a message comes from: the colleague by name, "A colleague" while the name is not known, otherwise the system itself. Never a dash or a code. */
+export function noticeSender(templateRef:string|null|undefined,name:string|null|undefined,lang:"en"|"fr"):string{
+ return name||(templateRef?.startsWith("staff-")?(lang==="fr"?"Un collègue":"A colleague"):(lang==="fr"?"Message automatique":"Automatic message"));
+}
 /** "Critical" or "Urgent", empty for anything else: the raw severity code is never shown. */
 export function noticeSeverity(severity:string|null|undefined,lang:"en"|"fr"):string{
  return severity==="CRITICAL"?(lang==="fr"?"Critique":"Critical"):severity==="HIGH"||severity==="URGENT"?"Urgent":"";

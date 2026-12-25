@@ -517,7 +517,7 @@
     }
   ],
   "missingFullSpecExtraction": true,
-  "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached. Update 2026-12-03: M21-S02 no longer repeats the shell language and sign-out controls; panel headings are 20px (tests/shared_ux_states.browser.mjs, author-run, synthetic). Every requirement remains unverified.",
+  "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached. Update 2026-12-03: M21-S02 no longer repeats the shell language and sign-out controls; panel headings are 20px (tests/shared_ux_states.browser.mjs, author-run, synthetic). Every requirement remains unverified. Engineering only, 25 December 2026 (browser test on the demo and its repairs): a requisition names the department that pays and goes to its approver at once; an order of a department without a budget goes out and is marked so until a hospital switches budgets on (order_needs_budget, 0), a budget that exists is never exceeded; contracts stand in the menu; approval steps are offered only to jobs that hold them. Tests: stock-pages-shown, order-sent, stock-form-wiring (run); ProcurementFormsPgTest and ProcurementPgTest (written, not run). No requirement status changed; not yet seen on the new version; not a clinical, legal or production approval.",
   "extractedSpecCrosswalk": {
     "specification": "registers/acceptance/specifications/procurement-and-suppliers.json",
     "extractedItems": 27,

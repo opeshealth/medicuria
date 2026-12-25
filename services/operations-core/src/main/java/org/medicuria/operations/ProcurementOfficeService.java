@@ -114,7 +114,7 @@ public final class ProcurementOfficeService {
     + " WHERE o.cell_id=? AND o.facility_id=? ORDER BY o.ordered_at DESC,o.purchase_ref"), page.args(a.cell(), a.facility()));
  }
  /** Budget category (the cost centre the order committed against, V020), the latest due delivery date (V660) and the first goods receipt. */
- private static final String ORDER_EXTRA = "c.cost_centre AS \"costCentre\",d.due_on::text AS \"dueDeliveryOn\","
+ private static final String ORDER_EXTRA = "COALESCE(c.cost_centre,i.fields->>'costCentre') AS \"costCentre\",(c.item_id IS NULL) AS \"withoutBudget\",d.due_on::text AS \"dueDeliveryOn\","
    + "fr.first_received_at::text AS \"firstReceivedAt\"";
  private static final String ORDER_JOINS =
    " LEFT JOIN medicuria_operations.procurement_budget_commitments c ON c.cell_id=o.cell_id AND c.facility_id=o.facility_id AND c.item_id=o.item_id"

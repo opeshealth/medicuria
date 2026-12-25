@@ -41,7 +41,7 @@ test("the set-up gives ordinary reasons, keeps the hospital's own, and each read
  const seed=read("deploy/synthetic/e2e/seed-demo-clinical-config.mjs");
  const block=seed.slice(seed.indexOf("const pharmacyItems"),seed.indexOf("const productControl"));
  const codes=[...block.matchAll(/"MOVEMENT_REASONS", "([A-Z_]+)", \{codes: \[([^\]]+)\]/g)].flatMap(m=>m[2].match(/[A-Z_]+/g));
- for(const c of ["SUPPLIER_DELIVERY","OPENING_STOCK","TRANSFER_IN","RETURN","STOCK_CORRECTION","EXPIRED","DAMAGED","RETURN_TO_SUPPLIER"])assert.ok(codes.includes(c),c);
+ for(const c of ["SUPPLIER_DELIVERY","OPENING_STOCK","TRANSFER_IN","RETURN","STOCK_CORRECTION","EXPIRED","DAMAGED","LOST","RETURN_TO_SUPPLIER"])assert.ok(codes.includes(c),c);
  for(const c of codes)assert.notEqual(stateLabel(c,"en"),stateLabel(c,"fr"),c);
  assert.equal(stateLabel("SUPPLIER_DELIVERY","fr"),"Livraison du fournisseur");
  assert.equal(stateLabel("SYNTHETIC_OPENING_STOCK","en"),"Opening stock");assert.equal(stateLabel("SYNTHETIC_MAIN","en"),"Main");

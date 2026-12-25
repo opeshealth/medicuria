@@ -94,7 +94,7 @@ test("a message without a title is named by its kind, and an ordinary one asks f
 });
 test("the reader's half of a bilingual title is shown; two numbers with a slash are not a translation",()=>{
  const {own}=load("apps/web/components/notifications/HomeUrgentAlerts.tsx");
- assert.equal(own("A / B",true),"B");assert.equal(own("Beds 5 / 10 used",true),"Beds 5 / 10 used");
+ assert.equal(own("Approved / Approuvé",true),"Approuvé");assert.equal(own("Approved / Approuvé",false),"Approved");assert.equal(own("Beds 5 / 10 used",true),"Beds 5 / 10 used");
 });
 test("the shared inbox client marks all read without acknowledging, and the home alert waits for the acknowledgement",()=>{
  const client=readFileSync(path.join(root,"apps/web/lib/m37-client.ts"),"utf8");

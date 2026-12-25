@@ -448,6 +448,12 @@ const CODES={
  DRAFT:["Draft","Brouillon"],AUTHORIZED:["Authorised","Autorisé"],HELD:["Held","Suspendu"],SENT:["Sent","Envoyé"],ACCEPTED:["Accepted","Accepté"],REJECTED:["Rejected","Refusé"],TRANSFERRED:["Transferred","Transféré"],ATTENDED:["Attended","Pris en charge"],
  PROPOSED:["Proposed","Proposé"],BOOKED:["Booked","Programmé"],PRE_OP_VERIFIED:["Pre-op verified","Préop. vérifié"],IN_PROCEDURE:["In theatre","Au bloc"],RECOVERY:["Recovery","Salle de réveil"],COMPLETED:["Completed","Terminé"],
  WAITING:["Waiting","En attente"],CALLED:["Called","Appelé"],ASSESSING:["Assessing","Évaluation"],ASSESSED:["Assessed","Évalué"],PRIORITIZED:["Prioritised","Priorisé"],ASSIGNED:["Assigned","Attribué"],HANDED_OVER:["Handed over","Transmis"],
+ // Words of the privacy pages: decisions, purposes, recipients and record classes.
+ APPROVED:["Approved","Approuvé"],DENIED:["Denied","Refusé"],PENDING:["Pending","En attente"],RETIRED:["Retired","Retiré"],RELEASED:["Released","Levé"],OPEN:["Open","Ouvert"],CLOSED:["Closed","Clos"],
+ CARE:["Care","Soins"],CARE_TEAM:["Care team","Équipe de soins"],READ:["Read","Lecture"],TEACHING:["Teaching","Enseignement"],RESEARCH:["Research","Recherche"],HOSPITAL:["Hospital","Hôpital"],
+ CLINICAL_SUMMARY:["Clinical summary","Résumé clinique"],CONTACT_DETAILS:["Contact details","Coordonnées"],CLINICAL_RECORD:["Clinical record","Dossier clinique"],LABORATORY_RESULT:["Laboratory result","Résultat de laboratoire"],
+ IMAGING:["Imaging","Imagerie"],PRESCRIPTION:["Prescription","Ordonnance"],BLOOD_TRANSFUSION:["Blood transfusion","Transfusion sanguine"],BILLING:["Billing","Facturation"],STAFF_FILE:["Staff file","Dossier du personnel"],
+ ACCESS_LOG:["Access log","Journal des accès"],KEEP_THIS_RECORD:["Keep this record","Conserver ce dossier"],
  ROUTINE:["Routine","Normal"],URGENT:["Urgent","Urgent"],EMERGENCY:["Emergency","Urgence"],ELECTIVE:["Elective","Programmée"],
 };
 export function codeLabel(code,lang="en"){

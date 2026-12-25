@@ -645,20 +645,20 @@ public final class ProcurementFormsService {
      a.cell(), a.facility(), chosen, a.cell(), a.facility(), chosen))) throw new WorkflowViolation("department_not_found");
    String centre = chosen != null ? chosen : requesterUnit(a);
    if (centre != null) fields.put("costCentre", centre);
-   var item = store.create(a, "M21", new OperationsApi.NewItem("REQUISITION", fields, derived(r.commandId(), "requisition")));
+   // The requester's own record comes back from the command itself, so the right to read all of procurement is not asked for. A retry after a
+   // lost reply finds it already sent (its lines are frozen then): nothing is written again and the same requisition is answered.
+   var now = store.createOrCurrent(a, "M21", new OperationsApi.NewItem("REQUISITION", fields, derived(r.commandId(), "requisition")));
    List<ProcurementService.LineInput> lines = new ArrayList<>();
    lines.add(new ProcurementService.LineInput(1, null, r.packs, p1, null, r.stockItemId, packUnit(a, r.stockItemId)));
    if (two) lines.add(new ProcurementService.LineInput(2, null, r.packs2, p2, null, r.stockItemId2, packUnit(a, r.stockItemId2)));
-   procurement.recordLines(a, item.id(), new ProcurementService.LinesRequest(lines, derived(r.commandId(), "lines")));
-   // Submitted at once when the requester may submit and a cost centre is known (shortest path); otherwise it stays a draft.
-   var now = item;
-   if (centre != null && a.permissions().contains("m21:submit")) {
-    var cur1 = store.one(a, "M21", item.id());
-    now = "DRAFT".equals(cur1.status()) ? store.transition(a, "M21", item.id(),
-      new OperationsApi.TransitionItem("SUBMIT", cur1.version(), Map.of(), derived(r.commandId(), "submit"))) : cur1;
+   if ("DRAFT".equals(now.status())) {
+    procurement.recordLines(a, now.id(), new ProcurementService.LinesRequest(lines, derived(r.commandId(), "lines")));
+    // Submitted at once when the requester may submit and a cost centre is known (shortest path); otherwise it stays a draft.
+    if (centre != null && a.permissions().contains("m21:submit")) now = store.transition(a, "M21", now.id(),
+      new OperationsApi.TransitionItem("SUBMIT", now.version(), Map.of(), derived(r.commandId(), "submit")));
    }
    Map<String, Object> out = new LinkedHashMap<>();
-   out.put("itemId", item.id().toString()); out.put("status", now.status()); out.put("costCentre", centre); out.put("title", title);
+   out.put("itemId", now.id().toString()); out.put("status", now.status()); out.put("costCentre", centre); out.put("title", title);
    out.put("amountMinor", total); out.put("currency", cur); out.put("lines", lines.size());
    return out;
   });

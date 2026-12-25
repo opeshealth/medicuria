@@ -57,7 +57,8 @@ test("'nothing open' is said only when every kind was read in full",()=>{
  const empty={...answer,items:[]};
  assert.equal(openOrderLines(parseOpenOrders(empty,P,E),"en").none,true);
  const part=openOrderLines(parseOpenOrders({...empty,unavailable:[{kind:"imaging",reason:"forbidden"}]},P,E),"en");
- assert.equal(part.none,false);assert.match(part.gaps[0],/Imaging.*could not be read/i);
+ assert.equal(part.none,false);assert.match(part.gaps[0],/Imaging.*your job does not see them/i);
+ assert.match(openOrderLines(parseOpenOrders({...empty,unavailable:[{kind:"imaging",reason:"module_not_authorized"}]},P,E),"en").gaps[0],/Imaging.*could not be read/i);
  assert.equal(openOrderLines(parseOpenOrders({...empty,truncated:true},P,E),"en").none,false);
 });
 test("an answer for another patient, or of another shape, is not read as nothing open",()=>{

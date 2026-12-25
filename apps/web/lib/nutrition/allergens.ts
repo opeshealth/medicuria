@@ -2,12 +2,24 @@
  * The allergies a diet order has to respect, as the nutrition service holds them, and their names in words. An allergy list that was not read, was
  * withdrawn or was never recorded is "unknown". It is never shown, and never sent, as "no allergy".
  */
-export type Recorded={state:"listed";codes:string[];at:string|null}|{state:"none";at:string|null}|{state:"unknown"};
+export type Recorded={state:"listed";codes:string[];at:string|null}|{state:"none";at:string|null}|{state:"unknown"}
+ /** Allergies the kitchen has no code for, in the words of the record; version: the one a person confirms. */
+ |{state:"words";words:string[];version:number;at:string|null};
+type InWords={allergyWords?:unknown;allergyWordsVersion?:unknown;sourceVersion?:unknown;verifiedAt?:unknown};
+/** The allergies in words of a worklist line or of a patient's detail; null when there are none or they cannot be confirmed. */
+function inWords(data:object):Recorded|null{
+ const nested=(data as {allergiesInWords?:unknown}).allergiesInWords;
+ const x=(Array.isArray(nested)?nested[0]:data) as InWords|undefined,version=Number(x?.allergyWordsVersion??x?.sourceVersion);
+ const words=Array.isArray(x?.allergyWords)?x.allergyWords.filter((w):w is string=>typeof w==="string"&&!!w.trim()):[];
+ return words.length&&version>=1?{state:"words",words,version,at:typeof x?.verifiedAt==="string"?x.verifiedAt:null}:null;
+}
 type Snapshot={allergenCodes?:unknown;noKnownAllergies?:unknown;allergyVerifiedAt?:unknown;verifiedAt?:unknown};
 
 /** Reads a line of the worklist (the codes on the line itself) or the patient's detail (one entry under "allergies"). */
 export function recordedAllergies(data:unknown):Recorded{
  if(!data||typeof data!=="object")return {state:"unknown"};
+ const said=inWords(data);
+ if(said)return said;
  const nested=(data as {allergies?:unknown}).allergies;
  const x=(Array.isArray(nested)?nested[0]:data) as Snapshot|undefined;
  if(!x||!Array.isArray(x.allergenCodes))return {state:"unknown"};
@@ -47,6 +59,9 @@ export function allergyWords(r:Recorded|null,lang:"en"|"fr",day:(iso:string)=>st
  if(r.state==="unknown")return {notes:[],warn:fr?"Les allergies de ce patient ne sont pas vérifiées. Le régime peut être écrit, mais il ne sera approuvé qu'une fois les allergies vérifiées dans le dossier."
   :"The allergies of this patient are not verified. The diet can be written, but it is approved only once the allergies are verified in the patient's record."};
  const when=r.at?(fr?" (vérifié le ":" (verified ")+day(r.at)+")":"";
+ // Words are shown as an alarm: the system compares nothing here, the person does.
+ if(r.state==="words")return {notes:[],warn:fr?"Allergies du patient, à comparer par vous-même : "+r.words.join(", ")+when+". Le système ne peut pas les vérifier dans le régime. En approuvant, vous confirmez que le régime les respecte."
+  :"Allergies of the patient, for you to compare: "+r.words.join(", ")+when+". The system cannot check them in the diet. By approving, you confirm that the diet respects them."};
  if(r.state==="none")return {notes:[(fr?"Aucune allergie connue":"No known allergies")+when+"."]};
  return {notes:[(fr?"Allergies enregistrées, toujours exclues du régime : ":"Recorded allergies, always left out of the diet: ")+allergenNames(r.codes,lang)+when+"."]};
 }
@@ -56,6 +71,8 @@ export function allergyRefusal(code:string,details:readonly string[],lang:"en"|"
  if(code==="allergen_not_excluded"&&details.length)return fr
   ?"Refusé : le patient est allergique et le régime n'exclut pas : "+allergenNames(details,lang)+". Modifiez le régime ou annulez-le et écrivez-en un nouveau."
   :"Refused: the patient is allergic and the diet does not leave out: "+allergenNames(details,lang)+". Change the diet, or cancel it and write a new one.";
+ if(code==="allergy_words_confirmation_required")return fr
+  ?"Pas encore approuvé : lisez les allergies du patient ("+details.join(", ")+"), puis rouvrez l'approbation et confirmez.":"Not approved yet: read the allergies of the patient ("+details.join(", ")+"), then open the approval again and confirm.";
  if(code==="allergy_reconciliation_required"&&details.includes("ALLERGY_UNKNOWN"))return fr
   ?"Refusé : les allergies du patient ne sont pas vérifiées. Vérifiez-les dans son dossier, puis approuvez.":"Refused: the allergies of the patient are not verified. Verify them in the patient's record, then approve.";
  if(code==="allergy_reconciliation_required"&&details.includes("ALLERGY_OUTDATED"))return fr

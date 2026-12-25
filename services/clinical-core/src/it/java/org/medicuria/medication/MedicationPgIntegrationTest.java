@@ -430,6 +430,24 @@ final class MedicationPgIntegrationTest {
   assertEquals("NOT_HANDED_OVER",str("SELECT reason_code FROM medication_release_stops WHERE ticket_id=?",t.ticket()));
   assertEquals("AUTHORIZED_FOR_HANDOVER",consume(ticket(x,p,"10"),UUID.randomUUID(),s.now()).get("decision"));
  }
+ /** Contract 4.6: stock put back before the decision frees its quantity at once; repeating changes nothing, and nothing is ever authorised by it. */
+ @Test void stockPutBackBeforeTheDecisionFreesItsQuantityAtOnce()throws Exception{
+  ready();s.configured();var a=s.prescriber();var ph=s.pharmacy();UUID p=patient();s.assessAllergy(a,p);UUID x=signed(a,p,null);
+  var t=ticket(x,p,"10");
+  refused("release_quantity_exceeded",()->{try{ticket(x,p,"10");}catch(SafetyRefused r){throw r;}catch(Exception e){throw new AssertionError(e);}});
+  refused("ticket_binding_mismatch",()->s.rel(ph).releaseReservation(ph,UUID.randomUUID(),t.ticket(),UUID.randomUUID(),s.now()));
+  UUID command=UUID.randomUUID();
+  var first=s.rel(ph).releaseReservation(ph,command,t.ticket(),t.dispense(),s.now());
+  assertEquals("DENIED",first.get("decision"));assertEquals("reservation_released",first.get("denialCode"));
+  assertEquals(first.get("decisionId"),s.rel(ph).releaseReservation(ph,command,t.ticket(),t.dispense(),s.now()).get("decisionId"),"a retry is a replay");
+  assertEquals(first.get("decisionId"),s.rel(ph).releaseReservation(ph,UUID.randomUUID(),t.ticket(),t.dispense(),s.now()).get("decisionId"),"another command reads the decision that stands");
+  assertEquals(1,n("SELECT count(*) FROM medication_release_decisions WHERE ticket_id=?",t.ticket()));
+  refused("ticket_already_decided",()->consume(t,UUID.randomUUID(),s.now()));
+  var next=ticket(x,p,"10");
+  assertEquals("AUTHORIZED_FOR_HANDOVER",consume(next,UUID.randomUUID(),s.now()).get("decision"));
+  refused("ticket_already_decided",()->s.rel(ph).releaseReservation(ph,UUID.randomUUID(),next.ticket(),next.dispense(),s.now()));
+  refused("permission_denied",()->s.rel(a).releaseReservation(a,UUID.randomUUID(),next.ticket(),next.dispense(),s.now()));
+ }
  @Test void aHospitalMayAskForTheInformationFirst()throws Exception{
   ready();s.configured();var a=s.prescriber();UUID p=patient();
   UUID o=id(s.svc(a).draft(a,UUID.randomUUID(),input(p,UUID.randomUUID()),s.now()),"orderId");long r=rev(p);

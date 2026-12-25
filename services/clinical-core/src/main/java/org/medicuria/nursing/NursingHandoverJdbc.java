@@ -16,7 +16,7 @@ import org.medicuria.workflowrules.WorkflowRules;
  * named receiver (an IDOR guard: anyone else in the facility is refused), and is on a published shift according to the M24 shift-authority
  * feed contract, as the sender is. When no shift covers one of them, or the roster cannot be read, the rule nursing.handover_without_verified_shift
  * decides (V1385, on by default: the handover goes on and says so). A person whom HR has stopped is refused in every case. The receiver may instead
- * reject (machine reason code); the sender may withdraw. At most one handover per encounter is open at a time. The decision is a compare-and-set
+ * reject (machine reason code); the sender may withdraw, and so may a colleague while the rule nursing.handover_withdrawn_by_colleague is on (V1500). At most one handover per encounter is open at a time. The decision is a compare-and-set
  * (UPDATE ... WHERE status='SUBMITTED'), so concurrent acknowledgements yield exactly one winner; a retry of the winning command id is a replay.
  * V497 carry-over: the sender also names the medication doses due for the patient (M08 dose ids of the SAME patient, identifiers only), and
  * on acknowledgement every listed task still assigned to the sender moves to the receiving nurse in the same transaction
@@ -156,14 +156,14 @@ public final class NursingHandoverJdbc {
   var shift=verifiedShift(a.actorId(),now);
   return decide(a,command,handoverId,"REJECTED",reasonCode,shift,now);
  }
- /** The sender withdraws an unacknowledged handover. */
+ /** An unacknowledged handover is taken back by its sender, or by another person who may hand patients over where the hospital allows it (V1500). */
  public Result withdraw(TrustedAccessContext a,UUID command,UUID handoverId,String reasonCode,Instant now){
   NursingDb.need(a,"nursing_handover:submit");NursingDb.reason(reasonCode);
   var shift=verifiedShift(a.actorId(),now);
   return decide(a,command,handoverId,"WITHDRAWN",reasonCode,shift,now);
  }
  /**
-  * Accepts, rejects or withdraws one handover. The sender withdraws; the named receiver accepts or rejects.
+  * Accepts, rejects or withdraws one handover. The sender or, by the hospital's rule, a colleague withdraws; the named receiver accepts or rejects.
   * Accepting moves the sender's listed open tasks to the receiver in the same transaction.
   */
  private Result decide(TrustedAccessContext a,UUID command,UUID id,String to,String reason,ShiftAuthority.Standing shift,Instant now){
@@ -174,7 +174,9 @@ public final class NursingHandoverJdbc {
     return new Result(id,h.status(),true,ids(h.transferred()));
    }
    if(!"SUBMITTED".equals(h.status()))throw new Refused("already_decided");
-   if("WITHDRAWN".equals(to)){if(!a.actorId().equals(h.sender()))throw new Refused("not_sender");}
+   // A patient has one open handover at a time: a colleague may clear it, so the patient never waits for somebody who has gone home. The database checks the same rule.
+   boolean byColleague="WITHDRAWN".equals(to)&&!a.actorId().equals(h.sender());
+   if("WITHDRAWN".equals(to)){if(byColleague&&!WorkflowRules.on(c,a,WorkflowRule.NURSING_HANDOVER_WITHDRAWN_BY_COLLEAGUE))throw new Refused("not_sender");}
    else{
     if(a.actorId().equals(h.sender()))throw new Refused("maker_checker_violation");
     if(!a.actorId().equals(h.receiver()))throw new Refused("not_designated_receiver");
@@ -189,7 +191,7 @@ public final class NursingHandoverJdbc {
    }
    if(NursingDb.exec(c,"UPDATE nursing_handovers SET status=?,decision_command_id=?,decided_by=?,decided_at=?,decision_shift_id=?,decision_reason_code=?,decision_authorization_ref=?,transferred_task_ids=?::jsonb,decision_shift_check=? WHERE handover_id=? AND status='SUBMITTED'",
       to,command,a.actorId(),now,shift.shiftId(),reason,authRef,movedJson,shift.check(),id)!=1)throw new Refused("already_decided");
-   NursingDb.outbox(c,a,"nursing_handover",id,2,"nursing_handover."+to.toLowerCase(Locale.ROOT),command,authRef,"ACKNOWLEDGED".equals(to)?"\"transferredTasks\":"+moved.size():null);
+   NursingDb.outbox(c,a,"nursing_handover",id,2,"nursing_handover."+to.toLowerCase(Locale.ROOT),command,authRef,"ACKNOWLEDGED".equals(to)?"\"transferredTasks\":"+moved.size():byColleague?"\"withdrawnByColleague\":true":null);
    return new Result(id,to,false,moved);
   });
  }

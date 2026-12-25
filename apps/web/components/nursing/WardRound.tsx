@@ -41,7 +41,7 @@ import {useNurseSheet} from "./NursePrintSheet";
 import {NurseTransfusion} from "./NurseTransfusion";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {allergyGapWords} from "../../lib/allergies/allergy-reading.mjs";
-import {sendBedsideCapture,type BedsideCapture} from "../../lib/observations/bedside-capture";
+import {heldWords,sendVitalSet} from "../../lib/observations/vital-set.mjs";
 import {observationSessionBoundary} from "../../lib/clinical-notes-and-diagnoses/observation-handoff";
 import {MAX_ALLERGY_READS,SOURCES,allergyStateOfRead,boardUrl,hasRows,parserFor,readPhase,validId as validRecordId,type Allergy,type Read} from "../../lib/dashboards/nurse.mjs";
 import {
@@ -444,9 +444,12 @@ function Bedside({lang,role,t,bed,wardId,where,nameOf,heading,plan,setPlan,next,
    obsDraft.current={key,draft:buildCaptureDraft({entries:obs.entries,context:obs.context,revision:s.data.revision,source:"MANUAL_ENTRY:WARD_ROUND",boundary,measuredAt:new Date().toISOString(),newId:()=>uuidV4()})};
   }
   const d=obsDraft.current.draft;
-  const result=await sendBedsideCapture(d as BedsideCapture,cmd=>fetch(base+"/observation-commands",{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",
+  const result=await sendVitalSet(d,cmd=>fetch(base+"/observation-commands",{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",
    headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},body:JSON.stringify(cmd)}),current);
   if(!current())return;
+  // A value held for a second person is said, whether or not the others were saved.
+  const held=heldWords(d.held,lang);
+  if(result==="held"){obsDraft.current=null;setFormMsg(held);return;}
   if(result!=="complete"){
    const refused=typeof result==="number"&&result!==401&&REFUSED.includes(result);
    if(refused)obsDraft.current=null;
@@ -467,7 +470,8 @@ function Bedside({lang,role,t,bed,wardId,where,nameOf,heading,plan,setPlan,next,
   setWorry(w.worrying?{lines,alerts:w}:null);setTold("idle");setUnread(w.unread);
   obsDraft.current=null;
   recorded(k,values,new Date().toISOString(),w.worrying||w.unread,d.observations.map(o=>o.observationId));
-  if(!noted)setStatus(ROUND_NOT_NOTED[lang]);
+  const left=[held,noted?"":ROUND_NOT_NOTED[lang]].filter(Boolean).join(" ");
+  if(left)setStatus(left);
  };
 
  const saveEntry=async(k:CheckId)=>{

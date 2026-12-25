@@ -24,7 +24,7 @@ import {Chips,Empty,Head,SearchBox,Table,cx,drawnCss as css} from "../drawn-work
 import {StockShell} from "../stock-office/StockShell";
 import {stockMoney} from "../stock-office/StockOfficeShared";
 import {rememberStockRecord,stockRecordName} from "../stock-office/stock-office-text";
-import {useStaffNames} from "../notes/use-staff-names";
+import {colleague,useStaffNames} from "../notes/use-staff-names";
 import {OFFICE_BASE} from "./StockRequestQueue";
 import {stepHref,useOpenOnce,useOpenStep} from "../stock-office/open-step";
 
@@ -68,7 +68,7 @@ export function StockApprovalQueue(){
  },[]);
  useEffect(load,[load]);
  useEffect(()=>{const id=setInterval(()=>{if(document.visibilityState==="visible")load();},30000);return ()=>clearInterval(id);},[load]);
- const name=useCallback((id:string)=>{if(!id)return "—";const p=staff.people.find(x=>x.practitionerId.toLowerCase()===id.toLowerCase());return p?.displayName??w.someone;},[staff,w]);
+ const name=useCallback((id:string)=>{if(!id)return "—";const p=colleague(staff,id);return p?.displayName??w.someone;},[staff,w]);
  const all=useMemo(()=>rows.state==="ok"?rows.value:[],[rows]);
  const items=useMemo<Item[]>(()=>all.map((r,i)=>{const k=s(r.kind) as ReadKind,id=s(r.id),ref=!NAMED_BY_PLACE.has(k)&&s(r.reference)||stockRecordName(r,s(r.since)?when(s(r.since)):"");
   const what=[s(r.what),k==="REQUEST"&&r.lines!=null?w.lines(Number(r.lines)||0):"",s(r.lot),r.quantity!=null?s(r.quantity):"",s(r.reason)].filter(Boolean).join(" · ");

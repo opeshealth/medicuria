@@ -72,3 +72,23 @@ test("reports carry their names and dates as staff write them, and the service s
  assert.match(c,/periodStart:day\(x\.periodStart\),periodEnd:day\(x\.periodEnd\),/);
  assert.doesNotMatch(c,/body:\{[^}]*dayShown\(/);
 });
+test("an indicator is proposed by choosing: source, domain, unit and currency follow from the choice",async()=>{
+ const {default:ts}=await import("typescript");
+ const c=read("components/support-clinics/connections-18.ts");
+ // The function itself is run, without the screens around it.
+ const js=ts.transpileModule('const trim=v=>(v??"").trim();\n'+block(c,"export function indicatorFrom","/** A definition's numerator"),{compilerOptions:{target:99,module:99}}).outputText;
+ const {indicatorFrom}=await import("data:text/javascript,"+encodeURIComponent(js));
+ const src=new Map([["m19.billing",{key:"m19.billing",name:"Billing",domain:"FINANCIAL",fields:["event_type","amount","currency"]}],["m02.schedule",{key:"m02.schedule",name:"Visits",domain:"OPERATIONS",fields:["event_type","wait_minutes"]}]]);
+ assert.deepEqual(indicatorFrom({f1:"m02.schedule|COUNT",f2:"NUMBER",f3:"MONTHLY"},src),{domain:"OPERATIONS",unit:"COUNT",definition:{schemaVersion:1,source:"m02.schedule",numerator:{agg:"COUNT"},frequency:"MONTHLY"}});
+ // The service refuses money without its currency.
+ const money=indicatorFrom({f1:"m19.billing|SUM|amount",f2:"NUMBER"},src);assert.equal(money.unit,"AMOUNT");assert.equal(money.definition.currencyField,"currency");
+ assert.equal(indicatorFrom({f1:"m02.schedule|SUM|wait_minutes",f2:"NUMBER"},src).unit,"MINUTES");
+ const share=indicatorFrom({f1:"m02.schedule|COUNT",only:"m02.schedule|event_type",value:"MISSED",f2:"ALL"},src);
+ assert.equal(share.unit,"PERCENT");assert.deepEqual(share.definition.denominator,{agg:"COUNT"});assert.deepEqual(share.definition.numerator.where,[{field:"event_type",op:"eq",value:"MISSED"}]);
+ // A percentage without a condition, a condition without its value or of another source, and an unknown source are refused.
+ for(const v of [{f1:"m02.schedule|COUNT",f2:"ALL"},{f1:"m02.schedule|COUNT",only:"m02.schedule|event_type"},{f1:"m02.schedule|COUNT",only:"m19.billing|event_type",value:"X"},{f1:"x|COUNT"}])assert.equal(indicatorFrom(v,src),null);
+});
+test("a new version of a report form is read from its file, never typed",()=>{
+ const f=block(read("components/support-clinics/connections-18.ts"),"const reportforms:Conn=","/** A source of figures");
+ assert.match(f,/createHref:screenPath\("M28-S27"\)/);assert.doesNotMatch(f,/JSON\.parse/);
+});

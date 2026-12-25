@@ -47,7 +47,7 @@ class PatientScreensPgTest {
    "NOCREATEROLE NOCREATEDB NOREPLICATION PASSWORD 'm18-ci-only';END IF;END $$");
   admin.execute("DROP SCHEMA IF EXISTS medicuria_portal CASCADE");
   try(Connection c=administrator.getConnection();Statement s=c.createStatement();var files=Files.list(Path.of("db","migration"))){
-   for(Path f:files.sorted().toList())s.execute(Files.readString(f));
+   for(Path f:files.sorted(Comparator.comparingInt((Path f)->Integer.parseInt(f.getFileName().toString().replaceAll("^V(\\d+)__.*","$1")))).toList())s.execute(Files.readString(f));
   }
   runtime=new DriverManagerDataSource(url,"medicuria_portal_runtime","m18-ci-only");
   var jdbc=new JdbcTemplate(runtime);
@@ -106,7 +106,7 @@ class PatientScreensPgTest {
  }
  /** What the administrator sets on the portal settings screen is what patients meet: closed portal, delay before results, no requests. */
  @Test void theHospitalsPortalSettingsAreObeyed(){
-  var admin2=new PortalAdminStore(store,new JdbcTemplate(runtime),true,0,true);
+  var admin2=new PortalAdminStore(store,new JdbcTemplate(runtime),true,0,true,true);
   var rel=store.requestRelease(who(A),key(),new ReleaseRequest(PATIENT,"RESULT-REF-DELAY"));
   store.approveRelease(who(B),key(),rid(rel),new Version(1));
   assertEquals(1,((List<?>)ps.record(sess(patientAcct),null).get("items")).size());

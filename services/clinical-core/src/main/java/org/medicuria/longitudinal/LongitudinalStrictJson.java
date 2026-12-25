@@ -8,7 +8,8 @@ import java.util.*;
 public final class LongitudinalStrictJson {
   private LongitudinalStrictJson(){}
   public record Body(UUID commandId,long expectedRevision,String operation,Map<String,String> inputs) {}
-  /** Exactly four members are accepted: commandId, expectedRevision, operation and inputs. All inputs are texts. */
+  /** Exactly four members are accepted: commandId, expectedRevision, operation and inputs. All inputs are texts, except the readings of a set of vital
+   *  signs (observation.capture_vitals), which become one canonical text (see {@link VitalSignsSet}). */
   public static Body decode(byte[] bytes){
     if(bytes==null||bytes.length==0||bytes.length>32768)throw new IllegalArgumentException("invalid body size");
     String text;
@@ -68,7 +69,14 @@ public final class LongitudinalStrictJson {
     }
     Map<String,String> inputs(){need('{');Map<String,String> a=new LinkedHashMap<>();if(eat('}'))return a;
       do{String k=str();if(a.containsKey(k)||a.size()>=32)throw new IllegalArgumentException("duplicate or excessive input");
-        need(':');a.put(k,str());if(eat('}'))return a;need(',');}while(true);
+        need(':');a.put(k,k.equals("readings")?VitalSignsSet.encode(readings()):str());if(eat('}'))return a;need(',');}while(true);
+    }
+    List<Map<String,String>> readings(){need('[');List<Map<String,String>> a=new ArrayList<>();
+      do{need('{');Map<String,String> r=new LinkedHashMap<>();
+        do{String k=str();if(r.containsKey(k)||r.size()>=8)throw new IllegalArgumentException("duplicate or excessive member");
+          need(':');r.put(k,str());}while(eat(','));
+        need('}');if(a.size()>=VitalSignsSet.MAX)throw new IllegalArgumentException("excessive readings");a.add(r);}while(eat(','));
+      need(']');return a;
     }
     Map<String,Object> root(){need('{');Map<String,Object> r=new LinkedHashMap<>();
       do{String k=str();if(r.containsKey(k)||r.size()>4)throw new IllegalArgumentException("duplicate or excessive field");

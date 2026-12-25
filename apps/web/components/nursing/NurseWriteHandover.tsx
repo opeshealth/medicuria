@@ -35,8 +35,8 @@ import {allergyCall} from "../../lib/allergies/client";
 import {allergyStateFrom} from "../../lib/allergies/use-patient-allergy";
 import {allergyWords} from "../../lib/allergies/allergy-reading.mjs";
 import {mayRead} from "../../lib/app-shell/viewer-access";
-import {isoToFacilityInput} from "../dashboards/kit";
-import {fillFromRecords,handoverRefusal,ownTodo,type StayRecords} from "./handover-records.mjs";
+import {confirmAccessible,isoToFacilityInput} from "../dashboards/kit";
+import {fillFromRecords,handoverRefusal,openHandover,ownTodo,type StayRecords} from "./handover-records.mjs";
 import {commandIds,isId,refusal} from "../../lib/nursing/task-direction";
 import {handoverBody} from "../../lib/nursing/carry-out.mjs";
 import {usePatientIdentities} from "../shared-pickers/pickers";
@@ -66,7 +66,8 @@ export const WRITE_HANDOVER_TEXT={
   eTo:"Choose who receives it",eNone:"Include at least one patient",eSituation:"Write the situation",eBackground:"Write the background (the handover service needs it)",
   eAssessment:"Write the assessment (the handover service needs it)",eTodo:"Write what to do",eLong:"This part is too long (1000 characters at most)",
   sentAll:"Handover sent to {n}. Nothing is handed over until they accept it.",sentSome:"{k} of {t} patients sent. Press Send handover again for the others: nothing is sent twice.",
-  refused:"Not sent: ",lvLabel:"Condition",todoLabel:"To do",waitLabel:"Waiting for",shiftLabel:"Shift",generalLabel:"General message",someone:"Not named"},
+  refused:"Not sent: ",lvLabel:"Condition",todoLabel:"To do",waitLabel:"Waiting for",shiftLabel:"Shift",generalLabel:"General message",someone:"Not named",
+  replaceTitle:"Replace the waiting handover?",replace:"{a} already handed {p} over to {b}, who has not accepted it. Yours takes its place; the earlier one is kept as withdrawn, with your name.",replaceYes:"Replace it"},
  fr:{back:"Retour",title:"Écrire la transmission",draft:"Enregistrer le brouillon",draftKept:"Brouillon gardé sur cet écran. Envoyez-le quand il est prêt.",shiftCard:"Équipe et destinataire",shift:"Équipe",
   shifts:["Jour vers nuit","Nuit vers jour","Garde du week-end"],ward:"Service",to:"Transmettre à *",choose:"Choisir…",general:"Message général",include:"Inclure",
   levels:{Unstable:"Instable",Watch:"À surveiller",Stable:"Stable"},condition:"État de {n}",chooseLevel:"Choisir l’état",eLevel:"Choisissez l’état",levelNotKept:"La transmission est envoyée, mais l’état n’a pas été enregistré. Appuyez de nouveau sur Envoyer la transmission. ",
@@ -77,7 +78,8 @@ export const WRITE_HANDOVER_TEXT={
   eTo:"Choisissez qui la reçoit",eNone:"Incluez au moins un patient",eSituation:"Écrivez la situation",eBackground:"Écrivez le contexte (le service des transmissions l’exige)",
   eAssessment:"Écrivez l’évaluation (le service des transmissions l’exige)",eTodo:"Écrivez ce qu’il faut faire",eLong:"Cette partie est trop longue (1000 caractères au plus)",
   sentAll:"Transmission envoyée à {n}. Rien n’est transmis tant qu’elle n’est pas acceptée.",sentSome:"{k} patients sur {t} envoyés. Appuyez de nouveau sur Envoyer la transmission pour les autres : rien n’est envoyé deux fois.",
-  refused:"Non envoyé : ",lvLabel:"État",todoLabel:"À faire",waitLabel:"En attente de",shiftLabel:"Équipe",generalLabel:"Message général",someone:"Non nommé"},
+  refused:"Non envoyé : ",lvLabel:"État",todoLabel:"À faire",waitLabel:"En attente de",shiftLabel:"Équipe",generalLabel:"Message général",someone:"Non nommé",
+  replaceTitle:"Remplacer la transmission en attente ?",replace:"{a} a déjà transmis {p} à {b}, qui ne l’a pas acceptée. La vôtre prend sa place ; la précédente est gardée comme retirée, avec votre nom.",replaceYes:"Remplacer"},
 } as const;
 
 type Note={patientId:string;encounterId:string;bed:string;include:boolean;lv:Level|"";s:string;b:string;a:string;r:string;td:string;pd:string};
@@ -165,6 +167,17 @@ export function NurseWriteHandover({received,onClose}:{received:Json[];onClose:(
  const name=(pid:string)=>who[pid]?.name??(who[pid]?.loading?"…":t.someone);
  const saveDraft=()=>{kept={ward,shift,to,general,notes:Object.fromEntries(notes.map(n=>[n.patientId,n]))};say(t.draftKept);};
  const cancel=()=>{kept=null;onClose("");};
+ /** Another handover of this patient still waits, perhaps for somebody who has gone home. The nurse replaces it here in one press. "" = the way is clear; otherwise what to show. */
+ async function replaceOpen(n:Note):Promise<string>{
+  const list=await nursingCall("GET","encounters/"+n.encounterId+"/handovers"),old=list.ok?openHandover(list.data.handovers):null;
+  if(!old)return handoverRefusal("handover_open_exists",L);
+  const named=(v:unknown)=>staff.find(str(v))?.displayName??t.someone;
+  if(!await confirmAccessible(t.replace.replace("{a}",named(old.senderId)).replace("{p}",name(n.patientId)).replace("{b}",named(old.receiverId)),L,{title:t.replaceTitle,confirmLabel:t.replaceYes,cancelLabel:t.cancel,tone:"primary"}))return handoverRefusal("handover_open_exists",L);
+  const said={handover:str(old.handoverId).toLowerCase(),reasonCode:"HANDOVER_SUPERSEDED"};
+  const w=await nursingCall("POST","handovers/"+said.handover+"/withdraw",{commandId:cmds.id("replace",said),reasonCode:said.reasonCode});
+  if(!w.ok)return refusal(w.error,L,serverMessage);
+  cmds.done("replace",said);return "";
+ }
  async function send(){
   if(busy)return;
   if(!isId(to)){setBad("hoto");setToast(t.eTo);document.getElementById("hoto")?.focus();return;}
@@ -181,7 +194,9 @@ export function NurseWriteHandover({received,onClose}:{received:Json[];onClose:(
   try{
    for(const {n,b} of built){
     if(!b.ok||sent.current.has(n.patientId))continue;
-    const r=await nursingCall("POST","encounters/"+n.encounterId+"/handovers",{commandId:cmds.id("handover",b.body),...b.body});
+    const put=()=>nursingCall("POST","encounters/"+n.encounterId+"/handovers",{commandId:cmds.id("handover",b.body),...b.body});
+    let r=await put();
+    if(!r.ok&&r.error==="handover_open_exists"){const why=await replaceOpen(n);if(why){setToast(t.refused+name(n.patientId)+": "+why);return;}r=await put();}
     // Both commands keep their ids until both are kept, so pressing Send again repeats the handover as a replay and not as a second one.
     if(r.ok&&n.lv){const id=str(r.data.handoverId).toLowerCase(),said={handover:id,stability:STABILITY[n.lv]};
      const k=await nursingCall("POST","handovers/"+id+"/stability",{commandId:cmds.id("stability",said),stability:said.stability});

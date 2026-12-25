@@ -911,6 +911,9 @@ public final class DoseAdministrationJdbc {
    out.put("administrationSites",sites);
    out.put("manualDoseSecondPerson",WorkflowRules.on(c,a,WorkflowRule.MEDICATION_MANUAL_DOSE_SECOND_PERSON));
    out.put("bedsideWitnessPin",p.bedsideWitnessPin()&&ports.witnessPinConfigured());
+   out.put("batchAndExpiryRequired",WorkflowRules.on(c,a,WorkflowRule.MEDICATION_DOSE_BATCH_AND_EXPIRY));
+   // Said before the form is filled in. Only for the screen: every check, dose and outcome asks again.
+   out.put("mayRecordDoses",registered(c,a,a.actorId(),p,now)||WorkByJob.allows(c,a,p.requiredPrivilegeCodes()));
    return out;
   });
  }

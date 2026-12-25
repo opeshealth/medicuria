@@ -97,43 +97,58 @@ public final class TriageFacilityQueueHttpHandler implements HttpHandler {
    ",\"signedAt\":"+text(s.signedAt()==null?null:s.signedAt().toString())+",\"visitReason\":"+text(s.visitReason())+
    (i.standing()==null?"":",\"standing\":"+i.standing())+"}";
  }
- /** Builds the answer patient by patient, each under its own evidence. Reaching a bound sets "truncated". */
- private String build(TrustedAccessContext actor,TriageAuthenticatedReadGateway.View kind,UUID station,Instant after,Instant now){
+ /** What one patient-scoped read gives for one patient; null: nothing. */
+ @FunctionalInterface private interface PatientRead<T> { T of(UUID patient,List<UUID> caseIds,org.medicuria.security.TrustedClinicalAccessEvidence proof); }
+ private record Found<T>(Map<UUID,T> patients,boolean truncated){}
+ /** Reads patient by patient, each under its own evidence. Reaching a bound sets "truncated". */
+ private <T> Found<T> eachPatient(TrustedAccessContext actor,boolean onlyOpen,Instant now,PatientRead<T> read){
    var patients=new TreeSet<>(actor.permittedPatientIds());
    boolean truncated=false;
-   List<Item> items=new ArrayList<>();
    int visited=0;
    // A facility-wide scope can hold thousands of patients, most with no triage case. The case-id lookup (RLS-scoped to
    // this one patient, ids only, nothing disclosed) runs first; evidence is resolved only for patients who have a case,
    // and the patient cap counts those patients, so patients beyond the first MAX_PATIENTS ids are no longer hidden.
    // List views read only cases flagged open (V219); station, clinician and arrival views still read every case.
-   boolean onlyOpen=kind==TriageAuthenticatedReadGateway.View.FACILITY_QUEUE||kind==TriageAuthenticatedReadGateway.View.PENDING_HANDOVERS||kind==TriageAuthenticatedReadGateway.View.MANUAL_ESCALATIONS||kind==TriageAuthenticatedReadGateway.View.PENDING_REASSESSMENTS||kind==TriageAuthenticatedReadGateway.View.SAFETY_HOLDS||kind==TriageAuthenticatedReadGateway.View.AWAITING_PRIORITY||kind==TriageAuthenticatedReadGateway.View.AWAITING_ASSIGNMENT||kind==TriageAuthenticatedReadGateway.View.CONSULTATION_WAITING;
-   List<Map.Entry<UUID,List<UUID>>> work=new ArrayList<>();
+   Map<UUID,List<UUID>> work=new LinkedHashMap<>();
    for(var entry:cases.of(actor.tenantId(),actor.facilityId(),patients,MAX_CASES_PER_PATIENT+1,onlyOpen).entrySet()){
     if(entry.getValue()==null||entry.getValue().isEmpty())continue;
     if(visited++==MAX_PATIENTS){truncated=true;break;}
-    work.add(entry);
+    List<UUID> ids=entry.getValue();
+    if(ids.size()>MAX_CASES_PER_PATIENT){truncated=true;ids=ids.subList(0,MAX_CASES_PER_PATIENT);}
+    work.put(entry.getKey(),ids);
    }
    // Each patient is independent (own evidence, own RLS-scoped transaction), so they are read concurrently, within the two limits above.
-   // Any failure other than a per-patient denial still fails the whole request closed, as before.
-   final UUID fStation=station;final Instant fAfter=after;
+   return new Found<>(together(work.keySet(),patient->{
+      var proof=within(network,()->evidence.resolve(actor,patient,"triage:read",now));
+      if(proof==null||proof.isEmpty())return null;
+      try{return within(database,()->read.of(patient,work.get(patient),proof.get()));}
+      catch(SecurityException denied){return null;/* this patient stays undisclosed; the others are unaffected */}
+   }),truncated);
+ }
+ /** Runs one piece of work for each patient at the same time. Any failure other than a per-patient denial fails the whole request closed. */
+ private static <T> Map<UUID,T> together(Collection<UUID> patients,java.util.function.Function<UUID,T> work){
+   Map<UUID,T> out=new LinkedHashMap<>();
+   try(var pool=java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()){
+    Map<UUID,java.util.concurrent.Future<T>> futures=new LinkedHashMap<>();
+    for(UUID patient:patients)futures.put(patient,pool.submit(()->work.apply(patient)));
+    for(var f:futures.entrySet()){
+     try{T value=f.getValue().get(30,java.util.concurrent.TimeUnit.SECONDS);if(value!=null)out.put(f.getKey(),value);}
+     catch(java.util.concurrent.ExecutionException e){if(e.getCause() instanceof RuntimeException r)throw r;throw new IllegalStateException("triage_unavailable",e);}
+     catch(InterruptedException|java.util.concurrent.TimeoutException e){if(e instanceof InterruptedException)Thread.currentThread().interrupt();throw new IllegalStateException("triage_unavailable",e);}
+    }
+   }
+   return out;
+ }
+ /** The answer of one list: its rows with what is read live for them (the payment, or where a signed patient stands), oldest arrival first. */
+ private String answer(TrustedAccessContext actor,TriageAuthenticatedReadGateway.View kind,Found<List<TriageReadService.Summary>> found,Instant now){
    final TriagePaymentClearance payment=kind==TriageAuthenticatedReadGateway.View.FACILITY_QUEUE||kind==TriageAuthenticatedReadGateway.View.STATION_QUEUE?(clearance==null||paymentAsked.test(actor)?clearance:NOT_ASKED):null;
    final java.util.concurrent.atomic.AtomicInteger reads=new java.util.concurrent.atomic.AtomicInteger(MAX_CLEARANCE_READS);
    final boolean asksStandings=withStandings(kind);
    final java.util.concurrent.atomic.AtomicInteger standingReads=new java.util.concurrent.atomic.AtomicInteger(MAX_STANDING_READS);
-   boolean[] cut={false};
-   try(var pool=java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()){
-    List<java.util.concurrent.Future<List<Item>>> futures=new ArrayList<>();
-    for(var entry:work){
-     final UUID patient=entry.getKey();List<UUID> all=entry.getValue();
-     if(all.size()>MAX_CASES_PER_PATIENT)cut[0]=true;
-     final List<UUID> ids=all.size()>MAX_CASES_PER_PATIENT?all.subList(0,MAX_CASES_PER_PATIENT):all;
-     futures.add(pool.submit(()->{
-      var proof=within(network,()->evidence.resolve(actor,patient,"triage:read",now));
-      if(proof==null||proof.isEmpty())return List.<Item>of();
-      try{
+   List<Item> items=new ArrayList<>();
+   together(found.patients().keySet(),patient->{
        List<Item> out=new ArrayList<>();
-       for(var s:within(database,()->reader.read(actor,proof.get(),patient,ids,kind,now,fStation,fAfter)).summaries()){
+       for(var s:found.patients().get(patient)){
         if(payment!=null&&needsClearance(s)&&reads.getAndDecrement()>0){
          TriagePaymentClearance.Answer live;
          try{live=within(network,()->payment.current(actor,patient,s.id()));}catch(RuntimeException unavailable){live=TriagePaymentClearance.Answer.UNAVAILABLE;}
@@ -142,74 +157,91 @@ public final class TriageFacilityQueueHttpHandler implements HttpHandler {
         else out.add(new Item(patient,s));
        }
        return out;
-      }
-      catch(SecurityException denied){return List.<Item>of();/* this patient stays undisclosed; the others are unaffected */}
-     }));
-    }
-    for(var f:futures){
-     try{items.addAll(f.get(30,java.util.concurrent.TimeUnit.SECONDS));}
-     catch(java.util.concurrent.ExecutionException e){if(e.getCause() instanceof RuntimeException r)throw r;throw new IllegalStateException("triage_unavailable",e);}
-     catch(InterruptedException|java.util.concurrent.TimeoutException e){if(e instanceof InterruptedException)Thread.currentThread().interrupt();throw new IllegalStateException("triage_unavailable",e);}
-    }
-   }
-   if(cut[0])truncated=true;
+   }).values().forEach(items::addAll);
+   boolean truncated=found.truncated();
    items.sort(Comparator.comparing((Item i)->i.summary().arrivedAt()).thenComparing(i->i.summary().id()));
    if(items.size()>MAX_ITEMS){truncated=true;items=items.subList(0,MAX_ITEMS);}
   return "{\"items\":["+String.join(",",items.stream().map(TriageFacilityQueueHttpHandler::render).toList())+"],\"truncated\":"+truncated+"}";
  }
 
+ /**
+  * Why a board was slow: it shows four or five of these lists at once, and each list read every open case of the hospital again, with the consent answer,
+  * the database and the decryption for each patient. All of them are now chosen from one read of the open cases, kept for the same person only.
+  */
+ private Kept<Found<Map<TriageAuthenticatedReadGateway.View,List<TriageReadService.Summary>>>> openCases(String user,TrustedAccessContext actor,boolean live,Instant now){
+  return shared(openKept,"open|"+user,actor,live,()->eachPatient(actor,true,now,(patient,ids,proof)->reader.readOpenLists(actor,proof,patient,ids,now)));
+ }
+ private String list(String user,String query,TrustedAccessContext actor,TriageAuthenticatedReadGateway.View kind,UUID station,Instant after,Instant now){
+  if(!TriageAuthenticatedReadGateway.OPEN_LISTS.contains(kind))
+   return shared(kept,user+"|"+query,actor,false,()->answer(actor,kind,eachPatient(actor,false,now,(patient,ids,proof)->reader.read(actor,proof,patient,ids,kind,now,station,after).summaries()),now)).value();
+  // Where a signed patient stands is read for every request: a ticket moves without a write to the triage case.
+  if(withStandings(kind))return answer(actor,kind,only(openCases(user,actor,true,now).value(),kind),now);
+  // A list written from the open cases is as old as they are, never younger: it serves only as long as the very copy it was written from.
+  String key=user+"|"+query;
+  synchronized(locks.computeIfAbsent(key,z->new Object())){
+   var open=openCases(user,actor,false,now);
+   var had=kept.get(key);
+   if(had!=null&&had.at()==open.at())return had.value();
+   String body=answer(actor,kind,only(open.value(),kind),now);
+   kept.put(key,new Kept<>(body,open.gen(),open.at(),open.done()));
+   return body;
+  }
+ }
+ private static Found<List<TriageReadService.Summary>> only(Found<Map<TriageAuthenticatedReadGateway.View,List<TriageReadService.Summary>>> all,TriageAuthenticatedReadGateway.View kind){
+  Map<UUID,List<TriageReadService.Summary>> out=new LinkedHashMap<>();
+  all.patients().forEach((patient,lists)->{var rows=lists.get(kind);if(rows!=null&&!rows.isEmpty())out.put(patient,rows);});
+  return new Found<>(out,all.truncated());
+ }
+
  /** A result is kept for a few seconds per user and query and dropped when a triage case is written (after a one-second settle, so a burst of writes cannot force a re-read per request).
+  * The seconds count from the end of the read: counted from its start, a read slower than them was thrown away the moment it was ready, and every request that had waited for it read everything again.
   * The settle never applies to the user who wrote: a copy older than their own committed write is not shown back to them, so the step they have just recorded is on their board at once.
   * Identical concurrent requests share one read, and at most RECOMPUTE reads run at once. When all are busy a request that already has an earlier result for the same user and query
   * is answered with it (at most STALE_NANOS old) instead of queuing; one with none waits its turn. Each user keeps their own key, so nobody is ever shown another user's board. */
  private static final long KEEP_NANOS=5_000_000_000L,SETTLE_NANOS=1_000_000_000L,STALE_NANOS=30_000_000_000L,WAIT_NANOS=25_000_000_000L;
  private static final java.util.concurrent.Semaphore RECOMPUTE=new java.util.concurrent.Semaphore(3);
- private record Kept(String body,long gen,long at){}
- private final java.util.concurrent.ConcurrentHashMap<String,Kept> kept=new java.util.concurrent.ConcurrentHashMap<>();
+ /** @param at when the read began, for what was written since; @param done when it ended, for how long it is kept */
+ private record Kept<T>(T value,long gen,long at,long done){}
+ private final java.util.concurrent.ConcurrentHashMap<String,Kept<String>> kept=new java.util.concurrent.ConcurrentHashMap<>();
+ private final java.util.concurrent.ConcurrentHashMap<String,Kept<Found<Map<TriageAuthenticatedReadGateway.View,List<TriageReadService.Summary>>>>> openKept=new java.util.concurrent.ConcurrentHashMap<>();
  private final java.util.concurrent.ConcurrentHashMap<String,Object> locks=new java.util.concurrent.ConcurrentHashMap<>();
- /** {@code live}: read again for every request, never from a kept copy, still under the limit of reads at once. */
- private String cached(String key,TrustedAccessContext reader,boolean live,java.util.function.Supplier<String> compute){
-  if(live){
-   boolean held=false;
-   try{
-    held=RECOMPUTE.tryAcquire(WAIT_NANOS,java.util.concurrent.TimeUnit.NANOSECONDS);
-    if(!held)throw new IllegalStateException("triage_busy");
-    return compute.get();
-   }catch(InterruptedException e){Thread.currentThread().interrupt();throw new IllegalStateException("triage_unavailable",e);}
-   finally{if(held)RECOMPUTE.release();}
-  }
-  Kept k=kept.get(key);
-  if(fresh(k,reader))return k.body();
+ /**
+  * @param live only a copy that was ready within the last second, with no case written since, serves (the lists of one page asked together); an older one never does, however busy
+  */
+ private <T> Kept<T> shared(java.util.concurrent.ConcurrentHashMap<String,Kept<T>> store,String key,TrustedAccessContext reader,boolean live,java.util.function.Supplier<T> compute){
+  Kept<T> k=store.get(key);
+  if(fresh(k,reader,live))return k;
   Object lock=locks.computeIfAbsent(key,z->new Object());
   synchronized(lock){
-   k=kept.get(key);
-   if(fresh(k,reader))return k.body();
+   k=store.get(key);
+   if(fresh(k,reader,live))return k;
    // A copy from before this user's own write is as good as none: they wait their turn for a new read rather than see it.
-   boolean usable=k!=null&&!ownWriteSince(k,reader);
+   boolean usable=!live&&k!=null&&!ownWriteSince(k,reader);
    boolean held=false;
    try{
     held=RECOMPUTE.tryAcquire(usable?2_000_000_000L:WAIT_NANOS,java.util.concurrent.TimeUnit.NANOSECONDS);
     if(!held){
-     if(usable&&System.nanoTime()-k.at()<STALE_NANOS)return k.body();
+     if(usable&&System.nanoTime()-k.at()<STALE_NANOS)return k;
      throw new IllegalStateException("triage_busy");
     }
     // The moment is taken before the read, so a write committed while it runs counts as later than this copy.
     long gen=TriageJdbcPersistence.writes(),at=System.nanoTime();
-    String body=compute.get();
-    if(kept.size()>2000){kept.clear();locks.clear();}
-    kept.put(key,new Kept(body,gen,at));
-    return body;
+    T value=compute.get();
+    if(store.size()>2000){store.clear();locks.clear();}
+    k=new Kept<>(value,gen,at,System.nanoTime());
+    store.put(key,k);
+    return k;
    }catch(InterruptedException e){Thread.currentThread().interrupt();throw new IllegalStateException("triage_unavailable",e);}
    finally{if(held)RECOMPUTE.release();}
   }
  }
- private static boolean ownWriteSince(Kept k,TrustedAccessContext reader){return TriageJdbcPersistence.wroteSince(reader.tenantId(),reader.facilityId(),reader.actorId(),k.at());}
- private static boolean fresh(Kept k,TrustedAccessContext reader){
+ private static boolean ownWriteSince(Kept<?> k,TrustedAccessContext reader){return TriageJdbcPersistence.wroteSince(reader.tenantId(),reader.facilityId(),reader.actorId(),k.at());}
+ private static boolean fresh(Kept<?> k,TrustedAccessContext reader,boolean live){
   if(k==null)return false;
-  long age=System.nanoTime()-k.at();
-  if(age>=KEEP_NANOS)return false;
+  long age=System.nanoTime()-k.done();
+  if(age>=(live?SETTLE_NANOS:KEEP_NANOS))return false;
   if(k.gen()==TriageJdbcPersistence.writes())return true;
-  return age<SETTLE_NANOS&&!ownWriteSince(k,reader);
+  return !live&&age<SETTLE_NANOS&&!ownWriteSince(k,reader);
  }
  /** One request: route, headers, bearer, view and filters, then the queue. */
  @Override public void handle(HttpExchange x)throws IOException{
@@ -246,8 +278,8 @@ public final class TriageFacilityQueueHttpHandler implements HttpHandler {
    // Reading the waiting list needs triage:read; queue commands keep triage:queue.
    if(!actor.capabilities().contains("triage:read")){fail(x,404,"not_found",rid);return;}
    final UUID fStation0=station;final Instant fAfter0=after;
-   String key=actor.tenantId()+"|"+actor.facilityId()+"|"+actor.actorId()+"|"+q;
-   ClinicalResponse.send(x,200,cached(key,actor,withStandings(kind),()->build(actor,kind,fStation0,fAfter0,now)),rid);
+   String user=actor.tenantId()+"|"+actor.facilityId()+"|"+actor.actorId();
+   ClinicalResponse.send(x,200,list(user,q,actor,kind,fStation0,fAfter0,now),rid);
   }catch(IllegalArgumentException|java.time.format.DateTimeParseException e){fail(x,400,"invalid_request",rid);}
    catch(RuntimeException e){fail(x,503,"service_unavailable",rid);}
  }

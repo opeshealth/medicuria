@@ -17,6 +17,8 @@ import css from "./pickers.module.css";
 export type PickerLocale="en"|"fr";
 type PatientRow={patientId:string;identityStatus:string;revision?:number};
 type Page={items:PatientRow[];nextCursor?:string};
+/** A date of birth as people read it here, day first; the services keep year first. */
+const dayFirst=(v:string|null|undefined)=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v??"");return m?m[3]+"/"+m[2]+"/"+m[1]:v||"—";};
 type Detail={legalName:string|null;dateOfBirth:string|null};
 type Search={items:PatientRow[]};
 export type EncounterRow={patientId:string;encounterId:string;stage:string;revision:number;startedAt:string|null;updatedAt:string};
@@ -79,7 +81,7 @@ export function PatientPicker({id,value,onChange,lang="en",label,includeMerged=f
  const options=rows.filter(r=>includeMerged||r.identityStatus!=="MERGED");
  // All the names of the list in one read. Read one by one, the list said "Name not shown" for most patients for many seconds.
  const names=usePatientIdentities(options.map(r=>r.patientId));
- const rowLabel=(id:string)=>{const d=names[id];return (d?.name??(d?.loading?patientLabel(d,lang):t.unnamed))+" · "+(d?.dob??"—")+" · "+recordNumber(id);};
+ const rowLabel=(id:string)=>{const d=names[id];return (d?.name??(d?.loading?patientLabel(d,lang):t.unnamed))+" · "+dayFirst(d?.dob)+" · "+recordNumber(id);};
  const known=!value||options.some(r=>r.patientId===value);
  return <div className={css.picker} data-patient-picker={id} role="group" aria-labelledby={id+"-group"}>
   <span id={id+"-group"} className={css.legend}>{label??t.patient}</span>
@@ -92,12 +94,12 @@ export function PatientPicker({id,value,onChange,lang="en",label,includeMerged=f
   <label htmlFor={id} className={css.label}>{t.list}
    <select id={id} value={value} aria-describedby={describedBy} onChange={e=>onChange(e.target.value)}>
     <option value="">{t.none}</option>
-    {!known&&<option value={value}>{detail?.patient===value?(detail.data.legalName??t.unnamed)+" · "+(detail.data.dateOfBirth??"—")+" · ":""}{recordNumber(value)}</option>}
+    {!known&&<option value={value}>{detail?.patient===value?(detail.data.legalName??t.unnamed)+" · "+dayFirst(detail.data.dateOfBirth)+" · ":""}{recordNumber(value)}</option>}
     {options.map(r=><option key={r.patientId} value={r.patientId}>{rowLabel(r.patientId)}</option>)}
    </select></label>
   {listNote&&<p className={css.note} role="status">{listNote}</p>}
   {more&&<p className={css.note} data-more-patients="">{(noRight||refused?t.firstOnly:t.firstShown)(rows.length)}</p>}
-  {value&&detail?.patient===value&&<p className={css.note}>{t.selected}: <strong>{detail.data.legalName??"—"}</strong>{detail.data.dateOfBirth?" · "+detail.data.dateOfBirth:""}</p>}
+  {value&&detail?.patient===value&&<p className={css.note}>{t.selected}: <strong>{detail.data.legalName??"—"}</strong>{detail.data.dateOfBirth?" · "+dayFirst(detail.data.dateOfBirth):""}</p>}
  </div>;
 }
 

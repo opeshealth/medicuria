@@ -25,6 +25,16 @@ test("a recorded allergy is always left out, and typed words become codes",()=>{
  assert.deepEqual(codesOfWords("lait, Œuf\ndried fish; "),["MILK","EGG","DRIED_FISH"]);
  assert.deepEqual(excludedOf({state:"listed",codes:["PEANUT","EGG"],at:null},codesOfWords("egg")),["PEANUT","EGG"]);
 });
+test("an allergy without a code is shown in words, to be compared by the person who approves",()=>{
+ const line=recordedAllergies({allergenCodes:null,allergyWords:["Yam","Red pepper"],allergyWordsVersion:4});
+ assert.deepEqual([line.state,line.words,line.version],["words",["Yam","Red pepper"],4]);
+ assert.equal(recordedAllergies({allergies:[],allergiesInWords:[{allergyWords:["Yam"],sourceVersion:4,verifiedAt:"2026-12-24T08:00:00Z"}]}).version,4);
+ assert.equal(recordedAllergies({allergyWords:["Yam"]}).state,"unknown","words nobody can confirm are not readable");
+ for(const [lang,re] of [["en",/you confirm/],["fr",/vous confirmez/]]){const w=allergyWords(line,lang,day);assert.match(w.warn,/Yam, Red pepper/);assert.match(w.warn,re);}
+ assert.deepEqual(excludedOf(line,["MILK"]),["MILK"]);assert.match(allergyRefusal("allergy_words_confirmation_required",["Yam"],"fr"),/Yam/);
+ const c=readFileSync("apps/web/components/support-clinics/connections-18.ts","utf8");
+ assert.match(c,/wordsShown\.set\(row\.id,known\.version\)/);assert.match(c,/confirmedAllergyVersion:wordsShown\.get\(row\.id\)/);
+});
 test("the refusal names the allergy in both languages",()=>{
  assert.match(allergyRefusal("allergen_not_excluded",["PEANUT","TREE_NUT"],"en"),/Peanut, Tree nuts/);
  assert.match(allergyRefusal("allergen_not_excluded",["PEANUT"],"fr"),/Arachide/);

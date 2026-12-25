@@ -85,7 +85,7 @@ export function NotificationsView({sub,openHref}:{sub?:string;/** Where Open lea
  const noteId=useId(),noteField=useRef<HTMLTextAreaElement>(null);
  const lang=tr("en","fr") as "en"|"fr";
  /** The title in the reader's language; without one, the kind of message in words, never its reference code alone. */
- const titleOf=(i:Item)=>own(i.title,lang==="fr")||noticeKind(i.templateRef,lang)||kindLabel(i.kind,tr);
+ const titleOf=(i:Item)=>own(i.title,lang==="fr",i.templateRef)||noticeKind(i.templateRef,lang)||kindLabel(i.kind,tr);
  const [busy,setBusy]=useState(false),[problem,setProblem]=useState("");
  const keys=useRef(new Map<string,string>());
  /** Acknowledges one notice. Its key is dropped only after a definite answer, so a retry after a lost reply is the same command. */
@@ -146,7 +146,7 @@ export function NotificationsView({sub,openHref}:{sub?:string;/** Where Open lea
  if(view==="one"&&one)return <>
   <Crumb items={[{label:tr("Notifications","Notifications"),go:toList}]} current={titleOf(one)}/>
   <Head icon={Bell} title={titleOf(one)} sub={one.createdAt?showTime(one.createdAt):"—"}>{urgent(one)&&<Pill tone="urg">{tr("Urgent","Urgent")}</Pill>}{one.acked&&<Pill tone="ok">{tr("Acknowledged","Acquitté")}</Pill>}</Head>
-  <Card title={tr("Message","Message")} id="nt-one"><p style={{whiteSpace:"pre-line",overflowWrap:"anywhere"}}>{one.body?own(one.body,lang==="fr"):titleOf(one)}</p>
+  <Card title={tr("Message","Message")} id="nt-one"><p style={{whiteSpace:"pre-line",overflowWrap:"anywhere"}}>{one.body?own(one.body,lang==="fr",one.templateRef):titleOf(one)}</p>
    {waits(one)&&<div className="cx-form"><label htmlFor={noteId}><span>{one.noteRequired?tr("What you did (required)","Ce que vous avez fait (obligatoire)"):tr("Note (optional)","Note (facultatif)")}</span>
     <textarea id={noteId} ref={noteField} rows={3} maxLength={500} value={note} onChange={e=>setNote(e.target.value)} aria-required={one.noteRequired||undefined} aria-describedby={problem?noteId+"-e":undefined}/></label></div>}
    {problem&&<p role="alert" id={noteId+"-e"}>{problem}</p>}

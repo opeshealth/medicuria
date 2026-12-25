@@ -124,7 +124,7 @@ extraPost.push(/^M21\/procurement\/policy\/[1-9][0-9]{0,8}\/activate$/,
  new RegExp("^M21/procurement/code-sets/"+m21CodeSet+"/codes$"),
  new RegExp("^M21/procurement/code-sets/"+m21CodeSet+"/codes/"+m21Code+"/versions/[1-9][0-9]{0,8}/activate$"));
 // M21 procurement office reads (ProcurementOfficeApi, GET only, m21:read checked by the service): the drawn stock office and pharmacy
-// supplier, order, receipt and invoice lists. No office write is proxied here.
+// supplier, order, receipt and invoice lists. The office writes that are allowed are listed one by one further down.
 const m21OfficeReads=/^M21\/procurement\/office\/(?:requisitions|orders|receipts|invoices|suppliers|quotations-overview|contracts|supplier-returns|supplier-statements|supplier-debts|three-way|budgets|supplier-categories|supplier-performance|supplier-returns-credit)$/;
 extraGet.push(m21OfficeReads);
 extraLimited.push(m21OfficeReads);
@@ -164,6 +164,8 @@ extraQuery.push({test:p=>p==="M21/procurement/forms",keys:["kind","subjectId"],v
 }});
 // Drawn supplier category and supplier return steps, and the two printed buying documents (ProcurementOfficeApi; the service checks the permission).
 extraPost.push(new RegExp("^M21/procurement/office/(?:supplier-categories/"+uuid+"/state|supplier-returns/"+uuid+"/credit)$"));
+// First save of the stock and buying registers (StockOfficeApi, ProcurementOfficeApi); the service checks the permission of each.
+extraPost.push(/^M22\/stores\/office\/(?:temperature|donations|loans|complaints|inspections|disposals|recalls|kits)$/,/^M21\/procurement\/office\/(?:budgets|supplier-categories)$/);
 extraGet.push(new RegExp("^M21/procurement/office/documents/"+uuid+"/(?:purchase-requisition|request-for-quotation)$"));
 // ===== proxy slot M21 end =====
 // ===== proxy slot M22 begin =====
@@ -410,6 +412,9 @@ const m31Definition=new RegExp("^M31/templates/"+uuid+"/definition$");
 const m31SignatureRequest=new RegExp("^M31/items/"+uuid+"/signature-requests$");
 extraGet.push(m31Definition);
 extraPost.push(m31Definition,m31SignatureRequest);
+// The usual templates of a new hospital: the list, and the two presses (prepare, then publish by another person).
+extraGet.push(/^M31\/usual-templates$/);
+extraPost.push(/^M31\/usual-templates\/(?:prepare|publish)$/);
 // M31-S04 document content, M31-S05 review/signature/amendment and M31-S06 archive/print release; only paging and status reach the query string.
 const m31Archive=/^M31\/documents$/;
 const m31Content=new RegExp("^M31/documents/"+uuid+"/content$");

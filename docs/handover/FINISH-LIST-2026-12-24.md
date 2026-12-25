@@ -22,3 +22,7 @@ One list. The work is finished when every line says Done. Updated after each ste
 
 Payroll: correcting a finished record, own overtime, transfer and resignation requests, proof files. Some smaller findings of the audits: they are
 listed one by one in the final report, none is hidden.
+
+## Agreed with the owner for after 26 December
+
+- **Results on the page of the head of department** (owner, 25 December, 20:12): a "Results" tab in My department with the figures of that department only: patients seen, waiting time, work done and late, income where the head may see it. Figures come from the existing records; none is invented. Not before the update of 26 December is on live.

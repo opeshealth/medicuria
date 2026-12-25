@@ -14,13 +14,15 @@ type Share={allocationId:string;invoiceNumber:number|null;patientName:string|nul
 export function InsurerSharesToCheck({lang,digitsOf}:{lang:"en"|"fr";digitsOf:(currency:string)=>number|undefined}){
  const fr=lang==="fr",staff=useStaffDirectory();
  const [items,setItems]=useState<Share[]>([]),[more,setMore]=useState(false),[insurers,setInsurers]=useState<Map<string,string>>(new Map());
+ // A job that may not read this list is asked once, not again at every refresh.
+ const [refused,setRefused]=useState(false);
  const load=useCallback(async()=>{
   const r=await call<{items?:Share[];more?:boolean}>("GET","worklists/insurer-shares");
   // A failed read keeps the list already shown; a refusal shows nothing.
-  if(r.ok){setItems(Array.isArray(r.data.items)?r.data.items:[]);setMore(r.data.more===true);}else if(r.status===401||r.status===403)setItems([]);
+  if(r.ok){setItems(Array.isArray(r.data.items)?r.data.items:[]);setMore(r.data.more===true);}else if(r.status===401||r.status===403){setItems([]);setRefused(true);}
  },[]);
  useEffect(()=>{void load();},[load]);
- useAutoRefresh(load,true);
+ useAutoRefresh(load,!refused);
  const any=items.length>0;
  useEffect(()=>{if(!any)return;let live=true;void insApi<{id?:unknown;name?:unknown}[]>("GET","payers",{query:{limit:100}}).then(r=>{if(live&&r.ok&&Array.isArray(r.data))setInsurers(new Map(r.data.map(p=>[String(p.id),String(p.name??"")])));});return()=>{live=false;};},[any]);
  if(!any)return null;

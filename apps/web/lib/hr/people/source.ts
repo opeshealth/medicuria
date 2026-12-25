@@ -29,6 +29,8 @@ type Adapter={path:string;query?:Record<string,string|number>;items?:(d:any)=>It
  /** When the list needs more than one read (for example the latest pay period first). Returns the raw response the items() reader takes. */
  load?:(signal?:AbortSignal)=>Promise<Result<any>>};
 const listOf=(d:any):Item[]=>d?.items??(Array.isArray(d)?d:[]);
+/** Changes of employment: the service says whether this person may answer (canDecide). Without the word (an older service) the drawn jobs count. */
+const answers=(r:Row,x:Item,...steps:string[]):Row=>{if(typeof x.canDecide==="boolean"&&s(x.status)==="REQUESTED")r.may=Object.fromEntries(steps.map(k=>[k,x.canDecide as boolean]));return r;};
 const changesOf=(kinds:string[])=>(d:any)=>(d?.items??[]).filter((x:Item)=>kinds.includes(s(x.kind)));
 const credential=(x:Item):Row=>{const r=base({...x,createdAt:x.enteredAt},s(x.status??"PENDING"));r.staffName=name(x)||undefined;return r;};
 /** The adjustments of the most recent pay period: the service lists adjustments per period only. */
@@ -50,6 +52,7 @@ let WATCH_DAYS=EXPIRY_FALLBACK_DAYS;
 export const setExpiryWindow=(days:number)=>{if(Number.isInteger(days)&&days>0)WATCH_DAYS=days;};
 const contractStatus=(x:Item)=>{const st=s(x.status);if(st==="DRAFT")return "SUBMITTED";if(st==="SUPERSEDED")return "ENDED";const n=daysTo(x.effectiveTo);return st==="ACTIVE"&&n>=0&&n<=WATCH_DAYS?"ENDING":st;};
 const licenceStatus=(x:Item)=>{const st=s(x.status);if(st!=="VERIFIED")return st==="WITHDRAWN"?"REJECTED":st;const n=daysTo(x.expiresOn);return n<0?"EXPIRED":n<=WATCH_DAYS?"EXPIRING":"VALID";};
+const EXIT_KIND:Record<string,string>={RESIGNATION:"RESIGN",END_OF_CONTRACT:"END",RETIREMENT:"RETIRE",DISMISSAL:"DISMISS"};
 const ADAPTERS:Record<string,Adapter>={
  attendance:{path:"attendance",map:x=>{const r=base(x,remap({CAPTURED:"RECORDED",DISPUTED:"DISPUTED",APPROVED:"APPROVED",REJECTED:"REJECTED",RETURNED:"REJECTED"})(x.status));
   r.f={date:day(x.workDate),in:clock(x.clockIn),out:clock(x.clockOut),hours:hours(x.clockIn,x.clockOut),overtime:s(x.overtime===true?"1":""),source:s(x.source),comment:s(x.reason??x.note)};return r;}},
@@ -64,12 +67,14 @@ const ADAPTERS:Record<string,Adapter>={
  "shift-templates":{path:"shift-templates",items:d=>d?.items??(Array.isArray(d)?d:[]),map:x=>{const r=base(x,s(x.status??"ACTIVE"));r.f={dept:s(x.departmentCode),name:s(x.code??x.name),hours:shiftHours(s(x.startTime),Number(x.durationMinutes)),cover:s(x.minimumCover??x.cover),rest:""};return r;}},
  profile:{path:"profile-reviews",items:d=>[...(d?.links??[]).map((l:Item)=>({...l,_kind:"link"})),...(d?.credentials??[]).map((c:Item)=>({...c,_kind:"credential"}))],
   map:x=>{const r=base(x,remap({REQUESTED:"SUBMITTED",PENDING:"SUBMITTED"})(x.status??"SUBMITTED"));r.staffName=name(x)||undefined;r.f={field:x._kind==="link"?"Sign-in link":s(x.kind),value:x._kind==="link"?s(x.staffNumber):s(x.title??x.issuingBody??x.number)};return r;}},
- transfers:{path:"changes",query:{size:100,kind:"TRANSFER"},items:d=>(d?.items??[]).filter((x:Item)=>x.kind==="TRANSFER"),map:x=>{const r=base(x,s(x.status));r.f={dept:s(x.departmentCode??x.toDepartmentCode),job:s(x.positionTitle??x.toPositionTitle),from:day(x.effectiveDate),why:s(x.reason)};return r;}},
+ transfers:{path:"changes",query:{size:100,kind:"TRANSFER"},items:d=>(d?.items??[]).filter((x:Item)=>x.kind==="TRANSFER"),map:x=>{const r=base(x,s(x.status));r.f={dept:s(x.departmentCode??x.toDepartmentCode),job:s(x.positionTitle??x.toPositionTitle),from:day(x.effectiveDate),why:s(x.reason)};return answers(r,x,"approve","reject");}},
  // Suspensions read the staff changes SUSPEND, REINSTATE and TERMINATE (each decided by a second person): an applied change shows
- // SUSPENDED, REINSTATED or the drawn TERMINATION; one not yet decided or not yet due shows PROPOSED.
- suspensions:{path:"changes",query:{size:100,kind:"SUSPEND,REINSTATE,TERMINATE"},items:changesOf(["SUSPEND","REINSTATE","TERMINATE"]),map:x=>{
-  const st=s(x.status),applied=st==="APPLIED";const r=base(x,st==="REQUESTED"||st==="APPROVED"||st==="SCHEDULED"?"PROPOSED":applied?(x.kind==="REINSTATE"?"REINSTATED":x.kind==="TERMINATE"?"TERMINATION":"SUSPENDED"):st);r.f={why:s(x.reason),from:day(x.effectiveDate),sv:typeof x.staffVersion==="number"?String(x.staffVersion):""};return r;}},
- exits:{path:"changes",query:{size:100,kind:"TERMINATE"},items:changesOf(["TERMINATE"]),map:x=>{const r=base(x,remap({REQUESTED:"SUBMITTED",APPROVED:"CLEARING",APPLIED:"CLOSED"})(x.status));r.f={last:day(x.effectiveDate),notes:s(x.reason)};return r;}},
+ // SUSPENDED or REINSTATED; one not yet decided or not yet due shows PROPOSED.
+ // Leaving (TERMINATE) stands on its own list: here a resignation looked like a suspension, and "Order suspension" would have accepted it.
+ suspensions:{path:"changes",query:{size:100,kind:"SUSPEND,REINSTATE"},items:changesOf(["SUSPEND","REINSTATE"]),map:x=>{
+  const st=s(x.status),applied=st==="APPLIED";const r=base(x,st==="REQUESTED"||st==="APPROVED"||st==="SCHEDULED"?"PROPOSED":applied?(x.kind==="REINSTATE"?"REINSTATED":"SUSPENDED"):st);r.f={why:s(x.reason),from:day(x.effectiveDate),sv:typeof x.staffVersion==="number"?String(x.staffVersion):""};return answers(r,x,"suspend");}},
+ // The kind of leaving in the words of the list; the service keeps longer codes (leaving_cases.reason_kind).
+ exits:{path:"changes",query:{size:100,kind:"TERMINATE"},items:changesOf(["TERMINATE"]),map:x=>{const r=base(x,remap({REQUESTED:"SUBMITTED",APPROVED:"CLEARING",APPLIED:"CLOSED"})(x.status));r.f={kind:EXIT_KIND[s(x.leavingReason)]??s(x.leavingReason),last:day(x.effectiveDate),notes:s(x.reason)};return answers(r,x,"accept","reject");}},
  units:{path:"organisation",items:d=>d?.departments??[],map:x=>{const r=base(x,"ACTIVE");r.f={name:s(x.name),dept:s(x.code)};return r;}},
  positions:{path:"organisation",items:d=>d?.positions??[],map:x=>{const r=base(x,"");r.f={job:s(x.title),dept:s(x.departmentId)};return r;}},
  "account-links":{path:"profile-reviews",items:d=>d?.links??[],map:x=>{const r=base({...x,createdAt:x.requestedAt},"REQUESTED");r.staffName=name(x)||undefined;r.f={login:s(x.staffNumber)};return r;}},
@@ -88,10 +93,10 @@ const ADAPTERS:Record<string,Adapter>={
  visitors:{path:"visitors/passes",map:x=>{const r=base({...x,createdAt:x.checkedInAt??x.issuedAt},remap({CHECKED_IN:"IN",CHECKED_OUT:"OUT"})(x.status));
   r.f={name:s(x.visitorName),host:"",date:day(x.validFrom??x.checkedInAt),why:s(x.wardLabel),code:s(x.code)};return r;}},
  assignments:{path:"changes",query:{size:100,kind:"TRANSFER,ACTIVATE"},items:changesOf(["TRANSFER","ACTIVATE"]),map:x=>{const r=base(x,remap({REQUESTED:"REQUESTED",APPROVED:"REQUESTED",SCHEDULED:"REQUESTED",APPLIED:"ACTIVE",REJECTED:"REJECTED",CANCELLED:"ENDED"})(x.status));
-  r.f={job:s(x.positionTitle),dept:s(x.departmentCode),kind:"MAIN",from:day(x.effectiveDate),to:"",reason:s(x.reason)};return r;}},
+  r.f={job:s(x.positionTitle),dept:s(x.departmentCode),kind:"MAIN",from:day(x.effectiveDate),to:"",reason:s(x.reason)};return answers(r,x,"approve","reject");}},
  onboarding:{path:"changes",query:{size:100,kind:"ACTIVATE"},items:changesOf(["ACTIVATE"]),map:x=>{const r=base(x,remap({REQUESTED:"READY",APPROVED:"READY",SCHEDULED:"READY",APPLIED:"DONE",REJECTED:"DOCS"})(x.status));
   r.f={start:day(x.effectiveDate),mentor:"",idcard:"",diploma:"",medical:"",badge:"",induction:""};return r;}},
- rehires:{path:"changes",query:{size:100,kind:"REHIRE"},items:d=>(d?.items??[]).filter((x:Item)=>x.kind==="REHIRE"),map:x=>{const r=base(x,remap({APPLIED:"ACTIVE"})(x.status));r.f={from:day(x.effectiveDate),why:s(x.reason)};return r;}}
+ rehires:{path:"changes",query:{size:100,kind:"REHIRE"},items:d=>(d?.items??[]).filter((x:Item)=>x.kind==="REHIRE"),map:x=>{const r=base(x,remap({APPLIED:"ACTIVE"})(x.status));r.f={from:day(x.effectiveDate),why:s(x.reason)};return answers(r,x,"approve","reject");}}
 };
 /** Lists kept in the HR service's staff records register (V510, GET/POST /staff-records): the drawn fields are stored as they are. */
 export const RECORD_KINDS=["leave-plan","permissions","time-off","absences","oncall","callbacks","renewals","probation","promotions","secondments","acting",

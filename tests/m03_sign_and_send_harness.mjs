@@ -121,7 +121,7 @@ export function syntheticHospital({points=ONE,arrivals=[],canSend=true,sign,send
     if(body.action==="ASSESSMENT_NARRATIVE")state.narrative=body.text;
     if(body.action==="ESCALATION_RAISED")state.escalated=true;
     if(body.action==="MEASUREMENT_DECLINED")state.declined.push({code:body.text,reason:body.rationale});
-    if(body.action==="OBSERVATION_RECORD")state.observations.push({...body.observation,replaces:null,replacedBy:null});
+    if(body.action==="OBSERVATION_SET")state.observations.push(...body.observations.map(o=>({...o,replaces:null,replacedBy:null})));
     state.revision++;return json(res,200,{revision:state.revision,eventDigest:DIGEST,replay:false});
    }
    state.signs.push(text);

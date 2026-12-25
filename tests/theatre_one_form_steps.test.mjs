@@ -46,6 +46,9 @@ const CONFIG=[conf("ROOM","R1","Room one"),conf("ROOM","R2","Room two"),conf("PR
 const ALL={schedule:true,cancel:true,consent:true,readiness:true,checklist:true,start:true,intraop:true,outcome:true,recovery:true};
 const row=(state,more={})=>({caseId:CASE,patientRef:PATIENT,procedureCode:"HERNIA",laterality:"LEFT",surgeonId:STAFF,priority:"ELECTIVE",roomCode:"R1",scheduledStart:"2030-01-02T08:00:00Z",scheduledEnd:"2030-01-02T09:00:00Z",state,version:3,signIn:"OK",readinessConfirmed:true,...more});
 const detail=(state,more={})=>({case:row(state),checklist:[],phaseStatus:{SIGN_IN:"OK",TIME_OUT:"OK",SIGN_OUT:"OK"},consentProofs:[],exceptions:[],readiness:[],anaesthesia:[],intraop:[],outcome:null,recovery:[],canRequestHandover:true,may:ALL,handoverRequest:null,handoverHistory:[],handover:null,audit:[],...more});
+// jsdom has no modal dialogs; the page listens on the window for printing.
+dom.window.HTMLDialogElement.prototype.showModal=function(){this.open=true;};dom.window.HTMLDialogElement.prototype.close=function(){this.open=false;};
+for(const k of ["addEventListener","removeEventListener"])globalThis[k]??=dom.window[k].bind(dom.window);
 let service={};const sent=[];
 globalThis.fetch=async(url,init)=>{
  const p=String(url).replace(/^.*\/M14\//,""),reply=(v,status=200)=>({ok:status<400,status,headers:new Headers({"content-type":"application/json"}),json:async()=>v,text:async()=>JSON.stringify(v)});
@@ -110,6 +113,7 @@ test("closing count: the first count is already filled in, and it is not called 
  const first=(itemCode,n)=>({eventKind:"COUNT",countPhase:"FIRST",itemCode,countBefore:n,countAfter:n,recordedAt:"2030-01-02T08:00:00Z"});
  const p=await page("M14-S05",{detail:detail("IN_PROCEDURE",{intraop:[first("SWAB",10),first("NEEDLE",4),{eventKind:"SPECIMEN",value:"Appendix",specimenNo:"SP-000007",note:"In formalin",recordedAt:"2030-01-02T08:20:00Z"}]})});
  assert.doesNotMatch(p.host.textContent,/Counts match/);assert.match(p.host.textContent,/SP-000007/,"the number the service gave");
+ const row=[...p.host.querySelectorAll("tr")].find(r=>/first count/.test(r.textContent));assert.ok(row);assert.equal([...row.querySelectorAll("td")].filter(c=>/^\D*(10|4)$/.test(c.textContent)).length,1,"a first count is not shown as a closing count");
  const f=formWith(p.host,"a-SWAB");assert.ok(f);assert.equal(f.querySelector("[name=b-SWAB]").value,"10");
  await act(async()=>{setValue(f.querySelector("[name=d-SWAB]"),"5");setValue(f.querySelector("[name=a-SWAB]"),"15");setValue(f.querySelector("[name=a-NEEDLE]"),"4");});await send(f);
  assert.deepEqual(sent.map(([,b])=>[b.itemCode,b.countBefore,b.countAdded,b.countAfter]),[["NEEDLE",4,undefined,4],["SWAB",10,5,15]]);await p.end();
@@ -133,4 +137,29 @@ test("a job is not offered an entry the service refuses it, and a set shows word
  const p=await page("M14-S05",{detail:detail("IN_PROCEDURE",{may:{...ALL,intraop:false}}),sets:[{setId:STAFF,code:"SET-1",name:"Hernia set",state:"ISSUED",sterileUntil:null,cycleId:null,cycleCode:null,cycleState:null}]},{viewerRole:"surgeon"});
  assert.equal(button(p.host,"Add implant"),undefined);await press(p.host,"Summary");
  assert.match(p.host.textContent,/Issued to theatre/);assert.doesNotMatch(p.host.textContent,/ISSUED/);await p.end();
+});
+
+test("the end of the operation is one form: the record is saved, then the case moves on",async()=>{
+ const p=await page("M14-S05",{detail:detail("IN_PROCEDURE",{intraop:[["SWAB",10],["NEEDLE",4]].map(([itemCode,n])=>({eventKind:"COUNT",countPhase:"CLOSING",itemCode,countBefore:n,countAfter:n,recordedAt:"2030-01-02T08:50:00Z"}))})},{viewerRole:"surgeon"});
+ const f=formWith(p.host,"findings");assert.ok(f,"the record is on the page");
+ await send(f);assert.equal(sent.length,0,"nothing is sent while something is missing");
+ await act(async()=>{setValue(f.querySelector("[name=done]"),"Hernia repair");setValue(f.querySelector("[name=findings]"),"Indirect hernia");setValue(f.querySelector("[name=loss]"),"50");setValue(f.querySelector("[name=orders]"),"Pain relief");});
+ await send(f);const ok=[...document.querySelectorAll("dialog button")].find(b=>b.textContent.includes("Confirm"));assert.ok(ok,"one question");await act(async()=>ok.click());await settle();await settle();
+ assert.deepEqual(sent.map(([to])=>to),["cases/"+CASE+"/operative-notes","cases/"+CASE+"/outcome"]);
+ assert.equal(sent[0][1].countedAtClosing,true,"known from the counts");assert.equal(sent[1][1].summary,"Hernia repair. Indirect hernia");await p.end();
+});
+
+test("anaesthesia: all readings of one moment are saved with one press",async()=>{
+ const p=await page("M14-S04",{detail:detail("IN_PROCEDURE")},{viewerRole:"anaes"});const f=formWith(p.host,"v-PULSE"); assert.ok(f,"a field for each reading");
+ await act(async()=>setValue(f.querySelector("[name=v-PULSE]"),"82"));await send(f);
+ assert.deepEqual(sent.map(([to,b])=>[to,b.entryKind,b.fieldCode,b.value]),[["cases/"+CASE+"/anaesthesia","RECORD","PULSE","82"]]);
+ for(const n of ["Medicine or fluid given","Times"])assert.ok([...p.host.querySelectorAll("h2,h3")].some(x=>x.textContent.includes(n)),n+" is on the chart the case's button leads to");
+ assert.ok(!button(p.host,"New chart"),"no form that can never be saved");await p.end();
+});
+
+test("the papers of the case can be printed and name the patient's operation",async()=>{
+ const p=await page("M14-S05",{detail:detail("IN_PROCEDURE",{intraop:[{eventKind:"SPECIMEN",value:"Hernia sac",specimenNo:"SP-000009",recordedAt:"2030-01-02T08:20:00Z"}]})},{viewerRole:"surgeon"});
+ await press(p.host,"Documents");
+ for(const n of ["Consent form","Anaesthesia assessment","Specimen labels"])assert.equal(button(p.host,n)?.disabled,false,n);
+ await press(p.host,"Specimen labels");assert.match(document.body.textContent,/SP-000009/);assert.match(document.querySelector("[data-nurse-sheet]").textContent,/Hernia repair/);await p.end();
 });

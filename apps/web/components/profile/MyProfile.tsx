@@ -17,6 +17,7 @@ import type {Contacts,Credential,Employment,Lang} from "./profile-ui";
 import {OwnActivity,OwnNotices,OwnRights,OwnSignature,OwnSignIns,useOwnParts} from "./MyAccountParts";
 import {useMayRead} from "../../lib/app-shell/viewer-access";
 import {MyLeaveRecord} from "./MyLeaveRecord";
+import {MyOwnRequests} from "./MyOwnRequests";
 import {MyPay} from "./MyPay";
 import type {Pay} from "./MyPay";
 import {MySchedule} from "./MySchedule";
@@ -40,13 +41,13 @@ const page={en:{title:"My profile",intro:"Your own staff record. Only you can ed
   notLinked:"Votre compte n’est pas encore associé à un dossier du personnel. Saisissez le matricule remis par les ressources humaines. Une seconde personne vérifie la demande avant tout affichage.",
   staffNumber:"Matricule",request:"Demander l’association",pending:"Demande en attente auprès des ressources humaines. Communiquez-leur ce code de demande en personne :",refused:"Votre dernière demande d’association a été refusée."}};
 
-type Tab="overview"|"card"|"schedule"|"leave"|"pay"|"licence"|"privileges"|"signature"|"activity"|"preferences"|"security";
+type Tab="overview"|"card"|"schedule"|"leave"|"requests"|"pay"|"licence"|"privileges"|"signature"|"activity"|"preferences"|"security";
 const TABS:Record<Lang,Record<Tab,string>>={
- en:{overview:"Overview",card:"Staff ID card",schedule:"Schedule",leave:"Leave",pay:"My pay",licence:"Licence and qualifications",privileges:"Privileges",
+ en:{overview:"Overview",card:"Staff ID card",schedule:"Schedule",leave:"Leave",requests:"My requests",pay:"My pay",licence:"Licence and qualifications",privileges:"Privileges",
   signature:"Signature and stamp",activity:"Activity",preferences:"Preferences",security:"Security"},
- fr:{overview:"Vue d’ensemble",card:"Carte professionnelle",schedule:"Planning",leave:"Congés",pay:"Ma paie",licence:"Autorisation et diplômes",privileges:"Privilèges",
+ fr:{overview:"Vue d’ensemble",card:"Carte professionnelle",schedule:"Planning",leave:"Congés",requests:"Mes demandes",pay:"Ma paie",licence:"Autorisation et diplômes",privileges:"Privilèges",
   signature:"Signature et cachet",activity:"Activité",preferences:"Préférences",security:"Sécurité"}};
-const TAB_ORDER:Tab[]=["overview","card","schedule","leave","pay","licence","privileges","signature","activity","preferences","security"];
+const TAB_ORDER:Tab[]=["overview","card","schedule","leave","requests","pay","licence","privileges","signature","activity","preferences","security"];
 
 const more={
  en:{tabs:"Parts of my profile",record:"Staff record",licenceActive:"Licence active",personal:"Personal particulars",appointment:"Appointment",
@@ -91,6 +92,7 @@ export function MyProfile(){
    {panel("card",<StaffIdCard lang={lang} employment={data.employment} profile={data.profile??null}/>)}
    {panel("schedule",<MySchedule lang={lang}/>)}
    {panel("leave",<MyLeaveRecord lang={lang}/>)}
+   {panel("requests",<MyOwnRequests lang={lang}/>)}
    {panel("pay",<MyPay lang={lang} pay={data.pay}/>)}
    {panel("licence",<Credentials lang={lang} items={data.credentials??[]} onDone={done}/>)}
    {panel("privileges",<OwnRights lang={lang} own={own}/>)}

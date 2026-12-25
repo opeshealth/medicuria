@@ -237,6 +237,10 @@ paths:
                           type:
                           - string
                           - 'null'
+                        doctorAssigned:
+                          type: boolean
+                          description: Whether a doctor is assigned to this point now. Yes or no only, never who. A form puts a point without a doctor
+                            last, never chooses it by itself, and says that nobody will see the patient there. It is never refused.
                   lastSevenDays:
                     type: array
                     minItems: 7
@@ -280,7 +284,7 @@ paths:
       description: V1157 (drawing 4-reception.html, Appointments "Arrived"). The appointment is read from M02 through its API; it must be ARRIVED and booked
         for today in the hospital's time zone, and its patient must be in the caller's care scope. The arrival takes the next number of the day at the
         check-in point of the appointment's service (setting m03.reception.appointmentPoints) and waits for identity (AWAITING_IDENTITY) with channel
-        APPOINTMENT. Without a mapping, or when its point is closed, the answer is point_required and the caller sends pointId. One live arrival per
+        APPOINTMENT. Without a mapping, when its point is closed, or when no doctor is assigned to it while another open point has one, the answer is point_required and the caller sends pointId. One live arrival per
         appointment, so a second press or a retry returns the first ticket (200). If the patient already holds a ticket at the point today, that ticket
         is returned. The booking reason answers the point's first written question; a point without one keeps it as bookingReason (V1160). Audit arrival.recorded and outbox
         consultation.arrival.recorded are written in the same transaction.

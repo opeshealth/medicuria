@@ -238,6 +238,12 @@ Object.assign(STOCK_WIRES,{
   return {stockItemId:item,packs,pricePerPackMinor:price,stockItemId2:item2,packs2:item2?packs2:null,pricePerPack2Minor:item2?price2:null,reason:t(v.why),currency:c,...(t(v.centre)?{costCentre:t(v.centre)}:{})};}},
 } satisfies Record<string,Wire>);
 
+/** The right the service asks for each of these forms: who is known not to hold it is not offered the button (the service still decides). */
+export const FORM_RIGHT:Record<string,string>={"purchase-requisitions/newpr":"m21:create","purchase-requisitions/prok":"m21:approve","purchase-requisitions/prno":"m21:approve",
+ "purchase-orders/pook":"m21:approve","purchase-orders/pono":"m21:approve","purchase-orders/pocancel":"m21:order","quotations/addq":"m21:create","quotations/choose":"m21:order",
+ "suppliers/newsup":"m21:create","suppliers/supedit":"m21:create","suppliers/supapp":"m21:qualify","suppliers/supok":"m21:qualify","suppliers/supno":"m21:qualify",
+ "contracts/ctext":"m21:configure","contracts/ctend":"m21:configure","invoice-matching/match":"m21:match","adjustments/adjok":"m22:adjust","adjustments/adjno":"m22:adjust"};
+
 type Drawn={k:string;en:string;fr:string;type:string;source?:string};
 const BATCH:Drawn={k:"lot",en:"Batch and bin",fr:"Lot et casier",type:"select",source:"batches"};
 const SENT_BACK:[string,string]=["The whole batch is held at once: nobody can issue it. To take it off the stock, record a disposal of the type return to supplier; another person approves it.",

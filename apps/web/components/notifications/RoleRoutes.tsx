@@ -6,7 +6,7 @@ import {Check,PencilLine,Send} from "lucide-react";
 import styles from "../../app/workforce/referrals/referrals.module.css";
 import v24 from "./notification-actions.module.css";
 import {CheckField,CriticalAlert,CriticalAlerts,Field,FormSection} from "../dashboards/kit";
-import {useStaffNames} from "../notes/use-staff-names";
+import {colleague,useStaffNames} from "../notes/use-staff-names";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import {api as scheduling,type Row} from "../../lib/scheduling/client";
 import {resourceName} from "../scheduling/pickers";
@@ -72,7 +72,7 @@ export function RoleRoutes({api,lang}:{api:NotificationApi;lang:"en"|"fr"}){
  const strangers=known.filter(x=>x.status==="ACTIVE"&&x.namesNobody===true);
  const pickTeam=(id:string,on:boolean)=>setF(s=>{const ids=s.resources.split(/[\s,]+/).filter(Boolean).filter(x=>x!==id);return {...s,resources:(on?[...ids,id]:ids).join(", ")};});
  const standing=!Array.isArray(routes)||!ROLE.test(chosen)?"":known.some(x=>x.roleKey===chosen&&x.status==="ACTIVE")?t.named:known.some(x=>x.roleKey===chosen&&x.status==="PROPOSED")?t.waiting:t.notNamed;
- const nameOf=(id:string)=>directory.find(id)?.displayName??staff.people.find(p=>p.practitionerId.toLowerCase()===id.toLowerCase())?.displayName??t.noName;
+ const nameOf=(id:string)=>directory.find(id)?.displayName??colleague(staff,id)?.displayName??t.noName;
  const person=(id:string|null)=>id?nameOf(id):"—";
  const esc=(r:string)=>r.startsWith("role:")?t.escRole+roleWords(r.slice(5)):r.startsWith("staff:")?t.escStaff+nameOf(r.slice(6)):r;
  const refusal=(e:string)=>e==="maker_checker_required"?t.twoPeople:t.refused+serverMessage(e,lang);

@@ -60,6 +60,17 @@ final class TransportRegisterPgTest {
  }
 
  /** The payment is asked with "urgent" unless the request says that the trip is no emergency. */
+ /** The arrival and the receiver are written on steps; the list of trips gives them, and no other register does. */
+ @Test void aTripSaysWhenItArrivedAndWhoReceivedThePatient(){
+  ready();var s=svc();
+  var t=s.create(as(crew,ALL),new TransportRegisterService.CreateRequest(UUID.randomUUID(),"trips",Map.of("f0","LT 123","f1","14:40"),null));
+  assertNull(t.get("arrived_at"));
+  s.step(as(crew,ALL),id(t),new TransportRegisterService.StepRequest(UUID.randomUUID(),1,"a1",null));
+  s.step(as(crew,ALL),id(t),new TransportRegisterService.StepRequest(UUID.randomUUID(),2,"a2","Received by / Reçu par : Nurse B, 15:10"));
+  var row=s.list(as(dispatcher,ALL),"trips",50).getFirst();
+  assertTrue(String.valueOf(row.get("arrived_at")).matches("\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ"));
+  assertEquals("Received by / Reçu par : Nurse B, 15:10",row.get("handover_note"));
+ }
  @Test void onlyATripThatIsNoEmergencyAsksForThePayment(){
   ready();var s=svc();List<Boolean> urgent=new ArrayList<>();
   s.payments((a,kind,ref,patient,now,reason)->{urgent.add(now);return new org.medicuria.operations.api.ServicePaymentGate.Ground("PAYS_LATER",null,null);});
@@ -90,6 +101,24 @@ final class TransportRegisterPgTest {
    "VALUES('"+UUID.randomUUID()+"','"+cell+"','"+facility+"','"+id(c2)+"','exceptions','a1','OPEN','CLOSED','"+crew+"','"+crew+"','"+crew+"',true,false,'self',2);COMMIT;"));
  }
 
+ /** A vehicle added on the Fleet page stands on the dispatch board at once, once, and can be marked busy there. */
+ @Test void aVehicleOfTheFleetPageStandsOnTheDispatchBoard(){
+  ready();DataSource ds=ds();var st=store(ds);
+  var tracking=new TransportTrackingService(st,new JdbcTemplate(ds),JsonMapper.builder().build(),Clock.systemUTC());
+  UUID fleet=UUID.randomUUID();
+  admin().update("INSERT INTO medicuria_operations.transport_vehicles(vehicle_id,cell_id,facility_id,registration,kind,insurance_until,next_service_on,created_by,command_id) VALUES(?,?,?,'LT 555 AB','AMBULANCE','2027-06-30','2027-03-01',?,?)",
+   fleet,cell,facility,dispatcher,UUID.randomUUID());
+  var rows=tracking.latestPositions(as(dispatcher,"m25:read"),15,50);
+  assertEquals(1,rows.size());assertEquals(fleet,rows.getFirst().get("vehicle_id"));assertEquals("LT 555 AB",rows.getFirst().get("plate"));assertEquals("NO_FIX",rows.getFirst().get("freshness"));
+  tracking.setAvailability(as(dispatcher,ALL),fleet,new TransportTrackingService.AvailabilityRequest(UUID.randomUUID(),"BUSY",null));
+  assertEquals("BUSY",tracking.latestPositions(as(dispatcher,"m25:read"),15,50).getFirst().get("manual_availability"));
+  assertEquals(1,admin().queryForObject("SELECT count(*) FROM medicuria_operations.audit_events WHERE cell_id=? AND action='VEHICLE_MANUAL_BUSY'",Integer.class,cell));
+  assertEquals("not_found",code(()->tracking.setAvailability(as(dispatcher,ALL),UUID.randomUUID(),new TransportTrackingService.AvailabilityRequest(UUID.randomUUID(),"BUSY",null))));
+  // The same plate on the tracking list: one line, not two.
+  admin().update("INSERT INTO medicuria_operations.items(id,cell_id,facility_id,module_id,record_type,status,version,created_by,last_actor,fields) VALUES(?,?,?,'M25','VEHICLE','ACTIVE',1,?,?,'{\"plate\":\"lt 555 ab\"}'::jsonb)",
+   UUID.randomUUID(),cell,facility,dispatcher,dispatcher);
+  assertEquals(1,tracking.latestPositions(as(dispatcher,"m25:read"),15,50).size());
+ }
  @Test void manualAvailabilityShowsUntilTheNextTripEventAndCrewComesFromTheLatestAssignment(){
   ready();DataSource ds=ds();var st=store(ds);
   var tracking=new TransportTrackingService(st,new JdbcTemplate(ds),JsonMapper.builder().build(),Clock.systemUTC());

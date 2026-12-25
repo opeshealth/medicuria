@@ -49,6 +49,7 @@ Other pages in the menus: Reorder, Purchase requisitions, Quotations, Purchase o
 | `m21.procurementPolicy` | Procurement policy | none (the hospital enters it) | on a page |
 | `match_tolerance_percent` | Three-way match tolerance (percent of the order value) | `2` | on a page |
 | `procurement_forms_single_person_allowed` | One person may record and approve the same procurement form (1 = yes, 0 = no: a second person approves) | `0` | on a page |
+| `order_needs_budget` | An order needs a budget of the department that pays (1 = yes, 0 = no: without a budget the order goes out and is marked) | `0` | on a page |
 | `quotation_validity_days` | Days a quotation entered on the comparison stays valid | `30` | on a page |
 | `return_reasons` | Reasons for a return to supplier | `[{"code": "DAMAGED", "en": "Damaged", "fr": "Endommagé"},...` | on a page |
 | `supplier_approval_needs_valid_documents` | Refuse to approve a supplier whose documents have expired (1 = yes, 0 = no) | `1` | on a page |

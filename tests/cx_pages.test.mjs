@@ -53,8 +53,10 @@ test("money is only added: payments, refunds, shifts and decisions are POSTs; no
 });
 test("nobody decides their own request; a refusal needs its reason",()=>{
  const ap=read("Approvals.tsx");
- assert.match(ap,/const mine=r\.requestedByMe===true\|\|r\.capturedByMe===true/);assert.match(ap,/disabled:mine\?w\("You asked for it: another person decides\."\)/);
- assert.match(ap,/if\(v\.d==="REJECT"&&!v\.n\?\.trim\(\)\)return w\("Give the reason for refusing"\)/);
+ assert.match(ap,/const mine=r\.requestedByMe===true\|\|r\.capturedByMe===true/);assert.match(ap,/const closed=mine\?w\("You asked for it: another person decides\."\)/);
+ // Two presses: choose the request, then Approve. Both buttons are closed for the person who asked, and a refusal still needs its reason.
+ assert.equal((ap.match(/disabled:closed\?\?\(deciding/g)??[]).length,2);assert.match(ap,/onClick:\(\)=>\{if\(busyRef\.current\)return;/);
+ assert.match(ap,/if\(!v\.n\?\.trim\(\)\)return w\("Give the reason for refusing"\);const e=await decide\("REJECT"/);
  const pl=read("PriceListPage.tsx");assert.match(pl,/disabled=\{r\.proposedByMe===true\|\|!flow\.can\("m19:config_approve"\)\}/);
 });
 test("the drawn page is the only UI on every billing route; the older screens are deleted",()=>{

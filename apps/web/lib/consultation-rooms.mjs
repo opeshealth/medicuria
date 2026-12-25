@@ -3,8 +3,9 @@
  * rooms with a doctor come first, a room known to have none is never chosen by itself, and choosing it stays possible with a clear warning.
  * Display only: nothing here refuses a room, so an emergency is never held back.
  */
-/** true or false when the room's staff is known; null when it could not be read: nothing is then claimed about the room. */
-export const hasDoctor=room=>Array.isArray(room?.staff)?room.staff.some(s=>s?.role==="DOCTOR"):null;
+/** true or false when the room's staff is known, or the list itself says it (the arrival desk's list has no staff names); null when neither is known:
+ *  nothing is then claimed about the room. */
+export const hasDoctor=room=>Array.isArray(room?.staff)?room.staff.some(s=>s?.role==="DOCTOR"):typeof room?.doctorAssigned==="boolean"?room.doctorAssigned:null;
 /** The rooms in their own order, those known to have no doctor last. */
 export const doctorRoomsFirst=rooms=>[...rooms].sort((a,b)=>Number(hasDoctor(a)===false)-Number(hasDoctor(b)===false));
 /** Reception's list has names only; the staff comes from the consultation points when this job may read them. */

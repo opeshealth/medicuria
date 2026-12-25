@@ -139,7 +139,7 @@ const patients:Conn={
  list:env=>nutList<WorklistRow>("worklist",{sort:"ward",dir:"asc",page:0,size:100},w=>(fastRaw.set(w.patientRef,w),{
   id:w.patientRef,patientRef:w.patientRef,ref:w.bedCode?w.wardCode+" "+w.bedCode:shownPatientNumber(w.patientRef),state:w.hasException?"ALERT":"ACTIVE",urgent:w.hasException,at:w.mealUpdatedAt??undefined,
   values:{f0:w.patientLabel||"",f1:[w.wardCode,w.bedCode].filter(Boolean).join(" "),f2:dietNow(w),
-   f3:foods([...(w.restrictions??[]),...(w.excludedAllergens??[])]),f4:w.fastingReason?"Yes":"No"}}),env),
+   f3:joined([foods([...(w.restrictions??[]),...(w.excludedAllergens??[])]),w.allergyWords?.length?bi("Allergy: "+w.allergyWords.join(", "),"Allergie : "+w.allergyWords.join(", ")):""]," · "),f4:w.fastingReason?"Yes":"No"}}),env),
 };
 /** Restrictions and foods left out, in both languages. */
 const foods=(codes:readonly string[])=>joined([...new Set(codes)].map(c=>bi(allergenName(c,"en"),allergenName(c,"fr"))));
@@ -193,6 +193,8 @@ async function allergiesOf(patient:string,signal?:AbortSignal):Promise<Recorded|
  const r=await nutrition<unknown>("GET","worklist/"+encodeURIComponent(patient),{signal});
  return r.ok?recordedAllergies(r.data):null;
 }
+/** The version of the allergies in words that the approval form showed last, by order: approving confirms exactly what was read. */
+const wordsShown=new Map<string,number>();
 const orders:Conn={
  settled:["ACTIVE"],
  why:NUT_WHY,link:link("M26-S02"),
@@ -233,7 +235,11 @@ const orders:Conn={
  createFor:about=>forPatient(about),
  /** Approve and change both show the recorded allergies first; the change starts from the present diet. */
  actCheck:{
-  a0:async(row,lang,{signal})=>allergyWords(row.patientRef?await allergiesOf(row.patientRef,signal):null,lang,dayShown),
+  a0:async(row,lang,{signal})=>{
+   const known=row.patientRef?await allergiesOf(row.patientRef,signal):null;
+   if(known?.state==="words")wordsShown.set(row.id,known.version);else wordsShown.delete(row.id);
+   return allergyWords(known,lang,dayShown);
+  },
   a1:async(row,lang,{signal})=>{
    const o=orderRaw.get(row.id);
    return {...allergyWords(row.patientRef?await allergiesOf(row.patientRef,signal):null,lang,dayShown),fields:[
@@ -246,7 +252,7 @@ const orders:Conn={
   values:{f0:"",f1:said("diet",o.dietCategory),f2:said("texture",o.texture),f3:foods([...o.restrictions,...o.excludedAllergens]),f4:day(o.effectiveFrom),f5:colleague(o.prescriberId)}};},env),
  history:(row,{signal})=>history(`orders/${row.id}/history`,row,signal),
  acts:{
-  a0:async(row,v,key)=>act(await nutrition("POST",`orders/${row.id}/approve`,{body:{expectedVersion:row.version},key})),
+  a0:async(row,v,key)=>act(await nutrition("POST",`orders/${row.id}/approve`,{body:{expectedVersion:row.version,...(wordsShown.has(row.id)?{confirmedAllergyVersion:wordsShown.get(row.id)}:{})},key})),
   /** A changed diet is a new version of the order: the service supersedes the active one and the new one waits for its check again. */
   a1:async(row,v,key)=>{
    const o=orderRaw.get(row.id);
@@ -561,9 +567,11 @@ const commissioning:Conn={
   values:{f0:F(i,"title"),f1:F(i,"supplierName"),f2:day(F(i,"warrantyExpiresOn")),f3:day(F(i,"installedOn")),f4:F(i,"inspectionRef")}}))),
  /** Commissioning registers the delivered asset with its supplier, warranty, installation and the reference of its acceptance tests. */
  create:async(v,key)=>trim(v.f0)?opsPost("items",{recordType:"ASSET",fields:clean({title:v.f0,supplierName:v.f1,warrantyExpiresOn:v.f2,installedOn:v.f3,inspectionRef:trim(v.f4).slice(0,160)})},key):bad("invalid_asset"),
- actFields:{a0:[fd("ref",REF[0],REF[1],"text",false),fd("serial","Serial","Numéro de série","text",false),fd("location","Location","Emplacement","text",false)]},
+ /** The service needs all three; what the registration already holds stands ready, so an equipment entered in full takes one press. */
+ actCheck:{a0:async row=>{const i=opsItem(row.id),has=(k:string)=>i?F(i,k):"";return {notes:[],fields:[usual(fd("ref",REF[0],REF[1],"text",true),has("inspectionRef")),
+  usual(fd("serial","Serial","Numéro de série","text",true),has("serial")),usual(fd("location","Location","Emplacement","text",true),has("locationRef"))]};}},
  acts:{
-  /** The acceptance tests are recorded against an inspection the biomedical service issued; the service checks that evidence. */
+  /** The technician who records the acceptance tests confirms them by their reference (hospital setting commissioning_proof_by_records_office: the records office first). */
   a0:async(row,v,key)=>{const i=opsItem(row.id);return move(row,"COMMISSION",clean({inspectionRef:v.ref||(i?F(i,"inspectionRef"):""),serial:v.serial||(i?F(i,"serial"):""),locationRef:v.location||(i?F(i,"locationRef"):"")}),key);},
   a1:async(row,v,key)=>move(row,"ACTIVATE",{},key),
   a2:async(row,v,key)=>move(row,"REJECT_COMMISSIONING",{stepReason:trim(v.why).slice(0,500)},key),
@@ -989,7 +997,6 @@ async function reports(signal?:AbortSignal):Promise<{ok:true;list:SRep[]}|{ok:fa
 }
 /** The submission routes of the statistics contract (StatReportService.ROUTES). */
 const ROUTES=["DHIS2_ENTRY","DISTRICT_HANDOVER","EMAIL","PAPER","OTHER"] as const;
-const typePick=new Map<string,string>();
 const REP_STATE:Record<string,string>={DRAFT:"NEW",RETURNED:"NEW",READY:"PENDING",APPROVED:"OK",SUBMITTED:"SENT",ACKNOWLEDGED:"DONE",SUPERSEDED:"CLOSED"};
 const submissions:Conn={
  /** Another person approves the report afterwards, so sending it for approval needs no tick. */
@@ -1115,25 +1122,8 @@ const reportforms:Conn={
   }));
   return ok||!types.length?{ok:true,rows}:bad;
  },
- /** A new version of a form is a draft with its full layout (the cells and their codes, as the JSON layout the statistics service reads). */
- createFields:async env=>{
-  const t=await analytics<unknown>("GET","stat-report-types",{signal:env.signal});
-  if(!t.ok)return null;
-  typePick.clear();for(const x of itemsOf(t.data)??[])typePick.set(bi(str(x.en),str(x.fr))||str(x.key),str(x.key));
-  return [
-   fd("type","Report type","Type de rapport","select",true,[...typePick.keys()].map(x=>[x,x] as const)),
-   fd("f0","Form","Formulaire","text",true),
-   fd("f1","Version","Version","text",true),
-   fd("f2","Cells and codes","Cellules et codes","area",true),
-  ];
- },
- create:async(v,key)=>{
-  const type=typePick.get(v.type??"");
-  if(!type)return bad("invalid_template");
-  let layout:unknown;
-  try{layout=JSON.parse(trim(v.f2));}catch{return bad("invalid_layout");}
-  return act(await analytics("POST","stat-templates",{key,body:{reportType:type,formName:trim(v.f0),revision:trim(v.f1),layout}}));
- },
+ /** A new version is read from the ministry's file on its own page, which checks it and shows it before it is kept: nobody types a layout here. */
+ createHref:screenPath("M28-S27"),
  acts:{
   /** Retire: the form version is taken out of use with its reason; the version itself is kept unchanged. */
   a0:async(row,v,key)=>trim(v.why)?act(await analytics("POST","stat-templates/"+encodeURIComponent(row.id)+"/retirement",{key,body:{reason:trim(v.why)}})):bad("reason_required"),
@@ -1144,15 +1134,24 @@ const reportforms:Conn={
  actFields:{use:[fd("from","In force from the month of","En vigueur à partir du mois de","date",true)]},
 };
 
-/** A numerator or denominator as written in the drawn form: "COUNT", "SUM field", optionally "WHERE field = value", or the service's JSON term. */
-function term(t:string):Record<string,unknown>|null{
- const x=t.trim();
- if(x.startsWith("{")){try{const v=JSON.parse(x);return v&&typeof v==="object"&&!Array.isArray(v)?v:null;}catch{return null;}}
- const m=/^(COUNT|SUM\s+([a-z][a-z0-9_.]*))(?:\s+WHERE\s+([a-z][a-z0-9_.]*)\s*=\s*(.+))?$/i.exec(x);
- if(!m)return null;
- const out:Record<string,unknown>=m[2]?{agg:"SUM",field:m[2]}:{agg:"COUNT"};
- if(m[3])out.where=[{field:m[3],op:"eq",value:m[4].trim()}];
- return out;
+/** A source of figures with the fields each of its entries carries. */
+type Source={key:string;name:string;domain:string;fields:string[]};
+const sourceOf=new Map<string,Source>();
+/** What the fields of an entry are called on the form. A field that names or dates something cannot be added up. */
+const addsUp=(f:string)=>!/(^|_)(id|ref|key|code|type|kind|status|state|currency|name|date|at|on|sex|unit|ward|reason)$/.test(f);
+/**
+ * The definition the service calculates, from the choices of the form: "source|COUNT" or "source|SUM|field", a condition "source|field" with its value,
+ * and whether the figure is shared by all the entries. Source, domain, unit and currency follow from the choice; nobody is asked for them.
+ */
+export function indicatorFrom(v:Record<string,string|undefined>,sources:ReadonlyMap<string,Source>):{domain:string;unit:string;definition:Record<string,unknown>}|null{
+ const [key,agg,field]=trim(v.f1).split("|"),src=sources.get(key),[whereKey,where]=trim(v.only).split("|"),value=trim(v.value),share=trim(v.f2)==="ALL";
+ if(!src||agg!=="COUNT"&&!(agg==="SUM"&&field))return null;
+ // A condition belongs to the same source and says its value; a share without a condition would always be 100 %.
+ if(!!where!==!!value||where&&whereKey!==key||share&&!where)return null;
+ const term=agg==="SUM"?{agg,field}:{agg},money=agg==="SUM"&&src.fields.includes("currency");
+ const unit=share?"PERCENT":money?"AMOUNT":agg==="SUM"&&/minutes?$/.test(field)?"MINUTES":"COUNT";
+ return {domain:src.domain,unit,definition:{schemaVersion:1,source:key,numerator:where?{...term,where:[{field:where,op:"eq",value}]}:term,
+  ...(share?{denominator:term}:{}),...(money?{currencyField:"currency"}:{}),frequency:(v.f3||"MONTHLY").toUpperCase()}};
 }
 /** A definition's numerator and denominator in words, whether the service sends the definition as text or as an object. */
 function termsOf(d:unknown):{f1:string;f2:string}{
@@ -1186,27 +1185,33 @@ const indicators:Conn={
  },
  createFields:async env=>{
   const r=await analytics<Record<string,unknown>[]>("GET","sources",{signal:env.signal});
-  const keys=r.ok&&Array.isArray(r.data)?r.data.filter(x=>str(x.status)!=="SUSPENDED").map(x=>str(x.source_key??x.sourceKey)).filter(Boolean):[];
+  const l=r.ok?itemsOf(r.data)??(Array.isArray(r.data)?r.data:null):null;
+  if(!l)return null;
+  sourceOf.clear();
+  for(const x of l)if(str(x.status)!=="SUSPENDED"){const key=str(x.sourceKey??x.source_key),f=x.requiredFields??x.required_fields;
+   if(key)sourceOf.set(key,{key,name:str(x.name)||codeWords(key),domain:str(x.domain),fields:Array.isArray(f)?f.map(str).filter(Boolean):[]});}
+  const all=[...sourceOf.values()],what:[string,string,string][]=[],only:[string,string,string][]=[];
+  for(const x of all){
+   what.push([x.key+"|COUNT",x.name+": number of entries",x.name+" : nombre de saisies"]);
+   for(const f of x.fields){const w=codeWords(f).toLowerCase();if(addsUp(f))what.push([x.key+"|SUM|"+f,x.name+": sum of "+w,x.name+" : somme de "+w]);only.push([x.key+"|"+f,x.name+": "+w,x.name+" : "+w]);}
+  }
+  const choice=(k:string,en:string,fr:string,req:boolean,c:readonly (readonly [string,string,string])[]):FieldDef=>({...fd(k,en,fr,"select",req,c.map(x=>[x[1],x[2]] as const)),vals:c.map(x=>x[0])});
   return [
-   {k:"f0",en:"Indicator",fr:"Indicateur",type:"text",opts:[],req:true},
-   {k:"f1",en:"Numerator: COUNT, or SUM and a field",fr:"Numérateur : COUNT, ou SUM et un champ",type:"area",opts:[],req:true,init:"COUNT"},
-   {k:"f2",en:"Denominator (for a percentage or a ratio)",fr:"Dénominateur (pour un pourcentage ou un rapport)",type:"area",opts:[],req:false},
-   {k:"f3",en:"How often",fr:"Fréquence",type:"select",opts:[["Weekly","Hebdomadaire"],["Monthly","Mensuelle"],["Quarterly","Trimestrielle"]],req:true},
-   {k:"source",en:"Source",fr:"Source",type:"select",opts:keys.map(x=>[x,x] as const),req:true},
-   {k:"domain",en:"Domain",fr:"Domaine",type:"select",opts:[["Operations","Opérations"],["Clinical","Clinique"],["Financial","Financier"]],req:true},
-   {k:"unit",en:"Unit",fr:"Unité",type:"select",opts:[["Count","Nombre"],["Ratio","Ratio"],["Percent","Pourcentage"],["Amount","Montant"],["Minutes","Minutes"]],req:true},
-   {k:"minCell",en:"Smallest count shown",fr:"Plus petit effectif affiché",type:"number",opts:[],req:true,init:"5"},
-   {k:"from",en:"In use from",fr:"En usage à partir du",type:"date",opts:[],req:true,init:()=>facilityToday()},
+   fd("f0","Indicator","Indicateur","text",true),
+   choice("f1","What is counted (numerator)","Ce qui est compté (numérateur)",true,what),
+   choice("only","Only the entries where","Seulement les saisies dont",false,only),
+   fd("value","is equal to","est égal à","text",false),
+   usual(choice("f2","Shown as","Présenté comme",true,[["NUMBER","The number","Le nombre"],["ALL","A percentage of all entries (denominator)","Un pourcentage de toutes les saisies (dénominateur)"]]),"NUMBER"),
+   usual({...fd("f3","How often","Fréquence","select",true,[["Weekly","Hebdomadaire"],["Monthly","Mensuelle"],["Quarterly","Trimestrielle"]]),vals:["WEEKLY","MONTHLY","QUARTERLY"]},"MONTHLY"),
+   later(usual(fd("minCell","Smallest count shown","Plus petit effectif affiché","number",true),"5")),
+   later(usual(fd("from","In use from","En usage à partir du","date",true),facilityToday)),
   ];
  },
  create:async(v,key)=>{
-  const name=(v.f0??"").trim();
+  const name=trim(v.f0),x=indicatorFrom(v,sourceOf);
   const metricKey=name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"_").replace(/^[^a-z]+|_+$/g,"").slice(0,64);
-  const numerator=term(v.f1??""),den=trim(v.f2),denominator=den?term(den):null;
-  // A plain count has no denominator; a percentage or a ratio needs one.
-  if(!/^[a-z][a-z0-9_.]{1,63}$/.test(metricKey)||!numerator||den&&!denominator||!den&&/^(ratio|percent)$/i.test(v.unit??""))return {ok:false,status:400,error:"invalid_definition"};
-  return act(await analytics("POST","metrics",{key,body:{metricKey,nameEn:name,nameFr:name,domain:(v.domain??"").toUpperCase(),unit:(v.unit??"").toUpperCase(),
-   minCell:Number(v.minCell),effectiveFrom:v.from,definition:{schemaVersion:1,source:v.source,numerator,...(denominator?{denominator}:{}),frequency:(v.f3??"").toUpperCase()}}}));
+  if(!x||!/^[a-z][a-z0-9_.]{1,63}$/.test(metricKey))return bad("invalid_definition");
+  return act(await analytics("POST","metrics",{key,body:{metricKey,nameEn:name,nameFr:name,minCell:Number(v.minCell),effectiveFrom:v.from,...x}}));
  },
  /** Calculate now: the analytics service computes the indicator over the period chosen (metricCompute, m28:compute). */
  actFields:{a2:[usual(fd("periodStart","Period from","Période du","date",true),()=>periodOf().from),usual(fd("periodEnd","Period to","Période au","date",true),()=>periodOf().to)]},

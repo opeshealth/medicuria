@@ -27,7 +27,7 @@ import {useAutoRefresh} from "../../../../lib/app-shell/auto-refresh";
 import {Btn,Card,Head,Page,Panel,Pill,Table,Tabs,Unread,cx,fill,useLang,type Lang} from "./Kit";
 import {NotificationPrefs} from "./NotificationPrefs";
 import {useDrawnReception} from "../../../app-shell/ShellControls";
-import {noticeWhen} from "../../../../lib/app-shell/notice-words";
+import {noticeWhen,ownWords} from "../../../../lib/app-shell/notice-words";
 import {notificationHref} from "../../../../lib/notification-links";
 import {markNoticesRead,noticeFacts} from "../../../../lib/app-shell/notice-read";
 import {NurseReportForDoctor} from "../../../nursing/NurseReportForDoctor";
@@ -109,7 +109,7 @@ export function DoctorNotifications({lang:asked}:{lang?:Lang}){
  useAutoRefresh(()=>setAgain(n=>n+1));
  // Ids the service confirmed as read since the inbox was fetched, so opening one does not reload the page under the reader.
  const [marked,setMarked]=useState<ReadonlySet<string>>(new Set());
- const items=useMemo(()=>(inbox.data??[]).map(i=>!i.read&&marked.has(i.id)?{...i,read:true}:i),[inbox.data,marked]);
+ const items=useMemo(()=>(inbox.data??[]).map(i=>({...i,title:ownWords(i.title,lang,i.templateRef),body:i.body&&ownWords(i.body,lang,i.templateRef),read:i.read||marked.has(i.id)})),[inbox.data,marked,lang]);
  const [tab,setTab]=useState<Tab>("all"),[day,setDay]=useState<"all"|"today"|"earlier">("all"),[busy,setBusy]=useState(false),[problem,setProblem]=useState(""),[chosen,setChosen]=useState<string|null>(null),[view,setView]=useState<"list"|"settings"|"detail"|"print">("list"),[typeF,setTypeF]=useState("");
  // The reception drawing's page: null for every other role, whose page stays as it is.
  const desk=useDrawnReception(),wanted=useSearchParams()?.get("item")??null;

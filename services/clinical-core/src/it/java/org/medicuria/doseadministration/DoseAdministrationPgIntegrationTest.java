@@ -490,7 +490,10 @@ final class DoseAdministrationPgIntegrationTest {
  @Test void workByJobStandsInForAMissingEntryButNotForTheWitnessRule()throws Exception{
   ready();m.setup(false);UUID p=assessed();var a=fx.who(DoseAdministrationPgFixture.CAPS);var w=fx.who(DoseAdministrationPgFixture.CAPS);var o=m.dose(p,Set.of(FLAG));
   refused("no_active_privilege",()->checked(a,o));
+  // The round says it before the form is filled in, and asks for batch and expiry unless the hospital decided otherwise.
+  assertEquals(false,m.svc(a).pickLists(a,fx.now).get("mayRecordDoses"));assertEquals(true,m.svc(a).pickLists(a,fx.now).get("batchAndExpiryRequired"));
   try(Connection c=admin()){exec(c,"INSERT INTO professional_authority_settings(tenant_id,facility_id,version,command_id,work_by_job,reason_code,changed_by) VALUES(?,?,1,?,true,'HOSPITAL_POLICY',?)",fx.tenant,fx.fac,UUID.randomUUID(),UUID.randomUUID());}
+  assertEquals(true,m.svc(a).pickLists(a,fx.now).get("mayRecordDoses"));
   var ck=checked(a,o);assertTrue(ck.witnessRequired());
   refused("witness_required",()->m.svc(a).administer(a,UUID.randomUUID(),give(o,ck.checkId(),ck.safetyRevision(),null,fx.now),fx.now));
   refused("witness_same_as_actor",()->m.svc(a).witness(a,UUID.randomUUID(),new WitnessInput(o.doseId(),p,"ADMINISTRATION",ck.checkId()),fx.now));

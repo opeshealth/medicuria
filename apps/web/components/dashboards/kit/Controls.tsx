@@ -1,6 +1,7 @@
 "use client";
 /** Shared controls of the staff screens, such as status tabs with counts, exported through kit/index.ts. Presentation and keyboard behaviour: the page
  * that uses a control owns its data. */
+import {createPortal} from "react-dom";
 import {useCallback,useContext,useEffect,useId,useRef,useState,type KeyboardEvent,type ReactNode} from "react";
 import {AlertTriangle,Check,CheckCircle2,ShieldAlert,User,X,type LucideIcon} from "lucide-react";
 import styles from "./kit.module.css";
@@ -180,9 +181,13 @@ export function ConfirmDialog({
  const defaultCancel = lang === "fr" ? "Annuler" : "Cancel";
 
  if (inFront) return null;
- return (
+ if (typeof document === "undefined") return null;
+ // Drawn on the page itself: inside a drawing's sheet that sheet's reset took the margins (the question stood in the corner) and its text colour
+ // made the button navy on navy.
+ return createPortal(
   <dialog
    ref={ref}
+   lang={lang}
    className={styles.dialog}
    aria-labelledby={titleId}
    aria-describedby={patientName ? `${patientId} ${bodyId}` : bodyId}
@@ -230,7 +235,8 @@ export function ConfirmDialog({
      {confirmLabel ?? defaultConfirm}
     </button>
    </div>
-  </dialog>
+  </dialog>,
+  document.body,
  );
 }
 

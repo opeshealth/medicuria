@@ -6,6 +6,7 @@ import {AlertTriangle,ArrowRight,Lock,Siren,Stethoscope,type LucideIcon} from "l
 import Link from "next/link";
 import type {StateProps} from "../../kit";
 import {Pill,useDw,type PillTone} from "../../dw/dw";
+import {useMayRead} from "../../../../lib/app-shell/viewer-access";
 import {isEncounterNavigation} from "../../../encounters/encounter-context";
 import {setPatientHandoff} from "../../../encounters/patient-handoff";
 import {workspaceNavigationIntent} from "../../../../lib/app-shell/navigation-intent";
@@ -95,8 +96,8 @@ export function OpenLink({href,patientId,label,primary,icon:I=ArrowRight}:{href:
 }
 /** The one triage button of the record: the step this patient is at, on the screen that does it. Nothing once the triage is signed. */
 export function StepLink({r}:{r:QueueRow}){
- const ed=useEd(),at=triageStepOf(r);
- return at&&<OpenLink primary icon={Stethoscope} href={qs(at.step==="held"?SCREENS.queue:SCREENS.assess,r.caseId,r.patientId)} patientId={r.patientId} label={stepWords(at.step,ed.L)}/>;
+ const ed=useEd(),at=triageStepOf(r),mayTriage=useMayRead("triageEntry");
+ return at&&mayTriage&&<OpenLink primary icon={Stethoscope} href={qs(at.step==="held"?SCREENS.queue:SCREENS.assess,r.caseId,r.patientId)} patientId={r.patientId} label={stepWords(at.step,ed.L)}/>;
 }
 /** The drawn "Open" button of a row: opens the emergency patient file of this workspace. */
 export function OpenCase({r,label}:{r:QueueRow;label?:string}){

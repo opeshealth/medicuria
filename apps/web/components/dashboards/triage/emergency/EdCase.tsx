@@ -36,7 +36,7 @@ import {signWord} from "../../../triage/QueueTriageRecord";
 import {DOSE_SCREEN,NEW_ORDER_SCREEN,ORDER_OPEN_SCREEN,isOpenOrder,useEdOrders} from "./ed-orders";
 import {CONSULT_PRESS} from "../../../encounters/consult-press";
 import {handOffActivePatient} from "../../../../lib/patient-context/active-patient";
-import {readWards,requestWardBed,raiseCaseEscalation,revisePriority,signDeath} from "./ed-outcome-steps";
+import {bedNotAsked,readWards,requestWardBed,raiseCaseEscalation,revisePriority,signDeath} from "./ed-outcome-steps";
 
 export function CaseView({caseId}:{caseId:string}){
  const ed=useEd();const {role,t,L,queue,handovers,queueState,params,go,now,nameOf,labelOf}=ed;const tr=useTrEd();const {doc}=useDw();const f=useEdForms();
@@ -67,6 +67,14 @@ export function CaseView({caseId}:{caseId:string}){
  useEffect(()=>{setNotice("");setBedAsk(null);},[caseId]);
  const evs=events.value&&typeof events.value==="object"?events.value.events:null;
  const companion=events.value&&typeof events.value==="object"?events.value.companion??null:null;
+ // The bed request can fail after the handover is saved. The service is asked, so the button is there after a reload and for a colleague too.
+ const lastStep=admitted?[...(evs??[])].reverse().find(e=>["OUTCOME","HANDOVER_SENT","HANDOVER_ACCEPTED"].includes(e.kind)):undefined;
+ const bedOf=lastStep?.kind==="HANDOVER_SENT"?lastStep:undefined;
+ useEffect(()=>{
+  if(!bedOf)return;let live=true;
+  void bedNotAsked(bedOf.patientId).then(no=>{if(live&&no)setBedAsk(b=>b?.ward?b:{ward:wards.find(w=>w[1]===bedOf.party)?.[0]??"",note:bedOf.note??""});});
+  return()=>{live=false;};
+ },[bedOf?.eventId,wards]);
  const tabs=tabsFor(role);
  const asked=params.get("tab");
  const tab:CaseTab=isTab(asked)&&tabs.some(x=>x.id===asked)?asked:"summary";

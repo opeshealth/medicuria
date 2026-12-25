@@ -431,7 +431,8 @@ test('each job is offered what its services allow, and nothing else', () => {
   assert.equal(button('w-bb-units', 'Receive a unit', 'jobbloodbankscientist'), true);
   for (const id of ['w-reporting-queue', 'w-verification-queue', 'w-screening-review']) { assert.equal(page(id, 'jobradiographer'), false, id); assert.equal(page(id, 'jobradiologist'), true, id); }
   assert.equal(button('w-scanning', 'Record the scan', 'jobradiographer'), true); assert.equal(button('w-scanning', 'Vet and set protocol', 'jobradiographer'), false);
-  for (const k of ['Reschedule', 'Cancel appointment']) assert.equal(button('radiologist:w-schedule', k, 'jobradiographer'), false, k); // the calendar belongs to reception
+  // The radiographer books and moves the time of an examination (m02:book, 25 December 2026); cancelling an appointment stays with reception.
+  assert.equal(button('radiologist:w-schedule', 'Reschedule', 'jobradiographer'), true); assert.equal(button('radiologist:w-schedule', 'Cancel appointment', 'jobradiographer'), false);
   assert.equal(button('w-badges', 'Enter a reading', 'jobradiologist'), false); assert.equal(button('w-badges', 'Enter a reading', 'jobradiologist2'), true);
 });
 

@@ -4,7 +4,7 @@ const re = (p: string) => new RegExp("^" + p + "$");
 const GET_ROUTES = [
  "facility-settings",
  "me/workday","gate/access","me/leave","me/payslips","me/documents",
- "me/profile","profile-reviews","staff-directory",`staff/${uuid}/profile`,
+ "me/profile","profile-reviews","staff-directory","staff-names",`staff/${uuid}/profile`,
  // A person's shifts, clock records, absences and leave in a period (staff file: timetable and weekly summary)
  `staff/${uuid}/work`,
  // V1544, V1545 the pay part of a staff file, the identity shown when an account is prepared, the latest activity of HR
@@ -27,6 +27,8 @@ const GET_ROUTES = [
  "allowance-types", `allowance-types/${uuid}`, "overtime-rates", `overtime-rates/${uuid}`, "declarations", `declarations/${uuid}`, "payroll-reports/summary", `runs/${uuid}/declaration-return`, `runs/${uuid}/journal`,
  // V1461 a person's own requests (attendance correction, pay query) through the self-requests service
  "me/requests",
+ // V1560 what the person can pick in such a request, and the overtime asked for or entered
+ "me/request-choices", "overtime/requests",
  // the same requests for the person who decides them (kinds by right, checked by the service)
  "self-requests",
  // V1520 departments with their head in force
@@ -48,7 +50,7 @@ const POST_ROUTES = [
  `staff/${uuid}/leaving`, `leavings/${uuid}/(?:decision|urgent|vacate-shifts|cancel|complete|ask-access-again)`, `leavings/${uuid}/steps/[A-Z_]{4,16}`,
  "facility-settings/[a-z][a-z0-9_]{2,59}", "facility-settings/[a-z][a-z0-9_]{2,59}/decision",
  "me/profile","me/credentials","me/leave-requests",`me/credentials/${uuid}/withdraw`,"me/account-link","me/payment-account","me/staff-records",`credentials/${uuid}/decision`,`account-links/${uuid}/decision`,`staff/${uuid}/account-link`,
- "me/requests",`self-requests/${uuid}/decision`,`me/leave-requests/${uuid}/withdraw`,`me/staff-records/${uuid}/steps`,"me/advances",
+ "me/requests","overtime/requests",`self-requests/${uuid}/decision`,`me/leave-requests/${uuid}/withdraw`,`me/staff-records/${uuid}/steps`,"me/advances",
  "gate/intent","gate/punch",`staff/${uuid}/badge`,`staff/${uuid}/badge/revoke`,
  "departments", "positions", "staff", `staff/${uuid}/changes`, `changes/${uuid}/decision`, "changes/apply-due", `staff/${uuid}/contracts`, `contracts/${uuid}/decision`,
  `staff/${uuid}/payment-account`, `staff/${uuid}/details`, `staff/${uuid}/hire-date`, `payment-account-changes/${uuid}/decision`, "shift-templates", "coverage", "rosters", `rosters/${uuid}/shifts`, `shifts/${uuid}/remove`, `shifts/${uuid}/overtime-authorization`,

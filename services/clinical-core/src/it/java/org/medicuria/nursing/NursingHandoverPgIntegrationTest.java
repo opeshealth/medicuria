@@ -28,7 +28,6 @@ final class NursingHandoverPgIntegrationTest {
   // maker-checker: the sender can never acknowledge; nobody but the designated receiver can
   refused("maker_checker_violation",()->hs.acknowledge(sender,UUID.randomUUID(),h.handoverId(),f.now));
   refused("not_designated_receiver",()->f.handovers(third).acknowledge(third,UUID.randomUUID(),h.handoverId(),f.now));
-  refused("not_sender",()->f.handovers(third).withdraw(third,UUID.randomUUID(),h.handoverId(),"NOT_THE_SENDER",f.now));
   var noRole=f.who(Set.of("nursing_handover:read"));
   refused("permission_denied",()->f.handovers(noRole).acknowledge(noRole,UUID.randomUUID(),h.handoverId(),f.now));
   UUID ack=UUID.randomUUID();var rs=f.handovers(receiver);var done=rs.acknowledge(receiver,ack,h.handoverId(),f.now);
@@ -47,6 +46,32 @@ final class NursingHandoverPgIntegrationTest {
   var h3=hs.submit(sender,UUID.randomUUID(),st.encounter(),st.patient(),receiver.actorId(),sbar(),List.of(),f.now);
   assertEquals("WITHDRAWN",hs.withdraw(sender,UUID.randomUUID(),h3.handoverId(),"WRONG_RECEIVER",f.now).status());
   assertEquals(3,hs.forEncounter(sender,st.encounter()).size());
+ }
+
+ /** V1500: nobody waits for a sender and a receiver who have gone home. A colleague withdraws the handover with a reason and hands the patient over again. */
+ @Test void aColleagueWithdrawsAnOpenHandoverAndHandsThePatientOver()throws Exception{
+  var f=fixture();var st=f.admitted();var sender=f.who();var receiver=f.who();var colleague=f.who();
+  f.shifts.put(sender.actorId());f.shifts.put(receiver.actorId());f.shifts.put(colleague.actorId());
+  var h=f.handovers(sender).submit(sender,UUID.randomUUID(),st.encounter(),st.patient(),receiver.actorId(),sbar(),List.of(),f.now);
+  var cs=f.handovers(colleague);
+  refused("handover_open_exists",()->cs.submit(colleague,UUID.randomUUID(),st.encounter(),st.patient(),receiver.actorId(),sbar(),List.of(),f.now));
+  refused("not_designated_receiver",()->cs.acknowledge(colleague,UUID.randomUUID(),h.handoverId(),f.now));
+  var reader=f.who(Set.of("nursing_handover:read"));
+  refused("permission_denied",()->f.handovers(reader).withdraw(reader,UUID.randomUUID(),h.handoverId(),"HANDOVER_SUPERSEDED",f.now));
+  // the hospital that wants the sender only: refused by the service, and by the database for a caller that does not ask the rule
+  f.handoverWithdrawnByColleague(false);
+  refused("not_sender",()->cs.withdraw(colleague,UUID.randomUUID(),h.handoverId(),"HANDOVER_SUPERSEDED",f.now));
+  try(Connection c=NursingFixture.admin();PreparedStatement p=c.prepareStatement("UPDATE nursing_handovers SET status='WITHDRAWN',decision_command_id=gen_random_uuid(),decided_by=?,decided_at=now(),decision_reason_code='HANDOVER_SUPERSEDED',decision_authorization_ref='SYNTHETIC-TEST' WHERE handover_id=?")){
+   p.setObject(1,colleague.actorId());p.setObject(2,h.handoverId());
+   assertEquals("23514",assertThrows(SQLException.class,p::executeUpdate).getSQLState());
+  }
+  f.handoverWithdrawnByColleague(true);
+  UUID cmd=UUID.randomUUID();
+  assertEquals("WITHDRAWN",cs.withdraw(colleague,cmd,h.handoverId(),"HANDOVER_SUPERSEDED",f.now).status());
+  assertTrue(cs.withdraw(colleague,cmd,h.handoverId(),"HANDOVER_SUPERSEDED",f.now).replayed());
+  var kept=cs.get(colleague,h.handoverId());assertEquals(colleague.actorId().toString(),kept.get("decidedBy"));assertEquals("HANDOVER_SUPERSEDED",kept.get("decisionReasonCode"));assertEquals(sender.actorId().toString(),kept.get("senderId"));
+  assertEquals(1L,f.count("SELECT count(*) FROM clinical_outbox WHERE aggregate_id=? AND event_type='nursing_handover.withdrawn'",h.handoverId()));
+  assertEquals("SUBMITTED",cs.submit(colleague,UUID.randomUUID(),st.encounter(),st.patient(),receiver.actorId(),sbar(),List.of(),f.now).status());
  }
 
  /** Without a list the doses nobody recorded go with the handover, of one patient and of a whole ward; a list, even an empty one, is kept as sent. */

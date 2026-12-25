@@ -41,6 +41,12 @@ services:
       MEDICURIA_PROGRAMMES_NOTIFY_CLIENT_ID: medicuria-synthetic-ohn-notices
       MEDICURIA_PROGRAMMES_NOTIFY_CLIENT_SECRET_FILE: /run/medicuria/notify_client_secret
       MEDICURIA_PROGRAMMES_NOTIFY_AUDIENCE: medicuria-synthetic-operations
+      # The financing pages read the issued invoices and their payer shares from billing (OwnerViews). The token is kept fresh by clinical-peer-tokens;
+      # without its client in clients.json the pages say that billing gave nothing.
+      MEDICURIA_PROGRAMMES_OWNER_M19_ORIGIN: https://ops-api-synthetic.test:8443
+      MEDICURIA_PROGRAMMES_OWNER_TOKEN_DIR: /run/medicuria-peers/programmes-owners
+    volumes:
+      - { type: volume, source: clinical-peer-tokens, target: /run/medicuria-peers, read_only: true }
 
   clinical-core:
     logging: *logs

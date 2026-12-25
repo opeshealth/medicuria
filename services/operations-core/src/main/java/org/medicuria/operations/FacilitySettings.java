@@ -280,6 +280,9 @@ public final class FacilitySettings {
    SettingSpec.number("contract_ending_soon_days","Days before a supplier contract ends when it is listed as ending soon","Jours avant la fin d'un contrat fournisseur où il est signalé comme bientôt échu",60,0,365),
    SettingSpec.number("delivery_on_time_grace_days","Days after the due delivery date that a delivery still counts as on time","Jours après la date de livraison prévue pendant lesquels une livraison compte encore à temps",0,0,60),
    // Drawn procurement forms (V980): approvals are made by a second person unless the hospital allows one person (stamped on each row).
+   // Off until a hospital keeps budgets: an order then goes out without one and is marked so. A budget that exists is always respected.
+   SettingSpec.number("order_needs_budget","An order needs a budget of the department that pays (1 = yes, 0 = no: without a budget the order goes out and is marked)",
+    "Une commande exige un budget du service qui paie (1 = oui, 0 = non : sans budget la commande part et est signalée)",0,0,1),
    SettingSpec.number("procurement_forms_single_person_allowed","One person may record and approve the same procurement form (1 = yes, 0 = no: a second person approves)",
     "Une même personne peut saisir et approuver le même formulaire d'achat (1 = oui, 0 = non : une seconde personne approuve)",0,0,1),
    SettingSpec.number("supplier_approval_opens_orders","Approving a supplier makes it available for orders (1 = yes, 0 = no: a separate qualification proof is also needed)","L'approbation d'un fournisseur l'ouvre aux commandes (1 = oui, 0 = non : une preuve de qualification distincte est aussi nécessaire)",1,0,1),
@@ -377,6 +380,8 @@ public final class FacilitySettings {
   m.put("M23",List.of(
    // Who confirms the inspection of a repair (V1399, RecordsOfficeProof). Off: the person who holds the right to the step.
    SettingSpec.number("repair_proof_by_records_office","The records office confirms the inspection before a repair is finished, verified or the equipment returns to service (1 = yes, 0 = no: the person who does the step does)","Le bureau des documents confirme l'inspection avant la fin ou la vérification d'une réparation ou la remise en service (1 = oui, 0 = non : la personne qui fait l'étape le fait)",0,0,1),
+   // Who confirms the first inspection of new equipment (V1640, RecordsOfficeProof). Off: the technician, by the reference of the tests.
+   SettingSpec.number("commissioning_proof_by_records_office","The records office confirms the inspection before new equipment is put into service (1 = yes, 0 = no: the technician who records the tests does)","Le bureau des documents confirme l'inspection avant la mise en service d'un nouvel équipement (1 = oui, 0 = non : le technicien qui enregistre les essais le fait)",0,0,1),
    SettingSpec.codes("facility_categories","Facility request categories","Catégories de demande d'installation",32,Set.of(),
     "ELECTRICAL","Electrical","Électricité","PLUMBING","Plumbing","Plomberie","HVAC","Heating, ventilation and cooling","Chauffage, ventilation et climatisation",
     "MEDICAL_GAS","Medical gas","Gaz médicaux","STRUCTURAL","Structural","Bâtiment","CLEANING","Cleaning","Nettoyage","OTHER","Other","Autre"),
@@ -507,6 +512,9 @@ public final class FacilitySettings {
    // Drawing 15 steps drawn for a second person (AdminStepStore, V1241): the person differs from the previous step's when 1. Off by default (extra approvals off).
    SettingSpec.number("admin_step_second_person","A second person confirms each drawn administration step marked for a second person (for example Migration done) (1 = yes, 0 = no)",
     "Une seconde personne confirme chaque étape d'administration dessinée pour une seconde personne (par exemple Migration terminée) (1 = oui, 0 = non)",0,0,1),
+   // How long the documents written on the usual templates are kept (UsualTemplates). Read when the set is prepared and approved with it.
+   SettingSpec.number("usual_documents_keep_months","How long documents written on the usual templates are kept (months)",
+    "Durée de conservation des documents rédigés sur les modèles usuels (mois)",240,12,1200),
    // Document store (DocumentStore, V1140; owner decision 19 Dec 2026): files kept on the hospital's backup server or drive. Both values are
    // stamped on each row; the ceiling keeps the base64 body under the JSON reader's 20 million character string limit. A media type code is the type in capitals with its "/" written as the first "_" (IMAGE_JPEG = image/jpeg).
    SettingSpec.number("document_store_max_bytes","Largest image or attachment, in bytes, kept in the document store",

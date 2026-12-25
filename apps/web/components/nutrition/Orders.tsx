@@ -7,7 +7,7 @@ import {call,dietProblem,keyFor,newKey,parseCodes,settle,validCodes} from "../..
 import {NutritionPrintPreview} from "./PrintPreview";
 import type {AuditEvent,Failure,Order,Page,WorklistRow} from "../../lib/nutrition/client";
 import {allergyCall} from "../../lib/allergies/client";
-import {allergenName,recordedAllergies} from "../../lib/nutrition/allergens";
+import {allergenName,allergyWords,recordedAllergies} from "../../lib/nutrition/allergens";
 import {enumLabel,errorKey} from "../../lib/nutrition/i18n";
 import {Ban,Check,Hourglass,Pencil,Plus,RefreshCw,Send,X} from "lucide-react";
 import {facilityInputToIso,FacilityDateTimeInput,InFrontDialog,facilityNowInput,isoToFacilityInput} from "../dashboards/kit";
@@ -82,6 +82,9 @@ function Inner(){
  },[formPatient]);
  // The patient's detail answers with the allergies one level down; an answer without them is "not verified", never "none".
  const recorded=recordedAllergies(allergyRow.phase==="ready"?allergyRow.data:null),recordAllergens=recorded.state==="listed"?recorded.codes:[],recordedAt=recorded.state==="unknown"?null:recorded.at;
+ // The allergies in words of the open order's patient: approving confirms the version shown here.
+ const orderRow=useLoad<WorklistRow>(signal=>order?call("GET",`worklist/${order.patientRef}`,{signal}):Promise.resolve({ok:false,kind:"notfound",status:0,code:"none",details:[]} as Failure),[order?.patientRef]);
+ const toConfirm=recordedAllergies(orderRow.phase==="ready"?orderRow.data:null);
 
  const edit=<K extends keyof Form>(k:K,v:Form[K])=>{setForm(f=>({...f,[k]:v}));key.current=newKey();setFailure(null);setDone(null);};
  const restrictions=parseCodes(form.restrictions),excluded=[...new Set([...recordAllergens,...parseCodes(form.excludedAllergens)])];
@@ -113,7 +116,7 @@ function Inner(){
   setBusy(true);setFailure(null);setDone(null);
   const intent=`${kind}|${order.id}|${order.version}|${reason.trim()}`;
   if(actKey.current?.intent!==intent)actKey.current={intent,key:newKey()};
-  const r=await call<Order>("POST",`orders/${order.id}/${kind}`,{body:{expectedVersion:order.version,reason:reason.trim()||undefined},key:actKey.current.key});
+  const r=await call<Order>("POST",`orders/${order.id}/${kind}`,{body:{expectedVersion:order.version,reason:reason.trim()||undefined,...(kind==="approve"&&toConfirm.state==="words"?{confirmedAllergyVersion:toConfirm.version}:{})},key:actKey.current.key});
   setBusy(false);
   // A definite answer ends the intent; a lost answer (no status) keeps the key so the retry cannot record twice.
   if(r.ok||r.status>0)actKey.current=null;
@@ -181,6 +184,7 @@ function Inner(){
        {!formPatient?<p className={styles.hint}>{t("or.allergy.pickPatient")}</p>
         :allergyRow.phase==="loading"&&!allergyRow.data?<p className={styles.hint} role="status">{t("or.allergy.loading")}</p>
         :allergyRow.phase==="failed"?<p className={styles.actionNote} role="alert">{t("or.allergy.failed")} <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={allergyRow.reload}><RefreshCw aria-hidden="true"/>{t("common.retry")}</button></p>
+        :recorded.state==="words"?<p className={styles.actionNote} role="alert">{allergyWords(recorded,lang==="fr"?"fr":"en",iso=>fmtTime(lang,iso)).warn}</p>
         :recorded.state==="none"?<p>{t("or.allergy.none",{date:fmtTime(lang,recordedAt)})}</p>
         :recordAllergens.length===0?<p className={styles.actionNote} role="status">{t("or.allergy.unknown")}</p>
         :<><p>{t("or.allergy.listed",{date:fmtTime(lang,recordedAt)})}</p><p>{recordAllergens.map(c=><Badge key={c} tone="danger">{allergenName(c,lang==="fr"?"fr":"en")}</Badge>)}</p></>}
@@ -232,6 +236,7 @@ function Inner(){
       {order.statusReason&&<><dt>{t("common.reason")}</dt><dd>{order.statusReason==="STAY_ENDED"?t("or.stayEnded"):order.statusReason}</dd></>}
       <dt>{t("common.version")}</dt><dd>{order.version}</dd>
      </dl>
+     {order.status==="PRESCRIBED"&&toConfirm.state==="words"&&<p className={styles.actionNote} role="alert">{allergyWords(toConfirm,lang==="fr"?"fr":"en",iso=>fmtTime(lang,iso)).warn}</p>}
      <div className={styles.actions}>
       <ActionButton icon={Check} label={t("or.approve")} need={M26.approve} onClick={()=>void act("approve")} reason={why(["PRESCRIBED"])} busy={busy}/>
       <ActionButton icon={Pencil} label={t("or.amend")} tone="secondary" need={M26.amend} onClick={startAmend} reason={why(["APPROVED"])}/>

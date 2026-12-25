@@ -48,3 +48,7 @@ test("the patient list of a form reads all its names together, not one by one",(
  assert.match(picker,/const names=usePatientIdentities\(options\.map\(r=>r\.patientId\)\);/);
  assert.doesNotMatch(picker,/for\(const r of options\)/);
 });
+test("the patient list shows the date of birth day first",()=>{
+ const src=readFileSync(new URL("../apps/web/components/shared-pickers/pickers.tsx",import.meta.url),"utf8");
+ assert.equal(src.match(/dayFirst\((d\?\.dob|detail\.data\.dateOfBirth)\)/g)?.length,3);
+});

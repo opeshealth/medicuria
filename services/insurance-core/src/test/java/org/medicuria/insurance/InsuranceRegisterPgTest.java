@@ -108,7 +108,50 @@ class InsuranceRegisterPgTest{
   Reply s=reg.create(who(CLERK),UUID.randomUUID(),new InsuranceRegisterStore.CreateRequest("submissions",Map.of("f0",id(c).toString().substring(0,8).toUpperCase(),"f1","1","f2","2026-12-24"),null,null,null));
   assertEquals(id(c).toString(),body(s).get("source_case"));assertEquals("20000000-0000-4000-8000-0000000000a1",body(s).get("patient_ref"));
  }
+ /** A claim that CLERK wrote. */
+ private UUID claim(){return id(reg.create(who(CLERK),UUID.randomUUID(),new InsuranceRegisterStore.CreateRequest("claims",
+  Map.of("f0","REC-1","f1","P","f2","ENC-1","f3","A09","f4","Consult 1","f5","50"),null,5000L,"XTS")));}
+ /** An approved change of a yes/no setting, proposed by one person and approved by another. */
+ private void decide(String key,boolean value){
+  Reply p=reg.proposeSetting(holding(CLERK,"m20:configure"),UUID.randomUUID(),new InsuranceRegisterStore.SettingProposal(value,"Hospital choice",key,null));
+  reg.decideSetting(holding(PEER,"m20:configure"),UUID.randomUUID(),UUID.fromString((String)body(p).get("proposalId")),new InsuranceRegisterStore.SettingDecision(true,null));
+ }
+ @Test void oneOfficerApprovesTheirClaimAndTheRecordSaysSo(){
+  UUID c=claim();
+  reg.step(who(CLERK),UUID.randomUUID(),c,new InsuranceRegisterStore.StepRequest(1,"a0",null));
+  reg.step(who(CLERK),UUID.randomUUID(),c,new InsuranceRegisterStore.StepRequest(2,"a1",null));
+  var last=reg.steps(who(CLERK),c).getLast();
+  assertEquals(true,last.get("second_person"));assertEquals(true,last.get("self_approved"));
+  // Another person's approval is not marked.
+  UUID d=claim();
+  reg.step(who(CLERK),UUID.randomUUID(),d,new InsuranceRegisterStore.StepRequest(1,"a0",null));
+  reg.step(who(PEER),UUID.randomUUID(),d,new InsuranceRegisterStore.StepRequest(2,"a1",null));
+  assertEquals(false,reg.steps(who(CLERK),d).getLast().get("self_approved"));
+ }
+ @Test void theOpenDefaultIsForClaimsOnly(){
+  UUID appeal=id(reg.create(who(CLERK),UUID.randomUUID(),new InsuranceRegisterStore.CreateRequest("appeals",Map.of("f0","1","f1","x","f2","y","f3","5"),null,500L,"XTS")));
+  reg.step(who(CLERK),UUID.randomUUID(),appeal,new InsuranceRegisterStore.StepRequest(1,"a0",null));
+  reg.step(who(CLERK),UUID.randomUUID(),appeal,new InsuranceRegisterStore.StepRequest(2,"a2","Lost at the payer"));
+  assertEquals("independent_checker_required",refusal(()->reg.step(who(CLERK),UUID.randomUUID(),appeal,new InsuranceRegisterStore.StepRequest(3,"a3","Write it off"))));
+ }
+ @Test void anEarlierDecisionOfTheHospitalStillHolds(){
+  decide("register_single_person_allowed",false);
+  UUID c=claim();
+  reg.step(who(CLERK),UUID.randomUUID(),c,new InsuranceRegisterStore.StepRequest(1,"a0",null));
+  assertEquals("independent_checker_required",refusal(()->reg.step(who(CLERK),UUID.randomUUID(),c,new InsuranceRegisterStore.StepRequest(2,"a1",null))));
+  decide("claim_second_person_required",false);
+  reg.step(who(CLERK),UUID.randomUUID(),c,new InsuranceRegisterStore.StepRequest(2,"a1",null));
+ }
+ @Test void theOfficerChasesThePayerWithoutAnswering(){
+  UUID t=sentRequest();
+  reg.step(officer(SENDER),UUID.randomUUID(),t,new InsuranceRegisterStore.StepRequest(1,"a0","Called the payer"));
+  reg.step(manager(),UUID.randomUUID(),t,new InsuranceRegisterStore.StepRequest(2,"a0","Called again"));
+  assertEquals("PROGRESS",only("tracking").get("status"));
+  assertEquals(0,admin.queryForObject("SELECT count(*) FROM medicuria_insurance.register_steps WHERE answered_as IS NOT NULL",Integer.class));
+  assertEquals("permission_denied",refusal(()->reg.step(holding(OFFICER,"m20:read"),UUID.randomUUID(),t,new InsuranceRegisterStore.StepRequest(3,"a0","Called"))));
+ }
  @Test void secondPersonStepRefusesTheCreatorAndThePreviousActor(){
+  decide("claim_second_person_required",true);
   Reply c=reg.create(who(CLERK),UUID.randomUUID(),new InsuranceRegisterStore.CreateRequest("claims",
    Map.of("f0","REC-1","f1","P","f2","ENC-1","f3","A09","f4","Consult 1","f5","50"),null,5000L,"XTS"));
   reg.step(who(PEER),UUID.randomUUID(),id(c),new InsuranceRegisterStore.StepRequest(1,"a0",null));

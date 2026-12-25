@@ -118,20 +118,9 @@ public final class LongitudinalAuthenticatedGateway {
       if(d.terminology()!=null)kept.put("system:terminology",d.terminology());
       boolean capture=guard.isCapture(operation);
       if(capture)kept.put("system:interpretation",d.unavailable()==null?d.interpretation():d.interpretation()+":"+d.unavailable());
-      ObservationAlert alert=null;
-      switch(d.outcome()){
-        // The measurement may be critical and nothing could say so. A person has to look at it.
-        case ADMIT -> {if(capture&&d.unavailable()!=null)alert=new ObservationAlert(UUID.randomUUID(),AlertKind.INTERPRETATION_UNAVAILABLE,d.unavailable(),command.id(),
-            scope.patient(),scope.encounter(),subject.id,null,null,null,rehearsed[0].responsible,now);}
-        case REJECT -> throw new ObservationAdmissionGuard.Refusal(d.reasonCode());
-        case QUARANTINE -> throw new ObservationAdmissionGuard.Quarantined(d,in);
-        case ADMIT_AND_ESCALATE -> {
-          alert=new ObservationAlert(UUID.randomUUID(),AlertKind.CRITICAL,d.unavailable(),command.id(),scope.patient(),scope.encounter(),subject.id,
-              d.direction(),d.policy().policyId(),d.policy().version(),rehearsed[0].responsible,now);
-          kept.put("system:critical-alert","alert:"+alert.alertId()+" "+d.direction()+" policy:"+d.policy().policyId()+"/"+d.policy().version());
-        }
-      }
-      final ObservationAlert raised=alert;
+      if(d.outcome()==ObservationAdmissionGuard.Outcome.REJECT)throw new ObservationAdmissionGuard.Refusal(d.reasonCode());
+      if(d.outcome()==ObservationAdmissionGuard.Outcome.QUARANTINE)throw new ObservationAdmissionGuard.Quarantined(d,in);
+      final ObservationAlert raised=alertOf(d,capture,command,scope,subject.id,rehearsed[0].responsible,now,kept);
       boolean claimed=guard.isDeviceClaim(operation)&&ObservationActions.sourceType(subject).equals("DEVICE_VERIFIED");
       var fresh=org.medicuria.safety.EvidenceFreshness.start();
       String device=claimed?guard.requireVerifiedDevice(new DeviceClaim(scope.tenant(),scope.facility(),scope.patient(),subject.device,subject.code,subject.unit,subject.measuredAt)):null;
@@ -154,6 +143,61 @@ public final class LongitudinalAuthenticatedGateway {
         q.inputs().get("code"),q.inputs().get("unit"),q.decision().reasonCode(),q.decision().policy()==null?null:q.decision().policy().policyId(),q.inputs(),now));
       throw q;
     }
+  }
+  /** The alert of an admitted measurement, or null. A critical one is also marked on the measurement ({@code kept}). */
+  private static ObservationAlert alertOf(ObservationAdmissionGuard.Decision d,boolean capture,Command command,Scope scope,UUID measurement,UUID responsible,
+                                          Instant now,Map<String,String> kept){
+    if(d.outcome()==ObservationAdmissionGuard.Outcome.ADMIT_AND_ESCALATE){
+      var alert=new ObservationAlert(UUID.randomUUID(),AlertKind.CRITICAL,d.unavailable(),command.id(),scope.patient(),scope.encounter(),measurement,
+          d.direction(),d.policy().policyId(),d.policy().version(),responsible,now);
+      kept.put("system:critical-alert","alert:"+alert.alertId()+" "+d.direction()+" policy:"+d.policy().policyId()+"/"+d.policy().version());
+      return alert;
+    }
+    // The measurement may be critical and nothing could say so. A person has to look at it.
+    return capture&&d.unavailable()!=null?new ObservationAlert(UUID.randomUUID(),AlertKind.INTERPRETATION_UNAVAILABLE,d.unavailable(),command.id(),
+        scope.patient(),scope.encounter(),measurement,null,null,null,responsible,now):null;
+  }
+  /**
+   * One set of vital signs: every reading is judged as if it were recorded alone, and the set is recorded in one step or not at all. A refused reading
+   * refuses the set. Readings that must wait for a second person are held one by one, each as its own single capture, and the set is answered with their
+   * names (409): nothing of it is in the record, and the form sends the others again as a new set. Every critical reading raises its own alert in the
+   * transaction that records the set.
+   */
+  private Result vitalSigns(TrustedAccessContext identity,Scope scope,Actor actor,Command command,Map<String,String> inputs,Instant now){
+    // Rehearsed first, as observationCommand does: the peers are asked with no lock held.
+    var rehearsed=new State[1];var validated=new ArrayList<Map<String,String>>();
+    Result rehearsal=ObservationActions.run(new ClinicalCaseCore(rehearsalOf(persistence,rehearsed)),scope,actor,command,VitalSignsSet.OPERATION,inputs,o->null,validated::add);
+    if(rehearsal.replay())return rehearsal;
+    var in=validated.getFirst();String measuredAt=in.get("measuredAt");
+    var kept=new HashMap<UUID,Map<String,String>>();var raised=new ArrayList<ObservationAlert>();
+    var held=new LinkedHashMap<VitalSignsSet.Reading,ObservationAdmissionGuard.Decision>();
+    for(var reading:VitalSignsSet.decode(in.get("readings"))){
+      if(!guard.consults(reading.operation()))continue;
+      var d=guard.evaluate(scope.tenant(),scope.facility(),scope.patient(),reading.operation(),reading.capture(measuredAt),now,false);
+      if(d.outcome()==ObservationAdmissionGuard.Outcome.REJECT)throw new ObservationAdmissionGuard.Refusal(d.reasonCode());
+      if(d.outcome()==ObservationAdmissionGuard.Outcome.QUARANTINE){held.put(reading,d);continue;}
+      var marks=new LinkedHashMap<String,String>();
+      if(d.terminology()!=null)marks.put("system:terminology",d.terminology());
+      marks.put("system:interpretation",d.unavailable()==null?d.interpretation():d.interpretation()+":"+d.unavailable());
+      var alert=alertOf(d,true,command,scope,reading.id(),rehearsed[0].responsible,now,marks);
+      if(alert!=null)raised.add(alert);
+      kept.put(reading.id(),marks);
+    }
+    if(!held.isEmpty()){
+      if(quarantine==null)throw new ObservationAdmissionGuard.Refusal(held.values().iterator().next().reasonCode());
+      held.forEach((reading,d)->{
+        // One held item has one command. It is derived from the set and the measurement, so the set sent again after a lost answer holds nothing twice.
+        UUID single=UUID.nameUUIDFromBytes((command.id()+"|"+reading.id()).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        quarantine.quarantine(identity,new QuarantineRequest(single,scope.patient(),scope.encounter(),reading.operation(),reading.code(),reading.unit(),
+          d.reasonCode(),d.policy()==null?null:d.policy().policyId(),reading.capture(measuredAt),now));
+      });
+      throw new ObservationAdmissionGuard.SetHeld(held.keySet().stream().map(VitalSignsSet.Reading::id).toList());
+    }
+    return ObservationActions.run(core,scope,actor,command,VitalSignsSet.OPERATION,inputs,new ObservationActions.SourceProof(){
+      @Override public String device(Observation o){return ObservationActions.SourceProof.NONE.device(o);}
+      @Override public Map<String,String> captured(UUID observation){return kept.getOrDefault(observation,Map.of());}
+      @Override public void commitWith(java.sql.Connection transaction){for(var alert:raised)alerts.record(transaction,identity,alert);}
+    },x->{});
   }
   private static Observation subjectOf(State after,Map<String,String> in){return ClinicalCaseCore.observation(after,ClinicalActionInput.requiredId(in,"observationId"));}
   /** The same scoped, locked load, with the write kept in memory. */
@@ -180,7 +224,7 @@ public final class LongitudinalAuthenticatedGateway {
   private static String capability(String op){
     if(EncounterActions.OPERATIONS.contains(op))return "encounter.write";
     if(NoteActions.OPERATIONS.contains(op))return "note.write";
-    if(ObservationActions.OPERATIONS.contains(op) &&
+    if(ObservationActions.isOperation(op) &&
        !Set.of("observation.timeline","observation.correction_lineage").contains(op))return "observation.write";
     throw new IllegalArgumentException("unsupported clinical action");
   }
@@ -206,6 +250,7 @@ public final class LongitudinalAuthenticatedGateway {
         if(!signing.permitsInTransaction(tx.connection(),identity,operation,serverNow))throw new SecurityException("signing authority unavailable");
       },singleSignatureExempt(identity,actor));
     }
+    if(operation.equals(VitalSignsSet.OPERATION))return vitalSigns(identity,scope,actor,command,inputs,serverNow);
     return observationCommand(identity,scope,actor,command,operation,inputs,serverNow);
   }
   /**

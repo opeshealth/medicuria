@@ -28,6 +28,7 @@ import {createRequest,failure,getCatalogue,getRequestUnits,type RequestUnit} fro
 import {refusalText} from "../../../lib/stock-requests/labels";
 import {call as billingCall} from "../../../lib/billing-and-cashier/client";
 import {uuidV4} from "../../../lib/uuid";
+import {useMayRead} from "../../../lib/app-shell/viewer-access";
 import {PrintFooter,PrintLetterhead,PrintTitle,PrintWatermark,usePrintLetterhead} from "../../print/Letterhead";
 import type {LabPageText} from "../lab-pages-text";
 import {DrawnRow,DrawnTable,EmptyLine,ReadLine,StaleLine,Tiles,minutes,num,useLabStock,type StockLot} from "../lab-drawn-bits";
@@ -39,7 +40,7 @@ import "../lab-print.css";
 import {printWithRelease} from "../../print/print-release";
 
 /** The real stock-request system (M22 department requests), where a laboratory request is made and followed. */
-const STOCK_NEW="/workforce/stock-requests/new";
+const STOCK_REQUESTS="/workforce/stock-requests",STOCK_NEW=STOCK_REQUESTS+"/new";
 
 const statusOf=(lot:StockLot,t:LabPageText):[string,string]=>{
  if(lot.statusWord==="EXPIRED")return [css.bad,t.rgStatusExpired];
@@ -62,6 +63,8 @@ export function Reagents({t}:{t:LabPageText}){
  const {lang,t:lt}=useLab();
  useFacilityProfile();
  const stock=useLabStock();
+ // The stores decide who counts and who records a delivered batch. A job without the right is not offered a form that can only be refused.
+ const mayCount=useMayRead("stockCount"),mayReceive=useMayRead("stockReceive");
  /** One command id per intent, kept until the stores answer: trying again after a lost reply never records twice. */
  const cmds=useRef(commandIds(()=>uuidV4())).current;
  const [form,setForm]=useState<FormKind>(null),[busy,setBusy]=useState(false),[err,setErr]=useState(""),[done,setDone]=useState(false);
@@ -151,8 +154,10 @@ export function Reagents({t}:{t:LabPageText}){
   </select></div>;
  return <div className={css.page}>
   <div className={css.bar}>
-   <button type="button" className={css.chip} disabled={busy||!lots.length} onClick={()=>open("count",lotKey)}><ClipboardCheck aria-hidden="true"/>{t.stockCount}</button>
-   <button type="button" className={css.chip} disabled={busy} onClick={()=>open("receive")}><PackagePlus aria-hidden="true"/>{t.receiveDelivery}</button>
+   {mayCount&&<button type="button" className={css.chip} disabled={busy||!lots.length} onClick={()=>open("count",lotKey)}><ClipboardCheck aria-hidden="true"/>{t.stockCount}</button>}
+   {/* What the store sent is confirmed on the laboratory's own requests; recording a new batch belongs to who receives for the stores. */}
+   {mayReceive?<button type="button" className={css.chip} disabled={busy} onClick={()=>open("receive")}><PackagePlus aria-hidden="true"/>{t.receiveDelivery}</button>
+    :<Link className={css.chip} href={STOCK_REQUESTS}><PackagePlus aria-hidden="true"/>{t.receiveDelivery}</Link>}
    <span className={css.spacer}/>
    <button type="button" className={css.chip+" "+css.chipPrimary} disabled={busy} aria-haspopup="dialog" onClick={()=>ask()}><Send aria-hidden="true"/>{t.requestFromStore}</button>
   </div>
@@ -225,7 +230,7 @@ export function Reagents({t}:{t:LabPageText}){
      <span key="q">{l.onHand}{l.unit?" "+l.unit:""}</span>,
      <span key="s" className={css.pill+" "+tone}>{word}</span>,
      <span key="e">{t.rgExp} {expiryText(l)}</span>,
-     l.statusWord==="EXPIRED"
+     l.statusWord==="EXPIRED"&&mayCount
       ?<button key="a" type="button" className={css.chip} disabled={busy} onClick={()=>open("discard",key)}><Trash2 aria-hidden="true"/>{t.rgDiscard}</button>
       :<button key="a" type="button" className={css.chip} disabled={busy} aria-haspopup="dialog" onClick={()=>ask(l.itemId)}><Send aria-hidden="true"/>{t.rgRequestMore}</button>]} />;
    })}</div>

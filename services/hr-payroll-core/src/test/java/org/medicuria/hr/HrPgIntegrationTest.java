@@ -578,6 +578,7 @@ class HrPgIntegrationTest {
   assertEquals("permission_denied",code(()->payroll.check(prep,k(),id(sent),new PayrollService.Transition(ver(sent)))));
   Map<String,Object> sub=checked(sent);
   assertEquals("SUBMITTED",sub.get("status"));assertEquals(accountantId.toString(),String.valueOf(sub.get("checkedBy")));
+  assertEquals(true,payroll.getRun(accountant,id(sub)).get("checkedByMe"));assertEquals(false,payroll.getRun(approver,id(sub)).get("checkedByMe"));
   assertEquals("invalid_transition",code(()->payroll.check(approver,k(),id(sub),new PayrollService.Transition(ver(sub)))),"checked once");
   assertEquals("approver_must_be_independent",code(()->payroll.decide(accountant,k(),id(sub),new PayrollService.Decision(ver(sub),true,null,true))),"the checker cannot approve");
   assertEquals("approver_must_be_independent",code(()->payroll.decide(prepAsApprover,k(),id(sub),new PayrollService.Decision(ver(sub),true,null,true))));
@@ -1710,6 +1711,10 @@ class HrPgIntegrationTest {
   assertNull(profile.staffProfile(manager,staffId).get("pay"));
   var entry=(Map<?,?>)((List<?>)profile.directory(other).get("items")).getFirst();
   assertEquals(Set.of("id","userRef","displayName","role","department","workPhone"),entry.keySet());
+  // the names read: account reference, name and job title, for a person who holds nothing but their own profile
+  var named=(Map<?,?>)((List<?>)profile.names(other).get("items")).getFirst();
+  assertEquals(Set.of("userRef","displayName","role"),named.keySet());
+  assertEquals("permission_denied",code(()->profile.names(new Actor(other.id(),cell,facility,Set.of()))));
   // staff_work_phone_in_directory (default 1): the work phone only; the personal phone is never in the directory.
   assertEquals(true,profile.directory(other).get("workPhoneShown"));
   assertFalse(profile.directory(other).toString().contains("600000002"));
@@ -1718,6 +1723,7 @@ class HrPgIntegrationTest {
   admin.update("UPDATE medicuria_hr.staff SET classification='CONFIDENTIAL' WHERE id=?",staffId);
   assertEquals(true,profile.myProfile(doctor).get("linked"));
   assertTrue(((List<?>)profile.directory(other).get("items")).isEmpty());
+  assertTrue(((List<?>)profile.names(other).get("items")).isEmpty());
   // another facility sees nothing
   Actor elsewhere=new Actor(doctor.id(),cell,UUID.randomUUID(),Set.of(Perm.SELF_PROFILE));
   assertEquals(false,profile.myProfile(elsewhere).get("linked"));
@@ -2229,6 +2235,7 @@ class HrPgIntegrationTest {
   assertNull(seen.get("identity"));assertEquals(false,seen.get("privateShown"));
   assertTrue(((List<?>)seen.get("changes")).stream().allMatch(c->((Map<?,?>)c).get("reason")==null),"the reason of a change is not for a colleague");
   assertTrue(((List<?>)staff.listChanges(nurse,null,0,100).get("items")).stream().allMatch(c->((Map<?,?>)c).get("reason")==null));
+  assertTrue(((List<?>)staff.listChanges(nurse,null,0,100).get("items")).stream().allMatch(c->Boolean.FALSE.equals(((Map<?,?>)c).get("canDecide"))),"no buttons for who may not decide");
   assertEquals("permission_denied",code(()->prof.staffProfile(nurse,s)));
   assertEquals("permission_denied",code(()->records.list(nurse,"note",s,null,0,25)));
   assertEquals("permission_denied",code(()->records.list(nurse,"leave-plan,note",s,null,0,25)));
@@ -2669,14 +2676,14 @@ class HrPgIntegrationTest {
   assertEquals("invalid_transition",code(()->time.decideLeave(manager,k(),leave,new TimeService.Decision(v+1,true,null))),"a withdrawn request cannot be approved");
   assertTrue(admin.queryForObject("SELECT count(*) FROM medicuria_hr.outbox",Long.class)>0);
   // self-service requests HR acts on
-  SelfRequestService sr=new SelfRequestService(db,time,staff);
-  assertEquals("work_date_required",code(()->sr.file(self,k(),new SelfRequestService.SelfRequestIn("ATTENDANCE_CORRECTION","forgot to badge",null,null,null,null))));
-  Map<String,Object> lost=body(ok(sr.file(self,k(),new SelfRequestService.SelfRequestIn("CARD_LOST","lost on the bus",null,null,null,null))));
-  Map<String,Object> fix=body(ok(sr.file(self,k(),new SelfRequestService.SelfRequestIn("ATTENDANCE_CORRECTION","reader was down",LocalDate.parse("2026-11-06"),java.time.LocalTime.parse("07:30"),null,null))));
+  SelfRequestService sr=new SelfRequestService(db,time,staff,new LeavingService(db,staff));
+  assertEquals("work_date_required",code(()->sr.file(self,k(),new SelfRequestService.SelfRequestIn("ATTENDANCE_CORRECTION","forgot to badge",null,null,null,null,null,null))));
+  Map<String,Object> lost=body(ok(sr.file(self,k(),new SelfRequestService.SelfRequestIn("CARD_LOST","lost on the bus",null,null,null,null,null,null))));
+  Map<String,Object> fix=body(ok(sr.file(self,k(),new SelfRequestService.SelfRequestIn("ATTENDANCE_CORRECTION","reader was down",LocalDate.parse("2026-11-06"),java.time.LocalTime.parse("07:30"),null,null,null,null))));
   // V1461 "Ask HR about my pay": own query, optional period, answered by payroll staff, never by the person asking.
-  assertEquals("invalid_field",code(()->sr.file(self,k(),new SelfRequestService.SelfRequestIn("PAY_QUERY","overtime missing",null,null,null,"2026-13"))));
-  assertEquals("invalid_field",code(()->sr.file(self,k(),new SelfRequestService.SelfRequestIn("CARD_LOST","lost again",null,null,null,"2026-11"))));
-  Map<String,Object> pay=body(ok(sr.file(self,k(),new SelfRequestService.SelfRequestIn("PAY_QUERY","November overtime is missing",null,null,null,"2026-11"))));
+  assertEquals("invalid_field",code(()->sr.file(self,k(),new SelfRequestService.SelfRequestIn("PAY_QUERY","overtime missing",null,null,null,"2026-13",null,null))));
+  assertEquals("invalid_field",code(()->sr.file(self,k(),new SelfRequestService.SelfRequestIn("CARD_LOST","lost again",null,null,null,"2026-11",null,null))));
+  Map<String,Object> pay=body(ok(sr.file(self,k(),new SelfRequestService.SelfRequestIn("PAY_QUERY","November overtime is missing",null,null,null,"2026-11",null,null))));
   assertEquals("2026-11",pay.get("payPeriod"));
   assertEquals("permission_denied",code(()->sr.decide(attReviewer,k(),id(pay),new SelfRequestService.SelfRequestDecision(1,true,"x"))),"pay queries are payroll's");
   assertEquals("decider_must_be_independent",code(()->sr.decide(a(me,Perm.PAYROLL_PREPARE),k(),id(pay),new SelfRequestService.SelfRequestDecision(1,true,"checked"))));
@@ -2701,12 +2708,12 @@ class HrPgIntegrationTest {
   admin.update("UPDATE medicuria_hr.staff SET user_ref=? WHERE id=?",boss,his);
   Actor self=a(me,Perm.SELF_PROFILE);
   Actor director=a(boss,Perm.SELF_PROFILE,Perm.SELF_REQUEST_DECIDE,Perm.STAFF_READ,Perm.STAFF_PRIVATE_READ,Perm.ATTENDANCE_READ,Perm.ROSTER_READ,Perm.LEAVE_READ);
-  SelfRequestService sr=new SelfRequestService(db,time,staff);
+  SelfRequestService sr=new SelfRequestService(db,time,staff,new LeavingService(db,staff));
   admin.update("INSERT INTO medicuria_hr.staff_badges(cell_id,facility_id,staff_id,badge_hash,revision) VALUES (?,?,?,repeat('a',64),1)",cell,facility,mine);
-  UUID lost=id(body(ok(sr.file(self,k(),new SelfRequestService.SelfRequestIn("CARD_LOST","lost on the bus",null,null,null,null)))));
-  UUID fix=id(body(ok(sr.file(self,k(),new SelfRequestService.SelfRequestIn("ATTENDANCE_CORRECTION","reader was down",LocalDate.parse("2026-11-06"),java.time.LocalTime.parse("07:30"),null,null)))));
-  UUID pay=id(body(ok(sr.file(self,k(),new SelfRequestService.SelfRequestIn("PAY_QUERY","overtime is missing",null,null,null,"2026-11")))));
-  UUID own=id(body(ok(sr.file(director,k(),new SelfRequestService.SelfRequestIn("CARD_LOST","my own card",null,null,null,null)))));
+  UUID lost=id(body(ok(sr.file(self,k(),new SelfRequestService.SelfRequestIn("CARD_LOST","lost on the bus",null,null,null,null,null,null)))));
+  UUID fix=id(body(ok(sr.file(self,k(),new SelfRequestService.SelfRequestIn("ATTENDANCE_CORRECTION","reader was down",LocalDate.parse("2026-11-06"),java.time.LocalTime.parse("07:30"),null,null,null,null)))));
+  UUID pay=id(body(ok(sr.file(self,k(),new SelfRequestService.SelfRequestIn("PAY_QUERY","overtime is missing",null,null,null,"2026-11",null,null)))));
+  UUID own=id(body(ok(sr.file(director,k(),new SelfRequestService.SelfRequestIn("CARD_LOST","my own card",null,null,null,null,null,null)))));
   assertEquals("permission_denied",code(()->sr.open(reader)));
   assertEquals("permission_denied",code(()->sr.decide(reader,k(),lost,new SelfRequestService.SelfRequestDecision(1,true,null))));
   assertEquals(4,((List<?>)sr.open(director).get("items")).size(),"all three kinds, also of a confidential file");
@@ -3223,10 +3230,78 @@ class HrPgIntegrationTest {
   assertEquals(List.of(String.valueOf(id(ofNurse))),api.items(manager).stream().map(m->m.get("id")).toList());
   for(var x:items(time.listLeave(director,null,null,0,10)))assertEquals(x.get("staffId").equals(h),x.get("canDecide"));
   ok(time.decideLeave(director,k(),id(ofHead),yes));
-  assertEquals(1,notices(head));assertEquals(1,notices(rosterMgr));
+  assertEquals(2,notices(head),"asked about the nurse, and told the answer to the own request");assertEquals(1,notices(rosterMgr));
   setting("head_leave_approver","HR");
   assertTrue(api.items(director).isEmpty());
   ok(time.decideLeave(manager,k(),id(ofNurse),yes));
+ }
+ /** Staff leave: the head by default, the director where nobody leads, Human Resources always; never the person or the asker (25 December 2026). */
+ @Test void theLeaveOfStaffIsDecidedByTheHeadOfTheDepartmentOrTheDirectorWhereThereIsNone(){
+  Actor director=a(rosterRevId,Perm.DEPARTMENT_HEAD_MANAGE,Perm.LEAVE_READ);var api=new PendingDecisionsApi(db,clock);
+  UUID h=activeStaff("SL1","1000"),n=activeStaff("SL2","1000"),m=activeStaff("SL3","1000");Actor head=member("SL1",h),nurse=member("SL2",n),mate=member("SL3",m);
+  UUID unpaid=id(body(ok(time.createLeaveType(manager,k(),new LeaveTypeRequest("UNPAID",false,"0","0")))));
+  java.util.function.Function<String,Map<String,Object>> asked=d->body(ok(time.requestLeave(rosterMgr,k(),new LeaveRequestIn(n,unpaid,LocalDate.parse(d),LocalDate.parse(d)))));
+  var yes=new TimeService.Decision(1,true,null);
+  // nobody leads the department: the director and Human Resources are told and can answer, a colleague cannot
+  Map<String,Object> first=asked.apply("2026-11-16");
+  assertEquals(2,admin.queryForObject("SELECT count(*) FROM medicuria_hr.decision_notices WHERE title LIKE '%Leave from%' AND recipient_job IN ('JOB_HOSPITAL_DIRECTOR','JOB_HR_OFFICER')",Long.class));
+  assertEquals(List.of(String.valueOf(id(first))),api.items(director).stream().map(x->x.get("id")).toList());
+  assertEquals(true,items(time.listLeave(director,null,null,0,10)).getFirst().get("canDecide"));
+  assertTrue(api.items(mate).isEmpty());assertEquals("permission_denied",code(()->time.decideLeave(mate,k(),id(first),yes)));
+  assertEquals("decider_is_subject",code(()->time.decideLeave(a(nurse.id(),Perm.DEPARTMENT_HEAD_MANAGE),k(),id(first),yes)));
+  ok(time.decideLeave(director,k(),id(first),yes));
+  // with a head: that person, without any permission, and no longer the director
+  ok(staff.proposeDepartmentHead(rosterRev,k(),dept,new StaffService.HeadChange(h,null)));
+  Map<String,Object> second=asked.apply("2026-11-17");
+  assertEquals(1,notices(head));
+  assertTrue(api.items(director).isEmpty());assertEquals("permission_denied",code(()->time.decideLeave(director,k(),id(second),yes)));
+  assertEquals(List.of(String.valueOf(id(second))),api.items(head).stream().map(x->x.get("id")).toList());
+  assertEquals(List.of(true),items(time.listLeave(head,null,"SUBMITTED",0,10)).stream().map(x->x.get("canDecide")).toList());
+  ok(time.decideLeave(head,k(),id(second),yes));
+  assertTrue(items(time.listLeave(head,null,"APPROVED",0,10)).stream().allMatch(x->Boolean.TRUE.equals(x.get("canEnd"))));
+  // the hospital keeps it with Human Resources
+  setting("staff_leave_approver","HR");
+  Map<String,Object> third=asked.apply("2026-11-18");
+  assertTrue(api.items(head).isEmpty());assertEquals("permission_denied",code(()->time.decideLeave(head,k(),id(third),yes)));
+  ok(time.decideLeave(manager,k(),id(third),yes));
+ }
+ // ---------------------------------------------------------------- what a person asks about themselves (V1560)
+ @Test void ownResignationTransferOvertimeAndBadgeAreCarriedOutByOneOtherPerson(){
+  var leaving=new LeavingService(db,staff);var sr=new SelfRequestService(db,time,staff,leaving);
+  UUID r=activeStaff("OR1","1000"),t=activeStaff("OR2","1000"),w=activeStaff("OR3","1000");
+  Actor resigns=member("OR1",r),moves=member("OR2",t),works=member("OR3",w);
+  UUID ward2=id(body(ok(staff.createDepartment(officer,k(),new DeptRequest("WARD2","Ward 2"))))),pos2=id(body(ok(staff.createPosition(officer,k(),new PositionRequest("MIDWIFE","Midwife",ward2)))));
+  LocalDate today=LocalDate.ofInstant(clock.instant(),java.time.ZoneId.of("UTC"));
+  var yes=new SelfRequestService.SelfRequestDecision(1,true,null);
+  // resignation: the approved leaving case opens with the approval, nobody else is needed
+  assertEquals("work_date_required",code(()->sr.file(resigns,k(),new SelfRequestService.SelfRequestIn("RESIGNATION","new job",null,null,null,null,null,null))));
+  var leave=new SelfRequestService.SelfRequestIn("RESIGNATION","new job",today.plusDays(30),null,null,null,null,null);
+  UUID resignation=id(body(ok(sr.file(resigns,k(),leave))));
+  assertEquals("duplicate_record",code(()->sr.file(resigns,k(),leave)));
+  assertEquals("permission_denied",code(()->sr.decide(attReviewer,k(),resignation,yes)));
+  assertEquals("decider_must_be_independent",code(()->sr.decide(a(resigns.id(),Perm.STAFF_APPROVE),k(),resignation,yes)));
+  UUID cmd=k();for(int i=0;i<2;i++)ok(sr.decide(manager,cmd,resignation,yes));
+  assertEquals(1L,count("SELECT count(*) FROM medicuria_hr.leaving_cases WHERE staff_id=? AND status='APPROVED' AND reason_kind='RESIGNATION' AND access_ends_at IS NOT NULL",r),"once, also after a retry");
+  // transfer: today, so it is carried out at once
+  assertEquals("invalid_transfer",code(()->sr.file(moves,k(),new SelfRequestService.SelfRequestIn("TRANSFER","closer to home",today,null,null,null,ward2,pos))));
+  UUID transfer=id(body(ok(sr.file(moves,k(),new SelfRequestService.SelfRequestIn("TRANSFER","closer to home",today,null,null,null,ward2,pos2)))));
+  ok(sr.decide(manager,k(),transfer,yes));
+  assertEquals(ward2,staff.get(manager,t).get("departmentId"));
+  // the database itself refuses a change that names a request it does not fit
+  assertTrue(asRuntime(managerId,"INSERT INTO medicuria_hr.staff_changes(id,cell_id,facility_id,staff_id,kind,effective_date,reason,status,requested_by,version,self_request_id) VALUES (gen_random_uuid(),'"+cell+"','"+facility+"','"+w+"','TERMINATE','"+today+"','x','REQUESTED','"+managerId+"',1,'"+transfer+"')").contains("m24_own_request"));
+  // overtime: entered by payroll, never approved by the person who worked, then an attendance record that is still reviewed
+  UUID extra=id(body(ok(sr.enterOvertime(prep,k(),new SelfRequestService.OvertimeIn(w,today.minusDays(1),java.time.LocalTime.parse("20:00"),java.time.LocalTime.parse("01:00"),"two emergencies")))));
+  assertEquals("decider_must_be_independent",code(()->sr.decide(a(prepId,Perm.ATTENDANCE_REVIEW),k(),extra,yes)));
+  assertEquals("decider_is_subject",code(()->sr.decide(a(works.id(),Perm.ATTENDANCE_REVIEW),k(),extra,yes)));
+  assertEquals("permission_denied",code(()->sr.enterOvertime(reader,k(),new SelfRequestService.OvertimeIn(w,today,java.time.LocalTime.NOON,java.time.LocalTime.MIDNIGHT,"xxx"))));
+  ok(sr.decide(attReviewer,k(),extra,yes));
+  assertEquals(1L,count("SELECT count(*) FROM medicuria_hr.attendance_records WHERE staff_id=? AND status='CAPTURED' AND clock_out-clock_in=interval '5 hours'",w));
+  assertEquals("APPROVED",items(sr.overtime(reader)).getFirst().get("status"));
+  // a new badge, and the lists the person picks from
+  UUID badge=id(body(ok(sr.file(works,k(),new SelfRequestService.SelfRequestIn("BADGE_NEW","the photo changed",null,null,null,null,null,null)))));
+  ok(sr.decide(officer,k(),badge,yes));
+  assertEquals(1,((List<?>)sr.choices(works).get("colleagues")).size(),"the colleague of the same department; the one who moved is gone");
+  assertTrue(notices(works)>=1);
  }
  @Test void aWaitingChangeOfHeadTellsTheScreenWhoCanConfirmIt(){
   UUID h=activeStaff("CH1","1000");

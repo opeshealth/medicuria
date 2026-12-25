@@ -16,14 +16,14 @@ import {OutsideShell} from "../../app-shell/ShellControls";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {useFacilityProfile} from "../../../lib/facility-profile";
 import {notAllowedReason,useCapabilities,type Capabilities} from "../../ui/ActionButton";
-import {useStaffNames} from "../../notes/use-staff-names";
+import {colleague,useStaffNames} from "../../notes/use-staff-names";
 import {usePreview} from "../../drawn-support/DualPreview";
 import {call} from "../../../lib/hr/client";
 import type {Failure,Page,Result} from "../../../lib/hr/client";
 import {toCsv} from "../../../lib/hr/pay-money";
 import {pt} from "../../../lib/hr/pay-i18n";
 import type {PayKey,PayVars} from "../../../lib/hr/pay-i18n";
-import {translate} from "../../../lib/hr/i18n";
+import {safetyLabel,translate} from "../../../lib/hr/i18n";
 import type {Key as HrKey,Lang} from "../../../lib/hr/i18n";
 import {M24,useLoad} from "../ui";
 
@@ -61,7 +61,7 @@ export function PayProvider({children}:{children:ReactNode}){
  const t=useCallback((k:PayKey,v?:PayVars)=>pt(lang,k,v),[lang]);
  const who=useCallback((id:string|null|undefined)=>{
   if(!id)return null;
-  const found=names.people.find(p=>p.practitionerId.toLowerCase()===String(id).toLowerCase());
+  const found=colleague(names,String(id));
   return found?.displayName??(lang==="fr"?"Nom non disponible":"Name not available");
  },[names,lang]);
  const l=useCallback((en:string,fr:string)=>lang==="fr"?fr:en,[lang]);
@@ -144,8 +144,8 @@ export function ActionFail({failure,onReload}:{failure:Failure|null;onReload?:()
  const {t,lang}=usePay();
  if(!failure)return null;
  if(failure.kind==="unauthorized")return <Failed failure={failure}/>;
- return <div className="crit" role="alert"><CircleAlert aria-hidden="true"/><div><b>{errorWords(lang,failure.code)}</b>
-  {failure.details.length>0&&<span>{failure.details.join(" · ")}</span>}</div>
+ return <div className="crit" role="alert"><CircleAlert aria-hidden="true"/><div><b>{errorWords(lang,failure.code,failure.details)}</b>
+  {failure.details.length>0&&<span>{failure.details.map(d=>safetyLabel(lang,d)).join(" · ")}</span>}</div>
   {failure.code==="stale_version"&&onReload&&<button type="button" className="button-secondary b" onClick={onReload}><span>{t("c.reload")}</span></button>}</div>;
 }
 const ERR:Record<string,[string,string]>={
@@ -196,7 +196,9 @@ const ERR:Record<string,[string,string]>={
  malformed_request:["The request was not understood. Nothing was saved.","La demande n’a pas été comprise. Rien n’a été enregistré."],
  idempotency_key_required:["The request was not understood. Nothing was saved.","La demande n’a pas été comprise. Rien n’a été enregistré."],
 };
-export function errorWords(lang:Lang,code:string):string{
+/** details: contract_missing also covers a person without a payment account, which is another thing to do. */
+export function errorWords(lang:Lang,code:string,details:readonly string[]=[]):string{
+ if(code==="contract_missing"&&details.some(d=>d.startsWith("NO_ACCOUNT")))return lang==="fr"?"Aucun compte de paiement approuvé. Ajoutez-le dans Changements de compte et faites-le approuver.":"No approved payment account. Add it under Account changes and have it approved.";
  const e=ERR[code];
  return e?e[lang==="fr"?1:0]:(lang==="fr"?"Action refusée par le service ("+code+").":"The service refused this ("+code+").");
 }
@@ -253,7 +255,7 @@ export function PayDialog({title,onClose,children}:{title:string;onClose:()=>voi
   </div></div>;
 }
 
-export type FieldSpec={name:string;label:string;type?:"text"|"number"|"date"|"datetime-local"|"select"|"area"|"check"|"file";required?:boolean;hint?:string;
+export type FieldSpec={name:string;label:string;type?:"text"|"number"|"date"|"time"|"datetime-local"|"select"|"area"|"check"|"file";required?:boolean;hint?:string;
  options?:{value:string;label:string;off?:string}[];value?:string;min?:number;max?:number;rows?:number;maxLength?:number};
 export type Values=Record<string,string>;
 
@@ -326,7 +328,7 @@ export function refusal(lang:Lang,r:Result<unknown>):string|null{
  if(r.ok)return null;
  // These two details only repeat the sentence in code.
  const more=r.details.filter(d=>d!=="POLICY_DOES_NOT_COVER_FULL_PERIOD"&&d!=="NO_PAYABLE_STAFF");
- return errorWords(lang,r.code)+(more.length?" "+more.join(" · "):"");
+ return errorWords(lang,r.code,r.details)+(more.length?" "+more.map(d=>safetyLabel(lang,d)).join(" · "):"");
 }
 /* ------------------------------------------------------------------ data */
 export function useApi<T>(path:string|null,query?:Record<string,string|number|undefined>,deps:unknown[]=[],refresh=false){

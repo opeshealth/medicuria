@@ -24,6 +24,7 @@ import {api as scheduling,serviceName} from "../../../lib/scheduling/client";
 import {byDueDay,readPages} from "../../../lib/scheduling/pages";
 import {doctorRoomsFirst,roomLabel,roomWarning,usualRoom,withRoomStaff,type RoomStaff} from "../../../lib/consultation-rooms.mjs";
 import {useMayRead} from "../../../lib/app-shell/viewer-access";
+import {noticeSender,ownWords} from "../../../lib/app-shell/notice-words";
 import {readNamesTogether} from "../../../lib/registry/names-together";
 import {deskReadPhase} from "../../../lib/dashboards/reception-read.mjs";
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
@@ -88,7 +89,7 @@ const P={
   walkTitle:"Walk-in",fullName:"Full name",phoneOpt:"Phone (optional)",visitReason:"Reason for visit",reasonAtTriage:"The triage nurse asks for the reason. To write it here, the hospital adds a written question to the consultation point.",add:"Add",walkNeed:"Enter the name, service and reason",walkNeedShort:"Enter the name and the service",
   removeTitle:"Remove {n} from the queue",reasons:["Patient left","Registered twice","Sent to emergency","Other"],movedPoint:"Sent to another check-in point",
   arriveAt:"Give a queue number",arrivePoint:"This service has no check-in point yet. Choose where the patient waits.",arriveNumber:"{p} marked as arrived. Number {n}",arriveKept:"The appointment is marked Arrived, but no queue number was given. Open it and press Give a queue number.",arriveNotToday:"Only an appointment of today that is marked Arrived gets a queue number.",chooseReason:"Choose a reason",
-  noQueue:"The queue cannot be changed from your role.",holdExpired:"Request expired while waiting",sendAgain:"Send again",sentAgain:"{n} was sent to the queue again",hadTicket:"This person already has ticket {n}, still open. No new number was given.",queueNotFound:"This ticket is not in a queue you can change.",
+  noQueue:"The queue cannot be changed from your role.",holdExpired:"Request expired while waiting",sendAgain:"Send again",sentAgain:"{n} was sent to the queue again",hadTicket:"This person already has ticket {n}, still open. No new number was given.",queueNotFound:"This ticket is not in a queue you can change.",triageFirst:"The triage nurse sees this patient first. Then you can call.",
   stale:"Someone changed this ticket. The list has been read again.",already:"This patient already holds a ticket at this point today.",inactive:"This point is closed.",
   scope:"This patient is not available to you.",forbidden:"Your role cannot do this.",unknown:"Not recorded. Try again: nothing is recorded twice.",answerRequired:"This point asks a question that must be answered first.",
   identify:"Confirm identity",arrivedBy:"arrived",by:"by",back:"Arrivals",step1:"1. Is this person already registered?",
@@ -128,7 +129,7 @@ const P={
   to:"To",message:"Message",send:"Send",sendReport:"Send report",msgSent:"Saved",msgHeld:"Waiting",
   heldAny:"A message you sent has not been delivered: nobody is named to receive it. It is kept and waits. Ask the administrator to name who receives these messages.",
   heldNoReceiver:"Not delivered yet: nobody is named to receive this message. It is kept and waits. Ask the administrator to name who receives it.",
-  heldNobodyOnDuty:"Not delivered yet: nobody who receives this message is on shift. It is sent again automatically.",msgRefused:"Message not sent: ",fillIn:"Fill in: ",yesterday:"Yesterday",replyNoSender:"The sender is not shown for this message, so it cannot be answered here.",noAccount:"This person has no account to receive a message.",staffFailed:"The staff list could not be read.",
+  heldNobodyOnDuty:"Not delivered yet: nobody who receives this message is on shift. It is sent again automatically.",msgRefused:"Message not sent: ",fillIn:"Fill in: ",yesterday:"Yesterday",replyNoSender:"This is an automatic message. Nobody reads an answer to it.",noAccount:"This person has no account to receive a message.",staffFailed:"The staff list could not be read.",
   workday:"My workday",onDuty:"on duty",noShift:"no shift planned today",work:"Work",shift:"Planned shift",attendance:"Attendance",todo:"To do",markDay:"Mark done",dayProgress:"Day progress",stepsDone:"Steps done",nothingPlanned:"Nothing planned today",
   gateNote:"Arrival and departure are recorded at the gate: scan the gate QR code.",gateScan:"Scan the gate QR code",recordsOffice:"Records office",consentNeeded:"Record consent",
   tasks:"Tasks",tasksSub:"Your tasks for today",addTask:"Add task",addTaskTitle:"Add a task",task:"Task",due:"Due",doing:"Doing",start:"Start",reopen:"Reopen",reopenWhy:"Why reopen it? (at least 5 characters)",taskUpdated:"Task updated.",taskSaving:"Saving…",normal:"Normal",
@@ -157,7 +158,7 @@ const P={
   walkTitle:"Sans rendez-vous",fullName:"Nom complet",phoneOpt:"Téléphone (facultatif)",visitReason:"Motif de la visite",reasonAtTriage:"L’infirmier du triage demande le motif. Pour l’écrire ici, l’hôpital ajoute une question écrite au point de consultation.",add:"Ajouter",walkNeed:"Saisissez le nom, le service et le motif",walkNeedShort:"Saisissez le nom et le service",
   removeTitle:"Retirer {n} de la file",reasons:["Patient parti","Enregistré deux fois","Envoyé aux urgences","Autre"],movedPoint:"Envoyé à un autre point d’accueil",
   arriveAt:"Donner un numéro",arrivePoint:"Ce service n’a pas encore de point d’accueil. Choisissez où le patient attend.",arriveNumber:"{p} noté comme arrivé. Numéro {n}",arriveKept:"Le rendez-vous est noté Arrivé, mais aucun numéro n’a été donné. Ouvrez-le et appuyez sur Donner un numéro.",arriveNotToday:"Seul un rendez-vous du jour noté Arrivé reçoit un numéro.",chooseReason:"Choisissez un motif",
-  noQueue:"Votre rôle ne permet pas de modifier la file.",holdExpired:"Demande expirée pendant l’attente",sendAgain:"Renvoyer",sentAgain:"{n} a été renvoyé dans la file",hadTicket:"Cette personne a déjà le ticket {n}, encore ouvert. Aucun nouveau numéro n’a été donné.",queueNotFound:"Ce ticket n’est pas dans une file que vous pouvez modifier.",
+  noQueue:"Votre rôle ne permet pas de modifier la file.",holdExpired:"Demande expirée pendant l’attente",sendAgain:"Renvoyer",sentAgain:"{n} a été renvoyé dans la file",hadTicket:"Cette personne a déjà le ticket {n}, encore ouvert. Aucun nouveau numéro n’a été donné.",queueNotFound:"Ce ticket n’est pas dans une file que vous pouvez modifier.",triageFirst:"L’infirmier du triage voit d’abord ce patient. Vous pourrez ensuite l’appeler.",
   stale:"Quelqu’un a modifié ce ticket. La liste a été relue.",already:"Ce patient a déjà un ticket à ce point aujourd’hui.",inactive:"Ce point est fermé.",
   scope:"Ce patient ne vous est pas accessible.",forbidden:"Votre rôle ne permet pas cette action.",unknown:"Non enregistré. Réessayez : rien n’est enregistré deux fois.",answerRequired:"Ce point pose une question à laquelle il faut d’abord répondre.",
   identify:"Confirmer l’identité",arrivedBy:"arrivé(e) à",by:"par",back:"Arrivées",step1:"1. Cette personne est-elle déjà enregistrée ?",
@@ -197,7 +198,7 @@ const P={
   to:"À",message:"Message",send:"Envoyer",sendReport:"Envoyer le rapport",msgSent:"Enregistré",msgHeld:"En attente",
   heldAny:"Un message que vous avez envoyé n’est pas remis : personne n’est désigné pour le recevoir. Il est gardé et attend. Demandez à l’administrateur de désigner qui reçoit ces messages.",
   heldNoReceiver:"Pas encore remis : personne n’est désigné pour recevoir ce message. Il est gardé et attend. Demandez à l’administrateur de désigner qui le reçoit.",
-  heldNobodyOnDuty:"Pas encore remis : aucune personne qui reçoit ce message n’est de service. Il sera renvoyé automatiquement.",msgRefused:"Message non envoyé : ",fillIn:"Renseignez : ",yesterday:"Hier",replyNoSender:"L’expéditeur de ce message n’est pas affiché : impossible d’y répondre ici.",noAccount:"Cette personne n’a pas de compte pour recevoir un message.",staffFailed:"La liste du personnel n’a pas pu être lue.",
+  heldNobodyOnDuty:"Pas encore remis : aucune personne qui reçoit ce message n’est de service. Il sera renvoyé automatiquement.",msgRefused:"Message non envoyé : ",fillIn:"Renseignez : ",yesterday:"Hier",replyNoSender:"C’est un message automatique. Personne ne lit une réponse.",noAccount:"Cette personne n’a pas de compte pour recevoir un message.",staffFailed:"La liste du personnel n’a pas pu être lue.",
   workday:"Ma journée",onDuty:"de service",noShift:"aucun poste prévu aujourd’hui",work:"Travail",shift:"Poste prévu",attendance:"Présence",todo:"À faire",markDay:"Marquer comme fait",dayProgress:"Avancement du jour",stepsDone:"Étapes faites",nothingPlanned:"Rien de prévu aujourd’hui",
   gateNote:"L’arrivée et le départ se notent à l’entrée : scannez le QR code du poste de garde.",gateScan:"Scanner le QR code du poste de garde",recordsOffice:"Bureau des dossiers",consentNeeded:"Enregistrez le consentement",
   tasks:"Tâches",tasksSub:"Vos tâches du jour",addTask:"Ajouter une tâche",addTaskTitle:"Ajouter une tâche",task:"Tâche",due:"À faire",doing:"En cours",start:"Commencer",reopen:"Rouvrir",reopenWhy:"Pourquoi la rouvrir ? (au moins 5 caractères)",taskUpdated:"Tâche mise à jour.",taskSaving:"Enregistrement…",normal:"Normal",
@@ -447,7 +448,7 @@ function ArrivalActions({a,ctx,t,q,onRemove}:{a:Arrival;ctx:DeskCtx;t:T;q:QueueD
  const {noAnswerButton}=useReceptionSettings();   // m01.reception.noAnswerButton: the drawing has only Call again and Gone in
  const [again,setAgain]=useState("");
  const s=shownStep(a,q.entries),canIdentify=ctx.day.kind==="ready"&&ctx.day.day.canIdentify,e=entryOf(a,q.entries);
- const off=!e?(q.phase==="ready"?t.queueNotFound:t.noQueue):undefined;
+ const off=!e?(q.phase!=="ready"?t.noQueue:/* sent, but triage has not put the person in the queue of a room yet */a.admission==="AWAITING_TRIAGE"?t.triageFirst:t.queueNotFound):undefined;
  const qb=(action:DeskAction,label:string,icon:LucideIcon,primary?:boolean)=>{const I=icon;
   return <button type="button" className={primary?"button-primary":"button-secondary"} disabled={!!off||q.busy!==""} title={off} aria-busy={q.busy===a.arrivalId+action||undefined}
    onClick={()=>void q.act(a,action)} data-reception-queue={action}><I aria-hidden="true"/><span>{label}</span></button>;};
@@ -1355,7 +1356,8 @@ function AppointmentsPage({ctx,t}:{ctx:DeskCtx;t:T}){
    <button type="button" className="button-primary" disabled={busy!==""||!atPoint} onClick={()=>void giveNumber(r.id,atPoint)}><Check aria-hidden="true"/><span>{t.arriveAt}</span></button></>}>
   <p className="g">{t.arrivePoint}</p>
   <Field label={t.service}><select className="in" value={atPoint} onChange={e=>setAtPoint(e.target.value)}><option value="">{t.choose}</option>
-   {pointsOf(ctx).map(p=><option key={p.pointId} value={p.pointId}>{lang==="fr"?p.nameFr:p.nameEn}</option>)}</select></Field>
+   {pointsOf(ctx).map(p=><option key={p.pointId} value={p.pointId}>{roomLabel(p,lang)}</option>)}</select></Field>
+  <RoomNote rooms={pointsOf(ctx)} chosen={atPoint} lang={lang}/>
  </FormCard>;
  const apptPanel=(r:SRow)=><ApptPanel key={r.id} r={r} t={t} lang={lang} acted={acted} staffName={id=>staffDir.find(id)?.displayName||""} name={nameOf(r)} badge={badge(r.status)}
   when={r.starts_at?dmy(facilityDay(new Date(r.starts_at),ctx.timeZone))+" "+time(r.starts_at):"—"}
@@ -1828,7 +1830,7 @@ function DocumentsPage({ctx,t}:{ctx:DeskCtx;t:T}){
 }
 
 /* ---------------- Messages (M37 personal inbox) ---------------- */
-type Msg={item_id:string;title:string|null;severity?:string|null;state:string;local_escalated_at?:string|null;created_at:string;source?:string|null;body?:string|null;sender_ref?:string|null;
+type Msg={item_id:string;template_ref?:string|null;title:string|null;severity?:string|null;state:string;local_escalated_at?:string|null;created_at:string;source?:string|null;body?:string|null;sender_ref?:string|null;
  /* Sent rows (GET connectors/M37/sent) carry recipient_ref; outgoing marks them on this page only. */
  recipient_ref?:string|null;outgoing?:boolean;
  /** Sent rows: why a message to a role is waiting (role_not_addressable: the administrator has not named who receives it). */
@@ -1921,7 +1923,9 @@ function MessagesPage({ctx,t}:{ctx:DeskCtx;t:T}){
   if(r.ok)keys.delete(m.item_id);else setError(r.status===403?t.forbidden:t.unknown);
   await read();
  }
- const inbox=state.phase==="ready"?state.data:[];
+ // A text of the system comes in both languages: the desk sees one. A colleague's message stays as written.
+ const inbox=state.phase==="ready"?state.data.map(m=>({...m,title:m.title&&ownWords(m.title,ctx.lang,m.template_ref),body:m.body&&ownWords(m.body,ctx.lang,m.template_ref)})):[];
+ const answerable=(m:Msg)=>!!m.sender_ref&&!!m.template_ref?.startsWith("staff-");
  const sentRows=sentRead.state.phase==="ready"?sentRead.state.data.filter(m=>!inbox.some(x=>x.item_id===m.item_id)).map(m=>({...m,outgoing:true})):[];
  // Newest first, as drawn: a message just sent goes to the top.
  const rows=state.phase==="ready"?[...inbox,...sentRows].sort((a,b)=>b.created_at.localeCompare(a.created_at)):[];
@@ -1933,7 +1937,7 @@ function MessagesPage({ctx,t}:{ctx:DeskCtx;t:T}){
  // A sent message shows who it went to ("To <name>"); a received one shows where it came from.
  // sender_ref is the bare account id; recipient_ref carries a "staff:" prefix the directory does not use.
  const {recordsOfficeRole}=useReceptionSettings();
- const from=(m:Msg)=>m.outgoing?t.to+" "+(recordsOfficeRole&&m.recipient_ref==="role:"+recordsOfficeRole?t.recordsOffice:staffNames.find(m.recipient_ref?.replace(/^staff:/,""))?.displayName||"—"):staffNames.find(m.sender_ref)?.displayName||m.source||"—";
+ const from=(m:Msg)=>m.outgoing?t.to+" "+(recordsOfficeRole&&m.recipient_ref==="role:"+recordsOfficeRole?t.recordsOffice:staffNames.find(m.recipient_ref?.replace(/^staff:/,""))?.displayName||"—"):noticeSender(m.template_ref,staffNames.find(m.sender_ref)?.displayName||m.source,ctx.lang);
  const cols:Col<Msg>[]=[
   {t:t.from,f:m=><Who name={from(m)} sub={msgWhen(m.created_at,ctx,t)}/>,sort:m=>from(m)},
   {t:t.subject,f:m=>!m.outgoing&&!msgRead(m)?<b>{m.title||"—"}</b>:m.title||"—",sort:m=>m.title??""},
@@ -1951,7 +1955,7 @@ function MessagesPage({ctx,t}:{ctx:DeskCtx;t:T}){
      panel={m=><><h2>{m.title||"—"}</h2><small>{from(m)} · {msgWhen(m.created_at,ctx,t)}</small>{m.body&&<p>{m.body}</p>}
      {m.outgoing&&m.held_reason&&<Note icon={Hourglass} tone="warn">{m.held_reason==="role_not_addressable"?t.heldNoReceiver:t.heldNobodyOnDuty}</Note>}
      {repliesTo(m).map(r=><Note key={r.item_id} icon={CornerDownRight}>{t.you}, {time(r.created_at)}: {r.body}</Note>)}
-     <Row>{m.outgoing?null:m.sender_ref?<button type="button" className="button-primary" aria-expanded={replyTo===m.item_id} onClick={()=>setReplyTo(replyTo===m.item_id?null:m.item_id)} data-reception-reply><Send aria-hidden="true"/><span>{t.reply}</span></button>
+     <Row>{m.outgoing?null:answerable(m)?<button type="button" className="button-primary" aria-expanded={replyTo===m.item_id} onClick={()=>setReplyTo(replyTo===m.item_id?null:m.item_id)} data-reception-reply><Send aria-hidden="true"/><span>{t.reply}</span></button>
       :<button type="button" className="button-primary" disabled title={t.replyNoSender}><Send aria-hidden="true"/><span>{t.reply}</span><span className="visually-hidden"> ({t.replyNoSender})</span></button>}</Row>
      {replyTo===m.item_id&&m.sender_ref&&<MessageCompose ctx={ctx} t={t} to={m.sender_ref} subject={replySubject(m)} replying onClose={()=>setReplyTo(null)} onDone={x=>{setReplyTo(null);setSaid(x);void read();void sentRead.read();}}/>}</>}
      chips={[["unread",t.unreadOne],["read",t.read],["sent",t.sent]]} chipOf={m=>m.outgoing?"sent":msgRead(m)?"read":"unread"}/>}

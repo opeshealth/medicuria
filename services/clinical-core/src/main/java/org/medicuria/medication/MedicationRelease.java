@@ -227,6 +227,37 @@ public final class MedicationRelease extends MedicationSupport {
   });
  }
 
+ /**
+  * Contract 4.6. The pharmacy put the reserved stock back before the release was decided: the ticket is decided DENIED, so its quantity no longer counts
+  * against the order. A ticket already denied answers with the decision that stands. It never authorises, and an authorised ticket is refused here:
+  * whether that medicine left the pharmacy is said by {@link #resolveStop}.
+  */
+ public Map<String,Object> releaseReservation(TrustedAccessContext a,UUID command,UUID ticketId,UUID dispense,Instant now){
+  String op="medication.release.reservation_release",auth=gate.authorizationRef();Objects.requireNonNull(command);need(a,"medication:release:request");
+  String hash=MedicationModel.fingerprint(ticketId,dispense);
+  Ticket t=find(a,ticketId);
+  return guarded(a,t.patientId(),op,command,auth,"medication:release:request",c->{
+   PatientSafetyState.lock(c,a,t.patientId());   // the same first lock as consume: only one of the two decides
+   var prior=replay(c,a,command,op,hash);if(prior.isPresent())return prior.get();
+   if(!t.dispenseId().equals(dispense))throw new SafetyRefused("ticket_binding_mismatch");
+   Map<String,Object> stands=SafetySql.one(c,"SELECT decision_id,decision,denial_code,safety_revision,decided_at FROM medication_release_decisions WHERE tenant_id=? AND ticket_id=?",
+    r->decisionJson(r.getObject(1,UUID.class),t,r.getString(2),r.getString(3),r.getLong(4),r.getTimestamp(5).toInstant()),a.tenantId(),ticketId).orElse(null);
+   if(stands!=null){
+    if(!"DENIED".equals(stands.get("decision")))throw new SafetyRefused("ticket_already_decided");
+    return finish(c,a,command,op,hash,auth,t.patientId(),stands);
+   }
+   UUID decisionId=UUID.randomUUID();String denial="reservation_released";
+   SafetySql.exec(c,"INSERT INTO medication_release_decisions (tenant_id,facility_id,ticket_id,decision_id,decision,denial_code,safety_revision,decided_by,decided_at,command_id,authorization_ref) VALUES (?,?,?,?,'DENIED',?,?,?,?,?,?)",
+    a.tenantId(),a.facilityId(),ticketId,decisionId,denial,t.safetyRevision(),a.actorId(),now,command,auth);
+   event(c,a,"medication_release",ticketId,2,"medication.release.decision_recorded",command,map("ticketId",ticketId.toString(),"dispenseId",dispense.toString(),"orderId",t.orderId().toString(),"decision","DENIED","denialCode",denial,"safetyRevision",t.safetyRevision()));
+   return finish(c,a,command,op,hash,auth,t.patientId(),decisionJson(decisionId,t,"DENIED",denial,t.safetyRevision(),now));
+  });
+ }
+ /** One decision as the contract writes it (4.2). */
+ private static Map<String,Object> decisionJson(UUID decisionId,Ticket t,String decision,String denial,long revision,Instant decidedAt){
+  return map("decisionId",decisionId.toString(),"ticketId",t.ticketId().toString(),"dispenseId",t.dispenseId().toString(),"decision",decision,"denialCode",denial,"safetyRevision",revision,"decidedAt",decidedAt.toString());
+ }
+
  /** The prescription as the pharmacy sees it (dose, route, frequency, duration, indication, weight, and the patient's age, sex and pregnancy as recorded). Read-only; medication:release:read. */
  public Map<String,Object> prescription(TrustedAccessContext a,UUID order){
   gate.authorizationRef();need(a,"medication:release:read");

@@ -5502,6 +5502,13 @@
        "icon": "PhoneCall",
        "href": "/workforce/transport/transport-requests",
        "area": "M25.request"
+      },
+      {
+       "en": "Health programmes",
+       "fr": "Programmes de santé",
+       "icon": "HeartHandshake",
+       "href": "/workforce/programmes",
+       "area": "programmes"
       }
      ]
     },
@@ -7339,6 +7346,13 @@
        "fr": "Catégories de fournisseurs",
        "icon": "Shapes",
        "href": "/workforce/procurement/supplier-categories",
+       "area": "M21"
+      },
+      {
+       "en": "Contracts",
+       "fr": "Contrats",
+       "icon": "FileSignature",
+       "href": "/workforce/procurement/contracts",
        "area": "M21"
       },
       {
@@ -12216,6 +12230,13 @@
        "area": "M25.request"
       },
       {
+       "en": "Health programmes",
+       "fr": "Programmes de santé",
+       "icon": "HeartHandshake",
+       "href": "/workforce/programmes",
+       "area": "programmes"
+      },
+      {
        "en": "Reports",
        "fr": "Rapports",
        "icon": "ChartColumn",
@@ -12381,6 +12402,13 @@
        ],
        "href": "/workforce/support-clinics/report-forms?role=stat",
        "area": "M28"
+      },
+      {
+       "en": "Health programmes",
+       "fr": "Programmes de santé",
+       "icon": "HeartHandshake",
+       "href": "/workforce/programmes",
+       "area": "programmes"
       },
       {
        "en": "Reports",

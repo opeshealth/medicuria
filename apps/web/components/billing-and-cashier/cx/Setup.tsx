@@ -5,13 +5,14 @@
  * entry is retired, never deleted). The fields of each proposal are the service's own (CONFIG_FIELDS); nothing is pre-filled.
  */
 import {useEffect,useState} from "react";
-import {Archive,Checks as CheckCheck,Plus,Send,Settings,X} from "./icons";
+import {Checks as CheckCheck,Plus,Send,Settings,X} from "./icons";
 import {call} from "../../../lib/billing-and-cashier/client";
 import {CONFIG_FIELDS,buildConfigBody} from "../../../lib/billing-and-cashier/i18n";
 import {useBilling,useBillingFlow,useOptionLabel} from "../ui";
 import {ModuleSettingsPanel} from "../../settings/ModuleSettingsPanel";
 import {Actions,Badge,Btn,Card,Head,KV,List,Note,Page,Pager,Row,Tabs,useToast} from "./Kit";
 import type {Act,Col,Field,FormDef} from "./Kit";
+import {RetireAsk} from "./RetireAsk";
 import {listOf,str,useCursorList,useGet,useStartView} from "./data";
 import {WithoutPrice} from "./BillingGaps";
 import {facilityCurrencyCode} from "../../../lib/facility-profile";
@@ -32,9 +33,10 @@ const valueOf=(k:string,r:R,opt:(s:string)=>string)=>k==="system-accounts"?opt(s
 const stateOf=(r:R)=>str(r.status)==="ACTIVE"?"Active":str(r.status)==="DRAFT"?"Proposed":"Retired";
 
 /** The propose form of one setup kind, from the service's own field list; the body is built by buildConfigBody (shared with the old screen). */
-export function proposeForm(kind:string,lang:"en"|"fr",w:(s:string)=>string,opt:(s:string)=>string,done:(m:string)=>void,title:string):FormDef{
+export function proposeForm(kind:string,lang:"en"|"fr",w:(s:string)=>string,opt:(s:string)=>string,done:(m:string)=>void,title:string,/** The ledger accounts in use: an account is chosen, not typed from memory. */accounts:{v:string;l:string}[]=[]):FormDef{
+ const isAccount=(n:string)=>accounts.length>0&&/^(ledger|revenue)?accountCode$/i.test(n);
  const fields:Field[]=(CONFIG_FIELDS[kind]??[]).map(f=>({k:f.name,label:f.label[lang],optional:f.optional,
-  type:f.type==="select"||f.type==="bool"?"select":"text",options:f.type==="select"?(f.options??[]).map(o=>({v:o,l:opt(o)})):f.type==="bool"?[{v:"true",l:w("Yes")},{v:"false",l:w("No")}]:undefined}));
+  type:f.type==="select"||f.type==="bool"||isAccount(f.name)?"select":"text",options:isAccount(f.name)?accounts:f.type==="select"?(f.options??[]).map(o=>({v:o,l:opt(o)})):f.type==="bool"?[{v:"true",l:w("Yes")},{v:"false",l:w("No")}]:undefined}));
  return {title,ok:w("Send for approval"),icon:<Send aria-hidden="true"/>,fields,
   run:async v=>{const b=buildConfigBody(kind,Object.fromEntries(Object.entries(v).map(([k,x])=>[k,x.trim()])));if(!b.ok)return w("Fill in:")+" "+(CONFIG_FIELDS[kind]?.find(f=>f.name===b.field)?.label[lang]??b.field);
    const r=await call("POST",pathOf(kind),{body:b.body});if(!r.ok)return refusal(w,r.code);done(w("Saved"));return "";}};
@@ -63,9 +65,12 @@ const [tick,setTick]=useState(0);const [open,setOpen]=useState<string|null>(null
  const denNow=Array.isArray(nowOf("cash_denominations"))?(nowOf("cash_denominations") as unknown[]).map(x=>String(x)).join(", "):"";
  const curCode=facilityCurrencyCode();
  const curNow=curCode&&Array.isArray(nowOf("currency_display_names"))?str((nowOf("currency_display_names") as {code?:string;en?:string;fr?:string}[]).find(e=>e?.code===curCode)?.[lang==="fr"?"fr":"en"]):"";
+ const chart=useGet<R[]>("config/ledger-accounts",undefined,[tick]);
+ const accounts=listOf(chart.data).filter(r=>str(r.status)==="ACTIVE").map(r=>({v:str(r.code),l:str(r.code)+" "+str(r.name)}));
+ const rolesLeft=kind==="system-accounts"?(CONFIG_FIELDS["system-accounts"]?.find(x=>x.name==="role")?.options??[]).filter(o=>!rows.some(r=>str(r.role)===o&&str(r.status)==="ACTIVE")):[];
  const label=w(SETUP_TABS.find(t=>t[0]===kind)![1]);
  const add:Act={id:"sadd",label:w("Propose new"),icon:<Plus aria-hidden="true"/>,kind:"p",disabled:flow.can("m19:config")?undefined:w("Your job does not change billing setup."),
-  form:proposeForm(kind,lang,w,opt,done,w("Propose:")+" "+label.toLowerCase())};
+  form:proposeForm(kind,lang,w,opt,done,w("Propose:")+" "+label.toLowerCase(),accounts)};
  // The drawn "Change settings" (EXTRA["Billing setup"]): the "Cashier settings" form, saved to the M19 facility settings; the other settings stay in the panel below.
  const mod:Act={id:"mod",label:w("Change settings"),icon:<Settings aria-hidden="true"/>,disabled:flow.can("m19:config")?undefined:w("Your job does not change billing setup."),
   form:{title:w("Cashier settings"),ok:w("Save settings"),fields:[{k:"den",label:w("Cash notes and coins counted"),type:"text",def:denNow},{k:"cur",label:w("Currency shown as"),type:"text",def:curNow},{k:"why",label:w("Reason for the change"),type:"text"}],
@@ -101,6 +106,8 @@ const [tick,setTick]=useState(0);const [open,setOpen]=useState<string|null>(null
   <Head icon={<Settings aria-hidden="true"/>} title={w("Billing setup")} sub={w("Set once by the hospital. One person proposes, another approves.")}><Actions items={[add]} open={open} setOpen={setOpen} onDone={done}/></Head>
   <Tabs label={w("Billing setup")} items={SETUP_TABS.map(([k,l])=>({key:k,label:w(l)}))} value={kind} onChange={k=>{setKind(k);setOpen(null);setSel(null);}}/>
   {failure&&<Note tone="urg">{w("The billing service is not answering")}</Note>}
+  {/* A role without an account stops a step elsewhere (a supplier bill could not be approved): say it here, before it does. */}
+  {kind==="system-accounts"&&short.data!==undefined&&rolesLeft.length>0&&<Note tone="warn">{w("No account chosen yet, so the steps that need it are refused:")} {rolesLeft.map(opt).join(", ")}</Note>}
   <List key={kind} startChip={kind===asked?"Proposed":undefined} label={label} rows={rows} server={long?{q:paged.typed,onQ:paged.setTyped,chip,onChip:setChip,counts:{All:inAll,Active:states.ACTIVE??0,Proposed:states.DRAFT??0,Retired:states.RETIRED??0},sort:0,onSort:()=>undefined,page:paged.page,onPage:paged.onPage,total:paged.total,all:inAll,hasNext:paged.hasNext,busy:paged.busy}:undefined} cols={cols} rowKey={r=>keyOf(kind,r)} search={r=>keyOf(kind,r)+" "+valueOf(kind,r,opt)} chips={["Active","Proposed","Retired"].map(k=>({key:k,label:w(k)}))} chipOf={r=>[stateOf(r)]}
    sel={sel} onSel={setSel} empty={w("Nothing to show.")}
    panel={r=><><h2>{valueOf(kind,r,opt)}</h2><KV rows={[[w("Code"),keyOf(kind,r)],[w("State"),<Badge key="s" s={stateOf(r)}/>]]}/>
@@ -108,7 +115,7 @@ const [tick,setTick]=useState(0);const [open,setOpen]=useState<string|null>(null
       disabled={r.proposedByMe===true||!flow.can("m19:config_approve")} reason={r.proposedByMe===true?w("You proposed it: another person must approve"):w("Your job does not approve billing setup.")}/>
      {/* A proposed paper wording cannot be taken back: the service keeps it, and another proposal replaces it. */}
      {kind!=="print-templates"&&<Btn label={w("Refuse")} icon={<X aria-hidden="true"/>} disabled={!flow.can("m19:config_approve")} reason={w("Your job does not approve billing setup.")} onClick={()=>void step(r,"retire")}/>}</Row>}
-    {stateOf(r)==="Active"&&<Row><Btn label={w("Retire")} icon={<Archive aria-hidden="true"/>} disabled={!flow.can("m19:config_approve")} reason={w("Your job does not approve billing setup.")} onClick={()=>void step(r,"retire")}/></Row>}</>}/>
+    {stateOf(r)==="Active"&&<RetireAsk closed={flow.can("m19:config_approve")?undefined:w("Your job does not approve billing setup.")} run={()=>step(r,"retire")}/>}</>}/>
   <ConsultationFeeCard tick={tick} changed={done} fail={toast.fail}/>
   <Card title={w("Services charged automatically")}>
    <Actions items={[addAuto]} open={open} setOpen={setOpen} onDone={done}/>
@@ -119,7 +126,7 @@ const [tick,setTick]=useState(0);const [open,setOpen]=useState<string|null>(null
      <td>{stateOf(r)==="Proposed"&&<Row><Btn label={w("Second person: approve")} icon={<CheckCheck aria-hidden="true"/>} onClick={()=>void step(r,"approve","service-tariffs")}
        disabled={r.proposedByMe===true||!flow.can("m19:config_approve")} reason={r.proposedByMe===true?w("You proposed it: another person must approve"):w("Your job does not approve billing setup.")}/>
       <Btn label={w("Refuse")} icon={<X aria-hidden="true"/>} disabled={!flow.can("m19:config_approve")} reason={w("Your job does not approve billing setup.")} onClick={()=>void step(r,"retire","service-tariffs")}/></Row>}
-      {stateOf(r)==="Active"&&<Btn label={w("Retire")} icon={<Archive aria-hidden="true"/>} disabled={!flow.can("m19:config_approve")} reason={w("Your job does not approve billing setup.")} onClick={()=>void step(r,"retire","service-tariffs")}/>}</td></tr>)}</tbody></table>
+      {stateOf(r)==="Active"&&<RetireAsk closed={flow.can("m19:config_approve")?undefined:w("Your job does not approve billing setup.")} run={()=>step(r,"retire","service-tariffs")}/>}</td></tr>)}</tbody></table>
    :<p style={{color:"var(--muted)"}}>{auto.busy?w("Searching…"):w("Nothing to show.")}</p>}
    {(auto.hasNext||auto.page>0)&&<Pager page={auto.page} pages={Math.ceil(auto.total/12)} hasNext={auto.hasNext} busy={auto.busy} onPage={auto.onPage}/>}
   </Card>

@@ -120,6 +120,16 @@ final class ProcurementPgTest {
   denied("maker_checker_denied",()->next(s,submitted,"APPROVE",actor(officer,"m21:approve"),Map.of()));
  }
 
+ /** As installed, a department without a budget can order: nothing is committed anywhere, and a budget made later is respected. */
+ @Test void anOrderWithoutABudgetGoesOutUntilTheHospitalAsksForBudgets(){
+  ready();var s=store();var p=procurement(s);
+  String centre="cc-"+UUID.randomUUID();var sup=supplier(s);
+  var r=requisition(s,sup,centre,600);lines(p,r.id(),3,200);
+  r=next(s,r,"SUBMIT",officer(),Map.of());r=next(s,r,"APPROVE",approver(),Map.of());
+  assertEquals("ORDERED",next(s,r,"ORDER",officer(),Map.of("purchaseRef","PO-"+UUID.randomUUID().toString().substring(0,8))).status());
+  assertEquals(0L,admin().queryForObject("SELECT count(*) FROM medicuria_operations.procurement_budget_commitments WHERE item_id=?",Long.class,r.id()));
+ }
+
  @Test void budgetIsCommittedAtomicallyFailsClosedWhenMissingOrExceededAndRuntimeCannotReleaseIt(){
   ready();var s=store();var p=procurement(s);
   String centre="cc-"+UUID.randomUUID();
@@ -129,6 +139,8 @@ final class ProcurementPgTest {
   r=next(s,r,"SUBMIT",officer(),Map.of());
   var approved=next(s,r,"APPROVE",approver(),Map.of());
   var noBudget=approved;
+  // This hospital keeps budgets (off as installed).
+  admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M21','order_needs_budget','1'::jsonb,?)",cell,facility,officer().actor());
   denied("budget_not_provisioned",()->next(s,noBudget,"ORDER",officer(),Map.of("purchaseRef","PO-"+UUID.randomUUID().toString().substring(0,8))));
   budget(centre,1000);
   var ordered=next(s,approved,"ORDER",officer(),Map.of("purchaseRef","PO-"+UUID.randomUUID().toString().substring(0,8)));

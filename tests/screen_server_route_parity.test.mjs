@@ -217,7 +217,6 @@ const KNOWN_GAPS={
  * The value says what the screen does then. Remove an entry when the service gets the route (and the proxy with it) or the screen stops calling it.
  */
 const REFUSED_AND_NOT_SERVED={
- "address billing-and-cashier GET ledger/accounts/{}/movements":"the general ledger then adds up the latest entries of the account (Books.tsx)",
  "address billing-and-cashier GET ledger/opening-balances":"asked only when the setting ledger_opening_balance_approval exists (Books.tsx)",
  "address billing-and-cashier POST ledger/opening-balances":"offered only when the setting ledger_opening_balance_approval exists (Books.tsx)",
  "address billing-and-cashier POST ledger/opening-balances/{}/decision":"offered only for a waiting opening balance, which the service does not have (Books.tsx)",

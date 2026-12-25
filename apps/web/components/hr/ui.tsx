@@ -10,7 +10,7 @@ import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
-import {useStaffNames} from "../notes/use-staff-names";
+import {colleague,useStaffNames} from "../notes/use-staff-names";
 import {cloneElement,createContext,useCallback,useContext,useEffect,useRef,useState} from "react";
 import type {ReactElement,ReactNode} from "react";
 import styles from "./hr.module.css";
@@ -56,7 +56,7 @@ export function HrFrame({screen,intro,lead,children,drawn,icon}:{screen:HrScreen
  const t=useCallback((k:Key,v?:Record<string,string|number>)=>translate(lang,k,v),[lang]);
  const who=useCallback((id:string|null|undefined)=>{
   if(!id)return null;
-  const found=staff.people.find(p=>p.practitionerId.toLowerCase()===String(id).toLowerCase());
+  const found=colleague(staff,String(id));
   return found?.displayName??(lang==="fr"?"Nom non disponible":"Name not available");
  },[staff,lang]);
  const change=(value:string)=>{

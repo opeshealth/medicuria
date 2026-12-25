@@ -15,6 +15,9 @@ const LIVE=["WAITING","CALLED","IN_CONSULTATION"];
 /** No answer from the service: the request never completed (0), the wait ended, or a gateway answered for it. The step may have been recorded. */
 export const lostReply=status=>status===0||status===408||status>=500;
 
+/** The step that records the vital signs of one press: the whole set together, or none when nothing was measured. */
+export const observationSteps=observations=>observations.length?[{action:"OBSERVATION_SET",extra:{observations}}]:[];
+
 const intentKey=(caseId,action,extra)=>JSON.stringify([caseId,action,extra??null]);
 const casePrefix=caseId=>JSON.stringify([caseId]).slice(0,-1)+",";
 

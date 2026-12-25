@@ -57,6 +57,24 @@
   "max": 1
  },
  {
+  "key": "claim_second_person_required",
+  "module": "M20",
+  "labelEn": "A second person approves claims",
+  "labelFr": "Une seconde personne approuve les demandes de remboursement",
+  "type": "BOOLEAN",
+  "default": false,
+  "scope": "facility",
+  "ownerService": "insurance-core",
+  "readApi": "GET /api/v1/insurance/registers/settings",
+  "writeApi": "POST /api/v1/insurance/registers/settings/proposals {key: claim_second_person_required, value} (decision: POST .../proposals/{id}/decision)",
+  "screenId": "M20-S02",
+  "permission": "m20:configure",
+  "effect": "immediate",
+  "approval": "two-person",
+  "clinical": false,
+  "basis": "Many hospitals have one insurance officer: with a second person required, no claim could leave. Off for a hospital that never decided; a hospital that decided m20_register_single_person_allowed before V1300 keeps that decision for claims until it decides this one. Covers only Approve for sending; the write-off of an appeal and the answer to one's own request keep their own rules. The setting in force is stamped on the step row and the database marks an approval of one's own work (self_approved)."
+ },
+ {
   "key": "payer_chase_days",
   "module": "M20",
   "labelEn": "Chase a payer after (days)",

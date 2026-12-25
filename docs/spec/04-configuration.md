@@ -145,6 +145,7 @@ These tables were compared with the settings register on 24 December. They show 
 | Billing and cashier | Another person than the cashier counts and closes the shift (1 = yes, 0 = no: the cashier may close the own shift) | `shift_close_second_person` | Off |
 | Insurance and claims | Let one person take the second-person steps of the drawn insurance registers | `m20_register_single_person_allowed` | Off |
 | Procurement and suppliers | One person may record and approve the same procurement form (1 = yes, 0 = no: a second person approves) | `procurement_forms_single_person_allowed` | Off |
+| Procurement and suppliers | An order needs a budget of the department that pays (1 = yes, 0 = no: without a budget the order goes out and is marked) | `order_needs_budget` | Off |
 | Procurement and suppliers | The person who asked for or received the goods does not record the payment (1 = yes, 0 = no) | `supplier_payment_separate_people` | On |
 | Procurement and suppliers | A change to a supplier's details waits for a second person (1 = yes, 0 = no) | `supplier_change_confirmation` | On |
 | Procurement and suppliers | Purchases and supplier bills above this amount need two signatures (0 = off) | `two_signatures_above_minor` | `0` |
@@ -154,7 +155,9 @@ These tables were compared with the settings register on 24 December. They show 
 | Human resources and payroll | Who approves a department roster: DIRECTOR (hospital director), REVIEWER (roster reviewer in human resources) or EITHER | `department_roster_approver` | `DIRECTOR` |
 | Human resources and payroll | Who decides vacancies, posts, the staffing plan and job offers: DIRECTOR (hospital director), HR (human resources) or EITHER | `recruitment_approver` | `DIRECTOR` |
 | Human resources and payroll | Who decides the leave of a head of department or assistant: DIRECTOR (hospital director), HR (human resources) or EITHER | `head_leave_approver` | `EITHER` |
+| Human resources and payroll | Who decides the leave of other staff: HEAD (the head of the department; where there is none, the hospital director or human resources) or HR | `staff_leave_approver` | `HEAD` |
 | Human resources and payroll | Who reads and treats blood exposure reports of staff: MEDICAL_DIRECTOR (medical director), HR (human resources) or EITHER | `exposure_report_reader` | `MEDICAL_DIRECTOR` |
+| Insurance and claims | A second person approves claims | `claim_second_person_required` | Off |
 | Insurance and claims | Who records the insurer’s answer to a request | `insurer_answer_recorder` | `FINANCE_MANAGER` |
 | Terminology and clinical content | Who decides the clinical governance reviews | `m30.governance.decider` | `MEDICAL_DIRECTOR` |
 | Clinical notes and diagnoses | The hospital director may read patients’ signed notes (reading only, each opening recorded; the director cannot change it) | `workflowRules.note.director_reads` | Off |

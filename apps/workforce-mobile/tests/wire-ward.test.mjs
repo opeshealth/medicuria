@@ -573,13 +573,16 @@ test('every page and every working button names the rights it needs', async () =
     for (const [l, w] of Object.entries({ ...s.actions, ...s.rowActions })) if (w.kind !== 'missing') assert.ok(w.needs?.length, `${id}: ${l}`);
   }
   const may = (job, id, l) => mayUse((l ? { ...SCREENS[id].actions, ...SCREENS[id].rowActions }[l] : SCREENS[id]).needs, held(job));
-  assert.equal(may('jobtriagenurse', 'nurse:flags', 'Acknowledge'), false);
+  // Whoever does the triage sets the priority (22 December 2026); a job without triage:prioritize does not.
+  assert.equal(may('jobtriagenurse', 'nurse:flags', 'Acknowledge'), true);
+  assert.equal(may('jobwardmanager', 'nurse:flags', 'Acknowledge'), held('jobwardmanager').includes('triage:prioritize'));
   assert.equal(may('jobdoctor', 'nurse:flags', 'Acknowledge'), true);
-  assert.equal(may('jobtriagenurse', 'w-triage-queue', 'Set priority'), false);
+  assert.equal(may('jobtriagenurse', 'w-triage-queue', 'Set priority'), true);
   assert.equal(may('jobtriagenurse', 'w-waiting-casualties', 'Assess now'), true);
   assert.equal(may('jobwardmanager', 'w-ward-beds', 'Admit to this ward'), true);
   assert.equal(may('jobnurse', 'w-ward-beds', 'Admit to this ward'), false);
-  assert.equal(may('jobwardmanager', 'w-samples'), false);
+  // The ward manager sees which orders are still open before signing a discharge (lab:read, 25 December 2026), and collects nothing.
+  assert.equal(may('jobwardmanager', 'w-samples'), true); assert.equal(may('jobwardmanager', 'w-samples', 'Collect sample'), false);
   assert.equal(may('jobanaesthetist', 'w-anaesthesia-records', 'Add a chart note'), true);
 });
 test('recovery: the score is kept, only while the patient is in recovery', async () => {

@@ -3559,7 +3559,7 @@
   "/api/v1/clinical/nursing/handovers/{handoverId}/withdraw": {
    "post": {
     "operationId": "withdrawNursingHandover",
-    "summary": "The sender withdraws an unacknowledged handover. Needs no published shift; a person whom HR has stopped is refused (403 withheld_by_hr).",
+    "summary": "Withdraws an unacknowledged handover, with a reason. The sender may; V1500: so may another holder of nursing_handover:submit while the workflow rule nursing.handover_withdrawn_by_colleague is on (default), otherwise 403 not_sender. The handover keeps who withdrew it, when and why. Needs no published shift; a person whom HR has stopped is refused (403 withheld_by_hr).",
     "x-kind": "ho.withdraw",
     "security": [
      {

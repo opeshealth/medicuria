@@ -5,7 +5,7 @@
  * line and "Save new triage" instead of "Sign triage". Same markup and CSS as NurseTriage (nurse-triage.module.css).
  *
  * Wiring: the existing M03 reassessment commands through the same BFF (/api/clinical/triage/commands/{patient}/{case}), screen M03-S04:
- * REASSESSMENT_REQUESTED (the rationale: a repeat triage), REASSESSMENT_STARTED, one OBSERVATION_RECORD per reading (the card's readings
+ * REASSESSMENT_REQUESTED (the rationale: a repeat triage), REASSESSMENT_STARTED, one OBSERVATION_SET with every reading (the card's readings
  * as structured observations, accepted by clinical-core only while the reassessment is in progress and append-only against the signed
  * first assessment), REASSESSMENT_DOCUMENTED (the card's answers as the reassessment text), REASSESSMENT_COMPLETED, then
  * CLINICIAN_PRIORITY_REVISED when the nurse chose another priority (CLINICIAN_PRIORITY_SET when the case has none yet). An emergency is escalated first. The case's revision comes from its recorded assessment. clinical-core

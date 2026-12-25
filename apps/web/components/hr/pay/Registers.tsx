@@ -19,7 +19,7 @@ import {payHref,type PaySlug} from "./routes";
 import {gridDoc,type GradeRow} from "./printouts";
 import {call,showMoney,type Page} from "../../../lib/hr/client";
 import {CatalogueCard,sendAllowanceType} from "./Catalogue";
-import {GiveAllowance,useAllowanceRows,useOvertimeRows} from "./RegisterData";
+import {AddOvertime,GiveAllowance,useAllowanceRows,useOvertimeRows} from "./RegisterData";
 import {actFits,needsApprover} from "../../../lib/hr/pay-register";
 import {LiveRegisterForm,hasLiveForm,liveAct,useLiveRecord,useLiveRows,type LiveAct} from "./RegisterLive";
 import {PayForm} from "./kit";
@@ -97,7 +97,8 @@ export function NcRegisterList({reg,children}:{reg:RegKey;children?:React.ReactN
   <p><Link className="lnk" href={payHref(r.slug,"layout")}>{t("nc.layout")}</Link></p>
   {form&&hasLiveForm(form,reg,false)&&<LiveRegisterForm kind={form} reg={reg} onClose={()=>setForm(null)} onDone={()=>lv?.reload()}/>}
   {form==="allowanceGive"&&<GiveAllowance onClose={()=>setForm(null)} onDone={()=>al?.reload()}/>}
-  {form&&form!=="allowanceGive"&&!hasLiveForm(form,reg,false)&&<NcForm kind={form} onClose={()=>setForm(null)} onSend={form==="typeNew"?v=>sendAllowanceType(v,lang):(lay??gr)?v=>(lay??gr)!.send(form,v):undefined}/>}
+  {form==="overtime"&&<AddOvertime onClose={()=>setForm(null)} onDone={()=>ot?.reload()}/>}
+  {form&&form!=="allowanceGive"&&form!=="overtime"&&!hasLiveForm(form,reg,false)&&<NcForm kind={form} onClose={()=>setForm(null)} onSend={form==="typeNew"?v=>sendAllowanceType(v,lang):(lay??gr)?v=>(lay??gr)!.send(form,v):undefined}/>}
  </>;
 }
 

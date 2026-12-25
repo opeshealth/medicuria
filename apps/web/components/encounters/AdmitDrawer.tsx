@@ -22,7 +22,7 @@ const T={
   lost:"La réponse n’est pas arrivée. Appuyez de nouveau\u00a0: ce n’est jamais enregistré deux fois.",refused:"Non demandée\u00a0: ",ward:"Service demandé",notTold:"Hospitalisation demandée, mais le service ne la voit pas encore. Appuyez de nouveau\u00a0: ",full:"Service et lit"}
 } as const;
 
-export function AdmitDrawer({patient,encounter,name,lang,onClose}:{patient:string;encounter:string;name:string;lang:"en"|"fr";onClose:()=>void}){
+export function AdmitDrawer({patient,encounter,name,lang,onClose,onAsked}:{patient:string;encounter:string;name:string;lang:"en"|"fr";onClose:()=>void;/** Told when the ward has the request, so that the page says it. */onAsked?:()=>void}){
  const t=T[lang],[visit,setVisit]=useState<VisitState|number|null>(null),[turn,setTurn]=useState(0);
  const [reason,setReason]=useState(""),[ward,setWard]=useState(""),[busy,setBusy]=useState(false),[done,setDone]=useState(false),[error,setError]=useState("");
  /** The request whose answer was lost, kept as sent: pressing again repeats it with the same command id. */
@@ -31,7 +31,7 @@ export function AdmitDrawer({patient,encounter,name,lang,onClose}:{patient:strin
  const recorded=useRef(false),ledger=useRef(commandLedger()).current;
  const tellWard=async(why:string)=>{
   const told=await sendAdmissionDetails({patientId:patient,encounterId:encounter},ward,why,ledger);
-  if(told.ok)setDone(true);else setError(t.notTold+serverMessage(told.code,lang));
+  if(told.ok){setDone(true);onAsked?.();}else setError(t.notTold+serverMessage(told.code,lang));
  };
  useEffect(()=>{let live=true;setVisit(null);void readVisit(patient,encounter).then(v=>{if(live)setVisit(v);});return()=>{live=false;};},[patient,encounter,turn]);
  const stands=visit===null?t.reading:typeof visit==="number"?t.failed:visit.admissionApproved?t.approved:visit.admissionRequested?t.already:visit.stage!=="ACTIVE"?t.notOpen:"";

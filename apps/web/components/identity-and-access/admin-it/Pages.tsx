@@ -53,7 +53,7 @@ export function HomePage({role,user,profile,job}:{role:RoleKey;user?:string|null
  // as "100+" rather than a number that stops at the cap; the waiting count gets the same "+" when any list it counts may be cut.
  const READ_CAPS=[50,100];
  const full=(p:string)=>READ_CAPS.includes(data.reads[p]?.raws.length??0);
- const atLeast=(n:number,cut:boolean)=>cut?n+"+":String(n);
+ const atLeast=(n:number,cut:boolean)=>cut&&n>0?n+"+":String(n); // "0+" said nothing: none of the entries read waits
  const waitingCut=readable.some(p=>p!=="accounts"&&full(p));
  // Onboarding holds the same people as Accounts, so the third figure is the next register instead of the same number twice.
  const figures=read.slice(0,pharmacy.shown?2:3);

@@ -41,8 +41,31 @@
   "effect": "immediate",
   "state": "working",
   "clinical": false,
-  "basis": "Shortest real path by default: the person who finishes, verifies or returns the equipment confirms the inspection by its reference; the independent verifier, the safety holds and the calibration in date stay. 1: evidence issued by the records office is needed first. Commissioning and calibration certificates always need it. Stamped on the record (records_office_proof_required) and checked by PostgreSQL (V1399).",
+  "basis": "Shortest real path by default: the person who finishes, verifies or returns the equipment confirms the inspection by its reference; the independent verifier, the safety holds and the calibration in date stay. 1: evidence issued by the records office is needed first. Commissioning has its own setting; calibration certificates always need it. Stamped on the record (records_office_proof_required) and checked by PostgreSQL (V1399).",
   "helpEn": "Off: the person who does the step confirms the inspection by its reference; another person still verifies the repair. On: the step waits until the records office has issued the evidence.",
   "helpFr": "Désactivé : la personne qui fait l'étape confirme l'inspection par sa référence ; une autre personne vérifie toujours la réparation. Activé : l'étape attend la preuve émise par le bureau des documents."
+ },
+ {
+  "key": "commissioning_proof_by_records_office",
+  "module": "M23",
+  "labelEn": "The records office confirms the inspection before new equipment is put into service (1 = yes, 0 = no: the technician who records the tests does)",
+  "labelFr": "Le bureau des documents confirme l'inspection avant la mise en service d'un nouvel équipement (1 = oui, 0 = non : le technicien qui enregistre les essais le fait)",
+  "type": "INTEGER",
+  "default": 0,
+  "min": 0,
+  "max": 1,
+  "allowed": "1 (yes) or 0 (no)",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M23/facility-settings",
+  "writeApi": "POST /api/v1/operations/M23/facility-settings/{key}",
+  "screenId": "M23-S05",
+  "permission": "m23:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Shortest real path by default: the technician who records the tests of new equipment confirms them by their reference; accepting it for use stays a separate step. 1: evidence issued by the records office is needed first. Stamped on the record (records_office_proof_required) and checked by PostgreSQL (V1640).",
+  "helpEn": "Off: the technician who tests new equipment confirms the inspection by its reference. On: the step waits until the records office has issued the evidence.",
+  "helpFr": "Désactivé : le technicien qui essaie le nouvel équipement confirme l'inspection par sa référence. Activé : l'étape attend la preuve émise par le bureau des documents."
  }
 ]

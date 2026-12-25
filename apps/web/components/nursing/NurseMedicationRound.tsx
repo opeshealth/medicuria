@@ -69,7 +69,7 @@ type Dose=OnRound&{doseId:string;orderId?:string;orderVersion:number;medication:
 type Mar=Place&{patientId:string;doses:Dose[]};
 type Hist={record:Record<string,unknown>;corrections:Record<string,unknown>[]};
 type PickLists={identityMethods:{code:string;manual:boolean}[];reasonCodes:Record<"OMITTED"|"REFUSED"|"HELD"|"LATE"|"CORRECTION",string[]>;escalationRequiredOutcomes:string[];correctionWitnessRequired:boolean;labels:Record<string,{en?:string;fr?:string}>;
- administrationSites?:{system:string;code:string;en:string;fr:string;uses:("VEIN"|"INJECTION")[]}[];bedsideWitnessPin?:boolean;manualDoseSecondPerson?:boolean};
+ administrationSites?:{system:string;code:string;en:string;fr:string;uses:("VEIN"|"INJECTION")[]}[];bedsideWitnessPin?:boolean;manualDoseSecondPerson?:boolean;batchAndExpiryRequired?:boolean;mayRecordDoses?:boolean};
 type WitnessRequest={checkId:string;doseId:string;patientId:string;checkedBy:string;validUntil:string;medicationDisplay:string|null;doseValue:string|null;unit:string|null;route:string|null};
 type Check={checkId:string;safetyRevision:number;witnessRequired:boolean;orderVersion:number;givenAt?:string};
 type Ident={method:string;scanRef:string;scanReason:string};
@@ -268,6 +268,9 @@ export function NurseMedicationRound(){
  useEffect(()=>{if(!mar||!open)return;const d=mar.doses.find(x=>x.doseId===open);if(d)setForm(f=>f.amt?f:{...f,amt:d.doseValue??""});},[mar,open]);
  // ---- identity ----
  const manual=(pick.data?.identityMethods??[]).filter(m=>m.manual).map(m=>m.code),scanning=(pick.data?.identityMethods??[]).filter(m=>!m.manual).map(m=>m.code);
+ const batchAsked=pick.data?.batchAndExpiryRequired!==false;
+ /** The service would refuse every dose of this person: it is said at the top of the page, with who solves it, and no form is offered. */
+ const mayNotRecord=pick.data?.mayRecordDoses===false;
  const beginId=(how:"manual"|"scan")=>{
   if(pick.state!=="ok")return toast(t("policyMissing"));
   const list=how==="manual"?manual:scanning;
@@ -351,8 +354,9 @@ export function NurseMedicationRound(){
   if(!occurred(d))return toast(t("tTime"));
   if(Date.parse(occurred(d))>Date.now())return toast(t("denied")+failText("given_in_future"));
   const expiry=expiryOf(form.exp);
-  if(!form.lot.trim()||!expiry)return toast(t("tBatch"));
-  if(expiry<facilityToday().slice(0,7))return toast(t("tExpired"));
+  // The hospital decides whether batch and expiry must be written (medication.dose_batch_and_expiry). What is written must be readable and not past.
+  if((batchAsked&&!form.lot.trim())||(!expiry&&(batchAsked||form.exp.trim())))return toast(t("tBatch"));
+  if(expiry&&expiry<facilityToday().slice(0,7))return toast(t("tExpired"));
   const site=sitesFor(d).find(s=>s.code===form.site);
   if(!site&&routeUse(d.route)!=="UNKNOWN"&&sitesFor(d).length)return toast(t("tSite"));
   if(d.scheduledAt===null&&form.pain==="")return toast(t("tPain"));
@@ -363,7 +367,7 @@ export function NurseMedicationRound(){
   const r=await send("administer",d.doseId,{doseId:d.doseId.toLowerCase(),patientId:(cur??"").toLowerCase(),orderVersion:d.orderVersion,safetyRevision:c.safetyRevision,checkId:c.checkId,
    medication:coded(d.medication),doseValue:form.amt.trim(),unit:coded(d.unit),route:coded(d.route),...(site?{site:{system:site.system,code:site.code}}:{}),occurredAt:occurred(d),entryMode:isLate(d)?"LATE":"REALTIME",
    ...(isLate(d)?{lateReasonCode:form.lr}:{}),...(attestation?{witnessAttestationId:attestation}:{}),
-   suppliedBy:form.sup,batchNumber:form.lot.trim(),productExpiry:expiry,...(form.rate.trim()?{rate:form.rate.trim()}:{}),...(form.pain!==""?{painScore:Number(form.pain)}:{}),
+   suppliedBy:form.sup,...(form.lot.trim()?{batchNumber:form.lot.trim()}:{}),...(expiry?{productExpiry:expiry}:{}),...(form.rate.trim()?{rate:form.rate.trim()}:{}),...(form.pain!==""?{painScore:Number(form.pain)}:{}),
    ...(form.waste.trim()?{wastedAmount:form.waste.trim()}:{}),...(form.com.trim()?{comment:form.com.trim()}:{})});
   if(!r.ok){if(r.code==="check_expired"||r.code==="stale_revision")forgetCheck(d.doseId);if(r.code==="late_entry_required")setLateAsked(d.doseId);return toast(t("denied")+failText(r.code));}
   setGiven(g=>({...g,[d.doseId]:form.tm}));saved(t("tRecorded"));if(cur&&!moved()){setOpen("");void loadMar(cur);}
@@ -493,6 +497,7 @@ export function NurseMedicationRound(){
  const paged=usePages(shown,[chip,query,sort.key,sort.dir].join("|"));
 
  if(refusal)return <Dw3Page className={css.page} lang={lang}><div role="alert"><RefusalState code={refusal}/></div></Dw3Page>;
+ const mayNotNotice=mayNotRecord&&<CriticalAlerts label={t("mayNotTitle")}><CriticalAlert id="m09-may-not-record" title={t("mayNotTitle")} detail={t("x_no_active_privilege")}/></CriticalAlerts>;
  const toastLine=<SavedNotice notice={notice} className={css.toast}/>;
 
  // ================= patient page =================
@@ -569,8 +574,8 @@ export function NurseMedicationRound(){
      {field("mr-amt",t("amount"),<input className={css.in} id="mr-amt" inputMode="decimal" autoComplete="off" value={form.amt} onChange={e=>up("amt")(e.target.value)} aria-describedby="mr-amt-h"/>,codeOf(d.unit)?`${t("unit")}: ${codeOf(d.unit)}`:t("unit"))}
      {field("mr-tm",t("time"),<input className={css.in} id="mr-tm" type="time" value={form.tm} onChange={e=>setGivenTime(e.target.value)}/>)}
      {field("mr-day",t("dayGiven"),<DateInput className={css.in} id="mr-day" type="date" lang={lang} max={facilityToday()} value={dayGiven(d)} onChange={e=>setForm(f=>({...f,day:e.target.value,dayMine:e.target.value?"1":""}))}/>,showDate(instantAt(dayGiven(d),"12:00"),lang as Lang))}
-     {typed("mr-lot",t("lot"),"lot",64)}
-     {typed("mr-exp",t("exp"),"exp",7,"06/2027")}
+     {typed("mr-lot",t("lot")+(batchAsked?"":" "+t("optional")),"lot",64)}
+     {typed("mr-exp",t("exp")+(batchAsked?"":" "+t("optional")),"exp",7,"06/2027")}
      {field("mr-sup",t("suppliedBy"),<select className={css.in} id="mr-sup" value={form.sup} onChange={e=>up("sup")(e.target.value)}><option value="HOSPITAL">{t("supHOSPITAL")}</option><option value="FAMILY">{t("supFAMILY")}</option></select>)}
     </div>
     {/* Drawn: the site only for an injection or a drip, the rate only for a drip. A route this screen does not know offers both and requires neither. */}
@@ -637,20 +642,21 @@ export function NurseMedicationRound(){
     {btn(t("back"),back,{icon:<ArrowLeft aria-hidden="true"/>})}
     {rest&&btn(t("next"),next,{primary:true,icon:<ArrowRight aria-hidden="true"/>})}
    </DrawnHead>
+   {mayNotNotice}
    <section className={css.card} aria-label={t("patient")}>
     <div className={css.whoRow}><SquareUser className={css.who} aria-hidden="true"/>
      {facts([[t("ward"),mar?.ward??dash],[t("bed"),mar?.bed??dash],[t("patient"),name(cur)],
       [t("dob"),person?.dob?showDate(person.dob,lang as Lang):dash],[t("mrn"),mar?.recordNumber??dash],[t("weight"),mar?.weight??dash]])}
     </div>
     {algPill}
-    {idBlock}
+    {!mayNotRecord&&idBlock}
    </section>
    {!mar?(marFail?<section className={css.card}><StateMessage kind="error" message={t("workFailed")} action={btn(t("retry"),()=>void loadMar(cur),{icon:<RefreshCw aria-hidden="true"/>})}/></section>:<section className={css.card}><StateMessage kind="loading" message={t("loading")}/></section>)
    :mine.map(d=>{const done=DONE.has(d.status),stop=!!stops[d.doseId]||phOf(d);
     return <section key={d.doseId} className={css.card} aria-labelledby={"mr-d-"+d.doseId} data-dose-status={d.status}>
      <div className={css.top}><div><b id={"mr-d-"+d.doseId} className={css.title}>{d.medicationDisplay??codeOf(d.medication)}</b><div className={css.line}>{[d.doseValue&&`${d.doseValue} ${codeOf(d.unit)}`,routeWords(codeOf(d.route),lang)].filter(Boolean).join(" · ")}</div></div>{stateOf(d.doseId,d.late,d.status,phOf(d),d.record?.givenLate)}</div>
      {facts([[t("due"),when(d.scheduledAt)],[t("lastGiven"),d.lastGivenLate?<>{lastGiven(d.lastGivenAt)} · {t("givenLate")}</>:lastGiven(d.lastGivenAt)],[t("forWhat"),d.reason??dash],[t("orderedBy"),d.prescriberId?staffName(d.prescriberId):dash]])}
-     {done?record(d):d.status==="REPLACED"?null:open===d.doseId?giveForm(d):d.status==="STOPPED"?<div className={css.row}>{btn(t("enterGiven"),()=>{openDose(d);setAlready(d.doseId);},{icon:<Clock aria-hidden="true"/>})}</div>:<div className={css.row}>{btn(stop?t("seeWhy"):t("giveBtn"),()=>openDose(d),{primary:true})}</div>}
+     {done?record(d):d.status==="REPLACED"||mayNotRecord?null:open===d.doseId?giveForm(d):d.status==="STOPPED"?<div className={css.row}>{btn(t("enterGiven"),()=>{openDose(d);setAlready(d.doseId);},{icon:<Clock aria-hidden="true"/>})}</div>:<div className={css.row}>{btn(stop?t("seeWhy"):t("giveBtn"),()=>openDose(d),{primary:true})}</div>}
     </section>;})}
    {toastLine}
   </Dw3Page>;
@@ -689,6 +695,7 @@ export function NurseMedicationRound(){
   <DrawnHead icon={Pill} title={t("title")} sub={work?fill(t("sub"),{n:todo.length}):undefined}>
    {urgent&&<button type="button" className={"button-primary "+headAction} disabled={busy||inAct} onClick={()=>start(urgent.patientId,urgent.doseId)} data-m09-start-urgent=""><Play aria-hidden="true"/>{t("startUrgent")}</button>}
   </DrawnHead>
+  {mayNotNotice}
   <section className={css.card} aria-label={t("title")} data-drawn-list="">
    {workStale&&<StateMessage kind="unavailable" message={t("workStale")} action={retry}/>}
    {!work?(workFail?<StateMessage kind="error" message={t("workFailed")} action={retry}/>:<StateMessage kind="loading" message={t("loading")}/>):todo.length===0?<StateMessage kind="empty" message={t("noDue")}/>:<>

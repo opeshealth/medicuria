@@ -1,8 +1,8 @@
 "use client";
 /**
  * Blood bank rules (storage locations and screening rules on M15-S02, compatibility rules on M15-S03). A proposal changes nothing: a
- * different authorised person decides it, and only then does the service write or withdraw the rule. Nothing is suggested here: tests,
- * accepted results, blood groups and crossmatch rules are entered from the hospital's reviewed transfusion policy, with its reference.
+ * different authorised person decides it, and only then does the service write or withdraw the rule. The usual first rules can be prepared
+ * together (BloodFirstSetup, on both screens and for all three kinds); every other rule is entered from the hospital's reviewed transfusion policy.
  */
 import {clientIntents,requestIntent} from "../../lib/uuid";
 import {useCallback,useEffect,useState} from "react";
@@ -11,6 +11,7 @@ import {Badge,FacilityDateTimeInput,Field,FormActions,FormError,FormSection,Pane
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {showTime} from "../../lib/facility-profile";
 import {api} from "../../lib/blood-bank/client";
+import {BloodFirstSetup} from "./BloodFirstSetup";
 import ui from "../lab/lab-workspace.module.css";
 import styles from "./blood-bank.module.css";
 type Kind="STORAGE"|"SCREENING"|"COMPATIBILITY";
@@ -50,9 +51,12 @@ export function BloodPolicySettings({lang,kinds}:{lang:"en"|"fr";kinds:Kind[]}){
  const {ask,dialog}=useConfirmDialog(lang);
  const [kind,setKind]=useState<Kind>(kinds[0]),[f,setF]=useState<Record<string,string>>({}),[note,setNote]=useState(""),[formError,setFormError]=useState("");
  const [proposals,setProposals]=useState<Proposal[]|null|undefined>(undefined),[live,setLive]=useState<Live[]|null|undefined>(undefined);
+ /** Rules and proposals of every kind, for the first set-up; null when one of the two lists could not be read (nothing is then prepared twice). */
+ const [all,setAll]=useState<{live:Live[];proposals:Proposal[]}|null>(null);
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState<{kind:"saved"|"problem";text:string}|null>(null);
  const load=useCallback(async()=>{
-  const [p,l]=await Promise.all([api<Proposal[]>("GET","policy-proposals",{query:{limit:100}}),api<Live[]>("GET","policy-rows")]);
+  const [p,l]=await Promise.all([api<Proposal[]>("GET","policy-proposals",{query:{limit:200}}),api<Live[]>("GET","policy-rows")]);
+  setAll(p.ok&&l.ok?{live:l.data,proposals:p.data}:null);
   setProposals(p.ok?p.data.filter(x=>kinds.includes(x.kind)):null);
   setLive(l.ok?l.data.filter(x=>kinds.includes(x.kind)):null);
  },[kinds]);
@@ -107,6 +111,7 @@ export function BloodPolicySettings({lang,kinds}:{lang:"en"|"fr";kinds:Kind[]}){
   <p className={ui.helper}>{t.intro}</p>
   {kinds.includes("COMPATIBILITY")&&<p className={ui.helper}>{t.emergency}</p>}
   <div className={ui.messages} aria-live="polite">{notice&&<p className={ui.message} data-kind={notice.kind} role="status">{notice.kind==="saved"?<CircleCheck aria-hidden="true"/>:<CircleAlert aria-hidden="true"/>}{notice.text}</p>}</div>
+  {all&&<BloodFirstSetup lang={lang} live={all.live} proposals={all.proposals} onChanged={load}/>}
   <Panel title={t.waiting}>
    {proposals===undefined?<StateMessage kind="loading" message={t.loading}/>:proposals===null?<StateMessage kind="error" message={t.unread} action={retry}/>:!proposals.length?<StateMessage kind="empty" message={t.none}/>
     :<><WorklistTable caption={t.waiting} columns={proposalColumns} rows={proposals} rowKey={p=>p.proposalId}/>

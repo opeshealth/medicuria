@@ -29,6 +29,7 @@ import {recordNumber,sexLabel,sexShort} from "../../../lib/registry/patient-sear
 import {showTime} from "../../../lib/facility-profile";
 import {stateLabel} from "../../../lib/clinical/server-message";
 import {bff,reason,uuid} from "../../../lib/clinical-bff";
+import {useMayRead} from "../../../lib/app-shell/viewer-access";
 import {classifyQuery,phoneSearchRequest,searchRequest} from "../../../lib/registry/patient-search";
 import {call as billingCall} from "../../../lib/billing-and-cashier/client";
 import {PAYMENT_REFUSALS,isPaymentWait,paymentFilterOf,paymentFilters,paymentKind,paymentWords} from "../../../lib/payment-state";
@@ -891,11 +892,13 @@ export function RegisterPanel({problem}:{problem:string}){
  return <><h3 id="lab-step-title">{say("Register sample","Enregistrer un échantillon")}</h3><p className={pages.empty}>{right===null?say("Loading…","Chargement…"):say("Your role cannot create a laboratory request. A doctor or another authorised person records the paper request; it then appears here at once.","Votre rôle ne peut pas créer une demande de laboratoire. Un médecin ou une autre personne autorisée enregistre la demande papier ; elle apparaît alors ici aussitôt.")}</p></>;
 }
 function RegisterForm({problem,paper}:{problem:string;paper:boolean}){
+ const maySearch=useMayRead("patientSearch"); // without it the search is only refused: the person is told whom to ask instead
  const {lang,t,get,post,confirm}=useLab();const say=L(lang);const {toast,close,lastId}=useSteps();const {office}=useLabViewer();const testNames=useTestNames();const active=useActivePatient();const patient=usePatientLabel(active.patient);
  const [catalog,setCatalog]=useState<Row[]|null>(null),[test,setTest]=useState(""),[more,setMore]=useState<string[]>([]),[indication,setIndication]=useState(""),[constraints,setConstraints]=useState(""),[visit,setVisit]=useState({patient:"",id:""}),[priority,setPriority]=useState("ROUTINE"),[err,setErr]=useState("");
  const [finding,setFinding]=useState(false),[query,setQuery]=useState(""),[hits,setHits]=useState<{patientId:string;name:string|null}[]|null>(null),[chosenPatient,setChosenPatient]=useState<{patientId:string;name:string|null}|null>(null),[searchErr,setSearchErr]=useState("");
  const patientId=(chosenPatient?.patientId??active.patient).toLowerCase();
  const encounterId=visit.patient===patientId?visit.id:patientId===active.patient.toLowerCase()?active.encounter.toLowerCase():"";
+ const noSearch=say("Your job may not search the hospital's patients. Ask the administrator for the right “Find patients”.","Votre poste ne permet pas de rechercher les patients de l’hôpital. Demandez à l’administrateur le droit « Rechercher des patients ».");
  const runSearch=async()=>{
   const q=classifyQuery(query);
   if(q.kind==="empty"||q.kind==="short"){setSearchErr(say("Enter at least 2 letters of the name, the patient number, or a phone number of 6 digits or more.","Saisissez au moins 2 lettres du nom, le numéro du patient, ou un téléphone de 6 chiffres ou plus."));return;}
@@ -908,6 +911,7 @@ function RegisterForm({problem,paper}:{problem:string;paper:boolean}){
    }
    const body=q.kind==="number"?{patientNumber:q.patientNumber}:q.kind==="phone"?phoneSearchRequest(q.phone,""):searchRequest(q.legalName,"");
    const r=await bff<{items:{patientId:string}[]}>("registry","POST","search",{body});
+   if(!r.ok&&r.status===403){setSearchErr(noSearch);return;}
    if(!r.ok||!Array.isArray(r.data.items)){setSearchErr(say("The patient list could not be read. Try again in a moment.","La liste des patients n’a pas pu être lue. Réessayez dans un instant."));return;}
    const reads=await Promise.all(r.data.items.slice(0,10).map(async h=>{
     const d=await bff<{patientId:string;legalName:string|null}>("registry","GET","read/"+h.patientId);
@@ -945,13 +949,14 @@ function RegisterForm({problem,paper}:{problem:string;paper:boolean}){
  return <><h3 id="lab-step-title">{office?say("New laboratory request","Nouvelle demande de laboratoire"):say("Register sample","Enregistrer un échantillon")}</h3><Flow now={1}/>
   <label htmlFor="rg-p">{say("Patient","Patient")}</label><input id="rg-p" className={f.in} readOnly value={chosenPatient?chosenPatient.name??recordNumber(chosenPatient.patientId):uuid.test(active.patient)?patient:""} placeholder={say("Search by name or number","Rechercher par nom ou numéro")}/>
   {uuid.test(patientId)&&!finding?<div className={f.acts}><Act onClick={()=>setFinding(true)}><Search aria-hidden="true"/>{say("Another patient","Un autre patient")}</Act></div>:<>
+  {!maySearch?<p className={f.err} role="status">{noSearch}</p>:<>
   <label htmlFor="rg-q">{say("Find a patient","Trouver un patient")}</label>
   <div className={f.f} style={{gap:8}}><input id="rg-q" className={f.in} value={query} autoComplete="off" spellCheck={false} placeholder={say("Name, phone or record number","Nom, téléphone ou numéro de dossier")} onChange={e=>setQuery(e.target.value)}
    onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();void runSearch();}}}/>
    <button type="button" className={pages.chip} disabled={!query.trim()} onClick={()=>void runSearch()}>{say("Search","Rechercher")}</button></div>
   {searchErr&&<p className={f.err} role="alert">{searchErr}</p>}
   {hits!==null&&!hits.length&&!searchErr&&<p className={pages.empty}>{say("No patient matches this search.","Aucun patient ne correspond à cette recherche.")}</p>}
-  {hits?.map(h=><button key={h.patientId} type="button" className={pages.chip} style={{margin:"4px 4px 0 0"}} onClick={()=>{setChosenPatient(h);setHits(null);setFinding(false);}}>{h.name??recordNumber(h.patientId)} · {recordNumber(h.patientId)}</button>)}</>}
+  {hits?.map(h=><button key={h.patientId} type="button" className={pages.chip} style={{margin:"4px 4px 0 0"}} onClick={()=>{setChosenPatient(h);setHits(null);setFinding(false);}}>{h.name??recordNumber(h.patientId)} · {recordNumber(h.patientId)}</button>)}</>}</>}
   {paper&&<><p className={pages.empty}>{say("A new patient is registered at the reception first.","Un nouveau patient est d’abord inscrit à l’accueil.")}</p>
    <label htmlFor="rg-dr">{say("Outside doctor","Médecin extérieur")}</label><input id="rg-dr" className={f.in} maxLength={120} autoComplete="off" value={doctor} onChange={e=>setDoctor(e.target.value)}/>
    <label htmlFor="rg-dp">{say("Doctor’s telephone","Téléphone du médecin")}</label><input id="rg-dp" className={f.in} type="tel" maxLength={30} autoComplete="off" value={phone} onChange={e=>setPhone(e.target.value)}/></>}

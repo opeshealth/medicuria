@@ -129,3 +129,15 @@ test("releasing one's own quarantine is refused in words, not with a code",()=>{
  const src=read("apps/web/components/pharmacy/PharmacyStockPages.tsx");
  assert.equal((src.match(/otherPerson:"/g)??[]).length,2);assert.equal((src.match(/"approver_must_be_independent"\?y\.otherPerson/g)??[]).length,2);
 });
+
+test("asking the stores for a medicine first reads the person's own units, so the HR department makes the pharmacist a member",async()=>{
+ const api=load("apps/web/lib/stock-requests/api.ts"),before=globalThis.fetch,calls=[];let units=200;
+ globalThis.fetch=async(url,init)=>{const u=String(url);calls.push((init?.method??"GET")+" "+u.replace(/^.*M22\/stores\//,""));
+  const own=u.endsWith("request-units");return new Response(JSON.stringify(own?(units===200?[{unitCode:"PHARMACY"}]:{code:"operations_unavailable"}):init?.method==="POST"?{requestNo:"SR-001"}:[]),{status:own?units:200,headers:{"content-type":"application/json"}});};
+ try{
+  const ask=()=>api.createMedicineRequest({unitCode:api.PHARMACY_UNIT,medicineCode:null,medicineName:"Doliprane",quantity:5,unit:null,commandId:api.newCommandId()});
+  assert.equal((await ask()).requestNo,"SR-001");assert.deepEqual(calls,["GET request-units","POST medicine-requests"]);
+  calls.length=0;units=503;assert.equal((await ask()).requestNo,"SR-001","the units read stops nothing: the server decides");
+  calls.length=0;await api.listMedicineRequests("queue");assert.equal(calls.some(c=>c.endsWith("request-units")),false,"the stock office reads every request without it");
+ }finally{globalThis.fetch=before;}
+});

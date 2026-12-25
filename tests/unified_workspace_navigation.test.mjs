@@ -296,7 +296,7 @@ test("doctor, nurse, reception, laboratory, pharmacy, cashier, billing and finan
  // The owner's doctor drawing, word for word.
  const doctorRail=sidebar(render({statuses:allAvailable(),extra:{roleProfile:"R01"}}));
  assert.deepEqual(sectionLabels(doctorRail),["OPD · Outpatients","IPD · Inpatients","All patients","My department"]);
- assert.deepEqual(drawnItems(doctorRail),["Patient queue","Consultations","Appointments","Follow-ups","Inpatients","Ward & beds","Results inbox","Patients","Orders & prescriptions","Referrals","Clinical documents","Emergency","Transport requests","My workday","Tasks","Team & roster","Reports","Handover","Incidents","Stock requests"]);
+ assert.deepEqual(drawnItems(doctorRail),["Patient queue","Consultations","Appointments","Follow-ups","Inpatients","Ward & beds","Results inbox","Patients","Orders & prescriptions","Referrals","Clinical documents","Emergency","Transport requests","Health programmes","My workday","Tasks","Team & roster","Reports","Handover","Incidents","Stock requests"]);
  // The owner's cashier, billing officer and finance manager drawing (1-cashier-billing-finance.html), word for word; Help sits in the drawn list
  // and Stock requests is drawn below it.
  assert.deepEqual(drawnItems(sidebar(render({statuses:allAvailable(),extra:{roleProfile:"JOB-CASHIER"}}))),["Cashier desk","Receipts & refunds","My shift","Check a document","Price list","Reports","Help","Stock requests"]);
@@ -353,7 +353,7 @@ const DRAWN_EXTRA={"14-wards-maternity|Ward manager":["Theatre schedule","Book a
  "15-administration-it|System administrator":["Module competency"],"15-administration-it|Security and privacy officer":["Data erasure requests"],
  "17-insurance-referrals-transport|Transport dispatcher":["Trip costs"],"17-insurance-referrals-transport|Ambulance crew":["Trip costs","Dispatch assignment"],
  "18-support-services-clinics|Dietitian":["Meal substitutions","Kitchen incidents"],"18-support-services-clinics|Kitchen lead":["Meal substitutions","Kitchen incidents"],
- "18-support-services-clinics|Statistician":["Indicators","Report schedules"],"19-health-programmes|Finance officer":["Cover tariffs"],"19-health-programmes|Hospital director":["Cover tariffs"]};
+ "18-support-services-clinics|Statistician":["Indicators","Report schedules","Health programmes"],"18-support-services-clinics|Specialist doctor":["Health programmes"],"19-health-programmes|Finance officer":["Cover tariffs"],"19-health-programmes|Hospital director":["Cover tariffs"]};
 // Not in the drawing: the owner decided on 22 December 2026 that the administrator adds staff and Human Resources approve.
 // The director and the administrators see all staff and beds (owner, 22 December 2026).
 const SEE_ALL=["Staff list","Beds and wards","Former system records"],// 24 December 2026: the eight registers drawing 15 gives the director, with the two pages where something waits for them; and a line for every page the

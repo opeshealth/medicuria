@@ -48,7 +48,8 @@ class PortalPgIntegrationTest {
   admin.execute("DROP SCHEMA IF EXISTS medicuria_portal CASCADE");
   try(Connection c=administrator.getConnection();Statement s=c.createStatement()){
    for(String f:new String[]{"V110__m18_portal_accounts_proxy_grants.sql","V111__m18_portal_transition_guards.sql",
-     "V112__m18_portal_rls_grants.sql","V319__m18_portal_settings_installer_steps.sql","V562__m18_deceased_patient_closes_access.sql"})s.execute(Files.readString(Path.of("db","migration",f)));
+     "V112__m18_portal_rls_grants.sql","V319__m18_portal_settings_installer_steps.sql","V562__m18_deceased_patient_closes_access.sql",
+     "V1572__m18_one_person_opens_an_account.sql"})s.execute(Files.readString(Path.of("db","migration",f)));
   }
   runtime=ds("medicuria_portal_runtime","m18-ci-only");
   store=storeAt(Clock.systemUTC());
@@ -83,7 +84,34 @@ class PortalPgIntegrationTest {
   return rid(g);
  }
 
+ /** The hospital's own choice, as an approved change leaves it. */
+ private void onePerson(boolean value){
+  admin.update("INSERT INTO medicuria_portal.setting_changes(id,cell_id,facility_id,setting_key,value_json,reason,status,requested_by,decided_by,decided_at) "+
+   "VALUES(?,?,?,'m18.onePersonOpensAccount',?::jsonb,'Decided by the hospital','APPLIED',?,?,clock_timestamp())",UUID.randomUUID(),CELL,FAC,String.valueOf(value),A,B);
+ }
+ @Test void oneRecordsOfficerOpensAnAccountButNeverWithoutTheIdentityCheck(){
+  UUID id=rid(store.invite(who(A),key(),new Invite(PATIENT)));
+  assertEquals("invalid_transition",code(()->store.activateAccount(who(A),key(),id,new Version(1))));
+  assertEquals("invalid_reference",code(()->new Verification(1,"")));
+  store.verifyAccount(who(A),key(),id,new Verification(1,"IDENTITY-EVIDENCE-X"));
+  assertEquals("ACTIVE",body(store.activateAccount(who(A),key(),id,new Version(2))).get("status"));
+  assertEquals(3L,admin.queryForObject("SELECT count(*) FROM medicuria_portal.audit_events WHERE aggregate_id=? AND actor_id=?",Long.class,id,A));
+ }
+ @Test void theDatabaseKeepsTheHospitalsChoiceWhateverTheServiceSends(){
+  UUID id=rid(store.invite(who(A),key(),new Invite(PATIENT)));
+  onePerson(false);
+  assertEquals(Map.of("onePerson",false),store.openingRule(who(A)));
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_portal.accounts SET status='VERIFIED',verified_by=inviter_id,"+
+   "identity_evidence_ref='IDENTITY-X',verify_alone_allowed=true,version=version+1 WHERE id=?",id));
+  // Checked by one person while that was allowed, opened by another after it was switched off: the earlier step stays valid.
+  onePerson(true);store.verifyAccount(who(A),key(),id,new Verification(1,"IDENTITY-EVIDENCE-X"));onePerson(false);
+  assertEquals("independent_checker_required",code(()->store.activateAccount(who(A),key(),id,new Version(2))));
+  assertEquals("ACTIVE",body(store.activateAccount(who(B),key(),id,new Version(2))).get("status"));
+ }
+
+ /** A hospital that wants three different people. */
  @Test void accountLifecycleEnforcesIndependenceAndOneOpenAccount(){
+  onePerson(false);
   var inv=store.invite(who(A),key(),new Invite(PATIENT));UUID id=rid(inv);
   assertEquals("INVITED",body(inv).get("status"));
   assertEquals("duplicate_open_account",code(()->store.invite(who(A),key(),new Invite(PATIENT))));

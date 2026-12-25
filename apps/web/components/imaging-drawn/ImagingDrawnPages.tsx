@@ -69,14 +69,14 @@ type VerifyRow={versionId:string;requestId:string;accessionNumber:string;kind:st
 type Attempt={attemptId?:string;methodCode:string;outcomeCode:string;attemptedBy?:string|null;attemptedAt?:string;reachedStaffId?:string|null};
 type AlertRow={alertId:string;requestId:string;patientId:string;accessionNumber:string;procedureDisplay:string;modalityCode:string;status:string;raisedAt:string;attempts:Attempt[];
  version:number;canAcknowledge?:boolean;recipientIsMe?:boolean;dueAt?:string|null;escalatedAt?:string|null;ackMinutes?:number};
-type DoseRow={requestId:string;accessionNumber:string;patientId:string;procedureDisplay:string;modalityCode:string;priority:string;acquisitionId?:string;performedBy?:string|null;performedAt?:string|null;
+type DoseRow={requestId:string;accessionNumber:string;patientId:string;procedureDisplay:string;modalityCode:string;priority:string;acquisitionId?:string;performedBy?:string|null;performedName?:string|null;performedAt?:string|null;
  outcome?:string;numberOfSeries?:number;numberOfInstances?:number;contrastGiven?:boolean|null;contrastAgent?:string|null;contrastVolumeMl?:string|null;ctdiVolMgy?:string|null;dlpMgyCm?:string|null;dapGyCm2?:string|null;fluoroSeconds?:number|null};
-type RepeatRow={repeatId:string;requestId:string;reasonCode:string;rejectedCount:number;note?:string|null;recordedBy?:string|null;recordedAt?:string|null;accessionNumber:string;patientId:string;procedureDisplay:string;modalityCode:string};
-type BadgeRow={badgeId:string;wearerId:string;badgeCode:string;periodLabel:string;monthMsv?:string|null;yearMsv?:string|null;stateCode:string;recordedBy?:string|null;recordedAt?:string|null;sentBy?:string|null;sentAt?:string|null};
+type RepeatRow={repeatId:string;requestId:string;reasonCode:string;rejectedCount:number;note?:string|null;recordedBy?:string|null;recordedName?:string|null;recordedAt?:string|null;accessionNumber:string;patientId:string;procedureDisplay:string;modalityCode:string};
+type BadgeRow={badgeId:string;wearerId:string;wearerName?:string|null;badgeCode:string;periodLabel:string;monthMsv?:string|null;yearMsv?:string|null;stateCode:string;recordedBy?:string|null;recordedAt?:string|null;sentBy?:string|null;sentAt?:string|null};
 type StockRow={itemId:string;name:string;kind:string;lot:string;expiryDate?:string|null;onHand:number;minimum:number};
 type MachineRow={machineId:string;code:string;name:string;room:string;modalityCode:string;model?:string|null;serialNumber?:string|null;aeTitle?:string|null;stateCode:string;nextServiceDate?:string|null;version?:number};
 type MaintRow={recordId:string;machineId:string;kind:string;title:string;stateCode:string;dueDate?:string|null;resultValue?:string|null;note?:string|null;reportedBy?:string|null;reportedAt?:string|null;updatedBy?:string|null;updatedAt?:string|null;version?:number;machineName?:string;machineCode?:string;machineRoom?:string;machineStateCode?:string};
-type AuditRow={seq:number;eventType:string;actorId?:string|null;occurredAt?:string|null;requestId?:string|null;commandId?:string|null;accessionNumber?:string|null;patientId?:string|null};
+type AuditRow={seq:number;eventType:string;actorId?:string|null;actorName?:string|null;occurredAt?:string|null;requestId?:string|null;commandId?:string|null;accessionNumber?:string|null;patientId?:string|null};
 type Source="requests"|"screening"|"acquisition"|"verification"|"alerts"|"dose"|"repeats"|"badges"|"stock"|"machines"|"maintenance"|"audit";
 const ROUTE:Record<Source,string>={requests:"worklists/requests",screening:"worklists/screening",acquisition:"worklists/acquisition",verification:"worklists/verification",alerts:"critical-alerts?state=all",
  dose:"worklists/dose-log",repeats:"worklists/repeat-reject",badges:"worklists/staff-badges",stock:"worklists/contrast-stock",machines:"worklists/machines",maintenance:"worklists/maintenance-records",audit:"worklists/audit-trail"};
@@ -520,7 +520,7 @@ function DoseLogPage(){
  const all=rows??[];const n=q.trim().toLowerCase();
  const test=(r:DoseRow)=>tab==="all"||(tab==="XR"&&modOf(r.modalityCode)==="XR")||(tab==="CT"&&modOf(r.modalityCode)==="CT");
  const nameOf=(id:string)=>identities[id]?.name??recordNumber(id);
- const by:SortBy<DoseRow>=[[t.order,r=>r.accessionNumber],[t.patient,r=>nameOf(r.patientId)],[t.exam,r=>r.procedureDisplay],[t.doseLabel,r=>doseText(r,lang)],[BY[lang],r=>staffName(staff,r.performedBy,lang)]];
+ const by:SortBy<DoseRow>=[[t.order,r=>r.accessionNumber],[t.patient,r=>nameOf(r.patientId)],[t.exam,r=>r.procedureDisplay],[t.doseLabel,r=>doseText(r,lang)],[BY[lang],r=>(r.performedName||staffName(staff,r.performedBy,lang))]];
  const shown=sorted(all.filter(r=>test(r)&&(!n||[r.accessionNumber,r.procedureDisplay,nameOf(r.patientId)].join(" ").toLowerCase().includes(n))),by,sort);
  const pages=Math.max(1,Math.ceil(shown.length/PER_PAGE)),at=Math.min(pg,pages);
  // Drawing columns (8-imaging INTEGRATION): Order · Patient · Examination · Dose · By · Action. The date sits under the order and the contrast under the dose.
@@ -536,7 +536,7 @@ function DoseLogPage(){
     :<Table caption={title} cols={cols} rows={shown.slice((at-1)*PER_PAGE,at*PER_PAGE).map(r=>({key:r.acquisitionId??r.requestId,cells:[
       <span key="o"><b>{r.accessionNumber}</b><small className={css.sub}>{when(r.performedAt)}</small></span>,
       <span key="p"><b>{nameOf(r.patientId)}</b><small className={css.sub}>{recordNumber(r.patientId)}</small></span>,r.procedureDisplay,
-      <span key="d">{doseText(r,lang)}<small className={css.sub}>{contrastText(r,lang)}</small></span>,staffName(staff,r.performedBy,lang),
+      <span key="d">{doseText(r,lang)}<small className={css.sub}>{contrastText(r,lang)}</small></span>,(r.performedName||staffName(staff,r.performedBy,lang)),
       <GoButton key="a" row href={recordPath("imagingRequest",r.requestId)??screenPath("M12-S01")} icon={Eye} label={t.open}/>]}))}/>}
    <Pager lang={lang} page={at} pages={pages} total={shown.length} shown={[(at-1)*PER_PAGE+1,Math.min(at*PER_PAGE,shown.length)]} onPage={setPg}/>
   </div>
@@ -556,12 +556,12 @@ function RepeatRejectPage(){
  const all=rows??[];const n=q.trim().toLowerCase();
  const test=(r:RepeatRow)=>tab==="all"||(tab==="XR"&&modOf(r.modalityCode)==="XR")||(tab==="CT"&&modOf(r.modalityCode)==="CT")||(tab==="US"&&modOf(r.modalityCode)==="US");
  const nameOf=(id:string)=>identities[id]?.name??recordNumber(id);
- const by:SortBy<RepeatRow>=[[lang==="fr"?"Entrée":"Entry",r=>r.recordedAt],[t.order,r=>r.accessionNumber],[t.modalityLabel,r=>MODALITY[lang][modOf(r.modalityCode)]],[t.reasonLabel,r=>stateLabel(r.reasonCode,lang)],[BY[lang],r=>staffName(staff,r.recordedBy,lang)]];
+ const by:SortBy<RepeatRow>=[[lang==="fr"?"Entrée":"Entry",r=>r.recordedAt],[t.order,r=>r.accessionNumber],[t.modalityLabel,r=>MODALITY[lang][modOf(r.modalityCode)]],[t.reasonLabel,r=>stateLabel(r.reasonCode,lang)],[BY[lang],r=>(r.recordedName||staffName(staff,r.recordedBy,lang))]];
  const shown=sorted(all.filter(r=>test(r)&&(!n||[r.accessionNumber,r.procedureDisplay,stateLabel(r.reasonCode,lang),nameOf(r.patientId)].join(" ").toLowerCase().includes(n))),by,sort);
  const pages=Math.max(1,Math.ceil(shown.length/PER_PAGE)),at=Math.min(pg,pages);
  // Drawing columns: Entry · Order · Modality · Reason · By · Action. The entry is dated; the rejected count sits under the reason.
  const cols=[lang==="fr"?"Entrée":"Entry",t.order,t.modalityLabel,t.reasonLabel,BY[lang],t.action];
- const printLines=shown.map(r=>({key:r.repeatId,cells:[when(r.recordedAt),r.accessionNumber,MODALITY[lang][modOf(r.modalityCode)],stateLabel(r.reasonCode,lang),String(r.rejectedCount),staffName(staff,r.recordedBy,lang)]}));
+ const printLines=shown.map(r=>({key:r.repeatId,cells:[when(r.recordedAt),r.accessionNumber,MODALITY[lang][modOf(r.modalityCode)],stateLabel(r.reasonCode,lang),String(r.rejectedCount),(r.recordedName||staffName(staff,r.recordedBy,lang))]}));
  const chosen=selReq||acquired?.[0]?.requestId||"";
  return <ImagingShell>
   <Head variant="imaging" icon={PAGE_ICON["repeat-and-reject"]} title={title} sub={sub} actions={<><ImagingPrintDoc lang={lang} label={lang==="fr"?"Imprimer l'analyse":"Print analysis"} title={lang==="fr"?"Analyse des reprises et rejets":"Repeat and reject analysis"} head={[t.date,t.order,t.modalityLabel,t.reasonLabel,t.countLabel,BY[lang]]} lines={printLines}/>
@@ -577,13 +577,13 @@ function RepeatRejectPage(){
     :shown.length===0?<><Table caption={title} cols={cols} rows={[]}/><Empty>{n||tab!=="all"?t.noMatch:t.nothingWaiting}</Empty></>
     :<Table caption={title} cols={cols} rows={shown.slice((at-1)*PER_PAGE,at*PER_PAGE).map(r=>({key:r.repeatId,cells:[
       when(r.recordedAt),<span key="o"><b>{r.accessionNumber}</b><small className={css.sub}>{nameOf(r.patientId)}</small></span>,MODALITY[lang][modOf(r.modalityCode)],
-      <span key="r">{stateLabel(r.reasonCode,lang)}<small className={css.sub}>{t.countLabel}: {r.rejectedCount}</small></span>,staffName(staff,r.recordedBy,lang),
+      <span key="r">{stateLabel(r.reasonCode,lang)}<small className={css.sub}>{t.countLabel}: {r.rejectedCount}</small></span>,(r.recordedName||staffName(staff,r.recordedBy,lang)),
       <GoButton key="a" row href={recordPath("imagingRequest",r.requestId)??screenPath("M12-S01")} icon={Eye} label={t.open}/>]}))}/>}
    <Pager lang={lang} page={at} pages={pages} total={shown.length} shown={[(at-1)*PER_PAGE+1,Math.min(at*PER_PAGE,shown.length)]} onPage={setPg}/>
   </div>
   {all.length>0&&<div className={css.grid}>
    <Card id="repeat-reason" icon={ChartColumn} title={t.byReason}><Bars label={t.byReason} data={count(all,r=>stateLabel(r.reasonCode,lang))}/></Card>
-   <Card id="repeat-by" icon={ChartColumn} title={t.byRadiographer}><Bars label={t.byRadiographer} data={count(all,r=>staffName(staff,r.recordedBy,lang))}/></Card>
+   <Card id="repeat-by" icon={ChartColumn} title={t.byRadiographer}><Bars label={t.byRadiographer} data={count(all,r=>(r.recordedName||staffName(staff,r.recordedBy,lang)))}/></Card>
   </div>}
  </ImagingShell>;
 }
@@ -694,8 +694,8 @@ function BadgesPage(){
  const mayEnter=useMayRead("imagingApprove");
  if(gate!=="open")return <GateHead page="staff-dose-badges" lang={lang} t={t} gate={gate} onRetry={()=>void load()}/>;
  const all=rows??[];const n=q.trim().toLowerCase();
- const by:SortBy<BadgeRow>=[[lang==="fr"?"Dosimètre":"Badge",b=>b.badgeCode],[t.wearer,b=>staffName(staff,b.wearerId,lang)],[t.periodLabel,b=>b.periodLabel],[t.monthMsv,b=>b.monthMsv],[t.yearMsv,b=>b.yearMsv],[t.stateLabel,b=>b.stateCode]];
- const shown=sorted(all.filter(b=>(tab==="all"||b.stateCode===tab)&&(!n||[b.badgeCode,b.periodLabel,staffName(staff,b.wearerId,lang)].join(" ").toLowerCase().includes(n))),by,sort);
+ const by:SortBy<BadgeRow>=[[lang==="fr"?"Dosimètre":"Badge",b=>b.badgeCode],[t.wearer,b=>(b.wearerName||staffName(staff,b.wearerId,lang))],[t.periodLabel,b=>b.periodLabel],[t.monthMsv,b=>b.monthMsv],[t.yearMsv,b=>b.yearMsv],[t.stateLabel,b=>b.stateCode]];
+ const shown=sorted(all.filter(b=>(tab==="all"||b.stateCode===tab)&&(!n||[b.badgeCode,b.periodLabel,(b.wearerName||staffName(staff,b.wearerId,lang))].join(" ").toLowerCase().includes(n))),by,sort);
  const pages=Math.max(1,Math.ceil(shown.length/PER_PAGE)),at=Math.min(pg,pages);
  const cols=[lang==="fr"?"Dosimètre":"Badge",t.wearer,t.periodLabel,t.monthMsv,t.yearMsv,t.stateLabel,t.action];
  const send=async(b:BadgeRow)=>{if(busyId)return;setBusyId(b.badgeId);setNotice("");
@@ -703,7 +703,7 @@ function BadgesPage(){
   setNotice(r.ok?t.saved:t.refused+refusalText(r.error,lang));if(r.ok)void load();};
  return <ImagingShell>
   <Head variant="imaging" icon={PAGE_ICON["staff-dose-badges"]} title={title} sub={sub} actions={<>{mayEnter&&<FormButton primary lang={lang} label={["Enter readings","Saisir les lectures"]} icon={Plus}><BadgeForm lang={lang} t={t} onDone={()=>void load()}/></FormButton>}
-   <ImagingPrintDoc lang={lang} label={lang==="fr"?"Imprimer le relevé":"Print statement"} title={lang==="fr"?"Relevé des dosimètres":"Badge statement"} head={[t.badgeCode,t.wearer,t.periodLabel,t.monthMsv,t.yearMsv,t.stateLabel]} lines={all.map(b=>({key:b.badgeId,cells:[b.badgeCode,staffName(staff,b.wearerId,lang),b.periodLabel,String(b.monthMsv??"—"),String(b.yearMsv??"—"),b.stateCode==="WORN"?t.worn:t.sentForReading]}))}/></>}/>
+   <ImagingPrintDoc lang={lang} label={lang==="fr"?"Imprimer le relevé":"Print statement"} title={lang==="fr"?"Relevé des dosimètres":"Badge statement"} head={[t.badgeCode,t.wearer,t.periodLabel,t.monthMsv,t.yearMsv,t.stateLabel]} lines={all.map(b=>({key:b.badgeId,cells:[b.badgeCode,(b.wearerName||staffName(staff,b.wearerId,lang)),b.periodLabel,String(b.monthMsv??"—"),String(b.yearMsv??"—"),b.stateCode==="WORN"?t.worn:t.sentForReading]}))}/></>}/>
   <Line>{t.badgeNote}</Line>
   {notice&&<p role="status" className={css.line}>{notice}</p>}
   <Tabs label={t.stateLabel} active={tab} onChange={k=>{setTab(k);setPg(1);}} items={[{key:"all",label:t.all,count:rows?all.length:undefined},{key:"WORN",label:t.worn,count:rows?all.filter(b=>b.stateCode==="WORN").length:undefined},{key:"SENT_FOR_READING",label:t.sentForReading,count:rows?all.filter(b=>b.stateCode==="SENT_FOR_READING").length:undefined}]}/>
@@ -712,13 +712,13 @@ function BadgesPage(){
    {rows===null?unreadLine(lang,t,()=>void load(),reading)
     :shown.length===0?<><Table caption={title} cols={cols} rows={[]}/><Empty>{n||tab!=="all"?t.noMatch:t.nothingWaiting}</Empty></>
     :<Table caption={title} cols={cols} numeric={[3,4]} rows={shown.slice((at-1)*PER_PAGE,at*PER_PAGE).map(b=>({key:b.badgeId,cells:[
-      <span key="b"><b>{b.badgeCode}</b><small className={css.sub}>{b.periodLabel}</small></span>,staffName(staff,b.wearerId,lang),b.periodLabel,
+      <span key="b"><b>{b.badgeCode}</b><small className={css.sub}>{b.periodLabel}</small></span>,(b.wearerName||staffName(staff,b.wearerId,lang)),b.periodLabel,
       b.monthMsv??"—",b.yearMsv??"—",
       <Pill key="s" tone={b.stateCode==="WORN"?"ok":"warn"}>{b.stateCode==="WORN"?t.worn:t.sentForReading}</Pill>,
       b.stateCode==="WORN"&&mayEnter?pickButton(t.sendForReading,Send,()=>void send(b),"s"):"—"]}))}/>}
    <Pager lang={lang} page={at} pages={pages} total={shown.length} shown={[(at-1)*PER_PAGE+1,Math.min(at*PER_PAGE,shown.length)]} onPage={setPg}/>
   </div>
-  {all.length>0&&<Card id="badge-year" icon={ChartColumn} title={t.yearMsv}><Bars label={t.yearMsv} data={[...new Map(all.map(b=>[b.wearerId,[staffName(staff,b.wearerId,lang),Number(b.yearMsv)||0] as [string,number]])).values()]}/></Card>}
+  {all.length>0&&<Card id="badge-year" icon={ChartColumn} title={t.yearMsv}><Bars label={t.yearMsv} data={[...new Map(all.map(b=>[b.wearerId,[(b.wearerName||staffName(staff,b.wearerId,lang)),Number(b.yearMsv)||0] as [string,number]])).values()]}/></Card>}
  </ImagingShell>;
 }
 function ContrastPage(){
@@ -874,7 +874,7 @@ function PaymentPage(){
 }
 
 // ---------------- approvals, audit trail, settings ----------------
-type ConfigRowT={configId:string;configKind:string;configKey:string;version:number;status:string;draftedBy?:string|null;draftedByMe?:boolean;approvedBy?:string|null};
+type ConfigRowT={configId:string;configKind:string;configKey:string;version:number;status:string;draftedBy?:string|null;draftedName?:string|null;draftedByMe?:boolean;approvedBy?:string|null};
 /** Imaging settings of every kind that wait for a decision. A kind that could not be read is counted and said. */
 function ApprovalsPage(){
  const {lang,t}=useWords();const [title,sub]=TITLES[lang].approvals;
@@ -910,7 +910,7 @@ function ApprovalsPage(){
     :<Table caption={title} cols={cols} numeric={[2]} rows={shown.slice((at-1)*PER_PAGE,at*PER_PAGE).map(x=>({key:x.configId,cells:[
       <span key="k">{/* The key of a bookings room is a long record number: the kind under it says what it is. */}{!uuid.test(x.configKey)&&<b>{x.configKey}</b>}<small className={css.sub}>{configKindWord(x.configKind,lang)}</small></span>,configKindWord(x.configKind,lang),x.version,
       <Pill key="s" tone={x.status==="ACTIVE"?"ok":x.status==="DRAFT"?"warn":"rou"}>{stateLabel(x.status,lang)}</Pill>,
-      staffName(staff,x.draftedBy,lang),
+      (x.draftedName||staffName(staff,x.draftedBy,lang)),
       <span key="a" className={css.actions}>
        {x.status==="DRAFT"&&!x.draftedByMe&&pickButton(t.approveBtn,CheckCheck,()=>void act(x,"approve"),"ap")}
        {x.status!=="RETIRED"&&pickButton(t.retireBtn,Archive,()=>void act(x,"retire"),"re")}
@@ -928,7 +928,7 @@ function AuditPage(){
  const [tab,setTab]=useState("all"),[q,setQ]=useState(""),[pg,setPg]=useState(1);
  if(gate!=="open")return <GateHead page="audit-trail" lang={lang} t={t} gate={gate} onRetry={()=>void load()}/>;
  const all=rows??[];const n=q.trim().toLowerCase();
- const shown=all.filter(a=>(tab==="all"||(tab==="orders"&&!!a.requestId)||(tab==="other"&&!a.requestId))&&(!n||[a.eventType,a.accessionNumber??"",staffName(staff,a.actorId,lang)].join(" ").toLowerCase().includes(n)));
+ const shown=all.filter(a=>(tab==="all"||(tab==="orders"&&!!a.requestId)||(tab==="other"&&!a.requestId))&&(!n||[a.eventType,a.accessionNumber??"",(a.actorName||staffName(staff,a.actorId,lang))].join(" ").toLowerCase().includes(n)));
  const pages=Math.max(1,Math.ceil(shown.length/PER_PAGE)),at=Math.min(pg,pages);
  const cols=[t.date,t.who,t.action,t.order,t.action];
  return <ImagingShell>
@@ -939,7 +939,7 @@ function AuditPage(){
    {rows===null?unreadLine(lang,t,()=>void load(),reading)
     :shown.length===0?<><Table caption={title} cols={cols} rows={[]}/><Empty>{n||tab!=="all"?t.noMatch:t.nothingWaiting}</Empty></>
     :<Table caption={title} cols={cols} rows={shown.slice((at-1)*PER_PAGE,at*PER_PAGE).map(a=>({key:String(a.seq)+a.eventType,cells:[
-      when(a.occurredAt),staffName(staff,a.actorId,lang),stateLabel(a.eventType,lang),a.accessionNumber??"—",
+      when(a.occurredAt),(a.actorName||staffName(staff,a.actorId,lang)),stateLabel(a.eventType,lang),a.accessionNumber??"—",
       a.requestId?<GoButton key="o" row href={recordPath("imagingRequest",a.requestId)??screenPath("M12-S01")} icon={Eye} label={t.open}/>:"—"]}))}/>}
    <Pager lang={lang} page={at} pages={pages} total={shown.length} shown={[(at-1)*PER_PAGE+1,Math.min(at*PER_PAGE,shown.length)]} onPage={setPg}/>
   </div>
@@ -1060,8 +1060,8 @@ function Registers(){
       line:[when(o.releasedAt),o.acc,nameOf(o.patientId),o.exam,stateLabel(o.releasedToCode,lang),o.releaseCollectorName||"—"],search:[o.acc,nameOf(o.patientId)].join(" ").toLowerCase()}))};}
    case 5:{const rs=(lists.repeats??[]).filter(r=>!n||[r.accessionNumber,stateLabel(r.reasonCode,lang)].join(" ").toLowerCase().includes(n));
     return {head:[t.date,t.order,t.modalityLabel,t.reasonLabel,t.countLabel,BY[lang],t.action],printHead:[t.date,t.order,t.modalityLabel,t.reasonLabel,t.countLabel,BY[lang]],
-     rows:rs.map(r=>({key:r.repeatId,cells:[when(r.recordedAt),r.accessionNumber,MODALITY[lang][modOf(r.modalityCode)],stateLabel(r.reasonCode,lang),r.rejectedCount,staffName(staff,r.recordedBy,lang),<GoButton key="o" row href={recordPath("imagingRequest",r.requestId)??screenPath("M12-S01")} icon={Eye} label={t.open}/>],
-      line:[when(r.recordedAt),r.accessionNumber,MODALITY[lang][modOf(r.modalityCode)],stateLabel(r.reasonCode,lang),String(r.rejectedCount),staffName(staff,r.recordedBy,lang)],search:r.accessionNumber}))};}
+     rows:rs.map(r=>({key:r.repeatId,cells:[when(r.recordedAt),r.accessionNumber,MODALITY[lang][modOf(r.modalityCode)],stateLabel(r.reasonCode,lang),r.rejectedCount,(r.recordedName||staffName(staff,r.recordedBy,lang)),<GoButton key="o" row href={recordPath("imagingRequest",r.requestId)??screenPath("M12-S01")} icon={Eye} label={t.open}/>],
+      line:[when(r.recordedAt),r.accessionNumber,MODALITY[lang][modOf(r.modalityCode)],stateLabel(r.reasonCode,lang),String(r.rejectedCount),(r.recordedName||staffName(staff,r.recordedBy,lang))],search:r.accessionNumber}))};}
    case 6:{const als=(lists.alerts??[]).filter(a=>!n||[a.accessionNumber,a.procedureDisplay].join(" ").toLowerCase().includes(n));
     return {head:[t.date,t.order,t.patient,t.exam,t.communication,t.attemptWord,t.dueBy],printHead:[t.date,t.order,t.patient,t.exam,t.communication,t.attemptWord,t.dueBy],
      rows:als.map(a=>({key:a.alertId,cells:[when(a.raisedAt),a.accessionNumber,nameOf(a.patientId),a.procedureDisplay,CRIT[lang][critOf(a)],a.attempts.length,when(a.dueAt)],
@@ -1076,8 +1076,8 @@ function Registers(){
      rows:ds.map((l,i)=>({key:l.key,cells:l.cells,line:l.cells,search:l.cells.join(" ").toLowerCase()}))};}
    case 9:{const bs=lists.badges??[];
     return {head:[t.wearer,t.badgeCode,t.periodLabel,t.monthMsv,t.yearMsv,t.stateLabel],printHead:[t.wearer,t.badgeCode,t.periodLabel,t.monthMsv,t.yearMsv,t.stateLabel],
-     rows:bs.map(b=>({key:b.badgeId,cells:[staffName(staff,b.wearerId,lang),b.badgeCode,b.periodLabel,b.monthMsv??"—",b.yearMsv??"—",b.stateCode==="WORN"?t.worn:t.sentForReading],
-      line:[staffName(staff,b.wearerId,lang),b.badgeCode,b.periodLabel,b.monthMsv??"—",b.yearMsv??"—",b.stateCode==="WORN"?t.worn:t.sentForReading],search:[b.badgeCode,b.periodLabel].join(" ").toLowerCase()}))};}
+     rows:bs.map(b=>({key:b.badgeId,cells:[(b.wearerName||staffName(staff,b.wearerId,lang)),b.badgeCode,b.periodLabel,b.monthMsv??"—",b.yearMsv??"—",b.stateCode==="WORN"?t.worn:t.sentForReading],
+      line:[(b.wearerName||staffName(staff,b.wearerId,lang)),b.badgeCode,b.periodLabel,b.monthMsv??"—",b.yearMsv??"—",b.stateCode==="WORN"?t.worn:t.sentForReading],search:[b.badgeCode,b.periodLabel].join(" ").toLowerCase()}))};}
    case 10:
    case 11:{const ss=(lists.stock??[]).filter(s=>(book===11||s.kind==="CONTRAST")&&(!n||[s.name,s.lot].join(" ").toLowerCase().includes(n)));
     const low=(s:StockRow)=>s.onHand<=s.minimum;
@@ -1158,7 +1158,7 @@ function Reports(){
   {name:t.docNamesFull[3],head:[t.date,t.orders,t.reportTiles[1],t.verified,t.rejectsWord,t.criticalShort],lines:monthly.map(([d,r],i)=>({key:d+i,cells:[d,String(r.n),String(r.scans),String(r.ver),String(r.rej),String(r.crit)]}))},
   {name:t.docNamesFull[4],head:[t.order,t.patient,t.exam,t.scanWord,t.reportWord,t.totalWord],note:turnaroundUnread(lists.audit,lang)??(lang==="fr"?"Délais calculés depuis les événements d'audit lus (200 derniers).":"Turnaround computed from the audit events read (latest 200)."),
    lines:ta.map(r=>({key:r.o.id,cells:[r.o.acc,nameOf(r.o.patientId),r.o.exam,fmtHours(r.scan),fmtHours(r.report),fmtHours(r.total)]}))},
-  {name:t.docNamesFull[5],head:[t.date,t.order,t.modalityLabel,t.reasonLabel,t.countLabel,BY[lang]],lines:(lists.repeats??[]).map(r=>({key:r.repeatId,cells:[when(r.recordedAt),r.accessionNumber,MODALITY[lang][modOf(r.modalityCode)],stateLabel(r.reasonCode,lang),String(r.rejectedCount),staffName(staff,r.recordedBy,lang)]}))},
+  {name:t.docNamesFull[5],head:[t.date,t.order,t.modalityLabel,t.reasonLabel,t.countLabel,BY[lang]],lines:(lists.repeats??[]).map(r=>({key:r.repeatId,cells:[when(r.recordedAt),r.accessionNumber,MODALITY[lang][modOf(r.modalityCode)],stateLabel(r.reasonCode,lang),String(r.rejectedCount),(r.recordedName||staffName(staff,r.recordedBy,lang))]}))},
   {name:t.docNamesFull[6],head:[t.date,t.order,t.patient,t.exam,t.doseLabel,t.contrastAgentWord],lines:doseLines(lists.dose??[],nameOf,lang,t)},
   {name:t.docNamesFull[7],head:[t.examCode,t.exam,t.cashPrice,t.insurancePrice],note:t.onePriceNote,lines:tariffs&&tariffs.lines?tariffLines(tariffs,lang,t):[]},
   {name:t.docNamesFull[8],head:[t.date,t.order,t.patient,t.exam,t.priceLabel,t.payment],lines:payRows?paymentLines(payRows,lang,t,nameOf):[]},
@@ -1185,7 +1185,7 @@ function Reports(){
     <Card id="rep-qc" icon={Wrench} title={lang==="fr"?"Contrôles qualité":"Quality checks"}>{lists.maintenance?(()=>{const qc=lists.maintenance.filter(r=>r.kind==="QC_CHECK");
      return qc.length?<Bars label={lang==="fr"?"Contrôles qualité":"Quality checks"} data={count(qc,r=>stateLabel(r.stateCode,lang))}/>:<Line>{lang==="fr"?"Aucune ligne.":"No rows."}</Line>;})()
      :<Line>{lang==="fr"?"Non lu.":"Not read."}</Line>}</Card>
-    <Card id="rep-q-by" icon={ChartColumn} title={t.byRadiographer}>{lists.repeats?<Bars label={t.byRadiographer} data={count(lists.repeats,r=>staffName(staff,r.recordedBy,lang))}/>:<Line>{lists.repeats===undefined?t.loading:t.retryList}</Line>}</Card>
+    <Card id="rep-q-by" icon={ChartColumn} title={t.byRadiographer}>{lists.repeats?<Bars label={t.byRadiographer} data={count(lists.repeats,r=>(r.recordedName||staffName(staff,r.recordedBy,lang)))}/>:<Line>{lists.repeats===undefined?t.loading:t.retryList}</Line>}</Card>
    </div>
    :tab===t.reportTabs[3]?<div className={css.grid}>
     <ChartExtras part="safety" lang={lang} orders={orders} screening={lists.screening??null} dose={lists.dose??null}/>

@@ -27,9 +27,12 @@ public class OrderService {
   }
  }
  public record Allergies(UUID sourceEventId,long sourceVersion,List<String> allergenCodes,Instant verifiedAt,
-                         @JsonInclude(JsonInclude.Include.NON_NULL) String state){
+                         @JsonInclude(JsonInclude.Include.NON_NULL) String state,@JsonInclude(JsonInclude.Include.NON_NULL) List<String> allergyWords){
+  public Allergies(UUID sourceEventId,long sourceVersion,List<String> allergenCodes,Instant verifiedAt,String state){
+   this(sourceEventId,sourceVersion,allergenCodes,verifiedAt,state,null);
+  }
   public Allergies(UUID sourceEventId,long sourceVersion,List<String> allergenCodes,Instant verifiedAt){
-   this(sourceEventId,sourceVersion,allergenCodes,verifiedAt,null);
+   this(sourceEventId,sourceVersion,allergenCodes,verifiedAt,null,null);
   }
  }
  public record FastingFeed(UUID sourceEventId,UUID patientRef,long sourceVersion,String status,String reasonCode,
@@ -104,10 +107,14 @@ public class OrderService {
    if(!Set.of("LISTED","NO_KNOWN","UNKNOWN","WITHDRAWN").contains(state)
       || ("LISTED".equals(state) == codes.isEmpty()))throw new Violation("invalid_allergy_feed");
    boolean withdrawn="UNKNOWN".equals(state)||"WITHDRAWN".equals(state);
+   // The words of a list without verified codes: shown to the people who write and approve the diet, never compared by the service.
+   List<String> said=r.allergyWords();
+   if(said!=null&&(!"WITHDRAWN".equals(state)||said.isEmpty()||said.size()>64||said.stream().anyMatch(w->w==null||w.isBlank()||w.length()>200)))
+    throw new Violation("invalid_allergy_feed");
    // Serialize initial inserts as well as later updates for this patient in the current RLS scope.
    if(db.rows("SELECT 1 FROM medicuria_nutrition.patient_context WHERE patient_ref=? FOR UPDATE",patient).isEmpty())throw new Violation("patient_unknown");
    var current=db.rows("SELECT * FROM medicuria_nutrition.allergy_snapshots WHERE patient_ref=? FOR UPDATE",patient);
-   String fingerprint=Db.sha(db.encode(List.of(patient,r.sourceVersion(),state,codes,r.verifiedAt())));
+   String fingerprint=Db.sha(db.encode(said==null?List.of(patient,r.sourceVersion(),state,codes,r.verifiedAt()):List.of(patient,r.sourceVersion(),state,codes,r.verifiedAt(),said)));
    if(db.jdbc.update("INSERT INTO medicuria_nutrition.consumed_events(cell_id,facility_id,source_event_id,kind,allergy_fingerprint) "+
      "VALUES (?,?,?,'ALLERGY',?) ON CONFLICT DO NOTHING",a.cell(),a.facility(),r.sourceEventId(),fingerprint)==0){
     var event=db.one("SELECT kind,allergy_fingerprint FROM medicuria_nutrition.consumed_events WHERE source_event_id=?",r.sourceEventId());
@@ -125,12 +132,13 @@ public class OrderService {
    if(!current.isEmpty() && ((Number)current.getFirst().get("sourceVersion")).longValue()>=r.sourceVersion())
     throw new Violation("stale_source_version");
    db.jdbc.update("INSERT INTO medicuria_nutrition.allergy_snapshots(cell_id,facility_id,patient_ref,allergen_codes,no_known_allergies,"+
-    "source_version,verified_at,source_event_id,withdrawal_state) VALUES (?,?,?,?,?,?,?,?,?) "+
+    "source_version,verified_at,source_event_id,withdrawal_state,allergy_words,allergy_words_version) VALUES (?,?,?,?,?,?,?,?,?,?,?) "+
     "ON CONFLICT(cell_id,facility_id,patient_ref) DO UPDATE SET allergen_codes=EXCLUDED.allergen_codes, "+
     "no_known_allergies=EXCLUDED.no_known_allergies, source_version=EXCLUDED.source_version, verified_at=EXCLUDED.verified_at, "+
-    "source_event_id=EXCLUDED.source_event_id, withdrawal_state=EXCLUDED.withdrawal_state,ward_news_at=NULL,updated_at=clock_timestamp()",
+    "source_event_id=EXCLUDED.source_event_id, withdrawal_state=EXCLUDED.withdrawal_state,allergy_words=EXCLUDED.allergy_words,"+
+    "allergy_words_version=EXCLUDED.allergy_words_version,ward_news_at=NULL,updated_at=clock_timestamp()",
     a.cell(),a.facility(),patient,codes.toArray(new String[0]),"NO_KNOWN".equals(state),r.sourceVersion(),Timestamp(r.verifiedAt()),
-    r.sourceEventId(),withdrawn?state:null);
+    r.sourceEventId(),withdrawn?state:null,said==null?null:said.toArray(new String[0]),said==null?null:r.sourceVersion());
    db.audit(a,cmd,"ALLERGY_SNAPSHOT",patient,"FEED_APPLIED",null,state,r.sourceVersion(),
     m("sourceEventId",r.sourceEventId().toString(),"allergenCount",codes.size()));
    reviewOpenMeals(a,cmd,patient,withdrawn?"ALLERGY_UNKNOWN":null);
@@ -152,7 +160,7 @@ public class OrderService {
    var bed=db.rows("SELECT admitted FROM medicuria_nutrition.patient_context WHERE patient_ref=? FOR UPDATE",patient);
    if(bed.isEmpty())throw new Violation("patient_unknown");
    if(!Boolean.TRUE.equals(bed.getFirst().get("admitted")))throw new Violation("patient_not_admitted");
-   var now=db.rows("SELECT * FROM medicuria_nutrition.allergy_snapshots WHERE patient_ref=? AND withdrawal_state IS NULL FOR UPDATE",patient);
+   var now=db.rows("SELECT * FROM medicuria_nutrition.allergy_snapshots WHERE patient_ref=? AND "+Safety.READABLE+" FOR UPDATE",patient);
    if(now.isEmpty()||((Number)now.getFirst().get("sourceVersion")).longValue()!=r.sourceVersion())throw new Violation("stale_source_version");
    if(!Set.copyOf(Domain.codes(r.allergenCodes(),64,"allergen_codes")).equals(Set.copyOf((List<?>)now.getFirst().get("allergenCodes"))))throw new Violation("source_event_conflict");
    db.jdbc.update("UPDATE medicuria_nutrition.allergy_snapshots SET ward_news_at=GREATEST(ward_news_at,?),updated_at=clock_timestamp() WHERE patient_ref=?",Timestamp(r.readAt()),patient);
@@ -262,7 +270,10 @@ public class OrderService {
  public record OrderRequest(UUID patientRef,UUID clinicalOrderRef,String diet,String texture,List<String> restrictions,
    List<String> excludedAllergens,List<String> mealTiming,String specialInstructions,Instant effectiveFrom,Instant effectiveTo){}
  public record AmendRequest(long expectedVersion,String reason,OrderRequest content){}
- public record TransitionRequest(long expectedVersion,String reason){}
+ /** confirmedAllergyVersion: the version of the allergies in words that the person read and confirms (approval only). */
+ public record TransitionRequest(long expectedVersion,String reason,@JsonInclude(JsonInclude.Include.NON_NULL) Long confirmedAllergyVersion){
+  public TransitionRequest(long expectedVersion,String reason){this(expectedVersion,reason,null);}
+ }
 
  /** Reads and checks the diet, texture, restrictions, allergens and meals of an order. */
  private OrderContent content(OrderRequest r){
@@ -317,7 +328,8 @@ public class OrderService {
  }
 
  /**
-  * Puts a diet order in force. The allergies must be known, recent enough and all excluded by the order. The order it replaces is closed and its open
+  * Puts a diet order in force. The allergies must be known, recent enough and all excluded by the order. Allergies known only in words cannot be compared
+  * by the service: the person who approves reads them and confirms that version, and the words are kept on the order. The order it replaces is closed and its open
   * meals are stopped, in the same transaction.
   */
  public Reply approve(Actor a,UUID cmd,UUID id,TransitionRequest r){
@@ -329,14 +341,19 @@ public class OrderService {
    boolean ownAllowed=FacilitySettings.number(FacilitySettings.current(db),"diet_order_people")<2;
    if(!ownAllowed&&a.id().equals(cur.get("prescriberId")))throw new Violation("approver_must_be_independent");
    UUID patient=(UUID)cur.get("patientRef");
-   List<Map<String,Object>> al=db.rows("SELECT * FROM medicuria_nutrition.allergy_snapshots WHERE patient_ref=? AND withdrawal_state IS NULL FOR SHARE",patient);
-   if(al.isEmpty())throw new Violation("allergy_reconciliation_required",List.of("ALLERGY_UNKNOWN"));
+   List<Map<String,Object>> al=db.rows("SELECT * FROM medicuria_nutrition.allergy_snapshots WHERE patient_ref=? AND "+Safety.READABLE+" FOR SHARE",patient);
+   List<String> words=al.isEmpty()?null:Safety.words(al.getFirst());
+   // Words count only where the hospital lets a person confirm them (allergies_in_words_accepted).
+   if(al.isEmpty()||(words!=null&&!Safety.acceptsWords(db)))throw new Violation("allergy_reconciliation_required",List.of("ALLERGY_UNKNOWN"));
    if(Safety.allergiesAsOf(db,al.getFirst()).plus(java.time.Duration.ofHours(FacilitySettings.governed(db,"allergy_max_age_hours"))).isBefore(db.clock.instant()))
     throw new Violation("allergy_reconciliation_required",List.of("ALLERGY_OUTDATED"));
    @SuppressWarnings("unchecked") List<String> allergens=(List<String>)al.getFirst().get("allergenCodes");
    @SuppressWarnings("unchecked") List<String> excluded=(List<String>)cur.get("excludedAllergens");
    if(!excluded.containsAll(allergens))throw new Violation("allergen_not_excluded",
     allergens.stream().filter(x->!excluded.contains(x)).toList());
+   // Refused with the words themselves, so that the screen can show what has to be confirmed. Another version than the one read counts as not confirmed.
+   if(words!=null&&!al.getFirst().get("sourceVersion").toString().equals(String.valueOf(r.confirmedAllergyVersion())))
+    throw new Violation("allergy_words_confirmation_required",words);
    Instant effTo=cur.get("effectiveTo")==null?null:Instant.parse((String)cur.get("effectiveTo"));
    if(effTo!=null&&!effTo.isAfter(db.clock.instant()))throw new Violation("invalid_effective_window");
    UUID sup=(UUID)cur.get("supersedesId");
@@ -353,10 +370,10 @@ public class OrderService {
     throw new Violation("amended_order_no_longer_current");
    }
    db.jdbc.update("UPDATE medicuria_nutrition.dietary_orders SET status='APPROVED',approver_id=?,own_approval_allowed=?,approved_at=clock_timestamp(),"+
-    "reconciled_allergy_version=?,reconciled_at=clock_timestamp(),version=version+1,updated_at=clock_timestamp() WHERE id=?",
-    a.id(),ownAllowed,((Number)al.getFirst().get("sourceVersion")).longValue(),id);
+    "reconciled_allergy_version=?,allergy_words_confirmed=?,reconciled_at=clock_timestamp(),version=version+1,updated_at=clock_timestamp() WHERE id=?",
+    a.id(),ownAllowed,((Number)al.getFirst().get("sourceVersion")).longValue(),words==null?null:words.toArray(new String[0]),id);
    long v=r.expectedVersion()+1;
-   db.audit(a,cmd,"ORDER",id,"APPROVE","PRESCRIBED","APPROVED",v,m("allergyVersion",al.getFirst().get("sourceVersion")));
+   db.audit(a,cmd,"ORDER",id,"APPROVE","PRESCRIBED","APPROVED",v,m("allergyVersion",al.getFirst().get("sourceVersion"),"confirmedInWords",words!=null));
    return new Reply(200,order(id));
   });
  }

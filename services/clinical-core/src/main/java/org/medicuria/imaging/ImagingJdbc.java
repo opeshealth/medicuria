@@ -358,7 +358,11 @@ public final class ImagingJdbc {
   need(a,"imaging:read");
   if(!CONFIG_KINDS.contains(kind))throw new ImagingRefusal("invalid_configuration");
   // draftedByMe: the drafter cannot approve their own draft (enforced on approval); the flag lets the screen not offer it.
-  return tx((c,ref)->mine(rows(c,"SELECT config_id,config_kind,config_key,version,status,content,drafted_by,drafted_at,approved_by,approved_at,retired_at FROM imaging_config_items WHERE config_kind=? ORDER BY config_key,version",kind),"draftedBy","draftedByMe",a));
+  return tx((c,ref)->{
+   var items=mine(rows(c,"SELECT config_id,config_kind,config_key,version,status,content,drafted_by,drafted_at,approved_by,approved_at,retired_at FROM imaging_config_items WHERE config_kind=? ORDER BY config_key,version",kind),"draftedBy","draftedByMe",a);
+   putNames(c,items,"draftedBy");
+   return items;
+  });
  }
 
  // ---- S02 request and screening ---------------------------------------------------------------------------------------------------------------------------
@@ -1035,6 +1039,8 @@ public final class ImagingJdbc {
  private List<Map<String,Object>> alertRows(Connection c,List<Map<String,Object>> alerts,TrustedAccessContext a)throws SQLException{
   if(alerts.isEmpty())return alerts;
   boolean onlyDoctor=settingsCurrent(c).rules().onlyOrderingDoctorAcknowledges();
+  // The person to call, by name: whoever makes the call may not read the staff register.
+  putNames(c,alerts,"recipientId");
   Object[] ids=alerts.stream().map(r->uid(r.get("alertId"))).toArray();
   var attempts=rows(c,"SELECT attempt_id,alert_id,method_code,outcome_code,attempted_by,attempted_at,reached_staff_id FROM imaging_critical_attempts WHERE alert_id=ANY(?) ORDER BY attempted_at,attempt_id",c.createArrayOf("uuid",ids));
   Map<String,List<Map<String,Object>>> byAlert=new LinkedHashMap<>();
@@ -1584,7 +1590,17 @@ public final class ImagingJdbc {
   });
   if(Set.of("requests","schedule","acquisition").contains(name))putPayment(a,out);
   if(Set.of("requests","screening","schedule","acquisition").contains(name))putRequesterNames(out);
+  // Who did it, by name, for the same reason: a list of the department never asks for the whole staff register.
+  String by=switch(name){case "dose-log"->"performedBy";case "repeat-reject"->"recordedBy";case "staff-badges"->"wearerId";case "audit-trail"->"actorId";default->null;};
+  if(by!=null&&!out.isEmpty())tx((c,ref)->{putNames(c,out,by);return null;});
   return out;
+ }
+ /** Beside each id of a person its registered name: performedBy gives performedName, wearerId gives wearerName. Null for a person who is not in the staff register. */
+ private static void putNames(Connection c,List<Map<String,Object>> list,String idKey)throws SQLException{
+  Set<UUID> people=new HashSet<>();for(var r:list)if(r.get(idKey)!=null)people.add(uid(r.get(idKey)));
+  Map<UUID,String> names=PractitionerReads.names(c,people);
+  String nameKey=idKey.replaceFirst("(By|Id)$","")+"Name";
+  for(var r:list)r.put(nameKey,r.get(idKey)==null?null:names.get(uid(r.get(idKey))));
  }
  /** The name of the doctor who asked, beside the id: the imaging room does not hold the right to read the whole staff register. Null for a person who is not in it. */
  private void putRequesterNames(List<Map<String,Object>> list){

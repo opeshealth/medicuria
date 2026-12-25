@@ -5,7 +5,7 @@ export const W={
  en:{
   search:"Search this list",searchLabel:"Search",sort:"Sort",asListed:"As listed",byName:"By name",all:"All",export:"Export",printList:"Print list",open:"Open",state:"State",
   nothingHere:"Nothing here.",details:"Details",attachments:"Attachments",history:"History (added to, never edited)",recorded:"Recorded at each step",
-  correct:"Correct details",print:"Print",attach:"Attach",noFile:"No file.",file:"File",by:"By",reasonOrNote:"Reason or note",checked:"I have checked this",save:"Save",close:"Close",
+  correct:"Correct details",print:"Print",file:"File",by:"By",reasonOrNote:"Reason or note",checked:"I have checked this",save:"Save",close:"Close",
   moreDetails:"More details",notWaiting:"This item is not in this list, or it was just finished. Choose it below.",
   fillIn:"Fill in: ",tick:"Tick the confirmation.",zeroOrMore:"Zero or more.",correctionReason:"Reason for the correction",nothingChanged:"Nothing was changed.",
   welcome:"Welcome back,",next:"Next item",waitingForMe:"Waiting for me",work:"Work waiting",what:"What",where:"Where",byArea:"Waiting by area",latest:"Latest activity",
@@ -19,7 +19,6 @@ export const W={
   loading:"Loading…",unread:"This could not be read, so it is not shown as empty.",denied:"Your job cannot open this page.",off:"This area is not switched on for this hospital.",
   login:"Sign in again to continue.",retry:"Try again",notRead:"Not read",notYours:"Not part of your job, so not counted here: ",notGiven:"Not in your job",saved:"Saved",secondPerson:"A second person completes this step; the service refuses the person who started it.",
   stepNote:"This will be recorded.",checking:"Reading the details…",showMore:"Show more",nextLines:"Next",firstOf:(n:number,all:number)=>"First "+n+" of "+all+". Search and sort work on these lines.",onlyFirst:(n:number)=>"Only the first "+n+" are shown.",preview:"Preview",printPreview:"Print preview",onScreen:"On screen",missing:"Not recorded",
-  attachOff:"Attachments are not connected to a file store for this register yet.",
   prepared:"Prepared by",checkedBy:"Checked by",record:"Record",copyOf:"Register",
   openRecord:"Open the existing screen",toDo:"Waiting for a step",count:(a:number,b:number)=>a+" / "+b,
   roleLine:(role:string,date:string)=>role+" · "+date,
@@ -33,7 +32,7 @@ export const W={
  fr:{
   search:"Chercher",searchLabel:"Chercher",sort:"Trier",asListed:"Ordre initial",byName:"Par nom",all:"Tous",export:"Exporter",printList:"Imprimer la liste",open:"Ouvrir",state:"État",
   nothingHere:"Rien ici.",details:"Détails",attachments:"Pièces jointes",history:"Historique (ajouts seulement)",recorded:"Saisi à chaque étape",
-  correct:"Corriger",print:"Imprimer",attach:"Joindre",noFile:"Aucun fichier.",file:"Fichier",by:"Par",reasonOrNote:"Motif ou note",checked:"J’ai vérifié",save:"Enregistrer",close:"Fermer",
+  correct:"Corriger",print:"Imprimer",file:"Fichier",by:"Par",reasonOrNote:"Motif ou note",checked:"J’ai vérifié",save:"Enregistrer",close:"Fermer",
   moreDetails:"Plus de détails",notWaiting:"Cet élément n’est pas dans cette liste, ou il vient d’être terminé. Choisissez-le ci-dessous.",
   fillIn:"Renseignez : ",tick:"Cochez la confirmation.",zeroOrMore:"Zéro ou plus.",correctionReason:"Motif",nothingChanged:"Aucun changement.",
   welcome:"Bon retour,",next:"Élément suivant",waitingForMe:"À traiter",work:"Travail en attente",what:"Objet",where:"Rubrique",byArea:"Par rubrique",latest:"Activité récente",
@@ -47,7 +46,6 @@ export const W={
   loading:"Chargement…",unread:"Cette liste n'a pas pu être lue ; elle n'est donc pas présentée comme vide.",denied:"Votre poste ne permet pas d’ouvrir cette page.",off:"Cette rubrique n'est pas activée pour cet hôpital.",
   login:"Reconnectez-vous pour continuer.",retry:"Réessayer",notRead:"Non lu",notYours:"Hors de votre poste, donc non compté ici : ",notGiven:"Hors de votre poste",saved:"Enregistré",secondPerson:"Une seconde personne termine cette étape ; le service refuse la personne qui l'a commencée.",
   stepNote:"Ceci sera enregistré.",checking:"Lecture des informations…",showMore:"Afficher plus",nextLines:"Suivants",firstOf:(n:number,all:number)=>"Les "+n+" premiers sur "+all+". La recherche et le tri portent sur ces lignes.",onlyFirst:(n:number)=>"Seuls les "+n+" premiers sont affichés.",preview:"Aperçu",printPreview:"Aperçu avant impression",onScreen:"À l'écran",missing:"Non renseigné",
-  attachOff:"Les pièces jointes ne sont pas encore reliées à un stockage de fichiers pour ce registre.",
   prepared:"Établi par",checkedBy:"Vérifié par",record:"Dossier",copyOf:"Registre",
   openRecord:"Ouvrir l'écran existant",toDo:"En attente d'une étape",count:(a:number,b:number)=>a+" / "+b,
   roleLine:(role:string,date:string)=>role+" · "+date,

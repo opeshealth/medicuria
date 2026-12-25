@@ -198,6 +198,41 @@ class NutritionPgIntegrationTest {
   assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_nutrition.dietary_orders SET status='APPROVED',approver_id=prescriber_id,approved_at=now(),reconciled_allergy_version=1 WHERE id=?",id(o)));
  }
 
+ /** An allergy without a code reaches the kitchen in words: a person confirms exactly what is on record, and nothing is assumed safe. */
+ @Test void allergiesInWordsAreConfirmedByAPersonForExactlyOneVersion(){
+  baseline();
+  var batch=dispatchedBatch();UUID meal=mealOf(batch,p1);
+  ok(orders.feedAllergies(integrator,k(),p1,new OrderService.Allergies(k(),2,List.of(),clock.instant(),"WITHDRAWN",List.of("Synthetic yam","Synthetic pepper"))));
+  assertEquals("HELD",status("meal_services",meal),"words stop the meals until somebody confirmed them");
+  // words only with a withdrawn list, never empty
+  assertEquals("invalid_allergy_feed",code(()->orders.feedAllergies(integrator,k(),p1,new OrderService.Allergies(k(),3,List.of("PEANUT"),clock.instant(),"LISTED",List.of("x")))));
+  assertEquals("invalid_allergy_feed",code(()->orders.feedAllergies(integrator,k(),p1,new OrderService.Allergies(k(),3,List.of(),clock.instant(),"WITHDRAWN",List.of()))));
+  UUID current=admin.queryForObject("SELECT id FROM medicuria_nutrition.dietary_orders WHERE patient_ref=? AND status='APPROVED'",UUID.class,p1);
+  long cv=admin.queryForObject("SELECT version FROM medicuria_nutrition.dietary_orders WHERE id=?",Long.class,current);
+  ok(orders.revoke(clinician,k(),current,new OrderService.TransitionRequest(cv,"allergies changed")));
+  Map<String,Object> o=body(ok(orders.prescribe(clinician,k(),req(p1,"REGULAR","NORMAL",List.of(),List.of("LUNCH")))));
+  // refused with the words; confirming another version does not count
+  Violation asks=assertThrows(Violation.class,()->orders.approve(approver,k(),id(o),new OrderService.TransitionRequest(1,"x")));
+  assertEquals("allergy_words_confirmation_required",asks.code());assertEquals(List.of("Synthetic yam","Synthetic pepper"),asks.details());
+  assertEquals("allergy_words_confirmation_required",code(()->orders.approve(approver,k(),id(o),new OrderService.TransitionRequest(1,"x",1L))));
+  // the hospital may refuse words altogether
+  Actor manager=actor(k(),cell,facility,Perm.SETTINGS_MANAGE,Perm.WORKLIST_READ);
+  ok(new FacilitySettings(db).change(manager,k(),"allergies_in_words_accepted",new FacilitySettings.Change(0,0L,"Only coded allergies")));
+  assertEquals("allergy_reconciliation_required",code(()->orders.approve(approver,k(),id(o),new OrderService.TransitionRequest(1,"x",2L))));
+  ok(new FacilitySettings(db).change(manager,k(),"allergies_in_words_accepted",new FacilitySettings.Change(1,1L,"Words are confirmed by a person")));
+  // the database takes no words that are not on record
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_nutrition.dietary_orders SET status='APPROVED',approver_id=gen_random_uuid(),approved_at=now(),reconciled_allergy_version=2,allergy_words_confirmed='{other}' WHERE id=?",id(o)));
+  Map<String,Object> done=body(ok(orders.approve(approver,k(),id(o),new OrderService.TransitionRequest(1,"x",2L))));
+  assertEquals("APPROVED",done.get("status"));assertEquals(List.of("Synthetic yam","Synthetic pepper"),done.get("allergyWordsConfirmed"));
+  Safety gate=new Safety(db);java.time.LocalDate today=java.time.LocalDate.ofInstant(clock.instant(),db.zone());
+  assertFalse(db.scoped(clinician,()->gate.check(clinician,p1,id(o),null,today,MealType.LUNCH,true)).contains("ALLERGY_UNKNOWN"));
+  // the ward's news that the words still stand keeps them recent
+  ok(orders.feedAllergyNews(integrator,k(),p1,new OrderService.AllergyNews(2,List.of(),clock.instant())));
+  // new words need a new confirmation
+  ok(orders.feedAllergies(integrator,k(),p1,new OrderService.Allergies(k(),3,List.of(),clock.instant(),"WITHDRAWN",List.of("Synthetic yam"))));
+  assertTrue(db.scoped(clinician,()->gate.check(clinician,p1,id(o),null,today,MealType.LUNCH,true)).contains("ALLERGY_UNKNOWN"));
+ }
+
  @Test void conflictingDietInstructionsAreRejectedByDomainAndByDatabase(){
   patient(p1,"SYNTHETIC-PATIENT-001","W1","B01");
   assertEquals("diet_contradictory",code(()->orders.prescribe(clinician,k(),req(p1,"NIL_BY_MOUTH","NORMAL",List.of(),List.of()))));

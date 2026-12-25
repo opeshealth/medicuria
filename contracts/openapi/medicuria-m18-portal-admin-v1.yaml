@@ -114,9 +114,9 @@ components:
     Error: {description: Error, content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
   schemas:
     Error: {type: object, required: [error], properties: {error: {type: string}}}
-    SettingKey: {type: string, enum: [m18.portalOpen, m18.resultsReleaseHours, m18.patientAppointmentRequests]}
+    SettingKey: {type: string, enum: [m18.portalOpen, m18.resultsReleaseHours, m18.patientAppointmentRequests, m18.onePersonOpensAccount]}
     SettingValue:
-      description: boolean for m18.portalOpen and m18.patientAppointmentRequests; whole hours 0-720 for m18.resultsReleaseHours
+      description: boolean for m18.portalOpen, m18.patientAppointmentRequests and m18.onePersonOpensAccount; whole hours 0-720 for m18.resultsReleaseHours
       oneOf: [{type: boolean}, {type: integer, minimum: 0, maximum: 720}]
     Setting:
       type: object

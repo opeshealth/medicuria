@@ -21,6 +21,8 @@ export type StepsResult<Tag=unknown>=
  |{kind:"stale";sent:number;step:TriageStep<Tag>}
  |{kind:"refused";status:number;code:string|null;sent:number;step:TriageStep<Tag>}
  |{kind:"unreachable";sent:number;step:TriageStep<Tag>};
+/** The step that records the vital signs of one press (OBSERVATION_SET), or none when nothing was measured. */
+export function observationSteps(observations:readonly Record<string,string>[]):TriageStep<never>[];
 export function sendTriageSteps<Tag=unknown>(options:{ledger:CommandLedger;caseId:string;revision:number;screen:string;steps:TriageStep<Tag>[];post:Post;attempts?:number;
  onStepDone?:(step:TriageStep<Tag>,receipt:TriageReceipt)=>void}):Promise<StepsResult<Tag>>;
 

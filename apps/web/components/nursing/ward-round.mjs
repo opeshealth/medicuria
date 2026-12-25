@@ -14,6 +14,7 @@
 //    (observation-alerts), when the platform's NEWS2 response (lib/triage-news.mjs, owner decision 12-12) is urgent or emergency, or when the
 //    ward-check entry answer came back worrying from the server.
 import {triageNews} from "../../lib/triage-news.mjs";
+import {vitalSetDraft} from "../../lib/observations/vital-set.mjs";
 import {glucoseToMmol} from "../../lib/triage/vital-range.mjs";
 
 /**
@@ -190,22 +191,12 @@ export function newsFor(values={},who){
 }
 
 /**
- * The M06 commands for one saved check, in the order the record service expects, each with the next expected revision.
+ * The M06 command for one saved check: all its values together (lib/observations/vital-set.mjs).
  * newId makes the command and observation ids (uuidV4 in the browser). One draft is kept per intent so a retry after a lost reply resends
- * exactly the same commands (sendBedsideCapture continues from draft.next).
+ * exactly the same command.
  */
 export function buildCaptureDraft({entries,context,revision,source,boundary,measuredAt,newId}){
- const commands=[],observations=[];
- const add=(operation,inputs)=>commands.push({operation,inputs,commandId:newId(),expectedRevision:revision+commands.length});
- for(const x of entries){
-  const observationId=newId();
-  observations.push({observationId,code:x.code});
-  add(x.categorical?"observation.capture_categorical":"observation.capture_numeric",{observationId,code:x.code,value:x.value,unit:x.unit,measuredAt});
-  add("observation.attach_source",{observationId,source});
-  if(context)add("observation.record_context",{observationId,context:clip(context,256)});
-  add("observation.request_verification",{observationId});
- }
- return {commands,next:0,boundary,observations};
+ return vitalSetDraft({entries:entries.map(x=>({...x,context:context?clip(context,256):null})),measuredAt,source,revision,boundary,newId});
 }
 
 /**

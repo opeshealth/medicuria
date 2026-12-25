@@ -490,12 +490,19 @@ public class CashierService {
     }
    }
    String back="SELECT currency,amount_minor FROM medicuria_operations.%s WHERE cell_id=? AND facility_id=? AND status='SETTLED' AND kind IS DISTINCT FROM 'NOT_RECEIVED' AND settled_at>=? AND settled_at<?";
+   String backAt="SELECT currency,settled_at,0,0,0,amount_minor FROM medicuria_operations.%s WHERE cell_id=? AND facility_id=? AND status='SETTLED' AND kind IS DISTINCT FROM 'NOT_RECEIVED' AND settled_at>=? AND settled_at<? ";
    for(Map<String,Object> r:core.jdbc.queryForList("SELECT x.currency,sum(x.amount_minor) AS amount FROM ("+back.formatted("m19_refunds")+" UNION ALL "+back.formatted("m19_deposit_refunds")+") x GROUP BY 1",
      a.cell(),a.facility(),day,until,a.cell(),a.facility(),day,until))
     of.apply(r).put("todayGivenBackMinor",((Number)r.get("amount")).longValue());
-   for(Map<String,Object> r:core.jdbc.queryForList("SELECT p.currency,extract(hour FROM p.resolved_at AT TIME ZONE ?)::int AS h,sum(p.amount_minor) AS amount,count(*) AS receipts FROM medicuria_operations.m19_payments p "+where+"GROUP BY 1,2 ORDER BY 1,2",
-     tz,a.cell(),a.facility(),day,until))
-    list(out.get(r.get("currency").toString().trim()),"byHour").add(amount("hour",((Number)r.get("h")).intValue(),((Number)r.get("amount")).longValue(),((Number)r.get("receipts")).longValue()));
+   // The hours of today hold the same money as the day: payments, deposits, and what was paid back, each in its own field.
+   for(Map<String,Object> r:core.jdbc.queryForList("SELECT x.currency,extract(hour FROM x.moment AT TIME ZONE ?)::int AS h,sum(x.paid) AS amount,sum(x.receipts) AS receipts,sum(x.kept) AS kept,sum(x.back) AS back FROM ("+
+     "SELECT p.currency,p.resolved_at AS moment,p.amount_minor AS paid,1 AS receipts,0 AS kept,0 AS back FROM medicuria_operations.m19_payments p "+where+
+     "UNION ALL SELECT d.currency,d.issued_at,0,0,d.amount_minor,0 FROM medicuria_operations.m19_folio_deposits d WHERE d.cell_id=? AND d.facility_id=? AND d.issued_at>=? AND d.issued_at<? "+
+     "UNION ALL "+backAt.formatted("m19_refunds")+"UNION ALL "+backAt.formatted("m19_deposit_refunds")+") x GROUP BY 1,2 ORDER BY 1,2",
+     tz,a.cell(),a.facility(),day,until,a.cell(),a.facility(),day,until,a.cell(),a.facility(),day,until,a.cell(),a.facility(),day,until)){
+    Map<String,Object> m=amount("hour",((Number)r.get("h")).intValue(),((Number)r.get("amount")).longValue(),((Number)r.get("receipts")).longValue());
+    m.put("depositsMinor",((Number)r.get("kept")).longValue());m.put("givenBackMinor",((Number)r.get("back")).longValue());list(of.apply(r),"byHour").add(m);
+   }
    for(Map<String,Object> r:core.jdbc.queryForList("SELECT x.currency,x.tender_code,x.kind,sum(x.amount_minor) AS amount,count(*) AS receipts,COALESCE(sum(x.amount_minor) FILTER(WHERE NOT x.checked),0) AS waiting FROM ("+
      "SELECT p.currency,p.tender_code,t.kind,p.amount_minor,(t.kind='CASH' OR t.requires_gateway OR EXISTS(SELECT 1 FROM medicuria_operations.m19_payment_verifications v WHERE v.cell_id=p.cell_id AND v.facility_id=p.facility_id AND v.payment_id=p.payment_id)) AS checked "+
      "FROM medicuria_operations.m19_payments p JOIN medicuria_operations.m19_tender_types t ON t.cell_id=p.cell_id AND t.facility_id=p.facility_id AND t.code=p.tender_code "+where+") x GROUP BY 1,2,3 ORDER BY 1,2",

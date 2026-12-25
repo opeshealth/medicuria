@@ -102,7 +102,21 @@ test("the page hides a step the state does not allow and starts the form with th
 test("at the bedside this bag in small letters is this bag, any other number is sent as read; products are said in words",async()=>{
  const {bagAsRead,productWords}=await import("../apps/web/lib/blood-bank/bedside.ts");
  assert.deepEqual([bagAsRead(" bag 7","BAG-7"),bagAsRead("BAG-8","BAG-7"),bagAsRead("bag-70","BAG-7")],["BAG-7","BAG-8","bag-70"]);
- assert.deepEqual([productWords("PACKED_RED_CELLS","en"),productWords("PACKED_RED_CELLS","fr"),productWords("NEW_ONE","fr"),productWords(null,"en")],["Red cells","Culot globulaire","NEW ONE",""]);
+ assert.deepEqual([productWords("PACKED_RED_CELLS","en"),productWords("PACKED_RED_CELLS","fr"),productWords("NEW_ONE","fr"),productWords(null,"en")],["Red cells","Globules rouges","NEW ONE",""]);
  const nurse=readFileSync(new URL("../apps/web/components/nursing/NurseTransfusion.tsx",import.meta.url),"utf8");
  assert.match(nurse,/scannedUnitRef:bagRead/);assert.match(nurse,/observationCode:"OBSERVATION",note:obsCode\.trim\(\)/);
+});
+test("the blood bank may not search patients: the number on the request is compared with the patient the bag is kept for, and another number is refused",async()=>{
+ const reserved=bag({state:"RESERVED",reservation:{patientRef:PATIENT,status:"ACTIVE"}}),registry=o=>({["/api/registry/proxy/read/"+PATIENT]:{patientId:PATIENT,patientNumber:"SPH-0000118"},"custody-receivers":[{receiverId:NURSE}],...o});
+ const input={bag:"BAG-7",patient:"sph 118",carrier:NURSE.slice(0,8),box:"Box 4"};
+ begin(registry({units:[reserved]}));
+ assert.deepEqual(await BLOOD.issue.act.a0(row(reserved),input),{ok:true});
+ assert.deepEqual([sent.length,sent[0].body.action,sent[0].body.receiverId],[1,"ISSUE",NURSE]);
+ begin(registry({units:[reserved]}));
+ assert.equal((await BLOOD.issue.act.a0(row(reserved),{...input,patient:"SPH-0000119"})).ok,false);assert.equal(sent.length,0);
+ // A free bag: only a patient whose request is open can be found this way.
+ begin(registry({units:[bag()],requests:[ask()],"lab-results":[lab({status:"VERIFIED"})]}));
+ assert.deepEqual(await BLOOD.issue.act.a0(row(bag()),input),{ok:true});assert.deepEqual(sent.map(x=>x.body.action),["RESERVE","ISSUE"]);
+ begin(registry({units:[bag()],requests:[ask({status:"FULFILLED"})]}));
+ assert.equal((await BLOOD.issue.act.a0(row(bag()),input)).ok,false);assert.equal(sent.length,0);
 });

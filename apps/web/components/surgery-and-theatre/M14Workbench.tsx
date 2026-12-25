@@ -8,7 +8,8 @@ import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OperativeSummary} from "../signing/OperativeSummary";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
-import {useStaffNames} from "../notes/use-staff-names";
+import {colleague,useStaffNames} from "../notes/use-staff-names";
+import {useCurrentStaff} from "../app-shell/CurrentStaff";
 import workstationCatalog from "../../lib/app-shell/catalog.json";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
@@ -29,7 +30,7 @@ import {uuid} from "../../lib/clinical-bff";
 import {mayRead,useMayRead} from "../../lib/app-shell/viewer-access";
 import {useNurseSheet} from "../nursing/NursePrintSheet";
 import {Card,Chips,Empty,Head,Line,Pill,Table as DTable,type PillTone} from "../drawn-work/DrawnWork";
-import {DrawnDialog,FormDialog,Kv,PTabs,Profile,Stack,Timeline,type FieldSpec,type L} from "../drawn-work/DrawnKit";
+import {DrawnDialog,Kv,PTabs,Profile,Stack,Timeline,type L} from "../drawn-work/DrawnKit";
 import {w13} from "../drawn-work/words13";
 import {STRINGS,SBAR,LATERALITY,PRIORITY,STATES,LoadFence,activeOf,configKindLabel,detailMatches,errorKind,errorText,intentKeys,itemsForPhase,missingConfig,operativeSummaryPrintPath,pendingItems,theatreCases,toInstant,validBookingInput}
  from "../../lib/surgery-and-theatre/theatre-workflow";
@@ -56,8 +57,6 @@ const WORDS={
   idLoading:"Loading patient details…",configure:"Theatre configuration",recordPhase:"Record the answered items",waitingTitle:"Emergency exceptions waiting for a second person",notYet:"Not checked yet",pickOne:"Answer at least one item.",naNote:"Add a note for every item marked not applicable.",born:"Born",ageRecorded:"Recorded age",years:"yrs",record:"Record",external:"External reference",
   tabReadiness:"Readiness",tabAnaesthesia:"Anaesthesia",tabOperation:"Operation record",tabRecovery:"Recovery",caseTabs:"Case steps",
   back:"Back to the list",ownerHere:"This step is recorded on its own screen:",openThere:"Open it",readingCase:"Reading the case…",allergy:"Allergy",
-  notConnected:"Not connected: ",
-  docsWhy:"no document service for this paper exists yet.",
   noConsent:"No consent proof on file.",teamNote:"The team is named on the operation record.",docPreview:"Print preview",none:"—"},
  fr:{signIn:"Connectez-vous pour continuer.",signInLink:"Se connecter",denied:"Vous n’avez pas accès à cet écran. Adressez-vous à votre administrateur.",
   unavailable:"La liste du bloc opératoire n’a pas pu être chargée. Rien n’a été modifié.",notAllowed:"Vous n’êtes pas autorisé à effectuer cette étape.",
@@ -68,8 +67,6 @@ const WORDS={
   idLoading:"Chargement des coordonnées du patient…",configure:"Configuration du bloc opératoire",recordPhase:"Enregistrer les éléments renseignés",waitingTitle:"Exceptions d’urgence en attente d’une seconde personne",notYet:"Pas encore vérifié",pickOne:"Renseignez au moins un élément.",naNote:"Ajoutez une note pour chaque élément non applicable.",born:"Né(e) le",ageRecorded:"Âge enregistré",years:"ans",record:"Dossier",external:"Référence externe",
   tabReadiness:"Préparation",tabAnaesthesia:"Anesthésie",tabOperation:"Compte rendu opératoire",tabRecovery:"Réveil",caseTabs:"Étapes du dossier",
   back:"Retour à la liste",ownerHere:"Cette étape s’enregistre sur son propre écran :",openThere:"L’ouvrir",readingCase:"Lecture du dossier…",allergy:"Allergie",
-  notConnected:"Non connecté : ",
-  docsWhy:"aucun service de documents n’existe encore pour ce papier.",
   noConsent:"Aucune preuve de consentement au dossier.",teamNote:"L’équipe est nommée dans le compte rendu opératoire.",docPreview:"Aperçu avant impression",none:"—"},
 } as const;
 /** The case opened on one theatre screen stays open on the next one. Kept in memory only; a ?case= address opens it directly. */
@@ -118,7 +115,7 @@ import {useCssd,useM14Setting} from "./cssd-data";
 import {TheatreCareView} from "./TheatreCare";
 import {takeActivePatient} from "../../lib/patient-context/active-patient";
 import {fullAddress} from "../../lib/patient-context/plain-address.ts";
-import {AssessmentCard,MedicationCard,OperativeNoteCard,VitalsChart} from "./PeriopCards";
+import {AssessmentCard,ConsentPaper,FinishOperation,MedicationCard,OperativeNoteCard,VitalsChart} from "./PeriopCards";
 export {theatreViewerRole,type TheatreViewerRole};
 /**
  * The theatre screens M14, from request to recovery. Every step carries a command id that a repeat uses again; details that belong to another case
@@ -175,7 +172,6 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
  const [closing,setClosing]=useState<string>("");
  // A form in front opens without the message of an earlier step; its own refusal is then said inside it (inFront below).
  useEffect(()=>{if(bookOpen||closing)setNotice(null);},[bookOpen,closing]);
- const [ncForm,setNcForm]=useState<""|"chart">("");
  const [sheetOpen,setSheetOpen]=useState("");
 
  const fail=useCallback((e:unknown)=>{
@@ -287,7 +283,10 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
   return()=>{window.removeEventListener("hashchange",check);window.removeEventListener("medicuria:navigation-intent",pressed);};
  },[phase]);
  const who=(ref:unknown)=>{const id=String(ref??"");if(!uuid.test(id))return s(ref);return identities[id]?.name?patientLabel(identities[id],locale):x.nameMissing;};
- const staff=(id:unknown)=>typeof id==="string"&&id?staffList.people.find(person=>person.practitionerId.toLowerCase()===id.toLowerCase())?.displayName??x.nameMissing:"—";
+ // A surgeon who books is the surgeon of the case until another name is chosen: filled in once for each opening, so it can be emptied.
+ const me=useCurrentStaff(),ownName=useRef(false);const iAmListed=viewerRole==="surgeon"&&!!me&&staffList.people.some(p=>p.practitionerId.toLowerCase()===me.toLowerCase());
+ useEffect(()=>{if(!bookOpen){ownName.current=false;return;}if(iAmListed&&me&&!ownName.current){ownName.current=true;setSurgeonId(v=>v||me);}},[bookOpen,iAmListed,me]);
+ const staff=(id:unknown)=>typeof id==="string"&&id?colleague(staffList,id)?.displayName??x.nameMissing:"—";
  /** The handover keeps the receiver's name beside the staff record; it comes from the staff list, nobody types it. */
  const receiverName=(id:unknown)=>staff(id);
  const opt=(c:ConfigRow)=>locale==="fr"?c.labelFr:c.labelEn;
@@ -373,13 +372,6 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
  const submit=(text:string,icon:ReactNode,off:boolean,supporting?:boolean)=><div className="cx-row"><button type="submit" className={(supporting?"button-secondary":"button-primary")+" b"} disabled={off||busy}>{icon}<span>{busy?t.busy:text}</span></button></div>;
  const section=(title:string,children:ReactNode,id?:string)=><Card id={id??"m14-"+title.replace(/\W+/g,"-")} title={title}>{children}</Card>;
  const tbl=(caption:string,head:string[],rows:ReactNode[][],empty:string)=>rows.length===0?<Empty>{empty}</Empty>:<DTable caption={caption} cols={head} rows={rows.map((r,i)=>({key:String(i),cells:r}))}/>;
- const nc=(why:string)=><Line>{x.notConnected+why}</Line>;
- // Only the timed anaesthesia chart is still without a service; sterile sets, incidents and implants are wired on their own cards.
- const ncButtons=(kind:"chart",text:string,icon:ReactNode)=><div className="cx-row"><button type="button" className="button-secondary b" aria-haspopup="dialog" onClick={()=>setNcForm(kind)}>{icon}<span>{text}</span></button></div>;
- const ncDialog=ncForm&&(()=>{
-  const fs:FieldSpec[]=[{name:"record",label:w("Patient record"),required:true},{name:"times",label:w("Times, separated by commas"),required:true}];
-  return <FormDialog title={w("New chart")} ok={w("Save")} fields={fs} lang={l} close={w("Close")} notConnected={(l==="fr"?"aucun service ne prépare encore une feuille d’anesthésie à heures fixes ; les mesures s’ajoutent une à une dans l’anesthésie.":"no service prepares a timed anaesthesia chart yet; readings are added one by one under Anaesthesia.")} onClose={()=>setNcForm("")}/>;
- })();
  const pill=(st:unknown)=><Pill tone={st==="PRE_OP_VERIFIED"?"done":st==="IN_PROCEDURE"?"info":st==="COMPLETED"?"done":st==="CANCELLED"?"idle":"waiting"}>{state(st)}</Pill>;
 
  const worklist=(states:readonly string[])=>{
@@ -489,6 +481,8 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
  const drawnGo=(tabKey:string,word:string,icon:ReactNode)=>{const o=TAB_OWNER[tabKey];if(!o||o===screen)return null;
   return <Link className="button-secondary b" href={screenPath(o)+"?case="+selected}>{icon}<span>{w(word)}</span></Link>;};
  const roleWord=(code:unknown)=>{const r=(teamRoles??[]).find(x=>x.code===code);return r?(locale==="fr"?r.fr:r.en):s(code);};
+ /** What was counted at closing. A first count has none yet: it must never read as a closing count that was right. */
+ const closingCount=(e:Row)=>e.countPhase==="FIRST"?"—":s(e.countAfter);
  /** The first count, before the incision, is named as such: it is not the count at closing. */
  const countItem=(e:Row)=>label("COUNT_ITEM",e.itemCode)+(e.countPhase==="FIRST"?" · "+(locale==="fr"?"premier comptage":"first count"):"");
  const countRows=details?details.intraop.filter(e=>e.eventKind==="COUNT"):[];
@@ -496,16 +490,22 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
   const items:{key:string;title:string;head:string[];rows:ReactNode[][];ready:boolean}[]=[
    {key:"who",title:w("WHO checklist"),head:[t.phase,t.item,t.result,t.observedAt],rows:d.checklist.map(r=>[state(r.phase),label("CHECKLIST_ITEM",r.itemCode),state(r.result),when(r.recordedAt)]),ready:d.checklist.length>0},
    {key:"anaes",title:w("Anaesthesia record"),head:[t.entryKind,t.field,t.value,t.observedAt,t.by],rows:d.anaesthesia.map(a=>[state(a.entryKind),label("MONITORING_FIELD",a.fieldCode),s(a.value),when(a.observedAt),staff(a.clinicianId)]),ready:d.anaesthesia.length>0},
-   {key:"count",title:w("Count sheet"),head:[w("Item"),w("Before"),w("After"),w("Result")],rows:d.intraop.filter(e=>e.eventKind==="COUNT").map(e=>[countItem(e),s(e.countBefore),s(e.countAfter),Number(e.countBefore)+Number(e.countAdded??0)===Number(e.countAfter)?w("Correct"):w("WRONG")]),ready:d.intraop.some(e=>e.eventKind==="COUNT")},
+   {key:"count",title:w("Count sheet"),head:[w("Item"),w("Before"),w("After"),w("Result")],rows:d.intraop.filter(e=>e.eventKind==="COUNT").map(e=>[countItem(e),s(e.countBefore),closingCount(e),e.countPhase==="FIRST"?"—":Number(e.countBefore)+Number(e.countAdded??0)===Number(e.countAfter)?w("Correct"):w("WRONG")]),ready:d.intraop.some(e=>e.eventKind==="COUNT")},
    {key:"sbar",title:w("Recovery handover"),head:["",w("Message")],rows:d.handover?SBAR.map(p=>[t[p],s(d.handover?.[p])]):[],ready:!!d.handover},
   ];
-  const sheetFor=items.find(i=>i.title===sheetOpen);
+  const sheetFor=items.find(i=>i.title===sheetOpen),specimens=d.intraop.filter(e=>e.eventKind==="SPECIMEN");
+  // Every paper of the case names the patient, the procedure and the side: a loose sheet must never be anybody's.
+  const caseHead=<div>{idDetails(d.case.patientRef)}<p><b>{label("PROCEDURE",d.case.procedureCode)}</b> · {state(d.case.laterality)}{d.case.roomCode?" · "+label("ROOM",d.case.roomCode):""}{d.case.scheduledStart?" · "+when(d.case.scheduledStart):""}</p></div>;
   return <>
-   <div className="cx-row">{items.map(i=><button key={i.key} type="button" className="button-secondary b" disabled={!i.ready} title={i.ready?undefined:x.notConnected+x.docsWhy} onClick={()=>{setSheetOpen(i.title);sheetHook.print(i.title);}}><Printer aria-hidden="true"/><span>{i.title}</span></button>)}
+   <div className="cx-row">{items.map(i=><button key={i.key} type="button" className="button-secondary b" disabled={!i.ready} title={i.ready?undefined:t.none} onClick={()=>{setSheetOpen(i.title);sheetHook.print(i.title);}}><Printer aria-hidden="true"/><span>{i.title}</span></button>)}
     {(()=>{const href=operativeSummaryPrintPath(selected,String(d.case.state??""),Boolean(d.outcome));return href?<a className="button-secondary b" href={href}><Printer aria-hidden="true"/><span>{w("Operative summary")}</span></a>:<button type="button" className="button-secondary b" disabled><Printer aria-hidden="true"/><span>{w("Operative summary")}</span></button>;})()}
-    {[w("Consent form"),w("Anaesthesia assessment"),w("Specimen labels")].map(n=><button key={n} type="button" className="button-secondary b" disabled title={x.notConnected+x.docsWhy}><Printer aria-hidden="true"/><span>{n}</span></button>)}
+    {/* A paper to sign, the assessment as recorded, and one label for each numbered specimen: all from what the case already holds. */}
+    {[w("Consent form"),w("Anaesthesia assessment"),w("Specimen labels")].map(n=><button key={n} type="button" className="button-secondary b" disabled={n===w("Specimen labels")&&specimens.length===0} title={n===w("Specimen labels")&&specimens.length===0?t.none:undefined} onClick={()=>{setSheetOpen(n);sheetHook.print(n);}}><Printer aria-hidden="true"/><span>{n}</span></button>)}
    </div>
-   {sheetFor&&sheetHook.sheet(sheetFor.title,<table><thead><tr>{sheetFor.head.map((h,i)=><th key={i}>{h}</th>)}</tr></thead><tbody>{sheetFor.rows.map((r,i)=><tr key={i}>{r.map((c,j)=><td key={j}>{c}</td>)}</tr>)}</tbody></table>)}
+   {sheetOpen===w("Consent form")&&sheetHook.sheet(sheetOpen,<>{caseHead}<ConsentPaper lang={l} surgeon={staff(d.case.surgeonId)}/></>)}
+   {sheetOpen===w("Anaesthesia assessment")&&sheetHook.sheet(sheetOpen,<>{caseHead}<AssessmentCard caseId={selected} lang={l} canRecord={false}/></>)}
+   {sheetOpen===w("Specimen labels")&&sheetHook.sheet(sheetOpen,<>{specimens.map(e=><section key={String(e.eventId??e.specimenNo)} style={{border:"1px solid",padding:8,marginBlockEnd:8,breakInside:"avoid"}}>{caseHead}<p><b>{s(e.specimenNo)}</b> · {s(e.value)}{e.note?" · "+s(e.note):""}</p><p>{when(e.recordedAt)}</p></section>)}</>)}
+   {sheetFor&&sheetHook.sheet(sheetFor.title,<>{caseHead}<table><thead><tr>{sheetFor.head.map((h,i)=><th key={i}>{h}</th>)}</tr></thead><tbody>{sheetFor.rows.map((r,i)=><tr key={i}>{r.map((c,j)=><td key={j}>{c}</td>)}</tr>)}</tbody></table></>)}
   </>;
  };
  const readTab=(k:string,d:Details):ReactNode=>{
@@ -553,13 +553,14 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
     {section(w("Tests and blood"),tbl(w("Tests and blood"),[t.investigations,t.equipment,t.observedAt],d.readiness.map(r=>[s(r.investigationsNote),s(r.equipmentNote),when(r.reviewedAt??r.confirmedAt??r.recordedAt)]),t.none))}<div className="cx-row">{drawnGo("pre","Record tests and blood",<FlaskConical aria-hidden="true"/>)}</div>
    </>;
    case "who":return <>{ownerLink("who")}{(["SIGN_IN","TIME_OUT","SIGN_OUT"] as const).map(ph=>checklist(ph))}</>;
-   case "anaes":return <>{ownerLink("anaes")}{section(w("Anaesthesia record"),tbl(w("Anaesthesia record"),[t.entryKind,t.field,t.value,t.observedAt,t.by],d.anaesthesia.map(a=>[state(a.entryKind),label("MONITORING_FIELD",a.fieldCode),s(a.value),when(a.observedAt),staff(a.clinicianId)]),w("No entry yet.")))}<Line>{w("Entries are only added. A correction is a new entry.")}</Line><div className="cx-row">{drawnGo("anaes","Reading",<Activity aria-hidden="true"/>)}{drawnGo("anaes","Medicine or fluid",<Syringe aria-hidden="true"/>)}</div>{ncButtons("chart",w("New chart"),<Plus aria-hidden="true"/>)}{section(w("Times"),<CaseTimesCard caseId={selected} lang={l} canRecord={mayChart}/>)}
+   case "anaes":return <>{ownerLink("anaes")}{section(w("Anaesthesia record"),tbl(w("Anaesthesia record"),[t.entryKind,t.field,t.value,t.observedAt,t.by],d.anaesthesia.map(a=>[state(a.entryKind),label("MONITORING_FIELD",a.fieldCode),s(a.value),when(a.observedAt),staff(a.clinicianId)]),w("No entry yet.")))}<Line>{w("Entries are only added. A correction is a new entry.")}</Line><div className="cx-row">{mayChart&&drawnGo("anaes","Reading",<Activity aria-hidden="true"/>)}{mayChart&&drawnGo("anaes","Medicine or fluid",<Syringe aria-hidden="true"/>)}</div>{section(w("Times"),<CaseTimesCard caseId={selected} lang={l} canRecord={mayChart}/>)}
     {section(w("Medicine or fluid given"),<MedicationCard caseId={selected} lang={l} canRecord={mayGive}/>)}
     {section(w("Chart over time"),<VitalsChart lang={l} readings={d.anaesthesia.filter(a=>a.entryKind==="RECORD").map(a=>({label:label("MONITORING_FIELD",a.fieldCode),value:String(a.value??""),observedAt:String(a.observedAt??"")}))}/>)}</>;
    case "op":return <>{ownerLink("op")}
-    {section(w("Counts"),tbl(w("Counts"),[w("Item"),w("Before"),w("After"),w("Result")],countRows.map(e=>[countItem(e),s(e.countBefore),s(e.countAfter),Number(e.countBefore)+Number(e.countAdded??0)===Number(e.countAfter)?<Pill key="r" tone="done">{w("Correct")}</Pill>:<Pill key="r" tone="urgent">{w("WRONG")}</Pill>]),w("Not counted")))}
+    {section(w("Counts"),tbl(w("Counts"),[w("Item"),w("Before"),w("After"),w("Result")],countRows.map(e=>[countItem(e),s(e.countBefore),closingCount(e),e.countPhase==="FIRST"?"—":Number(e.countBefore)+Number(e.countAdded??0)===Number(e.countAfter)?<Pill key="r" tone="done">{w("Correct")}</Pill>:<Pill key="r" tone="urgent">{w("WRONG")}</Pill>]),w("Not counted")))}
     {section(w("Specimens and implants"),<>{tbl(w("Specimens and implants"),[w("Kind"),w("Detail"),w("Number")],d.intraop.filter(e=>e.eventKind==="SPECIMEN").map(e=>[t.specimen,[e.value,e.note].filter(Boolean).join(" · ")||"—",s(e.specimenNo)]),t.none)}<div className="cx-row">{drawnGo("op","Add specimen",<Plus aria-hidden="true"/>)}</div><CaseImplants caseId={selected} lang={l} canRecord={may("intraop")}/></>)}
-    {section(w("Operation record"),<><OperativeNoteCard caseId={selected} lang={l} canRecord={may("outcome")}/>{d.outcome?<Kv rows={[[t.completedAt,when(d.outcome.completedAt)],[t.summary,s(d.outcome.summary)]]}/>:null}</>)}
+    {section(w("Operation record"),<>{/* While the operation goes on the record is written in the form that ends it (Operation page), not in a second one. */}
+     <OperativeNoteCard key={String(d.case.state)} caseId={selected} lang={l} canRecord={may("outcome")} first={d.case.state!=="IN_PROCEDURE"}/>{d.outcome?<Kv rows={[[t.completedAt,when(d.outcome.completedAt)],[t.summary,s(d.outcome.summary)]]}/>:null}</>)}
    </>;
    case "rec":return <>{ownerLink("rec")}
     {section(w("Recovery observations"),tbl(w("Recovery observations"),[t.criterion,t.result,t.observation,t.by,t.observedAt],d.recovery.map(r=>[label("RECOVERY_CRITERION",r.criterionCode),r.met?t.met:t.notMet,s(r.observation),staff(r.assessedBy),when(r.assessedAt)]),w("No observation yet.")))}
@@ -584,7 +585,7 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
    {caseAllergy.status==="present"&&<div className="crit" role="alert"><ShieldAlert aria-hidden="true"/><div><b>{x.allergy}</b><span>{caseAllergy.summary}</span></div></div>}
    {/* Silence would read as "no allergy" in the theatre: a gap is said in words. */}
    {caseAllergy.status==="unknown"&&<Pill tone="waiting"><ShieldAlert aria-hidden="true"/> {allergyGapWords(caseAllergy.why,locale)}</Pill>}
-   <Profile initials={initials} name={who(caseRow.patientRef)} line={(uuid.test(caseRef)?x.record+" "+shortCode(caseRef):x.external+" "+s(caseRow.patientRef))+" · "+label("PROCEDURE",caseRow.procedureCode)+" · "+state(caseRow.laterality)+(caseRow.roomCode?" · "+label("ROOM",caseRow.roomCode):"")}>
+   <Profile initials={initials} name={who(caseRow.patientRef)} line={(uuid.test(caseRef)?x.record+" "+(identityShown(cards[caseRef])?cards[caseRef].record:shortCode(caseRef)):x.external+" "+s(caseRow.patientRef))+" · "+label("PROCEDURE",caseRow.procedureCode)+" · "+state(caseRow.laterality)+(caseRow.roomCode?" · "+label("ROOM",caseRow.roomCode):"")}>
     <Pill tone={caseRow.priority==="EMERGENCY"?"urgent":caseRow.priority==="URGENT"?"waiting":"idle"}>{state(caseRow.priority)}</Pill> {pill(caseRow.state)}
    </Profile>
    <PTabs label={x.caseTabs} active={active} onChange={setCtab} tabs={CASE_TABS.map(([k,e,icon])=>({key:k,label:w(e),icon}))}/>
@@ -808,18 +809,24 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
      {section(w("Anaesthesia record"),tbl(t.anaesthesia,[t.entryKind,t.field,t.value,t.observedAt,t.by,t.correctionOf],details.anaesthesia.map(a=>[a.entryKind==="NOTE"?(locale==="fr"?"Note":"Note"):a.entryKind==="SIGNATURE"?(locale==="fr"?"Signature":"Signature"):state(a.entryKind),a.entryKind==="NOTE"||a.entryKind==="SIGNATURE"?"—":label("MONITORING_FIELD",a.fieldCode),s(a.value),when(a.observedAt),staff(a.clinicianId),a.correctsEntryId?(()=>{const o=details.anaesthesia.find(x2=>x2.entryId===a.correctsEntryId);return o?label("MONITORING_FIELD",o.fieldCode)+" · "+when(o.observedAt):"—";})():"—"]),w("No entry yet.")))}
      <form className="cx-form" noValidate onSubmit={form((f,reset)=>{
        const at=facilityInputToIso(String(f.get("at")||""))||toInstant(String(f.get("at")||""));if(!at){setNotice({kind:"error",text:errorText("invalid_time",locale)});return;}
-       const fl=label("MONITORING_FIELD",String(f.get("field")||""));
-       if(/pressure|tension|\bbp\b|\bta\b/i.test(fl)&&!/^\d{2,3}\/\d{2,3}$/.test(String(f.get("value")||"").trim())){setNotice({kind:"error",text:w("Write the pressure as 120/80.")});return;}
-       act("cases/"+selected+"/anaesthesia",{entryKind:f.get("kind"),fieldCode:f.get("field"),value:f.get("value"),observedAt:at,correctsEntryId:f.get("corr")||undefined},reset);})}>
+       // One round of the chart: every reading taken at this time, saved with one press; each stays its own entry.
+       const read=activeOf(config,"MONITORING_FIELD").map(c=>({c,value:String(f.get("v-"+c.code)||"").trim()})).filter(r=>r.value);
+       if(read.length===0){setNotice({kind:"error",text:locale==="fr"?"Écrivez au moins une mesure.":"Write at least one reading."});return;}
+       if(read.some(r=>/pressure|tension|\bbp\b|\bta\b/i.test(opt(r.c))&&!/^\d{2,3}\/\d{2,3}$/.test(r.value))){setNotice({kind:"error",text:w("Write the pressure as 120/80.")});return;}
+       const corr=String(f.get("corr")||"");
+       if(corr&&read.length>1){setNotice({kind:"error",text:locale==="fr"?"Une correction remplace une seule mesure : n’en écrivez qu’une.":"A correction replaces one reading: write only that one."});return;}
+       void recordMany("cases/"+selected+"/anaesthesia",read.map(r=>({entryKind:f.get("kind"),fieldCode:r.c.code,value:r.value,observedAt:at,correctsEntryId:corr||undefined})),reset);})}>
       <h3>{t.anaesthesia}</h3>
       <p className="fnote">{locale==="fr"?"Les champs marqués * sont obligatoires.":"Fields marked * are required."}</p>
       {fields(<>
-       {F(t.entryKind,<select name="kind"><option value="ASSESSMENT">{t.ASSESSMENT}</option><option value="RECORD">{t.RECORD}</option></select>)}
-       {F(t.field+" *",<select name="field" required>{choose}{activeOf(config,"MONITORING_FIELD").map(c=><option key={c.code} value={c.code}>{opt(c)}</option>)}</select>)}
-       {F(t.value+" *",<input name="value" type="text" required maxLength={500} autoComplete="off"/>)}
+       {F(t.entryKind,<select name="kind"><option value="RECORD">{t.RECORD}</option><option value="ASSESSMENT">{t.ASSESSMENT}</option></select>)}
+       {activeOf(config,"MONITORING_FIELD").map(c=>F(opt(c),<input name={"v-"+c.code} type="text" maxLength={500} autoComplete="off"/>))}
        <NowInput key={details.anaesthesia.length} name="at" label={t.observedAt} lang={locale}/>
        {F(t.correctionOf,<select name="corr"><option value="">—</option>{details.anaesthesia.map(a=><option key={String(a.entryId)} value={String(a.entryId)}>{label("MONITORING_FIELD",a.fieldCode)} · {when(a.observedAt)}</option>)}</select>,true)}</>)}
       {submit(t.recordAnaesthesia,<Check aria-hidden="true"/>,disabled)}</form>
+     {/* The anaesthetist gives medicines and notes the times here, on the chart: the button "Medicine or fluid" of a case leads to this page. */}
+     {section(w("Medicine or fluid given"),<MedicationCard caseId={selected} lang={l} canRecord={mayGive}/>)}
+     {section(w("Times"),<CaseTimesCard caseId={selected} lang={l} canRecord={mayChart}/>)}
      {/* Drawing 13, anaesthesia chart: "Add a note" (with its reason) and "Sign the chart" (once, with a confirmation).
          Both are append-only entries on the same endpoint (V1307); the server and the database refuse a second signature. */}
      {(()=>{const signed=details.anaesthesia.find(a=>a.entryKind==="SIGNATURE");return <>
@@ -857,7 +864,7 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
      <h2>{t.intraop}</h2>
      {mismatches.length>0&&<div role="alert" className="crit"><ShieldAlert aria-hidden="true"/><div><b>{x.countBad}</b><span>{mismatches.map(m=>`${label("COUNT_ITEM",m.itemCode)} (${m.countBefore} → ${m.countAfter})`).join(", ")}. {x.countBadBody}</span></div></div>}
      {cRows.length>0&&mismatches.length===0&&<Line>{x.countOk+cRows.length}</Line>}
-     {section(t.intraop,tbl(t.intraop,[t.entryKind,x.staffMember,t.countItem,t.value,t.before,t.after,t.note,t.observedAt],details.intraop.map(e=>[state(e.eventKind),staff(e.staffId),e.eventKind==="COUNT"?countItem(e):"—",e.eventKind==="TEAM_MEMBER"?roleWord(e.value):s(e.value),s(e.countBefore),s(e.countAfter),s(e.note),when(e.recordedAt)]),t.none))}
+     {section(t.intraop,tbl(t.intraop,[t.entryKind,x.staffMember,t.countItem,t.value,t.before,t.after,t.note,t.observedAt],details.intraop.map(e=>[state(e.eventKind),staff(e.staffId),e.eventKind==="COUNT"?countItem(e):"—",e.eventKind==="TEAM_MEMBER"?roleWord(e.value):s(e.value),s(e.countBefore),closingCount(e),s(e.note),when(e.recordedAt)]),t.none))}
      {caseRow.state==="IN_PROCEDURE"&&<>
       {(()=>{
        const entry=may("intraop")&&<form className="cx-form" noValidate onSubmit={form((f,reset)=>{
@@ -891,14 +898,10 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
         {eventKind==="SPECIMEN"&&<p className="fnote">{locale==="fr"?"Ceci numérote le prélèvement. Le laboratoire ne reçoit rien : faites aussi la demande d’examen dans le dossier du patient.":"This numbers the specimen. The laboratory is not told: also request the test from the patient’s record."}</p>}
         {eventKind!=="TEAM_MEMBER"&&F(t.note,<input name="note" type="text" maxLength={500} autoComplete="off"/>,true)}</>)}
        {submit(t.recordEvent,<Check aria-hidden="true"/>,disabled,true)}</form>;
-       const finish=may("outcome")&&<form className="cx-form" noValidate onSubmit={form((f,reset)=>{
-        const at=facilityInputToIso(String(f.get("at")||""))||toInstant(String(f.get("at")||""));if(!at){setNotice({kind:"error",text:errorText("invalid_time",locale)});return;}
-        ask(t.outcomeTitle,t.outcomeBody,()=>act("cases/"+selected+"/outcome",{completedAt:at,summary:f.get("summary"),expectedVersion:V},reset));})}>
-       <h3>{t.outcome}</h3>
-       {fields(<>
-        <NowInput name="at" label={t.completedAt} lang={locale}/>
-        {F(t.summary+" *",<textarea name="summary" required maxLength={2000} rows={4}/>,true)}</>,getFacilityZoneLabel())}
-       {submit(t.recordOutcome,<ClipboardCheck aria-hidden="true"/>,disabled||mismatches.length>0)}</form>;
+       // The items counted at closing, all of them right: said in the record without asking again.
+       const counted=activeOf(config,"COUNT_ITEM").every(c=>latestCount.has(c.code))&&mismatches.length===0;
+       const finish=may("outcome")&&<FinishOperation key={selected} caseId={selected} lang={l} counted={counted} off={disabled||busy||mismatches.length>0} words={{title:t.outcome,time:t.completedAt,save:t.recordOutcome}}
+        confirm={run=>ask(t.outcomeTitle,t.outcomeBody,run)} finish={(completedAt,summary)=>act("cases/"+selected+"/outcome",{completedAt,summary,expectedVersion:V})}/>;
        // The end of the operation is the surgeon's step, so the surgeon finds its form first; the theatre nurse finds the counts first.
        return viewerRole==="surgeon"?<>{finish}{entry}</>:<>{entry}{finish}</>;})()}
       {closeCaseForm()}</>}
@@ -965,7 +968,7 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
 
    {screen==="M14-S01"&&selected===""&&missing.length===0&&!receiverOnly&&<section id="theatre-configuration" aria-label={x.configure} style={{marginBlock:12}}>
     <div className="cx-row"><button type="button" className="button-secondary b" aria-haspopup="dialog" aria-expanded={configOpen} onClick={()=>setConfigOpen(true)}><Settings aria-hidden="true"/><span>{w("Theatre settings")}</span></button></div></section>}
-   {ncDialog}{bookingDialog}{configDialog}
+   {bookingDialog}{configDialog}
   </TheatreShell>
   {bridge}{dialog}
  </section>;
