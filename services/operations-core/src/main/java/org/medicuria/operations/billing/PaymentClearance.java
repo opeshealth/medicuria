@@ -131,6 +131,9 @@ public class PaymentClearance {
    Map<String,Object> answer=visitAnswer(a,visitRef,patientRef);
    // Asked only when the money itself does not clear the visit, so a paid visit keeps its own answer.
    if(Boolean.TRUE.equals(answer.get("cleared")))return answer;
+   if(!core.jdbc.queryForList("SELECT 1 FROM "+T+"m19_arrival_payment_intents WHERE cell_id=? AND facility_id=? AND arrival_ref=? AND patient_ref=? AND payment_intent='EMERGENCY_PAY_LATER'",
+     Integer.class,a.cell(),a.facility(),visitRef,patientRef).isEmpty())
+    return Map.of("visitRef",visitRef.toString(),"state","PAY_LATER","cleared",true,"decisionRef","deferral:"+visitRef);
    Optional<UUID> checked=insuranceChecked(a,visitRef,patientRef);
    return checked.<Map<String,Object>>map(arrival->Map.of("visitRef",visitRef.toString(),"state","INSURED","cleared",true,"decisionRef","insurance-check:"+arrival)).orElse(answer);
   });
@@ -158,9 +161,6 @@ public class PaymentClearance {
  private Map<String,Object> visitAnswer(OperationWorkflow.Actor a,UUID visitRef,UUID patientRef){
    Policy policy=policy(a);
    if(!policy.routineCheck())return Map.of("visitRef",visitRef.toString(),"state","NOT_REQUIRED","cleared",true,"decisionRef","policy:"+policy.id());
-   if(!core.jdbc.queryForList("SELECT 1 FROM "+T+"m19_arrival_payment_intents WHERE cell_id=? AND facility_id=? AND arrival_ref=? AND patient_ref=? AND payment_intent='EMERGENCY_PAY_LATER'",
-     Integer.class,a.cell(),a.facility(),visitRef,patientRef).isEmpty())
-    return Map.of("visitRef",visitRef.toString(),"state","PAY_LATER","cleared",true,"decisionRef","deferral:"+visitRef);
    List<Map<String,Object>> r=core.jdbc.queryForList("SELECT account_id,patient_ref FROM "+T+"m19_accounts WHERE cell_id=? AND facility_id=? AND visit_ref=?",a.cell(),a.facility(),visitRef);
    // an account of another patient is never an answer for this one
    if(r.isEmpty()||!patientRef.equals(r.getFirst().get("patient_ref"))){

@@ -272,6 +272,9 @@ test("pages that take an identifier in their address only render behind a readab
    continue;
   }
   // Every other identifier page is a saved-link entry: it must do nothing but redirect to the readable address.
+  // The address in a notice of human resources goes through one shared step, which itself only redirects.
+  if(file==="apps/web/app/workforce/hr/approval/[id]/page.tsx"){assert.match(read(file),/\{return decisionsAddress\(\(await params\)\.id\);\}/,file);
+   const step=read("apps/web/app/workforce/hr/decisions-address.ts");assert.match(step,/Promise<never>/);assert.doesNotMatch(step,/return\s*</);continue;}
   const source=read(file);
   assert.match(source,/redirect\(screenPath\(/,file+" must only redirect to the readable address");
   assert.doesNotMatch(source,/return\s*</,file+" must not render at a coded address");

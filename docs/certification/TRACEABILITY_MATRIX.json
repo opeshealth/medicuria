@@ -1545,6 +1545,7 @@
    "services/clinical-core/db/migration/V1450__undelivered_hand_offs_told_another_way.sql",
    "services/clinical-core/db/migration/V1451__m10_pregnancy_that_ended_is_closed.sql",
    "services/clinical-core/db/migration/V1453__m05_director_reads_notes_when_opened.sql",
+   "services/clinical-core/db/migration/V1455__m10_task_without_published_shift.sql",
    "services/clinical-core/db/migration/V145__m39_cell_write_fence.sql",
    "services/clinical-core/db/migration/V147__m08_m09_content_pins.sql",
    "services/clinical-core/db/migration/V148__m12_scheduling_resource_and_result_receipt.sql",
@@ -2072,7 +2073,7 @@
    "services/staff-signin/db/migration/V441__screen_lock_is_kept.sql",
    "services/staff-signin/db/migration/V442__director_reviews_emergency_access.sql"
   ],
-  "total": 899
+  "total": 900
  },
  "modules": [
   {
@@ -2455,7 +2456,7 @@
     "contracts": 3,
     "migrations": 67,
     "source": 44,
-    "tests": 19,
+    "tests": 20,
     "web": 94,
     "workflows": 1
    },
@@ -53453,6 +53454,7 @@
     "services/hr-payroll-core/src/test/java/org/medicuria/hr/ReadQueriesTest.java",
     "services/hr-payroll-core/src/test/java/org/medicuria/hr/StaffIdsTest.java",
     "services/hr-payroll-core/src/test/java/org/medicuria/hr/VisitorRulesTest.java",
+    "tests/m24_hr_forms.test.mjs",
     "tests/m24_hr_frontend.test.mjs",
     "tests/test_m24_gate_witness.py",
     "tests/test_m24_openapi_contract.py"
@@ -53919,6 +53921,7 @@
     "services/hr-payroll-core/src/test/java/org/medicuria/hr/ReadQueriesTest.java",
     "services/hr-payroll-core/src/test/java/org/medicuria/hr/StaffIdsTest.java",
     "services/hr-payroll-core/src/test/java/org/medicuria/hr/VisitorRulesTest.java",
+    "tests/m24_hr_forms.test.mjs",
     "tests/m24_hr_frontend.test.mjs",
     "tests/test_m24_gate_witness.py",
     "tests/test_m24_openapi_contract.py"
@@ -54302,6 +54305,7 @@
    ],
    "status": "unverified",
    "test_paths": [
+    "tests/m24_hr_forms.test.mjs",
     "tests/m24_hr_frontend.test.mjs"
    ],
    "trace_state": "candidate_links_present",
@@ -54569,6 +54573,7 @@
     "services/hr-payroll-core/src/test/java/org/medicuria/hr/ReadQueriesTest.java",
     "services/hr-payroll-core/src/test/java/org/medicuria/hr/StaffIdsTest.java",
     "services/hr-payroll-core/src/test/java/org/medicuria/hr/VisitorRulesTest.java",
+    "tests/m24_hr_forms.test.mjs",
     "tests/m24_hr_frontend.test.mjs",
     "tests/test_m24_gate_witness.py",
     "tests/test_m24_openapi_contract.py"
@@ -54776,6 +54781,7 @@
     "services/hr-payroll-core/src/test/java/org/medicuria/hr/ReadQueriesTest.java",
     "services/hr-payroll-core/src/test/java/org/medicuria/hr/StaffIdsTest.java",
     "services/hr-payroll-core/src/test/java/org/medicuria/hr/VisitorRulesTest.java",
+    "tests/m24_hr_forms.test.mjs",
     "tests/m24_hr_frontend.test.mjs",
     "tests/test_m24_gate_witness.py",
     "tests/test_m24_openapi_contract.py"
@@ -55095,6 +55101,7 @@
     "services/hr-payroll-core/src/test/java/org/medicuria/hr/ReadQueriesTest.java",
     "services/hr-payroll-core/src/test/java/org/medicuria/hr/StaffIdsTest.java",
     "services/hr-payroll-core/src/test/java/org/medicuria/hr/VisitorRulesTest.java",
+    "tests/m24_hr_forms.test.mjs",
     "tests/m24_hr_frontend.test.mjs",
     "tests/test_m24_gate_witness.py",
     "tests/test_m24_openapi_contract.py"
@@ -55348,6 +55355,7 @@
     "services/hr-payroll-core/src/test/java/org/medicuria/hr/ReadQueriesTest.java",
     "services/hr-payroll-core/src/test/java/org/medicuria/hr/StaffIdsTest.java",
     "services/hr-payroll-core/src/test/java/org/medicuria/hr/VisitorRulesTest.java",
+    "tests/m24_hr_forms.test.mjs",
     "tests/m24_hr_frontend.test.mjs",
     "tests/test_m24_gate_witness.py",
     "tests/test_m24_openapi_contract.py"
@@ -55601,6 +55609,7 @@
     "services/hr-payroll-core/src/test/java/org/medicuria/hr/ReadQueriesTest.java",
     "services/hr-payroll-core/src/test/java/org/medicuria/hr/StaffIdsTest.java",
     "services/hr-payroll-core/src/test/java/org/medicuria/hr/VisitorRulesTest.java",
+    "tests/m24_hr_forms.test.mjs",
     "tests/m24_hr_frontend.test.mjs",
     "tests/test_m24_gate_witness.py",
     "tests/test_m24_openapi_contract.py"
@@ -56280,6 +56289,7 @@
     "services/hr-payroll-core/src/test/java/org/medicuria/hr/ReadQueriesTest.java",
     "services/hr-payroll-core/src/test/java/org/medicuria/hr/StaffIdsTest.java",
     "services/hr-payroll-core/src/test/java/org/medicuria/hr/VisitorRulesTest.java",
+    "tests/m24_hr_forms.test.mjs",
     "tests/m24_hr_frontend.test.mjs",
     "tests/test_m24_gate_witness.py",
     "tests/test_m24_openapi_contract.py"
@@ -56533,6 +56543,7 @@
     "services/hr-payroll-core/src/test/java/org/medicuria/hr/ReadQueriesTest.java",
     "services/hr-payroll-core/src/test/java/org/medicuria/hr/StaffIdsTest.java",
     "services/hr-payroll-core/src/test/java/org/medicuria/hr/VisitorRulesTest.java",
+    "tests/m24_hr_forms.test.mjs",
     "tests/m24_hr_frontend.test.mjs",
     "tests/test_m24_gate_witness.py",
     "tests/test_m24_openapi_contract.py"
@@ -56786,6 +56797,7 @@
     "services/hr-payroll-core/src/test/java/org/medicuria/hr/ReadQueriesTest.java",
     "services/hr-payroll-core/src/test/java/org/medicuria/hr/StaffIdsTest.java",
     "services/hr-payroll-core/src/test/java/org/medicuria/hr/VisitorRulesTest.java",
+    "tests/m24_hr_forms.test.mjs",
     "tests/m24_hr_frontend.test.mjs",
     "tests/test_m24_gate_witness.py",
     "tests/test_m24_openapi_contract.py"
@@ -57039,6 +57051,7 @@
     "services/hr-payroll-core/src/test/java/org/medicuria/hr/ReadQueriesTest.java",
     "services/hr-payroll-core/src/test/java/org/medicuria/hr/StaffIdsTest.java",
     "services/hr-payroll-core/src/test/java/org/medicuria/hr/VisitorRulesTest.java",
+    "tests/m24_hr_forms.test.mjs",
     "tests/m24_hr_frontend.test.mjs",
     "tests/test_m24_gate_witness.py",
     "tests/test_m24_openapi_contract.py"
@@ -57292,6 +57305,7 @@
     "services/hr-payroll-core/src/test/java/org/medicuria/hr/ReadQueriesTest.java",
     "services/hr-payroll-core/src/test/java/org/medicuria/hr/StaffIdsTest.java",
     "services/hr-payroll-core/src/test/java/org/medicuria/hr/VisitorRulesTest.java",
+    "tests/m24_hr_forms.test.mjs",
     "tests/m24_hr_frontend.test.mjs",
     "tests/test_m24_gate_witness.py",
     "tests/test_m24_openapi_contract.py"
@@ -57545,6 +57559,7 @@
     "services/hr-payroll-core/src/test/java/org/medicuria/hr/ReadQueriesTest.java",
     "services/hr-payroll-core/src/test/java/org/medicuria/hr/StaffIdsTest.java",
     "services/hr-payroll-core/src/test/java/org/medicuria/hr/VisitorRulesTest.java",
+    "tests/m24_hr_forms.test.mjs",
     "tests/m24_hr_frontend.test.mjs",
     "tests/test_m24_gate_witness.py",
     "tests/test_m24_openapi_contract.py"
@@ -57798,6 +57813,7 @@
     "services/hr-payroll-core/src/test/java/org/medicuria/hr/ReadQueriesTest.java",
     "services/hr-payroll-core/src/test/java/org/medicuria/hr/StaffIdsTest.java",
     "services/hr-payroll-core/src/test/java/org/medicuria/hr/VisitorRulesTest.java",
+    "tests/m24_hr_forms.test.mjs",
     "tests/m24_hr_frontend.test.mjs",
     "tests/test_m24_gate_witness.py",
     "tests/test_m24_openapi_contract.py"
@@ -58051,6 +58067,7 @@
     "services/hr-payroll-core/src/test/java/org/medicuria/hr/ReadQueriesTest.java",
     "services/hr-payroll-core/src/test/java/org/medicuria/hr/StaffIdsTest.java",
     "services/hr-payroll-core/src/test/java/org/medicuria/hr/VisitorRulesTest.java",
+    "tests/m24_hr_forms.test.mjs",
     "tests/m24_hr_frontend.test.mjs",
     "tests/test_m24_gate_witness.py",
     "tests/test_m24_openapi_contract.py"
@@ -58304,6 +58321,7 @@
     "services/hr-payroll-core/src/test/java/org/medicuria/hr/ReadQueriesTest.java",
     "services/hr-payroll-core/src/test/java/org/medicuria/hr/StaffIdsTest.java",
     "services/hr-payroll-core/src/test/java/org/medicuria/hr/VisitorRulesTest.java",
+    "tests/m24_hr_forms.test.mjs",
     "tests/m24_hr_frontend.test.mjs",
     "tests/test_m24_gate_witness.py",
     "tests/test_m24_openapi_contract.py"
@@ -58557,6 +58575,7 @@
     "services/hr-payroll-core/src/test/java/org/medicuria/hr/ReadQueriesTest.java",
     "services/hr-payroll-core/src/test/java/org/medicuria/hr/StaffIdsTest.java",
     "services/hr-payroll-core/src/test/java/org/medicuria/hr/VisitorRulesTest.java",
+    "tests/m24_hr_forms.test.mjs",
     "tests/m24_hr_frontend.test.mjs",
     "tests/test_m24_gate_witness.py",
     "tests/test_m24_openapi_contract.py"

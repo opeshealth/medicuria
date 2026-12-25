@@ -272,7 +272,9 @@ check_places() {
       staff-signin/migration/*.sql|cell-lifecycle-core/cell-ingress/*|clinical-content-core/reference/*) continue ;;
       operations-core/source-authority/clinical__m19_*|operations-core/source-authority/pharmacy__m19_*|operations-core/source-authority/specialty__m19_*) continue ;;
       identity/*) rel=${rel%.sql}; ! grep -qE "(^|[^a-z0-9_])$rel([^a-z0-9_]|$)" init/identity-init.sh || continue; case "$OTHER_WAY" in *[[:space:]]"$rel"[[:space:]]*) continue ;; esac ;;
-      */undo/U[0-9]*) line=${rel#undo/U}; ! compgen -G "$REPO/services/$svc/db/migration/V${line%%__*}__*.sql" >/dev/null || continue ;;   # for a person; no script runs it
+      */undo/U[0-9]*) line=${rel#undo/U}; # for a person; no script runs it. It belongs to a migration, or to a permission script (runtime-authority) of the same number.
+        ! compgen -G "$REPO/services/$svc/db/migration/V${line%%__*}__*.sql" >/dev/null || continue
+        ! compgen -G "$REPO/services/$svc/db/runtime-authority/R${line%%__*}__*.sql" >/dev/null || continue ;;
       */migration/V[0-9]*|*/runtime-authority/R[0-9]*) case "$known" in *" $svc "*) continue ;; esac ;;
     esac
     lost+=("${f#"$REPO/"}")

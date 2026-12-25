@@ -120,6 +120,10 @@ public final class ConsultationEligibilityTest {
   ok(ConsultationEligibility.AWAITING_PAYMENT.equals(d.waiting()),"no arrival of this visit: nothing clears it");
   d=gate.apply(ConsultationEligibility.visitFee(caseId,arrival,()->{throw new IllegalStateException("unreadable");},billing.apply(Map.of(arrival,paid))));
   ok(ConsultationEligibility.AWAITING_PAYMENT.equals(d.waiting()),"unreadable is never a clearance");
+  // Reception wrote "emergency, pays later", but this hospital switched that rule off: the patient passes the cashier, and goes on once paid.
+  var later=ConsultationEligibility.heldUnlessDeferred(new TriagePaymentClearance.Answer("PAY_LATER",true,"deferral:1"));
+  ok(!later.cleared()&&ConsultationArrivals.owedAtReception(later)&&ConsultationArrivals.owedAtTriage(later),"pay later with the rule off: held at both desks");
+  ok(ConsultationEligibility.heldUnlessDeferred(paid)==paid&&ConsultationEligibility.heldUnlessDeferred(null)==null,"every other answer is billing's own");
  }
  static TriageCase withVitals(TriageCase c,boolean signed){
   var id=UUID.randomUUID();

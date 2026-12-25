@@ -154,8 +154,15 @@ public final class ConsultationEligibility implements ClinicalOutboxDispatcher.S
    try{arrival=arrivalOf(a,patient,caseId);}catch(RuntimeException unreadable){arrival=null;}
    if(arrival!=null&&arrival.deferred())return DEFERRED;
    UUID id=arrival==null?null:arrival.id();
-   return visitFee(caseId,id,()->load(a,patient,id)!=null,ref->payment.current(a,patient,ref));
+   return heldUnlessDeferred(visitFee(caseId,id,()->load(a,patient,id)!=null,ref->payment.current(a,patient,ref)));
   };
+ }
+ /**
+  * Billing answers PAY_LATER from what reception wrote; whether an emergency may pay later is this hospital's rule, stamped on the arrival (V1152).
+  * Asked only for a visit without that stamp: the rule is off, so the patient passes the cashier first. A paid visit is answered PAID and goes on.
+  */
+ static TriagePaymentClearance.Answer heldUnlessDeferred(TriagePaymentClearance.Answer answer){
+  return answer!=null&&"PAY_LATER".equals(answer.state())?new TriagePaymentClearance.Answer("UNPAID",false,null):answer;
  }
  /** The arrival a triage case belongs to, and whether reception deferred its payment as an emergency (the stamp the database wrote, V1152). */
  record VisitArrival(UUID id,boolean deferred){}
@@ -191,7 +198,7 @@ public final class ConsultationEligibility implements ClinicalOutboxDispatcher.S
   * cashier first: the fee is still charged, and billing is not asked here.
   */
  public TriagePaymentClearance atReception(){
-  return (a,patient,arrival)->WorkflowRules.enforced(rules,a,WorkflowRule.TRIAGE_PAYMENT_BEFORE_CONSULTATION)?payment.current(a,patient,arrival)
+  return (a,patient,arrival)->WorkflowRules.enforced(rules,a,WorkflowRule.TRIAGE_PAYMENT_BEFORE_CONSULTATION)?heldUnlessDeferred(payment.current(a,patient,arrival))
    :new TriagePaymentClearance.Answer("NOT_REQUIRED",true,"rule-off:triage.payment_before_consultation");
  }
  /**

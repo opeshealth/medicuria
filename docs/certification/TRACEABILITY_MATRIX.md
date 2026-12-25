@@ -26,7 +26,7 @@ Rows: **1279**; by status: blocked=0, engineering_verified=101, not_applicable=0
 | M21 Procurement and supplier management | 45 | 45 | 0 | 0 | 15/10/4/2/0/3 |  |
 | M22 General stores and non-medication inventory | 41 | 41 | 0 | 0 | 4/5/3/4/0/3 |  |
 | M23 Assets, biomedical maintenance and facilities | 40 | 40 | 0 | 0 | 4/9/1/3/1/4 |  |
-| M24 Human resources, staffing and payroll | 43 | 43 | 0 | 0 | 44/19/3/67/1/94 |  |
+| M24 Human resources, staffing and payroll | 43 | 43 | 0 | 0 | 44/20/3/67/1/94 |  |
 | M25 Transport and ambulance coordination | 40 | 40 | 0 | 0 | 12/11/3/4/0/1 |  |
 | M26 Catering and dietary orders | 37 | 37 | 0 | 0 | 18/10/1/14/1/15 |  |
 | M27 Mortuary and decedent release | 41 | 41 | 0 | 0 | 12/13/2/6/4/6 |  |
@@ -84,7 +84,7 @@ Rows: **1279**; by status: blocked=0, engineering_verified=101, not_applicable=0
 
 ## Migrations
 
-899 service migrations; 174 attributed to one of the 20 modules; 725 belong to other modules or shared foundations (not listed here).
+900 service migrations; 174 attributed to one of the 20 modules; 726 belong to other modules or shared foundations (not listed here).
 
 ## Row detail
 

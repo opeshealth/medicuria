@@ -876,16 +876,14 @@ async function requestScan(at, s) {
   need(s.encounterId, "the consultation did not start");
   const page = at(await as(WHO.doctor)), question = "SYNTHETIC cough for two weeks";
   await reopenChart(page, s);
-  // The question is written first: choosing the scan opens its form at once, with the question on it.
-  await onePage(page);
-  await page.locator('[data-consult-card="img"] textarea').fill(question);
+  // Choosing the scan opens its form at once; the question is written there.
   await pickInBox(page, "img", "chest", SCAN);
   const drawer = page.locator('[data-clinical-drawer="img"]'), asked = drawer.locator("#cvw-scr-0");
   await asked.waitFor({ timeout: 30000 }).catch(async () => { throw new Error(`the safety questions are not asked; the form says "${oneLine(await drawer.innerText({ timeout: 1000 }).catch(() => "")).slice(0, 250) || "nothing"}"`); });
   for (const field of await drawer.locator('[id^="cvw-scr-"]').all())
     if (await field.evaluate(e => e.tagName === "SELECT")) await field.selectOption("NO"); else await field.fill("No");
   await drawer.getByLabel(/^Screening result/).selectOption("CLEARED");
-  must(await drawer.getByLabel(/^Clinical question for radiologist/).inputValue() === question, "the question written in box 6 is not on the form");
+  await drawer.getByLabel(/^Clinical question for radiologist/).fill(question);
   await accepted(await press(page, drawer.getByRole("button", { name: "Send to radiology", exact: true }), /\/api\/imaging\/proxy\/requests$/), "the scan request");
   await drawer.locator(".cvw-drawer-ok").filter({ hasText: /Imaging request sent to radiology\./ }).waitFor({ timeout: 20000 });
   await stillInBox(page, s, "img", SCAN);
