@@ -127,7 +127,7 @@ fi
 # Patients register themselves with the QR code of a consultation point: clinical-core records that arrival under one fixed account without any right.
 # A stack made before 9 December has no such account, and self check-in then answers "not available here".
 E="$OUT/clinical-core/service.env"
-if [ -n "$TENANT" ] && [ -f "$E" ] && ! grep -q 'MEDICURIA_M03_SELF_CHECKIN_ACTOR_ID=' "$E"; then
+if [ -n "$TENANT" ] && ! grep -qs 'MEDICURIA_M03_SELF_CHECKIN_ACTOR_ID=' "$E"; then
   nl "$E"
   printf "export MEDICURIA_M03_SELF_CHECKIN_ACTOR_ID='%s'\nexport MEDICURIA_M03_SELF_CHECKIN_FACILITY_ID='%s'\nexport MEDICURIA_M03_SELF_CHECKIN_TENANT_ID='%s'\n" "$(uuid)" "$FACILITY" "$TENANT" >> "$E"
 fi

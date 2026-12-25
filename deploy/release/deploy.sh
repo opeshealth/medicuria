@@ -297,7 +297,7 @@ check_changed() {
     case "$f" in
       services/*/db/migration/*.sql|services/*/db/runtime-authority/*.sql)
         [ ! -f "$old/$f" ] || lost+=("$f (applied already; it must stay as it was)"); continue ;;
-      services/*/db/*|*/src/test/*|*.md|*/.gitignore) continue ;;   # check_places looks at every SQL file; the rest does not run
+      services/*/db/*|services/identity/undo/*|*/src/test/*|*.md|*/.gitignore) continue ;;   # check_places looks at every SQL file; an undo is for a person; the rest does not run
     esac
     owner=$(awk -v f="$f" 'index(f,$2)==1{print $1; exit}' <<<"$places")
     if [ -n "$owner" ] && { [ "$owner" = migrator ] || grep -qx "$owner" <<<"$(for s in "${SWAPPABLE[@]}"; do image_of "$s"; done)"; }; then
