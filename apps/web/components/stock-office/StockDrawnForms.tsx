@@ -18,6 +18,8 @@ import {uuidV4} from "../../lib/uuid";
 import {FORM_FIELDS,RECORD_FORMS,wireFor,wireId,wireRequest,type WireRow} from "./stock-form-wiring";
 import {OPTION_SOURCES,toOptions,type Opt} from "./stock-form-options";
 import {listRows} from "./stock-lists";
+import {payingDepartments} from "./OrderSentButton";
+import {getRequestUnits} from "../../lib/stock-requests/api";
 import {STOCK_CLASSES,supplierOmit,supplierStatusStep} from "./stock-lifecycle";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import {RULE_SETTINGS,ruleChanges,type RuleSetting} from "./stock-rules";
@@ -68,6 +70,11 @@ function Dialog({form:drawnForm,page,lang,refText,row,onClose,onSaved,title}:{ti
  const loaded=useSourceOptions(wire&&wid!==null?form.fields.flatMap(f=>f.source?[String(f.source)]:[]):[],false,fr);
  /** New item: the class comes from the fixed list the service accepts; an item of the same name asks for one more tick. */
  const newItem=page==="items"&&form.id==="newitem";const [sameName,setSameName]=useState(false);
+ /** New requisition: who has no department of their own names the one that pays here, so that the request goes to its approver at once. */
+ const newReq=page==="purchase-requisitions"&&form.id==="newpr";const [payers,setPayers]=useState<Opt[]|null>(null);
+ useEffect(()=>{if(!newReq)return;let live=true;
+  void getRequestUnits().catch(()=>[]).then(own=>own.length?null:payingDepartments(fr)).then(list=>{if(live)setPayers(list);},()=>{/* saved as a draft, as the message then says */});
+  return ()=>{live=false;};},[newReq,fr]);
  /** Staff appear by name from the HR staff directory; the grant reference stays when the directory cannot be read. */
  const directory=useStaffDirectory();
  const named=(src:string,o:Opt[]):Opt[]=>src==="staff"?o.map(([id,l])=>[id,directory.find(id)?.displayName??l]):o;
@@ -88,6 +95,7 @@ function Dialog({form:drawnForm,page,lang,refText,row,onClose,onSaved,title}:{ti
   options:f.type==="select"&&prefill[f.k]&&f.source?known(prefill[f.k],loaded[f.source]??[]):newItem&&f.k==="cs"?STOCK_CLASSES.map(([v,en,frw])=>[v,fr?frw:en] as Opt):f.source&&loaded[f.source]?named(f.source,loaded[f.source]):f.opts?.map(([en,frw])=>[en,fr?frw:en] as [string,string]),
   hint:f.source&&!(newItem&&f.k==="cs")?(fr?"Choisissez dans la liste : ":"Pick from the list: ")+SOURCE[f.source][fr?1:0]:undefined}));
  if(newItem&&sameName)fields.push({name:"same",label:fr?"Un article porte déjà ce nom : celui-ci est différent":"An item already has this name: this one is different",type:"checkbox"});
+ if(payers?.length)fields.push({name:"centre",label:fr?"Service qui paie":"Department that pays",type:"select",required:true,options:payers});
  const sources=[...new Set(form.fields.map(f=>f.source).filter(Boolean))] as string[];
  const why=fr?"ce formulaire ne peut pas encore être enregistré"+(sources.length?" ; listes non lues : "+sources.map(s=>SOURCE[s][1]).join(", "):"")+"."
   :"this form cannot be saved yet"+(sources.length?"; lists not read: "+sources.map(s=>SOURCE[s][0]).join(", "):"")+".";
@@ -128,7 +136,7 @@ function Dialog({form:drawnForm,page,lang,refText,row,onClose,onSaved,title}:{ti
   fields={fields} ok={okWord} close={fr?"Fermer":"Close"} notConnected={why} onClose={onClose}/></Dw7>;
 }
 
-const WIRE_MSG:Record<string,[string,string]>={confirm_required:["Tick the box to confirm.","Cochez la case pour confirmer."],
+const WIRE_MSG:Record<string,[string,string]>={department_not_found:["Choose the department that pays from the list.","Choisissez dans la liste le service qui paie."],confirm_required:["Tick the box to confirm.","Cochez la case pour confirmer."],
  reported_to_required:["Name the authority.","Indiquez l’autorité."],outcome_required:["Write the outcome.","Indiquez la conclusion."],
  reason_required:["Give the reason.","Indiquez le motif."],invalid_transition:["This record has changed: close and open it again.","Ce dossier a changé : fermez et rouvrez-le."],
  capability_denied:["You do not have permission for this step.","Vous n’avez pas la permission pour cette étape."],
@@ -196,6 +204,8 @@ export function SupplierSteps({row,lang,onSaved}:{row:WireRow;lang:Lang;onSaved?
   {step&&<Dw7><div className="cx-acts"><StockFormButton page="suppliers" id="supst" lang={lang} label={ask} title={ask+" : "+name} row={row} refText={name} onSaved={onSaved}/></div></Dw7>}</>;
 }
 
+/** A day in words, as in the list of quotations under it (the service sends a full time stamp). */
+const dayWords=(v:unknown,fr:boolean)=>{const d=new Date(String(v??""));return Number.isNaN(d.getTime())?"—":new Intl.DateTimeFormat(fr?"fr-FR":"en-GB",{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"}).format(d);};
 type Quote={supplier_ref?:string;quote_ref?:string;amount_minor?:number;currency?:string;valid_until?:string;expired?:boolean};
 /** The quotations of one requisition (GET M21/procurement/{itemId}/quotations), one row each with the drawn "Choose" (form choose). */
 function QuoteRows({itemId,lang,row}:{itemId:string;lang:Lang;row:WireRow}){
@@ -213,8 +223,8 @@ function QuoteRows({itemId,lang,row}:{itemId:string;lang:Lang;row:WireRow}){
    <thead><tr><th scope="col">{fr?"Fournisseur":"Supplier"}</th><th scope="col">{fr?"Total":"Total"}</th><th scope="col">{fr?"Valable jusqu’au":"Valid until"}</th><th scope="col"><span className="visually-hidden">{fr?"Action":"Action"}</span></th></tr></thead>
    <tbody>{rows.map(q=>{const sup=String(q.supplier_ref??"");return <tr key={sup+String(q.quote_ref??"")}>
     <td>{names[sup]??(fr?"Fournisseur non nommé":"Supplier not named")}</td><td>{typeof q.amount_minor==="number"?q.amount_minor.toLocaleString(fr?"fr-FR":"en-GB")+" "+(q.currency??""):"—"}</td>
-    <td>{String(q.valid_until??"—")}</td>
-    <td><button type="button" className="button-secondary b" disabled={q.expired===true} onClick={()=>setPick(sup)}><Check aria-hidden="true" strokeWidth={2}/><span>{fr?form.fr:form.en}</span></button></td></tr>;})}</tbody>
+    <td>{dayWords(q.valid_until,fr)}</td>
+    <td><button type="button" className="button-secondary b" disabled={q.expired===true} onClick={()=>setPick(sup)}><Check aria-hidden="true" strokeWidth={2}/>{/* The supplier stands in the same row: the button says the act alone, never the "{ref}" of the drawing. */}<span>{(fr?form.fr:form.en).replace("{ref}","").trim()}</span></button></td></tr>;})}</tbody>
   </table>}
   {pick&&<Dialog form={form} page="quotations" lang={lang} refText={names[pick]??""} row={{...row,supplierId:pick}} onClose={()=>{setPick(null);setTick(x=>x+1);}}/>}
  </section>;

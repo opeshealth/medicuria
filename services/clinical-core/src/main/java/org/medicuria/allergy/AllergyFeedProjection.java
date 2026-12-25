@@ -54,7 +54,10 @@ public final class AllergyFeedProjection {
  public static Result project(UUID tenant,UUID patient,HeadView head,List<ItemView> items,Map<String,Object> policy,Map<String,Object> codeMap){
   if(head==null)return no("NOT_ASSESSED");
   boolean unknown="UNKNOWN".equals(head.state());
-  if(!unknown&&(policy==null||codeMap==null))return withdrawn(tenant,patient,head,"FEED_UNCONFIGURED");
+  // "No known allergies", said explicitly, holds nothing to translate: it goes to the kitchen without the hospital's translation list. A patient with
+  // an allergy still waits for that list.
+  boolean noneKnown="NO_KNOWN_ALLERGIES".equals(head.state());
+  if(!unknown&&!noneKnown&&(policy==null||codeMap==null))return withdrawn(tenant,patient,head,"FEED_UNCONFIGURED");
   List<String> codes=new ArrayList<>();
   switch(head.state()){
    case "UNKNOWN","NO_KNOWN_ALLERGIES"->{}

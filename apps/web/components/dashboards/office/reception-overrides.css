@@ -158,7 +158,11 @@
     }
 .dw-4 .cx-tb td .button-primary, .dw-4 .cx-tb td .button-secondary {
         --control-height: 48px;
-        min-height: 48px
+        min-height: 48px;
+        /* A long French name ("Fiche d’enregistrement") goes to a second line instead of running out of its button. */
+        height: auto;
+        max-width: 100%;
+        white-space: normal
     }
 }
 .dw-4 .cx-three a, .dw-4 .cx-three button {

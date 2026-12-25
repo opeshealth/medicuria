@@ -77,3 +77,7 @@ test("a job without the print right sees closed print buttons with the reason, a
  assert.match(cx("words.ts"),/"Your job does not print these papers\.":"Votre poste/);assert.match(cx("refusal-words.ts"),/capability_denied:\["Your job does not allow this step/);
 });
 test("the ledger counts the accounts of the ways to pay as money held",()=>assert.ok(cx("Books.tsx").includes('r.cls==="5"||isMoney.has(r.code)')));
+test("no 36-sign reference in Billing setup or in the recent documents, and each document says what it is",()=>{
+ assert.match(cx("CheckDocument.tsx"),/const shortRef=/);assert.ok(cx("CheckDocument.tsx").includes('w(NAME[str(x.docCode)])+" ":""}{numberOf(x)}'));
+ assert.ok(!cx("Setup.tsx").includes('· {str(r.source_code??"")}'));
+});

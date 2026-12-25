@@ -33,7 +33,8 @@ import {classifyQuery,phoneSearchRequest,searchRequest} from "../../../lib/regis
 import {call as billingCall} from "../../../lib/billing-and-cashier/client";
 import {PAYMENT_REFUSALS,isPaymentWait,paymentFilterOf,paymentFilters,paymentKind,paymentWords} from "../../../lib/payment-state";
 import {announceQueueChanged} from "../../../lib/billing-and-cashier/queue-events";
-import {staffName,useStaffNames,type StaffList} from "../../notes/use-staff-names";
+import {staffName,type StaffList} from "../../notes/use-staff-names";
+import {useStaffNames} from "../lab-kit";
 import {PrintFooter,PrintLetterhead,PrintTitle,PrintWatermark,usePrintLetterhead} from "../../print/Letterhead";
 import {currentPrintRelease,printWithRelease,subscribePrintRelease} from "../../print/print-release";
 import {useLab,useLabList,usePatientLabel,useTestNames,rows,s,when,words,type Row} from "../lab-kit";
@@ -704,7 +705,7 @@ function ReportPaper({order,results,report,critical,tests,names,who,model,lang,p
   <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:10,borderBottom:"1px solid var(--border)",padding:"12px 0"}}>{facts.map(([k,v])=><div key={k}><span style={grey}>{k}</span><br/><b>{v}</b></div>)}</div>
   <table style={{width:"100%",borderCollapse:"collapse",marginTop:14,fontSize:12}}><thead><tr>{["Analyte",say("Result","Résultat"),say("Flag","Signal"),say("Unit","Unité"),say("Reference range","Intervalle de référence")].map(h=><th key={h} scope="col" style={head}>{h}</th>)}</tr></thead>
    <tbody>{[...byTest].map(([code,list])=>{const test=tests[code];return <Fragment key={code}>
-    <tr><td colSpan={5} style={{border:0,padding:"9px 6px 3px"}}><b>{s(test?.display)||plainCode(code,lang)}</b> <span style={grey}>{[s(test?.terminologyCode)?(s(test?.terminologySystem)+" "+s(test?.terminologyCode)).trim():"",plainCode(s(test?.specimenTypeCode),lang)].filter(Boolean).join(" · ")}</span></td></tr>
+    <tr><td colSpan={5} style={{border:0,padding:"9px 6px 3px"}}><b>{s(test?.display)||plainCode(code,lang)}</b> <span style={grey}>{[s(test?.terminologyCode)?((/:/.test(s(test?.terminologySystem))?"":s(test?.terminologySystem))+" "+s(test?.terminologyCode)).trim():"",plainCode(s(test?.specimenTypeCode),lang)].filter(Boolean).join(" · ")}</span></td></tr>
     {list.map(r=>{const flag=flagLetters(r);return <tr key={s(r.resultId)}><td style={cell}>{plainCode(s(r.analyteCode),lang)}</td><td style={{...cell,fontWeight:flag?700:500,color:flag?"var(--danger)":"inherit"}}>{r.valueKind==="NOT_PERFORMED"?valueWords(r,lang):rawValue(r)||"—"}</td>
      <td style={{...cell,color:"var(--danger)",fontWeight:700}}>{flag}</td><td style={cell}>{s(r.unit)}</td><td style={cell}>{rangeText(r,lang)||"—"}</td></tr>;})}
     {notReported(report).filter(l=>l.testCode===code).map(l=><tr key={"n"+l.analyteCode}><td style={cell}>{plainCode(l.analyteCode,lang)}</td><td style={{...cell,...grey}} colSpan={4}>{say("Not reported","Non rendu")}</td></tr>)}</Fragment>;})}</tbody></table>

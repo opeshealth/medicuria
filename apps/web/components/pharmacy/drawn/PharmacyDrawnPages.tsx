@@ -757,7 +757,7 @@ function OutTable({rows,stockRead,med,queueFailed,drawer,done}:{rows:OutRows|nul
   <p className={css.g} style={{marginTop:8}}>{y.outFoot}</p></>;
 }
 /** Drawn "Request from stores" for one medicine: the pharmacy's own medicine request, listed under Procurement. The general stock office never holds medicines. */
-function StoresRequestForm({code,med,done}:{code:string;med:ReturnType<typeof useMedicineNames>;done:(m:string)=>void}){
+export function StoresRequestForm({code,med,done}:{code:string;med:ReturnType<typeof useMedicineNames>;done:(m:string)=>void}){
  const {lang,say}=useSay();const [n,setN]=useState(""),[err,setErr]=useState(""),[busy,setBusy]=useState(false);const id=useRef("");
  const send=async()=>{
   const quantity=Number(n);if(!Number.isSafeInteger(quantity)||quantity<1)return setErr(say("Choose the medicine and a quantity above 0.","Choisissez le médicament et une quantité supérieure à 0."));
@@ -839,6 +839,8 @@ function ApproveExpiredForm({changed}:{changed:()=>void}){
    <p className={css.g}>{say("To reject one, open it under Inventory, Movements.","Pour en rejeter une, ouvrez-la dans Inventaire, Mouvements.")}</p>
    <Ok err={err} icon={CheckCheck} off={at!==null&&say(`Approving ${at} of ${picked.length}…`,`Approbation ${at} sur ${picked.length}…`)} onClick={()=>void go()}>{say(`Approve ${picked.length}`,`Approuver ${picked.length}`)}</Ok></>}</>;
 }
+/** Why a patient is counselled, in words; a topic written by a person is shown as written. */
+const topicWord=(v:unknown,say:(en:string,fr:string)=>string)=>s(v)==="NEW_MEDICINE"?say("New medicine","Nouveau médicament"):s(v)==="CONTROLLED_MEDICINE"?say("Controlled medicine","Médicament contrôlé"):s(v);
 /** Stock, movements and what is out of stock. */
 function InventoryPage(){
  const {lang,say}=useSay();const {toast}=useIo();const x=useStock();const drawer=useDrawer();const [tab,setTab]=useState<"Stock"|"Movements"|"Out of stock">("Stock");const [doc,setDoc]=useState<DocId|null>(null);const me=useCurrentStaff(),staff=useStaffNames();const who=(id:unknown)=>s(id)?staffName(staff,s(id),lang):"—";const [ttick,setTTick]=useState(0);const transfersRead=useRead<Row[]>("transfers",ttick),transfers=rowsOf(transfersRead);const openDoc=useDocOpener(setDoc),unread=useUnread();
@@ -902,7 +904,7 @@ function ReturnsPage(){
   {/* The service gives the 200 latest decided movements: a list that stops there must say so. */}
   {(x.moves?.filter(m=>moveState(m)!=="Proposed").length??0)>=200&&<Note icon={Info}>{say("This page and its report show the 200 latest decided movements only.","Cette page et son rapport ne montrent que les 200 derniers mouvements décidés.")}</Note>}
   <List rows={fromRead(x.movesRead,()=>[...(waste??[])].sort((a,b)=>s(b.proposedAt).localeCompare(s(a.proposedAt))))} keyOf={m=>s(m.movementId)} label={say("Returns & Waste","Retours et pertes")} search={m=>x.med(m.productCode)+s(m.movementType)} empty={say("Nothing matches.","Rien ne correspond.")}
-   cols={[{head:say("Date","Date"),cell:m=>date(m.proposedAt)},{head:say("Medicine","Médicament"),cell:m=><Link className={css.blue} style={{fontWeight:700,textDecoration:"underline"}} href={medicineHref(m.productCode)??"#"}>{x.med(m.productCode)}</Link>,sort:m=>x.med(m.productCode)},{head:say("Type","Type"),cell:m=>say(...(TYPE[s(m.movementType)]??["—","—"])),sort:m=>s(m.movementType)},{head:say("Quantity","Quantité"),cell:m=>qty(m.quantity),sort:m=>Number(qty(m.quantity)||0)},{head:say("Condition and outcome","État et suite"),cell:m=>returnWords(m,say)||"—"}]}/>
+   cols={[{head:say("Date","Date"),cell:m=>date(m.proposedAt)},{head:say("Medicine","Médicament"),cell:m=><Link className={css.blue} style={{fontWeight:700,textDecoration:"underline"}} href={medicineHref(m.productCode)??"#"}>{x.med(m.productCode)}</Link>,sort:m=>x.med(m.productCode)},{head:say("Type","Type"),cell:m=>say(...(TYPE[s(m.movementType)]??["—","—"])),sort:m=>s(m.movementType)},{head:say("State","État"),cell:m=><Tag tone={moveState(m)} text={word(lang,moveState(m))}/>,sort:moveState},{head:say("Quantity","Quantité"),cell:m=>qty(m.quantity),sort:m=>Number(qty(m.quantity)||0)},{head:say("Condition and outcome","État et suite"),cell:m=>returnWords(m,say)||"—"}]}/>
   <Card title={say("Returns and write-offs waiting","Retours et pertes en attente")}>{waste===null&&<p className={css.g} role="status">{unread(x.movesRead)}</p>}{waste!==null&&!waste.some(m=>moveState(m)==="Proposed")&&<p className={css.g}>{say("None.","Aucun.")}</p>}{(waste??[]).filter(m=>moveState(m)==="Proposed").map(m=><Line key={s(m.movementId)}><span>{s(m.movementId).slice(0,8).toUpperCase()} · {x.med(m.productCode)} × {qty(m.quantity)} · {say(...(TYPE[s(m.movementType)]??["",""]))}</span><span><Tag tone="Proposed" text={word(lang,"Proposed")}/> {ownMove(m,me)?say("Another person approves","Une autre personne approuve"):!rights.approve?say("The pharmacist approves","Le pharmacien approuve"):<B icon={CheckCheck} onClick={()=>drawer.open({title:s(m.movementId).slice(0,8).toUpperCase()+" · "+say(...(TYPE[s(m.movementType)]??["",""])),body:<Decide m={m} med={x.med} by={who(m.proposedBy)} done={ok(say("Decision recorded","Décision enregistrée"))}/>})}>{say("Approve or reject","Approuver ou rejeter")}</B>}</span></Line>)}</Card>
   {doc&&<DocPreview docId={doc} lang={lang} onClose={()=>setDoc(null)} data={{stock:x.stock??[],moves:x.moves??[],med:x.med,person:()=> "—",today:todayStr()}}/>}
   {drawer.node}</>;
@@ -911,7 +913,7 @@ function ReturnsPage(){
 // ---------------- Procurement, Counselling, Medication Review, Drug Interactions ----------------
 function CounsellingDoneForm({r,done}:{r:Row;done:(m:string)=>void}){
  const {lang,say}=useSay();const {post,busy}=useIo();const [explained,setExplained]=useState(false),[note,setNote]=useState(""),[err,setErr]=useState("");
- return <><p>{s(r.topic)}</p>
+ return <><p>{topicWord(r.topic,say)}</p>
   <Check label={say("The patient explained it back","Le patient l’a répété avec ses mots")} checked={explained} onChange={setExplained}/>
   <Field label={say("Note","Note")}><textarea rows={3} value={note} onChange={e=>{setNote(e.target.value);setErr("");}}/></Field>
   <Ok err={err} icon={CheckIcon} off={busy&&say("Working…","En cours…")} onClick={()=>{if(!explained)return setErr(say("Tick after the patient explained it back.","Cochez après que le patient l’a répété avec ses mots."));void post("counselling/"+s(r.recordId).toLowerCase()+"/done",{note:note.trim()||null,explainedBack:true}).then(x=>x.ok?done(say("Counselling recorded","Conseil enregistré")):setErr(serverMessage(x.error,lang)));}}>{say("Mark done","Marquer comme fait")}</Ok></>;
@@ -923,7 +925,7 @@ function CounsellingPage(){
  const drawer=useDrawer();
  const stateOf=(c:Row):string=>s(c.status)==="DONE"?"Done":"Waiting";
  return <><List rows={fromRead(read,r=>r)} keyOf={c=>s(c.recordId)} label={say("Counselling","Conseil")} search={c=>names(c.patientRef)+" "+s(c.topic)} chips={[{key:"Waiting",text:say("Waiting","En attente")},{key:"Done",text:say("Done","Terminé")}]} chipOf={stateOf}
-  empty={say("Nothing matches.","Rien ne correspond.")} cols={[{head:say("Patient","Patient"),cell:c=>names(c.patientRef),sort:c=>names(c.patientRef)},{head:say("Topic","Sujet"),cell:c=>s(c.topic)},{head:say("State","État"),cell:c=><Tag tone={stateOf(c)} text={word(lang,stateOf(c))}/>,sort:stateOf},{head:"",cell:c=>stateOf(c)==="Done"?"—":<B icon={CheckIcon} onClick={()=>drawer.open({title:say("Counselling","Conseil")+" · "+names(c.patientRef),body:<CounsellingDoneForm r={c} done={m=>{drawer.close();toast(m);setTick(n=>n+1);}}/>})}>{say("Mark done","Marquer comme fait")}</B>}]}/>
+  empty={say("Nothing matches.","Rien ne correspond.")} cols={[{head:say("Patient","Patient"),cell:c=>names(c.patientRef),sort:c=>names(c.patientRef)},{head:say("Topic","Sujet"),cell:c=>topicWord(c.topic,say)},{head:say("State","État"),cell:c=><Tag tone={stateOf(c)} text={word(lang,stateOf(c))}/>,sort:stateOf},{head:"",cell:c=>stateOf(c)==="Done"?"—":<B icon={CheckIcon} onClick={()=>drawer.open({title:say("Counselling","Conseil")+" · "+names(c.patientRef),body:<CounsellingDoneForm r={c} done={m=>{drawer.close();toast(m);setTick(n=>n+1);}}/>})}>{say("Mark done","Marquer comme fait")}</B>}]}/>
   {drawer.node}</>;
 }
 function ReviewDecisionForm({r,start="",done}:{r:Row;start?:string;done:(decision:string,doctorTold:boolean)=>void}){

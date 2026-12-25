@@ -55,3 +55,9 @@ test("a finished trip is not counted under Delays and exceptions; an open delay 
   assert.deepEqual(items.map(i=>i.key),["form-e1111111"],id);
  }
 });
+test("a claim whose answer was recorded before the two were joined is not offered for sending again",()=>{
+ const area=home("M20").areas.find(a=>a.sources.includes("form-submissions"));
+ const claim=id=>({id,status:"OK",fields:{f1:"Payer"}}),empty=Object.fromEntries(home("M20").sources.map(x=>[x.id,[]]));
+ const items=area.pick({...empty,"form-claims":[claim("dc2e0feb-0000-4000-8000-000000000001"),claim("aa2e0feb-0000-4000-8000-000000000002")],"form-submissions":[{id:"s1",status:"DONE",fields:{f0:"DC2E0FEB"}}]});
+ assert.deepEqual(items.map(i=>i.key),["start-form-aa2e0feb-0000-4000-8000-000000000002"]);
+});

@@ -67,13 +67,15 @@ async function read(route:string):Promise<Read>{
 }
 
 const W={
- en:{status:{EXPIRED:"Expired",EXPIRING:"Expiring",PENDING:"Waiting",APPROVED:"Approved",REJECTED:"Rejected",COUNT_WAITING:"Waiting approval",BELOW:"At or below reorder"},
+ en:{status:{EXPIRED:"Expired",EXPIRING:"Expiring",PENDING:"Waiting",APPROVED:"Approved",REJECTED:"Rejected",COUNT_WAITING:"Waiting approval",BELOW:"At or below reorder",TO_COUNT:"To count",CLOSED:"Closed"},
+  countKind:{FULL:"Full count",CYCLE:"Cycle count"},everyCategory:"All categories",countNow:"Count",
   dir:{INCREASE:"+",DECREASE:"−"},open:"Open",notBuilt:"Not available yet.",noRead:"This list could not be read. This does not mean it is empty.",
   denied:"Your job does not include this list.",off:"Stores is not switched on for this hospital.",login:"Sign in again to continue.",
   partial:"Not available yet.",days:(n:number)=>n<0?`${-n} days ago`:`in ${n} days`,today:"Today this work is done on: ",
   useFirst:"Use first",dispose:"Dispose",approve:"Approve",reject:"Reject",createReq:"Create requisition",reqCreated:"Purchase requisition recorded.",beingBought:"Already being bought",reqWhy:(point:unknown)=>`Stock is at or below its reorder point (${point}).`,print:"Print",buckets:(a:number,b:number,c:number)=>`Expiring within 30d: ${a} · 90d: ${b} · 180d: ${c}`,ven:(v:string)=>`VEN ${v}`,recount:"Recount needed on variance",
   search:"Search this list",reasons:{DAMAGED:"Damaged",EXPIRED_WRITE_OFF:"Expired write-off",LOST:"Lost",FOUND:"Found",DATA_CORRECTION:"Data correction",COUNT_VARIANCE:"Count variance"} as Record<string,string>},
- fr:{status:{EXPIRED:"Périmé",EXPIRING:"Bientôt périmé",PENDING:"En attente",APPROVED:"Approuvé",REJECTED:"Refusé",COUNT_WAITING:"En attente d’approbation",BELOW:"Au seuil de commande ou en dessous"},
+ fr:{status:{EXPIRED:"Périmé",EXPIRING:"Bientôt périmé",PENDING:"En attente",APPROVED:"Approuvé",REJECTED:"Refusé",COUNT_WAITING:"En attente d’approbation",BELOW:"Au seuil de commande ou en dessous",TO_COUNT:"À compter",CLOSED:"Clos"},
+  countKind:{FULL:"Inventaire complet",CYCLE:"Inventaire tournant"},everyCategory:"Toutes les catégories",countNow:"Compter",
   dir:{INCREASE:"+",DECREASE:"−"},open:"Ouvrir",notBuilt:"Pas encore disponible : aucun service n’enregistre cette étape.",noRead:"Cette liste n’a pas pu être lue. Cela ne signifie pas qu’elle est vide.",
   denied:"Votre fonction ne donne pas accès à cette liste.",off:"Le magasin n’est pas activé pour cet hôpital.",login:"Reconnectez-vous pour continuer.",
   partial:"Pas encore disponible : le service du magasin ne donne pas cette vue.",days:(n:number)=>n<0?`il y a ${-n} jours`:`dans ${n} jours`,today:"Aujourd’hui, ce travail se fait sur : ",
@@ -82,17 +84,23 @@ const W={
 };
 type Words=(typeof W)["en"];
 
+/** Planned and closed count sheets (GET office/count-sheets). A planned count has no count line yet, so the list of open counts cannot show it. */
+async function countSheets():Promise<Row[]>{
+ try{const got=await askOnce<{items?:Row[]}>(OFFICE+"count-sheets?limit=100");
+  return (got.items??[]).filter(r=>r.planned===true||str(r.state)==="CLOSED").map(r=>({sheetId:r.sheetId,recordNo:r.reference,kind:r.kind,scope:r.scope,bin:r.store,lines:r.lines,counted:r.counted,state:r.state,requestedAt:r.plannedAt,requestedBy:r.plannedBy}));
+ }catch{return [];/* the open counts are still listed */}
+}
 /** Which drawn chip a row belongs to (the first chip, All, holds every row read). Chips not listed here have no server view. */
 function chipOf(page:LivePage,r:Row):number[]{
  switch(page){
   case "reorder":return [];
   case "batches-and-expiry":return [str(r.status)==="EXPIRED"?1:2];
   case "adjustments":return [str(r.state)==="PENDING"?1:str(r.state)==="APPROVED"?3:str(r.state)==="REJECTED"?4:-1];
-  case "stock-counts":return [2];
+  case "stock-counts":return !str(r.sheetId)?[2]:[str(r.state)==="TO_COUNT"?1:str(r.state)==="CLOSED"?3:2,str(r.kind)==="FULL"?5:4];
  }
 }
 /** Drawn chips that the read covers (others show no count and the "not available" line). */
-const KNOWN:Record<LivePage,number[]>={reorder:[0],"batches-and-expiry":[1,2],adjustments:[0,1,3,4],"stock-counts":[0,2]};
+const KNOWN:Record<LivePage,number[]>={reorder:[0],"batches-and-expiry":[1,2],adjustments:[0,1,3,4],"stock-counts":[0,1,2,3,4,5]};
 
 // quick: setting stock_show_batch_quick_actions ("Use first" and "Dispose" on batch rows), shown as shipped.
 type RowActions={useFirst:(r:Row)=>void;decide:(r:Row,accept:boolean)=>void;/** A refusal needs its reason: it goes through the drawn form. */lang:Lang;reload:()=>void;/** The hospital currency: a recorded price in another one is not proposed. */currency:string;reqSaved:()=>void;/** The row whose form another page asked to open. */startId:string;busy:boolean;quick?:boolean};
@@ -118,7 +126,13 @@ function cells(page:LivePage,r:Row,w:Words,href:string,acts:RowActions):ReactNod
     w.reasons[reason]??reason,<span key="s" className={cx(css.opill,st==="APPROVED"?css.ok:st==="REJECTED"?css.urg:css.warn)}>{w.status[st as "PENDING"]??st}{str(r.reviewNote)&&<small className={css.sub}>{str(r.reviewNote)}</small>}</span>,
     <span key="a" className={css.actions}>{open}<Link key="p" className={cx("button-secondary",css.rowBtn)} href={"/workforce/stores/adjustments/"+str(r.adjustmentId)+"/print"}><Printer aria-hidden="true"/>{w.print}</Link>{st==="PENDING"&&<><button type="button" data-approve={str(r.adjustmentId)} className={cx("button-primary",css.rowBtn)} disabled={acts.busy} onClick={()=>acts.decide(r,true)}>{w.approve}</button>
      <StockFormButton page="adjustments" id="adjno" lang={acts.lang} label={w.reject} row={r} refText={stockRecordName(r,timeOf(r))} onSaved={acts.reload}/></>}</span>];}
-  case "stock-counts":return [<span key="c"><b>{stockRecordName(r,timeOf(r))}</b><small className={css.sub}>{[str(r.recordNo)?timeOf(r):"",str(r.askedBy)].filter(Boolean).join(" · ")}</small></span>,
+  case "stock-counts":if(str(r.sheetId)){const st=str(r.state);
+   // A planned sheet: what to count and how far it is. Counting is one press from here.
+   return [<span key="c"><b>{stockRecordName(r,timeOf(r))}</b><small className={css.sub}>{[str(r.recordNo)?timeOf(r):"",str(r.askedBy)].filter(Boolean).join(" · ")}</small></span>,
+    <span key="w">{w.countKind[str(r.kind) as "FULL"]??"—"}<small className={css.sub}>{str(r.scope)||w.everyCategory}</small></span>,str(r.bin)||"—",`${num(r.counted)??0} / ${num(r.lines)??0}`,
+    <span key="s" className={cx(css.opill,st==="CLOSED"?css.ok:css.warn)}>{w.status[st as "TO_COUNT"]??w.status.COUNT_WAITING}</span>,
+    <span key="a" className={css.actions}>{st==="TO_COUNT"&&<StockFormButton page="stock-counts" id="docount" lang={acts.lang} label={w.countNow} onSaved={acts.reload}/>}</span>];}
+   return [<span key="c"><b>{stockRecordName(r,timeOf(r))}</b><small className={css.sub}>{[str(r.recordNo)?timeOf(r):"",str(r.askedBy)].filter(Boolean).join(" · ")}</small></span>,
    <span key="w">{str(r.title)||"—"}<small className={css.sub}>{str(r.lot)}</small></span>,str(r.bin)||"—",1,<span key="s" className={cx(css.opill,css.warn)}>{w.status.COUNT_WAITING}</span>,
    // The sheet of this very count, where another person reads and signs it.
    <Link key="o" className={cx("button-secondary",css.rowBtn)} href={"/workforce/stores/stock-counts/"+str(r.countId)}><Eye aria-hidden="true"/>{w.open}</Link>];
@@ -145,9 +159,9 @@ export function StockLivePage({page}:{page:LivePage}){
  const [heldCount,setHeldCount]=useState<number|null>(null);
  const load=useCallback(()=>{void read(ROUTE[page]).then(async got=>{
    // The list of open counts carries no number and no name: both come from the office list of the same counts.
-   if(page==="stock-counts"&&got.state==="ok"){const all=await read(OFFICE+"counts?limit=100");
+   if(page==="stock-counts"&&got.state==="ok"){const [all,sheets]=await Promise.all([read(OFFICE+"counts?limit=100"),countSheets()]);
     const known=new Map((all.state==="ok"?all.rows:[]).map(c=>[str(c.countId),c] as const));
-    setData({state:"ok",rows:got.rows.map(r=>{const c=known.get(str(r.countId));return c?{...r,recordNo:c.recordNo,requestedBy:c.requestedBy}:r;})});return;}
+    setData({state:"ok",rows:[...sheets,...got.rows.map(r=>{const c=known.get(str(r.countId));return c?{...r,recordNo:c.recordNo,requestedBy:c.requestedBy}:r;})]});return;}
    if(page!=="reorder"||got.state!=="ok"){setData(got);return;}
    const more=await suggestions();setData({state:"ok",rows:got.rows.map(r=>({...r,...more.get(str(r.itemId))}))});});
   if(page==="batches-and-expiry")void read(OFFICE+"held-batches?limit=100").then(r=>setHeldCount(r.state==="ok"?r.rows.length:null));},[page]);
@@ -213,8 +227,8 @@ export function StockLivePage({page}:{page:LivePage}){
     :shown.length===0?<><Table caption={spec.title} cols={cols} rows={[]}/><Empty>{spec.empty??(lang==="fr"?"Rien ne correspond.":"Nothing matches.")}</Empty></>
     :<Table caption={spec.title} cols={cols} rows={shown.slice((at-1)*PER_PAGE,at*PER_PAGE).map((r,i)=>{const c=cells(page,r,w,href,rowActs);
      const picked=!!sel&&selId(sel)===selId(r);
-     return {key:str(r.adjustmentId)||str(r.countId)||(str(r.itemId)+str(r.lot)+str(r.bin))||String(i),
-      cells:selectable?[...c.slice(0,-1),<span key="sel" className={css.actions}>{c[c.length-1]}<button type="button" className={cx("button-secondary",css.rowBtn)} aria-pressed={picked} onClick={()=>setSel(picked?null:r)}><ClipboardList aria-hidden="true"/>{lang==="fr"?"Formulaires":"Forms"}</button></span>]:c};})}/>}
+     return {key:str(r.sheetId)||str(r.adjustmentId)||str(r.countId)||(str(r.itemId)+str(r.lot)+str(r.bin))||String(i),
+      cells:selectable&&!str(r.sheetId)?[...c.slice(0,-1),<span key="sel" className={css.actions}>{c[c.length-1]}<button type="button" className={cx("button-secondary",css.rowBtn)} aria-pressed={picked} onClick={()=>setSel(picked?null:r)}><ClipboardList aria-hidden="true"/>{lang==="fr"?"Formulaires":"Forms"}</button></span>]:c};})}/>}
    <StockPager page={at} pages={pages} onPage={setPg} lang={lang}/>
   </section>
   {page==="adjustments"&&<ShortDeliveries/>}

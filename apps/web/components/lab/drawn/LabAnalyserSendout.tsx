@@ -17,7 +17,8 @@ import {plainCode} from "../lab-text";
 import {criticalGap} from "../../../lib/lab/critical-check.mjs";
 import {DrawnTable,EmptyLine,ReadLine} from "../lab-drawn-bits";
 import {NotConnected} from "./NotConnected";
-import {staffName,useStaffNames} from "../../notes/use-staff-names";
+import {staffName} from "../../notes/use-staff-names";
+import {useStaffNames} from "../lab-kit";
 import {patientLabel,usePatientIdentities} from "../../shared-pickers/pickers";
 import {pages as css,f} from "../lab-classes";
 

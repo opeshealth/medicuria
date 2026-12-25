@@ -63,7 +63,7 @@ const dict={
   tWaiting:"Waiting for me",tUnstable:"Unstable patients",tSentOpen:"Sent, not accepted",tAccepted:"Accepted",tilesLabel:"Handover figures",noFigure:"No list yet",
   hoForMe:"For me",hoSentByMe:"Sent by me",hoHistory:"History",hoTabs:"Handover lists",hoList:"Handovers",hoNumber:"Number",hoShift:"Shift",hoTo:"To",hoPatients:"Patients",hoProgress:"Progress",hoOpen:"Open",me:"Me",
   stWritten:"Written",stSent:"Sent",stRead:"Read",stAccepted:"Accepted",
-  historyNotYet:"The history of past handovers is not listed yet: the service has no list of them.",sendBackTitle:"Send this note back",sendBackReason:"Reason",chooseReasonFirst:"Choose a reason first.",
+  historyNotYet:"The history of past handovers is not listed yet: the service has no list of them.",sendBackTitle:"Send this note back",withdrawTitle:"Withdraw this handover",sentWaiting:"Sent by you, waiting to be accepted",sendBackReason:"Reason",chooseReasonFirst:"Choose a reason first.",
   dTasks:"Tasks",reportIncident:"Report incident",dHandover:"Handover",accept:"Accept",sendBack:"Send back",notesToAccept:"Notes to accept",acceptSub:"Accept each note, or send it back with a reason",sheetTitle:"Handover sheet",colNote:"Note",colReceived:"Received",colState:"State",waitingAccept:"Waiting",
   sub01:"What you must do, and what you asked others to do",sub04:"Pass your patients safely to the next shift. Nothing is handed over until the receiver accepts it.",kForMe:"For me",kToVerify:"To verify",kMissed:"Missed",kDone:"Completed",byState:"Tasks by state",byPerson:"Tasks by person",allTasks:"All",inboxSub:"Accept each note, or send it back with a reason",printSheet:"Print handover sheet",
   openTask:"Open task",context:"Selected patient",start:"Tasks are listed most urgent first. Open a task to carry its patient into the care plan or the task.",loading:"Loading…",unsaved:"You have unsaved changes. Use the action for this form to save them before leaving.",discardTitle:"Leave these changes?",keep:"Keep editing",discard:"Discard changes and continue",clear:"Clear form",noContext:"No patient is selected. Open a task from the worklist, or choose the patient below.",language:"Language",gated:"Clinical use is not certified. Nursing actions require independent hospital authorization.",
@@ -87,7 +87,7 @@ const dict={
   tWaiting:"À accepter",tUnstable:"Patients instables",tSentOpen:"Envoyées, non acceptées",tAccepted:"Acceptées",tilesLabel:"Chiffres des transmissions",noFigure:"Pas encore de liste",
   hoForMe:"Pour moi",hoSentByMe:"Envoyées par moi",hoHistory:"Historique",hoTabs:"Listes de transmissions",hoList:"Transmissions",hoNumber:"Numéro",hoShift:"Équipe",hoTo:"À",hoPatients:"Patients",hoProgress:"Avancement",hoOpen:"Ouvrir",me:"Moi",
   stWritten:"Écrite",stSent:"Envoyée",stRead:"Lue",stAccepted:"Acceptée",
-  historyNotYet:"L’historique des transmissions n’est pas encore listé : le service n’en a pas la liste.",sendBackTitle:"Renvoyer cette note",sendBackReason:"Motif",chooseReasonFirst:"Choisissez d’abord un motif.",
+  historyNotYet:"L’historique des transmissions n’est pas encore listé : le service n’en a pas la liste.",sendBackTitle:"Renvoyer cette note",withdrawTitle:"Retirer cette transmission",sentWaiting:"Envoyées par vous, en attente d’acceptation",sendBackReason:"Motif",chooseReasonFirst:"Choisissez d’abord un motif.",
   dTasks:"Tâches",reportIncident:"Déclarer un incident",dHandover:"Transmissions",accept:"Accepter",sendBack:"Renvoyer",notesToAccept:"Notes à accepter",acceptSub:"Acceptez chaque note ou renvoyez-la avec un motif",sheetTitle:"Fiche de transmission",colNote:"Note",colReceived:"Reçue",colState:"État",waitingAccept:"En attente",
   sub01:"Ce que vous devez faire et ce que vous avez demandé",sub04:"Transmettez vos patients en sécurité. Rien n'est transmis avant acceptation.",kForMe:"Pour moi",kToVerify:"À vérifier",kMissed:"En retard",kDone:"Terminées",byState:"Tâches par état",byPerson:"Tâches par personne",allTasks:"Toutes",inboxSub:"Acceptez chaque note, ou renvoyez-la avec un motif",printSheet:"Imprimer la fiche de transmission",
   openTask:"Ouvrir la tâche",context:"Patient sélectionné",start:"Les tâches sont classées de la plus urgente à la moins urgente. Ouvrez une tâche pour emporter son patient vers le plan de soins ou la tâche.",loading:"Chargement…",unsaved:"Des modifications ne sont pas enregistrées. Utilisez l’action du formulaire pour les enregistrer avant de quitter.",discardTitle:"Quitter ces modifications ?",keep:"Continuer la saisie",discard:"Abandonner et continuer",clear:"Effacer le formulaire",noContext:"Aucun patient n’est sélectionné. Ouvrez une tâche de la liste ou choisissez le patient ci-dessous.",language:"Langue",gated:"L’utilisation clinique n’est pas certifiée. Les actions infirmières nécessitent une autorisation hospitalière indépendante.",
@@ -294,7 +294,7 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
  // Drawn Handover page: the search and sort of "notes to accept", the tab under the figures, the handover opened with "Open", and "Send back" with its reason.
  const [hoQuery,setHoQuery]=useState(""),[hoSort,setHoSort]=useState<{key:"patient"|"note"|"from"|"state";dir:1|-1}>({key:"patient",dir:1});
  const [hoTab,setHoTab]=useState<"me"|"sent"|"history">("me"),[hoOpenId,setHoOpenId]=useState("");
- const [sendBack,setSendBack]=useState<{h:Json;reason:string;error:string}|null>(null);
+ const [sendBack,setSendBack]=useState<{h:Json;reason:string;error:string;withdraw?:boolean}|null>(null); // withdraw: the sender takes the note back, otherwise the receiver sends it back
  const [changingStay,setChangingStay]=useState(false);
  const [hoChecks,setHoChecks]=useState({allergies:false,mar:false,vitals:false,tasks:false});
  // V497: the open tasks and due doses the sender carries over to the receiving nurse (HandoverCarryOver).
@@ -484,6 +484,7 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
  const hoHead=(k:typeof hoSort.key,label:string)=><SortHead label={label} on={hoSort.key===k} dir={hoSort.dir===1?"asc":"desc"} onSort={()=>setHoSort(x=>({key:k,dir:x.key===k?(-x.dir as 1|-1):1}))}/>;
  // The drawn title names the night shift: said when every note received was written for that shift.
  const fromNight=!!received.rows?.length&&received.rows.every(h=>/\bnight\b|\bnuit\b/i.test(str(h.shiftLabel)));
+ const sentOpen=(sentByMe.rows??[]).filter(h=>str(h.status)==="SUBMITTED");
  const hoTop=<>
   <section className={d2.notesCard} aria-labelledby="ho-notes-title" data-handover-notes="">
    <h2 id="ho-notes-title">{fromNight?t.hoNightTitle:t.hoNotesTitle}</h2><small>{t.acceptSub}</small>
@@ -504,6 +505,18 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
     <ListFoot lang={lang} paging={hoPaged.foot}/>
    </>)}
   </section>
+  {/* A patient has one open handover at a time: a second one is refused until the first is accepted or withdrawn. The sender withdraws it here. */}
+  {sentOpen.length?<section className={d2.notesCard} aria-labelledby="ho-sent-title" data-handover-sent-open="">
+   <h2 id="ho-sent-title">{t.sentWaiting}</h2>
+   <div className={listIn}><table className={listClass}>
+    <thead><tr><th scope="col"><WordIcon words={t.patient}/>{t.patient}</th><th scope="col"><WordIcon words={t.colNote}/>{t.colNote}</th><th scope="col"><WordIcon words={t.hoTo}/>{t.hoTo}</th><th scope="col"><WordIcon words={t.hoAction}/>{t.hoAction}</th></tr></thead>
+    <tbody>{sentOpen.map(h=><tr key={str(h.handoverId)}>
+     <td data-label={t.patient}><b>{patientName(h.patientId)}</b></td>
+     <td data-label={t.colNote}>{str(h.situation)||"—"}</td>
+     <td data-label={t.hoTo}>{staffName(h.receiverId)}</td>
+     <td data-label={t.hoAction} data-action=""><button type="button" className={"button-secondary "+d2.rowBtn} disabled={busy} onClick={()=>setSendBack({h,reason:"",error:"",withdraw:true})}><Undo2 aria-hidden="true"/>{t.withdraw}</button></td>
+    </tr>)}</tbody></table></div>
+  </section>:null}
   <PrintRow start><button type="button" className={printButton} disabled={!received.rows?.length} onClick={()=>handoverSheet.print(t.sheetTitle)}><Printer aria-hidden="true"/>{t.printSheet}</button></PrintRow>
   {handoverSheet.sheet(t.sheetTitle,<table><thead><tr><th>{t.patient}</th><th>{t.colNote}</th><th>{t.colReceived}</th><th>{t.colState}</th></tr></thead>
    <tbody>{(received.rows??[]).map(h=><tr key={str(h.handoverId)}><td>{patientName(h.patientId)}</td><td>{str(h.situation)||"—"}</td><td>{when(h.submittedAt)}{unverified(h)}</td><td>{t.waitingAccept}</td></tr>)}</tbody></table>)}
@@ -692,15 +705,15 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
      </div>
     </>}
    </DetailPanel>
-   <InFrontDialog open={sendBack!==null} onClose={()=>setSendBack(null)} title={t.sendBackTitle} icon={Undo2} lang={lang} busy={busy} size="simple"
+   <InFrontDialog open={sendBack!==null} onClose={()=>setSendBack(null)} title={sendBack?.withdraw?t.withdrawTitle:t.sendBackTitle} icon={Undo2} lang={lang} busy={busy} size="simple"
     patient={sendBack&&ok(str(sendBack.h.patientId))?{name:patientName(sendBack.h.patientId)}:undefined}>
     {sendBack&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();const reason=sendBack.reason;
       if(!isNursingReason("handover",reason)){setSendBack({...sendBack,error:t.chooseReasonFirst});return;}
-      const h=sendBack.h;setSendBack(null);void act("ho-rej-"+str(h.handoverId),"handovers/"+str(h.handoverId)+"/reject",{reasonCode:reason},async()=>setHoOpenId(""));}}>
+      const h=sendBack.h;setSendBack(null);void act((sendBack.withdraw?"ho-withdraw-":"ho-rej-")+str(h.handoverId),"handovers/"+str(h.handoverId)+(sendBack.withdraw?"/withdraw":"/reject"),{reasonCode:reason},async()=>setHoOpenId(""));}}>
      <p>{str(sendBack.h.situation)}</p>
      <Field lang={lang} label={t.sendBackReason} required><select id="ho-back-reason" value={sendBack.reason} required onChange={e=>setSendBack(x=>x&&{...x,reason:e.target.value,error:""})}><option value="">{t.chooseReason}</option>{NURSING_REASONS.handover.map(r=><option key={r.code} value={r.code}>{lang==="fr"?r.fr:r.en}</option>)}</select></Field>
      {sendBack.error&&<p role="alert" className={d2.alert}>{sendBack.error}</p>}
-     <div className={styles.actions}><button type="submit" className={styles.primaryAction}><Undo2 aria-hidden="true"/>{t.sendBack}</button></div>
+     <div className={styles.actions}><button type="submit" className={styles.primaryAction}><Undo2 aria-hidden="true"/>{sendBack.withdraw?t.withdraw:t.sendBack}</button></div>
     </form>}
    </InFrontDialog>
    <DetailPanel open={handoverOpen} onClose={()=>setHandoverOpen(false)} title={t.newHandover} closeLabel={lang==="fr"?"Fermer":"Close"} wide>

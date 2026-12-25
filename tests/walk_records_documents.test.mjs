@@ -55,3 +55,13 @@ test("a page opened from a patient or from a button shows that patient and that 
  // The public check of a document follows the reader's language.
  assert.match(read("apps/web/components/billing-and-cashier/VerifyPanel.tsx"),/chosenLang \?\? shellLang/);
 });
+test("the records officer's correction is accepted, a case names its patient, an export says its one-day limit",()=>{
+ const registry=read("apps/web/components/registry/RegistryWorkbench.tsx");
+ assert.match(registry,/const corrected=\{\.\.\.body,correction:true\}/);
+ assert.match(registry,/r\.status===403&&other/);
+ assert.match(read("apps/web/lib/identity-and-access/admin-it/bindings/privacy.ts"),/from:ctx\.patient\(r\.subject_ref\)/);
+ assert.match(read("apps/web/components/audit/AuditWorkbench.tsx"),/expiryAt<=Date\.now\(\)\+86_400_000/);
+});
+test("a disclosure reads the consents of its own patient, not the first hundred of the hospital",()=>{
+ assert.match(read("apps/web/components/privacy/PrivacyWorkbench.tsx"),/query:\{limit:100,status:"ACTIVE",subjectRef:activeOf\}/);
+});

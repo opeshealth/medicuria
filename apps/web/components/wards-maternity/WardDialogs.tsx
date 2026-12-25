@@ -63,7 +63,12 @@ async function readChoices(of:[string,Bi][]):Promise<Choices>{
   const no:Bi=["Your job may not read the staff register, so no doctor can be chosen. Ask the doctor to request the admission.","Votre poste ne peut pas lire le registre du personnel : aucun médecin ne peut être choisi. Demandez au médecin de faire la demande d’admission."];
   if(!mayRead("staffNames"))return {options:[],why:no};
   const r=await bff<{practitioners?:{practitionerId:string;displayName:string;professionCode?:string}[]}>("diagnoses","GET","practitioners/all");
-  return r.ok?{options:doctorChoices(r.data?.practitioners??[])}:{options:[],why:r.status===401||r.status===403?no:["The staff register did not answer. Close and open again.","Le registre du personnel n’a pas répondu. Fermez et rouvrez."]};
+  if(r.ok&&r.data?.practitioners?.length)return {options:doctorChoices(r.data.practitioners)};
+  // A register nobody has filled in yet names no doctor: the staff directory does.
+  if(r.ok){const h=await fetch("/api/hr/proxy/staff-directory",{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}}).then(x=>x.ok?x.json():null).catch(()=>null) as {items?:{userRef:string|null;displayName:string;role:string}[]}|null;
+   const known=(h?.items??[]).flatMap(x=>x.userRef&&/doctor|physician|surgeon|m[ée]decin|chirurgien|specialist/i.test(x.role)?[{practitionerId:x.userRef,displayName:x.displayName}]:[]);
+   return known.length?{options:doctorChoices(known)}:{options:[],why:["No doctor is in the staff register yet. Send the request without one; the ward adds the doctor later.","Aucun médecin n’est encore dans le registre du personnel. Envoyez la demande sans médecin ; le service l’ajoutera plus tard."]};}
+  return {options:[],why:r.status===401||r.status===403?no:["The staff register did not answer. Close and open again.","Le registre du personnel n’a pas répondu. Fermez et rouvrez."]};
  }
  if(of===TESTS){
   const r=await bff<{versions?:{testCode:string;display?:string;status?:string}[]}>("lab","GET","config/TEST");
@@ -143,7 +148,7 @@ export const WARD_DIALOGS={
   // Name, record number, sex and age are the registered patient's own: the patient is chosen once and nothing of it is typed again.
   patient:true,
   fields:[{name:"ward",label:["Ward","Service"],type:"select",required:true,options:WARDS},
-   {name:"doctor",label:["Doctor","Médecin"],type:"select",required:true,options:DOCTORS},{name:"reason",label:["Reason","Motif"],type:"textarea",required:true}],
+   {name:"doctor",label:["Doctor (if known)","Médecin (si connu)"],type:"select",options:DOCTORS},{name:"reason",label:["Reason","Motif"],type:"textarea",required:true}],
   why:["no admission-request service exists yet; admit through the bed board.","aucun service de demande d’admission n’existe encore ; admettez par le tableau des lits."],
   // The request goes on the chosen patient's open (ACTIVE) visit as the longitudinal encounter.request_admission with the reason (another person
   // approves it). The reason and the doctor chosen from the staff register are also written to the stay details (V820) at request time.
@@ -168,7 +173,7 @@ export const WARD_DIALOGS={
    const sd=await bff<{revision?:number;details?:{diet:string;allergies:string;resuscitationStatus:string}|null}>("beds","GET","stay-details/"+e);
    if(sd.ok&&typeof sd.data?.revision==="number"){
     const d=sd.data.details;
-    const w=await bff("beds","POST","stay-details/"+e,{idempotencyKey:commandId,body:{commandId,expectedRevision:sd.data.revision,admissionReason:reason.slice(0,500),responsibleDoctorId:v.doctor,
+    const w=await bff("beds","POST","stay-details/"+e,{idempotencyKey:commandId,body:{commandId,expectedRevision:sd.data.revision,admissionReason:reason.slice(0,500),responsibleDoctorId:v.doctor||null,
      diet:d?.diet??"",allergies:d?.allergies??"",resuscitationStatus:d?.resuscitationStatus??"FULL_TREATMENT"}});
     if(!w.ok)return tr(l,["Admission requested, but the reason and doctor were not added to the stay; try again.","Admission demandée, mais le motif et le médecin n’ont pas été ajoutés au séjour ; réessayez."]);
    }

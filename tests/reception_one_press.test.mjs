@@ -144,3 +144,7 @@ test("verify identity refused to the person who registered: the page says anothe
  await press([...p.host.querySelectorAll("button")].find(b=>/^Verify$/.test(b.textContent.trim())));await settle();
  assert.match(p.host.textContent,/Another person must verify/);assert.doesNotMatch(p.host.textContent,/Someone changed this record/);
 });
+test("booking: a date of birth that is not the one of the record is said so, in both languages",()=>{
+ const {workflowText}=load("apps/web/components/dashboards/office/ReceptionWorkflows.tsx");
+ assert.match(workflowText("en").noMatchProof,/not what the record says/);assert.match(workflowText("fr").noMatchProof,/ne correspond pas au dossier/);
+});

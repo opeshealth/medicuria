@@ -374,6 +374,11 @@
       "type": "string",
       "pattern": "^[A-Z]{3}$"
      },
+     "costCentre": {
+      "type": "string",
+      "maxLength": 160,
+      "description": "Department that pays: a request unit of the hospital or a cost centre with a budget (otherwise refused with department_not_found). Left out, the requester's own department."
+     },
      "commandId": {
       "type": "string",
       "format": "uuid"

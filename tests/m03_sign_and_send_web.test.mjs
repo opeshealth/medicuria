@@ -85,7 +85,7 @@ test("the triage queue gives each row one filled next step and shows a signed pa
  assert.match(queue,/const card=canAssess===true&&\["firstLook","enqueue","call","start"\]\.includes\(next\);/);
  assert.match(queue,/const rest=list\.filter\(a=>card\|\|a\.key!==main\);/);
  // An arrival from reception opens its triage card at once, not a row that asks for four more presses.
- assert.match(queue,/if\(canAssess!==false\)\{setPatientHandoff\(a\.patientId\);router\.push\(screenPath\("M03-S03"\)\+"\?"\+new URLSearchParams\(\{patient:a\.patientId,case:answer\.caseId\}\)/);
+ assert.match(queue,/if\(canAssess!==false\)\{setPatientHandoff\(a\.patientId\);setGoCard\(screenPath\("M03-S03"\)\+"\?"\+new URLSearchParams\(\{patient:a\.patientId,case:answer\.caseId\}\)/);
  assert.match(queue,/className="button-primary" onClick=\{first\.run\}/);
  // One read of the signed assessments serves the count at the top of the queue and the list at its foot.
  assert.match(queue,/const signed=useSignedCases\(phase==="ready"\);/);

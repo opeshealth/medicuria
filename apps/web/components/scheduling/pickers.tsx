@@ -64,7 +64,7 @@ export function SlotSelect({label,lang,resource,value,onChange,when,required,err
  * the number of open slots per day, then the open times of the chosen day as a radio group. Booked and blocked slots are never offered.
  */
 export function SlotDayPicker({id,label,lang,resource,value,onChange,dayOf,dayLabel,hhmm,required,error,version,exclude=[]}:{id:string;label:string;lang:Lang;resource:string;
- value:string;onChange:(v:string)=>void;dayOf:(iso:string)=>string;dayLabel:(day:string)=>string;hhmm:(iso:string)=>string;required?:boolean;error?:string|null;version?:unknown;exclude?:string[]}){
+ value:string;onChange:(v:string,startsAt:string)=>void;dayOf:(iso:string)=>string;dayLabel:(day:string)=>string;hhmm:(iso:string)=>string;required?:boolean;error?:string|null;version?:unknown;exclude?:string[]}){
  const fr=lang==="fr";
  const [read,setRead]=useState<{resource:string;slots:OpenSlot[];failure:ReadFailure|null}|null>(null);
  const [day,setDay]=useState("");
@@ -95,7 +95,7 @@ export function SlotDayPicker({id,label,lang,resource,value,onChange,dayOf,dayLa
     <legend>{label}{required&&<span className="form-required" aria-hidden="true"> *</span>}</legend>
     <div className={styles.slotGrid}>
      {shownDay?.slots.map(s=><label key={s.slotId} className={styles.slotChoice} data-checked={s.slotId===value||undefined}>
-      <input type="radio" name={id+"-slot"} value={s.slotId} checked={s.slotId===value} onChange={()=>onChange(s.slotId)}/>
+      <input type="radio" name={id+"-slot"} value={s.slotId} checked={s.slotId===value} onChange={()=>onChange(s.slotId,s.startsAt)}/>
       <span>{hhmm(s.startsAt)} – {hhmm(s.endsAt)}</span>
      </label>)}
     </div>

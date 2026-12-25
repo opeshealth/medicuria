@@ -197,5 +197,9 @@ test("booking from a free time of the diary does not ask the date and time again
 test("inpatients show the hospital number of the patient and propose the doctor who signs the discharge",()=>{
  const ip=read(DIR+"/DoctorInpatients.tsx");
  assert.match(ip,/v\.recordNumber\|\|who\[v\.patientId\]\?\.number/);
- assert.match(ip,/drawer\?\.kind==="discharge"&&mine\)setDisAuthority\(a=>a\|\|mine\)/);
+ assert.match(ip,/drawer\?\.kind==="discharge"&&\w+\)setDisAuthority\(a=>a\|\|\w+\)/);
+});
+test("a free time of another day is marked at once, without another read",()=>{
+ assert.match(read(DIR+"/DoctorAppointments.tsx"),/const pickLater=\(id:string,startsAt:string\)=>\{setError\(""\);setSlot\(\{slotId:id,startsAt\}\);\};/);
+ assert.match(read("apps/web/components/scheduling/pickers.tsx"),/onChange\(s\.slotId,s\.startsAt\)/);
 });

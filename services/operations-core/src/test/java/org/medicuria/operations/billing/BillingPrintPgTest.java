@@ -81,7 +81,8 @@ final class BillingPrintPgTest {
   List<String> waiting=s.templates(both).stream().filter(x->"DRAFT".equals(x.get("status"))).map(x->x.get("templateId").toString()).toList();
   assertEquals(all-1,waiting.size());
   code("maker_checker_violation",()->s.approveTemplates(f.c(both),f.m("templateIds",waiting)));
-  code("capability_denied",()->s.approveTemplates(f.c(f.maker),f.m("templateIds",waiting)));
+  // A missing right is the shared WorkflowViolation of Actor.require, which the service answers with 403.
+  assertEquals("capability_denied",assertThrows(org.medicuria.operations.domain.WorkflowViolation.class,()->s.approveTemplates(f.c(f.maker),f.m("templateIds",waiting))).getMessage());
   code("invalid_templateIds",()->s.approveTemplates(f.c(f.approver),f.m("templateIds",List.of())));
   assertEquals(1L,host.admin().queryForObject("SELECT count(*) FROM medicuria_operations.m19_print_templates WHERE facility_id=? AND status='ACTIVE'",Long.class,f.fac));
   assertEquals(all-1,s.approveTemplates(f.c(f.approver),f.m("templateIds",waiting)).get("approved"));

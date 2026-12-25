@@ -47,7 +47,8 @@
 .root.root :global(.sm).wide{width:100%;margin-bottom:6px;justify-content:flex-start}
 .root.root :global(.sm).tall{min-height:48px}
 /* The buttons of a heading card share one size on every doctor page: 44px, 14px words, 16px icon (48px on a phone). */
-.root.root .headActs.headActs>:is(a,button){height:auto;min-height:44px;padding:0 14px;gap:8px;font-size:14px}
+/* !important: the drawing sheet (styles/drawn/2-doctor.css) forces button.sm to 32px, so buttons and links side by side had two heights. */
+.root.root .headActs.headActs>:is(a,button){height:auto;min-height:44px!important;padding:0 14px;gap:8px;font-size:14px}
 .root.root .headActs.headActs>:is(a,button) svg{width:16px;height:16px;flex:none}
 
 /* tilesW: display:grid;grid-template-columns:repeat(n,1fr);gap:10px;margin:10px 0 0; each tile .f gap:12px, white, 1px #D9E0E7, radius 9, padding 12px. */
@@ -265,10 +266,13 @@ html body dialog.box[data-w="860"]:modal{width:860px}html body dialog.box[data-w
  .root.root :global(table.tb td){border:0!important;background:none!important;padding:0!important;height:auto!important;white-space:normal}
  .box{width:100%!important;padding:16px 12px}
  .box table{display:block;overflow-x:auto}
+ /* Seen on a phone: the first column of a result was one letter wide, and the allergy and critical lines ran off the screen. A word stays whole; a line wraps. */
+ .box .dl th,.box .dl td{overflow-wrap:break-word;word-break:normal;min-width:72px;padding:6px 8px}
+ .box p>:global(.pill){height:auto;min-height:32px;max-width:100%;white-space:normal;text-align:left}
  .item{flex-direction:row}
 }
 /* AGENTS.md section 6: phone controls are 48px. */
-@media(max-width:767px){.root.root :global(.sm),.root.root :global(.tab),.root.root :global(.in),.root.root .headActs.headActs>:is(a,button){min-height:48px}}
+@media(max-width:767px){.root.root :global(.sm),.root.root :global(.tab),.root.root :global(.in),.root.root .headActs.headActs>:is(a,button){min-height:48px!important}}
 @media(forced-colors:active){.tile,.card,.chart,.item,.step{border-color:CanvasText}}
 /* A filter label kept on one line beside its control; the report-type field's spacing (no inline styles in drawn pages). */
 .keep{flex:none;white-space:nowrap}

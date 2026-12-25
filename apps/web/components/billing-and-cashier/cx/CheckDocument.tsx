@@ -26,8 +26,10 @@ const KIND:Record<string,string>={P11:"Genuine receipt","DOC-M19-05":"Genuine re
 const NAME:Record<string,string>={P11:"Receipt",P10:"Invoice","DOC-M19-10":"Deposit receipt"};
 /** Where the receipt or invoice stands now, in the drawn state words. */
 const STANDS:Record<string,string>={PAID:"Paid",REFUND_REQUESTED:"Refund requested",REFUND_APPROVED:"Refund approved",REFUNDED:"Refunded",ISSUED:"Issued",SETTLED:"Settled",DISPUTED:"Disputed",CANCELLED:"Cancelled"};
+/** A paper without a number of its own is known by a long reference: its first 8 signs, as printed on the paper. */
+const shortRef=(n:unknown)=>/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(str(n))?str(n).slice(0,8).toUpperCase():str(n);
 /** The number as the paper itself carries it: RC-10, DEP-4, or the plain number of an invoice or another paper. */
-const numberOf=(x:V)=>{const code=str(x.docCode);return code==="P11"||code==="DOC-M19-05"?receiptNo(x.docNumber):code==="DOC-M19-10"?receiptNo(x.docNumber,true):str(x.docNumber);};
+const numberOf=(x:V)=>{const code=str(x.docCode);return code==="P11"||code==="DOC-M19-05"?receiptNo(x.docNumber):code==="DOC-M19-10"?receiptNo(x.docNumber,true):shortRef(x.docNumber);};
 export function CheckDocument(){
  const w=useW();const f=useFmt();const flow=useBillingFlow();const toast=useToast();
  const [found,setFound]=useState<V|"none"|null>(null);const [open,setOpen]=useState<string|null>(null);
@@ -61,7 +63,7 @@ export function CheckDocument(){
   <Card title={w("Recent documents")}>
    {rec.length?<table className="list-rows cx-tb"><caption className="sr">{w("Recent documents")}</caption><thead><tr><th scope="col">{w("Document")}</th><th scope="col">{w("Result")}</th><th scope="col">{w("Copy")}</th><th scope="col">{w("Fingerprint (SHA-256)")}</th></tr></thead>
     <tbody>{rec.map(x=>{const known=resultOf(x);const s=known==="Genuine"&&(x.recordState==="DISPUTED"||x.recordState==="CANCELLED")?STANDS[x.recordState]:known;const h=str(x.sha256);
-     return <tr key={str(x.documentId)||str(x.docNumber)+str(x.copyNo)}><td data-l={w("Document")}>{numberOf(x)}<small>{f.day(x.issuedAt)}</small></td>
+     return <tr key={str(x.documentId)||str(x.docNumber)+str(x.copyNo)}><td data-l={w("Document")}>{NAME[str(x.docCode)]?w(NAME[str(x.docCode)])+" ":""}{numberOf(x)}<small>{f.day(x.issuedAt)}</small></td>
      <td data-l={w("Result")}>{s==="Disputed"||s==="Cancelled"?<Badge s={s}/>:<><Badge s={s==="Genuine"?"Active":"Rejected"}/> {w(s)}</>}</td><td data-l={w("Copy")}>{copy(x)||"—"}</td><td data-l={w("Fingerprint (SHA-256)")}>{h?h.slice(0,4)+"…"+h.slice(-4):"—"}</td></tr>;})}</tbody></table>
     :<p style={{color:"var(--muted)"}}>{w("Nothing to show.")}</p>}
   </Card>

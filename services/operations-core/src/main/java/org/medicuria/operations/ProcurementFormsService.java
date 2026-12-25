@@ -58,7 +58,11 @@ public final class ProcurementFormsService {
  public record QuotationRequest(UUID supplierId, Long totalMinor, String currency, Integer deliveryDays, Boolean noInterest, UUID commandId) {}
  public record ChoiceRequest(UUID supplierId, String reason, String paymentTerms, Integer taxPercent, UUID commandId) {}
  public record RequisitionRequest(UUID stockItemId, Long packs, Long pricePerPackMinor, UUID stockItemId2, Long packs2,
-   Long pricePerPack2Minor, String reason, String currency, UUID commandId) {}
+   Long pricePerPack2Minor, String reason, String currency, /** The department that pays; left out, the requester's own. */ String costCentre, UUID commandId) {
+  public RequisitionRequest(UUID stockItemId, Long packs, Long pricePerPackMinor, UUID stockItemId2, Long packs2, Long pricePerPack2Minor, String reason, String currency, UUID commandId) {
+   this(stockItemId, packs, pricePerPackMinor, stockItemId2, packs2, pricePerPack2Minor, reason, currency, null, commandId);
+  }
+ }
 
  // ---------------------------------------------------------------- input checks
  private static String opt(String v, int max) {
@@ -633,8 +637,13 @@ public final class ProcurementFormsService {
    if (title.length() > 240) title = title.substring(0, 240);
    Map<String, Object> fields = new LinkedHashMap<>();
    fields.put("title", title); fields.put("description", reason); fields.put("currency", cur); fields.put("amountMinor", total);
-   // Cost centre: the requester's department (their stores request unit, M22); the supplier is chosen at the quotation stage.
-   String centre = requesterUnit(a);
+   // Cost centre: the department chosen in the form, otherwise the requester's own (their stores request unit, M22); the supplier is
+   // chosen at the quotation stage. A chosen one must be a department of this hospital or have a budget.
+   String chosen = opt(r.costCentre, 160);
+   if (chosen != null && !Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM medicuria_operations.stock_request_units WHERE cell_id=? AND facility_id=? AND unit_code=? AND active)"
+     + " OR EXISTS(SELECT 1 FROM medicuria_operations.procurement_budgets WHERE cell_id=? AND facility_id=? AND cost_centre=?)", Boolean.class,
+     a.cell(), a.facility(), chosen, a.cell(), a.facility(), chosen))) throw new WorkflowViolation("department_not_found");
+   String centre = chosen != null ? chosen : requesterUnit(a);
    if (centre != null) fields.put("costCentre", centre);
    var item = store.create(a, "M21", new OperationsApi.NewItem("REQUISITION", fields, derived(r.commandId(), "requisition")));
    List<ProcurementService.LineInput> lines = new ArrayList<>();

@@ -10,7 +10,7 @@
  * Every button is the service's own command with the appointment's version; the service says which commands this person may use (viewerMay).
  */
 import {DateInput} from "../../../ui/DateInput";
-import {useEffect,useMemo,useRef,useState} from "react";
+import {useMemo,useRef,useState} from "react";
 import {ArrowLeft,ArrowRight,Bandage,CalendarCheck,CalendarClock,CalendarDays,CalendarPlus,Check,ChevronRight,CircleCheck,Clock,DoorOpen,Eye,FlaskConical,FolderOpen,History,List,Loader,Lock,
  MessageSquare,MousePointerClick,Plus,Printer,Shapes,Stethoscope,User,UserX,X} from "lucide-react";
 import {api,serviceName,uuid as uuidRe,type Result} from "../../../../lib/scheduling/client";
@@ -246,13 +246,8 @@ function BookAppointment({lang,zone,days,diary,first,asked,clinics,staff,onClose
  const [busy,setBusy]=useState(false),[error,setError]=useState("");
  const who=usePatientIdentities(patientRef?[patientRef]:[]);
  const name=patientLabel(patientRef&&who[patientRef]?{...who[patientRef],age:null}:undefined,lang);
- // The shared picker gives only the slot; its time is read so that Confirm can show it.
- const asking=useRef("");
- useEffect(()=>()=>{asking.current="closed";},[]);
- const pickLater=(id:string)=>{
-  asking.current=id;setSlot(null);setError("");
-  if(uuidRe.test(id))void api<{starts_at?:string}>("GET","slots/"+id).then(r=>{if(asking.current!==id)return;if(r.ok&&r.data.starts_at)setSlot({slotId:id,startsAt:r.data.starts_at});else setError(refusalWords(r.ok?"invalid_response":r.error,lang));});
- };
+ /** The time pressed is marked at once: the list already knows when it starts. */
+ const pickLater=(id:string,startsAt:string)=>{setError("");setSlot({slotId:id,startsAt});};
  const sorted=[...(diary?.free??[]).filter(x=>sameDay(x.startsAt,day,zone)&&(!move||x.resourceId===move.resourceId)).map(x=>({at:x.startsAt,slotId:x.slotId,free:true})),
   ...(diary?.items??[]).filter(x=>x.status!=="CANCELLED"&&x.status!=="NO_SHOW"&&sameDay(x.startsAt,day,zone)&&(!move||x.resourceId===move.resourceId)).map(x=>({at:x.startsAt,slotId:x.slotId,free:false}))].sort((p,q)=>Date.parse(p.at)-Date.parse(q.at));
  const next=()=>{

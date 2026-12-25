@@ -149,7 +149,7 @@ These tables were compared with the settings register on 24 December. They show 
 | Procurement and suppliers | A change to a supplier's details waits for a second person (1 = yes, 0 = no) | `supplier_change_confirmation` | On |
 | Procurement and suppliers | Purchases and supplier bills above this amount need two signatures (0 = off) | `two_signatures_above_minor` | `0` |
 | Stores | Department head approves a stock request before the stock office sees it (1 = yes, 0 = no) | `request_head_approval_required` | Off |
-| Stores | Stock office approves a department stock request before picking (1 = yes, 0 = no: a submitted request goes straight to picking) | `request_office_approval_required` | On |
+| Stores | Stock office approves a department stock request before picking (1 = yes, 0 = no: a submitted request goes straight to picking) | `request_office_approval_required` | Off |
 | Stores | One person may record and sign the same stock office form (1 = yes, 0 = no: a second person signs or witnesses) | `stock_forms_single_person_allowed` | Off |
 | Human resources and payroll | Who approves a department roster: DIRECTOR (hospital director), REVIEWER (roster reviewer in human resources) or EITHER | `department_roster_approver` | `DIRECTOR` |
 | Human resources and payroll | Who decides vacancies, posts, the staffing plan and job offers: DIRECTOR (hospital director), HR (human resources) or EITHER | `recruitment_approver` | `DIRECTOR` |

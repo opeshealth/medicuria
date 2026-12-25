@@ -39,7 +39,9 @@ export function SubstancePicker({id,lang,value,onChange}:{id:string;lang:Lang;va
  // Free-text mode is an explicit choice, or the state of an entry that already has text and no code.
  const [words,setWords]=useState(()=>!!value.text&&!value.system&&!value.code);
  useEffect(()=>{let live=true;void readSystems().then(v=>{if(live)setSystems(v);});return()=>{live=false;};},[]);
- const lists=systems.kind==="ok"?systems.items.filter(x=>!OTHER_FIELD.test(x.name)||x.systemUri===value.system):[],listKey=lists.map(x=>x.id).join(",");
+ const usable=systems.kind==="ok"?systems.items.filter(x=>!OTHER_FIELD.test(x.name)||x.systemUri===value.system):[];
+ // When the hospital has published a list made for allergies (the set-up names it "allergy-substances"), only that one is offered: the service refuses the others.
+ const own=usable.filter(x=>/allergy-substances$/.test(x.systemUri)),lists=own.length?own:usable,listKey=lists.map(x=>x.id).join(",");
  useEffect(()=>{
   if(!lists.length||words){setConcepts(null);return;}
   const controller=new AbortController();

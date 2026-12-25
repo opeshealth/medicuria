@@ -38,7 +38,7 @@ export function OrderSentButton({itemId,name,lang,onSent}:{itemId:string;/** Wha
  return <span><button type="button" className={cx("button-primary",css.rowBtn)} disabled={busy} aria-busy={busy||undefined} aria-label={(fr?"Marquer envoyé":"Mark sent")+(name?": "+name:"")} onClick={()=>void send()}><Send aria-hidden="true"/>{fr?"Marquer envoyé":"Mark sent"}</button>
   {problem&&<small role="alert" className={css.crit} style={{display:"block"}}>{problem}</small>}</span>;
 }
-async function payingDepartments(fr:boolean):Promise<[string,string][]>{
+export async function payingDepartments(fr:boolean):Promise<[string,string][]>{
  const [budgets,units]=await Promise.all([listRows("M21/procurement/office/budgets?limit=100").catch(()=>[]),listRows(OPTION_SOURCES.departments.path).catch(()=>[])]);
  const names=toOptions("departments",units,false,fr),funded=[...new Set(budgets.map(x=>String(x.costCentre??"")).filter(Boolean))];
  return funded.length?funded.map(c=>[c,names.find(n=>n[0]===c)?.[1]??c]):names;

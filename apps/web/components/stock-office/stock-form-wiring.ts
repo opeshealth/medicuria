@@ -226,7 +226,7 @@ Object.assign(STOCK_WIRES,{
   // From an item that runs low: the item, the packs the service suggests, the recorded price of a pack and the plain reason. All can be changed.
   prefill:row=>row.reorderPoint===undefined?{}:{item:String(row.itemId??""),...(Number(row.suggestedPacks)>0?{packs:String(row.suggestedPacks)}:{}),
    ...(Number(row.suggestedPacks)>0&&row.suggestedValueMinor!=null?{price:String(Math.round(Number(row.suggestedValueMinor)/Number(row.suggestedPacks)))}:{}),why:String(row.reorderWhy??"")},
-  after:a=>a.status==="DRAFT"?["Saved as a draft: your account has no department. Open it under Purchase requisitions and send it.","Enregistré comme brouillon : votre compte n’a pas de département. Ouvrez-le dans Demandes d’achat et envoyez-le."]:null,
+  after:a=>a.status==="DRAFT"?["Saved as a draft. Send it for approval from Purchase requisitions.","Enregistrée comme brouillon. Envoyez-la pour approbation depuis Demandes d’achat."]:null,
   body:v=>{
   const item=uuidOr(v.item),packs=whole(v.packs),price=whole(v.price),c=cur(v);
   if(!item||!packs||price===null)return "fields_required";
@@ -235,7 +235,7 @@ Object.assign(STOCK_WIRES,{
   if(!item2&&(t(v.packs2)||t(v.price2)))return "fields_required";
   if(!t(v.why))return "reason_required";
   if(!c)return "currency_missing";
-  return {stockItemId:item,packs,pricePerPackMinor:price,stockItemId2:item2,packs2:item2?packs2:null,pricePerPack2Minor:item2?price2:null,reason:t(v.why),currency:c};}},
+  return {stockItemId:item,packs,pricePerPackMinor:price,stockItemId2:item2,packs2:item2?packs2:null,pricePerPack2Minor:item2?price2:null,reason:t(v.why),currency:c,...(t(v.centre)?{costCentre:t(v.centre)}:{})};}},
 } satisfies Record<string,Wire>);
 
 type Drawn={k:string;en:string;fr:string;type:string;source?:string};

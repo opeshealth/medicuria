@@ -64,10 +64,16 @@ test("a ward form shows its fields when its lists are read, so nothing typed is 
  assert.match(dialogs,/waiting=Boolean\(asksList\)&&!choices/);assert.match(dialogs,/fields=\{\(waiting\?\[\]:s\.fields\)\.map/);
 });
 
-test("a ward handover never shows a piece of an internal number as the writer's name",()=>{
- assert.match(read("apps/web/components/wards-maternity/WardScreens.tsx"),/n===id\.slice\(0,8\)\?tw\(l,\["Name not known"/);
+test("staff on the ward pages have a name or words, and an empty register does not stop an admission",()=>{
+ for(const f of ["InpatientRecord","WardScreens","WardsHome"])assert.match(read("apps/web/components/wards-maternity/"+f+".tsx"),/staff=useWardNames\(\)/);
+ assert.match(read("apps/web/components/wards-maternity/use-ward-names.ts"),/"Nom non connu":"Name not known"/);
+ assert.match(dialogs,/staff-directory/);assert.match(dialogs,/responsibleDoctorId:v\.doctor\|\|null/);
 });
 
 test("a stock request is made for a department of the stock office, not for a ward it does not know",()=>{
  assert.match(dialogs,/options:UNITS\},\{name:"item"/);assert.match(dialogs,/unitCode:v\.unit,/);assert.doesNotMatch(dialogs,/You may not request stock for this ward/);
+});
+
+test("a nurse can be assigned to the whole ward: the empty choice is not refused by the browser",()=>{
+ assert.match(read("apps/web/components/beds/NurseAssignmentsPanel.tsx"),/<Field label=\{t\.bed\} lang=\{lang\}><select id="na-bed"/);
 });

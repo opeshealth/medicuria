@@ -599,7 +599,9 @@ const work:Conn={
   const a=opsItem(row.id)&&opsItem(F(opsItem(row.id)!,"assetRef"));
   // A fault reported without a technician is given to one here; before, the step was refused and the person sent back.
   const techs=opsItem(row.id)&&!F(opsItem(row.id)!,"technicianRef")?await staffChoices():null;
-  return {fields:techs?.length?[fd("tech","Technician","Technicien","select",true,techs)]:[],
+  // Usually the person who presses Start does the work; a name outside maintenance is refused by the service.
+  const me=techs?.length?await myChoice():"";
+  return {fields:techs?.length?[usual(fd("tech","Technician","Technicien","select",true,techs),me)]:[],
    notes:a&&offlineFirst(a.status)?[lang==="fr"?"L'équipement sera retiré du service pendant la réparation.":"The equipment is taken out of service during the repair."]:[]};
  }},
  acts:{
@@ -717,12 +719,13 @@ function clinic(code:string,screen:string):Conn{
    pathwayPick.clear();   // before the reading: a failed one must not leave another clinic's pathways to choose
    const [staff,conf,me]=await Promise.all([staffChoices(env.signal),specialty<SpecConfig>("GET","config",{signal:env.signal}),myChoice(env.signal)]);
    if(!staff||!conf.ok)return null;
-   for(const p of conf.data.pathways??[])if(p.package_code===code&&p.status==="APPROVED")pathwayPick.set(bi(p.label_en,p.label_fr)+" · v"+p.pathway_version,p.id);
+   for(const p of conf.data.pathways??[])if(p.package_code===code&&p.status==="APPROVED")pathwayPick.set(bi(p.label_en+" · v"+p.pathway_version,p.label_fr+" · v"+p.pathway_version),p.id);
    return [
     fd("f0","Patient record","Dossier","patient",true),
     later(fd("f2","Referral","Référence","text",false)),
     later(fd("f3","Team","Équipe","text",false)),
-    fd("pathway","Approved pathway","Parcours approuvé","select",true,[...pathwayPick.keys()].map(x=>[x,x] as const)),
+    // Shown in the reader's language; the stored pair is only what the form sends back.
+    {...fd("pathway","Approved pathway","Parcours approuvé","select",true,[...pathwayPick.keys()].map(x=>[lg(x,"en"),lg(x,"fr")] as const)),vals:[...pathwayPick.keys()]},
     usual(fd("clinician","Responsible clinician","Clinicien responsable","select",true,staff),me),
     usual(fd("start","Episode start","Début de l'épisode","date",true),facilityToday),
    ];

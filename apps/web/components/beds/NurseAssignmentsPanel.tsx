@@ -131,7 +131,8 @@ export function NurseAssignmentsPanel({wardId,beds,lang,onChanged,initialBed=""}
    {staff.phase==="failed"?<StateMessage kind="unavailable" message={t.staffDown} lang={lang}/>
     :<Field label={t.nurse} lang={lang} required><select id="na-nurse" value={nurse} onChange={e=>setNurse(e.target.value)} disabled={staff.phase==="loading"}>
       <option value="">{t.choose}</option>{nurses.map(n=><option key={n.userRef} value={n.userRef!}>{n.displayName+" - "+n.role}</option>)}</select></Field>}
-   <Field label={t.bed} lang={lang} required><select id="na-bed" value={bed} onChange={e=>setBed(e.target.value)}>
+   {/* Not required: the first choice, "Whole ward", is the empty value, and a required list made the browser refuse it. */}
+   <Field label={t.bed} lang={lang}><select id="na-bed" value={bed} onChange={e=>setBed(e.target.value)}>
     <option value="">{t.wholeWard}</option>{beds.map(b=><option key={b.bedId} value={b.bedId}>{(lang==="fr"?"Lit ":"Bed ")+b.bed}</option>)}</select></Field>
    <FacilityDateTimeInput id="na-start" label={t.start} mode="iso" value={start} onChange={setStart} required lang={lang}/>
    <FacilityDateTimeInput id="na-end" label={t.end} mode="iso" value={end} onChange={setEnd} required lang={lang}/>

@@ -60,7 +60,7 @@ export const PHARMACY_STOCK_TEXT={
   expiryCols:["Medicine","Batch","Expires","Days left","Quantity","Location","Value",""],open:"Open",expired:"Expired",
   page:(a:number,b:number,c:number,d:number)=>`Page ${a} of ${b} · ${c} of ${d}`,previous:"Previous",next:"Next",nothing:"Nothing matches.",
   expiredNote:"Expired. Do not give. Write off or return it.",daysLeftNote:(n:number)=>`${n} days left. Use this batch first or return it.`,
-  holdBatch:"Quarantine or recall",manageBatch:"Manage batch",holdWhy:"Reason (quarantine or recall)",releaseWhy:"Reason for release",quarantineWord:"Quarantine",recallWord:"Recall batch",requestStores:"Request from stores",recalledFinal:"Recalled. It cannot be released or given.",releaseBatch:"Release from quarantine",rts:"Return to supplier",writeOff:"Write off",useFirst:"Move to use first",shelfLabel:"Shelf label",
+  otherPerson:"You did the first step yourself. Another authorised person must do this one.",holdBatch:"Quarantine or recall",manageBatch:"Manage batch",holdWhy:"Reason (quarantine or recall)",releaseWhy:"Reason for release",quarantineWord:"Quarantine",recallWord:"Recall batch",requestStores:"Request from stores",recalledFinal:"Recalled. It cannot be released or given.",releaseBatch:"Release from quarantine",rts:"Return to supplier",writeOff:"Write off",useFirst:"Move to use first",shelfLabel:"Shelf label",
   medicine:"Medicine",expiry:"Expiry",daysLeft:"Days left",expiredAgo:(n:number)=>`Expired ${n} days ago`,quantity:"Quantity",location:"Location",
   deliveredBySupplier:"Delivered (procurement)",takenInByPharmacy:"Taken in by the pharmacy",
   deliveryGap:(d:string,p:string,g:string,less:boolean)=>`Procurement accepted ${d} of this batch and the pharmacy took in ${p}: ${g} ${less?"missing":"too many"}. Check with the stores.`,
@@ -95,7 +95,7 @@ export const PHARMACY_STOCK_TEXT={
   expiryCols:["Médicament","Lot","Expire le","Jours restants","Quantité","Emplacement","Valeur",""],open:"Ouvrir",expired:"Périmé",
   page:(a:number,b:number,c:number,d:number)=>`Page ${a} sur ${b} · ${c} sur ${d}`,previous:"Précédent",next:"Suivant",nothing:"Aucun résultat.",
   expiredNote:"Périmé. Ne pas donner. Le sortir du stock ou le retourner.",daysLeftNote:(n:number)=>`${n} jours restants. Utiliser ce lot en premier ou le retourner.`,
-  holdBatch:"Quarantaine ou rappel",manageBatch:"Gérer le lot",holdWhy:"Motif (quarantaine ou rappel)",releaseWhy:"Motif de la levée",quarantineWord:"Quarantaine",recallWord:"Rappeler le lot",requestStores:"Demander au magasin",recalledFinal:"Rappelé. Il ne peut être ni libéré ni remis.",releaseBatch:"Lever la quarantaine",rts:"Retour au fournisseur",writeOff:"Passer en perte",useFirst:"Utiliser en premier",shelfLabel:"Étiquette de rayon",
+  otherPerson:"Vous avez fait la première étape vous-même. Une autre personne autorisée doit faire celle-ci.",holdBatch:"Quarantaine ou rappel",manageBatch:"Gérer le lot",holdWhy:"Motif (quarantaine ou rappel)",releaseWhy:"Motif de la levée",quarantineWord:"Quarantaine",recallWord:"Rappeler le lot",requestStores:"Demander au magasin",recalledFinal:"Rappelé. Il ne peut être ni libéré ni remis.",releaseBatch:"Lever la quarantaine",rts:"Retour au fournisseur",writeOff:"Passer en perte",useFirst:"Utiliser en premier",shelfLabel:"Étiquette de rayon",
   medicine:"Médicament",expiry:"Péremption",daysLeft:"Jours restants",expiredAgo:(n:number)=>`Périmé depuis ${n} jours`,quantity:"Quantité",location:"Emplacement",
   deliveredBySupplier:"Livré (achats)",takenInByPharmacy:"Entré à la pharmacie",
   deliveryGap:(d:string,p:string,g:string,less:boolean)=>`Les achats ont accepté ${d} de ce lot et la pharmacie en a entré ${p} : ${g} ${less?"manquants":"en trop"}. Vérifiez avec le magasin.`,
@@ -242,7 +242,7 @@ export function BatchExpiryPage({batchId,lang,get,medicine,stateWord}:{batchId:s
  const [tab,setTab]=useState<BatchTab>("over"),[panel,setPanel]=useState<""|"manage"|"return">(""),[manWhy,setManWhy]=useState(""),[supQty,setSupQty]=useState(""),[supplier,setSupplier]=useState(""),[supLoc,setSupLoc]=useState(""),[supCode,setSupCode]=useState(""),[supWhy,setSupWhy]=useState(""),[formErr,setFormErr]=useState(""),[formNotice,setFormNotice]=useState("");
  const adjOutCfg=useRead<Row[]>(get,"config/MOVEMENT_REASONS",tick);
  const intents=useRef<Record<string,string>>({});
- const postBatch=async(route:string,body:Record<string,unknown>)=>{const intent=route+" "+JSON.stringify(body);const key=intents.current[intent]??(intents.current[intent]=uuidV4());const r=await bff<Row>("pharmacy","POST",route,{body,idempotencyKey:key});if(r.ok||(r.status!==0&&r.status!==502&&r.status!==503&&r.status!==504))delete intents.current[intent];if(!r.ok){setFormErr(serverMessage(r.error,lang));return false;}setFormErr("");return true;};
+ const postBatch=async(route:string,body:Record<string,unknown>)=>{const intent=route+" "+JSON.stringify(body);const key=intents.current[intent]??(intents.current[intent]=uuidV4());const r=await bff<Row>("pharmacy","POST",route,{body,idempotencyKey:key});if(r.ok||(r.status!==0&&r.status!==502&&r.status!==503&&r.status!==504))delete intents.current[intent];if(!r.ok){setFormErr(r.error==="approver_must_be_independent"?y.otherPerson:serverMessage(r.error,lang));return false;}setFormErr("");return true;};
  const staff=useStaffNames(),who=(id:unknown)=>s(id)?staffName(staff,s(id),lang):"—";
  const patientNames=usePatientNames(list(batchDisp||[]).map(d=>s(d.patientRef)));
  const today=facilityToday();
@@ -319,7 +319,7 @@ export function BatchExpiryPage({batchId,lang,get,medicine,stateWord}:{batchId:s
     {status!=="RECALLED"&&<Btn x={x} icon={Truck} label={y.rts} onClick={show("return")} off={!hasStock}/>}
     <Btn x={x} icon={Trash2} label={y.writeOff} onClick={adjust} off={!hasStock}/>
     <Btn x={x} icon={TagIcon} label={y.shelfLabel} onClick={()=>{setPanel("");setDoc("shelf");}}/>
-    <Btn x={x} icon={ShoppingCart} label={y.requestStores} href="/workforce/stock-requests"/>
+    <Btn x={x} icon={ShoppingCart} label={y.requestStores} onClick={()=>{setPanel("");setAsk(a=>({n:(a?.n??0)+1,kind:"request",code:s(batch.productCode)}));}}/>
    </div>
   </SideDrawer>}
   {panel==="return"&&<SideDrawer y={y} title={y.rts} err={formErr} onClose={()=>setPanel("")}>
@@ -358,7 +358,7 @@ export function OutOfStockPage({lang,get,medicine}:{lang:Lang;get:PharmacyGet;me
  const [catalogue,setCatalogue]=useState<CatalogueEntry[]|null>(null);
  useEffect(()=>{let live=true;void getCatalogue().then(c=>{if(live)setCatalogue(c);}).catch(()=>{if(live)setCatalogue([]);});return()=>{live=false;};},[]);
  const sameGroup=(code:string):string[]=>{if(!catalogue?.length)return[];const name=medicine(code).toLowerCase();const self=catalogue.find(c=>c.title.toLowerCase().includes(name)||name.includes(c.title.toLowerCase()));if(!self)return[];return catalogue.filter(c=>c.stockClass===self.stockClass&&c.available>0&&c.stockItemId!==self.stockItemId).map(c=>c.title);}
- const [tick,setTick]=useState(0);
+ const [tick,setTick]=useState(0),[ask,setAsk]=useState<DrawerAsk|null>(null);
  const stock=useRead<Row[]>(get,"stock",tick),queue=useRead<Row[]>(get,"queue",tick);
  const today=facilityToday();
  const rows=useMemo(()=>stock&&queue!==null?outOfStock(stock,queue||[],today):[],[stock,queue,today]);
@@ -380,9 +380,10 @@ export function OutOfStockPage({lang,get,medicine}:{lang:Lang;get:PharmacyGet;me
    <Table caption={y.outTitle} head={y.outCols} none={y.nothing} rows={shown.map(r=>{const m=medicineHref(r.code);return [
     m?<Link key="m" className={css.med} href={m}>{medicine(r.code)}</Link>:<b key="m">{medicine(r.code)}</b>,y.why[r.why],
     r.waiting.length?<span key="w">{r.waiting.map((w,i)=>{const h=prescriptionHref(w.orderRef);return <span key={i}>{i>0&&<br/>}{h?<Link className={css.med} href={h}>{person(w)}</Link>:<b>{person(w)}</b>} × {quantityWords(w.quantity,w.unit,lang)}</span>;})}</span>:y.nobody,
-    <span key="a">{r.waiting.length>0&&<Btn x={x} icon={Replace} label={y.substitute} href={screenPath("M13-S02")+"?view="+SUBSTITUTION_VIEW} onGo={()=>stashOrder(r.waiting[0])}/>} <Btn x={x} icon={ShoppingCart} label={y.request} href="/workforce/stock-requests"/>
+    <span key="a">{r.waiting.length>0&&<Btn x={x} icon={Replace} label={y.substitute} href={screenPath("M13-S02")+"?view="+SUBSTITUTION_VIEW} onGo={()=>stashOrder(r.waiting[0])}/>} <Btn x={x} icon={ShoppingCart} label={y.request} onClick={()=>setAsk(a=>({n:(a?.n??0)+1,kind:"request",code:r.code}))}/>
      <br/><span className={css.g}>{y.sameGroup} {catalogue===null?x.loading:sameGroup(r.code).length?sameGroup(r.code).join(", "):y.sameGroupNone}</span></span>];})}/>
    <p className={css.g+" "+css.note}>{y.outFoot}</p>
+   {ask&&<Suspense fallback={null}><PharmacyDrawers ask={ask} onChanged={()=>setTick(n=>n+1)}/></Suspense>}
   </>}
  </div>;
 }
@@ -416,7 +417,7 @@ export function StockCountPage({lang,get,medicine}:{lang:Lang;get:PharmacyGet;me
   const key=intents.current[intent]??(intents.current[intent]=uuidV4());
   const r=await bff<Row>("pharmacy","POST",route,{body,idempotencyKey:key});
   if(r.ok||(r.status!==0&&r.status!==502&&r.status!==503&&r.status!==504))delete intents.current[intent];
-  if(!r.ok){setErr(serverMessage(r.error,lang));return null;}
+  if(!r.ok){setErr(r.error==="approver_must_be_independent"?y.otherPerson:serverMessage(r.error,lang));return null;}
   setErr("");return r.data??{};
  };
  // A place on the page is written in words (Main shelves), never as its code.

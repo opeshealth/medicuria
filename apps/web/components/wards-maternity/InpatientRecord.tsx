@@ -50,7 +50,7 @@ import {DOSE_WORD,PLAN_WORD,ROUND_WORD,TASK_WORD,word} from "./ward-words";
 import {WHY_NOT} from "../../lib/nursing/carry-out.mjs";
 import {WardAccessCard,useStayFacts} from "./WardLists";
 import {PrintListButton,RetireRuleButton,WardFormButton,ruleWords} from "./WardDialogs";
-import {useStaffNames} from "../signing/Signatures";
+import {useWardNames} from "./use-ward-names";
 import {TrendChart} from "../dashboards/kit/Visuals";
 import {postEncounterCommand,readEncounterSummary} from "../dashboards/doctor/drawn/encounter-commands";
 import {DualPreview,type PreviewContent} from "../drawn-support/DualPreview";
@@ -77,7 +77,7 @@ export function InpatientRecord({patient,bed,patientId,encounter,act}:{patient?:
  const stay=useStayBed(patientId,encounter,n);
  const notes=useRoundNotes(l,tab==="notes"?stay:null,encounter,n);
  const idn=usePatientIdentities(patientId&&uuid.test(patientId)?[patientId]:[]);
- const sd=useStayDetails(stay,encounter,n);const staff=useStaffNames();
+ const sd=useStayDetails(stay,encounter,n);const staff=useWardNames();
  const ids=!!patientId&&!!encounter&&uuid.test(patientId)&&uuid.test(encounter);
  const profile=useFacilityProfile();
  // The patient's allergy list (M07), the one prescribing checks; read again after a form is saved (the key changes the text's language only).

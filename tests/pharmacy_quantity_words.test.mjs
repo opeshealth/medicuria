@@ -44,3 +44,9 @@ test("a check left open after its stock was freed is explained, not shown as a c
  const src=readFileSync(new URL("../apps/web/components/pharmacy/drawn/dispense.tsx",import.meta.url),"utf8");
  assert.match(src,/release_quantity_exceeded:\["An earlier check of this medicine is still open/);
 });
+test("counselling topics are words, and a refused return shows that it was refused",()=>{
+ const src=readFileSync(new URL("../apps/web/components/pharmacy/drawn/PharmacyDrawnPages.tsx",import.meta.url),"utf8");
+ assert.match(src,/cell:c=>topicWord\(c\.topic,say\)/);
+ const waste=src.slice(src.indexOf('label={say("Returns & Waste","Retours et pertes")}'));
+ assert.match(waste.slice(0,1500),/text=\{word\(lang,moveState\(m\)\)\}/);
+});

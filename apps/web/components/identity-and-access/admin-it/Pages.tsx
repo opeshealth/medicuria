@@ -187,6 +187,8 @@ export function SettingsPage({role}:{role:RoleKey}){
  const [why,setWhy]=useState("");
  const [err,setErr]=useState("");
  const [busy,setBusy]=useState(false);
+ /* A save takes some seconds on a slow server: the bar says that it runs, then that it is done, so nobody leaves the page or presses again. */
+ const [done,setDone]=useState("");
  const stored=store.phase==="ready"?store.data:null;
  const sections=useMemo(()=>settingSections(stored?.values),[stored?.values]);
  const sec=sections.find(x=>x.id===at)??sections[0];
@@ -199,13 +201,14 @@ export function SettingsPage({role}:{role:RoleKey}){
  const valueOf=(k:string)=>k in draft?draft[k]:inForce(k);
  // Only values that need the second person make the button say so.
  const asks=n===0||Object.keys(draft).some(k=>!(k in MODULE_ROWS));
- const set=(k:string,v:string)=>{setErr("");setDraft(d=>{const x={...d};if(v===(inForce(k)??""))delete x[k];else x[k]=v;return x;});};
+ const set=(k:string,v:string)=>{setErr("");setDone("");setDraft(d=>{const x={...d};if(v===(inForce(k)??""))delete x[k];else x[k]=v;return x;});};
  const words=(code:string)=>settingRefusal(code,lang);
  const save=async()=>{
   const bad=Object.entries(draft).find(([k,v])=>{const r=allRows.find(x=>x.k===k);return !String(v).trim()||(r?.type==="number"&&!(Number(v)>=0));});
   if(bad){setErr((fr?"Vérifiez : ":"Check this value: ")+label(bad[0]));return;}
   if(why.trim().length<5){setErr(words("reason_required"));return;}
-  setBusy(true);
+  setBusy(true);setDone("");
+  const wait=stored?.secondPersonRequired===true&&asks;
   // First the values other services keep: what was saved leaves the draft, so a second try sends only the rest.
   const left={...draft};
   let failed="";
@@ -221,7 +224,7 @@ export function SettingsPage({role}:{role:RoleKey}){
   }
   setBusy(false);
   setDraft(left);setErr(failed);
-  if(!failed)setWhy("");
+  if(!failed){setWhy("");setDone(wait?(fr?"Envoyé pour approbation.":"Sent for approval."):(fr?"Enregistré.":"Saved."));}
   store.reload();
  };
  const decide=async(approve:boolean)=>{
@@ -277,7 +280,7 @@ export function SettingsPage({role}:{role:RoleKey}){
    {/* The service sends the 50 most recent; the total says when there are more, so the list is never cut silently. */}
    {stored.logTotal>stored.log.length&&<p className="su-note">{fr?`${stored.log.length} changements les plus récents sur ${stored.logTotal}.`:`The ${stored.log.length} most recent of ${stored.logTotal} changes.`}</p>}
   </section>}
-  {can&&stored&&!pending&&<div className={cx("su-bar",n>0&&"on")}><span>{n?`${n} ${fr?"changement(s) non enregistré(s)":"unsaved change(s)"}`:(fr?"Aucun changement":"No unsaved change")}</span>
+  {can&&stored&&!pending&&<div className={cx("su-bar",n>0&&"on")}><span role="status">{busy?(fr?"Enregistrement…":"Saving…"):n?`${n} ${fr?"changement(s) non enregistré(s)":"unsaved change(s)"}`:done||(fr?"Aucun changement":"No unsaved change")}</span>
    <input value={why} onChange={e=>{setWhy(e.target.value);setErr("");}} maxLength={300} placeholder={fr?"Motif du changement":"Reason for the change"} aria-label={fr?"Motif":"Reason"}/>
    <button type="button" className="button-secondary b" disabled={!n||busy} title={n?undefined:(fr?"Rien à annuler.":"Nothing to discard.")} onClick={()=>{setDraft({});setErr("");}}><Ico name="arrow-back-up"/><span>{t.discard}</span></button>
    <button type="button" className="button-primary b" disabled={!n||busy} title={n?undefined:(fr?"Modifiez d’abord.":"Change something first.")} onClick={()=>void save()}><Ico name="check"/><span>{stored.secondPersonRequired&&asks?t.sendForApproval:(fr?"Enregistrer":"Save changes")}</span></button>

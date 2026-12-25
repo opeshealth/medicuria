@@ -32,6 +32,15 @@ const TEXT={
   other:"Une autre personne s’est connectée ; le texte a été effacé. Écrivez-le de nouveau sous votre nom.",wait:"Impossible de vérifier qui est connecté. Réessayez."},
 } as const;
 
+/** The chart names a unit with its list ("list | MG"): only the unit is for people. */
+const unitOf=(v:string|null)=>v?.split(" | ").pop()??null;
+/** One line for each medicine, not one for each of its doses of the next two weeks: the first dose still to be given, or the last one when none is left. */
+function oncePerMedicine(doses:Dose[]):Dose[]{
+ const kept=new Map<string,Dose>(),open=(d:Dose)=>d.status==="DUE"||d.status==="CHECKED";
+ for(const d of doses){const k=[d.medication,d.doseValue,d.unit,d.route].join("|"),was=kept.get(k);if(!was||!open(was))kept.set(k,d);}
+ return [...kept.values()];
+}
+
 /** vitals: the last readings in one line; null while they load, "failed" when a part could not be read. typed: tells the page that text is waiting to be saved. */
 export function WardRoundNote({lang,role,wardId,bedId,patientId,encounterId,vitals,hasNext,ready,typed,onNext,onSaved}:{lang:"en"|"fr";role:"nurse"|"doctor";wardId:string;bedId:string;patientId:string;encounterId:string;
  vitals:string|"failed"|null;hasNext:boolean;/** True: the writing field takes the focus. */ready:boolean;typed:RefObject<boolean>;onNext:()=>void;onSaved?:()=>void}){
@@ -77,8 +86,9 @@ export function WardRoundNote({lang,role,wardId,bedId,patientId,encounterId,vita
   finally{if(live.current)setBusy(false);}
  };
  const said=(v:string|null)=>v===null?t.loading:v;
- const meds=doses===null?null:doses==="failed"?t.unread:!doses.length?t.noMeds:doses.slice(0,SHOWN).map(d=>[d.medicationDisplay??d.medication,d.doseValue,d.unit].filter(Boolean).join(" ")+" · "+(d.scheduledAt?showTime(d.scheduledAt)+" · ":"")+word(lang,DOSE_WORD,d.status)).join("; ")
-  +(doses.length>SHOWN?"; "+t.more.replace("{n}",String(doses.length-SHOWN)):"");
+ const eachMedicine=Array.isArray(doses)?oncePerMedicine(doses):[];
+ const meds=doses===null?null:doses==="failed"?t.unread:!doses.length?t.noMeds:eachMedicine.slice(0,SHOWN).map(d=>[d.medicationDisplay??d.medication,d.doseValue,unitOf(d.unit)].filter(Boolean).join(" ")+" · "+(d.scheduledAt?showTime(d.scheduledAt)+" · ":"")+word(lang,DOSE_WORD,d.status)).join("; ")
+  +(eachMedicine.length>SHOWN?"; "+t.more.replace("{n}",String(eachMedicine.length-SHOWN)):"");
  const noted=last===null?null:last==="failed"?t.unread:last==="none"?t.noNote:showTime(last.recordedAt)+" · "+word(lang,ROUND_WORD,last.roundType)+" · "+last.note;
  return <form className={styles.card} aria-labelledby="ward-round-note-title" noValidate data-ward-round-note="" onSubmit={e=>{e.preventDefault();void save(true);}}>
   <b id="ward-round-note-title" className={styles.cardTitle}>{t.title}</b>

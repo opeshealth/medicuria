@@ -54,3 +54,8 @@ test("a place or a reason written in words becomes one code, and a missing detai
  assert.match(src,/F\(i,"dueAt"\)\?\{\}:\{dueAt:instant\(facilityToday\(\)\)\}/);
  assert.match(file("register/http.ts"),/r\.status===403&&rightsRefusal\(r\.error\)/);
 });
+test("the refusals of a repair have their own words, and the person who starts the work is proposed as technician",()=>{
+ const http=file("register/http.ts");
+ for(const c of ["technician_not_on_verified_shift","asset_under_safety_hold","verifier_must_be_independent_of_technician","trusted_evidence_required"])assert.match(http,new RegExp("  "+c+':\\["[^"]+","[^"]+"\\]'));
+ assert.match(file("connections-18.ts"),/usual\(fd\("tech","Technician","Technicien","select",true,techs\),me\)/);
+});

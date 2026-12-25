@@ -238,3 +238,19 @@ test("the limit of the insurer's answer is shown on the tracking list, and a pat
  const app=readFileSync(new URL("../apps/web/components/drawn-support/register/RegisterApp.tsx",import.meta.url),"utf8");
  assert.match(app,/names\(x\.patientRef\)\.replace\(\/\^—\$\/,""\):""\)\|\|show\(x\.v\[f\.k\],f,lang\)/);
 });
+
+test("who only asks for transport never sends the read of the dispatch board, and still gets the own requests",async()=>{
+ const {setViewerAccess}=await import("../apps/web/lib/app-shell/viewer-access.ts");
+ const before=globalThis.fetch,asked=[];
+ globalThis.window=globalThis.window??{};
+ globalThis.fetch=async(url,init)=>{asked.push(String(url));return before(url,init);};
+ try{
+  answers={board:403,"registers/trequest":[request]};
+  setViewerAccess({"read.transport":"role","read.transportRequests":"available"});
+  const r=await TRANSPORT.trequest.read();
+  assert.equal(r.phase,"ready");assert.equal(r.rows.length,1);assert.equal(r.ctx.ownOnly,true);
+  assert.ok(!asked.some(u=>u.includes("/transport/board")),"the board is not asked");
+  setViewerAccess({"read.transport":"available"});await TRANSPORT.trequest.read();
+  assert.ok(asked.some(u=>u.includes("/transport/board")),"the transport desk still reads it");
+ }finally{setViewerAccess(null);globalThis.fetch=before;delete globalThis.window;}
+});

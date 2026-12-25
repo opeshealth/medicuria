@@ -327,6 +327,9 @@ export function PoPrint({itemId}: {itemId: string}) {
  const lang = useLang(), w = W[lang]; const supplierName = useSupplierName(), unitName = useStockUnitNames(true, lang);
  const read = useRead(async () => call<Row>("M21/procurement/" + itemId + "/documents/purchase-order"), [itemId]);
  if (read.state.state === "loading") return <StateMessage kind="loading" lang={lang} message={w.loading}/>;
+ // There is no order paper before the order is sent: the page says that, not that the person has no access.
+ if (read.state.state === "failed" && read.state.code === "purchase_order_not_issued") return <StateMessage kind="unavailable" lang={lang} onRetry={read.load}
+  message={lang === "fr" ? "Cette commande n’a pas encore été envoyée. Marquez-la comme envoyée, puis imprimez-la." : "This order has not been sent yet. Mark it as sent, then print it."}/>;
  if (read.state.state === "failed") return <Problem state={read.state} lang={lang} w={w} onRetry={read.load}/>;
  const d = read.state.value;
  const lines = Array.isArray(d.lines) ? d.lines as Row[] : [];

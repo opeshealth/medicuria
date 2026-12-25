@@ -27,7 +27,7 @@ import {stepHref} from "./open-step";
 import {OfficePriorityTag,OfficeStatusTag} from "../stores/OfficeTags";
 import {useHomeSeal} from "../../lib/nursing/home-seal";
 import {useFacilityProfile} from "../../lib/facility-profile";
-import {StockFindDialog,StockRing,stockActionWords,stockClassName,stockMoney,useStockDisplay} from "./StockOfficeShared";
+import {StockFindDialog,StockRing,stockActionWords,stockClassName,stockMoney,useStockDisplay,useStockUnitNames} from "./StockOfficeShared";
 import {HOME_WAIT,ask,askOnce,listRows,requestsOnce,unreadWords,type Unread} from "./stock-lists";
 import {OFFICE_STATUS} from "../../lib/stock-requests/labels";
 import {useStaffNames} from "../notes/use-staff-names";
@@ -172,7 +172,9 @@ export function StockOfficeHome({user,area,profile}:{user:string|null;area:"M21"
  // S344: a requester's title line names their department: the unit of their own requests (stock request service, scope=mine).
  const [mine,setMine]=useState<StockRequestSummary[]|null>(null);const [mineWhy,setMineWhy]=useState<Unread|null>(null);
  useEffect(()=>{if(role!=="requester")return;let live=true;ask(requestsOnce("mine")).then(r=>{if(live){setMine(r.value);setMineWhy(r.value?null:r.why??"failed");}});return ()=>{live=false;};},[role]);
- const department=mine&&mine.length?mine[0].unitCode:null;
+ // Departments by name, never by their code.
+ const unitName=useStockUnitNames(role!=="requester",lang);
+ const department=mine&&mine.length?unitName(mine[0].unitCode):null;
  // S344: a storekeeper's title line names their store: the latest keeper assignment naming them (forms/my-store). None: role alone.
  const [myStore,setMyStore]=useState<string|null>(null);
  useEffect(()=>{if(role!=="storekeeper"&&role!=="manager")return;let live=true;(async()=>{const {call}=await import("../../lib/facility-configuration/api");
@@ -308,7 +310,7 @@ export function StockOfficeHome({user,area,profile}:{user:string|null;area:"M21"
      :list.length===0?<><QueueHead caption={w.tabs[role][tab]} n={0} lang={lang}/><Empty>{w.nothing}</Empty></>
      // S352: drawn head "N waiting, urgent first", the first 10 rows, and the waiting time under the request number (no separate column).
      :<><QueueHead caption={w.tabs[role][tab]} n={list.length} lang={lang}/><Table caption={w.tabs[role][tab]} cols={[w.record,w.state,""]} rows={list.slice(0,10).map(r=>({key:r.requestNo,cells:[
-      <span key="r"><Link className={css.link} href={OFFICE_BASE+"/"+r.requestNo} onClick={()=>rememberStockRecord(OFFICE_BASE+"/"+r.requestNo,r.requestNo)}>{r.requestNo}</Link><small className={css.sub}>{r.unitCode} · {waitingText(r.createdAt)}</small></span>,
+      <span key="r"><Link className={css.link} href={OFFICE_BASE+"/"+r.requestNo} onClick={()=>rememberStockRecord(OFFICE_BASE+"/"+r.requestNo,r.requestNo)}>{r.requestNo}</Link><small className={css.sub}>{unitName(r.unitCode)} · {waitingText(r.createdAt)}</small></span>,
       <span key="st" className={css.pills}><OfficeStatusTag status={r.status} lang={lang}/><OfficePriorityTag priority={r.priority} lang={lang}/></span>,
       <GoButton key="a" row primary={r.status!=="SUBMITTED"} href={r.status==="SUBMITTED"?OFFICE_BASE+"/"+r.requestNo:stepHref(OFFICE_BASE+"/"+r.requestNo,"next")} icon={r.status==="PICKED"?FileOutput:r.status==="SUBMITTED"?Inbox:ShoppingBasket}
        label={r.status==="PICKED"?w.issue:r.status==="SUBMITTED"?w.open:w.pick} onClick={()=>rememberStockRecord(OFFICE_BASE+"/"+r.requestNo,r.requestNo)}/>]}))}/></>}

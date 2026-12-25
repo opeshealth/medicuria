@@ -30,7 +30,7 @@ import {Bars,Card,Empty,Kpis,Pill,Table,glassClass} from "../drawn-work/DrawnWor
 import {DueRow,Grid2,Hero,HeroLink,NotConnected,Stack,pick,type L} from "../drawn-work/DrawnKit";
 import {w14} from "../drawn-work/words14";
 import {WardShell} from "./WardShell";
-import {useStaffNames} from "../signing/Signatures";
+import {useWardNames} from "./use-ward-names";
 import {PageMore} from "../dashboards/doctor/PageMore";
 import {askForAttendance} from "../app-shell/HomeOrWorkday";
 import {WARD_ROUTES} from "./ward-routes";
@@ -120,7 +120,7 @@ export function WardRoleHome({role,user}:{role:WardRole;user?:string|null}){
  const identities=usePatientIdentities(occupied.map(b=>b.patientId as string));
  /* The drawn Reason column: the admission reason with the responsible doctor under it, from each stay's details (GET beds stay-details, the read
     the ward record uses). Read four at a time; a stay whose details cannot be read keeps "—". */
- const staff=useStaffNames();
+ const staff=useWardNames();
  const [stayWhy,setStayWhy]=useState<Record<string,{reason:string;doctor:string|null}>>({});
  useEffect(()=>{
   let live=true;const ids=occupied.map(b=>b.encounterId).filter((x):x is string=>!!x);

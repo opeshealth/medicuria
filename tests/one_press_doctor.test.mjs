@@ -5,6 +5,7 @@ import {readFileSync,existsSync} from "node:fs";
 import path from "node:path";
 import {createRequire} from "node:module";
 import {fileURLToPath} from "node:url";
+import {answerIn} from "../apps/web/lib/consultation/triage-rows.mjs";
 import {listFor} from "../apps/web/lib/medication/pick-list.mjs";
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
 const app=createRequire(path.join(root,"apps/web/package.json"));
@@ -365,4 +366,13 @@ test("Consult: the answer is lost, but the queue says the patient is with this d
   assert.equal(started,true);assert.equal(went>0,opens,by);await page.close();
  }
  document.cookie="__Host-synq_ops_csrf=; Path=/; Secure; Max-Age=0";
+});
+/** A result on a phone: words were one letter per line and the critical line was cut. */
+test("a result on a phone keeps whole words, and its allergy and critical lines wrap",()=>{
+ const css=readFileSync(path.join(root,"apps/web/components/dashboards/doctor/drawn/drawn.module.css"),"utf8"),narrow=css.slice(css.indexOf("@media(max-width:859px)"));
+ assert.match(narrow,/\.box \.dl th,\.box \.dl td\{overflow-wrap:break-word;word-break:normal;min-width:72px/);assert.match(narrow,/\.box p>:global\(\.pill\)\{[^}]*white-space:normal/);
+});
+/** The nurse worked in English, the doctor reads in French: chosen answers are translated, typed words are not touched. */
+test("triage answers chosen from a list are read in the doctor's language",()=>{
+ assert.equal(answerIn("No known allergy","fr"),"Aucune allergie connue");assert.equal(answerIn("Non","en"),"No");assert.equal(answerIn("Peanuts, swelling","fr"),"Peanuts, swelling");
 });

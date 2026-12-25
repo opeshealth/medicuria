@@ -40,7 +40,9 @@ function Inner(){
  const detail=useLoad<any>(s=>sel?call("GET",`rosters/${sel}`,{signal:s}):Promise.resolve({ok:false,kind:"notfound",status:0,code:"none",details:[]} as Failure),[sel,done]);
  const r=sel?detail.data:undefined;
  const deptName=(code:string)=>(org.data?.departments??[]).find((d:any)=>d.code===code)?.name||code;
- const rosterName=r?`${deptName(r.departmentCode)} · ${fmtDay(r.periodStart)} → ${fmtDay(r.periodEnd)}`:undefined;
+ // one roster comes with the id of its department, a line of the list with its code
+ const deptOf=(x:any)=>(org.data?.departments??[]).find((d:any)=>d.id===x.departmentId||d.code===x.departmentCode)?.name??list.data?.items.find((i:any)=>i.id===x.id)?.departmentName??x.departmentCode??t("common.department");
+ const rosterName=r?`${deptOf(r)} · ${fmtDay(r.periodStart)} → ${fmtDay(r.periodEnd)}`:undefined;
 
  async function run<T>(fn:()=>Promise<Result<T>>,ok?:(d:T)=>void){
   if(busy)return;setBusy(true);setFailure(null);setDone(null);
@@ -74,7 +76,7 @@ function Inner(){
        <b>{deptName(x.departmentCode)}</b>,
        <>{fmtDay(x.periodStart)} → {fmtDay(x.periodEnd)}<small>{t("ro.revision",{n:x.revision})}</small></>,
        <DwPill tone={pillTone(toneFor(x.status))}>{enumLabel(lang,"roster",x.status)}</DwPill>,
-       <button type="button" className="button-secondary b" aria-haspopup="dialog" onClick={()=>{setSel(x.id);setChk(null);setFailure(null);setRejecting(false);setSwapFor(null);}}><FolderOpen aria-hidden="true"/><span>{t("dir.open")}</span></button>])}/>
+       <button type="button" className="button-secondary b" aria-haspopup="dialog" onClick={()=>{setSel(x.id);setChk(null);setFailure(null);setRejecting(false);setSwapFor(null);}}><FolderOpen aria-hidden="true"/><span>{lang==="fr"?"Ouvrir le planning":"Open roster"}</span></button>])}/>
      <DwPages page={list.data.page} size={list.data.size} total={list.data.total} onPage={setPage} previous={t("common.previous")} next={t("common.next")}/></>}
    </div>
    {makes&&<form className="cx-form" noValidate onSubmit={e=>e.preventDefault()}>

@@ -5,7 +5,7 @@
  * reasons are read from the hospital's laboratory settings.
  */
 import Link from "next/link";
-import {createContext,useCallback,useContext,useEffect,useState} from "react";
+import {createContext,useCallback,useContext,useEffect,useMemo,useState} from "react";
 import type {ComponentType,MouseEvent as ReactMouseEvent,ReactNode} from "react";
 import type {ConfirmRequest} from "../dashboards/kit";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
@@ -14,6 +14,8 @@ import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {showTime} from "../../lib/facility-profile";
 import {dayMoment} from "../../lib/lab/row-words";
 import {uuid} from "../../lib/clinical-bff";
+import {useStaffDirectory} from "../../lib/hr/staff-directory";
+import {useStaffNames as usePractitionerNames,type StaffList} from "../notes/use-staff-names";
 import {clearLabTask,handoffLabTask,type LabContext as TaskContext,type LabTask} from "./lab-workflow";
 import {plainCode,type Lang,type LabText} from "./lab-text";
 import css from "./lab-workspace.module.css";
@@ -63,6 +65,15 @@ export function useTestNames(){
   return()=>{live=false;};
  },[get]);
  return useCallback((codes:unknown)=>(Array.isArray(codes)?codes:[codes]).map(s).filter(Boolean).map(code=>names[code]??plainCode(code)).join(", ")||"—",[names]);
+}
+
+/**
+ * The registered practitioners, and behind them the names of the staff directory. A requesting doctor who is not in the practitioner register was shown
+ * as "Staff member, ref. ..." on the very form that says whom to telephone about a critical result.
+ */
+export function useStaffNames():StaffList{
+ const registered=usePractitionerNames(),{entries}=useStaffDirectory();
+ return useMemo(()=>({...registered,others:entries.flatMap(e=>e.userRef&&e.displayName.trim()?[{practitionerId:e.userRef,displayName:e.displayName.trim()}]:[])}),[registered,entries]);
 }
 
 /** The states an order still needs work in. */

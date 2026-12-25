@@ -32,6 +32,8 @@ import {medicationCall} from "../../lib/medication/client";
 import {bff} from "../../lib/clinical-bff";
 import {call as billingCall} from "../../lib/billing-and-cashier/client";
 import {showMoney} from "../../lib/pharmacy/batch-cost";
+import type {MedicinePrice} from "../../lib/pharmacy/medicine-list";
+import {useMayRead} from "../../lib/app-shell/viewer-access";
 import {MedicineReferenceForms} from "./MedicineReferenceForms";
 import {useMedicineNames} from "./drawn/data";
 import {serverMessage} from "../../lib/clinical/server-message";
@@ -387,6 +389,10 @@ export function DrugDetailPage({medicine:ref,lang,get,stateWord,records=true}:{m
  const refCode=(s((entry as Entry|null)?.productCode)||(UUID.test(ref)?"":ref)).toUpperCase();
  // Hospital-approved reference and relations (pharmacy medicine reference store, approved by a second person).
  const medRef=useRead<Row>(get,/^[A-Z0-9_.-]{1,80}$/.test(refCode)?"medicines/"+refCode+"/reference":null,tick);
+ // The selling price in force, as on the Drug Information list; only for a job that may read prices.
+ const mayPrice=useMayRead("medicinePrices"),[prices,setPrices]=useState<MedicinePrice[]>([]);
+ useEffect(()=>{if(!mayPrice)return;let live=true;void billingCall<MedicinePrice[]>("GET","medicine-prices").then(r=>{if(live&&r.ok&&Array.isArray(r.data))setPrices(r.data);});return()=>{live=false;};},[mayPrice,tick]);
+ const priceCodes=new Set([ref.toUpperCase(),refCode,s((entry as Entry|null)?.id).toUpperCase()].filter(Boolean)),price=prices.find(p=>priceCodes.has(s(p.productCode).toUpperCase()));
  const day=facilityToday();
  const held=useMemo(()=>stock?stockForProduct(list(stock).map(b=>isBatchOf(b,ref)?{...b,productCode:ref}:b),ref,day):{batches:[],totals:[]},[stock,ref,day]);
  const batchIds=new Set(held.batches.map(b=>s(b.batchId)));
@@ -434,7 +440,7 @@ export function DrugDetailPage({medicine:ref,lang,get,stateWord,records=true}:{m
    {records&&<><Btn x={x} primary icon={Truck} label={x.receive} onClick={openStock("receive")}/>
    <Btn x={x} icon={SlidersHorizontal} label={x.adjust} onClick={openStock("adjust")}/>
    <Btn x={x} icon={Plus} label={x.register} onClick={openStock("register")}/></>}
-   <Btn x={x} icon={ShoppingCart} label={x.request} href="/workforce/stock-requests"/>
+   <Btn x={x} icon={ShoppingCart} label={x.request} onClick={()=>setAsk(a=>({n:(a?.n??0)+1,kind:"request",code:s(e?.productCode)||ref}))}/>
    <Btn x={x} icon={Printer} label={x.drugSheet} onClick={()=>setDoc("drugsheet")}/>
   </div>
   {!records&&<p className={css.g}>{lang==="fr"?"Le pharmacien et le préparateur en pharmacie réceptionnent les livraisons et ajustent le stock.":"The pharmacist and the pharmacy technician receive deliveries and adjust the stock."}</p>}
@@ -444,7 +450,7 @@ export function DrugDetailPage({medicine:ref,lang,get,stateWord,records=true}:{m
     [x.generic,entry===null?x.loading:name],[x.brand,refText(refRow?.brandNames,"b")],[x.form,e?.formulation?sellingUnitLabel(s(e.formulation),lang):"—"],[x.strength,refText(refRow?.strength,"s")],
     [x.code,s(e?.productCode)||(UUID.test(ref)?"—":ref)],[x.group,groupText||notYet("g")],
     [x.formulary,e?(s(e.status)==="APPROVED"?x.approved:stateWord(e.status))+(e.versionNo!=null?", "+x.version+" "+s(e.versionNo):""):"—"],
-    [x.controlled,controlledText||(Array.isArray(controlCfg)?(lang==="fr"?"Non classé (Information sur les médicaments, Classer)":"Not classified (Drug Information, Classify)"):"")||(typeof refObj?.controlled==="boolean"?(refObj.controlled?x.yesWord:x.noWord):notYet("c"))],[x.price,notYet("p")]]}/></Card>}
+    [x.controlled,controlledText||(Array.isArray(controlCfg)?(lang==="fr"?"Non classé (Information sur les médicaments, Classer)":"Not classified (Drug Information, Classify)"):"")||(typeof refObj?.controlled==="boolean"?(refObj.controlled?x.yesWord:x.noWord):notYet("c"))],[x.price,price?showMoney(price.amountMinor,price.currency):notYet("p")]]}/></Card>}
    b={<><Card title={x.stock}><Kv items={[[x.available,stockKnown?available:"—"],[x.reserved,stockKnown?reservedTotal:"—"],[x.reorder,refText(refRow?.reorderLevel,"r")],[x.state,stockKnown?(any?x.inStock:x.outOfStock):"—"],
      [x.batchCount,stockKnown?String(batchIds.size):"—"],[x.suppliers,supplierNames.join(", ")||"—"]]}/></Card>
     <Card title={x.dosing}><Kv items={[[x.usual,refText(refRow?.usualAdultDose,"u")],[x.caution,s(refRow?.caution)||cautionText||notYet("c")]]}/>{!refRow&&<p className={css.g+" "+css.note}>{x.dosingGap}</p>}{refRow&&<p className={css.g+" "+css.note}>{x.refSource} {s(refRow.source)}</p>}</Card></>}/>

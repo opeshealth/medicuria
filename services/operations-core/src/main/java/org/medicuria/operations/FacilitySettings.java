@@ -318,8 +318,9 @@ public final class FacilitySettings {
     // the person who issued the stock may also confirm its receipt. Stamped on each request at submit.
     SettingSpec.number("request_head_approval_required","Department head approves a stock request before the stock office sees it (1 = yes, 0 = no)",
      "Le chef de service approuve une demande de stock avant le magasin (1 = oui, 0 = non)",0,0,1),
+    // Off until a hospital decides: with it on and no stores supervisor named yet, nobody could serve a department. A saved choice is kept.
     SettingSpec.number("request_office_approval_required","Stock office approves a department stock request before picking (1 = yes, 0 = no: a submitted request goes straight to picking)",
-     "Le magasin approuve une demande de stock avant la préparation (1 = oui, 0 = non : la demande part directement en préparation)",1,0,1),
+     "Le magasin approuve une demande de stock avant la préparation (1 = oui, 0 = non : la demande part directement en préparation)",0,0,1),
     // Who may ask for a unit without being added by hand: the people HR recorded in that department (StockRequestService.followDepartment).
     SettingSpec.number("request_unit_from_department","A person's department in the staff register gives them its stock request unit (1 = yes, 0 = no: the stock office adds each person)",
      "Le service inscrit au dossier du personnel donne à la personne son unité demandeuse de stock (1 = oui, 0 = non : le magasin ajoute chaque personne)",1,0,1),

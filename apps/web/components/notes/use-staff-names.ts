@@ -6,7 +6,7 @@ import {mayRead} from "../../lib/app-shell/viewer-access";
 
 export type Staff={practitionerId:string;displayName:string};
 /** "unavailable" covers a refused or failed read: it is never the same as an empty staff list. */
-export type StaffList={state:"loading"|"ok"|"unavailable";people:Staff[]};
+export type StaffList={state:"loading"|"ok"|"unavailable";people:Staff[];/** Colleagues who are not registered practitioners: used to write a name, never offered in a list. */others?:Staff[]};
 
 /** Registered practitioners of this facility (M05 practitioner registry). The server decides who may read the list. */
 export function useStaffNames():StaffList{
@@ -28,7 +28,7 @@ export function useStaffNames():StaffList{
 /** The registered name, otherwise a short staff reference so authorship stays traceable. */
 export function staffName(list:StaffList,id:string|null|undefined,lang:"en"|"fr"):string{
  if(!id)return "-";
- const found=list.people.find(p=>p.practitionerId.toLowerCase()===id.toLowerCase());
+ const same=(p:Staff)=>p.practitionerId.toLowerCase()===id.toLowerCase(),found=list.people.find(same)??list.others?.find(same);
  if(found)return found.displayName;
  return (lang==="fr"?"Membre du personnel, réf. ":"Staff member, ref. ")+id.slice(0,8);
 }

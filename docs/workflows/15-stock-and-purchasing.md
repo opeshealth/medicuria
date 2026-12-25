@@ -57,7 +57,7 @@ Quarantine is for a doubt: departments are not asked, and closing it puts the st
 | Setting | Default |
 | --- | --- |
 | `request_head_approval_required` | 0 (no) |
-| `request_office_approval_required` | 1 (yes) |
+| `request_office_approval_required` | 0 (no) |
 | `request_receipt_by_other_required` | 1 (yes) |
 | `receipt_quarantine_on_receipt` | 1 (yes) |
 | `recall_answers_required_to_close` | 1 (yes) |

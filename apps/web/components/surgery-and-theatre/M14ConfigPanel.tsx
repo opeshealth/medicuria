@@ -1,6 +1,7 @@
 "use client";
 import {Archive,Check,Eye,Flame,RefreshCw,Send,Settings,ShieldCheck,Stethoscope,Clock,X,Plus,Undo2} from "lucide-react";
 import {useCallback,useEffect,useRef,useState} from "react";
+import {createPortal} from "react-dom";
 import {StateMessage,useConfirmDialog} from "../dashboards/kit";
 import {Pill} from "../drawn-work/DrawnWork";
 import {NotConnected} from "../drawn-work/DrawnKit";
@@ -167,7 +168,8 @@ export function M14ConfigPanel({lang,onChanged}:{lang:Locale;onChanged?:()=>void
      </form>}
     </div>
    </div>
-   {dialog}
+   {/* On the page itself: inside the drawn sheet its reset moved the question to the corner and wrote navy on navy. */}
+   {typeof document==="undefined"?null:createPortal(dialog,document.body)}
   </>;
 }
 

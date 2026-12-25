@@ -343,6 +343,7 @@ services/clinical-core/db/migration/V1397__m04_night_release_hours_on_the_row.sq
 services/clinical-core/db/migration/V1398__m11_result_copied_from_a_paper_sheet.sql
 services/clinical-core/db/migration/V1399__m10_incident_follow_up_without_update_right.sql
 services/clinical-core/db/migration/V1401__m01_registrar_may_prove_identity.sql
+services/clinical-core/db/migration/V1402__m07_shipped_safety_lists.sql
 services/clinical-core/db/migration/V140__m01_reviewed_unmerge.sql
 services/clinical-core/db/migration/V1414__m04_corrected_name_reaches_the_kitchen.sql
 services/clinical-core/db/migration/V141__m07_nutrition_feed_projection.sql
@@ -584,6 +585,7 @@ services/clinical-core/db/runtime-authority/R1390__m08_m09_doses_controlled_and_
 services/clinical-core/db/runtime-authority/R1393__m01_m04_death_mark_follows_the_facts_runtime_scope.sql
 services/clinical-core/db/runtime-authority/R1396__m10_maternity_paid_first_runtime_scope.sql
 services/clinical-core/db/runtime-authority/R1399__m11_analyser_block_and_m12_outbox_runtime_scope.sql
+services/clinical-core/db/runtime-authority/R1402__m07_shipped_safety_lists_runtime_scope.sql
 services/clinical-core/db/runtime-authority/R140__m01_reviewed_unmerge_runtime_scope.sql
 services/clinical-core/db/runtime-authority/R141__m07_nutrition_feed_projection.sql
 services/clinical-core/db/runtime-authority/R1420__m12_colleague_takes_over_a_draft_report_runtime_scope.sql
@@ -699,6 +701,7 @@ services/clinical-core/db/undo/U1397__m04_night_release_hours_on_the_row.sql
 services/clinical-core/db/undo/U1398__m11_result_copied_from_a_paper_sheet.sql
 services/clinical-core/db/undo/U1399__m10_incident_follow_up_without_update_right.sql
 services/clinical-core/db/undo/U1401__m01_registrar_may_prove_identity.sql
+services/clinical-core/db/undo/U1402__m07_shipped_safety_lists.sql
 services/clinical-core/db/undo/U1414__m04_corrected_name_reaches_the_kitchen.sql
 services/clinical-core/db/undo/U1420__m12_colleague_takes_over_a_draft_report.sql
 services/clinical-core/db/undo/U1421__m12_corrected_identity_reaches_the_scanner.sql

@@ -45,8 +45,14 @@ export function claimFields(known:{cover:Cover|null;bill:R|null;approvals:R[];di
  return kept(out);
 }
 
-/** The records of one register that no record of the next register follows yet. */
-export const notFollowed=(from:R[],state:string,next:R[]):R[]=>{const taken=new Set(next.map(r=>text(r.source_case)));return from.filter(r=>upper(r.status)===state&&!taken.has(text(r.id)));};
+/**
+ * The records of one register that no record of the next register follows yet. A record made before the two were joined has only the number typed in its
+ * first field: that counts as well, or a claim that was sent and paid would be offered for sending again.
+ */
+export const notFollowed=(from:R[],state:string,next:R[]):R[]=>{
+ const taken=new Set(next.map(r=>text(r.source_case))),typed=new Set(next.filter(r=>!text(r.source_case)).map(r=>upper((r.fields as R|undefined)?.f0).slice(0,8)));
+ return from.filter(r=>upper(r.status)===state&&!taken.has(text(r.id))&&!typed.has(code(r.id)));
+};
 /** What an appeal claims: the part of the claim the insurer did not pay, when both amounts are known in the same currency. */
 export function unpaidPart(claim:R|undefined,answer:R,digits:number):string{
  const total=Number(claim?.amount_minor),paid=Number(answer.amount_minor);

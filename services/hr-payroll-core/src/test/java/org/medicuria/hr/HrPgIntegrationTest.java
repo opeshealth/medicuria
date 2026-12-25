@@ -477,6 +477,7 @@ class HrPgIntegrationTest {
   Map<String,Object> run=approvedRun("400000","250000.50");
   assertEquals("APPROVED",run.get("status"));
   var lines=payroll.getRun(prep,id(run));
+  for(String k:List.of("periodStart","periodEnd","employerCode","countryCode"))assertNotNull(lines.get(k),k);  // the page names its month and employer
   @SuppressWarnings("unchecked") List<Map<String,Object>> ls=(List<Map<String,Object>>)lines.get("lines");
   // basic 400000 + housing 50000 = 450000 gross; tax 10% of gross = 45000; social 4% of basic = 16000 (below cap) => net 389000
   Map<String,Object> s1=ls.stream().filter(l->"S1".equals(l.get("staffNumber"))).findFirst().orElseThrow();

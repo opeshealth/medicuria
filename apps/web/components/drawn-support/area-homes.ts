@@ -114,8 +114,9 @@ const forms=(rows:Row[],states:string[],title:string,needs:(s:string)=>boolean):
 const always=()=>true,never=()=>false;
 /** Records of one register that the next register does not follow yet: each waits for the person who writes that next record. */
 const toFollow=(from:Row[],state:string,next:Row[],title:string,word:Both):Item[]=>{
- const taken=new Set(next.map(r=>str(r.source_case)));
- return forms(from.filter(r=>!taken.has(str(r.id))),[state],title,always).map(i=>({...i,key:"start-"+i.key,state:word,tone:"warn"}));
+ // A record made before the registers were joined carries only the typed number of the one it follows: it counts too.
+ const taken=new Set(next.map(r=>str(r.source_case))),typed=new Set(next.filter(r=>!str(r.source_case)).map(r=>formField(r,"f0").trim().slice(0,8).toUpperCase()));
+ return forms(from.filter(r=>!taken.has(str(r.id))&&!typed.has(str(r.id).slice(0,8).toUpperCase())),[state],title,always).map(i=>({...i,key:"start-"+i.key,state:word,tone:"warn"}));
 };
 const REFERRALS:Source={id:"referrals",url:"/api/referrals/proxy/page?limit=100"};
 /** Referrals other hospitals sent here: they wait for this hospital's answer. */

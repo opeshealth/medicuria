@@ -7,6 +7,7 @@
 import {b,first,getRows,phaseOf,short,str,upper,words} from "./connect-util";
 import type {ActResult,Bi,Choices,Connector,Connectors,Extra,Field,Input,ReadResult,RegRow} from "./types";
 import {currencyCodeNow} from "../../../lib/facility-currency";
+import {mayRead} from "../../../lib/app-shell/viewer-access";
 import {facilityClock} from "../../../lib/facility-profile";
 import {notFollowed} from "./known-values";
 import {withCases,type CaseAnswer,type CaseIO} from "./connect-cases";
@@ -41,8 +42,9 @@ const board_:Connector={reasonAct:b("a vehicle's state follows its trips and its
   return {id:str(r.plate)||short(r.vehicle_id),key:str(r.vehicle_id),st:["OUT_OF_SERVICE","UNAVAILABLE","OFFLINE"].includes(s)?"OFF":upper(r.manual_availability)==="BUSY"?"PROGRESS":upper(r.manual_availability)==="FREE"?"OK":["BUSY","ON_TRIP","ASSIGNED"].includes(s)||r.on_trip===true?"PROGRESS":"OK",raw:r,at:str(r.recorded_at)||null,log:[],
    v:{f0:str(r.plate),f1:str(r.crew),f2:str(r.freshness)==="NO_FIX"?"":[str(r.latitude),str(r.longitude)].filter(Boolean).join(", "),f3:str(r.freshness)==="NO_FIX"?"":str(r.recorded_at).slice(11,16)}};
  }))};
+/** The desk's own list of trips. A person who may only ask (reception, a ward) is known not to read the board: it is then not asked, and says "denied". */
 const trequest:Connector={reasonAct:WHY,reasonCreate:WHY,classic,
- read:()=>board(d=>(d.trips??[]).map(r=>tripRow(r,TRIP_NEW.includes(upper(r.status))?"NEW":"PROGRESS",{f0:"",f1:str(r.origin_ref),f2:str(r.destination_ref),f3:"",f4:"",f5:""})))};
+ read:async()=>!mayRead("transport")?{phase:"denied"}:board(d=>(d.trips??[]).map(r=>tripRow(r,TRIP_NEW.includes(upper(r.status))?"NEW":"PROGRESS",{f0:"",f1:str(r.origin_ref),f2:str(r.destination_ref),f3:"",f4:"",f5:""})))};
 const assign:Connector={reasonAct:WHY,reasonCreate:WHY,classic,
  read:()=>board(d=>(d.trips??[]).filter(r=>!TRIP_NEW.includes(upper(r.status))).map(r=>tripRow(r,TRIP_SENT.includes(upper(r.status))?"OK":"SENT",{f0:str(r.title),f1:"",f2:"",f3:route(r),f4:str(r.destination_ref)})))};
 const trips:Connector={reasonAct:WHY,reasonCreate:WHY,classic:"/workforce/transport/transport-execution-and-handover",

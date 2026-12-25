@@ -38,6 +38,10 @@ test("drawing 21: every form of the checklist is built",()=>{
  const have=built(SPEC_21);
  for(const f of forms)assert.ok(have.has(f),f);
 });
+test("the approved pathway is shown in one language, not as the stored pair",()=>{
+ const src=readFileSync(new URL("../apps/web/components/support-clinics/connections-18.ts",import.meta.url),"utf8");
+ assert.match(src,/\[lg\(x,"en"\),lg\(x,"fr"\)\] as const\)\),vals:\[\.\.\.pathwayPick\.keys\(\)\]/);
+});
 test("a clinic without an approved pathway says so when the enrolment form opens",()=>{
  const src=readFileSync(new URL("../apps/web/components/support-clinics/connections-18.ts",import.meta.url),"utf8");
  assert.match(src,/createAbout:\(_v,lang\)=>pathwayPick\.size\?null:/);

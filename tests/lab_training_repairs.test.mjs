@@ -67,3 +67,10 @@ test("the overdue sweep runs by itself and escalates to someone other than the o
  assert.match(compose,/CRITICAL_SWEEP_ACTOR_ID:-[0-9a-f-]{36}\}/);assert.match(compose,/CRITICAL_SWEEP_SECONDS:-60\}/);
  assert.match(read("deploy/synthetic/e2e/seed-demo-clinical-config.mjs"),/escalateToRoleCode: "HOSPITAL_MANAGEMENT"/);
 });
+
+test("the laboratory names a doctor of the staff directory, and never offers that person in a list of practitioners",()=>{
+ const names=read("apps/web/components/notes/use-staff-names.ts"),kit=read("apps/web/components/lab/lab-kit.tsx");
+ assert.match(names,/list\.people\.find\(same\)\?\?list\.others\?\.find\(same\)/);assert.match(kit,/others:entries\.flatMap/);
+ for(const f of ["ExpectedResultWorklist.tsx","LabDrawnPages.tsx","drawn/LabAnalyserSendout.tsx","drawn/LabFlow.tsx","drawn/LabQualityEquipment.tsx","drawn/LabReagentsReports.tsx"])
+  assert.doesNotMatch(read("apps/web/components/lab/"+f),/useStaffNames[^\n]*from "[./]*notes\/use-staff-names"/,f);
+});

@@ -493,6 +493,8 @@ public class PayrollService {
   a.require(Perm.PAYROLL_READ);a.requireOthersPay();
   return db.scoped(a,()->{
    Map<String,Object> r=runView(id,true);
+   // The month and the employer stand on the period, as in the list of runs: without them the page and the payslips said "undefined".
+   r.putAll(db.one("SELECT period_start,period_end,employer_code,country_code FROM medicuria_hr.pay_periods WHERE id=?",r.get("periodId")));
    // True when the reader prepared or submitted this run; the approve button then shows "You prepared it." (approval is still refused on the server).
    r.put("preparedByMe",a.id().equals(r.get("preparedBy"))||a.id().equals(r.get("submittedBy")));
    // Approving a run that pays the reader leaves their own line out; a line already held out needs another person than its subject.

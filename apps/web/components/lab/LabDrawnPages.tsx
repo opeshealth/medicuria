@@ -12,7 +12,7 @@ import {Check,ChevronLeft,ChevronRight,ClipboardCheck,Clock4,FileText,Pencil,Pho
 import {usePatientNames} from "../../lib/app-shell/patient-names";
 import {escalationChoices,escalationWords,nameAlone} from "../../lib/lab/row-words";
 import {useFacilityProfile} from "../../lib/facility-profile";
-import {useStaffNames} from "../notes/use-staff-names";
+import {useStaffNames} from "./lab-kit";
 import {recordNumber} from "../../lib/registry/patient-search";
 import {useLab,useLabList,useTestNames,rows,s,when,type Row} from "./lab-kit";
 import {useSteps} from "./drawn/LabDrawnFrame";
@@ -212,7 +212,7 @@ function TestCatalog({t}:{t:LabPageText}){
  const name=(r:Row)=>s(r.display)||plainCode(s(r.testCode),lang);
  // Drawn: "<7.0 or >20".
  const critical=(r:Row)=>criticalText(r,t.or)||"—";
- const who=(r:Row)=>r.proposedByMe?t.you:staff.people.find(p=>p.practitionerId.toLowerCase()===s(r.proposedBy).toLowerCase())?.displayName??t.staff;
+ const who=(r:Row)=>r.proposedByMe?t.you:[...staff.people,...(staff.others??[])].find(p=>p.practitionerId.toLowerCase()===s(r.proposedBy).toLowerCase())?.displayName??t.staff;
  const value=(k:Kind,r:Row)=>k==="TEST"?s(r.testCode)+" · "+name(r):k==="REJECTION_REASON"?s(r.reasonCode)+" · "+s(r.display):k==="ESCALATION_TIMER"?Math.round(Number(r.timerSeconds)/60)+" "+t.minutes+" · "+escalationWords(s(r.escalateToRoleCode),lang==="fr"?"fr":"en")
   :s(r.testCode)+" · "+s(r.analyteCode)+" · "+(k==="CRITICAL_LIMIT"?w.critShort+" "+critical(r):bounds(r))+" "+s(r.unit);
  const [proposeKind,setProposeKind]=useState<Kind|null>(null),[proposeErr,setProposeErr]=useState("");

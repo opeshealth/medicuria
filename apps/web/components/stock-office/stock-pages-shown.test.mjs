@@ -122,3 +122,28 @@ test("Save sends the form: also a form that has nothing more to say afterwards",
  assert.equal(sent.length,1,"nothing was sent");assert.ok(sent[0].url.includes("contracts/"+id(7)+"/end"));assert.equal(sent[0].body.reason,"Supplier closed");
  assert.ok(!host.querySelector("#box"),"the window closes once it is saved");r.unmount();host.remove();
 });
+test("a count that was planned stands in the list with one button to start counting",async()=>{
+ rows["office/count-sheets"]={items:[{sheetId:id(8),reference:"SC-0A1B",planned:true,kind:"CYCLE",store:"Main store SYNTHETIC",scope:"Housekeeping",lines:3,counted:0,state:"TO_COUNT",plannedAt:"2026-12-25T10:00:00Z",plannedBy:id(5)}],total:1};
+ const live=path.join(web,"components/stock-office/StockLivePages.tsx");await ready(live);
+ const host=dom.window.document.createElement("div");dom.window.document.body.append(host);const r=createRoot(host);
+ r.render(React.createElement(load(live).StockLivePage,{page:"stock-counts"}));
+ for(let n=0;n<80&&!host.querySelector("tbody tr");n++)await wait(100);await wait(200);
+ const row=host.querySelector("tbody tr")?.textContent??"";
+ for(const x of ["SC-0A1B","Cycle count","Housekeeping","Main store SYNTHETIC","0 / 3","To count","Count"])assert.ok(row.includes(x),x+" is not in: "+row);
+ r.unmount();host.remove();
+});
+test("a new requisition of a person without a department asks which one pays",async()=>{
+ sent.length=0;rows["office/budgets"]=[{costCentre:"NURSING_WARD",limitMinor:100000}];rows["forms/departments"]=[{unitCode:"NURSING_WARD",en:"Nursing ward",fr:"Service de soins"}];
+ rows["office/items-overview"]=[{itemId:id(9),sku:"GL",title:"Gloves"}];
+ const forms=path.join(web,"components/stock-office/StockDrawnForms.tsx");await ready(forms);
+ const host=dom.window.document.createElement("div");dom.window.document.body.append(host);const r=createRoot(host);
+ r.render(React.createElement(load(forms).StockFormButton,{page:"purchase-requisitions",id:"newpr",lang:"en",label:"New"}));await wait(200);
+ host.querySelector("button").click();await wait(900);
+ const field=words=>{const l=[...host.querySelectorAll("label")].find(x=>x.textContent.includes(words));assert.ok(l,words+" is not in the form: "+host.textContent);return l.querySelector("input,select,textarea")??host.querySelector("#"+l.htmlFor);};
+ assert.ok(field("Department that pays").textContent.includes("Nursing ward"));
+ r.unmount();host.remove();
+});
+test("no button shows the {ref} of the drawing, and a quotation shows its last day in words",()=>{
+ const text=readFileSync(path.join(web,"components/stock-office/StockDrawnForms.tsx"),"utf8");
+ assert.ok(!/<span>\{fr\?form\.fr:form\.en\}<\/span>/.test(text));assert.ok(text.includes("dayWords(q.valid_until,fr)"));
+});

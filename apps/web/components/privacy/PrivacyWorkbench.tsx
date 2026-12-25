@@ -144,7 +144,7 @@ function PrivacyContent({screen}:{screen:Screen}){
  const [tab,setTab]=useState("all");
  const [search,setSearch]=useState("");
  // The menu entry "Data erasure requests" is this screen with ?view=erasure: it opens on the erasure forms, not on the privacy cases.
- const asked:GovView=useSearchParams().get("view")==="erasure"?"erasure":"cases";
+ const asked:GovView=useSearchParams()?.get("view")==="erasure"?"erasure":"cases";
  const [view,setView]=useState<GovView>(asked);
  useEffect(()=>setView(asked),[asked]);
  const {ask,dialog}=useConfirmDialog(lang);
@@ -184,16 +184,19 @@ function PrivacyContent({screen}:{screen:Screen}){
   void listEvidence("M32","ISSUED").then(r=>{if(!live)return;setProofFailed(!r.ok);setProofs(r.ok?r.value:null);});
   return()=>{live=false;};
  },[screen,selected?.id,selected?.status]);
- const needsActive=screen==="M32-S04"||(screen==="M32-S03"&&selected?.status==="VERIFIED");
+ // Only the directives of the patient in question are read: every registration records a consent, so a list of the whole hospital, cut at 100,
+ // would soon miss the patient of today's request.
+ const activeOf=screen==="M32-S04"?(uuidValid(form.subjectRef)?form.subjectRef:""):screen==="M32-S03"&&selected?.status==="VERIFIED"?selected.subject_ref:"";
+ useEffect(()=>{setActive(null);setActiveFailed(false);},[activeOf]);
  useEffect(()=>{
-  if(!needsActive)return;
+  if(!activeOf)return;
   let live=true;
-  void call<RecordRow[]>("GET","directives",{query:{limit:100,status:"ACTIVE"}}).then(r=>{
+  void call<RecordRow[]>("GET","directives",{query:{limit:100,status:"ACTIVE",subjectRef:activeOf}}).then(r=>{
    if(!live)return;
    const list=r.ok&&Array.isArray(r.data)?r.data:null;
    setActiveFailed(!list);setActive(list);});
   return()=>{live=false;};
- },[call,needsActive,selected?.id,rows]);
+ },[call,activeOf,selected?.id,rows]);
  const run=async(route:string,body:object)=>{
   if(busy)return;
   setBusy(true);setNotice(null);

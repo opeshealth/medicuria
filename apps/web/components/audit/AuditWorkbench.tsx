@@ -60,7 +60,7 @@ const texts={
   actor:"Recorded by",anyValue:"All",after:"Recorded from",before:"Recorded until",bounded:"The search covers the latest 100 events read, not the whole audit trail.",
   codeHint:"A few plain words, for example: Audit review.",codeError:"Enter a few words, starting with a letter.",streamError:"Choose the record.",
   subjectError:"Choose the patient.",rangeError:"Enter a first position of 1 or more and a last position not before it (at most 10000 apart).",
-  expiryError:"Enter a date and time in the future.",rescindReason:"Reason for lifting a hold",manifestHash:"Manifest fingerprint (SHA-256)",
+  expiryError:"Enter a date and time within the next 24 hours.",rescindReason:"Reason for lifting a hold",manifestHash:"Manifest fingerprint (SHA-256)",
   filters:"Search filters",scope:"What to include",release:"Recipient and validity",holdForm:"Hold",none2:"No requests are recorded.",noHolds:"No retention holds are recorded.",
   related:"Show the history of this record",range:"Positions",streamRef:"Record",
   allTab:"All",outcomeTabs:"Filter by outcome",statusTabs:"Filter by status",latest:"Back to the latest events",events:"Audit events",historyOf:"History of the selected record",
@@ -105,7 +105,7 @@ const texts={
   actor:"Enregistré par",anyValue:"Tous",after:"Enregistré à partir du",before:"Enregistré jusqu'au",bounded:"La recherche porte sur les 100 derniers événements lus, pas sur tout le journal d'audit.",
   codeHint:"Quelques mots simples, par exemple : Audit review.",codeError:"Saisissez quelques mots, en commençant par une lettre.",streamError:"Choisissez l'enregistrement.",
   subjectError:"Choisissez le patient.",rangeError:"Saisissez une première position d'au moins 1 et une dernière position non antérieure (écart de 10000 au plus).",
-  expiryError:"Saisissez une date et une heure futures.",rescindReason:"Motif de levée d'un gel",manifestHash:"Empreinte du manifeste (SHA-256)",
+  expiryError:"Saisissez une date et une heure dans les prochaines 24 heures.",rescindReason:"Motif de levée d'un gel",manifestHash:"Empreinte du manifeste (SHA-256)",
   filters:"Filtres de recherche",scope:"Contenu à inclure",release:"Destinataire et validité",holdForm:"Gel",none2:"Aucune demande enregistrée.",noHolds:"Aucune mesure de conservation enregistrée.",
   related:"Afficher l'historique de cet enregistrement",range:"Positions",streamRef:"Enregistrement",
   allTab:"Tous",outcomeTabs:"Filtrer par résultat",statusTabs:"Filtrer par état",latest:"Revenir aux derniers événements",events:"Événements d'audit",historyOf:"Historique de l'enregistrement sélectionné",
@@ -251,7 +251,8 @@ export function AuditWorkbench({screen}:{screen:Screen}){
  };
  const from=Number(form.fromSequence),to=Number(form.toSequence);
  const rangeOk=Number.isSafeInteger(from)&&from>=1&&Number.isSafeInteger(to)&&to>=from&&to-from<=10000;
- const expiryOk=!!form.expiresAt&&Date.parse(facilityInputToIso(form.expiresAt))>Date.now();
+ // The audit service keeps an export for one day at most: a later time is said here, not refused after sending.
+ const expiryAt=form.expiresAt?Date.parse(facilityInputToIso(form.expiresAt)):NaN,expiryOk=expiryAt>Date.now()&&expiryAt<=Date.now()+86_400_000;
  const requestExport=()=>{
   setAttempted("export");
   if(!uuid.test(form.streamId)||!codeOk(form.purpose)||!codeOk(form.recipient)||!rangeOk||!expiryOk){

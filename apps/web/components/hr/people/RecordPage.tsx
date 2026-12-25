@@ -106,7 +106,8 @@ function Inner({c,id}:{c:Collection;id:string}){
       :c.actions.filter(a=>a.roles.includes(role)&&isWaitingAction(a)).map(a=><Btn key={a.k} label={pick(a.l,lang)} icon={icon(a.decide?"Check":"ArrowRight")} disabled title={t("Not connected: no record is open.","Non connecté : aucune fiche n’est ouverte.")}/>)}</Line>
     </DwCard>
     <DwCard title={t("Details","Détails")}>
-     <DwKv rows={c.fields.filter(visible).map(f=>[pick(f.l,lang),row?cellValue(f,row.f[f.k],lang,org):"—"] as [string,string])}/>
+     {/* the person stands in the Employee card beside this one */}
+     <DwKv rows={c.fields.filter(f=>visible(f)&&!(f.k==="staff"&&!!row)).map(f=>[pick(f.l,lang),row?cellValue(f,row.f[f.k],lang,org):"—"] as [string,string])}/>
     </DwCard>
    </div>
    <div>

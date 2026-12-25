@@ -4,7 +4,7 @@ import {showTime} from "../../lib/facility-profile";
 import {TriangleAlert} from "lucide-react";
 import {Badge,StateMessage} from "../dashboards/kit";
 import {NEWS_NOT_FOR,NEWS_RESPONSE,newsApplies,newsSign,pregnancyInNote,triageNews} from "../../lib/triage-news.mjs";
-import {triageRows,type TriageRowKey} from "../../lib/consultation/triage-rows.mjs";
+import {answerIn,triageRows,type TriageRowKey} from "../../lib/consultation/triage-rows.mjs";
 import {usePatientIdentities} from "../shared-pickers/pickers";
 import styles from "./TriageAssessmentWorkspace.module.css";
 const BASE="/api/clinical/triage/consultation/queue";
@@ -61,7 +61,7 @@ export function QueueTriageRecord({entryId,encounterId,patientId,lang,part="all"
  if(part==="rows")return <div data-triage-rows="">
   {!record.signed&&<p className={styles.hint} role="note">{t.unsigned}</p>}
   {alarm&&<p className={styles.newsRow} role="alert"><TriangleAlert aria-hidden="true"/><span><strong>{t.news.replace("{total}",String(news.total))}</strong> · {NEWS_RESPONSE[news.response][lang]}</span></p>}
-  <dl className={styles.rows}>{triageRows(record).map((r,i)=><div key={r.key+i} data-row={r.key} data-long={r.value!==null&&r.value.length>32||undefined}><dt>{ROWS[r.key][lang==="fr"?1:0]}</dt><dd data-empty={r.value===null||undefined}>{r.value??NOT_SAID[lang]}</dd></div>)}</dl>
+  <dl className={styles.rows}>{triageRows(record).map((r,i)=><div key={r.key+i} data-row={r.key} data-long={r.value!==null&&r.value.length>32||undefined}><dt>{ROWS[r.key][lang==="fr"?1:0]}</dt><dd data-empty={r.value===null||undefined}>{r.value===null?NOT_SAID[lang]:["danger","pregnant","allergies"].includes(r.key)?answerIn(r.value,lang):r.value}</dd></div>)}</dl>
  </div>;
  return <div>
   {!record.signed&&<p className={styles.hint} role="note">{t.unsigned}</p>}

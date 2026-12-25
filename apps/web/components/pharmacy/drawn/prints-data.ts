@@ -141,7 +141,9 @@ export function docTable(id:DocId,d:DocData):DocTable{
      return [[name,day(d.register!.from),"Solde reporté · Balance brought forward","","","",plain(m.opening)],
       ...(m.lines as Row[]).map(x=>[name+" · "+s(x.batchNo),at(d,x.at),
        s(x.patientRef)?d.person(x.patientRef)+(s(x.recipientName)||s(x.recipientRef)?" → "+(s(x.recipientName)||s(x.recipientRef)):"")+(s(x.givenInErrorAt)?" · Remis par erreur · Given in error":""):bilingual(x.entryType)+(s(x.sourceRef)?" · "+s(x.sourceRef):""),
-       (num(x.change)>0?"+ ":"− ")+plain(String(Math.abs(num(x.change)))),by(d,x.actorId),by(d,x.witnessId),plain(x.balance)])];});
+       (num(x.change)>0?"+ ":"− ")+plain(String(Math.abs(num(x.change)))),
+       // A stock movement was made by the person who proposed it; the ledger line itself is written by the one who approved, the witness.
+       by(d,x.proposedBy||x.actorId),by(d,x.witnessId),plain(x.balance)])];});
     return {lead:`Du · From ${day(d.register.from)} au · to ${day(d.register.to)}`,head:["Médicament, lot · Medicine, batch","Date","Patient ou mouvement · Patient or movement","Qté · Qty","Par · By","Témoin · Witness","Solde · Balance"],rows,
      second:{head:["Médicament · Medicine","Solde final · Closing balance"],rows:(d.register.medicines as Row[]).map(m=>[d.med(m.productCode),amount(m.closing,m.unit)])}};
    }

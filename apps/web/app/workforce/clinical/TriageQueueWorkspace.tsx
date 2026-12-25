@@ -10,7 +10,6 @@ import {screenLabel,screenPath} from "../../../lib/app-shell/workforce-routes.mj
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState,type MouseEvent} from "react";
 import Link from "next/link";
-import {useRouter} from "next/navigation";
 import q from "./triage-queue.module.css";
 import {facilityToday,showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import {yearsOld} from "../../../lib/facility-format";
@@ -309,7 +308,10 @@ export default function TriageQueueWorkspace(){
  // HAZ-24: two people of the same name, triaged or still waiting for triage, are both marked.
  const same=sameNames([...rows.map(r=>r.patientId),...reception.waiting.map(a=>a.patientId)],id=>identity[id]??receptionNames[id]);
  const nameOfArrival=(a:WaitingArrival)=>receptionNames[a.patientId]?.name??patientRef(a.patientId);
- const [opening,setOpening]=useState(""),router=useRouter();
+ const [opening,setOpening]=useState("");
+ // The way to the triage card after a press: a link that is pressed here, as in the consultation queue.
+ const [goCard,setGoCard]=useState(""),cardRef=useRef<HTMLAnchorElement>(null);
+ useEffect(()=>{if(goCard){cardRef.current?.click();setGoCard("");}},[goCard]);
  async function triageArrival(a:WaitingArrival){
   if(opening)return;
   setOpening(a.arrivalId);setReceptionSaid("");
@@ -317,7 +319,7 @@ export default function TriageQueueWorkspace(){
    const answer=await reception.open(a);
    if(answer.kind!=="opened"){setReceptionSaid(wt[answer.kind]);void load(true);void reception.reload();return;}
    // One press: the triage card opens at once and sends the first look, queue, call and start itself when it is signed.
-   if(canAssess!==false){setPatientHandoff(a.patientId);router.push(screenPath("M03-S03")+"?"+new URLSearchParams({patient:a.patientId,case:answer.caseId}).toString());return;}
+   if(canAssess!==false){setPatientHandoff(a.patientId);setGoCard(screenPath("M03-S03")+"?"+new URLSearchParams({patient:a.patientId,case:answer.caseId}).toString());return;}
    // The new case still waits for the first look, and often for the cashier: it is shown whatever the payment filter says.
    setFPay("all");await load(true);setFocusedCaseId(answer.caseId);
    requestAnimationFrame(()=>document.getElementById("m03-focused")?.focus());
@@ -383,6 +385,7 @@ export default function TriageQueueWorkspace(){
  const signedTop=signed.read?.state==="failed"?[t.signedFailed]:signedNow?[...(signedNow.notInQueue?[countText(signedNow.notInQueue,t.signedOut1,t.signedOutN)]:[]),...(signedNow.unchecked?[countText(signedNow.unchecked,t.signedUnchecked1,t.signedUncheckedN)]:[])]:[];
  const toSigned=(e:MouseEvent<HTMLAnchorElement>)=>{const heading=document.getElementById(SIGNED_LIST_ID);if(!heading)return;e.preventDefault();heading.scrollIntoView({block:"start"});heading.focus({preventScroll:true});};
  return <section className={q.page+" "+drawnStyles.page} data-real-screen-id="M03-S01" data-triage-queue-status={phase} lang={locale}>
+  {goCard&&<Link ref={cardRef} href={goCard} hidden tabIndex={-1} aria-hidden="true"/>}
   <DrawnHead icon={Users} title={screenLabel("M03-S01",locale)} sub={phase==="ready"?countText(rows.length+reception.waiting.length,t.drawnSub1,t.drawnSubN):undefined}/>
   {!online&&<StateMessage kind="unavailable" message={t.offline}/>}
   {online&&stale&&<StateMessage kind="unavailable" message={t.stale} onRetry={()=>void load(true)} lang={locale}/>}

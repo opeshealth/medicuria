@@ -47,7 +47,7 @@ const W={
   waitTitle:"Add to the waiting list",priority:"Priority (1 is first)",from:"Wanted from",until:"Wanted until",
   offerTitle:"Offer a time",answerBy:"Patient must answer before",offer:"Offer",answer30:"The answer date must be within 30 days",
   slotTitle:"Publish a clinic slot",slotFrom:"From",slotTo:"To",repeats:"Repeats",repeatList:["Once","Every week","Every weekday"],repeatUntil:"Repeat until",repeatSpan:"Choose an end date within 92 days",noneMade:"No slot was made: every time was past or already taken",publish:"Publish",
-  noProof:"The identity check was refused: ",
+  noProof:"The identity check was refused: ",noMatchProof:"What the patient said is not what the record says. Check that this is the right patient.",
   correctTitle:"Correct details",english:"English",keptNote:"The old value is kept in the change history.",fullName:"Full name",dob:"Date of birth",sex:"Sex",female:"Female",male:"Male",language:"Language",phone:"Phone",oldPhoneKept:"The new phone is saved, but the old number is still on the record. Remove it from the patient record.",
   correctReasons:["Spelling mistake","Document shown","Patient asked","Typing error"],checked:"I checked this with the patient",tick:"Tick that you checked with the patient",badDob:"Write the date as day/month/year",ageKnown:"Age, when the birth date is not known",badAge:"The age is a whole number of years, 0 to 130",
   verifyTitle:"Verify identity",evidence:"Evidence",evidences:["National ID card","Passport","Birth certificate","Driving licence","Residence permit","Guardian statement"],evNo:"Number on the evidence",verify:"Verify",badEvidence:"Write the number shown on the evidence",otherVerifies:"You registered this patient. Another person must verify the identity.",
@@ -73,7 +73,7 @@ const W={
   waitTitle:"Ajouter à la liste d’attente",priority:"Priorité (1 passe en premier)",from:"Souhaité à partir du",until:"Souhaité jusqu’au",
   offerTitle:"Proposer un horaire",answerBy:"Le patient doit répondre avant le",offer:"Proposer",answer30:"La date de réponse doit être dans les 30 jours",
   slotTitle:"Publier un créneau de consultation",slotFrom:"De",slotTo:"À",repeats:"Répétitions",repeatList:["Une fois","Chaque semaine","Chaque jour ouvré"],repeatUntil:"Répéter jusqu’au",repeatSpan:"Choisissez une date de fin dans les 92 jours",noneMade:"Aucun créneau créé : chaque horaire est passé ou déjà pris",publish:"Publier",
-  noProof:"Le contrôle d’identité a été refusé : ",
+  noProof:"Le contrôle d’identité a été refusé : ",noMatchProof:"Ce que dit le patient ne correspond pas au dossier. Vérifiez que c’est le bon patient.",
   correctTitle:"Corriger les informations",english:"Anglais",keptNote:"L’ancienne valeur est gardée dans l’historique des modifications.",fullName:"Nom complet",dob:"Date de naissance",sex:"Sexe",female:"Féminin",male:"Masculin",language:"Langue",phone:"Téléphone",oldPhoneKept:"Le nouveau téléphone est enregistré, mais l’ancien numéro est encore au dossier. Retirez-le depuis le dossier du patient.",
   correctReasons:["Faute d’orthographe","Pièce présentée","Demande du patient","Erreur de saisie"],checked:"J’ai vérifié avec le patient",tick:"Cochez que vous avez vérifié avec le patient",badDob:"Écrivez la date sous la forme jour/mois/année",ageKnown:"Âge, si la date de naissance n’est pas connue",badAge:"L’âge est un nombre entier d’années, de 0 à 130",
   verifyTitle:"Vérifier l’identité",evidence:"Preuve",evidences:["Carte nationale d’identité","Passeport","Acte de naissance","Permis de conduire","Titre de séjour","Déclaration du tuteur"],evNo:"Numéro sur la preuve",verify:"Vérifier",badEvidence:"Écrivez le numéro inscrit sur la preuve",otherVerifies:"Vous avez enregistré ce patient. Une autre personne doit vérifier l’identité.",
@@ -189,7 +189,8 @@ async function proofFor(patientId:string,purpose:"BOOK"|"WAITLIST",input:ProofIn
  const intent=requestIntent("POST","registry/identity-proof/"+patientId,body),commandId=clientIntents.id(intent);
  const p=await bff<{token:string}>("registry","POST","identity-proof/"+patientId,{body:{...body,commandId},idempotencyKey:commandId});
  clientIntents.settle(intent,p.status);
- if(!p.ok)return {ok:false,message:t.noProof+(p.status===403?t.forbidden:t.unknown)};
+ // A date of birth or number that is not the one of the record is said so: "try again" would send the desk round in circles.
+ if(!p.ok)return {ok:false,message:t.noProof+(p.status===403?t.forbidden:p.error==="evidence_mismatch"?t.noMatchProof:t.unknown)};
  const r=await scheduling<{proofId:string;patientRef:string}>("POST","patient-proofs",{body:{token:p.data.token}});
  if(!r.ok||r.data.patientRef!==patientId)return {ok:false,message:t.noProof+t.unknown};
  return {ok:true,proofId:r.data.proofId};

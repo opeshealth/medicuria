@@ -115,3 +115,17 @@ test("a started count opens at once, and places are written in words",()=>{
  assert.match(src,/label=\{y\.approveWord\} onClick=\{\(\)=>void decide\(true\)\}/,"a count is approved with one press on the form");
  assert.ok(!src.includes(">{s(b.locationCode)}</option>")&&!src.includes('[s(b.locationCode)||"—"'),"no stored place code on the batch page");
 });
+
+test("Request from stores asks the medicine store for that medicine, never the general stock office",()=>{
+ for(const f of ["PharmacyStockPages.tsx","PharmacyDetailPages.tsx"]){
+  const src=read("apps/web/components/pharmacy/"+f);
+  assert.ok(!src.includes('href="/workforce/stock-requests"'),f+" sends nobody to an office that holds no medicines");
+  assert.match(src,/kind:"request",code:/,f);
+ }
+ assert.match(read("apps/web/components/pharmacy/drawn/RxDrawers.tsx"),/<StoresRequestForm code=\{ask\.code\} med=\{med\}/);
+});
+
+test("releasing one's own quarantine is refused in words, not with a code",()=>{
+ const src=read("apps/web/components/pharmacy/PharmacyStockPages.tsx");
+ assert.equal((src.match(/otherPerson:"/g)??[]).length,2);assert.equal((src.match(/"approver_must_be_independent"\?y\.otherPerson/g)??[]).length,2);
+});

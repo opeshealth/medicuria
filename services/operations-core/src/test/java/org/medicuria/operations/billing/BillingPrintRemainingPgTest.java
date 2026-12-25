@@ -202,7 +202,9 @@ final class BillingPrintRemainingPgTest {
   assertEquals(1,net.size());
   assertEquals(3500,((Number)net.getFirst().get("paidMinor")).intValue());assertEquals(100,((Number)net.getFirst().get("refundedMinor")).intValue());assertEquals(3400,((Number)net.getFirst().get("netMinor")).intValue());
   String html=(String)d.get("html");
-  assertTrue(html.contains("34.00 XTS")&&html.contains("Daily cashier report")&&html.contains(shift.toString().substring(0,8))&&!html.contains(shift.toString()));
+  // The paper names the shift by the number the cashier screens show, no longer by the first 8 signs of its reference; neither form of the reference is printed.
+  assertTrue(html.contains("34.00 XTS"));assertTrue(html.contains("Daily cashier report"));
+  assertTrue(html.contains("SH-0001"),"the shift number is on the paper");assertFalse(html.contains(shift.toString().substring(0,8)),"the reference of the shift is not");
   assertEquals(1,d.get("copyNo"),"a different period than the empty one is a different original");
   assertEquals(2,s.printDailyReport(f.c(p),from,until,"en").get("copyNo"));
   assertTrue(((String)s.printDailyReport(f.c(p),from,until,"fr").get("html")).contains("Rapport journalier de caisse"));

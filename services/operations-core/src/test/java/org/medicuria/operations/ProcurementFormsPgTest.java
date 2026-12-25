@@ -183,6 +183,18 @@ final class ProcurementFormsPgTest {
   assertEquals(1L,count("SELECT count(*) FROM medicuria_operations.procurement_lines WHERE item_id=?::uuid",out.get("itemId")));
  }
 
+ /** A person without a department names the one that pays in the same form: the requisition goes to its approver at once, never as a draft. */
+ @Test void requisitionWithTheDepartmentThatPaysIsSentAtOnce(){
+  ready();var s=svc();
+  UUID gloves=item("M22","STOCK_ITEM","AVAILABLE",maker,"{\"title\":\"Gloves\",\"sku\":\"GLV-D\",\"unit\":\"box\",\"stockClass\":\"GENERAL_SUPPLIES\"}");
+  admin().update("INSERT INTO medicuria_operations.procurement_budgets(cell_id,facility_id,cost_centre,currency,limit_minor) VALUES(?,?,'WARD_PAYS','XAF',100000)",cell,facility);
+  var buyer=actor(maker,"m21:create","m21:submit");
+  var out=s.newRequisition(buyer,new ProcurementFormsService.RequisitionRequest(gloves,5L,2500L,null,null,null,"below reorder level","XAF","WARD_PAYS",UUID.randomUUID()));
+  assertEquals("SUBMITTED",out.get("status"));assertEquals("WARD_PAYS",out.get("costCentre"));
+  assertThrows(WorkflowViolation.class,()->s.newRequisition(buyer,
+   new ProcurementFormsService.RequisitionRequest(gloves,5L,2500L,null,null,null,"below reorder level","XAF","NOT_A_DEPARTMENT",UUID.randomUUID())));
+ }
+
  /** Packs keep the purchase unit, so that a delivery of 5 boxes of 100 becomes 500 pieces. */
  @Test void requisitionInPacksIsRecordedInThePurchaseUnit(){
   ready();var s=svc();
