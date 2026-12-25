@@ -106,6 +106,9 @@ const FREQ_TEXT:Record<string,{en:string;fr:string}>={
  PRN:{en:"as needed",fr:"si besoin"},
  STAT:{en:"immediately (single STAT dose)",fr:"immédiatement (dose unique)"},
 };
+/** The prescribing form before anything is chosen; it returns to this after every sending. */
+const EMPTY_RX={entry:"",version:"",formulation:"",priority:"routine",dose:"",unitSystem:"",unitCode:"",routeSystem:"",routeCode:"",freqSystem:"",freqCode:"",asNeeded:false,
+ duration:"",durationSystem:"",durationUnit:"",qty:"",qtySystem:"",qtyUnit:"",indication:"",notes:"",takeHome:false};
 /** Routes a patient takes by mouth themselves: the instructions say "Take"; every other route says "Give". */
 const TAKEN=["ORAL","PO","SUBLINGUAL","BUCCAL"];
 
@@ -198,8 +201,7 @@ export function ConsultationDrawers({
  const [dxRole,setDxRole]=useState("PRIMARY");
 
  // Prescription state: same fields and coded terminology as the prescribing workbench (M08).
- const [rx,setRx]=useState({entry:"",version:"",formulation:"",priority:"routine",dose:"",unitSystem:"",unitCode:"",routeSystem:"",routeCode:"",freqSystem:"",freqCode:"",asNeeded:false,
-  duration:"",durationSystem:"",durationUnit:"",qty:"",qtySystem:"",qtyUnit:"",indication:"",notes:"",takeHome:false});
+ const [rx,setRx]=useState(EMPTY_RX);
  /** The name of the medicine already picked on the page (or prescribed before), shown instead of asking for it again. */
  const [rxName,setRxName]=useState({entry:"",name:""});
  // The allergies this prescriber read for this prescription; a new reading is asked after every sending.
@@ -462,6 +464,9 @@ export function ConsultationDrawers({
     openStop:false,reviewRequired:d.ok&&d.data?.reviewRequired===true,updatedAt:new Date().toISOString()});
    announceQueueChanged(); // this tab and other open billing tabs
    setTried(false);
+   // Sent: the form is empty again, so a second press never prescribes the same medicine twice and the next medicine can be chosen at once.
+   // When it was not sent, everything written stays for the next press.
+   if(went){setRx(EMPTY_RX);setRxName({entry:"",name:""});}
    setFeedback(sent.sent||went?{ok:true,msg:fr?"Prescription envoyée à la pharmacie.":"Prescription sent to the pharmacy."}:{ok:false,msg:notSentText(sent.reason,fr)});
   }finally{setBusy(false);}
  }

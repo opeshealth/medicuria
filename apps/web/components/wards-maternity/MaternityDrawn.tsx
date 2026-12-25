@@ -47,7 +47,7 @@ import {maternity,refusal,type Birth,type Labour,type Newborn,type NewbornCare,t
 import {newIntentKey} from "../../lib/clinical-bff";
 import {mayRead,useMayRead} from "../../lib/app-shell/viewer-access";
 import type {FieldSpec} from "../drawn-work/DrawnKit";
-import {WARD_ROUTES,type MaternityView} from "./ward-routes";
+import {WARD_ROUTES,wardViewPath,type MaternityView} from "./ward-routes";
 import {WardShell} from "./WardShell";
 import {fullAddress} from "../../lib/patient-context/plain-address.ts";
 import {ChildHealth,ChildVaccinesDue} from "./ChildHealth";
@@ -64,13 +64,12 @@ const T={
   printList:"Print list",exportList:"Export",
   labour:"Labour ward — maternity beds",labourSub:"Women on the maternity ward, from the bed board. Bed data alone does not say who is in labour.",
   bed:"Bed",patient:"Patient",state:"State",sinceBed:"Since",occupied:"Occupied",free:"Free",noBeds:"No maternity ward bed is shown.",
-  openBoard:"Open the bed board",partographNotYet:"Partograph readings (dilation, fetal heart, contractions) are not connected yet: there is no labour-monitoring service, so no reading can be shown or recorded here. The blank partograph worksheet can be printed from Births and newborns below.",
-  births:"Births and newborns",birthsSub:"Record the delivery on the obstetrics treatment record; print the blank forms as needed.",
+  openBoard:"Open the bed board",
+  births:"Births and newborns",birthsSub:"A birth is recorded from the woman's row on the Labour ward. The blank forms can be printed here.",
   birthRecord:"Delivery record (assessment & treatment)",birthRecordHint:"Obstetrics treatment screen: delivery summary, blood loss, newborn APGAR and immediate newborn care.",
   partographForm:"Partograph worksheet (blank form)",birthRegisterForm:"Delivery and birth register (blank form)",birthNoticeForm:"Birth notification (blank form)",
   blankForm:"Blank form — printing it does not record a birth.",
-  newbornNotYet:"Newborn records are not connected yet: there is no newborn register service, so no baby record number can be issued, checked or shown here. Newborn care is noted on the mother's obstetrics treatment record until that service exists.",
-  registers:"Registers and reports",registersNote:"The antenatal list above prints from the real episodes. The admission/discharge, birth and death registers and the daily census are ward reports on the bed board and admission screens.",
+  registers:"Registers and reports",registersNote:"The birth register, the admission and discharge register and the daily census are printed under Registers and reports.",
   loading:"Loading…",dark:"Specialty (obstetrics) clinics are not switched on at this hospital. Ask your administrator.",
   denied:"You do not have access to these records. Ask your administrator.",signin:"Sign in to continue.",
   unavailable:"This list could not be loaded. Nothing was changed.",retry:"Try again",bedsFailed:"The maternity beds could not be loaded."},
@@ -83,13 +82,12 @@ const T={
   printList:"Imprimer la liste",exportList:"Exporter",
   labour:"Salle d’accouchement — lits de maternité",labourSub:"Les femmes du service de maternité, d’après le tableau des lits. Le lit seul ne dit pas qui est en travail.",
   bed:"Lit",patient:"Patiente",state:"État",sinceBed:"Depuis",occupied:"Occupé",free:"Libre",noBeds:"Aucun lit de maternité n’est affiché.",
-  openBoard:"Ouvrir le tableau des lits",partographNotYet:"Les relevés du partogramme (dilatation, cœur fœtal, contractions) ne sont pas encore connectés : il n’existe aucun service de surveillance du travail, donc aucun relevé ne peut être affiché ni enregistré ici. La feuille de partogramme vierge peut être imprimée depuis « Naissances et nouveau-nés » ci-dessous.",
-  births:"Naissances et nouveau-nés",birthsSub:"Enregistrez l’accouchement dans le dossier de traitement obstétrical ; imprimez les formulaires vierges au besoin.",
+  openBoard:"Ouvrir le tableau des lits",
+  births:"Naissances et nouveau-nés",birthsSub:"Une naissance se note depuis la ligne de la patiente en salle de travail. Les formulaires vierges s’impriment ici.",
   birthRecord:"Dossier d’accouchement (évaluation et traitement)",birthRecordHint:"Écran de traitement obstétrical : résumé de l’accouchement, pertes sanguines, APGAR et soins immédiats du nouveau-né.",
   partographForm:"Feuille de partogramme (formulaire vierge)",birthRegisterForm:"Registre d’accouchement et de naissance (formulaire vierge)",birthNoticeForm:"Avis de naissance (formulaire vierge)",
   blankForm:"Formulaire vierge — l’imprimer n’enregistre aucune naissance.",
-  newbornNotYet:"Les dossiers des nouveau-nés ne sont pas encore connectés : il n’existe aucun registre des nouveau-nés, donc aucun numéro de dossier bébé ne peut être délivré, vérifié ou affiché ici. Les soins au nouveau-né sont notés dans le dossier de traitement obstétrical de la mère en attendant ce service.",
-  registers:"Registres et rapports",registersNote:"La liste prénatale ci-dessus s’imprime à partir des épisodes réels. Les registres d’admission/sortie, de naissance et de décès et le recensement quotidien sont des rapports du service sur le tableau des lits et les écrans d’admission.",
+  registers:"Registres et rapports",registersNote:"Le registre des naissances, le registre des admissions et le recensement journalier s’impriment sous Registres et rapports.",
   loading:"Chargement…",dark:"Les consultations de spécialité (obstétrique) ne sont pas activées dans cet hôpital. Adressez-vous à votre administrateur.",
   denied:"Vous n’avez pas accès à ces dossiers. Adressez-vous à votre administrateur.",signin:"Connectez-vous pour continuer.",
   unavailable:"Cette liste n’a pas pu être chargée. Rien n’a été modifié.",retry:"Réessayer",bedsFailed:"Les lits de maternité n’ont pas pu être chargés."},
@@ -610,7 +608,7 @@ const w=(s:string)=>w14(locale,s);
     </Card>
     {careCard}
     {birthSelected?.babyPatientId?<ChildHealth key={birthSelected.babyPatientId} patientId={birthSelected.babyPatientId} lang={locale}/>:mayMat&&<ChildVaccinesDue lang={locale}/>}
-    <Card id="mat-reg" title={t.registers}><Line>{t.registersNote}</Line><div className="cx-row">{boardLink}</div></Card>
+    <Card id="mat-reg" title={t.registers}><Line>{t.registersNote}</Line><div className="cx-row"><Link className="button-secondary b" href={wardViewPath("registers")}><ClipboardCheck aria-hidden="true"/><span>{t.registers}</span></Link></div></Card>
    </>}
    {formDialog}
   </WardShell></div>;

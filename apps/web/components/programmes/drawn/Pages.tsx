@@ -6,7 +6,7 @@ import {CheckCheck,Eye,Play,Printer,Settings as SettingsIcon,Clock} from "lucide
 import {localiseDeep,useCurrencyCode} from "../../../lib/facility-currency";
 import {SPEC as DRAWN_SPEC} from "../../../lib/programmes/drawn/spec.generated.ts";
 import {connectorOf,stateLabel,type Item} from "../../../lib/programmes/drawn/connectors.ts";
-import {pick,showValue,stepsFor,type Lang} from "../../../lib/programmes/drawn/logic.ts";
+import {dayText,pick,showValue,stepsFor,type Lang} from "../../../lib/programmes/drawn/logic.ts";
 import {canSetUp,hrefOf,menuOf,roleLabel,type RoleId} from "../../../lib/programmes/drawn/routes.ts";
 import {W} from "../../../lib/programmes/drawn/words";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
@@ -21,6 +21,9 @@ import {NotAllowed} from "./Register";
 import {FollowUpRefused,MissedVisits} from "../LongFollowUp";
 import {useMayRead} from "../../../lib/app-shell/viewer-access";
 import {useMultiRead} from "./useRead";
+import {caseChoices,caseWords,isCaseField} from "../../../lib/programmes/drawn/cases.ts";
+import {isPatientField} from "../../../lib/programmes/drawn/hospital-orders.ts";
+import {patientLabel,usePatientIdentities} from "../../shared-pickers/pickers";
 import {sortUnread} from "../../../lib/programmes/drawn/rights.ts";
 import {NEXT,pressHref} from "../../drawn-support/one-press";
 import css from "./drawn.module.css";
@@ -28,6 +31,7 @@ import css from "./drawn.module.css";
 const useSpec=()=>localiseDeep(DRAWN_SPEC,useCurrencyCode());
 const useLang=():Lang=>{const [l]=useShellLanguage();return l==="fr"?"fr":"en";};
 type Todo={id:string;item:Item};
+const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 
 export function HomePage({role,known,user}:{role:RoleId;known:boolean;user?:string|null}){
  const lang=useLang(),w=W[lang],zone=useFacilityProfile().timeZone??null;
@@ -42,12 +46,18 @@ export function HomePage({role,known,user}:{role:RoleId;known:boolean;user?:stri
  const first=todo.find(x=>x.item.st==="ALERT"||x.item.st==="HELD")??todo[0];
  // The buttons lead to pages this person can open; the drawn order is kept.
  const usable=mine.filter(id=>!denied.includes(id)&&!off.includes(id)),start=usable[0]??mine[0];
- const quick=(usable.length?usable:mine).slice(0,2);
+ // With nothing waiting the large button already opens the first list: that list is not offered a second time beside it.
+ const quick=(usable.length?usable:mine).filter(id=>first||id!==start).slice(0,2);
  const countOf=(id:string)=>{const r=all[id];return !connectorOf(id)?w.notConnected:!r||r.phase==="loading"?"…":r.phase==="ready"?String(r.total??r.items.length):r.phase==="denied"?w.notGiven:w.notRead;};
  const bars:[string,number][]=mine.map(id=>[pick(SPEC.screens[id].n,lang),todo.filter(x=>x.id===id).length] as [string,number]).filter(x=>x[1]);
  const latest=wired.flatMap(id=>(all[id]?.phase==="ready"?all[id].items:[]).filter(r=>r.at).map(item=>({id,item}))).sort((a,b)=>String(b.item.at).localeCompare(String(a.item.at))).slice(0,6);
  const label=(id:string)=>pick(SPEC.screens[id].n,lang);
- const title=(id:string,r:Item)=>showValue(SPEC.screens[id].f[0],r.v.f0,lang,w);
+ // A patient and a case are shown by the name of the person, as on their own page; the line itself keeps only a reference.
+ const cases=useMemo(()=>caseChoices(["mcase","notify"].map(from=>({from,items:all[from]?.phase==="ready"?all[from].items:[]}))),[all]);
+ const shownPatients=[...todo.slice(0,8),...latest].flatMap(({id,item})=>{const f=SPEC.screens[id].f[0];return isPatientField(f)?[item.v.f0]:isCaseField(f)?cases.filter(c=>c.id===item.v.f0||c.value===item.v.f0).map(c=>c.patient):[];}).filter(x=>UUID.test(x??""));
+ const people=usePatientIdentities(shownPatients),named=(p:string)=>UUID.test(p)?patientLabel(people[p],lang):"";
+ const title=(id:string,r:Item)=>{const f=SPEC.screens[id].f[0];
+  return isPatientField(f)&&UUID.test(r.v.f0??"")?named(r.v.f0):(isCaseField(f)&&caseWords(cases,r.v.f0,named,dayText))||showValue(f,r.v.f0,lang,w);};
  return <Frame area="home">
   {/* The drawing has no visible page title: the one h1 names the page "My work", as on the other drawn homes. */}
   <h1 id="my-work" className="visually-hidden">{lang==="fr"?"Mon travail":"My work"}</h1>

@@ -146,18 +146,20 @@ function RegisterView({spec,screen,recordKey}:{spec:RegSpec;screen:RegScreen;rec
  },[row?.key,row?.version,conn]); // eslint-disable-line react-hooks/exhaustive-deps -- the row object changes on every read; its key and version are what matter
 
  const shown=(x:RegRow,f:Field)=>f.k===patientField(screen)&&x.patientRef?names(x.patientRef):show(x.v[f.k],f,lang);
+ /** A list whose first column is only the number of another record (a claim, a request, an assignment) names the patient first: nobody knows a number by heart. */
+ const who=(x:RegRow,f:Field)=>x.patientRef&&!patientField(screen)&&/^[0-9A-F]{8}\b/.test(shown(x,f))?names(x.patientRef).replace(/^—$/,""):"";
  /** The lines read with the record. The patient comes first where the drawn form has no field for the person. */
  const more=(x:RegRow):[string,string][]=>[...(x.patientRef&&!patientField(screen)?[[r.patient,names(x.patientRef)] as [string,string]]:[]),
   ...(x.facts??[]).map(([k,v])=>[k[lang],typeof v==="string"?v:v[lang]] as [string,string]),
   ...(extra?.key===x.key?(extra.extra??[]).map(([k,v])=>[k[lang],typeof v==="string"?v:v[lang]] as [string,string]):[])];
- const text=(x:RegRow)=>[x.id,...screen.f.map(f=>shown(x,f)),spec.states[x.st]?.l[lang]??x.st].join(" ");
+ const text=(x:RegRow)=>[x.id,who(x,screen.f[0]),...screen.f.map(f=>shown(x,f)),spec.states[x.st]?.l[lang]??x.st].join(" ");
  const kinds=useMemo(()=>[...new Set(state.rows.map(x=>x.st))],[state.rows]);
  const list=useMemo(()=>{
   let a=state.rows.filter(x=>(tab==="All"||x.st===tab)&&(!q||text(x).toLowerCase().includes(q.toLowerCase())));
   if(sort==="name")a=[...a].sort((x,y)=>text(x).localeCompare(text(y)));
   return a;
  },[state.rows,tab,q,sort,names,lang]); // eslint-disable-line react-hooks/exhaustive-deps -- text() reads the same inputs
- const steps=(x:RegRow)=>ownOnly?[]:screen.acts.filter(a=>a.from.includes(x.st)&&mayStep(a.id)&&!waited?.steps.includes(a.id));
+ const steps=(x:RegRow)=>ownOnly?[]:screen.acts.filter(a=>a.from.includes(x.st)&&mayStep(a.id)&&!waited?.steps.includes(a.id)&&conn?.offers?.(x,a.id)!==false);
  const open=(x:RegRow|null)=>{
   setNotice(null);
   const next=new URLSearchParams(params.toString());
@@ -172,7 +174,7 @@ function RegisterView({spec,screen,recordKey}:{spec:RegSpec;screen:RegScreen;rec
  const take=async(a:Step,x:RegRow)=>{
   const fn=conn?.act?.[a.id];
   setNotice(null);
-  if(!fn||!isQuick(a,conn?.quick,!!conn?.actFields?.(x,a.id).length)){setDialog({kind:"act",step:a,row:x});return;}
+  if(!fn||!isQuick(a,conn?.quick,!!conn?.actFields?.(x,a.id,state.ctx).length)){setDialog({kind:"act",step:a,row:x});return;}
   if(runningNow.current)return;
   runningNow.current=true;setRunning(x.key+a.id);
   try{
@@ -200,7 +202,7 @@ function RegisterView({spec,screen,recordKey}:{spec:RegSpec;screen:RegScreen;rec
   const list=steps(row),step=list.find(a=>a.id===press)??list[0];
   if(!step){if(screen.create&&mayCreate&&fillOf(row))startNew(row);else setNotice({ok:true,text:r.nothingToDo});return;}
   // Nothing is saved by an address: a step that runs on its press waits for it, with the button in focus.
-  if(isQuick(step,conn?.quick,!!conn?.actFields?.(row,step.id).length))document.querySelector<HTMLElement>('[data-step="'+step.id+'"]')?.focus();
+  if(isQuick(step,conn?.quick,!!conn?.actFields?.(row,step.id,state.ctx).length))document.querySelector<HTMLElement>('[data-step="'+step.id+'"]')?.focus();
   else setDialog({kind:"act",step,row});
  },[press,key,row,missing,state.phase,rights]); // eslint-disable-line react-hooks/exhaustive-deps -- the rest is read at that moment
 
@@ -265,7 +267,7 @@ function RegisterView({spec,screen,recordKey}:{spec:RegSpec;screen:RegScreen;rec
     {list.length?<div className="cx-tb"><table className="list-rows"><thead><tr>{cols.map(f=><th key={f.k} scope="col">{f.l[lang]}</th>)}<th scope="col">{r.state}</th><th scope="col"><span className="visually-hidden">{r.open}</span></th></tr></thead>
      <tbody>{list.map(x=>{const a=steps(x)[0],A=a?iconOf(a.icon):null,waits=!a&&screen.create&&mayCreate&&!!fillOf(x);const urgent=["urg","crit"].includes(toneOf(spec,x.st));
       return <tr key={x.key} className={urgent?css.rurg:undefined}>
-       {cols.map((f,i)=><td key={f.k} data-l={f.l[lang]}><div>{i===0?<><b>{shown(x,f)||x.id}</b><small>{x.id}</small></>:shown(x,f)}</div></td>)}
+       {cols.map((f,i)=><td key={f.k} data-l={f.l[lang]}><div>{i===0?<><b>{who(x,f)||shown(x,f)||x.id}</b><small>{who(x,f)&&shown(x,f)!==x.id?shown(x,f)+" · "+x.id:x.id}</small></>:shown(x,f)}</div></td>)}
        <td data-l={r.state}><div><Pill spec={spec} st={x.st} lang={lang}/>{x.mark&&<span className="pill warn">{x.mark[lang]}</span>}{waitsFor(x)&&<span className="pill info">{waitsFor(x)}</span>}</div></td>
        <td data-l={r.open}><div>
         <button type="button" className="button-secondary b" onClick={()=>open(x)}><Eye aria-hidden="true"/><span>{r.open}</span></button>
@@ -323,14 +325,14 @@ function FormDialog({spec,screen,conn,dialog,ctx,lang,facts,onClose,onDone}:{spe
   :attachable(screen.id)?async(i:Input)=>storeDoc(screen.id,dialog.row.key,i.__file as unknown as File,String(i.note??"").trim()):undefined;
  const reason=dialog.kind==="create"?conn?.reasonCreate??conn?.reasonAct:dialog.kind==="act"?conn?.reasonAct:undefined;
  const why=fn?"":dialog.kind==="attach"?r.noAttach:dialog.kind==="correct"?r.noCorrect:(dialog.kind==="create"?r.noCreate:r.noStep)+pick(reason??FALLBACK,lang);
- const fields:Field[]=dialog.kind==="create"?[...screen.f,...(conn?.createFields??[])]:dialog.kind==="correct"?screen.f:dialog.kind==="act"?conn?.actFields?.(dialog.row,dialog.step.id)??[]:[];
+ const fields:Field[]=dialog.kind==="create"?[...screen.f,...(conn?.createFields??[])]:dialog.kind==="correct"?screen.f:dialog.kind==="act"?conn?.actFields?.(dialog.row,dialog.step.id,ctx)??[]:[];
  /** The tick is asked, unless the register says the press is the confirmation; the form then shows what is confirmed. */
  const plain=!!step&&!!conn?.plain?.includes(step.id),tick=!!step?.confirm&&!plain;
  // What the form starts with, and what is known about the chosen patient. A value the person wrote or changed is never replaced.
  const making=dialog.kind==="create",form=useRef<HTMLFormElement>(null),asked=useRef(0);
  const [given,setGiven]=useState<Record<string,string>>(()=>making?{...(conn?.start?.()??{}),...((ctx as {start?:Record<string,string>}|null|undefined)?.start??{}),...(dialog.fill??{})}:{});
  const fromPatient=useRef<string[]>([]),now=useRef(given);now.current=given;
- const [patient,setPatient]=useState(""),[typed,setTyped]=useState(making?dialog.fill?.[conn?.patientField??""]??"":"");
+ const [patient,setPatient]=useState(making?dialog.fill?.[PATIENT_KEY]??"":"")/* the patient of the line the form was opened from */,[typed,setTyped]=useState(making?dialog.fill?.[conn?.patientField??""]??"":"");
  const write=(found:Record<string,string>)=>{
   const next={...now.current};
   for(const k of new Set([...fromPatient.current,...Object.keys(found)])){
@@ -351,7 +353,7 @@ function FormDialog({spec,screen,conn,dialog,ctx,lang,facts,onClose,onDone}:{spe
  const field=(f:Field)=>making&&f.k===conn?.patientField
   ?<div key={f.k}><PatientCombobox id={"reg-"+screen.id+"-patient"} value={patient} onChange={choosePatient} lang={lang} label={f.l[lang]+(f.r?" *":"")}/>
    {!patient&&<details><summary>{r.notInHospital}</summary><label><span>{r.numberAsWritten}</span><input type="text" autoComplete="off" value={typed} onChange={e=>setTyped(e.target.value)}/></label></details>}</div>
-  :<FieldInput key={f.k+"|"+(given[f.k]??"")} f={f} lang={lang} value={dialog.kind==="correct"?dialog.row.v[f.k]:making?given[f.k]:undefined}
+  :<FieldInput key={f.k+"|"+(given[f.k]??"")} f={f} lang={lang} value={dialog.kind==="correct"?dialog.row.v[f.k]:making?given[f.k]:f.t==="select"&&f.o?.length===1?f.o[0].v/* one possible answer is not a question */:undefined}
    choices={making?(ctx as {choices?:Choices}|null|undefined)?.choices?.[f.k]:undefined}/>;
  const submit=async(e:FormEvent<HTMLFormElement>)=>{
   e.preventDefault();

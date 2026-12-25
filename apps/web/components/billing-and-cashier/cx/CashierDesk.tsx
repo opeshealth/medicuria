@@ -30,6 +30,7 @@ import {usePrint} from "./Preview";
 import {depositToBillAct,dueBills,heldDeposits} from "./Deposits";
 import {usePatientFind} from "./patient-find";
 import {fullAddress} from "../../../lib/patient-context/plain-address.ts";
+import {refusalWords} from "./refusal-words";
 import {useW} from "./words";
 
 /** What a bill is for, by drawn category: the read's own categories ([{category,amountMinor}]) when it gives them, otherwise its single category. */
@@ -71,6 +72,8 @@ export function CashierDesk(){
  const names=usePatientNames([...unpaid.items,...listOf(wanted.data)].filter(i=>!i.patientName).map(i=>str(i.patientRef)));
  const nameOf=(r:Row)=>str(r.patientName)||names(r.patientRef)||w("Patient");
  const myShift=listOf(shifts.data).find(s=>s.mine!==false&&str(s.status)==="OPEN");
+ // Until the shifts were read, nobody knows: the page must not say "Closed" to a cashier whose shift is open.
+ const shiftRead=shifts.data!==undefined;
  const emg=(r:Row)=>r.emergency===true;
  const allRead=!unpaid.more.has;
  const rows=useMemo(()=>{const have=new Set(unpaid.items.map(rowOf));const apart=allRead&&unpaid.items.length?[]:listOf(wanted.data).filter(r=>!have.has(rowOf(r)));
@@ -82,8 +85,8 @@ export function CashierDesk(){
  // Added up by the service over the whole day; two currencies are never added together.
  const today=totalsOf(pays.data);const todayCur=today[0]?.currency??"";const received=today.length>1?null:today[0]?.todayMinor??0;
  const cols:Col<Row>[]=[
-  {t:w("Patient"),f:r=><Who n={nameOf(r)} sub={str(r.mrn)||str(r.invoiceNumber)}/>,sort:r=>nameOf(r)},
-  {t:w("From"),f:r=><>{str(r.sourceLabel)||str(r.orderSummary)||"—"}<small>{f.time(r.createdAt??r.issuedAt)}</small>{emg(r)&&<Badge s="Emergency"/>}</>,sort:r=>str(r.sourceLabel)||str(r.orderSummary)},
+  {t:w("Patient"),f:r=><Who n={nameOf(r)} sub={str(r.mrn)||(str(r.invoiceNumber)?w("Invoice")+" "+str(r.invoiceNumber):"")}/>,sort:r=>nameOf(r)},
+  {t:w("From"),f:r=><>{str(r.sourceLabel)||str(r.orderSummary)||"—"}<small>{f.when(r.createdAt??r.issuedAt)}</small>{emg(r)&&<Badge s="Emergency"/>}</>,sort:r=>str(r.sourceLabel)||str(r.orderSummary)},
   {t:w("Bill by category"),f:r=><>{catsOf(r).map(([k,v])=><span key={k} className="cx-cat">{CAT_ICON[k]}{w(k)}<b>{f.bare(v,r.currency)}</b></span>)}</>},
   {t:w("Balance"),num:true,f:r=><b>{f.money(r.patientDueMinor,r.currency)}</b>,sort:r=>numv(r.patientDueMinor)}];
  const chips=[...CATS.filter(k=>k!=="Other").map(k=>({key:k,label:w(k)})),{key:"Emergency",label:w("Emergency")}];
@@ -91,26 +94,26 @@ export function CashierDesk(){
  return <Page>
   {/* As drawn: My shift stands in the heading, solid while no shift is open (cash cannot be taken before it is). The owner asked for the drawn page, 22 Dec 2026. */}
   <Head icon={<Banknote/>} title={w("Cashier desk")} sub={w("Everyone with a balance, emergencies first")}>
-   <Btn kind={myShift?"":"p"} label={w("My shift")} icon={<Clock aria-hidden="true"/>} onClick={()=>flow.go("S07")}/>
+   <Btn kind={myShift||!shiftRead?"":"p"} label={w("My shift")} icon={<Clock aria-hidden="true"/>} onClick={()=>flow.go("S07")}/>
   </Head>
   <Kpis items={[
    {t:w("Waiting to pay"),v:unpaid.loading&&!unpaid.items.length?"—":String(unpaid.total),icon:<Users/>},
    {t:w("Total outstanding"),v:outstanding===null?"—":f.money(outstanding,cur||only),icon:<Coins/>},
    {t:w("Received today"),v:received===null||pays.failure||!pays.data?"—":f.money(received,todayCur||only),icon:<Banknote/>,tone:"ok"},
-   {t:w("Shift"),v:myShift?w("Open since")+" "+f.time(myShift.openedAt):w("Closed"),icon:<Clock/>,tone:myShift?"ok":"urg"}]}/>
+   {t:w("Shift"),v:myShift?w("Open since")+" "+f.when(myShift.openedAt):shiftRead?w("Closed"):"—",icon:<Clock/>,tone:myShift?"ok":shiftRead?"urg":undefined}]}/>
   {unpaid.failure&&<Note tone="urg">{w("The billing service is not answering")}</Note>}
   {noFee>0&&<Note tone="warn">{w("Arrivals that cannot be charged because no consultation fee is set:")} {noFee}. {fees.data?.holdsPatient?w("They wait until it is set."):w("They go on to triage and the doctor without paying it.")} {w("The billing officer or the finance manager chooses it on the Price list (open the item, Use as consultation fee); the finance manager approves it in Billing setup.")}</Note>}
   <List label={w("Cashier desk")} rows={rows} total={unpaid.total} cols={cols} rowKey={rowOf} rowUrgent={emg} search={r=>nameOf(r)+" "+str(r.mrn)+" "+str(r.invoiceNumber)+" "+str(r.orderSummary)}
    chips={chips} chipOf={r=>[...catsOf(r).map(c=>c[0]),...(emg(r)?["Emergency"]:[])]} chipIcons={CAT_ICON} more={unpaid.more}
    sel={selected?rowOf(selected):sel} onSel={k=>{setSel(k);setWant(null);setOpen(k?"pay":null);if(k)flow.ackQueueAlerts(k);}} loading={unpaid.loading} empty={w("Nobody is waiting to pay")}
-   panel={r=><DeskPanel key={rowOf(r)} r={r} issued={invoice=>setIssuedAs({row:rowOf(r),invoice})} reload={()=>setTick(x=>x+1)} name={nameOf(r)} shift={myShift} open={open} setOpen={setOpen} digits={digits}
+   panel={r=><DeskPanel key={rowOf(r)} r={r} issued={invoice=>setIssuedAs({row:rowOf(r),invoice})} reload={()=>setTick(x=>x+1)} name={nameOf(r)} shift={myShift} shiftRead={shiftRead} open={open} setOpen={setOpen} digits={digits}
     done={(msg,paymentId,unsure)=>{setTick(x=>x+1);flow.refreshQueue();announceQueueChanged();toast.show(msg);if(!paymentId)return;
      // Money received: the receipt opens here and the cashier stays at the desk for the next patient. Only an answer still to come goes on to Receipts & refunds.
      if(unsure){flow.go("S05",{paymentId,print:true});return;}
      setOpen(null);void receipt.print("payments/"+paymentId+"/receipt/print",w("Payment receipt")).then(e=>{if(e)toast.fail(w("The payment is recorded.")+" "+refusal(w,e));});}}/>}/>
   {selected===undefined&&sel&&!unpaid.loading&&<span className="sr" role="status">{w("Nothing matches")}</span>}
   <QuantityMissing/>
-  <DeskExtras rows={rows} allRead={allRead} shiftOpen={!!myShift}
+  <DeskExtras rows={rows} reading={unpaid.loading&&!unpaid.items.length} allRead={allRead} shiftOpen={!!myShift}
    settleRow={(account,row)=>{setWant(account);setSel(row);setOpen("pay");document.querySelector(".cx-split")?.scrollIntoView({block:"start"});}} done={m=>{setTick(x=>x+1);flow.refreshQueue();toast.show(m);}}/>
   {receipt.node}
   {toast.node}
@@ -121,7 +124,7 @@ export function CashierDesk(){
 export const WAITING_FOR_OPERATOR=["INITIATED","UNKNOWN_PENDING_LOOKUP"];
 /** The chosen bill at the cashier desk with its steps, such as payment, discount, credit or exemption. No money is taken without an
  * open shift or while the currency's decimal places are unknown. */
-function DeskPanel({r,name,shift,open,setOpen,done,digits,issued,reload}:{r:Row;name:string;issued:(invoice:string)=>void;reload:()=>void;shift?:Row;open:string|null;setOpen:(x:string|null)=>void;/** `unsure`: the operator has not answered yet, so there is no receipt to print. */done:(msg:string,paymentId?:string,unsure?:boolean)=>void;digits:Record<string,number>}){
+function DeskPanel({r,name,shift,shiftRead,open,setOpen,done,digits,issued,reload}:{r:Row;name:string;issued:(invoice:string)=>void;reload:()=>void;shift?:Row;shiftRead:boolean;open:string|null;setOpen:(x:string|null)=>void;/** `unsure`: the operator has not answered yet, so there is no receipt to print. */done:(msg:string,paymentId?:string,unsure?:boolean)=>void;digits:Record<string,number>}){
  const {lang}=useBilling();
  /** The coded discount reasons (M19 setting discount_reasons), with the drawn four shipped. */
  const cfg=useGet<{settings?:{key?:string;value?:unknown}[]}>("settings");
@@ -176,7 +179,7 @@ function DeskPanel({r,name,shift,open,setOpen,done,digits,issued,reload}:{r:Row;
  useEffect(()=>{if(open!=="pay")return;const field=document.getElementById("f_got")??document.getElementById("f_amt");
   field?.scrollIntoView({block:"nearest"});(field as HTMLInputElement|null)?.focus({preventScroll:true});},[open]);
  const pay:Act={id:"pay",label:w("Take payment"),icon:<Banknote aria-hidden="true"/>,kind:"p",form:{title:w("Take payment"),ok:w("Record payment and print receipt"),icon:<Printer aria-hidden="true"/>,
-  info:!shift?w("Your shift is closed. Open it before taking any money."):how&&!isCash?w("The system is not connected to the operator or bank. Type the number from the patient's confirmation; a supervisor checks it later."):undefined,
+  info:!shift&&shiftRead?w("Your shift is closed. Open it before taking any money."):how&&!isCash?w("The system is not connected to the operator or bank. Type the number from the patient's confirmation; a supervisor checks it later."):undefined,
   disabled:dec===null?w("The decimal places of this currency are not known: nothing can be taken until the currency list is read."):undefined,
   // The cash received follows the amount until the cashier types what the patient really gave.
   onChange:(key,v,all,was)=>{if(key==="how"){setHow(v);all.got=str(tenders.active.find(x=>str(x.code)===v)?.kind)==="CASH"?all.amt:"";}
@@ -323,14 +326,15 @@ export function refusal(w:(s:string)=>string,code:string,number?:string){
   // Owner decision 21 December 2026: the finance manager's money buttons are hospital settings; the service names the one switched off.
   finance_manager_bill_off:"The hospital has switched off New bill for the finance manager",finance_manager_reconcile_off:"The hospital has switched off reconciliation for the finance manager",
   finance_manager_propose_off:"The hospital has switched off Propose new for the finance manager",finance_manager_settings_off:"The hospital has switched off Change settings for the finance manager"};
- return w(m[code]??"The billing service refused this")+(m[code]?"":" ("+code+")");
+ const said=m[code]??refusalWords(code);
+ return w(said??"The billing service refused this")+(said?"":" ("+code+")");
 }
 
 const UUID_RE=/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$/;
 const DIRECT_CATS:[string,string][]=[["CONSULTATION","Consultation"],["LAB_TEST","Laboratory"],["IMAGING","Imaging"],["DISPENSE","Pharmacy"],["PROCEDURE","Procedures"],["BED","Ward"],["THEATRE","Theatre"],["MATERNITY","Maternity"],["OTHER","Other"]];
 
 /** The drawn parts under the desk list (EXTRA and INSIGHT["Cashier desk"]): new-since note, Discharge clearance, Other payment, then the two charts. */
-function DeskExtras({rows,allRead,shiftOpen,settleRow,done}:{rows:Row[];allRead:boolean;shiftOpen:boolean;settleRow:(account:string,row:string)=>void;done:(m:string)=>void}){
+function DeskExtras({rows,reading,allRead,shiftOpen,settleRow,done}:{rows:Row[];/** The list has not been read yet: nothing is called empty. */reading:boolean;allRead:boolean;shiftOpen:boolean;settleRow:(account:string,row:string)=>void;done:(m:string)=>void}){
  const w=useW();const f=useFmt();const flow=useBillingFlow();const {digits,currencyName,lang}=useBilling();const [open,setOpen]=useState<string|null>(null);const [busy,setBusy]=useState("");const tenders=useTenders();const curs=listOf(useGet<Row[]>("config/currencies").data).filter(x=>str(x.status)==="ACTIVE");
  // "Common charge": the hospital's charge codes, searched on the service while typing (a price list has about 1,800 lines). The rows found are kept
  // for the one chosen; its price in force is read then.
@@ -353,6 +357,8 @@ function DeskExtras({rows,allRead,shiftOpen,settleRow,done}:{rows:Row[];allRead:
   const bills=listOf(r.data).filter(x=>numv(x.patientDueMinor)>0),bill=bills.find(x=>str(x.billState)==="TO_ISSUE")??bills[0];
   if(!bill){done(w("Nothing to collect yet: billing posts the charges first."));return;}
   settleRow(id,rowOf(bill));};
+ // Ready to confirm, as Take payment is: cash until another way is chosen, the exact money unless the cashier types what was given, and the category as the description when none is written.
+ const usualWay=str((tenders.active.find(x=>str(x.kind)==="CASH")??(tenders.active.length===1?tenders.active[0]:undefined))?.code)||undefined;
  const direct:Act={id:"direct",label:w("Direct payment"),icon:<Banknote aria-hidden="true"/>,disabled:flow.can("m19:cashier")?undefined:w("Your job does not take money at a till."),
   form:{title:w("Direct payment (no invoice)"),ok:w("Record payment"),info:w("Money received before any invoice exists. It is recorded as an advance on the patient's account and applied to a bill later."),
    onChange:(key,v)=>{if(key==="p"){finder.search(v);return;}if(key!=="pre")return;setManPreset(v);lastPick.current=v;const cc=foundCodes.current.get(v);if(!cc)return;setManDesc(str(cc.description)||v);setManAmt("");
@@ -360,18 +366,18 @@ function DeskExtras({rows,allRead,shiftOpen,settleRow,done}:{rows:Row[];allRead:
      // Another item chosen while the price was read: the late answer is dropped.
      const tp=r.ok&&lastPick.current===v?r.data.items[0]:undefined;if(!tp)return;const dd=decimalsFor(digits,tp.currency);if(dd!==null)setManAmt(minorToMajorInput(tp.unitPriceMinor,dd));});},
    fields:[...finder.fields,{k:"pre",label:w("Common charge"),type:"find",find:findCharge,optional:true},{k:"cat",label:w("Category"),type:"select",options:DIRECT_CATS.map(([code,label])=>({v:code,l:w(label)}))},
-    {k:"d",label:w("Description"),type:"text",def:manDesc||undefined},{k:"cur",label:w("Currency"),type:"select",options:curs.map(x=>({v:str(x.code),l:str(x.code)})),def:manCur||(curs.length===1?str(curs[0].code):undefined)},{k:"amt",label:w("Amount"),type:"money",def:manAmt||undefined},{k:"how",label:w("Way to pay"),type:"select",options:tenders.active.map(x=>({v:str(x.code),l:tenders.name(x.code)}))},
+    {k:"d",label:w("Description"),type:"text",def:manDesc||undefined,optional:true},{k:"cur",label:w("Currency"),type:"select",options:curs.map(x=>({v:str(x.code),l:str(x.code)})),def:manCur||(curs.length===1?str(curs[0].code):undefined)},{k:"amt",label:w("Amount"),type:"money",def:manAmt||undefined},{k:"how",label:w("Way to pay"),type:"select",options:tenders.active.map(x=>({v:str(x.code),l:tenders.name(x.code)})),def:usualWay},
     {k:"got",label:w("Cash received"),type:"money",optional:true},{k:"ref",label:w("Reference"),type:"text",optional:true}],
    live:()=>finder.note,
    run:async v=>{const patientRef=UUID_RE.test(v.p.trim())?v.p.trim():str(v[pick]);if(!UUID_RE.test(patientRef))return w("Choose the patient from the list");
     const dec=decimalsFor(digits,v.cur);const amt=toMinor(v.amt,dec);if(!amt.ok||amt.minor<=0)return w("Fill in:")+" "+w("Amount");
     const tt=tenders.active.find(x=>str(x.code)===v.how);const cash=str(tt?.kind)==="CASH";
-    if(cash){if(!shiftOpen)return w("Open a shift first");const g=toMinor(v.got??"",dec);if(!g.ok||g.minor<amt.minor)return w("Not enough cash");}
+    if(cash){if(!shiftOpen)return w("Open a shift first");const g=toMinor((v.got??"").trim()||v.amt,dec);if(!g.ok||g.minor<amt.minor)return w("Not enough cash");}
     else if((v.ref??"").trim().length<6)return w("Enter the transaction number");
-    const got=cash?toMinor(v.got??"",dec):null;
+    const got=cash?toMinor((v.got??"").trim()||v.amt,dec):null;
     const once=moneyIntent(["direct",patientRef,v.cur,v.how,amt.minor,cash?"":(v.ref??"").trim()]);
     const res=await call<Row>("POST","payments/manual",{body:{patientRef,businessKey:once.key,currency:v.cur,amountMinor:amt.minor,tenderCode:v.how,
-     chargeCode:v.pre||undefined,sourceKind:v.cat,description:v.d.trim(),receivedMinor:got?.ok?got.minor:undefined,
+     chargeCode:v.pre||undefined,sourceKind:v.cat,description:(v.d??"").trim()||w(DIRECT_CATS.find(c=>c[0]===v.cat)?.[1]??"Other"),receivedMinor:got?.ok?got.minor:undefined,
      externalRef:cash?undefined:(v.ref??"").trim()||undefined}});
     once.answered(res);if(!res.ok)return moneyRefusal(w,res,(v.ref??"").trim());setManPreset("");setManDesc("");setManAmt("");setManCur("");finder.clear();
     if(once.again){setOpen(null);done(w(COUNTED_ONCE));return "keep";}done(w("Saved"));return "";}}};
@@ -387,11 +393,11 @@ function DeskExtras({rows,allRead,shiftOpen,settleRow,done}:{rows:Row[];allRead:
     <td data-l={w("Not yet billed (4181)")}>{f.money(numv(a.unbilledWipMinor)+numv(a.draftedMinor),a.currency)}</td><td data-l={w("Billed, due (4111)")}>{f.money(a.billedDueMinor,a.currency)}</td><td data-l={w("Outstanding")}><b>{f.money(out,a.currency)}</b>{st&&(st.signed||st.done&&out>0||a.dischargeState==="DISPUTED")&&<><br/><small>{st.text}</small></>}</td>
     {/* The same answer as the ward: the bed is freed when this row is settled. */}
     <td>{out>0&&!(st?.done&&a.dischargeState!=="RELEASED")?<Btn kind="p" label={w("Bill and settle")} icon={<Banknote aria-hidden="true"/>} disabled={busy===str(a.accountId)} reason={w("Working…")} onClick={()=>void settle(a)}/>:st&&!st.done?<Badge s="Waiting"/>:<Badge s="Paid"/>}</td></tr>;})}</tbody></table>
-   :<p style={{color:"var(--muted)"}}>{debt.failure?w("The billing service is not answering"):w("Nothing to show.")}</p>}</Card>
+   :<p style={{color:"var(--muted)"}}>{debt.failure?w("The billing service is not answering"):debt.data?w("Nothing to show."):w("Loading…")}</p>}</Card>
   <Card title={w("Other payment")}><Actions items={[direct]} open={open} setOpen={setOpen} onDone={done}/></Card>
   <Grid2 insight>
-   <Chart title={w("To collect, by category")} sub={w("Money still owed")}><HBars rows={allRead?cats:[]} fmt={n=>f.money(n,cur)} none={allRead?w("Nothing yet"):w("Read every page of the list to add it up.")}/></Chart>
-   <Chart title={w("Who is waiting")} sub={w("By kind of visit")}><Donut rows={allRead?visits:[]} label={w("Waiting by visit")} fmt={n=>f.money(n,cur)} short={n=>f.short(n,cur)} unit={cur?currencyName(cur):""} none={!allRead?w("Read every page of the list to add it up."):rows.length?w("Not available yet: the bill list does not give the kind of visit."):w("Nothing yet")}/></Chart>
+   <Chart title={w("To collect, by category")} sub={w("Money still owed")}><HBars rows={allRead?cats:[]} fmt={n=>f.money(n,cur)} none={reading?w("Loading…"):allRead?w("Nothing yet"):w("Read every page of the list to add it up.")}/></Chart>
+   <Chart title={w("Who is waiting")} sub={w("By kind of visit")}><Donut rows={allRead?visits:[]} label={w("Waiting by visit")} fmt={n=>f.money(n,cur)} short={n=>f.short(n,cur)} unit={cur?currencyName(cur):""} none={reading?w("Loading…"):!allRead?w("Read every page of the list to add it up."):rows.length?w("Not available yet: the bill list does not give the kind of visit."):w("Nothing yet")}/></Chart>
   </Grid2>
  </>;
 }

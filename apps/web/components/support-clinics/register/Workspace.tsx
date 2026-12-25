@@ -90,7 +90,8 @@ function Pill({spec,state,lang}:{spec:DrawnSpec;state:string;lang:Lang}){
  return <span className={cx("pill",d[2],css[d[2]])}>{pick([d[0],d[1]],lang)}</span>;
 }
 const toneOf=(spec:DrawnSpec,state:string):Tone=>spec.st[state]?.[2]??"rou";
-const refOf=(r:Row)=>r.ref??r.id;
+/** The second line under a name; a service may give it in both languages. */
+const refOf=(r:Row,lang:Lang)=>lg(r.ref??r.id,lang);
 const dmy=(v:string)=>/^\d{4}-\d{2}-\d{2}/.test(v)?v.slice(8,10)+"/"+v.slice(5,7)+"/"+v.slice(0,4):v;
 function show(f:FieldDef,v:string|undefined,lang:Lang):string{
  if(!v)return "-";
@@ -100,7 +101,8 @@ function show(f:FieldDef,v:string|undefined,lang:Lang):string{
  return v;
 }
 const actsFor=(scr:ScreenDef,row:Row,conn:Conn|undefined,role:string|null|undefined)=>[...scr.acts,...(conn?.moreActs??[])].filter(a=>a.from.includes(row.state)&&
- (!conn?.jobs||(conn.jobs[a.id]??a.by).includes(role??"")));
+ // A page opened without the job in its address offers every step, and the service decides.
+ (!conn?.jobs||!role||(conn.jobs[a.id]??a.by).includes(role)));
 function csv(name:string,rows:string[][]){
  const cell=(x:string)=>{let v=x.replace(/\s+/g," ").trim();if(/^[=+\-@]/.test(v))v="'"+v;return "\""+v.replace(/"/g,"\"\"")+"\"";};
  const blob=new Blob(["\ufeff"+rows.map(r=>r.map(cell).join(";")).join("\r\n")],{type:"text/csv;charset=utf-8"});
@@ -163,10 +165,10 @@ function RegisterScreen(p:WorkspaceProps&{id:string;lang:Lang;w:Words}){
   void conn.history(selected,{signal:ac.signal}).then(h=>{if(!ac.signal.aborted)setHistory(h);});
   return()=>ac.abort();
  },[selected?.id,selected?.version,conn]);// eslint-disable-line react-hooks/exhaustive-deps
- const titleOf=(r:Row)=>r.patientRef?names(r.patientRef):lg(r.values[scr.f[0].k]||"",lang)||refOf(r);
+ const titleOf=(r:Row)=>r.patientRef?names(r.patientRef):lg(r.values[scr.f[0].k]||"",lang)||refOf(r,lang);
  const cols=scr.f.slice(0,3);
  const cell=(f:FieldDef,r:Row)=>r.refs?.[f.k]?names(r.refs[f.k]):show(f,r.values[f.k],lang);
- const text=(r:Row)=>(refOf(r)+" "+titleOf(r)+" "+Object.values(r.refs??{}).map(names).join(" ")+" "+Object.values(r.values).map(v=>lg(v,lang)).join(" ")).toLowerCase();
+ const text=(r:Row)=>(refOf(r,lang)+" "+titleOf(r)+" "+Object.values(r.refs??{}).map(names).join(" ")+" "+Object.values(r.values).map(v=>lg(v,lang)).join(" ")).toLowerCase();
  const order=Object.keys(spec.st);
  const kinds=[...new Set(read.rows.map(r=>r.state))].sort((a,b)=>order.indexOf(a)-order.indexOf(b));
  let rows=read.rows.filter(r=>(tab==="All"||r.state===tab)&&(!q||text(r).includes(q.toLowerCase())));
@@ -227,7 +229,6 @@ function RegisterScreen(p:WorkspaceProps&{id:string;lang:Lang;w:Words}){
     if(!r.ok)return refusal(r.error,lang,r.details);
     keys.current.clear();setForm(null);reload();notice.say(w.saved);return null;}});
  };
- const openAttach=(row:Row)=>setForm({title:w.attach,intro:titleOf(row),fields:[{k:"file",en:w.file,fr:w.file,type:"file",opts:[],req:true}],submit:w.attach,off:w.attachOff,run:async()=>w.attachOff});
 
  // A button elsewhere named this record and its form (?record=...&do=next): the form opens here without a second search. Read once, then left out of
  // the address. Nothing is saved by an address: the person still presses the form's button.
@@ -253,10 +254,10 @@ function RegisterScreen(p:WorkspaceProps&{id:string;lang:Lang;w:Words}){
 
  const listPreview=()=>preview.open({title:pick(scr.n,lang),landscape:true,
   table:{columns:[...cols.map(c=>lang==="fr"?c.fr:c.en),w.state],rows:rows.map(r=>[...cols.map((c,i)=>i?cell(c,r):titleOf(r)),stateName(r.state)])}});
- const recordPreview=(r:Row)=>preview.open({title:pick(scr.n,lang)+" · "+refOf(r),sections:[
+ const recordPreview=(r:Row)=>preview.open({title:pick(scr.n,lang)+" · "+refOf(r,lang),sections:[
   {heading:w.details,rows:scr.f.map((f,i)=>[lang==="fr"?f.fr:f.en,i===0?titleOf(r):cell(f,r)] as [string,string])},
   {heading:w.state,rows:[[w.state,stateName(r.state)]]},
-  ...(history&&history.length?[{heading:w.history,rows:history.map(l=>[[showTime(l.at),l.by].filter(Boolean).join(" · "),lg(l.what,lang)+(l.note?" : "+l.note:"")] as [string,string])}]:[])]});
+  ...(history&&history.length?[{heading:w.history,rows:history.map(l=>[[showTime(l.at),lg(l.by,lang)].filter(Boolean).join(" · "),lg(l.what,lang)+(l.note?" : "+l.note:"")] as [string,string])}]:[])]});
  const exportCsv=()=>csv(id,[[...cols.map(c=>lang==="fr"?c.fr:c.en),w.state],...rows.map(r=>[...cols.map((c,i)=>i?cell(c,r):titleOf(r)),stateName(r.state)])]);
 
  const createBtn=scr.create&&!looks?<Btn kind="p" ic="plus" label={pick([scr.create.en,scr.create.fr],lang)} onClick={()=>openCreate()} href={conn?.createHref}/>:null;
@@ -268,17 +269,17 @@ function RegisterScreen(p:WorkspaceProps&{id:string;lang:Lang;w:Words}){
   if(!selected)return <><Empty text={w.notWaiting}/><Btn ic="arrow-back-up" label={pick(scr.n,lang)} href={href(id)}/>{dialogs}</>;
   const acts=looks?[]:actsFor(scr,selected,conn,p.role);
   return <>
-   <p className="crumb"><Link className="lnk" href={href(id)}>{pick(scr.n,lang)}</Link> / {refOf(selected)}</p>
-   <Head title={titleOf(selected)} sub={refOf(selected)+(selected.by?" · "+w.by+" "+selected.by:"")} ic={scr.icon}
+   <p className="crumb"><Link className="lnk" href={href(id)}>{pick(scr.n,lang)}</Link> / {refOf(selected,lang)}</p>
+   <Head title={titleOf(selected)} sub={refOf(selected,lang)+(selected.by?" · "+w.by+" "+selected.by:"")} ic={scr.icon}
     acts={<><Pill spec={spec} state={selected.state} lang={lang}/>
      {acts.map((a,i)=><Btn key={a.id} kind={i===0?"p":"s"} ic={a.icon} label={pick([a.en,a.fr],lang)} off={busy===selected.id?w.loading:null} href={elsewhere(a,selected)} onClick={()=>void take(a,selected)}/>)}
-     {scr.create&&!looks&&<Btn ic="pencil" label={w.correct} onClick={()=>openEdit(selected)}/>}
+     {/* Only where the service keeps a correction: a form that can never be saved is not offered. */}
+     {scr.create&&!looks&&!!conn?.acts?.edit&&<Btn ic="pencil" label={w.correct} onClick={()=>openEdit(selected)}/>}
      <Btn ic="printer" label={w.print} onClick={()=>recordPreview(selected)}/></>}/>
    {acts.some(a=>!conn?.acts?.[a.id]&&!elsewhere(a,selected))&&<div className="cx-note warn" role="status"><b>{w.notConnected}</b><span>{off(undefined)}{conn?.link&&<> <Link className="lnk" href={conn.link}>{w.openRecord}</Link></>}</span></div>}
    <Card title={w.details}><dl className="cx-kv">{scr.f.map((f,i)=><div key={f.k} style={{display:"contents"}}><dt>{lang==="fr"?f.fr:f.en}</dt><dd>{i===0?titleOf(selected):cell(f,selected)}</dd></div>)}</dl></Card>
-   <Card title={w.attachments} extra={looks?undefined:<Btn ic="paperclip" label={w.attach} onClick={()=>openAttach(selected)}/>}><Empty text={w.noFile}/></Card>
    <Card title={w.history}>{history===undefined?<p className={css.state} role="status">{w.loading}</p>
-    :history&&history.length?<ul className="tl">{[...history].reverse().map((l,i)=><li key={i}><b>{lg(l.what,lang)}</b><small>{[showTime(l.at),l.by].filter(Boolean).join(" · ")}</small>{l.note&&<span>{l.note}</span>}</li>)}</ul>
+    :history&&history.length?<ul className="tl">{[...history].reverse().map((l,i)=><li key={i}><b>{lg(l.what,lang)}</b><small>{[showTime(l.at),lg(l.by,lang)].filter(Boolean).join(" · ")}</small>{l.note&&<span>{l.note}</span>}</li>)}</ul>
     :<div className="cx-note warn" role="status"><b>{w.notConnected}</b><span>{history===null?(lang==="fr"?"Ce service ne fournit pas l'historique de cet enregistrement.":"This service does not give the history of this record."):w.nothingHere}</span></div>}</Card>
    {dialogs}
   </>;
@@ -300,7 +301,7 @@ function RegisterScreen(p:WorkspaceProps&{id:string;lang:Lang;w:Words}){
    {rows.length?<div className="cx-tb"><table className="list-rows"><thead><tr>
     {cols.map(c=><th key={c.k} scope="col">{lang==="fr"?c.fr:c.en}</th>)}<th scope="col">{w.state}</th><th scope="col"><span className="visually-hidden">{w.open}</span></th></tr></thead>
     <tbody>{rows.map(r=>{const a0=looks?undefined:mainOf(r);return <tr key={r.id} className={r.urgent||toneOf(spec,r.state)==="urg"?css.rurg:undefined}>
-     {cols.map((c,i)=><td key={c.k} data-l={lang==="fr"?c.fr:c.en}><div>{i?cell(c,r):<><b>{titleOf(r)}</b><small>{refOf(r)}</small></>}</div></td>)}
+     {cols.map((c,i)=><td key={c.k} data-l={lang==="fr"?c.fr:c.en}><div>{i?cell(c,r):<><b>{titleOf(r)}</b><small>{refOf(r,lang)}</small></>}</div></td>)}
      <td data-l={w.state}><div><Pill spec={spec} state={r.state} lang={lang}/></div></td>
      <td data-l={w.open}><div><Btn ic="eye" label={w.open} href={href(id,r.id)}/>{a0&&<Btn kind="p" ic={a0.icon} label={pick([a0.en,a0.fr],lang)} off={busy===r.id?w.loading:null} href={elsewhere(a0,r)} onClick={()=>void take(a0,r)}/>}</div></td></tr>;})}</tbody></table></div>
    :read.phase==="ready"?<Empty text={w.nothingHere}/>:read.phase==="noconn"?<Empty text={w.notConnected}/>:null}
@@ -320,16 +321,17 @@ function Home(p:WorkspaceProps&{lang:Lang;w:Words}){
  const fp=useFacilityProfile() as {timeZone?:string|null;values?:{sealBase64?:string|null;sealMediaType?:string|null}};
  const seal=fp?.values?.sealBase64&&fp.values.sealMediaType?"url(data:"+fp.values.sealMediaType+";base64,"+fp.values.sealBase64+")":null;
  const loading=ids.some(i=>!data[i]||data[i].phase==="loading");
- const todo=ids.flatMap(id=>(data[id]?.rows??[]).filter(r=>!spec.done.includes(r.state)&&actsFor(spec.screens[id],r,conns[id],p.role).length).map(r=>({id,r})));
+ const todo=ids.flatMap(id=>(data[id]?.rows??[]).filter(r=>!spec.done.includes(r.state)&&!conns[id]?.settled?.includes(r.state)&&actsFor(spec.screens[id],r,conns[id],p.role).length).map(r=>({id,r})));
  const names=usePatientNames(todo.map(x=>x.r.patientRef));
  /** The form of this very item: on its register, or on the screen where its step runs. */
  const goTo=(id:string,r:Row)=>(conns[id]?.acts?null:conns[id]?.openAt?.(r))??pressHref(href(id),r.id);
- const title=(id:string,r:Row)=>r.patientRef?names(r.patientRef):lg(r.values[spec.screens[id].f[0].k]||"",lang)||refOf(r);
+ const title=(id:string,r:Row)=>r.patientRef?names(r.patientRef):lg(r.values[spec.screens[id].f[0].k]||"",lang)||refOf(r,lang);
  const unread=ids.filter(i=>data[i]&&data[i].phase!=="ready"&&data[i].phase!=="loading"&&data[i].phase!=="noconn"&&data[i].phase!=="denied");
  // Lists the service does not give this job: said once in plain words, and never the target of the large buttons.
  const denied=ids.filter(i=>data[i]?.phase==="denied"),usable=ids.filter(i=>!denied.includes(i));
  const notConn=ids.filter(i=>data[i]?.phase==="noconn");
- const first=todo[0],two=(usable.length?usable:ids).slice(0,2);
+ // With nothing waiting the large button already opens the first list: that list is not offered a second time beside it.
+ const first=todo[0],lists=usable.length?usable:ids,two=(first?lists:lists.slice(1)).slice(0,2);
  const count=(id:string)=>{const d=data[id];return !d||d.phase==="loading"?"…":d.phase==="ready"?d.total??d.rows.length+(d.cut?"+":""):d.phase==="noconn"?w.notConnected:d.phase==="denied"?w.notGiven:w.notRead;};
  const latest=ids.flatMap(id=>(data[id]?.rows??[]).filter(r=>r.at).map(r=>({id,r}))).sort((a,b)=>String(b.r.at).localeCompare(String(a.r.at))).slice(0,6);
  const bars=ids.map(id=>[pick(spec.screens[id].n,lang),todo.filter(x=>x.id===id).length] as [string,number]).filter(x=>x[1]);
@@ -353,7 +355,7 @@ function Home(p:WorkspaceProps&{lang:Lang;w:Words}){
   <div className="stack">
    <Card title={w.work}><div className="cx-tb"><table className="list-rows"><thead><tr><th scope="col">{w.what}</th><th scope="col">{w.where}</th><th scope="col">{w.state}</th><th scope="col"><span className="visually-hidden">{w.open}</span></th></tr></thead>
     <tbody>{todo.length?todo.slice(0,8).map(({id,r})=><tr key={id+r.id} className={r.urgent||toneOf(spec,r.state)==="urg"?css.rurg:undefined}>
-     <td data-l={w.what}><div><b>{title(id,r)}</b><small>{refOf(r)}</small></div></td>
+     <td data-l={w.what}><div><b>{title(id,r)}</b><small>{refOf(r,lang)}</small></div></td>
      <td data-l={w.where}><div>{pick(spec.screens[id].n,lang)}</div></td>
      <td data-l={w.state}><div><Pill spec={spec} state={r.state} lang={lang}/></div></td>
      <td data-l={w.open}><div><Btn ic="eye" label={w.open} href={goTo(id,r)}/></div></td></tr>)
@@ -376,7 +378,7 @@ function Reports(p:WorkspaceProps&{lang:Lang;w:Words}){
  const stateName=(s:string)=>pick([spec.st[s]?.[0]??s,spec.st[s]?.[1]??s],lang);
  const doc=(id:string)=>{
   const scr=spec.screens[id],cols=scr.f.slice(0,3),rows=data[id]?.rows??[];
-  preview.open({title:w.copyOf+" · "+pick(scr.n,lang),landscape:true,table:{columns:["N°",...cols.map(c=>lang==="fr"?c.fr:c.en),w.state],rows:rows.map(r=>[refOf(r),...cols.map(c=>show(c,r.values[c.k],lang)),stateName(r.state)])}});
+  preview.open({title:w.copyOf+" · "+pick(scr.n,lang),landscape:true,table:{columns:["N°",...cols.map(c=>lang==="fr"?c.fr:c.en),w.state],rows:rows.map(r=>[refOf(r,lang),...cols.map(c=>show(c,r.values[c.k],lang)),stateName(r.state)])}});
  };
  return <>
   <Head title={w.reports} sub={w.reportsSub} ic="chart-bar"/>

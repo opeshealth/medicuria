@@ -42,7 +42,7 @@ import {nursingCall} from "../../../lib/nursing/client";
 import {facilityInputToIso} from "../kit";
 import {INCIDENT_CATEGORIES,incidentBody,incidentNo,incidentsCall,listIncidents,type IncidentRow} from "../../../lib/nursing/incidents";
 import {refusal as nursingRefusal} from "../../../lib/nursing/task-direction";
-import {serverMessage} from "../../../lib/clinical/server-message";
+import {serverMessage,stateLabel} from "../../../lib/clinical/server-message";
 import {nameWords,nearName} from "../../../lib/registry/near-name";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {RegisterComplaint} from "./RegisterComplaint";
@@ -1205,6 +1205,9 @@ const slipSheet=(r:SRow,name:string,preparation:{en:string;fr:string},timeZone?:
   noteHead:fr?"Préparation":"Before you come",
   note:preparation[l],   // the hospital's own sentence (m01.reception.appointmentPreparationFr / En)
   signs:["Réception · Reception"]};};
+/** Today's appointments and the coming ones in the order of the clock; the days that have passed stand under them, so the desk never scrolls past last week. */
+const todayFirst=(timeZone:string|null|undefined,today:string)=>(a:SRow,b:SRow)=>{const past=(r:SRow)=>!!r.starts_at&&(facilityDay(new Date(r.starts_at),timeZone)??"")<today;
+ return Number(past(a))-Number(past(b))||(a.starts_at??"").localeCompare(b.starts_at??"");};
 function AppointmentsPage({ctx,t}:{ctx:DeskCtx;t:T}){
  const lang=ctx.lang,today=facilityDay(ctx.now,ctx.timeZone)??"",w=workflowText(lang),{preparation}=useReceptionSettings();
  const bookFor=ctx.params.get("book");
@@ -1366,7 +1369,7 @@ function AppointmentsPage({ctx,t}:{ctx:DeskCtx;t:T}){
   body=<>{alone.length>0&&<Note tone="warn" role="status"><span data-appointments-alone>{t.aloneN(alone.length+(gaps.state.phase==="ready"&&gaps.state.data.hasMore?"+":""))} </span>
     <button type="button" className="button-secondary" aria-pressed={onlyAlone} onClick={()=>{setOnlyAlone(x=>!x);setSel(null);}}><Calendar aria-hidden="true"/><span>{onlyAlone?t.aloneAll:t.aloneShow}</span></button></Note>}
    {gaps.state.phase==="failed"&&<Note>{t.aloneFailed}</Note>}
-   <List rows={rows.filter(r=>!onlyAlone||!alone.length||aloneIds.has(r.id)).sort((a,b)=>(a.starts_at??"").localeCompare(b.starts_at??""))} rowKey={r=>r.id} lang={lang} data="calendar" sel={sel} onSel={k=>{setSel(k);if(form==="move"||form==="cancelap")setForm("");}} panel={apptPanel}
+   <List rows={rows.filter(r=>!onlyAlone||!alone.length||aloneIds.has(r.id)).sort(todayFirst(ctx.timeZone,today))} rowKey={r=>r.id} lang={lang} data="calendar" sel={sel} onSel={k=>{setSel(k);if(form==="move"||form==="cancelap")setForm("");}} panel={apptPanel}
    chips={[["REQUESTED",t.requested],["CONFIRMED",t.confirmed],["ARRIVED",t.arrivedS],["FULFILLED",t.completed],["CANCELLED",t.cancelled],["NO_SHOW",t.missed]]} chipOf={r=>r.status}
    search={r=>[nameOf(r),r.patient_ref?recordNumber(r.patient_ref):"",svc(r),r.resource_code,r.reason??"",r.id].join(" ")}
    cols={[{t:t.when,f:r=><><b>{time(r.starts_at)}</b><small>{day(r.starts_at)}</small></>,sort:r=>r.starts_at??""},
@@ -2014,7 +2017,8 @@ const tkStr=(v:unknown)=>typeof v==="string"?v:"";
  * decides who may direct a ward task; a refusal is shown in its words, never hidden.
  */
 function TaskAddForm({ctx,t,ward,onWard,onDone,onClose}:{ctx:DeskCtx;t:T;ward:string;onWard:(w:string)=>void;onDone:(m:string,taskId:string)=>void;onClose:()=>void}){
- const [what,setWhat]=useState(""),[dueOpt,setDueOpt]=useState<""|"today"|"tomorrow"|"week">(""),[priority,setPriority]=useState(""),[policyId,setPolicyId]=useState("");
+ // The usual answer stands chosen and can be changed: a normal task for today.
+ const [what,setWhat]=useState(""),[dueOpt,setDueOpt]=useState<""|"today"|"tomorrow"|"week">("today"),[priority,setPriority]=useState("ROUTINE"),[policyId,setPolicyId]=useState("");
  const {said,setSaid,failSaid}=useSaid();
  const [policies,setPolicies]=useState<{rows:TaskPolicy[]|null;failed:boolean}>({rows:null,failed:false});
  const [busy,setBusy]=useState(false),[error,setError]=useState("");
@@ -2055,7 +2059,7 @@ function TaskAddForm({ctx,t,ward,onWard,onDone,onClose}:{ctx:DeskCtx;t:T;ward:st
   <Field label={t.taskKind}>{policies.failed?<span className="g" role="status">{t.taskPolicyDown}</span>
    :policies.rows&&!policies.rows.length?<span className="g" role="status">{t.taskNoPolicy}</span>
    :<select className="in" value={policyId} disabled={policies.rows===null} onChange={e=>{setPolicyId(e.target.value);setError("");}} data-reception-task-kind>
-    <option value="">{t.choose}</option>{(policies.rows??[]).map(p=><option key={p.policyId} value={p.policyId}>{p.categoryCode}{p.sourceRef?" · "+p.sourceRef:""}</option>)}</select>}</Field></>}
+    <option value="">{t.choose}</option>{(policies.rows??[]).map(p=><option key={p.policyId} value={p.policyId}>{/* in words; the code and the source of the rule are for the administrator */stateLabel(p.categoryCode,ctx.lang)}</option>)}</select>}</Field></>}
   <Field label={t.due}><select className="in" value={dueOpt} onChange={e=>setDueOpt(e.target.value as typeof dueOpt)}>
    <option value="">{t.choose}</option><option value="today">{t.dueTodayOpt}</option><option value="tomorrow">{t.dueTomorrow}</option><option value="week">{t.dueWeek}</option></select></Field>
   <Field label={t.priority}><select className="in" value={priority} onChange={e=>setPriority(e.target.value)}>

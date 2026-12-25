@@ -4,6 +4,7 @@
  * and prints that sheet alone through a hidden frame, so the workspace around it is never printed. Values come only from the blood bank service.
  */
 import {shownPatientNumber} from "../../lib/registry/patient-number.mjs";
+import {productWords} from "../../lib/blood-bank/bedside";
 import {useCallback} from "react";
 import catalog from "../../app/ui/printables/catalog-blo.json";
 import {slipHtml,SLIP_TEMPLATE,type SlipKind,type SlipLang,type SlipSection} from "../../lib/blood-bank/print-slip";
@@ -37,7 +38,7 @@ function title(kind:SlipKind,lang:SlipLang){
 export function crossmatchSections(lang:SlipLang,unit:Unit,xm:LabResult,grouping:LabResult|undefined,n:Names):{sections:SlipSection[];warning:string|null}{
  const t=L[lang];
  return {warning:xm.status==="REVOKED"?t.withdrawn:xm.status!=="VERIFIED"?t.notVerified:null,sections:[
-  {heading:t.identity,rows:[[t.patient,n.patient(xm.patientRef)],[t.record,shownPatientNumber(xm.patientRef)],[t.sample,xm.sampleRef],[t.unit,unit.unitRef],[t.product,unit.productCode],[t.unitGroup,unit.groupCode]]},
+  {heading:t.identity,rows:[[t.patient,n.patient(xm.patientRef)],[t.record,shownPatientNumber(xm.patientRef)],[t.sample,xm.sampleRef],[t.unit,unit.unitRef],[t.product,productWords(unit.productCode,lang)],[t.unitGroup,unit.groupCode]]},
   {heading:t.testing,rows:[[t.patientGroup,grouping?.status==="VERIFIED"?grouping.groupCode:null],[t.result,n.word(xm.resultCode)],[t.validUntil,time(xm.validUntil)],[t.status,n.word(xm.status)]]},
   {heading:t.approval,rows:[[t.recordedBy,n.staff(xm.recordedBy)],[t.recordedAt,time(xm.recordedAt)],[t.verifiedBy,xm.status==="VERIFIED"||xm.status==="REVOKED"?n.staff(xm.decidedBy):null],[t.verifiedAt,xm.status==="VERIFIED"||xm.status==="REVOKED"?time(xm.decidedAt):null]]},
  ]};
@@ -45,7 +46,7 @@ export function crossmatchSections(lang:SlipLang,unit:Unit,xm:LabResult,grouping
 export function issueSections(lang:SlipLang,unit:Unit,n:Names):SlipSection[]{
  const t=L[lang],r=unit.reservation;
  return [
-  {heading:t.stock,rows:[[t.unit,unit.unitRef],[t.product,unit.productCode],[t.unitGroup,unit.groupCode],[t.expiry,time(unit.expiresAt)]]},
+  {heading:t.stock,rows:[[t.unit,unit.unitRef],[t.product,productWords(unit.productCode,lang)],[t.unitGroup,unit.groupCode],[t.expiry,time(unit.expiresAt)]]},
   {heading:t.issue,rows:[[t.patient,r?n.patient(r.patientRef):null],[t.record,r?shownPatientNumber(r.patientRef):null],[t.request,r?.requestRef],[t.issuedAt,time(r?.issuedAt)]]},
   {heading:t.closure,rows:[[t.receiver,r?.issueReceiver?n.staff(r.issueReceiver):null],[t.reservation,r?n.word(r.status):null],[t.checks,r?String(r.bedsideChecksPassed)+" / 2":null]]},
  ];
@@ -54,7 +55,7 @@ export function reactionSections(lang:SlipLang,unit:Unit,events:TxEvent[],n:Name
  const t=L[lang],r=unit.reservation;
  const rx=[...events].reverse().find(e=>e.kind==="REACTION"),rv=[...events].reverse().find(e=>e.kind==="REACTION_REVIEW");
  return [
-  {heading:t.reaction,rows:[[t.patient,r?n.patient(r.patientRef):null],[t.record,r?shownPatientNumber(r.patientRef):null],[t.unit,unit.unitRef+" · "+unit.productCode+" · "+unit.groupCode],
+  {heading:t.reaction,rows:[[t.patient,r?n.patient(r.patientRef):null],[t.record,r?shownPatientNumber(r.patientRef):null],[t.unit,unit.unitRef+" · "+productWords(unit.productCode,lang)+" · "+unit.groupCode],
    [t.onset,time(rx?.reactionOnsetAt)],[t.category,n.word(rx?.reactionCategory)],[t.severity,n.word(rx?.reactionSeverity)],[t.signs,rx?.reactionSigns?.length?rx.reactionSigns.map(x=>n.word(x)).join(", "):null]]},
   {heading:t.response,rows:[[t.stopped,rx?.transfusionStopped==null?null:rx.transfusionStopped?t.yes:t.no],[t.note,rx?.note],[t.reportedBy,rx?n.staff(rx.actorId):null],[t.reportedAt,time(rx?.recordedAt)]]},
   {heading:t.review,rows:[[t.imputability,rv?n.word(rv.imputability):r?.reactionOpen?t.reactionOpen:null],[t.category,n.word(rv?.reactionCategory)],[t.severity,n.word(rv?.reactionSeverity)],

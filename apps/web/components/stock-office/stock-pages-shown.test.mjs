@@ -1,0 +1,106 @@
+// Run: node --test apps/web/components/stock-office/stock-pages-shown.test.mjs
+// Draws the stock pages with rows as the services send them and reads what a person sees: no blank row, no code, no internal number.
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync,existsSync} from "node:fs";
+import path from "node:path";
+import {createRequire} from "node:module";
+import {fileURLToPath,pathToFileURL} from "node:url";
+const web=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"../..");
+const app=createRequire(path.join(web,"package.json"));
+const {JSDOM}=app("jsdom");
+const dom=new JSDOM("<!doctype html><body></body>",{url:"https://hospital.test/workforce/stores",pretendToBeVisual:true});
+for(const k of ["window","document","HTMLElement","Element","Node","Event","CustomEvent","KeyboardEvent","MutationObserver","sessionStorage","localStorage","getComputedStyle"])globalThis[k]=k==="window"?dom.window:dom.window[k];
+Object.defineProperty(globalThis,"navigator",{value:dom.window.navigator,configurable:true});
+dom.window.matchMedia=()=>({matches:false,addEventListener(){},removeEventListener(){},addListener(){},removeListener(){}});
+dom.window.HTMLElement.prototype.scrollIntoView=()=>{};
+const React=app("react"),{createRoot}=app("react-dom/client"),ts=app("typescript");
+const mjs=new Map(),cache=new Map();
+const found=(from,name)=>{const t=path.resolve(path.dirname(from),name);return [t,t+".ts",t+".tsx",t+"/index.ts",t+"/index.tsx"].find(x=>/\.tsx?$/.test(x)&&existsSync(x));};
+async function ready(file,seen=new Set()){
+ if(seen.has(file)||!existsSync(file))return;seen.add(file);
+ for(const [,name] of readFileSync(file,"utf8").matchAll(/(?:from\s*|import\s*\(\s*|import\s+)"(\.[^"]+)"/g)){
+  if(/\.(css|json)$/.test(name))continue;
+  if(name.endsWith(".mjs")){const t=path.resolve(path.dirname(file),name);if(!mjs.has(t))mjs.set(t,await import(pathToFileURL(t).href));continue;}
+  const f=found(file,name);if(f)await ready(f,seen);
+ }
+}
+function load(file){
+ if(cache.has(file))return cache.get(file).exports;
+ const module={exports:{}};cache.set(file,module);
+ const out=ts.transpileModule(readFileSync(file,"utf8"),{fileName:file,compilerOptions:{esModuleInterop:true,jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+ const from=createRequire(file);
+ const req=name=>{
+  if(name==="next/dynamic")return {__esModule:true,default:()=>()=>null};
+  if(name==="next/navigation")return {useSearchParams:()=>null,usePathname:()=>"/workforce",useRouter:()=>({push(){},replace(){},refresh(){},prefetch(){}})};
+  if(name==="next/link")return {__esModule:true,default:({children,prefetch,...p})=>React.createElement("a",p,children)};
+  if(name.endsWith(".css"))return {__esModule:true,default:new Proxy({},{get:(_,k)=>String(k)})};
+  const t=path.resolve(path.dirname(file),name);if(mjs.has(t))return mjs.get(t);
+  if(name.startsWith(".")&&!name.endsWith(".json")){const f=found(file,name);if(f)return load(f);}
+  return name.startsWith(".")?from(name):app(name);
+ };
+ new Function("require","module","exports",out)(req,module,module.exports);return module.exports;
+}
+const id=n=>"0a1b2c3d-0000-4000-8000-00000000000"+n;
+const rows={
+ "office/loans":[{loanId:id(1),recordNo:"LN-0001",kind:"LEND",counterparty:"Clinique Test SYNTHETIC",itemTitle:"Oxygen cylinder",quantity:2,dueDate:"2027-01-10",status:"PENDING_APPROVAL"}],
+ "office/disposals":[{disposalId:id(2),recordNo:"DSP-0001",title:"Gauze",lot:"L-9",bin:"A1",quantity:3,method:"INCINERATION",reason:"Expired",status:"REQUESTED"}],
+ "office/complaints":[{complaintId:id(3),recordNo:"QC-0001",itemTitle:"Gloves",lot:"G-1",supplierName:"Depot SYNTHETIC",description:"Torn",status:"REPORTED"}],
+ "office/supplier-returns-credit":[{returnId:id(4),itemId:id(9),returnRef:"RTS-1",supplierTitle:"Depot SYNTHETIC",title:"Gloves",lineNo:1,quantity:4,creditState:"EXPECTED",returnedAt:"2026-12-24T10:00:00Z"}],
+ "office/orders":[{itemId:id(9),purchaseRef:"PO-1",title:"Requisition: Gloves",supplierTitle:"Depot SYNTHETIC",state:"ORDERED",status:"ORDERED",dueDeliveryOn:"2027-01-04",amountMinor:5000,currency:"XAF"}],
+ "office/audit":[{occurredAt:"2026-12-24T10:00:00Z",actor:id(5),action:"DISPOSAL_REQUESTED",itemTitle:"Stock office registers (audit subject)",module:"M22"}],
+ "office/ward-consumption":[{unitCode:"NURSING_WARD",kind:"ISSUE",issued:5,returned:0}],
+ "office/batch-reconciliation":[{itemId:id(6),title:"Gauze",sku:"GZ",lot:"L-9",bin:"A1",onShelf:7,ledgerNet:7}],
+ "stores/request-unit-directory":[{unitCode:"NURSING_WARD",en:"Nursing ward",fr:"Service de soins"}],
+};
+const sent=[];
+globalThis.fetch=dom.window.fetch=async(u,o)=>{
+ const url=String(u),key=Object.keys(rows).find(k=>url.split("?")[0].endsWith(k));
+ if(o?.method==="POST"){sent.push({url,body:JSON.parse(o.body)});return answer({});}
+ const body=url.includes("staff-directory")?{items:[{id:id(5),userRef:id(5),displayName:"Awa Test SYNTHETIC",role:"",department:""}]}:key?rows[key]:url.includes("/proxy/M2")?[]:undefined;
+ return answer(body);
+};
+const answer=body=>({ok:body!==undefined,status:body===undefined?404:200,headers:new Headers({"content-type":"application/json"}),json:async()=>body??{},text:async()=>JSON.stringify(body??{})});
+// The pages look for news every minute: the window is closed at the end so the test ends too.
+test.after(()=>{dom.window.close();setTimeout(()=>process.exit(),500).unref();});
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const pages=path.join(web,"components/stock-office/StockDrawnPages.tsx");await ready(pages);
+async function shown(page){
+ const host=dom.window.document.createElement("div");dom.window.document.body.append(host);const r=createRoot(host);
+ r.render(React.createElement(load(pages).StockDrawnPage,{page}));
+ // Waits for the first row, not for a fixed time: a busy computer is slower.
+ for(let n=0;n<80&&!host.querySelector("tbody tr");n++)await wait(100);await wait(300);
+ return {host,text:host.textContent,close:()=>{r.unmount();host.remove();}};
+}
+const CASES={
+ "loans-and-consignment":["LN-0001","Clinique Test SYNTHETIC","Oxygen cylinder","We lend","Waiting for approval"],
+ disposal:["DSP-0001","Gauze","Incineration","Requested"],
+ "quality-complaints":["QC-0001","Gloves","Depot SYNTHETIC","Reported"],
+ "supplier-returns":["RTS-1","Depot SYNTHETIC","Gloves","Waiting credit"],
+ "purchase-orders":["PO-1","4 Jan 2027","Ordered"],
+ "audit-trail":["Awa Test SYNTHETIC","Requested a disposal"],
+ "ward-consumption":["Issued","Returned","Nursing ward"],
+};
+for(const [page,words] of Object.entries(CASES))test("the page "+page+" shows its record in words",async()=>{
+ const {host,close}=await shown(page);
+ const list=[...host.querySelectorAll("table")].map(t=>t.textContent).join(" ");
+ for(const x of words)assert.ok(list.includes(x),x+" is not in: "+(list||"no list, the page says "+host.textContent).slice(0,300));
+ assert.ok(!/PENDING_APPROVAL|INCINERATION|NURSING_WARD|DISPOSAL_REQUESTED|audit subject|0a1b2c3d/.test(list),"a code is shown: "+list.slice(0,300));
+ close();
+});
+test("a disposal is asked for by picking the batch, and only with a chosen method",async()=>{
+ const {host,close}=await shown("disposal");
+ [...host.querySelectorAll("button")].find(b=>b.textContent==="New disposal").click();await wait(300);
+ const doc=dom.window.document,form=()=>[...doc.querySelectorAll("section")].find(s=>s.getAttribute("aria-label")==="New record");
+ const choose=(e,v)=>{Object.getOwnPropertyDescriptor(Object.getPrototypeOf(e),"value").set.call(e,v);e.dispatchEvent(new dom.window.Event(e.tagName==="SELECT"?"change":"input",{bubbles:true}));};
+ const [batch,method]=form().querySelectorAll("select"),[quantity,reason]=form().querySelectorAll("input");
+ assert.ok(batch.textContent.includes("Gauze · batch L-9 · A1 · 7 on the shelf"),batch.textContent);
+ choose(batch,[...batch.options].at(-1).value);choose(quantity,"2");choose(reason,"Expired stock");await wait(50);
+ const save=()=>[...form().querySelectorAll("button")].find(b=>b.textContent==="Record").click();
+ save();await wait(100);assert.equal(sent.length,0,"no method was chosen: nothing may be sent");
+ choose(method,"INCINERATION");await wait(50);save();await wait(300);
+ assert.equal(sent.length,1);const b=sent[0].body;
+ assert.deepEqual([b.itemId,b.lot,b.bin,b.quantity,b.method],[id(6),"L-9","A1",2,"INCINERATION"]);
+ assert.ok(!form(),"the window closes once it is saved");assert.ok(host.textContent.includes("Recorded."));
+ close();
+});

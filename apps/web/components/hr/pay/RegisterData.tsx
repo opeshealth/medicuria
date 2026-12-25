@@ -9,8 +9,8 @@ import {showMoney,type Page} from "../../../lib/hr/client";
 import {enumLabel} from "../../../lib/hr/i18n";
 import {DwPill,DwWho} from "../dw/Dw";
 import {fmtTime} from "../ui";
-import {requestTone} from "./data";
-import {useAllAdjustments} from "./hooks";
+import {requestTone,runPeriod} from "./data";
+import {useAllAdjustments,useStaffOptions} from "./hooks";
 import {useState} from "react";
 import {X} from "lucide-react";
 import {call} from "../../../lib/hr/client";
@@ -45,7 +45,7 @@ export function useAllowanceRows(on:boolean):RegisterRows|null{
  const [ending,setEnding]=useState<Adjustment|null>(null);
  if(!on)return null;
  const rows=adj.items.filter(a=>a.kind==="ALLOWANCE").map(a=>{
-  const st=enumLabel(lang,"adj",a.status);
+  const st=enumLabel(lang,"adjst",a.status);
   return {key:a.id,search:`${a.familyName??""} ${a.staffNumber??""} ${a.reason}`,status:{key:a.status,label:st,tone:requestTone(a.status)},
    plain:[`${a.familyName??""} ${a.staffNumber??""}`.trim(),a.reason,showMoney(a.amount,lang),st],
    cells:[<DwWho name={a.familyName??""} sub={a.staffNumber}/>,a.reason,showMoney(a.amount,lang),<DwPill tone={requestTone(a.status)}>{st}</DwPill>,
@@ -58,4 +58,23 @@ export function useAllowanceRows(on:boolean):RegisterRows|null{
   onSubmit={async v=>{const r=await call("POST","adjustments",{body:{periodId:ending.periodId,staffId:ending.staffId,kind:"DEDUCTION",amount:ending.amount,
    reason:`${l("End of allowance","Fin de prime")} ${ending.id.slice(0,8)}: ${v.why.trim()}`.slice(0,300)}});const why=refusal(lang,r);if(!why)adj.reload();return why;}}/>;
  return {rows,loading:adj.phase==="loading",failure:adj.phase==="failed"?adj.failure??null:null,reload:adj.reload,node};
+}
+
+type AllowanceType={id:string;nameEn:string;nameFr:string;usualAmount:string;status:string};
+/** "Give an allowance": the allowance of one person for an open month. It is a change of the month like the others and waits for a second person.
+ *  The hospital's approved types are offered with their usual amount; a hospital without types writes the name. */
+export function GiveAllowance({onClose,onDone}:{onClose:()=>void;onDone:()=>void}){
+ const {l,lang,t}=usePay();
+ const staff=useStaffOptions();
+ const adj=useAllAdjustments(12);
+ const types=(useApi<Page<AllowanceType>>("allowance-types",{page:0,size:100}).data?.items??[]).filter(x=>x.status==="APPROVED");
+ const open=adj.periods.filter(p=>p.status==="OPEN");
+ const label=l("Allowance","Prime");
+ return <PayForm title={l("Give an allowance","Attribuer une prime")} submit={t("c.sendApproval")} onClose={onClose}
+  offReason={adj.phase==="ready"&&!open.length?t("runs.noOpenPeriod"):null}
+  fields={[{name:"staff",label:l("Employee","Employé"),type:"select",required:true,options:staff.items.map(s=>({value:s.id,label:`${s.familyName} ${s.givenName} · ${s.staffNumber}`}))},
+   {name:"period",label:l("Month","Mois"),type:"select",required:true,options:open.map(p=>({value:p.id,label:runPeriod(p)}))},
+   types.length?{name:"type",label,type:"select",required:true,options:types.map(x=>({value:l(x.nameEn,x.nameFr),label:`${l(x.nameEn,x.nameFr)} · ${showMoney(x.usualAmount,lang)}`}))}:{name:"type",label,required:true,maxLength:300},
+   {name:"amount",label:l("Monthly amount","Montant mensuel"),type:"number",required:true}]}
+  onSubmit={async v=>{const r=await call("POST","adjustments",{body:{periodId:v.period,staffId:v.staff,kind:"ALLOWANCE",amount:v.amount.trim(),reason:v.type.trim()}});if(r.ok)onDone();return refusal(lang,r);}}/>;
 }

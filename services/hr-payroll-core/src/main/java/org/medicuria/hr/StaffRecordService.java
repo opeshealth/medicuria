@@ -274,7 +274,9 @@ public class StaffRecordService {
  static final Set<String> PAY=Set.of("promotions","premiums","bonuses","attachments","bonds","payment-issues","journals","cnps-registration","cnps-declarations","tax-declarations",
   "annual-returns","medical-cover","deaths");
  /** Inputs a step may carry but does not require (the drawing's optional late fields). */
- private static final Map<String,Set<String>> OPTIONAL_INPUTS=Map.of("medical|record",Set.of("clinical"));
+ private static final Map<String,Set<String>> OPTIONAL_INPUTS=Map.of("medical|record",Set.of("clinical"),
+  // The main reason and the notes of an exit interview are written when it is recorded; without this the step was refused.
+  "exit-interviews|done",Set.of("reason","notes"));
  /** V530 kinds a member of staff raises for themselves through POST /me/staff-records (the drawing's "self" create). */
  static final Set<String> HEALTH_SELF_KINDS=Set.of("missions","accidents","exposures","safety");
  /** Steps the person a record is about takes themselves (POST /me/staff-records/{id}/steps): kind|action. */

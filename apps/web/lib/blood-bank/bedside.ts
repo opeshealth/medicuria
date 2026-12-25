@@ -22,6 +22,12 @@ export function readWristband(scan:string):WristbandRead{
 }
 /** The hospital patient number shown beside the name (same rule as reception). */
 export const shortRecord=(patientId:string)=>shownPatientNumber(patientId);
+/** A blood product in words: a page never shows the service's code. An unknown code is shown without its underscores. */
+const PRODUCTS:Record<string,{en:string;fr:string}>={WHOLE_BLOOD:{en:"Whole blood",fr:"Sang total"},PACKED_RED_CELLS:{en:"Red cells",fr:"Culot globulaire"},PLASMA:{en:"Plasma",fr:"Plasma"},PLATELETS:{en:"Platelets",fr:"Plaquettes"}};
+export const productWords=(code:unknown,lang:"en"|"fr"):string=>{const c=typeof code==="string"?code:"";return PRODUCTS[c]?.[lang]??c.replaceAll("_"," ");};
+/** The bag number read at the bedside. Small letters or a space typed for this same bag are not another bag: sent as typed they would be recorded as a mismatch
+ * and stop the transfusion for good. Any other number is sent as read, so a wrong bag is still recorded. */
+export const bagAsRead=(typed:string,bag:string):string=>{const v=typed.trim().replace(/\s+/g,"-");return v.toUpperCase()===bag.toUpperCase()?bag:v;};
 /** "match" only when the full references are equal; the record number alone never decides. */
 export function compareIdentity(reserved:string|null|undefined,scanned:string|null|undefined):"match"|"mismatch"|"unknown"{
  if(!reserved||!scanned)return "unknown";

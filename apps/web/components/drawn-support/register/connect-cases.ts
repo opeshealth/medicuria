@@ -7,6 +7,7 @@
 import {currencyCodeNow} from "../../../lib/facility-currency";
 import {specOf} from "./spec-lookup";
 import {short,str} from "./connect-util";
+import {nameOf,staffNames} from "./staff-names";
 import type {ActFn,ActResult,Bi,Connector,Extra,Input,ReadResult,RegRow} from "./types";
 
 export type CaseAnswer={ok:true;data:unknown}|{ok:false;error:string;status:number};
@@ -86,7 +87,8 @@ export function withCases(conn:Connector,screen:string,io:CaseIO,opts?:{amountFi
  };
  const detail=async(row:RegRow)=>{
   if(!isCase(row))return conn.detail?conn.detail(row):null;
-  const [r,extra]=await Promise.all([io.steps(row.key),opts?.facts?.(row)]);
+  // The history names the person who did the step; the short reference stands only where this job may not read the staff names.
+  const [r,extra,names]=await Promise.all([io.steps(row.key),opts?.facts?.(row),staffNames().catch(()=>new Map<string,string>())]);
   if(!r.ok||!Array.isArray(r.data))return extra?{extra}:null;
   // The step's own words and the state it led to, as the drawing writes them. A record of the register before this one also waits in the list
   // (an accepted request on the assignment page): its steps are read in the words of its own register, where "a1" is another step.
@@ -96,7 +98,7 @@ export function withCases(conn:Connector,screen:string,io:CaseIO,opts?:{amountFi
    const say=(l:"en"|"fr")=>[act?.[l],str(s.from_status)===str(s.to_status)&&act?"":to?.[l]].filter(Boolean).join(" → ");
    return {en:say("en"),fr:say("fr")};
   };
-  return {extra,log:(r.data as Rec[]).map(s=>({at:str(s.occurred_at)||null,by:str(s.actor_id)?short(s.actor_id):undefined,what:what(s),note:str(s.note)||undefined}))};
+  return {extra,log:(r.data as Rec[]).map(s=>({at:str(s.occurred_at)||null,by:nameOf(names,str(s.actor_id))||undefined,what:what(s),note:str(s.note)||undefined}))};
  };
  return {...conn,read,act,create,detail};
 }

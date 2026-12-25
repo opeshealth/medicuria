@@ -407,7 +407,7 @@ public final class StockOfficeService {
     + "COALESCE((SELECT sum(b.on_hand-b.reserved-b.held) FROM medicuria_operations.stock_balances b"
     + " WHERE b.cell_id=i.cell_id AND b.facility_id=i.facility_id AND b.item_id=i.id),0) AS available,"
     + "COALESCE((SELECT sum(b.on_hand) FROM medicuria_operations.stock_balances b"
-    + " WHERE b.cell_id=i.cell_id AND b.facility_id=i.facility_id AND b.item_id=i.id),0) AS onHand"
+    + " WHERE b.cell_id=i.cell_id AND b.facility_id=i.facility_id AND b.item_id=i.id),0) AS \"onHand\""
     + " FROM medicuria_operations.items i WHERE i.cell_id=? AND i.facility_id=? AND i.module_id='M22'"
     + " AND i.record_type='STOCK_ITEM' AND i.fields->>'controlled'='true' ORDER BY i.fields->>'sku',i.id"), page.args(a.cell(), a.facility())));
  }

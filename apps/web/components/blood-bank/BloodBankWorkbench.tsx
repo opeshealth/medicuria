@@ -23,7 +23,7 @@ import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import {recordNumber} from "../../lib/registry/patient-search";
 import {allUnits,api,uuid,ref,type Unit,type Screening,type TxEvent,type Trace,type PolicyStatus,type LabResult,type OpenReaction} from "../../lib/blood-bank/client";
-import {readWristband,compareIdentity,shortRecord} from "../../lib/blood-bank/bedside";
+import {productWords,readWristband,compareIdentity,shortRecord} from "../../lib/blood-bank/bedside";
 import {createCommandIntents} from "../../lib/allergies/command-intent";
 import {transfusionRecordPrintPath} from "../../lib/print-bound/source-links";
 import {crossmatchSections,issueSections,reactionSections,useBloodSlip} from "./BloodBankWorkbenchPrint";
@@ -331,7 +331,7 @@ function ClassicBloodBankWorkbench({screen,first="",onLeave}:{screen:Screen;firs
  const who=usePatientIdentities([...units.map(u=>u.reservation?.patientRef??""),res?.patientRef??"",uuid.test(form.patient)?form.patient:"",uuid.test(form.grpPatient)?form.grpPatient:"",bedsidePatient,
   ...(lab??[]).map(x=>x.patientRef),...(openRx??[]).map(x=>x.patientRef)].filter(Boolean));
  const patientName=(id:string)=>patientLabel(who[id],lang)+" · "+recordNumber(id);
- const unitWords=(u:Unit)=>`${t.unit} ${u.unitRef} · ${u.productCode} · ${u.groupCode}`;
+ const unitWords=(u:Unit)=>`${t.unit} ${u.unitRef} · ${productWords(u.productCode,lang)} · ${u.groupCode}`;
  /** One action on the open unit. With a question, the dialog names the unit and the patient before anything is sent. */
  const act=async(action:string,fields:Record<string,unknown>={},confirmWith?:{label:string;question:string;patient?:string;extra?:string;danger?:boolean})=>{
   if(!sel)return;
@@ -462,11 +462,11 @@ function ClassicBloodBankWorkbench({screen,first="",onLeave}:{screen:Screen;firs
  const tabs=[...(work?[{key:"WORK",label:t.needsAction}]:[]),{key:"ALL",label:t.all},...UNIT_STATES.filter(st=>units.some(u=>u.state===st)).map(st=>({key:st as string,label:stateLabel(st,lang)}))];
  const activeTab=tabs.some(x=>x.key===tab)?tab:"ALL";
  const needle=query.trim().toLowerCase(),here=inTab(activeTab);
- const shown=here.filter(u=>!needle||[u.unitRef,u.productCode,u.groupCode,stateLabel(u.state,lang),u.reservation?patientName(u.reservation.patientRef):""].join(" ").toLowerCase().includes(needle))
+ const shown=here.filter(u=>!needle||[u.unitRef,productWords(u.productCode,lang),u.groupCode,stateLabel(u.state,lang),u.reservation?patientName(u.reservation.patientRef):""].join(" ").toLowerCase().includes(needle))
   .sort((a,b)=>a.expiresAt.localeCompare(b.expiresAt));
  const columns:Column<Unit>[]=[
   {key:"unit",label:t.unit,render:u=><span className={ui.accession}>{u.unitRef}</span>},
-  {key:"product",label:t.product,render:u=>u.productCode},
+  {key:"product",label:t.product,render:u=>productWords(u.productCode,lang)},
   {key:"group",label:t.group,render:u=><strong>{u.groupCode}</strong>},
   {key:"state",label:t.state,render:u=><><Badge tone={stateTone(u.state)}>{stateLabel(u.state,lang)}</Badge>{u.paymentHolds===true&&<Badge tone="warning">{paymentWords(u,"lab",lang==="fr")}</Badge>}</>},
   {key:"expiry",label:t.expiry,render:expiry},
@@ -569,7 +569,7 @@ function ClassicBloodBankWorkbench({screen,first="",onLeave}:{screen:Screen;firs
     {res?.patientRef&&<PatientBanner name={patientLabel(who[res.patientRef],lang)} identifier={first&&screen==="M15-S04"&&sel.state==="RESERVED"?undefined:recordNumber(res.patientRef)/* the number to compare is read from the request, not from this page */} demographics={unitWords(sel)} location={`${t.reservation}: ${stateLabel(res.status,lang)}`} allergy={allergyStatus} lang={lang}/>}
     <dl className={ui.facts}>
      <div><dt>{t.unit}</dt><dd className={ui.accession}>{sel.unitRef}</dd></div>
-     <div><dt>{t.product}</dt><dd>{sel.productCode}</dd></div>
+     <div><dt>{t.product}</dt><dd>{productWords(sel.productCode,lang)}</dd></div>
      <div><dt>{t.group}</dt><dd><strong>{sel.groupCode}</strong></dd></div>
      <div><dt>{t.state}</dt><dd><Badge tone={stateTone(sel.state)}>{stateLabel(sel.state,lang)}</Badge></dd></div>
      <div><dt>{t.expiry}</dt><dd>{expiry(sel)}</dd></div>

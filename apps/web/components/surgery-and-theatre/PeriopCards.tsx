@@ -21,7 +21,8 @@ type OpNote={noteId:string;procedureDone:string;findings:string;bloodLossMl:numb
 type Medication={entryId:string;kind:string;name:string;dose:string;route:string;givenAt:string;givenBy:string;correctsId:string|null;correctionReason:string|null;recordedAt:string;allergiesChecked?:boolean|null};
 
 const PLANS:[string,string,string][]=[["GENERAL","General","Générale"],["SPINAL","Spinal","Rachianesthésie"],["EPIDURAL","Epidural","Péridurale"],["REGIONAL_BLOCK","Regional block","Bloc régional"],["LOCAL","Local","Locale"],["SEDATION","Sedation","Sédation"]];
-const ROUTES=["IV","IM","SC","PO","INHALED","EPIDURAL","SPINAL","INFILTRATION","OTHER"];
+const ROUTES:[string,string,string][]=[["IV","Into a vein (IV)","Intraveineuse (IV)"],["IM","Into a muscle (IM)","Intramusculaire (IM)"],["SC","Under the skin (SC)","Sous-cutanée (SC)"],["PO","By mouth","Par la bouche"],["INHALED","Inhaled","Inhalée"],["EPIDURAL","Epidural","Péridurale"],["SPINAL","Spinal","Rachidienne"],["INFILTRATION","Infiltration","Infiltration"],["OTHER","Other","Autre"]];
+export const routeWord=(l:L,code:string)=>{const r=ROUTES.find(x=>x[0]===code);return r?pick(l,r[1],r[2]):code;};
 const yes=(l:L,v:boolean)=>v?pick(l,"Yes","Oui"):pick(l,"No","Non");
 const path=(caseId:string,leaf:string)=>"cases/"+encodeURIComponent(caseId)+"/"+leaf;
 const refusal=(l:L,code:string)=>code==="m14_periop_wrong_case_state"?pick(l,"This cannot be recorded at this step of the case.","Ceci ne peut pas être noté à cette étape de l'intervention.")
@@ -34,7 +35,7 @@ function current<T extends {correctsId:string|null}>(rows:T[],id:(r:T)=>string):
 }
 
 /** Assessment before anaesthesia. A correction is a new entry that names the earlier one. */
-export function AssessmentCard({caseId,lang}:{caseId:string;lang:L}){
+export function AssessmentCard({caseId,lang,canRecord=true}:{caseId:string;lang:L;canRecord?:boolean}){
  const w=(s:string)=>w13(lang,s);
  const list=useCssd<{items:Assessment[]}>(path(caseId,"preop-assessments"));
  const [form,setForm]=useState<{command:string;corrects?:Assessment}|null>(null);
@@ -56,8 +57,9 @@ export function AssessmentCard({caseId,lang}:{caseId:string;lang:L}){
    :!a?<Empty>{w("Not assessed.")}</Empty>
    :<Kv rows={[["ASA",String(a.asaClass)+(a.emergency?"E":"")],[w("Airway"),a.airway],[w("Last food"),a.lastFoodAt?showTime(a.lastFoodAt):"—"],[w("Planned anaesthesia"),plan(a.plannedAnaesthesia)],
      [w("Blood reserved"),yes(lang,a.bloodReserved)],[w("Results seen"),yes(lang,a.resultsSeen)],[pick(lang,"Recorded","Noté"),showTime(a.recordedAt)]]}/>}
-  <div className="cx-row"><button type="button" className="button-secondary b" aria-haspopup="dialog" disabled={list.phase!=="ready"} onClick={()=>setForm({command:newCommand(),corrects:a})}>
-   {a?<PenLine aria-hidden="true"/>:<ClipboardCheck aria-hidden="true"/>}<span>{a?w("Update assessment"):w("Assess")}</span></button></div>
+  {/* The anaesthetist assesses; the others read. */}
+  {canRecord&&<div className="cx-row"><button type="button" className="button-secondary b" aria-haspopup="dialog" disabled={list.phase!=="ready"} onClick={()=>setForm({command:newCommand(),corrects:a})}>
+   {a?<PenLine aria-hidden="true"/>:<ClipboardCheck aria-hidden="true"/>}<span>{a?w("Update assessment"):w("Assess")}</span></button></div>}
   {form&&<FormDialog title={w("Anaesthesia assessment")} ok={w("Save")} lang={lang} close={w("Close")} onClose={()=>setForm(null)} fields={fields}
    onSubmit={async v=>{
     // Hospital clock (M29 time zone); a day without a time, or a time without a day, is refused.
@@ -73,7 +75,7 @@ export function AssessmentCard({caseId,lang}:{caseId:string;lang:L}){
 }
 
 /** Operation note: write, sign, correct. A correction is a new entry that names the earlier one. */
-export function OperativeNoteCard({caseId,lang}:{caseId:string;lang:L}){
+export function OperativeNoteCard({caseId,lang,canRecord=true}:{caseId:string;lang:L;canRecord?:boolean}){
  const w=(s:string)=>w13(lang,s);
  const list=useCssd<{items:OpNote[]}>(path(caseId,"operative-notes"));
  const [form,setForm]=useState<{command:string;corrects?:OpNote}|null>(null);
@@ -94,10 +96,10 @@ export function OperativeNoteCard({caseId,lang}:{caseId:string;lang:L}){
    :<Kv rows={[[w("Procedure done"),n.procedureDone],[w("Findings"),n.findings],[w("Blood loss (mL)"),String(n.bloodLossMl)],[w("Orders after the operation"),n.postOpOrders],
      [w("Counted at closing"),yes(lang,n.countedAtClosing)],[pick(lang,"Recorded","Noté"),showTime(n.recordedAt)+(n.correctionReason?" · "+n.correctionReason:"")],
      [w("Sign record"),n.signedAt?pick(lang,"Signed","Signé")+" · "+showTime(n.signedAt):pick(lang,"Not signed","Non signé")]]}/>}
-  <div className="cx-row"><button type="button" className="button-secondary b" aria-haspopup="dialog" disabled={list.phase!=="ready"} onClick={()=>setForm({command:newCommand(),corrects:n})}>
+  {canRecord&&<div className="cx-row"><button type="button" className="button-secondary b" aria-haspopup="dialog" disabled={list.phase!=="ready"} onClick={()=>setForm({command:newCommand(),corrects:n})}>
    {n?<PenLine aria-hidden="true"/>:<FileText aria-hidden="true"/>}<span>{n?w("Correct details"):w("Write the operation record")}</span></button>
    {/* "Sign record" (V1077): the surgeon signs their own record, once; the service refuses anyone else. Corrections stay new rows. */}
-   {n&&!n.signedAt&&<button type="button" className="button-primary b" disabled={signing} onClick={()=>void sign(n)}><PenLine aria-hidden="true"/><span>{w("Sign record")}</span></button>}</div>
+   {n&&!n.signedAt&&<button type="button" className="button-primary b" disabled={signing} onClick={()=>void sign(n)}><PenLine aria-hidden="true"/><span>{w("Sign record")}</span></button>}</div>}
   {signMsg&&<p className="fnote" role="status">{signMsg}</p>}
   {form&&<FormDialog title={w("Operation record")} ok={w("Save")} lang={lang} close={w("Close")} onClose={()=>setForm(null)}
    fields={[{name:"done",label:w("Procedure done"),required:true,value:form.corrects?.procedureDone},{name:"findings",label:w("Findings"),type:"textarea",required:true,value:form.corrects?.findings},
@@ -131,13 +133,13 @@ export function MedicationCard({caseId,lang,canRecord}:{caseId:string;lang:L;can
    :list.phase!=="ready"?<Empty>{pick(lang,"The medicines given could not be read.","Les médicaments donnés n'ont pas pu être lus.")}</Empty>
    :rows.length===0?<Empty>{w("Nothing recorded.")}</Empty>
    :<Table caption={w("Medicine or fluid given")} cols={[w("Time"),w("Medicine or fluid"),w("Dose and route"),w("Given by"),""]} rows={rows.map(m=>({key:m.entryId,cells:[
-     showTime(m.givenAt),corrected.has(m.entryId)?<s key="n">{m.name}</s>:<b key="n">{m.name}{m.correctsId?" · "+pick(lang,"correction","correction"):""}</b>,m.dose+" · "+m.route,name(m.givenBy),
+     showTime(m.givenAt),corrected.has(m.entryId)?<s key="n">{m.name}</s>:<b key="n">{m.name}{m.correctsId?" · "+pick(lang,"correction","correction"):""}</b>,m.dose+" · "+routeWord(lang,m.route),name(m.givenBy),
      canRecord&&!corrected.has(m.entryId)?<button key="c" type="button" className="button-secondary b" aria-haspopup="dialog" onClick={()=>setForm({command:newCommand(),at:m.givenAt,corrects:m})}><span>{w("Correct details")}</span></button>:(m.correctionReason??"")]}))}/>}
   {canRecord&&<div className="cx-row"><button type="button" className="button-secondary b" aria-haspopup="dialog" disabled={list.phase!=="ready"} onClick={()=>setForm({command:newCommand(),at:new Date().toISOString()})}><Syringe aria-hidden="true"/><span>{w("Medicine or fluid")}</span></button></div>}
   {form&&<FormDialog title={w("Medicine or fluid given")} ok={w("Save")} lang={lang} close={w("Close")} onClose={()=>setForm(null)}
    fields={[{name:"kind",label:pick(lang,"Kind","Type"),type:"select",required:true,options:[["MEDICINE",pick(lang,"Medicine","Médicament")],["FLUID",pick(lang,"Fluid","Soluté")]],value:form.corrects?.kind},
     {name:"name",label:w("Medicine or fluid"),required:true,value:form.corrects?.name},{name:"dose",label:pick(lang,"Dose","Dose"),required:true,value:form.corrects?.dose},
-    {name:"route",label:pick(lang,"Route","Voie"),type:"select",required:true,options:ROUTES.map(r=>[r,r] as [string,string]),value:form.corrects?.route},
+    {name:"route",label:pick(lang,"Route","Voie"),type:"select",required:true,options:ROUTES.map(r=>[r[0],pick(lang,r[1],r[2])] as [string,string]),value:form.corrects?.route},
     {name:"day",label:pick(lang,"Date","Date"),type:"date",required:true,value:facilityDayOf(form.at)??""},{name:"at",label:w("Time"),type:"time",required:true,value:facilityClock(form.at)},
     {name:"by",label:w("Given by"),type:"select",required:true,options:staff.people.map(p=>[p.practitionerId,p.displayName] as [string,string]),value:form.corrects?.givenBy},
     // Drawn "Allergies checked" (V1315): ticked before a medicine; the service refuses a medicine without it while the hospital's setting is on (default).

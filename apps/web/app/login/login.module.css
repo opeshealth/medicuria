@@ -115,6 +115,9 @@
 @media(max-width:900px){.page :global(.dw-2 #gate.gx .gbrand){--logo:128px;gap:var(--space-4)}}
 @media(max-width:600px){
  .page :global(.dw-2 #gate.gx .gbrand){--logo:104px}
+ /* The longest French line is wider than a small phone: the form keeps the width of the screen and the line wraps, so its right edge is never cut. */
+ .page :global(.dw-2 #gate.gx .gbrand),.page :global(.dw-2 #gate.gx .gform){min-width:0}
+ .page :global(.dw-2 #gate.gx .gform a.sm.gx-forgot){white-space:normal;text-align:center}
  /* On a phone the server line and the clock stand above the centred seal instead of beside it, where they would meet it. */
  .page :global(.dw-2 #gate.gx .gtop){position:static;flex-direction:row;flex-wrap:wrap;justify-content:center;gap:var(--space-1) var(--space-4)}
 }

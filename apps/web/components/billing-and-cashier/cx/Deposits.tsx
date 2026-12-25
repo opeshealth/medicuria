@@ -57,10 +57,10 @@ export function askDepositRefundAct({w,money,digits,can,deposit,done}:{w:Words;m
     const r=await call("POST","deposits/"+str(deposit.depositId)+"/refunds",{body:{amountMinor:m.minor,reason:w(v.why)}});if(!r.ok)return depositRefusal(w,r.code);done();return "";}}};
 }
 /** "Pay back" an approved deposit refund: cash leaves the cashier's own open drawer (the service refuses it without one). */
-export function payDepositRefundAct({w,can,refund,done}:{w:Words;can:Can;refund:R;done:()=>void}):Act{
+export function payDepositRefundAct({w,can,refund,slip,done}:{w:Words;can:Can;refund:R;/** The deposit receipt a cash refund is named by: filled in, so nothing has to be typed. */slip?:string;done:()=>void}):Act{
  return {id:"depsettle",label:w("Pay back"),icon:<Banknote aria-hidden="true"/>,kind:"p",disabled:can("m19:cashier")?undefined:w("Your job does not pay money out."),
   form:{title:w("Pay back an approved refund"),ok:w("Record refund paid"),info:w("A deposit is given back the way it was paid. Cash leaves your open drawer."),
-   fields:[{k:"ref",label:w("Reference or signed slip number"),type:"text"}],
+   fields:[{k:"ref",label:w("Reference or signed slip number"),type:"text",def:slip}],
    run:async v=>{const r=await call("POST","deposit-refunds/"+str(refund.refundId)+"/settle",{body:{settlementRef:v.ref.trim(),...(refund.version!=null?{expectedVersion:numv(refund.version)}:{})}});
     if(!r.ok)return r.kind==="unavailable"||r.kind==="offline"?moneyRefusal(w,r):depositRefusal(w,r.code);done();return "";}}};
 }

@@ -4,7 +4,7 @@
  */
 import {call as reliability} from "../../../reliability/client";
 import type {Bi} from "../spec-types.ts";
-import {stateWord as word} from "../../../../components/reliability/state-words";
+import {partWord,stateWord as word} from "../../../../components/reliability/state-words";
 import {s,pageList,versions,row,stateOf,when,fromKind,pick,type Binding,type ActResult,type Wire} from "./shared";
 
 const todayAt=(hhmm:unknown)=>{const m=/^(\d{2}):(\d{2})$/.exec(s(hhmm));if(!m)return null;const d=new Date();d.setHours(Number(m[1]),Number(m[2]),0,0);
@@ -83,7 +83,7 @@ export const BACKUPS:Binding={
   for(const target of targets){const r=await reliability<unknown>("POST","backup-runs",{body:{target,keyRef}});if(!r.ok)return {ok:false,code:r.code};}
   return {ok:true,text:"done"};}},
  map:(r,ctx)=>row(s(r.id),r.status==="VERIFIED"||r.status==="SUCCEEDED"||r.status==="COMPLETED"?"DONE":stateOf(r.status),
-  {at:when(r.finishedAt,ctx.lang),what:word(ctx.lang,r.kind),size:r.sizeBytes!=null?String(Math.round(Number(r.sizeBytes)/1048576))+" MB":"",
+  {at:when(r.finishedAt,ctx.lang),what:[r.snapshotId?partWord(ctx.lang,r.snapshotId):"",word(ctx.lang,r.kind)].filter(Boolean).join(" · "),size:r.sizeBytes!=null?String(Math.round(Number(r.sizeBytes)/1048576))+" MB":"",
    keys:r.keyRef?(ctx.lang==="fr"?"Oui":"Yes"):"",restore:""},{title:when(r.finishedAt,ctx.lang),at:s(r.finishedAt)}),
  why:REL_WHY
 };
@@ -125,7 +125,7 @@ export const RECOVERY:Binding={
  acts:RECOVERY_ACTS,
  read:()=>pageList(reliability("GET","recoveries",{query:{page:0,size:50}})),
  map:(r,ctx)=>(recVer.set(s(r.id),Number(r.version??0)),
-  row(s(r.id),stateOf(r.state),{point:s(r.targetTime)?when(r.targetTime,ctx.lang):s(r.baseSnapshot),
+  row(s(r.id),stateOf(r.state),{point:s(r.targetTime)?when(r.targetTime,ctx.lang):r.baseSnapshot?partWord(ctx.lang,r.baseSnapshot):"",
     why:r.exercise?(ctx.lang==="fr"?"Exercice":"Exercise"):word(ctx.lang,r.scenario),scope:word(ctx.lang,r.scenario)},
    {title:when(r.outageStartedAt,ctx.lang),at:s(r.outageStartedAt)})),
  why:REL_WHY

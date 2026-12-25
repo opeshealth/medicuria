@@ -4231,6 +4231,62 @@
    "reason": "Outbox retry delay and lease of the queue-call relay; software timing."
   },
   {
+   "file": "apps/web/components/stock-office/stock-pages-shown.test.mjs",
+   "kind": "currency",
+   "text": "XAF",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Example value inside a test; no page or service reads it."
+  },
+  {
+   "file": "apps/web/components/stock-office/stock-pages-shown.test.mjs",
+   "kind": "hospital_name",
+   "text": "Clinique Test",
+   "count": 2,
+   "category": "example_text",
+   "reason": "Example value inside a test; no page or service reads it."
+  },
+  {
+   "file": "apps/web/components/stock-office/stock-pages-shown.test.mjs",
+   "kind": "price",
+   "text": "amountMinor:5000",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Example value inside a test; no page or service reads it."
+  },
+  {
+   "file": "apps/web/components/stock-office/stock-words.test.mjs",
+   "kind": "hospital_name",
+   "text": "Clinique du Lac",
+   "count": 2,
+   "category": "example_text",
+   "reason": "Example value inside a test; no page or service reads it."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/triage/QueueCalls.java",
+   "kind": "duration",
+   "text": "Duration.ofHours(12)",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Tells today's queue numbers from those of the night before midnight on the waiting-room screen, because numbers start again every day; no wait or rule of the hospital."
+  },
+  {
+   "file": "apps/web/lib/surgery-and-theatre/standard-list.ts",
+   "kind": "duration",
+   "text": "usualMinutes:120",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Usual length offered when the hospital first fills in its own list of operations; a second person approves the list and each hospital changes it on the theatre settings page."
+  },
+  {
+   "file": "apps/web/lib/surgery-and-theatre/standard-list.ts",
+   "kind": "duration",
+   "text": "usualMinutes:60",
+   "count": 3,
+   "category": "example_text",
+   "reason": "Usual length offered when the hospital first fills in its own list of operations; a second person approves the list and each hospital changes it on the theatre settings page."
+  },
+  {
    "file": "services/clinical-core/src/main/java/org/medicuria/triage/QueueCalls.java",
    "kind": "duration",
    "text": "Duration.ofMinutes(15)",

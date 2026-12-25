@@ -6,11 +6,12 @@
 import {Activity,Ambulance,ArrowLeftRight,Banknote,BookOpen,Check,ChefHat,CircleAlert,Clipboard,Clock,Droplet,Eye,FileBadge,FileCheck,FilePlus,FileText,FlaskConical,FolderCheck,Gavel,Globe2,HeartHandshake,IdCard,Inbox,Landmark,ListChecks,Map as MapIcon,PhoneCall,ReceiptText as Receipt,RefreshCw,Replace,Route,ScanLine,Send,ShieldCheck,TestTubeDiagonal,TriangleAlert,Truck,Users,Utensils} from "lucide-react";
 import type {LucideIcon} from "lucide-react";
 import {NEXT,pressFor,pressHref} from "./one-press";
+import {productWords} from "../../lib/blood-bank/bedside";
 
 export type Both={en:string;fr:string};
 export type Tone="rou"|"ok"|"warn"|"urg"|"crit"|"info"|"off";
 export type Row=Record<string,unknown>;
-export type Item={key:string;title:string;ref?:string;patientRef?:string;state:Both;tone:Tone;needs:boolean;urgent?:boolean;at?:string|null;
+export type Item={key:string;title:string;/** Said after the title, in the reader's language. */what?:Both;ref?:string;patientRef?:string;state:Both;tone:Tone;needs:boolean;urgent?:boolean;at?:string|null;
  /** The form of this very item, when it is not a record of the page of its area (a patient without a diet order opens the order form for that patient). */
  to?:string};
 export type Data=Record<string,Row[]>;
@@ -39,8 +40,10 @@ const UNITS:Source={id:"units",url:"/api/blood-bank/proxy/units?limit=200&open=t
 const REACTIONS:Source={id:"reactions",url:"/api/blood-bank/proxy/open-reactions"};
 const REQUESTS:Source={id:"bloodRequests",url:"/api/blood-bank/proxy/requests?limit=200"};
 const DONORS:Source={id:"donors",url:"/api/blood-bank/proxy/donors?limit=200"};
-const unitTitle=(u:Row)=>str(u.unitRef)+" · "+str(u.productCode)+" "+str(u.groupCode);
-const unit=(u:Row,state:Both,tone:Tone,needs:boolean,urgent=false):Item=>({key:str(u.unitId),title:unitTitle(u),ref:str(u.storageCode)||undefined,state,tone,needs,urgent,at:str(u.receivedAt)||null});
+const unitTitle=(u:Row)=>str(u.unitRef)+" · "+str(u.groupCode);
+/** The product in words of both languages, written after the bag number. */
+const product=(u:Row):Both=>b(productWords(u.productCode,"en"),productWords(u.productCode,"fr"));
+const unit=(u:Row,state:Both,tone:Tone,needs:boolean,urgent=false):Item=>({key:str(u.unitId),title:unitTitle(u),what:product(u),ref:str(u.storageCode)||undefined,state,tone,needs,urgent,at:str(u.receivedAt)||null});
 const blood:HomeSpec={id:"M15",dw:16,role:b("Blood bank technician","Technicien de banque de sang"),first:b("Donors and collection","Donneurs et collecte"),sources:[UNITS,REACTIONS,DONORS,REQUESTS],areas:[
  // Drawing 16 menu order of the technician: Donors and collection, Unit intake and screening, Blood unit inventory (the hero and the first tiles follow it).
  {id:"donors",label:b("Donors and collection","Donneurs et collecte"),icon:HeartHandshake,target:"/workforce/blood-bank/donors-and-collection",sources:["donors"],
@@ -64,7 +67,7 @@ const blood:HomeSpec={id:"M15",dw:16,role:b("Blood bank technician","Technicien 
  {id:"reactions",label:b("Transfusion reactions","Réactions transfusionnelles"),icon:TriangleAlert,target:"/workforce/blood-bank/transfusion-reactions",sources:["reactions"],
   pick:d=>d.reactions.map(r=>{
    const grave=["LIFE_THREATENING","DEATH"].includes(upper(r.severity));
-   return {key:str(r.unitId),title:str(r.unitRef)+" · "+str(r.productCode)+" "+str(r.groupCode),patientRef:str(r.patientRef),state:b("Open","Ouverte"),tone:grave?"crit":"urg",needs:true,urgent:true,at:str(r.reportedAt)||null} as Item;})},
+   return {key:str(r.unitId),title:unitTitle(r),what:product(r),patientRef:str(r.patientRef),state:b("Open","Ouverte"),tone:grave?"crit":"urg",needs:true,urgent:true,at:str(r.reportedAt)||null} as Item;})},
 ]};
 
 const CASES:Source={id:"cases",url:"/api/operations/proxy/M27/cases?limit=100"};
@@ -173,8 +176,9 @@ const transport:HomeSpec={id:"M25",dw:17,role:b("Transport dispatcher","Régulat
   pick:d=>[...waitingAssignment(d),...forms(d["form-assign"],["NEW","OK"],"f1",always),...tripsOf(d).filter(r=>["DISPATCHED","ASSIGNED","ACCEPTED"].includes(upper(r.status))).map(r=>trip(r,b("Assigned","Affectée"),"rou",false))]},
  {id:"active",label:b("Trips and handover","Trajets et remise"),icon:Truck,target:"/workforce/transport/trips-and-handover",sources:["trips","form-assign","form-trips"],
   pick:d=>[...toStart(d),...forms(d["form-trips"],["SENT","PROGRESS"],"f0",always),...tripsOf(d).filter(r=>["DISPATCHED","ASSIGNED","ACCEPTED","EN_ROUTE","IN_TRANSIT","ARRIVING","ON_SITE","PICKED_UP"].includes(upper(r.status))).map(r=>trip(r,["DISPATCHED","ASSIGNED","ACCEPTED"].includes(upper(r.status))?b("Assigned","Affectée"):b("On the road","En route"),"rou",false))]},
- {id:"history",label:b("Delays and exceptions","Retards et incidents"),icon:TriangleAlert,target:"/workforce/transport/delays-and-exceptions",sources:["trips","form-exceptions"],
-  pick:d=>[...forms(d["form-exceptions"],["OPEN","ALERT"],"f0",always),...tripsOf(d).filter(r=>["COMPLETED","CLOSED","DELIVERED","CANCELLED"].includes(upper(r.status))).map(r=>trip(r,upper(r.status)==="CANCELLED"?b("Cancelled","Annulée"):b("Completed","Terminée"),upper(r.status)==="CANCELLED"?"off":"ok",false))]},
+ // Only delays and exceptions that are still open: a trip that ended well is no exception, and its page does not list it.
+ {id:"history",label:b("Delays and exceptions","Retards et incidents"),icon:TriangleAlert,target:"/workforce/transport/delays-and-exceptions",sources:["form-exceptions"],
+  pick:d=>forms(d["form-exceptions"],["OPEN","ALERT"],"f0",always)},
  // Dispatcher menu of drawing 17 also lists fleet checks and trip costs: a reported fault is the dispatcher's to fix (Fault fixed).
  checksArea,costsArea(false),
 ]};

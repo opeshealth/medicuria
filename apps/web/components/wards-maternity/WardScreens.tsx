@@ -171,12 +171,13 @@ async function wardPatients():Promise<WardPatient[]|null>{
 
 /** Drawn "Tests, imaging and blood": the orders of the ward's patients, composed from the existing reads: the clinical order search (laboratory
  *  M11 and imaging M12, limited by the server to the reader's care scope and the module switches) and the blood bank requests (M15). A part
- *  the server refuses is said; nothing is invented. New orders are placed with the drawn buttons (laboratory order form, Send, Attach). */
+ *  the server refuses is said; nothing is invented. New order is offered to a job that may order laboratory tests.
+ *  The drawn Send and Attach had no service behind them and saved nothing: an order is sent when it is saved, and files come with its result. */
 const ORDER_COLS:[string,string][]=[["Patient record","Dossier"],["Kind","Type"],["What is asked","Demande"],["State","État"]];
 /** Open orders of the patients in the ward: laboratory, imaging and blood. */
 function WardOrders({l}:{l:"en"|"fr"}){
  type Row={key:string;what:string;where:string;state:string;patientId:string;bed:string;at:string};
- const [rows,setRows]=useState<Row[]|null>(null);const [notes,setNotes]=useState<string[]>([]);
+ const [rows,setRows]=useState<Row[]|null>(null);const [notes,setNotes]=useState<string[]>([]);const mayOrder=useMayRead("labOrder");
  const [turn,setTurn]=useState(0);useAutoRefresh(()=>setTurn(x=>x+1),rows!==null,120_000);
  useEffect(()=>{let live=true;void (async()=>{
   const pts=await wardPatients();
@@ -207,7 +208,7 @@ function WardOrders({l}:{l:"en"|"fr"}){
  return <>
   <Head variant="stock" icon={FlaskConical} title={w14(l,"Tests, imaging and blood")} sub={tw(l,["Ordered from the ward and followed to the result.","Demandés du service, suivis au résultat."])}/>
   {/* div, not p: these buttons open a dialog, which may not stand inside a paragraph */}
-  <div className="cx-row"><WardFormButton k="order" l={l}/><WardFormButton k="send" l={l}/><WardFormButton k="attach" l={l}/>
+  <div className="cx-row">{mayOrder&&<WardFormButton k="order" l={l}/>}
    <ListButtons l={l} file="ward-orders" title={["Tests, imaging and blood","Examens, imagerie et sang"]} cols={ORDER_COLS} rows={rows?rows.map(r=>[patientLabel(who[r.patientId],l)+" · "+r.bed,r.where,r.what,r.state]):undefined}/></div>
   {notes.map(n=><p key={n} className="fnote" role="status">{n}</p>)}
   <section className="cx-card cx-list" aria-label={w14(l,"Tests, imaging and blood")}>

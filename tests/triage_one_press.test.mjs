@@ -11,19 +11,19 @@ const SERVICE_NOW="2026-12-24T07:05:00Z",plainFetch=globalThis.fetch;
 globalThis.fetch=async(...a)=>{const r=await plainFetch(...a);r.headers.set("date",new Date(SERVICE_NOW).toUTCString());return r;};
 const read=f=>readFileSync(new URL("../"+f,import.meta.url),"utf8");
 /** The triage service, with its own order of steps: anything out of order is refused as clinical-core refuses it. */
-function triageService({emergency=false,firstLook=null,late=0,cleared=true}={}){
+function triageService({emergency=false,firstLook=null,late=0,cleared=true,arrived="2026-12-24T07:00:00Z"}={}){
  const s={cleared,stage:"ARRIVED",revision:1,firstLook,emergency,done:[],refused:[],seen:new Map(),doctor:null,reads:0};
- const need=(ok,code)=>{if(!ok)throw Error(code);};
+ const need=(ok,code)=>{if(!ok)throw Error(code);},micros=t=>Date.parse(t)*1000+Number(/\.\d{3}(\d{3})Z$/.exec(t)?.[1]??0);
  const act={PAYMENT_CHECK:()=>{need(["ARRIVED","WAITING"].includes(s.stage),"stage");if(s.paysNext)s.cleared=true;},FIRST_LOOK:b=>{need(["ARRIVED","WAITING","CALLED"].includes(s.stage),"stage");s.firstLook=b.text;if(b.text==="EMERGENCY")s.emergency=true;},
   QUEUE_ENQUEUE:b=>{need(s.stage==="ARRIVED"&&b.reference===STATION,"stage");s.stage="WAITING";},
   QUEUE_CALL:()=>{need(s.stage==="WAITING","stage");need(s.emergency||s.firstLook,"first_look_required");need(s.emergency||s.cleared,"payment_not_cleared");s.stage="CALLED";},
   ASSESSMENT_BEGIN:()=>{need(s.stage==="CALLED","stage");s.stage="ASSESSING";},
-  ASSESSMENT_NARRATIVE:b=>{need(s.stage==="ASSESSING","stage");s.note=b.text;},OBSERVATION_RECORD:b=>{need(s.stage==="ASSESSING","stage");const at=Date.parse(b.observation.takenAt);need(at>=Date.parse("2026-12-24T07:00:00Z")&&at<=Date.parse(SERVICE_NOW)+60000,"observation_time");},
-  MEASUREMENT_DECLINED:()=>need(s.stage==="ASSESSING","stage"),ESCALATION_RAISED:()=>{},
+  ASSESSMENT_NARRATIVE:b=>{need(s.stage==="ASSESSING","stage");s.note=b.text;},OBSERVATION_RECORD:b=>{need(s.stage==="ASSESSING","stage");const at=micros(b.observation.takenAt);need(at>=micros(arrived)&&at<=micros(SERVICE_NOW)+6e7,"observation_time");},
+  MEASUREMENT_DECLINED:()=>need(s.stage==="ASSESSING","stage"),ESCALATION_RAISED:()=>{need(!s.escalated,"escalation already active");s.escalated=true;},
   ASSESSMENT_ATTEST:b=>{need(s.stage==="ASSESSING","stage");s.stage="ASSESSED";s.doctor=b.reference;},CLINICIAN_PRIORITY_SET:b=>{need(s.stage==="ASSESSED","stage");s.stage="PRIORITIZED";s.priority=b.text;}};
  s.answer=(url,init)=>{
   if(url.includes("/facility-queue")&&!url.includes("view=FACILITY_QUEUE"))return {body:{items:[]}};
-  if(url.includes("/facility-queue"))return {body:{canSendToConsultation:true,items:s.reads++<late||!["ARRIVED","WAITING","CALLED","ASSESSING"].includes(s.stage)?[]:[{patientId:P,caseId:C,stage:s.stage,revision:s.revision,station:null,arrivedAt:"2026-12-24T07:00:00Z",paused:false,safetyHold:false,emergency:s.emergency,firstLook:s.firstLook,paymentCleared:s.cleared,visitReason:null}]}};
+  if(url.includes("/facility-queue"))return {body:{canSendToConsultation:true,items:s.reads++<late||!["ARRIVED","WAITING","CALLED","ASSESSING"].includes(s.stage)?[]:[{patientId:P,caseId:C,stage:s.stage,revision:s.revision,station:null,arrivedAt:arrived,manualEscalation:s.escalated===true,paused:false,safetyHold:false,emergency:s.emergency,firstLook:s.firstLook,paymentCleared:s.cleared,visitReason:null}]}};
   if(url.includes("/triage/commands/")){const b=JSON.parse(init.body);
    if(s.seen.has(b.commandId))return {body:s.seen.get(b.commandId)};
    if(b.expectedRevision!==s.revision)return {status:412,body:{error:"stale_revision"}};
@@ -91,6 +91,17 @@ test("an unpaid routine patient: said before anything is typed; a danger sign op
  await change(p.host.querySelector("#nt-ds"),"breathing");assert.equal(p.host.querySelector("#nt-cc").value,"Fever since Tuesday");
  await fill(p,{danger:"breathing",priority:"EMERGENCY"});await press(p.host.querySelector('[data-nurse-triage-card] button[type="submit"]'));await settle();
  assert.equal(s.doctor,POINT,"an emergency never waits for the cashier");
+});
+test("an unpaid emergency signed within the second of the arrival is saved: escalated once, the readings never dated before the arrival",async()=>{
+ // The clock of the service is read in whole seconds and the arrival is kept to the microsecond: a quick nurse signs "before" the arrival.
+ const real=Date.now;Date.now=()=>Date.parse(SERVICE_NOW);
+ try{
+  const s=triageService({cleared:false,arrived:"2026-12-24T07:05:00.412345Z"}),p=await open(s);
+  await change(p.host.querySelector("#nt-ds"),"bleeding");await fill(p,{danger:"bleeding",priority:"EMERGENCY"});
+  await press(p.host.querySelector('[data-nurse-triage-card] button[type="submit"]'));await settle();
+  assert.deepEqual(s.refused,[],p.host.textContent.slice(0,300));assert.equal(s.done[0],"FIRST_LOOK");assert.equal(s.done.filter(x=>x==="ESCALATION_RAISED").length,1);
+  assert.equal(s.doctor,POINT);await p.close();
+ }finally{Date.now=real;}
 });
 test("one press sends an unpaid patient to the cashier; a fee paid meanwhile opens the form instead",async()=>{
  const s=triageService({cleared:false}),p=await open(s);await press(p.host.querySelector("[data-triage-to-cashier]"));for(let i=0;i<4;i++)await settle();

@@ -3791,13 +3791,6 @@
      "ids": [
       "M24-S03"
      ]
-    },
-    {
-     "en": "Staff directory",
-     "fr": "Annuaire du personnel",
-     "ids": [
-      "M24-S01"
-     ]
     }
    ]
   },
@@ -5313,6 +5306,17 @@
        "ids": [
         "M13-S07"
        ]
+      },
+      {
+       "en": "Settings",
+       "fr": "Réglages",
+       "icon": "Settings",
+       "href": "/workforce/pharmacy/clinical-release-review?view=settings",
+       "area": "M13",
+       "ids": [
+        "M29-S01"
+       ],
+       "match": "exact"
       },
       {
        "en": "Stock requests",

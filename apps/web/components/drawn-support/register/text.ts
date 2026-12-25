@@ -18,6 +18,8 @@ const REFUSED:Record<string,Record<Lang,string>>={
  cost_already_decided:{en:"This cost has already been decided.",fr:"Ce coût a déjà fait l’objet d’une décision."},
  decider_must_be_independent:{en:"Another person must do this: you recorded it or took the step before.",fr:"Une autre personne doit le faire : vous l’avez enregistré ou avez fait l’étape précédente."},
  maker_checker_denied:{en:"Another person must do this: you recorded it.",fr:"Une autre personne doit le faire : vous l’avez enregistré."},
+ blood_request_needed:{en:"This patient has no open request for this kind of blood. Write the request first, under Blood requests.",fr:"Ce patient n’a pas de demande en cours pour ce type de sang. Faites d’abord la demande, dans Demandes de sang."},
+ bag_is_not_this_one:{en:"STOP. The number read on the bag is not the bag of this line.",fr:"STOP. Le numéro lu sur la poche n’est pas celui de cette ligne."},
  invalid_amount:{en:"Check the amount.",fr:"Vérifiez le montant."},
  reason_required:{en:"Write the reason in a few words (500 letters at most).",fr:"Écrivez le motif en quelques mots (500 lettres au plus)."},
  invalid_transition:{en:"This step is no longer possible: the record has moved on. Reload the list.",fr:"Cette étape n’est plus possible : le dossier a avancé. Rechargez la liste."},

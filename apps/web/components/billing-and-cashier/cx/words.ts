@@ -6,8 +6,11 @@
  */
 import {useCallback} from "react";
 import {useBilling} from "../ui";
+import {REFUSALS_FR} from "./refusal-words";
 
 export const FR:Record<string,string>={
+ // What the service refuses, in words (refusal-words.ts keeps both languages together).
+ ...REFUSALS_FR,
  "A different person counts and closes the shift.":"Une autre personne compte et clôture le poste.",
  "Add a picture or a code":"Ajoutez une image ou un code",
  "Advance acknowledgment":"Accusé d'avance",
@@ -260,6 +263,7 @@ export const FR:Record<string,string>={
  "Shift reconciliation":"Rapprochement du poste",
  "Start amount":"Fond de départ",
  "Starts on":"Commence le",
+ "It can no longer be charged. Its past bills stay as they are.":"Il ne peut plus être facturé. Ses factures passées restent telles quelles.",
  "State":"État",
  "Still short:":"Il manque :",
  "Supervisor: payment checked":"Superviseur : paiement vérifié",
@@ -1088,6 +1092,7 @@ export const FR:Record<string,string>={
  "Prepared by the insurance officer. Its next steps are on that officer's page.":"Préparée par l'agent d'assurance. Ses prochaines étapes sont sur la page de cet agent.",
  "Open claim preparation":"Ouvrir la préparation des demandes","Only the newest 100 claims are shown.":"Seules les 100 demandes les plus récentes sont affichées.",
  "The claims of the insurance officer could not be read.":"Les demandes de l'agent d'assurance n'ont pas pu être lues.",
+ "Money is given back the way it was paid.":"L'argent est rendu par le même moyen que le paiement.",
  "Your open shift is in another currency. Nothing was changed.":"Votre poste ouvert est dans une autre devise. Rien n'a été modifié.",
 };
 /** The drawn words in the workspace language. */

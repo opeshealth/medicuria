@@ -326,9 +326,11 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
   void confirmAccessible(t.leave,lang).then(ok=>{if(ok){setDirty(false);if(href)window.location.assign(href);}});
  };
  const zone=facility.configured?facility.timeZone:undefined;
+ /** Day first and the 24-hour clock in both languages: plain "en" would write 12/28/2026, 11:40:00 AM. */
+ const clockLang=lang==="fr"?"fr-FR":"en-GB",WHEN={day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"} as const;
  const when=(iso:string)=>{
-  try{return new Date(iso).toLocaleString(lang,zone?{timeZone:zone}:undefined);}
-  catch{return new Date(iso).toLocaleString(lang);}
+  try{return new Date(iso).toLocaleString(clockLang,{...WHEN,...(zone?{timeZone:zone}:{})});}
+  catch{return new Date(iso).toLocaleString(clockLang,WHEN);}
  };
  const hourOf=(iso:string)=>{
   try{
@@ -342,7 +344,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
   catch{return iso.slice(0,10);}
  };
  const hhmm=(iso:string)=>{
-  try{return new Date(iso).toLocaleTimeString(lang,{hour:"2-digit",minute:"2-digit",...(zone?{timeZone:zone}:{})});}
+  try{return new Date(iso).toLocaleTimeString(clockLang,{hour:"2-digit",minute:"2-digit",...(zone?{timeZone:zone}:{})});}
   catch{return iso.slice(11,16);}
  };
  /** A local day (YYYY-MM-DD) in words, for example "Thu 10 Dec 2026". */

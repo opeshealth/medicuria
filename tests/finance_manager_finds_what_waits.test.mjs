@@ -1,0 +1,60 @@
+// Browser walk of 25 December 2026, finance manager and billing officer: a price change that could not be approved, counts that opened the whole
+// list, a list that said "Nothing here" while it was still being read, and refusals shown as a code.
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync,readdirSync} from "node:fs";
+import {REFUSALS,REFUSALS_FR,refusalWords} from "../apps/web/components/billing-and-cashier/cx/refusal-words.ts";
+const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+const cx=f=>read("apps/web/components/billing-and-cashier/cx/"+f);
+
+test("approving a changed price ends the old one in the same step, on the web and on both phone pages; refusing sends no such thing",()=>{
+ assert.match(cx("PriceListPage.tsx"),/op==="approve"\?\{body:\{replacesCurrent:true\}\}:undefined/);
+ assert.match(read("apps/workforce-mobile/src/drawn/wire/money/finance.ts"),/yes \? \{ replacesCurrent: true \} : \{\}/);
+ assert.match(read("apps/workforce-mobile/src/doctor/adminApi.ts"),/\/approve`, \{ replacesCurrent: true \}/);
+});
+test("a new price starts today unless another day is chosen, by the hospital's clock",()=>{
+ const p=cx("PriceListPage.tsx");
+ assert.match(p,/label:w\("Starts on"\),type:"date",def:facilityToday\(\)/);
+ // At once when it is today: the start of the day would be before a price that was set this morning.
+ assert.match(p,/day===facilityToday\(\)\?new Date\(\)\.toISOString\(\):facilityInstant\(day,"00:00"\)/);
+ assert.doesNotMatch(p,/v\.from\+"T00:00:00Z"/);
+});
+test("nobody approves their own price, and a job without the right is told so and not that it proposed the price",()=>{
+ const p=cx("PriceListPage.tsx");
+ assert.match(p,/disabled=\{r\.proposedByMe===true\|\|!flow\.can\("m19:config_approve"\)\} reason=\{r\.proposedByMe===true\?w\("You proposed it: another person approves"\):w\("Your job does not approve prices\."\)\}/);
+});
+test("each count on Approvals opens the entries it counted",()=>{
+ const a=cx("Approvals.tsx");
+ for(const x of ["invoice-review-and-issue?view=draft","invoice-review-and-issue?view=disputed",'"&view=proposed"','"?view="+setupAt'])assert.ok(a.includes(x),x);
+ assert.match(cx("Accounts.tsx"),/startChip=\{\(\{draft:"Draft",disputed:"Disputed"\}/);
+ assert.match(cx("PriceListPage.tsx"),/if\(view==="proposed"\)setChip\(PROPOSED\)/);assert.match(cx("Setup.tsx"),/if\(asked\)\{setKind\(asked\);setChip\("Proposed"\);\}/);
+});
+test("a list that is still being read never says that it is empty",()=>{
+ const acc=cx("Accounts.tsx");
+ assert.equal([...acc.matchAll(/<List label=\{w\("(?:Patient accounts|Charges|Invoices)"\)\} loading=/g)].length,3);
+ assert.match(cx("Approvals.tsx"),/<List label=\{w\("Approvals"\)\} loading=/);
+});
+test("a service charged automatically that waits for approval stands first in its long list",()=>{
+ assert.match(cx("Setup.tsx"),/autoWaiting=useCursorList\("config\/service-tariffs\/page",\{status:"DRAFT"\}/);assert.match(cx("Setup.tsx"),/autoRows=\[\.\.\.autoWaiting\.rows,/);
+});
+test("a refusal in Billing setup is shown as a refusal, not as something done",()=>{
+ assert.match(cx("Setup.tsx"),/if\(!x\.ok\)\{toast\.fail\(refusal\(w,x\.code\)\);return;\}done\(w\("Saved"\)\);/);
+});
+test("the refusals are said in English and French, with or without a detail after the code",()=>{
+ for(const [code,[en,fr]] of Object.entries(REFUSALS)){assert.ok(en&&fr&&en!==fr,code);assert.equal(REFUSALS_FR[en],fr,code+": one English sentence, one French sentence");assert.doesNotMatch(en+fr,/_/,code);}
+ assert.equal(refusalWords("period_locked:2026-11"),REFUSALS["period_locked:"][0]);
+ assert.equal(refusalWords("self_approval_refused"),REFUSALS.self_approval_refused[0]);
+ assert.equal(refusalWords("something_new"),undefined);
+ assert.match(cx("CashierDesk.tsx"),/m\[code\]\?\?refusalWords\(code\)/);assert.match(cx("words.ts"),/\.\.\.REFUSALS_FR/);
+});
+test("every code in the list is one the service really sends",()=>{
+ const dir=new URL("../services/operations-core/src/main/java/org/medicuria/operations/billing/",import.meta.url);
+ const java=readdirSync(dir).filter(f=>f.endsWith(".java")).map(f=>readFileSync(new URL(f,dir),"utf8")).join("\n");
+ // The database's own refusals (m19_…) are passed on by the service as they are.
+ assert.deepEqual(Object.keys(REFUSALS).filter(c=>!c.startsWith("m19_")&&!java.includes('"'+c)),[]);
+});
+test("the list of refunds says for whom and by whom, as every other list of requests",()=>{
+ const java=read("services/operations-core/src/main/java/org/medicuria/operations/billing/CashierService.java");
+ const sql=java.slice(java.indexOf("public List<Map<String,Object>> refunds("),java.indexOf("private Map<String,Object> lockRefund"));
+ assert.match(sql,/AS \\"requestedByMe\\"/);assert.match(sql,/AS \\"patientRef\\"/);assert.match(sql,/a\.actor\(\),a\.cell\(\),a\.facility\(\),status,status/);
+});

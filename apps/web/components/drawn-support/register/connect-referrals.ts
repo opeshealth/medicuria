@@ -10,6 +10,8 @@ import {b,day,phaseOf,str,upper,words,short} from "./connect-util";
 import type {ActFn,ActResult,Bi,Connector,Connectors,ReadResult,RegRow} from "./types";
 import {withCases,type CaseAnswer,type CaseIO} from "./connect-cases";
 import {linkedPatient,withPatient} from "./patient-lookup";
+import {nameOf,staffNames} from "./staff-names";
+import {stateLabel} from "../../../lib/clinical/server-message";
 
 type Scope={scope:string};
 /** The command scope the referral service gave on its last page read (the same one the working screen uses for its writes). */
@@ -76,9 +78,11 @@ const as=(st:(s:string)=>string,only:string[]|null,map:(x:RegRow,raw:Row)=>Recor
 const worklistState=(s:string)=>["DRAFT","AUTHORIZED"].includes(s)?"NEW":["CLOSED","CANCELLED","WITHDRAWN"].includes(s)?"CLOSED":s==="REJECTED"?"ALERT":"PROGRESS";
 const worklistFields=(raw:Row)=>({f0:"",f1:OWN[upper(raw.owner_side)]??"",f2:str(raw.recipient_facility),f3:words(str(raw.urgency)),f4:day(raw.response_deadline)});
 const history=async(row:RegRow)=>{
- const r=await api<History[]>("GET","history/"+row.key,{query:{limit:100}});
+ // The history names the person and says the states in the reader's language; a staff number or an English code says nothing.
+ const [r,names]=await Promise.all([api<History[]>("GET","history/"+row.key,{query:{limit:100}}),staffNames()]);
  if(!r.ok)return null;
- return {log:r.data.map(h=>({at:h.occurred_at,by:short(h.actor_id),what:b(words(h.from_status)+" → "+words(h.to_status),words(h.from_status)+" → "+words(h.to_status)),note:h.reason_code?words(h.reason_code):undefined}))};
+ const went=(h:History,l:string)=>[h.from_status,h.to_status].filter(Boolean).map(x=>stateLabel(x,l)).join(" → ");
+ return {log:r.data.map(h=>({at:h.occurred_at,by:nameOf(names,h.actor_id),what:b(went(h,"en"),went(h,"fr")),note:h.reason_code?words(h.reason_code):undefined}))};
 };
 /** The command ledger of the referral service: the same begin / send / finish the working screen uses. */
 const step=(name:"authorize"|"send"):ActFn=>async(row,_input,ctx):Promise<ActResult>=>{

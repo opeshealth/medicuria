@@ -124,6 +124,14 @@ elif ! grep -q '^medicuria-synthetic-m18-chart-choices|' "$OUT/issuer/service_cl
     "$N" "$A" "$N" "$TENANT" "$N" "$FACILITY" "$N" "$N" "$N" "$N" "$N" >> "$ROSTER"
   printf 'medicuria-synthetic-m18-chart-choices|%s|medicuria-synthetic-clinical|%s|%s|portal.consent.feed|%s|%s\n' "$S" "$CELL" "$FACILITY" "$A" "$TENANT" >> "$OUT/issuer/service_clients"
 fi
+# Patients register themselves with the QR code of a consultation point: clinical-core records that arrival under one fixed account without any right.
+# A stack made before 9 December has no such account, and self check-in then answers "not available here".
+E="$OUT/clinical-core/service.env"
+if [ -n "$TENANT" ] && [ -f "$E" ] && ! grep -q 'MEDICURIA_M03_SELF_CHECKIN_ACTOR_ID=' "$E"; then
+  nl "$E"
+  printf "export MEDICURIA_M03_SELF_CHECKIN_ACTOR_ID='%s'\nexport MEDICURIA_M03_SELF_CHECKIN_FACILITY_ID='%s'\nexport MEDICURIA_M03_SELF_CHECKIN_TENANT_ID='%s'\n" "$(uuid)" "$FACILITY" "$TENANT" >> "$E"
+fi
+
 # The pharmacy refused a prescription: the feed relay tells the medication service, and the prescriber gets a message (PrescriberNotices). One
 # principal with the single right to report a refusal; it can read nothing. Asked for by the owner, 24 December 2026.
 if [ -n "$TENANT" ] && ! grep -q '^medicuria-synthetic-m13-refusals|' "$OUT/issuer/service_clients"; then

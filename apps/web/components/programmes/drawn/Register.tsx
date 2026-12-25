@@ -7,11 +7,11 @@
 import {SavedNotice,useSavedNotice} from "../../ui/SavedNotice";
 import Link from "next/link";
 import {useEffect,useMemo,useRef,useState} from "react";
-import {ArrowDown,ClipboardList,Download,Eye,Paperclip,Pencil,Plus,Printer,Search} from "lucide-react";
+import {ArrowDown,ClipboardList,Download,Eye,Plus,Printer,Search} from "lucide-react";
 import {localiseDeep,useCurrencyCode} from "../../../lib/facility-currency";
 import {SPEC,type Step} from "../../../lib/programmes/drawn/spec.generated.ts";
-import {WHY_ATTACH,WHY_CORRECT,connectorOf,stateLabel,stepWrite,whyNoCreate,whyNoRead,whyNoStep,type Item} from "../../../lib/programmes/drawn/connectors.ts";
-import {canCreate,csvOf,fieldLabel,pick,searchText,showValue,stateCounts,stepLabel,stepsFor,titleField,type Lang} from "../../../lib/programmes/drawn/logic.ts";
+import {connectorOf,stateLabel,stepWrite,whyNoCreate,whyNoRead,whyNoStep,type Item} from "../../../lib/programmes/drawn/connectors.ts";
+import {canCreate,csvOf,dayText,fieldLabel,pick,searchText,showValue,stateCounts,stepLabel,stepsFor,titleField,type Lang} from "../../../lib/programmes/drawn/logic.ts";
 import {useLooksOnly} from "../../../lib/app-shell/viewer-access";
 import {canOpen,hrefOf,looksOf,type RoleId} from "../../../lib/programmes/drawn/routes.ts";
 import {W} from "../../../lib/programmes/drawn/words";
@@ -28,10 +28,10 @@ import {FormDrawer,type FormSpec} from "./FormDrawer";
 import {ORDER_WORDS,SENT_FIELDS,isPatientField,orderKindOf,sentOf} from "../../../lib/programmes/drawn/hospital-orders.ts";
 import {patientLabel,usePatientIdentities} from "../../shared-pickers/pickers";
 import {recordDoc,registerDoc} from "./docs";
-import {useRegisterRead} from "./useRead";
+import {useCasesOf,useRegisterRead} from "./useRead";
 import {useSearchParams} from "next/navigation";
 import {NEW,pressDone,pressFor} from "../../drawn-support/one-press";
-import {caseSources,formsAfter} from "../../../lib/programmes/drawn/cases.ts";
+import {caseSources,caseWords,formsAfter,isCaseField} from "../../../lib/programmes/drawn/cases.ts";
 import {maternity,refusal as cardRefusal,type ChildVaccines} from "../../../lib/maternity/client";
 import {already,cardAnswer,doseBody} from "../../../lib/programmes/drawn/child-vaccines.ts";
 import {diseaseField,type Disease,type DiseaseAsk} from "../../../lib/programmes/drawn/diseases.ts";
@@ -79,8 +79,14 @@ export function RegisterPage({id,role,known,recordKey,detailedHref}:{id:string;r
  const source=useRegisterRead(allowed?id:null);
  // A patient is shown by name. The record keeps the reference; only what is drawn, searched and printed changes.
  const patientKey=s.f.find(isPatientField)?.k;
- const people=usePatientIdentities(patientKey?source.items.map(x=>x.v[patientKey]).filter(x=>UUID.test(x??"")):[]);
- const read=useMemo(()=>patientKey?{...source,items:source.items.map(x=>UUID.test(x.v[patientKey]??"")?{...x,v:{...x.v,[patientKey]:patientLabel(people[x.v[patientKey]],lang)}}:x)}:source,[source,people,patientKey,lang]);
+ // A line that keeps only the reference of its case shows whose case it is, for the same reason.
+ const caseKey=s.f.find(isCaseField)?.k,cases=useCasesOf(id,!!caseKey&&source.items.length>0);
+ const people=usePatientIdentities([...(patientKey?source.items.map(x=>x.v[patientKey]):[]),...cases.map(c=>c.patient)].filter(x=>UUID.test(x??"")));
+ const read=useMemo(()=>patientKey||cases.length?{...source,items:source.items.map(x=>{
+  const v={...x.v},named=(p:string)=>UUID.test(p)?patientLabel(people[p],lang):"";
+  if(patientKey&&UUID.test(v[patientKey]??""))v[patientKey]=named(v[patientKey]);
+  if(caseKey)v[caseKey]=caseWords(cases,v[caseKey],named,dayText)??v[caseKey];
+  return {...x,v};})}:source,[source,people,cases,patientKey,caseKey,lang]);
  const orderKind=orderKindOf(id);
  const conn=connectorOf(id);
  const [tab,setTab]=useState("All"),[q,setQ]=useState(""),[sort,setSort]=useState("");
@@ -175,8 +181,6 @@ export function RegisterPage({id,role,known,recordKey,detailedHref}:{id:string;r
  const mayKeepOrder=(r:Item)=>{const wr=stepWrite(id,"order");return !!orderKind&&may&&!!wr&&(!wr.when||wr.when(r))&&r.src==="register";};
  const openOrder=(r:Item)=>{if(orderKind)setForm({title:ORDER_WORDS[orderKind][lang].add,fields:[],submit:w.save,intro:titleOf(r),notConnected:null,order:{kind:orderKind,patient:r.patientRef??""},
   send:sendWrite({id:"order"},r)});};
- const openCorrect=(r:Item)=>setForm({title:w.correct,fields:s.f,values:r.v,reason:true,reasonLabel:w.correctReason,submit:w.save,notConnected:WHY_CORRECT[lang==="en"?0:1],send:async()=>w.refused});
- const openAttach=()=>setForm({title:w.attachFile,fields:[],file:true,submit:w.attach,notConnected:WHY_ATTACH[lang==="en"?0:1],send:async()=>w.refused});
 
  // A button elsewhere named this record and its form (?do=next): the form opens here, without a second press of the same button. Read once, then left out
  // of the address. Nothing is saved by an address: the person still presses the form's button.
@@ -237,14 +241,12 @@ export function RegisterPage({id,role,known,recordKey,detailedHref}:{id:string;r
     {acts.map((a,i)=>{const I2=iconOf(a.icon);const own=selfBlocked(a,item);return <button key={a.id} type="button" className={cx(i?"button-secondary":"button-primary","b")} onClick={()=>void openStep(a,item)} disabled={own} title={own?w.anotherPerson:undefined}><I2 aria-hidden="true"/><span>{stepLabel(a,lang)}</span></button>;})}
     {after.map(({x,scr,asked})=>{const I3=iconOf(scr.icon);return <Link key={x} className="button-secondary b" href={pressFor(hrefOf(x),asked)}><I3 aria-hidden="true"/><span>{pick(scr.n,lang)}</span></Link>;})}
     {mayKeepOrder(item)&&item.patientRef&&<button type="button" className="button-secondary b" onClick={()=>openOrder(item)}><ClipboardList aria-hidden="true"/><span>{ORDER_WORDS[orderKind!][lang].add}</span></button>}
-    {may&&<button type="button" className="button-secondary b" onClick={()=>openCorrect(item)}><Pencil aria-hidden="true"/><span>{w.correct}</span></button>}
     <button type="button" className="button-secondary b" onClick={()=>preview.open(recordDoc(s,item,lang,history))}><Printer aria-hidden="true"/><span>{w.print}</span></button>
     {detailedLink}
    </Head>
    <SavedNotice notice={said} className={css.busy}/>
    <Card title={w.details}><Kv rows={[[w.state,<Pill key="s" st={item.st} lang={lang}/>],...s.f.map(f=>[fieldLabel(f,lang),showValue(f,item.v[f.k],lang,w)] as [string,string]),
     ...(orderKind&&item.src==="register"?[[ORDER_WORDS[orderKind][lang].label,ORDER_WORDS[orderKind][lang][item.raw.ownerRef?"kept":"missing"]] as [string,string]]:[]),...sentRows(item)]}/></Card>
-   <Card title={w.attachments} extra={looks?undefined:<button type="button" className="button-secondary b" onClick={openAttach}><Paperclip aria-hidden="true"/><span>{w.attach}</span></button>}><Empty text={w.noFile}/></Card>
    <Card title={w.history}>{CASE_SCREENS.includes(id)
     ?<Timeline items={history??[]} empty={w.noneRecorded}/>
     :<><NotConnected lang={lang} why={lang==="en"?"No service gives the history of this record yet.":"Aucun service ne donne encore l'historique de cet enregistrement."}/></>}</Card>

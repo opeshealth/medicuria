@@ -47,3 +47,11 @@ test("a waiting item that is no record of its area's page opens its own form",()
  assert.deepEqual(to("programmes-uhc","apps",{apps:[{id:"a1",kind:"SUBSIDY"},{id:"a2",kind:"OTHER"}]}),[P+"universal-health-coverage/waiver-support/a1?do=next",undefined]);
  assert.deepEqual(to("programmes-financing","claims",{claims:[{id:"c1",status:"DRAFT"}]}),[P+"health-financing/charges-claims/c1?do=next"]);
 });
+
+test("a finished trip is not counted under Delays and exceptions; an open delay is",()=>{
+ for(const id of ["M25","M25-crew"]){
+  const area=home(id).areas.find(a=>a.id==="history");
+  const items=area.pick({trips:[{id:"t1",status:"COMPLETED",recordType:"TRIP"}],"form-exceptions":[{id:"e1111111",status:"OPEN",fields:{f0:"LT 123 AB"}}]});
+  assert.deepEqual(items.map(i=>i.key),["form-e1111111"],id);
+ }
+});

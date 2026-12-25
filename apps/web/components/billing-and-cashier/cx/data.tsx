@@ -9,6 +9,7 @@ import type {Page} from "../../../lib/billing-and-cashier/price-list";
 import {receiptNo} from "../../../lib/billing-and-cashier/totals";
 import {formatMinor} from "../../../lib/billing-and-cashier/format";
 import {decimalsFor} from "../../../lib/billing-and-cashier/amount";
+import {fullAddress} from "../../../lib/patient-context/plain-address.ts";
 import {useBilling,useOptionLabel} from "../ui";
 const FALLBACK_ZONE = "Africa/Douala"; // platform default time zone (AGENTS section 4) when no facility zone is supplied
 
@@ -55,7 +56,9 @@ export function useFmt(){
  const short=useCallback((minor:number,cur:string)=>{const d=decimalsFor(digits,cur)??0;const n=minor/Math.pow(10,d);return n>=1e6?(n/1e6).toFixed(1)+" M":n>=1000?Math.round(n/1000)+" k":String(Math.round(n));},[digits]);
  const time=useCallback((iso:unknown)=>{const s=str(iso);if(!s)return "";const t=new Date(s);if(Number.isNaN(t.getTime()))return "";return t.toLocaleTimeString(lang==="fr"?"fr-FR":"en-GB",{hour:"2-digit",minute:"2-digit",timeZone:FALLBACK_ZONE});},[lang]);
  const day=useCallback((iso:unknown)=>{const s=str(iso);if(!s)return "";const t=new Date(s);if(Number.isNaN(t.getTime()))return "";return t.toLocaleDateString(lang==="fr"?"fr-FR":"en-GB",{day:"numeric",month:"short",timeZone:FALLBACK_ZONE});},[lang]);
- return {money,bare,short,time,day};
+ /** The clock of today, with the day in front for anything older: a bill or a shift of two days ago must not look like one of today. */
+ const when=useCallback((iso:unknown)=>isToday(iso)||!str(iso)?time(iso):day(iso)+" "+time(iso),[time,day]);
+ return {money,bare,short,time,day,when};
 }
 /** "Today" in the hospital's time zone, for "Received today". */
 export function isToday(iso:unknown,tz=FALLBACK_ZONE){const s=str(iso);if(!s)return false;const f=(d:Date)=>d.toLocaleDateString("en-CA",{timeZone:tz});const t=new Date(s);return !Number.isNaN(t.getTime())&&f(t)===f(new Date());}
@@ -122,6 +125,12 @@ export function useCursorList<T=Row>(path:string|null,query:Record<string,string
  const fresh=s.key===key;const data=s.path===path?s.data:undefined;
  const onPage=(n:number)=>{const next=fresh?data?.nextCursor:null;if(n>here.page&&!next)return;setAt({key,page:n,cursors:n>here.page?[...here.cursors.slice(0,here.page+1),next!]:here.cursors});};
  return {rows:data?.items??[],counts:data?.counts,failure:fresh?s.failure:undefined,typed,setTyped,page:here.page,onPage,total:data?.total??0,hasNext:fresh&&!!data?.hasMore,busy:s.busy||!fresh||typed.trim()!==q};
+}
+/** What the link that opened this page asked to see first ("view" in the address), read once the page is on screen; "" when it asked for nothing. */
+export function useStartView():string{
+ const [view,setView]=useState("");
+ useEffect(()=>{setView(new URL(fullAddress().href).searchParams.get("view")??"");},[]);
+ return view;
 }
 export const listOf=(d:unknown):Row[]=>Array.isArray(d)?d as Row[]:Array.isArray((d as {items?:unknown})?.items)?(d as {items:Row[]}).items:[];
 

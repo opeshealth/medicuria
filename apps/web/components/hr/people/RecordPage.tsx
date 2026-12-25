@@ -90,7 +90,7 @@ function Inner({c,id}:{c:Collection;id:string}){
   <Crumb>{area&&<><a className="lnk" href={HR_PATH.area(area.id)}>{pick(area.title,lang)}</a> / </>}<a className="lnk" href={HR_PATH.list(c.key)}>{pick(c.title,lang)}</a> / {row?.ref??id}</Crumb>
   <DwHead title={heading} sub={`${pick(c.one,lang)} ${row?.ref??""}`.trim()} icon={icon(c.icon)}
    acts={<>{docs.slice(0,1).map(d=><Btn key={d.code} label={t("Preview and print","Aperçu et impression")} icon={Printer} disabled={!row} title={t("Open a connected record to preview its document.","Ouvrez une fiche connectée pour prévisualiser son document.")}
-    onClick={()=>row&&p.openPreview({name:pick(d.name,lang),no:row.ref,title:pick(d.title,lang)[0],body:docBody(c,d,row,lang,org)})}/>)}
+    onClick={()=>row&&p.openPreview({name:pick(d.name,lang),no:row.ref,title:pick(d.title,lang),body:docBody(c,d,row,lang,org)})}/>)}
     {st&&<Pill tone={st.tone}>{st.l[lang==="fr"?1:0]}</Pill>}</>}/>
   {!connected&&<NotConnected c={c} what={t("This record cannot be read or changed from here.","Cette fiche ne peut être ni lue ni modifiée d’ici.")}/>}
   {connected&&data.phase==="loading"&&<p className="fnote" role="status">{t("Loading…","Chargement…")}</p>}

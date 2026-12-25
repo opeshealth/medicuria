@@ -15,6 +15,7 @@ import {FirstDayLink} from "../facility-configuration/FirstDayLink";
 import {useRouter} from "next/navigation";
 import {handOffActivePatient} from "../../lib/patient-context/active-patient";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
+import {useMayChange} from "../../lib/app-shell/viewer-access";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {Card,Empty,Head,Pill,Table} from "../drawn-work/DrawnWork";
 import {Crumb,FormDialog,Kv,NotConnected,PTabs,Profile,Stack,type L} from "../drawn-work/DrawnKit";
@@ -47,7 +48,7 @@ import {useTriageOptions} from "../../lib/triage/use-triage-options";
 import {DOSE_WORD,PLAN_WORD,ROUND_WORD,TASK_WORD,word} from "./ward-words";
 import {WHY_NOT} from "../../lib/nursing/carry-out.mjs";
 import {WardAccessCard,useStayFacts} from "./WardLists";
-import {PrintListButton,RetireRuleButton,WardFormButton} from "./WardDialogs";
+import {PrintListButton,RetireRuleButton,WardFormButton,ruleWords} from "./WardDialogs";
 import {useStaffNames} from "../signing/Signatures";
 import {TrendChart} from "../dashboards/kit/Visuals";
 import {postEncounterCommand,readEncounterSummary} from "../dashboards/doctor/drawn/encounter-commands";
@@ -565,11 +566,18 @@ const OBS_KEY:Record<string,string>={round:"roundHours",late:"taskLateMinutes",t
 type ObsVals=Record<string,number|boolean>;
 type ObsView={values:ObsVals;defaults:ObsVals;bounds:{name:string;min:number;max:number}[];version:number;approvedAt:string|null;pending:{version:number;values:ObsVals;reasonCode:string;proposedBy:string;proposedAt:string}|null};
 const showObs=(k:string,v:number|boolean|undefined,l:L)=>v===undefined?"—":typeof v==="boolean"?tr(l,v?["On","Activé"]:["Off","Désactivé"]):k==="temp"?(v/10).toFixed(1):String(v);
+/** Why a ward setting changes: chosen in words, kept by the service as a code. Nobody types a code. */
+const CHANGE_REASONS=(l:L):[string,string][]=>[["LOCAL_POLICY",tr(l,["Hospital policy","Politique de l’hôpital"])],["CLINICAL_DECISION",tr(l,["Decision of the clinicians","Décision des cliniciens"])],["CORRECTION",tr(l,["Correction of a wrong value","Correction d’une valeur erronée"])]];
+/** The right the bed service asks for before it changes a ward setting or a task rule (WardListSettings.CHANGE). */
+const CHANGE_RIGHT="clinical:workflow_rules";
+
 /** How often readings are due on the wards. A change waits for a second decision. */
 export function WardSettings(){
  const l=useL();
  const [v,setV]=useState<ObsView|"denied"|"unavailable"|null>(null);const [n,setN]=useState(0);const [open,setOpen]=useState(false);const [cmd,setCmd]=useState("");const [msg,setMsg]=useState<string|null>(null);
  const [wards,setWards]=useState<string[]|null>(null);
+ // The service lets only an administrator change these values. Another job reads them and is offered no form that could only be refused.
+ const mayChange=useMayChange(CHANGE_RIGHT);
  useEffect(()=>{let live=true;void bff<ObsView>("beds","GET","ward-observation-settings").then(r=>{if(!live)return;
   setV(r.ok&&r.data&&typeof r.data.values==="object"?r.data:r.status===401||r.status===403?"denied":"unavailable");});
   void bff<{wards?:{name:string}[]}>("beds","GET","occupancy").then(r=>{if(live)setWards(r.ok&&Array.isArray(r.data?.wards)?r.data.wards.map(w=>w.name):null);});
@@ -587,13 +595,15 @@ export function WardSettings(){
  return <div lang={l} data-ward-view="settings"><WardShell>
   <Head variant="stock" icon={Settings} title={tr(l,["Ward settings","Paramètres des services"])} sub={tr(l,["Chosen at installation; changed here afterwards. A second person approves.","Choisis à l’installation ; modifiables ici avec approbation."])}/>
   {(v==="denied"||v==="unavailable")&&<NotConnected lang={l} why={v==="denied"?tr(l,["your role may not read the ward settings.","votre rôle ne peut pas lire les paramètres des services."]):tr(l,["the bed service did not answer; try again later.","le service des lits n’a pas répondu ; réessayez plus tard."])}/>}
-  <div className="cx-row"><WardFormButton k="rule" l={l}/><RetireRuleButton l={l}/>
-   {cur&&!cur.pending&&<button type="button" className="button-secondary b" aria-haspopup="dialog" onClick={()=>{setCmd(crypto.randomUUID());setOpen(true);}}><Settings aria-hidden="true"/>{tr(l,["Change","Modifier"])}</button>}</div>
+  {!mayChange&&<p className="fnote" role="status">{tr(l,["Your job reads these settings. An administrator changes them.","Votre poste lit ces paramètres. Un administrateur les modifie."])}</p>}
+  {/* A rule is retired from its own line in the Task rules list. */}
+  {mayChange&&<div className="cx-row"><WardFormButton k="rule" l={l}/>
+   {cur&&!cur.pending&&<button type="button" className="button-secondary b" aria-haspopup="dialog" onClick={()=>{setCmd(crypto.randomUUID());setOpen(true);}}><Settings aria-hidden="true"/>{tr(l,["Change","Modifier"])}</button>}</div>}
   {msg&&<p className="fnote" role="alert">{msg}</p>}
   {cur?.pending&&<Card id="ws-pending" title={tr(l,["Waiting for a second person","En attente d’une seconde personne"])}>
    <Kv rows={WARD_SETTINGS.flatMap(sec=>sec.rows.filter(r=>OBS_KEY[r.k]).map(r=>[tr(l,r.label),showObs(r.k,cur.pending!.values[OBS_KEY[r.k]],l)+(r.unit?" "+r.unit:"")] as [string,string]))}/>
-   <p className="cx-row"><button type="button" className="button-primary b" onClick={()=>void decide("APPROVE")}><Check aria-hidden="true"/>{tr(l,["Approve","Approuver"])}</button>
-    <button type="button" className="button-secondary b" onClick={()=>void decide("DECLINE")}><X aria-hidden="true"/>{tr(l,["Decline","Refuser"])}</button></p>
+   {mayChange&&<p className="cx-row"><button type="button" className="button-primary b" onClick={()=>void decide("APPROVE")}><Check aria-hidden="true"/>{tr(l,["Approve","Approuver"])}</button>
+    <button type="button" className="button-secondary b" onClick={()=>void decide("DECLINE")}><X aria-hidden="true"/>{tr(l,["Decline","Refuser"])}</button></p>}
   </Card>}
   <FirstDayLink lang={l}/>
   <Stack><WardAccessCard l={l}/><LeftListDaysCard l={l}/><TaskRulesCard l={l}/>{WARD_SETTINGS.map(sec=><Card key={sec.id} id={"ws-"+sec.id} title={tr(l,sec.name)}>
@@ -603,7 +613,7 @@ export function WardSettings(){
   {open&&cur&&<FormDialog title={tr(l,["Ward settings","Paramètres des services"])} intro={tr(l,["Another administrator approves before the change applies.","Un autre administrateur approuve avant que la modification s’applique."])} ok={tr(l,["Propose","Proposer"])} close={tr(l,["Close","Fermer"])} lang={l} onClose={()=>setOpen(false)}
    fields={[...WARD_SETTINGS.flatMap(sec=>sec.rows.filter(r=>r.type==="number").map(r=>numField(r.k,tr(l,r.label)))),
     ...WARD_SETTINGS.flatMap(sec=>sec.rows.filter(r=>r.type==="toggle").map(r=>({name:r.k,label:tr(l,r.label),type:"select" as const,required:true,value:cur.values[OBS_KEY[r.k]]===false?"off":"on",options:[["on",tr(l,["On","Activé"])],["off",tr(l,["Off","Désactivé"])]] as [string,string][]}))),
-    {name:"reason",label:tr(l,["Reason code (for example LOCAL_POLICY)","Code du motif (par exemple LOCAL_POLICY)"]),required:true}]}
+    {name:"reason",label:tr(l,["Reason","Motif"]),type:"select" as const,required:true,value:"LOCAL_POLICY",options:CHANGE_REASONS(l)}]}
    onSubmit={async f=>{
     const values:ObsVals={};
     for(const [k,name] of Object.entries(OBS_KEY)){
@@ -611,8 +621,7 @@ export function WardSettings(){
      const raw=Number(String(f[k]??"").replace(",","."));const num=k==="temp"?Math.round(raw*10):raw;const b=cur.bounds.find(x=>x.name===name);
      if(!Number.isInteger(num)||!b||num<b.min||num>b.max)return tr(l,["Check the values against the limits shown.","Vérifiez les valeurs par rapport aux limites indiquées."]);
      values[name]=num;}
-    const reason=(f.reason??"").trim().toUpperCase();if(!/^[A-Z][A-Z0-9_]{2,63}$/.test(reason))return tr(l,["Use capital letters, digits and _ (at least 3).","Utilisez des majuscules, chiffres et _ (au moins 3)."]);
-    const r=await bff("beds","POST","ward-observation-settings",{body:{commandId:cmd,values,reasonCode:reason}});
+    const r=await bff("beds","POST","ward-observation-settings",{body:{commandId:cmd,values,reasonCode:f.reason}});
     if(r.ok){setOpen(false);setN(x=>x+1);return null;}
     return refusedWords(r.status);}}/>}
   <p className="cx-row"><Link className="button-secondary b" href={screenPath("M04-S04")}><ArrowLeft aria-hidden="true"/>{tr(l,["Bed board","Tableau des lits"])}</Link></p>
@@ -626,19 +635,18 @@ function LeftListDaysCard({l}:{l:L}){
  const [v,setV]=useState<V|"denied"|"unavailable"|null>(null);const [open,setOpen]=useState(false);const [cmd,setCmd]=useState("");const [n,setN]=useState(0);
  useEffect(()=>{let live=true;void bff<V>("beds","GET","ward-list-settings").then(r=>{if(!live)return;
   setV(r.ok&&Number.isInteger(r.data?.leftListDays)?r.data:r.status===401||r.status===403?"denied":"unavailable");});return()=>{live=false;};},[n]);
- const cur=typeof v==="object"&&v?v:null;
+ const cur=typeof v==="object"&&v?v:null,mayChange=useMayChange(CHANGE_RIGHT);
  return <Card id="ws-left-list" title={tr(l,["Discharges list","Liste des sorties"])}>
   <p className="fnote">{tr(l,["How many days of ended stays the ward Discharges page lists.","Nombre de jours de séjours terminés affichés sur la page Sorties."])}</p>
   {(v==="denied"||v==="unavailable")&&<NotConnected lang={l} why={v==="denied"?tr(l,["your role may not read this setting.","votre rôle ne peut pas lire ce paramètre."]):tr(l,["the bed service did not answer; try again later.","le service des lits n’a pas répondu ; réessayez plus tard."])}/>}
   <Kv rows={[[tr(l,["Days shown","Jours affichés"]),<span key="d">{cur?cur.leftListDays+" "+tr(l,["days","jours"]):"—"}{cur?<small> · {tr(l,["default","par défaut"])} {cur.defaultLeftListDays}{cur.version>0&&cur.changedAt?" · "+tr(l,["changed","modifié"])+" "+cur.changedAt.slice(0,10):""}</small>:null}</span>]]}/>
-  {cur&&<p className="cx-row"><button type="button" className="button-secondary b" aria-haspopup="dialog" onClick={()=>{setCmd(crypto.randomUUID());setOpen(true);}}><Settings aria-hidden="true"/>{tr(l,["Change","Modifier"])}</button></p>}
+  {cur&&mayChange&&<p className="cx-row"><button type="button" className="button-secondary b" aria-haspopup="dialog" onClick={()=>{setCmd(crypto.randomUUID());setOpen(true);}}><Settings aria-hidden="true"/>{tr(l,["Change","Modifier"])}</button></p>}
   {open&&cur&&<FormDialog title={tr(l,["Discharges list","Liste des sorties"])} ok={tr(l,["Save","Enregistrer"])} close={tr(l,["Close","Fermer"])} lang={l} onClose={()=>setOpen(false)}
    fields={[{name:"days",label:tr(l,["Days shown (1 to 90)","Jours affichés (1 à 90)"]),type:"number",required:true},
-    {name:"reason",label:tr(l,["Reason code (for example LOCAL_POLICY)","Code du motif (par exemple LOCAL_POLICY)"]),required:true}]}
+    {name:"reason",label:tr(l,["Reason","Motif"]),type:"select" as const,required:true,value:"LOCAL_POLICY",options:CHANGE_REASONS(l)}]}
    onSubmit={async f=>{
     const d=Number(f.days);if(!Number.isInteger(d)||d<cur.min||d>cur.max)return tr(l,["Enter a whole number from 1 to 90.","Saisissez un nombre entier de 1 à 90."]);
-    const reason=(f.reason??"").trim().toUpperCase();if(!/^[A-Z][A-Z0-9_]{2,63}$/.test(reason))return tr(l,["Use capital letters, digits and _ (at least 3).","Utilisez des majuscules, chiffres et _ (au moins 3)."]);
-    const r=await bff("beds","POST","ward-list-settings",{body:{commandId:cmd,leftListDays:d,reasonCode:reason,version:cur.version}});
+    const r=await bff("beds","POST","ward-list-settings",{body:{commandId:cmd,leftListDays:d,reasonCode:f.reason,version:cur.version}});
     if(r.ok){setOpen(false);setN(x=>x+1);return null;}
     return r.status===403||r.status===401?tr(l,["Only an administrator may change this setting.","Seul un administrateur peut modifier ce paramètre."]):r.status===409?tr(l,["Someone changed this meanwhile; close and open again.","Quelqu’un l’a modifié entre-temps ; fermez et rouvrez."]):tr(l,["Not saved; try again.","Non enregistré ; réessayez."]);
    }}/>}
@@ -881,13 +889,13 @@ function TaskRulesCard({l}:{l:L}){
   if(r.ok){setN(k=>k+1);return;}
   setMsg(r.status===403?tr(l,["You cannot decide on your own proposal, or your role may not.","Vous ne pouvez pas décider de votre propre proposition, ou votre rôle ne le permet pas."]):r.status===409?tr(l,["The rule changed meanwhile.","La règle a changé entre-temps."]):tr(l,["Not saved; try again.","Non enregistré ; réessayez."]));};
  const STATE:Record<string,[string,string]>={PROPOSED:["Awaiting approval","En attente d’approbation"],ACTIVE:["Active","Active"],DECLINED:["Declined","Refusée"],RETIRED:["Retired","Retirée"]};
- const list=Array.isArray(rows)?rows:[];
+ const list=Array.isArray(rows)?rows:[],mayChange=useMayChange(CHANGE_RIGHT);
  return <Card id="ws-task-rules" title={tr(l,["Task rules","Règles de tâches"])}>
   {(rows==="denied"||rows==="unavailable")&&<NotConnected lang={l} why={rows==="denied"?tr(l,["your role may not read the task rules.","votre rôle ne peut pas lire les règles."]):tr(l,["the bed service did not answer; try again later.","le service des lits n’a pas répondu ; réessayez plus tard."])}/>}
   {msg&&<p className="fnote" role="alert">{msg}</p>}
   <Table caption={tr(l,["Task rules","Règles de tâches"])} cols={[tr(l,["Category","Catégorie"]),tr(l,["Overdue after","En retard après"]),tr(l,["Escalation","Alerte"]),tr(l,["Second nurse","Second infirmier"]),tr(l,["Policy","Politique"]),tr(l,["State","État"]),""]}
-   rows={list.map(x=>({key:x.ruleId,cells:[x.categoryCode,x.minutesBeforeOverdue+" min",x.critical&&x.escalateAfterMinutes?x.escalateAfterMinutes+" min":"—",x.secondNurseVerifies?tr(l,["Yes","Oui"]):tr(l,["No","Non"]),x.policyReference,tr(l,STATE[x.state]??[x.state,x.state]),
-    x.state==="PROPOSED"?<span key="a" className="cx-row"><button type="button" className="button-secondary b" onClick={()=>void decide(x,"APPROVE")}><Check aria-hidden="true"/>{tr(l,["Approve","Approuver"])}</button><button type="button" className="button-secondary b" onClick={()=>void decide(x,"DECLINE")}><X aria-hidden="true"/>{tr(l,["Decline","Refuser"])}</button></span>
+   rows={list.map(x=>({key:x.ruleId,cells:[ruleWords(x.categoryCode),x.minutesBeforeOverdue+" min",x.critical&&x.escalateAfterMinutes?x.escalateAfterMinutes+" min":"—",x.secondNurseVerifies?tr(l,["Yes","Oui"]):tr(l,["No","Non"]),x.policyReference,tr(l,STATE[x.state]??[x.state,x.state]),
+    !mayChange?"":x.state==="PROPOSED"?<span key="a" className="cx-row"><button type="button" className="button-secondary b" onClick={()=>void decide(x,"APPROVE")}><Check aria-hidden="true"/>{tr(l,["Approve","Approuver"])}</button><button type="button" className="button-secondary b" onClick={()=>void decide(x,"DECLINE")}><X aria-hidden="true"/>{tr(l,["Decline","Refuser"])}</button></span>
     :x.state==="ACTIVE"?<RetireRuleButton key="r" l={l} rule={{ruleId:x.ruleId,version:x.version}} onDone={()=>setN(k=>k+1)}/>:""]}))}/>
   {rows!==null&&list.length===0&&<Empty>{tr(l,["No rule yet.","Aucune règle."])}</Empty>}
  </Card>;

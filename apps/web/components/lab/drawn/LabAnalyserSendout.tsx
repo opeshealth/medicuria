@@ -12,7 +12,7 @@ import {useState,type ReactNode} from "react";
 import {Check,CheckCheck,Eye,FileInput,Filter,Link2,List,Plus,Printer,RefreshCw,Truck,X} from "lucide-react";
 import {DualPreview,type PreviewContent} from "../../drawn-support/DualPreview";
 import {useCurrencyCode} from "../../../lib/facility-currency";
-import {TaskLink,useLab,useLabList,usePatientLabel,s as str,when,type Row} from "../lab-kit";
+import {TaskLink,useLab,useLabList,usePatientLabel,s as str,when,type Row,whenDay} from "../lab-kit";
 import {plainCode} from "../lab-text";
 import {criticalGap} from "../../../lib/lab/critical-check.mjs";
 import {DrawnTable,EmptyLine,ReadLine} from "../lab-drawn-bits";
@@ -228,13 +228,14 @@ function LiveDialog({lang,title,onClose,onSave,save,busy,children}:{lang:"en"|"f
    <button type="button" className={css.chip} onClick={onClose}>{lang==="fr"?"Annuler":"Cancel"}</button></div>}
  </div></div>;
 }
-function Fld({id,label,children}:{id:string;label:string;children:ReactNode}){return <div className={f.f}><label htmlFor={id}>{label}</label>{children}</div>;}
+/** One field of a form: the label above its field, as in every other laboratory form (side by side, "Patient" and "Test" were cut in two). */
+function Fld({id,label,children}:{id:string;label:string;children:ReactNode}){return <div><label htmlFor={id}>{label}</label>{children}</div>;}
 
 function SendoutRow({r,lang,onOpen}:{r:Row;lang:"en"|"fr";onOpen:(r:Row,step:string)=>void}){
  const who=usePatientLabel(r.patientId);const i=lang==="fr"?1:0;const st=str(r.status),next=SO_NEXT[st];
  return <tr>
   <td><b>{str(r.sendoutNo)||"—"}</b></td><td>{who||"—"}</td><td>{str(r.testText)||"—"}</td><td>{str(r.outsideLabName)||"—"}</td>
-  <td>{str(r.resultDueOn)||"—"}</td><td><span className={css.pill+" "+(SO_TONE[st]??"")}>{SO_WORD[st]?.[i]??plainCode(st,lang)}</span></td>
+  <td>{whenDay(r.resultDueOn)}</td><td><span className={css.pill+" "+(SO_TONE[st]??"")}>{SO_WORD[st]?.[i]??plainCode(st,lang)}</span></td>
   <td>{next&&<button type="button" className={css.chip+" "+css.chipPrimary} aria-haspopup="dialog" onClick={()=>onOpen(r,next.dlg)}>{next.icon}{next.label[i]}</button>}
    <button type="button" className={css.chip} aria-haspopup="dialog" onClick={()=>onOpen(r,"open")}><Eye aria-hidden="true"/>{i?"Ouvrir":"Open"}</button></td>
  </tr>;
@@ -304,7 +305,7 @@ export function SentOutTests(){
  const inp=(k:keyof typeof sf,label:string,extra:Record<string,unknown>={})=><Fld id={"so-"+k} label={label}><DateInput id={"so-"+k} className={f.in} value={sf[k]} onChange={e=>setSf({...sf,[k]:e.target.value})} {...extra}/></Fld>;
  return <div className={css.page}>
   {cur&&dlg==="open"&&<LiveDialog lang={l} title={SO_DLG.open!.title[i]} busy={busy} onClose={()=>{setCur(null);close();}}>
-   <dl>{([[0,<PatientName id={cur.patientId}/>],[1,str(cur.testText)],[2,str(cur.outsideLabName)],[3,pick(SO_REASONS,cur.reasonCode,i)],[4,str(cur.resultDueOn)||"—"],
+   <dl>{([[0,<PatientName id={cur.patientId}/>],[1,str(cur.testText)],[2,str(cur.outsideLabName)],[3,pick(SO_REASONS,cur.reasonCode,i)],[4,whenDay(cur.resultDueOn)],
     [5,SO_WORD[st]?.[i]??st],[6,str(lastEvent(cur,"RESULT_RECEIVED")?.resultText)||"—"],[7,staffName(people,str(cur.requestedBy)||null,l)]] as [number,ReactNode][]).map(([n,v])=><div key={n}><dt>{SO_DLG.open!.kv![n]![i]}</dt><dd>{v}</dd></div>)}</dl>
    <div className={f.acts}>
     {st==="TO_SEND"&&<button type="button" className={css.chip+" "+css.chipPrimary} onClick={()=>setDlg("courier")}>{SO_DLG.courier!.title[i]}</button>}

@@ -92,7 +92,12 @@ const READS=Object.freeze({
  "read.maternity":["clinical",["maternity:read","maternity:write"]],
  // Who may add to a maternity or child record; the ward manager and the director only read it.
  "read.maternityForms":["clinical",["maternity:write"]],
+ // Who may order laboratory tests: the ward's order page offers "New order" to these jobs only.
+ "read.labOrder":["clinical",["lab:order"]],
  "read.imagingAudit":["clinical",["imaging:audit"]],
+ // Rights to record: adding a machine or a stock item, and changing a machine's state or entering a badge. Others see the lists without these forms.
+ "read.imagingDraft":["clinical",["imaging:config-draft"]],
+ "read.imagingApprove":["clinical",["imaging:config-approve"]],
  "read.specialty":["specialty",["m17:read"]],
  "read.theatre":["operations",["m14:read"]],
  "read.theatreIncoming":["operations",["m14:receive"]],

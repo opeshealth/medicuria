@@ -41,5 +41,10 @@ test("drawing 21: every form of the checklist is built",()=>{
 test("a clinic without an approved pathway says so when the enrolment form opens",()=>{
  const src=readFileSync(new URL("../apps/web/components/support-clinics/connections-18.ts",import.meta.url),"utf8");
  assert.match(src,/createAbout:\(_v,lang\)=>pathwayPick\.size\?null:/);
- assert.match(src,/pathwayPick\.clear\(\);[^\n]*\n\s*const \[staff,conf\]=await/,"another clinic's pathways are never offered after a failed reading");
+ assert.match(src,/pathwayPick\.clear\(\);[^\n]*\n\s*const \[staff,conf,me\]=await/,"another clinic's pathways are never offered after a failed reading");
+});
+
+test("enrolling in a specialty clinic proposes the signed-in clinician", () => {
+ const src=readFileSync(new URL("../apps/web/components/support-clinics/connections-18.ts",import.meta.url),"utf8");
+ assert.match(src,/usual\(fd\("clinician"[^\n]*staff\),me\)/);assert.match(src,/myChoice\(env\.signal\)/);
 });

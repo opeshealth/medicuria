@@ -55,9 +55,9 @@ imagingtech|scheduling||m02:read,m02:read_patient
 imagingreporter|scheduling||m02:read,m02:read_patient
 # Imaging: the radiographer books the examination onto the imaging room appointment (imaging:schedule; it never holds report or verify). The radiologist and the
 # report verifier open the study in the PACS viewer (imaging:pacs-launch) to read it. Writing a report (imaging:report) and verifying it (imaging:verify) are two rights; the radiologist job holds both, and the rule imaging.report_second_reader decides whether one person may use both on one report.
-imagingtech|clinical||imaging:schedule,imaging:audit,incident:report,incident:read
-imagingreporter|clinical||imaging:pacs-launch,encounter.read,note.read
-imagingverifier|clinical||imaging:pacs-launch
+imagingtech|clinical||imaging:schedule,imaging:audit,incident:report,incident:read,authority:read
+imagingreporter|clinical||imaging:pacs-launch,encounter.read,note.read,authority:read
+imagingverifier|clinical||imaging:pacs-launch,authority:read
 # Insurance claims, specialty care and analytics have no login card of their own. Only the maker and read halves are given; approving,
 # adjudicating and configuring stay with their separate checkers.
 clinician|specialty||m17:read,m17:enrol,m17:assess,m17:advance,m17:followup,m17:close,m17:cancel,m17:link
@@ -115,7 +115,7 @@ itadmin|pharmacy||pharmacy.admin_request.handle
 # the same person reviewing their own replay request), and the M36 gateway console. Merged into the itadmin operations and integration rows above.
 identityreviewer|operations||m33:read,m33:account_verify,m33:privilege_approve,m33:grant_approve,m33:role_profile_manage
 # Nurse and ward manager: their own notification inbox (listed in their sidebar).
-wardnurse|operations||m37:inbox,m37:create,m15:read,m15:bedside_verify,m15:custody_receive,m14:read,m14:receive,m29:casualty_record,documents:read,documents:attach,documents:kind_ward_record,documents:kind_incident,documents:kind_ed_case,documents:kind_blood_register,m31:read,m31:print,m25:request,m23:read,m23:create
+wardnurse|operations||m22:request,m37:inbox,m37:create,m15:read,m15:bedside_verify,m15:custody_receive,m14:read,m14:receive,m29:casualty_record,documents:read,documents:attach,documents:kind_ward_record,documents:kind_incident,documents:kind_ed_case,documents:kind_blood_register,m31:read,m31:print,m25:request,m23:read,m23:create
 wardmanager|operations||gov:complaints_register,m29:emergency_start,m37:inbox,documents:read,documents:attach,documents:kind_ward_record,documents:kind_incident,documents:kind_ed_case,documents:kind_blood_register,m22:request,m15:read,m15:request,m14:read,m14:book,m23:read,m23:create
 # Triage acuity policy (M03-S03) is clinical content approved by a second person. The two halves go to the two existing clinical configuration
 # personas (medication and safety configuration maker and checker), never to one person: the maker proposes the labels, the checker activates them.
@@ -139,7 +139,7 @@ driver|operations||m25:create,m25:assign,m25:dispatch,m25:handover,m37:inbox,m23
 # Mortuary attendant: receives the deceased into the mortuary (the receiving staff member must be a different person; the service refuses without issued authority evidence).
 mortuary|operations||m27:intake,m37:inbox,m31:read,m31:print
 # Mortuary attendant: sees the bodies a doctor sent (name, sex, ward, time), never the cause of death.
-mortuary|clinical|care|death:mortuary_read,patient:read,patient:view,incident:report,incident:read
+mortuary|clinical|care|death:mortuary_read,patient:read,patient:view,incident:report,incident:read,authority:read
 # Mortuary attendant, clinical side (drawing 16, Mortuary intake: name, sex, from): the bodies a doctor sent, by the narrow death:mortuary_read, which never
 # shows the cause of death. patient:read is needed for the name of the deceased; nothing else clinical is given.
 # Transfusion nurse: also takes custody of an issued blood unit (the issuer can never receive their own issue). Ward nurses above are the second bedside checker and a receiver.
@@ -159,7 +159,7 @@ pharmacist|pharmacy||pharmacy.reserve,pharmacy.stock.propose,pharmacy.config.pro
 # Pharmacy checker: also the independent second person who confirms a reconciled stop, handover or stock-discrepancy outcome (the pharmacist proposes it; the service refuses the same person on both halves).
 pharmacychecker|pharmacy||pharmacy.exception.resolve
 # Dietitian (M26): prescribes, amends and cancels diet orders, plans the meal production, decides ward substitutions and sees the deliveries. Approving orders, releasing plans and approving dispatch stay with the nutrition approver.
-dietitian|nutrition||m26:order_amend,m26:order_cancel,m26:plan_manage,m26:subst_decide,m26:delivery_read,m26:dispatch_approve,m26:order_approve,m26:plan_release
+dietitian|nutrition||m26:order_amend,m26:order_cancel,m26:plan_manage,m26:subst_decide,m26:delivery_read,m26:dispatch_approve,m26:order_approve,m26:plan_release,m26:incident_resolve
 # The kitchen releases a plan too when the dietitian is away; nutrition-core with m26:settings_manage must run first (before it, this right opened the settings).
 kitchenstaff|nutrition||m26:plan_release
 # The nutrition settings have their own right, so releasing a meal plan does not open them. Only who could change them before keeps them: the head of dietetics.
@@ -312,7 +312,7 @@ clinician|scheduling||m02:read,m02:read_patient,m02:book,m02:waitlist,m02:offer,
 # Department stock requester (part of the doctor's, nurse's and theatre nurse's job): asks the store for supplies and follows the requests of the own department.
 storesrequester|operations||m22:request
 # m31:amend (drawing 21): the doctor and the surgeon add an amendment to a signed document; the signed text itself never changes.
-clinician|operations||m29:emergency_start,m31:read,m31:create,m31:amend,m31:sign,m31:print,m29:casualty_record,m37:inbox,m15:read,m15:bedside_verify,m15:request,m15:reaction_review,m37:create,documents:read,documents:attach,documents:kind_ward_record,documents:kind_ed_case,documents:kind_incident,documents:kind_imaging_study,documents:kind_blood_register,documents:kind_portal_message,m14:read,m25:request
+clinician|operations||m22:request,m29:emergency_start,m31:read,m31:create,m31:amend,m31:sign,m31:print,m29:casualty_record,m37:inbox,m15:read,m15:bedside_verify,m15:request,m15:reaction_review,m37:create,documents:read,documents:attach,documents:kind_ward_record,documents:kind_ed_case,documents:kind_incident,documents:kind_imaging_study,documents:kind_blood_register,documents:kind_portal_message,m14:read,m25:request
 # Surgeon: drafts, signs and prints operation letters and certificates.
 surgeon|operations||m31:read,m31:create,m31:amend,m31:sign,m31:print,m37:inbox,m25:request
 # Triage nurse: records vital signs at triage; verification stays with another person. Reads allergies (drawing 3: check the name and allergies first).
@@ -475,7 +475,7 @@ wardnurse|reliability||m40:support_request
 registrar|reliability||m40:support_request
 billing|reliability||m40:support_request
 # Document store (operations V1140): images and attachments kept on the hospital backup drive or server.
-midwife|operations||documents:read,documents:attach,documents:kind_ward_record,documents:kind_incident,documents:kind_blood_register,m37:inbox,m25:request,m23:read,m23:create
+midwife|operations||m22:request,documents:read,documents:attach,documents:kind_ward_record,documents:kind_incident,documents:kind_blood_register,m37:inbox,m25:request,m23:read,m23:create
 bloodbankreview|operations||documents:read,documents:attach,documents:kind_blood_register,m15:policy_approve
 bloodbanktech|operations||documents:read,documents:attach,documents:kind_blood_register
 bloodscreenreviewer|operations||documents:read,documents:attach,documents:kind_blood_register
@@ -504,7 +504,7 @@ storekeeper|clinical|aggregate|incident:report,incident:read
 dispatcher|clinical|aggregate|incident:report,incident:read
 # 24 December 2026: who the patient of a line is. The blood bank matches a unit to a named patient, and the programme lead reads lists of patients; both
 # saw numbers only. Name, date of birth and sex (GET clinical/patients/names), no search and no clinical record.
-bloodtech|clinical|care|patient:read,incident:report,incident:read
+bloodtech|clinical|care|patient:read,incident:report,incident:read,authority:read
 programmelead|clinical|care|patient:read
 # 23 December 2026: Rights a page of the job uses and that no job held. The services refuse deciding on one's own entry.
 # Head of human resources: authorises overtime of a roster another person made, never their own.

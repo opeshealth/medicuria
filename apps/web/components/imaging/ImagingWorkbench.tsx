@@ -359,8 +359,9 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
  const choose=(r:Row,mode:"book"|"acquire")=>{resetTarget();setNotice("");setTarget({id:r.requestId,mode});};
  const chosen=rows?.find(r=>r.requestId===target?.id)??null;
  const acquiredModality=chosen?.modalityCode||"";
- /** The machines that can have made this examination: in use, and of its kind. */
- const usable=(machines??[]).filter(m=>m.stateCode!=="OUT_OF_SERVICE"&&(!acquiredModality||m.modalityCode===acquiredModality));
+ /** The machines that can have made this examination: in use, and of its kind. An X-ray room is registered as CR, DX or DR; each makes the X-rays asked under the others. */
+ const kindOf=(code:string)=>["CR","DX","DR","XR"].includes(code)?"XR":code;
+ const usable=(machines??[]).filter(m=>m.stateCode!=="OUT_OF_SERVICE"&&(!acquiredModality||kindOf(m.modalityCode)===kindOf(acquiredModality)));
  const loadSlots=async(day:string,patient:string)=>{
   const mine=++slotTicket.current;setF(previous=>({...previous,day,appointment:""}));setSlots(null);setSlotsFailure(null);
   const from=new Date(day+"T00:00:00");if(!day||Number.isNaN(from.getTime()))return;
@@ -668,7 +669,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
 
   {sheet(screen==="M12-S01"&&detail&&<>{banner(detail,allergy)}
    <Panel title={studyName(detail)} action={closeButton}>{requestFacts}
-    {detail.bookings.length>0&&<><h3>{t.bookings}</h3><ul className={styles.list}>{detail.bookings.map(b=><li key={b.bookingId}><span>{b.startsAt?showTime(b.startsAt):"—"} · {b.resourceRef}</span><Badge>{stateLabel(b.status,lang)}</Badge></li>)}</ul></>}</Panel>
+    {detail.bookings.length>0&&<><h3>{t.bookings}</h3><ul className={styles.list}>{detail.bookings.map(b=><li key={b.bookingId}><span>{b.startsAt?showTime(b.startsAt):"—"}{/* The room is kept by its scheduling id, which says nothing to a person. */}{uuid.test(b.resourceRef)?"":" · "+b.resourceRef}</span><Badge>{stateLabel(b.status,lang)}</Badge></li>)}</ul></>}</Panel>
    <OrderExtras lang={lang} verified={detail.reports.some(r=>r.status==="VERIFIED")} cancelled={!!detail.cancelledAt}/>
    <StudyRecordParts lang={lang} state={detail.cancelledAt?"CANCELLED":detail.lifecycleState} imaged={["ACQUIRED","REPORTED","VERIFIED"].includes(detail.lifecycleState)} verified={detail.reports.some(r=>r.status==="VERIFIED")} printHref={imagingPrintPath(detail.requestId)} pacsHref={screenPath("M12-S05")} detail={detail as unknown as Record<string,unknown>}/>
    {reportsList}{nextSteps}{historyList}</>,closeDetail,detail)}

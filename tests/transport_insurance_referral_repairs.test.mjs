@@ -205,3 +205,15 @@ test("a refused dispatch says what to do in both languages, not a support code",
  }
  assert.equal(refusedWords("something_else","en"),null);
 });
+
+test("the history of a transport or insurance record names the person, and a list of numbers names the patient first",async()=>{
+ const WHO="44444444-4444-4444-8444-444444444444",before=globalThis.fetch;
+ globalThis.fetch=async(url,init)=>String(url).includes("practitioners/all")?Response.json({practitioners:[{practitionerId:WHO,displayName:"Driver A"}]}):before(url,init);
+ try{
+  answers={["registers/cases/"+ASN]:assignment,["registers/cases/"+REQ]:request,["registers/cases/"+TRP+"/steps"]:[{step:"a1",from_status:"SENT",to_status:"PROGRESS",actor_id:WHO,occurred_at:"2026-12-25T10:00:00Z"}]};
+  const d=await TRANSPORT.trips.detail(row(trip));
+  assert.equal(d.log[0].by,"Driver A");
+ }finally{globalThis.fetch=before;}
+ const app=readFileSync(new URL("../apps/web/components/drawn-support/register/RegisterApp.tsx",import.meta.url),"utf8");
+ assert.match(app,/i===0\?<><b>\{who\(x,f\)\|\|shown\(x,f\)\|\|x\.id\}<\/b>/);
+});

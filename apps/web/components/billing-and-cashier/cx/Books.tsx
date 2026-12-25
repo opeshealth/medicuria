@@ -14,7 +14,7 @@ import {call} from "../../../lib/billing-and-cashier/client";
 import {api as insApi} from "../../../lib/insurance/client";
 import {toMinor,decimalsFor} from "../../../lib/billing-and-cashier/amount";
 import {useStaffDirectory} from "../../../lib/hr/staff-directory";
-import {facilityInstant,facilityToday} from "../../../lib/facility-profile";
+import {facilityClock,facilityDayOf,facilityInstant,facilityToday} from "../../../lib/facility-profile";
 import {journalItems,toJournalEntry,netOnAccount} from "../../../lib/billing-and-cashier/journal";
 import type {JournalEntry} from "../../../lib/billing-and-cashier/journal";
 import {useBilling,useBillingFlow} from "../ui";
@@ -98,7 +98,7 @@ export function Ledger(){
  const can=flow.can("m19:post");
  const entry:Act={id:"entry",label:w("Manual entry"),icon:<Plus aria-hidden="true"/>,kind:"p",disabled:can?undefined:w("Your job does not post to the books."),
   form:{title:w("Manual entry"),ok:w("Post entry"),info:w("Debits must equal credits. A locked month is refused."),
-   fields:[{k:"ref",label:w("Reference"),type:"text",optional:true},{k:"dt",label:w("Date"),type:"date"},{k:"cur",label:w("Currency"),type:"select",options:Object.keys(digits).map(x=>({v:x,l:x})),def:Object.keys(digits).length===1?Object.keys(digits)[0]:undefined},
+   fields:[{k:"ref",label:w("Reference"),type:"text",optional:true},{k:"dt",label:w("Date"),type:"date",def:facilityToday()},{k:"cur",label:w("Currency"),type:"select",options:Object.keys(digits).map(x=>({v:x,l:x})),def:Object.keys(digits).length===1?Object.keys(digits)[0]:undefined},
     {k:"jr",label:w("Journal"),type:"select",options:JOURNALS.filter(j=>j!=="AN"&&j!=="VT").map(j=>({v:j,l:j})),def:"OD"},{k:"why",label:w("Label"),type:"text"},...lineFields],
    run:async o=>{const dec=decimalsFor(digits,o.cur);const lines:{accountCode:string;debitMinor:number;creditMinor:number}[]=[];
     for(const k of [1,2,3,4]){const a=o["a"+k];if(!a)continue;const d=o["d"+k]?.trim()?toMinor(o["d"+k],dec):{ok:true as const,minor:0};const cr=o["c"+k]?.trim()?toMinor(o["c"+k],dec):{ok:true as const,minor:0};
@@ -135,7 +135,7 @@ export function Ledger(){
   if(!r.ok){toast.fail(refusal(w,r.code));return;}
   const items=listOf(r.data?.items);if(!items.length){toast.fail(w("Nothing to show."));return;}
   const cell=(v:unknown)=>`"${str(v).replace(/"/g,'""')}"`;
-  const lines=[[w("Date"),w("Journal"),w("Line"),w("Account"),w("Debit"),w("Credit")].map(cell).join(","),...items.map(x=>[x.postedAt,x.kind,x.lineNo,x.accountCode,x.debitMinor,x.creditMinor].map(cell).join(","))];
+  const lines=[[w("Date"),w("Journal"),w("Line"),w("Account"),w("Debit"),w("Credit")].map(cell).join(","),...items.map(x=>[str(x.postedAt)?facilityDayOf(str(x.postedAt))+" "+facilityClock(str(x.postedAt)):"",wordOf(x),x.lineNo,x.accountCode,x.debitMinor,x.creditMinor].map(cell).join(","))];
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["﻿"+lines.join("\r\n")],{type:"text/csv;charset=utf-8"}));a.download="ledger-export-"+new Date().toISOString().slice(0,10)+".csv";a.click();URL.revokeObjectURL(a.href);done(w("Saved")); };
  const period=<div className="cx-period"><label>{w("From")}<DateInput type="date" className="in" value={from} onChange={e=>{setFrom(e.target.value);setGlAt(0);}}/></label><label>{w("To")}<DateInput type="date" className="in" value={to} onChange={e=>{setTo(e.target.value);setGlAt(0);}}/></label></div>;
  const grid=(head:string[],rows:React.ReactNode[][],cap:string)=><table className="list-rows cx-tb"><caption className="sr">{cap}</caption><thead><tr>{head.map(h=><th key={h} scope="col">{w(h)}</th>)}</tr></thead>
@@ -308,7 +308,7 @@ export function Expenses(){
  const aging=useGet<R>("ledger/aging",{currency:cur||undefined},[tick]);
  const newBill:Act={id:"newex",label:w("New bill"),icon:<Plus aria-hidden="true"/>,kind:"p",disabled:flow.can("m19:post")?undefined:w("Your job does not record supplier bills."),
   form:{title:w("Record a supplier bill"),ok:w("Save"),fields:[{k:"v",label:w("Supplier"),type:"text"},{k:"w",label:w("What for"),type:"text"},{k:"amt",label:w("Amount"),type:"money"},{k:"due",label:w("Due date"),type:"date"},
-   {k:"sinv",label:w("Supplier invoice number"),type:"text",optional:true},{k:"acc",label:w("Expense account"),type:"select",options:catOpts},{k:"bd",label:w("Bill date"),type:"date"},
+   {k:"sinv",label:w("Supplier invoice number"),type:"text",optional:true},{k:"acc",label:w("Expense account"),type:"select",options:catOpts},{k:"bd",label:w("Bill date"),type:"date",def:facilityToday()},
    {k:"vat",label:w("VAT"),type:"select",options:[...(vatBp>0?[{v:"rate",l:lang==="fr"?String(vatBp/100).replace(".",",")+" %":vatBp/100+"%"}]:[]),{v:"none",l:w("Exempt")},...(customVat?[{v:"custom",l:w("Custom")}]:[])],def:vatBp>0?"rate":"none"},
    ...(customVat?[{k:"vatamt",label:w("VAT amount"),type:"money" as const,def:"0",optional:true}]:[])],
    live:o=>{if(o.vat!=="rate")return null;const n=toMinor(o.amt??"",decimalsFor(digits,cur));return n.ok&&n.minor>0?<Line a={w("VAT")} b={f.money(vatOf(n.minor),cur)}/>:null;},

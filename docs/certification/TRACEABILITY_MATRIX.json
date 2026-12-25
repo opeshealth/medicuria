@@ -2966,6 +2966,7 @@
    "status": "unverified",
    "test_paths": [
     "apps/web/lib/app-shell/catalog.contract.test.mjs",
+    "tests/emergency_file_and_staff_dialog.test.mjs",
     "tests/m01_m04_web.test.mjs",
     "tests/patient-search-and-identity-profile.test.mjs",
     "tests/ui_identity_browser_audit.mjs",
@@ -4973,6 +4974,7 @@
    "status": "unverified",
    "test_paths": [
     "apps/web/lib/app-shell/catalog.contract.test.mjs",
+    "tests/emergency_file_and_staff_dialog.test.mjs",
     "tests/m01_m04_web.test.mjs",
     "tests/patient-search-and-identity-profile.test.mjs",
     "tests/ui_identity_browser_audit.mjs",
@@ -5011,6 +5013,7 @@
    "status": "unverified",
    "test_paths": [
     "apps/web/lib/app-shell/catalog.contract.test.mjs",
+    "tests/emergency_file_and_staff_dialog.test.mjs",
     "tests/m01_m04_web.test.mjs",
     "tests/patient-search-and-identity-profile.test.mjs",
     "tests/ui_identity_browser_audit.mjs",

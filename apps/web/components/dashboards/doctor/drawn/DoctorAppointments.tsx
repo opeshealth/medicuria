@@ -260,7 +260,8 @@ function BookAppointment({lang,zone,days,diary,first,asked,clinics,staff,onClose
   if(step===0&&(!proofId||!uuidRe.test(patientRef))){setError(t.needPatient);return;}
   if(step===1&&reason.trim().length===1){setError(t.shortReason);return;}
   if(step===2&&!slot){setError(t.needTime);return;}
-  setStep(step+1);
+  // A free time pressed in the diary already answers "Date and time"; Back still leads there to change it.
+  setStep(step===1&&asked.slot&&slot?3:step+1);
  };
  /** Books the chosen free time, or moves the appointment to it with the version read. On a conflict the diary is read again and another time is asked
   * for, so a time taken by somebody else is not booked twice. */

@@ -72,7 +72,7 @@ function SupportHomeView({Dw,spec,user}:{Dw:DrawingWrap;spec:HomeSpec;user?:stri
  const open=(a:Area)=>href(a.target);
  /** Straight to the form of this very item (?record=...&do=next), not to the list where it would have to be found again. */
  const act=(a:Area,i:Item)=>i.to??(a.listOnly?open(a):pressHref(open(a),recordOfItem(i.key)));
- const titleOf=(i:Item)=>i.patientRef?names(i.patientRef):i.title||i.ref||"";
+ const titleOf=(i:Item)=>i.patientRef?names(i.patientRef):(i.title||i.ref||"")+(i.what?" · "+i.what[l]:"");
  const first=todo.find(x=>x.i.urgent)??todo[0];
  // With nothing waiting the main button is labelled with the first screen: the same area is not offered again beside it under the same name.
  const second=spec.areas.slice(0,2);

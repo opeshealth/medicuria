@@ -90,6 +90,8 @@ export type Conn={
  actFields?:Record<string,readonly FieldDef[]>;
  /** Read when the step's form opens: the facts to decide on, extra fields, or why the step cannot go on. */
  actCheck?:Record<string,(row:Row,lang:Lang,env:Env)=>Promise<ActCheck>>;
+ /** States in which a record is as it should be although a step is still possible (a machine in service, an approved diet): not work that waits. */
+ settled?:readonly string[];
  /** Steps whose free reason no service keeps: it is not asked. */
  noReason?:readonly string[];
  /** Steps whose own press is the whole of it: they run at once when they ask nothing. */

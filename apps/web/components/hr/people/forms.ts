@@ -17,6 +17,8 @@ const local=(message:string):Failure=>({ok:false,kind:"invalid",status:0,code:"l
 
 export function fieldOf(f:Field,lang:Lang,req?:boolean):FormField{
  const base={k:f.k,label:pick(f.l,lang),req:req??!!f.req};
+ // The drawing gives no choices for a job: they are the positions of this hospital.
+ if(f.type==="select"&&!f.opts?.length)return {...base,type:"job"};
  if(f.type==="select")return {...base,type:"select",opts:(f.opts??[]).map(o=>[o[0],localiseCurrency(o[lang==="fr"?2:1],facilityCurrencyCode())] as [string,string])};
  if(f.type==="money"||f.type==="number")return {...base,type:"number"};
  if(f.type==="area"||f.type==="date"||f.type==="staff"||f.type==="dept")return {...base,type:f.type};
@@ -25,7 +27,9 @@ export function fieldOf(f:Field,lang:Lang,req?:boolean):FormField{
 /** The fields of a list's form: the drawing leaves out what is only known later, and the employee when it is the person themselves or the file is open. */
 export function formFields(c:Collection,env:Env,o:{noStaff?:boolean;only?:string[]}={}):FormField[]{
  const own=env.role==="self"||env.role==="health"||o.noStaff;
- return c.fields.filter(f=>(o.only?o.only.includes(f.k):!f.late)&&!(f.k==="staff"&&own)).map(f=>fieldOf(f,env.lang));
+ return c.fields.filter(f=>(o.only?o.only.includes(f.k):!f.late)&&!(f.k==="staff"&&own)).map(f=>fieldOf(f,env.lang))
+  // a new position is written, not chosen among those that exist
+  .map(f=>c.key==="positions"&&f.type==="job"?{...f,type:"text" as const}:f);
 }
 const sendWord=(c:Collection,env:Env)=>c.statuses[0]?.tone==="w"?env.t("Save and send","Enregistrer et envoyer"):env.t("Save","Enregistrer");
 export const notConnectedText=(c:Collection|undefined,env:Env)=>env.t("Not connected: ","Non connecté : ")+(c?.gap?pick(c.gap,env.lang):c?.api??env.t("the HR service does not take this yet.","le service RH ne prend pas encore cela en charge."));
@@ -49,8 +53,19 @@ export const ownReport=(key:string,role:Role)=>key==="exposures"||key==="acciden
 
 /** Whether a new entry of this list can be saved: a register entry needs the right to keep staff records (null: not read yet, the service decides),
  *  or is one of the requests a person sends about themselves. Other lists have their own right, which the service checks. */
-export const mayCreate=(c:Collection,own:boolean,staffManage:boolean|null)=>!(RECORD_KINDS as readonly string[]).includes(c.key)||staffManage!==false
- ||own&&(SELF_RECORD_KINDS as readonly string[]).includes(c.key);
+/** Only the holder declares these, from their own space; anybody else would fill in a form that is always refused. They check it instead. */
+const HOLDER_ONLY=["licences","qualifications","account-links"];
+/** The other way round: a person has no address yet to send these about themselves, so their department head or Human Resources enters them. */
+const OFFICE_ONLY=["exits","overtime","transfers","shifts","id-cards"];
+/** No form here can save these: a payment account is changed on the pay pages, one's own details with "Edit details", a settlement in Payroll,
+ *  and access is asked in the access administration. */
+const ELSEWHERE=["accounts","profile","settlements","access","stock"];
+/** Drawn fields the service has nowhere to keep. They are not asked for: what somebody types there would be lost without a word. */
+const NOT_KEPT:Record<string,readonly string[]>={contracts:["type","probation","hours"],assignments:["to"],units:["dept","lead","since"],positions:["approved","filled","grade"],
+ exits:["property","access","finance","handover"],attendance:["hours","overtime","source","comment"],overtime:["hours","why"],"salary-scales":["transport","housing","risk"],
+ "shift-templates":["rest"],"pay-periods":["period","payday"],visitors:["host"],advances:["repaid"],"id-cards":["why"]};
+export const mayCreate=(c:Collection,own:boolean,staffManage:boolean|null)=>!ELSEWHERE.includes(c.key)&&!(own?OFFICE_ONLY:HOLDER_ONLY).includes(c.key)&&(!(RECORD_KINDS as readonly string[]).includes(c.key)||staffManage!==false
+ ||own&&(SELF_RECORD_KINDS as readonly string[]).includes(c.key));
 /** The service keeps 300 characters of a reason; these lists send theirs behind a kind, and a register keeps longer text. */
 const REASON_WITH_KIND=["exits","assignments"];
 const roomOf=(c:Collection)=>(RECORD_KINDS as readonly string[]).includes(c.key)?1000:REASON_WITH_KIND.includes(c.key)?250:undefined;
@@ -61,7 +76,7 @@ export function createSpec(c:Collection,env:Env,o:{staffId?:string;own?:boolean;
  const {t,lang,role}=env;
  const self=role==="self"||role==="health"||!!o.own;
  const own=!o.staffId&&ownReport(c.key,role);
- const fields=withRoom(c,formFields(c,env,{noStaff:!!o.staffId||own}));
+ const fields=withRoom(c,formFields(c,env,{noStaff:!!o.staffId||own})).filter(f=>!NOT_KEPT[c.key]?.includes(f.k)&&!(c.key==="advances"&&self&&f.k==="kind"));
  let run:FormSpec["run"];let note:string|undefined;
  if(c.key==="leave"){
   // The service keeps no file with a leave request, so none is asked for: a chosen file would be lost without a word.
@@ -81,6 +96,10 @@ export function createSpec(c:Collection,env:Env,o:{staffId?:string;own?:boolean;
    run=(v,key)=>{const {staff:_s,...rest}=v;return call("POST","me/staff-records",{key,body:{kind:c.key,fields:clean(rest)}});};
  }
  if(c.key==="cover")note=t("Sending opens a new draft of the latest published roster for that day. Place the replacement in the draft and submit it: another person reviews it before it is published. The reason is not stored by the roster.","L’envoi ouvre un nouveau brouillon du dernier planning publié pour ce jour. Placez le remplaçant dans le brouillon et soumettez-le : une autre personne le vérifie avant publication. Le motif n’est pas enregistré par le planning.");
+ // One's own advance: the service takes the person from the sign-in, and somebody else decides.
+ if(c.key==="advances"&&self)run=async(v,key)=>{const total=Number(v.amount),months=Math.max(1,Number(v.months||1));
+  if(!(total>0))return local(t("Give the amount.","Indiquez le montant."));
+  return call("POST","me/advances",{key,body:{totalAmount:String(total),monthlyAmount:String(Math.ceil(total/months)),firstMonth:facilityToday().slice(0,7)+"-01",reason:v.reason}});};
  if(!run)run=CREATE_CALLS[c.key]?.(env,o.staffId);
  return {title:pick(c.createLabel??["New","Nouveau"],lang),fields,ok:sendWord(c,env),run,note,notConnected:notConnectedText(c,env),onDone:o.onDone};
 }

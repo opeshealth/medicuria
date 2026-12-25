@@ -81,11 +81,13 @@ export function StoresPanel({lang,reload,onDone}:{lang:Lang;reload:number;onDone
   void call<StoreRow[]>("M22/stores/office/stores").then(r=>{if(live){setRows(Array.isArray(r)?r:[]);setProblem("");}}).catch(e=>{if(live)setProblem(problemOf(e,lang));});
   return ()=>{live=false;};},[lang,reload]);
  const head=fr?"Magasins":"Stores";
+ /** A store saved without a name still says what it is, never "null". */
+ const nameOf=(r:StoreRow)=>r.name||(fr?"Magasin sans nom":"Store without a name");
  return <Dw7><section className={css.card} aria-label={head}><h2 className={css.cardTitle}>{head}</h2>
   {problem?<p className={css.line} role="alert">{problem}</p>:rows===null?null:rows.length===0?<p className={css.line}>{fr?"Aucun magasin enregistré":"No store recorded"}</p>
    :<Table caption={head} cols={fr?["Magasin","Casiers","État",""]:["Store","Bins","Status",""]} rows={rows.map(r=>({key:r.storeId,cells:[
-     <b key="n">{r.name}</b>,r.bins||"—",
+     <b key="n">{nameOf(r)}</b>,r.bins||"—",
      <span key="s"><span className={pillClass(r.retired?"info":"done")}>{r.retired?(fr?"Inactif":"Inactive"):(fr?"Actif":"Active")}</span>{r.retired&&r.retiredReason?<small className={css.sub}>{r.retiredReason}</small>:null}</span>,
-     <LifecycleButton key="a" kind="stores" refId={r.storeId} name={r.name} retired={r.retired} lang={lang} onDone={onDone}/>]}))}/>}
+     <LifecycleButton key="a" kind="stores" refId={r.storeId} name={nameOf(r)} retired={r.retired} lang={lang} onDone={onDone}/>]}))}/>}
  </section></Dw7>;
 }

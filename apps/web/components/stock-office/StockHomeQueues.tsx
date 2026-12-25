@@ -10,23 +10,24 @@ import {useEffect,useState} from "react";
 import {ArrowLeftRight,CalendarClock,ClipboardList,Coins,Layers,PiggyBank,Repeat,ShoppingCart,TrendingDown,CheckCheck,FilePlus,FolderOpen,GitCompare,Inbox,ListOrdered,PackageCheck,ReceiptText as Receipt,Scale,Send,ShoppingBasket,Signature,SquareCheck,Truck,Undo2,ZoomIn,type LucideIcon} from "lucide-react";
 import {StateMessage} from "../dashboards/kit";
 import {Bars,Card,Empty,Kpis,Line,Table,cx,drawnCss as css,type Icon,type Lang} from "../drawn-work/DrawnWork";
-import {StockRing,stockClassName,stockMoney} from "./StockOfficeShared";
+import {StockRing,stockClassName,stockMoney,useStockUnitNames} from "./StockOfficeShared";
 import {HOME_WAIT,ask,askOnce,listRows,requestsOnce,unreadWords,type Unread} from "./stock-lists";
 import {barMoney,barsOf,issuedToDepartments,sumLines,type ReportRow} from "./stock-report";
 import {rememberStockRecord} from "./stock-office-text";
 import {stepHref} from "./open-step";
+import {codeWord} from "./stock-words";
 import {OrderSentButton} from "./OrderSentButton";
 
 type Row=Record<string,unknown>;
 const s=(v:unknown)=>typeof v==="string"?v:typeof v==="number"?String(v):"";
-type Q={paths:string[];load?:()=>Promise<Row[]>;why?:[string,string];keep:(r:Row)=>boolean;ref:(r:Row)=>string;sub:(r:Row)=>string;state:(r:Row)=>string;act:[string,string];icon:LucideIcon;href:(r:Row)=>string;/** The order of the row is sent from the row itself. */send?:boolean};
+type Q={paths:string[];load?:()=>Promise<Row[]>;why?:[string,string];keep:(r:Row)=>boolean;ref:(r:Row)=>string;sub:(r:Row,unit:(code:string)=>string,lang:Lang)=>string;state:(r:Row)=>string;act:[string,string];icon:LucideIcon;href:(r:Row)=>string;/** The order of the row is sent from the row itself. */send?:boolean};
 const OFFICE="M22/stores/office/",BUY="M21/procurement/office/";
 // Statuses checked against operations-core: M22 requests (REQUEST_STATUSES, stock-requests contract), transfers IN_TRANSIT
 // (StockControlService), counts PENDING|REVIEWED|REJECTED and adjustments PENDING|APPROVED|REJECTED (V011/V025), disposals
 // REQUESTED|APPROVED|COMPLETED|REJECTED (V520), receipts only against ORDERED orders (ProcurementService), invoice match WAITING|MATCHED.
 const match=(r:Row)=>s(r.matchState??r.matchstate);
 const reqs=(scope:"mine"|"queue",st:string[])=>async()=>(await requestsOnce(scope)).filter(r=>st.includes(r.status)) as unknown as Row[];
-const reqQ=(scope:"mine"|"queue",st:string[],act:[string,string]):Q=>({paths:[],load:reqs(scope,st),keep:()=>true,ref:r=>s(r.requestNo),sub:r=>s(r.unitCode)+(s(r.priority)&&s(r.priority)!=="ROUTINE"?" · "+s(r.priority):""),
+const reqQ=(scope:"mine"|"queue",st:string[],act:[string,string]):Q=>({paths:[],load:reqs(scope,st),keep:()=>true,ref:r=>s(r.requestNo),sub:(r,unit,lang)=>unit(s(r.unitCode))+(s(r.priority)&&s(r.priority)!=="ROUTINE"?" · "+codeWord(r.priority,lang):""),
  state:r=>s(r.status),act,icon:Inbox,href:r=>(scope==="mine"?"/workforce/stock-requests/":"/workforce/stores/requests/")+s(r.requestNo)});
 // A button that names a step opens the form of that very row on the next page (open-step.ts), never the list again.
 const approvals:Q={paths:["M22/stores/adjustments?state=PENDING&limit=100",OFFICE+"disposals?limit=100"],keep:r=>s(r.state)==="PENDING"||s(r.status)==="REQUESTED",
@@ -37,7 +38,7 @@ export const HOME_QUEUES:Record<"storekeeper"|"procurement"|"manager"|"auditor"|
  manager:{},auditor:{},requester:{},
  storekeeper:{
   2:{paths:[BUY+"orders?limit=100"],keep:r=>s(r.status)==="ORDERED",ref:r=>s(r.purchaseRef),sub:r=>s(r.supplierTitle)||s(r.title),state:r=>s(r.status),act:["Receive","Recevoir"],icon:Truck,href:r=>stepHref("/workforce/stores/receiving-queue","receive",s(r.itemId))},
-  3:{paths:["M22/stores/reports/returns-review?limit=100"],keep:r=>!s(r.conditionCode),ref:r=>s(r.referenceCode),sub:r=>s(r.unitRef)+" · "+s(r.lot),state:r=>s(r.result)||"WAITING",act:["Inspect","Inspecter"],icon:Undo2,href:r=>stepHref("/workforce/stores/returns","open",s(r.movementId)||s(r.formId))},
+  3:{paths:["M22/stores/reports/returns-review?limit=100"],keep:r=>!s(r.conditionCode),ref:r=>s(r.referenceCode),sub:(r,unit)=>unit(s(r.unitRef))+" · "+s(r.lot),state:r=>s(r.result)||"WAITING",act:["Inspect","Inspecter"],icon:Undo2,href:r=>stepHref("/workforce/stores/returns","open",s(r.movementId)||s(r.formId))},
   4:{paths:[OFFICE+"transfers?limit=100"],keep:r=>s(r.state)==="IN_TRANSIT",ref:r=>s(r.referenceCode),sub:r=>s(r.fromBin)+" → "+s(r.toBin),state:r=>s(r.state),act:["Accept","Accepter"],icon:ArrowLeftRight,href:r=>stepHref("/workforce/stores/transfers","open",s(r.transferId))},
   5:{paths:[OFFICE+"counts?limit=100",OFFICE+"disposals?limit=100"],keep:r=>s(r.state)==="PENDING"||s(r.status)==="APPROVED",ref:r=>s(r.referenceCode)||s(r.lot),sub:r=>s(r.title)||s(r.bin),state:r=>s(r.state)||s(r.status),
    act:["Open","Ouvrir"],icon:ListOrdered,href:r=>r.disposalId?stepHref("/workforce/stores/disposal","open",s(r.disposalId)):"/workforce/stores/stock-counts/"+s(r.countId)}},
@@ -56,11 +57,12 @@ HOME_QUEUES.auditor={0:{...approvals,paths:[...approvals.paths,BUY+"orders?limit
  1:{paths:[],why:["no report waits for a signature here.","aucun rapport n’attend une signature ici."],keep:()=>true,ref:()=>"",sub:()=>"",state:()=>"",act:["Review","Examiner"],icon:Signature,href:()=>"/workforce/stores/reports"}};
 HOME_QUEUES.requester={0:reqQ("mine",["DRAFT","HEAD_APPROVAL","SUBMITTED","APPROVED","PICKED"],["Follow","Suivre"]),
  1:{...reqQ("mine",["ISSUED","PART_ISSUED"],["Confirm receipt","Confirmer la réception"]),icon:CheckCheck,href:r=>stepHref("/workforce/stock-requests/"+s(r.requestNo),"next")},
- 2:{paths:[OFFICE+"par-levels?limit=100"],keep:r=>Number(r.toTopUp??0)>0,ref:r=>s(r.title)||s(r.sku),sub:r=>s(r.unitCode)+" · "+s(r.cupboardQuantity)+" / "+s(r.parQuantity),state:()=>"BELOW_PAR",act:["Request","Demander"],icon:PackageCheck,href:r=>stepHref("/workforce/stores/ward-par-levels","open",s(r.parId))}};
+ 2:{paths:[OFFICE+"par-levels?limit=100"],keep:r=>Number(r.toTopUp??0)>0,ref:r=>s(r.title)||s(r.sku),sub:(r,unit)=>unit(s(r.unitCode))+" · "+s(r.cupboardQuantity)+" / "+s(r.parQuantity),state:()=>"BELOW_PAR",act:["Request","Demander"],icon:PackageCheck,href:r=>stepHref("/workforce/stores/ward-par-levels","open",s(r.parId))}};
 
 const rowsOf=async(q:Q):Promise<Row[]>=>q.load?q.load():(await Promise.all(q.paths.map(p=>listRows(p)))).flat();
 /** One work queue on the stores home; a queue the person may not read says so. */
 export function HomeQueue({q,lang,caption}:{q:Q;lang:Lang;caption:string}){
+ const unitName=useStockUnitNames(true,lang);
  const fr=lang==="fr";const [rows,setRows]=useState<Row[]|null|undefined>(undefined);const [denied,setDenied]=useState(false);const [tick,setTick]=useState(0);
  useEffect(()=>{let live=true;setRows(undefined);setDenied(false);if(!q.load&&!q.paths.length){setRows(null);return;}
   void ask(rowsOf(q)).then(a=>{if(!live)return;setDenied(a.why==="denied");setRows(a.value?a.value.filter(q.keep):null);});return ()=>{live=false;};},[q,tick]);
@@ -74,7 +76,7 @@ export function HomeQueue({q,lang,caption}:{q:Q;lang:Lang;caption:string}){
  // S352: the drawn card head "N waiting, urgent first" (queueCard() of the drawing) and its first 10 rows; the count names every row
  // waiting, so nothing is cut silently: the rest is on the queue's own page behind each row action.
  return <><QueueHead caption={caption} n={rows.length} lang={lang}/><Table caption={caption} cols={cols} rows={rows.slice(0,10).map((r,i)=>({key:q.ref(r)+i,cells:[
-  <span key="r"><b>{q.ref(r)||"—"}</b><small className={css.sub}>{q.sub(r)}</small></span>,s(q.state(r)).replace(/_/g," ").toLowerCase()||"—",
+  <span key="r"><b>{q.ref(r)||"—"}</b><small className={css.sub}>{q.sub(r,unitName,lang)}</small></span>,codeWord(q.state(r),lang),
   <span key="a" className={css.actions}>{q.send&&<OrderSentButton itemId={s(r.itemId)} name={q.ref(r)} lang={lang}/>}<Link className={cx(q.send?"button-secondary":"button-primary",css.rowBtn)} href={q.href(r)} onClick={()=>rememberStockRecord(q.href(r).replace(/[?&]do=.*$/,""),q.ref(r))}>{q.send?<FolderOpen aria-hidden="true"/>:<I aria-hidden="true"/>}{q.act[fr?1:0]}</Link></span>]}))}/></>;
 }
 
@@ -97,7 +99,9 @@ export function QueueHead({caption,n,lang}:{caption:string;n:number;lang:Lang}){
 /** The drawn "Issued to departments" card of every office home: what each department received since the first day of last month, by value
  * (GET office/reports/usage, m22:read); by units while no item issued has a recorded cost. */
 export function IssuedToDepartments({answer,label,lang}:{answer:Row;label:string;lang:Lang}){
- const fr=lang==="fr",{valued,rows}=issuedToDepartments(answer);
+ const fr=lang==="fr",{valued,rows:found}=issuedToDepartments(answer),unitName=useStockUnitNames(true,lang);
+ // The report gives the department by its code; staff read its name.
+ const rows=found.map(r=>({...r,label:r.label?unitName(String(r.label)):r.label}));
  if(!rows.length)return <Line>{fr?"Rien n’a encore été servi aux services.":"Nothing has been issued to departments yet."}</Line>;
  return valued?<Bars label={label} data={barsOf(rows,"valueMinor")} show={barMoney(rows,(n,c)=>stockMoney(n,c,lang))}/>
   :<><Line>{fr?"En unités : aucun coût n’est encore enregistré.":"In units: no cost is recorded yet."}</Line><Bars label={label} data={rows.map(r=>[String(r.label??"—"),Number(r.units??0)] as [string,number])}/></>;
@@ -147,7 +151,7 @@ export function RoleHomeFigures({role,lang}:{role:"manager"|"auditor"|"requester
  const statuses=["DRAFT","SUBMITTED","APPROVED","PICKED","ISSUED","PART_ISSUED","RECEIVED"];
  return <><Kpis label={fr?"Chiffres":"Figures"} items={items}/>
   <div className={css.grid}>{role==="requester"?<>
-   <Card id="req-by-status" title={fr?"Vos demandes par état":"Your requests by status"}>{mine?<StockRing label={fr?"Vos demandes par état":"Your requests by status"} data={statuses.map(x=>[x.replace("_"," ").toLowerCase(),mine.filter(r=>s(r.status)===x).length] as [string,number])}/>:wait("mine")}</Card>
+   <Card id="req-by-status" title={fr?"Vos demandes par état":"Your requests by status"}>{mine?<StockRing label={fr?"Vos demandes par état":"Your requests by status"} data={statuses.map(x=>[codeWord(x,lang),mine.filter(r=>s(r.status)===x).length] as [string,number])}/>:wait("mine")}</Card>
    <Card id="req-par" title={fr?"Armoire par rapport au niveau":"Cupboard against par"}>{par&&par.length?<Bars label={fr?"Armoire par rapport au niveau":"Cupboard against par"} data={par.slice(0,10).map(r=>[s(r.title)||s(r.sku),Math.round(Number(r.cupboardQuantity??0)/Math.max(1,Number(r.parQuantity??1))*100)] as [string,number])}/>:par?<Line>{fr?"Aucun niveau d’armoire.":"No cupboard par levels."}</Line>:wait("par")}</Card></>
    :<><Card id="mgr-value" title={fr?"Valeur du stock par catégorie":"Stock value by category"}>{byCat&&byCat.length?<StockRing label={fr?"Valeur du stock par catégorie":"Stock value by category"} data={byCat.slice(0,8).map(r=>[stockClassName(s(r.category),lang),Math.round(Number(r.valueMinor??0))] as [string,number])} show={x=>stockMoney(x,kpi?.stockValueCurrency?String(kpi.stockValueCurrency):null,lang)}/>:byCat?<Line>{fr?"Aucun article en stock n’a de coût enregistré.":"No item in stock has a recorded cost."}</Line>:wait("kpi")}</Card>
     <Card id="mgr-issued" title={fr?"Servi aux services":"Issued to departments"}>{ward?<IssuedToDepartments label={fr?"Servi aux services":"Issued to departments"} answer={ward} lang={lang}/>:wait("ward")}</Card></>}

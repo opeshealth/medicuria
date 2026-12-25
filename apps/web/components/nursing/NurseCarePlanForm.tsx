@@ -47,7 +47,7 @@ export const CARE_PLAN_TEXT={
   revise:"Revise",sendRevision:"Send revision for review",closePlan:"Close plan",cancel:"Cancel",open:"Open",
   chooseReason:"Choose a reason",reason:"Reason",draftWaits:"A draft waits for a second nurse: Approve and publish is for them, not for the author of the plan.",
   anotherNurse:"Another nurse must approve",saved:"Saved.",refused:"Not saved: ",loading:"Loading…",failed:"The care plans could not be loaded. This does not mean there are none.",
-  none:"No care plan yet.",retry:"Try again",eProblem:"Write the problem",saving:"Saving…",
+  none:"No care plan yet.",retry:"Try again",eProblem:"Write the problem",eContent:"Write a goal or what nurses do",saving:"Saving…",
   states:{DRAFT:"Draft",REVISED:"To review",ACTIVE:"Published",COMPLETED:"Completed",CANCELLED:"Cancelled"}},
  fr:{title:"Plan de soins",newPlan:"Nouveau plan de soins",problem:"Problème",goal:"Objectif",whatNursesDo:"Actions infirmières",reviewOn:"Revoir le",
   problemH:"Problème",goalH:"Objectif",actionsH:"Actions",reviewH:"Révision",stateH:"État",actionH:"Action",
@@ -55,7 +55,7 @@ export const CARE_PLAN_TEXT={
   revise:"Réviser",sendRevision:"Envoyer la révision pour relecture",closePlan:"Clore le plan",cancel:"Annuler",open:"Ouvrir",
   chooseReason:"Choisir un motif",reason:"Motif",draftWaits:"Un brouillon attend une seconde infirmière : « Approuver et publier » est pour elle, pas pour l’auteur du plan.",
   anotherNurse:"Une autre infirmière doit approuver",saved:"Enregistré.",refused:"Non enregistré : ",loading:"Chargement…",failed:"Les plans de soins n’ont pas pu être chargés. Cela ne veut pas dire qu’il n’y en a aucun.",
-  none:"Aucun plan de soins pour l’instant.",retry:"Réessayer",eProblem:"Écrivez le problème",saving:"Enregistrement…",
+  none:"Aucun plan de soins pour l’instant.",retry:"Réessayer",eProblem:"Écrivez le problème",eContent:"Écrivez un objectif ou les actions infirmières",saving:"Enregistrement…",
   states:{DRAFT:"Brouillon",REVISED:"À relire",ACTIVE:"Publié",COMPLETED:"Terminé",CANCELLED:"Annulé"}},
 } as const;
 
@@ -98,12 +98,12 @@ export function NurseCarePlanForm({patientId,encounterId,onChanged}:{patientId:s
   setFailed(false);setPlans(rows);
  },[enc]);
  useEffect(()=>{void loadPlans();},[loadPlans,tick]);
- const loadDoc=useCallback(async(id:string)=>{
+ const loadDoc=useCallback(async(id:string):Promise<PlanDoc|null>=>{
   setDoc(null);setDocFailed(false);
   const r=await nursingCall("GET","care-plans/"+id);
-  if(!r.ok){setDocFailed(true);return;}
+  if(!r.ok){setDocFailed(true);return null;}
   const d=r.data;
-  if(str(d.planId)!==id){setDocFailed(true);return;}
+  if(str(d.planId)!==id){setDocFailed(true);return null;}
   const parsed:PlanDoc={planId:id,secondPerson:d.secondPerson===true,status:str(d.status),version:typeof d.version==="number"?d.version:0,
    latestRevision:typeof d.latestRevision==="number"?d.latestRevision:1,
    approvedRevision:typeof d.approvedRevision==="number"?d.approvedRevision:null,
@@ -114,30 +114,35 @@ export function NurseCarePlanForm({patientId,encounterId,onChanged}:{patientId:s
   setF({problem:str(content.title),goal:(Array.isArray(content.goals)?content.goals.map(obj):[]).map(g=>str(g.description)).filter(Boolean).join("\n"),
    activities:(Array.isArray(content.activities)?content.activities.map(obj):[]).map(a=>str(a.description)).filter(Boolean).join("\n"),
    reviewOn:str(content.reviewDate)});
+  return parsed;
  },[]);
  const openPlan=(id:string)=>{setSelected(id);setShowForm(true);setMsg("");setReason("");void loadDoc(id);};
  const newPlan=()=>{setSelected("");setDoc(null);setDocFailed(false);setF({problem:"",goal:"",activities:"",reviewOn:""});setReason("");setMsg("");setBad("");setShowForm(true);};
  const latestOf=(p:Json):Json=>obj(p._content);
  const pendingRev=doc?[...doc.revisions].reverse().find(r=>r.status==="PROPOSED"):undefined;
  const stateWord=(s:string)=>(t.states as Record<string,string>)[s]??stateLabel(s,L);
- async function act(kind:string,route:string,body:Json,after?:()=>void|Promise<void>){
+ async function act(kind:string,route:string,body:Json,after?:(answer:Json)=>unknown){
   if(busy)return;setBusy(true);setMsg("");
   try{
    const r=await nursingCall("POST",route,{commandId:cmds.id(kind,body),...body});
    if(!r.ok){setMsg(t.refused+refusal(r.error,L,serverMessage));return;}
    cmds.done(kind,body);setMsg(t.saved);setTick(n=>n+1);onChanged?.();
-   if(after)await after();
+   if(after)await after(r.data);
   }finally{setBusy(false);}
  }
- const create=async()=>{
+ /** Writes a new plan. publishToo: the same press also publishes it, when this hospital does not ask for a second person; when it does, the plan stays
+  *  a draft and the form says who must approve it. Publishing is its own command, so a refusal leaves the draft with its button. */
+ const create=async(publishToo:boolean)=>{
   if(!f.problem.trim()){setBad("problem");setMsg(t.eProblem);document.getElementById("cp-problem")?.focus();return;}
-  const body={patientId:pid,content:carePlanContent(f)};
-  await act("cp-create","encounters/"+enc+"/care-plans",body,async()=>{
-   const list=await nursingCall("GET","encounters/"+enc+"/care-plans");
-   const rows=list.ok&&Array.isArray(list.data.carePlans)?(list.data.carePlans as Json[]):[];
-   const mine=[...rows].reverse().find(p=>typeof p.planId==="string");
-   if(mine){setSelected(str(mine.planId));await loadDoc(str(mine.planId));}
+  if(publishToo&&!lines(f.goal).length&&!lines(f.activities).length){setMsg(t.eContent);document.getElementById("cp-goal")?.focus();return;}
+  const body={patientId:pid,content:carePlanContent(f)};let made:PlanDoc|null=null;
+  await act("cp-create","encounters/"+enc+"/care-plans",body,async answer=>{
+   // The answer names the plan just written: never "the last in the list", which can be a colleague's.
+   const id=str(answer.planId).toLowerCase();
+   if(isId(id)){setSelected(id);made=await loadDoc(id);}
   });
+  const plan=made as PlanDoc|null;
+  if(publishToo&&plan?.status==="DRAFT"&&!plan.secondPerson)await act("cp-publish","care-plans/"+plan.planId+"/publish",{expectedVersion:plan.version},()=>loadDoc(plan.planId));
  };
  const saveDraft=()=>doc&&void act("cp-draft","care-plans/"+doc.planId+"/draft-revision",{expectedVersion:doc.version,content:carePlanContent(f)},()=>loadDoc(doc.planId));
  const publish=()=>doc&&void act("cp-publish","care-plans/"+doc.planId+"/publish",{expectedVersion:doc.version},()=>loadDoc(doc.planId));
@@ -179,7 +184,8 @@ export function NurseCarePlanForm({patientId,encounterId,onChanged}:{patientId:s
     <select className={s.in} id="cp-reason" value={reason} onChange={e=>setReason(e.target.value)}><option value="">{t.chooseReason}</option>{NURSING_REASONS.plan.map(r=><option key={r.code} value={r.code}>{L==="fr"?r.fr:r.en}</option>)}</select></div>
    {msg&&<p className={s.g} role="status" aria-live="polite">{msg}</p>}
    <div className={s.end}>
-    {!selected&&<button type="button" className={"button-primary "+s.btn} disabled={busy} aria-busy={busy||undefined} onClick={()=>void create()} data-nurse-care-plan-create=""><Save aria-hidden="true"/>{busy?t.saving:t.createDraft}</button>}
+    {!selected&&<><button type="button" className={"button-primary "+s.btn} disabled={busy} aria-busy={busy||undefined} onClick={()=>void create(true)} data-nurse-care-plan-create-publish=""><Send aria-hidden="true"/>{busy?t.saving:t.approvePublish}</button>
+     <button type="button" className={"button-secondary "+s.btn} disabled={busy} onClick={()=>void create(false)} data-nurse-care-plan-create=""><Save aria-hidden="true"/>{t.createDraft}</button></>}
     {doc?.status==="DRAFT"&&<>
      <button type="button" className={"button-secondary "+s.btn} disabled={busy||!f.problem.trim()} onClick={saveDraft}><Pencil aria-hidden="true"/>{t.saveDraft}</button>
      <button type="button" className={"button-primary "+s.btn} disabled={busy} onClick={publish} data-nurse-care-plan-publish=""><Send aria-hidden="true"/>{t.approvePublish}</button></>}

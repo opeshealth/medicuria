@@ -20,12 +20,12 @@ import {newKey,type Failure,type Result} from "../../../lib/hr/client";
 import {loadOrg,loadAllStaff,type Org,type StaffRow} from "../../../lib/hr/people/source";
 import {personaOf} from "../../../lib/hr/people/routes";
 import type {Role} from "../../../lib/hr/people/catalogue";
-import type {Lang} from "../../../lib/hr/people/model";
+import {jobChoices,type Lang} from "../../../lib/hr/people/model";
 import {M24} from "../ui";
 import {Btn} from "./blocks";
 import styles from "./people.module.css";
 
-export type FormField={k:string;label:string;type:"text"|"area"|"date"|"number"|"select"|"staff"|"dept"|"file";req?:boolean;opts?:[string,string][];hint?:string;
+export type FormField={k:string;label:string;type:"text"|"area"|"date"|"number"|"select"|"staff"|"dept"|"job"|"file";req?:boolean;opts?:[string,string][];hint?:string;
  /** shown but not editable (a value another path owns, such as the grade) */
  readOnly?:boolean;
  /** longest text of an area; empty: the 300 characters the service keeps for a note or a reason */
@@ -77,14 +77,14 @@ function failureText(lang:Lang,f:Failure){
  return translate(lang,errorKey(f.code))+(causes.length?` ${causes.join(". ")}.`:"");
 }
 
-function useChoices(need:{staff:boolean;dept:boolean}){
+function useChoices(need:{staff:boolean;org:boolean}){
  const [staff,setStaff]=useState<StaffRow[]>([]);const [org,setOrg]=useState<Org|null>(null);
  useEffect(()=>{
   const c=new AbortController();
   if(need.staff)void loadAllStaff({},c.signal).then(r=>{if(r.ok&&!c.signal.aborted)setStaff(r.data);});
-  if(need.dept)void loadOrg(c.signal).then(r=>{if(r.ok&&!c.signal.aborted)setOrg(r.data);});
+  if(need.org)void loadOrg(c.signal).then(r=>{if(r.ok&&!c.signal.aborted)setOrg(r.data);});
   return()=>c.abort();
- },[need.staff,need.dept]);
+ },[need.staff,need.org]);
  return {staff,org};
 }
 
@@ -95,9 +95,11 @@ function FormDialog({spec,onClose}:{spec:FormSpec;onClose:()=>void}){
  const key=useRef(newKey());
  const [values,setValues]=useState<Record<string,string>>(spec.initial??{});
  const [error,setError]=useState("");const [busy,setBusy]=useState(false);
- const need=useMemo(()=>({staff:spec.fields.some(f=>f.type==="staff"),dept:spec.fields.some(f=>f.type==="dept")}),[spec]);
+ const need=useMemo(()=>({staff:spec.fields.some(f=>f.type==="staff"),org:spec.fields.some(f=>f.type==="dept"||f.type==="job")}),[spec]);
  const {staff,org}=useChoices(need);
  useEffect(()=>{const d=ref.current;if(d&&!d.open)d.showModal();d?.querySelector<HTMLElement>("input,select,textarea")?.focus();},[]);
+ // A job is chosen from the hospital's own positions; a hospital that has set up none yet writes it.
+ const jobs=jobChoices(org?.positions??[],values.dept);
  const set=(k:string,v:string)=>setValues(x=>({...x,[k]:v}));
  const missing=spec.fields.find(f=>f.req&&!(values[f.k]??"").trim());
  const reason=spec.run?(missing?t("Fill in: ","À remplir : ")+missing.label:null):(spec.notConnected??t("Not connected: the HR service does not take this yet.","Non connecté : le service RH ne prend pas encore cela en charge."));
@@ -116,10 +118,11 @@ function FormDialog({spec,onClose}:{spec:FormSpec;onClose:()=>void}){
    {spec.intro&&<p className="fnote">{spec.intro}</p>}
    {spec.fields.map(f=><label key={f.k}><span>{f.label}{f.req?" *":""}</span>
     {f.type==="area"?<textarea rows={3} value={values[f.k]??""} onChange={e=>set(f.k,e.target.value)} required={f.req} maxLength={f.max??300}/>:
-     f.type==="select"||f.type==="staff"||f.type==="dept"?<select value={values[f.k]??""} onChange={e=>set(f.k,e.target.value)} required={f.req}>
+     f.type==="select"||f.type==="staff"||f.type==="dept"||f.type==="job"&&jobs.length>0?<select value={values[f.k]??""} onChange={e=>set(f.k,e.target.value)} required={f.req}>
       <option value="">—</option>
       {f.type==="select"&&f.opts?.map(o=><option key={o[0]} value={o[0]}>{o[1]}</option>)}
       {f.type==="staff"&&staff.map(s=><option key={s.id} value={s.id}>{s.givenName} {s.familyName} · {s.staffNumber}</option>)}
+      {f.type==="job"&&jobs.map(j=><option key={j} value={j}>{j}</option>)}
       {f.type==="dept"&&org?.departments.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}
      </select>:
      f.type==="file"?<input type="file" required={f.req} onChange={e=>set(f.k,e.target.files?.[0]?.name??"")}/>:

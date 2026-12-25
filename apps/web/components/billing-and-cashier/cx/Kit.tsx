@@ -168,19 +168,22 @@ export type ServerList={q:string;onQ:(q:string)=>void;chip:string;onChip:(k:stri
 export function Pager({page,pages,hasNext,busy,onPage}:{page:number;pages:string|number;hasNext:boolean;busy?:boolean;onPage:(n:number)=>void}){const w=useW();
  return <div className="cx-pages"><Btn label={w("Previous")} icon={<ChevronLeft aria-hidden="true"/>} disabled={page===0||!!busy} reason={w("This is the first page")} onClick={()=>onPage(page-1)}/><span>{w("Page")} {page+1} {w("of")} {pages}</span><Btn label={w("Next")} icon={<ChevronRight aria-hidden="true"/>} disabled={!hasNext||!!busy} reason={w("This is the last page")} onClick={()=>onPage(page+1)}/></div>;
 }
-export function List<T>({rows,total,cols,rowKey,search,chips,chipOf,chipIcons,panel,sel,onSel,empty,per=12,more,label,rowUrgent,server,loading,seek}:{
+export function List<T>({rows,total,cols,rowKey,search,chips,chipOf,chipIcons,panel,sel,onSel,empty,per=12,more,label,rowUrgent,server,loading,seek,startChip}:{
  rows:T[];total?:number;cols:Col<T>[];rowKey:(r:T)=>string;search:(r:T)=>string;chips?:{key:string;label:string}[];chipOf?:(r:T)=>string[];chipIcons?:Record<string,ReactNode>;
  panel?:(r:T)=>ReactNode;sel?:string|null;onSel?:(k:string|null)=>void;empty?:string;per?:number;
  /** The words typed are also searched on the service (useSeek): what it found for them is shown even when it is on a page not read yet. */
  seek?:{onQ:(q:string)=>void;q:string;hit:(r:T)=>boolean;busy:boolean;failed:boolean;more?:{has:boolean;load:()=>void;busy?:boolean}};
  /** The first read is still running: the list says so instead of saying it is empty. */
  loading?:boolean;
+ /** The filter the list opens with, when a link of another page asked for it ("Disputes: 1" opens the disputed invoices). */
+ startChip?:string;
  /** Rows that must be seen before anything routine (stored urgency, e.g. an emergency patient): a thin, even red edge, no side strip. */
  rowUrgent?:(r:T)=>boolean;
  /** Server paging: rows already read are shown 12 a page; "Next" on the last page reads the next server page, so every record stays reachable. */
  more?:{has:boolean;load:()=>void;busy?:boolean};label:string;server?:ServerList}){
  const w=useW();
  const [ownQ,setOwnQ]=useState("");const [ownChip,setOwnChip]=useState("All");const [ownSort,setOwnSort]=useState(0);const [page,setPage]=useState(0);
+ useEffect(()=>{if(startChip)setOwnChip(startChip);},[startChip]);
  const q=server?server.q:ownQ,chip=server?server.chip:ownChip,sort=server?server.sort:ownSort;
  const setQ=server?server.onQ:(v:string)=>{setOwnQ(v);seek?.onQ(v);},setChip=server?server.onChip:setOwnChip,setSort=server?server.onSort:setOwnSort;
  const searched=useMemo(()=>rows.filter(r=>server||!q||!!seek&&seek.q===q.trim()&&seek.hit(r)||search(r).toLowerCase().includes(q.toLowerCase())),[rows,q,search,server,seek]);

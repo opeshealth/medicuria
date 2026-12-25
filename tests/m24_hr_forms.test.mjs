@@ -5,7 +5,8 @@ import {readFileSync} from "node:fs";
 import {registerHooks} from "node:module";
 registerHooks({resolve(name,context,next){try{return next(name,context);}catch(e){if(!name.startsWith("."))throw e;try{return next(name+".ts",context);}catch{return next(name+".tsx",context);}}}});
 const {actionSpec,createSpec,mayCreate,noteSpec}=await import("../apps/web/components/hr/people/forms.ts");
-const {col}=await import("../apps/web/lib/hr/people/model.ts");
+const {col,jobChoices}=await import("../apps/web/lib/hr/people/model.ts");
+const {shiftHours}=await import("../apps/web/lib/hr/people/source.ts");
 const {adoptFacilityProfile}=await import("../apps/web/lib/facility-profile.ts"),{NEUTRAL_PROFILE}=await import("../apps/web/lib/facility-configuration/facility-settings.ts");
 const env=role=>({lang:"en",t:en=>en,role,openForm(){},say(){}});
 const KEY="123e4567-e89b-42d3-a456-426614174000",ME="223e4567-e89b-42d3-a456-426614174000",ID="323e4567-e89b-42d3-a456-426614174000";
@@ -64,4 +65,36 @@ test("clock times are hospital time and a night shift ends the next day",async()
  assert.equal((await add({in:"25:00"})).length,0,"an impossible time is said, not sent");
  const c=await sent(()=>actionSpec(col("attendance"),{k:"correct",l:["Correct","Corriger"],note:1},row({date:"2026-12-26"}),env("officer"),()=>{}).run({in:"19:00",out:"07:00",note:"badge"},KEY));
  assert.equal(c[0].body.clockOut,"2026-12-27T06:00:00.000Z");
+});
+
+test("a form asks for a job from the hospital's positions, and a new position is written",()=>{
+ const type=(k,f)=>createSpec(col(k),env("officer")).fields.find(x=>x.k===f)?.type;
+ for(const k of ["vacancies","applications","transfers","assignments","offers"])assert.equal(type(k,"job"),"job",k);
+ assert.equal(type("positions","job"),"text");
+ // no form keeps a required choice with nothing to choose: it could never be saved
+ for(const k of ["vacancies","leave","discipline","letters","exits"])for(const f of createSpec(col(k),env("officer")).fields)assert.ok(f.type!=="select"||f.opts.length,k+" "+f.k);
+});
+test("jobs are offered once each, those of the chosen department first",()=>{
+ const p=[{title:"Nurse",departmentId:"a"},{title:"Nurse",departmentId:"b"},{title:"Cashier",departmentId:"b"}];
+ assert.deepEqual(jobChoices(p),["Cashier","Nurse"]);assert.deepEqual(jobChoices(p,"a"),["Nurse"]);assert.deepEqual(jobChoices(p,"c"),["Cashier","Nurse"]);assert.deepEqual(jobChoices([]),[]);
+});
+test("Human Resources is not offered a form only the holder may send",()=>{
+ for(const k of ["licences","qualifications","account-links"]){assert.equal(mayCreate(col(k),false,true),false,k);assert.equal(mayCreate(col(k),true,false),true,k);}
+});
+test("a form asks nothing the service would throw away, and a form that cannot be saved is not offered",async()=>{
+ const keys=(k,r="officer")=>createSpec(col(k),env(r)).fields.map(f=>f.k);
+ assert.deepEqual(keys("contracts"),["staff","from","to","base"]);assert.deepEqual(keys("units"),["name"]);assert.ok(!keys("exits").includes("property"));
+ for(const k of ["accounts","profile","settlements","access","stock"])assert.equal(mayCreate(col(k),true,true),false,k);
+ assert.equal(mayCreate(col("exits"),false,true),true);assert.equal(mayCreate(col("exits"),true,true),false);
+ const own=await sent(()=>createSpec(col("advances"),env("self")).run({amount:"10000",months:"3",reason:"School"},KEY));
+ assert.equal(own[0].url.split("/proxy/")[1],"me/advances");assert.equal(own[0].body.monthlyAmount,"3334");
+});
+test("a shift template shows its hours, also over midnight",()=>{
+ assert.equal(shiftHours("07:00",720),"07:00 – 19:00");assert.equal(shiftHours("19:00:00",720),"19:00 – 07:00");assert.equal(shiftHours("",0),"");
+});
+test("an HR record prints its whole title",()=>{
+ assert.doesNotMatch(readFileSync(new URL("../apps/web/components/hr/people/RecordPage.tsx",import.meta.url),"utf8"),/pick\(d\.title,lang\)\[0\]/);
+});
+test("an HR form stands in the middle of the page",()=>{
+ assert.match(readFileSync(new URL("../apps/web/components/hr/people/people.module.css",import.meta.url),"utf8"),/\.dialog\.dialog\{margin:auto\}/);
 });

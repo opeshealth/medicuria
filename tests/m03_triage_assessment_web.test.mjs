@@ -79,6 +79,19 @@ test("a measurement time before arrival is refused, but the arrival minute count
  assert.equal(buildObservations({heartRate:"80",takenAt:"2026-12-05T09:00:00Z"},now,undefined,arrived).observations[0].takenAt,"2026-12-05T09:00:30.000Z");
 });
 
+/** The service keeps the arrival to the microsecond and refuses a reading taken before it, by however little: it then answers "Not recorded". */
+test("a reading signed within the second of the arrival is never dated before it",()=>{
+ const arrived="2026-12-25T11:10:15.123456Z",micros=iso=>Date.parse(iso)*1000+Number((/\.\d{3}(\d{3})/.exec(iso)??[])[1]??0);
+ const cases=[["the clock of the service is read in whole seconds, so it can stand just before the arrival","2026-12-25T11:10:15.000Z",""],
+  ["the very millisecond of the arrival","2026-12-25T11:10:15.123Z",""],["a paper sheet that carries the time of the arrival","2026-12-25T11:20:00.000Z",arrived]];
+ for(const [why,now,takenAt] of cases){
+  const r=buildObservations({heartRate:"88",takenAt},new Date(now),undefined,arrived);
+  assert.deepEqual(r.errors,{},why);
+  assert.ok(micros(r.observations[0].takenAt)>=micros(arrived),why+": "+r.observations[0].takenAt);
+  assert.ok(parseTriageCommand({screen:"M03-S03",commandId:"11111111-1111-4111-8111-111111111111",expectedRevision:6,action:"OBSERVATION_RECORD",observation:r.observations[0]}),why);
+ }
+ assert.equal(buildObservations({heartRate:"88"},new Date("2026-12-25T11:10:16.000Z"),undefined,arrived).observations[0].takenAt,"2026-12-25T11:10:16.000Z","a later time stays as it was read");
+});
 test("arrival reason and second-clinician priority pass the strict command parser",()=>{
  const base={commandId:"00000000-0000-4000-8000-000000000001",expectedRevision:1};
  assert.ok(parseTriageCommand({...base,screen:"M03-S02",action:"ARRIVAL_REASON",text:"Chest pain"}));

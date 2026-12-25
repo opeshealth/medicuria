@@ -1,0 +1,49 @@
+// The ward forms ask once for what the hospital already keeps: a patient, a doctor, a test and a stock item are chosen from a list, never typed exactly.
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8").replace(/\r\n/g,"\n");
+const dialogs=read("apps/web/components/wards-maternity/WardDialogs.tsx"),screens=read("apps/web/components/wards-maternity/WardScreens.tsx"),status=read("apps/web/lib/app-shell/module-status.mjs");
+const spec=k=>{const a=dialogs.indexOf("\n "+k+":{title:");assert.ok(a>0,k);return dialogs.slice(a,dialogs.indexOf("\n  }},",a));};
+
+test("an admission asks for the patient once and for nothing the registration holds",()=>{
+ const s=spec("admission");
+ assert.match(s,/patient:true/);assert.match(s,/name:"doctor"[^}]*type:"select"[^}]*options:DOCTORS/);
+ for(const again of ["record","sex","age"])assert.doesNotMatch(s,new RegExp('name:"'+again+'"'),again);
+ // The request still goes for approval by another person and still names the ward and the doctor.
+ assert.match(s,/encounter\.request_admission/);assert.match(s,/wardId:v\.ward/);assert.match(s,/responsibleDoctorId:v\.doctor/);
+});
+
+test("a stock item and a laboratory test are chosen from the hospital's lists",()=>{
+ assert.match(spec("stock"),/name:"item"[^}]*type:"select"[^}]*options:ITEMS/);assert.match(spec("stock"),/stockItemId:item/);
+ assert.match(spec("order"),/patient:true/);assert.match(spec("order"),/name:"what"[^}]*options:TESTS/);
+ assert.doesNotMatch(dialogs,/type the exact|exactly as in/);
+});
+
+test("the ward's order page has no button that can never save, and offers an order only to who may order",()=>{
+ assert.doesNotMatch(dialogs,/\n (?:send|attach):\{/);assert.doesNotMatch(screens,/k="(?:send|attach)"/);
+ assert.match(screens,/mayOrder&&<WardFormButton k="order"/);assert.match(status,/"read\.labOrder":\["clinical",\["lab:order"\]\]/);
+ // Every form that is left saves through a service.
+ const forms=dialogs.slice(dialogs.indexOf("WARD_DIALOGS={"),dialogs.indexOf("satisfies Record"));
+ assert.equal((forms.match(/\n [a-z]+:\{title:/g)??[]).length,(forms.match(/\n  save:async/g)??[]).length);
+});
+
+test("ward settings: a job that may not change them is offered no form, and a reason is chosen in words",()=>{
+ const page=read("apps/web/components/wards-maternity/InpatientRecord.tsx"),java=read("services/clinical-core/src/main/java/org/medicuria/wardlist/WardListSettings.java");
+ assert.match(java,/CHANGE="clinical:workflow_rules"/);assert.match(page,/CHANGE_RIGHT="clinical:workflow_rules"/);
+ assert.match(page,/mayChange&&<div className="cx-row"><WardFormButton k="rule"/);assert.match(page,/cur&&mayChange&&<p/);assert.match(page,/!mayChange\?"":x\.state==="PROPOSED"/);
+ assert.doesNotMatch(page+dialogs,/LOCAL_POLICY\)|capital letters/);
+ for(const code of [...page.match(/CHANGE_REASONS=[^\n]+/)[0].matchAll(/\["([A-Z_]+)",tr/g)].map(m=>m[1]))assert.match(code,/^[A-Z][A-Z0-9_]{2,63}$/);
+});
+
+test("the kind of a task is written in words and kept as the code the service accepts",()=>{
+ const body=dialogs.match(/export const ruleCode=\(words:string\)=>([^\n]+);/)[1],back=dialogs.match(/export const ruleWords=\(code:string\)=>([^\n]+);/)[1];
+ const code=new Function("words","return "+body),words=new Function("code","return "+back);
+ assert.equal(code("Fluid balance"),"FLUID_BALANCE");assert.equal(code(" Pansement – plaie opérée "),"PANSEMENT_PLAIE_OPEREE");assert.equal(words("FLUID_BALANCE"),"Fluid balance");
+});
+
+test("the bed board shows care plans, checks and a printable handover sheet, not empty cards",()=>{
+ const board=read("apps/web/components/beds/BedBoard.tsx");
+ assert.doesNotMatch(board,/NotYet|printLater|not available yet|Unbilled WIP|" OOS"/);
+ assert.match(board,/<WardCarePlans /);assert.match(board,/<ChecksLeft /);assert.match(board,/<PrintListButton l=\{lang\} title=\{\["Handover sheet"/);
+});

@@ -76,7 +76,7 @@ export function useLiveRows(reg:string):RegisterRows|null{
 
 /** One record of a live register: its drawn field values, schedule, history lines and the commands its buttons send. */
 export function useLiveRecord(reg:string,id:string){
- const {lang,l}=usePay();
+ const {lang,l,who:nameOf}=usePay();
  const word=useStateWords();
  const on=isLiveReg(reg)&&id!=="layout";
  const d=useApi<Row>(on?`${PATH[reg as LiveReg]}/${id}`:null);
@@ -87,7 +87,7 @@ export function useLiveRecord(reg:string,id:string){
  const st=r?word(r.paidOn?"PAID":r.status).label:"—";
  const values:Record<string,string>={};
  if(r){
-  const base={"Employee":`${who(r)} · ${r.staffNumber??""}`,"Staff member":`${who(r)} · ${r.staffNumber??""}`,"State":st,"Asked by":s(r.requestedBy)||"—","Decided by":s(r.decidedBy??r.checkedBy)||"—"};
+  const base={"Employee":`${who(r)} · ${r.staffNumber??""}`,"Staff member":`${who(r)} · ${r.staffNumber??""}`,"State":st,"Asked by":nameOf(s(r.requestedBy))??"—","Decided by":nameOf(s(r.decidedBy??r.checkedBy))??"—"};
   Object.assign(values,base);
   if(reg==="advances")Object.assign(values,{"Kind":KIND[s(r.kind)]?l(KIND[s(r.kind)][0],KIND[s(r.kind)][1]):s(r.kind),"Total":money(r.totalAmount),"Each month":money(r.monthlyAmount),
    "Left":money(r.leftAmount),"Reference":s(r.reference)||"—"});

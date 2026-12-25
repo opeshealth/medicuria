@@ -2105,6 +2105,10 @@ class HrPgIntegrationTest {
    assertEquals(1L,ver(body(ok(records.create(maker,k(),new StaffRecordService.RecordRequest(e.getKey(),s,e.getValue()))))),e.getKey());
   Map<String,Object> log=body(ok(records.create(maker,k(),new StaffRecordService.RecordRequest("sync-log",null,Map.of("what","Gate punch","source","GATE")))));
   assertEquals("invalid_field",code(()->records.create(maker,k(),new StaffRecordService.RecordRequest("retirement",null,Map.of("date","2027-06-30","kind","AGE")))));
+  // the form of an exit interview sends the main reason and the notes when it is recorded: they are kept, and may be left out
+  Map<String,Object> talk=body(ok(records.create(maker,k(),new StaffRecordService.RecordRequest("exit-interviews",s,Map.of("date","2026-12-31")))));
+  Map<String,Object> told=body(ok(records.step(manager,k(),id(talk),new StaffRecordService.StepRequest(1,"done",null,Map.of("reason","PAY","notes","Better offer")))));
+  assertEquals("DONE",told.get("status"));assertEquals("PAY",((Map<?,?>)told.get("fields")).get("reason"));
   Map<String,Object> red=body(ok(records.create(maker,k(),new StaffRecordService.RecordRequest("redundancy",s,Map.of("kind","REDUND","why","x")))));
   assertEquals("decider_must_be_independent",code(()->records.step(a(officerId,Perm.STAFF_APPROVE),k(),id(red),new StaffRecordService.StepRequest(1,"consult",null,null))));
   ok(records.step(manager,k(),id(red),new StaffRecordService.StepRequest(1,"consult",null,null)));

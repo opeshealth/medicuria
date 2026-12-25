@@ -101,3 +101,19 @@ test("taking a payment: the button opens that patient's form, filled in, and the
  assert.match(desk,/label:w\("Way to pay"\),type:"select",options:tenderOpts,def:usual/);assert.match(desk,/label:w\("Cash received"\),type:"money" as const,def:dueText/);
  assert.match(desk,/receipt\.print\("payments\/"\+paymentId\+"\/receipt\/print"/);assert.match(kit,/open===a\.id&&a\.kind!=="p"\?null:a\.id/);
 });
+// 25 Dec 2026: the money forms open ready to confirm; nothing is asked that the system knows.
+test("a bill or a shift of an earlier day shows its day, and an invoice number says what it is",()=>{
+ const desk=read("CashierDesk.tsx");
+ assert.match(desk,/f\.when\(myShift\.openedAt\)/);assert.match(desk,/f\.when\(r\.createdAt/);assert.match(read("MyShift.tsx"),/f\.when\(current\.openedAt\)/);
+ assert.match(desk,/w\("Invoice"\)\+" "\+str\(r\.invoiceNumber\)/);
+});
+test("cashier desk: while it is read, no shift is called closed and nothing is called empty",()=>{
+ const desk=read("CashierDesk.tsx");
+ assert.match(desk,/shiftRead\?w\("Closed"\):"—"/);assert.match(desk,/info:!shift&&shiftRead\?/);assert.match(desk,/debt\.data\?w\("Nothing to show\."\):w\("Loading…"\)/);
+});
+test("direct payment and pay back: the way, the exact cash and the slip are filled in",()=>{
+ const desk=read("CashierDesk.tsx"),rr=read("ReceiptsRefunds.tsx"),dep=read("Deposits.tsx"),words=read("words.ts");
+ assert.match(desk,/def:usualWay\}/);assert.equal((desk.match(/toMinor\(\(v\.got\?\?""\)\.trim\(\)\|\|v\.amt,dec\)/g)||[]).length,2,"no cash typed = the exact amount");
+ assert.match(rr,/def:paidCash&&p\.receiptNumber!=null\?receiptNo\(p\.receiptNumber\):undefined/);assert.match(dep,/type:"text",def:slip\}/);
+ assert.match(words,/"Money is given back the way it was paid\."/);
+});

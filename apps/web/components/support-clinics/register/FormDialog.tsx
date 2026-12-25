@@ -23,9 +23,9 @@ export type FormSpec={
  run:(values:Values)=>Promise<string|null>;
 };
 /** The hospital's own patient search; the chosen patient travels in the form like any other field. */
-function PatientField({name,lang}:{name:string;lang:Lang}){
+function PatientField({name,lang,label}:{name:string;lang:Lang;label:string}){
  const id=useId(),[patient,setPatient]=useState("");
- return <><PatientCombobox id={id} value={patient} onChange={setPatient} lang={lang}/><input type="hidden" name={name} value={patient}/></>;
+ return <><PatientCombobox id={id} value={patient} onChange={setPatient} lang={lang} label={label}/><input type="hidden" name={name} value={patient}/></>;
 }
 const initOf=(f:FieldDef,form:FormSpec)=>form.initial?.[f.k]??(typeof f.init==="function"?f.init():f.init)??"";
 const pickOpt=(o:readonly [string,string],lang:Lang)=>lang==="fr"?o[1]:o[0];
@@ -94,7 +94,7 @@ export function FormDialog({form,lang,onClose}:{form:FormSpec;lang:Lang;onClose:
      if(f.type==="check")return <label key={f.k} className="chk"><input type="checkbox" name={name}/> {label}</label>;
      if(f.type==="ticks")return <fieldset key={f.k} className={css.ticks}><legend>{label}{f.req?" *":""}</legend>
       {f.opts.map((o,i)=>{const val=f.vals?.[i]??o[0];return <label key={val} className="chk"><input type="checkbox" name={name} value={val} defaultChecked={init.split(",").includes(val)}/> {pickOpt(o,lang)}</label>;})}</fieldset>;
-     if(f.type==="patient")return <PatientField key={f.k} name={name} lang={lang}/>;
+     if(f.type==="patient")return <PatientField key={f.k} name={name} lang={lang} label={label+(f.req?" *":"")}/>;
      return <label key={f.k}><span>{label}{f.req?" *":""}</span>
       {f.type==="select"?<select name={name} defaultValue={init}><option value="">-</option>{f.opts.map((o,i)=><option key={f.vals?.[i]??o[0]} value={f.vals?.[i]??o[0]}>{pickOpt(o,lang)}</option>)}</select>
        :f.type==="area"?<textarea name={name} rows={3} defaultValue={init}/>

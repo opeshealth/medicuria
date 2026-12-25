@@ -84,7 +84,7 @@ public final class ProcurementOfficeService {
  public List<Map<String, Object>> requisitions(OperationWorkflow.Actor a, ListPage page) {
   a.require("m21:read");
   return q(a, page.sql("title,purchaseRef,supplierRef,costCentre", "SELECT i.id::text AS \"itemId\",i.status,i.fields->>'title' AS title,i.fields->>'currency' AS currency,"
-    + "i.fields->>'costCentre' AS \"costCentre\",i.fields->>'urgencyCode' AS urgency,"
+    + "i.fields->>'costCentre' AS \"costCentre\",i.fields->>'urgencyCode' AS urgency,i.fields->>'description' AS reason,"
     + "COALESCE((SELECT count(*) FROM medicuria_operations.procurement_lines l WHERE l.cell_id=i.cell_id AND l.facility_id=i.facility_id AND l.item_id=i.id),0) AS lines,"
     + "COALESCE((SELECT sum(l.quantity*l.unit_price_minor) FROM medicuria_operations.procurement_lines l WHERE l.cell_id=i.cell_id AND l.facility_id=i.facility_id AND l.item_id=i.id),0) AS \"estimateMinor\","
     + "o.purchase_ref AS \"purchaseRef\",o.supplier_ref AS \"supplierRef\",o.state AS \"orderState\",o.amount_minor AS \"orderAmountMinor\","
@@ -291,12 +291,12 @@ public final class ProcurementOfficeService {
  public List<Map<String, Object>> quotationsOverview(OperationWorkflow.Actor a, int limit) {
   a.require("m21:read"); bounded(limit);
   return q(a, "SELECT i.id::text AS \"itemId\",i.fields->>'title' AS title,i.status,"
-    + "count(q.quote_id) AS quotations,min(q.amount_minor) AS \"lowestMinor\",min(q.currency) AS currency,"
+    + "count(q.quote_id) AS quotations,(SELECT count(*) FROM medicuria_operations.procurement_lines l WHERE l.cell_id=i.cell_id AND l.facility_id=i.facility_id AND l.item_id=i.id) AS lines,min(q.amount_minor) AS \"lowestMinor\",min(q.currency) AS currency,"
     + "bool_and(q.valid_until<medicuria_operations.hospital_today()) AS \"allExpired\",max(q.valid_until)::text AS \"lastValidUntil\""
     + " FROM medicuria_operations.items i JOIN medicuria_operations.procurement_quotations q"
     + "  ON q.cell_id=i.cell_id AND q.facility_id=i.facility_id AND q.item_id=i.id"
     + " WHERE i.cell_id=? AND i.facility_id=? AND i.module_id='M21' AND i.record_type='REQUISITION'"
-    + " GROUP BY i.id,i.fields->>'title',i.status ORDER BY min(q.amount_minor),i.id LIMIT ?", a.cell(), a.facility(), limit);
+    + " GROUP BY i.id,i.cell_id,i.facility_id,i.fields->>'title',i.status ORDER BY min(q.amount_minor),i.id LIMIT ?", a.cell(), a.facility(), limit);
  }
  /** All framework contracts of the facility, joined to the supplier name. */
  public List<Map<String, Object>> contracts(OperationWorkflow.Actor a, int limit) {

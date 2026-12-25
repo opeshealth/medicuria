@@ -12,6 +12,8 @@ import {AlertTriangle,Check,Dna,FileText,FlaskConical,Microscope,Monitor,Printer
 import {bff} from "../../../lib/clinical-bff";
 import {labPrintPath} from "../../../lib/lab/events";
 import {plainCode} from "../../../lib/dashboards/plain-code";
+import {testNameMap} from "../../../lib/consultation/lab-test-names.mjs";
+import {nameAlone,namedTests} from "../../../lib/lab/row-words";
 import type {Row} from "../../../lib/dashboards/diagnostics.mjs";
 import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-intent";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
@@ -31,7 +33,13 @@ const text=(v:unknown)=>v===null||v===undefined?"":String(v);
 const initials=(name:string)=>name.split(/\s+/).filter(Boolean).slice(0,2).map(x=>x[0]).join("").toUpperCase()||"—";
 /** Today at the hospital; on the UTC day only while the hospital time zone has not been read (the rule of the Equipment page). */
 export const onHospitalDay=(v:unknown)=>{const day=v?facilityDayOf(text(v)):null;return day?day===facilityToday():isToday(v);};
-export const testWords=(r:Row,lang:Lang)=>(Array.isArray(r.testCodes)?r.testCodes:[]).map(x=>plainCode(x,lang)).join(", ")||"—";
+/** The names of the hospital's active test list, so the dashboard says "Full blood count" as the other laboratory pages do, not "Fbc". */
+export function useHomeTestNames(){
+ const [names,setNames]=useState<Record<string,string>>({});
+ useEffect(()=>{let live=true;void bff<{versions:Row[]}>("lab","GET","config/TEST").then(r=>{if(live&&r.ok)setNames(testNameMap(r.data?.versions));});return()=>{live=false;};},[]);
+ return names;
+}
+export const testWords=(r:Row,lang:Lang,names:Record<string,string>)=>namedTests(r,names,lang)||"—";
 /** An order is released once its row carries the time its report was released. */
 export const isReleased=(r:Row)=>typeof r.releasedAt==="string"&&r.releasedAt!=="";
 
@@ -51,7 +59,7 @@ export function HomeScan({lang,samples,onClose}:{lang:Lang;samples:string;onClos
  * The orders waiting for a result, or for a second person, one button each. A correction of a released report leaves its order validated, so it is
  * not in the queue: the pending values (GET results/pending) add it here, and give the values the second person will check.
  */
-export function WaitingOrders({kind,orders,readable,loading,lang,next,onClose}:{kind:"enter"|"validate";orders:Row[];readable:boolean;loading:boolean;lang:Lang;next:(r:Row)=>ReactNode;onClose:()=>void}){
+export function WaitingOrders({tests,kind,orders,readable,loading,lang,next,onClose}:{tests:Record<string,string>;kind:"enter"|"validate";orders:Row[];readable:boolean;loading:boolean;lang:Lang;next:(r:Row)=>ReactNode;onClose:()=>void}){
  const w=(en:string,fr:string)=>lang==="fr"?fr:en;
  const [pending,setPending]=useState<Row[]|null>(null),[failed,setFailed]=useState(false);
  useEffect(()=>{
@@ -77,7 +85,7 @@ export function WaitingOrders({kind,orders,readable,loading,lang,next,onClose}:{
  return <HomePanel lang={lang} onClose={onClose} title={kind==="enter"?w("Enter results","Saisir les résultats"):w("Validate results","Valider les résultats")}>
   {list.map(r=>{const values=valuesOf(r);return <div key={text(r.specimenId)||text(r.orderId)} className={f.m+" "+f.f} style={{gap:10}}><div style={{flex:1,minWidth:0}}>
     <b>{text(r.patientId)?names(text(r.patientId)):text(r.accessionNo)||"—"}</b>
-    <small>{testWords(r,lang)}{values.length>0&&<>: {values.map((x,i)=><span key={text(x.resultId)||i} className={text(x.interpretation).startsWith("CRITICAL")?pages.red:undefined}>{i>0?", ":""}{plainCode(x.analyteCode,lang)} {value(x)}</span>)}</>}{r.correction===true?" · "+w("Correction","Correction"):""}</small></div>
+    <small>{testWords(r,lang,tests)}{values.length>0&&<>: {values.map((x,i)=><span key={text(x.resultId)||i} className={text(x.interpretation).startsWith("CRITICAL")?pages.red:undefined}>{i>0?", ":""}{plainCode(x.analyteCode,lang)} {value(x)}</span>)}</>}{r.correction===true?" · "+w("Correction","Correction"):""}</small></div>
    {next(r)}</div>;})}
   {/* A list that could not be read is said so; it is never shown as "nothing waits". */}
   {problem&&<p className={pages.err} role="alert">{w("Part of the list could not be read. Close the panel and refresh the page.","Une partie de la liste n’a pas pu être lue. Fermez le panneau et actualisez la page.")}</p>}
@@ -90,7 +98,7 @@ const STAGE:Record<string,[string,string,string]>={REQUESTED:["Requested","Deman
  RECEIVED:["Received","Reçu","ok"],PROCESSED:["Entered","Saisi","warn"],VERIFIED:["Validated","Validé","ok"],CANCELLED:["Cancelled","Annulé","muted"]};
 
 /** The drawn Patient panel: who it is, the allergy line, today's requests, the earlier ones, and the next step of the most recent open request. */
-export function LabPatientPanel({patient,name,lang,next,onClose}:{patient:string;name:string;lang:Lang;next:(r:Row)=>ReactNode;onClose:()=>void}){
+export function LabPatientPanel({tests,patient,name,lang,next,onClose}:{tests:Record<string,string>;patient:string;name:string;lang:Lang;next:(r:Row)=>ReactNode;onClose:()=>void}){
  const w=(en:string,fr:string)=>lang==="fr"?fr:en;
  const [orders,setOrders]=useState<Row[]|null>(null),[failed,setFailed]=useState(false);
  const allergy=usePatientAllergyStatus(patient,lang);
@@ -102,7 +110,7 @@ export function LabPatientPanel({patient,name,lang,next,onClose}:{patient:string
  const openOne=all.find(r=>r.status!=="CANCELLED"&&!isReleased(r));
  const line=(r:Row)=>{
   const id=text(r.orderId),x:[string,string,string]=isReleased(r)?["Released","Libéré","ok"]:STAGE[text(r.status)]??[plainCode(r.status,"en"),plainCode(r.status,"fr"),"muted"],to="/workforce/laboratory/results?order="+id;
-  return <div key={id} className={f.m+" "+f.f} style={{gap:10,flexWrap:"wrap"}}><div style={{flex:1,minWidth:0}}><b>{testWords(r,lang)}</b><small>{showTime(text(r.requestedAt))}</small></div>
+  return <div key={id} className={f.m+" "+f.f} style={{gap:10,flexWrap:"wrap"}}><div style={{flex:1,minWidth:0}}><b>{testWords(r,lang,tests)}</b><small>{showTime(text(r.requestedAt))}</small></div>
    <span className={pages.pill+" "+(pages[x[2]]??"")}>{w(x[0],x[1])}</span>
    {/* Open shows the order on its step; on a released order that is the report, with Correct. */}
    {r.status!=="CANCELLED"&&<Link className={pages.chip} href={to} onClick={e=>workspaceNavigationIntent(e,to)}><FileText aria-hidden="true"/>{isReleased(r)?w("View report","Voir le compte rendu"):w("Open","Ouvrir")}</Link>}
@@ -111,7 +119,7 @@ export function LabPatientPanel({patient,name,lang,next,onClose}:{patient:string
  const [tone,icon,words]=allergy.status==="present"?[f.wr,<AlertTriangle key="i" aria-hidden="true"/>,w("Allergy","Allergie")+": "+allergy.summary]
   :allergy.status==="none"?[f.wk,<Check key="i" aria-hidden="true"/>,w("No known allergy","Aucune allergie connue")]:[f.wy,<AlertTriangle key="i" aria-hidden="true"/>,allergyGapWords(allergy.why,lang)];
  return <HomePanel lang={lang} onClose={onClose} title={w("Patient","Patient")}>
-  <div className={f.m+" "+f.f} style={{gap:10}}><span className={f.av} aria-hidden="true">{initials(name)}</span><div style={{flex:1}}><b>{name}</b><small>{recordNumber(patient)} · {w("Laboratory","Laboratoire")}</small></div></div>
+  <div className={f.m+" "+f.f} style={{gap:10}}><span className={f.av} aria-hidden="true">{initials(name)}</span><div style={{flex:1}}><b>{nameAlone(name)}</b><small>{recordNumber(patient)} · {w("Laboratory","Laboratoire")}</small></div></div>
   <div className={pages.w+" "+tone}>{icon}<span>{words}</span></div>
   {failed?<p className={pages.err} role="alert">{w("The patient’s tests could not be read.","La liste des examens n’a pas pu être lue.")}</p>
    :orders===null?<p role="status">{w("Loading…","Chargement…")}</p>

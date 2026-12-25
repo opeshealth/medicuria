@@ -15,9 +15,9 @@ import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {createPortal} from "react-dom";
 import Link from "next/link";
 import {ClipboardCheck,Download,FileDown,PackagePlus,Printer,Send,Trash2} from "lucide-react";
-import {useLab,useTestNames,rows,s,when,type Row} from "../lab-kit";
+import {useLab,useTestNames,rows,s,when,type Row,whenDay} from "../lab-kit";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
-import {useStaffNames} from "../../notes/use-staff-names";
+import {staffName as registeredName,useStaffNames} from "../../notes/use-staff-names";
 import {plainCode} from "../lab-text";
 import {facilityToday,showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import {OperationsError,call} from "../../../lib/facility-configuration/api";
@@ -203,7 +203,7 @@ export function Reagents({t}:{t:LabPageText}){
   </div>}
   {form==="discard"&&picked&&<div className={css.formBox} aria-label={t.rgDiscardTitle}>
    <h3 className={css.secTitle}>{t.rgDiscardTitle}</h3>
-   <p className={css.hint}><b>{picked.title} · {t.rgLot} {picked.lot} · {t.rgExpiry} {picked.expiryDate||"—"}</b></p>
+   <p className={css.hint}><b>{picked.title} · {t.rgLot} {picked.lot} · {t.rgExpiry} {whenDay(picked.expiryDate)}</b></p>
    <div className={css.formGrid}>
     {input("rg-why",t.rgReason,reason,e=>setReason(e.target.value))}
     {input("rg-wit",t.rgWitness,witness,e=>setWitness(e.target.value))}
@@ -297,7 +297,8 @@ export function Reports({t}:{t:LabPageText}){
  const patientIds=[...rows(data?.rejected),...rows(data?.critical),...rows(data?.pending)].map(r=>s(r.patientId));
  const patient=usePatientNames(patientIds);
  const staff=useStaffNames();
- const staffName=(id:unknown)=>staff.people.find(p=>p.practitionerId.toLowerCase()===s(id).toLowerCase())?.displayName??"—";
+ // A person who is no longer (or not) in the staff register is named by a reference, never by a dash: the reader sees who did it.
+ const staffName=(id:unknown)=>s(id)?registeredName(staff,s(id),lang):"—";
  const statTarget=Number(data?.statTurnaroundMinutes);
  const oneCurrency=Array.isArray(money)&&new Set(money.map(r=>s(r.currency))).size===1;
  const build=():ReportTable=>{
@@ -335,7 +336,7 @@ export function Reports({t}:{t:LabPageText}){
     rows:list.map(r=>[s(r.analyzerCode),num(r.runs),num(r.passed),num(r.warnings),num(r.failed),s(r.actionTaken)||"—"]),note:list.length?"":t.repNoQc};}
    case 8:return {note:t.repReagentNote,head:[t.repReagent,t.rgLot,t.repOpening,t.repReceivedStock,t.repUsed,t.repDiscarded,t.repLeft,t.rgExpiry,t.repDaysLeft],
     // Days left means days of stock. The stores give no use per day, so it stays a dash: days to expiry would read as a wrong forecast.
-    rows:(stock.lots??[]).map(l=>[l.title,l.lot||"—","—","—","—","—",num(l.onHand),l.expiryDate||"—","—"])};
+    rows:(stock.lots??[]).map(l=>[l.title,l.lot||"—","—","—","—","—",num(l.onHand),whenDay(l.expiryDate),"—"])};
    default:return Array.isArray(money)
     ?{note:money.length?"":t.repMoneyNone,head:[t.cols.test,t.repTestsBilledMoney,t.repAmount,t.repPaid,t.repFreeProgrammes],
       rows:money.map(r=>[s(r.description)||s(r.chargeCode),num(r.testsBilled),amount(r.billedMinor,r),amount(r.paidMinor,r),num(r.freeTests)]),

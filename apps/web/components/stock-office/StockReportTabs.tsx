@@ -9,7 +9,7 @@ import {useEffect,useState,type ReactNode} from "react";
 import {OFFICE_STATUS} from "../../lib/stock-requests/labels";
 import {Bars,Card,Chips,Cols,Kpis,Line,drawnCss as css,type Kpi,type Lang} from "../drawn-work/DrawnWork";
 import {ask,askOnce,HOME_WAIT,unreadWords,type Unread} from "./stock-lists";
-import {StockRing,stockClassName,stockMoney} from "./StockOfficeShared";
+import {StockRing,stockClassName,stockMoney,useStockUnitNames} from "./StockOfficeShared";
 import {barsOf,barMoney,sumLines,type ReportRow} from "./stock-report";
 
 type Answer=Record<string,unknown>;
@@ -23,7 +23,7 @@ const rowsOf=(v:unknown):ReportRow[]=>Array.isArray(v)?v as ReportRow[]:[];
 /** Stock reports in tabs. */
 export function StockReportTabs({lang}:{lang:Lang}){
  const fr=lang==="fr",t=(en:string,f:string)=>fr?f:en;
- const [tab,setTab]=useState<Tab>("stock");
+ const [tab,setTab]=useState<Tab>("stock");const unitName=useStockUnitNames(true,lang);
  const [got,setGot]=useState<{tab:Tab;value:Answer|null;why:Unread|null}|null>(null);
  useEffect(()=>{let live=true;
   void ask(askOnce<Answer>("M22/stores/office/reports/"+tab)).then(a=>{if(live)setGot({tab,value:a.value,why:a.why??null});});
@@ -55,8 +55,8 @@ export function StockReportTabs({lang}:{lang:Lang}){
    kpis=[tile("issued",Truck,t("Issued value","Valeur sortie"),money(rows),day?t("since ","depuis le ")+day:undefined),tile("served",Hospital,t("Departments served","Services servis"),count(new Set(rowsOf(a.byDepartment).map(r=>r.label)).size)),
     tile("lost",TrendingDown,t("Losses","Pertes"),money(lost.values),t("this month","ce mois"),"urg")];
    body=<><div className={css.grid}>
-    {card("usage",by,worth(rows),d=><Bars label={by} data={d} show={show(rows)}/>)}
-    {card("share",share,worth(rows),d=><StockRing label={share} data={d} show={show(rows)}/>)}</div>
+    {card("usage",by,worth(rows,unitName),d=><Bars label={by} data={d} show={show(rows)}/>)}
+    {card("share",share,worth(rows,unitName),d=><StockRing label={share} data={d} show={show(rows)}/>)}</div>
     {unpriced>0&&<Line>{t("Units issued with no recorded cost, not counted in the value: ","Unités sorties sans coût enregistré, non comptées dans la valeur : ")+count(unpriced)}</Line>}</>;
   }else if(tab==="expiry"){
    const by=t("Value at risk by expiry date","Valeur à risque par date de péremption"),name=(x:string)=>EXPIRY_WORDS[x]?.[fr?1:0]??x;
@@ -68,7 +68,7 @@ export function StockReportTabs({lang}:{lang:Lang}){
    const status=(x:string)=>OFFICE_STATUS[lang][x as keyof (typeof OFFICE_STATUS)["en"]]??x,st=t("By status","Par état"),dep=t("By department","Par département");
    kpis=[tile("all",ClipboardList,t("Requests","Demandes"),count(a.requests)),tile("waiting",Clock,t("Waiting","En attente"),count(a.waiting),undefined,"warn"),
     tile("fill",Percent,t("Fill rate","Taux de service"),a.fillRatePercent==null?"—":Math.round(Number(a.fillRatePercent))+" %",t("issued against approved","servi sur approuvé"),"ok"),tile("urgent",Zap,t("Urgent","Urgent"),count(a.urgent),undefined,"urg")];
-   body=<div className={css.grid}>{card("status",st,barsOf(rowsOf(a.byStatus),"count",status),d=><StockRing label={st} data={d}/>)}{card("department",dep,barsOf(rowsOf(a.byDepartment),"count"),d=><Bars label={dep} data={d}/>)}</div>;
+   body=<div className={css.grid}>{card("status",st,barsOf(rowsOf(a.byStatus),"count",status),d=><StockRing label={st} data={d}/>)}{card("department",dep,barsOf(rowsOf(a.byDepartment),"count",unitName),d=><Bars label={dep} data={d}/>)}</div>;
   }else{
    const sup=t("Ordered by supplier","Commandé par fournisseur"),time=t("On time delivery, %","Livraison à temps, %"),used=t("Budget used, %","Budget utilisé, %"),pc=(n:number)=>Math.round(n)+" %";
    kpis=[tile("orders",ReceiptText,t("Orders","Commandes"),count(a.orders),money(a.ordered)),tile("approval",CheckCheck,t("Waiting approval","En attente d’approbation"),count(a.waitingApproval),undefined,"warn"),

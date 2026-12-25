@@ -25,6 +25,7 @@ import {rowName} from "../../lib/pharmacy/patient-name.mjs";
 import {keepReading} from "../../lib/pharmacy/keep-reading.mjs";
 import {sellingUnitLabel} from "../../lib/pharmacy/selling-unit.mjs";
 import {routeWords} from "../../lib/medication/route-words.mjs";
+import {quantityWords} from "../../lib/pharmacy/quantity-words.mjs";
 import {addDecimals,showDay,stockForProduct,usableBatch} from "../record-detail/medicine-links.mjs";
 import {StateMessage} from "../dashboards/kit";
 import {medicationCall} from "../../lib/medication/client";
@@ -271,7 +272,7 @@ export function PrescriptionDetailPage({orderRef,lang,get,medicine,stateWord}:{o
  const patientName=order?rowName(order,names,lang):"—";
  const medName=product?medicine(product):"—",medTo=medicineHref(product);
  const events:[string,string,ReactNode][]=[
-  ...mine.map((d):[string,string,ReactNode]=>[s(d.reservedAt),at(d.reservedAt),<>{x.dispensed}: {stateWord(d.status)} · {medicine(d.productCode)} × {s(d.quantity)} {s(d.unit)}{d.batchNo?" · "+s(d.batchNo):""}</>]),
+  ...mine.map((d):[string,string,ReactNode]=>[s(d.reservedAt),at(d.reservedAt),<>{x.dispensed}: {stateWord(d.status)} · {medicine(d.productCode)} × {quantityWords(d.quantity,d.unit,lang)}{d.batchNo?" · "+s(d.batchNo):""}</>]),
   ...ex.map((e):[string,string,ReactNode]=>[s(e.openedAt),at(e.openedAt),<>{x.exception}: {x.exKind[s(e.kind)]??s(e.kind)} · {stateWord(e.status)}</>]),
   ...list(substitutions||[]).map((v):[string,string,ReactNode]=>[s(v.requestedAt),at(v.requestedAt),<>{x.substitution}: {medicine(v.substituteProductCode??v.productCode)} · {stateWord(v.status)}</>]),
   ...list(orderNotes||[]).map((n):[string,string,ReactNode]=>[s(n.recordedAt),at(n.recordedAt),<>{x.noteWord}: {s(n.note)}</>]),
@@ -333,7 +334,7 @@ export function PrescriptionDetailPage({orderRef,lang,get,medicine,stateWord}:{o
   <Card title={x.medicines}>
    <Table caption={x.medicines} head={x.cols} none={x.none} rows={product?[[
     medTo?<Link key="m" className={css.med} href={medTo}>{medName}</Link>:<b key="m">{medName}</b>,doseText||notYet("1"),routeText||notYet("2"),freqText||notYet("3"),durationText||notYet("4"),
-    ordered?ordered+" "+unit:"—",given,remaining,stock===false?"—":held.totals.length?held.totals.map(t=>t.available+" "+t.unit).join(", "):"0",
+    ordered?quantityWords(ordered,unit,lang):"—",given,remaining,stock===false?"—":held.totals.length?held.totals.map(t=>quantityWords(t.available,t.unit,lang)).join(", "):"0",
     fefo?<>{s(fefo.batchNo)}<span className={css.small}>{x.exp} {showDay(fefo.expiryDate)}</span></>:"—"]]:[]}/>
    {!m8&&!rx&&<p className={css.g+" "+css.note}>{x.sigGap} <NotYet x={x}/></p>}
   </Card>
@@ -401,7 +402,7 @@ export function DrugDetailPage({medicine:ref,lang,get,stateWord,records=true}:{m
  const refChoices=[...new Set(list(stock||[]).map(r=>s(r.productCode).toUpperCase()).filter(Boolean))].map(c=>({code:c,name:medName(c)}));
  const name=(lang==="fr"?s(e?.productDisplayFr)||s(e?.productDisplayEn):s(e?.productDisplayEn)||s(e?.productDisplayFr))||s(e?.productCode)||medNames(ref);
  const reservedTotal=addDecimals(held.batches.filter(b=>usableBatch(b,day)).map(b=>b.reserved));
- const available=held.totals.length?held.totals.map(t=>t.available+" "+t.unit).join(", "):"0";
+ const available=held.totals.length?held.totals.map(t=>quantityWords(t.available,t.unit,lang)).join(", "):"0";
  const any=held.totals.some(t=>Number(t.available)>0);
  const stockKnown=stock!==null&&stock!==false;
  const batchWord=(b:Row)=>s(b.status)==="ACTIVE"&&!usableBatch(b,day)?x.batchState.expired:x.batchState[s(b.status)]??s(b.status);
@@ -450,10 +451,10 @@ export function DrugDetailPage({medicine:ref,lang,get,stateWord,records=true}:{m
   </>}
   {medTab==="batches"&&<>
   <Card title={x.batches}><Table caption={x.batches} head={x.batchCols} none={stock===null?x.loading:x.none} rows={held.batches.map(b=>[s(b.batchNo)||"—",showDay(b.expiryDate,profile.values.dateFormat)||"—",s(b.locationCode)||"—",
-   b.available==null?"—":s(b.available)+" "+s(b.unit),<Tag key="t" tone={batchTone(b)}>{batchWord(b)}</Tag>,<Link key="o" className={css.b+" "+css.row} href={batchHref(b.batchId)??stockScreen}><FolderOpen aria-hidden="true"/><span>{x.openBatch}</span></Link>])}/></Card>
+   b.available==null?"—":quantityWords(b.available,b.unit,lang),<Tag key="t" tone={batchTone(b)}>{batchWord(b)}</Tag>,<Link key="o" className={css.b+" "+css.row} href={batchHref(b.batchId)??stockScreen}><FolderOpen aria-hidden="true"/><span>{x.openBatch}</span></Link>])}/></Card>
   </>}
   {medTab==="where"&&<>
-  <Card title={x.where}><Table caption={x.where} head={x.whereCols} none={stock===null?x.loading:x.none} rows={held.batches.map(b=>[s(b.locationCode)||"—",s(b.batchNo)||"—",b.available==null?"—":s(b.available)+" "+s(b.unit),s(b.reserved)||"0",<Tag key="t" tone={batchTone(b)}>{batchWord(b)}</Tag>])}/></Card>
+  <Card title={x.where}><Table caption={x.where} head={x.whereCols} none={stock===null?x.loading:x.none} rows={held.batches.map(b=>[s(b.locationCode)||"—",s(b.batchNo)||"—",b.available==null?"—":quantityWords(b.available,b.unit,lang),s(b.reserved)||"0",<Tag key="t" tone={batchTone(b)}>{batchWord(b)}</Tag>])}/></Card>
   </>}
   {(medTab==="sup"||medTab==="buy"||medTab==="price")&&<MedicineSupplyPanel lang={lang} tab={medTab} batchIds={[...batchIds]} moves={moves||[]} batchNos={[...new Set(held.batches.map(b=>s(b.batchNo)).filter(Boolean))]} productCode={s(e?.productCode)||(UUID.test(ref)?"":ref)} onHand={addDecimals(held.batches.map(b=>b.onHand))||""}/>}
   {medTab==="moves"&&<>
@@ -461,7 +462,7 @@ export function DrugDetailPage({medicine:ref,lang,get,stateWord,records=true}:{m
    <>{x.moveType[s(m.movementType)]??s(m.movementType)}{s(m.status)&&s(m.status)!=="APPROVED"?" ("+(x.moveState[s(m.status)]??s(m.status))+")":""}</>,s(m.batchNo)||"—",s(m.quantity)||"—",s(m.sourceRef)||s(m.reasonCode)||"—"])}/></Card>
   </>}
   {medTab==="disp"&&<>
-  <Card title={x.recent}><Table caption={x.recent} head={x.recentCols} none={given===null?x.loading:x.none} rows={out.map(d=>[at(d.reservedAt,"time"),names(d.patientRef),s(d.quantity)+" "+s(d.unit),notYet("b"),
+  <Card title={x.recent}><Table caption={x.recent} head={x.recentCols} none={given===null?x.loading:x.none} rows={out.map(d=>[at(d.reservedAt,"time"),names(d.patientRef),quantityWords(d.quantity,d.unit,lang),notYet("b"),
    <Tag key="s" tone={["HANDED_OVER","RECONCILED"].includes(s(d.status))?"Given":["DENIED","CONSUME_PENDING"].includes(s(d.status))?"Urgent":"Pending"}>{stateWord(d.status)}</Tag>])}/></Card>
   </>}
   {medTab==="safety"&&<>

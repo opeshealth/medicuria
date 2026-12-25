@@ -21,7 +21,7 @@ import {facilityToday} from "../../../lib/facility-profile";
 import {useBilling,useBillingFlow,useOptionLabel} from "../ui";
 import {Actions,Amount,Badge,Card,Chart,Donut,Grid2,HBars,Head,KV,Kpis,Line,List,Note,Page,Row,Who,Btn} from "./Kit";
 import type {Act,Col} from "./Kit";
-import {isToday,listOf,numv,receiptNo,sentOrSaved,stateWord,str,useFmt,useGet,usePaged,useSeek,useTenders} from "./data";
+import {isToday,listOf,numv,receiptNo,sentOrSaved,stateWord,str,useFmt,useGet,usePaged,useSeek,useStartView,useTenders} from "./data";
 import {oneList} from "../../../lib/billing-and-cashier/receipt-state";
 import type {Row as R} from "./data";
 import {RecordLink} from "../../record-detail/RecordDetail";
@@ -119,7 +119,7 @@ export function PatientAccounts(){
  return <Page>
   <Head icon={<FolderPlus/>} title={w("Patient accounts")} sub={w("One running account for each visit or stay")}><Actions items={[newac,census]} open={headOpen} setOpen={setHeadOpen} onDone={done}/></Head>
   {accts.failure&&<Note tone="urg">{accts.failure.kind==="forbidden"?w("You do not have permission"):w("The billing service is not answering")}</Note>}
-  <List label={w("Patient accounts")} rows={seen} seek={{onQ:seek.onQ,q:seek.q,hit:a=>seek.items.some(x=>x.accountId===a.accountId),busy:seek.busy,failed:!!seek.failure,more:seek.more}} total={accts.more.has?undefined:accts.total} cols={cols} rowKey={a=>str(a.accountId)} search={a=>rowName(a)+" "+str(a.accountId)+" "+str(a.patientRef)}
+  <List label={w("Patient accounts")} loading={accts.loading} rows={seen} seek={{onQ:seek.onQ,q:seek.q,hit:a=>seek.items.some(x=>x.accountId===a.accountId),busy:seek.busy,failed:!!seek.failure,more:seek.more}} total={accts.more.has?undefined:accts.total} cols={cols} rowKey={a=>str(a.accountId)} search={a=>rowName(a)+" "+str(a.accountId)+" "+str(a.patientRef)}
    chips={["Outpatient","Inpatient","Emergency"].map(k=>({key:k,label:w(k)}))} chipOf={a=>[kindOf(a,byAcct.get(str(a.accountId)))]} more={accts.more}
    sel={sel} onSel={k=>{setSel(k);setOpen(null);}} panel={a=><AccountPanel key={str(a.accountId)} a={a} kind={kindOf(a,byAcct.get(str(a.accountId)))} name={rowName(a)} open={open} setOpen={setOpen} done={done}/>}/>
   {/* Who waits for a release, and who is gone and still owes; draws nothing when there is nobody. */}
@@ -241,7 +241,7 @@ export function Charges(){
  return <Page>
   <Head icon={<ClipboardList/>} title={w("Charges")} sub={w("Captured by departments, then posted to the account")}/>
   {list.failure&&<Note tone="urg">{w("The billing service is not answering")}</Note>}
-  <List label={w("Charges")} rows={list.items} total={list.total} cols={cols} rowKey={r=>str(r.chargeId)} search={r=>nameOf(names,r)+" "+str(r.description)} more={list.more}
+  <List label={w("Charges")} loading={list.loading} rows={list.items} total={list.total} cols={cols} rowKey={r=>str(r.chargeId)} search={r=>nameOf(names,r)+" "+str(r.description)} more={list.more}
    chips={["Captured","Posted","Reversed"].map(k=>({key:k,label:w(k)}))} chipOf={r=>[st(r)]} sel={sel} onSel={k=>{setSel(k);setOpen(null);}}
    panel={r=><ChargePanel key={str(r.chargeId)} r={r} name={nameOf(names,r)} open={open} setOpen={setOpen} done={m=>{setTick(x=>x+1);toast.show(m);}}/>}/>
   <ChargeExtras rows={list.items} names={names}/>
@@ -279,6 +279,7 @@ function ChargePanel({r,name,open,setOpen,done}:{r:R;name:string;open:string|nul
 
 /* ------------------------------------------------------------------ Invoices */
 export function Invoices(){
+ const view=useStartView();
  const w=useW();const f=useFmt();const toast=useToast();
  const [tick,setTick]=useState(0);const [sel,setSel]=useState<string|null>(null);const [open,setOpen]=useState<string|null>(null);
  const list=usePaged("invoices",{},[tick]);const seek=useSeek("invoices",[tick]);const seen=oneList(i=>str(i.invoiceId),list.items,seek.items);const names=usePatientNames(seen.filter(r=>!r.patientName).map(r=>str(r.patientRef)));const payers=usePayers();
@@ -292,7 +293,7 @@ export function Invoices(){
    {t:w("Issued, unpaid"),v:list.more.has||!one?"—":f.money(issuedUnpaid.reduce((s,i)=>s+numv(i.patientDueMinor),0),cur),icon:<Clock/>,tone:"warn"},
    {t:w("Disputed"),v:list.more.has?"—":String(rows.filter(i=>str(i.status)==="DISPUTED"||i.disputeOpen===true).length),icon:<MessageSquareWarning/>,tone:"urg"}]}/>
   {list.failure&&<Note tone="urg">{w("The billing service is not answering")}</Note>}
-  <List label={w("Invoices")} rows={seen} seek={{onQ:seek.onQ,q:seek.q,hit:i=>seek.items.some(x=>x.invoiceId===i.invoiceId),busy:seek.busy,failed:!!seek.failure,more:seek.more}} total={list.total} cols={cols} rowKey={i=>str(i.invoiceId)} search={i=>str(i.invoiceNumber)+" "+nameOf(names,i)} more={list.more}
+  <List label={w("Invoices")} loading={list.loading} startChip={({draft:"Draft",disputed:"Disputed"} as Record<string,string>)[view]} rows={seen} seek={{onQ:seek.onQ,q:seek.q,hit:i=>seek.items.some(x=>x.invoiceId===i.invoiceId),busy:seek.busy,failed:!!seek.failure,more:seek.more}} total={list.total} cols={cols} rowKey={i=>str(i.invoiceId)} search={i=>str(i.invoiceNumber)+" "+nameOf(names,i)} more={list.more}
    chips={["Draft","Issued","Disputed","Paid","Cancelled"].map(k=>({key:k,label:w(k)}))} chipOf={i=>[st(i)]} sel={sel} onSel={k=>{setSel(k);setOpen(null);}}
    panel={i=><InvoicePanel key={str(i.invoiceId)} i={i} payers={payers} name={nameOf(names,i)} open={open} setOpen={setOpen} done={m=>{setTick(x=>x+1);toast.show(m);}}/>}/>
   <Grid2 insight>

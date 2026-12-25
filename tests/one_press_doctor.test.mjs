@@ -73,6 +73,7 @@ function serve(over={}){
   else if(/(encounter|adt)-commands$/.test(p)){if(body.expectedRevision!==revision){s=409;r={};}else{revision++;if(body.operation==="encounter.activate")world.stage="ACTIVE";if(body.operation==="encounter.request_admission")world.admission=true;r={revision};}}
   else if(/\/summary$/.test(p)&&/longitudinal/.test(p)){const [,patient,encounter]=p.match(/longitudinal\/([^/]+)\/([^/]+)/);r={patientId:patient,encounterId:encounter,data:{revision,stage:world.stage,admissionRequested:!!world.admission}};}
   else if(own!==undefined){if(typeof own==="number"){s=own;r={error:"refused"};}else r=own;}
+  else if(/beds\/proxy\/occupancy/.test(p))r={wards:[{wardId:T,ward:"MED",name:"Medicine",free:2,occupied:0}]};
   else if(/critical\/open/.test(p))r={notifications:world.critical};
   else if(/note-index/.test(p))r={data:{notes:world.notes}};
   else if(/lineage/.test(p))r={diagnoses:world.diagnoses};
@@ -140,7 +141,20 @@ test("Admit is a form over the consultation: a reason and one press; without a r
  await press(all());assert.deepEqual(calls,[]);assert.match(document.body.textContent,/Write the reason first/);
  const field=document.querySelector("#cw-admit-why");
  await act(async()=>{Object.getOwnPropertyDescriptor(dom.window.HTMLTextAreaElement.prototype,"value").set.call(field,"Severe malaria");field.dispatchEvent(new dom.window.Event("input",{bubbles:true}));});
- await press(all());assert.deepEqual(calls,["encounter.request_admission"]);assert.match(document.body.textContent,/Admission requested/);
+ await press(all());assert.deepEqual(calls,["encounter.request_admission",V]);assert.match(document.body.textContent,/Admission requested/);
+ // The ward's list "Waiting for a bed" shows only a request that came with its reason.
+ assert.match(sent[1].p,/admission-request\//);assert.equal(sent[1].body.reason,"Severe malaria");assert.equal(sent[1].body.patientId,P);
+ await page.close();
+});
+test("Admit: when the ward could not be told, the next press sends only that message, never a second admission",async()=>{
+ let down=true;serve({route:p=>/admission-request\//.test(p)?(down?503:{revision:1}):undefined});
+ const {AdmitDrawer}=loader(false)("apps/web/components/encounters/AdmitDrawer.tsx");
+ const page=await show(h(AdmitDrawer,{patient:P,encounter:V,name:"Synthetic One",lang:"en",onClose(){}}));
+ const ask=()=>[...document.querySelectorAll("button")].find(b=>b.textContent.trim()==="Request admission"),field=document.querySelector("#cw-admit-why");
+ await act(async()=>{Object.getOwnPropertyDescriptor(dom.window.HTMLTextAreaElement.prototype,"value").set.call(field,"Severe malaria");field.dispatchEvent(new dom.window.Event("input",{bubbles:true}));});
+ await press(ask());assert.match(document.body.textContent,/the ward does not see it yet/);
+ const first=sent.at(-1).body.commandId;down=false;await press(ask());
+ assert.equal(calls.filter(c=>c==="encounter.request_admission").length,1);assert.equal(sent.at(-1).body.commandId,first);assert.match(document.body.textContent,/The ward gives the bed/);
  await page.close();
 });
 test("a planned visit is checked in and made active without two more presses",async()=>{
@@ -258,4 +272,47 @@ test("New order without a patient asks for the patient; without an open visit no
  serve({route:p=>/encounter-worklist-patient/.test(p)?{items:[]}:undefined});
  const none=await show(h(OrderForPatient,{lang:"en",patient:P,kind:"rx",orderId:G,onClose(){},onSent(){}}));await wait(300);
  assert.match(document.body.textContent,/no open visit/);assert.equal(document.querySelector("[data-clinical-drawer]"),null);await none.close();
+});
+/** The prescribing form of the consultation, filled from an earlier prescription, for a patient without allergies at a hospital without an interaction stop. */
+async function prescribing(answer){
+ const coded=(system,code)=>({system,code}),amount=(value,unitCode)=>({value,unitSystem:"urn:x:units",unitCode});let drafts=0;
+ serve({route:(p,m)=>{
+  if(/allergyCheck/.test(p))return {patientId:P,allergies:[],confirmationRequired:false,allergyListDigest:null,allergyStatus:"NO_KNOWN_ALLERGIES"};
+  if(/interactionList/.test(p))return {status:"ACTIVE"};
+  if(/interactionScreen/.test(p))return {blocked:false};
+  if(/entryRoutes/.test(p))return {entryRoute:"ORAL",choices:[coded("urn:x:r","ORAL")]};
+  if(/formulary\?/.test(p))return {items:[{id:H,versionNo:3,formulation:"tablet"}]};
+  if(/medication\/proxy\/draft$/.test(p)&&m==="POST"){drafts++;return {orderId:R,status:"DRAFT"};}
+  if(/medication\/proxy\/authorize/.test(p)&&m==="POST")return answer?.()??{orderId:R,status:"AUTHORIZED"};
+  if(/medication\/proxy\/detail/.test(p))return {orderId:R,status:"DRAFT",version:1,currentRevision:1,formularyEntryId:H,medicationDisplay:"Paracetamol 500 mg",dose:amount("500","MG"),
+   route:coded("urn:x:r","ORAL"),frequency:coded("urn:x:f","TDS"),dispenseQuantity:amount("9","UNIT"),indicationText:"Fever"};
+  return undefined;}});
+ const {ConsultationDrawers}=real("apps/web/components/consultation/ConsultationDrawers.tsx"),nop=()=>{},again={orderId:G,turn:1};
+ const patient={patientId:P,encounterId:V,name:"Synthetic One",dob:null,age:30,sex:"Female",wardBed:"Outpatient",allergies:[],allergyGap:null,activeDx:[]};
+ const page=await show(h(ConsultationDrawers,{note:{state:noteState},kind:"rx",locale:"en",patient,again,onClose:nop,onNoteSaved:nop,onDxSaved:nop,onRxSaved:nop,onLabSaved:nop,onImgSaved:nop}));await wait(400);
+ return {page,drafts:()=>drafts,send:async()=>{await press(anyButton("Prescribe and send to pharmacy"));await wait(400);}};
+}
+test("Prescribe: a second press after the medicine was sent makes no second prescription, and the form is ready for the next medicine",async()=>{
+ const {page,drafts,send}=await prescribing();
+ await send();assert.equal(drafts(),1);assert.match(document.body.textContent,/Prescription sent to the pharmacy\./);
+ await send();assert.equal(drafts(),1,"one press, one prescription");
+ assert.equal(document.querySelectorAll("[data-rx-chosen]").length,0,"the medicine that was sent is no longer chosen");await page.close();
+});
+test("Prescribe: refused by the service, the form keeps what was written and the next press goes on with the same prescription",async()=>{
+ let first=true;const {page,drafts,send}=await prescribing(()=>{if(first){first=false;return 503;}return undefined;});
+ await send();assert.ok(document.querySelector("[data-rx-chosen]"),"nothing written is lost");
+ await send();assert.equal(drafts(),1);assert.match(document.body.textContent,/Prescription sent to the pharmacy\./);await page.close();
+});
+/** Asking for blood, for a patient of one consultation. The same press after the answer must not order the blood again. */
+test("Blood: a second press after the request was sent makes no second request; a refused request keeps what was written",async()=>{
+ const asked=()=>sent.filter(x=>/blood-bank\/proxy\/requests$/.test(x.p)).length;let answer={requestId:R,status:"REQUESTED"};
+ serve({route:(p,m)=>/blood-bank\/proxy\/requests$/.test(p)&&m==="POST"?answer:/open-reactions|proxy\/requests/.test(p)?[]:undefined});
+ const {TransfusionRequestDrawer}=real("apps/web/components/dashboards/doctor/drawn/TransfusionRequestForm.tsx");
+ const page=await show(h(TransfusionRequestDrawer,{lang:"en",patients:[{id:P,label:"Synthetic One"}],onClose(){}}));await wait(200);
+ answer=409;await type("#txr-w","Severe anaemia");await press(anyButton("Send request"));
+ assert.equal(asked(),1);assert.equal(document.querySelector("#txr-w").value,"Severe anaemia","a refusal loses nothing");
+ answer={requestId:R,status:"REQUESTED"};await press(anyButton("Send request"));
+ assert.equal(asked(),2);assert.match(document.body.textContent,/Sent to the blood bank\./);assert.equal(document.querySelector("#txr-w").value,"");
+ await press(anyButton("Send request"));assert.equal(asked(),2,"one press, one request");assert.match(document.body.textContent,/write why it is needed/);
+ await page.close();
 });

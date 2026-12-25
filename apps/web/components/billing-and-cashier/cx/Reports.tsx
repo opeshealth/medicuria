@@ -108,7 +108,9 @@ function ByService(){
   <Chart wide title={w("Top items")} sub={w("By money")}><HBars rows={[]} fmt={money} none={w(NO_SERVICE)}/></Chart></Grid2>;
 }
 /** Money received in the main currency, added up by the service over whole days (never from a list that stops at 200). */
-function usePays(days=1){const pays=useGet<unknown>("payments/totals",{days});const t=mainTotals(totalsOf(pays.data));return {pays,t,cur:t?.currency??""};}
+function usePays(days=1){const pays=useGet<unknown>("payments/totals",{days});const t=mainTotals(totalsOf(pays.data));const {digits}=useBilling();
+ // Nothing received yet is 0 in the hospital's only currency, as on My work and the Cashier desk, never a dash.
+ const all=Object.keys(digits);return {pays,t,cur:t?.currency??(pays.data&&all.length===1?all[0]:"")};}
 function Today(){
  const w=useW();const f=useFmt();const {currencyName}=useBilling();const {pays,cur,t}=usePays(7);
  if(pays.failure)return <Note tone="urg">{w("The billing service is not answering")}</Note>;

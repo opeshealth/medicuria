@@ -7,13 +7,15 @@
 import {patientNumberSearch} from "../../../lib/registry/patient-number.mjs";
 import {allUnits,api,type LabResult,type Result,type TxEvent,type OpenReaction,type Unit} from "../../../lib/blood-bank/client";
 import {b,day as utcDay,fromClient,str,upper,words} from "./connect-util";
-import {decisionOf,patientGroupOf,SECOND_CHECK} from "./blood-second-check";
+import {decisionOf,patientGroupOf,REVIEW,SECOND_CHECK} from "./blood-second-check";
 import {nameOf,staffNames} from "./staff-names";
+import {PATIENT_KEY} from "./patient-lookup";
+import {coded} from "../../blood-bank/unit-handoff";
 import {findPatients} from "../../../lib/registry/find-patients";
 import {paymentWords} from "../../../lib/payment-state";
 import {clientIntents,keptCommands,requestIntent} from "../../../lib/uuid";
-import {facilityDayOf,facilityInstant,showTime} from "../../../lib/facility-profile";
-import type {ActResult,Bi,Connector,Connectors,Input,RegRow} from "./types";
+import {facilityClock,facilityDayOf,facilityInstant,showTime} from "../../../lib/facility-profile";
+import type {ActResult,Bi,Choices,Connector,Connectors,Field,Input,RegRow} from "./types";
 
 const base="/workforce/blood-bank";
 const WHY_CODED:Bi=b("the blood bank service takes a coded reason (letters, digits and . _ : / -) and the unit's version, not a free note, and some steps also need a scanned bag or a named person. Use the working screen.",
@@ -59,6 +61,7 @@ const PRODUCT:Record<string,string>={"Whole blood":"WHOLE_BLOOD","Red cells":"PA
 const URGENCY:Record<string,string>={"Routine":"ROUTINE","Urgent":"URGENT","Life-threatening":"EMERGENCY"};
 /** The service's product code as the drawing's own option, so the screen shows it in the reader's language. */
 const productWord=(code:string)=>Object.keys(PRODUCT).find(k=>PRODUCT[k]===code)??code;
+const PRODUCT_FR:Record<string,string>={WHOLE_BLOOD:"sang total",PACKED_RED_CELLS:"culot globulaire",PLASMA:"plasma",PLATELETS:"plaquettes"};
 const DISCARD_REASON:Record<string,string>={"Expired":"EXPIRED","Broken":"BROKEN","Screening positive":"SCREENING_POSITIVE","Returned warm":"RETURNED_WARM"};
 const PATIENT_REF=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 /** The patient named on the form: the patient reference scanned from the wristband, or the record number resolved through the M01
@@ -89,6 +92,68 @@ async function unitByNumber(v:unknown):Promise<Unit|ActResult>{
  return hit.length===1?hit[0]:fail(hit.length?"unit_number_ambiguous":"unit_not_found",404);
 }
 const isUnit=(x:Unit|ActResult):x is Unit=>"unitId" in x;
+/** The reason a person wrote, as the code the service keeps: "Poche percée, 2 cm" is Poche-percee-2-cm. */
+const reasonOf=(v:unknown)=>coded(str(v)).replace(/[^A-Za-z0-9_.:/-]/g,"").slice(0,160);
+
+/* ---------- The hospital's own blood rules in force (approved places, screening tests), offered in the forms instead of being typed. ---------- */
+type Rule={kind:string;label:string;validFrom?:string|null;validUntil?:string|null;crossmatchAcceptedResult?:string};
+/** null: the rules could not be read; the forms then ask in words and the service still checks. */
+async function rulesInForce():Promise<Rule[]|null>{
+ const r=await api<Rule[]>("GET","policy-rows"),now=Date.now();
+ return r.ok&&Array.isArray(r.data)?r.data.filter(x=>(!x.validFrom||Date.parse(x.validFrom)<=now)&&(!x.validUntil||Date.parse(x.validUntil)>now)):null;
+}
+const placesOf=(rules:Rule[]|null)=>rules?[...new Set(rules.filter(x=>x.kind==="STORAGE").map(x=>x.label))]:null;
+const placeChoice=(rules:Rule[]|null):Choices[string]=>({list:placesOf(rules)?.map(v=>({v,l:b(v,v)}))??null,
+ other:b("This place is not among the approved storage places of the blood bank.","Ce lieu ne figure pas parmi les lieux de stockage approuvés de la banque de sang."),
+ unread:b("The approved storage places could not be read. Write the place; it is checked when you save.","Les lieux de stockage approuvés n’ont pas pu être lus. Écrivez le lieu ; il est vérifié à l’enregistrement.")});
+/** The approved places as a question of a step, or a text when they could not be read. */
+const placeField=(rules:Rule[]|null|undefined):Field=>{
+ const list=placesOf(rules??null);
+ return {k:"place",l:b("Storage","Stockage"),r:true,...(list?.length?{t:"select" as const,o:list.map(v=>({v,l:b(v,v)}))}:{t:"text" as const})};
+};
+/** The one approved place is written in the form of a new bag. */
+const onePlace=(rules:Rule[]|null)=>{const l=placesOf(rules);return l?.length===1?{f4:l[0]}:{};};
+/** The screening tests of a product, each with the result the hospital accepts. The service writes a rule as "PRODUCT · TEST = RESULT". */
+const testsOf=(rules:Rule[]|null|undefined,product:string)=>{
+ const out=new Map<string,string>();
+ for(const x of rules??[]){const m=x.kind==="SCREENING"?/^(.+) · (.+) = (.+)$/.exec(x.label):null;if(m&&m[1]===product&&!out.has(m[2]))out.set(m[2],m[3]);}
+ return out;
+};
+/** The other answer of a test: anything the hospital does not accept sends the bag to quarantine at the second check (service rule). */
+const OPPOSITE:Record<string,string>={NEGATIVE:"POSITIVE",NEG:"POS",NON_REACTIVE:"REACTIVE","NON-REACTIVE":"REACTIVE",NOT_DETECTED:"DETECTED",ABSENT:"PRESENT"};
+const RESULT:Record<string,Bi>={NEGATIVE:b("Negative","Négatif"),NEG:b("Negative","Négatif"),POSITIVE:b("Positive","Positif"),POS:b("Positive","Positif"),NON_REACTIVE:b("Non-reactive","Non réactif"),
+ "NON-REACTIVE":b("Non-reactive","Non réactif"),REACTIVE:b("Reactive","Réactif"),NOT_DETECTED:b("Not detected","Non détecté"),DETECTED:b("Detected","Détecté"),ABSENT:b("Absent","Absent"),PRESENT:b("Present","Présent"),
+ NOT_ACCEPTED:b("Any other result","Tout autre résultat")};
+const TEST:Record<string,Bi>={HIV:b("HIV","VIH"),HBSAG:b("Hepatitis B (HBsAg)","Hépatite B (AgHBs)"),HCV:b("Hepatitis C","Hépatite C"),SYPHILIS:b("Syphilis","Syphilis"),MALARIA:b("Malaria","Paludisme")};
+const testField=([test,accepted]:[string,string]):Field=>{
+ const other=OPPOSITE[upper(accepted)]??"NOT_ACCEPTED";
+ return {k:"test:"+test,l:TEST[upper(test)]??b(words(test),words(test)),t:"select",r:true,o:[accepted,other].map(v=>({v,l:RESULT[upper(v)]??b(words(v),words(v))}))};
+};
+
+/* ---------- Keeping a bag for its patient. ---------- */
+type OpenRequest={requestId:string;product:string;units:number;status:string;createdAt?:string};
+/** Blood is still due on the request: it has none yet, or it asks for several bags. */
+const stillDue=(x:OpenRequest)=>["REQUESTED","ACKNOWLEDGED","CROSSMATCHED"].includes(upper(x.status))||["RESERVED","ISSUED"].includes(upper(x.status))&&x.units>1;
+/** Keeps a free bag for the patient's oldest open request of the same product. The service checks the group, the cross-match and the expiry before it is kept.
+ * onlyDue: a request that already has its bag gets no second one by itself; a person who issues another bag (the first came back) may. */
+async function keepFor(u:Unit,patient:string,onlyDue=false):Promise<{unit:Unit}|{refused:ActResult}>{
+ const r=await api<OpenRequest[]>("GET","requests",{query:{patientRef:patient,limit:200}});
+ if(!r.ok)return {refused:{ok:false,error:r.error,status:r.status}};
+ const mine=(Array.isArray(r.data)?r.data:[]).filter(x=>x.product===u.productCode&&["REQUESTED","ACKNOWLEDGED","CROSSMATCHED","RESERVED","ISSUED"].includes(upper(x.status))&&(!onlyDue||stillDue(x)))
+  .sort((x,y)=>Number(stillDue(y))-Number(stillDue(x))||str(x.createdAt).localeCompare(str(y.createdAt)))[0];
+ if(!mine)return {refused:fail("blood_request_needed",409)};
+ const kept=await unitStep(u,"RESERVE",{patientRef:patient,requestRef:mine.requestId});
+ return kept.ok?{unit:kept.data as Unit}:{refused:done(kept)};
+}
+/** After the second check: the bags whose cross-match is now accepted are kept for the patient at once, as the page says ("the unit kept for the patient").
+ * When something still misses (the group is not checked yet) nothing happens here; issuing the bag tries again and says why it cannot be given. */
+async function keepChecked(x:LabResult){
+ const l=await api<LabResult[]>("GET","lab-results",{query:{limit:200}});if(!l.ok)return;
+ for(const m of l.data.filter(y=>y.kind==="CROSSMATCH"&&y.status==="VERIFIED"&&y.unitId&&y.patientRef===x.patientRef&&y.sampleRef===x.sampleRef&&Date.parse(y.validUntil)>Date.now())){
+  const u=await api<Unit>("GET","unit/"+m.unitId);
+  if(u.ok&&upper(u.data.state)==="AVAILABLE")await keepFor(u.data,x.patientRef,true);
+ }
+}
 /** The bag number read at the bedside. Small letters typed for this same bag are not another bag: sent as typed they would be recorded as a mismatch
  * and stop the transfusion for good. Any other number is sent as read, so a wrong bag is still recorded; when the bank cannot be asked, nothing is sent. */
 async function readOn(u:Unit,v:unknown):Promise<string|ActResult>{
@@ -111,14 +176,31 @@ const reactionStep=async(u:Unit,note:string)=>{
  return r;
 };
 
+/** Runs a step whose reason the service keeps as a code. */
+const withReason=async(input:Input,go:(reasonCode:string)=>ReturnType<typeof unitStep>):Promise<ActResult>=>{
+ const code=reasonOf(input.why);
+ return code?done(await go(code)):fail("reason_required");
+};
 const units:Connector={
- read:async()=>fromClient(await allUnits(),list=>list.map(u=>{
+ read:async()=>{
+  const [all,rules]=await Promise.all([allUnits(),rulesInForce()]);
+  const r=fromClient(all,list=>list.map(u=>{
   const s=upper(u.state);
-  const st=expired(u)&&["AVAILABLE","RESERVED"].includes(s)?"ALERT":s==="AVAILABLE"||s==="RESERVED"?"OK":s==="RECEIVED"||s==="QUARANTINED"?"HELD":s==="DISCARDED"?"CLOSED":s==="RETURNED"?"ALERT":"PROGRESS";
+  const st=expired(u)&&["AVAILABLE","RESERVED"].includes(s)?"ALERT":s==="AVAILABLE"||s==="RESERVED"?"OK":s==="RECEIVED"||s==="QUARANTINED"?"HELD":s==="DISCARDED"?"CLOSED":s==="RETURNED"?"HELD":"PROGRESS";
   return unitRow(u,st,{f0:u.unitRef,f1:productWord(u.productCode),f2:u.groupCode,f3:day(u.expiresAt),f4:str(u.storageCode)});
- })),
+ }));
+  if(r.phase!=="ready")return r;
+  return {...r,ctx:{rules,choices:{f4:placeChoice(rules)},start:onePlace(rules)}};
+ },
+ // What the service takes from the state of the bag: only a free bag is held; only a bag that came back returns to stock (a bag refused at screening never does);
+ // a bag kept for a patient or already given is not destroyed here.
+ offers:(row,step)=>{const s=upper((row.raw as Unit).state);return step==="a0"?s==="AVAILABLE":step==="a1"?s==="RETURNED":["RECEIVED","QUARANTINED","AVAILABLE","RETURNED"].includes(s);},
+ act:{a0:async(row,input)=>withReason(input,reasonCode=>unitStep(row.raw as Unit,"QUARANTINE",{reasonCode})),
+  a1:async(row,input)=>withReason(input,reasonCode=>unitStep(row.raw as Unit,"RETURN_REVIEW",{reasonCode,disposition:"AVAILABLE",storageCode:codeOf(input.place)})),
+  a2:async(row,input)=>withReason(input,reasonCode=>unitStep(row.raw as Unit,"DISCARD",{reasonCode}))},
+ actFields:(_,step,ctx)=>step==="a1"?[placeField((ctx as {rules?:Rule[]|null}|undefined)?.rules)]:[],
  // Add a unit (V1260): bag number, product, group and expiry as typed; the place is kept as the one intended at release; no origin on the form (NOT_RECORDED).
- rights:{create:"m15:intake"},
+ rights:{create:"m15:intake",act:{a0:"m15:screen_review",a1:"m15:return_review",a2:"m15:discard"}},
  create:async(input:Input):Promise<ActResult>=>{
   const expiresAt=dayEnd(input.f3),productCode=PRODUCT[str(input.f1)];
   if(!expiresAt||!productCode)return fail("invalid_blood_reference");
@@ -132,7 +214,7 @@ const units:Connector={
 const intakeState=(u:Unit)=>upper(u.state)==="QUARANTINED"?"REJECTED":(u.screeningResults??0)>0?"PENDING":"HELD";
 const intake:Connector={
  read:async()=>{
-  const [open,bags]=await Promise.all([allUnits({open:"true"}),allPages<Donor>("donors",{awaitingIntake:"true"})]);
+  const [open,bags,rules]=await Promise.all([allUnits({open:"true"}),allPages<Donor>("donors",{awaitingIntake:"true"}),rulesInForce()]);
   const r=fromClient(open,list=>list.filter(u=>["RECEIVED","QUARANTINED"].includes(upper(u.state))).map(u=>
    unitRow(u,intakeState(u),{f0:str(u.originRef)&&u.originRef!=="NOT_RECORDED"?str(u.originRef):u.unitRef,f1:day(u.collectedAt),f2:productWord(u.productCode),f3:u.groupCode,f4:str(u.storageCode)||str(u.intakeStorageCode)})));
   if(r.phase!=="ready")return r;
@@ -140,17 +222,31 @@ const intake:Connector={
   // the bag number and the collection day are not typed again; the blood group and the place are never guessed.
   const fromDonors:RegRow[]=(bags.ok?bags.data:[]).map(x=>({id:str(x.bagRef),key:x.donorId,st:"NEW",raw:x,at:x.updatedAt??null,log:[],
    v:{f0:str(x.bagRef),f1:x.updatedAt?facilityDayOf(x.updatedAt)??day(x.updatedAt):"",f2:"Whole blood",f3:"",f4:""}}));
-  return {phase:"ready",rows:[...fromDonors,...r.rows],ctx:{fill:Object.fromEntries(fromDonors.map(x=>[x.key,x.v]))}};
+  return {phase:"ready",rows:[...fromDonors,...r.rows],ctx:{rules,choices:{f4:placeChoice(rules)},start:onePlace(rules),fill:Object.fromEntries(fromDonors.map(x=>[x.key,Object.fromEntries(Object.entries(x.v).filter(([,v])=>v))]))}};
  },
  // Release to stock (second person): goes to the place written at intake. The service checks the results against the hospital's rules, the
  // place, the expiry and that this is another person; a unit with an unaccepted result is quarantined instead and then reads Refused.
- act:{a1:async(row:RegRow):Promise<ActResult>=>{
-  const u=row.raw as Unit;
-  if(!str(u.intakeStorageCode))return fail("storage_not_approved",409);
-  return done(await unitStep(u,"SCREEN_REVIEW",{storageCode:u.intakeStorageCode}));
- }},
+ act:{
+  // Record screening results: one answer for each test the hospital's rules ask for this product. The person who writes them cannot release the bag (service rule).
+  a0:async(row,input,ctx)=>{
+   const u=row.raw as Unit,tests=testsOf((ctx as {rules?:Rule[]|null}|null|undefined)?.rules,u.productCode);
+   if(!tests.size)return fail("screening_policy_not_configured",409);
+   return done(await unitStep(u,"RECORD_SCREENING",{results:[...tests.keys()].map(testCode=>({testCode,resultCode:str(input["test:"+testCode])}))}));
+  },
+  a1:async(row,input)=>{
+   const u=row.raw as Unit,storageCode=str(u.intakeStorageCode)||codeOf(input.place);
+   if(!storageCode)return fail("storage_not_approved",409);
+   return done(await unitStep(u,"SCREEN_REVIEW",{storageCode}));
+  },
+  // Reject: the bag goes to quarantine and can then only be destroyed.
+  a2:async(row,input)=>withReason(input,reasonCode=>unitStep(row.raw as Unit,"QUARANTINE",{reasonCode})),
+ },
+ actFields:(row,step,ctx)=>{
+  const u=row.raw as Unit,rules=(ctx as {rules?:Rule[]|null}|null|undefined)?.rules;
+  return step==="a0"?[...testsOf(rules,u.productCode)].map(testField):step==="a1"&&!str(u.intakeStorageCode)?[placeField(rules)]:[];
+ },
  // Receive a unit (V1260): the service gives the local unit number and the expiry from the facility's shelf life for the product.
- rights:{create:"m15:intake",act:{a1:"m15:screen_review"}},
+ rights:{create:"m15:intake",act:{a0:"m15:intake",a1:"m15:screen_review",a2:"m15:screen_review"}},
  create:async(input:Input):Promise<ActResult>=>{
   const collectedAt=dayStart(input.f1),productCode=PRODUCT[str(input.f2)];
   if(!collectedAt||!productCode)return fail("invalid_blood_reference");
@@ -170,17 +266,41 @@ const labRow=(x:LabResult,all:LabResult[],names:Map<string,string>):RegRow=>({id
 const verify=async(row:RegRow,input:Input):Promise<ActResult>=>{
  const decided=decisionOf(input);if(!decided)return fail("lab_refusal_reason_required");
  const r=await api<unknown>("POST","lab-decision/"+row.key,{body:{expectedVersion:row.version,...decided}});
+ // The result is saved: keeping the bag is a help of the same press and never turns a saved check into a failure.
+ if(r.ok&&decided.decision==="VERIFY")await keepChecked(row.raw as LabResult).catch(()=>{});
  return r.ok?{ok:true}:{ok:false,error:r.error,status:r.status};
 };
 const compat:Connector={
- read:async()=>{const [list,names]=await Promise.all([api<LabResult[]>("GET","lab-results",{query:{limit:200}}),staffNames()]);return fromClient(list,l=>l.map(x=>labRow(x,l,names)));},
- act:{a0:verify},
+ read:async()=>{
+  const [list,names,open,asked]=await Promise.all([api<LabResult[]>("GET","lab-results",{query:{limit:200}}),staffNames(),allUnits({open:"true"}),allPages<BloodReq>("requests")]);
+  const bags=open.ok?open.data:[];
+  const r=fromClient(list,l=>l.map(x=>{
+   const kept=x.kind==="CROSSMATCH"&&bags.some(u=>u.unitId===x.unitId&&upper(u.state)==="RESERVED"&&u.reservation?.patientRef===x.patientRef);
+   return {...labRow(x,l,names),raw:{...x,kept},...(kept?{facts:[[b("Kept for the patient","Gardée pour le patient"),str(x.unitRef)]] as [Bi,string][]}:{})};
+  }));
+  if(r.phase!=="ready"||!list.ok)return r;
+  // Requests that no cross-match answers yet come first, as New: the form then opens with their patient, who is not searched a second time.
+  const waiting=(asked.ok?asked.data:[]).filter(q=>["REQUESTED","ACKNOWLEDGED"].includes(upper(q.status))&&!list.data.some(x=>x.kind==="CROSSMATCH"&&x.patientRef===q.patientRef
+   &&["RECORDED","VERIFIED"].includes(x.status)&&str(x.recordedAt)>=str(q.createdAt))).map((q):RegRow=>({id:q.requestId.slice(0,8).toUpperCase(),key:q.requestId,st:"NEW",raw:q,patientRef:q.patientRef,at:q.createdAt??null,log:[],v:{f0:"",f1:"",f2:"",f3:"",f4:"",f5:""},
+    facts:[[b("Asked for","Demandé"),b(q.units+" x "+q.product.replaceAll("_"," ").toLowerCase(),q.units+" x "+(PRODUCT_FR[q.product]??q.product))]]}));
+  const free=bags.filter(u=>upper(u.state)==="AVAILABLE"&&!expired(u)).sort((x,y)=>str(x.expiresAt).localeCompare(str(y.expiresAt)));
+  const choices:Choices={f3:{list:open.ok?free.map(u=>({v:u.unitRef,l:b([u.groupCode,productWord(u.productCode),day(u.expiresAt)].join(" · "),[u.groupCode,PRODUCT_FR[u.productCode]??u.productCode,day(u.expiresAt)].join(" · "))})):null,
+   other:b("No free bag has this number.","Aucune poche libre ne porte ce numéro."),unread:b("The free bags could not be read. Write the number on the bag.","Les poches libres n’ont pas pu être lues. Écrivez le numéro de la poche.")}};
+  return {...r,rows:[...waiting,...r.rows],ctx:{choices,fill:Object.fromEntries(waiting.map(x=>[x.key,{[PATIENT_KEY]:x.patientRef}]))}};
+ },
+ patientField:"f0",
+ // Only a bag that is kept now can be freed.
+ offers:(row,step)=>step!=="a1"||(row.raw as {kept?:boolean}).kept===true,
+ act:{a0:verify,
+  a1:async(row,input)=>{
+   const u=await api<Unit>("GET","unit/"+str((row.raw as LabResult).unitId));if(!u.ok)return done(u);
+   return withReason(input,reasonCode=>unitStep(u.data,"RELEASE_RESERVATION",{reasonCode}));
+  }},
  actFields:(_,step)=>step==="a0"?SECOND_CHECK:[],
- reasonAct:b("releasing a reservation is a step of the unit (it needs a coded reason); the second check is connected.","libérer une réservation est une étape de l’unité (motif codé requis) ; le double contrôle est connecté."),
  // New cross-match: the patient's group and the crossmatch are two laboratory results; each counts only after a second person verifies it.
- rights:{create:"m15:intake",act:{a0:["m15:second_check","m15:screen_review"]}},
+ rights:{create:"m15:intake",act:{a0:["m15:second_check","m15:screen_review"],a1:"m15:reserve"}},
  create:async(input:Input):Promise<ActResult>=>{
-  const patientRef=await patientOf(input.f0),validUntil=dayEnd(input.f5),sampleRef=codeOf(input.f1);
+  const patientRef=await patientOf(input[PATIENT_KEY]||input.f0),validUntil=dayEnd(input.f5),sampleRef=codeOf(input.f1);
   if(!patientRef)return fail("patient_not_found_exactly");
   if(!validUntil||!sampleRef)return fail("invalid_blood_reference");
   const u=await unitByNumber(input.f3);if(!isUnit(u))return u;
@@ -192,28 +312,20 @@ const compat:Connector={
    const g=await sendOnce("lab-results",{kind:"GROUPING",patientRef,groupCode:str(input.f2),sampleRef,validUntil});
    if(!g.ok)return done(g);
   }
-  return done(await sendOnce("lab-results",{kind:"CROSSMATCH",patientRef,unitId:u.unitId,resultCode:str(input.f4)==="Compatible"?"COMPATIBLE":"INCOMPATIBLE",sampleRef,validUntil}));
+  // "Compatible" is written with the word the hospital's own rule accepts, when it has one word for it.
+  const accepted=[...new Set((await rulesInForce()??[]).map(x=>x.crossmatchAcceptedResult).filter((x):x is string=>!!x))];
+  return done(await sendOnce("lab-results",{kind:"CROSSMATCH",patientRef,unitId:u.unitId,resultCode:str(input.f4)!=="Compatible"?"INCOMPATIBLE":accepted.length===1?accepted[0]:"COMPATIBLE",sampleRef,validUntil}));
  },
  classic:base+"/compatibility-and-reservation?classic=1",
 };
-const issue:Connector={
- read:async()=>{
-  const [open,names]=await Promise.all([allUnits({open:"true"}),staffNames()]);
-  return fromClient(open,list=>list.filter(u=>["RESERVED","ISSUED","RETURNED"].includes(upper(u.state))).map(u=>{
-   const s=upper(u.state),x=u.reservation;
-   const row=unitRow(u,s==="RESERVED"?"NEW":s==="ISSUED"?(x?.wardReceivedAt?"DONE":"SENT"):"HELD",{f0:u.unitRef,f1:"",f2:nameOf(names,x?.issueReceiver),f3:x?.issuedAt?showTime(x.issuedAt,{part:"time"}):"",f4:""});
-   return {...row,log:x?.wardReceivedAt?[{at:x.wardReceivedAt,by:nameOf(names,x.wardReceivedBy),what:b("Received on the ward","Réceptionnée dans le service")}]:[]};
-  }));
- },
- // Receive on the ward (V1292): the nurse signs for the bag; the service and the database refuse the person who issued it.
- rights:{create:"m15:issue",act:{a1:"m15:custody_receive"}},
- act:{a1:async(row:RegRow):Promise<ActResult>=>done(await unitStep(row.raw as Unit,"RECEIVE_ON_WARD"))},
- reasonAct:b("handing over needs the carrier and the transport box (use “Issue a unit”), and a return needs the bag’s condition as a code and a decision on it. Use the working screen.","la remise exige le porteur et la glacière (utilisez « Délivrer »), et un retour exige l’état codé de la poche et une décision. Utilisez l’écran de travail."),
- // Issue a unit: the reserved unit to an independent receiver on shift (the carrier), with the transport box. The service re-checks
- // grouping, crossmatch and compatibility at this moment. The issue time is the service's clock.
- create:async(input:Input):Promise<ActResult>=>{
+/** Issue a unit: the reserved unit to an independent receiver on shift (the carrier), with the transport box. The service re-checks
+ * grouping, crossmatch and compatibility at this moment. The issue time is the service's clock. A free bag whose
+ * cross-match was accepted is first kept for the patient, in the same press. */
+const giveOut=async(input:Input):Promise<ActResult>=>{
   const patient=await patientOf(input.f1);if(!patient)return fail("patient_not_found_exactly");
-  const u=await unitByNumber(input.f0);if(!isUnit(u))return u;
+  const found=await unitByNumber(input.f0);if(!isUnit(found))return found;
+  let u=found;
+  if(upper(u.state)==="AVAILABLE"){const kept=await keepFor(u,patient);if("refused" in kept)return kept.refused;u=kept.unit;}
   if(!samePatient(u,patient))return fail("patient_does_not_match_reservation",409);
   const carrier=fold(str(input.f2));
   if(carrier.length<2)return fail("custody_receiver_required");
@@ -227,7 +339,49 @@ const issue:Connector={
   const who=byRef.length?byRef:full.length?full:rs.data.filter(x=>{const n=called(x).split(" ");return carrier.split(" ").every(w=>n.includes(w));});
   if(who.length!==1)return fail(who.length?"custody_receiver_ambiguous":"custody_receiver_not_on_shift",409);
   return done(await unitStep(u,"ISSUE",{receiverId:who[0].receiverId,transportRef:codeOf(input.f4),...(str(input.unpaidWhy).trim()?{paymentOverrideReason:str(input.unpaidWhy).trim()}:{})}));
+ };
+const issue:Connector={
+ read:async()=>{
+  const [open,names,on,rules]=await Promise.all([allUnits({open:"true"}),staffNames(),api<{receiverId:string}[]>("GET","custody-receivers"),rulesInForce()]);
+  const carriers=on.ok?on.data.map(x=>({v:x.receiverId.toLowerCase(),n:names.get(x.receiverId.toLowerCase())??""})).filter(x=>x.n).sort((x,y)=>x.n.localeCompare(y.n)):null;
+  const r=fromClient(open,list=>list.filter(u=>["RESERVED","ISSUED","RETURNED"].includes(upper(u.state))).map(u=>{
+   const s=upper(u.state),x=u.reservation;
+   const row=unitRow(u,s==="RESERVED"?"NEW":s==="ISSUED"?(x?.wardReceivedAt?"DONE":"SENT"):"HELD",{f0:u.unitRef,f1:"",f2:nameOf(names,x?.issueReceiver),f3:x?.issuedAt?showTime(x.issuedAt,{part:"time"}):"",f4:""});
+   return {...row,log:x?.wardReceivedAt?[{at:x.wardReceivedAt,by:nameOf(names,x.wardReceivedBy),what:b("Received on the ward","Réceptionnée dans le service")}]:[]};
+  }));
+  // The colleagues on shift who may take the bag are offered by name; one alone is written already.
+  const choices:Choices={f2:{list:carriers?.map(x=>({v:x.n,l:b(x.n,x.n)}))??null,other:b("Nobody on shift who may take blood has this name.","Personne de service habilité à prendre le sang ne porte ce nom."),
+   unread:b("The staff on shift could not be read. Write the full name.","Le personnel de service n’a pas pu être lu. Écrivez le nom complet.")}};
+  return r.phase==="ready"?{...r,ctx:{rules,carriers,choices,start:carriers?.length===1?{f2:carriers[0].n}:{}}}:r;
  },
+ // The service keeps its own time of issue; the drawn field starts with now.
+ start:()=>({f3:facilityClock(new Date())}),
+ // Receive on the ward (V1292): the nurse signs for the bag; the service and the database refuse the person who issued it.
+ rights:{create:"m15:issue",act:{a0:"m15:issue",a1:"m15:custody_receive",a2:"m15:return",a3:"m15:return_review"}},
+ act:{
+  // Hand over from the line: the bag and the patient number are still read and compared, only the carrier is chosen instead of written.
+  a0:async(row,input)=>{
+   const u=await unitByNumber(input.bag);if(!isUnit(u))return u;
+   return u.unitId===row.key?giveOut({f0:input.bag,f1:input.patient,f2:input.carrier,f4:input.box,unpaidWhy:input.unpaidWhy??""}):fail("bag_is_not_this_one",409);
+  },
+  a1:async(row:RegRow):Promise<ActResult>=>done(await unitStep(row.raw as Unit,"RECEIVE_ON_WARD")),
+  a2:async(row,input)=>{const conditionCode=reasonOf(input.why).slice(0,80);return conditionCode?done(await unitStep(row.raw as Unit,"RETURN",{conditionCode})):fail("reason_required");},
+  // Another person than the one who took it back decides (service rule): back to an approved place, or destroyed.
+  a3:async(row,input)=>{
+   const reasonCode=reasonOf(input.found);if(!reasonCode)return fail("reason_required");
+   if(input.decision==="AVAILABLE"&&!codeOf(input.place))return fail("storage_not_approved",409);
+   return done(await unitStep(row.raw as Unit,"RETURN_REVIEW",{reasonCode,disposition:str(input.decision),...(input.decision==="AVAILABLE"?{storageCode:codeOf(input.place)}:{})}));
+  },
+ },
+ actFields:(_,step,ctx)=>{
+  const c=ctx as {rules?:Rule[]|null;carriers?:{v:string;n:string}[]|null}|null|undefined;
+  if(step==="a0")return [{k:"bag",l:b("Number on the bag","Numéro sur la poche"),t:"text",r:true},{k:"patient",l:b("Patient number on the request","Numéro du patient sur la demande"),t:"text",r:true},
+   {k:"carrier",l:b("Carrier","Porteur"),r:true,...(c?.carriers?.length?{t:"select" as const,o:c.carriers.map(x=>({v:x.v,l:b(x.n,x.n)}))}:{t:"text" as const})},{k:"box",l:b("Transport box","Glacière de transport"),t:"text",r:true}];
+  if(step==="a3")return [{k:"found",l:b("Condition of the bag","État de la poche"),t:"text",r:true},{k:"decision",l:b("Decision","Décision"),t:"select",r:true,o:[{v:"AVAILABLE",l:b("Back to stock","Remettre en stock")},{v:"DISCARD",l:b("Destroy","Éliminer")}]},
+   {...placeField(c?.rules),l:b("Storage (when it goes back to stock)","Stockage (si elle retourne en stock)"),r:false}];
+  return [];
+ },
+ create:giveOut,
  classic:base+"/blood-unit-issue-and-return?classic=1",
 };
 const verifyScreen:Connector={
@@ -291,12 +445,16 @@ const monitor:Connector={
 };
 const reactions:Connector={
  read:async()=>{const [list,names]=await Promise.all([api<OpenReaction[]>("GET","open-reactions"),staffNames()]);return fromClient(list,l=>l.map(x=>({id:x.unitRef,key:x.unitId,version:x.version,raw:x,patientRef:x.patientRef,at:x.reportedAt,
-  st:"OPEN",v:{f0:"",f1:x.unitRef,f2:[x.category?words(x.category):"",x.severity?words(x.severity):""].filter(Boolean).join(" · "),f3:""},
+  // Reported means under investigation: the doctors were told at once, so there is no separate step to start it. What is left is the doctor's conclusion.
+  st:"PROGRESS",v:{f0:"",f1:x.unitRef,f2:[x.category?words(x.category):"",x.severity?words(x.severity):""].filter(Boolean).join(" · "),f3:""},
   log:x.reportedAt?[{at:x.reportedAt,by:nameOf(names,x.reportedBy),what:b("Reaction reported","Réaction signalée")}]:[]})));},
  detail:timeline,
- reasonAct:b("the review of a reaction needs an imputability code, which the drawn form does not carry.","la revue d’une réaction exige un code d’imputabilité, que le formulaire dessiné ne porte pas."),
+ // Conclude: the review by a doctor who is not the one who reported it (service rule). The reason written is the conclusion.
+ act:{a1:async(row,input)=>{const x=row.raw as OpenReaction;return done(await sendOnce("action/"+x.unitId,{action:"REVIEW_REACTION",expectedVersion:x.version,
+  review:{imputability:str(input.imputability),category:str(input.category)||null,severity:str(input.severity)||null,note:str(input.why).trim().slice(0,500)}}));}},
+ actFields:(_,step)=>step==="a1"?REVIEW:[],
  // Report a reaction on the running transfusion: category and grade are left for the physician's review (NOT_YET_KNOWN, NOT_YET_GRADED).
- rights:{create:"m15:monitor"},
+ rights:{create:"m15:monitor",act:{a1:"m15:reaction_review"}},
  create:async(input:Input):Promise<ActResult>=>{
   const patient=await patientOf(input.f0);if(!patient)return fail("patient_not_found_exactly");
   const u=await unitByNumber(input.f1);if(!isUnit(u))return u;
@@ -399,9 +557,10 @@ const requests:Connector={
  reasonAct:b("a request is closed once its units are issued; only the person who asked can cancel it, from the patient record.","une demande se clôt une fois les poches délivrées ; seul le demandeur peut l’annuler, depuis le dossier du patient."),
  // Request blood: ward and prescriber travel with the indication. Consent is claimed only when the requester ticks "Transfusion consent
  // obtained" (owner decision 2026-12-19); while the hospital requires consent (M15 blood_request_consent_required) an unticked request is refused.
+ patientField:"f0",
  rights:{create:"m15:request",act:{a0:"m15:reserve",a1:"m15:reserve",a2:"m15:reserve"}},
  create:async(input:Input):Promise<ActResult>=>{
-  const patientRef=await patientOf(input.f0);if(!patientRef)return fail("patient_not_found_exactly");
+  const patientRef=await patientOf(input[PATIENT_KEY]||input.f0);if(!patientRef)return fail("patient_not_found_exactly");
   const product=PRODUCT[str(input.f2)],urgency=URGENCY[str(input.f4)];
   if(!product||!urgency)return fail("invalid_blood_action");
   const indication=[str(input.f5).trim(),"Ward: "+str(input.f1).trim(),"Prescriber: "+str(input.f6).trim()].join("\n").slice(0,1000);

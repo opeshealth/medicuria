@@ -40,3 +40,27 @@ test("the portal desk asks for this patient's bookings and says when a list is c
  assert.match(d,/limit:100,patient:row\.subject_ref/);
  assert.equal(d.match(/list\.rows\.length>=100&&/g)?.length,4);
 });
+test("the statistician reads money as money, counts as counts, and is shown no code",()=>{
+ const c=read("components/support-clinics/connections-18.ts"),figures=block(c,"function statConn(","type Rep=");
+ // Sums come split by currency only: leaving every split out hid all the money.
+ assert.match(figures,/split\.length===1&&currency/);
+ assert.match(figures,/displayValue\(read,"fr"\)/);
+ // A plain count has no denominator; its number must not become a dash.
+ assert.match(figures,/x\.numerator\?\?\(x\.denominator==null\?val:""\)/);
+ assert.match(figures,/ref:areaBi\(a\)/);
+ for(const [from,to] of [["const catalogue:Conn=","const history_:Conn="],["const history_:Conn=","type SRep="],["const indicators:Conn=","type Sched="],["const schedules:Conn=","const EVERY"]])
+  assert.doesNotMatch(block(c,from,to),/ref:x\.(?:reportKey|metricKey|indicatorKey)|f1:x\.requiredPermission/,from);
+});
+test("the statistician chooses figures, indicators and readers by name and never types a key",()=>{
+ const c=read("components/support-clinics/connections-18.ts");
+ assert.match(block(c,"const areas:Conn=","const STAT_AREAS"),/figureField\("indicator"/);
+ const check=block(c,"const quality:Conn=","const reportforms:Conn=");
+ assert.match(check,/figureField\("figure"/);assert.match(check,/indicatorKey:figure/);
+ assert.match(block(c,"const catalogue:Conn=","const history_:Conn="),/"ticks"/);
+});
+test("what is in use is not counted as work that waits, and New report opens the form at once",()=>{
+ const c=read("components/support-clinics/connections-18.ts");
+ for(const n of ["catalogue","indicators","schedules"])assert.match(block(c,"const "+n+":Conn=","list:async"),/settled:\["ACTIVE","OFF"\]/,n);
+ assert.match(c,/createHref:screenPath\("M28-S24"\)\+"\?do=new"/);
+ assert.match(read("components/statistics/StatReports.tsx"),/get\("do"\)!==NEW/);
+});

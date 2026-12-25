@@ -12,6 +12,7 @@ import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {showTime} from "../../lib/facility-profile";
+import {dayMoment} from "../../lib/lab/row-words";
 import {uuid} from "../../lib/clinical-bff";
 import {clearLabTask,handoffLabTask,type LabContext as TaskContext,type LabTask} from "./lab-workflow";
 import {plainCode,type Lang,type LabText} from "./lab-text";
@@ -23,6 +24,8 @@ export const s=(v:unknown)=>v==null?"":String(v);
 export const rows=(v:unknown):Row[]=>Array.isArray(v)?v as Row[]:[];
 export const words=(v:unknown):string[]=>Array.isArray(v)?v.filter((x):x is string=>typeof x==="string"):[];
 export const when=(v:unknown)=>v?showTime(String(v)):"—";
+/** A calendar day (an expiry, a planned service, a promised result) in the hospital's own date format, without a time. */
+export const whenDay=(v:unknown)=>dayMoment(v)?showTime(dayMoment(v),{part:"date"}):"—";
 
 export type Lab={
  lang:Lang;t:LabText;busy:boolean;

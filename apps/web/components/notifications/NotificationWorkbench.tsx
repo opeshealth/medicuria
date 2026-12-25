@@ -5,6 +5,7 @@ import {stayOpen} from "../../lib/ui/forget-on-new-person";
 import {serverMessage} from "../../lib/clinical/server-message";
 import {clientIntents,requestIntent} from "../../lib/uuid";
 import {stateWord} from "../reliability/state-words";
+import {noticeKind} from "../../lib/app-shell/notice-words";
 import {screenLabel} from "../../lib/app-shell/workforce-routes.mjs";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {joinFirstPage} from "../../lib/app-shell/first-page.mjs";
@@ -222,17 +223,17 @@ export function NotificationWorkbench({screen}:{screen:Screen}){
    {!shown.length?<StateMessage kind="empty" message={t.empty}/>:<div className={styles.tableWrap}><table className={styles.table}>
     <thead><tr><th><span className="visually-hidden">{t.select}</span></th><th>{t.open}</th><th>{t.state}</th><th>{t.channel}</th><th>{t.template}</th><th>{t.attempts}</th><th>{t.sent}</th><th>{t.created}</th></tr></thead>
     <tbody>{shown.map(j=>{const ackable=["DELIVERED","ESCALATED"].includes(j.state);return <tr key={j.item_id}>
-     <td><input type="checkbox" aria-label={t.select+": "+(j.template_ref||t.noTemplate)+", "+showTime(j.created_at)} disabled={!ackable||busy} checked={checkedIds.includes(j.item_id)} onChange={e=>setCheckedIds(prev=>e.target.checked?[...prev,j.item_id]:prev.filter(x=>x!==j.item_id))}/></td>
-     <td><button type="button" className="button-open" aria-haspopup="dialog" onClick={()=>void pick(j)}><Eye className="icon-md" aria-hidden="true"/>{t.open}<span className="visually-hidden">: {j.template_ref||t.noTemplate}, {showTime(j.created_at)}</span></button></td>
-     <td>{label(j.state)}</td><td>{stateWord(lang,j.channel)}</td><td>{j.template_ref||"—"}</td><td>{j.delivery_attempts}/{j.max_attempts}</td><td>{j.sent_at?showTime(j.sent_at):"—"}</td><td>{showTime(j.created_at)}</td></tr>;})}</tbody></table></div>}
+     <td><input type="checkbox" aria-label={t.select+": "+(noticeKind(j.template_ref,lang)||t.noTemplate)+", "+showTime(j.created_at)} disabled={!ackable||busy} checked={checkedIds.includes(j.item_id)} onChange={e=>setCheckedIds(prev=>e.target.checked?[...prev,j.item_id]:prev.filter(x=>x!==j.item_id))}/></td>
+     <td><button type="button" className="button-open" aria-haspopup="dialog" onClick={()=>void pick(j)}><Eye className="icon-md" aria-hidden="true"/>{t.open}<span className="visually-hidden">: {noticeKind(j.template_ref,lang)||t.noTemplate}, {showTime(j.created_at)}</span></button></td>
+     <td>{label(j.state)}</td><td>{stateWord(lang,j.channel)}</td><td>{noticeKind(j.template_ref,lang)||"—"}</td><td>{j.delivery_attempts}/{j.max_attempts}</td><td>{j.sent_at?showTime(j.sent_at):"—"}</td><td>{showTime(j.created_at)}</td></tr>;})}</tbody></table></div>}
    {rows.length>=25&&<div className={styles.actions}><button type="button" className={v24.secondary} disabled={busy} onClick={()=>void load(rows[rows.length-1])}><ChevronDown className="icon-md" aria-hidden="true"/>{t.more}</button></div>}
   </div>}
   {/* The chosen notification opens in front of the list, not below it. */}
-  <DetailPanel open={!!sel&&screen!=="M37-S03"} onClose={()=>setSel(null)} title={sel?.template_ref||t.noTemplate} closeLabel={lang==="fr"?"Fermer":"Close"}>
+  <DetailPanel open={!!sel&&screen!=="M37-S03"} onClose={()=>setSel(null)} title={noticeKind(sel?.template_ref,lang)||t.noTemplate} closeLabel={lang==="fr"?"Fermer":"Close"}>
   {sel&&<div className={styles.details}>
    {notice&&<p className={styles.notice} role="status">{notice}</p>}
    <dl>
-    <div><dt>{t.template}</dt><dd>{sel.template_ref||t.noTemplate}</dd></div><div><dt>{t.created}</dt><dd>{showTime(sel.created_at)}</dd></div><div><dt>{t.state}</dt><dd>{label(sel.state)}</dd></div>
+    <div><dt>{t.template}</dt><dd>{noticeKind(sel.template_ref,lang)||t.noTemplate}</dd></div><div><dt>{t.created}</dt><dd>{showTime(sel.created_at)}</dd></div><div><dt>{t.state}</dt><dd>{label(sel.state)}</dd></div>
     {sel.next_attempt_at&&<div><dt>{t.nextAttempt}</dt><dd>{showTime(sel.next_attempt_at)}</dd></div>}
     {sel.ack_deadline_at&&<div><dt>{t.deadline}</dt><dd>{showTime(sel.ack_deadline_at)}</dd></div>}
     {sel.last_error_class&&<div><dt>{t.error}</dt><dd>{stateWord(lang,sel.last_error_class)}{sel.last_error_code?" · "+stateWord(lang,sel.last_error_code):""}</dd></div>}

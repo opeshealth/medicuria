@@ -131,7 +131,8 @@ test("template search, module/media filters, canonical filter and list navigatio
  assert.ok(read("apps/web/app/documents/page.tsx").includes("DocumentCatalog"));
 });
 test("I18N-04: a template's catalogue French title is shown first in French",()=>{
- assert.match(layout,/template\.titleFr\?\.trim\(\)\|\|frenchText\(template\.title\)/);
+ // The catalogue title comes first when it is a translation; a copy of the English title is none.
+ assert.match(layout,/ownFr=template\.titleFr\?\.trim\(\)/);assert.match(layout,/ownFr&&ownFr!==template\.title\?ownFr:frenchText\(template\.title\)/);
  assert.match(layout,/lang==="fr"&&titleFr\?titleFr:<PrintText text=\{template\.title\}/);
  assert.match(layout,/<PrintMark id=\{template\.id\} title=\{template\.title\} titleFr=\{titleFr\}/);
 });

@@ -107,6 +107,30 @@ test("the calendar shows today's appointment that was booked long ago, and says 
  assert.ok(p.host.querySelector("[data-appointments-more]"),"more can be read");
  await p.close();
 });
+test("today's appointments stand first; the days that have passed come under them",async()=>{
+ const day=86400000,at=ms=>new Date(Date.now()+ms).toISOString(),row=(i,patient,ms)=>({id:i,status:"CONFIRMED",version:1,starts_at:at(ms),ends_at:at(ms),patient_ref:patient,resource_code:"GENERAL_MEDICINE"});
+ answer=url=>{const w=who(url);if(w)return w;
+  if(url.includes("appointments/page"))return {body:{items:[row(id(5,1),A.patient,-3*day),row(id(5,2),B.patient,0)],total:2}};
+  return {body:{items:[]}};};
+ const {ReceptionPage}=load(OFFICE+"ReceptionPages.tsx");
+ const p=await mount(h(ReceptionPage,{page:"appointments",ctx:ctx()}));await settle();await settle();
+ const text=p.host.textContent;
+ assert.ok(text.indexOf("CLOSED PERSON")>=0&&text.indexOf("CLOSED PERSON")<text.indexOf("KEPT PERSON"),"the patient of today is above the one of three days ago");
+ await p.close();
+});
+test("a new task: the kind is named in words, and a normal task for today stands chosen",async()=>{
+ answer=url=>{const w=who(url);if(w)return w;
+  if(url.includes("/policies"))return {body:{policies:[{policyId:id(8,1),categorySystem:"x",categoryCode:"WOUND_CARE",sourceRef:"SYNTHETIC demo value",status:"ACTIVE"}]}};
+  return {body:{items:[],wards:[]}};};
+ const {ReceptionPage}=load(OFFICE+"ReceptionPages.tsx");
+ const p=await mount(h(ReceptionPage,{page:"tasks",ctx:ctx()}));await settle();
+ const add=[...p.host.querySelectorAll("button")].find(b=>/Add task/.test(b.textContent));
+ await act(async()=>{add.click();});await settle();await settle();
+ const form=p.host.querySelector('[data-reception-card="task-add"]'),values=[...form.querySelectorAll("select")].map(s=>s.value);
+ assert.match(form.textContent,/Wound care/);assert.doesNotMatch(form.textContent,/WOUND_CARE|SYNTHETIC/);
+ assert.ok(values.includes("today")&&values.includes("ROUTINE"),values.join(","));
+ await p.close();
+});
 test("the free times of the day are offered; a read that failed is never called no free time",async()=>{
  const res=id(6,1);let fail=false;const seen=[];
  answer=url=>{const w=who(url);if(w)return w;

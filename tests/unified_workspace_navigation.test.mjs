@@ -605,7 +605,11 @@ test("pharmacy sidebar: the queue count is read only when its item is on the men
  assert.deepEqual(current("/workforce/pharmacy/medication-stock-and-expiry?view=stock"),["Inventory"]);
  assert.deepEqual(current("/workforce/pharmacy/medication-stock-and-expiry"),["Stock & Expiry"]);
  // Only items marked "match":"exact" take precedence by their query: the laboratory Settings item keeps its current behaviour.
- assert.ok(Object.entries(nav.drawn).every(([role,menu])=>role==="R11"||role==="R39"||role==="JOB-ITADMINISTRATOR"||role==="R41"||!JSON.stringify(menu).includes('"match"')));
+ // The pharmacist's own job menu has the same Settings line as the drawn pharmacy menu (25 December 2026): the pharmacist retires and approves the pharmacy rules there.
+ const pharmacist=route=>[...sidebar(render({route,statuses:allAvailable(),extra:{roleProfile:"JOB-PHARMACIST"}})).matchAll(/<a[^>]*aria-current="page"[^>]*><svg[\s\S]*?<\/svg><span(?: data-text="[^"]*")?>([^<]*)/g)].map(m=>m[1].replaceAll("&amp;","&"));
+ assert.deepEqual(pharmacist("/workforce/pharmacy/clinical-release-review?view=settings"),["Settings"]);
+ assert.deepEqual(pharmacist("/workforce/pharmacy/clinical-release-review"),["Medication Review"]);
+ assert.ok(Object.entries(nav.drawn).every(([role,menu])=>role==="R11"||role==="JOB-PHARMACIST"||role==="R39"||role==="JOB-ITADMINISTRATOR"||role==="R41"||!JSON.stringify(menu).includes('"match"')));
  // The administration drawing (15) shares four screens between two pages each; those items choose their page with ?view= and are the only ones that match exactly.
  for(const role of ["R39","R41"])for(const item of nav.drawn[role].sections.flatMap(s=>s.items))if(item.match==="exact")assert.match(item.href,/\?view=(competency|requests|erasure|settings|pharmacy)$/,role+": "+item.en);
 });

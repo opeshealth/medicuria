@@ -23,7 +23,9 @@ function Inner(p:EntryProps){
  const screen=p.slugs[p.slug]??p.slug;
  const record=p.recordId??sp?.get("record")??null;
  const role=p.role??sp?.get("role")??null;
- const href=(s:string,rec?:string)=>(p.routes[s]??"/workforce")+(rec?"?record="+encodeURIComponent(rec):"");
+ // The job in the address goes along to the next page: without it a record would not know whose steps to offer.
+ const kept=sp?.get("role");
+ const href=(s:string,rec?:string)=>{const q=[kept?"role="+encodeURIComponent(kept):"",rec?"record="+encodeURIComponent(rec):""].filter(Boolean).join("&");return (p.routes[s]??"/workforce")+(q?"?"+q:"");};
  return <Workspace dw={p.dw} spec={spec} conns={p.conns} screen={screen} recordId={record} role={role} press={sp?.get("do")??null} about={sp?.get("for")??null} user={p.user} href={href} settingsWhy={p.settingsWhy} toggles={p.toggles} looks={p.looks}/>;
 }
 export function DrawnEntry(p:EntryProps){

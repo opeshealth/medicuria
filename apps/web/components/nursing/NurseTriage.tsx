@@ -448,7 +448,11 @@ export function NurseTriage({again:openAgain=false}:{again?:boolean}={}){
     .filter(st=>!done.current.has(stepKey(row.caseId,st)));
    const result=await sendTriageSteps({ledger:ledger.current,caseId:row.caseId,revision,screen:"M03-S03",steps,post:post(row.patientId,row.caseId),
     onStepDone:(st,receipt)=>{done.current.add(stepKey(row.caseId,st));if(st.action==="ESCALATION_RAISED")flagged.current.add(row.caseId);revs.current.set(row.caseId,receipt.revision);}});
-   if(result.kind!=="done"){explain(result);void load();return;}
+   if(result.kind!=="done"){
+    // A refused reading was not recorded: the next press measures the time again, instead of sending the refused one for ever.
+    if(result.kind==="refused")for(const [key,o] of measured.current)if(!done.current.has(stepKey(row.caseId,{action:"OBSERVATION_RECORD",extra:{observation:o}})))measured.current.delete(key);
+    explain(result);void load();return;
+   }
    const attest=result.receipts[result.receipts.length-1],h=readHandoff(attest);
    // The priority: clinical-core lets a second clinician set it when the hospital asks for that (maker-checker); the nurse is told so.
    // Any other answer means the priority is not stored, and that is said in red: the doctor's queue then shows no priority.

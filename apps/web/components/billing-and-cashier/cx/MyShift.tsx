@@ -110,7 +110,7 @@ export function MyShift(){
   {shifts.failure&&<Note tone="urg">{w("The billing service is not answering")}</Note>}
   {!current?<Card><Note tone="warn" icon={<Lock aria-hidden="true"/>}>{w("No shift is open.")}</Note><Actions items={[openAct]} open={open} setOpen={setOpen} onDone={done}/></Card>
   :<Card><div className="cx-row between"><h2>{shiftNo(current)} · {who(current)}</h2><Badge s={str(current.status)==="SUBMITTED"?"Counted":"Open"}/></div>
-   <Line a={w("Opened")} b={f.time(current.openedAt)}/>
+   <Line a={w("Opened")} b={f.when(current.openedAt)}/>
    <Line a={w("Start amount")} b={f.money(current.openingFloatMinor,cur)}/>
    <Line a={w("Cash taken, less cash refunds")} b={current.openingFloatMinor==null?"—":f.money(exp-numv(current.openingFloatMinor),cur)}/>
    {otherWays.map(x=><Line key={str(x.code)} a={tenders.name(x.code)} b={byTender?f.money(byTender.filter(t=>str(t.tenderCode)===str(x.code)).reduce((s,t)=>s+numv(t.amountMinor),0),cur):"—"}/>)}

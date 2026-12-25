@@ -10,6 +10,7 @@ import {formatMinor} from "../../lib/billing-and-cashier/format";
 import {useCallback,useEffect,useMemo,useState,type CSSProperties,type ReactNode} from "react";
 import {Check,ChevronLeft,ChevronRight,ClipboardCheck,Clock4,FileText,Pencil,Phone,Plus,Send,X} from "lucide-react";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
+import {nameAlone} from "../../lib/lab/row-words";
 import {useFacilityProfile} from "../../lib/facility-profile";
 import {useStaffNames} from "../notes/use-staff-names";
 import {recordNumber} from "../../lib/registry/patient-search";
@@ -498,7 +499,7 @@ function Results({t}:{t:LabPageText}){
   <Flow now={4}/>
   {!list?<ReadLine failed={failed} reload={reread}/>
    :list.length?<div>{list.map(r=><DrawnRow key={s(r.notificationId)||s(r.orderId)} urgent={tab==="critical"} c="250px 1fr 180px 130px 260px">{[
-    <Who key="w" patientId={r.patientId} name={patient(r.patientId)} sub={recordNumber(s(r.patientId))}/>,
+    <Who key="w" patientId={r.patientId} name={nameAlone(patient(r.patientId))} sub={recordNumber(s(r.patientId))}/>,
     tab==="critical"?<b>{testNames(r.testCode)}</b>:<><b>{testNames(r.testCodes)}</b><small>{r.correction?(lang==="fr"?"Correction envoyée":"Correction sent"):t.since} {when(r.requestedAt)}</small></>,
     tab==="critical"?<><b>{finding(r)}</b><small>{criticalState(r,lang)} · {t.due} {when(r.dueAt)}</small></>:(()=>{const values=valuesOf(r);return values.length&&(tab==="validate"||tab==="release")?<>{values.map(x=><div key={s(x.resultId)}><b className={s(x.interpretation).startsWith("CRITICAL")?css.red:undefined}>{plainCode(s(x.analyteCode),lang)} {valueWords(x,lang)}</b>
      {x.amendsResultId?<small>{lang==="fr"?"au lieu de":"instead of"} {valueWords({valueKind:x.valueKind,valueNumeric:x.replacedValueNumeric,valueText:x.replacedValueText,unit:x.replacedUnit},lang)}</small>
@@ -510,7 +511,7 @@ function Results({t}:{t:LabPageText}){
    :<Empty>{t.noRows}</Empty>}
   {failed&&list&&<StaleLine reload={reread}/>}
   <SidePanel open={!!preview} onClose={()=>setPreview(null)} title={lang==="fr"?"Aperçu des résultats":"Preview of the results"} closeLabel={t.close}>
-   {preview&&<ResultPreview order={s(preview.orderId)} name={patient(preview.patientId)} number={recordNumber(s(preview.patientId))}/>}</SidePanel>
+   {preview&&<ResultPreview order={s(preview.orderId)} name={nameAlone(patient(preview.patientId))} number={recordNumber(s(preview.patientId))}/>}</SidePanel>
  </div>;
 }
 /**
@@ -562,7 +563,7 @@ function Patients({t}:{t:LabPageText}){
   <div className={css.bar}><input className={css.input+" "+css.inputWide} type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder={t.findPatient} aria-label={t.findPatient}/></div>
   {!orders.rows?<ReadLine failed={orders.failed} reload={()=>void orders.load()}/>
    :shown.length?<div>{shown.map(([id,{order,count}])=><DrawnRow key={id} c="280px 1fr 120px 200px">{[
-    <Who key="w" patientId={id} name={patient(id)} sub={recordNumber(id)}/>,
+    <Who key="w" patientId={id} name={nameAlone(patient(id))} sub={recordNumber(id)}/>,
     <><b>{testNames(order.testCodes)}</b><small>{t.lastRequest}: {when(order.requestedAt)} · {t.ordersCount}: {count}</small></>,
     <span className={css.pill+" "+statusTone(order.status)}>{labStatus(lt,lang,order.status)}</span>,
     <button key="h" type="button" className={css.chip} onClick={()=>openPatient(id)}>{t.openHistory}</button>]}</DrawnRow>)}</div>

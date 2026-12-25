@@ -34,3 +34,11 @@ test("Add staff member closes once everything is saved and the page says it; a p
  assert.match(s,/const finish=/);assert.match(s,/if\(!person&&lines\.every\(l=>l\.tone==="ok"\)\)\{say\(/);
  assert.equal(s.match(/setDone\(/g).length,1,"every success goes through finish()");
 });
+/** 25 December 2026: these three opened a form that nobody could save and that only pointed to another place. */
+test("Reassess, Link to existing record and Attach file never open a form that cannot be saved",()=>{
+ const s=read(ED+"EdCase.tsx");
+ assert.doesNotMatch(s,/(?:doneBtn|f\.open)\("(?:reassess|link|attach)"/);
+ assert.equal(s.match(/<OpenLink [^>]*href=\{reassessHref\(row\)\}/g)?.length,2,"the header and the triage tab open the repeat triage in one press");
+ assert.match(s,/label=\{tr\("Link to existing record"[^>]*href=\{screenRoute\("M01-S05"\)\}/);
+ assert.match(s,/<StoredDocuments owner="ed-case"/,"files are attached in the card itself");
+});

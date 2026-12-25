@@ -12,7 +12,8 @@ import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {DrawnDialog,FormDialog} from "../drawn-work/DrawnKit";
 import {useFacilityProfile} from "../../lib/facility-profile";
 import {refusalText,useImagingPost} from "./ImagingDrawnForms";
-import {imagingHref} from "./imaging-drawn-text";
+import {stateLabel} from "../../lib/clinical/server-message";
+import {MODALITY,PRIORITY,STATUS,imagingHref,modOf,type Drawn,type Pri} from "./imaging-drawn-text";
 
 type W=[string,string];
 const pick=(lang:Lang,w:W)=>lang==="fr"?w[1]:w[0];
@@ -90,12 +91,12 @@ export function PatientExtras({lang,patient}:{lang:Lang;patient?:{name:string;nu
  </div>;
 }
 /** Reports: the drawn charts of one tab, counted from the rows read. */
-export function ChartExtras({part,lang,orders,screening,dose}:{part:"turnaround"|"safety"|"money";lang:Lang;orders:{st:string;pri:string}[]|null;screening:{screeningState:string}[]|null;dose:{modalityCode:string}[]|null}){
+export function ChartExtras({part,lang,orders,screening,dose}:{part:"turnaround"|"safety"|"money";lang:Lang;orders:{st:Drawn;pri:Pri}[]|null;screening:{screeningState:string}[]|null;dose:{modalityCode:string}[]|null}){
  const open=orders?orders.filter(o=>!["Released","Cancelled","Verified"].includes(o.st)):null;
- if(part==="turnaround")return <><CountCard lang={lang} id="ch-step" icon={ChartColumn} title={["Open orders waiting at each step","Demandes ouvertes en attente à chaque étape"]} rows={countBy(open,o=>o.st)}/>
-  <CountCard lang={lang} id="ch-pri" icon={ChartColumn} title={["Orders by priority","Demandes par priorité"]} rows={countBy(orders,o=>o.pri)}/></>;
- if(part==="safety")return <><CountCard lang={lang} id="ch-scr" icon={ShieldCheck} title={["Screening results","Résultats du dépistage"]} rows={countBy(screening,r=>r.screeningState)}/>
-  <CountCard lang={lang} id="ch-rad" icon={Radiation} title={["Scans with radiation","Examens avec rayonnement"]} rows={countBy(dose?.filter(r=>r.modalityCode!=="US"),r=>r.modalityCode)}/></>;
+ if(part==="turnaround")return <><CountCard lang={lang} id="ch-step" icon={ChartColumn} title={["Open orders waiting at each step","Demandes ouvertes en attente à chaque étape"]} rows={countBy(open,o=>STATUS[lang][o.st])}/>
+  <CountCard lang={lang} id="ch-pri" icon={ChartColumn} title={["Orders by priority","Demandes par priorité"]} rows={countBy(orders,o=>PRIORITY[lang][o.pri])}/></>;
+ if(part==="safety")return <><CountCard lang={lang} id="ch-scr" icon={ShieldCheck} title={["Screening results","Résultats du dépistage"]} rows={countBy(screening,r=>stateLabel(r.screeningState,lang))}/>
+  <CountCard lang={lang} id="ch-rad" icon={Radiation} title={["Scans with radiation","Examens avec rayonnement"]} rows={countBy(dose?.filter(r=>r.modalityCode!=="US"),r=>MODALITY[lang][modOf(r.modalityCode)])}/></>;
  return <Card id="ch-pay" icon={ChartColumn} title={pick(lang,["Value of orders by payment status","Valeur des demandes par état du paiement"])}><div className="row"><GoButton href={imagingHref("payment-and-cover")+"#pay-value"} icon={ChartColumn} label={pick(lang,["Payment and cover","Paiement et couverture"])}/></div></Card>;
 }
 /** Registers: the two drawn register buttons whose printouts open on their own pages. */

@@ -44,15 +44,15 @@ export function stockForms(page:string,record:boolean):DrawnForm[]{
 }
 
 /** Options hook for the drawn selects read from the service: each source is read once per opened dialog (facility-scoped by the service). */
-export function useSourceOptions(sources:string[],withRetired=false):Record<string,Opt[]>{
+export function useSourceOptions(sources:string[],withRetired=false,fr=false):Record<string,Opt[]>{
  const key=[...new Set(sources)].filter(s=>OPTION_SOURCES[s]).sort().join(",");
  const [opts,setOpts]=useState<Record<string,Opt[]>>({});
  useEffect(()=>{
   let live=true;
   for(const src of key?key.split(","):[])
-   void listRows(OPTION_SOURCES[src].path).then(rows=>{if(live)setOpts(o=>({...o,[src]:toOptions(src,rows,withRetired)}));}).catch(()=>{if(live)setOpts(o=>({...o,[src]:[]}));});
+   void listRows(OPTION_SOURCES[src].path).then(rows=>{if(live)setOpts(o=>({...o,[src]:toOptions(src,rows,withRetired,fr)}));}).catch(()=>{if(live)setOpts(o=>({...o,[src]:[]}));});
   return ()=>{live=false;};
- },[key,withRetired]);
+ },[key,withRetired,fr]);
  return opts;
 }
 /** One drawn form of the stock office, sent as stock-form-wiring.ts says. The version of the record is read just before a step is sent. */
@@ -65,7 +65,7 @@ function Dialog({form:drawnForm,page,lang,refText,row,onClose,onSaved,title}:{ti
  const wire=wireFor(page,form.id);const wid=wire?wireId(wire,row):null;
  const fr=lang==="fr";const fill=(s:string)=>s.replace(/\{ref\}/g,refText).replace(/\{currency\}/g,currency||"");
  const rules=page==="settings"&&form.id==="rules";
- const loaded=useSourceOptions(wire&&wid!==null?form.fields.flatMap(f=>f.source?[String(f.source)]:[]):[]);
+ const loaded=useSourceOptions(wire&&wid!==null?form.fields.flatMap(f=>f.source?[String(f.source)]:[]):[],false,fr);
  /** New item: the class comes from the fixed list the service accepts; an item of the same name asks for one more tick. */
  const newItem=page==="items"&&form.id==="newitem";const [sameName,setSameName]=useState(false);
  /** Staff appear by name from the HR staff directory; the grant reference stays when the directory cannot be read. */

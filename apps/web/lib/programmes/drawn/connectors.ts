@@ -150,8 +150,6 @@ const WHY_READ_DEFAULT:Why=["No service gives this list yet.","Aucun service ne 
 export const whyNoRead=(id:string):Why=>NR[id]??WHY_READ_DEFAULT;
 export const whyNoStep=(_id:string):Why=>WHY_STEP;
 export const whyNoCreate=(_id:string):Why=>WHY_CREATE;
-export const WHY_ATTACH:Why=["Files are not stored for programme records yet.","Les fichiers ne sont pas encore conservés pour les dossiers des programmes."];
-export const WHY_CORRECT:Why=["No service corrects this record yet.","Aucun service ne corrige encore cet enregistrement."];
 
 export const connectorOf=(id:string)=>CONNECTORS[id]??null;
 export const stepWrite=(screen:string,step:string)=>CONNECTORS[screen]?.steps?.[step]??null;

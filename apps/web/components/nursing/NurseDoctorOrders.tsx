@@ -65,7 +65,7 @@ export const ORDERS_TEXT={
   staffFailed:"The staff list could not be read, so the orders from doctors cannot be told apart. Try again later.",retry:"Try again",
   eReason:"Choose a reason",doneOk:"Saved. The order is recorded as done.",notDoneOk:"Saved. The doctor sees that the order was not done.",refused:"Not saved: ",
   medCannot:"A dose that is not given is recorded in the medication round, with its reason.",repeatsNot:"Repeating orders are the ward round's orders, due again on the round. Record each round there.",recordRound:"Record round",wardNone:"No ward order is listed for this ward.",wardUnread:"A patient's ward orders could not be read.",bed:"Bed",
-  wardNot:"The ward round's orders are shown on Ward round and Handover; this list has no reading of them yet.",me:"Me",someone:"Not named",wardLevel:"Whole ward",search:"Search patient or order"},
+  wardNot:"Checks added on the ward round are done from Ward round.",me:"Me",someone:"Not named",wardLevel:"Whole ward",search:"Search patient or order"},
  fr:{title:"Prescriptions médicales",sub:"Exécuter puis signer. Les médicaments sont notés dans la tournée.",patient:"Patient",order:"Prescription",by:"Prescrit par",state:"État",action:"Action",
   all:"Tous",due:"À faire",repeats:"Chaque heure",done:"Fait",notDone:"Non fait",giveDose:"Donner la dose",markDone:"Marquer fait",cannot:"Impossible",
   whyNot:"Pourquoi ?",chooseReason:"Choisir un motif",details:"Détails",cancel:"Annuler",tell:"Prévenir le médecin",saving:"Enregistrement…",
@@ -74,7 +74,7 @@ export const ORDERS_TEXT={
   staffFailed:"La liste du personnel n’a pas pu être lue : les prescriptions des médecins ne peuvent pas être distinguées. Réessayez plus tard.",retry:"Réessayer",
   eReason:"Choisissez un motif",doneOk:"Enregistré. La prescription est notée comme faite.",notDoneOk:"Enregistré. Le médecin voit que la prescription n’a pas été faite.",refused:"Non enregistré : ",
   medCannot:"Une dose non donnée se note dans la tournée des médicaments, avec son motif.",repeatsNot:"Les prescriptions répétées sont celles du tour de salle, dues à nouveau à chaque tournée. Notez chaque tournée là-bas.",
-  recordRound:"Saisir le passage",wardNone:"Aucune prescription de service n’est listée pour ce service.",wardUnread:"Les prescriptions d’un patient n’ont pas pu être lues.",bed:"Lit",wardNot:"Les prescriptions du tour de salle figurent dans Tour de salle et Transmissions ; cette liste ne les lit pas encore.",me:"Moi",someone:"Non nommé",wardLevel:"Tout le service",search:"Chercher un patient ou une prescription"},
+  recordRound:"Saisir le passage",wardNone:"Aucune prescription de service n’est listée pour ce service.",wardUnread:"Les prescriptions d’un patient n’ont pas pu être lues.",bed:"Lit",wardNot:"Les contrôles ajoutés pendant la tournée se font depuis Tour de salle.",me:"Moi",someone:"Non nommé",wardLevel:"Tout le service",search:"Chercher un patient ou une prescription"},
 } as const;
 
 type Row={key:string;kind:"task"|"med";patientId:string;order:string;by:string;at:string;state:"due"|"done"|"notDone";note:string;raw:Json};

@@ -108,11 +108,18 @@ export function stockActionWords(code:string,lang:Lang):string{
  const l=code.replace(/_/g," ").toLowerCase();return l.charAt(0).toUpperCase()+l.slice(1);
 }
 
+/** One read of the department names for everybody who asks on the same page; asked again at the next visit. */
+const unitReads=new Map<boolean,ReturnType<typeof getUnitDirectory>>();
+function unitRead(office:boolean):ReturnType<typeof getUnitDirectory>{
+ const now=unitReads.get(office);if(now)return now;
+ const asked=(office?getUnitDirectory():getRequestUnits()) as ReturnType<typeof getUnitDirectory>;
+ const over=()=>{setTimeout(()=>unitReads.delete(office),1000);};asked.then(over,over);unitReads.set(office,asked);return asked;
+}
 /** Department names in the reader's language: the stock office reads every unit, a department its own. The code stays when it cannot be read. */
 export function useStockUnitNames(office:boolean,lang:Lang):(code:string)=>string{
  const [names,setNames]=useState<Record<string,{en:string;fr:string}>>({});
  useEffect(()=>{let live=true;
-  void (office?getUnitDirectory():getRequestUnits()).then(v=>{if(live)setNames(Object.fromEntries(v.map(u=>[u.unitCode,{en:u.en,fr:u.fr}])));},()=>{/* the code stays */});
+  void unitRead(office).then(v=>{if(live)setNames(Object.fromEntries(v.map(u=>[u.unitCode,{en:u.en,fr:u.fr}])));},()=>{/* the code stays */});
   return()=>{live=false;};},[office]);
  return useCallback((code:string)=>names[code]?.[lang]||code,[names,lang]);
 }

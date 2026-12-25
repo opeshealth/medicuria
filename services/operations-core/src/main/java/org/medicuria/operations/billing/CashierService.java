@@ -634,9 +634,12 @@ public class CashierService {
  /** Refund requests, newest first, at most 200. Needs m19:read. */
  public List<Map<String,Object>> refunds(OperationWorkflow.Actor a,String status){
   a.require("m19:read");
-  return core.scoped(a,()->core.jdbc.queryForList("SELECT refund_id AS \"refundId\",payment_id AS \"paymentId\",invoice_id AS \"invoiceId\",amount_minor AS \"amountMinor\",currency,reason,status,requested_by AS \"requestedBy\",requested_at AS \"requestedAt\","+
-   "decided_by AS \"decidedBy\",decision_note AS \"decisionNote\",settled_at AS \"settledAt\",settlement_ref AS \"settlementRef\",with_credit_note AS \"correctBill\",kind,version FROM medicuria_operations.m19_refunds "+
-   "WHERE cell_id=? AND facility_id=? AND (?::text IS NULL OR status=?) ORDER BY requested_at DESC LIMIT 200",a.cell(),a.facility(),status,status));
+  return core.scoped(a,()->core.jdbc.queryForList("SELECT r.refund_id AS \"refundId\",r.payment_id AS \"paymentId\",r.invoice_id AS \"invoiceId\",r.amount_minor AS \"amountMinor\",r.currency,r.reason,r.status,r.requested_by AS \"requestedBy\",r.requested_at AS \"requestedAt\","+
+   // Who asked and for which patient, as the other lists of requests say: the person who decides sees both, and their own request is marked.
+   "(r.requested_by=?) AS \"requestedByMe\",(SELECT ac.patient_ref FROM medicuria_operations.m19_invoices i JOIN medicuria_operations.m19_accounts ac ON ac.cell_id=i.cell_id AND ac.facility_id=i.facility_id AND ac.account_id=i.account_id "+
+   "WHERE i.cell_id=r.cell_id AND i.facility_id=r.facility_id AND i.invoice_id=r.invoice_id) AS \"patientRef\","+
+   "r.decided_by AS \"decidedBy\",r.decision_note AS \"decisionNote\",r.settled_at AS \"settledAt\",r.settlement_ref AS \"settlementRef\",r.with_credit_note AS \"correctBill\",r.kind,r.version FROM medicuria_operations.m19_refunds r "+
+   "WHERE r.cell_id=? AND r.facility_id=? AND (?::text IS NULL OR r.status=?) ORDER BY r.requested_at DESC LIMIT 200",a.actor(),a.cell(),a.facility(),status,status));
  }
  private Map<String,Object> lockRefund(OperationWorkflow.Actor a,UUID id){
   try{return core.jdbc.queryForMap("SELECT * FROM medicuria_operations.m19_refunds WHERE cell_id=? AND facility_id=? AND refund_id=? FOR UPDATE",a.cell(),a.facility(),id);}

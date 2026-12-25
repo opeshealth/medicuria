@@ -5,6 +5,7 @@ import {call,readVia} from "../../../lib/programmes/client";
 import {connectorOf,type Item,type Read as ReadDef} from "../../../lib/programmes/drawn/connectors.ts";
 import {reasonOf,rightFor} from "../../../lib/programmes/drawn/rights.ts";
 import {mayRead} from "../../../lib/app-shell/viewer-access";
+import {caseChoices,caseSources,type CaseChoice} from "../../../lib/programmes/drawn/cases.ts";
 
 export type Phase="loading"|"ready"|"login"|"denied"|"off"|"offline"|"unavailable"|"none";
 /** total: what the service says the whole list holds. more: a further page can still be read. */
@@ -65,6 +66,20 @@ export function useRegisterRead(id:string|null){
  },[id,turn,n]);
  const reload=useCallback(()=>setTurn(n=>n+1),[]);useReadsBack(reload);
  return {...state,reload,next:()=>setPages({id,n:n+1})};
+}
+
+const NO_CASES:CaseChoice[]=[];
+/** The cases behind the lines of a page that keep only a case reference. Read once there is a line to name; a refused list leaves the references. */
+export function useCasesOf(screen:string,wanted:boolean):CaseChoice[]{
+ const [list,setList]=useState<CaseChoice[]>(NO_CASES);
+ useEffect(()=>{
+  const from=wanted?caseSources(screen):[];
+  if(!from.length){setList(NO_CASES);return;}
+  let live=true;
+  void Promise.all(from.map(f=>readRegister(f))).then(all=>{if(live)setList(caseChoices(all.map((r,i)=>({from:from[i],items:r.phase==="ready"?r.items:[]}))));}).catch(()=>{});
+  return()=>{live=false;};
+ },[screen,wanted]);
+ return list;
 }
 
 /** Several registers at once (the home and the reports). */

@@ -58,7 +58,7 @@ function BelowPar({lang,onClose}:{lang:Lang;onClose:()=>void}){
  // The person's own departments; the stock office, which has none, chooses from all of them. One department is chosen already.
  const [units,setUnits]=useState<[string,string][]|null>(null);
  useEffect(()=>{let live=true;
-  void getRequestUnits().catch(()=>[]).then(async own=>own.length?own.map(u=>[u.unitCode,u[lang]||u.unitCode] as [string,string]):toOptions("departments",await listRows(OPTION_SOURCES.departments.path).catch(()=>[])))
+  void getRequestUnits().catch(()=>[]).then(async own=>own.length?own.map(u=>[u.unitCode,u[lang]||u.unitCode] as [string,string]):toOptions("departments",await listRows(OPTION_SOURCES.departments.path).catch(()=>[]),false,lang==="fr"))
    .then(v=>{if(live)setUnits(v);},()=>{if(live)setUnits([]);});
   return ()=>{live=false;};},[lang]);
  // Departments that cannot be read leave the field free to type.

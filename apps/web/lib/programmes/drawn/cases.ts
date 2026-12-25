@@ -31,6 +31,11 @@ export function caseChoices(lists:{from:string;items:Item[]}[]):CaseChoice[]{
  const seen=new Set<string>();
  return lists.flatMap(l=>l.items.map(i=>caseChoice(l.from,i))).filter((c):c is CaseChoice=>!!c&&!seen.has(c.id)&&!!seen.add(c.id)).sort((a,b)=>b.at.localeCompare(a.at));
 }
+/** A case in words, for a line that keeps only its reference: whose it is and since when. Nothing when the case is not in the list that was read. */
+export function caseWords(list:CaseChoice[],reference:string|undefined,nameOf:(patient:string)=>string,dayOf:(at:string)=>string):string|null{
+ const c=reference?list.find(x=>x.id===reference||x.value===reference):undefined;
+ return c?[c.patient?nameOf(c.patient):"",c.what,c.at?dayOf(c.at):""].filter(Boolean).join(" · ")||null:null;
+}
 /** The case to start with: the one the person comes from (by its number, its reference or its patient), or the only one there is. */
 export function firstCase(list:CaseChoice[],asked:string):CaseChoice|null{
  if(!asked)return list.length===1?list[0]:null;

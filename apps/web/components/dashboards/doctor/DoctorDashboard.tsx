@@ -36,7 +36,7 @@ import {PatientTaskLink} from "../../encounters/PatientTaskLink";
 import {plainCode} from "../../../lib/dashboards/plain-code";
 // total-doctor-pages (home re-copy): the follow-ups of today (scheduling waitlist, the same read as the drawn Follow-ups page) and the names.
 import {useJsonRead} from "./DrawnMore";
-import {OWN_ACTIVITY_URL,activityWords,parseOwnActivity,type ActivityItem} from "../../../lib/clinical/own-activity";
+import {OWN_ACTIVITY_URL,activityWords,isReading,parseOwnActivity,type ActivityItem} from "../../../lib/clinical/own-activity";
 import {parseFollowUps,parseWaitlist,type FollowUp,type Wait} from "./drawn/DoctorFollowUps";
 import {myWorkTotalsUrl,parseMyWorkTotals,type MyWorkTotals} from "../../../lib/dashboards/my-work-totals";
 import {recordNumber} from "../../../lib/registry/patient-search";
@@ -566,10 +566,11 @@ function LatestActivity(p:ActivityWords){
 }
 type ActivityWords={lang:Lang;t:T;w:(typeof HOME_WORDS)[Lang]};
 function ActivityRead(p:ActivityWords){
- return <ActivityCard {...p} read={useJsonRead<ActivityItem[]>(OWN_ACTIVITY_URL+"?limit=8",parseOwnActivity)}/>;
+ // More than the eight lines drawn are asked for, because lists that were only opened are not shown.
+ return <ActivityCard {...p} read={useJsonRead<ActivityItem[]>(OWN_ACTIVITY_URL+"?limit=100",parseOwnActivity)}/>;
 }
 function ActivityCard({lang,t,w,read,cardRef}:ActivityWords&{read:ReturnType<typeof useJsonRead<ActivityItem[]>>;cardRef?:Ref<HTMLElement>}){
- const rows=(read.data??[]).slice(0,8);
+ const rows=(read.data??[]).filter(x=>!isReading(x)).slice(0,8);
  const who=usePatientIdentities(rows.map(r=>r.patientId).filter((x):x is string=>!!x));
  return <section ref={cardRef} className={styles.activity} aria-labelledby="doctor-activity-title" data-doctor-activity data-phase={read.phase==="ready"?(rows.length?"ready":"empty"):read.phase}>
   <CardHead id="doctor-activity-title" icon={History} title={t.activity}/>

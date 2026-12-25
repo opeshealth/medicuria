@@ -8,7 +8,7 @@ import {facilityDay} from "../../../lib/facility-format";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {mainTotals,receiptNo,receiptsToday,totalsOf} from "../../../lib/billing-and-cashier/totals";
 import {useStaffDirectory} from "../../../lib/hr/staff-directory";
-import {TEXT,billingHref,dayWords,fill,joined,mainCurrency,num,rows,screenHref,stateOf,str,useFinanceHome,useMoney,tenderWord,
+import {TEXT,billingHref,dayWords,fill,isToday,joined,mainCurrency,num,receiptStateOf,rows,screenHref,str,useFinanceHome,useMoney,tenderWord,
  type Lang,type Row,type Src,type Statuses,type Who} from "./finance-home";
 import {Card,Chart,Columns,Hero,HomePage,Kpis,Pill,ReadState,Ring,Rows,Tiles,stateWhy,styles,type Point} from "./FinanceHomeParts";
 
@@ -27,17 +27,18 @@ export function FinanceManagerHomeView({lang,statuses,who,now,src,refresh}:{lang
  const ph=(id:string)=>src[id]?.phase??"loading";
  const payments=rows(src.payments)??[];
  // Today's money and the seven days are added up by the service over whole days; the list of payments stops at 200 and only gives the latest receipts.
- const received=totalsOf(src.totals?.phase==="ready"?src.totals.data:null),main=mainTotals(received),toCheck=payments.filter(p=>p.status==="UNKNOWN_PENDING_LOOKUP").length;
+ const received=totalsOf(src.totals?.phase==="ready"?src.totals.data:null),main=mainTotals(received),toCheck=(rows(src.unchecked)??payments.filter(p=>p.status==="UNKNOWN_PENDING_LOOKUP")).length;
  const refunds=rows(src.refunds)??[],discounts=rows(src.discounts)??[],coverages=rows(src.coverages)??[];
- const waiting=[...refunds.map(r=>({kind:"refund" as const,r})),...discounts.map(r=>({kind:"discount" as const,r})),...coverages.map(r=>({kind:"coverage" as const,r}))];
- const patientName=usePatientNames([...discounts.slice(0,6),...coverages.slice(0,6)].map(r=>str(r.patientRef)));
+ const waiting=[...refunds.map(r=>({kind:"refund" as const,r})),...discounts.map(r=>({kind:"discount" as const,r})),...coverages.map(r=>({kind:"coverage" as const,r})),
+  ...(rows(src.depositRefunds)??[]).map(r=>({kind:"depositRefund" as const,r})),...(rows(src.cancellations)??[]).map(r=>({kind:"cancellation" as const,r})),...(rows(src.corrections)??[]).map(r=>({kind:"correction" as const,r}))];
+ const patientName=usePatientNames(waiting.slice(0,6).map(x=>str(x.r.patientRef)));
  const debt=rows(src.debt)??[];
  const bills=rows(src.expenses)??[],overdue=bills.filter(e=>str(e.dueDate)&&str(e.dueDate)<todayDay);
  const recs=(rows(src.reconciliations)??[]).filter(r=>r.status!=="CLOSED");
  const shifts=rows(src.shifts)??[];
  // The service counts what waits for approval; the price list itself is not read here.
  const waitingIn=(s:Src|undefined)=>s?.phase==="ready"?Number((s.data as {total?:number}|null)?.total??0):0;
- const prices=waitingIn(src.tariffs)+waitingIn(src.serviceTariffs);
+ const newPrices=waitingIn(src.tariffs),prices=newPrices+waitingIn(src.serviceTariffs);
  const disputes=(rows(src.disputes)??[]).filter(d=>d.status==="OPEN").length;
  const claims=(rows(src.claims)??[]).filter(c=>c.status==="SUBMITTED").length,auths=(rows(src.auths)??[]).filter(a=>a.status==="SUBMITTED").length;
  const attention=[src.disputes?.phase==="ready"&&fill(t.disputedInvoice,disputes),src.claims?.phase==="ready"&&fill(t.claimAwaiting,claims),
@@ -51,14 +52,14 @@ export function FinanceManagerHomeView({lang,statuses,who,now,src,refresh}:{lang
  const trial=rows(src.trial)??[];
  const held:Point[]=trial.filter(a=>/^5/.test(str(a.accountCode))).map(a=>[str(a.accountCode)+" "+(str(a.name)||str(a.accountName)),num(a.debitMinor)-num(a.creditMinor)] as Point).filter(x=>x[1]);
  const tcur=mainCurrency(trial)||cur;
- const approvals=billingHref(statuses,"approvals"),expensesHref=billingHref(statuses,"expenses"),receiptHref=screenHref(statuses,"M19-S05");
- const asker=(id:unknown)=>{const e=directory.find(str(id));return e?.displayName?.trim()||"—";};
+ const approvals=billingHref(statuses,"approvals"),expensesHref=billingHref(statuses,"expenses"),recHref=expensesHref&&expensesHref+"&view=reconciliation",pricesHref=billingHref(statuses,"prices"),receiptHref=screenHref(statuses,"M19-S05");
+ const asker=(r:Row)=>r.requestedByMe===true?t.you:directory.find(str(r.requestedBy))?.displayName?.trim()||"—";
 
  return <HomePage name="finance">
   {(attention||attentionReading)&&<div className={styles.note+" "+styles.warn} role="status" data-finance-attention><AlertTriangle aria-hidden="true"/><span>{t.needsAttention}{attention||"…"}</span></div>}
   <Hero who={who} job={t.finance} dept={hospital} day={dayWords(today,lang,zone)} lang={lang} t={t} actions={[
    {key:"next",label:t.decideNext,icon:Play,href:approvals,primary:true},{key:"find",label:t.findDocument,icon:FileSearch,href:billingHref(statuses,"verify")},
-   {key:"resume",label:t.resumeRec,icon:History,href:recs.length?expensesHref:undefined,title:t.resumeSoon}]}/>
+   {key:"resume",label:t.resumeRec,icon:History,href:recs.length?recHref:undefined,title:t.resumeSoon}]}/>
   <Kpis t={t} items={[
    {key:"approval",label:t.waitingApproval,value:joined(src.refunds,src.discounts)==="ready"?waiting.length:null,sub:t.discountsRefunds,icon:CheckCheck,tone:waiting.length?"warn":"ok",href:approvals,why:stateWhy(joined(src.refunds,src.discounts),t)},
    {key:"received",label:t.receivedToday,value:src.totals?.phase==="ready"?money.sum(received,"todayMinor"):null,sub:fill(t.receipts,receiptsToday(received)),icon:Banknote,tone:"ok",href:billingHref(statuses,"reports"),why:stateWhy(ph("totals"),t)},
@@ -68,20 +69,24 @@ export function FinanceManagerHomeView({lang,statuses,who,now,src,refresh}:{lang
    <Card id="decision" title={t.decision} href={approvals} t={t}>
     <ReadState phase={joined(src.refunds,src.discounts)} t={t} onRetry={refresh}/>
     {joined(src.refunds,src.discounts)==="ready"&&<Rows caption={t.decision} empty={t.allDone} cols={[{key:"r",label:t.request},{key:"p",label:t.patient},{key:"a",label:t.amount},{key:"b",label:t.askedBy}]}
-     rows={waiting.slice(0,6).map(({kind,r})=>kind==="refund"?{key:"r"+str(r.refundId),cells:[<span key="r"><b>{t.refund}</b><small>{str(r.refundId).slice(0,8).toUpperCase()}</small></span>,<span key="p">—</span>,
-       <b key="a">{money.one(r.amountMinor,r.currency)}</b>,<span key="b">{asker(r.requestedBy)}</span>]}
+     rows={waiting.slice(0,6).map(({kind,r})=>kind==="refund"?{key:"r"+str(r.refundId),cells:[<span key="r"><b>{t.refund}</b><small>{str(r.refundId).slice(0,8).toUpperCase()}</small></span>,<span key="p">{patientName(str(r.patientRef))||"—"}</span>,
+       <b key="a">{money.one(r.amountMinor,r.currency)}</b>,<span key="b">{asker(r)}</span>]}
+      :kind==="depositRefund"||kind==="cancellation"||kind==="correction"?{key:kind+str(r.refundId??r.requestId),cells:[<span key="r"><b>{t[kind]}</b><small>{str(r.refundId??r.requestId).slice(0,8).toUpperCase()}</small></span>,<span key="p">{patientName(str(r.patientRef))||"—"}</span>,
+       <b key="a">{r.amountMinor==null?"—":money.one(r.amountMinor,r.currency)}</b>,<span key="b">{asker(r)}</span>]}
       :kind==="coverage"?{key:"c"+str(r.coverageId),cells:[<span key="r"><b>{r.kind==="EXEMPTION"?t.exemption:t.credit}</b><small>{str(r.coverageId).slice(0,8).toUpperCase()}</small></span>,<span key="p">{patientName(str(r.patientRef))}</span>,
-       <b key="a">{r.limitMinor==null?"—":money.one(r.limitMinor,r.currency)}</b>,<span key="b">—</span>]}
+       <b key="a">{r.limitMinor==null?"—":money.one(r.limitMinor,r.currency)}</b>,<span key="b">{asker(r)}</span>]}
       :{key:"d"+str(r.chargeId),cells:[<span key="r"><b>{t.discount}</b><small>{str(r.chargeCode)}</small></span>,<span key="p">{patientName(str(r.patientRef))}</span>,
-       <b key="a">{money.one(r.discountRequestedMinor,r.currency)}</b>,<span key="b">—</span>]})}/>}
+       <b key="a">{money.one(r.discountRequestedMinor,r.currency)}</b>,<span key="b">{asker(r)}</span>]})}/>}
    </Card>
    <div>
     <Card id="closing" title={t.closingDay} t={t}>
      <Tiles empty={t.allDone} items={[
       {key:"shifts",icon:Clock,title:t.cashierShifts,sub:src.shifts?.phase==="ready"?(shifts.length?fill(t.toClose,shifts.length):t.noneWaiting):stateWhy(ph("shifts"),t),href:screenHref(statuses,"M19-S07"),tone:shifts.length?"urg":"ok"},
-      {key:"bank",icon:Building2,title:t.bankRec,sub:src.reconciliations?.phase==="ready"?fill(t.nOpen,recs.length):stateWhy(ph("reconciliations"),t),href:expensesHref},
+      {key:"bank",icon:Building2,title:t.bankRec,sub:src.reconciliations?.phase==="ready"?fill(t.nOpen,recs.length):stateWhy(ph("reconciliations"),t),href:recHref},
       {key:"overdue",icon:Wallet,title:t.overdueBills,sub:src.expenses?.phase==="ready"?fill(t.nBills,overdue.length):stateWhy(ph("expenses"),t),href:expensesHref,tone:overdue.length?"urg":"ok"},
-      {key:"prices",icon:Tags,title:t.priceChanges,sub:joined(src.tariffs,src.serviceTariffs)==="ready"?fill(t.toApprove,prices):stateWhy(joined(src.tariffs,src.serviceTariffs),t),href:billingHref(statuses,"prices")}]}/>
+      {key:"prices",icon:Tags,title:t.priceChanges,sub:joined(src.tariffs,src.serviceTariffs)==="ready"?fill(t.toApprove,prices):stateWhy(joined(src.tariffs,src.serviceTariffs),t),
+       // A price is decided on the price list; a service charged automatically in Billing setup.
+       href:prices&&!newPrices?billingHref(statuses,"setup"):newPrices&&pricesHref?pricesHref+"&view=proposed":pricesHref}]}/>
     </Card>
    </div>
   </div>
@@ -98,8 +103,8 @@ export function FinanceManagerHomeView({lang,statuses,who,now,src,refresh}:{lang
   <Card id="receipts" title={t.latestReceipts} href={receiptHref} t={t}>
    <ReadState phase={ph("payments")} t={t} onRetry={refresh}/>
    {src.payments?.phase==="ready"&&<Rows caption={t.latestReceipts} empty={t.nothingYet} cols={[{key:"r",label:t.receipt},{key:"p",label:t.patient},{key:"h",label:t.how},{key:"a",label:t.amount},{key:"s",label:t.state}]}
-    rows={payments.filter(p=>p.status!=="REVERSED").slice(0,5).map((p:Row)=>{const [st,tone]=stateOf(p.status,lang);return {key:str(p.paymentId),cells:[
-     <span key="r"><b>{receiptNo(p.receiptNumber)||"—"}</b><small>{p.createdAt?showTime(str(p.createdAt),{part:"time"}):""}</small></span>,<span key="p">—</span>,
+    rows={payments.filter(p=>p.status!=="REVERSED").slice(0,5).map((p:Row)=>{const [st,tone]=receiptStateOf(p,refunds,lang);return {key:str(p.paymentId),cells:[
+     <span key="r"><b>{receiptNo(p.receiptNumber)||"—"}</b><small>{p.createdAt?showTime(str(p.createdAt),isToday(p.createdAt,zone,now)?{part:"time"}:{}):""}</small></span>,<span key="p">{str(p.patientName)||"—"}</span>,
      <span key="h">{tenderWord(p.tenderCode,lang)}</span>,<b key="a">{money.one(p.amountMinor,p.currency)}</b>,<Pill key="s" text={st} tone={tone}/>]};})}/>}
   </Card>
  </HomePage>;

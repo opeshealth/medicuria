@@ -9,11 +9,12 @@ import {useStaffNames} from "../notes/use-staff-names";
 import {useMayRead} from "../../lib/app-shell/viewer-access";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {LoadFence,CONFIG_CODE,CONFIG_PHASES,configKindLabel,errorText,intentKeys,missingConfig,type Locale,type ScreenId} from "../../lib/surgery-and-theatre/theatre-workflow";
+import {codeFromName,standardToPropose} from "../../lib/surgery-and-theatre/standard-list";
 
 /**
  * Theatre configuration (W3-03): rooms, procedures, surgical safety checklist items, monitoring fields, counts, recovery
- * criteria, destinations and emergency reasons. The service ships EMPTY and nothing clinical is seeded here: one authorised
- * person proposes each entry, and a different person approves it before any theatre screen can use it (maker/checker,
+ * criteria, destinations and emergency reasons. The service ships EMPTY and nothing is switched on here: one authorised
+ * person proposes each entry (or the usual ones together, standard-list.ts), and a different person approves it before any theatre screen can use it (maker/checker,
  * enforced by M14Service). The service decides who may read, propose or approve; this panel only shows what it returns.
  */
 type Entry={kind:string;code:string;phase:string|null;labelEn:string;labelFr:string;requiresLaterality:boolean;usualMinutes?:number|null;status:string;createdBy?:string|null;approvedBy?:string|null};
@@ -26,7 +27,8 @@ const T={
   kind:"Type",code:"Code",phase:"Checklist phase",labelEn:"Name in English",labelFr:"Name in French",laterality:"This procedure needs a side (left, right…)",
   status:"Status",proposedBy:"Proposed by",approvedBy:"Approved by",action:"Action",propose:"Propose entry",approve:"Approve (second person)",retire:"Retire",
   retireTitle:"Retire this entry?",retireBody:"It will no longer be offered on the theatre screens. Records that already use it are kept.",confirm:"Retire",cancel:"Cancel",
-  codeHint:"Capital letters, digits and underscores, starting with a letter. It cannot be changed later.",badCode:"Use capital letters, digits and underscores, starting with a letter.",
+  standard:"Propose the usual list",approveAll:"Approve all that wait (second person)",
+  codeHint:"Filled in from the English name. Capital letters, digits and underscores, starting with a letter. It cannot be changed later.",badCode:"Use capital letters, digits and underscores, starting with a letter.",
   badLabel:"Enter both names (up to 200 characters).",choosePhase:"Choose the checklist phase.",chooseKind:"Choose the type.",
   saved:"Recorded.",notSaved:"Not recorded: ",choose:"Choose…",nameMissing:"Name not available",none:"Nothing in this list yet."},
  fr:{title:"Configuration du bloc opératoire",intro:"Choisis à l’installation ; modifiables ici avec approbation.",
@@ -36,7 +38,8 @@ const T={
   kind:"Type",code:"Code",phase:"Phase de la liste",labelEn:"Nom en anglais",labelFr:"Nom en français",laterality:"Cette intervention exige un côté (gauche, droite…)",
   status:"État",proposedBy:"Proposé par",approvedBy:"Approuvé par",action:"Action",propose:"Proposer l’entrée",approve:"Approuver (seconde personne)",retire:"Retirer",
   retireTitle:"Retirer cette entrée ?",retireBody:"Elle ne sera plus proposée sur les écrans du bloc. Les dossiers qui l’utilisent déjà sont conservés.",confirm:"Retirer",cancel:"Annuler",
-  codeHint:"Majuscules, chiffres et tiret bas, en commençant par une lettre. Il ne pourra plus être modifié.",badCode:"Utilisez des majuscules, des chiffres et le tiret bas, en commençant par une lettre.",
+  standard:"Proposer la liste habituelle",approveAll:"Approuver tout ce qui attend (seconde personne)",
+  codeHint:"Rempli à partir du nom anglais. Majuscules, chiffres et tiret bas, en commençant par une lettre. Il ne pourra plus être modifié.",badCode:"Utilisez des majuscules, des chiffres et le tiret bas, en commençant par une lettre.",
   badLabel:"Saisissez les deux noms (200 caractères au maximum).",choosePhase:"Choisissez la phase de la liste.",chooseKind:"Choisissez le type.",
   saved:"Enregistré.",notSaved:"Non enregistré : ",choose:"Choisir…",nameMissing:"Nom non disponible",none:"Rien dans cette liste."}
 } as const;
@@ -88,13 +91,26 @@ export function M14ConfigPanel({lang,onChanged}:{lang:Locale;onChanged?:()=>void
    catch(e){setNotice({ok:false,text:e instanceof CallError&&e.status===403?t.cannotChange:errorText(e instanceof Error?e.message:"operations_unavailable",lang)});}
    finally{setBusy(false);}
   };
+  /** Several entries with one press, each its own command and audit line; it stops at the first refusal and says what was saved. */
+  const runAll=async(path:string,bodies:Record<string,unknown>[])=>{
+   if(busy)return;setBusy(true);setNotice(null);let done=0;
+   try{for(const body of bodies){const intent=intents.current.key(path,body);await call(path,{...body,commandId:intent.key});intents.current.done(intent.sig);done++;}
+    setNotice({ok:true,text:t.saved+" "+done});}
+   catch(e){setNotice({ok:false,text:(e instanceof CallError&&e.status===403&&e.message!=="maker_checker_denied"?t.cannotChange:errorText(e instanceof Error?e.message:"operations_unavailable",lang))+" "+done+" / "+bodies.length});}
+   finally{await load();onChanged?.();setBusy(false);}
+  };
+  const sec=SECTIONS.find(x=>x.id===section)??SECTIONS[0];
+  const kinds=sec.kinds;
+  // A type chosen in another section is not kept; a section with one type has it chosen.
+  const kind=kinds.includes(form.kind)?form.kind:kinds.length===1?kinds[0]:"";
+  const standard=standardToPropose(entries),waiting=entries.filter(e=>e.status==="DRAFT");
   const codeBad=!CONFIG_CODE.test(form.code),labelBad=!form.labelEn.trim()||!form.labelFr.trim()||form.labelEn.length>200||form.labelFr.length>200;
-  const phaseBad=form.kind==="CHECKLIST_ITEM"&&!form.phase;
-  const usualBad=form.kind==="PROCEDURE"&&form.usual!==""&&!(/^\d{1,4}$/.test(form.usual)&&Number(form.usual)>=1&&Number(form.usual)<=1440);
+  const phaseBad=kind==="CHECKLIST_ITEM"&&!form.phase;
+  const usualBad=kind==="PROCEDURE"&&form.usual!==""&&!(/^\d{1,4}$/.test(form.usual)&&Number(form.usual)>=1&&Number(form.usual)<=1440);
   const propose=()=>{
    setTried(true);
-   if(!form.kind||codeBad||labelBad||phaseBad||usualBad)return;
-   void run("config",{kind:form.kind,code:form.code,...(form.kind==="CHECKLIST_ITEM"?{phase:form.phase}:{}),labelEn:form.labelEn.trim(),labelFr:form.labelFr.trim(),requiresLaterality:form.kind==="PROCEDURE"&&form.lat,...(form.kind==="PROCEDURE"&&form.usual!==""?{usualMinutes:Number(form.usual)}:{})},
+   if(!kind||codeBad||labelBad||phaseBad||usualBad)return;
+   void run("config",{kind,code:form.code,...(kind==="CHECKLIST_ITEM"?{phase:form.phase}:{}),labelEn:form.labelEn.trim(),labelFr:form.labelFr.trim(),requiresLaterality:kind==="PROCEDURE"&&form.lat,...(kind==="PROCEDURE"&&form.usual!==""?{usualMinutes:Number(form.usual)}:{})},
     ()=>{setTried(false);setForm(f=>({...f,code:"",labelEn:"",labelFr:"",lat:false,usual:""}));});
   };
   const decide=(e:Entry,activate:boolean)=>run("config/decision",{kind:e.kind,code:e.code,activate});
@@ -105,13 +121,16 @@ export function M14ConfigPanel({lang,onChanged}:{lang:Locale;onChanged?:()=>void
   if(state==="loading")return <>{head}<StateMessage kind="loading" message={t.loading}/></>;
   if(state==="denied")return <>{head}<StateMessage kind="denied" message={t.denied}/></>;
   if(state==="unavailable")return <>{head}<StateMessage kind="unavailable" message={t.unavailable} onRetry={()=>{setState("loading");void load();}} retryLabel={t.retry} lang={lang}/></>;
-  const sec=SECTIONS.find(x=>x.id===section)??SECTIONS[0];
-  const kinds=sec.kinds;
   const reasonLine=lang==="fr"?"Le service de stérilisation n’existe pas encore : durée de stérilité, test biologique et programmes ne peuvent pas être réglés ici.":"There is no sterilisation service yet: the sterile shelf life, the biological test and the steriliser programmes cannot be set here.";
   return <>
    {head}
    {stillNeeded.length>0&&<div className="tbb" role="status"><div><b>{entries.length===0?t.empty:t.missing}</b>{" "}<span>{stillNeeded.map(k=>configKindLabel(k,lang)).join(" · ")}</span></div></div>}
    {!mayPropose&&!mayDecide&&<p className="fnote" data-look-only=""><Eye aria-hidden="true"/> {lang==="fr"?"Lecture seule : votre poste ne permet pas de les modifier.":"You can read these settings. Your job cannot change them."}</p>}
+   {/* A new theatre: the usual entries are proposed together, and the second person reads the list and approves it together. */}
+   {(mayPropose&&stillNeeded.length>0&&standard.length>0||mayDecide&&waiting.length>1)&&<div className="cx-row">
+    {mayPropose&&stillNeeded.length>0&&standard.length>0&&<button type="button" className="button-primary b" disabled={busy} onClick={()=>void runAll("config",standard.map(e=>({...e,requiresLaterality:e.requiresLaterality===true})))}><Send aria-hidden="true"/><span>{t.standard} ({standard.length})</span></button>}
+    {mayDecide&&waiting.length>1&&<button type="button" className="button-secondary b" disabled={busy} onClick={()=>void ask({title:t.approveAll,message:waiting.map(label).join(" · "),confirmLabel:t.approveAll,cancelLabel:t.cancel,tone:"primary"}).then(ok=>{if(ok)void runAll("config/decision",waiting.map(e=>({kind:e.kind,code:e.code,activate:true})));})}><ShieldCheck aria-hidden="true"/><span>{t.approveAll} ({waiting.length})</span></button>}
+   </div>}
    <div role="status" aria-live="polite">{notice&&(notice.ok?<p className="fnote">{notice.text}</p>:<StateMessage kind="error" message={notice.text}/>)}</div>
    <div className="su">
     <nav className="su-nav" aria-label={w("Settings sections")}>{SECTIONS.map(x=><button key={x.id} type="button" style={{justifyContent:"flex-start",textAlign:"start"}} aria-current={x.id===sec.id} onClick={()=>setSection(x.id)}><x.icon aria-hidden="true"/><span>{w(x.en)}</span></button>)}</nav>
@@ -134,15 +153,15 @@ export function M14ConfigPanel({lang,onChanged}:{lang:Locale;onChanged?:()=>void
       <div className="ch"><h2>{sec.id==="rooms"?w("Add a room"):t.propose}</h2></div>
       <p className="fnote">{lang==="fr"?"Les champs marqués * sont obligatoires.":"Fields marked * are required."}</p>
       <div className="cx-fields">
-       <label><span>{t.kind} *</span><select value={form.kind} aria-invalid={tried&&!form.kind} onChange={e=>setForm(f=>({...f,kind:e.target.value,phase:"",lat:false}))}>
-        <option value="">{t.choose}</option>{kinds.map(k=><option key={k} value={k}>{configKindLabel(k,lang)}</option>)}</select>{tried&&!form.kind&&<small role="alert">{t.chooseKind}</small>}</label>
-       {form.kind==="CHECKLIST_ITEM"&&<label><span>{t.phase} *</span><select value={form.phase} onChange={e=>setForm(f=>({...f,phase:e.target.value}))}>
+       <label><span>{t.kind} *</span><select value={kind} aria-invalid={tried&&!kind} onChange={e=>setForm(f=>({...f,kind:e.target.value,phase:"",lat:false}))}>
+        <option value="">{t.choose}</option>{kinds.map(k=><option key={k} value={k}>{configKindLabel(k,lang)}</option>)}</select>{tried&&!kind&&<small role="alert">{t.chooseKind}</small>}</label>
+       {kind==="CHECKLIST_ITEM"&&<label><span>{t.phase} *</span><select value={form.phase} onChange={e=>setForm(f=>({...f,phase:e.target.value}))}>
         <option value="">{t.choose}</option>{CONFIG_PHASES.map(p=><option key={p} value={p}>{configKindLabel("CHECKLIST_"+p,lang)}</option>)}</select>{tried&&phaseBad&&<small role="alert">{t.choosePhase}</small>}</label>}
        <label><span>{t.code} *</span><input value={form.code} maxLength={80} spellCheck={false} autoComplete="off" onChange={e=>setForm(f=>({...f,code:e.target.value.toUpperCase()}))}/><small>{tried&&codeBad?t.badCode:t.codeHint}</small></label>
-       <label><span>{sec.id==="rooms"&&form.kind==="ROOM"?w("Room name")+" (EN)":t.labelEn} *</span><input value={form.labelEn} maxLength={200} autoComplete="off" onChange={e=>setForm(f=>({...f,labelEn:e.target.value}))}/>{tried&&labelBad&&!form.labelEn.trim()&&<small role="alert">{t.badLabel}</small>}</label>
+       <label><span>{sec.id==="rooms"&&kind==="ROOM"?w("Room name")+" (EN)":t.labelEn} *</span><input value={form.labelEn} maxLength={200} autoComplete="off" onChange={e=>setForm(f=>({...f,labelEn:e.target.value,...(f.code===codeFromName(f.labelEn)?{code:codeFromName(e.target.value)}:{})}))}/>{tried&&labelBad&&!form.labelEn.trim()&&<small role="alert">{t.badLabel}</small>}</label>
        <label><span>{t.labelFr} *</span><input value={form.labelFr} maxLength={200} autoComplete="off" onChange={e=>setForm(f=>({...f,labelFr:e.target.value}))}/>{tried&&labelBad&&!form.labelFr.trim()&&<small role="alert">{t.badLabel}</small>}</label>
-       {form.kind==="PROCEDURE"&&<label><span>{w("Usual minutes")}</span><input inputMode="numeric" value={form.usual} maxLength={4} autoComplete="off" onChange={e=>setForm(f=>({...f,usual:e.target.value}))}/><small role={tried&&usualBad?"alert":undefined}>{tried&&usualBad?w("Whole numbers only."):w("Usual duration, used to find room clashes.")}</small></label>}
-       {form.kind==="PROCEDURE"&&<label className="chk w"><input type="checkbox" checked={form.lat} onChange={e=>setForm(f=>({...f,lat:e.target.checked}))}/> {t.laterality}</label>}
+       {kind==="PROCEDURE"&&<label><span>{w("Usual minutes")}</span><input inputMode="numeric" value={form.usual} maxLength={4} autoComplete="off" onChange={e=>setForm(f=>({...f,usual:e.target.value}))}/><small role={tried&&usualBad?"alert":undefined}>{tried&&usualBad?w("Whole numbers only."):w("Usual duration, used to find room clashes.")}</small></label>}
+       {kind==="PROCEDURE"&&<label className="chk w"><input type="checkbox" checked={form.lat} onChange={e=>setForm(f=>({...f,lat:e.target.checked}))}/> {t.laterality}</label>}
       </div>
       <div className="cx-row"><button type="submit" className="button-primary b" disabled={busy}><Send aria-hidden="true"/><span>{sec.id==="rooms"?w("Add a room"):t.propose}</span></button></div>
      </form>}

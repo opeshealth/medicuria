@@ -62,7 +62,9 @@ export type Connector={
  read?:()=>Promise<ReadResult>;
  act?:Record<string,ActFn|undefined>;
  /** What a step must also ask for this one row (for example a sex the hospital has not recorded). */
- actFields?:(row:RegRow,step:string)=>Field[];
+ actFields?:(row:RegRow,step:string,ctx?:unknown)=>Field[];
+ /** false: this step cannot be done on this row now, although its state is drawn with it (a bag kept for a patient cannot be destroyed). It is then not offered. */
+ offers?:(row:RegRow,step:string)=>boolean;
  create?:CreateFn;
  /** Questions the create form asks after the drawn ones (a reason that only some records need). */
  createFields?:Field[];

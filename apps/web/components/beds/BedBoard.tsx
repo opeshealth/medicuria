@@ -5,12 +5,12 @@ import {BedMark} from "../ui/BedMark";
 import {announceQueueChanged} from "../../lib/billing-and-cashier/queue-events";
 import {useCurrencyName} from "../../lib/billing-and-cashier/currency-name";
 import {uuidV4} from "../../lib/uuid";
-import {Activity,AlertTriangle,ArrowRightLeft,Ban,BedDouble,BedSingle,Bookmark,Check,Clock,FileText,LogOut,Pill,Plus,Printer,Search,ShieldCheck,UserPlus,Wallet} from "lucide-react";
+import {Activity,AlertTriangle,ArrowRightLeft,Ban,BedDouble,BedSingle,Bookmark,Check,Clock,FileText,LogOut,Pill,Plus,Search,ShieldCheck,UserPlus,Wallet} from "lucide-react";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
-import {WardFormButton} from "../wards-maternity/WardDialogs";
+import {PrintListButton,WardFormButton} from "../wards-maternity/WardDialogs";
 import {EncounterPicker,PatientPicker,patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {TransferCommandsPanel} from "../encounters/EncounterCommands";
 import {PatientTaskLink} from "../encounters/PatientTaskLink";
@@ -41,11 +41,26 @@ import bb from "./bed-board.module.css";
 import {PaymentWait} from "./PaymentWait";
 import {NotARelease} from "./NotARelease";
 import {isDischargeWait,type DischargeWaitCode} from "../../lib/beds/discharge-payment.mjs";
-import {ChartCard,ChartGrid,NotYet,PrintRow,drawnStyles,printButton} from "../nursing/NursePage";
+import {ChartCard,ChartGrid,PrintRow,drawnStyles} from "../nursing/NursePage";
+import {InpatientCarePlans,useStayPlans} from "../nursing/NurseInpatientExtras";
+import {toCheckToday} from "../nursing/ward-round.mjs";
 import {Card,Chips,Empty,Head,Kpis,SearchBox,Table,cx} from "../drawn-work/DrawnWork";
 import {WardShell} from "../wards-maternity/WardShell";
 import {fullAddress} from "../../lib/patient-context/plain-address.ts";
 import {Bars,type ChartRow} from "../dashboards/nurse/NurseCharts";
+
+/** The care plans of the ward's patients, the same card as on the nurse's Inpatients page. */
+function WardCarePlans({lang,beds,nameOf}:{lang:"en"|"fr";beds:Bed[];nameOf:(id:string)=>string}){
+ return <InpatientCarePlans lang={lang} nameOf={nameOf} refOf={id=>beds.find(b=>b.patientId===id)?.bed??""} initials={name=>name.split(/\s+/).slice(0,2).map(w=>w.charAt(0).toUpperCase()).join("")}
+  stays={beds.flatMap(b=>b.patientId&&b.encounterId?[{patientId:b.patientId,encounterId:b.encounterId,where:""}]:[])}/>;
+}
+/** How many of today's checks each bed still waits for, from the same list as the ward round. A bed whose list cannot be read is not counted as done. */
+function ChecksLeft({lang,beds}:{lang:"en"|"fr";beds:Bed[]}){
+ const stays=beds.flatMap(b=>b.patientId&&b.encounterId?[{bed:b.bed,encounterId:b.encounterId}]:[]),plans=useStayPlans(stays.map(x=>x.encounterId));
+ const rows=stays.flatMap(x=>{const p=plans[x.encounterId];return p?.phase==="ready"?[[x.bed,toCheckToday(p).length] as ChartRow]:[];});
+ const unread=stays.some(x=>plans[x.encounterId])&&!rows.length;
+ return <Bars rows={rows} empty={unread?(lang==="fr"?"Les contrôles n’ont pas pu être lus.":"The checks could not be read."):(lang==="fr"?"Aucun contrôle à afficher.":"No check to show.")}/>;
+}
 
 export type Screen="M04-S04"|"M04-S05";
 type Locale="en"|"fr";
@@ -111,7 +126,7 @@ const screens:{id:Screen;en:string;fr:string}[]=[
  {id:"M04-S05",en:"Transfer coordination",fr:"Coordination des transferts"}];
 const RELEASE=["DISCHARGED","ASSIGNED_IN_ERROR","DECEASED"] as const;
 const dict={
- en:{inpatientsSub:"The same patients as the ward round and medication round",freeBeds:"Free",noFreeBeds:"No free bed on this ward.",carePlans:"Care plans",carePlansSub:"Written by nurses; a second nurse approves",printHandover:"Print handover sheet",printLater:"Printing the handover sheet is not available yet.",scoreChart:"Warning score",checksChart:"Checks still to do",noScores:"No warning score recorded on this ward yet.",
+ en:{inpatientsSub:"The same patients as the ward round and medication round",freeBeds:"Free",noFreeBeds:"No free bed on this ward.",scoreChart:"Warning score",checksChart:"Checks still to do",noScores:"No warning score recorded on this ward yet.",
   language:"Language",wards:"Wards and occupancy",beds:"Beds",select:"Select ward",bed:"Bed",state:"State",occupant:"Occupant",since:"Since",patient:"Patient",chosen:"Selected bed",noBed:"No bed selected. Select a bed in the ward map above.",needStay:"Choose the patient and the stay.",needFree:"Select a free, in-service bed.",needOccupied:"Select an occupied bed.",needTarget:"Select a free destination bed.",serviceTitle:"Bed service status",free:"Free",
   occupied:"Occupied",inService:"In service",outOfService:"Out of service",signin:"Hospital sign-in required.",forbidden:"Your role cannot access these records.",
   unavailable:"Bed information could not be loaded.",denied:"Action refused: ",success:"Saved.",invalid:"Check the entered values.",
@@ -129,8 +144,8 @@ const dict={
   roundsTab:"Ward rounds",floorplan:"Floor plan",table:"Table",roundOverdue:"Round overdue",roundOk:"Rounded",noRoundFrequency:"Round frequency not set up",metaSynced:"Cleaning, isolation, cohort, acuity and discharge dates are synced across ward workstations.",
   bedPrep:"Bed preparation & safety",markClean:"Mark clean",selectForTransfer:"Move to another bed",moveWard:"To ward",moveBed:"To bed",chooseBed:"Choose a bed",moveNone:"No free bed on this ward. Choose another ward.",transferReady:"Patient selected for transfer. Now select a free destination bed.",
   confirmOutTitle:"Take bed out of service",confirmOutAction:"Take out of service",
-  folioBalance:"Running hospital balance",cleared:"Cleared for discharge",balanceDue:"Balance due",wipShort:"Unbilled WIP",openFolio:"Open patient folio"},
- fr:{inpatientsSub:"Les mêmes patients que la tournée et la tournée des médicaments",freeBeds:"Libres",noFreeBeds:"Aucun lit libre dans ce service.",carePlans:"Plans de soins",carePlansSub:"Rédigés par les infirmiers ; un second infirmier approuve",printHandover:"Imprimer la feuille de relève",printLater:"L’impression de la feuille de relève n’est pas encore disponible.",scoreChart:"Score d’alerte",checksChart:"Contrôles restant à faire",noScores:"Aucun score d’alerte enregistré dans ce service pour l’instant.",
+  folioBalance:"Running hospital balance",cleared:"Cleared for discharge",balanceDue:"Balance due",wipShort:"Not billed yet",openFolio:"Open patient folio"},
+ fr:{inpatientsSub:"Les mêmes patients que la tournée et la tournée des médicaments",freeBeds:"Libres",noFreeBeds:"Aucun lit libre dans ce service.",scoreChart:"Score d’alerte",checksChart:"Contrôles restant à faire",noScores:"Aucun score d’alerte enregistré dans ce service pour l’instant.",
   language:"Langue",wards:"Services et occupation",beds:"Lits",select:"Choisir le service",bed:"Lit",state:"État",occupant:"Occupant",since:"Depuis",patient:"Patient",chosen:"Lit sélectionné",noBed:"Aucun lit sélectionné. Choisissez un lit dans le plan ci-dessus.",needStay:"Choisissez le patient et le séjour.",needFree:"Sélectionnez un lit libre et en service.",needOccupied:"Sélectionnez un lit occupé.",needTarget:"Sélectionnez un lit de destination libre.",serviceTitle:"État de service du lit",free:"Libre",
   occupied:"Occupé",inService:"En service",outOfService:"Hors service",signin:"Connexion hospitalière requise.",forbidden:"Votre rôle ne permet pas cet accès.",
   unavailable:"Les informations sur les lits n'ont pas pu être chargées.",denied:"Action refusée : ",success:"Enregistré.",invalid:"Vérifiez les valeurs saisies.",
@@ -148,7 +163,7 @@ const dict={
   roundsTab:"Tournées",floorplan:"Plan",table:"Tableau",roundOverdue:"Tournée en retard",roundOk:"Visité",noRoundFrequency:"Fréquence des tournées non configurée",metaSynced:"Les repères de nettoyage, d'isolement, de cohorte, d'acuité et de sortie sont synchronisés sur le service.",
   bedPrep:"Préparation & sécurité du lit",markClean:"Marquer propre",selectForTransfer:"Changer de lit",moveWard:"Vers le service",moveBed:"Vers le lit",chooseBed:"Choisir un lit",moveNone:"Aucun lit libre dans ce service. Choisissez un autre service.",transferReady:"Patient sélectionné pour le transfert. Choisissez maintenant un lit de destination libre.",
   confirmOutTitle:"Mettre le lit hors service",confirmOutAction:"Mettre hors service",
-  folioBalance:"Encours hospitalier",cleared:"Quitus financier valide",balanceDue:"Solde à régler",wipShort:"En-cours 4181",openFolio:"Ouvrir le folio patient"}
+  folioBalance:"Encours hospitalier",cleared:"Quitus financier valide",balanceDue:"Solde à régler",wipShort:"Pas encore facturé",openFolio:"Ouvrir le folio patient"}
 } as const;
 /** Words for the refusal of a bed that is not cleaned yet (ward setting m04.wards.cleanBeforeReuse). */
 /** What is missing when the service refuses a bed, and who completes it. */
@@ -764,7 +779,7 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
        <Icon aria-hidden="true"/><b>{w.ward}{info.wardNumber&&!sameCode(info.wardNumber,w.ward)?" · "+info.wardNumber:""}</b>
        <small>{w.name}</small>
        {[info.specialtyLabel,info.floor,info.wing].some(Boolean)&&<small>{[info.specialtyLabel,info.floor,info.wing].filter((v):v is string=>Boolean(v)).join(" · ")}</small>}
-       <small>{w.occupied}/{w.bedsInService} {t.occupied.toLowerCase()} · {w.free} {t.free.toLowerCase()}{w.bedsOutOfService>0?" · "+w.bedsOutOfService+" OOS":""} · {pct}%</small>
+       <small>{w.occupied}/{w.bedsInService} {t.occupied.toLowerCase()} · {w.free} {t.free.toLowerCase()}{w.bedsOutOfService>0?" · "+w.bedsOutOfService+" "+t.outOfService.toLowerCase():""} · {pct}%</small>
       </button>;
      })}
     </div>}
@@ -826,11 +841,13 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
    /></div>}
   {screen==="M04-S04"&&state==="ready"&&activeWard&&bedView!=="rounds"&&<div data-inpatients-drawn="">
    <div className={drawnStyles.section} data-free-beds=""><b><BedMark/>{t.beds}</b><p>{beds.some(b=>bedKind(b)==="free")?t.freeBeds+": "+beds.filter(b=>bedKind(b)==="free").map(b=>b.bed).join(" · "):t.noFreeBeds}</p></div>
-   <section className={drawnStyles.listCard} data-care-plans=""><h2>{t.carePlans}</h2><small>{t.carePlansSub}</small><NotYet lang={lang}/></section>
-   <PrintRow><button type="button" className={printButton} disabled aria-describedby="bb-print-later"><Printer aria-hidden="true"/>{t.printHandover}</button><span id="bb-print-later" className="visually-hidden">{t.printLater}</span></PrintRow>
+   <WardCarePlans lang={lang} beds={beds} nameOf={id=>patientLabel(who[id],lang)}/>
+   {/* The sheet for the nurses who take over: every bed with a patient and its warning score, seen before it is printed. */}
+   <PrintRow><PrintListButton l={lang} title={["Handover sheet","Feuille de relève"]} cols={[["Bed","Lit"],["Patient","Patient"],["Warning score","Score d’alerte"]]}
+    rows={beds.filter(b=>b.patientId).map(b=>[b.bed,occupantOf(b),b.lastNews2==null?"—":String(b.lastNews2)])}/></PrintRow>
    <ChartGrid data-inpatients-charts="">
     <ChartCard title={t.scoreChart}><Bars rows={beds.filter(b=>b.patientId&&b.lastNews2!=null).map(b=>[b.bed,b.lastNews2 as number] as ChartRow)} empty={t.noScores}/></ChartCard>
-    <ChartCard title={t.checksChart}><NotYet lang={lang}/></ChartCard>
+    <ChartCard title={t.checksChart}><ChecksLeft lang={lang} beds={beds}/></ChartCard>
    </ChartGrid>
   </div>}
   {screen==="M04-S04"&&<div className="cx-card">

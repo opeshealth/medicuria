@@ -1,7 +1,7 @@
 "use client";
 /**
  * Drawn forms and documents of 14-wards-maternity.html: Write handover, New stock request, Action taken,
- * New order, Send, Attach, Request an admission, Propose a rule, Retire the rule, and the Print list paper (HÔPITAL PADRE PIO).
+ * New order, Request an admission, Propose a rule, Retire the rule, and the Print list paper (HÔPITAL PADRE PIO).
  * Each opens with the drawing's fields (DrawnKit FormDialog / ConfirmSheet / DualPreview). Handover, stock, action taken, laboratory order and rule proposal save
  * through real services; the others state "Not connected: <reason>"; nothing is invented.
  */
@@ -11,21 +11,29 @@ import {facilityToday} from "../../lib/facility-profile";
 import {bff,uuid} from "../../lib/clinical-bff";
 import {mayRead} from "../../lib/app-shell/viewer-access";
 import {createRequest,failure,getCatalogue,getRequestUnits} from "../../lib/stock-requests/api";
-import {Archive,Check,ClipboardPlus,Paperclip,Plus,Printer,Send,UserPlus,type LucideIcon} from "lucide-react";
+import {Archive,Check,ClipboardPlus,Plus,Printer,UserPlus,type LucideIcon} from "lucide-react";
 import {ConfirmSheet,FormDialog,type FieldSpec,type L} from "../drawn-work/DrawnKit";
 import {DualPreview} from "../drawn-support/DualPreview";
 import {postEncounterCommand,readEncounterSummary} from "../dashboards/doctor/drawn/encounter-commands";
 import {readBoards} from "../../lib/beds/read-boards";
 import {readSavedWard} from "../../lib/beds/ward-memory";
-import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
+import {PatientCombobox,patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 
 type Bi=[string,string];
 const tr=(l:L,x:Bi)=>l==="fr"?x[1]:x[0];
 /** Where the form lists the wards of this hospital, read when it opens. */
 const WARDS:[string,Bi][]=[];
+/** Where the form lists what the hospital already keeps, read when it opens: nobody types an exact name the system knows. */
+const DOCTORS:[string,Bi][]=[],TESTS:[string,Bi][]=[],ITEMS:[string,Bi][]=[];
 type Ward={wardId:string;name:string};
+/** One of those lists, or the sentence that says why it is not there. */
+type Choices={options:[string,string][];why?:Bi};
 type F={name:string;label:Bi;type?:FieldSpec["type"];required?:boolean;options?:[string,Bi][]};
 type Spec={title:Bi;ok:Bi;icon:LucideIcon;button:Bi;fields:F[];why:Bi;primary?:boolean;
+ /** The form is about one patient, chosen above the fields by name or number; save() receives the id as v.patientId. */
+ patient?:boolean;
+ /** One line above the fields. */
+ intro?:Bi;
  /** Saves through a real service; the command id is fixed per open dialog so a retry after a lost reply makes no duplicate. */
  save?:(v:Record<string,string>,commandId:string,l:L,ctx?:WardCtx,wards?:Ward[])=>Promise<string|null>};
 /** What the page knows about the patient or task the form is about. */
@@ -38,20 +46,34 @@ const askId=(id:string)=>id.slice(0,24)+"0000000000a1";
 /** Sent when a ward handover was written, so that the open list reads itself again. */
 export const HANDOVER_CHANGED="ward-handover-changed";
 
-/** The patient's id from a typed patient ID or an exact legal name with one match (registry search); "denied" when the role may not search. */
-export async function findPatient(record:string):Promise<string|"denied"|null>{
- if(uuid.test(record))return record.toLowerCase();
- const r=await bff<{items?:{patientId:string}[]}>("registry","POST","search",{body:{legalName:record}});
- if(!r.ok)return r.status===401||r.status===403?"denied":null;
- const ids=[...new Set((r.data?.items??[]).map(x=>x.patientId))];
- return ids.length===1&&uuid.test(ids[0])?ids[0].toLowerCase():null;
+/** The active tests of the hospital's list, one line per code, by name. */
+export function testChoices(versions:{testCode:string;display?:string;status?:string}[]):[string,string][]{
+ return [...new Map(versions.filter(t=>t.status==="ACTIVE").map(t=>[t.testCode,t.display||t.testCode] as [string,string])).entries()].sort((a,b)=>a[1].localeCompare(b[1]));
 }
-/** One active test whose code or name is exactly what was typed (case ignored); otherwise null. */
-export function pickTest(versions:{testCode:string;display?:string;status?:string}[],typed:string):string|null{
- const low=typed.trim().toLowerCase();
- const hits=[...new Set(versions.filter(t=>t.status==="ACTIVE"&&(t.testCode.toLowerCase()===low||(t.display??"").toLowerCase()===low)).map(t=>t.testCode))];
- return hits.length===1?hits[0]:null;
+/** The doctors of the staff register; a register that names no profession as a doctor's is shown whole rather than empty. */
+export function doctorChoices(people:{practitionerId:string;displayName:string;professionCode?:string}[]):[string,string][]{
+ const known=people.filter(x=>uuid.test(x.practitionerId)),doctors=known.filter(x=>/DOCTOR|PHYSICIAN|SURGEON|MEDECIN|SPECIALIST/i.test(x.professionCode??""));
+ return (doctors.length?doctors:known).map(x=>[x.practitionerId.toLowerCase(),x.displayName] as [string,string]).sort((a,b)=>a[1].localeCompare(b[1]));
 }
+/** Reads the list a field chooses from. */
+async function readChoices(of:[string,Bi][]):Promise<Choices>{
+ if(of===DOCTORS){
+  const no:Bi=["Your job may not read the staff register, so no doctor can be chosen. Ask the doctor to request the admission.","Votre poste ne peut pas lire le registre du personnel : aucun médecin ne peut être choisi. Demandez au médecin de faire la demande d’admission."];
+  if(!mayRead("staffNames"))return {options:[],why:no};
+  const r=await bff<{practitioners?:{practitionerId:string;displayName:string;professionCode?:string}[]}>("diagnoses","GET","practitioners/all");
+  return r.ok?{options:doctorChoices(r.data?.practitioners??[])}:{options:[],why:r.status===401||r.status===403?no:["The staff register did not answer. Close and open again.","Le registre du personnel n’a pas répondu. Fermez et rouvrez."]};
+ }
+ if(of===TESTS){
+  const r=await bff<{versions?:{testCode:string;display?:string;status?:string}[]}>("lab","GET","config/TEST");
+  return r.ok?{options:testChoices(r.data?.versions??[])}:{options:[],why:r.status===401||r.status===403?["Your job may not order laboratory tests. The doctor orders them.","Votre poste ne peut pas demander d’analyses. Le médecin les demande."]:["The test list did not answer. Close and open again.","La liste des analyses n’a pas répondu. Fermez et rouvrez."]};
+ }
+ try{return {options:(await getCatalogue("")).map(c=>[c.stockItemId,c.title+(c.unit?" · "+c.unit:"")] as [string,string]).sort((a,b)=>a[1].localeCompare(b[1]))};}
+ catch{return {options:[],why:["The stock list could not be read. Close and open again.","La liste de stock n’a pas pu être lue. Fermez et rouvrez."]};}
+}
+
+/** The words of a kind of task as the service keeps them ("Fluid balance" is FLUID_BALANCE), and back again for the list. */
+export const ruleCode=(words:string)=>words.normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim().toUpperCase().replace(/[^A-Z0-9]+/g,"_").replace(/^_+|_+$/g,"");
+export const ruleWords=(code:string)=>code.charAt(0)+code.slice(1).toLowerCase().replaceAll("_"," ");
 
 export const WARD_DIALOGS={
  handover:{title:["Ward handover","Relève"],ok:["Save","Enregistrer"],icon:Plus,button:["Write handover","Rédiger"],primary:true,
@@ -68,9 +90,9 @@ export const WARD_DIALOGS={
    return r.ok?null:r.status===401||r.status===403?tr(l,["Your role may not leave ward handovers.","Votre rôle ne peut pas laisser de transmissions."]):tr(l,["The handover was not saved; try again.","La transmission n’a pas été enregistrée ; réessayez."]);
   }},
  stock:{title:["New stock request","Nouvelle demande"],ok:["Send","Envoyer"],icon:Plus,button:["New request","Nouvelle demande"],primary:true,
-  fields:[{name:"ward",label:["Ward","Service"],type:"select",required:true,options:WARDS},{name:"item",label:["Item","Article"],required:true},{name:"qty",label:["Quantity","Quantité"],type:"number",required:true},{name:"reason",label:["Reason","Motif"],type:"textarea",required:true}],
+  fields:[{name:"ward",label:["Ward","Service"],type:"select",required:true,options:WARDS},{name:"item",label:["Item","Article"],type:"select",required:true,options:ITEMS},{name:"qty",label:["Quantity","Quantité"],type:"number",required:true},{name:"reason",label:["Reason","Motif"],type:"textarea",required:true}],
   why:["ward stock requests are not yet sent to the stock office service from this page.","les demandes de stock du service ne sont pas encore envoyées au magasin depuis cette page."],
-  // M22 department request (m22:request and unit membership checked by the server): the ward's request unit, the stock list item named, submitted at once.
+  // M22 department request (m22:request and unit membership checked by the server): the ward's request unit, the item chosen from the stock list, submitted at once.
   save:async(v,commandId,l,_ctx,wards)=>{
    const qty=Number(v.qty);if(!Number.isInteger(qty)||qty<1)return tr(l,["Enter a whole quantity.","Saisissez une quantité entière."]);
    const item=(v.item??"").trim();const reason=(v.reason??"").trim();if(!item||!reason)return tr(l,["Fill in every field.","Remplissez tous les champs."]);
@@ -79,10 +101,7 @@ export const WARD_DIALOGS={
     const units=(await getRequestUnits()).filter(u=>u.roles.includes("REQUESTER"));
     const unit=units.find(u=>ward&&[u.en,u.fr,u.unitCode].some(x=>x.toLowerCase().includes(ward)||(x.length>2&&ward.includes(x.toLowerCase()))))??(units.length===1?units[0]:undefined);
     if(!unit)return tr(l,["You may not request stock for this ward.","Vous ne pouvez pas demander de stock pour ce service."]);
-    const found=await getCatalogue(item);const low=item.toLowerCase();
-    const exact=found.filter(c=>c.title.toLowerCase()===low||c.sku.toLowerCase()===low);const pick=exact.length===1?exact[0]:found.length===1?found[0]:undefined;
-    if(!pick)return found.length?tr(l,["Several items match; type the exact name or code from the stock list.","Plusieurs articles correspondent ; saisissez le nom ou le code exact."]):tr(l,["No item of the stock list has this name.","Aucun article de la liste de stock ne porte ce nom."]);
-    await createRequest({unitCode:unit.unitCode,neededBy:facilityToday()||new Date().toISOString().slice(0,10),priority:"ROUTINE",reason,lines:[{stockItemId:pick.stockItemId,quantity:qty}],submit:true,commandId});
+    await createRequest({unitCode:unit.unitCode,neededBy:facilityToday()||new Date().toISOString().slice(0,10),priority:"ROUTINE",reason,lines:[{stockItemId:item,quantity:qty}],submit:true,commandId});
     return null;
    }catch(e){const f=failure(e);return f.kind==="denied"||f.kind==="login"?tr(l,["Your role may not request stock.","Votre rôle ne peut pas demander de stock."]):f.kind==="refused"?tr(l,["The stock office refused the request","Le magasin a refusé la demande"])+" ("+f.code+").":tr(l,["Not sent; try again.","Non envoyée ; réessayez."]);}
   }},
@@ -104,66 +123,36 @@ export const WARD_DIALOGS={
    return r.ok?null:r.status===401||r.status===403?denied:tr(l,["The action was not saved; try again.","L’action n’a pas été enregistrée ; réessayez."]);
   }},
  order:{title:["New order","Nouvelle demande"],ok:["Save","Enregistrer"],icon:Plus,button:["New order","Nouvelle demande"],primary:true,
-  fields:[{name:"record",label:["Patient record","Dossier du patient"],required:true},
-   {name:"kind",label:["Kind","Type"],type:"select",required:true,options:[["lab",["Laboratory test","Analyse de laboratoire"]],["imaging",["Imaging","Imagerie"]],["blood",["Blood","Sang"]]]},
-   {name:"what",label:["What is asked","Ce qui est demandé"],type:"textarea",required:true},
-   {name:"urgency",label:["Urgency","Urgence"],type:"select",required:true,options:[["routine",["Routine","Routine"]],["urgent",["Urgent","Urgent"]]]},
-   {name:"result",label:["Result","Résultat"],type:"textarea"}],
+  patient:true,intro:["Imaging and blood are asked by the doctor, from the patient’s orders.","L’imagerie et le sang sont demandés par le médecin, depuis les prescriptions du patient."],
+  fields:[{name:"what",label:["Laboratory test","Analyse de laboratoire"],type:"select",required:true,options:TESTS},
+   {name:"urgency",label:["Urgency","Urgence"],type:"select",required:true,options:[["routine",["Routine","Routine"]],["urgent",["Urgent","Urgent"]]]}],
   why:["the ward cannot place laboratory, imaging or blood orders from this page yet.","le service ne peut pas encore passer ces demandes depuis cette page."],
-  // Laboratory: the existing lab order service (POST lab/orders), the test taken from the hospital's active test catalogue (lab config/TEST) by exact name or code,
-  // the patient by id or exact name (registry), the encounter the patient's open one (beds encounter worklist). Imaging and blood need their safety screening and
-  // cross-match forms, which live on the doctor Orders page; the dialog says so instead of sending a request without them.
+  // Laboratory: the existing lab order service (POST lab/orders), the test chosen from the hospital's active test list, the visit the patient's open one.
+  // Imaging and blood need their safety screening and cross-match forms, which live on the doctor's Orders page: they are not offered here.
   save:async(v,commandId,l)=>{
-   if(v.kind!=="lab")return tr(l,["Imaging and blood requests need their safety questions: place them from the Orders page of the patient’s doctor.","Les demandes d’imagerie et de sang exigent leurs questions de sécurité : passez-les depuis la page Prescriptions du médecin."]);
-   const record=(v.record??"").trim();const what=(v.what??"").trim();
-   if(!record||!what)return tr(l,["Fill in every field.","Remplissez tous les champs."]);
-   const patientId=await findPatient(record);
-   if(patientId==="denied")return tr(l,["Your role may not look up patients.","Votre rôle ne peut pas rechercher de patients."]);
-   if(!patientId)return tr(l,["No single patient has this record; type the exact name or patient ID.","Aucun patient unique ne correspond ; saisissez le nom exact ou l’identifiant."]);
+   const patientId=v.patientId,test=v.what;
    const enc=await bff<{items?:{encounterId:string;stage:string;updatedAt:string}[]}>("beds","GET","encounter-worklist-patient/"+patientId);
    const open=(enc.ok&&Array.isArray(enc.data?.items)?enc.data.items:[]).filter(e=>!/^(CLOSED|DISCHARGED|CANCELLED|COMPLETED|FINISHED)$/i.test(e.stage)).sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt));
    if(!open.length)return tr(l,["This patient has no open stay in your care scope.","Ce patient n’a pas de séjour ouvert dans votre périmètre."]);
-   const cat=await bff<{versions?:{testCode:string;display?:string;status?:string}[]}>("lab","GET","config/TEST");
-   if(!cat.ok)return cat.status===401||cat.status===403?tr(l,["Your role may not order laboratory tests.","Votre rôle ne peut pas demander d’analyses."]):tr(l,["The test list is unavailable; try again.","La liste des analyses est indisponible ; réessayez."]);
-   const test=pickTest(cat.data?.versions??[],what);
-   if(!test)return tr(l,["Type the exact name or code of one test from the hospital’s list.","Saisissez le nom ou le code exact d’une analyse de la liste de l’hôpital."]);
    const r=await bff<unknown>("lab","POST","orders",{body:{commandId,patientId,encounterId:open[0].encounterId.toLowerCase(),priority:v.urgency==="urgent"?"URGENT":"ROUTINE",tests:[test]},idempotencyKey:commandId});
    return r.ok?null:r.status===401||r.status===403?tr(l,["Your role may not order laboratory tests.","Votre rôle ne peut pas demander d’analyses."]):tr(l,["The order was not sent; try again.","La demande n’a pas été envoyée ; réessayez."]);
   }},
- send:{title:["Send","Envoyer"],ok:["Send","Envoyer"],icon:Send,button:["Send","Envoyer"],
-  fields:[{name:"checked",label:["I have checked this","J’ai vérifié"],type:"checkbox"}],
-  why:["no ward order service exists yet.","aucun service de demandes du service n’existe encore."]},
- attach:{title:["Attach a file","Joindre"],ok:["Attach","Joindre"],icon:Paperclip,button:["Attach","Joindre"],
-  fields:[{name:"file",label:["File","Fichier"],type:"file",required:true}],
-  why:["no ward order service stores files yet.","aucun service de demandes du service ne stocke encore de fichiers."]},
  admission:{title:["Request an admission","Demander une admission"],ok:["Send request","Envoyer"],icon:UserPlus,button:["Request an admission","Demander une admission"],
-  fields:[{name:"name",label:["Patient name","Nom"],required:true},{name:"record",label:["Record number","Dossier"],required:true},
-   {name:"sex",label:["Sex","Sexe"],type:"select",required:true,options:[["male",["Male","Masculin"]],["female",["Female","Féminin"]]]},
-   {name:"age",label:["Age","Âge"],type:"number",required:true},{name:"ward",label:["Ward","Service"],type:"select",required:true,options:WARDS},
-   {name:"doctor",label:["Doctor","Médecin"],required:true},{name:"reason",label:["Reason","Motif"],type:"textarea",required:true}],
+  // Name, record number, sex and age are the registered patient's own: the patient is chosen once and nothing of it is typed again.
+  patient:true,
+  fields:[{name:"ward",label:["Ward","Service"],type:"select",required:true,options:WARDS},
+   {name:"doctor",label:["Doctor","Médecin"],type:"select",required:true,options:DOCTORS},{name:"reason",label:["Reason","Motif"],type:"textarea",required:true}],
   why:["no admission-request service exists yet; admit through the bed board.","aucun service de demande d’admission n’existe encore ; admettez par le tableau des lits."],
-  // The patient is found from the record number (or an exact name with one match); the request goes on the patient's open (ACTIVE) encounter as
-  // the longitudinal encounter.request_admission with the reason (another person approves it). The doctor is matched by exact name in the
-  // practitioner register; the reason and doctor are also written to the stay details (V820) at request time. Sex and age are not
-  // sent: the patient's registered identity is used.
+  // The request goes on the chosen patient's open (ACTIVE) visit as the longitudinal encounter.request_admission with the reason (another person
+  // approves it). The reason and the doctor chosen from the staff register are also written to the stay details (V820) at request time.
   save:async(v,commandId,l)=>{
-   const who=await findPatient((v.record??"").trim())??await findPatient((v.name??"").trim());
-   if(who==="denied")return tr(l,["Your role may not search patients.","Votre rôle ne permet pas de rechercher des patients."]);
-   if(!who)return tr(l,["No single patient matches this record number or name.","Aucun patient unique ne correspond à ce numéro ou ce nom."]);
+   const who=v.patientId;
    const wl=await bff<{items?:{encounterId:string;stage:string}[]}>("beds","GET","encounter-worklist-patient/"+who);
    if(!wl.ok)return wl.status===401||wl.status===403?tr(l,["Your role may not read this patient's visits.","Votre rôle ne peut pas lire les visites de ce patient."]):tr(l,["Not sent; try again.","Non envoyé ; réessayez."]);
    const open=(wl.data?.items??[]).filter(x=>x.stage==="ACTIVE"&&uuid.test(x.encounterId));
    if(open.length!==1)return open.length?tr(l,["This patient has more than one open visit; admit from the visit.","Ce patient a plusieurs visites ouvertes ; admettez depuis la visite."]):tr(l,["This patient has no open visit to admit from.","Ce patient n’a aucune visite ouverte à partir de laquelle l’admettre."]);
    const e=open[0].encounterId.toLowerCase();
    const reason=(v.reason??"").trim().slice(0,1000);if(!reason)return tr(l,["Enter the reason.","Saisissez le motif."]);
-   // The doctor is checked against the staff register: a job that may not read it is told so, never that the name is wrong.
-   const noRegister=tr(l,["Your job may not read the staff register, so the doctor cannot be checked. Ask the doctor to request the admission.","Votre poste ne peut pas lire le registre du personnel : le médecin ne peut pas être vérifié. Demandez au médecin de faire la demande d’admission."]);
-   if(!mayRead("staffNames"))return noRegister;
-   const pr=await bff<{practitioners?:{practitionerId:string;displayName:string}[]}>("diagnoses","GET","practitioners/all");
-   if(!pr.ok)return pr.status===401||pr.status===403?noRegister:tr(l,["The staff register did not answer; try again.","Le registre du personnel n’a pas répondu ; réessayez."]);
-   const typed=(v.doctor??"").trim().toLowerCase();
-   const docs=(pr.data?.practitioners??[]).filter(x=>x.displayName.trim().toLowerCase()===typed&&uuid.test(x.practitionerId));
-   if(docs.length!==1)return tr(l,["Write the doctor’s name exactly as in the staff register.","Écrivez le nom du médecin exactement comme dans le registre du personnel."]);
    const sum=await readEncounterSummary(who,e);
    if(!("revision" in sum))return tr(l,["Not sent; try again.","Non envoyé ; réessayez."]);
    if(!sum.adt?.admissionRequested){
@@ -177,22 +166,22 @@ export const WARD_DIALOGS={
    const sd=await bff<{revision?:number;details?:{diet:string;allergies:string;resuscitationStatus:string}|null}>("beds","GET","stay-details/"+e);
    if(sd.ok&&typeof sd.data?.revision==="number"){
     const d=sd.data.details;
-    const w=await bff("beds","POST","stay-details/"+e,{idempotencyKey:commandId,body:{commandId,expectedRevision:sd.data.revision,admissionReason:reason.slice(0,500),responsibleDoctorId:docs[0].practitionerId.toLowerCase(),
+    const w=await bff("beds","POST","stay-details/"+e,{idempotencyKey:commandId,body:{commandId,expectedRevision:sd.data.revision,admissionReason:reason.slice(0,500),responsibleDoctorId:v.doctor,
      diet:d?.diet??"",allergies:d?.allergies??"",resuscitationStatus:d?.resuscitationStatus??"FULL_TREATMENT"}});
     if(!w.ok)return tr(l,["Admission requested, but the reason and doctor were not added to the stay; try again.","Admission demandée, mais le motif et le médecin n’ont pas été ajoutés au séjour ; réessayez."]);
    }
    return null;
   }},
  rule:{title:["Propose a rule","Proposer une règle"],ok:["Send for approval","Envoyer pour approbation"],icon:ClipboardPlus,button:["Propose a rule","Proposer une règle"],
-  fields:[{name:"code",label:["Category code","Code de catégorie"],required:true},{name:"minutes",label:["Minutes before overdue","Minutes avant retard"],type:"number",required:true},
+  fields:[{name:"code",label:["Kind of task","Type de tâche"],required:true},{name:"minutes",label:["Minutes before overdue","Minutes avant retard"],type:"number",required:true},
    {name:"critical",label:["Critical task (escalates)","Tâche critique (escalade)"],type:"checkbox"},{name:"escalate",label:["Minutes overdue before escalation","Minutes avant escalade"],type:"number"},
    {name:"second",label:["A second nurse must verify","Vérification par un second infirmier"],type:"checkbox"},{name:"policy",label:["Hospital policy document","Document de politique"],required:true}],
   why:["ward task rules are not yet stored in the facility settings service.","les règles de tâches ne sont pas encore enregistrées dans le service des paramètres."],
   // V661: proposed here, applied only once a different person approves it (Ward settings › Task rules).
   save:async(v,commandId,l)=>{
-   const code=(v.code??"").trim().toUpperCase();const minutes=Number(v.minutes);const critical=v.critical==="1";
+   const code=ruleCode(v.code??"");const minutes=Number(v.minutes);const critical=v.critical==="1";
    const esc=v.escalate?Number(v.escalate):null;
-   if(!/^[A-Z][A-Z0-9_]{1,39}$/.test(code))return tr(l,["Use capital letters, digits and _ for the category code.","Utilisez majuscules, chiffres et _ pour le code."]);
+   if(!/^[A-Z][A-Z0-9_]{1,39}$/.test(code))return tr(l,["Write the kind of task in words, starting with a letter (40 letters at most).","Écrivez le type de tâche en mots, en commençant par une lettre (40 lettres au plus)."]);
    if(!Number.isInteger(minutes)||minutes<1||minutes>10080||(esc!==null&&(!Number.isInteger(esc)||esc<1||esc>10080)))return tr(l,["Minutes must be whole numbers from 1 to 10080.","Les minutes vont de 1 à 10080."]);
    if(critical&&esc===null)return tr(l,["A critical task needs the minutes before escalation.","Une tâche critique demande les minutes avant alerte."]);
    const r=await bff("beds","POST","ward-task-rules",{body:{commandId,categoryCode:code,minutesBeforeOverdue:minutes,critical,escalateAfterMinutes:esc,secondNurseVerifies:v.second==="1",policyReference:(v.policy??"").trim()}});
@@ -210,12 +199,19 @@ export function WardFormButton({k,l,ctx}:{k:WardDialogKey;l:L;ctx?:WardCtx}){
  useEffect(()=>{if(!open||!asksWard)return;let live=true;setNoWards(false);
   void bff<{wards?:{wardId:string;name?:string;ward?:string}[]}>("beds","GET","occupancy").then(r=>{if(!live)return;const list=r.ok&&Array.isArray(r.data?.wards)?r.data.wards.map(w=>({wardId:w.wardId.toLowerCase(),name:w.name||w.ward||"—"})):[];setWards(list);setNoWards(!list.length);});
   return()=>{live=false;};},[open,asksWard]);
+ /** The lists the form chooses from (doctors, tests, stock items), read together when it opens; null while they are read. */
+ const lists=s.fields.map(f=>f.options).filter((x):x is [string,Bi][]=>x===DOCTORS||x===TESTS||x===ITEMS);
+ const [choices,setChoices]=useState<Choices|null>(null),[patient,setPatient]=useState("");
+ const asksList=lists[0];
+ useEffect(()=>{if(!open||!asksList)return;let live=true;setChoices(null);void readChoices(asksList).then(c=>{if(live)setChoices(c);});return()=>{live=false;};},[open,asksList]);
+ const intro=noWards?tr(l,["The list of wards could not be read. Close and open again.","La liste des services n’a pas pu être lue. Fermez et rouvrez."]):choices?.why?tr(l,choices.why):s.intro?tr(l,s.intro):undefined;
  return <>
-  <button type="button" className={s.primary?"button-primary b":"button-secondary b"} aria-haspopup="dialog" data-ward-form={k} onClick={()=>{setCmd(crypto.randomUUID());setOpen(true);}}><I aria-hidden="true"/>{tr(l,s.button)}</button>
+  <button type="button" className={s.primary?"button-primary b":"button-secondary b"} aria-haspopup="dialog" data-ward-form={k} onClick={()=>{setCmd(crypto.randomUUID());setPatient("");setOpen(true);}}><I aria-hidden="true"/>{tr(l,s.button)}</button>
   {/* The ward is chosen already when it is the only one, or the one this device worked on last; it can be changed. */}
-  {open&&<FormDialog key={wards.length?"wards":"first"} title={tr(l,s.title)} ok={tr(l,s.ok)} close={tr(l,["Close","Fermer"])} lang={l} intro={noWards?tr(l,["The list of wards could not be read. Close and open again.","La liste des services n’a pas pu être lue. Fermez et rouvrez."]):undefined} notConnected={s.save?undefined:tr(l,s.why)} onClose={()=>setOpen(false)}
-   onSubmit={s.save?async v=>{const e=await s.save!(v,cmd,l,ctx,wards);if(e===null)setOpen(false);return e;}:undefined}
-   fields={s.fields.map(f=>({value:f.options===WARDS?(wards.find(w=>w.wardId===readSavedWard())??(wards.length===1?wards[0]:undefined))?.wardId:undefined,name:f.name,label:tr(l,f.label),type:f.type,required:f.required,options:f.options===WARDS?wards.map(w=>[w.wardId,w.name] as [string,string]):f.options?.map(([v,b])=>[v,tr(l,b)] as [string,string])}))}/>}
+  {open&&<FormDialog key={(wards.length?"wards":"first")+(choices?"-lists":"")} title={tr(l,s.title)} ok={tr(l,s.ok)} close={tr(l,["Close","Fermer"])} lang={l} intro={intro} notConnected={s.save?undefined:tr(l,s.why)} onClose={()=>setOpen(false)}
+   notice={s.patient?<PatientCombobox id={"ward-"+k+"-patient"} value={patient} onChange={setPatient} lang={l} label={tr(l,["Patient *","Patient *"])}/>:undefined}
+   onSubmit={s.save?async v=>{if(s.patient&&!patient)return tr(l,["Choose the patient first.","Choisissez d’abord le patient."]);const e=await s.save!({...v,patientId:patient.toLowerCase()},cmd,l,ctx,wards);if(e===null)setOpen(false);return e;}:undefined}
+   fields={s.fields.map(f=>({value:f.options===WARDS?(wards.find(w=>w.wardId===readSavedWard())??(wards.length===1?wards[0]:undefined))?.wardId:undefined,name:f.name,label:tr(l,f.label),type:f.type,required:f.required,options:f.options===WARDS?wards.map(w=>[w.wardId,w.name] as [string,string]):f.options&&lists.includes(f.options)?choices?.options??[]:f.options?.map(([v,b])=>[v,tr(l,b)] as [string,string])}))}/>}
  </>;
 }
 

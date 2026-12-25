@@ -5,7 +5,9 @@ import {useRouter,useSearchParams} from "next/navigation";
 import {useCallback,useEffect,useMemo,useState} from "react";
 import {call,type Failure,type Result} from "../../../lib/hr/client";
 import type {Collection,Role} from "../../../lib/hr/people/catalogue";
-import {col,hasStaff,listed,pick,statusOf} from "../../../lib/hr/people/model";
+import {col,hasStaff,listed,pick,statusOf,type Lang} from "../../../lib/hr/people/model";
+import {paperWord,staffTimeline} from "../../../lib/hr/people/staff-history";
+import {enumLabel} from "../../../lib/hr/i18n";
 import {HR_PATH} from "../../../lib/hr/people/routes";
 import {certificateRefusal,hireDateText,leaveFigure} from "../../../lib/hr/hire-date";
 import {idOf,isConnected,loadAccountLink,loadPayFile,loadPersonAccount,loadPersonPay,loadPersonShifts,type PayFile,type PersonAccount,type PersonPay,type PersonShift} from "../../../lib/hr/people/source";
@@ -78,15 +80,17 @@ function PersonShifts({staffId,span}:{staffId:string;span:"week"|"month"}){
  return list.length?<DwTable cols={[t("Date","Date"),t("Shift","Garde"),t("From","De"),t("To","À"),t("Overtime","Heures sup.")]} keys={list.map(x=>x.id)}
   rows={list.map(x=>[fmtDate(dayOf(x.startsAt),lang),x.template||"—",hhmm(x.startsAt),hhmm(x.endsAt),x.overtime?t("Yes","Oui"):"—"])}/>:<DwEmpty>{t("No shift in the published rosters for this period.","Aucune garde dans les plannings pour cette période.")}</DwEmpty>;
 }
+/** The state of a payment account in the words of its own list. */
+const accountWord=(status:string,lang:Lang)=>pick(statusOf(col("accounts")!,status==="REQUESTED"?"SUBMITTED":status).l,lang);
 /** The service refuses pay to every other job; the page says who sees it. */
 const SEES_PAY=(t:(en:string,fr:string)=>string)=>t("Only Human Resources, payroll and the director see pay.","Seuls les ressources humaines, la paie et le directeur voient la paie.");
 function PersonPayCard({staffId}:{staffId:string}){
- const {t}=usePeople();
+ const {t,lang}=usePeople();
  const d=useAsync<PersonPay>(sig=>loadPersonPay(staffId,sig),staffId);
  if(d.phase==="loading")return <p className="fnote" role="status">{t("Loading…","Chargement…")}</p>;
  if(d.phase==="failed")return <NotConnected reason={d.failure?.kind==="forbidden"?SEES_PAY(t):t("The pay lines could not be read.","Les lignes de paie n’ont pas pu être lues.")}/>;
  const x=d.data;
- return x?<DwKv rows={[[t("Run","Paie"),`${x.runRef} · ${x.runStatus}`],[t("Gross","Brut"),`${x.gross} ${x.currency}`],[t("Deductions","Retenues"),`${x.deductions} ${x.currency}`],[t("Net","Net"),`${x.net} ${x.currency}`]]}/>:<DwEmpty>{t("No line for this person in the latest run.","Aucune ligne pour cette personne dans la dernière paie.")}</DwEmpty>;
+ return x?<DwKv rows={[[t("Status","Statut"),enumLabel(lang,"run",x.runStatus)],[t("Gross","Brut"),`${showMoney(x.gross,lang)} ${x.currency}`],[t("Deductions","Retenues"),`${showMoney(x.deductions,lang)} ${x.currency}`],[t("Net","Net"),`${showMoney(x.net,lang)} ${x.currency}`]]}/>:<DwEmpty>{t("No line for this person in the latest run.","Aucune ligne pour cette personne dans la dernière paie.")}</DwEmpty>;
 }
 function PersonAccountCard({staffId}:{staffId:string}){
  const {t,lang}=usePeople();
@@ -94,7 +98,7 @@ function PersonAccountCard({staffId}:{staffId:string}){
  if(d.phase==="loading")return <p className="fnote" role="status">{t("Loading…","Chargement…")}</p>;
  if(d.phase==="failed")return <NotConnected reason={d.failure?.kind==="forbidden"?SEES_PAY(t):t("The payment account could not be read.","Le compte de paiement n’a pas pu être lu.")}/>;
  const x=d.data;
- return <>{x?<DwKv rows={[[t("Payment method","Mode de paiement"),x.method||"—"],[t("Account","Compte"),x.mask||"—"],[t("Status","Statut"),x.status],[t("Since","Depuis"),fmtDate(x.at,lang)]]}/>:<DwEmpty>{t("No payment account recorded.","Aucun compte de paiement enregistré.")}</DwEmpty>}</>;
+ return <>{x?<DwKv rows={[[t("Payment method","Mode de paiement"),x.method||"—"],[t("Account","Compte"),x.mask||"—"],[t("Status","Statut"),accountWord(x.status,lang)],[t("Since","Depuis"),fmtDate(x.at,lang)]]}/>:<DwEmpty>{t("No payment account recorded.","Aucun compte de paiement enregistré.")}</DwEmpty>}</>;
 }
 /** The "Pay" tab: monthly pay, payment account with the CNPS and tax numbers, and the payslips. One read of the pay file serves both cards. */
 function PayCards({s}:{s:Staff}){
@@ -272,7 +276,7 @@ function Balances({id}:{id:string}){
  const list=Array.isArray(b.data)?b.data:[];
  return <Kpis>{b.phase==="loading"?<Kpi icon="Umbrella" label={t("Leave balance","Solde de congés")} value="…"/>:list.length?list.map((x,i)=><Kpi key={i} icon="Umbrella" label={String(x.leaveType??x.code??"")} value={leaveFigure(x.balance,lang==="fr")}
    /* Drawn balance rows (9-hr.html): Earned, Taken or approved, Waiting; the service sends each part, the screen never computes them. */
-   sub={x.earned!=null?`${t("Earned","Acquis")} ${x.earned} · ${t("Taken or approved","Pris ou approuvés")} ${x.takenOrApproved??"—"} · ${t("Waiting","En attente")} ${x.waiting??"—"}`:undefined}/>):
+   sub={x.earned!=null?`${t("Earned","Acquis")} ${leaveFigure(x.earned,lang==="fr")} · ${t("Taken or approved","Pris ou approuvés")} ${x.takenOrApproved!=null?leaveFigure(x.takenOrApproved,lang==="fr"):"—"} · ${t("Waiting","En attente")} ${x.waiting!=null?leaveFigure(x.waiting,lang==="fr"):"—"}`:undefined}/>):
   <Kpi icon="Umbrella" label={t("Leave balance","Solde de congés")} value="—" sub={b.failure?t("Not allowed or not answered","Non autorisé ou sans réponse"):t("No balance recorded","Aucun solde enregistré")}/>}</Kpis>;
 }
 
@@ -283,6 +287,7 @@ function TabBody({tab,s,id,own,contacts,credentials,work,deptName,env,p,transfer
  const noLetter=certificateRefusal(s,lang==="fr"); // greys the two letter buttons and says why
  const join=(...v:(string|null|undefined)[])=>v.filter(Boolean).join(", ")||"—";
  const contracts=col("contracts")!;
+ const timeline=(applied=false)=>staffTimeline(s.changes,s.history,{fr:lang==="fr",dayOf:at=>facilityDayOf(at)??at.slice(0,10),show:d=>fmtDate(d,lang),applied});
  const seesAttendance=useMayRead("hrAttendance"); // said once, in the daily record above
  const weekly=<Btn label={t("Weekly roster","Planning de la semaine")} icon={icon("CalendarClock")} href={screenPath("M24-S03")}/>;
  const rc=(title:string,keys:string[])=><RecCard title={title} keys={keys} staffId={s.id} own={own}/>;
@@ -291,7 +296,7 @@ function TabBody({tab,s,id,own,contacts,credentials,work,deptName,env,p,transfer
    <OverviewFigures read={work} hireDate={s.hireDate} hireDateKnown={s.hireDateKnown} credentials={credentials}/>
    <WeekCard read={work} fallback={<PersonShifts staffId={s.id} span="week"/>} extra={weekly}/>
    <Two a={<DwCard title={t("Job now","Poste actuel")}><DwKv rows={[[t("Job","Poste"),s.positionTitle],[t("Department","Service"),deptName],[t("Classification","Classification"),s.classification],[t("Hired","Embauché le"),hireDateText(s,lang==="fr",d=>fmtDate(d,lang))],
-     [t("Professional licence","Autorisation d’exercer"),credentials.find(c=>c.kind==="LICENCE")?`${credentials.find(c=>c.kind==="LICENCE").status} · ${fmtDate(credentials.find(c=>c.kind==="LICENCE").expiresOn,lang)}`:"—"]]}/></DwCard>}
+     [t("Professional licence","Autorisation d’exercer"),credentials.find(c=>c.kind==="LICENCE")?`${paperWord(credentials.find(c=>c.kind==="LICENCE").status,lang==="fr")} · ${fmtDate(credentials.find(c=>c.kind==="LICENCE").expiresOn,lang)}`:"—"]]}/></DwCard>}
     b={<DwCard title={t("Contact","Contact")}>{contacts?<DwKv rows={[[t("Telephone","Téléphone"),join(contacts.workPhone,contacts.personalPhone)],["Email",join(contacts.workEmail,contacts.personalEmail)],[t("Address","Adresse"),join(contacts.addressLine,contacts.city,contacts.region,contacts.country)],[t("Emergency contact","Personne à prévenir"),join(contacts.emergencyName,contacts.emergencyRelationship,contacts.emergencyPhone)]]}/>:<p className="fnote">{s.privateShown===false&&!own?PRIVATE(t):t("No contact details recorded.","Aucun contact enregistré.")}</p>}</DwCard>}/>
    {(role==="officer"||role==="manager"||role==="director")&&!own&&<DwCard title={t("Notes of Human Resources","Notes des ressources humaines")}><Entries kinds={["note"]} staffId={s.id} on={s.id} labels={{note:t("Note","Note")}}/></DwCard>}</>;
   case "personal":return <>
@@ -308,11 +313,11 @@ function TabBody({tab,s,id,own,contacts,credentials,work,deptName,env,p,transfer
    <DwCard title={t("Skills","Compétences")}><Entries kinds={["skill"]} staffId={s.id} labels={{skill:t("Skill","Compétence")}}/></DwCard>
    <DwCard title={t("Work before this hospital","Expérience avant cet hôpital")}><ExtraButtons tab="education" env={env} p={p} staffId={s.id} own={own} only={["past"]} buttons/></DwCard>
    <DwCard title={t("Licences, qualifications and competence","Autorisations, diplômes et compétences")}>{credentials.length?<DwTable cols={[t("Kind","Nature"),t("Title","Intitulé"),t("Number","Numéro"),t("Valid until","Valable jusqu’au"),t("Status","Statut")]} keys={credentials.map(c=>c.id)}
-     rows={credentials.map(c=>[c.kind,<b key="t">{c.title}</b>,c.number||"—",fmtDate(c.expiresOn,lang),c.status])}/>:<DwEmpty>{t("Nothing recorded.","Rien d’enregistré.")}</DwEmpty>}</DwCard>
+     rows={credentials.map(c=>[paperWord(c.kind,lang==="fr"),<b key="t">{c.title}</b>,c.number||"—",fmtDate(c.expiresOn,lang),paperWord(c.status,lang==="fr")])}/>:<DwEmpty>{t("Nothing recorded.","Rien d’enregistré.")}</DwEmpty>}</DwCard>
    {rc(t("Licences, qualifications and competence","Autorisations, diplômes et compétences"),["licences","qualifications","competencies","privileges","temporary-privileges","permits"])}</>;
   case "work":return <>
    <PlaceOfWork staffId={s.id} departmentCode={s.departmentCode} department={deptName} points={contacts?(contacts.consultationPoints??[]):null}/>
-   <DwCard title={t("Career at this hospital","Parcours dans l’hôpital")}><Timeline items={[...(s.history??[]).map((h:any)=>({title:String(h.kind??h.changeKind??h.status??"—"),sub:fmtDate(String(h.effectiveDate??h.effectiveFrom??h.at??"").slice(0,10),lang),note:h.reason?String(h.reason):undefined})),{title:`${s.positionTitle}, ${deptName}`,sub:`${hireDateText(s,lang==="fr",d=>fmtDate(d,lang))} → ${s.terminationDate?fmtDate(s.terminationDate,lang):t("now","aujourd’hui")}`}]}/></DwCard>
+   <DwCard title={t("Career at this hospital","Parcours dans l’hôpital")}><Timeline items={[...timeline(true),{title:`${s.positionTitle}, ${deptName}`,sub:`${hireDateText(s,lang==="fr",d=>fmtDate(d,lang))} → ${s.terminationDate?fmtDate(s.terminationDate,lang):t("now","aujourd’hui")}`}]}/></DwCard>
    <DwCard title={t("Contracts and probation","Contrats et essai")}>{(s.contracts??[]).length?<DwTable cols={[t("What","Objet"),t("Details","Détails"),t("Status","Statut")]} keys={(s.contracts??[]).map((c:any,i:number)=>String(c.id??i))}
      rows={(s.contracts??[]).map((c:any)=>{const st=statusOf(contracts,String(c.status??""));return [<b key="a">{pick(contracts.one,lang)}</b>,`${fmtDate(String(c.startDate??c.effectiveFrom??"").slice(0,10),lang)} → ${c.endDate??c.effectiveTo?fmtDate(String(c.endDate??c.effectiveTo).slice(0,10),lang):"—"}`,<Pill key="s" tone={st.tone}>{st.l[lang==="fr"?1:0]}</Pill>];})}/>
     /* The file carries the contracts only for a person with the pay right; the contract list, without amounts, is for everyone who reads staff files. */
@@ -350,7 +355,7 @@ function TabBody({tab,s,id,own,contacts,credentials,work,deptName,env,p,transfer
    <DwCard title={t("Identifiers","Identifiants")}><SignInLink staffId={s.id} staffNumber={idOf(s)} old={s.staffNumber} t={t}/></DwCard>
    <AccountCard staffNo={idOf(s)}/>
    {rc(t("Accounts, access, cards, keys and equipment","Comptes, accès, cartes, clés et matériel"),["account-links","access","revocations","id-cards","keys","assets"])}</>;
-  default:return <DwCard title={t("Timeline","Chronologie")}>{(s.history??[]).length||(s.changes??[]).length?<Timeline items={[...(s.changes??[]),...(s.history??[])].map((h:any)=>({title:String(h.kind??h.changeKind??h.status??"—"),sub:fmtDate(String(h.effectiveDate??h.effectiveFrom??h.at??h.createdAt??"").slice(0,10),lang),note:h.reason?String(h.reason):undefined})).concat([{title:t("Hired","Embauche"),sub:hireDateText(s,lang==="fr",d=>fmtDate(d,lang)),note:undefined}])}/>:<Timeline items={[{title:t("Hired","Embauche"),sub:hireDateText(s,lang==="fr",d=>fmtDate(d,lang))}]}/>}</DwCard>;
+  default:return <DwCard title={t("Timeline","Chronologie")}>{(s.history??[]).length||(s.changes??[]).length?<Timeline items={timeline().concat([{title:t("Hired","Embauche"),sub:hireDateText(s,lang==="fr",d=>fmtDate(d,lang)),note:undefined}])}/>:<Timeline items={[{title:t("Hired","Embauche"),sub:hireDateText(s,lang==="fr",d=>fmtDate(d,lang))}]}/>}</DwCard>;
  }
 }
 

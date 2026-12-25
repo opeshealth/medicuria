@@ -46,10 +46,11 @@ export function Approvals(){
   const sh=useGet<R[]>("shifts",{status:"SUBMITTED"},[tick]);const inv=useGet<R[]>("invoices",{status:"DRAFT",limit:100},[tick]);const dsp=useGet<R[]>("disputes",undefined,[tick]);
   // Waiting entries are counted by the service: the price list itself is never read here.
   const tp=useGet<{total?:number}>("config/tariff-prices/page",{status:"DRAFT",limit:1},[tick]);const sv=useGet<{total?:number}>("config/service-tariffs/page",{status:"DRAFT",limit:1},[tick]);
-  const [setupN,setSetupN]=useState<number|null>(null);
-  useEffect(()=>{let live=true;void (async()=>{const rs=await Promise.allSettled(SETUP_TABS.map(([k])=>k==="print-templates"?call<unknown>("GET","print/templates"):call<unknown>("GET","config/"+k+"/page",{query:{status:"DRAFT",limit:1}})));if(!live)return;let n=0,ok=0;for(const r of rs)if(r.status==="fulfilled"&&r.value.ok){ok++;const page=r.value.data as {total?:number}|R[];n+=Array.isArray(page)?page.filter(x=>str(x.status)==="DRAFT").length:numv(page.total);}setSetupN(ok===SETUP_TABS.length?n:null);})();return()=>{live=false;};},[tick]);
- const names=usePatientNames([...listOf(d.data),...listOf(cxReq.data),...listOf(covR.data),...listOf(corr.data)].filter(x=>!x.patientName).map(x=>str(x.patientRef)).concat(wo.rows.map(x=>str(x.patient_ref))));
- const rows:Req[]=[...listOf(a.data).map(r=>({...r,kind:"Refund" as const,path:"refunds/"+str(r.refundId)})),...listOf(b.data).map(r=>({...r,refundId:r.refundId??r.depositRefundId,kind:"Deposit refund" as const,path:"deposit-refunds/"+str(r.refundId??r.depositRefundId)})),
+  const [setupN,setSetupN]=useState<number|null>(null);const [setupAt,setSetupAt]=useState("");
+  useEffect(()=>{let live=true;void (async()=>{const rs=await Promise.allSettled(SETUP_TABS.map(([k])=>k==="print-templates"?call<unknown>("GET","print/templates"):call<unknown>("GET","config/"+k+"/page",{query:{status:"DRAFT",limit:1}})));if(!live)return;let n=0,ok=0,at="";rs.forEach((r,k)=>{if(r.status!=="fulfilled"||!r.value.ok)return;ok++;const page=r.value.data as {total?:number}|R[];const some=Array.isArray(page)?page.filter(x=>str(x.status)==="DRAFT").length:numv(page.total);if(some&&!at)at=SETUP_TABS[k][0];n+=some;});setSetupAt(at);setSetupN(ok===SETUP_TABS.length?n:null);})();return()=>{live=false;};},[tick]);
+ const names=usePatientNames([...listOf(a.data),...listOf(b.data),...listOf(d.data),...listOf(cxReq.data),...listOf(covR.data),...listOf(corr.data)].filter(x=>!x.patientName).map(x=>str(x.patientRef)).concat(wo.rows.map(x=>str(x.patient_ref))));
+ const named=(r:R)=>{const n=str(r.patientName)||(r.patientRef?names(r.patientRef):"");return n==="—"?"":n;};
+ const rows:Req[]=[...listOf(a.data).map(r=>({...r,patientName:named(r),kind:"Refund" as const,path:"refunds/"+str(r.refundId)})),...listOf(b.data).map(r=>({...r,patientName:named(r),refundId:r.refundId??r.depositRefundId,kind:"Deposit refund" as const,path:"deposit-refunds/"+str(r.refundId??r.depositRefundId)})),
   ...listOf(d.data).map(x=>({...x,refundId:x.chargeId,amountMinor:x.discountRequestedMinor,reason:x.discountRequestBasis,patientName:str(x.patientName)||(()=>{const n=names(x.patientRef);return n&&n!=="—"?n:"";})(),status:"REQUESTED",kind:"Discount" as const,path:"charges/"+str(x.chargeId)+"/discount"})),
   ...listOf(cxReq.data).map(x=>{const inv=invById.get(str(x.invoiceId));return {...x,refundId:x.requestId,amountMinor:inv?numv(inv.totalMinor):undefined,currency:inv?str(inv.currency):undefined,reason:x.reason,patientName:str(x.patientName)||(()=>{const n=names(x.patientRef);return n&&n!=="—"?n:"";})(),kind:"Cancellation" as const,path:"cancellation-requests/"+str(x.requestId)};}),
   ...listOf(covR.data).map(x=>({...x,refundId:x.coverageId,amountMinor:x.limitMinor??undefined,reason:x.basisRef,patientName:str(x.patientName)||(()=>{const n=names(x.patientRef);return n&&n!=="—"?n:"";})(),kind:(str(x.kind)==="EXEMPTION"?"Exemption":"Credit") as Req["kind"],path:"coverages/"+str(x.coverageId)})),
@@ -88,20 +89,21 @@ export function Approvals(){
  const shN=sh.failure||sh.data===undefined?null:listOf(sh.data).length;
  const invN=inv.failure||inv.data===undefined?null:listOf(inv.data).length;
  const dspN=dsp.failure||dsp.data===undefined?null:listOf(dsp.data).filter(x=>str(x.status)==="OPEN").length;
- const prN=tp.failure||sv.failure||tp.data===undefined||sv.data===undefined?null:numv(tp.data.total)+numv(sv.data.total);
+ // The two are decided on two pages: a price on the price list, a service charged automatically in Billing setup. Each count opens the page that has its entries.
+ const prN=tp.failure||tp.data===undefined?null:numv(tp.data.total);const autoN=sv.failure||sv.data===undefined?null:numv(sv.data.total);const setN=setupN===null||autoN===null?null:setupN+autoN;
  return <Page>
   <Head icon={<CheckCheck/>} title={w("Approvals")} sub={w("Discounts, credit, exemptions, cancellations and refunds")}/>
    <Row>
     <Btn label={withN(shN===1?w("Shift to close"):w("Shifts to close"),shN)} icon={<Clock aria-hidden="true"/>} onClick={()=>{window.location.href="/workforce/billing/cashier-shift-reconciliation";}}/>
-    <Btn label={withN(w("Draft invoices"),invN)} icon={<FileText aria-hidden="true"/>} onClick={()=>{window.location.href="/workforce/billing/invoice-review-and-issue";}}/>
-    <Btn label={withN(w("Disputes"),dspN)} icon={<Flag aria-hidden="true"/>} onClick={()=>{window.location.href="/workforce/billing/invoice-review-and-issue";}}/>
-    <Btn label={withN(w("Price changes"),prN)} icon={<Tags aria-hidden="true"/>} onClick={()=>{window.location.href="/workforce/billing/billing-account?tab=prices";}}/>
-    <Btn label={withN(w("Setup proposals"),setupN)} icon={<Settings aria-hidden="true"/>} onClick={()=>{window.location.href="/workforce/billing/prices-and-billing-setup";}}/>
+    <Btn label={withN(w("Draft invoices"),invN)} icon={<FileText aria-hidden="true"/>} onClick={()=>{window.location.href="/workforce/billing/invoice-review-and-issue?view=draft";}}/>
+    <Btn label={withN(w("Disputes"),dspN)} icon={<Flag aria-hidden="true"/>} onClick={()=>{window.location.href="/workforce/billing/invoice-review-and-issue?view=disputed";}}/>
+    <Btn label={withN(w("Price changes"),prN)} icon={<Tags aria-hidden="true"/>} onClick={()=>{window.location.href="/workforce/billing/billing-account?tab=prices"+(prN?"&view=proposed":"");}}/>
+    <Btn label={withN(w("Setup proposals"),setN)} icon={<Settings aria-hidden="true"/>} onClick={()=>{window.location.href="/workforce/billing/prices-and-billing-setup"+(setupAt?"?view="+setupAt:"");}}/>
    </Row>
   {(a.failure||b.failure||corr.failure)&&<Note tone="urg">{w("The billing service is not answering")}</Note>}
   {woFailed&&<Note tone="warn">{w("The write-offs of refused claims could not be read.")}</Note>}
-  <List label={w("Approvals")} rows={rows} cols={cols} rowKey={r=>r.path} search={r=>str(r.refundId)+" "+str(r.patientName)+" "+r.kind}
-   chips={["Waiting","Approved","Refused"].map(k=>({key:k,label:w(k)}))} chipOf={r=>[st(r)]} sel={sel} onSel={k=>{setSel(k);setOpen(null);}} panel={panel} empty={w("Nothing to decide")}/>
+  <List label={w("Approvals")} loading={[a,b,d,cxReq,corr,covR].some(x=>x.loading&&x.data===undefined)} rows={rows} cols={cols} rowKey={r=>r.path} search={r=>str(r.refundId)+" "+str(r.patientName)+" "+r.kind}
+   chips={["Waiting","Approved","Refused"].map(k=>({key:k,label:w(k)}))} chipOf={r=>[st(r)==="Settled"?"Approved":st(r)]} sel={sel} onSel={k=>{setSel(k);setOpen(null);}} panel={panel} empty={w("Nothing to decide")}/>
   <MobileCheckCard tick={tick} done={m=>{setTick(t=>t+1);toast.show(m);}}/>
   <Grid2 insight>
    <Chart title={w("Requests by kind")} sub={w("Number")}><HBars rows={Object.entries(rows.reduce<Record<string,number>>((m,r)=>{const k=w(r.kind);m[k]=(m[k]??0)+1;return m;},{}))} fmt={String} none={w("Nothing yet")}/></Chart>

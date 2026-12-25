@@ -148,7 +148,7 @@ function DepositPanel({d,name,refund,state,open,setOpen,done}:{d:R;name:string;r
   {numv(d.refundedMinor)>0&&<Line a={w("Refunded")} b={f.money(d.refundedMinor,cur)}/>}
   {refund&&<Line a={w(state)} b={f.money(refund.amountMinor,cur)}/>}
   <Line a={w("Left of the deposit")} b={f.money(left,cur)} t/>
-  <Actions items={[state==="Refund approved"&&!!refund&&payDepositRefundAct({...common,refund}),left>0&&depositToBillAct({...common,deposits:[d],bills:dueBills(folio)}),!refund&&left>0&&askDepositRefundAct({...common,deposit:d}),...(d.verified===false&&d.receivedByMe!==true&&left>0&&flow.can("m19:payment_verify")?checkPaymentActs({checkId:id,deposit:true,externalRef:d.externalRef},w,true):[])]} open={open} setOpen={setOpen} onDone={done}/>
+  <Actions items={[state==="Refund approved"&&!!refund&&payDepositRefundAct({...common,refund,slip:str(tenders.active.find(x=>str(x.code)===str(d.tenderCode))?.kind)==="CASH"&&no?receiptNo(no,true):undefined}),left>0&&depositToBillAct({...common,deposits:[d],bills:dueBills(folio)}),!refund&&left>0&&askDepositRefundAct({...common,deposit:d}),...(d.verified===false&&d.receivedByMe!==true&&left>0&&flow.can("m19:payment_verify")?checkPaymentActs({checkId:id,deposit:true,externalRef:d.externalRef},w,true):[])]} open={open} setOpen={setOpen} onDone={done}/>
   {d.verified===false&&<Note tone="warn">{w("Not yet checked")}</Note>}
   <Row><Btn label={w("Print deposit receipt")} icon={<Printer aria-hidden="true"/>} onClick={()=>{setErr("");void pr.print("print/deposits/"+id,w("Deposit receipt")).then(e=>{if(e)setErr(refusal(w,e));});}}/></Row>
   {err&&<div role="alert" className="cx-note urg">{err}</div>}
@@ -197,10 +197,12 @@ function ReceiptPanel({p,name,back,printNow,state,open,setOpen,done}:{p:R;name:s
    fields:[{k:"amt",label:w("Amount to give back"),type:"money",def:dec===null?undefined:minorToMajorInput(back.left,dec)},{k:"why",label:w("Why"),type:"select",options:["Service cancelled","Charged too much","Medicine returned","Other"].map(x=>({v:x,l:w(x)}))}],
    run:async v=>{const m=toMinor(v.amt,dec);if(!m.ok||m.minor<=0||m.minor>back.left)return w("No more than")+" "+f.money(back.left,cur);
     const res=await call("POST","payments/"+str(p.paymentId)+"/refunds",{body:{amountMinor:m.minor,reason:w(v.why),correctBill:v.why!=="Other"}});if(!res.ok)return refusal(w,res.code);done(w("Saved"));return "";}}};
+ // Money goes back the way it came (the service books it so): the way is shown, not asked. Cash is named by its receipt, ready to confirm; another way needs its own number.
+ const paidCash=str(tenders.active.find(x=>str(x.code)===str(p.tenderCode))?.kind)==="CASH";
  const settle:Act={id:"settle",label:w("Pay back"),icon:<Banknote aria-hidden="true"/>,kind:"p",disabled:flow.can("m19:cashier")?undefined:w("Your job does not pay money out."),
   form:{title:w("Pay back an approved refund"),ok:w("Record refund paid"),info:w("Give the money, then record how it left the hospital."),
-   fields:[{k:"how",label:w("Given back by"),type:"select",options:tenders.active.map(x=>({v:str(x.code),l:tenders.name(x.code)})),optional:true,disabled:w("Not recorded yet: the billing service keeps only the reference of a paid refund.")},
-    {k:"ref",label:w("Reference or signed slip number"),type:"text"}],
+   fields:[{k:"how",label:w("Given back by"),type:"select",options:tenders.active.map(x=>({v:str(x.code),l:tenders.name(x.code)})),def:str(p.tenderCode)||undefined,optional:true,disabled:w("Money is given back the way it was paid.")},
+    {k:"ref",label:w("Reference or signed slip number"),type:"text",def:paidCash&&p.receiptNumber!=null?receiptNo(p.receiptNumber):undefined}],
    run:async v=>{if(!refund)return w("The billing service is not answering");const res=await call("POST","refunds/"+str(refund.refundId)+"/settle",{body:{settlementRef:v.ref.trim()}});if(!res.ok)return moneyRefusal(w,res);done(w("Saved"));return "";}}};
  const words=dec===null?"":frenchWords(Math.round(numv(r.amountMinor??p.amountMinor)/Math.pow(10,dec)));
  const no=str(r.receiptNumber??p.receiptNumber);

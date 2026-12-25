@@ -31,6 +31,7 @@ import {StockFindDialog,StockRing,stockActionWords,stockClassName,stockMoney,use
 import {HOME_WAIT,ask,askOnce,listRows,requestsOnce,unreadWords,type Unread} from "./stock-lists";
 import {OFFICE_STATUS} from "../../lib/stock-requests/labels";
 import {useStaffNames} from "../notes/use-staff-names";
+import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import {DrawnDialog} from "../drawn-work/DrawnKit";
 
 /** The drawn menu icons (Tabler in the drawing, the closest Lucide here). */
@@ -159,7 +160,7 @@ const KPI_ICONS:Record<HomeRole,Icon[]>={manager:[],auditor:[],requester:[],stor
 /** Home of each stock and purchasing job. Amounts in different currencies are never added together. */
 export function StockOfficeHome({user,area,profile}:{user:string|null;area:"M21"|"M22";profile?:string|null}){
  const lang=useLang();const w=HOME[lang];const role:HomeRole=area==="M21"?"procurement":profile==="R29M"?"manager":profile==="R29A"?"auditor":profile==="R29D"?"requester":"storekeeper";const seal=useHomeSeal();
- const staff=useStaffNames();
+ const staff=useStaffNames(),directory=useStaffDirectory();
  // S342/S355: remember the role for Help, and read the last record opened in this tab for Resume (after mount: sessionStorage).
  const [resume,setResume]=useState<{href:string;label:string}|null>(null);
  useEffect(()=>{rememberStockRole(role);setResume(lastStockRecord());},[role]);
@@ -198,7 +199,7 @@ export function StockOfficeHome({user,area,profile}:{user:string|null;area:"M21"
    return stockMoney(list.reduce((n,x)=>n+Number(x[field]??0),0),[...cur][0]||null,lang);};
   put(listRows("M22/stores/reports/reorder?limit=100"),r=>({low:r.filter(x=>x.belowReorderPoint===true).length}),"low");
   put(listRows("M22/stores/office/audit?limit=5"),a=>({activity:a.map(x=>({at:String(x.occurredAt??""),who:String(x.actor??""),ref:String(x.actorRef??""),
-   what:stockActionWords(String(x.action??""),lang)+(x.itemTitle?(lang==="fr"?" : ":": ")+String(x.itemTitle):"")}))}),"activity");
+   what:stockActionWords(String(x.action??""),lang)+(x.itemTitle&&!/\(audit subject\)$/.test(String(x.itemTitle))?(lang==="fr"?" : ":": ")+String(x.itemTitle):"")}))}),"activity");
   put(askOnce<R>("M22/stores/office/kpis"),k=>({outOfStock:k.outOfStockItems==null?null:Number(k.outOfStockItems),
    vitalOut:Array.isArray(k.vitalOut)?(k.vitalOut as R[]).map(x=>({itemId:String(x.itemId??""),title:String(x.title??"")})):null,
    stockValue:k.stockValueMinor==null?null:String(k.stockValueMinor),stockValueCurrency:String(k.stockValueCurrency??""),
@@ -225,7 +226,7 @@ export function StockOfficeHome({user,area,profile}:{user:string|null;area:"M21"
  const facilityZone=useFacilityProfile().timeZone;
  // S351: date and time of each activity line in the hospital time zone (setting), the person's name, and a phrase.
  const atText=(iso:string)=>{const d=new Date(iso);return isNaN(d.getTime())?iso:new Intl.DateTimeFormat(lang==="fr"?"fr-FR":"en-GB",{dateStyle:"short",timeStyle:"short",timeZone:facilityZone||undefined}).format(d);};
- const nameOf=(id:string)=>{if(!id)return "—";const p=staff.people.find(x=>x.practitionerId.toLowerCase()===id.toLowerCase());return p?.displayName??w.someone;};
+ const nameOf=(id:string)=>{if(!id)return "—";const p=staff.people.find(x=>x.practitionerId.toLowerCase()===id.toLowerCase());return p?.displayName||directory.find(id)?.displayName||w.someone;};
  const today=useMemo(()=>new Intl.DateTimeFormat(lang==="fr"?"fr-FR":"en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:facilityZone||undefined}).format(new Date()),[lang,facilityZone]);
  const rank=(r:StockRequestSummary)=>r.priority==="EMERGENCY"?0:r.priority==="URGENT"?1:2;
  const urgentFirst=(list:StockRequestSummary[]|null)=>list?[...list].sort((x,y)=>rank(x)-rank(y)||String(x.createdAt).localeCompare(String(y.createdAt))):null;
@@ -323,7 +324,7 @@ export function StockOfficeHome({user,area,profile}:{user:string|null;area:"M21"
       :<Line>{fr?"Aucune livraison avec une date prévue n’est encore reçue.":"No delivery with a due date has been received yet."}</Line>)
     :<Line>{w.missing+w.noFigure}</Line>}</Card>)}
    <Card id="stock-home-latest" title={w.latest}>{activity===null?wait(activityWhy):activity.length===0?<Line>{w.nothing}</Line>:
-    <Table caption={w.latest} cols={[w.when,w.who,w.what]} rows={activity.map((a,i)=>({key:String(i),cells:[atText(a.at),/* S351: staff ID from the audit read when the name list has no match */ (()=>{const n=nameOf(a.who);return n===w.someone&&a.ref?a.ref:n;})(),a.what]}))}/>}</Card>
+    <Table caption={w.latest} cols={[w.when,w.who,w.what]} rows={activity.map((a,i)=>({key:String(i),cells:[atText(a.at),/* A staff ID stands in for a name that cannot be read; a technical account reference tells staff nothing. */ (()=>{const n=nameOf(a.who);return n===w.someone&&a.ref&&!/SYNTHETIC|ROSTER|[0-9a-f]{8}-/i.test(a.ref)?a.ref:n;})(),a.what]}))}/>}</Card>
   </div>
    </div></StockShell></div>;
 }

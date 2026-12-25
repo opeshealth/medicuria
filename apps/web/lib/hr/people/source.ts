@@ -18,6 +18,9 @@ const day=(v:unknown)=>s(v).slice(0,10);
 const dayAt=(v:unknown)=>v?facilityDayOf(s(v))??day(v):"";
 const clock=(v:unknown)=>{if(!v)return "";const d=new Date(s(v));return Number.isNaN(d.getTime())?s(v).slice(11,16):showTime(d,{part:"time"});};
 const hours=(a:unknown,b:unknown)=>{const x=Date.parse(s(a)),y=Date.parse(s(b));return Number.isFinite(x)&&Number.isFinite(y)&&y>x?String(Math.round((y-x)/360_000)/10):"";};
+/** "19:00 – 07:00": the service keeps the start of a shift and its length. */
+export const shiftHours=(start:string,minutes:number)=>{const m=/^(\d{2}):(\d{2})/.exec(start);if(!m||!(minutes>0))return m?m[0]:"";
+ const e=(Number(m[1])*60+Number(m[2])+minutes)%1440;return `${m[0]} – ${String(Math.floor(e/60)).padStart(2,"0")}:${String(e%60).padStart(2,"0")}`;};
 const ref=(x:Item)=>s(x.reference??x.code??x.runNo??String(x.id??"").slice(0,8).toUpperCase());
 const base=(x:Item,status:string):Row=>({id:s(x.id),ref:ref(x),createdAt:s(x.createdAt??x.requestedAt??x.workDate??x.fromDate??x.effectiveDate??x.periodStart??""),status,staffId:x.staffId?s(x.staffId):undefined,staffName:name(x)||undefined,staffNo:x.staffNumber?s(x.staffNumber):undefined,version:typeof x.version==="number"?x.version:undefined,f:{}});
 const remap=(m:Record<string,string>)=>(v:unknown)=>m[s(v)]??s(v);
@@ -58,7 +61,7 @@ const ADAPTERS:Record<string,Adapter>={
   r.f={date:x.startsAt?dayAt(x.startsAt):day(x.shiftDate),shift:s(x.templateCode),with:[x.colleagueGivenName,x.colleagueFamilyName].filter(Boolean).join(" "),reason:s(x.reason)};return r;}},
  "pay-periods":{path:"periods",items:d=>d?.items??(Array.isArray(d)?d:[]),map:x=>{const r=base(x,s(x.status));r.f={period:s(x.month??x.code??day(x.periodStart).slice(0,7)),from:day(x.periodStart),to:day(x.periodEnd),payday:day(x.payDate??x.paymentDate)};return r;}},
  accounts:{path:"payment-account-changes",query:{size:100},map:x=>{const r=base(x,remap({REQUESTED:"SUBMITTED"})(x.status));r.f={method:s(x.method??x.kind),mask:s(x.accountMask??x.mask),holder:s(x.holder)};return r;}},
- "shift-templates":{path:"shift-templates",items:d=>d?.items??(Array.isArray(d)?d:[]),map:x=>{const r=base(x,s(x.status??"ACTIVE"));r.f={dept:s(x.departmentCode),name:s(x.code??x.name),hours:hours("2000-01-01T"+s(x.startTime)+":00Z",x.endTime?"2000-01-01T"+s(x.endTime)+":00Z":null),cover:s(x.minimumCover??x.cover),rest:""};return r;}},
+ "shift-templates":{path:"shift-templates",items:d=>d?.items??(Array.isArray(d)?d:[]),map:x=>{const r=base(x,s(x.status??"ACTIVE"));r.f={dept:s(x.departmentCode),name:s(x.code??x.name),hours:shiftHours(s(x.startTime),Number(x.durationMinutes)),cover:s(x.minimumCover??x.cover),rest:""};return r;}},
  profile:{path:"profile-reviews",items:d=>[...(d?.links??[]).map((l:Item)=>({...l,_kind:"link"})),...(d?.credentials??[]).map((c:Item)=>({...c,_kind:"credential"}))],
   map:x=>{const r=base(x,remap({REQUESTED:"SUBMITTED",PENDING:"SUBMITTED"})(x.status??"SUBMITTED"));r.staffName=name(x)||undefined;r.f={field:x._kind==="link"?"Sign-in link":s(x.kind),value:x._kind==="link"?s(x.staffNumber):s(x.title??x.issuingBody??x.number)};return r;}},
  transfers:{path:"changes",query:{size:100,kind:"TRANSFER"},items:d=>(d?.items??[]).filter((x:Item)=>x.kind==="TRANSFER"),map:x=>{const r=base(x,s(x.status));r.f={dept:s(x.departmentCode??x.toDepartmentCode),job:s(x.positionTitle??x.toPositionTitle),from:day(x.effectiveDate),why:s(x.reason)};return r;}},
