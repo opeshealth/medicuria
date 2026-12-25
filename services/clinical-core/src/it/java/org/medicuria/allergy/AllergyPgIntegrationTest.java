@@ -130,8 +130,12 @@ final class AllergyPgIntegrationTest {
   ready();fx.base();var a=clinician();UUID p=fx.patient(),q=fx.patient();
   var words=new Entry("allergy",null,null,"confirmed","active",null,null,null,null,"free text substance",List.of(),null,"PATIENT",null,null);
   svc(a).record(a,UUID.randomUUID(),p,words,fx.now);
+  // a medicine chosen from the hospital's own published list is accepted too
+  var chosen=new Entry("allergy","medication",null,"confirmed","active","urn:medicuria:hospital-medicines","MED-1",null,"Amoxicillin",null,List.of(),null,"PATIENT",null,null);
+  svc(a).record(a,UUID.randomUUID(),p,chosen,fx.now);
   svc(a).assess(a,UUID.randomUUID(),q,"NO_KNOWN_ALLERGIES",null,"PATIENT",null,fx.now);
-  for(UUID x:List.of(p,q))assertEquals(1L,count("SELECT count(*) FROM safety_revision_log WHERE patient_id=? AND registry_version=1000000",x));
+  assertEquals(2L,count("SELECT count(*) FROM safety_revision_log WHERE patient_id=? AND registry_version=1000000",p));
+  assertEquals(1L,count("SELECT count(*) FROM safety_revision_log WHERE patient_id=? AND registry_version=1000000",q));
  }
 
  @Test void notAssessedNoKnownAllergiesUnknownAndHasAllergiesAreDistinctExplicitStates()throws Exception{

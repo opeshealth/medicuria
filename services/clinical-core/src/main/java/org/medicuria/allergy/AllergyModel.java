@@ -84,15 +84,20 @@ public final class AllergyModel {
   }
  }
 
- /** Governed terminology bindings (M07_TERMINOLOGY_BINDINGS). Absent configuration refuses; it never means "any system is fine". */
+ /** Governed terminology bindings (M07_TERMINOLOGY_BINDINGS). Absent configuration refuses; it never means "any system is fine".
+  * Only the list that comes with Medicuria may end in "*": every list published in this hospital's Medicuria (V1402). A hospital's own list names each system. */
  @SuppressWarnings("unchecked")
  public static void checkBindings(Entry e,Map<String,Object> bindings){
   if(bindings==null)throw new SafetyRefused("terminology_unconfigured");
   Set<String> substance=new HashSet<>((List<String>)bindings.get("substanceSystems")),manifest=new HashSet<>((List<String>)bindings.get("manifestationSystems"));
   if(e.substanceSystem()!=null){
-   if(!substance.contains(e.substanceSystem()))throw new SafetyRefused("terminology_system_not_allowed");
+   if(!accepted(substance,e.substanceSystem()))throw new SafetyRefused("terminology_system_not_allowed");
   }else if(!Boolean.TRUE.equals(bindings.get("allowUncodedSubstance")))throw new SafetyRefused("uncoded_substance_not_allowed");
-  for(Reaction r:e.reactions())if(!manifest.contains(r.system()))throw new SafetyRefused("terminology_system_not_allowed");
+  for(Reaction r:e.reactions())if(!accepted(manifest,r.system()))throw new SafetyRefused("terminology_system_not_allowed");
+ }
+ /** Whether a system is named, or falls under a name that ends in "*". */
+ private static boolean accepted(Set<String> systems,String system){
+  return systems.contains(system)||systems.stream().anyMatch(s->s.endsWith("*")&&system.startsWith(s.substring(0,s.length()-1)));
  }
 
  /** Same terminology reference and type: used for duplicate detection (never by code alone: system, code AND version must agree). */

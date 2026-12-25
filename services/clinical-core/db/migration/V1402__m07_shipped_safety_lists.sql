@@ -1,7 +1,7 @@
 -- MEDICURIA V1402 - M07/M08: two technical lists come with Medicuria, so that allergies and prescriptions work from the first day.
 -- V051 shipped empty: until two people had approved the list of required safety information and the accepted allergy names, no allergy, no prescription
 -- and no dose could be recorded. Neither list holds a clinical limit: the first names the safety information the services themselves write, the second
--- says which allergy names are accepted (Medicuria's own lists, and an allergy written in words).
+-- says which allergy names are accepted (every list the hospital published in Medicuria, among them its medicines, and an allergy written in words).
 -- The hospital's own approved list always comes first; what is shipped counts only while none is ACTIVE. It is no row, so it stands in nobody's name.
 -- Version 1000000 marks it in the log, so it is never mistaken for a version the hospital approved. Nothing is allowed that was refused for a clinical
 -- reason: a patient whose allergies were not asked is still "not assessed". Grants: R1402. Undo: U1402. Apply with R1402 before the clinical service.
@@ -13,7 +13,7 @@ CREATE FUNCTION safety_shipped_config(p_kind text) RETURNS jsonb LANGUAGE sql IM
    {"inputId":"medication.active_orders","sourceModule":"M08","sourceField":"medication_order.status","affectsDecisions":["prescribing_check","dose_administration_check"],"freshnessRuleRef":null,"asyncAllowed":false},
    {"inputId":"medication.reconciled_history","sourceModule":"M08","sourceField":"medication_reconciliation.status","affectsDecisions":["prescribing_check"],"freshnessRuleRef":null,"asyncAllowed":false},
    {"inputId":"m09.dose_event","sourceModule":"M09","sourceField":"medication_dose.outcome","affectsDecisions":["dose_administration_check"],"freshnessRuleRef":null,"asyncAllowed":false}]}'::jsonb
-  WHEN 'M07_TERMINOLOGY_BINDINGS' THEN '{"substanceSystems":["urn:medicuria:allergy-substances"],"manifestationSystems":["urn:medicuria:allergy-reactions"],"allowUncodedSubstance":true}'::jsonb
+  WHEN 'M07_TERMINOLOGY_BINDINGS' THEN '{"substanceSystems":["urn:medicuria:*"],"manifestationSystems":["urn:medicuria:*"],"allowUncodedSubstance":true}'::jsonb
  END $f$;
 REVOKE ALL ON FUNCTION safety_shipped_config(text) FROM PUBLIC;
 -- V051's guard, with the shipped list as the second way: only its own version, and only while the hospital has no list in force.
