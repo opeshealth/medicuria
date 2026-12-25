@@ -198,7 +198,7 @@ export function StaffFile({id}:{id:string}){
  const contacts=prof.data?.profile;
  const deptName=org?.departments.find(d=>d.code===s.departmentCode)?.name??s.departmentCode;
  /** Builds the form of an employment change (suspend, take back, end, transfer). It makes a proposal; the change applies when it is approved. */
- const changeSpec=(kind:"SUSPEND"|"REINSTATE"|"TERMINATE"|"TRANSFER",title:string,fields:FormField[],reasonOf:(v:Record<string,string>)=>string,dateKey:string,extra?:string):FormSpec=>({
+ const changeSpec=(kind:"ACTIVATE"|"SUSPEND"|"REINSTATE"|"TERMINATE"|"TRANSFER",title:string,fields:FormField[],reasonOf:(v:Record<string,string>)=>string,dateKey:string,extra?:string):FormSpec=>({
   title,fields,ok:t("Save and send","Enregistrer et envoyer"),note:extra,
   run:(v,key)=>call("POST",`staff/${s.id}/changes`,{key,body:{expectedVersion:s.version,kind,effectiveDate:v[dateKey],reason:reasonOf(v),toDepartmentId:kind==="TRANSFER"?v.dept:null,toPositionId:kind==="TRANSFER"?v.pos:null}}),onDone:reload});
  const date=(k:string,label:string):FormField=>({k,label,type:"date",req:true});

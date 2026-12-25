@@ -4,6 +4,8 @@
  * A code that ends in ":" carries a detail after it (for example period_locked:2026-11): the words are the same for every detail.
  */
 export const REFUSALS:Record<string,readonly [string,string]>={
+ // A step outside the job of the person: never the bare code "capability_denied".
+ capability_denied:["Your job does not allow this step. Nothing was saved.","Votre poste ne permet pas cette étape. Rien n’a été enregistré."],
  // Two different people
  self_approval_refused:["You recorded this. Another person must approve it.","Vous l’avez enregistré. Une autre personne doit l’approuver."],
  already_signed:["This is already signed.","C’est déjà signé."],

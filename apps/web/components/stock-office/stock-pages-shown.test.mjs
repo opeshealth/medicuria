@@ -111,3 +111,14 @@ test("a stock window is a sheet that scrolls, so its Save button can always be r
  for(const x of ["position:absolute","top:0","bottom:0","overflow:auto","background:var(--white)"])assert.ok(rule.includes(x),x+" is missing");
  assert.match(sheet,/\.dw-7 #veil\{z-index:var\(--layer-modal\)\}/);
 });
+test("Save sends the form: also a form that has nothing more to say afterwards",async()=>{
+ sent.length=0;const forms=path.join(web,"components/stock-office/StockDrawnForms.tsx");await ready(forms);
+ const host=dom.window.document.createElement("div");dom.window.document.body.append(host);const r=createRoot(host);
+ r.render(React.createElement(load(forms).StockFormButton,{page:"contracts",id:"ctend",lang:"en",label:"End contract",row:{contractId:id(7)}}));await wait(200);
+ host.querySelector("button").click();await wait(200);
+ const box=host.querySelector("textarea,#box input"),proto=Object.getPrototypeOf(box);
+ Object.getOwnPropertyDescriptor(proto,"value").set.call(box,"Supplier closed");box.dispatchEvent(new dom.window.Event("input",{bubbles:true}));
+ host.querySelector("button[type=submit]").click();await wait(400);
+ assert.equal(sent.length,1,"nothing was sent");assert.ok(sent[0].url.includes("contracts/"+id(7)+"/end"));assert.equal(sent[0].body.reason,"Supplier closed");
+ assert.ok(!host.querySelector("#box"),"the window closes once it is saved");r.unmount();host.remove();
+});

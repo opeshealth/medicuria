@@ -385,8 +385,8 @@ function ReferPanel({lang,scope,fullScreen,hospitals,onClose,onDone,start}:{/** 
     // Another patient: nothing written about the previous one stays.
     setUrgency("ROUTINE");setReason("");setReplyBy("");setError("");}}/>}
    {needConsent&&<p className={cx.note}>{t.sendToHint}</p>}
-   {/* From the consultation an optional consent does not stand in the way of the form. */}
-   {(!start||needConsent||moreOpen)&&<EvidenceProofPicker label={t.consent} lang={lang} kind="PATIENT_CONSENT" referralId={null} required={needConsent} value={consent} patient={patient||undefined}
+   {/* An optional consent does not stand in the way of the form: it is added with its own button. */}
+   {(needConsent||moreOpen)&&<EvidenceProofPicker label={needConsent?t.consent:t.consent.replace(" *","")} lang={lang} kind="PATIENT_CONSENT" referralId={null} required={needConsent} value={consent} patient={patient||undefined}
     onChange={(id,proof)=>{
      // Wrong-patient check: a consent of another patient is never taken over.
      if(proof&&patient&&proof.patientRef.toLowerCase()!==patient.toLowerCase()){setError(t.otherPatient);return;}
@@ -403,7 +403,7 @@ function ReferPanel({lang,scope,fullScreen,hospitals,onClose,onDone,start}:{/** 
    {!start&&<EncounterPicker id="rp-visit" lang={lang} label={t.visit} patient={patient} value={visit} onChange={v=>{setVisit(v);setNote("");}}/>}
    {mustSign?<p className={cx.note}>{t.signsNote}</p>:<><NotePicker id="rp-note" lang={lang} label={t.summary} patient={patient} encounter={visit} value={note} onChange={setNote}/>
    <p className={cx.note}>{t.summaryHint}</p></>}
-   {start&&!needConsent&&!moreOpen&&<Btn icon={FolderOpen} onClick={()=>setMoreOpen(true)}>{t.addConsent}</Btn>}
+   {!needConsent&&!moreOpen&&<Btn icon={FolderOpen} onClick={()=>setMoreOpen(true)}>{t.addConsent}</Btn>}
    </fieldset>
    {error&&<p role="alert">{error}</p>}
    {saved&&!busy&&<p className={cx.note} role="status">{t.savedNotSent}</p>}

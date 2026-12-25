@@ -71,3 +71,9 @@ test("a charge step pressed before the account is read reads the version first, 
 test("credit or exemption: the opened account is filled in, and an account found by the search can be chosen",()=>{
  const a=cx("Accounts.tsx");assert.ok(a.includes("<FolioExtras accounts={seen} chosen={sel}"));assert.ok(a.includes("options:acctOpts,def:openAcct}"));
 });
+test("a job without the print right sees closed print buttons with the reason, and no refusal shows its bare code",()=>{
+ for(const page of ["Books.tsx","MyShift.tsx","Reports.tsx"])assert.ok(cx(page).includes('const noPrint=flow.can("m19:print")?undefined:w("Your job does not print these papers.")'),page);
+ assert.doesNotMatch(cx("Books.tsx"),/disabled=\{pr\.busy\}/);assert.match(cx("MyShift.tsx"),/label=\{w\("Reprint"\)\}[^/]*\/>\} disabled=\{!!noPrint\} reason=\{noPrint\}/);
+ assert.match(cx("words.ts"),/"Your job does not print these papers\.":"Votre poste/);assert.match(cx("refusal-words.ts"),/capability_denied:\["Your job does not allow this step/);
+});
+test("the ledger counts the accounts of the ways to pay as money held",()=>assert.ok(cx("Books.tsx").includes('r.cls==="5"||isMoney.has(r.code)')));

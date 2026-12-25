@@ -145,7 +145,8 @@ function RegisterView({spec,screen,recordKey}:{spec:RegSpec;screen:RegScreen;rec
   return()=>{live=false;};
  },[row?.key,row?.version,conn]); // eslint-disable-line react-hooks/exhaustive-deps -- the row object changes on every read; its key and version are what matter
 
- const shown=(x:RegRow,f:Field)=>f.k===patientField(screen)&&x.patientRef?names(x.patientRef):show(x.v[f.k],f,lang);
+ /** The patient by name; a job that may not read names (transport) sees the patient number written on the record, never only a dash. */
+ const shown=(x:RegRow,f:Field)=>(f.k===patientField(screen)&&x.patientRef?names(x.patientRef).replace(/^—$/,""):"")||show(x.v[f.k],f,lang);
  /** A list whose first column is only the number of another record (a claim, a request, an assignment) names the patient first: nobody knows a number by heart. */
  const who=(x:RegRow,f:Field)=>x.patientRef&&!patientField(screen)&&/^[0-9A-F]{8}\b/.test(shown(x,f))?names(x.patientRef).replace(/^—$/,""):"";
  /** The lines read with the record. The patient comes first where the drawn form has no field for the person. */

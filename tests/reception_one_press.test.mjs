@@ -136,3 +136,11 @@ test("booking with an identity document: the kind of document is enough, no refe
  assert.equal(body("DOCUMENT",{document:"PASSPORT"}).evidenceRef,"PASSPORT:SEEN-AT-DESK");assert.equal(body("GUARDIAN",{relation:"MOTHER"}).evidenceRef,"MOTHER:SEEN-AT-DESK");
  assert.equal(body("DOCUMENT",{}),null,"without the kind of document nothing is sent");
 });
+test("verify identity refused to the person who registered: the page says another person must do it, never that the record changed",async()=>{
+ serve(url=>url.includes("/verify/")?{status:409,body:{status:409,code:"maker_checker_same_person"}}:{body:{items:[]}});
+ const {VerifyForm,workflowText}=load("apps/web/components/dashboards/office/ReceptionWorkflows.tsx");
+ const t=workflowText("en"),p=await mount(h(VerifyForm,{patientId:NEW,detail:{revision:1},t,onDone(){}}));
+ await change(p.host.querySelector("select"),"PASSPORT");await change(p.host.querySelector("input"),"SYN123456");
+ await press([...p.host.querySelectorAll("button")].find(b=>/^Verify$/.test(b.textContent.trim())));await settle();
+ assert.match(p.host.textContent,/Another person must verify/);assert.doesNotMatch(p.host.textContent,/Someone changed this record/);
+});

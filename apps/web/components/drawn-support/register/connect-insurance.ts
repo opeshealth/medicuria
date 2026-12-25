@@ -10,7 +10,7 @@ import {b,day,first,phaseOf,short,str,upper} from "./connect-util";
 import type {ActFn,ActResult,Bi,Choices,Connector,Connectors,Field,Input,ReadResult,RegRow} from "./types";
 import {amountOf,withCases,type CaseIO} from "./connect-cases";
 import {linkedPatient,withPatient} from "./patient-lookup";
-import {billOf,claimFields,coverOf,eligibilityFields,inForce,notFollowed,unpaidPart} from "./known-values";
+import {billOf,claimFields,coverOf,eligibilityFields,inForce,major,notFollowed,unpaidPart} from "./known-values";
 import {currencyCodeNow} from "../../../lib/facility-currency";
 import {facilityToday} from "../../../lib/facility-profile";
 
@@ -197,6 +197,13 @@ const claimChoices=(conn:Connector):Connector=>({...conn,read:async()=>{
   unread:b("The claims could not be read. Type the number carefully.","Les demandes n’ont pas pu être lues. Saisissez le numéro avec soin.")}};
  return {...r,ctx:{...((r.ctx as object|undefined)??{}),choices}};
 }});
+/** The limit that came with the insurer's answer is kept beside the record, not in the field typed at the start: the list and the record show it. */
+const withLimit=(conn:Connector):Connector=>({...conn,read:async()=>{
+ const r=await conn.read!(),m=decimals();
+ if(r.phase!=="ready"||!m)return r;
+ return {...r,rows:r.rows.map(x=>{const raw=(x.raw??{}) as Row;
+  return registered(x)&&!x.v.f2&&raw.amount_minor!=null&&str(raw.currency).trim()===m.currency?{...x,v:{...x.v,f2:major(raw.amount_minor,m.digits)}}:x;})};
+}});
 /** Who records what the insurer answered; the officer who asked is not that person (15-I01). */
 const FINANCE=b("Waiting for the finance manager","En attente du responsable financier");
 /** Who records the insurer's answer is a hospital setting (insurer_answer_recorder). The service decides; the page only offers the step to that job. */
@@ -210,7 +217,7 @@ const askAnswer=async()=>{
 export const INSURANCE:Connectors={payers,
  eligibility:{...withPatient(payerChoices(eligibilityWithCover),"f0"),follow:eligibilityKnown},
  preauth:{waits:{may:"insurerAnswer",steps:["a1","a2"],who:FINANCE,ask:askAnswer},...withPatient({...payerChoices(withCases(preauth,"preauth",io,{amountField:"f4",patient:pf,more:(step,input)=>step==="a1"?limit(input):{}})),actFields:(row,step)=>step==="a1"&&registered(row)?[LIMIT]:[]},"f0"),plain:["a0"],follow:preauthKnown,start:()=>({f5:facilityToday()})},
- tracking:{waits:{may:"insurerAnswer",steps:["a0","a1"],create:true,who:FINANCE,ask:askAnswer},...withCases(tracking,"tracking",io,{amountField:"f2",more:(step,input)=>step==="a1"?answer(input):{}}),actFields:(row,step)=>step==="a1"&&registered(row)?ANSWER:[]},
+ tracking:{waits:{may:"insurerAnswer",steps:["a0","a1"],create:true,who:FINANCE,ask:askAnswer},...withLimit(withCases(tracking,"tracking",io,{amountField:"f2",more:(step,input)=>step==="a1"?answer(input):{}})),actFields:(row,step)=>step==="a1"&&registered(row)?ANSWER:[]},
  claims:{...withPatient(payerChoices(withCases(claims,"claims",io,{amountField:"f5",patient:pf})),"f0"),plain:["a0"],later:["f6"],follow:claimKnown},
  submissions:{waits:{may:"claimAnswer",steps:["a0","a1"],who:ANSWER_WHO.INSURANCE_OFFICER},...claimsToSend(claimChoices(withCases(submissions,"submissions",io,{amountField:"f4",facts:moneyPlace,note:paidNote}))),later:["f3","f4"],start:()=>({f1:"1",f2:facilityToday()}),actFields:(row,step)=>step==="a1"&&registered(row)?[PAID]:[]},
  appeals:{...claimsToAppeal(claimChoices(withCases(appeals,"appeals",io,{amountField:"f3"}))),plain:["a0"]}};

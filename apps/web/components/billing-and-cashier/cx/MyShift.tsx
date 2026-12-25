@@ -50,6 +50,8 @@ export function MyShift(){
   return Array.isArray(v)&&v.length&&v.every(x=>Number.isSafeInteger(x)&&x>0)?[...(v as number[])].sort((a,b)=>b-a):null;})();
  const done=(m:string)=>{setTick(x=>x+1);toast.show(m);};
  const print=async(path:string,body:Record<string,unknown>,title:string)=>{setErr("");const r=await call<PrintedDoc>("POST",path,{body:{...body,locale:lang}});if(!r.ok){setErr(refusal(w,r.code));return;}setDoc({d:r.data,title});};
+ // The service prints for the jobs with the print right only: for the others the button is closed and says why.
+ const noPrint=flow.can("m19:print")?undefined:w("Your job does not print these papers.");
  const openAct:Act={id:"open",label:w("Open shift"),icon:<LockOpen aria-hidden="true"/>,kind:"p",disabled:flow.can("m19:cashier")?undefined:w("Your job does not take money at a till."),
   form:{title:w("Open a shift"),ok:w("Open shift"),icon:<LockOpen aria-hidden="true"/>,info:w("One shift per cashier. Cash cannot be taken without one."),
    fields:[{k:"cur",label:w("Currency"),type:"select",options:active.map(x=>({v:str(x.code),l:str(x.code)})),def:active.length===1?str(active[0].code):undefined},{k:"float",label:w("Cash in the drawer at the start"),type:"money"}],
@@ -94,7 +96,7 @@ export function MyShift(){
     return "";}});
  const depositBank:Act={id:"depbank",label:w("Deposit to bank"),icon:<Landmark aria-hidden="true"/>,disabled:flow.can("m19:cashier")?undefined:w("Your job does not take money at a till."),form:transferForm("BANK_DEPOSIT")};
  const moveMoney:Act={id:"movemoney",label:w("Move money"),icon:<Landmark aria-hidden="true"/>,disabled:flow.can("m19:cashier")?undefined:w("Your job does not take money at a till."),form:transferForm("INTERNAL_TRANSFER")};
- const period:Act={id:"period",label:w("Daily cash report"),icon:<Calendar aria-hidden="true"/>,
+ const period:Act={id:"period",label:w("Daily cash report"),icon:<Calendar aria-hidden="true"/>,disabled:noPrint,
   form:{title:w("Daily cash report for a period"),ok:w("Print"),icon:<Printer aria-hidden="true"/>,fields:[{k:"a",label:w("From"),type:"date",def:facilityToday()},{k:"b",label:w("Until"),type:"date",def:facilityToday()}],
    run:async v=>{if(v.b<v.a)return w("The end is before the start");await print("print/daily-reports",{from:dayAt(v.a),until:dayAt(v.b,1)},w("Daily cashier report"));return "";}}};
  const cols:Col<R>[]=[{t:w("Shift"),f:s=><b>{shiftNo(s)}</b>},{t:w("Cashier"),f:who},{t:w("Opened"),f:s=>f.day(s.openedAt)+" "+f.time(s.openedAt)},
@@ -104,7 +106,7 @@ export function MyShift(){
  // What came in other than cash, per way of paying, and the number of receipts: the service's own totals of the shift, a dash while it gives none.
  const byTender=Array.isArray(current?.takenByTender)?listOf(current?.takenByTender):null;
  const otherWays=tenders.active.filter(x=>str(x.kind)!=="CASH");
- const daily:Act={id:"daily",label:w("Print daily cashier report"),icon:<Printer aria-hidden="true"/>,onClick:()=>void print("print/daily-reports",{from:str(current?.openedAt),until:new Date().toISOString()},w("Daily cashier report"))};
+ const daily:Act={id:"daily",label:w("Print daily cashier report"),icon:<Printer aria-hidden="true"/>,disabled:noPrint,onClick:()=>void print("print/daily-reports",{from:str(current?.openedAt),until:new Date().toISOString()},w("Daily cashier report"))};
  return <Page>
   <Head icon={<Clock/>} title={w("My shift")} sub={w(alone||!current?"Open, take payments, count and close.":"Open, take payments, count, submit. A supervisor closes.")}/>
   {shifts.failure&&<Note tone="urg">{w("The billing service is not answering")}</Note>}
@@ -119,7 +121,7 @@ export function MyShift(){
     <Line a={w("Expected in the drawer")} b={f.money(exp,cur)} t/>
     <Note tone="warn" icon={<Clock aria-hidden="true"/>}>{w(alone?"Handed over. Count the money and close the shift.":"Handed over. A different person counts and closes it.")}</Note>
     <Actions items={[close]} open={open} setOpen={setOpen} onDone={done}/>
-    <Row><Btn label={w("Print shift report")} icon={<Printer aria-hidden="true"/>} onClick={()=>void print("print/shifts/"+str(current.shiftId),{},w("Shift reconciliation"))}/></Row>
+    <Row><Btn label={w("Print shift report")} icon={<Printer aria-hidden="true"/>} disabled={!!noPrint} reason={noPrint} onClick={()=>void print("print/shifts/"+str(current.shiftId),{},w("Shift reconciliation"))}/></Row>
    </>:<>
     <Line a={w("Expected in the drawer")} b={f.money(exp,cur)} t/>
     {!current.mine&&<><Note tone="warn" icon={<Clock aria-hidden="true"/>}>{w("The cashier has not handed over. A supervisor may count and close.")}</Note><Actions items={[close]} open={open} setOpen={setOpen} onDone={done}/></>}
@@ -137,7 +139,7 @@ export function MyShift(){
    {closed.length>0&&<table className="list-rows cx-tb"><caption className="sr">{w("Reports and reprints")}</caption><thead><tr><th scope="col">{w("Shift")}</th><th scope="col">{w("Closed by")}</th><th scope="col">{w("Difference")}</th><th scope="col"></th></tr></thead>
     <tbody>{closed.map(s=><tr key={str(s.shiftId)}><td data-l={w("Shift")}>{shiftNo(s)} · {who(s)}</td><td data-l={w("Closed by")}>{closer(s)}</td>
      <td data-l={w("Difference")}>{s.varianceMinor==null?"—":numv(s.varianceMinor)===0?w("Exact"):f.money(s.varianceMinor,s.currency)}</td>
-     <td><Btn label={w("Reprint")} icon={<Printer aria-hidden="true"/>} onClick={()=>void print("print/shifts/"+str(s.shiftId),{},w("Shift reconciliation"))}/></td></tr>)}</tbody></table>}
+     <td><Btn label={w("Reprint")} icon={<Printer aria-hidden="true"/>} disabled={!!noPrint} reason={noPrint} onClick={()=>void print("print/shifts/"+str(s.shiftId),{},w("Shift reconciliation"))}/></td></tr>)}</tbody></table>}
   </Card>
   <Grid2 insight>
    <Chart title={w("Expected against counted")} sub={w("Closed shifts")}>{closed.length?<Cols label={w("Counted by shift")} rows={closed.slice(0,7).reverse().map(s=>[shiftNo(s).slice(3),numv(s.countedCashMinor)])} fmt={n=>f.money(n,cur||str(closed[0]?.currency))} short={n=>f.short(n,str(closed[0]?.currency))}/>:<p style={{color:"var(--muted)"}}>{w("Nothing yet")}</p>}</Chart>

@@ -72,7 +72,7 @@ test("a form asks for a job from the hospital's positions, and a new position is
  for(const k of ["vacancies","applications","transfers","assignments","offers"])assert.equal(type(k,"job"),"job",k);
  assert.equal(type("positions","job"),"text");
  // no form keeps a required choice with nothing to choose: it could never be saved
- for(const k of ["vacancies","leave","discipline","letters","exits"])for(const f of createSpec(col(k),env("officer")).fields)assert.ok(f.type!=="select"||f.opts.length,k+" "+f.k);
+ for(const k of ["vacancies","leave","discipline","letters","exits"])for(const f of createSpec(col(k),env("officer")).fields)assert.ok(f.type!=="select"||f.opts.length||f.choices&&f.noChoice,k+" "+f.k);
 });
 test("jobs are offered once each, those of the chosen department first",()=>{
  const p=[{title:"Nurse",departmentId:"a"},{title:"Nurse",departmentId:"b"},{title:"Cashier",departmentId:"b"}];
@@ -102,4 +102,9 @@ test("a new person's start of work is sent for approval by itself, and the staff
  const read=f=>readFileSync(new URL("../apps/web/components/hr/people/"+f,import.meta.url),"utf8");
  assert.match(read("DepartmentRole.tsx"),/kind:"ACTIVATE"/);
  assert.match(read("StaffFile.tsx"),/s\.status==="ONBOARDING"\?<Btn kind="p"/);
+});
+test("the leave form offers the leave types of this hospital, in words where they are known",async()=>{
+ const {leaveTypeChoices}=await import("../apps/web/lib/hr/people/model.ts");
+ const drawn=[["AL","Annual leave","Congé annuel"],["UNPAID","Unpaid leave","Congé sans solde"]];
+ assert.deepEqual(leaveTypeChoices([{id:"1",code:"UNPAID"},{id:"2",code:"annual leave"},{id:"3",code:"RECUP"}],drawn,"fr"),[["1","Congé sans solde"],["2","Congé annuel"],["3","RECUP"]]);
 });

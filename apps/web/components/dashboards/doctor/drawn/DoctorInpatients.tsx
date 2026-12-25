@@ -409,8 +409,8 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
  const staff=useStaffDirectory();
  const taskWho=usePatientIdentities([...(tasksMine.data??[]),...(tasksGiven.data??[])].map(x=>String(x.patientId??"").toLowerCase()).filter(x=>UUID.test(x)));
  // The doctor who opens the discharge is proposed as the one who authorises it; the field stays theirs to change.
- const me=useCurrentStaff(),mine=staff.entries.find(x=>me&&x.userRef?.toLowerCase()===me.toLowerCase())?.displayName??"";
- useEffect(()=>{if(drawer?.kind==="discharge"&&mine)setDisAuthority(a=>a||mine);},[drawer,mine]);
+ const me=useCurrentStaff(),myName=staff.entries.find(x=>me&&x.userRef?.toLowerCase()===me.toLowerCase())?.displayName??"";
+ useEffect(()=>{if(drawer?.kind==="discharge"&&myName)setDisAuthority(a=>a||myName);},[drawer,myName]);
  const sname=(ref:unknown)=>typeof ref==="string"?staff.find(ref)?.displayName??"—":"—";
  const taskState=(x:Record<string,unknown>)=>["PERFORMED","REVIEWED","CHECKED","VERIFIED"].includes(String(x.status??"").toUpperCase())?<Pill tone="ok">{t.doneW}</Pill>:x.overdue===true?<Pill tone="urg">{t.lateW}</Pill>:<Pill tone="warn">{t.dueW}</Pill>;
  const wired={

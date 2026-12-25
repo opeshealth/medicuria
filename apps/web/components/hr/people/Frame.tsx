@@ -29,7 +29,9 @@ export type FormField={k:string;label:string;type:"text"|"area"|"date"|"number"|
  /** shown but not editable (a value another path owns, such as the grade) */
  readOnly?:boolean;
  /** longest text of an area; empty: the 300 characters the service keeps for a note or a reason */
- max?:number};
+ max?:number;
+ /** the choices of a select that the hospital has set up itself, read when the form opens (null: they could not be read), and what to say when there are none */
+ choices?:()=>Promise<[string,string][]|null>;noChoice?:string};
 export type FormSpec={title:string;intro?:string;fields:FormField[];ok:string;icon?:LucideIcon;initial?:Record<string,string>;
  /** Sends the command. Absent: the form is drawn in full and its Save is disabled with `notConnected`. */
  run?:(values:Record<string,string>,key:string)=>Promise<Result<unknown>>;notConnected?:string;note?:string;onDone?:()=>void;
@@ -98,6 +100,11 @@ function FormDialog({spec,onClose}:{spec:FormSpec;onClose:()=>void}){
  const need=useMemo(()=>({staff:spec.fields.some(f=>f.type==="staff"),org:spec.fields.some(f=>f.type==="dept"||f.type==="job")}),[spec]);
  const {staff,org}=useChoices(need);
  useEffect(()=>{const d=ref.current;if(d&&!d.open)d.showModal();d?.querySelector<HTMLElement>("input,select,textarea")?.focus();},[]);
+ const [read,setRead]=useState<Record<string,[string,string][]|null>>({});
+ useEffect(()=>{let on=true;for(const f of spec.fields)if(f.choices)void f.choices().then(c=>{if(!on)return;setRead(x=>({...x,[f.k]:c}));
+  // one choice only leaves nothing to choose
+  if(c?.length===1)setValues(v=>v[f.k]?v:{...v,[f.k]:c[0][0]});});
+  return()=>{on=false;};},[spec]);
  // A job is chosen from the hospital's own positions; a hospital that has set up none yet writes it.
  const jobs=jobChoices(org?.positions??[],values.dept);
  const set=(k:string,v:string)=>setValues(x=>({...x,[k]:v}));
@@ -120,14 +127,16 @@ function FormDialog({spec,onClose}:{spec:FormSpec;onClose:()=>void}){
     {f.type==="area"?<textarea rows={3} value={values[f.k]??""} onChange={e=>set(f.k,e.target.value)} required={f.req} maxLength={f.max??300}/>:
      f.type==="select"||f.type==="staff"||f.type==="dept"||f.type==="job"&&jobs.length>0?<select value={values[f.k]??""} onChange={e=>set(f.k,e.target.value)} required={f.req}>
       <option value="">—</option>
-      {f.type==="select"&&f.opts?.map(o=><option key={o[0]} value={o[0]}>{o[1]}</option>)}
+      {f.type==="select"&&(read[f.k]??f.opts)?.map(o=><option key={o[0]} value={o[0]}>{o[1]}</option>)}
       {f.type==="staff"&&staff.map(s=><option key={s.id} value={s.id}>{s.givenName} {s.familyName} · {s.staffNumber}</option>)}
       {f.type==="job"&&jobs.map(j=><option key={j} value={j}>{j}</option>)}
       {f.type==="dept"&&org?.departments.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}
      </select>:
      f.type==="file"?<input type="file" required={f.req} onChange={e=>set(f.k,e.target.files?.[0]?.name??"")}/>:
      <DateInput type={f.type==="date"?"date":f.type==="number"?"number":"text"} inputMode={f.type==="number"?"decimal":undefined} value={values[f.k]??""} onChange={e=>set(f.k,e.target.value)} required={f.req} readOnly={f.readOnly} aria-readonly={f.readOnly||undefined} maxLength={200}/>}
-    {f.hint&&<small className="fnote">{f.hint}</small>}</label>)}
+    {f.hint&&<small className="fnote">{f.hint}</small>}
+    {f.choices&&read[f.k]===null&&<small className={styles.err} role="alert">{t("The choices could not be read. Close the form and open it again.","Les choix n’ont pas pu être lus. Fermez le formulaire et rouvrez-le.")}</small>}
+    {f.choices&&read[f.k]?.length===0&&<small className={styles.err} role="alert">{f.noChoice}</small>}</label>)}
    {spec.note&&<p className="fnote">{spec.note}</p>}
    {error&&<p className={styles.err} role="alert">{error}</p>}
    <button type="submit" className="button-primary b wide" disabled={!!reason||busy} aria-describedby={reason?reasonId:undefined}><Check aria-hidden="true"/><span>{spec.ok}</span></button>

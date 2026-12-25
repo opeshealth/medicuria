@@ -209,7 +209,7 @@ function InsuranceCharts(){
 /** The drawn documents that are made from a chosen record: each action calls PrintApi for its copy and shows it in the drawn Preview (Preview is slice S10's; it is called, not edited). A record the service refuses sends its code back to the form.
  *  As drawn only the form of the chosen Preview button shows; with the setting reports_show_print_shortcuts every form has its own button here. */
 function DrawnDocActs({open,setOpen,shortcuts}:{open:string|null;setOpen:(x:string|null)=>void;shortcuts:boolean}){
- const w=useW();const f=useFmt();const pr=usePrint();const toast=useToast();
+ const w=useW();const f=useFmt();const pr=usePrint();const toast=useToast();const flow=useBillingFlow();
  // The chosen form opens under a long list: it is brought into view and its first field takes the focus.
  const box=useRef<HTMLDivElement>(null);
  useEffect(()=>{if(!open)return;box.current?.scrollIntoView({block:"center"});box.current?.querySelector<HTMLElement>(".cx-form input,.cx-form select,.cx-form button")?.focus({preventScroll:true});},[open]);
@@ -225,7 +225,9 @@ function DrawnDocActs({open,setOpen,shortcuts}:{open:string|null;setOpen:(x:stri
  const coverageFor=async(accountId:string,kind?:string)=>{const r=await call<R>("GET","accounts/"+accountId+"/clearance");
   if(!r.ok)return {error:r.code};const covs=listOf(r.data.coverages).filter(x=>!kind||(str(x.kind)===kind&&str(x.status)==="APPROVED"));
   return covs.length?{id:str(covs[0].coverageId)}:{error:"not_found"};};
- const docAct=(aid:string,label:string,path:(o:Record<string,string>)=>string,fields:Field[],extra?:(o:Record<string,string>)=>Promise<string>):Act=>({id:aid,label:w(label),icon:<FileText aria-hidden="true"/>,
+ // Only a job with the print right makes these papers; the others see why the button is closed.
+ const noPrint=flow.can("m19:print")?undefined:w("Your job does not print these papers.");
+ const docAct=(aid:string,label:string,path:(o:Record<string,string>)=>string,fields:Field[],extra?:(o:Record<string,string>)=>Promise<string>):Act=>({id:aid,label:w(label),icon:<FileText aria-hidden="true"/>,disabled:noPrint,
   form:{title:w(label),ok:w("Preview and print"),icon:<Printer aria-hidden="true"/>,fields,onChange:(k,v)=>{if(k==="inv")setInvForAlloc(v);},
    run:async o=>{if(extra){const m=await extra(o);if(m)return m;}
     const e=await pr.print(path(o),w(label),o.a?{from:new Date(o.a).toISOString(),until:new Date(o.b).toISOString()}:o.payer?{payerRef:o.payer}:o.view?{view:o.view}:o.cur?{currency:o.cur}:{});

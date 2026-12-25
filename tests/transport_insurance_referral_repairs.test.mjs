@@ -231,3 +231,10 @@ test("a request for transport starts with the signed-in person as requester; a w
  for(const x of ["operations_upstream_unavailable","operations_unavailable","insurance_unavailable"])assert.ok(lost.test(x),x);
  for(const x of ["vehicles_unavailable","trips_unavailable"])assert.ok(!lost.test(x),x);
 });
+
+test("the limit of the insurer's answer is shown on the tracking list, and a patient without a readable name keeps the number",()=>{
+ const src=readFileSync(new URL("../apps/web/components/drawn-support/register/connect-insurance.ts",import.meta.url),"utf8");
+ assert.match(src,/tracking:\{[^\n]*\.\.\.withLimit\(withCases\(tracking/);
+ const app=readFileSync(new URL("../apps/web/components/drawn-support/register/RegisterApp.tsx",import.meta.url),"utf8");
+ assert.match(app,/names\(x\.patientRef\)\.replace\(\/\^—\$\/,""\):""\)\|\|show\(x\.v\[f\.k\],f,lang\)/);
+});

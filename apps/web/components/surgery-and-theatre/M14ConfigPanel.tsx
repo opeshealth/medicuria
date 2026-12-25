@@ -88,7 +88,7 @@ export function M14ConfigPanel({lang,onChanged}:{lang:Locale;onChanged?:()=>void
    if(busy)return;setBusy(true);setNotice(null);
    const intent=intents.current.key(path,body);
    try{await call(path,{...body,commandId:intent.key});intents.current.done(intent.sig);setNotice({ok:true,text:t.saved});after?.();await load();onChanged?.();}
-   catch(e){setNotice({ok:false,text:e instanceof CallError&&e.status===403?t.cannotChange:errorText(e instanceof Error?e.message:"operations_unavailable",lang)});}
+   catch(e){/* Approving one's own entry is refused for its own reason, not for the job. */setNotice({ok:false,text:e instanceof CallError&&e.status===403&&e.message!=="maker_checker_denied"?t.cannotChange:errorText(e instanceof Error?e.message:"operations_unavailable",lang)});}
    finally{setBusy(false);}
   };
   /** Several entries with one press, each its own command and audit line; it stops at the first refusal and says what was saved. */

@@ -3,7 +3,7 @@
 import {call,classify,type Failure,type Result} from "../../../lib/hr/client";
 import {call as decideAccess} from "../../../lib/identity-and-access/client";
 import type {Action,Collection,Field,Role} from "../../../lib/hr/people/catalogue";
-import {pick,type Lang} from "../../../lib/hr/people/model";
+import {leaveTypeChoices,pick,type Lang} from "../../../lib/hr/people/model";
 import {RECORD_KINDS,loadPersonShifts,type Row} from "../../../lib/hr/people/source";
 import {localiseCurrency} from "../../../lib/facility-currency";
 import {facilityCurrencyCode,facilityDayOf,facilityInstant,facilityToday} from "../../../lib/facility-profile";
@@ -37,14 +37,14 @@ export const notConnectedText=(c:Collection|undefined,env:Env)=>env.t("Not conne
 type Policy={leaveTypes?:{id:string;code:string}[]};
 let policy:Promise<Result<Policy>>|null=null;
 const leavePolicy=()=>policy??(policy=call<Policy>("GET","leave-policy").then(r=>{if(!r.ok)policy=null;return r;}));
-/** The drawn leave type to the hospital's own leave type: by its code or its English name. Never guessed. */
-async function leaveTypeId(c:Collection,code:string):Promise<string|Failure>{
- const r=await leavePolicy();
- if(!r.ok)return r;
- const drawn=c.fields.find(f=>f.k==="type")?.opts?.find(o=>o[0]===code);
- const hit=r.data.leaveTypes?.find(x=>x.code.toLowerCase()===code.toLowerCase()||x.code.toLowerCase()===drawn?.[1].toLowerCase());
- return hit?.id??local("This leave type is not set up at this hospital: ask HR to add it.");
-}
+/** The leave types this hospital has set up. The drawing's own list held types the hospital does not have, and the form was refused only
+ *  after it had been filled in. Null: they could not be read. */
+const leaveChoices=(c:Collection,lang:Lang)=>async():Promise<[string,string][]|null>=>{
+ policy=null;let r=await leavePolicy();
+ // Somebody who may only ask for their own leave reads the same list with their own balances.
+ if(!r.ok)r=await call<Policy>("GET","me/leave");
+ return r.ok?leaveTypeChoices(r.data.leaveTypes??[],c.fields.find(f=>f.k==="type")?.opts??[],lang):null;
+};
 
 /** Kinds a member of staff raises for themselves (V535, V530): the service accepts each on POST /me/staff-records. */
 export const SELF_RECORD_KINDS=["letters","data-requests","permissions","time-off","grievances","protected-reports","medical-cover","callbacks","missions","accidents","exposures","safety"] as const;
@@ -76,14 +76,15 @@ export function createSpec(c:Collection,env:Env,o:{staffId?:string;own?:boolean;
  const {t,lang,role}=env;
  const self=role==="self"||role==="health"||!!o.own;
  const own=!o.staffId&&ownReport(c.key,role);
- const fields=withRoom(c,formFields(c,env,{noStaff:!!o.staffId||own})).filter(f=>!NOT_KEPT[c.key]?.includes(f.k)&&!(c.key==="advances"&&self&&f.k==="kind"));
+ const fields=withRoom(c,formFields(c,env,{noStaff:!!o.staffId||own})).filter(f=>!NOT_KEPT[c.key]?.includes(f.k)&&!(c.key==="advances"&&self&&f.k==="kind"))
+  .map(f=>c.key==="leave"&&f.k==="type"?{...f,opts:[],choices:leaveChoices(c,lang),
+   noChoice:t("No leave type is set up yet. Human Resources adds them under Attendance and leave, Balances and policy.","Aucun type de congé n’est encore défini. Les Ressources humaines les ajoutent sous Présence et congés, Soldes et règles.")}:f);
  let run:FormSpec["run"];let note:string|undefined;
  if(c.key==="leave"){
   // The service keeps no file with a leave request, so none is asked for: a chosen file would be lost without a word.
   note=t("If this leave needs a certificate or proof, give the paper to Human Resources.","Si ce congé demande un certificat ou un justificatif, remettez le document aux Ressources humaines.");
   run=async(v,key)=>{
-   const id=await leaveTypeId(c,v.type);
-   if(typeof id!=="string")return id;
+   const id=v.type;
    if(v.to<v.from)return local(t("The last day is before the first day.","Le dernier jour précède le premier jour."));
    return self||(!o.staffId&&!v.staff)?call("POST","me/leave-requests",{key,body:{leaveTypeId:id,fromDate:v.from,toDate:v.to,reason:v.reason||null,coverStaffId:v.cover||null}})
     :call("POST","leave-requests",{key,body:{staffId:o.staffId??v.staff,leaveTypeId:id,fromDate:v.from,toDate:v.to,reason:v.reason||null,coverStaffId:v.cover||null}});

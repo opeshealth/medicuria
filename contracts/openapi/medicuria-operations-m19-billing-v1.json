@@ -8138,7 +8138,7 @@
     "x-required-permission": "m19:read",
     "responses": {
      "200": {
-      "description": "Authorized response (JSON)."
+      "description": "Authorized response (JSON). Every entry carries requestedBy, the staff reference of the person who asked."
      },
      "400": {
       "description": "Malformed request or invalid input."
@@ -10689,7 +10689,7 @@
     "parameters": [],
     "responses": {
      "200": {
-      "description": "Authorized response (JSON)."
+      "description": "Authorized response (JSON). Every entry carries requestedBy, the staff reference of the person who asked."
      },
      "400": {
       "description": "Malformed request or invalid input."

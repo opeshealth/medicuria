@@ -920,6 +920,7 @@ export const FR:Record<string,string>={
  "Your job does not issue invoices.":"Votre poste n'émet pas les factures.",
  "Your job does not open accounts.":"Votre poste n'ouvre pas de comptes.",
  "Your job does not pay bills.":"Votre poste ne paie pas les factures.",
+ "Your job does not print these papers.":"Votre poste n'imprime pas ces documents.",
  "Your job does not post charges.":"Votre poste ne passe pas les actes.",
  "Your job does not post to the books.":"Votre poste ne passe pas d'écritures.",
  "Your job does not reconcile the bank.":"Votre poste ne fait pas le rapprochement bancaire.",

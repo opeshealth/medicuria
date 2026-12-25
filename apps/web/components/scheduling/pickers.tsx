@@ -21,7 +21,7 @@ export function ResourceSelect({label,lang,list,value,onChange,required,error}:{
   <Field label={label} lang={lang} required={required} error={error}
    hint={list.ready&&!list.rows.length?(lang==="fr"?"Aucune ressource enregistrée.":"No resource is registered yet."):undefined}>
    <select value={value} onChange={e=>onChange(e.target.value)}>
-    <option value="">{lang==="fr"?"Choisir une ressource":"Select a resource"}</option>
+    <option value="">{lang==="fr"?"Choisir la consultation ou la personne":"Choose the clinic or person"}</option>
     {!known&&<option value={value}>{lang==="fr"?"Ressource sélectionnée":"Selected resource"}</option>}
     {list.rows.map(r=><option key={r.id} value={r.id}>{resourceName(r,lang)}</option>)}
    </select></Field>
@@ -46,7 +46,7 @@ export function SlotSelect({label,lang,resource,value,onChange,when,required,err
  const current=read&&read.resource===resource?read:null;
  const slots=(current?.slots??[]).filter(s=>!exclude.includes(s.slotId));
  const known=!value||slots.some(s=>s.slotId===value);
- const hint=!resource?(lang==="fr"?"Choisissez d'abord la ressource.":"Select the resource first."):
+ const hint=!resource?(lang==="fr"?"Choisissez d'abord la consultation ou la personne.":"Choose the clinic or person first."):
   current&&!current.failure&&!slots.length?(lang==="fr"?"Aucun créneau ouvert dans les 31 prochains jours.":"No open slot in the next 31 days."):undefined;
  return <div>
   <Field label={label} lang={lang} required={required} error={error} hint={hint}>
@@ -82,7 +82,7 @@ export function SlotDayPicker({id,label,lang,resource,value,onChange,dayOf,dayLa
  const chosen=days.find(d=>d.slots.some(s=>s.slotId===value));
  const shownDay=days.find(d=>d.day===day)??chosen??days[0];
  const errorId=error?id+"-error":undefined;
- if(!uuid.test(resource))return <p className="field-hint" id={id}>{fr?"Choisissez d'abord la ressource.":"Select the resource first."}</p>;
+ if(!uuid.test(resource))return <p className="field-hint" id={id}>{fr?"Choisissez d'abord la consultation ou la personne.":"Choose the clinic or person first."}</p>;
  if(!current)return <p role="status" id={id}>{fr?"Lecture des créneaux ouverts…":"Reading open slots…"}</p>;
  if(current.failure)return <UnreadList failure={current.failure} reading={false}/>;
  return <div className={styles.slotPicker} id={id}>

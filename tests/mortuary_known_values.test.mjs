@@ -9,6 +9,7 @@ registerHooks({resolve(spec,ctx,next){
  return next(spec,ctx);
 }});
 const {MORTUARY}=await import("../apps/web/components/drawn-support/register/connect-mortuary.ts");
+Object.defineProperty(globalThis,"navigator",{value:{onLine:true},configurable:true});
 let kinds={};
 globalThis.fetch=async url=>{
  const u=new URL(String(url),"https://local.test"),k=u.searchParams.get("kind");
@@ -35,4 +36,11 @@ test("an authorised release waits for its handover, once; recipient, witness and
  assert.deepEqual(r.rows.map(x=>x.id),["REL-1","HND-9"]);assert.deepEqual(r.ctx.fill,{"id-1":{f0:"Ana",f1:"REL-1"}});
  assert.equal(r.rows[0].v.f2,"");assert.equal(r.rows[0].facts[0][1],"Marie · Sister");
  assert.deepEqual(r.rows.map(x=>MORTUARY.handover.offers(x,"a0")),[false,true]);
+});
+test("a colleague who is in no clinical register is still named, from the staff directory; a failed read shows the short reference",async()=>{
+ const {staffNames,nameOf}=await import("../apps/web/components/drawn-support/register/staff-names.ts");
+ const before=globalThis.fetch,id="7984ddf6-0000-4000-8000-000000000001",dr="7984ddf6-0000-4000-8000-000000000002";let hr=true;
+ globalThis.fetch=async url=>String(url).includes("/api/hr/")?(hr?Response.json({items:[{id:"s",userRef:id,displayName:"Bonaventure Ndi"},{id:"t",userRef:dr,displayName:"Old name"},{id:"u",userRef:null,displayName:"No account"}]}):Response.json({error:"x"},{status:503})):Response.json({practitioners:[{practitionerId:dr,displayName:"Dr Ama"}]});
+ try{let n=await staffNames();assert.deepEqual([nameOf(n,id.toUpperCase()),nameOf(n,dr)],["Bonaventure Ndi","Dr Ama"]);
+  hr=false;n=await staffNames();assert.deepEqual([nameOf(n,id),nameOf(n,dr)],["7984DDF6","Dr Ama"]);}finally{globalThis.fetch=before;}
 });

@@ -116,7 +116,8 @@ function Dialog({form:drawnForm,page,lang,refText,row,onClose,onSaved,title}:{ti
     const labels=Object.fromEntries(fields.filter(f=>f.options).map(f=>["$label:"+f.name,f.options!.find(o=>o[0]===v[f.name])?.[1]??""]));
     const req=wireRequest(wire,wid,{...v,...labels,"$currency":currency||""},row??{},commandId,version);
     if(typeof req==="string")return wireSay(req,fr);
-    const left=wire.after?.(await call<WireRow>(req.path,{method:"POST",body:req.body}));
+    // Sent on its own line: inside "wire.after?.( … )" the save was skipped for every form without an "after", and the window closed as if it had worked.
+    const answer=await call<WireRow>(req.path,{method:"POST",body:req.body});const left=wire.after?.(answer);
     // Something is still to be done: the form stays open to say so. Pressing again repeats the same command, which the service recognises.
     onSaved?.();if(left)return left[fr?1:0];onClose();return null;
    }catch(e){if(newItem&&e instanceof OperationsError&&e.message==="item_name_exists")setSameName(true);return wireSay(e instanceof OperationsError?e.message:"operations_unavailable",fr);}

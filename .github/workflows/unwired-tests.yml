@@ -244,6 +244,9 @@ jobs:
             tests/blood_drawn_create_forms.test.mjs \
             tests/tests_stage_repairs.test.mjs \
             tests/cx_pages.test.mjs \
+            tests/consultation_rooms.test.mjs \
+            tests/print_papers_of_a_new_hospital.test.mjs \
+            tests/audit_choices_and_requests.test.mjs \
             tests/cashier_patient_search.test.mjs \
             tests/consultation_fee_setup.test.mjs \
             tests/emergency_file_and_staff_dialog.test.mjs \

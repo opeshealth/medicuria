@@ -99,6 +99,10 @@ export const filtersOf=(c:Collection)=>c.fields.filter(f=>f.filter).slice(0,2);
 export const hasStaff=(c:Collection)=>c.fields.some(f=>f.k==="staff");
 export const fieldOpt=(f:Field,v:string,lang:Lang)=>{const o=f.opts?.find(x=>x[0]===v);return o?o[lang==="fr"?2:1]:v;};
 export const NOT_FORMS=new Set(["staff"]);
+/** The leave types of the hospital as choices: the drawing's words where the hospital's code or name is one the drawing knows, else the code itself. */
+export const leaveTypeChoices=(types:readonly {id:string;code:string}[],drawn:readonly (readonly string[])[],lang:Lang):[string,string][]=>types.map(x=>{
+ const code=x.code.trim().toLowerCase(),o=drawn.find(d=>d[0].toLowerCase()===code||d[1].toLowerCase()===code);
+ return [x.id,o?o[lang==="fr"?2:1]:x.code];});
 /** The jobs a form offers: the hospital's position titles, once each; those of the chosen department when it has any. */
 export function jobChoices(positions:readonly {title:string;departmentId:string}[],dept?:string):string[]{
  const here=positions.filter(p=>p.departmentId===dept);
