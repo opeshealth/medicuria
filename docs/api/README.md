@@ -21,7 +21,7 @@ This folder is that starting point. It holds three pages:
 One workflow: a patient arrives at triage, the nurse signs the assessment and sends the patient to a doctor, the patient appears in the doctor's queue, the doctor calls the patient, starts the consultation, writes a note and finishes.
 
 <!-- BEGIN GENERATED: contract -->
-Contract file: [`contracts/openapi/medicuria-triage-to-consultation-v1.json`](../../contracts/openapi/medicuria-triage-to-consultation-v1.json). Contract version 1.7.0, OpenAPI 3.1.0, 19 operations. Reference page: [triage-to-consultation.md](triage-to-consultation.md).
+Contract file: [`contracts/openapi/medicuria-triage-to-consultation-v1.json`](../../contracts/openapi/medicuria-triage-to-consultation-v1.json). Contract version 1.8.0, OpenAPI 3.1.0, 19 operations. Reference page: [triage-to-consultation.md](triage-to-consultation.md).
 <!-- END GENERATED: contract -->
 
 "Contract-backed" has a precise meaning here:
@@ -300,6 +300,7 @@ Changes to: **triage case stage**
 | [sendTriageCommand](triage-to-consultation.md#op-sendtriagecommand) | `ASSESSMENT_BEGIN` | CALLED | ASSESSING | The case must not be on a safety hold or paused. The caller becomes the assessing nurse. |
 | [sendTriageCommand](triage-to-consultation.md#op-sendtriagecommand) | `ASSESSMENT_NARRATIVE` | ASSESSING | unchanged | Replaces the assessment text. |
 | [sendTriageCommand](triage-to-consultation.md#op-sendtriagecommand) | `OBSERVATION_RECORD` | ASSESSING | unchanged | Adds one measurement. Its time must be between the arrival and now, and its identifier must be new on this case. |
+| [sendTriageCommand](triage-to-consultation.md#op-sendtriagecommand) | `OBSERVATION_SET` | ASSESSING | unchanged | Adds every measurement of the set, each under the rules of OBSERVATION_RECORD, or none of them. |
 | [sendTriageCommand](triage-to-consultation.md#op-sendtriagecommand) | `ASSESSMENT_ATTEST` | ASSESSING | ASSESSED | At least one measurement or an assessment text must be recorded, and the case must not be on a safety hold. Once the signature is recorded, the service re-checks at once the requests that are held for this patient. |
 
 Changes to: **consultation ticket**
@@ -373,7 +374,7 @@ The service takes the caller, the hospital, the facility and the permissions fro
 | Operation | Permission checked by the service | Access to the patient |
 |---|---|---|
 | [POST /triage/patients/{patientId}/cases/{caseId}/intake](triage-to-consultation.md#op-recordtriagearrival) | `triage:intake`. | The caller needs current access to this patient for triage:intake, and the patient's registration must be active in this facility. |
-| [POST /triage/patients/{patientId}/cases/{caseId}/commands](triage-to-consultation.md#op-sendtriagecommand) | By action: `FIRST_LOOK` needs `triage:assess`; `QUEUE_ENQUEUE` needs `triage:queue`; `PAYMENT_CHECK` needs `triage:queue`; `QUEUE_CALL` needs `triage:queue`; `ASSESSMENT_BEGIN` needs `triage:assess`; `ASSESSMENT_NARRATIVE` needs `triage:assess`; `OBSERVATION_RECORD` needs `triage:assess`; `ASSESSMENT_ATTEST` needs `triage:sign`. When ASSESSMENT_ATTEST names a consultation point in reference: `triage:queue` or `triage:handover`. | The caller needs current access to this patient for the permission of the action. Without it the answer is 404. |
+| [POST /triage/patients/{patientId}/cases/{caseId}/commands](triage-to-consultation.md#op-sendtriagecommand) | By action: `FIRST_LOOK` needs `triage:assess`; `QUEUE_ENQUEUE` needs `triage:queue`; `PAYMENT_CHECK` needs `triage:queue`; `QUEUE_CALL` needs `triage:queue`; `ASSESSMENT_BEGIN` needs `triage:assess`; `ASSESSMENT_NARRATIVE` needs `triage:assess`; `OBSERVATION_RECORD` needs `triage:assess`; `OBSERVATION_SET` needs `triage:assess`; `ASSESSMENT_ATTEST` needs `triage:sign`. When ASSESSMENT_ATTEST names a consultation point in reference: `triage:queue` or `triage:handover`. | The caller needs current access to this patient for the permission of the action. Without it the answer is 404. |
 | [GET /triage/patients/{patientId}/cases/{caseId}/handoff](triage-to-consultation.md#op-readtriagehandoff) | `triage:read`. | The caller needs current access to this patient for triage:read; otherwise the answer is 404. A case of another patient or of another facility is answered 404 as well. |
 | [GET /triage/patients/{patientId}/cases/{caseId}/assessment](triage-to-consultation.md#op-readtriageassessment) | `triage:read`. | The caller needs current access to this patient for triage:read; otherwise the answer is 404. A case of another patient or of another facility is answered 404 as well. |
 | [GET /triage/facility-queue](triage-to-consultation.md#op-listtriagequeue) | `triage:read`. | Each case is listed only when the caller has current access to that patient for triage:read. A caller without triage:read is answered 404. |

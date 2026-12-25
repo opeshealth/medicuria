@@ -324,7 +324,7 @@ class Shape(unittest.TestCase):
 
     def test_it_is_openapi_3_1_0_version_1_4_0_under_api_v1(self):
         self.assertEqual(SPEC["openapi"], "3.1.0")
-        self.assertEqual(SPEC["info"]["version"], "1.7.0")
+        self.assertEqual(SPEC["info"]["version"], "1.8.0")
         self.assertEqual(len(SPEC["servers"]), 1)
         self.assertTrue(SPEC["servers"][0]["url"].endswith("/api/v1"))
         self.assertEqual(SPEC["components"]["securitySchemes"]["bearerAuth"], {**SPEC["components"]["securitySchemes"]["bearerAuth"], "type": "http", "scheme": "bearer"})
@@ -332,7 +332,7 @@ class Shape(unittest.TestCase):
 
     def test_the_changelog_names_every_version_and_states_the_behaviour_changes(self):
         log = SPEC["x-changelog"]
-        self.assertEqual([entry["version"] for entry in log], ["1.7.0", "1.6.0", "1.5.0", "1.4.0", "1.3.0", "1.2.0", "1.1.0", "1.0.0"])
+        self.assertEqual([entry["version"] for entry in log], ["1.8.0", "1.7.0", "1.6.0", "1.5.0", "1.4.0", "1.3.0", "1.2.0", "1.1.0", "1.0.0"])
         self.assertEqual(log[0]["version"], SPEC["info"]["version"], "a new version needs its changelog entry, first in the list")
         self.assertIn("x-changelog", SPEC["info"]["description"])
         self.assertIn("no member and no problem code was removed", log[0]["summary"])
@@ -341,7 +341,8 @@ class Shape(unittest.TestCase):
         self.assertIn("no member and no problem code was removed", log[3]["summary"])
         self.assertIn("no member and no problem code was removed", log[4]["summary"])
         self.assertIn("no member and no problem code was removed", log[5]["summary"])
-        changes = " ".join(log[6]["Behaviour changes"])
+        self.assertIn("no member and no problem code was removed", log[6]["summary"])
+        changes = " ".join(log[7]["Behaviour changes"])
         for stated in ("START and COMPLETE", "triage:receive", "permission_denied", "one live ticket", "in_consultation", "already_consulted"):
             self.assertIn(stated, changes)
 
@@ -795,9 +796,9 @@ class Enumerations(unittest.TestCase):
         self.assertEqual(self.schemas["QueueAdmissionHeld"]["properties"]["state"], {"$ref": "#/components/schemas/HeldReason"})
         self.assertEqual(self.schemas["Handoff"]["properties"]["waitingReason"]["$ref"], "#/components/schemas/HeldReason")
 
-    def test_the_eight_triage_actions_exist_and_carry_their_permission(self):
+    def test_the_nine_triage_actions_exist_and_carry_their_permission(self):
         mapping = self.schemas["TriageCommand"]["discriminator"]["mapping"]
-        actions = ["FIRST_LOOK", "QUEUE_ENQUEUE", "PAYMENT_CHECK", "QUEUE_CALL", "ASSESSMENT_BEGIN", "ASSESSMENT_NARRATIVE", "OBSERVATION_RECORD", "ASSESSMENT_ATTEST"]
+        actions = ["FIRST_LOOK", "QUEUE_ENQUEUE", "PAYMENT_CHECK", "QUEUE_CALL", "ASSESSMENT_BEGIN", "ASSESSMENT_NARRATIVE", "OBSERVATION_RECORD", "OBSERVATION_SET", "ASSESSMENT_ATTEST"]
         self.assertEqual(list(mapping), actions)
         self.assertEqual([r["$ref"] for r in self.schemas["TriageCommand"]["oneOf"]], list(mapping.values()))
         gateway = java("triage/TriageAuthenticatedCommandGateway.java")
@@ -825,7 +826,7 @@ class Enumerations(unittest.TestCase):
         # the consultation point is optional on a signature; a text or a measurement is refused
         self.assertEqual(sorted(attest["required"]), ["action", "commandId", "expectedRevision"])
         self.assertIn("reference", attest["properties"])
-        self.assertIn('if(input.action().equals("ASSESSMENT_ATTEST")){\n   if(input.observation()!=null||input.text()!=null)throw new IllegalArgumentException("triage command argument shape invalid");\n   return;\n  }', gateway)
+        self.assertIn('if(input.action().equals("ASSESSMENT_ATTEST")){\n   if(input.observation()!=null||input.observations()!=null||input.text()!=null)throw new IllegalArgumentException("triage command argument shape invalid");\n   return;\n  }', gateway)
         self.assertIn('UUID reference=data.containsKey("reference")?uuid(data.get("reference")):null;', handler)
         # with a point, the caller must also be allowed to send a patient; the refusal is the 404 that discloses nothing
         self.assertEqual(op["x-required-capabilities"]["conditional"], [{"when": "ASSESSMENT_ATTEST names a consultation point in reference", "anyOf": ["triage:queue", "triage:handover"]}])

@@ -569,7 +569,8 @@ class HrPgIntegrationTest {
  }
  /** Shipped default: the officer prepares and the director approves, with no accountant between them; nobody approves the run they prepared. */
  @Test void aPayRunNeedsTwoStepsUnlessTheHospitalChoosesThree(){
-  admin.update("DELETE FROM medicuria_hr.facility_settings WHERE cell_id=? AND facility_id=? AND setting_key='pay_run_approval_steps'",cell,facility);
+  // setUp chose three steps, and the history of a setting is permanent: only the test's administrator can take the choice away, to see the shipped value.
+  admin.execute("SET session_replication_role=replica; DELETE FROM medicuria_hr.facility_settings WHERE setting_key='pay_run_approval_steps'");
   activeStaff("S1","400000");approvedRules();UUID p=openPeriod();
   Map<String,Object> run=body(ok(payroll.calculate(prep,k(),p)));
   Map<String,Object> sent=body(ok(payroll.submit(prep,k(),id(run),new PayrollService.Transition(ver(run)))));

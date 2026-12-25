@@ -818,7 +818,8 @@ async function ensureDirective(patientId) {
       ui.attest = { text: signed.request().postData(), key: signed.request().headers()["idempotency-key"] || null, body: actionOf(signed) };
       must(signed.status() === 200, `Sign triage answered ${signed.status()}`);
       for (const r of answers.filter(r => actionOf(r).action !== "CLINICIAN_PRIORITY_SET")) must(r.status() === 200, `signing: ${actionOf(r).action} answered ${r.status()}`);
-      ui.sent = answers.map(actionOf).filter(b => b.action === "OBSERVATION_RECORD").map(b => b.observation);
+      // The vital signs of one press travel as one set.
+      ui.sent = answers.map(actionOf).filter(b => b.action === "OBSERVATION_SET").flatMap(b => b.observations);
       const want = { BP_SYSTOLIC: ui.entered.systolic, BP_DIASTOLIC: ui.entered.diastolic, HEART_RATE: ui.entered.heartRate, RESPIRATORY_RATE: ui.entered.respRate, SPO2_ROOM_AIR: ui.entered.spo2, BODY_TEMPERATURE: ui.entered.temperature };
       for (const [code, value] of Object.entries(want)) must(ui.sent.some(o => o.code === code && Number(o.value) === Number(value)), `the screen did not send ${code} = ${value} (sent ${JSON.stringify(ui.sent.map(o => [o.code, o.value]))})`);
       must(answers.some(r => actionOf(r).action === "ASSESSMENT_NARRATIVE" && String(actionOf(r).text).includes("Fever and headache for two days (SYNTHETIC)")), "the screen did not send the main complaint");
