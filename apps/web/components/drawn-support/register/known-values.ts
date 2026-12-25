@@ -54,6 +54,11 @@ export const notFollowed=(from:R[],state:string,next:R[]):R[]=>{
  return from.filter(r=>upper(r.status)===state&&!taken.has(text(r.id))&&!typed.has(code(r.id)));
 };
 /** What an appeal claims: the part of the claim the insurer did not pay, when both amounts are known in the same currency. */
+/** The answer to a claim as its step keeps it: "500 · Part only" is the amount paid and the reason; without an amount only the reason. */
+export function paidAnswer(note:unknown):{paid:string;why:string}{
+ const text=typeof note==="string"?note.trim():"",m=/^(\d[\d\s.,]{0,39}) · ([\s\S]*)$/.exec(text),paid=m?m[1].replace(/\s/g,"").replace(",","."):"";
+ return m&&Number.isFinite(Number(paid))?{paid,why:m[2].trim()}:{paid:"",why:text};
+}
 export function unpaidPart(claim:R|undefined,answer:R,digits:number):string{
  const total=Number(claim?.amount_minor),paid=Number(answer.amount_minor);
  if(!claim||claim.amount_minor==null||answer.amount_minor==null||upper(claim.currency)!==upper(answer.currency)||!(total>paid))return "";

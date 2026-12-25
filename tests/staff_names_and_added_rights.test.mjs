@@ -44,7 +44,7 @@ test("the rights of 25 December stand in the catalogue, the edited jobs, the und
  const sql=read("services/identity/db/job_roles_added_rights_v2.sql"),undo=read("services/identity/undo/U_job_roles_added_rights_v2_2026-12-25.sql"),pilot=read("deploy/synthetic/init/pilot-roles.catalog");
  const phone=JSON.parse(read("apps/workforce-mobile/src/medicuria/jobRights.generated.json")),codes=new Map(read("deploy/synthetic/init/job-access.catalog").split("\n").filter(l=>/^job/.test(l)).map(l=>[l.split("|")[1],l.split("|")[0]]));
  const rows=t=>[...t.matchAll(/\('(JOB_[A-Z_]+)',ARRAY\[([^\]]*)\]\)/g)].map(m=>[m[1],m[2]]);
- assert.equal(rows(sql).length,10);assert.deepEqual(rows(undo),rows(sql));
+ assert.equal(rows(sql).length,13);assert.deepEqual(rows(undo),rows(sql));
  for(const [code,list] of rows(sql)){assert.ok(codes.has(code),code);for(const r of list.replaceAll("'","").split(",")){assert.ok(phone[codes.get(code)].rights.includes(r),code+" "+r);assert.ok(pilot.includes(r),r);}}
  // Everyone who treats a patient reads the allergies from the catalogue, which every release applies again; the first installation's list is applied once.
  const people=new Map(read("deploy/synthetic/init/job-accounts.catalog").split("\n").filter(l=>/^job/.test(l)).map(l=>[l.split("|")[0],l.split("|")[2].split(";")[0].split(",")]));
@@ -52,8 +52,9 @@ test("the rights of 25 December stand in the catalogue, the edited jobs, the und
  const may=new Set(pilot.split("\n").filter(l=>/^[a-z]+\|clinical\|/.test(l)&&l.split("|")[3].split(",").includes("allergy:read")).map(l=>l.split("|")[0]));
  for(const j of ["jobsurgeon","jobanaesthetist","jobtheatrenurse","jobnurse","jobtriagenurse","jobwardmanager","jobdoctor","jobspecialistdoctor"])assert.ok(people.get(j).some(p=>may.has(p)),j);
  assert.ok(may.has("midwife"));
- // Nothing that decides money or approves is among them.
- assert.doesNotMatch(rows(sql).join(),/approve|settle|post|submit|decide/);
+ // Nothing that decides money is among them. One approval is: the director approves staff files (m24:staff_approve), and only the director gets it here.
+ assert.deepEqual(rows(sql).filter(([,l])=>l.includes("m24:staff_approve")),[["JOB_HOSPITAL_DIRECTOR","'m24:staff_approve'"]]);
+ assert.doesNotMatch(rows(sql).join().replace("m24:staff_approve",""),/approve|settle|post|submit|decide/);
  const hash=createHash("sha256").update(sql).digest("hex");assert.ok(read("services/identity/db/MANIFEST.sha256").includes(hash+" identity owner job_roles_added_rights_v2.sql"));
  for(const f of ["deploy/synthetic/init/identity-init.sh",".github/workflows/staff-signin-ci.yml"])assert.match(read(f),/ job_roles_added_rights_v2 /,f);
 });

@@ -2,7 +2,7 @@
 /** Shared controls of the staff screens, such as status tabs with counts, exported through kit/index.ts. Presentation and keyboard behaviour: the page
  * that uses a control owns its data. */
 import {createPortal} from "react-dom";
-import {useCallback,useContext,useEffect,useId,useRef,useState,type KeyboardEvent,type ReactNode} from "react";
+import {useCallback,useContext,useEffect,useId,useRef,useState,useSyncExternalStore,type KeyboardEvent,type ReactNode} from "react";
 import {AlertTriangle,Check,CheckCircle2,ShieldAlert,User,X,type LucideIcon} from "lucide-react";
 import styles from "./kit.module.css";
 import {InFrontContext} from "./in-front-context";
@@ -121,6 +121,8 @@ export function TabPanel({
  );
 }
 
+const neverChanges = () => () => {};
+
 /**
  * Confirmation in a native modal dialog (never window.confirm). Escape and the backdrop cancel; focus opens on Cancel,
  * the safe action, and returns to the control that opened the dialog. For a clinical or destructive action pass
@@ -157,6 +159,9 @@ export function ConfirmDialog({
  const titleId = useId();
  const bodyId = useId();
  const patientId = useId();
+ // False on the server and while React takes over the server's page, true from then on (at once in a page already open). A portal drawn during the
+ // takeover claims elements of the page itself: React error 418, and the whole page is thrown away and drawn again.
+ const onPage = useSyncExternalStore(neverChanges, () => true, () => false);
  // Inside an open InFrontDialog the question is that dialog's own inline bar: a second modal never stacks on it (v2.2 D01).
  const inFront = useContext(InFrontContext).confirm;
  useEffect(() => {
@@ -175,13 +180,13 @@ export function ConfirmDialog({
    el.showModal();
    cancelRef.current?.focus();
   } else if (!open && el.open) el.close();
- }, [open]);
+ }, [open, onPage]);
 
  const defaultConfirm = lang === "fr" ? "Confirmer" : "Confirm";
  const defaultCancel = lang === "fr" ? "Annuler" : "Cancel";
 
  if (inFront) return null;
- if (typeof document === "undefined") return null;
+ if (!onPage) return null;
  // Drawn on the page itself: inside a drawing's sheet that sheet's reset took the margins (the question stood in the corner) and its text colour
  // made the button navy on navy.
  return createPortal(

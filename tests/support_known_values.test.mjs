@@ -1,7 +1,7 @@
 /** What is written into a new insurance record for the person, and what is left to them. */
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {billOf,claimFields,coverOf,eligibilityFields,major,notFollowed,unpaidPart} from "../apps/web/components/drawn-support/register/known-values.ts";
+import {billOf,claimFields,coverOf,eligibilityFields,major,notFollowed,paidAnswer,unpaidPart} from "../apps/web/components/drawn-support/register/known-values.ts";
 const today="2026-12-24",P="1b2c3d4e-1111-4222-8333-444455556666";
 const cover=(o={})=>({status:"ACTIVE",payer_name:"Insurer A",policy_ref:"P-1",member_ref:"M-1",coverage_from:"2026-01-01",coverage_to:"2026-12-31",...o});
 
@@ -32,4 +32,8 @@ test("an approved claim waits until a submission follows it",()=>{
 test("an appeal claims what was not paid, and nothing when the payment is unknown",()=>{
  assert.equal(unpaidPart({amount_minor:7000,currency:"XAF"},{amount_minor:5000,currency:"XAF"},0),"2000");
  assert.equal(unpaidPart({amount_minor:7000,currency:"XAF"},{amount_minor:null,currency:"XAF"},0),"");
+});
+test("the amount the insurer paid is read back from the answer, a reason alone gives none",()=>{
+ assert.deepEqual(paidAnswer("500 · Part only"),{paid:"500",why:"Part only"});assert.deepEqual(paidAnswer("1 500 · Short · late"),{paid:"1500",why:"Short · late"});
+ assert.deepEqual(paidAnswer("Transfer 77"),{paid:"",why:"Transfer 77"});assert.deepEqual(paidAnswer(null),{paid:"",why:""});
 });

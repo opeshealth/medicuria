@@ -8,6 +8,7 @@ import {useState} from "react";
 import {Send,ShieldCheck} from "lucide-react";
 import {CheckField,Field,FormActions,FormError,FormSection,Panel,RequiredNote,useConfirmDialog} from "../dashboards/kit";
 import {useCapabilities} from "../ui/ActionButton";
+import {DateInput} from "../ui/DateInput";
 import {api} from "../../lib/blood-bank/client";
 import {productWords} from "../../lib/blood-bank/bedside";
 import {FIRST_PRODUCTS,FIRST_TESTS,placesFrom,rulesToPropose,type KnownProposal,type KnownRule} from "../../lib/blood-bank/first-rules";
@@ -84,7 +85,7 @@ export function BloodFirstSetup({lang,live,proposals,onChanged}:{lang:"en"|"fr";
    <FormSection legend={t.prepare} columns={2}>
     <Field label={t.places} lang={lang} required wide><input value={places} onChange={e=>setPlaces(e.target.value)} autoComplete="off" spellCheck={false}/></Field>
     <Field label={t.source} lang={lang} required><input value={source} maxLength={160} onChange={e=>setSource(e.target.value)} autoComplete="off"/></Field>
-    <Field label={t.until} lang={lang} required><input type="date" value={until} onChange={e=>setUntil(e.target.value)}/></Field>
+    <Field label={t.until} lang={lang} required><DateInput type="date" value={until} onChange={e=>setUntil(e.target.value)}/></Field>
    </FormSection>
    <FormSection legend={t.products}><div className={styles.signs}>{FIRST_PRODUCTS.map(x=><CheckField key={x} lang={lang} label={productWords(x,lang)} checked={products.includes(x)} onChange={v=>setProducts(l=>flip(l,x,v))}/>)}</div></FormSection>
    <FormSection legend={t.tests}><div className={styles.signs}>{FIRST_TESTS.map(x=><CheckField key={x} lang={lang} label={TESTS[x][lang]} checked={tests.includes(x)} onChange={v=>setTests(l=>flip(l,x,v))}/>)}</div></FormSection>

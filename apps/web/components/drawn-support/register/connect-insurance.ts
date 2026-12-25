@@ -10,7 +10,7 @@ import {b,day,first,phaseOf,short,str,upper} from "./connect-util";
 import type {ActFn,ActResult,Bi,Choices,Connector,Connectors,Field,Input,ReadResult,RegRow} from "./types";
 import {amountOf,withCases,type CaseIO} from "./connect-cases";
 import {linkedPatient,withPatient} from "./patient-lookup";
-import {billOf,claimFields,coverOf,eligibilityFields,inForce,major,notFollowed,unpaidPart} from "./known-values";
+import {billOf,claimFields,coverOf,eligibilityFields,inForce,major,notFollowed,paidAnswer,unpaidPart} from "./known-values";
 import {currencyCodeNow} from "../../../lib/facility-currency";
 import {facilityToday} from "../../../lib/facility-profile";
 
@@ -180,7 +180,10 @@ const claimsToAppeal=(conn:Connector):Connector=>({...conn,read:async()=>{
   if(!of||seen.has(of))continue;
   seen.add(of);   // newest first: the last answer of a claim is the one that counts
   if(upper(s.status)!=="ALERT"||taken.has(of))continue;
-  const claim=all.find(c=>str(c.id)===of),left=m?unpaidPart(claim,s,m.digits):"";
+  const claim=all.find(c=>str(c.id)===of),part=m?amountOf({paid:paidAnswer(s.answer_note).paid},"paid"):null;
+  // The amount paid is asked with the answer and kept on that step; a submission recorded with its amount keeps it on the record.
+  const known=s.amount_minor==null&&part&&"amountMinor" in part&&part.amountMinor!==null?{...s,amount_minor:part.amountMinor,currency:part.currency}:s;
+  const left=m?unpaidPart(claim,known,m.digits):"";
   rows.push({...waitingRow({...s,id:of,screen:"claims"} as Row,"ALERT",{f0:short(of),f1:"",f2:"",f3:left},b("Not appealed yet","Pas encore de recours")),patientRef:str(claim?.patient_ref??s.patient_ref)||undefined});
   fill[of]={f0:short(of),...(left?{f3:left}:{})};
  }
@@ -203,6 +206,13 @@ const withLimit=(conn:Connector):Connector=>({...conn,read:async()=>{
  if(r.phase!=="ready"||!m)return r;
  return {...r,rows:r.rows.map(x=>{const raw=(x.raw??{}) as Row;
   return registered(x)&&!x.v.f2&&raw.amount_minor!=null&&str(raw.currency).trim()===m.currency?{...x,v:{...x.v,f2:major(raw.amount_minor,m.digits)}}:x;})};
+}});
+/** What the insurer answered and paid stands in the record's own fields, not only in its history. */
+export const withAnswer=(conn:Connector):Connector=>({...conn,read:async()=>{
+ const r=await conn.read!();
+ return r.phase!=="ready"?r:{...r,rows:r.rows.map(x=>{
+  const raw=(x.raw??{}) as Row,a=paidAnswer(raw.answer_note);
+  return raw.screen!=="submissions"||!str(raw.answer_note)?x:{...x,v:{...x.v,f3:x.v.f3||a.why,f4:x.v.f4||a.paid}};})};
 }});
 /** Who records what the insurer answered; the officer who asked is not that person (15-I01). */
 const FINANCE=b("Waiting for the finance manager","En attente du responsable financier");
@@ -228,5 +238,5 @@ export const INSURANCE:Connectors={payers,
  tracking:{waits:{may:"insurerAnswer",steps:["a1"],create:true,who:FINANCE,ask:askAnswer},...withLimit(withCases(tracking,"tracking",io,{amountField:"f2",more:(step,input)=>step==="a1"?answer(input):{}})),actFields:(row,step)=>step==="a1"&&registered(row)?ANSWER:[]},
  // The finance manager reads the claims and the appeals; writing, checking and sending them is the insurance officer's work.
  claims:{waits:{may:"claimSend",steps:["a0","a1","a2"],create:true,who:OFFICER},...withPatient(payerChoices(claimChecker(withCases(claims,"claims",io,{amountField:"f5",patient:pf}))),"f0"),plain:["a0"],later:["f6"],follow:claimKnown},
- submissions:{waits:{may:"claimAnswer",steps:["a0","a1","a2"],create:true,who:OFFICER},...claimsToSend(claimChoices(withCases(submissions,"submissions",io,{amountField:"f4",facts:moneyPlace,note:paidNote}))),later:["f3","f4"],start:()=>({f1:"1",f2:facilityToday()}),actFields:(row,step)=>step==="a1"&&registered(row)?[PAID]:[]},
+ submissions:{waits:{may:"claimAnswer",steps:["a0","a1","a2"],create:true,who:OFFICER},...claimsToSend(claimChoices(withAnswer(withCases(submissions,"submissions",io,{amountField:"f4",facts:moneyPlace,note:paidNote})))),later:["f3","f4"],start:()=>({f1:"1",f2:facilityToday()}),actFields:(row,step)=>step==="a1"&&registered(row)?[PAID]:[]},
  appeals:{waits:{may:"claimSend",steps:["a0","a1","a2"],create:true,who:OFFICER},...claimsToAppeal(claimChoices(withCases(appeals,"appeals",io,{amountField:"f3"}))),plain:["a0"]}};

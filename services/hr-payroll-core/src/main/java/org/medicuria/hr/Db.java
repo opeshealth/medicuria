@@ -94,7 +94,7 @@ public class Db {
 
  /** The job a person holds for blood exposure reports. The database opens them only when the hospital's setting names that job (V1555). */
  private static String exposureJob(Actor a){
-  boolean medical=a.grants().contains("m24:exposure_treat"),hr=a.grants().contains("m24:staff_approve");
+  boolean medical=a.grants().contains("m24:exposure_treat"),hr=a.approvesAsHr();
   return medical&&hr?"BOTH":medical?"MEDICAL_DIRECTOR":hr?"HR":"none";
  }
  /** Facility setting hr_occupational_health_visible_to_hr (default 1, owner decision 2026-12-19): when on, Human Resources (staff_manage or

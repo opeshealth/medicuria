@@ -315,7 +315,7 @@ test("the order: rehearsal, sign-in, billing before care, pharmacy, the log engi
  inOrder(r.calls,"backup","docker run rehearsal","migrate copy operations_synthetic_test","migrate copy clinical_synthetic_test","migrate copy audit_synthetic_test","rights save","roles refreshed","operations grants","consent link","up staff-signin",
   "migrate postgres operations_synthetic_test","up operations-core","migrate postgres privacy_synthetic_test","up privacy-core","identity","migrate postgres hr_synthetic_test","up hr-payroll-core","migrate postgres portal_synthetic_test","portal relay login","up portal-core","migrate postgres clinical_synthetic_test","capture clinical","kitchen feed","up clinical-core","payment rules on","token check old new","up oidc-issuer","token check new new",
   "migrate postgres pharmacy_synthetic_test","capture pharmacy","up pharmacy-core","migrate postgres specialty_synthetic_test","audit links","migrate postgres audit_synthetic_test","up audit-core","up audit-relay","up web");
- inOrder(r.calls,"up pharmacy-core","up m07-nutrition-delivery","audit links");
+ inOrder(r.calls,"migrate postgres clinical_synthetic_test","up m07-nutrition-delivery","up clinical-core","audit links");   // an earlier kitchen worker refuses allergies in words
  assert.equal(r.calls.filter(c=>c==="migrate postgres clinical_synthetic_test").length,1);assert.equal(r.calls.filter(c=>c==="migrate postgres portal_synthetic_test").length,1);
  assert.match(r.out,/clinical_synthetic_test: 4 files found/);assert.match(r.out,/signin_synthetic_test: 1 files found/);
  assert.deepEqual(r.calls.slice(-2),["up web","token check new new"]);

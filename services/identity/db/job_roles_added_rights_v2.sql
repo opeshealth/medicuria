@@ -7,6 +7,9 @@
 --   JOB_WARD_MANAGER        lab:read, imaging:read    sees which laboratory and imaging orders are open when a stay ends, as the ward's nurses do.
 --   JOB_TRANSPORT_OFFICER, JOB_DRIVER  patient:names  name and patient number of the patient of a trip. No birth date, no record, no search.
 --   JOB_SURGEON  allergy:read  the allergies of the patient on the theatre case; reads only.
+--   JOB_HOSPITAL_DIRECTOR  m24:staff_approve  approves staff files, departments and their heads. The only approval here; never one's own request.
+--   JOB_PAYROLL_OFFICER  m24:export  exports the pay run they prepared. Approves and pays nothing.
+--   JOB_BLOOD_BANK_SCIENTIST  patient:search  finds the patient of a paper request by name. Every search is recorded.
 --   JOB_WARD_MANAGER  also triage:emergency-intake, patient:register  the nurse in charge receives a new arrival in the emergency, as the triage nurse does.
 --   JOB_RADIOGRAPHER, JOB_RADIOLOGIST  patient:identity-proof  books the time of an examination: the booking asks for the proof of identity, as at reception.
 --
@@ -29,7 +32,10 @@ BEGIN
                ('JOB_DRIVER',ARRAY['patient:names']),
                ('JOB_RADIOGRAPHER',ARRAY['patient:identity-proof']),
                ('JOB_RADIOLOGIST',ARRAY['patient:identity-proof']),
-               ('JOB_SURGEON',ARRAY['allergy:read'])) n(code,rights) ON n.code=r.profile_code
+               ('JOB_SURGEON',ARRAY['allergy:read']),
+               ('JOB_HOSPITAL_DIRECTOR',ARRAY['m24:staff_approve']),
+               ('JOB_PAYROLL_OFFICER',ARRAY['m24:export']),
+               ('JOB_BLOOD_BANK_SCIENTIST',ARRAY['patient:search'])) n(code,rights) ON n.code=r.profile_code
    FOR UPDATE OF r LOOP
   SELECT array_agg(p ORDER BY p) INTO v_add FROM unnest(j.rights) p
    WHERE p<>ALL(j.permissions) AND NOT EXISTS(SELECT 1 FROM medicuria_identity.role_profile_versions v

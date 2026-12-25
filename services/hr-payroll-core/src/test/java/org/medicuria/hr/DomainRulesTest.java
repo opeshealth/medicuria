@@ -27,6 +27,13 @@ class DomainRulesTest {
   return Domain.calculate(Domain.spec(r),(String)r.get("currency"),basis,new BigDecimal(base),in);
  }
 
+ /** The director approves staff files without becoming Human Resources: occupational health and exposure reports keep their own readers. */
+ @Test void theDirectorWhoApprovesStaffFilesIsNotHumanResources(){
+  java.util.function.Function<java.util.Set<String>,Actor> who=g->new Actor(UUID.randomUUID(),UUID.randomUUID(),UUID.randomUUID(),g);
+  Actor director=who.apply(java.util.Set.of(Perm.STAFF_APPROVE,Perm.DEPARTMENT_HEAD_MANAGE,Perm.STAFF_PRIVATE_READ));
+  assertFalse(director.humanResources());assertFalse(director.approvesAsHr());assertTrue(director.readsPrivate());
+  assertTrue(who.apply(java.util.Set.of(Perm.STAFF_APPROVE)).approvesAsHr());assertTrue(who.apply(java.util.Set.of(Perm.STAFF_MANAGE)).humanResources());
+ }
  @SuppressWarnings("unchecked")
  @Test void exactDecimalArithmeticWithoutBinaryFloatingPointError(){
   var r=rules("XXX","HALF_UP",2,"160",comp("A","EARNING","FIXED","amount","0.10"),comp("B","EARNING","FIXED","amount","0.20"),comp("T","DEDUCTION","PERCENT_OF_GROSS","rate","0.10"));

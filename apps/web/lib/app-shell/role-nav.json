@@ -605,7 +605,8 @@
   [
    "R05",
    "triage:emergency-intake",
-   "!consultation:arrival"
+   "!consultation:arrival",
+   "!nursing_plan:review"
   ],
   [
    "R07",

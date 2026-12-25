@@ -1813,9 +1813,9 @@
    "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/TimeService.java",
    "kind": "duration",
    "text": "plusDays(1)",
-   "count": 9,
+   "count": 8,
    "category": "protocol_constant",
-   "reason": "Calendar arithmetic (next or previous day), not a chosen duration. The staff work reading (22 December 2026) adds three: the end of the last day, the walk over the days, and the clock record made after midnight. A corrected night shift ends on the next day. The days not taken begin the day after the last day of leave. A time out written by hand that is earlier than the time in belongs to the next day."
+   "reason": "Calendar arithmetic (next or previous day), not a chosen duration. The staff work reading (22 December 2026) adds three: the end of the last day, the walk over the days, and the clock record made after midnight. A corrected night shift ends on the next day. The days not taken begin the day after the last day of leave."
   },
   {
    "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/TimeService.java",
@@ -5757,6 +5757,14 @@
    "count": 1,
    "category": "protocol_constant",
    "reason": "The day or week a chart draws (today, or today and the six days before), as the drawing shows it; not a hospital choice."
+  },
+  {
+   "file": "apps/web/components/hr/people/DepartmentResults.tsx",
+   "kind": "duration",
+   "text": "days=7",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "The Results card of My department always shows today and the last 7 days, and every other figure on it is read for the same week (lastSevenDays). It is the period of a figure on the page; it gates, charges or deletes nothing."
   },
   {
    "file": "apps/web/components/billing-and-cashier/cx/Reports.tsx",

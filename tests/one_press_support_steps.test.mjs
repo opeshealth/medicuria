@@ -47,8 +47,9 @@ test("long lists: the whole number is the service's, and Next is offered",()=>{
 test("15-I01: without the right there is no button, and the row names who is waited for",()=>{
  const t=web("components/drawn-support/register/connect-insurance.ts"),app=web("components/drawn-support/register/RegisterApp.tsx");
  assert.match(t,/Waiting for the finance manager/);assert.match(t,/En attente du responsable financier/);
+ // Since V1300 of the insurance service the officer who asked chases the payer (tracking a0), and all three steps of a submission are the officer's.
  // Every step named there exists in the drawing: a renamed step would show its button again.
- for(const [id,steps] of [["preauth",["a1","a2"]],["tracking",["a0","a1"]],["submissions",["a0","a1"]]]){
+ for(const [id,steps] of [["preauth",["a1","a2"]],["tracking",["a1"]],["submissions",["a0","a1","a2"]]]){
   assert.match(t,new RegExp(" "+id+":\\{waits:\\{may:\"[a-zA-Z]+\",steps:"+JSON.stringify(steps).replace(/[[\]]/g,"\\$&")));
   const scr=SPEC17.screens[id]??Object.values(SPEC17.screens).find(s=>s.id===id);
   for(const s of steps)assert.ok(scr.acts.some(a=>a.id===s),id+"/"+s);

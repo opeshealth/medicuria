@@ -32,7 +32,7 @@ final class DecisionRules {
  static final List<SettingSpec> SPECS=List.of(RECRUITMENT,HEAD_LEAVE,STAFF_LEAVE,EXPOSURE);
 
  private static boolean treats(String choice,Actor a){
-  boolean medical=a.has(Perm.EXPOSURE_TREAT)&&!"HR".equals(choice),hr=a.has(Perm.STAFF_APPROVE)&&!"MEDICAL_DIRECTOR".equals(choice);
+  boolean medical=a.has(Perm.EXPOSURE_TREAT)&&!"HR".equals(choice),hr=a.approvesAsHr()&&!"MEDICAL_DIRECTOR".equals(choice);
   return medical||hr;
  }
  /** The job the hospital chose for blood exposure reports, or the health service's own right. Inside the scope. */
@@ -67,7 +67,7 @@ final class DecisionRules {
   else DecisionNotices.ask(db,a,cmd,what,request,link,head.isPresent()?EnumSet.of(Job.HR):EnumSet.of(Job.DIRECTOR,Job.HR));
  }
  /** The director's side is the narrow right m24:recruitment_decide; the side of Human Resources is m24:staff_approve. */
- static boolean decidesRecruitment(Db db,Actor a){return allowed(choice(db,RECRUITMENT),a.has(Perm.RECRUITMENT_DECIDE),a.has(Perm.STAFF_APPROVE));}
+ static boolean decidesRecruitment(Db db,Actor a){return allowed(choice(db,RECRUITMENT),a.has(Perm.RECRUITMENT_DECIDE),a.approvesAsHr());}
  static void requireRecruitment(Db db,Actor a){
   // the detail tells the refused person whom the hospital has chosen
   if(!decidesRecruitment(db,a))throw new Violation("permission_denied",List.of("RECRUITMENT_APPROVER_"+choice(db,RECRUITMENT)));

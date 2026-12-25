@@ -1,5 +1,7 @@
 -- Undo of V1560. Put the earlier service back first. Refuses while a request of the new kinds exists: nothing is thrown away.
 BEGIN;
+-- A login that row-level security applies to stops here with an error, instead of finding no request and dropping the columns.
+SET LOCAL row_security = off;
 DO $c$ BEGIN
  IF EXISTS(SELECT 1 FROM medicuria_hr.staff_self_requests WHERE kind IN ('RESIGNATION','TRANSFER','OVERTIME','BADGE_NEW'))
   OR EXISTS(SELECT 1 FROM medicuria_hr.staff_changes WHERE self_request_id IS NOT NULL) THEN RAISE EXCEPTION 'staff asked with the new kinds: keep V1560'; END IF;

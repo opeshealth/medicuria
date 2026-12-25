@@ -125,6 +125,7 @@ components:
         created_by: {type: string, format: uuid}
         last_actor: {type: string, format: uuid}
         source: {type: string, const: REGISTER}
+        answer_note: {type: [string, 'null'], description: 'Submissions only: the insurer''s last answer as written on its step (Paid in full, or Partly paid or refused, with the amount paid first). Empty again after Correct and send again.'}
     Step:
       type: object
       properties:

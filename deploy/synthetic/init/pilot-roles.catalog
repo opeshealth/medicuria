@@ -356,7 +356,8 @@ docauthor|clinical|care|patient:read,patient:search
 # Hospital director: reads the staff files, attendance and rosters; changes and approves none of them.
 # m24:self_request_decide: the director decides what staff ask of human resources (card lost, clock-in correction, pay question), never their own request. The acting
 # director reads only here: human resources does not know the days the director named them for.
-hospitaldirector|hr||m24:roster_read,m24:leave_read,m24:on_duty_read,m24:department_head_manage,m24:staff_private_read,m24:staff_read,m24:attendance_read,m24:recruitment_decide,m24:visitor_read,m24:shift_authority_read,m24:payroll_read,m24:comp_read,m24:self_request_decide
+# The director approves a staff file, a department and a department head (m24:staff_approve), so one HR officer is enough to start. Never their own request: service and database refuse it.
+hospitaldirector|hr||m24:roster_read,m24:leave_read,m24:on_duty_read,m24:department_head_manage,m24:staff_private_read,m24:staff_read,m24:attendance_read,m24:recruitment_decide,m24:visitor_read,m24:shift_authority_read,m24:payroll_read,m24:comp_read,m24:self_request_decide,m24:staff_approve
 contentclinicalreviewer|hr||m24:on_duty_read,m24:roster_read,m24:exposure_treat
 # Privacy reviewer: reads family and carer access grants; verifying them stays with the portal verifier.
 privacyreviewer|portal||m18:read
@@ -421,7 +422,8 @@ occhealth|hr||m24:payroll_read
 occhealth|operations||m33:read
 # Payroll officer and accountant: their drawn Overtime page (11-payroll) lists the overtime of the published rosters. Reading only; authorising stays with the roster jobs.
 # m24:attendance_read: the lateness and absences behind "Payroll exceptions"; correcting them stays with human resources.
-payrollofficer|hr||m24:roster_read,m24:attendance_read
+# The payroll officer exports the pay run they prepared for the bank or the mobile money operator (m24:export). It approves and pays nothing.
+payrollofficer|hr||m24:roster_read,m24:attendance_read,m24:export
 payrollaccountant|hr||m24:staff_read,m24:roster_read
 payrolldirector|hr||m24:staff_read
 payrollstaff|hr||m24:staff_read,m24:payroll_read
@@ -504,7 +506,8 @@ storekeeper|clinical|aggregate|incident:report,incident:read
 dispatcher|clinical|aggregate|incident:report,incident:read,patient:names
 # 24 December 2026: who the patient of a line is. The blood bank matches a unit to a named patient, and the programme lead reads lists of patients; both
 # saw numbers only. Name, date of birth and sex (GET clinical/patients/names), no search and no clinical record.
-bloodtech|clinical|care|patient:read,incident:report,incident:read,authority:read
+# The blood bank finds the patient of a paper request by name (patient:search), as the laboratory does. Every search is recorded.
+bloodtech|clinical|care|patient:read,incident:report,incident:read,authority:read,patient:search
 programmelead|clinical|care|patient:read
 # 23 December 2026: Rights a page of the job uses and that no job held. The services refuse deciding on one's own entry.
 # Head of human resources: authorises overtime of a roster another person made, never their own.
@@ -574,4 +577,5 @@ contentclinicalreviewer|content||m30:governance_decide,m30:governance_revoke
 # The ward manager also receives a new arrival in the emergency (triage:emergency-intake, patient:register), as the triage nurse does.
 # The surgeon reads the allergies of the patient on the theatre case (allergy:read). It stood only in the first installation's list, so a hospital installed earlier never got it.
 # patient:names: the dispatcher and the crew know who they fetch. Name and patient number only: no birth date, no record, no search.
-transportc
+transportcrew|clinical|aggregate|patient:names
+# The doctor who refers picks the recorded consent when the hospital asks for one (m16:evidence_request); issuing the proof stays with the records office.

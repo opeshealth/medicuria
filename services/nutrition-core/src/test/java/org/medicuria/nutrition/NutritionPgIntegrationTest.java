@@ -224,7 +224,7 @@ class NutritionPgIntegrationTest {
   assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_nutrition.dietary_orders SET status='APPROVED',approver_id=gen_random_uuid(),approved_at=now(),reconciled_allergy_version=2,allergy_words_confirmed='{other}' WHERE id=?",id(o)));
   Map<String,Object> done=body(ok(orders.approve(approver,k(),id(o),new OrderService.TransitionRequest(1,"x",2L))));
   assertEquals("APPROVED",done.get("status"));assertEquals(List.of("Synthetic yam","Synthetic pepper"),done.get("allergyWordsConfirmed"));
-  Safety gate=new Safety(db);java.time.LocalDate today=java.time.LocalDate.ofInstant(clock.instant(),db.zone());
+  Safety gate=new Safety(db);java.time.LocalDate today=db.scoped(clinician,()->java.time.LocalDate.ofInstant(clock.instant(),db.zone()));
   assertFalse(db.scoped(clinician,()->gate.check(clinician,p1,id(o),null,today,MealType.LUNCH,true)).contains("ALLERGY_UNKNOWN"));
   // the ward's news that the words still stand keeps them recent
   ok(orders.feedAllergyNews(integrator,k(),p1,new OrderService.AllergyNews(2,List.of(),clock.instant())));

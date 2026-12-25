@@ -171,6 +171,7 @@ jobs:
             tests/job_menus.test.mjs \
             tests/kit_accessibility.test.mjs \
             tests/critical_alert_announced.test.mjs \
+            tests/confirm_dialog_first_draw.test.mjs \
             tests/late_answer_other_patient.test.mjs \
             tests/same_name_warning.test.mjs \
             tests/help_support_line.test.mjs \

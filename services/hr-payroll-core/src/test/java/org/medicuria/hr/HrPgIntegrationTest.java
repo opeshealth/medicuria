@@ -74,6 +74,8 @@ class HrPgIntegrationTest {
   reader=a(UUID.randomUUID(),Perm.STAFF_READ,Perm.PAYROLL_READ,Perm.ROSTER_READ,Perm.LEAVE_READ);
   dept=id(body(ok(staff.createDepartment(officer,k(),new DeptRequest("WARD1","Ward 1")))));
   pos=id(body(ok(staff.createPosition(officer,k(),new PositionRequest("NURSE","Nurse",dept)))));
+  // This synthetic hospital chose three approval steps for a pay run, so the accountant's check is tested; the shipped two steps have their own test.
+  admin.update("INSERT INTO medicuria_hr.facility_settings(cell_id,facility_id,setting_key,value,version,updated_by) VALUES (?,?,'pay_run_approval_steps','3'::jsonb,1,?)",cell,facility,rosterMgrId);
  }
  Actor a(UUID id,String...p){return new Actor(id,cell,facility,Set.copyOf(Arrays.stream(p).filter(Objects::nonNull).toList()));}
  /** requestSwap needs m24:self_profile (contract, 8e21bc3a7): the same person also holding self-service. */
@@ -304,7 +306,7 @@ class HrPgIntegrationTest {
  UUID openPeriod(){
   return id(body(ok(payroll.createPeriod(prep,k(),new PeriodRequest(EMP,CTRY,CUR,LocalDate.parse("2026-10-01"),LocalDate.parse("2026-10-31"))))));
  }
- /** The accountant's check of a sent run (V1537): with the default of three steps the director can approve only afterwards. */
+ /** The accountant's check of a sent run (V1537): when the hospital chose three steps the director can approve only afterwards. */
  Map<String,Object> checked(Map<String,Object> sent){
   return body(ok(payroll.check(accountant,k(),id(sent),new PayrollService.Transition(ver(sent)))));
  }
@@ -565,6 +567,18 @@ class HrPgIntegrationTest {
   assertEquals(initial,admin.queryForObject("SELECT rule_set_id FROM medicuria_hr.payroll_runs WHERE period_id=?",UUID.class,before));
   assertEquals(id(draft),admin.queryForObject("SELECT rule_set_id FROM medicuria_hr.payroll_runs WHERE period_id=?",UUID.class,after));
  }
+ /** Shipped default: the officer prepares and the director approves, with no accountant between them; nobody approves the run they prepared. */
+ @Test void aPayRunNeedsTwoStepsUnlessTheHospitalChoosesThree(){
+  admin.update("DELETE FROM medicuria_hr.facility_settings WHERE cell_id=? AND facility_id=? AND setting_key='pay_run_approval_steps'",cell,facility);
+  activeStaff("S1","400000");approvedRules();UUID p=openPeriod();
+  Map<String,Object> run=body(ok(payroll.calculate(prep,k(),p)));
+  Map<String,Object> sent=body(ok(payroll.submit(prep,k(),id(run),new PayrollService.Transition(ver(run)))));
+  assertEquals(2,((Number)sent.get("approvalSteps")).intValue());
+  assertEquals("invalid_transition",code(()->payroll.check(accountant,k(),id(sent),new PayrollService.Transition(ver(sent)))),"no separate check in two steps");
+  Actor prepAsApprover=a(prepId,Perm.PAYROLL_APPROVE);
+  assertEquals("approver_must_be_independent",code(()->payroll.decide(prepAsApprover,k(),id(sent),new PayrollService.Decision(ver(sent),true,null,true))),"never one's own run");
+  assertEquals("APPROVED",body(ok(payroll.decide(approver,k(),id(sent),new PayrollService.Decision(ver(sent),true,null,true)))).get("status"));
+ }
  @Test void makerCheckerRunApprovalLocksPeriodAndSeparatesDuties(){
   activeStaff("S1","400000");approvedRules();UUID p=openPeriod();
   Map<String,Object> run=body(ok(payroll.calculate(prep,k(),p)));
@@ -572,7 +586,7 @@ class HrPgIntegrationTest {
   assertEquals("invalid_transition",code(()->payroll.decide(approver,k(),id(run),new PayrollService.Decision(ver(run),true,null,true))),"must be submitted first");
   Map<String,Object> sent=body(ok(payroll.submit(prep,k(),id(run),new PayrollService.Transition(ver(run)))));
   Actor prepAsApprover=a(prepId,Perm.PAYROLL_APPROVE);
-  // three steps by default: the officer sends, the accountant checks, the director approves, and they are three different people
+  // three steps chosen: the officer sends, the accountant checks, the director approves, and they are three different people
   assertEquals("invalid_transition",code(()->payroll.decide(approver,k(),id(sent),new PayrollService.Decision(ver(sent),true,null,true))),"no approval before the accountant's check");
   assertEquals("reviewer_must_be_independent",code(()->payroll.check(prepAsApprover,k(),id(sent),new PayrollService.Transition(ver(sent)))),"the preparer cannot check");
   assertEquals("permission_denied",code(()->payroll.check(prep,k(),id(sent),new PayrollService.Transition(ver(sent)))));
@@ -874,7 +888,7 @@ class HrPgIntegrationTest {
   admin.update("DELETE FROM medicuria_hr.decision_notices");
   UUID key=k();LeaveRequestIn in=new LeaveRequestIn(s,lt,LocalDate.parse("2026-11-02"),LocalDate.parse("2026-11-06"));
   ok(time.requestLeave(a(officerId,Perm.LEAVE_REQUEST),key,in));ok(time.requestLeave(a(officerId,Perm.LEAVE_REQUEST),key,in));
-  assertEquals(List.of("JOB_HR_OFFICER"),toldJobs("Leave from 02/11/2026"),"one notice, also after a repeated request");
+  assertEquals(List.of("JOB_HOSPITAL_DIRECTOR","JOB_HR_OFFICER"),toldJobs("Leave from 02/11/2026"),"no head of department: the director and human resources, one notice each, also after a repeated request");
   UUID vacancy=id(body(ok(new StaffRecordService(db).create(a(officerId,Perm.STAFF_MANAGE,Perm.STAFF_READ),k(),new StaffRecordService.RecordRequest("vacancies",null,Map.of("job","Nurse","dept","Ward","count","1","closes","2026-12-31","contract","CDI","reason","Growth"))))));
   assertEquals(List.of("JOB_HOSPITAL_DIRECTOR"),toldJobs("Vacancy"));
   assertEquals("/workforce/hr/approval/"+vacancy,admin.queryForObject("SELECT link FROM medicuria_hr.decision_notices WHERE recipient_job='JOB_HOSPITAL_DIRECTOR' AND title LIKE '%Vacancy%'",String.class),"the notice opens this request");

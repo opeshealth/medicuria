@@ -79,9 +79,10 @@ test("the rule for missing information is in the enum, the settings and every ca
  const dir="services/clinical-core/db/migration/";
  for(const f of readdirSync(dir)){const n=Number(/^V(\d+)__/.exec(f)?.[1]);
   const sql=n>=1217?read(dir+f):"";
-  // A file may also copy the catalogue as it stands (V1500). It then names no old rule, but must itself stop when any rule would be dropped or changed.
+  // A file may also write the catalogue from a copy of what stands (V1500). It then names no old rule, but must itself stop when any rule would be dropped or changed.
   const copied=/CREATE TEMPORARY TABLE (\w+) ON COMMIT DROP AS SELECT rule_key, default_on FROM clinical_workflow_rule_catalogue\(\);/.exec(sql)?.[1];
-  if(copied){assert.ok(new RegExp("IF EXISTS \\(SELECT rule_key, default_on FROM "+copied+" EXCEPT SELECT rule_key, default_on FROM clinical_workflow_rule_catalogue\\(\\)\\) THEN\\s+RAISE EXCEPTION").test(sql),f+" copies the catalogue without checking that no rule is lost");continue;}
+  const built=sql.includes("EXECUTE 'CREATE OR REPLACE FUNCTION clinical_workflow_rule_catalogue()"); // written from the copy, not listed by hand
+  if(copied&&built){assert.ok(new RegExp("IF EXISTS \\(SELECT rule_key, default_on FROM "+copied+" EXCEPT SELECT rule_key, default_on FROM clinical_workflow_rule_catalogue\\(\\)\\) THEN\\s+RAISE EXCEPTION").test(sql),f+" copies the catalogue without checking that no rule is lost");continue;}
   if(sql.includes("FUNCTION clinical_workflow_rule_catalogue()"))for(const k of [`('${key}', true)`,"('admission.consent_required', false)"])assert.ok(sql.includes(k),f+" lacks "+k);}
 });
 test("signing, a stop, a reconciliation and an allergy change assess the other prescriptions again; the pharmacist reads why one waits",()=>{

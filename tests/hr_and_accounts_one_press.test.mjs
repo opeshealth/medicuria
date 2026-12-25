@@ -110,9 +110,11 @@ test("menus: no icon stands for two lines, and Notifications shows the number of
  assert.match(shell,/onCount=\{setNoticeCount\}/);assert.match(shell,/notices\?noticeCount\?\?0/);
  assert.match(shell,/noticesWaiting:"unread"/);assert.match(shell,/noticesWaiting:"non lues"/);
 });
-test("nothing is offered that is not kept: no own overtime declaration, no certificate file with a leave request",()=>{
+test("nothing is offered that is not kept: an own overtime declaration reaches the service, no certificate file with a leave request",()=>{
  const read=file=>readFileSync(new URL("../"+file,import.meta.url),"utf8");
- assert.doesNotMatch(read("apps/web/components/hr/pay/Home.tsx"),/setForm\("overtime"\)/);
+ // Own overtime was hidden until the service kept it; since V1560 it does (POST me/requests), and nobody decides their own request.
+ assert.match(read("apps/web/components/hr/pay/Home.tsx"),/form==="overtime"&&<AddOvertime mine /);
+ assert.match(read("apps/web/components/hr/pay/RegisterData.tsx"),/mine\?"me\/requests":"overtime\/requests",\{body:mine\?\{kind:"OVERTIME"/);
  const forms=read("apps/web/components/hr/people/forms.ts");
  assert.doesNotMatch(forms,/k:"proof"/);assert.match(forms,/give the paper to Human Resources/);
 });

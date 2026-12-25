@@ -14,11 +14,11 @@ Medicuria will run in more than 100 institutions. **Anything that differs betwee
 
 ## 2. How settings work today
 
-- The register has **718 settings** (24 December 2026, counted by `python tools/build_facility_settings.py --check`). Each entry holds the key, the name in both languages, the default, the reason for the default, the service that owns it and the right needed to change it.
+- The register has **728 settings** (24 December 2026, counted by `python tools/build_facility_settings.py --check`). Each entry holds the key, the name in both languages, the default, the reason for the default, the service that owns it and the right needed to change it.
 - Files: `registers/facility-settings.json` and one file per subject in `registers/facility-settings.d/`. `python tools/build_facility_settings.py` joins them into the list the web app shows. A hand edit of that list is overwritten.
 - The value itself is kept by the service that uses it, with every earlier version, the person, the time and the reason.
 - `tools/check_hardcoded_settings.py` fails when a hospital value is written in code. A constant that is truly not a hospital choice goes into `registers/hardcoded-settings-allowlist.json` with its reason.
-- **693 can be changed on a screen.** 25 are chosen at installation; the settings page shows them read-only and says where they are changed. `registers/facility-settings-forms.json` holds this for each setting without a module form, and the build fails for a setting that has no way to be changed.
+- **703 can be changed on a screen.** 25 are chosen at installation; the settings page shows them read-only and says where they are changed. `registers/facility-settings-forms.json` holds this for each setting without a module form, and the build fails for a setting that has no way to be changed.
 - Most changes apply at once. 19 need a restart of the service; the entry says so (`effect`).
 - Switching off one of 14 marked safety checks asks again with a warning.
 

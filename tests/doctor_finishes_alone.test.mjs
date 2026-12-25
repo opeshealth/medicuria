@@ -12,9 +12,18 @@ const ALONE=["note.registration_before_signing","encounter.admission_second_pers
 test("every rule is off by default, and the newest catalogue in the database equals the enum in the service",()=>{
  const own=catalogue(V1219);for(const k of ALONE)assert.equal(own[k],"false",k);
  assert.equal(own["prescription.unknown_inputs_doctor_may_proceed"],"true");assert.equal(own["admission.consent_required"],"false");
- const newest=readdirSync(new URL("../"+MIG,import.meta.url)).filter(f=>/^V\d+__/.test(f)&&read(MIG+f).includes("FUNCTION clinical_workflow_rule_catalogue()")).sort((a,b)=>Number(a.slice(1).split("__")[0])-Number(b.slice(1).split("__")[0])).at(-1);
+ const files=readdirSync(new URL("../"+MIG,import.meta.url)).filter(f=>/^V\d+__/.test(f)&&read(MIG+f).includes("FUNCTION clinical_workflow_rule_catalogue() RETURNS")).sort((a,b)=>Number(a.slice(1).split("__")[0])-Number(b.slice(1).split("__")[0]));
+ // A file lists the whole catalogue ($c$), or, since V1500, copies the one in force and adds its own rules (UNION ALL VALUES): follow the files in order.
+ let now={};
+ for(const f of files){
+  const sql=read(MIG+f);
+  if(/clinical_workflow_rule_catalogue\(\) RETURNS[^\n]*\$c\$/.test(sql)){now=catalogue(sql);continue;}
+  const added=/FROM rules_before_v\d+\s[\s\S]*?UNION ALL VALUES ([^;]*?)\) x;/.exec(sql)?.[1];assert.ok(added,f+" neither lists the catalogue nor adds to it");
+  const rules=[...added.matchAll(/\('([a-z._]+)', (true|false), \d+\)/g)].map(m=>[m[1],m[2]]);assert.ok(rules.length,f+" adds no rule");
+  now={...now,...Object.fromEntries(rules)};
+ }
  const java=read("services/clinical-core/src/main/java/org/medicuria/workflowrules/WorkflowRule.java");
- assert.deepEqual(catalogue(read(MIG+newest)),Object.fromEntries([...java.matchAll(/^ [A-Z_]+\("([a-z._]+)",(true|false)\)/gm)].map(m=>[m[1],m[2]])));
+ assert.deepEqual(now,Object.fromEntries([...java.matchAll(/^ [A-Z_]+\("([a-z._]+)",(true|false)\)/gm)].map(m=>[m[1],m[2]])));
 });
 test("an administrator finds a switch for every rule, in English and French",()=>{
  const settings=JSON.parse(read("registers/facility-settings.d/doctor-finishes-alone.json"));

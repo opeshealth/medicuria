@@ -70,7 +70,10 @@ public class InsuranceRegisterStore{
    ev,a.cell(),a.facility(),id,outward?"m20.register.outward_held":"m20.register."+action,encode(p));
  }
  private static final String COLS="id::text AS id,screen,status,fields::text AS fields,patient_ref::text AS patient_ref,payer_id::text AS payer_id,"+
-  "amount_minor,currency,version,source_case::text AS source_case,created_by::text AS created_by,last_actor::text AS last_actor,created_at,updated_at";
+  "amount_minor,currency,version,source_case::text AS source_case,created_by::text AS created_by,last_actor::text AS last_actor,created_at,updated_at,"+
+  // What the insurer answered to a claim is written on the step: the list shows it. A claim corrected and sent again has no answer until the next one.
+  "(SELECT s.note FROM "+S+"register_steps s WHERE register_cases.screen='submissions' AND register_cases.status IN('DONE','ALERT') AND s.cell_id=register_cases.cell_id "+
+  "AND s.facility_id=register_cases.facility_id AND s.case_id=register_cases.id AND s.step IN('a0','a1') ORDER BY s.version DESC LIMIT 1) AS answer_note";
  private Map<String,Object> shape(Map<String,Object> r){
   Map<String,Object> m=new LinkedHashMap<>(r);m.put("fields",decode((String)r.get("fields")));m.put("source","REGISTER");
   m.put("created_at",moment(r.get("created_at")));m.put("updated_at",moment(r.get("updated_at")));return m;

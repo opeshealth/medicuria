@@ -128,6 +128,13 @@ class InsuranceRegisterPgTest{
   reg.step(who(PEER),UUID.randomUUID(),d,new InsuranceRegisterStore.StepRequest(2,"a1",null));
   assertEquals(false,reg.steps(who(CLERK),d).getLast().get("self_approved"));
  }
+ @Test void theListShowsWhatTheInsurerPaidUntilTheClaimIsSentAgain(){
+  UUID s=id(reg.create(who(CLERK),UUID.randomUUID(),new InsuranceRegisterStore.CreateRequest("submissions",Map.of("f0","1","f1","1","f2","2026-12-25"),null,null,null)));
+  reg.step(who(CLERK),UUID.randomUUID(),s,new InsuranceRegisterStore.StepRequest(1,"a1","500 · Part only"));
+  assertEquals("500 · Part only",only("submissions").get("answer_note"));
+  reg.step(who(CLERK),UUID.randomUUID(),s,new InsuranceRegisterStore.StepRequest(2,"a2","Sent again"));
+  assertNull(only("submissions").get("answer_note"));
+ }
  @Test void theOpenDefaultIsForClaimsOnly(){
   UUID appeal=id(reg.create(who(CLERK),UUID.randomUUID(),new InsuranceRegisterStore.CreateRequest("appeals",Map.of("f0","1","f1","x","f2","y","f3","5"),null,500L,"XTS")));
   reg.step(who(CLERK),UUID.randomUUID(),appeal,new InsuranceRegisterStore.StepRequest(1,"a0",null));

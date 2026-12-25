@@ -22532,7 +22532,7 @@
   "labelEn": "Approval steps for a payroll run (2 = officer and director, 3 = officer, accountant and director)",
   "labelFr": "Étapes d’approbation d’une paie (2 = gestionnaire et directeur, 3 = gestionnaire, comptable et directeur)",
   "type": "INTEGER",
-  "default": 3,
+  "default": 2,
   "min": 2,
   "max": 3,
   "scope": "facility",
@@ -22543,7 +22543,7 @@
   "permission": "m24:roster_manage",
   "effect": "immediate",
   "clinical": false,
-  "basis": "Drawn default: officer, accountant, director.",
+  "basis": "Two steps by default: the officer prepares, the director approves, never the same person. The shipped jobs give the payroll approval to the director only, so a third step would leave every run waiting; a hospital with an accountant who checks chooses 3. Stamped on the run when it is sent (V1537).",
   "state": "working",
   "web": {
    "module": {

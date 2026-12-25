@@ -109,16 +109,18 @@ G_BOOKING=(scheduling-core)   # before clinical-core, which signs the proof of a
 G_CARE=(clinical-core)
 # Before the issuer: the right to release a diet plan (m26:plan_release) also opened the kitchen's settings in an earlier nutrition service. The new issuer
 # gives that right to the kitchen and the dietitian, so the service that keeps the two apart must already run.
-G_KITCHEN=(nutrition-core)
+# Before clinical-core too, the service and then its worker: the new clinical-core may send allergies in words (allergyWords). An earlier worker or kitchen
+# service refuses that message, and the kitchen would keep the patient's previous list. The new ones also read the messages of an earlier clinical-core.
+G_KITCHEN=(nutrition-core m07-nutrition-delivery)
 # After clinical-core, never before: this issuer says "mfa":false in its tokens (one factor, the truth), and a clinical-core from before 23 December 2026
 # refuses such a token. The two token workers use clients the issuer reads at start.
 G_ISSUER=(oidc-issuer clinical-peer-tokens m37-roster-token)
 G_PHARMACY=(pharmacy-core m13-feed-relay)
 G_OTHER=(analytics-core clinical-content-core cell-lifecycle-core integration-management-core offline-sync-core
-  programmes-core reliability-core referrals-core m07-nutrition-delivery specialty-core insurance-core)
+  programmes-core reliability-core referrals-core specialty-core insurance-core)
 G_LOG=(audit-core audit-relay analytics-feed)                              # after every database it reads is migrated
 G_WEB=(tls-edge web)
-SWAPPABLE=("${G_SIGNIN[@]}" "${G_MONEY[@]}" "${G_PORTAL[@]}" "${G_BOOKING[@]}" "${G_CARE[@]}" "${G_KITCHEN[@]}" "${G_ISSUER[@]}" "${G_PHARMACY[@]}" "${G_OTHER[@]}" "${G_LOG[@]}" "${G_WEB[@]}")
+SWAPPABLE=("${G_SIGNIN[@]}" "${G_MONEY[@]}" "${G_PORTAL[@]}" "${G_BOOKING[@]}" "${G_KITCHEN[@]}" "${G_CARE[@]}" "${G_ISSUER[@]}" "${G_PHARMACY[@]}" "${G_OTHER[@]}" "${G_LOG[@]}" "${G_WEB[@]}")
 # Published image names. registers/published-images.json (written by the release workflow) wins when present.
 IMAGES=(oidc-issuer clinical-core analytics-core audit-core cell-lifecycle-core clinical-content-core hr-payroll-core nutrition-core
   integration-management-core offline-sync-core programmes-core operations-core pharmacy-core portal-core privacy-core referrals-core
@@ -650,7 +652,8 @@ migrate_db() { # <database> [host]: the ledger of a database that has none yet, 
         'PGPASSWORD=$(cat $MEDICURIA_MIGRATOR_PASSWORD_FILE) psql -Xq -v ON_ERROR_STOP=1 -1 -f -'
     fi
     echo "-- migrate $svc ($db)"
-    "${MIG[@]}" -e PGHOST="$host" -e PGDATABASE="$db" -e MEDICURIA_SERVICE_DIR="$svc" -e MEDICURIA_RUNTIME_ROLE="$role" migrator /opt/medicuria/migrate.sh </dev/null
+    # MEDICURIA_MIGRATOR_ALLOW_OUT_OF_ORDER: emergency only, the exact files the migrator may apply below a higher number (empty: none).
+    "${MIG[@]}" -e PGHOST="$host" -e PGDATABASE="$db" -e MEDICURIA_SERVICE_DIR="$svc" -e MEDICURIA_RUNTIME_ROLE="$role" -e MEDICURIA_MIGRATOR_ALLOW_OUT_OF_ORDER="${MEDICURIA_MIGRATOR_ALLOW_OUT_OF_ORDER:-}" migrator /opt/medicuria/migrate.sh </dev/null
     return
   done
   die "$want is not a database of this stack"
@@ -882,6 +885,12 @@ capture_grants clinical
 if [ "$(dbread postgres -c "SELECT count(*) FROM pg_roles WHERE rolname='medicuria_nutrition_delivery'")" = 1 ]; then
   for f in "${FEED[@]}"; do dbadmin clinical_synthetic_test -f - < "$f"; done
 fi
+case " ${rest[*]} " in *" nutrition_synthetic_test "*) migrate nutrition_synthetic_test ;; esac
+swap "${G_KITCHEN[@]}"
+# Both stay: the kitchen worker and its database row name the same consent from clinical V1355 on (an earlier worker would send the kitchen no allergy),
+# and an earlier kitchen service refuses allergies in words, which clinical-core keeps sending after a rollback.
+echo "KEEP_SERVICE=nutrition-core" >> "$PREV_STATE"
+echo "KEEP_SERVICE=m07-nutrition-delivery" >> "$PREV_STATE"
 swap "${G_CARE[@]}"
 # After an earlier attempt that went back: the payment rules it switched off are switched on again, unless an administrator decided otherwise since.
 RULES=$(dbadmin clinical_synthetic_test -v mode=on -f - < "$HERE/payment-rules.sql" 2>&1) || die "payment rules: $RULES"
@@ -891,8 +900,6 @@ token_check   # the new clinical service with the tokens of the earlier issuer
 # It stays too: an earlier one refuses the tokens of the new issuer, sends the alert of a critical laboratory value a second time (V1386)
 # and cannot write the payment checks. rollback.sh takes the issuer back first.
 echo "KEEP_SERVICE=clinical-core" >> "$PREV_STATE"
-case " ${rest[*]} " in *" nutrition_synthetic_test "*) migrate nutrition_synthetic_test ;; esac
-swap "${G_KITCHEN[@]}"
 swap "${G_ISSUER[@]}"
 signin_check
 token_check 1
@@ -906,8 +913,6 @@ signin_check
 step "5/8 the other services"
 for db in "${rest[@]}"; do case "$db" in portal_synthetic_test|scheduling_synthetic_test|nutrition_synthetic_test) ;; *) migrate "$db" ;; esac; done
 swap "${G_OTHER[@]}"
-# The kitchen worker and its database row name the same consent from clinical V1355 on. An earlier worker would send the kitchen no allergy.
-echo "KEEP_SERVICE=m07-nutrition-delivery" >> "$PREV_STATE"
 signin_check
 
 step "6/8 log engine"

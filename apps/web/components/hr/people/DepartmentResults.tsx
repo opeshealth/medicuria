@@ -55,7 +55,7 @@ export async function loadResults(d:MyDepartment,allowed:(module:string)=>boolea
   if(!open.ok)return note(open.status);
   let after:string|null=null;
   for(let page=0;page<TASK_PAGES;page++){
-   const r=await nursingCall("GET",route,undefined,`scope=finished&limit=100${after?"&after="+after:""}`);
+   const r:Awaited<ReturnType<typeof nursingCall>>=await nursingCall("GET",route,undefined,`scope=finished&limit=100${after?"&after="+after:""}`);
    if(!r.ok||!Array.isArray(r.data.tasks))return note(r.status);
    all.push(...r.data.tasks as DepartmentTask[]);after=(r.data.nextAfter as string|null)??null;
    if(!after)break;

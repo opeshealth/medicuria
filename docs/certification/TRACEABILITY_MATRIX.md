@@ -12,8 +12,8 @@ Rows: **1279**; by status: blocked=0, engineering_verified=101, not_applicable=0
 |---|---|---|---|---|---|---|
 | M01 Patient registration and master identity; identi | 77 | 51 | 12 | 14 | 95/49/3/12/2/13 |  |
 | M02 Appointments and resource scheduling | 72 | 43 | 11 | 18 | 98/96/3/37/3/12 |  |
-| M03 Triage, emergency intake and queues | 71 | 45 | 15 | 11 | 72/75/10/7/5/22 |  |
-| M04 Encounters, admission, transfers, discharge and  | 83 | 56 | 17 | 10 | 83/82/5/9/1/14 |  |
+| M03 Triage, emergency intake and queues | 71 | 45 | 15 | 11 | 72/77/10/7/5/22 |  |
+| M04 Encounters, admission, transfers, discharge and  | 83 | 56 | 17 | 10 | 84/82/5/9/1/14 |  |
 | M05 Clinical notes, diagnoses and encounter document | 72 | 43 | 16 | 13 | 2/16/8/4/1/9 |  |
 | M06 Observations, vitals and longitudinal clinical m | 71 | 42 | 15 | 14 | 14/18/2/1/1/21 |  |
 | M07 Allergies, intolerances and reconciliation | 72 | 50 | 19 | 3 | 0/0/0/0/0/0 | no module-specific implementation found (gated) |
@@ -26,9 +26,9 @@ Rows: **1279**; by status: blocked=0, engineering_verified=101, not_applicable=0
 | M21 Procurement and supplier management | 45 | 45 | 0 | 0 | 15/10/4/2/0/3 |  |
 | M22 General stores and non-medication inventory | 41 | 41 | 0 | 0 | 4/5/3/4/0/3 |  |
 | M23 Assets, biomedical maintenance and facilities | 40 | 40 | 0 | 0 | 4/9/1/3/1/4 |  |
-| M24 Human resources, staffing and payroll | 43 | 43 | 0 | 0 | 44/20/3/67/1/94 |  |
+| M24 Human resources, staffing and payroll | 43 | 43 | 0 | 0 | 44/20/3/68/1/95 |  |
 | M25 Transport and ambulance coordination | 40 | 40 | 0 | 0 | 12/11/3/4/0/1 |  |
-| M26 Catering and dietary orders | 37 | 37 | 0 | 0 | 18/10/1/14/1/15 |  |
+| M26 Catering and dietary orders | 37 | 37 | 0 | 0 | 18/10/1/15/1/15 |  |
 | M27 Mortuary and decedent release | 41 | 41 | 0 | 0 | 12/13/2/6/4/6 |  |
 
 ## Contracts -> operations -> referencing tests
@@ -69,7 +69,7 @@ Rows: **1279**; by status: blocked=0, engineering_verified=101, not_applicable=0
 | `contracts/openapi/medicuria-m21-procurement-governance-routes-v1.json` | M21 | 10 | yes (1) |
 | `contracts/openapi/medicuria-m21-procurement-routes-v1.json` | M21 | 36 | yes (2) |
 | `contracts/openapi/medicuria-m23-maintenance-v1.yaml` | M23 | 25 | yes (1) |
-| `contracts/openapi/medicuria-m24-hr-v1.yaml` | M24 | 235 | yes (3) |
+| `contracts/openapi/medicuria-m24-hr-v1.yaml` | M24 | 239 | yes (4) |
 | `contracts/openapi/medicuria-m24-leaving-v1.yaml` | M24 | 11 | yes (1) |
 | `contracts/openapi/medicuria-m24-self-requests-v1.json` | M24 | 4 | **no** |
 | `contracts/openapi/medicuria-m26-nutrition-v1.yaml` | M26 | 47 | yes (5) |
@@ -84,7 +84,7 @@ Rows: **1279**; by status: blocked=0, engineering_verified=101, not_applicable=0
 
 ## Migrations
 
-900 service migrations; 174 attributed to one of the 20 modules; 726 belong to other modules or shared foundations (not listed here).
+911 service migrations; 176 attributed to one of the 20 modules; 735 belong to other modules or shared foundations (not listed here).
 
 ## Row detail
 

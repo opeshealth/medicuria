@@ -11,6 +11,9 @@ UPDATE medicuria_identity.role_profiles r SET permissions=ARRAY(SELECT p FROM un
              ('JOB_DRIVER',ARRAY['patient:names']),
              ('JOB_RADIOGRAPHER',ARRAY['patient:identity-proof']),
              ('JOB_RADIOLOGIST',ARRAY['patient:identity-proof']),
-             ('JOB_SURGEON',ARRAY['allergy:read'])) n(code,rights)
+             ('JOB_SURGEON',ARRAY['allergy:read']),
+             ('JOB_HOSPITAL_DIRECTOR',ARRAY['m24:staff_approve']),
+             ('JOB_PAYROLL_OFFICER',ARRAY['m24:export']),
+             ('JOB_BLOOD_BANK_SCIENTIST',ARRAY['patient:search'])) n(code,rights)
  WHERE r.profile_code=n.code AND r.permissions&&n.rights;
 COMMIT;

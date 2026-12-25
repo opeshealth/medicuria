@@ -60,8 +60,11 @@ public final class Domain {
   public Actor{grants=Set.copyOf(grants);}
   public void require(String p){if(!grants.contains(p))throw new Violation("permission_denied");}
   public boolean has(String p){return grants.contains(p);}
-  /** Human Resources: whoever writes or approves staff files. */
-  public boolean humanResources(){return has(Perm.STAFF_MANAGE)||has(Perm.STAFF_APPROVE);}
+  /** Human Resources: whoever writes or approves staff files. The hospital director (m24:department_head_manage) approves them too and does not become
+   *  Human Resources by it: what the hospital opens to HR alone (occupational health, blood exposure reports) stays closed to the director (V1554, V1555). */
+  public boolean humanResources(){return has(Perm.STAFF_MANAGE)||approvesAsHr();}
+  /** m24:staff_approve held as Human Resources, not as the hospital director. */
+  public boolean approvesAsHr(){return has(Perm.STAFF_APPROVE)&&(has(Perm.STAFF_MANAGE)||!has(Perm.DEPARTMENT_HEAD_MANAGE));}
   /** Payroll work: any right beyond m24:payroll_read itself. A nurse holds payroll_read alone, for the own pay. */
   public boolean payrollDesk(){
    return has(Perm.COMP_READ)||has(Perm.PAYROLL_PREPARE)||has(Perm.PAYROLL_APPROVE)||has(Perm.PAYMENT_INSTRUCT)||has(Perm.PAYMENT_CONFIRM)||has(Perm.RECONCILE)||has(Perm.EXPORT)
