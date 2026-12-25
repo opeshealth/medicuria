@@ -105,7 +105,7 @@ final class DoseAdministrationPgIntegrationTest {
 
  @Test void t05MissingSafetySourcesBlockAdministrationButNotDocumentingNonAdministration()throws Exception{
   ready();fx.base();m.activatePolicy(policyJson(true,DOWNTIME));var a=m.nurse();UUID p=fx.patient();var o=m.dose(p,Set.of());
-  refused("safety_registry_unconfigured",()->m.svc(a).check(a,UUID.randomUUID(),check(o),fx.now));
+  refused("safety_inputs_incomplete",()->m.svc(a).check(a,UUID.randomUUID(),check(o),fx.now));   // under the shipped list (V1402) too
   m.activateRegistry(false);
   refused("safety_inputs_incomplete",()->m.svc(a).check(a,UUID.randomUUID(),check(o),fx.now));   // NOT_ASSESSED is never treated as none
   assertEquals(0L,count("SELECT count(*) FROM medication_dose_checks WHERE dose_id=?",o.doseId()));assertEquals(0L,records(o.doseId()));

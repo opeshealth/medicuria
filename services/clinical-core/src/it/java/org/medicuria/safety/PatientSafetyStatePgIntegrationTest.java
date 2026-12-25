@@ -50,12 +50,11 @@ final class PatientSafetyStatePgIntegrationTest {
   }
  }
 
- @Test void anEmptyRegistryRefusesWritesAndDecisionsAndNeverMeansAllow()throws Exception{
+ @Test void theShippedRegistryNeverMeansAllow()throws Exception{
   ready();fx.base();var a=fx.who(CAPS);UUID p=fx.patient();
-  refused("safety_registry_unconfigured",c->{var l=PatientSafetyState.lock(c,a,p);return PatientSafetyState.advance(c,a,l,change("M07","m07.allergy_status",p,1,"HAS_ALLERGIES",fx.now,UUID.randomUUID()),null,fx.now);},fx,a);
-  refused("safety_registry_unconfigured",c->PatientSafetyState.lockAndRead(c,a,p,null,fx.now),fx,a);
+  refused("input_not_registered",c->{var l=PatientSafetyState.lock(c,a,p);return PatientSafetyState.advance(c,a,l,change("M07","m07.not_in_the_list",p,1,"HAS_ALLERGIES",fx.now,UUID.randomUUID()),null,fx.now);},fx,a);
   var display=fx.inTx(a,c->PatientSafetyState.readForDisplay(c,a,p,null,fx.now));
-  assertFalse(display.registryConfigured());assertFalse(display.complete(),"an unconfigured registry is never a complete (safe) snapshot");assertTrue(display.displayOnly());
+  assertTrue(display.registryConfigured());assertFalse(display.complete(),"nothing was asked yet: never a complete (safe) snapshot");assertTrue(display.displayOnly());
   assertEquals(1L,display.safetyRevision());
   assertEquals(0L,count("SELECT count(*) FROM safety_revision_log WHERE patient_id=?",p));
  }

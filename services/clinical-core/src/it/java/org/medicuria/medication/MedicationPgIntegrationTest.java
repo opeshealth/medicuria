@@ -51,7 +51,6 @@ final class MedicationPgIntegrationTest {
   UUID o=id(s.svc(a).draft(a,UUID.randomUUID(),input(p,UUID.randomUUID()),s.now()),"orderId");
   refused("rule_package_unconfigured",()->s.svc(a).requestAssessment(a,UUID.randomUUID(),o,1,s.now()));
   s.activate(MedicationConfig.RULE_PACKAGE,rules());
-  refused("safety_registry_unconfigured",()->s.svc(a).requestAssessment(a,UUID.randomUUID(),o,1,s.now()));
   s.registryAndM07();s.assessAllergy(a,p);
   var noEngine=new MedicationJdbc(s.fx.scoped(a),s.on,drugs(s),MedicationPorts.REFUSING_EVALUATOR);
   refused("rule_evaluator_unconfigured",()->noEngine.requestAssessment(a,UUID.randomUUID(),o,1,s.now()));
