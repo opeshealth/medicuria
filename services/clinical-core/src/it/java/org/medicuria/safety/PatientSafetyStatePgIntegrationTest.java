@@ -67,7 +67,7 @@ final class PatientSafetyStatePgIntegrationTest {
   refused("invalid_config",c->SafetyGovernedConfig.propose(c,maker,"NOT_A_KIND",registryPayload(),"SYNTHETIC-EVIDENCE-0001",AUTH,fx.now),fx,maker);
   int v=fx.inTx(maker,c->SafetyGovernedConfig.propose(c,maker,SafetyGovernedConfig.REGISTRY,registryPayload(),"SYNTHETIC-EVIDENCE-0001",AUTH,fx.now));
   assertEquals(1,v);
-  assertTrue(fx.inTx(maker,c->SafetyGovernedConfig.active(c,fx.tenant,SafetyGovernedConfig.REGISTRY)).isEmpty(),"a draft is not active");
+  assertEquals(SafetyGovernedConfig.SHIPPED_VERSION,fx.inTx(maker,c->SafetyGovernedConfig.active(c,fx.tenant,SafetyGovernedConfig.REGISTRY)).orElseThrow().version(),"a draft is not active: the shipped list still counts");
   refused("maker_checker_violation",c->{SafetyGovernedConfig.approve(c,maker,SafetyGovernedConfig.REGISTRY,1,fx.now);return null;},fx,maker);
   // the same attempt by direct SQL as the maker: the database itself refuses (checker = maker)
   sqlFails(maker,"UPDATE safety_governed_config SET status='ACTIVE',approved_by=?,approved_at=now() WHERE tenant_id=? AND config_kind='SAFETY_INPUT_REGISTRY' AND config_version=1",maker.actorId(),fx.tenant);
