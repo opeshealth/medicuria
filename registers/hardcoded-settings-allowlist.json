@@ -4234,7 +4234,7 @@
    "file": "apps/web/components/stock-office/stock-pages-shown.test.mjs",
    "kind": "currency",
    "text": "XAF",
-   "count": 1,
+   "count": 6,
    "category": "example_text",
    "reason": "Example value inside a test; no page or service reads it."
   },
@@ -4909,6 +4909,30 @@
    "count": 1,
    "category": "validation_bound",
    "reason": "Clock-skew tolerance between the browser and the server for the nurse's 'time found' on a death report (V602 keeps the same bound): a validation bound against a time in the future, not a hospital choice."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/nursing/NursingTaskReminders.java",
+   "kind": "duration",
+   "text": "DEFAULT_ALERT_HOURS=24",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Install default of the facility setting m10.tasks.overdueAlertHours (registers/facility-settings.d/nursing-task-reminders.json), used only until an administrator stores a value in nursing_task_reminder_settings."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/nursing/NursingTaskReminders.java",
+   "kind": "duration",
+   "text": "MIN_ALERT_HOURS=1",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Lower bound the server accepts for the facility setting m10.tasks.overdueAlertHours; V1502 checks the same bound."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/nursing/NursingTaskReminders.java",
+   "kind": "duration",
+   "text": "MAX_ALERT_HOURS=720",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Upper bound the server accepts for the facility setting m10.tasks.overdueAlertHours; V1502 checks the same bound."
   },
   {
    "file": "services/clinical-core/src/main/java/org/medicuria/nursing/NursingTaskReminders.java",
@@ -6437,6 +6461,102 @@
    "count": 1,
    "category": "technical_timeout",
    "reason": "How far back the patient portal can catch up on changed bookings after an outage; each change is applied once. A technical window, not a hospital choice."
+  },
+  {
+   "file": "apps/web/components/stock-office/order-sent.test.mjs",
+   "kind": "currency",
+   "text": "EUR",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Example value inside a test; no page or service reads it."
+  },
+  {
+   "file": "apps/web/components/stock-office/order-sent.test.mjs",
+   "kind": "currency",
+   "text": "XAF",
+   "count": 5,
+   "category": "example_text",
+   "reason": "Example value inside a test; no page or service reads it."
+  },
+  {
+   "file": "apps/web/components/stock-office/order-sent.test.mjs",
+   "kind": "price",
+   "text": "amountMinor:12500",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Example value inside a test; no page or service reads it."
+  },
+  {
+   "file": "apps/web/components/stock-office/order-sent.test.mjs",
+   "kind": "price",
+   "text": "amount_minor:\"12500",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Example value inside a test; no page or service reads it."
+  },
+  {
+   "file": "apps/web/components/stock-office/order-sent.test.mjs",
+   "kind": "price",
+   "text": "amount_minor:12000",
+   "count": 3,
+   "category": "example_text",
+   "reason": "Example value inside a test; no page or service reads it."
+  },
+  {
+   "file": "apps/web/components/stock-office/order-sent.test.mjs",
+   "kind": "price",
+   "text": "amount_minor:12500",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Example value inside a test; no page or service reads it."
+  },
+  {
+   "file": "apps/web/components/stock-office/order-sent.test.mjs",
+   "kind": "price",
+   "text": "amount_minor:13000",
+   "count": 2,
+   "category": "example_text",
+   "reason": "Example value inside a test; no page or service reads it."
+  },
+  {
+   "file": "apps/web/components/stock-office/stock-pages-shown.test.mjs",
+   "kind": "price",
+   "text": "amountMinor:12500",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Example value inside a test; no page or service reads it."
+  },
+  {
+   "file": "apps/web/components/stock-office/stock-pages-shown.test.mjs",
+   "kind": "price",
+   "text": "amount_minor:12500",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Example value inside a test; no page or service reads it."
+  },
+  {
+   "file": "apps/web/components/stock-office/stock-pages-shown.test.mjs",
+   "kind": "price",
+   "text": "amount_minor:13000",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Example value inside a test; no page or service reads it."
+  },
+  {
+   "file": "apps/web/lib/hr/pay-register.test.mjs",
+   "kind": "currency",
+   "text": "XAF",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Example value inside a test; no page or service reads it."
+  },
+  {
+   "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/OpenDebts.java",
+   "kind": "duration",
+   "text": "plusMonths(1)",
+   "count": 2,
+   "category": "protocol_constant",
+   "reason": "The next calendar month in a loop over months; not a period a hospital chooses."
   }
  ]
 }

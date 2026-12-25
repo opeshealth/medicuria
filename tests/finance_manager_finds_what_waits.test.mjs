@@ -111,3 +111,26 @@ test("Billing setup lets the ledger account be chosen, not typed from memory",()
 test("Billing setup says which posting roles have no account yet",()=>{
  assert.match(cx("Setup.tsx"),/rolesLeft\.length>0&&<Note tone="warn">/);assert.match(cx("words.ts"),/"No account chosen yet, so the steps that need it are refused:":"Aucun/);
 });
+test("a missing posting account closes the form before money is taken; a list that was not read closes nothing",async()=>{
+ const {accountMissing,ACCOUNT_MISSING}=await import("../apps/web/lib/billing-and-cashier/posting-account.ts");
+ const receivable={role:"PATIENT_RECEIVABLE",status:"ACTIVE"};
+ assert.equal(accountMissing([receivable],"PATIENT_DEPOSITS"),true);assert.equal(accountMissing([],"SUPPLIER_PAYABLE"),true);
+ assert.equal(accountMissing([{role:"PATIENT_DEPOSITS",status:"DRAFT"}],"PATIENT_DEPOSITS"),true,"proposed is not approved");
+ assert.equal(accountMissing([{role:"PATIENT_DEPOSITS",status:"ACTIVE"}],"PATIENT_DEPOSITS"),false);assert.equal(accountMissing(undefined,"PATIENT_DEPOSITS"),false);
+ for(const x of Object.values(ACCOUNT_MISSING)){assert.match(x,/Billing setup, under System accounts/);assert.ok(cx("words.ts").includes('"'+x+'":"'),x);}
+ // Deposit on the desk, direct payment, deposit on an account: the words are shown and saving is off.
+ assert.equal((cx("CashierDesk.tsx").match(/disabled:noDeposits/g)??[]).length,2);assert.equal((cx("CashierDesk.tsx").match(/info:noDeposits/g)??[]).length,2);
+ assert.match(cx("Accounts.tsx"),/disabled:noDeposits,info:noDeposits\?\?/);assert.match(cx("Books.tsx"),/disabled:noSupplier,info:noSupplier\?\?/);
+ assert.match(read("apps/workforce-mobile/src/drawn/wire/money/cashier.ts"),/await advancesAccount\(ctx\); return METHOD\.options/);
+});
+test("the director reads why a supplier bill or a price cannot be approved",()=>{
+ const f=read("apps/web/components/analytics/director/Forms.tsx");
+ assert.match(f,/code\.startsWith\("posting_account_not_configured"\)/);assert.match(f,/charge_code_not_active:\[/);
+ assert.match(read("services/operations-core/src/main/java/org/medicuria/operations/billing/M19ApprovalsSource.java"),/tp\.status='DRAFT' AND cc\.status='ACTIVE'/);
+});
+test("a transfer never received is in no sum of money received, and the daily report counts deposits",()=>{
+ const j=f=>read("services/operations-core/src/main/java/org/medicuria/operations/billing/"+f);
+ assert.equal((j("CashierService.java").match(/\+ARRIVED_(PAYMENT|DEPOSIT)/g)??[]).length,3);
+ assert.equal((j("M19MoneyFigures.java").match(/CashierService\.ARRIVED_/g)??[]).length,4);assert.equal((j("M19MoneyFigures.java").match(/IS DISTINCT FROM 'NOT_RECEIVED'/g)??[]).length,4);
+ assert.match(j("BillingPrintService.java"),/e\.getValue\(\)\[0\]\+e\.getValue\(\)\[2\]-e\.getValue\(\)\[1\]/);
+});

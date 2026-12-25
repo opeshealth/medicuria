@@ -1155,8 +1155,8 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
    boolean mine=j!=null&&(own(a,j.recipient())||roleMember(a,item));
    if(j==null||(!accountable&&!mine))throw new WorkflowViolation("not_found");
    if("ACKNOWLEDGED".equals(j.state()))return Boolean.TRUE; // idempotent
-   // An announcement is one message with many readers: one person's acknowledgement is their own read mark and closes it for nobody else.
-   if(announcedTo(a,item)){read(a,j);return Boolean.TRUE;}
+   // An announcement is one message with many readers: one person's acknowledgement is their own and closes it for nobody else.
+   if(announcedTo(a,item)){read(a,j);acknowledgeOwn(a,j);return Boolean.TRUE;}
    boolean local=localEscalated(a,item);
    if(!local&&!Set.of("DELIVERED","ESCALATED").contains(j.state()))throw new WorkflowViolation("not_delivered");
    // The addressed recipient acknowledges a delivered message; once escalated, any accountable m37:acknowledge holder may take it.
@@ -1200,6 +1200,15 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
     a.cell(),a.facility(),j.item(),a.actor())==1)audit(a,j.item(),"M37_READ",j.state(),j.state(),"read",UUID.randomUUID().toString());
  }
  /**
+  * The caller's own acknowledgement of an announcement, once: an audit record that leaves the job DELIVERED for the other readers. It is kept apart
+  * from the read mark, because "Mark all read" must never quiet a critical message. The caller of this method holds the job row lock.
+  */
+ private void acknowledgeOwn(OperationWorkflow.Actor a,Job j){
+  if(!Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM medicuria_operations.audit_events WHERE cell_id=? AND facility_id=? AND item_id=? AND actor_id=? "+
+    "AND action='M37_ACKNOWLEDGED')",Boolean.class,a.cell(),a.facility(),j.item(),a.actor())))
+   audit(a,j.item(),"M37_ACKNOWLEDGED",j.state(),j.state(),"announcement",UUID.randomUUID().toString());
+ }
+ /**
   * What happened to one message of the caller's inbox, oldest first: RAISED, DELIVERED, READ, FORWARDED, ESCALATED, ACKNOWLEDGED, each with its time,
   * the person (actor_ref; null when the system did it), to whom (to_ref: staff or role; a patient reference is never returned) and the note.
   * An acknowledgement made before V1278 takes its time from the audit record.
@@ -1219,7 +1228,10 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
     "UNION ALL SELECT 'FORWARDED',f.forwarded_at,f.forwarded_by::text,f.to_ref,f.reason,4 FROM medicuria_operations.notification_forwards f JOIN j ON f.cell_id=j.cell_id AND f.facility_id=j.facility_id AND f.item_id=j.item_id "+
     "UNION ALL SELECT 'ESCALATED',COALESCE(j.escalated_at,j.local_escalated_at),NULL,NULL,NULL,5 FROM j WHERE COALESCE(j.escalated_at,j.local_escalated_at) IS NOT NULL "+
     "UNION ALL SELECT 'ACKNOWLEDGED',COALESCE(j.acknowledged_at,(SELECT max(e.occurred_at) FROM medicuria_operations.audit_events e WHERE e.cell_id=j.cell_id AND e.facility_id=j.facility_id "+
-    "AND e.item_id=j.item_id AND e.to_status='ACKNOWLEDGED')),j.acknowledged_by::text,NULL,j.acknowledgement_note,6 FROM j WHERE j.state='ACKNOWLEDGED') "+
+    "AND e.item_id=j.item_id AND e.to_status='ACKNOWLEDGED')),j.acknowledged_by::text,NULL,j.acknowledgement_note,6 FROM j WHERE j.state='ACKNOWLEDGED' "+
+    // Each reader's own acknowledgement of an announcement (acknowledgeOwn).
+    "UNION ALL SELECT 'ACKNOWLEDGED',e.occurred_at,e.actor_id::text,NULL,NULL,6 FROM medicuria_operations.audit_events e JOIN j ON e.cell_id=j.cell_id AND e.facility_id=j.facility_id "+
+    "AND e.item_id=j.item_id AND e.action='M37_ACKNOWLEDGED' WHERE j.recipient_ref='role:"+ANNOUNCEMENT+"' AND j.state<>'ACKNOWLEDGED') "+
     "SELECT event,occurred_at,actor_ref,CASE WHEN to_ref LIKE 'staff:%' THEN substr(to_ref,7) ELSE to_ref END AS to_ref,note FROM h ORDER BY occurred_at NULLS LAST,step",
     a.cell(),a.facility(),item);
   });
@@ -1367,23 +1379,34 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
   * The inbox read, inside the caller's scoped transaction. read_at is the caller's own read mark; it is deliberately not called "read", because a
   * screen that offers Acknowledge only on an unread row must keep offering it after the message was read. actionRequired and noteRequired are the
   * server's rules, so no screen decides them.
+  * An announcement stays DELIVERED for its other readers, so acknowledged is the caller's own: true once the caller
+  * acknowledged it (acknowledged_by and _at are then the caller's), or once the emergency it told of is over, for everybody. It asks for no note,
+  * because there is no place to keep one per reader.
   */
  private List<Map<String,Object>> inboxRows(OperationWorkflow.Actor a,Instant before,UUID beforeId,int limit,UUID itemId){
   return jdbc.queryForList("SELECT n.item_id,i.fields->>'title' AS title,i.fields->>'description' AS body,i.created_by AS sender_ref,i.fields->>'severity' AS severity,i.fields->>'escalationRef' AS reference,"+
    "CASE WHEN i.fields->>'routingRef' LIKE 'page:/workforce/%' THEN substr(i.fields->>'routingRef',6) END AS deep_link,"+
+   // Every internal message has the template staff-message. Only the system sets a module, a page or raised-by, so the reader learns which are notices.
+   // The director's own announcement also carries a module, but its words are the director's.
+   "(COALESCE(i.fields->>'routingRef','') ~ '^(module|page|raised-by):' AND NOT(i.fields->>'routingRef'='module:GOV' AND n.recipient_ref='role:"+ANNOUNCEMENT+"')) AS from_system,"+
    "n.template_ref,n.channel,n.state,n.local_escalated_at,n.ack_deadline_at,n.created_at,"+
    "(SELECT r.read_at FROM medicuria_operations.notification_reads r WHERE r.cell_id=n.cell_id AND r.facility_id=n.facility_id AND r.item_id=n.item_id AND r.actor_id=?) AS read_at,"+
-   "(n.state='ESCALATED' OR (n.state<>'ACKNOWLEDGED' AND n.local_escalated_at IS NOT NULL) OR (n.state='DELIVERED' AND "+OperationsConnectorService.ESCALATION+")) AS \"actionRequired\","+
-   "(n.state<>'ACKNOWLEDGED' AND upper(btrim(COALESCE(i.fields->>'severity','')))='CRITICAL' AND COALESCE((SELECT s.critical_acknowledgement_note FROM medicuria_operations.notification_settings s "+
+   "(n.state='ACKNOWLEDGED' OR own.seen_at IS NOT NULL OR COALESCE(ended.stood_down,false)) AS acknowledged,(n.recipient_ref='role:"+ANNOUNCEMENT+"') AS announcement,"+
+   "(own.seen_at IS NULL AND NOT COALESCE(ended.stood_down,false) AND (n.state='ESCALATED' OR (n.state<>'ACKNOWLEDGED' AND n.local_escalated_at IS NOT NULL) OR (n.state='DELIVERED' AND "+OperationsConnectorService.ESCALATION+"))) AS \"actionRequired\","+
+   "(n.state<>'ACKNOWLEDGED' AND n.recipient_ref<>'role:"+ANNOUNCEMENT+"' AND upper(btrim(COALESCE(i.fields->>'severity','')))='CRITICAL' AND COALESCE((SELECT s.critical_acknowledgement_note FROM medicuria_operations.notification_settings s "+
    "WHERE s.cell_id=n.cell_id AND s.facility_id=n.facility_id),'FORM')<>'OFF') AS \"noteRequired\","+
-   "n.acknowledged_by,n.acknowledged_at,n.acknowledgement_note FROM medicuria_operations.notification_jobs n "+
+   "COALESCE(n.acknowledged_by,CASE WHEN own.seen_at IS NOT NULL THEN ?::uuid END) AS acknowledged_by,COALESCE(n.acknowledged_at,own.seen_at) AS acknowledged_at,n.acknowledgement_note FROM medicuria_operations.notification_jobs n "+
    "JOIN medicuria_operations.items i ON i.cell_id=n.cell_id AND i.facility_id=n.facility_id AND i.id=n.item_id "+
+   // Both are looked up for announcements only.
+   "LEFT JOIN LATERAL (SELECT min(e.occurred_at) AS seen_at FROM medicuria_operations.audit_events e WHERE e.cell_id=n.cell_id AND e.facility_id=n.facility_id AND e.item_id=n.item_id "+
+   "AND e.actor_id=? AND e.action='M37_ACKNOWLEDGED') own ON n.recipient_ref='role:"+ANNOUNCEMENT+"' "+
+   "LEFT JOIN LATERAL (SELECT "+EmergencyStatus.STOOD_DOWN+" AS stood_down) ended ON n.recipient_ref='role:"+ANNOUNCEMENT+"' "+
    "WHERE n.cell_id=? AND n.facility_id=? AND (n.recipient_ref IN (?,?) OR EXISTS(SELECT 1 FROM medicuria_operations.notification_role_deliveries d WHERE d.cell_id=n.cell_id "+
    "AND d.facility_id=n.facility_id AND d.item_id=n.item_id AND d.staff_ref=?) OR (? AND (n.state='ESCALATED' OR (n.state<>'ACKNOWLEDGED' AND (n.local_escalated_at IS NOT NULL OR "+
    "(n.state='DEAD_LETTERED' AND "+OperationsConnectorService.ESCALATION+") OR (n.state='QUEUED' AND EXISTS(SELECT 1 FROM medicuria_operations.notification_role_holds h "+
    "WHERE h.cell_id=n.cell_id AND h.facility_id=n.facility_id AND h.item_id=n.item_id AND h.outcome='HELD'))))))) "+
    "AND (?::uuid IS NULL OR n.item_id=?::uuid) AND (?::timestamptz IS NULL OR (date_trunc('milliseconds',n.created_at),n.item_id)<(?::timestamptz,?::uuid)) ORDER BY date_trunc('milliseconds',n.created_at) DESC,n.item_id DESC LIMIT ?",
-   a.actor(),a.cell(),a.facility(),a.actor().toString(),"staff:"+a.actor(),a.actor(),a.permissions().contains("m37:acknowledge"),itemId,itemId,before==null?null:ts(before),before==null?null:ts(before),beforeId,limit);
+   a.actor(),a.actor(),a.actor(),a.cell(),a.facility(),a.actor().toString(),"staff:"+a.actor(),a.actor(),a.permissions().contains("m37:acknowledge"),itemId,itemId,before==null?null:ts(before),before==null?null:ts(before),beforeId,limit);
  }
  /**
   * Messages the signed-in person sent (reception "Sent" tab), newest first, with the same cursor rules and item shape as

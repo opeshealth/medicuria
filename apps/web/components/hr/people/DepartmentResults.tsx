@@ -97,7 +97,7 @@ export async function loadResults(d:MyDepartment,allowed:(module:string)=>boolea
  };
  const [shifts,covered,done,h,o,w,m]=await Promise.all([Promise.all(days.map(duty)),cover(),tasks(),hospital(),own(),waiting(),money()]);
  const last=shifts[shifts.length-1];
- return {days:teamDays(days,shifts,covered),now:last?teamNow(last):null,tasks:done,hospital:h,own:o,waiting:w,money:m,failed};
+ return {days:teamDays(days,shifts,covered,facilityDayOf),now:last?teamNow(last):null,tasks:done,hospital:h,own:o,waiting:w,money:m,failed};
 }
 
 function Tile({icon:Icon,label,value,tone}:{icon:LucideIcon;label:string;value:ReactNode;tone?:"ok"|"warn"}){
@@ -134,7 +134,7 @@ export function ResultsView({r,again}:{r:Results;again:()=>void}){
      <Tile icon={UserMinus} label={t("On leave today","En congé aujourd’hui")} value={number(r.now.onLeave)}/></Kpis>}
     <DwTable label={t("The team, last 7 days","L’équipe, 7 derniers jours")} cols={[t("Day","Jour"),t("On the roster","Au planning"),t("On leave","En congé"),t("Shifts nobody has","Vacations sans personne"),t("Shifts below the minimum","Vacations sous le minimum")]} keys={r.days.map(x=>x.day)}
      rows={[...r.days].reverse().map(x=>[fmtDate(x.day,lang),number(x.planned),number(x.onLeave),number(x.open),number(x.short)])}/>
-    <p className="fnote">{t("Late arrivals of past days are not shown: only today’s clocking is open to a head of department.","Les retards des jours passés ne s’affichent pas : seul le pointage du jour est ouvert au chef de service.")}</p></>}</DwCard>}
+    <p className="fnote">{t("A night shift counts on the day it starts.","Une vacation de nuit compte le jour où elle commence.")} {t("Late arrivals of past days are not shown: only today’s clocking is open to a head of department.","Les retards des jours passés ne s’affichent pas : seul le pointage du jour est ouvert au chef de service.")}</p></>}</DwCard>}
   {k&&<DwCard title={t("Tasks","Tâches")}>
    {!k.open&&!k.week.done?<DwEmpty>{t("No task open, and none finished in the last 7 days.","Aucune tâche ouverte, et aucune terminée ces 7 derniers jours.")}</DwEmpty>:<>
     <Kpis><Tile icon={ClipboardCheck} label={t("Open now","Ouvertes")} value={number(k.open)}/><Tile icon={Clock} tone={k.overdue?"warn":undefined} label={t("Late now","En retard")} value={number(k.overdue)}/></Kpis>

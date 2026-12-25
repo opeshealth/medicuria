@@ -45,8 +45,8 @@ import {heldWords,sendVitalSet} from "../../lib/observations/vital-set.mjs";
 import {observationSessionBoundary} from "../../lib/clinical-notes-and-diagnoses/observation-handoff";
 import {MAX_ALLERGY_READS,SOURCES,allergyStateOfRead,boardUrl,hasRows,parserFor,readPhase,validId as validRecordId,type Allergy,type Read} from "../../lib/dashboards/nurse.mjs";
 import {
- ADDABLE,addWardCheck,buildCaptureDraft,checkOf,checksFor,fluidTotals,inChartUnits,initialValues,listedChecks,newsFor,nextBed,madeToday,observationEntries,ordersOf,overdue,
- readWardCheckEntries,readWardChecks,readWardChecksTogether,reasonError,reasonWords,recordWardCheckEntry,roundBeds,toCheckToday,validateCheck,worryOf,WARD_ROUND_TEXT,
+ ADDABLE,addWardCheck,bedInHand,buildCaptureDraft,checkOf,checksFor,fluidTotals,inChartUnits,initialValues,listedChecks,newsFor,nextBed,madeToday,observationEntries,ordersOf,overdue,
+ readWardCheckEntries,readWardChecks,readWardChecksTogether,reasonError,reasonWords,recordWardCheckEntry,roundBeds,toCheckToday,validateCheck,withoutHeld,worryOf,WARD_ROUND_TEXT,
  type AlertRead,type CaptureDraft,type CheckId,type NursingCall,type Plan,type ReadyPlan,type Role,type StayEntry,type Values,type Worry,
 } from "./ward-round.mjs";
 import {readAllergies} from "../../lib/dashboards/read-allergies";
@@ -82,12 +82,12 @@ const BEDSIDE_TEXT={
   fluids:"Fluids in 24 h: in {i} mL · out {o} mL · balance {b} mL",fluidsUnread:"Fluids in 24 h could not be read",
   transfer:"Transfer",discharge:"Discharge",blood:"Blood transfusion",loading:"Loading…",partial:"Part of the chart could not be read. This does not mean nothing was recorded.",
   task:"Give a task",saveNext:"Save and next patient",saveEnd:"Save and end the round",saveNote:"The round note is not saved yet. Save it or clear it first.",onOxygen:"on oxygen",
-  weight:"Weight",out:"Out",in:"In",notInBed:"This patient is not in a bed. Choose a patient from the list."},
+  weight:"Weight",out:"Out",in:"In",notInBed:"This patient is not in a bed. Choose a patient from the list.",leftBed:"This patient has left this bed. What you typed is still here."},
  fr:{score:"Score d’alerte {n} ({t})",tellNow:" · prévenir le médecin",noVitals:"Pas encore de signes vitaux",incomplete:"Pas encore de série complète de signes vitaux",scoreUnread:"Le score d’alerte n’a pas pu être lu",
   fluids:"Liquides 24 h : entrées {i} mL · sorties {o} mL · bilan {b} mL",fluidsUnread:"Les liquides des 24 h n’ont pas pu être lus",
   transfer:"Transfert",discharge:"Sortie",blood:"Transfusion",loading:"Chargement…",partial:"Une partie du dossier n’a pas pu être lue. Cela ne veut pas dire que rien n’a été enregistré.",
   task:"Confier une tâche",saveNext:"Enregistrer et patient suivant",saveEnd:"Enregistrer et finir la tournée",saveNote:"La note de visite n’est pas encore enregistrée. Enregistrez-la ou effacez-la d’abord.",onOxygen:"sous oxygène",
-  weight:"Poids",out:"Sorties",in:"Entrées",notInBed:"Ce patient n’est pas dans un lit. Choisissez un patient dans la liste."},
+  weight:"Poids",out:"Sorties",in:"Entrées",notInBed:"Ce patient n’est pas dans un lit. Choisissez un patient dans la liste.",leftBed:"Ce patient a quitté ce lit. Votre saisie est conservée."},
 } as const;
 
 /** The readings of a stay shown on the chart: the check each code belongs to and the field that names it. */
@@ -246,7 +246,10 @@ export function WardRound({lang,role="nurse",wardId,startFirst=false,wardLabel,b
   setOpen(first.patientId);
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[startFirst,list]);
- const bed=list.find(b=>b.patientId===open)??null;
+ // The open patient stays open when the beds are read again without him (moved or gone meanwhile), so typed values are not lost.
+ const inHand=useRef<{ward?:string;bed:typeof list[number]|null}>({bed:null});
+ const {bed,left}=bedInHand(list,open,inHand.current.ward===wardId?inHand.current.bed:null);
+ inHand.current={ward:wardId,bed};
  // Drawn list tools (FINAL-nurse.html ward round): "Search this list" with "{n} of {t}", and every column header sorts.
  const [query,setQuery]=useState("");
  const [sort,setSort]=useState<{key:SortKey;dir:1|-1}>({key:"bed",dir:1});
@@ -261,7 +264,7 @@ export function WardRound({lang,role="nurse",wardId,startFirst=false,wardLabel,b
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[list,plans,query,sort,lang]);
  const where=(b:{bed:string})=>(wardLabel?wardLabel+" · ":"")+t.bed+" "+b.bed;
- if(bed)return <Bedside key={bed.patientId+":"+bed.encounterId} lang={lang} role={role} t={t} bed={bed} wardId={wardId} where={where(bed)} nameOf={nameOf} heading={heading}
+ if(bed)return <Bedside key={bed.patientId+":"+bed.encounterId} lang={lang} role={role} t={t} bed={bed} left={left} wardId={wardId} where={where(bed)} nameOf={nameOf} heading={heading}
   plan={plans.get(bed.encounterId)??null} setPlan={p=>setPlan(bed.encounterId,p)}
   next={nextBed(list,bed.patientId)} onBack={()=>setOpen(null)} onNext={id=>{setOpen(id);if(typeof window!=="undefined")window.scrollTo(0,0);}} onRecorded={onRecorded}/>;
  return <section className={styles.root} aria-labelledby={head?"ward-round-title":undefined} aria-label={head?undefined:t.title} data-ward-round="list">
@@ -325,7 +328,7 @@ function RoundBars({rows,unread}:{rows:[string,number|null][];unread:string}){
  * One patient of the ward round: the checks due today, the form of the chosen check, and telling the doctor. The command id of an entry is kept while
  * it is the same entry, so a repeat after a lost answer is not a second reading.
  */
-function Bedside({lang,role,t,bed,wardId,where,nameOf,heading,plan,setPlan,next,onBack,onNext,onRecorded}:{lang:Lang;role:Role;t:T;bed:WardRoundBed&{patientId:string;encounterId:string};wardId?:string;where:string;
+function Bedside({lang,role,t,bed,left:leftBed,wardId,where,nameOf,heading,plan,setPlan,next,onBack,onNext,onRecorded}:{lang:Lang;role:Role;t:T;bed:WardRoundBed&{patientId:string;encounterId:string};/** The patient is no longer in this bed. */left:boolean;wardId?:string;where:string;
  nameOf:(id:string|null|undefined)=>string;heading:Heading;plan:Plan|null;setPlan:(p:Plan)=>void;next:(WardRoundBed&{patientId:string})|null;onBack:()=>void;onNext:(id:string)=>void;onRecorded?:()=>void}){
  const pid=bed.patientId,enc=bed.encounterId;
  const person=usePatientIdentities([pid.toLowerCase()])[pid.toLowerCase()];
@@ -339,6 +342,8 @@ function Bedside({lang,role,t,bed,wardId,where,nameOf,heading,plan,setPlan,next,
  const [busy,setBusy]=useState(false);
  const [formMsg,setFormMsg]=useState<string|null>(null);
  const [status,setStatus]=useState("");
+ /** A status that must be read, not only heard by a screen reader: what waits for a second person, a round that was not noted. */
+ const [toSee,setToSee]=useState("");
  const [worry,setWorry]=useState<Shown|null>(null);
  const [unread,setUnread]=useState(false);
  const [told,setTold]=useState<Told>("idle");
@@ -469,9 +474,10 @@ function Bedside({lang,role,t,bed,wardId,where,nameOf,heading,plan,setPlan,next,
   concern.current={kind:"VITAL_SIGN",patientId:pid,encounterId:enc,subject:label("check_"+k),note:[...lines,summary(k,values)].filter(Boolean).join("\n")};
   setWorry(w.worrying?{lines,alerts:w}:null);setTold("idle");setUnread(w.unread);
   obsDraft.current=null;
-  recorded(k,values,new Date().toISOString(),w.worrying||w.unread,d.observations.map(o=>o.observationId));
+  // Something still to be read about this patient keeps the round here; a held reading is not in the line of what was saved.
   const left=[held,noted?"":ROUND_NOT_NOTED[lang]].filter(Boolean).join(" ");
-  if(left)setStatus(left);
+  recorded(k,withoutHeld(k,values,d.held),new Date().toISOString(),w.worrying||w.unread||!!left,d.observations.map(o=>o.observationId));
+  if(left){setStatus(left);setToSee(left);}
  };
 
  const saveEntry=async(k:CheckId)=>{
@@ -584,6 +590,8 @@ function Bedside({lang,role,t,bed,wardId,where,nameOf,heading,plan,setPlan,next,
    {next&&<button type="button" className={cx(styles.sm,styles.p)} onClick={leave(onward)}><ArrowRight aria-hidden="true"/>{t.nextBed}</button>}
   </Head>
 
+  {leftBed&&<p className={cx(styles.small,styles.msg)} role="alert" data-left-bed="">{b.leftBed}</p>}
+
   {role==="nurse"&&<div className={styles.card} data-ward-round-summary>
    <div className={styles.pillRow}>
     {!chart?<span className={styles.g} role="status">{b.loading}</span>
@@ -625,7 +633,7 @@ function Bedside({lang,role,t,bed,wardId,where,nameOf,heading,plan,setPlan,next,
     <button type="submit" className={cx(styles.sm,styles.p)} disabled={addBusy} aria-busy={addBusy||undefined}><Check aria-hidden="true"/>{t.addSave}</button>
     {(addMsg||addError)&&<small id="w_why_msg" className={cx(styles.small,styles.msg)} role="alert">{addMsg??t[addError!]}</small>}
    </form>}
-   <span className={status===b.saveNote?cx(styles.small,styles.msg):styles.sr} role="status">{status}</span>
+   <span className={status&&(status===b.saveNote||status===toSee)?cx(styles.small,styles.msg):styles.sr} role="status">{status}</span>
   </div>
 
   {taskOpen&&<NurseNewTask initialWard={wardId} initialEncounter={enc} onClose={()=>setTaskOpen(false)} onSaved={m=>{setTaskOpen(false);setStatus(m);}}/>}

@@ -109,3 +109,12 @@ test("a check of a document that gave no answer says why in words, never as a co
  for(const code of ["sign_in_required","invalid_document_number","invalid_signature"])assert.ok(src.includes(code+": ["),code);
  assert.match(read("apps/web/app/api/operations/billing-and-cashier/verify/route.ts"),/upstream\.status===401\)return NextResponse\.json\(\{error:"sign_in_required"\}/);
 });
+test("the page says who closes a privacy case before a reason is written, and offers no button that would be refused",()=>{
+ const page=read("apps/web/components/privacy/PrivacyWorkbench.tsx"),words=read("apps/web/lib/privacy/strings.ts");
+ assert.match(page,/ownCase=!!me&&selected\?\.opened_by===me/);
+ assert.match(page,/\{ownCase\?<p[^\n]*caseOwn\}<\/p>:<div className="form-stack">/);
+ assert.match(page,/title=\{t\.open\} description=\{gov\[lang\]\.caseCloser\}/);
+ for(const key of ["caseOwn","caseCloser"])assert.equal(words.match(new RegExp(key+":\"","g")).length,2,key+" in both languages");
+ // Words only: the service keeps its own refusal.
+ assert.match(read("services/privacy-core/src/main/java/org/medicuria/privacy/PrivacyStore.java"),/actor\.id\(\)\.equals\(c\.get\("opened_by"\)\)\)throw new Problem\("independent_checker_required"\)/);
+});

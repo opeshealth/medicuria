@@ -181,6 +181,14 @@ export function fluidTotals(values={}){
  return {inMl,outMl,balance:inMl-outMl};
 }
 
+/** The values that are in the record: a reading held for a second person (its code in held) is taken out, so no line calls it saved. */
+export function withoutHeld(kindId,values={},held=[]){
+ if(!held.length)return values;
+ const out={...values};
+ for(const f of checkOf(kindId)?.fields??[])if(f.code&&held.some(c=>c===f.code||f.code==="SPO2"&&c.startsWith("SPO2_")))out[f.id]="";
+ return out;
+}
+
 /** The NEWS2 of a complete vital-signs entry, through the platform's one NEWS2 helper. null until every scored sign is typed. */
 export function newsFor(values={},who){
  if(!validateCheck("vitals",values).ok)return null;
@@ -217,6 +225,16 @@ export function worryOf({alerts=[],news=null}={}){
 export function roundBeds(beds){
  return (beds??[]).filter(b=>validId(b?.patientId)&&validId(b?.encounterId))
   .sort((a,b)=>String(a.bed??"").localeCompare(String(b.bed??""),"en",{numeric:true}));
+}
+/**
+ * The bed of the open patient. was: the bed shown until now. When the patient (or that stay) is no longer among the beds of the ward, the page
+ * keeps what it showed, so nothing typed is lost, and left says so; the bed's next patient is never taken in its place.
+ */
+export function bedInHand(list,open,was){
+ if(!open)return {bed:null,left:false};
+ const now=list.find(b=>b.patientId===open)??null,same=was?.patientId===open?was:null;
+ if(!same)return {bed:now,left:false};
+ return now?.encounterId===same.encounterId?{bed:now,left:false}:{bed:same,left:true};
 }
 export function nextBed(beds,patientId){
  const list=roundBeds(beds),i=list.findIndex(b=>b.patientId===patientId);

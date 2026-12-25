@@ -6,6 +6,7 @@
  * A form whose step the page already records with its own connected form is not drawn twice (CONNECTED).
  * No stores/procurement command records these forms yet: the drawn fields stay, disabled, with one "Not connected" line. Never a fake save.
  */
+import Link from "next/link";
 import {useEffect,useState} from "react";
 import {Ban,Check,CircleCheck,ClipboardCheck,FilePlus,ListChecks,Lock,Move,OctagonAlert,Pencil,Plus,Settings,SquarePen,Truck,Undo2,X,Zap,type LucideIcon} from "lucide-react";
 import {Dw7} from "../drawn/Dw7";
@@ -20,6 +21,7 @@ import {FORM_FIELDS,FORM_RIGHT,RECORD_FORMS,wireFor,wireId,wireRequest,type Wire
 import {OPTION_SOURCES,toOptions,type Opt} from "./stock-form-options";
 import {listRows} from "./stock-lists";
 import {payingDepartments} from "./OrderSentButton";
+import {askedAmount,quoteWords,whyNotOrdered,type AskedFor} from "./order-sent";
 import {getRequestUnits} from "../../lib/stock-requests/api";
 import {STOCK_CLASSES,supplierOmit,supplierStatusStep} from "./stock-lifecycle";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
@@ -213,21 +215,33 @@ type Quote={supplier_ref?:string;quote_ref?:string;amount_minor?:number;currency
 function QuoteRows({itemId,lang,row}:{itemId:string;lang:Lang;row:WireRow}){
  const fr=lang==="fr";const [rows,setRows]=useState<Quote[]|null>(null);const [names,setNames]=useState<Record<string,string>>({});
  const [pick,setPick]=useState<string|null>(null);const [tick,setTick]=useState(0);
+ // The request itself: undefined while it is read, null when it cannot be read (the service then decides alone, nothing is blocked here).
+ const [asked,setAsked]=useState<AskedFor|undefined>(undefined);
  useEffect(()=>{let live=true;
+  void call<AskedFor>("M21/items/"+itemId).then(r=>{if(live)setAsked(r??null);}).catch(()=>{if(live)setAsked(null);});
   void call<Quote[]>("M21/procurement/"+itemId+"/quotations").then(r=>{if(live)setRows(Array.isArray(r)?r:[]);}).catch(()=>{if(live)setRows([]);});
   void listRows(OPTION_SOURCES.suppliers.path).then(r=>{if(live)setNames(Object.fromEntries(toOptions("suppliers",r)));}).catch(()=>{});
   return ()=>{live=false;};},[itemId,tick]);
  const form=(STOCK_FORMS.quotations??[]).find(f=>f.id==="choose");
- if(!rows||!form)return null;
+ if(!rows||!form||asked===undefined)return null;
+ // The amount the order must keep stands beside every price, so nobody learns only at "Mark sent" that a quotation cannot be ordered.
+ const money=(n:number|null,c?:unknown)=>n===null?"—":n.toLocaleString(fr?"fr-FR":"en-GB")+" "+String(c??"").trim(),limit=askedAmount(asked);
+ const verdicts=rows.map(q=>whyNotOrdered(q,asked)),noneFits=rows.length>0&&verdicts.every(v=>v!==null&&v!==""),otherPrice=verdicts.includes("amount");
+ const amountName=asked?.status==="DRAFT"||asked?.status==="SUBMITTED"?(fr?"Montant demandé":"Requested amount"):(fr?"Montant approuvé":"Approved amount");
  return <section aria-label={fr?"Comparaison des devis":"Quotation comparison"}>
   {rows.length===0?<p>{fr?"Aucun devis pour l’instant":"No quotation yet"}</p>:
   <table className="list-rows"><caption>{fr?"Comparaison des devis":"Quotation comparison"}</caption>
-   <thead><tr><th scope="col">{fr?"Fournisseur":"Supplier"}</th><th scope="col">{fr?"Total":"Total"}</th><th scope="col">{fr?"Valable jusqu’au":"Valid until"}</th><th scope="col"><span className="visually-hidden">{fr?"Action":"Action"}</span></th></tr></thead>
+   <thead><tr><th scope="col">{fr?"Fournisseur":"Supplier"}</th><th scope="col">{fr?"Total":"Total"}</th>{limit!==null&&<th scope="col">{amountName}</th>}<th scope="col">{fr?"Valable jusqu’au":"Valid until"}</th><th scope="col"><span className="visually-hidden">{fr?"Action":"Action"}</span></th></tr></thead>
    <tbody>{rows.map(q=>{const sup=String(q.supplier_ref??"");return <tr key={sup+String(q.quote_ref??"")}>
     <td>{names[sup]??(fr?"Fournisseur non nommé":"Supplier not named")}</td><td>{typeof q.amount_minor==="number"?q.amount_minor.toLocaleString(fr?"fr-FR":"en-GB")+" "+(q.currency??""):"—"}</td>
+    {limit!==null&&<td>{money(limit,asked?.fields?.currency)}</td>}
     <td>{dayWords(q.valid_until,fr)}</td>
-    <td><button type="button" className="button-secondary b" disabled={q.expired===true} onClick={()=>setPick(sup)}><Check aria-hidden="true" strokeWidth={2}/>{/* The supplier stands in the same row: the button says the act alone, never the "{ref}" of the drawing. */}<span>{(fr?form.fr:form.en).replace("{ref}","").trim()}</span></button></td></tr>;})}</tbody>
+    <td>{quoteWords(q,asked,fr)&&<p style={{margin:"0 0 4px"}}>{quoteWords(q,asked,fr)}</p>}<button type="button" className="button-secondary b" disabled={q.expired===true||!!whyNotOrdered(q,asked)} onClick={()=>setPick(sup)}><Check aria-hidden="true" strokeWidth={2}/>{/* The supplier stands in the same row: the button says the act alone, never the "{ref}" of the drawing. */}<span>{(fr?form.fr:form.en).replace("{ref}","").trim()}</span></button></td></tr>;})}</tbody>
   </table>}
+  {/* The service cannot take an approved request back to change its amount: another price goes through a new request, approved in its turn. */}
+  {noneFits&&otherPrice&&<p role="status">{fr?"Aucun devis n’a le montant de la demande. Pour commander à un autre prix, faites une nouvelle demande d’achat au prix du devis : elle sera approuvée à ce montant. "
+   :"No quotation has the amount of the request. To order at another price, make a new purchase requisition at the quoted price: it is then approved at that amount. "}
+   <Link href="/workforce/procurement/purchase-requisitions">{fr?"Demandes d’achat":"Purchase requisitions"}</Link></p>}
   {pick&&<Dialog form={form} page="quotations" lang={lang} refText={names[pick]??""} row={{...row,supplierId:pick}} onClose={()=>{setPick(null);setTick(x=>x+1);}}/>}
  </section>;
 }

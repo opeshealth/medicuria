@@ -31,6 +31,8 @@ export function entryAnswers(kindId:string,values?:Values):Record<string,string|
 export function inChartUnits(kindId:string,values?:Values,glucoseUnit?:"MMOL_L"|"G_L"|"MG_DL"):Values;
 export function observationEntries(kindId:string,values?:Values):{context:string|null;entries:ObservationEntry[]}|null;
 export function fluidTotals(values?:Values):{inMl:number;outMl:number;balance:number};
+export function withoutHeld(kindId:string,values:Values,held:readonly string[]):Values;
+export function bedInHand<B extends {patientId:string;encounterId:string}>(list:readonly B[],open:string|null,was:B|null):{bed:B|null;left:boolean};
 export function newsFor(values?:Values,who?:{age?:number|null;pregnant?:boolean}|null):News|null;
 export function buildCaptureDraft(input:{entries:ObservationEntry[];context:string|null;revision:number;source:string;boundary:string|null;measuredAt:string;newId:()=>string}):CaptureDraft;
 export function worryOf(input?:{alerts?:AlertRead[];news?:News|null}):Worry;

@@ -150,7 +150,9 @@ export function ActionFail({failure,onReload}:{failure:Failure|null;onReload?:()
 }
 const ERR:Record<string,[string,string]>={
  payment_file_off:["Payment files of this kind are switched off in the payroll settings.","Les fichiers de paiement de ce type sont désactivés dans les réglages de la paie."],
- run_takes_stopped_debt:["An advance or deduction in this run was stopped after it was calculated. Refuse the run and calculate it again.","Une avance ou une retenue de cette paie a été arrêtée après le calcul. Refusez la paie et recalculez-la."],
+ advance_person_left:["This person has left, or their final settlement is already entered. The advance can no longer be handed over: stop it in Payroll.","Cette personne est partie, ou son solde de tout compte est déjà saisi. L’avance ne peut plus être versée : arrêtez-la dans la Paie."],
+ settlement_debts_changed:["The advances and deductions changed since this settlement was entered. Send it back and enter it again.","Les avances et retenues ont changé depuis la saisie de ce solde. Renvoyez-le et saisissez-le de nouveau."],
+ run_takes_stopped_debt:["An advance or deduction in this run was stopped after it was calculated, or a final settlement takes it. Refuse the run and calculate it again.","Une avance ou une retenue de cette paie a été arrêtée après le calcul, ou un solde de tout compte la prend. Refusez la paie et recalculez-la."],
  stale_version:["This record changed. Reload it and try again.","Cette fiche a changé. Rechargez-la et réessayez."],
  approver_must_be_independent:["Another person must approve: nobody approves their own work.","Une autre personne doit approuver : personne n’approuve son propre travail."],
  reason_required:["A reason is needed.","Un motif est nécessaire."],

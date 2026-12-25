@@ -6,7 +6,7 @@ import {ArrowLeft,Check,ExternalLink,RefreshCw} from "lucide-react";
 import {useCallback,useEffect,useId,useRef,useState} from "react";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
-import {noticeKind} from "../../lib/app-shell/notice-words";
+import {noticeKind,noticeRef} from "../../lib/app-shell/notice-words";
 import {readableAddress} from "../../lib/app-shell/public-page-routes.mjs";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {own} from "./HomeUrgentAlerts";
@@ -70,22 +70,24 @@ export function InboxNotificationDetail({id}:{id:string}){
  // The message names its own page; the laboratory's older messages name only their record. Only a page of this application is offered.
  const named=readableAddress(item?.deep_link??null),link=named&&/^\/workforce\/[A-Za-z0-9/_?=&.-]*$/.test(named)?named:null;
  const source=link?null:item?laboratoryTarget(item.reference):null;
- const canAck=item&&item.state!=="ACKNOWLEDGED"&&(item.state==="DELIVERED"||item.state==="ESCALATED"||Boolean(item.local_escalated_at));
+ // acknowledged: also true when this reader answered an announcement, or the emergency it told of is over; its state stays DELIVERED for the others.
+ const canAck=item&&item.acknowledged!==true&&item.state!=="ACKNOWLEDGED"&&(item.state==="DELIVERED"||item.state==="ESCALATED"||Boolean(item.local_escalated_at));
  return <section className={styles.root} lang={lang}>
   <Link href={screenPath("M37-S01")}><ArrowLeft className="icon-sm" aria-hidden="true"/> {t.inbox}</Link>
-  <div className={styles.head}><h1 data-screen-id="M37-S02">{own(item?.title??"",lang==="fr",item?.template_ref)||noticeKind(item?.template_ref,lang)||t.heading}</h1></div>
+  <div className={styles.head}><h1 data-screen-id="M37-S02">{own(item?.title??"",lang==="fr",item&&noticeRef(item))||noticeKind(item?.template_ref,lang)||t.heading}</h1></div>
   {outcome&&<p className={styles.notice} role={outcome==="done"?"status":"alert"}>{t[outcome]}{outcome==="refused"&&refusal&&refusal!=="—"?" ("+refusal+")":""}</p>}
   {state==="loading"&&<p role="status">{t.loading}</p>}
   {state==="missing"&&<p role="status">{t.missing}</p>}
   {state==="failed"&&<div role="alert"><p>{t.failed}</p><button className={buttons.secondary} onClick={refresh}><RefreshCw className="icon-md" aria-hidden="true"/>{t.retry}</button></div>}
-  {item&&<div className={styles.details}>{item.body&&<p style={{whiteSpace:"pre-line",overflowWrap:"anywhere"}}>{own(item.body,lang==="fr",item.template_ref)}</p>}<dl>
+  {item&&<div className={styles.details}>{item.body&&<p style={{whiteSpace:"pre-line",overflowWrap:"anywhere"}}>{own(item.body,lang==="fr",noticeRef(item))}</p>}<dl>
    <div><dt>{t.status}</dt><dd>{stateWord(lang,item.state)}</dd></div>
    <div><dt>{t.channel}</dt><dd>{stateWord(lang,item.channel)}</dd></div>
    {item.severity&&<div><dt>{t.priority}</dt><dd>{stateWord(lang,item.severity)}</dd></div>}
    <div><dt>{t.received}</dt><dd>{showTime(item.created_at)}</dd></div>
    {item.ack_deadline_at&&<div><dt>{t.due}</dt><dd>{showTime(item.ack_deadline_at)}</dd></div>}
   </dl>
-   {canAck&&<div className={styles.field}><label htmlFor={noteId}>{item.noteRequired?t.noteRequired:t.noteOptional}</label>
+   {/* An announcement keeps no note, so none is asked. */}
+   {canAck&&item.announcement!==true&&<div className={styles.field}><label htmlFor={noteId}>{item.noteRequired?t.noteRequired:t.noteOptional}</label>
     <textarea id={noteId} ref={noteField} rows={3} maxLength={500} value={note} onChange={e=>setNote(e.target.value)} aria-required={item.noteRequired||undefined} aria-invalid={needNote||undefined} aria-describedby={needNote?noteId+"-e":undefined}/>
     {needNote&&<p role="alert" id={noteId+"-e"}>{t.noteNeeded}</p>}</div>}
    <div className={styles.actions}>{link&&<Link href={link}><ExternalLink className="icon-sm" aria-hidden="true"/> {t.open}</Link>}{source&&<Link href={source}><ExternalLink className="icon-sm" aria-hidden="true"/> {t.source}</Link>}

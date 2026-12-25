@@ -24,6 +24,8 @@ import {codeWords,day,fail,failed,hhmm,http,itemsOf,short,str} from "./register/
 import type {ActResult,Both,Conn,Conns,Env,FieldDef,ListResult,LogLine,Row,Values} from "./register/types";
 
 const b=(en:string,fr:string):Both=>[en,fr];
+/** The earlier nutrition screens open on their own (DrawnWithDetailed), so a link to one names that view. */
+const detailed=(id:string)=>{const at=link(id);return at&&at+"?view=detailed";};
 const link=(id:string)=>{try{return screenPath(id);}catch{return undefined;}};
 function nFail(r:Extract<NResult<unknown>,{ok:false}>|Extract<AResult<unknown>,{ok:false}>):ListResult{
  const code=r.code;
@@ -104,7 +106,7 @@ async function nutList<T>(path:string,query:Record<string,string|number>,map:(x:
 const patients:Conn={
  settled:["ACTIVE"],
  why:NUT_WHY,actWhy:b("Fasting sent by the clinical record is changed in the clinical record; only a ward entry is updated here.","Le jeûne transmis par le dossier clinique se modifie dans le dossier clinique ; seule une saisie du service se modifie ici."),
- link:link("M26-S01"),
+ link:detailed("M26-S01"),
  /** Add: a ward fasting entry the clinical feed has not sent yet, for an admitted patient of the worklist. The diet itself is a diet order. */
  createFields:async env=>{
   const who=await worklistChoices(env.signal);
@@ -197,7 +199,7 @@ async function allergiesOf(patient:string,signal?:AbortSignal):Promise<Recorded|
 const wordsShown=new Map<string,number>();
 const orders:Conn={
  settled:["ACTIVE"],
- why:NUT_WHY,link:link("M26-S02"),
+ why:NUT_WHY,link:detailed("M26-S02"),
  /** The prescriber is the person signed in: the service records them, so the form does not ask. A new order gets a new instruction
   * reference, as the order form of the nutrition workbench does. */
  createFields:async env=>{
@@ -284,7 +286,7 @@ const production:Conn={
  // The steps go to the jobs of the drawing: the kitchen makes the meal ready, the dietitian lets it leave. The service refuses the others in any case.
  jobs:{a3:["diet"]},
  quick:["a1","a3"],
- why:NUT_WHY,link:link("M26-S03"),
+ why:NUT_WHY,link:detailed("M26-S03"),
  actWhy:b("A meal plan is made for a ward, a date and a cut-off time in the nutrition workbench.","Un plan de repas se fait par service, date et heure limite dans le poste nutrition."),
  list:env=>nutList<Batch>("batches",{page:0,size:100},x=>({id:x.id,ref:x.wardCode+" "+x.mealDate,state:BATCH_STATE[x.status]??"NEW",version:x.version,at:x.updatedAt,
   values:{f0:said("meal",x.mealType),f1:x.wardCode,f2:String(portionCount(x.portions)),f3:specialDiets(x.portions),f4:hhmm(x.cutoffAt)}}),env),
@@ -322,7 +324,7 @@ const mealPick=new Map<string,string>(),mealOf=new Map<string,string>();
 const delivery:Conn={
  // Whoever brings the tray also stops a wrong one: the kitchen holds that right too. The dietitian reads this page.
  jobs:{a2:["nurse","kitchen"]},
- why:NUT_WHY,link:link("M26-S04"),
+ why:NUT_WHY,link:detailed("M26-S04"),
  actWhy:b("Delivery is confirmed at the bedside by scanning the patient's wristband; the delivery screen of the nutrition workbench does that.","La livraison se confirme au lit en lisant le bracelet du patient ; l'écran de livraison du poste nutrition le fait."),
  list:env=>nutList<Tray>("trays",{page:0,size:100},t=>{trayRaw.set(t.id,t);return {id:t.id,ref:t.trayCode,patientRef:t.patientLabel?undefined:t.patientRef,state:TRAY_STATE[t.status]??"NEW",version:t.version,urgent:t.status==="EXCEPTION",at:t.updatedAt,
   values:{f0:t.patientLabel||"",f1:said("meal",t.mealType),f2:dietWords(t.dietCategory,t.texture),f3:hhmm(t.deliveredAt??"")}};},env),
@@ -405,7 +407,7 @@ const subst:Conn={
  // Proposed by the kitchen, decided by the dietitian.
  jobs:{},
  why:b("The nutrition service did not give the meal substitutions.","Le service de nutrition n'a pas fourni les remplacements de repas."),
- actWhy:b("A substitution is proposed from the meal batch in the nutrition workbench, where the planned meal is chosen.","Un remplacement se propose depuis le lot de repas du poste nutrition, où le repas prévu est choisi."),link:link("M26-S03"),
+ actWhy:b("A substitution is proposed from the meal batch in the nutrition workbench, where the planned meal is chosen.","Un remplacement se propose depuis le lot de repas du poste nutrition, où le repas prévu est choisi."),link:detailed("M26-S03"),
  list:env=>nutList<Subst>("substitutions",{page:0,size:100},x=>{substAllergens.set(x.id,x.substituteAllergens??[]);return {id:x.id,ref:[x.wardCode,x.bedCode].filter(Boolean).join(" ")||x.id.slice(0,8).toUpperCase(),patientRef:x.patientRef,state:SUBST_STATE[x.status]??"PENDING",version:x.version,at:x.createdAt,
   values:{f0:"",f1:joined([said("meal",x.mealType),x.mealDate?dayShown(x.mealDate):"",said("diet",x.originalItemCode)]," · "),f2:codeWords(x.substituteItemCode),f3:codeWords(x.reasonCode)}};},env),
  /** The planned meal already names its patient, so the patient is not asked a second time. */
@@ -444,7 +446,7 @@ async function readIncidentMeals(signal?:AbortSignal):Promise<void>{
  for(const t of r.data?.items??[])incidentMeal.set(t.id,joined([t.patientLabel,[t.wardCode,t.bedCode].filter(Boolean).join(" "),said("meal",t.mealType)]," · "));
 }
 const kincident:Conn={
- why:NUT_WHY,link:link("M26-S04"),
+ why:NUT_WHY,link:detailed("M26-S04"),
  actWhy:b("Escalating needs the role it goes to, chosen in the delivery screen of the nutrition workbench; reporting an incident starts from a tray there.","Signaler plus haut demande le rôle destinataire, choisi dans l'écran de livraison du poste nutrition ; un incident se déclare depuis un plateau.") ,
  list:env=>nutList<Incident>("incidents",{page:0,size:100},i=>({id:i.id,ref:i.id.slice(0,8).toUpperCase(),state:INC_STATE[i.status]??"OPEN",version:i.version,urgent:i.status==="ESCALATED",at:i.createdAt,
   values:{f0:i.description,f1:said("severity",i.severity),f2:incidentMeal.get(i.trayId??"")??said("incidentType",i.incidentType)}}),env,readIncidentMeals),

@@ -15,7 +15,7 @@ import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {showDate,showTime,useFacilityProfile} from "../../../lib/facility-profile";
-import {ownWords} from "../../../lib/app-shell/notice-words";
+import {noticeRef,ownWords} from "../../../lib/app-shell/notice-words";
 import {HOME_TEXT} from "../../app-shell/RoleDashboard";
 import {FormDialog,type FormSpec} from "./FormDialog";
 import {icon} from "./icons";
@@ -420,7 +420,7 @@ function Notifications(p:WorkspaceProps&{lang:Lang;w:Words}){
    if(!list){setPhase("unavailable");return;}
    setNotes(list.filter(x=>(x.item_id??x.itemId??x.notificationId??x.id)!=null).map(x=>{
     const sev=str(x.severity||x.priority).toUpperCase(),status=str(x.state||x.status).toUpperCase();
-    return {id:str(x.item_id??x.itemId??x.notificationId??x.id),title:ownWords(str(x.title||x.subject||x.template_ref||x.templateKey||x.message),lang==="fr"?"fr":"en",str(x.template_ref))||"-",urgent:["URGENT","CRITICAL","HIGH"].includes(sev),
+    return {id:str(x.item_id??x.itemId??x.notificationId??x.id),title:ownWords(str(x.title||x.subject||x.template_ref||x.templateKey||x.message),lang==="fr"?"fr":"en",noticeRef(x))||"-",urgent:["URGENT","CRITICAL","HIGH"].includes(sev),
      read:x.acknowledged===true||x.read===true||status==="ACKNOWLEDGED"||status==="READ",at:str(x.created_at||x.createdAt),link:str(x.deep_link||x.deepLink)||undefined};}));
    setPhase("ready");
   })();

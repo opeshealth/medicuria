@@ -9,7 +9,7 @@ export async function recordVitalRound(encounterId:string,score:{total:number;re
  if(!place.ok)return place.status===404; // no bed: there is no round to record
  const {wardId,bedId}=place.data??{};
  if(!wardId||!bedId)return false;
- const r=await bff("beds","POST","rounds/"+wardId,{idempotencyKey:intent,body:{commandId:intent,bedId,roundType:"NURSING_HOURLY",
+ const r=await bff("beds","POST","rounds/"+wardId,{idempotencyKey:intent,body:{commandId:intent,bedId,encounterId:encounterId.toLowerCase(),roundType:"NURSING_HOURLY",
   checkPain:false,checkPosition:false,checkToileting:false,checkPossessions:false,checkIvSite:false,checkSkinFalls:false,painScore:null,
   news2Score:score?score.total:null,escalationNeeded:score?.response==="urgent"||score?.response==="emergency",note:lang==="fr"?"Constantes mesurées":"Vital signs measured"}});
  return r.ok;

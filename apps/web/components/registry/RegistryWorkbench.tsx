@@ -10,7 +10,7 @@ import {DateInput} from "../ui/DateInput";
 import "../drawn/Dw21";
 import {uuidV4} from "../../lib/uuid";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
-import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
+import {detailedPath} from "../../lib/app-shell/detailed-view.mjs";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {RefusalState} from "../app-shell/RefusalState";
@@ -155,7 +155,7 @@ export function RegistryWorkbench({screen}:{screen:Screen}){
   <div className="cx-head"><div className="cx-title"><span className="cx-mark">{(()=>{const Mark=screen==="M01-S02"?UserPlus:screen==="M01-S04"?PencilLine:screen==="M01-S05"?Users:GitMerge;return <Mark aria-hidden="true"/>;})()}</span><div><h1>{current[lang]}</h1>{screen==="M01-S02"&&<p className={styles.muted}>{t.unknownNote}</p>}</div></div>
    <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
   {screen!=="M01-S02"&&<p className={styles.warning} role="note">{t.warning}</p>}
-  <OutsideShell><nav className={styles.nav} data-workspace-peer-navigation aria-label={lang==="fr"?"Identité des patients":"Patient identity"}>{screens.map(s=><Link key={s.id} data-screen-id={s.id} href={screenPath(s.id)} aria-current={s.id===screen?"page":undefined}>{s[lang]}</Link>)}</nav></OutsideShell>
+  <OutsideShell><nav className={styles.nav} data-workspace-peer-navigation aria-label={lang==="fr"?"Identité des patients":"Patient identity"}>{screens.map(s=><Link key={s.id} data-screen-id={s.id} href={detailedPath(s.id)} aria-current={s.id===screen?"page":undefined}>{s[lang]}</Link>)}</nav></OutsideShell>
   <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
   {state==="loading"&&<StateMessage kind="loading" message={t.loading}/>}
   {state==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}

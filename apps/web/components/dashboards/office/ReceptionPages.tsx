@@ -24,7 +24,7 @@ import {api as scheduling,serviceName} from "../../../lib/scheduling/client";
 import {byDueDay,readPages} from "../../../lib/scheduling/pages";
 import {doctorRoomsFirst,roomLabel,roomWarning,usualRoom,withRoomStaff,type RoomStaff} from "../../../lib/consultation-rooms.mjs";
 import {useMayRead} from "../../../lib/app-shell/viewer-access";
-import {noticeSender,ownWords} from "../../../lib/app-shell/notice-words";
+import {noticeRef,noticeSender,ownWords} from "../../../lib/app-shell/notice-words";
 import {readNamesTogether} from "../../../lib/registry/names-together";
 import {deskReadPhase} from "../../../lib/dashboards/reception-read.mjs";
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
@@ -1836,7 +1836,9 @@ type Msg={item_id:string;template_ref?:string|null;title:string|null;severity?:s
  /** Sent rows: why a message to a role is waiting (role_not_addressable: the administrator has not named who receives it). */
  held_reason?:string|null;
  /** This person's own read mark (V1278), and the server's rule that somebody must acknowledge it (urgent or escalated). */
- read_at?:string|null;actionRequired?:boolean};
+ read_at?:string|null;actionRequired?:boolean;
+ /** noticeRef of the row as it was sent ("system" for a notice of the system), set on this page only. */
+ ref?:string|null};
 const isMsgs=(v:unknown):v is Msg[]=>Array.isArray(v);
 /** Read here, in the bell or on the Notifications page, or acknowledged. */
 const msgRead=(m:Msg)=>m.state==="ACKNOWLEDGED"||!!m.read_at;
@@ -1924,8 +1926,9 @@ function MessagesPage({ctx,t}:{ctx:DeskCtx;t:T}){
   await read();
  }
  // A text of the system comes in both languages: the desk sees one. A colleague's message stays as written.
- const inbox=state.phase==="ready"?state.data.map(m=>({...m,title:m.title&&ownWords(m.title,ctx.lang,m.template_ref),body:m.body&&ownWords(m.body,ctx.lang,m.template_ref)})):[];
- const answerable=(m:Msg)=>!!m.sender_ref&&!!m.template_ref?.startsWith("staff-");
+ const inbox=state.phase==="ready"?state.data.map(m=>({...m,ref:noticeRef(m),title:m.title&&ownWords(m.title,ctx.lang,noticeRef(m)),body:m.body&&ownWords(m.body,ctx.lang,noticeRef(m))})):[];
+ // A notice of the system can be answered only when a colleague of the staff list stands behind it (the person who decided).
+ const answerable=(m:Msg)=>!!m.sender_ref&&!!m.template_ref?.startsWith("staff-")&&(m.ref!=="system"||!!staffNames.find(m.sender_ref)?.displayName);
  const sentRows=sentRead.state.phase==="ready"?sentRead.state.data.filter(m=>!inbox.some(x=>x.item_id===m.item_id)).map(m=>({...m,outgoing:true})):[];
  // Newest first, as drawn: a message just sent goes to the top.
  const rows=state.phase==="ready"?[...inbox,...sentRows].sort((a,b)=>b.created_at.localeCompare(a.created_at)):[];
@@ -1937,7 +1940,7 @@ function MessagesPage({ctx,t}:{ctx:DeskCtx;t:T}){
  // A sent message shows who it went to ("To <name>"); a received one shows where it came from.
  // sender_ref is the bare account id; recipient_ref carries a "staff:" prefix the directory does not use.
  const {recordsOfficeRole}=useReceptionSettings();
- const from=(m:Msg)=>m.outgoing?t.to+" "+(recordsOfficeRole&&m.recipient_ref==="role:"+recordsOfficeRole?t.recordsOffice:staffNames.find(m.recipient_ref?.replace(/^staff:/,""))?.displayName||"—"):noticeSender(m.template_ref,staffNames.find(m.sender_ref)?.displayName||m.source,ctx.lang);
+ const from=(m:Msg)=>m.outgoing?t.to+" "+(recordsOfficeRole&&m.recipient_ref==="role:"+recordsOfficeRole?t.recordsOffice:staffNames.find(m.recipient_ref?.replace(/^staff:/,""))?.displayName||"—"):noticeSender(m.ref,staffNames.find(m.sender_ref)?.displayName||m.source,ctx.lang);
  const cols:Col<Msg>[]=[
   {t:t.from,f:m=><Who name={from(m)} sub={msgWhen(m.created_at,ctx,t)}/>,sort:m=>from(m)},
   {t:t.subject,f:m=>!m.outgoing&&!msgRead(m)?<b>{m.title||"—"}</b>:m.title||"—",sort:m=>m.title??""},

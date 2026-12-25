@@ -76,7 +76,7 @@ export function WardRoundNote({lang,role,wardId,bedId,patientId,encounterId,vita
    const key=JSON.stringify([bedId,encounterId,text]);
    if(draft.current?.key!==key)draft.current={key,id:uuidV4()};
    const id=draft.current.id;
-   const r=await bff("beds","POST","rounds/"+wardId.toLowerCase(),{idempotencyKey:id,body:{commandId:id,bedId,roundType:role==="doctor"?"PHYSICIAN_ROUND":"NURSING_HOURLY",
+   const r=await bff("beds","POST","rounds/"+wardId.toLowerCase(),{idempotencyKey:id,body:{commandId:id,bedId,encounterId,roundType:role==="doctor"?"PHYSICIAN_ROUND":"NURSING_HOURLY",
     checkPain:false,checkPosition:false,checkToileting:false,checkPossessions:false,checkIvSite:false,checkSkinFalls:false,painScore:null,news2Score:null,escalationNeeded:false,note:text}});
    if(!live.current)return;
    if(!r.ok){setMsg({bad:true,text:r.status===401||r.status===403?t.refused:r.status===404||r.status===409?t.moved:t.failed});return;}

@@ -10,9 +10,10 @@ import {cachedGetJson,invalidateRequests} from "./request-cache.mjs";
 import {uuidV4} from "./uuid";
 import {showTime} from "./facility-profile";
 import {markNoticesRead,noticeFacts} from "./app-shell/notice-read";
+import {noticeRef} from "./app-shell/notice-words";
 
 const BASE="/api/operations/proxy/connectors/M37/";
-export type M37Item={id:string;title:string;urgent:boolean;critical?:boolean;/** Marked read by this person, or acknowledged. */read:boolean;/** Acknowledged. Reading never sets it. */acked:boolean;at:string|null;link:string|null};
+export type M37Item={id:string;title:string;/** noticeRef: whose words these are (notice-words.ts). */ref?:string|null;urgent:boolean;critical?:boolean;/** Marked read by this person, or acknowledged. */read:boolean;/** Acknowledged. Reading never sets it. */acked:boolean;at:string|null;link:string|null};
 export type M37Phase="loading"|"ready"|"denied"|"failed";
 const INBOX=BASE+"inbox";
 /** One read of the person's own inbox, shared by the bell and the home page that ask at the same time. Nothing is kept from it. */
@@ -29,7 +30,7 @@ export function parseM37Inbox(body:unknown):M37Item[]|null{
  if(!Array.isArray(list))return null;
  return list.filter((x):x is Record<string,unknown>=>!!x&&typeof x==="object").map(x=>{
   const sev=String(str(x.severity)??str(x.priority)??"").toUpperCase(),link=str(x.deep_link)??str(x.deepLink);
-  return {id:String(x.item_id??x.itemId??x.notificationId??x.id??""),title:String(x.title??x.subject??x.template_ref??x.templateKey??x.message??""),
+  return {id:String(x.item_id??x.itemId??x.notificationId??x.id??""),title:String(x.title??x.subject??x.template_ref??x.templateKey??x.message??""),ref:noticeRef(x),
    critical:sev==="CRITICAL",urgent:["CRITICAL","HIGH","URGENT"].includes(sev),
    read:noticeFacts(x).read,acked:noticeFacts(x).acked,
    at:str(x.created_at)??str(x.createdAt),link:link&&/^\/workforce\/[A-Za-z0-9/_?=&.-]*$/.test(link)?link:null};

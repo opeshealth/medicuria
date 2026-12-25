@@ -4,7 +4,7 @@ import {showMoney} from "../../../lib/hr/client";
 import {sumAmounts} from "../../../lib/hr/pay-money";
 import {pt} from "../../../lib/hr/pay-i18n";
 import type {Lang} from "../../../lib/hr/i18n";
-import {enumLabel} from "../../../lib/hr/i18n";
+import {runState} from "../../../lib/hr/run-steps";
 import {itemName} from "../../../lib/hr/pay-items";
 import {fullName,runPeriod} from "./data";
 import type {Line,Run} from "./data";
@@ -36,7 +36,7 @@ export function summaryDoc(lang:Lang,run:Run):PreviewContent{
  const c=cur(run);
  return {title:`${pt(lang,"doc.summary")} · ${runPeriod(run)}`,sections:[{heading:pt(lang,"doc.summary"),rows:[
   [pt(lang,"doc.period"),runPeriod(run)],[pt(lang,"doc.runNo"),String(run.runNo)],[pt(lang,"c.staff"),String(run.staffCount)],
-  [pt(lang,"c.gross"),m(lang,run.totalGross,c)],[pt(lang,"c.net"),m(lang,run.totalNet,c)],[pt(lang,"c.state"),enumLabel(lang,"run",run.status)]]}]};
+  [pt(lang,"c.gross"),m(lang,run.totalGross,c)],[pt(lang,"c.net"),m(lang,run.totalNet,c)],[pt(lang,"c.state"),runState(lang,run)]]}]};
 }
 /** Each component of the run's lines, added exactly. The service names the components; none is invented here. */
 export function componentsDoc(lang:Lang,run:Run):PreviewContent|null{
@@ -54,5 +54,5 @@ export function componentsDoc(lang:Lang,run:Run):PreviewContent|null{
 }
 export function yearDoc(lang:Lang,runs:Run[]):PreviewContent{
  return {title:pt(lang,"doc.year"),table:{columns:[pt(lang,"c.month"),pt(lang,"c.staff"),pt(lang,"c.gross"),pt(lang,"c.net"),pt(lang,"c.state")],
-  rows:runs.map(r=>[runPeriod(r),String(r.staffCount),m(lang,r.totalGross,cur(r)),m(lang,r.totalNet,cur(r)),enumLabel(lang,"run",r.status)])}};
+  rows:runs.map(r=>[runPeriod(r),String(r.staffCount),m(lang,r.totalGross,cur(r)),m(lang,r.totalNet,cur(r)),runState(lang,r)])}};
 }

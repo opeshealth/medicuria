@@ -393,9 +393,9 @@ public class PrivacyStore {
    return new Reply(201,Map.of("id",id.toString(),"entry",entry));
   });
  }
- /** Every entry of one case's breach record, newest first. */
+ /** Every entry of one case's breach record, newest first. For the privacy office. */
  public List<Map<String,Object>> breaches(Actor actor,UUID id){
-  actor.require("m32:read");
+  actor.requireOffice();
   return scoped(actor,()->jdbc.queryForList("SELECT entry,found_at,data_kinds,people_count,authority_told_at,persons_told_at,measures,recorded_by,recorded_at "+
    "FROM medicuria_privacy.privacy_breaches WHERE cell_id=? AND facility_id=? AND case_id=? ORDER BY entry DESC LIMIT 100",actor.cell(),actor.facility(),id));
  }
@@ -600,9 +600,12 @@ public class PrivacyStore {
  public List<Map<String,Object>> listing(Actor actor,String table,int limit){
   return listing(actor,table,limit,0,null);
  }
- /** Bounded, scoped listing with offset pagination and an optional exact status filter. */
+ /** Bounded, scoped listing with offset pagination and an optional exact status filter. Needs m32:read; the office's own lists also need a right of the office. */
  public List<Map<String,Object>> listing(Actor actor,String table,int limit,int offset,String status){
-  actor.require("m32:read");
+  // How long records are kept is a rule of the hospital, about no patient. Every other list is about patients.
+  if("retention_policies".equals(table))actor.require("m32:read");
+  else if("directives".equals(table))actor.requireConsentList();
+  else actor.requireOffice();
   if(!TABLES.contains(table))throw new Problem("invalid_collection");
   if(limit<1||limit>100)throw new Problem("invalid_limit");
   if(offset<0||offset>100000)throw new Problem("invalid_offset");

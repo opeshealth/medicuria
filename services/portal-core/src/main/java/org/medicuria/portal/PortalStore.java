@@ -484,15 +484,20 @@ public class PortalStore {
  /** Common staff list. Needs m18:read. The table name must be in the fixed list, because it becomes part of the query. */
  /** The states in which a row still waits for the staff. */
  private static final String WAITING="'REQUESTED','OPEN','PENDING','INVITED','VERIFIED'";
- /** One staff list. What still waits comes first, the oldest at the top: when the list is cut, a finished row is lost, never a patient's request. */
+ /** The usual order: what still waits first, the oldest at the top. When the list is cut, a finished row is lost, never a patient's request. */
+ private static final String OLDEST_WAITING_FIRST="CASE WHEN to_jsonb(t)->>'status' IN ("+WAITING+") THEN created_at END ASC NULLS LAST,created_at DESC,id";
+ /** Conversations stay OPEN after an answer, so their state does not say who waits. The last writer does: a patient without an answer comes first, the
+  *  newest message at the top, then the answered ones and last the closed ones. A new message is therefore never cut off by old conversations. */
+ private static final String UNANSWERED_FIRST="CASE WHEN t.status<>'OPEN' THEN 2 WHEN (SELECT m.sender_kind FROM medicuria_portal.messages m WHERE m.cell_id=t.cell_id "+
+  "AND m.facility_id=t.facility_id AND m.thread_id=t.id ORDER BY m.created_at DESC,m.id LIMIT 1)='PATIENT' THEN 0 ELSE 1 END,t.last_message_at DESC,id";
+ /** One staff list, at most 100 rows. */
  public List<Object> listing(Actor actor,String table,int limit){
   actor.require("m18:read");
   if(!TABLES.contains(table))throw new IllegalArgumentException("table");
   int bounded=Math.max(1,Math.min(limit,100));
   return scoped(actor,()->{
    List<String> rows=jdbc.queryForList("SELECT to_jsonb(t)::text FROM medicuria_portal."+table+" t "+
-    "WHERE cell_id=? AND facility_id=? ORDER BY CASE WHEN to_jsonb(t)->>'status' IN ("+WAITING+") THEN created_at END ASC NULLS LAST,"+
-    "created_at DESC,id LIMIT ?",String.class,
+    "WHERE cell_id=? AND facility_id=? ORDER BY "+("message_threads".equals(table)?UNANSWERED_FIRST:OLDEST_WAITING_FIRST)+" LIMIT ?",String.class,
     actor.cell(),actor.facility(),bounded);
    List<Object> out=new ArrayList<>();
    for(String r:rows)out.add(decode(r));

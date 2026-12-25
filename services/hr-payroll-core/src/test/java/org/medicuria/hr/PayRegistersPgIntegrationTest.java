@@ -173,7 +173,10 @@ class PayRegistersPgIntegrationTest {
   // dismissal after 7 years: 10 unpaid days, 15 leave days, 1 month notice (default), severance 5x20% + 2x25% = 150% of salary
   Map<String,Object> f=body(ok(regs.enterSettlement(prep,k(),new SettlementRequest(s,"DISMISSAL",LocalDate.parse("2026-11-10"),"300000","10","15",null,"7",null,null))));
   assertEquals("100000",f.get("unpaidPay"));assertEquals("150000",f.get("leavePay"));assertEquals("300000",f.get("noticePay"));
-  assertEquals("450000",f.get("endOfServicePay"));assertEquals("50000",f.get("advancesOwed"));assertEquals("950000",f.get("totalBeforeTax"));
+  assertEquals("450000",f.get("endOfServicePay"));
+  // The advance of 50000 was approved but never handed over. This test once expected the settlement to take it back (950000 left): the person would
+  // have lost money they never received. As in a pay run, only a debt that was really handed over is taken; the other one is named, not taken.
+  assertEquals("0",f.get("advancesOwed"));assertEquals("50000",f.get("advancesNotPaidOut"));assertEquals("1000000",f.get("totalBeforeTax"));
   assertEquals("invalid_transition",code(()->regs.approveSettlement(approver,k(),id(f),new RegisterDecision(1,true,null))));
   Actor self=a(prep.id(),Perm.PAYROLL_APPROVE,Perm.PAYROLL_READ);
   assertEquals("reviewer_must_be_independent",code(()->regs.checkSettlement(self,k(),id(f),new RegisterDecision(1,true,null))));
@@ -187,7 +190,7 @@ class PayRegistersPgIntegrationTest {
   LocalDate paidOn=LocalDate.parse("2026-11-07");
   assertEquals("permission_denied",code(()->regs.paySettlement(prep,k(),id(f),new SettlementPaidRequest(3,"900000",paidOn,"TR-1"))));
   assertEquals("approver_must_be_independent",code(()->regs.paySettlement(enteredIt,k(),id(f),new SettlementPaidRequest(3,"900000",paidOn,"TR-1"))));
-  assertEquals("invalid_field",code(()->regs.paySettlement(cashier,k(),id(f),new SettlementPaidRequest(3,"950001",paidOn,"TR-1"))));
+  assertEquals("invalid_field",code(()->regs.paySettlement(cashier,k(),id(f),new SettlementPaidRequest(3,"1000001",paidOn,"TR-1"))));
   assertEquals("invalid_field",code(()->regs.paySettlement(cashier,k(),id(f),new SettlementPaidRequest(3,"900000",paidOn.plusDays(1),"TR-1"))));
   UUID key=k();SettlementPaidRequest pay=new SettlementPaidRequest(3,"900000",paidOn,"TR-1");
   Map<String,Object> paid=body(ok(regs.paySettlement(cashier,key,id(f),pay)));

@@ -96,7 +96,7 @@ export function PriceListPage(){
   // The price of a new item can only be used with its charge code: the second person approves the item first, then its price.
   if(op==="approve"&&r.chargeCodeStatus==="DRAFT"){const c=await call("POST","config/charge-codes/"+encodeURIComponent(r.chargeCode)+"/approve");if(!c.ok){toast.fail(refusal(w,c.code));return;}}
   // Approving a changed price ends the old one in the same step; without this the service refuses two prices for the same time.
-  const x=await call("POST","config/tariff-prices/"+encodeURIComponent(r.priceId)+"/"+op,op==="approve"?{body:{replacesCurrent:true}}:undefined);if(!x.ok){toast.fail(refusal(w,x.code));return;}
+  const x=await call("POST","config/tariff-prices/"+encodeURIComponent(r.priceId)+"/"+op,op==="approve"?{body:{replacesCurrent:true}}:undefined);if(!x.ok){/* The item may be approved by now: a second press must not approve it again. */setTick(t=>t+1);toast.fail(refusal(w,x.code));return;}
   // Refusing the first price of a new item refuses the item too: nothing of it was ever in use, and it may be proposed again.
   if(op==="retire"&&r.status==="DRAFT"&&r.chargeCodeStatus==="DRAFT"){const c=await call("POST","config/charge-codes/"+encodeURIComponent(r.chargeCode)+"/retire");if(!c.ok){setTick(t=>t+1);toast.fail(refusal(w,c.code));return;}}
   done(w("Saved"));};

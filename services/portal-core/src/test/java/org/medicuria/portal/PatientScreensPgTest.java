@@ -220,6 +220,27 @@ class PatientScreensPgTest {
   assertEquals(2,((List<?>)ps.thread(sess(patientAcct),null,one).get("messages")).size());
   assertEquals(1,((List<?>)ps.thread(sess(patientAcct),null,two).get("messages")).size());
  }
+ /** Answered conversations stay open; however many there are, a patient without an answer stands above them, the newest message first. */
+ @Test void aNewMessageIsNeverCutOffByOldAnsweredConversations(){
+  List<UUID> answered=new ArrayList<>();
+  for(int i=0;i<3;i++){
+   UUID id=rid(ps.openThread(sess(patientAcct),key(),new NewThread(null,"TEST_TEAM","Old "+i,"Hello",List.of())));
+   ps.reply(who(B),key(),id,new Post("Answered",List.of()));answered.add(id);
+  }
+  UUID first=rid(ps.openThread(sess(patientAcct),key(),new NewThread(null,"TEST_TEAM","First","Hello",List.of())));
+  UUID second=rid(ps.openThread(sess(strangerAcct),key(),new NewThread(null,"TEST_TEAM","Second","Hello",List.of())));
+  assertEquals(List.of(second,first),threads(2));
+  // An old conversation the patient writes in again asks for an answer again.
+  ps.post(sess(patientAcct),key(),null,answered.getFirst(),new PatientPost("TEST_TEAM","One more question",List.of()));
+  assertEquals(List.of(answered.getFirst(),second,first),threads(3));
+  // Once answered it gives its place back, and the limit holds.
+  ps.reply(who(B),key(),second,new Post("Answered",List.of()));
+  assertEquals(List.of(answered.getFirst(),first,second),threads(3));
+  assertEquals(5,threads(100).size());
+ }
+ private List<UUID> threads(int limit){
+  return store.listing(who(B),"message_threads",limit).stream().map(r->UUID.fromString(String.valueOf(((Map<?,?>)r).get("id")))).toList();
+ }
  @Test void messagesThreadsReplyAndRead(){
   assertEquals("team_not_configured",code(()->ps.openThread(sess(patientAcct),key(),new NewThread(null,"NO_TEAM","Hi","Hello",List.of()))));
   var t=ps.openThread(sess(patientAcct),key(),new NewThread(null,"TEST_TEAM","Question","Hello team",List.of("ATTACH-REF-1")));

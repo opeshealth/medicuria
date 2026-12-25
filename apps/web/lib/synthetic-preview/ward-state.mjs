@@ -816,6 +816,7 @@ export function handleWardPost(path, body, claims, jsonRes) {
     const ward = st.wards.find((w) => w.wardId === wid);
     const bed = st.beds.find((b) => b.bedId === String(body.bedId || "").toLowerCase() && b.wardId === wid);
     if (!ward || !bed) return jsonRes({error: "not_found"}, 404);
+    if (body.encounterId && String(body.encounterId).toLowerCase() !== String(bed.encounterId || "").toLowerCase()) return jsonRes({error: "bed_occupant_changed"}, 409);
     const recordedAt = nowIso(0);
     const intervalMin = (ward.roundingHours || 2) * 60;
     const round = {

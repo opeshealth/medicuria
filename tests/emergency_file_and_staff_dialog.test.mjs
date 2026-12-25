@@ -39,7 +39,7 @@ test("Reassess, Link to existing record and Attach file never open a form that c
  const s=read(ED+"EdCase.tsx");
  assert.doesNotMatch(s,/(?:doneBtn|f\.open)\("(?:reassess|link|attach)"/);
  assert.equal(s.match(/<OpenLink [^>]*href=\{reassessHref\(row\)\}/g)?.length,2,"the header and the triage tab open the repeat triage in one press");
- assert.match(s,/label=\{tr\("Link to existing record"[^>]*href=\{screenRoute\("M01-S05"\)\}/);
+ assert.match(s,/label=\{tr\("Link to existing record"[^>]*href=\{detailedPath\("M01-S05"\)\}/);
  assert.match(s,/<StoredDocuments owner="ed-case"/,"files are attached in the card itself");
 });
 

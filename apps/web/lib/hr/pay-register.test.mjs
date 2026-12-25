@@ -2,7 +2,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-const {actFits,needsApprover}=await import("./pay-register.ts");
+const {actFits,needsApprover,shownFields,hasAmount,NOT_PAID_OUT}=await import("./pay-register.ts");
 const read=f=>readFileSync(new URL("../../components/hr/pay/"+f,import.meta.url),"utf8");
 
 test("the buttons follow the state of the record",()=>{
@@ -22,6 +22,14 @@ test("only the approver is offered the approver's decisions",()=>{
  assert.equal(needsApprover("settlement","Send back","ENTERED"),false);
  assert.equal(needsApprover("settlement","Send back","CHECKED"),true);
  assert.equal(needsApprover("part-month","Print"),false);
+});
+test("a settlement names in one line what was approved but not paid out, and only then",()=>{
+ const fields=[["Paid","Payé"],[NOT_PAID_OUT,"approuvée, non versée : non reprise"]];
+ assert.deepEqual(shownFields(fields,{"Paid":"—"}).map(f=>f[0]),["Paid"]);
+ assert.deepEqual(shownFields(fields,{"Paid":"—",[NOT_PAID_OUT]:"50 000 XAF"}).map(f=>f[0]),["Paid",NOT_PAID_OUT]);
+ assert.deepEqual([hasAmount("50000"),hasAmount("0"),hasAmount(null),hasAmount(undefined)],[true,false,false,false]);
+ assert.match(read("Registers.tsx"),/Avance ou prêt approuvé, non versé : non repris/);
+ for(const words of [read("kit.tsx"),readFileSync(new URL("./i18n.ts",import.meta.url),"utf8")])assert.ok((words.match(/advance_person_left/g)??[]).length>=1);
 });
 test("people are shown by name, states in words, and an allowance can be given",()=>{
  assert.match(read("RegisterLive.tsx"),/"Asked by":nameOf\(/);

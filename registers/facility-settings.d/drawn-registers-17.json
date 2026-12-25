@@ -116,6 +116,26 @@
   "basis": "WHO referral guidance expects an urgent referral to be acknowledged within hours; default 2 hours. Changed as a two-person proposal (V502). A received referral still PENDING acceptance longer than this gets one reminder per case version in the M37 inbox of role:REFERRAL_COORDINATOR (V503, RegisterReminderRelay)."
  },
  {
+  "key": "escalated_delay_second_person",
+  "module": "M25",
+  "labelEn": "A second person resolves an escalated delay (1 = yes, 0 = no)",
+  "labelFr": "Une seconde personne résout un retard escaladé (1 = oui, 0 = non)",
+  "type": "INTEGER",
+  "default": 0,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M25/facility-settings",
+  "writeApi": "POST /api/v1/operations/M25/facility-settings/{key} (two-person proposal, decision on .../proposals/{id}/decision)",
+  "screenId": "M25-S01",
+  "permission": "m25:dispatch",
+  "effect": "immediate",
+  "approval": "two-person",
+  "clinical": false,
+  "basis": "Owner rule: a check that blocks work is a setting whose default lets staff work. With one dispatcher, a delay that person escalated could never be closed. Covers only Resolve on an escalated delay (register exceptions, step a1 from ALERT), whatever register_single_person_allowed says; a report that was not escalated keeps the general rule. The value in force is stamped on the step row (single_person_allowed), which the database check of V920 reads; the history says when no second person was there."
+ },
+ {
   "key": "vehicle_check_before_dispatch",
   "module": "M25",
   "labelEn": "Vehicle check needed before dispatch (1 = yes, 0 = no)",

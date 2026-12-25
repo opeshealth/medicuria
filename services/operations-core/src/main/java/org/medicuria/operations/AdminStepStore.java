@@ -22,7 +22,7 @@ import tools.jackson.databind.json.JsonMapper;
  * A record's drawn state is the state of its latest step; before any step here, the caller states the state its own module shows, and that
  * state must be one the step starts from. A step that is only a note (NOTES) may always start from the
  * state its own module shows. Reading needs m31:read (the access reviews: m31:read or m33:read, the right that shows who has access);
- * recording a step needs m31:amend, or m33:access_review in the access reviews.
+ * recording a step is for those who keep the registers (AdminRecordStore.requireKeeper), or needs m33:access_review in the access reviews.
  */
 @Service
 public final class AdminStepStore {
@@ -111,12 +111,12 @@ public final class AdminStepStore {
   return kept.isEmpty()?latest:kept.getFirst();
  }
  /**
-  * Records one drawn step on a register record. Needs m31:amend, or m33:access_review for an access review. Refuses a step that does not start from the record's present state, a missing
+  * Records one drawn step on a register record. For those who keep the registers, or m33:access_review for an access review. Refuses a step that does not start from the record's present state, a missing
   * reason, a self-review, an approval by the creator, and a missing second person when the facility asks for one. Writes the step and its
   * outbox row in one transaction.
   */
  public StepView record(OperationWorkflow.Actor a,String register,String ref,NewStep r){
-  if(!("reviews".equals(register)&&a.permissions().contains("m33:access_review")))a.require("m31:amend");
+  if(!("reviews".equals(register)&&a.permissions().contains("m33:access_review")))AdminRecordStore.requireKeeper(a);
   AdminRecordStore.checkKey(register,ref);
   Step step=Optional.ofNullable(CATALOGUE.get(register)).map(m->m.get(r==null?null:r.step())).orElseThrow(()->new WorkflowViolation("not_found"));
   if(r.commandId()==null)throw new WorkflowViolation("invalid_admin_record");
@@ -131,7 +131,8 @@ public final class AdminStepStore {
    if(v.length()>1000||v.chars().anyMatch(c->c<32&&c!='\n'))throw new WorkflowViolation("invalid_admin_record");
    values.put(f,v);
   }
-  if(step.notSelf()&&r.subjectActorId()!=null&&r.subjectActorId().equals(a.actor()))throw new WorkflowViolation("self_review_denied");
+  // The access of a person is filed under that person, so the record itself also tells whose it is.
+  if(step.notSelf()&&(a.actor().equals(r.subjectActorId())||ref.equalsIgnoreCase(a.actor().toString())))throw new WorkflowViolation("self_review_denied");
   String body=json.writeValueAsString(values);
   String hash=AdminRecordStore.sha256(String.join("\u001f",register,ref,r.step(),Objects.toString(r.currentState(),""),body,Objects.toString(reason,""),
    Objects.toString(r.subjectActorId(),"")).getBytes(StandardCharsets.UTF_8));
@@ -148,6 +149,8 @@ public final class AdminStepStore {
    // The record's creator: its start step here, else the author its own module reports (subjectActorId).
    var started=jdbc.query("SELECT actor_id FROM medicuria_operations.admin_register_steps WHERE cell_id=? AND facility_id=? AND register_code=? "+
     "AND record_ref=? AND step_code='start'",(rs,n)->rs.getObject(1,UUID.class),a.cell(),a.facility(),register,ref);
+   // Whose record it is must be said. A review started here names the person in words only.
+   if(step.notSelf()&&r.subjectActorId()==null&&started.isEmpty())throw new WorkflowViolation("invalid_admin_record");
    // A record started here has no other state than that of its steps, so even a note on it starts from there.
    boolean note=NOTES.contains(register+"."+r.step())&&started.isEmpty();
    String current;

@@ -16,7 +16,7 @@ export function HomeUrgentAlerts({lang,href}:{lang:"en"|"fr";href:string}){
  if(!urgent.length)return null;
  const more=urgent.length-3,open=fr?"Ouvrir":"Open";
  return <CriticalAlerts label={fr?"Alertes urgentes":"Urgent alerts"}>
-  {urgent.slice(0,3).map(x=><CriticalAlert key={x.id} id={x.id} title={own(x.title,fr)} detail={m37When(x.at)} href={notificationHref(x.id)} actionLabel={open}/>)}
+  {urgent.slice(0,3).map(x=><CriticalAlert key={x.id} id={x.id} title={own(x.title,fr,x.ref)} detail={m37When(x.at)} href={notificationHref(x.id)} actionLabel={open}/>)}
   {more>0&&<CriticalAlert id="more" title={fr?`${more} autre(s) alerte(s) urgente(s)`:`${more} more urgent alert(s)`} href={href} actionLabel={open}/>}
  </CriticalAlerts>;
 }

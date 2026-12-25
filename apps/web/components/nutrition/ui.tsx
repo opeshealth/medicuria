@@ -36,15 +36,15 @@ export function useNutrition(){return useContext(NutritionContext);}
 
 // Canonical workstation routes only; the legacy /workforce/nutrition/* paths just redirect here.
 const NAV:{href:string;key:Key;id:string;screen:string;icon:LucideIcon}[]=[
- {href:screenPath("M26-S01"),key:"nav.worklist",id:"M26-S01",screen:"worklist",icon:ClipboardList},
- {href:screenPath("M26-S02"),key:"nav.orders",id:"M26-S02",screen:"orders",icon:FileText},
- {href:screenPath("M26-S03"),key:"nav.production",id:"M26-S03",screen:"production",icon:ChefHat},
- {href:screenPath("M26-S04"),key:"nav.delivery",id:"M26-S04",screen:"delivery",icon:Truck}
+ {href:screenPath("M26-S01")+"?view=detailed",key:"nav.worklist",id:"M26-S01",screen:"worklist",icon:ClipboardList},
+ {href:screenPath("M26-S02")+"?view=detailed",key:"nav.orders",id:"M26-S02",screen:"orders",icon:FileText},
+ {href:screenPath("M26-S03")+"?view=detailed",key:"nav.production",id:"M26-S03",screen:"production",icon:ChefHat},
+ {href:screenPath("M26-S04")+"?view=detailed",key:"nav.delivery",id:"M26-S04",screen:"delivery",icon:Truck}
 ];
 export {NAV};
 /** The patient goes with the link to the next M26 screen; the address bar shows the page alone (lib/patient-context/plain-address.ts), and an address without its patient opens nobody. */
 const UUID_RE=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-export function patientLink(path:string,ref:string):string{return UUID_RE.test(ref)?path+"?patient="+ref:path;}
+export function patientLink(path:string,ref:string):string{const at=path+"?view=detailed";return UUID_RE.test(ref)?at+"&patient="+ref:at;}
 export function carriedPatient():string{const v=new URLSearchParams(fullAddress().search).get("patient")||"";return UUID_RE.test(v)?v:"";}
 
 /** Frame of every nutrition page: title, tabs, language and the notice shown while the browser is offline. */

@@ -38,15 +38,16 @@ export function directorPieces(w:DirectorData){
   EXPENSE:["Supplier bill","Facture fournisseur"],PRICE_CHANGE:["Price change","Changement de prix"],STOCK_DISPOSAL:["Stock to destroy","Stock à détruire"],
   OUTGOING_REPORT:["Outgoing report","Rapport à envoyer"],DOCUMENT_TEMPLATES:["Document templates","Modèles de documents"],VACANCY:["Vacancy","Offre d’emploi"],WORKFORCE_PLAN:["Staffing plan","Plan d’effectifs"],
   POSTS:["Posts","Postes"],OFFER:["Offer of employment","Proposition d’embauche"],HEADCOUNT:["Headcount","Effectif"],
+  STAFF_START:["Start of work","Prise de service"],STAFF_SUSPENSION:["Suspension","Suspension"],STAFF_RETURN:["Return from suspension","Retour de suspension"],STAFF_TRANSFER:["Transfer","Mutation"],STAFF_LEAVING:["End of employment","Fin d’emploi"],STAFF_REHIRE:["Rehire","Réembauche"],
   DEPOSIT_REFUND:["Deposit refund","Remboursement d’acompte"],LEAVE:["Leave","Congé"],PAYROLL_RUN:["Payroll","Paie"],
   PAYROLL_HELD_PAY:["Pay of an approver","Paie d’un approbateur"]};
  const kindWord=(x:DRow)=>{const w=KINDS[String(x.kind??"")];return w?tr(w[0],w[1]):x.kind?whatOf(String(x.kind),L):"";};
  /** The services put an English word before the subject; the kind of request is the same word in both languages. */
- const PREFIX=/^(?:Discount|Deposit refund|Payment refund|Invoice cancellation|Correction|Supplier bill|Credit|Fee exemption|Price): (.*)$/s;
+ const PREFIX=/^(?:Discount|Deposit refund|Payment refund|Invoice cancellation|Correction|Supplier bill|Credit|Fee exemption|Price|Start of work|Suspension|Return from suspension|Transfer|End of employment|Rehire): (.*)$/s;
  const apTitle=(x:DRow)=>{
   const text=String(x.title??x.summary??""),stock=/^Stock request (\S+) \((.+)\)$/.exec(text),pay=/^Payroll run (\S+)$/.exec(text),held=/^Held pay (\S+)$/.exec(text);
   const named=PREFIX.exec(text),leave=/^([A-Z_]+) (\d{4}-\d\d-\d\d) – (\d{4}-\d\d-\d\d)$/.exec(text);
-  if(named)return kindWord(x)+tr(": "," : ")+named[1];
+  if(named)return kindWord(x)+tr(": "," : ")+(String(x.kind).startsWith("STAFF_")?named[1].replace(/\d{4}-\d\d-\d\d$/,d=>dmy(d)):named[1]);
   if(leave)return tr("Leave ","Congé ")+whatOf(leave[1],L)+" · "+dmy(leave[2])+" – "+dmy(leave[3]);
   return stock?tr("Stock request ","Demande de stock ")+stock[1]+" · "+(departmentName(stock[2],L)??stock[2])
    :pay?tr("Payroll ","Paie ")+pay[1]:held?tr("Pay of an approver, payroll ","Paie d’un approbateur, paie ")+held[1]:text||kindWord(x);};
@@ -71,7 +72,7 @@ export function directorPieces(w:DirectorData){
  const allowedModule=(m?:string)=>!m||isNavigableStatus(state.statuses[m]);
  /** The page's lesser actions and the screens that hold the work, all behind the one "More" button of the heading: the drawing shows none of them. */
  const more=(v:View,items:MoreItem[]=[])=><PageMore always lang={L}
-  items={[...items,...(LINKS[v]??[]).filter(l=>allowedModule(l.module)).map(l=>({key:l.href,icon:SquareArrowOutUpRight,label:l.label[L==="fr"?1:0],href:l.href}))]}/>;
+  items={[...items,...(LINKS[v]??[]).filter(l=>allowedModule(l.module)&&(!l.read||state.statuses["read."+l.read]!=="role")).map(l=>({key:l.href,icon:SquareArrowOutUpRight,label:l.label[L==="fr"?1:0],href:l.href}))]}/>;
  const periodItem:MoreItem={key:"period",icon:CalendarRange,label:showPeriod?tr("Hide the period","Masquer la période"):tr("Change the period","Changer la période"),
   onClick:()=>setShowPeriod(s=>!s)};
  const exportList=(name:string,head:string[],rows:string[][])=><Btn icon={Download} label={tr("Export","Exporter")} disabled={!rows.length}

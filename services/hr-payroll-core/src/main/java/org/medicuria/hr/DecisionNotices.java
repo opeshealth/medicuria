@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 import org.medicuria.hr.domain.Domain.Actor;
+import org.medicuria.hr.domain.Domain.ChangeKind;
 
 /**
  * Tells the person who asked that their request is decided, and whoever may decide it that it waits. The notice is a row written in the
@@ -19,8 +20,11 @@ final class DecisionNotices {
  static final Matter HEADCOUNT=new Matter("Number of posts","Effectif d’un poste",false),RUN=new Matter("Payroll run","Paie",true),
   HELD_PAY=new Matter("Pay held for another approver","Paie en attente d’un autre approbateur",true),
   HEAD=new Matter("Head of department","Chef de service",false),ASSISTANT=new Matter("Assistant head of department","Adjoint au chef de service",false),
-  STAFF_CHANGE=new Matter("Change of a staff file","Changement d’un dossier du personnel",false),CONTRACT=new Matter("Contract","Contrat",false),
+ CONTRACT=new Matter("Contract","Contrat",false),
   CONTRACT_END=new Matter("End of contract","Fin de contrat",true),UNIT_CLOSE=new Matter("Closing of a unit","Fermeture d’un service",true);
+ /** The dated changes of a staff file that a second person decides: each kind by its own name. */
+ static final Map<ChangeKind,Matter> CHANGE=Map.of(ChangeKind.ACTIVATE,new Matter("Start of work","Prise de service",true),ChangeKind.SUSPEND,new Matter("Suspension","Suspension",true),ChangeKind.REINSTATE,new Matter("Return from suspension","Retour de suspension",false),
+  ChangeKind.TRANSFER,new Matter("Transfer","Mutation",true),ChangeKind.TERMINATE,new Matter("End of employment","Fin d’emploi",true),ChangeKind.REHIRE,new Matter("Rehire","Réembauche",true));
  /** What a person asked about themselves (SelfRequestService). */
  static final Map<String,Matter> OWN=Map.of("CARD_LOST",new Matter("Card reported lost","Badge déclaré perdu",false),"ATTENDANCE_CORRECTION",new Matter("Clock correction","Correction de pointage",true),
   "PAY_QUERY",new Matter("Question about pay","Question sur la paie",true),"RESIGNATION",new Matter("Resignation","Démission",true),"TRANSFER",new Matter("Transfer asked by the person","Mutation demandée par la personne",true),
@@ -58,6 +62,12 @@ final class DecisionNotices {
  /** Tells the jobs that may decide it that the request waits. */
  static void ask(Db db,Actor a,UUID cmd,Matter what,UUID request,String link,Collection<Job> jobs){
   for(Job j:jobs)write(db,a,cmd,null,j,ASK_EN+what.en()+" / "+ASK_FR+what.fr(),ASK_BODY,pageOf(j,request,link));
+ }
+ static final Matter RUN_CHECK=new Matter("Payroll run to check before its approval","Paie à contrôler avant son approbation",true);
+ /** The check of a 3-step run. It opens the run itself: the approvals list holds a run only after its check. The words say what the check costs. */
+ static void askCheck(Db db,Actor a,UUID cmd,UUID run){
+  for(Job j:List.of(Job.HR,Job.DIRECTOR))write(db,a,cmd,null,j,ASK_EN+RUN_CHECK.en()+" / "+ASK_FR+RUN_CHECK.fr(),
+   "Whoever checks it cannot approve it afterwards: another person does.\nLa personne qui la contrôle ne peut pas l’approuver ensuite : une autre personne le fait.","/workforce/hr/payroll/runs/"+run);
  }
  /** The same for one person: the head of the department, whose post is a relationship and not a job. */
  static void askPerson(Db db,Actor a,UUID cmd,Matter what,UUID person,String link){

@@ -406,6 +406,9 @@ public final class FacilitySettings {
    // Drawn transport registers (TransportRegisterService, V920): may one person take a second-person step (default 0 = no, four eyes).
    SettingSpec.number("register_single_person_allowed","One person may take the second-person steps of the drawn transport registers (1 = yes, 0 = no)",
     "Une seule personne peut faire les étapes à deux personnes des registres de transport dessinés (1 = oui, 0 = non)",0,0,1),
+   // Delays and exceptions: who escalated (or reported) an escalated delay may also resolve it, unless the hospital asks for a second person (default 0 = off).
+   SettingSpec.number("escalated_delay_second_person","A second person resolves an escalated delay (1 = yes, 0 = no)",
+    "Une seconde personne résout un retard escaladé (1 = oui, 0 = non)",0,0,1),
    // Drawing 17 settings: when a hospital sets this to 1, a dispatch (assign a1) needs the vehicle check reference (default 0 = off; V1270 stamps it on the step).
    SettingSpec.number("vehicle_check_before_dispatch","Vehicle check needed before dispatch (1 = yes, 0 = no)",
     "Contrôle du véhicule exigé avant le départ (1 = oui, 0 = non)",0,0,1),
@@ -631,7 +634,7 @@ public final class FacilitySettings {
  /** Modules whose settings change only with a second person (V656): a change is proposed, and another holder of the edit permission decides it. */
  static final Set<String> TWO_PERSON=Set.of("M15");
  /** Single settings of other modules that also change only with a second person (module/key). */
- static final Set<String> TWO_PERSON_KEYS=Set.of("M25/register_single_person_allowed","M25/vehicle_check_before_dispatch","M25/refuse_unfit_vehicle","M25/vehicle_check_valid_hours");
+ static final Set<String> TWO_PERSON_KEYS=Set.of("M25/register_single_person_allowed","M25/escalated_delay_second_person","M25/vehicle_check_before_dispatch","M25/refuse_unfit_vehicle","M25/vehicle_check_valid_hours");
  static boolean twoPerson(String module,String key){return TWO_PERSON.contains(module)||TWO_PERSON_KEYS.contains(module+"/"+key);}
  /** Modules where a second person is a hospital setting (settings_second_person, default 0). */
  static final Set<String> SECOND_PERSON_SETTING=Set.of("M14");

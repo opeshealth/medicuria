@@ -20,7 +20,7 @@ import {gridDoc,type GradeRow} from "./printouts";
 import {call,showMoney,type Page} from "../../../lib/hr/client";
 import {CatalogueCard,sendAllowanceType} from "./Catalogue";
 import {AddOvertime,GiveAllowance,useAllowanceRows,useOvertimeRows} from "./RegisterData";
-import {actFits,needsApprover} from "../../../lib/hr/pay-register";
+import {actFits,needsApprover,NOT_PAID_OUT,shownFields} from "../../../lib/hr/pay-register";
 import {LiveRegisterForm,hasLiveForm,liveAct,useLiveRecord,useLiveRows,type LiveAct} from "./RegisterLive";
 import {PayForm} from "./kit";
 import {useGradeRegister,useLayoutRegister} from "./PayRegistersLive";
@@ -57,7 +57,7 @@ const REGS:Record<RegKey,Reg>={
    acts:[{en:"Check",fr:"Contrôler",icon:Check,kind:"p",form:"check"},{en:"Send back",fr:"Renvoyer",icon:Undo2,off:"nc.formOff" as const},...registerActs]}},
  settlement:{slug:"settlement",icon:Calculator,titleKey:"settlement.title",sub:["Worked out line by line from the figures entered.","Calculé ligne par ligne."],
   cols:[f("Staff member","Employé"),f("Monthly salary","Salaire"),f("Days worked, not yet paid","Jours non payés"),f("State","État")],create:[{en:"New settlement",fr:"Nouveau solde",icon:Plus,kind:"p",form:"settlementNew"}],nc:"nc.settlement",
-  record:{en:"Final settlement calculation",fr:"Calcul du solde de tout compte",kind:"register",fields:[f("Staff member","Employé"),f("Monthly salary","Salaire"),f("Days worked, not yet paid","Jours non payés"),f("Leave days owed","Congés dus"),f("Notice pay","Préavis"),f("End of service pay","Indemnité de départ"),f("Advances still owed","Avances restantes"),f("To pay, before tax","À payer, avant impôt"),f("Paid","Payé")],
+  record:{en:"Final settlement calculation",fr:"Calcul du solde de tout compte",kind:"register",fields:[f("Staff member","Employé"),f("Monthly salary","Salaire"),f("Days worked, not yet paid","Jours non payés"),f("Leave days owed","Congés dus"),f("Notice pay","Préavis"),f("End of service pay","Indemnité de départ"),f("Advances still owed","Avances restantes"),f(NOT_PAID_OUT,"Avance ou prêt approuvé, non versé : non repris"),f("To pay, before tax","À payer, avant impôt"),f("Paid","Payé")],
    acts:[{en:"Check",fr:"Contrôler",icon:Check,kind:"p",form:"check"},{en:"Approve",fr:"Approuver",icon:Check,off:"nc.formOff" as const},{en:"Send back",fr:"Renvoyer",icon:Undo2,off:"nc.formOff" as const},{en:"Record the payment",fr:"Enregistrer le paiement",icon:Check,kind:"p",form:"settlementPaid"},...registerActs]}},
  "bank-layouts":{slug:"bank-layouts",icon:Landmark,titleKey:"bank.title",sub:["Each bank gets its own columns and order.","Chaque banque a son format."],
   cols:[f("Bank","Banque"),f("Columns in order","Colonnes dans l’ordre"),f("Separator","Séparateur"),f("State","État")],create:[{en:"Add a bank",fr:"Ajouter",icon:Plus,kind:"p",form:"bankAdd"}],nc:"nc.bank",
@@ -124,7 +124,7 @@ export function NcRecord({reg,id}:{reg:RegKey;id:string}){
   const blank=(rows:[string,string][])=>rows.map(([en,fr])=>[l(en,fr),lr?.values[en]??null] as [string,string|null]);
   const main:PaperSection=rec.kind==="question"?{heading:l("Question","Question"),rows:blank([f("Employee","Employé"),f("Month","Mois"),f("Question","Question"),f("Answer","Réponse")])}
    :rec.kind==="grade"?{heading:l("Steps","Échelons"),rows:blank([f("Step","Échelon"),f("Monthly base","Base mensuelle")])}
-   :{heading:rec.kind==="register"?l("Details","Détails"):l("Request","Demande"),rows:blank(rec.fields)};
+   :{heading:rec.kind==="register"?l("Details","Détails"):l("Request","Demande"),rows:blank(shownFields(rec.fields,lr?.values))};
   const out=[main];
   if(rec.extra==="schedule")out.push({heading:l("Repayment schedule","Échéancier"),rows:lr?.schedule.length?lr.schedule.map(x=>[x.month.slice(0,7),`${l("Taken","Retenu")} ${showMoney(x.taken,lang)} · ${l("Left","Reste")} ${showMoney(x.left,lang)}`] as [string,string|null]):blank([f("Month","Mois"),f("Taken","Retenu"),f("Left","Reste")])});
   return out;
@@ -140,7 +140,7 @@ export function NcRecord({reg,id}:{reg:RegKey;id:string}){
    :rec.kind==="grade"?<>
     <DwCard title={l("Steps","Échelons")}><DwKv rows={[[l("Step","Échelon"),"—"],[l("Monthly base","Base mensuelle"),"—"]]}/></DwCard>
     <DwCard title={l("Staff on this grade","Employés de ce grade")}><DwEmpty>—</DwEmpty></DwCard></>
-   :<DwCard title={rec.kind==="register"?l("Details","Détails"):l("Request","Demande")}><DwKv rows={rec.fields.map(([en,fr])=>[l(en,fr),val(en)] as [string,string])}/></DwCard>}
+   :<DwCard title={rec.kind==="register"?l("Details","Détails"):l("Request","Demande")}><DwKv rows={shownFields(rec.fields,lr?.values).map(([en,fr])=>[l(en,fr),val(en)] as [string,string])}/></DwCard>}
   {rec.extra==="schedule"&&<DwCard title={l("Repayment schedule","Échéancier")}>{lr?.schedule.length
    ?<DwTable label={l("Repayment schedule","Échéancier")} keys={lr.schedule.map(x=>x.month)} cols={[l("Month","Mois"),l("Taken","Retenu"),l("Left","Reste")]}
      rows={lr.schedule.map(x=>[x.month.slice(0,7),showMoney(x.taken,lang),showMoney(x.left,lang)])}/>

@@ -77,6 +77,15 @@ test("a head without other rights sees the team and the tasks, and nothing is as
  assert.deepEqual(x.rows.slice(7),[["Finished","1","2"],["Finished after the due time","0","1"]]);
  assert.doesNotMatch(x.text,/Work done|Work now|Money|complete/);assert.ok(!asked.some(a=>/statistics|\/lab\/|billing/.test(a)));
 });
+test("a night shift counts on the day it starts only, taken or open, and the page says so in both languages",async()=>{
+ // The nurse works from 19:00 on the 24th to 07:00 on the 25th; the service gives that shift on both days, because it touches both.
+ const night={...duty,"rosters/shifts":at=>[200,{items:/2026-12-2[45]/.test(at)?[{staffNumber:"N",startsAt:"2026-12-24T19:00:00Z",state:"CLOCKED_IN"}]:[]}],"rosters/r1/check":()=>[200,{cover:[]}],
+  "rosters/r1":()=>[200,{shifts:[{startsAt:"2026-12-24T19:00:00Z",staffId:null}]}]};
+ let x=await show(dept("Cardiology","CAR"),DENIED,night);
+ assert.deepEqual(x.rows.slice(0,3),[[TODAY,"0","0","0","0"],["2026-12-24","1","0","1","0"],["2026-12-23","0","0","0","0"]]);
+ assert.match(x.text,/At work now1/,"who still works the night shift is at work now");assert.match(x.text,/counts on the day it starts/);
+ lang="fr";x=await show(dept("Cardiologie","CAR"),DENIED,night);lang="en";assert.match(x.text,/compte le jour où elle commence/);
+});
 test("a refusal is left out; a read that failed is said once; an empty period says so in French",async()=>{
  let x=await show(dept("Cardiology","CAR"),DENIED,{});assert.match(x.text,/There are no figures your job may read/);assert.doesNotMatch(x.text,/could not be read/);
  x=await show(dept("Cardiology","CAR"),DENIED,{...duty,"scope=open":()=>[500,{}]});assert.match(x.text,/could not be read just now/);assert.match(x.text,/The team/);assert.doesNotMatch(x.text,/Tasks/);

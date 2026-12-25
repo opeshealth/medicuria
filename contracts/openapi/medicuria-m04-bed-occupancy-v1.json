@@ -970,7 +970,7 @@
    },
    "post": {
     "operationId": "recordWardRound",
-    "summary": "Record one bedside round (every field is required; the key set must match exactly)",
+    "summary": "Record one bedside round (every field is required except encounterId, which an older page does not send; unknown fields are refused)",
     "security": [
      {
       "bearerAuth": []
@@ -1017,6 +1017,11 @@
          "bedId": {
           "type": "string",
           "format": "uuid"
+         },
+         "encounterId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The stay the page showed. The round is refused when the bed now holds another stay"
          },
          "roundType": {
           "type": "string",
@@ -1097,7 +1102,7 @@
       "description": "{roundId,replay:false}"
      },
      "409": {
-      "description": "Command id reused with a different round, or note required"
+      "description": "Command id reused with a different round (command_id_reused), the bed now holds another patient (bed_occupant_changed) or is empty (not_placed)"
      }
     }
    }

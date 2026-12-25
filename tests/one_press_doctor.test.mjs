@@ -160,6 +160,37 @@ test("Admit: when the ward could not be told, the next press sends only that mes
  assert.equal(calls.filter(c=>c==="encounter.request_admission").length,1);assert.equal(sent.at(-1).body.commandId,first);assert.match(document.body.textContent,/The ward gives the bed/);
  await page.close();
 });
+/** The form was closed (or the page reloaded) after the admission was recorded and before the ward had the reason: nobody would have given a bed. */
+const waiting=(items,over={})=>({admission:true,route:(p,m)=>/proxy\/placement\//.test(p)?(over.bed??404):/proxy\/admission-requests$/.test(p)?items():/admission-request\//.test(p)&&m==="POST"?(over.post?.()??{revision:1}):undefined});
+test("Admit opened again: a ward that was not told is said, and one press sends only that message",async()=>{
+ const {AdmitDrawer}=loader(false)("apps/web/components/encounters/AdmitDrawer.tsx"),open=()=>show(h(AdmitDrawer,{patient:P,encounter:V,name:"Synthetic One",lang:"en",onClose(){}}));
+ // Not on the list, or on it (waiting for approval) without its reason.
+ for(const items of [[],[{encounterId:V,patientId:P,state:"AWAITING_APPROVAL",reason:null}]]){
+  const list=[...items];let lose=true;serve(waiting(()=>({items:list,truncated:false}),{post:()=>{if(lose){lose=false;return 503;}list.splice(0,9,{encounterId:V,patientId:P,reason:"Severe malaria"});return {revision:1};}}));
+  let page=await open();await wait();
+  assert.match(document.body.textContent,/the ward was not told/);await type("#cw-admit-why","Severe malaria");
+  await press(anyButton("Tell the ward"));const first=sent.at(-1).body.commandId;await press(anyButton("Tell the ward"));
+  assert.equal(calls.includes("encounter.request_admission"),false,"never a second admission");assert.equal(sent.length,2);assert.equal(sent.at(-1).body.commandId,first,"the repeat is the same message");
+  assert.match(document.body.textContent,/The ward gives the bed/);await page.close();
+  sent.length=0;page=await open();await wait();assert.equal(anyButton("Tell the ward"),undefined);assert.match(document.body.textContent,/already requested/);await page.close();
+ }
+});
+test("Admit opened again: a patient in a bed asks for nothing; a list that cannot be read is said and tried again, and nothing can be sent",async()=>{
+ const {AdmitDrawer}=loader(false)("apps/web/components/encounters/AdmitDrawer.tsx"),open=()=>show(h(AdmitDrawer,{patient:P,encounter:V,name:"Synthetic One",lang:"en",onClose(){}}));
+ serve(waiting(()=>({items:[],truncated:false}),{bed:{ward:"MED",bed:"1"}}));let page=await open();await wait();assert.equal(anyButton("Tell the ward"),undefined);assert.match(document.body.textContent,/already requested/);await page.close();
+ let answer=503;serve(waiting(()=>answer));page=await open();await wait();assert.match(document.body.textContent,/could not be read/);assert.equal(document.querySelector("#cw-admit-why"),null);
+ answer={items:[],truncated:false};await press(anyButton("Try again"));await wait();assert.ok(anyButton("Tell the ward"));assert.equal(sent.length,0);await page.close();
+});
+test("Admissions page: the same request without its ward message is said, and the button sends only that message",async()=>{
+ const load=loader(false),{AdmissionWorkbench}=load("apps/web/components/encounters/EncounterCommands.tsx"),{setEncounterContext}=load("apps/web/components/encounters/encounter-context.ts");
+ serve(waiting(()=>({items:[],truncated:false})));
+ const base=globalThis.fetch;globalThis.fetch=async(i,n)=>{const a=await base(i,n);if(!/longitudinal\/.*\/summary$/.test(String(i)))return a;const v=await a.json();return new Response(JSON.stringify({...v,data:{...v.data,admissionApproved:true,bedProposed:false,transferRequested:false,transferAccepted:false}}),{status:200});};
+ setEncounterContext({patient:P,encounter:V});const page=await show(h(AdmissionWorkbench));await wait(400);
+ assert.match(document.body.textContent,/the ward does not see it yet/);await type("#ad-reason","Severe malaria");
+ await press(anyButton("Request admission"));await wait(300);
+ assert.equal(calls.includes("encounter.request_admission"),false);assert.equal(sent.filter(x=>/admission-request\//.test(x.p)).length,1);assert.doesNotMatch(document.body.textContent,/the ward does not see it yet/);
+ await page.close();
+});
 test("a planned visit is checked in and made active without two more presses",async()=>{
  serve({stage:"PLANNED"});const {openPlannedVisit}=loader(false)("apps/web/components/encounters/visit-commands.ts");let n=0;
  assert.equal(await openPlannedVisit(P,V,()=>"id"+n++),true);assert.deepEqual(calls,["encounter.checkin","encounter.activate"]);
@@ -390,12 +421,12 @@ test("Consultation page: refused reads are not sent; the admission asked for and
  const asked=[];
  for(const may of [false,true]){
   asked.length=0;
-  const world=serve({route:p=>{asked.push(p);return /beds\/proxy\/placement/.test(p)?404:/scheduling\/proxy\/follow-ups/.test(p)?[{followUpId:T,patientRef:P,dueOn:"2026-12-30",reason:"Check the wound",status:"OPEN",stands:"DUE",appointmentId:null},{followUpId:R,patientRef:V,dueOn:"2026-12-30",reason:"Someone else",status:"OPEN",appointmentId:null}]:undefined;}});
+  const world=serve({route:p=>{asked.push(p);return /beds\/proxy\/admission-requests/.test(p)?{items:may?[{encounterId:V,patientId:P,reason:"Severe malaria"}]:[],truncated:false}:/beds\/proxy\/placement/.test(p)?404:/scheduling\/proxy\/follow-ups/.test(p)?[{followUpId:T,patientRef:P,dueOn:"2026-12-30",reason:"Check the wound",status:"OPEN",stands:"DUE",appointmentId:null},{followUpId:R,patientRef:V,dueOn:"2026-12-30",reason:"Someone else",status:"OPEN",appointmentId:null}]:undefined;}});
   world.admission=true;
   const word=may?"available":"role";
   const page=await show(h(ViewerAccess.Provider,{value:{"read.patientCover":word,"read.insurers":word,"read.healthIds":word}},h(Overview,{patientId:P,encounterId:V,locale:"en"})));await wait(900);
   for(const read of [/insurance\/proxy\/coverages/,/insurance\/proxy\/payers/,/health-id-links/])assert.equal(asked.some(p=>read.test(p)),may,String(read));
-  assert.match(page.host.querySelector("[data-band-waiting]")?.textContent??"",/Admission requested, waiting for a bed/);
+  assert.match(page.host.querySelector("[data-band-waiting]")?.textContent??"",may?/Admission requested, waiting for a bed/:/the ward was not told: press Admit/);
   await press(anyButton("Full record"));const tab=[...page.host.querySelectorAll("[role=tab]")].find(b=>/follow-up/i.test(b.textContent));assert.match(tab.textContent,/1/,"counted");await press(tab);
   assert.match(page.host.querySelector("[data-follow-ups]")?.textContent??page.host.textContent,/Check the wound/);assert.doesNotMatch(page.host.textContent,/Someone else/);
   await page.close();

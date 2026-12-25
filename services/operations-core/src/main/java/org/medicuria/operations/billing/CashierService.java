@@ -447,11 +447,15 @@ public class CashierService {
   });
  }
 
+ /** Payments p and deposits d that reached the hospital: one a second person marked "Not received" was never its money, so it is in no sum of money received. */
+ static final String ARRIVED_PAYMENT="AND NOT EXISTS(SELECT 1 FROM medicuria_operations.m19_refunds nr WHERE nr.cell_id=p.cell_id AND nr.facility_id=p.facility_id AND nr.payment_id=p.payment_id AND nr.kind='NOT_RECEIVED' AND nr.status='SETTLED') ",
+  ARRIVED_DEPOSIT="AND NOT EXISTS(SELECT 1 FROM medicuria_operations.m19_deposit_refunds nr WHERE nr.cell_id=d.cell_id AND nr.facility_id=d.facility_id AND nr.deposit_id=d.deposit_id AND nr.kind='NOT_RECEIVED' AND nr.status='SETTLED') ";
+
  /**
   * GET payments/totals?days=n: money received on each of the last n days of the hospital (today included) and today's money by hour, way to pay and
   * category, added up here over every confirmed payment. The lists of payments stop at 200 rows, so no screen adds up a day from them.
   * Payments are counted on the day they were confirmed, as on the receipts. Deposits and money given back stand beside them in fields of their own, so a
-  * page can show the same money as the shift. A transfer marked as never received is not money given back. Currencies are never added together. A payment is shared over the categories of its bill in proportion to their amounts on it; the parts add up to the payment.
+  * page can show the same money as the shift. A transfer marked as never received is neither money received nor money given back. Currencies are never added together. A payment is shared over the categories of its bill in proportion to their amounts on it; the parts add up to the payment.
   */
  public Map<String,Object> totals(OperationWorkflow.Actor a,int days){
   a.require("m19:read");
@@ -461,7 +465,7 @@ public class CashierService {
   java.sql.Timestamp from=java.sql.Timestamp.from(first.atStartOfDay(zone).toInstant()),day=java.sql.Timestamp.from(today.atStartOfDay(zone).toInstant()),
    until=java.sql.Timestamp.from(today.plusDays(1).atStartOfDay(zone).toInstant());
   String tz=zone.equals(java.time.ZoneOffset.UTC)?"UTC":zone.getId();
-  String where="WHERE p.cell_id=? AND p.facility_id=? AND p.status='CONFIRMED' AND p.resolved_at>=? AND p.resolved_at<? ";
+  String where="WHERE p.cell_id=? AND p.facility_id=? AND p.status='CONFIRMED' AND p.resolved_at>=? AND p.resolved_at<? "+ARRIVED_PAYMENT;
   return core.scoped(a,()->{
    Map<String,Map<String,Object>> out=new TreeMap<>();
    // A currency is listed as soon as it has a payment, a deposit or money given back.
@@ -480,7 +484,7 @@ public class CashierService {
    }
    // Deposits (direct payments too) count on the day they are received, not again when they are used on a bill.
    for(Map<String,Object> r:core.jdbc.queryForList("SELECT d.currency,to_char(d.issued_at AT TIME ZONE ?,'YYYY-MM-DD') AS d,d.tender_code,sum(d.amount_minor) AS amount,count(*) AS receipts FROM medicuria_operations.m19_folio_deposits d "+
-     "WHERE d.cell_id=? AND d.facility_id=? AND d.issued_at>=? AND d.issued_at<? GROUP BY 1,2,3 ORDER BY 1,2,3",tz,a.cell(),a.facility(),from,until)){
+     "WHERE d.cell_id=? AND d.facility_id=? AND d.issued_at>=? AND d.issued_at<? "+ARRIVED_DEPOSIT+"GROUP BY 1,2,3 ORDER BY 1,2,3",tz,a.cell(),a.facility(),from,until)){
     Map<String,Object> c=of.apply(r);
     long amount=((Number)r.get("amount")).longValue(),receipts=((Number)r.get("receipts")).longValue();
     for(Map<String,Object> x:list(c,"byDay"))if(x.get("day").equals(r.get("d")))x.merge("depositsMinor",amount,(o,n)->(Long)o+(Long)n);
@@ -497,7 +501,7 @@ public class CashierService {
    // The hours of today hold the same money as the day: payments, deposits, and what was paid back, each in its own field.
    for(Map<String,Object> r:core.jdbc.queryForList("SELECT x.currency,extract(hour FROM x.moment AT TIME ZONE ?)::int AS h,sum(x.paid) AS amount,sum(x.receipts) AS receipts,sum(x.kept) AS kept,sum(x.back) AS back FROM ("+
      "SELECT p.currency,p.resolved_at AS moment,p.amount_minor AS paid,1 AS receipts,0 AS kept,0 AS back FROM medicuria_operations.m19_payments p "+where+
-     "UNION ALL SELECT d.currency,d.issued_at,0,0,d.amount_minor,0 FROM medicuria_operations.m19_folio_deposits d WHERE d.cell_id=? AND d.facility_id=? AND d.issued_at>=? AND d.issued_at<? "+
+     "UNION ALL SELECT d.currency,d.issued_at,0,0,d.amount_minor,0 FROM medicuria_operations.m19_folio_deposits d WHERE d.cell_id=? AND d.facility_id=? AND d.issued_at>=? AND d.issued_at<? "+ARRIVED_DEPOSIT+
      "UNION ALL "+backAt.formatted("m19_refunds")+"UNION ALL "+backAt.formatted("m19_deposit_refunds")+") x GROUP BY 1,2 ORDER BY 1,2",
      tz,a.cell(),a.facility(),day,until,a.cell(),a.facility(),day,until,a.cell(),a.facility(),day,until,a.cell(),a.facility(),day,until)){
     Map<String,Object> m=amount("hour",((Number)r.get("h")).intValue(),((Number)r.get("amount")).longValue(),((Number)r.get("receipts")).longValue());

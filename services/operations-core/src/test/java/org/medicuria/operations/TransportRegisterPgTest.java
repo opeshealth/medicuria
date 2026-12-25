@@ -101,6 +101,27 @@ final class TransportRegisterPgTest {
    "VALUES('"+UUID.randomUUID()+"','"+cell+"','"+facility+"','"+id(c2)+"','exceptions','a1','OPEN','CLOSED','"+crew+"','"+crew+"','"+crew+"',true,false,'self',2);COMMIT;"));
  }
 
+ /** With one dispatcher an escalated delay can be closed by who escalated it; a hospital that asks for a second person gets one, also from the database. */
+ @Test void anEscalatedDelayIsResolvedByOnePersonUnlessTheHospitalAsksForASecond(){
+  ready();var s=svc();
+  java.util.function.Supplier<UUID> escalated=()->{UUID c=id(s.create(as(crew,ALL),new TransportRegisterService.CreateRequest(UUID.randomUUID(),"exceptions",Map.of("f0","LT 7","f1","Road closed"),null)));
+   s.step(as(dispatcher,ALL),c,new TransportRegisterService.StepRequest(UUID.randomUUID(),1,"a0","Late"));return c;};
+  UUID first=escalated.get();
+  assertEquals("CLOSED",s.step(as(dispatcher,ALL),first,new TransportRegisterService.StepRequest(UUID.randomUUID(),2,"a1","Road open")).get("status"));
+  var last=s.steps(as(dispatcher,ALL),first).getLast();
+  assertEquals(true,last.get("self_approved"),"the history says that no second person was there");
+  assertEquals(true,admin().queryForObject("SELECT single_person_allowed FROM medicuria_operations.transport_register_steps WHERE case_id=? AND step='a1'",Boolean.class,first));
+  assertEquals(1,admin().queryForObject("SELECT count(*) FROM medicuria_operations.audit_events WHERE cell_id=? AND action='REGISTER_EXCEPTIONS_A1'",Integer.class,cell));
+  // Only the escalated delay: the reporter still does not close an own report that nobody looked at.
+  UUID own=id(s.create(as(crew,ALL),new TransportRegisterService.CreateRequest(UUID.randomUUID(),"exceptions",Map.of("f0","LT 8","f1","Flat tyre"),null)));
+  assertEquals("decider_must_be_independent",code(()->s.step(as(crew,ALL),own,new TransportRegisterService.StepRequest(UUID.randomUUID(),1,"a1","Done"))));
+  admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M25','escalated_delay_second_person','1'::jsonb,?)",cell,facility,dispatcher);
+  UUID second=escalated.get();
+  assertEquals("decider_must_be_independent",code(()->s.step(as(dispatcher,ALL),second,new TransportRegisterService.StepRequest(UUID.randomUUID(),2,"a1","Road open"))));
+  assertEquals("CLOSED",s.step(as(ward,ALL),second,new TransportRegisterService.StepRequest(UUID.randomUUID(),2,"a1","Road open")).get("status"));
+  assertEquals(false,s.steps(as(dispatcher,ALL),second).getLast().get("self_approved"));
+ }
+
  /** A vehicle added on the Fleet page stands on the dispatch board at once, once, and can be marked busy there. */
  @Test void aVehicleOfTheFleetPageStandsOnTheDispatchBoard(){
   ready();DataSource ds=ds();var st=store(ds);

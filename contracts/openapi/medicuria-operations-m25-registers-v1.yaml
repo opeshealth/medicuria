@@ -6,6 +6,7 @@ info:
     Transport requests, Dispatch assignment, Trips and handover, Delays and exceptions as recorded cases (operations-core V920). A case keeps the drawn fields as written (f0..f9), the drawn state and every step. The drawn steps, their permission, the second
     person and the reason are read from the register transition table that the database also checks. A second-person step is refused for
     the person who created the case or took the previous step unless the hospital setting register_single_person_allowed allows it.
+    Resolving an escalated delay (exceptions a1 from ALERT) follows its own setting escalated_delay_second_person (default 0: one person may do it).
     Every write is idempotent (commandId in the body) and writes its step, audit and outbox rows in one transaction; FORCE row-level security per cell
     and facility. No step reaches an outside party. m25:read reads every case. m25:request creates a transport request and reads only the requests the caller made.
 servers:
@@ -135,5 +136,6 @@ components:
         actor_id: {type: string, format: uuid}
         note: {type: [string, 'null']}
         second_person: {type: boolean}
+        self_approved: {type: boolean, description: A second-person step that the creator or the previous actor took, as the hospital setting allowed.}
         version: {type: integer}
         occurred_at: {type: string, format: date-time}

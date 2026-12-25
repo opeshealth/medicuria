@@ -21,7 +21,7 @@ import {useBilling,useBillingFlow} from "../ui";
 import {buildConfigBody} from "../../../lib/billing-and-cashier/i18n";
 import {Actions,Badge,Btn,Card,Chart,Donut,Grid2,HBars,Head,KV,Kpis,Line,List,Note,Page,Row,Tabs,useToast} from "./Kit";
 import type {Act,Col} from "./Kit";
-import {isCashAccount,isRequest,listOf,moneyAccounts,numv,sentOrSaved,stateWord,str,useFmt,useGet,usePaged,useStartView,useTenders} from "./data";
+import {isCashAccount,isRequest,listOf,moneyAccounts,numv,sentOrSaved,stateWord,str,useAccountMissing,useFmt,useGet,usePaged,useStartView,useTenders} from "./data";
 import type {Row as R} from "./data";
 import {expenseState as st,oneList,sameBill,stillOwed} from "../../../lib/billing-and-cashier/receipt-state";
 import {refusal} from "./CashierDesk";
@@ -299,6 +299,8 @@ export function Expenses(){
  const w=useW();const f=useFmt();const {digits,lang}=useBilling();const flow=useBillingFlow();const toast=useToast();const tenders=useTenders();const pr=usePrint();const setting=useSetting();
  const noPrint=flow.can("m19:print")?undefined:w("Your job does not print these papers.");
  const [tick,setTick]=useState(0);const [open,setOpen]=useState<string|null>(null);const [sel,setSel]=useState<string|null>(null);
+ // A bill is booked as owed to the supplier when it is approved, unless the hospital switched that off: then the account is not needed.
+ const missing=useAccountMissing("SUPPLIER_PAYABLE"),noSupplier=numv(setting("expense_accrual_on_approve"))===1?missing:undefined;
  const startView=useStartView();
  const list=usePaged("expenses",{},[tick],200);
  // Every bill still to be paid is read apart, so that the ages and the duplicate check never lose the oldest ones.
@@ -339,7 +341,7 @@ export function Expenses(){
   <List key={startView} startChip={startView==="draft"?"Draft":undefined} label={w("Expenses")} rows={rows} more={list.more} cols={cols} rowKey={e=>str(e.expenseId)} search={e=>str(e.billNumber)+" "+str(e.vendorName)+" "+str(e.description)} chips={["Draft","Approved","Paid",...(rows.some(e=>st(e)==="Refused")?["Refused"]:[])].map(k=>({key:k,label:w(k)}))} chipOf={e=>[st(e)]}
    sel={sel} onSel={k=>{setSel(k);setOpen(null);}} empty={w("Nothing to show.")} panel={e=>{
     const appr:Act={id:"appr",label:w("Approve"),icon:<CheckCheck aria-hidden="true"/>,kind:"p",disabled:e.recordedByMe===true?w("You recorded it: another person must approve"):!flow.can("m19:refund_approve")?w("Your job does not approve bills."):e.canApprove===false?w("Another person must give the second signature."):undefined,
-     form:{title:w("Approve"),ok:w("Approve"),info:w("Never your own expense."),fields:[{k:"c",label:w("Bill and delivery checked"),type:"check"}],
+     form:{title:w("Approve"),ok:w("Approve"),disabled:noSupplier,info:noSupplier??w("Never your own expense."),fields:[{k:"c",label:w("Bill and delivery checked"),type:"check"}],
       run:async o=>{if(o.c!=="1")return w("Fill in:")+" "+w("Bill and delivery checked");const r=await call("POST","expenses/"+str(e.expenseId)+"/approve",{body:{}});if(!r.ok)return refusal(w,r.code);done(w("Saved"));return "";}}};
     // Above the hospital's limit two people sign: the first signature is its own step.
     const sign:Act={id:"signex",label:w("Sign first"),icon:<CheckCheck aria-hidden="true"/>,kind:"p",form:{title:w("Sign first"),ok:w("Sign first"),info:w("This amount needs two signatures. Another person approves it after you."),fields:[{k:"c",label:w("Bill and delivery checked"),type:"check"}],

@@ -77,7 +77,7 @@ const D={
   entryHint:"For example: parent. It is saved as a short code.",add:"Add",turnOff:"Turn off",turnOn:"Turn on",inUse:"In use",off:"Off",
   needEntry:"Give the entry in 2 to 64 letters or numbers.",list:"List",
   selected:"Selected",
- cut:"This list shows 100 items: those still waiting come first, the oldest at the top. Finished ones may be missing here.",
+ threadsCut:"This list shows 100 conversations: patients waiting for an answer come first, the newest message at the top. Older answered or closed ones may be missing here.",cut:"This list shows 100 items: those still waiting come first, the oldest at the top. Finished ones may be missing here.",
   codes:{independent_checker_required:"A different member of staff must do this step.",stale_version:"Someone changed this record a moment ago. Refresh and try again.",
    invalid_transition:"This record is no longer waiting for this step.",thread_closed:"This conversation is closed.",permission_denied:"Your role does not allow this action.",
    idempotency_collision:"This request was already sent with other values. Refresh and try again.",
@@ -127,7 +127,7 @@ const D={
   entryHint:"Par exemple : parent. Elle est enregistrée sous forme de code court.",add:"Ajouter",turnOff:"Désactiver",turnOn:"Activer",inUse:"Utilisée",off:"Désactivée",
   needEntry:"Indiquez l’entrée en 2 à 64 lettres ou chiffres.",list:"Liste",
   selected:"Sélection",
- cut:"Cette liste montre 100 éléments : ceux qui attendent encore d’abord, le plus ancien en premier. Des éléments terminés peuvent manquer ici.",
+ threadsCut:"Cette liste montre 100 conversations : d’abord les patients qui attendent une réponse, le message le plus récent en haut. Des conversations plus anciennes, déjà traitées ou fermées, peuvent manquer ici.",cut:"Cette liste montre 100 éléments : ceux qui attendent encore d’abord, le plus ancien en premier. Des éléments terminés peuvent manquer ici.",
   codes:{independent_checker_required:"Un autre membre du personnel doit faire cette étape.",stale_version:"Quelqu’un vient de modifier cet élément. Actualisez et réessayez.",
    invalid_transition:"Cet élément n’attend plus cette étape.",thread_closed:"Cette conversation est fermée.",permission_denied:"Votre rôle ne permet pas cette action.",
    idempotency_collision:"Cette demande a déjà été envoyée avec d’autres valeurs. Actualisez et réessayez.",
@@ -261,7 +261,7 @@ function MessagesDesk(s:Shared){
    <FormError message={openFail||null}/>
    {list.phase==="ready"&&(list.rows.length===0?<StateMessage kind="empty" message={t.threadsEmpty}/>:<div className={styles.tools}>
     <ListTools t={t} lang={lang} query={query} setQuery={setQuery} view={view} setView={setView} counts={counts} idPrefix="m18-threads"/>
-    {list.rows.length>=100&&<p className={styles.note} role="status">{t.cut}</p>}
+    {list.rows.length>=100&&<p className={styles.note} role="status">{t.threadsCut}</p>}
     <TabPanel idPrefix="m18-threads" tabKey={view} active>
      <WorklistTable caption={t.threads} columns={columns} rows={visible} rowKey={r=>r.id} state={visible.length?undefined:{kind:"empty",message:t.noMatch}}/>
     </TabPanel>

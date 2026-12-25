@@ -2292,7 +2292,7 @@
   "/api/v1/clinical/nursing/tasks/escalation-sweep": {
    "post": {
     "operationId": "escalateOverdueCriticalTasks",
-    "summary": "Escalate overdue critical tasks through the outbox (M37 consumes the event)",
+    "summary": "Escalate overdue critical tasks through the outbox (M37 consumes the event). Tasks of an ended stay, and tasks whose alert moment passed longer ago than m10.tasks.overdueAlertHours, are left out",
     "x-kind": "task.sweep",
     "security": [
      {
@@ -7416,7 +7416,7 @@
   "/api/v1/clinical/nursing/task-reminder-settings": {
    "get": {
     "operationId": "getTaskReminderSettings",
-    "summary": "Facility setting m10.tasks.reminderLeadMinutes: minutes before due time the assignee is reminded (install default 15, 1-240). Needs nursing_task:read, nursing_task:remind or clinical:workflow_rules.",
+    "summary": "Facility setting m10.tasks.reminderLeadMinutes: minutes before due time the assignee is reminded (install default 15, 1-240), and m10.tasks.overdueAlertHours (V1502): for how many hours after its alert moment an overdue critical task is still announced (install default 24, 1-720). Needs nursing_task:read, nursing_task:remind or clinical:workflow_rules.",
     "x-kind": "remind.settings",
     "security": [
      {
@@ -7437,6 +7437,14 @@
            "maximum": 240
           },
           "defaultLeadMinutes": {
+           "type": "integer"
+          },
+          "overdueAlertHours": {
+           "type": "integer",
+           "minimum": 1,
+           "maximum": 720
+          },
+          "defaultOverdueAlertHours": {
            "type": "integer"
           },
           "min": {
@@ -7499,7 +7507,7 @@
    },
    "post": {
     "operationId": "changeTaskReminderSettings",
-    "summary": "Change the reminder lead time (clinical:workflow_rules). Append-only version with author, time and reason; same command id replays.",
+    "summary": "Change the reminder lead time and, when sent, overdueAlertHours; left out, that value is kept (clinical:workflow_rules). Append-only version with author, time and reason; same command id replays.",
     "x-kind": "remind.changeSettings",
     "security": [
      {
@@ -7532,6 +7540,11 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 240
+         },
+         "overdueAlertHours": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 720
          },
          "reasonCode": {
           "type": "string",

@@ -356,6 +356,8 @@ jobs:
             tests/mortuary_known_values.test.mjs \
             tests/nurse_bedside_forms.test.mjs \
             tests/pharmacy_quantity_words.test.mjs \
+            tests/records_scheduling_detailed_view.test.mjs \
+            tests/register_and_privacy_office_rights.test.mjs tests/ward_round_right_patient.test.mjs \
             tests/theatre_one_form_steps.test.mjs \
             tests/theatre_standard_list.test.mjs \
             tests/walk_imaging_pages.test.mjs \

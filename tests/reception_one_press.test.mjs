@@ -159,6 +159,34 @@ test("a message of the system is read in one language and has a sender in words;
  assert.equal(ownWords("Give paracetamol / pas d’ibuprofène","en","staff-message"),"Give paracetamol / pas d’ibuprofène","nothing a person wrote is cut");
  assert.equal(noticeSender("M22_DECISION",null,"en"),"Automatic message");assert.equal(noticeSender("staff-message",null,"fr"),"Un collègue");assert.equal(noticeSender("staff-message","Sylvie Ekambi","fr"),"Sylvie Ekambi");
 });
+test("a notice of the system stored as a staff message is read in one language too; what a colleague wrote is never cut",()=>{
+ const {noticeRef,noticeSender,ownWords}=load("apps/web/lib/app-shell/notice-words.ts");
+ // Every internal message is stored with the template "staff-message": the server says which ones the system wrote (from_system).
+ const title="Your request was approved / Votre demande a été approuvée",sys=m=>noticeRef({template_ref:"staff-message",...m});
+ for(const m of [{from_system:true,title},{deep_link:"/workforce/my-profile",title},
+  // A service that sends no mark: title and text are both whole sentences in English, then in French.
+  {title:"A serious incident was reported / Un incident grave a été signalé",body:"Open the incident to read the report. / Ouvrez l’incident pour lire le rapport."}]){
+  assert.doesNotMatch(ownWords(m.title,"en",sys(m)),/ \/ /);assert.doesNotMatch(ownWords(m.title,"fr",sys(m)),/ \/ /);
+  assert.equal(noticeSender(sys(m),null,"en"),"Automatic message");assert.equal(noticeSender(sys(m),"Sylvie Ekambi","en"),"Sylvie Ekambi");}
+ const typed={title:"Give paracetamol / Pas d’ibuprofène",body:"Give paracetamol / Pas d’ibuprofène"};
+ assert.equal(ownWords(typed.title,"en",sys(typed)),typed.title);assert.equal(noticeSender(sys(typed),null,"en"),"A colleague");
+ // Each shape the services write: value after a label, several lines, two lines, English only, a title in brackets.
+ for(const [both,en,fr] of [
+  ["Repair the lift · Due / Échéance : 3 Jan 2027","Repair the lift · Due: 3 Jan 2027","Repair the lift · Échéance : 3 Jan 2027"],
+  ["Report / Rapport : Q3 a / b · Reason / Motif : late","Report: Q3 a / b · Reason: late","Rapport : Q3 a / b · Motif : late"],
+  ["Stock request / Demande de stock SR-12 · Reason / Motif : none left","Stock request SR-12 · Reason: none left","Demande de stock SR-12 · Motif : none left"],
+  ["From / Du 3 Jan to / au 5 Jan","From 3 Jan to 5 Jan","Du 3 Jan au 5 Jan"],
+  ["Major incident alert / Alerte incident majeur","Major incident alert","Alerte incident majeur"],
+  ["Incident / Incident : Bus\nPlace / Lieu : Akwa\nReason / Motif : crash","Incident: Bus\nPlace: Akwa\nReason: crash","Incident : Bus\nLieu : Akwa\nMotif : crash"],
+  ["Your request was refused. Open the page to read the reason.\nVotre demande a été refusée. Ouvrez la page pour lire le motif.","Your request was refused. Open the page to read the reason.","Votre demande a été refusée. Ouvrez la page pour lire le motif."],
+  ["Your request was refused: Refund\nReason: x\nVotre demande a été refusée : Remboursement\nMotif : x","Your request was refused: Refund\nReason: x","Votre demande a été refusée : Remboursement\nMotif : x"],
+  ["Call a doctor now. / Appelez un médecin maintenant. (Check the mother now / Voir la mère maintenant)","Call a doctor now. (Check the mother now)","Appelez un médecin maintenant. (Voir la mère maintenant)"],
+  ["Critical observation awaiting acknowledgement","Critical observation awaiting acknowledgement","Constantes vitales critiques en attente d’accusé de réception"],
+  ["Blood bag does not match the patient / Poche de sang : discordance","Blood bag does not match the patient","Poche de sang : discordance"]]){
+  assert.equal(ownWords(both,"en","system"),en);assert.equal(ownWords(both,"fr","system"),fr);}
+ // A notice in one language whose second line is a label and a French job name stays whole.
+ const one="A. Ekambi approved the request for B. Ngo.\nJob: Chef de service";assert.equal(ownWords(one,"en","system"),one);
+});
 for(const [name,answer,words] of [["empty",{body:{practitioners:[],limitedToDuty:false}},/staff list is empty/],["unread",{status:503,body:{code:"unavailable"}},/could not be read/]])
 test("a new check-in point is made although the staff list is "+name+": the doctor is added later",async()=>{
  const s=serve(url=>url.includes("staff-candidates")?answer:url.endsWith("/questions")?{body:{questions:[]}}:url.endsWith("/points")?{body:{pointId:POINT,canManage:true,points:[]}}:{body:{items:[]}});

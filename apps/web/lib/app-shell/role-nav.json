@@ -5126,9 +5126,11 @@
        ]
       },
       {
-       "en": "Stores",
-       "fr": "Magasin",
+       "en": "Inventory",
+       "fr": "Inventaire",
        "icon": "Warehouse",
+       "href": "/workforce/pharmacy/medication-stock-and-expiry?view=stock",
+       "area": "M13",
        "ids": [
         "M22-S01"
        ]

@@ -90,3 +90,12 @@ test("each programme form sends the field names and choices of the service",asyn
  }
  assert.equal(seen,Object.keys(FORM_REGISTERS).length);
 });
+/** The dietitian saw an older worklist, with its own title and "Skip to content", under Patients and diets. */
+test("a kitchen page never holds a second page; the earlier screen opens on its own and is still reached",()=>{
+ const web=p=>readFileSync(new URL("../apps/web/"+p,import.meta.url),"utf8"),page=web("app/workforce/clinical/[screenId]/page.tsx"),drawn=web("app/workforce/nutrition/[screen]/page.tsx");
+ assert.match(page,/asked\.view==="detailed"\|\|asked\.patient\)return <DrawnWithDetailed backHref=\{home\}><Old\/>/);
+ assert.doesNotMatch(page,/<DrawnWithClassic drawn=\{<SupportClinicsScreen/);
+ for(const id of ["M26-S01","M26-S02","M26-S03","M26-S04"])assert.ok(page.includes('"'+id+'":{page:')&&drawn.includes('"'+id+'"'),id);
+ assert.match(web("components/nutrition/ui.tsx"),/path\+"\?view=detailed"/);
+ assert.doesNotMatch(web("components/support-clinics/connections-18.ts"),/link:link\("M26-/);
+});

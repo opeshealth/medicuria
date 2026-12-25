@@ -57,7 +57,7 @@ export function DepartmentRoleDialog({person,candidate,departmentId,onClose,onSa
  };
  /** A new person with every part saved: the form closes and the page says so, like every other form. A part that waits for somebody stays on screen. */
  const finish=(file:Saved|Existing,lines:OutcomeLine[])=>{
-  if(!person&&lines.every(l=>l.tone==="ok")){say(t("Staff record saved: ","Fiche enregistrée : ")+file.name+" · "+file.number+". "+t("The person starts as Onboarding; the start of work waits for a second person in Human Resources.","La personne commence en intégration ; la prise de service attend une seconde personne des Ressources humaines."));onClose();return;}
+  if(!person&&lines.every(l=>l.tone==="ok")){say(t("Staff record saved: ","Fiche enregistrée : ")+file.name+" · "+file.number+". "+t("The person starts as Onboarding; the start of work waits for a second person: Human Resources or the director.","La personne commence en intégration ; la prise de service attend une seconde personne : les Ressources humaines ou la direction."));onClose();return;}
   setDone(lines);
  };
  async function submit(e:React.FormEvent){
@@ -85,7 +85,7 @@ export function DepartmentRoleDialog({person,candidate,departmentId,onClose,onSa
   <form className="cx-form" onSubmit={e=>void submit(e)} noValidate>
    <div className="ch"><h2 id="hrp-dept-title">{title}</h2><Btn label={t("Close","Fermer")} icon={X} onClick={onClose}/></div>
    {person&&<p className="fnote">{person.name} · {person.number}</p>}
-   {saved&&<DwNote tone="ok">{t("The staff record is saved: ","La fiche de l’employé est enregistrée : ")}<b>{saved.name}</b> · {saved.number}. {t("The person starts as Onboarding; the start of work waits for a second person in Human Resources.","La personne commence en intégration ; la prise de service attend une seconde personne des Ressources humaines.")}</DwNote>}
+   {saved&&<DwNote tone="ok">{t("The staff record is saved: ","La fiche de l’employé est enregistrée : ")}<b>{saved.name}</b> · {saved.number}. {t("The person starts as Onboarding; the start of work waits for a second person: Human Resources or the director.","La personne commence en intégration ; la prise de service attend une seconde personne : les Ressources humaines ou la direction.")}</DwNote>}
    {!known&&<>
     <label><span>{t("Given name","Prénom")} *</span><input value={who.given} maxLength={200} required onChange={e=>setWho({...who,given:e.target.value})}/></label>
     <label><span>{t("Family name","Nom")} *</span><input value={who.family} maxLength={200} required onChange={e=>setWho({...who,family:e.target.value})}/></label></>}

@@ -243,7 +243,7 @@ public class BillingPrintService {
    String cur=p.get("currency").toString().trim();int dg=digits(a,cur);
    Map<String,Object> rc=core.jdbc.queryForMap("SELECT receipt_number,invoice_number,amount_minor,tender_code,received_minor,change_minor,balance_after_minor,issued_by,issued_at FROM medicuria_operations.m19_receipts WHERE cell_id=? AND facility_id=? AND payment_id=?",a.cell(),a.facility(),paymentId);
    List<UUID> journal=core.jdbc.queryForList("SELECT journal_id FROM medicuria_operations.m19_journals WHERE cell_id=? AND facility_id=? AND kind='PAYMENT' AND source_id=?",UUID.class,a.cell(),a.facility(),paymentId);
-   List<Map<String,Object>> refunds=core.jdbc.queryForList("SELECT status,amount_minor FROM medicuria_operations.m19_refunds WHERE cell_id=? AND facility_id=? AND payment_id=? ORDER BY requested_at",a.cell(),a.facility(),paymentId);
+   List<Map<String,Object>> refunds=core.jdbc.queryForList("SELECT status,amount_minor,kind FROM medicuria_operations.m19_refunds WHERE cell_id=? AND facility_id=? AND payment_id=? ORDER BY requested_at",a.cell(),a.facility(),paymentId);
    Map<String,Object> s=new LinkedHashMap<>();
    s.put("paymentId",paymentId.toString());s.put("receiptNumber",rc.get("receipt_number"));s.put("invoiceId",p.get("invoice_id").toString());s.put("invoiceNumber",rc.get("invoice_number"));
    s.put("amountMinor",rc.get("amount_minor"));s.put("currency",cur);s.put("minorDigits",dg);s.put("tenderCode",rc.get("tender_code"));
@@ -423,33 +423,39 @@ public class BillingPrintService {
  }
 
  // ------------------------------------------------------------------ DOC-M19-09 daily cashier report
- /** Facility totals for [from, until). The caller states the period (no business-day or time-zone rule is assumed); figures are sums of stored amounts only. */
+ /** Money received is payments and deposits, as on the Reports page; a transfer marked "Not received" is neither received nor given back.
+  *  Facility totals for [from, until). The caller states the period (no business-day or time-zone rule is assumed); figures are sums of stored amounts only. */
  public Map<String,Object> printDailyReport(Cmd c,java.time.Instant from,java.time.Instant until,String loc){
   OperationWorkflow.Actor a=c.actor();a.require("m19:print");String locale=locale(loc);
   if(from==null||until==null||!from.isBefore(until))throw BillingException.bad("invalid_period");
   return printing(c,BillingCore.fingerprint("print.daily","loc",locale,"from",from,"until",until),()->{
    Map<String,Object> t=activeTemplate(a,"DOC-M19-09",locale);
    Timestamp f=Timestamp.from(from),u=Timestamp.from(until);
-   List<Map<String,Object>> pays=withDigits(a,core.jdbc.queryForList("SELECT currency,tender_code,count(*) AS n,COALESCE(sum(amount_minor),0) AS total_minor FROM medicuria_operations.m19_payments "+
-    "WHERE cell_id=? AND facility_id=? AND status='CONFIRMED' AND resolved_at>=? AND resolved_at<? GROUP BY currency,tender_code ORDER BY currency,tender_code",a.cell(),a.facility(),f,u));
+   List<Map<String,Object>> pays=withDigits(a,core.jdbc.queryForList("SELECT currency,tender_code,count(*) AS n,COALESCE(sum(amount_minor),0) AS total_minor FROM medicuria_operations.m19_payments p "+
+    "WHERE cell_id=? AND facility_id=? AND status='CONFIRMED' AND resolved_at>=? AND resolved_at<? "+CashierService.ARRIVED_PAYMENT+"GROUP BY currency,tender_code ORDER BY currency,tender_code",a.cell(),a.facility(),f,u));
+   List<Map<String,Object>> deposits=withDigits(a,core.jdbc.queryForList("SELECT currency,tender_code,count(*) AS n,COALESCE(sum(amount_minor),0) AS total_minor FROM medicuria_operations.m19_folio_deposits d "+
+    "WHERE cell_id=? AND facility_id=? AND issued_at>=? AND issued_at<? "+CashierService.ARRIVED_DEPOSIT+"GROUP BY currency,tender_code ORDER BY currency,tender_code",a.cell(),a.facility(),f,u));
+   List<Map<String,Object>> depositRefunds=withDigits(a,core.jdbc.queryForList("SELECT currency,count(*) AS n,COALESCE(sum(amount_minor),0) AS total_minor FROM medicuria_operations.m19_deposit_refunds "+
+    "WHERE cell_id=? AND facility_id=? AND status='SETTLED' AND kind IS DISTINCT FROM 'NOT_RECEIVED' AND settled_at>=? AND settled_at<? GROUP BY currency ORDER BY currency",a.cell(),a.facility(),f,u));
    List<Map<String,Object>> refunds=withDigits(a,core.jdbc.queryForList("SELECT currency,count(*) AS n,COALESCE(sum(amount_minor),0) AS total_minor FROM medicuria_operations.m19_refunds "+
-    "WHERE cell_id=? AND facility_id=? AND status='SETTLED' AND settled_at>=? AND settled_at<? GROUP BY currency ORDER BY currency",a.cell(),a.facility(),f,u));
+    "WHERE cell_id=? AND facility_id=? AND status='SETTLED' AND kind IS DISTINCT FROM 'NOT_RECEIVED' AND settled_at>=? AND settled_at<? GROUP BY currency ORDER BY currency",a.cell(),a.facility(),f,u));
    List<Map<String,Object>> invoices=withDigits(a,core.jdbc.queryForList("SELECT currency,count(*) AS n,COALESCE(sum(total_minor),0) AS total_minor FROM medicuria_operations.m19_invoices "+
     "WHERE cell_id=? AND facility_id=? AND status IN('ISSUED','SETTLED') AND issued_at>=? AND issued_at<? GROUP BY currency ORDER BY currency",a.cell(),a.facility(),f,u));
    List<Map<String,Object>> shifts=withDigits(a,core.jdbc.queryForList("SELECT shift_id,cashier_id,currency,status,opening_float_minor,counted_cash_minor,expected_cash_minor,variance_minor,opened_at,closed_at FROM medicuria_operations.m19_shifts "+
     "WHERE cell_id=? AND facility_id=? AND opened_at>=? AND opened_at<? ORDER BY opened_at,shift_id LIMIT 501",a.cell(),a.facility(),f,u));
    boolean truncated=shifts.size()>500;if(truncated)shifts=new ArrayList<>(shifts.subList(0,500));
-   Map<String,long[]> net=new TreeMap<>();   // currency -> {paid, refunded}
-   for(Map<String,Object> p:pays)net.computeIfAbsent(p.get("currency").toString(),k->new long[2])[0]+=((Number)p.get("total_minor")).longValue();
-   for(Map<String,Object> r:refunds)net.computeIfAbsent(r.get("currency").toString(),k->new long[2])[1]+=((Number)r.get("total_minor")).longValue();
+   Map<String,long[]> net=new TreeMap<>();   // currency -> {paid, refunds of payments and of deposits, deposits}
+   for(Map<String,Object> p:pays)net.computeIfAbsent(p.get("currency").toString(),k->new long[3])[0]+=((Number)p.get("total_minor")).longValue();
+   for(List<Map<String,Object>> back:List.of(refunds,depositRefunds))for(Map<String,Object> r:back)net.computeIfAbsent(r.get("currency").toString(),k->new long[3])[1]+=((Number)r.get("total_minor")).longValue();
+   for(Map<String,Object> d:deposits)net.computeIfAbsent(d.get("currency").toString(),k->new long[3])[2]+=((Number)d.get("total_minor")).longValue();
    List<Map<String,Object>> totals=new ArrayList<>();
    for(Map.Entry<String,long[]> e:net.entrySet()){
     Map<String,Object> row=new LinkedHashMap<>();row.put("currency",e.getKey());row.put("minorDigits",digits(a,e.getKey()));
-    row.put("paidMinor",e.getValue()[0]);row.put("refundedMinor",e.getValue()[1]);row.put("netMinor",e.getValue()[0]-e.getValue()[1]);totals.add(row);
+    row.put("paidMinor",e.getValue()[0]);row.put("depositsMinor",e.getValue()[2]);row.put("refundedMinor",e.getValue()[1]);row.put("netMinor",e.getValue()[0]+e.getValue()[2]-e.getValue()[1]);totals.add(row);
    }
    Map<String,Object> s=new LinkedHashMap<>();
    s.put("periodFrom",from.toString());s.put("periodUntil",until.toString());
-   s.put("paymentsByTender",pays);s.put("refunds",refunds);s.put("invoicesIssued",invoices);s.put("netByCurrency",totals);s.put("shifts",shifts);s.put("shiftsTruncated",truncated);
+   s.put("paymentsByTender",pays);s.put("depositsByTender",deposits);s.put("refunds",refunds);s.put("depositRefunds",depositRefunds);s.put("invoicesIssued",invoices);s.put("netByCurrency",totals);s.put("shifts",shifts);s.put("shiftsTruncated",truncated);
    // one original per exact period; printing the same period again is a DUPLICATE
    UUID periodId=UUID.nameUUIDFromBytes(("facility-period|"+a.facility()+"|"+from+"|"+until).getBytes(java.nio.charset.StandardCharsets.UTF_8));
    return store(c,a,"DOC-M19-09","FACILITY_PERIOD",periodId,locale,t,s,f,u,2,"");
@@ -1310,7 +1316,7 @@ private PrintRender.Letterhead letterhead(OperationWorkflow.Actor a,Map<String,O
    put("originalPayment","Original payment","Paiement d'origine");put("reason","Reason","Motif");put("requestedBy","Requested by","Demandé par");put("decidedBy","Approved by","Approuvé par");
    put("decisionNote","Decision note","Note de décision");put("settledBy","Settled by","Réglé par");put("settlementRef","Settlement reference","Référence de règlement");
    put("authorizedAmount","Authorized amount","Montant autorisé");put("tenderKind","Payment method kind","Nature du mode de paiement");
-   put("invoicesIssued","Invoices issued","Factures émises");put("shifts","Shifts","Postes de caisse");put("netByCurrency","Net collected","Net encaissé");put("truncated","List truncated","Liste tronquée");
+   put("invoicesIssued","Invoices issued","Factures émises");put("notReceived","Not received","Non reçu");put("shifts","Shifts","Postes de caisse");put("netByCurrency","Net collected","Net encaissé");put("truncated","List truncated","Liste tronquée");
    put("notOfficial","NOT OFFICIAL - receipt template not approved","NON OFFICIEL - modèle de reçu non approuvé");
    put("duplicate","DUPLICATE","DUPLICATA");put("issuer","Issuer","Émetteur");put("taxId","Tax identifier","Identifiant fiscal");put("series","Series","Série");
    put("invoiceNo","Invoice number","Numéro de facture");put("receiptNo","Receipt number","Numéro de reçu");put("issuedAt","Issued","Émise");put("status","Status","Statut");
@@ -1382,7 +1388,7 @@ private PrintRender.Letterhead letterhead(OperationWorkflow.Actor a,Map<String,O
    record Verification(String documentId,String code){}
    /** Wide ledger and statement documents print A4 landscape (@page below); every other copy prints A4 portrait. */
    static final Set<String> WIDE=Set.of("DOC-M19-07","DOC-M19-13","DOC-M19-20","DOC-M19-23","DOC-M19-24","DOC-M19-25","DOC-M19-26","DOC-M19-27","DOC-M19-28","DOC-M19-29","DOC-M19-30");
-   private static final String[] ROW_KEYS={"lines","charges","invoices","payments","refunds","deposits","accounts","paymentsByTender","shifts","allocations","rows","totalsByCurrency","invoicesIssued","netByCurrency"};
+   private static final String[] ROW_KEYS={"lines","charges","invoices","payments","refunds","deposits","accounts","paymentsByTender","depositsByTender","depositRefunds","shifts","allocations","rows","totalsByCurrency","invoicesIssued","netByCurrency"};
    /** Approximate printed pages from the snapshot's table rows (25 a portrait page, 18 a landscape page); always at least 1. The @page counters print the true numbers. */
    static int approxPages(String code,Map<String,Object> s){
     int rows=0;for(String k:ROW_KEYS)rows+=rows(s.get(k)).size();
@@ -1596,7 +1602,7 @@ private PrintRender.Letterhead letterhead(OperationWorkflow.Actor a,Map<String,O
      h.append("<section><h2>").append(l.apply("payments")).append("</h2>");
      kv(h,l,"amount",money(s.get("amountMinor"),dg,cur));kv(h,l,"tender",s.get("tenderCode"));kv(h,l,"received",money(s.get("receivedMinor"),dg,cur));
      kv(h,l,"change",money(s.get("changeMinor"),dg,cur));kv(h,l,"balanceAfter",money(s.get("balanceAfterMinor"),dg,cur));kv(h,l,"reference",s.get("reference"));
-     for(Map<String,Object> r:rows(s.get("refunds")))h.append("<p>").append(l.apply("refunds")).append(": ").append(esc(r.get("status"))).append(" ").append(esc(money(r.get("amount_minor"),dg,cur))).append("</p>");
+     for(Map<String,Object> r:rows(s.get("refunds")))h.append("<p>").append("NOT_RECEIVED".equals(r.get("kind"))?l.apply("notReceived")+":":l.apply("refunds")+": "+esc(r.get("status"))).append(" ").append(esc(money(r.get("amount_minor"),dg,cur))).append("</p>");
      h.append("</section><section><h2>").append(l.apply("accountability")).append("</h2>");
      kv(h,l,"cashier",s.get("cashierRef"));kv(h,l,"shift",s.get("shiftRef"));kv(h,l,"journal",s.get("ledgerJournalId"));
      if(!rows(s.get("journalLines")).isEmpty()){
@@ -1673,13 +1679,24 @@ private PrintRender.Letterhead letterhead(OperationWorkflow.Actor a,Map<String,O
      kv(h,l,"period",s.get("periodFrom")+" / "+s.get("periodUntil"));
      h.append("<section><h2>").append(l.apply("payments")).append("</h2><table><thead><tr><th>Cur.</th><th>").append(l.apply("tender")).append("</th><th>").append(l.apply("count")).append("</th><th>").append(l.apply("amount")).append("</th></tr></thead><tbody>");
      for(Map<String,Object> r:rows(s.get("paymentsByTender")))h.append("<tr><td>").append(esc(shown(names,r.get("currency")))).append("</td><td>").append(esc(r.get("tender_code"))).append("</td><td>").append(esc(r.get("n"))).append("</td><td>").append(esc(rowMoney(names,r,"total_minor"))).append("</td></tr>");
-     h.append("</tbody></table></section><section><h2>").append(l.apply("refunds")).append("</h2><table><tbody>");
-     for(Map<String,Object> r:rows(s.get("refunds")))h.append("<tr><td>").append(esc(shown(names,r.get("currency")))).append("</td><td>").append(esc(r.get("n"))).append("</td><td>").append(esc(rowMoney(names,r,"total_minor"))).append("</td></tr>");
-     h.append("</tbody></table></section><section><h2>").append(l.apply("invoicesIssued")).append("</h2><table><tbody>");
+     h.append("</tbody></table></section>");
+     // Deposits and what was given back of them are lines of their own: they are money of the day like the payments.
+     if(!rows(s.get("depositsByTender")).isEmpty()){
+      h.append("<section><h2>").append(l.apply("deposits")).append("</h2><table><tbody>");
+      for(Map<String,Object> r:rows(s.get("depositsByTender")))h.append("<tr><td>").append(esc(shown(names,r.get("currency")))).append("</td><td>").append(esc(r.get("tender_code"))).append("</td><td>").append(esc(r.get("n"))).append("</td><td>").append(esc(rowMoney(names,r,"total_minor"))).append("</td></tr>");
+      h.append("</tbody></table></section>");
+     }
+     for(String[] back:new String[][]{{"refunds","refunds"},{"depositRefunds","depositsGivenBack"}}){
+      if("depositRefunds".equals(back[0])&&rows(s.get(back[0])).isEmpty())continue;
+      h.append("<section><h2>").append(l.apply(back[1])).append("</h2><table><tbody>");
+      for(Map<String,Object> r:rows(s.get(back[0])))h.append("<tr><td>").append(esc(shown(names,r.get("currency")))).append("</td><td>").append(esc(r.get("n"))).append("</td><td>").append(esc(rowMoney(names,r,"total_minor"))).append("</td></tr>");
+      h.append("</tbody></table></section>");
+     }
+     h.append("<section><h2>").append(l.apply("invoicesIssued")).append("</h2><table><tbody>");
      for(Map<String,Object> r:rows(s.get("invoicesIssued")))h.append("<tr><td>").append(esc(shown(names,r.get("currency")))).append("</td><td>").append(esc(r.get("n"))).append("</td><td>").append(esc(rowMoney(names,r,"total_minor"))).append("</td></tr>");
-     h.append("</tbody></table></section><section><h2>").append(l.apply("netByCurrency")).append("</h2><table><tbody>");
+     h.append("</tbody></table></section><section><h2>").append(l.apply("netByCurrency")).append("</h2><table><thead><tr><th>Cur.</th><th>").append(l.apply("payments")).append("</th><th>").append(l.apply("deposits")).append("</th><th>").append(l.apply("refunds")).append("</th><th>").append(l.apply("total")).append("</th></tr></thead><tbody>");
      for(Map<String,Object> r:rows(s.get("netByCurrency")))
-      h.append("<tr><td>").append(esc(shown(names,r.get("currency")))).append("</td><td>").append(esc(rowMoney(names,r,"paidMinor"))).append("</td><td>").append(esc(rowMoney(names,r,"refundedMinor"))).append("</td><td>").append(esc(rowMoney(names,r,"netMinor"))).append("</td></tr>");
+      h.append("<tr><td>").append(esc(shown(names,r.get("currency")))).append("</td><td>").append(esc(rowMoney(names,r,"paidMinor"))).append("</td><td>").append(esc(rowMoney(names,r,"depositsMinor"))).append("</td><td>").append(esc(rowMoney(names,r,"refundedMinor"))).append("</td><td>").append(esc(rowMoney(names,r,"netMinor"))).append("</td></tr>");
      h.append("</tbody></table></section><section><h2>").append(l.apply("shifts")).append("</h2><table><tbody>");
      for(Map<String,Object> r:rows(s.get("shifts")))
       h.append("<tr><td>").append(esc(shortRef(r.get("shift_id")))).append("</td><td>").append(esc(shortRef(r.get("cashier_id")))).append("</td><td>").append(esc(r.get("status"))).append("</td><td>").append(esc(rowMoney(names,r,"variance_minor"))).append("</td></tr>");

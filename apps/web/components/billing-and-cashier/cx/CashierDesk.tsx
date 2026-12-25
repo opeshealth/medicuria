@@ -23,7 +23,7 @@ import {minorToMajorInput} from "../../../lib/billing-and-cashier/format";
 import {useBilling,useBillingFlow} from "../ui";
 import {Actions,Amount,Badge,Btn,Card,Chart,Donut,Grid2,HBars,Head,Kpis,List,Note,Page,Who,useToast} from "./Kit";
 import type {Act,Col} from "./Kit";
-import {CAT_ICON,CATS,catOf,listOf,numv,receiptNo,shareByCategory,str,useFmt,useGet,usePaged,useTenders} from "./data";
+import {CAT_ICON,CATS,catOf,listOf,numv,receiptNo,shareByCategory,str,useAccountMissing,useFmt,useGet,usePaged,useTenders} from "./data";
 import type {Cat,Row} from "./data";
 import {QuantityMissing} from "./BillingGaps";
 import {usePrint} from "./Preview";
@@ -231,8 +231,10 @@ function DeskPanel({r,others,openBill,tenders,name,shift,shiftRead,open,setOpen,
    if(WAITING_FOR_OPERATOR.includes(str(res.data.status))){setOpen(null);done(w("Not confirmed yet: ask the operator again."),str(res.data.paymentId)||undefined,true);return "keep";}
    done(w("Saved"),str(res.data.paymentId)||undefined);return "";
   }}};
+ // Without the account for deposits the service refuses the entry: said here before any money is taken, and saving is off.
+ const noDeposits=useAccountMissing("PATIENT_DEPOSITS");
  const deposit:Act={id:"dep2",label:w("Take a deposit"),icon:<PiggyBank aria-hidden="true"/>,disabled:!accountId?w("This bill is not linked to a patient account yet, so a deposit cannot be recorded on it."):undefined,
-  form:{title:w("Take a deposit"),ok:w("Record and print"),icon:<Printer aria-hidden="true"/>,
+  form:{title:w("Take a deposit"),ok:w("Record and print"),info:noDeposits,disabled:noDeposits,icon:<Printer aria-hidden="true"/>,
    fields:[{k:"amt",label:w("Deposit"),type:"money"},{k:"how",label:w("Way to pay"),type:"select",options:tenders.active.map(x=>({v:str(x.code),l:tenders.name(x.code)})),def:usual||undefined},{k:"ref",label:w("Transaction number (not for cash)"),type:"text",optional:true}],
    run:async v=>{const t=tenders.active.find(x=>str(x.code)===v.how);const cash=str(t?.kind)==="CASH";const x=minor(v.amt);if(x===null||x<=0)return w("Fill in:")+" "+w("Deposit");
     if(cash&&!shift)return w("Open a shift first");if(!cash&&(v.ref??"").trim().length<6)return w("Enter the transaction number");
@@ -378,8 +380,10 @@ function DeskExtras({rows,reading,allRead,shiftOpen,settleRow,done}:{rows:Row[];
   settleRow(id,rowOf(bill));};
  // Ready to confirm, as Take payment is: cash until another way is chosen, the exact money unless the cashier types what was given, and the category as the description when none is written.
  const usualWay=str((tenders.active.find(x=>str(x.kind)==="CASH")??(tenders.active.length===1?tenders.active[0]:undefined))?.code)||undefined;
+ // A direct payment is kept as a deposit: it needs the same account.
+ const noDeposits=useAccountMissing("PATIENT_DEPOSITS");
  const direct:Act={id:"direct",label:w("Direct payment"),icon:<Banknote aria-hidden="true"/>,disabled:flow.can("m19:cashier")?undefined:w("Your job does not take money at a till."),
-  form:{title:w("Direct payment (no invoice)"),ok:w("Record payment"),info:w("Money received before any invoice exists. It is recorded as an advance on the patient's account and applied to a bill later."),
+  form:{title:w("Direct payment (no invoice)"),ok:w("Record payment"),disabled:noDeposits,info:noDeposits??w("Money received before any invoice exists. It is recorded as an advance on the patient's account and applied to a bill later."),
    onChange:(key,v)=>{if(key==="p"){finder.search(v);return;}if(key!=="pre")return;setManPreset(v);lastPick.current=v;const cc=foundCodes.current.get(v);if(!cc)return;setManDesc(str(cc.description)||v);setManAmt("");
     const ccCur=str(cc.currency);if(ccCur)setManCur(ccCur);void call<Paged<PriceItem>>("GET","price-list",{query:{chargeCode:v,currency:ccCur||manCur||undefined,inForce:"true",limit:1}}).then(r=>{
      // Another item chosen while the price was read: the late answer is dropped.

@@ -96,6 +96,17 @@ test("the reader's half of a bilingual title is shown; two numbers with a slash 
  const {own}=load("apps/web/components/notifications/HomeUrgentAlerts.tsx");
  assert.equal(own("Approved / Approuvé",true),"Approuvé");assert.equal(own("Approved / Approuvé",false),"Approved");assert.equal(own("Beds 5 / 10 used",true),"Beds 5 / 10 used");
 });
+// 25 December 2026: "Mass casualty declared" stays DELIVERED for its other readers, so the service says acknowledged for this reader (EmergencyStatusNoticePgTest).
+test("an announcement this person acknowledged, or of an emergency that is over, is calm on the home and in the inbox",async()=>{
+ const drill={...alert_,title:"Mass casualty declared / Afflux massif déclaré",announcement:true};
+ const {parseM37Inbox}=load("apps/web/lib/m37-client.ts");
+ assert.equal(parseM37Inbox([{...drill,acknowledged:false}])[0].acked,false);
+ assert.equal(parseM37Inbox([{...drill,acknowledged:true,actionRequired:false}])[0].acked,true);
+ const calm=await open([{...drill,acknowledged:true,actionRequired:false}]);
+ assert.match(calm.host.textContent,/Mass casualty declared/);assert.doesNotMatch(calm.host.textContent,/To acknowledge/);
+ await calm.press("Open");assert.ok(!calm.button("Acknowledge"));await calm.close();
+ const waits=await open([{...drill,acknowledged:false}]);assert.match(waits.host.textContent,/To acknowledge/);await waits.close();
+});
 test("the shared inbox client marks all read without acknowledging, and the home alert waits for the acknowledgement",()=>{
  const client=readFileSync(path.join(root,"apps/web/lib/m37-client.ts"),"utf8");
  assert.match(client.slice(client.indexOf("const markRead"),client.indexOf("return {...state")),/markNoticesRead\(ids\)/);

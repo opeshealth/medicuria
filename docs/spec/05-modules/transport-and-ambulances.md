@@ -37,10 +37,11 @@ Other pages in the menus: Transport requests, Dispatch board, Trips and handover
 
 ## Settings
 
-8 settings, from the settings register.
+9 settings, from the settings register.
 
 | Setting | Meaning | Default | Changed |
 |---|---|---|---|
+| `escalated_delay_second_person` | A second person resolves an escalated delay (1 = yes, 0 = no) | `0` | on a page |
 | `exception_kinds` | Trip exception types | `[{"code": "DELAY", "en": "Delay", "fr": "Retard"}, {"code...` | on a page |
 | `position_max_age_minutes` | Oldest vehicle position accepted from the tracker, in minutes | `1440` | on a page |
 | `position_stale_minutes` | Minutes before a vehicle position is shown as stale | `15` | on a page |

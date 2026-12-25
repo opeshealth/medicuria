@@ -439,8 +439,12 @@ public final class NursingHttpHandler implements HttpHandler {
      // ---- V613 task reminders, V614 own activity ----
      case "remind.settings"->send(x,200,ok(new NursingTaskReminders(conn::open,ref).settings(a)),rid);
      case "remind.changeSettings"->{
-      allow(body,Set.of("commandId","expectedVersion","leadMinutes","reasonCode"),Set.of());
-      var res=new NursingTaskReminders(conn::open,ref).change(a,uuid(body.get("commandId")),num(body,"expectedVersion"),(int)num(body,"leadMinutes"),text(body,"reasonCode"),now);
+      allow(body,Set.of("commandId","expectedVersion","leadMinutes","reasonCode"),Set.of("overdueAlertHours"));
+      // overdueAlertHours (V1502) is optional: left out, the value in force is kept. The bound comes before the cast, so a huge number never wraps into an allowed one.
+      long alert=body.containsKey("overdueAlertHours")?num(body,"overdueAlertHours"):0;
+      if(alert>NursingTaskReminders.MAX_ALERT_HOURS)throw new NursingDb.Refused("invalid_settings");
+      Integer alertHours=body.containsKey("overdueAlertHours")?(int)alert:null;
+      var res=new NursingTaskReminders(conn::open,ref).change(a,uuid(body.get("commandId")),num(body,"expectedVersion"),(int)num(body,"leadMinutes"),alertHours,text(body,"reasonCode"),now);
       send(x,res.replayed()?200:201,ok(Map.of("version",res.version(),"replay",res.replayed())),rid);}
      case "ownReport.settings"->send(x,200,ok(new DoctorReportSettings(conn::open,ref).settings(a)),rid);
      case "ownReport.changeSettings"->{

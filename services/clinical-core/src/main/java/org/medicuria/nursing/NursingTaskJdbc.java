@@ -3,6 +3,7 @@ package org.medicuria.nursing;
 import java.sql.*;
 import java.time.Instant;
 import java.util.*;
+import org.medicuria.facility.api.StayReads;
 import org.medicuria.facility.api.WardShiftReads;
 import org.medicuria.facility.BedOccupancyJdbc;
 import org.medicuria.nursing.NursingDb.Coding;
@@ -561,15 +562,21 @@ public final class NursingTaskJdbc {
   * Escalation sweep: critical tasks still open past due + grace + escalation delay (all from the snapshotted governed policy, evaluated on the
   * DATABASE clock) get a set-once escalated_at and ONE outbox event, which {@link NursingTaskReminderRelay} brings to the people it names
   * ({@link #toTell}). SKIP LOCKED makes concurrent sweeps disjoint. Returns the task ids.
+  * Left out, so that real alerts are not buried: tasks of a stay that has ended (nobody can do them any more; the end of a stay does not cancel them) and
+  * tasks whose alert moment passed longer ago than m10.tasks.overdueAlertHours. Both stay on the lists as overdue.
   */
  public List<UUID> escalateOverdue(TrustedAccessContext a,int limit,Instant now){
   NursingDb.need(a,"nursing_task:escalate");
   if(limit<1||limit>200)throw new Refused("invalid_limit");
   Map<UUID,Boolean> working=new HashMap<>();
   return NursingDb.tx(connections,c->{
+   int hours=(Integer)NursingTaskReminders.view(c,a).get("overdueAlertHours");
    List<Object[]> due=new ArrayList<>();
-   try(PreparedStatement s=c.prepareStatement("SELECT task_id,category_code,due_at,version,ward_id,patient_id,COALESCE(assigned_by,created_by) FROM nursing_tasks WHERE status IN ('PLANNED','ASSIGNED') AND is_critical AND escalated_at IS NULL AND clock_timestamp() > due_at + make_interval(secs => grace_seconds + escalate_after_seconds) ORDER BY due_at,task_id LIMIT ? FOR UPDATE SKIP LOCKED")){
-    s.setQueryTimeout(5);s.setInt(1,limit);
+   try(PreparedStatement s=c.prepareStatement("SELECT t.task_id,t.category_code,t.due_at,t.version,t.ward_id,t.patient_id,COALESCE(t.assigned_by,t.created_by) FROM nursing_tasks t WHERE t.status IN ('PLANNED','ASSIGNED') AND t.is_critical AND t.escalated_at IS NULL "
+     +"AND clock_timestamp() > t.due_at + make_interval(secs => t.grace_seconds + t.escalate_after_seconds) "
+     +"AND clock_timestamp() <= t.due_at + make_interval(hours => ?, secs => t.grace_seconds + t.escalate_after_seconds) "
+     +"AND NOT "+StayReads.ended("t")+" ORDER BY t.due_at,t.task_id LIMIT ? FOR UPDATE OF t SKIP LOCKED")){
+    s.setQueryTimeout(5);s.setInt(1,hours);s.setInt(2,limit);
     try(ResultSet r=s.executeQuery()){while(r.next())due.add(new Object[]{r.getObject(1,UUID.class),r.getString(2),NursingDb.ts(r,3),r.getLong(4),r.getObject(5,UUID.class),r.getObject(6,UUID.class),r.getObject(7,UUID.class)});}
    }
    List<UUID> out=new ArrayList<>();

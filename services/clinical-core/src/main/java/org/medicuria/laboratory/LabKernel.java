@@ -7,6 +7,7 @@ import java.time.Instant;
 import java.util.*;
 import java.util.regex.Pattern;
 import org.medicuria.facility.BedOccupancyJdbc;
+import org.medicuria.safety.ContentJson;
 import org.medicuria.security.TrustedAccessContext;
 
 /**
@@ -146,18 +147,12 @@ public final class LabKernel {
    a.tenantId(), a.facilityId(), UUID.randomUUID(), command, operation, aggregateType, aggregateId, resultId, requestDigest, a.actorId(), authorizationRef);
  }
 
+ /** The payload as JSON, keys in order. The shared writer escapes every control character: a tab in the hospital's words for a reason must not stop the rejection of a sample. */
+ static String payload(Map<String, String> values) { return ContentJson.canonical(values); }
  /** Transactional outbox. The payload carries identifiers and codes only, never a measured value or a name. */
  public void outbox(Connection c, TrustedAccessContext a, String aggregateType, UUID aggregateId, long revision, String eventType, UUID correlation, Map<String, String> payload) throws SQLException {
-  StringBuilder j = new StringBuilder("{");
-  boolean first = true;
-  for (var e : new TreeMap<>(payload).entrySet()) {
-   if (!first) j.append(',');
-   first = false;
-   j.append('"').append(e.getKey()).append("\":\"").append(e.getValue().replace("\\", "\\\\").replace("\"", "\\\"")).append('"');
-  }
-  j.append('}');
   exec(c, "INSERT INTO clinical_outbox (tenant_id,facility_id,event_id,aggregate_type,aggregate_id,aggregate_revision,event_type,schema_version,correlation_id,payload) VALUES (?,?,?,?,?,?,?,1,?,?::jsonb)",
-   a.tenantId(), a.facilityId(), UUID.randomUUID(), aggregateType, aggregateId, revision, eventType, correlation, j.toString());
+   a.tenantId(), a.facilityId(), UUID.randomUUID(), aggregateType, aggregateId, revision, eventType, correlation, payload(payload));
  }
 
  /**

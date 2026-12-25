@@ -27,6 +27,23 @@ class RulesTest {
   a.require("m32:read");
   assertEquals("permission_denied",assertThrows(Problem.class,()->a.require("m32:directive_activate")).code());
  }
+ /** The refusal comes before the database is asked, so no database is needed here. */
+ @Test void theOfficesListsNeedARightOfTheOffice(){
+  var store=new PrivacyStore(null,null,null,java.time.Clock.systemUTC(),"medicuria_privacy_runtime");
+  var careTeam=person("m32:read","m32:directive_create","m32:care_consent_record");
+  for(var actor:List.of(careTeam,person("m32:read"),person("m32:case_review"))){
+   for(String list:List.of("directives","privacy_cases","disclosures","legal_holds","erasure_requests"))
+    assertEquals("permission_denied",assertThrows(Problem.class,()->store.listing(actor,list,0)).code(),list);
+   assertEquals("permission_denied",assertThrows(Problem.class,()->store.breaches(actor,UUID.randomUUID())).code());
+  }
+  // Let through: the next check is the one that answers.
+  for(String right:OFFICE)assertEquals("invalid_limit",assertThrows(Problem.class,()->store.listing(person("m32:read",right),"privacy_cases",0)).code(),right);
+  for(String right:CONSENT_CHECKERS)assertEquals("invalid_limit",assertThrows(Problem.class,()->store.directivesForSubject(person("m32:read",right),null,0,0,null)).code(),right);
+  assertEquals("invalid_limit",assertThrows(Problem.class,()->store.listing(person("m32:read"),"retention_policies",0)).code());
+  // The care team still reads the consents of one patient.
+  assertEquals("invalid_limit",assertThrows(Problem.class,()->store.directivesForSubject(careTeam,UUID.randomUUID(),0,0,"ACTIVE")).code());
+ }
+ private static Actor person(String... rights){return new Actor(UUID.randomUUID(),UUID.randomUUID(),UUID.randomUUID(),Set.of(rights));}
  @Test void codesAndTimeAreBounded(){
   assertEquals("invalid_code",assertThrows(Problem.class,()->code("all-patients")).code());
   Instant now=Instant.now();

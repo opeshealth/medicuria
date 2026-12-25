@@ -152,6 +152,7 @@ export function normalizeVerify(raw: VerifyResult | null | undefined): VerifyRes
 /** Why a check gave no answer, in words. A reason that is not listed is said as "could not be checked", never shown as a code. */
 const NO_ANSWER: Record<string, [string, string]> = {
   sign_in_required: ["This check needs a staff sign-in. Ask the hospital's cashier to check the paper.", "Cette vérification demande une connexion du personnel. Demandez à la caisse de l’hôpital de contrôler le document."],
+  identity_denied: ["Type the number printed on the paper first.", "Saisissez d’abord le numéro imprimé sur le document."],
   invalid_document_number: ["This is not a document number. Type the number printed on the paper.", "Ce n’est pas un numéro de document. Saisissez le numéro imprimé sur le document."],
   invalid_signature: ["This is not a verification code. Type the 16 characters printed on the paper.", "Ce n’est pas un code de vérification. Saisissez les 16 caractères imprimés sur le document."],
   forbidden: ["Your job does not allow this check.", "Votre fonction ne permet pas cette vérification."],

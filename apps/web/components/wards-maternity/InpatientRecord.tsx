@@ -206,6 +206,7 @@ export function InpatientRecord({patient,bed,patientId,encounter,act}:{patient?:
   // Request a transfer: the receiving ward goes to the visit (encounter.request_transfer), the bed and the handover to the transfer details (V801).
   //  Nobody moves yet: the receiving person accepts under Transfers. The ward is chosen from those the server lets this user read, and the bed is found on its board.
   if(k==="transfer")return async v=>{
+   if(freeBeds===null)return tr(l,["The free beds are still being read. Try again in a moment.","Les lits libres sont en cours de lecture. Réessayez dans un instant."]);
    // One list "ward · bed" when the free beds could be read: the choice names both.
    if(v.to){const cutAt=v.to.indexOf("|");v={...v,ward:v.to.slice(0,cutAt),bed:v.to.slice(cutAt+1)};}
    // Two wards may use the same bed number: the bed is looked for in the ward that was chosen, and nowhere else.
@@ -362,9 +363,9 @@ export function InpatientRecord({patient,bed,patientId,encounter,act}:{patient?:
   if(k==="note")return async v=>{
    const txt=(v.n??"").trim();if(txt.length<5)return tr(l,["Write at least 5 characters.","Écrivez au moins 5 caractères."]);
    if(!stay||stay==="none")return tr(l,["This patient holds no bed, so the round cannot be recorded here.","Ce patient n’occupe aucun lit ; la visite ne peut pas être notée ici."]);
-   const r=await bff("beds","POST","rounds/"+stay.wardId.toLowerCase(),{idempotencyKey:cmd,body:{commandId:cmd,bedId:stay.bed.bedId,roundType:"MULTIDISCIPLINARY",
+   const r=await bff("beds","POST","rounds/"+stay.wardId.toLowerCase(),{idempotencyKey:cmd,body:{commandId:cmd,bedId:stay.bed.bedId,encounterId:e,roundType:"MULTIDISCIPLINARY",
     checkPain:false,checkPosition:false,checkToileting:false,checkPossessions:false,checkIvSite:false,checkSkinFalls:false,painScore:null,news2Score:null,escalationNeeded:false,note:txt.slice(0,1000)}});
-   return r.ok?done():refused(r.status);};
+   return r.ok?done():r.error==="bed_occupant_changed"?serverMessage(r.error,l):refused(r.status);};
   // M10 care-plan review: "Goal met" completes a published plan (GOALS_MET); "Continue" or "Change the plan" adds the note as an action, as a
   //  draft change or as a proposed revision that another person approves on the care-plan screen (the service enforces it).
   if(k==="planreview")return async v=>{
@@ -426,13 +427,15 @@ export function InpatientRecord({patient,bed,patientId,encounter,act}:{patient?:
  const dlg=form&&(()=>{const s=recordForm(form,l);
   if(form==="taskdone")s.fields=[{name:"task",label:tr(l,["Task","Tâche"]),type:"select",required:true,options:(read.tasks??[]).map(x=>[x.taskId,x.label] as [string,string]),value:read.tasks?.length===1?read.tasks[0].taskId:undefined},
    {...s.fields[0],options:[["DONE",tr(l,["Done","Fait"])] as [string,string],...WHY_NOT.map(w=>[w.code,tr(l,["Not done: ","Non fait : "])+(l==="fr"?w.fr:w.en)] as [string,string])]},...s.fields.slice(1)];
-  // Free beds of every ward in one list; when they cannot be read, the ward and the typed bed number stay as before.
-  if(form==="transfer"&&freeBeds?.length)s.fields=[{name:"to",label:tr(l,["To ward and bed","Vers le service et le lit"]),type:"select",required:true,options:freeBeds},...s.fields.filter(f=>f.name==="note")];
+  // Free beds of every ward in one list; when they cannot be read, the ward and the typed bed number stay as before. While they are read only
+  //  the note is shown: the form stays the same form when they arrive, so what is typed first is kept.
+  if(form==="transfer"&&freeBeds===null){s.fields=s.fields.filter(f=>f.name==="note");s.intro=tr(l,["The free beds are being read…","Lecture des lits libres…"]);}
+  else if(form==="transfer"&&Array.isArray(freeBeds)&&freeBeds.length)s.fields=[{name:"to",label:tr(l,["To ward and bed","Vers le service et le lit"]),type:"select",required:true,options:freeBeds},...s.fields.filter(f=>f.name==="note")];
   else if(form==="transfer")s.fields=s.fields.map(f=>f.name==="ward"?{...f,options:(wards??[]).map(w=>[w.wardId,w.name] as [string,string])}:f);
   if(form==="planreview")s.fields=[{name:"plan",label:tr(l,["Plan","Plan"]),type:"select",required:true,options:(read.plans??[]).map(x=>[x.planId,x.label] as [string,string]),value:read.plans?.length===1?read.plans[0].planId:undefined},...s.fields];
   // What is decided is read in the form itself: the plan to authorise or send back, the transfer to accept.
   const about=["dcok","dcback","taccept"].includes(form)?T.cards.find(c=>c.kv&&c.actions?.some(a=>a.form===form)):undefined;
-  return <FormDialog key={form+(form==="transfer"&&freeBeds?"-beds":"")+(["taskdone","planreview"].includes(form)&&!read.loading?"-read":"")} title={s.title} intro={s.intro} ok={s.ok} fields={s.fields} lang={l} close={tr(l,["Close","Fermer"])} onSubmit={save(form)} notConnected={save(form)?undefined:why} onClose={()=>setForm(null)}
+  return <FormDialog key={form+(["taskdone","planreview"].includes(form)&&!read.loading?"-read":"")} title={s.title} intro={s.intro} ok={s.ok} fields={s.fields} lang={l} close={tr(l,["Close","Fermer"])} onSubmit={save(form)} notConnected={save(form)?undefined:why} onClose={()=>setForm(null)}
    notice={about||ENDS_STAY.includes(form)&&patientId&&encounter?<>{about&&(read.loading?<p className="fnote" role="status">{tr(l,["Loading…","Chargement…"])}</p>:<Kv rows={(about.kv??[]).map((k,j)=>[tr(l,k),lineOf(0,j)] as [string,string])}/>)}{ENDS_STAY.includes(form)&&patientId&&encounter&&<>{(form==="dcplan"||form==="dcok")&&<OpenOrdersNotice patient={patientId} encounter={encounter} lang={l}/>}<StayOpenWork patient={patientId} encounter={encounter} lang={l}/></>}</>:undefined}/>;})();
  return <div lang={l} data-ward-view="record"><WardShell>
   <Crumb label={tr(l,["Inpatients","Patients"])} here={name} href={screenPath("M04-S04")}/>
@@ -688,28 +691,30 @@ function outOfLimits(row:string[],lim:ObsVals|null):([string,string]|undefined)[
 /** Deterministic ids derived from the form's command id, so a retry of the same opened form replays the same observation commands. */
 function uuidV5ish(base:string,k:number){const h=(k+1).toString(16).padStart(12,"0");return base.slice(0,24)+h.slice(-12);}
 
-/** The wards a transfer may go to, read when its form opens; null until they are known. */
+/** The wards a transfer may go to, read when its form opens; null until read, empty when they could not be read. */
 function useWardChoices(open:boolean):{wardId:string;name:string}[]|null{
  const [v,setV]=useState<{wardId:string;name:string}[]|null>(null);
  useEffect(()=>{
   if(!open)return;
   let live=true;
-  void bff<{wards?:{wardId:string;name?:string;ward?:string}[]}>("beds","GET","occupancy").then(r=>{if(live)setV(r.ok&&Array.isArray(r.data?.wards)?r.data.wards.map(w=>({wardId:w.wardId.toLowerCase(),name:w.name||w.ward||"—"})):null);});
+  void bff<{wards?:{wardId:string;name?:string;ward?:string}[]}>("beds","GET","occupancy").then(r=>{if(live)setV(r.ok&&Array.isArray(r.data?.wards)?r.data.wards.map(w=>({wardId:w.wardId.toLowerCase(),name:w.name||w.ward||"—"})):[]);});
   return()=>{live=false;};
  },[open]);
  return v;
 }
 
-/** Every free bed of every ward the person may read, as "ward · bed", for the transfer form; null until read, and when none could be read. */
-function useFreeBeds(open:boolean,wards:{wardId:string;name:string}[]|null):[string,string][]|null{
- const [v,setV]=useState<[string,string][]|null>(null);
+/** Every free bed of every ward the person may read, as "ward · bed", for the transfer form; null until read, "failed" when they could not be read. */
+function useFreeBeds(open:boolean,wards:{wardId:string;name:string}[]|null):[string,string][]|"failed"|null{
+ const [v,setV]=useState<[string,string][]|"failed"|null>(null);
  useEffect(()=>{
   setV(null);
-  if(!open||!wards?.length)return;
+  if(!open||!wards)return;
+  if(!wards.length){setV("failed");return;}
   let live=true;
   void readBoards(wards.map(w=>w.wardId),id=>bff<{beds?:BoardBed[]}>("beds","GET","board/"+id)).then(boards=>{
    // A ward that could not be read is not passed over in silence: the form then keeps the ward and the typed bed number.
-   if(!live||boards.length<wards.length||boards.some(b=>!b))return;
+   if(!live)return;
+   if(boards.length<wards.length||boards.some(b=>!b)){setV("failed");return;}
    setV(wards.flatMap((w,i)=>boards[i]!.filter(b=>b.status==="IN_SERVICE"&&!b.assignmentId).map(b=>[w.wardId+"|"+b.bed,w.name+" · "+b.bed] as [string,string])));
   });
   return()=>{live=false;};

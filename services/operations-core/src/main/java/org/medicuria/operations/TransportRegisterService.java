@@ -95,7 +95,9 @@ public final class TransportRegisterService {
  }
  /** Every step of one case, in order. */
  public List<Map<String,Object>> steps(OperationWorkflow.Actor a,UUID id){
-  return store.scoped(a,()->{readable(a,id);return jdbc.queryForList("SELECT step,from_status,to_status,actor_id::text AS actor_id,note,second_person,version,occurred_at::text AS occurred_at FROM "+S+
+  return store.scoped(a,()->{readable(a,id);return jdbc.queryForList("SELECT step,from_status,to_status,actor_id::text AS actor_id,note,second_person,"
+   // A step a person took on their own work, as the hospital allows, is told apart in the history.
+   +"(second_person AND (actor_id=case_creator OR actor_id=previous_actor)) AS self_approved,version,occurred_at::text AS occurred_at FROM "+S+
    "steps WHERE cell_id=? AND facility_id=? AND case_id=? ORDER BY version",a.cell(),a.facility(),id);});
  }
  private static final java.util.regex.Pattern NUMBER=java.util.regex.Pattern.compile("\\b([0-9a-fA-F]{8})(?:-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})?\\b");
@@ -197,7 +199,10 @@ public final class TransportRegisterService {
    boolean second=Boolean.TRUE.equals(tr.get("second_person"));
    if(Boolean.TRUE.equals(tr.get("reason_required"))&&note==null)throw new WorkflowViolation("reason_required");
    UUID creator=(UUID)c.get("created_by"),previous=(UUID)c.get("last_actor");
-   boolean single=singlePersonAllowed||FacilitySettings.number(jdbc,a.cell(),a.facility(),"M25","register_single_person_allowed")==1;
+   // An escalated delay follows its own setting: off by default, or a hospital with one dispatcher could never close what that person escalated.
+   boolean escalated="exceptions".equals(sc)&&"a1".equals(r.step())&&"ALERT".equals(from);
+   boolean single=escalated?FacilitySettings.number(jdbc,a.cell(),a.facility(),"M25","escalated_delay_second_person")!=1
+    :singlePersonAllowed||FacilitySettings.number(jdbc,a.cell(),a.facility(),"M25","register_single_person_allowed")==1;
    if(second&&!single&&(a.actor().equals(creator)||a.actor().equals(previous)))throw new WorkflowViolation("decider_must_be_independent");
    boolean check=FacilitySettings.number(jdbc,a.cell(),a.facility(),"M25","vehicle_check_before_dispatch")==1;
    String stepNote=note;

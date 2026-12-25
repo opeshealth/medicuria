@@ -11,6 +11,7 @@ import {heldWords,readHeld,workWords} from "../../lib/registry/merge-work";
 import {DISCARD_REASONS,RELEASE_REASONS} from "../../lib/observations/resolution-reasons";
 import {recordNumber,sexShort} from "../../lib/registry/patient-search";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
+import {detailedPath} from "../../lib/app-shell/detailed-view.mjs";
 import {bi} from "../support-clinics/register/text";
 import {mayRead} from "../../lib/app-shell/viewer-access";
 import {phaseOf,codeWords,day,http,type Http} from "../support-clinics/register/http";
@@ -21,6 +22,8 @@ import {printAndReturn} from "../print/print-frame";
 
 const b=(en:string,fr:string):Both=>[en,fr];
 const link=(id:string)=>{try{return screenPath(id);}catch{return undefined;}};
+/** The earlier working screen behind a drawn page: a link to its plain address would only open the drawn page again. */
+const detailed=(id:string)=>{try{return detailedPath(id);}catch{return undefined;}};
 
 /* ---------- patient registry: the merge queue ---------- */
 type Queue={merges:{requestId:string;sourcePatientId:string;targetPatientId:string;evidenceRef:string;requestedAt:string;openWork?:Record<string,number>}[];unmerges?:unknown[]};
@@ -54,7 +57,7 @@ const mergeFacts=async(row:Row,lang:"en"|"fr"):Promise<ActCheck>=>{
   ...(work?[fr?"Encore ouvert sur le dossier à fermer : "+work+". Rien ne pourra plus y être ajouté.":"Still open on the record that closes: "+work+". Nothing more can be added to it."]:[]),heldWords(held,lang)]};
 };
 /** The merges done and the requests to undo one are decided on the registry's own page, which shows the effect first. */
-const undoLink=(()=>{const href=link("M01-S06");return href?{label:b("Undo a merge or decide an undo request","Annuler une fusion ou décider d’une demande d’annulation"),href}:undefined;})();
+const undoLink=(()=>{const href=detailed("M01-S06");return href?{label:b("Undo a merge or decide an undo request","Annuler une fusion ou décider d’une demande d’annulation"),href}:undefined;})();
 /** The line under a patient name: when it was asked. The first eight characters of an internal reference tell the reader nothing. */
 const whenOf=(at:string|null|undefined,id:string):string=>at?showTime(at):shortCode(id);
 /* Reporting a duplicate and proposing a merge are one request of the registry: both patients are chosen here, by name and number, with the document
@@ -80,7 +83,7 @@ const MERGE_LIST_MAX=100,PAIR_LIST_MAX=200;
 const merges:Conn={
  ...proposePair,
  actCheck:{a0:mergeFacts,a1:async(row,lang)=>{const f=await mergeFacts(row,lang);return {notes:f.notes};}},noReason:["a1"],also:undoLink,
- why:b("The registry did not give the merge queue.","Le registre n'a pas donné la file des fusions."),link:link("M01-S06"),
+ why:b("The registry did not give the merge queue.","Le registre n'a pas donné la file des fusions."),link:detailed("M01-S06"),
  actWhy:b("A merge is proposed from the registry workbench, where both patients are chosen and the evidence document is entered; undoing a merge shows its effect first.","Une fusion se propose depuis le poste du registre, où les deux patients sont choisis et la pièce justificative saisie ; annuler une fusion en montre d'abord l'effet."),
  actFields:{a0:[reasonSelect],a1:[reasonSelect]},
  list:async({signal})=>{
@@ -113,7 +116,7 @@ const weekday=(iso:string)=>{const d=new Date(iso);if(Number.isNaN(d.getTime()))
 const stopReason:FieldDef={k:"reasonCode",en:"Reason",fr:"Motif",type:"select",req:true,opts:BLOCK_REASONS.map(r=>[r.en,r.fr] as const)};
 const act=(r:{ok:boolean;status:number;error?:string}):ActResult=>r.ok?{ok:true}:{ok:false,status:r.status,error:r.error??"request_failed"};
 const availability:Conn={
- why:b("The scheduling service did not give the bookable slots.","Le service de rendez-vous n'a pas donné les plages réservables."),link:link("M02-S05"),
+ why:b("The scheduling service did not give the bookable slots.","Le service de rendez-vous n'a pas donné les plages réservables."),link:detailed("M02-S05"),
  actWhy:b("A new slot is made from a registered doctor or room, with its roster; the scheduling workbench does that.","Une plage se crée depuis un médecin ou une salle enregistrés, avec son tour de service ; le poste des rendez-vous le fait."),
  actFields:{a0:[stopReason]},
  list:async env=>{
@@ -129,7 +132,7 @@ const availability:Conn={
  },
 };
 const waitlist:Conn={
- why:b("The scheduling service did not give the waiting list.","Le service de rendez-vous n'a pas donné la liste d'attente."),link:link("M02-S04"),
+ why:b("The scheduling service did not give the waiting list.","Le service de rendez-vous n'a pas donné la liste d'attente."),link:detailed("M02-S04"),
  actWhy:b("Adding a patient needs a verified patient and a registered service, and giving a slot needs the slot chosen; the waiting-list form of the scheduling workbench does both.","Ajouter un patient demande un patient vérifié et un service enregistré, et attribuer une plage demande de la choisir ; le formulaire de liste d'attente du poste des rendez-vous fait les deux."),
  list:async env=>{
   const [w,res]=await Promise.all([pages("waitlist/page",env),scheduling<SchedRow[]>("GET","resources",{query:{limit:100},signal:env.signal})]);
@@ -355,7 +358,7 @@ const returns:Conn={
 type Pair={firstPatientId:string;secondPatientId:string;candidateRevision:number;basis:string};
 const duplicates:Conn={
  ...proposePair,
- why:b("The registry did not give the possible duplicate patients.","Le registre n'a pas donné les doublons possibles."),link:link("M01-S06"),
+ why:b("The registry did not give the possible duplicate patients.","Le registre n'a pas donné les doublons possibles."),link:detailed("M01-S06"),
  actWhy:b("A pair is reported from the registry workbench, which shows both records side by side; judging two records as different people is recorded there too.","Une paire se signale depuis le poste du registre, qui montre les deux dossiers côte à côte ; juger qu'il s'agit de deux personnes différentes s'y enregistre aussi."),
  actFields:{a0:evidenceFields},noReason:["a0"],also:undoLink,
  actCheck:{a0:async(row,lang)=>{

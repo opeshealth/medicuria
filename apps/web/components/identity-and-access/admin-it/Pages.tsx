@@ -149,7 +149,7 @@ export function NoticesPage(){
    <thead><tr><th scope="col">{fr?"Quand":"When"}</th><th scope="col">{fr?"Message":"Message"}</th><th scope="col">{fr?"Priorité":"Priority"}</th><th scope="col"><span className="visually-hidden">{t.open}</span></th></tr></thead>
    <tbody>{inbox.items.map(n=><tr key={n.id} className={n.urgent?css.urgRow:undefined}>
     <td data-l={fr?"Quand":"When"}><div>{m37When(n.at)}</div></td>
-    <td data-l="Message"><div>{n.read?own(n.title,fr):<b>{own(n.title,fr)}</b>}</div></td>
+    <td data-l="Message"><div>{n.read?own(n.title,fr,n.ref):<b>{own(n.title,fr,n.ref)}</b>}</div></td>
     <td data-l={fr?"Priorité":"Priority"}><div><span className={cx("pill",n.urgent?"urg":n.read?"rou":"warn")}>{n.urgent?(fr?"Urgent":"Urgent"):n.read?(fr?"Lu":"Read"):(fr?"Nouveau":"New")}</span></div></td>
     <td><div><Btn label={t.open} icon="eye" onClick={()=>router.push(notificationHref(n.id))}/>{!n.read&&<Btn label={fr?"Marquer lu":"Mark read"} icon="checks" onClick={()=>{setProblem("");void inbox.markRead([n.id]).then(bad=>{if(bad)setProblem(fr?"Cette notification n’a pas pu être marquée comme lue.":"This notification could not be marked read.");});}}/>}</div></td></tr>)}</tbody></table></div>
    :<Empty text={inbox.phase==="loading"?t.loading:inbox.phase==="ready"?t.noNotice:inbox.phase==="denied"?(fr?"Vous n’avez pas accès à vos notifications.":"You do not have access to your notifications."):(fr?"Vos notifications n’ont pas pu être lues. Rien n’a été modifié.":"Your notifications could not be read. Nothing was changed.")} icon={inbox.phase==="ready"||inbox.phase==="loading"?"circle-check":"alert-circle"}/>}</div>

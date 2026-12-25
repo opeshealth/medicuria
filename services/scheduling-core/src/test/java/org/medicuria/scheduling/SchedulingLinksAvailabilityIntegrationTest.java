@@ -151,6 +151,21 @@ class SchedulingLinksAvailabilityIntegrationTest{
   assertEquals(2L,count("SELECT count(*) FROM medicuria_schedule.audit_events WHERE action='LINKED'"));
  }
 
+ /** m02.doctor.mayManageAppointments off stops doctors, not a patient who gives up their own booking in the portal. */
+ @Test void aPatientMayGiveUpABookingWhenDoctorsMayNotManageAppointments(){
+  UUID res=resource(),a=booked(slot(res,3600)),b=booked(slot(res,7200)),c=booked(slot(res,10800));
+  advance(a,1,"confirm","m02:confirm");
+  store.setDoctorAppointments(actor("m02:facility_settings"),key(),new ReceptionPublishSettings("OFF","HOSPITAL_POLICY",0L));
+  Actor portal=actor("m02:read","m02:read_patient","m02:cancel"),doctor=actor("m02:read","m02:book","m02:confirm","m02:cancel","m02:no_show","m02:fulfil");
+  // A doctor stays refused, also with the patient's reason; the portal's connection is refused for any other reason and any other step.
+  code("doctor_appointments_off",()->store.appointmentAction(doctor,key(),b,"cancel",new Closure(1,"PATIENT_REQUEST")));
+  code("doctor_appointments_off",()->store.appointmentAction(portal,key(),b,"cancel",new Closure(1,null)));
+  code("permission_denied",()->store.appointmentAction(portal,key(),b,"confirm",new Closure(1,null)));
+  assertEquals("CANCELLED",body(store.appointmentAction(portal,key(),a,"cancel",new Closure(2,"PATIENT_REQUEST"))).get("status"));
+  // The front desk is never affected by the setting.
+  assertEquals("CANCELLED",body(store.appointmentAction(actor("m02:book","m02:arrive","m02:cancel"),key(),c,"cancel",new Closure(1,null))).get("status"));
+ }
+
  @Test void concurrentLinkAttemptsAdmitExactlyOneAndStrangersSeeNothing()throws Exception{
   UUID res=resource();UUID appt=booked(slot(res,3600));var who=actor("m02:link");int n=6;var pool=Executors.newFixedThreadPool(n);var go=new CountDownLatch(1);List<Future<Boolean>> fs=new ArrayList<>();
   for(int i=0;i<n;i++)fs.add(pool.submit(()->{go.await();try{store.link(who,key(),appt,new LinkRequest(null,UUID.randomUUID()));return true;}catch(Denied|DataAccessException e){return false;}}));

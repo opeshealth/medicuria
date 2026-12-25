@@ -192,7 +192,10 @@ paths["/staff/{id}/card"]["post"]["description"] += (" Issues (or reissues, rais
 gate_response("/staff/{id}/card/revoke", "post", {"status": "String", "revision": "long"})
 paths["/final-settlements"]["post"]["description"] += (" When the settlement owes end-of-service pay (dismissal at or beyond `severance_min_years`) and any governed "
     "severance tier (`severance_percent_years_1_5`, `severance_percent_years_6_10`, `severance_percent_years_over_10`) has not been set by the hospital, "
-    "it is refused with 409 `setting_not_approved` naming the missing keys.")
+    "it is refused with 409 `setting_not_approved` naming the missing keys. Only debts whose money was really handed over are taken back (`advancesOwed`); "
+    "advances and loans approved but not handed over are named in `advancesNotPaidOut` and not taken.")
+paths["/advances/{id}/pay-out"]["post"]["description"] += (" Refused with 409 `advance_person_left` when the person has left or their final settlement is "
+    "entered, checked or approved: nothing would take the money back.")
 paths["/me/card"]["get"]["description"] += " The signed-in person's own card: `status` NOT_ISSUED, ACTIVE or REVOKED, and the `token` to print when ACTIVE."
 _verify = paths["/public/card-verification"]["get"]
 _verify["security"] = []

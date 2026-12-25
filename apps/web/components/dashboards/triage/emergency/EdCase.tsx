@@ -17,6 +17,7 @@ import {allergyText,readingGroups,useEdAllergies,useEdAssessment} from "./ed-fil
 import {PrintPatient} from "../../../print/Letterhead";
 import {showTime} from "../../../../lib/facility-profile";
 import {durationText,screenRoute,waitMinutes} from "../../../../lib/dashboards/triage.mjs";
+import {detailedPath} from "../../../../lib/app-shell/detailed-view.mjs";
 import {isTab,tabsFor,type CaseTab} from "./ed-config";
 import {ordersGap,triageStepOf} from "../../../../lib/triage/emergency-record.mjs";
 import {BEFORE_CALL,DOCTOR_STAGES,WAITING_DOCTOR,OpenLink,PriorityPill,StagePill,StepLink,Wait,reassessHref,targetOf,useEd,useTrEd} from "./ed-context";
@@ -235,7 +236,7 @@ export function CaseView({caseId}:{caseId:string}){
    <div>{role!=="clerk"&&<><Card title={tr("Latest readings","Dernières constantes")} id="cs-read">{groups.length?<Kv rows={[[tr("Taken","Prises"),showTime(groups[0].takenAt)],...groups[0].items.map(o=>[signWord(o.code,fr),o.value+(o.unit?" "+o.unit:"")] as [string,string])]}/>:<Empty>{asmt===undefined?t.loading:tr("Not yet triaged.","Pas encore trié.")}</Empty>}{asWhy&&nc(asWhy)}</Card>
     <Card title={tr("Open orders","Prescriptions en cours")} id="cs-ord">{ords===null?<Empty>{t.loading}</Empty>:openOrds.length?<Kv rows={openOrds.slice(0,6).map(o=>[kindWord(o.kind),(o.what??"—")+" · "+ordStatus(o.status)] as [string,string])}/>:!ordGap&&<Empty>{tr("None.","Aucune.")}</Empty>}{ordNote}</Card></>}</div></div>,
   identity:<Stack>
-   <Card title={tr("Identity","Identité")} id="cs-id" extra={<Row>{doneBtn("identity",Pencil,tr("Edit","Modifier"))}{(role==="clerk"||role==="charge")&&<Btn primary icon={Link2} label={tr("Link to existing record","Rattacher à un dossier")} href={screenRoute("M01-S05")}/>}{/* Only for the jobs that may open that page. */}</Row>}>
+   <Card title={tr("Identity","Identité")} id="cs-id" extra={<Row>{doneBtn("identity",Pencil,tr("Edit","Modifier"))}{(role==="clerk"||role==="charge")&&<Btn primary icon={Link2} label={tr("Link to existing record","Rattacher à un dossier")} href={detailedPath("M01-S05")}/>}{/* Only for the jobs that may open that page. */}</Row>}>
     <Kv rows={[[tr("Name","Nom"),idd?.legalName||name],[tr("Sex","Sexe"),idd?.administrativeSex==="male"?tr("Male","Homme"):idd?.administrativeSex==="female"?tr("Female","Femme"):tr("Not recorded","Non renseigné")],[tr("Age","Âge"),idd?.estimatedAgeYears!=null?String(idd.estimatedAgeYears):idd?.dateOfBirth??"—"],[tr("Record","Dossier"),label],[tr("Telephone","Téléphone"),"—"],[tr("Came with","Accompagné par"),companion?[companion.name,companion.relationship,companion.phone].filter(Boolean).join(" · "):"—"],[tr("Allergies","Allergies"),allergies],[tr("Arrival mode","Mode d’arrivée"),"—"]]}/>
     {idv==="denied"||idv==="unavailable"?nc(idv==="denied"?tr("Your role may not read the registry record.","Votre rôle ne peut pas lire le dossier du registre."):t.unavailable):null}</Card>
    <Card title={tr("More details","Autres renseignements")} id="cs-more" extra={doneBtn("more",Pencil,tr("Edit","Modifier"))}><Kv rows={[[tr("Date of birth","Date de naissance"),idd?.dateOfBirth??"—"],[tr("Language","Langue"),idd?.language==="en"?"English":idd?.language==="fr"?"Français":"—"],[tr("Nurse","Infirmier"),"—"]]}/></Card>

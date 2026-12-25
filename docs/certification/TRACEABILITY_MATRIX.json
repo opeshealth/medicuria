@@ -44591,7 +44591,8 @@
    "test_paths": [
     "tests/consultation_progress.test.mjs",
     "tests/lab_drawn_pages.test.mjs",
-    "tests/m12_imaging_web.test.mjs"
+    "tests/m12_imaging_web.test.mjs",
+    "tests/walk_imaging_pages.test.mjs"
    ],
    "trace_state": "candidate_links_present",
    "type": "screen",
@@ -45085,7 +45086,8 @@
    "test_paths": [
     "tests/consultation_progress.test.mjs",
     "tests/lab_drawn_pages.test.mjs",
-    "tests/m12_imaging_web.test.mjs"
+    "tests/m12_imaging_web.test.mjs",
+    "tests/walk_imaging_pages.test.mjs"
    ],
    "trace_state": "candidate_links_present",
    "type": "screen_fields",
@@ -45122,7 +45124,8 @@
    "test_paths": [
     "tests/consultation_progress.test.mjs",
     "tests/lab_drawn_pages.test.mjs",
-    "tests/m12_imaging_web.test.mjs"
+    "tests/m12_imaging_web.test.mjs",
+    "tests/walk_imaging_pages.test.mjs"
    ],
    "trace_state": "candidate_links_present",
    "type": "screen_primary_action",
@@ -48503,6 +48506,7 @@
    "register_status": "unverified",
    "screenId": "M21-S01",
    "source_paths": [
+    "apps/web/app/workforce/clinical/[screenId]/page.tsx",
     "apps/web/components/OperationsWorkbench.tsx",
     "apps/web/components/ProcurementExtPanel.tsx",
     "apps/web/components/pharmacy/drawn/PharmacyDrawnPages.tsx",
@@ -49234,6 +49238,7 @@
    "register_status": "unverified",
    "screenId": "M21-S01",
    "source_paths": [
+    "apps/web/app/workforce/clinical/[screenId]/page.tsx",
     "apps/web/components/OperationsWorkbench.tsx",
     "apps/web/components/ProcurementExtPanel.tsx",
     "apps/web/components/pharmacy/drawn/PharmacyDrawnPages.tsx",
@@ -49269,6 +49274,7 @@
    "register_status": "unverified",
    "screenId": "M21-S01",
    "source_paths": [
+    "apps/web/app/workforce/clinical/[screenId]/page.tsx",
     "apps/web/components/OperationsWorkbench.tsx",
     "apps/web/components/ProcurementExtPanel.tsx",
     "apps/web/components/pharmacy/drawn/PharmacyDrawnPages.tsx",
@@ -60380,6 +60386,7 @@
    "screenId": "M26-S01",
    "source_paths": [
     "apps/web/app/workforce/clinical/[screenId]/page.tsx",
+    "apps/web/app/workforce/nutrition/[screen]/page.tsx",
     "apps/web/app/workforce/nutrition/page.tsx",
     "apps/web/app/workforce/nutrition/worklist/page.tsx",
     "apps/web/components/app-shell/FallbackRoleWidgets.tsx",
@@ -60390,6 +60397,7 @@
    ],
    "status": "unverified",
    "test_paths": [
+    "tests/diet_kitchen_equipment_words.test.mjs",
     "tests/m26_nutrition_frontend.test.mjs",
     "tests/production_canonical_source_reconciliation.test.mjs",
     "tests/workspace_role_starts.browser.cjs"
@@ -60415,6 +60423,7 @@
    "screenId": "M26-S02",
    "source_paths": [
     "apps/web/app/workforce/clinical/[screenId]/page.tsx",
+    "apps/web/app/workforce/nutrition/[screen]/page.tsx",
     "apps/web/app/workforce/nutrition/orders/page.tsx",
     "apps/web/components/drawn-support/area-homes.ts",
     "apps/web/components/nutrition/Worklist.tsx",
@@ -60423,6 +60432,7 @@
    ],
    "status": "unverified",
    "test_paths": [
+    "tests/diet_kitchen_equipment_words.test.mjs",
     "tests/m26_nutrition_frontend.test.mjs",
     "tests/production_canonical_source_reconciliation.test.mjs"
    ],
@@ -60447,6 +60457,7 @@
    "screenId": "M26-S03",
    "source_paths": [
     "apps/web/app/workforce/clinical/[screenId]/page.tsx",
+    "apps/web/app/workforce/nutrition/[screen]/page.tsx",
     "apps/web/app/workforce/nutrition/production/page.tsx",
     "apps/web/components/app-shell/FallbackRoleWidgets.tsx",
     "apps/web/components/nutrition/ui.tsx",
@@ -60454,6 +60465,7 @@
    ],
    "status": "unverified",
    "test_paths": [
+    "tests/diet_kitchen_equipment_words.test.mjs",
     "tests/m26_nutrition_frontend.test.mjs",
     "tests/production_canonical_source_reconciliation.test.mjs"
    ],
@@ -60478,12 +60490,14 @@
    "screenId": "M26-S04",
    "source_paths": [
     "apps/web/app/workforce/clinical/[screenId]/page.tsx",
+    "apps/web/app/workforce/nutrition/[screen]/page.tsx",
     "apps/web/app/workforce/nutrition/delivery/page.tsx",
     "apps/web/components/nutrition/ui.tsx",
     "apps/web/components/support-clinics/connections-18.ts"
    ],
    "status": "unverified",
    "test_paths": [
+    "tests/diet_kitchen_equipment_words.test.mjs",
     "tests/m26_nutrition_frontend.test.mjs",
     "tests/production_canonical_source_reconciliation.test.mjs"
    ],
@@ -61252,6 +61266,7 @@
    "screenId": "M26-S01",
    "source_paths": [
     "apps/web/app/workforce/clinical/[screenId]/page.tsx",
+    "apps/web/app/workforce/nutrition/[screen]/page.tsx",
     "apps/web/app/workforce/nutrition/page.tsx",
     "apps/web/app/workforce/nutrition/worklist/page.tsx",
     "apps/web/components/app-shell/FallbackRoleWidgets.tsx",
@@ -61262,6 +61277,7 @@
    ],
    "status": "unverified",
    "test_paths": [
+    "tests/diet_kitchen_equipment_words.test.mjs",
     "tests/m26_nutrition_frontend.test.mjs",
     "tests/production_canonical_source_reconciliation.test.mjs",
     "tests/workspace_role_starts.browser.cjs"
@@ -61287,6 +61303,7 @@
    "screenId": "M26-S01",
    "source_paths": [
     "apps/web/app/workforce/clinical/[screenId]/page.tsx",
+    "apps/web/app/workforce/nutrition/[screen]/page.tsx",
     "apps/web/app/workforce/nutrition/page.tsx",
     "apps/web/app/workforce/nutrition/worklist/page.tsx",
     "apps/web/components/app-shell/FallbackRoleWidgets.tsx",
@@ -61297,6 +61314,7 @@
    ],
    "status": "unverified",
    "test_paths": [
+    "tests/diet_kitchen_equipment_words.test.mjs",
     "tests/m26_nutrition_frontend.test.mjs",
     "tests/production_canonical_source_reconciliation.test.mjs",
     "tests/workspace_role_starts.browser.cjs"
@@ -61322,6 +61340,7 @@
    "screenId": "M26-S02",
    "source_paths": [
     "apps/web/app/workforce/clinical/[screenId]/page.tsx",
+    "apps/web/app/workforce/nutrition/[screen]/page.tsx",
     "apps/web/app/workforce/nutrition/orders/page.tsx",
     "apps/web/components/drawn-support/area-homes.ts",
     "apps/web/components/nutrition/Worklist.tsx",
@@ -61330,6 +61349,7 @@
    ],
    "status": "unverified",
    "test_paths": [
+    "tests/diet_kitchen_equipment_words.test.mjs",
     "tests/m26_nutrition_frontend.test.mjs",
     "tests/production_canonical_source_reconciliation.test.mjs"
    ],
@@ -61354,6 +61374,7 @@
    "screenId": "M26-S02",
    "source_paths": [
     "apps/web/app/workforce/clinical/[screenId]/page.tsx",
+    "apps/web/app/workforce/nutrition/[screen]/page.tsx",
     "apps/web/app/workforce/nutrition/orders/page.tsx",
     "apps/web/components/drawn-support/area-homes.ts",
     "apps/web/components/nutrition/Worklist.tsx",
@@ -61362,6 +61383,7 @@
    ],
    "status": "unverified",
    "test_paths": [
+    "tests/diet_kitchen_equipment_words.test.mjs",
     "tests/m26_nutrition_frontend.test.mjs",
     "tests/production_canonical_source_reconciliation.test.mjs"
    ],
@@ -61386,6 +61408,7 @@
    "screenId": "M26-S03",
    "source_paths": [
     "apps/web/app/workforce/clinical/[screenId]/page.tsx",
+    "apps/web/app/workforce/nutrition/[screen]/page.tsx",
     "apps/web/app/workforce/nutrition/production/page.tsx",
     "apps/web/components/app-shell/FallbackRoleWidgets.tsx",
     "apps/web/components/nutrition/ui.tsx",
@@ -61393,6 +61416,7 @@
    ],
    "status": "unverified",
    "test_paths": [
+    "tests/diet_kitchen_equipment_words.test.mjs",
     "tests/m26_nutrition_frontend.test.mjs",
     "tests/production_canonical_source_reconciliation.test.mjs"
    ],
@@ -61417,6 +61441,7 @@
    "screenId": "M26-S03",
    "source_paths": [
     "apps/web/app/workforce/clinical/[screenId]/page.tsx",
+    "apps/web/app/workforce/nutrition/[screen]/page.tsx",
     "apps/web/app/workforce/nutrition/production/page.tsx",
     "apps/web/components/app-shell/FallbackRoleWidgets.tsx",
     "apps/web/components/nutrition/ui.tsx",
@@ -61424,6 +61449,7 @@
    ],
    "status": "unverified",
    "test_paths": [
+    "tests/diet_kitchen_equipment_words.test.mjs",
     "tests/m26_nutrition_frontend.test.mjs",
     "tests/production_canonical_source_reconciliation.test.mjs"
    ],
@@ -61448,12 +61474,14 @@
    "screenId": "M26-S04",
    "source_paths": [
     "apps/web/app/workforce/clinical/[screenId]/page.tsx",
+    "apps/web/app/workforce/nutrition/[screen]/page.tsx",
     "apps/web/app/workforce/nutrition/delivery/page.tsx",
     "apps/web/components/nutrition/ui.tsx",
     "apps/web/components/support-clinics/connections-18.ts"
    ],
    "status": "unverified",
    "test_paths": [
+    "tests/diet_kitchen_equipment_words.test.mjs",
     "tests/m26_nutrition_frontend.test.mjs",
     "tests/production_canonical_source_reconciliation.test.mjs"
    ],
@@ -61478,12 +61506,14 @@
    "screenId": "M26-S04",
    "source_paths": [
     "apps/web/app/workforce/clinical/[screenId]/page.tsx",
+    "apps/web/app/workforce/nutrition/[screen]/page.tsx",
     "apps/web/app/workforce/nutrition/delivery/page.tsx",
     "apps/web/components/nutrition/ui.tsx",
     "apps/web/components/support-clinics/connections-18.ts"
    ],
    "status": "unverified",
    "test_paths": [
+    "tests/diet_kitchen_equipment_words.test.mjs",
     "tests/m26_nutrition_frontend.test.mjs",
     "tests/production_canonical_source_reconciliation.test.mjs"
    ],

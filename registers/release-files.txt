@@ -362,6 +362,7 @@ services/clinical-core/db/migration/V147__m08_m09_content_pins.sql
 services/clinical-core/db/migration/V148__m12_scheduling_resource_and_result_receipt.sql
 services/clinical-core/db/migration/V1500__m10_m09_open_handover_and_dose_batch.sql
 services/clinical-core/db/migration/V1501__m07_allergies_in_words_for_the_kitchen.sql
+services/clinical-core/db/migration/V1502__m10_overdue_task_alert_hours.sql
 services/clinical-core/db/migration/V153__m01_merge_reproposal.sql
 services/clinical-core/db/migration/V158__m39_cell_fence_delivery.sql
 services/clinical-core/db/migration/V160__m06_observation_alerts.sql
@@ -717,6 +718,7 @@ services/clinical-core/db/undo/U1454__m08_m10_messages_of_24_december.sql
 services/clinical-core/db/undo/U1455__m10_task_without_published_shift.sql
 services/clinical-core/db/undo/U1500__m10_m09_open_handover_and_dose_batch.sql
 services/clinical-core/db/undo/U1501__m07_allergies_in_words_for_the_kitchen.sql
+services/clinical-core/db/undo/U1502__m10_overdue_task_alert_hours.sql
 services/hr-payroll-core/db/migration/V001__m24_hr_payroll.sql
 services/hr-payroll-core/db/migration/V002__m24_db_bound_maker_checker.sql
 services/hr-payroll-core/db/migration/V003__m24_payment_account_maker_checker.sql
@@ -758,6 +760,7 @@ services/hr-payroll-core/db/migration/V1553__m24_leave_reason_and_cover.sql
 services/hr-payroll-core/db/migration/V1554__m24_director_reads_confidential_files.sql
 services/hr-payroll-core/db/migration/V1555__m24_who_reads_blood_exposure_reports.sql
 services/hr-payroll-core/db/migration/V1560__m24_own_requests_leave_move_overtime_badge.sql
+services/hr-payroll-core/db/migration/V1561__m24_debts_held_by_settlement.sql
 services/hr-payroll-core/db/migration/V365__m24_staff_self_profile.sql
 services/hr-payroll-core/db/migration/V366__m24_self_staff_id.sql
 services/hr-payroll-core/db/migration/V502__m24_visitor_passes.sql
@@ -795,6 +798,7 @@ services/hr-payroll-core/db/undo/U1553__m24_leave_reason_and_cover.sql
 services/hr-payroll-core/db/undo/U1554__m24_director_reads_confidential_files.sql
 services/hr-payroll-core/db/undo/U1555__m24_who_reads_blood_exposure_reports.sql
 services/hr-payroll-core/db/undo/U1560__m24_own_requests_leave_move_overtime_badge.sql
+services/hr-payroll-core/db/undo/U1561__m24_debts_held_by_settlement.sql
 services/identity/db/access_decisions_v1.sql
 services/identity/db/access_request_notice_v1.sql
 services/identity/db/access_review_viewer_v1.sql

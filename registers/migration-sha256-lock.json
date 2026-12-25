@@ -306,6 +306,7 @@
     "V1453__m05_director_reads_notes_when_opened.sql": "91d5cd757a5be26cb710242bddbd91993d07c351d588357f5d08d4ed0d46557f",
     "V1455__m10_task_without_published_shift.sql": "5919f89e1c32511fb4ff01bb37134f2fee3909551541efb07f0c9fbba8a8174c",
     "V1500__m10_m09_open_handover_and_dose_batch.sql": "a00e8504c9865a5b54178454f151c847868ea983d46bc367381105d7122524c6",
-    "V1501__m07_allergies_in_words_for_the_kitchen.sql": "7b08f372df0320272218a09b08c25f1e09b21cc1efd18297e8e208621d6ab553"
+    "V1501__m07_allergies_in_words_for_the_kitchen.sql": "7b08f372df0320272218a09b08c25f1e09b21cc1efd18297e8e208621d6ab553",
+    "V1502__m10_overdue_task_alert_hours.sql": "740cf917a88da36fd3868bb9fa2d48f0900acc9fb3b04d306273bc45636dc08b"
   }
 }

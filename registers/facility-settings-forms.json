@@ -405,7 +405,8 @@
   },
   {
    "settings": {
-    "m10.tasks.reminderLeadMinutes": "leadMinutes"
+    "m10.tasks.reminderLeadMinutes": "leadMinutes",
+    "m10.tasks.overdueAlertHours": "overdueAlertHours"
    },
    "read": "/api/nursing/proxy/task-reminder-settings",
    "write": {
@@ -421,6 +422,15 @@
       "required": true,
       "min": 1,
       "max": 240
+     },
+     {
+      "name": "overdueAlertHours",
+      "labelEn": "Hours during which an overdue critical task is still announced",
+      "labelFr": "Heures pendant lesquelles une tâche critique en retard est encore signalée",
+      "type": "integer",
+      "required": true,
+      "min": 1,
+      "max": 720
      },
      {
       "name": "reasonCode",

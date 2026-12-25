@@ -557,7 +557,8 @@ actingdirector|referrals||m16:statistics_read,m16:read
 actingdirector|specialty||m17:statistics_read,m17:read
 actingdirector|programmes||programmes:statistics:read,programmes:connection:read,programmes:exceptions:read,programmes:identity:read,programmes:mapping:read,programmes:policy:read,programmes:reconciliation:read,programmes:surveillance:read,programmes:coverage:read,programmes:finance:read,programmes:inbox:read,programmes:outbox:read
 actingdirector|content||m30:governance_read,m30:activation_read,m30:catalogue_read,m30:formulary_read,m30:package_read,m30:terminology_read,m30:governance_decide_director
-actingdirector|privacy||m32:read
+# m32:disclosure_account: the acting director reads the privacy office's lists and to whom a patient's data was given, in the director's place.
+actingdirector|privacy||m32:read,m32:disclosure_account
 actingdirector|portal||m18:read
 actingdirector|insurance||m20:read,m20:cover_read
 actingdirector|nutrition||m26:order_read,m26:delivery_read,m26:worklist_read

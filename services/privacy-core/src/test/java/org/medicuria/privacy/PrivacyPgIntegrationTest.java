@@ -67,7 +67,7 @@ class PrivacyPgIntegrationTest {
   verify=a(CHECKER,"m32:directive_verify");
   approve=a(APPROVER,"m32:directive_activate");
   revoke=a(CHECKER,"m32:directive_revoke");
-  read=a(CREATOR,"m32:read");
+  read=new Actor(CREATOR,CELL,FAC,Set.of("m32:read","m32:case_create"));
   request=a(CREATOR,"m32:disclosure_request");
   review=a(CHECKER,"m32:disclosure_review");
   privacyCase=a(CREATOR,"m32:case_create");
@@ -227,7 +227,7 @@ class PrivacyPgIntegrationTest {
   assertTrue(admin.queryForObject("SELECT due_at=created_at FROM medicuria_privacy.privacy_cases WHERE id=?",Boolean.class,id));
   UUID once=key();store.recordBreach(privacyCase,once,id,first);store.recordBreach(privacyCase,once,id,first);
   store.recordBreach(reviewCase,key(),id,new Breach(found,"Names and phone numbers",12,found.plusSeconds(60),null,"Phone locked"));
-  var all=store.breaches(a(CREATOR,"m32:read"),id);
+  var all=store.breaches(read,id);
   assertEquals(2,all.size());assertEquals("Phone locked",all.getFirst().get("measures"));
   assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_privacy.privacy_breaches SET people_count=1 WHERE case_id=?",id));
   assertEquals("invalid_breach",assertThrows(Problem.class,()->new Breach(found,"x",1,found.minusSeconds(1),null,null)).code());
@@ -347,9 +347,9 @@ class PrivacyPgIntegrationTest {
   store.retirePolicy(a(CHECKER,"m32:retention_review"),key(),policy,new Version(2));
   assertEquals("retention_policy_required",assertThrows(Problem.class,()->
    store.requestErasure(req,key(),new ErasureRequest(SUBJECT,"NOTES",LONG_AGO))).code());
-  var other=new Actor(CREATOR,CELL,UUID.randomUUID(),Set.of("m32:read"));
+  var other=new Actor(CREATOR,CELL,UUID.randomUUID(),read.permissions());
   assertTrue(store.listing(other,"erasure_requests",20).isEmpty());
-  assertEquals(2,store.listing(a(CREATOR,"m32:read"),"erasure_requests",20).size());
+  assertEquals(2,store.listing(read,"erasure_requests",20).size());
   assertEquals("permission_denied",assertThrows(Problem.class,()->
    store.requestErasure(a(CREATOR,"m32:read"),key(),new ErasureRequest(SUBJECT,"NOTES",LONG_AGO))).code());
  }
@@ -364,7 +364,7 @@ class PrivacyPgIntegrationTest {
   assertEquals("idempotency_collision",
    assertThrows(Problem.class,()->store.create(create,cmd,new Directive(SUBJECT,
     "RESEARCH","HOSPITAL","READ",request.effectiveAt(),request.expiresAt()))).code());
-  var other=new Actor(CREATOR,CELL,UUID.randomUUID(),Set.of("m32:read"));
+  var other=new Actor(CREATOR,CELL,UUID.randomUUID(),read.permissions());
   assertTrue(store.listing(other,"directives",20).isEmpty());
   var rds=ds("medicuria_privacy_runtime","m32-ci-only");
   assertEquals(0,new JdbcTemplate(rds).queryForObject(

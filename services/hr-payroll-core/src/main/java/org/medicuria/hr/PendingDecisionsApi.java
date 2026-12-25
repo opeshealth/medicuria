@@ -3,6 +3,7 @@ package org.medicuria.hr;
 import java.time.Clock;
 import java.util.*;
 import org.medicuria.hr.domain.Domain.Actor;
+import org.medicuria.hr.domain.Domain.ChangeKind;
 import org.medicuria.hr.domain.Domain.Perm;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -45,6 +46,7 @@ public class PendingDecisionsApi {
    List<Map<String,Object>> out=new ArrayList<>();
    leave(a,out);   // also for a head of department, who holds no permission for it
    if(recruits&&DecisionRules.decidesRecruitment(db,a))recruitment(a,out);
+   if(a.has(Perm.STAFF_APPROVE))changes(a,out);
    if(pay)payroll(a,out);
    return out;
   });
@@ -99,6 +101,25 @@ public class PendingDecisionsApi {
   if(f.get("cost")!=null)return f.get("cost");
   return a.readsPay()?f.get("base"):null;
  }
+ /** The dated changes of a staff file, by the kind shown in the inbox. */
+ static final Map<String,String> STAFF_CHANGES=Map.of("ACTIVATE","STAFF_START","SUSPEND","STAFF_SUSPENSION","REINSTATE","STAFF_RETURN","TRANSFER","STAFF_TRANSFER","TERMINATE","STAFF_LEAVING","REHIRE","STAFF_REHIRE");
+ /** The changes that wait. The same three rules as StaffService.decideChange and LeavingService.decide: the right, not one's own request, not one's own file. */
+ private void changes(Actor a,List<Map<String,Object>> out){
+  for(var r:db.rows("SELECT c.id,c.kind,s.given_name||' '||s.family_name AS who,p.title AS post,c.effective_date,c.reason,c.requested_by,"+NAME_OF.formatted("c.requested_by")+" AS asker,c.created_at,c.version "+CHANGE_FROM+
+    "WHERE c.status='REQUESTED' AND c.requested_by<>? AND NOT medicuria_hr.leaving_is_own(c.staff_id) ORDER BY c.created_at,c.id LIMIT ?",a.id(),LIMIT)){
+   Map<String,Object> m=item(STAFF_CHANGES.get(r.get("kind")),r.get("id"),changeTitle(r),r.get("requestedBy"),r.get("asker"),r.get("createdAt"),r.get("version"),Perm.STAFF_APPROVE);
+   m.put("who",r.get("who"));
+   if(a.readsPrivate())m.put("reason",r.get("reason"));   // private, as in the list of changes
+   out.add(m);
+  }
+ }
+ /** The post is the new one of a transfer. */
+ private static final String CHANGE_FROM="FROM medicuria_hr.staff_changes c JOIN medicuria_hr.staff s ON s.id=c.staff_id LEFT JOIN medicuria_hr.positions p ON p.id=coalesce(c.to_position_id,s.position_id) "+
+  "LEFT JOIN medicuria_hr.leaving_cases x ON x.change_id=c.id ";
+ /** What changes, for whom, in which post and from which day. */
+ private static String changeTitle(Map<String,Object> r){
+  return DecisionNotices.CHANGE.get(ChangeKind.valueOf((String)r.get("kind"))).en()+": "+r.get("who")+(r.get("post")==null?"":", "+r.get("post"))+" · "+r.get("effectiveDate");
+ }
  private void payroll(Actor a,List<Map<String,Object>> out){
   // A 3-step run that the accountant has not checked yet cannot be approved, and the checker is not the approver, so neither is offered here
   for(var r:db.rows("SELECT r.id,r.run_no,r.period_id,r.submitted_at,r.version,r.prepared_by,"+NAME_OF.formatted("r.prepared_by")+" AS asker,r.total_net,r.currency FROM medicuria_hr.payroll_runs r "+
@@ -148,6 +169,10 @@ public class PendingDecisionsApi {
      "WHERE h.decided_by=? AND h.decided_at>=? AND h.decided_at<? ORDER BY h.decided_at LIMIT 500",a.id(),f,t)){
     var x=row("HEADCOUNT",r,r.get("title")+" × "+r.get("plannedHeadcount"),"REFUSED".equals(r.get("status"))?"REJECTED":"APPROVED",r.get("decidedAt"),r.get("proposedBy"));x.put("reason",r.get("reason"));l.add(x);
    }
+   // An approved leaving that was cancelled later is REJECTED on the change, but this person had approved it.
+   for(var r:db.rows("SELECT c.id,c.kind,s.given_name||' '||s.family_name AS who,p.title AS post,c.effective_date,(c.status='REJECTED' AND x.status IS DISTINCT FROM 'CANCELLED') AS refused,c.decided_at,c.requested_by,"+NAME_OF.formatted("c.requested_by")+" AS asker "+CHANGE_FROM+
+     "WHERE c.decided_by=? AND c.decided_at>=? AND c.decided_at<? ORDER BY c.decided_at LIMIT 500",a.id(),f,t))
+    l.add(row(STAFF_CHANGES.get(r.get("kind")),r,changeTitle(r),Boolean.TRUE.equals(r.get("refused"))?"REJECTED":"APPROVED",r.get("decidedAt"),r.get("requestedBy")));
    // From the audit trail: a later step (an offer sent, a vacancy closed) replaces the last action on the record itself, and its note with it
    for(Waiting w:RECRUITMENT)for(var r:db.rows("SELECT r.id,r.fields,r.requested_by,"+NAME_OF.formatted("r.requested_by")+" AS asker,e.action,e.occurred_at,CASE WHEN r.last_actor=e.actor_id AND upper(r.last_action)=e.action THEN r.last_note END AS decision_note "+
      "FROM medicuria_hr.audit_events e JOIN medicuria_hr.staff_records r ON r.id=e.aggregate_id WHERE e.aggregate_type='STAFFRECORD' AND e.action IN ('APPROVE','REJECT') AND e.actor_id=? AND e.occurred_at>=? AND e.occurred_at<? AND r.kind=? "+

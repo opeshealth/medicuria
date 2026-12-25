@@ -3,7 +3,7 @@
 import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
 import {useRouter} from "next/navigation";
-import {noticeKind,noticeSeverity,noticeWhen,ownWords} from "../../lib/app-shell/notice-words";
+import {noticeKind,noticeRef,noticeSeverity,noticeWhen,ownWords} from "../../lib/app-shell/notice-words";
 import {ArrowRight,Bell,Check,CircleAlert,Clock,ExternalLink,Stethoscope,X} from "lucide-react";
 import {markNoticesRead,noticeFacts} from "../../lib/app-shell/notice-read";
 import {csrfHeader} from "../../lib/clinical-bff";
@@ -167,7 +167,7 @@ export function NotificationBell({
       ? body.notifications
       : [];
    // Each text in the language of the reader; a colleague's own message stays whole.
-   const words = (v: string, x: Record<string, unknown>) => ownWords(v, lang, typeof x.template_ref === "string" ? x.template_ref : typeof x.templateRef === "string" ? x.templateRef : null);
+   const words = (v: string, x: Record<string, unknown>) => ownWords(v, lang, noticeRef(x));
    const all: NotificationItem[] = list
     .filter((x): x is Record<string, unknown> => !!x && typeof x === "object")
     // A row without a server id can never be acknowledged, so it is not shown with an acknowledge button under an invented id.

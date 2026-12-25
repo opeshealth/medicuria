@@ -84,6 +84,7 @@ const dict={
   news2HighWarn:"NEWS2 >= 7: Urgent medical review & escalation recommended.",
   submit:"Sign & save ward round",
   saving:"Saving round…",
+  leftBed:"This patient has left this bed. What you typed is still here; it is not written for the next patient.",
   saved:"Ward round recorded and next round timer updated.",
   logTitle:"Recent ward round log",
   noLog:"No rounds recorded for this ward yet.",
@@ -123,6 +124,7 @@ const dict={
   news2HighWarn:"NEWS2 >= 7 : avis médical urgent et escalade recommandés.",
   submit:"Signer et enregistrer la tournée",
   saving:"Enregistrement…",
+  leftBed:"Ce patient a quitté ce lit. Votre saisie est conservée ; elle n’est pas notée pour le patient suivant.",
   saved:"Tournée enregistrée et prochaine échéance mise à jour.",
   logTitle:"Journal récent des tournées du service",
   noLog:"Aucune tournée enregistrée pour ce service.",
@@ -186,6 +188,9 @@ export function WardRoundsPanel({
   setPainScore("");setNews2Score("");setEscalationNeeded(false);setNote("");
   setChecks({pain:true,position:true,potty:true,possessions:true,ivSite:true,skinFalls:true});
  },[]);
+ /** Something was entered: the form then belongs to the patient it was begun for, whoever is in the bed after the board is read again. */
+ const begun=painScore!==""||news2Score!==""||escalationNeeded||note.trim()!==""||Object.values(checks).some(v=>!v);
+ const inHand=useRef<{ward:string;bed:RoundBed|null}>({ward:"",bed:null});
  const roundIntent=useRef<Record<string,string>>({});
  const staff=useStaffDirectory();
 
@@ -207,7 +212,6 @@ export function WardRoundsPanel({
 
  const appliedInitial=useRef("");
  useEffect(()=>{
-  if(!occupied.length){setSelectedBedId("");return;}
   // The patient the user came with wins once; after that the user's own choice stays.
   const want=initialPatient?.toLowerCase()??"";
   if(want&&want!==appliedInitial.current){
@@ -221,12 +225,15 @@ export function WardRoundsPanel({
     return;
    }
   }
+  // What was typed for a patient who left the bed stays on the page until it is saved or another bed is chosen.
+  if(begun&&inHand.current.ward===wardId&&inHand.current.bed?.bedId===selectedBedId)return;
+  if(!occupied.length){setSelectedBedId("");return;}
   if(!occupied.some(b=>b.bedId===selectedBedId)){
    const firstDue=occupied.find(b=>dueStatus(b.nextRoundDueAt,Date.now())==="overdue")??occupied[0];
    setSelectedBedId(firstDue.bedId);
    clearRound();
   }
- },[occupied,selectedBedId,initialPatient,clearRound]);
+ },[occupied,selectedBedId,initialPatient,clearRound,begun,wardId]);
 
  const allPids=useMemo(()=>{
   const s=new Set<string>();
@@ -236,7 +243,11 @@ export function WardRoundsPanel({
  },[occupied,rounds]);
  const who=usePatientIdentities(allPids);
 
- const selectedBed=occupied.find(b=>b.bedId===selectedBedId)??null;
+ const inBed=occupied.find(b=>b.bedId===selectedBedId)??null;
+ const held=begun&&inHand.current.ward===wardId&&inHand.current.bed?.bedId===selectedBedId?inHand.current.bed:null;
+ const leftBed=!!held&&held.encounterId!==inBed?.encounterId;
+ const selectedBed=leftBed?held:inBed;
+ inHand.current={ward:wardId,bed:selectedBed};
  const nowMs=Date.now();
  const overdueCount=occupied.filter(b=>dueStatus(b.nextRoundDueAt,nowMs)==="overdue").length;
 
@@ -259,7 +270,7 @@ export function WardRoundsPanel({
  const selectBed=(b:RoundBed)=>{
   setSheetOpen(true);
   setSelectedBedId(b.bedId);
-  if(b.bedId!==selectedBedId)clearRound();
+  if(b.bedId!==selectedBedId||leftBed)clearRound(); // the same bed with another patient is a new round
   setNotice("");
  };
 
@@ -279,13 +290,14 @@ export function WardRoundsPanel({
   setSaving(true);
   setNotice("");
   // One command id per round being recorded: a retry after a lost reply replays instead of recording the round twice.
-  const intent=[selectedBed.bedId,roundType,JSON.stringify(checks),parsedPain,parsedNews2,escalationNeeded,note.trim()].join("|");
+  const intent=[selectedBed.bedId,selectedBed.encounterId,roundType,JSON.stringify(checks),parsedPain,parsedNews2,escalationNeeded,note.trim()].join("|");
   const commandId=(roundIntent.current[intent]??=uuidV4());
   const r=await bff<{roundId:string;replay:boolean}>("beds","POST","rounds/"+wardId,{
    idempotencyKey:commandId,
    body:{
     commandId,
     bedId:selectedBed.bedId,
+    ...(selectedBed.encounterId?{encounterId:selectedBed.encounterId}:{}),
     roundType,
     checkPain:checks.pain,checkPosition:checks.position,checkToileting:checks.potty,
     checkPossessions:checks.possessions,checkIvSite:checks.ivSite,checkSkinFalls:checks.skinFalls,
@@ -328,7 +340,7 @@ export function WardRoundsPanel({
 
   {notice&&<p className={bb.roundsNotice} role="status" aria-live="polite">{notice}</p>}
 
-  {!occupied.length?<p className={bb.roundsEmpty} role="status">{t.noOccupied}</p>:<div className={bb.roundsSplit}>
+  {!occupied.length&&!selectedBed?<p className={bb.roundsEmpty} role="status">{t.noOccupied}</p>:<div className={bb.roundsSplit}>
    {/* Left: Occupied Beds Rounding Queue */}
    <div className={bb.roundsBedList} role="list" aria-label={t.selectBed}>
     {occupied.map(b=>{
@@ -370,6 +382,7 @@ export function WardRoundsPanel({
      </span>
     </div>
 
+    {leftBed&&<p className={bb.readOnlyGuard} role="alert"><AlertTriangle size={16} aria-hidden="true"/><span>{t.leftBed}</span></p>}
     <div className={bb.roundFieldGrid}>
      <label className={bb.roundField}>
       <span>{t.roundType}</span>

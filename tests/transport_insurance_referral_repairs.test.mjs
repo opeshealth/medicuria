@@ -297,3 +297,17 @@ test("a trip that arrived shows its arrival and its receiver in the columns, not
  assert.equal(r.rows[0].v.f2,"18:51");assert.equal(r.rows[0].v.f4,"Nurse B, 15:10");
  assert.deepEqual([r.rows[1].v.f2,r.rows[1].v.f4,r.rows[2].v.f4],["","Regional hospital","Regional hospital"]);
 });
+
+test("the dispatcher who escalates a delay can resolve it; a second person is a hospital setting, off by default",()=>{
+ const at=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8"),J="services/operations-core/src/main/java/org/medicuria/operations/",key="escalated_delay_second_person";
+ const setting=JSON.parse(at("registers/facility-settings.d/drawn-registers-17.json")).find(s=>s.key===key);
+ assert.deepEqual([setting?.module,setting?.default,setting?.approval],["M25",0,"two-person"]);
+ const java=at(J+"FacilitySettings.java"),service=at(J+"TransportRegisterService.java");
+ assert.match(java.slice(java.indexOf('"'+key+'"')),/^[^;]*?",0,0,1\)/);assert.ok(java.includes('"M25/'+key+'"'),"a change of the setting is decided by two people");
+ // Only an escalated delay follows it; the value in force is stamped on the step, where the database checks it.
+ assert.match(service,/boolean escalated="exceptions"\.equals\(sc\)&&"a1"\.equals\(r\.step\(\)\)&&"ALERT"\.equals\(from\);/);
+ assert.match(service,/AS self_approved/);
+ const page=at("apps/web/components/drawn-support/register/RegisterPages.tsx");
+ assert.match(at("apps/web/components/drawn-support/register/settings-17.ts"),/esc:opsIO\("M25","escalated_delay_second_person"\)/);
+ assert.match(page,/k:"esc",type:"toggle"/);assert.match(page,/SETTINGS_TOGGLE=new Set\(\[[^\]]*"esc"/);
+});

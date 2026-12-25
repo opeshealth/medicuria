@@ -88,3 +88,11 @@ test("a repeat is logged for a scan that was done, as the service asks",()=>{
 test("the scan form of the consultation leads on for an examination that is not in the hospital's list",()=>{
  assert.match(read("consultation/ConsultationDrawers.tsx"),/!imgExam&&<p[^\n]*<PatientTaskLink screen="M12-S02" patient=\{patient\.patientId\} encounter=\{patient\.encounterId\}>/);
 });
+
+test("the receipt of a report is confirmed inside the open report, for the verified version that still waits",()=>{
+ const ui=read("imaging/ImagingWorkbench.tsx"),part=n=>{const at=ui.indexOf(" const "+n+"=");assert.ok(at>0,n);return ui.slice(at,ui.indexOf("\n const ",at+9));};
+ // The open report is a window in front of the list, so a button on the list's line could never be pressed after the reading.
+ assert.doesNotMatch(part("resultRow"),/acknowledge\(/);
+ assert.match(part("waitingReceipt"),/screen==="M12-S01"&&r\.status==="VERIFIED"/);
+ assert.match(part("reportText"),/waitingReceipt\(r\)/);assert.match(part("reportText"),/acknowledge\(waiting\)/);
+});

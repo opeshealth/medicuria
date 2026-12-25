@@ -1,6 +1,7 @@
 "use client";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {screenLabel,screenPath} from "../../lib/app-shell/workforce-routes.mjs";
+import {detailedPath} from "../../lib/app-shell/detailed-view.mjs";
 import {useSidebarRoutes} from "../app-shell/ShellControls";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState} from "react";
@@ -96,6 +97,6 @@ export function PatientIdentityPanel({screen}:{screen:"M01-S01"|"M01-S03"}){
   {sel&&<PatientAttributesPanel key={sel.patientId} onGuardReady={registerAttributeGuard} patientId={sel.patientId} lang={lang} editable={canRequestCorrection(sel.identityStatus,sel.mergedInto)}/>}
   {sel&&<Panel title={t.dup} headingLevel={3} icon={Users}>{duplicatePanelMode(DUPLICATE_CANDIDATE_ROUTE_CONNECTED)==="not_connected"?<p className={s.hint} role="note">{t.dupOff}</p>:
    <div aria-live="polite">{dupFlag.state==="unknown"?<p className={s.hint}>{t.dupUnknown}</p>:dupFlag.state==="unavailable"?<p role="alert">{t.dupUnavailable}</p>:dupFlag.state==="none"?<p className={s.hint}>{t.dupNone}</p>:
-    <div className={s.actions}><p role="status"><strong>{dupFlag.count}</strong> {t.dupLeads}</p><Link className={s.secondary} href={screenPath("M01-S05")}><Users size={20} aria-hidden="true"/>{t.review}</Link></div>}</div>}</Panel>}
+    <div className={s.actions}><p role="status"><strong>{dupFlag.count}</strong> {t.dupLeads}</p><Link className={s.secondary} href={detailedPath("M01-S05")}><Users size={20} aria-hidden="true"/>{t.review}</Link></div>}</div>}</Panel>}
  </section>;
 }

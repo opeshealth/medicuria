@@ -67,10 +67,11 @@ export function figuresOf(today:Area|null,week:Area|null,keys:string[],own?:{dim
 
 export type Duty={staffNumber:string;startsAt:string;state:string};
 export type DayResult={day:string;planned:number;onLeave:number;open:number|null;short:number|null};
-/** One line per day that could be read. `open` and `short` stay unknown (null) on a day without an approved roster. A person with two shifts counts once. */
-export function teamDays(days:string[],answers:(Duty[]|null)[],cover:Map<string,{open:number;short:number}>):DayResult[]{
+/** One line per day that could be read. `open` and `short` stay unknown (null) on a day without an approved roster. A person with two shifts counts once.
+ * The service gives a day every shift that touches it; a night shift counts here on the day it starts only, as in coverOf, so that the columns of a line go together. */
+export function teamDays(days:string[],answers:(Duty[]|null)[],cover:Map<string,{open:number;short:number}>,dayOf:(iso:string)=>string|null):DayResult[]{
  return days.flatMap((day,i)=>{
-  const rows=answers[i];
+  const rows=answers[i]?.filter(x=>dayOf(x.startsAt)===day);
   if(!rows)return [];
   const people=(l:Duty[])=>new Set(l.map(x=>x.staffNumber)).size;
   return [{day,planned:people(rows),onLeave:people(rows.filter(x=>x.state==="ON_LEAVE")),open:cover.get(day)?.open??null,short:cover.get(day)?.short??null}];

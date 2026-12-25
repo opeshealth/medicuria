@@ -11,7 +11,7 @@ export type Run={id:string;runNo:number;periodId:string;employerCode:string;coun
  /** True when the signed-in person prepared or submitted this run (sent by the server); the approve button then shows why it is refused. */
  preparedByMe?:boolean;checkedByMe?:boolean;
  /** Steps stamped when the run was sent (2: officer, director; 3: officer, accountant, director) and the accountant's check (V1537). */
- approvalSteps?:number|null;checkedBy?:string|null;checkedAt?:string|null;
+ approvalSteps?:number|null;/** Before sending: the number the hospital works with today. */nextApprovalSteps?:number|null;checkedBy?:string|null;checkedAt?:string|null;
  /** V1546: nobody approves their own pay. paysMe: this run pays the reader; heldPayWaiting: the approver's own line still waits for another approver; heldPayIsMine: that line is the reader's. */
  paysMe?:boolean;/** The reader has no staff file, so the service cannot tell whether a line is theirs. */ownPayUnknown?:boolean;heldPayWaiting?:boolean;heldPayIsMine?:boolean;heldStaffId?:string|null;heldApprovedBy?:string|null;heldApprovedAt?:string|null;
  submittedAt?:string|null;approvedAt?:string|null;reversedAt?:string|null;createdAt?:string|null;decisionNote?:string|null;lines?:Line[];adjustments?:Adjustment[];variance?:Variance;

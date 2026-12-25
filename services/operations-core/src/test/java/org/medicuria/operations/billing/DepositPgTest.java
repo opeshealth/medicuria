@@ -227,8 +227,39 @@ final class DepositPgTest {
  }
  @Test void aTransferThatNeverArrivedIsNotMoneyGivenBack(){
   ready();var d=new Desk();var f=d.f;UUID dep=d.transferred(f.account(),700,"TRF-NEVER");
+  d.transferred(f.account(),200,"TRF-CAME");
   d.deposits.notReceived(f.c(f.actor("m19:payment_verify")),dep,f.m("reason","Test: not on the statement"));
-  assertEquals(0L,day(f).get("todayGivenBackMinor"));
+  UUID payment=f.id(f.pay(f.cashierA,f.issuedInvoice(),"BANK",300,"NR-1","externalRef","TRF-NEVER-2"),"paymentId");
+  f.pay(f.cashierA,f.issuedInvoice(),"BANK",50,"NR-2","externalRef","TRF-CAME-2");
+  f.cashier.notReceived(f.c(f.actor("m19:payment_verify")),payment,f.m("reason","Test: not on the statement"));
+  var t=day(f);
+  assertEquals(0L,t.get("todayGivenBackMinor"));
+  assertEquals(50L,t.get("todayMinor"),"what never arrived is not money received");assertEquals(200L,t.get("todayDepositsMinor"));
+  @SuppressWarnings("unchecked") var hour=(List<Map<String,Object>>)t.get("byHour");
+  assertEquals(50L,hour.stream().mapToLong(h->((Number)h.get("amountMinor")).longValue()).sum());assertEquals(200L,hour.stream().mapToLong(h->((Number)h.get("depositsMinor")).longValue()).sum());
+  @SuppressWarnings("unchecked") var ways=(List<Map<String,Object>>)t.get("byTender");
+  assertEquals(50L,ways.getFirst().get("toCheckMinor"),"nor does it wait for a check any more");
+  // The director's figures say the same: neither received nor paid back.
+  var figures=new M19MoneyFigures(f.core);var director=f.actor("gov:read");var from=Instant.now().minusSeconds(3600);var to=from.plusSeconds(7200);
+  var sum=figures.summary(director,from,to).stream().filter(x->"XTS".equals(x.get("currency"))).findFirst().orElseThrow();
+  assertEquals(50L,((Number)sum.get("revenueMinor")).longValue());assertEquals(200L,((Number)sum.get("depositsMinor")).longValue());assertEquals(0L,((Number)sum.get("paidBackMinor")).longValue());
+  var way=(Map<?,?>)((List<?>)figures.byMethod(director,from,to).get("items")).getFirst();
+  assertEquals(250L,way.get("receivedMinor"));assertEquals(0L,way.get("paidBackMinor"));
+ }
+ @Test void theDailyReportCountsDepositsAsTheReportsPageDoes(){
+  ready();var d=new Desk();var f=d.f;f.openShift(f.cashierA,0);
+  UUID dep=d.deposit(f.account(),3000);d.refunded(dep,1000);
+  f.pay(f.cashierA,f.issuedInvoice(),"CASH",500,"DR-1","receivedMinor",500);
+  UUID never=d.transferred(f.account(),700,"TRF-NEVER-3");d.deposits.notReceived(f.c(f.actor("m19:payment_verify")),never,f.m("reason","Test: not on the statement"));
+  var print=new BillingPrintService(f.core,f.billing);var p=f.actor("m19:print","m19:read");
+  String id=(String)print.createTemplate(f.c(f.maker),f.m("docCode","DOC-M19-09","locale","en","issuerName","Test Hospital","footerText","TEST","legalNoticeText","TEST")).get("templateId");
+  print.approveTemplate(f.c(f.approver),UUID.fromString(id));
+  var from=Instant.now().minusSeconds(3600);var doc=print.printDailyReport(f.c(p),from,from.plusSeconds(7200),"en");
+  @SuppressWarnings("unchecked") var snap=(Map<String,Object>)print.document(p,UUID.fromString((String)doc.get("documentId"))).get("snapshot");
+  var net=(Map<?,?>)((List<?>)snap.get("netByCurrency")).getFirst();var t=day(f);
+  assertEquals(500,((Number)net.get("paidMinor")).intValue());assertEquals(3000,((Number)net.get("depositsMinor")).intValue());assertEquals(1000,((Number)net.get("refundedMinor")).intValue());
+  assertEquals((Long)t.get("todayMinor")+(Long)t.get("todayDepositsMinor")-(Long)t.get("todayGivenBackMinor"),((Number)net.get("netMinor")).longValue(),"the paper and the page say the same");
+  String html=(String)doc.get("html");assertTrue(html.contains("Deposits given back"));assertTrue(html.contains("25.00 XTS"));
  }
 
  @Test void anotherFacilitySeesNoDepositToApplyOrRefund(){

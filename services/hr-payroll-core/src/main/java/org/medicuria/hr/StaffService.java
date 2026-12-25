@@ -381,7 +381,11 @@ public class StaffService {
    db.jdbc.update("INSERT INTO medicuria_hr.staff_changes(id,cell_id,facility_id,staff_id,kind,effective_date,to_department_id,to_position_id,reason,status,requested_by,version,self_request_id) VALUES (?,?,?,?,?,?,?,?,?,'REQUESTED',?,1,?)",
     id,a.cell(),a.facility(),staffId,kind.name(),Date.valueOf(r.effectiveDate()),r.toDepartmentId(),r.toPositionId(),r.reason().strip(),a.id(),ownRequest);
    db.audit(a,cmd,"STAFFCHANGE",id,"REQUEST",null,"REQUESTED",1,m("kind",kind.name(),"staffId",staffId.toString()));
-   if(ownRequest==null)DecisionNotices.ask(db,a,cmd,DecisionNotices.STAFF_CHANGE,id,"/workforce/hr/work",List.of(DecisionNotices.Job.HR));
+   // The director is asked too: in a hospital with one HR officer nobody else can approve it. Where one person may end an employment, the director is not needed.
+   if(ownRequest==null){
+    boolean alone=kind==ChangeKind.TERMINATE&&!db.rows("SELECT 1 FROM medicuria_hr.staff_changes WHERE id=? AND single_person_allowed",id).isEmpty();
+    DecisionNotices.ask(db,a,cmd,DecisionNotices.CHANGE.get(kind),id,"/workforce/hr/work",alone?List.of(DecisionNotices.Job.HR):List.of(DecisionNotices.Job.HR,DecisionNotices.Job.DIRECTOR));
+   }
    return new Reply(201,db.one("SELECT * FROM medicuria_hr.staff_changes WHERE id=?",id));
  }
  /**

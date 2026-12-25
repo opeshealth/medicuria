@@ -27,6 +27,23 @@ export async function sendAdmissionDetails(stay:Stay,wardId:string,reason:string
  return settle(ledger,key,await bff("beds","POST","admission-request/"+stay.encounterId.toLowerCase(),{body:{commandId:id,...body},idempotencyKey:id}));
 }
 
+/**
+ * Does the ward know of an admission that was requested earlier? "told": in a bed, or on "Waiting for a bed" with its reason. "not-told": the
+ * request is recorded but its reason and ward never arrived (the second message failed and the form was closed). "unread": it could not be
+ * checked, or the list was cut at its limit; it is never guessed.
+ */
+export async function wardKnowsAdmission(stay:Stay):Promise<"told"|"not-told"|"unread">{
+ const id=stay.encounterId.toLowerCase();
+ const list=await bff<{items?:{encounterId?:string;reason?:string|null}[];truncated?:boolean}>("beds","GET","admission-requests");
+ if(!list.ok||!Array.isArray(list.data?.items))return "unread";
+ const row=list.data.items.find(x=>x.encounterId?.toLowerCase()===id);
+ if(row)return row.reason?"told":"not-told";
+ if(list.data.truncated)return "unread";
+ // Not waiting: either in a bed already, or on nobody's list.
+ const bed=await bff("beds","GET","placement/"+id);
+ return bed.ok?"told":bed.status===404?"not-told":"unread";
+}
+
 /** Proposes how the stay ended. The same outcome already proposed or confirmed counts as sent; a different one is a refusal. */
 export async function proposeStayOutcome(stay:Stay,outcome:"DISCHARGED"|"LEFT_AGAINST_ADVICE",reason:string,ledger:CommandLedger):Promise<HandOff>{
  const encounter=stay.encounterId.toLowerCase();

@@ -6,13 +6,14 @@
  * Drawn with the pharmacy's own page kit; rendered by PharmacyDrawnPages inside its frame.
  */
 import {useCallback,useEffect,useRef,useState,type ReactNode} from "react";
-import {AlertTriangle,Info,PackageCheck,Send,ShoppingCart,Truck} from "lucide-react";
+import {AlertTriangle,FilePlus,Info,PackageCheck,Send,ShoppingCart,Truck} from "lucide-react";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {PHARMACY_UNIT,createMedicineRequest,failure,listMedicineRequests,newCommandId,receiveMedicineRequest,retryable,type MedicineRequest} from "../../lib/stock-requests/api";
 import {refusalText} from "../../lib/stock-requests/labels";
 import {registeredFor,type Move} from "../../lib/stock-requests/registered";
 import {B,Bar,Field,List,Note,Ok,Tag,useDrawer,useIo,useRead,useSay,type Lang} from "../pharmacy/drawn/kit";
 import {useClock,useMedicineNames} from "../pharmacy/drawn/data";
+import {useCapabilities} from "../ui/ActionButton";
 
 const STATE:Record<MedicineRequest["status"],{key:string;tone:string;en:string;fr:string}>={
  WAITING:{key:"WAITING",tone:"Waiting",en:"Waiting for stores",fr:"En attente du magasin"},APPROVED:{key:"APPROVED",tone:"Approved",en:"Approved",fr:"Approuvé"},
@@ -76,6 +77,8 @@ export function PharmacyMedicineRequests({batchForm}:{/** The pharmacy's own "Re
  useEffect(load,[load]);
  // The stores answer from their own page: read again every 30 seconds while this one is visible.
  useEffect(()=>{const id=setInterval(()=>{if(document.visibilityState==="visible")load();},30000);return()=>clearInterval(id);},[load]);
+ // Who may also write a purchase requisition (the pharmacy technician) goes to its own drawn page from here.
+ const rights=useCapabilities("operations",["m21:create"]),buys=rights.phase!=="loading"&&rights.can("m21:create")!==false;
  const ok=(message:string)=>()=>{drawer.close();toast(message);load();};
  // Receipt confirmed: the batch form of the same delivery opens at once, already naming the medicine, the quantity and the request.
  const record=(r:MedicineRequest)=>{if(batchForm)drawer.open({title:<>{say("Record the batch","Enregistrer le lot")} · {r.medicineName}</>,body:batchForm(r,()=>{setReadAgain(n=>n+1);ok(say("Delivery recorded, waiting for a second person","Livraison enregistrée, en attente d’une seconde personne"))();})});};
@@ -93,7 +96,8 @@ export function PharmacyMedicineRequests({batchForm}:{/** The pharmacy's own "Re
   return <><br/><Tag tone="Waiting" text={x.approved+x.waiting===0?say(`Not found in Inventory with source ${r.requestNo}`,`Introuvable dans l’inventaire avec la source ${r.requestNo}`)
    :say(`Difference: ${got} received, ${x.approved+x.waiting} in Inventory`,`Écart : ${got} reçus, ${x.approved+x.waiting} dans l’inventaire`)}/></>;};
  const stateText=(r:MedicineRequest)=>say(STATE[r.status].en,STATE[r.status].fr);
- return <><Bar><B icon={ShoppingCart} primary onClick={()=>drawer.open({title:say("Request from stores","Demander au magasin"),body:<RequestForm done={ok(say("Request sent to the stores","Demande envoyée au magasin"))}/>})}>{say("Request from stores","Demander au magasin")}</B></Bar>
+ return <><Bar><B icon={ShoppingCart} primary onClick={()=>drawer.open({title:say("Request from stores","Demander au magasin"),body:<RequestForm done={ok(say("Request sent to the stores","Demande envoyée au magasin"))}/>})}>{say("Request from stores","Demander au magasin")}</B>
+   {buys&&<B icon={FilePlus} href="/workforce/procurement/purchase-requisitions">{say("Purchase requisitions","Demandes d’achat")}</B>}</Bar>
   {fail&&<Note tone="warn" icon={AlertTriangle}>{fail}</Note>}
   <List rows={rows} keyOf={r=>r.requestNo} label={say("Procurement","Achats")} search={r=>r.requestNo+" "+r.medicineName} chips={Object.values(STATE).map(x=>({key:x.key,text:say(x.en,x.fr)}))} chipOf={r=>r.status}
    empty={say("Nothing matches.","Rien ne correspond.")} cols={[

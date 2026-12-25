@@ -2,6 +2,7 @@
 import {useEffect,useState} from "react";
 import {useFacilityProfile} from "../../../lib/facility-profile";
 import {screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
+import {detailedPath} from "../../../lib/app-shell/detailed-view.mjs";
 import {SHARED_ROWS} from "./shared-rows";
 
 /** "refused": this job may not read it. Undefined: not read yet, or the service did not answer. */
@@ -23,6 +24,6 @@ export function useSharedSettings():Record<string,SharedValue>{
  },[]);
  // The hospital's zone comes with its profile, which every signed-in job may read: a job without the appointments settings (the IT administrator) sees it too.
  const known=zone.value??profile.timeZone??undefined;
- return {tz:{value:known,refused:!known&&zone.refused,href:screenPath(SHARED_ROWS.tz.screen)},
+ return {tz:{value:known,refused:!known&&zone.refused,href:detailedPath(SHARED_ROWS.tz.screen)},
   lang:{value:profile.configured?profile.values.defaultLanguage:undefined,href:screenPath(SHARED_ROWS.lang.screen)}};
 }

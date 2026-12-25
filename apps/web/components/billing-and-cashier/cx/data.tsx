@@ -9,6 +9,9 @@ import type {Page} from "../../../lib/billing-and-cashier/price-list";
 import {receiptNo} from "../../../lib/billing-and-cashier/totals";
 import {formatMinor} from "../../../lib/billing-and-cashier/format";
 import {decimalsFor} from "../../../lib/billing-and-cashier/amount";
+import {ACCOUNT_MISSING,accountMissing} from "../../../lib/billing-and-cashier/posting-account";
+import type {PostingRole} from "../../../lib/billing-and-cashier/posting-account";
+import {useW} from "./words";
 import {fullAddress} from "../../../lib/patient-context/plain-address.ts";
 import {useBilling,useOptionLabel} from "../ui";
 const FALLBACK_ZONE = "Africa/Douala"; // platform default time zone (AGENTS section 4) when no facility zone is supplied
@@ -134,6 +137,11 @@ export function useStartView():string{
 }
 export const listOf=(d:unknown):Row[]=>Array.isArray(d)?d as Row[]:Array.isArray((d as {items?:unknown})?.items)?(d as {items:Row[]}).items:[];
 
+/** The words that close a money form while the account it books on is not chosen; undefined when the form may be used. */
+export function useAccountMissing(role:PostingRole):string|undefined{
+ const w=useW();const g=useGet<Row[]>("config/system-accounts");
+ return accountMissing(g.data,role)?w(ACCOUNT_MISSING[role]):undefined;
+}
 /** The hospital's ways to pay, from its tender list: the codes are saved, the names shown. */
 export function useTenders(){
  const t=useGet<Row[]>("config/tender-types");

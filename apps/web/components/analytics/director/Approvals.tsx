@@ -53,7 +53,7 @@ export function approvalsPage(w:Director){
  /** Deputy (drawn ACT.approve for ROLE deputy): above the two-signature limit the deputy gives the second signature once the first is recorded
   *  (inbox stage SECOND_SIGNATURE); before that the button says "The director signs first.". The service refuses a second signature by the first signer. */
  const second=role==="deputy"&&!!twoNeeded;
- const apCase:Case|null=apItem&&mayDecide?{title:apTitle(apItem),canRefuse:refusable(apItem),keepsNote:keepsNote(apItem),askOwnPay:apItem.ownPayUnknown===true,version:apItem.version,send:decideOpen,
+ const apCase:Case|null=apItem&&mayDecide?{title:apTitle(apItem),canRefuse:refusable(apItem),keepsNote:keepsNote(apItem),askOwnPay:apItem.ownPayUnknown===true,noteMax:apItem.source==="M19"?240:undefined,version:apItem.version,send:decideOpen,
   yes:second?{label:tr("Give second signature","Seconde signature"),icon:Signature,why:apItem.stage==="FIRST_SIGNATURE"?tr("The director signs first.","Le directeur signe d’abord."):undefined}
    :{label:tr("Approve","Approuver"),icon:Check}}:null;
  /** The request that follows this one, urgent first, so that one decision leads to the next without passing by the list. */

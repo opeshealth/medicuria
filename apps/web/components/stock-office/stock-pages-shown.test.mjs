@@ -162,3 +162,21 @@ test("an order without a budget says so, and Approve is offered only to a job th
  const buyer=await buttons("purchase-orders",["m21:order"]);assert.match(buyer,/Cancel/);assert.doesNotMatch(buyer,/Approve|Reject/);
  assert.match(await buttons("purchase-requisitions",["m21:approve","m21:create"]),/Approve/);
 });
+test("the quotations show the approved amount beside each price, and only the one that can be ordered can be chosen",async()=>{
+ const forms=path.join(web,"components/stock-office/StockDrawnForms.tsx");await ready(forms);const before=globalThis.fetch;
+ const ask={status:"APPROVED",version:2,fields:{amountMinor:12500,currency:"XAF"}};
+ const quotes=[{supplier_ref:id(1),quote_ref:"Q1",amount_minor:13000,currency:"XAF",valid_until:"2027-01-31",expired:false},{supplier_ref:id(2),quote_ref:"Q2",amount_minor:12500,currency:"XAF",valid_until:"2027-01-31",expired:false}];
+ const draw=async(list,lang,item=ask)=>{globalThis.fetch=dom.window.fetch=async(u,o)=>{const url=String(u);return url.includes("/quotations")&&!url.includes("overview")?answer(list):url.endsWith("M21/items/"+id(9))?answer(item??undefined):before(u,o);};
+  const box=dom.window.document.createElement("div");dom.window.document.body.append(box);const r=createRoot(box);
+  r.render(React.createElement(load(forms).StockFormBar,{page:"quotations",lang,record:true,row:{itemId:id(9)}}));
+  for(let n=0;n<40&&!box.querySelector("tbody tr");n++)await wait(100);await wait(200);return {box,rows:[...box.querySelectorAll("tbody tr")],close:()=>{r.unmount();box.remove();globalThis.fetch=dom.window.fetch=before;}};};
+ let d=await draw(quotes,"en");
+ for(const r of d.rows)assert.ok(r.textContent.includes("12,500 XAF"),"the approved amount is not in the row: "+r.textContent);
+ assert.match(d.rows[0].textContent,/500 XAF above the approved amount/);assert.equal(d.rows[0].querySelector("button").disabled,true);
+ assert.match(d.rows[1].textContent,/Can be ordered/);assert.equal(d.rows[1].querySelector("button").disabled,false);assert.doesNotMatch(d.box.textContent,/new purchase requisition/);d.close();
+ // No quotation fits: the page says the way on, in both languages.
+ d=await draw([quotes[0]],"en");assert.match(d.box.textContent,/new purchase requisition at the quoted price/);assert.ok(d.box.querySelector('a[href="/workforce/procurement/purchase-requisitions"]'));d.close();
+ d=await draw([quotes[0]],"fr");assert.match(d.box.textContent,/nouvelle demande d’achat au prix du devis/);d.close();
+ // The request could not be read: the service decides, nothing is blocked here.
+ d=await draw([quotes[0]],"en",null);assert.equal(d.rows[0].querySelector("button").disabled,false);d.close();
+});

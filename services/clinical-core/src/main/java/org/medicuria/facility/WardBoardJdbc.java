@@ -13,7 +13,8 @@ import org.medicuria.security.TrustedAccessContext;
  * markers that no server stored.
  * <ul>
  *  <li>A round is appended for the patient who ACTIVELY occupies the bed at that moment: the patient, encounter and assignment are read from
- *  bed_assignments in the same transaction, never taken from the caller. Idempotent by command id; a reused id with another bed is refused.</li>
+ *  bed_assignments in the same transaction, never taken from the caller. The caller names the stay it showed: when the bed now holds somebody
+ *  else the round is refused, so it never goes into the next patient's record. Idempotent by command id; a reused id with another bed is refused.</li>
  *  <li>Bed markers are an append-only history; the caller states the revision it saw and a concurrent change fails as "conflict".</li>
  * </ul>
  * Every write adds an outbox row in the same transaction. Scope (tenant, facility, actor) comes only from the bound connection and RLS.
@@ -27,7 +28,10 @@ public final class WardBoardJdbc {
  /** The bedside checks, in the order of the panel. */
  public static final List<String> CHECKS=List.of("checkPain","checkPosition","checkToileting","checkPossessions","checkIvSite","checkSkinFalls");
 
- public record Round(UUID command,UUID bed,String type,boolean[] checks,Integer pain,Integer news2,boolean escalation,String note){}
+ /** encounter: the stay the page showed when the round was written; null from a page of an older version, which does not send it. */
+ public record Round(UUID command,UUID bed,UUID encounter,String type,boolean[] checks,Integer pain,Integer news2,boolean escalation,String note){
+  public Round(UUID command,UUID bed,String type,boolean[] checks,Integer pain,Integer news2,boolean escalation,String note){this(command,bed,null,type,checks,pain,news2,escalation,note);}
+ }
  public record Markers(long expectedRevision,String cleaning,String isolation,String cohort,String acuity,LocalDate expectedDischarge){}
  public record Recorded(UUID roundId,boolean replayed){}
 
@@ -91,8 +95,8 @@ public final class WardBoardJdbc {
   need(a,"bed:read");need(a,"observation.write");
   validate(round);
   return tx(c->{
-   try(PreparedStatement s=prepare(c,"SELECT round_id,bed_id FROM ward_rounds WHERE command_id=?",round.command());ResultSet r=s.executeQuery()){
-    if(r.next()){if(!round.bed().equals(r.getObject(2,UUID.class)))throw new BedOccupancyJdbc.Refused("command_id_reused");return new Recorded(r.getObject(1,UUID.class),true);}
+   try(PreparedStatement s=prepare(c,"SELECT round_id,bed_id,encounter_id FROM ward_rounds WHERE command_id=?",round.command());ResultSet r=s.executeQuery()){
+    if(r.next()){if(!round.bed().equals(r.getObject(2,UUID.class))||round.encounter()!=null&&!round.encounter().equals(r.getObject(3,UUID.class)))throw new BedOccupancyJdbc.Refused("command_id_reused");return new Recorded(r.getObject(1,UUID.class),true);}
    }
    UUID assignment,patient,encounter;
    try(PreparedStatement s=prepare(c,"SELECT x.assignment_id,x.patient_id,x.encounter_id,w.status FROM ward_beds b JOIN ward_units w ON w.tenant_id=b.tenant_id AND w.facility_id=b.facility_id AND w.ward_id=b.ward_id "+
@@ -102,6 +106,8 @@ public final class WardBoardJdbc {
     if(r.getObject(1)==null)throw new BedOccupancyJdbc.Refused("not_placed");
     assignment=r.getObject(1,UUID.class);patient=r.getObject(2,UUID.class);encounter=r.getObject(3,UUID.class);
    }
+   // PATIENT SAFETY: the patient the page showed has left this bed and somebody else is in it now.
+   if(round.encounter()!=null&&!round.encounter().equals(encounter))throw new BedOccupancyJdbc.Refused("bed_occupant_changed");
    UUID id=UUID.randomUUID();boolean[] k=round.checks();
    exec(c,"INSERT INTO ward_rounds (tenant_id,facility_id,round_id,command_id,ward_id,bed_id,assignment_id,patient_id,encounter_id,round_type,check_pain,check_position,check_toileting,check_possessions,check_iv_site,check_skin_falls,pain_score,news2_score,escalation_needed,note,recorded_at,recorded_by) "+
      "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",

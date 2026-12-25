@@ -23,6 +23,7 @@ import org.medicuria.security.TrustedAccessContext;
  *  - imaging.order_returned, and a safety review that declined the examination: to the doctor who asked, because the examination now waits for them,
  *    and to the doctor who answers for the patient now, who may be another person after a handover;
  *  - imaging.price_change_requested: to finance (role IMAGING_PRICE_REVIEWER, the finance manager as installed; the hospital chooses the jobs on the page Who answers urgent alerts).
+ *    A request older than a day when it is first read is not announced.
  * The message is a fixed bilingual sentence, never a name, an examination or a finding: the alert itself is read on the imaging screen, where the
  * permissions apply. A finding acknowledged meanwhile sends nothing. The outbox event id is the M37 command id, so a retry after a lost answer finds
  * the same message. A failed hand-over is tried again; the local alert (V509) stays open whatever happens here.
@@ -84,13 +85,15 @@ public final class ImagingAlertRelay implements ClinicalOutboxDispatcher.Sink {
    }
    // Finance has the price list, imaging does not change a price: the message carries what was asked. No patient belongs to it.
    case PRICE->{return Map.of("commandId",event.toString(),"recipientRef","role:IMAGING_PRICE_REVIEWER","title","Imaging asks for a price change / L’imagerie demande un changement de prix",
-    "body","Code: "+payload.get("chargeCode")+". Price asked, in the smallest unit of the currency / Prix demandé, dans la plus petite unité de la monnaie : "+payload.get("proposedMinor")+". Reason / Motif : "+payload.get("reason"),
+    "body","Code: "+payload.get("chargeCode")+". Price asked, in the smallest unit of the currency / Prix demandé, dans la plus petite unité de la monnaie : "+payload.get("proposedMinor")+". Reason / Motif : "+oneLine(payload.get("reason")),
     "severity","MEDIUM","locale","en");}
    default->throw new IllegalStateException("unmapped imaging event");
   }
   return Map.of("commandId",event.toString(),"recipientRef",to,"title",title,
    "body","Open the critical findings list in Imaging to read it and acknowledge it. / Ouvrez la liste des résultats critiques en imagerie pour le lire et accuser réception.","severity","CRITICAL","locale","en");
  }
+ /** M37 refuses a tab or another control character, so typed text is told on one line; the request keeps it as it was written. */
+ private static String oneLine(Object text){return String.valueOf(text).replaceAll("\\p{Cntrl}+"," ").strip();}
  /** The same message for the people who look after a patient in a bed: the responsible doctor and the nurses on duty for it. One command id per person, so a retry repeats nothing. */
  static Map<String,Object> wardMessage(Map<String,Object> message,UUID event,UUID staff,boolean nurse){
   var out=new HashMap<>(message);
@@ -116,6 +119,15 @@ public final class ImagingAlertRelay implements ClinicalOutboxDispatcher.Sink {
   try(Connection c=connections.forActor(a).open()){
    try(var s=c.prepareStatement("SELECT v.verified_at<"+FRESH+" OR EXISTS (SELECT 1 FROM imaging_events e WHERE e.request_id=v.request_id AND e.event_type='REPORT_ACKNOWLEDGED' AND e.detail->>'versionId'=v.version_id::text) FROM imaging_report_versions v WHERE v.version_id=?")){
     s.setQueryTimeout(5);s.setObject(1,UUID.fromString(String.valueOf(p.get("reportVersionId"))));
+    try(var r=s.executeQuery()){return r.next()&&r.getBoolean(1);}
+   }finally{c.rollback();}
+  }
+ }
+ /** A price request made more than a day ago, before this connection first ran. Asked on the first try only: one that waited because the messages did not answer is still told. */
+ private boolean oldPriceRequest(TrustedAccessContext a,Map<String,Object> p) throws SQLException {
+  try(Connection c=connections.forActor(a).open()){
+   try(var s=c.prepareStatement("SELECT requested_at<"+FRESH+" FROM imaging_price_requests WHERE price_request_id=?")){
+    s.setQueryTimeout(5);s.setObject(1,UUID.fromString(String.valueOf(p.get("priceRequestId"))));
     try(var r=s.executeQuery()){return r.next()&&r.getBoolean(1);}
    }finally{c.rollback();}
   }
@@ -152,7 +164,7 @@ public final class ImagingAlertRelay implements ClinicalOutboxDispatcher.Sink {
   var sender=new TrustedAccessContext(e.tenantId(),e.facilityId(),SENDER,Set.of(),Set.of());
   try{
    var payload=ContentJson.object(ContentJson.parse(e.payload().getBytes(StandardCharsets.UTF_8)));
-   if(PRICE.equals(e.eventType())){hand(e,sender,message(e.eventId(),e.eventType(),payload));return;}
+   if(PRICE.equals(e.eventType())){if(e.attempt()==1&&oldPriceRequest(sender,payload))return;hand(e,sender,message(e.eventId(),e.eventType(),payload));return;}
    boolean sentBack=SENT_BACK.contains(e.eventType());
    if(sentBack){
     Asked asked=refusal(e.eventType(),payload)?waitingFor(sender,e.eventType(),payload):null;

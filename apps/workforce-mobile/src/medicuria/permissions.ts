@@ -81,7 +81,6 @@ export const P = {
   auditRead: 'm34:read', // audit-core AuditStore.detail
   auditSearch: 'm34:search', // AuditStore.list evidence_events
   auditTimeline: 'm34:timeline', // AuditStore.timeline/verify
-  privacyRead: 'm32:read', // privacy-core PrivacyStore.listing
   healthRead: 'm40:health_read', // reliability-core IncidentService.list/get
   incidentManage: 'm40:incident_manage', // IncidentService.declare/acknowledge/note/escalate/status
   backupRead: 'm40:backup_read', // BackupService.list, LogicalBackupService.schedule
@@ -239,12 +238,18 @@ export const ROLE_DEFAULTS: Record<StaffRole, readonly string[]> = {
   // IT administrator job: the reads and commands its member personas hold (orgeditor, itadmin, fleetoperator). bed:read, m19:read and
   // m20:read do come with orgeditor; the M24 gate/visitor grants do not and are removed.
   admin: [
-    P.staffRead, P.staffManage, P.reportRead, P.statRead, P.auditRead, P.auditSearch, P.auditTimeline, P.privacyRead,
+    P.staffRead, P.staffManage, P.reportRead, P.statRead, P.auditRead, P.auditSearch, P.auditTimeline,
     P.healthRead, P.incidentManage, P.backupRead, P.backupCreate, P.accessRead, P.accessOnboard, P.integrationRead, P.deviceRead,
     P.offlineRead, P.fleetRead, P.bedRead, P.billingRead, P.claimsRead,
     P.bedManage, P.consultManage, P.payerConfigure, P.offlineConflictResolve,
   ],
 };
+
+/** Any one of these, with m32:read, opens the privacy office's lists (privacy-core Rules.OFFICE). */
+export const PRIVACY_OFFICE: readonly string[] = [
+  'm32:case_create', 'm32:case_review', 'm32:disclosure_request', 'm32:disclosure_review', 'm32:disclosure_account', 'm32:retention_manage', 'm32:retention_review',
+  'm32:hold_manage', 'm32:erasure_request', 'm32:erasure_review', 'm32:erasure_fulfil', 'm32:evidence_request', 'm32:evidence_issue',
+];
 
 const GATEWAY_ONLY = 'mobile:gateway';
 

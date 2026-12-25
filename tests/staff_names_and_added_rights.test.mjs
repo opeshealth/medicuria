@@ -53,7 +53,7 @@ test("the rights of 25 December stand in the catalogue, the edited jobs, the und
  for(const j of ["jobsurgeon","jobanaesthetist","jobtheatrenurse","jobnurse","jobtriagenurse","jobwardmanager","jobdoctor","jobspecialistdoctor"])assert.ok(people.get(j).some(p=>may.has(p)),j);
  assert.ok(may.has("midwife"));
  // Nothing that decides money is among them. One approval is: the director approves staff files (m24:staff_approve), and only the director gets it here.
- assert.deepEqual(rows(sql).filter(([,l])=>l.includes("m24:staff_approve")),[["JOB_HOSPITAL_DIRECTOR","'m24:staff_approve'"]]);
+ assert.deepEqual(rows(sql).filter(([,l])=>l.includes("m24:staff_approve")),[["JOB_HOSPITAL_DIRECTOR","'m24:staff_approve','m32:disclosure_account'"]]);
  assert.doesNotMatch(rows(sql).join().replace("m24:staff_approve",""),/approve|settle|post|submit|decide/);
  const hash=createHash("sha256").update(sql).digest("hex");assert.ok(read("services/identity/db/MANIFEST.sha256").includes(hash+" identity owner job_roles_added_rights_v2.sql"));
  for(const f of ["deploy/synthetic/init/identity-init.sh",".github/workflows/staff-signin-ci.yml"])assert.match(read(f),/ job_roles_added_rights_v2 /,f);

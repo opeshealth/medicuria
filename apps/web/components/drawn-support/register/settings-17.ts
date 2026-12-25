@@ -4,6 +4,7 @@
  * - "A second person approves claims" (two): M20 claim_second_person_required (V1300), off for a hospital that never decided.
  * - "Urgent referral answered within" (ans): M16 urgent_referral_answer_hours (referral registers, V502).
  * - "Vehicle check needed before dispatch" (chk): M25 vehicle_check_before_dispatch (operations facility settings, V1270).
+ * - "A second person resolves an escalated delay" (esc): M25 escalated_delay_second_person (operations facility settings), off by default.
  * - "A referral needs the patient's consent proof" (cons): M16 referral_consent_required (referral registers, V567), off by default.
  * A value is a number: a toggle is 1 (on) or 0 (off). Nothing is invented: a service that does not answer leaves the row unread.
  */
@@ -73,4 +74,5 @@ export const SETTINGS_17:Record<string,DrawnSettingIO>={
  ans:regIO(refRead,refWrite,"urgent_referral_answer_hours","number"),
  cons:regIO(refRead,refWrite,"referral_consent_required","bool"),
  chk:opsIO("M25","vehicle_check_before_dispatch"),
+ esc:opsIO("M25","escalated_delay_second_person"),
 };

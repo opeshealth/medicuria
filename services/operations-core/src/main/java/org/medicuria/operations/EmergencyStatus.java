@@ -40,6 +40,13 @@ public final class EmergencyStatus {
  /** stored is null until the hospital chooses a group: everybody is told. */
  static String audienceOf(String stored){return stored!=null&&AUDIENCES.contains(stored)?stored:StaffAnnouncements.ALL_STAFF;}
 
+ /**
+  * SQL for M37's inbox (aliases n: the message's job, i: its item): this message told the staff of an emergency that has since been stood down.
+  * The stand-down is the permanent record of the setting, so an older message is calm too, and one of the next declaration is not.
+  */
+ static final String STOOD_DOWN="(i.fields->>'routingRef'='module:"+MODULE+"' AND EXISTS(SELECT 1 FROM medicuria_operations.facility_setting_history z WHERE z.cell_id=n.cell_id "+
+  "AND z.facility_id=n.facility_id AND z.module_id='"+MODULE+"' AND z.setting_key='"+KEY+"' AND z.value->>'level'='NORMAL' AND z.occurred_at>n.created_at))";
+
  /** urgent: a mass casualty, the one level that needs everybody at once. */
  record Notice(String title,String body,boolean urgent){}
  /** What the staff read about a change of level, English then French; null when the level stays the same. */

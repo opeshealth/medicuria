@@ -6,11 +6,13 @@ import {screenLabel} from "../../lib/app-shell/workforce-routes.mjs";
 import {EvidencePanel} from "../evidence/EvidencePanel";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
+import {useMayRead} from "../../lib/app-shell/viewer-access";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {useSearchParams} from "next/navigation";
 import {Ban,Check,CircleCheck,Eye,FolderCheck,LogIn,Power,RefreshCw,Send,TimerOff,X} from "lucide-react";
 import {code,uuid,type RecordRow} from "../../lib/privacy/client";
+import {useCurrentStaff} from "../app-shell/CurrentStaff";
 import {PrivacySessionExpired,usePrivacyRequest} from "./session-access";
 import {gov,failureText} from "../../lib/privacy/strings";
 import {codeLabel} from "../../lib/dashboards/doctor.mjs";
@@ -157,6 +159,8 @@ function PrivacyContent({screen}:{screen:Screen}){
  const name=usePatientLabel(rows.map(r=>r.subject_ref),lang);
  const collection=screen==="M32-S04"?"disclosures":screen==="M32-S05"?"cases":"directives";
  const change=(key:keyof Form)=>(value:string)=>setForm(f=>({...f,[key]:value}));
+ // Who writes a consent down but does not keep the list of the whole hospital still gets the form: only the list is refused.
+ const mayWrite=useMayRead("consentCreate"),formOnly=screen==="M32-S02"&&status==="forbidden"&&mayWrite;
  const latest=useRef(0);
  const shown=useRef(false);
  const refresh=useCallback(async()=>{
@@ -265,6 +269,8 @@ function PrivacyContent({screen}:{screen:Screen}){
   }
   void run("cases",{subjectRef:form.subjectRef,category:form.category,reason:toCode(form.reason)});
  };
+ // Whoever recorded a case does not close it. Said before the reason is written, not after the last press; the service still decides.
+ const me=useCurrentStaff(),ownCase=!!me&&selected?.opened_by===me;
  const late=(r:RecordRow)=>r.status==="OPEN"&&!!r.due_at&&Date.parse(r.due_at)<Date.now();
  const categoryLabel=(c:string)=>(CATEGORIES as readonly string[]).includes(c)?t[c as "ACCESS"]:codeLabel(c,lang);
  const about=(r:RecordRow)=>(collection==="cases"?[r.category?categoryLabel(r.category):"",r.reason?codeLabel(r.reason,lang):""]
@@ -332,9 +338,9 @@ function PrivacyContent({screen}:{screen:Screen}){
    {status==="loading"&&<StateMessage kind="loading" message={t.loading}/>}
    {status==="signin"&&<StateMessage kind="login" message={t.signInNeeded}
     action={<a href={"/login?workspace=operations&lang="+lang}><LogIn className="icon-md" aria-hidden="true"/> {t.signIn}</a>}/>}
-   {status==="forbidden"&&<StateMessage kind="denied" message={t.forbidden}/>}
+   {status==="forbidden"&&<StateMessage kind="denied" message={formOnly?gov[lang].listRefused:t.forbidden}/>}
    {status==="error"&&<StateMessage kind="error" message={t.notConfigured} onRetry={()=>void refresh()} lang={lang}/>}
-   {notice&&status==="ready"&&(notice.kind==="ok"
+   {notice&&(status==="ready"||formOnly)&&(notice.kind==="ok"
     ?<p className={styles.result} role="status" aria-live="polite">{notice.text}</p>
     :<FormError message={notice.text}/>)}
    {status==="ready"&&<Panel title={t.data} description={screen==="M32-S01"?t.authorization+". "+t.noClinical:undefined}>
@@ -350,7 +356,7 @@ function PrivacyContent({screen}:{screen:Screen}){
    {selected&&status==="ready"&&<div ref={details} tabIndex={-1}><Panel title={t.details}>
     <dl className={styles.facts}>{facts.filter(([,v])=>v).map(([k,v],i)=><div key={i}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
    </Panel></div>}
-   {status==="ready"&&screen==="M32-S02"&&<Panel title={t.newRecord}>
+   {(status==="ready"||formOnly)&&screen==="M32-S02"&&<Panel title={t.newRecord}>
     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();directives();}}>
      <RequiredNote lang={lang}/>
      <FormSection legend={t.patient}><SubjectPicker id="m32-directive-subject" lang={lang} value={form.subjectRef} onChange={change("subjectRef")} error={subjectError}/></FormSection>
@@ -411,13 +417,14 @@ function PrivacyContent({screen}:{screen:Screen}){
    </Panel>}
    {status==="ready"&&screen==="M32-S05"&&selected?.category==="INCIDENT"&&<BreachRecord key={selected.id} caseId={selected.id} lang={lang} open={selected.status==="OPEN"} when={when}/>}
    {status==="ready"&&screen==="M32-S05"&&selected?.status==="OPEN"&&<Panel title={t.decide}>
-    <div className="form-stack">
+    {ownCase?<p className={styles.note} role="note">{gov[lang].caseOwn}</p>:<div className="form-stack">
+     <p className={styles.muted}>{gov[lang].caseCloser}</p>
      {reasonInput}
      <div className={styles.actions}><Button icon={FolderCheck} disabled={busy} onClick={()=>void stateAction("close",true)}>{t.closed}</Button>
       {selected.category!=="INCIDENT"&&<Button icon={X} disabled={busy} onClick={()=>void stateAction("close",false)}>{gov[lang].refuseCase}</Button>}</div>
-    </div>
+    </div>}
    </Panel>}
-   {status==="ready"&&screen==="M32-S05"&&<Panel title={t.open}>
+   {status==="ready"&&screen==="M32-S05"&&<Panel title={t.open} description={gov[lang].caseCloser}>
     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();openCase();}}>
      <RequiredNote lang={lang}/>
      <FormSection legend={t.patient}><SubjectPicker id="m32-case-subject" lang={lang} value={form.subjectRef} onChange={change("subjectRef")} error={subjectError}/></FormSection>

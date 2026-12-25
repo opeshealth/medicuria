@@ -21,7 +21,7 @@ import {facilityToday} from "../../../lib/facility-profile";
 import {useBilling,useBillingFlow,useOptionLabel} from "../ui";
 import {Actions,Amount,Badge,Card,Chart,Donut,Grid2,HBars,Head,KV,Kpis,Line,List,Note,Page,Row,Who,Btn} from "./Kit";
 import type {Act,Col} from "./Kit";
-import {isToday,listOf,numv,receiptNo,sentOrSaved,stateWord,str,useFmt,useGet,usePaged,useSeek,useStartView,useTenders} from "./data";
+import {isToday,listOf,numv,receiptNo,sentOrSaved,stateWord,str,useAccountMissing,useFmt,useGet,usePaged,useSeek,useStartView,useTenders} from "./data";
 import {oneList} from "../../../lib/billing-and-cashier/receipt-state";
 import type {Row as R} from "./data";
 import {RecordLink} from "../../record-detail/RecordDetail";
@@ -172,8 +172,10 @@ function AccountPanel({a,kind,name,open,setOpen,done}:{a:R;kind:string;name:stri
     const same=charges.some(x=>str(x.chargeCode)===v.n&&str(x.status)!=="REVERSED"&&isToday(x.createdAt));
     if(same&&twiceSaid.current!==v.n){twiceSaid.current=v.n;return w("This item is already on the account today. Press again to add it a second time.");}
     const r=await call("POST","charges",{body:{accountId:id,chargeCode:v.n,quantity:q,sourceKind:v.src,sourceRef:v.sref.trim()||"DESK-"+chargeKey.current,notes:v.n2.trim()||undefined}});if(!r.ok)return refusal(w,r.code);chargeKey.current=newKey();twiceSaid.current="";ok(w("Captured. Post it under Charges."));return "";}}};
+ // Said before any money is taken: without the account for deposits the service refuses the entry.
+ const noDeposits=useAccountMissing("PATIENT_DEPOSITS");
  const dep:Act={id:"dep",label:w("Deposit"),icon:<Banknote aria-hidden="true"/>,
-  form:{title:w("Take a deposit"),ok:w("Record and print deposit receipt"),icon:<Printer aria-hidden="true"/>,info:w("Deposits are only added, never changed. Cash needs an open shift."),
+  form:{title:w("Take a deposit"),ok:w("Record and print deposit receipt"),icon:<Printer aria-hidden="true"/>,disabled:noDeposits,info:noDeposits??w("Deposits are only added, never changed. Cash needs an open shift."),
    fields:[{k:"amt",label:w("Deposit"),type:"money"},{k:"how",label:w("Way to pay"),type:"select",options:tenders.active.map(x=>({v:str(x.code),l:tenders.name(x.code)}))},{k:"ref",label:w("Transaction number (not for cash)"),type:"text",optional:true}],
    run:async v=>{const m=toMinor(v.amt,dec);if(dec===null||!m.ok||m.minor<=0)return w("Fill in:")+" "+w("Deposit");const cash=str(tenders.active.find(x=>str(x.code)===v.how)?.kind)==="CASH";
     if(!cash&&v.ref.trim().length<6)return w("Enter the transaction number");

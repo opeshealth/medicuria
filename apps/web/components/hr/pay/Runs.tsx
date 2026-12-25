@@ -6,6 +6,7 @@ import {useRouter} from "next/navigation";
 import {useMemo,useState} from "react";
 import {call,showMoney} from "../../../lib/hr/client";
 import {enumLabel} from "../../../lib/hr/i18n";
+import {runState,runStateKey,sendWord,sentWord,waitsForCheck} from "../../../lib/hr/run-steps";
 import type {Key as HrKey} from "../../../lib/hr/i18n";
 import {compareAmounts,sumAmounts} from "../../../lib/hr/pay-money";
 import {usePreview} from "../../drawn-support/DualPreview";
@@ -34,10 +35,10 @@ export function RunsList({embedded,acts=true}:{embedded?:boolean;acts?:boolean})
  const cmd=useCommand();
  const open=(periods.data?.items??[]).filter(p=>p.status==="OPEN");
  const rows:PayRow[]=(runs.data?.items??[]).map(r=>({key:r.id,search:`${runPeriod(r)} ${r.employerCode} ${r.runNo}`,
-  status:{key:r.status,label:enumLabel(lang,"run",r.status),tone:runTone(r.status)},
-  plain:[`${r.employerCode} · ${t("run.no",{n:r.runNo})}`,runPeriod(r),String(r.staffCount),`${showMoney(r.totalNet,lang)} ${cur(r)}`,enumLabel(lang,"run",r.status)],
+  status:{key:runStateKey(r),label:runState(lang,r),tone:runTone(r.status)},
+  plain:[`${r.employerCode} · ${t("run.no",{n:r.runNo})}`,runPeriod(r),String(r.staffCount),`${showMoney(r.totalNet,lang)} ${cur(r)}`,runState(lang,r)],
   cells:[<><b>{r.employerCode} · {r.countryCode}</b><small>{t("run.no",{n:r.runNo})}</small></>,runPeriod(r),String(r.staffCount),<b>{showMoney(r.totalNet,lang)} {cur(r)}</b>,
-   <DwPill tone={runTone(r.status)}>{enumLabel(lang,"run",r.status)}</DwPill>,
+   <DwPill tone={runTone(r.status)}>{runState(lang,r)}</DwPill>,
    <PayBtn label={t("c.open")} icon={Eye} href={payHref("runs",r.id)}/>]}));
  const calcFields:FieldSpec[]=[{name:"period",label:t("c.month"),type:"select",required:true,
   options:open.map(p=>({value:p.id,label:`${runPeriod(p)} · ${p.employerCode} · ${p.countryCode}`}))}];
@@ -120,12 +121,12 @@ export function RunDetail({id}:{id:string}){
  return <>
   <Crumb label={t("runs.title")} href={payHref("runs")} id={t("run.no",{n:r.runNo})}/>
   <PayHead title={`${t("run.payroll")} ${runPeriod(r)}`} sub={`${r.employerCode} · ${r.countryCode}`} icon={CalendarDays} acts={<>
-   <DwPill tone={runTone(r.status)}>{enumLabel(lang,"run",r.status)}</DwPill>
-   {r.status==="CALCULATED"&&<><PayBtn kind="p" label={t("run.submit")} icon={Send} need={M24.payrollPrepare} busy={cmd.busy} confirmFor={label} onClick={()=>void step("submit",{expectedVersion:r.version},t("run.submitted"))}/>
+   <DwPill tone={runTone(r.status)}>{runState(lang,r)}</DwPill>
+   {r.status==="CALCULATED"&&<><PayBtn kind="p" label={t(sendWord(r))} icon={Send} need={M24.payrollPrepare} busy={cmd.busy} confirmFor={label} onClick={()=>void step("submit",{expectedVersion:r.version},t(sentWord(r)))}/>
     <PayBtn label={t("run.delete")} icon={Trash2} reason={t("run.deleteOff")}/></>}
-   {/* A 3-step run goes to the accountant first ("Checked: send to director"), then the director approves; a 2-step run is approved at once. */}
+   {/* A 3-step run is checked first, then approved by another person; a 2-step run is approved at once. */}
    {r.status==="SUBMITTED"&&r.approvalSteps===3&&!r.checkedBy&&<><PayBtn kind="p" label={t("run.check")} icon={Check} need={M24.payrollApprove} busy={cmd.busy} confirmFor={label} reason={r.preparedByMe===true?t("run.selfPrepared"):null}
-     onClick={()=>void step("check",{expectedVersion:r.version},t("run.checked"))}/>
+     onClick={()=>void step("check",{expectedVersion:r.version},t("run.submitted"))}/>
     <PayBtn label={t("run.sendBack")} icon={Undo2} need={M24.payrollApprove} onClick={()=>setDlg("refuse")}/></>}
    {r.status==="SUBMITTED"&&!(r.approvalSteps===3&&!r.checkedBy)&&<><PayBtn kind="p" label={t("run.approve")} icon={Check} need={M24.payrollApprove} busy={cmd.busy} confirmFor={label} reason={r.preparedByMe===true?t("run.selfPrepared"):r.checkedByMe===true?t("run.selfChecked"):r.ownPayUnknown===true&&!notPaidHere?t("run.sayNotPaid"):null}
      onClick={()=>void step("decision",{expectedVersion:r.version,approve:true,...(r.ownPayUnknown===true?{notPaidHere}:{})},r.paysMe===true?t("run.approvedOwnHeld"):t("c.approved"))}/>
@@ -138,6 +139,8 @@ export function RunDetail({id}:{id:string}){
   </>}/>
   <ActionFail failure={cmd.failure} onReload={()=>{run.reload();cmd.clear();}}/>
   {(r.status==="REJECTED"||r.status==="REVERSED")&&r.decisionNote&&<Alert title={t("run.sentBack")} text={r.decisionNote}/>}
+  {/* Said before the press: a person who checks can neither approve nor send back afterwards. */}
+  {waitsForCheck(r)&&r.preparedByMe!==true&&<p className="fnote">{t("run.checkerNote")}</p>}
   {r.status==="SUBMITTED"&&r.paysMe===true&&(r.approvalSteps!==3||!!r.checkedBy)&&<p className="fnote" role="status">{t("run.paysMe")}</p>}
   {r.status==="SUBMITTED"&&r.ownPayUnknown===true&&r.preparedByMe!==true&&(r.approvalSteps!==3||!!r.checkedBy)&&<label className="fnote"><input type="checkbox" checked={notPaidHere} onChange={e=>setNotPaidHere(e.target.checked)}/> {t("run.notPaidHere")}</label>}
   {r.status==="APPROVED"&&r.heldPayWaiting===true&&<Alert title={t("run.heldTitle",{who:heldName})} text={r.heldPayIsMine===true?t("run.heldMine"):t("run.heldText")}

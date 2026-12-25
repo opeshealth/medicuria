@@ -10218,6 +10218,15 @@
       "max": 240
      },
      {
+      "name": "overdueAlertHours",
+      "labelEn": "Hours during which an overdue critical task is still announced",
+      "labelFr": "Heures pendant lesquelles une tâche critique en retard est encore signalée",
+      "type": "integer",
+      "required": true,
+      "min": 1,
+      "max": 720
+     },
+     {
       "name": "reasonCode",
       "labelEn": "Reason",
       "labelFr": "Motif",
@@ -10255,6 +10264,90 @@
   },
   "helpEn": "Stored per hospital; each change is a new version with author, time and reason, used by the next reminder sweep.",
   "helpFr": "Enregistré par hôpital ; chaque modification est une nouvelle version avec auteur, date et motif, utilisée au prochain passage des rappels."
+ },
+ {
+  "key": "m10.tasks.overdueAlertHours",
+  "module": "M10",
+  "labelEn": "Hours during which an overdue critical task is still announced",
+  "labelFr": "Heures pendant lesquelles une tâche critique en retard est encore signalée",
+  "type": "integer",
+  "default": 24,
+  "min": 1,
+  "max": 720,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/nursing/task-reminder-settings",
+  "writeApi": "POST /api/v1/clinical/nursing/task-reminder-settings",
+  "screenId": "M10-S03",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "One day: long enough for every shift to hear of it, short enough that old tasks nobody closed do not all arrive at once as urgent alerts. The hours run from the moment the alert was due (due time, grace and escalation delay of the task policy). Tasks of a stay that has ended are never announced. Both stay on the lists as overdue.",
+  "table": "nursing_task_reminder_settings.overdue_alert_hours (V1502)",
+  "state": "form_here",
+  "clinical": false,
+  "web": {
+   "read": "/api/nursing/proxy/task-reminder-settings",
+   "write": {
+    "path": "/api/nursing/proxy/task-reminder-settings",
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "leadMinutes",
+      "labelEn": "Minutes before a task is due that its assignee is reminded",
+      "labelFr": "Minutes avant l’échéance d’une tâche où la personne chargée reçoit un rappel",
+      "type": "integer",
+      "required": true,
+      "min": 1,
+      "max": 240
+     },
+     {
+      "name": "overdueAlertHours",
+      "labelEn": "Hours during which an overdue critical task is still announced",
+      "labelFr": "Heures pendant lesquelles une tâche critique en retard est encore signalée",
+      "type": "integer",
+      "required": true,
+      "min": 1,
+      "max": 720
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason",
+      "labelFr": "Motif",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ],
+      "optionLabels": {
+       "HOSPITAL_POLICY": [
+        "Hospital policy",
+        "Politique de l’hôpital"
+       ],
+       "STAFFING": [
+        "Staffing",
+        "Effectifs"
+       ],
+       "SAFETY_REVIEW": [
+        "Safety review",
+        "Revue de sécurité"
+       ],
+       "CORRECTION": [
+        "Correction of an error",
+        "Correction d’une erreur"
+       ]
+      }
+     }
+    ]
+   },
+   "valuePath": "overdueAlertHours",
+   "screen": "form"
+  },
+  "helpEn": "Default 24. A critical task that is overdue for longer sends no new alert; it stays on the list as overdue. Each change is a new version with author, time and reason.",
+  "helpFr": "24 par défaut. Une tâche critique en retard depuis plus longtemps n’envoie plus d’alerte ; elle reste dans la liste, en retard. Chaque modification est une nouvelle version avec auteur, date et motif."
  },
  {
   "key": "m10.taskReopen.allowedBy",
@@ -23465,6 +23558,36 @@
    },
    "read": "/api/operations/proxy/M25/facility-settings",
    "valuePath": "settings.key=register_single_person_allowed.value",
+   "screen": "module"
+  }
+ },
+ {
+  "key": "escalated_delay_second_person",
+  "module": "M25",
+  "labelEn": "A second person resolves an escalated delay (1 = yes, 0 = no)",
+  "labelFr": "Une seconde personne résout un retard escaladé (1 = oui, 0 = non)",
+  "type": "INTEGER",
+  "default": 0,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M25/facility-settings",
+  "writeApi": "POST /api/v1/operations/M25/facility-settings/{key} (two-person proposal, decision on .../proposals/{id}/decision)",
+  "screenId": "M25-S01",
+  "permission": "m25:dispatch",
+  "effect": "immediate",
+  "approval": "two-person",
+  "clinical": false,
+  "basis": "Owner rule: a check that blocks work is a setting whose default lets staff work. With one dispatcher, a delay that person escalated could never be closed. Covers only Resolve on an escalated delay (register exceptions, step a1 from ALERT), whatever register_single_person_allowed says; a report that was not escalated keeps the general rule. The value in force is stamped on the step row (single_person_allowed), which the database check of V920 reads; the history says when no second person was there.",
+  "state": "working",
+  "web": {
+   "module": {
+    "base": "/api/operations/proxy/M25/facility-settings",
+    "key": "escalated_delay_second_person"
+   },
+   "read": "/api/operations/proxy/M25/facility-settings",
+   "valuePath": "settings.key=escalated_delay_second_person.value",
    "screen": "module"
   }
  },

@@ -43,7 +43,7 @@ export const TITLE:Record<Role,[string,string]>={director:["Hospital director","
  deputy:["Deputy director (second signature)","Direction adjointe (seconde signature)"]};
 export const AREAS:readonly StatArea[]=["outpatient","triage","inpatient","surgery","finance"];
 /** Screens that own each kind of work. A drawn page of its own is preferred where one exists (HR, stores); else the catalogue screen. */
-type Link={label:[string,string];href:string;module?:string};
+type Link={label:[string,string];href:string;module?:string;/** The list that page is about, when the module alone is not enough. */read?:string};
 /** Where billing decides refunds, credit, exemptions and prices. */
 export const BILLING_APPROVALS="/workforce/billing/billing-account?tab=approvals";
 /** Where the director declares, lowers or ends a mass casualty alert. */
@@ -63,7 +63,7 @@ export const LINKS:Partial<Record<View,Link[]>>={
  quality:[{label:["Mass casualty","Afflux massif de victimes"],href:MASS_CASUALTY,module:"M29"},
   {label:["Emergency access review","Revue des accès d’urgence"],href:screenPath("M33-S07"),module:"M33"},
   {label:["Audit log","Journal d’audit"],href:screenPath("M34-S01"),module:"M34"},
-  {label:["Privacy requests and incidents","Demandes et incidents de confidentialité"],href:screenPath("M32-S05"),module:"M32"}],
+  {label:["Privacy requests and incidents","Demandes et incidents de confidentialité"],href:screenPath("M32-S05"),module:"M32",read:"privacyOffice"}],
  reports:[{label:["Prepare and submit reports","Préparer et transmettre les rapports"],href:screenPath("M28-S24"),module:"M28"},
   {label:["Report archive","Archives des rapports"],href:screenPath("M28-S25"),module:"M28"},
   {label:["Report forms","Formulaires de rapport"],href:screenPath("M28-S27"),module:"M28"}],

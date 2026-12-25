@@ -327,6 +327,34 @@ final class NursingTaskPgIntegrationTest {
   refused("invalid_limit",()->s.escalateOverdue(a,0,f.now));
  }
 
+ /** Old tasks nobody closed and tasks of patients who have left never fill the urgent alerts; the limit is the hospital's setting (V1502). */
+ @Test void oldTasksAndTasksOfAnEndedStayAreNotAnnounced()throws Exception{
+  var f=fixture();var st=f.admitted();var gone=f.admittedTo(st.ward());var a=f.who();
+  f.activate("CRIT-2",0,true,false,0);var s=f.tasks(a);
+  var fresh=s.create(a,UUID.randomUUID(),make(f,st,"CRIT-2",-120),f.now);
+  var old=s.create(a,UUID.randomUUID(),make(f,st,"CRIT-2",-25*3600),f.now);
+  var left=s.create(a,UUID.randomUUID(),make(f,gone,"CRIT-2",-120),f.now);
+  f.execAdmin("UPDATE bed_assignments SET release_command_id=?,released_at=clock_timestamp(),released_by=?,release_reason='DISCHARGED' WHERE encounter_id=?",UUID.randomUUID(),UUID.randomUUID(),gone.encounter());
+  f.execAdmin("INSERT INTO death_confirmations(tenant_id,facility_id,confirmation_id,encounter_id,patient_id,command_id,identity_confirmed,examined_by_confirmer,no_signs_of_life,cause_direct,manner_code,witness_name,content_digest,confirmed_by,confirmed_at) VALUES(?,?,?,?,?,?,true,true,true,'Synthetic cause','NATURAL','Synthetic witness',?,?,clock_timestamp())",
+   f.tenant,f.fac,UUID.randomUUID(),gone.encounter(),gone.patient(),UUID.randomUUID(),"0".repeat(64),UUID.randomUUID());
+  assertEquals(List.of(fresh.taskId()),s.escalateOverdue(a,50,f.now),"only the task of today and of a patient who is here");
+  assertEquals(2L,f.count("SELECT count(*) FROM nursing_tasks WHERE task_id IN (?,?) AND escalated_at IS NULL AND status IN ('PLANNED','ASSIGNED')",old.taskId(),left.taskId()),"they stay open on the lists");
+  // The hospital allows two days: the older task is announced, the one of the ended stay still not.
+  var admin=f.who(Set.of(NursingTaskReminders.CHANGE));var settings=new NursingTaskReminders(f.scoped(admin)::open,NursingFixture.AUTH);
+  assertEquals(24,settings.settings(admin).get("overdueAlertHours"));
+  UUID cmd=UUID.randomUUID();
+  refused("invalid_settings",()->settings.change(admin,UUID.randomUUID(),0L,15,0,"HOSPITAL_POLICY",f.now));
+  refused("invalid_settings",()->settings.change(admin,UUID.randomUUID(),0L,15,721,"HOSPITAL_POLICY",f.now));
+  assertEquals(1L,settings.change(admin,cmd,0L,15,48,"HOSPITAL_POLICY",f.now).version());
+  assertTrue(settings.change(admin,cmd,0L,15,48,"HOSPITAL_POLICY",f.now).replayed());
+  refused("command_id_reused",()->settings.change(admin,cmd,0L,15,72,"HOSPITAL_POLICY",f.now));
+  // A change of the reminder time alone keeps the hospital's limit.
+  settings.change(admin,UUID.randomUUID(),1L,30,"HOSPITAL_POLICY",f.now);
+  assertEquals(48,settings.settings(admin).get("overdueAlertHours"));
+  assertEquals(List.of(old.taskId()),s.escalateOverdue(a,50,f.now));
+  assertEquals(List.of(),s.escalateOverdue(a,50,f.now));
+ }
+
  @Test void completionAndAssignmentRacesAdmitExactlyOneOutcome()throws Exception{
   var f=fixture();var st=f.admitted();var lead=f.who();var nurse=f.who();f.shifts.put(nurse.actorId());
   f.activate("RACE-1",60,false,false,null);

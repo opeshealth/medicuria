@@ -19,3 +19,34 @@ export const SENT_REFUSAL:Record<string,[string,string]>={
  capability_denied:["Your job does not send orders.","Votre poste n’envoie pas les commandes."],
  permission_denied:["Your job does not send orders.","Votre poste n’envoie pas les commandes."],
 };
+/** One quotation, and the purchase request it answers, as the buying service sends them. */
+export type QuoteLike={supplier_ref?:string;amount_minor?:number|string;currency?:string;expired?:boolean};
+export type AskedFor={status?:string;fields?:{amountMinor?:unknown;currency?:unknown;supplierRef?:unknown}}|null;
+const whole=(v:unknown):number|null=>typeof v==="number"&&Number.isFinite(v)?v:typeof v==="string"&&/^\d+$/.test(v.trim())?Number(v):null;
+/** The amount of the request, or null when it cannot be read. */
+export const askedAmount=(r:AskedFor):number|null=>whole(r?.fields?.amountMinor);
+/**
+ * Whether the order can follow this quotation, by the rule the service applies at "Mark sent" (ProcurementGuards.requireQuotationIfCollected):
+ * same amount and currency as the request, still valid, and of the supplier the request names, if it names one. "" = it can; null = not known
+ * here (the request could not be read, or its order has gone out), so the service alone decides.
+ */
+export function whyNotOrdered(q:QuoteLike,r:AskedFor):""|"amount"|"expired"|"supplier"|null{
+ const asked=askedAmount(r),quoted=whole(q.amount_minor),coin=String(r?.fields?.currency??"").trim();
+ if(asked===null||quoted===null||!coin||!["DRAFT","SUBMITTED","APPROVED"].includes(String(r?.status)))return null;
+ if(q.expired===true)return "expired";
+ const named=r?.fields?.supplierRef;
+ if(named&&String(named).toLowerCase()!==String(q.supplier_ref??"").toLowerCase())return "supplier";
+ return quoted===asked&&String(q.currency??"").trim()===coin?"":"amount";
+}
+/** The same in words, beside the quotation. Empty when nothing is known. */
+export function quoteWords(q:QuoteLike,r:AskedFor,fr:boolean):string{
+ const why=whyNotOrdered(q,r);if(why===null)return "";
+ if(why==="")return fr?"Peut être commandé":"Can be ordered";
+ if(why==="expired")return fr?"Ne peut pas être commandé : devis expiré":"Cannot be ordered: out of date";
+ if(why==="supplier")return fr?"Ne peut pas être commandé : la demande nomme un autre fournisseur":"Cannot be ordered: the request names another supplier";
+ const coin=String(r?.fields?.currency??"").trim(),approved=r?.status==="APPROVED",gap=whole(q.amount_minor)!-askedAmount(r)!;
+ if(String(q.currency??"").trim()!==coin)return fr?"Ne peut pas être commandé : autre devise que la demande":"Cannot be ordered: another currency than the request";
+ const by=Math.abs(gap).toLocaleString(fr?"fr-FR":"en-GB")+" "+coin;
+ return fr?`Ne peut pas être commandé : ${by} de ${gap>0?"plus":"moins"} que le montant ${approved?"approuvé":"demandé"}`
+  :`Cannot be ordered: ${by} ${gap>0?"above":"below"} the ${approved?"approved":"requested"} amount`;
+}

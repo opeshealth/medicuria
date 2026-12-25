@@ -316,7 +316,7 @@
       "get": {
         "description": "A closed report also carries closedAt; its closingNote and closedById are given only to holders of incident:read_unit, null for everybody else. assignedToMe says whether the caller follows the incident up now; assignmentNote (what was asked with the latest assignment) is given to that person and to holders of incident:read_unit, null for everybody else.",
         "operationId": "listIncidents",
-        "summary": "List incident reports. ?scope=mine (default; reports by the caller; needs incident:read or incident:report) or ?scope=unit (every report of the caller's facility; needs incident:read_unit) or ?scope=assigned (the reports given to the caller to follow up, whoever wrote them; needs incident:read or incident:report). ?limit=1..100 (default 50). Newest first.",
+        "summary": "List incident reports. ?scope=mine (default; reports by the caller; needs incident:read or incident:report) or ?scope=unit (every report of the caller's facility; needs incident:read_unit) or ?scope=assigned (the reports given to the caller to follow up, whoever wrote them; needs no incident right: only the rows given to the caller are returned). ?limit=1..100 (default 50). Newest first.",
         "security": [
           {
             "bearerAuth": []
@@ -474,7 +474,7 @@
       "parameters": [{"name": "incidentId", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}],
       "get": {
         "operationId": "listIncidentAdditions",
-        "summary": "Information added to a report after it was sent (V1180), oldest first: additionId, text, recordedAt, recordedByMe. For the person who reported it or the person it is assigned to now (incident:read or incident:report), or a reader of the hospital list (incident:read_unit).",
+        "summary": "Information added to a report after it was sent (V1180), oldest first: additionId, text, recordedAt, recordedByMe. For the person who reported it or the person it is assigned to now (no incident right needed for the latter), or a reader of the hospital list (incident:read_unit).",
         "security": [{"bearerAuth": []}],
         "responses": {
           "200": {"description": "additions"},

@@ -172,6 +172,9 @@ const READS=Object.freeze({
  // A ward asks for an ambulance and follows its own requests; the dispatch board stays with the transport desk.
  "read.transportRequests":["operations",["m25:read","m25:request"]],
  // Module competency is a list of the clinical content service: its reader is the clinical reviewer.
+ // The privacy office's own lists (privacy-core Rules.OFFICE), and writing down a consent.
+ "read.privacyOffice":["privacy",["m32:case_","m32:disclosure_","m32:retention_","m32:hold_manage","m32:erasure_","m32:evidence_request","m32:evidence_issue"]],
+ "read.consentCreate":["privacy",["m32:directive_create"]],
  "read.competencies":["content",["m30:governance_read"]],
  "read.operationsList":["content",["m30:catalogue_read","m30:stocklist_manage"]],
 });

@@ -19,7 +19,7 @@ const M = 'operations/connectors/M37';
 /** NotificationDeliveryService: the inbox, its read marks and confirmations; writing needs m37:create. */
 const INBOX: Needs = ['m37:inbox', 'm37:acknowledge'], WRITE: Needs = ['m37:create'];
 /** The service answers with its column names. */
-type Message = { item_id: string; title: string | null; body?: string | null; sender_ref?: string | null; recipient_ref?: string | null; channel?: string | null; state: string; created_at: string; read_at?: string | null; acknowledged_at?: string | null; actionRequired?: boolean; noteRequired?: boolean };
+type Message = { item_id: string; title: string | null; body?: string | null; sender_ref?: string | null; recipient_ref?: string | null; channel?: string | null; /** The system wrote it, not the colleague it is sent for. */ from_system?: boolean; state: string; created_at: string; read_at?: string | null; acknowledged_at?: string | null; actionRequired?: boolean; noteRequired?: boolean };
 /** nameless: the sender is not a colleague of the staff list (a service of the hospital), so there is nobody to answer. */
 type MessageRow = Message & { sent: boolean; nameless?: boolean };
 /** A sender is the bare account id, a recipient carries "staff:". */
@@ -33,7 +33,7 @@ const compose = async (to: string, text: string, lang: string, key: string) => {
   return { kind: 'sent' as const };
 };
 /** The hospital's own notices carry both languages in one title ("English / Français"): the reader's is shown. What a person wrote stays as written. */
-const oneLanguage = (m: Message, l: 'en' | 'fr') => { const two = personOf(m.sender_ref) ? [] : (m.title ?? '').split(' / '); return two.length === 2 ? two[l === 'fr' ? 1 : 0] : m.title; };
+const oneLanguage = (m: Message, l: 'en' | 'fr') => { const two = personOf(m.sender_ref) && !m.from_system ? [] : (m.title ?? '').split(' / '); return two.length === 2 ? two[l === 'fr' ? 1 : 0] : m.title; };
 const messages: ScreenWire = {
   needs: INBOX,
   list: {
@@ -44,7 +44,7 @@ const messages: ScreenWire = {
       return all.sort((a, b) => b.created_at.localeCompare(a.created_at)).map((m): WireRow => {
         const other = staff(personOf(m.sent ? m.recipient_ref : m.sender_ref)), read = m.sent || !!m.read_at || m.state === 'ACKNOWLEDGED';
         return {
-          id: `${m.sent ? 'sent' : 'in'}:${m.item_id}`, title: oneLanguage(m, l) || say('Message|Message', l), sub: join(other || (!m.sent && !personOf(m.sender_ref) && say('Hospital system|Système de l’hôpital', l)), showDateTime(m.created_at, l)),
+          id: `${m.sent ? 'sent' : 'in'}:${m.item_id}`, title: oneLanguage(m, l) || say('Message|Message', l), sub: join(other || (!m.sent && (m.from_system || !personOf(m.sender_ref)) && say('Hospital system|Système de l’hôpital', l)), showDateTime(m.created_at, l)),
           status: m.sent ? (m.acknowledged_at || m.state === 'ACKNOWLEDGED' ? { label: 'Seen|Vu', tone: 'ok' } : { label: 'Sent|Envoyé', tone: 'plain' }) : read ? { label: 'Read|Lu', tone: 'plain' } : { label: 'Unread|Non lu', tone: 'info' },
           tags: [m.sent ? 'Sent' : read ? 'Read' : 'Unread'],
           facts: [[m.sent ? 'To|À' : 'From|De', other], ['Message|Message', m.body], ['Received|Reçu', showDateTime(m.created_at, l)], ['Confirmed|Confirmé', showDateTime(m.acknowledged_at, l)]], raw: { ...m, nameless: !m.sent && !other },

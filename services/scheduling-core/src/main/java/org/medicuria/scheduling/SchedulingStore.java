@@ -848,7 +848,7 @@ public class SchedulingStore {
   }
   return command(a,key,"APPOINTMENT_"+action,List.of(id,request.reasonCode()==null?(Object)new Version(request.expectedVersion()):request),()->{
    // Doctors (no front-desk Arrived) act here only while m02.doctor.mayManageAppointments is ON; "arrive" stays front desk only.
-   if(!"arrive".equals(action))requireDoctorAppointments(a);
+   if(!"arrive".equals(action)&&!patientGivesUp(a,action,request))requireDoctorAppointments(a);
    var row=row(a,"appointments",id);v(row,request.expectedVersion());
    String previous=str(row.get("status")),next=switch(action){
     case "confirm"->"CONFIRMED";case "arrive"->"ARRIVED";case "fulfil"->"FULFILLED";
@@ -1223,6 +1223,16 @@ public class SchedulingStore {
    audit(a,key,"facility",a.facility(),"RECEPTION_PUBLISH_"+req.mode(),version+1);
    return result(200,a.facility(),req.mode(),version+1);
   });
+ }
+ /** The other steps of an appointment. Whoever holds one of them works with appointments as staff. */
+ private static final Set<String> STAFF_STEPS=Set.of("m02:book","m02:confirm","m02:arrive","m02:no_show","m02:fulfil");
+ /**
+  * A patient gives up their own booking in the patient portal. The portal's connection may read a patient's appointments and cancel, nothing else, and
+  * names the reason PATIENT_REQUEST; it checks that the booking is the patient's own. The setting for doctors does not concern it. A doctor always
+  * holds other steps too, so writing this reason does not open the setting for a doctor.
+  */
+ private static boolean patientGivesUp(Actor a,String action,Closure request){
+  return "cancel".equals(action)&&"PATIENT_REQUEST".equals(request.reasonCode())&&Collections.disjoint(a.grants(),STAFF_STEPS);
  }
  /**
   * Hospital setting m02.doctor.mayManageAppointments (owner decision 21 Dec 2026, default ON as drawn). A doctor is a person holding the

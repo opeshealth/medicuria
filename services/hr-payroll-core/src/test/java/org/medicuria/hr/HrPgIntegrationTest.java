@@ -593,6 +593,7 @@ class HrPgIntegrationTest {
   assertEquals("permission_denied",code(()->payroll.check(prep,k(),id(sent),new PayrollService.Transition(ver(sent)))));
   Map<String,Object> sub=checked(sent);
   assertEquals("SUBMITTED",sub.get("status"));assertEquals(accountantId.toString(),String.valueOf(sub.get("checkedBy")));
+  assertEquals(List.of("JOB_HOSPITAL_DIRECTOR","JOB_HR_OFFICER"),admin.queryForList("SELECT recipient_job FROM medicuria_hr.decision_notices WHERE title LIKE '%Payroll run to check%' AND link=? ORDER BY recipient_job",String.class,"/workforce/hr/payroll/runs/"+id(sent)),"three steps: the check is asked first, on the run itself");
   assertEquals(true,payroll.getRun(accountant,id(sub)).get("checkedByMe"));assertEquals(false,payroll.getRun(approver,id(sub)).get("checkedByMe"));
   assertEquals("invalid_transition",code(()->payroll.check(approver,k(),id(sub),new PayrollService.Transition(ver(sub)))),"checked once");
   assertEquals("approver_must_be_independent",code(()->payroll.decide(accountant,k(),id(sub),new PayrollService.Decision(ver(sub),true,null,true))),"the checker cannot approve");
@@ -942,6 +943,138 @@ class HrPgIntegrationTest {
   assertTrue(payroll.getRun(prep,run).toString().contains("PAYBACK_ADVANCE"));
   // Half of the advance is still owed, so the refusal is about the month and not about the amount.
   assertEquals("duplicate_record",code(()->reg.recordRepayment(prep,k(),id(agreed),new PayRegisterService.RepaymentRequest(month,"60000"))),"the open run already takes this month");
+ }
+ /** 90,000 approved, 30,000 a month from October. The money is not handed over yet. */
+ Map<String,Object> agreedAdvance(PayRegisterService reg,UUID staffId){
+  Map<String,Object> asked=body(ok(reg.requestAdvance(prep,k(),new PayRegisterService.AdvanceRequest(staffId,"ADVANCE","90000","30000",LocalDate.parse("2026-10-01"),null,"School fees"))));
+  return body(ok(reg.decideAdvance(approver,k(),id(asked),new PayRegisterService.RegisterDecision(ver(asked),true,null))));
+ }
+ /** The same advance, handed over. */
+ UUID paidAdvance(PayRegisterService reg,UUID staffId){
+  Map<String,Object> agreed=agreedAdvance(reg,staffId);
+  ok(reg.payOutAdvance(instructor,k(),id(agreed),new PayRegisterService.PayOutRequest(ver(agreed),"CASH-002")));
+  return id(agreed);
+ }
+ PayRegisterService.SettlementRequest leaves(UUID staffId,String unpaidDays,UUID corrects){
+  return new PayRegisterService.SettlementRequest(staffId,"RESIGNATION",LocalDate.parse("2026-10-31"),"400000",unpaidDays,"0",null,"2",corrects,corrects==null?null:"Entered again");
+ }
+ Map<String,Object> approveSettlement(PayRegisterService reg,Map<String,Object> f){
+  Map<String,Object> c=body(ok(reg.checkSettlement(accountant,k(),id(f),new PayRegisterService.RegisterDecision(ver(f),true,null))));
+  return body(ok(reg.approveSettlement(approver,k(),id(f),new PayRegisterService.RegisterDecision(ver(c),true,null))));
+ }
+ String taken(UUID adv){return admin.queryForObject("SELECT trim_scale(coalesce((SELECT sum(amount) FROM medicuria_hr.pay_advance_repayments WHERE advance_id=?),0)+medicuria_hr.advance_in_open_runs(?))::text",String.class,adv,adv);}
+ /** The settlement takes the whole debt first: the run of the same month takes nothing, before and after the approval, also on a retry. */
+ @Test void aSettlementEnteredFirstTakesTheDebtAndTheRunDoesNot(){
+  UUID s=activeStaff("S1","400000");approvedRules();UUID p=openPeriod();PayRegisterService reg=new PayRegisterService(db);UUID adv=paidAdvance(reg,s);
+  UUID key=k();var in=leaves(s,"10",null);
+  Map<String,Object> f=body(ok(reg.enterSettlement(prep,key,in)));ok(reg.enterSettlement(prep,key,in));
+  assertEquals("90000",f.get("advancesOwed"));
+  Map<String,Object> run=body(ok(payroll.calculate(prep,k(),p)));
+  assertEquals(0L,count("SELECT count(*) FROM medicuria_hr.pay_advance_deductions"),"the settlement holds the debt");
+  assertEquals("invalid_repayment",code(()->reg.recordRepayment(prep,k(),adv,new PayRegisterService.RepaymentRequest(LocalDate.parse("2026-10-01"),"30000"))),"nor by hand");
+  rejectRun(run);
+  Map<String,Object> c=body(ok(reg.checkSettlement(accountant,k(),id(f),new PayRegisterService.RegisterDecision(ver(f),true,null))));
+  UUID yes=k();var decision=new PayRegisterService.RegisterDecision(ver(c),true,null);
+  ok(reg.approveSettlement(approver,yes,id(f),decision));ok(reg.approveSettlement(approver,yes,id(f),decision));
+  assertEquals("REPAID",st("pay_advances",adv));assertEquals("90000",taken(adv));
+  ok(payroll.calculate(prep,k(),p));
+  assertEquals("90000",taken(adv),"taken once");
+ }
+ /** The run takes its instalment first: the settlement takes the rest. A run refused afterwards gives its part back, and only that part is taken again. */
+ @Test void aRunCalculatedFirstKeepsItsPartAndTheSettlementTakesTheRest(){
+  UUID s=activeStaff("S1","400000");approvedRules();UUID p=openPeriod();PayRegisterService reg=new PayRegisterService(db);UUID adv=paidAdvance(reg,s);
+  Map<String,Object> run=body(ok(payroll.calculate(prep,k(),p)));
+  Map<String,Object> f=body(ok(reg.enterSettlement(prep,k(),leaves(s,"10",null))));
+  assertEquals("60000",f.get("advancesOwed"));
+  rejectRun(run);
+  Map<String,Object> again=body(ok(payroll.calculate(prep,k(),p)));
+  assertEquals("30000",taken(adv),"the part the settlement left");
+  approveSettlement(reg,f);
+  assertEquals("90000",taken(adv));assertEquals("APPROVED",st("pay_advances",adv),"closed when the run is reconciled");
+  Map<String,Object> sent=checked(body(ok(payroll.submit(prep,k(),id(again),new PayrollService.Transition(ver(again))))));
+  ok(payroll.decide(approver,k(),id(sent),new PayrollService.Decision(ver(sent),true,null,true)));
+ }
+ /** Sent back, a settlement holds nothing; entered again it takes only what is then owed. It never takes back more than it pays. */
+ @Test void aSettlementSentBackGivesTheDebtBackAndOneThatPaysLittleTakesLittle(){
+  UUID s=activeStaff("S1","400000");approvedRules();UUID p=openPeriod();PayRegisterService reg=new PayRegisterService(db);UUID adv=paidAdvance(reg,s);
+  Map<String,Object> f=body(ok(reg.enterSettlement(prep,k(),leaves(s,"10",null))));
+  ok(reg.checkSettlement(accountant,k(),id(f),new PayRegisterService.RegisterDecision(ver(f),false,"Days are wrong")));
+  ok(payroll.calculate(prep,k(),p));assertEquals("30000",taken(adv));
+  Map<String,Object> g=body(ok(reg.enterSettlement(prep,k(),leaves(s,"3",id(f)))));   // pays 40000
+  assertEquals("60000",g.get("advancesOwed"));
+  approveSettlement(reg,g);
+  assertEquals("70000",taken(adv),"30000 by the run, 40000 by the settlement; 20000 stays owed");
+  assertEquals("APPROVED",st("pay_advances",adv));
+ }
+ /** A debt stopped after the settlement was entered is no longer owed: the settlement is not approved with it. */
+ @Test void aSettlementIsNotApprovedWithADebtThatWasStopped(){
+  UUID s=activeStaff("S1","400000");PayRegisterService reg=new PayRegisterService(db);UUID adv=paidAdvance(reg,s);
+  Map<String,Object> f=body(ok(reg.enterSettlement(prep,k(),leaves(s,"10",null))));
+  ok(reg.stopAdvance(approver,k(),adv,new PayRegisterService.StopRequest(admin.queryForObject("SELECT version FROM medicuria_hr.pay_advances WHERE id=?",Long.class,adv),"Written off")));
+  Map<String,Object> c=body(ok(reg.checkSettlement(accountant,k(),id(f),new PayRegisterService.RegisterDecision(ver(f),true,null))));
+  assertEquals("settlement_debts_changed",code(()->reg.approveSettlement(approver,k(),id(f),new PayRegisterService.RegisterDecision(ver(c),true,null))));
+  assertEquals("CHECKED",st("final_settlements",id(f)));
+ }
+ /** Approved but never handed over: the settlement names it and does not take it, and the money can no longer be handed over by mistake. */
+ @Test void aSettlementDoesNotTakeAnAdvanceThatWasNeverHandedOver(){
+  UUID s=activeStaff("S1","400000");PayRegisterService reg=new PayRegisterService(db);
+  Map<String,Object> agreed=agreedAdvance(reg,s);UUID adv=id(agreed);var hand=new PayRegisterService.PayOutRequest(ver(agreed),"CASH-003");
+  Map<String,Object> f=body(ok(reg.enterSettlement(prep,k(),leaves(s,"10",null))));
+  assertEquals("0",f.get("advancesOwed"));assertEquals("90000",f.get("advancesNotPaidOut"));assertEquals(f.get("unpaidPay"),f.get("totalBeforeTax"));
+  assertEquals("advance_person_left",code(()->reg.payOutAdvance(instructor,k(),adv,hand)),"the settlement is on its way");
+  // sent back, it holds nobody: the money may be handed over, or the settlement entered again
+  ok(reg.checkSettlement(accountant,k(),id(f),new PayRegisterService.RegisterDecision(ver(f),false,"Days are wrong")));
+  Map<String,Object> g=body(ok(reg.enterSettlement(prep,k(),leaves(s,"10",id(f)))));
+  approveSettlement(reg,g);
+  assertEquals("0",taken(adv));assertEquals("APPROVED",st("pay_advances",adv));
+  assertEquals("advance_person_left",code(()->reg.payOutAdvance(instructor,k(),adv,hand)));
+  assertEquals(0L,count("SELECT count(*) FROM medicuria_hr.pay_advances WHERE paid_out_at IS NOT NULL"));
+ }
+ /** Without any settlement: a person whose employment ended is refused, and after a rehire the money can be handed over again. */
+ @Test void anAdvanceIsNotHandedToAPersonWhoLeft(){
+  UUID s=activeStaff("S1","400000");PayRegisterService reg=new PayRegisterService(db);
+  Map<String,Object> agreed=agreedAdvance(reg,s);var hand=new PayRegisterService.PayOutRequest(ver(agreed),"CASH-003");
+  change(s,"TERMINATE",LocalDate.parse("2026-11-07"));
+  assertEquals("TERMINATED",st("staff",s));
+  assertEquals("advance_person_left",code(()->reg.payOutAdvance(instructor,k(),id(agreed),hand)));
+  clock.now=clock.now.plusSeconds(86400);
+  change(s,"REHIRE",LocalDate.parse("2026-11-08"));
+  ok(reg.payOutAdvance(instructor,k(),id(agreed),hand));
+ }
+ /** Entered before this rule with an advance that was never handed over: refused at the approval, entered again without it. */
+ @Test void anOlderSettlementHoldingAnAdvanceNeverHandedOverIsNotApproved(){
+  UUID s=activeStaff("S1","400000");PayRegisterService reg=new PayRegisterService(db);UUID adv=id(agreedAdvance(reg,s));
+  Map<String,Object> f=body(ok(reg.enterSettlement(prep,k(),leaves(s,"10",null))));
+  ok(reg.checkSettlement(accountant,k(),id(f),new PayRegisterService.RegisterDecision(ver(f),false,"Copy for the test")));
+  // the row as the earlier service wrote it: the same figures, less the advance
+  UUID old=k();
+  admin.update("INSERT INTO medicuria_hr.final_settlements SELECT (jsonb_populate_record(f,jsonb_build_object('id',?::text,'status','ENTERED','version',1,'checked_by',NULL,'checked_at',NULL,'decision_note',NULL,"+
+   "'advances_owed',90000,'total_before_tax',f.total_before_tax-90000,'rules',f.rules||jsonb_build_object('debtsTaken',jsonb_build_object(?::text,'90000'))))).* FROM medicuria_hr.final_settlements f WHERE f.id=?",
+   old.toString(),adv.toString(),id(f));
+  Map<String,Object> c=body(ok(reg.checkSettlement(accountant,k(),old,new PayRegisterService.RegisterDecision(1,true,null))));
+  assertEquals("settlement_debts_changed",code(()->reg.approveSettlement(approver,k(),old,new PayRegisterService.RegisterDecision(ver(c),true,null))));
+  assertEquals("CHECKED",st("final_settlements",old));assertEquals("0",taken(adv));
+  ok(reg.approveSettlement(approver,k(),old,new PayRegisterService.RegisterDecision(ver(c),false,"Enter it again")));
+  assertEquals("0",body(ok(reg.enterSettlement(prep,k(),leaves(s,"10",old)))).get("advancesOwed"));
+ }
+ /** One HR officer: the start of work they asked for reaches the director, by notice and in the list; never the officer's own request, never one's own file. */
+ @Test void theDirectorIsToldAboutAStartOfWorkAndFindsItInTheList(){
+  var inbox=new PendingDecisionsApi(db,clock);UUID directorId=k();Actor director=a(directorId,Perm.STAFF_APPROVE,Perm.STAFF_READ);
+  Map<String,Object> s=body(ok(staff.onboard(officer,k(),new OnboardRequest("SW1","GivenSW1","FamilySW1",dept,pos,HIRE,"STANDARD",null))));
+  UUID key=k();ChangeRequest in=new ChangeRequest(ver(s),"ACTIVATE",HIRE,"start of employment",null,null);
+  UUID change=id(body(ok(staff.requestChange(officer,key,id(s),in))));ok(staff.requestChange(officer,key,id(s),in));
+  assertEquals(List.of("JOB_HOSPITAL_DIRECTOR","JOB_HR_OFFICER"),toldJobs("Start of work"),"one notice each, also after a repeated request");
+  assertEquals("/workforce/hr/approval/"+change,admin.queryForObject("SELECT link FROM medicuria_hr.decision_notices WHERE recipient_job='JOB_HOSPITAL_DIRECTOR' AND title LIKE '%Start of work%'",String.class));
+  java.util.function.Predicate<Actor> waits=x->inbox.items(x).stream().anyMatch(i->"STAFF_START".equals(i.get("kind"))&&change.toString().equals(i.get("id")));
+  assertTrue(waits.test(director));
+  assertFalse(waits.test(a(officerId,Perm.STAFF_APPROVE,Perm.STAFF_READ)),"not the person who asked");
+  assertFalse(waits.test(a(k(),Perm.STAFF_READ)),"not without the right");
+  admin.update("UPDATE medicuria_hr.staff SET user_ref=? WHERE id=?",directorId,id(s));
+  assertFalse(waits.test(director),"not one's own start");
+  assertEquals("decider_is_subject",code(()->staff.decideChange(director,k(),change,new StaffService.Decision(1,true,null))));
+  admin.update("UPDATE medicuria_hr.staff SET user_ref=NULL WHERE id=?",id(s));
+  ok(staff.decideChange(director,k(),change,new StaffService.Decision(1,true,null)));
+  assertEquals("ACTIVE",st("staff",id(s)));assertFalse(waits.test(director));
  }
  @Test void concurrentApprovalsCalculationsAndPaymentInstructionsHaveExactlyOneWinner()throws Exception{
   activeStaff("S1","400000");approvedRules();UUID p=openPeriod();

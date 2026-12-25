@@ -116,6 +116,16 @@ test("Approve and Refuse go to the module that owns the request, through its own
  assert.match(ws,/"Idempotency-Key":key/);
 });
 
+test("every change of a staff file that the service lists is named in both languages and has its decision",()=>{
+ const java=read("../../../../../services/hr-payroll-core/src/main/java/org/medicuria/hr/PendingDecisionsApi.java"),domain=read("../../../../../services/hr-payroll-core/src/main/java/org/medicuria/hr/domain/Domain.java");
+ const kinds=/enum ChangeKind\{([A-Z,]+)\}/.exec(domain)[1].split(",").sort();
+ const listed=[.../STAFF_CHANGES=Map\.of\(([^)]+)\)/.exec(java)[1].matchAll(/"([A-Z]+)","(STAFF_[A-Z]+)"/g)];
+ assert.deepEqual(listed.map(x=>x[1]).sort(),kinds,"no kind of change is left out");
+ for(const [,,k] of listed){assert.ok(ws.includes('case "M24:'+k+'":'),k);assert.match(ws,new RegExp(k+':\\["[^"]+","[^"]+"\\]'));}
+ // A leaving goes to its case: deciding only the change would not plan the closing of the sign-in.
+ assert.ok(ws.includes('case "M24:STAFF_LEAVING":return proxyPost("/api/hr/proxy/leavings/"+id+"/decision"'));
+});
+
 // Round 3d: requester in the inbox, Ask for more, register of decisions, HR staff figures, paid out per closing.
 const inboxJava=read("../../../../../services/operations-core/src/main/java/org/medicuria/operations/ApprovalsInbox.java");
 const hrApi=read("../../../../../services/hr-payroll-core/src/main/java/org/medicuria/hr/TimeService.java");

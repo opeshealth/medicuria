@@ -8,6 +8,7 @@
 --   JOB_TRANSPORT_OFFICER, JOB_DRIVER  patient:names  name and patient number of the patient of a trip. No birth date, no record, no search.
 --   JOB_SURGEON  allergy:read  the allergies of the patient on the theatre case; reads only.
 --   JOB_HOSPITAL_DIRECTOR  m24:staff_approve  approves staff files, departments and their heads. The only approval here; never one's own request.
+--   JOB_HOSPITAL_DIRECTOR  also m32:disclosure_account  reads to whom a patient's data was given; the acting director works under the same job.
 --   JOB_PAYROLL_OFFICER  m24:export  exports the pay run they prepared. Approves and pays nothing.
 --   JOB_BLOOD_BANK_SCIENTIST  patient:search  finds the patient of a paper request by name. Every search is recorded.
 --   JOB_WARD_MANAGER  also triage:emergency-intake, patient:register  the nurse in charge receives a new arrival in the emergency, as the triage nurse does.
@@ -33,7 +34,7 @@ BEGIN
                ('JOB_RADIOGRAPHER',ARRAY['patient:identity-proof']),
                ('JOB_RADIOLOGIST',ARRAY['patient:identity-proof']),
                ('JOB_SURGEON',ARRAY['allergy:read']),
-               ('JOB_HOSPITAL_DIRECTOR',ARRAY['m24:staff_approve']),
+               ('JOB_HOSPITAL_DIRECTOR',ARRAY['m24:staff_approve','m32:disclosure_account']),
                ('JOB_PAYROLL_OFFICER',ARRAY['m24:export']),
                ('JOB_BLOOD_BANK_SCIENTIST',ARRAY['patient:search'])) n(code,rights) ON n.code=r.profile_code
    FOR UPDATE OF r LOOP

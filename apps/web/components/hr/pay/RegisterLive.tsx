@@ -11,6 +11,7 @@ import {DwPill,DwWho,type PillTone} from "../dw/Dw";
 import {useStaffOptions} from "./hooks";
 import {PayForm,refusal,useApi,usePay,type FieldSpec,type PayRow,type Values} from "./kit";
 import {monthFromToday} from "./data";
+import {hasAmount,NOT_PAID_OUT} from "../../../lib/hr/pay-register";
 import {payHref,type PaySlug} from "./routes";
 import type {NcKind} from "./forms";
 import type {RegisterRows} from "./RegisterData";
@@ -94,7 +95,7 @@ export function useLiveRecord(reg:string,id:string){
   if(reg==="part-month")Object.assign(values,{"Monthly salary":money(r.monthlySalary),"Working days in the month":s(r.workingDays),"Days worked":s(r.daysWorked),
    "Why":WHY[s(r.reason)]?l(WHY[s(r.reason)][0],WHY[s(r.reason)][1]):s(r.reason),"Pay for the days worked":money(r.payAmount)});
   if(reg==="settlement")Object.assign(values,{"Monthly salary":money(r.monthlySalary),"Days worked, not yet paid":s(r.daysUnpaid),"Leave days owed":s(r.leaveDaysOwed),
-   "Notice pay":money(r.noticePay),"End of service pay":money(r.endOfServicePay),"Advances still owed":money(r.advancesOwed),"To pay, before tax":money(r.totalBeforeTax),"Paid":r.paidOn?`${money(r.paidAmount)} · ${date(r.paidOn)} · ${s(r.paymentReference)}`:l("Not yet","Pas encore")});
+   "Notice pay":money(r.noticePay),"End of service pay":money(r.endOfServicePay),"Advances still owed":money(r.advancesOwed),...(hasAmount(r.advancesNotPaidOut)?{[NOT_PAID_OUT]:money(r.advancesNotPaidOut)}:{}),"To pay, before tax":money(r.totalBeforeTax),"Paid":r.paidOn?`${money(r.paidAmount)} · ${date(r.paidOn)} · ${s(r.paymentReference)}`:l("Not yet","Pas encore")});
   if(reg==="questions")Object.assign(values,{"Month":s(r.payMonth).slice(0,7),"Question":s(r.question),"Answer":s(r.answer)||"—"});
  }
  const schedule=(r?.schedule as {month:string;taken:string;left:string;recorded:boolean}[]|undefined)??[];

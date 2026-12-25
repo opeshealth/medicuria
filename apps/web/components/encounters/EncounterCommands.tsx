@@ -22,7 +22,7 @@ import act from "../shared-pickers/actions.module.css";
 import {setEncounterContext,isEncounterNavigation,type EncounterContext} from "./encounter-context";
 import {WaitingForBed} from "../wards-maternity/WardLists";
 import {commandLedger} from "../dashboards/doctor/drawn/encounter-commands";
-import {sendAdmissionDetails} from "../dashboards/doctor/drawn/ward-handoffs";
+import {sendAdmissionDetails,wardKnowsAdmission} from "../dashboards/doctor/drawn/ward-handoffs";
 import {OpenOrdersNotice} from "./OpenOrdersNotice";
 import {StayOpenWork} from "./StayOpenWork";
 import {PatientContextBar,takeHandedPatient} from "./PatientContext";
@@ -44,7 +44,7 @@ const dict={
   planTitle:"Discharge plan",plan:"Discharge plan",needPlan:"Enter the discharge plan.",submitPlan:"Submit discharge plan",planNote:"The plan is saved as you write it. The patient needs a responsible clinician and must not be on leave.",
   authTitle:"Discharge authorization",authority:"Authorized by (name and title)",needAuthority:"Enter who authorizes the discharge.",authorize:"Authorize discharge",needPlanned2:"Only possible after a discharge plan has been submitted.",authNote:"Authorizing ends the visit: the patient is discharged.",
   journey:"Discharge steps",confirmLeave:"Changing patient will clear what you entered here. Continue?",confirmTitle:"Authorize discharge",
-  wardNotTold:"Admission requested, but the ward does not see it yet. Press Request admission again.",alreadyRequested:"An admission has already been requested for this visit.",noAdmissionRequest:"No admission request is waiting for approval.",alreadyApproved:"This admission is already approved.",needApproved:"Possible only after the admission is approved.",bedAlready:"A bed is already proposed for this visit.",
+  wardUnread:"The list of patients waiting for a bed could not be read, so it is not known whether the ward was told. Reload the visit to check again.",wardNotTold:"Admission requested, but the ward does not see it yet. Press Request admission again.",alreadyRequested:"An admission has already been requested for this visit.",noAdmissionRequest:"No admission request is waiting for approval.",alreadyApproved:"This admission is already approved.",needApproved:"Possible only after the admission is approved.",bedAlready:"A bed is already proposed for this visit.",
   transferPending:"A transfer is already requested for this visit.",noTransfer:"No transfer is requested for this visit.",alreadyAccepted:"This transfer is already accepted.",needAccepted:"Possible only after the transfer is accepted.",
   pendingAdmission:"Admission requested, waiting for approval.",approvedAdmission:"Admission approved.",pendingTransfer:"Transfer to {w} requested, waiting for acceptance.",acceptedTransfer:"Transfer to {w} accepted, waiting to be recorded.",recordedWard:"Last recorded transfer: {w}.",
   unknownWard:"ward not found in the ward list",confirmApprove:"Approve the admission for this visit?",confirmAccept:"Accept the transfer of this patient to {w}?",confirmCancel:"Cancel the requested transfer to {w}?",confirmRecord:"Record that the patient has moved to {w}?"},
@@ -60,7 +60,7 @@ const dict={
   planTitle:"Plan de sortie",plan:"Plan de sortie",needPlan:"Saisissez le plan de sortie.",submitPlan:"Soumettre le plan de sortie",planNote:"Le plan est enregistré tel que vous l’écrivez. Le patient doit avoir un clinicien responsable et ne pas être en permission.",
   authTitle:"Autorisation de sortie",authority:"Autorisée par (nom et fonction)",needAuthority:"Indiquez qui autorise la sortie.",authorize:"Autoriser la sortie",needPlanned2:"Possible uniquement après la soumission d’un plan de sortie.",authNote:"L’autorisation met fin à la consultation : le patient sort.",
   journey:"Étapes de la sortie",confirmLeave:"Changer de patient effacera votre saisie sur cet écran. Continuer ?",confirmTitle:"Autoriser la sortie",
-  wardNotTold:"Admission demandée, mais le service ne la voit pas encore. Appuyez de nouveau sur Demander l’admission.",alreadyRequested:"Une admission a déjà été demandée pour cette consultation.",noAdmissionRequest:"Aucune demande d’admission n’attend d’approbation.",alreadyApproved:"Cette admission est déjà approuvée.",needApproved:"Possible uniquement après l’approbation de l’admission.",bedAlready:"Un lit est déjà proposé pour cette consultation.",
+  wardUnread:"La liste des patients en attente d’un lit n’a pas pu être lue : on ne sait pas si le service a été prévenu. Rechargez la consultation pour vérifier de nouveau.",wardNotTold:"Admission demandée, mais le service ne la voit pas encore. Appuyez de nouveau sur Demander l’admission.",alreadyRequested:"Une admission a déjà été demandée pour cette consultation.",noAdmissionRequest:"Aucune demande d’admission n’attend d’approbation.",alreadyApproved:"Cette admission est déjà approuvée.",needApproved:"Possible uniquement après l’approbation de l’admission.",bedAlready:"Un lit est déjà proposé pour cette consultation.",
   transferPending:"Un transfert est déjà demandé pour cette consultation.",noTransfer:"Aucun transfert n’est demandé pour cette consultation.",alreadyAccepted:"Ce transfert est déjà accepté.",needAccepted:"Possible uniquement après l’acceptation du transfert.",
   pendingAdmission:"Admission demandée, en attente d’approbation.",approvedAdmission:"Admission approuvée.",pendingTransfer:"Transfert vers {w} demandé, en attente d’acceptation.",acceptedTransfer:"Transfert vers {w} accepté, en attente d’enregistrement.",recordedWard:"Dernier transfert enregistré : {w}.",
   unknownWard:"service absent de la liste des services",confirmApprove:"Approuver l’admission pour cette consultation ?",confirmAccept:"Accepter le transfert de ce patient vers {w} ?",confirmCancel:"Annuler le transfert demandé vers {w} ?",confirmRecord:"Enregistrer que le patient a rejoint {w} ?"}
@@ -190,13 +190,26 @@ export function AdmissionWorkbench(){
 e.guard.current=()=>!(reason||bed||ward||clinician)||confirmAccessible(t.confirmLeave,lang);
  /** Why the ward does not see the recorded request yet; the request button then stays on and sends only that message. */
  const [notTold,setNotTold]=useState(""),ledger=useRef(commandLedger()).current;
+ /** The request was recorded earlier and the ward never had its message ("not-told"), or that could not be checked ("unread"). */
+ const [earlier,setEarlier]=useState<"told"|"not-told"|"unread"|null>(null),asking=useRef(false);
+ const requested=e.stage==="ACTIVE"&&!!e.adt?.admissionRequested,untold=!!notTold||earlier==="not-told";
+ useEffect(()=>{
+  setEarlier(null);
+  if(!requested||asking.current)return; // the request made here tells the ward itself, just after
+  let live=true;void wardKnowsAdmission({patientId:e.patient,encounterId:e.encounter}).then(v=>{if(live&&!asking.current)setEarlier(v);});
+  return()=>{live=false;};
+ },[requested,e.patient,e.encounter]);
  useEffect(()=>{setReason("");setBed("");setWard("");setClinician("");setNotTold("");},[e.scopeKey]);
  const active=e.revision===null?t.needLoad:e.stage!=="ACTIVE"?t.needActive:"";
  // The request, then the reason and the ward asked for the list "Waiting for a bed": without them an approved request is on nobody's list.
  const ask=async()=>{
-  if(!notTold&&!(await e.command("adt-commands","encounter.request_admission",{reason:reason.trim()})))return;
-  const told=await sendAdmissionDetails({patientId:e.patient,encounterId:e.encounter},ward,reason,ledger);
-  setNotTold(told.ok?"":serverMessage(told.code,lang));
+  if(asking.current)return; // one press at a time: the ward's message is not covered by the page's own "busy"
+  asking.current=true;
+  try{
+   if(!untold&&!(await e.command("adt-commands","encounter.request_admission",{reason:reason.trim()})))return;
+   const told=await sendAdmissionDetails({patientId:e.patient,encounterId:e.encounter},ward,reason,ledger);
+   setNotTold(told.ok?"":serverMessage(told.code,lang));if(told.ok)setEarlier("told");
+  }finally{asking.current=false;}
  };
  return <section className={styles.root} lang={lang} data-real-screen-id="M04-S03">
   <WorkbenchHeader t={t} lang={lang} setLang={setLang} screen="M04-S03"/>
@@ -204,14 +217,15 @@ e.guard.current=()=>!(reason||bed||ward||clinician)||confirmAccessible(t.confirm
   <Context lang={lang} e={e} t={t} prefix="ad"/>
   <p className="form-note">{t.makerChecker}</p>
   <div className={styles.panel}><h2>{t.admissionTitle}</h2>
-   {notTold&&<p role="alert">{t.wardNotTold} {notTold}</p>}
+   {untold&&<p role="alert">{t.wardNotTold} {notTold}</p>}
+   {earlier==="unread"&&<p role="alert">{t.wardUnread}</p>}
    {e.adt?.admissionRequested&&<p role="status">{e.adt.admissionApproved?t.approvedAdmission:t.pendingAdmission}</p>}
    <fieldset disabled={e.busy} className="form-section" data-columns={2}><legend className="visually-hidden">{t.admissionTitle}</legend>
     <Field lang={lang} label={t.reason} wide><input id="ad-reason" value={reason} maxLength={1000} autoComplete="off" onChange={v=>setReason(v.target.value)}/></Field>
     <WardPicker id="ad-ward" lang={lang} value={ward} onChange={v=>{setWard(v);setBed("");}}/><BedPicker id="ad-bed" lang={lang} ward={ward} value={bed} onChange={setBed}/>
    </fieldset>
    <div className={styles.actions}>
-    <Action icon={ClipboardPlus} id="ad-request" label={t.request} reason={active||(e.adt?.admissionRequested&&!notTold?t.alreadyRequested:"")||(reason.trim()?"":t.needReason)} busy={e.busy} onClick={()=>void ask()}/>
+    <Action icon={ClipboardPlus} id="ad-request" label={t.request} reason={active||(e.adt?.admissionRequested&&!untold?t.alreadyRequested:"")||(reason.trim()?"":t.needReason)} busy={e.busy} onClick={()=>void ask()}/>
     <Action secondary icon={Check} id="ad-approve" label={t.approve} reason={active||(e.adt&&!e.adt.admissionRequested?t.noAdmissionRequest:"")||(e.adt?.admissionApproved?t.alreadyApproved:"")} busy={e.busy} onClick={()=>{void confirmAccessible(t.confirmApprove,lang,{title:t.approve,confirmLabel:t.approve}).then(ok=>{if(ok)void e.command("adt-commands","encounter.approve_admission",{});});}}/>
     <Action secondary icon={BedDouble} id="ad-propose" label={t.propose} reason={active||(e.adt&&!e.adt.admissionApproved?t.needApproved:"")||(e.adt?.bedProposed?t.bedAlready:"")||(bed?"":t.needBed)} busy={e.busy} onClick={()=>void e.command("adt-commands","encounter.propose_bed",{bedId:bed})}/>
    </div>

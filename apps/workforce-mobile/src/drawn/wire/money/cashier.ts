@@ -3,7 +3,7 @@ import { ApiError } from '../../../api/client';
 import type { Ctx, DocData, FormWire, HomeWire, Outcome, ScreenMap, Tone, WireRow } from '../types';
 import { hospitalToday, join, showDate, showDateTime, stepKey } from '../util';
 import { PAY_REF, bills, payBill } from './bills';
-import { METHOD, NO_PROFILE, PATIENT, REFERENCE, amount, bill, codeWords, currency, docNo, endOfDay, missing, money, n, nameOf, nameless, onePatient, pick, rawOf, readable, reference, refusalCode, refuse, rowsOf, s, say, seg, send, short, tenderName, tenderOf, type Money, type Rec } from './kit';
+import { METHOD, NO_PROFILE, PATIENT, REFERENCE, advancesAccount, amount, bill, codeWords, currency, docNo, endOfDay, missing, money, n, nameOf, nameless, onePatient, pick, rawOf, readable, reference, refusalCode, refuse, rowsOf, s, say, seg, send, short, tenderName, tenderOf, type Money, type Rec } from './kit';
 import { CASH_BOOK, COUNT_SHEET, SHIFT_SLIP, isAdvance, numbered, receiptPath } from './print';
 import { unreadIn } from '../unread';
 
@@ -353,7 +353,9 @@ export const SCREENS: ScreenMap = {
     noList: 'Payments taken here are in Receipts and refunds.|Les paiements pris ici sont dans Reçus et remboursements.',
     actions: {
       'Take a direct payment': {
-        fields: [{ ...PATIENT, l: 'Patient or name|Patient ou nom' }, { l: 'Service|Service', ty: 'select', req: true, o: ['Consultation|Consultation', 'Laboratory|Laboratoire', 'Pharmacy|Pharmacie'] }, { l: 'Amount FCFA|Montant FCFA', ty: 'number', req: true }, METHOD, REFERENCE],
+        fields: [{ ...PATIENT, l: 'Patient or name|Patient ou nom' }, { l: 'Service|Service', ty: 'select', req: true, o: ['Consultation|Consultation', 'Laboratory|Laboratoire', 'Pharmacy|Pharmacie'] }, { l: 'Amount FCFA|Montant FCFA', ty: 'number', req: true },
+          // Kept as an advance: without the account for advances the service refuses it, so no way of paying is offered and the reason stands in its place.
+          { ...METHOD, options: async (ctx, row) => { await advancesAccount(ctx); return METHOD.options!(ctx, row); } }, REFERENCE],
         note: 'Kept as an advance on the patient’s account. The patient must be registered.|Gardé comme avance sur le compte du patient. Le patient doit être enregistré.',
         submit: async ({ values, key, ctx }) => {
           const [t, cur, m] = [await tenderOf(ctx, values[3]), await currency(ctx), await money(ctx)];

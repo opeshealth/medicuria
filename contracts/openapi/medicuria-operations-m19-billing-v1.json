@@ -6192,7 +6192,7 @@
      "condition": "read only; balances of the cash_bank_account_prefixes setting accounts (default SYSCOHADA 52, 57); no patient data"
     },
     "summary": "Cash and bank balances per ledger account and currency",
-    "description": "Money received on each of the last days (hospital time zone, today included) and today's money by hour, way to pay and category, summed over every confirmed payment. Deposits and money given back are not in those figures: they stand beside them in fields of their own. Money received today, as a shift counts it, is todayMinor plus todayDepositsMinor. Currencies are never added together."
+    "description": "Money received on each of the last days (hospital time zone, today included) and today's money by hour, way to pay and category, summed over every confirmed payment. A payment or deposit marked as never received is in none of the sums. Deposits and money given back are not in those figures: they stand beside them in fields of their own. Money received today, as a shift counts it, is todayMinor plus todayDepositsMinor. Currencies are never added together."
    }
   },
   "/api/v1/operations/M19/billing/payments/{id}/verification": {

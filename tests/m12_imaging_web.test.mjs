@@ -62,7 +62,7 @@ test("a viewer launch keeps its command id until a definite answer and an alread
 
 test("a verified or amended result needs the requester's receipt after the report was opened", () => {
  const ui=read(root+"components/imaging/ImagingWorkbench.tsx");
- for (const marker of ['"worklists/results"','"/acknowledge"','x.versionId===v.versionId&&x.status==="VERIFIED"','target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer"']) assert.ok(ui.includes(marker),marker);
+ for (const marker of ['"worklists/results"','"/acknowledge"','r.status==="VERIFIED"?results?.find(v=>v.versionId===r.versionId)','target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer"']) assert.ok(ui.includes(marker),marker);
 });
 
 test("the idempotency key must be the command id of the body", () => {

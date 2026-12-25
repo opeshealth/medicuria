@@ -13,7 +13,7 @@ import {StateMessage} from "../kit";
 import {csrfHeader} from "../../../lib/clinical-bff";
 import {uuidV4} from "../../../lib/uuid";
 import {markNoticesRead,noticeFacts} from "../../../lib/app-shell/notice-read";
-import {noticeKind} from "../../../lib/app-shell/notice-words";
+import {noticeKind,noticeRef} from "../../../lib/app-shell/notice-words";
 import {readableAddress} from "../../../lib/app-shell/public-page-routes.mjs";
 import {mayRead} from "../../../lib/app-shell/viewer-access";
 import {showTime} from "../../../lib/facility-profile";
@@ -40,10 +40,10 @@ function parse(body:unknown):Item[]|null{
  const list=Array.isArray(body)?body:body&&typeof body==="object"?((body as {items?:unknown[]}).items??(body as {notifications?:unknown[]}).notifications??null):null;
  if(!Array.isArray(list))return null;
  return list.filter((x):x is Record<string,unknown>=>!!x&&typeof x==="object"&&(x.item_id??x.itemId??x.notificationId??x.id)!=null).map(x=>({
-  id:String(x.item_id??x.itemId??x.notificationId??x.id),title:(str(x.title)??str(x.subject)??str(x.message)??"").trim(),body:str(x.body)??str(x.summary),templateRef:str(x.template_ref)??str(x.templateRef)??str(x.templateKey),
+  id:String(x.item_id??x.itemId??x.notificationId??x.id),title:(str(x.title)??str(x.subject)??str(x.message)??"").trim(),body:str(x.body)??str(x.summary),templateRef:noticeRef(x)??str(x.templateKey),
   severity:String(str(x.severity as string)??str(x.priority as string)??"MEDIUM").toUpperCase(),
   ...noticeFacts(x),
-  createdAt:str(x.created_at)??str(x.createdAt),deepLink:inside(readableAddress(str(x.deep_link)??str(x.deepLink))??null),kind:kindOf(str(x.template_ref)??str(x.templateRef))}));
+  createdAt:str(x.created_at)??str(x.createdAt),deepLink:inside(readableAddress(str(x.deep_link)??str(x.deepLink))??null),kind:kindOf(noticeRef(x))}));
 }
 const kindLabel=(k:Kind,tr:(en:string,fr:string)=>string)=>k==="message"?tr("Message from a colleague","Message d’un collègue"):k==="alert"?tr("Alert","Alerte"):k==="result"?tr("Result","Résultat"):k==="task"?tr("Task","Tâche"):tr("Notice","Avis");
 /** An urgent message, or one the service asks an answer to, waits until it is acknowledged, also after it was read. */

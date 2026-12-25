@@ -18,6 +18,7 @@ export type Case={
  keepsNote:boolean;
  /** The person must say that no line of this payroll is their own pay. */
  askOwnPay:boolean;
+ /** The longest note the owning service takes, when it is shorter than usual. */ noteMax?:number;
  /** The version that was read: a decision on a newer one is another command. */
  version:unknown;
  /** Sends the decision; answers the refusal in words, or nothing when it is saved. */
@@ -55,7 +56,7 @@ export function DecideCard({open,next,back}:{/** The case while it waits for thi
    {c.askOwnPay&&<label className="chk"><input id="dc-own" type="checkbox" checked={own} disabled={busy} onChange={e=>setOwn(e.target.checked)}/> {tr("None of these lines is my pay","Aucune de ces lignes n’est ma paie")}</label>}
    {words&&<label htmlFor="dc-note"><span>{!c.keepsNote?tr("Reason, if you refuse","Motif, en cas de refus")
      :c.canRefuse?tr("Note, or the reason if you refuse","Note, ou motif en cas de refus"):tr("Note (optional)","Note (facultatif)")}</span>
-    <textarea id="dc-note" ref={field} rows={2} maxLength={500} value={note} disabled={busy} aria-describedby="dc-error" onChange={e=>{setNote(e.target.value);setError("");}}/></label>}
+    <textarea id="dc-note" ref={field} rows={2} maxLength={c.noteMax??500} value={note} disabled={busy} aria-describedby="dc-error" onChange={e=>{setNote(e.target.value);setError("");}}/></label>}
    <p id="dc-error" role="alert">{error}</p>
    <Row><Btn primary icon={c.yes.icon} label={c.yes.label} why={c.yes.why} disabled={busy} onClick={()=>void decide(true)}/>
     {c.canRefuse&&<Btn icon={X} label={tr("Refuse","Refuser")} disabled={busy} onClick={()=>void decide(false)}/>}</Row>

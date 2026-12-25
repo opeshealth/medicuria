@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {orderNumber} from "./order-sent.ts";
+import {orderNumber,quoteWords,whyNotOrdered} from "./order-sent.ts";
 import {isShortDated,receiptMissing,receiptToClose,shortDatedRule} from "./receiving.ts";
 const read=f=>readFileSync(new URL(f,import.meta.url),"utf8");
 const ID="0a1b2c3d-0000-4000-8000-000000000001";
@@ -63,4 +63,16 @@ test("a draft requisition is sent for approval with one press, by people who hol
  const b=read("./OrderSentButton.tsx");
  assert.ok(b.includes('may.can("m21:submit")===false)return null'));assert.ok(b.includes('action:"SUBMIT",expectedVersion:now.version'));assert.ok(b.includes("{costCentre:pays}"),"the paying department goes with the step when the request names none");
  for(const f of ["./StockDetailPages.tsx","./StockDrawnPages.tsx"])assert.match(read(f),/=== "DRAFT" && [^\n]*<SubmitRequisitionButton/);
+});
+test("a quotation says before it is chosen whether the order can follow it, by the rule of the service",()=>{
+ const ask={status:"APPROVED",fields:{amountMinor:12500,currency:"XAF"}},q={supplier_ref:ID,amount_minor:12500,currency:"XAF",expired:false};
+ assert.equal(whyNotOrdered(q,ask),"");assert.equal(whyNotOrdered({...q,amount_minor:"12500"},ask),"","a number sent as text is the same amount");
+ assert.equal(whyNotOrdered({...q,amount_minor:12000},ask),"amount","a lower price is another amount too: the rule stays as it is");
+ assert.equal(whyNotOrdered({...q,amount_minor:13000},ask),"amount");assert.equal(whyNotOrdered({...q,currency:"EUR"},ask),"amount");
+ assert.equal(whyNotOrdered({...q,expired:true},ask),"expired");
+ assert.equal(whyNotOrdered(q,{...ask,fields:{...ask.fields,supplierRef:"0a1b2c3d-0000-4000-8000-000000000002"}}),"supplier");
+ // An amount that could not be read, or an order already sent, is never judged here.
+ for(const none of [null,{},{status:"APPROVED",fields:{}},{...ask,status:"ORDERED"}])assert.equal(whyNotOrdered(q,none),null);
+ assert.match(quoteWords({...q,amount_minor:13000},ask,false),/500 XAF above the approved amount/);assert.match(quoteWords({...q,amount_minor:12000},ask,true),/500 XAF de moins que le montant approuvé/);
+ assert.match(quoteWords({...q,amount_minor:12000},{...ask,status:"SUBMITTED"},false),/500 XAF below the requested amount/);
 });

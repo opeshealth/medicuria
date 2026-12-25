@@ -67,6 +67,7 @@ export function directorForms(w:DirectorData&DirectorPieces){
   complaint_not_answered:["Record the answer before closing the complaint.","Notez la réponse avant de clore la réclamation."],
   idempotency_collision:["This form was already sent with other words. Close it and open it again.",
    "Ce formulaire a déjà été envoyé avec d’autres mots. Fermez-le et rouvrez-le."],
+  charge_code_not_active:["The item itself is not approved yet. It is approved in the Price list first.","L’article lui-même n’est pas encore approuvé. Il l’est d’abord dans la liste des prix."],
   not_found:["It is no longer there. Look at the list again.","Il n’existe plus. Revoyez la liste."],
   own_pay_open:["Tick the box, or leave this payroll to another approver.","Cochez la case, ou laissez cette paie à un autre approbateur."],
   unavailable:["The service did not answer. Try again.","Le service n’a pas répondu. Réessayez."]};
@@ -87,6 +88,13 @@ export function directorForms(w:DirectorData&DirectorPieces){
   :code==="already_decided"?tr("This incident is already closed.","Cet incident est déjà clos.")
   :code==="duplicate_record"?tr("A change already waits for a second person.","Un changement attend déjà une seconde personne.")
   :/^(?:HEAD|RECRUITMENT)_[A-Z_]+$/.test(code)?safetyLabel(L==="fr"?"fr":"en",code)
+  // The billing service adds the missing account to the code (posting_account_not_configured:SUPPLIER_PAYABLE).
+  :code.startsWith("posting_account_not_configured")
+  ?code.endsWith(":SUPPLIER_PAYABLE")
+   ?tr("Not approved: the account for money owed to suppliers is not chosen yet. The finance manager sets it in Billing setup, under System accounts.",
+    "Non approuvé : le compte des sommes dues aux fournisseurs n’est pas encore choisi. Le responsable financier le définit dans les paramètres de facturation, sous Comptes système.")
+   :tr("Not saved: a posting account is not chosen yet. The finance manager sets it in Billing setup, under System accounts.",
+    "Non enregistré : un compte d’imputation n’est pas encore choisi. Le responsable financier le définit dans les paramètres de facturation, sous Comptes système.")
   :REFUSED[code]?tr(REFUSED[code][0],REFUSED[code][1])
   :code==="permission_denied"||code==="capability_denied"||code==="403"?tr("Your job cannot save this.","Votre poste ne permet pas d’enregistrer ceci.")
   :errorKey(code)!=="err.generic"?translate(L==="fr"?"fr":"en",errorKey(code))

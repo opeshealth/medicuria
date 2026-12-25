@@ -95,10 +95,12 @@ public class M19ApprovalsSource implements ApprovalsSource {
   }
   return out;
  }
- /** Proposed prices with the price in force beside them. {@code oldAmountMinor} is left out for a service that has no price yet. */
+ /** Proposed prices with the price in force beside them. {@code oldAmountMinor} is left out for a service that has no price yet.
+  *  The first price of an item nobody approved yet does not wait here: approving it is refused (charge_code_not_active). The item is approved in
+  *  the Price list, which approves the item and its price in one press; the price waits here once only the price is left to decide. */
  private List<Map<String,Object>> prices(OperationWorkflow.Actor a,String permission){
   List<Map<String,Object>> out=new ArrayList<>();
-  for(var r:core.jdbc.queryForList(PRICE_SELECT+"WHERE tp.cell_id=? AND tp.facility_id=? AND tp.status='DRAFT' AND tp.created_by<>? ORDER BY tp.created_at,tp.price_id LIMIT ?",a.cell(),a.facility(),a.actor(),LIMIT)){
+  for(var r:core.jdbc.queryForList(PRICE_SELECT+"WHERE tp.cell_id=? AND tp.facility_id=? AND tp.status='DRAFT' AND cc.status='ACTIVE' AND tp.created_by<>? ORDER BY tp.created_at,tp.price_id LIMIT ?",a.cell(),a.facility(),a.actor(),LIMIT)){
    Map<String,Object> m=line("PRICE_CHANGE",r,"Price: "+r.get("title"));
    m.put("since",ApprovalsSource.moment(r.get("asked_at")));m.put("decidePermission",permission);
    out.add(priced(m,r));

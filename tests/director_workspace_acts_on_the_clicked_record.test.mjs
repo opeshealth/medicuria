@@ -250,6 +250,26 @@ test("a lost reply is sent again with the same command id",async()=>{
  try{await click(button(host,"Approve"));await click(button(host,"Approve"));}finally{globalThis.fetch=real;}
  assert.equal(ids.length,2);assert.ok(ids[0]);assert.equal(ids[0],ids[1]);await done();
 });
+test("after a lost reply the second press sends exactly the first command, whatever was read meanwhile; a refused version is read anew",async()=>{
+ const {decideItem}=part("decisions.ts"),real=globalThis.fetch,posts=[];let version=4,answer="lost";
+ globalThis.fetch=async(url,init={})=>{
+  if(init.method!=="POST")return {ok:true,status:200,json:async()=>({version,lines:[{lineNo:1,quantityRequested:version}]})};
+  posts.push({at:String(url),body:init.body,key:init.headers["Idempotency-Key"]});
+  // The decision was saved, so the version is one higher, but the reply never arrives.
+  if(answer==="lost"){version++;throw new TypeError("lost");}
+  return answer==="stale"?{ok:false,status:409,json:async()=>({error:"stale_version"})}:{ok:true,status:200,json:async()=>({})};};
+ try{
+  for(const [source,kind] of [["M22","STOCK_REQUEST"],["M21","REQUISITION"],["GOV","OUTGOING_REPORT"],["M19","DISCOUNT"],["M19","EXPENSE"],["M24","LEAVE"],["M24","PAYROLL_RUN"],["M24","VACANCY"],["M24","HEADCOUNT"]]){
+   posts.length=0;version=4;answer="lost";const key=crypto.randomUUID(),item=()=>request(31,source,kind,{version});
+   assert.equal(await decideItem(item(),true,"",key),"unavailable",kind);answer="saved";
+   assert.equal(await decideItem(item(),true,"",key),undefined,kind);assert.deepEqual(posts[1],posts[0],kind);
+  }
+  // Somebody else changed it: nothing was saved, so the next press goes with what is read now.
+  posts.length=0;version=4;answer="stale";const key=crypto.randomUUID(),item=()=>request(31,"M22","STOCK_REQUEST",{version});
+  assert.equal(await decideItem(item(),true,"",key),"stale_version");version=6;answer="saved";
+  assert.equal(await decideItem(item(),true,"",key),undefined);assert.equal(JSON.parse(posts[1].body).expectedVersion,6);
+ }finally{globalThis.fetch=real;}
+});
 test("a saved form closes by itself and one line says so; the name of a member of staff leads to their file",async()=>{
  const {host,done}=await open("?view=followup");
  await click(button(row(host,"Second action"),"Mark done"));await fill(field("note"),"Finished");await submit();await wait();
