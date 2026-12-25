@@ -334,9 +334,10 @@ final class NursingTaskPgIntegrationTest {
   var fresh=s.create(a,UUID.randomUUID(),make(f,st,"CRIT-2",-120),f.now);
   var old=s.create(a,UUID.randomUUID(),make(f,st,"CRIT-2",-25*3600),f.now);
   var left=s.create(a,UUID.randomUUID(),make(f,gone,"CRIT-2",-120),f.now);
-  f.execAdmin("UPDATE bed_assignments SET release_command_id=?,released_at=clock_timestamp(),released_by=?,release_reason='DISCHARGED' WHERE encounter_id=?",UUID.randomUUID(),UUID.randomUUID(),gone.encounter());
+  // As in the hospital: the death is recorded first, then the bed is freed (V1321).
   f.execAdmin("INSERT INTO death_confirmations(tenant_id,facility_id,confirmation_id,encounter_id,patient_id,command_id,identity_confirmed,examined_by_confirmer,no_signs_of_life,cause_direct,manner_code,witness_name,content_digest,confirmed_by,confirmed_at) VALUES(?,?,?,?,?,?,true,true,true,'Synthetic cause','NATURAL','Synthetic witness',?,?,clock_timestamp())",
    f.tenant,f.fac,UUID.randomUUID(),gone.encounter(),gone.patient(),UUID.randomUUID(),"0".repeat(64),UUID.randomUUID());
+  f.execAdmin("UPDATE bed_assignments SET release_command_id=?,released_at=clock_timestamp(),released_by=?,release_reason='DECEASED' WHERE encounter_id=?",UUID.randomUUID(),UUID.randomUUID(),gone.encounter());
   assertEquals(List.of(fresh.taskId()),s.escalateOverdue(a,50,f.now),"only the task of today and of a patient who is here");
   assertEquals(2L,f.count("SELECT count(*) FROM nursing_tasks WHERE task_id IN (?,?) AND escalated_at IS NULL AND status IN ('PLANNED','ASSIGNED')",old.taskId(),left.taskId()),"they stay open on the lists");
   // The hospital allows two days: the older task is announced, the one of the ended stay still not.
