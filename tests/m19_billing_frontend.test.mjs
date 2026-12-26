@@ -252,8 +252,8 @@ test("every billing write keeps ONE idempotency key per intent: reused on retry,
  for (const f of cxPages) assert.ok(!/k=>call/.test(cx(f)), f + " leaves the idempotency key to the client");
  // One payment keeps one business key while it is retried, and gets a new one only after the service has answered.
  const desk = cx("CashierDesk.tsx");
- assert.ok(desk.includes("const bk=useRef(newKey())") && desk.includes("businessKey:bk.current"));
- assert.equal((desk.match(/if\(!res\.ok\)return moneyRefusal\(w,res,\(v\.ref\?\?""\)\.trim\(\)\);bk\.current=newKey\(\);/g) ?? []).length, 2, "one tender and two ways");
+ assert.ok(desk.includes("const once=paymentIntent(payParts(bill.id,v,x))") && desk.includes("businessKey:once.key") && !desk.includes("bk.current"));
+ assert.equal((desk.match(/once\.answered\(res\);if\(!res\.ok\)return moneyRefusal\(w,res,\(v\.ref\?\?""\)\.trim\(\)\);\n/g) ?? []).length, 2, "one tender and two ways");
 });
 
 test("M19 French text is written with its accents (no unaccented forms of common words)",()=>{
@@ -367,7 +367,7 @@ test("the billing screens convert typed amounts only through the safe function a
  assert.ok(!all.includes("Number(c.minor_digits)"), "a missing number of decimals is never coerced to 0");
  // Every typed amount goes through toMinor with the decimals of its own currency, and a refused one is never sent.
  for (const [f, bodies] of Object.entries({
-  "CashierDesk.tsx": ["amountMinor:x,businessKey:bk.current", "discountMinor:x", "limitMinor:lim", "receivedMinor:isCash?minor(v.got):undefined"],
+  "CashierDesk.tsx": ["amountMinor:x,businessKey:once.key", "discountMinor:x", "limitMinor:lim", "receivedMinor:isCash?minor(v.got):undefined"],
   "ReceiptsRefunds.tsx": ["amountMinor:m.minor,reason:w(v.why)"], "MyShift.tsx": ["openingFloatMinor:m.minor", "countedCashMinor:t"],
   "Accounts.tsx": ["discountMinor:m.minor", "limitMinor:lim", "amountMinor:m.minor,reason:o.why.trim()"]})) {
   const src = cx(f);assert.ok(src.includes("toMinor("), f);for (const b of bodies) assert.ok(src.includes(b), f + ": " + b);

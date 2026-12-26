@@ -8,6 +8,7 @@ import {useCallback,useContext,useEffect,useRef,useState} from "react";
 import styles from "../../app/workforce/operations/operations.module.css";
 import {STRINGS} from "../../lib/forms-and-documents/document-print";
 import type {ArchiveRow,PrintBody} from "../../lib/forms-and-documents/document-print";
+import type {DocumentDrafts} from "../../lib/forms-and-documents/document-draft";
 import {FileText,PenLine,Printer} from "lucide-react";
 import {useSearchParams} from "next/navigation";
 import {ViewerAccess} from "../../lib/app-shell/viewer-access";
@@ -50,6 +51,8 @@ export function DocumentArchive({name,nameFr}:{name:string;nameFr:string}){
  // On a phone the open document is below the list: the press must be seen to do something.
  useEffect(()=>{if(selected){pane.current?.focus({preventScroll:true});pane.current?.scrollIntoView({block:"nearest"});}},[selected]);
  const attempts=useRef(new Map<string,PrintBody>());
+ // Words typed under "Fill in" wait here while another step or document is open.
+ const drafts=useRef<DocumentDrafts>(new Map());
  const epoch=useRef(0);
  const load=useCallback(async()=>{
   const mine=++epoch.current;
@@ -60,12 +63,12 @@ export function DocumentArchive({name,nameFr}:{name:string;nameFr:string}){
   }catch(e){
    if(mine!==epoch.current)return;
    const s=e instanceof OperationsError?e.status:0;
-   if(s===403){setRows([]);setSelected(null);attempts.current.clear();}
+   if(s===403){setRows([]);setSelected(null);attempts.current.clear();drafts.current.clear();}
    setState(s===401?stayOpen("authorized","signin"):s===403?"forbidden":"unavailable");setNotice(message(e));
   }
  },[offset,signedOnly]);
  useEffect(()=>{load();},[load]);
- useForgetOnNewPerson(()=>{setRows([]);setSelected(null);attempts.current.clear();});
+ useForgetOnNewPerson(()=>{setRows([]);setSelected(null);attempts.current.clear();drafts.current.clear();});
  return <TemplateFrame screenId="M31-S06" name={name} nameFr={nameFr} locale={locale} setLocale={setLocale} t={frame} state={state} notice={notice} onRefresh={load}>
   <div className={styles.opsColumns}>
    <section className={styles.opsPanel} aria-label={t.documents}><h2>{t.documents}</h2>
@@ -81,7 +84,7 @@ export function DocumentArchive({name,nameFr}:{name:string;nameFr:string}){
    <div className={styles.opsPanel} ref={pane} tabIndex={-1}>
     {selected&&(maySign||mayFill)&&<div className={styles.opsActions} role="group" aria-label={t.documents}>
      {([["print",Printer],["sign",PenLine],["fill",FileText]] as const).filter(([k])=>k==="print"||(k==="sign"?maySign:mayFill)).map(([k,Icon])=><button key={k} type="button" aria-pressed={work===k} onClick={()=>setWork(k)}><Icon aria-hidden="true"/>{WORK[locale][k]}</button>)}</div>}
-    {selected&&work==="sign"?<DocumentSigningPanel initial={selected} key={"sign"+selected} onChanged={load}/>:selected&&work==="fill"?<DocumentContentPanel initial={selected} key={"fill"+selected} onChanged={load}/>:selected?<DocumentPrintPanel key={selected} call={call} itemId={selected} locale={locale} onChanged={load} attempts={attempts.current}/>:<p>{t.select}</p>}
+    {selected&&work==="sign"?<DocumentSigningPanel initial={selected} key={"sign"+selected} onChanged={load}/>:selected&&work==="fill"?<DocumentContentPanel initial={selected} key={"fill"+selected} onChanged={load} drafts={drafts.current}/>:selected?<DocumentPrintPanel key={selected} call={call} itemId={selected} locale={locale} onChanged={load} attempts={attempts.current}/>:<p>{t.select}</p>}
    </div>
   </div>
   <RetentionCatalogueForm lang={locale==="fr"?"fr":"en"}/>

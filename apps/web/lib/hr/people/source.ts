@@ -124,7 +124,8 @@ ADAPTERS.settlements={path:"final-settlements",map:x=>{const r=base(x,x.paidOn?"
  // step: the register's own state, so the drawn Approve takes the right step (ENTERED -> check, CHECKED -> decision).
  r.f={notice:s(x.noticePay),leave:s(x.leavePay),severance:s(x.endOfServicePay),loans:s(x.advancesOwed),net:s(x.totalBeforeTax),step:s(x.status)};return r;}};
 /** Advances and loans live in the payroll registers (V525, /advances): read here; requests and decisions are taken in Pay. */
-ADAPTERS.advances={path:"advances",map:x=>{const r=base(x,remap({REQUESTED:"SUBMITTED",APPROVED:"RECOVERING",STOPPED:"SETTLED",REPAID:"SETTLED"})(x.status));
+// Approved is still "to pay" until the money of an advance or a loan was handed over; only then does pay take it back (OpenDebts.HANDED_OVER).
+ADAPTERS.advances={path:"advances",map:x=>{const r=base(x,x.status==="APPROVED"&&(x.kind==="ADVANCE"||x.kind==="LOAN")&&!x.paidOutAt?"APPROVED":remap({REQUESTED:"SUBMITTED",APPROVED:"RECOVERING",STOPPED:"SETTLED",REPAID:"SETTLED"})(x.status));
  const total=Number(x.totalAmount),left=Number(x.leftAmount),monthly=Number(x.monthlyAmount);
  r.f={kind:s(x.kind),amount:s(x.totalAmount),months:monthly>0&&Number.isFinite(total)?String(Math.ceil(total/monthly)):"",repaid:Number.isFinite(total)&&Number.isFinite(left)?String(total-left):"",reason:s(x.reason)};return r;}};
 /** The salary scale is the payroll grade grid (V522, /pay-grades): one row per grade and step 0, read here; proposed and approved in Pay. */

@@ -73,6 +73,28 @@ test("a consent that is not kept never holds back the visit, and is finished wit
  await press(p.host.querySelector("[data-reception-finish-rest]"));for(let i=0;i<8;i++)await settle();
  assert.equal(s.consents.size,1);assert.equal(s.calls.filter(c=>c.name==="identify").length,1);assert.equal(p.host.querySelector("[data-reception-rest]"),null);
 });
+const withPhone=async(fail,phone="677 00 00 00")=>{
+ const s=hospital({fail}),answer=s.answer;
+ // The registry's own word for a kind of contact, as the page reads it.
+ s.answer=(url,init)=>url.includes("/registry/proxy/attribute-codes")?{body:{items:[{codeId:"1",codeKind:"CONTACT_USE",code:"PHONE",labelEn:"Phone",labelFr:"Téléphone",issuerRequired:false,status:"ACTIVE"}]}}:answer(url,init);
+ const p=await page(s);await fill(p);await change(p.host.querySelector("#rx-reg-ph"),phone);await send(p);return {s,p};};
+test("a phone the service refuses is offered again: corrected, it is sent as a new command, and the visit was not held back",async()=>{
+ const {s,p}=await withPhone((n,turn)=>n==="detail"&&turn===1?{status:400,body:{error:"invalid_request"}}:null,"677 abc");
+ assert.equal([...s.arrivals.values()][0].patientId,NEW,"the patient is already on the way");
+ assert.match(p.host.textContent,/Still missing: Phone/);const field=p.host.querySelector("[data-reception-rest-part=CONTACT]");assert.equal(field?.value,"677 abc");
+ await change(field,"677 11 22 33");await press(p.host.querySelector("[data-reception-finish-rest]"));for(let i=0;i<8;i++)await settle();
+ const sent=s.calls.filter(c=>c.name==="detail").map(c=>c.body);
+ assert.deepEqual(sent.map(b=>b.value),["677 abc","677 11 22 33"]);assert.notEqual(sent[0].commandId,sent[1].commandId);
+ assert.deepEqual(["record","arrival","identify"].map(n=>s.calls.filter(c=>c.name===n).length),[1,1,1]);assert.equal(p.host.querySelector("[data-reception-rest]"),null);
+});
+test("a phone whose answer was lost goes again with the same command; a refused one that is emptied is left out",async()=>{
+ const lost=await withPhone((n,turn)=>n==="detail"&&turn===1?"lost":null);assert.equal(lost.p.host.querySelector("[data-reception-rest-part]"),null,"nothing to correct");
+ await press(lost.p.host.querySelector("[data-reception-finish-rest]"));for(let i=0;i<8;i++)await settle();
+ const sent=lost.s.calls.filter(c=>c.name==="detail").map(c=>c.body);assert.equal(sent.length,2);assert.deepEqual(sent[0],sent[1]);
+ const no=await withPhone(n=>n==="detail"?{status:400,body:{error:"invalid_request"}}:null);
+ await change(no.p.host.querySelector("[data-reception-rest-part=CONTACT]"),"");await press(no.p.host.querySelector("[data-reception-finish-rest]"));for(let i=0;i<8;i++)await settle();
+ assert.equal(no.s.calls.filter(c=>c.name==="detail").length,1);assert.equal(no.p.host.querySelector("[data-reception-rest]"),null);
+});
 test("a visit the service refuses is corrected and sent without a second record",async()=>{
  const s=hospital({fail:(n,turn)=>n==="arrival"&&turn===1?{status:409,body:{code:"point_inactive"}}:null}),p=await page(s,{points:[point(POINT,"General"),point(OTHER,"Children")]});
  await fill(p);await send(p);await change(p.host.querySelector("[data-reception-service-point]"),OTHER);

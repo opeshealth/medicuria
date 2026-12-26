@@ -715,7 +715,7 @@ const SPEC_STATE:Record<string,string>={REGISTERED:"NEW",ASSESSED:"PROGRESS",TRE
 function clinic(code:string,screen:string):Conn{
  return {
   why:b("The specialty service did not give the episodes of this clinic.","Le service des spécialités n'a pas fourni les épisodes de cette clinique."),
-  actWhy:b("Enrolling and signing use the typed forms and the approved pathway of the specialty workbench.","L'inscription et la signature utilisent les formulaires typés et le parcours approuvé du poste des spécialités."),link:link(screen),
+  actWhy:b("Enrolling and signing are done on the existing specialty screen, with a pathway the hospital approved.","L'inscription et la signature se font sur l'écran existant des spécialités, avec un parcours approuvé par l'hôpital."),link:link(screen),
   list:async({signal})=>{
    const r=await specialty<SpecRow[]>("GET","list",{query:{limit:100,package:code},signal});
    if(!r.ok)return failed(r);
@@ -741,12 +741,13 @@ function clinic(code:string,screen:string):Conn{
    ];
   },
   /** Without an approved pathway nobody can be enrolled: said when the form opens, not after it is filled in. */
-  createAbout:(_v,lang)=>pathwayPick.size?null:{notes:[],warn:lang==="fr"?"Aucun parcours approuvé n'a été trouvé pour cette clinique : aucun patient ne peut être inscrit. Il s'active dans le poste des spécialités, sous Réglages des programmes."
-   :"No approved pathway was found for this clinic, so no patient can be enrolled. It is switched on in the specialty workbench, under Programme settings."},
+  createAbout:(_v,lang)=>pathwayPick.size?null:{notes:[],warn:lang==="fr"?"Aucun parcours approuvé n'a été trouvé pour cette clinique : aucun patient ne peut être inscrit. Il s'active sur l'écran existant des spécialités, sous Réglages des programmes."
+   :"No approved pathway was found for this clinic, so no patient can be enrolled. The existing specialty screen switches it on, under Programme settings."},
   create:async(v,key)=>{
    const patientRef=trim(v.f0),pathwayId=pathwayPick.get(v.pathway??""),clinician=staffPick.get(v.clinician??"");
    if(!patientRef||!pathwayId||!clinician||!v.start)return bad("invalid_enrolment");
-   const team=[trim(v.f3),v.f2?"Referral: "+trim(v.f2):""].filter(Boolean).join(" | ").slice(0,240);
+   const team=[trim(v.f3),v.f2?"Referral: "+trim(v.f2):""].filter(Boolean).join(" | ");
+   if(team.length>240)return bad("text_over_240");
    return spec("enrol",{patientRef,packageCode:code,pathwayId,referralRef:null,responsibleClinician:clinician,teamNote:team||null,episodeStart:v.start},key);
   },
   actFields:{

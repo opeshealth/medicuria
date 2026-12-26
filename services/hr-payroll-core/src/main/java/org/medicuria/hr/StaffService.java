@@ -513,6 +513,7 @@ public class StaffService {
    if("TERMINATED".equals(s.getFirst().get("status")))throw new Violation("invalid_transition");
    if(r==null||!Domain.validCode(r.employerCode())||r.countryCode()==null||!r.countryCode().matches("[A-Z]{2}")||r.currency()==null||!r.currency().matches("[A-Z]{3}")||
       !List.of("MONTHLY","HOURLY").contains(r.payBasis())||r.effectiveFrom()==null||r.positionId()==null||r.baseAmount()==null||!r.baseAmount().matches("\\d{1,14}(\\.\\d{1,4})?"))throw new Violation("invalid_contract");
+   TypedPay.check(r.currency(),r.baseAmount());
    if(r.effectiveTo()!=null&&r.effectiveTo().isBefore(r.effectiveFrom()))throw new Violation("invalid_effective_window");
    if(db.rows("SELECT 1 FROM medicuria_hr.positions WHERE id=?",r.positionId()).isEmpty())throw new Violation("not_found");
    int next=db.jdbc.queryForObject("SELECT coalesce(max(contract_version),0)+1 FROM medicuria_hr.contracts WHERE staff_id=?",Integer.class,staffId);
@@ -898,7 +899,7 @@ public class StaffService {
    if(x.isEmpty())throw new Violation("not_found");return x.getFirst();});
   if(!"ACTIVE".equals(c.get("status")))throw new Violation("invalid_transition");
   LocalDate from=c.get("effectiveTo")!=null?LocalDate.ofEpochDay(LocalDate.parse(String.valueOf(c.get("effectiveTo"))).toEpochDay()+1) /* the next calendar day, not a hospital choice */:LocalDate.ofInstant(db.clock.instant(),db.zone(a));
-  String base=r.baseAmount()!=null&&!r.baseAmount().isBlank()?r.baseAmount().strip():((BigDecimal)c.get("baseAmount")).toPlainString();
+  String base=r.baseAmount()!=null&&!r.baseAmount().isBlank()?r.baseAmount().strip():((BigDecimal)c.get("baseAmount")).stripTrailingZeros().toPlainString();
   return draftContract(a,cmd,(UUID)c.get("staffId"),new ContractRequest((String)c.get("employerCode"),String.valueOf(c.get("countryCode")).strip(),String.valueOf(c.get("currency")).strip(),
    (String)c.get("payBasis"),base,(UUID)c.get("positionId"),from,r.effectiveTo()));
  }

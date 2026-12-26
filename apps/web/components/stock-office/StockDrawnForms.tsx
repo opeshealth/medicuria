@@ -157,7 +157,7 @@ const WIRE_MSG:Record<string,[string,string]>={department_not_found:["Choose the
  not_found:["Not found.","Introuvable."],stock_lot_not_found:["This batch is no longer in this bin.","Ce lot n’est plus dans ce casier."],stock_not_released:["This item is not in use for stock work.","Cet article n’est pas ouvert aux mouvements de stock."],
  stock_balance_not_found:["This batch is no longer in this bin.","Ce lot n’est plus dans ce casier."],
  insufficient_available_stock:["There is not that much of this batch in stock.","Il n’y a pas autant de ce lot en stock."],
- invalid_stock_form:["Some details are not valid. Check the quantity and the department.","Des informations ne sont pas valides. Vérifiez la quantité et le département."],
+ invalid_stock_form:["Some details are not valid. Check the quantity and the department.","Des informations ne sont pas valides. Vérifiez la quantité et le service."],
  recall_already_open:["This batch is already held.","Ce lot est déjà bloqué."],subject_required:["Pick the record from the list.","Choisissez l’élément dans la liste."],
  witness_required:["Pick the witness from the staff list.","Choisissez le témoin dans la liste du personnel."],witness_not_staff:["The witness must be staff of this facility.","Le témoin doit faire partie du personnel de cet établissement."],
  fields_required:["Fill in the required fields.","Renseignez les champs obligatoires."],select_row_first:["Select a row in the list first.","Sélectionnez d’abord une ligne de la liste."],operations_unavailable:["The service could not be reached. Nothing was saved.","Le service est injoignable. Rien n’a été enregistré."]};

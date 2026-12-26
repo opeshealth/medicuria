@@ -11,7 +11,7 @@ import {Ban,CalendarCheck,CalendarX,Check,Eye,LogIn,Pause,Play,Plus,Power,PowerO
 import {showTime} from "../../lib/facility-profile";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {call,code as CODE,type Result} from "../../lib/patient-portal/client";
-import {toCode} from "../../lib/patient-portal/words";
+import {PORTAL_RIGHTS,isPortalRight,rightWord,toCode} from "../../lib/patient-portal/words";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {api as schedulingApi} from "../../lib/scheduling/client";
 import {PatientPicker,patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
@@ -74,8 +74,9 @@ const D={
   settings:"Portal settings",settingsNote:"These lists feed the family access, booking and message forms. Turning an entry off hides it from new requests; past records keep it.",
   kinds:{RELATIONSHIP:"Relationships for family and carer access",SCOPE:"What a family member or carer may do",SERVICE:"Services patients can ask to book",TEAM:"Care teams patients can write to"} as Record<string,string>,
   settingsEmpty:"Nothing is set up in this list yet.",entry:"Entry",entryState:"In use",addEntry:"Add an entry",entryLabel:"Entry, in a few words",
-  entryHint:"For example: parent. It is saved as a short code.",add:"Add",turnOff:"Turn off",turnOn:"Turn on",inUse:"In use",off:"Off",
-  needEntry:"Give the entry in 2 to 64 letters or numbers.",list:"List",
+  entryHint:{RELATIONSHIP:"For example: parent. It is saved as a short code.",SCOPE:"An entry marked “gives no right” is not known to the portal: turn it off and add the right one.",SERVICE:"For example: general consultation. It is saved as a short code.",TEAM:"For example: maternity team. It is saved as a short code."} as Record<string,string>,add:"Add",turnOff:"Turn off",turnOn:"Turn on",inUse:"In use",off:"Off",
+  needEntry:"Give the entry in 2 to 64 letters or numbers.",rightLabel:"Right",chooseRight:"Choose a right",needRight:"Choose a right from the list.",allRights:"Every right is already in the list. Turn one on or off above.",
+list:"List",
   selected:"Selected",
  threadsCut:"This list shows 100 conversations: patients waiting for an answer come first, the newest message at the top. Older answered or closed ones may be missing here.",cut:"This list shows 100 items: those still waiting come first, the oldest at the top. Finished ones may be missing here.",
   codes:{independent_checker_required:"A different member of staff must do this step.",stale_version:"Someone changed this record a moment ago. Refresh and try again.",
@@ -124,8 +125,9 @@ const D={
   settings:"Paramètres du portail",settingsNote:"Ces listes alimentent les formulaires d’accès des proches, de rendez-vous et de messages. Désactiver une entrée la masque pour les nouvelles demandes ; les dossiers passés la conservent.",
   kinds:{RELATIONSHIP:"Liens pour l’accès des proches et aidants",SCOPE:"Ce qu’un proche ou un aidant peut faire",SERVICE:"Services que les patients peuvent réserver",TEAM:"Équipes soignantes auxquelles les patients peuvent écrire"} as Record<string,string>,
   settingsEmpty:"Rien n’est encore configuré dans cette liste.",entry:"Entrée",entryState:"Utilisée",addEntry:"Ajouter une entrée",entryLabel:"Entrée, en quelques mots",
-  entryHint:"Par exemple : parent. Elle est enregistrée sous forme de code court.",add:"Ajouter",turnOff:"Désactiver",turnOn:"Activer",inUse:"Utilisée",off:"Désactivée",
-  needEntry:"Indiquez l’entrée en 2 à 64 lettres ou chiffres.",list:"Liste",
+  entryHint:{RELATIONSHIP:"Par exemple : parent. Elle est enregistrée sous forme de code court.",SCOPE:"Une entrée marquée « ne donne aucun droit » est inconnue du portail : désactivez-la et ajoutez le bon droit.",SERVICE:"Par exemple : consultation générale. Elle est enregistrée sous forme de code court.",TEAM:"Par exemple : équipe de la maternité. Elle est enregistrée sous forme de code court."} as Record<string,string>,add:"Ajouter",turnOff:"Désactiver",turnOn:"Activer",inUse:"Utilisée",off:"Désactivée",
+  needEntry:"Indiquez l’entrée en 2 à 64 lettres ou chiffres.",rightLabel:"Droit",chooseRight:"Choisir un droit",needRight:"Choisissez un droit dans la liste.",allRights:"Tous les droits sont déjà dans la liste. Activez-les ou désactivez-les ci-dessus.",
+list:"Liste",
   selected:"Sélection",
  threadsCut:"Cette liste montre 100 conversations : d’abord les patients qui attendent une réponse, le message le plus récent en haut. Des conversations plus anciennes, déjà traitées ou fermées, peuvent manquer ici.",cut:"Cette liste montre 100 éléments : ceux qui attendent encore d’abord, le plus ancien en premier. Des éléments terminés peuvent manquer ici.",
   codes:{independent_checker_required:"Un autre membre du personnel doit faire cette étape.",stale_version:"Quelqu’un vient de modifier cet élément. Actualisez et réessayez.",
@@ -691,6 +693,9 @@ function SettingsDesk(s:Shared){
  const [entry,setEntry]=useState("");const [error,setError]=useState("");
  const addIntent=useIntentKey(),toggleIntent=useIntentKey();
  const rows=list.rows.filter(r=>r.kind===kind).sort((a,b)=>Number(b.active)-Number(a.active)||a.code.localeCompare(b.code));
+ /** Family rights are chosen, never typed: the service checks exact codes, so a typed word was saved and gave no right. */
+ const rights=kind==="SCOPE",word=(code:string)=>rights?rightWord(code,lang):stateLabel(code,lang);
+ const free=Object.keys(PORTAL_RIGHTS).filter(c=>!rows.some(r=>r.code===c));
  const save=async(code:string,active:boolean,intent:ReturnType<typeof useIntentKey>)=>{
   const body={kind,code,active};
   const ok=await command(s,"config",body,intent.key(JSON.stringify(body)));
@@ -698,15 +703,15 @@ function SettingsDesk(s:Shared){
   return ok;
  };
  const add=async()=>{
-  const code=toCode(entry);
-  if(!CODE.test(code)){setError(t.needEntry);return;}
+  const code=rights?entry:toCode(entry);
+  if(rights?!isPortalRight(code):!CODE.test(code)){setError(rights?t.needRight:t.needEntry);return;}
   setError("");
   if(await save(code,true,addIntent))setEntry("");
  };
  const columns:Column<ConfigRow>[]=[
-  {key:"entry",label:t.entry,render:r=><strong>{stateLabel(r.code,lang)}</strong>},
-  {key:"state",label:t.status,render:r=><Badge tone={r.active?"good":undefined}>{r.active?t.inUse:t.off}</Badge>},
-  {key:"open",label:t.action,render:r=><button type="button" disabled={s.busy||s.offline} aria-label={(r.active?t.turnOff:t.turnOn)+": "+stateLabel(r.code,lang)}
+  {key:"entry",label:t.entry,render:r=><strong>{word(r.code)}</strong>},
+  {key:"state",label:t.status,render:r=><Badge tone={!r.active?undefined:rights&&!isPortalRight(r.code)?"warning":"good"}>{r.active?t.inUse:t.off}</Badge>},
+  {key:"open",label:t.action,render:r=>!r.active&&rights&&!isPortalRight(r.code)?"—":<button type="button" disabled={s.busy||s.offline} aria-label={(r.active?t.turnOff:t.turnOn)+": "+word(r.code)}
    onClick={()=>void save(r.code,!r.active,toggleIntent)}>{r.active?<PowerOff aria-hidden="true"/>:<Power aria-hidden="true"/>}{r.active?t.turnOff:t.turnOn}</button>},
  ];
  return <>
@@ -720,8 +725,10 @@ function SettingsDesk(s:Shared){
      <WorklistTable caption={t.kinds[kind]} columns={columns} rows={rows} rowKey={r=>r.id} state={rows.length?undefined:{kind:"empty",message:t.settingsEmpty}}/>
      <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void add();}}>
       <FormSection legend={t.addEntry}>
-       <Field label={t.entryLabel} lang={lang} required hint={t.entryHint} error={error||undefined}><input value={entry} maxLength={64} autoComplete="off" onChange={e=>setEntry(e.target.value)}/></Field>
-       <div className="form-actions"><Button type="submit" variant="primary" icon={Plus} busy={s.busy} disabled={s.offline}>{t.add}</Button></div>
+       {rights?<Field label={t.rightLabel} lang={lang} required={free.length>0} hint={free.length?t.entryHint[kind]:t.allRights} error={error||undefined}><select value={entry} disabled={!free.length} onChange={e=>setEntry(e.target.value)}>
+        <option value="">{t.chooseRight}</option>{free.map(c=><option key={c} value={c}>{rightWord(c,lang)}</option>)}</select></Field>:
+       <Field label={t.entryLabel} lang={lang} required hint={t.entryHint[kind]} error={error||undefined}><input value={entry} maxLength={64} autoComplete="off" onChange={e=>setEntry(e.target.value)}/></Field>}
+       <div className="form-actions"><Button type="submit" variant="primary" icon={Plus} busy={s.busy} disabled={s.offline||(rights&&!free.length)}>{t.add}</Button></div>
       </FormSection>
      </form>
     </TabPanel>

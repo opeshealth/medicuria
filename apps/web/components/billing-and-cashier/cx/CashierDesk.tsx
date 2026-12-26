@@ -11,8 +11,8 @@ import {BedMark} from "../../ui/BedMark";
 import {Bell,Eye,Banknote,Clock,Coins,HeartHandshake,Lock,Percent,PiggyBank,Printer,Search,Send,ShieldCheck,Siren,Users} from "lucide-react";
 import {dischargeStatus} from "../../../lib/beds/discharge-payment.mjs";
 import {announceQueueChanged,onQueueChanged} from "../../../lib/billing-and-cashier/queue-events";
-import {call,newKey} from "../../../lib/billing-and-cashier/client";
-import {moneyIntent} from "../../../lib/billing-and-cashier/money-intent";
+import {call} from "../../../lib/billing-and-cashier/client";
+import {moneyIntent,paymentIntent,paymentUnanswered} from "../../../lib/billing-and-cashier/money-intent";
 import {itemName} from "../../../lib/billing-and-cashier/price-list";
 import type {Page as Paged,PriceItem} from "../../../lib/billing-and-cashier/price-list";
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
@@ -21,6 +21,7 @@ import {totalsOf} from "../../../lib/billing-and-cashier/totals";
 import {toMinor,decimalsFor} from "../../../lib/billing-and-cashier/amount";
 import {minorToMajorInput} from "../../../lib/billing-and-cashier/format";
 import {useBilling,useBillingFlow} from "../ui";
+import {search} from "../../../lib/billing-and-cashier/client";
 import {Actions,Amount,Badge,Btn,Card,Chart,Donut,Grid2,HBars,Head,Kpis,List,Note,Page,Who,useToast} from "./Kit";
 import type {Act,Col} from "./Kit";
 import {CAT_ICON,CATS,catOf,listOf,numv,receiptNo,shareByCategory,str,useAccountMissing,useFmt,useGet,usePaged,useTenders} from "./data";
@@ -178,7 +179,8 @@ function DeskPanel({r,others,openBill,tenders,name,shift,shiftRead,open,setOpen,
   ...listOf(refReq.data).filter(x=>str(x.invoiceId)===str(r.invoiceId)).map(x=>w("Refund of")+" "+f.money(x.amountMinor,cur)+" "+w("waiting for a supervisor."))];
  // The lines are shown before discount and tax, so that every line of the panel adds up to the balance.
  const lineSum=(key:string)=>lines.reduce((s,l)=>s+numv(l[key]),0);const discount=lineSum("discountMinor"),tax=lineSum("taxMinor");
- const bk=useRef(newKey());
+ /** What one payment is: this bill, the way or ways to pay and the amount. Its key is kept in the tab until the answer is known. */
+ const payParts=(bill:string,v:Record<string,string>,amountMinor:number)=>({bill,ways:v.how==="TWO"?[str(cashTender?.code),v.second??""]:[v.how],amountMinor});
  // One press (owner, 24 Dec 2026): the form opens ready to confirm. The way to pay is cash until the cashier chooses another one.
  const cashTender=tenders.active.find(x=>str(x.kind)==="CASH");const usual=str((cashTender??(tenders.active.length===1?tenders.active[0]:undefined))?.code);
  const [picked,setHow]=useState<string|null>(null);const how=picked??usual;
@@ -200,7 +202,9 @@ function DeskPanel({r,others,openBill,tenders,name,shift,shiftRead,open,setOpen,
    {k:"amt",label:w("Amount (part payment allowed)"),type:"money",def:dueText},
    ...(how==="TWO"?[{k:"got",label:w("Cash part"),type:"money" as const},{k:"second",label:w("Rest paid by"),type:"select" as const,options:tenders.active.filter(x=>str(x.kind)!=="CASH").map(x=>({v:str(x.code),l:tenders.name(x.code)}))},{k:"ref",label:w("Transaction number"),type:"text" as const}]
     :isCash?[{k:"got",label:w("Cash received"),type:"money" as const,def:dueText}]:how?[{k:"ref",label:w("Transaction number"),type:"text" as const,optional:!!tt?.requiresGateway}]:[])],
-  live:v=>{if(!isCash)return null;const g=minor(v.got??""),a=minor(v.amt??"");return <p className="cx-big" aria-live="polite">{g===null||a===null?w("Change to give: —"):g<a?w("Still short:")+" "+f.money(a-g,cur):w("Change to give:")+" "+f.money(g-a,cur)}</p>;},
+  live:v=>{const g=minor(v.got??""),a=minor(v.amt??"");return <>
+   {a!==null&&!!v.how&&!!r.invoiceId&&paymentUnanswered(payParts(str(r.invoiceId),v,a))&&<Note tone="warn">{w(MAY_BE_RECORDED)}</Note>}
+   {isCash&&<p className="cx-big" aria-live="polite">{g===null||a===null?w("Change to give: —"):g<a?w("Still short:")+" "+f.money(a-g,cur):w("Change to give:")+" "+f.money(g-a,cur)}</p>}</>;},
   run:async v=>{
    const x=minor(v.amt);if(x===null||x<=0||x>due)return w("The amount cannot be more than")+" "+f.money(due,cur);
    if(isCash&&!shift)return w("Open a shift first. A drawer already handed over takes no more money.");
@@ -211,24 +215,29 @@ function DeskPanel({r,others,openBill,tenders,name,shift,shiftRead,open,setOpen,
     const second=tenders.active.find(t=>str(t.code)===v.second);if(!second)return w("Fill in:")+" "+w("Rest paid by");
     if(!second.requiresGateway&&(v.ref??"").trim().length<6)return w("Enter the full transaction number");
     const bill=await billOf();if(bill.error)return bill.error;
-    const res=await call<Row>("POST","payments/batch",{body:{invoiceId:bill.id,businessKey:bk.current,legs:[
+    const once=paymentIntent(payParts(bill.id,v,x));
+    const res=await call<Row>("POST","payments/batch",{body:{invoiceId:bill.id,businessKey:once.key,legs:[
      {tenderCode:str(cashTender?.code),amountMinor:g,receivedMinor:g},
      {tenderCode:v.second,amountMinor:x-g,externalRef:(v.ref??"").trim()||undefined}]}});
-    if(!res.ok)return moneyRefusal(w,res,(v.ref??"").trim());bk.current=newKey();
+    once.answered(res);if(!res.ok)return moneyRefusal(w,res,(v.ref??"").trim());
     // Each part has its own answer. One the operator has not confirmed opens on Receipts & refunds; one that was not taken is still owed on this bill.
     const legs=listOf(res.data.legs),waiting=legs.find(l=>WAITING_FOR_OPERATOR.includes(str(l.status)));
     // "keep": the form is closed here, so that these words are not replaced by "Saved".
     if(waiting){setOpen(null);done(w("Not confirmed yet: ask the operator again."),str(waiting.paymentId)||undefined,true);return "keep";}
     if(legs.some(l=>str(l.status)!=="CONFIRMED")){setOpen(null);done(w("Only a part was taken. The rest is still owed on this bill."));return "keep";}
-    const p=(res.data.primary as Row|undefined)??{};done(w("Saved"),str(p.paymentId)||undefined);return "";
+    const p=(res.data.primary as Row|undefined)??{};
+    if(once.again){setOpen(null);done(w(PAID_ONCE),str(p.paymentId)||undefined);return "keep";}
+    done(w("Saved"),str(p.paymentId)||undefined);return "";
    }
    if(!isCash&&!tt?.requiresGateway&&(v.ref??"").trim().length<6)return w("Enter the full transaction number");
    const bill=await billOf();if(bill.error)return bill.error;
-   const res=await call<Row>("POST","payments",{body:{invoiceId:bill.id,tenderCode:v.how,amountMinor:x,businessKey:bk.current,externalRef:isCash?undefined:((v.ref??"").trim()||undefined),receivedMinor:isCash?minor(v.got):undefined}});
-   if(!res.ok)return moneyRefusal(w,res,(v.ref??"").trim());bk.current=newKey();
+   const once=paymentIntent(payParts(bill.id,v,x));
+   const res=await call<Row>("POST","payments",{body:{invoiceId:bill.id,tenderCode:v.how,amountMinor:x,businessKey:once.key,externalRef:isCash?undefined:((v.ref??"").trim()||undefined),receivedMinor:isCash?minor(v.got):undefined}});
+   once.answered(res);if(!res.ok)return moneyRefusal(w,res,(v.ref??"").trim());
    // Money is said to be received only when the payment is confirmed: the operator can refuse it, or not have answered yet.
    if(str(res.data.status)==="FAILED")return w("The operator refused this payment. Nothing was taken.");
    if(WAITING_FOR_OPERATOR.includes(str(res.data.status))){setOpen(null);done(w("Not confirmed yet: ask the operator again."),str(res.data.paymentId)||undefined,true);return "keep";}
+   if(once.again){setOpen(null);done(w(PAID_ONCE),str(res.data.paymentId)||undefined);return "keep";}
    done(w("Saved"),str(res.data.paymentId)||undefined);return "";
   }}};
  // Without the account for deposits the service refuses the entry: said here before any money is taken, and saving is off.
@@ -271,7 +280,7 @@ function DeskPanel({r,others,openBill,tenders,name,shift,shiftRead,open,setOpen,
   info:w("Looks in the receipts already recorded, so one transaction is never used twice."),fields:[{k:"ref",label:w("Transaction number"),type:"text"}],
   run:async v=>{const no=v.ref.trim(),same=(p:Row)=>str(p.externalRef).trim().toUpperCase()===no.toUpperCase();
    // Payments of every state and deposits: a number still waiting at the operator is used too. "Not used" is said only when both answered.
-   const [res,dep]=await Promise.all([call<Row[]>("GET","payments",{query:{q:no,limit:200}}),call<{items?:Row[]}>("GET","deposits",{query:{q:no,limit:200}})]);
+   const [res,dep]=await Promise.all([search<Row[]>("payments",{q:no,limit:200}),search<{items?:Row[]}>("deposits",{q:no,limit:200})]);
    if(!res.ok)return refusal(w,res.code);if(!dep.ok)return refusal(w,dep.code);
    const hit=listOf(res.data).find(same),held=listOf(dep.data).find(same);
    done(hit?w("Already used on")+" "+(receiptNo(hit.receiptNumber)||str(hit.paymentId).slice(0,8)):held?w("Already used on")+" "+receiptNo(held.receiptNumber,true):w("Not used on any receipt"));return "keep";}}};
@@ -304,6 +313,10 @@ function DeskPanel({r,others,openBill,tenders,name,shift,shiftRead,open,setOpen,
 export const readyCharge=(c:Row)=>str(c.status)==="CALCULATED"&&str(c.sourceKind)!=="TRIAGE_ARRIVAL"&&/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(str(c.sourceRef))&&str(c.discountRequestStatus)!=="PENDING";
 /** Said when the same payment had been sent before without an answer: the service gave back the one it had recorded. */
 export const COUNTED_ONCE="Recorded. It had been sent before without an answer: it is counted once.";
+/** Shown in the form before the button is pressed, when this very payment was sent before and no answer came. */
+const MAY_BE_RECORDED="This payment may already be recorded. Press the button: it is counted once, and its receipt opens.";
+/** Said when the service answered such a payment. The next one is a new payment. */
+const PAID_ONCE="Recorded, and counted once: it had been sent before without an answer. Only if the patient pays again, take a new payment.";
 /** The refusal of a step that moves money. Without an answer nobody knows whether it was recorded, so the cashier is never told that it was refused. */
 export function moneyRefusal(w:(s:string)=>string,r:{code:string;kind:string;status:number},number?:string){
  if(r.kind==="unavailable"||r.kind==="offline"&&r.code!=="offline")return w("No answer. The payment may be recorded: press the same button again, do not start again.");

@@ -14,7 +14,7 @@ import {bff} from "../../lib/clinical-bff";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useFacilityProfile,showTime} from "../../lib/facility-profile";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
-import {serverMessage} from "../../lib/clinical/server-message";
+import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {uuidV4} from "../../lib/uuid";
 import {nursingCall} from "../../lib/nursing/client";
 import {reasonLabel} from "../../lib/nursing/reason-codes";
@@ -198,7 +198,7 @@ export function TaskAssignment({initialWard="",heading=true}:{
     {policies.rows===null&&!policies.failed&&<StateMessage kind="loading" message={t.loading}/>}
     {policies.failed&&<StateMessage kind="unavailable" message={t.policyDown}/>}
     {policies.rows&&!policies.rows.length&&<StateMessage kind="empty" message={t.noPolicy}/>}
-    {policies.rows&&policies.rows.length>1&&<Field lang={lang} label={t.category} required error={err("policy")}><select id="ta-policy" value={f.policyId} required onChange={e=>set("policyId")(e.target.value)}><option value="">{t.select}</option>{policies.rows.map(p=><option key={str(p.policyId)} value={str(p.policyId)}>{str(p.categoryCode)}{str(p.sourceRef)?" · "+str(p.sourceRef):""}</option>)}</select></Field>}
+    {policies.rows&&policies.rows.length>1&&<Field lang={lang} label={t.category} required error={err("policy")}><select id="ta-policy" value={f.policyId} required onChange={e=>set("policyId")(e.target.value)}><option value="">{t.select}</option>{policies.rows.map(p=><option key={str(p.policyId)} value={str(p.policyId)}>{stateLabel(p.categoryCode,lang)}{str(p.sourceRef)?" · "+str(p.sourceRef):""}</option>)}</select></Field>}
     <Field lang={lang} label={t.categoryName} optional error={err("categoryDisplay")}><input id="ta-name" value={f.categoryDisplay} maxLength={200} onChange={e=>set("categoryDisplay")(e.target.value)}/></Field>
     <Field lang={lang} label={t.description} required error={err("description")}><textarea id="ta-desc" rows={2} maxLength={500} value={f.description} required onChange={e=>set("description")(e.target.value)}/></Field>
     <Field lang={lang} label={t.instructions} optional error={err("instructions")}><textarea id="ta-instr" rows={4} maxLength={2000} value={f.instructions} onChange={e=>set("instructions")(e.target.value)}/></Field>

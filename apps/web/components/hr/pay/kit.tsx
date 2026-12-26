@@ -14,7 +14,8 @@ import styles from "./pay.module.css";
 import {StateMessage,useConfirmDialog} from "../../dashboards/kit";
 import {OutsideShell} from "../../app-shell/ShellControls";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
-import {useFacilityProfile} from "../../../lib/facility-profile";
+import {facilityCurrencyCode,useFacilityProfile} from "../../../lib/facility-profile";
+import {AMOUNT_WORDS,typedMajor} from "../../../lib/typed-amount";
 import {notAllowedReason,useCapabilities,type Capabilities} from "../../ui/ActionButton";
 import {colleague,useStaffNames} from "../../notes/use-staff-names";
 import {usePreview} from "../../drawn-support/DualPreview";
@@ -187,6 +188,7 @@ const ERR:Record<string,[string,string]>={
  staff_record_not_linked:["This account is not linked to a staff record. Ask HR to link it.","Ce compte n’est lié à aucune fiche du personnel. Demandez aux RH de le relier."],
  setting_not_approved:["This setting is not approved yet.","Ce paramètre n’est pas encore approuvé."],
  permission_denied:["Your role does not include this action.","Votre rôle ne comprend pas cette action."],
+ amount_has_decimals:["Write the amount without decimals, for example 25000 or 25 000. A point is not used for thousands.","Écrivez le montant sans décimales, par exemple 25000 ou 25 000. Le point ne sert pas pour les milliers."],
  invalid_advance:["Check the advance amount and months.","Vérifiez le montant et la durée de l’avance."],
  invalid_repayment:["Check the repayment amount.","Vérifiez le montant du remboursement."],
  invalid_settlement:["Check the final settlement details.","Vérifiez les éléments du solde de tout compte."],
@@ -258,8 +260,10 @@ export function PayDialog({title,onClose,children}:{title:string;onClose:()=>voi
 }
 
 export type FieldSpec={name:string;label:string;type?:"text"|"number"|"date"|"time"|"datetime-local"|"select"|"area"|"check"|"file";required?:boolean;hint?:string;
- options?:{value:string;label:string;off?:string}[];value?:string;min?:number;max?:number;rows?:number;maxLength?:number};
+ options?:{value:string;label:string;off?:string}[];value?:string;min?:number;max?:number;rows?:number;maxLength?:number;/** An amount of money, read by the shared reader. */money?:boolean};
 export type Values=Record<string,string>;
+/** The names every pay form gives to an amount of money. */
+const MONEY_NAMES=new Set(["amount","monthly","base","salary","cnpsCap"]);
 
 /**
  * A drawn form. `offReason` set: the form is drawn in full and Save stays off with that reason (nothing is sent anywhere).
@@ -267,7 +271,7 @@ export type Values=Record<string,string>;
  */
 export function PayForm({title,intro,fields,submit,onClose,onSubmit,offReason,initial,extra}:{title:string;intro?:string;fields:FieldSpec[];submit:string;onClose:()=>void;
  onSubmit:(v:Values)=>Promise<string|null>;offReason?:string|null;initial?:Values;extra?:ReactNode}){
- const {t,say}=usePay();
+ const {t,say,lang}=usePay();
  const [v,setV]=useState<Values>(()=>Object.fromEntries(fields.map(f=>[f.name,initial?.[f.name]??f.value??""])));
  const [err,setErr]=useState("");const [busy,setBusy]=useState(false);
  const set=(n:string,x:string)=>{setV(s=>({...s,[n]:x}));setErr("");};
@@ -278,9 +282,16 @@ export function PayForm({title,intro,fields,submit,onClose,onSubmit,offReason,in
   if(busy||off)return;
   const miss=fields.find(f=>f.required&&f.type!=="check"&&!String(v[f.name]??"").trim());
   if(miss){setErr(t("c.fillIn",{field:miss.label}));return;}
+  // "250.000" is never paid as 250: an amount is read before anything is sent.
+  const sent={...v};
+  for(const f of fields)if((f.money||MONEY_NAMES.has(f.name))&&String(v[f.name]??"").trim()){
+   const amount=typedMajor(String(v[f.name]),facilityCurrencyCode());
+   if(amount===null){setErr(f.label+": "+AMOUNT_WORDS[lang==="fr"?"fr":"en"]);return;}
+   sent[f.name]=amount;
+  }
   const bad=fields.find(f=>f.type==="number"&&v[f.name]!==""&&!(Number.isFinite(+v[f.name])&&+v[f.name]>=(f.min??0)&&+v[f.name]<=(f.max??1e12)));
   if(bad){setErr(t("c.checkNumbers")+" "+bad.label);return;}
-  setBusy(true);const r=await onSubmit(v);setBusy(false);
+  setBusy(true);const r=await onSubmit(sent);setBusy(false);
   if(r){setErr(r);return;}
   onClose();say(t("c.saved"));
  }

@@ -52,13 +52,13 @@ for(const k of ["addEventListener","removeEventListener"])globalThis[k]??=dom.wi
 let service={};const sent=[];
 globalThis.fetch=async(url,init)=>{
  const p=String(url).replace(/^.*\/M14\//,""),reply=(v,status=200)=>({ok:status<400,status,headers:new Headers({"content-type":"application/json"}),json:async()=>v,text:async()=>JSON.stringify(v)});
- if(init?.method==="POST"&&String(url).includes("/M14/")){sent.push([p,JSON.parse(init.body)]);const no=service.refuse?.[p];return no?reply({error:no},409):reply(p==="cases"?{caseId:CASE,state:"PROPOSED",version:1}:{});}
+ if(init?.method==="POST"&&String(url).includes("/M14/")){sent.push([p,JSON.parse(init.body)]);if(service.refuseBody?.(sent.at(-1)[1]))return reply({error:"stale_version"},409);const no=service.refuse?.[p];return no?reply({error:no},409):reply(p==="cases"?{caseId:CASE,state:"PROPOSED",version:1}:{});}
  if(p==="config")return reply(CONFIG);
  if(p==="config/status")return reply(Object.fromEntries(["ROOM","PROCEDURE","CHECKLIST_SIGN_IN","CHECKLIST_TIME_OUT","CHECKLIST_SIGN_OUT","MONITORING_FIELD","COUNT_ITEM","RECOVERY_CRITERION","DESTINATION"].map(k=>[k,1])));
  if(p.startsWith("cases?"))return reply(service.detail?[service.detail.case]:[row("BOOKED")]);
  if(p==="cases/"+CASE)return reply(service.detail??detail("BOOKED"));
  if(p==="theatre-requests")return reply({items:[],truncated:false});
- if(p==="handovers/receivers")return reply([{receiverId:STAFF,shiftUntil:"2030-01-02T18:00:00Z"}]);
+ if(p==="handovers/receivers")return reply(service.receivers??[{receiverId:STAFF,shiftUntil:"2030-01-02T18:00:00Z"}]);
  if(p.startsWith("handovers/"))return reply([]);
  if(p==="facility-settings")return reply({settings:[{key:"theatre_recovery_score_to_leave",value:9},{key:"theatre_team_roles",value:[{code:"SURGEON",en:"Surgeon",fr:"Chirurgien"}]}]});
  if(p.endsWith("/sets"))return reply(service.sets??[]);
@@ -136,10 +136,33 @@ test("recovery: all criteria and the score are saved together; the receiver is c
  assert.ok(p.host.querySelector("[name=rid]"));assert.equal(p.host.querySelector("input[name=receiver]"),null,"the name comes from the staff list");await p.end();
 });
 
+test("a refusal in the middle of a round: what was saved leaves the form, and a second press sends only the rest",async()=>{
+ for(const [screen,state,role,given,key] of [["M14-S05","IN_PROCEDURE","nurse",{"b-SWAB":"10","a-SWAB":"10","b-NEEDLE":"4","a-NEEDLE":"4"},"itemCode"],
+  ["M14-S06","RECOVERY","anaes",{"m-AWAKE":"true","m-PAIN":"true",aldrete:"10"},"criterionCode"]]){
+  const seen=[];let stop=true;const p=await page(screen,{detail:detail(state),refuseBody:b=>{seen.push(b[key]);return stop&&seen.length>1;}},{viewerRole:role});
+  const first=Object.keys(given).find(n=>n.startsWith("a-")||n.startsWith("m-")),f=()=>formWith(p.host,first);
+  await act(async()=>{for(const [n,v] of Object.entries(given))setValue(f().querySelector(`[name="${n}"]`),v);});
+  await send(f());const saved=sent[0][1][key];assert.equal(sent.length,2,"it stops at the refusal");
+  assert.match(p.host.textContent,/1 of \d answers recorded/);
+  stop=false;sent.length=0;await send(f());
+  assert.ok(sent.length>0&&sent.every(([,b])=>b[key]!==saved),screen+": the saved entry is not sent again");
+  assert.ok(sent.some(([,b])=>b[key]!==saved),screen+": the refused one is");await p.end();
+ }
+});
+
 test("a job is not offered an entry the service refuses it, and a set shows words, not its code",async()=>{
  const p=await page("M14-S05",{detail:detail("IN_PROCEDURE",{may:{...ALL,intraop:false}}),sets:[{setId:STAFF,code:"SET-1",name:"Hernia set",state:"ISSUED",sterileUntil:null,cycleId:null,cycleCode:null,cycleState:null}]},{viewerRole:"surgeon"});
  assert.equal(button(p.host,"Add implant"),undefined);await press(p.host,"Summary");
  assert.match(p.host.textContent,/Issued to theatre/);assert.doesNotMatch(p.host.textContent,/ISSUED/);await p.end();
+});
+
+test("a receiver without a known name is kept by staff reference, never as \"Name not available\"",async()=>{
+ const other="74000000-0000-4000-8000-0000000000aa";
+ const p=await page("M14-S06",{detail:detail("RECOVERY"),receivers:[{receiverId:other,shiftUntil:"2030-01-02T18:00:00Z"}]});const f=formWith(p.host,"rid");
+ assert.doesNotMatch(f.querySelector("[name=rid]").textContent,/Name not available/);
+ await act(async()=>{setValue(f.querySelector("[name=rid]"),other);setValue(f.querySelector("[name=dest]"),"WARD");for(const n of ["situation","background","assessment","recommendation"])setValue(f.querySelector(`[name=${n}]`),"Invented");});
+ await send(f);const ok=[...document.querySelectorAll("dialog button")].find(b=>b.textContent.includes("Confirm"));assert.ok(ok);await act(async()=>ok.click());await settle();
+ const body=sent.find(([to])=>to.endsWith("/handover"))?.[1];assert.equal(body?.receiverId,other);assert.equal(body.receiverName,"Staff member, ref. 74000000");await p.end();
 });
 
 test("the end of the operation is one form: the record is saved, then the case moves on",async()=>{
@@ -181,6 +204,15 @@ test("a booking names the surgeon by the account that signs, never by the HR rec
  await act(async()=>{setValue(f.querySelector("input[maxlength='160']"),"OUTSIDE-2");for(const [n,v] of [["procedureCode","HERNIA"],["laterality","LEFT"],["priority","ELECTIVE"]])setValue(f.querySelector(`[name=${n}]`),v);});
  await act(async()=>f.dispatchEvent(new dom.window.Event("submit",{bubbles:true,cancelable:true})));await settle();
  assert.equal(sent.find(x=>x[0]==="cases")?.[1].surgeonId,ACCOUNT);await p.end();
+});
+test("the surgeon list says when no surgeon has an account, in both languages of a job title, and still lets a colleague be chosen",async()=>{
+ const hint=/No surgeon has an account yet: ask human resources/,nurse={id:"84000000-0000-4000-8000-0000000000ab",userRef:"94000000-0000-4000-8000-0000000000ac",displayName:"Ada Autre",role:"Midwife",department:"Maternity"};
+ const show=async directory=>{const p=await page("M14-S02",{directory},{viewerRole:"nurse"});await press(p.host,"Fill in the booking");await settle();return {p,field:p.host.querySelector("#m14-surgeon").closest(".field")};};
+ const none=await show([PEOPLE[1],nurse]);assert.match(none.field.textContent,hint);
+ const box=none.field.querySelector("input");await act(async()=>setValue(box,"Ada Autre (Midwife)"));assert.equal(box.value,"Ada Autre (Midwife)","nobody is stopped");
+ assert.doesNotMatch(none.field.textContent,hint);await none.p.end();
+ for(const role of ["Surgeon","Chirurgien"]){const one=await show([PEOPLE[1],{...PEOPLE[0],role}]);assert.doesNotMatch(one.field.textContent,hint,role);
+  assert.deepEqual([...one.field.querySelectorAll("option")].map(o=>o.value),[`Paul Chirurgien (${role})`],"only who can be chosen");await one.p.end();}
 });
 test("every person whose account the service checks is chosen by account",()=>{
  for(const [f,ids] of [["surgery-and-theatre/M14Workbench.tsx",["m14-surgeon","m14-pre-team-staff","m14-team-staff"]],["triage/TriageCommandPanel.tsx",["s05-cl"]],["beds/WardAdminPanel.tsx",["wa-staff"]],["specialty/SpecialtyWorkbench.tsx",["m17-clinician"]]]){

@@ -33,6 +33,8 @@ import {B,Check,Field,Note,Ok,Packs,PaymentTag,Tag,css,isId,s,monthYear,qty as n
 import {boxesToGive,receiverOf} from "./next-step";
 import {DocPreview} from "./prints";
 import {priorityOf,stageOf,statusOf,usePatientName,word,type MedicineNames} from "./data";
+import {tooLong} from "../../../lib/clinical/kept-text.mjs";
+import {askClearNumber} from "../../../lib/clear-number";
 import {ageWords,doseLine,doseParts,pregnancyWords,splitOverBatches,stillToGive} from "../../../lib/pharmacy/dose-line.mjs";
 
 type Config=Row[];
@@ -278,13 +280,16 @@ export function DispenseDrawer({row,med,onDone,onLabel,onCare}:{row:Row;med:Medi
     :left==="pharmacist"?refusalWords("pharmacist_required",lang):left==="reason"?say("Choose the reason to give the new medicine.","Choisissez le motif pour remettre le nouveau médicament."):say("Read the check of the new medicine, then tick it.","Lisez le contrôle du nouveau médicament, puis cochez-le."));
   }
   // The quantity and its reason were settled when the stock was reserved: a prescription taken up again only goes on.
+  const unclear=reserved?null:askClearNumber(qty,lang==="fr");if(unclear)return setErr(unclear);
   if(!reserved&&(!QTY.test(qty)||Number(qty)<=0||(inStock!==null&&Number(qty)>inStock)||Number(qty)>Number(owed||qty)))return setErr(say("Quantities must be whole numbers, not above what was asked or what is in stock.","Les quantités ne doivent dépasser ni la demande ni le stock."));
   if(allergic&&!allergyOpen)return setErr(say("Held: allergy. Write why it can be given, or ask the doctor.","Retenu : allergie. Écrivez pourquoi il peut être remis, ou demandez au médecin."));
   if(!reserved&&Number(qty)<Number(owed||qty)&&!shortReason&&ruleOf(rules,"PARTIAL_REASON_REQUIRED",true))return setErr(say("Choose the reason if you give less.","Choisissez le motif si vous donnez moins."));
    if(prep&&prep.some(c=>!picked.includes(c)))return setErr(say("Tick the preparation check.","Cochez le contrôle de préparation."));
   // The reason for giving it despite the allergy is written first, once, as an audited note of the prescription; without it nothing is reserved.
   if(allergyHeld&&allergyNoted.current!==allergyWhy.trim()){
-   const n=await post("orders/"+orderRef+"/notes",{note:(ALLERGY_NOTE+" ("+allergyText+"): "+med(product)+". "+allergyWhy.trim()).slice(0,1000)});
+   // The note keeps 1000 characters and the reason stands last: too long is refused here, before the note, so the reason is never the part that is lost.
+   const note=ALLERGY_NOTE+" ("+allergyText+"): "+med(product)+". "+allergyWhy.trim(),over=say(tooLong("en","Reason",note,1000),tooLong("fr","Motif",note,1000));if(over)return setErr(over);
+   const n=await post("orders/"+orderRef+"/notes",{note});
    if(!n.ok)return refused(n.error);allergyNoted.current=allergyWhy.trim();
   }
   if(stage==="To verify"){

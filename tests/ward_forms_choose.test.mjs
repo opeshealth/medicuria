@@ -67,7 +67,7 @@ test("a ward form shows its fields when its lists are read, so nothing typed is 
 test("staff on the ward pages have a name or words, and an empty register does not stop an admission",()=>{
  for(const f of ["InpatientRecord","WardScreens","WardsHome"])assert.match(read("apps/web/components/wards-maternity/"+f+".tsx"),/staff=useWardNames\(\)/);
  assert.match(read("apps/web/components/wards-maternity/use-ward-names.ts"),/"Nom non connu":"Name not known"/);
- assert.match(dialogs,/staff-directory/);assert.match(dialogs,/responsibleDoctorId:v\.doctor\|\|null/);
+ assert.match(dialogs,/staff-directory/);assert.match(dialogs,/responsibleDoctorId:v\.doctor\|\|d\?\.responsibleDoctorId\|\|null/);
 });
 
 test("a stock request is made for a department of the stock office, not for a ward it does not know",()=>{

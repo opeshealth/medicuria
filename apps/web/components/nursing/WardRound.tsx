@@ -81,12 +81,12 @@ const BEDSIDE_TEXT={
  en:{score:"Warning score {n} ({t})",tellNow:" · tell the doctor now",noVitals:"No vital signs yet",incomplete:"No complete set of vital signs yet",scoreUnread:"The warning score could not be read",
   fluids:"Fluids in 24 h: in {i} mL · out {o} mL · balance {b} mL",fluidsUnread:"Fluids in 24 h could not be read",
   transfer:"Transfer",discharge:"Discharge",blood:"Blood transfusion",loading:"Loading…",partial:"Part of the chart could not be read. This does not mean nothing was recorded.",
-  task:"Give a task",saveNext:"Save and next patient",saveEnd:"Save and end the round",saveNote:"The round note is not saved yet. Save it or clear it first.",onOxygen:"on oxygen",
+  task:"Give a task",saveNext:"Save and next patient",saveEnd:"Save and end the round",saveNote:"The round note is not saved yet. Save it or clear it first.",saveBlood:"What you typed about the transfusion is not sent yet. Send it or clear it first.",onOxygen:"on oxygen",
   weight:"Weight",out:"Out",in:"In",notInBed:"This patient is not in a bed. Choose a patient from the list.",leftBed:"This patient has left this bed. What you typed is still here."},
  fr:{score:"Score d’alerte {n} ({t})",tellNow:" · prévenir le médecin",noVitals:"Pas encore de signes vitaux",incomplete:"Pas encore de série complète de signes vitaux",scoreUnread:"Le score d’alerte n’a pas pu être lu",
   fluids:"Liquides 24 h : entrées {i} mL · sorties {o} mL · bilan {b} mL",fluidsUnread:"Les liquides des 24 h n’ont pas pu être lus",
   transfer:"Transfert",discharge:"Sortie",blood:"Transfusion",loading:"Chargement…",partial:"Une partie du dossier n’a pas pu être lue. Cela ne veut pas dire que rien n’a été enregistré.",
-  task:"Confier une tâche",saveNext:"Enregistrer et patient suivant",saveEnd:"Enregistrer et finir la tournée",saveNote:"La note de visite n’est pas encore enregistrée. Enregistrez-la ou effacez-la d’abord.",onOxygen:"sous oxygène",
+  task:"Confier une tâche",saveNext:"Enregistrer et patient suivant",saveEnd:"Enregistrer et finir la tournée",saveNote:"La note de visite n’est pas encore enregistrée. Enregistrez-la ou effacez-la d’abord.",saveBlood:"Votre saisie sur la transfusion n’est pas encore envoyée. Envoyez-la ou effacez-la d’abord.",onOxygen:"sous oxygène",
   weight:"Poids",out:"Sorties",in:"Entrées",notInBed:"Ce patient n’est pas dans un lit. Choisissez un patient dans la liste.",leftBed:"Ce patient a quitté ce lit. Votre saisie est conservée."},
 } as const;
 
@@ -386,11 +386,12 @@ function Bedside({lang,role,t,bed,left:leftBed,wardId,where,nameOf,heading,plan,
  const name=nameOf(pid);
 
  /** "Save and next patient": set by the button that was pressed, read once the entry is saved. */
- const thenNext=useRef(false),noteTyped=useRef(false),begunRound=useRef(false),formRef=useRef<HTMLFormElement|null>(null);
+ const thenNext=useRef(false),noteTyped=useRef(false),/** The field of the blood panel that holds text not sent, or "". */bloodTyped=useRef(""),begunRound=useRef(false),formRef=useRef<HTMLFormElement|null>(null);
  const [noteFirst,setNoteFirst]=useState(false),[taskOpen,setTaskOpen]=useState(false);
  const leave=(go:()=>void)=>()=>{
   // Text that is not saved is never lost by going on: the person saves it or clears it first.
   if(noteTyped.current){setStatus(b.saveNote);document.getElementById("w_note")?.focus();return;}
+  if(bloodTyped.current){setStatus(b.saveBlood);document.getElementById(bloodTyped.current)?.focus();return;}
   go();};
  const onward=()=>{if(next)onNext(next.patientId);else onBack();};
  /** The checks a nurse still has to make on this patient, the earliest first; one without a time comes last. */
@@ -633,11 +634,11 @@ function Bedside({lang,role,t,bed,left:leftBed,wardId,where,nameOf,heading,plan,
     <button type="submit" className={cx(styles.sm,styles.p)} disabled={addBusy} aria-busy={addBusy||undefined}><Check aria-hidden="true"/>{t.addSave}</button>
     {(addMsg||addError)&&<small id="w_why_msg" className={cx(styles.small,styles.msg)} role="alert">{addMsg??t[addError!]}</small>}
    </form>}
-   <span className={status&&(status===b.saveNote||status===toSee)?cx(styles.small,styles.msg):styles.sr} role="status">{status}</span>
+   <span className={status&&(status===b.saveNote||status===b.saveBlood||status===toSee)?cx(styles.small,styles.msg):styles.sr} role="status">{status}</span>
   </div>
 
   {taskOpen&&<NurseNewTask initialWard={wardId} initialEncounter={enc} onClose={()=>setTaskOpen(false)} onSaved={m=>{setTaskOpen(false);setStatus(m);}}/>}
-  {role==="nurse"&&showTx&&<NurseTransfusion patientId={pid} encounterId={enc}/>}
+  {role==="nurse"&&showTx&&<NurseTransfusion patientId={pid} encounterId={enc} typed={bloodTyped}/>}
 
   {check&&kind&&check.record!=="notes"&&<form ref={formRef} className={styles.card} aria-labelledby="ward-round-form" aria-describedby="ward-round-patient" noValidate onSubmit={e=>{e.preventDefault();thenNext.current=false;void save();}} data-check={kind}>
    <b id="ward-round-form" className={styles.cardTitle}>{label("check_"+kind)}</b>
@@ -662,7 +663,7 @@ function Bedside({lang,role,t,bed,left:leftBed,wardId,where,nameOf,heading,plan,
   </form>}
 
   {/* The round itself in writing: always there for the doctor; for the nurse when no check form is open. A text begun is kept on the page. */}
-  {wardId&&<div hidden={!!check&&role==="nurse"}><WardRoundNote lang={lang} role={role} wardId={wardId} bedId={bed.bedId} patientId={pid} encounterId={enc} vitals={lastVitals} hasNext={!!next} ready={noteFirst} typed={noteTyped} onNext={onward} onSaved={onRecorded}/></div>}
+  {wardId&&<div hidden={!!check&&role==="nurse"}><WardRoundNote lang={lang} role={role} wardId={wardId} bedId={bed.bedId} patientId={pid} encounterId={enc} vitals={lastVitals} hasNext={!!next} ready={noteFirst} typed={noteTyped} onNext={leave(onward)} onSaved={onRecorded}/></div>}
 
   <div className={styles.card}>
    <b className={styles.cardTitle} id="ward-round-chart">{t.chart}</b>

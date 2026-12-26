@@ -32,6 +32,8 @@ import {colleague,useStaffNames} from "../notes/use-staff-names";
 import {useCurrentStaff} from "../app-shell/CurrentStaff";
 import {facilityDayOf,facilityToday,useFacilityProfile} from "../../lib/facility-profile";
 import {useCurrencyCode} from "../../lib/facility-currency";
+import {useCapabilities} from "../ui/ActionButton";
+import {AMOUNT_WORDS,typedMinor} from "../../lib/typed-amount";
 import {getUnitDirectory} from "../../lib/stock-requests/api";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import {OFFICE_STATUS,officeRefusal} from "../../lib/stock-requests/labels";
@@ -138,7 +140,7 @@ const CFG: Partial<Record<StockSpecPage, Cfg>> = {
   cells: (r, w, lang) => [<span key="t"><b>{str(r.title) || "—"}</b><small className={css.sub}>{str(r.sku)}{str(r.venClass) ? " · VEN " + str(r.venClass) : ""}{str(r.abcClass) ? " · " + str(r.abcClass) : ""}</small></span>,
    // S318: category name in the chosen language, never the raw class code.
    (lang === "fr" ? str(r.categoryNameFr) : str(r.categoryNameEn)) || str(r.categoryName) || "—",
-   <span key="u">{str(r.unit) || "—"}{str(r.packFactor) && str(r.purchaseUnit) ? <small className={css.sub}>1 {str(r.purchaseUnit)} = {str(r.packFactor)} {str(r.issueUnit) || str(r.unit)}</small> : null}</span>,
+   <span key="u">{str(r.unit) || "—"}{str(r.packFactor) && str(r.purchaseUnit) ? <small className={css.sub}>1 {str(r.purchaseUnit)} = {num(r.packFactor)} {str(r.issueUnit) || str(r.unit)}</small> : null}</span>,
    num(r.available) ?? "—", stockWord(r, lang)],
   detailHref: r => "/workforce/stores/items/" + str(r.itemId)},
  "stores-and-bins": {path: OFFICE + "stores-bins?limit=100",
@@ -491,18 +493,14 @@ const FORMS: Partial<Record<StockSpecPage, {fields: FormField[]; submit: (v: Rec
    freezeSensitive: v.freezeSensitive === "true", commandId: uuidV4()}} : null},
 };
 
-/** S301: decimal places of a currency (FCFA has none), so an amount typed in the hospital currency can be sent in minor units. */
-function currencyDigits(code: string): number {
- try { return new Intl.NumberFormat("en", {style: "currency", currency: code}).resolvedOptions().maximumFractionDigits ?? 2; } catch { return 2; }
-}
-/** S301: turn every "...Minor" amount typed in whole currency (for example 12 500 FCFA) into minor units before sending. */
-function toMinorUnits(vals: Record<string, string>): Record<string, string> {
+/** S301: turn every "...Minor" amount typed in whole currency (for example 12 500 FCFA) into minor units before sending; null when one is refused. */
+function toMinorUnits(vals: Record<string, string>): Record<string, string> | null {
  const out = {...vals}; const cur = (vals.currency ?? "").trim().toUpperCase();
- const digits = /^[A-Z]{3}$/.test(cur) ? currencyDigits(cur) : 0;
  for (const k of Object.keys(out)) {
   if (!k.endsWith("Minor") || !out[k]?.trim()) continue;
-  const typed = Number(out[k].replace(/\s/g, "").replace(",", "."));
-  if (Number.isFinite(typed) && typed >= 0) out[k] = String(Math.round(typed * 10 ** digits));
+  const typed = typedMinor(out[k], cur);
+  if (!typed.ok) return null;
+  out[k] = String(typed.minor);
  }
  return out;
 }
@@ -532,7 +530,9 @@ function RegisterForm({page, lang, w, onDone, onClose, start}: {page: StockSpecP
  if (!form) return null;
  const set = (k: string) => (e: {target: {value: string; checked?: boolean; type?: string}}) => setVals(o => ({...o, [k]: e.target.type === "checkbox" ? String(e.target.checked) : e.target.value}));
  async function submit() {
-  const callBody = form!.submit(toMinorUnits({unitCode: "", itemId: "", lot: "", bin: "", ...filled}));
+  const amounts = toMinorUnits({unitCode: "", itemId: "", lot: "", bin: "", ...filled});
+  if (!amounts) { setProblem(AMOUNT_WORDS[lang === "fr" ? "fr" : "en"]); return; }
+  const callBody = form!.submit(amounts);
   if (!callBody) { setProblem(lang === "fr" ? "Complétez les champs requis." : "Fill in the required fields."); return; }
   setBusy(true); setProblem(null);
   try { const saved = await post(callBody.path, callBody.body) as Row;
@@ -1251,7 +1251,7 @@ function ReceivingForm({lang, onDone, order = "", onClose}: {lang: Lang; onDone:
    : officeRefusal(lang,problem)}</p>}
   {allIn && !done && <p className={css.line} role="status">{fr ? "Toutes les lignes de cette commande sont déjà arrivées." : "All lines of this order have already arrived."}</p>}
   {line && <p className={css.line} role="status"><b>{line.description}</b>{fr ? ` : commandé ${line.ordered}${unit}, reçu ${line.received}, encore attendu ${line.left}${unit}.` : `: ordered ${line.ordered}${unit}, received ${line.received}, still to come ${line.left}${unit}.`}</p>}
-  {!allIn && pieces !== null && <p className={css.line} role="status">{`${vals.accepted} ${counted} × ${str(stocked?.packFactor)} = `}<b>{pieces} {str(stocked?.issueUnit) || str(stocked?.unit)}</b>{fr ? " en stock." : " into the stock."}</p>}
+  {!allIn && pieces !== null && <p className={css.line} role="status">{`${vals.accepted} ${counted} × ${num(stocked?.packFactor)} = `}<b>{pieces} {str(stocked?.issueUnit) || str(stocked?.unit)}</b>{fr ? " en stock." : " into the stock."}</p>}
   {!allIn && <><div className={css.fields}>
    {!order && <label>{L.order}<select className={css.select} value={orderId} onChange={e => start({order: e.target.value})}>
     <option value="">{fr ? "Choisir" : "Choose"}</option>{orders.map(o => <option key={str(o.itemId)} value={str(o.itemId)}>{str(o.purchaseRef)} · {str(o.supplierTitle) || str(o.supplierRef)}</option>)}</select></label>}
@@ -1300,6 +1300,9 @@ function IntakePanel({lang, onDone}: {lang: Lang; onDone: () => void}) {
  const me = useCurrentStaff(), directory = useStaffDirectory();
  const [rows, setRows] = useState<Row[] | null>(null); const [note, setNote] = useState(""); const [problem, setProblem] = useState<string | null>(null); const [stays, setStays] = useState<string | null>(null);
  const mine = (r: Row) => !!me && str(r.confirmBy).toLowerCase() === me.toLowerCase();
+ // Release and Reject belong to a person who may correct the stock and did not receive these goods; the service checks both again.
+ const rights = useCapabilities("operations", ["m22:adjust"]);
+ const mayDecide = (r: Row) => rights.phase !== "loading" && rights.can("m22:adjust") !== false && (!me || str(r.receivedBy).toLowerCase() !== me.toLowerCase());
  const load = useCallback(async () => { const r = await readRows(OFFICE + "intake-holds?limit=100"); setRows(r.state === "ok" ? r.rows : []); }, []);
  useEffect(() => { void load(); }, [load]);
  const decide = async (holdId: string, release: boolean) => {
@@ -1324,7 +1327,7 @@ function IntakePanel({lang, onDone}: {lang: Lang; onDone: () => void}) {
       {/* Goods that expire soon wait for the person named on the receipt: only that person can release them. */}
       {str(r.confirmBy) && str(r.state) === "HELD" && <small className={css.sub}>{(fr ? "Périme bientôt. À confirmer par " : "Expires soon. To be confirmed by ") + (mine(r) ? (fr ? "vous" : "you") : directory.find(str(r.confirmBy))?.displayName || (fr ? "la personne nommée" : "the person named")) + (str(r.shortDatedReason) ? " (" + str(r.shortDatedReason) + ")" : "")}</small>}</span>, str(r.lot), num(r.quantity) ?? "—",
      pill(codeWord(r.state, lang), str(r.state) === "RELEASED" ? "ok" : str(r.state) === "REJECTED" ? "urg" : "warn"),
-     str(r.state) === "HELD" ? <span key="a" className={css.actions}>
+     str(r.state) === "HELD" && mayDecide(r) ? <span key="a" className={css.actions}>
       {(!str(r.confirmBy) || mine(r)) && <button type="button" className={cx("button-primary", css.rowBtn)} onClick={() => void decide(str(r.holdId), true)}>{str(r.confirmBy) ? (fr ? "Confirmer et libérer" : "Confirm and release") : L.release}</button>}
       <button type="button" className={cx("button-secondary", css.rowBtn)} onClick={() => void decide(str(r.holdId), false)}>{L.reject}</button></span> : "—"]}))}/>}
  </section>;

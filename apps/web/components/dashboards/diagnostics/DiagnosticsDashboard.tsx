@@ -462,11 +462,11 @@ function PharmacyHome({reads,t,lang,now,who,readAt,round,refresh}:{reads:Reads;t
  };
  const dShort=(phase:string)=>phase==="denied"?w("No access to this list","Pas d’accès à cette liste"):phase==="loading"?t.loading:phase==="login"?w("Sign in again","Reconnectez-vous"):w("Could not be read","Lecture impossible");
  // Stock alerts: one line per medicine, the most pressing first; each line opens the list where it is handled.
- const alerts:{key:string;name:string;units:string;word:string;cls:string;to:string;href?:string}[]=[...v.expired.map(r=>({key:"x"+show(r.batchId),name:medicine(r.productCode),units:show(r.onHand),word:w("Expired","Périmé"),cls:"Urgent",to:g.stock,href:batchHref(r.batchId)??medicineHref(r.productCode)})),
+ const alerts:{key:string;name:string;units:string;word:string;cls:string;to:string;href?:string}[]=[...v.expired.map(r=>({key:"x"+show(r.batchId),name:medicine(r.productCode),units:quantityWords(r.onHand,"",lang)||"—",word:w("Expired","Périmé"),cls:"Urgent",to:g.stock,href:batchHref(r.batchId)??medicineHref(r.productCode)})),
   ...v.outOfStock.map(r=>({key:"o"+show(r.batchId),name:medicine(r.productCode),units:"0",word:w("Out","Rupture"),cls:"Urgent",to:g.stock,href:stockViewHref("out")})),
-  ...v.lowStock.map(r=>({key:"l"+show(r.itemId),name:show(r.title??r.sku),units:show(r.usableAvailable),word:w("Low","Bas"),cls:"Urgent",to:g.stores})),
+  ...v.lowStock.map(r=>({key:"l"+show(r.itemId),name:show(r.title??r.sku),units:quantityWords(r.usableAvailable,"",lang)||"—",word:w("Low","Bas"),cls:"Urgent",to:g.stores})),
   ...v.nearExpiry.map(r=>({key:"n"+[r.itemId,r.lot,r.bin].map(show).join("|"),name:show(r.title??r.sku),units:show(r.daysToExpiry)+w(" d"," j"),word:w("Expiring","Expire bientôt"),cls:"Pending",to:g.stores})),
-  ...v.blocked.map(r=>({key:"b"+show(r.batchId),name:medicine(r.productCode),units:show(r.onHand),word:w("Held","Bloqué"),cls:"Pending",to:g.stock,href:medicineHref(r.productCode)}))];
+  ...v.blocked.map(r=>({key:"b"+show(r.batchId),name:medicine(r.productCode),units:quantityWords(r.onHand,"",lang)||"—",word:w("Held","Bloqué"),cls:"Pending",to:g.stock,href:medicineHref(r.productCode)}))];
  // Quick actions as drawn, with their keys (F2 to F5). Scan opens the drawn typed code lookup (camera scanning is not drawn).
  const canDispense=!!chosen&&UUID_RE.test(String(chosen.orderRef??""));
  const quick:[Icon,string,string|null,string,(()=>void)|undefined][]=[[ScanBarcode,w("Scan Prescription","Scanner l’ordonnance"),null,"F2",()=>openDrawer("scan")],[User,w("Find Patient","Trouver un patient"),null,"F3",focusTopSearch],

@@ -41,7 +41,8 @@ import {ConsultationsPage} from "./ConsultationsPage";
 import workspace from "./encounter-workspace.module.css";
 import {Acts,Btn,Drawer,Field,Page as DrawnPage2} from "../dashboards/doctor/drawn/Kit";
 import {nextToAttend} from "../../lib/dashboards/doctor.mjs";
-import {parseWaitingQueue,pauseReason,setPause,startConsultation,type OwnTicket} from "./consultation-pause";
+import {confirmStart,startWords,type StartProblem} from "../../lib/consultation/start-lookup.mjs";
+import {parseWaitingQueue,pauseReason,readOwnTickets,setPause,startConsultation,type OwnTicket} from "./consultation-pause";
 
 /**
  * The consultation workspace (sidebar "Consultations"). A patient opened from the queue or from a worklist row arrives
@@ -126,8 +127,9 @@ export function EncounterOverview({screen="M04-S02"}:{screen?:"M04-S02"|"M05-S01
  const [unlinkedTicket,setUnlinkedTicket]=useState(""),[triage,setTriage]=useState<{patient:string;entry:string}|null>(null);
  // The queue ticket of the consultation in progress: handed over by the queue, or found again on the server (see below).
  const [ticket,setTicket]=useState<{patient:string;entry:string}|null>(null);
- /** "Consult" was pressed on a row: `busy` while the patient's place in the queue is taken; `fresh` when no queue holds them, so a missing visit is opened at once. */
- const [consult,setConsult]=useState<{patient:string;busy:boolean;fresh:boolean}|null>(null),plannedTried=useRef("");
+ /** "Consult" was pressed on a row: `busy` while the patient's place in the queue is taken; `fresh` when no queue holds them, so a missing visit is opened at once;
+  *  `problem` when the start was not confirmed: the chart then says so and is not a started consultation. */
+ const [consult,setConsult]=useState<{patient:string;busy:boolean;fresh:boolean;problem?:StartProblem}|null>(null),startKept=useRef<QueueCommand|null>(null),plannedTried=useRef("");
  // The hand-over from the queue lives in memory for the next screen only. After a reload, or when the screen is opened from the menu,
  // the consultation workspace asks the server for the clinician's own consultations in progress and restores itself from the answer.
  const own=useOwnConsultations(screen==="M05-S01");
@@ -145,27 +147,40 @@ export function EncounterOverview({screen="M04-S02"}:{screen?:"M04-S02"|"M05-S01
   setSeeded(true);
   if(!chosen||!pressed||screen!=="M05-S01"||entry)return;
   // One press on "Consult": a patient waiting in the queue is started there, exactly as "Consult next patient" does, so that finishing is offered too.
-  // When the queue could not be read, or refused, the patient still opens; nothing is then created without the doctor's own press.
-  void (async()=>{
-   let fresh=false,started:OwnConsultation|null=null;
+  // When the queue could not be read, or refused, the patient still opens and the page says that nothing was started; nothing is then created without the doctor's own press.
+  void pressConsult(chosen.patient).then(done=>{if(!done&&live.current)setVisit({patient:chosen.patient,encounter:chosen.encounter});});
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[]);
+ /** Takes the patient's place in the queue and opens the consultation. False: nothing was confirmed as started, and `consult.problem` says why when it should have been. */
+ async function pressConsult(patient:string):Promise<boolean>{
+   setConsult({patient,busy:true,fresh:false});
+   let fresh=false,started:OwnConsultation|null=null,problem:StartProblem|undefined;
    try{
     const r=await fetch(QUEUE_API,{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"},signal:AbortSignal.timeout(READ_TIMEOUT_MS)});
     const body:unknown=r.status===200?await r.json():null,rows=body?parseWaitingQueue(body):null;
+    // A person who may not read the queue simply has none; every other failure is said.
+    if(!rows&&![401,403,404].includes(r.status))problem="unread";
     if(rows){
-     const mine=rows.filter(e=>e.patientId.toLowerCase()===chosen.patient.toLowerCase()),next=nextToAttend(mine) as typeof mine[number]|null;
+     const mine=rows.filter(e=>e.patientId.toLowerCase()===patient.toLowerCase()),next=nextToAttend(mine) as typeof mine[number]|null;
      fresh=mine.length===0&&(body as {truncated?:unknown}).truncated!==true;
      if(next){
-      const {outcome}=await startConsultation(next,null);
+      const {outcome,command}=await startConsultation(next,startKept.current);
+      startKept.current=command;
       if(outcome.kind==="done")started={entryId:next.entryId.toLowerCase(),patientId:next.patientId,encounterId:outcome.receipt.encounterId??next.encounterId??"",hasTriage:next.triageCaseId!==null,startedAt:null,pointNameEn:"",pointNameFr:""};
-     }
+      else{
+       // Refused, or the answer was lost: the doctor's own list says whether it started all the same.
+       const found=await confirmStart(next.entryId,outcome,readOwnTickets,{live:()=>live.current});
+       if(found.kind==="started"){started=found.ticket;startKept.current=null;}else problem=found.kind;
+      }
+     // Already in consultation: with this doctor (an earlier press that was recorded late) it opens as theirs; with a colleague it is not theirs.
+     }else if(mine.length)started=(await readOwnTickets())?.find(e=>e.patientId.toLowerCase()===patient.toLowerCase())??null;
     }
-   }catch{/* not read in time: the patient opens without the queue */}
-   if(!live.current)return;
-   setConsult({patient:chosen.patient,busy:false,fresh});
-   if(started)openOwn(started);else setVisit({patient:chosen.patient,encounter:chosen.encounter});
-  })();
- // eslint-disable-next-line react-hooks/exhaustive-deps
- },[]);
+   }catch{problem="unread";}
+   if(!live.current)return started!==null;
+   setConsult({patient,busy:false,fresh,problem});
+   if(started)openOwn(started);
+   return started!==null;
+ }
  const live=useRef(true);
  useEffect(()=>{live.current=true;return()=>{live.current=false;};},[]);
  const openOwn=useCallback((e:OwnConsultation)=>{
@@ -413,6 +428,8 @@ export function EncounterOverview({screen="M04-S02"}:{screen?:"M04-S02"|"M05-S01
    {screen==="M05-S01"&&!chartReady&&<div className={workspace.context}>{backToQueue}</div>}</>}
    {/* Each message announces itself (status, or alert for a failure); none is removed by a timer. */}
    <div data-finish-status={finish}>
+    {consult?.problem&&consult.patient===visit.patient&&!ticket&&!own.own?.some(e=>e.patientId.toLowerCase()===visit.patient.toLowerCase())&&<div data-consult-problem={consult.problem}>
+     <StateMessage kind="error" message={startWords(consult.problem,lang)} onRetry={()=>void pressConsult(consult.patient)} lang={lang}/></div>}
     {noteStop&&<StateMessage kind="error" message={noteStop==="kept"?f.noteNotKept:f.noteNotSigned}/>}
     {gateOpen&&quick&&<StateMessage kind="loading" message={g.readingGate}/>}
     {finish==="busy"&&<StateMessage kind="loading" message={f.finishing}/>}

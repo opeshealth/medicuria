@@ -21,6 +21,7 @@ import {ArrowLeft,CalendarDays,Check,CircleCheck,Eye,FileText,Inbox,MessageCircl
 import {nursingCall} from "../../../../lib/nursing/client";
 import {refusal} from "../../../../lib/nursing/task-direction";
 import {serverMessage} from "../../../../lib/clinical/server-message";
+import {linesTooLong} from "../../../../lib/clinical/kept-text.mjs";
 import {uuidV4} from "../../../../lib/uuid";
 import {bff} from "../../../../lib/clinical-bff";
 import {postQueueAction} from "../../../../lib/consultation/queue-client";
@@ -539,6 +540,8 @@ function WriteHandover({lang,onBack,onSent}:{lang:Lang;onBack:()=>void;onSent:(m
   if(!chosen.length){setError(t.includeOne);return;}
   const bad=chosen.find(v=>!d[v.encounterId].s.trim()||!d[v.encounterId].r.trim());
   if(bad){setError(fill(t.fillSit,{n:patientLabel(who[bad.patientId]?{...who[bad.patientId],age:null}:undefined,lang)}));return;}
+  // The service keeps 20 things to do of 500 characters each: more is said before anything is sent, and the patient is named.
+  for(const v of chosen){const long=linesTooLong(lang,t.todoLines+" · "+patientLabel(who[v.patientId]?{...who[v.patientId],age:null}:undefined,lang),d[v.encounterId].todo,20,500);if(long){setError(long);return;}}
   setBusy(true);setError("");
   // One id for the whole sending, so that its patients share one number, shift and message. A changed receiver, shift, ward or message is another sending.
   const head={...(shift?{shiftLabel:shift}:{}),...(general.trim()?{generalMessage:general.trim()}:{}),...(ward?{wardId:ward}:{})};
@@ -553,7 +556,7 @@ function WriteHandover({lang,onBack,onSent}:{lang:Lang;onBack:()=>void;onSent:(m
    if(UUID.test(hid)){
     const extra:[string,Record<string,unknown>][]=[];
     if(x.st)extra.push(["handovers/"+hid+"/stability",{stability:x.st}]);
-    for(const line of x.todo.split("\n").map(l=>l.trim()).filter(Boolean).slice(0,20))extra.push(["handovers/"+hid+"/todos",{text:line.slice(0,500)}]);
+    for(const line of x.todo.split("\n").map(l=>l.trim()).filter(Boolean))extra.push(["handovers/"+hid+"/todos",{text:line}]);
     for(const [route,b] of extra){
      const k=route+JSON.stringify(b);if(!cmds.has(k))cmds.set(k,uuidV4());
      const e=await nursingCall("POST",route,{commandId:cmds.get(k),...b});

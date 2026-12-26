@@ -110,8 +110,9 @@ public class PayrollService {
   return db.command(a,cmd,"ADJ",r,()->{
    if(r==null||r.periodId()==null||r.staffId()==null||!List.of("ARREARS","BONUS","CORRECTION","ALLOWANCE","BENEFIT","DEDUCTION").contains(r.kind())||
       r.amount()==null||!r.amount().matches("\\d{1,14}(\\.\\d{1,4})?")||new BigDecimal(r.amount()).signum()<=0||r.reason()==null||r.reason().isBlank()||r.reason().length()>300)throw new Violation("invalid_adjustment");
-   List<Map<String,Object>> p=db.rows("SELECT status FROM medicuria_hr.pay_periods WHERE id=? FOR SHARE",r.periodId());
+   List<Map<String,Object>> p=db.rows("SELECT status,currency FROM medicuria_hr.pay_periods WHERE id=? FOR SHARE",r.periodId());
    if(p.isEmpty()||db.rows("SELECT 1 FROM medicuria_hr.staff WHERE id=?",r.staffId()).isEmpty())throw new Violation("not_found");
+   TypedPay.check((String)p.getFirst().get("currency"),r.amount());
    if(!"OPEN".equals(p.getFirst().get("status")))throw new Violation("period_locked");
    if(r.correctsRunId()!=null)requireCorrectable(r.correctsRunId(),r.periodId(),r.staffId());
    UUID id=UUID.randomUUID();

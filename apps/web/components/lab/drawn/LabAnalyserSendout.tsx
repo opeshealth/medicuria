@@ -12,8 +12,11 @@ import {useState,type ReactNode} from "react";
 import {Check,CheckCheck,Eye,FileInput,Filter,Link2,List,Plus,Printer,RefreshCw,Truck,X} from "lucide-react";
 import {DualPreview,type PreviewContent} from "../../drawn-support/DualPreview";
 import {useCurrencyCode} from "../../../lib/facility-currency";
+import {AMOUNT_WORDS,typedMajor} from "../../../lib/typed-amount";
 import {TaskLink,useLab,useLabList,usePatientLabel,useTestNames,s as str,when,type Row,whenDay} from "../lab-kit";
 import {plainCode} from "../lab-text";
+import {dispatchBatch} from "../../../lib/lab/row-words";
+import {facilityDayOf,useFacilityProfile} from "../../../lib/facility-profile";
 import {criticalGap} from "../../../lib/lab/critical-check.mjs";
 import {DrawnTable,EmptyLine,ReadLine} from "../lab-drawn-bits";
 import {NotConnected} from "./NotConnected";
@@ -73,7 +76,7 @@ const SO_DLG:Record<string,Dlg>={
  courier:{title:E("Hand to courier","Remettre au coursier"),save:E("Record departure","Enregistrer le départ"),fields:[{id:"who",en:"Courier name",fr:"Nom du coursier"},{id:"temp",en:"Transport temperature",fr:"Température de transport",kind:"select",options:[E("2–8 °C","2–8 °C"),E("Room temperature","Température ambiante"),E("Frozen","Congelé")]},{id:"n",en:"Number of tubes or containers",fr:"Nombre de tubes",kind:"number"}]},
  result:{title:E("Record the outside result","Saisir le résultat extérieur"),save:E("Save","Enregistrer"),fields:[{id:"res",en:"Result as written on their report",fr:"Résultat tel qu’écrit"},{id:"ref",en:"Their report number",fr:"Numéro de leur rapport"},{id:"file",en:"Scan of their report",fr:"Numérisation du rapport",kind:"file"}]},
  review:{title:E("Review and attach to the record","Vérifier et joindre au dossier"),save:E("Attach to the record","Joindre au dossier"),fields:[{id:"ok",en:"Report matches the patient and the request",fr:"Rapport conforme au patient et à la demande",kind:"select",options:[E("Yes","Oui"),E("No","Non")]},{id:"c",en:"Comment for the doctor",fr:"Commentaire pour le médecin"}]},
- cancel:{title:E("Cancel send-out","Annuler l’envoi"),save:E("Cancel it","Annuler"),fields:[{id:"why",en:"Reason",fr:"Motif"}]},
+ cancel:{title:E("Cancel send-out","Annuler l’envoi"),save:E("Cancel it","Annuler l’envoi"),fields:[{id:"why",en:"Reason",fr:"Motif"}]},
 };
 /** The three drawn papers (anList, soForm, soMan): letterhead and columns, no rows until the service serves them. */
 function paper(kind:string,lang:"en"|"fr",why:string):PreviewContent{
@@ -252,6 +255,7 @@ export function SentOutTests(){
  const {lang,post,busy,confirm,t:lt}=useLab();const l=lang==="fr"?"fr":"en";const w=WORDS[l];const i=l==="fr"?1:0;
  const [tab,setTab]=useState(0),[open,setOpen]=useState<""|"new"|"lab">(""),[dlg,setDlg]=useState(""),[cur,setCur]=useState<Row|null>(null),[pv,setPv]=useState<PreviewContent|null>(null);
  const money=useCurrencyCode()??"";
+ useFacilityProfile();
  const so=useLabList("sendouts","sendouts"),labs=useLabList("outside-labs","outsideLabs"),orders=useLabList("orders","orders");
  const [nf,setNf]=useState({order:"",test:"",lab:"",why:"",due:"",cost:""}),[lf,setLf]=useState({n:"",d:"",t:""});
  const [sf,setSf]=useState({who:"",temp:"",n:"",res:"",ref:"",ok:"",c:"",why:""}),[err,setErr]=useState("");
@@ -271,7 +275,8 @@ export function SentOutTests(){
  const need=(ok:boolean,en:string,fr:string)=>{if(!ok)setErr(l==="fr"?fr:en);return ok;};
  const submitNew=async()=>{
   if(!need(!!nf.order&&!!nf.test.trim()&&!!nf.lab&&!!nf.why&&!!nf.due,"Fill in patient, test, laboratory, reason and date.","Renseignez patient, examen, laboratoire, motif et date."))return;
-  if(await post("sendouts",{orderId:nf.order,testText:nf.test.trim(),outsideLabId:nf.lab,reasonCode:nf.why,...(nf.due?{resultDueOn:nf.due}:{}),...(nf.cost.trim()?{quotedPrice:nf.cost.trim()}:{})})){
+  const quoted=nf.cost.trim()?typedMajor(nf.cost,money):"";if(!need(quoted!==null,AMOUNT_WORDS.en,AMOUNT_WORDS.fr))return;
+  if(await post("sendouts",{orderId:nf.order,testText:nf.test.trim(),outsideLabId:nf.lab,reasonCode:nf.why,...(nf.due?{resultDueOn:nf.due}:{}),...(quoted?{quotedPrice:quoted}:{})})){
    setNf({order:"",test:"",lab:"",why:"",due:"",cost:""});close();reload();}
   else setErr(lt.notSaved);
  };
@@ -303,8 +308,8 @@ export function SentOutTests(){
  const rowsFor=(list:Row[])=>list.map(r=>[str(r.sendoutNo),nameOf(r.patientId)||"—",str(r.testText),pick(SO_REASONS,r.reasonCode,i),pick(SO_TEMPS,lastEvent(r,"DISPATCHED")?.transportTemperature,i)]);
  const paperOf=(k:string,r:Row):PreviewContent=>{
   const base=paper(k,l,"");const res=lastEvent(r,"RESULT_RECEIVED"),rev=lastEvent(r,"REVIEWED");
-  const rowsK=k==="manifest"?rowsFor(all.filter(x=>x.outsideLabId===r.outsideLabId&&x.status!=="REVIEWED"&&x.status!=="CANCELLED"))
-   :k==="report"?[[nameOf(r.patientId)||"—",str(r.testText),str(r.outsideLabName),str(res?.resultText)||"—",rev?when(rev.performedAt):"—"]]:rowsFor([r]);
+  const rowsK=k==="manifest"?rowsFor(dispatchBatch(all,r,facilityDayOf))
+   :k==="report"?[[nameOf(r.patientId)||"—",str(r.testText),str(r.outsideLabName),str(res?.resultText)||"—",rev?staffName(people,str(rev.performedBy)||null,l)+" · "+when(rev.performedAt):"—"]]:rowsFor([r]);
   return {...base,warning:null,table:{columns:base.table!.columns,rows:rowsK}};
  };
  const step=SO_DLG[dlg];const st=str(cur?.status);

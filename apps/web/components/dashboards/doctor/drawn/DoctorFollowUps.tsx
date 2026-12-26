@@ -102,13 +102,14 @@ export function DoctorFollowUps({lang:asked,initialSub=0}:{lang?:Lang;initialSub
  const lang=useLang(asked),t=TEXT[lang];
  const [sub,setSub]=useState(initialSub);
  const [tab,setTab]=useState<Tab>("today"),[q,setQ]=useState(""),[booking,setBooking]=useState(false),[bookFor,setBookFor]=useState("");
- // Opened from a line of the home: that patient's follow-up opens once the lists are read. Opened from a result: the booking form opens for that patient.
+ // Opened from a line of the home: that patient's follow-up opens once the lists are read. "Follow-up" pressed on a result: the booking form opens for that patient.
+ // The press travels in the address (view=due, view=book), never who. A patient another screen left behind is read away here and opens nothing.
  const [dueFor,setDueFor]=useState("");
  useEffect(()=>{
-  const handed=initialSub===0?takeActivePatient():null,url=new URL(window.location.href),due=url.searchParams.get("view")==="due";
-  if(due){url.searchParams.delete("view");window.history.replaceState(window.history.state,"",url.pathname+url.search+url.hash);}
+  const handed=initialSub===0?takeActivePatient():null,url=new URL(window.location.href),view=url.searchParams.get("view"),due=view==="due",book=view==="book";
+  if(due||book){url.searchParams.delete("view");window.history.replaceState(window.history.state,"",url.pathname+url.search+url.hash);}
   if(handed&&due)setDueFor(handed.patient);
-  else if(handed){setBookFor(handed.patient);setBooking(true);}
+  else if(handed&&book){setBookFor(handed.patient);setBooking(true);}
  },[initialSub]);
  const hospital=useFacilityProfile();
  const zone=hospital.timeZone??null,today=facilityToday();

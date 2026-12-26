@@ -81,7 +81,7 @@ export function useAllowanceRows(on:boolean):RegisterRows|null{
     a second person like any change of the month. */
  const node=ending&&<PayForm title={l("Stop this allowance","Arrêter cette prime")} intro={l("A correction of the same amount is sent for approval; the allowance itself is kept.","Une correction du même montant est soumise à approbation ; la prime est conservée.")}
   fields={[{name:"why",label:t("c.reason"),type:"area",required:true,maxLength:250}]} submit={t("c.send")} onClose={()=>setEnding(null)}
-  onSubmit={async v=>{const r=await call("POST","adjustments",{body:{periodId:ending.periodId,staffId:ending.staffId,kind:"DEDUCTION",amount:ending.amount,
+  onSubmit={async v=>{const r=await call("POST","adjustments",{body:{periodId:ending.periodId,staffId:ending.staffId,kind:"DEDUCTION",amount:String(Number(ending.amount)),
    reason:`${l("End of allowance","Fin de prime")} ${ending.id.slice(0,8)}: ${v.why.trim()}`.slice(0,300)}});const why=refusal(lang,r);if(!why)adj.reload();return why;}}/>;
  return {rows,loading:adj.phase==="loading",failure:adj.phase==="failed"?adj.failure??null:null,reload:adj.reload,node};
 }

@@ -16,6 +16,7 @@ import {ConfirmSheet,FormDialog,type FieldSpec,type L} from "../drawn-work/Drawn
 import {DualPreview} from "../drawn-support/DualPreview";
 import {postEncounterCommand,readEncounterSummary} from "../dashboards/doctor/drawn/encounter-commands";
 import {readBoards} from "../../lib/beds/read-boards";
+import {admissionAgain,admissionNow} from "../../lib/beds/admission-again";
 import {readSavedWard} from "../../lib/beds/ward-memory";
 import {PatientCombobox,patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 
@@ -30,7 +31,7 @@ const UNITS:[string,Bi][]=[];
 type Ward={wardId:string;name:string};
 /** One of those lists, or the sentence that says why it is not there. */
 type Choices={options:[string,string][];units?:[string,string][];why?:Bi};
-type F={name:string;label:Bi;type?:FieldSpec["type"];required?:boolean;options?:[string,Bi][]};
+type F={name:string;label:Bi;type?:FieldSpec["type"];required?:boolean;options?:[string,Bi][];/** The most characters the service keeps; a longer text is refused, never cut. */keep?:number};
 type Spec={title:Bi;ok:Bi;icon:LucideIcon;button:Bi;fields:F[];why:Bi;primary?:boolean;
  /** The form is about one patient, chosen above the fields by name or number; save() receives the id as v.patientId. */
  patient?:boolean;
@@ -47,6 +48,9 @@ const oneLine=(x:string|undefined)=>(x??"").trim().replace(/\s*[\r\n]+\s*/g," / 
 const askId=(id:string)=>id.slice(0,24)+"0000000000a1";
 /** Sent when a ward handover was written, so that the open list reads itself again. */
 export const HANDOVER_CHANGED="ward-handover-changed";
+
+/** The form that was told a request exists (words), or that began to write (sending): its next press goes on. One command id is one opened form. */
+let admissionTold={form:"",words:"",sending:false};
 
 /** The active tests of the hospital's list, one line per code, by name. */
 export function testChoices(versions:{testCode:string;display?:string;status?:string}[]):[string,string][]{
@@ -113,7 +117,7 @@ export const WARD_DIALOGS={
    }catch(e){const f=failure(e);return f.kind==="denied"||f.kind==="login"?tr(l,["Your role may not request stock.","Votre rôle ne peut pas demander de stock."]):f.kind==="refused"?tr(l,["The stock office refused the request","Le magasin a refusé la demande"])+" ("+f.code+").":tr(l,["Not sent; try again.","Non envoyée ; réessayez."]);}
   }},
  action:{title:["Action taken","Action faite"],ok:["Save","Enregistrer"],icon:Check,button:["Record action","Noter l’action"],
-  fields:[{name:"done",label:["What was done","Ce qui a été fait"],type:"textarea",required:true}],
+  fields:[{name:"done",label:["What was done","Ce qui a été fait"],type:"textarea",required:true,keep:1000}],
   why:["no inpatient-stay service stores ward actions yet.","aucun service de séjour n’enregistre encore les actions du service."],
   // A note on a nursing task (POST nursing/tasks/{id}/comments) when the page names one; otherwise a V515 handover note to the ward's nurses naming the patient.
   save:async(v,commandId,l,ctx)=>{
@@ -148,11 +152,11 @@ export const WARD_DIALOGS={
   // Name, record number, sex and age are the registered patient's own: the patient is chosen once and nothing of it is typed again.
   patient:true,
   fields:[{name:"ward",label:["Ward","Service"],type:"select",required:true,options:WARDS},
-   {name:"doctor",label:["Doctor (if known)","Médecin (si connu)"],type:"select",options:DOCTORS},{name:"reason",label:["Reason","Motif"],type:"textarea",required:true}],
+   {name:"doctor",label:["Doctor (if known)","Médecin (si connu)"],type:"select",options:DOCTORS},{name:"reason",label:["Reason","Motif"],type:"textarea",required:true,keep:500}],
   why:["no admission-request service exists yet; admit through the bed board.","aucun service de demande d’admission n’existe encore ; admettez par le tableau des lits."],
   // The request goes on the chosen patient's open (ACTIVE) visit as the longitudinal encounter.request_admission with the reason (another person
   // approves it). The reason and the doctor chosen from the staff register are also written to the stay details (V820) at request time.
-  save:async(v,commandId,l)=>{
+  save:async(v,commandId,l,_ctx,wards)=>{
    const who=v.patientId;
    const wl=await bff<{items?:{encounterId:string;stage:string}[]}>("beds","GET","encounter-worklist-patient/"+who);
    if(!wl.ok)return wl.status===401||wl.status===403?tr(l,["Your role may not read this patient's visits.","Votre rôle ne peut pas lire les visites de ce patient."]):tr(l,["Not sent; try again.","Non envoyé ; réessayez."]);
@@ -162,6 +166,14 @@ export const WARD_DIALOGS={
    const reason=(v.reason??"").trim().slice(0,1000);if(!reason)return tr(l,["Enter the reason.","Saisissez le motif."]);
    const sum=await readEncounterSummary(who,e);
    if(!("revision" in sum))return tr(l,["Not sent; try again.","Non envoyé ; réessayez."]);
+   // Requested before this form: the person reads what is written now and what would change, and presses again. A repeat after this form's own lost answer is not asked.
+   if(sum.adt?.admissionRequested&&!(admissionTold.form===commandId&&admissionTold.sending)){
+    const was=await admissionNow(route=>bff("beds","GET",route),e);
+    if(was==="unread")return tr(l,["Not sent: an admission is already requested, and what is written now could not be read. Try again.","Non envoyé : une hospitalisation est déjà demandée et ce qui est écrit n’a pas pu être lu. Réessayez."]);
+    const words=admissionAgain(was,{wardId:v.ward,ward:wards?.find(x=>x.wardId===v.ward)?.name??"—",reason:reason.slice(0,500),doctorId:v.doctor??""},l);
+    if(admissionTold.form!==commandId||admissionTold.words!==words){admissionTold={form:commandId,words,sending:false};return words;}
+   }
+   admissionTold={form:commandId,words:"",sending:true};
    if(!sum.adt?.admissionRequested){
     const r=await postEncounterCommand(who,e,"adt-commands","encounter.request_admission",{reason},sum.revision,commandId);
     if(!r.ok)return r.status===403?tr(l,["Your role may not request an admission.","Votre rôle ne permet pas de demander une admission."]):r.status===409?tr(l,["The visit changed meanwhile; try again.","La visite a changé entre-temps ; réessayez."]):tr(l,["Not sent; try again.","Non envoyé ; réessayez."]);
@@ -170,10 +182,10 @@ export const WARD_DIALOGS={
    const asked=await bff("beds","POST","admission-request/"+e,{idempotencyKey:askId(commandId),body:{commandId:askId(commandId),patientId:who,reason:reason.slice(0,500),wardId:v.ward}});
    if(!asked.ok)return tr(l,["Admission requested, but the ward was not kept with it; try again.","Admission demandée, mais le service n’a pas été enregistré avec elle ; réessayez."]);
    // Stay details (V820): found through the bed, or through the open visit when there is no bed yet, so the reason and doctor are written now.
-   const sd=await bff<{revision?:number;details?:{diet:string;allergies:string;resuscitationStatus:string}|null}>("beds","GET","stay-details/"+e);
+   const sd=await bff<{revision?:number;details?:{responsibleDoctorId?:string|null;diet:string;allergies:string;resuscitationStatus:string}|null}>("beds","GET","stay-details/"+e);
    if(sd.ok&&typeof sd.data?.revision==="number"){
     const d=sd.data.details;
-    const w=await bff("beds","POST","stay-details/"+e,{idempotencyKey:commandId,body:{commandId,expectedRevision:sd.data.revision,admissionReason:reason.slice(0,500),responsibleDoctorId:v.doctor||null,
+    const w=await bff("beds","POST","stay-details/"+e,{idempotencyKey:commandId,body:{commandId,expectedRevision:sd.data.revision,admissionReason:reason.slice(0,500),responsibleDoctorId:v.doctor||d?.responsibleDoctorId||null, // no doctor chosen: the one already responsible stays
      diet:d?.diet??"",allergies:d?.allergies??"",resuscitationStatus:d?.resuscitationStatus??"FULL_TREATMENT"}});
     if(!w.ok)return tr(l,["Admission requested, but the reason and doctor were not added to the stay; try again.","Admission demandée, mais le motif et le médecin n’ont pas été ajoutés au séjour ; réessayez."]);
    }
@@ -220,7 +232,7 @@ export function WardFormButton({k,l,ctx}:{k:WardDialogKey;l:L;ctx?:WardCtx}){
   {open&&<FormDialog key={(wards.length?"wards":"first")+(choices?"-lists":"")} title={tr(l,s.title)} ok={tr(l,s.ok)} close={tr(l,["Close","Fermer"])} lang={l} intro={intro} notConnected={s.save?undefined:tr(l,s.why)} onClose={()=>setOpen(false)}
    notice={s.patient&&!waiting?<PatientCombobox id={"ward-"+k+"-patient"} value={patient} onChange={setPatient} lang={l} label={tr(l,["Patient *","Patient *"])}/>:undefined}
    onSubmit={s.save?async v=>{if(waiting)return tr(l,["The lists are still being read.","Les listes sont encore en cours de lecture."]);if(s.patient&&!patient)return tr(l,["Choose the patient first.","Choisissez d’abord le patient."]);const e=await s.save!({...v,patientId:patient.toLowerCase()},cmd,l,ctx,wards);if(e===null)setOpen(false);return e;}:undefined}
-   fields={(waiting?[]:s.fields).map(f=>({value:f.options===UNITS&&choices?.units?.length===1?choices.units[0][0]:f.options===WARDS?(wards.find(w=>w.wardId===readSavedWard())??(wards.length===1?wards[0]:undefined))?.wardId:undefined,name:f.name,label:tr(l,f.label),type:f.type,required:f.required,options:f.options===WARDS?wards.map(w=>[w.wardId,w.name] as [string,string]):f.options===UNITS?choices?.units??[]:f.options&&lists.includes(f.options)?choices?.options??[]:f.options?.map(([v,b])=>[v,tr(l,b)] as [string,string])}))}/>}
+   fields={(waiting?[]:s.fields).map(f=>({value:f.options===UNITS&&choices?.units?.length===1?choices.units[0][0]:f.options===WARDS?(wards.find(w=>w.wardId===readSavedWard())??(wards.length===1?wards[0]:undefined))?.wardId:undefined,name:f.name,label:tr(l,f.label),type:f.type,required:f.required,keep:f.keep,options:f.options===WARDS?wards.map(w=>[w.wardId,w.name] as [string,string]):f.options===UNITS?choices?.units??[]:f.options&&lists.includes(f.options)?choices?.options??[]:f.options?.map(([v,b])=>[v,tr(l,b)] as [string,string])}))}/>}
  </>;
 }
 

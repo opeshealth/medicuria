@@ -54,7 +54,23 @@ export function isSafeSegments(parts: unknown): parts is string[] {
 const QUERY_KEYS = new Set(["status", "unchecked", "limit", "offset", "invoiceId", "sourceType", "sourceId", "kind", "accountCode", "doc", "sig", "view", "currency", "asOf", "from", "to", "days", "batch", "product", "patient", "dispense", "account", "item", "ref",
  // Price list and paged configuration lists: the search, its filters and its cursor.
  "q", "group", "chargeCode", "sourceKind", "inForce", "sort", "dir", "after", "name"]);
-export function safeQuery(search: URLSearchParams): URLSearchParams | null {
+/**
+ * Lists that are searched by a patient's name, a phone number or a receipt number. Typed words never stand in an address (browser history,
+ * server records), so these lists take them only in the body of POST /api/billing-and-cashier/search/{list}; in an address "q" is refused.
+ */
+export const SEARCHED_LISTS = ["accounts", "invoices", "payments", "deposits"] as const;
+export type SearchedList = typeof SEARCHED_LISTS[number];
+export const isSearchedList = (path: string): path is SearchedList => (SEARCHED_LISTS as readonly string[]).includes(path);
+/** The body of such a search as the question for the service, or null when it holds anything but the words and the part of the list to read. */
+export function searchQuestion(body: unknown): URLSearchParams | null {
+ if (!body || typeof body !== "object" || Array.isArray(body)) return null;
+ const { q, offset = 0, limit = 50, ...other } = body as Record<string, unknown>;
+ if (Object.keys(other).length || typeof q !== "string" || !q.trim() || q.length > 80 || /[\u0000-\u001f]/.test(q)) return null;
+ if (!Number.isInteger(offset) || Number(offset) < 0 || !Number.isInteger(limit) || Number(limit) < 1 || Number(limit) > 200) return null;
+ return new URLSearchParams({ q: q.trim(), offset: String(offset), limit: String(limit) });
+}
+export function safeQuery(search: URLSearchParams, path = ""): URLSearchParams | null {
+ if (isSearchedList(path) && search.has("q")) return null;
  const out = new URLSearchParams();
  for (const [k, v] of search.entries()) {
   if (!QUERY_KEYS.has(k) || v.length > (k === "name" ? 240 : 80) || /[\u0000-\u001f]/.test(v)) return null;

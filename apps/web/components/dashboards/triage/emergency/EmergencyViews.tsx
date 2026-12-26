@@ -29,6 +29,7 @@ import {useEd,useTrEd,waitingEmergency} from "./ed-context";
 import {DeathRegister} from "../../../deaths/DeathRegister";
 import {MODE_WORDS,OUTCOME_WORDS,SEX_KEYS,useBoard,word} from "./ed-events";
 import {staffName,useStaffNames} from "../../../notes/use-staff-names";
+import {tooLong} from "../../../../lib/clinical/kept-text.mjs";
 
 /** CSV the drawing's way: semicolons, a byte-order mark for Excel, and a leading quote in front of anything a spreadsheet would run as a formula. */
 export function downloadCsv(name:string,rows:string[][]){
@@ -85,10 +86,14 @@ export function MassCasualtyView({keyId,nav}:{keyId:string|null;nav:(key:string|
  const identify=(c:Casualty):FormSpec=>({title:tr("Identify","Identifier"),submit:tr("Save","Enregistrer"),
   off:patientOpts.length?undefined:tr("No patient is registered in the department yet. Register the casualty on New arrival first.","Aucun patient n’est enregistré aux urgences. Enregistrez d’abord la victime sur Nouvelle arrivée."),
   fields:[{k:"record",label:tr("Name and record number","Nom et numéro de dossier"),type:"select",req:true,options:patientOpts},{k:"how",label:tr("How it was checked","Comment c’est vérifié"),type:"textarea",req:true}],
-  run:async v=>{const body={action:"IDENTIFY",patientId:v.record,expectedVersion:c.version};
+  run:async v=>{
+   // The casualty's description keeps 200 characters: a longer text is refused before the casualty is linked, never cut.
+   const how=(v.how??"").trim().replace(/\s+/g," "),label=tr("How it was checked","Comment c’est vérifié"),long=tr(tooLong("en",label,how,200),tooLong("fr",label,how,200));if(long)return long;
+   // Added to the description when both fit; else it stands alone, and the earlier description stays in the casualty's history.
+   const both=(c.description?c.description+" · ":"")+how;
+   const body={action:"IDENTIFY",patientId:v.record,expectedVersion:c.version};
    const r=await send("row|"+c.casualtyId+JSON.stringify(body),"casualties/"+c.casualtyId+"/commands",body);if(!r.ok)return errText(r);
-   const how=(v.how??"").trim().replace(/\s+/g," ").slice(0,500);
-   if(how){const d={action:"DESCRIBE",description:((c.description?c.description+" · ":"")+how).slice(0,200),expectedVersion:c.version+1};
+   if(how){const d={action:"DESCRIBE",description:both.length>200?how:both,expectedVersion:c.version+1};
     const r2=await send("row|"+c.casualtyId+JSON.stringify(d),"casualties/"+c.casualtyId+"/commands",d);if(!r2.ok){mass.reload();return tr("The casualty is linked to the patient, but how it was checked was not saved. Close this form: do not identify again.","La victime est reliée au patient, mais la façon dont c’est vérifié n’a pas été enregistrée. Fermez ce formulaire : n’identifiez pas une seconde fois.");}}
    mass.reload();}});
 

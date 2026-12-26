@@ -8,6 +8,7 @@ import {useEffect,useId,useRef,useState} from "react";
 import {PackageMinus} from "lucide-react";
 import {WordIcon} from "../ui/WordIcon";
 import {bff} from "../../lib/clinical-bff";
+import {askClearNumber} from "../../lib/clear-number";
 import {intentIds} from "../../lib/uuid";
 import {serverMessage} from "../../lib/clinical/server-message";
 import css from "./nurse-medication-round.module.css";
@@ -32,6 +33,7 @@ export function WardStockUse({doseId,orderId,lang}:{doseId:string;orderId:string
   return()=>{live=false;};
  },[orderId]);
  const save=async()=>{
+  const unclear=askClearNumber(qty,lang==="fr");if(unclear){setErr(unclear);return;}
   const quantity=qty.trim().replace(",",".");
   if(!place||!/^\d{1,6}(\.\d{1,4})?$/.test(quantity)||!(Number(quantity)>0)){setErr(t.need);return;}
   if(busy)return;

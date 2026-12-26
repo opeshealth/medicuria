@@ -109,6 +109,29 @@ test("a queue that could not be read still opens the patient, and creates nothin
  assert.deepEqual(calls,[]);assert.ok(page.host.querySelector("[data-picker]"));
  await page.close();
 });
+const said=page=>page.host.querySelector("[data-consult-problem]");
+test("a start that is refused is said with Try again; pressing it starts the consultation",async()=>{
+ const world=serve({queue:[ticket()]}),real=globalThis.fetch;let refuse=true;
+ globalThis.fetch=async(u,init)=>refuse&&init?.method==="POST"&&/consultation\/queue\//.test(String(u))?new Response(JSON.stringify({code:"stale_revision"}),{status:409,headers:{"content-type":"application/json"}}):real(u,init);
+ const page=await consult();
+ assert.equal(said(page)?.getAttribute("data-consult-problem"),"not-started");assert.match(said(page).textContent,/was not started/);assert.equal(world.queue[0].state,"WAITING");
+ refuse=false;await press(said(page).querySelector("button"));
+ assert.deepEqual(calls,["START"]);assert.equal(said(page),null);assert.equal(page.host.querySelector("[data-chart]")?.getAttribute("data-chart"),V);
+ await page.close();
+});
+test("a start that was recorded although its answer was lost opens as started, without a second start",async()=>{
+ const world=serve({queue:[ticket()]}),real=globalThis.fetch;
+ globalThis.fetch=async(u,init)=>{if(init?.method==="POST"&&/consultation\/queue\//.test(String(u))){if(world.queue[0].state==="WAITING")await real(u,init);return new Response("{}",{status:503});}return real(u,init);};
+ const page=await consult();
+ assert.deepEqual(calls,["START"]);assert.equal(said(page),null);assert.equal(page.host.querySelector("[data-chart]")?.getAttribute("data-chart"),V);
+ calls=[];await press(page.button("Sign and finish"));assert.deepEqual(calls,["SIGN"],"finishing is offered for this ticket (its answer is lost too)");
+ await page.close();
+});
+test("a queue that could not be read is said, and nothing was started",async()=>{
+ serve({queueDown:true});const page=await consult();
+ assert.equal(said(page)?.getAttribute("data-consult-problem"),"unread");assert.deepEqual(calls,[]);
+ await page.close();
+});
 test("Sign and finish is one press when the record holds nothing to decide",async()=>{
  serve({queue:[ticket()]});const page=await consult();calls=[];
  await press(page.button("Sign and finish"));await wait();
@@ -406,10 +429,99 @@ test("Consult: the answer is lost, but the queue says the patient is with this d
  }
  document.cookie="__Host-synq_ops_csrf=; Path=/; Secure; Max-Age=0";
 });
+/** Runs `work` while a click on the hidden link to the consultation is counted instead of followed; gives back how often it was clicked. */
+async function linkClicks(work){
+ const proto=dom.window.HTMLAnchorElement.prototype,click=proto.click;let went=0;proto.click=function(){went++;};
+ try{await work(()=>went);}finally{proto.click=click;}return went;
+}
+/** "Consult next patient" on My work: after a lost answer the second press used to start the NEXT patient. */
+test("Consult next patient: a lost answer opens the consultation this doctor started; while it is unknown a second press repeats the same patient",async()=>{
+ const ME="d0000000-0000-4000-8000-000000000001",T2="a0000000-0000-4000-8000-000000000002",P2="b0000000-0000-4000-8000-000000000002";
+ document.cookie="__Host-synq_ops_csrf=synthetic-session; Path=/; Secure";
+ stubs["/CurrentStaff"]={useCurrentStaff:()=>ME};let LargeActions,DOCTOR_TEXT;
+ try{({LargeActions}=loader(true)("apps/web/components/dashboards/doctor/DoctorDashboard.tsx"));}finally{delete stubs["/CurrentStaff"];}
+ ({DOCTOR_TEXT}=await import("../apps/web/lib/dashboards/doctor.mjs"));
+ const first=ticket(),second=ticket({entryId:T2,patientId:P2,encounterId:null}),names={[P]:{name:"First SYNTHETIC",loading:false},[P2]:{name:"Second SYNTHETIC",loading:false}};
+ const view=rows=>h(LargeActions,{lang:"en",t:DOCTOR_TEXT.en,statuses:{},data:{phases:{queue:"ready"},data:{queue:rows},names,queueNames:names,refresh(){}}});
+ let list;const Home=()=>{const [rows,set]=React.useState([first,second]);list=set;return view(rows);};
+ const button=page=>page.host.querySelector("button[data-doctor-attend]");
+ const world=(readable,answers)=>{serve();const served=globalThis.fetch,posts=[];
+  globalThis.fetch=async(input,init={})=>{const p=String(input?.url??input);
+   if(/consultation\/queue\/[^?]+$/.test(p)&&init.method==="POST"){const body=JSON.parse(init.body);posts.push([p.split("/").at(-1),body.commandId]);
+    return posts.length>answers?new Response(JSON.stringify({entryId:T,state:"IN_CONSULTATION",revision:2,encounterId:V,replay:true}),{status:200}):new Response("{}",{status:503});}
+   if(/consultation\/queue$/.test(p))return readable()?new Response(JSON.stringify({entries:[{...first,state:"IN_CONSULTATION",startedBy:ME,revision:2},second]}),{status:200}):new Response("{}",{status:503});
+   return served(input,init);};return posts;};
+ // The start was recorded and the queue says so: the consultation opens by itself.
+ let posts=world(()=>true,99),page=await show(h(Home));
+ assert.equal(await linkClicks(async()=>{await press(button(page));await wait(300);}),1);assert.ok(posts.every(x=>x[0]===T));await page.close();
+ // Nothing can be read: the list moves on to the second patient, but the button stays with the first and repeats the same command.
+ posts=world(()=>false,2);page=await show(h(Home));
+ assert.equal(await linkClicks(async went=>{
+  await press(button(page));await wait(6800);assert.equal(went(),0);assert.match(page.host.querySelector("[data-doctor-attend-status]").textContent,/Press again/);
+  await act(async()=>list([second]));assert.match(page.host.querySelector("#doctor-attend-next").textContent,/First SYNTHETIC/);
+  await press(button(page));await wait(300);
+ }),1);
+ assert.equal(posts.length,3);assert.ok(posts.every(x=>x[0]===T&&x[1]===posts[0][1]),"one patient, one command: "+JSON.stringify(posts));
+ await page.close();document.cookie="__Host-synq_ops_csrf=; Path=/; Secure; Max-Age=0";
+});
 /** A result on a phone: words were one letter per line and the critical line was cut. */
 test("a result on a phone keeps whole words, and its allergy and critical lines wrap",()=>{
  const css=readFileSync(path.join(root,"apps/web/components/dashboards/doctor/drawn/drawn.module.css"),"utf8"),narrow=css.slice(css.indexOf("@media(max-width:859px)"));
  assert.match(narrow,/\.box \.dl th,\.box \.dl td\{overflow-wrap:break-word;word-break:normal;min-width:72px/);assert.match(narrow,/\.box p>:global\(\.pill\)\{[^}]*white-space:normal/);
+});
+/** The search for a lost answer lasts seconds: a doctor who has left the page by then must not find this patient on the next one. */
+test("Consult: leaving the page while the lost answer is looked for hands nobody to the next page",async()=>{
+ const ME="d0000000-0000-4000-8000-000000000001";document.cookie="__Host-synq_ops_csrf=synthetic-session; Path=/; Secure";
+ for(const leaves of [false,true]){
+  serve();const served=globalThis.fetch;let posted=false,reads=0;
+  const row=()=>ticket({state:reads>1?"IN_CONSULTATION":"CALLED",startedBy:reads>1?ME:null,pointId:T,source:"TRIAGE",emergency:false});
+  globalThis.fetch=async(input,init={})=>{const p=String(input?.url??input);
+   if(/consultation\/queue\/[^?]+$/.test(p)&&init.method==="POST"){posted=true;return new Response("{}",{status:503});}
+   if(/consultation\/queue($|\?)/.test(p)&&!/scope=/.test(p)){if(posted)reads++;return new Response(JSON.stringify({entries:[row()],assignedPoints:1,hidden:0,truncated:false}),{status:200,headers:{"content-type":"application/json"}});}
+   return served(input,init);};
+  const handedTo=[];stubs["/clinical-workspace-entry"]={CLINICAL_WORKSPACE_ROUTE:"/workforce/consultation",clinicalWorkspaceSessionBoundary:()=>"s",handoffQueueWorkspace:c=>{handedTo.push(c.patient);return true;}};
+  let ConsultationQueue;try{({ConsultationQueue}=queueOf(ME));}finally{delete stubs["/clinical-workspace-entry"];}
+  const page=await show(h(ConsultationQueue,{lang:"en"}));await wait(300);
+  const proto=dom.window.HTMLAnchorElement.prototype,click=proto.click;proto.click=()=>{};
+  try{await act(async()=>page.host.querySelector("tr[data-entry] button[data-main]").click());await wait(400);if(leaves)await page.close();await wait(2400);}finally{proto.click=click;}
+  assert.equal(posted,true);assert.deepEqual(handedTo,leaves?[]:[P]);if(!leaves)await page.close();
+ }
+ document.cookie="__Host-synq_ops_csrf=; Path=/; Secure; Max-Age=0";
+});
+/** My work shows "Consult next patient" and the queue's rows together. A's lost answer must never open A's chart over the patient pressed later. */
+test("a later press wins: the patient whose lost answer is still looked for never opens over it, from the button or from a row",async()=>{
+ const ME="d0000000-0000-4000-8000-000000000001",T2="a0000000-0000-4000-8000-000000000002",P2="b0000000-0000-4000-8000-000000000002";
+ document.cookie="__Host-synq_ops_csrf=synthetic-session; Path=/; Secure";
+ const {DOCTOR_TEXT}=await import("../apps/web/lib/dashboards/doctor.mjs"),handedTo=[];
+ stubs["/CurrentStaff"]={useCurrentStaff:()=>ME};
+ stubs["/clinical-workspace-entry"]={CLINICAL_WORKSPACE_ROUTE:"/workforce/consultation",clinicalWorkspaceSessionBoundary:()=>"s",handoffQueueWorkspace:c=>{handedTo.push(c.patient);return true;}};
+ let LargeActions,ConsultationQueue;
+ try{const load=loader(true);({LargeActions}=load("apps/web/components/dashboards/doctor/DoctorDashboard.tsx"));({ConsultationQueue}=load("apps/web/components/triage/ConsultationQueue.tsx"));}
+ finally{delete stubs["/CurrentStaff"];delete stubs["/clinical-workspace-entry"];}
+ const rows=[ticket({state:"CALLED",pointId:T,source:"TRIAGE",emergency:false}),ticket({entryId:T2,patientId:P2,encounterId:null,state:"CALLED",pointId:T,source:"TRIAGE",emergency:false})];
+ const names={[P]:{name:"First SYNTHETIC",loading:false},[P2]:{name:"Second SYNTHETIC",loading:false}};
+ for(const lost of [T,T2]){
+  serve();handedTo.length=0;const served=globalThis.fetch,started=new Set();let fails=true;
+  globalThis.fetch=async(input,init={})=>{const p=String(input?.url??input),json=(b,status=200)=>new Response(JSON.stringify(b),{status,headers:{"content-type":"application/json"}});
+   if(/consultation\/queue\/[^?]+$/.test(p)&&init.method==="POST"){const id=p.split("/").at(-1);if(id===lost&&fails)return json({},503);started.add(id);return json({entryId:id,state:"IN_CONSULTATION",revision:2,encounterId:V,replay:false});}
+   if(/consultation\/queue($|\?)/.test(p)&&!/scope=/.test(p))return json({entries:rows.map(r=>started.has(r.entryId)?{...r,state:"IN_CONSULTATION",startedBy:ME,revision:2,encounterId:V}:r),assignedPoints:1,hidden:0,truncated:false});
+   return served(input,init);};
+  const data={phases:{queue:"ready"},data:{queue:rows},names,queueNames:names,refresh(){}};
+  const page=await show(h("div",null,h(LargeActions,{lang:"en",t:DOCTOR_TEXT.en,statuses:{},data}),h(ConsultationQueue,{lang:"en"})));await wait(300);
+  const next=page.host.querySelector("button[data-doctor-attend]"),row=page.host.querySelector(`tr[data-entry="${T2}"] button[data-main]`);
+  const [first,later]=lost===T?[next,row]:[row,next];
+  await linkClicks(async()=>{
+   await press(first);assert.deepEqual(handedTo,[]);
+   await press(later);assert.deepEqual(handedTo,[lost===T?P2:P],"the later press opens its own patient");
+   started.add(lost);await wait(6500);
+   assert.deepEqual(handedTo,[lost===T?P2:P],"the patient found afterwards is not opened over it");
+   // Nothing is dead: the button can be pressed again, and the row of the patient found stands under "In consultation".
+   assert.equal(next.getAttribute("aria-busy"),null);assert.equal(page.host.querySelector("tr[data-entry] [aria-busy=true]"),null);
+   fails=false;await press(next);assert.deepEqual(handedTo,[lost===T?P2:P,P]);
+  });
+  assert.match(page.host.textContent,/In consultation \([12]\)/);await page.close();
+ }
+ document.cookie="__Host-synq_ops_csrf=; Path=/; Secure; Max-Age=0";
 });
 /** The nurse worked in English, the doctor reads in French: chosen answers are translated, typed words are not touched. */
 test("triage answers chosen from a list are read in the doctor's language",()=>{

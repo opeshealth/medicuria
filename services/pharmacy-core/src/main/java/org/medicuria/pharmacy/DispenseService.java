@@ -1231,14 +1231,16 @@ public class DispenseService {
 
  /** The dispensing queue with payment and allergy state for each row. These are read from other services, outside the database transaction. */
  public List<Map<String,Object>> queue(Actor a){
+  long asked=System.nanoTime();
   List<Map<String,Object>> rows=queueRows(a);
   payments(a,rows);
   // Queue flag (drawn chip Has allergy), read from the clinical allergy record per patient OUTSIDE the database transaction.
   // Fails closed: anything but an answer from the clinical service is UNKNOWN, never "no allergy".
-  Map<Object,AllergyRead> states=new HashMap<>();
+  // A few patients side by side and within one time limit (AllergyReads): a slow clinical service must not cost the pharmacy its list.
+  Map<UUID,AllergyRead> states=AllergyReads.read(authority,a,rows.stream().map(r->r.get("patientRef")).filter(Objects::nonNull).map(Db::uuid).toList(),AllergyReads.left((System.nanoTime()-asked)/1_000_000));
   for(Map<String,Object> r:rows){
    Object p=r.get("patientRef");
-   AllergyRead read=p==null?AllergyRead.UNKNOWN:states.computeIfAbsent(p,k->{try{return authority.allergyRead(a,Db.uuid(k));}catch(RuntimeException e){return AllergyRead.UNKNOWN;}});
+   AllergyRead read=p==null?AllergyRead.UNKNOWN:states.getOrDefault(Db.uuid(p),AllergyRead.UNKNOWN);
    String st=read.state();
    // Drawn reason on Medication Review: an allergy written after the doctor sent this version, and not reviewed by a pharmacist since.
    Instant changed=read.changedAt(),sent=instant(r.get("updatedAt")),reviewed=instant(r.get("reviewDecidedAt"));

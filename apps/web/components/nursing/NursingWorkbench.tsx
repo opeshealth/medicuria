@@ -610,7 +610,7 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
     <h2>{t.newTask}</h2>
     {side(policies,t.noPolicy+" "+t.policyWhere,()=>!activePolicies.length?<p role="status">{t.noPolicy} {t.policyWhere}</p>:<>
      <FormSection legend={t.newTask} columns={2}>
-      <Field lang={lang} label={t.taskPolicy} required><select id="nw-tpol" value={f.policy} onChange={e=>set("policy")(e.target.value)}><option value="">{t.select}</option>{activePolicies.map(p=><option key={str(p.policyId)} value={str(p.policyId)}>{str(p.categoryCode)} · {str(p.sourceRef)}</option>)}</select></Field>
+      <Field lang={lang} label={t.taskPolicy} required><select id="nw-tpol" value={f.policy} onChange={e=>set("policy")(e.target.value)}><option value="">{t.select}</option>{activePolicies.map(p=><option key={str(p.policyId)} value={str(p.policyId)}>{stateLabel(p.categoryCode,lang)} · {str(p.sourceRef)}</option>)}</select></Field>
       <Field lang={lang} label={t.categoryName} required><input id="nw-tcat" value={f.categoryName} maxLength={200} onChange={e=>set("categoryName")(e.target.value)}/></Field>
       <Field lang={lang} label={t.taskDescription} required wide><textarea id="nw-tdesc" rows={3} maxLength={500} value={f.taskDescription} onChange={e=>set("taskDescription")(e.target.value)}/></Field>
       <Field lang={lang} label={t.priority} required><select id="nw-tpri" value={f.priority} onChange={e=>set("priority")(e.target.value)}><option value="">{t.select}</option><option value="ROUTINE">{t.routine}</option><option value="URGENT">{t.urgent}</option><option value="ASAP">{t.asap}</option><option value="STAT">{t.stat}</option></select></Field>

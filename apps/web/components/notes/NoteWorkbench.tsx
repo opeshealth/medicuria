@@ -24,6 +24,7 @@ import {noteDraftChanged,reconcileNoteDraft,savedNotePart,type EditorDraft,type 
 import {Badge,FormSection,StateMessage,useConfirmDialog} from "../dashboards/kit";
 import {Ban,ClipboardCheck,FilePlus2,FileText,Languages,PenLine,Printer,RefreshCcw,Save,Send,Trash2,Undo2,UserRoundCheck,UserRoundPlus,type LucideIcon} from "lucide-react";
 import {NoteAttachments} from "../attachments/NoteAttachments";
+import {leftWords} from "../../lib/clinical/kept-text.mjs";
 
 export type NoteScreen="M05-S02"|"M05-S04"|"M05-S05";
 type Note={id:string;status:string;author:string;title:string;body:string;confidential:boolean;sections:Record<string,string>;/** false: this author signs alone (hospital rule at the time the note was started). */secondReviewRequired?:boolean};
@@ -389,11 +390,12 @@ export default function NoteWorkbench({screen}:{screen:NoteScreen}){
     </div>
     </FormSection>
     <FormSection legend={x.sections}>
-    {note.status==="DRAFT"&&<PaperSheetLine lang={lang==="fr"?"fr":"en"} disabled={busy||status!=="DRAFT"} onAdd={line=>{if(!commandPending.current)setEdits(d=>({...d,history:withPaperLine(d.history??note.sections.history??"",line).slice(0,4096)}));}}/>}
+    {note.status==="DRAFT"&&<PaperSheetLine lang={lang==="fr"?"fr":"en"} disabled={busy||status!=="DRAFT"} onAdd={line=>{if(!commandPending.current)setEdits(d=>({...d,history:withPaperLine(d.history??note.sections.history??"",line)}));}}/>}
     {SECTION_KEYS.map(key=>{
      const stored=note.sections[key]??"",value=edits[key]??stored,changed=value!==stored;
      return <div key={key} className="syn-note-section">
       <label>{x[key]}<textarea value={value} maxLength={4096} rows={4} onChange={e=>{if(commandPending.current)return;const v=e.target.value;setEdits(d=>({...d,[key]:v}));}} disabled={busy||status!=="DRAFT"}/></label>
+      {value.length>4096&&<p role="alert">{leftWords(lang==="fr"?"fr":"en",value.length,4096)}</p>}
       <div className="syn-note-actions">
        {btn(value.trim().length>0||!stored?x.saveSection:x.removeSection,()=>{void saveSection(key,value);},status==="DRAFT"&&changed&&(value.trim().length>0||stored.length>0),value.trim().length>0||!stored?Save:Trash2)}
        {changed&&<Badge tone="warning">{x.unsaved}</Badge>}

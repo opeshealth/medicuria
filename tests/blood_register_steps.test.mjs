@@ -120,3 +120,8 @@ test("the blood bank may not search patients: the number on the request is compa
  begin(registry({units:[bag()],requests:[ask({status:"FULFILLED"})]}));
  assert.equal((await BLOOD.issue.act.a0(row(bag()),input)).ok,false);assert.equal(sent.length,0);
 });
+test("a colleague who may only make the second check can release a screened bag; a reject stays with the screening reviewer",()=>{
+ const intake=BLOOD.intake;
+ assert.deepEqual(intake.rights.act.a1,["m15:second_check","m15:screen_review"]);
+ assert.equal(intake.rights.act.a2,"m15:screen_review");assert.equal(intake.rights.act.a0,"m15:intake");
+});

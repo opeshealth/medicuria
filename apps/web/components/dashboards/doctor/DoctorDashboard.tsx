@@ -21,8 +21,8 @@ import {frenchRoleTitle} from "../../../lib/app-shell/role-titles-fr.mjs";
 import {facilityDay} from "../../../lib/facility-format";
 import {CLINICAL_WORKSPACE_ROUTE,clinicalWorkspaceSessionBoundary,handoffQueueWorkspace} from "../../../lib/clinical-notes-and-diagnoses/clinical-workspace-entry";
 import {newIntentKey} from "../../../lib/clinical-bff";
-import {postQueueAction} from "../../../lib/consultation/queue-client";
-import {queueCommand,sendQueueCommand} from "../../../lib/consultation/queue-commands.mjs";
+import {isLastConsultPress,newConsultPress,postQueueAction,QUEUE_API,QUEUE_SEND_TIMEOUT_MS} from "../../../lib/consultation/queue-client";
+import {queueCommand,sendQueueCommand,type QueueCommand} from "../../../lib/consultation/queue-commands.mjs";
 import {queueNumberText,rowIdentified} from "../../../lib/consultation/patient-summary.mjs";
 import {returnedWords,useReturnedWork} from "./ReturnedWork";
 import {useDoctorData,type DoctorData,type Loaded} from "./useDoctorData";
@@ -160,33 +160,55 @@ function ticketName(ticket:QueueTicket,data:DoctorData,t:T){
  return name??(number?fill(t.queueNumber,number):t.thisPatient);
 }
 
+/** The ticket as the queue holds it now; null when it is not listed or the queue could not be read. */
+async function ticketNow(entryId:string):Promise<QueueTicket|null>{
+ try{
+  const r=await fetch(QUEUE_API,{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"},signal:AbortSignal.timeout(QUEUE_SEND_TIMEOUT_MS)});
+  return r.status===200?parseQueue(await r.json())?.find(e=>e.entryId===entryId)??null:null;
+ }catch{return null;}
+}
 /**
  * The three large actions of the drawing. "Attend next patient" sends the queue's own START command for the first waiting ticket
  * (server order: emergency, acuity, longest wait), with a new command id, exactly as the queue row's "Start consultation" does, then
  * hands the ticket to the chart in memory. "Resume consultation" opens the consultation this clinician started. Nothing is decided here:
  * clinical-core checks the permission, the consultation point and the ticket revision on every command.
  */
-function LargeActions({data,lang,t,statuses}:{data:DoctorData;lang:Lang;t:T;statuses:ShellState["statuses"]}){
+export function LargeActions({data,lang,t,statuses}:{data:DoctorData;lang:Lang;t:T;statuses:ShellState["statuses"]}){
  const me=useCurrentStaff();
  const queuePhase=data.phases.queue??"off",rows=data.data.queue??[];
- const next=nextToAttend(rows),resume=consultationToResume(rows,me);
+ /** A press whose answer was lost. Until it is known, this button stays with that patient and repeats that very command: it never starts the next one. */
+ const [lost,setLost]=useState<{command:QueueCommand;ticket:QueueTicket}|null>(null);
+ const next=lost?.ticket??nextToAttend(rows),resume=consultationToResume(rows,me);
  // As on the queue row, Start waits until the patient can be named: the name has been read (or refused), or the day's queue number is there.
  const identified=next?rowIdentified(next,data.queueNames?.[next.patientId]?.loading===true):false;
  const [attend,setAttend]=useState<Attend>({kind:"idle"});
  const sending=useRef(false);
  const [go,setGo]=useState(""),goRef=useRef<HTMLAnchorElement>(null);
  useEffect(()=>{if(go){goRef.current?.click();setGo("");}},[go]);
+ const live=useRef(true);
+ useEffect(()=>{live.current=true;window.addEventListener("medicuria:navigation-intent",newConsultPress);return()=>{live.current=false;window.removeEventListener("medicuria:navigation-intent",newConsultPress);};},[]);
  const findHref=navigable(statuses.M01)?routes.get("M01-S01"):undefined;
  const consultations=routes.get("M05-S01")??CLINICAL_WORKSPACE_ROUTE,queueHref=routes.get("M03-S01")??"#doctor-queue";
  const queueOn=queuePhase!=="off"&&queuePhase!=="denied";
  async function attendNext(){
   if(!next||sending.current)return;
-  sending.current=true;setAttend({kind:"busy"});
-  const command=queueCommand(next,"START",newIntentKey());
+  sending.current=true;setAttend({kind:"busy"});const press=newConsultPress();
+  const command=lost?.command??queueCommand(next,"START",newIntentKey());
   const outcome=await sendQueueCommand(command,body=>postQueueAction(command.entryId,body));
+  let started=outcome.kind==="done"?{encounterId:outcome.receipt.encounterId}:null;
+  // The answer was lost: the queue says whether this very doctor has the patient. On a slow minute it is asked up to four times.
+  for(let n=0;n<4&&!started&&outcome.kind==="unreachable"&&me&&live.current;n++){
+   if(n)await new Promise(done=>setTimeout(done,2000));
+   const now=await ticketNow(next.entryId);
+   if(now?.state==="IN_CONSULTATION"&&now.startedBy?.toLowerCase()===me.toLowerCase())started={encounterId:now.encounterId};
+  }
   sending.current=false;
-  if(outcome.kind==="done"){
-   const allowed=handoffQueueWorkspace({patient:next.patientId,encounter:outcome.receipt.encounterId??next.encounterId??"",...(next.triageCaseId?{triageEntryId:next.entryId}:{}),ticketId:next.entryId},clinicalWorkspaceSessionBoundary());
+  if(!live.current)return; // the doctor went elsewhere meanwhile: nobody is handed to the next page
+  setLost(!started&&outcome.kind==="unreachable"?{command,ticket:next}:null);
+  if(started){
+   // The doctor pressed something else meanwhile: that press wins. This consultation stands under "In consultation" and "Resume" finds it.
+   if(!isLastConsultPress(press)){setAttend({kind:"idle"});data.refresh();return;}
+   const allowed=handoffQueueWorkspace({patient:next.patientId,encounter:started.encounterId??next.encounterId??"",...(next.triageCaseId?{triageEntryId:next.entryId}:{}),ticketId:next.entryId},clinicalWorkspaceSessionBoundary());
    if(allowed){setAttend({kind:"idle"});setGo(CLINICAL_WORKSPACE_ROUTE);}else setAttend({kind:"said",words:t.handoffFailed});
    data.refresh();return;
   }
@@ -204,12 +226,12 @@ function LargeActions({data,lang,t,statuses}:{data:DoctorData;lang:Lang;t:T;stat
    {/* Drawn: with nobody to call, the same navy button opens the Patient queue. It is grey only while the queue is read, and says so. */}
    {queueOn&&!next&&queuePhase!=="loading"&&<li data-slot="attend"><Link href={queueHref} className={"btn p "+styles.bigAction} data-primary="true" data-doctor-attend="queue" aria-describedby="doctor-attend-next" onClick={e=>workspaceNavigationIntent(e,queueHref)}><Stethoscope aria-hidden="true"/>{t.attendNext}</Link>
     <span id="doctor-attend-next" className="visually-hidden">{nextWords}</span></li>}
-   {queueOn&&(next||queuePhase==="loading")&&<li data-slot="attend"><button type="button" className={"btn p "+styles.bigAction} data-primary="true" data-doctor-attend disabled={!next||!identified||queuePhase!=="ready"}
+   {queueOn&&(next||queuePhase==="loading")&&<li data-slot="attend"><button type="button" className={"btn p "+styles.bigAction} data-primary="true" data-doctor-attend disabled={!next||!identified||queuePhase!=="ready"&&!lost}
     aria-busy={attend.kind==="busy"||undefined} aria-describedby="doctor-attend-next" onClick={()=>void attendNext()}><Stethoscope aria-hidden="true"/>{t.attendNext}</button>
     <span id="doctor-attend-next" className="visually-hidden">{nextWords}</span></li>}
    {findHref&&<li data-slot="find"><Link href={findHref} className={"btn "+styles.bigAction} onClick={e=>workspaceNavigationIntent(e,findHref)}><Search aria-hidden="true"/>{t.findPatient}</Link></li>}
    {queueOn&&<li data-slot="resume">{resume?<Link href={CLINICAL_WORKSPACE_ROUTE} prefetch={false} className={"btn "+styles.bigAction} data-doctor-resume aria-describedby="doctor-resume-who"
-     onClick={e=>{const ok=handoffQueueWorkspace({patient:resume.patientId,encounter:resume.encounterId??"",...(resume.triageCaseId?{triageEntryId:resume.entryId}:{}),ticketId:resume.entryId},clinicalWorkspaceSessionBoundary());
+     onClick={e=>{newConsultPress();const ok=handoffQueueWorkspace({patient:resume.patientId,encounter:resume.encounterId??"",...(resume.triageCaseId?{triageEntryId:resume.entryId}:{}),ticketId:resume.entryId},clinicalWorkspaceSessionBoundary());
       if(!ok){e.preventDefault();setAttend({kind:"said",words:t.handoffFailed});}}}><History aria-hidden="true"/>{t.resume}</Link>
     /* Nothing in progress: the button still opens the Consultations page, where paused and unfinished ones are listed (drawn: never disabled). */
     :<Link href={consultations} className={"btn "+styles.bigAction} data-doctor-resume aria-describedby="doctor-resume-who" onClick={e=>workspaceNavigationIntent(e,consultations)}><History aria-hidden="true"/>{t.resume}</Link>}

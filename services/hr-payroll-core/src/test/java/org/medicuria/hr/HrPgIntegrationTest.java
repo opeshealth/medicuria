@@ -944,6 +944,61 @@ class HrPgIntegrationTest {
   // Half of the advance is still owed, so the refusal is about the month and not about the amount.
   assertEquals("duplicate_record",code(()->reg.recordRepayment(prep,k(),id(agreed),new PayRegisterService.RepaymentRequest(month,"60000"))),"the open run already takes this month");
  }
+ /** V1550: a reversed run gives its part back, the repeated run takes it once, and the confirmed run books one repayment, also on a retry. The next month takes the next part. */
+ @Test void anAdvanceIsTakenOnceAfterAReversedAndARepeatedRun(){
+  UUID s=activeStaff("S1","400000");approvedRules();UUID p=openPeriod();PayRegisterService reg=new PayRegisterService(db);UUID adv=paidAdvance(reg,s);
+  UUID key=k();ok(payroll.calculate(prep,key,p));Map<String,Object> first=body(ok(payroll.calculate(prep,key,p)));
+  assertEquals("30000",taken(adv),"a retry of the same command takes nothing more");
+  Map<String,Object> sent=checked(body(ok(payroll.submit(prep,k(),id(first),new PayrollService.Transition(ver(first))))));
+  Map<String,Object> yes=body(ok(payroll.decide(approver,k(),id(sent),new PayrollService.Decision(ver(sent),true,null,true))));
+  ok(payroll.reverse(approver,k(),id(yes),new ReverseRequest(ver(yes),"wrong hours")));
+  assertEquals("0",taken(adv),"a reversed run took nothing");
+  Map<String,Object> again=submittedRun(p);
+  assertEquals("30000",taken(adv));
+  Map<String,Object> run=body(ok(payroll.decide(approver,k(),id(again),new PayrollService.Decision(ver(again),true,null,true))));
+  ok(payroll.instruct(instructor,k(),id(run),new PayrollService.Transition(ver(run))));
+  @SuppressWarnings("unchecked") List<Map<String,Object>> pay=(List<Map<String,Object>>)payroll.listInstructions(prep,id(run)).get("items");
+  ok(payroll.confirm(confirmer,k(),id(pay.getFirst()),new Confirmation(true,"PROV-ADV-1",pay.getFirst().get("amount").toString(),"XAF",clock.instant(),null)));
+  long v=admin.queryForObject("SELECT version FROM medicuria_hr.payroll_runs WHERE id=?",Long.class,id(run));
+  UUID close=k();ok(payroll.reconcile(reconciler,close,id(run),new PayrollService.Transition(v)));ok(payroll.reconcile(reconciler,close,id(run),new PayrollService.Transition(v)));
+  assertEquals(1L,count("SELECT count(*) FROM medicuria_hr.pay_advance_repayments WHERE advance_id=? AND run_id=? AND amount=30000",adv,id(run)),"one repayment, booked by the run");
+  assertEquals("30000",taken(adv));
+  UUID nov=id(body(ok(payroll.createPeriod(prep,k(),new PeriodRequest(EMP,CTRY,CUR,LocalDate.parse("2026-11-01"),LocalDate.parse("2026-11-30"))))));
+  ok(payroll.calculate(prep,k(),nov));
+  assertEquals("60000",taken(adv),"November takes the second part only");
+ /** From the approval to the last instalment: nothing is taken before the money is handed over, afterwards each part exactly once, and the asker never records it. */
+ @Test void anAdvanceIsTakenBackOnlyAfterTheHandOverAndEachPartOnce(){
+  UUID s=activeStaff("S1","400000");approvedRules();UUID october=openPeriod();PayRegisterService reg=new PayRegisterService(db);
+  Map<String,Object> agreed=agreedAdvance(reg,s);UUID adv=id(agreed);var hand=new PayRegisterService.PayOutRequest(ver(agreed),"CASH-004");
+  // the page shows "Approved, to pay" from these two answers
+  assertNull(reg.getAdvance(prep,adv).get("paidOutAt"));
+  assertNull(((Map<?,?>)((List<?>)reg.listAdvances(prep,s,"APPROVED",0,25).get("items")).getFirst()).get("paidOutAt"));
+  Map<String,Object> early=body(ok(payroll.calculate(prep,k(),october)));
+  assertEquals("0",taken(adv),"approved, not handed over: not deducted");
+  rejectRun(early);
+  assertEquals("approver_must_be_independent",code(()->reg.payOutAdvance(a(prepId,Perm.PAYMENT_INSTRUCT),k(),adv,hand)),"never by the person who asked");
+  assertEquals("permission_denied",code(()->reg.payOutAdvance(prep,k(),adv,hand)));
+  assertNull(reg.getAdvance(prep,adv).get("paidOutAt"));
+  UUID key=k();ok(reg.payOutAdvance(instructor,key,adv,hand));ok(reg.payOutAdvance(instructor,key,adv,hand));
+  assertEquals(1L,count("SELECT count(*) FROM medicuria_hr.audit_events WHERE action='PAY_OUT'"),"a repeat records nothing more");
+  assertNotNull(reg.getAdvance(prep,adv).get("paidOutAt"));
+  assertNotNull(((Map<?,?>)((List<?>)reg.listAdvances(prep,s,"APPROVED",0,25).get("items")).getFirst()).get("paidOutAt"));
+  // the next run takes one instalment, and keeps it at one through the approval
+  Map<String,Object> sent=submittedRun(october);
+  assertEquals("30000",taken(adv));
+  ok(payroll.decide(approver,k(),id(sent),new PayrollService.Decision(ver(sent),true,null,true)));
+  assertEquals("30000",taken(adv));
+  // the settlement takes the rest once
+  Map<String,Object> f=body(ok(reg.enterSettlement(prep,k(),leaves(s,"10",null))));
+  assertEquals("60000",f.get("advancesOwed"));
+  assertFalse(f.get("advancesNotPaidOut")!=null&&new BigDecimal(f.get("advancesNotPaidOut").toString()).signum()>0);
+  approveSettlement(reg,f);
+  assertEquals("90000",taken(adv));
+  // a later month finds nothing left to take
+  UUID november=id(body(ok(payroll.createPeriod(prep,k(),new PeriodRequest(EMP,CTRY,CUR,LocalDate.parse("2026-11-01"),LocalDate.parse("2026-11-30"))))));
+  ok(payroll.calculate(prep,k(),november));
+  assertEquals("90000",taken(adv),"never twice");
+ }
  /** 90,000 approved, 30,000 a month from October. The money is not handed over yet. */
  Map<String,Object> agreedAdvance(PayRegisterService reg,UUID staffId){
   Map<String,Object> asked=body(ok(reg.requestAdvance(prep,k(),new PayRegisterService.AdvanceRequest(staffId,"ADVANCE","90000","30000",LocalDate.parse("2026-10-01"),null,"School fees"))));

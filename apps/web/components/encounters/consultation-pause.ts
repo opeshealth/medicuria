@@ -31,6 +31,16 @@ export function pauseReason(raw:string):string|null{
 /** PAUSE and RESUME are actions of the same route as START and COMPLETE; the shared type lists only the ones the queue rows use. */
 const asQueueAction=(a:"PAUSE"|"RESUME")=>a as unknown as QueueAction;
 
+/** The doctor's own consultations in progress, read now; null when they could not be read (never "none"). */
+export async function readOwnTickets():Promise<OwnTicket[]|null>{
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
+ try{
+  const r=await fetch(OWN_CONSULTATIONS_API,{method:"GET",headers:{Accept:"application/json"},credentials:"same-origin",cache:"no-store",redirect:"error",signal:controller.signal});
+  return r.status===200?ownTickets(await r.json()):null;
+ }catch{return null;}
+ finally{clearTimeout(timer);}
+}
+
 /**
  * Sends PAUSE or RESUME for one of the clinician's own tickets, at its current revision (read first, because the chart may have been open for long).
  * `kept` is the command of an earlier press whose answer never came: the same press sends it again unchanged, so it is never recorded twice.
@@ -40,13 +50,7 @@ export async function setPause(entryId:string,action:"PAUSE"|"RESUME",reason:str
  const wanted=reason??undefined;
  let command=kept&&sameCommand(kept,{entryId,revision:kept.body.expectedRevision},asQueueAction(action),wanted)?kept:null;
  if(!command){
-  let own:OwnTicket[]|null=null;
-  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
-  try{
-   const r=await fetch(OWN_CONSULTATIONS_API,{method:"GET",headers:{Accept:"application/json"},credentials:"same-origin",cache:"no-store",redirect:"error",signal:controller.signal});
-   own=r.status===200?ownTickets(await r.json()):null;
-  }catch{/* no answer: nothing was sent */}
-  finally{clearTimeout(timer);}
+  const own=await readOwnTickets();
   if(!own)return {outcome:{kind:"unread"},command:null};
   const ticket=own.find(e=>e.entryId===entryId.toLowerCase());
   if(!ticket)return {outcome:{kind:"gone"},command:null};

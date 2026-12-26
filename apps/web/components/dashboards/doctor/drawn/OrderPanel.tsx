@@ -76,7 +76,7 @@ export function OrderPanel({lang,order,what,who,mine,desk,onClose,onChanged,onOr
  const ask=async()=>{
   if(!msg.trim()){setErr(t.needMessage);return;}
   setBusy(true);setErr("");setSaid("");
-  const r=await askDepartment(desk.roles[kind],t.askTitle+" · "+what,recordNumber(order.patientId)+" · "+what+"\n"+msg.trim(),lang);
+  const r=await askDepartment(desk.roles[kind],t.askTitle+" · "+what,recordNumber(order.patientId)+" · "+what.slice(0,150)/* 1000 characters in all: the name of the order gives way, never the message */+"\n"+msg.trim(),lang);
   setBusy(false);
   if(!r.ok){setErr(t.notSent+serverMessage(r.error,lang));return;}
   setMsg("");setAsking(false);setSaid(t.sent);

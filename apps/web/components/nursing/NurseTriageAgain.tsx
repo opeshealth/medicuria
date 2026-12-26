@@ -47,6 +47,7 @@ import {EscalationReminder} from "../triage/EscalationReminder";
 import {noteServiceTime,serviceNow} from "../triage/service-clock";
 import {VITAL_KEY,VitalField,declinedSteps,vitalProblem,type NotMeasured} from "./VitalField";
 import s from "./nurse-triage.module.css";
+import {tooLong} from "../../lib/clinical/kept-text.mjs";
 import c from "./nurse-carry-out.module.css";
 
 type Lang="en"|"fr";
@@ -130,6 +131,8 @@ export function NurseTriageAgain({patientId,caseId,waited,labels,priority=null,o
   if(form.pain.trim()&&!(num(form.pain)>=0&&num(form.pain)<=10))return "pain:"+t.ePain;
   if(why.o2===undefined&&!form.oxygen)return "oxygen:"+t.eOxygen;
   if(!form.ac)return "ac:"+t.ePriority;
+  // The triage note keeps 2000 characters; the choices, the priority and the paper sheet take their part, so 1500 are for what is typed. Refused, never cut.
+  const typed=tooLong(L,[t.main,t.since,t.notes].join(" + "),form.cc.trim()+form.since.trim()+form.tn.trim(),1500);if(typed)return "tn:"+typed;
   if(form.ds!=="none"&&!emergencyLevels.includes(form.ac))return "ac:"+t.eDangerEm.replace("{p}",emergencyLevels.map(c=>priorities.find(p=>p.value===c)?.label??c).join(" / "));
   if((outside.length>(judged.notMade?.length??0)||Object.values(why).includes("UNOBTAINABLE"))&&routineLevels.includes(form.ac))return "ac:"+t.eAbnormal;
   if(notMade&&routineLevels.includes(form.ac)&&keptRoutine.current!==notMade){keptRoutine.current=notMade;return "ac:"+PREGNANT_ROUTINE[L].replace("{l}",notMade);}

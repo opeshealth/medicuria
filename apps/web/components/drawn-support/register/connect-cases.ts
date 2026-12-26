@@ -5,6 +5,7 @@
  * in the outbox for approval. A register shows the service's own records and these cases together; a step on a case goes to the case.
  */
 import {currencyCodeNow} from "../../../lib/facility-currency";
+import {amountDigits,typedMinor} from "../../../lib/typed-amount";
 import {specOf} from "./spec-lookup";
 import {short,str} from "./connect-util";
 import {nameOf,staffNames} from "./staff-names";
@@ -29,14 +30,12 @@ export function caseRow(r:Rec):RegRow{
 /** The drawn amount turned into minor units of the hospital currency (hospital profile); no currency is assumed. */
 export function amountOf(input:Input,field:string|undefined):{amountMinor:number|null;currency:string|null}|{error:string}{
  if(!field)return {amountMinor:null,currency:null};
- const raw=str(input[field]).trim().replace(/\s/g,"").replace(",",".");
+ const raw=str(input[field]).trim();
  if(!raw)return {amountMinor:null,currency:null};
- const n=Number(raw);
- if(!Number.isFinite(n)||n<0)return {error:"invalid_amount"};
  const currency=currencyCodeNow()?.trim().toUpperCase()??"";
- if(!/^[A-Z]{3}$/.test(currency))return {error:"currency_not_configured"};
- const digits=new Intl.NumberFormat("en",{style:"currency",currency}).resolvedOptions().maximumFractionDigits??0;
- return {amountMinor:Math.round(n*10**digits),currency};
+ if(amountDigits(currency)===null)return {error:"currency_not_configured"};
+ const typed=typedMinor(raw,currency);
+ return typed.ok?{amountMinor:typed.minor,currency}:{error:"invalid_amount"};
 }
 /** The cases are read a hundred at a time, newest first. */
 const CUT=100;

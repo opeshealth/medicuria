@@ -15,6 +15,7 @@ import {useSearchParams} from "next/navigation";
 import {useFacilityProfile} from "../../../lib/facility-profile";
 import {CriticalAlerts} from "../kit";
 import {fullAddress} from "../../../lib/patient-context/plain-address.ts";
+import {tooLong} from "../../../lib/clinical/kept-text.mjs";
 import m from "./dw.module.css";
 
 export const dwm=m;
@@ -129,7 +130,8 @@ export function Drawer({title,onClose,children}:{title:string;onClose:()=>void;c
 }
 
 export type Field={k:string;label:string;type?:"text"|"number"|"textarea"|"select"|"date"|"time"|"file"|"checkbox";req?:boolean;options?:[string,string][];value?:string;min?:number|string;max?:number|string;
- /** The longest text the service accepts: the box stops there, so nothing typed is refused for its length. */len?:number};
+ /** The longest text the service accepts: the box stops there, so nothing typed is refused for its length. */len?:number;
+ /** The most characters the service keeps: a longer text is refused with a sentence and stays in the form, never cut. */keep?:number};
 export type FormSpec={title:string;fields:Field[];submit:string;intro?:string;
  /** Present when no service can save this form: its fields show as drawn, are read only, and the submit button is disabled. */
  off?:string;
@@ -159,6 +161,7 @@ export function FormDrawer({spec,onClose,onSaved}:{spec:FormSpec;onClose:()=>voi
   if(off||busy)return;
   const miss=spec.fields.find(f=>f.req&&f.type!=="checkbox"&&!(v[f.k]??"").trim());
   if(miss){setErr(tr("Fill in: ","Renseignez : ")+miss.label);return;}
+  for(const f of spec.fields){const x=(v[f.k]??"").trim();if(f.keep&&x.length>f.keep){setErr(tr(tooLong("en",f.label,x,f.keep),tooLong("fr",f.label,x,f.keep)));document.getElementById("f-"+f.k)?.focus();return;}}
   setBusy(true);setErr("");
   const bad=await spec.run!(v);
   setBusy(false);

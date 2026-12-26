@@ -45,6 +45,7 @@ import {PrintFooter,PrintLetterhead,PrintTitle,PrintWatermark,usePrintLetterhead
 import {afterStep,draftFor,type Draft} from "./draft-steps";
 import {NurseDocumentCreate,type NurseDocumentKind} from "./NurseDocumentCreate";
 import {NurseCarePlanRoute} from "../nursing/NurseCarePlanForm";
+import {tooLong} from "../../lib/clinical/kept-text.mjs";
 import {printFrameWithRelease} from "../print/print-release";
 
 type Lang="en"|"fr";
@@ -548,7 +549,8 @@ function DoctorDocumentCreate({patientId,kind,lang,onClose,onSaved}:{patientId:s
    if(!lastDay){setBad("from");setToast(t.eFrom);document.getElementById("ddc-from")?.focus();return;}
   }
   if(!body.trim()){setBad("body");setToast(t.eBodyDoc);document.getElementById("ddc-body")?.focus();return;}
-  const text=[kind==="sick"?t.sickDays.replace(" *","")+": "+days.trim():null,kind==="sick"?t.sickOffer+": "+showDate(from,lang)+" - "+showDate(lastDay,lang):null,kind==="sick"&&reason.trim()?t.sickReason.replace(/ \(.*\)$/,"")+": "+reason.trim():null,body.trim()].filter(Boolean).join("\n").slice(0,8000);
+  const text=[kind==="sick"?t.sickDays.replace(" *","")+": "+days.trim():null,kind==="sick"?t.sickOffer+": "+showDate(from,lang)+" - "+showDate(lastDay,lang):null,kind==="sick"&&reason.trim()?t.sickReason.replace(/ \(.*\)$/,"")+": "+reason.trim():null,body.trim()].filter(Boolean).join("\n");
+  const long=tooLong(lang,t.docBody,text,8000);if(long){setBad("body");setToast(long);document.getElementById("ddc-body")?.focus();return;}
   // The note service refuses an empty title: a cleared one falls back to the kind of document.
   const named=(title.trim()||(kind==="sick"?t.sickName:t.reportName)).slice(0,160);
   const cmd=intent.current=draftFor(intent.current,JSON.stringify([patientId,encounter,kind]),JSON.stringify([named,text]),uuidV4);
@@ -590,7 +592,7 @@ function DoctorDocumentCreate({patientId,kind,lang,onClose,onSaved}:{patientId:s
    <div className={styles.field}><label htmlFor="ddc-reason">{t.sickReason}</label>
     <input id="ddc-reason" maxLength={500} value={reason} aria-describedby="ddc-reason-note" onChange={e=>setReason(e.target.value)}/><span id="ddc-reason-note">{t.sickReasonNote}</span></div>
   </>}
-  <PaperSheetLine lang={lang==="fr"?"fr":"en"} onAdd={line=>setBody(v=>withPaperLine(v,line).slice(0,8000))}/>
+  <PaperSheetLine lang={lang==="fr"?"fr":"en"} onAdd={line=>setBody(v=>withPaperLine(v,line))}/>
   <div className={styles.field}><label htmlFor="ddc-body">{t.docBody}</label>
    <textarea id="ddc-body" rows={6} maxLength={8000} value={body} aria-invalid={bad==="body"||undefined} aria-required="true" onChange={e=>setBody(e.target.value)}/></div>
   {savedNote&&signed?<p role="status">{t.signedDoc}</p>:savedNote?<p role="status">{t.savedDraftDoc} <PatientTaskLink screen="M05-S02" patient={patientId} encounter={encounter} note={savedNote} className="button-secondary"><Check aria-hidden="true"/>{t.editor}</PatientTaskLink></p>:null}

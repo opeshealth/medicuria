@@ -55,6 +55,8 @@ const timeline=async(row:RegRow)=>{
  * a unit is found by its exact number, a patient by the exact patient reference, a carrier among the staff on shift who may receive
  * custody. Grouping, crossmatch, compatibility, the independent receiver and the two bedside checks stay the service's checks. */
 const fail=(error:string,status=400):ActResult=>({ok:false,error,status});
+/** What the person wrote, or null when it is longer than the service keeps (500): then it is refused with a sentence, never cut. */
+const words500=(v:unknown):string|null=>{const x=str(v).trim();return x.length>500?null:x;};
 const done=(r:{ok:true}|{ok:false;error:string;status:number}):ActResult=>r.ok?{ok:true}:{ok:false,error:r.error,status:r.status};
 /** Typed codes (unit, sample, box, place) keep their letters; spaces become "-" because the service takes codes without spaces. */
 const codeOf=(v:unknown)=>str(v).trim().replace(/\s+/g,"-");
@@ -262,7 +264,8 @@ const intake:Connector={
   return step==="a0"?[...testsOf(rules,u.productCode)].map(testField):step==="a1"&&!str(u.intakeStorageCode)?[placeField(rules)]:[];
  },
  // Receive a unit (V1260): the service gives the local unit number and the expiry from the facility's shelf life for the product.
- rights:{create:"m15:intake",act:{a0:"m15:intake",a1:"m15:screen_review",a2:"m15:screen_review"}},
+ // Release: the service takes the second-check right or the screening-review right (BloodStore.requireChecker); a reject needs the review right.
+ rights:{create:"m15:intake",act:{a0:"m15:intake",a1:["m15:second_check","m15:screen_review"],a2:"m15:screen_review"}},
  create:async(input:Input):Promise<ActResult>=>{
   const collectedAt=dayStart(input.f1),productCode=PRODUCT[str(input.f2)];
   if(!collectedAt||!productCode)return fail("invalid_blood_reference");
@@ -280,6 +283,7 @@ const labRow=(x:LabResult,all:LabResult[],names:Map<string,string>):RegRow=>({id
   ...(x.secondCheckedAt?[{at:x.secondCheckedAt,by:nameOf(names,x.secondCheckedBy),what:b("Second check done afterwards","Second contrôle fait après")}]:[])]});
 /** Verifies or refuses a laboratory result at the version read; the service decides who may. */
 const verify=async(row:RegRow,input:Input):Promise<ActResult>=>{
+ if(input.answer==="WRONG"&&str(input.note).trim().length>300)return fail("text_over_300");
  const decided=decisionOf(input);if(!decided)return fail("lab_refusal_reason_required");
  const r=await api<unknown>("POST","lab-decision/"+row.key,{body:{expectedVersion:row.version,...decided}});
  // The result is saved: keeping the bag is a help of the same press and never turns a saved check into a failure.
@@ -432,16 +436,16 @@ const monitor:Connector={
  detail:timeline,
  rights:{create:"m15:administer",act:{a0:"m15:monitor",a1:"m15:monitor",a2:"m15:monitor",a3:"m15:monitor"}},
  act:{
-  a0:async(row,input)=>done(await unitStep(row.raw as Unit,"RECORD_OBSERVATION",{observationCode:"OBSERVATION",note:str(input.why).trim().slice(0,500)})),
+  a0:async(row,input)=>{const note=words500(input.why);return note===null?fail("text_over_500"):done(await unitStep(row.raw as Unit,"RECORD_OBSERVATION",{observationCode:"OBSERVATION",note}));},
   a1:async(row,input)=>{
    const volumeMl=Number(input.volume);if(!Number.isInteger(volumeMl)||volumeMl<1||volumeMl>2000)return fail("transfused_volume_invalid");
    return done(await unitStep(row.raw as Unit,"COMPLETE_TRANSFUSION",{volumeMl}));
   },
   // Suspected reaction: stop. Category and grade are left for the physician's review; the doctors are told by the service at once.
-  a2:async(row,input)=>done(await reactionStep(row.raw as Unit,str(input.why).trim().slice(0,500))),
+  a2:async(row,input)=>{const note=words500(input.why);return note===null?fail("text_over_500"):done(await reactionStep(row.raw as Unit,note));},
   // Escalate to doctor: a message to the doctor who asked for the blood and to the reviewers on shift, kept on the timeline. The line stays
   // urgent until a physician has reviewed the reaction (service rule), so it does not close here.
-  a3:async(row,input)=>done(await unitStep(row.raw as Unit,"ESCALATE_REACTION",{note:str(input.why).trim().slice(0,500)})),
+  a3:async(row,input)=>{const note=words500(input.why);return note===null?fail("text_over_500"):done(await unitStep(row.raw as Unit,"ESCALATE_REACTION",{note}));},
  },
  actFields:(_,step)=>step==="a1"?[{k:"volume",l:b("Volume given (mL)","Volume transfusé (mL)"),t:"number",r:true}]:[],
  // Start a transfusion: needs two passed bedside checks (service), then the observations before are kept as the first observation.
@@ -449,7 +453,8 @@ const monitor:Connector={
   const patient=await patientOf(input.f0);if(!patient)return fail("patient_not_found_exactly");
   const u=await unitByNumber(input.f1);if(!isUnit(u))return u;
   if(!samePatient(u,patient))return fail("patient_does_not_match_reservation",409);
-  const before=[str(input.f2).trim()?"Start "+str(input.f2).trim():"",str(input.f3).trim()].filter(Boolean).join(" · ").slice(0,500);
+  const before=[str(input.f2).trim()?"Start "+str(input.f2).trim():"",str(input.f3).trim()].filter(Boolean).join(" · ");
+  if(before.length>500)return fail("text_over_500");
   // The transfusion started but its first observations did not reach the service: pressing again writes only those, it does not start twice.
   if(before&&upper(u.state)==="ADMINISTERED"&&upper(u.reservation?.status)==="ADMINISTERED"){
    const seen=await api<TxEvent[]>("GET","transfusion/"+u.unitId);if(!seen.ok)return done(seen);
@@ -470,8 +475,8 @@ const reactions:Connector={
   log:x.reportedAt?[{at:x.reportedAt,by:nameOf(names,x.reportedBy),what:b("Reaction reported","Réaction signalée")}]:[]})));},
  detail:timeline,
  // Conclude: the review by a doctor who is not the one who reported it (service rule). The reason written is the conclusion.
- act:{a1:async(row,input)=>{const x=row.raw as OpenReaction;return done(await sendOnce("action/"+x.unitId,{action:"REVIEW_REACTION",expectedVersion:x.version,
-  review:{imputability:str(input.imputability),category:str(input.category)||null,severity:str(input.severity)||null,note:str(input.why).trim().slice(0,500)}}));}},
+ act:{a1:async(row,input)=>{const x=row.raw as OpenReaction,note=words500(input.why);if(note===null)return fail("text_over_500");return done(await sendOnce("action/"+x.unitId,{action:"REVIEW_REACTION",expectedVersion:x.version,
+  review:{imputability:str(input.imputability),category:str(input.category)||null,severity:str(input.severity)||null,note}}));}},
  actFields:(_,step)=>step==="a1"?REVIEW:[],
  // Report a reaction on the running transfusion: category and grade are left for the physician's review (NOT_YET_KNOWN, NOT_YET_GRADED).
  rights:{create:"m15:monitor",act:{a1:"m15:reaction_review"}},
@@ -479,7 +484,8 @@ const reactions:Connector={
   const patient=await patientOf(input.f0);if(!patient)return fail("patient_not_found_exactly");
   const u=await unitByNumber(input.f1);if(!isUnit(u))return u;
   if(!samePatient(u,patient))return fail("patient_does_not_match_reservation",409);
-  const note=("Signs: "+str(input.f2).trim()+"\nAction taken: "+str(input.f3).trim()).slice(0,500);
+  const note="Signs: "+str(input.f2).trim()+"\nAction taken: "+str(input.f3).trim();
+  if(note.length>500)return fail("text_over_500");
   return done(await reactionStep(u,note));
  },
  classic:base+"/transfusion-monitoring-and-reaction?classic=1",
@@ -583,7 +589,8 @@ const requests:Connector={
   const patientRef=await patientOf(input[PATIENT_KEY]||input.f0);if(!patientRef)return fail("patient_not_found_exactly");
   const product=PRODUCT[str(input.f2)],urgency=URGENCY[str(input.f4)];
   if(!product||!urgency)return fail("invalid_blood_action");
-  const indication=[str(input.f5).trim(),"Ward: "+str(input.f1).trim(),"Prescriber: "+str(input.f6).trim()].join("\n").slice(0,1000);
+  const indication=[str(input.f5).trim(),"Ward: "+str(input.f1).trim(),"Prescriber: "+str(input.f6).trim()].join("\n");
+  if(indication.length>1000)return fail("text_over_1000");
   return done(await sendOnce("requests",{patientRef,product,units:Number(input.f3),urgency,indication,consentRecorded:input.f7===true}));
  },
 };

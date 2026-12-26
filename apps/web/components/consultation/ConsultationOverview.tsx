@@ -16,6 +16,7 @@ import {
 import {countForVisit,progressSummary,stepState,type CountedStep} from "../../lib/consultation/consultation-progress.mjs";
 import {orderTests,testLabel,testNameMap,type OrderTest} from "../../lib/consultation/lab-test-names.mjs";
 import {bff} from "../../lib/clinical-bff";
+import {cachedGetJson} from "../../lib/request-cache.mjs";
 import {allergyCall} from "../../lib/allergies/client";
 import {activeAllergies,allergyGapWords,allergyWords,readAllergySummary} from "../../lib/allergies/allergy-reading.mjs";
 import {stateLabel} from "../../lib/clinical/server-message";
@@ -696,10 +697,10 @@ export default function ConsultationOverview({
  },[patientId,encounterId,reload]);
 
  useEffect(()=>{setChartCode("");},[chart]);
- // Test names, read once: the same active test list the order drawer offers. A failed read keeps the codes on screen.
+ // Test names, read once: the same active test list the order drawer offers, in the same request when both are drawn together. A failed read keeps the codes on screen.
  useEffect(()=>{
   let live=true;
-  void bff<{versions?:unknown}>("lab","GET","config/TEST").then(r=>{if(live&&r.ok)setTestNames(testNameMap(r.data?.versions));});
+  void cachedGetJson("/api/lab/proxy/config/TEST",{ttlMs:0,sameMoment:true}).then(r=>{if(live&&r.status===200)setTestNames(testNameMap((r.body as {versions?:unknown}|null)?.versions));});
   return()=>{live=false;};
  },[]);
 

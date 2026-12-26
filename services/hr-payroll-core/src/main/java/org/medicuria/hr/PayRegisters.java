@@ -220,6 +220,7 @@ public class PayRegisters {
   BigDecimal base=money(r.baseAmount(),true),step=money(r.stepAmount(),false);
   String why=note(r.reason(),false);
   return db.command(a,cmd,"PAY_GRADE",r,()->{
+   TypedPay.check(TypedPay.ofHospital(db),r.baseAmount(),r.stepAmount());
    if(!db.rows("SELECT 1 FROM medicuria_hr.pay_grades WHERE code=? AND status IN ('PROPOSED','APPROVED')",r.code()).isEmpty())throw new Violation("duplicate_record");
    return insertGrade(a,cmd,r.code(),r.nameEn().strip(),r.nameFr().strip(),base,step,null,why);
   });
@@ -231,6 +232,7 @@ public class PayRegisters {
   BigDecimal base=money(r.baseAmount(),true),step=money(r.stepAmount(),false);
   String why=note(r.reason(),false);
   return db.command(a,cmd,"PAY_GRADE_CHANGE|"+id,r,()->{
+   TypedPay.check(TypedPay.ofHospital(db),r.baseAmount(),r.stepAmount());
    List<Map<String,Object>> rows=db.rows("SELECT * FROM medicuria_hr.pay_grades WHERE id=? FOR UPDATE",id);
    if(rows.isEmpty())throw new Violation("not_found");
    Map<String,Object> g=rows.getFirst();

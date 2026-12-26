@@ -19,7 +19,7 @@
  * recorded on the vital-signs screen, linked below.
  */
 import {DateInput} from "../ui/DateInput";
-import {useCallback,useEffect,useRef,useState} from "react";
+import {useCallback,useEffect,useRef,useState,type RefObject} from "react";
 import {CheckCheck,Droplet,Play,ShieldAlert,UserSearch} from "lucide-react";
 import {WordIcon} from "../ui/WordIcon";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -27,7 +27,7 @@ import {showTime} from "../../lib/facility-profile";
 import {serverMessage} from "../../lib/clinical/server-message";
 import {uuidV4} from "../../lib/uuid";
 import {allUnits,api,ref,uuid,type Unit} from "../../lib/blood-bank/client";
-import {bagAsRead,compareIdentity,productWords,readWristband,shortRecord} from "../../lib/blood-bank/bedside";
+import {bagAsRead,compareIdentity,productWords,readWristband,shortRecord,transfusionTyped} from "../../lib/blood-bank/bedside";
 import {facilityInputToIso} from "../dashboards/kit/index";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {PatientTaskLink} from "../encounters/PatientTaskLink";
@@ -92,7 +92,8 @@ export const TRANSFUSION_TEXT={
 /**
  * Bedside steps of a transfusion. The scanned unit and the patient's wristband must match before it can start; each step carries the unit's version.
  */
-export function NurseTransfusion({patientId,encounterId}:{patientId:string;encounterId:string}){
+/** typed: tells the ward round which field holds text that is not sent, so the round does not go on and lose it; "" when there is none. */
+export function NurseTransfusion({patientId,encounterId,typed}:{patientId:string;encounterId:string;typed?:RefObject<string>}){
  const [lang]=useShellLanguage();const L:Lang=lang==="fr"?"fr":"en";const t=TRANSFUSION_TEXT[L];
  const pid=patientId.toLowerCase();
  // The person is named, so that the nurse compares a name with the wristband and never a technical number.
@@ -115,6 +116,9 @@ export function NurseTransfusion({patientId,encounterId}:{patientId:string;encou
  useEffect(()=>{void load();},[load,tick]);
  const unit=units?.find(u=>u.unitId===unitId)??units?.[0]??null;
  useEffect(()=>{if(unit&&unit.unitId!==unitId)setUnitId(unit.unitId);},[unit]); // eslint-disable-line react-hooks/exhaustive-deps
+ const waiting=transfusionTyped(units===null?null:unit??"none",{observation:obsCode,volume,category:rxCategory,severity:rxSeverity,onset:rxOnset,stopped:rxStopped,note:rxNote,signs});
+ useEffect(()=>{if(typed)typed.current=waiting;},[typed,waiting]);
+ useEffect(()=>()=>{if(typed)typed.current="";},[typed]);
  const wrist=readWristband(wristband);
  const bedsidePatient=pickPatient?pid:(wrist.kind==="patient"?wrist.patientId:"");
  const identity=compareIdentity(unit?.reservation?.patientRef,bedsidePatient);
@@ -124,7 +128,9 @@ export function NurseTransfusion({patientId,encounterId}:{patientId:string;encou
   try{
    const r=await api<Unit>("POST","action/"+unit.unitId,{body:{...body,commandId:cmds.id(action,body)}});
    if(!r.ok){cmds.done(action,body);if(r.error==="bedside_identity_mismatch")setStop(true);else setMsg(t.refused+serverMessage(r.error,L));setTick(n=>n+1);return;}
-   cmds.done(action,body);setMsg(t.saved);setObsCode("");setVolume("");setTickBag(false);setTickId(false);setTickConsent(false);setTick(n=>n+1);
+   cmds.done(action,body);setMsg(t.saved);
+   if(action==="REPORT_REACTION"){setRxCategory("");setRxSeverity("");setRxOnset("");setRxStopped("");setRxNote("");setSigns([]);}
+   setObsCode("");setVolume("");setTickBag(false);setTickId(false);setTickConsent(false);setTick(n=>n+1);
   }finally{setBusy(false);}
  };
  const bedsideCheck=async()=>{

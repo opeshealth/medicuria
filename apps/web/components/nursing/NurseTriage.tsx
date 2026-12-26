@@ -55,6 +55,7 @@ import s from "./nurse-triage.module.css";
 // <total-nurse-3> begin: the drawn "Triage again" (repeat triage, M03-S04 reassessment)
 import {fullAddress} from "../../lib/patient-context/plain-address.ts";
 import {NurseTriageAgain} from "./NurseTriageAgain";
+import {tooLong} from "../../lib/clinical/kept-text.mjs";
 // <total-nurse-3> end
 
 type Lang="en"|"fr";
@@ -410,6 +411,8 @@ export function NurseTriage({again:openAgain=false}:{again?:boolean}={}){
   if(form.pain.trim()&&!(num(form.pain)>=0&&num(form.pain)<=10))return "pain:"+t.ePain;
   if(why.o2===undefined&&!form.oxygen)return "oxygen:"+t.eOxygen;
   if(!form.ac)return "ac:"+t.ePriority;
+  // The triage note keeps 2000 characters; the choices, the priority and the paper sheet take their part, so 1500 are for what is typed. Refused, never cut.
+  const typed=tooLong(L,[t.main,t.since,t.notes].join(" + "),form.cc.trim()+form.since.trim()+form.tn.trim(),1500);if(typed)return "tn:"+typed;
   const em=emergencyLevels.includes(form.ac),rou=routineLevels.includes(form.ac);
   if(form.ds!=="none"&&!em)return "ac:"+t.eDangerEm.replace("{p}",emergencyLevels.map(c=>priorities.find(p=>p.value===c)?.label??c).join(" / "));
   if((judged.outside.length>(judged.notMade?.length??0)||Object.values(why).includes("UNOBTAINABLE"))&&rou)return "ac:"+t.eAbnormal;

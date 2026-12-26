@@ -41,6 +41,7 @@ import act from "../shared-pickers/actions.module.css";
 import bb from "./bed-board.module.css";
 import {PaymentWait} from "./PaymentWait";
 import {NotARelease} from "./NotARelease";
+import {askedRelease,stillThere,type AskedRelease} from "../../lib/beds/release-question";
 import {isDischargeWait,type DischargeWaitCode} from "../../lib/beds/discharge-payment.mjs";
 import {ChartCard,ChartGrid,PrintRow,drawnStyles} from "../nursing/NursePage";
 import {InpatientCarePlans,useStayPlans} from "../nursing/NurseInpatientExtras";
@@ -141,7 +142,7 @@ const dict={
   pick:"Select a bed first.",noWards:"No wards in your facility.",noBeds:"No beds in this ward.",notCertified:"Bed information is shown as recorded at your hospital.",
   lookup:"Show current bed",found:"Current bed",none:"This stay has no bed at present.",
   all:"All",dirty:"To clean",isolation:"Isolation",filterLabel:"Filter beds by status",searchBeds:"Search bed, bay or occupant",noMatchingBeds:"No beds match the active filter.",
-  confirmReleaseTitle:"Confirm bed release",confirmReleaseAction:"Release bed",loading:"Loading…",confirmFor:"for",yes:"Confirm",chart:"Patient chart",vitals:"Vital signs",mar:"Medication chart",discharge:"Discharge",openFor:"Open for this patient",
+  confirmReleaseTitle:"Confirm bed release",releaseChanged:"Nothing was released: the patient in this bed changed while the question was open. Look at the bed again before you release it.",confirmReleaseAction:"Release bed",loading:"Loading…",confirmFor:"for",yes:"Confirm",chart:"Patient chart",vitals:"Vital signs",mar:"Medication chart",discharge:"Discharge",openFor:"Open for this patient",
   roundsTab:"Ward rounds",floorplan:"Floor plan",table:"Table",roundOverdue:"Round overdue",roundOk:"Rounded",noRoundFrequency:"Round frequency not set up",metaSynced:"Cleaning, isolation, cohort, acuity and discharge dates are synced across ward workstations.",
   bedPrep:"Bed preparation & safety",markClean:"Mark clean",selectForTransfer:"Move to another bed",moveWard:"To ward",moveBed:"To bed",chooseBed:"Choose a bed",moveNone:"No free bed on this ward. Choose another ward.",transferReady:"Patient selected for transfer. Now select a free destination bed.",
   confirmOutTitle:"Take bed out of service",confirmOutAction:"Take out of service",
@@ -160,7 +161,7 @@ const dict={
   pick:"Sélectionnez d'abord un lit.",noWards:"Aucun service dans votre établissement.",noBeds:"Aucun lit dans ce service.",notCertified:"Les informations de lit sont affichées telles qu'enregistrées dans votre établissement.",
   lookup:"Afficher le lit actuel",found:"Lit actuel",none:"Ce séjour n'a pas de lit pour le moment.",
   all:"Tous",dirty:"À nettoyer",isolation:"Isolement",filterLabel:"Filtrer les lits par état",searchBeds:"Rechercher un lit, secteur ou occupant",noMatchingBeds:"Aucun lit ne correspond au filtre actif.",
-  confirmReleaseTitle:"Confirmer la libération du lit",confirmReleaseAction:"Libérer le lit",loading:"Chargement…",confirmFor:"pour",yes:"Confirmer",chart:"Dossier patient",vitals:"Signes vitaux",mar:"Feuille d'administration",discharge:"Sortie",openFor:"Ouvrir pour ce patient",
+  confirmReleaseTitle:"Confirmer la libération du lit",releaseChanged:"Aucun lit n’a été libéré : le patient de ce lit a changé pendant la question. Regardez de nouveau le lit avant de le libérer.",confirmReleaseAction:"Libérer le lit",loading:"Chargement…",confirmFor:"pour",yes:"Confirmer",chart:"Dossier patient",vitals:"Signes vitaux",mar:"Feuille d'administration",discharge:"Sortie",openFor:"Ouvrir pour ce patient",
   roundsTab:"Tournées",floorplan:"Plan",table:"Tableau",roundOverdue:"Tournée en retard",roundOk:"Visité",noRoundFrequency:"Fréquence des tournées non configurée",metaSynced:"Les repères de nettoyage, d'isolement, de cohorte, d'acuité et de sortie sont synchronisés sur le service.",
   bedPrep:"Préparation & sécurité du lit",markClean:"Marquer propre",selectForTransfer:"Changer de lit",moveWard:"Vers le service",moveBed:"Vers le lit",chooseBed:"Choisir un lit",moveNone:"Aucun lit libre dans ce service. Choisissez un autre service.",transferReady:"Patient sélectionné pour le transfert. Choisissez maintenant un lit de destination libre.",
   confirmOutTitle:"Mettre le lit hors service",confirmOutAction:"Mettre hors service",
@@ -206,7 +207,8 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
  // Patients are always a list (owner rule): the board opens on the patient list; the floor plan of empty and occupied beds stays one tab away.
  const [bedView,setBedView]=useState<"grid"|"table"|"rounds">(fixedWard?"grid":"table");
  const [evsMeta,setEvsMeta]=useState<Record<string,BedMeta>>({});
- const [confirmRelease,setConfirmRelease]=useState(false);
+ /** The question "Release bed": the patient and stay it was opened for, with the words shown. */
+ const [releaseAsked,setReleaseAsked]=useState<(AskedRelease&{bed:string;name:string})|null>(null);
  const [confirmOutOfService,setConfirmOutOfService]=useState(false);
  const [clearanceBlocked,setClearanceBlocked]=useState<{route:string;body:Record<string,unknown>;code:DischargeWaitCode}|null>(null);
  const {ask,dialog}=useConfirmDialog(lang),chosenName=usePatientIdentities(uuid.test(f.patient)?[f.patient]:[]);
@@ -472,12 +474,16 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
  };
  const ledger=useRef(commandLedger());
  const release=()=>{if(!bed||!bed.assignmentId){setNotice(t.needOccupied);return;}
-  setConfirmRelease(true);};
+  const asked=askedRelease(bed);if(asked)setReleaseAsked({...asked,bed:bed.bed,name:occupantOf(bed)});};
+ /** The name found meanwhile, else the one shown when the question opened (the patient may have left the board). */
+ const askedName=(a:{patientId:string|null;name:string})=>a.patientId&&who[a.patientId]?patientLabel(who[a.patientId],lang):a.name;
  const executeRelease=()=>{
-  setConfirmRelease(false);
-  if(!bed||!bed.assignmentId)return;
-  const intent=["release",bed.assignmentId,f.releaseReason].join("|");
-  void run("release/"+bed.assignmentId,{commandId:commandFor(intent),reason:f.releaseReason},intent).then(ok=>{if(ok)setBedForm("");});
+  const asked=releaseAsked;setReleaseAsked(null);
+  if(!asked)return;
+  // PATIENT SAFETY: the board was read again under the question and somebody else is in the bed, or nobody.
+  if(!stillThere(asked,beds)){setNotice(t.releaseChanged);return;}
+  const intent=["release",asked.assignmentId,f.releaseReason].join("|");
+  void run("release/"+asked.assignmentId,{commandId:commandFor(intent),reason:f.releaseReason},intent).then(ok=>{if(ok)setBedForm("");});
  };
  const service=(inService:boolean)=>{
   if(!bed){setNotice(t.pick);return;}
@@ -931,16 +937,16 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
   {screen==="M04-S05"&&<TransferCommandsPanel lang={lang}/>}
   {screen==="M04-S05"&&<DispositionPanel lang={lang}/>}
   <ConfirmDialog
-   open={confirmRelease&&Boolean(bed?.assignmentId)}
+   open={releaseAsked!==null}
    lang={lang}
    tone="danger"
    busy={busy}
    title={t.confirmReleaseTitle}
-   message={bed?(lang==="fr"
-    ?`Libérer le lit ${bed.bed} (${occupantOf(bed)}) avec le motif « ${stateLabel(f.releaseReason,lang)} » ?`
-    :`Release bed ${bed.bed} (${occupantOf(bed)}) with reason "${stateLabel(f.releaseReason,lang)}"?`):""}
+   message={releaseAsked?(lang==="fr"
+    ?`Libérer le lit ${releaseAsked.bed} (${askedName(releaseAsked)}) avec le motif « ${stateLabel(f.releaseReason,lang)} » ?`
+    :`Release bed ${releaseAsked.bed} (${askedName(releaseAsked)}) with reason "${stateLabel(f.releaseReason,lang)}"?`):""}
    confirmLabel={t.confirmReleaseAction}
-   onCancel={()=>setConfirmRelease(false)}
+   onCancel={()=>setReleaseAsked(null)}
    onConfirm={executeRelease}
   />
   <ConfirmDialog

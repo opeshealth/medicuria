@@ -8,6 +8,7 @@ import {RECORD_KINDS,loadPersonShifts,type Row} from "../../../lib/hr/people/sou
 import {OWN_FIELDS,ownOptions,ownRequest,ownWord,readChoices,type Choices,type OwnKind} from "../../../lib/hr/own-requests";
 import {localiseCurrency} from "../../../lib/facility-currency";
 import {facilityCurrencyCode,facilityDayOf,facilityInstant,facilityToday,showTime} from "../../../lib/facility-profile";
+import {AMOUNT_WORDS,typedMajor} from "../../../lib/typed-amount";
 import {addDays} from "../../../lib/hr/people/staff-work";
 import type {FormField,FormSpec} from "./Frame";
 /** Drops empty values: the service keeps only what was filled in. */
@@ -15,6 +16,9 @@ const clean=(v:Record<string,string|undefined>)=>Object.fromEntries(Object.entri
 
 export type Env={lang:Lang;t:(en:string,fr:string)=>string;role:Role;openForm:(f:FormSpec)=>void;say:(m:string)=>void};
 const local=(message:string):Failure=>({ok:false,kind:"invalid",status:0,code:"local",details:[message]});
+/** An amount as the pay service takes it; null when it is refused ("250.000" is never 250). */
+const amountOf=(typed:string|undefined)=>typedMajor(typed??"",facilityCurrencyCode());
+const badAmount=(env:Env)=>local(env.t(AMOUNT_WORDS.en,AMOUNT_WORDS.fr));
 
 export function fieldOf(f:Field,lang:Lang,req?:boolean):FormField{
  const base={k:f.k,label:pick(f.l,lang),req:req??!!f.req};
@@ -112,7 +116,8 @@ export function createSpec(c:Collection,env:Env,o:{staffId?:string;own?:boolean;
  }
  if(c.key==="cover")note=t("Sending opens a new draft of the latest published roster for that day. Place the replacement in the draft and submit it: another person reviews it before it is published. The reason is not stored by the roster.","L’envoi ouvre un nouveau brouillon du dernier planning publié pour ce jour. Placez le remplaçant dans le brouillon et soumettez-le : une autre personne le vérifie avant publication. Le motif n’est pas enregistré par le planning.");
  // One's own advance: the service takes the person from the sign-in, and somebody else decides.
- if(c.key==="advances"&&self)run=async(v,key)=>{const total=Number(v.amount),months=Math.max(1,Number(v.months||1));
+ if(c.key==="advances"&&self)run=async(v,key)=>{const typed=amountOf(v.amount);if(v.amount&&typed===null)return badAmount(env);
+  const total=Number(typed),months=Math.max(1,Number(v.months||1));
   if(!(total>0))return local(t("Give the amount.","Indiquez le montant."));
   return call("POST","me/advances",{key,body:{totalAmount:String(total),monthlyAmount:String(Math.ceil(total/months)),firstMonth:facilityToday().slice(0,7)+"-01",reason:v.reason}});};
  if(!run)run=CREATE_CALLS[c.key]?.(env,o.staffId);
@@ -172,11 +177,12 @@ const CREATE_CALLS:Record<string,(env:Env,staffId?:string)=>FormSpec["run"]>={
  // A contract draft carries the employer, country, currency and pay basis of the person's latest contract (set by HR in the staff file).
  contracts:(env,fixed)=>async(v,key)=>{
   const id=fixed??v.staff;if(!id)return local(env.t("Choose the employee.","Choisissez l’employé."));
+  const base=amountOf(v.base);if(base===null)return badAmount(env);
   const s=await staffHead(id);if(!s.ok)return s;
   const last=(s.data.contracts??[]).find(x=>x.employerCode&&x.countryCode);
   if(!last)return local(env.t("Record the first contract from the staff file (employer and country).","Saisissez le premier contrat depuis le dossier (employeur et pays)."));
   return call("POST",`staff/${encodeURIComponent(id)}/contracts`,{key,body:{employerCode:last.employerCode,countryCode:last.countryCode,
-   currency:last.currency??facilityCurrencyCode(),payBasis:last.payBasis??"MONTHLY",baseAmount:v.base,positionId:last.positionId??s.data.positionId??null,
+   currency:last.currency??facilityCurrencyCode(),payBasis:last.payBasis??"MONTHLY",baseAmount:base,positionId:last.positionId??s.data.positionId??null,
    effectiveFrom:v.from,effectiveTo:v.to||null}});
  },
  positions:env=>async(v,key)=>{
@@ -201,8 +207,9 @@ const CREATE_CALLS:Record<string,(env:Env,staffId?:string)=>FormSpec["run"]>={
  // A pay adjustment on an open month: the drawn month (YYYY-MM) to the period that covers it.
  adjustments:(env,fixed)=>async(v,key)=>{
   const id=fixed??v.staff;if(!id)return local(env.t("Choose the employee.","Choisissez l’employé."));
+  const value=amountOf(v.value);if(value===null)return badAmount(env);
   const p=await periodFor(v.period,env);if(typeof p!=="object"||!("id" in p))return p as Failure;
-  return call("POST","adjustments",{key,body:{periodId:p.id,staffId:id,kind:v.kind,amount:v.value,reason:v.reason,correctsRunId:null}});
+  return call("POST","adjustments",{key,body:{periodId:p.id,staffId:id,kind:v.kind,amount:value,reason:v.reason,correctsRunId:null}});
  },
  // A new pay month copies the employer, country and currency of the latest month (set at installation).
  "pay-periods":env=>async(v,key)=>{
@@ -246,7 +253,8 @@ const CREATE_CALLS:Record<string,(env:Env,staffId?:string)=>FormSpec["run"]>={
  },
  advances:(env,fixed)=>async(v,key)=>{
   const id=fixed??v.staff;if(!id)return local(env.t("Choose the employee.","Choisissez l’employé."));
-  const months=Math.max(1,Number(v.months||1));const total=Number(v.amount);
+  const typed=amountOf(v.amount);if(v.amount&&typed===null)return badAmount(env);
+  const months=Math.max(1,Number(v.months||1));const total=Number(typed);
   if(!(total>0))return local(env.t("Give the amount.","Indiquez le montant."));
   const first=facilityToday().slice(0,7)+"-01";
   return call("POST","advances",{key,body:{staffId:id,kind:v.kind==="LOAN"?"LOAN":"ADVANCE",totalAmount:String(total),monthlyAmount:String(Math.ceil(total/months)),firstMonth:first,reference:null,reason:v.reason}});
@@ -266,7 +274,8 @@ const CREATE_CALLS:Record<string,(env:Env,staffId?:string)=>FormSpec["run"]>={
  // allowance types (V761), so only the base and the step go to the grade.
  "salary-scales":env=>async(v,key)=>{
   if(!v.grade||!(Number(v.base)>0))return local(env.t("Give the grade and the monthly base.","Indiquez le grade et la base mensuelle."));
-  return call("POST","pay-grades",{key,body:{code:codeOf(v.grade),nameEn:v.grade.trim(),nameFr:v.grade.trim(),baseAmount:String(v.base),stepAmount:"0",reason:v.step?`Step ${v.step}`:"New grade"}});
+  const base=amountOf(v.base);if(base===null)return badAmount(env);
+  return call("POST","pay-grades",{key,body:{code:codeOf(v.grade),nameEn:v.grade.trim(),nameFr:v.grade.trim(),baseAmount:base,stepAmount:"0",reason:v.step?`Step ${v.step}`:"New grade"}});
  },
  attendance:(env,fixed)=>async(v,key)=>{
   const id=fixed??v.staff;if(!id&&env.role!=="self")return local(env.t("Choose the employee.","Choisissez l’employé."));
@@ -317,7 +326,8 @@ export function actionSpec(c:Collection,a:Action,r:Row,env:Env,done:()=>void):Fo
    return call("POST",`staff/${r.staffId}/onboarding/steps`,{key,body:{expectedVersion:cl.data.version,action:a.k}});};
  }
  if(!run&&other){
-  run=(v,key)=>{const x=other(r,(v.note??"").trim(),v);return x?call("POST",x[0],{key,body:x[1]}):Promise.resolve(local(env.t("This record cannot take this step.","Cette fiche ne peut pas prendre cette étape.")));};
+  run=(v,key)=>{const paid=v.amount?amountOf(v.amount):undefined;if(paid===null)return Promise.resolve(badAmount(env));
+   const x=other(r,(v.note??"").trim(),paid?{...v,amount:paid}:v);return x?call("POST",x[0],{key,body:x[1]}):Promise.resolve(local(env.t("This record cannot take this step.","Cette fiche ne peut pas prendre cette étape.")));};
  }
  // An access request is decided by the identity service, which takes the answer alone; nobody decides their own or one they asked for.
  if(c.key==="access"&&(a.k==="approve"||a.k==="reject")){

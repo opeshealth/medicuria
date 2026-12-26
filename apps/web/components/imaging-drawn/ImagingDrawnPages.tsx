@@ -39,7 +39,8 @@ import {ImagingShell} from "./ImagingShell";
 import stageCss from "./imaging-drawn.module.css";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {ImagingPrintDoc,type PrintLine} from "./ImagingDrawnPrint";
-import {decimalsFor} from "../../lib/billing-and-cashier/amount";
+import {decimalsFor,toMinor} from "../../lib/billing-and-cashier/amount";
+import {AMOUNT_WORDS} from "../../lib/typed-amount";
 import {configKindWord,MONEY_NOT_FOR_JOB,moneyFailure,BadgeForm,CheckInForm,ConfigDraftForm,CriticalActions,MachineForm,MachineStateForm,MaintenanceForm,MaintenanceUpdateForm,NoShowForm,ReleaseForm,RepeatForm,ResendForm,SafetyQuestionsForm,SettingsForm,StockItemForm,StockMovementForm,VetForm,formatMinor,postImagingEmpty,readBillingAccounts,readClearance,readImagingTariffs,refusalText,useImagingPost,type BillingAccount,type ClearanceRead,type TariffLine,type TariffRead,CONFIG_KINDS} from "./ImagingDrawnForms";
 import {mayRead,useMayRead} from "../../lib/app-shell/viewer-access";
 import {DrawnDialog,FormDialog} from "../drawn-work/DrawnKit";
@@ -793,9 +794,10 @@ function TariffsPage(){
   {ask&&<FormDialog title={(lang==="fr"?"Demander aux finances un changement de prix":"Ask finance for a price change")+" · "+ask.name} ok={lang==="fr"?"Envoyer":"Send"} lang={lang} close={lang==="fr"?"Fermer":"Close"}
    fields={[{name:"p",label:(lang==="fr"?"Prix comptant proposé":"Proposed cash price")+" ("+(facilityCurrencyCode()??"—")+")",type:"number",required:true,min:0},{name:"why",label:lang==="fr"?"Motif":"Reason",type:"textarea",required:true}]}
    onSubmit={async v=>{
-    const d=decimalsFor(tariffs?.decimals,ask.currency),n=Number(v.p),why=(v.why??"").trim();
-    if(d===null||!Number.isFinite(n)||n<0||!why)return lang==="fr"?"Vérifiez le prix et le motif.":"Check the price and the reason.";
-    const r=await postPrice("price-requests",{chargeCode:ask.chargeCode,proposedMinor:Math.round(n*10**d),reason:why.slice(0,1000)});
+    const price=toMinor(v.p??"",decimalsFor(tariffs?.decimals,ask.currency)),why=(v.why??"").trim();
+    if(!price.ok&&price.reason==="too_many_decimals")return AMOUNT_WORDS[lang];
+    if(!price.ok||!why)return lang==="fr"?"Vérifiez le prix et le motif.":"Check the price and the reason.";
+    const r=await postPrice("price-requests",{chargeCode:ask.chargeCode,proposedMinor:price.minor,reason:why.slice(0,1000)});
     if(!r.ok)return t.refused+refusalText(r.error,lang);
     setAsk(null);return null;}} onClose={()=>setAsk(null)}/>}
  </ImagingShell>;

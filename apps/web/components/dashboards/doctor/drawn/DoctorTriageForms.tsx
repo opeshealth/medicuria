@@ -29,6 +29,7 @@ import {againSteps} from "../../../../lib/nursing/carry-out.mjs";
 import {TriageCasePicker,type TriageRow} from "../../../shared-pickers/pickers";
 import {deriveProgress} from "../../../triage/TriageCommandPanel";
 import {noteServiceTime,serviceNow} from "../../../triage/service-clock";
+import {tooLong} from "../../../../lib/clinical/kept-text.mjs";
 import {Btn,Field,cx,useLang,type Lang} from "./Kit";
 
 const TEXT={
@@ -107,6 +108,9 @@ export function EmergencyIntakeDrawn({lang:asked}:{lang?:Lang}){
   if(busy)return;
   const who=ref.trim();
   if(!who){setError(t.needPatient);return;}
+  // The arrival reason keeps 500 characters for both boxes: said before the patient is registered, so that a danger sign is never lost.
+  const text=[complaint.trim(),danger.trim()?((lang==="fr"?"Signes de danger immédiat : ":"Immediate danger signs: ")+danger.trim()):""].filter(Boolean).join("\n");
+  const long=tooLong(lang,t.complaint+" + "+t.danger,text,500);if(long){setError(long);return;}
   setBusy(true);setError("");setDone("");
   const existing=UUID.test(who);
   try{
@@ -132,7 +136,6 @@ export function EmergencyIntakeDrawn({lang:asked}:{lang?:Lang}){
     intent.current={key,caseId,commandId:uuidV4(),patientId,revision};
    }
    setDone(replay?t.alreadyRegistered:t.registered);
-   const text=[complaint.trim(),danger.trim()?((lang==="fr"?"Signes de danger immédiat : ":"Immediate danger signs: ")+danger.trim()):""].filter(Boolean).join("\n").slice(0,500);
    if(text&&revision>0){
     const result=await runSteps({patientId,caseId,revision},"M03-S02",[{action:"ARRIVAL_REASON",extra:{text}}],ledger,postFor);
     setDone(d=>result.kind==="done"?d+" "+t.complaintSaved:d+" "+t.complaintFailed);
@@ -256,14 +259,15 @@ export function TriageReassessmentDrawn({lang:asked}:{lang?:Lang}){
   if(busy)return;
   if(!row){setError(t.needCase);return;}
   if(!changed.trim()){setError(t.needChanged);return;}
+  // The note keeps 2000 characters with the readings, whole or refused; the reason of the step is its first 500 characters.
+  const readings=[[t.temp,temp],[t.bp,bp],[t.pulse,pulse]].filter(([,v])=>v.trim()).map(([k,v])=>k+": "+v.trim()).join("; "),findings=[changed.trim(),readings].filter(Boolean).join("\n");
+  const long=tooLong(lang,t.changed,findings,2000);if(long){setError(long);return;}
   setBusy(true);setError("");setDone("");
   try{
    const info=await readCaseInfo(row.patientId,row.caseId);
    if(!info){setError(t.e404);return;}
    const events=await readEvents(row.patientId,row.caseId);
    const prog=events?deriveProgress(events):null;
-   const readings=[[t.temp,temp],[t.bp,bp],[t.pulse,pulse]].filter(([,v])=>v.trim()).map(([k,v])=>k+": "+v.trim()).join("; ");
-   const findings=[changed.trim(),readings].filter(Boolean).join("\n").slice(0,2000);
    const all=againSteps(findings,changed.trim().slice(0,500));
    const steps:{action:string;extra?:Record<string,unknown>}[]=[];
    if(!prog||prog.reassessment==="NONE")steps.push(all[0],all[1]);

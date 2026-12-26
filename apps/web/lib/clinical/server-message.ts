@@ -225,6 +225,8 @@ const STATES:Record<string,Pair>={
  RECOVERY:p("Recovery","Salle de réveil"),ELECTIVE:p("Elective","Programmé"),
  LEFT:p("Left","Gauche"),RIGHT:p("Right","Droite"),BILATERAL:p("Bilateral","Bilatéral"),MIDLINE:p("Midline","Médian"),
  SENDER:p("Sender","Expéditeur"),RECIPIENT:p("Recipient","Destinataire"),
+ // The side a referral waits for.
+ REFERRING:p("Referring team","Équipe d’origine"),RECEIVING:p("Receiving team","Équipe d’accueil"),
  // Reasons and checks of the pharmacy, reasons for prescribing despite a warning, and the kinds of nursing task.
  COUNT_GAIN:p("More found when counting","Excédent constaté au comptage"),COUNT_LOSS:p("Less found when counting","Manquant constaté au comptage"),
  EMR_FILE_CORRECTION:p("Corrected from the hospital’s own file","Corrigé d’après le fichier de l’hôpital"),

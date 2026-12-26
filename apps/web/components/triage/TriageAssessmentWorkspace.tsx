@@ -599,7 +599,7 @@ export function TriageAssessmentWorkspace(){
    {row.stage==="ASSESSING"&&<>
     <form className={styles.formStack} onSubmit={e=>void save(e)} noValidate>
      <div className={styles.card}><h2><ClipboardList aria-hidden="true"/>{t.complaintHeading}</h2>
-       <PaperSheetLine lang={locale} disabled={!!busy} onAdd={(line,at)=>setForm(f=>({...f,complaint:withPaperLine(f.complaint,line,true).slice(0,2000),takenAt:row&&Date.parse(at)<Date.parse(row.arrivedAt)?row.arrivedAt:at}))}/>
+       <PaperSheetLine lang={locale} disabled={!!busy} onAdd={(line,at)=>setForm(f=>({...f,complaint:withPaperLine(f.complaint,line,true),takenAt:row&&Date.parse(at)<Date.parse(row.arrivedAt)?row.arrivedAt:at}))}/>
       <div className={styles.field}><label htmlFor="m03-s03-complaint">{t.complaint}</label>
        <textarea id="m03-s03-complaint" rows={3} maxLength={2000} value={form.complaint} onChange={set("complaint")} aria-invalid={errors.complaint?true:undefined} aria-describedby={"m03-s03-complaint-hint"+(errors.complaint?" m03-s03-complaint-err":"")}/>
        <span id="m03-s03-complaint-hint" className={styles.hint}>{t.complaintHint}</span>{errors.complaint&&<span id="m03-s03-complaint-err" className={styles.error}>{errText(t,errors.complaint)}</span>}</div>

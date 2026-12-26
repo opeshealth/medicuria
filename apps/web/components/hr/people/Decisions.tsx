@@ -13,6 +13,8 @@ import {useCallback,useEffect,useState} from "react";
 import {call} from "../../../lib/hr/client";
 import {M24} from "../ui";
 import type {Posts} from "./DepartmentDesk";
+import {facilityCurrencyCode} from "../../../lib/facility-profile";
+import {AMOUNT_WORDS,typedMajor} from "../../../lib/typed-amount";
 import {ownWord} from "../../../lib/hr/own-requests";
 import {col,pick,statusOf} from "../../../lib/hr/people/model";
 import {DwCard,DwEmpty,DwTable} from "../dw/Dw";
@@ -98,7 +100,8 @@ export function MyRequestsCard(){
  useEffect(()=>load(),[load]);
  const claim=(x:Mine)=>openForm({title:t("Claim expenses","Demander le remboursement"),ok:t("Save and send","Enregistrer et envoyer"),onDone:load,
   fields:[{k:"spent",label:t("Amount spent","Montant dépensé"),type:"number",req:true}],
-  run:(v,key)=>call("POST",`me/staff-records/${x.id}/steps`,{key,body:{expectedVersion:x.version,action:"claim",fields:{spent:String(v.spent)}}})});
+  run:(v,key)=>{const spent=typedMajor(String(v.spent),facilityCurrencyCode());
+   return spent===null?Promise.resolve({ok:false as const,kind:"invalid" as const,status:0,code:"local",details:[t(AMOUNT_WORDS.en,AMOUNT_WORDS.fr)]}):call("POST",`me/staff-records/${x.id}/steps`,{key,body:{expectedVersion:x.version,action:"claim",fields:{spent}}});}});
  return <DwCard title={t("My requests","Mes demandes")}>
   {failed?<p className="fnote">{t("Your requests could not be read.","Vos demandes n’ont pas pu être lues.")}</p>:
    items===null?<p className="fnote" role="status">{t("Loading…","Chargement…")}</p>:

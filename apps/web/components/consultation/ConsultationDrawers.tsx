@@ -8,9 +8,11 @@ import {useEffect,useMemo,useRef,useState,type ReactNode} from "react";
 import {BedMark} from "../ui/BedMark";
 import {AlertTriangle,CheckCircle2,Eye,FilePlus2,HeartPulse,Pill,Printer,ScanLine,ShieldAlert,PenLine,Plus,Stethoscope,TestTube2,X} from "lucide-react";
 import {bff} from "../../lib/clinical-bff";
+import {cachedGetJson} from "../../lib/request-cache.mjs";
 import {medicationCall} from "../../lib/medication/client";
 import {routeWords} from "../../lib/medication/route-words.mjs";
 import {quantityInPacks} from "../../lib/pharmacy/selling-unit.mjs";
+import {askClearNumber} from "../../lib/clear-number";
 import {weightInKg} from "../../lib/pharmacy/dose-line.mjs";
 import {matchReasonReady,type AllergyMatch} from "../../lib/medication/allergy-match.mjs";
 import {dispenseUnitNeeded,notSentText,sendToPharmacy} from "../../lib/medication/send-to-pharmacy.mjs";
@@ -25,7 +27,7 @@ import {PrintFooter,PrintLetterhead,PrintPatient,PrintTitle,PrintWatermark,usePr
 import {announceQueueChanged} from "../../lib/billing-and-cashier/queue-events";
 import {recordNumber} from "../../lib/registry/patient-search";
 import {printElement} from "./print-document";
-import {readPaper,type PaperLine,type PrescriptionPaper} from "../../lib/consultation/prescription-paper.mjs";
+import {frequencyWords,readPaper,type PaperLine,type PrescriptionPaper} from "../../lib/consultation/prescription-paper.mjs";
 import {staffName,useStaffNames} from "../notes/use-staff-names";
 import {FormularyPicker} from "../medication/FormularyPicker";
 import {TerminologyPicker} from "../medication/TerminologyPicker";
@@ -37,6 +39,7 @@ import {OfferedImagingPicker,type OfferedExam} from "../imaging/OfferedImagingPi
 import {InFrontDialog} from "../dashboards/kit";
 import type {VisitNoteDesk} from "./use-visit-note";
 import {icd10Words,useIcd10,type Icd10Search} from "./use-icd10";
+import {tooLong} from "../../lib/clinical/kept-text.mjs";
 import ObservationCapture from "../observations/ObservationCapture";
 
 export type DrawerKind="vitals"|"note"|"dx"|"rx"|"lab"|"img"|"print"|null;
@@ -246,7 +249,7 @@ export function ConsultationDrawers({
  // Owner's live sig preview, composed only from what the prescriber entered (no default dose, route or frequency).
  const sigPreview=useMemo(()=>{
   if(!rx.dose.trim()||!rx.unitCode||!rx.routeCode||!rx.freqCode)return "";
-  const f=FREQ_TEXT[rx.freqCode.toUpperCase()]?.[locale]??rx.freqCode;
+  const f=FREQ_TEXT[rx.freqCode.toUpperCase()]?.[locale]??frequencyWords(rx.freqCode,locale);
   const r=routeWords(rx.routeCode,locale);
   const d=rx.duration.trim()&&rx.durationUnit?(fr?` pendant ${rx.duration.trim()} ${rx.durationUnit}`:` for ${rx.duration.trim()} ${rx.durationUnit}`):"";
   return (fr?`Administrer ${rx.dose.trim()} ${rx.unitCode} ${r}, ${f}`:`${TAKEN.includes(rx.routeCode.toUpperCase())?"Take":"Give"} ${rx.dose.trim()} ${rx.unitCode} ${r}, ${f}`)+(rx.asNeeded?(fr?" (si besoin)":" (as needed)"):"")+d+".";
@@ -310,9 +313,10 @@ export function ConsultationDrawers({
  useEffect(()=>{
   if((kind!=="lab"&&!onPage)||labCatalog!==null)return;
   let live=true;
-  void bff<{versions?:LabTest[]}>("lab","GET","config/TEST").then(r=>{
+  void cachedGetJson("/api/lab/proxy/config/TEST",{ttlMs:0,sameMoment:true}).then(r=>{
    if(!live)return;
-   setLabCatalog(r.ok&&Array.isArray(r.data?.versions)?r.data.versions.filter(v=>v.status==="ACTIVE"&&Array.isArray(v.requiredAnalytes)&&v.requiredAnalytes.length>0):"failed");
+   const versions=r.status===200?(r.body as {versions?:LabTest[]}|null)?.versions:null;
+   setLabCatalog(Array.isArray(versions)?versions.filter(v=>v.status==="ACTIVE"&&Array.isArray(v.requiredAnalytes)&&v.requiredAnalytes.length>0):"failed");
   });
   return()=>{live=false;};
  },[kind,onPage,labCatalog]);
@@ -361,6 +365,7 @@ export function ConsultationDrawers({
   e.preventDefault();
   if(busy)return;
   if(!noteTitle.trim()||!subjective.trim()){setFeedback({ok:false,msg:fr?"Saisissez le titre et la partie subjective de la note.":"Enter the note title and the subjective section."});return;}
+  const long=tooLong(fr?"fr":"en",fr?"Anamnèse":"History",subjective.trim(),4096);if(long){setFeedback({ok:false,msg:long});return;}
   setBusy(true);setFeedback(null);
   try{
    // The one note of this visit: the form's text replaces the page's, and is saved with the page's own protection against lost replies.
@@ -414,6 +419,9 @@ export function ConsultationDrawers({
   e.preventDefault();
   if(busy)return;
   setTried(true);
+  // "1.000" is asked again before anything is sent: it would be kept as 1.
+  const doseAsk=askClearNumber(rx.dose,fr),qtyAsk=askClearNumber(rx.qty,fr);
+  if(doseAsk||qtyAsk){setFeedback({ok:false,msg:doseAsk?(fr?"Dose : ":"Dose: ")+doseAsk:(fr?"Quantité à délivrer : ":"Quantity to dispense: ")+qtyAsk});return;}
   const dose=quantity(rx.dose,rx.unitSystem,rx.unitCode),duration=quantity(rx.duration,rx.durationSystem,rx.durationUnit);
   // The pharmacy dispenses a quantity: without one the order never reaches its queue. A counted dose unit (tablet) is also the
   // dispensing unit; a measured one (mg, ml) is not: the stock is counted in boxes, tablets or bottles, so "20 mg to dispense" could not be reserved.
@@ -430,10 +438,13 @@ export function ConsultationDrawers({
   if(unknownAsk.length&&!unknownTicked&&unsent.current){setFeedback({ok:false,msg:notSentText("inputs_unknown",fr)});return;}
   if(matchAsk.length&&unsent.current&&!matchReasonReady(matchWhy)){setFeedback({ok:false,msg:notSentText("allergy_match_reason_required",fr)});return;}
   if(ixAsk&&!ixTicked){setFeedback({ok:false,msg:fr?"Cochez « J’ai vérifié les interactions avec les autres médicaments du patient », puis envoyez.":"Tick \"I checked the interactions with the patient's other medicines\", then send."});return;}
+  // The reason and the instructions are kept as one line of 390 characters: a longer one is refused, so that no instruction is lost.
+  const indicationText=rx.indication.trim()+(rx.notes.trim()?" — "+rx.notes.trim():"");
+  const long=tooLong(fr?"fr":"en",fr?"Indication + instructions":"Indication + notes",indicationText,390);if(long){setFeedback({ok:false,msg:long});return;}
   setBusy(true);setFeedback(null);
   const order={patientId:patient.patientId.toLowerCase(),encounterId:patient.encounterId.toLowerCase(),formularyEntryId:rx.entry,formularyVersion:Number(rx.version),priority:rx.priority,
    dose,route:{system:rx.routeSystem.trim(),code:rx.routeCode.trim()},frequency:{system:rx.freqSystem.trim(),code:rx.freqCode.trim()},asNeeded:rx.asNeeded,...(patient.inBed&&rx.takeHome?{category:"DISCHARGE"}:{}),
-   ...(duration?{duration}:{}),...(bodyWeight?{weight:bodyWeight}:{}),dispenseQuantity:dispense,indicationText:(rx.indication.trim()+(rx.notes.trim()?" — "+rx.notes.trim():"")).slice(0,390)};
+   ...(duration?{duration}:{}),...(bodyWeight?{weight:bodyWeight}:{}),dispenseQuantity:dispense,indicationText};
   const intent="rx "+JSON.stringify(order),commandId=intents.current.id(intent);
   try{
    let o:Outcome<{orderId:string;status:string}>;
@@ -461,7 +472,7 @@ export function ConsultationDrawers({
    // read, the next press goes on with this prescription instead of writing the same medicine a second time.
    const went=sent.sent||text("status")==="AUTHORIZED";
    unsent.current=!went&&(waiting||draftStillOpen(d.ok?d.data:null))?{intent,orderId:o.value.orderId}:null;
-   onRxSaved({orderId:o.value.orderId,medication:text("medicationDisplay"),doseLine:`${dose.value} ${dose.unitCode} · ${routeWords(order.route.code,locale)} · ${order.frequency.code}`,status:text("status")||(went?"AUTHORIZED":o.value.status),priority:rx.priority,
+   onRxSaved({orderId:o.value.orderId,medication:text("medicationDisplay"),doseLine:`${dose.value} ${dose.unitCode} · ${routeWords(order.route.code,locale)} · ${frequencyWords(order.frequency.code,locale)}`,status:text("status")||(went?"AUTHORIZED":o.value.status),priority:rx.priority,
     openStop:false,reviewRequired:d.ok&&d.data?.reviewRequired===true,updatedAt:new Date().toISOString()});
    announceQueueChanged(); // this tab and other open billing tabs
    setTried(false);
@@ -571,7 +582,7 @@ export function ConsultationDrawers({
      {!noteSeeded&&<p role="status">{fr?"Lecture de votre note…":"Reading your note…"}</p>}
      <fieldset className="cvw-form cvw-form-plain" disabled={!noteSeeded}>
      <label>{fr?"Titre de la note":"Note title"}<input type="text" value={noteTitle} maxLength={160} onChange={e=>setNoteTitle(e.target.value)} placeholder={fr?"Note de consultation clinique":"Clinical Consultation Note"} required/></label>
-     <PaperSheetLine lang={fr?"fr":"en"} disabled={busy||!noteSeeded} onAdd={line=>setSubjective(v=>withPaperLine(v,line).slice(0,4096))}/>
+     <PaperSheetLine lang={fr?"fr":"en"} disabled={busy||!noteSeeded} onAdd={line=>setSubjective(v=>withPaperLine(v,line))}/>
      <label>{fr?"Anamnèse — part des réponses du triage":"History — starts from the triage answers"}<textarea rows={3} value={subjective} maxLength={4096} onChange={e=>setSubjective(e.target.value)} placeholder={fr?"Symptômes rapportés, durée, évolution…":"Reported symptoms, onset, severity…"} required/></label>
      <label>{fr?"Objectif (Examen clinique & constantes)":"Objective (Physical exam & key vitals)"}<textarea rows={3} value={objective} maxLength={4096} onChange={e=>setObjective(e.target.value)} placeholder={fr?"Auscultation, abdomen, examen neurologique…":"Cardiopulmonary exam, abdominal findings, vitals review…"}/></label>
      <label>{fr?"Évaluation (Hypothèses & synthèse)":"Assessment (Clinical impression)"}<textarea rows={2} value={assessment} maxLength={4096} onChange={e=>setAssessment(e.target.value)} placeholder={fr?"Synthèse diagnostique et gravité…":"Working diagnosis & severity assessment…"}/></label>
@@ -623,7 +634,7 @@ export function ConsultationDrawers({
      {rx.entry&&rxName.entry===rx.entry?<div className="cv1-dx" data-rx-chosen=""><Pill size={18} aria-hidden="true"/><strong className="cv1-line-name">{rxName.name}</strong><button type="button" className="cvw-secondary" onClick={()=>setRxName({entry:"",name:""})}><PenLine size={18} aria-hidden="true"/>{fr?"Changer":"Change"}</button></div>
      :<FormularyPicker id="cvw-rx-f" lang={locale} placeholder={fr?"Rechercher des médicaments…":"Search medicines…"} required entry={rx.entry} version={rx.version} onChange={(entry,version,formulation="")=>setRx(x=>({...x,entry,version,formulation,routeSystem:"",routeCode:""}))}/>}
      <div className="cvw-form-row">
-      <label>{fr?"Dose":"Dose"} <span aria-hidden="true">*</span><input type="text" inputMode="decimal" required aria-required="true" aria-invalid={tried&&!/^[0-9]{1,6}([.][0-9]{1,4})?$/.test(rx.dose.trim())||undefined} value={rx.dose} maxLength={12} onChange={e=>setRxField("dose")(e.target.value)}/></label>
+      <label>{fr?"Dose":"Dose"} <span aria-hidden="true">*</span><input type="text" inputMode="decimal" required aria-required="true" aria-invalid={tried&&(!/^[0-9]{1,6}([.][0-9]{1,4})?$/.test(rx.dose.trim())||!!askClearNumber(rx.dose,fr))||undefined} value={rx.dose} maxLength={12} onChange={e=>setRxField("dose")(e.target.value)}/></label>
      </div>
      <TerminologyPicker kind="unit" id="cvw-rx-u" lang={locale} required systemLabel={fr?"Système d’unité":"Unit system"} codeLabel={fr?"Unité":"Unit"} system={rx.unitSystem} code={rx.unitCode} onChange={(sys,c)=>setRx(x=>({...x,unitSystem:sys,unitCode:c}))}/>
      <RoutePicker id="cvw-rx-r" lang={locale} entry={rx.entry} version={rx.version} invalid={tried} system={rx.routeSystem} code={rx.routeCode} onChange={(sys,c)=>setRx(x=>({...x,routeSystem:sys,routeCode:c}))} onWeightUnits={setWeightUnits}/>
@@ -638,7 +649,7 @@ export function ConsultationDrawers({
      </div>
      <TerminologyPicker kind="duration" id="cvw-rx-d" lang={locale} systemLabel={fr?"Système d’unité de durée":"Duration unit system"} codeLabel={fr?"Unité de durée":"Duration unit"} system={rx.durationSystem} code={rx.durationUnit} onChange={(sys,c)=>setRx(x=>({...x,durationSystem:sys,durationUnit:c}))}/>
      <div className="cvw-form-row">
-      <label>{fr?"Quantité à délivrer":"Quantity to dispense"} <span aria-hidden="true">*</span><input type="text" inputMode="decimal" required aria-required="true" aria-invalid={tried&&!/^[0-9]{1,6}([.][0-9]{1,4})?$/.test(rx.qty.trim())||undefined} aria-describedby="cvw-rx-packs" value={rx.qty} maxLength={12} onChange={e=>setRxField("qty")(e.target.value)}/></label>
+      <label>{fr?"Quantité à délivrer":"Quantity to dispense"} <span aria-hidden="true">*</span><input type="text" inputMode="decimal" required aria-required="true" aria-invalid={tried&&(!/^[0-9]{1,6}([.][0-9]{1,4})?$/.test(rx.qty.trim())||!!askClearNumber(rx.qty,fr))||undefined} aria-describedby="cvw-rx-packs" value={rx.qty} maxLength={12} onChange={e=>setRxField("qty")(e.target.value)}/></label>
       <p id="cvw-rx-packs" className="cvw-tile-meta" aria-live="polite">{quantityInPacks(rx.qty,rx.formulation,locale)}</p>
      </div>
      <TerminologyPicker kind="unit" id="cvw-rx-n" lang={locale} systemLabel={fr?"Système d’unité à délivrer":"Dispensing unit system"} codeLabel={fr?"Unité à délivrer (ce que la pharmacie remet)":"Dispensing unit (what the pharmacy hands over)"} system={rx.qtySystem} code={rx.qtyUnit} onChange={(sys,c)=>setRx(x=>({...x,qtySystem:sys,qtyUnit:c}))}/>

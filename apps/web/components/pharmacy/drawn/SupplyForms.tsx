@@ -3,6 +3,7 @@
 import {useRef,useState} from "react";
 import {AlertTriangle,BookOpen,CircleSlash,Info,Undo2} from "lucide-react";
 import {DateInput} from "../../ui/DateInput";
+import {askClearNumber} from "../../../lib/clear-number";
 import {stateLabel} from "../../../lib/clinical/server-message";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {facilityToday} from "../../../lib/facility-profile";
@@ -66,6 +67,7 @@ export function ReturnGivenForm({d,x,done}:{d:Row;x:Row;done:(m:string)=>void}){
  const [n,setN]=useState(num(d.quantity)),[code,setCode]=useState(""),[out,setOut]=useState(""),[state,setState]=useState(""),[refund,setRefund]=useState(false),[err,setErr]=useState("");
  const outcome=returnFate(state,out,rule);
  const go=()=>{
+  const unclear=askClearNumber(n,lang==="fr");if(unclear)return setErr(unclear);
   if(!/^[0-9]+([.][0-9]{1,4})?$/.test(n)||Number(n)<=0||Number(n)>Number(s(d.quantity)))return setErr(say("Write a quantity above 0, not above what was given.","Écrivez une quantité supérieure à 0, sans dépasser ce qui a été remis."));
   if(!code)return setErr(say("Choose the reason.","Choisissez le motif."));
   if(!state)return setErr(say("Choose the condition of the medicine.","Choisissez l’état du médicament."));

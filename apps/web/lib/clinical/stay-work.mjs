@@ -12,7 +12,7 @@ const STATES={
  RESULT_NOT_READ:{en:"result back, not marked as read",fr:"résultat rendu, pas marqué comme lu"},
  TASK_OPEN:{en:"not done yet",fr:"pas encore faite"},
  PROPOSED:{en:"asked for, no time yet",fr:"demandée, sans horaire"},BOOKED:{en:"booked",fr:"programmée"},PRE_OP_VERIFIED:{en:"ready to start",fr:"prête à commencer"},
- REQUESTED:{en:"waiting for the blood bank",fr:"en attente de la banque du sang"},ACKNOWLEDGED:{en:"seen by the blood bank",fr:"vue par la banque du sang"},
+ REQUESTED:{en:"waiting for the blood bank",fr:"en attente de la banque de sang"},ACKNOWLEDGED:{en:"seen by the blood bank",fr:"vue par la banque de sang"},
  CROSSMATCHED:{en:"cross-matched",fr:"compatibilité testée"},RESERVED:{en:"blood reserved",fr:"sang réservé"},
 };
 const PRODUCTS={PACKED_RED_CELLS:{en:"Packed red cells",fr:"Culot globulaire"},WHOLE_BLOOD:{en:"Whole blood",fr:"Sang total"},PLATELETS:{en:"Platelets",fr:"Plaquettes"},PLASMA:{en:"Plasma",fr:"Plasma"}};

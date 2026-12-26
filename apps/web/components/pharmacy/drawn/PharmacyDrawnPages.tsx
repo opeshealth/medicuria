@@ -23,6 +23,7 @@ import {sameNames} from "../../../lib/registry/same-name";
 import {PatientPicker,usePatientIdentities} from "../../shared-pickers/pickers";
 import {SameNameNote} from "../../dashboards/kit";
 import {screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
+import {askClearNumber} from "../../../lib/clear-number";
 import {amountWords} from "../../../lib/consultation/prescription-paper.mjs";
 import {quantityWords} from "../../../lib/pharmacy/quantity-words.mjs";
 import {showDay} from "../../record-detail/medicine-links.mjs";
@@ -38,7 +39,7 @@ import {reviewClosed,reviewWaits} from "../../../lib/pharmacy/review-state";
 import {doseLine,doseParts} from "../../../lib/pharmacy/dose-line.mjs";
 import {isFinished,isPart,notListed,actWord,nameOf,priorityOf,since,sortedWaiting,stageOf,statusOf,stockState,useClock,useMedicineNames,word} from "./data";
 import {refusalWords,DispenseDrawer,PatientOf,PharmacyTechnician,codesOf,drawerTitle,type CareKind} from "./dispense";
-import {deliveryReason,openProblemOf,readyNow} from "./next-step";
+import {allergyNotRead,deliveryReason,openProblemOf,readyNow} from "./next-step";
 import {DocPreview} from "./prints";
 import {NotReceived} from "./NotReceived";
 import {MedicineList} from "./MedicineList";
@@ -172,7 +173,7 @@ function QueuePage(){
 /** The table of the queue, sorted by time, patient, priority or payment. */
 function QueueList({rows,q,time}:{rows:Rows<Row>;q:ReturnType<typeof useQueue>;time:(v:unknown)=>string}){
  const {lang,say}=useSay();
- const cols:Col<Row>[]=[{head:say("Time","Heure"),cell:r=>time(since(r)),sort:r=>since(r)},{head:say("Patient","Patient"),cell:r=><>{nameOf(r,q.names)}{q.sameNote(r)}</>,sort:r=>nameOf(r,q.names)},
+ const cols:Col<Row>[]=[{head:say("Time","Heure"),cell:r=>time(since(r)),sort:r=>since(r)},{head:say("Patient","Patient"),cell:r=><>{nameOf(r,q.names)}{q.sameNote(r)}{allergyNotRead(r)&&<><br/><small>{say("Allergies not read yet","Allergies pas encore lues")}</small></>}</>,sort:r=>nameOf(r,q.names)},
   {head:say("Prescription","Ordonnance"),cell:r=><Link className={css.blue} href={prescriptionHref(r.orderRef)??"#"} >{pid(r)}</Link>,sort:r=>pid(r)},
   {head:say("Priority","Priorité"),cell:r=><Tag tone={priorityOf(r)} text={word(lang,priorityOf(r))}/>,sort:r=>priorityOf(r)},
   {head:say("Payment","Paiement"),cell:r=><PaymentTag r={r}/>,sort:r=>paymentWords(r,"pharmacy",lang==="fr")},
@@ -466,7 +467,7 @@ function PatientsPage(){
  const {say}=useSay();const q=useQueue();
  const people=useMemo(()=>{const m=new Map<string,Row[]>();for(const r of q.rows??[]){if(s(r.status)==="CANCELLED")continue;/* stopped by the doctor: not a current medicine */const k=s(r.patientRef);m.set(k,[...(m.get(k)??[]),r]);}return q.rows?[...m.values()]:null;},[q.rows]);
  return <List rows={fromRead(q.raw,()=>people??[])} per={12} keyOf={g=>s(g[0].patientRef)} label={say("Patient Medications","Médicaments du patient")} search={g=>nameOf(g[0],q.names)+g.map(r=>q.med(r.productCode)).join(" ")}
-  chips={[{key:"Has allergy",text:say("Has allergy","A une allergie")},{key:"None known",text:say("None known","Aucune connue")}]} chipOf={g=>g.some(r=>r.allergyOnRecord===true)?["Has allergy"]:g.some(r=>r.allergyOnRecord===false)?["None known"]:[]}
+  chips={[{key:"Has allergy",text:say("Has allergy","A une allergie")},{key:"None known",text:say("None known","Aucune connue")},...(q.rows?.some(allergyNotRead)?[{key:"Not read",text:say("Allergies not read yet","Allergies pas encore lues")}]:[])]} chipOf={g=>g.some(r=>r.allergyOnRecord===true)?["Has allergy"]:g.some(r=>r.allergyOnRecord===false)?["None known"]:g.some(allergyNotRead)?["Not read"]:[]}
   empty={say("Nothing matches.","Rien ne correspond.")} open={g=>location.assign(prescriptionHref(g[0].orderRef)??"#")}
   cols={[{head:say("Patient","Patient"),cell:g=>nameOf(g[0],q.names),sort:g=>nameOf(g[0],q.names)},{head:say("Current medicines","Médicaments actuels"),cell:g=>say(`${g.length} active`,`${g.length} en cours`),sort:g=>g.length},
    {head:say("Allergy","Allergie"),cell:g=><AllergyCell patient={s(g[0].patientRef)}/>,sort:g=>g.some(r=>r.allergyOnRecord===true)?0:g.some(r=>r.allergyOnRecord===false)?1:2},{head:"",cell:g=><B icon={FolderOpen} href={prescriptionHref(g[0].orderRef)}>{say("Open record","Ouvrir le dossier")}</B>}]}/>;
@@ -507,7 +508,7 @@ function ClassifyForm({id,done}:{id:string;done:()=>void}){
   <Field label={say("Unit *","Unité *")}><select value={u} onChange={set("u")}><option value="">{say("Choose…","Choisir…")}</option>{units.units.map(([v,en,fr])=><option key={v} value={v}>{say(en,fr)}</option>)}</select></Field>
   <Field label={say("Source of the decision (law, committee, document) *","Source de la décision (loi, comité, document) *")}><input maxLength={400} value={f.src??""} onChange={set("src")}/></Field>
   <Note icon={Info}>{say("Another pharmacist approves it under Settings, Waiting for review.","Un autre pharmacien l’approuve dans Réglages, En attente de revue.")}</Note>
-  <Ok err={err} icon={Send} off={busy&&say("Working…","En cours…")} onClick={()=>{const body=controlBody({controlled:c?c==="yes":null,maxQty:q,unit:u,witness:wit==="yes"}),source=(f.src??"").trim();
+  <Ok err={err} icon={Send} off={busy&&say("Working…","En cours…")} onClick={()=>{const unclear=askClearNumber(q,lang==="fr");if(unclear)return setErr(unclear);const body=controlBody({controlled:c?c==="yes":null,maxQty:q,unit:u,witness:wit==="yes"}),source=(f.src??"").trim();
    if(!body||source.length<3)return setErr(say("Still to fill: ","Reste à remplir : ")+[!c&&say("controlled or not","contrôlé ou non"),!(Number(q)>0)&&say("largest quantity (a number above 0)","quantité maximale (un nombre supérieur à 0)"),!u&&say("unit","unité"),source.length<3&&say("source","source")].filter(Boolean).join(", ")+".");
    void post("config/PRODUCT_CONTROL",{key:now.key,body,sourceCitation:source}).then(r=>r.ok?done():setErr(r.error==="permission_denied"?say("Your job cannot propose this. The pharmacist and the pharmacy technician can.","Votre poste ne permet pas cette proposition. Le pharmacien et le préparateur en pharmacie le peuvent."):r.error==="busy"?"":serverMessage(r.error,lang)));}}>{say("Send for approval","Envoyer pour approbation")}</Ok></>;
 }
@@ -540,7 +541,7 @@ function BatchDetail({id,med,done}:{id:string;med:ReturnType<typeof useMedicineN
  const useFirst=Boolean(b.useFirst);
  const supLocEff=supLoc||s(balances[0]?.locationCode);
  const useFirstAct=()=>{if(!useFirst&&why.trim().length<3)return setErr(say("Give the reason in the Reason field above.","Indiquez le motif dans le champ Motif ci-dessus."));void post("batches/"+id+"/use-first",{useFirst:!useFirst,reason:why.trim()}).then(r=>r.ok?done(useFirst?say("Use-first mark removed","Marque « à utiliser en premier » retirée"):say("Marked to be used first","Marqué à utiliser en premier")):setErr(serverMessage(r.error,lang)));};
- const supplierAct=()=>{const q=(supQty||String(onHandTotal)).trim();if(!/^[0-9]+(\.[0-9]+)?$/.test(q)||Number(q)<=0)return setErr(say("Enter a quantity above 0.","Saisissez une quantité supérieure à 0."));if(!supplier.trim()||!supCode||supWhy.trim().length<3||!supLocEff)return setErr(say("Fill the supplier, the reason code and the reason (at least 3 letters).","Remplissez le fournisseur, le code motif et le motif (au moins 3 lettres)."));void post("batches/"+id+"/return-to-supplier",{quantity:q,locationCode:supLocEff,supplierRef:supplier.trim(),reasonCode:supCode,reason:supWhy.trim()}).then(r=>r.ok?done(say("Return proposed, waiting for a second person","Retour proposé, en attente d’une seconde personne")):setErr(serverMessage(r.error,lang)));};
+ const supplierAct=()=>{const unclear=askClearNumber(supQty,lang==="fr");if(unclear)return setErr(unclear);const q=(supQty||String(onHandTotal)).trim();if(!/^[0-9]+(\.[0-9]+)?$/.test(q)||Number(q)<=0)return setErr(say("Enter a quantity above 0.","Saisissez une quantité supérieure à 0."));if(!supplier.trim()||!supCode||supWhy.trim().length<3||!supLocEff)return setErr(say("Fill the supplier, the reason code and the reason (at least 3 letters).","Remplissez le fournisseur, le code motif et le motif (au moins 3 lettres)."));void post("batches/"+id+"/return-to-supplier",{quantity:q,locationCode:supLocEff,supplierRef:supplier.trim(),reasonCode:supCode,reason:supWhy.trim()}).then(r=>r.ok?done(say("Return proposed, waiting for a second person","Retour proposé, en attente d’une seconde personne")):setErr(serverMessage(r.error,lang)));};
  const act=(path:string,body:Record<string,unknown>,m:string)=>{if(path!=="quarantine-release"&&!why.trim())return setErr(say("Give the reason.","Indiquez le motif."));void post("batches/"+id+"/"+path,body).then(r=>r.ok?done(m):setErr(serverMessage(r.error,lang)));};
  return <><Line><span>{say("Medicine","Médicament")}</span><b>{med(b.productCode)}</b></Line><Line><span>{say("Batch","Lot")}</span><b>{s(b.batchNo)||"—"}</b></Line>
   <Line><span>{say("Expiry","Péremption")}</span><span>{showDay(b.expiryDate)||"—"}</span></Line><Line><span>{say("On hand","En stock")}</span><span>{quantityWords(onHandTotal,b.unit,lang)}</span></Line>
@@ -553,7 +554,7 @@ function BatchDetail({id,med,done}:{id:string;med:ReturnType<typeof useMedicineN
    {s(b.status)==="ACTIVE"&&<><Line><span>{say("Use first","À utiliser en premier")}</span>{useFirst?<Tag tone="Pending" text={word(lang,"Use first")}/>:<span>—</span>}</Line>
     <Bar><B icon={ArrowUpCircle} off={busy&&say("Working…","En cours…")} onClick={useFirstAct}>{useFirst?say("Remove use first","Retirer « à utiliser en premier »"):say("Move to use first","Marquer à utiliser en premier")}</B></Bar></>}
    {s(b.status)!=="RECALLED"&&<><h3 style={{marginTop:14}}>{say("Return to supplier","Retour au fournisseur")}</h3>
-    <Field label={say("Quantity","Quantité")}><input type="number" value={supQty} placeholder={String(onHandTotal)} onChange={e=>setSupQty(e.target.value)}/></Field><Packs text={med.packs(b.productCode,supQty)}/>
+    <Field label={say("Quantity","Quantité")}><input inputMode="decimal" value={supQty} placeholder={String(onHandTotal)} onChange={e=>setSupQty(e.target.value)}/></Field><Packs text={med.packs(b.productCode,supQty)}/>
     <Field label={say("Location","Emplacement")}><select value={supLocEff} onChange={e=>setSupLoc(e.target.value)}>{balances.map(x=><option key={s(x.locationCode)} value={s(x.locationCode)}>{s(x.locationCode)}</option>)}</select></Field>
     <Field label={say("Supplier","Fournisseur")}><input value={supplier} onChange={e=>setSupplier(e.target.value)}/></Field>
     <Field label={say("Reason code","Code motif")}><select value={supCode} onChange={e=>setSupCode(e.target.value)}><option value="">{say("Choose…","Choisir…")}</option>{(adjOutReasons??[]).map(c=><option key={c} value={c}>{stateLabel(c,lang)}</option>)}</select></Field>
@@ -760,6 +761,7 @@ function OutTable({rows,stockRead,med,queueFailed,drawer,done}:{rows:OutRows|nul
 export function StoresRequestForm({code,med,done}:{code:string;med:ReturnType<typeof useMedicineNames>;done:(m:string)=>void}){
  const {lang,say}=useSay();const [n,setN]=useState(""),[err,setErr]=useState(""),[busy,setBusy]=useState(false);const id=useRef("");
  const send=async()=>{
+  const unclear=askClearNumber(n,lang==="fr");if(unclear)return setErr(unclear);
   const quantity=Number(n);if(!Number.isSafeInteger(quantity)||quantity<1)return setErr(say("Choose the medicine and a quantity above 0.","Choisissez le médicament et une quantité supérieure à 0."));
   // The same command id is kept while no answer came, so a retry never makes a second request.
   if(!id.current)id.current=newCommandId();setBusy(true);setErr("");
@@ -972,7 +974,10 @@ function ReviewPage(){
   ASK:["Question saved. The doctor could not be told yet. Call the doctor.","Question enregistrée. Le médecin n’a pas encore pu être prévenu. Appelez le médecin."]};
  /** The decision form, opened by a row (no choice yet) or by one of the three drawn buttons (that choice already set). */
  const decide=(r:Row,start="")=>r.stopRequested===true?q.disp(r):q.drawer.open({title:<>{say("Review","Examiner")} · <PatientOf r={r}/></>,body:<ReviewDecisionForm r={r} start={start} done={(dec,heard)=>{q.drawer.close();toast(say(...((heard?told:untold)[dec]??told[dec]??["Recorded","Enregistré"])));q.refresh();if(dec==="AUTHORIZE")q.disp(r);}}/>});
+ // An allergy written after the prescription brings it onto this page: while some are not read, the page may be short, and says so.
+ const unread=new Set((q.rows??[]).filter(allergyNotRead).map(r=>s(r.patientRef))).size;
  return <>
+  {unread>0&&<Note tone="warn" icon={AlertTriangle}>{say(`Allergies not read yet for ${unread} ${unread===1?"patient":"patients"}. A prescription may be missing here. Read the list again in a moment.`,`Allergies pas encore lues pour ${unread} ${unread===1?"patient":"patients"}. Une ordonnance peut manquer ici. Relisez la liste dans un instant.`)} <B icon={RefreshCw} onClick={q.refresh}>{say("Read again","Relire")}</B></Note>}
   <List rows={rows} keyOf={r=>s(r.orderRef)+s(r.productCode)} label={say("Medication Review","Revue médicamenteuse")} search={r=>nameOf(r,q.names)+q.med(r.productCode)} chips={[{key:"Waiting",text:say("Waiting","En attente")},{key:"Done",text:say("Done","Terminé")}]} chipOf={stateOf}
    empty={say("Nothing matches.","Rien ne correspond.")} open={r=>decide(r)}
    cols={[{head:say("Patient","Patient"),cell:r=>nameOf(r,q.names),sort:r=>nameOf(r,q.names)},{head:say("Why it needs review","Pourquoi une revue"),cell:r=>(r.stopRequested?say("Doctor asked to stop","Le médecin a demandé l’arrêt"):r.allergyAfterOrder===true?say("Allergy recorded after prescribing","Allergie notée après la prescription"):s(r.holdStatus)==="ACTIVE"?say("On hold at the pharmacy","En attente à la pharmacie"):say("Independent check before hand over","Contrôle indépendant avant la remise"))+" · "+q.med(r.productCode)},

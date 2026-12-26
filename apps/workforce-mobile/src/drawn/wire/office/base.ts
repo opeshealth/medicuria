@@ -81,6 +81,7 @@ const REFUSALS: Record<string, Bi> = {
   rest_violation: 'There is not enough rest between two shifts.|Le repos entre deux gardes est insuffisant.',
   hire_date_to_confirm: 'Confirm the start date on the staff record first.|Confirmez d’abord la date de début sur le dossier.',
   effective_date_conflict: 'Check the date: it does not fit the changes already recorded.|Vérifiez la date : elle ne s’accorde pas avec les changements déjà enregistrés.',
+  amount_has_decimals: 'Write the amount without decimals, for example 25000 or 25 000. A point is not used for thousands.|Écrivez le montant sans décimales, par exemple 25000 ou 25 000. Le point ne sert pas pour les milliers.',
   invalid_advance: 'The amount or the number of months is above what the hospital allows, or the court reference is missing.|Le montant ou le nombre de mois dépasse ce que l’établissement autorise, ou la référence du tribunal manque.',
   invalid_settlement: 'Check the days, the notice and the years of service of this settlement.|Vérifiez les jours, le préavis et les années de service de ce solde.',
   staff_record_not_linked: 'Your sign-in is not linked to a staff record.|Votre compte n’est pas relié à un dossier du personnel.',

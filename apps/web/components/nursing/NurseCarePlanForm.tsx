@@ -33,6 +33,7 @@ import {takeActivePatient} from "../../lib/patient-context/active-patient";
 import {listClass} from "./NurseKit";
 import s from "./nurse-triage.module.css";
 import c from "./nurse-carry-out.module.css";
+import {linesTooLong,tooLong} from "../../lib/clinical/kept-text.mjs";
 
 type Lang="en"|"fr";
 type Json=Record<string,unknown>;
@@ -59,12 +60,15 @@ export const CARE_PLAN_TEXT={
   states:{DRAFT:"Brouillon",REVISED:"À relire",ACTIVE:"Publié",COMPLETED:"Terminé",CANCELLED:"Annulé"}},
 } as const;
 
+/** Why the plan cannot be saved as typed, or "". The service keeps 200 characters of problem, 20 goals and 40 actions of 500 characters each. */
+const planTooLong=(f:{problem:string;goal:string;activities:string},L:Lang)=>{const t=CARE_PLAN_TEXT[L];
+ return tooLong(L,t.problem,f.problem.trim(),200)||linesTooLong(L,t.goal,f.goal,20,500)||linesTooLong(L,t.whatNursesDo,f.activities,40,500);};
 /** The M10 care-plan content from the drawn fields. One goal / one action per line. */
 export function carePlanContent(f:{problem:string;goal:string;activities:string;reviewOn:string}):Json{
  const goals=lines(f.goal),activities=lines(f.activities);
- return {title:f.problem.trim().slice(0,200),
-  ...(goals.length?{goals:goals.slice(0,20).map(description=>({description:description.slice(0,500)}))}:{}),
-  ...(activities.length?{activities:activities.slice(0,40).map(description=>({description:description.slice(0,500)}))}:{}),
+ return {title:f.problem.trim(),
+  ...(goals.length?{goals:goals.map(description=>({description}))}:{}),
+  ...(activities.length?{activities:activities.map(description=>({description}))}:{}),
   ...(f.reviewOn?{reviewDate:f.reviewOn}:{})};
 }
 
@@ -135,6 +139,7 @@ export function NurseCarePlanForm({patientId,encounterId,onChanged}:{patientId:s
  const create=async(publishToo:boolean)=>{
   if(!f.problem.trim()){setBad("problem");setMsg(t.eProblem);document.getElementById("cp-problem")?.focus();return;}
   if(publishToo&&!lines(f.goal).length&&!lines(f.activities).length){setMsg(t.eContent);document.getElementById("cp-goal")?.focus();return;}
+  const long=planTooLong(f,L);if(long){setMsg(long);return;}
   const body={patientId:pid,content:carePlanContent(f)};let made:PlanDoc|null=null;
   await act("cp-create","encounters/"+enc+"/care-plans",body,async answer=>{
    // The answer names the plan just written: never "the last in the list", which can be a colleague's.
@@ -144,7 +149,9 @@ export function NurseCarePlanForm({patientId,encounterId,onChanged}:{patientId:s
   const plan=made as PlanDoc|null;
   if(publishToo&&plan?.status==="DRAFT"&&!plan.secondPerson)await act("cp-publish","care-plans/"+plan.planId+"/publish",{expectedVersion:plan.version},()=>loadDoc(plan.planId));
  };
- const saveDraft=()=>doc&&void act("cp-draft","care-plans/"+doc.planId+"/draft-revision",{expectedVersion:doc.version,content:carePlanContent(f)},()=>loadDoc(doc.planId));
+ /** Says what is too long and stops; false when the plan can be sent as typed. */
+ const stopped=()=>{const long=planTooLong(f,L);if(long)setMsg(long);return !!long;};
+ const saveDraft=()=>doc&&!stopped()&&void act("cp-draft","care-plans/"+doc.planId+"/draft-revision",{expectedVersion:doc.version,content:carePlanContent(f)},()=>loadDoc(doc.planId));
  const publish=()=>doc&&void act("cp-publish","care-plans/"+doc.planId+"/publish",{expectedVersion:doc.version},()=>loadDoc(doc.planId));
  const approveRevision=()=>doc&&pendingRev&&void act("cp-approve","care-plans/"+doc.planId+"/revisions/"+String(pendingRev.revision)+"/decision",{expectedVersion:doc.version,decision:"APPROVE"},()=>loadDoc(doc.planId));
  const sendBack=()=>{
@@ -152,7 +159,7 @@ export function NurseCarePlanForm({patientId,encounterId,onChanged}:{patientId:s
   if(!NURSING_REASONS.plan.some(r=>r.code===reason)){setMsg(t.chooseReason);document.getElementById("cp-reason")?.focus();return;}
   void act("cp-reject","care-plans/"+doc.planId+"/revisions/"+String(pendingRev.revision)+"/decision",{expectedVersion:doc.version,decision:"REJECT",reasonCode:reason},()=>loadDoc(doc.planId));
  };
- const revise=()=>doc&&doc.approvedRevision&&void act("cp-revise","care-plans/"+doc.planId+"/revisions",{expectedVersion:doc.version,baseRevision:doc.approvedRevision,content:carePlanContent(f)},()=>loadDoc(doc.planId));
+ const revise=()=>doc&&doc.approvedRevision&&!stopped()&&void act("cp-revise","care-plans/"+doc.planId+"/revisions",{expectedVersion:doc.version,baseRevision:doc.approvedRevision,content:carePlanContent(f)},()=>loadDoc(doc.planId));
  const close=()=>{
   if(!doc)return;
   if(!NURSING_REASONS.plan.some(r=>r.code===reason)){setMsg(t.chooseReason);document.getElementById("cp-reason")?.focus();return;}

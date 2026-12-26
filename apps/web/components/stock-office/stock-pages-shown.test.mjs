@@ -195,6 +195,21 @@ test("Batches and expiry lists a recalled and a new batch that expire in years, 
  assert.equal(rowsOf().length,1);assert.ok(rowsOf()[0].includes("O8-LOT1"));
  r.unmount();host.remove();globalThis.fetch=dom.window.fetch=before;
 });
+test("Release and Reject are shown only to a person who may decide and did not receive the goods",async()=>{
+ const before=globalThis.fetch,draw=async(held,me)=>{
+  // The answers about rights are kept for a minute: each look starts with the pages loaded afresh.
+  cache.clear();dom.window.sessionStorage.clear();
+  globalThis.fetch=dom.window.fetch=async(u,o)=>{const url=String(u);if(url.includes("/capabilities"))return answer({granted:held});
+   if(url.includes("intake-holds"))return answer([{holdId:id(1),title:"Gauze",sku:"GZ",lot:"H-1",quantity:3,state:"HELD",receivedBy:id(5),receiptRef:"GRN-1"}]);return before(u,o);};
+  const host=dom.window.document.createElement("div");dom.window.document.body.append(host);const r=createRoot(host);
+  const {CurrentStaff}=load(path.join(web,"components/app-shell/CurrentStaff.tsx"));
+  r.render(React.createElement(CurrentStaff.Provider,{value:me},React.createElement(load(pages).StockDrawnPage,{page:"receiving-queue"})));
+  for(let n=0;n<80&&!host.querySelector("#stock-intake tbody tr");n++)await wait(100);await wait(300);
+  const row=host.querySelector("#stock-intake tbody tr")?.textContent??"";r.unmount();host.remove();globalThis.fetch=dom.window.fetch=before;return row;};
+ assert.match(await draw(["m22:adjust"],id(4)),/H-1.*Release.*Reject/);
+ const receiver=await draw(["m22:adjust"],id(5));assert.match(receiver,/H-1/);assert.doesNotMatch(receiver,/Release|Reject/);
+ const reader=await draw([],id(4));assert.match(reader,/H-1/);assert.doesNotMatch(reader,/Release|Reject/);
+});
 test("a stock paper and list give the day of the hospital's clock, not of world time",async()=>{
  const {stockDay}=await import("./stock-words.ts");const at=v=>new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Douala"}).format(new Date(v));
  assert.equal(stockDay("2026-12-25T23:26:39Z","en",at),"26 Dec 2026");assert.equal(stockDay("2026-12-25 23:26:39+00","fr",at),"26 déc. 2026");

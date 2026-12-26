@@ -5,6 +5,7 @@
  */
 import {SPEC} from "./spec.generated.ts";
 import {currencyCodeNow} from "../../facility-currency.ts";
+import {typedMinor} from "../../typed-amount.ts";
 import {orderKindOf,sentBody,sentOf} from "./hospital-orders.ts";
 
 export type Raw=Record<string,unknown>;
@@ -270,7 +271,7 @@ const lines=(t:string|undefined)=>(t??"").split(/[\n,;]+/).map(x=>x.trim()).filt
 /** A scheme and its evidence are kept as codes (Domain.CODE: no space, no accent). Staff write words: they are joined when sent, and shown apart again. */
 export const codeOfWords=(t:string)=>t.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/œ/g,"oe").replace(/Œ/g,"OE").replace(/[^A-Za-z0-9_.:/-]+/g,"_").replace(/^[^A-Za-z0-9]+|_+$/g,"").slice(0,120);
 const wordsOfCode=(x:unknown)=>str(x).replace(/_/g," ");
-const minor=(t:string|undefined)=>{const n=Number(t);return Number.isFinite(n)&&n>0?Math.round(n):null;};
+const minor=(t:string|undefined)=>{const n=typedMinor(t??"",currencyCodeNow());return n.ok&&n.minor>0?n.minor:null;};
 const withCreate=(screen:string,cr:Create)=>{const c=CONNECTORS[screen];if(c)CONNECTORS[screen]={...c,create:cr};};
 withCreate("enrol",{path:"uhc/applications",body:v=>v.f0&&v.f1&&v.f2?{kind:"ENROLMENT",patientRef:v.f0.trim(),schemeRef:codeOfWords(v.f1),subject:"Enrolment request / Demande d'inscription",
  evidenceRefs:lines(v.f2).map(codeOfWords).filter(Boolean),reason:"Enrolment request recorded on the programme page"}:null});

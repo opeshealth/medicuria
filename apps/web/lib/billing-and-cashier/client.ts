@@ -2,6 +2,7 @@
 // loading / empty / error / offline / forbidden / not-configured states explicitly.
 import {uuidV4} from "../uuid.ts";
 import { IntentKeys, intentOf } from "./intent-key.ts";
+import type { SearchedList } from "./proxy-policy.ts";
 export type FailureKind = "unauthorized" | "forbidden" | "notfound" | "conflict" | "invalid" | "notconfigured" | "offline" | "unavailable";
 export type Failure = { ok: false; kind: FailureKind; status: number; code: string };
 export type Success<T> = { ok: true; status: number; data: T };
@@ -50,13 +51,31 @@ export async function call<T>(method: "GET" | "POST", path: string, opts?: {
    method, headers, credentials: "same-origin", cache: "no-store", signal: opts?.signal,
    body: method === "POST" ? JSON.stringify(opts?.body ?? {}) : undefined
   });
-  let json: any = null;
-  try { json = await res.json(); } catch { /* non-JSON error bodies are treated as unavailable */ }
-  if (res.ok) { if (intent && !opts?.key) intents.settle(intent); return { ok: true, status: res.status, data: json as T }; }
-  const code = typeof json?.error === "string" ? json.error : "billing_unavailable";
-  return { ok: false, kind: classify(res.status), status: res.status, code };
- } catch (e) {
-  if ((e as Error)?.name === "AbortError") return { ok: false, kind: "unavailable", status: 0, code: "aborted" };
-  return { ok: false, kind: typeof navigator !== "undefined" && navigator.onLine === false ? "offline" : "unavailable", status: 0, code: "billing_unavailable" };
- }
+  const answer = await answerOf<T>(res);
+  if (answer.ok && intent && !opts?.key) intents.settle(intent);
+  return answer;
+ } catch (e) { return noAnswer(e); }
+}
+/**
+ * Looks for typed words in one of the money lists. The words can be a patient's name, so they go in the body and never in the address (the way
+ * the patient search works). It is a read: nothing is written, so it needs no idempotency key.
+ */
+export async function search<T>(list: SearchedList, body: { q: string; offset?: number; limit?: number }, signal?: AbortSignal): Promise<Result<T>> {
+ if (typeof navigator !== "undefined" && navigator.onLine === false) return { ok: false, kind: "offline", status: 0, code: "offline" };
+ try {
+  return await answerOf<T>(await fetch("/api/billing-and-cashier/search/" + list, {
+   method: "POST", headers: { Accept: "application/json", "Content-Type": "application/json", "x-synq-ops-csrf": csrf() },
+   credentials: "same-origin", cache: "no-store", signal, body: JSON.stringify(body)
+  }));
+ } catch (e) { return noAnswer(e); }
+}
+async function answerOf<T>(res: Response): Promise<Result<T>> {
+ let json: any = null;
+ try { json = await res.json(); } catch { /* non-JSON error bodies are treated as unavailable */ }
+ if (res.ok) return { ok: true, status: res.status, data: json as T };
+ return { ok: false, kind: classify(res.status), status: res.status, code: typeof json?.error === "string" ? json.error : "billing_unavailable" };
+}
+function noAnswer(e: unknown): Failure {
+ if ((e as Error)?.name === "AbortError") return { ok: false, kind: "unavailable", status: 0, code: "aborted" };
+ return { ok: false, kind: typeof navigator !== "undefined" && navigator.onLine === false ? "offline" : "unavailable", status: 0, code: "billing_unavailable" };
 }

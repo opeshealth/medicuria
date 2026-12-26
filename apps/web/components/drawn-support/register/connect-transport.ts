@@ -7,6 +7,7 @@
 import {b,first,getRows,phaseOf,short,str,upper,words} from "./connect-util";
 import type {ActResult,Bi,Choices,Connector,Connectors,Extra,Field,Input,ReadResult,RegRow} from "./types";
 import {currencyCodeNow} from "../../../lib/facility-currency";
+import {typedMinor} from "../../../lib/typed-amount";
 import {mayRead} from "../../../lib/app-shell/viewer-access";
 import {facilityClock} from "../../../lib/facility-profile";
 import {notFollowed} from "./known-values";
@@ -124,9 +125,8 @@ const tripcost:Connector={classic,
   const ref=str(input.f0).trim().toUpperCase();
   const currency=currencyCodeNow()?.trim().toUpperCase()??"";
   if(!/^[A-Z]{3}$/.test(currency))return {ok:false,error:"currency_not_configured",status:0};
-  const amount=Number(str(input.f2).replace(",","."));
-  if(!ref||!Number.isFinite(amount)||amount<0)return {ok:false,error:"invalid_amount",status:400};
-  const digits=new Intl.NumberFormat("en",{style:"currency",currency}).resolvedOptions().maximumFractionDigits??0;
+  const amount=typedMinor(str(input.f2),currency);
+  if(!ref||!amount.ok)return {ok:false,error:"invalid_amount",status:400};
   const list=await board(d=>(d.trips??[]).map(r=>tripRow(r,"PROGRESS",{})));
   if(list.phase!=="ready")return {ok:false,error:"trips_unavailable",status:0};
   // A trip started on the drawn Trips page is a register record; the service accepts a cost on either kind.
@@ -139,7 +139,7 @@ const tripcost:Connector={classic,
   const centre=["FUEL","TOLL","REPAIR","OTHER"].includes(kind)?kind:"";
   if(!centre)return {ok:false,error:"invalid_reference",status:400};
   const receipt=str(input.f3).trim();
-  return send("trips/"+hits[0].key+"/costs",{amountMinor:Math.round(amount*10**digits),currency,costCentreRef:centre,noteRef:receipt||null});
+  return send("trips/"+hits[0].key+"/costs",{amountMinor:amount.minor,currency,costCentreRef:centre,noteRef:receipt||null});
  },
  reasonCreate:b("the trip is found by its reference on the dispatch board; the hospital currency must be set in the hospital profile.","la course est retrouvée par sa référence sur le tableau de répartition ; la devise de l’hôpital doit être réglée dans le profil.")};
 

@@ -364,6 +364,23 @@ jobs:
             tests/walk_imaging_pages.test.mjs \
             tests/walk_records_documents.test.mjs \
             tests/ward_forms_choose.test.mjs \
+            apps/web/lib/clinical/kept-text-forms.test.mjs \
+            apps/web/lib/clinical/kept-text.test.mjs \
+            apps/web/lib/hr/people/pay-out.test.mjs \
+            tests/admission_asked_again.test.mjs \
+            tests/billing_search_words.test.mjs \
+            tests/cashier_payment_counted_once.test.mjs \
+            tests/clear_number.test.mjs \
+            tests/consultation_shared_reads.test.mjs \
+            tests/consultation_start_lookup.test.mjs \
+            tests/document_draft_survives_step.test.mjs \
+            tests/m18_family_rights_are_chosen.test.mjs \
+            tests/movement_numbers_plain.test.mjs \
+            tests/nursing_task_kind_words.test.mjs \
+            tests/prescription_preview_words.test.mjs \
+            tests/release_bed_same_patient.test.mjs \
+            tests/typed_amount.test.mjs \
+            apps/web/components/pharmacy/next-step.test.mjs \
             apps/web/lib/hr/pay-register.test.mjs \
             apps/web/lib/hr/people/staff-history.test.mjs \
             apps/web/lib/lab/row-words.test.mjs \

@@ -44,7 +44,7 @@ test("the money lists search on the service and every page can be reached",()=>{
  for(const [file,path] of [["ReceiptsRefunds.tsx","payments"],["ReceiptsRefunds.tsx","deposits"],["Accounts.tsx","accounts"],["Accounts.tsx","invoices"]])
   assert.match(cx(file),new RegExp('useSeek\\("'+path+'"'),path);
  assert.match(cx("ReceiptsRefunds.tsx"),/usePaged\("payments",\{status:"CONFIRMED"\}/);
- assert.match(cx("CashierDesk.tsx"),/"GET","payments",\{query:\{q:/);assert.match(cx("CashierDesk.tsx"),/"GET","deposits",\{query:\{q:/);
+ assert.match(cx("CashierDesk.tsx"),/search<Row\[\]>\("payments",\{q:/);assert.match(cx("CashierDesk.tsx"),/search<\{items\?:Row\[\]\}>\("deposits",\{q:/);
 });
 test("unpaid supplier bills and bank movements are read to the end, or the page says it is cut",()=>{
  assert.match(cx("Books.tsx"),/status:"DRAFT,APPROVED"/);assert.match(cx("Books.tsx"),/x\.cleared!==true/);

@@ -15,7 +15,7 @@ import {screenLabel} from "../../lib/app-shell/workforce-routes.mjs";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {Ban,Eye,FilePlus,LogIn,Play,RefreshCw,ShieldCheck} from "lucide-react";
 import {call,code,uuid,type GrantRow} from "../../lib/patient-portal/client";
-import {toCode} from "../../lib/patient-portal/words";
+import {isPortalRight,rightWord,toCode} from "../../lib/patient-portal/words";
 import styles from "./portal-support-desk.module.css";
 import {Badge,Button,CheckField,ConfirmDialog,FacilityDateTimeInput,Field,FormActions,FormError,FormSection,Panel,RequiredNote,StateMessage,TabList,TabPanel,WorklistTable,facilityInputToIso,type Column,type Tone} from "../dashboards/kit";
 import {PatientPicker,patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
@@ -174,7 +174,7 @@ export function ProxyAccessWorkbench(){
  const ids=[...rows.map(r=>r.subject_ref),...(accounts??[]).map(a=>a.subject_ref),selected?.subject_ref??""].filter(Boolean);
  const who=usePatientIdentities(ids);
  const name=(id:string)=>who[id]?.name?patientLabel(who[id],lang):t.noName;
- const relationships=(config??[]).filter(c=>c.active&&c.kind==="RELATIONSHIP"),scopeCodes=(config??[]).filter(c=>c.active&&c.kind==="SCOPE");
+ const relationships=(config??[]).filter(c=>c.active&&c.kind==="RELATIONSHIP"),scopeCodes=(config??[]).filter(c=>c.active&&c.kind==="SCOPE"&&isPortalRight(c.code));
  const openAccounts=(accounts??[]).filter(a=>a.status!=="CLOSED"&&a.subject_ref!==form.subject);
  const toggle=(scope:string,on:boolean)=>setForm(f=>({...f,scopes:on?[...f.scopes,scope]:f.scopes.filter(s=>s!==scope)}));
  const q=query.trim().toLowerCase();
@@ -189,7 +189,7 @@ export function ProxyAccessWorkbench(){
   {key:"patient",label:t.patient,render:r=><strong>{name(r.subject_ref)}</strong>},
   {key:"status",label:t.status,render:r=><Badge tone={toneOf(r.status)}>{stateLabel(r.status,lang)}</Badge>},
   {key:"relationship",label:t.relationship,render:r=>stateLabel(r.relationship_code,lang)},
-  {key:"scopes",label:t.scopes,render:r=>r.scopes.map(x=>stateLabel(x,lang)).join(", ")||"—"},
+  {key:"scopes",label:t.scopes,render:r=>r.scopes.map(x=>rightWord(x,lang)).join(", ")||"—"},
   {key:"expires",label:t.expires,render:r=>showTime(r.expires_at)},
   {key:"open",label:t.open,render:r=><button type="button" className="button-open" aria-haspopup="dialog" aria-label={t.select+": "+name(r.subject_ref)} onClick={()=>{setSelected(r);setForm(f=>({...f,verifyRef:"",reason:""}));}}><Eye aria-hidden="true"/>{t.select}</button>},
  ];
@@ -265,7 +265,7 @@ export function ProxyAccessWorkbench(){
       <FacilityDateTimeInput label={t.until} lang={lang} required value={form.until} onChange={set("until")}/>
      </FormSection>
      <FormSection legend={t.scopes} columns={2}>
-      {scopeCodes.map(c=><CheckField key={c.code} label={stateLabel(c.code,lang)} lang={lang} checked={form.scopes.includes(c.code)} onChange={on=>toggle(c.code,on)}/>)}
+      {scopeCodes.map(c=><CheckField key={c.code} label={rightWord(c.code,lang)} lang={lang} checked={form.scopes.includes(c.code)} onChange={on=>toggle(c.code,on)}/>)}
      </FormSection>
      <FormActions primary={t.submit} icon={<FilePlus aria-hidden="true"/>} busy={busy} busyLabel={t.busy} disabled={offline||!accounts||!config}/>
     </form>

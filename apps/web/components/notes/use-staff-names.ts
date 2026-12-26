@@ -4,7 +4,8 @@
  * read of the HR service (name and job only, open to every member of staff) gives the name of everybody else.
  */
 import {useEffect,useState} from "react";
-import {bff,uuid} from "../../lib/clinical-bff";
+import {uuid} from "../../lib/clinical-bff";
+import {cachedGetJson} from "../../lib/request-cache.mjs";
 import {mayRead} from "../../lib/app-shell/viewer-access";
 import {readStaffNames} from "../../lib/hr/staff-names";
 
@@ -22,9 +23,11 @@ export function useStaffNames():StaffList{
   // A job that may not read the practitioner register does not ask for it.
   if(!mayRead("staffNames"))setList(l=>({...l,state:"unavailable",people:[]}));
   else
-  void bff<{practitioners:Staff[]}>("diagnoses","GET","practitioners/all").then(r=>{
+  // Panels drawn together share this one read; nothing is kept, so a later panel always reads the register again.
+  void cachedGetJson("/api/diagnoses/proxy/practitioners/all",{ttlMs:0,sameMoment:true}).then(r=>{
    if(!live)return;
-   const rows=r.ok&&Array.isArray(r.data?.practitioners)?r.data.practitioners.filter(p=>p&&uuid.test(p.practitionerId)&&typeof p.displayName==="string"):null;
+   const all=r.status===200?(r.body as {practitioners?:Staff[]}|null)?.practitioners:null;
+   const rows=Array.isArray(all)?all.filter(p=>p&&uuid.test(p.practitionerId)&&typeof p.displayName==="string"):null;
    setList(l=>rows?{...l,state:"ok",people:rows}:{...l,state:"unavailable",people:[]});
   });
   return ()=>{live=false;};

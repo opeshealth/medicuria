@@ -98,6 +98,8 @@ test("every job has a drawn menu and nothing of the old shell is left",()=>{
   const items=resolveDrawn(profile).sections.flatMap(x=>x.items),ids=new Set(items.flatMap(i=>i.ids??[])),hrefs=new Set(items.map(i=>i.href));
   for(const group of nav.roles[profile].groups){for(const id of group.ids)if(id!=="G-S04")assert.ok(ids.has(id),profile+": "+id);for(const link of group.links??[])assert.ok(hrefs.has(link.href),profile+": "+link.href);}
  }
+ // Staff records need a right the gate does not hold: its menu has the roster only, never a line that opens a refusal (26 December 2026).
+ for(const profile of ["R50","JOB-GATEATTENDANT"]){const ids=resolveDrawn(profile).sections.flatMap(x=>x.items).flatMap(i=>i.ids??[]);assert.ok(ids.includes("M24-S03"),profile);assert.ok(!ids.includes("M24-S01"),profile);}
  assert.doesNotMatch(source,/workspaceTabs|allAreasToggle|railToggle|wordmark|crumbs|roleHint|ROLE_HINT_COOKIE/);
  assert.doesNotMatch(css,/workspaceTabs|allAreasToggle|railToggle|wordmark|crumbs|rail-expanded|backdrop-filter/);
 });

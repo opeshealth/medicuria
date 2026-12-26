@@ -171,7 +171,7 @@ export function ResultReviewDrawer({lang,item,who,desk,done,onClose,onReviewed}:
    <PatientTaskLink screen={item.source==="IMAGING"?"M12-S02":"M11-S02"} patient={item.patientId} className={cx.sm}><Ic icon={Repeat}/>{t.repeat}</PatientTaskLink>
    <Btn icon={Phone} onClick={()=>setCalling(v=>!v)}>{t.call}</Btn>
    <PatientTaskLink screen="M04-S03" patient={item.patientId} className={cx.sm}><Ic icon={Bed}/>{t.admit}</PatientTaskLink>
-   <PatientTaskLink screen="M02-S04" patient={item.patientId} className={cx.sm}><Ic icon={CalendarPlus}/>{t.follow}</PatientTaskLink>
+   <PatientTaskLink screen="M02-S04" patient={item.patientId} query={{view:"book"}} className={cx.sm}><Ic icon={CalendarPlus}/>{t.follow}</PatientTaskLink>
    <PatientTaskLink screen="M01-S03" patient={item.patientId} className={cx.sm}><Ic icon={User}/>{t.record}</PatientTaskLink>
    {phase==="ready"&&<Btn icon={Printer} onClick={()=>{if(paper.current)printElement(paper.current,fill(t.title,{n:patient}),lang);}}>{t.print}</Btn>}
    {item.source==="BLOOD"?<Btn icon={FlaskConical} href={screenPath("M15-S03")}>{t.full}</Btn>

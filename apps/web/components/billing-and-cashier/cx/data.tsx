@@ -3,8 +3,9 @@
 import {useCallback,useEffect,useMemo,useState} from "react";
 import type {ReactNode} from "react";
 import {Baby,Bandage,Bed,Ellipsis,FlaskConical,Pill,Radiation,Scissors,Siren,Stethoscope} from "lucide-react";
-import {call} from "../../../lib/billing-and-cashier/client";
-import type {Failure} from "../../../lib/billing-and-cashier/client";
+import {call,search} from "../../../lib/billing-and-cashier/client";
+import type {Failure,Result} from "../../../lib/billing-and-cashier/client";
+import type {SearchedList} from "../../../lib/billing-and-cashier/proxy-policy";
 import type {Page} from "../../../lib/billing-and-cashier/price-list";
 import {receiptNo} from "../../../lib/billing-and-cashier/totals";
 import {formatMinor} from "../../../lib/billing-and-cashier/format";
@@ -75,8 +76,13 @@ export function useGet<T>(path:string|null,query?:Record<string,string|number|un
   return()=>ctl.abort();},[path,q,tick,...deps]); // eslint-disable-line react-hooks/exhaustive-deps
  return {...s,reload:useCallback(()=>setTick(x=>x+1),[])};
 }
+type PartOf={items?:Row[];total?:number}|Row[];
+/** How one part of a list is asked for: in the address, or, for typed words, in the body (useSeek). */
+type AskPart=(path:string,query:Record<string,string|number|undefined>,part:{offset:number;limit:number},signal:AbortSignal)=>Promise<Result<PartOf>>;
+const inAddress:AskPart=(path,query,part,signal)=>call<PartOf>("GET",path,{signal,query:{...query,...part}});
+const inBody:AskPart=(path,query,part,signal)=>search<PartOf>(path as SearchedList,{q:str(query.q),...part},signal);
 /** A server-paged list (offset, limit): pages already read stay; "more" reads the next one. Every record stays reachable. */
-export function usePaged(path:string|null,query:Record<string,string|number|undefined>={},deps:unknown[]=[],limit=50){
+export function usePaged(path:string|null,query:Record<string,string|number|undefined>={},deps:unknown[]=[],limit=50,ask:AskPart=inAddress){
  const [pages,setPages]=useState(1);const [tick,setTick]=useState(0);
  const [s,setS]=useState<{loading:boolean;items:Row[];total:number;failure?:Failure;of?:string}>({loading:true,items:[],total:0});
  const q=JSON.stringify(query);
@@ -84,7 +90,7 @@ export function usePaged(path:string|null,query:Record<string,string|number|unde
   void (async()=>{const want=limit*pages;const items:Row[]=[];let total=0;
    // The service gives at most 200 rows a request, so a longer list is read in parts.
    for(let at=0;at<want;at+=200){const size=Math.min(200,want-at);
-    const r=await call<{items?:Row[];total?:number}|Row[]>("GET",path,{signal:ctl.signal,query:{...JSON.parse(q),offset:at,limit:size}});if(ctl.signal.aborted)return;
+    const r=await ask(path,JSON.parse(q),{offset:at,limit:size},ctl.signal);if(ctl.signal.aborted)return;
     if(!r.ok){setS(o=>({...o,loading:false,failure:r,of:q}));return;}
     const part=Array.isArray(r.data)?r.data:Array.isArray(r.data?.items)?r.data.items:[];
     // A list the service does not page answers its first rows again: that is all it can give.
@@ -99,12 +105,13 @@ export function usePaged(path:string|null,query:Record<string,string|number|unde
 }
 /**
  * The words typed in a paged list, searched on the service after a short pause: what is not on the pages already read is found too. Each search is
- * written to the audit, so it waits for two letters and a pause, never for each key. `q` is the search that `items` answer.
+ * written to the audit, so it waits for two letters and a pause, never for each key. The words can be a patient's name: they are sent in the body,
+ * never in the address. `q` is the search that `items` answer.
  */
-export function useSeek(path:string,deps:unknown[]=[],limit=50){
+export function useSeek(path:SearchedList,deps:unknown[]=[],limit=50){
  const [typed,onQ]=useState("");const [q,setQ]=useState("");
  useEffect(()=>{const t=setTimeout(()=>setQ(typed.trim()),600);return()=>clearTimeout(t);},[typed]);
- const on=q.length>1;const r=usePaged(on?path:null,{q},deps,limit);const mine=on&&r.of===JSON.stringify({q});
+ const on=q.length>1;const r=usePaged(on?path:null,{q},deps,limit,inBody);const mine=on&&r.of===JSON.stringify({q});
  return {onQ,q:mine&&!r.failure?q:"",items:mine&&!r.failure?r.items:[],more:r.more,busy:typed.trim().length>1&&(typed.trim()!==q||!mine),failure:mine?r.failure:undefined};
 }
 /**

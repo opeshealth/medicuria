@@ -51,3 +51,21 @@ test("the transfer form is not made anew when the free beds arrive",()=>{
  const s=read("apps/web/components/wards-maternity/InpatientRecord.tsx");
  assert.doesNotMatch(s,/"-beds"/);assert.match(s,/freeBeds===null/);
 });
+test("text typed about a transfusion and not sent stops the round, as an unsaved note does",async()=>{
+ const {registerHooks}=await import("node:module");
+ registerHooks({resolve(spec,ctx,next){try{return next(spec,ctx);}catch(e){if(spec.startsWith("."))return next(spec+".ts",ctx);throw e;}}});
+ const {transfusionTyped}=await import("../apps/web/lib/blood-bank/bedside.ts");
+ const none={observation:"",volume:"",category:"",severity:"",onset:"",stopped:"",note:"",signs:[]},running={state:"ADMINISTERED",reservation:{reactionOpen:false}},open={state:"ADMINISTERED",reservation:{reactionOpen:true}};
+ assert.equal(transfusionTyped(running,none),"");assert.equal(transfusionTyped(running,{...none,note:"  "}),"");
+ for(const [k,v,id] of [["note","Shivering","tx-rxnote"],["category","ALLERGIC","tx-rxcat"],["severity","SEVERE","tx-rxsev"],["onset","2026-12-26T10:00","tx-rxon"],["stopped","yes","tx-rxstop"],["signs",["FEVER"],"tx-rxnote"],["volume","250","tx-vol"],["observation","Well","tx-obs"]])
+  assert.equal(transfusionTyped(running,{...none,[k]:v}),id,k);
+ assert.equal(transfusionTyped(null,{...none,note:"Shivering"}),"tx-rxnote","kept while the bags cannot be read");
+ // Never asked to clear a field that is not shown.
+ for(const u of ["none",{state:"ISSUED"},{...running,expired:true},open])assert.equal(transfusionTyped(u,{...none,note:"Shivering"}),"");
+ assert.equal(transfusionTyped(open,{...none,observation:"Better"}),"tx-obs");
+ const s=read("apps/web/components/nursing/WardRound.tsx"),leave=s.slice(s.indexOf(" const leave="),s.indexOf(" const onward="));
+ assert.ok(leave.indexOf("bloodTyped.current")>0&&leave.indexOf("bloodTyped.current")<leave.indexOf("go();"));
+ assert.match(s,/typed=\{bloodTyped\}/);assert.match(s,/onClick=\{leave\(onBack\)\}/);assert.match(s,/onNext=\{leave\(onward\)\}/);
+ assert.equal(s.split("saveBlood:").length,3,"English and French");assert.match(s,/status===b\.saveBlood/);
+ assert.match(read("apps/web/components/nursing/NurseTransfusion.tsx"),/if\(action==="REPORT_REACTION"\)\{setRxCategory\(""\)/,"a sent reaction no longer counts as typed");
+});

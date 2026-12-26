@@ -27,9 +27,10 @@ import {PatientTaskLink} from "../../../encounters/PatientTaskLink";
 import {OpenOrdersNotice} from "../../../encounters/OpenOrdersNotice";
 import {StayOpenWork} from "../../../encounters/StayOpenWork";
 import {vitalsLine,type VitalRead} from "../../../../lib/clinical/vitals-line.mjs";
+import {dischargePlan,dischargeSummaryRoom,leftWords,tooLong} from "../../../../lib/clinical/kept-text.mjs";
 import {nursingCall} from "../../../../lib/nursing/client";
 import {commandIds,directedTaskRequest,refusal} from "../../../../lib/nursing/task-direction";
-import {serverMessage} from "../../../../lib/clinical/server-message";
+import {serverMessage,stateLabel} from "../../../../lib/clinical/server-message";
 import {confirmAccessible,facilityInputToIso,SameNameNote} from "../../kit";
 import {sameNames} from "../../../../lib/registry/same-name";
 import {intentIds,uuidV4} from "../../../../lib/uuid";
@@ -275,15 +276,18 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
   }finally{setDrawerBusy(false);}};
  /** Signs the discharge, proposes its outcome to the ward (the bed is freed when it is confirmed; the doctor may confirm it unless the hospital asks for a second person) and books the follow-up. Each step
   *  already done is skipped, so pressing again after a failure sends only what is missing. */
+ /** The plan the service keeps: the summary whole, the condition and the follow-up date. The box says how much room the summary has. */
+ const condWord=disCondition==="Improved"?t.improved:disCondition==="Unchanged"?t.unchanged:t.against;
+ const planParts={summaryLabel:t.planFold,conditionLabel:t.condition,condition:condWord,followLabel:t.fuDate,follow:disFollow},summaryRoom=dischargeSummaryRoom(planParts);
  const signDischarge=async(v:Visit)=>{
   if(!disSummary.trim()){setDrawerError(t.dischargeSummaryFirst);return;}
+  const long=tooLong(lang,t.summary,disSummary.trim(),summaryRoom);if(long){setDrawerError(long);document.getElementById("ip-ds")?.focus();return;}
   if(!disAuthority.trim()){setDrawerError(t.needAuthority);return;}
   if(disFollow&&disFollow<facilityToday()){setDrawerError(t.followPast);return;}
   if(!(await confirmAccessible(t.confirmDischarge,lang,{title:t.discharge,confirmLabel:t.sign,tone:"danger"})))return;
   setDrawerBusy(true);setDrawerError("");setDrawerMsg("");
   const summary=await readEncounterSummary(v.patientId,v.encounterId);
   if(!("revision" in summary)){setDrawerBusy(false);setDrawerError(t.refused+refusedWords(summary.code,lang));return;}
-  const condWord=disCondition==="Improved"?t.improved:disCondition==="Unchanged"?t.unchanged:t.against;
   const against=disCondition==="Against advice",why=condWord+": "+disSummary.trim();
   // Leaving against advice is proposed while the visit is still open (the bed service refuses it on a closed one).
   if(against&&summary.stage!=="DISCHARGED"){
@@ -291,8 +295,7 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
    if(!left.ok){setDrawerBusy(false);setDrawerError(t.refused+refusedWords(left.code,lang));return;}
   }
   if(summary.stage==="ACTIVE"){
-   const plan=[t.planFold+": "+disSummary.trim().slice(0,2000),t.condition+": "+condWord,disFollow?t.fuDate+": "+disFollow:""].filter(Boolean).join("\n");
-   const planned=await adtCommand(v.patientId,v.encounterId,"encounter.submit_discharge_plan",{plan:plan.slice(0,4096)},encounters);
+   const planned=await adtCommand(v.patientId,v.encounterId,"encounter.submit_discharge_plan",{plan:dischargePlan({...planParts,summary:disSummary})},encounters);
    if(!planned.ok){setDrawerBusy(false);setDrawerError(t.refused+refusedWords(planned.code,lang));return;}
   }
   if(summary.stage!=="DISCHARGED"){
@@ -491,7 +494,7 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
     <Field id="ip-tp" label={t.taskPriority}><select id="ip-tp" className={cx.in} value={taskPri} onChange={e=>setTaskPri(e.target.value)}>
      <option value="ROUTINE">{t.routine??"Routine"}</option><option value="URGENT">{t.urgent??"Urgent"}</option><option value="ASAP">ASAP</option><option value="STAT">STAT</option></select></Field>
     {activePolicies.length>1&&<Field id="ip-tk" label={t.taskWhat}><select id="ip-tk" className={cx.in} value={taskPolicy} onChange={e=>setTaskPolicy(e.target.value)}>
-     <option value="">—</option>{activePolicies.map(p=><option key={String(p.policyId)} value={String(p.policyId)}>{String(p.categoryDisplay??p.categoryCode??"")}</option>)}</select></Field>}
+     <option value="">—</option>{activePolicies.map(p=><option key={String(p.policyId)} value={String(p.policyId)}>{p.categoryDisplay?String(p.categoryDisplay):stateLabel(p.categoryCode,lang)}</option>)}</select></Field>}
     {!activePolicies.length&&<span className={cx.why}>{policies?.failed?t.policyDown:t.noPolicy}</span>}
    </>}
    {drawerError&&<p role="alert">{drawerError}</p>}{drawerMsg&&<p role="status">{drawerMsg}</p>}
@@ -557,7 +560,7 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
    <OpenOrdersNotice patient={drawer.v.patientId} encounter={drawer.v.encounterId} lang={lang}/><div className={cx.gap10}/>
    <StayOpenWork patient={drawer.v.patientId} encounter={drawer.v.encounterId} lang={lang}/><div className={cx.gap10}/>
    <Field id="ip-dc" label={t.condition}><select id="ip-dc" className={cx.in} value={disCondition} onChange={e=>setDisCondition(e.target.value)}><option value="Improved">{t.improved}</option><option value="Unchanged">{t.unchanged}</option><option value="Against advice">{t.against}</option></select></Field>
-   <Field id="ip-ds" label={t.summary}><textarea id="ip-ds" className={cx.in} maxLength={4000} value={disSummary} onChange={e=>setDisSummary(e.target.value)}/></Field>
+   <Field id="ip-ds" label={t.summary}><textarea id="ip-ds" className={cx.in} value={disSummary} aria-describedby="ip-ds-left" aria-invalid={disSummary.trim().length>summaryRoom||undefined} onChange={e=>setDisSummary(e.target.value)}/><small id="ip-ds-left">{leftWords(lang,disSummary.trim().length,summaryRoom)}</small></Field>
    <Field id="ip-dd" label={t.fuDate}><DateInput id="ip-dd" type="date" min={facilityToday()} className={cx.in} value={disFollow} onChange={e=>setDisFollow(e.target.value)}/></Field>
    <Field id="ip-da" label={t.authority}><input id="ip-da" className={cx.in} maxLength={256} autoComplete="off" value={disAuthority} onChange={e=>setDisAuthority(e.target.value)}/></Field>
    {drawerError&&<p role="alert">{drawerError}</p>}{drawerMsg&&<p role="status">{drawerMsg}</p>}

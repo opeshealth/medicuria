@@ -30,3 +30,8 @@ export function openProblemOf(rows:Row[],dispenseId:string,stopOnly:boolean):Row
 }
 /** The reason of a delivery nobody has to choose: the only one there is; for a supplier's delivery the hospital's supplier reason. */
 export const deliveryReason=(reasons:string[]|null|undefined,fromStores:boolean)=>reasons?.length===1?reasons[0]:!fromStores&&reasons?.includes("SUPPLIER_DELIVERY")?"SUPPLIER_DELIVERY":"";
+/**
+ * The allergies of a prescription still to give did not come with the list (the clinical service was too slow or did not answer). It is said, and never
+ * shown as "none known". Preparing the medicine reads them again.
+ */
+export const allergyNotRead=(r:Row)=>r.waiting!==false&&!["HAS_ALLERGIES","NO_KNOWN_ALLERGIES","NOT_ASSESSED"].includes(s(r.allergyState));

@@ -33,3 +33,17 @@ export function compareIdentity(reserved:string|null|undefined,scanned:string|nu
  if(!reserved||!scanned)return "unknown";
  return reserved.toLowerCase()===scanned.toLowerCase()?"match":"mismatch";
 }
+/**
+ * The field of the nurse's transfusion form that holds something typed and not sent, or "". Only a field that is shown counts, so nobody is asked to
+ * clear what they cannot see. unit: null while the bags could not be read (what was typed is kept), "none" when the patient has no bag here.
+ */
+export function transfusionTyped(unit:{state:string;expired?:boolean|null;reservation?:{reactionOpen?:boolean|null}|null}|"none"|null,
+ v:{observation:string;volume:string;category:string;severity:string;onset:string;stopped:string;note:string;signs:readonly string[]}):string{
+ if(unit==="none"||unit&&(unit.state!=="ADMINISTERED"||unit.expired))return "";
+ if(!unit?.reservation?.reactionOpen){
+  const reaction:[string,string][]=[["tx-rxnote",v.note],["tx-rxcat",v.category],["tx-rxsev",v.severity],["tx-rxon",v.onset],["tx-rxstop",v.stopped],["tx-rxnote",v.signs.join("")],["tx-vol",v.volume]];
+  const found=reaction.find(([,x])=>x.trim()!=="");
+  if(found)return found[0];
+ }
+ return v.observation.trim()?"tx-obs":"";
+}

@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {boxesToGive,deliveryReason,openProblemOf,readyNow,receiverOf} from "./drawn/next-step.ts";
+import {allergyNotRead,boxesToGive,deliveryReason,openProblemOf,readyNow,receiverOf} from "./drawn/next-step.ts";
 const stageOf=r=>r.stage;
 test("after the stock is reserved the same prescription opens for the hand-over, never another one",()=>{
  const own={orderRef:"A1",productCode:"P",stage:"Ready to hand over"},other={orderRef:"B2",productCode:"P",stage:"Ready to hand over"};
@@ -39,4 +39,12 @@ test("a reservation is taken up again although no free stock is left, and a lost
 test("a refused release and a lost answer each have a next step",()=>{
  const pages=readFileSync(new URL("./drawn/PharmacyDrawnPages.tsx",import.meta.url),"utf8");
  assert.match(pages,/==="DENIED"\?<DeniedRelease/);assert.match(pages,/function DeniedRelease[\s\S]{0,1200}<ReleaseStockForm/);assert.equal(pages.match(/<AskAnswer /g).length,2);
+});
+test("allergies that did not come with the list are said to be unread, never to be none",()=>{
+ for(const state of ["UNKNOWN",undefined,null,""])assert.equal(allergyNotRead({waiting:true,allergyState:state}),true);
+ for(const state of ["HAS_ALLERGIES","NO_KNOWN_ALLERGIES","NOT_ASSESSED"])assert.equal(allergyNotRead({waiting:true,allergyState:state}),false);
+ assert.equal(allergyNotRead({waiting:false,allergyState:"UNKNOWN"}),false,"nothing is given any more");
+ const pages=readFileSync(new URL("./drawn/PharmacyDrawnPages.tsx",import.meta.url),"utf8");
+ assert.equal(pages.split('say("Allergies not read yet","Allergies pas encore lues")').length-1,2,"in the queue and among the patients");
+ assert.ok(pages.includes("Allergies not read yet for ${unread}"),"on the review page");
 });

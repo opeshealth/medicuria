@@ -17,7 +17,7 @@ import {nursingCall} from "../../../../lib/nursing/client";
 import {commandIds,directedTaskRequest,priorityLabel,refusal} from "../../../../lib/nursing/task-direction";
 import {facilityInputToIso} from "../../kit";
 import {NURSING_REASONS} from "../../../../lib/nursing/reason-codes";
-import {serverMessage} from "../../../../lib/clinical/server-message";
+import {serverMessage,stateLabel} from "../../../../lib/clinical/server-message";
 import {intentIds,uuidV4} from "../../../../lib/uuid";
 import {screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../../../lib/facility-profile";
@@ -27,6 +27,7 @@ import {PatientTaskLink} from "../../../encounters/PatientTaskLink";
 import {useAutoRefresh} from "../../../../lib/app-shell/auto-refresh";
 import {csrfHeader} from "../../../../lib/clinical-bff";
 import {EncounterPicker,PatientPicker,WardPicker} from "../../../shared-pickers/pickers";
+import {tooLong} from "../../../../lib/clinical/kept-text.mjs";
 import {Acts,Bars,Btn,Chart,Charts,Detail,Drawer,Field,Head,Ic,Page,Panel,PatientWho,Pill,Ring,Tabs,Tiles,Unread,cx,fill,useLang,useToast,type Lang} from "./Kit";
 
 type Task=Record<string,unknown>;
@@ -198,7 +199,7 @@ function TaskDrawer({task,mineSide,lang,who,name,staff,onClose,onDone}:{task:Tas
    try{const r=await fetch("/api/operations/proxy/connectors/M37/compose",{method:"POST",headers:{Accept:"application/json","Content-Type":"application/json","Idempotency-Key":key,...csrfHeader()},credentials:"same-origin",body:JSON.stringify({recipientRef:"staff:"+to.toLowerCase(),title:t.remind+": "+words.slice(0,120),body:words.slice(0,500),severity:"MEDIUM",locale:lang,commandId:key})});reminderIds.settle(intent,r.status);
     if(r.ok)onDone(fill(t.remindSent,{n:name(detail.assignedTo)??"—"}));else setError(t.remindFailed);}catch{setError(t.remindFailed);}};
   const markDone=()=>{const words=[result.trim()&&t.result+": "+result.trim(),note.trim()].filter(Boolean).join(". ");
-  if(!words){setError(t.writeFirst);return;}void send("perform",{note:words.slice(0,500)},t.recorded);};
+  if(!words){setError(t.writeFirst);return;}const long=tooLong(lang,t.result+" + "+t.note,words,500);if(long){setError(long);return;}void send("perform",{note:words},t.recorded);};
  const events=Array.isArray(detail.events)?(detail.events as Task[]):[];
  const evWords=(e:Task)=>{const n=name(e.actorId)??t.someone,m=name(e.targetActorId)??t.someone;
   switch(s(e.type).toUpperCase()){case "CREATED":return fill(t.created,{n});case "ASSIGNED":return fill(t.assignedEv,{n,m});case "ACCEPTED":return fill(t.accepted,{n});
@@ -289,7 +290,7 @@ export function NewTask({lang,people,prefill,onClose,onDone}:{lang:Lang;people:{
   <Field id="nt-to" label={t.giveTo}><select id="nt-to" className={cx.in} value={to} onChange={e=>setTo(e.target.value)}>
    <option value="">—</option>{people.map(p=><option key={p.ref} value={p.ref}>{p.name}</option>)}</select></Field>
   {active.length>1&&<Field id="nt-kind" label={t.category}><select id="nt-kind" className={cx.in} value={policy} onChange={e=>setPolicy(e.target.value)}>
-   <option value="">—</option>{active.map(p=><option key={String(p.policyId)} value={String(p.policyId)}>{String(p.categoryDisplay??p.categoryCode??"")}</option>)}</select></Field>}
+   <option value="">—</option>{active.map(p=><option key={String(p.policyId)} value={String(p.policyId)}>{p.categoryDisplay?String(p.categoryDisplay):stateLabel(p.categoryCode,lang)}</option>)}</select></Field>}
   {policies&&!active.length&&<span className={cx.why}>{policies.failed?t.policyDown:t.noPolicy}</span>}
   <Field id="nt-due" label={t.dueAt}><DateInput id="nt-due" type="datetime-local" className={cx.in} value={due} onChange={e=>setDue(e.target.value)}/></Field>
   <Field id="nt-pri" label={t.priority}><select id="nt-pri" className={cx.in} value={pri} onChange={e=>setPri(e.target.value)}>

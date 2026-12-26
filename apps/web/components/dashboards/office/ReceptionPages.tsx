@@ -43,7 +43,7 @@ import {CareConsentNotice} from "../../privacy/CareConsentNotice";
 import {RecordedCover} from "../../encounters/PatientDemographicsCard";
 import {nursingCall} from "../../../lib/nursing/client";
 import {facilityInputToIso} from "../kit";
-import {INCIDENT_CATEGORIES,incidentBody,incidentNo,incidentsCall,listIncidents,type IncidentRow} from "../../../lib/nursing/incidents";
+import {INCIDENT_CATEGORIES,INCIDENT_DESCRIPTION_MAX,incidentBody,incidentNo,incidentsCall,listIncidents,type IncidentRow} from "../../../lib/nursing/incidents";
 import {refusal as nursingRefusal} from "../../../lib/nursing/task-direction";
 import {serverMessage,stateLabel} from "../../../lib/clinical/server-message";
 import {nameWords,nearName} from "../../../lib/registry/near-name";
@@ -55,6 +55,7 @@ import {BookForm,CancelForm,ChangeHistory,CorrectForm,Duplicates,MoveForm,OfferF
 import {historyLabel} from "../../scheduling/appointment-detail.mjs";
 import {SheetButton,SheetDialog,downloadCsv,type Sheet} from "./ReceptionOutputs";
 import {StockPage} from "./ReceptionStock";
+import {tooLong} from "../../../lib/clinical/kept-text.mjs";
 import type {RECEPTION_PAGES} from "./reception-views";
 
 /**
@@ -933,8 +934,12 @@ function FamilyRecords({patientId,family,lang,onLinked}:{patientId:string;family
 }
 type ConsentDue={key:string;request:{route:string;body:Record<string,string|number>}};
 /** A patient who is registered, and what is still to be recorded for them. */
+/** One detail of the record still to keep. `refused`: the service said no, so its text can be corrected before it is sent again. */
+type RestPart={label:string;body:Record<string,string>;refused?:boolean};
+/** The field a refused detail is corrected in; null for a chosen record (the parent), which is not typed. */
+const typedField=(p:RestPart)=>p.body.kind==="PARENT"?null:p.body.kind==="ADDRESS"?"locality":"value";
 type Rest={id:string;name:string;phone:string;language:string;/** Today's visit, until it is sent. */job:VisitJob|null;/** The service refused the visit: the choices are taken again. */again:boolean;
- parts:{label:string;body:Record<string,string>}[];consent:ConsentDue|null;missed:string[];/** What else is said once the patient is saved. */note:string;
+ parts:RestPart[];consent:ConsentDue|null;missed:string[];/** What else is said once the patient is saved. */note:string;
  /** Whether a visit was asked for, and the line that says where the patient went. */visit:boolean;said:string;arrivalId:string};
 /** The arrivals page with today's visit open for this patient. The address carries the record id, never the name. */
 const walkInHref=(id:string)=>deskHref("arrivals","walkin=1&patient="+id);
@@ -989,7 +994,10 @@ function RegisterPage({ctx,t}:{ctx:DeskCtx;t:T}){
   }
   for(const part of [...p.parts]){
    const r=await bff("registry","POST","attributes/"+p.id,{body:part.body});
-   if(r.ok||r.status>=400&&r.status<500){p.parts=p.parts.filter(x=>x!==part);if(!r.ok)p.missed.push(part.label);}else left.push(part.label);
+   if(r.ok){p.parts=p.parts.filter(x=>x!==part);continue;}
+   // Refused: nothing was kept, so it stays here to be corrected. No answer: the same command is sent again.
+   const refused=r.status>=400&&r.status<500;
+   p.parts=p.parts.map(x=>x===part?{...part,refused}:x);left.push(refused?part.label+" ("+refusal(t,r)+")":part.label);
   }
   if(p.consent){
    const due=p.consent,r=await privacyCall<Partial<CareConsent>>("POST",due.request.route,{key:due.key,body:due.request.body});
@@ -1016,6 +1024,8 @@ function RegisterPage({ctx,t}:{ctx:DeskCtx;t:T}){
    const stop=p.again?await visit.problem():"";if(stop){setError(stop);return;}
    if(p.again){const now=visit.job(p.id,p.name,p.phone,p.language);p.job=p.job.arrival?{...now,arrival:p.job.arrival,ticket:null}:now;}
   }
+  // An emptied detail is left out. A refused one goes with a new command, because its text may be another one now.
+  p.parts=p.parts.flatMap(x=>{const f=x.refused?typedField(x):null,v=f?x.body[f].trim():"";return !x.refused?[x]:f&&!v?[]:[{label:x.label,body:{...x.body,...(f?{[f]:v}:{}),commandId:uuidV4()}}];});
   setBusy(true);try{await finishRest(p);}finally{setBusy(false);}
  }
  /** Checks the form, searches for duplicates, then registers. A failed search stops the save. Only an emergency goes on when the search limit is
@@ -1140,6 +1150,8 @@ function RegisterPage({ctx,t}:{ctx:DeskCtx;t:T}){
   {ok&&<Note icon={CircleCheck} tone="ok" role="status">{ok}</Note>}
   {sentTicket&&<Row><TicketButton a={sentTicket} label={t.printTicket} lang={lang}/></Row>}
   {rest&&<div role="alert" data-reception-rest={rest.id}><Note icon={TriangleAlert} tone="urg">{fill(w.left,{m:rest.left.join("; ")})}</Note>
+   {rest.parts.some(p=>p.refused&&typedField(p))&&<div className="cx-fields">{rest.parts.map((p,i)=>{const f=p.refused?typedField(p):null;return f&&<Field key={i} label={p.label}><input className="in" value={p.body[f]} autoComplete="off" spellCheck={false} disabled={busy} data-reception-rest-part={p.body.kind}
+     onChange={e=>{const v=e.target.value;setRest(x=>x&&{...x,parts:x.parts.map((q,n)=>n===i?{...q,body:{...q.body,[f]:v}}:q)});}}/></Field>;})}</div>}
    <Row end><button type="button" className="button-secondary" disabled={busy} onClick={()=>{setRest(null);setOk("");setError("");visit.clear();}}><UserPlus aria-hidden="true"/><span>{w.next}</span></button>
     <Go href={deskHref("patients","patient="+encodeURIComponent(rest.id))} icon={Folder}>{w.openRecord}</Go>
     <button type="button" className="button-primary" disabled={busy} aria-busy={busy||undefined} onClick={()=>void goOn()} data-reception-consent-retry data-reception-finish-rest><RotateCcw aria-hidden="true"/><span>{w.finish}</span></button></Row></div>}
@@ -2055,11 +2067,12 @@ function TaskAddForm({ctx,t,ward,onWard,onDone,onClose}:{ctx:DeskCtx;t:T;ward:st
   const policy=fixed?preset:(policies.rows??[]).find(p=>p.policyId===policyId),dept=fixed?defaultTaskWard:ward;
   const empty=!what.trim()?t.whatTodo:!dept?t.department:!policy?t.taskKind:!dueOpt?t.due:!priority?t.priority:"";
   if(empty||!policy){failSaid(t.fillIn+empty);return;}
+  const long=tooLong(ctx.lang,t.whatTodo,what.trim(),500);if(long){failSaid(long);return;}
   const base=facilityDay(ctx.now,ctx.timeZone);if(!base){setError(t.unknown);return;}
   const d=new Date(base+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+(dueOpt==="today"?0:dueOpt==="tomorrow"?1:7));
   const dueAt=facilityInputToIso(d.toISOString().slice(0,10)+"T23:59",ctx.timeZone||undefined);
   const body={categorySystem:policy.categorySystem,categoryCode:policy.categoryCode,categoryDisplay:what.trim().slice(0,200),
-   description:what.trim().slice(0,500),priority,dueAt};
+   description:what.trim(),priority,dueAt};
   const key=dept.toLowerCase()+"|"+JSON.stringify(body);
   if(!intent.current||intent.current.key!==key)intent.current={key,id:uuidV4()};
   setBusy(true);setError("");
@@ -2370,7 +2383,7 @@ function IncidentsPage({ctx,t}:{ctx:DeskCtx;t:T}){
   const key=JSON.stringify([drawnKind[1],sev,description]);
   if(!intent.current||intent.current.key!==key)intent.current={key,id:uuidV4()};
   const built=incidentBody({category:drawnKind[1],severity:sev,description},intent.current.id,1);   // any text is accepted, as drawn and as the service does
-  if(!built.ok){setError(t.refused+t.unknown);return;}
+  if(!built.ok){setError(tooLong(lang,t.whatHappened,description,INCIDENT_DESCRIPTION_MAX)||t.refused+t.unknown);return;}
   setBusy(true);setError("");
   const r=await incidentsCall("POST","reports",built.body);
   setBusy(false);

@@ -9,7 +9,7 @@ import {w14} from "../drawn-work/words14";
 export type Bi=[string,string];
 /** English key; the French lives in words14.ts (FR14). */
 export const tr=(l:L,b:Bi)=>{const v=w14(l,b[0]);return l==="fr"&&v===b[0]?b[1]:v;};
-type F={name:string;label:Bi;type?:FieldSpec["type"];required?:boolean;options?:Bi[];min?:number;max?:number};
+type F={name:string;label:Bi;type?:FieldSpec["type"];required?:boolean;options?:Bi[];min?:number;max?:number;/** The most characters the service keeps; a longer text is refused, never cut. */keep?:number};
 export type RecordForm={key:string;title:Bi;ok?:Bi;note?:Bi;fields:F[]};
 export type RecordCard={title:Bi;cols?:Bi[];kv?:Bi[];empty:Bi;actions?:{form:string;label:Bi;icon:LucideIcon;primary?:boolean}[];docs?:{key:string;label:Bi}[]};
 export type RecordTab={key:string;label:Bi;icon:LucideIcon;cards:RecordCard[];why:Bi};
@@ -19,10 +19,10 @@ const opts=(xs:Bi[])=>xs;
 export const RECORD_FORMS:Record<string,RecordForm>={
  care:{key:"care",title:["Precautions and diet","Précautions et régime"],note:["The kitchen sees the diet written here as a request. What is served still needs a diet order.","La cuisine voit le régime écrit ici comme une demande. Le repas servi demande toujours une prescription de régime."],fields:[
   {name:"precaution",label:["Precautions","Précautions"],type:"select",required:true,options:opts([["None","Aucune"],["Contact","Contact"],["Droplet","Gouttelettes"],["Airborne","Aérienne"]])},
-  {name:"diet",label:["Diet","Régime"]},
+  {name:"diet",label:["Diet","Régime"],keep:200},
   {name:"code",label:["Resuscitation status","Statut"],type:"select",required:true,options:opts([["Full treatment","Traitement complet"],["Limited treatment (doctor’s order)","Traitement limité (prescription médicale)"]])},
-  {name:"allergy",label:["Allergies","Allergies"]}]},
- escalate:{key:"escalate",title:["Escalate","Alerter"],fields:[{name:"why",label:["What worries you","Inquiétude"],type:"textarea",required:true}]},
+  {name:"allergy",label:["Allergies","Allergies"],keep:300}]},
+ escalate:{key:"escalate",title:["Escalate","Alerter"],fields:[{name:"why",label:["What worries you","Inquiétude"],type:"textarea",required:true,keep:2000}]},
  vitals:{key:"vitals",title:["Observations","Constantes"],fields:[
   {name:"bp",label:["Blood pressure","Tension"],required:true},{name:"hr",label:["Pulse","Pouls"],type:"number",required:true,min:0,max:300},
   {name:"rr",label:["Breathing rate","Fréquence resp."],type:"number",required:true,min:0,max:80},{name:"temp",label:["Temperature","Température"],type:"number",required:true,min:25,max:45},
@@ -42,43 +42,43 @@ export const RECORD_FORMS:Record<string,RecordForm>={
   {name:"need",label:["Need","Besoin"],required:true},{name:"goal",label:["Goal","Objectif"],required:true},
   {name:"actions",label:["Actions and how often","Actions"],type:"textarea",required:true},{name:"review",label:["Review date","Revue"],type:"date",required:true}]},
  planreview:{key:"planreview",title:["Review the goal","Revoir l’objectif"],fields:[
-  {name:"v",label:["Progress","Progrès"],type:"select",required:true,options:opts([["Goal met","Objectif atteint"],["Continue","Continuer"],["Change the plan","Changer le plan"]])},{name:"n",label:["Note","Note"],type:"textarea",required:true}]},
+  {name:"v",label:["Progress","Progrès"],type:"select",required:true,options:opts([["Goal met","Objectif atteint"],["Continue","Continuer"],["Change the plan","Changer le plan"]])},{name:"n",label:["Note","Note"],type:"textarea",required:true,keep:480}]},
  tasknew:{key:"tasknew",title:["New task","Nouvelle tâche"],fields:[{name:"text",label:["Task","Tâche"],required:true},{name:"due",label:["Due","Heure"],type:"time",required:true}]},
  taskdone:{key:"taskdone",title:["Task result","Résultat"],fields:[
   {name:"v",label:["Outcome","Issue"],type:"select",required:true,options:opts([["Done","Fait"],["Not done","Non fait"]])},{name:"n",label:["Result or reason","Résultat ou motif"],type:"textarea",required:true}]},
- note:{key:"note",title:["Note","Note"],fields:[{name:"n",label:["Findings and plan","Constat et conduite"],type:"textarea",required:true}]},
+ note:{key:"note",title:["Note","Note"],fields:[{name:"n",label:["Findings and plan","Constat et conduite"],type:"textarea",required:true,keep:1000}]},
  fluid:{key:"fluid",title:["Fluid","Entrée ou sortie de liquide"],note:["For an infusion, write it once it has ended, with both times.","Pour une perfusion, notez-la une fois terminée, avec les deux heures."],fields:[
   {name:"dir",label:["Way","Sens"],type:"select",required:true,options:opts([["In","Entrée"],["Out","Sortie"]])},{name:"what",label:["What","Nature"],required:true},
   {name:"ml",label:["mL","mL"],type:"number",required:true,min:1,max:5000},
   {name:"start",label:["Infusion started at","Début de la perfusion"],type:"time"},{name:"end",label:["Infusion ended at","Fin de la perfusion"],type:"time"}]},
  transfer:{key:"transfer",title:["Request a transfer","Demander un transfert"],ok:["Send","Envoyer"],fields:[
-  {name:"ward",label:["To ward","Vers le service"],type:"select",required:true},{name:"bed",label:["To bed","Vers le lit"],required:true},{name:"note",label:["Handover: condition, risks, what is pending","Transmission"],type:"textarea",required:true}]},
+  {name:"ward",label:["To ward","Vers le service"],type:"select",required:true},{name:"bed",label:["To bed","Vers le lit"],required:true},{name:"note",label:["Handover: condition, risks, what is pending","Transmission"],type:"textarea",required:true,keep:1000}]},
  dcplan:{key:"dcplan",title:["Plan the discharge","Préparer la sortie"],fields:[
   {name:"when",label:["Date","Date"],type:"date",required:true},
   {name:"type",label:["Going to","Destination"],type:"select",required:true,options:opts([["Home","Domicile"],["Other hospital","Autre hôpital"],["Family care","Famille"]])},
-  {name:"summary",label:["Summary of stay","Résumé"],type:"textarea",required:true},{name:"meds",label:["Medicines to take home","Médicaments"],type:"textarea",required:true},
-  {name:"followup",label:["Follow-up","Suivi"],required:true},{name:"pending",label:["Results still awaited (or None)","Résultats attendus"],required:true}]},
+  {name:"summary",label:["Summary of stay","Résumé"],type:"textarea",required:true,keep:3000},{name:"meds",label:["Medicines to take home","Médicaments"],type:"textarea",required:true,keep:2000},
+  {name:"followup",label:["Follow-up","Suivi"],required:true,keep:800},{name:"pending",label:["Results still awaited (or None)","Résultats attendus"],required:true,keep:1000}]},
  dcok:{key:"dcok",title:["Authorise discharge","Autoriser la sortie"],ok:["Authorise","Autoriser"],fields:[{name:"seen",label:["Someone will follow the awaited results","Les résultats seront suivis"],type:"checkbox"},
   // The bed of an unpaid patient waits for the cashier; the ward goes on only for these three grounds, with a reason that is kept.
   {name:"nopay",label:["Without the cashier","Sans la caisse"],type:"select",options:opts([["No, normal discharge","Non, sortie normale"],["Urgent transfer","Transfert urgent"],["Night, cashier closed","Nuit, caisse fermée"],["Billing is not answering","La facturation ne répond pas"]])},
-  {name:"nopaywhy",label:["Reason to go on without the cashier","Motif pour continuer sans la caisse"]}]},
- dcback:{key:"dcback",title:["Send back","Renvoyer"],fields:[{name:"why",label:["What is missing","Manque"],type:"textarea",required:true}]},
- ama:{key:"ama",title:["Left against advice","Sortie contre avis"],fields:[{name:"risks",label:["Risks explained","Risques expliqués"],type:"textarea",required:true}]},
+  {name:"nopaywhy",label:["Reason to go on without the cashier","Motif pour continuer sans la caisse"],keep:500}]},
+ dcback:{key:"dcback",title:["Send back","Renvoyer"],fields:[{name:"why",label:["What is missing","Manque"],type:"textarea",required:true,keep:800}]},
+ ama:{key:"ama",title:["Left against advice","Sortie contre avis"],fields:[{name:"risks",label:["Risks explained","Risques expliqués"],type:"textarea",required:true,keep:500}]},
  // V1240: the patient left without telling anyone, and the patient sent on to another hospital. Both free the bed without the cashier or end the stay; what is owed stays on the account.
  gone:{key:"gone",title:["Left without telling anyone","Parti sans prévenir"],note:["Look for the patient first. The bed is freed when this is confirmed; what is owed stays on the account.","Cherchez d’abord le patient. Le lit est libéré à la confirmation ; le montant dû reste sur le compte."],fields:[
   {name:"seenDate",label:["Last seen, date","Vu pour la dernière fois, date"],type:"date",required:true},{name:"seenTime",label:["Last seen, time","Vu pour la dernière fois, heure"],type:"time",required:true},
-  {name:"told",label:["Who was told","Qui a été prévenu"],required:true},{name:"why",label:["What happened","Ce qui s’est passé"],type:"textarea",required:true}]},
+  {name:"told",label:["Who was told","Qui a été prévenu"],required:true,keep:200},{name:"why",label:["What happened","Ce qui s’est passé"],type:"textarea",required:true,keep:500}]},
  sentout:{key:"sentout",title:["Sent to another hospital","Transféré vers un autre hôpital"],fields:[
-  {name:"to",label:["Hospital or referral number","Hôpital ou numéro de référence"],required:true},{name:"why",label:["Reason","Motif"],type:"textarea",required:true}]},
+  {name:"to",label:["Hospital or referral number","Hôpital ou numéro de référence"],required:true,keep:200},{name:"why",label:["Reason","Motif"],type:"textarea",required:true,keep:500}]},
  dcundo:{key:"dcundo",title:["Cancel the discharge","Annuler la sortie"],ok:["Cancel the discharge","Annuler la sortie"],note:["The patient stays in the bed and care goes on. Medicines that were stopped must be prescribed again.","Le patient garde son lit et les soins continuent. Les médicaments arrêtés doivent être prescrits à nouveau."],fields:[
-  {name:"why",label:["Reason","Motif"],type:"textarea",required:true}]},
- death:{key:"death",title:["Record a death","Noter un décès"],fields:[{name:"time",label:["Time of death","Heure"],type:"time",required:true},{name:"cause",label:["Cause as certified by the doctor","Cause certifiée"],type:"textarea",required:true},
+  {name:"why",label:["Reason","Motif"],type:"textarea",required:true,keep:500}]},
+ death:{key:"death",title:["Record a death","Noter un décès"],fields:[{name:"time",label:["Time of death","Heure"],type:"time",required:true},{name:"cause",label:["Cause as certified by the doctor","Cause certifiée"],type:"textarea",required:true,keep:480},
   // What the doctor's signed confirmation (V518) needs before the deaths register and the mortuary can see this death.
   {name:"identity",label:["I have confirmed the patient’s identity","J’ai confirmé l’identité du patient"],type:"checkbox"},
   {name:"examined",label:["I have examined the patient","J’ai examiné le patient"],type:"checkbox"},
   {name:"nosigns",label:["There are no signs of life","Il n’y a aucun signe de vie"],type:"checkbox"},
   {name:"manner",label:["Manner of death","Nature du décès"],type:"select",required:true,options:opts([["Natural","Naturelle"],["Accident","Accident"],["Violence","Violence"],["Unknown","Inconnue"]])},
-  {name:"witness",label:["Witness present","Témoin présent"],required:true},
+  {name:"witness",label:["Witness present","Témoin présent"],required:true,keep:160},
   {name:"family",label:["The family has been told","La famille a été informée"],type:"checkbox"},
   {name:"mortuary",label:["Body sent to the mortuary","Corps transféré à la morgue"],type:"checkbox"}]},
  // Drawing 3-nurse (3-F003/3-F004, addon 3-death.js): a nurse does not confirm a death; she reports it to the doctor on duty with what she saw.
@@ -90,7 +90,7 @@ export const RECORD_FORMS:Record<string,RecordForm>={
 };
 export function recordForm(k:string,l:L){
  const f=RECORD_FORMS[k];
- return {title:tr(l,f.title),ok:tr(l,f.ok??YES),intro:f.note?tr(l,f.note):undefined,fields:f.fields.map(x=>({name:x.name,label:tr(l,x.label),type:x.type,required:x.required,min:x.min,max:x.max,options:x.options?.map(o=>[o[0],tr(l,o)] as [string,string])})) as FieldSpec[]};
+ return {title:tr(l,f.title),ok:tr(l,f.ok??YES),intro:f.note?tr(l,f.note):undefined,fields:f.fields.map(x=>({name:x.name,label:tr(l,x.label),type:x.type,required:x.required,min:x.min,max:x.max,keep:x.keep,options:x.options?.map(o=>[o[0],tr(l,o)] as [string,string])})) as FieldSpec[]};
 }
 
 const NO_STAY:Bi=["no inpatient-stay service returns this record yet.","aucun service de séjour ne renvoie encore ce dossier."];

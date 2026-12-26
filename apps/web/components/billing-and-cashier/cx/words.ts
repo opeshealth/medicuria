@@ -154,6 +154,8 @@ export const FR:Record<string,string>={
  "Not available yet: the tariff keeps no category.":"Pas encore disponible : le tarif ne garde pas de catégorie.",
  "Not enough cash":"Espèces insuffisantes",
  "No answer. The payment may be recorded: press the same button again, do not start again.":"Pas de réponse. Le paiement est peut-être enregistré : appuyez de nouveau sur le même bouton, ne recommencez pas.",
+ "This payment may already be recorded. Press the button: it is counted once, and its receipt opens.":"Ce paiement est peut-être déjà enregistré. Appuyez sur le bouton : il n’est compté qu’une fois, et son reçu s’ouvre.",
+ "Recorded, and counted once: it had been sent before without an answer. Only if the patient pays again, take a new payment.":"Enregistré, et compté une seule fois : il avait déjà été envoyé sans réponse. Seulement si le patient paie encore, encaissez un nouveau paiement.",
  "Recorded. It had been sent before without an answer: it is counted once.":"Enregistré. Il avait déjà été envoyé sans réponse : il n’est compté qu’une fois.",
  "This was already sent with other details. Look in Receipts before you take money again.":"Ceci a déjà été envoyé avec d’autres détails. Regardez dans les reçus avant d’encaisser de nouveau.",
  "This name or code is already used in this list.":"Ce nom ou ce code est déjà utilisé dans cette liste.",

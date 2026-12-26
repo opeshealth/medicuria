@@ -151,7 +151,7 @@ export function InpatientRecord({patient,bed,patientId,encounter,act}:{patient?:
    let rev=s0.revision,stage=s0.stage;
    const notDoctor=tr(l,["The plan is saved. Only a doctor can send it to be authorised: ask the doctor to open this record and plan the discharge.","Le plan est enregistré. Seul un médecin peut l’envoyer pour autorisation : demandez au médecin d’ouvrir ce dossier et de préparer la sortie."]);
    if(stage==="ACTIVE"){
-    const plan=[(v.summary??"").trim().slice(0,2000),[v.when,v.type].filter(Boolean).join(" · "),(v.followup??"").trim()].filter(Boolean).join("\n").slice(0,4096);
+    const plan=[(v.summary??"").trim(),[v.when,v.type].filter(Boolean).join(" · "),(v.followup??"").trim()].filter(Boolean).join("\n").slice(0,4096);
     const r=await postEncounterCommand(p,e,"adt-commands","encounter.submit_discharge_plan",{plan},rev,uuidV5ish(cmd,900));
     if(!r.ok)return r.status===403?notDoctor:refused(r.status);
     rev=r.revision;stage="DISCHARGE_PLANNED";}

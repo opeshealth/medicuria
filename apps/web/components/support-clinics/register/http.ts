@@ -109,6 +109,7 @@ export function refusal(error:string,lang:"en"|"fr",details:readonly string[]=[]
   patient_required:["Choose the patient from the list.","Choisissez le patient dans la liste."],
   invalid_order:["Choose the diet, the texture and the start date.","Choisissez le régime, la texture et la date de début."],
   allergies_not_read:["The allergies of this patient could not be read, so nothing was sent. This does not mean there are none. Try again.","Les allergies de ce patient n'ont pas pu être lues ; rien n'a été envoyé. Cela ne veut pas dire qu'il n'en a pas. Réessayez."],
+  text_over_240:["The care team and the referral are too long: 240 characters are kept in all. Nothing was saved: shorten them and try again.","L'équipe de soins et l'orientation sont trop longues : 240 caractères sont gardés en tout. Rien n'a été enregistré : raccourcissez-les et recommencez."],
   reason_required:["Give the reason.","Indiquez le motif."],
   invalid_period:["Check the two days: the last one is not before the first.","Vérifiez les deux jours : le dernier n'est pas avant le premier."],
   invalid_definition:["Write a name that starts with a letter. A condition needs its value and the same source as what is counted; a percentage needs a condition.","Écrivez un nom qui commence par une lettre. Une condition demande sa valeur et la même source que ce qui est compté ; un pourcentage demande une condition."],

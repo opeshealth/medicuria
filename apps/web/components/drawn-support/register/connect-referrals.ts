@@ -76,7 +76,8 @@ const as=(st:(s:string)=>string,only:string[]|null,map:(x:RegRow,raw:Row)=>Recor
  return {...r,rows:r.rows.filter(x=>!only||only.includes(upper((x.raw as Row).status))).map(x=>({...x,st:st(upper((x.raw as Row).status)),v:{...x.v,...map(x,x.raw as Row)}}))};
 };
 const worklistState=(s:string)=>["DRAFT","AUTHORIZED"].includes(s)?"NEW":["CLOSED","CANCELLED","WITHDRAWN"].includes(s)?"CLOSED":s==="REJECTED"?"ALERT":"PROGRESS";
-const worklistFields=(raw:Row)=>({f0:"",f1:OWN[upper(raw.owner_side)]??"",f2:str(raw.recipient_facility),f3:words(str(raw.urgency)),f4:day(raw.response_deadline)});
+// Every row of this list was sent by this hospital. owner_side (REFERRING, RECEIVING) says who has the next step, not the direction.
+const worklistFields=(raw:Row)=>({f0:"",f1:"Outgoing",f2:str(raw.recipient_facility),f3:words(str(raw.urgency)),f4:day(raw.response_deadline)});
 const history=async(row:RegRow)=>{
  // The history names the person and says the states in the reader's language; a staff number or an English code says nothing.
  const [r,names]=await Promise.all([api<History[]>("GET","history/"+row.key,{query:{limit:100}}),staffNames()]);

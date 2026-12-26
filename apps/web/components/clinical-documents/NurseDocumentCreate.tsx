@@ -18,6 +18,7 @@ import {uuidV4} from "../../lib/uuid";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {afterStep,draftFor,type Draft} from "./draft-steps";
 import {PatientTaskLink} from "../encounters/PatientTaskLink";
+import {tooLong} from "../../lib/clinical/kept-text.mjs";
 import styles from "./clinical-documents.module.css";
 
 type Lang="en"|"fr";
@@ -74,7 +75,7 @@ export function NurseDocumentCreate({patientId,kind,onClose,onSaved}:{patientId:
   }
   parts.push(body.trim());
   if(kind==="discharge"&&extra2.trim())parts.push(t.followUp+": "+extra2.trim());
-  return parts.filter(Boolean).join("\n").slice(0,8000);
+  return parts.filter(Boolean).join("\n");
  };
  /** One step of saving the draft: create, title or body. The ids are kept with the step reached, so pressing Save again after a lost answer continues
   * there and never makes a second document. */
@@ -99,7 +100,8 @@ export function NurseDocumentCreate({patientId,kind,onClose,onSaved}:{patientId:
    if(!extra2.trim()){setBad("x2");setToast(t.eReason);document.getElementById("ndc-x2")?.focus();return;}
   }
   if(!body.trim()){setBad("body");setToast(t.eBody);document.getElementById("ndc-body")?.focus();return;}
-  const text=fullBody();
+  const text=fullBody(),long=tooLong(L,t.body,text,8000);
+  if(long){setBad("body");setToast(long);document.getElementById("ndc-body")?.focus();return;}
   // The note service refuses an empty title: a cleared one falls back to the kind of document.
   const named=(title.trim()||TITLES[kind][L]).slice(0,160);
   const cmd=intent.current=draftFor(intent.current,JSON.stringify([patientId,encounter,kind]),JSON.stringify([named,text]),uuidV4);
@@ -140,7 +142,7 @@ export function NurseDocumentCreate({patientId,kind,onClose,onSaved}:{patientId:
   </>}
   {kind==="discharge"&&<div className={styles.field}><label htmlFor="ndc-x2">{t.followUp}</label>
    <input id="ndc-x2" maxLength={500} value={extra2} onChange={e=>setExtra2(e.target.value)}/></div>}
-  <PaperSheetLine lang={lang==="fr"?"fr":"en"} onAdd={line=>setBody(v=>withPaperLine(v,line).slice(0,8000))}/>
+  <PaperSheetLine lang={lang==="fr"?"fr":"en"} onAdd={line=>setBody(v=>withPaperLine(v,line))}/>
   <div className={styles.field}><label htmlFor="ndc-body">{t.body} *</label>
    <textarea id="ndc-body" rows={6} maxLength={8000} value={body} aria-invalid={bad==="body"||undefined} aria-required="true" onChange={e=>setBody(e.target.value)}/></div>
   {savedNote?<p role="status">{t.savedDraft} <PatientTaskLink screen="M05-S02" patient={patientId} encounter={encounter} note={savedNote} className="button-secondary"><Check aria-hidden="true"/>{t.openEditor}</PatientTaskLink></p>:null}

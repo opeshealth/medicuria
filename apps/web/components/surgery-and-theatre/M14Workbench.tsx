@@ -8,7 +8,7 @@ import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OperativeSummary} from "../signing/OperativeSummary";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
-import {colleague,useStaffNames} from "../notes/use-staff-names";
+import {colleague,staffName,useStaffNames} from "../notes/use-staff-names";
 import {useCurrentStaff} from "../app-shell/CurrentStaff";
 import workstationCatalog from "../../lib/app-shell/catalog.json";
 import {useCallback,useEffect,useRef,useState} from "react";
@@ -287,8 +287,11 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
  const me=useCurrentStaff(),ownName=useRef(false);const iAmListed=viewerRole==="surgeon"&&!!me&&!!colleague(staffList,me);
  useEffect(()=>{if(!bookOpen){ownName.current=false;return;}if(iAmListed&&me&&!ownName.current){ownName.current=true;setSurgeonId(v=>v||me);}},[bookOpen,iAmListed,me]);
  const staff=(id:unknown)=>typeof id==="string"&&id?colleague(staffList,id)?.displayName??x.nameMissing:"—";
- /** The handover keeps the receiver's name beside the staff record; it comes from the staff list, nobody types it. */
- const receiverName=(id:unknown)=>staff(id);
+ /** The handover keeps the receiver's name beside the staff record; it comes from the staff list, nobody types it. While the name is not known the staff
+  *  reference is kept: it leads to the person, words such as "Name not available" do not. */
+ const receiverName=(id:unknown)=>staffName(staffList,typeof id==="string"?id:null,l);
+ /** The receiver of a handover: the name known now, then the words kept with the handover (an older one may hold "Name not available"). */
+ const receiverOf=(h:Row)=>colleague(staffList,typeof h.receiverId==="string"?h.receiverId:null)?.displayName??s(h.receiverName);
  const opt=(c:ConfigRow)=>locale==="fr"?c.labelFr:c.labelEn;
  const label=(kind:string,code:unknown)=>{const c=config.find(x=>x.kind===kind&&x.code===code);return c?(locale==="fr"?c.labelFr:c.labelEn):s(code);};
  const state=(v:unknown)=>v===null||v===undefined||v===""?"—":stateLabel(String(v),locale);
@@ -309,11 +312,12 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
   finally{setBusy(false);}
  };
  /** Records several checklist answers in order; stops at the first refusal so nothing after it is sent. Each keeps its own intent id. */
- const recordMany=async(path:string,bodies:Record<string,unknown>[],after?:()=>void)=>{
+ /** saved: told after each answer the service has taken, so the form can empty it: a second press after a refusal then sends only the rest. */
+ const recordMany=async(path:string,bodies:Record<string,unknown>[],after?:()=>void,saved?:(body:Record<string,unknown>)=>void)=>{
   setBusy(true);setNotice(null);
   let recorded=0;
   try{
-   for(const body of bodies){const intent=intents.current.key(path,body);await call(path,{...body,commandId:intent.key});intents.current.done(intent.sig);recorded++;}
+   for(const body of bodies){const intent=intents.current.key(path,body);await call(path,{...body,commandId:intent.key});intents.current.done(intent.sig);recorded++;saved?.(body);}
    setNotice({kind:"ok",text:t.done});after?.();
   }catch(e){
    fail(e);
@@ -355,8 +359,9 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
   }catch(e){fail(e);}
   finally{setBusy(false);}
  };
- const form=(handler:(f:FormData,reset:()=>void)=>void)=>(e:FormEvent<HTMLFormElement>)=>{
-  e.preventDefault();const el=e.currentTarget;if(!el.reportValidity())return;handler(new FormData(el),()=>el.reset());
+ const form=(handler:(f:FormData,reset:()=>void,empty:(...names:string[])=>void)=>void)=>(e:FormEvent<HTMLFormElement>)=>{
+  e.preventDefault();const el=e.currentTarget;if(!el.reportValidity())return;handler(new FormData(el),()=>el.reset(),
+   (...names)=>{for(const n of names){const c=el.elements.namedItem(n);if(c&&"value" in c)c.value="";}});
  };
  // Every confirmation names the patient and the procedure it applies to.
  const ask=(title:string,body:string,run:()=>Promise<void>,subject:Subject|null=caseRow,danger=false)=>{
@@ -564,7 +569,7 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
    </>;
    case "rec":return <>{ownerLink("rec")}
     {section(w("Recovery observations"),tbl(w("Recovery observations"),[t.criterion,t.result,t.observation,t.by,t.observedAt],d.recovery.map(r=>[label("RECOVERY_CRITERION",r.criterionCode),r.met?t.met:t.notMet,s(r.observation),staff(r.assessedBy),when(r.assessedAt)]),w("No observation yet.")))}
-    {section(w("Handover (SBAR)"),d.handover?<Kv rows={[[t.destination,label("DESTINATION",d.handover.destinationCode)],[t.receiver,s(d.handover.receiverName)],...SBAR.map(p=>[t[p],s(d.handover?.[p])] as [string,string]),[w("Accepted"),d.handover.acknowledgedBy?staff(d.handover.acknowledgedBy):t.legacyReceipt]]}/>:d.handoverRequest?<p>{t.awaitingReceipt}: {label("DESTINATION",d.handoverRequest.destinationCode)} · {s(d.handoverRequest.receiverName)}</p>:<Empty>{w("Not sent.")}</Empty>)}
+    {section(w("Handover (SBAR)"),d.handover?<Kv rows={[[t.destination,label("DESTINATION",d.handover.destinationCode)],[t.receiver,receiverOf(d.handover)],...SBAR.map(p=>[t[p],s(d.handover?.[p])] as [string,string]),[w("Accepted"),d.handover.acknowledgedBy?staff(d.handover.acknowledgedBy):t.legacyReceipt]]}/>:d.handoverRequest?<p>{t.awaitingReceipt}: {label("DESTINATION",d.handoverRequest.destinationCode)} · {s(d.handoverRequest.receiverName)}</p>:<Empty>{w("Not sent.")}</Empty>)}
    </>;
    case "docs":return section(w("Print for this case"),docButtons(d));
    default:return section(w("History"),<Timeline empty={<Empty>{t.none}</Empty>} items={d.audit.map((a,i)=>({key:String(i),title:state(a.action)+(a.toState?" → "+state(a.toState):""),sub:when(a.occurredAt)+" · "+staff(a.actorId)}))}/>);
@@ -616,7 +621,8 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
    {fields(<>
     {F(t.procedure+" *",<select name="procedureCode" required>{choose}{procs.map(c=><option key={c.code} value={c.code}>{opt(c)}</option>)}</select>)}
     {F(t.laterality+" *",<select name="laterality" required>{choose}{LATERALITY.map(l2=><option key={l2} value={l2}>{state(l2)}</option>)}</select>)}
-    <StaffPicker id="m14-surgeon" label={x.surgeon} value={surgeonId} onChange={setSurgeonId} accountOnly lang={locale} required roleFilter="surgeon"/>
+    <StaffPicker id="m14-surgeon" label={x.surgeon} value={surgeonId} onChange={setSurgeonId} accountOnly lang={locale} required roleFilter="surgeon|chirurgien"
+     nobodyHint={locale==="fr"?"Aucun chirurgien n’a encore de compte : demandez aux ressources humaines. Vous pouvez choisir un autre collègue de la liste.":"No surgeon has an account yet: ask human resources. You can choose another colleague from the list."}/>
     {F(t.priority+" *",<select name="priority" required defaultValue={fromCall?"EMERGENCY":""}>{choose}{PRIORITY.map(p=><option key={p} value={p}>{state(p)}</option>)}</select>)}
     {F(t.resources,<textarea name="resourceNeeds" maxLength={2000} rows={3}/>,true)}</>)}
    <h3>{w("Room and time")}</h3>
@@ -807,7 +813,7 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
     {worklist(["BOOKED","PRE_OP_VERIFIED","IN_PROCEDURE","RECOVERY"])}
     {caseDialog(caseRow&&details&&(mayChart?{anaes:<>
      {section(w("Anaesthesia record"),tbl(t.anaesthesia,[t.entryKind,t.field,t.value,t.observedAt,t.by,t.correctionOf],details.anaesthesia.map(a=>[a.entryKind==="NOTE"?(locale==="fr"?"Note":"Note"):a.entryKind==="SIGNATURE"?(locale==="fr"?"Signature":"Signature"):state(a.entryKind),a.entryKind==="NOTE"||a.entryKind==="SIGNATURE"?"—":label("MONITORING_FIELD",a.fieldCode),s(a.value),when(a.observedAt),staff(a.clinicianId),a.correctsEntryId?(()=>{const o=details.anaesthesia.find(x2=>x2.entryId===a.correctsEntryId);return o?label("MONITORING_FIELD",o.fieldCode)+" · "+when(o.observedAt):"—";})():"—"]),w("No entry yet.")))}
-     <form className="cx-form" noValidate onSubmit={form((f,reset)=>{
+     <form className="cx-form" noValidate onSubmit={form((f,reset,empty)=>{
        const at=facilityInputToIso(String(f.get("at")||""))||toInstant(String(f.get("at")||""));if(!at){setNotice({kind:"error",text:errorText("invalid_time",locale)});return;}
        // One round of the chart: every reading taken at this time, saved with one press; each stays its own entry.
        const read=activeOf(config,"MONITORING_FIELD").map(c=>({c,value:String(f.get("v-"+c.code)||"").trim()})).filter(r=>r.value);
@@ -815,7 +821,7 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
        if(read.some(r=>/pressure|tension|\bbp\b|\bta\b/i.test(opt(r.c))&&!/^\d{2,3}\/\d{2,3}$/.test(r.value))){setNotice({kind:"error",text:w("Write the pressure as 120/80.")});return;}
        const corr=String(f.get("corr")||"");
        if(corr&&read.length>1){setNotice({kind:"error",text:locale==="fr"?"Une correction remplace une seule mesure : n’en écrivez qu’une.":"A correction replaces one reading: write only that one."});return;}
-       void recordMany("cases/"+selected+"/anaesthesia",read.map(r=>({entryKind:f.get("kind"),fieldCode:r.c.code,value:r.value,observedAt:at,correctsEntryId:corr||undefined})),reset);})}>
+       void recordMany("cases/"+selected+"/anaesthesia",read.map(r=>({entryKind:f.get("kind"),fieldCode:r.c.code,value:r.value,observedAt:at,correctsEntryId:corr||undefined})),reset,b=>empty("v-"+String(b.fieldCode)));})}>
       <h3>{t.anaesthesia}</h3>
       <p className="fnote">{locale==="fr"?"Les champs marqués * sont obligatoires.":"Fields marked * are required."}</p>
       {fields(<>
@@ -867,7 +873,7 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
      {section(t.intraop,tbl(t.intraop,[t.entryKind,x.staffMember,t.countItem,t.value,t.before,t.after,t.note,t.observedAt],details.intraop.map(e=>[state(e.eventKind),staff(e.staffId),e.eventKind==="COUNT"?countItem(e):"—",e.eventKind==="TEAM_MEMBER"?roleWord(e.value):s(e.value),s(e.countBefore),closingCount(e),s(e.note),when(e.recordedAt)]),t.none))}
      {caseRow.state==="IN_PROCEDURE"&&<>
       {(()=>{
-       const entry=may("intraop")&&<form className="cx-form" noValidate onSubmit={form((f,reset)=>{
+       const entry=may("intraop")&&<form className="cx-form" noValidate onSubmit={form((f,reset,empty)=>{
         const k=eventKind;
         const body:Record<string,unknown>={eventKind:k};
         if(k==="TEAM_MEMBER"){body.staffId=teamStaffId.trim();body.value=f.get("value");}
@@ -878,7 +884,7 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
          if(bodies.length===0||bodies.some(b=>b.countBefore===null)){setNotice({kind:"error",text:x.countOne});return;}
          const wrong=(b:typeof bodies[number])=>Number(b.countBefore)+Number(b.countAdded??0)!==b.countAfter;
          if(bodies.some(wrong)&&!note){setNotice({kind:"error",text:errorText("count_discrepancy_note_required",locale)});return;}
-         void recordMany("cases/"+selected+"/intraop",bodies.map(b=>note?{...b,note}:b),reset);return;}
+         void recordMany("cases/"+selected+"/intraop",bodies.map(b=>note?{...b,note}:b),reset,b=>empty("a-"+String(b.itemCode),"d-"+String(b.itemCode)));return;}
         else{body.value=f.get("value");body.note=f.get("note")||undefined;}
         act("cases/"+selected+"/intraop",body,()=>{reset();setTeamStaffId("");});})}>
        <h3>{t.intraop}</h3>
@@ -932,13 +938,13 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
      {section(t.recovery,tbl(t.recovery,[t.criterion,t.result,t.observation,"Aldrete",t.by,t.observedAt],details.recovery.map(r=>[r.criterionCode==="ALDRETE"?"Aldrete":label("RECOVERY_CRITERION",r.criterionCode),r.met?t.met:t.notMet,s(r.observation),r.aldreteScore==null?"—":r.aldreteScore+"/10",staff(r.assessedBy),when(r.assessedAt)]),w("No observation yet.")))}
      {caseRow.state==="RECOVERY"&&<>
       {/* One round of recovery: every criterion looked at, one observation, and the score (reserved ALDRETE entry, V1074), saved with one press. */}
-      {may("recovery")&&<form className="cx-form" noValidate onSubmit={form((f,reset)=>{const sc=String(f.get("aldrete")||"").trim(),obs=String(f.get("obs")||"").trim();
+      {may("recovery")&&<form className="cx-form" noValidate onSubmit={form((f,reset,empty)=>{const sc=String(f.get("aldrete")||"").trim(),obs=String(f.get("obs")||"").trim();
         if(sc!==""&&!/^(?:10|\d)$/.test(sc)){setNotice({kind:"error",text:w("Aldrete score (0 to 10)")});return;}
         const seen=activeOf(config,"RECOVERY_CRITERION").filter(c=>f.get("m-"+c.code));
         const bodies=[...seen.map(c=>({criterionCode:c.code,met:f.get("m-"+c.code)==="true",...(obs?{observation:obs}:{})})),
          ...(sc!==""?[{criterionCode:"ALDRETE",met:scoreToLeave==null||Number(sc)>=scoreToLeave,aldreteScore:Number(sc),...(obs&&!seen.length?{observation:obs}:{})}]:[])];
         if(bodies.length===0){setNotice({kind:"error",text:x.pickOne});return;}
-        void recordMany("cases/"+selected+"/recovery",bodies,reset);})}>
+        void recordMany("cases/"+selected+"/recovery",bodies,reset,b=>empty(b.criterionCode==="ALDRETE"?"aldrete":"m-"+String(b.criterionCode)));})}>
        <h3>{t.assess}</h3>
        <p className="fnote">{w("Recovery score needed to leave")}: {scoreToLeave??"—"} / 10</p>
        {fields(<>
@@ -954,15 +960,15 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
        <p className="fnote">{locale==="fr"?"Les champs marqués * sont obligatoires.":"Fields marked * are required."}</p>
        {fields(<>
         {F(t.destination+" *",<select name="dest" required defaultValue={activeOf(config,"DESTINATION").length===1?activeOf(config,"DESTINATION")[0].code:""}>{choose}{activeOf(config,"DESTINATION").map(c=><option key={c.code} value={c.code}>{opt(c)}</option>)}</select>)}
-        {F(x.receiverOn+" *",<select name="rid" required>{choose}{(receivers??[]).map(r=><option key={String(r.receiverId)} value={String(r.receiverId)}>{staff(r.receiverId)} ({t.shiftUntil} {when(r.shiftUntil)})</option>)}</select>,true)}
+        {F(x.receiverOn+" *",<select name="rid" required>{choose}{(receivers??[]).map(r=><option key={String(r.receiverId)} value={String(r.receiverId)}>{receiverName(r.receiverId)} ({t.shiftUntil} {when(r.shiftUntil)})</option>)}</select>,true)}
         {SBAR.map(p=>F(t[p]+" *",<textarea name={p} required maxLength={1000} rows={3}/>,true))}
         {details.handoverRequest&&F(t.reassignReason+" *",<input name="reassign" type="text" required minLength={8} maxLength={500} autoComplete="off"/>,true)}</>,receivers===null?x.notAllowed:receivers.length===0?t.noReceivers:undefined)}
        {submit(details.handoverRequest?t.reassign:t.requestHandover,<Send aria-hidden="true"/>,disabled||!receivers?.length)}</form>}
-      {details.handoverRequest&&<Card id="m14-await" title={t.awaitingReceipt}><p>{label("DESTINATION",details.handoverRequest.destinationCode)} · {s(details.handoverRequest.receiverName)} · {when(details.handoverRequest.submittedAt)}</p>
+      {details.handoverRequest&&<Card id="m14-await" title={t.awaitingReceipt}><p>{label("DESTINATION",details.handoverRequest.destinationCode)} · {receiverOf(details.handoverRequest)} · {when(details.handoverRequest.submittedAt)}</p>
        {details.handoverRequest.receiverOnShift!==true&&<p role="alert">{t.receiverUnavailable}</p>}</Card>}
       {closeCaseForm()}</>}
      {details.closure&&<Line>{(locale==="fr"?"Dossier clos : ":"Case closed: ")+(({DIED:["Died","Décédé"],INTENSIVE_CARE:["Intensive care","Soins intensifs"],TRANSFERRED:["Another hospital","Autre hôpital"],ABANDONED:["Operation abandoned","Opération abandonnée"]} as Record<string,[string,string]>)[String(details.closure.outcome)]?.[locale==="fr"?1:0]??"")+" · "+s(details.closure.note)+" · "+staff(details.closure.closedBy)+" · "+when(details.closure.closedAt)}</Line>}
-     {details.handoverHistory.length>1&&tbl(t.handover,[t.version,t.receiver,t.destination,t.reassignReason,t.observedAt],details.handoverHistory.map(h=>[s(h.revision),s(h.receiverName),label("DESTINATION",h.destinationCode),s(h.reassignReason),when(h.submittedAt)]),t.none)}
+     {details.handoverHistory.length>1&&tbl(t.handover,[t.version,t.receiver,t.destination,t.reassignReason,t.observedAt],details.handoverHistory.map(h=>[s(h.revision),receiverOf(h),label("DESTINATION",h.destinationCode),s(h.reassignReason),when(h.submittedAt)]),t.none)}
      {details.handover?.readBack!=null&&<Line>{t.readBack}: {s(details.handover.readBack)}</Line>}
      {readTab("rec",details)}</>})}</>}
 

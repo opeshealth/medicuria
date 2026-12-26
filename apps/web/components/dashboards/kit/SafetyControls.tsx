@@ -620,6 +620,7 @@ export function StaffPicker({
  error,
  hint,
  accountOnly = false,
+ nobodyHint,
 }: {
  id?: string;
  label: string;
@@ -636,6 +637,8 @@ export function StaffPicker({
   * (userRef), never the HR record. Somebody without a sign-in account is listed but cannot be chosen, and the reason is said.
   */
  accountOnly?: boolean;
+ /** Said when the staff list was read and nobody of the wanted job (roleFilter) has an account. Other colleagues can still be chosen. */
+ nobodyHint?: string;
 }) {
  const [noAccount, setNoAccount] = useState<string | null>(null);
  const autoId = useId();
@@ -674,14 +677,20 @@ export function StaffPicker({
   return Array.from(byId.values());
  }, [hrDir.entries, m05Dir.people, lang, accountOnly]);
 
- const options = useMemo(() => {
-  if (!roleFilter) return directory;
-  const f = roleFilter.toLowerCase();
-  const filtered = directory.filter(
-   (s) => s.role.toLowerCase().includes(f) || s.department.toLowerCase().includes(f),
+ // Somebody with an account always comes before a namesake without one: one person can stand in both lists while the HR record is not linked.
+ const ordered = useMemo(
+  () => (accountOnly ? [...directory.filter((s) => s.userRef), ...directory.filter((s) => !s.userRef)] : directory),
+  [directory, accountOnly],
+ );
+ // roleFilter: one or more words, separated by "|" (job titles are written in English or French).
+ const ofTheJob = useMemo(() => {
+  if (!roleFilter) return ordered;
+  const words = roleFilter.toLowerCase().split("|");
+  return ordered.filter(
+   (s) => (!accountOnly || s.userRef) && words.some((f) => s.role.toLowerCase().includes(f) || s.department.toLowerCase().includes(f)),
   );
-  return filtered.length > 0 ? filtered : directory;
- }, [directory, roleFilter]);
+ }, [ordered, roleFilter, accountOnly]);
+ const options = ofTheJob.length > 0 ? ofTheJob : ordered;
 
  const selected = useMemo(
   () => directory.find((s) => s.id === value || s.name === value),
@@ -694,7 +703,9 @@ export function StaffPicker({
   ? (lang === "fr" ? "Chargement de l’annuaire du personnel…" : "Loading facility staff directory…")
   : unavailable
    ? (lang === "fr" ? "Annuaire du personnel indisponible — saisissez un identifiant autorisé." : "Staff directory unavailable — enter an authorized staff ID.")
-   : hint;
+   : nobodyHint && !value && hrDir.phase === "ready" && m05Dir.state !== "loading" && ofTheJob.length === 0
+    ? nobodyHint
+    : hint;
  const problem = noAccount && !value
   ? (lang === "fr" ? `${noAccount} n’a pas de compte de connexion et ne peut pas être choisi(e).` : `${noAccount} has no sign-in account and cannot be chosen.`)
   : error;
@@ -713,7 +724,7 @@ export function StaffPicker({
     placeholder={placeholder ?? (lang === "fr" ? "Sélectionner un clinicien…" : "Search staff by name or role…")}
     onChange={(e) => {
      const raw = e.target.value;
-     const match = directory.find(
+     const match = ordered.find(
       (s) =>
        `${s.name} (${s.role})` === raw ||
        s.name.toLowerCase() === raw.toLowerCase() ||

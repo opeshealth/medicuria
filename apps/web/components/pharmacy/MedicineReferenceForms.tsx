@@ -5,6 +5,7 @@
  * The server decides everything: who may propose (pharmacy.config.propose) or decide (pharmacy.config.review), that the decider is a
  * different person, and the shapes. Each command keeps one Idempotency-Key per intent, so a retry after a lost reply makes no duplicate.
  */
+import {askClearNumber} from "../../lib/clear-number";
 import {useRef,useState} from "react";
 import {Archive,CheckCheck,Plus,X as XIcon} from "lucide-react";
 import {bff} from "../../lib/clinical-bff";
@@ -76,6 +77,7 @@ export function MedicineReferenceForms({lang,productCode,data,names,choices,onDo
    {field(say("Source (document or committee decision)","Source (document ou décision du comité)"),<input className={css.q} value={source} onChange={e=>setSource(e.target.value)}/>)}
    <div className={css.bar} style={{marginTop:8}}>{btn(Plus,say("Propose","Proposer"),()=>{
     if(source.trim().length<3)return setErr(say("Write the source.","Écrivez la source."));
+    const unclear=askClearNumber(reorder,lang==="fr");if(unclear)return setErr(unclear);
     if(reorder.trim()&&!/^[0-9]+(\.[0-9]+)?$/.test(reorder.trim()))return setErr(say("The reorder level is a number.","Le seuil est un nombre."));
     void post("medicines/"+productCode+"/reference",{brandNames:brands.split(",").map(b=>b.trim()).filter(Boolean),strength:strength.trim()||null,usualAdultDose:dose.trim()||null,caution:caution.trim()||null,reorderLevel:reorder.trim()||null,source:source.trim()},say("Proposed. A different person approves it.","Proposé. Une autre personne l’approuve."));
    },true)}</div>

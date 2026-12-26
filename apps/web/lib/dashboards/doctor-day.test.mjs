@@ -68,6 +68,17 @@ test("a full list says so on Results and on Orders",()=>{
 test("Follow-up on a result opens the form for that patient",()=>{
  assert.match(page("drawn/ResultReviewDrawer.tsx"),/<PatientTaskLink screen="M02-S04" patient=\{item\.patientId\}/);
  assert.match(page("drawn/DoctorFollowUps.tsx"),/initialPatient=\{patient\|\|undefined\}/);
+ // Only that press opens the booking form: a patient handed over by an earlier screen, without it, opens nothing.
+ assert.match(page("drawn/ResultReviewDrawer.tsx"),/screen="M02-S04" patient=\{item\.patientId\} query=\{\{view:"book"\}\}/);
+ const source=page("drawn/DoctorFollowUps.tsx"),from=source.indexOf("const handed=initialSub===0"),body=source.slice(from,source.indexOf("},[initialSub]);",from));
+ assert.ok(from>0);
+ const P="11111111-1111-4111-8111-111111111111",opened=(search,handed,initialSub=0)=>{const seen={due:"",book:"",form:false,address:null,taken:0};
+  new Function("initialSub","takeActivePatient","window","setDueFor","setBookFor","setBooking",body)(initialSub,()=>{seen.taken++;return handed?{patient:P}:null;},
+   {location:{href:"https://hospital.test/workforce/follow-ups"+search},history:{state:null,replaceState:(_state,_title,address)=>{seen.address=address;}}},v=>{seen.due=v;},v=>{seen.book=v;},v=>{seen.form=v;});return seen;};
+ assert.deepEqual(opened("",true),{due:"",book:"",form:false,address:null,taken:1},"left behind by an earlier screen: read away, no form");
+ assert.deepEqual(opened("?view=book",true),{due:"",book:P,form:true,address:"/workforce/follow-ups",taken:1},"the press on a result");
+ assert.deepEqual(opened("?view=book",false),{due:"",book:"",form:false,address:"/workforce/follow-ups",taken:1},"a new tab carries no patient");
+ assert.deepEqual(opened("?view=due",true),{due:P,book:"",form:false,address:"/workforce/follow-ups",taken:1},"a line of the home");
 });
 test("the doctor's lists read themselves again, never behind an open form",()=>{
  const pages={"OrdersPage.tsx":"!form&&!chosen&&!ordering,60_000","drawn/DoctorInpatients.tsx":"!drawer&&sub===0,60_000","drawn/DoctorHandover.tsx":'view==="list"',"drawn/DoctorTasks.tsx":"!open&&!creating",
