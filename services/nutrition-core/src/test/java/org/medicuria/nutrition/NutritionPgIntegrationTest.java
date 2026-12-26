@@ -191,9 +191,46 @@ class NutritionPgIntegrationTest {
   // no allergy information at all: unknown, therefore not approvable
   assertEquals("allergy_reconciliation_required",code(()->orders.approve(approver,k(),id(o),new OrderService.TransitionRequest(1,"x"))));
   allergies(p1,1,"PEANUT","EGG");
-  assertEquals("allergen_not_excluded",code(()->orders.approve(approver,k(),id(o),new OrderService.TransitionRequest(1,"x"))));
+  // the refusal names every recorded allergen the order leaves in, so that the screen can say it in words
+  Violation leftIn=assertThrows(Violation.class,()->orders.approve(approver,k(),id(o),new OrderService.TransitionRequest(1,"x")));
+  assertEquals("allergen_not_excluded",leftIn.code());assertEquals(List.of("EGG"),leftIn.details());
   // DB-level backstop: without the stamp of the hospital setting, approver == prescriber is refused
   assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_nutrition.dietary_orders SET status='APPROVED',approver_id=prescriber_id,approved_at=now(),reconciled_allergy_version=1 WHERE id=?",id(o)));
+ }
+
+ /** An allergy without a code reaches the kitchen in words: a person confirms exactly what is on record, and nothing is assumed safe. */
+ @Test void allergiesInWordsAreConfirmedByAPersonForExactlyOneVersion(){
+  baseline();
+  var batch=dispatchedBatch();UUID meal=mealOf(batch,p1);
+  ok(orders.feedAllergies(integrator,k(),p1,new OrderService.Allergies(k(),2,List.of(),clock.instant(),"WITHDRAWN",List.of("Synthetic yam","Synthetic pepper"))));
+  assertEquals("HELD",status("meal_services",meal),"words stop the meals until somebody confirmed them");
+  // words only with a withdrawn list, never empty
+  assertEquals("invalid_allergy_feed",code(()->orders.feedAllergies(integrator,k(),p1,new OrderService.Allergies(k(),3,List.of("PEANUT"),clock.instant(),"LISTED",List.of("x")))));
+  assertEquals("invalid_allergy_feed",code(()->orders.feedAllergies(integrator,k(),p1,new OrderService.Allergies(k(),3,List.of(),clock.instant(),"WITHDRAWN",List.of()))));
+  UUID current=admin.queryForObject("SELECT id FROM medicuria_nutrition.dietary_orders WHERE patient_ref=? AND status='APPROVED'",UUID.class,p1);
+  long cv=admin.queryForObject("SELECT version FROM medicuria_nutrition.dietary_orders WHERE id=?",Long.class,current);
+  ok(orders.revoke(clinician,k(),current,new OrderService.TransitionRequest(cv,"allergies changed")));
+  Map<String,Object> o=body(ok(orders.prescribe(clinician,k(),req(p1,"REGULAR","NORMAL",List.of(),List.of("LUNCH")))));
+  // refused with the words; confirming another version does not count
+  Violation asks=assertThrows(Violation.class,()->orders.approve(approver,k(),id(o),new OrderService.TransitionRequest(1,"x")));
+  assertEquals("allergy_words_confirmation_required",asks.code());assertEquals(List.of("Synthetic yam","Synthetic pepper"),asks.details());
+  assertEquals("allergy_words_confirmation_required",code(()->orders.approve(approver,k(),id(o),new OrderService.TransitionRequest(1,"x",1L))));
+  // the hospital may refuse words altogether
+  Actor manager=actor(k(),cell,facility,Perm.SETTINGS_MANAGE,Perm.WORKLIST_READ);
+  ok(new FacilitySettings(db).change(manager,k(),"allergies_in_words_accepted",new FacilitySettings.Change(0,0L,"Only coded allergies")));
+  assertEquals("allergy_reconciliation_required",code(()->orders.approve(approver,k(),id(o),new OrderService.TransitionRequest(1,"x",2L))));
+  ok(new FacilitySettings(db).change(manager,k(),"allergies_in_words_accepted",new FacilitySettings.Change(1,1L,"Words are confirmed by a person")));
+  // the database takes no words that are not on record
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_nutrition.dietary_orders SET status='APPROVED',approver_id=gen_random_uuid(),approved_at=now(),reconciled_allergy_version=2,allergy_words_confirmed='{other}' WHERE id=?",id(o)));
+  Map<String,Object> done=body(ok(orders.approve(approver,k(),id(o),new OrderService.TransitionRequest(1,"x",2L))));
+  assertEquals("APPROVED",done.get("status"));assertEquals(List.of("Synthetic yam","Synthetic pepper"),done.get("allergyWordsConfirmed"));
+  Safety gate=new Safety(db);java.time.LocalDate today=db.scoped(clinician,()->java.time.LocalDate.ofInstant(clock.instant(),db.zone()));
+  assertFalse(db.scoped(clinician,()->gate.check(clinician,p1,id(o),null,today,MealType.LUNCH,true)).contains("ALLERGY_UNKNOWN"));
+  // the ward's news that the words still stand keeps them recent
+  ok(orders.feedAllergyNews(integrator,k(),p1,new OrderService.AllergyNews(2,List.of(),clock.instant())));
+  // new words need a new confirmation
+  ok(orders.feedAllergies(integrator,k(),p1,new OrderService.Allergies(k(),3,List.of(),clock.instant(),"WITHDRAWN",List.of("Synthetic yam"))));
+  assertTrue(db.scoped(clinician,()->gate.check(clinician,p1,id(o),null,today,MealType.LUNCH,true)).contains("ALLERGY_UNKNOWN"));
  }
 
  @Test void conflictingDietInstructionsAreRejectedByDomainAndByDatabase(){
@@ -571,12 +608,67 @@ class NutritionPgIntegrationTest {
   assertEquals("invalid_status",code(()->production.listSubstitutions(planner,"BOGUS",0,25)));
   assertThrows(RuntimeException.class,()->production.listSubstitutions(actor(cookId,cell,facility,Perm.PREP_RECORD),null,0,25));
   Map<String,Object> prep=body(ok(production.prepared(cook,k(),id(b),new ProductionService.Transition(ver(b)))));
-  Actor plannerAsDispatcher=actor(plannerId,cell,facility,Perm.DISPATCH_APPROVE);
+  Actor plannerAsDispatcher=actor(plannerId,cell,facility,Perm.DISPATCH_APPROVE),manager=actor(k(),cell,facility,Perm.SETTINGS_MANAGE,Perm.WORKLIST_READ);
+  ok(new FacilitySettings(db).change(manager,k(),"meal_dispatch_people",new FacilitySettings.Change(2,0L,"This hospital asks for a second person")));
   assertEquals("dispatch_must_be_independent",code(()->production.approveDispatch(plannerAsDispatcher,k(),id(prep),new ProductionService.Transition(ver(prep)))));
   Actor cookAsDispatcher=actor(cookId,cell,facility,Perm.DISPATCH_APPROVE);
   assertEquals("dispatch_must_be_independent",code(()->production.approveDispatch(cookAsDispatcher,k(),id(prep),new ProductionService.Transition(ver(prep)))));
+  // a second person may
   ok(production.approveDispatch(dispatcher,k(),id(prep),new ProductionService.Transition(ver(prep))));
   assertEquals("DISPATCH_APPROVED",status("production_batches",id(prep)));
+  assertEquals(false,admin.queryForObject("SELECT own_dispatch_allowed FROM medicuria_nutrition.production_batches WHERE id=?",Boolean.class,id(prep)));
+ }
+
+ /** A batch cooked by the cook, waiting to leave the kitchen. */
+ Map<String,Object> cookedBatch(){
+  Map<String,Object> b=newBatch();
+  b=body(ok(production.release(planner,k(),id(b),new ProductionService.Transition(ver(b)))));
+  return body(ok(production.prepared(cook,k(),id(b),new ProductionService.Transition(ver(b)))));
+ }
+
+ /** As shipped (meal_dispatch_people = 1) one dietitian plans a meal and lets it leave; the cook never may, and the history says who did both. */
+ @Test void oneDietitianMayLetTheirOwnPlanLeaveButTheCookNeverMay(){
+  baseline();
+  Map<String,Object> b=cookedBatch();
+  Actor plannerAsDispatcher=actor(plannerId,cell,facility,Perm.DISPATCH_APPROVE),cookAsDispatcher=actor(cookId,cell,facility,Perm.DISPATCH_APPROVE);
+  assertEquals("dispatch_must_be_independent",code(()->production.approveDispatch(cookAsDispatcher,k(),id(b),new ProductionService.Transition(ver(b)))));
+  // the database holds both rules: the planner only with the stamp of the setting, the cook not even with it
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_nutrition.production_batches SET status='DISPATCH_APPROVED',dispatch_approved_by=planned_by,dispatch_approved_at=now() WHERE id=?",id(b)));
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_nutrition.production_batches SET status='DISPATCH_APPROVED',dispatch_approved_by=prepared_by,dispatch_approved_at=now(),own_dispatch_allowed=true WHERE id=?",id(b)));
+  ok(production.approveDispatch(plannerAsDispatcher,k(),id(b),new ProductionService.Transition(ver(b))));
+  assertEquals("DISPATCH_APPROVED",status("production_batches",id(b)));
+  assertEquals("DISPATCHED",status("meal_services",mealOf(b,p1)));
+  assertEquals(1L,admin.queryForObject("SELECT count(*) FROM medicuria_nutrition.audit_events WHERE aggregate_id=? AND action='DISPATCH_APPROVE' AND actor_id=? "+
+   "AND details @> '{\"ownPlan\":true,\"ownPlanAllowed\":true}'",Long.class,id(b),plannerId));
+ }
+
+ /** One person less changes nothing in the check of the meals: with an allergy list that is too old no meal leaves. */
+ @Test void theSafetyCheckStillStopsAMealThatThePlannerLetsLeave(){
+  baseline();
+  Map<String,Object> b=cookedBatch();
+  Actor plannerAsDispatcher=actor(plannerId,cell,facility,Perm.DISPATCH_APPROVE);
+  admin.update("UPDATE medicuria_nutrition.allergy_snapshots SET verified_at=verified_at-interval '30 days'");
+  assertEquals("batch_empty",code(()->production.approveDispatch(plannerAsDispatcher,k(),id(b),new ProductionService.Transition(ver(b)))));
+  assertEquals("PREPARED",status("production_batches",id(b)));
+ }
+
+ /** V016 on a database in use: meals that left before stay as they are, and a meal cooked before the update can leave after it. */
+ @Test void theUpdateKeepsEarlierMealsAndLetsWaitingOnesLeave()throws Exception{
+  baseline();
+  Map<String,Object> left=dispatchedBatch();
+  Map<String,Object> plan=body(ok(production.create(planner,k(),new ProductionService.BatchRequest("W1",DAY,"DINNER",clock.instant().plusSeconds(4*3600)))));
+  Map<String,Object> released=body(ok(production.release(planner,k(),id(plan),new ProductionService.Transition(ver(plan)))));
+  Map<String,Object> waiting=body(ok(production.prepared(cook,k(),id(released),new ProductionService.Transition(ver(released)))));
+  Actor manager=actor(k(),cell,facility,Perm.SETTINGS_MANAGE,Perm.WORKLIST_READ);
+  ok(new FacilitySettings(db).change(manager,k(),"diet_order_people",new FacilitySettings.Change(2,0L,"A setting saved before the update")));
+  // back to the table as it was before V016, then the update again
+  admin.execute(Files.readString(Path.of("db","undo","U016__m26_one_dietitian_lets_meals_leave.sql")));
+  admin.execute(Files.readString(Path.of("db","migration","V016__m26_one_dietitian_lets_meals_leave.sql")));
+  assertEquals("DISPATCH_APPROVED",status("production_batches",id(left)));
+  assertEquals(0L,admin.queryForObject("SELECT count(*) FROM medicuria_nutrition.production_batches WHERE own_dispatch_allowed",Long.class));
+  assertEquals(1L,admin.queryForObject("SELECT count(*) FROM medicuria_nutrition.facility_settings",Long.class));
+  ok(production.approveDispatch(actor(plannerId,cell,facility,Perm.DISPATCH_APPROVE),k(),id(waiting),new ProductionService.Transition(ver(waiting))));
+  assertEquals("DISPATCH_APPROVED",status("production_batches",id(waiting)));
  }
 
  @Test void substitutionWithPatientAllergenCannotBeApproved(){

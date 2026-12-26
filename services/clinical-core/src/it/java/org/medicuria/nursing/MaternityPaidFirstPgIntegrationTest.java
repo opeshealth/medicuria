@@ -80,6 +80,33 @@ class MaternityPaidFirstPgIntegrationTest {
   assertNotEquals(birth.toString(),born.body().get("birthId"),"another way of birth has its own price");
   assertEquals("CANCELLED",f.str("SELECT state FROM maternity_planned_care WHERE plan_id=?",birth),"and the planned one leaves the bill");
  }
+ private org.medicuria.nursing.api.PregnancyReads.Latest latest(UUID patient)throws SQLException{try(Connection c=f.scoped(midwife).open()){var l=org.medicuria.nursing.api.PregnancyReads.of(c,f.tenant,f.fac,patient,ZoneId.of("Africa/Douala"));c.rollback();return l;}}
+ /** V1451: a pregnancy that ended elsewhere or early is closed once, with its reason; nothing new starts on it, and what was written stays. */
+ @Test void aPregnancyThatEndedIsClosedWithAReasonAndTakesNoNewCare()throws Exception{
+  UUID p=pregnancy(woman()),command=UUID.randomUUID();visit(p);
+  refused("invalid_reason",()->care.closePregnancy(midwife,UUID.randomUUID(),p,"OTHER",null,f.now));
+  var labour=UUID.fromString((String)care.startLabour(midwife,UUID.randomUUID(),p,"L1","INTACT",f.now).body().get("labourId"));
+  refused("labour_open",()->care.closePregnancy(midwife,UUID.randomUUID(),p,"BORN_ELSEWHERE",null,f.now));
+  care.closeLabour(midwife,UUID.randomUUID(),labour,"TRANSFERRED_OUT",null,f.now);
+  var closed=care.closePregnancy(midwife,command,p,"BORN_ELSEWHERE","Told by the family",f.now);
+  assertFalse(closed.replayed());assertEquals("BORN_ELSEWHERE",closed.body().get("closeReason"));assertEquals("Told by the family",closed.body().get("closeNote"));
+  assertTrue(care.closePregnancy(midwife,command,p,"BORN_ELSEWHERE","Told by the family",f.now).replayed());
+  assertEquals(1,f.count("SELECT count(*) FROM clinical_outbox WHERE aggregate_id=? AND event_type='nursing_maternity.pregnancy_closed'",p));
+  refused("pregnancy_closed",()->care.closePregnancy(midwife,UUID.randomUUID(),p,"DIED",null,f.now));
+  refused("pregnancy_closed",()->visit(p));
+  refused("pregnancy_closed",()->care.startLabour(midwife,UUID.randomUUID(),p,"L1","INTACT",f.now));
+  assertThrows(SQLException.class,()->f.execAdmin("INSERT INTO maternity_labours(tenant_id,facility_id,labour_id,command_id,pregnancy_id,patient_id,bed,membranes,started_at,started_by,state) SELECT tenant_id,facility_id,?,?,pregnancy_id,patient_id,'L1','INTACT',now(),?,'ACTIVE' FROM maternity_pregnancies WHERE pregnancy_id=?",
+   UUID.randomUUID(),UUID.randomUUID(),midwife.actorId(),p),"the database refuses it too");
+  assertEquals(1,((List<?>)care.visits(midwife,p).get("items")).size(),"the visit stays");
+  // What prescribing hears: an end is an end, followed elsewhere is not, and one opened by mistake gives way to the one before it.
+  UUID mother=woman(),first=pregnancy(mother);assertFalse(latest(mother).ended());
+  var mistake=UUID.fromString((String)care.registerPregnancy(midwife,UUID.randomUUID(),mother,2,0,null,null,f.now.plusSeconds(5)).body().get("pregnancyId"));
+  care.closePregnancy(midwife,UUID.randomUUID(),mistake,"OPENED_IN_ERROR",null,f.now);assertFalse(latest(mother).ended());
+  care.closePregnancy(midwife,UUID.randomUUID(),first,"PREGNANCY_ENDED_EARLY",null,f.now);assertTrue(latest(mother).ended());
+  UUID away=woman();care.closePregnancy(midwife,UUID.randomUUID(),pregnancy(away),"FOLLOWED_ELSEWHERE",null,f.now);assertFalse(latest(away).ended());
+  var reader=f.who(Set.of("maternity:read"));UUID other=pregnancy(woman());
+  refused("permission_denied",()->care.closePregnancy(reader,UUID.randomUUID(),other,"DIED",null,f.now));
+ }
  @Test void switchedOffAgainWhatWasPlannedMayStartOrEnd()throws Exception{
   rule(WorkflowRule.MATERNITY_PAYMENT_BEFORE_VISIT,true);UUID a=arrive(pregnancy(woman())),b=arrive(pregnancy(woman())),command=UUID.randomUUID();
   rule(WorkflowRule.MATERNITY_PAYMENT_BEFORE_VISIT,false);

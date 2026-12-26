@@ -2394,6 +2394,30 @@
    "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
   },
   {
+   "file": "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/PrescriberNotices.java",
+   "kind": "duration",
+   "text": "DAYS=7",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "How far back the relay looks for refusals nobody was told about, so an old one is not sent as news. Not a hospital choice: the refusal stays on the lists."
+  },
+  {
+   "file": "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/PrescriberNotices.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(10)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/PrescriberNotices.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(5)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
    "file": "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/FeedRelay.java",
    "kind": "duration",
    "text": "Duration.ofSeconds(10)",
@@ -4207,6 +4231,62 @@
    "reason": "Outbox retry delay and lease of the queue-call relay; software timing."
   },
   {
+   "file": "apps/web/components/stock-office/stock-pages-shown.test.mjs",
+   "kind": "currency",
+   "text": "XAF",
+   "count": 6,
+   "category": "example_text",
+   "reason": "Example value inside a test; no page or service reads it."
+  },
+  {
+   "file": "apps/web/components/stock-office/stock-pages-shown.test.mjs",
+   "kind": "hospital_name",
+   "text": "Clinique Test",
+   "count": 2,
+   "category": "example_text",
+   "reason": "Example value inside a test; no page or service reads it."
+  },
+  {
+   "file": "apps/web/components/stock-office/stock-pages-shown.test.mjs",
+   "kind": "price",
+   "text": "amountMinor:5000",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Example value inside a test; no page or service reads it."
+  },
+  {
+   "file": "apps/web/components/stock-office/stock-words.test.mjs",
+   "kind": "hospital_name",
+   "text": "Clinique du Lac",
+   "count": 2,
+   "category": "example_text",
+   "reason": "Example value inside a test; no page or service reads it."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/triage/QueueCalls.java",
+   "kind": "duration",
+   "text": "Duration.ofHours(12)",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Tells today's queue numbers from those of the night before midnight on the waiting-room screen, because numbers start again every day; no wait or rule of the hospital."
+  },
+  {
+   "file": "apps/web/lib/surgery-and-theatre/standard-list.ts",
+   "kind": "duration",
+   "text": "usualMinutes:120",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Usual length offered when the hospital first fills in its own list of operations; a second person approves the list and each hospital changes it on the theatre settings page."
+  },
+  {
+   "file": "apps/web/lib/surgery-and-theatre/standard-list.ts",
+   "kind": "duration",
+   "text": "usualMinutes:60",
+   "count": 3,
+   "category": "example_text",
+   "reason": "Usual length offered when the hospital first fills in its own list of operations; a second person approves the list and each hospital changes it on the theatre settings page."
+  },
+  {
    "file": "services/clinical-core/src/main/java/org/medicuria/triage/QueueCalls.java",
    "kind": "duration",
    "text": "Duration.ofMinutes(15)",
@@ -4527,14 +4607,6 @@
    "reason": "Platform default time zone (AGENTS section 4) used only where a caller supplies no facility zone; the facility profile zone wins when supplied."
   },
   {
-   "file": "apps/web/components/stock-office/StockDetailPages.tsx",
-   "kind": "time_zone",
-   "text": "Africa/Douala",
-   "count": 1,
-   "category": "protocol_constant",
-   "reason": "Platform default time zone (AGENTS section 4) for day formatting when no facility zone is supplied."
-  },
-  {
    "file": "apps/web/components/stock-office/StockDrawnPages.tsx",
    "kind": "time_zone",
    "text": "Africa/Douala",
@@ -4557,14 +4629,6 @@
    "count": 1,
    "category": "protocol_constant",
    "reason": "Ageing bucket display label (61-90 days) mirroring the server statistics_ageing_days setting buckets; label text only, the boundaries themselves come from the setting."
-  },
-  {
-   "file": "apps/web/components/stock-office/StockLivePages.tsx",
-   "kind": "duration",
-   "text": "withinDays=180",
-   "count": 1,
-   "category": "protocol_constant",
-   "reason": "Expiry report fetch window covering the drawn 30/90/180-day buckets; grouping of server data only, the warning threshold itself is the expiry_warning_days setting."
   },
   {
    "file": "apps/web/components/billing-and-cashier/cx/words.ts",
@@ -4829,6 +4893,30 @@
    "count": 1,
    "category": "validation_bound",
    "reason": "Clock-skew tolerance between the browser and the server for the nurse's 'time found' on a death report (V602 keeps the same bound): a validation bound against a time in the future, not a hospital choice."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/nursing/NursingTaskReminders.java",
+   "kind": "duration",
+   "text": "DEFAULT_ALERT_HOURS=24",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Install default of the facility setting m10.tasks.overdueAlertHours (registers/facility-settings.d/nursing-task-reminders.json), used only until an administrator stores a value in nursing_task_reminder_settings."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/nursing/NursingTaskReminders.java",
+   "kind": "duration",
+   "text": "MIN_ALERT_HOURS=1",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Lower bound the server accepts for the facility setting m10.tasks.overdueAlertHours; V1502 checks the same bound."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/nursing/NursingTaskReminders.java",
+   "kind": "duration",
+   "text": "MAX_ALERT_HOURS=720",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Upper bound the server accepts for the facility setting m10.tasks.overdueAlertHours; V1502 checks the same bound."
   },
   {
    "file": "services/clinical-core/src/main/java/org/medicuria/nursing/NursingTaskReminders.java",
@@ -5679,6 +5767,14 @@
    "reason": "The day or week a chart draws (today, or today and the six days before), as the drawing shows it; not a hospital choice."
   },
   {
+   "file": "apps/web/components/hr/people/DepartmentResults.tsx",
+   "kind": "duration",
+   "text": "days=7",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "The Results card of My department always shows today and the last 7 days, and every other figure on it is read for the same week (lastSevenDays). It is the period of a figure on the page; it gates, charges or deletes nothing."
+  },
+  {
    "file": "apps/web/components/billing-and-cashier/cx/Reports.tsx",
    "kind": "duration",
    "text": "days=1",
@@ -6159,12 +6255,28 @@
    "reason": "Room for two clocks that differ, used only when the hospital set no delay (m18.resultsReleaseHours is the setting)."
   },
   {
+   "file": "apps/web/lib/identity-and-access/admin-it/real-steps.test.mjs",
+   "kind": "duration",
+   "text": "3 * 86400000",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Test input for the Request access form; not a default and never shown."
+  },
+  {
+   "file": "apps/web/lib/identity-and-access/admin-it/real-steps.test.mjs",
+   "kind": "duration",
+   "text": "days: \"3",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Test input for the Request access form; not a default and never shown."
+  },
+  {
    "file": "services/portal-core/src/main/java/org/medicuria/portal/SchedulingAppointmentHistory.java",
    "kind": "duration",
    "text": "Duration.ofSeconds(5)",
-   "count": 1,
+   "count": 2,
    "category": "technical_timeout",
-   "reason": "Request timeout of the internal call to the scheduling service."
+   "reason": "Request timeouts of the two internal reads from the scheduling service (one booking, and the moved or cancelled bookings)."
   },
   {
    "file": "services/scheduling-core/src/main/java/org/medicuria/scheduling/DeskNotices.java",
@@ -6277,6 +6389,166 @@
    "count": 1,
    "category": "example_text",
    "reason": "Test input for the price of a new service."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/nursing/TheatreChangeRelay.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(1)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "How often theatre is asked for changed operations; a repeated answer gives no second message. Software timing, not a hospital choice."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/nursing/TheatreChangeRelay.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(2)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Outbox retry back-off ceiling of the M37 relay, as the task reminder relay; software timing, not a hospital choice."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/nursing/TheatreChangeRelay.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(5)",
+   "count": 2,
+   "category": "technical_timeout",
+   "reason": "Outbox retry back-off and pass interval of the M37 relay, as the task reminder relay; software timing, not a hospital choice."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/M14WardLinkService.java",
+   "kind": "duration",
+   "text": "interval '24 hours'",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "How far back the clinical service can catch up on changed operations after an outage; each change is still told once. A technical window, not a hospital choice."
+  },
+  {
+   "file": "services/portal-core/src/main/java/org/medicuria/portal/BookingChanges.java",
+   "kind": "duration",
+   "text": "INTERVAL_SECONDS=60",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "How often scheduling is asked for changed bookings; software timing, not a hospital choice."
+  },
+  {
+   "file": "services/portal-core/src/main/java/org/medicuria/portal/BookingChanges.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(1)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Leaves the patient's own cancellation time to be written; software timing, not a hospital choice."
+  },
+  {
+   "file": "services/scheduling-core/src/main/java/org/medicuria/scheduling/SchedulingStore.java",
+   "kind": "duration",
+   "text": "interval '7 days'",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "How far back the patient portal can catch up on changed bookings after an outage; each change is applied once. A technical window, not a hospital choice."
+  },
+  {
+   "file": "apps/web/components/stock-office/order-sent.test.mjs",
+   "kind": "currency",
+   "text": "EUR",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Example value inside a test; no page or service reads it."
+  },
+  {
+   "file": "apps/web/components/stock-office/order-sent.test.mjs",
+   "kind": "currency",
+   "text": "XAF",
+   "count": 5,
+   "category": "example_text",
+   "reason": "Example value inside a test; no page or service reads it."
+  },
+  {
+   "file": "apps/web/components/stock-office/order-sent.test.mjs",
+   "kind": "price",
+   "text": "amountMinor:12500",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Example value inside a test; no page or service reads it."
+  },
+  {
+   "file": "apps/web/components/stock-office/order-sent.test.mjs",
+   "kind": "price",
+   "text": "amount_minor:\"12500",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Example value inside a test; no page or service reads it."
+  },
+  {
+   "file": "apps/web/components/stock-office/order-sent.test.mjs",
+   "kind": "price",
+   "text": "amount_minor:12000",
+   "count": 3,
+   "category": "example_text",
+   "reason": "Example value inside a test; no page or service reads it."
+  },
+  {
+   "file": "apps/web/components/stock-office/order-sent.test.mjs",
+   "kind": "price",
+   "text": "amount_minor:12500",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Example value inside a test; no page or service reads it."
+  },
+  {
+   "file": "apps/web/components/stock-office/order-sent.test.mjs",
+   "kind": "price",
+   "text": "amount_minor:13000",
+   "count": 2,
+   "category": "example_text",
+   "reason": "Example value inside a test; no page or service reads it."
+  },
+  {
+   "file": "apps/web/components/stock-office/stock-pages-shown.test.mjs",
+   "kind": "price",
+   "text": "amountMinor:12500",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Example value inside a test; no page or service reads it."
+  },
+  {
+   "file": "apps/web/components/stock-office/stock-pages-shown.test.mjs",
+   "kind": "price",
+   "text": "amount_minor:12500",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Example value inside a test; no page or service reads it."
+  },
+  {
+   "file": "apps/web/components/stock-office/stock-pages-shown.test.mjs",
+   "kind": "price",
+   "text": "amount_minor:13000",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Example value inside a test; no page or service reads it."
+  },
+  {
+   "file": "apps/web/lib/hr/pay-register.test.mjs",
+   "kind": "currency",
+   "text": "XAF",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Example value inside a test; no page or service reads it."
+  },
+  {
+   "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/OpenDebts.java",
+   "kind": "duration",
+   "text": "plusMonths(1)",
+   "count": 2,
+   "category": "protocol_constant",
+   "reason": "The next calendar month in a loop over months; not a period a hospital chooses."
+  },
+  {
+   "file": "apps/web/components/stock-office/stock-pages-shown.test.mjs",
+   "kind": "time_zone",
+   "text": "Africa/Douala",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Example value inside a test; no page or service reads it."
   }
  ]
 }

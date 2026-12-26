@@ -103,6 +103,12 @@ public class SpecialtyApi{
  }
  @GetMapping("/config")
  public ResponseEntity<Map<String,Object>> config(@AuthenticationPrincipal Jwt jwt){return ok(store.configuration(a(jwt)));}
+ /** The hospital setting: one person may propose and switch on a programme or pathway (V112). */
+ @PostMapping("/config/one-person")
+ public ResponseEntity<Object> onePerson(@AuthenticationPrincipal Jwt jwt,
+   @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody OnePersonRequest req){
+  return reply(store.changeOnePerson(a(jwt),key(key),req));
+ }
  @PostMapping("/config/packages")
  public ResponseEntity<Object> proposePackage(@AuthenticationPrincipal Jwt jwt,
    @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody ActivationRequest req){

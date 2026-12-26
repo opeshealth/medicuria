@@ -77,7 +77,8 @@ try{
    if(screen==="M03-S03"||screen==="M03-S04")await mock("**/api/clinical/triage/facility-queue*",{items:[{patientId:patient,caseId,stage:"WAITING",revision:1,station:null,assignee:null,arrivedAt:"2026-11-09T10:00:00Z",paused:false,safetyHold:false,manualEscalation:false,emergency:false,firstLook:null,paymentState:null,paymentCheckedAt:null}],truncated:false});
    try{
     process.stderr.write(`real-screen ${screen} @${width}\n`);
-    const response=await page.goto(base+screenPath(screen),{waitUntil:"domcontentloaded"});
+    // Triage opens on the short card (tests/m03_sign_and_send_harness.mjs); the full assessment screen is the one checked here.
+    const response=await page.goto(base+screenPath(screen)+(screen==="M03-S03"?"?details=1":""),{waitUntil:"domcontentloaded"});
     assert.equal(response?.status(),200);
     // Signed out, the page stays on its own address (no refusal redirect) and the screen's own component renders.
     assert.equal(new URL(page.url()).pathname,screenPath(screen));

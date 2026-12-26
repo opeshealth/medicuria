@@ -7,6 +7,7 @@ import {Ban,ShieldCheck} from "lucide-react";
 import {call} from "../../lib/patient-portal/client";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {Steps} from "../ui/Steps";
+import {rightWord} from "../../lib/patient-portal/words";
 import {Badge,Button,Panel,StateMessage} from "../dashboards/kit";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 
@@ -45,7 +46,7 @@ export function ProxyRequestsPanel({lang}:{lang:"en"|"fr"}){
    <thead><tr><th scope="col">{t.patient}</th><th scope="col">{t.person}</th><th scope="col">{t.rel}</th><th scope="col">{t.evidence}</th><th scope="col">{t.see}</th><th scope="col">{t.until}</th><th scope="col">{t.state}</th><th scope="col"><span className="visually-hidden">{t.accept}</span></th></tr></thead>
    <tbody>{pending.map(r=><tr key={r.id}>
     <td data-primary>{name(r.subject_ref)}</td><td>{r.person_name}</td><td>{stateLabel(r.relationship_code,lang)}</td><td>{r.evidence_text}</td>
-    <td>{r.scopes.map(s=>stateLabel(s,lang)).join(", ")}</td><td data-time>{r.until_date}</td><td><Badge tone="warning">{stateLabel(r.status,lang)}</Badge></td>
+    <td>{r.scopes.map(s=>rightWord(s,lang)).join(", ")}</td><td data-time>{r.until_date}</td><td><Badge tone="warning">{stateLabel(r.status,lang)}</Badge></td>
     <td data-action><Steps of="M18">
      <label><input type="checkbox" checked={!!checked[r.id]} onChange={e=>setChecked(c=>({...c,[r.id]:e.target.checked}))}/> {t.checked}</label>
      <Button icon={ShieldCheck} disabled={busy||!who[r.subject_ref]?.name||!checked[r.id]} onClick={()=>void decide(r,true)}>{t.accept}</Button>

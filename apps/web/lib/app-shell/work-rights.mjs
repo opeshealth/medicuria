@@ -10,7 +10,8 @@ const RECOVERY=right=>["reliability",["m40:"+right]];
 const GRANT=["operations",["m33:grant_approve"]];
 export const WORK_RIGHTS=Object.freeze({
  "requests.ok":GRANT,"requests.no":GRANT,
- "reviews.keep":RECORD,
+ // The reviewer of accesses (the director) keeps an access with their own right: AdminStepStore accepts either.
+ "reviews.keep":["operations",["m31:amend","m33:access_review"]],
  "services.ok":["operations",["m29:review"]],"publications.ok":["operations",["m29:publish"]],
  "templates.send":["operations",["m31:approve"]],"templates.ok":["operations",["m31:publish"]],"templates.no":["operations",["m31:publish"]],
  "devices.off":["operations",["m36:lifecycle"]],"devices.fix":RECORD,"devices.diag":RECORD,
@@ -19,7 +20,9 @@ export const WORK_RIGHTS=Object.freeze({
  "conflicts.solve":RECORD,"transfers.freeze":TRANSFER,"transfers.fence":TRANSFER,"transfers.move":TRANSFER,
  "interruptions.back":INCIDENT,"interruptions.close":INCIDENT,
  "incidents.log":INCIDENT,"incidents.rec":INCIDENT,"incidents.close":["reliability",["m40:incident_verify"]],
- "recovery.ok":RECOVERY("recovery_authorize"),"recovery.no":RECOVERY("recovery_operate"),"recovery.run":RECOVERY("recovery_operate"),
+ "recovery.ok":RECOVERY("recovery_authorize"),
+ // Whoever authorizes recoveries may also refuse one that is only planned (RecoveryService.abort).
+ "recovery.no":["reliability",["m40:recovery_operate","m40:recovery_authorize"]],"recovery.run":RECOVERY("recovery_operate"),
  "recovery.valid":RECOVERY("recovery_validate"),"recovery.open":RECOVERY("reopen_approve"),
  "delivery.again":REDRIVE,"delivery.call":REDRIVE,
  "provisioning.ok":["fleet",["m39:tenant_approve"]],"provisioning.no":["fleet",["m39:tenant_approve"]],"provisioning.install":["fleet",["m39:cell_operate"]],

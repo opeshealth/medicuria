@@ -1,9 +1,10 @@
 /**
  * Drawing 17 settings page: each drawn row read and changed in the service that owns it, always as a two-person proposal.
  * - "Chase a payer after" (due): M20 payer_chase_days (insurance registers, V539).
- * - "A second person approves claims" (two): M20 register_single_person_allowed, shown inverted (V538).
+ * - "A second person approves claims" (two): M20 claim_second_person_required (V1300), off for a hospital that never decided.
  * - "Urgent referral answered within" (ans): M16 urgent_referral_answer_hours (referral registers, V502).
  * - "Vehicle check needed before dispatch" (chk): M25 vehicle_check_before_dispatch (operations facility settings, V1270).
+ * - "A second person resolves an escalated delay" (esc): M25 escalated_delay_second_person (operations facility settings), off by default.
  * - "A referral needs the patient's consent proof" (cons): M16 referral_consent_required (referral registers, V567), off by default.
  * A value is a number: a toggle is 1 (on) or 0 (off). Nothing is invented: a service that does not answer leaves the row unread.
  */
@@ -25,18 +26,18 @@ export type DrawnSettingIO={
 type RegProposal={proposalId:string;key?:string;value:unknown;number?:number|null;reason:string|null;proposedBy:string;status:string};
 type RegView={value:boolean;canEdit:boolean;settings?:{key:string;value:unknown}[];proposals?:RegProposal[]};
 
-/** The register settings of insurance or referrals, for one key: a yes/no (as it is, or inverted) or a number. */
-function regIO(read:()=>Promise<RegView|null>,write:(route:string,body:object)=>Promise<Answer>,key:string,kind:"bool"|"bool-inverted"|"number"):DrawnSettingIO{
- const num=(x:RegProposal)=>kind==="number"?(typeof x.number==="number"?x.number:null):typeof x.value!=="boolean"?null:x.value===(kind==="bool")?1:0;
+/** The register settings of insurance or referrals, for one key: a yes/no or a number. */
+function regIO(read:()=>Promise<RegView|null>,write:(route:string,body:object)=>Promise<Answer>,key:string,kind:"bool"|"number"):DrawnSettingIO{
+ const num=(x:RegProposal)=>kind==="number"?(typeof x.number==="number"?x.number:null):typeof x.value!=="boolean"?null:Number(x.value);
  return {
   read:async()=>{
    const v=await read();if(!v)return null;
    const s=v.settings?.find(x=>x.key===key);
-   const value=kind==="number"?(typeof s?.value==="number"?s.value:NaN):kind==="bool"?(typeof s?.value==="boolean"?Number(s.value):NaN):(v.value?0:1);
+   const value=kind==="number"?(typeof s?.value==="number"?s.value:NaN):(typeof s?.value==="boolean"?Number(s.value):NaN);
    if(Number.isNaN(value))return null;
    return {value,canEdit:!!v.canEdit,proposals:(v.proposals??[]).filter(p=>(p.key??"register_single_person_allowed")===key).map(p=>({proposalId:p.proposalId,value:num(p),reason:p.reason,proposedBy:p.proposedBy,status:p.status}))};
   },
-  propose:(value,reason)=>write("register-setting-propose",kind==="number"?{key,number:value,reason}:{key,value:(value===1)===(kind==="bool"),reason}),
+  propose:(value,reason)=>write("register-setting-propose",kind==="number"?{key,number:value,reason}:{key,value:value===1,reason}),
   decide:(id,approve,note)=>write("register-setting-decision/"+id,{approve,note}),
  };
 }
@@ -69,8 +70,9 @@ function opsIO(module:string,key:string):DrawnSettingIO{
 }
 export const SETTINGS_17:Record<string,DrawnSettingIO>={
  due:regIO(insRead,insWrite,"payer_chase_days","number"),
- two:regIO(insRead,insWrite,"register_single_person_allowed","bool-inverted"),
+ two:regIO(insRead,insWrite,"claim_second_person_required","bool"),
  ans:regIO(refRead,refWrite,"urgent_referral_answer_hours","number"),
  cons:regIO(refRead,refWrite,"referral_consent_required","bool"),
  chk:opsIO("M25","vehicle_check_before_dispatch"),
+ esc:opsIO("M25","escalated_delay_second_person"),
 };

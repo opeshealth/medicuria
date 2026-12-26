@@ -26,13 +26,16 @@
    "valuePath": "workByJobAllowed",
    "write": {
     "path": "/api/diagnoses/proxy/settings/work-by-job",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
       "name": "workByJobAllowed",
       "labelEn": "Staff may work by their approved job (tick = on)",
       "labelFr": "Le personnel peut exercer selon son poste approuvé (coché = activé)",
-      "type": "boolean"
+      "type": "boolean",
+      "offEn": "Doses and doctors' signatures stop at once for everybody whose registration is not yet recorded and checked. Laboratory results wait too.",
+      "offFr": "Les doses et les signatures des médecins s’arrêtent aussitôt pour toute personne dont l’inscription n’est pas encore enregistrée et vérifiée. Les résultats de laboratoire attendent aussi."
      },
      {
       "name": "reasonCode",

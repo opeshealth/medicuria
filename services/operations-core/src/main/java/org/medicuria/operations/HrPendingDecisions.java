@@ -22,7 +22,7 @@ import tools.jackson.databind.json.JsonMapper;
  */
 @Component
 public class HrPendingDecisions {
- static final int MAX_BODY=262_144;
+ static final int MAX_BODY=262_144,MAX_DIRECTORY=2_097_152;
  private final URI base;private final JsonMapper json;private final HttpClient http;private final Duration timeout;
  /** timeoutMs: deployment setting MEDICURIA_OPERATIONS_HR_TIMEOUT_MS (a network bound, not a hospital choice), 1 to 10000. */
  public HrPendingDecisions(@Value("${MEDICURIA_OPERATIONS_HR_BASE_URL:}") String base,JsonMapper json,@Value("${MEDICURIA_OPERATIONS_HR_TIMEOUT_MS:4000}") long timeoutMs){
@@ -51,6 +51,22 @@ public class HrPendingDecisions {
    List<StockRequestService.Department> out=new ArrayList<>();
    for(JsonNode i:items)if(i.hasNonNull("name"))
     out.add(new StockRequestService.Department(i.path("code").asString(""),i.path("name").asString(),"HEAD".equals(i.path("role").asString(""))));
+   return out;
+  });
+ }
+ /**
+  * The names of the staff by their sign-in identity: GET /api/v1/hr/staff-directory with the person's own HR token, so HR decides whether they may
+  * read it. Empty: HR could not be read. The list is longer than the others (up to 2,000 people), so it has its own bound.
+  */
+ public Optional<Map<UUID,String>> staffNames(UUID actor,String hrToken){
+  if(!subjectIs(actor,hrToken))return Optional.empty();
+  return read("/api/v1/hr/staff-directory",hrToken,MAX_DIRECTORY).map(items->{
+   Map<UUID,String> out=new HashMap<>();
+   for(JsonNode i:items){
+    String name=i.path("display_name").asString("").strip();
+    if(name.isEmpty()||!i.hasNonNull("user_ref"))continue;
+    try{out.put(UUID.fromString(i.path("user_ref").asString()),name);}catch(IllegalArgumentException notAnAccount){/* a person without a sign-in signs no paper */}
+   }
    return out;
   });
  }
@@ -87,7 +103,8 @@ public class HrPendingDecisions {
   return v.isNumber()?v.decimalValue():v.asString();
  }
  /** The items of one HR answer, or empty when it could not be read. */
- private Optional<JsonNode> read(String path,String hrToken){
+ private Optional<JsonNode> read(String path,String hrToken){return read(path,hrToken,MAX_BODY);}
+ private Optional<JsonNode> read(String path,String hrToken,int max){
   if(base==null||hrToken==null||hrToken.isBlank()||hrToken.length()>16000)return Optional.empty();
   try{
    String root=base.toString().endsWith("/")?base.toString().substring(0,base.toString().length()-1):base.toString();
@@ -95,8 +112,8 @@ public class HrPendingDecisions {
     .header("Authorization","Bearer "+hrToken.strip()).header("Accept","application/json").build(),HttpResponse.BodyHandlers.ofInputStream());
    try(InputStream in=r.body()){
     if(r.statusCode()!=200||!r.headers().firstValue("Content-Type").orElse("").toLowerCase(Locale.ROOT).startsWith("application/json"))return Optional.empty();
-    byte[] body=in.readNBytes(MAX_BODY+1);
-    if(body.length>MAX_BODY)return Optional.empty();
+    byte[] body=in.readNBytes(max+1);
+    if(body.length>max)return Optional.empty();
     JsonNode n=json.readTree(new String(body,StandardCharsets.UTF_8));
     return n==null||!n.path("items").isArray()?Optional.empty():Optional.of(n.path("items"));
    }

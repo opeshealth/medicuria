@@ -42,6 +42,9 @@ export const VERBS=Object.freeze({
  // The hospital's round times, from which the doses of a signed ward order are made.
  roundTimes:{method:"GET",subject:"none",cap:"medication:read",path:()=>P+"/round-times"},
  roundTimesChange:{method:"POST",subject:"none",cap:"clinical:workflow_rules",path:()=>P+"/round-times"},
+ // Medicines the hospital adds to those that always need a witness (V1507); read and changed on the hospital settings page.
+ witnessList:{method:"GET",subject:"none",cap:"clinical:workflow_rules",path:()=>P+"/witness-list"},
+ witnessListChange:{method:"POST",subject:"none",cap:"clinical:workflow_rules",path:()=>P+"/witness-list"},
  transition:{method:"POST",subject:"order",cap:"medication:lifecycle",path:id=>P+"/orders/"+id+"/transition"},
  contentReview:{method:"POST",subject:"none",cap:"medication:lifecycle",path:()=>P+"/content-review"},
  prepare:{method:"POST",subject:"patient",cap:"medication:reconcile",path:id=>P+"/patients/"+id+"/reconciliations"},
@@ -135,6 +138,10 @@ export function parseBody(verb,v){
   }
   case "reviewSettingsChange":{const b=closed(v,["commandId","enabled","reviewAfterHours","reasonCode"],["expectedVersion"]);
    return b&&cmd(b.commandId)&&typeof b.enabled==="boolean"&&Number.isInteger(b.reviewAfterHours)&&b.reviewAfterHours>=12&&b.reviewAfterHours<=720&&reason(b.reasonCode)
+    &&(b.expectedVersion===undefined||(Number.isInteger(b.expectedVersion)&&b.expectedVersion>=0))?Object.freeze(b):null;}
+  // One name on each line; an empty list is a choice of the hospital. The service reads the names and refuses what is not a name.
+  case "witnessListChange":{const b=closed(v,["commandId","words","reasonCode"],["expectedVersion"]);
+   return b&&cmd(b.commandId)&&typeof b.words==="string"&&b.words.length<=3000&&!/[\u0000-\u0009\u000b\u000c\u000e-\u001f\u007f]/.test(b.words)&&reason(b.reasonCode)
     &&(b.expectedVersion===undefined||(Number.isInteger(b.expectedVersion)&&b.expectedVersion>=0))?Object.freeze(b):null;}
   case "roundTimesChange":{
    const lists=["onceDaily","twiceDaily","threeTimesDaily","fourTimesDaily","bedtime"],b=closed(v,["commandId",...lists,"daysAhead","reasonCode"],["expectedVersion"]);

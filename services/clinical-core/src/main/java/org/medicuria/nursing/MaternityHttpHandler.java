@@ -61,7 +61,7 @@ public final class MaternityHttpHandler {
   if(p.length==3&&p[1].matches(U)){
    String key=p[0]+"/"+p[2];
    if(Set.of("pregnancies/background","pregnancies/visits","labours/readings","labours/birth","births/notification","newborns/tag-check","labours/caesarean","births/checks","births/care","newborns/confirmation",
-     "labours/caesarean-withdrawal","labours/closure","births/correction","pregnancies/checks","pregnancies/planned-care","planned-care/start","planned-care/cancellation",
+     "labours/caesarean-withdrawal","labours/closure","births/correction","pregnancies/checks","pregnancies/closure","pregnancies/planned-care","planned-care/start","planned-care/cancellation",
      "children/vaccines","children/measurements","child-records/marks").contains(key))
     return new Route(key,UUID.fromString(p[1]));
   }
@@ -79,7 +79,7 @@ public final class MaternityHttpHandler {
   return switch(code){
    case "permission_denied","forbidden","second_person_required"->403;
    case "not_found"->404;
-   case "version_conflict","conflict","labour_closed","labour_has_birth","no_caesarean_call","already_notified","already_recorded","tag_not_checked",
+   case "version_conflict","conflict","labour_closed","labour_has_birth","pregnancy_closed","pregnancy_has_birth","labour_open","no_caesarean_call","already_notified","already_recorded","tag_not_checked",
     "payment_required","payment_price_missing","payment_first_off","already_planned","already_started","plan_ended"->409;
    case "module_not_authorized","unavailable"->503;
    default->422;
@@ -224,6 +224,8 @@ public final class MaternityHttpHandler {
       yield svc.withdrawCaesarean(a,uuid(b.get("commandId")),r.id(),text(b,"reason"),now);}
      case "labours/closure"->{allow(b,Set.of("commandId","reason"),Set.of("note"));
       yield svc.closeLabour(a,uuid(b.get("commandId")),r.id(),text(b,"reason"),optText(b,"note"),now);}
+     case "pregnancies/closure"->{allow(b,Set.of("commandId","reason"),Set.of("note"));
+      yield svc.closePregnancy(a,uuid(b.get("commandId")),r.id(),text(b,"reason"),optText(b,"note"),now);}
      case "births/correction"->{allow(b,Set.of("commandId","bornAt","babySex","weightGrams","reason"),Set.of());
       yield svc.correctBirth(a,uuid(b.get("commandId")),r.id(),optInstant(b,"bornAt"),text(b,"babySex"),num(b,"weightGrams"),text(b,"reason"),now);}
      case "pressure-settings"->{allow(b,Set.of("commandId","systolicLow","systolicHigh","diastolicHigh","reasonCode"),Set.of("expectedVersion"));

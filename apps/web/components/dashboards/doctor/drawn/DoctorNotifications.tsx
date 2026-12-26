@@ -27,7 +27,7 @@ import {useAutoRefresh} from "../../../../lib/app-shell/auto-refresh";
 import {Btn,Card,Head,Page,Panel,Pill,Table,Tabs,Unread,cx,fill,useLang,type Lang} from "./Kit";
 import {NotificationPrefs} from "./NotificationPrefs";
 import {useDrawnReception} from "../../../app-shell/ShellControls";
-import {noticeWhen} from "../../../../lib/app-shell/notice-words";
+import {noticeRef,noticeWhen,ownWords} from "../../../../lib/app-shell/notice-words";
 import {notificationHref} from "../../../../lib/notification-links";
 import {markNoticesRead,noticeFacts} from "../../../../lib/app-shell/notice-read";
 import {NurseReportForDoctor} from "../../../nursing/NurseReportForDoctor";
@@ -38,8 +38,8 @@ import nt from "./notifications.module.css";
 const PER_PAGE=8;
 type Item={id:string;title:string;body:string|null;reference:string|null;patientName:string|null;severity:string;
  /** read: marked read by this person, or acknowledged. acked: acknowledged. actionRequired and noteRequired are the server's rules. */
- read:boolean;acked:boolean;actionRequired:boolean;noteRequired:boolean;
- sender:string|null;ackedBy:string|null;ackedAt:string|null;ackNote:string|null;createdAt:string|null;deepLink:string|null;templateRef:string|null;ackDeadlineAt:string|null};
+ read:boolean;acked:boolean;actionRequired:boolean;noteRequired:boolean;/** Told of an emergency that is over, and this reader never answered it. */over:boolean;
+ sender:string|null;ackedBy:string|null;ackedAt:string|null;ackNote:string|null;createdAt:string|null;deepLink:string|null;templateRef:string|null;/** noticeRef: "system" for a notice of the system. */ref:string|null;ackDeadlineAt:string|null};
 const str=(v:unknown)=>typeof v==="string"?v:null;
 const inside=(v:string|null)=>v&&/^\/workforce\/[A-Za-z0-9/_?=&.-]*$/.test(v)?v:null;
 function parseInbox(body:unknown):Item[]|null{
@@ -47,9 +47,9 @@ function parseInbox(body:unknown):Item[]|null{
  if(!Array.isArray(list))return null;
  return list.filter((x):x is Record<string,unknown>=>!!x&&typeof x==="object"&&((x as Record<string,unknown>).item_id??(x as Record<string,unknown>).itemId??(x as Record<string,unknown>).notificationId??(x as Record<string,unknown>).id)!=null).map(x=>({
   id:String(x.item_id??x.itemId??x.notificationId??x.id),title:String(x.title??x.subject??x.template_ref??x.templateKey??x.message??""),body:str(x.body)??str(x.summary),reference:str(x.reference),patientName:str(x.patient_name)??str(x.patientName),
-  severity:String(str(x.severity)??str(x.priority)??"MEDIUM").toUpperCase(),...noticeFacts(x),sender:str(x.sender_ref),ackedBy:str(x.acknowledged_by),ackedAt:str(x.acknowledged_at),ackNote:str(x.acknowledgement_note),
+  severity:String(str(x.severity)??str(x.priority)??"MEDIUM").toUpperCase(),...noticeFacts(x),over:x.announcement===true&&x.acknowledged===true&&!x.acknowledged_by,sender:str(x.sender_ref),ackedBy:str(x.acknowledged_by),ackedAt:str(x.acknowledged_at),ackNote:str(x.acknowledgement_note),
   createdAt:str(x.created_at)??str(x.createdAt),deepLink:inside(str(x.deep_link)??str(x.deepLink)),
-  templateRef:str(x.template_ref)??str(x.templateRef),ackDeadlineAt:str(x.ack_deadline_at)??str(x.ackDeadlineAt)}));
+  templateRef:str(x.template_ref)??str(x.templateRef),ref:noticeRef(x),ackDeadlineAt:str(x.ack_deadline_at)??str(x.ackDeadlineAt)}));
 }
 type Step={event:string;at:string|null;actor:string|null;to:string|null;note:string|null};
 function parseHistory(body:unknown):Step[]|null{
@@ -85,7 +85,7 @@ const TEXT={
   unreadDrawn:"{n} unread",markAllDrawn:"Mark all read",search:"Search notifications",noMatch:"No notification matches.",acknowledged:"Acknowledged",shownPage:"{n} shown · page {p} of {pages}",pages:"Pages",pageN:"Page {p}",
   details:"Full details",openRecord:"Open record",noRecord:"This notification names no record to open",print:"Print",preview2:"Print preview",back:"Back",whatHappened:"What happened",who:"Who",ackBy:"Acknowledge by",record:"Record",linked:"Linked record",
   required:"Action required",mustAck:"Read it, then acknowledge it.",noAction:"No action is required. This is for your information.",history:"History",raised:"Raised",
-  from:"From",system:"System",historyWhat:"the history of this notification",deliveredTo:"Delivered to {who}",markedRead:"Marked read",forwardedTo:"Forwarded to {who}",escalated:"Escalated",ackedBy:"Acknowledged by {who}, {at}",
+  from:"From",system:"System",historyWhat:"the history of this notification",deliveredTo:"Delivered to {who}",markedRead:"Marked read",forwardedTo:"Forwarded to {who}",escalated:"Escalated",ackedBy:"Acknowledged by {who}, {at}",over:"The emergency is over. Nothing to do.",
   noteOptional:"Note (optional)",noteRequired:"Note (required: what you did)",noteNeeded:"Write what you did before acknowledging a critical notification.",notFound:"This notification is not in your list."},
  fr:{title:"Notifications",unreadN:"{n} non lues",markAll:"Tout marquer lu",settings:"Réglages",close:"Fermer",tabs:"Listes des notifications",all:"Toutes",unread:"Non lues",action:"Action requise",urgent:"Urgentes",read:"Lues",
   types:"Type",allTypes:"Tous les types",results:"Résultats",imaging:"Imagerie",patients:"Patients",appointments:"Rendez-vous",dates:"Date",allDates:"Toutes les dates",today:"Aujourd’hui",earlier:"Plus tôt",
@@ -95,7 +95,7 @@ const TEXT={
   unreadDrawn:"{n} non lus",markAllDrawn:"Tout marquer lu",search:"Rechercher dans les notifications",noMatch:"Aucune notification ne correspond.",acknowledged:"Acquittée",shownPage:"{n} affichées · page {p} sur {pages}",pages:"Pages",pageN:"Page {p}",
   details:"Tous les détails",openRecord:"Ouvrir le dossier",noRecord:"Cette notification ne nomme aucun dossier à ouvrir",print:"Imprimer",preview2:"Aperçu avant impression",back:"Retour",whatHappened:"Ce qui s’est passé",who:"Qui",ackBy:"À acquitter avant",record:"Dossier",linked:"Dossier lié",
   required:"Action requise",mustAck:"Lisez-la, puis acquittez-la.",noAction:"Aucune action requise. Ceci est pour votre information.",history:"Historique",raised:"Émise",
-  from:"De",system:"Système",historyWhat:"l’historique de cette notification",deliveredTo:"Remise à {who}",markedRead:"Marquée comme lue",forwardedTo:"Transférée à {who}",escalated:"Escaladée",ackedBy:"Acquittée par {who}, {at}",
+  from:"De",system:"Système",historyWhat:"l’historique de cette notification",deliveredTo:"Remise à {who}",markedRead:"Marquée comme lue",forwardedTo:"Transférée à {who}",escalated:"Escaladée",ackedBy:"Acquittée par {who}, {at}",over:"L’urgence est terminée. Rien à faire.",
   noteOptional:"Note (facultatif)",noteRequired:"Note (obligatoire : ce que vous avez fait)",noteNeeded:"Écrivez ce que vous avez fait avant d’acquitter une notification critique.",notFound:"Cette notification n’est pas dans votre liste."},
 } as const;
 
@@ -109,7 +109,7 @@ export function DoctorNotifications({lang:asked}:{lang?:Lang}){
  useAutoRefresh(()=>setAgain(n=>n+1));
  // Ids the service confirmed as read since the inbox was fetched, so opening one does not reload the page under the reader.
  const [marked,setMarked]=useState<ReadonlySet<string>>(new Set());
- const items=useMemo(()=>(inbox.data??[]).map(i=>!i.read&&marked.has(i.id)?{...i,read:true}:i),[inbox.data,marked]);
+ const items=useMemo(()=>(inbox.data??[]).map(i=>({...i,title:ownWords(i.title,lang,i.ref),body:i.body&&ownWords(i.body,lang,i.ref),read:i.read||marked.has(i.id)})),[inbox.data,marked,lang]);
  const [tab,setTab]=useState<Tab>("all"),[day,setDay]=useState<"all"|"today"|"earlier">("all"),[busy,setBusy]=useState(false),[problem,setProblem]=useState(""),[chosen,setChosen]=useState<string|null>(null),[view,setView]=useState<"list"|"settings"|"detail"|"print">("list"),[typeF,setTypeF]=useState("");
  // The reception drawing's page: null for every other role, whose page stays as it is.
  const desk=useDrawnReception(),wanted=useSearchParams()?.get("item")??null;
@@ -169,7 +169,7 @@ export function DoctorNotifications({lang:asked}:{lang?:Lang}){
      <h2>Fiche de notification / Notification record</h2><p><b>{pick.title||"—"}</b></p>{pick.body&&<p className={nt.text}>{pick.body}</p>}
      <dl className={nt.facts}><dt>De / From</dt><dd>{name(pick.sender)}</dd><dt>Date</dt><dd>{pick.createdAt?showTime(pick.createdAt):"—"}</dd><dt>Dossier / Record</dt><dd>{record}</dd>
       <dt>Destinataire / Recipient</dt><dd>{[desk.name,desk.job].filter(Boolean).join(", ")||"—"}</dd><dt>Action requise / Action required</dt><dd>{actionNeeded(pick)?"Acquitter / Acknowledge":"—"}</dd>
-      <dt>Acquittement / Acknowledged</dt><dd className={nt.text}>{pick.acked?name(pick.ackedBy)+", "+(pick.ackedAt?showTime(pick.ackedAt):"—")+(pick.ackNote?" : "+pick.ackNote:""):"Non acquittée / Not acknowledged"}</dd></dl></article></Page>}</Names>;
+      <dt>Acquittement / Acknowledged</dt><dd className={nt.text}>{pick.over?t.over:pick.acked?name(pick.ackedBy)+", "+(pick.ackedAt?showTime(pick.ackedAt):"—")+(pick.ackNote?" : "+pick.ackNote:""):"Non acquittée / Not acknowledged"}</dd></dl></article></Page>}</Names>;
   }
   return <Names>{name=><Page data-drawn-doctor="notification">
    <Head icon={BellRing} title={pick.title||t.notification} id="nt-title" actions={<><Btn tall icon={ArrowLeft} onClick={toList}>{t.backList}</Btn><Btn tall icon={Printer} onClick={()=>setView("print")}>{t.print}</Btn>{close}</>}/>
@@ -178,7 +178,7 @@ export function DoctorNotifications({lang:asked}:{lang?:Lang}){
     <Card icon={Info} title={t.whatHappened} id="nt-what"><p className={nt.text}>{pick.body||pick.title||"—"}</p>
      <dl className={nt.facts}><dt>{t.who}</dt><dd>{name(pick.sender)}</dd><dt>{t.when}</dt><dd>{when(pick.createdAt)}</dd><dt>{t.type}</dt><dd>{pick.templateRef?typeName(pick.templateRef):"—"}</dd><dt>{t.ackBy}</dt><dd>{when(pick.ackDeadlineAt)}</dd></dl></Card>
     <Card icon={FileText} title={t.linked} id="nt-record"><p>{record}</p><div className={cx.acts}><Btn primary tall icon={ExternalLink} href={pick.deepLink} why={pick.deepLink?null:t.noRecord}>{t.openRecord}</Btn></div></Card>
-    <Card icon={ListChecks} title={t.required} id="nt-todo">{pick.acked?<p className={nt.done+" "+nt.text}>{fill(t.ackedBy,{who:name(pick.ackedBy),at:when(pick.ackedAt)})}{pick.ackNote?(lang==="fr"?" : ":": ")+pick.ackNote:""}</p>:<><p>{todo}</p>
+    <Card icon={ListChecks} title={t.required} id="nt-todo">{pick.acked?<p className={nt.done+" "+nt.text}>{/* The message of an emergency that was stood down is closed without anybody having acknowledged it. */pick.over?t.over:fill(t.ackedBy,{who:name(pick.ackedBy),at:when(pick.ackedAt)})}{pick.ackNote?(lang==="fr"?" : ":": ")+pick.ackNote:""}</p>:<><p>{todo}</p>
      <label htmlFor="nt-why">{pick.noteRequired?t.noteRequired:t.noteOptional}</label>
      <textarea id="nt-why" ref={noteField} className={cx.in} rows={3} maxLength={500} value={note} onChange={e=>setNote(e.target.value)} aria-required={pick.noteRequired||undefined} aria-invalid={problem===t.noteNeeded||undefined} aria-describedby={problem?"nt-why-err":undefined} data-notification-note/>
      {problem&&<p className={cx.note} id="nt-why-err" role="alert">{problem}</p>}

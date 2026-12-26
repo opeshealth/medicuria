@@ -67,6 +67,43 @@ final class BillingPrintPgTest {
   assertEquals(1,host.admin().queryForObject("SELECT count(*) FROM medicuria_operations.m19_print_templates WHERE facility_id=? AND status='ACTIVE'",Long.class,f.fac));
  }
 
+ /** A new hospital: one press proposes every missing paper, one press of another person puts them in force. */
+ @Test void theMissingPapersArePreparedByOnePersonAndApprovedTogetherByAnother(){
+  ready();var f=fx();var s=svc(f);
+  code("hospital_name_not_set",()->s.prepareTemplates(f.c(f.maker)));
+  host.admin().update("INSERT INTO medicuria_operations.facility_profile_versions(cell_id,facility_id,version,hospital_name,default_currency,default_language,date_format,time_format,change_reason,command_id,request_digest,changed_fields,changed_by) "+
+   "VALUES(?,?,1,'Test Hospital','XTS','en','DD/MM/YYYY','24H','Test',?,repeat('a',64),ARRAY['hospital_name'],?)",f.cell,f.fac,UUID.randomUUID(),UUID.randomUUID());
+  template(f,s,"P11","en","Test Hospital");
+  var both=f.actor("m19:config","m19:config_approve","m19:read");
+  int all=BillingPrintService.DOC_CODES.size()*2;
+  assertEquals(all-1,s.prepareTemplates(f.c(both)).get("prepared"));
+  assertEquals(0,s.prepareTemplates(f.c(both)).get("prepared"),"pressed again: nothing is proposed twice");
+  List<String> waiting=s.templates(both).stream().filter(x->"DRAFT".equals(x.get("status"))).map(x->x.get("templateId").toString()).toList();
+  assertEquals(all-1,waiting.size());
+  code("maker_checker_violation",()->s.approveTemplates(f.c(both),f.m("templateIds",waiting)));
+  // A missing right is the shared WorkflowViolation of Actor.require, which the service answers with 403.
+  assertEquals("capability_denied",assertThrows(org.medicuria.operations.domain.WorkflowViolation.class,()->s.approveTemplates(f.c(f.maker),f.m("templateIds",waiting))).getMessage());
+  code("invalid_templateIds",()->s.approveTemplates(f.c(f.approver),f.m("templateIds",List.of())));
+  assertEquals(1L,host.admin().queryForObject("SELECT count(*) FROM medicuria_operations.m19_print_templates WHERE facility_id=? AND status='ACTIVE'",Long.class,f.fac));
+  assertEquals(all-1,s.approveTemplates(f.c(f.approver),f.m("templateIds",waiting)).get("approved"));
+  assertEquals((long)all,host.admin().queryForObject("SELECT count(*) FROM medicuria_operations.m19_print_templates WHERE facility_id=? AND status='ACTIVE'",Long.class,f.fac));
+ }
+ /** The closing paper names the cashier, the person who closed and the shift number; without the staff register the short reference stays. */
+ @Test void aPaperNamesTheStaffAndTheShiftNumber(){
+  ready();var f=fx();var s=svc(f);var p=printer(f);template(f,s,"DOC-M19-03","en","Test Hospital");
+  UUID shift=f.openShift(f.cashierA,0);f.cashier.closeShift(f.c(f.supervisor),shift,f.m("countedCashMinor",0));
+  String plain=(String)s.printShift(f.c(p),shift,"en").get("html");
+  assertTrue(plain.contains("SH-0001"));assertTrue(plain.contains(f.cashierA.actor().toString().substring(0,8)));
+  var request=new org.springframework.web.context.request.ServletRequestAttributes(new org.springframework.mock.web.MockHttpServletRequest());
+  request.setAttribute(org.medicuria.operations.api.StaffNames.class.getName(),Map.of(f.cashierA.actor(),"Test Cashier",f.supervisor.actor(),"Test Supervisor"),0);
+  org.springframework.web.context.request.RequestContextHolder.setRequestAttributes(request);
+  try{
+   String html=(String)s.printShift(f.c(p),shift,"en").get("html");
+   assertTrue(html.contains("Test Cashier")&&html.contains("Test Supervisor")&&html.contains("SH-0001"));
+   assertFalse(html.contains(f.cashierA.actor().toString().substring(0,8)));
+  }finally{org.springframework.web.context.request.RequestContextHolder.resetRequestAttributes();}
+ }
+
  @Test void invoiceIsAnImmutableDigestStampedCopyAndLaterCopiesAreDuplicates(){
   ready();var f=fx();var s=svc(f);var p=printer(f);
   template(f,s,"P10","en","<b>Test</b> Hospital & Co");

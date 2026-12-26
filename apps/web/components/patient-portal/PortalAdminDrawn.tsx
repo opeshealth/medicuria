@@ -16,7 +16,7 @@ import {serverMessage} from "../../lib/clinical/server-message";
 type Lang="en"|"fr";
 const L={
  en:{installer:"Installer",installerSub:"Steps to put a new hospital server into service.",step:"Step",value:"Value or result",state:"State",record:"Record a step",
-  portal:"Patient portal",portalSub:"Chosen at installation; a change needs a second person.",open:"Portal open to patients",release:"Release results after",hours:"hours",ask:"Patients may ask for appointments",
+  portal:"Patient portal",portalSub:"Chosen at installation; a change needs a second person.",open:"Portal open to patients",release:"Release results after",hours:"hours",ask:"Patients may ask for appointments",one:"One person may check the identity and open an account",
   reason:"Reason",discard:"Discard",send:"Send for approval",
   all:"All",search:"Search this list",sort:"Sort",asListed:"As listed",byName:"By name",nothing:"Nothing here.",export:"Export",printList:"Print list",
   loading:"Reading…",readFail:"Could not be read. This does not mean there is nothing.",close:"Close",save:"Record",
@@ -26,7 +26,7 @@ const L={
   recorded:"Step recorded.",pending:"Waiting for a second person",yours:"You asked for this; another person must approve it.",approve:"Approve",reject:"Reject",
   rejectWhy:"Reason for rejecting",markChecked:"Mark checked",failed:"Failed",iChecked:"I have checked this",needChecked:"Tick \"I have checked this\" first.",failWhy:"Reason it failed",noNames:"Waiting screens never show names",locked:"Safety rule: cannot be changed.",applied:"Change applied.",rejected:"Change rejected.",yes:"Yes",no:"No",fromDefault:"installation default"},
  fr:{installer:"Assistant d’installation",installerSub:"Étapes de mise en service.",step:"Étape",value:"Valeur ou résultat",state:"État",record:"Noter une étape",
-  portal:"Portail patient",portalSub:"Choisi à l'installation ; un changement exige une seconde personne.",open:"Portail ouvert",release:"Publier après",hours:"h",ask:"Demandes de rendez-vous",
+  portal:"Portail patient",portalSub:"Choisi à l'installation ; un changement exige une seconde personne.",open:"Portail ouvert",release:"Publier après",hours:"h",ask:"Demandes de rendez-vous",one:"Une seule personne peut vérifier l’identité et ouvrir un compte",
   reason:"Motif",discard:"Annuler",send:"Envoyer pour approbation",
   all:"Tous",search:"Chercher",sort:"Trier",asListed:"Ordre initial",byName:"Par nom",nothing:"Rien ici.",export:"Exporter",printList:"Imprimer la liste",
   loading:"Lecture…",readFail:"Lecture impossible. Cela ne signifie pas qu’il n’y a rien.",close:"Fermer",save:"Noter",
@@ -105,22 +105,23 @@ export function InstallerScreen({lang}:{lang:Lang}){
 }
 
 type Pending={id:string;value:boolean|number;reason:string;version:number;mine:boolean};
-type SettingRow={key:"m18.portalOpen"|"m18.resultsReleaseHours"|"m18.patientAppointmentRequests";value:boolean|number;default:boolean|number;source:"DEFAULT"|"CHANGED";pending:Pending|null};
+type SettingRow={key:"m18.portalOpen"|"m18.resultsReleaseHours"|"m18.patientAppointmentRequests"|"m18.onePersonOpensAccount";value:boolean|number;default:boolean|number;source:"DEFAULT"|"CHANGED";pending:Pending|null};
 /** Portal settings. A change is proposed and only counts once it is approved. */
 export function PortalSettingsScreen({lang}:{lang:Lang}){
  const w=L[lang];const read=useAdminRead<SettingRow[]>("admin/settings");const intent=useIntentKey();
  const get=(k:SettingRow["key"])=>read.data?.find(r=>r.key===k);
- const [openP,setOpenP]=useState(false);const [hours,setHours]=useState("");const [ask,setAsk]=useState(false);const [reason,setReason]=useState("");
+ const [openP,setOpenP]=useState(false);const [hours,setHours]=useState("");const [ask,setAsk]=useState(false);const [one,setOne]=useState(true);const [reason,setReason]=useState("");
  const [note,setNote]=useState("");const [error,setError]=useState("");const [busy,setBusy]=useState(false);const [rejectWhy,setRejectWhy]=useState("");
  const reset=useCallback(()=>{const d=read.data;if(!d)return;
   setOpenP(Boolean(d.find(r=>r.key==="m18.portalOpen")?.value));setHours(String(d.find(r=>r.key==="m18.resultsReleaseHours")?.value??""));
-  setAsk(Boolean(d.find(r=>r.key==="m18.patientAppointmentRequests")?.value));setReason("");setError("");},[read.data]);
+  setAsk(Boolean(d.find(r=>r.key==="m18.patientAppointmentRequests")?.value));setOne(Boolean(d.find(r=>r.key==="m18.onePersonOpensAccount")?.value));setReason("");setError("");},[read.data]);
  useEffect(()=>{reset();},[reset]);
  const send=async()=>{
   if(reason.trim().length<3){setError(w.needReason);return;}
   const h=Number(hours);
-  const want:[SettingRow["key"],boolean|number][]=[["m18.portalOpen",openP],["m18.resultsReleaseHours",h],["m18.patientAppointmentRequests",ask]];
-  const changes=want.filter(([k,v])=>get(k)?.value!==v);
+  const want:[SettingRow["key"],boolean|number][]=[["m18.portalOpen",openP],["m18.resultsReleaseHours",h],["m18.patientAppointmentRequests",ask],["m18.onePersonOpensAccount",one]];
+  // A setting the service does not have yet is never sent.
+  const changes=want.filter(([k,v])=>get(k)&&get(k)?.value!==v);
   if(!changes.length){setError(w.noChange);return;}
   setBusy(true);setError("");
   for(const [k,v] of changes){
@@ -139,7 +140,7 @@ export function PortalSettingsScreen({lang}:{lang:Lang}){
   if(!r.ok){setError(serverMessage(r.code,lang));void read.reload();return;}
   intent.done();setRejectWhy("");setNote(approve?w.applied:w.rejected);void read.reload();
  };
- const label=(k:SettingRow["key"])=>k==="m18.portalOpen"?w.open:k==="m18.resultsReleaseHours"?w.release:w.ask;
+ const label=(k:SettingRow["key"])=>k==="m18.portalOpen"?w.open:k==="m18.resultsReleaseHours"?w.release:k==="m18.onePersonOpensAccount"?w.one:w.ask;
  const show=(v:boolean|number)=>typeof v==="boolean"?(v?w.yes:w.no):v+" "+w.hours;
  const pend=(read.data??[]).filter(r=>r.pending);
  const ready=read.phase==="ready";
@@ -153,6 +154,7 @@ export function PortalSettingsScreen({lang}:{lang:Lang}){
     <label className="chk"><input type="checkbox" disabled={!ready||busy} checked={openP} onChange={e=>setOpenP(e.target.checked)}/> {w.open}</label>
     <label><span>{w.release} ({w.hours})</span><input type="number" min={0} max={720} step={1} disabled={!ready||busy} value={hours} onChange={e=>setHours(e.target.value)}/></label>
     <label className="chk"><input type="checkbox" disabled={!ready||busy} checked={ask} onChange={e=>setAsk(e.target.checked)}/> {w.ask}</label>
+    {get("m18.onePersonOpensAccount")&&<label className="chk"><input type="checkbox" disabled={!ready||busy} checked={one} onChange={e=>setOne(e.target.checked)}/> {w.one}</label>}
     {/* Drawn fourth row: a locked safety rule, not a setting. Waiting screens show queue numbers only, never patient names. */}
     <label className="chk"><input type="checkbox" checked disabled readOnly aria-describedby="m18-no-names-lock"/> {w.noNames}</label>
     <small id="m18-no-names-lock">{w.locked}</small>

@@ -21,18 +21,24 @@ import {localiseDeep,useCurrencyCode} from "../../../lib/facility-currency";
 import {showTime} from "../../../lib/facility-profile";
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
 import {useCapabilities} from "../../ui/ActionButton";
-import {useLooksOnly} from "../../../lib/app-shell/viewer-access";
+import {useLooksOnly,useMayRead} from "../../../lib/app-shell/viewer-access";
 import {AREA_OF} from "./routes";
+import {fullAddress} from "../../../lib/patient-context/plain-address";
+import {patientNumber} from "../../../lib/registry/patient-number.mjs";
+import {PatientCombobox} from "../../shared-pickers/pickers";
+import {NEW,isQuick,mayFill,pressDone} from "../one-press";
+import {PATIENT_KEY} from "./patient-lookup";
 import {PAYMENT_REFUSALS,UNPAID_WHY} from "../../../lib/payment-state";
 import {usePreview} from "../DualPreview";
 import type {Lang} from "../support-text";
 import css from "../support.module.css";
 import {CONNECTORS} from "./connectors";
 import {iconOf} from "./icons";
+import {SAID} from "./known-values";
 import {specOf} from "./spec-lookup";
 import {SPEC16} from "./spec16";
 import {SPEC17} from "./spec17";
-import {R} from "./text";
+import {R,refusedWords} from "./text";
 import {attachable,fileHref,listDocs,storeDoc,type DocList} from "./documents";
 import type {ActResult,Bi,Choices,Connector,Extra,Field,Input,Phase,ReadResult,RegRow,RegScreen,RegSpec,Step} from "./types";
 
@@ -58,7 +64,7 @@ function csvDownload(name:string,rows:string[][]){
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([body],{type:"text/csv"}));a.download=name+".csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
 
-type Dialog={kind:"create";fill?:Record<string,string>}|{kind:"act";step:Step;row:RegRow}|{kind:"correct";row:RegRow}|{kind:"attach";row:RegRow};
+type Dialog={kind:"create";fill?:Record<string,string>}|{kind:"act";step:Step;row:RegRow;/** The answer "not paid" to a step that ran on its press. */refused?:string}|{kind:"correct";row:RegRow}|{kind:"attach";row:RegRow};
 export type Loaded={phase:Phase|"unconnected";rows:RegRow[];ctx?:unknown;warn?:Bi};
 
 const STALE:Bi={en:"The list could not be refreshed. What you see may be old.",fr:"La liste n’a pas pu être actualisée. Elle peut être ancienne."};
@@ -92,11 +98,19 @@ function RegisterView({spec,screen,recordKey}:{spec:RegSpec;screen:RegScreen;rec
  const lang=useLang(),r=R[lang],Dw=DW[spec.dw];
  const conn=CONNECTORS[screen.id];
  const {state,reload,refresh}=useRegisterRows(conn);
- const {can}=useCapabilities("operations",[conn?.rights?.create,...Object.values(conn?.rights?.act??{})]);
+ const {can,phase:rights}=useCapabilities("operations",[conn?.rights?.create,...Object.values(conn?.rights?.act??{}).flat()]);
  /** Unknown rights leave the step to the service; only a right the person surely lacks hides it. */
  /** A person with reading rights only (the hospital director) sees the register without its steps. */
  const looks=useLooksOnly(LOOKS[AREA_OF[screen.id]]);
- const mayCreate=!looks&&can(conn?.rights?.create)!==false;
+ /** A step with several rights is hidden only when the person surely lacks all of them. */
+ const mayStep=(id:string)=>{const needs=conn?.rights?.act?.[id];return !needs||[needs].flat().some(n=>can(n)!==false);};
+ const waits=conn?.waits,mayAnswer=useMayRead(waits?.may??"insurerAnswer"),[chosen,setChosen]=useState<{may:boolean;who:Bi}|null>(null);
+ // Whose step it is can be the hospital's setting: the service says it. Until it answers, the person's own right decides.
+ useEffect(()=>{let on=true;setChosen(null);void waits?.ask?.().then(x=>{if(on)setChosen(x);});return ()=>{on=false;};},[waits]);
+ const waited=waits&&!(chosen?.may??mayAnswer)&&!looks?{...waits,who:chosen?.who??waits.who}:null;
+ /** The step is another job's: the row says who is waited for instead of showing a button that would be refused. */
+ const waitsFor=(x:RegRow)=>waited&&screen.acts.some(a=>waited.steps.includes(a.id)&&a.from.includes(x.st))?waited.who[lang]:null;
+ const mayCreate=!looks&&!waited?.create&&can(conn?.rights?.create)!==false;
  const [tab,setTab]=useState("All"),[q,setQ]=useState(""),[sort,setSort]=useState("");
  const router=useRouter(),pathname=usePathname(),params=useSearchParams();
  // The open record is part of the address (?record=): the back button, a reload and a shared link land on the same page.
@@ -115,12 +129,14 @@ function RegisterView({spec,screen,recordKey}:{spec:RegSpec;screen:RegScreen;rec
  /** The reader may only ask: the steps belong to the people who answer. */
  const ownOnly=(state.ctx as {ownOnly?:boolean}|null|undefined)?.ownOnly===true||looks;
  const [fetched,setFetched]=useState<RegRow|null>(null);
+ /** The record of the address that its service does not know (any more). */
+ const [missing,setMissing]=useState("");
  const inList=key?state.rows.find(x=>x.id===key||x.key===key)??null:null;
  const row=inList??(key&&fetched&&(fetched.id===key||fetched.key===key)?fetched:null);
  useEffect(()=>{
   if(!key||inList||state.phase!=="ready"||!conn?.one)return;
   let live=true;
-  void conn.one(key).then(x=>{if(live)setFetched(x);}).catch(()=>{});
+  void conn.one(key).then(x=>{if(live){setFetched(x);if(!x)setMissing(key);}}).catch(()=>{if(live)setMissing(key);});
   return()=>{live=false;};
  },[key,inList,state.phase,conn]);
  useEffect(()=>{
@@ -130,26 +146,67 @@ function RegisterView({spec,screen,recordKey}:{spec:RegSpec;screen:RegScreen;rec
   return()=>{live=false;};
  },[row?.key,row?.version,conn]); // eslint-disable-line react-hooks/exhaustive-deps -- the row object changes on every read; its key and version are what matter
 
- const shown=(x:RegRow,f:Field)=>f.k===patientField(screen)&&x.patientRef?names(x.patientRef):show(x.v[f.k],f,lang);
+ /** The patient by name; a job that may not read names (transport) sees the patient number written on the record, never only a dash. */
+ const shown=(x:RegRow,f:Field)=>(f.k===patientField(screen)&&x.patientRef?names(x.patientRef).replace(/^—$/,""):"")||show(x.v[f.k],f,lang);
+ /** A list whose first column is only the number of another record (a claim, a request, an assignment) names the patient first: nobody knows a number by heart. */
+ const who=(x:RegRow,f:Field)=>x.patientRef&&!patientField(screen)&&/^[0-9A-F]{8}\b/.test(shown(x,f))?names(x.patientRef).replace(/^—$/,""):"";
  /** The lines read with the record. The patient comes first where the drawn form has no field for the person. */
  const more=(x:RegRow):[string,string][]=>[...(x.patientRef&&!patientField(screen)?[[r.patient,names(x.patientRef)] as [string,string]]:[]),
   ...(x.facts??[]).map(([k,v])=>[k[lang],typeof v==="string"?v:v[lang]] as [string,string]),
   ...(extra?.key===x.key?(extra.extra??[]).map(([k,v])=>[k[lang],typeof v==="string"?v:v[lang]] as [string,string]):[])];
- const text=(x:RegRow)=>[x.id,...screen.f.map(f=>shown(x,f)),spec.states[x.st]?.l[lang]??x.st].join(" ");
+ const text=(x:RegRow)=>[x.id,who(x,screen.f[0]),...screen.f.map(f=>shown(x,f)),spec.states[x.st]?.l[lang]??x.st].join(" ");
  const kinds=useMemo(()=>[...new Set(state.rows.map(x=>x.st))],[state.rows]);
  const list=useMemo(()=>{
   let a=state.rows.filter(x=>(tab==="All"||x.st===tab)&&(!q||text(x).toLowerCase().includes(q.toLowerCase())));
   if(sort==="name")a=[...a].sort((x,y)=>text(x).localeCompare(text(y)));
   return a;
  },[state.rows,tab,q,sort,names,lang]); // eslint-disable-line react-hooks/exhaustive-deps -- text() reads the same inputs
- const steps=(x:RegRow)=>ownOnly?[]:screen.acts.filter(a=>a.from.includes(x.st)&&can(conn?.rights?.act?.[a.id])!==false);
+ const steps=(x:RegRow)=>ownOnly?[]:screen.acts.filter(a=>a.from.includes(x.st)&&mayStep(a.id)&&!waited?.steps.includes(a.id)&&conn?.offers?.(x,a.id)!==false);
  const open=(x:RegRow|null)=>{
   setNotice(null);
   const next=new URLSearchParams(params.toString());
+  next.delete("do");
   if(x)next.set("record",x.id);else next.delete("record");
   const q=next.toString();
   router.push(pathname+(q?"?"+q:""));
  };
+
+ /** A step that needs only the press runs at once; every other step opens its form. */
+ const [running,setRunning]=useState(""),runningNow=useRef(false);
+ const take=async(a:Step,x:RegRow)=>{
+  const fn=conn?.act?.[a.id];
+  setNotice(null);
+  if(!fn||!isQuick(a,conn?.quick,!!conn?.actFields?.(x,a.id,state.ctx).length)){setDialog({kind:"act",step:a,row:x});return;}
+  if(runningNow.current)return;
+  runningNow.current=true;setRunning(x.key+a.id);
+  try{
+   const res=await fn(x,{},state.ctx);
+   if(res.ok){setNotice({ok:true,text:a.l[lang]+": "+r.saved});reload();}
+   // Not paid: the form opens, where the reason to go on can be written.
+   else if(PAYMENT_REFUSALS[res.error])setDialog({kind:"act",step:a,row:x,refused:refusalText(res,lang)});
+   else{setNotice({ok:false,text:refusalText(res,lang)});if(res.error==="stale_version")reload();}
+  }catch{setNotice({ok:false,text:r.notSaved});}
+  finally{runningNow.current=false;setRunning("");}
+ };
+ const startNew=(x:RegRow)=>setDialog({kind:"create",fill:fillOf(x)});
+ // A button elsewhere named this record and its form (?record=...&do=next): the form opens here without a second search. Read once, then left out of the address.
+ const press=params.get("do"),pressed=useRef("");
+ useEffect(()=>{
+  if(!press){pressed.current="";return;}
+  const mark=(key??"")+"|"+press;
+  if(pressed.current===mark||state.phase==="loading"||rights==="loading")return;
+  if(state.phase==="ready"&&press!==NEW&&key&&!row&&conn?.one&&missing!==key)return;
+  pressed.current=mark;
+  window.history.replaceState(null,"",pressDone(fullAddress().href));
+  if(state.phase!=="ready"||looks)return;
+  if(press===NEW){if(screen.create&&mayCreate)setDialog({kind:"create"});return;}
+  if(!row){setNotice({ok:false,text:r.notWaiting});return;}
+  const list=steps(row),step=list.find(a=>a.id===press)??list[0];
+  if(!step){if(screen.create&&mayCreate&&fillOf(row))startNew(row);else setNotice({ok:true,text:r.nothingToDo});return;}
+  // Nothing is saved by an address: a step that runs on its press waits for it, with the button in focus.
+  if(isQuick(step,conn?.quick,!!conn?.actFields?.(row,step.id,state.ctx).length))document.querySelector<HTMLElement>('[data-step="'+step.id+'"]')?.focus();
+  else setDialog({kind:"act",step,row});
+ },[press,key,row,missing,state.phase,rights]); // eslint-disable-line react-hooks/exhaustive-deps -- the rest is read at that moment
 
  const printList=()=>preview.open({title:screen.n[lang],table:{columns:[cols[0].l[lang],...cols.slice(1).map(f=>f.l[lang]),r.state],rows:list.map(x=>[shown(x,cols[0])||x.id,...cols.slice(1).map(f=>shown(x,f)),spec.states[x.st]?.l[lang]??x.st])}});
  const exportList=()=>csvDownload(screen.id,[[ "", ...cols.map(f=>f.l[lang]),r.state],...list.map(x=>[x.id,...cols.map(f=>shown(x,f)),spec.states[x.st]?.l[lang]??x.st])]);
@@ -170,13 +227,13 @@ function RegisterView({spec,screen,recordKey}:{spec:RegSpec;screen:RegScreen;rec
  let body:ReactNode;
  if(key&&row){
   const acts=steps(row),log=extra?.key===row.key&&extra.log?extra.log:row.log??[];
-  const stepBtn=(a:Step,i:number)=>{const I=iconOf(a.icon);return <button key={a.id} type="button" className={cx(i===0?"button-primary":"button-secondary","b")} onClick={()=>setDialog({kind:"act",step:a,row})}><I aria-hidden="true"/><span>{a.l[lang]}</span></button>;};
+  const stepBtn=(a:Step,i:number)=>{const I=iconOf(a.icon);return <button key={a.id} type="button" data-step={a.id} className={cx(i===0?"button-primary":"button-secondary","b")} disabled={!!running} aria-busy={running===row.key+a.id||undefined} onClick={()=>void take(a,row)}><I aria-hidden="true"/><span>{a.l[lang]}</span></button>;};
   body=<>
    <p className="crumb"><button type="button" className="lnk" onClick={()=>open(null)}>{screen.n[lang]}</button> / {row.id}</p>
    {head(<>
-    <Pill spec={spec} st={row.st} lang={lang}/>{row.mark&&<span className="pill warn">{row.mark[lang]}</span>}
+    <Pill spec={spec} st={row.st} lang={lang}/>{row.mark&&<span className="pill warn">{row.mark[lang]}</span>}{waitsFor(row)&&<span className="pill info">{waitsFor(row)}</span>}
     {acts.map(stepBtn)}
-    {screen.create&&mayCreate&&fillOf(row)&&<button type="button" className="button-primary b" onClick={()=>setDialog({kind:"create",fill:fillOf(row)})}><Plus aria-hidden="true"/><span>{screen.create.l[lang]}</span></button>}
+    {screen.create&&mayCreate&&fillOf(row)&&<button type="button" className="button-primary b" onClick={()=>startNew(row)}><Plus aria-hidden="true"/><span>{screen.create.l[lang]}</span></button>}
     {screen.create&&conn?.correct&&!looks&&<button type="button" className="button-secondary b" onClick={()=>setDialog({kind:"correct",row})}><Pencil aria-hidden="true"/><span>{r.correct}</span></button>}
     <button type="button" className="button-secondary b" onClick={()=>printRecord(row)}><Printer aria-hidden="true"/><span>{r.print}</span></button>
     {classic}
@@ -201,6 +258,7 @@ function RegisterView({spec,screen,recordKey}:{spec:RegSpec;screen:RegScreen;rec
     {classic}
    </>)}
    {phaseLine}
+   {notice&&<p className={cx(css.state,!notice.ok&&css.bad)} role="status">{notice.text}</p>}
    <div className="cx-card">
     {kinds.length>0&&<div className="cx-chips">{["All",...kinds].map(s=><button key={s} type="button" aria-pressed={tab===s} onClick={()=>setTab(s)}>{s==="All"?r.all:spec.states[s]?.l[lang]??s}<em>{s==="All"?state.rows.length:state.rows.filter(x=>x.st===s).length}</em></button>)}</div>}
     <div className="cx-bar fil">
@@ -209,13 +267,14 @@ function RegisterView({spec,screen,recordKey}:{spec:RegSpec;screen:RegScreen;rec
      <span className="cx-count">{r.records(list.length,state.rows.length)}</span>
     </div>
     {list.length?<div className="cx-tb"><table className="list-rows"><thead><tr>{cols.map(f=><th key={f.k} scope="col">{f.l[lang]}</th>)}<th scope="col">{r.state}</th><th scope="col"><span className="visually-hidden">{r.open}</span></th></tr></thead>
-     <tbody>{list.map(x=>{const a=steps(x)[0],A=a?iconOf(a.icon):null;const urgent=["urg","crit"].includes(toneOf(spec,x.st));
+     <tbody>{list.map(x=>{const a=steps(x)[0],A=a?iconOf(a.icon):null,waits=!a&&screen.create&&mayCreate&&!!fillOf(x);const urgent=["urg","crit"].includes(toneOf(spec,x.st));
       return <tr key={x.key} className={urgent?css.rurg:undefined}>
-       {cols.map((f,i)=><td key={f.k} data-l={f.l[lang]}><div>{i===0?<><b>{shown(x,f)||x.id}</b><small>{x.id}</small></>:shown(x,f)}</div></td>)}
-       <td data-l={r.state}><div><Pill spec={spec} st={x.st} lang={lang}/>{x.mark&&<span className="pill warn">{x.mark[lang]}</span>}</div></td>
+       {cols.map((f,i)=><td key={f.k} data-l={f.l[lang]}><div>{i===0?<><b>{who(x,f)||shown(x,f)||x.id}</b><small>{who(x,f)&&shown(x,f)!==x.id?shown(x,f)+" · "+x.id:x.id}</small></>:shown(x,f)}</div></td>)}
+       <td data-l={r.state}><div><Pill spec={spec} st={x.st} lang={lang}/>{x.mark&&<span className="pill warn">{x.mark[lang]}</span>}{waitsFor(x)&&<span className="pill info">{waitsFor(x)}</span>}</div></td>
        <td data-l={r.open}><div>
         <button type="button" className="button-secondary b" onClick={()=>open(x)}><Eye aria-hidden="true"/><span>{r.open}</span></button>
-        {a&&A&&<button type="button" className="button-primary b" onClick={()=>setDialog({kind:"act",step:a,row:x})}><A aria-hidden="true"/><span>{a.l[lang]}</span></button>}
+        {a&&A&&<button type="button" className="button-primary b" disabled={!!running} aria-busy={running===x.key+a.id||undefined} onClick={()=>void take(a,x)}><A aria-hidden="true"/><span>{a.l[lang]}</span></button>}
+        {waits&&<button type="button" className="button-primary b" onClick={()=>startNew(x)}><Plus aria-hidden="true"/><span>{screen.create!.l[lang]}</span></button>}
        </div></td></tr>;})}</tbody></table></div>
      :state.phase==="ready"||state.phase==="unconnected"?<><div className="cx-tb"><table className="list-rows"><thead><tr>{cols.map(f=><th key={f.k} scope="col">{f.l[lang]}</th>)}<th scope="col">{r.state}</th></tr></thead><tbody/></table></div>
        <div className="cx-empty"><CircleCheck aria-hidden="true"/><b>{state.phase==="unconnected"?r.notConnected:r.nothing}</b></div></>:null}
@@ -228,13 +287,25 @@ function RegisterView({spec,screen,recordKey}:{spec:RegSpec;screen:RegScreen;rec
  }
  return <Dw><div className={css.reg} data-register={screen.id}>
   {body}
-  {dialog&&<FormDialog key={dialog.kind+("row" in dialog?dialog.row.key:"")+("step" in dialog?dialog.step.id:"")} spec={spec} screen={screen} conn={conn} dialog={dialog} ctx={state.ctx} lang={lang}
+  {dialog&&<FormDialog key={dialog.kind+("row" in dialog?dialog.row.key:"")+("step" in dialog?dialog.step.id:"")} spec={spec} screen={screen} conn={conn} dialog={dialog} ctx={state.ctx} lang={lang} title1={"row" in dialog&&dialog.row.patientRef?names(dialog.row.patientRef).replace(/^—$/,""):undefined}
    facts={dialog.kind==="act"?[...screen.f.map(f=>[f.l[lang],shown(dialog.row,f)] as [string,string]),...(dialog.row.facts??[]).map(([k,v])=>[k[lang],typeof v==="string"?v:v[lang]] as [string,string])].filter(x=>x[1]):undefined}
    onClose={()=>setDialog(null)} onDone={(text)=>{setDialog(null);setNotice({ok:true,text});setDocTurn(n=>n+1);reload();}}/>}
   {preview.node}
  </div></Dw>;
 }
 
+/** The codes for a write that was sent and never answered. A list that could not be read before the write is another matter: nothing was sent then. */
+const ANSWER_LOST=/^(?:operations|insurance|referrals?)_(?:upstream_)?unavailable$/;
+/** Why a step or a new record was refused, in plain words. */
+function refusalText(res:Extract<ActResult,{ok:false}>,lang:Lang):string{
+ const r=R[lang],own=refusedWords(res.error,lang);
+ if(own)return r.notSaved+own;
+ // The answer did not come back: the service may have saved it all the same, so "Not saved" would be a guess and invite a second record.
+ if(ANSWER_LOST.test(res.error)&&(res.status===503||res.status===0&&(typeof navigator==="undefined"||navigator.onLine)))return r.answerLost;
+ return res.status===0?r.offline:res.status===401?r.login:res.status===403&&!isKnownServerCode(res.error)?r.denied:res.error==="stale_version"?r.changed:
+  // The mismatch itself was saved: "Not saved" would send the bag back to the bed.
+  res.error==="bedside_identity_mismatch"?serverMessage(res.error,lang):r.notSaved+serverMessage(res.error,lang);
+}
 const patientField=(s:RegScreen)=>s.f.find(f=>f.l.en==="Patient record"||f.l.en==="Name")?.k;
 const show=(v:string|undefined,f:Field,lang:Lang)=>{
  if(v===undefined||v==="")return "";
@@ -244,11 +315,14 @@ const show=(v:string|undefined,f:Field,lang:Lang)=>{
  return v;
 };
 
-function FormDialog({spec,screen,conn,dialog,ctx,lang,facts,onClose,onDone}:{spec:RegSpec;screen:RegScreen;conn:Connector|undefined;dialog:Dialog;ctx:unknown;lang:Lang;/** What the record says, for the person who checks it. */facts?:[string,string][];onClose:()=>void;onDone:(text:string)=>void}){
+function FormDialog({spec,screen,conn,dialog,ctx,lang,title1,facts,onClose,onDone}:{spec:RegSpec;screen:RegScreen;conn:Connector|undefined;dialog:Dialog;ctx:unknown;lang:Lang;/** The patient of the record, by name and number. */title1?:string;/** What the record says, for the person who checks it. */facts?:[string,string][];onClose:()=>void;onDone:(text:string)=>void}){
  const r=R[lang];
- const [err,setErr]=useState(""),[busy,setBusy]=useState(false);
+ const refused=dialog.kind==="act"?dialog.refused??"":"";
+ const [err,setErr]=useState(refused),[busy,setBusy]=useState(false);
  /** The last answer was "not paid": the reason to go on is then offered. */
- const [unpaid,setUnpaid]=useState(false);
+ const [unpaid,setUnpaid]=useState(!!refused);
+ /** Another claim holds the same charge: the reason to claim it again is then offered (f9, kept on the record). */
+ const [again,setAgain]=useState(false);
  const sending=useRef(false);
  const step=dialog.kind==="act"?dialog.step:null;
  const row=dialog.kind==="create"?null:dialog.row;
@@ -259,20 +333,53 @@ function FormDialog({spec,screen,conn,dialog,ctx,lang,facts,onClose,onDone}:{spe
   :attachable(screen.id)?async(i:Input)=>storeDoc(screen.id,dialog.row.key,i.__file as unknown as File,String(i.note??"").trim()):undefined;
  const reason=dialog.kind==="create"?conn?.reasonCreate??conn?.reasonAct:dialog.kind==="act"?conn?.reasonAct:undefined;
  const why=fn?"":dialog.kind==="attach"?r.noAttach:dialog.kind==="correct"?r.noCorrect:(dialog.kind==="create"?r.noCreate:r.noStep)+pick(reason??FALLBACK,lang);
- const fields:Field[]=dialog.kind==="create"?[...screen.f,...(conn?.createFields??[])]:dialog.kind==="correct"?screen.f:dialog.kind==="act"?conn?.actFields?.(dialog.row,dialog.step.id)??[]:[];
+ const fields:Field[]=dialog.kind==="create"?[...screen.f,...(conn?.createFields??[])]:dialog.kind==="correct"?screen.f:dialog.kind==="act"?conn?.actFields?.(dialog.row,dialog.step.id,ctx)??[]:[];
+ /** The tick is asked, unless the register says the press is the confirmation; the form then shows what is confirmed. */
+ const plain=!!step&&!!conn?.plain?.includes(step.id),tick=!!step?.confirm&&!plain;
+ // What the form starts with, and what is known about the chosen patient. A value the person wrote or changed is never replaced.
+ const making=dialog.kind==="create",form=useRef<HTMLFormElement>(null),asked=useRef(0);
+ const [given,setGiven]=useState<Record<string,string>>(()=>making?{...(conn?.start?.()??{}),...((ctx as {start?:Record<string,string>}|null|undefined)?.start??{}),...(dialog.fill??{})}:{});
+ const fromPatient=useRef<string[]>([]),now=useRef(given);now.current=given;
+ const [patient,setPatient]=useState(making?dialog.fill?.[PATIENT_KEY]??"":"")/* the patient of the line the form was opened from */,[typed,setTyped]=useState(making?dialog.fill?.[conn?.patientField??""]??"":"");
+ /** What the person is told about the chosen patient, beside the fields that were filled in. */
+ const [said,setSaid]=useState("");
+ const write=(found:Record<string,string>)=>{
+  const next={...now.current};
+  for(const k of new Set([...fromPatient.current,...Object.keys(found)])){
+   const box=form.current?.elements.namedItem(k),shown=box&&"value" in box?String(box.value):"";
+   if(mayFill(shown,now.current[k]))next[k]=found[k]??"";
+  }
+  fromPatient.current=Object.keys(found);now.current=next;
+  setGiven(next);
+ };
+ const choosePatient=(ref:string)=>{
+  setPatient(ref);
+  const turn=++asked.current;
+  // Another person: what was known about the first one goes at once.
+  write({});setSaid("");
+  if(ref&&conn?.follow)void conn.follow(ref,ctx).then(({[SAID.en]:en,[SAID.fr]:french,...found})=>{if(turn===asked.current){write(found);setSaid((lang==="fr"?french:en)??"");}}).catch(()=>{});
+ };
+ const isMoney=(f:Field)=>!!conn?.money?.includes(f.k);
+ const later=making?fields.filter(f=>conn?.later?.includes(f.k)):[],asks=fields.filter(f=>!later.includes(f));
+ const field=(f:Field)=>making&&f.k===conn?.patientField
+  ?<div key={f.k}><PatientCombobox id={"reg-"+screen.id+"-patient"} value={patient} onChange={choosePatient} lang={lang} label={f.l[lang]+(f.r?" *":"")}/>
+   {!patient&&<details><summary>{r.notInHospital}</summary><label><span>{r.numberAsWritten}</span><input type="text" autoComplete="off" value={typed} onChange={e=>setTyped(e.target.value)}/></label></details>}</div>
+  :<FieldInput key={f.k+"|"+(given[f.k]??"")} f={f} lang={lang} money={isMoney(f)} value={dialog.kind==="correct"?dialog.row.v[f.k]:making?given[f.k]:f.t==="select"&&f.o?.length===1?f.o[0].v/* one possible answer is not a question */:undefined}
+   choices={making?(ctx as {choices?:Choices}|null|undefined)?.choices?.[f.k]:undefined}/>;
  const submit=async(e:FormEvent<HTMLFormElement>)=>{
   e.preventDefault();
   if(sending.current)return;
   const fd=new FormData(e.currentTarget),input:Input={};
   fd.forEach((v,k)=>{input[k]=typeof v==="string"?v.trim():"";});
   for(const f of fields)if(f.t==="check")input[f.k]=fd.get(f.k)==="on";
+  if(making&&conn?.patientField){input[conn.patientField]=patient?patientNumber(patient)||patient:typed.trim();input[PATIENT_KEY]=patient;}
   if(dialog.kind==="attach"){const file=e.currentTarget.elements.namedItem("file") as HTMLInputElement|null;if(!file?.files?.length){setErr(r.chooseFile);return;}(input as Record<string,unknown>).__file=file.files[0];}
   const miss=fields.find(f=>f.r&&f.t!=="check"&&!String(input[f.k]??"").trim());
   if(miss){setErr(r.fillIn+miss.l[lang]);return;}
   if(dialog.kind==="correct"&&!String(input.why??"").trim()){setErr(r.fillIn+r.correctWhy);return;}
-  const bad=fields.find(f=>f.t==="number"&&input[f.k]!==""&&!(Number(input[f.k])>=0));
+  const bad=fields.find(f=>f.t==="number"&&!isMoney(f)&&input[f.k]!==""&&!(Number(input[f.k])>=0));
   if(bad){setErr(bad.l[lang]+": "+r.zero);return;}
-  if(step?.confirm&&!input.ok){setErr(r.tickIt);return;}
+  if(tick&&!input.ok){setErr(r.tickIt);return;}
   if(step?.reason&&!String(input.why??"").trim()){setErr(r.fillIn+r.reasonNote);return;}
   if(!fn)return;
   sending.current=true;setBusy(true);setErr("");
@@ -280,25 +387,26 @@ function FormDialog({spec,screen,conn,dialog,ctx,lang,facts,onClose,onDone}:{spe
    const res=await fn(input);
    if(res.ok){onDone(r.saved);return;}
    if(PAYMENT_REFUSALS[res.error])setUnpaid(true);
-   setErr(res.status===0?r.offline:res.status===401?r.login:res.status===403&&!isKnownServerCode(res.error)?r.denied:res.error==="stale_version"?r.changed:
-    // The mismatch itself was saved: "Not saved" would send the bag back to the bed.
-    res.error==="bedside_identity_mismatch"?serverMessage(res.error,lang):r.notSaved+serverMessage(res.error,lang));
+   if(res.error==="bill_already_claimed")setAgain(true);
+   setErr(refusalText(res,lang));
   }catch{setErr(r.notSaved);}
   finally{sending.current=false;setBusy(false);}
  };
  return <InFrontDialog open onClose={onClose} title={title} icon={step?iconOf(step.icon):Plus} size="form" placement="side" lang={lang} busy={busy}>
-  <div className={css.regForm}><form className="cx-form" noValidate onSubmit={submit}>
-   {row&&<p><b>{show(row.v[screen.f[0].k],screen.f[0],lang)||row.id}</b></p>}
-   {step?.second&&facts&&<dl className="cx-kv">{facts.map(([k,v])=><div key={k} style={{display:"contents"}}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
+  <div className={css.regForm}><form className="cx-form" noValidate ref={form} onSubmit={submit}>
+   {row&&<p><b>{title1||show(row.v[screen.f[0].k],screen.f[0],lang)||row.id}</b></p>}
+   {(step?.second&&facts||plain&&facts)&&<dl className="cx-kv">{facts.map(([k,v])=><div key={k} style={{display:"contents"}}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
    {step?.second&&!row?.onePerson&&<p className="fnote">{r.second}</p>}
    {dialog.kind==="attach"&&<p className="fnote">{fn?r.attachStored:r.attachNote}</p>}
    {why&&<p className={cx("note",css.notConnected)} role="status"><TriangleAlert aria-hidden="true" size={14}/> <b>{r.notConnected}.</b> {why}</p>}
-   {fields.map(f=><FieldInput key={f.k} f={f} lang={lang} value={dialog.kind==="correct"?dialog.row.v[f.k]:dialog.kind==="create"?dialog.fill?.[f.k]:undefined}
-    choices={dialog.kind==="create"?(ctx as {choices?:Choices}|null|undefined)?.choices?.[f.k]:undefined}/>)}
+   {making&&<p className={said?"note":undefined} role="status">{said&&<><TriangleAlert aria-hidden="true" size={14}/> {said}</>}</p>}
+   {asks.map(field)}
+   {later.length>0&&<details><summary>{r.moreDetails}</summary>{later.map(field)}</details>}
    {dialog.kind==="correct"&&<label><span>{r.correctWhy} *</span><textarea name="why" rows={3}/></label>}
-   {step?.confirm&&<label className="chk"><input type="checkbox" name="ok"/> {r.checked}</label>}
+   {tick&&<label className="chk"><input type="checkbox" name="ok"/> {r.checked}</label>}
    {step?.reason&&<label><span>{r.reasonNote} *</span><textarea name="why" rows={3}/></label>}
    {unpaid&&<label><span>{UNPAID_WHY[lang==="fr"?1:0]}</span><textarea name="unpaidWhy" rows={2} maxLength={500}/></label>}
+   {again&&<label><span>{r.againWhy}</span><textarea name="f9" rows={2} minLength={3} maxLength={300}/></label>}
    {dialog.kind==="attach"&&<label><span>{r.file} *</span><input type="file" name="file"/></label>}
    {dialog.kind==="attach"&&fn&&<label><span>{r.reasonNote}</span><textarea name="note" rows={2} maxLength={300}/></label>}
    <p id="ferr" role="alert">{err}</p>
@@ -333,12 +441,13 @@ function ChoiceInput({f,lang,value,choices}:{f:Field;lang:Lang;value?:string;cho
   <p id={id+"-note"} className="fnote" role="status">{said?said[lang]:""}</p></>;
 }
 
-function FieldInput({f,lang,value,choices}:{f:Field;lang:Lang;value?:string;choices?:Choices[string]}){
+function FieldInput({f,lang,value,choices,money}:{f:Field;lang:Lang;value?:string;choices?:Choices[string];money?:boolean}){
  if(choices)return <ChoiceInput f={f} lang={lang} value={value} choices={choices}/>;
  const label=<span>{f.l[lang]}{f.r?" *":""}</span>;
  if(f.t==="select")return <label>{label}<select name={f.k} defaultValue={value??""}><option value="">—</option>{(f.o??[]).map(o=><option key={o.v} value={o.v}>{o.l[lang]}</option>)}</select></label>;
  if(f.t==="area")return <label>{label}<textarea name={f.k} rows={3} defaultValue={value??""}/></label>;
  if(f.t==="check")return <label className="chk"><input type="checkbox" name={f.k} defaultChecked={value==="true"}/> {f.l[lang]}</label>;
+ if(money)return <label>{label}<input name={f.k} type="text" inputMode="decimal" autoComplete="off" maxLength={24} defaultValue={value??""}/></label>;
  return <label>{label}<DateInput name={f.k} type={f.t==="number"?"number":f.t} defaultValue={value??""} {...(f.t==="number"?{min:0,step:"any"}:{})}/></label>;
 }
 

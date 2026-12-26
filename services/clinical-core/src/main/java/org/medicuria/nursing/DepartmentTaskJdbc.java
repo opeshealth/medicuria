@@ -139,7 +139,7 @@ public final class DepartmentTaskJdbc {
    NursingTaskJdbc.bump(c,"status='PERFORMED',outcome_by=?,outcome_at=?,outcome_note=?",expected,task,a.actorId(),now,note==null?null:note.strip());
    tasks.event(c,a,task,command,"PERFORMED",now,null,null,null);
    NursingDb.outbox(c,a,"nursing_task",task,expected+1,"nursing_task.performed",command,authRef,null);
-   tasks.spawnNext(c,a,command,t,task,now);
+   tasks.spawnNext(c,a,command,t,task,null,now);
    return new Result(task,"PERFORMED",expected+1,false);
   });
  }

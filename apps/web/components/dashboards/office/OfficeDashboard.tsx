@@ -123,7 +123,7 @@ function actionsForOfficeRow(boardId:string,panelId:string,row:Record<string,unk
   }else if(panelId==="arrivals"){
    push("M02-S01","Open","Ouvrir","secondary",undefined);
   }else if(panelId==="waitlist"){
-   push("M02-S04","Offer slot","Proposer créneau","primary");
+   push("M02-S04","Offer slot","Proposer créneau","primary",{view:"detailed"});
   }else if(panelId==="provisional"){
    push("M01-S01","Resolve ID","Régulariser","primary",undefined);
   }

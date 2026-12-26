@@ -83,6 +83,9 @@ const ACTION:Record<string,[string,string]>={
  DISPOSAL_REQUESTED:["Requested a disposal","A demandé une élimination"],DISPOSAL_APPROVED:["Approved a disposal","A approuvé une élimination"],DISPOSAL_REJECTED:["Rejected a disposal","A rejeté une élimination"],DISPOSAL_COMPLETED:["Completed a disposal","A terminé une élimination"],
  DONATION_RECEIVED:["Recorded a donation","A enregistré un don"],DONATION_APPROVED:["Accepted a donation","A accepté un don"],DONATION_REFUSED:["Refused a donation","A refusé un don"],
  EXCURSION_QUARANTINED:["Held a batch after a temperature out of range","A bloqué un lot après une température hors plage"],EXCURSION_DECIDED:["Decided on a batch held for temperature","A décidé pour un lot bloqué pour température"],
+ SHORT_DATED_OTHER_PERSON_NAMED:["Received goods that expire soon, accepted by another person","A reçu des articles qui périment bientôt, acceptés par une autre personne"],
+ SHORT_DATED_OTHER_PERSON_CONFIRMS:["Received goods that expire soon, waiting for a confirmation","A reçu des articles qui périment bientôt, en attente de confirmation"],
+ SHORT_DATED_RECEIVER_ALONE:["Accepted goods that expire soon","A accepté des articles qui périment bientôt"],SHORT_DATED_CONFIRMED:["Confirmed goods that expire soon","A confirmé des articles qui périment bientôt"],
  GOODS_RECEIPT_RECORDED:["Received a delivery","A reçu une livraison"],INTAKE_RELEASED:["Released a delivery after inspection","A libéré une livraison après inspection"],INTAKE_REJECTED:["Rejected a delivery at inspection","A refusé une livraison à l’inspection"],
  ITEM_CREATED:["Created an item","A créé un article"],STOCK_ITEM_RETIRED:["Took an item out of use","A désactivé un article"],STOCK_ITEM_BROUGHT_BACK:["Brought an item back into use","A réactivé un article"],
  STOCK_STORE_RETIRED:["Took a store out of use","A désactivé un magasin"],STOCK_STORE_BROUGHT_BACK:["Brought a store back into use","A réactivé un magasin"],
@@ -105,11 +108,18 @@ export function stockActionWords(code:string,lang:Lang):string{
  const l=code.replace(/_/g," ").toLowerCase();return l.charAt(0).toUpperCase()+l.slice(1);
 }
 
+/** One read of the department names for everybody who asks on the same page; asked again at the next visit. */
+const unitReads=new Map<boolean,ReturnType<typeof getUnitDirectory>>();
+function unitRead(office:boolean):ReturnType<typeof getUnitDirectory>{
+ const now=unitReads.get(office);if(now)return now;
+ const asked=(office?getUnitDirectory():getRequestUnits()) as ReturnType<typeof getUnitDirectory>;
+ const over=()=>{setTimeout(()=>unitReads.delete(office),1000);};asked.then(over,over);unitReads.set(office,asked);return asked;
+}
 /** Department names in the reader's language: the stock office reads every unit, a department its own. The code stays when it cannot be read. */
 export function useStockUnitNames(office:boolean,lang:Lang):(code:string)=>string{
  const [names,setNames]=useState<Record<string,{en:string;fr:string}>>({});
  useEffect(()=>{let live=true;
-  void (office?getUnitDirectory():getRequestUnits()).then(v=>{if(live)setNames(Object.fromEntries(v.map(u=>[u.unitCode,{en:u.en,fr:u.fr}])));},()=>{/* the code stays */});
+  void unitRead(office).then(v=>{if(live)setNames(Object.fromEntries(v.map(u=>[u.unitCode,{en:u.en,fr:u.fr}])));},()=>{/* the code stays */});
   return()=>{live=false;};},[office]);
  return useCallback((code:string)=>names[code]?.[lang]||code,[names,lang]);
 }

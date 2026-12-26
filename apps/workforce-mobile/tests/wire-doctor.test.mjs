@@ -438,8 +438,9 @@ test('a job never sees a page or a button its service refuses', async () => {
   const { mayUse } = await app('src/drawn/access.ts');
   const { default: JOBS } = await import('../src/medicuria/jobRights.generated.json', { with: { type: 'json' } });
   const sees = (job, k, label, of = 'actions') => { const w = SCREENS[k], held = JOBS[job].rights; if (!mayUse(w.needs, held)) return false; return !label || mayUse(Object.entries(w[of]).find(([l]) => en(l) === label)[1].needs, held); };
-  for (const k of ['w-theatre-today', 'w-in-theatre-now', 'w-diet-orders']) assert.equal(sees('jobdoctor', k), false, k);
-  assert.equal(sees('jobdoctor', 'w-inpatients', 'Theatre list'), false); assert.equal(sees('jobnurse', 'w-theatre-today'), true);
+  for (const k of ['w-theatre-today', 'w-in-theatre-now']) assert.equal(sees('jobdoctor', k), JOBS.jobdoctor.rights.includes('m14:read'), k);
+  assert.equal(sees('jobdoctor', 'w-diet-orders'), false);
+  assert.equal(sees('jobdoctor', 'w-inpatients', 'Theatre list'), JOBS.jobdoctor.rights.includes('m14:read')); assert.equal(sees('jobnurse', 'w-theatre-today'), true);
   assert.equal(sees('jobdoctor', 'w-inpatients', 'Discharge', 'rowActions'), true); assert.equal(sees('jobdoctor', 'w-inpatients', 'Move to another bed', 'rowActions'), JOBS.jobdoctor.rights.includes('bed:assign'));
   assert.equal(sees('jobinsuranceofficer', 'w-referrals'), JOBS.jobinsuranceofficer.rights.includes('m16:read'));
   assert.equal(sees('programmelead', 'w-prg-malaria'), true); assert.equal(sees('programmelead', 'w-prg-malaria', 'Fever screening and test'), false); assert.equal(sees('programmelead', 'programmes:w-follow-ups'), false);
@@ -526,7 +527,8 @@ test('a diet order is recorded, not sent to the kitchen, and is always stopped w
   }
   const { mayUse } = await app('src/drawn/access.ts'), { default: JOBS } = await import('../src/medicuria/jobRights.generated.json', { with: { type: 'json' } }), w = SCREENS['w-diet-orders'];
   const may = (job, a) => mayUse(a.needs, JOBS[job].rights);
-  assert.equal(may('jobdietitian', w.rowActions['Approve|Approuver']), false); assert.equal(may('jobdietitian2', w.rowActions['Approve|Approuver']), true);
+  // The dietitian puts a diet order in force; whether the author may do it alone is the hospital's setting diet_order_people, kept by the service.
+  assert.equal(may('jobdietitian', w.rowActions['Approve|Approuver']), true); assert.equal(may('jobdietitian2', w.rowActions['Approve|Approuver']), true);
   assert.equal(may('jobdietitian', w.rowActions['Stop the order']), true); assert.equal(may('jobkitchenstaff', w.actions['New diet order']), false);
 });
 test('a patient without a bed is said in plain words, not as a failed request', async () => {

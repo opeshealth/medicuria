@@ -50,7 +50,7 @@ class ContentPgIntegrationTest {
   admin.execute("DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='medicuria_content_runtime') THEN CREATE ROLE medicuria_content_runtime LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD '"+runtimePassword+"'; END IF; END $$");
   admin.execute("DROP SCHEMA IF EXISTS medicuria_content CASCADE");
   try(Connection c=ads.getConnection();Statement s=c.createStatement()){s.execute(Files.readString(Path.of("db","migration","V001__m30_clinical_content.sql")));s.execute(Files.readString(Path.of("db","migration","V002__m30_retirement.sql")));
-   for(String f:List.of("V004__m30_clinical_governance.sql","V562__m30_rule_package_approval_setting.sql"))s.execute(Files.readString(Path.of("db","migration",f)));}
+   for(String f:List.of("V004__m30_clinical_governance.sql","V562__m30_rule_package_approval_setting.sql","V563__m30_who_decides_clinical_governance_reviews.sql"))s.execute(Files.readString(Path.of("db","migration",f)));}
   DriverManagerDataSource rds=new DriverManagerDataSource(url,runtimeUser,runtimePassword);runtimeDs=rds;
   clock=new MutableClock();
   db=new Db(new JdbcTemplate(rds),JsonMapper.builder().build(),new DataSourceTransactionManager(rds),clock,"medicuria_content_runtime");

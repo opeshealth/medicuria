@@ -27,13 +27,14 @@ const detail=id=>({...row(id),versions:id===ID?[{documentVersion:3,disposition:"
  prints:id===ID?[...releases.values()].map(r=>({...r,purpose:"Chart",printedBy:"staff"})).reverse():[]});
 const reply=(res,status,value)=>{res.writeHead(status,{"content-type":"application/json"});res.end(JSON.stringify(value));};
 try{
- const loader=path.join(temporary,"loader.cjs"),empty=path.join(temporary,"empty.cjs"),link=path.join(temporary,"link.cjs"),entry=path.join(temporary,"entry.tsx");
+ const loader=path.join(temporary,"loader.cjs"),empty=path.join(temporary,"empty.cjs"),link=path.join(temporary,"link.cjs"),navigation=path.join(temporary,"navigation.cjs"),entry=path.join(temporary,"entry.tsx");
  await writeFile(loader,`const ts=require(${JSON.stringify(require.resolve("typescript"))});module.exports=function(source){return ts.transpileModule(source,{fileName:this.resourcePath,compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText;};`);
  await writeFile(empty,'module.exports=function(){return "";};');
  await writeFile(link,`const React=require(${JSON.stringify(reactRoot)});module.exports=function Link({children,...props}){return React.createElement("a",props,children);};`);
+ await writeFile(navigation,"exports.usePathname=()=>window.location.pathname;exports.useSearchParams=()=>new URLSearchParams(window.location.search);exports.useRouter=()=>({push(){},replace(){},refresh(){}});");
  await writeFile(entry,`import React from "react";import {createRoot} from "react-dom/client";import {DocumentArchive} from ${JSON.stringify(path.join(root,"apps/web/components/forms-and-documents/DocumentArchive.tsx"))};createRoot(document.getElementById("root")).render(<DocumentArchive name="Document archive and print" nameFr="Archives et impression"/>);`);
  await new Promise((resolve,reject)=>webpack({mode:"production",entry,output:{path:temporary,filename:"bundle.js"},module:{rules:[{test:/\.tsx?$/,use:loader},{test:/\.css$/,use:empty}]},
-  resolve:{extensions:[".tsx",".ts",".js"],alias:{react:reactRoot,"react-dom":reactDomRoot,"next/link$":link}},optimization:{minimize:false},performance:{hints:false}},
+  resolve:{extensions:[".tsx",".ts",".js"],alias:{react:reactRoot,"react-dom":reactDomRoot,"next/link$":link,"next/navigation$":navigation}},optimization:{minimize:false},performance:{hints:false}},
   (error,stats)=>error||stats.hasErrors()?reject(error||Error(stats.toString("errors-only"))):resolve()));
  server=createServer(async(req,res)=>{
   const url=new URL(req.url,"http://localhost"),p=url.pathname.replace("/api/operations/proxy/","");
@@ -81,12 +82,14 @@ try{
  lose=true;await page.getByLabel("Print type").selectOption("REPRINT");await purpose.fill("Damaged");await printButton.click();await button("Confirm and print").click();
  await page.getByText(/The print may already be recorded/).waitFor();assert.equal(await printButton.count(),0);lose=false;
  await page.getByRole("checkbox").uncheck();await page.getByRole("button",{name:/Synthetic draft/}).click();
+ // An unsigned document opens at its next step, the signature; its printing page is one press away.
+ await button("Print and history").click();
  await page.getByText("This document cannot be printed: no signed version is in force.").waitFor();assert.equal(await printButton.count(),0);pass();
  await page.getByRole("button",{name:/Synthetic letter/}).click();await button("Retry the same print").click();await page.getByText("Print no. 2 (copy 2) is recorded and the print window was opened.").waitFor();
  assert.equal(commands.at(-1).commandId,commands.at(-2).commandId);assert.equal(releases.size,2);assert.ok((await body()).includes("Reprint (replaces a lost or damaged print) · copy 2"));pass();
  assert.deepEqual(await page.evaluate(()=>window.printed),["print-1","print-2"]);await closePrint();refuse="document_signature_revoked";await purpose.fill("Again");await printButton.click();await button("Confirm and print").click();
  await page.getByText("Nothing was printed: its signature has been revoked.").waitFor();assert.equal(releases.size,2);assert.equal(await page.locator("iframe").count(),0);pass();
- canPrint=false;await page.getByLabel("Language / Langue").selectOption("fr");await page.getByRole("button",{name:/Synthetic draft/}).click();await page.getByText(/aucune version signée/).waitFor();
+ canPrint=false;await page.getByLabel("Language / Langue").selectOption("fr");await page.getByRole("button",{name:/Synthetic draft/}).click();await button("Impression et historique").click();await page.getByText(/aucune version signée/).waitFor();
  await page.getByRole("button",{name:/Synthetic letter/}).click();await page.getByText(/Vous n'avez pas l'autorisation d'imprimer/).waitFor();
  assert.equal(await button("Imprimer le document autorisé").count(),0);assert.ok((await body()).includes("Périmètre d'accès"));pass();
  console.log(`M31-S06 browser checks passed: ${checks}`);

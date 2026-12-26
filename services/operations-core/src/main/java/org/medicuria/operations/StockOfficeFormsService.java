@@ -177,15 +177,22 @@ public final class StockOfficeFormsService {
  }
  /**
   * A return to the supplier: the batch is held at once, so nobody can issue it, and the purchase return is recorded with its credit expected.
-  * Nothing leaves the balance here. A batch that is already held stays held by the recall or quarantine it has.
+  * Nothing leaves the balance here: the removal of this quantity (a disposal RETURN_TO_SUPPLIER) is asked for in the same transaction. Another person
+  * approves it, and its completion, when the goods leave, writes the one movement that lowers the stock. While it is open the batch cannot be freed.
+  * A batch that is already held stays held by the recall or quarantine it has; a removal that is already open is left as it is, and the answer says so.
   */
  private void sendBack(OperationWorkflow.Actor a, UUID form, UUID item, String lot, long quantity, Map<String, Object> fields, UUID command) {
   Long open = jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.stock_recalls WHERE cell_id=? AND facility_id=? AND lot_code=? AND status='OPEN'",
     Long.class, a.cell(), a.facility(), lot);
-  if (open == null || open == 0) {
-   String why = "Return to supplier: " + OperationWorkflow.oneLine(String.valueOf(fields.getOrDefault("why", "no reason written")));
-   office.startQuarantine(a, new StockOfficeService.RecallRequest(lot, why.length() > 500 ? why.substring(0, 500) : why, stepCommand(command, "recall")));
-  }
+  String said = "Return to supplier: " + OperationWorkflow.oneLine(String.valueOf(fields.getOrDefault("why", "no reason written")));
+  String why = said.length() > 500 ? said.substring(0, 500) : said, bin = String.valueOf(fields.get("bin"));
+  if (open == null || open == 0) office.startQuarantine(a, new StockOfficeService.RecallRequest(lot, why, stepCommand(command, "recall")));
+  // The balance row is locked, so two returns at the same moment cannot both find no open removal.
+  jdbc.queryForList("SELECT version FROM medicuria_operations.stock_balances WHERE cell_id=? AND facility_id=? AND item_id=? AND lot_code=? AND bin_code=? FOR UPDATE",
+    a.cell(), a.facility(), item, lot, bin);
+  Long leaving = jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.stock_disposals WHERE cell_id=? AND facility_id=? AND item_id=? AND lot_code=?"
+    + " AND bin_code=? AND status IN('REQUESTED','APPROVED')", Long.class, a.cell(), a.facility(), item, lot, bin);
+  if (leaving == null || leaving == 0) office.openDisposal(a, new StockOfficeService.DisposalRequest(item, lot, bin, quantity, why, "RETURN_TO_SUPPLIER", stepCommand(command, "removal")));
   // The purchase return keeps its own right. Without it, or without an order to put it on, the form alone keeps the return and says so.
   if (purchases == null || !a.permissions().contains("m21:receive")) return;
   var line = orderLine(a, item, lot, quantity);
@@ -265,6 +272,27 @@ public final class StockOfficeFormsService {
  }
 
  /**
+  * The same list for one purpose. "release": the people who may release received goods (m22:adjust). "short-dated": the people the receiver may name for a delivery that expires soon, by the rule of the
+  * hospital (ShortDatedDelivery): they hold one of its rights, and the caller is never in the list. Empty when the receiver accepts alone.
+  */
+ public List<Map<String, Object>> staffOptions(OperationWorkflow.Actor a, String purpose) {
+  if (purpose == null || purpose.isBlank()) return staffOptions(a);
+  a.require("m22:read");
+  if ("release".equals(purpose)) return store.scoped(a, () -> jdbc.queryForList("SELECT actor_id::text AS \"actorId\",source_ref AS \"label\""
+    + " FROM medicuria_operations.workforce_grants WHERE cell_id=? AND facility_id=? AND active AND valid_until>clock_timestamp()"
+    + " AND 'm22:adjust'=ANY(permissions) ORDER BY source_ref LIMIT 500", a.cell(), a.facility()));
+  if (!"short-dated".equals(purpose)) throw new WorkflowViolation("invalid_stock_form");
+  return store.scoped(a, () -> {
+   String rule = ShortDatedDelivery.rule(jdbc, a.cell(), a.facility());
+   if (ShortDatedDelivery.ALONE.equals(rule)) return List.<Map<String, Object>>of();
+   return jdbc.queryForList("SELECT actor_id::text AS \"actorId\",source_ref AS \"label\" FROM medicuria_operations.workforce_grants"
+     + " WHERE cell_id=? AND facility_id=? AND active AND valid_until>clock_timestamp() AND actor_id<>?"
+     + " AND permissions && string_to_array(?,',') ORDER BY source_ref LIMIT 500",
+     a.cell(), a.facility(), a.actor(), String.join(",", ShortDatedDelivery.rights(rule)));
+  });
+ }
+
+ /**
   * S344: the store of the signed-in person for the "Storekeeper · Central stores" title line. It is the store or bin of the latest
   * keeper assignment (STORE_KEEPER form, not refused) whose keeper field names this person by staff reference or id. No assignment
   * gives an empty answer and the screen shows the role alone; nothing is guessed.
@@ -313,6 +341,10 @@ public final class StockOfficeFormsService {
    row.put("purchaseReturnRecorded", Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM medicuria_operations.procurement_returns r"
      + " JOIN medicuria_operations.stock_office_forms f ON f.cell_id=r.cell_id AND f.facility_id=r.facility_id WHERE f.form_id=? AND r.return_ref=?)",
      Boolean.class, id, returnRef(id))));
+   // Is the removal from the stock asked for by this very form? Its command follows from the form's own command.
+   var by = jdbc.queryForMap("SELECT recorded_by,command_id FROM medicuria_operations.stock_office_forms WHERE form_id=?", id);
+   row.put("removalRequested", Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM medicuria_operations.stock_disposals WHERE requested_by=? AND command_id=?)",
+     Boolean.class, by.get("recorded_by"), stepCommand((UUID) by.get("command_id"), "removal"))));
   }
   return row;
  }

@@ -24,6 +24,7 @@
    "valuePath": "triage_first_look_before_call",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -77,6 +78,7 @@
    "valuePath": "triage_payment_before_consultation",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -130,6 +132,7 @@
    "valuePath": "triage_triage_before_consultation",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -183,6 +186,7 @@
    "valuePath": "triage_signed_assessment_before_consultation",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -236,6 +240,7 @@
    "valuePath": "registration_sex_required",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {

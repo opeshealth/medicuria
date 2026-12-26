@@ -21,6 +21,7 @@ type Cover={roles:{role:string;jobs:string[];holders:number;gapFrom:string|null}
 const PATH="connectors/M37/settings/alert-cover",SECOND="";
 const ROLES:Record<string,readonly [string,string]>={DOCTOR:["Doctor on duty","Médecin de garde"],EMERGENCY_NURSE:["Emergency nurse","Infirmier des urgences"],M06_ON_DUTY_TEAM:["Team for critical vital signs","Équipe pour les constantes critiques"],
  PATIENT_PORTAL_DESK:["Messages from patients","Messages des patients"],CRITICAL_LIMIT_REVIEWER:["Review of critical limits","Revue des seuils critiques"],
+ IMAGING_PRICE_REVIEWER:["Price requests from imaging","Demandes de prix de l’imagerie"],
  STAFF_EMERGENCY_TEAM:["Announcements: Emergency team","Annonces : Équipe des urgences"]};
 /** STAFF_ and the code of a group: the announcements of that group. */
 const nameOf=(role:string,i:0|1)=>{

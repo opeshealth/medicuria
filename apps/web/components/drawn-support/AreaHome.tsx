@@ -12,6 +12,7 @@ import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
 import {homeTime,showDate,useFacilityProfile} from "../../lib/facility-profile";
+import {pressHref,recordOfItem} from "./one-press";
 import {rowsOf,supportHomeFor,type Area,type Data,type HomeSpec,type Item,type Tone} from "./area-homes";
 import {W,type Lang} from "./support-text";
 import {HOME_TEXT} from "../app-shell/RoleDashboard";
@@ -69,7 +70,11 @@ function SupportHomeView({Dw,spec,user}:{Dw:DrawingWrap;spec:HomeSpec;user?:stri
  const todo=areas.flatMap(({a,items})=>(items??[]).filter(i=>i.needs).map(i=>({a,i})));
  const names=usePatientNames(todo.map(x=>x.i.patientRef));
  const open=(a:Area)=>href(a.target);
- const titleOf=(i:Item)=>i.patientRef?names(i.patientRef):i.title||i.ref||"";
+ /** Straight to the form of this very item (?record=...&do=next), not to the list where it would have to be found again. */
+ const act=(a:Area,i:Item)=>i.to??(a.listOnly?open(a):pressHref(open(a),recordOfItem(i.key)));
+ // A job that may not read patient names (transport) gets a dash back: the row then says what it is about, never only a dash.
+ const known=(i:Item)=>i.patientRef?names(i.patientRef).replace(/^—$/,""):"";
+ const titleOf=(i:Item)=>known(i)||(i.title||i.ref||"")+(i.what?" · "+i.what[l]:"");
  const first=todo.find(x=>x.i.urgent)??todo[0];
  // With nothing waiting the main button is labelled with the first screen: the same area is not offered again beside it under the same name.
  const second=spec.areas.slice(0,2);
@@ -83,14 +88,15 @@ function SupportHomeView({Dw,spec,user}:{Dw:DrawingWrap;spec:HomeSpec;user?:stri
    <h1 id="my-work" className="visually-hidden">{HOME_TEXT[l].title}</h1>
    <div className="hero">
     <div className="greet"><span>{w.welcome}</span><b>{user||spec.role[l]}</b><span>{spec.role[l]} · {showDate(new Date(),l,fp?.timeZone??null)}</span></div>
-    <Link className={cx("button-primary","b",css.lnk)} href={first?open(first.a):open(spec.areas[0])}><Play aria-hidden="true"/><span>{first?w.next:spec.areas[0].label[l]}</span></Link>
+    <Link className={cx("button-primary","b",css.lnk)} href={first?act(first.a,first.i):open(spec.areas[0])}><Play aria-hidden="true"/><span>{first?w.next:spec.areas[0].label[l]}</span></Link>
     {second.map(a=><Link key={a.id} className={cx("button-secondary","b",css.lnk)} href={open(a)}><a.icon aria-hidden="true"/><span>{a.label[l]}</span></Link>)}
+    {spec.form&&<Link className={cx("button-secondary","b",css.lnk)} href={pressHref(href(spec.form.target))} data-home-form=""><spec.form.icon aria-hidden="true"/><span>{spec.form.label[l]}</span></Link>}
    </div>
    {unread.length>0&&<p className={cx(css.state,css.bad)} role="status">{[...new Set(unread.map(s=>phaseWords(reads[s.id].phase)))].join(" ")}{unread.some(s=>reads[s.id].phase!=="denied")&&<button type="button" className={cx("button-secondary",css.retry)} onClick={reload}><RotateCw aria-hidden="true"/>{w.retry}</button>}</p>}
    {loading&&!unread.length&&<p className="visually-hidden" role="status">{w.loading}</p>}
    <div className="cx-kpis" aria-busy={loading||undefined}>
     {/* The drawing's first card opens the work it counts: where the first item waits, or the first list when nothing waits. */}
-    <Link href={first?open(first.a):open(spec.areas[0])} className={cx("cx-kpi","warn",css.kpiLink,css.gl)}><span><Clock aria-hidden="true"/></span><div><small>{w.waitingForMe}</small><b>{loading?"…":unread.length?w.notRead:todo.length}</b></div></Link>
+    <Link href={first?act(first.a,first.i):open(spec.areas[0])} className={cx("cx-kpi","warn",css.kpiLink,css.gl)}><span><Clock aria-hidden="true"/></span><div><small>{w.waitingForMe}</small><b>{loading?"…":unread.length?w.notRead:todo.length}</b></div></Link>
     {areas.slice(0,3).map(({a,items})=><Link key={a.id} href={open(a)} className={cx("cx-kpi",css.kpiLink,css.gl)}><span><a.icon aria-hidden="true"/></span><div><small>{a.label[l]}</small><b>{a.off?<span title={w.notConnected}>—<span className="visually-hidden"> {w.notConnected}</span></span>:items?items.length:loading?"…":w.notRead}</b></div></Link>)}
    </div>
    <div className="stack">
@@ -100,7 +106,7 @@ function SupportHomeView({Dw,spec,user}:{Dw:DrawingWrap;spec:HomeSpec;user?:stri
        <td data-l={w.what}><div><b>{titleOf(i)}</b>{i.ref&&i.ref!==titleOf(i)&&<small>{i.ref}</small>}</div></td>
        <td data-l={w.where}><div>{a.label[l]}</div></td>
        <td data-l={w.state}><div><Pill tone={i.tone}>{i.state[l]}</Pill></div></td>
-       <td data-l={w.open}><div><Link className={cx("button-secondary","b",css.lnk)} href={open(a)}><Eye aria-hidden="true"/><span>{w.open}</span></Link></div></td></tr>)}</tbody></table></div>
+       <td data-l={w.open}><div><Link className={cx("button-secondary","b",css.lnk)} href={act(a,i)}><Eye aria-hidden="true"/><span>{w.open}</span></Link></div></td></tr>)}</tbody></table></div>
      /* As drawn: with nothing waiting, the message alone, without the headings of an empty table. */
      :<div className="cx-empty">{!loading&&!unread.length&&<CircleCheck aria-hidden="true"/>}<b>{loading?w.loading:unread.length?w.notRead:w.nothing}</b></div>}
     </div>

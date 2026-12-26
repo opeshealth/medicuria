@@ -539,6 +539,10 @@
             "type": "string",
             "description": "Notification type derived by the service from the stored template_ref (NotificationTypeRules): M11_* RESULTS, M12_* IMAGING, M06_* PATIENT_SAFETY, M03_QUEUE_CALLED PATIENTS, M14_* HANDOVER, staff-message MESSAGES, M40_*/OHN_* SYSTEM, otherwise OTHER"
           },
+          "from_system": {
+            "type": "boolean",
+            "description": "True for an internal message the system wrote (sent by a module, with a page to open, or passed on for a person); false for a colleague's own message and for the director's announcement. Computed when read, so it also holds for messages stored earlier."
+          },
           "actionRequired": {
             "type": "boolean",
             "description": "Not yet acknowledged, and either escalated or delivered with a severity outside the hospital's routine severities (LOW, MEDIUM and ROUTINE unless changed). Marking it read does not change it."
@@ -571,6 +575,14 @@
             ],
             "format": "date-time",
             "description": "When the caller marked the message read; null when never. Reading is not an acknowledgement: state is unchanged."
+          },
+          "acknowledged": {
+            "type": "boolean",
+            "description": "Whether the message no longer waits for the caller. For an announcement to many readers: true once the caller acknowledged it, or once the emergency it told of was stood down; state stays DELIVERED for the other readers, and marking it read does not set it."
+          },
+          "announcement": {
+            "type": "boolean",
+            "description": "One message with many readers. Each reader acknowledges for themselves, without a note; acknowledged_by and acknowledged_at are then the caller's own."
           },
           "noteRequired": {
             "type": "boolean",
@@ -1255,6 +1267,10 @@
           "type": {
             "type": "string",
             "description": "Notification type derived by the service from the stored template_ref (NotificationTypeRules): M11_* RESULTS, M12_* IMAGING, M06_* PATIENT_SAFETY, M03_QUEUE_CALLED PATIENTS, M14_* HANDOVER, staff-message MESSAGES, M40_*/OHN_* SYSTEM, otherwise OTHER"
+          },
+          "from_system": {
+            "type": "boolean",
+            "description": "True for an internal message the system wrote (sent by a module, with a page to open, or passed on for a person); false for a colleague's own message and for the director's announcement. Computed when read, so it also holds for messages stored earlier."
           },
           "actionRequired": {
             "type": "boolean",
@@ -5741,7 +5757,7 @@
                     },
                     "otherRoles": {
                       "type": "array",
-                      "description": "Who answers ordinary messages, by role: PATIENT_PORTAL_DESK, CRITICAL_LIMIT_REVIEWER, and STAFF_ with the code of each announcement group. Changed with the same PUT, under roles. gapFrom is always null: nobody has to be on duty for them.",
+                      "description": "Who answers ordinary messages, by role: PATIENT_PORTAL_DESK, CRITICAL_LIMIT_REVIEWER, IMAGING_PRICE_REVIEWER (a price imaging asks finance to change), and STAFF_ with the code of each announcement group. Changed with the same PUT, under roles. gapFrom is always null: nobody has to be on duty for them.",
                       "items": {
                         "type": "object",
                         "required": ["role", "jobs", "holders"],

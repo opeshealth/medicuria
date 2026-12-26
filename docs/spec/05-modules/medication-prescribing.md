@@ -58,7 +58,13 @@ How settings work: [configuration](../04-configuration.md).
 
 ## Connections
 
-- Service: clinical-core. Contract: 2 files, 39 operations.
+- Service: clinical-core. Contract: 2 files, 40 operations.
+<!-- BEGIN FROM MODULE-MAP -->
+- Tables (26, in the database of clinical-core, schema `public`): `medication_*`.
+- Sends: `medication.order.changed`, `medication.release.stop_requested` to M13; `medication.question.asked`, `medication.order.allergy_stopped`, `medication.order.pharmacy_refused` to M37.
+- Receives: no event.
+- Code, web folders and first tests: [module map](../../architecture/MODULE-MAP.md).
+<!-- END FROM MODULE-MAP -->
 - Prescriptions, changes and stops go to pharmacy (M13) and to the ward's dose list (M09).
 - Uses allergies (M07) and the formulary and rules of clinical content (M30).
 - Leads this path across modules: medication.

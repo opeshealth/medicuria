@@ -28,7 +28,7 @@ public final class TriageCommandCoordinator {
   * physically in the department, and whether those should also stop is a governance decision that this class does not make.
   */
  static final Set<String> EVIDENCE_OPERATIONS=Set.of("ARRIVAL_REASON","LANGUAGE","INTERPRETER_REQUEST","ACCESSIBILITY_SUPPORT","IDENTITY_VERIFICATION","ARRIVAL_CHANNEL",
-  "REFERRAL_REFERENCE","ATTENDANT_CONTACT","CONSENT_EVIDENCE","OBSERVATION_RECORD","OBSERVATION_CORRECTION","ASSESSMENT_NARRATIVE","ASSESSMENT_DEVICE_SOURCE","PATIENT_STATEMENT",
+  "REFERRAL_REFERENCE","ATTENDANT_CONTACT","CONSENT_EVIDENCE","OBSERVATION_RECORD","OBSERVATION_SET","OBSERVATION_CORRECTION","ASSESSMENT_NARRATIVE","ASSESSMENT_DEVICE_SOURCE","PATIENT_STATEMENT",
   "ALLERGY_REVIEW_REFERENCE","ASSESSMENT_ATTEST","ASSESSMENT_ADDENDUM","MEASUREMENT_DECLINED","CLINICIAN_PRIORITY_SET","CLINICIAN_PRIORITY_REVISED","REASSESSMENT_DOCUMENTED","PRIORITY_EVIDENCE_LINK");
  /** Probes before the case row is locked (no second connection held under the lock). The outcome is kept, not thrown, so that a replay of a command committed before the merge still returns its original receipt. */
  private RuntimeException patientRefusal(TrustedAccessContext identity,UUID patient,String operation){

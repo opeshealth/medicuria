@@ -178,6 +178,12 @@ How settings work: [configuration](../04-configuration.md).
 ## Connections
 
 - Service: programmes-core. Contract: 2 files, 138 operations.
+<!-- BEGIN FROM MODULE-MAP -->
+- Tables (87, in the database of programmes-core, schema `medicuria_programmes`): every table.
+- Sends: signed messages for OHN, waiting until OHN is connected; certificate alerts to M37.
+- Receives: laboratory results from M11; patient merges from M01; claims from M20.
+- Code, web folders and first tests: [module map](../../architecture/MODULE-MAP.md).
+<!-- END FROM MODULE-MAP -->
 - Laboratory evidence and patient merges come from clinical-core. Claims information comes from insurance (M20). Stock figures come from pharmacy (M13) and stores (M22).
 - Child vaccines are kept with the birth record in nursing care (M10).
 - The Health ID link (`programmes.health_id_link`) is off.

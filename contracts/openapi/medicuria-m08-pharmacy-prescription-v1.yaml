@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Medicuria M08 prescription read for the pharmacy role
-  version: 1.1.0
+  version: 1.2.0
   description: >
     Published M08 read (org.medicuria.medication.api.PharmacyPrescriptionReads) for the drawn pharmacy Prescription detail. Needs
     medication:release:read (the capability M13 already holds); patient scope as for every M08 read. Read only; Issue #71 gate applies.
@@ -37,5 +37,11 @@ paths:
                   paysLater:
                     type: boolean
                     description: The patient is admitted now or an emergency, or the prescription was written during an emergency; the medicine is given before the payment.
+                  admitted:
+                    type: [boolean, 'null']
+                    description: >
+                      true, the patient is in a ward bed now; false, an outpatient; null, not certain (an emergency or a newborn without an own bed).
+                      The pharmacy asks who receives the medicine when it is null.
+                  ward: {type: [string, 'null'], description: Name of the ward of the bed held now; null when admitted is not true}
         '403': {description: permission_denied}
         '404': {description: not_found (also outside the caller's patient scope)}

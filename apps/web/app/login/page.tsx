@@ -70,7 +70,7 @@ export default async function LoginPage({searchParams}:{searchParams:Promise<{la
     <LoginStatus online={available} onlineText={t.serverOnline} offlineText={t.serverOffline}/>
     <div className="gbrand">
      <div className="gx-top" data-login-seal-banner>
-      <Seal className="gseal" size={112} id="login-official-seal" hospitalName={hospital.hospitalName} city={hospital.city} sealMediaType={hospital.sealMediaType} sealBase64={hospital.sealBase64}/>
+      <Seal className="gseal" size={168} id="login-official-seal" hospitalName={hospital.hospitalName} city={hospital.city} sealMediaType={hospital.sealMediaType} sealBase64={hospital.sealBase64}/>
      </div>
      <div>
       <h1 id="login-h" data-login-hospital>{hospital.hospitalName??"Medicuria"}</h1>

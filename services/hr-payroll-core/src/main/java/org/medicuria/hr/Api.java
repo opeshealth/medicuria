@@ -61,6 +61,8 @@ public class Api {
    @RequestParam(required=false)@DateTimeFormat(iso=DateTimeFormat.ISO.DATE)LocalDate to,@AuthenticationPrincipal Jwt j){return ok(time.staffWork(actor(j),id,from,to));}
  @PostMapping("/staff/{id}/profile") public ResponseEntity<Object> staffProfileSave(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody ProfileService.ProfileRequest b,@AuthenticationPrincipal Jwt j){return out(profile.saveStaffProfile(actor(j),key(k),id,req(b)));}
  @GetMapping("/staff-directory") public ResponseEntity<Map<String,Object>> directory(@AuthenticationPrincipal Jwt j){return ok(profile.directory(actor(j)));}
+ /** Name and job of the staff, nothing else of the staff file: for every signed-in member of staff. */
+ @GetMapping("/staff-names") public ResponseEntity<Map<String,Object>> staffNames(@AuthenticationPrincipal Jwt j){return ok(profile.names(actor(j)));}
 
  // ---- S01 staff directory / S02 employment record
  @GetMapping("/establishment") public ResponseEntity<Map<String,Object>> establishment(@AuthenticationPrincipal Jwt j){return ok(staff.establishment(actor(j)));}

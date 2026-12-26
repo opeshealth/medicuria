@@ -16,11 +16,11 @@ M13 never takes the safety lock itself. Architecture section 22.2 steps 3 and 4 
 * HTTP on the clinical-core origin, base path `/api/v1/medication`. JSON, closed bodies (an unknown field is 400), `Content-Type: application/json`.
 * Scope (tenant, facility, actor, capabilities) comes only from the verified bearer. Scope headers and scope fields are refused.
 * While M08 is not authorized, every route answers `503 {"status":503,"code":"module_not_authorized"}`, before authentication. M13 must treat this as "no release".
-* `commandId` is a caller-generated UUID. The same id with the same body replays the original result. The same id with a different body is `409 command_id_reused`. M13 derives it deterministically from the dispense id and the operation (issue, consume, handover confirmation, stop resolution), so a retry after a lost response is a replay and never a new command.
+* `commandId` is a caller-generated UUID. The same id with the same body replays the original result. The same id with a different body is `409 command_id_reused`. M13 derives it deterministically from the dispense id and the operation (issue, consume, handover confirmation, stop resolution, reservation release), so a retry after a lost response is a replay and never a new command.
 
 | Capability | Route |
 |---|---|
-| `medication:release:request` | issue |
+| `medication:release:request` | issue, reservation release |
 | `medication:release:consume` | consume |
 | `medication:release:confirm` | handover confirmation, stop resolution |
 | `medication:release:read` | query by dispense |
@@ -61,7 +61,7 @@ Drug interaction review (added 2026-12-08, additive): before a ticket is issued,
 { "decisionId": uuid, "ticketId": uuid, "dispenseId": uuid, "decision": "AUTHORIZED_FOR_HANDOVER" | "DENIED", "denialCode": string|null,
   "safetyRevision": long, "decidedAt": instant, "replay": bool }
 ```
-Denial codes: `ticket_expired`, `order_version_changed`, `order_not_active`, `safety_revision_changed`, `safety_inputs_incomplete`, `rule_package_changed`.
+Denial codes: `ticket_expired`, `order_version_changed`, `order_not_active`, `safety_revision_changed`, `safety_inputs_incomplete`, `rule_package_changed`. `reservation_released` is written only by 4.6.
 
 M13 must commit the returned decision and its local state before allowing the physical action. Only `AUTHORIZED_FOR_HANDOVER` permits it.
 
@@ -92,6 +92,15 @@ Closes the handover-may-have-occurred state for a ticket that has a stop. Set on
 
 Two endings need no stop (22 December 2026). `HANDOVER_DID_NOT_OCCUR` for an authorised ticket without a handover: the patient never collected the medicine. `GIVEN_IN_ERROR` for a ticket with a confirmed handover: the medicine reached the wrong person; the handover record stays. M08 writes the settled row itself (reason `NOT_HANDED_OVER` or `GIVEN_IN_ERROR`), and in both cases the quantity can be released again.
 
+### 4.6 Reservation release (25 December 2026, additive)
+`POST /release-tickets/{ticketId}/reservation-release`, capability `medication:release:request`
+```
+{ "commandId": uuid, "dispenseId": uuid }
+```
+`200` with the decision as in 4.2. M13 calls it after it has put the reserved stock back, because an undecided ticket counts against the order until it expires. An undecided ticket is decided `DENIED`, `reservation_released`, and its quantity is free at once. A ticket that is already `DENIED` answers with the decision that stands and nothing new is written, so the call is safe to repeat. A ticket that is `AUTHORIZED_FOR_HANDOVER` is refused with `409 ticket_already_decided`: that case is 4.5. This operation never authorises anything, and a later consume of the same ticket is `409 ticket_already_decided`.
+
+When M08 does not answer, the stock stays free in the pharmacy; M13 sends the call again before the next ticket of the same order.
+
 ## 5. Ordering rules
 | Sequence | Result |
 |---|---|
@@ -99,6 +108,8 @@ Two endings need no stop (22 December 2026). `HANDOVER_DID_NOT_OCCUR` for an aut
 | Hold/cancel/discontinue commits after `AUTHORIZED_FOR_HANDOVER` | a stop row and `medication.release.stop_requested`; the UI shows handover-may-have-occurred until 4.5 |
 | New safety fact after issue, before consume | consume returns `DENIED`, `safety_revision_changed` |
 | New safety fact after consume | the order enters the reassessment queue; a stop row is raised for any consumed ticket without a confirmed handover |
+| Reservation release (4.6) commits before consume | the ticket is `DENIED`, `reservation_released`; consume answers `ticket_already_decided` |
+| Consume commits before reservation release | the first decision stands |
 | Expiry | an unconsumed ticket returns `DENIED`, `ticket_expired`; a consumed ticket is never reopened by expiry |
 
 Any write that advances the patient's safety revision invalidates a live ticket, including writes by other modules and by M08 for another order of the same patient. This is deliberately conservative. M13 handles it by requesting a new ticket with a new `dispenseId`.

@@ -126,6 +126,7 @@ public class PayCatalogService {
    if(r==null||r.taxable()==null)throw new Violation("invalid_field",List.of("taxable"));
    String c=code(r.code());
    BigDecimal amt=amount(r.usualAmount(),"usualAmount");
+   TypedPay.check(TypedPay.ofHospital(db),r.usualAmount());
    UUID id=UUID.randomUUID();
    db.jdbc.update("INSERT INTO medicuria_hr.allowance_types(id,cell_id,facility_id,code,name_en,name_fr,usual_amount,taxable,status,proposed_by,reason,version) VALUES (?,?,?,?,?,?,?,?,'PROPOSED',?,?,1)",
     id,a.cell(),a.facility(),c,name(r.nameEn(),"nameEn"),name(r.nameFr(),"nameFr"),amt,r.taxable(),a.id(),note(r.reason(),false));
@@ -202,7 +203,7 @@ public class PayCatalogService {
    if((r.amount()==null||r.amount().isBlank())&&r.runId()!=null&&("CNPS".equals(kind)||"TAX".equals(kind))){
     String[] cs=codes(FacilitySettings.current(db),"CNPS".equals(kind)?"cnps_component_codes":"tax_component_codes").toArray(new String[0]);
     amt=db.jdbc.queryForObject("SELECT coalesce(sum((x->>'amount')::numeric),0) FROM medicuria_hr.payroll_lines l, jsonb_array_elements(l.breakdown) x WHERE l.run_id=? AND x->>'code'=ANY(?)",BigDecimal.class,r.runId(),cs);
-   }else amt=amount(r.amount(),"amount");
+   }else{amt=amount(r.amount(),"amount");TypedPay.check(r.currency(),r.amount());}
    if(!db.rows("SELECT 1 FROM medicuria_hr.statutory_declarations WHERE kind=? AND pay_month=? AND status IN ('PREPARED','FILED')",kind,Date.valueOf(month)).isEmpty())
     throw new Violation("duplicate_record");
    // Setting declaration_filing_two_person (default 0, as drawn): when off, the person who prepares may record the receipt in the same step.

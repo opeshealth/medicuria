@@ -464,7 +464,7 @@
            "$ref": "#/components/schemas/WardSetup"
           }
          },
-         "description": "Each occupied bed carries nextRoundDueAt: the last round of the current stay (or the start of the stay when there is none) plus the ward's approved roundingHours; null when no frequency is approved, the bed is free, or the rounds could not be read. reservation (V1176) is {encounterId, patientId} of the admission a free bed is held for (the bed proposed on that visit), else null; it is released with the encounter command encounter.release_bed_proposal."
+         "description": "Each occupied bed carries nextRoundDueAt: the last round of the current stay (or the start of the stay when there is none) plus the ward's approved roundingHours; null when no frequency is approved, the bed is free, or the rounds could not be read. A check of the shared ward round (nursing) counts as a round. lastRoundAt is that last round, or null. lastNews2 (integer 0-20) and lastNews2At are the last NEWS2 score recorded for this visit with a ward round, in whichever bed, and its time: the service never works a score out, so both are null until a complete set of vital signs was scored; a reader shows null as \"no readings\", never as 0. reservation (V1176) is {encounterId, patientId} of the admission a free bed is held for (the bed proposed on that visit), else null; it is released with the encounter command encounter.release_bed_proposal."
         }
        }
       }
@@ -849,7 +849,80 @@
       "description": "Unavailable (fail closed)"
      },
      "200": {
-      "description": "Active placement"
+      "description": "Active placement",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "assignmentId",
+          "bedId",
+          "patientId",
+          "assignedAt",
+          "ward",
+          "bed",
+          "wardId",
+          "nursesInCharge"
+         ],
+         "properties": {
+          "assignmentId": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "bedId": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "patientId": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "assignedAt": {
+           "type": "string",
+           "format": "date-time"
+          },
+          "ward": {
+           "type": "string"
+          },
+          "bed": {
+           "type": "string"
+          },
+          "wardId": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "nursesInCharge": {
+           "type": [
+            "array",
+            "null"
+           ],
+           "maxItems": 12,
+           "description": "The nurses whose running shift assignment covers this bed or its whole ward now; empty when none is planned, null when it could not be read.",
+           "items": {
+            "type": "object",
+            "required": [
+             "staffId",
+             "name"
+            ],
+            "properties": {
+             "staffId": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "name": {
+              "type": [
+               "string",
+               "null"
+              ],
+              "description": "Null when the staff register does not name this person"
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
      }
     }
    }
@@ -897,7 +970,7 @@
    },
    "post": {
     "operationId": "recordWardRound",
-    "summary": "Record one bedside round (every field is required; the key set must match exactly)",
+    "summary": "Record one bedside round (every field is required except encounterId, which an older page does not send; unknown fields are refused)",
     "security": [
      {
       "bearerAuth": []
@@ -944,6 +1017,11 @@
          "bedId": {
           "type": "string",
           "format": "uuid"
+         },
+         "encounterId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The stay the page showed. The round is refused when the bed now holds another stay"
          },
          "roundType": {
           "type": "string",
@@ -1024,7 +1102,7 @@
       "description": "{roundId,replay:false}"
      },
      "409": {
-      "description": "Command id reused with a different round, or note required"
+      "description": "Command id reused with a different round (command_id_reused), the bed now holds another patient (bed_occupant_changed) or is empty (not_placed)"
      }
     }
    }

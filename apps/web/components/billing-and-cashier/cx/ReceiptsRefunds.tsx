@@ -12,13 +12,14 @@ import {Banknote,Clock,FileMinus,FileText,PiggyBank,Printer,ReceiptText,Search,S
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {call} from "../../../lib/billing-and-cashier/client";
 import {toMinor,decimalsFor} from "../../../lib/billing-and-cashier/amount";
+import {minorToMajorInput} from "../../../lib/billing-and-cashier/format";
 import {journalItems,journalLines} from "../../../lib/billing-and-cashier/journal";
 import {useStaffDirectory} from "../../../lib/hr/staff-directory";
 import {useBilling,useBillingFlow} from "../ui";
 import {Actions,Btn,Card,Line,Note,Chart,Donut,Grid2,HBars,Head,List,Page,Row,useToast,Badge,Who} from "./Kit";
 import type {Act,Col} from "./Kit";
 import {mainTotals,totalsOf} from "../../../lib/billing-and-cashier/totals";
-import {CAT_ICON,CATS,isToday,listOf,numv,receiptNo,shareByCategory,str,useFmt,useGet,usePaged,useSeek,useTenders} from "./data";
+import {CAT_ICON,CATS,listOf,numv,receiptNo,shareByCategory,str,useFmt,useGet,usePaged,useSeek,useTenders} from "./data";
 import type {Cat,Row as R} from "./data";
 import {RecordLink} from "../../record-detail/RecordDetail";
 import {recordPath} from "../../record-detail/detail-routes.mjs";
@@ -105,15 +106,15 @@ function CancelledServices({tick,done,fail}:{tick:number;done:(m:string)=>void;f
 }
 /** INSIGHT["Receipts & refunds"]: today's receipts by way of paying, and by category when the payment read gives what was paid for. */
 function ReceiptCharts({rows,tick}:{rows:R[];tick:number}){
- const w=useW();const f=useFmt();const tenders=useTenders();
- // The payments of today come added up from the service; the list above stops at 200. Deposits are receipts too and are added from their own list.
+ const {currencyName}=useBilling();const w=useW();const f=useFmt();const tenders=useTenders();
+ // The payments of today come added up from the service; the list above stops at 200. Deposits are receipts too.
  const totals=mainTotals(totalsOf(useGet<unknown>("payments/totals",{days:1},[tick]).data));
- const deposits=rows.filter(p=>p.isDeposit===true&&isToday(p.createdAt));const cur=totals?.currency||str(deposits[0]?.currency);
- const today:R[]=[...(totals?.byTender??[]).map(x=>({currency:cur,tenderCode:x.tenderCode,amountMinor:x.amountMinor})),...deposits];
- const ways=Object.entries(today.filter(p=>str(p.currency)===cur).reduce<Record<string,number>>((m,p)=>{const k=tenders.name(p.tenderCode);m[k]=(m[k]??0)+numv(p.amountMinor);return m;},{}));
+ const cur=totals?.currency??"";
+ const today:R[]=[...(totals?.byTender??[]),...(totals?.depositsByTender??[])].map(x=>({tenderCode:x.tenderCode,amountMinor:x.amountMinor}));
+ const ways=Object.entries(today.reduce<Record<string,number>>((m,p)=>{const k=tenders.name(p.tenderCode);m[k]=(m[k]??0)+numv(p.amountMinor);return m;},{}));
  const cats=Object.entries(rows.filter(p=>!cur||str(p.currency)===cur).reduce<Record<string,number>>((m,p)=>{for(const [c,v] of catsOf(p))m[w(c)]=(m[w(c)]??0)+v;return m;},{})).sort((a,b)=>b[1]-a[1]);
  const catCur=cur||str(rows[0]?.currency);
- return <Grid2 insight><Chart title={w("By way of paying")} sub={w("Today")}><Donut rows={ways} label={w("Receipts by way of paying")} fmt={n=>f.money(n,cur)} short={n=>f.short(n,cur)} unit={cur} none={w("Nothing yet")}/></Chart>
+ return <Grid2 insight><Chart title={w("By way of paying")} sub={w("Today")}><Donut rows={ways} label={w("Receipts by way of paying")} fmt={n=>f.money(n,cur)} short={n=>f.short(n,cur)} unit={currencyName(cur)} none={w("Nothing yet")}/></Chart>
   <Chart title={w("By category")} sub={w("What was paid for")}><HBars rows={cats} fmt={n=>f.money(n,catCur)} none={w("Not available yet: payments do not carry the service they paid for.")}/></Chart></Grid2>;
 }
 
@@ -147,7 +148,7 @@ function DepositPanel({d,name,refund,state,open,setOpen,done}:{d:R;name:string;r
   {numv(d.refundedMinor)>0&&<Line a={w("Refunded")} b={f.money(d.refundedMinor,cur)}/>}
   {refund&&<Line a={w(state)} b={f.money(refund.amountMinor,cur)}/>}
   <Line a={w("Left of the deposit")} b={f.money(left,cur)} t/>
-  <Actions items={[state==="Refund approved"&&!!refund&&payDepositRefundAct({...common,refund}),left>0&&depositToBillAct({...common,deposits:[d],bills:dueBills(folio)}),!refund&&left>0&&askDepositRefundAct({...common,deposit:d}),...(d.verified===false&&d.receivedByMe!==true&&left>0&&flow.can("m19:payment_verify")?checkPaymentActs({checkId:id,deposit:true,externalRef:d.externalRef},w,true):[])]} open={open} setOpen={setOpen} onDone={done}/>
+  <Actions items={[state==="Refund approved"&&!!refund&&payDepositRefundAct({...common,refund,slip:str(tenders.active.find(x=>str(x.code)===str(d.tenderCode))?.kind)==="CASH"&&no?receiptNo(no,true):undefined}),left>0&&depositToBillAct({...common,deposits:[d],bills:dueBills(folio)}),!refund&&left>0&&askDepositRefundAct({...common,deposit:d}),...(d.verified===false&&d.receivedByMe!==true&&left>0&&flow.can("m19:payment_verify")?checkPaymentActs({checkId:id,deposit:true,externalRef:d.externalRef},w,true):[])]} open={open} setOpen={setOpen} onDone={done}/>
   {d.verified===false&&<Note tone="warn">{w("Not yet checked")}</Note>}
   <Row><Btn label={w("Print deposit receipt")} icon={<Printer aria-hidden="true"/>} onClick={()=>{setErr("");void pr.print("print/deposits/"+id,w("Deposit receipt")).then(e=>{if(e)setErr(refusal(w,e));});}}/></Row>
   {err&&<div role="alert" className="cx-note urg">{err}</div>}
@@ -193,13 +194,15 @@ function ReceiptPanel({p,name,back,printNow,state,open,setOpen,done}:{p:R;name:s
  useEffect(()=>{if(printNow())void printReceipt();},[]); // eslint-disable-line react-hooks/exhaustive-deps
  const ask:Act={id:"refund",label:w("Ask for a refund"),icon:<Undo2 aria-hidden="true"/>,disabled:flow.can("m19:refund_request")?undefined:w("Your job does not ask for refunds."),
   form:{title:w("Ask for a refund"),ok:w("Send for approval"),icon:<Send aria-hidden="true"/>,info:w("For a cancelled service, a wrong amount or a returned medicine, the bill goes down by the same amount when the money is given back."),
-   fields:[{k:"amt",label:w("Amount to give back"),type:"money"},{k:"why",label:w("Why"),type:"select",options:["Service cancelled","Charged too much","Medicine returned","Other"].map(x=>({v:x,l:w(x)}))}],
+   fields:[{k:"amt",label:w("Amount to give back"),type:"money",def:dec===null?undefined:minorToMajorInput(back.left,dec)},{k:"why",label:w("Why"),type:"select",options:["Service cancelled","Charged too much","Medicine returned","Other"].map(x=>({v:x,l:w(x)}))}],
    run:async v=>{const m=toMinor(v.amt,dec);if(!m.ok||m.minor<=0||m.minor>back.left)return w("No more than")+" "+f.money(back.left,cur);
     const res=await call("POST","payments/"+str(p.paymentId)+"/refunds",{body:{amountMinor:m.minor,reason:w(v.why),correctBill:v.why!=="Other"}});if(!res.ok)return refusal(w,res.code);done(w("Saved"));return "";}}};
+ // Money goes back the way it came (the service books it so): the way is shown, not asked. Cash is named by its receipt, ready to confirm; another way needs its own number.
+ const paidCash=str(tenders.active.find(x=>str(x.code)===str(p.tenderCode))?.kind)==="CASH";
  const settle:Act={id:"settle",label:w("Pay back"),icon:<Banknote aria-hidden="true"/>,kind:"p",disabled:flow.can("m19:cashier")?undefined:w("Your job does not pay money out."),
   form:{title:w("Pay back an approved refund"),ok:w("Record refund paid"),info:w("Give the money, then record how it left the hospital."),
-   fields:[{k:"how",label:w("Given back by"),type:"select",options:tenders.active.map(x=>({v:str(x.code),l:tenders.name(x.code)})),optional:true,disabled:w("Not recorded yet: the billing service keeps only the reference of a paid refund.")},
-    {k:"ref",label:w("Reference or signed slip number"),type:"text"}],
+   fields:[{k:"how",label:w("Given back by"),type:"select",options:tenders.active.map(x=>({v:str(x.code),l:tenders.name(x.code)})),def:str(p.tenderCode)||undefined,optional:true,disabled:w("Money is given back the way it was paid.")},
+    {k:"ref",label:w("Reference or signed slip number"),type:"text",def:paidCash&&p.receiptNumber!=null?receiptNo(p.receiptNumber):undefined}],
    run:async v=>{if(!refund)return w("The billing service is not answering");const res=await call("POST","refunds/"+str(refund.refundId)+"/settle",{body:{settlementRef:v.ref.trim()}});if(!res.ok)return moneyRefusal(w,res);done(w("Saved"));return "";}}};
  const words=dec===null?"":frenchWords(Math.round(numv(r.amountMinor??p.amountMinor)/Math.pow(10,dec)));
  const no=str(r.receiptNumber??p.receiptNumber);

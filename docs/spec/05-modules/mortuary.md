@@ -17,7 +17,8 @@ Receives the deceased, confirms identity, keeps custody and storage records, and
 
 - The ward's signed death opens the case.
 - The attendant receives the body, confirms identity and gives a place. If the sex was not recorded, the attendant may enter it from the examination.
-- Every move is recorded and confirmed by a second person.
+- Every move is recorded and confirmed. By default the attendant who recorded it may confirm it; `custody_move_second_person` asks for another person.
+- Identification keeps the name and what proves it. A release names one body that was identified; a body nobody could identify leaves with a written reason. The database checks this too.
 - A release is checked, then authorised by a person who did not ask for it or check it. This is not a setting.
 - The family or the undertaker signs at handover. Police cases are marked.
 - The storage fee is a setting (`daily_storage_fee`).
@@ -55,6 +56,12 @@ How settings work: [configuration](../04-configuration.md).
 ## Connections
 
 - Service: operations-core. Contract: 3 files, 23 operations.
+<!-- BEGIN FROM MODULE-MAP -->
+- Tables (13, in the database of operations-core, schema `medicuria_operations`): `mortuary_*`.
+- Sends: own outbox, deliberately not counted.
+- Receives: death confirmation and identity asked from M04 and M01, where that link is set up.
+- Code, web folders and first tests: [module map](../../architecture/MODULE-MAP.md).
+<!-- END FROM MODULE-MAP -->
 - The death comes from M04. Fees go to billing (M19).
 - The release paper prints on the letterhead (M31).
 

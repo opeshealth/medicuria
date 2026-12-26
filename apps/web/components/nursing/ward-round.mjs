@@ -14,6 +14,7 @@
 //    (observation-alerts), when the platform's NEWS2 response (lib/triage-news.mjs, owner decision 12-12) is urgent or emergency, or when the
 //    ward-check entry answer came back worrying from the server.
 import {triageNews} from "../../lib/triage-news.mjs";
+import {vitalSetDraft} from "../../lib/observations/vital-set.mjs";
 import {glucoseToMmol} from "../../lib/triage/vital-range.mjs";
 
 /**
@@ -180,6 +181,14 @@ export function fluidTotals(values={}){
  return {inMl,outMl,balance:inMl-outMl};
 }
 
+/** The values that are in the record: a reading held for a second person (its code in held) is taken out, so no line calls it saved. */
+export function withoutHeld(kindId,values={},held=[]){
+ if(!held.length)return values;
+ const out={...values};
+ for(const f of checkOf(kindId)?.fields??[])if(f.code&&held.some(c=>c===f.code||f.code==="SPO2"&&c.startsWith("SPO2_")))out[f.id]="";
+ return out;
+}
+
 /** The NEWS2 of a complete vital-signs entry, through the platform's one NEWS2 helper. null until every scored sign is typed. */
 export function newsFor(values={},who){
  if(!validateCheck("vitals",values).ok)return null;
@@ -190,22 +199,12 @@ export function newsFor(values={},who){
 }
 
 /**
- * The M06 commands for one saved check, in the order the record service expects, each with the next expected revision.
+ * The M06 command for one saved check: all its values together (lib/observations/vital-set.mjs).
  * newId makes the command and observation ids (uuidV4 in the browser). One draft is kept per intent so a retry after a lost reply resends
- * exactly the same commands (sendBedsideCapture continues from draft.next).
+ * exactly the same command.
  */
 export function buildCaptureDraft({entries,context,revision,source,boundary,measuredAt,newId}){
- const commands=[],observations=[];
- const add=(operation,inputs)=>commands.push({operation,inputs,commandId:newId(),expectedRevision:revision+commands.length});
- for(const x of entries){
-  const observationId=newId();
-  observations.push({observationId,code:x.code});
-  add(x.categorical?"observation.capture_categorical":"observation.capture_numeric",{observationId,code:x.code,value:x.value,unit:x.unit,measuredAt});
-  add("observation.attach_source",{observationId,source});
-  if(context)add("observation.record_context",{observationId,context:clip(context,256)});
-  add("observation.request_verification",{observationId});
- }
- return {commands,next:0,boundary,observations};
+ return vitalSetDraft({entries:entries.map(x=>({...x,context:context?clip(context,256):null})),measuredAt,source,revision,boundary,newId});
 }
 
 /**
@@ -226,6 +225,16 @@ export function worryOf({alerts=[],news=null}={}){
 export function roundBeds(beds){
  return (beds??[]).filter(b=>validId(b?.patientId)&&validId(b?.encounterId))
   .sort((a,b)=>String(a.bed??"").localeCompare(String(b.bed??""),"en",{numeric:true}));
+}
+/**
+ * The bed of the open patient. was: the bed shown until now. When the patient (or that stay) is no longer among the beds of the ward, the page
+ * keeps what it showed, so nothing typed is lost, and left says so; the bed's next patient is never taken in its place.
+ */
+export function bedInHand(list,open,was){
+ if(!open)return {bed:null,left:false};
+ const now=list.find(b=>b.patientId===open)??null,same=was?.patientId===open?was:null;
+ if(!same)return {bed:now,left:false};
+ return now?.encounterId===same.encounterId?{bed:now,left:false}:{bed:same,left:true};
 }
 export function nextBed(beds,patientId){
  const list=roundBeds(beds),i=list.findIndex(b=>b.patientId===patientId);
@@ -270,6 +279,17 @@ export function vitalsTime(nextRoundDueAt,plan){
  const check=plan?.phase==="ready"?toCheckToday(plan).find(c=>c.kind==="vitals"):undefined;
  const times=[check?.dueAt,nextRoundDueAt].filter(x=>Number.isFinite(Date.parse(x??""))).sort((a,b)=>Date.parse(a)-Date.parse(b));
  return times[0]??(plan?.phase==="ready"&&!check?undefined:null);
+}
+/**
+ * The set of vital signs that makes a bed "Done": the newest of the one saved on this page (here, with its readings) and the one kept on the bed board
+ * (lastNews2At), so a reload or a colleague sees it too. null when a later round is past its time; without a set time a kept set counts for the hospital's
+ * day it was taken on (dayOf). A set without a NEWS2 score (child, pregnancy) is not told apart from another round on the board.
+ */
+export function vitalsDone(row,here,now=Date.now(),dayOf=iso=>iso.slice(0,10)){
+ const at=Date.parse(row.lastNews2At??""),due=Date.parse(row.nextRoundDueAt??"");
+ const kept=Number.isFinite(at)&&dayOf(row.lastNews2At)===dayOf(new Date(now).toISOString())?{at,readings:Number.isFinite(row.lastNews2)?"NEWS2 "+row.lastNews2:""}:null;
+ const last=here&&!(kept&&kept.at>here.at+60000)?here:kept; // the board notes the round moments after the page: the same set keeps its readings
+ return last&&!(due<now&&due>last.at)?last:null;
 }
 /** Beds whose vital signs are past their time. null when none is past its time but a bed has no time set: that is never shown as 0. */
 export function vitalsDueCount(times,now=Date.now()){

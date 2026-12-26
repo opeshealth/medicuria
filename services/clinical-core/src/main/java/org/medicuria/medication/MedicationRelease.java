@@ -5,6 +5,7 @@ import java.sql.*;
 import java.time.Instant;
 import java.util.*;
 import org.medicuria.facility.BedOccupancyJdbc;
+import org.medicuria.facility.api.PatientBedReads;
 import org.medicuria.medication.MedicationModel.Quantity;
 import org.medicuria.medication.MedicationPorts.RulePackage;
 import org.medicuria.medication.api.AcceptedUnknownInputs;
@@ -58,6 +59,37 @@ public final class MedicationRelease extends MedicationSupport {
    event(c,a,PharmacyQuestionRelay.AGGREGATE,question,1,PharmacyQuestionRelay.ASKED,question,map("questionId",question.toString(),"orderId",order.toString(),"recipientId",h.prescriberId().toString(),"urgent",String.valueOf(urgent)));
    return finish(c,a,question,"medication.question.asked",hash,auth,patient,map("questionId",question.toString(),"orderId",order.toString()));
   });
+ }
+
+ /** The right of the pharmacy's order relay to say that the pharmacy refused a prescription. It reads nothing; no person holds it. */
+ public static final String REFUSAL_FEED="pharmacy.refusal.feed";
+ /**
+  * The pharmacy did not take a version of a prescription: its prescriber gets one message with the reason and a link to that prescription. The command
+  * id stands for that one refusal, so sending it again never makes a second message. When the doctor has written a newer version since, nobody is told:
+  * the pharmacy judges that one by itself. The caller is a service and has no patient list, so the patient scope of a person does not apply here.
+  */
+ public Map<String,Object> pharmacyRefused(TrustedAccessContext a,UUID command,UUID order,int version,String reason){return pharmacyNotice(a,command,order,version,reason,false);}
+ /** The pharmacist recorded "Not supplied": the prescriber gets one message with the medicine and the reason, under the same rules. A hospital may add its own reasons. */
+ public Map<String,Object> notSupplied(TrustedAccessContext a,UUID command,UUID order,int version,String reason){return pharmacyNotice(a,command,order,version,reason,true);}
+ private Map<String,Object> pharmacyNotice(TrustedAccessContext a,UUID command,UUID order,int version,String reason,boolean notSupplied){
+  String op="medication.order.pharmacy_refused",auth=gate.authorizationRef();Objects.requireNonNull(command);
+  try{
+   need(a,REFUSAL_FEED);
+   if(version<1||!reason.matches(notSupplied?"[A-Z0-9_.-]{1,40}":"[A-Z][A-Z0-9_]{1,63}"))throw new SafetyRefused("invalid_request");
+   String hash=notSupplied?MedicationModel.fingerprint(order,version,reason,"NOT_SUPPLIED"):MedicationModel.fingerprint(order,version,reason);
+   return tx(c->{
+    var prior=replay(c,a,command,op,hash);if(prior.isPresent())return prior.get();
+    OrderHead h=SafetySql.one(c,HEAD,MedicationSupport::head,a.tenantId(),order).orElseThrow(()->new SafetyRefused("not_found"));
+    if(version>h.version())throw new SafetyRefused("not_found");
+    boolean told=version==h.version();
+    if(told){
+     Map<String,Object> news=map("orderId",order.toString(),"recipientId",h.prescriberId().toString(),"reason",reason);
+     if(notSupplied)news.put("notSupplied",SafetySql.one(c,"SELECT medication_display FROM medication_order_versions WHERE tenant_id=? AND order_id=? AND version=?",r->r.getString(1),a.tenantId(),order,version).orElseThrow(()->new SafetyRefused("not_found")));
+     event(c,a,PharmacyQuestionRelay.AGGREGATE,command,1,PharmacyQuestionRelay.REFUSED,command,news);
+    }
+    return finish(c,a,command,op,hash,auth,h.patientId(),map("orderId",order.toString(),"orderVersion",version,"told",told));
+   });
+  }catch(SafetyRefused r){SafetyAudit.recordRefusal(connections,a,null,MedicationModel.MODULE,op,command,auth,r.code());throw r;}
  }
 
  /** 22.2 step 3. */
@@ -195,6 +227,37 @@ public final class MedicationRelease extends MedicationSupport {
   });
  }
 
+ /**
+  * Contract 4.6. The pharmacy put the reserved stock back before the release was decided: the ticket is decided DENIED, so its quantity no longer counts
+  * against the order. A ticket already denied answers with the decision that stands. It never authorises, and an authorised ticket is refused here:
+  * whether that medicine left the pharmacy is said by {@link #resolveStop}.
+  */
+ public Map<String,Object> releaseReservation(TrustedAccessContext a,UUID command,UUID ticketId,UUID dispense,Instant now){
+  String op="medication.release.reservation_release",auth=gate.authorizationRef();Objects.requireNonNull(command);need(a,"medication:release:request");
+  String hash=MedicationModel.fingerprint(ticketId,dispense);
+  Ticket t=find(a,ticketId);
+  return guarded(a,t.patientId(),op,command,auth,"medication:release:request",c->{
+   PatientSafetyState.lock(c,a,t.patientId());   // the same first lock as consume: only one of the two decides
+   var prior=replay(c,a,command,op,hash);if(prior.isPresent())return prior.get();
+   if(!t.dispenseId().equals(dispense))throw new SafetyRefused("ticket_binding_mismatch");
+   Map<String,Object> stands=SafetySql.one(c,"SELECT decision_id,decision,denial_code,safety_revision,decided_at FROM medication_release_decisions WHERE tenant_id=? AND ticket_id=?",
+    r->decisionJson(r.getObject(1,UUID.class),t,r.getString(2),r.getString(3),r.getLong(4),r.getTimestamp(5).toInstant()),a.tenantId(),ticketId).orElse(null);
+   if(stands!=null){
+    if(!"DENIED".equals(stands.get("decision")))throw new SafetyRefused("ticket_already_decided");
+    return finish(c,a,command,op,hash,auth,t.patientId(),stands);
+   }
+   UUID decisionId=UUID.randomUUID();String denial="reservation_released";
+   SafetySql.exec(c,"INSERT INTO medication_release_decisions (tenant_id,facility_id,ticket_id,decision_id,decision,denial_code,safety_revision,decided_by,decided_at,command_id,authorization_ref) VALUES (?,?,?,?,'DENIED',?,?,?,?,?,?)",
+    a.tenantId(),a.facilityId(),ticketId,decisionId,denial,t.safetyRevision(),a.actorId(),now,command,auth);
+   event(c,a,"medication_release",ticketId,2,"medication.release.decision_recorded",command,map("ticketId",ticketId.toString(),"dispenseId",dispense.toString(),"orderId",t.orderId().toString(),"decision","DENIED","denialCode",denial,"safetyRevision",t.safetyRevision()));
+   return finish(c,a,command,op,hash,auth,t.patientId(),decisionJson(decisionId,t,"DENIED",denial,t.safetyRevision(),now));
+  });
+ }
+ /** One decision as the contract writes it (4.2). */
+ private static Map<String,Object> decisionJson(UUID decisionId,Ticket t,String decision,String denial,long revision,Instant decidedAt){
+  return map("decisionId",decisionId.toString(),"ticketId",t.ticketId().toString(),"dispenseId",t.dispenseId().toString(),"decision",decision,"denialCode",denial,"safetyRevision",revision,"decidedAt",decidedAt.toString());
+ }
+
  /** The prescription as the pharmacy sees it (dose, route, frequency, duration, indication, weight, and the patient's age, sex and pregnancy as recorded). Read-only; medication:release:read. */
  public Map<String,Object> prescription(TrustedAccessContext a,UUID order){
   gate.authorizationRef();need(a,"medication:release:read");
@@ -209,6 +272,9 @@ public final class MedicationRelease extends MedicationSupport {
    out.put("patientState",states.of(c,a,p.patientId(),Instant.now()).json());
    // Admitted now, or an emergency (V1249): the pharmacy asks this when billing does not know it.
    out.put("paysLater",org.medicuria.workflowrules.ServicePayment.paysLater(c,a,p.patientId(),Instant.parse(p.prescribedAt())));
+   // Who will probably receive the medicine: the ward of an admitted patient, or the outpatient; not certain is said as such.
+   PatientWhereabouts.of(PatientBedReads.current(c,a.tenantId(),a.facilityId(),List.of(p.patientId())).get(p.patientId()),
+    org.medicuria.workflowrules.ServicePayment.paysLater(c,a,p.patientId())).into(out);
    return out;
   });
  }

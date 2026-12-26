@@ -623,7 +623,8 @@
                   "enum": [
                     "LAB_CRITICAL",
                     "IMAGING_CRITICAL",
-                    "NURSING_TASKS"
+                    "NURSING_TASKS",
+                    "THEATRE_CHANGES"
                   ]
                 },
                 "everySeconds": {

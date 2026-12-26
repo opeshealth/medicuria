@@ -30,7 +30,9 @@ def round_fields():
     # The ward round body is checked as an exact key set (fixed keys plus WardBoardJdbc.CHECKS), not through allow().
     fixed = re.search(r'new HashSet<>\(List\.of\(([^)]*)\)\);keys\.addAll\(WardBoardJdbc\.CHECKS\)', JAVA).group(1)
     checks = re.search(r'CHECKS=List\.of\(([^)]*)\)', BOARD_JDBC).group(1)
-    return set(re.findall(r'"([A-Za-z0-9]+)"', fixed)) | set(re.findall(r'"([A-Za-z0-9]+)"', checks))
+    # Optional: the stay the page showed; a page of an older version does not send it.
+    optional = re.search(r'if\(body\.containsKey\("([A-Za-z]+)"\)\)keys\.add\("\1"\)', JAVA).group(1)
+    return {optional} | set(re.findall(r'"([A-Za-z0-9]+)"', fixed)) | set(re.findall(r'"([A-Za-z0-9]+)"', checks))
 
 def allow_lists(src):
     exact = {frozenset(re.findall(r'"([A-Za-z]+)"', m.group(1))) for m in re.finditer(r'allow\(body,([^)]*)\)', src)}

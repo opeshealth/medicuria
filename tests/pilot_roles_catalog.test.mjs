@@ -31,7 +31,8 @@ test("nobody who enters something also holds the permission that checks it",()=>
   hrapprover:["m24:staff_manage","m24:contract_manage"],
   auditor:["m34:export_review","m34:retention_review","m34:hold_rescind"],
   itadmin:["m40:policy_approve","m40:backup_verify","m40:recovery_authorize","m40:incident_verify","m40:reopen_approve","m40:restore_approve"],
-  wardmanager:["nursing_plan:write","nursing_handover:submit","adt:outcome:propose","adt:outcome:confirm-death","encounter.write","encounter.discharge.authorize","note.sign","medication:prescribe"]
+  // The ward manager also sends the shift handover (drawing 12, 24 December 2026). Nobody accepts their own: the database takes only the named receiver, never the sender (V083, V1240).
+  wardmanager:["nursing_plan:write","adt:outcome:propose","adt:outcome:confirm-death","encounter.write","encounter.discharge.authorize","note.sign","medication:prescribe"]
  };
  for(const [key,perms] of Object.entries(never))for(const p of perms)assert.ok(!held(key).has(p),key+" must not hold "+p);
 });

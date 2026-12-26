@@ -25,6 +25,7 @@
    "valuePath": "doses",
    "write": {
     "path": "/api/maternity/proxy/vaccine-calendar",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {

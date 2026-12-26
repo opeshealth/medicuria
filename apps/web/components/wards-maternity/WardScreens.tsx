@@ -8,11 +8,12 @@ import {ORDER_WORD,word} from "./ward-words";
 import {ArrowLeftRight,ChartColumn,Check,ClipboardList,FileText,FlaskConical,Package,Play,Printer,Plus,Users} from "lucide-react";
 import {BedMark} from "../ui/BedMark";
 import {useEffect,useState} from "react";
+import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {Card,Empty,Head,SearchBox,Table} from "../drawn-work/DrawnWork";
 import {bff} from "../../lib/clinical-bff";
 import {parseOrderSearch} from "../../lib/dashboards/order-search";
 import {readBoards} from "../../lib/beds/read-boards";
-import {handoverShown} from "../../lib/beds/ward-record";
+import {handoverShown,mayAcceptHandover} from "../../lib/beds/ward-record";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {SameNameNote} from "../dashboards/kit";
 import {sameNames} from "../../lib/registry/same-name";
@@ -25,7 +26,8 @@ import {wardViewPath} from "./ward-routes";
 import {RegisterButtons,useStayFacts} from "./WardLists";
 import {ListButtons} from "../drawn-support/ListButtons";
 import {HANDOVER_CHANGED,PrintListButton,WardFormButton} from "./WardDialogs";
-import {useStaffNames} from "../signing/Signatures";
+import {useWardNames} from "./use-ward-names";
+import {useCurrentStaff} from "../app-shell/CurrentStaff";
 import {showTime} from "../../lib/facility-profile";
 import {nursingCall} from "../../lib/nursing/client";
 import {uuidV4} from "../../lib/uuid";
@@ -75,11 +77,14 @@ type WardNote={noteId:string;senderId:string;body:string;status:string;createdAt
 export function WardNotes({l}:{l:"en"|"fr"}){
  const [notes,setNotes]=useState<WardNote[]|"denied"|"failed"|null>(null);const [turn,setTurn]=useState(0);
  const [open,setOpen]=useState<string|null>(null);const [busy,setBusy]=useState(false);const [msg,setMsg]=useState<string|null>(null);
- const [cmd]=useState(()=>new Map<string,string>());const staff=useStaffNames();
+ const [cmd]=useState(()=>new Map<string,string>());const staff=useWardNames();
+ // The service refuses the writer's own acceptance, so the writer is not offered the button.
+ const me=useCurrentStaff()?.toLowerCase()??null,mine=(x:WardNote)=>me!==null&&x.senderId.toLowerCase()===me;
  useEffect(()=>{const on=()=>setTurn(x=>x+1);window.addEventListener(HANDOVER_CHANGED,on);return()=>window.removeEventListener(HANDOVER_CHANGED,on);},[]);
  useEffect(()=>{let live=true;void nursingCall("GET","handover-notes",undefined,"scope=unit&limit=100").then(r=>{if(!live)return;
-  setNotes(r.ok&&Array.isArray(r.data.notes)?(r.data.notes as WardNote[]).filter(x=>typeof x?.noteId==="string"&&typeof x.body==="string"):!r.ok&&(r.status===401||r.status===403)?"denied":"failed");});return()=>{live=false;};},[turn]);
- const list=Array.isArray(notes)?notes:[];const shown=list.find(x=>x.noteId===open)??list.find(x=>x.status==="OPEN")??list[0];
+  setNotes(o=>r.ok&&Array.isArray(r.data.notes)?(r.data.notes as WardNote[]).filter(x=>typeof x?.noteId==="string"&&typeof x.body==="string"):Array.isArray(o)?o:!r.ok&&(r.status===401||r.status===403)?"denied":"failed");});return()=>{live=false;};},[turn]);
+ useAutoRefresh(()=>setTurn(x=>x+1),!busy);
+ const list=Array.isArray(notes)?notes:[];const shown=list.find(x=>x.noteId===open)??list.find(x=>x.status==="OPEN"&&!mine(x))??list.find(x=>x.status==="OPEN")??list[0];
  const wardOf=(b:string)=>{const i=b.indexOf(": ");return i>0&&i<=60?b.slice(0,i):"—";};
  const state=(s:string)=>s==="ACKNOWLEDGED"?tw(l,["Accepted","Acceptée"]):tw(l,["To accept","À accepter"]);
  const accept=async(x:WardNote)=>{
@@ -95,20 +100,20 @@ export function WardNotes({l}:{l:"en"|"fr"}){
      <button key="o" type="button" className="button-secondary b" aria-pressed={shown?.noteId===x.noteId} onClick={()=>setOpen(x.noteId)}><FileText aria-hidden="true"/><span>{tw(l,["Open","Ouvrir"])}</span></button>]}))}/>}
    {list.length===100&&<p className="fnote">{tw(l,["Only the 100 latest are shown.","Seules les 100 dernières sont affichées."])}</p>}
   </Card>
-  {shown&&<Card id="wh-note" title={wardOf(shown.body)+" · "+staff(shown.senderId)} actions={shown.status==="OPEN"?<div className="cx-row"><button type="button" className="button-primary b" disabled={busy} aria-busy={busy} onClick={()=>void accept(shown)}><Check aria-hidden="true"/>{w14(l,"Accept")}</button></div>:undefined}>
+  {shown&&<Card id="wh-note" title={wardOf(shown.body)+" · "+staff(shown.senderId)} actions={shown.status==="OPEN"&&!mine(shown)?<div className="cx-row"><button type="button" className="button-primary b" disabled={busy} aria-busy={busy} onClick={()=>void accept(shown)}><Check aria-hidden="true"/>{w14(l,"Accept")}</button></div>:undefined}>
    <p className="fnote">{w14(l,"Another person accepts.")}</p>{msg&&<p className="fnote" role="status">{msg}</p>}
    <p>{shown.body}</p>{shown.acknowledgedBy&&<p className="fnote">{tw(l,["Accepted by ","Acceptée par "])+staff(shown.acknowledgedBy)}</p>}
   </Card>}
  </>;
 }
 
-type Ho={handoverId:string;patientId:string|null;status:string;situation:string|null;submittedAt:string|null};
+type Ho={handoverId:string;receiverId?:string|null;patientId:string|null;status:string;situation:string|null;submittedAt:string|null};
 /** Drawn handover record (Accept by another person, Print, Message, Patients on this ward). The unit's handovers are read from M10
- *  (nursing handovers, scope=unit; nursing_handover:read on the server). Accepting is done per handover on the nursing handover screen,
- *  so Accept and Print stay off here. */
+ *  (nursing handovers, scope=unit; nursing_handover:read on the server). Accept is offered to the person the handover was given to. */
 function HandoverDetail({l}:{l:"en"|"fr"}){
  const w=(x:string)=>w14(l,x);
  const off=l==="fr"?"Aucune relève à accepter.":"No handover to accept.";
+ const me=useCurrentStaff(),staff=useWardNames();
  const [list,setList]=useState<Ho[]|"off"|null>(null);
  const [turn,setTurn]=useState(0);const [busy,setBusy]=useState(false);const [msg,setMsg]=useState<string|null>(null);
  const [cmd]=useState(()=>new Map<string,string>());
@@ -118,15 +123,18 @@ function HandoverDetail({l}:{l:"en"|"fr"}){
    const r=await fetch("/api/nursing/proxy/handovers?scope=unit&limit=100",{headers:{Accept:"application/json"},credentials:"same-origin",cache:"no-store",redirect:"error"});
    const j=r.status===200?await r.json().catch(()=>null):null;
    const rows=Array.isArray(j?.handovers)?j.handovers:Array.isArray(j?.data?.handovers)?j.data.handovers:null;
-   if(live)setList(rows?rows.filter((h:Ho)=>typeof h?.handoverId==="string"):"off");
-  }catch{if(live)setList("off");}})();
+   if(live)setList(o=>rows?rows.filter((h:Ho)=>typeof h?.handoverId==="string"):Array.isArray(o)?o:"off");
+  }catch{if(live)setList(o=>Array.isArray(o)?o:"off");}})();
   return()=>{live=false;};
  },[turn]);
+ useAutoRefresh(()=>setTurn(x=>x+1),!busy);
  const items=Array.isArray(list)?list:[];
  const [open,setOpen]=useState<string|null>(null);
- const shown=handoverShown(items,open);
- const toAccept=shown?.status==="SUBMITTED"?shown:undefined;
- // Accept: the nursing handover acknowledge command (M10); the server refuses the author (another person accepts) and the wrong unit.
+ const shown=handoverShown(items,open,me);
+ // Only the person it was given to may accept: anybody else is told whom it waits for, instead of a button the service refuses.
+ const toAccept=mayAcceptHandover(shown,me)?shown:undefined;
+ const waitsFor=shown?.status==="SUBMITTED"&&!toAccept&&shown.receiverId?shown.receiverId:null;
+ // Accept: the nursing handover acknowledge command (M10); the server accepts it only from the person it was given to.
  const accept=async()=>{
   if(!toAccept)return;
   const id=toAccept.handoverId;if(!cmd.has(id))cmd.set(id,uuidV4());
@@ -142,9 +150,9 @@ function HandoverDetail({l}:{l:"en"|"fr"}){
   <button key="o" type="button" className="button-secondary b" aria-pressed={shown?.handoverId===h.handoverId} onClick={()=>{setMsg(null);setOpen(h.handoverId);}}><FileText aria-hidden="true"/><span>{tw(l,["Open","Ouvrir"])}</span></button>]}));
  const failed=l==="fr"?"Les relèves n'ont pas pu être lues pour votre rôle.":"Handovers could not be read for your role.";
  return <Card id="wh-detail" title={w("Handover detail")} actions={<div className="cx-row">
-  <button type="button" className="button-primary b" disabled={!toAccept||busy} title={toAccept?undefined:off} onClick={()=>void accept()}><Check aria-hidden="true"/>{w("Accept")}</button>
+  {!waitsFor&&<button type="button" className="button-primary b" disabled={!toAccept||busy} title={toAccept?undefined:off} onClick={()=>void accept()}><Check aria-hidden="true"/>{w("Accept")}</button>}
   <button type="button" className="button-secondary b" disabled={!items.length} onClick={()=>window.print()}><Printer aria-hidden="true"/>{w("Print")}</button></div>}>
-  <p className="fnote">{w("Another person accepts.")}</p>{msg&&<p className="fnote" role="status">{msg}</p>}
+  <p className="fnote">{waitsFor?tw(l,["Waits for ","En attente de "])+staff(waitsFor)+".":w("Another person accepts.")}</p>{msg&&<p className="fnote" role="status">{msg}</p>}
   <h3>{w("Message")}</h3>{list===null?<Empty>{l==="fr"?"Chargement…":"Loading…"}</Empty>:list==="off"?<Empty>{failed}</Empty>:shown?.situation?<><p><b>{shown.patientId?patientLabel(who[shown.patientId],l):"—"}</b>{shown.submittedAt?" · "+showTime(shown.submittedAt):""}</p><p>{shown.situation}</p></>:<Empty>{w("Nothing here.")}</Empty>}
   <Table caption={w("Patients on this ward")} cols={[w("Bed"),w("Patient"),w("Alerts"),w("State"),""]} rows={rows}/>
   {items.length===100&&<p className="fnote">{tw(l,["Only the 100 latest are shown.","Seules les 100 dernières sont affichées."])}</p>}
@@ -168,15 +176,17 @@ async function wardPatients():Promise<WardPatient[]|null>{
 
 /** Drawn "Tests, imaging and blood": the orders of the ward's patients, composed from the existing reads: the clinical order search (laboratory
  *  M11 and imaging M12, limited by the server to the reader's care scope and the module switches) and the blood bank requests (M15). A part
- *  the server refuses is said; nothing is invented. New orders are placed with the drawn buttons (laboratory order form, Send, Attach). */
+ *  the server refuses is said; nothing is invented. New order is offered to a job that may order laboratory tests.
+ *  The drawn Send and Attach had no service behind them and saved nothing: an order is sent when it is saved, and files come with its result. */
 const ORDER_COLS:[string,string][]=[["Patient record","Dossier"],["Kind","Type"],["What is asked","Demande"],["State","État"]];
 /** Open orders of the patients in the ward: laboratory, imaging and blood. */
 function WardOrders({l}:{l:"en"|"fr"}){
  type Row={key:string;what:string;where:string;state:string;patientId:string;bed:string;at:string};
- const [rows,setRows]=useState<Row[]|null>(null);const [notes,setNotes]=useState<string[]>([]);
+ const [rows,setRows]=useState<Row[]|null>(null);const [notes,setNotes]=useState<string[]>([]);const mayOrder=useMayRead("labOrder");
+ const [turn,setTurn]=useState(0);useAutoRefresh(()=>setTurn(x=>x+1),rows!==null,120_000);
  useEffect(()=>{let live=true;void (async()=>{
   const pts=await wardPatients();
-  if(!pts){if(live){setRows([]);setNotes([tw(l,["The ward boards could not be read for your role.","Les tableaux des services n’ont pas pu être lus pour votre rôle."])]);}return;}
+  if(!pts){if(live){setRows(o=>o??[]);setNotes([tw(l,["The ward boards could not be read for your role.","Les tableaux des services n’ont pas pu être lus pour votre rôle."])]);}return;}
   const out:Row[]=[];const miss=new Set<string>();
   const seesBlood=mayRead("bloodRequests");
   if(!seesBlood)miss.add(tw(l,["Blood requests are not shown to your job. The blood bank and the doctor follow them.","Les demandes de sang ne sont pas montrées à votre poste. La banque de sang et le médecin les suivent."]));
@@ -198,12 +208,12 @@ function WardOrders({l}:{l:"en"|"fr"}){
   await Promise.all(Array.from({length:Math.min(4,queue.length)},async()=>{for(let p=queue.shift();p;p=queue.shift())await onePatient(p);}));
   out.sort((a,b)=>b.at.localeCompare(a.at));
   if(live){setRows(out);setNotes([...miss]);}
- })();return()=>{live=false;};},[l]);
+ })();return()=>{live=false;};},[l,turn]);
  const who=usePatientIdentities((rows??[]).map(r=>r.patientId));
  return <>
   <Head variant="stock" icon={FlaskConical} title={w14(l,"Tests, imaging and blood")} sub={tw(l,["Ordered from the ward and followed to the result.","Demandés du service, suivis au résultat."])}/>
   {/* div, not p: these buttons open a dialog, which may not stand inside a paragraph */}
-  <div className="cx-row"><WardFormButton k="order" l={l}/><WardFormButton k="send" l={l}/><WardFormButton k="attach" l={l}/>
+  <div className="cx-row">{mayOrder&&<WardFormButton k="order" l={l}/>}
    <ListButtons l={l} file="ward-orders" title={["Tests, imaging and blood","Examens, imagerie et sang"]} cols={ORDER_COLS} rows={rows?rows.map(r=>[patientLabel(who[r.patientId],l)+" · "+r.bed,r.where,r.what,r.state]):undefined}/></div>
   {notes.map(n=><p key={n} className="fnote" role="status">{n}</p>)}
   <section className="cx-card cx-list" aria-label={w14(l,"Tests, imaging and blood")}>
@@ -272,14 +282,16 @@ function WardInpatients({l}:{l:"en"|"fr"}){
  type Bd={bed:string;status:string;patientId?:string|null;encounterId?:string|null;meta?:{iso?:string;acuity?:string}|null};
  type R={key:string;bed:string;patientId:string;encounterId:string|null;alerts:string[];status:string};
  const [rows,setRows]=useState<R[]|"failed"|null>(null);const [q,setQ]=useState("");
+ const [turn,setTurn]=useState(0);useAutoRefresh(()=>setTurn(x=>x+1),rows!==null);
+ const failed=()=>setRows(o=>Array.isArray(o)?o:"failed"); // a failed read keeps the beds shown
  useEffect(()=>{let live=true;void (async()=>{
   const occ=await bff<{wards?:{wardId:string;name:string}[]}>("beds","GET","occupancy");
-  if(!occ.ok||!Array.isArray(occ.data?.wards)){if(live)setRows("failed");return;}
+  if(!occ.ok||!Array.isArray(occ.data?.wards)){if(live)failed();return;}
   const out:R[]=[];
   const ISO:Record<string,[string,string]>={CONTACT:["Contact isolation","Isolement contact"],DROPLET:["Droplet isolation","Isolement gouttelettes"],AIRBORNE:["Airborne isolation","Isolement air"]};
   const wards=occ.data.wards.slice(0,50),boards=await readBoards(wards.map(w=>w.wardId.toLowerCase()),id=>bff<{beds?:Bd[]}>("beds","GET","board/"+id));
   for(const [i,w] of wards.entries()){
-   const beds=boards[i];if(!beds){if(live)setRows("failed");return;}
+   const beds=boards[i];if(!beds){if(live)failed();return;}
    for(const x of beds)if(x.patientId){
     const al:string[]=[];
     if(x.meta?.iso&&x.meta.iso!=="NONE")al.push(tw(l,ISO[x.meta.iso]??[x.meta.iso,x.meta.iso]));
@@ -288,7 +300,7 @@ function WardInpatients({l}:{l:"en"|"fr"}){
    }
   }
   if(live)setRows(out);
- })();return()=>{live=false;};},[l]);
+ })();return()=>{live=false;};},[l,turn]);
  const list=Array.isArray(rows)?rows:[];
  const who=usePatientIdentities(list.map(r=>r.patientId));
  // HAZ-24: two inpatients of the same name are both marked, also when a search shows only one of them.

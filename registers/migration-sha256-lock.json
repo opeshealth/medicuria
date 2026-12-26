@@ -295,11 +295,19 @@
     "V1398__m11_result_copied_from_a_paper_sheet.sql": "c966a980365437aeff8df115e17dce92afd6b3ef56b7e2ced5dc7b31c90bfe1e",
     "V1399__m10_incident_follow_up_without_update_right.sql": "7c8b68617d8b568c2ae09f7e6feb1e240f1e747ade5bac5496b842e5fff4bc16",
     "V1401__m01_registrar_may_prove_identity.sql": "80ee5d83856d97bdbfca17680bb9ea8fae21d4f539297332fb3b1b0b44fd7a73",
+    "V1402__m07_shipped_safety_lists.sql": "3f79f4c41502a20a723444f5b2b851f29cf9d22d87d0d48c87bd9e972a7c65b3",
     "V1414__m04_corrected_name_reaches_the_kitchen.sql": "92d466e9ea9b9372f9907ffb6d645ba01811076dd41aa7cc61df6d2ec6f33333",
     "V1420__m12_colleague_takes_over_a_draft_report.sql": "1ba39f29a65a2c63f4913e81e6d6a594360b949e190a849586ff95918234aa1e",
     "V1421__m12_corrected_identity_reaches_the_scanner.sql": "bb2f06bf67d44f622778e82b55401215116e622f22806eed1bfa003e1a3086f8",
     "V1445__m11_who_hears_a_critical_value.sql": "9a1c1d7a0212086a5284fa61ae0129be3bd72d83082954325833a09352b45d71",
     "V1446__m05_open_work_when_a_stay_ends.sql": "dddd1a25005e651679178548f481ed665c289a39d8e386b6cd9e2d3e764037b5",
-    "V1450__undelivered_hand_offs_told_another_way.sql": "c5b2b2fc0268be47fd61e903f5d16af265a19d1a6dc4bb522e701f516284f1b9"
+    "V1450__undelivered_hand_offs_told_another_way.sql": "c5b2b2fc0268be47fd61e903f5d16af265a19d1a6dc4bb522e701f516284f1b9",
+    "V1451__m10_pregnancy_that_ended_is_closed.sql": "50ec02be9f6f6e6be8ae9fbaddd0c5f215b842b00078c3c2fc621e843edf6257",
+    "V1453__m05_director_reads_notes_when_opened.sql": "91d5cd757a5be26cb710242bddbd91993d07c351d588357f5d08d4ed0d46557f",
+    "V1455__m10_task_without_published_shift.sql": "5919f89e1c32511fb4ff01bb37134f2fee3909551541efb07f0c9fbba8a8174c",
+    "V1500__m10_m09_open_handover_and_dose_batch.sql": "a00e8504c9865a5b54178454f151c847868ea983d46bc367381105d7122524c6",
+    "V1501__m07_allergies_in_words_for_the_kitchen.sql": "7b08f372df0320272218a09b08c25f1e09b21cc1efd18297e8e208621d6ab553",
+    "V1502__m10_overdue_task_alert_hours.sql": "740cf917a88da36fd3868bb9fa2d48f0900acc9fb3b04d306273bc45636dc08b",
+    "V1507__m08_m09_hospital_witness_list.sql": "8e8239849917ae23a4c5f8f259968bf2b8f684984d849c1fdc6754e7917a3a22"
   }
 }

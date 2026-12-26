@@ -116,7 +116,9 @@ export function LabDrawnScreen({page,start}:{page:LabFlowPage|LabPage;start?:"re
   const critical=page==="results"?takeCriticalNotification():null;
   // Read last in the address and once in memory; the request panel then gets the same patient and visit.
   const patient=takeActivePatient();if(patient)handed.current={patient:patient.patient,encounter:patient.encounter||null};
-  if(critical)setStep({kind:"critical",id:critical});else if(task?.order)setStep({kind:"order",id:task.order});else if(/^[0-9a-f-]{36}$/i.test(asked))setStep({kind:"order",id:asked.toLowerCase()});
+  if(critical)setStep({kind:"critical",id:critical});
+  // Pressed on "Enter result" or "Validate": the panel is about the sample that has arrived, also while another one of the order is awaited.
+  else if(task?.order)setStep({kind:"order",id:task.order,bench:page!=="samples"});else if(/^[0-9a-f-]{36}$/i.test(asked))setStep({kind:"order",id:asked.toLowerCase(),bench:page!=="samples"});
   else if(wanted)register();else if(patient)setStep({kind:"patient",id:patient.patient});
   if(scan)setScanOpen(true);
  },[page,start,register]);
@@ -142,7 +144,7 @@ export function LabDrawnScreen({page,start}:{page:LabFlowPage|LabPage;start?:"re
   <Dw6 className={drawnOverrides.host}><section className="page cx" lang={lang} data-lab-page={page} aria-busy={busy}>
    <div className={pages.bar} style={{margin:0,alignItems:"flex-start"}}><div><h1 className={drawnOverrides.title}>{title}</h1><div className={f.sub}>{sub}</div></div><span className={pages.spacer}/>
     {!blocked&&!topScan&&scanButton}<div ref={setHeadSlot} data-lab-head-slot/></div>
-   <LabScanDialog open={scanOpen} lang={lang} onClose={()=>setScanOpen(false)} onOrder={id=>setStep({kind:"order",id})}/>
+   <LabScanDialog open={scanOpen} lang={lang} onClose={()=>setScanOpen(false)} onOrder={id=>setStep({kind:"order",id,bench:page!=="samples"})}/>
    {blocked?<div role="alert" className={pages.w+" "+f.wr}><span><b>{t.blocked[blocked][0]}</b> {t.blocked[blocked][1]}</span>
      <button type="button" className={pages.chip} onClick={()=>{setBlocked("");setChanged(n=>n+1);}}><RotateCw aria-hidden="true"/>{t.retry}</button></div>
     :awaiting?<><div className={pages.bar}><button type="button" className={pages.chip} aria-pressed onClick={()=>setFollowUp(false)}><Clock4 aria-hidden="true"/>{LAB_PAGE_TEXT[lang].awaited}</button></div>

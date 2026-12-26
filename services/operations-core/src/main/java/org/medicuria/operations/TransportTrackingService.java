@@ -105,14 +105,18 @@ public final class TransportTrackingService {
    // Crew from the latest drawn Dispatch assignment (V920) that names this vehicle's plate.
    "(SELECT c.fields->>'f2' FROM medicuria_operations.transport_register_cases c WHERE c.cell_id=v.cell_id AND c.facility_id=v.facility_id AND c.screen='assign' "+
    " AND upper(btrim(c.fields->>'f1'))=upper(btrim(v.fields->>'plate')) ORDER BY c.created_at DESC LIMIT 1) AS crew "+
-   "FROM medicuria_operations.items v LEFT JOIN LATERAL (SELECT * FROM medicuria_operations.vehicle_positions x WHERE x.cell_id=v.cell_id AND x.facility_id=v.facility_id AND x.vehicle_ref=v.id "+
+   // Every vehicle of the hospital: those of the tracking list, and those added on the Fleet page that the tracking list does not hold (same plate).
+   "FROM (SELECT i.id,i.cell_id,i.facility_id,i.status,i.fields FROM medicuria_operations.items i WHERE i.cell_id=? AND i.facility_id=? AND i.module_id='M25' AND i.record_type='VEHICLE' "+
+   "UNION ALL SELECT n.vehicle_id,n.cell_id,n.facility_id,n.status,jsonb_build_object('plate',n.registration) FROM medicuria_operations.transport_vehicles n WHERE n.cell_id=? AND n.facility_id=? "+
+   " AND NOT EXISTS(SELECT 1 FROM medicuria_operations.items i WHERE i.cell_id=n.cell_id AND i.facility_id=n.facility_id AND i.module_id='M25' AND i.record_type='VEHICLE' "+
+   "  AND "+TransportRegisterService.plate("i.fields->>'plate'")+"="+TransportRegisterService.plate("n.registration")+")) v LEFT JOIN LATERAL (SELECT * FROM medicuria_operations.vehicle_positions x WHERE x.cell_id=v.cell_id AND x.facility_id=v.facility_id AND x.vehicle_ref=v.id "+
    "ORDER BY x.recorded_at DESC,x.position_id LIMIT 1) p ON true "+
    "LEFT JOIN LATERAL (SELECT f.status,k.check_id::text AS fault_check_id,k.version AS fault_check_version FROM medicuria_operations.transport_vehicles f "+
    " LEFT JOIN LATERAL (SELECT q.check_id,q.version FROM medicuria_operations.transport_vehicle_checks q WHERE q.cell_id=f.cell_id AND q.facility_id=f.facility_id "+
    "  AND q.vehicle_id=f.vehicle_id AND q.status='FAULT' ORDER BY q.created_at LIMIT 1) k ON true "+
    " WHERE f.cell_id=v.cell_id AND f.facility_id=v.facility_id AND "+TransportRegisterService.plate("f.registration")+"="+TransportRegisterService.plate("v.fields->>'plate'")+" LIMIT 1) fl ON true "+
-   "WHERE v.cell_id=? AND v.facility_id=? AND v.module_id='M25' AND v.record_type='VEHICLE' ORDER BY v.id LIMIT ?",
-   java.sql.Timestamp.from(staleBefore),a.cell(),a.facility(),limit));
+   "ORDER BY v.id LIMIT ?",
+   java.sql.Timestamp.from(staleBefore),a.cell(),a.facility(),a.cell(),a.facility(),limit));
  }
  public record AvailabilityRequest(UUID commandId,String availability,String reason){}
  /** V921 "Mark busy" / "Back and free": a manual availability, with its reason when given (the drawn step has no reason field), m25:dispatch, audited with an outbox row; a retry with the same commandId replays. */
@@ -128,15 +132,21 @@ public final class TransportTrackingService {
     "WHERE cell_id=? AND facility_id=? AND recorded_by=? AND command_id=?",a.cell(),a.facility(),a.actor(),r.commandId());
    if(!prior.isEmpty())return prior.getFirst();
    var veh=jdbc.queryForList("SELECT version FROM medicuria_operations.items WHERE cell_id=? AND facility_id=? AND id=? AND module_id='M25' AND record_type='VEHICLE'",a.cell(),a.facility(),vehicleId);
-   if(veh.size()!=1)throw new WorkflowViolation("not_found");
+   UUID subject=vehicleId;
+   if(veh.isEmpty()){
+    // A vehicle of the Fleet page is no item of its own: its audit rows point at the transport registers' record, and the digest names the vehicle.
+    if(jdbc.queryForList("SELECT 1 FROM medicuria_operations.transport_vehicles WHERE cell_id=? AND facility_id=? AND vehicle_id=?",a.cell(),a.facility(),vehicleId).isEmpty())throw new WorkflowViolation("not_found");
+    subject=TransportFleetService.auditSubject(jdbc,a);
+    veh=jdbc.queryForList("SELECT version FROM medicuria_operations.items WHERE cell_id=? AND facility_id=? AND id=?",a.cell(),a.facility(),subject);
+   }
    UUID id=UUID.randomUUID();long ver=((Number)veh.getFirst().get("version")).longValue();
    jdbc.update("INSERT INTO medicuria_operations.transport_vehicle_availability_events(event_id,cell_id,facility_id,vehicle_ref,availability,reason,recorded_by,command_id) VALUES(?,?,?,?,?,?,?,?)",
     id,a.cell(),a.facility(),vehicleId,av,reason,a.actor(),r.commandId());
    String sha=StockOfficeService.sha("availability|"+vehicleId+"|"+av+"|"+id);UUID ev=UUID.randomUUID();
    jdbc.update("INSERT INTO medicuria_operations.audit_events(event_id,cell_id,facility_id,item_id,module_id,action,from_status,to_status,item_version,actor_id,command_id,field_digest)"
-    +" VALUES(?,?,?,?,'M25',?,NULL,?,?,?,?,?)",ev,a.cell(),a.facility(),vehicleId,"VEHICLE_MANUAL_"+av,av,ver,a.actor(),r.commandId(),sha);
+    +" VALUES(?,?,?,?,'M25',?,NULL,?,?,?,?,?)",ev,a.cell(),a.facility(),subject,"VEHICLE_MANUAL_"+av,av,ver,a.actor(),r.commandId(),sha);
    jdbc.update("INSERT INTO medicuria_operations.outbox(event_id,cell_id,facility_id,item_id,module_id,event_type,event_version,payload) VALUES(?,?,?,?,'M25',?,?,?::jsonb)",
-    ev,a.cell(),a.facility(),vehicleId,"M25_VEHICLE_MANUAL_"+av,ver,"{\"digest\":\""+sha+"\"}");
+    ev,a.cell(),a.facility(),subject,"M25_VEHICLE_MANUAL_"+av,ver,"{\"digest\":\""+sha+"\"}");
    return jdbc.queryForMap("SELECT event_id::text AS \"eventId\",availability,reason,recorded_at::text AS \"recordedAt\" FROM medicuria_operations.transport_vehicle_availability_events WHERE event_id=?",id);
   });
  }

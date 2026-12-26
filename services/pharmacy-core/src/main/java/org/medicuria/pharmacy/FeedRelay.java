@@ -40,6 +40,8 @@ public final class FeedRelay {
  private static final JsonMapper JSON=JsonMapper.builder().build();
  private static final String S="medicuria_pharmacy.",ORDER_EVENT="medication.order.changed",STOP_EVENT="medication.release.stop_requested";
  private static final int MAX_CLAIMS_PER_PASS=20;
+ /** How often a refused stop, hold or cancellation of a prescription is sent before a person has to look: about 13 minutes, inside the 15 after which the relay counts as late. */
+ static final int CLOSING_TRIES=10;
 
  private final Connections pharmacyDb,sourceDb;private final List<Scope> scopes;private final Client client;private final PharmacyModuleGate gate;private final Policy policy;private final Clock clock;
  private final UUID worker=UUID.randomUUID();
@@ -49,7 +51,11 @@ public final class FeedRelay {
   this.pharmacyDb=pharmacyDb;this.sourceDb=sourceDb;this.scopes=List.copyOf(scopes);this.client=Objects.requireNonNull(client);this.gate=Objects.requireNonNull(gate);this.policy=policy;this.clock=clock;
  }
 
- private interface Work<T>{T run(Connection c)throws SQLException;}
+ private PrescriberNotices prescribers;
+ /** Who hears of a refused prescription; null: nobody, and it only stands on the lists. Set once, before the first pass. */
+ FeedRelay withPrescribers(PrescriberNotices notices){prescribers=notices;return this;}
+
+ interface Work<T>{T run(Connection c)throws SQLException;}
  /** One transaction with two scope values that end with it. Any fault rolls it back. */
  private <T> T scoped(Connections db,String first,String firstValue,String second,String secondValue,Work<T> w)throws SQLException{
   try(Connection c=db.open()){
@@ -58,7 +64,7 @@ public final class FeedRelay {
    try{T out=w.run(c);c.commit();return out;}catch(SQLException|RuntimeException e){try{c.rollback();}catch(SQLException ignored){}throw e;}
   }
  }
- private <T> T local(Scope s,Work<T> w)throws SQLException{return scoped(pharmacyDb,"medicuria.cell",s.cell().toString(),"medicuria.facility",s.facility().toString(),w);}
+ <T> T local(Scope s,Work<T> w)throws SQLException{return scoped(pharmacyDb,"medicuria.cell",s.cell().toString(),"medicuria.facility",s.facility().toString(),w);}
  private <T> T source(Scope s,Work<T> w)throws SQLException{return scoped(sourceDb,"app.tenant_id",s.tenant().toString(),"app.facility_id",s.facility().toString(),w);}
  private static void report(Scope s,String code){System.err.println("{\"level\":\"ERROR\",\"event\":\"m13_feed_relay\",\"code\":\""+code+"\",\"cell\":\""+s.cell()+"\",\"facility\":\""+s.facility()+"\"}");}
 
@@ -83,6 +89,7 @@ public final class FeedRelay {
      for(Row r:rows){if(gate.authorizationRef().isEmpty())break;deliver(s,r,totals);}
     }
    }catch(SQLException e){report(s,"RELAY_STATE_UNAVAILABLE");}
+   if(prescribers!=null)prescribers.tell(this,s);
   }
   return new Summary(false,captured,totals[0],totals[1],totals[2],totals[3]);
  }
@@ -199,7 +206,7 @@ public final class FeedRelay {
     if(feed.shown()!=null)shown=feed.shown();
     if(feed.skip()!=null){o=new Outcome(Result.DELIVERED,feed.skip());skipped=true;}
     else if(feed.refusal()!=null)o=new Outcome(Result.BLOCKED,feed.refusal());
-    else o=classifyOrder(client.order(s,r.eventId(),r.orderRef(),feed.body()));
+    else o=closingAgain(classifyOrder(client.order(s,r.eventId(),r.orderRef(),feed.body())),feed.body(),r.attempts());
    }
   }catch(SQLException|RuntimeException e){o=new Outcome(Result.RETRY,"SOURCE_UNAVAILABLE");}
   record(s,r,o,skipped,shown);
@@ -273,6 +280,13 @@ public final class FeedRelay {
   if(r.status()==-1)return new Outcome(Result.RETRY,r.error());
   if(r.status()==401||r.status()==403||r.status()==429||r.status()>=500)return new Outcome(Result.RETRY,code(r.status(),r.error()));
   return new Outcome(Result.BLOCKED,code(r.status(),r.error()));
+ }
+ /**
+  * A version that ends or holds a prescription and is refused leaves the older version open at the pharmacy, where the medicine could still be handed over. So it is sent
+  * again by itself, and only after the last try it waits for a person ("Not received by the pharmacy", with the reason and "Send again").
+  */
+ static Outcome closingAgain(Outcome o,Map<String,Object> body,int attempts){
+  return o.result()==Result.BLOCKED&&"CANCELLED".equals(body.get("status"))&&attempts<CLOSING_TRIES?new Outcome(Result.RETRY,o.code()):o;
  }
  private static String code(int status,String error){
   String c=error==null?"HTTP_"+status:error.toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9_]","_");

@@ -18,6 +18,7 @@ if [ "$($CL -tAc "SELECT to_regclass('public.practitioner_registry') IS NOT NULL
    [ "$($CL -tAc "SELECT count(*) FROM hospital_facilities WHERE facility_id='$FACILITY' AND facility_code='SYNTHETIC-FACILITY'")" != 1 ]; then
   echo "job clinicians: this is not a seeded test hospital, nothing to do"; exit 0
 fi
+# The radiographer and the radiologist hold no room: they are here so that the imaging lists say who did a scan by name.
 # The professions are those the consultation room page writes (apps/web/lib/consultation/staff-candidates.ts, PROFESSIONS).
 added=0
 while IFS='|' read -r job profession; do
@@ -39,6 +40,8 @@ jobanaesthetist|ANAESTHETIST
 jobdoctor|DOCTOR
 jobmedicaldirector|PHYSICIAN
 jobnurse|NURSE
+jobradiographer|RADIOGRAPHER
+jobradiologist|RADIOLOGIST
 jobspecialistdoctor|SPECIALIST_DOCTOR
 jobsurgeon|SURGEON
 jobtheatrenurse|THEATRE_NURSE

@@ -81,7 +81,7 @@ test("the clinical workspace is the owner's patient page: summary card, one acti
  assert.deepEqual(keys,["overview","vitals","notes","meds","diagnostics","history","visits","followup"]);
  for(const k of keys)assert.equal(chart.split("tab_"+k+":").length-1,2,"EN and FR label for "+k);
  assert.ok(!chart.includes('<aside className="cvw-side"'),"no side column repeating allergies, vitals and medicines");
- assert.match(chart,/screen="M04-S03"[^>]*>[^]*?t\.a_admit/,"Admit opens the admission assessment");
+ assert.match(chart,/data-admit="" onClick=\{\(\)=>setAdmitting\(true\)\}>[^]*?t\.a_admit/,"Admit opens the admission form over the patient");assert.match(readFileSync(new URL("../apps/web/components/encounters/AdmitDrawer.tsx",import.meta.url),"utf8"),/screen="M04-S03"/,"the full admission page stays one press away");
  assert.match(chart,/tabKey="history"[^]*?<PatientDemographicsCard/,"registered details live under Allergies and history");
  assert.match(chart,/\["note","M05-S02",FilePlus2,"a_note"\],\r?\n \["vitals"/,"Write note comes first");
 });

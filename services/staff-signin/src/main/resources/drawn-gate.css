@@ -2,7 +2,7 @@
    Between the "from the drawing" markers: the drawing's sheet (apps/web/styles/drawn/2-doctor.css) with the .dw-2 scope removed, line by line;
    DrawnSheetTest compares each of those lines with that sheet. After them: the drawing's final flat state, then apps/web/styles/gate.css with the
    scope removed, then the parts only these pages need. */
-:root{--sidebar-fg:#FFFFFF;--sidebar-bg:#073656;--sidebar-muted:#C3D2E0;--nav-hover:#104766;--icon-md:20px;--space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-5:24px;--type-body:1rem;--type-helper:.875rem;--lh-helper:1.25rem;--radius-control:6px;--control-height:44px;--control-height-bedside:48px}
+:root{--window-h:100dvh;--sidebar-fg:#FFFFFF;--sidebar-bg:#073656;--sidebar-muted:#C3D2E0;--nav-hover:#104766;--icon-md:20px;--space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-5:24px;--type-body:1rem;--type-helper:.875rem;--lh-helper:1.25rem;--radius-control:6px;--control-height:44px;--control-height-bedside:48px}
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{min-height:100%;background:#073656;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 /* from the drawing: begin */
@@ -49,11 +49,11 @@ label{display:block;font-size:13px;font-weight:700;margin-bottom:5px}
 /* The drawing's final flat state: one navy page, one flat panel, no motion. */
 #gate{background:#073656!important}#gate .gform{background:#0B4468!important;border-radius:8px!important;animation:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 /* gate additions (apps/web/styles/gate.css) */
-#gate.gx{position:relative;min-height:100dvh}
+#gate.gx{position:relative;min-height:var(--window-h)}
 #gate.gx svg{width:var(--icon-md);height:var(--icon-md);flex:none;fill:none;color:inherit}
 #gate.gx :focus-visible{outline:3px solid var(--sidebar-fg);outline-offset:2px}
 
-#gate.gx .gbrand h1{font-size:clamp(2rem,3.6vw,3.5rem);line-height:1.08;overflow-wrap:anywhere}
+#gate.gx .gbrand h1{font-size:clamp(2rem,3.6vw,3.5rem);line-height:1.08;overflow-wrap:break-word;hyphens:auto}
 #gate.gx .gbrand p{max-width:46ch}
 #gate.gx .gx-top{display:flex;align-items:center;flex-wrap:wrap;gap:var(--space-5)}
 
@@ -128,6 +128,39 @@ label{display:block;font-size:13px;font-weight:700;margin-bottom:5px}
 @media(max-width:600px){
  #gate.gx .gx-link,#gate.gx .gform .glang a.sm{min-height:var(--control-height-bedside)}
 }
+
+/* Drawn gate extras on the sign-in page: ECG line colour, server state dot, the quiet "I forgot my PIN" link and the lockout line. */
+#gate.gx .gecg{color:var(--chart-sky)}
+#gate.gx .gtop{color:var(--sidebar-muted)}
+#gate.gx .gtop svg{width:14px;height:14px}
+#gate.gx .gtop .dot[data-off]{background:var(--sidebar-muted)}
+#gate.gx .gform a.sm.gx-forgot{background:transparent;color:var(--sidebar-fg);font-size:var(--type-helper);font-weight:600;height:auto;min-height:var(--control-height)}
+#gate.gx .gform a.sm.gx-forgot:hover{background:var(--nav-hover);filter:none}
+/* The tagline is longer than the drawing's two-line hospital name: keep it left of, and above, the anatomy figure. */
+#gate.gx .gbrand>div:not(.ganat){position:relative;z-index:1}
+@media(min-width:901px){#gate.gx .gbrand h1{max-width:9.5em}
+ /* The anatomy figure and vitals sit absolute at the right of the brand column: keep the text out of their box. */
+ #gate.gx .gbrand>div:not(.ganat){max-width:56%}}
+/* Drawing bands 1500 and 1340: the figure narrows, so the text column gets a little more room and the tagline steps down like the drawing's name. */
+@media(min-width:901px) and (max-width:1500px){#gate.gx .gbrand h1{font-size:clamp(2rem,3.3vw,3rem)}}
+@media(min-width:901px) and (max-width:1340px){#gate.gx .gbrand h1{font-size:clamp(1.75rem,3vw,2.5rem)}#gate.gx .gbrand>div:not(.ganat){max-width:60%}#gate.gx .gbrand p{max-width:none}}
+@media(max-width:900px){#gate.gx .gbrand h1{font-size:2rem;max-width:none}}
+
+/* Sign-in page: quiet links that are buttons, and the drawing's one-line footer across the whole brand panel, under the figure. */
+#gate.gx button.gx-link{padding:0;border:0;background:transparent;font-family:inherit;text-decoration:underline;cursor:pointer}
+#gate.gx .gx-links form{margin:0}
+#gate.gx .gx-show{margin:var(--space-1) 0 var(--space-2)}
+#gate.gx .gx-choice{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-2);margin:0 0 var(--space-3)}
+#gate.gx .gx-choice>span{grid-column:1/-1;font-size:var(--type-helper);font-weight:600}
+#gate.gx .gx-choice>button.sm{width:100%;margin:0;justify-content:center}
+#gate.gx .gfoot2{position:relative;width:100%}
+@media(max-width:600px){#gate.gx button.gx-link{min-height:var(--control-height-bedside)}}
+/* Lock screen: "Not me: sign out" is a quiet line, as drawn, and the job stands under the name. */
+#gate.gx .gform button.sm.gx-quiet{background:transparent!important;color:var(--sidebar-fg)!important;height:auto!important;min-height:var(--control-height);font-size:var(--type-helper);font-weight:600}
+#gate.gx .gform button.sm.gx-quiet:hover{background:var(--nav-hover)!important;filter:none}
+#gate.gx .gwho small{display:block}
+/* The hospital seal in white at the top of the form (owner, 22 December 2026). */
+#gate.gx .gx-white-seal{display:block;width:72px;height:72px;margin:0 0 var(--space-3)}
 /* sign-in pages: form parts the lock screen does not need */
 #gate .gform .gx-field{margin-bottom:var(--space-4)}
 #gate .gform .gx-field label{margin-bottom:0!important}
@@ -147,7 +180,22 @@ label{display:block;font-size:13px;font-weight:700;margin-bottom:5px}
 #gate .gform .choice input:checked+span{background:#fff;color:#073656;border-color:#fff}
 #gate .gform .choice input:focus-visible+span{outline:3px solid #fff;outline-offset:2px}
 #gate .gseal{display:grid;place-items:center}
-#gate.gx .gseal svg{width:60px;height:60px}
+#gate.gx .gseal svg{width:54%;height:54%}
+/* the hospital's panel and the form's title centred under a large seal, as on /login */
+#gate.gx .gbrand{gap:var(--space-5);text-align:center}
+#gate.gx .gbrand>div:not(.ganat){max-width:none}
+#gate.gx .gseal{width:168px;height:168px;margin:0}
+#gate.gx .gx-top{justify-content:center;margin-top:auto}
+#gate.gx .gx-top+div{margin-bottom:auto}
+#gate.gx .gbrand h1{max-width:none;text-wrap:balance}
+#gate.gx .gbrand p{max-width:46ch;margin-inline:auto}
+#gate.gx .gfoot2{flex-direction:column;align-items:center;gap:var(--space-1);overflow-wrap:anywhere}
+#gate.gx .gform h2{text-align:center!important}
+#gate.gx .gform .gsub,#gate.gx .gform .gnote{display:block;text-align:center}
+#gate.gx .gform .glang{justify-content:center!important}
+@media(min-width:901px){#gate.gx .gbrand{align-self:start;min-height:calc(100dvh - 96px)}}
+@media(max-width:900px){#gate.gx .gbrand{gap:var(--space-4)}#gate.gx .gseal{width:128px;height:128px}}
+@media(max-width:600px){#gate.gx .gseal{width:104px;height:104px}}
 #gate .gform .help{margin-top:var(--space-3)}
 #gate .gform .hint a{color:#fff}
 #gate .gform .gx-msg{display:flex;gap:var(--space-2);align-items:flex-start}

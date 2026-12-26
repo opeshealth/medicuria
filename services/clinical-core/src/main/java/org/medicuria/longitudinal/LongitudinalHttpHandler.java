@@ -231,8 +231,10 @@ public final class LongitudinalHttpHandler implements HttpHandler {
       }
       ClinicalResponse.send(x,200,response,requestId);
     }catch(ObservationAdmissionGuard.Refusal ex){reject(x,422,ex.reason().toLowerCase(Locale.ROOT),requestId);}
+     catch(ObservationAdmissionGuard.SetHeld ex){ClinicalResponse.send(x,409,ex.problem(),requestId);}
      catch(ObservationAdmissionGuard.Quarantined ex){reject(x,409,"observation_quarantined",requestId);}
      catch(org.medicuria.persistence.RecordReasonRequired ask){ClinicalResponse.send(x,409,ask.problem(),requestId);}
+     catch(NoteSigningPolicy.AuthorityMissing ex){reject(x,409,"signing_authority_missing",requestId);}
      catch(SecurityException ex){reject(x,404,"not_found",requestId);}
      catch(IllegalArgumentException ex){reject(x,422,"invalid_request",requestId);}
      catch(IllegalStateException ex){reject(x,409,"state_conflict",requestId);}

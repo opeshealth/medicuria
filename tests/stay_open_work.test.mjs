@@ -23,7 +23,8 @@ test("a part that was not read is named and never looks empty",()=>{
  assert.equal(stayWork(empty,[],[],"en").none,true);
  assert.match(stayWork(empty,null,[],"en").gaps[0],/Operation.*could not be read/);assert.equal(stayWork(empty,null,[],"en").none,false);
  assert.equal(stayWork(null,[],[],"fr").gaps.length,3);
- assert.match(stayWork(parseStayWork({...answer,items:[],unavailable:[{kind:"imaging",reason:"forbidden"}]},P,E),[],[],"en").gaps[0],/Imaging/);
+ assert.match(stayWork(parseStayWork({...answer,items:[],unavailable:[{kind:"imaging",reason:"forbidden"}]},P,E),[],[],"en").gaps[0],/Imaging.*your job does not see/);
+ assert.match(stayWork(parseStayWork({...answer,items:[],unavailable:[{kind:"imaging",reason:"module_not_authorized"}]},P,E),[],[],"en").gaps[0],/Imaging could not be read/);
  assert.equal(stayWork(parseStayWork({...answer,items:[],truncated:true},P,E),[],[],"en").none,false);
  assert.equal(parseStayWork(answer,O,E),null);assert.equal(theatreLines({}),null);assert.equal(bloodLines({error:"x"}),null);
 });

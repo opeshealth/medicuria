@@ -1,5 +1,6 @@
 import {FileCheck,ShieldCheck,ShieldX} from "lucide-react";
 import s from "../../../../staff-card/staff-card.module.css";
+import {PrintedTime} from "./PrintedTime";
 
 /**
  * Public check of a printed paper (no sign-in). The QR in the letterhead footer (components/print/letterhead-model.ts) opens this page;
@@ -18,6 +19,10 @@ const copy={
   copy:"Numéro d’exemplaire",of:"sur",printed:"Imprimé le",original:"Original",copyWord:"Copie",
   note:"Cette page indique seulement quel exemplaire de quel document est ce papier. Elle ne donne accès à aucun système de l’hôpital ni à aucun dossier de patient.",notRecorded:"Non renseigné"}
 };
+/** The kinds of printed paper in French; in English the kind reads as it is recorded. */
+const KIND_FR:Record<string,string>={BOUND_DOCUMENT:"Document du dossier",CLINICAL_DOCUMENT:"Document clinique",CONSULTATION_DOCUMENT:"Document de consultation",DOCUMENT:"Document",
+ IMAGING_REGISTER:"Registre d’imagerie",LAB_RESULT_REPORT:"Compte rendu d’analyses",LAB_STOCK_REPORT:"État du stock du laboratoire",LAB_WORKLIST:"Liste de travail du laboratoire",
+ NURSING_SHEET:"Fiche infirmière",OFFICE_DOCUMENT:"Document administratif",PAGE:"Page",PRICE_LIST:"Liste des tarifs",REGISTER_PRINT:"Registre",STATISTICS_REPORT:"Rapport statistique",STATISTICS_SHEET:"Fiche statistique"};
 type Answer={valid?:boolean;documentKind?:string|null;documentTitle?:string|null;documentVersion?:number|null;copyNumber?:number|null;
  printKind?:string|null;printedAt?:string|null;copiesReleased?:number|null};
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -45,7 +50,7 @@ export default async function PrintCheck({params,searchParams}:{params:Promise<{
  const lang=q.lang==="fr"?"fr":"en",t=copy[lang];
  const a=await check(p.cell,p.facility,p.code);
  const v=(x?:string|null)=>x&&x.trim()?x:t.notRecorded;
- const kind=(x?:string|null)=>x?x.replace(/_/g," ").toLowerCase().replace(/^./,c=>c.toUpperCase()):t.notRecorded;
+ const kind=(x?:string|null)=>x&&lang==="fr"&&KIND_FR[x]?KIND_FR[x]:x?x.replace(/_/g," ").toLowerCase().replace(/^./,c=>c.toUpperCase()):t.notRecorded;
  return <main className={s.shell} lang={lang}>
   <section className={s.card} aria-labelledby="print-check-title">
    <h1 id="print-check-title" className={s.head}><FileCheck aria-hidden="true"/>{t.title}</h1>
@@ -57,7 +62,7 @@ export default async function PrintCheck({params,searchParams}:{params:Promise<{
       <dt>{t.kind}</dt><dd>{kind(a.documentKind)}</dd>
       <dt>{t.version}</dt><dd>{a.documentVersion??t.notRecorded}</dd>
       <dt>{t.copy}</dt><dd>{a.copyNumber!=null?`${a.copyNumber} ${t.of} ${a.copiesReleased??a.copyNumber} (${a.printKind==="ORIGINAL"?t.original:t.copyWord})`:t.notRecorded}</dd>
-      <dt>{t.printed}</dt><dd>{a.printedAt?a.printedAt.slice(0,16).replace("T"," "):t.notRecorded}</dd>
+      <dt>{t.printed}</dt><dd>{a.printedAt?<PrintedTime at={a.printedAt}/>:t.notRecorded}</dd>
      </dl>
     </>
     :<p className={`${s.verdict} ${s.bad}`} role="status"><ShieldX aria-hidden="true"/>{t.invalid}</p>}

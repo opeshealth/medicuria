@@ -110,6 +110,51 @@
      "commandId"
     ]
    },
+   "SupplierRegistrationRequest": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "kind": {
+      "type": "string",
+      "maxLength": 240
+     },
+     "categoryId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "contact": {
+      "type": "string",
+      "maxLength": 160
+     },
+     "phone": {
+      "type": "string",
+      "maxLength": 40
+     },
+     "email": {
+      "type": "string",
+      "maxLength": 160
+     },
+     "address": {
+      "type": "string",
+      "maxLength": 240
+     },
+     "taxNumber": {
+      "type": "string",
+      "maxLength": 60
+     },
+     "registrationValidUntil": {
+      "type": "string",
+      "format": "date"
+     },
+     "commandId": {
+      "type": "string",
+      "format": "uuid"
+     }
+    },
+    "required": [
+     "commandId"
+    ]
+   },
    "ApprovalRequest": {
     "type": "object",
     "additionalProperties": false,
@@ -373,6 +418,11 @@
      "currency": {
       "type": "string",
       "pattern": "^[A-Z]{3}$"
+     },
+     "costCentre": {
+      "type": "string",
+      "maxLength": 160,
+      "description": "Department that pays: a request unit of the hospital or a cost centre with a budget (otherwise refused with department_not_found). Left out, the requester's own department."
      },
      "commandId": {
       "type": "string",
@@ -954,6 +1004,116 @@
       "application/json": {
        "schema": {
         "$ref": "#/components/schemas/SupplierEditRequest"
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "supplierId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/operations/M21/procurement/forms/suppliers/{supplierId}/registration": {
+   "post": {
+    "operationId": "ProcurementFormsApi_registerListedSupplier",
+    "summary": "Register a supplier that is already in the list without a registration (for example loaded from an earlier list). Writes the same waiting registration as a new supplier for the existing record: no second supplier, no status change; another person approves it. 409 invalid_transition when it is already registered or no longer SUPPLIER_DRAFT",
+    "tags": [
+     "ProcurementFormsApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "ProcurementFormsApi",
+    "x-required-permission": "m21:create",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility FORCE RLS; scope never read from the request",
+    "responses": {
+     "201": {
+      "description": "Recorded (or the first result of a repeated commandId).",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProcurementForm"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request or refused field (for example reason_required, confirm_required).",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthenticated.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "capability_denied.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found in this facility (RLS).",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "invalid_transition, second_person_required, idempotency_collision, already recorded.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Business rule refused (match_segregation_denied, order_received, contract_ended...).",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SupplierRegistrationRequest"
        }
       }
      }

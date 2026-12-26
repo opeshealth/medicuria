@@ -17,6 +17,7 @@ import {screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
 import {serverMessage,stateLabel} from "../../../../lib/clinical/server-message";
 import {Ambulance,ArrowRight,BarChart3,Bell,CalendarDays,Check,CircleAlert,CircleHelp,FolderOpen,Inbox,ListChecks,MessageSquare,MousePointerClick,PieChart,Send,ArrowRightLeft,User,XCircle,Archive,Building2,MailOpen} from "lucide-react";
 import {REFERRAL_REASONS,referralReasonLabel} from "../../../../lib/referrals/reason-codes";
+import {everyPage} from "../../../../lib/clinical/vitals-line.mjs";
 import {showTime} from "../../../../lib/facility-profile";
 import {EncounterPicker,NotePicker,PatientPicker,patientLabel,usePatientIdentities} from "../../../shared-pickers/pickers";
 import {PatientTaskLink} from "../../../encounters/PatientTaskLink";
@@ -88,12 +89,15 @@ const TEXT={
   more:"Only the newest {n} received referrals are shown.",cut:"The list is long: only the newest {n} referrals are shown.",
   sendTo:"Send to",sendToHint:"The patient’s recorded consent names the hospital. Choose it below.",consent:"Patient consent *",howUrgent:"How urgent",replyBy:"Reply needed by",visit:"Visit",summary:"Signed summary note *",
   summaryHint:"Only a signed note can be sent. It carries the summary, allergies and medicines.",signSend:"Sign and send referral",second:"Your hospital asks another person to authorise the referral before it leaves.",
-  preparedOk:"Referral signed but not sent yet. It is in the Sent list as “Not sent yet”: open it there to send it, or another person sends it if your hospital asks for that.",needHospital:"Choose the hospital the patient is sent to.",hospital:"Hospital the patient is sent to",sentOk:"Referral signed and sent.",sendNow:"Send now",
+  preparedOk:"Referral signed but not sent yet. It is in the Sent list as “Not sent yet”: open it there to send it, or another person sends it if your hospital asks for that.",needHospital:"Choose the hospital the patient is sent to.",hospital:"Hospital the patient is sent to",sentOk:"Referral signed and sent.",waitsOk:"Referral prepared. Your hospital asks another person to authorise it before it leaves; it waits for them in the Sent list as “Not sent yet”.",
+  signNoteSend:"Sign note and send referral",signsNote:"Your note of this visit is signed and sent as the summary. A signed note no longer changes.",noteUnsigned:"Your note was not signed, so nothing was sent. Try again, or sign it on the consultation page.",
+  savedNotSent:"The referral is saved but not sent yet. Press again to send it: it is never written twice.",in1:"Tomorrow",in3:"In 3 days",in7:"In 7 days",addConsent:"Add the patient’s consent",formReading:"Opening the referral form…",formFailed:"The referral form could not be opened, so nothing was sent. Try again.",sendNow:"Send now",
   needPatient:"Choose the patient first.",needConsent:"Choose the patient’s consent first.",needReason:"Choose the reason first.",needSummary:"Choose the visit and its signed summary note.",needReplyBy:"Give the date and time a reply is needed, in the future.",otherPatient:"This consent belongs to another patient.",
   from:"From",notes:"Messages",noNotes:"No message yet.",kinds:{RECEIVED:"Received",INFORMATION_REQUEST:"More information asked",ACCEPTED:"The receiver accepts",DECLINED:"The receiver declines",REMINDER:"Reminder",URGENT:"Marked urgent"} as Record<string,string>,appointment:"Appointment",
   remind:"Send a reminder",reminded:"Reminder recorded; the receiving hospital sees it on the referral.",makeUrgent:"Make it urgent",madeUrgent:"Marked urgent; the receiving hospital sees it on its list.",cancelReason:"Reason for cancelling",cancel:"Cancel referral",cancelled:"Referral cancelled.",
   record:"Record the receiver’s decision",recordNote:"Accepting or refusing needs the issued receiving proof.",closeRead:"Read and close referral",advice:"Reply note *",needAdvice:"Choose the visit and the reply note.",closedOk:"Referral closed.",
-  again:"Correct and send again",againReason:"What was corrected",againOk:"The referral is open for correction. Open the full referral screen to finish it.",closeRef:"Close referral",closeReason:"Reason for closing",attended:"Patient attended",record2:"Open patient record",fullScreen:"Full referral screen",print:"Print letter",
+  again:"Correct and send again",againReason:"What was corrected",againOk:"The referral is open for correction. Open the full referral screen to finish it.",closeRef:"Close referral",closeReason:"Reason for closing",attended:"Patient attended",attendProof:"Proof of attendance",needAttendProof:"Choose the proof that the patient attended first.",attendedOk:"Attendance recorded.",attendLater:"The patient’s attendance is recorded here once the handover to the receiving hospital is confirmed.",
+  notSigned:"This note is not signed yet, so nothing was sent. Sign it first, then come back to the referral.",openNote:"Open the note to sign it",notesReading:"Reading the notes of this visit…",record2:"Open patient record",fullScreen:"Full referral screen",print:"Print letter",
   apptDate:"Appointment date (if accepting)",acceptBook:"Accept and book",message:"Message (needed to decline or ask)",ask:"Ask for more information",declineBack:"Decline and send back",confirmReceipt:"Confirm it was received",
   receiptOk:"Receipt recorded.",answerOk:"Accepted. The referring hospital sees your answer and the date; it records the acceptance with the receiving proof.",askOk:"Question sent to the referring clinician.",declineOk:"Sent back with your reason.",needDate:"Give the appointment date and time, in the future.",needMessage:"Write a short message first.",
   answered:"This referral has been answered.",uncertain:"The answer did not arrive. Press the same button again: nothing is recorded twice.",pending:"An earlier attempt with other details is not settled yet. Send the same details again, or check it on the full referral screen."},
@@ -108,12 +112,15 @@ const TEXT={
   more:"Seules les {n} orientations reçues les plus récentes sont affichées.",cut:"La liste est longue : seules les {n} orientations les plus récentes sont affichées.",
   sendTo:"Envoyer à",sendToHint:"Le consentement enregistré du patient nomme l’hôpital. Choisissez-le ci-dessous.",consent:"Consentement du patient *",howUrgent:"Degré d’urgence",replyBy:"Réponse attendue avant le",visit:"Consultation",summary:"Note de résumé signée *",
   summaryHint:"Seule une note signée peut être envoyée. Elle porte le résumé, les allergies et les médicaments.",signSend:"Signer et envoyer l’orientation",second:"Votre hôpital demande qu’une autre personne autorise l’orientation avant son départ.",
-  preparedOk:"Orientation signée mais pas encore envoyée. Elle figure dans Envoyées comme « Pas encore envoyée » : ouvrez-la pour l’envoyer, ou une autre personne l’envoie si votre hôpital le demande.",needHospital:"Choisissez l’hôpital où le patient est envoyé.",hospital:"Hôpital où le patient est envoyé",sentOk:"Orientation signée et envoyée.",sendNow:"Envoyer maintenant",
+  preparedOk:"Orientation signée mais pas encore envoyée. Elle figure dans Envoyées comme « Pas encore envoyée » : ouvrez-la pour l’envoyer, ou une autre personne l’envoie si votre hôpital le demande.",needHospital:"Choisissez l’hôpital où le patient est envoyé.",hospital:"Hôpital où le patient est envoyé",sentOk:"Orientation signée et envoyée.",waitsOk:"Orientation préparée. Votre hôpital demande qu’une autre personne l’autorise avant son départ ; elle l’attend dans Envoyées comme « Pas encore envoyée ».",
+  signNoteSend:"Signer la note et envoyer l’orientation",signsNote:"Votre note de cette consultation est signée et envoyée comme résumé. Une note signée ne change plus.",noteUnsigned:"Votre note n’a pas été signée : rien n’a été envoyé. Réessayez, ou signez-la sur la page de consultation.",
+  savedNotSent:"L’orientation est enregistrée mais pas encore envoyée. Appuyez de nouveau pour l’envoyer : elle n’est jamais écrite deux fois.",in1:"Demain",in3:"Dans 3 jours",in7:"Dans 7 jours",addConsent:"Ajouter le consentement du patient",formReading:"Ouverture du formulaire d’orientation…",formFailed:"Le formulaire d’orientation n’a pas pu être ouvert : rien n’a été envoyé. Réessayez.",sendNow:"Envoyer maintenant",
   needPatient:"Choisissez d’abord le patient.",needConsent:"Choisissez d’abord le consentement du patient.",needReason:"Choisissez d’abord le motif.",needSummary:"Choisissez la consultation et sa note de résumé signée.",needReplyBy:"Indiquez la date et l’heure de réponse attendues, dans le futur.",otherPatient:"Ce consentement concerne un autre patient.",
   from:"De",notes:"Messages",noNotes:"Aucun message.",kinds:{RECEIVED:"Reçue",INFORMATION_REQUEST:"Informations demandées",ACCEPTED:"Le receveur accepte",DECLINED:"Le receveur refuse",REMINDER:"Rappel",URGENT:"Marquée urgente"} as Record<string,string>,appointment:"Rendez-vous",
   remind:"Envoyer un rappel",reminded:"Rappel enregistré ; l’hôpital receveur le voit sur l’orientation.",makeUrgent:"Rendre urgente",madeUrgent:"Marquée urgente ; l’hôpital receveur le voit dans sa liste.",cancelReason:"Motif d’annulation",cancel:"Annuler l’orientation",cancelled:"Orientation annulée.",
   record:"Enregistrer la décision du receveur",recordNote:"L’acceptation ou le refus exige la preuve de réception émise.",closeRead:"Lire et clore l’orientation",advice:"Note de réponse *",needAdvice:"Choisissez la consultation et la note de réponse.",closedOk:"Orientation close.",
-  again:"Corriger et renvoyer",againReason:"Ce qui a été corrigé",againOk:"L’orientation est ouverte à la correction. Ouvrez l’écran complet pour la terminer.",closeRef:"Clore l’orientation",closeReason:"Motif de clôture",attended:"Patient présent",record2:"Ouvrir le dossier du patient",fullScreen:"Écran complet des orientations",print:"Imprimer la lettre",
+  again:"Corriger et renvoyer",againReason:"Ce qui a été corrigé",againOk:"L’orientation est ouverte à la correction. Ouvrez l’écran complet pour la terminer.",closeRef:"Clore l’orientation",closeReason:"Motif de clôture",attended:"Patient présent",attendProof:"Preuve de présence",needAttendProof:"Choisissez d’abord la preuve que le patient s’est présenté.",attendedOk:"Présence enregistrée.",attendLater:"La présence du patient s’enregistre ici dès que le transfert vers l’hôpital receveur est confirmé.",
+  notSigned:"Cette note n’est pas encore signée ; rien n’a été envoyé. Signez-la d’abord, puis revenez à l’orientation.",openNote:"Ouvrir la note à signer",notesReading:"Lecture des notes de cette visite…",record2:"Ouvrir le dossier du patient",fullScreen:"Écran complet des orientations",print:"Imprimer la lettre",
   apptDate:"Date du rendez-vous (si acceptée)",acceptBook:"Accepter et fixer la date",message:"Message (obligatoire pour refuser ou demander)",ask:"Demander des informations",declineBack:"Refuser et renvoyer",confirmReceipt:"Confirmer la réception",
   receiptOk:"Réception enregistrée.",answerOk:"Acceptée. L’hôpital référent voit votre réponse et la date ; il enregistre l’acceptation avec la preuve de réception.",askOk:"Question envoyée au clinicien référent.",declineOk:"Renvoyée avec votre motif.",needDate:"Indiquez la date et l’heure du rendez-vous, dans le futur.",needMessage:"Écrivez d’abord un court message.",
   answered:"Cette orientation a reçu une réponse.",uncertain:"La réponse n’est pas arrivée. Appuyez de nouveau sur le même bouton : rien n’est enregistré deux fois.",pending:"Une tentative antérieure avec d’autres informations n’est pas réglée. Renvoyez les mêmes informations, ou vérifiez-la sur l’écran complet des orientations."},
@@ -189,11 +196,13 @@ function parseLetterSetting(body:unknown):{on:boolean}|null{
  return Array.isArray(list)?{on:(list as {key?:unknown;value?:unknown}[]).some(x=>x?.key==="referral_letter_on_each_row"&&x.value===true)}:null;
 }
 /** Whether this hospital wants a second person to authorise a referral, and the patient's consent proof for it (both off by default); the service decides again on every step. */
-function parseReferralRules(body:unknown):{second:boolean;consent:boolean}|null{
+function parseReferralRules(body:unknown):{second:boolean;consent:boolean;proofs:boolean}|null{
  const list=body&&typeof body==="object"?(body as {settings?:unknown}).settings:null;
  if(!Array.isArray(list))return null;
  const on=(key:string)=>(list as {key?:unknown;value?:unknown}[]).some(x=>x?.key===key&&x.value===true);
- return {second:on("referral_second_person"),consent:on("referral_consent_required")};
+ return {second:on("referral_second_person"),consent:on("referral_consent_required"),
+  // An older service does not say it: then the list is asked for, as before.
+  proofs:(body as {mayReadProofs?:unknown}).mayReadProofs!==false};
 }
 type Words=(typeof TEXT)[Lang];
 /** One command at a time, through the same intent ledger as the referral workbench: a retry after a lost reply reuses its key. True when recorded. */
@@ -208,16 +217,16 @@ function useReferralCommand(scope:()=>string,t:Words,lang:Lang){
    const r=await referralApi<unknown>("POST",route,{body,command:{key:intent.key,scope:scope()}});
    // A definite refusal settles the attempt; an answer that never arrived keeps its key for the retry.
    if(r.ok||(r.status>=400&&r.status<500))await ledger.finish(intent.key);
-   if(!r.ok)setError(r.status===0||r.status>=500?t.uncertain:t.refused+serverMessage(r.error,lang));
+   if(!r.ok)setError(r.error==="document_not_signed"?t.notSigned:r.status===0||r.status>=500?t.uncertain:t.refused+serverMessage(r.error,lang));
    if(r.ok)answer?.(r.data);
    return r.ok;
   }catch(e){setError(e instanceof Error&&e.message==="referral_pending_changed"?t.pending:t.refused+serverMessage("request_failed",lang));return false;}
   finally{sending.current=false;setBusy(false);}
  },[scope,t,lang]);
  /** Authorises (when still a draft) and sends one of the reader's own referrals. The service refuses it when the hospital asks for a second person. */
- const sendOwn=useCallback(async(id:string,status:string,version:number):Promise<boolean>=>{
+ const sendOwn=useCallback(async(id:string,status:string,version:number,/** Told as soon as the authorisation is recorded, so that a later press sends only what is missing. */onAuthorised?:(version:number)=>void):Promise<boolean>=>{
   let v=version;
-  if(status==="DRAFT"){if(!(await run("action/"+id+"/authorize",{expectedVersion:v,proofId:null})))return false;v+=1;}
+  if(status==="DRAFT"){if(!(await run("action/"+id+"/authorize",{expectedVersion:v,proofId:null})))return false;v+=1;onAuthorised?.(v);}
   return run("action/"+id+"/send",{expectedVersion:v,proofId:null});
  },[run]);
  return {busy,error,setError,run,sendOwn};
@@ -337,46 +346,79 @@ const future=(v:string)=>{const at=Date.parse(v);return Number.isFinite(at)&&at>
 
 /** "Refer a patient", as drawn: the form beside the letter. The consent names the hospital, the signed note is the summary (its fingerprint is
  *  computed by the server). It prepares the referral and sends it at once; where the hospital asks for a second person it stays "Not sent yet" for them. */
-function ReferPanel({lang,scope,fullScreen,hospitals,onClose,onDone}:{hospitals:string[];lang:Lang;scope:()=>string;fullScreen:boolean;onClose:()=>void;onDone:(m:string)=>void}){
+function ReferPanel({lang,scope,fullScreen,hospitals,onClose,onDone,start}:{/** The patient and visit the form was opened from; absent on the Referrals page. */start?:ReferStart;hospitals:string[];lang:Lang;scope:()=>string;fullScreen:boolean;onClose:()=>void;onDone:(m:string)=>void}){
  const t=TEXT[lang],{busy,error,setError,run,sendOwn}=useReferralCommand(scope,t,lang);
  const rules=useJsonRead("/api/referrals/proxy/register-settings",parseReferralRules).data,second=rules?.second===true,needConsent=rules?.consent===true;
- const [patient,setPatient]=useState(""),[consent,setConsent]=useState(""),[to,setTo]=useState(""),[toName,setToName]=useState(""),[urgency,setUrgency]=useState("ROUTINE"),[reason,setReason]=useState("");
- const [visit,setVisit]=useState(""),[note,setNote]=useState(""),[replyBy,setReplyBy]=useState("");
- const who=usePatientIdentities(patient?[patient]:[]),places=useHospitals().data;
+ const [patient,setPatient]=useState(start?.patient??""),[consent,setConsent]=useState(""),[to,setTo]=useState(""),[toName,setToName]=useState(""),[fromProof,setFromProof]=useState(false),[urgency,setUrgency]=useState("ROUTINE"),[reason,setReason]=useState("");
+ const [visit,setVisit]=useState(start?.encounter??""),[note,setNote]=useState(""),[replyBy,setReplyBy]=useState("");
+ // Opened from the consultation: the visit's signed note is taken by itself. When only the doctor's own draft exists, the one press signs it first,
+ // and the button says so. "unread" keeps the ordinary list of notes on the form.
+ const signedNotes=useSignedNotes(start),mustSign=!!start?.signNote&&!note&&Array.isArray(signedNotes)&&signedNotes.length===0,[signing,setSigning]=useState(false);
+ // Until the notes are read nobody can say which note goes with the referral, so the button waits instead of asking for a field the form does not show.
+ const notesReading=!!start&&signedNotes==="reading";
+ useEffect(()=>{if(Array.isArray(signedNotes)&&signedNotes.length===1)setNote(signedNotes[0]);},[signedNotes]);
+ /** The referral already saved while a later step is missing: pressing again goes on from there and never writes a second one. */
+ const kept=useRef<{id:string;status:string;version:number}|null>(null),[saved,setSaved]=useState(false);
+ const who=usePatientIdentities(patient?[patient]:[]),places=useHospitals().data,[moreOpen,setMoreOpen]=useState(false);
  const send=async()=>{
-  const missing=!patient?t.needPatient:needConsent&&!consent?t.needConsent:!UUID.test(to)?t.needHospital:!reason?t.needReason:!visit||!note?t.needSummary:!future(replyBy)?t.needReplyBy:"";
+  if(notesReading)return;
+  const missing=!patient?t.needPatient:needConsent&&!consent?t.needConsent:!UUID.test(to)?t.needHospital:!reason?t.needReason:!visit||(!note&&!mustSign)?t.needSummary:!future(replyBy)&&!saved?t.needReplyBy:"";
   if(missing){setError(missing);return;}
+  if(kept.current){await finish();return;}
+  let summary=note;
+  if(!summary&&start?.signNote){
+   setSigning(true);summary=await start.signNote()??"";setSigning(false);
+   if(!summary){setError(t.noteUnsigned);return;}
+   setNote(summary);
+  }
   let made="";
-  if(await run("create",{patientRef:patient,recipientFacility:to,reasonCode:reason,consentProofId:consent||null,summary:{encounterId:visit,noteId:note},urgency,
-   responseDeadline:new Date(replyBy).toISOString(),documents:[]},d=>{const id=(d as {id?:unknown}|null)?.id;if(typeof id==="string"&&UUID.test(id))made=id;}))
-   // The referral is saved whatever happens next: when it cannot be sent now it is said, and it waits in the Sent list.
-   onDone(made&&!second&&await sendOwn(made,"DRAFT",1)?t.sentOk:t.preparedOk);
+  if(await run("create",{patientRef:patient,recipientFacility:to,reasonCode:reason,consentProofId:consent||null,summary:{encounterId:visit,noteId:summary},urgency,
+   responseDeadline:new Date(replyBy).toISOString(),documents:[]},d=>{const id=(d as {id?:unknown}|null)?.id;if(typeof id==="string"&&UUID.test(id))made=id;})){
+   if(!made){onDone(t.preparedOk);return;}
+   if(second){onDone(t.waitsOk);return;}
+   kept.current={id:made,status:"DRAFT",version:1};setSaved(true);await finish();
+  }
  };
+ /** Authorises and sends the saved referral. When a step fails the form stays open, says why, and the same button goes on from that step. */
+ const finish=async()=>{
+  const k=kept.current;if(!k)return;
+  if(await sendOwn(k.id,k.status,k.version,version=>{kept.current={...k,status:"AUTHORIZED",version};}))onDone(t.sentOk);
+ };
+ const close=()=>saved?onDone(t.preparedOk):onClose();
  const levels=[["ROUTINE",t.routine],["URGENT",t.urgent],["EMERGENCY",t.emergency]] as const;
- return <Drawer title={t.refer} onClose={onClose} lang={lang} width={900}><div className={cx.grid2}>
+ return <Drawer title={start?t.refer+" · "+start.name:t.refer} onClose={()=>{if(!busy&&!signing)close();}} lang={lang} width={900}><div className={cx.grid2}>
   <div>
-   <PatientPicker id="rp-patient" lang={lang} label={t.patient} value={patient} onChange={v=>{setPatient(v);setConsent("");setTo("");setToName("");setVisit("");setNote("");
+   <fieldset className={k.plain} disabled={saved}>
+   {!start&&<PatientPicker id="rp-patient" lang={lang} label={t.patient} value={patient} onChange={v=>{setPatient(v);setConsent("");setTo("");setToName("");setFromProof(false);setVisit("");setNote("");
     // Another patient: nothing written about the previous one stays.
-    setUrgency("ROUTINE");setReason("");setReplyBy("");setError("");}}/>
+    setUrgency("ROUTINE");setReason("");setReplyBy("");setError("");}}/>}
    {needConsent&&<p className={cx.note}>{t.sendToHint}</p>}
-   <EvidenceProofPicker label={t.consent} lang={lang} kind="PATIENT_CONSENT" referralId={null} required={needConsent} value={consent} patient={patient||undefined}
+   {/* An optional consent does not stand in the way of the form: it is added with its own button. */}
+   {(needConsent||moreOpen)&&<EvidenceProofPicker label={needConsent?t.consent:t.consent.replace(" *","")} lang={lang} kind="PATIENT_CONSENT" referralId={null} required={needConsent} value={consent} patient={patient||undefined} mayRead={rules?.proofs!==false}
     onChange={(id,proof)=>{
      // Wrong-patient check: a consent of another patient is never taken over.
      if(proof&&patient&&proof.patientRef.toLowerCase()!==patient.toLowerCase()){setError(t.otherPatient);return;}
-     setConsent(id);setToName("");if(proof)setTo(proof.recipientFacility);else if(consent)setTo("");if(proof&&!patient)setPatient(proof.patientRef.toLowerCase());setError("");}}/>
-   {/* Without a consent the doctor names the hospital: one this hospital has already exchanged referrals with, or another one by name. */}
-   {!consent&&!needConsent&&<HospitalField id="rp-to" label={t.hospital+" *"} lang={lang} value={to} known={hospitals} onChange={(id,name)=>{setTo(id);setToName(name);setError("");}}/>}
+     setConsent(id);if(proof){setTo(proof.recipientFacility);setToName("");setFromProof(true);}else if(fromProof){setTo("");setToName("");setFromProof(false);}if(proof&&!patient)setPatient(proof.patientRef.toLowerCase());setError("");}}/>}
+   {/* A consent chosen from the list names the hospital. Otherwise, also with a reference entered by hand, the doctor names it; the service refuses a
+       consent given for another hospital. */}
+   {!fromProof&&(!needConsent||!!consent||rules?.proofs===false)&&<HospitalField id="rp-to" label={t.hospital+" *"} lang={lang} value={to} known={hospitals} onChange={(id,name)=>{setTo(id);setToName(name);setError("");}}/>}
    <div role="group" aria-label={t.howUrgent}><b>{t.howUrgent}</b><div className={cx.f}>{levels.map(([c,w])=>
     <button key={c} type="button" className={cx.sm+(urgency===c?" "+cx.p:"")} aria-pressed={urgency===c} onClick={()=>setUrgency(c)}>{w}</button>)}</div></div>
    <div className={cx.gap10}/>
    <Choose id="rp-reason" label={t.reason+" *"} lang={lang} options={REFERRAL_REASONS} value={reason} onChange={setReason}/>
    <Field id="rp-reply" label={t.replyBy+" *"}><FacilityDateTimeInput id="rp-reply" lang={lang} mode="iso" value={replyBy} onChange={setReplyBy}/></Field>
-   <EncounterPicker id="rp-visit" lang={lang} label={t.visit} patient={patient} value={visit} onChange={v=>{setVisit(v);setNote("");}}/>
-   <NotePicker id="rp-note" lang={lang} label={t.summary} patient={patient} encounter={visit} value={note} onChange={setNote}/>
-   <p className={cx.note}>{t.summaryHint}</p>
+   {start&&<div role="group" aria-label={t.replyBy} className={cx.acts}>{([[1,t.in1],[3,t.in3],[7,t.in7]] as const).map(([days,w])=>
+    <button key={days} type="button" className={cx.sm} onClick={()=>setReplyBy(new Date(Date.now()+days*86400000).toISOString())}>{w}</button>)}</div>}
+   {!start&&<EncounterPicker id="rp-visit" lang={lang} label={t.visit} patient={patient} value={visit} onChange={v=>{setVisit(v);setNote("");}}/>}
+   {mustSign?<p className={cx.note}>{t.signsNote}</p>:<><NotePicker id="rp-note" lang={lang} label={t.summary} patient={patient} encounter={visit} value={note} onChange={setNote}/>
+   <p className={cx.note}>{t.summaryHint}</p></>}
+   {!needConsent&&!moreOpen&&<Btn icon={FolderOpen} onClick={()=>setMoreOpen(true)}>{t.addConsent}</Btn>}
+   </fieldset>
    {error&&<p role="alert">{error}</p>}
-   <Btn primary wide tall icon={Send} busy={busy} onClick={()=>void send()}>{t.signSend}</Btn>{second&&<p className={cx.note}>{t.second}</p>}
-   {fullScreen&&(patient?<PatientTaskLink screen="M16-S02" patient={patient} className="button-secondary"><ArrowRight aria-hidden="true"/>{t.fullScreen}</PatientTaskLink>
+   {error===t.notSigned&&<NoteToSign patient={patient} encounter={visit} note={note} words={t.openNote} onNavigate={close}/>}
+   {saved&&!busy&&<p className={cx.note} role="status">{t.savedNotSent}</p>}
+   <Btn primary wide tall icon={Send} busy={busy||signing||notesReading} onClick={()=>void send()}>{notesReading?t.notesReading:mustSign?t.signNoteSend:t.signSend}</Btn>{second&&<p className={cx.note}>{t.second}</p>}
+   {fullScreen&&(patient?<PatientTaskLink screen="M16-S02" patient={patient} className={start?cx.sm:"button-secondary"} encounter={start?.encounter}><ArrowRight aria-hidden="true"/>{t.fullScreen}</PatientTaskLink>
     :<Btn wide icon={ArrowRight} href={screenPath("M16-S02")}>{t.fullScreen}</Btn>)}
   </div>
   <div><h3 className={cx.chartTitle}>{t.letter}</h3><dl>
@@ -384,6 +426,41 @@ function ReferPanel({lang,scope,fullScreen,hospitals,onClose,onDone}:{hospitals:
    <div><dt>{t.urgency}</dt><dd>{levels.find(([c])=>c===urgency)?.[1]}</dd></div><div><dt>{t.reason}</dt><dd>{reason?referralReasonLabel(reason,lang):"—"}</dd></div>
    <div><dt>{t.replyBy}</dt><dd>{future(replyBy)?showTime(new Date(replyBy).toISOString()):"—"}</dd></div></dl><Pill tone="warning">{t.prepared}</Pill></div>
  </div></Drawer>;
+}
+
+/** The way to the note that stopped a referral: it opens in its editor, where its author signs it. */
+function NoteToSign({patient,encounter,note,words,onNavigate}:{patient:string;encounter:string;note:string;words:string;onNavigate?:()=>void}){
+ return <PatientTaskLink screen="M05-S02" patient={patient} encounter={encounter} note={note} className="button-secondary" onNavigate={onNavigate}><FolderOpen aria-hidden="true"/>{words}</PatientTaskLink>;
+}
+/** A patient's visit the referral form was opened from. */
+export type ReferStart={patient:string;encounter:string;name:string;/** Signs the doctor's own note of this visit and answers its id, null when it was not signed. Absent when there is no such note. */signNote?:()=>Promise<string|null>};
+/** The signed notes of the visit that may be sent; a confidential note is never taken by itself. */
+function useSignedNotes(start:ReferStart|undefined):string[]|"reading"|"unread"{
+ const [found,setFound]=useState<string[]|"reading"|"unread">("reading"),patient=start?.patient.toLowerCase()??"",encounter=start?.encounter.toLowerCase()??"";
+ useEffect(()=>{
+  if(!patient||!encounter){setFound("unread");return;}
+  let live=true;setFound("reading");
+  // Every page of the visit's notes, so the note signed last is among them; one page that fails is "not read".
+  // The button waits for this answer: after ten seconds in all without one the ordinary list of notes is offered.
+  const limit=AbortSignal.timeout(10_000);
+  void everyPage<{id:string;status:string;confidential:boolean}>("/api/clinical/longitudinal/"+patient+"/"+encounter+"/note-index",async address=>{
+   const r=await fetch(address,{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"},signal:limit});return r.status===200?await r.json():null;}).catch(()=>null)
+   .then(rows=>{if(live)setFound(Array.isArray(rows)?rows.filter(n=>(n.status==="SIGNED"||n.status==="AMENDED")&&!n.confidential).map(n=>n.id):"unread");});
+  return()=>{live=false;};
+ },[patient,encounter]);
+ return found;
+}
+/** "Refer" in the consultation: the same form over the patient's page, for this patient and this visit. It closes with one line saying what happened. */
+export function ReferDrawer({start,lang,onClose}:{start:ReferStart;lang:Lang;onClose:()=>void}){
+ const t=TEXT[lang],[ready,setReady]=useState<"reading"|"ready"|"failed">("reading"),[done,setDone]=useState("");
+ const scope=useRef(""),read=useCallback(()=>scope.current,[]);
+ // The command scope belongs to the signed-in person; without it a repeated press could not be recognised, so nothing is sent before it is read.
+ useEffect(()=>{let live=true;void referralApi("GET","page",{query:{limit:1}}).then(r=>{if(!live)return;if(r.ok)scope.current=r.commandScope??"";setReady(r.ok?"ready":"failed");});return()=>{live=false;};},[]);
+ if(ready==="ready"&&!done)return <ReferPanel lang={lang} scope={read} fullScreen hospitals={[]} start={start} onClose={onClose} onDone={setDone}/>;
+ return <Drawer title={t.refer+" · "+start.name} onClose={onClose} lang={lang}>
+  <p role={ready==="failed"?"alert":"status"}>{done||(ready==="failed"?t.formFailed:t.formReading)}</p>
+  {ready==="failed"&&<Acts><PatientTaskLink screen="M16-S02" patient={start.patient} encounter={start.encounter} className={cx.sm}><ArrowRight aria-hidden="true"/>{t.fullScreen}</PatientTaskLink></Acts>}
+ </Drawer>;
 }
 
 /** "Open" on one of our own referrals: the drawn actions of its present step, and the receiver's decision recorded on its issued proof. */
@@ -421,7 +498,11 @@ function SentPanel({r,name,lang,scope,fullScreen,onClose,onDone,onPrint}:PanelPr
     <Choose id="rs-cancel" label={t.cancelReason} lang={lang} options={CANCELLING} value={why} onChange={setWhy}/>
     <Btn wide icon={XCircle} busy={busy} onClick={stop}>{t.cancel}</Btn></>}
    {status==="ACCEPTED"&&mayAsk&&<Btn wide icon={Ambulance} href="/workforce/transport/transport-requests">{t.transport}</Btn>}
-   {["ACCEPTED","TRANSFERRED"].includes(status)&&r.patientId&&<PatientTaskLink screen={status==="ACCEPTED"?"M16-S04":"M16-S05"} patient={r.patientId} className="button-primary"><Check aria-hidden="true"/>{t.attended}</PatientTaskLink>}
+   {status==="ACCEPTED"&&<p className={cx.note}>{t.attendLater}</p>}
+   {/* Recorded here: for a doctor the addresses of the handover and attendance screens open Handover and Follow-ups, where it cannot be recorded. */}
+   {status==="TRANSFERRED"&&<>
+    <EvidenceProofPicker label={t.attendProof} lang={lang} kind="FOLLOWUP_VERIFICATION" referralId={r.id} required version={expectedVersion} value={proof} onChange={p=>setProof(p)}/>
+    <Btn primary wide icon={Check} busy={busy} onClick={()=>{if(!proof.trim()){setError(t.needAttendProof);return;}void act("attend",{proofId:proof.trim()},t.attendedOk);}}>{t.attended}</Btn></>}
    {status==="ATTENDED"&&r.patientId&&<>
     <EncounterPicker id="rs-visit" lang={lang} label={t.visit} patient={r.patientId} value={visit} onChange={v=>{setVisit(v);setNote("");}}/>
     <NotePicker id="rs-note" lang={lang} label={t.advice} patient={r.patientId} encounter={visit} value={note} onChange={setNote}/>
@@ -433,6 +514,7 @@ function SentPanel({r,name,lang,scope,fullScreen,onClose,onDone,onPrint}:PanelPr
     <Choose id="rs-stop" label={t.closeReason} lang={lang} options={CANCELLING} value={why} onChange={setWhy}/>
     <Btn wide icon={XCircle} busy={busy} onClick={stop}>{t.closeRef}</Btn></>}
    {error&&<p role="alert">{error}</p>}
+   {error===t.notSigned&&r.patientId&&<NoteToSign patient={r.patientId} encounter={visit} note={note} words={t.openNote}/>}
    {status==="SENT"&&<details open={!!r.answer}><summary>{t.record}</summary><p className={cx.note}>{t.recordNote}</p>
     <EvidenceProofPicker label={t.proof} lang={lang} kind="RECEIVING_DECISION" referralId={r.id} required version={expectedVersion} value={proof} onChange={p=>setProof(p)}/>
     <Choose id="rs-capacity" label={t.capacity} lang={lang} options={CAPACITY} value={capacity} onChange={setCapacity}/>

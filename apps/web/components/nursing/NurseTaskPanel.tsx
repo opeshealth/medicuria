@@ -27,6 +27,7 @@ import {commandIds,isId,priorityLabel,refusal} from "../../lib/nursing/task-dire
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import {PatientTaskLink} from "../encounters/PatientTaskLink";
 import {usePatientIdentities} from "../shared-pickers/pickers";
+import {tooLong} from "../../lib/clinical/kept-text.mjs";
 import d2 from "./nurse-drawn-2.module.css";
 
 type Json=Record<string,unknown>;
@@ -112,7 +113,8 @@ export function NurseTaskPanel({task,mine,lang,onClose,onChanged}:{task:Json;min
   const words=[result.trim()&&t.result+": "+result.trim(),note.trim()].filter(Boolean).join(". ");
   if(!words){setError(t.writeFirst);return;}
   if(late!==null&&!note.trim()){setError(t.lateNote);return;}
-  void send("perform",{note:words.slice(0,500)},t.recorded);
+  const long=tooLong(lang,t.result+" + "+t.note,words,500);if(long){setError(long);return;}
+  void send("perform",{note:words},t.recorded);
  };
  // V600 "Skip this round": the written note is the reason; the next round is still created.
  const skipRound=async()=>{

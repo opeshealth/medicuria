@@ -5,20 +5,20 @@
  */
 import type {ReactNode} from "react";
 import {DocTable,type FormSpec,type Field} from "../../dashboards/dw/dw";
-import {INCIDENT_CATEGORIES,INCIDENT_SEVERITIES,incidentBody,incidentRefusal,incidentsCall} from "../../../lib/nursing/incidents";
+import {INCIDENT_DESCRIPTION_MAX,INCIDENT_CATEGORIES,INCIDENT_SEVERITIES,incidentBody,incidentRefusal,incidentsCall} from "../../../lib/nursing/incidents";
 import {screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
 import {departmentName} from "../../../lib/service-names";
 import {errorKey,safetyLabel,translate} from "../../../lib/hr/i18n";
-import {showTime} from "../../../lib/facility-profile";
+import {facilityClock,facilityInstant,showTime} from "../../../lib/facility-profile";
 import {type View,type GovRow,type DRow,dmy,sameRecord,govPost,toMinor,fromMinor,noteParts,proxyPost,chosenFile,BILLING_APPROVALS,
  type DirectorRegister} from "./shared";
-import {decideItem,keepsNote} from "./decisions";
+import {decideItem} from "./decisions";
 import type {DirectorData} from "./data";
 import type {DirectorPieces} from "./pieces";
 
 /** Every form of the workspace. `form_("name")` gives the click handler that opens one; the others open a form for the record that was clicked. */
 export function directorForms(w:DirectorData&DirectorPieces){
- const {allowedModule,setForm,cmdRef,people,tr,L,key,outReports,reread,inbox,view,cur,heads,openDep,depStaff,today,entry,apTitle,askedBy,moneyText,one,personName,actions,kindOf,amt,
+ const {allowedModule,setForm,cmdRef,people,tr,L,key,outReports,reread,inbox,view,cur,heads,openDep,depStaff,today,entry,apTitle,one,personName,actions,kindOf,amt,
   entries,doc,setDlg}=w;
  /* The module screen where an inbox item is decided; nothing when that module's screen is not open to this facility. */
  const OWNER:Record<string,string>={REQUISITION:"M21-S03",STOCK_REQUEST:"M22-S03",DISCOUNT:"M19-S03",DEPOSIT_REFUND:"M19-S06",LEAVE:"M24-S04",PAYROLL_RUN:"M24-S06",
@@ -67,6 +67,7 @@ export function directorForms(w:DirectorData&DirectorPieces){
   complaint_not_answered:["Record the answer before closing the complaint.","Notez la réponse avant de clore la réclamation."],
   idempotency_collision:["This form was already sent with other words. Close it and open it again.",
    "Ce formulaire a déjà été envoyé avec d’autres mots. Fermez-le et rouvrez-le."],
+  charge_code_not_active:["The item itself is not approved yet. It is approved in the Price list first.","L’article lui-même n’est pas encore approuvé. Il l’est d’abord dans la liste des prix."],
   not_found:["It is no longer there. Look at the list again.","Il n’existe plus. Revoyez la liste."],
   own_pay_open:["Tick the box, or leave this payroll to another approver.","Cochez la case, ou laissez cette paie à un autre approbateur."],
   unavailable:["The service did not answer. Try again.","Le service n’a pas répondu. Réessayez."]};
@@ -87,6 +88,13 @@ export function directorForms(w:DirectorData&DirectorPieces){
   :code==="already_decided"?tr("This incident is already closed.","Cet incident est déjà clos.")
   :code==="duplicate_record"?tr("A change already waits for a second person.","Un changement attend déjà une seconde personne.")
   :/^(?:HEAD|RECRUITMENT)_[A-Z_]+$/.test(code)?safetyLabel(L==="fr"?"fr":"en",code)
+  // The billing service adds the missing account to the code (posting_account_not_configured:SUPPLIER_PAYABLE).
+  :code.startsWith("posting_account_not_configured")
+  ?code.endsWith(":SUPPLIER_PAYABLE")
+   ?tr("Not approved: the account for money owed to suppliers is not chosen yet. The finance manager sets it in Billing setup, under System accounts.",
+    "Non approuvé : le compte des sommes dues aux fournisseurs n’est pas encore choisi. Le responsable financier le définit dans les paramètres de facturation, sous Comptes système.")
+   :tr("Not saved: a posting account is not chosen yet. The finance manager sets it in Billing setup, under System accounts.",
+    "Non enregistré : un compte d’imputation n’est pas encore choisi. Le responsable financier le définit dans les paramètres de facturation, sous Comptes système.")
   :REFUSED[code]?tr(REFUSED[code][0],REFUSED[code][1])
   :code==="permission_denied"||code==="capability_denied"||code==="403"?tr("Your job cannot save this.","Votre poste ne permet pas d’enregistrer ceci.")
   :errorKey(code)!=="err.generic"?translate(L==="fr"?"fr":"en",errorKey(code))
@@ -96,9 +104,10 @@ export function directorForms(w:DirectorData&DirectorPieces){
  const rpOne=()=>key&&Array.isArray(outReports)?outReports.find(x=>x.reportId===key)??null:null;
  /** Approves or refuses the open governance report. The version read is sent; a refused step shows the service's words and the list is read again only
   * after a success. */
- const rpStep=(step:"approve"|"refuse",note:string)=>{const o=rpOne();
-  return o?gov("reports/"+String(o.reportId)+"/"+step,{expectedVersion:o.version,...(note?{note}:{})}).then(e=>e?refusal(e):reread())
-   :tr("This report is not in the list read.","Ce rapport n’est pas dans la liste lue.");};
+ const rpStep=async(step:"approve"|"refuse",note:string,id:string):Promise<string|void>=>{const o=rpOne();
+  if(!o)return tr("This report is not in the list read.","Ce rapport n’est pas dans la liste lue.");
+  const e=await govPost("reports/"+String(o.reportId)+"/"+step,{expectedVersion:o.version,...(note?{note}:{})},id);
+  if(e)return refusal(e);reread();};
  /** The inbox item behind the open approval or supply page (matched by its id, or source+id). */
  const deciding=()=>key&&inbox&&typeof inbox==="object"?inbox.items.find(x=>String(x.id)===key||String(x.source??"")+String(x.id??"")===key)??null:null;
  /** Who is asked and about which item: the inbox item (approvals, supplies) or the outgoing report (reports). */
@@ -106,9 +115,14 @@ export function directorForms(w:DirectorData&DirectorPieces){
   subjectRef:String(x.source)+":"+String(x.kind)+":"+String(x.id),subjectTitle:apTitle(x).slice(0,200)};
   const o=view==="reports"?rpOne():null;return o?{requesterId:String(o.createdBy),subjectRef:"GOV:REPORT:"+String(o.reportId),
    subjectTitle:String(o.title??"").slice(0,200)||undefined}:null;};
- /** What is being decided, shown above the form: nobody approves without seeing the subject and the amount. */
- const deciderIntro=(x:DRow|null)=>x?[apTitle(x),moneyText(x)==="—"?"":moneyText(x),tr("asked by ","demandé par ")+askedBy(x)].filter(Boolean).join(" · "):"";
  const notWaiting=tr("This request is not waiting for your decision.","Cette demande n’attend pas votre décision.");
+ /** Sends the decision on the open request to the service that owns it. The request is looked up again, so one that no longer waits is not decided. */
+ const decideOpen=async(approve:boolean,note:string,notMyPay:boolean,id:string):Promise<string|void>=>{const x=deciding();
+  if(!x)return notWaiting;
+  // A sign-in without a staff file: HR cannot tell whether a line of the payroll is this person's own pay, so the person says it.
+  if(approve&&x.ownPayUnknown===true&&!notMyPay)return refusal("own_pay_open");
+  const e=await decideItem(x,approve,note,id,approve&&notMyPay);
+  if(e)return refusal(e);reread();};
  /**
   * Records an entry in the director's account, or corrects one: the correction opens with the present values, replaces the entry and is never an edit.
   * The proof and the reason of a correction are kept in the one note, behind their labels, so that they can be shown apart.
@@ -130,20 +144,6 @@ export function directorForms(w:DirectorData&DirectorPieces){
     F("amount",tr("Amount","Montant")+(c?" ("+c+")":""),"number",true),F("purpose",tr("Purpose","Objet"),"textarea",true),F("proof",tr("Proof","Justificatif")),
     ...(old?[F("why",tr("Reason for the correction","Motif"),"textarea",true)]:[])].map(f=>({...f,value:now[f.k]}))};};
  const SPEC:Record<string,()=>FormSpec>={
-  rpApprove:()=>({title:tr("Approve","Approuver"),submit:tr("Approve","Approuver"),run:v=>rpStep("approve",v.note??""),
-   fields:[F("note",tr("Note (optional)","Note"),"textarea")]}),
-  rpRefuse:()=>({title:tr("Refuse","Refuser"),submit:tr("Save","Enregistrer"),run:v=>rpStep("refuse",v.why??""),fields:[F("why",tr("Reason","Motif"),"textarea",true)]}),
-  approve:()=>{const now=deciding();
-   return {title:tr("Approve","Approuver"),submit:tr("Approve","Approuver"),intro:deciderIntro(now),
-    run:v=>{const x=deciding();if(!x)return notWaiting;
-     if(x.ownPayUnknown===true&&v.mine!=="1")return refusal("own_pay_open");
-     return decideItem(x,true,v.note??"",cmdRef.current||crypto.randomUUID(),v.mine==="1").then(e=>e?refusal(e):reread());},
-    // A sign-in without a staff file: HR cannot tell whether a line of the payroll is this person's own pay, so the person says it.
-    fields:[...(now?.ownPayUnknown===true?[F("mine",tr("None of these lines is my pay","Aucune de ces lignes n’est ma paie"),"checkbox")]:[]),
-     ...(!now||keepsNote(now)?[F("note",tr("Note (optional)","Note"),"textarea")]:[])]};},
-  refuse:()=>({title:tr("Refuse","Refuser"),submit:tr("Save","Enregistrer"),intro:deciderIntro(deciding()),
-   run:v=>{const x=deciding();return x?decideItem(x,false,v.why??"",cmdRef.current||crypto.randomUUID()).then(e=>e?refusal(e):reread()):notWaiting;},
-   fields:[F("why",tr("Reason","Motif"),"textarea",true)]}),
   ask:()=>({title:tr("Ask for more information","Demander un complément"),submit:tr("Save","Enregistrer"),
    run:v=>{const t=askTarget();
     return t?gov("info-requests",{...t,question:v.q}).then(e=>e?refusal(e):reread()):notWaiting;},
@@ -154,7 +154,10 @@ export function directorForms(w:DirectorData&DirectorPieces){
    fields:[F("text",tr("What to do","Quoi faire"),"text",true),F("owner",tr("Who","Qui"),"select",true,staffChoice),F("due",tr("By when","Échéance"),"date",true)]}),
   /* A report goes to the hospital's incident service, as from the wards. The command id of the opened form makes a second send the same report. */
   incident:()=>({title:tr("Report an incident","Signaler un incident"),submit:tr("Save","Enregistrer"),run:async v=>{
-   const built=incidentBody({category:v.category??"",severity:v.level??"",place:v.other||v.place,description:v.notes??"",immediateAction:v.did,hideReporter:v.hide==="1"},
+   const at=facilityInstant(v.on??"",v.time||"00:00");
+   if(!at)return tr("The hospital’s time zone could not be read. Reload the page.","Le fuseau horaire de l’hôpital n’a pas pu être lu. Rechargez la page.");
+   if(Date.parse(at)>Date.now())return tr("The time is still to come. Give the day and time when it happened.","Cette heure est à venir. Indiquez le jour et l’heure des faits.");
+   const built=incidentBody({occurredAt:at,category:v.category??"",severity:v.level??"",place:v.other||v.place,description:v.notes??"",immediateAction:v.did,hideReporter:v.hide==="1"},
     cmdRef.current);
    if(!built.ok)
     return built.field==="description"?tr("Write what happened, in at least 10 characters.","Écrivez les faits, en au moins 10 caractères.")
@@ -162,11 +165,13 @@ export function directorForms(w:DirectorData&DirectorPieces){
    const r=await incidentsCall("POST","reports",built.body);if(!r.ok)return incidentRefusal(r.error,L)??refusal(r.error);reread();},
    fields:[F("category",tr("What kind","Type"),"select",true,INCIDENT_CATEGORIES.map(c=>[c.code,c[L]] as [string,string])),
     F("level",tr("Level","Gravité"),"select",true,INCIDENT_SEVERITIES.map(c=>[c.code,c[L]] as [string,string])),
+    // Now, until the person says otherwise: most reports are written at once.
+    {...F("on",tr("Day it happened","Jour des faits"),"date",true),value:today,max:today},{...F("time",tr("Time","Heure"),"time",true),value:facilityClock(Date.now())},
     // A department chosen from the list is found again on its own page; a word typed by hand may not be.
     ...(heads&&typeof heads==="object"&&heads.items.length
      ?[F("place",tr("Department","Service"),"select",false,heads.items.map(d=>[String(d.name??d.code),departmentName(String(d.name??d.code),L)??""] as [string,string])),
-      F("other",tr("Or another place","Ou un autre lieu"))]:[F("place",tr("Department or place","Service ou lieu"))]),
-    F("notes",tr("What happened","Faits"),"textarea",true),F("did",tr("Done at once","Fait aussitôt"),"textarea"),
+      {...F("other",tr("Or another place","Ou un autre lieu")),len:120}]:[{...F("place",tr("Department or place","Service ou lieu")),len:120}]),
+    {...F("notes",tr("What happened","Faits"),"textarea",true),len:INCIDENT_DESCRIPTION_MAX},{...F("did",tr("Done at once","Fait aussitôt"),"textarea"),len:1000},
     F("hide",tr("Hide my name from the report","Masquer mon nom dans la déclaration"),"checkbox")]}),
   entry:()=>accountForm(),
   /* HR names only an active member of the department, so nobody else is offered, and the department is the one that is open. */
@@ -255,6 +260,6 @@ export function directorForms(w:DirectorData&DirectorPieces){
  /* One command id per opened form: a retry after a lost reply replays on the server, never duplicates. */
  const form_=(id:keyof typeof SPEC)=>()=>{cmdRef.current=crypto.randomUUID();openForm(SPEC[id]());};
  const dialog=(title:string,body:ReactNode)=>setDlg({title,body});
- return {openFor,gov,F,refusal,rpOne,deciding,markDone,confirmEntry,refuseEntry,giveAction,assignComplaint,complaintSheet,form_,dialog};
+ return {openFor,gov,F,refusal,rpOne,rpStep,deciding,decideOpen,markDone,confirmEntry,refuseEntry,giveAction,assignComplaint,complaintSheet,form_,dialog};
 }
 export type DirectorForms=ReturnType<typeof directorForms>;

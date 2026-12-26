@@ -42,8 +42,9 @@ export const DISCLOSURES:Binding={forms:true,
 export const PRIVACY:Binding={forms:true,
  read:()=>privacyList("cases"),
  map:(r,ctx)=>{pv.set(s(r.id),Number(r.version));return row(s(r.id),stateOf(r.status),
-   {kind:word(ctx.lang,r.category),from:"",text:word(ctx.lang,r.reason),due:"",owner:""},{title:word(ctx.lang,r.category),at:s(r.created_at)});},
- why:PRIVACY_WHY
+   // The case is about a patient and has a day to answer by: both are shown, so the list can be worked without opening every line.
+   {kind:word(ctx.lang,r.category),from:ctx.patient(r.subject_ref),text:word(ctx.lang,r.reason),due:dateOnly(r.due_at,ctx.lang),owner:""},{title:word(ctx.lang,r.category),at:s(r.created_at)});},
+ patientRefs:r=>[r.subject_ref],why:PRIVACY_WHY
 };
 
 export const ERASURE:Binding={forms:true,

@@ -7,4 +7,5 @@ export const STATUS:{readonly AVAILABLE:"available";readonly OFF:"off";readonly 
 export function moduleStatus(module:{id:string;gated:boolean;originEnv:string;service:string|null;permissionPrefixes:string[]},env:Record<string,string|undefined>,session:{signedIn:boolean;identityReady:boolean},exchange:Record<string,ExchangeResult|undefined>):ModuleStatus;
 export function refusalKind(status:number|undefined,code:string|undefined):RefusalKind;
 export function isRefusalCode(code:string|undefined):boolean;
+export function screenOffered(statuses:Record<string,ModuleStatus|undefined>|undefined,id:string):boolean;
 export function featureStatuses(exchange:Record<string,ExchangeResult|undefined>):Record<string,ModuleStatus>;

@@ -223,6 +223,20 @@ test("cash and shift settings are the hospital's, never assumed", () => {
  assert.ok(route.includes("isSettingsChange(method,path)") && route.includes("commandId:key") && route.includes("idempotency_key_mismatch"), "a settings change carries the request's idempotency key as its command id");
 });
 
+test("a drawer can always be opened, counted and closed, and money forms open with the amount known", () => {
+ const shift = cx("MyShift.tsx"), desk = cx("CashierDesk.tsx"), receipts = cx("ReceiptsRefunds.tsx"), words = cx("words.ts");
+ // A drawer that should be empty is closed with a count of nothing; an unexplained zero is still refused.
+ assert.ok(shift.includes("den&&t===0&&exp!==0&&!v.why?.trim()"), "an empty drawer closes");
+ // A second press, or money taken since the page was read: the page reads the shifts again instead of refusing for ever.
+ assert.match(shift, /r\.code==="shift_already_open"\)\{setOpen\(null\);done\(/);
+ assert.match(shift, /\["variance_reason_required","stale_version"\]\.includes\(r\.code\)\)setTick/);
+ assert.ok(receipts.includes("def:dec===null?undefined:minorToMajorInput(back.left,dec)"), "a refund opens with what can still be given back");
+ for (const code of ["shift_already_open", "variance_reason_required", "stale_version", "m19_refund_exceeds_payment"]) {
+  const said = new RegExp("[ ,{]" + code + ':"([^"]+)"').exec(desk)?.[1];
+  assert.ok(said, code + " is said in words"); assert.ok(words.includes('"' + said + '":'), "in French too: " + said);
+ }
+});
+
 test("every billing write keeps ONE idempotency key per intent: reused on retry, new after success or changed inputs", async () => {
  const {IntentKeys, intentOf, stableJson} = await import("../apps/web/lib/billing-and-cashier/intent-key.ts");
  let n = 0; const keys = new IntentKeys(() => "k" + (++n), 3);
@@ -238,8 +252,8 @@ test("every billing write keeps ONE idempotency key per intent: reused on retry,
  for (const f of cxPages) assert.ok(!/k=>call/.test(cx(f)), f + " leaves the idempotency key to the client");
  // One payment keeps one business key while it is retried, and gets a new one only after the service has answered.
  const desk = cx("CashierDesk.tsx");
- assert.ok(desk.includes("const bk=useRef(newKey())") && desk.includes("businessKey:bk.current"));
- assert.equal((desk.match(/if\(!res\.ok\)return moneyRefusal\(w,res,\(v\.ref\?\?""\)\.trim\(\)\);bk\.current=newKey\(\);/g) ?? []).length, 2, "one tender and two ways");
+ assert.ok(desk.includes("const once=paymentIntent(payParts(bill.id,v,x))") && desk.includes("businessKey:once.key") && !desk.includes("bk.current"));
+ assert.equal((desk.match(/once\.answered\(res\);if\(!res\.ok\)return moneyRefusal\(w,res,\(v\.ref\?\?""\)\.trim\(\)\);\n/g) ?? []).length, 2, "one tender and two ways");
 });
 
 test("M19 French text is written with its accents (no unaccented forms of common words)",()=>{
@@ -353,7 +367,7 @@ test("the billing screens convert typed amounts only through the safe function a
  assert.ok(!all.includes("Number(c.minor_digits)"), "a missing number of decimals is never coerced to 0");
  // Every typed amount goes through toMinor with the decimals of its own currency, and a refused one is never sent.
  for (const [f, bodies] of Object.entries({
-  "CashierDesk.tsx": ["amountMinor:x,businessKey:bk.current", "discountMinor:x", "limitMinor:lim", "receivedMinor:isCash?minor(v.got):undefined"],
+  "CashierDesk.tsx": ["amountMinor:x,businessKey:once.key", "discountMinor:x", "limitMinor:lim", "receivedMinor:isCash?minor(v.got):undefined"],
   "ReceiptsRefunds.tsx": ["amountMinor:m.minor,reason:w(v.why)"], "MyShift.tsx": ["openingFloatMinor:m.minor", "countedCashMinor:t"],
   "Accounts.tsx": ["discountMinor:m.minor", "limitMinor:lim", "amountMinor:m.minor,reason:o.why.trim()"]})) {
   const src = cx(f);assert.ok(src.includes("toMinor("), f);for (const b of bodies) assert.ok(src.includes(b), f + ": " + b);

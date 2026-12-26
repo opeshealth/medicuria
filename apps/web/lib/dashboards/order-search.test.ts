@@ -3,12 +3,12 @@
  * Needs the installed npm packages (vitest); no browser or database.
  */
 import {describe,expect,it} from "vitest";
-import {orderSearchUrl,parseOrderSearch} from "./order-search";
+import {orderSearch,parseOrderSearch} from "./order-search";
 const P="0f8fad5b-d9cb-469f-a165-70867728950e",O="7c9e6679-7425-40de-944b-e07fc1f90ae7";
 describe("doctor order search adapter",()=>{
  it("sends only a trimmed text of at least two characters",()=>{
-  expect(orderSearchUrl(" a ")).toBeNull();
-  expect(orderSearchUrl(" blood ")).toBe("/api/beds/proxy/order-search?q=blood&limit=200");
+  expect(orderSearch(" a ")).toBeNull();
+  expect(typeof orderSearch(" blood ")).toBe("function"); // what it sends: tests/people_search_words.test.mjs
  });
  it("maps the contract rows to the Orders list keys and drops malformed rows",()=>{
   const rows=parseOrderSearch({items:[

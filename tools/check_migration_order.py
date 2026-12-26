@@ -4,7 +4,10 @@
 Rules (AGENTS.md section 3, and the migrator refuses out-of-order files on live):
 1. No two migrations of the same kind (V or R) in one service share a version number.
 2. A migration that is new compared with origin/main has a version above the
-   highest version of that kind already on main for that service.
+   highest version of that kind already on main for that service. The only way round
+   it is the exact path with a reason under "allowedOutOfOrder" in
+   registers/migration-edit-allowlist.json, for a file a hospital's database already
+   carries under that number (renumbered, it would be applied there a second time).
 3. A migration already on main is never edited, unless it is listed with a reason
    in registers/migration-edit-allowlist.json.
 
@@ -51,6 +54,20 @@ def git(*args: str):
     return r.stdout if r.returncode == 0 else None
 
 
+def named_exceptions(register: dict, key: str, errors: list[str]) -> set[str]:
+    """Paths named under one key of the allowlist. Whole paths only, each with a reason; anything else is an error."""
+    named: set[str] = set()
+    for entry in register.get(key, []):
+        path = str(entry.get("path", ""))
+        if not str(entry.get("reason", "")).strip():
+            errors.append(f"{ALLOWLIST.name}: {key} entry {path or None} has no reason")
+        elif parse(path) is None:
+            errors.append(f"{ALLOWLIST.name}: {key} entry {path or None} is not the path of one migration")
+        else:
+            named.add(path)
+    return named
+
+
 def main() -> int:
     base = "origin/main"
     if "--base" in sys.argv:
@@ -74,6 +91,11 @@ def main() -> int:
     for (svc, kind, _), files in sorted(seen.items()):
         if len(files) > 1:
             errors.append(f"duplicate {kind} version in {svc}: " + ", ".join(Path(x).name for x in files))
+
+    # The two exceptions are separate lists: a file excused from the order is not excused from "never edited", nor the other way round.
+    register = json.loads(ALLOWLIST.read_text(encoding="utf-8")) if ALLOWLIST.exists() else {}
+    may_be_edited = named_exceptions(register, "allowed", errors)
+    may_be_late = named_exceptions(register, "allowedOutOfOrder", errors)
 
     # Rules 2 and 3 need the base branch.
     on_main = git("ls-tree", "-r", "--name-only", base, "--", "services")
@@ -103,21 +125,16 @@ def main() -> int:
             if not p or rel in main_files:
                 continue
             top = highest.get((p[0], p[1]))
-            if top and p[2] <= top[0]:
+            if top and p[2] <= top[0] and rel in may_be_late:
+                notes.append(f"{rel}: below {p[1]}{top[1]}, allowed by name in {ALLOWLIST.name}.")
+            elif top and p[2] <= top[0]:
                 errors.append(
                     f"{rel}: new {p[1]}{p[3]} is not above {p[1]}{top[1]}, the highest on {base} for {p[0]}; "
                     "renumber it above that (the live migrator refuses out-of-order files)."
                 )
 
-        allowed = {}
-        if ALLOWLIST.exists():
-            for entry in json.loads(ALLOWLIST.read_text(encoding="utf-8")).get("allowed", []):
-                if entry.get("reason", "").strip():
-                    allowed[entry["path"]] = entry["reason"]
-                else:
-                    errors.append(f"{ALLOWLIST.name}: entry {entry.get('path')} has no reason")
         for rel in sorted(modified):
-            if rel in main_files and parse(rel) and rel not in allowed:
+            if rel in main_files and parse(rel) and rel not in may_be_edited:
                 errors.append(f"{rel}: merged migration was edited; add a new migration instead.")
 
     for n in notes:

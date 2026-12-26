@@ -47,7 +47,7 @@ class PatientScreensPgTest {
    "NOCREATEROLE NOCREATEDB NOREPLICATION PASSWORD 'm18-ci-only';END IF;END $$");
   admin.execute("DROP SCHEMA IF EXISTS medicuria_portal CASCADE");
   try(Connection c=administrator.getConnection();Statement s=c.createStatement();var files=Files.list(Path.of("db","migration"))){
-   for(Path f:files.sorted().toList())s.execute(Files.readString(f));
+   for(Path f:files.sorted(Comparator.comparingInt((Path f)->Integer.parseInt(f.getFileName().toString().replaceAll("^V(\\d+)__.*","$1")))).toList())s.execute(Files.readString(f));
   }
   runtime=new DriverManagerDataSource(url,"medicuria_portal_runtime","m18-ci-only");
   var jdbc=new JdbcTemplate(runtime);
@@ -106,7 +106,7 @@ class PatientScreensPgTest {
  }
  /** What the administrator sets on the portal settings screen is what patients meet: closed portal, delay before results, no requests. */
  @Test void theHospitalsPortalSettingsAreObeyed(){
-  var admin2=new PortalAdminStore(store,new JdbcTemplate(runtime),true,0,true);
+  var admin2=new PortalAdminStore(store,new JdbcTemplate(runtime),true,0,true,true);
   var rel=store.requestRelease(who(A),key(),new ReleaseRequest(PATIENT,"RESULT-REF-DELAY"));
   store.approveRelease(who(B),key(),rid(rel),new Version(1));
   assertEquals(1,((List<?>)ps.record(sess(patientAcct),null).get("items")).size());
@@ -141,6 +141,26 @@ class PatientScreensPgTest {
   assertEquals("CANCELLED",body(ps.cancelAppointment(sess(patientAcct),k,null,id,new Cancel(2,"CHANGED_MIND"))).get("status"));
   assertEquals("CANCELLED",body(ps.cancelAppointment(sess(patientAcct),k,null,id,new Cancel(2,"CHANGED_MIND"))).get("status"));
   assertEquals(List.of(List.of(PATIENT,booking),List.of(PATIENT,booking)),asked);
+ }
+ /** The desk moves, then cancels: the patient reads the new date, then "cancelled". The same change again writes nothing. */
+ @Test void aBookingChangedAtTheDeskReachesThePatientOnce()throws Exception{
+  UUID booking=UUID.randomUUID(),id=rid(apptRequest(Instant.now().plusSeconds(60),Instant.now().plusSeconds(7200)));
+  Instant opens=Instant.now().plusSeconds(1800);
+  ps.decide(who(B),key(),id,confirm(1,booking.toString(),opens,Instant.now().plusSeconds(7200)));
+  Instant was=admin.queryForObject("SELECT starts_at FROM medicuria_portal.appointment_requests WHERE id=?",Timestamp.class,id).toInstant(),to=was.plusSeconds(86400),old=Instant.now().minusSeconds(600);
+  List<BookingChanges.Change> feed=new ArrayList<>();
+  var worker=new BookingChanges(store,new JdbcTemplate(runtime),Clock.systemUTC(),(c,f)->List.copyOf(feed),CELL,FAC);
+  feed.add(new BookingChanges.Change(key(),booking,STRANGER,false,to,old));assertEquals(0,worker.runOnce(),"another patient's booking changes nothing");
+  feed.set(0,new BookingChanges.Change(key(),booking,PATIENT,false,to,old));
+  assertEquals(1,worker.runOnce());assertEquals(0,worker.runOnce());
+  var row=admin.queryForMap("SELECT starts_at,checkin_opens_at,version,status FROM medicuria_portal.appointment_requests WHERE id=?",id);
+  assertEquals(to,((Timestamp)row.get("starts_at")).toInstant());assertEquals(3L,row.get("version"));assertEquals("CONFIRMED",row.get("status"));
+  assertEquals(86400,Math.round((((Timestamp)row.get("checkin_opens_at")).getTime()-opens.toEpochMilli())/1000d),"the check-in moves with the visit");
+  feed.set(0,new BookingChanges.Change(key(),booking,PATIENT,true,to,Instant.now()));assertEquals(0,worker.runOnce(),"a fresh cancellation may be the patient's own");
+  feed.set(0,new BookingChanges.Change(key(),booking,PATIENT,true,to,old));assertEquals(1,worker.runOnce());assertEquals(0,worker.runOnce());
+  assertEquals("CANCELLED",ps.appointment(sess(patientAcct),null,id).get("status"));
+  assertTrue(ps.notices(sess(patientAcct),null).stream().map(o->(Map<?,?>)o).anyMatch(n->"APPOINTMENT_CANCELLED".equals(n.get("kind"))&&id.toString().equals(n.get("targetId"))&&"URGENT".equals(n.get("priority"))),"the patient hears that the desk cancelled");
+  assertEquals(2L,admin.queryForObject("SELECT count(*) FROM medicuria_portal.outbox WHERE aggregate_id=? AND event_type LIKE 'm18.appointment.BOOKING_%'",Long.class,id));
  }
  @Test void appointmentLifecycleAndCheckIn(){
   assertEquals("service_not_configured",code(()->ps.requestAppointment(sess(patientAcct),key(),
@@ -199,6 +219,27 @@ class PatientScreensPgTest {
   ps.post(sess(patientAcct),k,null,one,new PatientPost("TEST_TEAM","For one",List.of()));
   assertEquals(2,((List<?>)ps.thread(sess(patientAcct),null,one).get("messages")).size());
   assertEquals(1,((List<?>)ps.thread(sess(patientAcct),null,two).get("messages")).size());
+ }
+ /** Answered conversations stay open; however many there are, a patient without an answer stands above them, the newest message first. */
+ @Test void aNewMessageIsNeverCutOffByOldAnsweredConversations(){
+  List<UUID> answered=new ArrayList<>();
+  for(int i=0;i<3;i++){
+   UUID id=rid(ps.openThread(sess(patientAcct),key(),new NewThread(null,"TEST_TEAM","Old "+i,"Hello",List.of())));
+   ps.reply(who(B),key(),id,new Post("Answered",List.of()));answered.add(id);
+  }
+  UUID first=rid(ps.openThread(sess(patientAcct),key(),new NewThread(null,"TEST_TEAM","First","Hello",List.of())));
+  UUID second=rid(ps.openThread(sess(strangerAcct),key(),new NewThread(null,"TEST_TEAM","Second","Hello",List.of())));
+  assertEquals(List.of(second,first),threads(2));
+  // An old conversation the patient writes in again asks for an answer again.
+  ps.post(sess(patientAcct),key(),null,answered.getFirst(),new PatientPost("TEST_TEAM","One more question",List.of()));
+  assertEquals(List.of(answered.getFirst(),second,first),threads(3));
+  // Once answered it gives its place back, and the limit holds.
+  ps.reply(who(B),key(),second,new Post("Answered",List.of()));
+  assertEquals(List.of(answered.getFirst(),first,second),threads(3));
+  assertEquals(5,threads(100).size());
+ }
+ private List<UUID> threads(int limit){
+  return store.listing(who(B),"message_threads",limit).stream().map(r->UUID.fromString(String.valueOf(((Map<?,?>)r).get("id")))).toList();
  }
  @Test void messagesThreadsReplyAndRead(){
   assertEquals("team_not_configured",code(()->ps.openThread(sess(patientAcct),key(),new NewThread(null,"NO_TEAM","Hi","Hello",List.of()))));

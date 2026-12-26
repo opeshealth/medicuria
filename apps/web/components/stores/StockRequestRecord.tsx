@@ -7,18 +7,21 @@
  * permission, the person (never the requester) and the stock again, and its refusal is shown in the one critical alert.
  */
 import Link from "next/link";
-import {useEffect,useState} from "react";
+import {useEffect,useRef,useState} from "react";
 import {ArrowLeft,Check,Circle,CircleCheck,ClipboardList,Boxes,Printer,Repeat,Truck,Undo2,X} from "lucide-react";
 import {StateMessage} from "../dashboards/kit";
 import {approveRequest,createBackOrder,failure,getPickSuggestion,issueRequest,pickRequest,rejectRequest,undoPick,type Failure,type PickInput,type RequestStatus,type StockRequest} from "../../lib/stock-requests/api";
 import {OFFICE_STATUS} from "../../lib/stock-requests/labels";
 import {ActionProblem,Done,LoadProblem,PageHead,actorOf,css,cx,useCommand,useDates,useStockRequest,useStockText} from "../stock-requests/shared";
+import {useCapabilities} from "../ui/ActionButton";
 import {StockShell} from "../stock-office/StockShell";
+import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import {StockLinkedRecords} from "../stock-office/StockLinkedRecords";
 import {rememberStockRecord,useStockUnitNames} from "../stock-office/StockOfficeShared";
 import {DrawnDialog} from "../drawn-work/DrawnKit";
 import {OfficePriorityTag,OfficeStatusTag,OfficeTag} from "./OfficeTags";
 import {OFFICE_BASE} from "./StockRequestQueue";
+import {stepHref,useOpenOnce,useOpenStep} from "../stock-office/open-step";
 
 type View="record"|"approve"|"reject"|"pick"|"issue"|"undo";
 const STEPS:RequestStatus[]=["SUBMITTED","APPROVED","PICKED","ISSUED","RECEIVED"];
@@ -38,15 +41,22 @@ export function StockRequestRecord({requestNo}:{requestNo:string}){
  const [carriedBy,setCarriedBy]=useState("");
  const [done,setDone]=useState<string|null>(null);
  const unitName=useStockUnitNames(true,lang);
+ const staff=useStaffDirectory();
+ // Approving is the step of the stores supervisor (m22:approve). Anybody else is told whom the request waits for, not given a button that is refused.
+ const may=useCapabilities("operations",["m22:approve"]),mayApprove=may.can("m22:approve")!==false;
  // "Resume" on My work comes back to the last record opened.
  useEffect(()=>rememberStockRecord(OFFICE_BASE+"/"+requestNo),[requestNo]);
+ // A worded button (Approve, Pick, Issue, "Take next request") brings the person here: the form of the next step opens at once.
+ const openNext=useRef<()=>void>(()=>{});
+ useOpenOnce(useOpenStep(),req.state==="ok"&&may.phase!=="loading",()=>openNext.current());
 
  const back=<Link className={cx("button-secondary",css.btn)} href={"/workforce/stores/request-queue"}><ArrowLeft aria-hidden="true"/>{t.requestQueue}</Link>;
  if(req.state!=="ok")return <StockShell>
   <PageHead icon={ClipboardList} title={requestNo}>{back}</PageHead>
   {req.state==="loading"?<StateMessage kind="loading" lang={lang} message={t.loading}/>:<LoadProblem f={req.f} lang={lang} t={t} onRetry={load}/>}
  </StockShell>;
- const r=req.value;
+ // The service sends no names: who asked, approved, issued and received comes from the staff directory.
+ const r={...req.value,history:req.value.history.map(h=>({...h,actorName:h.actorName??staff.find(h.actorId)?.displayName??null}))};
  const after=(out:StockRequest|null,message:string)=>{if(out){set(out);setView("record");setNote("");setDone(message);}};
  const backOrder=r.lines.reduce((n,l)=>n+(!r.followedBy&&(l.quantityIssued>0||r.issueRef!==null)?Math.max(0,(l.quantityApproved??0)-l.quantityIssued):0),0);
  const lineOf=(n:number)=>r.lines.find(l=>l.lineNo===n);
@@ -58,20 +68,34 @@ export function StockRequestRecord({requestNo}:{requestNo:string}){
   setView("pick");setSuggestion({state:"loading"});
   getPickSuggestion(r.requestNo).then(picks=>setSuggestion({state:"ok",picks,qty:picks.map(p=>String(p.quantity))}),e=>setSuggestion({state:"failed",f:failure(e)}));
  }
+ openNext.current=()=>{
+  if(r.status==="SUBMITTED"){if(mayApprove)openApprove();}
+  else if(r.status==="APPROVED"||r.status==="PART_ISSUED")openPick();
+  else if(r.status==="PICKED")openIssue();
+ };
+ function openIssue(){setCarriedBy("");setView("issue");}
+ /** After an approval the picking list opens by itself, for a person who may pick and when there is something to pick. Otherwise the record stays. */
+ function pickNext(out:StockRequest|null){
+  if(out?.status!=="APPROVED")return;
+  getPickSuggestion(out.requestNo).then(picks=>{if(!picks.length)return;setSuggestion({state:"ok",picks,qty:picks.map(p=>String(p.quantity))});setView(v=>v==="record"?"pick":v);},()=>{/* not this person's step */});
+ }
  async function approve(){
   const lines=r.lines.map(l=>({lineNo:l.lineNo,approvedQuantity:Math.max(0,Math.trunc(Number(approved[l.lineNo]??l.quantityRequested)||0)),note:lineNotes[l.lineNo]?.trim()||null}));
   const n=note.trim()||null;
-  after(await run("approve:"+r.version+":"+JSON.stringify(lines)+n,id=>approveRequest(r.requestNo,{lines,note:n,expectedVersion:r.version,commandId:id})),t.done.approved);
+  const out=await run("approve:"+r.version+":"+JSON.stringify(lines)+n,id=>approveRequest(r.requestNo,{lines,note:n,expectedVersion:r.version,commandId:id}));
+  after(out,t.done.approved);pickNext(out);
  }
  async function reject(){const reason=note.trim();after(await run("reject:"+r.version+reason,id=>rejectRequest(r.requestNo,{reason,expectedVersion:r.version,commandId:id})),t.done.rejected);}
  async function pick(){
   if(suggestion.state!=="ok")return;
   const picks=suggestion.picks.map((p,i)=>({lineNo:p.lineNo,lot:p.lot,bin:p.bin,quantity:Math.max(0,Math.trunc(Number(suggestion.qty[i])||0))})).filter(p=>p.quantity>0);
-  after(await run("pick:"+r.version+":"+JSON.stringify(picks),id=>pickRequest(r.requestNo,{picks,expectedVersion:r.version,commandId:id})),t.done.picked);
+  const out=await run("pick:"+r.version+":"+JSON.stringify(picks),id=>pickRequest(r.requestNo,{picks,expectedVersion:r.version,commandId:id}));
+  after(out,t.done.picked);
+  if(out?.status==="PICKED")openIssue();   // the same person usually hands it over: only who carries it is left to write
  }
  async function undo(){after(await run("undo:"+r.version,id=>undoPick(r.requestNo,{expectedVersion:r.version,commandId:id})),t.done.undone);}
  /** After the receipt the rest becomes a new approved request; its own page then opens for picking. */
- async function restAsNew(){const made=await run("back:"+r.version,id=>createBackOrder(r.requestNo,{expectedVersion:r.version,commandId:id}));if(made)window.location.assign(OFFICE_BASE+"/"+made.requestNo);}
+ async function restAsNew(){const made=await run("back:"+r.version,id=>createBackOrder(r.requestNo,{expectedVersion:r.version,commandId:id}));if(made)window.location.assign(stepHref(OFFICE_BASE+"/"+made.requestNo,"next"));}
  async function issue(){const who=carriedBy.trim();after(await run("issue:"+r.version+who,id=>issueRequest(r.requestNo,{carriedBy:who,expectedVersion:r.version,commandId:id})),t.done.issued);}
 
  const at=stepIndex(r.status);
@@ -93,13 +117,15 @@ export function StockRequestRecord({requestNo}:{requestNo:string}){
 
  // A refusal is shown inside the open pop-up, where the person is looking; on the page otherwise.
  const inDialog=<ActionProblem f={problem} lang={lang} t={t} onReload={()=>{setView("record");load();}}/>;
+ // The step just done is said in the pop-up that follows it.
+ const justDone=done?<p className={css.hint} role="status">{done}</p>:null;
 
  return <StockShell>
   <PageHead icon={ClipboardList} title={r.requestNo} sub={`${unitName(r.unitCode)} · ${requester} · ${t.neededBy.toLowerCase()} ${day(r.neededBy)}`}>
-   {r.status==="SUBMITTED"&&<><button type="button" className={cx("button-primary",css.btn)} onClick={openApprove}><Check aria-hidden="true"/>{t.approve}</button>
+   {r.status==="SUBMITTED"&&may.phase!=="loading"&&mayApprove&&<><button type="button" className={cx("button-primary",css.btn)} onClick={openApprove}><Check aria-hidden="true"/>{t.approve}</button>
     <button type="button" className={cx("button-secondary",css.btn)} onClick={()=>{setNote("");setView("reject");}}><X aria-hidden="true"/>{t.reject}</button></>}
    {r.status==="APPROVED"&&<button type="button" className={cx("button-primary",css.btn)} onClick={openPick}><Boxes aria-hidden="true"/>{t.pickFefo}</button>}
-   {r.status==="PICKED"&&<><button type="button" className={cx("button-primary",css.btn)} onClick={()=>{setCarriedBy("");setView("issue");}}><Truck aria-hidden="true"/>{t.issueToDept}</button>
+   {r.status==="PICKED"&&<><button type="button" className={cx("button-primary",css.btn)} onClick={openIssue}><Truck aria-hidden="true"/>{t.issueToDept}</button>
     <button type="button" className={cx("button-secondary",css.btn)} onClick={()=>setView("undo")}><Undo2 aria-hidden="true"/>{t.undoPick}</button></>}
    {r.status==="RECEIVED"&&backOrder>0&&<button type="button" className={cx("button-primary",css.btn)} disabled={busy!==null} onClick={()=>void restAsNew()}><Repeat aria-hidden="true"/>{t.createBackOrder}</button>}
    {r.status==="PART_ISSUED"&&<button type="button" className={cx("button-primary",css.btn)} onClick={openPick}><Repeat aria-hidden="true"/>{t.createBackOrder}</button>}
@@ -111,6 +137,7 @@ export function StockRequestRecord({requestNo}:{requestNo:string}){
   <ol className={css.steps}>{STEPS.map((s,i)=><li key={s} className={cx(css.step,i<=at&&css.stepOn)}>{i<=at?<CircleCheck aria-hidden="true"/>:<Circle aria-hidden="true"/>}{t.steps[i]}</li>)}</ol>
   {view==="record"&&<ActionProblem f={problem} lang={lang} t={t} onReload={load}/>}
   <Done message={done}/>
+  {r.status==="SUBMITTED"&&!mayApprove&&<p className={css.note} role="status">{lang==="fr"?"En attente : le responsable du magasin doit approuver cette demande avant la préparation.":"Waiting: the stores supervisor has to approve this request before it is picked."}</p>}
 
   {view==="approve"&&<DrawnDialog label={t.approveTitle(r.requestNo)} onClose={()=>setView("record")} wide><section className={css.form} aria-labelledby="so-approve">
    {inDialog}
@@ -124,6 +151,7 @@ export function StockRequestRecord({requestNo}:{requestNo:string}){
    </div>
    <div className={cx(css.bar,css.barEnd)}>
     <button type="button" className={cx("button-secondary",css.btn)} onClick={()=>setView("record")}>{t.close}</button>
+    <button type="button" className={cx("button-secondary",css.btn)} disabled={!!busy} onClick={()=>{setNote("");setView("reject");}}><X aria-hidden="true"/>{t.reject}</button>
     <button type="button" className={cx("button-primary",css.btn)} disabled={!!busy} onClick={()=>void approve()}><Check aria-hidden="true"/>{t.approve}</button>
    </div>
   </section></DrawnDialog>}
@@ -139,7 +167,7 @@ export function StockRequestRecord({requestNo}:{requestNo:string}){
   </section></DrawnDialog>}
 
   {view==="pick"&&<DrawnDialog label={t.pickTitle(r.requestNo)} onClose={()=>setView("record")} wide><section className={css.form} aria-labelledby="so-pick">
-   {inDialog}
+   {inDialog}{justDone}
    <h2 id="so-pick">{t.pickTitle(r.requestNo)}</h2><p className={css.cardLead}>{r.status==="PART_ISSUED"?t.backOrderLead:t.pickLead}</p>
    {suggestion.state==="loading"?<StateMessage kind="loading" lang={lang} message={t.loading}/>:
     suggestion.state==="failed"?<LoadProblem f={suggestion.f} lang={lang} t={t} onRetry={openPick}/>:
@@ -162,7 +190,7 @@ export function StockRequestRecord({requestNo}:{requestNo:string}){
   </section></DrawnDialog>}
 
   {view==="issue"&&<DrawnDialog label={t.issueTitle(r.requestNo)} onClose={()=>setView("record")}><section className={css.form} aria-labelledby="so-issue">
-   {inDialog}
+   {inDialog}{justDone}
    <h2 id="so-issue">{t.issueTitle(r.requestNo)}</h2><p className={css.cardLead}>{t.issueLead}</p>
    <label className={css.field}>{t.carriedByField}<input className={css.input} maxLength={160} value={carriedBy} onChange={e=>setCarriedBy(e.target.value)} required/></label>
    <div className={cx(css.bar,css.barEnd)}>

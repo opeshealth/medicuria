@@ -40,21 +40,21 @@ const W={
   takenNow:"That time is already taken",overlap:"It overlaps another slot",
   past:"That date has passed",taken:"No open clinic slot of this service starts at that time",timesFailed:"The free times could not be read.",noTimes:"No free time on this day. Choose another day.",timesLoading:"Reading the free times…",timesFirst:"Choose the service and the date first.",retry:"Retry",
   mergeRefused:"The request of {d} to merge with {n} was refused: {r}.",endBefore:"The end date is before the start date",endAfter:"The end must be after the start",
-  patient:"Patient",proof:"Identity checked with",proofs:["Identity document","Hospital card","Guardian","Known patient, date of birth asked"],proofDob:"Date of birth told by the patient",proofOff:"The record has no name and date of birth to ask for",docType:"Type of document",proofRef:"Document or note reference (8 to 200 characters, no document number)",numType:"Type of number",numValue:"Number on the card",relation:"Relationship to the patient",relations:["Mother","Father","Legal guardian","Next of kin"],
+  patient:"Patient",proof:"Identity checked with",proofs:["Identity document","Hospital card","Guardian","Known patient, date of birth asked"],proofDob:"Date of birth told by the patient",proofOff:"The record has no name and date of birth to ask for",docType:"Type of document",numType:"Type of number",numValue:"Number on the card",relation:"Relationship to the patient",relations:["Mother","Father","Legal guardian","Next of kin"],
   service:"Service",date:"Date",time:"Time",reason:"Reason",book:"Book",newAppt:"New appointment",checkFirst:"Check who the patient is before booking.",
   moveTitle:"Move {n}",newDate:"New date",newTime:"New time",moveReason:"Reason for moving",moveReasons:["Patient asked","Doctor not available","Hospital closed"],
   cancelTitle:"Cancel {n} at {t}",cancelReasons:["Patient asked","Doctor not available","Booked twice"],cancelAppt:"Cancel appointment",
   waitTitle:"Add to the waiting list",priority:"Priority (1 is first)",from:"Wanted from",until:"Wanted until",
   offerTitle:"Offer a time",answerBy:"Patient must answer before",offer:"Offer",answer30:"The answer date must be within 30 days",
   slotTitle:"Publish a clinic slot",slotFrom:"From",slotTo:"To",repeats:"Repeats",repeatList:["Once","Every week","Every weekday"],repeatUntil:"Repeat until",repeatSpan:"Choose an end date within 92 days",noneMade:"No slot was made: every time was past or already taken",publish:"Publish",
-  noProof:"The identity check was refused: ",
+  noProof:"The identity check was refused: ",noMatchProof:"What the patient said is not what the record says. Check that this is the right patient.",
   correctTitle:"Correct details",english:"English",keptNote:"The old value is kept in the change history.",fullName:"Full name",dob:"Date of birth",sex:"Sex",female:"Female",male:"Male",language:"Language",phone:"Phone",oldPhoneKept:"The new phone is saved, but the old number is still on the record. Remove it from the patient record.",
   correctReasons:["Spelling mistake","Document shown","Patient asked","Typing error"],checked:"I checked this with the patient",tick:"Tick that you checked with the patient",badDob:"Write the date as day/month/year",ageKnown:"Age, when the birth date is not known",badAge:"The age is a whole number of years, 0 to 130",
-  verifyTitle:"Verify identity",evidence:"Evidence",evidences:["National ID card","Passport","Birth certificate","Driving licence","Residence permit","Guardian statement"],evNo:"Number on the evidence",verify:"Verify",badEvidence:"Write the number shown on the evidence",
+  verifyTitle:"Verify identity",evidence:"Evidence",evidences:["National ID card","Passport","Birth certificate","Driving licence","Residence permit","Guardian statement"],evNo:"Number on the evidence",verify:"Verify",badEvidence:"Write the number shown on the evidence",otherVerifies:"You registered this patient. Another person must verify the identity.",
   askMerge:"Ask to merge",mergeTitle:"Ask to merge records",mergeInfo:"Merging cannot be undone easily. The record you have open is kept. A second person decides.",send:"Send to records officer",merged:"Merge {a} with {b} requested. A second person in the records office decides.",none:"None found.",noChanges:"No changes.",historyFailed:"The change history could not be read.",changedOld:"{o} changed ({r})",changedPhone:"phone {o} changed",verifiedBy:"identity verified by {n} ({e})",ageAbout:"{n} years (estimated)",born:"born",
   steps:["Point","Location","Team","Questions","Review"],fiveSteps:"Five short steps",newPoint:"New check-in point",editPoint:"Edit check-in point",nameEn:"Name in English",nameFr:"Name in French",dept:"Department",
   depts:["Outpatients","Maternal and child health","Surgery","Emergency","Laboratory","Pharmacy"],block:"Block",floor:"Floor",door:"Door number",doorShort:"Door",doctor:"Doctor",nurse:"Assisting nurse",noneOpt:"None",
-  noStaffYet:"Nobody can be chosen yet. The administrator gives the first doctor a room in Hospital settings, Departments, wards and consultation points.",
+  noStaffYet:"The staff list is empty. Create the point now and add the doctor later with Edit. The administrator adds staff in Hospital settings, Departments, wards and consultation points.",staffUnread:"The staff list could not be read. You can still create the point and add the doctor later with Edit.",doctorLater:"Added later",
   onDuty:"Only staff on duty today are listed. They see this point's queue.",onDutyAll:"All staff are listed: no duty roster limits today's list. They see this point's queue.",always:"1. What brings you today? (always asked)",pregnant:"Also ask: Are you pregnant?",pregnantQ:"Pregnancy question",yes:"Yes",no:"No",
   back:"Back",continue:"Continue",create:"Create with QR code",saveChanges:"Save changes",changed:"(changed)",nothingChanged:"Nothing has changed",
   qrSame:"The QR code stays the same. Print the poster and door card again.",qrCard:"The QR code stays the same. Print the door card again; the poster is still right.",
@@ -66,21 +66,21 @@ const W={
   takenNow:"Cette heure est déjà prise",overlap:"Il chevauche un autre créneau",
   past:"Cette date est passée",taken:"Aucun créneau ouvert de ce service ne commence à cette heure",timesFailed:"Les heures libres n’ont pas pu être lues.",noTimes:"Aucune heure libre ce jour-là. Choisissez un autre jour.",timesLoading:"Lecture des heures libres…",timesFirst:"Choisissez d’abord le service et la date.",retry:"Réessayer",
   mergeRefused:"La demande du {d} de fusion avec {n} a été refusée : {r}.",endBefore:"La date de fin est avant la date de début",endAfter:"La fin doit être après le début",
-  patient:"Patient",proof:"Identité contrôlée avec",proofs:["Pièce d’identité","Carte de l’hôpital","Tuteur","Patient connu, date de naissance demandée"],proofDob:"Date de naissance dite par le patient",proofOff:"Le dossier n’a pas de nom et de date de naissance à demander",docType:"Type de document",proofRef:"Référence du document ou de la note (8 à 200 caractères, sans numéro de pièce)",numType:"Type de numéro",numValue:"Numéro sur la carte",relation:"Lien avec le patient",relations:["Mère","Père","Tuteur légal","Proche"],
+  patient:"Patient",proof:"Identité contrôlée avec",proofs:["Pièce d’identité","Carte de l’hôpital","Tuteur","Patient connu, date de naissance demandée"],proofDob:"Date de naissance dite par le patient",proofOff:"Le dossier n’a pas de nom et de date de naissance à demander",docType:"Type de document",numType:"Type de numéro",numValue:"Numéro sur la carte",relation:"Lien avec le patient",relations:["Mère","Père","Tuteur légal","Proche"],
   service:"Service",date:"Date",time:"Heure",reason:"Motif",book:"Réserver",newAppt:"Nouveau rendez-vous",checkFirst:"Vérifiez qui est le patient avant de réserver.",
   moveTitle:"Déplacer {n}",newDate:"Nouvelle date",newTime:"Nouvelle heure",moveReason:"Motif du déplacement",moveReasons:["Demande du patient","Médecin indisponible","Hôpital fermé"],
   cancelTitle:"Annuler {n} à {t}",cancelReasons:["Demande du patient","Médecin indisponible","Réservé deux fois"],cancelAppt:"Annuler le rendez-vous",
   waitTitle:"Ajouter à la liste d’attente",priority:"Priorité (1 passe en premier)",from:"Souhaité à partir du",until:"Souhaité jusqu’au",
   offerTitle:"Proposer un horaire",answerBy:"Le patient doit répondre avant le",offer:"Proposer",answer30:"La date de réponse doit être dans les 30 jours",
   slotTitle:"Publier un créneau de consultation",slotFrom:"De",slotTo:"À",repeats:"Répétitions",repeatList:["Une fois","Chaque semaine","Chaque jour ouvré"],repeatUntil:"Répéter jusqu’au",repeatSpan:"Choisissez une date de fin dans les 92 jours",noneMade:"Aucun créneau créé : chaque horaire est passé ou déjà pris",publish:"Publier",
-  noProof:"Le contrôle d’identité a été refusé : ",
+  noProof:"Le contrôle d’identité a été refusé : ",noMatchProof:"Ce que dit le patient ne correspond pas au dossier. Vérifiez que c’est le bon patient.",
   correctTitle:"Corriger les informations",english:"Anglais",keptNote:"L’ancienne valeur est gardée dans l’historique des modifications.",fullName:"Nom complet",dob:"Date de naissance",sex:"Sexe",female:"Féminin",male:"Masculin",language:"Langue",phone:"Téléphone",oldPhoneKept:"Le nouveau téléphone est enregistré, mais l’ancien numéro est encore au dossier. Retirez-le depuis le dossier du patient.",
   correctReasons:["Faute d’orthographe","Pièce présentée","Demande du patient","Erreur de saisie"],checked:"J’ai vérifié avec le patient",tick:"Cochez que vous avez vérifié avec le patient",badDob:"Écrivez la date sous la forme jour/mois/année",ageKnown:"Âge, si la date de naissance n’est pas connue",badAge:"L’âge est un nombre entier d’années, de 0 à 130",
-  verifyTitle:"Vérifier l’identité",evidence:"Preuve",evidences:["Carte nationale d’identité","Passeport","Acte de naissance","Permis de conduire","Titre de séjour","Déclaration du tuteur"],evNo:"Numéro sur la preuve",verify:"Vérifier",badEvidence:"Écrivez le numéro inscrit sur la preuve",
-  askMerge:"Demander la fusion",mergeTitle:"Demander la fusion des dossiers",mergeInfo:"Une fusion s’annule difficilement. Le dossier ouvert est conservé. Une seconde personne décide.",send:"Envoyer au responsable des dossiers",merged:"Fusion de {a} avec {b} demandée. Une seconde personne du service des dossiers décide.",none:"Aucun trouvé.",noChanges:"Aucune modification.",historyFailed:"L’historique des modifications n’a pas pu être lu.",changedOld:"{o} modifié ({r})",changedPhone:"téléphone {o} modifié",verifiedBy:"identité vérifiée par {n} ({e})",ageAbout:"{n} ans (estimé)",born:"né(e) le",
+  verifyTitle:"Vérifier l’identité",evidence:"Preuve",evidences:["Carte nationale d’identité","Passeport","Acte de naissance","Permis de conduire","Titre de séjour","Déclaration du tuteur"],evNo:"Numéro sur la preuve",verify:"Vérifier",badEvidence:"Écrivez le numéro inscrit sur la preuve",otherVerifies:"Vous avez enregistré ce patient. Une autre personne doit vérifier l’identité.",
+  askMerge:"Demander la fusion",mergeTitle:"Demander la fusion des dossiers",mergeInfo:"Une fusion s’annule difficilement. Le dossier ouvert est conservé. Une seconde personne décide.",send:"Envoyer au responsable des dossiers",merged:"Fusion de {a} avec {b} demandée. Une seconde personne du bureau des dossiers décide.",none:"Aucun trouvé.",noChanges:"Aucune modification.",historyFailed:"L’historique des modifications n’a pas pu être lu.",changedOld:"{o} modifié ({r})",changedPhone:"téléphone {o} modifié",verifiedBy:"identité vérifiée par {n} ({e})",ageAbout:"{n} ans (estimé)",born:"né(e) le",
   steps:["Point","Emplacement","Équipe","Questions","Vérification"],fiveSteps:"Cinq étapes courtes",newPoint:"Nouveau point d’enregistrement",editPoint:"Modifier le point d’enregistrement",nameEn:"Nom en anglais",nameFr:"Nom en français",dept:"Département",
   depts:["Consultations externes","Santé maternelle et infantile","Chirurgie","Urgences","Laboratoire","Pharmacie"],block:"Bloc",floor:"Étage",door:"Numéro de porte",doorShort:"Porte",doctor:"Médecin",nurse:"Infirmier(e) assistant(e)",noneOpt:"Aucun",
-  noStaffYet:"Personne ne peut encore être choisi. L’administrateur affecte le premier médecin dans Paramètres de l’hôpital, Services, unités et points de consultation.",
+  noStaffYet:"La liste du personnel est vide. Créez le point maintenant et ajoutez le médecin plus tard avec Modifier. L’administrateur ajoute le personnel dans Paramètres de l’hôpital, Services, unités et points de consultation.",staffUnread:"La liste du personnel n’a pas pu être lue. Vous pouvez créer le point et ajouter le médecin plus tard avec Modifier.",doctorLater:"Ajouté plus tard",
   onDuty:"Seul le personnel de service aujourd’hui est listé. Il voit la file de ce point.",onDutyAll:"Tout le personnel est listé : aucun planning de garde ne limite la liste du jour. Il voit la file de ce point.",always:"1. Quel est le motif de votre visite ? (toujours posée)",pregnant:"Demander aussi : Êtes-vous enceinte ?",pregnantQ:"Question sur la grossesse",yes:"Oui",no:"Non",
   back:"Retour",continue:"Continuer",create:"Créer avec le QR code",saveChanges:"Enregistrer les modifications",changed:"(modifié)",nothingChanged:"Rien n’a changé",
   qrSame:"Le QR code reste le même. Imprimez de nouveau l’affiche et la carte de porte.",qrCard:"Le QR code reste le même. Imprimez de nouveau la carte de porte ; l’affiche reste juste.",
@@ -171,8 +171,10 @@ function useCommand(t:WT){
  *  service's own checks; the fields a check needs appear under it when it is chosen (the service refuses the proof without them). */
 const PROOF_KINDS=["DOCUMENT","MRN","GUARDIAN","DEMOGRAPHICS"] as const;
 const RELATION_CODES=["MOTHER","FATHER","LEGAL_GUARDIAN","NEXT_OF_KIN"];
-export type ProofInput={proof:string;dob:string;code:string;value:string;ref:string;relation:string;document:string};
-export const NO_PROOF:ProofInput={proof:"",dob:"",code:"",value:"",ref:"",relation:"",document:""};
+export type ProofInput={proof:string;dob:string;code:string;value:string;relation:string;document:string};
+export const NO_PROOF:ProofInput={proof:"",dob:"",code:"",value:"",relation:"",document:""};
+/** The reference of the check is made from the choice (PASSPORT:SEEN-AT-DESK). It was asked as a note, but the service takes no spaces or accents, so what a person wrote was refused. */
+export const seenRef=(v:ProofInput)=>v.document||v.relation?(v.document||v.relation)+":SEEN-AT-DESK":"";
 /** Asks the registry for a proof of identity for booking or the waiting list. Gives words for the desk when the proof cannot be made. */
 async function proofFor(patientId:string,purpose:"BOOK"|"WAITLIST",input:ProofInput,t:WT):Promise<{ok:true;proofId:string}|{ok:false;message:string}>{
  const kind=PROOF_KINDS[Number(input.proof)];
@@ -182,12 +184,13 @@ async function proofFor(patientId:string,purpose:"BOOK"|"WAITLIST",input:ProofIn
   if(!d.ok||!d.data.legalName)return {ok:false,message:t.noProof+(d.ok?t.proofOff:t.unknown)};
   name=d.data.legalName;
  }
- const body=proofBody(purpose,kind,{name,dob:input.dob,code:input.code,value:input.value,ref:input.ref.trim(),relation:input.relation,document:input.document});
- if(!body)return {ok:false,message:t.need+(kind==="DEMOGRAPHICS"?t.proofDob:kind==="MRN"?t.numType+", "+t.numValue:t.proofRef+", "+(kind==="DOCUMENT"?t.docType:t.relation))};
+ const body=proofBody(purpose,kind,{name,dob:input.dob,code:input.code,value:input.value,ref:seenRef(input),relation:input.relation,document:input.document});
+ if(!body)return {ok:false,message:t.need+(kind==="DEMOGRAPHICS"?t.proofDob:kind==="MRN"?t.numType+", "+t.numValue:(kind==="DOCUMENT"?t.docType:t.relation))};
  const intent=requestIntent("POST","registry/identity-proof/"+patientId,body),commandId=clientIntents.id(intent);
  const p=await bff<{token:string}>("registry","POST","identity-proof/"+patientId,{body:{...body,commandId},idempotencyKey:commandId});
  clientIntents.settle(intent,p.status);
- if(!p.ok)return {ok:false,message:t.noProof+(p.status===403?t.forbidden:t.unknown)};
+ // A date of birth or number that is not the one of the record is said so: "try again" would send the desk round in circles.
+ if(!p.ok)return {ok:false,message:t.noProof+(p.status===403?t.forbidden:p.error==="evidence_mismatch"?t.noMatchProof:t.unknown)};
  const r=await scheduling<{proofId:string;patientRef:string}>("POST","patient-proofs",{body:{token:p.data.token}});
  if(!r.ok||r.data.patientRef!==patientId)return {ok:false,message:t.noProof+t.unknown};
  return {ok:true,proofId:r.data.proofId};
@@ -207,7 +210,6 @@ function ProofFields({t,lang,value,onChange}:{t:WT;lang:Lang;value:ProofInput;on
   {kind==="DOCUMENT"&&<Sel t={t} label={t.docType} value={value.document} onChange={set("document")} options={documentTypes(rules?.documentTypes??"").map(d=>[d.code,d[lang]] as [string,string])}/>}
   {kind==="MRN"&&<><Sel t={t} label={t.numType} value={value.code} onChange={set("code")} options={activeCodes(codes,"IDENTIFIER").map(c=>[c.code,lang==="fr"?c.labelFr:c.labelEn] as [string,string])}/><Text label={t.numValue} value={value.value} onChange={set("value")}/></>}
   {kind==="GUARDIAN"&&<Sel t={t} label={t.relation} value={value.relation} onChange={set("relation")} options={t.relations.map((x,k)=>[RELATION_CODES[k],x] as [string,string])}/>}
-  {(kind==="DOCUMENT"||kind==="GUARDIAN")&&<Text label={t.proofRef} value={value.ref} onChange={set("ref")}/>}
  </>;
 }
 /** The drawn Service list: the active services (clinics and imaging) by name in the page language, the code while a service has no name.
@@ -226,6 +228,9 @@ export function BookForm({lang,t,timeZone,patient,onDone,onBooked}:{lang:Lang;t:
  const res=useResources(),cmd=useCommand(t);
  const [f,setF]=useState({an:patient??"",as:"",ad:todayIn(timeZone),at:"",aw:""}),[busy,setBusy]=useState(false),[error,setError]=useState(""),[proof,setProof]=useState(NO_PROOF);
  const set=(k:keyof typeof f)=>(v:string)=>{setF(s=>({...s,[k]:v}));setError("");};
+ // A hospital with one bookable service is not asked which.
+ const services=resourceOptions(res,lang),only=services.length===1?services[0][0]:"";
+ useEffect(()=>{if(only)setF(s=>s.as?s:{...s,as:only});},[only]);
  async function run(){
   if(f.an&&!proof.proof){setError(t.need+t.proof);return;}
   const miss=[["an",t.patient],["as",t.service],["ad",t.date],["at",t.time],["aw",t.reason]].find(([k])=>!f[k as keyof typeof f].trim());
@@ -246,7 +251,7 @@ export function BookForm({lang,t,timeZone,patient,onDone,onBooked}:{lang:Lang;t:
  return <><FormCard title={t.newAppt} info={t.checkFirst} data="book" actions={<Actions t={t} ok={t.book} busy={busy} onCancel={()=>onDone(false)} onRun={()=>void run()}/>}>
   <div className="rc-pick-field"><PatientCombobox id="rx-book-patient" lang={lang} label={t.patient} value={f.an} onChange={set("an")}/></div>
   <ProofFields t={t} lang={lang} value={proof} onChange={v=>{setProof(v);setError("");}}/>
-  <Sel id="rx-book-service" t={t} label={t.service} value={f.as} onChange={set("as")} options={resourceOptions(res,lang)}/>
+  <Sel id="rx-book-service" t={t} label={t.service} value={f.as} onChange={set("as")} options={services}/>
   <Text id="rx-book-date" label={t.date} type="date" value={f.ad} onChange={set("ad")}/>
   <FreeTimes id="rx-book-time" t={t} label={t.time} resourceId={f.as} date={f.ad} timeZone={timeZone} value={f.at} onChange={set("at")}/>
   <Text id="rx-book-reason" label={t.reason} value={f.aw} onChange={set("aw")}/>
@@ -460,7 +465,8 @@ export function VerifyForm({patientId,detail,t,onDone}:{patientId:string;detail:
   const r=await bff("registry","POST","verify/"+patientId,{body:{commandId,expectedRevision:detail.revision,evidenceRef:ref},idempotencyKey:commandId});
   clientIntents.settle(requestIntent("POST","registry/verify/"+patientId,{intent}),r.status);
   setBusy(false);
-  if(!r.ok){setError(r.status===409||r.status===412?t.stale:r.status===403?t.forbidden:t.unknown);return;}
+  // Refused because the same person registered the patient: said so, not "someone changed this record".
+  if(!r.ok){setError(r.error==="maker_checker_same_person"?t.otherVerifies:r.status===409||r.status===412?t.stale:r.status===403?t.forbidden:t.unknown);return;}
   markSaved();onDone(true);
  }
  return <><FormCard title={t.verifyTitle} data="verify" actions={<Actions t={t} ok={t.verify} busy={busy} onCancel={()=>onDone(false)} onRun={()=>void run()}/>}>
@@ -555,9 +561,9 @@ export function PointWizard({point,points,waiting=0,lang,t,onDone}:{point?:Point
  },[place]);
  const [step,setStep]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState("");
  // dutyOnly: the server limited the list to the published roster of today (setting m03.checkInPoints.staffOnDutyOnly); the sentence says which it is.
- const [staff,setStaff]=useState<Practitioner[]|null>(null),[dutyOnly,setDutyOnly]=useState(false),[doors,setDoors]=useState<Map<string,{block?:string|null;floor?:string|null;door?:string|null}>|null>(null);
+ const [staff,setStaff]=useState<Practitioner[]|null>(null),[dutyOnly,setDutyOnly]=useState(false),[staffFailed,setStaffFailed]=useState(false),[doors,setDoors]=useState<Map<string,{block?:string|null;floor?:string|null;door?:string|null}>|null>(null);
  useEffect(()=>{let live=true;void request<{practitioners:Practitioner[];limitedToDuty?:boolean}>(STAFF_PATH+"?duty=today").then(r=>{if(!live)return;
-   setStaff(r.ok&&Array.isArray(r.data.practitioners)?r.data.practitioners:[]);setDutyOnly(r.ok&&r.data.limitedToDuty===true);});
+   setStaff(r.ok&&Array.isArray(r.data.practitioners)?r.data.practitioners:[]);setStaffFailed(!r.ok);setDutyOnly(r.ok&&r.data.limitedToDuty===true);});
   void readPlaces(false).then(m=>{if(live)setDoors(m as typeof doors);});return()=>{live=false;};},[]);
  // "Are you pregnant?" is one of the point's own yes/no check-in questions; ticking it adds (or switches on) that question for this point.
  const [asks,setAsks]=useState<Question[]>([]),[preg,setPreg]=useState(!point);   // ticked at the start of a new point, as drawn
@@ -572,7 +578,8 @@ export function PointWizard({point,points,waiting=0,lang,t,onDone}:{point?:Point
    // Said here: the point is created before its door is sent, so a door refused by the service would leave a point without a place.
    const bad=doorRefusal(d.dn,lang);if(bad)return bad;
    for(const [id,p] of doors??new Map())if(id!==point?.pointId&&p?.block===d.block&&p?.floor===d.floor&&p?.door===d.dn.trim())return t.doorUsed;}
-  if(k===2&&!d.doc)return t.needDoctor;
+  // With nobody to choose, the point is made without its doctor (shown as "No doctor" in the list) and the doctor is added later.
+  if(k===2&&!d.doc&&staff?.length!==0)return t.needDoctor;
   if(k===2){const o=points.find(p=>p.pointId!==point?.pointId&&p.active&&(p.staff??[]).some(s=>s.role==="DOCTOR"&&s.staffId===d.doc));
    if(o)return fill(t.doctorBusy,{n:nameOf(d.doc),p:lang==="fr"?o.nameFr:o.nameEn});}
   return "";
@@ -582,7 +589,7 @@ export function PointWizard({point,points,waiting=0,lang,t,onDone}:{point?:Point
  if(point&&preg!==!!asked?.active)changed.push("preg");
  // Department, block and floor are stored as codes: Review shows the words of the hospital's lists in the screen's language.
  const LISTS:Partial<Record<keyof Draft,ReceptionOption[]>>={dept:places.departments,block:places.blocks,floor:places.floors};
- const show=(k:keyof Draft)=>{if(k==="doc"||k==="nurse")return nameOf(d[k])||(k==="nurse"?t.noneOpt:"");const o=LISTS[k]?.find(x=>x.code===d[k]);return o?word(o):d[k];};
+ const show=(k:keyof Draft)=>{if(k==="doc"||k==="nurse")return nameOf(d[k])||(k==="nurse"?t.noneOpt:staff?.length===0?t.doctorLater:"");const o=LISTS[k]?.find(x=>x.code===d[k]);return o?word(o):d[k];};
  /** The register's people of one profession; the person already at the point always stays. When no profession code of the register matches
   *  (each hospital names its own), everyone is listed rather than nobody. The server still decides who may be assigned. */
  const staffFor=(codes:RegExp,kept:string):[string,string][]=>{const all=staff??[],own=all.filter(s=>codes.test((s.professionCode??"").toUpperCase()));
@@ -631,7 +638,7 @@ export function PointWizard({point,points,waiting=0,lang,t,onDone}:{point?:Point
   ()=><div className="cx-fields"><Text field="nameEn" label={t.nameEn+" *"} value={d.n} onChange={set("n")}/><Text field="nameFr" label={t.nameFr+" *"} value={d.fr} onChange={set("fr")}/>
    {sel("dept",t.dept+" *",places.departments.map(o=>[o.code,word(o)] as [string,string]))}</div>,
   ()=><div className="cx-fields">{sel("block",t.block+" *",places.blocks.map(o=>[o.code,word(o)] as [string,string]))}{sel("floor",t.floor+" *",places.floors.map(o=>[o.code,word(o)] as [string,string]))}<Text field="door" label={t.door+" *"} value={d.dn} onChange={set("dn")}/></div>,
-  ()=><><div className="cx-fields">{sel("doc",t.doctor+" *",staffFor(/DOCTOR|PHYSICIAN|SURGEON|MEDECIN/,d.doc))}{sel("nurse",t.nurse,staffFor(/NURSE|MIDWIFE|INFIRMI|SAGE_FEMME/,d.nurse),t.noneOpt)}</div><p className="g">{staff?.length===0?t.noStaffYet:dutyOnly?t.onDuty:t.onDutyAll}</p></>,
+  ()=><><div className="cx-fields">{sel("doc",t.doctor+(staff?.length===0?"":" *"),staffFor(/DOCTOR|PHYSICIAN|SURGEON|MEDECIN/,d.doc))}{sel("nurse",t.nurse,staffFor(/NURSE|MIDWIFE|INFIRMI|SAGE_FEMME/,d.nurse),t.noneOpt)}</div><p className="g">{staffFailed?t.staffUnread:staff?.length===0?t.noStaffYet:dutyOnly?t.onDuty:t.onDutyAll}</p></>,
   ()=><><p>{t.always}</p><label className="rc-tick"><input type="checkbox" checked={preg} onChange={e=>setPreg(e.target.checked)}/>{t.pregnant}</label></>,
   ()=><><Kv rows={[...LAB.map(([k,l])=>[l,<>{show(k)}{changed.includes(k)?" "+t.changed:""}</>] as [string,ReactNode]),
     // m01.reception.reviewQuestionRow: the drawn Review has the seven card facts only; a changed answer is still shown, so nothing is saved unseen.

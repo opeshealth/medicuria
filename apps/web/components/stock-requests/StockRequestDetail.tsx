@@ -5,7 +5,7 @@
  * Which actions are offered follows the server's status; the server checks every one again and its refusal is shown as it is.
  */
 import Link from "next/link";
-import {useEffect,useState} from "react";
+import {useEffect,useRef,useState} from "react";
 import {ArrowLeft,Check,ClipboardList,Pencil,Printer,RotateCcw,Send,X} from "lucide-react";
 import {StateMessage} from "../dashboards/kit";
 import {cancelRequest,confirmReceipt,getRequestUnits,headDecision,submitRequest,type RequestUnit,type StockRequest} from "../../lib/stock-requests/api";
@@ -14,6 +14,7 @@ import {ActionProblem,Done,LoadProblem,PageHead,PriorityPill,StatusPill,css,cx,u
 import {StockShell} from "../stock-office/StockShell";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import {DEPT_BASE} from "./StockRequestList";
+import {showForm,useOpenOnce,useOpenStep} from "../stock-office/open-step";
 
 type View="detail"|"cancel"|"receive"|"head";
 const due=(l:StockRequest["lines"][number])=>Math.max(0,l.quantityIssued-l.quantityReceived);
@@ -31,10 +32,15 @@ export function StockRequestDetail({requestNo}:{requestNo:string}){
  const [why,setWhy]=useState("");
  const [got,setGot]=useState<Record<number,string>>({});
  const [shortReason,setShortReason]=useState("");
- const [units,setUnits]=useState<RequestUnit[]>([]);
+ const [units,setUnits]=useState<RequestUnit[]|null>(null);
  const [done,setDone]=useState<string|null>(null);
  const staff=useStaffDirectory();
  useEffect(()=>{getRequestUnits().then(setUnits,()=>setUnits([]));},[]);
+ // "Confirm receipt" in a list opens the receipt here at once; a request that waits for its head opens the decision for that head.
+ const openNext=useRef<()=>void>(()=>{});
+ useOpenOnce(useOpenStep(),req.state==="ok"&&units!==null,()=>openNext.current());
+ // The form opens inside the page: bring it into view, with the cursor in its first field.
+ useEffect(()=>{if(view!=="detail")showForm(document.getElementById("sr-"+view)?.closest("section"));},[view]);
 
  const back=<Link className={cx("button-secondary",css.btn)} href={DEPT_BASE}><ArrowLeft aria-hidden="true"/>{t.backToRequests}</Link>;
  if(req.state!=="ok")return <StockShell>
@@ -42,7 +48,7 @@ export function StockRequestDetail({requestNo}:{requestNo:string}){
   {req.state==="loading"?<StateMessage kind="loading" lang={lang} message={t.loading}/>:<LoadProblem f={req.f} lang={lang} t={t} onRetry={load}/>}
  </StockShell>;
  const r=req.value;
- const unit=units.find(u=>u.unitCode===r.unitCode);
+ const unit=units?.find(u=>u.unitCode===r.unitCode);
  const isHead=!!unit?.roles.includes("HEAD");
  // The service sends no names: people come from the staff directory ("raised by <person> (<job>)", as drawn); a dash when it cannot tell.
  const raiser=staff.find(r.requestedBy);
@@ -51,6 +57,7 @@ export function StockRequestDetail({requestNo}:{requestNo:string}){
  const canReceive=(r.status==="ISSUED"||r.status==="PART_ISSUED")&&r.lines.some(l=>due(l)>0);
  const after=(out:StockRequest|null,message:string)=>{if(out){set(out);setView("detail");setWhy("");setDone(message);}};
  const openReceipt=()=>{setGot(Object.fromEntries(r.lines.map(l=>[l.lineNo,String(l.quantityIssued)])));setShortReason("");setView("receive");};
+ openNext.current=()=>{if(canReceive)openReceipt();else if(r.status==="HEAD_APPROVAL"&&isHead){setWhy("");setView("head");}};
 
  async function submit(){after(await run("submit:"+r.version,id=>submitRequest(r.requestNo,{expectedVersion:r.version,commandId:id})),t.done.sent);}
  async function cancel(){const reason=why.trim();after(await run("cancel:"+r.version+":"+reason,id=>cancelRequest(r.requestNo,{reason,expectedVersion:r.version,commandId:id})),t.done.cancelled);}

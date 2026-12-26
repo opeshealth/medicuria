@@ -79,7 +79,7 @@ public class StaffService {
    db.jdbc.update("INSERT INTO medicuria_hr.position_headcount_plans(id,cell_id,facility_id,position_id,planned_headcount,reason,proposed_by) VALUES (?,?,?,?,?,?,?)",
     id,a.cell(),a.facility(),r.positionId(),r.plannedHeadcount(),r.reason()==null||r.reason().isBlank()?null:r.reason().trim(),a.id());
    db.audit(a,cmd,"HEADCOUNT_PLAN",id,"PROPOSE",null,"PROPOSED",1,m("positionId",r.positionId().toString(),"plannedHeadcount",r.plannedHeadcount()));
-   DecisionNotices.ask(db,a,cmd,DecisionNotices.HEADCOUNT,"/workforce/hr/work",DecisionRules.recruitmentJobs(db));
+   DecisionNotices.ask(db,a,cmd,DecisionNotices.HEADCOUNT,id,"/workforce/hr/work",DecisionRules.recruitmentJobs(db));
    return new Reply(201,db.one("SELECT * FROM medicuria_hr.position_headcount_plans WHERE id=?",id));
   });
  }
@@ -364,7 +364,9 @@ public class StaffService {
   return db.command(a,cmd,"CHANGE|"+staffId,r,()->insertChange(a,cmd,staffId,r));
  }
  /** Inside a command: the checks and the row of a dated change, shared with the onboarding choice of a department. */
- private Reply insertChange(Actor a,UUID cmd,UUID staffId,ChangeRequest r){
+ private Reply insertChange(Actor a,UUID cmd,UUID staffId,ChangeRequest r){return insertChange(a,cmd,staffId,r,null);}
+ /** ownRequest: the person's own request that this change carries out (V1560); the database checks that it fits. Nobody is asked again then. */
+ private Reply insertChange(Actor a,UUID cmd,UUID staffId,ChangeRequest r,UUID ownRequest){
    Map<String,Object> s=lockStaff(staffId,r.expectedVersion());
    ChangeKind kind=Domain.parse(ChangeKind.class,r.kind(),"kind");
    if(r.reason()==null||r.reason().isBlank()||r.reason().length()>300)throw new Violation("reason_required");
@@ -376,11 +378,34 @@ public class StaffService {
       db.rows("SELECT 1 FROM medicuria_hr.positions WHERE id=? AND department_id=?",r.toPositionId(),r.toDepartmentId()).isEmpty()))throw new Violation("invalid_transfer");
    if(!db.rows("SELECT 1 FROM medicuria_hr.staff_changes WHERE staff_id=? AND status IN ('REQUESTED','SCHEDULED')",staffId).isEmpty())throw new Violation("duplicate_record");
    UUID id=UUID.randomUUID();
-   db.jdbc.update("INSERT INTO medicuria_hr.staff_changes(id,cell_id,facility_id,staff_id,kind,effective_date,to_department_id,to_position_id,reason,status,requested_by,version) VALUES (?,?,?,?,?,?,?,?,?,'REQUESTED',?,1)",
-    id,a.cell(),a.facility(),staffId,kind.name(),Date.valueOf(r.effectiveDate()),r.toDepartmentId(),r.toPositionId(),r.reason().strip(),a.id());
+   db.jdbc.update("INSERT INTO medicuria_hr.staff_changes(id,cell_id,facility_id,staff_id,kind,effective_date,to_department_id,to_position_id,reason,status,requested_by,version,self_request_id) VALUES (?,?,?,?,?,?,?,?,?,'REQUESTED',?,1,?)",
+    id,a.cell(),a.facility(),staffId,kind.name(),Date.valueOf(r.effectiveDate()),r.toDepartmentId(),r.toPositionId(),r.reason().strip(),a.id(),ownRequest);
    db.audit(a,cmd,"STAFFCHANGE",id,"REQUEST",null,"REQUESTED",1,m("kind",kind.name(),"staffId",staffId.toString()));
-   DecisionNotices.ask(db,a,cmd,DecisionNotices.STAFF_CHANGE,"/workforce/hr/work",List.of(DecisionNotices.Job.HR));
+   // The director is asked too: in a hospital with one HR officer nobody else can approve it. Where one person may end an employment, the director is not needed.
+   if(ownRequest==null){
+    boolean alone=kind==ChangeKind.TERMINATE&&!db.rows("SELECT 1 FROM medicuria_hr.staff_changes WHERE id=? AND single_person_allowed",id).isEmpty();
+    DecisionNotices.ask(db,a,cmd,DecisionNotices.CHANGE.get(kind),id,"/workforce/hr/work",alone?List.of(DecisionNotices.Job.HR):List.of(DecisionNotices.Job.HR,DecisionNotices.Job.DIRECTOR));
+   }
    return new Reply(201,db.one("SELECT * FROM medicuria_hr.staff_changes WHERE id=?",id));
+ }
+ /**
+  * Inside the approval of a person's own request (SelfRequestService): the dated change, with the usual checks. The person asked and the caller
+  * approves, so there is no third person. The caller's right was checked by the approval. Returns the change, still REQUESTED.
+  */
+ UUID changeFromOwnRequest(Actor a,UUID cmd,ChangeKind kind,Map<String,Object> request){
+  UUID staffId=(UUID)request.get("staffId");
+  var s=db.rows("SELECT version FROM medicuria_hr.staff WHERE id=? FOR UPDATE",staffId);
+  if(s.isEmpty())throw new Violation("not_found");
+  Reply r=insertChange(a,cmd,staffId,new ChangeRequest(((Number)s.getFirst().get("version")).longValue(),kind.name(),LocalDate.parse((String)request.get("workDate")),(String)request.get("reason"),
+   (UUID)request.get("toDepartmentId"),(UUID)request.get("toPositionId")),(UUID)request.get("id"));
+  return (UUID)((Map<?,?>)r.body()).get("id");
+ }
+ /** The transfer a person asked for and the caller approves: applied now when its day has come, otherwise on that day. */
+ void transferFromOwnRequest(Actor a,UUID cmd,Map<String,Object> request){
+  UUID change=changeFromOwnRequest(a,cmd,ChangeKind.TRANSFER,request);
+  db.jdbc.update("UPDATE medicuria_hr.staff_changes SET status='SCHEDULED',decided_at=clock_timestamp(),version=version+1 WHERE id=?",change);
+  db.audit(a,cmd,"STAFFCHANGE",change,"APPROVE","REQUESTED","SCHEDULED",2,m("ownRequest",request.get("id").toString()));
+  if(!LocalDate.parse((String)request.get("workDate")).isAfter(today()))apply(a,cmd,change);
  }
  /** Another person approves or refuses a dated change. Approved: applied now when its day has come, otherwise on that day (applyDue). */
  public Reply decideChange(Actor a,UUID cmd,UUID changeId,Decision d){
@@ -454,7 +479,8 @@ public class StaffService {
  }
  public Map<String,Object> listChanges(Actor a,String status,int page,int size){return listChanges(a,status,null,page,size);}
  /** Change requests, newest first; kind takes one kind or a comma list (TRANSFER,ACTIVATE). Rows carry the person's names and the
-  *  target (or current) department and position, so drawn lists can show and count them by department. */
+  *  target (or current) department and position, so drawn lists can show and count them by department. Why somebody leaves (leaving_reason)
+  *  is private, as the reason is. */
  public Map<String,Object> listChanges(Actor a,String status,String kind,int page,int size){
   a.require(Perm.STAFF_READ);
   if(page<0||size<1||size>100)throw new Violation("invalid_pagination");
@@ -469,8 +495,11 @@ public class StaffService {
     +" LEFT JOIN medicuria_hr.positions p ON p.id=coalesce(c.to_position_id,s.position_id)";
    long total=db.jdbc.queryForObject("SELECT count(*)"+from+w,Long.class,base.toArray());
    List<Object> args=new ArrayList<>(base);args.add(size);args.add((long)page*size);
-   return db.pageOf(db.rows("SELECT c.id,c.staff_id,s.staff_number,s.given_name,s.family_name,c.kind,c.effective_date,c.status,"+(a.readsPrivate()?"c.reason":"NULL::text AS reason")+",c.requested_by,c.decided_by,c.version,s.version AS staff_version,"
-    +"d.code AS department_code,p.title AS position_title,c.created_at"+from+w+" ORDER BY c.created_at DESC,c.id LIMIT ? OFFSET ?",args.toArray()),page,size,total);
+   List<Map<String,Object>> rows=db.rows("SELECT c.id,c.staff_id,s.staff_number,s.given_name,s.family_name,c.kind,c.effective_date,c.status,"+(a.readsPrivate()?"c.reason,(SELECT l.reason_kind FROM medicuria_hr.leaving_cases l WHERE l.change_id=c.id) AS leaving_reason":"NULL::text AS reason,NULL::text AS leaving_reason")+",c.requested_by,c.decided_by,c.version,s.version AS staff_version,"
+    +"d.code AS department_code,p.title AS position_title,c.created_at"+from+w+" ORDER BY c.created_at DESC,c.id LIMIT ? OFFSET ?",args.toArray());
+   // The same three rules as decideChange, so that a page offers the buttons only to somebody whose answer is taken.
+   for(var x:rows)x.put("canDecide","REQUESTED".equals(x.get("status"))&&a.has(Perm.STAFF_APPROVE)&&!a.id().equals(x.get("requestedBy"))&&!DepartmentService.isSelf(db,x.get("staffId")));
+   return db.pageOf(rows,page,size,total);
   });
  }
  private static final Set<String> CHANGE_KINDS=Set.of("ACTIVATE","SUSPEND","REINSTATE","TRANSFER","TERMINATE","REHIRE");
@@ -484,6 +513,7 @@ public class StaffService {
    if("TERMINATED".equals(s.getFirst().get("status")))throw new Violation("invalid_transition");
    if(r==null||!Domain.validCode(r.employerCode())||r.countryCode()==null||!r.countryCode().matches("[A-Z]{2}")||r.currency()==null||!r.currency().matches("[A-Z]{3}")||
       !List.of("MONTHLY","HOURLY").contains(r.payBasis())||r.effectiveFrom()==null||r.positionId()==null||r.baseAmount()==null||!r.baseAmount().matches("\\d{1,14}(\\.\\d{1,4})?"))throw new Violation("invalid_contract");
+   TypedPay.check(r.currency(),r.baseAmount());
    if(r.effectiveTo()!=null&&r.effectiveTo().isBefore(r.effectiveFrom()))throw new Violation("invalid_effective_window");
    if(db.rows("SELECT 1 FROM medicuria_hr.positions WHERE id=?",r.positionId()).isEmpty())throw new Violation("not_found");
    int next=db.jdbc.queryForObject("SELECT coalesce(max(contract_version),0)+1 FROM medicuria_hr.contracts WHERE staff_id=?",Integer.class,staffId);
@@ -492,7 +522,7 @@ public class StaffService {
     "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,'DRAFT',?,1)",id,a.cell(),a.facility(),staffId,next,r.employerCode(),r.countryCode(),r.currency(),r.payBasis(),new BigDecimal(r.baseAmount()),r.positionId(),
     Date.valueOf(r.effectiveFrom()),r.effectiveTo()==null?null:Date.valueOf(r.effectiveTo()),a.id());
    db.audit(a,cmd,"CONTRACT",id,"DRAFT",null,"DRAFT",1,m("staffId",staffId.toString(),"contractVersion",next,"currency",r.currency()));  // amount deliberately not in audit/outbox
-   DecisionNotices.ask(db,a,cmd,DecisionNotices.CONTRACT,"/workforce/hr/work",List.of(DecisionNotices.Job.HR));
+   DecisionNotices.ask(db,a,cmd,DecisionNotices.CONTRACT,id,"/workforce/hr/work",List.of(DecisionNotices.Job.HR));
    return new Reply(201,db.one("SELECT * FROM medicuria_hr.contracts WHERE id=?",id));
   });
  }
@@ -726,7 +756,7 @@ public class StaffService {
   db.jdbc.update("INSERT INTO medicuria_hr.domain_step_requests(id,cell_id,facility_id,kind,target_id,effective_date,reason,status,requested_by,version) VALUES (?,?,?,?,?,?,?,'PROPOSED',?,1)",
    id,a.cell(),a.facility(),kind,target,date==null?null:Date.valueOf(date),reason,a.id());
   db.audit(a,cmd,"DOMAIN_STEP",id,"PROPOSE",null,"PROPOSED",1,m("kind",kind,"target",target.toString()));
-  DecisionNotices.ask(db,a,cmd,kind.equals("UNIT_CLOSE")?DecisionNotices.UNIT_CLOSE:DecisionNotices.CONTRACT_END,"/workforce/hr/work",List.of(DecisionNotices.Job.HR));
+  DecisionNotices.ask(db,a,cmd,kind.equals("UNIT_CLOSE")?DecisionNotices.UNIT_CLOSE:DecisionNotices.CONTRACT_END,id,"/workforce/hr/work",List.of(DecisionNotices.Job.HR));
   return new Reply(201,db.one("SELECT id,kind,target_id,effective_date,reason,status,requested_by,version,created_at FROM medicuria_hr.domain_step_requests WHERE id=?",id));
  }
  /** The step requests, newest first, at most 200. Needs m24:staff_read or m24:contract_manage. */
@@ -869,7 +899,7 @@ public class StaffService {
    if(x.isEmpty())throw new Violation("not_found");return x.getFirst();});
   if(!"ACTIVE".equals(c.get("status")))throw new Violation("invalid_transition");
   LocalDate from=c.get("effectiveTo")!=null?LocalDate.ofEpochDay(LocalDate.parse(String.valueOf(c.get("effectiveTo"))).toEpochDay()+1) /* the next calendar day, not a hospital choice */:LocalDate.ofInstant(db.clock.instant(),db.zone(a));
-  String base=r.baseAmount()!=null&&!r.baseAmount().isBlank()?r.baseAmount().strip():((BigDecimal)c.get("baseAmount")).toPlainString();
+  String base=r.baseAmount()!=null&&!r.baseAmount().isBlank()?r.baseAmount().strip():((BigDecimal)c.get("baseAmount")).stripTrailingZeros().toPlainString();
   return draftContract(a,cmd,(UUID)c.get("staffId"),new ContractRequest((String)c.get("employerCode"),String.valueOf(c.get("countryCode")).strip(),String.valueOf(c.get("currency")).strip(),
    (String)c.get("payBasis"),base,(UUID)c.get("positionId"),from,r.effectiveTo()));
  }

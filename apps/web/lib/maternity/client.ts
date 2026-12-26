@@ -3,7 +3,7 @@ import {csrfHeader,newIntentKey,type Result} from "../clinical-bff";
 import {PAYMENT_REFUSALS} from "../payment-state";
 import {invalidateRequests} from "../request-cache.mjs";
 
-export type Pregnancy={pregnancyId:string;patientId:string;gravida:number;para:number;dueDate:string|null;bloodGroup:string|null;registeredAt:string;hivStatus:string|null;risk:string|null;backgroundVersion:number;/** A birth of this pregnancy is recorded. */delivered?:boolean};
+export type Pregnancy={pregnancyId:string;patientId:string;gravida:number;para:number;dueDate:string|null;bloodGroup:string|null;registeredAt:string;hivStatus:string|null;risk:string|null;backgroundVersion:number;/** A birth of this pregnancy is recorded. */delivered?:boolean;/** Set when somebody closed the pregnancy without a birth here. */closeReason?:string|null;closeNote?:string|null;closedAt?:string|null};
 export type Visit={visitId:string;visitedAt:string;gestationWeeks:number|null;bloodPressure:string;weightKg:number;fundalHeightCm:number|null;fetalHeartRate:number|null;note:string|null;nextVisitOn:string;alert?:boolean};
 export type Labour={labourId:string;pregnancyId:string;patientId:string;bed:string;membranes:string;startedAt:string;state:"ACTIVE"|"DELIVERED"|"CLOSED";lastDilationCm:number|null;lastFetalHeartRate:number|null;lastAlert:boolean|null;theatreCalledAt?:string|null;theatreIndication?:string|null;theatreToldAt?:string|null;babies?:number;lastBloodPressure?:string|null;closeReason?:string|null;closeNote?:string|null};
 export type Reading={readingId:string;recordedAt:string;dilationCm:number;fetalHeartRate:number;contractionsPer10Min:number;bloodPressure:string;note:string|null;alert:boolean};
@@ -50,7 +50,18 @@ export function refusal(l:"en"|"fr",r:{error:string;status:number}):string{
   patient_not_female:["This patient is recorded as male: a pregnancy cannot be registered.","Ce patient est enregistré comme homme : aucune grossesse ne peut être enregistrée."],
   labour_closed:["This labour is already closed. For one more baby, tick \"One more baby of a finished delivery\".","Ce travail est déjà clos. Pour un bébé de plus, cochez « Un bébé de plus après un accouchement terminé »."],
   labour_has_birth:["A baby is already recorded in this labour: record the last baby to close it.","Un bébé est déjà noté dans ce travail : notez le dernier bébé pour le clore."],
+  pregnancy_closed:["This pregnancy is closed. If the woman is pregnant again, register the new pregnancy.","Cette grossesse est close. Si la patiente est de nouveau enceinte, enregistrez la nouvelle grossesse."],
+  pregnancy_has_birth:["A birth is recorded for this pregnancy: it is already finished.","Une naissance est notée pour cette grossesse : elle est déjà terminée."],
+  labour_open:["She is still in labour here: close the labour first.","Elle est encore en travail ici : clôturez d’abord le travail."],
   no_caesarean_call:["No caesarean call is waiting for this woman.","Aucune demande de césarienne n'est en attente pour cette patiente."],
+  // Each refused value is named, so the midwife knows which box to look at. The limits are those of MaternityRules.java.
+  invalid_blood_pressure:["Blood pressure: write the high number, a slash and the low number, for example 120/80. Nothing was saved.","Tension : écrivez le chiffre haut, une barre et le chiffre bas, par exemple 120/80. Rien n'a été enregistré."],
+  invalid_dilation:["Dilation goes from 0 to 10 cm, with one decimal at most. Nothing was saved.","La dilatation va de 0 à 10 cm, avec une décimale au plus. Rien n'a été enregistré."],
+  invalid_reading:["Check the fetal heart rate (0 to 260) and the contractions in 10 minutes (0 to 15). Nothing was saved.","Vérifiez le cœur fœtal (0 à 260) et les contractions en 10 minutes (0 à 15). Rien n'a été enregistré."],
+  invalid_pregnancy:["Check the pregnancies (1 to 30) and the births, which cannot be more than the pregnancies. Nothing was saved.","Vérifiez les grossesses (1 à 30) et les accouchements, qui ne peuvent pas dépasser les grossesses. Rien n'a été enregistré."],
+  invalid_visit:["Check the weight (20 to 300 kg), the fundal height (0 to 60 cm), the fetal heart (0 to 260) and the next visit, which cannot be before today. Nothing was saved.","Vérifiez le poids (20 à 300 kg), la hauteur utérine (0 à 60 cm), le cœur fœtal (0 à 260) et la prochaine visite, qui ne peut pas être avant aujourd'hui. Rien n'a été enregistré."],
+  invalid_birth:["Check the baby's weight (200 to 7000 g), the two Apgar scores (0 to 10) and the blood loss (0 to 10000 mL). Nothing was saved.","Vérifiez le poids du bébé (200 à 7000 g), les deux scores d'Apgar (0 à 10) et la perte de sang (0 à 10000 mL). Rien n'a été enregistré."],
+  invalid_check:["Check the blood loss (0 to 10000 mL), the pulse (20 to 250) and the temperature (30 to 45 °C). Nothing was saved.","Vérifiez la perte de sang (0 à 10000 mL), le pouls (20 à 250) et la température (30 à 45 °C). Rien n'a été enregistré."],
   invalid_time:["The date and time cannot be in the future.","La date et l'heure ne peuvent pas être dans le futur."],
   already_recorded:["This care is already recorded for this baby.","Ce soin est déjà noté pour ce bébé."],
   lot_required:["Write the batch number of a dose given here.","Notez le numéro de lot d'une dose donnée ici."],

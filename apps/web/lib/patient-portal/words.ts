@@ -7,6 +7,17 @@ const STATUS:Record<string,[string,string]>={
  PATIENT:["You","Vous"],STAFF:["Care team","Équipe soignante"],
  DRAFT:["Draft","Brouillon"],VERIFIED:["Verified","Vérifié"],ACTIVE:["Active","Actif"],REVOKED:["Revoked","Révoqué"],INVITED:["Invited","Invité"],SUSPENDED:["Suspended","Suspendu"]
 };
+/** The rights a relative can hold, by the exact codes the portal service checks (PatientStore SCOPE_*). Any other code gives no right. */
+export const PORTAL_RIGHTS:Record<string,[string,string]>={
+ VIEW_RECORD:["See the released record","Voir le dossier publié"],MANAGE_APPOINTMENTS:["Ask for and manage appointments","Demander et gérer les rendez-vous"],
+ SEND_MESSAGES:["Read and send messages","Lire et envoyer des messages"],VIEW_BILLING:["See the bills","Voir les factures"],
+ MANAGE_PREFERENCES:["Change the contact preferences","Modifier les préférences de contact"],REQUEST_CORRECTION:["Ask for a correction of the record","Demander une correction du dossier"]
+};
+export const isPortalRight=(code:unknown):boolean=>typeof code==="string"&&Object.hasOwn(PORTAL_RIGHTS,code);
+/** The right in words. A saved code the service does not know keeps its own words and says that it gives no right. */
+export function rightWord(code:string,lang:Lang):string{
+ return isPortalRight(code)?PORTAL_RIGHTS[code][lang==="fr"?1:0]:stateLabel(code,lang)+(lang==="fr"?" (ne donne aucun droit)":" (gives no right)");
+}
 /** "GENERAL_MEDICINE" -> "General medicine". Configured codes carry no separate label. */
 export function humanize(value:unknown):string{
  // A released document arrives as "m31-document:<number>"; the number means nothing to a patient, and the word is the same in both languages.

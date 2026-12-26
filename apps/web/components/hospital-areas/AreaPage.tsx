@@ -14,6 +14,7 @@ import {areaName,codeFromSlug,kindLabel,onDutyNow,rostersCovering,type Area,type
 import {Dw,DwCard,DwHead,Msg,Tag} from "./drawn";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {PatientTaskLink} from "../encounters/PatientTaskLink";
+import {useBedsPage} from "../app-shell/ShellControls";
 import {getJson,refused,useHospitalAreas} from "./data";
 import {wardPath} from "../../lib/beds/ward-slug.mjs";
 import {KIND_ICONS,TEXT,type Lang,type Text} from "./text";
@@ -65,6 +66,7 @@ type WardRow={wardId:string;name:string;ward:string;occupied:number;free:number}
 type BedRow={wardId:string;bed:string;patientId:string};
 /** Patients in a bed of the area's wards, now. The beds service decides who may read a ward. */
 function InpatientBlock({wardIds,lang,t}:{wardIds:string[];lang:Lang;t:Text}){
+ const beds=useBedsPage();
  const [result,setResult]=useState<Phase<{wards:WardRow[];beds:BedRow[]}>>({phase:"loading"});
  const load=useCallback(async()=>{
   const [occupancy,...boards]=await Promise.all([getJson<{wards?:unknown}>("/api/beds/proxy/occupancy"),
@@ -80,7 +82,7 @@ function InpatientBlock({wardIds,lang,t}:{wardIds:string[];lang:Lang;t:Text}){
  useAutoRefresh(load,true,60_000);
  const data=result.phase==="ready"?result.data:{wards:[],beds:[]};
  const who=usePatientIdentities(data.beds.map(b=>b.patientId));
- return <Block title={t.inpatients} icon={BedDouble} link={{href:href("M04-S04"),label:t.openBoard}}>
+ return <Block title={t.inpatients} icon={BedDouble} link={{href:beds.board?href("M04-S04"):beds.href,label:beds.board?t.openBoard:t.inpatients}}>
   {result.phase==="loading"&&<Msg kind="loading" message={t.loading}/>}
   {result.phase==="denied"&&<Msg kind="denied" message={t.bedsDenied}/>}
   {result.phase==="failed"&&<Msg kind="unavailable" message={t.bedsFailed} onRetry={()=>{setResult({phase:"loading"});void load();}} retryLabel={t.retry}/>}
@@ -99,7 +101,7 @@ function InpatientBlock({wardIds,lang,t}:{wardIds:string[];lang:Lang;t:Text}){
        <td data-primary="" data-l={t.patient}>{name}</td>
        <td data-l={t.ward}>{w&&wardPath(w.ward)?<Link href={wardPath(w.ward)!}>{w.name||w.ward}</Link>:w?.name||w?.ward||"—"}</td>
        <td data-time="" data-l={t.bed}><BedMark/>{b.bed}</td>
-       <td data-action=""><PatientTaskLink screen="M04-S04" patient={b.patientId} className="button-secondary b" aria-label={t.open+": "+name}><FolderOpen aria-hidden="true"/>{t.open}</PatientTaskLink></td>
+       <td data-action=""><PatientTaskLink screen={beds.board?"M04-S04":"M04-S02"} patient={b.patientId} className="button-secondary b" aria-label={t.open+": "+name}><FolderOpen aria-hidden="true"/>{t.open}</PatientTaskLink></td>
       </tr>;})}</tbody></table></div>}
   </>}
  </Block>;

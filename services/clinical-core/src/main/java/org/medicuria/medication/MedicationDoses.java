@@ -16,13 +16,15 @@ public final class MedicationDoses extends MedicationSupport {
  public static final String HIGH_ALERT_FLAG="HIGH_ALERT";
  /** The medicine is controlled: marked so in the formulary, or named in the reference list of the database (V1390). M09 then always asks for a witness. */
  public static final String CONTROLLED_FLAG="CONTROLLED";
+ /** The hospital put the medicine on its own witness list (V1507). M09 asks for a witness as for a controlled one. */
+ public static final String WITNESS_LIST_FLAG="HOSPITAL_WITNESS_LIST";
  /** Status of a dose that was closed because the doctor gave a new time for it. */
  public static final String REPLACED="REPLACED";
  /** Status of a dose whose active order stopped because the patient died: nothing is given on it, but a dose given before the death is still a fact to record. */
  public static final String STOPPED_BY_DEATH="STOPPED_BY_DEATH";
  public MedicationDoses(BedOccupancyJdbc.Connections connections,ModuleGate gate){super(connections,gate);}
 
- /** status is the M08 lifecycle state of the order now, and orderVersion its current version. alertFlags is never null: an empty set says that the drug is neither high-alert nor controlled. A closed dose has the status REPLACED. assessedPost is the safety revision the order was last assessed at; null when never assessed. prescribedAt is the first signature. */
+ /** status is the M08 lifecycle state of the order now, and orderVersion its current version. alertFlags is never null: an empty set says that the drug is neither high-alert nor controlled nor on the hospital's witness list. A closed dose has the status REPLACED. assessedPost is the safety revision the order was last assessed at; null when never assessed. prescribedAt is the first signature. */
  public record DoseView(UUID doseId,UUID patientId,UUID orderId,long orderVersion,String status,UUID formularyEntryId,long formularyVersion,String display,BigDecimal doseValue,String unitSystem,String unitCode,String routeSystem,String routeCode,Instant scheduledAt,Set<String> alertFlags,UUID encounterId,Long assessedPost,Instant prescribedAt){}
 
  /**
@@ -214,18 +216,19 @@ public final class MedicationDoses extends MedicationSupport {
  private static final String DIED="(o.status='DISCONTINUED' AND v.reason_code='"+MedicationJdbc.STOP_DEATH+"' AND EXISTS (SELECT 1 FROM medication_order_versions b WHERE b.tenant_id=o.tenant_id AND b.order_id=o.order_id AND b.version=o.current_version-1 AND b.status='AUTHORIZED'))";
  /** The moment after which nothing can have been given: the recorded death, or the stop when that is earlier or the mark was taken back. */
  private static final String DIED_AT="LEAST(v.recorded_at,"+org.medicuria.registration.api.DeathMarks.diedAt("o")+")";
- private static final String COLS="d.dose_id,d.patient_id,d.order_id,o.current_version,CASE WHEN "+CLOSED+" THEN '"+REPLACED+"' WHEN "+DIED+" THEN '"+STOPPED_BY_DEATH+"' ELSE o.status END,v.formulary_entry_id,v.formulary_version,v.medication_display,v.dose_value,v.dose_unit_system,v.dose_unit_code,v.route_system,v.route_code,d.scheduled_at,v.high_alert,o.encounter_id,o.assessed_post_revision,COALESCE(v.controlled,false) OR medication_name_is_controlled(v.medication_display),(SELECT min(s.recorded_at) FROM medication_order_versions s WHERE s.tenant_id=o.tenant_id AND s.order_id=o.order_id AND s.status='AUTHORIZED')";
+ private static final String COLS="d.dose_id,d.patient_id,d.order_id,o.current_version,CASE WHEN "+CLOSED+" THEN '"+REPLACED+"' WHEN "+DIED+" THEN '"+STOPPED_BY_DEATH+"' ELSE o.status END,v.formulary_entry_id,v.formulary_version,v.medication_display,v.dose_value,v.dose_unit_system,v.dose_unit_code,v.route_system,v.route_code,d.scheduled_at,v.high_alert,o.encounter_id,o.assessed_post_revision,COALESCE(v.controlled,false) OR medication_name_is_controlled(v.medication_display),(SELECT min(s.recorded_at) FROM medication_order_versions s WHERE s.tenant_id=o.tenant_id AND s.order_id=o.order_id AND s.status='AUTHORIZED'),medication_name_on_witness_list(o.tenant_id,o.facility_id,v.medication_display)";
  private static final String FROM=" FROM medication_order_doses d JOIN medication_orders o ON o.tenant_id=d.tenant_id AND o.order_id=d.order_id JOIN medication_order_versions v ON v.tenant_id=o.tenant_id AND v.order_id=o.order_id AND v.version=o.current_version";
  /** Nothing is due for a patient marked as deceased, also when the death was recorded before deaths stopped the orders. */
  private static final String LIVING=" AND NOT patient_is_deceased(o.tenant_id,o.patient_id)";
- private static Set<String> flags(boolean highAlert,boolean controlled){
+ private static Set<String> flags(boolean highAlert,boolean controlled,boolean listed){
   Set<String> out=new TreeSet<>();
   if(highAlert)out.add(HIGH_ALERT_FLAG);
   if(controlled)out.add(CONTROLLED_FLAG);
+  if(listed)out.add(WITNESS_LIST_FLAG);
   return Collections.unmodifiableSet(out);
  }
  private static DoseView view(ResultSet r) throws SQLException {
-  return new DoseView(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getObject(3,UUID.class),r.getInt(4),r.getString(5),r.getObject(6,UUID.class),r.getLong(7),r.getString(8),r.getBigDecimal(9),r.getString(10),r.getString(11),r.getString(12),r.getString(13),r.getTimestamp(14).toInstant(),flags(r.getBoolean(15),r.getBoolean(18)),r.getObject(16,UUID.class),r.getObject(17,Long.class),r.getTimestamp(19)==null?null:r.getTimestamp(19).toInstant());
+  return new DoseView(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getObject(3,UUID.class),r.getInt(4),r.getString(5),r.getObject(6,UUID.class),r.getLong(7),r.getString(8),r.getBigDecimal(9),r.getString(10),r.getString(11),r.getString(12),r.getString(13),r.getTimestamp(14).toInstant(),flags(r.getBoolean(15),r.getBoolean(18),r.getBoolean(20)),r.getObject(16,UUID.class),r.getObject(17,Long.class),r.getTimestamp(19)==null?null:r.getTimestamp(19).toInstant());
  }
  private static void inTransaction(Connection c) throws SQLException {if(c.getAutoCommit()||c.isReadOnly())throw new SafetyRefused("unavailable");}
 

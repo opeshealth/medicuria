@@ -4,6 +4,7 @@
  * the settings card "Wards, beds and ward access", the four documents of Registers and reports, and Print list with Export under a ward list.
  * Every figure is counted from a service answer; a list that cannot be read says so and is never shown as empty.
  */
+import {stayReason,type StayReasonRead} from "../../lib/beds/stay-reason";
 import {Bed,Play,Printer} from "lucide-react";
 import {BedMark} from "../ui/BedMark";
 import {useCallback,useEffect,useMemo,useState} from "react";
@@ -68,8 +69,8 @@ export function useStayFacts(l:L,encounters:string[],withBeds=true):Record<strin
    }
    // Four stays at a time; a stay whose details cannot be read keeps "—".
    for(let i=0;i<ids.length&&live;i+=4)await Promise.all(ids.slice(i,i+4).map(async id=>{
-    const r=await bff<{details?:{admissionReason?:string}|null}>("beds","GET","stay-details/"+id);
-    if(r.ok&&typeof r.data?.details?.admissionReason==="string")out[id].reason=r.data.details.admissionReason;}));
+    const r=await bff<StayReasonRead>("beds","GET","stay-details/"+id);
+    if(r.ok)out[id].reason=stayReason(r.data);}));
    if(live)setFacts(out);
   })();
   return()=>{live=false;};
@@ -93,7 +94,7 @@ export function WaitingForBed(){
    :<>{list.length>=100&&<p className="fnote">{tr(l,["Only 100 requests are shown. There may be more.","Seules 100 demandes sont affichées. Il peut y en avoir d’autres."])}</p>}<Table caption={w("Waiting for a bed")} cols={[...cols.map(c=>tr(l,c)),""]} rows={list.map(x=>({key:x.encounterId,cells:[
      <b key="p">{patientLabel(who[x.patientId],l)}</b>,x.wardAsked??"—",<span key="r">{x.reason??"—"}{note(x)&&<> <Pill tone="waiting">{note(x)}</Pill></>}</span>,
      <span key="a" className="cx-row"><PatientTaskLink screen="M04-S03" patient={x.patientId} encounter={x.encounterId} className="button-secondary b"><Play aria-hidden="true"/><span>{w("Open")}</span></PatientTaskLink>
-      {x.state==="WAITING_FOR_BED"&&<PatientTaskLink screen="M04-S04" patient={x.patientId} encounter={x.encounterId} className="button-primary b"><Bed aria-hidden="true"/><span>{w("Give a bed")}</span></PatientTaskLink>}</span>]}))}/></>}
+      {x.state==="WAITING_FOR_BED"&&<PatientTaskLink screen="M04-S04" patient={x.patientId} encounter={x.encounterId} query={{asked:x.wardAsked??undefined}} className="button-primary b"><Bed aria-hidden="true"/><span>{w("Give a bed")}</span></PatientTaskLink>}</span>]}))}/></>}
  </Card></WardShell>;
 }
 

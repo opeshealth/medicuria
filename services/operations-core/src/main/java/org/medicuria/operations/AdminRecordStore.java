@@ -20,12 +20,19 @@ import tools.jackson.databind.json.JsonMapper;
  * contracts/openapi/medicuria-operations-admin-records-v1.yaml.
  * One transaction writes the row (append-only) and an outbox row with opaque ids only. One command id per intent: a retry after a lost
  * reply returns the same row. The file size limit is the facility setting M31 admin_attachment_max_bytes, stamped on the row.
- * Reading needs m31:read, attaching m31:create, correcting m31:amend. The record's own module keeps its own state; a correction here is the
+ * Reading needs m31:read, attaching m31:create, correcting m31:amend and a right to keep the registers. The record's own module keeps its own state; a correction here is the
  * added-to history of what was corrected and why, never an edit of the other module's tables.
  */
 @Service
 public final class AdminRecordStore {
  private static final String ROLE="medicuria_operations_runtime";
+ /** A person who keeps the administration registers holds one of these as well: managing templates, or seeing who has access. */
+ static final Set<String> KEEPERS=Set.of("m31:retire","m33:read");
+ /** Writing in a register needs more than the right to amend a document, which is given for the person's own documents. */
+ static void requireKeeper(OperationWorkflow.Actor a){
+  a.require("m31:amend");
+  if(Collections.disjoint(a.permissions(),KEEPERS))throw new WorkflowViolation("capability_denied");
+ }
  public record NewAttachment(UUID commandId,String fileName,String contentType,String contentBase64,String contentSha256,UUID withdraws,String note){}
  public record NewCorrection(UUID commandId,Map<String,String> corrected,String reason){}
  public record AttachmentView(UUID attachmentId,String fileName,String contentType,int sizeBytes,String contentSha256,UUID withdraws,String note,
@@ -147,11 +154,11 @@ public final class AdminRecordStore {
  }
 
  /**
-  * Adds a correction (field names, new values, reason of at least 5 characters) to a register record. Needs m31:amend. The earlier values stay;
+  * Adds a correction (field names, new values, reason of at least 5 characters) to a register record. For those who keep the registers (requireKeeper). The earlier values stay;
   * writes the row and its outbox event in one transaction.
   */
  public CorrectionView correct(OperationWorkflow.Actor a,String register,String ref,NewCorrection r){
-  a.require("m31:amend");checkKey(register,ref);
+  requireKeeper(a);checkKey(register,ref);
   if(r==null||r.commandId()==null||r.corrected()==null||r.corrected().isEmpty()||r.corrected().size()>40)throw new WorkflowViolation("invalid_admin_record");
   String reason=text(r.reason(),500,true);
   if(reason.length()<5)throw new WorkflowViolation("reason_required");

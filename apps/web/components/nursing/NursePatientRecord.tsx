@@ -31,7 +31,8 @@ import {usePatientIdentities} from "../shared-pickers/pickers";
 import {newsApplies} from "../../lib/triage-news.mjs";
 import {PatientTaskLink} from "../encounters/PatientTaskLink";
 import {SOURCES,hasRows,parserFor,patientRef,readPhase,type TriageWaiting} from "../../lib/dashboards/nurse.mjs";
-import {staffName,useStaffNames} from "../notes/use-staff-names";
+import {staffName} from "../notes/use-staff-names";
+import {useWardStaff} from "./use-ward-staff";
 import {OBSERVATION_CODES} from "../../lib/care-chart/care-chart.mjs";
 import {ChartCard,ChartGrid,DrawnHead,listClass,kit} from "./NurseKit";
 import {Dw3Page} from "./Dw3Page";
@@ -91,7 +92,7 @@ export function NursePatientRecord({patientId,encounterId,backHref}:{patientId:s
  // The warning score (NEWS2) of the last complete set of vital signs; null shows a dash.
  const [score,setScore]=useState<number|null>(null);
  const [waiting,setWaiting]=useState<TriageWaiting|null>(null);
- const staff=useStaffNames();
+ const staff=useWardStaff();
  const summary=tab==="summary";
  // Where the patient lies (the stay's bed), and whether they still wait for triage: only then is the drawn Triage button shown.
  useEffect(()=>{let live=true;

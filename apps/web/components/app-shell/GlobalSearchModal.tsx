@@ -1,6 +1,6 @@
 "use client";
 /** Quick search (Ctrl + K) for patients and for the screens this person may open. */
-import {orderSearchUrl,parseOrderSearch} from "../../lib/dashboards/order-search";
+import {orderSearch,parseOrderSearch} from "../../lib/dashboards/order-search";
 import {findPatients,type FoundPatient,type PatientSearch} from "../../lib/registry/find-patients";
 import {matchOwn,OWN_SEARCH_WORDS,readOwnPatients,type OwnList,type OwnPatients} from "../../lib/registry/own-patients";
 import {matchRecords,readOwnRecords,RECORD_WORDS,type OwnRecords,type RecordKind} from "../../lib/app-shell/own-records.ts";
@@ -131,11 +131,11 @@ export function GlobalSearchModal({
  const [orders, setOrders] = useState<number | "denied" | "off" | null>(null);
  useEffect(() => {
   if (!open || !drawnFind || !canSearchPatients) return;
-  const url = orderSearchUrl(query);
-  if (!url) { setOrders(null); return; }
+  const ask = orderSearch(query);
+  if (!ask) { setOrders(null); return; }
   const controller = new AbortController();
   const timer = setTimeout(() => {
-   void fetch(url, { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" }, signal: controller.signal })
+   void ask(controller.signal)
     .then(async r => { if (r.status === 401 || r.status === 403) { setOrders("denied"); return; } if (!r.ok) { setOrders("off"); return; }
      const rows = parseOrderSearch(await r.json().catch(() => null)); setOrders(rows ? rows.length : "off"); })
     .catch(() => { if (!controller.signal.aborted) setOrders("off"); });
@@ -271,7 +271,11 @@ export function GlobalSearchModal({
  };
 
  const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-  if (e.key === "ArrowDown") {
+  // The window says "Esc to close": the first press closes it. Left to the browser, it would only empty the field.
+  if (e.key === "Escape") {
+   e.preventDefault();
+   onClose();
+  } else if (e.key === "ArrowDown") {
    e.preventDefault();
    if (allResults.length) setActiveIndex((i) => (i + 1) % allResults.length);
   } else if (e.key === "ArrowUp") {

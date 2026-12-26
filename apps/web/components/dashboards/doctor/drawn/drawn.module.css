@@ -47,7 +47,8 @@
 .root.root :global(.sm).wide{width:100%;margin-bottom:6px;justify-content:flex-start}
 .root.root :global(.sm).tall{min-height:48px}
 /* The buttons of a heading card share one size on every doctor page: 44px, 14px words, 16px icon (48px on a phone). */
-.root.root .headActs.headActs>:is(a,button){height:auto;min-height:44px;padding:0 14px;gap:8px;font-size:14px}
+/* !important: the drawing sheet (styles/drawn/2-doctor.css) forces button.sm to 32px, so buttons and links side by side had two heights. */
+.root.root .headActs.headActs>:is(a,button){height:auto;min-height:44px!important;padding:0 14px;gap:8px;font-size:14px}
 .root.root .headActs.headActs>:is(a,button) svg{width:16px;height:16px;flex:none}
 
 /* tilesW: display:grid;grid-template-columns:repeat(n,1fr);gap:10px;margin:10px 0 0; each tile .f gap:12px, white, 1px #D9E0E7, radius 9, padding 12px. */
@@ -202,12 +203,12 @@ form.card{padding:20px}
 .root.root .bedTile{display:block;border:1px solid var(--border-strong);border-radius:9px;background:var(--surface);padding:10px;min-height:104px;text-align:left;cursor:pointer}
 .root.root .bedTile[data-kind="occupied"]{background:var(--selected-bg)}
 .root.root .bedTile[data-kind="reserved"]{background:var(--warning-bg)}
-.root.root .bedTile[data-kind="cleaning"]{background:var(--surface-subtle)}
+.root.root .bedTile:is([data-kind="cleaning"],[data-kind="out"]){background:var(--surface-subtle)}
 .bedState{font-size:12px;font-weight:700}
 .bedState[data-kind="free"]{color:var(--success-fg)}
 .bedState[data-kind="reserved"]{color:var(--warning-fg)}
 .bedState[data-kind="occupied"]{color:var(--navy)}
-.bedState[data-kind="cleaning"]{color:var(--text-muted)}
+.bedState:is([data-kind="cleaning"],[data-kind="out"]){color:var(--text-muted)}
 .bedLine{display:block;margin-top:12px}
 .bedWho{display:flex;gap:8px;margin-top:8px}
 
@@ -222,6 +223,9 @@ form.card{padding:20px}
 
 /* #veil and #box (side()): the drawer from the right, 720px (side's default), white, 24px 28px; backdrop rgba(10,25,45,.45). */
 .box{position:fixed;inset:0 0 0 auto;margin:0;height:100%;max-height:none;width:720px;max-width:100%;border:0;background:var(--surface);padding:24px 28px;overflow:auto;color:var(--text);font-size:16px}
+/* The general rule for dialogs (html body dialog:modal) is stronger than .box: it cut the drawer to a part of the height and to 560px. On a phone it already fills the screen. */
+@media(min-width:601px) and (min-height:481px){html body dialog.box:modal{width:720px;max-width:100%;height:100%;max-height:none;border:0;border-radius:0;padding:24px 28px}
+html body dialog.box[data-w="860"]:modal{width:860px}html body dialog.box[data-w="900"]:modal{width:900px}html body dialog.box[data-w="560"]:modal{width:560px}}
 .box::backdrop{background:rgba(10,25,45,.45)}
 .box[data-w="860"]{width:860px}.box[data-w="900"]{width:900px}.box[data-w="560"]{width:560px}
 .box *{margin:0;padding:0;box-sizing:border-box}
@@ -262,10 +266,13 @@ form.card{padding:20px}
  .root.root :global(table.tb td){border:0!important;background:none!important;padding:0!important;height:auto!important;white-space:normal}
  .box{width:100%!important;padding:16px 12px}
  .box table{display:block;overflow-x:auto}
+ /* Seen on a phone: the first column of a result was one letter wide, and the allergy and critical lines ran off the screen. A word stays whole; a line wraps. */
+ .box .dl th,.box .dl td{overflow-wrap:break-word;word-break:normal;min-width:72px;padding:6px 8px}
+ .box p>:global(.pill){height:auto;min-height:32px;max-width:100%;white-space:normal;text-align:left}
  .item{flex-direction:row}
 }
 /* AGENTS.md section 6: phone controls are 48px. */
-@media(max-width:767px){.root.root :global(.sm),.root.root :global(.tab),.root.root :global(.in),.root.root .headActs.headActs>:is(a,button){min-height:48px}}
+@media(max-width:767px){.root.root :global(.sm),.root.root :global(.tab),.root.root :global(.in),.root.root .headActs.headActs>:is(a,button){min-height:48px!important}}
 @media(forced-colors:active){.tile,.card,.chart,.item,.step{border-color:CanvasText}}
 /* A filter label kept on one line beside its control; the report-type field's spacing (no inline styles in drawn pages). */
 .keep{flex:none;white-space:nowrap}

@@ -1,6 +1,6 @@
 /** French display names of the staff job titles that sign-in shows (the identity name with the demo marker and module code removed). Display only: grants nothing. */
 const ROLE_TITLES_FR=Object.freeze({
- "registration clerk":"Agent d’enregistrement","identity administrator":"Administrateur des identités","scheduler":"Planificateur des rendez-vous",
+ "clinical staff":"Personnel soignant","registration clerk":"Agent d’enregistrement","identity administrator":"Administrateur des identités","scheduler":"Planificateur des rendez-vous",
  "waitlist coordinator":"Coordonnateur de la liste d’attente","scheduling supervisor":"Superviseur de la planification","triage nurse":"Infirmier de triage",
  "ward clerk":"Secrétaire de service","ward manager":"Responsable de service","admission approver":"Approbateur des admissions","clinician":"Clinicien",
  "credentialing clerk":"Agent des titres professionnels","credentialing officer":"Responsable des titres professionnels","allergy recorder":"Agent d’enregistrement des allergies",

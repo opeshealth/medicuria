@@ -33,9 +33,11 @@ export function useAllAdjustments(limit=12,on=true){
 
 export type StaffOption={id:string;staffNumber:string;givenName:string;familyName:string};
 /** Every active member of staff, for an Employee select. */
-export function useStaffOptions(){
+/** on false: a form about oneself asks for no list of people. */
+export function useStaffOptions(on=true){
  const [state,setState]=useState<{phase:"loading"|"ready"|"failed";items:StaffOption[];failure?:Failure}>({phase:"loading",items:[]});
  useEffect(()=>{
+  if(!on)return;
   const ctl=new AbortController();
   void allPages<StaffOption>((page,size)=>call<Page<StaffOption>>("GET","staff",{signal:ctl.signal,query:{status:"ACTIVE",page,size}})).then(r=>{
    if(ctl.signal.aborted)return;

@@ -3,12 +3,17 @@
 import {useCallback,useEffect,useMemo,useState} from "react";
 import type {ReactNode} from "react";
 import {Baby,Bandage,Bed,Ellipsis,FlaskConical,Pill,Radiation,Scissors,Siren,Stethoscope} from "lucide-react";
-import {call} from "../../../lib/billing-and-cashier/client";
-import type {Failure} from "../../../lib/billing-and-cashier/client";
+import {call,search} from "../../../lib/billing-and-cashier/client";
+import type {Failure,Result} from "../../../lib/billing-and-cashier/client";
+import type {SearchedList} from "../../../lib/billing-and-cashier/proxy-policy";
 import type {Page} from "../../../lib/billing-and-cashier/price-list";
 import {receiptNo} from "../../../lib/billing-and-cashier/totals";
 import {formatMinor} from "../../../lib/billing-and-cashier/format";
 import {decimalsFor} from "../../../lib/billing-and-cashier/amount";
+import {ACCOUNT_MISSING,accountMissing} from "../../../lib/billing-and-cashier/posting-account";
+import type {PostingRole} from "../../../lib/billing-and-cashier/posting-account";
+import {useW} from "./words";
+import {fullAddress} from "../../../lib/patient-context/plain-address.ts";
 import {useBilling,useOptionLabel} from "../ui";
 const FALLBACK_ZONE = "Africa/Douala"; // platform default time zone (AGENTS section 4) when no facility zone is supplied
 
@@ -55,22 +60,29 @@ export function useFmt(){
  const short=useCallback((minor:number,cur:string)=>{const d=decimalsFor(digits,cur)??0;const n=minor/Math.pow(10,d);return n>=1e6?(n/1e6).toFixed(1)+" M":n>=1000?Math.round(n/1000)+" k":String(Math.round(n));},[digits]);
  const time=useCallback((iso:unknown)=>{const s=str(iso);if(!s)return "";const t=new Date(s);if(Number.isNaN(t.getTime()))return "";return t.toLocaleTimeString(lang==="fr"?"fr-FR":"en-GB",{hour:"2-digit",minute:"2-digit",timeZone:FALLBACK_ZONE});},[lang]);
  const day=useCallback((iso:unknown)=>{const s=str(iso);if(!s)return "";const t=new Date(s);if(Number.isNaN(t.getTime()))return "";return t.toLocaleDateString(lang==="fr"?"fr-FR":"en-GB",{day:"numeric",month:"short",timeZone:FALLBACK_ZONE});},[lang]);
- return {money,bare,short,time,day};
+ /** The clock of today, with the day in front for anything older: a bill or a shift of two days ago must not look like one of today. */
+ const when=useCallback((iso:unknown)=>isToday(iso)||!str(iso)?time(iso):day(iso)+" "+time(iso),[time,day]);
+ return {money,bare,short,time,day,when};
 }
 /** "Today" in the hospital's time zone, for "Received today". */
 export function isToday(iso:unknown,tz=FALLBACK_ZONE){const s=str(iso);if(!s)return false;const f=(d:Date)=>d.toLocaleDateString("en-CA",{timeZone:tz});const t=new Date(s);return !Number.isNaN(t.getTime())&&f(t)===f(new Date());}
 
 /** GET with a reload; failures are kept so the page shows the drawn "service is not answering" state. */
 export function useGet<T>(path:string|null,query?:Record<string,string|number|undefined>,deps:unknown[]=[]){
- const [s,setS]=useState<{loading:boolean;data?:T;failure?:Failure}>({loading:!!path});const [tick,setTick]=useState(0);
+ const [s,setS]=useState<{loading:boolean;data?:T;failure?:Failure;/** The address the data or the failure answers: while another one is read, the old answer is still here. */of?:string}>({loading:!!path});const [tick,setTick]=useState(0);
  const q=JSON.stringify(query??{});
  useEffect(()=>{if(!path){setS({loading:false});return;}const ctl=new AbortController();setS(o=>({...o,loading:true}));
-  void call<T>("GET",path,{signal:ctl.signal,query:JSON.parse(q)}).then(r=>{if(ctl.signal.aborted)return;setS(r.ok?{loading:false,data:r.data}:{loading:false,failure:r});});
+  void call<T>("GET",path,{signal:ctl.signal,query:JSON.parse(q)}).then(r=>{if(ctl.signal.aborted)return;setS(r.ok?{loading:false,data:r.data,of:path}:{loading:false,failure:r,of:path});});
   return()=>ctl.abort();},[path,q,tick,...deps]); // eslint-disable-line react-hooks/exhaustive-deps
  return {...s,reload:useCallback(()=>setTick(x=>x+1),[])};
 }
+type PartOf={items?:Row[];total?:number}|Row[];
+/** How one part of a list is asked for: in the address, or, for typed words, in the body (useSeek). */
+type AskPart=(path:string,query:Record<string,string|number|undefined>,part:{offset:number;limit:number},signal:AbortSignal)=>Promise<Result<PartOf>>;
+const inAddress:AskPart=(path,query,part,signal)=>call<PartOf>("GET",path,{signal,query:{...query,...part}});
+const inBody:AskPart=(path,query,part,signal)=>search<PartOf>(path as SearchedList,{q:str(query.q),...part},signal);
 /** A server-paged list (offset, limit): pages already read stay; "more" reads the next one. Every record stays reachable. */
-export function usePaged(path:string|null,query:Record<string,string|number|undefined>={},deps:unknown[]=[],limit=50){
+export function usePaged(path:string|null,query:Record<string,string|number|undefined>={},deps:unknown[]=[],limit=50,ask:AskPart=inAddress){
  const [pages,setPages]=useState(1);const [tick,setTick]=useState(0);
  const [s,setS]=useState<{loading:boolean;items:Row[];total:number;failure?:Failure;of?:string}>({loading:true,items:[],total:0});
  const q=JSON.stringify(query);
@@ -78,7 +90,7 @@ export function usePaged(path:string|null,query:Record<string,string|number|unde
   void (async()=>{const want=limit*pages;const items:Row[]=[];let total=0;
    // The service gives at most 200 rows a request, so a longer list is read in parts.
    for(let at=0;at<want;at+=200){const size=Math.min(200,want-at);
-    const r=await call<{items?:Row[];total?:number}|Row[]>("GET",path,{signal:ctl.signal,query:{...JSON.parse(q),offset:at,limit:size}});if(ctl.signal.aborted)return;
+    const r=await ask(path,JSON.parse(q),{offset:at,limit:size},ctl.signal);if(ctl.signal.aborted)return;
     if(!r.ok){setS(o=>({...o,loading:false,failure:r,of:q}));return;}
     const part=Array.isArray(r.data)?r.data:Array.isArray(r.data?.items)?r.data.items:[];
     // A list the service does not page answers its first rows again: that is all it can give.
@@ -93,12 +105,13 @@ export function usePaged(path:string|null,query:Record<string,string|number|unde
 }
 /**
  * The words typed in a paged list, searched on the service after a short pause: what is not on the pages already read is found too. Each search is
- * written to the audit, so it waits for two letters and a pause, never for each key. `q` is the search that `items` answer.
+ * written to the audit, so it waits for two letters and a pause, never for each key. The words can be a patient's name: they are sent in the body,
+ * never in the address. `q` is the search that `items` answer.
  */
-export function useSeek(path:string,deps:unknown[]=[],limit=50){
+export function useSeek(path:SearchedList,deps:unknown[]=[],limit=50){
  const [typed,onQ]=useState("");const [q,setQ]=useState("");
  useEffect(()=>{const t=setTimeout(()=>setQ(typed.trim()),600);return()=>clearTimeout(t);},[typed]);
- const on=q.length>1;const r=usePaged(on?path:null,{q},deps,limit);const mine=on&&r.of===JSON.stringify({q});
+ const on=q.length>1;const r=usePaged(on?path:null,{q},deps,limit,inBody);const mine=on&&r.of===JSON.stringify({q});
  return {onQ,q:mine&&!r.failure?q:"",items:mine&&!r.failure?r.items:[],more:r.more,busy:typed.trim().length>1&&(typed.trim()!==q||!mine),failure:mine?r.failure:undefined};
 }
 /**
@@ -123,15 +136,28 @@ export function useCursorList<T=Row>(path:string|null,query:Record<string,string
  const onPage=(n:number)=>{const next=fresh?data?.nextCursor:null;if(n>here.page&&!next)return;setAt({key,page:n,cursors:n>here.page?[...here.cursors.slice(0,here.page+1),next!]:here.cursors});};
  return {rows:data?.items??[],counts:data?.counts,failure:fresh?s.failure:undefined,typed,setTyped,page:here.page,onPage,total:data?.total??0,hasNext:fresh&&!!data?.hasMore,busy:s.busy||!fresh||typed.trim()!==q};
 }
+/** What the link that opened this page asked to see first ("view" in the address), read once the page is on screen; "" when it asked for nothing. */
+export function useStartView():string{
+ const [view,setView]=useState("");
+ useEffect(()=>{setView(new URL(fullAddress().href).searchParams.get("view")??"");},[]);
+ return view;
+}
 export const listOf=(d:unknown):Row[]=>Array.isArray(d)?d as Row[]:Array.isArray((d as {items?:unknown})?.items)?(d as {items:Row[]}).items:[];
 
+/** The words that close a money form while the account it books on is not chosen; undefined when the form may be used. */
+export function useAccountMissing(role:PostingRole):string|undefined{
+ const w=useW();const g=useGet<Row[]>("config/system-accounts");
+ return accountMissing(g.data,role)?w(ACCOUNT_MISSING[role]):undefined;
+}
 /** The hospital's ways to pay, from its tender list: the codes are saved, the names shown. */
 export function useTenders(){
  const t=useGet<Row[]>("config/tender-types");
  const opt=useOptionLabel();
  const active=useMemo(()=>listOf(t.data).filter(x=>str(x.status)==="ACTIVE"),[t.data]);
  const name=useCallback((code:unknown)=>opt(str(code)),[opt]);
- return {active,name,failure:t.failure};
+ /** False while the list is being read: a money form opened before then would have no way to pay in it. */
+ const known=t.data!==undefined||!!t.failure;
+ return {active,name,known,failure:t.failure};
 }
 /** The accounts money can be moved between, as the service accepts them: assets of class 5, or the account of a way of paying. */
 export function moneyAccounts(accounts:Row[],tenders:Row[]):Row[]{

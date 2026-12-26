@@ -57,7 +57,7 @@ test("every queue action is one repeatable command, and a lost reply offers Try 
  assert.match(queue,/sendQueueCommand\(command,body=>postQueueAction\(command\.entryId,body\)\)/);
  assert.match(queue,/function tryAgain\(\)\{const last=kept\.current;if\(last\)void send\(last\.entry,last\.command\);\}/);
  assert.doesNotMatch(queue+chart,/expectedRevision:/,"no screen builds a queue action by hand");
- assert.match(queue,/const fresh=await load\([^;]*\);sending\.current=false/,"the queue is read again after every answer");
+ assert.match(queue,/let fresh=await load\([^;]*\);[\s\S]{0,700}sending\.current=false/,"the queue is read again after every answer");
  assert.match(queue,/const why=refusalReason\(outcome,after,me\)/,"the sentence for an action that was not recorded follows the queue as read after the answer");
 });
 
@@ -73,7 +73,7 @@ test("the chart restores itself from the server, never from the address or brows
  assert.match(chart,/useOwnConsultations\(screen==="M05-S01"\)/);
  assert.match(chart,/if\(own\.own\?\.length===1&&!own\.own\[0\]\.pausedReason\)openOwn\(own\.own\[0\]\)/,"exactly one consultation in progress opens directly, unless it is paused");
  // Owner, 13 Dec 2026 (2-doctor.html): with no patient open, the drawn Consultations page lists them, each with Continue.
- assert.match(chart,/\{listing&&<ConsultationsPage lang=\{lang\} own=\{own\.own\} ownPhase=\{own\.phase\} onResume=\{continueOwn\} onRetryOwn=\{own\.retry\} queueHref=\{QUEUE_HOME\}\/>\}/);
+ assert.match(chart,/\{listing&&<ConsultationsPage lang=\{lang\} own=\{own\.own\} ownMore=\{own\.more\} ownPhase=\{own\.phase\} onResume=\{continueOwn\} onRetryOwn=\{own\.retry\} queueHref=\{QUEUE_HOME\}\/>\}/);
  const page=read("components/encounters/ConsultationsPage.tsx");
  assert.match(page,/onClick=\{\(\)=>onResume\(e\)\}/);assert.match(page,/does not mean you have none/);assert.match(page,/Cela ne signifie pas que vous n’en avez aucune/);
  assert.match(chart,/ticketForVisit\(own\.own,visit\.patient,visit\.encounter\)/,"Finish consultation follows the ticket of the open visit");
@@ -173,10 +173,11 @@ test("actions are announced once, the pressed button says it is busy, and the fo
  assert.match(queue,/wait=queueWait\(e,at\)/,"the wait is the server's count; a patient being seen shows since when");
 });
 
-test("the chart's Finish is outlined, asks the shared question, and cannot hang or outlive its ticket",()=>{
+test("the chart's Finish is outlined, finishes in one press, and cannot hang or outlive its ticket",()=>{
  // Owner design 2026-12-12: Finish sits at the end of the patient page's one action row, outlined like the other actions.
- assert.match(chart,/finishAction=\{screen==="M05-S01"&&fromQueue\?<button type="button" className="cvw-secondary" aria-haspopup="dialog"[^\n]*?><CheckCheck aria-hidden="true"\/>\{f\.finish\}<\/button>/);
- assert.match(chart,/<FinishConsultationDialog open=\{confirmFinish\} where="chart" /);
+ assert.match(chart,/finishAction=\{screen==="M05-S01"&&fromQueue\?<button type="button" className="cvw-secondary"[^\n]*?><CheckCheck aria-hidden="true"\/>\{f\.finish\}<\/button>/);
+ // Owner, 24 Dec: the press on "Sign and finish" is the answer; no second question follows (one_press_doctor.test.mjs presses it).
+ assert.doesNotMatch(chart,/<FinishConsultationDialog |<ConfirmDialog /);
  assert.match(chart,/fetch\(QUEUE_API,\{[^}]*\},signal:controller\.signal\}\)/,"the queue read before Finish has a time limit");
  assert.match(chart,/if\(gone\)\{setTicket\(null\);forgetOwn\(ticketId\);\}/);
  assert.match(chart,/truncated!==true/);

@@ -18,7 +18,7 @@ import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {bff,csrfHeader,uuid} from "../../lib/clinical-bff";
 import {uuidV4} from "../../lib/uuid";
-import {showDate,showTime,useFacilityProfile} from "../../lib/facility-profile";
+import {facilityToday,showDate,showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {DateInput} from "../ui/DateInput";
 import {labPrintPath} from "../../lib/lab/events";
 import {dischargeSummaryPrintPath,referralLetterPrintPath} from "../../lib/print-bound/source-links";
@@ -34,6 +34,7 @@ import {PatientTaskLink} from "../encounters/PatientTaskLink";
 import {staffName,useStaffNames} from "../notes/use-staff-names";
 import {MyDocuments} from "./MyDocuments";
 import {documentNo,useDocumentNumbers} from "../../lib/clinical-documents/own-documents";
+import {noteTitle} from "../../lib/clinical-documents/note-title";
 import styles from "./clinical-documents.module.css";
 import more from "../dashboards/doctor/drawn-more.module.css";
 import {Dw2Page} from "../dashboards/doctor/Dw2Page";
@@ -41,8 +42,10 @@ import {usePatientIdentities} from "../shared-pickers/pickers";
 import {Ring} from "../dashboards/nurse/NurseCharts";
 import nursingTemplates from "../../app/ui/printables/catalog-nur.json";
 import {PrintFooter,PrintLetterhead,PrintTitle,PrintWatermark,usePrintLetterhead} from "../print/Letterhead";
+import {afterStep,draftFor,type Draft} from "./draft-steps";
 import {NurseDocumentCreate,type NurseDocumentKind} from "./NurseDocumentCreate";
 import {NurseCarePlanRoute} from "../nursing/NurseCarePlanForm";
+import {tooLong} from "../../lib/clinical/kept-text.mjs";
 import {printFrameWithRelease} from "../print/print-release";
 
 type Lang="en"|"fr";
@@ -79,8 +82,8 @@ const TEXT={
   recipient:"Receiving facility",urgency:"Urgency",created:"Created on",updated:"Last change",deadline:"Reply expected by",
   medication:"Medicine",prescriber:"Prescriber",review:"Needs review",stop:"Release stopped",yes:"Yes",
   newActions:"New document",notYet:"Not available yet",newSick:"New sick certificate",newDischarge:"New discharge summary",newReferral:"New referral letter",newReport:"New medical report",newNursingNote:"New nursing note",newCarePlan:"New care plan",newTransferNote:"New transfer note",newDischargeInstructions:"New discharge instructions",notBuilt:"Not available yet",nurseNotYet:"Not available yet: nursing notes, transfer notes and discharge instructions have no service to write them to.",
-  newNotYet:"Not available yet: sick certificates and medical reports have no service to write them to.",search:"Search this list",showing:"Showing {a}–{b} of {n}",
-  sickDays:"Days of sick leave *",sickFrom:"From *",sickTo:"To (last day)",eFrom:"Choose the first day of sick leave",sickReason:"Reason (optional)",sickReasonNote:"The employer reads this paper. Leave the reason empty unless the patient wants it printed.",sickOffer:"Off work",docTitle:"Title",docBody:"Text *",saveDraftDoc:"Save draft",savingDoc:"Saving…",savedDraftDoc:"Draft saved. Open it in the note editor to review and sign.",eDays:"Enter the days of sick leave (whole number)",eReasonDoc:"Write the reason",eBodyDoc:"Write the text",docRefused:"Not saved: the note service did not accept it. Check the text and try again.",docLost:"The answer did not arrive. Press Save draft again: nothing is written twice.",docConflict:"The visit changed while writing. Press Save draft again.",docNoVisits:"This patient has no visit to write on yet.",docLoadFailed:"The visits of this patient could not be read. Try again.",docSession:"Your session has ended. Sign in again.",docDenied:"Your role cannot write this document for this patient.",cancelDoc:"Cancel",closeDoc:"Close",visitDoc:"Visit",chooseVisitDoc:"Choose the visit",
+  search:"Search this list",showing:"Showing {a}–{b} of {n}",
+  sickDays:"Days of sick leave *",sickFrom:"From *",sickTo:"To (last day)",eFrom:"Choose the first day of sick leave",sickReason:"Reason (optional)",sickReasonNote:"The employer reads this paper. Leave the reason empty unless the patient wants it printed.",sickOffer:"Off work",docTitle:"Title",docBody:"Text *",saveDraftDoc:"Save draft",signDoc:"Sign",/* The title on the paper, not the words of the button "New …". */sickName:"Sick certificate",reportName:"Medical report",signedDoc:"Signed. Open it in the list below to print it.",savingDoc:"Saving…",savedDraftDoc:"Draft saved. Open it in the note editor to review and sign.",eDays:"Enter the days of sick leave (whole number)",eReasonDoc:"Write the reason",eBodyDoc:"Write the text",docRefused:"Not saved: the note service did not accept it. Check the text and try again.",docLost:"The answer did not arrive. Press Save draft again: nothing is written twice.",docConflict:"The visit changed while writing. Press Save draft again.",docNoVisits:"This patient has no visit to write on yet.",docLoadFailed:"The visits of this patient could not be read. Try again.",docSession:"Your session has ended. Sign in again.",docDenied:"Your role cannot write this document for this patient.",cancelDoc:"Cancel",closeDoc:"Close",visitDoc:"Visit",chooseVisitDoc:"Choose the visit",
   charts:"Document charts",chartState:"Signed and draft",chartKind:"By kind",signed:"Signed",draft:"Draft",other:"Other",chartEmpty:"No document read yet.",
   ofN:"{a} of {b}",nurseIntro:"Certificates, summaries and letters. A signed document cannot be changed, only amended.",number:"Number",patient:"Patient",state:"State",action:"Action",
   oneDraft:"Draft",oneSigned:"Signed",stateTabs:"Document state",stateChips:"Show",noNumber:"This kind of document is numbered on its own form",
@@ -105,8 +108,8 @@ const TEXT={
   recipient:"Établissement destinataire",urgency:"Urgence",created:"Créée le",updated:"Dernière modification",deadline:"Réponse attendue le",
   medication:"Médicament",prescriber:"Prescripteur",review:"À réévaluer",stop:"Délivrance bloquée",yes:"Oui",
   newActions:"Nouveau document",notYet:"Pas encore disponible",newSick:"Nouveau certificat d'arrêt de travail",newDischarge:"Nouveau résumé de sortie",newReferral:"Nouvelle lettre d'orientation",newReport:"Nouveau rapport médical",newNursingNote:"Nouvelle note infirmière",newCarePlan:"Nouveau plan de soins",newTransferNote:"Nouvelle note de transfert",newDischargeInstructions:"Nouvelles consignes de sortie",notBuilt:"Pas encore disponible",nurseNotYet:"Pas encore disponible : aucun service n'enregistre encore les notes infirmières, les notes de transfert et les consignes de sortie.",
-  newNotYet:"Pas encore disponible : aucun service n'enregistre encore les certificats d'arrêt de travail et les rapports médicaux.",search:"Chercher dans la liste",showing:"Affichage {a}–{b} sur {n}",
-  sickDays:"Jours d’arrêt de travail *",sickFrom:"Du *",sickTo:"Au (dernier jour)",eFrom:"Choisissez le premier jour d’arrêt",sickReason:"Motif (facultatif)",sickReasonNote:"L’employeur lit ce document. Laissez le motif vide, sauf si le patient souhaite qu’il soit imprimé.",sickOffer:"Arrêt de travail",docTitle:"Titre",docBody:"Texte *",saveDraftDoc:"Enregistrer le brouillon",savingDoc:"Enregistrement…",savedDraftDoc:"Brouillon enregistré. Ouvrez-le dans l’éditeur de notes pour relire et signer.",eDays:"Indiquez le nombre de jours d’arrêt (nombre entier)",eReasonDoc:"Écrivez le motif",eBodyDoc:"Écrivez le texte",docRefused:"Non enregistré : le service des notes l’a refusé. Vérifiez le texte et réessayez.",docLost:"La réponse n’est pas arrivée. Appuyez de nouveau sur Enregistrer le brouillon : rien n’est écrit deux fois.",docConflict:"La consultation a changé pendant l’écriture. Appuyez de nouveau sur Enregistrer le brouillon.",docNoVisits:"Ce patient n’a pas encore de consultation où écrire.",docLoadFailed:"Les consultations de ce patient n’ont pas pu être lues. Réessayez.",docSession:"Votre session a pris fin. Reconnectez-vous.",docDenied:"Votre rôle ne permet pas d’écrire ce document pour ce patient.",cancelDoc:"Annuler",closeDoc:"Fermer",visitDoc:"Consultation",chooseVisitDoc:"Choisir la consultation",
+  search:"Chercher dans la liste",showing:"Affichage {a}–{b} sur {n}",
+  sickDays:"Jours d’arrêt de travail *",sickFrom:"Du *",sickTo:"Au (dernier jour)",eFrom:"Choisissez le premier jour d’arrêt",sickReason:"Motif (facultatif)",sickReasonNote:"L’employeur lit ce document. Laissez le motif vide, sauf si le patient souhaite qu’il soit imprimé.",sickOffer:"Arrêt de travail",docTitle:"Titre",docBody:"Texte *",saveDraftDoc:"Enregistrer le brouillon",signDoc:"Signer",sickName:"Certificat d’arrêt de travail",reportName:"Rapport médical",signedDoc:"Signé. Ouvrez-le dans la liste ci-dessous pour l’imprimer.",savingDoc:"Enregistrement…",savedDraftDoc:"Brouillon enregistré. Ouvrez-le dans l’éditeur de notes pour relire et signer.",eDays:"Indiquez le nombre de jours d’arrêt (nombre entier)",eReasonDoc:"Écrivez le motif",eBodyDoc:"Écrivez le texte",docRefused:"Non enregistré : le service des notes l’a refusé. Vérifiez le texte et réessayez.",docLost:"La réponse n’est pas arrivée. Appuyez de nouveau sur Enregistrer le brouillon : rien n’est écrit deux fois.",docConflict:"La consultation a changé pendant l’écriture. Appuyez de nouveau sur Enregistrer le brouillon.",docNoVisits:"Ce patient n’a pas encore de consultation où écrire.",docLoadFailed:"Les consultations de ce patient n’ont pas pu être lues. Réessayez.",docSession:"Votre session a pris fin. Reconnectez-vous.",docDenied:"Votre rôle ne permet pas d’écrire ce document pour ce patient.",cancelDoc:"Annuler",closeDoc:"Fermer",visitDoc:"Consultation",chooseVisitDoc:"Choisir la consultation",
   charts:"Graphiques des documents",chartState:"Signés et brouillons",chartKind:"Par nature",signed:"Signés",draft:"Brouillons",other:"Autres",chartEmpty:"Aucun document lu pour l'instant.",
   ofN:"{a} sur {b}",nurseIntro:"Certificats, résumés et lettres. Un document signé ne se modifie pas, il s’amende.",number:"Numéro",patient:"Patient",state:"État",action:"Action",
   oneDraft:"Brouillon",oneSigned:"Signé",stateTabs:"État du document",stateChips:"Afficher",noNumber:"Ce type de document porte le numéro de son propre formulaire",
@@ -292,7 +295,7 @@ export default function ClinicalDocuments({role,pageMore}:{role?:"nurse";pageMor
  const who=(v:unknown)=>staffName(staff,typeof v==="string"&&v?v:null,lang as Lang);
  const word=(v:unknown)=>typeof v==="string"&&v?stateLabel(v,lang):"—";
  const kind=(type:DocType)=>t[("one_"+type) as `one_${DocType}`];
- const titleOf=(d:Doc,note?:Note|null):string=>d.type==="note"?((note?.title??d.title).trim()||t.untitled):d.type==="prescription"&&d.title?d.title:d.type==="lab"&&d.title?kind("lab")+" · "+d.title:kind(d.type);
+ const titleOf=(d:Doc,note?:Note|null):string=>d.type==="note"?noteTitle(note?.title??d.title,lang==="fr"?"fr":"en"):d.type==="prescription"&&d.title?d.title:d.type==="lab"&&d.title?kind("lab")+" · "+d.title:kind(d.type);
  // "Search this list" narrows what is on screen by the words shown; it changes no read.
  const needle=query.trim().toLocaleLowerCase(lang);
  const byState=(r:Doc)=>stateTab==="all"||(stateTab==="signed"?SIGNED_STATES.has(r.status):DRAFT_STATES.has(r.status));
@@ -331,11 +334,10 @@ export default function ClinicalDocuments({role,pageMore}:{role?:"nurse";pageMor
    <Link className={styles.newButton} href={screenPath("M04-S07")}><LogOut aria-hidden="true"/>{t.newDischarge}</Link>
    <Link className={styles.newButton} href={screenPath("M16-S01")}><Send aria-hidden="true"/>{t.newReferral}</Link>
    <button type="button" className={styles.newButton} aria-expanded={doctorKind==="report"} onClick={()=>setDoctorKind(k=>k==="report"?null:"report")} data-doctor-new-note="report"><ClipboardList aria-hidden="true"/><span className={styles.newText}>{t.newReport}</span></button>
-   <p id="cd-new-not-yet" className="visually-hidden">{t.newNotYet}</p>
   </div>}
-  {role==="nurse"&&createKind&&uuid.test(patient)&&<NurseDocumentCreate patientId={patient} kind={createKind} onClose={()=>setCreateKind(null)} onSaved={()=>setReload(n=>n+1)}/>}
+  {role==="nurse"&&createKind&&uuid.test(patient)&&<NurseDocumentCreate key={createKind+patient} patientId={patient} kind={createKind} onClose={()=>setCreateKind(null)} onSaved={()=>setReload(n=>n+1)}/>}
   {role==="nurse"&&carePlanOpen&&<NurseCarePlanRoute/>}
-  {!nurse&&doctorKind&&uuid.test(patient)&&<DoctorDocumentCreate patientId={patient} kind={doctorKind} lang={lang as Lang} onClose={()=>setDoctorKind(null)} onSaved={()=>setReload(n=>n+1)}/>}
+  {!nurse&&doctorKind&&uuid.test(patient)&&<DoctorDocumentCreate key={doctorKind+patient} patientId={patient} kind={doctorKind} lang={lang as Lang} onClose={()=>setDoctorKind(null)} onSaved={()=>setReload(n=>n+1)}/>}
   {!nurse&&doctorKind&&!uuid.test(patient)&&<StateMessage kind="empty" message={t.pickFirst}/>}
   {seeded&&(!pageMore||byPatient||!!doctorKind||uuid.test(patient))&&<PatientContextBar idPrefix="cd" lang={lang as Lang} patient={patient} encounter="" visitRequired={false} onChange={next=>{setOpened(null);setCreateKind(null);setPatient(next.patient);}}/>}
   {nurse&&uuid.test(patient)&&merged&&<DrawnTabs idPrefix="cd" label={t.stateTabs} active={stateTab} onChange={setStateTab}
@@ -508,11 +510,11 @@ export default function ClinicalDocuments({role,pageMore}:{role?:"nurse";pageMor
 function DoctorDocumentCreate({patientId,kind,lang,onClose,onSaved}:{patientId:string;kind:"sick"|"report";lang:Lang;onClose:()=>void;onSaved?:()=>void}){
  const t=TEXT[lang];
  const [visits,setVisits]=useState<{phase:"loading"|"ready"|"failed";rows:{encounterId:string;stage:string;startedAt:string|null}[]}>({phase:"loading",rows:[]});
- const [encounter,setEncounter]=useState(""),[title,setTitle]=useState<string>(kind==="sick"?t.newSick:t.newReport),[days,setDays]=useState(""),[reason,setReason]=useState(""),[body,setBody]=useState(""),[from,setFrom]=useState("");
+ const [encounter,setEncounter]=useState(""),[title,setTitle]=useState<string>(kind==="sick"?t.sickName:t.reportName),[days,setDays]=useState(""),[reason,setReason]=useState(""),[body,setBody]=useState(""),[from,setFrom]=useState(()=>facilityToday());
  // The last day follows from the first day and the number of days, the first day included.
  const lastDay=/^\d{4}-\d{2}-\d{2}$/.test(from)&&/^\d{1,3}$/.test(days.trim())&&Number(days)>0?new Date(Date.parse(from+"T00:00:00Z")+(Number(days)-1)*86400000).toISOString().slice(0,10):"";
- const [busy,setBusy]=useState(false),[toast,setToast]=useState(""),[bad,setBad]=useState(""),[savedNote,setSavedNote]=useState<string|null>(null);
- const intent=useRef<{key:string;noteId:string;ids:string[];next:number;revision:number|null}|null>(null);
+ const [busy,setBusy]=useState(false),[toast,setToast]=useState(""),[bad,setBad]=useState(""),[savedNote,setSavedNote]=useState<string|null>(null),[signed,setSigned]=useState(false);
+ const intent=useRef<Draft|null>(null);
  const alive=useRef(true);
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
  useEffect(()=>{let live=true;setVisits({phase:"loading",rows:[]});
@@ -526,10 +528,11 @@ function DoctorDocumentCreate({patientId,kind,lang,onClose,onSaved}:{patientId:s
   return()=>{live=false;};},[patientId]);
  /** One step of saving a note: create, title or body. Each step carries its own command id and the revision it was read at; `cmd.next` moves on only
   * after a confirmed answer, so a retry continues at the step that failed. */
- const runStep=async(op:string,inputs:Record<string,string>,cmd:{ids:string[];next:number;revision:number|null},base:string):Promise<number|null>=>{
+ const runStep=async(op:string,inputs:Record<string,string>,cmd:Draft,base:string):Promise<number|null>=>{
   const r=await fetch(base+"/commands",{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",
    headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},
    body:JSON.stringify({commandId:cmd.ids[cmd.next],expectedRevision:cmd.revision,operation:op,inputs})});
+  afterStep(cmd,r.status,uuidV4);
   if(r.status===401){if(alive.current)setToast(t.docSession);return null;}
   if(r.status===403||r.status===404){if(alive.current)setToast(t.docDenied);return null;}
   if(r.status===409){if(alive.current)setToast(t.docConflict);return null;}
@@ -537,7 +540,8 @@ function DoctorDocumentCreate({patientId,kind,lang,onClose,onSaved}:{patientId:s
   const j=await r.json() as {revision?:number};
   if(!Number.isSafeInteger(j.revision)||j.revision!==cmd.revision!+1){if(alive.current)setToast(t.docLost);return null;}
   cmd.revision=j.revision as number;cmd.next+=1;return j.revision as number;};
- const save=async()=>{
+ /** Writes the document; with `sign` the doctor signs it in the same press. A signature that did not go through leaves the draft, and the next press goes on from there. */
+ const save=async(sign:boolean)=>{
   if(busy)return;
   if(!encounter){setBad("visit");setToast(t.chooseVisitDoc);return;}
   if(kind==="sick"){
@@ -545,10 +549,11 @@ function DoctorDocumentCreate({patientId,kind,lang,onClose,onSaved}:{patientId:s
    if(!lastDay){setBad("from");setToast(t.eFrom);document.getElementById("ddc-from")?.focus();return;}
   }
   if(!body.trim()){setBad("body");setToast(t.eBodyDoc);document.getElementById("ddc-body")?.focus();return;}
-  const text=[kind==="sick"?t.sickDays.replace(" *","")+": "+days.trim():null,kind==="sick"?t.sickOffer+": "+showDate(from,lang)+" - "+showDate(lastDay,lang):null,kind==="sick"&&reason.trim()?t.sickReason.replace(/ \(.*\)$/,"")+": "+reason.trim():null,body.trim()].filter(Boolean).join("\n").slice(0,8000);
-  const key=JSON.stringify([patientId,encounter,kind,title,text]);
-  if(!intent.current||intent.current.key!==key)intent.current={key,noteId:uuidV4(),ids:[uuidV4(),uuidV4(),uuidV4()],next:0,revision:null};
-  const cmd=intent.current;
+  const text=[kind==="sick"?t.sickDays.replace(" *","")+": "+days.trim():null,kind==="sick"?t.sickOffer+": "+showDate(from,lang)+" - "+showDate(lastDay,lang):null,kind==="sick"&&reason.trim()?t.sickReason.replace(/ \(.*\)$/,"")+": "+reason.trim():null,body.trim()].filter(Boolean).join("\n");
+  const long=tooLong(lang,t.docBody,text,8000);if(long){setBad("body");setToast(long);document.getElementById("ddc-body")?.focus();return;}
+  // The note service refuses an empty title: a cleared one falls back to the kind of document.
+  const named=(title.trim()||(kind==="sick"?t.sickName:t.reportName)).slice(0,160);
+  const cmd=intent.current=draftFor(intent.current,JSON.stringify([patientId,encounter,kind]),JSON.stringify([named,text]),uuidV4);
   const base="/api/clinical/longitudinal/"+encodeURIComponent(patientId.toLowerCase())+"/"+encodeURIComponent(encounter.toLowerCase());
   setBusy(true);setToast("");setBad("");
   try{
@@ -560,16 +565,15 @@ function DoctorDocumentCreate({patientId,kind,lang,onClose,onSaved}:{patientId:s
     if(!j||j.patientId?.toLowerCase()!==patientId.toLowerCase()||j.encounterId?.toLowerCase()!==encounter.toLowerCase()||!Number.isSafeInteger(j.data?.revision)){setToast(t.docLoadFailed);return;}
     cmd.revision=j.data!.revision as number;
    }
-   const steps:[string,Record<string,string>][]=[["note.create_draft",{noteId:cmd.noteId}],["note.title_draft",{noteId:cmd.noteId,title:title.trim().slice(0,160)}],["note.write_draft",{noteId:cmd.noteId,body:text}]];
+   const steps:[string,Record<string,string>][]=[["note.create_draft",{noteId:cmd.noteId}],["note.title_draft",{noteId:cmd.noteId,title:named}],["note.write_draft",{noteId:cmd.noteId,body:text}],...(sign?[["note.sign",{noteId:cmd.noteId}] as [string,Record<string,string>]]:[])];
    for(let i=cmd.next;i<steps.length;i++){
-    const rev=await runStep(steps[i][0],steps[i][1],cmd,base);
-    if(rev===null){if(!toast.includes(t.docLost))for(let k=i;k<cmd.ids.length;k++)cmd.ids[k]=uuidV4();return;}
+    if(await runStep(steps[i][0],steps[i][1],cmd,base)===null)return;
    }
-   setSavedNote(cmd.noteId);intent.current=null;onSaved?.();
+   setSavedNote(cmd.noteId);setSigned(sign);intent.current=null;onSaved?.();
   }catch{setToast(t.docLost);}
   finally{if(alive.current)setBusy(false);}
  };
- return <form className={styles.createForm} noValidate onSubmit={e=>{e.preventDefault();void save();}} data-doctor-document-create={kind}>
+ return <form className={styles.createForm} noValidate onSubmit={e=>{e.preventDefault();void save(true);}} data-doctor-document-create={kind}>
   <h3><FileBadge aria-hidden="true"/>{kind==="sick"?t.newSick:t.newReport}</h3>
   {visits.phase==="failed"?<p role="alert">{t.docLoadFailed}</p>:visits.phase==="ready"&&!visits.rows.length?<p role="status">{t.docNoVisits}</p>:null}
   <div className={styles.field}><label htmlFor="ddc-visit">{t.visitDoc}</label>
@@ -588,14 +592,15 @@ function DoctorDocumentCreate({patientId,kind,lang,onClose,onSaved}:{patientId:s
    <div className={styles.field}><label htmlFor="ddc-reason">{t.sickReason}</label>
     <input id="ddc-reason" maxLength={500} value={reason} aria-describedby="ddc-reason-note" onChange={e=>setReason(e.target.value)}/><span id="ddc-reason-note">{t.sickReasonNote}</span></div>
   </>}
-  <PaperSheetLine lang={lang==="fr"?"fr":"en"} onAdd={line=>setBody(v=>withPaperLine(v,line).slice(0,8000))}/>
+  <PaperSheetLine lang={lang==="fr"?"fr":"en"} onAdd={line=>setBody(v=>withPaperLine(v,line))}/>
   <div className={styles.field}><label htmlFor="ddc-body">{t.docBody}</label>
    <textarea id="ddc-body" rows={6} maxLength={8000} value={body} aria-invalid={bad==="body"||undefined} aria-required="true" onChange={e=>setBody(e.target.value)}/></div>
-  {savedNote?<p role="status">{t.savedDraftDoc} <PatientTaskLink screen="M05-S02" patient={patientId} encounter={encounter} note={savedNote} className="button-secondary"><Check aria-hidden="true"/>{t.editor}</PatientTaskLink></p>:null}
+  {savedNote&&signed?<p role="status">{t.signedDoc}</p>:savedNote?<p role="status">{t.savedDraftDoc} <PatientTaskLink screen="M05-S02" patient={patientId} encounter={encounter} note={savedNote} className="button-secondary"><Check aria-hidden="true"/>{t.editor}</PatientTaskLink></p>:null}
   <p role="status" aria-live="polite">{toast}</p>
   <div className={styles.createActs}>
    <button type="button" className="button-secondary" onClick={onClose} disabled={busy}><X aria-hidden="true"/>{savedNote?t.closeDoc:t.cancelDoc}</button>
-   {!savedNote&&<button type="submit" className="button-primary" disabled={busy} aria-busy={busy||undefined}><Check aria-hidden="true"/>{busy?t.savingDoc:t.saveDraftDoc}</button>}
+   {!savedNote&&<><button type="button" className="button-secondary" disabled={busy} onClick={()=>void save(false)}><Check aria-hidden="true"/>{t.saveDraftDoc}</button>
+    <button type="submit" className="button-primary" disabled={busy} aria-busy={busy||undefined}><FileSignature aria-hidden="true"/>{busy?t.savingDoc:t.signDoc}</button></>}
   </div>
  </form>;
 }

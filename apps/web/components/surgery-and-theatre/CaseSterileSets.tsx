@@ -11,7 +11,7 @@ import {Empty,Pill,Table} from "../drawn-work/DrawnWork";
 import {FormDialog,pick,type L} from "../drawn-work/DrawnKit";
 import {w13} from "../drawn-work/words13";
 import {setPath} from "./theatre-routes";
-import {cssdError,newCommand,post,useCssd,type CssdSet} from "./cssd-data";
+import {cssdError,newCommand,post,setStateWord,useCssd,type CssdSet} from "./cssd-data";
 
 type CaseSet={setId:string;code:string;name:string;state:string;sterileUntil:string|null;cycleId:string|null;cycleCode:string|null;cycleState:string|null};
 
@@ -28,7 +28,7 @@ export function CaseSterileSets({caseId,lang}:{caseId:string;lang:L}){
    :list.phase!=="ready"?<Empty>{pick(lang,"The sterile sets of this case could not be read.","Les boîtes stériles de cette intervention n'ont pas pu être lues.")}</Empty>
    :rows.length===0?<Empty>{w("Nothing here.")}</Empty>
    :<Table caption={w("Sterile sets")} cols={[w("Set"),w("Cycle"),w("State"),""]} rows={rows.map(s=>({key:s.setId,urgent:s.state==="QUARANTINE"||s.cycleState==="RECALLED",cells:[
-    <b key="n">{s.code} · {s.name}</b>,s.cycleCode??"—",<Pill key="s" tone={s.state==="QUARANTINE"?"critical":s.state==="STERILE"||s.state==="ISSUED"?"done":"idle"}>{s.cycleState==="RECALLED"?w("Recalled"):s.state}</Pill>,
+    <b key="n">{s.code} · {s.name}</b>,s.cycleCode??"—",<Pill key="s" tone={s.state==="QUARANTINE"?"critical":s.state==="STERILE"||s.state==="ISSUED"?"done":"idle"}>{s.cycleState==="RECALLED"?w("Recalled"):setStateWord(lang,s.state)}</Pill>,
     <Link key="t" className="button-secondary b" href={setPath(s.setId)}><Box aria-hidden="true"/><span>{pick(lang,"Trace","Traçabilité")}</span></Link>]}))}/>}
   <div className="cx-row"><button type="button" className="button-secondary b" aria-haspopup="dialog" disabled={list.phase!=="ready"} onClick={()=>setCommand(newCommand())}><Scissors aria-hidden="true"/><span>{w("Reserve a sterile set")}</span></button></div>
   {command&&<FormDialog title={w("Reserve a sterile set")} ok={w("Save")} lang={lang} close={w("Close")} onClose={()=>setCommand(null)}

@@ -15,7 +15,7 @@ Actions:
 |---|---|---|
 | `AGENTS.md` (sections from 2 November to 5 December) | New `AGENTS.md` (separate change); product decisions in [00-product.md](00-product.md) | Replace |
 | `CLAUDE_CONTINUE.md` | `AGENTS.md`; nothing product-related remains | Delete (ask first) |
-| `docs/WHAT-WE-ARE-BUILDING.md` | [00-product.md](00-product.md) (sections 1, 3, 4), [01-architecture.md](01-architecture.md) (section 2), [03-ui.md](03-ui.md) (section 5), [06-quality-and-release.md](06-quality-and-release.md) (section 6); folder and cleanup rules in `AGENTS.md` | Reduce to a pointer to `docs/spec/README.md`; fix its line 3 precedence |
+| `docs/WHAT-WE-ARE-BUILDING.md` | [00-product.md](00-product.md) (sections 1, 3, 4), [01-architecture.md](01-architecture.md) (section 2), [03-ui.md](03-ui.md) (section 5), [06-quality-and-release.md](06-quality-and-release.md) (section 6); folder and cleanup rules in `AGENTS.md` | Done on 24 December: it only points to [START-HERE.md](START-HERE.md) |
 | `docs/engineering/CLAUDE-UIUX-SPECIALTY-COMPLETION-INSTRUCTIONS.md` | Readable-address rule in [03-ui.md](03-ui.md) §3 | Archive |
 | `docs/program/MEDICURIA_MULTI_CHAT_HANDOFF.md` | Process history only | Keep, CI reads it (three tests match fixed strings); add a top banner |
 | `docs/program/MEDICURIA_PROJECT_MEMORY_AND_VISION.md` | Vision paragraphs in [00-product.md](00-product.md) | Archive |

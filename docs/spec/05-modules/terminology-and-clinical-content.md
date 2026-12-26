@@ -48,6 +48,12 @@ How settings work: [configuration](../04-configuration.md).
 ## Connections
 
 - Service: clinical-content-core. Contract: 1 file, 59 operations.
+<!-- BEGIN FROM MODULE-MAP -->
+- Tables (27, in the database of clinical-content-core, schema `medicuria_content`): every table.
+- Sends: own outbox, only counted by analytics-feed; active packages are read through content-client.
+- Receives: no event.
+- Code, web folders and first tests: [module map](../../architecture/MODULE-MAP.md).
+<!-- END FROM MODULE-MAP -->
 - Prescribing (M08) uses the formulary and rules. The consultation (M05) uses the ICD-10 list.
 - The medicine and stock lists can never be deleted; the database refuses it.
 

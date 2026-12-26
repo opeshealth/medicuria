@@ -20,7 +20,7 @@ import {uuidV4} from "../../../lib/uuid";
 import {takeActivePatient} from "../../../lib/patient-context/active-patient";
 import {stateLabel} from "../../../lib/clinical/server-message";
 import {StoredDocuments} from "../../document-store/StoredDocuments";
-import {INCIDENT_DETAIL_KEYS,type IncidentDetailKey,INCIDENT_CATEGORIES,INCIDENT_SEVERITIES,INCIDENT_DESCRIPTION_MAX,incidentBody,incidentsCall,listIncidents,type IncidentRow,type IncidentScope} from "../../../lib/nursing/incidents";
+import {INCIDENT_DETAIL_KEYS,type IncidentDetailKey,INCIDENT_CATEGORIES,INCIDENT_SEVERITIES,INCIDENT_DESCRIPTION_MAX,incidentBody,incidentNo,incidentsCall,listIncidents,type IncidentRow,type IncidentScope} from "../../../lib/nursing/incidents";
 import {usePatientIdentities} from "../../shared-pickers/pickers";
 import {listClass} from "../../nursing/NurseKit";
 
@@ -35,8 +35,7 @@ export const INCIDENTS_TEXT={
   witness:"Who saw it (optional)",hideName:"Hide my name from the report",whatHappened:"What happened",doneStraight:"Done straight away",
   timeline:"Order of events",why:"Why it happened",notRecorded:"Not recorded",occurred:"It happened",reported:"Reported",reviewDue:"Review due",reporter:"Reporter",reporterHidden:"Name hidden",close:"Close",
   loading:"Loading the reports…",unavailable:"The incident reports could not be loaded. This does not mean there are none.",
-  none:"No report in this list.",retry:"Try again",
-  places:["Outpatient room 3","Medical A","Medical B","Emergency","Pharmacy","Laboratory","Imaging","Other place"]},
+  none:"No report in this list.",retry:"Try again"},
  fr:{report:"Déclarer un incident",kind:"Quel type",when:"Quand",where:"Où",harm:"Dommage",what:"Ce qui s’est passé",did:"Ce qui a été fait aussitôt",send:"Envoyer la déclaration",sending:"Envoi…",cancel:"Annuler",draft:"Enregistrer le brouillon",draftKept:"Brouillon gardé sur cet écran. Envoyez-le quand il est prêt.",
    moreOff:"Photos ou documents : envoyez la déclaration, puis ouvrez-la dans la liste pour les joindre. Ils sont conservés sur le stockage de sauvegarde de l’hôpital.",attach:"Photos ou documents",
   details:{affectedPerson:"Personne concernée",sequenceOfEvents:"Ordre des faits",injuryAfter:"Blessure ou effet",vitalsAfter:"Constantes après l’événement",examinedBy:"Qui l’a examinée",whoWasTold:"Qui a été prévenu",contributingFactors:"Facteurs contributifs",prevention:"Comment l’éviter ? (facultatif)"},
@@ -46,8 +45,7 @@ export const INCIDENTS_TEXT={
   witness:"Qui l’a vu (facultatif)",hideName:"Masquer mon nom dans la déclaration",whatHappened:"Ce qui s’est passé",doneStraight:"Fait aussitôt",
   timeline:"Ordre des événements",why:"Pourquoi c’est arrivé",notRecorded:"Non consigné",occurred:"C’est arrivé",reported:"Signalé",reviewDue:"Revue prévue",reporter:"Déclarant",reporterHidden:"Nom masqué",close:"Fermer",
   loading:"Chargement des déclarations…",unavailable:"Les déclarations d’incident n’ont pas pu être chargées. Cela ne veut pas dire qu’il n’y en a aucune.",
-  none:"Aucune déclaration dans cette liste.",retry:"Réessayer",
-  places:["Salle de consultation 3","Médecine A","Médecine B","Urgences","Pharmacie","Laboratoire","Imagerie","Autre lieu"]},
+  none:"Aucune déclaration dans cette liste.",retry:"Réessayer"},
 } as const;
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 /** The drawn "Save draft": the unfinished report is kept in this tab's memory only (never stored, never sent) and comes back when the form is
@@ -62,7 +60,7 @@ let keptDraft:IncidentDraft|null=null;
 export function IncidentReportForm({lang,onReported,presetCategory,presetText}:{lang:Lang;onReported?:()=>void;presetCategory?:string;presetText?:string}){
  const t=INCIDENTS_TEXT[lang];
  const [open,setOpen]=useState(false);
- const [kind,setKind]=useState(""),[harm,setHarm]=useState(""),[when,setWhen]=useState(""),[where,setWhere]=useState<string>(INCIDENTS_TEXT.en.places[0]);
+ const [kind,setKind]=useState(""),[harm,setHarm]=useState(""),[when,setWhen]=useState(""),[where,setWhere]=useState("");
  const [what,setWhat]=useState(""),[did,setDid]=useState(""),[why,setWhy]=useState(""),[witness,setWitness]=useState(""),[hideName,setHideName]=useState(false);
  const [details,setDetails]=useState<Record<IncidentDetailKey,string>>(NO_DETAILS);
  const [busy,setBusy]=useState(false),[msg,setMsg]=useState(""),[bad,setBad]=useState("");
@@ -102,8 +100,8 @@ export function IncidentReportForm({lang,onReported,presetCategory,presetText}:{
     <option value="">{t.kind}</option>{INCIDENT_CATEGORIES.map(c=><option key={c.code} value={c.code}>{lang==="fr"?c.fr:c.en}</option>)}</select>,true)}
    <>
     {field("inc-when",t.when,<DateInput className="in" id="inc-when" type="datetime-local" value={when} onChange={e=>setWhen(e.target.value)}/>)}
-    {field("inc-where",t.where,<select className="in" id="inc-where" aria-labelledby="inc-where-l" value={where} onChange={e=>setWhere(e.target.value)}>
-     {t.places.map(p=><option key={p} value={p}>{p}</option>)}</select>)}
+    {/* The place is written by the reporter and never chosen for them: a list with a first place already chosen put a wrong place on the report. */}
+    {field("inc-where",t.where,<input className="in" id="inc-where" aria-labelledby="inc-where-l" maxLength={120} autoComplete="off" value={where} onChange={e=>setWhere(e.target.value)}/>)}
    </>
    {field("inc-harm",t.harm,<select className="in" id="inc-harm" aria-labelledby="inc-harm-l" aria-invalid={bad==="harm"||undefined} aria-required="true" value={harm} onChange={e=>setHarm(e.target.value)}>
     <option value="">{t.harm}</option>{INCIDENT_SEVERITIES.map(c=><option key={c.code} value={c.code}>{lang==="fr"?c.fr:c.en}</option>)}</select>,true)}
@@ -153,16 +151,16 @@ export function IncidentReportsList({lang,scope,reloadKey}:{lang:Lang;scope:Inci
  return <><div className="list-rows-wrap"><table className={listClass}>
   <thead><tr>{[t.number,t.what,t.patient,t.whereWhen,t.harm,t.review,t.action].map(c=><th scope="col" key={c}><WordIcon words={c}/>{c}</th>)}</tr></thead>
   <tbody>{read.rows.map(r=><tr key={r.id} data-incident-id={r.id}>
-   <td data-label={t.number}>{r.id}</td>
+   <td data-label={t.number}>{incidentNo(r)}</td>
    <td data-label={t.what}><b>{word(r.category,INCIDENT_CATEGORIES)}</b><small>{r.description}</small></td>
    <td data-label={t.patient}>{r.patientId?(who[r.patientId.toLowerCase()]?.loading?"…":who[r.patientId.toLowerCase()]?.name??"—"):"—"}</td>
-   <td data-time="" data-label={t.whereWhen}>{r.createdAt?showTime(r.createdAt):"—"}</td>
+   <td data-time="" data-label={t.whereWhen}>{r.occurredAt??r.createdAt?showTime((r.occurredAt??r.createdAt) as string):"—"}{r.place&&<small>{r.place}</small>}</td>
    <td data-label={t.harm}>{word(r.severity,INCIDENT_SEVERITIES)}</td>
    <td data-label={t.review}>{stateLabel(r.status,lang)}</td>
    <td data-label={t.action} data-action><button type="button" className="button-secondary" aria-expanded={openId===r.id} onClick={()=>setOpenId(openId===r.id?null:r.id)} data-incident-open=""><Eye aria-hidden="true"/>{t.open}</button></td>
   </tr>)}</tbody></table></div>
  {sel&&<section className="cx-card" aria-labelledby="inc-detail-title" data-incident-detail={sel.id}>
-  <div className="cx-row between"><h2 id="inc-detail-title">{word(sel.category,INCIDENT_CATEGORIES)} · {sel.id}</h2>
+  <div className="cx-row between"><h2 id="inc-detail-title">{word(sel.category,INCIDENT_CATEGORIES)} · {incidentNo(sel)}</h2>
    <button type="button" className="button-secondary" onClick={()=>setOpenId(null)}><X aria-hidden="true"/>{t.close}</button></div>
   <h3>{t.whatHappened}</h3><p>{sel.description}</p>
   <p><b>{t.doneStraight}:</b> {sel.immediateAction||t.notRecorded}</p>
@@ -175,7 +173,7 @@ export function IncidentReportsList({lang,scope,reloadKey}:{lang:Lang;scope:Inci
   <h3>{t.why}</h3><p>{sel.whyItHappened||t.notRecorded}</p>
   {(["injuryAfter","vitalsAfter","examinedBy","whoWasTold","contributingFactors","prevention"] as const).map(k=><p key={k} data-incident-detail-value={k}><b>{t.details[k]}:</b> {sel[k]||t.notRecorded}</p>)}
   <p><b>{t.harm}:</b> {word(sel.severity,INCIDENT_SEVERITIES)} · <b>{t.review}:</b> {stateLabel(sel.status,lang)}</p>
-  <p><b>{t.reporter}:</b> {sel.hideReporter?t.reporterHidden:(sel.reportedById?(staff.find(sel.reportedById)?.displayName??sel.reportedById):"—")}</p>
+  <p><b>{t.reporter}:</b> {sel.hideReporter?t.reporterHidden:(sel.reportedById?(staff.find(sel.reportedById)?.displayName??"—"):"—")}</p>
   <h3>{t.attach}</h3>
   <StoredDocuments owner="incident" subject={sel.id} lang={lang} label={t.attach} accept="image/*,application/pdf"/>
  </section>}

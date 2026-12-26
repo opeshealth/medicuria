@@ -23,6 +23,10 @@ import {nursingCall} from "../../lib/nursing/client";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import {usePatientIdentities} from "../shared-pickers/pickers";
 import {ordersOf,readWardChecks,readWardChecksTogether,toCheckToday,WARD_ROUND_TEXT,type NursingCall,type Plan} from "./ward-round.mjs";
+import {handoverRefusal} from "./handover-records.mjs";
+import {ReceiverOptions} from "./ReceiverOptions";
+import {checksMadeToday} from "./WardRound";
+import {useFacilityProfile} from "../../lib/facility-profile";
 import d2 from "./nurse-drawn-2.module.css";
 
 type Lang="en"|"fr";
@@ -49,11 +53,14 @@ const get=async(url:string,key:string,signal:AbortSignal):Promise<Read<any>>=>{
  catch{return {phase:"unavailable"};}
 };
 
-/** Hands the whole ward over to one nurse in a single command, with what is due and open for each bed. */
-export function NurseHandoverRound({lang}:{lang:Lang}){
+/** Hands the whole ward over to one nurse in a single command, with what is due and open for each bed. onSent: the page reads its lists again. */
+export function NurseHandoverRound({lang,onSent}:{lang:Lang;onSent?:()=>void}){
  const t=ROUND_TEXT[lang],w=WARD_ROUND_TEXT[lang] as Record<string,string>;
  const [ward,setWard]=useState<Ward|null>(null),[phase,setPhase]=useState<"loading"|"ready"|"failed"|"none">("loading");
  const [beds,setBeds]=useState<Bed[]>([]),[plans,setPlans]=useState<Record<string,Plan>>({});
+ const zone=useFacilityProfile().timeZone;
+ /** The checks already made today, by stay; null when that could not be read: then every check stays on the list. */
+ const [made,setMade]=useState<Record<string,Set<string>|null>>({});
  const [to,setTo]=useState(""),[extra,setExtra]=useState("");
  const [busy,setBusy]=useState(false),[msg,setMsg]=useState("");
  const cmds=useRef(commandIds(uuidV4)).current;
@@ -82,30 +89,39 @@ export function NurseHandoverRound({lang}:{lang:Lang}){
    await Promise.all(Array.from({length:Math.min(4,queue.length)},worker));
   })();
   return()=>c.abort();},[]);
+ useEffect(()=>{let live=true;const queue=beds.filter(b=>plans[b.encounterId as string]?.phase==="ready"&&made[b.encounterId as string]===undefined);
+  const worker=async()=>{for(let b=queue.shift();b&&live;b=queue.shift()){const id=b.encounterId as string,m=await checksMadeToday(b.patientId as string,id,plans[id],zone).catch(()=>null);if(live)setMade(x=>({...x,[id]:m}));}};
+  void Promise.all(Array.from({length:4},worker));
+  return()=>{live=false;};
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[beds,plans]);
+ const reading=beds.some(b=>{const p=plans[b.encounterId as string];return !p||(p.phase==="ready"&&made[b.encounterId as string]===undefined);});
  const who=usePatientIdentities(beds.map(b=>b.patientId as string));
  const wardName=ward?(ward.name||ward.ward):"";
  const line=(b:Bed)=>{const p=plans[b.encounterId as string];
   if(!p)return "…";
   if(p.phase!=="ready")return t.stillToCheck.replace("{c}",t.unread);
-  const checks=toCheckToday(p).map(c=>w["check_"+c.kind]).filter(Boolean);
+  const done=made[b.encounterId as string];if(done===undefined)return "…";
+  const checks=toCheckToday(p).filter(c=>!done?.has(c.kind)).map(c=>w["check_"+c.kind]).filter(Boolean);
   const orders=ordersOf(p).map(o=>o.reason).filter((x):x is string=>!!x);
   return [t.stillToCheck.replace("{c}",checks.length?checks.join(", "):t.nothing),...orders].join(" · ");};
- const people=staff.entries.filter(e=>e.userRef);
  const send=async()=>{
   if(busy)return;
   if(!ward||!isId(ward.wardId)){setMsg(t.failed);return;}
   if(!isId(to)){setMsg(t.chooseReceiver);document.getElementById("ho-round-to")?.focus();return;}
   if(!beds.length){setMsg(t.noBeds);return;}
   const rec=extra.trim().slice(0,1000)||t.defaultRec;
-  const body={wardId:ward.wardId.toLowerCase(),receiverId:to.toLowerCase(),...(extra.trim()?{generalMessage:extra.trim().slice(0,1000)}:{}),
-   patients:beds.map(b=>({encounterId:(b.encounterId as string).toLowerCase(),patientId:(b.patientId as string).toLowerCase(),situation:line(b).slice(0,1000),recommendation:rec}))};
+  // One sentence for the whole ward goes once: written again for each patient, a full ward would be larger than the service accepts.
+  const body={wardId:ward.wardId.toLowerCase(),receiverId:to.toLowerCase(),recommendation:rec,...(extra.trim()?{generalMessage:extra.trim().slice(0,1000)}:{}),
+   patients:beds.map(b=>({encounterId:(b.encounterId as string).toLowerCase(),patientId:(b.patientId as string).toLowerCase(),situation:line(b).slice(0,1000)}))};
   setBusy(true);setMsg("");
   try{
    const r=await nursingCall("POST","handovers/ward",{commandId:cmds.id("ward-handover",body),...body});
-   if(!r.ok){setMsg(t.refused+refusal(r.error,lang,serverMessage));return;}
+   if(!r.ok){setMsg(t.refused+(handoverRefusal(r.error,lang)||refusal(r.error,lang,serverMessage)));return;}
    cmds.done("ward-handover",body);
    const n=typeof r.data.patientCount==="number"?r.data.patientCount:beds.length;
    setMsg(t.sentOk.replace("{n}",String(n)).replace("{name}",staff.find(to)?.displayName??to.slice(0,8)));
+   onSent?.();
   }finally{setBusy(false);}
  };
  return <section className={d2.roundCard} aria-labelledby="ho-round-title" data-handover-round="">
@@ -115,11 +131,11 @@ export function NurseHandoverRound({lang}:{lang:Lang}){
     return <li key={b.bedId}><b>{n?.loading?"…":n?.name??"—"}</b> · <BedMark/>{[wardName,t.bed+" "+b.bed].filter(Boolean).join(" · ")}<br/>{line(b)}</li>;})}</ul>}
   <div className={d2.roundForm}>
    <label htmlFor="ho-round-to"><span><Pencil aria-hidden="true"/>{t.handTo}</span>
-    <select id="ho-round-to" value={to} onChange={e=>setTo(e.target.value)}><option value="">{t.choose}</option>{people.map(e=><option key={e.userRef!} value={e.userRef!}>{e.displayName}</option>)}</select>
+    <select id="ho-round-to" value={to} onChange={e=>setTo(e.target.value)}><option value="">{t.choose}</option><ReceiverOptions entries={staff.entries} lang={lang}/></select>
     {staff.phase==="failed"&&<small>{t.staffDown}</small>}</label>
    <label htmlFor="ho-round-add"><span><Pencil aria-hidden="true"/>{t.add}</span><input id="ho-round-add" value={extra} maxLength={1000} onChange={e=>setExtra(e.target.value)}/></label>
   </div>
   {msg&&<p className={d2.quiet} role="status" aria-live="polite" data-ho-round-msg="">{msg}</p>}
-  <div className={d2.roundSend}><button type="button" className="button-primary" onClick={()=>void send()} disabled={busy||phase!=="ready"} aria-busy={busy||undefined} data-ho-round-send=""><Send aria-hidden="true"/>{busy?t.sending:t.send}</button></div>
+  <div className={d2.roundSend}><button type="button" className="button-primary" onClick={()=>void send()} disabled={busy||reading||phase!=="ready"} aria-busy={busy||undefined} data-ho-round-send=""><Send aria-hidden="true"/>{busy?t.sending:t.send}</button></div>
  </section>;
 }

@@ -1,6 +1,7 @@
 /** The words of a pay line the service writes itself. A code of the hospital's own pay rules stays as the hospital wrote it. */
 const WORDS:Record<string,[string,string]>={
  BASIC:["Basic salary","Salaire de base"],UNPAID_LEAVE:["Unpaid leave","Congé sans solde"],ADJ_DEDUCTION:["Deduction of the month","Retenue du mois"],
+ ADJ_ALLOWANCE:["Allowance","Indemnité"],ADJ_BONUS:["Bonus","Prime"],ADJ_ARREARS:["Arrears","Rappel"],ADJ_CORRECTION:["Correction","Correction"],ADJ_BENEFIT:["Benefit","Avantage"],
  PAYBACK_ADVANCE:["Salary advance paid back","Remboursement d’avance sur salaire"],PAYBACK_COURT_ORDER:["Court attachment","Saisie sur salaire"],
  PAYBACK_UNION_DUES:["Union dues","Cotisation syndicale"],PAYBACK_LOAN:["Staff loan paid back","Remboursement de prêt"]
 };

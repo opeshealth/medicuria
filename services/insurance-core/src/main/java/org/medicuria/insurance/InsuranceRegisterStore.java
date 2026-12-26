@@ -15,6 +15,7 @@ import static org.medicuria.insurance.InsuranceStore.*;
  * are read from register_transitions, the same table the database checks. Each write: verified-scope RLS transaction, idempotent command,
  * the step row, audit and outbox in one transaction. A step that reaches a payer only writes an outbox row held for approval (nothing is sent).
  * Whether one person may take a second-person step is the hospital setting register_single_person_allowed (default: no), stamped on the step.
+ * The approval of a claim has its own setting, claim_second_person_required (default: no second person, V1300).
  */
 @Component
 public class InsuranceRegisterStore{
@@ -69,7 +70,10 @@ public class InsuranceRegisterStore{
    ev,a.cell(),a.facility(),id,outward?"m20.register.outward_held":"m20.register."+action,encode(p));
  }
  private static final String COLS="id::text AS id,screen,status,fields::text AS fields,patient_ref::text AS patient_ref,payer_id::text AS payer_id,"+
-  "amount_minor,currency,version,source_case::text AS source_case,created_by::text AS created_by,last_actor::text AS last_actor,created_at,updated_at";
+  "amount_minor,currency,version,source_case::text AS source_case,created_by::text AS created_by,last_actor::text AS last_actor,created_at,updated_at,"+
+  // What the insurer answered to a claim is written on the step: the list shows it. A claim corrected and sent again has no answer until the next one.
+  "(SELECT s.note FROM "+S+"register_steps s WHERE register_cases.screen='submissions' AND register_cases.status IN('DONE','ALERT') AND s.cell_id=register_cases.cell_id "+
+  "AND s.facility_id=register_cases.facility_id AND s.case_id=register_cases.id AND s.step IN('a0','a1') ORDER BY s.version DESC LIMIT 1) AS answer_note";
  private Map<String,Object> shape(Map<String,Object> r){
   Map<String,Object> m=new LinkedHashMap<>(r);m.put("fields",decode((String)r.get("fields")));m.put("source","REGISTER");
   m.put("created_at",moment(r.get("created_at")));m.put("updated_at",moment(r.get("updated_at")));return m;
@@ -83,7 +87,7 @@ public class InsuranceRegisterStore{
  }
  public List<Map<String,Object>> steps(Actor a,UUID id){
   a.require("m20:read");
-  return store.scoped(a,()->jdbc.queryForList("SELECT step,from_status,to_status,actor_id::text AS actor_id,note,second_person,version,occurred_at::text AS occurred_at FROM "+S+
+  return store.scoped(a,()->jdbc.queryForList("SELECT step,from_status,to_status,actor_id::text AS actor_id,note,second_person,self_approved,version,occurred_at::text AS occurred_at FROM "+S+
    "register_steps WHERE cell_id=? AND facility_id=? AND case_id=? ORDER BY version",a.cell(),a.facility(),id));
  }
  /** Drawn pre-authorisation requests, in the shape of the payer authorizations list, so every reader of pre-authorisations sees them. */
@@ -153,6 +157,29 @@ public class InsuranceRegisterStore{
   event(a,derived(key,"coverage"),id,"coverage","created","ACTIVE",1,false);
   return "CREATED";
  }
+ /** On a claim: why a charge that another claim holds is asked for again. No drawn form has this field; the page shows it on the record. */
+ private static final String AGAIN="f9";
+ /**
+  * A second claim for the same bill is refused, unless the person writes why. The lock lets two officers who press at the same moment wait for each other.
+  * Only for a patient of the hospital: a number copied from a paper names nobody for certain.
+  */
+ private void notClaimedYet(Actor a,UUID patient,Map<String,String> f){
+  String why=f.get(AGAIN),visit=f.getOrDefault("f2",""),insurer=f.getOrDefault("f1","");
+  if(patient==null||why!=null&&why.length()>=3)return;
+  jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?,21))",a.facility()+"|"+patient);
+  // The answer that counts is the last one. A submission made before the records were joined (V1287) names its claim only by number.
+  var earlier=jdbc.query("SELECT c.fields->>'f4' AS charges,s.status AS answer,s.amount_minor AS paid,"+
+    "(SELECT p.note FROM "+S+"register_steps p WHERE p.cell_id=s.cell_id AND p.facility_id=s.facility_id AND p.case_id=s.id AND p.step IN('a0','a1') ORDER BY p.version DESC LIMIT 1) AS note,"+
+    "EXISTS(SELECT 1 FROM "+S+"register_cases x WHERE x.cell_id=c.cell_id AND x.facility_id=c.facility_id AND x.screen='appeals' AND "+NAMES.formatted("x")+") AS appealed "+
+    "FROM "+S+"register_cases c LEFT JOIN LATERAL (SELECT y.* FROM "+S+"register_cases y WHERE y.cell_id=c.cell_id AND y.facility_id=c.facility_id AND y.screen='submissions' AND "+
+    NAMES.formatted("y")+" ORDER BY y.updated_at DESC LIMIT 1) s ON true "+
+    "WHERE c.cell_id=? AND c.facility_id=? AND c.screen='claims' AND c.patient_ref=? AND lower(btrim(c.fields->>'f2'))=lower(?) AND lower(btrim(c.fields->>'f1'))=lower(?)",
+   (r,i)->new SameBill.Earlier(r.getString("charges"),r.getString("answer"),r.getString("note"),r.getObject("paid",Long.class),r.getBoolean("appealed")),
+   a.cell(),a.facility(),patient,visit,insurer);
+  if(SameBill.asksAgain(f.get("f4"),earlier))throw new Problem("bill_already_claimed");
+ }
+ /** The record %1$s follows claim c. */
+ private static final String NAMES="(%1$s.source_case=c.id OR (%1$s.source_case IS NULL AND lower(left(btrim(%1$s.fields->>'f0'),8))=left(c.id::text,8)))";
  /**
   * Opens a record on one of the drawn registers. The register's definition in the database decides the right needed, the required fields and the first
   * status. The insurer is linked only when the typed name matches exactly one active insurer.
@@ -169,7 +196,7 @@ public class InsuranceRegisterStore{
   if(r.amountMinor()!=null&&(r.amountMinor()<0||r.currency()==null||!r.currency().matches("[A-Z]{3}")))throw new Problem("invalid_amount");
   return command(a,key,"register.create",r,()->{
    var d=def(sc);
-   a.require((String)d.get("create_permission"));
+   permitted(a,(String)d.get("create_permission"));
    String req=String.valueOf(d.get("required"));
    for(String k:req.replaceAll("[{}]","").split(","))if(!k.isBlank()&&!f.containsKey(k.strip()))throw new Problem("field_required_"+k.strip());
    String amountField=(String)d.get("amount_field");
@@ -184,6 +211,7 @@ public class InsuranceRegisterStore{
    var follows=FOLLOWS.containsKey(sc)?numbered(a,FOLLOWS.get(sc),f.get("f0")):null;
    if(follows!=null)payer=(UUID)follows.get("payer_id");
    UUID patient=r.patientRef()!=null||follows==null?r.patientRef():(UUID)follows.get("patient_ref");
+   if("claims".equals(sc))notClaimedYet(a,patient,f);
    UUID id=UUID.randomUUID();String start=(String)d.get("start_status");
    jdbc.update("INSERT INTO "+S+"register_cases(id,cell_id,facility_id,screen,status,fields,patient_ref,payer_id,amount_minor,currency,created_by,command_id,last_actor,source_case) "+
     "VALUES(?,?,?,?,?,?::jsonb,?,?,?,?,?,?,?,?)",id,a.cell(),a.facility(),sc,start,encode(f),patient,payer,r.amountMinor(),r.amountMinor()==null?null:r.currency(),a.id(),key,a.id(),follows==null?null:follows.get("id"));
@@ -214,20 +242,22 @@ public class InsuranceRegisterStore{
    var t=jdbc.queryForList("SELECT to_status,second_person,reason_required,outward,permission FROM "+S+"register_transitions WHERE screen=? AND step=? AND from_status=?",sc,r.step(),from);
    if(t.isEmpty())throw new Problem("invalid_transition");
    var tr=t.getFirst();
-   a.require((String)tr.get("permission"));
+   String side="tracking".equals(sc)&&"a0".equals(r.step())?mayChase(a,(String)tr.get("permission")):permitted(a,(String)tr.get("permission"));
    boolean answers="tracking".equals(sc)&&"a1".equals(r.step()),decides="preauth".equals(sc)&&Set.of("a1","a2").contains(r.step());
    if((r.outcome()!=null&&!answers)||(r.amountMinor()!=null&&!answers&&!(decides&&"a1".equals(r.step()))))throw new Problem("invalid_request");
    boolean second=Boolean.TRUE.equals(tr.get("second_person"));
    if(Boolean.TRUE.equals(tr.get("reason_required"))&&note==null)throw new Problem("reason_required");
    UUID creator=(UUID)c.get("created_by"),previous=(UUID)c.get("last_actor");
-   boolean single=singlePersonNow(a);
+   // The approval of a claim follows its own setting. Every other second-person step (the write-off of an appeal) keeps the general one.
+   boolean single="claims".equals(sc)&&"a1".equals(r.step())?!claimSecondPerson(a):singlePersonNow(a);
    if(second&&!single&&(a.id().equals(creator)||a.id().equals(previous)))throw new Problem("independent_checker_required");
    String to=(String)tr.get("to_status");long v=r.expectedVersion()+1;
+   if(side!=null&&(answers||decides))notOwnRequest(a,side,request!=null?request:c,single);
    if(answers)sameLimit(c,r);
    jdbc.update("UPDATE "+S+"register_cases SET status=?,version=?,last_actor=?,updated_at=clock_timestamp(),amount_minor=COALESCE(amount_minor,?),currency=COALESCE(currency,?) WHERE cell_id=? AND facility_id=? AND id=?",
     to,v,a.id(),answers&&c.get("amount_minor")==null?r.amountMinor():null,answers&&c.get("amount_minor")==null&&r.amountMinor()!=null?r.currency():null,a.cell(),a.facility(),id);
-   jdbc.update("INSERT INTO "+S+"register_steps(id,cell_id,facility_id,case_id,screen,step,from_status,to_status,actor_id,case_creator,previous_actor,second_person,single_person_allowed,note,version) "+
-    "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",UUID.randomUUID(),a.cell(),a.facility(),id,sc,r.step(),from,to,a.id(),creator,previous,second,single,note,v);
+   jdbc.update("INSERT INTO "+S+"register_steps(id,cell_id,facility_id,case_id,screen,step,from_status,to_status,actor_id,case_creator,previous_actor,second_person,single_person_allowed,note,version,answered_as) "+
+    "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",UUID.randomUUID(),a.cell(),a.facility(),id,sc,r.step(),from,to,a.id(),creator,previous,second,single,note,v,side);
    event(a,key,id,sc,r.step(),to,v,Boolean.TRUE.equals(tr.get("outward")));
    if("preauth".equals(sc)&&"a0".equals(r.step()))track(a,key,id,c);
    if(answers&&request!=null&&r.outcome()!=null){
@@ -245,6 +275,22 @@ public class InsuranceRegisterStore{
   });
  }
 
+ /** Checks the right a drawn step names. For the insurer's answer the hospital's setting decides which job; that job is returned for the step row. */
+ private String permitted(Actor a,String right){
+  if(ANSWER_MANAGER.equals(right))return store.requireAnswerSide(a);
+  a.require(right);return null;
+ }
+ /** Chasing the payer records no answer: whoever asks the payer does it (V1300), and the finance manager still may. */
+ private static String mayChase(Actor a,String right){
+  if(!a.permissions().contains(ANSWER_MANAGER))a.require(right);
+  return null;
+ }
+ /** An insurance officer does not record the answer to a request they wrote or sent, unless the hospital lets one person do both steps. */
+ private void notOwnRequest(Actor a,String side,Map<String,Object> request,boolean single){
+  if(single||!"INSURANCE_OFFICER".equals(side))return;
+  boolean sent=!jdbc.queryForList("SELECT 1 FROM "+S+"register_steps WHERE cell_id=? AND facility_id=? AND case_id=? AND step='a0' AND actor_id=? LIMIT 1",a.cell(),a.facility(),request.get("id"),a.id()).isEmpty();
+  if(sent||a.id().equals(request.get("created_by")))throw new Problem("independent_checker_required");
+ }
  private Map<String,Object> locked(Actor a,UUID id){
   try{return jdbc.queryForMap("SELECT * FROM "+S+"register_cases WHERE cell_id=? AND facility_id=? AND id=? FOR UPDATE",a.cell(),a.facility(),id);}
   catch(EmptyResultDataAccessException e){throw new Problem("not_found");}
@@ -258,11 +304,11 @@ public class InsuranceRegisterStore{
  private void follow(Actor a,UUID key,Map<String,Object> c,String step,String note,Long amount,String currency){
   UUID id=(UUID)c.get("id");String sc=(String)c.get("screen"),from=(String)c.get("status");long v=((Number)c.get("version")).longValue()+1;
   var t=jdbc.queryForMap("SELECT to_status,second_person,permission FROM "+S+"register_transitions WHERE screen=? AND step=? AND from_status=?",sc,step,from);
-  a.require((String)t.get("permission"));String to=(String)t.get("to_status");boolean second=Boolean.TRUE.equals(t.get("second_person")),single=singlePersonNow(a);
+  String side=permitted(a,(String)t.get("permission"));String to=(String)t.get("to_status");boolean second=Boolean.TRUE.equals(t.get("second_person")),single=singlePersonNow(a);
   jdbc.update("UPDATE "+S+"register_cases SET status=?,version=?,last_actor=?,updated_at=clock_timestamp(),amount_minor=COALESCE(amount_minor,?),currency=COALESCE(currency,?) WHERE cell_id=? AND facility_id=? AND id=?",
    to,v,a.id(),c.get("amount_minor")==null?amount:null,c.get("amount_minor")==null&&amount!=null?currency:null,a.cell(),a.facility(),id);
-  jdbc.update("INSERT INTO "+S+"register_steps(id,cell_id,facility_id,case_id,screen,step,from_status,to_status,actor_id,case_creator,previous_actor,second_person,single_person_allowed,note,version) "+
-   "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",UUID.randomUUID(),a.cell(),a.facility(),id,sc,step,from,to,a.id(),c.get("created_by"),c.get("last_actor"),second,single,note,v);
+  jdbc.update("INSERT INTO "+S+"register_steps(id,cell_id,facility_id,case_id,screen,step,from_status,to_status,actor_id,case_creator,previous_actor,second_person,single_person_allowed,note,version,answered_as) "+
+   "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",UUID.randomUUID(),a.cell(),a.facility(),id,sc,step,from,to,a.id(),c.get("created_by"),c.get("last_actor"),second,single,note,v,side);
   event(a,derived(key,"answer|"+id),id,sc,step,to,v,false);
  }
  /** Every open tracking record of an answered request is closed with the same answer, so nobody chases a payer who has answered. */
@@ -272,7 +318,14 @@ public class InsuranceRegisterStore{
  }
 
  // ---------------------------------------------------------------- setting register_single_person_allowed (V538), two-person change
- public record SettingProposal(Boolean value,String reason,String key,Integer number){}
+ /** choice is the value of insurer_answer_recorder: a job, or both. */
+ public record SettingProposal(Boolean value,String reason,String key,Integer number,String choice){
+  public SettingProposal(Boolean value,String reason,String key,Integer number){this(value,reason,key,number,null);}
+ }
+ /** Nobody widens their own rights: a person who would themselves record answers under the new choice, and does not now, neither proposes nor approves it. */
+ private void noOwnGain(Actor a,String choice){
+  if(answerSide(a.permissions(),choice)!=null&&answerSide(a.permissions(),store.answerRule(a))==null)throw new Problem("own_access_forbidden");
+ }
  /** Drawing 17: the number setting of this service (payer_chase_days), registered in registers/facility-settings.d/drawn-registers-17.json. */
  static final String NUMBER_KEY="payer_chase_days";static final int NUMBER_MAX=365;
  @Value("${medicuria.insurance.register.payer-chase-days:30}") int numberSeed=30;
@@ -289,30 +342,47 @@ public class InsuranceRegisterStore{
    "ORDER BY decided_at DESC LIMIT 1",a.cell(),a.facility());
   return r.isEmpty()?singlePersonAllowed:Boolean.TRUE.equals(r.getFirst().get("value"));
  }
+ /** The setting "a second person approves claims" (V1300). */
+ static final String CLAIM_KEY="claim_second_person_required";
+ /**
+  * Must another person approve a claim? The newest approved decision, else what the hospital decided earlier for every register step, else no: a hospital
+  * with one insurance officer can send its claims from the first day. The database marks an approval of one's own work (self_approved).
+  */
+ private boolean claimSecondPerson(Actor a){
+  var r=jdbc.queryForList("SELECT setting_key,value FROM "+S+"register_setting_changes WHERE cell_id=? AND facility_id=? AND setting_key IN('"+CLAIM_KEY+"','register_single_person_allowed') AND status='APPROVED' "+
+   "ORDER BY (setting_key='"+CLAIM_KEY+"') DESC,decided_at DESC LIMIT 1",a.cell(),a.facility());
+  if(r.isEmpty())return false;
+  boolean value=Boolean.TRUE.equals(r.getFirst().get("value"));
+  return CLAIM_KEY.equals(r.getFirst().get("setting_key"))?value:!value;
+ }
  /** The register settings in force, the last 20 change proposals and whether the caller may change them. Needs m20:read. */
  public Map<String,Object> settings(Actor a){
   a.require("m20:read");
   return store.scoped(a,()->{
    Map<String,Object> m=new LinkedHashMap<>();
    m.put("key","register_single_person_allowed");m.put("value",singlePersonNow(a));
-   m.put("settings",List.of(Map.of("key","register_single_person_allowed","value",singlePersonNow(a)),Map.of("key",NUMBER_KEY,"value",numberNow(a),"max",NUMBER_MAX)));m.put("canEdit",a.permissions().contains("m20:configure"));
-   m.put("proposals",jdbc.queryForList("SELECT id::text AS \"proposalId\",setting_key AS \"key\",value,int_value AS \"number\",reason,proposed_by::text AS \"proposedBy\",proposed_at::text AS \"proposedAt\",status,"+
+   m.put("settings",List.of(Map.of("key","register_single_person_allowed","value",singlePersonNow(a)),Map.of("key",CLAIM_KEY,"value",claimSecondPerson(a)),Map.of("key",NUMBER_KEY,"value",numberNow(a),"max",NUMBER_MAX),
+    Map.of("key",ANSWER_KEY,"value",store.answerRule(a),"choices",ANSWER_CHOICES)));
+   // The page shows "Record the answer" only to a person who may take the step, and says who it waits for otherwise.
+   m.put("mayRecordAnswer",answerSide(a.permissions(),store.answerRule(a))!=null);m.put("canEdit",a.permissions().contains("m20:configure"));
+   m.put("proposals",jdbc.queryForList("SELECT id::text AS \"proposalId\",setting_key AS \"key\",value,int_value AS \"number\",text_value AS \"choice\",reason,proposed_by::text AS \"proposedBy\",proposed_at::text AS \"proposedAt\",status,"+
     "decided_by::text AS \"decidedBy\",decision_note AS \"decisionNote\" FROM "+S+"register_setting_changes WHERE cell_id=? AND facility_id=? ORDER BY proposed_at DESC LIMIT 20",a.cell(),a.facility()));
    return m;
   });
  }
  /** Proposes a new value for a register setting, with a reason. Needs m20:configure. Nothing changes until another person approves it. */
  public Reply proposeSetting(Actor a,UUID key,SettingProposal p){
-  boolean num=p!=null&&NUMBER_KEY.equals(p.key());
-  if(p==null||(p.key()!=null&&!num&&!"register_single_person_allowed".equals(p.key())))throw new Problem("invalid_request");
-  if(num?(p.number()==null||p.number()<1||p.number()>NUMBER_MAX):p.value()==null)throw new Problem("invalid_request");
+  boolean num=p!=null&&NUMBER_KEY.equals(p.key()),who=p!=null&&ANSWER_KEY.equals(p.key());
+  if(p==null||(p.key()!=null&&!num&&!who&&!CLAIM_KEY.equals(p.key())&&!"register_single_person_allowed".equals(p.key())))throw new Problem("invalid_request");
+  if(who?p.choice()==null||!ANSWER_CHOICES.contains(p.choice()):num?(p.number()==null||p.number()<1||p.number()>NUMBER_MAX):p.value()==null)throw new Problem("invalid_request");
   String why=p.reason()==null?"":p.reason().strip();
   if(why.length()<3||why.length()>500)throw new Problem("reason_required");
   return command(a,key,"register.setting.propose",p,()->{
    a.require("m20:configure");
+   if(who)noOwnGain(a,p.choice());
    UUID id=UUID.randomUUID();
-   jdbc.update("INSERT INTO "+S+"register_setting_changes(id,cell_id,facility_id,setting_key,value,int_value,reason,proposed_by,command_id) VALUES(?,?,?,?,?,?,?,?,?)",
-    id,a.cell(),a.facility(),num?NUMBER_KEY:"register_single_person_allowed",num?null:p.value(),num?p.number():null,why,a.id(),key);
+   jdbc.update("INSERT INTO "+S+"register_setting_changes(id,cell_id,facility_id,setting_key,value,int_value,text_value,reason,proposed_by,command_id) VALUES(?,?,?,?,?,?,?,?,?,?)",
+    id,a.cell(),a.facility(),who?ANSWER_KEY:num?NUMBER_KEY:CLAIM_KEY.equals(p.key())?CLAIM_KEY:"register_single_person_allowed",num||who?null:p.value(),num?p.number():null,who?p.choice():null,why,a.id(),key);
    event(a,key,id,"settings","proposed","PROPOSED",1,false);
    return new Reply(201,Map.of("proposalId",id.toString(),"status","PROPOSED"));
   });
@@ -328,10 +398,11 @@ public class InsuranceRegisterStore{
   if(note!=null&&note.length()>500)throw new Problem("reason_required");
   return command(a,key,"register.setting.decide",Map.of("p",proposal.toString(),"a",d.approve(),"n",note==null?"":note),()->{
    a.require("m20:configure");
-   var r=jdbc.queryForList("SELECT proposed_by,status FROM "+S+"register_setting_changes WHERE cell_id=? AND facility_id=? AND id=? FOR UPDATE",a.cell(),a.facility(),proposal);
+   var r=jdbc.queryForList("SELECT proposed_by,status,setting_key,text_value FROM "+S+"register_setting_changes WHERE cell_id=? AND facility_id=? AND id=? FOR UPDATE",a.cell(),a.facility(),proposal);
    if(r.isEmpty())throw new Problem("not_found");
    if(!"PROPOSED".equals(r.getFirst().get("status")))throw new Problem("invalid_transition");
    if(a.id().equals(r.getFirst().get("proposed_by")))throw new Problem("independent_checker_required");
+   if(d.approve()&&ANSWER_KEY.equals(r.getFirst().get("setting_key")))noOwnGain(a,(String)r.getFirst().get("text_value"));
    String to=d.approve()?"APPROVED":"REJECTED";
    jdbc.update("UPDATE "+S+"register_setting_changes SET status=?,decided_by=?,decided_at=clock_timestamp(),decision_note=? WHERE cell_id=? AND facility_id=? AND id=?",
     to,a.id(),note,a.cell(),a.facility(),proposal);

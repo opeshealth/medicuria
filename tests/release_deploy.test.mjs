@@ -66,6 +66,7 @@ case "$all" in
  *role_passwords*) printf '%s\n' "audit_synthetic_test r" "clinical_synthetic_test r" "hr_synthetic_test r" "operations_synthetic_test r" "pharmacy_synthetic_test r" "privacy_synthetic_test r" "portal_synthetic_test r" "specialty_synthetic_test r"; exit 0 ;;
  *pg_dumpall*) note backup; for d in postgres audit_synthetic_test clinical_synthetic_test hr_synthetic_test operations_synthetic_test portal_synthetic_test privacy_synthetic_test specialty_synthetic_test $DUMP_LAST; do echo "\\connect $d"; done
    echo "-- PostgreSQL database cluster dump complete"; exit 0 ;;
+ *"DROP TRIGGER IF EXISTS access_request_waits"*) note "access notices off"; exit 0 ;; *"identity_synthetic_test -c SET ROLE"*) cat >/dev/null; note "access notices on"; exit 0 ;; *pg_trigger*) echo 0; exit 0 ;;
  *"clinical_synthetic_test -f -"*|*"_synthetic_test -f -"*) sql=$(cat); case "$sql" in *default_transaction_read_only*) grep -oE "^SELECT [0-9]+,'[^']+'" <<<"$sql" | sed -E "s/SELECT ([0-9]+),'(.*)'/\\1|\\2|ok|/" | { [ -z "$LEFT_OUT" ] || ! grep -qx "audit links" "$F/calls" || NOT_THERE=$LEFT_OUT; [ -z "$NOT_THERE" ] && cat || sed "s#$NOT_THERE|ok|#$NOT_THERE|MISSING|table a#"; }; exit 0 ;; *) note "kitchen feed"; exit 0 ;; esac ;;
  *medicuria_identity.job_access*) awk -F'|' '!/^#/&&$2!=""{print $2}' "$F/new/deploy/synthetic/init/job-access.catalog" | grep -vx "\${JOB_GONE:-none}"; exit 0 ;;
  *to_regclass*) if grep -qE "migrate (copy2|postgres) audit" "$F/calls"; then echo t; else echo f; fi; exit 0 ;;
@@ -123,7 +124,7 @@ function release({args=[],env={},extra=[],files={},after,live}={}){
   assert.deepEqual(tools,["docker","curl","docker","curl"].map(t=>`${posix(dir)}/bin/${t}`),"the pretend tools come first");
   if(args[0]==="--tools-only")return {tools};
   if(after){ // a rollback by hand of a finished release
-   put("backups/release-previous-1.env",["clinical_core","oidc_issuer"].map(s=>`IMAGE_${s}=x@old\n`).join("")+`PREVIOUS_MODE=local\nPREVIOUS_STACK=${posix(join(dir,"old/deploy/synthetic"))}\n`+(after.keep?`KEEP_SERVICE=${after.keep}\n`:"")+(env.RULES_NEW?"PAYMENT_RULES_NEW=1\n":""));
+   put("backups/release-previous-1.env",["clinical_core","oidc_issuer"].map(s=>`IMAGE_${s}=x@old\n`).join("")+`PREVIOUS_MODE=local\nPREVIOUS_STACK=${posix(join(dir,"old/deploy/synthetic"))}\n`+(after.keep?`KEEP_SERVICE=${after.keep}\n`:"")+(env.RULES_NEW?"PAYMENT_RULES_NEW=1\n":"")+(env.NOTICES_NEW?"ACCESS_NOTICES_NEW=1\n":""));
    for(const s of ["clinical-core","oidc-issuer"])put(`image-${s}`,"new\n");
   }
   const r=spawnSync(bash,after?[join(dir,"new/deploy/release/rollback.sh").replaceAll("\\","/"),"--target","live"]:[join(dir,"start.sh").replaceAll("\\","/"),...(live?[join(dir,"new/deploy/live/deploy-release.sh").replaceAll("\\","/"),SHA]:[join(dir,"new/deploy/release/deploy.sh").replaceAll("\\","/"),SHA,"--target","live"]),...(args.includes("--rehearse")?[]:["--baseline-ledger"]),...args],run);
@@ -314,7 +315,7 @@ test("the order: rehearsal, sign-in, billing before care, pharmacy, the log engi
  inOrder(r.calls,"backup","docker run rehearsal","migrate copy operations_synthetic_test","migrate copy clinical_synthetic_test","migrate copy audit_synthetic_test","rights save","roles refreshed","operations grants","consent link","up staff-signin",
   "migrate postgres operations_synthetic_test","up operations-core","migrate postgres privacy_synthetic_test","up privacy-core","identity","migrate postgres hr_synthetic_test","up hr-payroll-core","migrate postgres portal_synthetic_test","portal relay login","up portal-core","migrate postgres clinical_synthetic_test","capture clinical","kitchen feed","up clinical-core","payment rules on","token check old new","up oidc-issuer","token check new new",
   "migrate postgres pharmacy_synthetic_test","capture pharmacy","up pharmacy-core","migrate postgres specialty_synthetic_test","audit links","migrate postgres audit_synthetic_test","up audit-core","up audit-relay","up web");
- inOrder(r.calls,"up pharmacy-core","up m07-nutrition-delivery","audit links");
+ inOrder(r.calls,"migrate postgres clinical_synthetic_test","up m07-nutrition-delivery","up clinical-core","audit links");   // an earlier kitchen worker refuses allergies in words
  assert.equal(r.calls.filter(c=>c==="migrate postgres clinical_synthetic_test").length,1);assert.equal(r.calls.filter(c=>c==="migrate postgres portal_synthetic_test").length,1);
  assert.match(r.out,/clinical_synthetic_test: 4 files found/);assert.match(r.out,/signin_synthetic_test: 1 files found/);
  assert.deepEqual(r.calls.slice(-2),["up web","token check new new"]);
@@ -365,6 +366,15 @@ test("a migration that the hospital's own data refuses is found on the copy: not
  assert.notEqual(r.code,0);
  assert.ok(!r.calls.some(c=>/^(up |migrate postgres|roles)/.test(c)),r.calls.join("\n"));
  assert.ok(r.calls.some(c=>c.startsWith("docker rm -fv medicuria-rehearsal-")),"the copy is removed");
+});
+const NOTICES={files:{"new/services/identity/db/access_request_notice_v1.sql":"SELECT 1;\n"},env:{PAGE_DOWN:"access notices on"}};
+test("the notices of access requests follow the new sign-in service, and go again when the release that brought them goes back",()=>{
+ const r=release(NOTICES);
+ assert.notEqual(r.code,0);inOrder(r.calls,"up staff-signin","up web","access notices on","access notices off","up staff-signin");
+});
+test("notices of access requests that an earlier release brought stay when this one goes back",()=>{
+ assert.ok(release({after:{},env:{NOTICES_NEW:"1"}}).calls.includes("access notices off"));
+ assert.ok(!release({after:{}}).calls.includes("access notices off"));
 });
 test("a failure half-way goes back by itself, names what stays in the database, puts the earlier rights back and keeps the services the database needs",()=>{
  const r=release({env:{FAIL_AT:"postgres pharmacy_synthetic_test"}});

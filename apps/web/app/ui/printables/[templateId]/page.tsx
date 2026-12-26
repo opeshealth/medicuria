@@ -2,7 +2,7 @@
 import {notFound} from "next/navigation";
 import {DOCUMENT_CATALOG,findPrintable} from "../registry";
 import PrintablePreview from "../PrintablePreview";
-export const dynamic = "force-static";
+// Made at each opening (see layout.tsx): the hospital's own name and seal stand on it.
 export function generateStaticParams(){return DOCUMENT_CATALOG.map(d=>({templateId:d.id}));}
 export async function generateMetadata({params}:{params:Promise<{templateId:string}>}){
  const {templateId}=await params;

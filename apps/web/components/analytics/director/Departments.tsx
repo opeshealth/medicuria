@@ -13,11 +13,12 @@ import {FigureTable} from "../../statistics/FigureTable";
 import {Busy} from "../../statistics/ui";
 import dirCss from "./director.module.css";
 import {PAGE,num,bucketsOf,type DRow,either,nOf} from "./shared";
+import type {ReactNode} from "react";
 import type {Director} from "./context";
 
 export function departmentsPage(w:Director){
  const {perRows,openDep,depStaff,accountOf,staffFig,L,heads,tr,depList,ls,lq,incidents,key,go,giveAction,form_,more,periodItem,periodBar,retryBar,period,choice,incidentCols,incidentRow,
-  leadHistory,part,reread,listBar,exportList,doc}=w;
+  leadHistory,part,reread,listBar,exportList,doc,staffLink}=w;
  /* A department's own figures: the statistics rows broken down by this one ward or clinic (the same rows as the Departments table). */
  const isDept=(value:string,d:{code?:unknown;name?:unknown})=>[d.code,d.name].some(x=>!!x&&serviceKey(String(x))===serviceKey(value));
  const deptRows=(name:string)=>perRows.filter(r=>r.status!=="NOT_CAPTURED"&&Object.keys(r.dims).length===1
@@ -35,6 +36,8 @@ export function departmentsPage(w:Director){
   return !name?"":String(name)+(d[post+"Current"]===false?tr(" (no longer in this department)"," (n’est plus dans ce service)"):"");};
  const hasHead=(d:DRow)=>!!d.headName&&d.headCurrent!==false;
  const depHead=(d:DRow)=>d.headName?leader(d,"head"):heads&&typeof heads==="object"?tr("No head named","Aucun responsable désigné"):"";
+ /** The same words as a link to the person's staff file. */
+ const leaderLink=(d:DRow,post:"head"|"assistant")=>d[post+"Name"]?staffLink(d[post+"StaffId"],leader(d,post)):tr("not named","non désigné");
  const depAll=Array.isArray(depList)?depList:[];
  const depRows=(rows=>ls.de==="name"?[...rows].sort((a,b)=>depLabel(a).localeCompare(depLabel(b)))
   :rows)(depAll.filter(d=>(depLabel(d)+" "+depHead(d)).toLowerCase().includes((lq.de??"").trim().toLowerCase())));
@@ -71,7 +74,8 @@ export function departmentsPage(w:Director){
   {periodBar}{retryBar(period)}
   {(openDep||depList===null)&&<Card title={choice.preset==="thisMonth"?tr("This month","Ce mois"):tr("This period","Cette période")} id="de-m">
    {period.loading||depList===null?<Busy/>
-    :<Kv rows={[[tr("Patients","Patients"),<span key="p" className="tnum">{openDep?figure(patientsOf(openDep)):"—"}</span>],
+    :<Kv rows={[...(openDep&&headsRead?[[tr("Head","Responsable"),leaderLink(openDep,"head")],[tr("Assistant","Adjoint"),leaderLink(openDep,"assistant")]] as [string,ReactNode][]:[]),
+     [tr("Patients","Patients"),<span key="p" className="tnum">{openDep?figure(patientsOf(openDep)):"—"}</span>],
      [tr("Staff","Personnel"),<span key="s" className="tnum">{openDep?figure(activeIn(openDep)):"—"}</span>],
      [tr("Revenue","Recettes"),tr("Not split by department yet","Pas encore réparties par service")],
      [tr("Open matters","Dossiers ouverts"),<span key="o" className="tnum">{Array.isArray(incidents)?depIncidents.filter(i=>i.status!=="CLOSED").length:"—"}</span>]]}/>}
@@ -128,7 +132,7 @@ export function departmentsPage(w:Director){
      :<Table cols={depCols}
       rows={depRows.map(d=>{const I=departmentIcon({code:String(d.code??""),name:String(d.name??"")});
        return {key:String(d.id??d.code),
-        cells:[<><b><I aria-hidden="true" className={dirCss.mark}/>{depLabel(d)}</b><small>{depHead(d)}</small></>,
+        cells:[<><b><I aria-hidden="true" className={dirCss.mark}/>{depLabel(d)}</b><small>{d.headName?leaderLink(d,"head"):depHead(d)}</small></>,
          <span key="p" className="tnum">{period.loading?"…":figure(patientsOf(d))}</span>,<span key="s" className="tnum">{staffFig===null?"…":figure(activeIn(d))}</span>,
          "—",<Btn key="o" icon={Eye} label={tr("Open","Ouvrir")} onClick={()=>go("departments",String(d.name??d.code))}/>]};})}/>}
     <p className="fnote">

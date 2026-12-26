@@ -3,6 +3,7 @@
  * The pharmacy screens M13, used by pharmacists and technicians. All reads and commands go through /api/pharmacy/proxy; the pharmacy service decides
  * every step and alone moves stock.
  */
+import {quantityWords} from "../../lib/pharmacy/quantity-words.mjs";
 import {SIGN_IN_AGAIN,stayOpen,useForgetOnNewPerson} from "../../lib/ui/forget-on-new-person";
 import {DateInput} from "../ui/DateInput";
 import {uuidV4} from "../../lib/uuid";
@@ -723,7 +724,8 @@ function HandoverScreen({t,get,post,busy,setNotice}:Props){
   if(pin.current)pin.current.value="";
  };
  const switchDispense=async(value:string)=>{
-  if(f.recipient||f.check||f.quantity||f.witness||ack){
+  // Only a form that is on the screen can hold typed text: while the next dispense is still being read there is nothing to drop, so nothing is asked.
+  if(d&&(f.recipient||f.check||f.quantity||f.witness||ack)){
    const ok=await ask({title:t.dispense,message:t.discard,tone:"danger"});
    if(!ok)return;
   }
@@ -855,7 +857,7 @@ function Stock({t,get,post,busy,setNotice}:Props){
      secondary={<><button type="button" className={SECONDARY} disabled={busy} onClick={()=>void post("batches/"+id+"/quarantine-release",{}).then(done)}><LockOpen {...I}/>{t.quarantineRelease}</button>
       <button type="button" className={SECONDARY} disabled={busy} onClick={()=>void hold("recall")}><TriangleAlert {...I}/>{t.recall}</button></>}/></form>
    <h3>{t.ledger}</h3>
-   <Table head={[t.movementType,t.location,t.onHand,t.reserved,t.when]} empty={t.empty} rows={((batch.ledger as Row[])??[]).map(r=>[stateLabel(r.entryType,langOfT(t)),s(r.locationCode)||"—",s(r.onHandDelta),s(r.reservedDelta),r.createdAt?showTime(String(r.createdAt)):"—"])}/></div>}
+   <Table head={[t.movementType,t.location,t.onHand,t.reserved,t.when]} empty={t.empty} rows={((batch.ledger as Row[])??[]).map(r=>[stateLabel(r.entryType,langOfT(t)),s(r.locationCode)||"—",quantityWords(r.onHandDelta,"",langOfT(t)),quantityWords(r.reservedDelta,"",langOfT(t)),r.createdAt?showTime(String(r.createdAt)):"—"])}/></div>}
   </InFrontDialog>
   <DrawnBar lang={langOfT(t)} items={[{icon:FileText,en:"Expiry and recall list",fr:"Liste des péremptions et rappels",href:stockViewHref("expiry")},{icon:BookOpen,en:"Controlled register",fr:"Registre des produits contrôlés",href:screenPath("M13-S07")}]}/>
   {dialog}

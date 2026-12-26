@@ -21,6 +21,7 @@ import {plainCode,asCode} from "../lab-text";
 import {serverMessage} from "../../../lib/clinical/server-message";
 import {useFacilityProfile,facilityToday} from "../../../lib/facility-profile";
 import {labSettingBody} from "../../../lib/lab/settings";
+import {escalationChoices} from "../../../lib/lab/row-words";
 import {nursingCall} from "../../../lib/nursing/client";
 import {canReassign,commandIds,directedTaskRequest,isId} from "../../../lib/nursing/task-direction";
 import {call as hrCall} from "../../../lib/hr/client";
@@ -481,7 +482,8 @@ export function Settings({t}:{t:LabPageText}){
    {i===3&&openRow==="timer"&&<div className={css.formBox} aria-label={title}>
     <div className={css.formGrid}>
      {input("set-timer-min",t.pfTimerMin,timerMin,e=>setTimerMin(e.target.value),{type:"number",min:1,inputMode:"numeric"})}
-     {input("set-timer-role",t.pfEscalateTo,timerRole,e=>setTimerRole(e.target.value))}
+     <div><label htmlFor="set-timer-role">{t.pfEscalateTo}</label><select id="set-timer-role" className={css.input} value={timerRole} onChange={e=>setTimerRole(e.target.value)}><option value="">—</option>
+      {escalationChoices(timerRole,lang==="fr"?"fr":"en").map(x=><option key={x.code} value={x.code}>{x.words}</option>)}</select></div>
      {input("set-timer-src",t.pfSource,timerSource,e=>setTimerSource(e.target.value))}
     </div>
     <p className={css.hint}>{t.pfNote}</p>

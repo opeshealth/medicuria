@@ -16,6 +16,7 @@ import {Actions,Badge,Btn,Card,Form,Head,KV,Note,Page,Row,useToast} from "./Kit"
 import type {Act} from "./Kit";
 import {listOf,str,useFmt,useGet} from "./data";
 import {useW} from "./words";
+import {receiptNo} from "../../../lib/billing-and-cashier/totals";
 
 type V=NonNullable<ReturnType<typeof normalizeVerify>>;
 const RESULT:Record<string,string>={VALID:"Genuine",GENUINE:"Genuine",FOUND:"Genuine",SIGNATURE_MISMATCH:"Signature does not match",NOT_FOUND:"Not found",REVOKED:"Cancelled",SUPERSEDED:"Cancelled"};
@@ -25,6 +26,10 @@ const KIND:Record<string,string>={P11:"Genuine receipt","DOC-M19-05":"Genuine re
 const NAME:Record<string,string>={P11:"Receipt",P10:"Invoice","DOC-M19-10":"Deposit receipt"};
 /** Where the receipt or invoice stands now, in the drawn state words. */
 const STANDS:Record<string,string>={PAID:"Paid",REFUND_REQUESTED:"Refund requested",REFUND_APPROVED:"Refund approved",REFUNDED:"Refunded",ISSUED:"Issued",SETTLED:"Settled",DISPUTED:"Disputed",CANCELLED:"Cancelled"};
+/** A paper without a number of its own is known by a long reference: its first 8 signs, as printed on the paper. */
+const shortRef=(n:unknown)=>/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(str(n))?str(n).slice(0,8).toUpperCase():str(n);
+/** The number as the paper itself carries it: RC-10, DEP-4, or the plain number of an invoice or another paper. */
+const numberOf=(x:V)=>{const code=str(x.docCode);return code==="P11"||code==="DOC-M19-05"?receiptNo(x.docNumber):code==="DOC-M19-10"?receiptNo(x.docNumber,true):shortRef(x.docNumber);};
 export function CheckDocument(){
  const w=useW();const f=useFmt();const flow=useBillingFlow();const toast=useToast();
  const [found,setFound]=useState<V|"none"|null>(null);const [open,setOpen]=useState<string|null>(null);
@@ -49,7 +54,7 @@ export function CheckDocument(){
    <Form d={chk} onCancel={()=>setFound(null)} onDone={()=>{}}/>
    {found==="none"&&<><Note tone="urg" icon={<TriangleAlert aria-hidden="true"/>}><b>{w("Not found")}</b></Note><KV rows={[[w("Patient"),"—"],[w("Amount"),"—"],[w("State"),w("Do not accept")]]}/></>}
    {hit&&<><Note tone={st==="Genuine"?"ok":"urg"} icon={st==="Genuine"?<CircleCheck aria-hidden="true"/>:<TriangleAlert aria-hidden="true"/>}><b>{w(st==="Genuine"?KIND[str(hit.docCode)]??st:st)}</b></Note>
-    <KV rows={[[w("Document"),[str(hit.docNumber),copy(hit)].filter(Boolean).join(" · ")],[w("Patient"),patient],[w("Amount"),hit.amountMinor===undefined?"—":f.money(hit.amountMinor,hit.currency)],
+    <KV rows={[[w("Document"),[numberOf(hit),copy(hit)].filter(Boolean).join(" · ")],[w("Patient"),patient],[w("Amount"),hit.amountMinor===undefined?"—":f.money(hit.amountMinor,hit.currency)],
      [w("State"),st!=="Genuine"?w("Do not accept"):hit.recordState?w(STANDS[hit.recordState]??hit.recordState):"—"]]}/>
     {!!hit.alternatives?.length&&<Row><small>{w("Also found with this number")}</small>{hit.alternatives.map(a=><Btn key={str(a.lookup)} icon={<ShieldCheck aria-hidden="true"/>}
      label={w(NAME[str(a.docCode)]??"Document")+" "+str(a.documentNumber)} onClick={()=>void check(str(a.lookup)).then(e=>{if(e)toast.fail(e);})}/>)}</Row>}</>}
@@ -58,7 +63,7 @@ export function CheckDocument(){
   <Card title={w("Recent documents")}>
    {rec.length?<table className="list-rows cx-tb"><caption className="sr">{w("Recent documents")}</caption><thead><tr><th scope="col">{w("Document")}</th><th scope="col">{w("Result")}</th><th scope="col">{w("Copy")}</th><th scope="col">{w("Fingerprint (SHA-256)")}</th></tr></thead>
     <tbody>{rec.map(x=>{const known=resultOf(x);const s=known==="Genuine"&&(x.recordState==="DISPUTED"||x.recordState==="CANCELLED")?STANDS[x.recordState]:known;const h=str(x.sha256);
-     return <tr key={str(x.documentId)||str(x.docNumber)+str(x.copyNo)}><td data-l={w("Document")}>{str(x.docNumber)}<small>{f.day(x.issuedAt)}</small></td>
+     return <tr key={str(x.documentId)||str(x.docNumber)+str(x.copyNo)}><td data-l={w("Document")}>{NAME[str(x.docCode)]?w(NAME[str(x.docCode)])+" ":""}{numberOf(x)}<small>{f.day(x.issuedAt)}</small></td>
      <td data-l={w("Result")}>{s==="Disputed"||s==="Cancelled"?<Badge s={s}/>:<><Badge s={s==="Genuine"?"Active":"Rejected"}/> {w(s)}</>}</td><td data-l={w("Copy")}>{copy(x)||"—"}</td><td data-l={w("Fingerprint (SHA-256)")}>{h?h.slice(0,4)+"…"+h.slice(-4):"—"}</td></tr>;})}</tbody></table>
     :<p style={{color:"var(--muted)"}}>{w("Nothing to show.")}</p>}
   </Card>

@@ -14,6 +14,8 @@ const REFUSALS=["code_in_use","command_id_reused","conflict","stale_revision","s
  "started_by_colleague"];
 /** The one list scope a screen may ask for: the consultations the caller started and has not finished (the chart restores itself from it). */
 const OWN_SCOPE="scope=mine-in-consultation";
+/** A list holds up to 100 tickets of one to three kilobytes each (names, reason, pause). A lower limit would refuse the whole list of a busy point. */
+const LIST_BYTES=524288,ACTION_BYTES=99999;
 const privacyHeaders={"Cache-Control":"no-store, private","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer"};
 const TOKEN=/^token=[A-Za-z0-9_-]{43}$/;
 
@@ -101,7 +103,7 @@ export async function consultation(request,segments,options={}){
  }
  const scope=await admission(request,{...options,capability:"facility:view"});
  if(scope.error)return scope.error;
- const result=await safeFetch(scope.origin,path,scope.staff.bearer,scope.fetcher,{method,body,maxBytes:99999,acceptStatuses:[200,201,202],passthroughStatuses:[400,409,422],refusalCodes:REFUSALS});
+ const result=await safeFetch(scope.origin,path,scope.staff.bearer,scope.fetcher,{method,body,maxBytes:method==="GET"?LIST_BYTES:ACTION_BYTES,acceptStatuses:[200,201,202],passthroughStatuses:[400,409,422],refusalCodes:REFUSALS});
  if(result.status!==200)return reject(result.status,result.code??(result.status===401?"authentication_required":result.status===404?"not_found":result.status===503?"consultation_unavailable":"invalid_request"));
  if(method==="GET")return ok(result.body);
  // The upstream status is rebuilt from its answer: created, held until eligible, or done.

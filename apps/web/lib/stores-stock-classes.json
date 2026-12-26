@@ -6,7 +6,8 @@
   {"id": "HOUSEKEEPING", "en": "Housekeeping", "fr": "Entretien ménager"},
   {"id": "LINEN", "en": "Linen", "fr": "Linge"},
   {"id": "STATIONERY", "en": "Stationery", "fr": "Papeterie"},
-  {"id": "MAINTENANCE_SPARES", "en": "Maintenance spares", "fr": "Pièces de maintenance"}
+  {"id": "MAINTENANCE_SPARES", "en": "Maintenance spares", "fr": "Pièces de maintenance"},
+  {"id": "LABORATORY_SUPPLIES", "en": "Laboratory supplies and reagents", "fr": "Fournitures et réactifs de laboratoire"}
  ],
  "refusalCodes": {
   "m22_medication_item_refused": {"en": "Medication and clinical consumables cannot be held in general stores.", "fr": "Les médicaments et consommables cliniques ne peuvent pas être gérés dans les magasins généraux."},

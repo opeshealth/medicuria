@@ -291,14 +291,14 @@ final class Pages {
     var hospital = HospitalIdentity.current();
     String name = hospital.name() == null ? "Medicuria" : hospital.name();
     String contact = String.join(" \u00b7 ", java.util.stream.Stream.of(hospital.address(), hospital.phone()).filter(java.util.Objects::nonNull).toList());
-    String seal = hospital.seal() == null ? MARK : "<img alt=\"\" width=\"102\" height=\"102\" style=\"width:100%;height:100%;object-fit:contain\" src=\"data:image/png;base64," + hospital.seal() + "\">";
+    String seal = hospital.seal() == null ? MARK : "<img alt=\"\" width=\"158\" height=\"158\" style=\"width:100%;height:100%;object-fit:contain\" src=\"data:image/png;base64," + hospital.seal() + "\">";
     var b = new StringBuilder(8192).append("<!DOCTYPE html><html lang=\"").append("fr".equals(lang) ? "fr" : "en")
         .append("\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"robots\" content=\"noindex\"><title>")
         .append(esc(title)).append(" \u00b7 Medicuria</title><style>").append(GATE).append(SHOW_CSS).append("</style></head><body>")
         .append("<div id=\"gate\" class=\"gx\"><div class=\"gbrand\"><div class=\"gx-top\"><div class=\"gseal\">").append(seal).append("</div></div>")
         .append("<div><h1>").append(esc(name)).append("</h1><p>").append(Text.t(lang, "gate.descriptor")).append("</p></div>")
         .append("<div class=\"gfoot2\"><span>").append(esc(contact)).append("</span><span>").append(Text.t(lang, "gate.powered")).append(" <b>Medicuria IHIS</b></span></div></div>")
-        .append("<main class=\"gform\">").append(hospital.whiteSeal() ? "<img alt=\"\" width=\"72\" height=\"72\" style=\"display:block;object-fit:contain;margin:0 0 12px;filter:brightness(0) invert(1)\" src=\"data:image/png;base64," + hospital.seal() + "\">" : "").append("<h2>").append(esc(title)).append("</h2>");
+        .append("<main class=\"gform\">").append(hospital.whiteSeal() ? "<img alt=\"\" width=\"72\" height=\"72\" style=\"display:block;object-fit:contain;margin:0 auto 12px;filter:brightness(0) invert(1)\" src=\"data:image/png;base64," + hospital.seal() + "\">" : "").append("<h2>").append(esc(title)).append("</h2>");
     if (intro != null) b.append("<p class=\"gsub\">").append(intro).append("</p>");
     return b;
   }

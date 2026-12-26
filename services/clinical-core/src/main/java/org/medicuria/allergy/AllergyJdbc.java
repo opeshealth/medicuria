@@ -612,7 +612,8 @@ public final class AllergyJdbc {
    var policy=SafetyGovernedConfig.active(c,a.tenantId(),SafetyGovernedConfig.M07_FEED_POLICY).map(SafetyGovernedConfig.Config::payload).orElse(null);
    var map=SafetyGovernedConfig.active(c,a.tenantId(),SafetyGovernedConfig.M07_FEED_CODE_MAP).map(SafetyGovernedConfig.Config::payload).orElse(null);
    List<AllergyFeedProjection.ItemView> views=new ArrayList<>();
-   for(Item i:items)views.add(new AllergyFeedProjection.ItemView(i.e().type(),i.e().clinicalStatus(),i.e().verificationStatus(),i.e().substanceSystem(),i.e().substanceCode(),i.e().substanceVersion()));
+   for(Item i:items)views.add(new AllergyFeedProjection.ItemView(i.e().type(),i.e().clinicalStatus(),i.e().verificationStatus(),i.e().substanceSystem(),i.e().substanceCode(),i.e().substanceVersion(),
+    i.e().substanceDisplay()!=null?i.e().substanceDisplay():i.e().substanceText()));
    var res=AllergyFeedProjection.project(a.tenantId(),patient,h.map(x->new AllergyFeedProjection.HeadView(liveCount(items)>0?"HAS_ALLERGIES":x.state(),x.listVersion(),x.updatedAt())).orElse(null),views,policy,map);
    Map<String,Object> m=new LinkedHashMap<>();m.put("feedStatus",res.status());
    if(res.ready())m.put("feed",res.feed());

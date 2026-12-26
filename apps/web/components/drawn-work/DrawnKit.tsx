@@ -11,6 +11,7 @@ import Link from "next/link";
 import {useEffect,useId,useRef,useState,type FormEvent,type ReactNode} from "react";
 import {Check,X} from "lucide-react";
 import {Chips,SearchBox,cx,type Chip,type Icon} from "./DrawnWork";
+import {tooLong} from "../../lib/clinical/kept-text.mjs";
 
 export type L="en"|"fr";
 export const pick=(lang:L,en:string,fr:string)=>lang==="fr"?fr:en;
@@ -61,7 +62,8 @@ export function NotConnected({lang,why}:{lang:L;why:string}){
   return <p className="fnote" role="status">{pick(lang,"Not connected: ","Non connecté : ")+why}</p>;
 }
 
-export type FieldSpec={name:string;label:string;type?:"text"|"number"|"date"|"time"|"select"|"textarea"|"checkbox"|"file";required?:boolean;options?:[string,string][];value?:string;hint?:string;min?:number;max?:number};
+export type FieldSpec={name:string;label:string;type?:"text"|"number"|"date"|"time"|"select"|"textarea"|"checkbox"|"file";required?:boolean;options?:[string,string][];value?:string;hint?:string;min?:number;max?:number;
+ /** The most characters the service keeps: a longer text is refused with a sentence and stays in the form, never cut. */keep?:number};
 export type FormProps={title:string;intro?:string;fields:FieldSpec[];ok:string;close:string;lang:L;
   /** Submit handler: returns an error line, or null when saved. Absent when the step has no service yet. */
   onSubmit?:(values:Record<string,string>)=>Promise<string|null>|string|null;
@@ -79,6 +81,8 @@ export function DrawnDialog({label,onClose,children,wide}:{label:string;onClose:
     const first=box.current?.querySelector<HTMLElement>("input:not([disabled]),select:not([disabled]),textarea:not([disabled]),button:not([disabled])");
     (first??box.current)?.focus();
     const key=(e:KeyboardEvent)=>{
+      // A question asked over this sheet has its own keys: Escape answers the question and leaves the sheet, with what was typed, open.
+      const over=(e.target as Element|null)?.closest?.("dialog");if(over&&!over.contains(box.current))return;
       if(e.key==="Escape"){e.stopPropagation();onClose();return;}
       if(e.key!=="Tab"||!box.current)return;
       const f=[...box.current.querySelectorAll<HTMLElement>("a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled])")].filter(x=>x.offsetParent!==null);
@@ -107,6 +111,7 @@ export function DrawnForm(p:FormProps){
       const el=f.elements.namedItem(x.name) as HTMLInputElement|HTMLSelectElement|HTMLTextAreaElement|null;
       v[x.name]=el?(x.type==="checkbox"?((el as HTMLInputElement).checked?"1":""):x.type==="file"?((el as HTMLInputElement).files?.[0]?.name??""):String(el.value).trim()):"";
       if(x.required&&!v[x.name]){setErr(pick(p.lang,"Fill in: ","Renseignez : ")+x.label);return;}
+      const long=x.keep?tooLong(p.lang,x.label,v[x.name],x.keep):"";if(long){setErr(long);el?.focus();return;}
     }
     setBusy(true);setErr("");
     try{const r=await p.onSubmit!(v);if(r)setErr(r);}finally{setBusy(false);}

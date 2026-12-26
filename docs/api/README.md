@@ -21,7 +21,7 @@ This folder is that starting point. It holds three pages:
 One workflow: a patient arrives at triage, the nurse signs the assessment and sends the patient to a doctor, the patient appears in the doctor's queue, the doctor calls the patient, starts the consultation, writes a note and finishes.
 
 <!-- BEGIN GENERATED: contract -->
-Contract file: [`contracts/openapi/medicuria-triage-to-consultation-v1.json`](../../contracts/openapi/medicuria-triage-to-consultation-v1.json). Contract version 1.7.0, OpenAPI 3.1.0, 19 operations. Reference page: [triage-to-consultation.md](triage-to-consultation.md).
+Contract file: [`contracts/openapi/medicuria-triage-to-consultation-v1.json`](../../contracts/openapi/medicuria-triage-to-consultation-v1.json). Contract version 1.8.0, OpenAPI 3.1.0, 19 operations. Reference page: [triage-to-consultation.md](triage-to-consultation.md).
 <!-- END GENERATED: contract -->
 
 "Contract-backed" has a precise meaning here:
@@ -44,7 +44,7 @@ Limits you should know:
 The files below also sit in `contracts/openapi`. Some have their own tests against source code. None has been checked against recorded exchanges of a running service, and none is documented in this folder. Treat each one as a design document until it is brought to the standard of the workflow above. The folder's own note is [`contracts/openapi/README.md`](../../contracts/openapi/README.md).
 
 <!-- BEGIN GENERATED: contracts -->
-130 other contract files are in `contracts/openapi`: 130 written as OpenAPI 3.1.0.
+133 other contract files are in `contracts/openapi`: 133 written as OpenAPI 3.1.0.
 
 | File | OpenAPI | Contract version |
 |---|---|---|
@@ -92,7 +92,7 @@ The files below also sit in `contracts/openapi`. Some have their own tests again
 | [`medicuria-m06-observation-governance-v1.json`](../../contracts/openapi/medicuria-m06-observation-governance-v1.json) | 3.1.0 | 0.1.0 |
 | [`medicuria-m07-allergies-v1.json`](../../contracts/openapi/medicuria-m07-allergies-v1.json) | 3.1.0 | 1.1.0 |
 | [`medicuria-m08-medication-v1.json`](../../contracts/openapi/medicuria-m08-medication-v1.json) | 3.1.0 | 1.0.0 |
-| [`medicuria-m08-pharmacy-prescription-v1.yaml`](../../contracts/openapi/medicuria-m08-pharmacy-prescription-v1.yaml) | 3.1.0 | 1.1.0 |
+| [`medicuria-m08-pharmacy-prescription-v1.yaml`](../../contracts/openapi/medicuria-m08-pharmacy-prescription-v1.yaml) | 3.1.0 | 1.2.0 |
 | [`medicuria-m09-medication-administration-v1.json`](../../contracts/openapi/medicuria-m09-medication-administration-v1.json) | 3.1.0 | 1.0.0 |
 | [`medicuria-m10-nursing-v1.json`](../../contracts/openapi/medicuria-m10-nursing-v1.json) | 3.1.0 | 1.0.0 |
 | [`medicuria-m11-laboratory-v1.json`](../../contracts/openapi/medicuria-m11-laboratory-v1.json) | 3.1.0 | 1.0.0 |
@@ -110,6 +110,7 @@ The files below also sit in `contracts/openapi`. Some have their own tests again
 | [`medicuria-m14-recovery-handover-v1.json`](../../contracts/openapi/medicuria-m14-recovery-handover-v1.json) | 3.1.0 | 1.0.0 |
 | [`medicuria-m14-ward-links-v1.json`](../../contracts/openapi/medicuria-m14-ward-links-v1.json) | 3.1.0 | 1.0.0 |
 | [`medicuria-m16-referrals-v1.yaml`](../../contracts/openapi/medicuria-m16-referrals-v1.yaml) | 3.1.0 | 1.2.0 |
+| [`medicuria-m18-portal-accounts-v1.yaml`](../../contracts/openapi/medicuria-m18-portal-accounts-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-m18-portal-admin-v1.yaml`](../../contracts/openapi/medicuria-m18-portal-admin-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-m18-portal-care-family-v1.yaml`](../../contracts/openapi/medicuria-m18-portal-care-family-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-m18-portal-death-marks-v1.yaml`](../../contracts/openapi/medicuria-m18-portal-death-marks-v1.yaml) | 3.1.0 | 1.0.0 |
@@ -166,6 +167,7 @@ The files below also sit in `contracts/openapi`. Some have their own tests again
 | [`medicuria-operations-m29-facility-profile-v1.json`](../../contracts/openapi/medicuria-operations-m29-facility-profile-v1.json) | 3.1.0 | 1.1.0 |
 | [`medicuria-operations-m31-documents-v1.json`](../../contracts/openapi/medicuria-operations-m31-documents-v1.json) | 3.1.0 | 1.0.0 |
 | [`medicuria-operations-m31-print-releases-v1.yaml`](../../contracts/openapi/medicuria-operations-m31-print-releases-v1.yaml) | 3.1.0 | 1.0.0 |
+| [`medicuria-operations-m31-usual-templates-v1.json`](../../contracts/openapi/medicuria-operations-m31-usual-templates-v1.json) | 3.1.0 | 1.0.0 |
 | [`medicuria-operations-native-signing-v1.json`](../../contracts/openapi/medicuria-operations-native-signing-v1.json) | 3.1.0 | 1.0.0 |
 | [`medicuria-operations-record-dtos-v1.json`](../../contracts/openapi/medicuria-operations-record-dtos-v1.json) | 3.1.0 | 0.2.0-record-parity |
 | [`medicuria-operations-shared-v1.json`](../../contracts/openapi/medicuria-operations-shared-v1.json) | 3.1.0 | 1.0.0-draft |
@@ -174,6 +176,7 @@ The files below also sit in `contracts/openapi`. Some have their own tests again
 | [`medicuria-referrals-registers-v1.yaml`](../../contracts/openapi/medicuria-referrals-registers-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-registration-draft.yaml`](../../contracts/openapi/medicuria-registration-draft.yaml) | 3.1.0 | 0.13.0-draft |
 | [`medicuria-registration-release-gate.yaml`](../../contracts/openapi/medicuria-registration-release-gate.yaml) | 3.1.0 | 0.14.0-draft |
+| [`medicuria-specialty-configuration-v1.json`](../../contracts/openapi/medicuria-specialty-configuration-v1.json) | 3.1.0 | 1.0.0 |
 | [`medicuria-specialty-planned-sessions-v1.json`](../../contracts/openapi/medicuria-specialty-planned-sessions-v1.json) | 3.1.0 | 1.0.0 |
 | [`medicuria-staff-signin-leaving-v1.yaml`](../../contracts/openapi/medicuria-staff-signin-leaving-v1.yaml) | 3.1.0 | 1.1.0 |
 | [`medicuria-staff-signin-v1.yaml`](../../contracts/openapi/medicuria-staff-signin-v1.yaml) | 3.1.0 | 1.0.0 |
@@ -226,7 +229,7 @@ The body of every refusal. `status` repeats the HTTP status; `code` is a fixed w
 
 No other member is sent.
 
-Codes in use in this contract (27): `already_consulted`, `authentication_required`, `command_id_reused`, `conflict`, `constraint_violation`, `consultation_fee_not_configured`, `first_look_required`, `forbidden`, `in_consultation`, `invalid_request`, `lock_timeout`, `method_not_allowed`, `not_found`, `patient_deceased`, `patient_merged`, `payment_clearance_unavailable`, `payment_not_cleared`, `payment_policy_not_configured`, `permission_denied`, `point_inactive`, `serialization_conflict`, `service_unavailable`, `stale_revision`, `started_by_colleague`, `state_conflict`, `unavailable`, `unsupported_media_type`. The [index of codes](triage-to-consultation.md#index-of-refusal-codes) lists where each one is answered.
+Codes in use in this contract (28): `already_consulted`, `authentication_required`, `command_id_reused`, `conflict`, `constraint_violation`, `consultation_fee_not_configured`, `first_look_required`, `forbidden`, `in_consultation`, `invalid_request`, `lock_timeout`, `method_not_allowed`, `not_found`, `patient_deceased`, `patient_merged`, `payment_clearance_unavailable`, `payment_not_cleared`, `payment_policy_not_configured`, `permission_denied`, `point_inactive`, `serialization_conflict`, `service_unavailable`, `signing_authority_missing`, `stale_revision`, `started_by_colleague`, `state_conflict`, `unavailable`, `unsupported_media_type`. The [index of codes](triage-to-consultation.md#index-of-refusal-codes) lists where each one is answered.
 <!-- END GENERATED: error-shape -->
 
 Things to know:
@@ -297,6 +300,7 @@ Changes to: **triage case stage**
 | [sendTriageCommand](triage-to-consultation.md#op-sendtriagecommand) | `ASSESSMENT_BEGIN` | CALLED | ASSESSING | The case must not be on a safety hold or paused. The caller becomes the assessing nurse. |
 | [sendTriageCommand](triage-to-consultation.md#op-sendtriagecommand) | `ASSESSMENT_NARRATIVE` | ASSESSING | unchanged | Replaces the assessment text. |
 | [sendTriageCommand](triage-to-consultation.md#op-sendtriagecommand) | `OBSERVATION_RECORD` | ASSESSING | unchanged | Adds one measurement. Its time must be between the arrival and now, and its identifier must be new on this case. |
+| [sendTriageCommand](triage-to-consultation.md#op-sendtriagecommand) | `OBSERVATION_SET` | ASSESSING | unchanged | Adds every measurement of the set, each under the rules of OBSERVATION_RECORD, or none of them. |
 | [sendTriageCommand](triage-to-consultation.md#op-sendtriagecommand) | `ASSESSMENT_ATTEST` | ASSESSING | ASSESSED | At least one measurement or an assessment text must be recorded, and the case must not be on a safety hold. Once the signature is recorded, the service re-checks at once the requests that are held for this patient. |
 
 Changes to: **consultation ticket**
@@ -318,7 +322,7 @@ Changes to: **consultation ticket**
 | [actOnConsultationTicket](triage-to-consultation.md#op-actonconsultationticket) | `PAUSE` | IN_CONSULTATION | IN_CONSULTATION | A reason is required; pausedReason and pausedAt are set and the ticket stays in consultation. |
 | [actOnConsultationTicket](triage-to-consultation.md#op-actonconsultationticket) | `RESUME` | IN_CONSULTATION | IN_CONSULTATION | Clears pausedReason and pausedAt. |
 | [actOnConsultationTicket](triage-to-consultation.md#op-actonconsultationticket) | `SENT_IN` | CALLED | CALLED | Reception marks that the called patient has gone in; sentInAt is stamped once per call and a new CALL or NO_ANSWER clears it. |
-| [actOnConsultationTicket](triage-to-consultation.md#op-actonconsultationticket) | `TAKE_OVER` | IN_CONSULTATION | IN_CONSULTATION | Only a consultation a colleague started. A reason is required; startedBy becomes the caller and a pause is cleared. Both names are in the audit. |
+| [actOnConsultationTicket](triage-to-consultation.md#op-actonconsultationticket) | `TAKE_OVER` | IN_CONSULTATION | IN_CONSULTATION | Only a consultation a colleague started. A reason is required; startedBy becomes the caller and a pause is cleared. Both names are in the audit. The doctor who had started it gets one staff message (outbox event consultation.taken_over, no reason and no patient in it), and the caller becomes the responsible doctor of an outpatient visit that answered to the first doctor, when the caller may assign (encounter.assign). |
 | [actOnConsultationTicket](triage-to-consultation.md#op-actonconsultationticket) | `SEND_TO` | IN_CONSULTATION | COMPLETED | pointId is required and names another active point, where a new WAITING ticket with the same triage case and visit is created. |
 | [actOnConsultationTicket](triage-to-consultation.md#op-actonconsultationticket) | `RETURN` | COMPLETED, IN_CONSULTATION | unchanged | From COMPLETED a new WAITING ticket is created at the same point; from a paused consultation returnedAt is stamped. |
 | [actOnReceptionQueueTicket](triage-to-consultation.md#op-actonreceptionqueueticket) | `CALL` | WAITING | CALLED | Records the call and shows the number and door on the waiting room screen. |
@@ -370,7 +374,7 @@ The service takes the caller, the hospital, the facility and the permissions fro
 | Operation | Permission checked by the service | Access to the patient |
 |---|---|---|
 | [POST /triage/patients/{patientId}/cases/{caseId}/intake](triage-to-consultation.md#op-recordtriagearrival) | `triage:intake`. | The caller needs current access to this patient for triage:intake, and the patient's registration must be active in this facility. |
-| [POST /triage/patients/{patientId}/cases/{caseId}/commands](triage-to-consultation.md#op-sendtriagecommand) | By action: `FIRST_LOOK` needs `triage:assess`; `QUEUE_ENQUEUE` needs `triage:queue`; `PAYMENT_CHECK` needs `triage:queue`; `QUEUE_CALL` needs `triage:queue`; `ASSESSMENT_BEGIN` needs `triage:assess`; `ASSESSMENT_NARRATIVE` needs `triage:assess`; `OBSERVATION_RECORD` needs `triage:assess`; `ASSESSMENT_ATTEST` needs `triage:sign`. When ASSESSMENT_ATTEST names a consultation point in reference: `triage:queue` or `triage:handover`. | The caller needs current access to this patient for the permission of the action. Without it the answer is 404. |
+| [POST /triage/patients/{patientId}/cases/{caseId}/commands](triage-to-consultation.md#op-sendtriagecommand) | By action: `FIRST_LOOK` needs `triage:assess`; `QUEUE_ENQUEUE` needs `triage:queue`; `PAYMENT_CHECK` needs `triage:queue`; `QUEUE_CALL` needs `triage:queue`; `ASSESSMENT_BEGIN` needs `triage:assess`; `ASSESSMENT_NARRATIVE` needs `triage:assess`; `OBSERVATION_RECORD` needs `triage:assess`; `OBSERVATION_SET` needs `triage:assess`; `ASSESSMENT_ATTEST` needs `triage:sign`. When ASSESSMENT_ATTEST names a consultation point in reference: `triage:queue` or `triage:handover`. | The caller needs current access to this patient for the permission of the action. Without it the answer is 404. |
 | [GET /triage/patients/{patientId}/cases/{caseId}/handoff](triage-to-consultation.md#op-readtriagehandoff) | `triage:read`. | The caller needs current access to this patient for triage:read; otherwise the answer is 404. A case of another patient or of another facility is answered 404 as well. |
 | [GET /triage/patients/{patientId}/cases/{caseId}/assessment](triage-to-consultation.md#op-readtriageassessment) | `triage:read`. | The caller needs current access to this patient for triage:read; otherwise the answer is 404. A case of another patient or of another facility is answered 404 as well. |
 | [GET /triage/facility-queue](triage-to-consultation.md#op-listtriagequeue) | `triage:read`. | Each case is listed only when the caller has current access to that patient for triage:read. A caller without triage:read is answered 404. |

@@ -2,7 +2,7 @@
 
 <!-- GENERATED FILE. Do not edit. Source: contracts/openapi/medicuria-triage-to-consultation-v1.json. Tool: python tools/render_api_reference.py -->
 
-This page is generated from the contract [`contracts/openapi/medicuria-triage-to-consultation-v1.json`](../../contracts/openapi/medicuria-triage-to-consultation-v1.json) (contract version 1.7.0, OpenAPI 3.1.0). Do not edit it by hand: change the contract, then run `python tools/render_api_reference.py`. `python tools/render_api_reference.py --check` fails when this page and the contract differ.
+This page is generated from the contract [`contracts/openapi/medicuria-triage-to-consultation-v1.json`](../../contracts/openapi/medicuria-triage-to-consultation-v1.json) (contract version 1.8.0, OpenAPI 3.1.0). Do not edit it by hand: change the contract, then run `python tools/render_api_reference.py`. `python tools/render_api_reference.py --check` fails when this page and the contract differ.
 
 The front page is [README.md](README.md). How to try the calls on the test stack, and what is not possible today, is in [SANDBOX.md](SANDBOX.md).
 
@@ -67,7 +67,7 @@ The examples are written for a POSIX shell (Linux, macOS, Git Bash). The identif
 | Operation | Permission checked by the service | Access to the patient |
 |---|---|---|
 | [POST /triage/patients/{patientId}/cases/{caseId}/intake](#op-recordtriagearrival) | `triage:intake`. | The caller needs current access to this patient for triage:intake, and the patient's registration must be active in this facility. |
-| [POST /triage/patients/{patientId}/cases/{caseId}/commands](#op-sendtriagecommand) | By action: `FIRST_LOOK` needs `triage:assess`; `QUEUE_ENQUEUE` needs `triage:queue`; `PAYMENT_CHECK` needs `triage:queue`; `QUEUE_CALL` needs `triage:queue`; `ASSESSMENT_BEGIN` needs `triage:assess`; `ASSESSMENT_NARRATIVE` needs `triage:assess`; `OBSERVATION_RECORD` needs `triage:assess`; `ASSESSMENT_ATTEST` needs `triage:sign`. When ASSESSMENT_ATTEST names a consultation point in reference: `triage:queue` or `triage:handover`. | The caller needs current access to this patient for the permission of the action. Without it the answer is 404. |
+| [POST /triage/patients/{patientId}/cases/{caseId}/commands](#op-sendtriagecommand) | By action: `FIRST_LOOK` needs `triage:assess`; `QUEUE_ENQUEUE` needs `triage:queue`; `PAYMENT_CHECK` needs `triage:queue`; `QUEUE_CALL` needs `triage:queue`; `ASSESSMENT_BEGIN` needs `triage:assess`; `ASSESSMENT_NARRATIVE` needs `triage:assess`; `OBSERVATION_RECORD` needs `triage:assess`; `OBSERVATION_SET` needs `triage:assess`; `ASSESSMENT_ATTEST` needs `triage:sign`. When ASSESSMENT_ATTEST names a consultation point in reference: `triage:queue` or `triage:handover`. | The caller needs current access to this patient for the permission of the action. Without it the answer is 404. |
 | [GET /triage/patients/{patientId}/cases/{caseId}/handoff](#op-readtriagehandoff) | `triage:read`. | The caller needs current access to this patient for triage:read; otherwise the answer is 404. A case of another patient or of another facility is answered 404 as well. |
 | [GET /triage/patients/{patientId}/cases/{caseId}/assessment](#op-readtriageassessment) | `triage:read`. | The caller needs current access to this patient for triage:read; otherwise the answer is 404. A case of another patient or of another facility is answered 404 as well. |
 | [GET /triage/facility-queue](#op-listtriagequeue) | `triage:read`. | Each case is listed only when the caller has current access to that patient for triage:read. A caller without triage:read is answered 404. |
@@ -245,7 +245,7 @@ curl -sS -X POST "$MEDICURIA_API/triage/patients/$PATIENT_ID/cases/$CASE_ID/inta
 
 **Carry out one triage step on a case.** Operation name: `sendTriageCommand`.
 
-One request is one step, chosen by `action`. This contract describes only the eight actions this workflow uses: FIRST_LOOK, QUEUE_ENQUEUE, PAYMENT_CHECK, QUEUE_CALL, ASSESSMENT_BEGIN, ASSESSMENT_NARRATIVE, OBSERVATION_RECORD and ASSESSMENT_ATTEST. The service accepts other actions on this path (priority, reassessment, escalation, handover and more); they are described in medicuria-m03-triage-restricted-v1.yaml and are not part of this contract.
+One request is one step, chosen by `action`. This contract describes only the nine actions this workflow uses: FIRST_LOOK, QUEUE_ENQUEUE, PAYMENT_CHECK, QUEUE_CALL, ASSESSMENT_BEGIN, ASSESSMENT_NARRATIVE, OBSERVATION_RECORD, OBSERVATION_SET and ASSESSMENT_ATTEST. The service accepts other actions on this path (priority, reassessment, escalation, handover and more); they are described in medicuria-m03-triage-restricted-v1.yaml and are not part of this contract.
 
 Every request names the case revision it was prepared against (`expectedRevision`). If the case has changed since, the request is refused with 412 and nothing is recorded. An accepted step raises the revision by one.
 
@@ -263,7 +263,7 @@ The answer to a signature carries `handoff`: QUEUED (the patient has a live tick
 
 #### Who may call it
 
-Permission: By action: `FIRST_LOOK` needs `triage:assess`; `QUEUE_ENQUEUE` needs `triage:queue`; `PAYMENT_CHECK` needs `triage:queue`; `QUEUE_CALL` needs `triage:queue`; `ASSESSMENT_BEGIN` needs `triage:assess`; `ASSESSMENT_NARRATIVE` needs `triage:assess`; `OBSERVATION_RECORD` needs `triage:assess`; `ASSESSMENT_ATTEST` needs `triage:sign`. When ASSESSMENT_ATTEST names a consultation point in reference: `triage:queue` or `triage:handover`.
+Permission: By action: `FIRST_LOOK` needs `triage:assess`; `QUEUE_ENQUEUE` needs `triage:queue`; `PAYMENT_CHECK` needs `triage:queue`; `QUEUE_CALL` needs `triage:queue`; `ASSESSMENT_BEGIN` needs `triage:assess`; `ASSESSMENT_NARRATIVE` needs `triage:assess`; `OBSERVATION_RECORD` needs `triage:assess`; `OBSERVATION_SET` needs `triage:assess`; `ASSESSMENT_ATTEST` needs `triage:sign`. When ASSESSMENT_ATTEST names a consultation point in reference: `triage:queue` or `triage:handover`.
 
 Access to the patient: The caller needs current access to this patient for the permission of the action. Without it the answer is 404.
 
@@ -382,6 +382,25 @@ Record one measurement (for example one vital sign). One request per measurement
 
 No other member is accepted.
 
+**`action` = `OBSERVATION_SET`**
+
+Record a set of measurements taken together (the vital signs of one check). All are recorded in one step, or none.
+
+| Member | Required | Type and limits | Meaning |
+|---|---|---|---|
+| `commandId` | yes | [CommandId](#type-commandid) | Chosen by the screen, once per intended step, and sent again unchanged when the same step is retried. |
+| `expectedRevision` | yes | [TriageExpectedRevision](#type-triageexpectedrevision) | The case revision the screen last read. |
+| `action` | yes | always `OBSERVATION_SET` |  |
+| `observations` | yes | list of objects, at least 1 item, at most 20 items | The measurements of the set. Their identifiers differ. |
+| `observations[].id` | yes | [Uuid](#type-uuid) | Chosen by the screen; must be new on this case. |
+| `observations[].code` | yes | text, 1 to 64 characters | What was measured, for example HEART_RATE. Must not be blank. |
+| `observations[].value` | yes | text, 1 to 256 characters | The value as text. Must not be blank. |
+| `observations[].unit` | yes | text, 1 to 48 characters | The unit as text. Must not be blank. |
+| `observations[].takenAt` | yes | text (date-time) | When it was measured, as a UTC instant. Not before the arrival and not in the future. |
+| `rationale` | no | [Rationale](#type-rationale) | The recorded reason for a step, where one is asked for. |
+
+No other member is accepted.
+
 **`action` = `ASSESSMENT_ATTEST`**
 
 Sign the assessment. `reference` may name the consultation point to send the patient to; without it the patient goes to the point they are already held for, if any.
@@ -407,6 +426,7 @@ No other member is accepted.
 | triage case stage | `ASSESSMENT_BEGIN` | CALLED | ASSESSING | The case must not be on a safety hold or paused. The caller becomes the assessing nurse. |
 | triage case stage | `ASSESSMENT_NARRATIVE` | ASSESSING | unchanged | Replaces the assessment text. |
 | triage case stage | `OBSERVATION_RECORD` | ASSESSING | unchanged | Adds one measurement. Its time must be between the arrival and now, and its identifier must be new on this case. |
+| triage case stage | `OBSERVATION_SET` | ASSESSING | unchanged | Adds every measurement of the set, each under the rules of OBSERVATION_RECORD, or none of them. |
 | triage case stage | `ASSESSMENT_ATTEST` | ASSESSING | ASSESSED | At least one measurement or an assessment text must be recorded, and the case must not be on a safety hold. Once the signature is recorded, the service re-checks at once the requests that are held for this patient. |
 | consultation ticket | `ASSESSMENT_ATTEST` | no live ticket, a request held for the patient, WAITING or CALLED at another point | WAITING at the destination point (handoff QUEUED), or a held request (handoff HELD) | The destination is the point given in reference; without one, the point the patient is already held for; otherwise none. With reference, the request to send is recorded with the signature (both or neither), replaces any request held for the patient, and is re-checked until the patient is queued, the request is no longer needed or the hospital's hold period has passed; a patient with a live ticket at another point is moved as described for sending a patient. A patient who is with a doctor, or whose triage case was already seen, is not sent. |
 
@@ -499,6 +519,19 @@ curl -sS -X POST "$MEDICURIA_API/triage/patients/$PATIENT_ID/cases/$CASE_ID/comm
   -H "Accept: application/json" \
   -H "Content-Type: application/json" \
   -d '{"commandId":"00000000-0000-4000-8000-00000000f007","expectedRevision":6,"action":"OBSERVATION_RECORD","observation":{"id":"00000000-0000-4000-8000-00000000b501","code":"HEART_RATE","value":"88","unit":"/min","takenAt":"2026-12-12T08:41:00Z"}}'
+```
+
+<a id="ex-sendtriagecommand-request-recordvitalset"></a>
+
+**Request `recordVitalSet`.** Record a set of vital signs in one step.
+
+<!-- example: request sendTriageCommand recordVitalSet -->
+```sh
+curl -sS -X POST "$MEDICURIA_API/triage/patients/$PATIENT_ID/cases/$CASE_ID/commands" \
+  -H "Authorization: Bearer $MEDICURIA_TOKEN" \
+  -H "Accept: application/json" \
+  -H "Content-Type: application/json" \
+  -d '{"commandId":"00000000-0000-4000-8000-00000000f017","expectedRevision":6,"action":"OBSERVATION_SET","observations":[{"id":"00000000-0000-4000-8000-00000000b511","code":"HEART_RATE","value":"88","unit":"/min","takenAt":"2026-12-12T08:41:00Z"},{"id":"00000000-0000-4000-8000-00000000b512","code":"RESPIRATORY_RATE","value":"18","unit":"/min","takenAt":"2026-12-12T08:41:00Z"}]}'
 ```
 
 <a id="ex-sendtriagecommand-request-sign"></a>
@@ -1365,7 +1398,7 @@ Order: emergencies first, then the hospital's acuity rank (1 is the most urgent;
 
 Age, sex and the arrival number are added when the registry can supply them and are simply absent or null otherwise.
 
-With `scope=mine-in-consultation`: the tickets in consultation that the caller started, at whatever point, so that the chart can restore itself after a reload. That list holds at most 20 tickets, the earliest started first; `truncated` says when the caller started more than 20, and `hidden` counts those whose patient the caller may no longer see.
+With `scope=mine-in-consultation`: the tickets in consultation that the caller started, at whatever point, so that the chart can restore itself after a reload. That list holds at most 100 tickets, the earliest started first, and it is the oldest that are left out; `truncated` says when the caller started more than 100, and `hidden` counts those whose patient the caller may no longer see.
 
 The query string is absent, or exactly `pointId=<id>`, or exactly `scope=mine-in-consultation`; anything else, including the two together, is refused with 400.
 
@@ -1428,7 +1461,7 @@ This operation takes no body.
 | `entries[].returnedAt` | yes | text (date-time) or null | When a paused patient was marked as back; null otherwise. |
 | `assignedPoints` | yes | whole number, at least 0 | How many points the caller is assigned to. Zero explains an empty list. |
 | `hidden` | yes | whole number, at least 0 | Tickets not shown because their patient is outside the caller's care. |
-| `truncated` | yes | true or false | True when more tickets matched than are returned: more than 100, or more than 20 with scope=mine-in-consultation. |
+| `truncated` | yes | true or false | True when more tickets matched than are returned: more than 100, also with scope=mine-in-consultation. |
 
 No other member is sent.
 
@@ -1728,7 +1761,7 @@ No other member is accepted.
 | consultation ticket | `PAUSE` | IN_CONSULTATION | IN_CONSULTATION | A reason is required; pausedReason and pausedAt are set and the ticket stays in consultation. |
 | consultation ticket | `RESUME` | IN_CONSULTATION | IN_CONSULTATION | Clears pausedReason and pausedAt. |
 | consultation ticket | `SENT_IN` | CALLED | CALLED | Reception marks that the called patient has gone in; sentInAt is stamped once per call and a new CALL or NO_ANSWER clears it. |
-| consultation ticket | `TAKE_OVER` | IN_CONSULTATION | IN_CONSULTATION | Only a consultation a colleague started. A reason is required; startedBy becomes the caller and a pause is cleared. Both names are in the audit. |
+| consultation ticket | `TAKE_OVER` | IN_CONSULTATION | IN_CONSULTATION | Only a consultation a colleague started. A reason is required; startedBy becomes the caller and a pause is cleared. Both names are in the audit. The doctor who had started it gets one staff message (outbox event consultation.taken_over, no reason and no patient in it), and the caller becomes the responsible doctor of an outpatient visit that answered to the first doctor, when the caller may assign (encounter.assign). |
 | consultation ticket | `SEND_TO` | IN_CONSULTATION | COMPLETED | pointId is required and names another active point, where a new WAITING ticket with the same triage case and visit is created. |
 | consultation ticket | `RETURN` | COMPLETED, IN_CONSULTATION | unchanged | From COMPLETED a new WAITING ticket is created at the same point; from a paused consultation returnedAt is stamped. |
 | visit (encounter) | `START` | the visit already on the ticket, if still open, the patient's visit that is planned or in progress and was used within the reuse period, no such visit | ACTIVE and linked to the ticket | Done before the ticket changes, with the caller's own permissions; skipped when the caller may not open visits. A new visit gets an identifier derived from the ticket, so a repeated START continues the same visit. If the ticket change is then refused, the opened visit stays. |
@@ -2575,7 +2608,7 @@ The body of a refusal is always `{"status": <HTTP status>, "code": "<code>"}`.
 | 401 | `authentication_required` | No valid bearer token. Sign in again. |
 | 404 | `not_found` | Not found, or not disclosed: the path is malformed, the record does not exist in this facility, or the caller has no current access to the patient. On triage and visit commands this is also the answer when the caller's role may not do the step, and when a command identifier is reused with different content. |
 | 406 | `invalid_request` | The Accept header asks for something other than application/json. |
-| 409 | `state_conflict` | The visit or the note does not allow this now, or the visit has changed since expectedRevision. As the service is written today, a storage failure on this path is also answered with this status and code. |
+| 409 | `state_conflict`, `signing_authority_missing` | state_conflict: the visit or the note does not allow this now, or the visit has changed since expectedRevision. As the service is written today, a storage failure on this path is also answered with this status and code. signing_authority_missing: the signature is refused because the signer's own right to sign is not confirmed (no registration recorded, and signing by approved job is not allowed); nothing is written and the note stays as it was. |
 | 413 | `invalid_request` | The body is larger than this operation accepts. |
 | 415 | `invalid_request` | The Content-Type is not exactly application/json. On triage and visit commands the code is invalid_request. |
 | 422 | `invalid_request` | The request is well-formed HTTP but its content is not accepted: malformed JSON, an unknown or missing member, or a value outside its limits. Nothing was recorded. |
@@ -2964,6 +2997,7 @@ Changes to: **triage case stage**
 | [sendTriageCommand](#op-sendtriagecommand) | `ASSESSMENT_BEGIN` | CALLED | ASSESSING | The case must not be on a safety hold or paused. The caller becomes the assessing nurse. |
 | [sendTriageCommand](#op-sendtriagecommand) | `ASSESSMENT_NARRATIVE` | ASSESSING | unchanged | Replaces the assessment text. |
 | [sendTriageCommand](#op-sendtriagecommand) | `OBSERVATION_RECORD` | ASSESSING | unchanged | Adds one measurement. Its time must be between the arrival and now, and its identifier must be new on this case. |
+| [sendTriageCommand](#op-sendtriagecommand) | `OBSERVATION_SET` | ASSESSING | unchanged | Adds every measurement of the set, each under the rules of OBSERVATION_RECORD, or none of them. |
 | [sendTriageCommand](#op-sendtriagecommand) | `ASSESSMENT_ATTEST` | ASSESSING | ASSESSED | At least one measurement or an assessment text must be recorded, and the case must not be on a safety hold. Once the signature is recorded, the service re-checks at once the requests that are held for this patient. |
 
 Changes to: **consultation ticket**
@@ -2985,7 +3019,7 @@ Changes to: **consultation ticket**
 | [actOnConsultationTicket](#op-actonconsultationticket) | `PAUSE` | IN_CONSULTATION | IN_CONSULTATION | A reason is required; pausedReason and pausedAt are set and the ticket stays in consultation. |
 | [actOnConsultationTicket](#op-actonconsultationticket) | `RESUME` | IN_CONSULTATION | IN_CONSULTATION | Clears pausedReason and pausedAt. |
 | [actOnConsultationTicket](#op-actonconsultationticket) | `SENT_IN` | CALLED | CALLED | Reception marks that the called patient has gone in; sentInAt is stamped once per call and a new CALL or NO_ANSWER clears it. |
-| [actOnConsultationTicket](#op-actonconsultationticket) | `TAKE_OVER` | IN_CONSULTATION | IN_CONSULTATION | Only a consultation a colleague started. A reason is required; startedBy becomes the caller and a pause is cleared. Both names are in the audit. |
+| [actOnConsultationTicket](#op-actonconsultationticket) | `TAKE_OVER` | IN_CONSULTATION | IN_CONSULTATION | Only a consultation a colleague started. A reason is required; startedBy becomes the caller and a pause is cleared. Both names are in the audit. The doctor who had started it gets one staff message (outbox event consultation.taken_over, no reason and no patient in it), and the caller becomes the responsible doctor of an outpatient visit that answered to the first doctor, when the caller may assign (encounter.assign). |
 | [actOnConsultationTicket](#op-actonconsultationticket) | `SEND_TO` | IN_CONSULTATION | COMPLETED | pointId is required and names another active point, where a new WAITING ticket with the same triage case and visit is created. |
 | [actOnConsultationTicket](#op-actonconsultationticket) | `RETURN` | COMPLETED, IN_CONSULTATION | unchanged | From COMPLETED a new WAITING ticket is created at the same point; from a paused consultation returnedAt is stamped. |
 | [actOnReceptionQueueTicket](#op-actonreceptionqueueticket) | `CALL` | WAITING | CALLED | Records the call and shows the number and door on the waiting room screen. |
@@ -3127,6 +3161,7 @@ Every code a refusal can carry, with the HTTP status and the operations that can
 | `point_inactive` | 409 | [sendToConsultationPoint](#op-sendtoconsultationpoint), [returnToConsultation](#op-returntoconsultation), [actOnConsultationTicket](#op-actonconsultationticket) |
 | `serialization_conflict` | 409 | [sendToConsultationPoint](#op-sendtoconsultationpoint), [returnToConsultation](#op-returntoconsultation), [actOnConsultationTicket](#op-actonconsultationticket), [readTriageForTicket](#op-readtriageforticket), [actOnReceptionQueueTicket](#op-actonreceptionqueueticket) |
 | `service_unavailable` | 503 | [recordTriageArrival](#op-recordtriagearrival), [sendTriageCommand](#op-sendtriagecommand), [readTriageHandoff](#op-readtriagehandoff), [readTriageAssessment](#op-readtriageassessment), [listTriageQueue](#op-listtriagequeue), [listConsultationPoints](#op-listconsultationpoints), [sendToConsultationPoint](#op-sendtoconsultationpoint), [listConsultationQueue](#op-listconsultationqueue), [returnToConsultation](#op-returntoconsultation), [actOnConsultationTicket](#op-actonconsultationticket), [readTriageForTicket](#op-readtriageforticket), [readPatientForTicket](#op-readpatientforticket), [listReceptionQueue](#op-listreceptionqueue), [actOnReceptionQueueTicket](#op-actonreceptionqueueticket), [sendEncounterNoteCommand](#op-sendencounternotecommand), [readEncounterSummary](#op-readencountersummary), [listEncounterNotes](#op-listencounternotes), [readEncounterNote](#op-readencounternote) |
+| `signing_authority_missing` | 409 | [sendEncounterNoteCommand](#op-sendencounternotecommand) |
 | `stale_revision` | 409 | [returnToConsultation](#op-returntoconsultation), [actOnConsultationTicket](#op-actonconsultationticket), [actOnReceptionQueueTicket](#op-actonreceptionqueueticket) |
 | `stale_revision` | 412 | [sendTriageCommand](#op-sendtriagecommand) |
 | `started_by_colleague` | 409 | [actOnConsultationTicket](#op-actonconsultationticket) |
@@ -3139,6 +3174,10 @@ Every code a refusal can carry, with the HTTP status and the operations that can
 - `x-status: planned-first-delivery`: Agreed but not yet implemented. A service that already implements the element conforms; a service that does not yet implement it also conforms. No element carries this mark in version 1.1.0.
 
 ## Changes by version
+
+### Version 1.8.0
+
+Additive: the action OBSERVATION_SET records a whole set of vital signs in one step (one revision, one receipt); when one reading is refused, none is recorded. OBSERVATION_RECORD stays; no member and no problem code was removed.
 
 ### Version 1.7.0
 

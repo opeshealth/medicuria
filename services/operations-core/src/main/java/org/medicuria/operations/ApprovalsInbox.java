@@ -75,7 +75,7 @@ public final class ApprovalsInbox {
    m.put("source","M21");m.put("kind","REQUISITION");m.put("id",String.valueOf(r.get("id")));m.put("requestedBy",String.valueOf(r.get("created_by")));
    m.put("title",r.get("title")==null?"Purchase requisition":r.get("title"));
    if(amount>=0)m.put("amountMinor",amount);m.put("currency",r.get("currency"));
-   m.put("since",String.valueOf(r.get("updated_at")));m.put("version",r.get("version"));
+   m.put("since",ApprovalsSource.moment(r.get("updated_at")));m.put("version",r.get("version"));
    m.put("stage",!two?"APPROVE":r.get("signer")==null?"FIRST_SIGNATURE":"SECOND_SIGNATURE");
    m.put("twoSignatures",two);m.put("decidePermission",secondOnly?ProcurementDecisions.SECOND_ONLY:"m21:approve");
    // What the approver decides on: why it is asked, which department pays, and the quotations received so far.
@@ -115,7 +115,7 @@ public final class ApprovalsInbox {
    Map<String,Object> m=new LinkedHashMap<>();
    m.put("source","M22");m.put("kind","STOCK_REQUEST");m.put("id",r.get("request_no"));m.put("requestedBy",String.valueOf(r.get("requested_by")));
    m.put("title","Stock request "+r.get("request_no")+" ("+r.get("unit_code")+")");m.put("priority",r.get("priority"));
-   m.put("neededBy",String.valueOf(r.get("needed_by")));m.put("since",String.valueOf(r.get("submitted_at")));m.put("version",r.get("version"));
+   m.put("neededBy",String.valueOf(r.get("needed_by")));m.put("since",ApprovalsSource.moment(r.get("submitted_at")));m.put("version",r.get("version"));
    m.put("reason",r.get("reason"));m.put("decidePermission","m22:approve");
    out.add(m);
   }
@@ -131,7 +131,7 @@ public final class ApprovalsInbox {
    m.put("source","M22");m.put("kind","STOCK_DISPOSAL");m.put("id",String.valueOf(r.get("disposal_id")));m.put("requestedBy",String.valueOf(r.get("requested_by")));
    m.put("title",r.get("title")+", "+r.get("lot_code")+", "+r.get("quantity"));
    if(r.get("value_minor")!=null){m.put("amountMinor",r.get("value_minor"));m.put("currency",r.get("currency"));}
-   m.put("since",String.valueOf(r.get("created_at")));m.put("reason",r.get("reason"));
+   m.put("since",ApprovalsSource.moment(r.get("created_at")));m.put("reason",r.get("reason"));
    m.put("decidePermission",a.permissions().contains("m22:disposal_approve")?"m22:disposal_approve":"m22:adjust");
    out.add(m);
   }
@@ -149,7 +149,7 @@ public final class ApprovalsInbox {
    "WHERE cell_id=? AND facility_id=? AND state='WAITING' AND created_by<>? ORDER BY created_at,report_id LIMIT ?",a.cell(),a.facility(),a.actor(),LIMIT)){
    Map<String,Object> m=new LinkedHashMap<>();
    m.put("source","GOV");m.put("kind","OUTGOING_REPORT");m.put("id",String.valueOf(r.get("report_id")));m.put("requestedBy",String.valueOf(r.get("created_by")));
-   m.put("title",r.get("title"));m.put("reason",r.get("destination"));m.put("since",String.valueOf(r.get("created_at")));m.put("version",r.get("version"));
+   m.put("title",r.get("title"));m.put("reason",r.get("destination"));m.put("since",ApprovalsSource.moment(r.get("created_at")));m.put("version",r.get("version"));
    m.put("decidePermission","gov:actions_manage");
    out.add(m);
   }
@@ -165,7 +165,7 @@ public final class ApprovalsInbox {
    "WHERE cell_id=? AND facility_id=? AND subject_ref=ANY(?) ORDER BY subject_ref,state,created_at DESC",a.cell(),a.facility(),byRef.keySet().toArray(String[]::new))){
    Map<String,Object> m=new LinkedHashMap<>();m.put("actionId",q.get("id"));m.put("question",q.get("question"));
    if("OPEN".equals(q.get("state")))m.put("dueOn",String.valueOf(q.get("due_on")));
-   else{m.put("answer",q.get("done_note"));m.put("answeredAt",String.valueOf(q.get("done_at")));}
+   else{m.put("answer",q.get("done_note"));m.put("answeredAt",ApprovalsSource.moment(q.get("done_at")));}
    byRef.get(q.get("subject_ref")).put("OPEN".equals(q.get("state"))?"openQuestion":"lastAnswer",m);
   }
  }
@@ -221,6 +221,6 @@ public final class ApprovalsInbox {
  }
  private static Map<String,Object> row(String source,String kind,Object id,Object title,Object decision,Object at){
   Map<String,Object> m=new LinkedHashMap<>();m.put("source",source);m.put("kind",kind);m.put("id",String.valueOf(id));m.put("title",title==null?"":String.valueOf(title));
-  m.put("decision",String.valueOf(decision));m.put("decidedAt",String.valueOf(at));return m;
+  m.put("decision",String.valueOf(decision));m.put("decidedAt",ApprovalsSource.moment(at));return m;
  }
 }

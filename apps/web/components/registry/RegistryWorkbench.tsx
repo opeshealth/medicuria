@@ -4,12 +4,13 @@
  * service decides, and a merge needs its own decision.
  */
 // The drawing's own sheet first, so this page's overrides come after it.
+import {takePatientHandoff} from "../encounters/patient-handoff";
 import {stayOpen} from "../../lib/ui/forget-on-new-person";
 import {DateInput} from "../ui/DateInput";
 import "../drawn/Dw21";
 import {uuidV4} from "../../lib/uuid";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
-import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
+import {detailedPath} from "../../lib/app-shell/detailed-view.mjs";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {RefusalState} from "../app-shell/RefusalState";
@@ -113,10 +114,14 @@ export function RegistryWorkbench({screen}:{screen:Screen}){
   if(screen==="M01-S05"){const c=await bff<{items:Cand[]}>("registry","GET","candidates/"+id);if(epoch!==pickEpoch.current)return;if(c.ok)setCands(c.data.items);else setCandErr(true);}
   setF(s=>({...s,name:r.data.legalName||"",dob:r.data.dateOfBirth||"",birth:(BIRTH as readonly string[]).includes(r.data.birthInformation)?r.data.birthInformation as Birth:"UNKNOWN",age:r.data.estimatedAgeYears==null?"":String(r.data.estimatedAgeYears),lang:r.data.language,sex:(SEX as readonly string[]).includes(r.data.administrativeSex??"")?r.data.administrativeSex as Sex:""}));
  };
- const run=async(route:string,body:object,intent="")=>{
+ // "Request a correction" and "Review duplicates" hand the open patient over: this page opens on that patient, without a second search.
+ useEffect(()=>{if(screen==="M01-S02")return;const id=takePatientHandoff();if(id)void pick(id);},[screen]);// eslint-disable-line react-hooks/exhaustive-deps -- read once, when the page opens
+ const run=async(route:string,body:object,intent="",other?:{body:object;intent:string})=>{
   if(busy)return;setBusy(true);setNotice("");
   try{
-   const r=await bff<Record<string,unknown>>("registry","POST",route,{body});
+   let r=await bff<Record<string,unknown>>("registry","POST",route,{body});
+   // The service has two rights for one change: updating and correcting. Whoever holds only the other one is sent that way; the service checks it again.
+   if(!r.ok&&r.status===403&&other){r=await bff<Record<string,unknown>>("registry","POST",route,{body:other.body});if(r.ok)delete intents.current[other.intent];}
    if(!r.ok){setNotice(r.error==="administrative_sex_required"?t.sexRequired:t.denied+serverMessage(r.error,lang));return;}
    delete intents.current[intent];
    setNotice(t.success);await load();if(sel)await pick(sel.patientId);
@@ -135,7 +140,9 @@ export function RegistryWorkbench({screen}:{screen:Screen}){
   const body={expectedRevision:sel!.revision,correction:f.correction,reasonCode:f.reason,
    legalName:f.name.trim()||null,dateOfBirth:f.birth==="KNOWN"?f.dob:null,estimatedAgeYears:f.birth==="ESTIMATED_AGE"?age:null,birthInformation:f.birth,language:f.lang,administrativeSex:f.sex||null};
   const intent="demographics|"+sel!.patientId+"|"+JSON.stringify(body);
-  void run("demographics/"+sel!.patientId,{commandId:intentId(intent),...body},intent);
+  // A records officer holds the right to correct, not to update: without the box ticked every change of theirs was refused.
+  const corrected={...body,correction:true},correctedIntent="demographics|"+sel!.patientId+"|"+JSON.stringify(corrected);
+  void run("demographics/"+sel!.patientId,{commandId:intentId(intent),...body},intent,f.correction?undefined:{body:{commandId:intentId(correctedIntent),...corrected},intent:correctedIntent});
  };
  const proof=evidenceRef(f.evidenceKind,f.evidence);
  const verify=()=>{if(!need())return;if(!proof||!evidence.test(proof)){setNotice(t.invalid);return;}
@@ -148,7 +155,7 @@ export function RegistryWorkbench({screen}:{screen:Screen}){
   <div className="cx-head"><div className="cx-title"><span className="cx-mark">{(()=>{const Mark=screen==="M01-S02"?UserPlus:screen==="M01-S04"?PencilLine:screen==="M01-S05"?Users:GitMerge;return <Mark aria-hidden="true"/>;})()}</span><div><h1>{current[lang]}</h1>{screen==="M01-S02"&&<p className={styles.muted}>{t.unknownNote}</p>}</div></div>
    <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
   {screen!=="M01-S02"&&<p className={styles.warning} role="note">{t.warning}</p>}
-  <OutsideShell><nav className={styles.nav} data-workspace-peer-navigation aria-label={lang==="fr"?"Identité des patients":"Patient identity"}>{screens.map(s=><Link key={s.id} data-screen-id={s.id} href={screenPath(s.id)} aria-current={s.id===screen?"page":undefined}>{s[lang]}</Link>)}</nav></OutsideShell>
+  <OutsideShell><nav className={styles.nav} data-workspace-peer-navigation aria-label={lang==="fr"?"Identité des patients":"Patient identity"}>{screens.map(s=><Link key={s.id} data-screen-id={s.id} href={detailedPath(s.id)} aria-current={s.id===screen?"page":undefined}>{s[lang]}</Link>)}</nav></OutsideShell>
   <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
   {state==="loading"&&<StateMessage kind="loading" message={t.loading}/>}
   {state==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}

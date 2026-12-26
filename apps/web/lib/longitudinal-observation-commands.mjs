@@ -12,12 +12,29 @@ export const OBSERVATION_COMMANDS=Object.freeze({
  "observation.capture_numeric":{in:["observationId","code","unit","value","measuredAt"],opt:["device"]},
  "observation.capture_text":{in:["observationId","code","unit","value","measuredAt"],opt:["device"]},
  "observation.capture_categorical":{in:["observationId","code","unit","value","measuredAt"],opt:["device"]},
+ // One set of vital signs, saved together or not at all. The source is one a person can state: a device claim stays with the single reading.
+ "observation.capture_vitals":{in:["measuredAt","source","readings"]},
  "observation.attach_device":{in:["observationId","device"]},
  "observation.record_context":{in:["observationId","context"]},
  "observation.attach_source":{in:["observationId","source"]},
  "observation.request_verification":{in:["observationId"]}
 });
 const maxLen={code:128,unit:64,value:256,device:128,context:256,source:128};
+const MAX_READINGS=20,READING=["code","kind","observationId","unit","value"];
+/** The readings of a set, or null: 1 to 20, exactly the known members, each id once. */
+function readingsOf(list){
+ if(!Array.isArray(list)||!list.length||list.length>MAX_READINGS)return null;
+ const out=[],ids=new Set();
+ for(const r of list){
+  if(!r||typeof r!=="object"||Array.isArray(r))return null;
+  const keys=Object.hasOwn(r,"context")?[...READING,"context"].sort():READING;
+  if(Object.keys(r).sort().join(",")!==keys.join(",")||!["numeric","categorical"].includes(r.kind))return null;
+  if(!validUuid(r.observationId)||r.observationId!==r.observationId.toLowerCase()||ids.has(r.observationId))return null;
+  for(const k of keys)if(k!=="kind"&&k!=="observationId"&&(typeof r[k]!=="string"||!r[k].length||r[k].length>maxLen[k]||r[k].includes("\u0000")))return null;
+  ids.add(r.observationId);out.push(Object.freeze(Object.fromEntries(keys.map(k=>[k,r[k]]))));
+ }
+ return Object.freeze(out);
+}
 const instant=/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,9})?Z$/;
 /** Returns a frozen {commandId,expectedRevision,operation,inputs} or null. Unknown/extra members are refused. */
 export function parseObservationCommand(v){
@@ -32,6 +49,7 @@ export function parseObservationCommand(v){
  const out={};
  for(const k of keys){
   const x=i[k];
+  if(k==="readings"){const list=readingsOf(x);if(!list)return null;out[k]=list;continue;}
   if(typeof x!=="string"||x.length===0||x.includes("\u0000"))return null;
   if(k==="observationId"){if(!validUuid(x)||x!==x.toLowerCase())return null;}
   else if(k==="measuredAt"){if(!instant.test(x)||!Number.isFinite(Date.parse(x)))return null;}
@@ -45,7 +63,7 @@ export async function writeObservationCommand(request,patientId,encounterId,opti
  if(!validUuid(patientId)||!validUuid(encounterId))return reject(400,"invalid_request");
  const env=options.env??process.env;
  const pre=mutationPreflight(request,env);if(pre)return pre;
- const cmd=parseObservationCommand(await readBoundedJson(request,8192));
+ const cmd=parseObservationCommand(await readBoundedJson(request,16384));
  if(!cmd)return reject(400,"invalid_request");
  const scope=await admission(request,{...options,capability:"observation.write",additionalCapabilities:["patient:view"]});
  if(scope.error)return scope.error;
@@ -57,7 +75,9 @@ export async function writeObservationCommand(request,patientId,encounterId,opti
  if(patient.status!==200)return reject(patient.status===401?401:patient.status===404?404:503,"patient_unavailable");
  if(!verifyPatient(patient.body,patientId))return reject(503,"invalid_source_record");
  const path="/api/v1/clinical/patients/"+patientId+"/encounters/"+encounterId+"/commands";
- const r=await safeFetch(scope.origin,path,scope.staff.bearer,scope.fetcher,{method:"POST",body:cmd,maxBytes:2048,passthroughStatuses:[409,422],refusalCodes:OBSERVATION_REASON_CODES});
+ const r=await safeFetch(scope.origin,path,scope.staff.bearer,scope.fetcher,{method:"POST",body:cmd,maxBytes:2048,passthroughStatuses:[409,422],refusalCodes:OBSERVATION_REASON_CODES,refusalIds:"observationIds"});
+ // Which readings of a set wait for a second person: the form sends the others again.
+ if(r.status===409&&r.code==="observation_set_held"&&r.ids){const plain=reject(409,r.code);return new Response(JSON.stringify({status:409,code:r.code,observationIds:r.ids}),{status:409,headers:plain.headers});}
  if(r.status!==200)return mapRefusal(r.status,r.code);
  const b=r.body;
  if(Object.keys(b).sort().join(",")!=="auditDigest,replay,revision"||!Number.isSafeInteger(b.revision)||b.revision<1||

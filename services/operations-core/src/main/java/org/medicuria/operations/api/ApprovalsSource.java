@@ -15,6 +15,8 @@ import org.medicuria.operations.domain.OperationWorkflow;
  * amountMinor, currency, stage, version.
  */
 public interface ApprovalsSource {
+ /** A moment read from the database, with its zone ("2026-12-24T10:11:12.100Z"): a time without one is read by the browser as its own local time. */
+ static String moment(Object at){return at instanceof java.sql.Timestamp t?t.toInstant().toString():at==null?null:String.valueOf(at);}
  /** The module code shown on the item, for example M19. */
  String module();
  /** Items waiting for the viewer's decision, oldest first. Empty when the viewer has no deciding permission here. */

@@ -80,6 +80,18 @@ test("demo sign-in is one labelled drop-down of the drawn roles, grouped by draw
  assert.ok(demoRole("job-medicaldirector"));
  const disabled=await render("en",false);assert.doesNotMatch(disabled,/<form /);assert.match(disabled,/href="\/api\/operations\/auth\/start"/);
 });
+// Owner 2026-12-24: a larger seal above the hospital's name, and the panel's and the form's words centred.
+test("the hospital seal is large, keeps its place while loading, and the words are centred under it",async()=>{
+ const html=await render("en");
+ const seal=html.match(/<img[^>]*class="gseal"[^>]*>/)[0];
+ assert.match(seal,/width="168"/);assert.match(seal,/height="168"/);
+ for(const size of ["168px","128px","104px"])assert.ok(css.includes("--logo:"+size),size);
+ assert.match(css,/\.gbrand\)\{--logo:168px;[^}]*text-align:center/);
+ assert.match(css,/\.gform\) h2\{text-align:center!important\}/);
+ const service=readFileSync(path.join(root,"services/staff-signin/src/main/resources/drawn-gate.css"),"utf8");
+ assert.match(service,/#gate\.gx \.gseal\{width:168px;height:168px;/);
+ assert.match(service,/^\.in\{width:100%/m,"the generated sheet still carries the drawing's field and button rules");
+});
 test("the demo picker is flat and uses shared control tokens",async()=>{
  assert.doesNotMatch(picker,/role="tab"|<details|isExtra/);
  assert.match(css,/\.pickerSelect\{[^}]*min-height:var\(--control-height\)/);

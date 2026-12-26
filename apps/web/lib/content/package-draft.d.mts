@@ -1,0 +1,11 @@
+type Activation={subjectType:string;subjectId:string;subjectKey:string;status:string};
+type Version={packageKey:string;sourceAttribution:string;definition?:unknown;goldenCases?:{caseName:string;facts:unknown;expected:unknown}[];dependsOn?:{key:string}[]};
+export function packageInForce(activations:unknown,key:string|null|undefined):Activation|"choose"|null;
+export function draftFrom(version:Version):{key:string;source:string;def:string;golden:string;deps:string};
+export function withUsual(definition:Record<string,unknown>,systems:unknown,published?:Record<string,{code:string;status:string}[]>):{definition:Record<string,unknown>;dependsOn:string[];missing:string[];added:number};
+export function routesFor(definition:unknown,entryRoute:string):string[];
+export type LeftOut={rules:string[];codes:{kind:string;code:string}[];groups:{name:string;whole:boolean;routes:string[]}[]};
+export function leftOut(inForce:unknown,draft:unknown):LeftOut|null;
+export function againstForce(call:(method:"GET",path:string)=>Promise<{ok:boolean;data?:any}>,key:string,definition:unknown):Promise<LeftOut&{version:number}|"unread"|null>;
+export function endOf(days:number,now?:number):string|null;
+export function approvedUntil(approvals:unknown):string|null;

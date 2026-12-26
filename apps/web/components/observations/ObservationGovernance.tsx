@@ -12,6 +12,7 @@ import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import "./observation-governance.css";
 import {csrfHeader} from "../../lib/clinical-bff";
 import {handoffText,observationReason} from "../../lib/observations/source-reasons.mjs";
+import {DISCARD_REASONS,RELEASE_REASONS} from "../../lib/observations/resolution-reasons";
 import {MEASUREMENT_CHOICES,unitsOf} from "../../lib/observations/measurement-choices.mjs";
 
 /** M06 reviewed-policy governance and quarantine panels. Every number is typed by a clinician; none is defaulted here.
@@ -30,7 +31,7 @@ const t={
   refused:"This request was not accepted. Nothing was changed.",unavailable:"The record could not be reached just now.",invalid:"Complete the required fields.",
   qTitle:"Quarantine queue",qIntro:"Values held back by the hospital's reviewed rules. The held value itself is never shown. A different person from the one who held the value decides on each item.",
   more:"Load more",empty:"No value is held.",patient:"Patient",operation:"Step",code:"Measurement",unit:"Unit",reason:"Reason",at:"Held at",
-  resolutionCode:"Resolution code (capitals, digits, underscore)",release:"Release",discard:"Discard",
+  resolutionCode:"Reason for the decision",release:"Release",discard:"Discard",
   relTitle:"Released, awaiting re-entry",relIntro:"A different person released these. Entering one again records it once as an unverified observation; it still needs independent verification.",
   reenter:"Enter the observation again",reentered:"Entered again once; verification is still required.",emptyRel:"No released value is waiting.",enc:"Visit",
   pTitle:"Observation policy review",pIntro:"A rule is proposed with a cited source and takes effect only once it is activated. Your hospital decides whether another person must activate it. No rule exists by default.",
@@ -42,7 +43,7 @@ const t={
   refused:"Cette demande n’a pas été acceptée. Rien n’a été modifié.",unavailable:"Le dossier n’a pas pu être consulté à l’instant.",invalid:"Renseignez les champs obligatoires.",
   qTitle:"File de quarantaine",qIntro:"Valeurs retenues par les règles validées de l’hôpital. La valeur retenue n’est jamais affichée. Une autre personne que celle qui a retenu la valeur décide pour chaque élément.",
   more:"Charger la suite",empty:"Aucune valeur n’est retenue.",patient:"Patient",operation:"Étape",code:"Mesure",unit:"Unité",reason:"Motif",at:"Retenu le",
-  resolutionCode:"Code de résolution (majuscules, chiffres, souligné)",release:"Libérer",discard:"Écarter",
+  resolutionCode:"Motif de la décision",release:"Libérer",discard:"Écarter",
   relTitle:"Libérés, en attente de réinsertion",relIntro:"Une autre personne les a libérés. La nouvelle saisie enregistre l’élément une seule fois comme observation non vérifiée ; une vérification indépendante reste requise.",
   reenter:"Saisir de nouveau l’observation",reentered:"Saisie de nouveau une seule fois ; la vérification reste requise.",emptyRel:"Aucune valeur libérée en attente.",enc:"Séjour",
   pTitle:"Révision des politiques d’observation",pIntro:"Une règle est proposée avec une source citée et ne prend effet qu’une fois activée. Votre hôpital décide si une autre personne doit l’activer. Aucune règle n’existe par défaut.",
@@ -109,7 +110,8 @@ export function QuarantineQueue(){
  },[]);
  const resolve=useCallback(async(id:string,release:boolean)=>{
   const resolutionCode=(codes[id]??"").trim();
-  if(!/^[A-Z][A-Z0-9_]{2,63}$/.test(resolutionCode)){setPhase("invalid");return;}
+  // A reason of the other decision ("Release" with "Wrong patient") is not one for this decision.
+  if(!(release?RELEASE_REASONS:DISCARD_REASONS).some(r=>r.code===resolutionCode)){setPhase("invalid");return;}
   setPhase("saving");setMsg("");
   try{
    const r=await post("/api/clinical/observation-governance/quarantine/"+id+"/resolve",{release,resolutionCode});
@@ -130,7 +132,8 @@ export function QuarantineQueue(){
   {items.length>0&&<ul className="syn-m06-list">{items.map(i=><li key={i.quarantineId}>
    <dl><dt>{x.patient}</dt><dd>{patientLabel(who[i.patientId],lang)}</dd><dt>{x.operation}</dt><dd>{observationStep(i.operation,lang)}</dd><dt>{x.code}</dt><dd>{i.code}</dd><dt>{x.unit}</dt><dd>{i.unit}</dd>
     <dt>{x.reason}</dt><dd>{i.reason}</dd><dt>{x.at}</dt><dd><time dateTime={i.at}>{when(i.at)}</time></dd></dl>
-   <label>{x.resolutionCode}<input value={codes[i.quarantineId]??""} maxLength={64} autoComplete="off" onChange={e=>setCodes(c=>({...c,[i.quarantineId]:e.target.value.toUpperCase()}))}/></label>
+   <label>{x.resolutionCode}<select value={codes[i.quarantineId]??""} onChange={e=>setCodes(c=>({...c,[i.quarantineId]:e.target.value}))}><option value="">{x.choose}</option>
+    {([[x.release,RELEASE_REASONS],[x.discard,DISCARD_REASONS]] as const).map(([label,list])=><optgroup key={label} label={label}>{list.map(r=><option key={r.code} value={r.code}>{lang==="fr"?r.fr:r.en}</option>)}</optgroup>)}</select></label>
    <div className="syn-m06-actions">
     <button type="button" className="button button-secondary" disabled={busy} onClick={()=>{void sure(x.release,i.patientId).then(ok=>{if(ok)void resolve(i.quarantineId,true);});}}><Check aria-hidden="true"/>{x.release}</button>
     <button type="button" className="button button-danger" disabled={busy} onClick={()=>{void sure(x.discard,i.patientId,true).then(ok=>{if(ok)void resolve(i.quarantineId,false);});}}><Trash2 aria-hidden="true"/>{x.discard}</button>

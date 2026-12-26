@@ -179,29 +179,40 @@ public class PortalStore {
    return new Reply(201,result("accounts",actor,id));
   });
  }
- /** Records that the patient's identity was checked. Needs m18:account_verify and never the person who invited the patient. */
+ /** Whether the person who invited may also check the identity and open the account (hospital setting, yes as shipped). Inside a scoped transaction. */
+ private boolean onePerson(Actor actor){return Boolean.TRUE.equals(setting(actor,"m18.onePersonOpensAccount"));}
+ /** The rule in force, so that the page offers one press or tells who comes next. */
+ public Map<String,Object> openingRule(Actor actor){
+  actor.require("m18:read");
+  return scoped(actor,()->Map.of("onePerson",onePerson(actor)));
+ }
+ /** Records that the patient's identity was checked, with the reference of the check. Needs m18:account_verify; another person than the inviter unless
+  * the hospital lets one person open an account. The stamp sent here is only the installation value: the database puts the hospital's own choice on it. */
  public Reply verifyAccount(Actor actor,UUID key,UUID id,Verification v){
   actor.require("m18:account_verify");
   if(v==null)throw new Problem("invalid_evidence");
   return command(actor,key,"VERIFY_ACCOUNT",List.of(id,v),()->{
    var a=row("accounts",actor,id);version(a,v.expectedVersion());
    accountTransition((String)a.get("status"),"VERIFIED");
-   if(actor.id().equals(a.get("inviter_id")))throw new Problem("independent_checker_required");
+   boolean alone=onePerson(actor);
+   if(!alone&&actor.id().equals(a.get("inviter_id")))throw new Problem("independent_checker_required");
    return step(actor,key,"accounts","account",id,v.expectedVersion(),"VERIFY",
-    "status='VERIFIED',verified_by=?,identity_evidence_ref=?",actor.id(),v.evidenceRef());
+    "status='VERIFIED',verified_by=?,identity_evidence_ref=?,verify_alone_allowed=?",actor.id(),v.evidenceRef(),alone);
   });
  }
- /** Opens the account for use. Needs m18:account_activate and a person who neither invited nor verified the patient. */
+ /** Opens the account for use, only after the identity check. Needs m18:account_activate; a person who neither invited nor verified the patient, unless
+  * the hospital lets one person open an account. */
  public Reply activateAccount(Actor actor,UUID key,UUID id,Version v){
   actor.require("m18:account_activate");
   if(v==null)throw new Problem("invalid_version");
   return command(actor,key,"ACTIVATE_ACCOUNT",List.of(id,v),()->{
    var a=row("accounts",actor,id);version(a,v.expectedVersion());
    accountTransition((String)a.get("status"),"ACTIVE");
-   if(actor.id().equals(a.get("verified_by"))||actor.id().equals(a.get("inviter_id")))
+   boolean alone=onePerson(actor);
+   if(!alone&&(actor.id().equals(a.get("verified_by"))||actor.id().equals(a.get("inviter_id"))))
     throw new Problem("independent_checker_required");
    return step(actor,key,"accounts","account",id,v.expectedVersion(),"ACTIVATE",
-    "status='ACTIVE',activated_by=?",actor.id());
+    "status='ACTIVE',activated_by=?,open_alone_allowed=?",actor.id(),alone);
   });
  }
  /** Blocks an account, with a reason. Needs m18:account_manage. */
@@ -418,7 +429,8 @@ public class PortalStore {
    "ORDER BY revision DESC LIMIT 1",Boolean.class,actor.cell(),actor.facility(),subject).contains(Boolean.TRUE);
  }
  /** Installation values of the settings an administrator can change (PortalAdminStore.KEYS). Open and at once until the service sets them at start. */
- private volatile Map<String,Object> settingDefaults=Map.of("m18.portalOpen",true,"m18.resultsReleaseHours",0L,"m18.patientAppointmentRequests",true);
+ private volatile Map<String,Object> settingDefaults=Map.of("m18.portalOpen",true,"m18.resultsReleaseHours",0L,"m18.patientAppointmentRequests",true,
+  "m18.onePersonOpensAccount",true);
  void settingDefaults(Map<String,Object> values){this.settingDefaults=Map.copyOf(values);}
  /** The setting in force: the newest applied change, else the installation value. Call it inside a scoped transaction. */
  Object setting(Actor actor,String key){
@@ -472,15 +484,20 @@ public class PortalStore {
  /** Common staff list. Needs m18:read. The table name must be in the fixed list, because it becomes part of the query. */
  /** The states in which a row still waits for the staff. */
  private static final String WAITING="'REQUESTED','OPEN','PENDING','INVITED','VERIFIED'";
- /** One staff list. What still waits comes first, the oldest at the top: when the list is cut, a finished row is lost, never a patient's request. */
+ /** The usual order: what still waits first, the oldest at the top. When the list is cut, a finished row is lost, never a patient's request. */
+ private static final String OLDEST_WAITING_FIRST="CASE WHEN to_jsonb(t)->>'status' IN ("+WAITING+") THEN created_at END ASC NULLS LAST,created_at DESC,id";
+ /** Conversations stay OPEN after an answer, so their state does not say who waits. The last writer does: a patient without an answer comes first, the
+  *  newest message at the top, then the answered ones and last the closed ones. A new message is therefore never cut off by old conversations. */
+ private static final String UNANSWERED_FIRST="CASE WHEN t.status<>'OPEN' THEN 2 WHEN (SELECT m.sender_kind FROM medicuria_portal.messages m WHERE m.cell_id=t.cell_id "+
+  "AND m.facility_id=t.facility_id AND m.thread_id=t.id ORDER BY m.created_at DESC,m.id LIMIT 1)='PATIENT' THEN 0 ELSE 1 END,t.last_message_at DESC,id";
+ /** One staff list, at most 100 rows. */
  public List<Object> listing(Actor actor,String table,int limit){
   actor.require("m18:read");
   if(!TABLES.contains(table))throw new IllegalArgumentException("table");
   int bounded=Math.max(1,Math.min(limit,100));
   return scoped(actor,()->{
    List<String> rows=jdbc.queryForList("SELECT to_jsonb(t)::text FROM medicuria_portal."+table+" t "+
-    "WHERE cell_id=? AND facility_id=? ORDER BY CASE WHEN to_jsonb(t)->>'status' IN ("+WAITING+") THEN created_at END ASC NULLS LAST,"+
-    "created_at DESC,id LIMIT ?",String.class,
+    "WHERE cell_id=? AND facility_id=? ORDER BY "+("message_threads".equals(table)?UNANSWERED_FIRST:OLDEST_WAITING_FIRST)+" LIMIT ?",String.class,
     actor.cell(),actor.facility(),bounded);
    List<Object> out=new ArrayList<>();
    for(String r:rows)out.add(decode(r));

@@ -694,14 +694,29 @@ public class TimeService {
   Map<String,Object> x=old.isEmpty()?null:old.getFirst();ZoneId z=db.zone(a);
   Instant from=in!=null?day.atTime(in).atZone(z).toInstant():x==null?null:Instant.parse((String)x.get("clockIn"));
   if(from==null)throw new Violation("invalid_attendance",List.of("TIME_IN_REQUIRED"));
-  Instant to=out==null?(x==null||x.get("clockOut")==null?null:Instant.parse((String)x.get("clockOut"))):day.atTime(out).atZone(z).toInstant();
-  if(out!=null&&!to.isAfter(from))to=day.plusDays(1).atTime(out).atZone(z).toInstant(); // a night shift ends on the next day
+  Instant to=out==null?(x==null||x.get("clockOut")==null?null:Instant.parse((String)x.get("clockOut"))):outAfter(day,from,out,z);
   UUID id=insertAttendance(a,cmd,new AttendanceRequest(staffId,day,from,to,"MANUAL",null),x==null?null:(UUID)x.get("id"));
   db.jdbc.update("UPDATE medicuria_hr.attendance_records SET note=? WHERE id=?",note,id);
   if(x==null)return;
   long v=((Number)x.get("version")).longValue()+1;
   db.jdbc.update("UPDATE medicuria_hr.attendance_records SET status='CORRECTED',version=version+1 WHERE id=?",x.get("id"));
   db.audit(a,cmd,"ATTENDANCE",(UUID)x.get("id"),"CORRECTED",(String)x.get("status"),"CORRECTED",v,m("replacedBy",id.toString()));
+ }
+ /**
+  * Approved overtime becomes an attendance record of its own that waits for review; the entry of the ordinary shift stays. Nothing is written when
+  * the recorded hours of that person already hold the whole time.
+  */
+ void captureOvertime(Actor a,UUID cmd,UUID staffId,LocalDate day,LocalTime in,LocalTime out,String note){
+  ZoneId z=db.zone(a);
+  Instant from=day.atTime(in).atZone(z).toInstant(),to=outAfter(day,from,out,z);
+  if(!db.rows("SELECT 1 FROM medicuria_hr.attendance_records WHERE staff_id=? AND status IN ('CAPTURED','APPROVED') AND clock_in<=? AND clock_out>=?",staffId,Timestamp.from(from),Timestamp.from(to)).isEmpty())return;
+  UUID id=insertAttendance(a,cmd,new AttendanceRequest(staffId,day,from,to,"MANUAL",null),null);
+  db.jdbc.update("UPDATE medicuria_hr.attendance_records SET note=? WHERE id=?",note,id);
+ }
+ /** The time out after the time in: a night shift, or work past midnight, ends on the next day. */
+ private static Instant outAfter(LocalDate day,Instant from,LocalTime out,ZoneId z){
+  Instant same=day.atTime(out).atZone(z).toInstant();
+  return same.isAfter(from)?same:day.plusDays(1).atTime(out).atZone(z).toInstant();
  }
  public Reply capture(Actor a,UUID cmd,AttendanceRequest r){
   a.require(Perm.ATTENDANCE_CAPTURE);
@@ -1088,7 +1103,7 @@ public class TimeService {
  private Reply insertLeave(Actor a,UUID cmd,LeaveRequestIn r){
   {
    if(r==null||r.staffId()==null||r.leaveTypeId()==null||r.fromDate()==null||r.toDate()==null||r.toDate().isBefore(r.fromDate())||r.toDate().toEpochDay()-r.fromDate().toEpochDay()>365)throw new Violation("invalid_leave");
-   List<Map<String,Object>> st=db.rows("SELECT status FROM medicuria_hr.staff WHERE id=? FOR SHARE",r.staffId());
+   List<Map<String,Object>> st=db.rows("SELECT status,department_id FROM medicuria_hr.staff WHERE id=? FOR SHARE",r.staffId());
    if(st.isEmpty())throw new Violation("not_found");
    if(!"ACTIVE".equals(st.getFirst().get("status")))throw new Violation("invalid_transition");
    List<Map<String,Object>> lt=db.rows("SELECT * FROM medicuria_hr.leave_types WHERE id=?",r.leaveTypeId());
@@ -1108,22 +1123,21 @@ public class TimeService {
    db.jdbc.update("INSERT INTO medicuria_hr.leave_requests(id,cell_id,facility_id,staff_id,leave_type_id,from_date,to_date,days,status,requested_by,version,reason,cover_staff_id) VALUES (?,?,?,?,?,?,?,?,'SUBMITTED',?,1,?,?)",
     id,a.cell(),a.facility(),r.staffId(),r.leaveTypeId(),Date.valueOf(r.fromDate()),Date.valueOf(r.toDate()),BigDecimal.valueOf(days),a.id(),reason,r.coverStaffId());
    db.audit(a,cmd,"LEAVE",id,"REQUEST",null,"SUBMITTED",1,m("days",days));
-   DecisionNotices.ask(db,a,cmd,DecisionNotices.leave(r.fromDate(),r.toDate()),"/workforce/hr/list/leave/"+id,
-    DecisionRules.leaveJobs(db,DepartmentService.posts(db,a).containsKey(r.staffId().toString())));
+   DecisionRules.askForLeave(db,a,cmd,DecisionNotices.leave(r.fromDate(),r.toDate()),id,r.staffId(),st.getFirst().get("departmentId"));
    return new Reply(201,db.one("SELECT * FROM medicuria_hr.leave_requests WHERE id=?",id));
   }
  }
  /**
   * Another person approves or refuses; never the one who asked and never the person who goes on leave. A refusal needs a reason.
-  * The leave of a head or assistant is decided by whom the hospital chose (setting head_leave_approver), all other leave by m24:leave_decide.
+  * The leave of a head or assistant is decided by whom the hospital chose (setting head_leave_approver), all other leave by the head of the
+  * department, the director where there is no head, or Human Resources (setting staff_leave_approver).
   */
  public Reply decideLeave(Actor a,UUID cmd,UUID id,Decision d){
-  if(!a.has(Perm.DEPARTMENT_HEAD_MANAGE))a.require(Perm.LEAVE_DECIDE);
   return db.command(a,cmd,"LEAVE_DECIDE|"+id,d,()->{
    List<Map<String,Object>> rows=db.rows("SELECT * FROM medicuria_hr.leave_requests WHERE id=? FOR UPDATE",id);
    if(rows.isEmpty())throw new Violation("not_found");
    Map<String,Object> x=rows.getFirst();
-   DecisionRules.requireLeave(db,a,DepartmentService.posts(db,a).containsKey(x.get("staffId").toString()));
+   DecisionRules.requireLeave(db,a,x.get("staffId"));
    if(((Number)x.get("version")).longValue()!=d.expectedVersion())throw new Violation("stale_version");
    if(!"SUBMITTED".equals(x.get("status")))throw new Violation("invalid_transition");
    if(a.id().equals(x.get("requestedBy")))throw new Violation("decider_must_be_independent");
@@ -1148,13 +1162,12 @@ public class TimeService {
   * leave_endings (V1549). The days not taken are free again and the roster accepts the person from the next day.
   */
  public Reply endLeave(Actor a,UUID cmd,UUID id,LeaveEndIn r){
-  if(!a.has(Perm.DEPARTMENT_HEAD_MANAGE))a.require(Perm.LEAVE_DECIDE);
   return db.command(a,cmd,"LEAVE_END|"+id,r,()->{
    if(r==null||r.reason()==null||r.reason().isBlank()||r.reason().strip().length()>300)throw new Violation("reason_required");
    List<Map<String,Object>> rows=db.rows("SELECT l.*,t.paid FROM medicuria_hr.leave_requests l JOIN medicuria_hr.leave_types t ON t.id=l.leave_type_id WHERE l.id=? FOR UPDATE OF l",id);
    if(rows.isEmpty())throw new Violation("not_found");
    Map<String,Object> x=rows.getFirst();
-   DecisionRules.requireLeave(db,a,DepartmentService.posts(db,a).containsKey(x.get("staffId").toString()));
+   DecisionRules.requireLeave(db,a,x.get("staffId"));
    if(DepartmentService.isSelf(db,x.get("staffId")))throw new Violation("decider_is_subject");
    if(((Number)x.get("version")).longValue()!=r.expectedVersion())throw new Violation("stale_version");
    LocalDate from=LocalDate.parse((String)x.get("fromDate")),to=LocalDate.parse((String)x.get("toDate"));
@@ -1183,7 +1196,7 @@ public class TimeService {
   if(page<0||size<1||size>100)throw new Violation("invalid_pagination");
   return db.scoped(a,()->{
    List<Object> args=new ArrayList<>();StringBuilder w=new StringBuilder(" WHERE true");
-   // V1538: the head and the assistant see the leave of the own department, to plan the roster; deciding still needs m24:leave_decide.
+   // V1538: the head and the assistant see the leave of the own department, to plan the roster and to decide it (setting staff_leave_approver).
    // 22 December 2026: whoever may read the private part of a staff file also reads the leave of that one person (administrator).
    if(!a.has(Perm.LEAVE_READ)&&!(staff!=null&&a.readsPrivate()))ledDepartmentsOnly(a,w,args,"s.department_id");
    if(staff!=null){w.append(" AND l.staff_id=?");args.add(staff);}
@@ -1198,11 +1211,10 @@ public class TimeService {
     "(SELECT c.family_name||' '||c.given_name FROM medicuria_hr.staff c WHERE c.id=l.cover_staff_id) AS cover_name,"+END_REASON+",l.version,"+
     "(l.from_date-(l.created_at AT TIME ZONE ?)::date)<? AS short_notice"+f+w+
     " ORDER BY l.from_date DESC,l.id LIMIT ? OFFSET ?",args.toArray());
-   Map<String,String> posts=DepartmentService.posts(db,a);boolean heads=DecisionRules.decidesHeadLeave(db,a);
+   var right=DecisionRules.leaveRight(db,a);
    for(var x:rows){
-    String post=posts.get(x.get("staffId").toString());
-    x.put("post",post);
-    boolean decides=(post==null?a.has(Perm.LEAVE_DECIDE):heads)&&!DepartmentService.isSelf(db,x.get("staffId"));
+    x.put("post",right.posts().get(x.get("staffId").toString()));
+    boolean decides=right.over(x.get("staffId"),x.get("departmentId"))&&!DepartmentService.isSelf(db,x.get("staffId"));
     // Why somebody is away can be private: only who decides it, or asked for it, reads the reason. Who covers is for everybody who plans.
     if(!decides&&!a.id().equals(x.get("requestedBy")))x.put("reason",null);
     x.put("canDecide","SUBMITTED".equals(x.get("status"))&&decides&&!a.id().equals(x.get("requestedBy")));

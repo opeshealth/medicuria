@@ -16,6 +16,10 @@ import {call,OperationsError} from "../../lib/facility-configuration/api";
 import {commandOnce} from "../../lib/operations/command-once";
 import {uuidV4} from "../../lib/uuid";
 import {useCurrencyCode} from "../../lib/facility-currency";
+import {facilityToday} from "../../lib/facility-profile";
+import {getRequestUnits} from "../../lib/stock-requests/api";
+import {OPTION_SOURCES,toOptions} from "./stock-form-options";
+import {listRows} from "./stock-lists";
 
 type Lang="en"|"fr";
 type Row=Record<string,unknown>;
@@ -51,10 +55,18 @@ function useReasonCodes(key:string,fr:boolean):[string,string][]{
 /** Requests everything a ward holds below its agreed level. */
 function BelowPar({lang,onClose}:{lang:Lang;onClose:()=>void}){
  const fr=lang==="fr";
- const fields:FieldSpec[]=[{name:"unitCode",label:fr?"Service":"Unit",required:true},{name:"neededBy",label:fr?"Requis pour le":"Needed by",type:"date",required:true},
+ // The person's own departments; the stock office, which has none, chooses from all of them. One department is chosen already.
+ const [units,setUnits]=useState<[string,string][]|null>(null);
+ useEffect(()=>{let live=true;
+  void getRequestUnits().catch(()=>[]).then(async own=>own.length?own.map(u=>[u.unitCode,u[lang]||u.unitCode] as [string,string]):toOptions("departments",await listRows(OPTION_SOURCES.departments.path).catch(()=>[]),false,lang==="fr"))
+   .then(v=>{if(live)setUnits(v);},()=>{if(live)setUnits([]);});
+  return ()=>{live=false;};},[lang]);
+ // Departments that cannot be read leave the field free to type.
+ const fields:FieldSpec[]=[units?.length?{name:"unitCode",label:fr?"Service":"Unit",type:"select",required:true,options:units,value:units.length===1?units[0][0]:undefined}:{name:"unitCode",label:fr?"Service":"Unit",required:true},
+  {name:"neededBy",label:fr?"Requis pour le":"Needed by",type:"date",required:true,value:facilityToday()},
   {name:"priority",label:fr?"Priorité":"Priority",type:"select",required:true,value:"ROUTINE",options:[["ROUTINE",fr?"Normal":"Routine"],["URGENT",fr?"Urgent":"Urgent"],["EMERGENCY",fr?"Urgence":"Emergency"]]},
   {name:"reason",label:fr?"Motif":"Reason",type:"textarea",required:true,value:fr?"Remise à niveau du service":"Unit top-up to par"}];
- return <FormDialog lang={lang} title={fr?"Demander ce qui est sous le niveau":"Request what is below par"} fields={fields} ok={fr?"Demander":"Request"} close={fr?"Fermer":"Close"} onClose={onClose}
+ return <FormDialog key={units?"ready":"reading"} lang={lang} title={fr?"Demander ce qui est sous le niveau":"Request what is below par"} fields={fields} ok={fr?"Demander":"Request"} close={fr?"Fermer":"Close"} onClose={onClose}
   onSubmit={async v=>{try{await commandOnce(OFFICE+"par-levels/request-below-par",{unitCode:v.unitCode?.trim().toUpperCase(),neededBy:v.neededBy,priority:v.priority,reason:v.reason,submit:true,commandId:uuidV4()});onClose();return null;}
    catch(e){return say(code(e),fr);}}}/>;
 }
@@ -93,10 +105,16 @@ function NewRequisition({lang,onClose}:{lang:Lang;onClose:()=>void}){
 /** Records the reason for a count difference or for the use on a ward. */
 function RecordReason({kind,lang,onClose}:{kind:"COUNT"|"WARD_CONSUMPTION";lang:Lang;onClose:()=>void}){
  const fr=lang==="fr";const opts=useReasonCodes(kind==="COUNT"?"adjustment_reasons":"ward_consumption_reasons",fr);
- const fields:FieldSpec[]=[kind==="COUNT"?{name:"subjectRef",label:fr?"Comptage (référence)":"Count (reference)",required:true}:{name:"subjectRef",label:fr?"Service":"Unit",required:true},
+ // The count is chosen from the counts on record; the service keeps its number.
+ const [counts,setCounts]=useState<[string,string][]|null|"failed">(null);
+ useEffect(()=>{if(kind!=="COUNT")return;let live=true;
+  void listRows(OPTION_SOURCES.counts.path).then(r=>{if(live)setCounts(toOptions("counts",r));},()=>{if(live)setCounts("failed");});
+  return ()=>{live=false;};},[kind,fr]);
+ const list=Array.isArray(counts)?counts:[];
+ const fields:FieldSpec[]=[kind==="COUNT"?{name:"subjectRef",label:fr?"Comptage":"Count",type:"select",required:true,options:list,value:list.length===1?list[0][0]:undefined}:{name:"subjectRef",label:fr?"Service":"Unit",required:true},
   ...(kind==="WARD_CONSUMPTION"?[{name:"month",label:fr?"Mois (AAAA-MM)":"Month (YYYY-MM)",required:true} as FieldSpec]:[]),
   {name:"reasonCode",label:fr?"Motif":"Reason",type:"select",required:true,options:opts},{name:"narrative",label:fr?"Commentaire":"Note",type:"textarea"}];
- return <FormDialog lang={lang} title={fr?"Noter le motif":"Record reason"} fields={fields} ok={fr?"Enregistrer":"Save"} close={fr?"Fermer":"Close"} onClose={onClose}
+ return <FormDialog key={kind==="COUNT"?String(counts===null):"ready"} lang={lang} title={fr?"Noter le motif":"Record reason"} intro={counts==="failed"?(fr?"Les comptages n’ont pas pu être lus. Fermez et rouvrez.":"The counts could not be read. Close and open again."):kind==="COUNT"&&counts&&!counts.length?(fr?"Aucun comptage n’est enregistré.":"No count is recorded."):undefined} fields={fields} ok={fr?"Enregistrer":"Save"} close={fr?"Fermer":"Close"} onClose={onClose}
   onSubmit={async v=>{try{await commandOnce(OFFICE+"variance-reasons",{kind,subjectRef:v.subjectRef?.trim(),month:v.month||null,reasonCode:v.reasonCode,narrative:v.narrative||null,commandId:uuidV4()});onClose();return null;}
    catch(e){return say(code(e),fr);}}}/>;
 }

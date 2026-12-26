@@ -200,6 +200,24 @@ final class StockOfficeCommandsPgTest {
     new StockOfficeCommandsService.BelowParRequest("WARD-A", LocalDate.now().plusDays(1).toString(), "ROUTINE", "Weekly top-up", true, UUID.randomUUID()))));
  }
 
+ /** The last price was for a box of 100: the reorder is counted in pieces (30 at most, 5 in stock), so its price is per piece. */
+ @Test @SuppressWarnings("unchecked") void reorderPriceOfALinePerPackIsPerIssueUnit() {
+  ready(); var c = commands();
+  UUID item = stockItem("RO-P"), req = UUID.randomUUID();
+  admin().update("INSERT INTO medicuria_operations.stock_reorder_levels(cell_id,facility_id,item_id,reorder_point,reorder_quantity,max_level,updated_by)"
+    + " VALUES(?,?,?,10,20,30,?)", cell, facility, item, keeper);
+  admin().update("INSERT INTO medicuria_operations.stock_item_profiles(cell_id,facility_id,item_id,preferred_supplier_ref,cost_centre,purchase_unit,issue_unit,pack_factor,updated_by)"
+    + " VALUES(?,?,?,?,'STORES','box','piece',100,?)", cell, facility, item, UUID.randomUUID().toString(), keeper);
+  admin().update("INSERT INTO medicuria_operations.stock_item_costs(cell_id,facility_id,item_id,weighted_avg_minor,currency) VALUES(?,?,?,40,'XAF')", cell, facility, item);
+  admin().update("INSERT INTO medicuria_operations.items(id,cell_id,facility_id,module_id,record_type,status,version,created_by,last_actor,fields)"
+    + " VALUES(?,?,?,'M21','REQUISITION','DRAFT',1,?,?,'{\"title\":\"synthetic\"}'::jsonb)", req, cell, facility, keeper, keeper);
+  admin().update("INSERT INTO medicuria_operations.procurement_lines(line_id,cell_id,facility_id,item_id,line_no,description,quantity,unit_price_minor,recorded_by,stock_item_id,unit)"
+    + " VALUES(?,?,?,?,1,'gauze',1,5000,?,?,'box')", UUID.randomUUID(), cell, facility, req, keeper, item);
+  var groups = (List<Map<String, Object>>) c.reorderPreview(actor(keeper, facility, "m22:read")).get("groups");
+  assertEquals(1, groups.size());
+  assertEquals(25L * 50L, ((Number) groups.getFirst().get("amountMinor")).longValue());
+ }
+
  @Test @SuppressWarnings("unchecked") void createRequisitionForAllSkipsItemsWithoutSupplierOrCostCentre() {
   ready(); var c = commands();
   UUID noSupplier = stockItem("RO-1"), noCentre = stockItem("RO-2");

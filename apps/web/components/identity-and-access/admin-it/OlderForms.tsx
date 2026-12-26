@@ -14,6 +14,15 @@ import {UnderDrawnHeading} from "../Drawn15";
 type Older={open:boolean;toggle:()=>void};
 const OlderCtx=createContext<Older|null>(null);
 const SECTION="older-forms";
+/** Brings the form a drawn button promised onto the screen and puts the cursor in it. The forms read their lists first, so the form is waited for, at
+ *  most eight seconds; a page without a form shows the top of its section. */
+function toForm(tries=40){
+ const box=document.getElementById(SECTION),form=box?.querySelector<HTMLElement>("form");
+ if(!form&&tries>0){window.setTimeout(()=>toForm(tries-1),200);return;}
+ const target=form??box;
+ target?.scrollIntoView({block:"start"});
+ (form?.querySelector<HTMLElement>("input:not([type=hidden]):not([disabled]),select:not([disabled]),textarea:not([disabled])")??box)?.focus({preventScroll:true});
+}
 
 /** Around a drawn page that has older forms. */
 export function OlderFormsProvider({children}:{children:ReactNode}){
@@ -30,8 +39,8 @@ export function OlderFormsProvider({children}:{children:ReactNode}){
 export function useOpenOlderForms():(()=>void)|null{
  const older=useContext(OlderCtx);
  return older?()=>{
-  if(!older.open){older.toggle();return;}
-  const box=document.getElementById(SECTION);box?.focus({preventScroll:true});box?.scrollIntoView({block:"start"});
+  if(!older.open)older.toggle();
+  window.setTimeout(()=>toForm(),100);
  }:null;
 }
 

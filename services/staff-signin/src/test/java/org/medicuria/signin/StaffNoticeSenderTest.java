@@ -123,6 +123,19 @@ class StaffNoticeSenderTest {
     } finally { web.stop(0); }
   }
 
+  /** More access for some days: the approver opens the list of access requests, the administrator who asked reads the answer. */
+  @Test void anAccessRequestIsAskedForAndAnsweredInWords() {
+    var ask = StaffNoticeSender.text(notice("REQUEST", 1, "HUMAN_RESOURCES", "ACCESS", null, "Covers the night shift"), false);
+    assertEquals("Access request to approve: Awa Essai", ask.title());
+    assertEquals("Paul Test asks for your approval.\nReason: Covers the night shift", ask.body());
+    assertEquals("/workforce/hr/list/access", ask.link());
+    // The answer, and a request a second administrator decides, open that request and not Onboarding, by a link that M37 takes (OperationWorkflow.staffPage).
+    String request = "/workforce/access/account-onboarding-and-verification?record=" + ACCOUNT;
+    assertEquals(request, StaffNoticeSender.text(notice("DECISION", 1, "HUMAN_RESOURCES", "ACCESS", "APPROVED", null), false).link());
+    assertEquals(request, StaffNoticeSender.text(notice("REQUEST", 1, "SECOND_ADMINISTRATOR", "ACCESS", null, null), false).link());
+    assertEquals("Demande d’accès : demande approuvée, Awa Essai", StaffNoticeSender.text(notice("DECISION", 1, "HUMAN_RESOURCES", "ACCESS", "APPROVED", null), true).title());
+  }
+
   /** An account to open again or a changed job (access_decisions_v1.sql): who asks, who is concerned, and the answer with its reason. */
   @Test void aChangeOfAnAccountIsAskedForAndAnsweredInWords() {
     var ask = StaffNoticeSender.text(notice("REQUEST", 1, "HUMAN_RESOURCES", "REACTIVATE", null, "Back from leave"), false);

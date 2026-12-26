@@ -1,4 +1,5 @@
 "use client";
+import {noteServiceTime,serviceNow} from "./service-clock";
 import {PaperSheetLine} from "../notes/PaperSheetLine";
 import {withPaperLine} from "../../lib/clinical/paper-sheet";
 import {uuidV4} from "../../lib/uuid";
@@ -17,7 +18,8 @@ import {isEncounterNavigation} from "../encounters/encounter-context";
 import {usePatientIdentities,patientLabel} from "../shared-pickers/pickers";
 import {Activity,Baby,Ban,BedDouble,CircleAlert,CircleCheck,ClipboardCheck,ClipboardList,CreditCard,FileText,HeartPulse,Info,MessagesSquare,PenLine,Play,RefreshCw,Save,Send,Siren,Stethoscope,TriangleAlert,Users} from "lucide-react";
 import {VITAL_FIELDS,AVPU,bodyMassIndex,buildObservations,readDeepLink} from "../../lib/triage-vitals.mjs";
-import {arrivalPoint,commandLedger,defaultPoint,fill,outcomeTone,readHandoff,readOrder,recordedVitals,sendTriageSteps,signRefusal,staleChange,type HandoffKind,type RecordedObservation,type SignedStanding,type StepsResult,type TriageStep} from "../../lib/triage-handoff.mjs";
+import {doctorRoomsFirst,roomLabel,roomWarning} from "../../lib/consultation-rooms.mjs";
+import {arrivalPoint,commandLedger,observationSteps,defaultPoint,fill,outcomeTone,readHandoff,readOrder,recordedVitals,sendTriageSteps,signRefusal,staleChange,type HandoffKind,type RecordedObservation,type SignedStanding,type StepsResult,type TriageStep} from "../../lib/triage-handoff.mjs";
 import {stepWords,triageStepOf} from "../../lib/triage/emergency-record.mjs";
 import {SecondClinicianStep} from "./TriagePriorityPanel";
 import {EscalationReminder} from "./EscalationReminder";
@@ -58,7 +60,7 @@ export const ASSESSMENT_TEXT={
   loading:"Loading the triage queue…",empty:"No patient is waiting for triage.",signin:"Your session has ended. Sign in again.",denied:"You do not have access to the triage queue.",failed:"The triage queue could not be loaded. This does not mean nobody is waiting.",stale:"The queue could not be updated just now. The list below may be out of date.",
   hold:"Safety hold",paused:"Queue paused",escalated:"Escalated",
   stageCalled:"The patient has been called. Start the assessment to record findings.",begin:"Start assessment",
-  stageOther:"This patient is not at the assessment step. Assessment opens once the patient is called from the queue.",
+  stageOther:"Triage has not started for this patient. Press the button: the triage form opens on them.",
   stageSigned:"The assessment is signed. The priority can be set now.",
   complaintHeading:"Presenting complaint",complaint:"Presenting complaint and symptoms",complaintHint:"In the patient's words where possible. Up to 2000 characters.",
   vitalsHeading:"Vital signs",vitalsHint:"Fill in the measurements you took. Leave a field empty if it was not measured.",
@@ -114,7 +116,7 @@ export const ASSESSMENT_TEXT={
   loading:"Chargement de la file de triage…",empty:"Aucun patient n'attend le triage.",signin:"Votre session a expiré. Reconnectez-vous.",denied:"Vous n'avez pas accès à la file de triage.",failed:"La file de triage n'a pas pu être chargée. Cela ne signifie pas que personne n'attend.",stale:"La file n'a pas pu être mise à jour à l'instant. La liste ci-dessous n'est peut-être plus à jour.",
   hold:"Blocage de sécurité",paused:"File suspendue",escalated:"Escaladé",
   stageCalled:"Le patient a été appelé. Commencez l'évaluation pour saisir les constats.",begin:"Commencer l'évaluation",
-  stageOther:"Ce patient n'est pas à l'étape d'évaluation. L'évaluation s'ouvre dès que le patient est appelé depuis la file.",
+  stageOther:"Le triage de ce patient n'a pas commencé. Appuyez sur le bouton\u00a0: la fiche de triage s'ouvre pour ce patient.",
   stageSigned:"L'évaluation est signée. La priorité peut être définie maintenant.",
   complaintHeading:"Motif de consultation",complaint:"Motif de consultation et symptômes",complaintHint:"Avec les mots du patient si possible. 2000 caractères maximum.",
   vitalsHeading:"Signes vitaux",vitalsHint:"Saisissez les mesures effectuées. Laissez vide ce qui n'a pas été mesuré.",
@@ -253,7 +255,7 @@ export function TriageAssessmentWorkspace(){
   const fail=(state:"login"|"denied"|"error")=>{if(loaded.current)setStale(true);else{setRows([]);setQueueState(state);}return null;};
   const reading:Promise<Row[]|null>=(async()=>{
    try{
-    const r=await fetch("/api/clinical/triage/facility-queue?view=FACILITY_QUEUE",{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}});
+    const r=await fetch("/api/clinical/triage/facility-queue?view=FACILITY_QUEUE",{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}});noteServiceTime(r);
     const v=r.status===200?await r.json() as {items?:Row[];canSendToConsultation?:unknown}:null;
     // A newer read has started since: its answer is the one shown, and the one this caller receives.
     if(!queueOrder.newest(turn))return latestQueue.current;
@@ -271,7 +273,7 @@ export function TriageAssessmentWorkspace(){
    const r=await fetch(CONSULTATION+"/points",READ);
    const v=r.status===200?await r.json() as {points?:Point[]}:null;
    if(!v||!Array.isArray(v.points)){setPointsState("failed");return;}
-   setPoints(v.points.filter(p=>p&&p.active===true&&typeof p.pointId==="string"));setPointsState("ready");
+   setPoints(doctorRoomsFirst(v.points.filter(p=>p&&p.active===true&&typeof p.pointId==="string")));setPointsState("ready");
   }catch{setPointsState("failed");}
  },[]);
  /** The patient's arrival ticket only preselects the point; when it cannot be read the nurse chooses. */
@@ -380,7 +382,7 @@ export function TriageAssessmentWorkspace(){
  async function begin(){if(busy||!row)return;setBusy("begin");setNotice(null);try{const {result,fresh}=await run(row,[{action:"ASSESSMENT_BEGIN"}]);if(result.kind!=="done")explain(result,row,fresh,"begin");}finally{setBusy("");}}
  async function save(e:React.FormEvent){
   e.preventDefault();if(busy||!row)return;setNotice(null);
-  const built=buildObservations({...form,glucose:glucoseToMmol(form.glucose,options.glucoseUnit)},new Date(),()=>uuidV4(),row?.arrivedAt) as {errors:Record<string,string>;observations:Record<string,string>[]};
+  const built=buildObservations({...form,glucose:glucoseToMmol(form.glucose,options.glucoseUnit)},serviceNow(),()=>uuidV4(),row?.arrivedAt) as {errors:Record<string,string>;observations:Record<string,string>[]};
   const complaint=form.complaint.trim(),flags=form.redFlags.trim();
   const typed=flags?complaint+"\n"+t.redFlagsPrefix+flags:complaint;
   // The pregnancy answer stands in the triage note, where the doctor's screens read it; without a new complaint the recorded note is kept.
@@ -400,7 +402,7 @@ export function TriageAssessmentWorkspace(){
   try{
    const stable=built.observations.map(o=>{const key=[row?.caseId,o.code,o.value,form.takenAt].join("|");const kept=measured.current.get(key)??o;measured.current.set(key,kept);return kept;});
    const fieldsOf=(code:string):(keyof Form)[]=>code==="AVPU"?["avpu"]:code.startsWith("SPO2")?["spo2"]:VITAL_FIELDS.filter(f=>f.code===code).map(f=>f.key as keyof Form);
-   const steps:Step[]=[...(narrative?[{action:"ASSESSMENT_NARRATIVE",extra:{text:narrative},tag:["complaint","redFlags"] as (keyof Form)[]}]:[]),...stable.map(o=>({action:"OBSERVATION_RECORD",extra:{observation:o},tag:fieldsOf(o.code)}))];
+   const steps:Step[]=[...(narrative?[{action:"ASSESSMENT_NARRATIVE",extra:{text:narrative},tag:["complaint","redFlags"] as (keyof Form)[]}]:[]),...observationSteps(stable).map(st=>({...st,tag:stable.flatMap(o=>fieldsOf(o.code))}))];
    const {result,fresh}=await run(row,steps);
    if(result.kind==="done"){
     measured.current.clear();setForm(blank());setErrors({});
@@ -592,12 +594,12 @@ export function TriageAssessmentWorkspace(){
     {noticeLine("begin")}
     <div className={styles.actions}><button type="button" className={styles.primary} disabled={!!busy} onClick={()=>void begin()}><Play aria-hidden="true"/>{busy==="begin"?t.saving:t.begin}</button></div></div>}
    {(row.stage==="ARRIVED"||row.stage==="WAITING")&&<div className={styles.card}>{calm(Info,t.stageOther)}
-    <div className={styles.actions}><Link className={styles.primary} href={`${screenPath("M03-S01")}?${caseQs(row)}`} onClick={handoffClick(row.patientId)} data-m03-next-step={triageStepOf(row)?.step}><Users aria-hidden="true"/>{stepWords(triageStepOf(row)?.step??"held",locale)}</Link></div></div>}
+    <div className={styles.actions}><Link className={styles.primary} href={`${screenPath("M03-S03")}?${caseQs(row)}`} onClick={handoffClick(row.patientId)} data-m03-next-step={triageStepOf(row)?.step}><Users aria-hidden="true"/>{stepWords(triageStepOf(row)?.step??"held",locale)}</Link></div></div>}
    {row.stage==="ASSESSED"&&calm(CircleCheck,t.stageSigned)}
    {row.stage==="ASSESSING"&&<>
     <form className={styles.formStack} onSubmit={e=>void save(e)} noValidate>
      <div className={styles.card}><h2><ClipboardList aria-hidden="true"/>{t.complaintHeading}</h2>
-       <PaperSheetLine lang={locale} disabled={!!busy} onAdd={(line,at)=>setForm(f=>({...f,complaint:withPaperLine(f.complaint,line,true).slice(0,2000),takenAt:row&&Date.parse(at)<Date.parse(row.arrivedAt)?row.arrivedAt:at}))}/>
+       <PaperSheetLine lang={locale} disabled={!!busy} onAdd={(line,at)=>setForm(f=>({...f,complaint:withPaperLine(f.complaint,line,true),takenAt:row&&Date.parse(at)<Date.parse(row.arrivedAt)?row.arrivedAt:at}))}/>
       <div className={styles.field}><label htmlFor="m03-s03-complaint">{t.complaint}</label>
        <textarea id="m03-s03-complaint" rows={3} maxLength={2000} value={form.complaint} onChange={set("complaint")} aria-invalid={errors.complaint?true:undefined} aria-describedby={"m03-s03-complaint-hint"+(errors.complaint?" m03-s03-complaint-err":"")}/>
        <span id="m03-s03-complaint-hint" className={styles.hint}>{t.complaintHint}</span>{errors.complaint&&<span id="m03-s03-complaint-err" className={styles.error}>{errText(t,errors.complaint)}</span>}</div>
@@ -682,8 +684,9 @@ export function TriageAssessmentWorkspace(){
      {sendMode&&<div className={styles.field}><label htmlFor="m03-s03-send-point">{t.point}</label>
       <select id="m03-s03-send-point" ref={pointRef} required value={pointId} aria-invalid={pointMissing&&!pointId?true:undefined} aria-describedby={"m03-s03-send-point-hint"+(pointMissing&&!pointId?" m03-s03-send-point-err":"")}
        onChange={e=>{setChosen({caseId:row.caseId,pointId:e.target.value});setPointMissing(false);}}>
-       <option value="">{t.pointNone}</option>{points.map(p=><option key={p.pointId} value={p.pointId}>{locale==="fr"?p.nameFr:p.nameEn}</option>)}</select>
+       <option value="">{t.pointNone}</option>{points.map(p=><option key={p.pointId} value={p.pointId}>{roomLabel(p,locale)}</option>)}</select>
       <span id="m03-s03-send-point-hint" className={styles.hint}>{t.sendHint}</span>
+      {roomWarning(points,pointId,locale)&&<p className={styles.note} role="status" data-room-without-doctor=""><TriangleAlert aria-hidden="true"/>{roomWarning(points,pointId,locale)}</p>}
       {doctors.length>0&&<span className={styles.hint}>{fill(t.doctors,{names:doctors.join(", ")})}</span>}
       {pointMissing&&!pointId&&<span id="m03-s03-send-point-err" role="alert" className={styles.error}>{t.needPoint}</span>}</div>}
      {canSend&&pointsState==="ready"&&points.length===0&&<p className={styles.note} role="note"><Info aria-hidden="true"/>{t.noPoint}</p>}

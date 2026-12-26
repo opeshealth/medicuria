@@ -83,5 +83,22 @@
   "effect": "restart",
   "state": "working",
   "basis": "On: nobody opens or changes anything in the name of a patient who died; the family asks the records office for a copy of the record. A death mark taken back opens the same access again. Off: the family keeps the access it had. The mark comes from registration (POST /api/v1/portal/patient-deaths, V562)."
+ },
+ {
+  "key": "m18.onePersonOpensAccount",
+  "module": "M18",
+  "labelEn": "One person may check the identity and open a portal account",
+  "labelFr": "Une seule personne peut vérifier l’identité et ouvrir un compte du portail",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "portal-core (M18)",
+  "readApi": "GET /api/v1/portal/admin/settings",
+  "writeApi": "POST /api/v1/portal/admin/settings/changes (a second person approves at /changes/{id}/approve)",
+  "screenId": "M18-S07",
+  "permission": "m18:portal_settings",
+  "effect": "immediate",
+  "state": "working",
+  "basis": "Shortest workable path (owner, December 2026): three different people were needed, so a hospital with one or two records officers could never open an account. It is access for the patient, not for the person who opens it. Always kept: the reference of the identity check, and who did each step, in the audit. The rule in force is stamped on the row at each step and checked by the database (V1572). Installation value MEDICURIA_PORTAL_SETTING_ONE_PERSON_OPENS_ACCOUNT."
  }
 ]

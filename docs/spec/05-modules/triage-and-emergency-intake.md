@@ -81,6 +81,12 @@ How settings work: [configuration](../04-configuration.md).
 ## Connections
 
 - Service: clinical-core. Contract: 13 files, 67 operations.
+<!-- BEGIN FROM MODULE-MAP -->
+- Tables (32, in the database of clinical-core, schema `public`): `triage_*`, `consultation_*`, `m03_*`, `medicuria_triage_open_patients`, `emergency_resuscitation_events`, `emergency_shift_handover*`, `emergency_case_events`, `emergency_settings`, `emergency_settings_*`, `emergency_pre_alert*`.
+- Sends: `triage.escalation.raised`, `triage.reassessment.due`, `consultation.queue.called` to M37; `emergency.consent.not_possible` to M32.
+- Receives: payment before the visit asked from M19; who is on duty asked from M24.
+- Code, web folders and first tests: [module map](../../architecture/MODULE-MAP.md).
+<!-- END FROM MODULE-MAP -->
 - Uses patients (M01), encounters (M04), vital signs (M06), laboratory (M11) and imaging (M12).
 - Asks billing (M19) whether the consultation is paid.
 - Alerts go out through notifications (M37).

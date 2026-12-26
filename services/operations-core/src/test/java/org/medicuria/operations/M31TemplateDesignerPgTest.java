@@ -138,7 +138,7 @@ final class M31TemplateDesignerPgTest {
   new DocumentSigningService(s,jdbc).review(maker(),d.id(),new DocumentSigningService.ReviewRequest(d.version()+1,UUID.randomUUID()));
   return s.one(maker(),"M31",d.id());
  }
- private M31TemplateApi api(OperationsStore s,ESignatureProvider p){return new M31TemplateApi(null,s,p);}
+ private M31TemplateApi api(OperationsStore s,ESignatureProvider p){return new M31TemplateApi(null,s,p,new UsualTemplates(s,new JdbcTemplate(runtime())));}
  @Test void signatureRequestFailsClosedWithoutProviderAndChangesNothing(){
   ready();var s=store();var d=reviewed(s,"en");
   assertEquals("esignature_provider_not_configured",code(()->api(s,new ESignatureProvider.NotConfigured()).requestSignature(maker(),d.id())));

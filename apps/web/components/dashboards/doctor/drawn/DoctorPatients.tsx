@@ -16,6 +16,7 @@ import {QUEUE_API} from "../../../../lib/consultation/queue-client";
 import {parseQueue,type QueueTicket} from "../../../../lib/dashboards/doctor.mjs";
 import {usePatientIdentities} from "../../../shared-pickers/pickers";
 import {PatientTaskLink} from "../../../encounters/PatientTaskLink";
+import {CONSULT_PRESS} from "../../../encounters/consult-press";
 import {showDate} from "../../../../lib/facility-profile";
 import {rowFacts} from "../../../../lib/consultation/queue-row-words.mjs";
 import {useAutoRefresh} from "../../../../lib/app-shell/auto-refresh";
@@ -102,7 +103,7 @@ export function DoctorPatients({lang:asked,initialSub=0}:{lang?:Lang;initialSub?
       <td>{who[r.id]&&!who[r.id].loading?rowFacts({administrativeSex:who[r.id].sex??null,ageYears:who[r.id].age},lang)||"—":"—"}</td>
       <td>{r.at?showDate(r.at,lang):"—"}</td>
       <td><Pill tone="ok">{t.active}</Pill></td>
-      <td><span data-row-actions=""><PatientTaskLink screen="M05-S01" patient={r.id} className={cx.sm+" "+cx.consult}><Ic icon={Stethoscope}/>{t.consult}</PatientTaskLink>
+      <td><span data-row-actions=""><PatientTaskLink query={CONSULT_PRESS} screen="M05-S01" patient={r.id} className={cx.sm+" "+cx.consult}><Ic icon={Stethoscope}/>{t.consult}</PatientTaskLink>
         <PatientTaskLink screen="M01-S03" patient={r.id} className={cx.sm}><Ic icon={FileHeart}/>{t.open}</PatientTaskLink></span></td>
      </tr>)}
     </Table>}

@@ -15,7 +15,7 @@ const rows = execFileSync("docker", ["exec", "-u", "postgres", "medicuria-synthe
 const evidence = new Map();
 for (const [subject, proof, until] of rows) if (!evidence.has(subject)) evidence.set(subject, {proof, until});
 
-const maker = await signIn("directivemaker"), checker = await signIn("directivechecker"), activator = await signIn("directiveactivator"), reader = await signIn("privacyclerk");
+const maker = await signIn("directivemaker"), checker = await signIn("directivechecker"), activator = await signIn("directiveactivator"), reader = await signIn("privacyintake");
 const must = (r, what) => { if (!r.ok) throw new Error(`${what}: HTTP ${r.status} ${JSON.stringify(r.data).slice(0, 160)}`); return r.data; };
 const list = must(await reader.get("/api/privacy/proxy/directives?limit=100"), "list directives");
 const items = Array.isArray(list) ? list : list.items ?? [];

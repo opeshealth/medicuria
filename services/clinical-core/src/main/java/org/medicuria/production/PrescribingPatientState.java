@@ -27,7 +27,8 @@ public final class PrescribingPatientState implements PatientStatePort {
   if("MALE".equalsIgnoreCase(who.sex()))pregnant=false;
   else if(last!=null&&last.bornOn()!=null)sinceBirth=last.bornOn().isAfter(today)?null:(int)ChronoUnit.DAYS.between(last.bornOn(),today);
   // A pregnancy with no birth recorded here counts until 42 completed weeks (WHO, ICD-10: post-term), two weeks after the due date. Later it is not known.
-  else if(last!=null&&!today.isAfter(last.dueDate().plusWeeks(2))){pregnant=true;due=last.dueDate();}
+  // Without a due date she counts as pregnant until a birth or an end is recorded: the warnings stay.
+  else if(last!=null&&!last.ended()&&(last.dueDate()==null||!today.isAfter(last.dueDate().plusWeeks(2)))){pregnant=true;due=last.dueDate();}
   return new PatientState(days,born==null?null:Period.between(born,today).getYears(),who.sex(),pregnant,due,sinceBirth);
  }
 }

@@ -9,13 +9,15 @@ const out=process.env.MEDICURIA_PEER_TOKENS_DIR??"/out";
 if(!/^[0-9a-f-]{36}$/.test(cfg.facility))throw new Error("invalid facility id");
 async function renew(t){
  if(!/^[a-z0-9-]{1,40}$/.test(t.dir))throw new Error("invalid directory name");
+ // programmes-core reads one token per owner module, <facility>.M19.jwt, from one directory (OwnerRecords).
+ if(t.module!==undefined&&!/^M[0-9]{2}$/.test(t.module))throw new Error("invalid module");
  const body=new URLSearchParams({grant_type:"client_credentials",client_id:t.client,client_secret:t.secret,audience:t.audience,medicuria_facility:cfg.facility});
  const r=await fetch(cfg.issuer+"/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body});
  if(!r.ok)throw new Error("issuer answered "+r.status);
  const token=(await r.json()).access_token;
  if(typeof token!=="string"||token.length>8000||token.split(".").length!==3)throw new Error("invalid token");
  mkdirSync(out+"/"+t.dir,{recursive:true,mode:0o755});
- const file=out+"/"+t.dir+"/"+cfg.facility+".jwt";
+ const file=out+"/"+t.dir+"/"+cfg.facility+(t.module?"."+t.module:"")+".jwt";
  writeFileSync(file+".tmp",token,{mode:0o644});renameSync(file+".tmp",file);
 }
 const health=workerHealth();

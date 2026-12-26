@@ -7,6 +7,7 @@ import {DateInput} from "../ui/DateInput";
 import {uuidV4} from "../../lib/uuid";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
+import {detailedPath} from "../../lib/app-shell/detailed-view.mjs";
 import {SHARED_ROWS} from "../identity-and-access/admin-it/shared-rows";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {RefusalState} from "../app-shell/RefusalState";
@@ -326,9 +327,11 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
   void confirmAccessible(t.leave,lang).then(ok=>{if(ok){setDirty(false);if(href)window.location.assign(href);}});
  };
  const zone=facility.configured?facility.timeZone:undefined;
+ /** Day first and the 24-hour clock in both languages: plain "en" would write 12/28/2026, 11:40:00 AM. */
+ const clockLang=lang==="fr"?"fr-FR":"en-GB",WHEN={day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"} as const;
  const when=(iso:string)=>{
-  try{return new Date(iso).toLocaleString(lang,zone?{timeZone:zone}:undefined);}
-  catch{return new Date(iso).toLocaleString(lang);}
+  try{return new Date(iso).toLocaleString(clockLang,{...WHEN,...(zone?{timeZone:zone}:{})});}
+  catch{return new Date(iso).toLocaleString(clockLang,WHEN);}
  };
  const hourOf=(iso:string)=>{
   try{
@@ -342,7 +345,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
   catch{return iso.slice(0,10);}
  };
  const hhmm=(iso:string)=>{
-  try{return new Date(iso).toLocaleTimeString(lang,{hour:"2-digit",minute:"2-digit",...(zone?{timeZone:zone}:{})});}
+  try{return new Date(iso).toLocaleTimeString(clockLang,{hour:"2-digit",minute:"2-digit",...(zone?{timeZone:zone}:{})});}
   catch{return iso.slice(11,16);}
  };
  /** A local day (YYYY-MM-DD) in words, for example "Thu 10 Dec 2026". */
@@ -668,10 +671,10 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
     <option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
   {/* The role menu already lists these pages; the strip is only for a page opened outside the menu frame. */}
   <OutsideShell><nav className={styles.nav} aria-label={t.workflow}>{screens.map(x=>
-   <Link key={x.id} data-screen-id={x.id} href={screenPath(x.id)} aria-current={screen===x.id?"page":undefined} onClick={guard}>
+   <Link key={x.id} data-screen-id={x.id} href={detailedPath(x.id)} aria-current={screen===x.id?"page":undefined} onClick={guard}>
     {(()=>{const NavIcon=SCREEN_ICONS[x.id];return <NavIcon aria-hidden="true"/>;})()}{x[lang]}</Link>)}</nav></OutsideShell>
   {/* The drawn tabs of Appointments: Calendar, Waiting list, Clinic slots (the calendar, waitlist and resource availability screens). */}
-  <nav className={rd.tabs} aria-label={lang==="fr"?"Rendez-vous":"Appointments"} data-drawn-tabs>{DRAWN_TABS.map(x=><Link key={x.id} href={screenPath(x.id)} aria-current={screen===x.id?"page":undefined} onClick={guard}>{x[lang]}</Link>)}</nav>
+  <nav className={rd.tabs} aria-label={lang==="fr"?"Rendez-vous":"Appointments"} data-drawn-tabs>{DRAWN_TABS.map(x=><Link key={x.id} href={detailedPath(x.id)} aria-current={screen===x.id?"page":undefined} onClick={guard}>{x[lang]}</Link>)}</nav>
   {handedPatient&&<div role="status" className={styles.notice+" "+styles.context}>
    <span><strong>{t.handedContext}:</strong> {names(handedPatient)}</span>
    <button type="button" className={act.secondary} onClick={()=>{setHandedPatient("");setForm(f=>f.proofId?f:{...f,patientRef:""});}}><X aria-hidden="true"/>{t.clearContext}</button>
@@ -937,7 +940,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
      </FormSection>
      <FormActions primary={t.createWait} icon={<Hourglass aria-hidden="true"/>} busy={busy} busyLabel={t.busy} disabled={!online}/></form>}
    {screen==="M02-S04"&&panel==="row"&&<>
-    {selected?.resource_id&&<p><Link href={screenPath("M02-S05")}
+    {selected?.resource_id&&<p><Link href={detailedPath("M02-S05")}
      onClick={e=>{guard(e);if(!e.defaultPrevented&&selected.resource_id)writeHandoff({resourceId:selected.resource_id});}}><CalendarSearch aria-hidden="true"/>{t.findSlots}</Link></p>}
     <h2>{t.offer}</h2>
     {selected?<dl>

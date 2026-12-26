@@ -407,7 +407,7 @@ public final class StockOfficeService {
     + "COALESCE((SELECT sum(b.on_hand-b.reserved-b.held) FROM medicuria_operations.stock_balances b"
     + " WHERE b.cell_id=i.cell_id AND b.facility_id=i.facility_id AND b.item_id=i.id),0) AS available,"
     + "COALESCE((SELECT sum(b.on_hand) FROM medicuria_operations.stock_balances b"
-    + " WHERE b.cell_id=i.cell_id AND b.facility_id=i.facility_id AND b.item_id=i.id),0) AS onHand"
+    + " WHERE b.cell_id=i.cell_id AND b.facility_id=i.facility_id AND b.item_id=i.id),0) AS \"onHand\""
     + " FROM medicuria_operations.items i WHERE i.cell_id=? AND i.facility_id=? AND i.module_id='M22'"
     + " AND i.record_type='STOCK_ITEM' AND i.fields->>'controlled'='true' ORDER BY i.fields->>'sku',i.id"), page.args(a.cell(), a.facility())));
  }
@@ -451,7 +451,8 @@ public final class StockOfficeService {
   if (r == null || r.commandId() == null || r.temperatureCelsius() == null
       || r.temperatureCelsius().compareTo(new BigDecimal("-60")) < 0
       || r.temperatureCelsius().compareTo(new BigDecimal("60")) > 0) throw new WorkflowViolation("invalid_temperature");
-  String unit = code(r.unitCode());
+  // The name of a fridge or a room as staff write it ("Fridge 2"), so spaces and accents are allowed.
+  String unit = text(r.unitCode(), 160);
   return store.scoped(a, () -> {
    var prev = jdbc.queryForList("SELECT reading_id FROM medicuria_operations.stock_temperature_readings"
      + " WHERE recorded_by=? AND command_id=?", a.actor(), r.commandId());
@@ -954,6 +955,10 @@ public final class StockOfficeService {
  public record DisposalRequest(UUID itemId, String lot, String bin, long quantity, String reason, String method, UUID commandId) {}
  public Map<String, Object> requestDisposal(OperationWorkflow.Actor a, DisposalRequest r) {
   a.require("m22:count");
+  return openDisposal(a, r);
+ }
+ /** The same request for a form that asked its own right first (a return to the supplier). Another person still approves it before stock leaves. */
+ Map<String, Object> openDisposal(OperationWorkflow.Actor a, DisposalRequest r) {
   if (r == null || r.commandId() == null || r.itemId() == null || r.quantity() < 1 || r.quantity() > 1_000_000_000)
    throw new WorkflowViolation("invalid_disposal");
   if (!Set.of("RETURN_TO_SUPPLIER", "INCINERATION", "ENCAPSULATION", "OTHER").contains(r.method()))
@@ -1472,13 +1477,18 @@ public final class StockOfficeService {
  private static final String OPEN_RECALL="(SELECT r.kind FROM medicuria_operations.stock_recalls r WHERE r.cell_id=h.cell_id AND r.facility_id=h.facility_id"
   +" AND r.lot_code=h.lot_code AND r.status='OPEN' ORDER BY r.created_at LIMIT 1) AS \"openRecallKind\",(SELECT r.reason FROM medicuria_operations.stock_recalls r"
   +" WHERE r.cell_id=h.cell_id AND r.facility_id=h.facility_id AND r.lot_code=h.lot_code AND r.status='OPEN' ORDER BY r.created_at LIMIT 1) AS \"openRecallReason\" ";
+ /** Set while the goods expire soon and wait for one named person: that person, and the receiver's reason. */
+ private static final String CONFIRMATION="(SELECT l.short_dated_approved_by::text FROM medicuria_operations.procurement_receipt_lines l WHERE l.cell_id=h.cell_id"
+  +" AND l.facility_id=h.facility_id AND l.receipt_id=h.receipt_id AND l.line_no=h.line_no AND l.short_dated_rule='"+ShortDatedDelivery.CONFIRMS+"') AS \"confirmBy\","
+  +"(SELECT l.short_dated_reason FROM medicuria_operations.procurement_receipt_lines l WHERE l.cell_id=h.cell_id AND l.facility_id=h.facility_id"
+  +" AND l.receipt_id=h.receipt_id AND l.line_no=h.line_no AND l.short_dated_rule IS NOT NULL) AS \"shortDatedReason\",";
  public List<Map<String,Object>> intakeHolds(OperationWorkflow.Actor a,int limit){
   a.require("m22:read"); bounded(limit);
   return store.scoped(a,()->jdbc.queryForList(
    "SELECT h.hold_id::text AS \"holdId\",r.receipt_ref AS \"receiptRef\",h.line_no AS \"lineNo\",i.fields->>'sku' AS sku,"
    +"i.fields->>'title' AS title,h.stock_item_id::text AS \"itemId\",h.lot_code AS lot,h.bin_code AS bin,h.quantity,h.state,"
    +"h.received_by::text AS \"receivedBy\",h.released_by::text AS \"releasedBy\",h.released_at::text AS \"releasedAt\","
-   +"h.decision_note AS \"decisionNote\",h.created_at::text AS \"createdAt\","+OPEN_RECALL
+   +"h.decision_note AS \"decisionNote\",h.created_at::text AS \"createdAt\","+CONFIRMATION+OPEN_RECALL
    +"FROM medicuria_operations.stock_intake_holds h "
    +"JOIN medicuria_operations.procurement_receipts r ON r.receipt_id=h.receipt_id "
    +"JOIN medicuria_operations.items i ON i.cell_id=h.cell_id AND i.facility_id=h.facility_id AND i.id=h.stock_item_id "
@@ -1494,7 +1504,7 @@ public final class StockOfficeService {
   String note=r.decisionNote()==null||r.decisionNote().isBlank()?null:r.decisionNote().strip();
   if(note!=null&&note.length()>500)throw new WorkflowViolation("invalid_intake_decision");
   return store.scoped(a,()->{
-   var rows=jdbc.queryForList("SELECT stock_item_id,lot_code,bin_code,quantity,state,received_by,release_command_id "
+   var rows=jdbc.queryForList("SELECT stock_item_id,lot_code,bin_code,quantity,state,received_by,release_command_id,receipt_id,line_no "
     +"FROM medicuria_operations.stock_intake_holds WHERE hold_id=? FOR UPDATE",holdId);
    if(rows.size()!=1)throw new WorkflowViolation("not_found");
    var h=rows.getFirst();
@@ -1503,6 +1513,10 @@ public final class StockOfficeService {
     throw new WorkflowViolation("intake_already_decided");
    }
    if(a.actor().equals(h.get("received_by")))throw new WorkflowViolation("maker_checker_denied");
+   var line=jdbc.queryForList("SELECT short_dated_rule,short_dated_approved_by FROM medicuria_operations.procurement_receipt_lines "
+    +"WHERE cell_id=? AND facility_id=? AND receipt_id=? AND line_no=?",a.cell(),a.facility(),h.get("receipt_id"),h.get("line_no"));
+   boolean confirms=release&&!line.isEmpty()&&ShortDatedDelivery.CONFIRMS.equals(line.getFirst().get("short_dated_rule"));
+   if(confirms)ShortDatedDelivery.release(ShortDatedDelivery.CONFIRMS,(UUID)line.getFirst().get("short_dated_approved_by"),a.actor());
    UUID item=(UUID)h.get("stock_item_id");String lot=(String)h.get("lot_code"),bin=(String)h.get("bin_code");
    long qty=num(h.get("quantity"));
    var bal=jdbc.queryForList("SELECT on_hand,held,version FROM medicuria_operations.stock_balances "
@@ -1529,13 +1543,14 @@ public final class StockOfficeService {
     +"decision_note=?,release_command_id=? WHERE hold_id=?",
     release?"RELEASED":"REJECTED",a.actor(),note,r.commandId(),holdId);
    audit(a,"M22",item,release?"INTAKE_RELEASED":"INTAKE_REJECTED",r.commandId(),"intake|"+holdId+"|"+release);
+   if(confirms)audit(a,"M22",item,"SHORT_DATED_CONFIRMED",r.commandId(),"short-dated|"+holdId);
    return intakeView(holdId);
   });
  }
  private Map<String,Object> intakeView(UUID holdId){
   return jdbc.queryForMap("SELECT h.hold_id::text AS \"holdId\",h.stock_item_id::text AS \"itemId\",h.lot_code AS lot,"
    +"h.bin_code AS bin,h.quantity,h.state,h.received_by::text AS \"receivedBy\",h.released_by::text AS \"releasedBy\","
-   +"h.released_at::text AS \"releasedAt\",h.decision_note AS \"decisionNote\","+OPEN_RECALL
+   +"h.released_at::text AS \"releasedAt\",h.decision_note AS \"decisionNote\","+CONFIRMATION+OPEN_RECALL
    +"FROM medicuria_operations.stock_intake_holds h WHERE h.hold_id=?",holdId);
  }
 

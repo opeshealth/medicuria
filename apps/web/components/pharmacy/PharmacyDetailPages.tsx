@@ -25,12 +25,15 @@ import {rowName} from "../../lib/pharmacy/patient-name.mjs";
 import {keepReading} from "../../lib/pharmacy/keep-reading.mjs";
 import {sellingUnitLabel} from "../../lib/pharmacy/selling-unit.mjs";
 import {routeWords} from "../../lib/medication/route-words.mjs";
+import {quantityWords} from "../../lib/pharmacy/quantity-words.mjs";
 import {addDecimals,showDay,stockForProduct,usableBatch} from "../record-detail/medicine-links.mjs";
 import {StateMessage} from "../dashboards/kit";
 import {medicationCall} from "../../lib/medication/client";
 import {bff} from "../../lib/clinical-bff";
 import {call as billingCall} from "../../lib/billing-and-cashier/client";
 import {showMoney} from "../../lib/pharmacy/batch-cost";
+import type {MedicinePrice} from "../../lib/pharmacy/medicine-list";
+import {useMayRead} from "../../lib/app-shell/viewer-access";
 import {MedicineReferenceForms} from "./MedicineReferenceForms";
 import {useMedicineNames} from "./drawn/data";
 import {serverMessage} from "../../lib/clinical/server-message";
@@ -271,7 +274,7 @@ export function PrescriptionDetailPage({orderRef,lang,get,medicine,stateWord}:{o
  const patientName=order?rowName(order,names,lang):"—";
  const medName=product?medicine(product):"—",medTo=medicineHref(product);
  const events:[string,string,ReactNode][]=[
-  ...mine.map((d):[string,string,ReactNode]=>[s(d.reservedAt),at(d.reservedAt),<>{x.dispensed}: {stateWord(d.status)} · {medicine(d.productCode)} × {s(d.quantity)} {s(d.unit)}{d.batchNo?" · "+s(d.batchNo):""}</>]),
+  ...mine.map((d):[string,string,ReactNode]=>[s(d.reservedAt),at(d.reservedAt),<>{x.dispensed}: {stateWord(d.status)} · {medicine(d.productCode)} × {quantityWords(d.quantity,d.unit,lang)}{d.batchNo?" · "+s(d.batchNo):""}</>]),
   ...ex.map((e):[string,string,ReactNode]=>[s(e.openedAt),at(e.openedAt),<>{x.exception}: {x.exKind[s(e.kind)]??s(e.kind)} · {stateWord(e.status)}</>]),
   ...list(substitutions||[]).map((v):[string,string,ReactNode]=>[s(v.requestedAt),at(v.requestedAt),<>{x.substitution}: {medicine(v.substituteProductCode??v.productCode)} · {stateWord(v.status)}</>]),
   ...list(orderNotes||[]).map((n):[string,string,ReactNode]=>[s(n.recordedAt),at(n.recordedAt),<>{x.noteWord}: {s(n.note)}</>]),
@@ -333,7 +336,7 @@ export function PrescriptionDetailPage({orderRef,lang,get,medicine,stateWord}:{o
   <Card title={x.medicines}>
    <Table caption={x.medicines} head={x.cols} none={x.none} rows={product?[[
     medTo?<Link key="m" className={css.med} href={medTo}>{medName}</Link>:<b key="m">{medName}</b>,doseText||notYet("1"),routeText||notYet("2"),freqText||notYet("3"),durationText||notYet("4"),
-    ordered?ordered+" "+unit:"—",given,remaining,stock===false?"—":held.totals.length?held.totals.map(t=>t.available+" "+t.unit).join(", "):"0",
+    ordered?quantityWords(ordered,unit,lang):"—",given,remaining,stock===false?"—":held.totals.length?held.totals.map(t=>quantityWords(t.available,t.unit,lang)).join(", "):"0",
     fefo?<>{s(fefo.batchNo)}<span className={css.small}>{x.exp} {showDay(fefo.expiryDate)}</span></>:"—"]]:[]}/>
    {!m8&&!rx&&<p className={css.g+" "+css.note}>{x.sigGap} <NotYet x={x}/></p>}
   </Card>
@@ -386,6 +389,10 @@ export function DrugDetailPage({medicine:ref,lang,get,stateWord,records=true}:{m
  const refCode=(s((entry as Entry|null)?.productCode)||(UUID.test(ref)?"":ref)).toUpperCase();
  // Hospital-approved reference and relations (pharmacy medicine reference store, approved by a second person).
  const medRef=useRead<Row>(get,/^[A-Z0-9_.-]{1,80}$/.test(refCode)?"medicines/"+refCode+"/reference":null,tick);
+ // The selling price in force, as on the Drug Information list; only for a job that may read prices.
+ const mayPrice=useMayRead("medicinePrices"),[prices,setPrices]=useState<MedicinePrice[]>([]);
+ useEffect(()=>{if(!mayPrice)return;let live=true;void billingCall<MedicinePrice[]>("GET","medicine-prices").then(r=>{if(live&&r.ok&&Array.isArray(r.data))setPrices(r.data);});return()=>{live=false;};},[mayPrice,tick]);
+ const priceCodes=new Set([ref.toUpperCase(),refCode,s((entry as Entry|null)?.id).toUpperCase()].filter(Boolean)),price=prices.find(p=>priceCodes.has(s(p.productCode).toUpperCase()));
  const day=facilityToday();
  const held=useMemo(()=>stock?stockForProduct(list(stock).map(b=>isBatchOf(b,ref)?{...b,productCode:ref}:b),ref,day):{batches:[],totals:[]},[stock,ref,day]);
  const batchIds=new Set(held.batches.map(b=>s(b.batchId)));
@@ -401,7 +408,7 @@ export function DrugDetailPage({medicine:ref,lang,get,stateWord,records=true}:{m
  const refChoices=[...new Set(list(stock||[]).map(r=>s(r.productCode).toUpperCase()).filter(Boolean))].map(c=>({code:c,name:medName(c)}));
  const name=(lang==="fr"?s(e?.productDisplayFr)||s(e?.productDisplayEn):s(e?.productDisplayEn)||s(e?.productDisplayFr))||s(e?.productCode)||medNames(ref);
  const reservedTotal=addDecimals(held.batches.filter(b=>usableBatch(b,day)).map(b=>b.reserved));
- const available=held.totals.length?held.totals.map(t=>t.available+" "+t.unit).join(", "):"0";
+ const available=held.totals.length?held.totals.map(t=>quantityWords(t.available,t.unit,lang)).join(", "):"0";
  const any=held.totals.some(t=>Number(t.available)>0);
  const stockKnown=stock!==null&&stock!==false;
  const batchWord=(b:Row)=>s(b.status)==="ACTIVE"&&!usableBatch(b,day)?x.batchState.expired:x.batchState[s(b.status)]??s(b.status);
@@ -433,7 +440,7 @@ export function DrugDetailPage({medicine:ref,lang,get,stateWord,records=true}:{m
    {records&&<><Btn x={x} primary icon={Truck} label={x.receive} onClick={openStock("receive")}/>
    <Btn x={x} icon={SlidersHorizontal} label={x.adjust} onClick={openStock("adjust")}/>
    <Btn x={x} icon={Plus} label={x.register} onClick={openStock("register")}/></>}
-   <Btn x={x} icon={ShoppingCart} label={x.request} href="/workforce/stock-requests"/>
+   <Btn x={x} icon={ShoppingCart} label={x.request} onClick={()=>setAsk(a=>({n:(a?.n??0)+1,kind:"request",code:s(e?.productCode)||ref}))}/>
    <Btn x={x} icon={Printer} label={x.drugSheet} onClick={()=>setDoc("drugsheet")}/>
   </div>
   {!records&&<p className={css.g}>{lang==="fr"?"Le pharmacien et le préparateur en pharmacie réceptionnent les livraisons et ajustent le stock.":"The pharmacist and the pharmacy technician receive deliveries and adjust the stock."}</p>}
@@ -443,17 +450,17 @@ export function DrugDetailPage({medicine:ref,lang,get,stateWord,records=true}:{m
     [x.generic,entry===null?x.loading:name],[x.brand,refText(refRow?.brandNames,"b")],[x.form,e?.formulation?sellingUnitLabel(s(e.formulation),lang):"—"],[x.strength,refText(refRow?.strength,"s")],
     [x.code,s(e?.productCode)||(UUID.test(ref)?"—":ref)],[x.group,groupText||notYet("g")],
     [x.formulary,e?(s(e.status)==="APPROVED"?x.approved:stateWord(e.status))+(e.versionNo!=null?", "+x.version+" "+s(e.versionNo):""):"—"],
-    [x.controlled,controlledText||(Array.isArray(controlCfg)?(lang==="fr"?"Non classé (Information sur les médicaments, Classer)":"Not classified (Drug Information, Classify)"):"")||(typeof refObj?.controlled==="boolean"?(refObj.controlled?x.yesWord:x.noWord):notYet("c"))],[x.price,notYet("p")]]}/></Card>}
+    [x.controlled,controlledText||(Array.isArray(controlCfg)?(lang==="fr"?"Non classé (Information sur les médicaments, Classer)":"Not classified (Drug Information, Classify)"):"")||(typeof refObj?.controlled==="boolean"?(refObj.controlled?x.yesWord:x.noWord):notYet("c"))],[x.price,price?showMoney(price.amountMinor,price.currency):notYet("p")]]}/></Card>}
    b={<><Card title={x.stock}><Kv items={[[x.available,stockKnown?available:"—"],[x.reserved,stockKnown?reservedTotal:"—"],[x.reorder,refText(refRow?.reorderLevel,"r")],[x.state,stockKnown?(any?x.inStock:x.outOfStock):"—"],
      [x.batchCount,stockKnown?String(batchIds.size):"—"],[x.suppliers,supplierNames.join(", ")||"—"]]}/></Card>
     <Card title={x.dosing}><Kv items={[[x.usual,refText(refRow?.usualAdultDose,"u")],[x.caution,s(refRow?.caution)||cautionText||notYet("c")]]}/>{!refRow&&<p className={css.g+" "+css.note}>{x.dosingGap}</p>}{refRow&&<p className={css.g+" "+css.note}>{x.refSource} {s(refRow.source)}</p>}</Card></>}/>
   </>}
   {medTab==="batches"&&<>
   <Card title={x.batches}><Table caption={x.batches} head={x.batchCols} none={stock===null?x.loading:x.none} rows={held.batches.map(b=>[s(b.batchNo)||"—",showDay(b.expiryDate,profile.values.dateFormat)||"—",s(b.locationCode)||"—",
-   b.available==null?"—":s(b.available)+" "+s(b.unit),<Tag key="t" tone={batchTone(b)}>{batchWord(b)}</Tag>,<Link key="o" className={css.b+" "+css.row} href={batchHref(b.batchId)??stockScreen}><FolderOpen aria-hidden="true"/><span>{x.openBatch}</span></Link>])}/></Card>
+   b.available==null?"—":quantityWords(b.available,b.unit,lang),<Tag key="t" tone={batchTone(b)}>{batchWord(b)}</Tag>,<Link key="o" className={css.b+" "+css.row} href={batchHref(b.batchId)??stockScreen}><FolderOpen aria-hidden="true"/><span>{x.openBatch}</span></Link>])}/></Card>
   </>}
   {medTab==="where"&&<>
-  <Card title={x.where}><Table caption={x.where} head={x.whereCols} none={stock===null?x.loading:x.none} rows={held.batches.map(b=>[s(b.locationCode)||"—",s(b.batchNo)||"—",b.available==null?"—":s(b.available)+" "+s(b.unit),s(b.reserved)||"0",<Tag key="t" tone={batchTone(b)}>{batchWord(b)}</Tag>])}/></Card>
+  <Card title={x.where}><Table caption={x.where} head={x.whereCols} none={stock===null?x.loading:x.none} rows={held.batches.map(b=>[s(b.locationCode)||"—",s(b.batchNo)||"—",b.available==null?"—":quantityWords(b.available,b.unit,lang),s(b.reserved)||"0",<Tag key="t" tone={batchTone(b)}>{batchWord(b)}</Tag>])}/></Card>
   </>}
   {(medTab==="sup"||medTab==="buy"||medTab==="price")&&<MedicineSupplyPanel lang={lang} tab={medTab} batchIds={[...batchIds]} moves={moves||[]} batchNos={[...new Set(held.batches.map(b=>s(b.batchNo)).filter(Boolean))]} productCode={s(e?.productCode)||(UUID.test(ref)?"":ref)} onHand={addDecimals(held.batches.map(b=>b.onHand))||""}/>}
   {medTab==="moves"&&<>
@@ -461,7 +468,7 @@ export function DrugDetailPage({medicine:ref,lang,get,stateWord,records=true}:{m
    <>{x.moveType[s(m.movementType)]??s(m.movementType)}{s(m.status)&&s(m.status)!=="APPROVED"?" ("+(x.moveState[s(m.status)]??s(m.status))+")":""}</>,s(m.batchNo)||"—",s(m.quantity)||"—",s(m.sourceRef)||s(m.reasonCode)||"—"])}/></Card>
   </>}
   {medTab==="disp"&&<>
-  <Card title={x.recent}><Table caption={x.recent} head={x.recentCols} none={given===null?x.loading:x.none} rows={out.map(d=>[at(d.reservedAt,"time"),names(d.patientRef),s(d.quantity)+" "+s(d.unit),notYet("b"),
+  <Card title={x.recent}><Table caption={x.recent} head={x.recentCols} none={given===null?x.loading:x.none} rows={out.map(d=>[at(d.reservedAt,"time"),names(d.patientRef),quantityWords(d.quantity,d.unit,lang),notYet("b"),
    <Tag key="s" tone={["HANDED_OVER","RECONCILED"].includes(s(d.status))?"Given":["DENIED","CONSUME_PENDING"].includes(s(d.status))?"Urgent":"Pending"}>{stateWord(d.status)}</Tag>])}/></Card>
   </>}
   {medTab==="safety"&&<>

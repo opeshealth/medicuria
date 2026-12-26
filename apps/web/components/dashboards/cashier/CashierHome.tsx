@@ -4,9 +4,9 @@
 // "Next to pay" lists one row per patient, as drawn: the services of all their unpaid bills as labelled chips and the balance summed per currency.
 // The emergency mark, count and alert appear only when the unpaid list says which patients are emergencies (field "emergency"); until the
 // service sends it, the figure keeps the bill count and no patient is marked.
-import {Bandage,Banknote,Bed,Clock,Coins,FlaskConical,History,Lock,LockOpen,Pill as PillIcon,Play,Printer,Radiation,ReceiptText,Search,Smartphone,Stethoscope,Tags,TriangleAlert,Users,type LucideIcon} from "lucide-react";
+import {Bandage,Banknote,Bed,Clock,Coins,FlaskConical,History,Lock,LockOpen,Pill as PillIcon,Play,Printer,Radiation,ReceiptText,Search,Smartphone,Stethoscope,Tags,TriangleAlert,Undo2,Users,type LucideIcon} from "lucide-react";
 import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
-import {CATEGORY,TEXT,billingHref,dayWords,fill,joined,mainCurrency,num,rows,screenHref,stateOf,str,useFinanceHome,useMoney,tenderWord,words,
+import {CATEGORY,TEXT,billingHref,dayWords,fill,givenBack,isToday,joined,mainCurrency,num,rows,receiptStateOf,screenHref,str,useFinanceHome,useMoney,tenderWord,words,
  type Lang,type Row,type Src,type Statuses,type Who} from "./finance-home";
 import {Card,Chart,Empty,Hero,HomePage,Kpis,Line,NavLink,Person,Pill,ReadState,RowLink,Rows,Soon,Tiles,Bars,plural,stateWhy,styles,type Task} from "./FinanceHomeParts";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
@@ -45,10 +45,14 @@ export function CashierHomeView({lang,statuses,who,staffId,now,src,refresh}:{lan
  const received=totalsOf(src.totals?.phase==="ready"?src.totals.data:null);
  const shifts=rows(src.shifts)??[];
  const myShift=shifts.find(s=>s.mine===true&&s.status!=="CLOSED")??null;
- const myRefunds=(rows(src.refunds)??[]).filter(r=>!!staffId&&r.requestedBy===staffId),myDiscounts=(rows(src.discounts)??[]).filter(r=>r.requestedByMe===true);
+ const refunds=rows(src.refunds)??[],toPayBack=refunds.filter(r=>r.status==="APPROVED").length;
+ const myRefunds=refunds.filter(r=>r.status==="REQUESTED"&&!!staffId&&r.requestedBy===staffId),myDiscounts=(rows(src.discounts)??[]).filter(r=>r.requestedByMe===true);
  const mine=myRefunds.length+myDiscounts.length;
  const toCheck=payments.filter(p=>p.status==="UNKNOWN_PENDING_LOOKUP").length;
  const desk=screenHref(statuses,"M19-S04"),shiftHref=screenHref(statuses,"M19-S07"),refundHref=screenHref(statuses,"M19-S06"),receiptHref=screenHref(statuses,"M19-S05");
+ /** The desk with this patient's bill already open for payment (owner, 24 Dec 2026: one press, never a second list). Without a bill: the desk itself. */
+ const payOf=(b?:Row)=>{const inv=str(b?.invoiceId),acc=str(b?.accountId);return desk&&(inv||acc)?desk+(desk.includes("?")?"&":"?")+(inv?"invoice="+encodeURIComponent(inv):"account="+encodeURIComponent(acc)):desk;};
+ const nextPay=payOf(waiting[0]?.list[0]);
  const nameOf=new Map(unpaid.map(r=>[str(r.invoiceId),str(r.patientName)]));
  // Payments carry only their invoice: the invoice list gives its number and patient, so a receipt row never shows a bare dash (W4, 18 Dec).
  const invoiceOf=new Map((rows(src.invoices)??[]).map(i=>[str(i.invoiceId),i]));
@@ -57,14 +61,15 @@ export function CashierHomeView({lang,statuses,who,staffId,now,src,refresh}:{lan
  const ph=(id:string)=>src[id]?.phase??"loading";
  const catName=(c:string)=>CATEGORY[c]?.[lang==="fr"?1:0]??words(c);
 
- const quick:[string,typeof Banknote,string,string|undefined][]=[["take",Banknote,t.takePayment,desk],["shift",Clock,t.myShift,shiftHref],["reprint",ReceiptText,t.reprint,refundHref],
+ const quick:[string,typeof Banknote,string,string|undefined][]=[["take",Banknote,t.takePayment,nextPay],["shift",Clock,t.myShift,shiftHref],["reprint",ReceiptText,t.reprint,refundHref],
   ["price",Tags,t.checkPrice,billingHref(statuses,"setup")],["report",Printer,t.printReport,billingHref(statuses,"reports")]];
  // The drawing filters its six quick actions by the cashier's menu (may()): Cover & permission is not in it, so the cashier has five (W4, 18 Dec).
  // "Print a report" opens the cashier's drawn Reports page (sidebar Reports, ?tab=reports), as the drawing's sixth quick action does.
  const alerts:Task[]=[
-  ...(emergencies?[{key:"emergency",icon:TriangleAlert,title:plural(t.emergencyWaitingOne,t.emergencyWaiting,emergencies),sub:t.treatFirst,href:desk,tone:"urg" as const}]:[]),
+  ...(emergencies?[{key:"emergency",icon:TriangleAlert,title:plural(t.emergencyWaitingOne,t.emergencyWaiting,emergencies),sub:t.treatFirst,href:nextPay,tone:"urg" as const}]:[]),
   ...(src.shifts?.phase==="ready"&&!myShift?[{key:"shift",icon:Lock,title:t.shiftClosed,sub:t.shiftClosedSub,href:shiftHref,tone:"warn" as const}]:[]),
   ...(toCheck?[{key:"check",icon:Smartphone,title:plural(t.toCheckOne,t.toCheck,toCheck),sub:t.toCheckSub,href:receiptHref,tone:"warn" as const}]:[]),
+  ...(toPayBack?[{key:"payback",icon:Undo2,title:plural(t.refundToPay,t.refundsToPay,toPayBack),sub:t.refundToPaySub,href:receiptHref,tone:"warn" as const}]:[]),
   ...(mine?[{key:"mine",icon:Clock,title:plural(t.requestWaiting,t.requestsWaiting,mine),sub:t.withSupervisor,href:refundHref}]:[])];
  const alertsPhase=joined(src.unpaid,src.shifts,src.payments);
  const cats=unpaid.filter(r=>str(r.orderCategory)),cur=mainCurrency(unpaid);
@@ -73,11 +78,11 @@ export function CashierHomeView({lang,statuses,who,staffId,now,src,refresh}:{lan
 
  return <HomePage name="cashier">
   <Hero who={who} job={t.cashier} dept={t.cashierDept} day={dayWords(today,lang,zone)} lang={lang} t={t} actions={[
-   {key:"next",label:t.takeNext,icon:Play,href:desk,primary:true},{key:"find",label:t.findPayment,icon:Search,href:receiptHref},
+   {key:"next",label:t.takeNext,icon:Play,href:nextPay,primary:true},{key:"find",label:t.findPayment,icon:Search,href:receiptHref},
    {key:"resume",label:t.resumePayment,icon:History,title:t.resumeSoon}]}/>
   <Kpis t={t} items={[
    {key:"waiting",label:t.waitingToPay,value:src.unpaid?.phase==="ready"?patients:null,sub:emergencyKnown?fill(t.nEmergency,emergencies):fill(t.bills,unpaidTotal),icon:Users,href:desk,why:stateWhy(ph("unpaid"),t)},
-   {key:"received",label:t.receivedToday,value:src.totals?.phase==="ready"?money.sum(received,"todayMinor"):null,sub:fill(t.receipts,receiptsToday(received)),icon:Banknote,tone:"ok",href:billingHref(statuses,"reports"),why:stateWhy(ph("totals"),t)},
+   {key:"received",label:t.receivedToday,value:src.totals?.phase==="ready"?money.sum(received,"receivedMinor"):null,sub:fill(t.receipts,receiptsToday(received))+givenBack(received,money,t.givenBack),icon:Banknote,tone:"ok",href:billingHref(statuses,"reports"),why:stateWhy(ph("totals"),t)},
    {key:"collect",label:t.toCollect,value:src.unpaid?.phase==="ready"?money.sum(unpaid,"patientDueMinor"):null,sub:fill(t.fromPatients,patients),icon:Coins,tone:"warn",href:desk,why:stateWhy(ph("unpaid"),t)},
    {key:"supervisor",label:t.waitingSupervisor,value:joined(src.refunds,src.discounts)==="ready"?mine:null,sub:t.myRequests,icon:Clock,href:refundHref,why:stateWhy(joined(src.refunds,src.discounts),t)}]}/>
   <Card id="quick" title={t.quick} t={t}>
@@ -91,7 +96,7 @@ export function CashierHomeView({lang,statuses,who,staffId,now,src,refresh}:{lan
       <span key="p"><Person name={w.name||"—"} sub={w.sub}/>{w.emergency&&<Pill text={t.emergency} tone="urg"/>}</span>,
       w.cats.length?<span key="b">{w.cats.map(c=>{const I=CATEGORY_ICON[c];return <span key={c} className={styles.cat}>{I&&<I aria-hidden="true"/>}{catName(c)}</span>;})}</span>
        :<span key="b">{w.list.map(r=>str(r.orderSummary)||str(r.invoiceNumber)).filter(Boolean).map(x=><span key={x} className={styles.cat}><ReceiptText aria-hidden="true"/>{x}</span>)}</span>,
-      <b key="bal">{money.sum(w.list,"patientDueMinor")}</b>,<RowLink key="a" href={desk&&(str(w.list[0]?.invoiceId)||str(w.list[0]?.accountId))?desk+(desk.includes("?")?"&":"?")+(str(w.list[0]?.invoiceId)?"invoice="+encodeURIComponent(str(w.list[0]?.invoiceId)):"account="+encodeURIComponent(str(w.list[0]?.accountId))):desk} icon={Banknote} label={t.take}/>]}))}/>}
+      <b key="bal">{money.sum(w.list,"patientDueMinor")}</b>,<RowLink key="a" href={payOf(w.list[0])} icon={Banknote} label={t.take}/>]}))}/>}
    </Card>
    <div>
     <Card id="shift" title={t.myShift} href={shiftHref} t={t}>
@@ -113,9 +118,9 @@ export function CashierHomeView({lang,statuses,who,staffId,now,src,refresh}:{lan
    <Card id="receipts" title={t.latestReceipts} href={receiptHref} t={t}>
     <ReadState phase={ph("payments")} t={t} onRetry={refresh}/>
     {src.payments?.phase==="ready"&&<Rows caption={t.latestReceipts} empty={t.nothingYet} cols={[{key:"r",label:t.receipt},{key:"p",label:t.patient},{key:"h",label:t.how},{key:"a",label:t.amount},{key:"s",label:t.state}]}
-     rows={recent.map(p=>{const [st,tone]=stateOf(p.status,lang);const inv=invoiceOf.get(str(p.invoiceId));
+     rows={recent.map(p=>{const [st,tone]=receiptStateOf(p,refunds,lang);const inv=invoiceOf.get(str(p.invoiceId));
       const name=nameOf.get(str(p.invoiceId))||str(p.patientName)||(inv?refName(str(inv.patientRef)):"");return {key:str(p.paymentId),cells:[
-      <span key="r"><b>{receiptNo(p.receiptNumber)||str(inv?.invoiceNumber)||"—"}</b><small>{p.createdAt?showTime(str(p.createdAt),{part:"time"}):""}</small></span>,
+      <span key="r"><b>{receiptNo(p.receiptNumber)||str(inv?.invoiceNumber)||"—"}</b><small>{p.createdAt?showTime(str(p.createdAt),isToday(p.createdAt,zone,now)?{part:"time"}:{}):""}</small></span>,
       name?<Person key="p" name={name} sub={str(p.mrn)||undefined}/>:<span key="p">—</span>,<span key="h">{how(p)}</span>,<b key="a">{money.one(p.amountMinor,p.currency)}</b>,<Pill key="s" text={st} tone={tone}/>]};})}/>}
    </Card>
    <Chart id="bycategory" title={t.byCategory} sub={t.stillOwed}>

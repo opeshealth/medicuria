@@ -23,6 +23,7 @@ import type {ActDef,ScreenDef,ToolDef} from "../../../lib/identity-and-access/ad
 import {FormDialog,type FormSpec} from "./FormDialog";
 import {OlderFormsButton,useOpenOlderForms} from "./OlderForms";
 import {pageHref} from "./nav";
+import {UsualTemplates} from "./UsualTemplates";
 import {Btn,Card,Empty,Head,Ico,Kv,NotConnected,Pages,PhaseMessage,Pill,Timeline,Toast,stateText} from "./ui";
 import {useAdminData,type AdminData} from "./useAdminData";
 import {useAuthorities,useMayWork} from "./use-work";
@@ -152,6 +153,7 @@ function ListView({s,page,role,user,rights,data,rows,phase,forms,preview,name,wh
    :lang==="fr"?"Les étapes enregistrées sur ces dossiers n’ont pas pu être lues ; un état peut avoir changé depuis.":"The steps recorded on these records could not be read; a state may have changed since."}</p>}
   {ready&&page==="audit"&&<p className="fnote">{lang==="fr"?"Cette page montre les 100 dernières écritures. Une recherche vide ici ne prouve rien : pour chercher plus loin, ouvrez ":"This page shows the latest 100 entries. Finding nothing here proves nothing: to search further back, open "}
    <Link className="lnk" href="/workforce/activity-log">{lang==="fr"?"le journal d’activité":"the activity log"}</Link>.</p>}
+  {ready&&page==="templates"&&<UsualTemplates lang={lang} onDone={()=>void data.reloadAll()}/>}
   <div className="cx-card">
    {states.length>1&&<div className="cx-chips" role="group" aria-label={name}>
     {[["",t.all,rows.length] as const,...states.map(k=>[k,stateText(k,lang),rows.filter(r=>r.st===k).length] as const)].map(([k,l,n])=>
@@ -171,7 +173,8 @@ function ListView({s,page,role,user,rights,data,rows,phase,forms,preview,name,wh
       <td data-l={t.state}><div><Pill code={r.st} lang={lang}/></div></td>
       <td><div>
        <Btn label={t.open} icon="eye" onClick={()=>onOpen(r)}/>
-       {first&&<Btn primary label={stepLabel(page,first,lang)+(BINDINGS[page]?.acts?.[first.id]?.recordOnly?" — "+t.recordOnly:"")} icon={first.icon} haspopup
+       {/* The row says the short name, one line per record; the opened record and the form say when a step is only a note. */}
+       {first&&<Btn primary label={stepLabel(page,first,lang)} icon={first.icon} haspopup
         disabled={secondBlocked(first,r,user)} title={secondBlocked(first,r,user)?anotherPerson(lang):undefined} onClick={()=>forms.act(first,r)}/>}
       </div></td></tr>;})}</tbody></table></div>
     :phase!=="ready"&&phase!=="none"?<PhaseMessage bare phase={phase as never} lang={lang} holder={readerWords(page,lang)} onRetry={()=>void data.reloadAll()}/>
@@ -199,9 +202,12 @@ function RecordView({s,page,role,user,row,rights,data,forms,preview,onBack,under
  const title=row.title||row.v[s.f[0].k]||"—";
  const [trail,setTrail]=useState<Trail|null>(null);
  useEffect(()=>{let live=true;void readTrail(page,row.key).then(r=>{if(live)setTrail(r.ok?r.trail:null);});return ()=>{live=false;};},[page,row.key,forms.trailVersion]);
+ /* Lines only the service of this record keeps (the timeline of an incident); read again when a step gave the record a new row. */
+ const [kept,setKept]=useState<Row["log"]>([]);const ctx=data.ctx;
+ useEffect(()=>{let live=true;void BINDINGS[page]?.history?.(row.key,ctx).then(l=>{if(live)setKept(l);},()=>{});return ()=>{live=false;};},[page,row,ctx]);
  const label=(k:string)=>{const f=s.f.find(x=>x.k===k);return f?fieldLabel(f,lang):k;};
  const added=trail?trailLines(trail,lang,data.ctx.who,x=>showTime(x),label,(k,v)=>savedWord(s.f.find(f=>f.k===k),v,lang)):[];
- const log=[...added,...row.log];
+ const log=[...added,...kept,...row.log];
  const files=trail?.files??[];
  const details:[string,ReactNode][]=[...s.f.map(f=>[fieldLabel(f,lang),row.v[f.k]||""] as [string,ReactNode]),...(row.extra??[])];
  const print=()=>preview.open({title:name+" · "+title,sections:[

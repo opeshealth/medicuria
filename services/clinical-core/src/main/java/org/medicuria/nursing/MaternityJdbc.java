@@ -181,8 +181,8 @@ public final class MaternityJdbc {
 
  // ---------------------------------------------------------------- pregnancies
  private static final String PREG="SELECT p.pregnancy_id AS \"pregnancyId\",p.patient_id AS \"patientId\",p.gravida,p.para,COALESCE(dd.due_date,p.due_date) AS \"dueDate\",COALESCE(bg.blood_group,p.blood_group) AS \"bloodGroup\",p.registered_at AS \"registeredAt\","
-  +"EXISTS (SELECT 1 FROM maternity_labours dl WHERE dl.pregnancy_id=p.pregnancy_id AND dl.state='DELIVERED') AS delivered,"
-  +"b.hiv_status AS \"hivStatus\",b.risk AS risk,COALESCE(b.version,0) AS \"backgroundVersion\" FROM maternity_pregnancies p "
+  +"EXISTS (SELECT 1 FROM maternity_labours dl WHERE dl.pregnancy_id=p.pregnancy_id AND dl.state='DELIVERED') AS delivered,pc.reason AS \"closeReason\",pc.note AS \"closeNote\",pc.closed_at AS \"closedAt\","
+  +"b.hiv_status AS \"hivStatus\",b.risk AS risk,COALESCE(b.version,0) AS \"backgroundVersion\" FROM maternity_pregnancies p LEFT JOIN maternity_pregnancy_closures pc ON pc.tenant_id=p.tenant_id AND pc.facility_id=p.facility_id AND pc.pregnancy_id=p.pregnancy_id "
   +"LEFT JOIN LATERAL (SELECT x.hiv_status,x.risk,x.version FROM maternity_pregnancy_background x WHERE x.pregnancy_id=p.pregnancy_id ORDER BY x.version DESC LIMIT 1) b ON true "
   // Not known at registration, added later (V1242): the latest version that names it.
   +"LEFT JOIN LATERAL (SELECT x.due_date FROM maternity_pregnancy_background x WHERE x.pregnancy_id=p.pregnancy_id AND x.due_date IS NOT NULL ORDER BY x.version DESC LIMIT 1) dd ON true "
@@ -237,6 +237,31 @@ public final class MaternityJdbc {
   });
  }
 
+ /** Nothing new is planned, visited or started on a pregnancy somebody closed; the V1451 guards refuse it too. */
+ static void openPregnancy(Connection c,UUID pregnancy) throws SQLException {
+  try(PreparedStatement s=ps(c,"SELECT 1 FROM maternity_pregnancy_closures WHERE pregnancy_id=?",pregnancy);ResultSet r=s.executeQuery()){if(r.next())throw new Refused("pregnancy_closed");}
+ }
+ /**
+  * Closes a pregnancy that ended without a birth recorded here, with a reason. Needs maternity:write. Refused once a birth is recorded, and while a
+  * labour is open: that labour is closed first. The record stays; only the choices for new care end.
+  */
+ public Result closePregnancy(TrustedAccessContext a,UUID command,UUID pregnancy,String reason,String note,Instant now){
+  NursingDb.need(a,"maternity:write");
+  String why=MaternityRules.oneOf(reason,MaternityRules.PREGNANCY_CLOSE_REASONS,"invalid_reason"),n=MaternityRules.note(note,1000);
+  return NursingDb.tx(connections.forActor(a),c->{
+   UUID prior=existing(c,"maternity_pregnancy_closures","pregnancy_id",command);
+   if(prior!=null){if(!prior.equals(pregnancy))throw new Refused("conflict");return new Result(one(c,PREG+"WHERE p.pregnancy_id=?",pregnancy),true);}
+   Map<String,Object> preg=one(c,PREG+"WHERE p.pregnancy_id=?",pregnancy);
+   openPregnancy(c,pregnancy);
+   if(Boolean.TRUE.equals(preg.get("delivered")))throw new Refused("pregnancy_has_birth");
+   try(PreparedStatement s=ps(c,"SELECT 1 FROM maternity_labours WHERE pregnancy_id=? AND state='ACTIVE'",pregnancy);ResultSet r=s.executeQuery()){if(r.next())throw new Refused("labour_open");}
+   try(PreparedStatement s=ps(c,"INSERT INTO maternity_pregnancy_closures (tenant_id,facility_id,pregnancy_id,command_id,reason,note,closed_by,closed_at) VALUES (?,?,?,?,?,?,?,?)",
+     a.tenantId(),a.facilityId(),pregnancy,command,why,n,a.actorId(),now)){s.executeUpdate();}
+   event(c,a,"maternity_pregnancy",pregnancy,2,"pregnancy_closed",command,"\"reason\":"+NursingJson.quote(why));
+   return new Result(one(c,PREG+"WHERE p.pregnancy_id=?",pregnancy),false);
+  });
+ }
+
  // ---------------------------------------------------------------- antenatal visits
  private static final String VISIT="SELECT visit_id AS \"visitId\",pregnancy_id AS \"pregnancyId\",visited_at AS \"visitedAt\",gestation_weeks AS \"gestationWeeks\","
   +"systolic||'/'||diastolic AS \"bloodPressure\",weight_kg AS \"weightKg\",fundal_height_cm AS \"fundalHeightCm\",fetal_heart_rate AS \"fetalHeartRate\",note,next_visit_on AS \"nextVisitOn\",alert FROM maternity_antenatal_visits ";
@@ -261,6 +286,7 @@ public final class MaternityJdbc {
    UUID prior=existing(c,"maternity_antenatal_visits","visit_id",command);
    if(prior!=null)return new Result(one(c,VISIT+"WHERE visit_id=?",prior),true);
    Map<String,Object> preg=one(c,PREG+"WHERE p.pregnancy_id=?",pregnancy);
+   openPregnancy(c,pregnancy);
    // Gestation from the due date (Naegele: the due date is 280 days after the last period): computed, never typed.
    Integer weeks=null;
    if(preg.get("dueDate") instanceof String day){
@@ -306,6 +332,7 @@ public final class MaternityJdbc {
    UUID prior=existing(c,"maternity_labours","labour_id",command);
    if(prior!=null)return new Result(one(c,LABOUR+"WHERE l.labour_id=?",prior),true);
    Map<String,Object> preg=one(c,PREG+"WHERE p.pregnancy_id=?",pregnancy);
+   openPregnancy(c,pregnancy);
    UUID id=UUID.randomUUID();
    try(PreparedStatement s=ps(c,"INSERT INTO maternity_labours (tenant_id,facility_id,labour_id,command_id,pregnancy_id,patient_id,bed,membranes,started_at,started_by,state) VALUES (?,?,?,?,?,?,?,?,?,?,'ACTIVE')",
      a.tenantId(),a.facilityId(),id,command,pregnancy,UUID.fromString((String)preg.get("patientId")),b,m,now,a.actorId())){s.executeUpdate();}

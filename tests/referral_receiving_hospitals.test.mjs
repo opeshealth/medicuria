@@ -29,3 +29,9 @@ test("both referral forms choose a hospital by name, and the letter prints it",(
  assert.match(read("apps/web/lib/print-bound/bindings.ts"),/cell\(r\.recipientName\|\|r\.recipient_facility\)/);
  assert.match(read("apps/web/lib/referrals/proxy-policy.ts"),/hospital-change\/"\+uuid/);
 });
+test("the drawn referral lists name the hospital instead of its number",()=>{
+ const register=read("apps/web/components/drawn-support/register/connect-referrals.ts");
+ assert.match(register,/hospitalNameOf\(list,x\.recipient_facility\)/);
+ assert.match(register,/r\.data\.items\.map\(x=>rowOf\(name\(x\)\)\)/);
+ assert.match(register,/api<Detail>\("GET","detail\/"\+key\),named\(\)/);
+});

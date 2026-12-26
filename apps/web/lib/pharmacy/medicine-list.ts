@@ -5,6 +5,7 @@
  */
 import {batchCodes,medicineKey} from "./medicine-codes.mjs";
 import {controlOf,type Control} from "./medicine-control.mjs";
+import {quantityWords} from "./quantity-words.mjs";
 
 type Row=Record<string,unknown>;
 export type Amount={text:string;amount:string;currency:string};
@@ -61,10 +62,10 @@ export function medicineRows({entries,batches,references,prices,today,expiresSoo
  return rows.sort((a,b)=>a.name.localeCompare(b.name));
 }
 
-/** "12 box + 30 tablet": each unit on its own; "0" when there is none. */
-export function quantityText(q:Record<string,number>,withUnit=true):string{
+/** "12 box + 30 tablet": each unit on its own; "0" when there is none. With a language the unit is a word ("37 units"), not its code. */
+export function quantityText(q:Record<string,number>,withUnit=true,lang?:"en"|"fr"):string{
  const some=Object.entries(q).filter(([,x])=>x!==0);
- return some.length?some.map(([u,x])=>x+(withUnit&&u?" "+u:"")).join(" + "):"0";
+ return some.length?some.map(([u,x])=>!withUnit||!u?String(x):lang?quantityWords(x,u,lang):x+" "+u).join(" + "):"0";
 }
 
 export const MEDICINE_PICKS=["all","found","stock","expiry","expiredOnly","reorder","controlled","unclassified"] as const;
@@ -83,7 +84,7 @@ const HEAD={
 export function medicineTable({rows,priced,file=false,lang,word,form,day}:{rows:MedicineRow[];priced:boolean;file?:boolean;lang:"en"|"fr";word:(state:MedicineState)=>string;form:(raw:string)=>string;day:(iso:string)=>string}):{head:string[];rows:string[][]}{
  const h=HEAD[lang],none=file?"":"—",or=(v:string)=>v||none;
  // One unit: a plain number the reader can add up; several units: each with its name.
- const amount=(r:MedicineRow,q:Record<string,number>)=>quantityText(q,r.units.length>1);
+ const amount=(r:MedicineRow,q:Record<string,number>)=>quantityText(q,r.units.length>1,lang);
  return {head:[h.code,h.name,...(file?[h.generic,h.strength]:[]),h.form,h.cls,h.unit,...(priced?(file?[h.price,h.currency]:[h.price]):[]),h.available,h.total,h.nearest,h.expired,h.reorder,h.state],
   rows:rows.map(r=>[or(r.code),r.name+(!file&&r.strength&&!plain(r.name).includes(plain(r.strength))?" "+r.strength:""),...(file?[or(r.generic),or(r.strength)]:[]),or(form(r.form)),or(r.medicineClass),or(r.units.filter(Boolean).join(", ")),
    ...(priced?(file?[r.price?.amount??"",r.price?.currency??""]:[r.price?.text??none]):[]),amount(r,r.available),amount(r,r.total),r.nearest?(file?r.nearest:day(r.nearest)):none,amount(r,r.expired),or(r.reorder),word(r.state)])};
@@ -95,4 +96,21 @@ export function dispensePrices(items:MedicinePrice[],money:(minor:number,currenc
  const out=new Map<string,Amount>();
  for(const p of items)if(p.productCode&&!out.has(up(p.productCode)))out.set(up(p.productCode),money(p.amountMinor,s(p.currency).trim()));
  return out;
+}
+
+/**
+ * What the batches on hand are worth at the hospital's selling prices, for the expiry list. A price is per pack as listed (unit UNIT), so stock kept in
+ * another unit (tablets of a box) gets no value: it is counted as unpriced and never guessed. Currencies are never added together.
+ */
+export function stockValue(batches:{batchId:string;productCode:string;unit:string;onHand:string}[],items:MedicinePrice[],same:(code:string)=>string):{of:Map<string,{minor:number;currency:string}>;total:Map<string,number>;unpriced:number}{
+ const prices=new Map<string,MedicinePrice>();
+ for(const p of items){const k=p.productCode?same(p.productCode):"";if(k&&!prices.has(k))prices.set(k,p);}
+ const of=new Map<string,{minor:number;currency:string}>(),total=new Map<string,number>();let unpriced=0;
+ for(const b of batches){
+  const p=up(b.unit)==="UNIT"?prices.get(same(b.productCode)):undefined,n=Number(b.onHand);
+  if(!p||!Number.isFinite(n)){unpriced++;continue;}
+  const minor=Math.round(n*p.amountMinor),currency=s(p.currency).trim();
+  of.set(b.batchId,{minor,currency});total.set(currency,(total.get(currency)??0)+minor);
+ }
+ return {of,total,unpriced};
 }

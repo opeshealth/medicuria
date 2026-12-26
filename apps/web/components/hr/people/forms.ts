@@ -1,20 +1,40 @@
 // The drawn forms of the HR workspace, built from each list's own fields. A form is always drawn in full; its Save is live only
 // where the HR service takes the command, and says why it is not where it does not.
-import {call,type Failure,type Result} from "../../../lib/hr/client";
+import {call,classify,type Failure,type Result} from "../../../lib/hr/client";
+import {call as decideAccess} from "../../../lib/identity-and-access/client";
 import type {Action,Collection,Field,Role} from "../../../lib/hr/people/catalogue";
-import {pick,type Lang} from "../../../lib/hr/people/model";
+import {leaveTypeChoices,pick,type Lang} from "../../../lib/hr/people/model";
 import {RECORD_KINDS,loadPersonShifts,type Row} from "../../../lib/hr/people/source";
+import {OWN_FIELDS,ownOptions,ownRequest,ownWord,readChoices,type Choices,type OwnKind} from "../../../lib/hr/own-requests";
 import {localiseCurrency} from "../../../lib/facility-currency";
-import {facilityCurrencyCode,facilityDayOf,facilityToday} from "../../../lib/facility-profile";
+import {facilityCurrencyCode,facilityDayOf,facilityInstant,facilityToday,showTime} from "../../../lib/facility-profile";
+import {AMOUNT_WORDS,typedMajor} from "../../../lib/typed-amount";
+import {addDays} from "../../../lib/hr/people/staff-work";
 import type {FormField,FormSpec} from "./Frame";
 /** Drops empty values: the service keeps only what was filled in. */
 const clean=(v:Record<string,string|undefined>)=>Object.fromEntries(Object.entries(v).filter(([,x])=>typeof x==="string"&&x.trim()!=="").map(([k,x])=>[k,(x as string).trim()]));
 
 export type Env={lang:Lang;t:(en:string,fr:string)=>string;role:Role;openForm:(f:FormSpec)=>void;say:(m:string)=>void};
 const local=(message:string):Failure=>({ok:false,kind:"invalid",status:0,code:"local",details:[message]});
+/** An amount as the pay service takes it; null when it is refused ("250.000" is never 250). */
+const amountOf=(typed:string|undefined)=>typedMajor(typed??"",facilityCurrencyCode());
+const badAmount=(env:Env)=>local(env.t(AMOUNT_WORDS.en,AMOUNT_WORDS.fr));
+/** The filled fields of a register entry. Its amounts are kept as they are written, so each is read first: "250.000" is refused with the name of its field. */
+export function recordFields(c:Collection,v:Record<string,string|undefined>,env:Env):Record<string,string>|Failure{
+ const kept=clean(v);
+ for(const f of c.fields)if(f.type==="money"&&kept[f.k]){
+  const amount=amountOf(kept[f.k]);
+  if(amount===null)return local(pick(f.l,env.lang)+": "+env.t(AMOUNT_WORDS.en,AMOUNT_WORDS.fr));
+  kept[f.k]=amount;
+ }
+ return kept;
+}
+const refusedFields=(x:Record<string,string>|Failure):x is Failure=>(x as Failure).ok===false;
 
 export function fieldOf(f:Field,lang:Lang,req?:boolean):FormField{
  const base={k:f.k,label:pick(f.l,lang),req:req??!!f.req};
+ // The drawing gives no choices for a job: they are the positions of this hospital.
+ if(f.type==="select"&&!f.opts?.length)return {...base,type:"job"};
  if(f.type==="select")return {...base,type:"select",opts:(f.opts??[]).map(o=>[o[0],localiseCurrency(o[lang==="fr"?2:1],facilityCurrencyCode())] as [string,string])};
  if(f.type==="money"||f.type==="number")return {...base,type:"number"};
  if(f.type==="area"||f.type==="date"||f.type==="staff"||f.type==="dept")return {...base,type:f.type};
@@ -23,7 +43,9 @@ export function fieldOf(f:Field,lang:Lang,req?:boolean):FormField{
 /** The fields of a list's form: the drawing leaves out what is only known later, and the employee when it is the person themselves or the file is open. */
 export function formFields(c:Collection,env:Env,o:{noStaff?:boolean;only?:string[]}={}):FormField[]{
  const own=env.role==="self"||env.role==="health"||o.noStaff;
- return c.fields.filter(f=>(o.only?o.only.includes(f.k):!f.late)&&!(f.k==="staff"&&own)).map(f=>fieldOf(f,env.lang));
+ return c.fields.filter(f=>(o.only?o.only.includes(f.k):!f.late)&&!(f.k==="staff"&&own)).map(f=>fieldOf(f,env.lang))
+  // a new position is written, not chosen among those that exist
+  .map(f=>c.key==="positions"&&f.type==="job"?{...f,type:"text" as const}:f);
 }
 const sendWord=(c:Collection,env:Env)=>c.statuses[0]?.tone==="w"?env.t("Save and send","Enregistrer et envoyer"):env.t("Save","Enregistrer");
 export const notConnectedText=(c:Collection|undefined,env:Env)=>env.t("Not connected: ","Non connecté : ")+(c?.gap?pick(c.gap,env.lang):c?.api??env.t("the HR service does not take this yet.","le service RH ne prend pas encore cela en charge."));
@@ -31,45 +53,84 @@ export const notConnectedText=(c:Collection|undefined,env:Env)=>env.t("Not conne
 type Policy={leaveTypes?:{id:string;code:string}[]};
 let policy:Promise<Result<Policy>>|null=null;
 const leavePolicy=()=>policy??(policy=call<Policy>("GET","leave-policy").then(r=>{if(!r.ok)policy=null;return r;}));
-/** The drawn leave type to the hospital's own leave type: by its code or its English name. Never guessed. */
-async function leaveTypeId(c:Collection,code:string):Promise<string|Failure>{
- const r=await leavePolicy();
- if(!r.ok)return r;
- const drawn=c.fields.find(f=>f.k==="type")?.opts?.find(o=>o[0]===code);
- const hit=r.data.leaveTypes?.find(x=>x.code.toLowerCase()===code.toLowerCase()||x.code.toLowerCase()===drawn?.[1].toLowerCase());
- return hit?.id??local("This leave type is not set up at this hospital: ask HR to add it.");
-}
+/** The leave types this hospital has set up. The drawing's own list held types the hospital does not have, and the form was refused only
+ *  after it had been filled in. Null: they could not be read. */
+const leaveChoices=(c:Collection,lang:Lang)=>async():Promise<[string,string][]|null>=>{
+ policy=null;let r=await leavePolicy();
+ // Somebody who may only ask for their own leave reads the same list with their own balances.
+ if(!r.ok)r=await call<Policy>("GET","me/leave");
+ return r.ok?leaveTypeChoices(r.data.leaveTypes??[],c.fields.find(f=>f.k==="type")?.opts??[],lang):null;
+};
 
 /** Kinds a member of staff raises for themselves (V535, V530): the service accepts each on POST /me/staff-records. */
 export const SELF_RECORD_KINDS=["letters","data-requests","permissions","time-off","grievances","protected-reports","medical-cover","callbacks","missions","accidents","exposures","safety"] as const;
 /** A report anybody can always send about themselves, whatever their job: a blood exposure, or their own accident (a head may also record one of the team). */
 export const ownReport=(key:string,role:Role)=>key==="exposures"||key==="accidents"&&role!=="head";
 
-export function createSpec(c:Collection,env:Env,o:{staffId?:string;onDone?:()=>void}={}):FormSpec{
+/** Whether a new entry of this list can be saved: a register entry needs the right to keep staff records (null: not read yet, the service decides),
+ *  or is one of the requests a person sends about themselves. Other lists have their own right, which the service checks. */
+/** Only the holder declares these, from their own space; anybody else would fill in a form that is always refused. They check it instead. */
+const HOLDER_ONLY=["licences","qualifications","account-links"];
+/** What a person asks about themselves has its own short form and its own address, whatever the office's form for the same list needs. */
+const OWN_KIND:Record<string,OwnKind>={exits:"RESIGNATION",transfers:"TRANSFER",overtime:"OVERTIME",shifts:"SWAP","id-cards":"BADGE_NEW"};
+const NO_CHOICE:Record<string,[string,string]>={shift:["You have no coming shift on a published roster.","Vous n’avez aucune garde à venir sur un planning publié."],with:["Nobody else works in your department.","Personne d’autre ne travaille dans votre service."],
+ post:["No post is set up yet.","Aucun poste n’est encore défini."]};
+function ownSpec(kind:OwnKind,env:Env,onDone?:()=>void):FormSpec{
+ const fr=env.lang==="fr";let read:Promise<Choices|null>|null=null;
+ const choices=()=>read??(read=readChoices().then(r=>r.ok?r.data:null));   // one read for the whole form
+ return {title:ownWord(kind,fr),ok:env.t("Save and send","Enregistrer et envoyer"),onDone,note:env.t("Somebody else decides. You get a message, and the request stays under My requests.","Une autre personne décide. Vous recevez un message, et la demande reste dans Mes demandes."),
+  fields:OWN_FIELDS[kind].map(f=>({k:f.k,label:f.l[fr?1:0],type:f.type,req:!f.optional,...(f.type==="select"?{opts:[],noChoice:NO_CHOICE[f.k]?.[fr?1:0],
+   choices:async()=>{const c=await choices();return c?ownOptions(f.k,c,iso=>showTime(iso)):null;}}:{})})),
+  run:async(v,key)=>{const c=await choices();
+   if(!c)return local(env.t("The choices could not be read. Close the form and open it again.","Les choix n’ont pas pu être lus. Fermez le formulaire et rouvrez-le."));
+   const r=ownRequest(kind,v,c);return r.ok?call("POST",r.path,{key,body:r.body}):local(r.message[fr?1:0]);}};
+}
+/** No form here can save these: a payment account is changed on the pay pages, one's own details with "Edit details", a settlement in Payroll,
+ *  and access is asked in the access administration. */
+const ELSEWHERE=["accounts","profile","settlements","access","stock"];
+/** Drawn fields the service has nowhere to keep. They are not asked for: what somebody types there would be lost without a word. */
+const NOT_KEPT:Record<string,readonly string[]>={contracts:["type","probation","hours"],assignments:["to"],units:["dept","lead","since"],positions:["approved","filled","grade"],
+ exits:["property","access","finance","handover"],attendance:["hours","overtime","source","comment"],overtime:["hours","why"],"salary-scales":["transport","housing","risk"],
+ "shift-templates":["rest"],"pay-periods":["period","payday"],visitors:["host"],advances:["repaid"],"id-cards":["why"]};
+export const mayCreate=(c:Collection,own:boolean,staffManage:boolean|null)=>!ELSEWHERE.includes(c.key)&&(own||!HOLDER_ONLY.includes(c.key))&&(!(RECORD_KINDS as readonly string[]).includes(c.key)||staffManage!==false
+ ||own&&(SELF_RECORD_KINDS as readonly string[]).includes(c.key));
+/** The service keeps 300 characters of a reason; these lists send theirs behind a kind, and a register keeps longer text. */
+const REASON_WITH_KIND=["exits","assignments"];
+const roomOf=(c:Collection)=>(RECORD_KINDS as readonly string[]).includes(c.key)?1000:REASON_WITH_KIND.includes(c.key)?250:undefined;
+const withRoom=(c:Collection,fields:FormField[])=>{const max=roomOf(c);return max?fields.map(f=>f.type==="area"?{...f,max}:f):fields;};
+
+/** own: the open file is the signed-in person's own, so the request goes to the address that takes the person from the sign-in, whatever the job. */
+export function createSpec(c:Collection,env:Env,o:{staffId?:string;own?:boolean;onDone?:()=>void}={}):FormSpec{
  const {t,lang,role}=env;
- const self=role==="self"||role==="health";
+ const self=role==="self"||role==="health"||!!o.own;
+ if(self&&OWN_KIND[c.key])return ownSpec(OWN_KIND[c.key],env,o.onDone);
  const own=!o.staffId&&ownReport(c.key,role);
- const fields=formFields(c,env,{noStaff:!!o.staffId||own});
+ const fields=withRoom(c,formFields(c,env,{noStaff:!!o.staffId||own})).filter(f=>!NOT_KEPT[c.key]?.includes(f.k)&&!(c.key==="advances"&&self&&f.k==="kind"))
+  .map(f=>c.key==="leave"&&f.k==="type"?{...f,opts:[],choices:leaveChoices(c,lang),
+   noChoice:t("No leave type is set up yet. Human Resources adds them under Attendance and leave, Balances and policy.","Aucun type de congé n’est encore défini. Les Ressources humaines les ajoutent sous Présence et congés, Soldes et règles.")}:f);
  let run:FormSpec["run"];let note:string|undefined;
  if(c.key==="leave"){
-  fields.push({k:"proof",label:t("Certificate or proof","Certificat ou justificatif"),type:"file"});
-  note=t("The proof is not stored here yet: give the paper to Human Resources.","Le justificatif n’est pas encore enregistré ici : remettez le document aux Ressources humaines.");
+  // The service keeps no file with a leave request, so none is asked for: a chosen file would be lost without a word.
+  note=t("If this leave needs a certificate or proof, give the paper to Human Resources.","Si ce congé demande un certificat ou un justificatif, remettez le document aux Ressources humaines.");
   run=async(v,key)=>{
-   const id=await leaveTypeId(c,v.type);
-   if(typeof id!=="string")return id;
-   if((c.needsProof??[]).includes(v.type)&&!v.proof)return local(t("Attach the certificate or proof for this type of leave.","Joignez le certificat ou le justificatif pour ce type de congé."));
+   const id=v.type;
    if(v.to<v.from)return local(t("The last day is before the first day.","Le dernier jour précède le premier jour."));
    return self||(!o.staffId&&!v.staff)?call("POST","me/leave-requests",{key,body:{leaveTypeId:id,fromDate:v.from,toDate:v.to,reason:v.reason||null,coverStaffId:v.cover||null}})
     :call("POST","leave-requests",{key,body:{staffId:o.staffId??v.staff,leaveTypeId:id,fromDate:v.from,toDate:v.to,reason:v.reason||null,coverStaffId:v.cover||null}});
   };
  }
  if((RECORD_KINDS as readonly string[]).includes(c.key)){
-  run=(v,key)=>{const {staff,...rest}=v;return call("POST","staff-records",{key,body:{kind:c.key,staffId:o.staffId??(staff||undefined),fields:clean(rest)}});};
+  run=async(v,key)=>{const {staff,...rest}=v,fields=recordFields(c,rest,env);if(refusedFields(fields))return fields;return call("POST","staff-records",{key,body:{kind:c.key,staffId:o.staffId??(staff||undefined),fields}});};
   // a person's own letter or data request: the service takes the staff member from the signed-in account (POST /me/staff-records)
   if((self||own)&&(SELF_RECORD_KINDS as readonly string[]).includes(c.key))
-   run=(v,key)=>{const {staff:_s,...rest}=v;return call("POST","me/staff-records",{key,body:{kind:c.key,fields:clean(rest)}});};
+   run=async(v,key)=>{const {staff:_s,...rest}=v,fields=recordFields(c,rest,env);if(refusedFields(fields))return fields;return call("POST","me/staff-records",{key,body:{kind:c.key,fields}});};
  }
  if(c.key==="cover")note=t("Sending opens a new draft of the latest published roster for that day. Place the replacement in the draft and submit it: another person reviews it before it is published. The reason is not stored by the roster.","L’envoi ouvre un nouveau brouillon du dernier planning publié pour ce jour. Placez le remplaçant dans le brouillon et soumettez-le : une autre personne le vérifie avant publication. Le motif n’est pas enregistré par le planning.");
+ // One's own advance: the service takes the person from the sign-in, and somebody else decides.
+ if(c.key==="advances"&&self)run=async(v,key)=>{const typed=amountOf(v.amount);if(v.amount&&typed===null)return badAmount(env);
+  const total=Number(typed),months=Math.max(1,Number(v.months||1));
+  if(!(total>0))return local(t("Give the amount.","Indiquez le montant."));
+  return call("POST","me/advances",{key,body:{totalAmount:String(total),monthlyAmount:String(Math.ceil(total/months)),firstMonth:facilityToday().slice(0,7)+"-01",reason:v.reason}});};
  if(!run)run=CREATE_CALLS[c.key]?.(env,o.staffId);
  return {title:pick(c.createLabel??["New","Nouveau"],lang),fields,ok:sendWord(c,env),run,note,notConnected:notConnectedText(c,env),onDone:o.onDone};
 }
@@ -87,7 +148,13 @@ async function positionId(job:string|undefined,dept:string|undefined,env:Env):Pr
  const hit=hits.find(p=>p.departmentId===dept)??hits[0];
  return hit?.id??local(env.t("This position is not set up at this hospital.","Ce poste n’existe pas dans cet hôpital."));
 }
-const at=(day:string,hm:string|undefined)=>hm&&/^\d{1,2}:\d{2}$/.test(hm.trim())?new Date(`${day}T${hm.trim().padStart(5,"0")}:00`).toISOString():null;
+/** The instant of a clock time of the hospital's day, never of this device's time zone unless the hospital's is not known. */
+const at=(day:string,hm:string|undefined)=>{const x=(hm??"").trim().padStart(5,"0");
+ return /^([01]\d|2[0-3]):[0-5]\d$/.test(x)?facilityInstant(day,x)??new Date(`${day}T${x}:00`).toISOString():null;};
+/** The time out: before the time in means the next morning (a night shift), which the service would refuse on the same day. */
+const outAt=(day:string,clockIn:string,hm:string|undefined)=>{const x=at(day,hm);return x&&x<clockIn?at(addDays(day,1),hm):x;};
+/** A second, fixed command key made from the form's key: the service takes only a plain identifier, and a retry replays both writes. */
+const second=(key:string)=>key.slice(0,-1)+((parseInt(key.slice(-1),16)^1).toString(16));
 /** A staff change (TRANSFER, TERMINATE, SUSPEND, REHIRE) raised from a drawn list: decided later by a second person. */
 const changeCall=(kind:string,dateKey:string,reasonKeys:string[])=>(env:Env,fixed?:string):FormSpec["run"]=>async(v,key)=>{
  const id=fixed??v.staff;if(!id)return local(env.t("Choose the employee.","Choisissez l’employé."));
@@ -121,11 +188,12 @@ const CREATE_CALLS:Record<string,(env:Env,staffId?:string)=>FormSpec["run"]>={
  // A contract draft carries the employer, country, currency and pay basis of the person's latest contract (set by HR in the staff file).
  contracts:(env,fixed)=>async(v,key)=>{
   const id=fixed??v.staff;if(!id)return local(env.t("Choose the employee.","Choisissez l’employé."));
+  const base=amountOf(v.base);if(base===null)return badAmount(env);
   const s=await staffHead(id);if(!s.ok)return s;
   const last=(s.data.contracts??[]).find(x=>x.employerCode&&x.countryCode);
   if(!last)return local(env.t("Record the first contract from the staff file (employer and country).","Saisissez le premier contrat depuis le dossier (employeur et pays)."));
   return call("POST",`staff/${encodeURIComponent(id)}/contracts`,{key,body:{employerCode:last.employerCode,countryCode:last.countryCode,
-   currency:last.currency??facilityCurrencyCode(),payBasis:last.payBasis??"MONTHLY",baseAmount:v.base,positionId:last.positionId??s.data.positionId??null,
+   currency:last.currency??facilityCurrencyCode(),payBasis:last.payBasis??"MONTHLY",baseAmount:base,positionId:last.positionId??s.data.positionId??null,
    effectiveFrom:v.from,effectiveTo:v.to||null}});
  },
  positions:env=>async(v,key)=>{
@@ -150,8 +218,9 @@ const CREATE_CALLS:Record<string,(env:Env,staffId?:string)=>FormSpec["run"]>={
  // A pay adjustment on an open month: the drawn month (YYYY-MM) to the period that covers it.
  adjustments:(env,fixed)=>async(v,key)=>{
   const id=fixed??v.staff;if(!id)return local(env.t("Choose the employee.","Choisissez l’employé."));
+  const value=amountOf(v.value);if(value===null)return badAmount(env);
   const p=await periodFor(v.period,env);if(typeof p!=="object"||!("id" in p))return p as Failure;
-  return call("POST","adjustments",{key,body:{periodId:p.id,staffId:id,kind:v.kind,amount:v.value,reason:v.reason,correctsRunId:null}});
+  return call("POST","adjustments",{key,body:{periodId:p.id,staffId:id,kind:v.kind,amount:value,reason:v.reason,correctsRunId:null}});
  },
  // A new pay month copies the employer, country and currency of the latest month (set at installation).
  "pay-periods":env=>async(v,key)=>{
@@ -186,16 +255,17 @@ const CREATE_CALLS:Record<string,(env:Env,staffId?:string)=>FormSpec["run"]>={
   const dur=(mins(m[2])-mins(m[1])+1440)%1440||1440;
   const r=await call<{id?:string}>("POST","shift-templates",{key,body:{code:codeOf(v.name),startTime:m[1].padStart(5,"0"),durationMinutes:dur}});
   if(!r.ok||!v.dept||!v.cover||!r.data?.id)return r;
-  return call("POST","coverage",{key:key+"-cover",body:{departmentId:v.dept,templateId:r.data.id,minStaff:Number(v.cover)}});
+  return call("POST","coverage",{key:second(key),body:{departmentId:v.dept,templateId:r.data.id,minStaff:Number(v.cover)}});
  },
  visitors:env=>async(v,key)=>{
   if(!v.name||!v.date)return local(env.t("Give the visitor and the date.","Indiquez le visiteur et la date."));
-  const from=new Date(`${v.date}T00:00:00`),until=new Date(`${v.date}T23:59:00`);
-  return call("POST","visitors/passes",{key,body:{visitorName:v.name.trim(),phone:null,patientRef:null,wardLabel:(v.why??"").trim()||null,validFrom:from.toISOString(),validUntil:until.toISOString()}});
+  const from=at(v.date,"00:00"),until=at(v.date,"23:59");
+  return call("POST","visitors/passes",{key,body:{visitorName:v.name.trim(),phone:null,patientRef:null,wardLabel:(v.why??"").trim()||null,validFrom:from,validUntil:until}});
  },
  advances:(env,fixed)=>async(v,key)=>{
   const id=fixed??v.staff;if(!id)return local(env.t("Choose the employee.","Choisissez l’employé."));
-  const months=Math.max(1,Number(v.months||1));const total=Number(v.amount);
+  const typed=amountOf(v.amount);if(v.amount&&typed===null)return badAmount(env);
+  const months=Math.max(1,Number(v.months||1));const total=Number(typed);
   if(!(total>0))return local(env.t("Give the amount.","Indiquez le montant."));
   const first=facilityToday().slice(0,7)+"-01";
   return call("POST","advances",{key,body:{staffId:id,kind:v.kind==="LOAN"?"LOAN":"ADVANCE",totalAmount:String(total),monthlyAmount:String(Math.ceil(total/months)),firstMonth:first,reference:null,reason:v.reason}});
@@ -215,12 +285,13 @@ const CREATE_CALLS:Record<string,(env:Env,staffId?:string)=>FormSpec["run"]>={
  // allowance types (V761), so only the base and the step go to the grade.
  "salary-scales":env=>async(v,key)=>{
   if(!v.grade||!(Number(v.base)>0))return local(env.t("Give the grade and the monthly base.","Indiquez le grade et la base mensuelle."));
-  return call("POST","pay-grades",{key,body:{code:codeOf(v.grade),nameEn:v.grade.trim(),nameFr:v.grade.trim(),baseAmount:String(v.base),stepAmount:"0",reason:v.step?`Step ${v.step}`:"New grade"}});
+  const base=amountOf(v.base);if(base===null)return badAmount(env);
+  return call("POST","pay-grades",{key,body:{code:codeOf(v.grade),nameEn:v.grade.trim(),nameFr:v.grade.trim(),baseAmount:base,stepAmount:"0",reason:v.step?`Step ${v.step}`:"New grade"}});
  },
  attendance:(env,fixed)=>async(v,key)=>{
   const id=fixed??v.staff;if(!id&&env.role!=="self")return local(env.t("Choose the employee.","Choisissez l’employé."));
   const clockIn=at(v.date,v.in);if(!clockIn)return local(env.t("Give the time in as HH:MM.","Indiquez l’entrée au format HH:MM."));
-  const out=v.out?at(v.date,v.out):null;if(v.out&&!out)return local(env.t("Give the time out as HH:MM.","Indiquez la sortie au format HH:MM."));
+  const out=v.out?outAt(v.date,clockIn,v.out):null;if(v.out&&!out)return local(env.t("Give the time out as HH:MM.","Indiquez la sortie au format HH:MM."));
   return call("POST","attendance",{key,body:{staffId:id??null,workDate:v.date,clockIn,clockOut:out,source:"MANUAL",importRef:null}});
  },
 };
@@ -230,7 +301,7 @@ export function actionSpec(c:Collection,a:Action,r:Row,env:Env,done:()=>void):Fo
  const {t,lang}=env;
  const inputs=(a.inputs??[]).map(k=>c.fields.find(f=>f.k===k)).filter((f):f is Field=>!!f).map(f=>fieldOf(f,lang,true));
  const extra=(STEP_INPUTS[c.key+"|"+a.k]??[]).map(x=>({k:x.k,label:t(x.en,x.fr),type:x.type,req:true} as FormField));
- const fields:FormField[]=[...inputs,...extra,{k:"note",label:t("Note","Note"),type:"area",req:!!a.note}];
+ const fields:FormField[]=[...withRoom(c,inputs),...extra,{k:"note",label:t("Note","Note"),type:"area",req:!!a.note}];
  let run:FormSpec["run"];
  if(c.key==="leave"&&["head","hr","reject"].includes(a.k)&&r.version!==undefined){
   run=(v,key)=>call("POST",`leave-requests/${r.id}/decision`,{key,body:{expectedVersion:r.version,approve:a.k!=="reject",note:(v.note??"").trim()||undefined}});
@@ -238,7 +309,8 @@ export function actionSpec(c:Collection,a:Action,r:Row,env:Env,done:()=>void):Fo
  if((RECORD_KINDS as readonly string[]).includes(c.key)&&r.version!==undefined){
   // A person's own step (their review, explanation or expenses) has its own address: the general one is for those who decide.
   const path=env.role==="self"||r.own?"me/staff-records":"staff-records";
-  run=(v,key)=>{const {note,...rest}=v;return call("POST",`${path}/${r.id}/steps`,{key,body:{expectedVersion:r.version,action:a.k,note:(note??"").trim()||undefined,fields:clean(rest)}});};
+  run=async(v,key)=>{const {note,...rest}=v,fields=recordFields(c,rest,env);if(refusedFields(fields))return fields;
+   return call("POST",`${path}/${r.id}/steps`,{key,body:{expectedVersion:r.version,action:a.k,note:(note??"").trim()||undefined,fields}});};
  }
  // The drawn approve / refuse steps of the lists the service already decides (all take {expectedVersion, approve, note});
  // the person who raised the record never decides it (checked by the service and PostgreSQL).
@@ -266,7 +338,14 @@ export function actionSpec(c:Collection,a:Action,r:Row,env:Env,done:()=>void):Fo
    return call("POST",`staff/${r.staffId}/onboarding/steps`,{key,body:{expectedVersion:cl.data.version,action:a.k}});};
  }
  if(!run&&other){
-  run=(v,key)=>{const x=other(r,(v.note??"").trim(),v);return x?call("POST",x[0],{key,body:x[1]}):Promise.resolve(local(env.t("This record cannot take this step.","Cette fiche ne peut pas prendre cette étape.")));};
+  run=(v,key)=>{const paid=v.amount?amountOf(v.amount):undefined;if(paid===null)return Promise.resolve(badAmount(env));
+   const x=other(r,(v.note??"").trim(),paid?{...v,amount:paid}:v);return x?call("POST",x[0],{key,body:x[1]}):Promise.resolve(local(env.t("This record cannot take this step.","Cette fiche ne peut pas prendre cette étape.")));};
+ }
+ // An access request is decided by the identity service, which takes the answer alone; nobody decides their own or one they asked for.
+ if(c.key==="access"&&(a.k==="approve"||a.k==="reject")){
+  fields.length=0;
+  run=async(_v,key)=>{const x=await decideAccess("POST",`requests/${r.id}/decision`,{key,body:{decision:a.k}});
+   return x.ok?x:{...x,kind:classify(x.status),details:[]};};
  }
  return {title:pick(a.l,lang),fields,ok:pick(a.l,lang),run,notConnected:notConnectedText(c,env),onDone:done};
 }
@@ -283,7 +362,7 @@ const STEP_INPUTS:Record<string,{k:string;en:string;fr:string;type:FormField["ty
 };
 const STEP_CALLS:Record<string,(r:Row,note:string,v:Record<string,string>)=>[string,unknown]|null>={
  "attendance|correct":(r,note,v)=>{if(r.version===undefined||!note)return null;const d=r.f.date;const i=d?at(d,v.in):null;if(!i)return null;
-  return [`attendance/${r.id}/correction`,{expectedVersion:r.version,clockIn:i,clockOut:d&&v.out?at(d,v.out):null,note}];},
+  return [`attendance/${r.id}/correction`,{expectedVersion:r.version,clockIn:i,clockOut:d&&v.out?outAt(d,i,v.out):null,note}];},
  "attendance|dispute":(r,note)=>r.version!==undefined?[`attendance/${r.id}/dispute`,{expectedVersion:r.version,note:note||"Disputed"}]:null,
  "advances|writeoff":(r,note)=>r.version!==undefined&&note?[`advances/${r.id}/stop`,{expectedVersion:r.version,reason:note}]:null,
  "shifts|accept":r=>r.version!==undefined?[`roster-swaps/${r.id}/accept`,{expectedVersion:r.version}]:null,
@@ -335,7 +414,7 @@ const DECISIONS:Record<string,{path:string|((r:Row)=>string);yes:string[];no:str
 };
 
 export function noteSpec(env:Env,ref:string,staffId?:string,onDone?:()=>void):FormSpec{
- return {title:env.t("Add note","Ajouter une note")+" · "+ref,fields:[{k:"note",label:env.t("Note","Note"),type:"area",req:true}],ok:env.t("Save","Enregistrer"),onDone,
+ return {title:env.t("Add note","Ajouter une note")+" · "+ref,fields:[{k:"note",label:env.t("Note","Note"),type:"area",req:true,max:1000}],ok:env.t("Save","Enregistrer"),onDone,
   run:(v,key)=>call("POST","staff-records",{key,body:{kind:"note",staffId,fields:clean({note:v.note,on:ref})}}),
   notConnected:env.t("Not connected: the HR service does not keep notes on records yet.","Non connecté : le service RH ne conserve pas encore de notes sur les fiches.")};
 }
@@ -370,8 +449,6 @@ export function editDetailsSpec(env:Env,own:boolean,ctx?:DetailsCtx):FormSpec{
   notConnected:t("Not connected: your profile could not be read.","Non connecté : votre profil n’a pas pu être lu.")};
  const idInit={given:ctx?.names?.given??"",family:ctx?.names?.family??"",sex:str(idn?.sex),born:str(idn?.birthDate).slice(0,10),nationality:str(idn?.nationality),idcard:str(idn?.idCard),idtype:str(idn?.idDocumentType),marital:str(idn?.maritalStatus)};
  const ctInit={phone:str(pr?.personalPhone??pr?.workPhone),email:str(pr?.personalEmail??pr?.workEmail),address:str(pr?.addressLine),emergency:str(pr?.emergencyName)};
- /** A second, fixed idempotency key derived from the form's key, so a retry replays both writes and makes no duplicate. */
- const second=(key:string)=>key.slice(0,-1)+((parseInt(key.slice(-1),16)^1).toString(16));
  return {title:t("Edit details","Modifier"),ok:t("Save","Enregistrer"),onDone:ctx?.onDone,
   fields:[...contactFields,f("given",t("Given name","Prénom"),"text",true),f("family",t("Family name","Nom"),"text",true),
    f("sex",t("Sex","Sexe"),"select",false,[["MALE",t("Male","Masculin")],["FEMALE",t("Female","Féminin")]]),f("born",t("Born","Né(e) le"),"date"),

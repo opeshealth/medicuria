@@ -110,12 +110,11 @@ final class AllergyPgIntegrationTest {
   assertEquals(AUTH,str("SELECT authorization_ref FROM safety_command_audit WHERE patient_id=? AND outcome='OK' LIMIT 1",p));
  }
 
- @Test void emptyGovernedConfigurationMakesTheModuleRefuseToAct()throws Exception{
+ @Test void theHospitalsOwnListsComeBeforeTheShippedOnes()throws Exception{
   ready();fx.base();var a=clinician();UUID p=fx.patient();
-  refused("terminology_unconfigured",()->svc(a).record(a,UUID.randomUUID(),p,e("S1"),fx.now));
+  // the shipped names do not know this system: still refused, never "any system is fine"
+  refused("terminology_system_not_allowed",()->svc(a).record(a,UUID.randomUUID(),p,e("S1"),fx.now));
   fx.activate(SafetyGovernedConfig.M07_TERMINOLOGY,SafetyPgFixture.terminologyPayload(false));
-  refused("safety_registry_unconfigured",()->svc(a).record(a,UUID.randomUUID(),p,e("S1"),fx.now));
-  refused("safety_registry_unconfigured",()->svc(a).assess(a,UUID.randomUUID(),p,"NO_KNOWN_ALLERGIES",null,"PATIENT",null,fx.now));
   fx.activateRegistry();
   var uncoded=new Entry("allergy",null,null,"confirmed","active",null,null,null,null,"free text substance",List.of(),null,"PATIENT",null,null);
   refused("uncoded_substance_not_allowed",()->svc(a).record(a,UUID.randomUUID(),p,uncoded,fx.now));
@@ -123,7 +122,20 @@ final class AllergyPgIntegrationTest {
   refused("not_found",()->svc(a).feed(a,UUID.randomUUID(),fx.now));
   assertEquals(0L,count("SELECT count(*) FROM allergy_intolerance_versions WHERE patient_id=?",p));assertEquals(1L,rev(p));
   // no rows, no revision: the refusals were audited independently
-  assertTrue(count("SELECT count(*) FROM safety_command_audit WHERE patient_id=? AND outcome='REFUSED'",p)>=3);
+  assertTrue(count("SELECT count(*) FROM safety_command_audit WHERE patient_id=? AND outcome='REFUSED'",p)>=2);
+ }
+
+ /** V1402: with nothing approved by the hospital, an allergy in words and "no known allergies" are recorded under the shipped lists. */
+ @Test void allergiesAreRecordedFromTheFirstDay()throws Exception{
+  ready();fx.base();var a=clinician();UUID p=fx.patient(),q=fx.patient();
+  var words=new Entry("allergy",null,null,"confirmed","active",null,null,null,null,"free text substance",List.of(),null,"PATIENT",null,null);
+  svc(a).record(a,UUID.randomUUID(),p,words,fx.now);
+  // a medicine chosen from the hospital's own published list is accepted too
+  var chosen=new Entry("allergy","medication",null,"confirmed","active","urn:medicuria:hospital-medicines","MED-1",null,"Amoxicillin",null,List.of(),null,"PATIENT",null,null);
+  svc(a).record(a,UUID.randomUUID(),p,chosen,fx.now);
+  svc(a).assess(a,UUID.randomUUID(),q,"NO_KNOWN_ALLERGIES",null,"PATIENT",null,fx.now);
+  assertEquals(2L,count("SELECT count(*) FROM safety_revision_log WHERE patient_id=? AND registry_version=1000000",p));
+  assertEquals(1L,count("SELECT count(*) FROM safety_revision_log WHERE patient_id=? AND registry_version=1000000",q));
  }
 
  @Test void notAssessedNoKnownAllergiesUnknownAndHasAllergiesAreDistinctExplicitStates()throws Exception{
@@ -407,7 +419,8 @@ final class AllergyPgIntegrationTest {
    var unmapped=s.feed(a,q,fx.now);assertEquals("READY",unmapped.get("feedStatus"));assertEquals("UNMAPPED_ENTRY",unmapped.get("reason"));
    var sent=m(unmapped.get("feed"));assertEquals("WITHDRAWN",sent.get("state"));assertEquals(List.of(),sent.get("allergenCodes"));assertEquals(2L,sent.get("sourceVersion"));
    assertEquals(1,count("SELECT count(*) FROM m07_nutrition_feed_events WHERE patient_id=? AND list_version=2 AND projection=?::jsonb",q,SafetyJson.render(unmapped)));
-   assertFalse(SafetyJson.render(unmapped).contains("Synthetic"),"no substance text in the projection");
+   // The kitchen reads what cannot be translated in the words of the record; a person there confirms the diet against them (M26 V015).
+   assertEquals(List.of(unmappable.substanceText()!=null?unmappable.substanceText():unmappable.substanceDisplay()),sent.get("allergyWords"));
   }
   // a code map approved later reaches nutrition with the next confirmed reconciliation, under a new version and event id
   UUID w=fx.patient();var blocked=s.record(a,UUID.randomUUID(),w,e("S9"),fx.now);var before=m(s.feed(a,w,fx.now).get("feed"));

@@ -11,7 +11,7 @@
  *    recorded on the case with ARRIVAL_REASON, exactly as EmergencyIntakeWorkbench saves its concern.
  *    The drawn Priority is not sent at intake: the priority is set after the signed assessment.
  *  - Triage assessment: the case is picked from the facility queue; ASSESSMENT_BEGIN (when not yet
- *    assessing), ASSESSMENT_NARRATIVE and OBSERVATION_RECORD steps run in order on the case revision
+ *    assessing), ASSESSMENT_NARRATIVE and OBSERVATION_SET (all readings together) steps run in order on the case revision
  *    (sendTriageSteps, one command id per step), then ASSESSMENT_ATTEST signs. The drawn Acuity is
  *    shown from the hospital's acuity policy but disabled: it is set after signing (by a second clinician only when the hospital asks for that).
  *  - Triage reassessment: REASSESSMENT_REQUESTED / STARTED / DOCUMENTED / COMPLETED in order (the
@@ -24,10 +24,12 @@ import {Check,ClipboardPlus,Save} from "lucide-react";
 import {csrfHeader} from "../../../../lib/clinical-bff";
 import {uuidV4} from "../../../../lib/uuid";
 import {buildObservations} from "../../../../lib/triage-vitals.mjs";
-import {commandLedger,sendTriageSteps} from "../../../../lib/triage-handoff.mjs";
+import {commandLedger,observationSteps,sendTriageSteps} from "../../../../lib/triage-handoff.mjs";
 import {againSteps} from "../../../../lib/nursing/carry-out.mjs";
 import {TriageCasePicker,type TriageRow} from "../../../shared-pickers/pickers";
 import {deriveProgress} from "../../../triage/TriageCommandPanel";
+import {noteServiceTime,serviceNow} from "../../../triage/service-clock";
+import {tooLong} from "../../../../lib/clinical/kept-text.mjs";
 import {Btn,Field,cx,useLang,type Lang} from "./Kit";
 
 const TEXT={
@@ -84,7 +86,7 @@ type AcuityLabel={code:string;labelEn:string;labelFr:string};
 function useAcuityLabels(){
  const [labels,setLabels]=useState<AcuityLabel[]|null|undefined>(undefined);
  useEffect(()=>{let live=true;void (async()=>{
-  try{const r=await fetch("/api/clinical/triage/acuity-labels",{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}});
+  try{const r=await fetch("/api/clinical/triage/acuity-labels",{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}});noteServiceTime(r);
    const v=r.status===200?await r.json() as {active?:{labels?:AcuityLabel[]}|null}:null;
    if(live)setLabels(v?.active&&Array.isArray(v.active.labels)?v.active.labels:null);
   }catch{if(live)setLabels(null);}
@@ -106,6 +108,9 @@ export function EmergencyIntakeDrawn({lang:asked}:{lang?:Lang}){
   if(busy)return;
   const who=ref.trim();
   if(!who){setError(t.needPatient);return;}
+  // The arrival reason keeps 500 characters for both boxes: said before the patient is registered, so that a danger sign is never lost.
+  const text=[complaint.trim(),danger.trim()?((lang==="fr"?"Signes de danger immédiat : ":"Immediate danger signs: ")+danger.trim()):""].filter(Boolean).join("\n");
+  const long=tooLong(lang,t.complaint+" + "+t.danger,text,500);if(long){setError(long);return;}
   setBusy(true);setError("");setDone("");
   const existing=UUID.test(who);
   try{
@@ -131,7 +136,6 @@ export function EmergencyIntakeDrawn({lang:asked}:{lang?:Lang}){
     intent.current={key,caseId,commandId:uuidV4(),patientId,revision};
    }
    setDone(replay?t.alreadyRegistered:t.registered);
-   const text=[complaint.trim(),danger.trim()?((lang==="fr"?"Signes de danger immédiat : ":"Immediate danger signs: ")+danger.trim()):""].filter(Boolean).join("\n").slice(0,500);
    if(text&&revision>0){
     const result=await runSteps({patientId,caseId,revision},"M03-S02",[{action:"ARRIVAL_REASON",extra:{text}}],ledger,postFor);
     setDone(d=>result.kind==="done"?d+" "+t.complaintSaved:d+" "+t.complaintFailed);
@@ -170,7 +174,7 @@ export function TriageAssessmentDrawn({lang:asked}:{lang?:Lang}){
   const parts=bp.split("/").map(x=>x.trim());
   const form={...f,systolic:parts[0]??"",diastolic:parts[1]??""};
   if(parts.length===2&&(parts[0]&&!parts[1]||parts[1]&&!parts[0])){setError(t.badBp);return;}
-  const built=buildObservations(form,new Date(),uuidV4,row.arrivedAt) as {errors:Record<string,string>;observations:Record<string,string>[]};
+  const built=buildObservations(form,serviceNow(),uuidV4,row.arrivedAt) as {errors:Record<string,string>;observations:Record<string,string>[]};
   const complaint=f.complaint.trim(),flags=f.redFlags.trim();
   const errs={...built.errors};
   if(errs.form==="empty"&&complaint)delete errs.form;
@@ -183,7 +187,7 @@ export function TriageAssessmentDrawn({lang:asked}:{lang?:Lang}){
   const steps:{action:string;extra?:Record<string,unknown>}[]=[
    ...(row.stage!=="ASSESSING"?[{action:"ASSESSMENT_BEGIN"}]:[]),
    ...(narrative?[{action:"ASSESSMENT_NARRATIVE",extra:{text:narrative}}]:[]),
-   ...built.observations.map(o=>({action:"OBSERVATION_RECORD",extra:{observation:o}}))];
+   ...observationSteps(built.observations)];
   try{
    const saved=await runSteps(target,"M03-S03",steps,ledger,postFor);
    if(saved.kind!=="done"){setError((saved.sent?t.partial+" ":"")+triageError(t,saved.kind==="refused"?saved.status:503));return;}
@@ -255,14 +259,15 @@ export function TriageReassessmentDrawn({lang:asked}:{lang?:Lang}){
   if(busy)return;
   if(!row){setError(t.needCase);return;}
   if(!changed.trim()){setError(t.needChanged);return;}
+  // The note keeps 2000 characters with the readings, whole or refused; the reason of the step is its first 500 characters.
+  const readings=[[t.temp,temp],[t.bp,bp],[t.pulse,pulse]].filter(([,v])=>v.trim()).map(([k,v])=>k+": "+v.trim()).join("; "),findings=[changed.trim(),readings].filter(Boolean).join("\n");
+  const long=tooLong(lang,t.changed,findings,2000);if(long){setError(long);return;}
   setBusy(true);setError("");setDone("");
   try{
    const info=await readCaseInfo(row.patientId,row.caseId);
    if(!info){setError(t.e404);return;}
    const events=await readEvents(row.patientId,row.caseId);
    const prog=events?deriveProgress(events):null;
-   const readings=[[t.temp,temp],[t.bp,bp],[t.pulse,pulse]].filter(([,v])=>v.trim()).map(([k,v])=>k+": "+v.trim()).join("; ");
-   const findings=[changed.trim(),readings].filter(Boolean).join("\n").slice(0,2000);
    const all=againSteps(findings,changed.trim().slice(0,500));
    const steps:{action:string;extra?:Record<string,unknown>}[]=[];
    if(!prog||prog.reassessment==="NONE")steps.push(all[0],all[1]);

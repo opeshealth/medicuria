@@ -7,7 +7,8 @@ info:
     History that is added to, never edited. A record is named by its register code (the drawn page, e.g. accounts, roles, locations)
     and its own opaque reference. Rows are append-only (V1240, FORCE RLS); each write also writes an outbox row with opaque ids only,
     in the same transaction. Every write takes a commandId; a retry returns the same row (200, replayed=true). The largest file is the
-    facility setting M31 admin_attachment_max_bytes (default 5 MiB). Permissions - read m31:read, attach m31:create, correct m31:amend.
+    facility setting M31 admin_attachment_max_bytes (default 5 MiB). Permissions - read m31:read, attach m31:create, correct m31:amend
+    together with m31:retire or m33:read.
 servers:
   - url: /api/v1/operations
 paths:
@@ -72,7 +73,8 @@ paths:
         a step that is only a note (for example devices fix or diag, fleet qual, incidents log) also starts from the currentState sent, because the
         service that owns the record still shows its true state, so the same note can be recorded again;
         a reason is required where drawn; keep and close refuse the person whose record it is; fleet done needs a second person when the M31
-        setting admin_step_second_person is 1 (off by default). m31:amend.
+        setting admin_step_second_person is 1 (off by default). m31:amend together with m31:retire
+        or m33:read; in the reviews register m33:access_review alone is enough. A step on another person's access says whose it is (subjectActorId).
       requestBody:
         required: true
         content: {application/json: {schema: {$ref: '#/components/schemas/NewStep'}}}

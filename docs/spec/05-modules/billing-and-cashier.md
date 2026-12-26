@@ -22,6 +22,8 @@ Captures charges, issues invoices, takes payments at the cash desk, handles refu
 - An insurer's share must be the agreed one (`insurer_share_follows_agreement`, on).
 - The cashier closes the day by payment way. A second person for the count is a setting (`shift_close_second_person`, off).
 - Payments and ledger entries are only ever added to. A correction is a reversal or a credit note.
+- A supplier bill can be refused with a reason; it is then never paid. Above the hospital's limit it needs two signatures (`two_signatures_above_minor`, the same setting as for purchases, off).
+- A price change is decided by another person. A refusal keeps its reason. An approved new price ends the old one on the same day, so no day is without a price.
 - The ledger gives SYSCOHADA statements.
 - Printed here: invoice; payment receipt.
 
@@ -59,13 +61,13 @@ Other pages in the menus: Price list, Reports, Check a document, Approvals, Ledg
 | `cash_denominations` | Notes and coins counted at the cash desk, in the smallest currency unit | none (the hospital enters it) | on a page |
 | `cashier_collects_own_posted_charges` | A cashier may collect a bill holding a charge they posted themselves (1 = yes, 0 = no: another person collects it) | `1` | on a page |
 | `cashier_collects_posted_charges` | The cashier collects posted charges at once, without waiting for billing to issue the invoice (1 = yes, 0 = no) | `1` | on a page |
-| `charge_capture_idle_max_seconds` | Longest wait, in seconds, between charge capture runs when nothing new was recorded | `60` | on a page |
+| `charge_capture_idle_max_seconds` | Longest wait, in seconds, between charge capture runs when nothing new was recorded | `20` | on a page |
 | `charge_capture_interval_seconds` | Seconds between charge capture runs while new services are being recorded | `10` | on a page |
 | `charge_capture_overlap_minutes` | Minutes of earlier activity re-read by each charge capture run, so a service recorded late is still billed | `15` | on a page |
 | `charge_capture_unpriced_retry_minutes` | Minutes before a service that could not be priced is tried again | `5` | on a page |
 | `charge_reversal_needs_second_person` | Reversing a charge waits for a second person (1 = yes, 0 = no) | `0` | on a page |
 | `claim_refused_part_written_off` | The part of a claim the insurer does not pay is written off with a credit note (1 = yes, 0 = no: the patient owes it) | `0` | on a page |
-| `consultation_fee_charge_point` | Where the consultation fee is charged: at triage arrival or when reception confirms identity | `TRIAGE` | on a page |
+| `consultation_fee_charge_point` | Where the consultation fee is charged: at triage arrival or when reception confirms identity | `RECEPTION` | on a page |
 | `consultation_fee_worklist_hours` | Hours of patient arrivals shown on the cashier's consultation fee list | `24` | on a page |
 | `coverage_ask_limit_and_end_date` | Ask for a limit and an end date when credit or exemption is requested at the cashier desk (1 = yes, 0 = no) | `0` | on a page |
 | `coverage_default_days` | Days a credit or exemption asked at the cashier desk stays valid when no end date is asked | `30` | on a page |
@@ -141,7 +143,13 @@ How settings work: [configuration](../04-configuration.md).
 
 ## Connections
 
-- Service: operations-core. Contract: 3 files, 180 operations.
+- Service: operations-core. Contract: 3 files, 182 operations.
+<!-- BEGIN FROM MODULE-MAP -->
+- Tables (61, in the database of operations-core, schema `medicuria_operations`): `m19_*`.
+- Sends: own outbox with a relay (RelayService); no receiver is shipped.
+- Receives: clinical and pharmacy work to charge, read by ChargeCaptureWorker; specialty sessions from M17; insurer shares from M20.
+- Code, web folders and first tests: [module map](../../architecture/MODULE-MAP.md).
+<!-- END FROM MODULE-MAP -->
 - Reads services done in clinical-core, pharmacy, specialty clinics (M17), blood bank (M15) and mortuary (M27).
 - Answers "is it paid?" to triage (M03), laboratory (M11), imaging (M12), pharmacy (M13), theatre (M14), blood bank (M15) and transport (M25).
 - Insurers' shares go to insurance (M20).

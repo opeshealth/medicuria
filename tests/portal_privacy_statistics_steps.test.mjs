@@ -40,3 +40,55 @@ test("the portal desk asks for this patient's bookings and says when a list is c
  assert.match(d,/limit:100,patient:row\.subject_ref/);
  assert.equal(d.match(/list\.rows\.length>=100&&/g)?.length,4);
 });
+test("the statistician reads money as money, counts as counts, and is shown no code",()=>{
+ const c=read("components/support-clinics/connections-18.ts"),figures=block(c,"function statConn(","type Rep=");
+ // Sums come split by currency only: leaving every split out hid all the money.
+ assert.match(figures,/split\.length===1&&currency/);
+ assert.match(figures,/if\(currency&&ind\.get\(x\.indicator\)\?\.unit!=="AMOUNT"\)continue;/);
+ assert.match(figures,/displayValue\(read,"fr"\)/);
+ // A plain count has no denominator; its number must not become a dash.
+ assert.match(figures,/x\.numerator\?\?\(x\.denominator==null\?val:""\)/);
+ assert.match(figures,/ref:areaBi\(a\)/);
+ for(const [from,to] of [["const catalogue:Conn=","const history_:Conn="],["const history_:Conn=","type SRep="],["const indicators:Conn=","type Sched="],["const schedules:Conn=","const EVERY"]])
+  assert.doesNotMatch(block(c,from,to),/ref:x\.(?:reportKey|metricKey|indicatorKey)|f1:x\.requiredPermission/,from);
+});
+test("the statistician chooses figures, indicators and readers by name and never types a key",()=>{
+ const c=read("components/support-clinics/connections-18.ts");
+ assert.match(block(c,"const areas:Conn=","const STAT_AREAS"),/figureField\("indicator"/);
+ const check=block(c,"const quality:Conn=","const reportforms:Conn=");
+ assert.match(check,/figureField\("figure"/);assert.match(check,/indicatorKey:figure/);
+ assert.match(block(c,"const catalogue:Conn=","const history_:Conn="),/"ticks"/);
+});
+test("what is in use is not counted as work that waits, and New report opens the form at once",()=>{
+ const c=read("components/support-clinics/connections-18.ts");
+ for(const n of ["catalogue","indicators","schedules"])assert.match(block(c,"const "+n+":Conn=","list:async"),/settled:\["ACTIVE","OFF"\]/,n);
+ assert.match(c,/createHref:screenPath\("M28-S24"\)\+"\?do=new"/);
+ assert.match(read("components/statistics/StatReports.tsx"),/get\("do"\)!==NEW/);
+});
+test("reports carry their names and dates as staff write them, and the service still gets plain dates",()=>{
+ const c=read("components/support-clinics/connections-18.ts");
+ assert.doesNotMatch(c,/ref:x\.reportType|f0:codeWords\(x\.reportType\)/);
+ // What is sent keeps the year first; only what is read on the screen is turned round.
+ assert.match(c,/periodStart:day\(x\.periodStart\),periodEnd:day\(x\.periodEnd\),/);
+ assert.doesNotMatch(c,/body:\{[^}]*dayShown\(/);
+});
+test("an indicator is proposed by choosing: source, domain, unit and currency follow from the choice",async()=>{
+ const {default:ts}=await import("typescript");
+ const c=read("components/support-clinics/connections-18.ts");
+ // The function itself is run, without the screens around it.
+ const js=ts.transpileModule('const trim=v=>(v??"").trim();\n'+block(c,"export function indicatorFrom","/** A definition's numerator"),{compilerOptions:{target:99,module:99}}).outputText;
+ const {indicatorFrom}=await import("data:text/javascript,"+encodeURIComponent(js));
+ const src=new Map([["m19.billing",{key:"m19.billing",name:"Billing",domain:"FINANCIAL",fields:["event_type","amount","currency"]}],["m02.schedule",{key:"m02.schedule",name:"Visits",domain:"OPERATIONS",fields:["event_type","wait_minutes"]}]]);
+ assert.deepEqual(indicatorFrom({f1:"m02.schedule|COUNT",f2:"NUMBER",f3:"MONTHLY"},src),{domain:"OPERATIONS",unit:"COUNT",definition:{schemaVersion:1,source:"m02.schedule",numerator:{agg:"COUNT"},frequency:"MONTHLY"}});
+ // The service refuses money without its currency.
+ const money=indicatorFrom({f1:"m19.billing|SUM|amount",f2:"NUMBER"},src);assert.equal(money.unit,"AMOUNT");assert.equal(money.definition.currencyField,"currency");
+ assert.equal(indicatorFrom({f1:"m02.schedule|SUM|wait_minutes",f2:"NUMBER"},src).unit,"MINUTES");
+ const share=indicatorFrom({f1:"m02.schedule|COUNT",only:"m02.schedule|event_type",value:"MISSED",f2:"ALL"},src);
+ assert.equal(share.unit,"PERCENT");assert.deepEqual(share.definition.denominator,{agg:"COUNT"});assert.deepEqual(share.definition.numerator.where,[{field:"event_type",op:"eq",value:"MISSED"}]);
+ // A percentage without a condition, a condition without its value or of another source, and an unknown source are refused.
+ for(const v of [{f1:"m02.schedule|COUNT",f2:"ALL"},{f1:"m02.schedule|COUNT",only:"m02.schedule|event_type"},{f1:"m02.schedule|COUNT",only:"m19.billing|event_type",value:"X"},{f1:"x|COUNT"}])assert.equal(indicatorFrom(v,src),null);
+});
+test("a new version of a report form is read from its file, never typed",()=>{
+ const f=block(read("components/support-clinics/connections-18.ts"),"const reportforms:Conn=","/** A source of figures");
+ assert.match(f,/createHref:screenPath\("M28-S27"\)/);assert.doesNotMatch(f,/JSON\.parse/);
+});

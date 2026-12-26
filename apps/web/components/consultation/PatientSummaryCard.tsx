@@ -3,7 +3,7 @@
  * link. The Health ID comes from the link of the health programmes service and is never made up here. */
 import {useEffect,useId,useMemo,useState} from "react";
 import qrcode from "qrcode-generator";
-import {AlertTriangle,Camera,ClipboardList,LayoutGrid,ListOrdered,ShieldAlert,ShieldCheck,User} from "lucide-react";
+import {AlertTriangle,BedDouble,Camera,ClipboardList,LayoutGrid,ListOrdered,ShieldAlert,ShieldCheck,User} from "lucide-react";
 import {failedPhase,parseCoverages,parseSummary,summaryUrl,type Coverage,type PatientSummary,type SummaryPhase} from "../../lib/consultation/patient-summary.mjs";
 import {bloodGroupOf,sinceText,initials,maskPhone,patientQrPayload,phoneOf,recordNumber,visitFromQueue,type BloodGroup,type QueueVisit} from "../../lib/consultation/patient-card.mjs";
 import {QUEUE_API} from "../../lib/consultation/queue-client";
@@ -11,6 +11,7 @@ import {sexShort} from "../../lib/registry/patient-search";
 import {api as insuranceApi} from "../../lib/insurance/client";
 import {api as bloodBankApi} from "../../lib/blood-bank/client";
 import {showTime} from "../../lib/facility-profile";
+import {useMayRead} from "../../lib/app-shell/viewer-access";
 import {staffName,useStaffNames} from "../notes/use-staff-names";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {allergyGapWords,allergyWords} from "../../lib/allergies/allergy-reading.mjs";
@@ -54,7 +55,7 @@ const phaseOf=(status:number):SummaryPhase=>failedPhase(status)==="none"?"unavai
 
 /** Draws the card for one visit. Each fact is asked separately, so one refused read leaves the other facts on screen and says "not read" in its own
  * place. */
-export function PatientSummaryCard({patientId,encounterId,entryId,lang,place,allergies,allergyState,problems,nameHint,stage,view,onView,complaint}:{
+export function PatientSummaryCard({patientId,encounterId,entryId,lang,place,allergies,allergyState,problems,nameHint,stage,view,onView,complaint,waiting}:{
  patientId:string;encounterId:string;entryId?:string|null;lang:Lang;
  /** Where the patient is when the queue does not say: ward and bed, or "outpatient". */
  place?:string;
@@ -72,9 +73,13 @@ export function PatientSummaryCard({patientId,encounterId,entryId,lang,place,all
  view?:"one"|"steps"|"record";onView?:(v:"one"|"steps"|"record")=>void;
  /** Why the patient came, as triage wrote it. */
  complaint?:string;
+ /** What this visit waits for, in words (an admission that was asked for), shown in the band. */
+ waiting?:string;
 }){
  const t=T[lang];
  const staff=useStaffNames();
+ // What this job may not read is not asked for, and its line is left out: "Not read" would look like a fault.
+ const mayCover=useMayRead("patientCover"),mayInsurers=useMayRead("insurers"),mayHealthId=useMayRead("healthIds");
  const [summary,setSummary]=useState<Read<PatientSummary>>({phase:"loading"});
  const [cover,setCover]=useState<Read<Coverage[]>>({phase:"loading"});
  const [blood,setBlood]=useState<Read<BloodGroup>>({phase:"loading"});
@@ -93,12 +98,12 @@ export function PatientSummaryCard({patientId,encounterId,entryId,lang,place,all
   }catch{if(live)setSummary({phase:"unavailable"});}
  })();return()=>{live=false;};},[patientId,encounterId,entryId]);
 
- useEffect(()=>{let live=true;setCover({phase:"loading"});(async()=>{
-  const [rows,payers]=await Promise.all([insuranceApi<unknown[]>("GET","coverages",{query:{patientRef:patientId.toLowerCase(),limit:10}}),insuranceApi<unknown[]>("GET","payers",{query:{limit:100}})]);
+ useEffect(()=>{if(!mayCover)return;let live=true;setCover({phase:"loading"});(async()=>{
+  const [rows,payers]=await Promise.all([insuranceApi<unknown[]>("GET","coverages",{query:{patientRef:patientId.toLowerCase(),limit:10}}),mayInsurers?insuranceApi<unknown[]>("GET","payers",{query:{limit:100}}):null]);
   if(!live)return;
   if(!rows.ok){setCover({phase:phaseOf(rows.status)});return;}
-  const v=parseCoverages(rows.data,payers.ok?payers.data:[]);setCover(v?{phase:"ready",value:v}:{phase:"unavailable"});
- })();return()=>{live=false;};},[patientId]);
+  const v=parseCoverages(rows.data,payers?.ok?payers.data:[]);setCover(v?{phase:"ready",value:v}:{phase:"unavailable"});
+ })();return()=>{live=false;};},[patientId,mayCover,mayInsurers]);
 
  useEffect(()=>{let live=true;setBlood({phase:"loading"});(async()=>{
   const r=await bloodBankApi<unknown>("GET","lab-results",{query:{limit:200}});
@@ -116,7 +121,7 @@ export function PatientSummaryCard({patientId,encounterId,entryId,lang,place,all
 
  // The Health ID is a link to OHN kept by the identity service, not a patient identifier of the registry. Without the right to read it the card says so.
  const [link,setLink]=useState<Read<{id:string;waits:boolean}|null>>({phase:"loading"});
- useEffect(()=>{let live=true;setLink({phase:"loading"});void (async()=>{
+ useEffect(()=>{if(!mayHealthId)return;let live=true;setLink({phase:"loading"});void (async()=>{
   try{
    const r=await getJson("/api/programmes/proxy/identity/health-id-links?patientRef="+encodeURIComponent(patientId));
    if(!live)return;
@@ -125,7 +130,7 @@ export function PatientSummaryCard({patientId,encounterId,entryId,lang,place,all
    const x=items.find(i=>String(i.patientRef).toLowerCase()===patientId.toLowerCase()&&i.healthId);
    setLink({phase:"ready",value:x?{id:String(x.healthId),waits:x.status==="PROPOSED"}:null});
   }catch{if(live)setLink({phase:"unavailable"});}
- })();return()=>{live=false;};},[patientId]);
+ })();return()=>{live=false;};},[patientId,mayHealthId]);
  const [open,setOpen]=useState(false),detailsId=useId(),full=view?view==="record":open;
  const qr=useMemo(()=>{
   const payload=patientQrPayload(patientId);if(!payload)return null;
@@ -178,6 +183,7 @@ export function PatientSummaryCard({patientId,encounterId,entryId,lang,place,all
    </div>
    {v&&(v.emergency||priority!==t.noPriority)&&<span className={styles.pill} data-tone={v.emergency||/^(urgent|urgence|emergency|très urgent|very urgent|immédiat|immediate)/i.test(priority)?"urgent":undefined} data-band-priority="">{priority}</span>}
    {allergyPill}
+   {waiting&&<span className={styles.pill} data-tone="warning" data-band-waiting=""><BedDouble aria-hidden="true"/>{waiting}</span>}
    <span className={styles.bandSpace}/>
    <button type="button" className={styles.bandButton} aria-expanded={full} aria-controls={detailsId} onClick={()=>{if(onView)onView(full?"one":"record");else setOpen(x=>!x);}}><User aria-hidden="true"/>{t.fullRecord}</button>
    {onView&&<button type="button" className={styles.bandButton} data-step-view="" onClick={()=>onView(view==="steps"?"one":"steps")}>{view==="steps"?<LayoutGrid aria-hidden="true"/>:<ListOrdered aria-hidden="true"/>}{view==="steps"?t.onePage:t.stepView}</button>}
@@ -193,9 +199,9 @@ export function PatientSummaryCard({patientId,encounterId,entryId,lang,place,all
    <dl className={styles.grid}>
     <div><dt>{t.birth}</dt><dd>{d?.dateOfBirth?birthDate(d.dateOfBirth):summary.phase==="ready"?t.notRecorded:pending(summary)}</dd></div>
     <div><dt>{t.bloodGroup}</dt><dd data-blood-group={blood.phase==="ready"?blood.value.kind:blood.phase}>{groupCell}</dd></div>
-    <div><dt>{t.healthId}</dt><dd>{healthId}</dd></div>
+    {mayHealthId&&<div><dt>{t.healthId}</dt><dd>{healthId}</dd></div>}
     <div><dt>{t.phone}</dt><dd>{phone}</dd></div>
-    <div><dt>{t.payer}</dt><dd>{payer}</dd></div>
+    {mayCover&&<div><dt>{t.payer}</dt><dd>{payer}</dd></div>}
     <div><dt>{t.thisVisit}</dt><dd>{visitPlace}</dd></div>
     <div><dt>{t.arrived}</dt><dd>{arrived}</dd></div>
     <div><dt>{t.priority}</dt><dd className={v?.emergency?styles.urgent:undefined}>{priority}</dd></div>

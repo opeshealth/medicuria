@@ -26,6 +26,7 @@
    "valuePath": "ownResultValidationAllowed",
    "write": {
     "path": "/api/lab/proxy/lab-settings",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -91,6 +92,7 @@
    "valuePath": "criticalEscalationMinutes",
    "write": {
     "path": "/api/lab/proxy/lab-settings",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {

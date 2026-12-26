@@ -42,6 +42,11 @@ test("a refusal, a wrong address, a fault and a module that is off are answers: 
   const r=rig([a]);assert.equal((await r.reads.fetch("/api/x")).status,a.status);assert.equal(r.calls.length,1);assert.equal(r.reads.state().lost,0);
  }
 });
+test("the portal's bills that nobody connected are answered at once; a short failure at the cashier is asked again",async()=>{
+ const off=json(503,{error:"billing_unavailable"}),patient=rig([off]),cashier=rig([off]);
+ assert.equal((await patient.reads.fetch("/api/patient-portal/patient/bills")).status,503);assert.equal(patient.calls.length,1);
+ await cashier.reads.fetch("/api/billing-and-cashier/proxy/bills");assert.ok(cashier.calls.length>1);
+});
 test("other sites, pages and the sign-in are left alone",async()=>{
  for(const url of ["https://other.test/api/x","/workforce/nurse","/api/operations/auth/screen-lock"]){const r=rig([json(503)]);await r.reads.fetch(url);assert.equal(r.calls.length,1,url);}
 });

@@ -82,6 +82,8 @@ PERM_OVERRIDES = {
     # V1538: these also open for the head or assistant of the roster's own department, so the check is no longer the first line of the method
     **{("TimeService", _m): (PERM_CONST["ROSTER_MANAGE"], None) for _m in ("createRoster", "revise", "addShift", "copyLastWeek", "removeShift", "submit")},
     **{("TimeService", _m): (PERM_CONST["ROSTER_READ"], None) for _m in ("templates", "check", "getRoster", "listRosters", "listSwaps")},
+    # The kind exposures alone also opens for the job the hospital chose (exposure_report_reader)
+    ("StaffRecordService", "list"): (PERM_CONST["STAFF_READ"], None),
     ("TimeService", "listLeave"): (PERM_CONST["LEAVE_READ"], None),
     ("TimeService", "balances"): (PERM_CONST["LEAVE_READ"], None),
     ("TimeService", "endLeave"): (PERM_CONST["LEAVE_DECIDE"], None),
@@ -190,7 +192,10 @@ paths["/staff/{id}/card"]["post"]["description"] += (" Issues (or reissues, rais
 gate_response("/staff/{id}/card/revoke", "post", {"status": "String", "revision": "long"})
 paths["/final-settlements"]["post"]["description"] += (" When the settlement owes end-of-service pay (dismissal at or beyond `severance_min_years`) and any governed "
     "severance tier (`severance_percent_years_1_5`, `severance_percent_years_6_10`, `severance_percent_years_over_10`) has not been set by the hospital, "
-    "it is refused with 409 `setting_not_approved` naming the missing keys.")
+    "it is refused with 409 `setting_not_approved` naming the missing keys. Only debts whose money was really handed over are taken back (`advancesOwed`); "
+    "advances and loans approved but not handed over are named in `advancesNotPaidOut` and not taken.")
+paths["/advances/{id}/pay-out"]["post"]["description"] += (" Refused with 409 `advance_person_left` when the person has left or their final settlement is "
+    "entered, checked or approved: nothing would take the money back.")
 paths["/me/card"]["get"]["description"] += " The signed-in person's own card: `status` NOT_ISSUED, ACTIVE or REVOKED, and the `token` to print when ACTIVE."
 _verify = paths["/public/card-verification"]["get"]
 _verify["security"] = []
@@ -204,6 +209,16 @@ _verify["responses"] = {"200": {"description": "Verification result", "content":
     "valid": {"type": "boolean"}, "employmentCurrent": {"type": "boolean"}, "staffNumber": {"type": "string"}, "name": {"type": "string"},
     "jobTitle": {"type": ["string", "null"]}, "department": {"type": ["string", "null"]}, "issuedAt": {"type": "string"}}}}}},
     "503": {"description": "card_signing_not_configured", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}}
+# The names of the staff for every signed-in member of staff: name and job title only, nothing else of the staff file.
+_names = paths["/staff-names"]["get"]
+_names["summary"] = "Names and jobs of the staff"
+_names["description"] = ("Who did something, by name, for every signed-in member of staff (`staff:self_profile`, or `m24:staff_read`). Each item holds the account "
+    "reference, the name and the job title only: no staff record number, department, telephone or any other part of the staff file. People without an account "
+    "are left out, and a confidential staff record follows the same rule as in the staff directory.")
+_names["responses"]["200"] = {"description": "The names of the staff with an account, by family name", "content": {"application/json": {"schema": {
+    "type": "object", "required": ["items"], "properties": {"items": {"type": "array", "maxItems": 5000, "items": {
+        "type": "object", "additionalProperties": False, "required": ["userRef", "displayName", "role"], "properties": {
+            "userRef": {"type": "string", "format": "uuid"}, "displayName": {"type": "string"}, "role": {"type": "string", "description": "Job title"}}}}}}}}}
 _LEAD_WRITE = ("The head of the department may do this for the own department without that permission; so may the assistant "
                "(setting `department_assistant_prepares_roster`, or while acting for an absent head). Any other department answers `403 permission_denied`.")
 _LEAD_READ = "The head and the assistant of a department may read the own department without that permission; lists then contain only that department."
@@ -232,7 +247,7 @@ READ_NOTES = {
                  "Needs no linked sign-in account (`accountLinked`). Each reading of another person writes an audit record. `422 invalid_range` for a missing, reversed or longer period.",
     "myProfile": "`employment.hireDateKnown` false means the hire date is not known yet and `hireDate` must not be shown. `identity` is the caller's own birth date, nationality, identity card and marital status.",
     "staffRecords": "Personal kinds (note, attachment, documents, dependants, discipline, appraisals and the like) also need `m24:staff_manage`, `m24:staff_approve` or `m24:staff_private_read`: `403 permission_denied` when named, left out of a list that names no kind. "
-                    "Pay kinds (promotions, premiums, bonuses, attachments and the like) need a payroll, HR or director right, or are the caller's own. Reading them writes an audit record. Each item carries `may`, the steps the reader can take on it now. The setting `hr_occupational_health_visible_to_hr` opens the occupational-health kinds to `m24:staff_manage` and `m24:staff_approve`.",
+                    "Pay kinds (promotions, premiums, bonuses, attachments and the like) need a payroll, HR or director right, or are the caller's own. Reading them writes an audit record. Each item carries `may`, the steps the reader can take on it now. The setting `hr_occupational_health_visible_to_hr` opens the occupational-health kinds to `m24:staff_manage` and `m24:staff_approve`. The kind exposures alone is also read by the job that the setting `exposure_report_reader` names: MEDICAL_DIRECTOR (default, `m24:exposure_treat`, which needs no `m24:staff_read` and opens no other kind), HR (`m24:staff_approve`) or EITHER.",
     "roster": _LEAD_WRITE, "shiftRemove": _LEAD_WRITE,
     "shift": _LEAD_WRITE + " A head or assistant plans only staff of the own department (`409 roster_conflict`, detail `STAFF_NOT_IN_DEPARTMENT`).",
     "rosterCopyWeek": _LEAD_WRITE,
@@ -243,7 +258,7 @@ READ_NOTES = {
     "rosterReview": "Who may decide is the setting `department_roster_approver`: DIRECTOR (default, holder of `m24:department_head_manage`), REVIEWER (`m24:roster_review`) or EITHER; anybody else gets `403 permission_denied` with the detail `ROSTER_APPROVER_<setting>`. "
                     "Never a person who opened, filled, changed or submitted the roster (`403 reviewer_must_be_independent`, repeated by the database). Returning it needs a note (`422 reason_required`).",
     "leaveDecision": "The leave of a head of department or assistant is decided by whom the setting `head_leave_approver` names: DIRECTOR (`m24:department_head_manage`), HR (`m24:leave_decide`) or EITHER (default); anybody else gets `403 permission_denied` with the detail `HEAD_LEAVE_APPROVER_<setting>`. "
-                     "Other leave needs `m24:leave_decide`. Nobody decides their own leave, whoever asked for it (`403 decider_is_subject`), nor a request they entered (`403 decider_must_be_independent`). The person and whoever asked get a message.",
+                     "Other leave is decided by whom `staff_leave_approver` names: HEAD (default: the head of the person's department, or the assistant standing in; a holder of `m24:department_head_manage` where there is no head or the head is away; holders of `m24:leave_decide` always) or HR (`m24:leave_decide` only); the detail is then `STAFF_LEAVE_APPROVER_<setting>`. Nobody decides their own leave, whoever asked for it (`403 decider_is_subject`), nor a request they entered (`403 decider_must_be_independent`). The person and whoever asked get a message.",
     "leaveEnd": "Ends approved leave early (`lastDay`) or cancels it (no `lastDay`), with a reason, by whoever may decide that leave; never one's own (`403 decider_is_subject`). The days not taken come back and the earlier dates stay in the history. Refused for leave that is over (`409 invalid_transition`) and for unpaid leave already in a live payroll run (`409 run_already_live`). List items carry `canEnd` and `endReason`.",
     "headcountDecide": _RECRUITS + " The asker gets a message.",
     "establishment": "Each proposal carries `canDecide`, true when the reader can decide it now.",

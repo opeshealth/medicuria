@@ -1,6 +1,7 @@
 "use client";
 /** Prescribing screens of the clinical area (module M08). Calls the medicine service through /api/medication/proxy, which runs the allergy, interaction
  * and dose checks. The screen never rounds, converts or fills in a dose. */
+import {askClearNumber} from "../../lib/clear-number";
 import {DateInput} from "../ui/DateInput";
 import {uuidV4} from "../../lib/uuid";
 import {RecordLink} from "../record-detail/RecordDetail";
@@ -33,7 +34,8 @@ import {GAP_REASON_MAX,gapMinutes,gapReasonReady,gapWords} from "../../lib/medic
 import {reasonNeeded,unknownInputs,unknownTick} from "../../lib/medication/unknown-inputs.mjs";
 import {AllergyMatchNotice,AllergyReading,StoredAllergyReading,type AllergyChoice,type StoredReading} from "./AllergyReading";
 import {routeWords} from "../../lib/medication/route-words.mjs";
-import {quantityInPacks} from "../../lib/pharmacy/selling-unit.mjs";
+import {PACK_UNIT,packFieldLabel} from "../../lib/pharmacy/selling-unit.mjs";
+import {PackQuantity} from "./PackQuantity";
 import {Badge,CheckField,ConfirmDialog,FacilityDateTimeInput,Field as KitField,FormActions,FormSection,PatientBanner,RequiredNote,StateMessage,TabList,TabPanel,facilityInputToIso,getFacilityZoneLabel} from "../dashboards/kit";
 import type {Column} from "../dashboards/kit";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
@@ -44,7 +46,7 @@ import {useRouter} from "next/navigation";
 import type {MouseEvent} from "react";
 import {handOff,takeContext,M08_ROUTE} from "../../lib/medication-prescribing/task-context";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
-import {setEncounterContext} from "../encounters/encounter-context";
+import {isEncounterNavigation,setEncounterContext} from "../encounters/encounter-context";
 import {setPatientHandoff} from "../encounters/patient-handoff";
 import {takeActivePatient} from "../../lib/patient-context/active-patient";
 import {fullAddress} from "../../lib/patient-context/plain-address.ts";
@@ -179,6 +181,8 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
  const [ixChoice,setIxChoice]=useState<InteractionChoice>({ready:false});const [ixScreen,setIxScreen]=useState<InteractionScreen|null>(null);
  const [dxRetry,setDxRetry]=useState(0);
  // A patient handed over from the screen before is not asked for again; the picker appears only when no patient came with the task.
+ // The prescription and reconciliation forms also stay inert until then: words typed into the server's page before React is ready never reach the state,
+ // so they would be neither saved nor guarded by the leave question.
  const [seeded,setSeeded]=useState(false);
  const [savedEditor,setSavedEditor]=useState(()=>JSON.stringify(blankEditor()));
  const [encDx,setEncDx]=useState<{encounter:string;state:"idle"|"loading"|"ok"|"unavailable";rows:EncounterDiagnosis[]}>({encounter:"",state:"idle",rows:[]});
@@ -379,7 +383,8 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
  return <section className={styles.root} lang={lang} data-screen-id={screen}>
   {screen==="M08-S05"?<NurseHead icon={ClipboardList} title={t("s05")} sub={DRAWN[lang].s05Line}/>
   :screen==="M08-S01"?<DrawnHead icon={LayoutDashboard} title={t("s01")} line={DRAWN[lang].line}
-   actions={<Link className={"button-primary "+drawn.headAction} href={here("M08-S03")}><Plus aria-hidden="true"/>{DRAWN[lang].newOrder}</Link>}/>
+   /* The patient this list was opened for (Inpatients, the queue) goes on into the form, which shows who it is; asking again invites a wrong choice. */
+   actions={<Link className={"button-primary "+drawn.headAction} href={here("M08-S03")} onClick={e=>{if(uuid.test(patient)&&isEncounterNavigation(e))carryClinical(patient,encounter,true);}}><Plus aria-hidden="true"/>{DRAWN[lang].newOrder}</Link>}/>
   :<div className={styles.head}><div><h1>{t(SCREENS.find(s=>s.id===screen)!.key)}</h1></div></div>}
   {refusal&&<div role="alert"><RefusalState code={refusal}/></div>}
   {refusal==="module_not_authorized"&&<StateMessage kind="unavailable" message={errorText(lang,refusal)}/>}
@@ -433,7 +438,7 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
      <button className={actions.secondary} type="button" disabled={busy||!reasonPattern.test(rejectReason.trim())} onClick={()=>void run(async()=>{if(await send("reject-"+r.reconciliationId,"decide/"+r.reconciliationId,{decision:"REJECT",reasonCode:rejectReason.trim()})){setStatus(t("saved"));await loadRecons();}})}><X aria-hidden="true"/>{t("reject")}</button></div></div>}
    </section>)}
    <section className={styles.panel} aria-labelledby="md-lines"><h2 id="md-lines">{t("lines")}</h2>
-    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void run(async()=>{const body=lines.map(lineBody);if(!uuid.test(patient.trim())||!uuid.test(encounter.trim())||body.some(b=>!b))return setError(t("invalid"));if(await send("prepare","prepare/"+patient.trim(),{encounterId:encounter.trim(),lines:body})){setStatus(t("saved"));setLines([blankLine()]);await loadRecons();}});}}><RequiredNote lang={lang}/>
+    <form className="form-stack" noValidate inert={!seeded} onSubmit={e=>{e.preventDefault();void run(async()=>{const body=lines.map(lineBody);if(!uuid.test(patient.trim())||!uuid.test(encounter.trim())||body.some(b=>!b))return setError(t("invalid"));if(await send("prepare","prepare/"+patient.trim(),{encounterId:encounter.trim(),lines:body})){setStatus(t("saved"));setLines([blankLine()]);await loadRecons();}});}}><RequiredNote lang={lang}/>
     {lines.map((l,i)=><FormSection key={i} legend={t("line")+" "+(i+1)} columns={2} note={t("lineHint")}>
      <Select id={"l-s"+i} lang={lang} required label={t("source")} value={l.sourceType} options={["REPORTED","PRESCRIBED","EXTERNAL"]} show={v=>label(lang,"src",v)} onChange={v=>setLine(i,{sourceType:v})}/>
      <Field id={"l-r"+i} lang={lang} label={t("reported")} value={l.reportedText} onChange={v=>setLine(i,{reportedText:v})}/>
@@ -453,18 +458,21 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
     onChange={next=>{if(next.patient!==editor.patient){setCreated(null);setEditor({...blankEditor(),patient:next.patient,encounter:next.encounter});}else setEditor(x=>({...x,encounter:next.encounter}));}}/>}
    {(editor.dose||editor.routeCode||editor.freqCode||editor.duration)&&<div className={styles.notice} role="status" aria-live="polite"><strong>{W.summary[lang]}</strong>
     <p style={wrap}>{[editor.dose&&(editor.dose+" "+editor.unitCode).trim(),editor.routeCode&&t("routeCode")+": "+routeWords(editor.routeCode,lang),editor.freqCode&&t("freqCode")+": "+editor.freqCode,editor.asNeeded?t("asNeeded"):null,editor.duration&&(W.forDuration[lang]+" "+editor.duration+" "+editor.durationUnit).trim(),editor.indication].filter(Boolean).join(" · ")}</p></div>}
-   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void run(async()=>{const b=orderBody(editor);if(!b)return setError(t("invalid"));if(!editor.dispense.trim()&&withoutPharmacy.current!==JSON.stringify(editor)){withoutPharmacy.current=JSON.stringify(editor);return setError(lang==="fr"?"Il n’y a pas de quantité à délivrer : la pharmacie ne recevra pas cette ordonnance. Ajoutez la quantité, ou appuyez de nouveau sur Enregistrer pour la garder sans la pharmacie.":"There is no quantity to dispense: the pharmacy will not receive this prescription. Add the quantity, or press Save again to keep it without the pharmacy.");}const z=created?await send<{orderId:string;version:number}>("revise","revise/"+created.orderId,{...b,ifVersion:created.version}):await send<{orderId:string;version:number}>("draft","draft",b);if(z){setCreated({orderId:z.orderId,version:z.version});setSavedEditor(JSON.stringify(editor));setStatus(t("saved"));}});}}><RequiredNote lang={lang}/>
+   <form className="form-stack" noValidate inert={!seeded} onSubmit={e=>{e.preventDefault();void run(async()=>{const unclear=askClearNumber(editor.dose,lang==="fr")??askClearNumber(editor.dispense,lang==="fr");if(unclear)return setError(unclear);const b=orderBody(editor);if(!b)return setError(t("invalid"));if(!editor.dispense.trim()&&withoutPharmacy.current!==JSON.stringify(editor)){withoutPharmacy.current=JSON.stringify(editor);return setError(lang==="fr"?"Il n’y a pas de quantité à délivrer : la pharmacie ne recevra pas cette ordonnance. Ajoutez la quantité, ou appuyez de nouveau sur Enregistrer pour la garder sans la pharmacie.":"There is no quantity to dispense: the pharmacy will not receive this prescription. Add the quantity, or press Save again to keep it without the pharmacy.");}const z=created?await send<{orderId:string;version:number}>("revise","revise/"+created.orderId,{...b,ifVersion:created.version}):await send<{orderId:string;version:number}>("draft","draft",b);if(z){setCreated({orderId:z.orderId,version:z.version});setSavedEditor(JSON.stringify(editor));setStatus(t("saved"));
+    // The same press asks for the safety check and opens the signing page with this order. A check that could not run leaves the draft here with its reason.
+    const checked=await send<{outcome:string}>("assess","assess/"+z.orderId,{ifVersion:z.version});if(checked){handOff({order:z.orderId});router.push(here("M08-S04"));}}});}}><RequiredNote lang={lang}/>
     <FormSection legend={t("drug")} columns={2}><FormularyPicker id="e-f" lang={lang} required entry={editor.entry} version={editor.entryVersion} onChange={(entry,version,pack="")=>{setFormulation(pack);setEditor(x=>({...x,entry,entryVersion:version,routeSystem:"",routeCode:""}));}}/>
      <Select id="e-pr" lang={lang} required label={t("priority")} value={editor.priority} options={["routine","urgent","asap","stat"]} show={v=>stateLabel(v,lang)} onChange={set("priority")}/></FormSection>
     <FormSection legend={t("doseLegend")} columns={2} note={t("codedHint")}>
      <Field id="e-d" lang={lang} required numeric wide label={t("dose")} value={editor.dose} onChange={set("dose")}/>
-     <TerminologyPicker id="e-u" lang={lang} required systemLabel={t("unitSystem")} codeLabel={t("unitCode")} system={editor.unitSystem} code={editor.unitCode} onChange={(sys,c)=>setEditor(x=>({...x,unitSystem:sys,unitCode:c}))}/>
+     <TerminologyPicker kind="unit" id="e-u" lang={lang} required systemLabel={t("unitSystem")} codeLabel={t("unitCode")} system={editor.unitSystem} code={editor.unitCode} onChange={(sys,c)=>setEditor(x=>({...x,unitSystem:sys,unitCode:c}))}/>
      <RoutePicker id="e-r" lang={lang} entry={editor.entry} version={editor.entryVersion} system={editor.routeSystem} code={editor.routeCode} onChange={(sys,c)=>setEditor(x=>({...x,routeSystem:sys,routeCode:c}))}/>
-     <TerminologyPicker id="e-f2" lang={lang} required systemLabel={t("freqSystem")} codeLabel={t("freqCode")} system={editor.freqSystem} code={editor.freqCode} onChange={(sys,c)=>setEditor(x=>({...x,freqSystem:sys,freqCode:c}))}/>
+     <TerminologyPicker kind="frequency" id="e-f2" lang={lang} required systemLabel={t("freqSystem")} codeLabel={t("freqCode")} system={editor.freqSystem} code={editor.freqCode} onChange={(sys,c)=>setEditor(x=>({...x,freqSystem:sys,freqCode:c}))}/>
      <CheckField id="e-an" lang={lang} label={t("asNeeded")} checked={editor.asNeeded} onChange={v=>setEditor(x=>({...x,asNeeded:v}))}/></FormSection>
     <FormSection legend={t("supplyLegend")} columns={2} note={t("tripleHint")}>
-     <Field id="e-du" lang={lang} numeric wide label={t("duration")} value={editor.duration} onChange={set("duration")}/><TerminologyPicker id="e-du2" lang={lang} systemLabel={t("durationSystem")} codeLabel={t("durationUnit")} system={editor.durationSystem} code={editor.durationUnit} onChange={(sys,c)=>setEditor(x=>({...x,durationSystem:sys,durationUnit:c}))}/>
-     <Field id="e-q" lang={lang} numeric wide label={t("dispenseQty")} value={editor.dispense} onChange={set("dispense")} hint={quantityInPacks(editor.dispense,formulation,lang)||undefined}/><TerminologyPicker id="e-q2" lang={lang} systemLabel={t("dispenseSystem")} codeLabel={t("dispenseUnit")} system={editor.dispenseSystem} code={editor.dispenseUnit} onChange={(sys,c)=>setEditor(x=>({...x,dispenseSystem:sys,dispenseUnit:c}))}/></FormSection>
+     <Field id="e-du" lang={lang} numeric wide label={t("duration")} value={editor.duration} onChange={set("duration")}/><TerminologyPicker kind="duration" id="e-du2" lang={lang} systemLabel={t("durationSystem")} codeLabel={t("durationUnit")} system={editor.durationSystem} code={editor.durationUnit} onChange={(sys,c)=>setEditor(x=>({...x,durationSystem:sys,durationUnit:c}))}/>
+     <Field id="e-q" lang={lang} numeric wide label={(editor.dispenseUnit===""||editor.dispenseUnit===PACK_UNIT)&&packFieldLabel(formulation,lang)||t("dispenseQty")} value={editor.dispense} onChange={set("dispense")}/><TerminologyPicker kind="unit" id="e-q2" lang={lang} preset={editor.dispense.trim()?PACK_UNIT:undefined} systemLabel={t("dispenseSystem")} codeLabel={t("dispenseUnit")} system={editor.dispenseSystem} code={editor.dispenseUnit} onChange={(sys,c)=>setEditor(x=>({...x,dispenseSystem:sys,dispenseUnit:c}))}/>
+     <PackQuantity id="e-q-packs" quantity={editor.dispense} unit={editor.dispenseUnit} formulation={formulation} lang={lang} onChange={set("dispense")}/></FormSection>
     <FormSection legend={t("indicationLegend")} columns={2} note={t("indicationHint")}>
      <Field id="e-i" lang={lang} wide label={t("indication")} value={editor.indication} onChange={set("indication")}/>
      {encDx.state==="ok"&&encDx.rows.length>0
@@ -480,8 +488,8 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
         :encDx.state==="ok"?<StateMessage kind="empty" message={t("dxNone")}/>
         :<StateMessage kind="empty" message={t("dxPickEncounter")}/>}</div>}</FormSection>
     <FormSection legend={t("weight")} columns={2} note={t("tripleHint")}>
-     <Field id="e-w" lang={lang} numeric wide label={t("weight")} value={editor.weight} onChange={set("weight")}/><TerminologyPicker id="e-w2" lang={lang} systemLabel={t("weightSystem")} codeLabel={t("weightUnit")} system={editor.weightSystem} code={editor.weightUnit} onChange={(sys,c)=>setEditor(x=>({...x,weightSystem:sys,weightUnit:c}))}/></FormSection>
-    <FormActions primary={t("saveDraft")} primaryClassName={created?actions.secondary:"button"} icon={<Save aria-hidden="true"/>} busy={busy} secondary={
+     <Field id="e-w" lang={lang} numeric wide label={t("weight")} value={editor.weight} onChange={set("weight")}/><TerminologyPicker kind="unit" id="e-w2" lang={lang} systemLabel={t("weightSystem")} codeLabel={t("weightUnit")} system={editor.weightSystem} code={editor.weightUnit} onChange={(sys,c)=>setEditor(x=>({...x,weightSystem:sys,weightUnit:c}))}/></FormSection>
+    <FormActions primary={lang==="fr"?"Enregistrer et vérifier":"Save and check"} primaryClassName={created?actions.secondary:"button"} icon={<Save aria-hidden="true"/>} busy={busy} secondary={
      <><button className={created?"button":actions.secondary} type="button" disabled={busy||!created||dirty} onClick={()=>void run(async()=>{const z=await send<{outcome:string}>("assess","assess/"+created!.orderId,{ifVersion:created!.version});if(z){setStatus(t("outcome")+": "+label(lang,"oc",z.outcome));handOff({order:created!.orderId});router.push(here("M08-S04"));}})}><ShieldCheck aria-hidden="true"/>{t("requestAssessment")}</button>
      {created&&<button className={actions.secondary} type="button" disabled={busy} onClick={()=>void run(printSigned)}><Printer aria-hidden="true"/>{W.print[lang]}</button>}</>}/>
    </form></section>}

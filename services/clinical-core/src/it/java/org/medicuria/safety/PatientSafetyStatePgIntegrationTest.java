@@ -50,12 +50,11 @@ final class PatientSafetyStatePgIntegrationTest {
   }
  }
 
- @Test void anEmptyRegistryRefusesWritesAndDecisionsAndNeverMeansAllow()throws Exception{
+ @Test void theShippedRegistryNeverMeansAllow()throws Exception{
   ready();fx.base();var a=fx.who(CAPS);UUID p=fx.patient();
-  refused("safety_registry_unconfigured",c->{var l=PatientSafetyState.lock(c,a,p);return PatientSafetyState.advance(c,a,l,change("M07","m07.allergy_status",p,1,"HAS_ALLERGIES",fx.now,UUID.randomUUID()),null,fx.now);},fx,a);
-  refused("safety_registry_unconfigured",c->PatientSafetyState.lockAndRead(c,a,p,null,fx.now),fx,a);
+  refused("input_not_registered",c->{var l=PatientSafetyState.lock(c,a,p);return PatientSafetyState.advance(c,a,l,change("M07","m07.not_in_the_list",p,1,"HAS_ALLERGIES",fx.now,UUID.randomUUID()),null,fx.now);},fx,a);
   var display=fx.inTx(a,c->PatientSafetyState.readForDisplay(c,a,p,null,fx.now));
-  assertFalse(display.registryConfigured());assertFalse(display.complete(),"an unconfigured registry is never a complete (safe) snapshot");assertTrue(display.displayOnly());
+  assertTrue(display.registryConfigured());assertFalse(display.complete(),"nothing was asked yet: never a complete (safe) snapshot");assertTrue(display.displayOnly());
   assertEquals(1L,display.safetyRevision());
   assertEquals(0L,count("SELECT count(*) FROM safety_revision_log WHERE patient_id=?",p));
  }
@@ -68,7 +67,7 @@ final class PatientSafetyStatePgIntegrationTest {
   refused("invalid_config",c->SafetyGovernedConfig.propose(c,maker,"NOT_A_KIND",registryPayload(),"SYNTHETIC-EVIDENCE-0001",AUTH,fx.now),fx,maker);
   int v=fx.inTx(maker,c->SafetyGovernedConfig.propose(c,maker,SafetyGovernedConfig.REGISTRY,registryPayload(),"SYNTHETIC-EVIDENCE-0001",AUTH,fx.now));
   assertEquals(1,v);
-  assertTrue(fx.inTx(maker,c->SafetyGovernedConfig.active(c,fx.tenant,SafetyGovernedConfig.REGISTRY)).isEmpty(),"a draft is not active");
+  assertEquals(SafetyGovernedConfig.SHIPPED_VERSION,fx.inTx(maker,c->SafetyGovernedConfig.active(c,fx.tenant,SafetyGovernedConfig.REGISTRY)).orElseThrow().version(),"a draft is not active: the shipped list still counts");
   refused("maker_checker_violation",c->{SafetyGovernedConfig.approve(c,maker,SafetyGovernedConfig.REGISTRY,1,fx.now);return null;},fx,maker);
   // the same attempt by direct SQL as the maker: the database itself refuses (checker = maker)
   sqlFails(maker,"UPDATE safety_governed_config SET status='ACTIVE',approved_by=?,approved_at=now() WHERE tenant_id=? AND config_kind='SAFETY_INPUT_REGISTRY' AND config_version=1",maker.actorId(),fx.tenant);

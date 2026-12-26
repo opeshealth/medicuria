@@ -17,6 +17,10 @@ public final class WorkflowRules {
  private WorkflowRules(){}
  /** The right to change the rules, held by the hospital's administrator. Reading them needs it too: the screen that shows them is the one that changes them. */
  public static final String CHANGE="clinical:workflow_rules";
+ /** The right to change the one rule that opens patient records: the IT administrator, never the job it opens them to. */
+ public static final String RECORD_ACCESS="clinical:record_access_rule";
+ /** Held by the hospital director. It opens nothing while the rule note.director_reads is off. */
+ public static final String DIRECTOR_READER="note.read.by_hospital_rule";
  private static final Pattern REASON=Pattern.compile("^[A-Z][A-Z0-9_]{2,63}$");
 
  /** How a check asks whether a rule is on for the actor's facility. */
@@ -60,7 +64,7 @@ public final class WorkflowRules {
 
  /** Every rule with its value in force, its default, its version (0 for the default) and who last changed it, when and why. */
  public static Map<String,Object> view(Connection c,TrustedAccessContext a)throws SQLException{
-  if(!a.capabilities().contains(CHANGE))throw new Refused("permission_denied");
+  if(!a.capabilities().contains(CHANGE)&&!a.capabilities().contains(RECORD_ACCESS))throw new Refused("permission_denied");
   Map<String,Map<String,Object>> rows=new LinkedHashMap<>();
   try(PreparedStatement s=c.prepareStatement("SELECT rule_key,default_on FROM clinical_workflow_rule_catalogue() ORDER BY rule_key")){
    s.setQueryTimeout(5);
@@ -93,8 +97,11 @@ public final class WorkflowRules {
   * values it is refused.
   */
  public static Outcome change(Connection c,TrustedAccessContext a,UUID command,String key,Long seenVersion,boolean enabled,String reasonCode,Instant now)throws SQLException{
-  if(!a.capabilities().contains(CHANGE))throw new Refused("permission_denied");
+  if(!a.capabilities().contains(CHANGE)&&!a.capabilities().contains(RECORD_ACCESS))throw new Refused("permission_denied");
   WorkflowRule rule=WorkflowRule.of(key).orElseThrow(()->new Refused("not_found"));
+  // Nobody opens patient records for themselves, whatever other right they hold.
+  if(rule==WorkflowRule.NOTE_DIRECTOR_READS&&a.capabilities().contains(DIRECTOR_READER))throw new Refused("own_access_forbidden");
+  if(!a.capabilities().contains(rule==WorkflowRule.NOTE_DIRECTOR_READS?RECORD_ACCESS:CHANGE))throw new Refused("permission_denied");
   if(command==null||(seenVersion!=null&&seenVersion<0)||reasonCode==null||!REASON.matcher(reasonCode).matches())throw new Refused("invalid_settings");
   try(PreparedStatement s=c.prepareStatement("SELECT pg_advisory_xact_lock(hashtextextended(?,0))")){
    s.setQueryTimeout(5);s.setString(1,"workflow-rules|"+a.tenantId()+"|"+a.facilityId()+"|"+rule.key());s.executeQuery().close();

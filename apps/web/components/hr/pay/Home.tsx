@@ -1,11 +1,12 @@
 "use client";
 /** My work (11-payroll.html "home"): a role's own start page. Every figure is read from the payroll service; a part with no service says so. */
-import {AlarmClock,Banknote,Building2,Check,Clock,FileBadge,Landmark,Play,Plus,ReceiptText as Receipt,Search,Users,Wallet} from "lucide-react";
+import {AlarmClockPlus,Banknote,Building2,Check,Clock,FileBadge,Landmark,Play,Plus,ReceiptText as Receipt,Search,Users,Wallet} from "lucide-react";
+import {AddOvertime} from "./RegisterData";
 import {useState} from "react";
 import {call,showMoney} from "../../../lib/hr/client";
 import type {Page} from "../../../lib/hr/client";
 import {facilityToday,useFacilityProfile} from "../../../lib/facility-profile";
-import {enumLabel} from "../../../lib/hr/i18n";
+import {homeHasCheck,runState} from "../../../lib/hr/run-steps";
 import {DwCard,DwEmpty,DwKv,DwPill} from "../dw/Dw";
 import {runPeriod,runTone,type AccountChange,type Payment,type Run,type RuleSet} from "./data";
 import {NcForm,type NcKind} from "./forms";
@@ -44,7 +45,7 @@ function OfficeHome({role}:{role:Exclude<keyof typeof ROLE_TITLE,"staff">}){
   // A figure that cannot be shown says why in words, never a bare dash: still loading, no payroll run yet, or not read.
   const missing=runs.phase==="loading"?"…":runs.phase==="ready"?l("No run yet","Aucune paie"):l("Not read","Non lu");
   const steps:[string,"done"|"todo"|"off"][]=[
-   [t("home.s1"),ready&&pendAdj===0?"done":"todo"],[t("home.s2"),last?"done":"todo"],[t("home.s3"),last&&(last.checkedBy||["APPROVED","RECONCILED"].includes(last.status))?"done":last?.approvalSteps===2?"done":"todo"],
+   [t("home.s1"),ready&&pendAdj===0?"done":"todo"],[t("home.s2"),last?"done":"todo"],...(homeHasCheck(last)?[[t("home.s3"),last&&(last.checkedBy||["APPROVED","RECONCILED"].includes(last.status))?"done":"todo"] as [string,"done"|"todo"]]:[]),
    [t("home.s4"),last&&["APPROVED","RECONCILED"].includes(last.status)?"done":"todo"],
    [t("home.s5"),(pays.data?.items.length??0)>0?"done":"todo"],[t("home.s6"),last?.status==="RECONCILED"?"done":"todo"]];
   const attention:[string,number,string][]=[[t("approvals.runs"),submitted,"approvals"],[t("approvals.changes"),pendAdj,"approvals"],[t("approvals.accounts"),pendAcc,"approvals"],[t("approvals.rates"),draftRules,"approvals"]];
@@ -74,8 +75,8 @@ function OfficeHome({role}:{role:Exclude<keyof typeof ROLE_TITLE,"staff">}){
       <div className="due" key={label}><div><b>{label}</b><small>{n} {t("c.waiting").toLowerCase()}</small></div><PayBtn label={t("c.open")} icon={Check} href={payHref(slug)}/></div>)}
     </DwCard>
     <DwCard title={t("home.lastRun")}>
-     {last?<DwKv rows={[[t("run.period"),runPeriod(last)],[t("c.net"),`${showMoney(last.totalNet,lang)} ${String(last.currency).trim()}`],[t("c.state"),enumLabel(lang,"run",last.status)]]}/>:<DwEmpty>{t("home.noRun")}</DwEmpty>}
-     {last&&<p><DwPill tone={runTone(last.status)}>{enumLabel(lang,"run",last.status)}</DwPill></p>}
+     {last?<DwKv rows={[[t("run.period"),runPeriod(last)],[t("c.net"),`${showMoney(last.totalNet,lang)} ${String(last.currency).trim()}`],[t("c.state"),runState(lang,last)]]}/>:<DwEmpty>{t("home.noRun")}</DwEmpty>}
+     {last&&<p><DwPill tone={runTone(last.status)}>{runState(lang,last)}</DwPill></p>}
     </DwCard>
    </div></div>
   </>;
@@ -110,11 +111,12 @@ function StaffHome(){
   <DwCard title={t("home.myRequests")}>
    <div className="cx-row">
     <PayBtn kind="p" label={t("home.askAdvance")} icon={Plus} onClick={()=>setForm("advanceAsk")}/>
-    <PayBtn label={t("home.declareOvertime")} icon={AlarmClock} onClick={()=>setForm("overtime")}/>
+    <PayBtn label={l("Declare overtime","Déclarer des heures supplémentaires")} icon={AlarmClockPlus} onClick={()=>setForm("overtime")}/>
     <PayBtn label={t("home.changeAccount")} icon={Landmark} onClick={()=>setForm("accountNew")}/>
     <PayBtn label={t("staff.certificate")} icon={FileBadge} reason={slips.phase==="ready"&&!(slips.data?.items.length)?t("staff.noRun"):null} onClick={cert}/></div>
   </DwCard>
   {prev.node}
-  {form&&<NcForm kind={form} onClose={()=>setForm(null)} staffId={form==="accountNew"?myId:undefined} onSend={send}/>}
+  {form==="overtime"&&<AddOvertime mine onClose={()=>setForm(null)} onDone={()=>setForm(null)}/>}
+  {form&&form!=="overtime"&&<NcForm kind={form} onClose={()=>setForm(null)} staffId={form==="accountNew"?myId:undefined} onSend={send}/>}
  </>;
 }

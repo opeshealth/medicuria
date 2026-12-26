@@ -1,15 +1,46 @@
 /** The words of the register engine that are not in a drawing's data: English and French, as the drawings write them. */
+import {AMOUNT_WORDS} from "../../../lib/typed-amount";
 import type {Lang} from "../support-text";
+
+/** Refusals of these registers that need their own sentence: what is wrong and what to do next. Without it the person read only a support code. */
+const REFUSED:Record<string,Record<Lang,string>>={
+ vehicle_check_required:{en:"This vehicle has no signed check that is recent enough. Record and sign one under Vehicle checks, then dispatch.",fr:"Ce véhicule n’a pas de contrôle signé assez récent. Faites et signez un contrôle dans Contrôles du véhicule, puis envoyez."},
+ vehicle_out_of_service:{en:"This vehicle is out of service. Choose another one, or return it to service first.",fr:"Ce véhicule est hors service. Choisissez-en un autre, ou remettez-le d’abord en service."},
+ vehicle_fault_open:{en:"A fault of this vehicle is not fixed yet. Choose another one, or mark the fault as fixed under Vehicle checks.",fr:"Une panne de ce véhicule n’est pas encore réparée. Choisissez-en un autre, ou marquez la panne comme réparée dans Contrôles du véhicule."},
+ vehicle_not_registered:{en:"This vehicle is not in the fleet. Add it under Fleet first.",fr:"Ce véhicule n’est pas dans le parc. Ajoutez-le d’abord dans le parc."},
+ vehicle_already_registered:{en:"A vehicle with this registration is already in the fleet.",fr:"Un véhicule avec cette immatriculation est déjà dans le parc."},
+ invalid_vehicle:{en:"Check the registration: 2 to 20 letters, figures, spaces or hyphens.",fr:"Vérifiez l’immatriculation : 2 à 20 lettres, chiffres, espaces ou tirets."},
+ vehicles_unavailable:{en:"The fleet could not be read. Try again.",fr:"Le parc n’a pas pu être lu. Réessayez."},
+ trips_unavailable:{en:"The trips could not be read. Try again.",fr:"Les trajets n’ont pas pu être lus. Réessayez."},
+ trip_already_started:{en:"The trip of this assignment has already started. Open it in the list.",fr:"Le trajet de cette affectation a déjà commencé. Ouvrez-le dans la liste."},
+ trip_not_found:{en:"No trip has this number. Choose it from the list.",fr:"Aucun trajet ne porte ce numéro. Choisissez-le dans la liste."},
+ trip_reference_ambiguous:{en:"More than one trip has this number. Write its full reference.",fr:"Plusieurs trajets portent ce numéro. Écrivez sa référence complète."},
+ cost_already_recorded:{en:"This cost is already recorded for this trip. For a second one of the same kind, write its receipt number.",fr:"Ce coût est déjà enregistré pour ce trajet. Pour un second du même type, écrivez le numéro de son reçu."},
+ cost_already_decided:{en:"This cost has already been decided.",fr:"Ce coût a déjà fait l’objet d’une décision."},
+ decider_must_be_independent:{en:"Another person must do this: you recorded it or took the step before.",fr:"Une autre personne doit le faire : vous l’avez enregistré ou avez fait l’étape précédente."},
+ maker_checker_denied:{en:"Another person must do this: you recorded it.",fr:"Une autre personne doit le faire : vous l’avez enregistré."},
+ blood_request_needed:{en:"This patient has no open request for this kind of blood. Write the request first, under Blood requests.",fr:"Ce patient n’a pas de demande en cours pour ce type de sang. Faites d’abord la demande, dans Demandes de sang."},
+ bag_is_not_this_one:{en:"STOP. The number read on the bag is not the bag of this line.",fr:"STOP. Le numéro lu sur la poche n’est pas celui de cette ligne."},
+ invalid_amount:AMOUNT_WORDS,
+ bill_already_claimed:{en:"Another claim of this patient already asks this insurer for one of these charges, for the same visit. Take the charge out, or write below why it is claimed again.",fr:"Une autre demande de ce patient réclame déjà l’un de ces actes à cet assureur, pour la même visite. Retirez l’acte, ou écrivez ci-dessous pourquoi il est demandé de nouveau."},
+ text_over_300:{en:"The text is too long: this record keeps 300 characters in all. Nothing was saved: shorten it and try again.",fr:"Le texte est trop long : ce dossier garde 300 caractères en tout. Rien n’a été enregistré : raccourcissez-le et recommencez."},
+ text_over_500:{en:"The text is too long: this record keeps 500 characters in all. Nothing was saved: shorten it and try again.",fr:"Le texte est trop long : ce dossier garde 500 caractères en tout. Rien n’a été enregistré : raccourcissez-le et recommencez."},
+ text_over_1000:{en:"The text is too long: this record keeps 1000 characters in all. Nothing was saved: shorten it and try again.",fr:"Le texte est trop long : ce dossier garde 1000 caractères en tout. Rien n’a été enregistré : raccourcissez-le et recommencez."},
+ reason_required:{en:"Write the reason in a few words (500 letters at most).",fr:"Écrivez le motif en quelques mots (500 lettres au plus)."},
+ invalid_transition:{en:"This step is no longer possible: the record has moved on. Reload the list.",fr:"Cette étape n’est plus possible : le dossier a avancé. Rechargez la liste."},
+ use_working_screen:{en:"This record belongs to the working screen. Open it there to take this step.",fr:"Ce dossier appartient à l’écran de travail. Ouvrez-le là pour faire cette étape."},
+};
+export const refusedWords=(code:string,lang:Lang):string|null=>Object.hasOwn(REFUSED,code)?REFUSED[code][lang]:null;
 
 export const R={
  en:{
-  sayWhy:"Say why, in a few words.",noNotice:"No notice yet.",all:"All",search:"Search this list",searchAria:"Search",sort:"Sort",asListed:"As listed",byName:"By name",export:"Export",printList:"Print list",nothing:"Nothing here.",
+  sayWhy:"Say why, in a few words.",againWhy:"Claim it again: write the reason",moreDetails:"More details",notInHospital:"This patient is not in the hospital list",numberAsWritten:"Number as written on the paper",notWaiting:"This item is not in this list, or it was just finished. Choose it below.",nothingToDo:"Nothing is left for you to do on this record.",noNotice:"No notice yet.",all:"All",search:"Search this list",searchAria:"Search",sort:"Sort",asListed:"As listed",byName:"By name",export:"Export",printList:"Print list",nothing:"Nothing here.",
   state:"State",open:"Open",details:"Details",attachments:"Attachments",history:"History (added to, never edited)",correct:"Correct details",correctWhy:"Reason for the correction",
   print:"Print",attach:"Attach",attachFile:"Attach a file",file:"File",chooseFile:"Choose a file.",reasonNote:"Reason or note",checked:"I have checked this",
   second:"Another person must do this.",save:"Save",confirm:"Confirm",fillIn:"Fill in: ",tickIt:"Tick the confirmation.",
   zero:"Zero or more.",none:"Nothing recorded.",noFile:"No file.",by:"By",when:"When",what:"What",
   loading:"Reading the list…",unreadable:"This list could not be read, so it is not shown as empty.",login:"Sign in again to continue.",denied:"Your job does not include this list.",
-  off:"This area is not switched on for this hospital.",retry:"Try again",offline:"You are offline. Nothing was saved.",
+  off:"This area is not switched on for this hospital.",retry:"Try again",offline:"You are offline. Nothing was saved.",answerLost:"The answer did not come back in time. It may be saved: look in the list before you press again.",
   notConnected:"Not available yet",
   noList:"This list is not available yet.",
   noStep:"This step is not connected: ",noCreate:"This form is not connected: ",
@@ -39,13 +70,13 @@ export const R={
   mandatory:"Required",
  },
  fr:{
-  sayWhy:"Dites pourquoi, en quelques mots.",noNotice:"Aucun avis pour le moment.",all:"Tous",search:"Chercher",searchAria:"Chercher",sort:"Trier",asListed:"Ordre initial",byName:"Par nom",export:"Exporter",printList:"Imprimer la liste",nothing:"Rien ici.",
+  sayWhy:"Dites pourquoi, en quelques mots.",againWhy:"Demander de nouveau : écrivez le motif",moreDetails:"Plus de détails",notInHospital:"Ce patient n’est pas dans la liste de l’hôpital",numberAsWritten:"Numéro écrit sur le papier",notWaiting:"Cet élément n’est pas dans cette liste, ou il vient d’être terminé. Choisissez-le ci-dessous.",nothingToDo:"Il ne vous reste rien à faire sur ce dossier.",noNotice:"Aucun avis pour le moment.",all:"Tous",search:"Chercher",searchAria:"Chercher",sort:"Trier",asListed:"Ordre initial",byName:"Par nom",export:"Exporter",printList:"Imprimer la liste",nothing:"Rien ici.",
   state:"État",open:"Ouvrir",details:"Détails",attachments:"Pièces jointes",history:"Historique (ajouts seulement)",correct:"Corriger",correctWhy:"Motif de la correction",
   print:"Imprimer",attach:"Joindre",attachFile:"Joindre un fichier",file:"Fichier",chooseFile:"Choisissez un fichier.",reasonNote:"Motif ou note",checked:"J’ai vérifié",
   second:"Une autre personne doit le faire.",save:"Enregistrer",confirm:"Confirmer",fillIn:"Renseignez : ",tickIt:"Cochez la confirmation.",
   zero:"Zéro ou plus.",none:"Rien d’enregistré.",noFile:"Aucun fichier.",by:"Par",when:"Quand",what:"Quoi",
   loading:"Lecture de la liste…",unreadable:"Cette liste n’a pas pu être lue ; elle n’est donc pas présentée comme vide.",login:"Reconnectez-vous pour continuer.",denied:"Votre fonction ne donne pas accès à cette liste.",
-  off:"Cette rubrique n’est pas activée pour cet hôpital.",retry:"Réessayer",offline:"Vous êtes hors connexion. Rien n’a été enregistré.",
+  off:"Cette rubrique n’est pas activée pour cet hôpital.",retry:"Réessayer",offline:"Vous êtes hors connexion. Rien n’a été enregistré.",answerLost:"La réponse n’est pas arrivée à temps. C’est peut-être enregistré : regardez la liste avant d’appuyer de nouveau.",
   notConnected:"Pas encore disponible",
   noList:"Cette liste n’est pas encore disponible.",
   noStep:"Cette étape n’est pas encore disponible : ",noCreate:"Ce formulaire n’est pas encore disponible : ",

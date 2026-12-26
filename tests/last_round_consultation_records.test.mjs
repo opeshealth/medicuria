@@ -20,8 +20,9 @@ test("a recorded death closes the portal access and a correction opens it, as a 
 });
 test("a critical scan is told to the doctor who answers for the stay now, not only to the one who asked",()=>{
  const relay=read(CC+"imaging/ImagingAlertRelay.java");
- assert.match(relay,/if\(finding\|\|REPORTS\.contains\(e\.eventType\(\)\)\)for\(var member:ward\(/);
- assert.match(relay,/!\(finding&&member\.nurse\(\)\)/);
+ assert.match(relay,/doctorsOnly=FINDING\.equals\(e\.eventType\(\)\)\|\|sentBack;/);
+ assert.match(relay,/if\(doctorsOnly\|\|REPORTS\.contains\(e\.eventType\(\)\)\)for\(var member:ward\(/);
+ assert.match(relay,/!\(doctorsOnly&&member\.nurse\(\)\)/);
 });
 test("a patient whose discharge is signed stays on the doctor's list and in the handover until the bed is free",()=>{
  assert.match(read(CC+"longitudinal/EncounterWorklistHttpHandler.java"),/stage='DISCHARGED' AND "\+StayReads\.inBed/);

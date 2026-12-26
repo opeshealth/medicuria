@@ -5,7 +5,9 @@ import {useRouter,useSearchParams} from "next/navigation";
 import {useCallback,useEffect,useMemo,useState} from "react";
 import {call,type Failure,type Result} from "../../../lib/hr/client";
 import type {Collection,Role} from "../../../lib/hr/people/catalogue";
-import {col,hasStaff,listed,pick,statusOf} from "../../../lib/hr/people/model";
+import {col,hasStaff,listed,pick,statusOf,type Lang} from "../../../lib/hr/people/model";
+import {paperWord,staffTimeline} from "../../../lib/hr/people/staff-history";
+import {enumLabel} from "../../../lib/hr/i18n";
 import {HR_PATH} from "../../../lib/hr/people/routes";
 import {certificateRefusal,hireDateText,leaveFigure} from "../../../lib/hr/hire-date";
 import {idOf,isConnected,loadAccountLink,loadPayFile,loadPersonAccount,loadPersonPay,loadPersonShifts,type PayFile,type PersonAccount,type PersonPay,type PersonShift} from "../../../lib/hr/people/source";
@@ -20,8 +22,9 @@ import {DwCard,DwEmpty,DwHead,DwKv,DwTable} from "../dw/Dw";
 import {Btn,Crumb,Kpi,Kpis,NotConnected,Pill,Row,Timeline,Two} from "./blocks";
 import {Entries} from "./entries";
 import {DepartmentRoleDialog} from "./DepartmentRole";
-import {createSpec,editDetailsSpec,EXTRA_KINDS,extraSpec,type Env} from "./forms";
+import {createSpec,mayCreate,editDetailsSpec,EXTRA_KINDS,extraSpec,type Env} from "./forms";
 import {StaffLeaving,startLeavingSpec} from "./Leaving";
+import {M24} from "../ui";
 import {usePeople,type FormField,type FormSpec} from "./Frame";
 import {icon} from "./icons";
 import {cellValue,fmtDate,useOrg,useRows} from "./lists";
@@ -77,15 +80,17 @@ function PersonShifts({staffId,span}:{staffId:string;span:"week"|"month"}){
  return list.length?<DwTable cols={[t("Date","Date"),t("Shift","Garde"),t("From","De"),t("To","À"),t("Overtime","Heures sup.")]} keys={list.map(x=>x.id)}
   rows={list.map(x=>[fmtDate(dayOf(x.startsAt),lang),x.template||"—",hhmm(x.startsAt),hhmm(x.endsAt),x.overtime?t("Yes","Oui"):"—"])}/>:<DwEmpty>{t("No shift in the published rosters for this period.","Aucune garde dans les plannings pour cette période.")}</DwEmpty>;
 }
+/** The state of a payment account in the words of its own list. */
+const accountWord=(status:string,lang:Lang)=>pick(statusOf(col("accounts")!,status==="REQUESTED"?"SUBMITTED":status).l,lang);
 /** The service refuses pay to every other job; the page says who sees it. */
 const SEES_PAY=(t:(en:string,fr:string)=>string)=>t("Only Human Resources, payroll and the director see pay.","Seuls les ressources humaines, la paie et le directeur voient la paie.");
 function PersonPayCard({staffId}:{staffId:string}){
- const {t}=usePeople();
+ const {t,lang}=usePeople();
  const d=useAsync<PersonPay>(sig=>loadPersonPay(staffId,sig),staffId);
  if(d.phase==="loading")return <p className="fnote" role="status">{t("Loading…","Chargement…")}</p>;
  if(d.phase==="failed")return <NotConnected reason={d.failure?.kind==="forbidden"?SEES_PAY(t):t("The pay lines could not be read.","Les lignes de paie n’ont pas pu être lues.")}/>;
  const x=d.data;
- return x?<DwKv rows={[[t("Run","Paie"),`${x.runRef} · ${x.runStatus}`],[t("Gross","Brut"),`${x.gross} ${x.currency}`],[t("Deductions","Retenues"),`${x.deductions} ${x.currency}`],[t("Net","Net"),`${x.net} ${x.currency}`]]}/>:<DwEmpty>{t("No line for this person in the latest run.","Aucune ligne pour cette personne dans la dernière paie.")}</DwEmpty>;
+ return x?<DwKv rows={[[t("Status","Statut"),enumLabel(lang,"run",x.runStatus)],[t("Gross","Brut"),`${showMoney(x.gross,lang)} ${x.currency}`],[t("Deductions","Retenues"),`${showMoney(x.deductions,lang)} ${x.currency}`],[t("Net","Net"),`${showMoney(x.net,lang)} ${x.currency}`]]}/>:<DwEmpty>{t("No line for this person in the latest run.","Aucune ligne pour cette personne dans la dernière paie.")}</DwEmpty>;
 }
 function PersonAccountCard({staffId}:{staffId:string}){
  const {t,lang}=usePeople();
@@ -93,7 +98,7 @@ function PersonAccountCard({staffId}:{staffId:string}){
  if(d.phase==="loading")return <p className="fnote" role="status">{t("Loading…","Chargement…")}</p>;
  if(d.phase==="failed")return <NotConnected reason={d.failure?.kind==="forbidden"?SEES_PAY(t):t("The payment account could not be read.","Le compte de paiement n’a pas pu être lu.")}/>;
  const x=d.data;
- return <>{x?<DwKv rows={[[t("Payment method","Mode de paiement"),x.method||"—"],[t("Account","Compte"),x.mask||"—"],[t("Status","Statut"),x.status],[t("Since","Depuis"),fmtDate(x.at,lang)]]}/>:<DwEmpty>{t("No payment account recorded.","Aucun compte de paiement enregistré.")}</DwEmpty>}</>;
+ return <>{x?<DwKv rows={[[t("Payment method","Mode de paiement"),x.method||"—"],[t("Account","Compte"),x.mask||"—"],[t("Status","Statut"),accountWord(x.status,lang)],[t("Since","Depuis"),fmtDate(x.at,lang)]]}/>:<DwEmpty>{t("No payment account recorded.","Aucun compte de paiement enregistré.")}</DwEmpty>}</>;
 }
 /** The "Pay" tab: monthly pay, payment account with the CNPS and tax numbers, and the payslips. One read of the pay file serves both cards. */
 function PayCards({s}:{s:Staff}){
@@ -118,12 +123,12 @@ function RecCard({title,keys,staffId,own}:{title:string;keys:string[];staffId:st
  const cs=keys.map(col).filter((c):c is Collection=>!!c&&(listed(c,role)||own));
  const connected=cs.filter(c=>isConnected(c.key)),missing=cs.filter(c=>!isConnected(c.key));
  const env:Env={lang,t,role,openForm:p.openForm,say:p.say};
- const add=mayAdd(role,own)?cs.filter(c=>c.create.includes(role)&&hasStaff(c)&&(own||role!=="self")):[];
+ const add=mayAdd(role,own)?cs.filter(c=>c.create.includes(role)&&hasStaff(c)&&(own||role!=="self")&&mayCreate(c,own,p.caps.can(M24.staffManage))):[];
  return <DwCard title={title}>
   {connected.map(c=><RecRows key={c.key} c={c} staffId={staffId}/>)}
   {connected.length===0&&<DwEmpty>{t("Nothing recorded.","Rien d’enregistré.")}</DwEmpty>}
   {missing.length>0&&<NotConnected reason={t("No service yet for: ","Pas encore de service pour : ")+missing.map(c=>pick(c.title,lang)).join(", ")+"."}/>}
-  {add.length>0&&<Row>{add.map(c=><Btn key={c.key} label={pick(c.createLabel??c.one,lang)} icon={Plus} onClick={()=>p.openForm(createSpec(c,env,{staffId}))}/>)}</Row>}
+  {add.length>0&&<Row>{add.map(c=><Btn key={c.key} label={pick(c.createLabel??c.one,lang)} icon={Plus} onClick={()=>p.openForm(createSpec(c,env,{staffId,own}))}/>)}</Row>}
  </DwCard>;
 }
 /** A list the job may not read was refused on purpose: it is said in words, never as a service that failed. */
@@ -147,7 +152,8 @@ function ExtraButtons({tab,env,p,staffId,own,only}:{tab:string;env:Env;p:ReturnT
  if(!kinds)return null;
  const shown=kinds.filter(x=>!only||only.includes(x.k));
  return <><Entries kinds={shown.map(x=>x.k)} staffId={staffId} tick={tick} labels={Object.fromEntries(shown.map(x=>[x.k,pick(x.title,env.lang)]))}/>
-  {mayAdd(role,own)&&<Row>{kinds.map(x=><Btn key={x.k} label={env.t("Add","Ajouter")+": "+pick(x.title,env.lang)} icon={Plus} onClick={()=>p.openForm(extraSpec(x,env,staffId,()=>setTick(n=>n+1)))}/>)}</Row>}</>;
+  {/* The service takes these entries only from who keeps the staff records. */}
+  {mayAdd(role,own)&&p.caps.can(M24.staffManage)!==false&&<Row>{kinds.map(x=><Btn key={x.k} label={env.t("Add","Ajouter")+": "+pick(x.title,env.lang)} icon={Plus} onClick={()=>p.openForm(extraSpec(x,env,staffId,()=>setTick(n=>n+1)))}/>)}</Row>}</>;
 }
 
 /** Said instead of "not recorded" when the service keeps these fields from this job. */
@@ -192,11 +198,13 @@ export function StaffFile({id}:{id:string}){
  const contacts=prof.data?.profile;
  const deptName=org?.departments.find(d=>d.code===s.departmentCode)?.name??s.departmentCode;
  /** Builds the form of an employment change (suspend, take back, end, transfer). It makes a proposal; the change applies when it is approved. */
- const changeSpec=(kind:"SUSPEND"|"REINSTATE"|"TERMINATE"|"TRANSFER",title:string,fields:FormField[],reasonOf:(v:Record<string,string>)=>string,dateKey:string,extra?:string):FormSpec=>({
+ const changeSpec=(kind:"ACTIVATE"|"SUSPEND"|"REINSTATE"|"TERMINATE"|"TRANSFER",title:string,fields:FormField[],reasonOf:(v:Record<string,string>)=>string,dateKey:string,extra?:string):FormSpec=>({
   title,fields,ok:t("Save and send","Enregistrer et envoyer"),note:extra,
   run:(v,key)=>call("POST",`staff/${s.id}/changes`,{key,body:{expectedVersion:s.version,kind,effectiveDate:v[dateKey],reason:reasonOf(v),toDepartmentId:kind==="TRANSFER"?v.dept:null,toPositionId:kind==="TRANSFER"?v.pos:null}}),onDone:reload});
  const date=(k:string,label:string):FormField=>({k,label,type:"date",req:true});
  const suspend=()=>p.openForm(changeSpec("SUSPEND",t("Propose suspension","Proposer une suspension"),[{k:"why",label:t("Allegation","Griefs"),type:"area",req:true},date("from",t("From","À partir du"))],v=>v.why.trim(),"from"));
+ // Somebody new starts work once a second person has approved it; "Add staff member" sends this request too.
+ const startWork=()=>p.openForm(changeSpec("ACTIVATE",t("Start work","Prise de service"),[date("from",t("Starts on","Commence le"))],()=>t("Start of work","Prise de service"),"from"));
  const reinstate=()=>p.openForm(changeSpec("REINSTATE",t("Reinstate","Réintégrer"),[date("from",t("From","À partir du")),{k:"why",label:t("Reason","Motif"),type:"area",req:true}],v=>v.why.trim(),"from"));
  // The checklist of the leaving case replaces the clearance questions the old form put into the reason text.
  const exit=()=>p.openForm(startLeavingSpec({t,fr:lang==="fr",staffId:s.id,name:`${s.givenName} ${s.familyName}`,onDone:()=>{setLeft(x=>x+1);go("work");reload();}}));
@@ -225,14 +233,14 @@ export function StaffFile({id}:{id:string}){
     <Pill tone={st.tone}>{st.l[lang==="fr"?1:0]}</Pill></div>
    <div className="cx-row">
     {(staffAdmin||own)&&<Btn kind="p" label={t("Edit details","Modifier")} icon={Pencil} onClick={()=>p.openForm(editDetailsSpec(env,own||!staffAdmin,{staffId:s.id,staffVersion:s.version,identity:s.identity,names:{given:s.givenName,family:s.familyName},profile:(own||!staffAdmin)?mine.data?.profile??null:prof.data?.profile??null,grade:s.grade?.grade??null,onDone:reload}))}/>}
-    {(own||role==="officer"||role==="head"||role==="manager")&&<Btn label={t("Request leave","Demander un congé")} icon={CalendarPlus} onClick={()=>p.openForm(createSpec(col("leave")!,env,{staffId:s.id,onDone:reload}))}/>}
+    {(own||role==="officer"||role==="head"||role==="manager")&&<Btn label={t("Request leave","Demander un congé")} icon={CalendarPlus} onClick={()=>p.openForm(createSpec(col("leave")!,env,{staffId:s.id,own,onDone:reload}))}/>}
     <Btn label={t("Staff card","Fiche")} icon={Printer} onClick={card}/>
     {seesFiles&&role!=="self"&&<Btn label={t("Employment record","Dossier d’emploi")} icon={FolderOpen} href={`${screenPath("M24-S02")}?staffId=${s.id}`}/>}
     {gradeDecider&&!own&&proposal&&<>
      <Btn kind="p" label={t(`Approve grade ${proposal.gradeCode} · ${proposal.step}`,`Approuver le grade ${proposal.gradeCode} · ${proposal.step}`)} icon={Check} onClick={()=>decideGrade(true)}/>
      <Btn label={t("Refuse grade","Refuser le grade")} icon={X} onClick={()=>decideGrade(false)}/></>}
     {staffAdmin&&!own&&s.status!=="TERMINATED"&&<>
-     {s.status==="SUSPENDED"?<Btn label={t("Reinstate","Réintégrer")} icon={RotateCcw} onClick={reinstate}/>:<Btn label={t("Suspend","Suspendre")} icon={Pause} onClick={suspend}/>}
+     {s.status==="SUSPENDED"?<Btn label={t("Reinstate","Réintégrer")} icon={RotateCcw} onClick={reinstate}/>:s.status==="ONBOARDING"?<Btn kind="p" label={t("Start work","Prise de service")} icon={Check} onClick={startWork}/>:<Btn label={t("Suspend","Suspendre")} icon={Pause} onClick={suspend}/>}
      <Btn label={t("Start leaving","Lancer le départ")} icon={DoorOpen} onClick={exit}/></>}
    </div>
   </div>
@@ -270,7 +278,7 @@ function Balances({id}:{id:string}){
  const list=Array.isArray(b.data)?b.data:[];
  return <Kpis>{b.phase==="loading"?<Kpi icon="Umbrella" label={t("Leave balance","Solde de congés")} value="…"/>:list.length?list.map((x,i)=><Kpi key={i} icon="Umbrella" label={String(x.leaveType??x.code??"")} value={leaveFigure(x.balance,lang==="fr")}
    /* Drawn balance rows (9-hr.html): Earned, Taken or approved, Waiting; the service sends each part, the screen never computes them. */
-   sub={x.earned!=null?`${t("Earned","Acquis")} ${x.earned} · ${t("Taken or approved","Pris ou approuvés")} ${x.takenOrApproved??"—"} · ${t("Waiting","En attente")} ${x.waiting??"—"}`:undefined}/>):
+   sub={x.earned!=null?`${t("Earned","Acquis")} ${leaveFigure(x.earned,lang==="fr")} · ${t("Taken or approved","Pris ou approuvés")} ${x.takenOrApproved!=null?leaveFigure(x.takenOrApproved,lang==="fr"):"—"} · ${t("Waiting","En attente")} ${x.waiting!=null?leaveFigure(x.waiting,lang==="fr"):"—"}`:undefined}/>):
   <Kpi icon="Umbrella" label={t("Leave balance","Solde de congés")} value="—" sub={b.failure?t("Not allowed or not answered","Non autorisé ou sans réponse"):t("No balance recorded","Aucun solde enregistré")}/>}</Kpis>;
 }
 
@@ -281,6 +289,7 @@ function TabBody({tab,s,id,own,contacts,credentials,work,deptName,env,p,transfer
  const noLetter=certificateRefusal(s,lang==="fr"); // greys the two letter buttons and says why
  const join=(...v:(string|null|undefined)[])=>v.filter(Boolean).join(", ")||"—";
  const contracts=col("contracts")!;
+ const timeline=(applied=false)=>staffTimeline(s.changes,s.history,{fr:lang==="fr",dayOf:at=>facilityDayOf(at)??at.slice(0,10),show:d=>fmtDate(d,lang),applied});
  const seesAttendance=useMayRead("hrAttendance"); // said once, in the daily record above
  const weekly=<Btn label={t("Weekly roster","Planning de la semaine")} icon={icon("CalendarClock")} href={screenPath("M24-S03")}/>;
  const rc=(title:string,keys:string[])=><RecCard title={title} keys={keys} staffId={s.id} own={own}/>;
@@ -289,7 +298,7 @@ function TabBody({tab,s,id,own,contacts,credentials,work,deptName,env,p,transfer
    <OverviewFigures read={work} hireDate={s.hireDate} hireDateKnown={s.hireDateKnown} credentials={credentials}/>
    <WeekCard read={work} fallback={<PersonShifts staffId={s.id} span="week"/>} extra={weekly}/>
    <Two a={<DwCard title={t("Job now","Poste actuel")}><DwKv rows={[[t("Job","Poste"),s.positionTitle],[t("Department","Service"),deptName],[t("Classification","Classification"),s.classification],[t("Hired","Embauché le"),hireDateText(s,lang==="fr",d=>fmtDate(d,lang))],
-     [t("Professional licence","Autorisation d’exercer"),credentials.find(c=>c.kind==="LICENCE")?`${credentials.find(c=>c.kind==="LICENCE").status} · ${fmtDate(credentials.find(c=>c.kind==="LICENCE").expiresOn,lang)}`:"—"]]}/></DwCard>}
+     [t("Professional licence","Autorisation d’exercer"),credentials.find(c=>c.kind==="LICENCE")?`${paperWord(credentials.find(c=>c.kind==="LICENCE").status,lang==="fr")} · ${fmtDate(credentials.find(c=>c.kind==="LICENCE").expiresOn,lang)}`:"—"]]}/></DwCard>}
     b={<DwCard title={t("Contact","Contact")}>{contacts?<DwKv rows={[[t("Telephone","Téléphone"),join(contacts.workPhone,contacts.personalPhone)],["Email",join(contacts.workEmail,contacts.personalEmail)],[t("Address","Adresse"),join(contacts.addressLine,contacts.city,contacts.region,contacts.country)],[t("Emergency contact","Personne à prévenir"),join(contacts.emergencyName,contacts.emergencyRelationship,contacts.emergencyPhone)]]}/>:<p className="fnote">{s.privateShown===false&&!own?PRIVATE(t):t("No contact details recorded.","Aucun contact enregistré.")}</p>}</DwCard>}/>
    {(role==="officer"||role==="manager"||role==="director")&&!own&&<DwCard title={t("Notes of Human Resources","Notes des ressources humaines")}><Entries kinds={["note"]} staffId={s.id} on={s.id} labels={{note:t("Note","Note")}}/></DwCard>}</>;
   case "personal":return <>
@@ -306,11 +315,11 @@ function TabBody({tab,s,id,own,contacts,credentials,work,deptName,env,p,transfer
    <DwCard title={t("Skills","Compétences")}><Entries kinds={["skill"]} staffId={s.id} labels={{skill:t("Skill","Compétence")}}/></DwCard>
    <DwCard title={t("Work before this hospital","Expérience avant cet hôpital")}><ExtraButtons tab="education" env={env} p={p} staffId={s.id} own={own} only={["past"]} buttons/></DwCard>
    <DwCard title={t("Licences, qualifications and competence","Autorisations, diplômes et compétences")}>{credentials.length?<DwTable cols={[t("Kind","Nature"),t("Title","Intitulé"),t("Number","Numéro"),t("Valid until","Valable jusqu’au"),t("Status","Statut")]} keys={credentials.map(c=>c.id)}
-     rows={credentials.map(c=>[c.kind,<b key="t">{c.title}</b>,c.number||"—",fmtDate(c.expiresOn,lang),c.status])}/>:<DwEmpty>{t("Nothing recorded.","Rien d’enregistré.")}</DwEmpty>}</DwCard>
+     rows={credentials.map(c=>[paperWord(c.kind,lang==="fr"),<b key="t">{c.title}</b>,c.number||"—",fmtDate(c.expiresOn,lang),paperWord(c.status,lang==="fr")])}/>:<DwEmpty>{t("Nothing recorded.","Rien d’enregistré.")}</DwEmpty>}</DwCard>
    {rc(t("Licences, qualifications and competence","Autorisations, diplômes et compétences"),["licences","qualifications","competencies","privileges","temporary-privileges","permits"])}</>;
   case "work":return <>
    <PlaceOfWork staffId={s.id} departmentCode={s.departmentCode} department={deptName} points={contacts?(contacts.consultationPoints??[]):null}/>
-   <DwCard title={t("Career at this hospital","Parcours dans l’hôpital")}><Timeline items={[...(s.history??[]).map((h:any)=>({title:String(h.kind??h.changeKind??h.status??"—"),sub:fmtDate(String(h.effectiveDate??h.effectiveFrom??h.at??"").slice(0,10),lang),note:h.reason?String(h.reason):undefined})),{title:`${s.positionTitle}, ${deptName}`,sub:`${hireDateText(s,lang==="fr",d=>fmtDate(d,lang))} → ${s.terminationDate?fmtDate(s.terminationDate,lang):t("now","aujourd’hui")}`}]}/></DwCard>
+   <DwCard title={t("Career at this hospital","Parcours dans l’hôpital")}><Timeline items={[...timeline(true),{title:`${s.positionTitle}, ${deptName}`,sub:`${hireDateText(s,lang==="fr",d=>fmtDate(d,lang))} → ${s.terminationDate?fmtDate(s.terminationDate,lang):t("now","aujourd’hui")}`}]}/></DwCard>
    <DwCard title={t("Contracts and probation","Contrats et essai")}>{(s.contracts??[]).length?<DwTable cols={[t("What","Objet"),t("Details","Détails"),t("Status","Statut")]} keys={(s.contracts??[]).map((c:any,i:number)=>String(c.id??i))}
      rows={(s.contracts??[]).map((c:any)=>{const st=statusOf(contracts,String(c.status??""));return [<b key="a">{pick(contracts.one,lang)}</b>,`${fmtDate(String(c.startDate??c.effectiveFrom??"").slice(0,10),lang)} → ${c.endDate??c.effectiveTo?fmtDate(String(c.endDate??c.effectiveTo).slice(0,10),lang):"—"}`,<Pill key="s" tone={st.tone}>{st.l[lang==="fr"?1:0]}</Pill>];})}/>
     /* The file carries the contracts only for a person with the pay right; the contract list, without amounts, is for everyone who reads staff files. */
@@ -319,10 +328,10 @@ function TabBody({tab,s,id,own,contacts,credentials,work,deptName,env,p,transfer
    {rc(t("Assignments and movements","Affectations et mouvements"),["assignments","transfers","promotions","secondments","acting","missions"])}
    <StaffLeaving key={left} staffId={s.id} name={`${s.givenName} ${s.familyName}`} ended={s.status==="TERMINATED"}/>
    {rc(t("Leaving","Départ"),["exits","retirement","redundancy","clearances","settlements","exit-interviews","rehires"])}
-   <Row>{(role==="officer"||role==="manager"||own)&&<Btn label={t("Request a letter","Demander un courrier")} icon={Plus} onClick={()=>p.openForm(createSpec(col("letters")!,env,{staffId:s.id}))}/>}
+   <Row>{(role==="officer"||role==="manager"||own)&&mayCreate(col("letters")!,own,p.caps.can(M24.staffManage))&&<Btn label={t("Request a letter","Demander un courrier")} icon={Plus} onClick={()=>p.openForm(createSpec(col("letters")!,env,{staffId:s.id,own}))}/>}
     {(role==="officer"||role==="manager")&&!own&&s.status!=="TERMINATED"&&<DepartmentRoleButton s={s} onSaved={reload}/>}
     {(role==="officer"||role==="manager")&&<Btn label={t("Request a transfer","Demander un transfert")} icon={Plus} onClick={transfer}/>}
-    {mayAdd(role,own)&&<Btn label={t("Request a mission","Demander une mission")} icon={Plus} onClick={()=>p.openForm(createSpec(col("missions")!,env,{staffId:s.id}))}/>}</Row></>;
+    {mayAdd(role,own)&&mayCreate(col("missions")!,own,p.caps.can(M24.staffManage))&&<Btn label={t("Request a mission","Demander une mission")} icon={Plus} onClick={()=>p.openForm(createSpec(col("missions")!,env,{staffId:s.id,own}))}/>}</Row></>;
   case "time":return <>
    <WeekCard read={work} fallback={<PersonShifts staffId={s.id} span="week"/>} extra={weekly}/>
    <MonthRoster staffId={s.id} fallback={<PersonShifts staffId={s.id} span="month"/>}/>
@@ -348,7 +357,7 @@ function TabBody({tab,s,id,own,contacts,credentials,work,deptName,env,p,transfer
    <DwCard title={t("Identifiers","Identifiants")}><SignInLink staffId={s.id} staffNumber={idOf(s)} old={s.staffNumber} t={t}/></DwCard>
    <AccountCard staffNo={idOf(s)}/>
    {rc(t("Accounts, access, cards, keys and equipment","Comptes, accès, cartes, clés et matériel"),["account-links","access","revocations","id-cards","keys","assets"])}</>;
-  default:return <DwCard title={t("Timeline","Chronologie")}>{(s.history??[]).length||(s.changes??[]).length?<Timeline items={[...(s.changes??[]),...(s.history??[])].map((h:any)=>({title:String(h.kind??h.changeKind??h.status??"—"),sub:fmtDate(String(h.effectiveDate??h.effectiveFrom??h.at??h.createdAt??"").slice(0,10),lang),note:h.reason?String(h.reason):undefined})).concat([{title:t("Hired","Embauche"),sub:hireDateText(s,lang==="fr",d=>fmtDate(d,lang)),note:undefined}])}/>:<Timeline items={[{title:t("Hired","Embauche"),sub:hireDateText(s,lang==="fr",d=>fmtDate(d,lang))}]}/>}</DwCard>;
+  default:return <DwCard title={t("Timeline","Chronologie")}>{(s.history??[]).length||(s.changes??[]).length?<Timeline items={timeline().concat([{title:t("Hired","Embauche"),sub:hireDateText(s,lang==="fr",d=>fmtDate(d,lang)),note:undefined}])}/>:<Timeline items={[{title:t("Hired","Embauche"),sub:hireDateText(s,lang==="fr",d=>fmtDate(d,lang))}]}/>}</DwCard>;
  }
 }
 

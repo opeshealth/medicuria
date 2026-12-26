@@ -220,6 +220,17 @@ export function resultsToReview({labCritical,labResults,imagingResults}){
  return rows.sort((a,b)=>Number(b.critical)-Number(a.critical)||(Date.parse(a.at??"")||0)-(Date.parse(b.at??"")||0));
 }
 
+/**
+ * A critical value the laboratory told by telephone is acknowledged, so its alert has left the open ones, but the doctor has not read the result yet:
+ * its row keeps the critical mark and its place among the critical ones. `told`: the acknowledged alerts, newest first; one whose value was corrected
+ * or withdrawn since marks nothing. The row's own `critical` stays false: the read-back was given and is not asked for a second time.
+ */
+export function markCritical(rows,told){
+ const orders=new Set((told??[]).filter(a=>a.orderId&&!a.replaced).map(a=>a.orderId));
+ const marked=rows.map(r=>({...r,marked:r.critical||(r.item?.source==="LAB"&&orders.has(r.item.sourceId))}));
+ return [...marked.filter(r=>r.marked),...marked.filter(r=>!r.marked)];
+}
+
 /** Urgent exceptions for the strip: only from successful reads. */
 export function urgentItems(data){
  const out=[];
@@ -437,7 +448,9 @@ export const shortRef=id=>shownPatientNumber(id);
 const CODES={
  // What was read of a record ("Who opened this record").
  "patient:read":["Identity and contacts","Identité et contacts"],"chart:read":["Visit record","Dossier de la visite"],"chart_history:read":["History of the visit record","Historique du dossier de la visite"],
- "note:read":["Clinical notes","Notes cliniques"],"observation:read":["Vital signs and measurements","Constantes et mesures"],"diagnosis:read":["Diagnoses","Diagnostics"],
+ "note:read":["Clinical notes","Notes cliniques"],
+ // The hospital director read signed notes; the activity log keeps it as NOTE_DIRECTOR_READ.
+ "note:director_read":["Clinical notes, by the hospital director","Notes cliniques, par la direction de l’hôpital"],"note_director:read":["Clinical notes, by the hospital director","Notes cliniques, par la direction de l’hôpital"],"observation:read":["Vital signs and measurements","Constantes et mesures"],"diagnosis:read":["Diagnoses","Diagnostics"],
  "lab_result:read":["Laboratory results","Résultats de laboratoire"],"imaging_report:read":["Imaging reports","Comptes rendus d’imagerie"],
  "medication:read":["Medicines","Médicaments"],"allergy:read":["Allergies","Allergies"],"nursing:read":["Nursing work","Soins infirmiers"],
  "document:read":["Stored file","Fichier conservé"],"bill:read":["Bill","Facture"],
@@ -446,6 +459,12 @@ const CODES={
  DRAFT:["Draft","Brouillon"],AUTHORIZED:["Authorised","Autorisé"],HELD:["Held","Suspendu"],SENT:["Sent","Envoyé"],ACCEPTED:["Accepted","Accepté"],REJECTED:["Rejected","Refusé"],TRANSFERRED:["Transferred","Transféré"],ATTENDED:["Attended","Pris en charge"],
  PROPOSED:["Proposed","Proposé"],BOOKED:["Booked","Programmé"],PRE_OP_VERIFIED:["Pre-op verified","Préop. vérifié"],IN_PROCEDURE:["In theatre","Au bloc"],RECOVERY:["Recovery","Salle de réveil"],COMPLETED:["Completed","Terminé"],
  WAITING:["Waiting","En attente"],CALLED:["Called","Appelé"],ASSESSING:["Assessing","Évaluation"],ASSESSED:["Assessed","Évalué"],PRIORITIZED:["Prioritised","Priorisé"],ASSIGNED:["Assigned","Attribué"],HANDED_OVER:["Handed over","Transmis"],
+ // Words of the privacy pages: decisions, purposes, recipients and record classes.
+ APPROVED:["Approved","Approuvé"],DENIED:["Denied","Refusé"],PENDING:["Pending","En attente"],RETIRED:["Retired","Retiré"],RELEASED:["Released","Levé"],OPEN:["Open","Ouvert"],CLOSED:["Closed","Clos"],
+ CARE:["Care","Soins"],CARE_TEAM:["Care team","Équipe de soins"],READ:["Read","Lecture"],TEACHING:["Teaching","Enseignement"],RESEARCH:["Research","Recherche"],HOSPITAL:["Hospital","Hôpital"],
+ CLINICAL_SUMMARY:["Clinical summary","Résumé clinique"],CONTACT_DETAILS:["Contact details","Coordonnées"],CLINICAL_RECORD:["Clinical record","Dossier clinique"],LABORATORY_RESULT:["Laboratory result","Résultat de laboratoire"],
+ IMAGING:["Imaging","Imagerie"],PRESCRIPTION:["Prescription","Ordonnance"],BLOOD_TRANSFUSION:["Blood transfusion","Transfusion sanguine"],BILLING:["Billing","Facturation"],STAFF_FILE:["Staff file","Dossier du personnel"],
+ ACCESS_LOG:["Access log","Journal des accès"],KEEP_THIS_RECORD:["Keep this record","Conserver ce dossier"],
  ROUTINE:["Routine","Normal"],URGENT:["Urgent","Urgent"],EMERGENCY:["Emergency","Urgence"],ELECTIVE:["Elective","Programmée"],
 };
 export function codeLabel(code,lang="en"){

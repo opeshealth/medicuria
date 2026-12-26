@@ -188,3 +188,18 @@ test("small look differences with the drawings stay repaired",()=>{
  const items=Object.values(JSON.parse(read("apps/web/lib/app-shell/role-nav.json")).drawn).flatMap(r=>r.sections??[]).flatMap(x=>x.items??[]);
  for(const [en,icon] of [["Receipts & refunds","ReceiptText"],["Invoices","FileText"]]){const found=items.filter(i=>i.en===en);assert.ok(found.length);assert.ok(found.every(i=>i.icon===icon),en);}
 });
+
+test("booking from a free time of the diary does not ask the date and time again", () => {
+ const src=readFileSync(new URL("../apps/web/components/dashboards/doctor/drawn/DoctorAppointments.tsx",import.meta.url),"utf8");
+ assert.match(src,/setStep\(step===1&&asked\.slot&&slot\?3:step\+1\)/);
+});
+
+test("inpatients show the hospital number of the patient and propose the doctor who signs the discharge",()=>{
+ const ip=read(DIR+"/DoctorInpatients.tsx");
+ assert.match(ip,/v\.recordNumber\|\|who\[v\.patientId\]\?\.number/);
+ assert.match(ip,/drawer\?\.kind==="discharge"&&\w+\)setDisAuthority\(a=>a\|\|\w+\)/);
+});
+test("a free time of another day is marked at once, without another read",()=>{
+ assert.match(read(DIR+"/DoctorAppointments.tsx"),/const pickLater=\(id:string,startsAt:string\)=>\{setError\(""\);setSlot\(\{slotId:id,startsAt\}\);\};/);
+ assert.match(read("apps/web/components/scheduling/pickers.tsx"),/onChange\(s\.slotId,s\.startsAt\)/);
+});

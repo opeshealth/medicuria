@@ -39,6 +39,10 @@ public final class BloodWorkflow {
  /** Throws for wrong permission, stale version or an action invalid from the current state. */
  public static void authorize(Action action,State current,long actualVersion,long expectedVersion,OperationWorkflow.Actor actor){
   actor.require(action.permission);
+  state(action,current,actualVersion,expectedVersion);
+ }
+ /** Version and state only, for an action whose right was already checked (the second check has two possible rights). */
+ public static void state(Action action,State current,long actualVersion,long expectedVersion){
   if(actualVersion!=expectedVersion)throw new WorkflowViolation("stale_version");
   if(!action.from.contains(current))throw new WorkflowViolation("invalid_state_transition");
  }

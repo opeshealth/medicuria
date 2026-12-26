@@ -21,7 +21,7 @@ import org.medicuria.security.TrustedAccessContext;
  *   POST /api/v1/clinical/bed-assignments/{id}/release          {commandId,reason[,withoutPayment{basis,reason}]}
  *   POST /api/v1/clinical/encounters/{id}/bed-transfer          {commandId,toBedId,reason}
  *   GET  /api/v1/clinical/encounters/{id}/bed
- *   GET  /api/v1/clinical/wards/{id}/rounds                     POST /api/v1/clinical/wards/{id}/rounds        {commandId,bedId,roundType,check*,painScore,news2Score,escalationNeeded,note}
+ *   GET  /api/v1/clinical/wards/{id}/rounds                     POST /api/v1/clinical/wards/{id}/rounds        {commandId,bedId[,encounterId],roundType,check*,painScore,news2Score,escalationNeeded,note}
  *   POST /api/v1/clinical/beds/{id}/meta                        {expectedRevision,evs,iso,cohort,acuity,expectedDischarge}
  * Rounds and bed markers are stored by {@link WardBoardJdbc} (V481/R481).
  */
@@ -51,6 +51,9 @@ public final class BedOccupancyHttpHandler implements HttpHandler {
  /** What ends with a stay: the medicine orders and the visit. */
  public BedOccupancyHttpHandler withStayEnding(org.medicuria.facility.api.StayEnding ending){this.stay=Objects.requireNonNull(ending);return this;}
  private volatile org.medicuria.facility.api.StayEnding stay=org.medicuria.facility.api.StayEnding.NONE;
+ private volatile org.medicuria.facility.api.StayChecks stayChecks=org.medicuria.facility.api.StayChecks.NONE;
+ /** When nursing last recorded a check of the ward round for a stay; the bed board counts it as a round. */
+ public BedOccupancyHttpHandler withStayChecks(org.medicuria.facility.api.StayChecks checks){this.stayChecks=Objects.requireNonNull(checks);return this;}
  /** Who answers for billing when a patient leaves the hospital's beds (V1231). */
  public BedOccupancyHttpHandler withDischargePayment(DischargePaymentClearance clearance){this.billing=Objects.requireNonNull(clearance);return this;}
  private static String json(String s){
@@ -97,7 +100,7 @@ public final class BedOccupancyHttpHandler implements HttpHandler {
  private static int statusFor(String code){
   return switch(code){
    case "permission_denied","ward_privilege_required","second_person_required"->403;case "proposal_open","already_decided"->409;case "not_found","patient_not_found"->404;
-   case BedOccupancyJdbc.NOT_A_RELEASE,DischargePaymentCheck.WAITING,DischargePaymentCheck.SILENT,DischargePaymentCheck.NOT_A_TRANSFER,DischargePaymentCheck.NIGHT_CLOSED,DischargePaymentCheck.DEATH_MISSING,"discharge_not_authorized","bed_occupied","bed_reserved","encounter_already_placed","command_id_reused","conflict","stale_revision","already_released","patient_merged","patient_deceased","bed_not_clean","bed_out_of_service","ward_closed","not_placed","same_bed","no_change","consent_required","encounter_unverified","encounter_patient_mismatch","admission_not_approved","bed_not_proposed","encounter_not_active"->409;
+   case BedOccupancyJdbc.NOT_A_RELEASE,DischargePaymentCheck.WAITING,DischargePaymentCheck.SILENT,DischargePaymentCheck.NOT_A_TRANSFER,DischargePaymentCheck.NIGHT_CLOSED,DischargePaymentCheck.DEATH_MISSING,"discharge_not_authorized","bed_occupied","bed_reserved","encounter_already_placed","command_id_reused","conflict","stale_revision","already_released","patient_merged","patient_deceased","bed_not_clean","bed_out_of_service","ward_closed","not_placed","bed_occupant_changed","same_bed","no_change","consent_required","encounter_unverified","encounter_patient_mismatch","admission_not_approved","bed_not_proposed","encounter_not_active"->409;
    case "invalid_input","invalid_reason","constraint_violation","note_required"->422;
    default->503;
   };
@@ -152,18 +155,20 @@ public final class BedOccupancyHttpHandler implements HttpHandler {
     try{body=StrictJson.parse(raw,16,400,Set.of("withoutPayment"));}catch(RuntimeException e){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
    }
    var svc=new BedOccupancyJdbc(connections.forActor(a),guard).dischargePayment(billing).stay(stay);
-   var boardSvc=new WardBoardJdbc(connections.forActor(a));
+   var boardSvc=new WardBoardJdbc(connections.forActor(a),stayChecks);
    var setupSvc=new WardSetupJdbc(connections.forActor(a));
    try{
     switch(kind){
      case "rounds"->send(x,200,"{\"rounds\":"+render(boardSvc.rounds(a,id))+"}",rid);
      case "record-round"->{
       Set<String> keys=new HashSet<>(List.of("commandId","bedId","roundType","painScore","news2Score","escalationNeeded","note"));keys.addAll(WardBoardJdbc.CHECKS);
+      // encounterId: the stay the page showed. A page of an older version does not send it and is still accepted.
+      if(body.containsKey("encounterId"))keys.add("encounterId");
       if(!keys.equals(body.keySet()))throw new IllegalArgumentException("fields");
       boolean[] checks=new boolean[WardBoardJdbc.CHECKS.size()];
       for(int k=0;k<checks.length;k++){if(!(body.get(WardBoardJdbc.CHECKS.get(k)) instanceof Boolean b))throw new IllegalArgumentException("check");checks[k]=b;}
       if(!(body.get("escalationNeeded") instanceof Boolean esc))throw new IllegalArgumentException("escalation");
-      var round=new WardBoardJdbc.Round(uuid(body.get("commandId")),uuid(body.get("bedId")),text(body,"roundType"),checks,score(body.get("painScore")),score(body.get("news2Score")),esc,text(body,"note"));
+      var round=new WardBoardJdbc.Round(uuid(body.get("commandId")),uuid(body.get("bedId")),body.containsKey("encounterId")?uuid(body.get("encounterId")):null,text(body,"roundType"),checks,score(body.get("painScore")),score(body.get("news2Score")),esc,text(body,"note"));
       var rec=boardSvc.recordRound(a,id,round,now);
       send(x,rec.replayed()?200:201,"{\"roundId\":"+json(rec.roundId().toString())+",\"replay\":"+rec.replayed()+"}",rid);}
      case "markers"->{
@@ -175,7 +180,7 @@ public final class BedOccupancyHttpHandler implements HttpHandler {
       meta.put("expectedDischarge",mk.expectedDischarge()==null?"":mk.expectedDischarge().toString());
       send(x,200,"{\"bedId\":"+json(id.toString())+",\"metaRevision\":"+next+",\"meta\":"+render(meta)+"}",rid);}
      case "occupancy"->send(x,200,"{\"wards\":"+render(svc.occupancy(a))+",\"asOf\":"+json(now.toString())+",\"bedProjection\":"+render(projection.facility(a,svc))+"}",rid);
-     case "placement"->send(x,200,render(svc.placementOf(a,id)),rid);
+     case "placement"->send(x,200,render(svc.placementWithNurses(a,id,now)),rid);
      case "list-beds"->{var ws=setupOrEmpty(setupSvc,a,id);// the ward's own approved frequency, else the approved ward setting "Hours between nursing rounds" (V821)
       Integer hours=ws.get("roundingHours") instanceof Integer freq?freq:svc.approvedRoundHours(a);
       send(x,200,"{\"ward\":"+render(ws)+",\"beds\":"+render(withExtras(svc.bedsOfWard(a,id),boardSvc,a,id,hours))+",\"asOf\":"+json(now.toString())+",\"bedProjection\":"+render(projection.facility(a,svc))+"}",rid);}

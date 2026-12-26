@@ -36,5 +36,7 @@ public final class StockOfficeFormsApi {
  @GetMapping("/my-store")
  public Map<String, Object> myStore(@AuthenticationPrincipal Jwt jwt) { return service.myStore(actor(jwt)); }
  @GetMapping("/staff-options")
- public List<Map<String, Object>> staff(@AuthenticationPrincipal Jwt jwt) { return service.staffOptions(actor(jwt)); }
+ public List<Map<String, Object>> staff(@RequestParam(name = "for", required = false) String purpose, @AuthenticationPrincipal Jwt jwt) {
+  return service.staffOptions(actor(jwt), purpose);
+ }
 }

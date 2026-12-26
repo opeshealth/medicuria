@@ -372,6 +372,8 @@ final class StockControlPgTest {
    var ex=assertThrows(org.springframework.dao.DataAccessException.class,()->a.update(ins,UUID.randomUUID(),cell,facility,maker,maker,c.getKey()));
    assertTrue(ex.getMessage().contains(c.getValue()),c.getValue()+" <- "+ex.getMessage());
   }
+  // V1620: laboratory supplies have a class of their own.
+  assertEquals(1,a.update(ins,UUID.randomUUID(),cell,facility,maker,maker,"{\"title\":\"tubes\",\"stockClass\":\"LABORATORY_SUPPLIES\"}"));
   UUID ok=stock("DB-OK");
   var upd=assertThrows(org.springframework.dao.DataAccessException.class,()->a.update(
    "UPDATE medicuria_operations.items SET fields=fields||'{\"medication\":true}'::jsonb WHERE id=?",ok));

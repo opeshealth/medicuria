@@ -46,11 +46,13 @@ public final class Domain {
    /** Decide vacancies, posts, the staffing plan and job offers (hospital director), without the rest of m24:staff_approve. */
    RECRUITMENT_DECIDE="m24:recruitment_decide",
    /** See and decide everything staff ask Human Resources: lost card, clock correction, question about pay (hospital director). */
-   SELF_REQUEST_DECIDE="m24:self_request_decide";
+   SELF_REQUEST_DECIDE="m24:self_request_decide",
+   /** Read and treat the blood exposure reports of colleagues, and no other occupational-health record (medical director). Counts only while the setting exposure_report_reader names that job. */
+   EXPOSURE_TREAT="m24:exposure_treat";
   public static final Set<String> ALL=Set.of(STAFF_READ,STAFF_MANAGE,STAFF_APPROVE,CONFIDENTIAL_READ,COMP_READ,CONTRACT_MANAGE,CONTRACT_APPROVE,ROSTER_READ,ROSTER_MANAGE,
    ROSTER_REVIEW,OVERTIME_AUTHORIZE,ATTENDANCE_CAPTURE,ATTENDANCE_REVIEW,LEAVE_REQUEST,LEAVE_DECIDE,LEAVE_READ,RULES_MANAGE,RULES_APPROVE,PAYROLL_READ,PAYROLL_PREPARE,
    PAYROLL_APPROVE,PAYMENT_INSTRUCT,PAYMENT_CONFIRM,RECONCILE,EXPORT,SHIFT_AUTHORITY_READ,SELF_WORKDAY_READ,SELF_GATE_SCAN,GATE_RECORD,SELF_PROFILE,
-   VISITOR_ISSUE,VISITOR_READ,VISITOR_BLOCK,ON_DUTY_READ,DEPARTMENT_HEAD_MANAGE,STAFF_PRIVATE_READ,ATTENDANCE_READ,RECRUITMENT_DECIDE,SELF_REQUEST_DECIDE);
+   VISITOR_ISSUE,VISITOR_READ,VISITOR_BLOCK,ON_DUTY_READ,DEPARTMENT_HEAD_MANAGE,STAFF_PRIVATE_READ,ATTENDANCE_READ,RECRUITMENT_DECIDE,SELF_REQUEST_DECIDE,EXPOSURE_TREAT);
   /** Checker-side permissions: never combined with the matching maker permission in one role by policy (also enforced per record). */
   public static final Set<String> CHECKER=Set.of(STAFF_APPROVE,CONTRACT_APPROVE,ROSTER_REVIEW,LEAVE_DECIDE,RULES_APPROVE,PAYROLL_APPROVE,PAYMENT_CONFIRM,ATTENDANCE_REVIEW,RECRUITMENT_DECIDE,SELF_REQUEST_DECIDE);
  }
@@ -58,8 +60,11 @@ public final class Domain {
   public Actor{grants=Set.copyOf(grants);}
   public void require(String p){if(!grants.contains(p))throw new Violation("permission_denied");}
   public boolean has(String p){return grants.contains(p);}
-  /** Human Resources: whoever writes or approves staff files. */
-  public boolean humanResources(){return has(Perm.STAFF_MANAGE)||has(Perm.STAFF_APPROVE);}
+  /** Human Resources: whoever writes or approves staff files. The hospital director (m24:department_head_manage) approves them too and does not become
+   *  Human Resources by it: what the hospital opens to HR alone (occupational health, blood exposure reports) stays closed to the director (V1554, V1555). */
+  public boolean humanResources(){return has(Perm.STAFF_MANAGE)||approvesAsHr();}
+  /** m24:staff_approve held as Human Resources, not as the hospital director. */
+  public boolean approvesAsHr(){return has(Perm.STAFF_APPROVE)&&(has(Perm.STAFF_MANAGE)||!has(Perm.DEPARTMENT_HEAD_MANAGE));}
   /** Payroll work: any right beyond m24:payroll_read itself. A nurse holds payroll_read alone, for the own pay. */
   public boolean payrollDesk(){
    return has(Perm.COMP_READ)||has(Perm.PAYROLL_PREPARE)||has(Perm.PAYROLL_APPROVE)||has(Perm.PAYMENT_INSTRUCT)||has(Perm.PAYMENT_CONFIRM)||has(Perm.RECONCILE)||has(Perm.EXPORT)

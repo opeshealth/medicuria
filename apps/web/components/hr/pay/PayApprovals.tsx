@@ -5,6 +5,7 @@ import {useState} from "react";
 import {call,showMoney} from "../../../lib/hr/client";
 import type {Page} from "../../../lib/hr/client";
 import {enumLabel} from "../../../lib/hr/i18n";
+import {runState} from "../../../lib/hr/run-steps";
 import {DwCard,DwEmpty,DwPill,DwTable,DwWho} from "../dw/Dw";
 import {fmtDay,fmtTime} from "../ui";
 import {runPeriod,runTone,type AccountChange,type Run,type RuleSet} from "./data";
@@ -56,8 +57,9 @@ export function PayApprovals({embedded}:{embedded?:boolean}){
   return <Acts><PayBtn label={t("c.approve")} icon={Check} {...approve(kind,id,version,what)} reason={pending?null:t("c.notPending")}/>
    <PayBtn label={t("c.refuse")} icon={X} need={need} reason={pending?null:t("c.notPending")} onClick={()=>setDec({kind,id,version})}/></Acts>;
  };
- const runRows:Row[]=(runs.data?.items??[]).map(r=>({key:r.id,who:<b>{runPeriod(r)}</b>,what:<>{showMoney(r.totalNet,lang)} {String(r.currency).trim()}<small><DwPill tone={runTone(r.status)}>{enumLabel(lang,"run",r.status)}</DwPill></small></>,
-  by:who(r.submittedBy)??"—",acts:<Acts><PayBtn kind="p" label={t("approvals.review")} icon={Eye} href={payHref("runs",r.id)}/>{buttons("run",r.id,r.version,`${runPeriod(r)}`,true)}</Acts>}));
+ // A run is decided on its own page: there stand the check of the 3-step run and the question about own pay, which an Approve in this list skipped.
+ const runRows:Row[]=(runs.data?.items??[]).map(r=>({key:r.id,who:<b>{runPeriod(r)}</b>,what:<>{showMoney(r.totalNet,lang)} {String(r.currency).trim()}<small><DwPill tone={runTone(r.status)}>{runState(lang,r)}</DwPill></small></>,
+  by:who(r.submittedBy)??"—",acts:<Acts><PayBtn kind="p" label={t("approvals.review")} icon={Eye} href={payHref("runs",r.id)}/></Acts>}));
  const heldRows:Row[]=(approvedRuns.data?.items??[]).filter(r=>r.heldPayWaiting===true).map(r=>({key:r.id,who:<b>{runPeriod(r)}</b>,what:<>{t("run.heldShort")}</>,by:who(r.approvedBy)??"—",
   acts:<Acts><PayBtn kind="p" label={t("approvals.review")} icon={Eye} href={payHref("runs",r.id)}/></Acts>}));
  const pendAdj=adj.items.filter(a=>a.status==="REQUESTED");

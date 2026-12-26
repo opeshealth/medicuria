@@ -15,7 +15,7 @@ Holds nursing assessments, care plans, ward tasks, shift handovers, incident rep
 ## How the work goes
 
 - The nurse assesses the patient and writes a care plan. A second person for the plan is off by default (`m10.carePlan.secondPerson`).
-- Tasks have a time and an owner. Overdue tasks are shown and reminded. A ward manager may cancel a task with a reason.
+- Tasks have a time and an owner. Overdue tasks are shown and reminded. An overdue critical task is also told to the people named for the ward's escalation. A ward manager may cancel a task with a reason.
 - At the end of the shift the nurse hands over. The handover is complete when the next nurse accepts it.
 - A handover without a published shift is accepted and marked (`workflowRules.nursing.handover_without_verified_shift`, on). A person who is suspended, has left or has an expired licence is refused.
 - Maternity covers antenatal visits, labour, birth (also several babies), the newborn, vaccines and growth. Payment before an antenatal visit or a planned birth is off by default.
@@ -73,19 +73,25 @@ Other pages in the menus: Vital signs, Doctor's orders, Samples, Inpatients, My 
 | `workflowRules.maternity.payment_before_planned_birth` | A planned birth is paid before the woman is received for it | off | on a page |
 | `workflowRules.maternity.payment_before_visit` | An antenatal visit is paid before it starts | off | on a page |
 | `workflowRules.nursing.handover_without_verified_shift` | A handover goes on without a published shift | on | on a page |
+| `workflowRules.nursing.task_without_verified_shift` | A nursing task goes on without a published shift | on | on a page |
 
 How settings work: [configuration](../04-configuration.md).
 
 ## Connections
 
-- Service: clinical-core. Contract: 3 files, 156 operations.
+- Service: clinical-core. Contract: 3 files, 157 operations.
+<!-- BEGIN FROM MODULE-MAP -->
+- Tables (60, in the database of clinical-core, schema `public`): `nursing_*`, `nurse_*`, `incident_*`, `maternity_*`.
+- Sends: `nursing_task.reminder_due`, `nursing_incident.reported`, `nursing_report.raised`, `nursing_theatre.case_changed` to M37; `nursing_maternity.caesarean_called` to M14.
+- Receives: who is on shift asked from M24; operations moved or cancelled asked from M14 every minute.
+- Code, web folders and first tests: [module map](../../architecture/MODULE-MAP.md).
+<!-- END FROM MODULE-MAP -->
 - Uses encounters (M04), medicines (M08, M09) and orders (M11, M12).
 - A caesarean decided in labour is sent to theatre (M14).
 - Reminders and reports to the doctor go through notifications (M37). The published shift comes from human resources (M24).
 
 ## Not built or not proven
 
-- The service writes an event when an overdue task needs escalation, but no receiver for that event was found in the code. Reminders do work.
 - The vaccine calendar must be entered by the hospital.
 - The partograph lines need a clinical decision by the hospital.
 - None of the 43 acceptance items of this module is accepted. Automatic tests on GitHub use fictional data; they are not hospital approval.

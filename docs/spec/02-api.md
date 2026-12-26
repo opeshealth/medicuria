@@ -34,7 +34,7 @@ Existing: static tests compare contracts with source code; one workflow is check
 
 ## 5. Current deviations (24 December 2026)
 
-- The 128 contract files list 2,425 operations. 1,480 of them describe a successful answer. The other 945 are lists of addresses: most of laboratory, imaging, pharmacy, insurance, stores and billing.
+- The 131 contract files list 2,472 operations. 1,521 of them describe a successful answer. The other 951 are lists of addresses: most of laboratory, imaging, pharmacy, insurance, stores and billing.
 - **No contract file:** devices. **Partly covered:** specialty packages (planned sessions only), patient portal, blood bank, identity and access, and some clinical-core addresses.
 - Errors come in more than one shape. New work uses `application/problem+json`.
 - Retries use either `Idempotency-Key` or `commandId`. Pagination is mixed.
@@ -49,14 +49,14 @@ All files in `contracts/openapi/` declare OpenAPI 3.1.0. Counted by a script on 
 |---|---|---|---|
 | `medicuria-appointments-quarantine.yaml` | Appointments and scheduling | 1 | 1 |
 | `medicuria-clinical-death-confirmations-v1.json` | Encounters, admission and beds | 4 | 3 |
-| `medicuria-clinical-hand-offs-v1.json` | shared | 2 | 2 |
+| `medicuria-clinical-hand-offs-v1.json` | shared | 3 | 3 |
 | `medicuria-clinical-order-search-v1.json` | Clinical notes and diagnoses | 1 | 1 |
 | `medicuria-clinical-portal-consent-events-v1.yaml` | Patient portal | 1 | 1 |
 | `medicuria-clinical-restricted-records-v1.json` | Consent and privacy | 6 | 6 |
 | `medicuria-clinical-staff-session-v1.json` | shared | 2 | 2 |
 | `medicuria-clinical-workflow-rules-v1.json` | Triage and emergency intake, Facility configuration | 2 | 2 |
 | `medicuria-consultation-point-places-v1.json` | Triage and emergency intake | 5 | 5 |
-| `medicuria-director-governance-v1.yaml` | Operations and analytics | 30 | 28 |
+| `medicuria-director-governance-v1.yaml` | Operations and analytics | 34 | 32 |
 | `medicuria-foundation.yaml` | shared | 2 | 2 |
 | `medicuria-incidents-v1.json` | Nursing care | 10 | 0 |
 | `medicuria-insurance-registers-v1.yaml` | Insurance and claims | 7 | 7 |
@@ -65,7 +65,7 @@ All files in `contracts/openapi/` declare OpenAPI 3.1.0. Counted by a script on 
 | `medicuria-m01-patient-attributes-v1.json` | Patient registration | 10 | 1 |
 | `medicuria-m01-patient-registry-v1.json` | Patient registration | 30 | 22 |
 | `medicuria-m02-follow-ups-v1.yaml` | Appointments and scheduling | 3 | 3 |
-| `medicuria-m02-scheduling-v1.yaml` | Appointments and scheduling | 41 | 6 |
+| `medicuria-m02-scheduling-v1.yaml` | Appointments and scheduling | 43 | 6 |
 | `medicuria-m03-acuity-policy-v1.yaml` | Triage and emergency intake | 4 | 1 |
 | `medicuria-m03-arrival-identify-v1.yaml` | Triage and emergency intake | 7 | 6 |
 | `medicuria-m03-doctor-home-v1.json` | Triage and emergency intake | 4 | 4 |
@@ -76,38 +76,38 @@ All files in `contracts/openapi/` declare OpenAPI 3.1.0. Counted by a script on 
 | `medicuria-m03-emergency-shift-handover-v1.yaml` | Triage and emergency intake | 4 | 4 |
 | `medicuria-m03-queue-annotations-v1.yaml` | Triage and emergency intake | 2 | 2 |
 | `medicuria-m03-triage-restricted-v1.yaml` | Triage and emergency intake | 5 | 5 |
-| `medicuria-m04-adt-workflow-v1.json` | Encounters, admission and beds | 36 | 20 |
-| `medicuria-m04-bed-occupancy-v1.json` | Encounters, admission and beds | 17 | 7 |
+| `medicuria-m04-adt-workflow-v1.json` | Encounters, admission and beds | 37 | 21 |
+| `medicuria-m04-bed-occupancy-v1.json` | Encounters, admission and beds | 17 | 8 |
 | `medicuria-m04-encounter-worklist-v1.json` | Encounters, admission and beds | 1 | 1 |
 | `medicuria-m04-transfer-details-v1.json` | Encounters, admission and beds | 2 | 2 |
 | `medicuria-m040506-restricted-v1.json` | Encounters, admission and beds, Clinical notes and diagnoses, Observations and vitals | 7 | 3 |
 | `medicuria-m05-attachments-authority-v1.json` | Clinical notes and diagnoses | 7 | 0 |
 | `medicuria-m05-consultation-summary-v1.json` | Clinical notes and diagnoses | 3 | 3 |
 | `medicuria-m05-diagnoses-v1.json` | Clinical notes and diagnoses | 5 | 0 |
-| `medicuria-m05-doctor-desk-v1.json` | Clinical notes and diagnoses | 5 | 5 |
+| `medicuria-m05-doctor-desk-v1.json` | Clinical notes and diagnoses | 7 | 7 |
 | `medicuria-m05-note-signature-worklist-v1.json` | Clinical notes and diagnoses | 1 | 1 |
 | `medicuria-m05-patient-calls-v1.json` | Clinical notes and diagnoses | 2 | 2 |
 | `medicuria-m05-practitioner-registry-v1.json` | Clinical notes and diagnoses | 9 | 2 |
 | `medicuria-m06-observation-governance-v1.json` | Observations and vitals | 21 | 17 |
 | `medicuria-m07-allergies-v1.json` | Allergies | 15 | 2 |
-| `medicuria-m08-medication-v1.json` | Medication prescribing | 38 | 38 |
+| `medicuria-m08-medication-v1.json` | Medication prescribing | 39 | 39 |
 | `medicuria-m08-pharmacy-prescription-v1.yaml` | Medication prescribing | 1 | 1 |
 | `medicuria-m09-medication-administration-v1.json` | Medication administration | 21 | 13 |
-| `medicuria-m10-nursing-v1.json` | Nursing care | 100 | 28 |
-| `medicuria-m11-laboratory-v1.json` | Laboratory | 93 | 0 |
+| `medicuria-m10-nursing-v1.json` | Nursing care | 101 | 29 |
+| `medicuria-m11-laboratory-v1.json` | Laboratory | 94 | 0 |
 | `medicuria-m12-imaging-v1.json` | Imaging and radiology | 47 | 0 |
 | `medicuria-m13-pharmacy-admin-requests-v1.yaml` | Pharmacy dispensing | 3 | 3 |
 | `medicuria-m13-pharmacy-medicine-reference-v1.yaml` | Pharmacy dispensing | 9 | 2 |
 | `medicuria-m13-pharmacy-order-deliveries-v1.yaml` | Pharmacy dispensing | 2 | 2 |
 | `medicuria-m13-pharmacy-supplier-follow-up-v1.yaml` | Pharmacy dispensing | 5 | 1 |
-| `medicuria-m13-pharmacy-v1.json` | Pharmacy dispensing | 81 | 4 |
+| `medicuria-m13-pharmacy-v1.json` | Pharmacy dispensing | 82 | 4 |
 | `medicuria-m14-case-records-v1.json` | Surgery and theatre | 8 | 8 |
 | `medicuria-m14-cases-list-v1.json` | Surgery and theatre | 3 | 3 |
 | `medicuria-m14-cssd-v1.json` | Surgery and theatre | 18 | 18 |
 | `medicuria-m14-drawn-rules-v1.json` | Surgery and theatre | 8 | 8 |
 | `medicuria-m14-periop-v1.json` | Surgery and theatre | 8 | 8 |
 | `medicuria-m14-recovery-handover-v1.json` | Surgery and theatre | 4 | 4 |
-| `medicuria-m14-ward-links-v1.json` | Surgery and theatre | 5 | 5 |
+| `medicuria-m14-ward-links-v1.json` | Surgery and theatre | 8 | 8 |
 | `medicuria-m16-referrals-v1.yaml` | Referrals and transitions | 16 | 3 |
 | `medicuria-m18-portal-admin-v1.yaml` | Patient portal | 6 | 6 |
 | `medicuria-m18-portal-care-family-v1.yaml` | Patient portal | 21 | 21 |
@@ -117,28 +117,31 @@ All files in `contracts/openapi/` declare OpenAPI 3.1.0. Counted by a script on 
 | `medicuria-m21-procurement-code-governance-routes-v1.json` | Procurement and suppliers | 3 | 0 |
 | `medicuria-m21-procurement-ext-routes-v1.json` | Procurement and suppliers | 9 | 0 |
 | `medicuria-m21-procurement-governance-routes-v1.json` | Procurement and suppliers | 10 | 0 |
-| `medicuria-m21-procurement-routes-v1.json` | Procurement and suppliers | 35 | 2 |
+| `medicuria-m21-procurement-routes-v1.json` | Procurement and suppliers | 36 | 2 |
 | `medicuria-m23-maintenance-v1.yaml` | Assets and maintenance | 25 | 25 |
-| `medicuria-m24-hr-v1.yaml` | Human resources and payroll | 231 | 229 |
+| `medicuria-m24-hr-v1.yaml` | Human resources and payroll | 235 | 233 |
 | `medicuria-m24-leaving-v1.yaml` | Human resources and payroll | 11 | 11 |
 | `medicuria-m24-self-requests-v1.json` | Human resources and payroll | 4 | 3 |
-| `medicuria-m26-nutrition-v1.yaml` | Catering and diets | 44 | 44 |
+| `medicuria-m26-nutrition-v1.yaml` | Catering and diets | 47 | 47 |
 | `medicuria-m27-mortuary-registers-v1.yaml` | Mortuary | 5 | 5 |
 | `medicuria-m27-mortuary-v1.yaml` | Mortuary | 15 | 15 |
 | `medicuria-m28-analytics-v1.yaml` | Operations and analytics | 77 | 77 |
 | `medicuria-m29-casualty-history-v1.yaml` | Facility configuration | 1 | 1 |
+| `medicuria-m29-emergency-status-v1.yaml` | Facility configuration | 3 | 3 |
 | `medicuria-m29-public-hospital-identity-v1.yaml` | Facility configuration | 1 | 1 |
 | `medicuria-m30-content-v1.yaml` | Terminology and clinical content | 59 | 59 |
+| `medicuria-m31-portal-documents-v1.yaml` | Forms and documents, Patient portal | 2 | 2 |
 | `medicuria-m32-privacy-v1.yaml` | Consent and privacy | 44 | 18 |
 | `medicuria-m34-audit-v1.yaml` | Audit and provenance | 24 | 11 |
 | `medicuria-m35-integrations-v1.yaml` | Interoperability | 22 | 8 |
-| `medicuria-m37-notification-delivery-v1.json` | Notifications | 45 | 45 |
+| `medicuria-m37-notification-delivery-v1.json` | Notifications | 46 | 46 |
 | `medicuria-m37-portal-consent-feed-v1.yaml` | Notifications, Patient portal | 1 | 1 |
 | `medicuria-m38-offline-v1.yaml` | Offline synchronization | 36 | 36 |
 | `medicuria-m39-fleet-v1.yaml` | Tenant and cell fleet | 40 | 40 |
 | `medicuria-m40-reliability-v1.yaml` | Reliability and recovery | 54 | 54 |
 | `medicuria-m40-support-requests-v1.json` | Reliability and recovery | 2 | 2 |
 | `medicuria-maternity-v1.json` | Nursing care | 46 | 46 |
+| `medicuria-merge-check-v1.yaml` | Patient registration | 4 | 4 |
 | `medicuria-ohn-exchange-v1.yaml` | Interoperability, Health programmes | 5 | 4 |
 | `medicuria-operations-admin-records-v1.yaml` | Forms and documents | 6 | 6 |
 | `medicuria-operations-controller-routes-v1.json` | shared | 21 | 0 |
@@ -147,19 +150,19 @@ All files in `contracts/openapi/` declare OpenAPI 3.1.0. Counted by a script on 
 | `medicuria-operations-facility-settings-v1.json` | Facility configuration | 3 | 0 |
 | `medicuria-operations-former-records-v1.json` | Forms and documents | 2 | 2 |
 | `medicuria-operations-m15-blood-donors-v1.yaml` | Blood bank | 4 | 4 |
-| `medicuria-operations-m15-blood-requests-v1.yaml` | Blood bank | 5 | 5 |
+| `medicuria-operations-m15-blood-requests-v1.yaml` | Blood bank | 6 | 6 |
 | `medicuria-operations-m15-blood-units-v1.yaml` | Blood bank | 3 | 3 |
 | `medicuria-operations-m19-batch-cost-v1.yaml` | Billing and cashier | 1 | 1 |
-| `medicuria-operations-m19-billing-v1.json` | Billing and cashier | 178 | 19 |
+| `medicuria-operations-m19-billing-v1.json` | Billing and cashier | 180 | 19 |
 | `medicuria-operations-m19-pharmacy-cover-v1.yaml` | Billing and cashier | 1 | 1 |
 | `medicuria-operations-m21-procurement-forms-v1.json` | Procurement and suppliers | 17 | 17 |
 | `medicuria-operations-m22-stock-requests-v1.json` | Stores | 29 | 29 |
 | `medicuria-operations-m22-stores-v1.json` | Stores | 114 | 3 |
 | `medicuria-operations-m22-transfers-returns-v1.yaml` | Stores | 4 | 2 |
 | `medicuria-operations-m25-fleet-v1.yaml` | Transport and ambulances | 8 | 8 |
-| `medicuria-operations-m25-registers-v1.yaml` | Transport and ambulances | 5 | 5 |
+| `medicuria-operations-m25-registers-v1.yaml` | Transport and ambulances | 6 | 6 |
 | `medicuria-operations-m25-transport-v1.json` | Transport and ambulances | 13 | 0 |
-| `medicuria-operations-m29-facility-profile-v1.json` | Facility configuration | 4 | 4 |
+| `medicuria-operations-m29-facility-profile-v1.json` | Facility configuration | 7 | 7 |
 | `medicuria-operations-m31-documents-v1.json` | Forms and documents | 11 | 11 |
 | `medicuria-operations-m31-print-releases-v1.yaml` | Forms and documents | 3 | 3 |
 | `medicuria-operations-native-signing-v1.json` | Forms and documents | 17 | 0 |
@@ -170,9 +173,10 @@ All files in `contracts/openapi/` declare OpenAPI 3.1.0. Counted by a script on 
 | `medicuria-referrals-registers-v1.yaml` | Referrals and transitions | 10 | 10 |
 | `medicuria-registration-draft.yaml` | Patient registration | 0 | 0 |
 | `medicuria-registration-release-gate.yaml` | Patient registration | 0 | 0 |
+| `medicuria-specialty-configuration-v1.json` | Specialty clinical packages | 2 | 2 |
 | `medicuria-specialty-planned-sessions-v1.json` | Specialty clinical packages | 4 | 4 |
 | `medicuria-staff-signin-leaving-v1.yaml` | Identity and access | 2 | 2 |
-| `medicuria-staff-signin-v1.yaml` | Identity and access | 36 | 36 |
+| `medicuria-staff-signin-v1.yaml` | Identity and access | 42 | 42 |
 | `medicuria-statistics-v1.yaml` | Operations and analytics | 15 | 15 |
 | `medicuria-triage-to-consultation-v1.json` | Triage and emergency intake, Clinical notes and diagnoses | 19 | 19 |
 <!-- END GENERATED: contract-table -->

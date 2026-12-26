@@ -6,6 +6,7 @@ import Link from "next/link";
 import {useRouter} from "next/navigation";
 import {dashboardProfile} from "../../../lib/app-shell/role-nav.mjs";
 import {Activity,Calendar,CalendarClock,ChartColumn,ChevronDown,ChevronRight,ChevronsDownUp,ChevronsUpDown,CircleDashed,ClipboardList,Clock,FilePen,FileText,FlaskConical,History,MousePointerClick,NotebookText,Pill,RefreshCw,Scissors,Search,Send,Siren,Stethoscope,TriangleAlert,User,Users,ArrowLeftRight,ArrowRight,X,Bell,type LucideIcon} from "lucide-react";
+import {RulesInForceLink} from "../../facility-configuration/FirstDayLink";
 import catalog from "../../../lib/app-shell/catalog.json";
 import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-intent";
 import {moduleLabel} from "../../../lib/app-shell/workforce-routes.mjs";
@@ -21,8 +22,8 @@ import {frenchRoleTitle} from "../../../lib/app-shell/role-titles-fr.mjs";
 import {facilityDay} from "../../../lib/facility-format";
 import {CLINICAL_WORKSPACE_ROUTE,clinicalWorkspaceSessionBoundary,handoffQueueWorkspace} from "../../../lib/clinical-notes-and-diagnoses/clinical-workspace-entry";
 import {newIntentKey} from "../../../lib/clinical-bff";
-import {postQueueAction} from "../../../lib/consultation/queue-client";
-import {queueCommand,sendQueueCommand} from "../../../lib/consultation/queue-commands.mjs";
+import {isLastConsultPress,newConsultPress,postQueueAction,QUEUE_API,QUEUE_SEND_TIMEOUT_MS} from "../../../lib/consultation/queue-client";
+import {queueCommand,sendQueueCommand,type QueueCommand} from "../../../lib/consultation/queue-commands.mjs";
 import {queueNumberText,rowIdentified} from "../../../lib/consultation/patient-summary.mjs";
 import {returnedWords,useReturnedWork} from "./ReturnedWork";
 import {useDoctorData,type DoctorData,type Loaded} from "./useDoctorData";
@@ -36,7 +37,7 @@ import {PatientTaskLink} from "../../encounters/PatientTaskLink";
 import {plainCode} from "../../../lib/dashboards/plain-code";
 // total-doctor-pages (home re-copy): the follow-ups of today (scheduling waitlist, the same read as the drawn Follow-ups page) and the names.
 import {useJsonRead} from "./DrawnMore";
-import {OWN_ACTIVITY_URL,activityWords,parseOwnActivity,type ActivityItem} from "../../../lib/clinical/own-activity";
+import {OWN_ACTIVITY_URL,activityWords,isReading,parseOwnActivity,type ActivityItem} from "../../../lib/clinical/own-activity";
 import {parseFollowUps,parseWaitlist,type FollowUp,type Wait} from "./drawn/DoctorFollowUps";
 import {myWorkTotalsUrl,parseMyWorkTotals,type MyWorkTotals} from "../../../lib/dashboards/my-work-totals";
 import {recordNumber} from "../../../lib/registry/patient-search";
@@ -160,33 +161,55 @@ function ticketName(ticket:QueueTicket,data:DoctorData,t:T){
  return name??(number?fill(t.queueNumber,number):t.thisPatient);
 }
 
+/** The ticket as the queue holds it now; null when it is not listed or the queue could not be read. */
+async function ticketNow(entryId:string):Promise<QueueTicket|null>{
+ try{
+  const r=await fetch(QUEUE_API,{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"},signal:AbortSignal.timeout(QUEUE_SEND_TIMEOUT_MS)});
+  return r.status===200?parseQueue(await r.json())?.find(e=>e.entryId===entryId)??null:null;
+ }catch{return null;}
+}
 /**
  * The three large actions of the drawing. "Attend next patient" sends the queue's own START command for the first waiting ticket
  * (server order: emergency, acuity, longest wait), with a new command id, exactly as the queue row's "Start consultation" does, then
  * hands the ticket to the chart in memory. "Resume consultation" opens the consultation this clinician started. Nothing is decided here:
  * clinical-core checks the permission, the consultation point and the ticket revision on every command.
  */
-function LargeActions({data,lang,t,statuses}:{data:DoctorData;lang:Lang;t:T;statuses:ShellState["statuses"]}){
+export function LargeActions({data,lang,t,statuses}:{data:DoctorData;lang:Lang;t:T;statuses:ShellState["statuses"]}){
  const me=useCurrentStaff();
  const queuePhase=data.phases.queue??"off",rows=data.data.queue??[];
- const next=nextToAttend(rows),resume=consultationToResume(rows,me);
+ /** A press whose answer was lost. Until it is known, this button stays with that patient and repeats that very command: it never starts the next one. */
+ const [lost,setLost]=useState<{command:QueueCommand;ticket:QueueTicket}|null>(null);
+ const next=lost?.ticket??nextToAttend(rows),resume=consultationToResume(rows,me);
  // As on the queue row, Start waits until the patient can be named: the name has been read (or refused), or the day's queue number is there.
  const identified=next?rowIdentified(next,data.queueNames?.[next.patientId]?.loading===true):false;
  const [attend,setAttend]=useState<Attend>({kind:"idle"});
  const sending=useRef(false);
  const [go,setGo]=useState(""),goRef=useRef<HTMLAnchorElement>(null);
  useEffect(()=>{if(go){goRef.current?.click();setGo("");}},[go]);
+ const live=useRef(true);
+ useEffect(()=>{live.current=true;window.addEventListener("medicuria:navigation-intent",newConsultPress);return()=>{live.current=false;window.removeEventListener("medicuria:navigation-intent",newConsultPress);};},[]);
  const findHref=navigable(statuses.M01)?routes.get("M01-S01"):undefined;
  const consultations=routes.get("M05-S01")??CLINICAL_WORKSPACE_ROUTE,queueHref=routes.get("M03-S01")??"#doctor-queue";
  const queueOn=queuePhase!=="off"&&queuePhase!=="denied";
  async function attendNext(){
   if(!next||sending.current)return;
-  sending.current=true;setAttend({kind:"busy"});
-  const command=queueCommand(next,"START",newIntentKey());
+  sending.current=true;setAttend({kind:"busy"});const press=newConsultPress();
+  const command=lost?.command??queueCommand(next,"START",newIntentKey());
   const outcome=await sendQueueCommand(command,body=>postQueueAction(command.entryId,body));
+  let started=outcome.kind==="done"?{encounterId:outcome.receipt.encounterId}:null;
+  // The answer was lost: the queue says whether this very doctor has the patient. On a slow minute it is asked up to four times.
+  for(let n=0;n<4&&!started&&outcome.kind==="unreachable"&&me&&live.current;n++){
+   if(n)await new Promise(done=>setTimeout(done,2000));
+   const now=await ticketNow(next.entryId);
+   if(now?.state==="IN_CONSULTATION"&&now.startedBy?.toLowerCase()===me.toLowerCase())started={encounterId:now.encounterId};
+  }
   sending.current=false;
-  if(outcome.kind==="done"){
-   const allowed=handoffQueueWorkspace({patient:next.patientId,encounter:outcome.receipt.encounterId??next.encounterId??"",...(next.triageCaseId?{triageEntryId:next.entryId}:{}),ticketId:next.entryId},clinicalWorkspaceSessionBoundary());
+  if(!live.current)return; // the doctor went elsewhere meanwhile: nobody is handed to the next page
+  setLost(!started&&outcome.kind==="unreachable"?{command,ticket:next}:null);
+  if(started){
+   // The doctor pressed something else meanwhile: that press wins. This consultation stands under "In consultation" and "Resume" finds it.
+   if(!isLastConsultPress(press)){setAttend({kind:"idle"});data.refresh();return;}
+   const allowed=handoffQueueWorkspace({patient:next.patientId,encounter:started.encounterId??next.encounterId??"",...(next.triageCaseId?{triageEntryId:next.entryId}:{}),ticketId:next.entryId},clinicalWorkspaceSessionBoundary());
    if(allowed){setAttend({kind:"idle"});setGo(CLINICAL_WORKSPACE_ROUTE);}else setAttend({kind:"said",words:t.handoffFailed});
    data.refresh();return;
   }
@@ -204,13 +227,15 @@ function LargeActions({data,lang,t,statuses}:{data:DoctorData;lang:Lang;t:T;stat
    {/* Drawn: with nobody to call, the same navy button opens the Patient queue. It is grey only while the queue is read, and says so. */}
    {queueOn&&!next&&queuePhase!=="loading"&&<li data-slot="attend"><Link href={queueHref} className={"btn p "+styles.bigAction} data-primary="true" data-doctor-attend="queue" aria-describedby="doctor-attend-next" onClick={e=>workspaceNavigationIntent(e,queueHref)}><Stethoscope aria-hidden="true"/>{t.attendNext}</Link>
     <span id="doctor-attend-next" className="visually-hidden">{nextWords}</span></li>}
-   {queueOn&&(next||queuePhase==="loading")&&<li data-slot="attend"><button type="button" className={"btn p "+styles.bigAction} data-primary="true" data-doctor-attend disabled={!next||!identified||queuePhase!=="ready"}
+   {queueOn&&(next||queuePhase==="loading")&&<li data-slot="attend"><button type="button" className={"btn p "+styles.bigAction} data-primary="true" data-doctor-attend disabled={!next||!identified||queuePhase!=="ready"&&!lost}
     aria-busy={attend.kind==="busy"||undefined} aria-describedby="doctor-attend-next" onClick={()=>void attendNext()}><Stethoscope aria-hidden="true"/>{t.attendNext}</button>
     <span id="doctor-attend-next" className="visually-hidden">{nextWords}</span></li>}
    {findHref&&<li data-slot="find"><Link href={findHref} className={"btn "+styles.bigAction} onClick={e=>workspaceNavigationIntent(e,findHref)}><Search aria-hidden="true"/>{t.findPatient}</Link></li>}
    {queueOn&&<li data-slot="resume">{resume?<Link href={CLINICAL_WORKSPACE_ROUTE} prefetch={false} className={"btn "+styles.bigAction} data-doctor-resume aria-describedby="doctor-resume-who"
-     onClick={e=>{const ok=handoffQueueWorkspace({patient:resume.patientId,encounter:resume.encounterId??"",...(resume.triageCaseId?{triageEntryId:resume.entryId}:{}),ticketId:resume.entryId},clinicalWorkspaceSessionBoundary());
+     onClick={e=>{newConsultPress();const ok=handoffQueueWorkspace({patient:resume.patientId,encounter:resume.encounterId??"",...(resume.triageCaseId?{triageEntryId:resume.entryId}:{}),ticketId:resume.entryId},clinicalWorkspaceSessionBoundary());
       if(!ok){e.preventDefault();setAttend({kind:"said",words:t.handoffFailed});}}}><History aria-hidden="true"/>{t.resume}</Link>
+    /* While the queue is read it is not known whether one is in progress: the button waits, as "Consult next patient" does. */
+    :queuePhase==="loading"?<button type="button" className={"btn "+styles.bigAction} data-doctor-resume disabled aria-busy="true" aria-describedby="doctor-resume-who"><History aria-hidden="true"/>{t.resume}</button>
     /* Nothing in progress: the button still opens the Consultations page, where paused and unfinished ones are listed (drawn: never disabled). */
     :<Link href={consultations} className={"btn "+styles.bigAction} data-doctor-resume aria-describedby="doctor-resume-who" onClick={e=>workspaceNavigationIntent(e,consultations)}><History aria-hidden="true"/>{t.resume}</Link>}
     <span id="doctor-resume-who" className="visually-hidden">{resumeWords}</span></li>}
@@ -373,7 +398,7 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date(),who
  // A list behind "Needs attention" that failed to load: the panel says so (rule 2.4) and never reads as "nothing urgent".
  // Work another department sent back (pharmacist question, returned or declined order, refused blood): one line here, answered on Orders & prescriptions.
  // Read once the queue has answered; until then the card says it is still reading.
- const returned=useReturnedWork(d.medication,ph("queue")!=="loading");
+ const returned=useReturnedWork(d.medication,ph("queue")!=="loading",60_000);
  const attentionDown=attentionSources.some(id=>ph(id)==="unavailable")||returned.failed;
  // Nothing may be called "nothing urgent" while a list is still on its way, or when every list was refused.
  const attentionReading=anyLoading||returned.reading;
@@ -388,7 +413,8 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date(),who
  const criticalName=firstCritical?nameOf(firstCritical.patientId)+" ("+mrn(firstCritical.patientId,lang)+")":"";
  const tileState=(phase:Loaded)=>phase==="loading"?{kind:"loading" as const,message:t.loading}:stateOf(phase,t,<HomeRetry lang={lang} onRetry={data.refresh}/>);
  const queueHref=routes.get("M03-S01")??"#doctor-queue",consultingHref=routes.get("M05-S01")??"#doctor-queue";
- const resultsScreen=results[0]?.source==="imaging"?"M12-S01":"M11-S08";
+ /* The Results inbox holds laboratory and imaging results together; the imaging list is only for a session that has no inbox. */
+ const resultsScreen=!routes.has("M11-S08")&&results[0]?.source==="imaging"?"M12-S01":"M11-S08";
  const resultsHref=routes.get(resultsScreen),ordersHref=routes.get("M08-S01");
  // "View all" of Needs attention opens the full list of patients to attend (the encounter worklist's My patients, ?list=needs);
  // "View all" of Follow-ups opens the follow-ups page of the drawn menu. Each only when this session may open it.
@@ -414,13 +440,14 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date(),who
     note={data.updatedAt?t.updated.replace("{t}",clock(data.updatedAt.toISOString())):undefined}/>
    <LargeActions data={data} lang={lang} t={t} statuses={state.statuses}/>
   </div>
+  <RulesInForceLink lang={lang}/>
 
   {/* One critical alert: unacknowledged critical results. A failed read behind it says so; it never reads as "nothing critical". */}
   {(critical.length>0||criticalDown)&&<div id="doctor-urgent" className={styles.urgent} data-doctor-urgent>
    {criticalDown&&<HomeFailed lang={lang} onRetry={data.refresh}/>}
    {firstCritical&&<CriticalAlerts label={t.urgent}><CriticalAlert id="criticalResults" title={critical.length===1?t.criticalOne:fill(t.criticalMany,critical.length)}
     detail={t.criticalDetail.replace("{name}",criticalName).replace("{what}",firstCritical.source==="imaging"?t.criticalImagingWhat:t.criticalLabWhat)}
-    href={routes.get(firstCritical.source==="imaging"?"M12-S01":"M11-S08")} actionLabel={t.reviewResult}/></CriticalAlerts>}
+    href={routes.has("M11-S08")?routes.get("M11-S08")+(firstCritical.sourceId?"?result="+encodeURIComponent(firstCritical.sourceId):""):routes.get(firstCritical.source==="imaging"?"M12-S01":"M11-S08")} actionLabel={t.reviewResult}/></CriticalAlerts>}
   </div>}
 
   {criticalReading&&barWasShown&&!hasCritical&&!criticalDown&&<div className={styles.urgent} data-doctor-urgent-reading><HomeSkeleton lang={lang} rows={1}/></div>}
@@ -566,10 +593,11 @@ function LatestActivity(p:ActivityWords){
 }
 type ActivityWords={lang:Lang;t:T;w:(typeof HOME_WORDS)[Lang]};
 function ActivityRead(p:ActivityWords){
- return <ActivityCard {...p} read={useJsonRead<ActivityItem[]>(OWN_ACTIVITY_URL+"?limit=8",parseOwnActivity)}/>;
+ // More than the eight lines drawn are asked for, because lists that were only opened are not shown.
+ return <ActivityCard {...p} read={useJsonRead<ActivityItem[]>(OWN_ACTIVITY_URL+"?limit=100",parseOwnActivity)}/>;
 }
 function ActivityCard({lang,t,w,read,cardRef}:ActivityWords&{read:ReturnType<typeof useJsonRead<ActivityItem[]>>;cardRef?:Ref<HTMLElement>}){
- const rows=(read.data??[]).slice(0,8);
+ const rows=(read.data??[]).filter(x=>!isReading(x)).slice(0,8);
  const who=usePatientIdentities(rows.map(r=>r.patientId).filter((x):x is string=>!!x));
  return <section ref={cardRef} className={styles.activity} aria-labelledby="doctor-activity-title" data-doctor-activity data-phase={read.phase==="ready"?(rows.length?"ready":"empty"):read.phase}>
   <CardHead id="doctor-activity-title" icon={History} title={t.activity}/>
@@ -610,8 +638,9 @@ function FollowUpsToday({lang,timeZone,now,again=0}:{lang:Lang;timeZone?:string|
  if(read.phase==="reading"&&!read.data)return <div className={styles.items} data-doctor-followups data-phase="loading"><HomeSkeleton lang={lang} rows={1}/></div>;
  if(read.phase!=="ready"&&read.phase!=="reading")return <div className={styles.items} data-doctor-followups data-phase={read.phase}><NotConnected>{lang==="fr"?"Les suivis n’ont pas pu être lus. Cela ne signifie pas qu’il n’y en a aucun.":"Follow-ups could not be read. This does not mean there are none."}</NotConnected></div>;
  return <div className={styles.items} data-doctor-followups data-phase="ready">{rows.length?<ul>{rows.map(r=><li key={r.id}>
-  {href?<Link href={href} className={styles.item} onClick={e=>workspaceNavigationIntent(e,href)}>
+  {href&&!r.patientId?<Link href={href} className={styles.item} onClick={e=>workspaceNavigationIntent(e,href)}><SideItem patient main="—" side={r.reason??noWhy} sideSub={r.at?clock(r.at):undefined}/></Link>
+   :href&&r.patientId?<PatientTaskLink screen="M02-S04" patient={r.patientId} query={{view:"due"}} className={styles.item}>
    <SideItem patient main={r.patientId?patientLabel(who[r.patientId]?{...who[r.patientId],age:null}:undefined,lang):"—"} sub={r.patientId?mrn(r.patientId,lang):undefined}
-    side={r.reason??<><span aria-hidden="true">—</span><span className="visually-hidden">{noWhy}</span></>} sideSub={r.at?clock(r.at):undefined}/></Link>:null}</li>)}</ul>
+    side={r.reason??<><span aria-hidden="true">—</span><span className="visually-hidden">{noWhy}</span></>} sideSub={r.at?clock(r.at):undefined}/></PatientTaskLink>:null}</li>)}</ul>
   :<StateMessage kind="empty" message={lang==="fr"?"Aucun suivi aujourd’hui.":"No follow-up today."}/>}</div>;
 }

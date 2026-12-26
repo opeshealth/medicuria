@@ -18,7 +18,7 @@ Takes laboratory orders straight from the doctor, tracks specimens, records and 
 - An outpatient pays before the sample is taken (`workflowRules.lab.payment_before_collection`, on). Admitted and emergency patients never wait.
 - The sample is taken, labelled, received or rejected with a reason.
 - One person enters the result and another validates it. A setting for one-person validation exists and is off.
-- A critical value alerts at entry and is followed until acknowledged.
+- A critical value alerts at entry and is followed until acknowledged. The doctor who asked is always told. The doctor now responsible and the ward nurses on duty are told too; these two are settings, both on.
 - When the last value of an order is validated, the ordering doctor is told once, with a link. For a patient in a bed the ward is told too. A corrected or withdrawn result is told again.
 - A failed quality control blocks the analyser until it is solved.
 - Paper requests from outside doctors, sent-out tests, registers and stock have their own pages.
@@ -82,7 +82,13 @@ How settings work: [configuration](../04-configuration.md).
 
 ## Connections
 
-- Service: clinical-core. Contract: 1 file, 93 operations.
+- Service: clinical-core. Contract: 1 file, 94 operations.
+<!-- BEGIN FROM MODULE-MAP -->
+- Tables (31, in the database of clinical-core, schema `public`): `lab_*`.
+- Sends: `lab.notice.results_ready`, `lab.report.amended`, `lab.critical.created` and other notices to M37; `lab.result.verified`, `lab.result.amended` to programmes.
+- Receives: payment state asked from M19.
+- Code, web folders and first tests: [module map](../../architecture/MODULE-MAP.md).
+<!-- END FROM MODULE-MAP -->
 - Orders come from the consultation (M05), triage (M03) and the ward.
 - Billing (M19) says whether a test is paid. Results go to the chart, the portal (M18) and, as evidence, to the health programmes.
 - Analysers would connect through devices (M36).

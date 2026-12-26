@@ -56,6 +56,12 @@ How settings work: [configuration](../04-configuration.md).
 ## Connections
 
 - Service: referrals-core. Contract: 3 files, 29 operations.
+<!-- BEGIN FROM MODULE-MAP -->
+- Tables (22, in the database of referrals-core, schema `medicuria_referral`): every table.
+- Sends: reminders to M37; transport cases to M25.
+- Receives: no event.
+- Code, web folders and first tests: [module map](../../architecture/MODULE-MAP.md).
+<!-- END FROM MODULE-MAP -->
 - Consent proof comes from consent and privacy (M32).
 - The letter prints on the letterhead (M31).
 - Leads this path across modules: referral.

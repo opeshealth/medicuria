@@ -11,7 +11,7 @@ export type WorkRow = {
   patientRef: string; patientLabel: string | null; wardCode: string | null; bedCode: string | null;
   orderId: string | null; orderStatus: string | null; dietCategory: string | null; texture: string | null;
   restrictions: string[] | null; excludedAllergens: string[] | null; mealTiming: string[] | null; specialInstructions: string | null;
-  orderVersion: number | null; allergenCodes: string[] | null; noKnownAllergies: boolean | null;
+  orderVersion: number | null; allergenCodes: string[] | null; allergyWords?: string[] | null; allergyWordsVersion?: number | null; noKnownAllergies: boolean | null;
   fastingReason: string | null; fastingUntil: string | null;
   mealId: string | null; mealStatus: string | null; mealType: string | null; mealDate: string | null; holdReason: string | null;
   hasException: boolean | null; exceptions: string[];
@@ -28,6 +28,8 @@ export type Order = {
 export type PatientDetail = {
   orders: Order[];
   allergies: { allergenCodes: string[] | null; noKnownAllergies: boolean | null; sourceVersion: number; verifiedAt: string }[];
+  /** Allergies without a code, in the words of the record. */
+  allergiesInWords?: { allergyWords: string[]; sourceVersion: number; verifiedAt: string }[];
   fasting: { instructionRef: string; status: string; reasonCode: string | null; startsAt: string | null; endsAt: string | null }[];
   meals: { id: string; mealDate: string; mealType: string; status: string; holdReason: string | null; dietCategory: string | null; texture: string | null }[];
 };

@@ -10,6 +10,7 @@ import {bff,uuid} from "../../lib/clinical-bff";
 import {readNamesTogether,rememberedName,type NameRecord} from "../../lib/registry/names-together";
 import {classifyQuery,recordNumber} from "../../lib/registry/patient-search";
 import {patientNumber,patientNumberSearch} from "../../lib/registry/patient-number.mjs";
+import {everyPage} from "../../lib/clinical/vitals-line.mjs";
 import css from "./pickers.module.css";
 
 /** M01-M06 patient, encounter, ward and triage-case pickers. They replace free-typed identifiers. Data comes only from authorized same-origin BFF routes, and every
@@ -17,6 +18,8 @@ import css from "./pickers.module.css";
 export type PickerLocale="en"|"fr";
 type PatientRow={patientId:string;identityStatus:string;revision?:number};
 type Page={items:PatientRow[];nextCursor?:string};
+/** A date of birth as people read it here, day first; the services keep year first. */
+const dayFirst=(v:string|null|undefined)=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v??"");return m?m[3]+"/"+m[2]+"/"+m[1]:v||"—";};
 type Detail={legalName:string|null;dateOfBirth:string|null};
 type Search={items:PatientRow[]};
 export type EncounterRow={patientId:string;encounterId:string;stage:string;revision:number;startedAt:string|null;updatedAt:string};
@@ -27,14 +30,14 @@ const text={
   noSearch:"Name search is not configured for this facility. Choose from the facility list.",cannotSearch:"Your role cannot search patients by name. Choose from the facility list.",noResults:"No patient matched. Absence of a match is not proof that the patient is absent.",
   searchFail:"Name search is unavailable.",listSignin:"Hospital sign-in required.",listDenied:"Your role cannot list patients.",listFail:"Patient list unavailable.",listEmpty:"No patients in your facility list.",
   firstShown:(n:number)=>"Only the first "+n+" patients of the hospital are shown. Search to find another patient.",firstOnly:(n:number)=>"Only the first "+n+" patients of the hospital are shown, and this list cannot reach the others. Ask the reception to help.",selected:"Selected",
-  encPick:"Select a patient first.",encEmpty:"No open visit for this patient, or the patient is not in your care. A doctor opens the visit first, in the consultation, then can ask for the admission.",encDenied:"Your role cannot list encounters, or the patient is outside your care scope.",encFail:"Encounter list unavailable.",started:"started",notStarted:"not started",
+  encPick:"Select a patient first.",encEmpty:"No open visit for this patient, or the patient is not in your care. A doctor opens the visit first, in the consultation.",encDenied:"Your role cannot list encounters, or the patient is outside your care scope.",encFail:"Encounter list unavailable.",started:"started",notStarted:"not started",
   wardDenied:"Your role cannot list wards.",wardFail:"Ward list unavailable.",wardEmpty:"No wards in your facility.",free:"free",
   caseEmpty:"No triage cases are visible in your care scope.",caseDenied:"Your role cannot view the triage queue.",caseFail:"Triage queue unavailable.",caseTrunc:"The list was truncated by the service; not every case is shown.",arrived:"arrived"},
  fr:{patient:"Patient",encounter:"Consultation",ward:"Service",triageCase:"Dossier de triage",none:"Choisir",name:"Nom du patient",dob:"Date de naissance (facultative)",needDob:"Saisissez un nom ou une date de naissance pour rechercher.",search:"Rechercher",list:"Patients correspondants",unnamed:"Nom non affiché",ref:"Réf",choose:"Choisir",find:"Nom, téléphone ou n° de dossier",findHint:"Cherchez le patient par nom, téléphone ou numéro de dossier. Ajoutez une date de naissance (jour/mois/année) après le nom pour réduire la liste.",searching:"Recherche en cours…",found:(n:number)=>n<2?n+" patient dans la liste":n+" patients dans la liste",
   noSearch:"La recherche par nom n'est pas configurée pour cet établissement. Choisissez dans la liste.",cannotSearch:"Votre rôle ne permet pas de rechercher un patient par nom. Choisissez dans la liste.",noResults:"Aucun patient trouvé. L'absence de résultat ne prouve pas que le patient est absent.",
   searchFail:"Recherche par nom indisponible.",listSignin:"Connexion hospitalière requise.",listDenied:"Votre rôle ne permet pas de lister les patients.",listFail:"Liste des patients indisponible.",listEmpty:"Aucun patient dans la liste de votre établissement.",
   firstShown:(n:number)=>"Seuls les "+n+" premiers patients de l’hôpital sont affichés. Faites une recherche pour trouver un autre patient.",firstOnly:(n:number)=>"Seuls les "+n+" premiers patients de l’hôpital sont affichés, et cette liste ne donne pas accès aux autres. Demandez l’aide de la réception.",selected:"Sélection",
-  encPick:"Choisissez d'abord un patient.",encEmpty:"Aucune consultation ouverte pour ce patient, ou patient hors de vos soins. Un médecin ouvre d’abord la consultation, puis peut demander l’admission.",encDenied:"Votre rôle ne permet pas de lister les consultations, ou le patient est hors de votre périmètre.",encFail:"Liste des consultations indisponible.",started:"début",notStarted:"non démarrée",
+  encPick:"Choisissez d'abord un patient.",encEmpty:"Aucune consultation ouverte pour ce patient, ou patient hors de vos soins. Un médecin ouvre d’abord la consultation.",encDenied:"Votre rôle ne permet pas de lister les consultations, ou le patient est hors de votre périmètre.",encFail:"Liste des consultations indisponible.",started:"début",notStarted:"non démarrée",
   wardDenied:"Votre rôle ne permet pas de lister les services.",wardFail:"Liste des services indisponible.",wardEmpty:"Aucun service dans votre établissement.",free:"libres",
   caseEmpty:"Aucun dossier de triage visible dans votre périmètre de soins.",caseDenied:"Votre rôle ne permet pas de voir la file de triage.",caseFail:"File de triage indisponible.",caseTrunc:"La liste a été tronquée par le service ; tous les dossiers ne sont pas affichés.",arrived:"arrivée"}
 } as const;
@@ -56,7 +59,6 @@ export function PatientPicker({id,value,onChange,lang="en",label,includeMerged=f
  const [listNote,setListNote]=useState("");
  const [name,setName]=useState(""),[dob,setDob]=useState(""),[busy,setBusy]=useState(false);
  const [detail,setDetail]=useState<{patient:string;data:Detail}|null>(null);
- const [names,setNames]=useState<Record<string,Detail>>({});
  /** The list is the first page of the facility and more patients follow; the search was refused. Both are said, never left to be guessed. */
  const [more,setMore]=useState(false),[refused,setRefused]=useState(false);
  const noRight=!useMayRead("patientSearch");
@@ -78,16 +80,9 @@ export function PatientPicker({id,value,onChange,lang="en",label,includeMerged=f
   }finally{setBusy(false);}
  };
  const options=rows.filter(r=>includeMerged||r.identityStatus!=="MERGED");
- const optionKey=options.map(r=>r.patientId).join(",");
- useEffect(()=>{let live=true;void (async()=>{
-  for(const r of options){
-   if(!live)return;
-   if(names[r.patientId]||!uuid.test(r.patientId))continue;
-   const d=await bff<Detail>("registry","GET","read/"+r.patientId);
-   if(live&&d.ok)setNames(p=>({...p,[r.patientId]:{legalName:d.data.legalName??null,dateOfBirth:d.data.dateOfBirth??null}}));
-  }
- })();return()=>{live=false;};},[optionKey]);// eslint-disable-line react-hooks/exhaustive-deps
- const rowLabel=(id:string)=>{const d=names[id];return (d?.legalName??t.unnamed)+" · "+(d?.dateOfBirth??"—")+" · "+recordNumber(id);};
+ // All the names of the list in one read. Read one by one, the list said "Name not shown" for most patients for many seconds.
+ const names=usePatientIdentities(options.map(r=>r.patientId));
+ const rowLabel=(id:string)=>{const d=names[id];return (d?.name??(d?.loading?patientLabel(d,lang):t.unnamed))+" · "+dayFirst(d?.dob)+" · "+recordNumber(id);};
  const known=!value||options.some(r=>r.patientId===value);
  return <div className={css.picker} data-patient-picker={id} role="group" aria-labelledby={id+"-group"}>
   <span id={id+"-group"} className={css.legend}>{label??t.patient}</span>
@@ -100,12 +95,12 @@ export function PatientPicker({id,value,onChange,lang="en",label,includeMerged=f
   <label htmlFor={id} className={css.label}>{t.list}
    <select id={id} value={value} aria-describedby={describedBy} onChange={e=>onChange(e.target.value)}>
     <option value="">{t.none}</option>
-    {!known&&<option value={value}>{detail?.patient===value?(detail.data.legalName??t.unnamed)+" · "+(detail.data.dateOfBirth??"—")+" · ":""}{recordNumber(value)}</option>}
+    {!known&&<option value={value}>{detail?.patient===value?(detail.data.legalName??t.unnamed)+" · "+dayFirst(detail.data.dateOfBirth)+" · ":""}{recordNumber(value)}</option>}
     {options.map(r=><option key={r.patientId} value={r.patientId}>{rowLabel(r.patientId)}</option>)}
    </select></label>
   {listNote&&<p className={css.note} role="status">{listNote}</p>}
   {more&&<p className={css.note} data-more-patients="">{(noRight||refused?t.firstOnly:t.firstShown)(rows.length)}</p>}
-  {value&&detail?.patient===value&&<p className={css.note}>{t.selected}: <strong>{detail.data.legalName??"—"}</strong>{detail.data.dateOfBirth?" · "+detail.data.dateOfBirth:""}</p>}
+  {value&&detail?.patient===value&&<p className={css.note}>{t.selected}: <strong>{detail.data.legalName??"—"}</strong>{detail.data.dateOfBirth?" · "+dayFirst(detail.data.dateOfBirth):""}</p>}
  </div>;
 }
 
@@ -257,7 +252,7 @@ export function EncounterPicker({id,patient,value,onChange,lang="en",label,onLoa
    <select id={id} value={value} disabled={!patient||!current||!result.ready} onChange={e=>{if(!e.target.value||rows.some(row=>row.encounterId===e.target.value))onChange(e.target.value);}}>
     <option value="">{t.none}</option>
     {!known&&<option value={value}>{t.selected}</option>}
-    {rows.map(r=><option key={r.encounterId} value={r.encounterId}>{stateLabel(r.stage,lang)} · {r.startedAt?t.started+" "+when(r.startedAt):t.notStarted} · {r.encounterId.slice(0,8)}</option>)}
+    {rows.map(r=><option key={r.encounterId} value={r.encounterId}>{stateLabel(r.stage,lang)} · {r.startedAt?t.started+" "+when(r.startedAt):t.notStarted}{/* The short code only when two visits would read the same. */rows.some(x=>x!==r&&x.stage===r.stage&&x.startedAt===r.startedAt)?" · "+r.encounterId.slice(0,8):""}</option>)}
    </select></label>
   {note&&<p className={css.note} role="status">{note}</p>}
  </div>;
@@ -394,20 +389,21 @@ type NoteRow={id:string;status:string;title:string;confidential:boolean};
 /** Notes of the chosen encounter from the note index route. */
 export function NotePicker({id,patient,encounter,value,onChange,lang="en",label}:{id:string;patient:string;encounter:string;value:string;onChange:(noteId:string)=>void;lang?:PickerLocale;label?:string}){
  const [result,setResult]=useState<{patient:string;encounter:string;rows:NoteRow[];note:string;ready:boolean}>({patient:"",encounter:"",rows:[],note:"",ready:false});
- const copy=lang==="fr"?{label:"Note",none:"Choisir",selected:"Sélection",pick:"Choisissez d'abord la consultation.",empty:"Aucune note pour cette consultation.",fail:"Index des notes indisponible, ou accès refusé."}:{label:"Note",none:"Select",selected:"Selected",pick:"Select an encounter first.",empty:"No notes for this encounter.",fail:"Note index unavailable, or access refused."};
+ const copy=lang==="fr"?{label:"Note",none:"Choisir",selected:"Sélection",pick:"Choisissez d'abord la consultation.",empty:"Aucune note pour cette consultation.",fail:"Index des notes indisponible, ou accès refusé."}:{label:"Note",none:"Select",selected:"Selected",pick:"Choose the visit first.",empty:"No notes for this visit.",fail:"Note index unavailable, or access refused."};
  useEffect(()=>{
   let live=true;
   setResult({patient,encounter,rows:[],note:patient&&encounter?"":copy.pick,ready:false});
   if(!patient||!encounter)return()=>{live=false;};
   void (async()=>{
    try{
-    const response=await fetch("/api/clinical/longitudinal/"+patient+"/"+encounter+"/note-index",{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}});
+    // The service answers fifty notes at a time: every page is read, so a later note can be chosen too. A page of another visit is not used.
+    const notes=await everyPage<NoteRow>("/api/clinical/longitudinal/"+patient+"/"+encounter+"/note-index",async address=>{
+     const response=await fetch(address,{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}});
+     const body=response.status===200?await response.json() as {patientId?:string;encounterId?:string}:null;
+     return body?.patientId===patient&&body.encounterId===encounter?body:null;
+    });
     if(!live)return;
-    if(response.status!==200){setResult({patient,encounter,rows:[],note:copy.fail,ready:false});return;}
-    const body=await response.json() as {patientId?:string;encounterId?:string;data?:{notes?:NoteRow[]}};
-    if(!live)return;
-    const notes=body?.data?.notes;
-    const valid=body?.patientId===patient&&body?.encounterId===encounter&&Array.isArray(notes)&&notes.every(note=>note&&uuid.test(note.id)&&typeof note.title==="string"&&typeof note.status==="string"&&typeof note.confidential==="boolean")&&new Set(notes.map(note=>note.id)).size===notes.length;
+    const valid=!!notes&&notes.every(note=>note&&uuid.test(note.id)&&typeof note.title==="string"&&typeof note.status==="string"&&typeof note.confidential==="boolean")&&new Set(notes.map(note=>note.id)).size===notes.length;
     const rows=valid?notes:[];
     setResult({patient,encounter,rows,note:valid?(rows.length?"":copy.empty):copy.fail,ready:valid});
    }catch{if(live)setResult({patient,encounter,rows:[],note:copy.fail,ready:false});}

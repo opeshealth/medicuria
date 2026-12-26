@@ -23,15 +23,19 @@ import {printElement} from "../consultation/print-document";
 import {Empty,Head,Kpis,Line,Table,cx,drawnCss as css,paperClass,pillClass,type Lang} from "../drawn-work/DrawnWork";
 import {StockShell} from "./StockShell";
 import {stockRecordName} from "./stock-office-text";
-import {useStaffNames} from "../notes/use-staff-names";
+import {colleague,useStaffNames} from "../notes/use-staff-names";
 import {listRows} from "./stock-lists";
+import {codeWord,stockDay} from "./stock-words";
+import {facilityDayOf,showTime,useFacilityProfile} from "../../lib/facility-profile";
+import {useStockUnitNames} from "./StockOfficeShared";
 // S370: record heads carry the icon of their page (the drawn menu icons), not an empty circle.
-import {SupplierSteps} from "./StockDrawnForms";
+import {StockFormBar,SupplierSteps} from "./StockDrawnForms";
 import {STOCK_ICON} from "./StockOfficePages";
 import {StockLinkedRecords} from "./StockLinkedRecords";
+import {OrderSentButton,SubmitRequisitionButton} from "./OrderSentButton";
+import {NO_BUDGET} from "./order-sent";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {officeRefusal} from "../../lib/stock-requests/labels";
-const DAY_ZONE = "Africa/Douala"; // platform default time zone (AGENTS section 4) when no facility zone is supplied
 
 type Row = Record<string, unknown>;
 const str = (v: unknown) => typeof v === "string" ? v : typeof v === "number" ? String(v) : "";
@@ -40,20 +44,28 @@ const OFFICE = "M22/stores/office/", BUY = "M21/procurement/office/";
 /** The registered name of a member of staff, or "" when this person may not read it. */
 function useNameOf(): (id: unknown) => string {
  const staff = useStaffNames();
- return id => staff.people.find(p => p.practitionerId.toLowerCase() === str(id).toLowerCase())?.displayName ?? "";
+ return id => colleague(staff,str(id))?.displayName ?? "";
+}
+/** The name of a supplier from its internal reference; "" while unread. A paper or a page never shows the reference itself. */
+function useSupplierName(): (ref: unknown) => string {
+ const [names, setNames] = useState<Record<string, string>>({});
+ useEffect(() => { let live = true; void listRows(BUY + "suppliers?limit=100").then(rows => { if (live) setNames(Object.fromEntries(rows.map(r => [str(r.supplierId).toLowerCase(), str(r.title)]))); }, () => { /* no name is shown */ }); return () => { live = false; }; }, []);
+ // Older records carry the supplier's name itself instead of the reference.
+ return ref => names[str(ref).toLowerCase()] ?? (/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(str(ref)) ? "" : str(ref));
 }
 const money = (minor: unknown, currency: unknown, lang: Lang) => {
  const n = num(minor); if (n === null) return "—"; const cur = str(currency);
  if (/^[A-Z]{3}$/.test(cur)) { try { return new Intl.NumberFormat(lang === "fr" ? "fr-FR" : "en-GB", {style: "currency", currency: cur, currencyDisplay: "code"}).format(n); } catch { /* plain */ } }
  return new Intl.NumberFormat(lang === "fr" ? "fr-FR" : "en-GB").format(n);
 };
-const dayOf = (v: unknown, lang: Lang) => { const s = str(v); if (!s) return "—"; const d = new Date(s.length <= 10 ? s + "T00:00:00" : s); return Number.isNaN(d.getTime()) ? s.slice(0, 10) : new Intl.DateTimeFormat(lang === "fr" ? "fr-FR" : "en-GB", {day: "numeric", month: "short", year: "numeric", timeZone: DAY_ZONE}).format(d); };
+const dayOf = (v: unknown, lang: Lang) => stockDay(v, lang, facilityDayOf);
 const W = {
  en: {loading: "Loading…", noRead: "This record could not be read. This does not mean it does not exist.", denied: "Your job does not include this record.", login: "Sign in again to continue.", off: "Stores is not switched on for this hospital.", unsearched: "This record was not found: only the first 100 of the list were searched.", back: "Back", print: "Print", open: "Open", detail: "Detail", lines: "Lines", history: "History", actions: "Actions", today: "Today this work is done on: ", nothing: "Nothing recorded yet.", record: "Recorded.", refuse: "Refuse", approve: "Approve"},
  fr: {loading: "Chargement…", noRead: "Cet enregistrement n’a pas pu être lu. Cela ne signifie pas qu’il n’existe pas.", denied: "Votre fonction ne donne pas accès à cet enregistrement.", login: "Reconnectez-vous pour continuer.", off: "Le magasin n’est pas activé pour cet hôpital.", unsearched: "Cet enregistrement n’a pas été trouvé : seuls les 100 premiers de la liste ont été cherchés.", back: "Retour", print: "Imprimer", open: "Ouvrir", detail: "Détail", lines: "Lignes", history: "Historique", actions: "Actions", today: "Aujourd’hui, ce travail se fait sur : ", nothing: "Rien d’enregistré pour l’instant.", record: "Enregistré.", refuse: "Refuser", approve: "Approuver"},
 };
 type Words = (typeof W)["en"];
-function useLang(): Lang { const [raw] = useShellLanguage(); return raw === "fr" ? "fr" : "en"; }
+/** Every page here shows days: it is drawn again when the hospital's time zone has been read. */
+function useLang(): Lang { useFacilityProfile(); const [raw] = useShellLanguage(); return raw === "fr" ? "fr" : "en"; }
 function useRead<T>(fn: () => Promise<T>, deps: unknown[]) {
  const [state, setState] = useState<{state: "loading"} | {state: "ok"; value: T} | {state: "failed"; kind: string; code: string}>({state: "loading"});
  const load = useCallback(() => { setState(s => s.state === "ok" ? s : {state: "loading"}); fn().then(value => setState({state: "ok", value}), e => { const f = failure(e); setState({state: "failed", kind: f.kind, code: f.code}); }); }, deps); // eslint-disable-line react-hooks/exhaustive-deps
@@ -89,7 +101,7 @@ export function SupplierDetail({supplierId}: {supplierId: string}) {
  }, [supplierId]);
  const [docsOpen, setDocsOpen] = useState(false);
  return <StockShell>
-  <Head variant="stock" icon={STOCK_ICON.suppliers} title={lang === "fr" ? "Fournisseur" : "Supplier"} sub={supplierId.slice(0, 8)} actions={backBtn("/workforce/procurement/suppliers", w)}/>
+  <Head variant="stock" icon={STOCK_ICON.suppliers} title={lang === "fr" ? "Fournisseur" : "Supplier"} sub={read.state.state === "ok" ? str(read.state.value.row?.title) || undefined : undefined} actions={backBtn("/workforce/procurement/suppliers", w)}/>
   {read.state.state === "loading" ? <StateMessage kind="loading" lang={lang} message={w.loading}/>
    : read.state.state === "failed" ? <Problem state={read.state} lang={lang} w={w} onRetry={read.load}/>
    : !read.state.value.row ? <Empty>{w.noRead}</Empty>
@@ -100,16 +112,16 @@ export function SupplierDetail({supplierId}: {supplierId: string}) {
      {key: "docs", icon: CircleIcon, label: lang === "fr" ? "Documents" : "Documents", value: num(r.documents) ?? "—"},
      {key: "exp", icon: CircleIcon, label: lang === "fr" ? "Documents expirés" : "Expired documents", value: num(r.expiredDocuments) ?? "—", tone: (num(r.expiredDocuments) ?? 0) > 0 ? "urg" : "ok"}]}/>
     <section className={css.card} aria-label={w.detail}><h2 className={css.cardTitle}>{w.detail}</h2>
-     <KV rows={[[lang === "fr" ? "Nom" : "Name", str(r.title)], [lang === "fr" ? "État" : "Status", str(r.status)], [lang === "fr" ? "Téléphone" : "Phone", str(r.phone)], ["E-mail", str(r.email)], [lang === "fr" ? "Identifiant" : "ID", str(r.supplierId)]]}/>
+     <KV rows={[[lang === "fr" ? "Nom" : "Name", str(r.title)], [lang === "fr" ? "État" : "Status", codeWord(r.status, lang)], [lang === "fr" ? "Téléphone" : "Phone", str(r.phone)], ["E-mail", str(r.email)]]}/>
      <p className={css.line}><Link className={css.link} href={screenPath("M21-S06")}>{w.today}{lang === "fr" ? "Annuaire des fournisseurs" : "Supplier directory"}</Link></p>
      <div className={css.actions}><button type="button" className={cx("button-secondary", css.btn)} onClick={() => setDocsOpen(o => !o)}>{lang === "fr" ? "Documents et contrats" : "Documents and contracts"}</button>
-      <Link className={cx("button-secondary", css.btn)} href={"/workforce/procurement/suppliers"}>{lang === "fr" ? "Relevé fournisseur" : "Supplier statement"}</Link></div>
+      <Link className={cx("button-secondary", css.btn)} href={"/workforce/procurement/supplier-statements"}>{lang === "fr" ? "Relevé fournisseur" : "Supplier statement"}</Link></div>
     </section>
     <section className={css.card} aria-label={lang === "fr" ? "Étapes" : "Steps"}><h2 className={css.cardTitle}>{lang === "fr" ? "Étapes" : "Steps"}</h2><SupplierSteps row={r} lang={lang} onSaved={() => void read.load()}/></section>
     {docsOpen && <section className={cx(css.card, css.flush)} aria-label={lang === "fr" ? "Documents" : "Documents"}>
      <div className={css.bar}><h2 className={css.cardTitle}>{lang === "fr" ? "Documents de qualification" : "Qualification documents"}</h2></div>
      {read.state.value.docs.length === 0 ? <Empty>{w.nothing}</Empty> : <Table caption={lang === "fr" ? "Documents" : "Documents"} cols={[lang === "fr" ? "Nature" : "Kind", lang === "fr" ? "Référence" : "Reference", lang === "fr" ? "Valable jusqu’au" : "Valid until", lang === "fr" ? "État" : "State"]}
-      rows={read.state.value.docs.map((d, i) => ({key: str(d.docRef) + i, cells: [str(d.doc_kind) || str(d.kind), str(d.doc_ref) || str(d.docRef), dayOf(d.valid_until || d.validUntil, lang), d.expired === true ? pill(lang === "fr" ? "Expiré" : "Expired", "urg") : pill(lang === "fr" ? "Valide" : "Valid", "ok")]}))}/>}
+      rows={read.state.value.docs.map((d, i) => ({key: str(d.docRef) + i, cells: [codeWord(str(d.doc_kind) || str(d.kind), lang), str(d.doc_ref) || str(d.docRef), dayOf(d.valid_until || d.validUntil, lang), d.expired === true ? pill(lang === "fr" ? "Expiré" : "Expired", "urg") : pill(lang === "fr" ? "Valide" : "Valid", "ok")]}))}/>}
      <div className={css.bar}><h2 className={css.cardTitle}>{lang === "fr" ? "Contrats" : "Contracts"}</h2></div>
      {read.state.value.contracts.length === 0 ? <Empty>{w.nothing}</Empty> : <Table caption={lang === "fr" ? "Contrats" : "Contracts"} cols={[lang === "fr" ? "Contrat" : "Contract", lang === "fr" ? "Période" : "Period", lang === "fr" ? "Plafond" : "Ceiling"]}
       rows={read.state.value.contracts.map((c, i) => ({key: str(c.contract_ref || c.contractRef) + i, cells: [str(c.contract_ref || c.contractRef), dayOf(c.valid_from || c.validFrom, lang) + " → " + dayOf(c.valid_until || c.validUntil, lang), money(c.ceiling_minor ?? c.ceilingMinor, c.currency, lang)]}))}/>}
@@ -127,7 +139,7 @@ type Summary = {status: string; lines: {lineNo: number; description: string; qua
  invoice: {invoice_ref: string; amount_minor: number; currency: string} | null; threeWayAgrees: boolean; withinTolerance?: boolean; tolerancePercent?: number; budget: {cost_centre: string; currency: string; limit_minor: number; committed_minor: number} | null};
 /** One purchase request, order or price comparison, with its quotations. */
 export function RequisitionDetail({itemId, kind}: {itemId: string; kind: "requisition" | "order" | "comparison"}) {
- const lang = useLang(), w = W[lang];
+ const lang = useLang(), w = W[lang]; const supplierName = useSupplierName();
  const read = useRead(async () => {
   const summary = await call<Summary>("M21/procurement/" + itemId).catch(() => null);
   const quotes = await call<Row[]>("M21/procurement/" + itemId + "/quotations").catch(() => [] as Row[]);
@@ -139,7 +151,7 @@ export function RequisitionDetail({itemId, kind}: {itemId: string; kind: "requis
  const title = kind === "comparison" ? (lang === "fr" ? "Comparaison des devis" : "Quotation comparison") : kind === "order" ? (lang === "fr" ? "Bon de commande" : "Purchase order") : (lang === "fr" ? "Demande d’achat" : "Purchase requisition");
  const back = kind === "order" ? "/workforce/procurement/purchase-orders" : kind === "comparison" ? "/workforce/procurement/quotations" : "/workforce/procurement/purchase-requisitions";
  return <StockShell>
-  <Head variant="stock" icon={kind === "order" ? STOCK_ICON["purchase-orders"] : kind === "comparison" ? STOCK_ICON.quotations : STOCK_ICON["purchase-requisitions"]} title={title} sub={itemId.slice(0, 8)} actions={<>{kind === "order" && <Link className={cx("button-secondary", css.btn)} href={"/workforce/procurement/purchase-orders/" + itemId + "/print"}><Printer aria-hidden="true"/>{lang === "fr" ? "Bon de commande (imprimer)" : "Purchase order (print)"}</Link>}
+  <Head variant="stock" icon={kind === "order" ? STOCK_ICON["purchase-orders"] : kind === "comparison" ? STOCK_ICON.quotations : STOCK_ICON["purchase-requisitions"]} title={title} sub={read.state.state === "ok" ? str(read.state.value.order?.purchaseRef) || str(read.state.value.order?.title) || read.state.value.summary?.lines[0]?.description : undefined} actions={<>{kind === "order" && <Link className={cx("button-secondary", css.btn)} href={"/workforce/procurement/purchase-orders/" + itemId + "/print"}><Printer aria-hidden="true"/>{lang === "fr" ? "Bon de commande (imprimer)" : "Purchase order (print)"}</Link>}
    {kind === "requisition" && <Link className={cx("button-secondary", css.btn)} href={"/workforce/procurement/purchase-requisitions/" + itemId + "/print"}><Printer aria-hidden="true"/>{lang === "fr" ? "Demande d’achat (imprimer)" : "Requisition (print)"}</Link>}
    {kind === "comparison" && <Link className={cx("button-secondary", css.btn)} href={"/workforce/procurement/quotations/" + itemId + "/print"}><Printer aria-hidden="true"/>{lang === "fr" ? "Demande de devis (imprimer)" : "RFQ (print)"}</Link>}
    {backBtn(back, w)}</>}/>
@@ -148,8 +160,15 @@ export function RequisitionDetail({itemId, kind}: {itemId: string; kind: "requis
    : <>{(() => { const {summary, quotes, order, comparison} = read.state.value;
     const cur = str(order?.currency);
     return <>
+     {/* The decision of this very record, on its own page: approve or reject a requisition that waits, decide or cancel an order, choose a quotation. */}
+     {(kind !== "requisition" || summary?.status === "SUBMITTED") && <StockFormBar page={kind === "requisition" ? "purchase-requisitions" : kind === "order" ? "purchase-orders" : "quotations"} lang={lang} record
+      row={{...(order ?? {}), itemId}} refText={str(order?.purchaseRef)} onSaved={read.load}/>}
+     {/* Approved: the order goes to the supplier with one press. */}
+     {kind === "requisition" && summary?.status === "DRAFT" && <div className={css.actions}><SubmitRequisitionButton itemId={itemId} lang={lang} onSent={read.load}/></div>}
+     {summary?.status === "APPROVED" && <div className={css.actions}><OrderSentButton itemId={itemId} lang={lang} onSent={read.load}/></div>}
+     {order?.withoutBudget === true && <p className={css.line} role="status">{NO_BUDGET[lang === "fr" ? 1 : 0]}</p>}
      <section className={css.card} aria-label={w.detail}><h2 className={css.cardTitle}>{w.detail}</h2>
-      <KV rows={[[lang === "fr" ? "État" : "Status", summary?.status ?? str(order?.status)], [lang === "fr" ? "Référence commande" : "Purchase reference", str(order?.purchaseRef)], [lang === "fr" ? "Fournisseur" : "Supplier", str(order?.supplierTitle) || str(order?.supplierRef)], [lang === "fr" ? "Commandé" : "Ordered", money(summary?.orderedMinor ?? order?.amountMinor, cur, lang)], [lang === "fr" ? "Accepté" : "Accepted", money(summary?.acceptedMinor, cur, lang)], [lang === "fr" ? "Facture" : "Invoice", summary?.invoice ? summary.invoice.invoice_ref + " · " + money(summary.invoice.amount_minor, summary.invoice.currency, lang) : "—"], [lang === "fr" ? "Rapprochement à trois" : "Three-way match", summary ? (summary.threeWayAgrees ? (lang === "fr" ? "Concordant" : "Agrees") : summary.withinTolerance ? (lang === "fr" ? `Dans la tolérance (${summary.tolerancePercent ?? ""} %)` : `Within tolerance (${summary.tolerancePercent ?? ""}%)`) : (lang === "fr" ? "Non concordant / en attente" : "Does not agree / waiting")) : "—"]]}/>
+      <KV rows={[[lang === "fr" ? "État" : "Status", codeWord(summary?.status ?? order?.status, lang)], [lang === "fr" ? "Référence commande" : "Purchase reference", str(order?.purchaseRef)], [lang === "fr" ? "Fournisseur" : "Supplier", str(order?.supplierTitle) || supplierName(order?.supplierRef)], [lang === "fr" ? "Commandé" : "Ordered", money(summary?.orderedMinor ?? order?.amountMinor, cur, lang)], [lang === "fr" ? "Accepté" : "Accepted", money(summary?.acceptedMinor, cur, lang)], [lang === "fr" ? "Facture" : "Invoice", summary?.invoice ? summary.invoice.invoice_ref + " · " + money(summary.invoice.amount_minor, summary.invoice.currency, lang) : "—"], [lang === "fr" ? "Rapprochement à trois" : "Three-way match", summary ? (summary.threeWayAgrees ? (lang === "fr" ? "Concordant" : "Agrees") : summary.withinTolerance ? (lang === "fr" ? `Dans la tolérance (${summary.tolerancePercent ?? ""} %)` : `Within tolerance (${summary.tolerancePercent ?? ""}%)`) : (lang === "fr" ? "Non concordant / en attente" : "Does not agree / waiting")) : "—"]]}/>
       <p className={css.line}><Link className={css.link} href={screenPath(kind === "order" ? "M21-S04" : "M21-S02")}>{w.today}{lang === "fr" ? "Écran achats existant" : "Existing buying screen"}</Link></p>
      </section>
      <section className={cx(css.card, css.flush)} aria-label={w.lines}>
@@ -163,12 +182,12 @@ export function RequisitionDetail({itemId, kind}: {itemId: string; kind: "requis
        {comparison && <span className={css.count}>{lang === "fr" ? "Comparables" : "Comparable"}: {String(comparison.comparableQuotationCount ?? quotes.length)}{comparison.policyMinQuotes != null ? " · " + (lang === "fr" ? "minimum requis" : "policy minimum") + ": " + String(comparison.policyMinQuotes) : ""}</span>}</div>
       {quotes.length === 0 ? <Empty>{w.nothing}</Empty>
        : <Table caption={lang === "fr" ? "Devis" : "Quotations"} cols={[lang === "fr" ? "Fournisseur" : "Supplier", lang === "fr" ? "Référence" : "Reference", lang === "fr" ? "Montant" : "Amount", lang === "fr" ? "Valable jusqu’au" : "Valid until", lang === "fr" ? "État" : "State"]}
-         rows={quotes.map((q, i) => ({key: str(q.quoteRef) + i, cells: [str(q.supplierRef).slice(0, 8), str(q.quoteRef), money(q.amountMinor ?? q.amount_minor, q.currency, lang), dayOf(q.validUntil ?? q.valid_until, lang), q.expired === true ? pill(lang === "fr" ? "Expiré" : "Expired", "urg") : pill(lang === "fr" ? "Valide" : "Valid", "ok")]}))}/>}
+         rows={quotes.map((q, i) => ({key: str(q.quoteRef) + i, cells: [supplierName(q.supplierRef ?? q.supplier_ref) || "—", str(q.quoteRef), money(q.amountMinor ?? q.amount_minor, q.currency, lang), dayOf(q.validUntil ?? q.valid_until, lang), q.expired === true ? pill(lang === "fr" ? "Expiré" : "Expired", "urg") : pill(lang === "fr" ? "Valide" : "Valid", "ok")]}))}/>}
      </section>}
      {summary && summary.receipts.length > 0 && <section className={cx(css.card, css.flush)} aria-label={lang === "fr" ? "Réceptions" : "Goods receipts"}>
       <div className={css.bar}><h2 className={css.cardTitle}>{lang === "fr" ? "Réceptions (GRN)" : "Goods receipts (GRN)"}</h2></div>
       <Table caption="GRN" cols={["GRN", "#", lang === "fr" ? "Reçu" : "Received", lang === "fr" ? "Accepté" : "Accepted", lang === "fr" ? "État" : "Condition", ""]}
-       rows={summary.receipts.map((r, i) => ({key: r.receipt_ref + i, cells: [r.receipt_ref, r.line_no, r.quantity_received, r.quantity_accepted, str(r.condition_code),
+       rows={summary.receipts.map((r, i) => ({key: r.receipt_ref + i, cells: [r.receipt_ref, r.line_no, r.quantity_received, r.quantity_accepted, codeWord(r.condition_code, lang),
         <Link key="p" className={cx("button-secondary", css.rowBtn)} href={"/workforce/stores/receiving-queue/" + itemId + "/" + encodeURIComponent(r.receipt_ref)}>{w.open}</Link>]}))}/>
      </section>}
      {kind !== "comparison" && <StockLinkedRecords kind="REQUISITION" refValue={itemId} lang={lang}/>}
@@ -178,7 +197,7 @@ export function RequisitionDetail({itemId, kind}: {itemId: string; kind: "requis
 
 // ---------------------------------------------------------------- GRN, count sheet, batch, loan, complaint records
 export function GrnDetail({itemId, receiptRef}: {itemId: string; receiptRef: string}) {
- const lang = useLang(), w = W[lang];
+ const lang = useLang(), w = W[lang]; const supplierName = useSupplierName(), nameOf = useNameOf();
  const read = useRead(async () => {
   const doc = await call<Row>("M21/procurement/" + itemId + "/goods-receipt-document/" + encodeURIComponent(receiptRef)).catch(e => { throw e; });
   return doc;
@@ -188,9 +207,9 @@ export function GrnDetail({itemId, receiptRef}: {itemId: string; receiptRef: str
   {read.state.state === "loading" ? <StateMessage kind="loading" lang={lang} message={w.loading}/>
    : read.state.state === "failed" ? <Problem state={read.state} lang={lang} w={w} onRetry={read.load}/>
    : <section className={css.card} aria-label={w.detail}><h2 className={css.cardTitle}>{w.detail}</h2>
-     <KV rows={[[lang === "fr" ? "Référence" : "Reference", receiptRef], [lang === "fr" ? "Commande" : "Order", str(read.state.value.purchaseRef)], [lang === "fr" ? "Fournisseur" : "Supplier", str(read.state.value.supplierRef).slice(0, 8)], [lang === "fr" ? "Reçu par" : "Received by", str(read.state.value.receivedBy).slice(0, 8)], [lang === "fr" ? "Reçu le" : "Received at", dayOf(read.state.value.receivedAt, lang)]]}/>
+     <KV rows={[[lang === "fr" ? "Référence" : "Reference", receiptRef], [lang === "fr" ? "Commande" : "Order", str(read.state.value.purchaseRef)], [lang === "fr" ? "Fournisseur" : "Supplier", supplierName(read.state.value.supplierRef)], [lang === "fr" ? "Reçu par" : "Received by", nameOf(read.state.value.receivedBy) || (lang === "fr" ? "Un membre du personnel" : "A member of staff")], [lang === "fr" ? "Reçu le" : "Received at", dayOf(read.state.value.receivedAt, lang)]]}/>
      <Table caption="GRN" cols={["#", lang === "fr" ? "Reçu" : "Received", lang === "fr" ? "Accepté" : "Accepted", lang === "fr" ? "État" : "Condition", "Lot", lang === "fr" ? "Péremption" : "Expiry", lang === "fr" ? "Quarantaine" : "Quarantine"]}
-      rows={(Array.isArray(read.state.value.lines) ? read.state.value.lines as Row[] : []).map((l, i) => ({key: String(i), cells: [str(l.lineNo), str(l.quantityReceived), str(l.quantityAccepted), str(l.condition), str(l.lot) || "—", str(l.expiryDate) || "—", str(l.intakeState) || (l.quarantined === true ? (lang === "fr" ? "Oui" : "Yes") : "—")]}))}/>
+      rows={(Array.isArray(read.state.value.lines) ? read.state.value.lines as Row[] : []).map((l, i) => ({key: String(i), cells: [str(l.lineNo), str(l.quantityReceived), str(l.quantityAccepted), codeWord(l.condition, lang), str(l.lot) || "—", dayOf(l.expiryDate, lang), (str(l.intakeState) && codeWord(l.intakeState, lang)) || (l.quarantined === true ? (lang === "fr" ? "Oui" : "Yes") : "—")]}))}/>
      <Line>{lang === "fr" ? "Modèle non approuvé pour diffusion : ce document ne vaut pas original." : "Unapproved template: this document is not valid as an original."}</Line>
     </section>}
   <StockLinkedRecords kind="RECEIPT" refValue={receiptRef} lang={lang}/>
@@ -208,7 +227,7 @@ export function CountDetail({countId}: {countId: string}) {
    : read.state.state === "failed" ? <Problem state={read.state} lang={lang} w={w} onRetry={read.load}/>
    : !read.state.value ? <Empty>{w.noRead}</Empty>
    : <section className={css.card} aria-label={w.detail}><h2 className={css.cardTitle}>{w.detail}</h2>
-     <KV rows={[[lang === "fr" ? "Article" : "Item", str(read.state.value.title) + " · " + str(read.state.value.sku)], ["Lot", str(read.state.value.lot)], [lang === "fr" ? "Casier" : "Bin", str(read.state.value.bin)], [lang === "fr" ? "État" : "State", str(read.state.value.state)], [lang === "fr" ? "Demandé" : "Requested", dayOf(read.state.value.requestedAt, lang)], [lang === "fr" ? "Signé par" : "Signed by", str(read.state.value.signedBy) ? nameOf(read.state.value.signedBy) || (lang === "fr" ? "Un membre du personnel" : "A member of staff") : "—"], [lang === "fr" ? "Écart en valeur" : "Variance in value", read.state.value.varianceValueMinor != null && read.state.value.varianceValueMinor !== "" ? money(read.state.value.varianceValueMinor, read.state.value.costCurrency, lang) : "—"]]}/>
+     <KV rows={[[lang === "fr" ? "Article" : "Item", str(read.state.value.title) + " · " + str(read.state.value.sku)], ["Lot", str(read.state.value.lot)], [lang === "fr" ? "Casier" : "Bin", str(read.state.value.bin)], [lang === "fr" ? "État" : "State", codeWord(read.state.value.state, lang)], [lang === "fr" ? "Demandé" : "Requested", dayOf(read.state.value.requestedAt, lang)], [lang === "fr" ? "Signé par" : "Signed by", str(read.state.value.signedBy) ? nameOf(read.state.value.signedBy) || (lang === "fr" ? "Un membre du personnel" : "A member of staff") : "—"], [lang === "fr" ? "Écart en valeur" : "Variance in value", read.state.value.varianceValueMinor != null && read.state.value.varianceValueMinor !== "" ? money(read.state.value.varianceValueMinor, read.state.value.costCurrency, lang) : "—"]]}/>
      <Line>{lang === "fr" ? "Le compteur ne voit pas le chiffre du système sur la feuille imprimée ; l’écart est calculé par le service." : "The counter does not see the system figure on the printed sheet; the variance is computed by the service."}</Line>
      {problem && <p className={css.crit} role="alert">{officeRefusal(lang,problem)}</p>}
      {str(read.state.value.state) === "REVIEWED" && !str(read.state.value.signedBy) &&
@@ -235,7 +254,7 @@ export function BatchDetail({lot}: {lot: string}) {
      <div className={css.bar}><h2 className={css.cardTitle}>{lang === "fr" ? "Mouvements du lot" : "Batch movements"}</h2></div>
      {read.state.value.rows.length === 0 && !(Array.isArray(read.state.value.trace?.movements) && (read.state.value.trace!.movements as Row[]).length > 0) ? <Empty>{w.nothing}</Empty>
       : <Table caption={lot} cols={[lang === "fr" ? "Date" : "Date", lang === "fr" ? "Article" : "Item", lang === "fr" ? "Casier" : "Bin", lang === "fr" ? "Mouvement" : "Movement", lang === "fr" ? "Quantité" : "Quantity", lang === "fr" ? "Référence" : "Reference"]}
-        rows={((read.state.value.trace?.movements as Row[] | undefined) ?? []).map((m, i) => ({key: str(m.movementId) + i, cells: [dayOf(m.occurredAt, lang), str(m.sku), str(m.bin), str(m.movement), str(m.quantity), str(m.referenceCode)]}))}/>}
+        rows={((read.state.value.trace?.movements as Row[] | undefined) ?? []).map((m, i) => ({key: str(m.movementId) + i, cells: [dayOf(m.occurredAt, lang), str(m.sku), str(m.bin), codeWord(m.movement, lang), str(m.quantity), str(m.referenceCode)]}))}/>}
      {read.state.value.rows.map((r, i) => <p key={i} className={css.line}>{str(r.title)} · {str(r.bin)}: {lang === "fr" ? "registre" : "ledger"} {num(r.ledgerNet) ?? "—"} / {lang === "fr" ? "rayon" : "shelf"} {num(r.onShelf) ?? "—"}{r.expiryDate ? " · " + (lang === "fr" ? "péremption" : "expiry") + " " + dayOf(r.expiryDate, lang) : ""}</p>)}
     </section>}
  <Stock360 kind="batch" shown={["moves"]}/>
@@ -248,14 +267,14 @@ export function LoanDetail({loanId}: {loanId: string}) {
  const read = useRead(() => findListed("loans", r => str(r.loanId) === loanId), [loanId]);
  const act = async (suffix: string) => { setProblem(null); try { await post(OFFICE + "loans/" + loanId + "/" + suffix, {commandId: uuidV4()}); read.load(); } catch (e) { setProblem(e instanceof OperationsError ? e.message : "operations_unavailable"); } };
  return <StockShell>
-  <Head variant="stock" icon={STOCK_ICON["loans-and-consignment"]} title={lang === "fr" ? "Prêt ou dépôt" : "Loan or consignment"} sub={loanId.slice(0, 8)} actions={backBtn("/workforce/stores/loans-and-consignment", w)}/>
+  <Head variant="stock" icon={STOCK_ICON["loans-and-consignment"]} title={lang === "fr" ? "Prêt ou dépôt" : "Loan or consignment"} sub={read.state.state === "ok" && read.state.value && read.state.value !== "unsearched" ? str(read.state.value.recordNo) || str(read.state.value.counterparty) : undefined} actions={backBtn("/workforce/stores/loans-and-consignment", w)}/>
   {problem && <p className={css.crit} role="alert">{officeRefusal(lang,problem)}</p>}
   {read.state.state === "loading" ? <StateMessage kind="loading" lang={lang} message={w.loading}/>
    : read.state.state === "failed" ? <Problem state={read.state} lang={lang} w={w} onRetry={read.load}/>
    : read.state.value === "unsearched" ? <Empty>{w.unsearched}</Empty>
    : !read.state.value ? <Empty>{w.noRead}</Empty>
    : <section className={css.card} aria-label={w.detail}><h2 className={css.cardTitle}>{w.detail}</h2>
-     <KV rows={[[lang === "fr" ? "Nature" : "Kind", str(read.state.value.kind)], [lang === "fr" ? "Partenaire" : "Counterparty", str(read.state.value.counterparty)], [lang === "fr" ? "Article" : "Item", str(read.state.value.itemTitle)], [lang === "fr" ? "Quantité" : "Quantity", str(read.state.value.quantity)], [lang === "fr" ? "Échéance" : "Due date", dayOf(read.state.value.dueDate, lang)], [lang === "fr" ? "État" : "Status", str(read.state.value.status)]]}/>
+     <KV rows={[[lang === "fr" ? "Nature" : "Kind", codeWord(read.state.value.kind, lang)], [lang === "fr" ? "Partenaire" : "Counterparty", str(read.state.value.counterparty)], [lang === "fr" ? "Article" : "Item", str(read.state.value.itemTitle)], [lang === "fr" ? "Quantité" : "Quantity", str(read.state.value.quantity)], [lang === "fr" ? "Échéance" : "Due date", dayOf(read.state.value.dueDate, lang)], [lang === "fr" ? "État" : "Status", codeWord(read.state.value.status, lang)]]}/>
      <div className={css.actions}>
       {str(read.state.value.status) === "PENDING_APPROVAL" && <><button type="button" className={cx("button-primary", css.rowBtn)} onClick={() => void act("approve")}><Check aria-hidden="true"/>{w.approve}</button><button type="button" className={cx("button-secondary", css.rowBtn)} onClick={() => void act("cancel")}><X aria-hidden="true"/>{lang === "fr" ? "Annuler" : "Cancel"}</button></>}
       {str(read.state.value.status) === "OPEN" && <button type="button" className={cx("button-primary", css.rowBtn)} onClick={() => void act("return")}><RotateCcw aria-hidden="true"/>{lang === "fr" ? "Marquer rendu" : "Mark returned"}</button>}
@@ -271,14 +290,14 @@ export function ComplaintDetail({complaintId}: {complaintId: string}) {
  const read = useRead(() => findListed("complaints", r => str(r.complaintId) === complaintId), [complaintId]);
  const act = async (path: string, body: Row) => { setProblem(null); try { await post(path, body); read.load(); } catch (e) { setProblem(e instanceof OperationsError ? e.message : "operations_unavailable"); } };
  return <StockShell>
-  <Head variant="stock" icon={STOCK_ICON["quality-complaints"]} title={lang === "fr" ? "Réclamation qualité" : "Quality complaint"} sub={complaintId.slice(0, 8)} actions={backBtn("/workforce/stores/quality-complaints", w)}/>
+  <Head variant="stock" icon={STOCK_ICON["quality-complaints"]} title={lang === "fr" ? "Réclamation qualité" : "Quality complaint"} sub={read.state.state === "ok" && read.state.value && read.state.value !== "unsearched" ? str(read.state.value.recordNo) || str(read.state.value.itemTitle) : undefined} actions={backBtn("/workforce/stores/quality-complaints", w)}/>
   {problem && <p className={css.crit} role="alert">{officeRefusal(lang,problem)}</p>}
   {read.state.state === "loading" ? <StateMessage kind="loading" lang={lang} message={w.loading}/>
    : read.state.state === "failed" ? <Problem state={read.state} lang={lang} w={w} onRetry={read.load}/>
    : read.state.value === "unsearched" ? <Empty>{w.unsearched}</Empty>
    : !read.state.value ? <Empty>{w.noRead}</Empty>
    : <section className={css.card} aria-label={w.detail}><h2 className={css.cardTitle}>{w.detail}</h2>
-     <KV rows={[[lang === "fr" ? "Article" : "Item", str(read.state.value.itemTitle)], ["Lot", str(read.state.value.lot)], [lang === "fr" ? "État" : "Status", str(read.state.value.status)], [lang === "fr" ? "Signalé à" : "Reported to", str(read.state.value.reportedTo)], [lang === "fr" ? "Décision" : "Outcome", str(read.state.value.outcome)]]}/>
+     <KV rows={[[lang === "fr" ? "Article" : "Item", str(read.state.value.itemTitle)], ["Lot", str(read.state.value.lot)], [lang === "fr" ? "État" : "Status", codeWord(read.state.value.status, lang)], [lang === "fr" ? "Signalé à" : "Reported to", str(read.state.value.reportedTo)], [lang === "fr" ? "Décision" : "Outcome", str(read.state.value.outcome)]]}/>
      <p>{str(read.state.value.description)}</p>
      {str(read.state.value.status) === "OPEN" && <div className={css.actions}><label className={css.filter}>{lang === "fr" ? "Signalé à" : "Reported to"}<input className={css.select} value={reportedTo} onChange={e => setReportedTo(e.target.value)}/></label>
       <button type="button" className={cx("button-primary", css.rowBtn)} disabled={!reportedTo.trim()} onClick={() => void act(OFFICE + "complaints/" + complaintId + "/report", {reportedTo: reportedTo.trim(), commandId: uuidV4()})}>{lang === "fr" ? "Signaler" : "Report"}</button></div>}
@@ -303,19 +322,22 @@ function PrintShell({lang, title, number, date, facts, cols, rows, signs, backHr
    <table className="so-t"><thead><tr>{cols.map((c, i) => <th key={i} className={i > 0 ? "n" : undefined}>{c}</th>)}</tr></thead>
     <tbody>{rows.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j} className={j > 0 ? "n" : undefined}>{c}</td>)}</tr>)}</tbody></table>
    <div className="so-signs">{signs.map(s => <span key={s}>{s}</span>)}</div>
-   <PrintFooter model={model} lang={lang} printedAt={new Date().toISOString()}/>
+   <PrintFooter model={model} lang={lang} printedAt={showTime(new Date(), {zone: true})}/>
   </article></>;
 }
 /** Purchase order on paper. */
 export function PoPrint({itemId}: {itemId: string}) {
- const lang = useLang(), w = W[lang];
+ const lang = useLang(), w = W[lang]; const supplierName = useSupplierName(), unitName = useStockUnitNames(true, lang);
  const read = useRead(async () => call<Row>("M21/procurement/" + itemId + "/documents/purchase-order"), [itemId]);
  if (read.state.state === "loading") return <StateMessage kind="loading" lang={lang} message={w.loading}/>;
+ // There is no order paper before the order is sent: the page says that, not that the person has no access.
+ if (read.state.state === "failed" && read.state.code === "purchase_order_not_issued") return <StateMessage kind="unavailable" lang={lang} onRetry={read.load}
+  message={lang === "fr" ? "Cette commande n’a pas encore été envoyée. Marquez-la comme envoyée, puis imprimez-la." : "This order has not been sent yet. Mark it as sent, then print it."}/>;
  if (read.state.state === "failed") return <Problem state={read.state} lang={lang} w={w} onRetry={read.load}/>;
  const d = read.state.value;
  const lines = Array.isArray(d.lines) ? d.lines as Row[] : [];
  return <PrintShell lang={lang} title={"BON DE COMMANDE · PURCHASE ORDER"} number={str(d.purchaseRef)} date={dayOf(d.orderedAt, lang)}
-  facts={[[lang === "fr" ? "Fournisseur" : "Supplier", str(d.supplierRef)], [lang === "fr" ? "Centre de coût" : "Cost centre", str(d.costCentre)], [lang === "fr" ? "Total" : "Total", money(d.totalMinor, d.currency, lang)]]}
+  facts={[[lang === "fr" ? "Fournisseur" : "Supplier", supplierName(d.supplierRef)], [lang === "fr" ? "Centre de coût" : "Cost centre", unitName(str(d.costCentre))], [lang === "fr" ? "Total" : "Total", money(d.totalMinor, d.currency, lang)]]}
   cols={["#", lang === "fr" ? "Article" : "Item", lang === "fr" ? "Qté" : "Qty", lang === "fr" ? "Prix" : "Price", "Total"]}
   // S369: the drawn line total (quantity x unit price, in minor units, shown only; the stored order total stays the service's figure).
   rows={lines.map(l => [str(l.lineNo), str(l.description), str(l.quantity), money(l.unitPriceMinor, d.currency, lang),
@@ -325,27 +347,27 @@ export function PoPrint({itemId}: {itemId: string}) {
 }
 /** Goods received note on paper. */
 export function GrnPrint({itemId, receiptRef}: {itemId: string; receiptRef: string}) {
- const lang = useLang(), w = W[lang];
+ const lang = useLang(), w = W[lang]; const nameOf = useNameOf();
  const read = useRead(async () => call<Row>("M21/procurement/" + itemId + "/goods-receipt-document/" + encodeURIComponent(receiptRef)), [itemId, receiptRef]);
  if (read.state.state === "loading") return <StateMessage kind="loading" lang={lang} message={w.loading}/>;
  if (read.state.state === "failed") return <Problem state={read.state} lang={lang} w={w} onRetry={read.load}/>;
  const d = read.state.value; const lines = Array.isArray(d.lines) ? d.lines as Row[] : [];
  return <PrintShell lang={lang} title={"BON DE RÉCEPTION · GOODS RECEIPT NOTE"} number={receiptRef} date={dayOf(d.receivedAt, lang)}
-  facts={[[lang === "fr" ? "Commande" : "Order", str(d.purchaseRef)], [lang === "fr" ? "Reçu par" : "Received by", str(d.receivedBy).slice(0, 8)]]}
+  facts={[[lang === "fr" ? "Commande" : "Order", str(d.purchaseRef)], [lang === "fr" ? "Reçu par" : "Received by", nameOf(d.receivedBy)]]}
   cols={["#", lang === "fr" ? "Reçu" : "Received", lang === "fr" ? "Accepté" : "Accepted", lang === "fr" ? "État" : "Condition", "Lot", lang === "fr" ? "Péremption" : "Expiry"]}
-  rows={lines.map(l => [str(l.lineNo), str(l.quantityReceived), str(l.quantityAccepted), str(l.condition), str(l.lot) || "—", str(l.expiryDate) || "—"])}
+  rows={lines.map(l => [str(l.lineNo), str(l.quantityReceived), str(l.quantityAccepted), codeWord(l.condition, lang), str(l.lot) || "—", dayOf(l.expiryDate, lang)])}
   signs={[lang === "fr" ? "Reçu par" : "Received by", lang === "fr" ? "Livré par" : "Delivered by"]}
   backHref={"/workforce/stores/receiving-queue/" + itemId + "/" + encodeURIComponent(receiptRef)}/>;
 }
 /** Issue note on paper. */
 export function IssueNotePrint({referenceCode}: {referenceCode: string}) {
- const lang = useLang(), w = W[lang];
+ const lang = useLang(), w = W[lang]; const unitName = useStockUnitNames(true, lang);
  const read = useRead(async () => call<Row>("M22/stores/issue-notes/" + encodeURIComponent(referenceCode)), [referenceCode]);
  if (read.state.state === "loading") return <StateMessage kind="loading" lang={lang} message={w.loading}/>;
  if (read.state.state === "failed") return <Problem state={read.state} lang={lang} w={w} onRetry={read.load}/>;
  const d = read.state.value; const lines = Array.isArray(d.lines) ? d.lines as Row[] : [];
  return <PrintShell lang={lang} title={"BON DE SORTIE · ISSUE NOTE"} number={referenceCode} date={dayOf(lines[0]?.issuedAt, lang)}
-  facts={[[lang === "fr" ? "Total" : "Total", str(d.totalQuantity)], [lang === "fr" ? "Service destinataire" : "Destination unit", str(lines.find(l => l.destinationUnit)?.destinationUnit)]]}
+  facts={[[lang === "fr" ? "Total" : "Total", str(d.totalQuantity)], [lang === "fr" ? "Service destinataire" : "Destination unit", unitName(str(lines.find(l => l.destinationUnit)?.destinationUnit))]]}
   cols={[lang === "fr" ? "Article" : "Item", "Lot", lang === "fr" ? "Casier" : "Bin", lang === "fr" ? "Quantité" : "Quantity"]}
   rows={lines.map(l => [<span key="t">{str(l.title)}<small> {str(l.sku)}</small></span>, str(l.lot), str(l.bin), str(l.quantity)])}
   signs={[lang === "fr" ? "Délivré par" : "Issued by", lang === "fr" ? "Reçu par" : "Received by"]}
@@ -360,7 +382,7 @@ export function CountPrint({countId}: {countId: string}) {
  const r = read.state.value;
  if (!r) return <Empty>{w.noRead}</Empty>;
  return <PrintShell lang={lang} title={"FEUILLE DE COMPTAGE · COUNT SHEET"} number={stockRecordName(r, dayOf(r.requestedAt, lang), nameOf(r.requestedBy))} date={dayOf(r.requestedAt, lang)}
-  facts={[[lang === "fr" ? "Casier" : "Bin", str(r.bin)], [lang === "fr" ? "État" : "State", str(r.state)]]}
+  facts={[[lang === "fr" ? "Casier" : "Bin", str(r.bin)], [lang === "fr" ? "État" : "State", codeWord(r.state, lang)]]}
   cols={[lang === "fr" ? "Casier" : "Bin", lang === "fr" ? "Article" : "Item", lang === "fr" ? "Lot" : "Batch", lang === "fr" ? "Compté" : "Counted", "Observation"]}
   rows={[[str(r.bin), <span key="t">{str(r.title)}<small> {str(r.sku)}</small></span>, str(r.lot), "", ""]]}
   signs={[lang === "fr" ? "Compté par" : "Counted by", lang === "fr" ? "Approuvé par" : "Approved by"]}
@@ -377,7 +399,7 @@ const OFFICE_TITLES: Record<OfficeKind, [string, string]> = {
 };
 /** The other stock documents on paper; the kind chooses title and columns. */
 export function OfficeDocPrint({kind, docRef, backHref}: {kind: OfficeKind; docRef: string; backHref: string}) {
- const lang = useLang(), w = W[lang]; const fr = lang === "fr"; const nameOf = useNameOf();
+ const lang = useLang(), w = W[lang]; const fr = lang === "fr"; const nameOf = useNameOf(), unitName = useStockUnitNames(true, lang);
  const read = useRead(async () => call<Row>(OFFICE + "print-document?kind=" + kind + "&key=" + encodeURIComponent(docRef)), [kind, docRef]);
  if (read.state.state === "loading") return <StateMessage kind="loading" lang={lang} message={w.loading}/>;
  if (read.state.state === "failed") return <Problem state={read.state} lang={lang} w={w} onRetry={read.load}/>;
@@ -388,57 +410,57 @@ export function OfficeDocPrint({kind, docRef, backHref}: {kind: OfficeKind; docR
   const card = (d.card ?? {}) as Row; const mvs = rowsOf(card.movements);
   facts = [[fr ? "Article" : "Item", `${str(card.title)} · ${str(card.sku)}`], [fr ? "Unité" : "Unit", str(card.unit)]];
   cols = [fr ? "Date" : "Date", "Lot", fr ? "Casier" : "Bin", fr ? "Mouvement" : "Movement", fr ? "Quantité" : "Quantity", fr ? "Solde" : "Balance", fr ? "Référence" : "Reference"];
-  rows = mvs.map(m => [dayOf(m.occurredAt, lang), str(m.lot), str(m.bin), str(m.movement), str(m.quantity), str(m.balance), str(m.referenceCode)]);
+  rows = mvs.map(m => [dayOf(m.occurredAt, lang), str(m.lot), str(m.bin), codeWord(m.movement, lang), str(m.quantity), str(m.balance), str(m.referenceCode)]);
   signs = [fr ? "Magasinier" : "Storekeeper"];
  } else if (kind === "TEMPERATURE_LOG") {
   const readings = rowsOf(d.readings);
   facts = [[fr ? "Relevés" : "Readings", String(readings.length)]];
   cols = [fr ? "Date et heure" : "Date and time", fr ? "Unité" : "Unit", fr ? "Température" : "Temperature", fr ? "Par" : "By", fr ? "Résultat" : "Result"];
-  rows = readings.map(r => [dayOf(r.recordedAt, lang), str(r.unitCode), `${str(r.temperatureCelsius)} °C`, str(r.recordedBy).slice(0, 8), str(r.result)]);
+  rows = readings.map(r => [dayOf(r.recordedAt, lang), str(r.unitCode), `${str(r.temperatureCelsius)} °C`, nameOf(r.recordedBy) || "—", codeWord(r.result, lang)]);
   signs = [fr ? "Saisi par" : "Recorded by", fr ? "Contrôlé par" : "Checked by"];
  } else if (kind === "RECALL_NOTICE") {
   const recall = (d.recall ?? {}) as Row; const lines = rowsOf(recall.lines); const dests = rowsOf(recall.destinations);
-  facts = [["Lot", str(recall.lot)], [fr ? "Motif" : "Reason", str(recall.reason)], [fr ? "Bloqué ici" : "Held here", str(recall.heldQuantity)], [fr ? "État" : "State", str(recall.status)]];
+  facts = [["Lot", str(recall.lot)], [fr ? "Motif" : "Reason", str(recall.reason)], [fr ? "Bloqué ici" : "Held here", str(recall.heldQuantity)], [fr ? "État" : "State", codeWord(recall.status, lang)]];
   cols = [fr ? "Casier" : "Bin", fr ? "Quantité bloquée" : "Held quantity"];
   rows = lines.map(l => [str(l.bin), str(l.quantity)]);
-  if (dests.length) { facts.push([fr ? "Services destinataires" : "Departments that received it", dests.map(x => str(x.unitRef)).join(", ")]); }
+  if (dests.length) { facts.push([fr ? "Services destinataires" : "Departments that received it", dests.map(x => str(fr ? x.unitFr : x.unitEn) || unitName(str(x.unitRef))).join(", ")]); }
   signs = [fr ? "Lancé par" : "Started by", fr ? "Clôturé par" : "Closed by"];
  } else if (kind === "TRANSFER_NOTE") {
   const lines = rowsOf(d.lines);
-  facts = lines.length ? [[fr ? "De" : "From", str(lines[0].fromBin)], [fr ? "Vers" : "To", str(lines[0].toBin)], [fr ? "État" : "State", str(lines[0].state)]] : [];
+  facts = lines.length ? [[fr ? "De" : "From", str(lines[0].fromBin)], [fr ? "Vers" : "To", str(lines[0].toBin)], [fr ? "État" : "State", codeWord(lines[0].state, lang)]] : [];
   cols = [fr ? "Article" : "Item", "Lot", fr ? "Quantité" : "Quantity", fr ? "Référence" : "Reference"];
   rows = lines.map(l => [`${str(l.title)} ${str(l.sku)}`, str(l.lot), str(l.quantity), str(l.referenceCode)]);
   signs = [fr ? "Expédié par" : "Dispatched by", fr ? "Reçu par" : "Received by"];
  } else if (kind === "RETURN_NOTE") {
   const lines = rowsOf(d.lines);
-  facts = lines.length ? [[fr ? "Service" : "Unit", str(lines[0].unitRef)], [fr ? "État" : "Condition", str(lines[0].conditionCode)], [fr ? "Décision" : "Disposition", str(lines[0].disposition)]] : [];
+  facts = lines.length ? [[fr ? "Service" : "Unit", unitName(str(lines[0].unitRef))], [fr ? "État" : "Condition", codeWord(lines[0].conditionCode, lang)], [fr ? "Décision" : "Disposition", codeWord(lines[0].disposition, lang)]] : [];
   cols = [fr ? "Article" : "Item", "Lot", fr ? "Casier" : "Bin", fr ? "Quantité" : "Quantity"];
   rows = lines.map(l => [`${str(l.title)} ${str(l.sku)}`, str(l.lot), str(l.bin), str(l.quantity)]);
   signs = [fr ? "Retourné par" : "Returned by", fr ? "Décidé par" : "Decided by"];
  } else if (kind === "ADJUSTMENT") {
   const adj = rowsOf(d.adjustment)[0] ?? {};
-  facts = [[fr ? "Article" : "Item", `${str(adj.title)} · ${str(adj.sku)}`], ["Lot", str(adj.lot)], [fr ? "Motif" : "Reason", str(adj.reasonCode)], [fr ? "État" : "State", str(adj.state)]];
+  facts = [[fr ? "Article" : "Item", `${str(adj.title)} · ${str(adj.sku)}`], ["Lot", str(adj.lot)], [fr ? "Motif" : "Reason", codeWord(adj.reasonCode, lang)], [fr ? "État" : "State", codeWord(adj.state, lang)]];
   cols = [fr ? "Variation" : "Change", fr ? "Quantité" : "Quantity"];
-  rows = [[str(adj.direction), str(adj.quantity)]];
+  rows = [[codeWord(adj.direction, lang), str(adj.quantity)]];
   signs = [fr ? "Demandé par" : "Requested by", fr ? "Approuvé par" : "Approved by"];
  } else {
   const lines = rowsOf(d.disposals);
-  facts = lines.length ? [[fr ? "Méthode" : "Method", str(lines[0].method)], [fr ? "Certificat" : "Certificate", str(lines[0].certificateRef)], [fr ? "État" : "State", str(lines[0].status)]] : [];
+  facts = lines.length ? [[fr ? "Méthode" : "Method", codeWord(lines[0].method, lang)], [fr ? "Certificat" : "Certificate", str(lines[0].certificateRef)], [fr ? "État" : "State", codeWord(lines[0].status, lang)]] : [];
   cols = [fr ? "Article" : "Item", "Lot", fr ? "Casier" : "Bin", fr ? "Quantité" : "Quantity", fr ? "Motif" : "Reason"];
   rows = lines.map(l => [`${str(l.title)} ${str(l.sku)}`, str(l.lot), str(l.bin), str(l.quantity), str(l.reason)]);
   signs = [fr ? "Approuvé par" : "Approved by", fr ? "Témoin" : "Witness"];
  }
- return <PrintShell lang={lang} title={title} number={kind === "ADJUSTMENT" ? stockRecordName(rowsOf(d.adjustment)[0] ?? {}, dayOf(rowsOf(d.adjustment)[0]?.requestedAt, lang), nameOf(rowsOf(d.adjustment)[0]?.requestedBy)) : docRef} facts={facts} cols={cols} rows={rows} signs={signs} backHref={backHref}/>;
+ return <PrintShell lang={lang} title={title} number={kind === "ADJUSTMENT" ? stockRecordName(rowsOf(d.adjustment)[0] ?? {}, dayOf(rowsOf(d.adjustment)[0]?.requestedAt, lang), nameOf(rowsOf(d.adjustment)[0]?.requestedBy)) : /* A recall is known by its batch; its internal reference is too long to read out. */ kind === "RECALL_NOTICE" ? str((d.recall as Row | undefined)?.recordNo) || str((d.recall as Row | undefined)?.lot) : docRef} facts={facts} cols={cols} rows={rows} signs={signs} backHref={backHref}/>;
 }
 /** Purchase request on paper. */
 export function RequisitionPrint({itemId}: {itemId: string}) {
- const lang = useLang(), w = W[lang];
+ const lang = useLang(), w = W[lang]; const unitName = useStockUnitNames(true, lang);
  const read = useRead(async () => call<Row>(BUY + "documents/" + itemId + "/purchase-requisition"), [itemId]);
  if (read.state.state === "loading") return <StateMessage kind="loading" lang={lang} message={w.loading}/>;
  if (read.state.state === "failed") return <Problem state={read.state} lang={lang} w={w} onRetry={read.load}/>;
  const d = read.state.value; const lines = Array.isArray(d.lines) ? d.lines as Row[] : [];
- return <PrintShell lang={lang} title={"DEMANDE D’ACHAT · PURCHASE REQUISITION"} number={str(d.itemId).slice(0, 8)}
-  facts={[[lang === "fr" ? "Centre de coût" : "Cost centre", str(d.costCentre)], [lang === "fr" ? "Département" : "Department", str(d.departmentCode)], [lang === "fr" ? "Urgence" : "Urgency", str(d.urgencyCode)]]}
+ return <PrintShell lang={lang} title={"DEMANDE D’ACHAT · PURCHASE REQUISITION"} number={str(d.purchaseRef) || str(d.title) || str(lines[0]?.description)}
+  facts={[[lang === "fr" ? "Centre de coût" : "Cost centre", unitName(str(d.costCentre))], [lang === "fr" ? "Département" : "Department", unitName(str(d.departmentCode))], [lang === "fr" ? "Urgence" : "Urgency", codeWord(d.urgencyCode, lang)]]}
   cols={["#", lang === "fr" ? "Article" : "Item", lang === "fr" ? "Qté" : "Qty", lang === "fr" ? "Prix" : "Price", "Total"]}
   // S369: the drawn line total (quantity x unit price, in minor units, shown only; the stored order total stays the service's figure).
   rows={lines.map(l => [str(l.lineNo), str(l.description), str(l.quantity), money(l.unitPriceMinor, d.currency, lang),
@@ -448,13 +470,13 @@ export function RequisitionPrint({itemId}: {itemId: string}) {
 }
 /** Request for quotation on paper. */
 export function RfqPrint({itemId}: {itemId: string}) {
- const lang = useLang(), w = W[lang];
+ const lang = useLang(), w = W[lang]; const unitName = useStockUnitNames(true, lang);
  const read = useRead(async () => call<Row>(BUY + "documents/" + itemId + "/request-for-quotation"), [itemId]);
  if (read.state.state === "loading") return <StateMessage kind="loading" lang={lang} message={w.loading}/>;
  if (read.state.state === "failed") return <Problem state={read.state} lang={lang} w={w} onRetry={read.load}/>;
  const d = read.state.value; const lines = Array.isArray(d.lines) ? d.lines as Row[] : []; const quotes = Array.isArray(d.quotations) ? d.quotations as Row[] : [];
- return <PrintShell lang={lang} title={"DEMANDE DE DEVIS · REQUEST FOR QUOTATION"} number={str(d.itemId).slice(0, 8)}
-  facts={[[lang === "fr" ? "Devis reçus" : "Quotations received", String(quotes.length)], [lang === "fr" ? "Département" : "Department", str(d.departmentCode)]]}
+ return <PrintShell lang={lang} title={"DEMANDE DE DEVIS · REQUEST FOR QUOTATION"} number={str(d.purchaseRef) || str(d.title) || str(lines[0]?.description)}
+  facts={[[lang === "fr" ? "Devis reçus" : "Quotations received", String(quotes.length)], [lang === "fr" ? "Département" : "Department", unitName(str(d.departmentCode))]]}
   cols={["#", lang === "fr" ? "Description" : "Description", lang === "fr" ? "Quantité" : "Quantity"]}
   rows={lines.map(l => [str(l.lineNo), str(l.description), str(l.quantity)])}
   signs={[lang === "fr" ? "Demandé par" : "Requested by"]}

@@ -1,0 +1,128 @@
+package org.medicuria.nursing;
+
+import java.nio.charset.StandardCharsets;
+import java.sql.*;
+import java.time.*;
+import java.util.*;
+import java.util.concurrent.*;
+import org.medicuria.events.*;
+import org.medicuria.events.ClinicalOutboxDispatcher.Event;
+import org.medicuria.facility.api.WardTeamReads;
+import org.medicuria.safety.*;
+import org.medicuria.security.TrustedAccessContext;
+
+/**
+ * The ward learns that theatre moved or cancelled an operation. Theatre does not know in which bed a patient is, so this side asks: once a minute it reads
+ * theatre's changes of the last day (GET .../M14/ward-changes, over the connection of the caesarean calls) and, for a patient who is in a bed now, writes one
+ * outbox event that names the ward's team. The event id is theatre's id of the change, so a change is taken once, whatever is repeated or restarted.
+ * As a relay it then sends one M37 message to each person named, over the connection of the clinical alerts. No message names the patient: it gives the bed.
+ */
+public final class TheatreChangeRelay implements ClinicalOutboxDispatcher.Sink {
+ static final String AGGREGATE="theatre_change",CHANGED="nursing_theatre.case_changed",PATH="/api/v1/operations/M14/ward-changes",
+  COMPOSE="/api/v1/operations/connectors/M37/compose",PAGE="/workforce/wards/views/patients",ALERTS="MEDICURIA_M06_ALERTS_";
+ static final Set<String> KINDS=Set.of("MOVED","WAITING","CANCELLED");
+ private static final Duration EVERY=Duration.ofMinutes(1);
+ private static final UUID SENDER=UUID.fromString("00000000-0000-4000-8000-0000000014a2");
+ private static final System.Logger LOG=System.getLogger(TheatreChangeRelay.class.getName());
+ private final ServiceReader inbox;
+ TheatreChangeRelay(ServiceReader inbox){this.inbox=Objects.requireNonNull(inbox);}
+
+ /** One change as theatre tells it. The surgeon already has theatre's own message. */
+ record Change(UUID id,UUID patient,String kind,UUID surgeon){}
+ /** Theatre's answer. A patient reference that is not a patient of this service (a body from outside, a test label) belongs to no ward. */
+ static List<Change> changes(Object answer){
+  if(!(ContentJson.object(answer).get("items") instanceof List<?> items))throw new SafetyRefused("unavailable");
+  List<Change> out=new ArrayList<>();
+  for(Object one:items){
+   var m=ContentJson.object(one);UUID patient,surgeon;
+   try{patient=UUID.fromString(String.valueOf(m.get("patientRef")));}catch(IllegalArgumentException e){continue;}
+   surgeon=m.get("surgeonId")==null?null:UUID.fromString(String.valueOf(m.get("surgeonId")));
+   String kind=String.valueOf(m.get("kind"));
+   if(!KINDS.contains(kind))throw new SafetyRefused("unavailable");
+   out.add(new Change(UUID.fromString(String.valueOf(m.get("changeId"))),patient,kind,surgeon));
+  }
+  return out;
+ }
+ /** Writes the event of one change with its audit row in one transaction. False when it was written before, or the patient is in no bed with a team. */
+ static boolean keep(Connection c,TrustedAccessContext a,Change x,String ref,Instant now)throws SQLException{
+  var team=WardTeamReads.onDutyFor(c,a.tenantId(),a.facilityId(),x.patient(),now).stream().map(WardTeamReads.Member::staff).filter(p->!p.equals(x.surgeon())).toList();
+  var bed=WardTeamReads.bedOf(c,a.tenantId(),a.facilityId(),x.patient());
+  if(team.isEmpty()||bed.isEmpty())return false;
+  String payload=ContentJson.canonical(Map.of("kind",x.kind(),"bed",bed.get(),"recipientIds",team.stream().map(UUID::toString).toList()));
+  int added=NursingDb.exec(c,"INSERT INTO clinical_outbox (tenant_id,facility_id,event_id,aggregate_type,aggregate_id,aggregate_revision,event_type,schema_version,correlation_id,payload) VALUES (?,?,?,?,?,1,?,1,?,?::jsonb) ON CONFLICT DO NOTHING",
+   a.tenantId(),a.facilityId(),x.id(),AGGREGATE,x.id(),CHANGED,x.id(),payload);
+  if(added==1)NursingDb.audit(c,a,AGGREGATE,x.id(),CHANGED,x.id(),ref);
+  return added==1;
+ }
+
+ /** The M37 requests of one event, one for each person. An unknown event, or one that names nobody, fails, so it is never marked delivered. */
+ static List<Map<String,Object>> requests(Event e){
+  if(!CHANGED.equals(e.eventType()))throw new IllegalStateException("unmapped theatre event");
+  var p=ContentJson.object(ContentJson.parse(e.payload().getBytes(StandardCharsets.UTF_8)));
+  String kind=String.valueOf(p.get("kind")),bed=String.valueOf(p.get("bed"));
+  if(!KINDS.contains(kind)||!(p.get("recipientIds") instanceof List<?> people)||people.isEmpty())throw new IllegalStateException("theatre change not readable");
+  String title=switch(kind){case "CANCELLED"->"Operation cancelled / Opération annulée";case "WAITING"->"Operation postponed by an emergency / Opération reportée par une urgence";default->"Operation moved / Opération déplacée";};
+  String body=switch(kind){
+   case "CANCELLED"->"Bed "+bed+": the operation is cancelled. Ask the doctor whether the patient may eat and drink. / Lit "+bed+" : l’opération est annulée. Demandez au médecin si le patient peut manger et boire.";
+   case "WAITING"->"Bed "+bed+": the operation waits for a new time. Ask the doctor whether the patient stays fasting. / Lit "+bed+" : l’opération attend une nouvelle heure. Demandez au médecin si le patient reste à jeun.";
+   default->"Bed "+bed+": the operation has a new room or time. Open the patient's record to read it. / Lit "+bed+" : l’opération a une nouvelle salle ou une nouvelle heure. Ouvrez le dossier du patient pour la lire.";};
+  List<Map<String,Object>> out=new ArrayList<>();
+  for(Object one:people){
+   UUID to=UUID.fromString(String.valueOf(one));
+   out.add(Map.of("commandId",UUID.nameUUIDFromBytes((e.eventId()+"|"+to).getBytes(StandardCharsets.UTF_8)).toString(),"recipientRef",to.toString(),"title",title,"body",body,"severity","HIGH","locale","en","link",PAGE));
+  }
+  return out;
+ }
+ /** An outage leaves the event waiting; the people already told get no second message on the next try. */
+ @Override public void publish(Event e)throws Exception{
+  for(var body:requests(e)){
+   ServiceReader.Reply reply;
+   try{reply=inbox.post(new TrustedAccessContext(e.tenantId(),e.facilityId(),SENDER,Set.of(),Set.of()),COMPOSE,body);}
+   catch(SafetyRefused r){throw new ClinicalOutboxDispatcher.Unavailable("M37_UNAVAILABLE");}
+   var answer=ContentJson.object(reply.body());
+   // M37 answers this only for the same command whose message has since moved on.
+   if(reply.status()==409&&"idempotency_result_superseded".equals(answer.get("error")))continue;
+   if(reply.status()!=201||!"M37".equals(answer.get("module"))||!"MESSAGE".equals(answer.get("recordType"))||!e.facilityId().toString().equals(answer.get("facility"))){
+    LOG.log(System.Logger.Level.ERROR,"Theatre change not taken by M37 (event "+e.eventId()+", attempt "+e.attempt()+"); dead-lettered after 10 attempts");
+    throw new IllegalStateException("M37 refused the message");
+   }
+  }
+ }
+
+ /** One round over the hospitals; one that fails does not stop the others and is tried again on the next round. Returns the rounds that ended well. */
+ static int round(List<TrustedAccessContext> identities,ServiceReader theatre,NursingHttpHandler.ScopedConnections connections,String ref,Clock clock){
+  int ran=0;
+  for(var a:identities)try{
+   // Not found: theatre runs an older version. That is not a good round, so the timer shows as late.
+   var found=changes(theatre.get(a,PATH).orElseThrow(()->new SafetyRefused("unavailable")));
+   for(Change x:found)NursingDb.tx(connections.forActor(a),c->keep(c,a,x,ref,clock.instant()));
+   ran++;BackgroundTimers.done(BackgroundTimers.THEATRE,a.facilityId());
+  }catch(RuntimeException e){LOG.log(System.Logger.Level.WARNING,"Theatre changes were not read for one facility ("+e.getMessage()+"); they are read again on the next round");}
+  return ran;
+ }
+ /**
+  * Starts the reading and the sending. Null, with a warning, when M10, either connection or the list of hospitals (the one of the task reminders) is missing:
+  * the ward then sees a changed operation only when it opens the patient's record. The caller closes nothing: both loops end with the process.
+  */
+ public static AutoCloseable start(Map<String,String> env,ClinicalOutboxDispatcher.Connections dispatcher,NursingHttpHandler.ScopedConnections connections,String facilities,UUID cell,UUID tenant,Clock clock,List<String> warnings){
+  String effect=": the ward gets no message when theatre moves or cancels an operation.";
+  try{
+   var ref=new NursingModuleGate(env::get).authorizationRef();
+   if(ref.isEmpty()||facilities==null||facilities.isBlank()||env.keySet().stream().noneMatch(k->k.startsWith(CaesareanTheatreRelay.PREFIX))||env.keySet().stream().noneMatch(k->k.startsWith(ALERTS))){
+    warnings.add(CaesareanTheatreRelay.PREFIX+"*, "+ALERTS+"* or "+NursingReminderSweepWorker.FACILITIES+" is not configured"+effect);return null;
+   }
+   List<TrustedAccessContext> identities=new ArrayList<>();
+   for(String f:new LinkedHashSet<>(List.of(facilities.split(","))))identities.add(new TrustedAccessContext(tenant,UUID.fromString(f.strip()),SENDER,Set.of(),Set.of()));
+   var theatre=new ServiceReader.Https(env,CaesareanTheatreRelay.PREFIX,CaesareanTheatreRelay.PERMISSIONS,cell,tenant,clock);
+   var relay=new ClinicalOutboxRunner(new ClinicalOutboxDispatcher(dispatcher,10,Duration.ofSeconds(5),Duration.ofMinutes(2)),Set.of(AGGREGATE),
+    new TheatreChangeRelay(new ServiceReader.Https(env,ALERTS,Set.of("m37:create"),cell,tenant,clock)),clock);
+   Runnable waiting=()->identities.forEach(a->BackgroundTimers.waiting(BackgroundTimers.THEATRE,EVERY,a.facilityId()));
+   waiting.run();
+   var pool=Executors.newSingleThreadScheduledExecutor(r->{Thread t=new Thread(r,"theatre-changes");t.setDaemon(true);return t;});
+   // Two copies of the service may run; only the active one does background work.
+   pool.scheduleWithFixedDelay(()->{if(BackgroundWorkGate.active())round(identities,theatre,connections,ref.get(),clock);else waiting.run();},EVERY.toMillis(),EVERY.toMillis(),TimeUnit.MILLISECONDS);
+   relay.start(Duration.ofSeconds(5));
+   return pool::shutdownNow;
+  }catch(IllegalArgumentException e){warnings.add("The settings of the theatre changes are invalid"+effect);return null;}
+ }
+}

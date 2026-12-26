@@ -23,9 +23,11 @@ Keeps staff records, gives staff IDs, runs rosters, attendance and leave, and ca
 - Recruitment, training, discipline and licences have their own pages. The hospital director decides vacancies, posts, the staffing plan and job offers (`recruitment_approver`); payroll makes the finance check of the plan.
 - The hospital director reads every staff file, also a confidential one, and decides lost cards, clock corrections and pay questions, never an own one. Occupational health entries stay closed.
 - The leave of a head or assistant is decided by the director or human resources (`head_leave_approver`).
+- The leave of other staff is decided by the head of the department; where none is named, by the hospital director or human resources (`staff_leave_approver`). Nobody decides about themselves.
+- A person asks for overtime, a shift swap, a transfer, a resignation, a badge or a clock correction in My profile, My requests; one other person approves and the service carries it out (V1560). A badge is then printed at the staff file.
 - Approved leave can be ended early or cancelled, with a reason, by whoever may decide it and never by the person on leave. The days not taken come back.
-- Whoever may decide is told that a request waits, and the asker is told the answer. After a transfer the administrators are asked to check the person's job.
-- Whoever asked for leave, posts, a vacancy, a plan, an offer or a payroll run is told of the decision by a message.
+- Whoever may decide is told that a request waits, and the asker is told the answer (leave, posts, vacancy, plan, offer, payroll run). After a transfer the administrators are asked to check the person's job.
+- A pay run takes the month's part of advances, court orders, dues and loans. The payment of an approved final settlement is recorded beside it, never by the person who entered it or for oneself.
 
 ## Screens
 
@@ -44,7 +46,7 @@ Other pages in the menus: Waiting for me, Staff, Recruitment, Contracts and lett
 
 ## Settings
 
-62 settings, from the settings register.
+64 settings, from the settings register.
 
 | Setting | Meaning | Default | Changed |
 |---|---|---|---|
@@ -71,6 +73,7 @@ Other pages in the menus: Waiting for me, Staff, Recruitment, Contracts and lett
 | `department_roster_approver` | Who approves a department roster: DIRECTOR (hospital director), REVIEWER (roster reviewer in human resources) or EITHER | `DIRECTOR` | on a page |
 | `department_roster_needs_assistant` | A department must have an assistant head before its roster can be submitted (1 = yes, 0 = no) | `0` | on a page |
 | `head_leave_approver` | Who decides the leave of a head of department or assistant: DIRECTOR (hospital director), HR (human resources) or EITHER | `EITHER` | on a page |
+| `staff_leave_approver` | Who decides the leave of other staff: HEAD (the head of the department; where there is none, the hospital director or human resources) or HR | `HEAD` | on a page |
 | `hr_expiry_warning_days` | Days ahead the HR home warns of contracts ending and licences expiring | `90` | on a page |
 | `hr_occupational_health_visible_to_hr` | HR staff readers also see confidential staff files and occupational-health details (1 = yes, 0 = no); every read is audited | `1` | on a page |
 | `leave_days_earned_per_year` | Days earned a year | `18` | on a page |
@@ -90,14 +93,14 @@ Other pages in the menus: Waiting for me, Staff, Recruitment, Contracts and lett
 | `pay_attachment_kinds` | Kinds of file accepted on a pay record: JPEG, PNG, WEBP, HEIC, PDF, XLSX, DOCX, CSV (comma separated), or ANY | `JPEG,PNG,WEBP,HEIC,PDF,XLSX,DOCX,CSV` | on a page |
 | `pay_attachment_max_bytes` | Largest file attached to a pay record, in bytes | `5242880` | on a page |
 | `pay_bank_transfer_enabled` | Pay by bank transfer file (1 = yes, 0 = no) | `1` | on a page |
-| `pay_currency` | Payroll currency (ISO code) | `XAF` | on a page |
-| `pay_day_of_month` | Day of the month salaries are paid | `28` | on a page |
+| `pay_currency` | Payroll currency (ISO code) (not in use yet) | `XAF` | on a page |
+| `pay_day_of_month` | Day of the month salaries are paid (not in use yet) | `28` | on a page |
 | `pay_grade_max_step` | Highest step in a salary grade | `12` | on a page |
-| `pay_hours_per_month` | Hours in a working month | `173` | on a page |
+| `pay_hours_per_month` | Hours in a working month (not in use yet) | `173` | on a page |
 | `pay_mobile_money_enabled` | Pay by mobile money file (1 = yes, 0 = no); a file only, no live link | `1` | on a page |
 | `pay_register_rounding_scale` | Decimals kept in part-month and settlement amounts (0 for whole francs) | `0` | on a page |
 | `pay_run_approval_steps` | Approval steps for a payroll run (2 = officer and director, 3 = officer, accountant and director) | `3` | on a page |
-| `payroll_cutoff_day` | Last day of the month on which changes are taken into that month's pay | `20` | on a page |
+| `payroll_cutoff_day` | Last day of the month on which changes are taken into that month's pay (not in use yet) | `20` | on a page |
 | `payslip_language` | Payslip language: EN, FR or BOTH | `BOTH` | on a page |
 | `recruitment_approver` | Who decides vacancies, posts, the staffing plan and job offers: DIRECTOR (hospital director), HR (human resources) or EITHER | `DIRECTOR` | on a page |
 | `settlement_day_divisor` | Days a monthly salary is divided by for one day's pay | `30` | on a page |
@@ -111,13 +114,19 @@ Other pages in the menus: Waiting for me, Staff, Recruitment, Contracts and lett
 | `staff_id_prefix` | Hospital letters at the start of a new staff ID when the department has none (2 to 6 capital letters) | `STF` | on a page |
 | `staff_work_phone_in_directory` | Show each person's work phone in the staff directory to signed-in staff (1 = yes, 0 = no); personal numbers are never shown | `1` | on a page |
 | `tax_component_codes` | Payslip codes counted on the tax return, DIPE (comma separated) | `IRPP,CAC,CFC,FNE,RAV,TDL` | on a page |
-| `thirteenth_month_enabled` | Pay a 13th month (1 = yes, 0 = no) | `0` | on a page |
+| `thirteenth_month_enabled` | Pay a 13th month (1 = yes, 0 = no) (not in use yet) | `0` | on a page |
 
 How settings work: [configuration](../04-configuration.md).
 
 ## Connections
 
-- Service: hr-payroll-core. Contract: 3 files, 246 operations.
+- Service: hr-payroll-core. Contract: 3 files, 250 operations.
+<!-- BEGIN FROM MODULE-MAP -->
+- Tables (68, in the database of hr-payroll-core, schema `medicuria_hr`): every table.
+- Sends: shifts read by M02, M37 and clinical-core; leavers and new accounts to staff-signin.
+- Receives: no event.
+- Code, web folders and first tests: [module map](../../architecture/MODULE-MAP.md).
+<!-- END FROM MODULE-MAP -->
 - Tells clinical and operations services who is on shift; alerts (M37) follow the published roster.
 - Leaving closes the sign-in in identity and access (M33).
 - Clinical privileges are approved in M33, not here.
@@ -127,6 +136,7 @@ How settings work: [configuration](../04-configuration.md).
 - The shortest rest between two shifts has no starting value (`min_rest_hours`).
 - The hospital must enter its salary rules. Tax and social security rules have no legal approval from this project.
 - No bank or social security service is connected.
+- Five pay settings are kept but not used yet: currency, pay day, hours in a month, last day for changes and 13th month. Their names say so.
 - None of the 43 acceptance items of this module is accepted. Automatic tests on GitHub use fictional data; they are not hospital approval.
 
 ## Traceability

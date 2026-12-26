@@ -1,0 +1,62 @@
+openapi: 3.1.0
+info:
+  title: Medicuria M18 portal accounts, staff side
+  version: 1.0.0
+  description: >-
+    Opening a patient's portal account: invitation, identity check, opening. Each step keeps its person and time and writes its audit row in the same
+    transaction. Without the reference of the identity check no account opens. Whether one person may take all three steps is the hospital setting
+    m18.onePersonOpensAccount (yes as shipped); the database enforces it with a stamp on the row (V1572).
+servers:
+  - url: /api/v1/portal
+security:
+  - staffToken: []
+paths:
+  /accounts/opening-rule:
+    get:
+      operationId: readAccountOpeningRule
+      summary: Whether the person who invites may also check the identity and open the account (m18:read).
+      responses:
+        '200': {description: The rule in force, content: {application/json: {schema: {type: object, required: [onePerson], properties: {onePerson: {type: boolean}}}}}}
+        '403': {description: permission_denied}
+  /accounts:
+    post:
+      operationId: invitePatient
+      parameters:
+        - {name: Idempotency-Key, in: header, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [subjectRef], properties: {subjectRef: {type: string, format: uuid}}}}}
+      responses:
+        '201': {description: INVITED, content: {application/json: {schema: {$ref: '#/components/schemas/Account'}}}}
+        '409': {description: duplicate_open_account}
+  /accounts/{id}/verify:
+    post:
+      operationId: verifyAccount
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: Idempotency-Key, in: header, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [expectedVersion, evidenceRef], properties: {expectedVersion: {type: integer, minimum: 1}, evidenceRef: {type: string, minLength: 3, maxLength: 160}}}}}
+      responses:
+        '200': {description: VERIFIED, content: {application/json: {schema: {$ref: '#/components/schemas/Account'}}}}
+        '403': {description: 'permission_denied, or independent_checker_required when the hospital wants another person'}
+        '409': {description: stale_version or invalid_transition}
+  /accounts/{id}/activate:
+    post:
+      operationId: activateAccount
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: Idempotency-Key, in: header, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [expectedVersion], properties: {expectedVersion: {type: integer, minimum: 1}}}}}
+      responses:
+        '200': {description: ACTIVE, content: {application/json: {schema: {$ref: '#/components/schemas/Account'}}}}
+        '403': {description: 'permission_denied, or independent_checker_required when the hospital wants another person'}
+        '409': {description: stale_version or invalid_transition}
+components:
+  securitySchemes:
+    staffToken: {type: http, scheme: bearer, bearerFormat: JWT}
+  schemas:
+    Account: {type: object, required: [id, status, version], properties: {id: {type: string, format: uuid}, status: {type: string}, version: {type: integer, minimum: 1}}}

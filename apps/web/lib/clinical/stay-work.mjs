@@ -12,7 +12,7 @@ const STATES={
  RESULT_NOT_READ:{en:"result back, not marked as read",fr:"résultat rendu, pas marqué comme lu"},
  TASK_OPEN:{en:"not done yet",fr:"pas encore faite"},
  PROPOSED:{en:"asked for, no time yet",fr:"demandée, sans horaire"},BOOKED:{en:"booked",fr:"programmée"},PRE_OP_VERIFIED:{en:"ready to start",fr:"prête à commencer"},
- REQUESTED:{en:"waiting for the blood bank",fr:"en attente de la banque du sang"},ACKNOWLEDGED:{en:"seen by the blood bank",fr:"vue par la banque du sang"},
+ REQUESTED:{en:"waiting for the blood bank",fr:"en attente de la banque de sang"},ACKNOWLEDGED:{en:"seen by the blood bank",fr:"vue par la banque de sang"},
  CROSSMATCHED:{en:"cross-matched",fr:"compatibilité testée"},RESERVED:{en:"blood reserved",fr:"sang réservé"},
 };
 const PRODUCTS={PACKED_RED_CELLS:{en:"Packed red cells",fr:"Culot globulaire"},WHOLE_BLOOD:{en:"Whole blood",fr:"Sang total"},PLATELETS:{en:"Platelets",fr:"Plaquettes"},PLASMA:{en:"Plasma",fr:"Plasma"}};
@@ -43,7 +43,9 @@ export function stayWork(clinical,theatre,blood,lang){
   // Why "Cancel" is not offered.
   why:i.mayCancel?null:!i.cancellable?(fr?"Le résultat est rendu : il reste à lire.":"The result is back: it still has to be read."):(fr?"Vous n’avez pas le droit de l’annuler. Demandez au service concerné.":"You may not cancel this. Ask the department.")}));
  const unread=k=>KINDS[k][l]+(fr?" : lecture impossible ici. Vérifiez avec le service.":" could not be read here. Check with the department.");
- const gaps=clinical?clinical.unavailable.map(u=>KINDS[u?.kind]?unread(u.kind):(fr?"Une partie du travail en cours n’a pas pu être lue.":"Part of the open work could not be read.")):["lab","imaging","task"].map(unread);
+ // "forbidden": the job may not see this kind of work; nothing failed, and trying again never helps.
+ const hidden=k=>KINDS[k][l]+(fr?" : votre poste ne voit pas ces demandes. Vérifiez avec le service.":": your job does not see these orders. Check with the department.");
+ const gaps=clinical?clinical.unavailable.map(u=>KINDS[u?.kind]?(u.reason==="forbidden"?hidden:unread)(u.kind):(fr?"Une partie du travail en cours n’a pas pu être lue.":"Part of the open work could not be read.")):["lab","imaging","task"].map(unread);
  if(!theatre)gaps.push(unread("theatre"));
  if(!blood)gaps.push(unread("blood"));
  if(clinical?.truncated)gaps.push(fr?"Il y en a d’autres : ouvrez le dossier complet.":"There are more: open the full record.");

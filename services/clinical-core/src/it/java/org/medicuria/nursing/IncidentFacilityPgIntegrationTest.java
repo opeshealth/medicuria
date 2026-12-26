@@ -92,6 +92,21 @@ final class IncidentFacilityPgIntegrationTest {
   assertFalse(lists(incidents(f).list(assignee,"assigned",100),id.toString()));
   refused("not_found",()->extras.additions(assignee,id));
  }
+ /** A job without any incident right that was given an incident reads that one, and nothing else. */
+ @Test void anAssigneeWithoutIncidentRightsReadsOnlyWhatWasGiven()throws Exception{
+  ready();var f=new NursingFixture();var director=f.who(CAPS);var plain=f.who(Set.of("bed:read"));var other=f.who(Set.of("bed:read"));
+  java.util.function.Supplier<UUID> report=()->UUID.fromString((String)incidents(f).report(f.who(CAPS),UUID.randomUUID(),new IncidentJdbc.ReportInput("NEAR_MISS","NO_HARM","synthetic report",null,"Reception",
+   null,null,null,null,null,null,true),f.now).body().get("incidentId"));
+  UUID given=report.get(),notGiven=report.get();
+  incidents(f).followUp(director,UUID.randomUUID(),given,"ASSIGN",1,plain.actorId(),"please look");
+  var rows=(List<?>)incidents(f).list(plain,"assigned",100).get("incidents");
+  assertEquals(1,rows.size());assertEquals(given.toString(),((Map<?,?>)rows.getFirst()).get("incidentId"));
+  assertEquals(List.of(),incidents(f).list(other,"assigned",100).get("incidents"),"nobody else sees it");
+  refused("permission_denied",()->incidents(f).list(plain,"mine",100));refused("permission_denied",()->incidents(f).list(plain,"unit",100));
+  var extras=new org.medicuria.incidents.IncidentDraftsAndAdditions(f::scoped,NursingFixture.AUTH);
+  assertEquals(List.of(),extras.additions(plain,given).get("additions"));
+  refused("permission_denied",()->extras.additions(plain,notGiven));refused("permission_denied",()->extras.additions(other,given));
+ }
  private static void insertFollowUp(NursingFixture f,TrustedAccessContext a,UUID incident,long revision)throws java.sql.SQLException{
   try(var c=f.scoped(a).open();var s=c.prepareStatement("INSERT INTO incident_follow_up_events (tenant_id,facility_id,event_id,incident_id,command_id,kind,revision,note,recorded_by,authorization_ref) VALUES (?,?,?,?,?,'CLOSE',?,'synthetic',?,'SYNTH-AUTH-REF')")){
    int i=1;for(Object v:new Object[]{a.tenantId(),a.facilityId(),UUID.randomUUID(),incident,UUID.randomUUID(),revision,a.actorId()})s.setObject(i++,v);

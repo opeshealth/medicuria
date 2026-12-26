@@ -367,7 +367,8 @@ test('a read the job has no right to is not made, and the rest of the page stays
   calls = hospital({ 'GET clinical/clinical/nursing/handover-notes': { notes: [] } });
   await as('jobreceptionist', () => SCREENS['reception:w-handover'].list.load(ctx('reception')));
   assert.ok(!calls.some((c) => c.path.endsWith('my-handovers')));
-  await assert.rejects(as('midwife', () => SCREENS['w-handover'].list.load(ctx('maternity'))), (e) => /not read them yet/.test(e.message));
+  // The surgeon may write a handover and not read them (the midwife reads them since 24 December).
+  await assert.rejects(as('jobsurgeon', () => SCREENS['w-handover'].list.load(ctx('doctor'))), (e) => /not read them yet/.test(e.message));
   calls = hospital({ 'GET clinical/clinical/incidents': { incidents: [] } });
   await as('jobdoctor', () => SCREENS['w-incidents'].list.load(ctx('doctor')));
   assert.deepEqual(calls.map((c) => c.query.scope), ['mine']);
@@ -381,7 +382,7 @@ test('tasks: a job outside nursing reads its department’s work; the head sees 
 });
 test('a job that cannot search the registry looks among the latest patients, by name, number or birth date', async () => {
   const p = (n, o) => ({ patientId: U(n), legalName: 'Essai Éloïse', patientNumber: 'SPH-0000123', dateOfBirth: '1990-12-24', estimatedAgeYears: null, administrativeSex: 'FEMALE', identityStatus: 'VERIFIED', ...o });
-  const calls = hospital({ 'GET clinical/clinical/patients': { items: [p(70), p(71, { legalName: 'Other Person', patientNumber: 'SPH-0000124', dateOfBirth: null })] } }), find = (t) => as('jobnurse', () => SCREENS['w-patients'].list.search.load(ctx('nurse'), t));
+  const calls = hospital({ 'GET clinical/clinical/patients': { items: [p(70), p(71, { legalName: 'Other Person', patientNumber: 'SPH-0000124', dateOfBirth: null })] } }), find = (t) => as('jobtriagenurse', () => SCREENS['w-patients'].list.search.load(ctx('nurse'), t));
   for (const t of ['eloise', '0000123', '24/12/1990']) assert.deepEqual((await find(t)).map((r) => r.id), [U(70)], t);
   assert.ok(calls.every((c) => c.method === 'GET'));
   await assert.rejects(find('nobody'), (e) => /50 latest/.test(e.message));

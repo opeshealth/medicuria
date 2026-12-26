@@ -34,6 +34,17 @@ flowchart LR
   F -->|failure| H
 ```
 
+**Demo and live.** Both are updated from a merged commit, the demo first. The same script does the work; it makes the backup, changes the database, swaps the services and checks sign-in. Never do these steps by hand.
+
+| Where | Command |
+|---|---|
+| Demo, on the owner's computer, in Git Bash | `bash deploy/release/deploy.sh "$(git rev-parse HEAD)" --target demo` |
+| Live, on the server, in the release folder of that commit | `bash deploy/live/deploy-release.sh <full commit>`, first with `--rehearse`, then with `--dry-run` |
+| Go back, demo | `bash deploy/release/rollback.sh --target demo` |
+| Go back, live | `bash deploy/live/rollback-release.sh <the commit that was deployed>` |
+
+Choose a quiet hour for live. What the server must have ready is written at the top of each script. The address and the keys of the server are not in this repository.
+
 **Going back.** The earlier programs return. **The database does not go back**, so nothing that staff typed is lost. Database changes only add things, so that the earlier programs can still work with them. The payment checks may be switched off after going back, because the earlier programs cannot answer them; the cash desk then checks by hand. Restoring a backup loses everything typed after it: that is a last resort and a decision of the hospital's management.
 
 **Backup.** Every night, and before each release: all databases, the keys, the documents and the settings, encrypted. It is copied to a second place when one is set. A set is complete only when its `.sha256` file exists. **A set cannot be opened without the passphrase.** Two people keep it away from the server.

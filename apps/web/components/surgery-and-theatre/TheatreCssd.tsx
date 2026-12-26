@@ -14,7 +14,7 @@ import {StateMessage} from "../dashboards/kit";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {Card,Empty,Head,Pill,Table,cx,type Chip,type PillTone} from "../drawn-work/DrawnWork";
 import {Crumb,FormDialog,Grid2,Kv,ListShell,Stack,pick,type FieldSpec,type L} from "../drawn-work/DrawnKit";
-import {useStaffNames} from "../notes/use-staff-names";
+import {colleague,useStaffNames} from "../notes/use-staff-names";
 import {w13} from "../drawn-work/words13";
 import {TheatreShell} from "./TheatreShell";
 import {THEATRE_ROUTES,cyclePath,setPath} from "./theatre-routes";
@@ -54,7 +54,7 @@ export function TheatreCssdScreen({view,id}:{view:CssdView|"set"|"cycle";id?:str
  const who=(ref:string)=>patientLabel(identities[ref],l);
  const openCases=useTheatreCases();
  const staffNames=useStaffNames();
- const staffName=(id:string|null)=>id?staffNames.people.find(p=>p.practitionerId.toLowerCase()===id.toLowerCase())?.displayName??"—":"—";
+ const staffName=(id:string|null)=>id?colleague(staffNames,id)?.displayName??"—":"—";
 
  const stateWord=(s:string)=>{const c=SET_CHIPS.find(x=>x[1]===s);return c?w(c[0]):s==="QUARANTINE"?pick(l,"Quarantined","En quarantaine"):s;};
  const cycleWord=(s:string)=>s==="RUNNING"?w("Running"):s==="RELEASED"?w("Released"):s==="FAILED"?w("Failed"):s==="RECALLED"?w("Recalled"):s==="CHECK"?pick(l,"Waiting for release","En attente de libération"):s;

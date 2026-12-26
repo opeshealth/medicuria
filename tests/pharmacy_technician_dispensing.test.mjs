@@ -5,6 +5,8 @@ import assert from "node:assert/strict";
 import {existsSync,readFileSync} from "node:fs";
 import {pharmacySettingBody,DISPENSING_KEYS} from "../apps/web/lib/pharmacy/settings.ts";
 import roleNav from "../apps/web/lib/app-shell/role-nav.mjs";
+import {moduleStatus} from "../apps/web/lib/app-shell/module-status.mjs";
+import {pharmacyRoute} from "../apps/web/components/pharmacy/drawn/route.ts";
 
 const read=f=>readFileSync(new URL("../"+f,import.meta.url),"utf8").replace(/\r\n/g,"\n");
 const rows=read("deploy/synthetic/init/pilot-roles.catalog").split("\n").filter(l=>l&&!l.startsWith("#")).map(l=>l.split("|"));
@@ -49,4 +51,33 @@ test("the technician's menu opens the dispensing pages and keeps the pages it ha
  const page=read("apps/web/app/workforce/clinical/[screenId]/page.tsx");
  assert.ok(page.includes('drawnRole==="R12"&&shellState.pharmacyDispenser==="technician"'));
  assert.ok(existsSync(new URL("../apps/web/components/pharmacy/drawn/route.ts",import.meta.url)));
+});
+
+test("the technician's Inventory and Procurement open the pharmacy's drawn pages, not the general stores forms",()=>{
+ const items=roleNav.drawn["JOB-PHARMACYTECHNICIAN"].sections.flatMap(x=>x.items),of=id=>items.filter(i=>i.ids?.includes(id));
+ const pharmacist=roleNav.drawn["JOB-PHARMACIST"].sections.flatMap(x=>x.items).find(i=>i.ids?.includes("M22-S01"));
+ assert.equal(of("M22-S01").length,1);
+ for(const k of ["en","fr","href","area"])assert.equal(of("M22-S01")[0][k],pharmacist[k],k);
+ assert.equal(of("M21-S01")[0].en,"Procurement");
+ assert.deepEqual(pharmacyRoute("M21-S01",{}),{page:"procurement"});
+ assert.deepEqual(pharmacyRoute("M22-S01",{}),{page:"inventory"});
+ // No address is kept back from the drawn pages for this job: the exception that opened the general forms is gone.
+ const page=read("apps/web/app/workforce/clinical/[screenId]/page.tsx");
+ assert.ok(page.includes('pharmacyTechnician&&!("none" in pharmacyRoute('));
+ assert.ok(!page.includes("M21-|M22-S01$"));
+ // What both pages ask of the service is a right this job already holds.
+ for(const p of ["m22:request","m22:read"])assert.ok(held("pharmtech","operations").includes(p),p);
+});
+
+test("the technician still reaches the drawn purchase requisitions, from a worded button that needs the right to write one",()=>{
+ for(const p of ["m21:read","m21:create"])assert.ok(held("pharmtech","operations").includes(p),p);
+ const page=read("apps/web/components/stores/PharmacyMedicineRequests.tsx");
+ assert.match(page,/useCapabilities\("operations",\["m21:create"\]\)/);
+ assert.match(page,/buys&&<B icon=\{FilePlus\} href="\/workforce\/procurement\/purchase-requisitions">\{say\("Purchase requisitions","Demandes d’achat"\)\}/);
+ // The page's own gate: procurement must be open to the job, which it is for a holder of any procurement right.
+ assert.match(read("apps/web/components/stock-office/StockPageRoute.tsx"),/statuses\[area\];\n if\(access==="role"\|\|access==="off"\)redirect/);
+ const module=JSON.parse(read("apps/web/lib/app-shell/catalog.json")).groups.flatMap(g=>g.modules).find(m=>m.id==="M21");
+ const status=permissions=>moduleStatus(module,{[module.originEnv]:"set",MEDICURIA_M21_ENABLED:"true"},{signedIn:true,identityReady:true},{operations:{ok:true,permissions}});
+ assert.equal(status(held("pharmtech","operations")),"available");
+ assert.equal(status(["m22:read"]),"role");
 });

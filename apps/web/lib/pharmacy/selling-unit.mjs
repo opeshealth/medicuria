@@ -38,21 +38,62 @@ export function sellingUnitLabel(formulation, lang) {
   return fr ? `vendu par lot de ${u.size} ${c.plural.fr}` : `sold per pack of ${u.size} ${c.plural.en}`;
 }
 
+/** What several of a pack are called. The plural of "tablet" and the like is not here: a pack of several tablets is called a pack. */
+const MANY = {B: ["boxes", "boîtes"], TIN: ["tins", "boîtes métalliques"], PKT: ["packets", "paquets"]};
+
+/** The words of a pack of several ("box of 8", "pack of 30 tablets"), or null when it is sold one by one or the note is not understood. */
+function severalPack(formulation, lang) {
+  const u = sellingUnit(formulation);
+  if (!u || u.size === 1) return null;
+  const fr = lang === "fr", c = CONTAINERS[u.container], of = fr ? "de" : "of", what = c.box ? "" : ` ${c.plural[fr ? "fr" : "en"]}`;
+  const one = c.box ? c[fr ? "fr" : "en"] : fr ? "lot" : "pack", many = c.box ? MANY[u.container][fr ? 1 : 0] : fr ? "lots" : "packs";
+  return {size: u.size, one, many, pack: `${one} ${of} ${u.size}${what}`, packs: `${many} ${of} ${u.size}${what}`};
+}
+
 /**
- * What a typed quantity means in packs: "2 × box of 14 (28 in all)". Prescribing, dispensing and stock all count packs as listed, so a tablet
- * count typed by mistake shows itself ("14 × box of 14 (196 in all)"). Empty while the quantity is not a number above zero, or when the medicine
+ * What a typed quantity means in packs: "2 boxes of 14 = 28 in all". Prescribing, dispensing and stock all count packs as listed, so a tablet
+ * count typed by mistake shows itself ("14 boxes of 14 = 196 in all"). Empty while the quantity is not a number above zero, or when the medicine
  * carries no pack note: nothing is guessed. A note that is not understood is repeated as written.
  */
 export function quantityInPacks(quantity, formulation, lang) {
   const typed = String(quantity ?? "").trim(), raw = String(formulation ?? "").trim(), q = Number(typed), fr = lang === "fr";
   if (!/^\d+(?:\.\d+)?$/.test(typed) || !(q > 0)) return "";
-  const n = fr ? String(q).replace(".", ",") : String(q), u = sellingUnit(raw);
-  if (!u) return /^pack\s+(?!not stated)\S/i.test(raw) ? `${n} × ${raw}` : "";
-  const c = CONTAINERS[u.container], lot = fr ? "lot" : "pack";
-  if (u.size === 1) return `${n} × ${c[fr ? "fr" : "en"]}`;
-  const pack = c.box ? `${c[fr ? "fr" : "en"]} ${fr ? "de" : "of"} ${u.size}` : `${lot} ${fr ? "de" : "of"} ${u.size} ${c.plural[fr ? "fr" : "en"]}`;
-  const all = Math.round(q * u.size * 10000) / 10000;
-  return `${n} × ${pack} (${fr ? String(all).replace(".", ",") : all} ${fr ? "au total" : "in all"})`;
+  const show = v => (fr ? String(v).replace(".", ",") : String(v)), u = sellingUnit(raw);
+  if (!u) return /^pack\s+(?!not stated)\S/i.test(raw) ? `${show(q)} × ${raw}` : "";
+  const p = severalPack(raw, lang);
+  if (!p) return `${show(q)} × ${CONTAINERS[u.container][fr ? "fr" : "en"]}`;
+  return `${show(q)} ${q > 1 ? p.packs : p.pack} = ${show(Math.round(q * p.size * 10000) / 10000)} ${fr ? "au total" : "in all"}`;
+}
+
+/** The name of the quantity field for a medicine sold in a pack of several: "Boxes to hand over (box of 8)". Empty otherwise: the usual name stays. */
+export function packFieldLabel(formulation, lang) {
+  const p = severalPack(formulation, lang);
+  return p ? `${p.many[0].toUpperCase()}${p.many.slice(1)} ${lang === "fr" ? "à remettre" : "to hand over"} (${p.pack})` : "";
+}
+
+/**
+ * A count of single ones typed where packs are counted: how many packs hold it (rounded up), with the words of the button that writes it. Nothing is
+ * changed by itself. Null when there is nothing to propose: not a whole number, already the same number, or not sold in a pack of several.
+ */
+export function singlesAsPacks(quantity, formulation, lang) {
+  const typed = String(quantity ?? "").trim(), p = severalPack(formulation, lang), q = Number(typed);
+  if (!p || !/^\d{1,6}$/.test(typed) || q < 1) return null;
+  const packs = Math.ceil(q / p.size), name = packs > 1 ? p.many : p.one;
+  if (packs === q) return null;
+  return {packs: String(packs), words: lang === "fr" ? `Je voulais dire ${q} à l’unité : écrire ${packs} ${name}` : `I meant ${q} single ones: write ${packs} ${name}`};
+}
+
+/** The unit in which the pharmacy's rules, stock and prices count a medicine: one pack as it is sold. */
+export const PACK_UNIT = "UNIT";
+
+/** What to say when a quantity to hand over is written in another unit than the one the pharmacy counts. Nothing is converted. Empty when it fits. */
+export function otherUnitAsked(unit, formulation, lang) {
+  const u = String(unit ?? "").trim().toUpperCase();
+  if (!u || u === PACK_UNIT) return "";
+  const label = sellingUnit(formulation) ? ` (${sellingUnitLabel(formulation, lang)})` : "";
+  return lang === "fr"
+    ? `La pharmacie et la facture comptent ce médicament tel qu’il est vendu${label}. Dans une autre unité, la pharmacie peut le refuser et le prix peut être faux. Choisissez « unité ».`
+    : `The pharmacy and the bill count this medicine as it is sold${label}. In another unit the pharmacy may refuse it and the price may be wrong. Choose "unit".`;
 }
 
 /** A medicine name followed by its selling unit. */

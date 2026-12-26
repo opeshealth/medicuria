@@ -4,10 +4,14 @@
 import {call as operations} from "../../../facility-configuration/api";
 import {screenPath} from "../../../app-shell/workforce-routes.mjs";
 import {stateWord as word} from "../../../../components/reliability/state-words";
+import {drawnWord} from "./facility-reads";
+import {SPEC} from "../spec.ts";
 import {fromThrown,versions,s,plain,row,stateOf,type R,type Binding} from "./shared";
 import {opsTransition,opsCreate} from "./operations-calls";
 
 const tplFields=new Map<string,R>();
+/** The languages as chosen in the form ("French and English|Français et anglais"), in the reader's language; the older form's codes keep their words. */
+const LANGS=SPEC.screens.templates.f.find(f=>f.k==="lang")?.opts??"";
 const TPL_STATE:Record<string,string>={DRAFT:"DRAFT",APPROVED:"SUBMITTED",PUBLISHED:"PUBLISHED",RETIRED:"RETIRED"};
 
 export const TEMPLATES:Binding={
@@ -16,7 +20,7 @@ export const TEMPLATES:Binding={
  map:(r,ctx)=>{const f=(r.fields as R)||{};versions.set("o:"+s(r.id),Number(r.version));tplFields.set(s(r.id),f);
   const name=plain(f.title)||plain(f.templateRef);
   return row(s(r.id),TPL_STATE[s(r.status)]??stateOf(r.status),
-   {name,module:plain(f.description),lang:word(ctx.lang,f.language),sections:"",rules:"",
+   {name,module:plain(f.description),lang:drawnWord(LANGS,s(f.language),ctx.lang)===s(f.language)?word(ctx.lang,f.language):drawnWord(LANGS,s(f.language),ctx.lang),sections:"",rules:"",
     keep:s(f.retentionPeriodMonths)?String(Math.round(Number(f.retentionPeriodMonths)/12)):""},{title:name,links:[{label:ctx.lang==="fr"?"Ouvrir l’outil de conception":"Open the designer",href:screenPath("M31-S02")},
      {label:ctx.lang==="fr"?"Aperçu":"Preview",href:screenPath("M31-S03")}]});},
  why:["Templates are designed (sections, fields, both languages) on the template designer screen; the drawn create form is not sent from here. Send for approval records the approval by a second person, Approve publishes it, Refuse (a second person) keeps it as refused, New version starts a draft naming the one it replaces, and Withdraw retires it.",

@@ -7,8 +7,8 @@ import java.util.regex.Pattern;
 import org.medicuria.security.TrustedAccessContext;
 
 /**
- * Governed, versioned, maker-checker configuration of the safety platform and of M07 (table safety_governed_config, V051). It ships EMPTY. Nothing here
- * supplies clinical content: kinds define the SHAPE a reviewed payload must have; the payloads themselves (which fields are rule inputs, which freshness
+ * Governed, versioned, maker-checker configuration of the safety platform and of M07 (table safety_governed_config, V051). The table ships EMPTY. Two
+ * technical lists come with Medicuria and count while the hospital has none in force (V1402, {@link #SHIPPED_VERSION}). Nothing here supplies clinical content: kinds define the SHAPE a reviewed payload must have; the payloads themselves (which fields are rule inputs, which freshness
  * rule applies, which terminology systems are accepted, which allergy entries feed which consumer code) belong to the hospital's clinical content owner.
  * Consumers must treat an absent ACTIVE configuration as "refuse", never as "allow". Capabilities: safety:config:propose (maker), safety:config:approve (checker).
  */
@@ -16,6 +16,8 @@ public final class SafetyGovernedConfig {
  private SafetyGovernedConfig(){}
  public static final String REGISTRY="SAFETY_INPUT_REGISTRY",FRESHNESS="SAFETY_FRESHNESS_RULES",M07_TERMINOLOGY="M07_TERMINOLOGY_BINDINGS",M07_FEED_POLICY="M07_FEED_POLICY",M07_FEED_CODE_MAP="M07_FEED_CODE_MAP";
  public static final Set<String> KINDS=Set.of(REGISTRY,FRESHNESS,M07_TERMINOLOGY,M07_FEED_POLICY,M07_FEED_CODE_MAP);
+ /** Version written in the log for a list that comes with Medicuria (safety_shipped_config, V1402). No hospital version ever reaches it. */
+ public static final int SHIPPED_VERSION=1_000_000;
  public record Config(String kind,int version,String status,Map<String,Object> payload){}
  private static final Pattern EVIDENCE=Pattern.compile("^[A-Za-z0-9][A-Za-z0-9:/_.\\-]{5,255}$");
  private static final Pattern IDENT=Pattern.compile("^[a-z][a-z0-9_.]{2,63}$"),FIELD=Pattern.compile("^[a-z][a-z0-9_.]{1,63}$"),TOKEN=Pattern.compile("^[A-Za-z0-9_.:\\-]{2,64}$");
@@ -101,11 +103,18 @@ public final class SafetyGovernedConfig {
  }
 
  public static Optional<Config> active(Connection c,UUID tenant,String kind) throws SQLException {
-  return SafetySql.one(c,"SELECT config_kind,config_version,status,payload::text FROM safety_governed_config WHERE tenant_id=? AND config_kind=? AND status='ACTIVE'",
+  var own=SafetySql.one(c,"SELECT config_kind,config_version,status,payload::text FROM safety_governed_config WHERE tenant_id=? AND config_kind=? AND status='ACTIVE'",
    r->new Config(r.getString(1),r.getInt(2),r.getString(3),SafetyJson.parseObject(r.getString(4))),tenant,kind);
+  return own.isPresent()?own:shipped(c,kind);
+ }
+ /** The list that comes with Medicuria for this kind; empty for every kind that holds a decision of the hospital. */
+ private static Optional<Config> shipped(Connection c,String kind) throws SQLException {
+  if(!REGISTRY.equals(kind)&&!M07_TERMINOLOGY.equals(kind))return Optional.empty();
+  return SafetySql.one(c,"SELECT safety_shipped_config(?)::text",r->new Config(kind,SHIPPED_VERSION,"ACTIVE",SafetyJson.parseObject(r.getString(1))),kind);
  }
  /** A specific version (ACTIVE or RETIRED) - used to interpret a registry version recorded in the log. */
  public static Optional<Config> version(Connection c,UUID tenant,String kind,int version) throws SQLException {
+  if(version==SHIPPED_VERSION)return shipped(c,kind);
   return SafetySql.one(c,"SELECT config_kind,config_version,status,payload::text FROM safety_governed_config WHERE tenant_id=? AND config_kind=? AND config_version=? AND status IN ('ACTIVE','RETIRED')",
    r->new Config(r.getString(1),r.getInt(2),r.getString(3),SafetyJson.parseObject(r.getString(4))),tenant,kind,version);
  }

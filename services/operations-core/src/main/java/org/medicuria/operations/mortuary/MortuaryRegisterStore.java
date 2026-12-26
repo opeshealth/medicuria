@@ -258,7 +258,9 @@ public final class MortuaryRegisterStore {
      // Both are asked by the page; an older page sends only the note, which is then the evidence kept.
      String who=s.name()==null||s.name().isBlank()?null:text(s.name(),2,300),proof=s.identityEvidence()==null||s.identityEvidence().isBlank()?null:text(s.identityEvidence(),3,300);
      if((who==null)!=(proof==null))throw new WorkflowViolation("invalid_mortuary_record");
-     sql="identification='IDENTIFIED',checked_by=?,decision_reason=?,identified_name=?,identity_evidence=?";args=new Object[]{a.actor(),note,who,proof};
+     // The police note may already stand here and is never overwritten (V940): a note given now would be lost, so it is refused instead of dropped.
+     if(note!=null&&r.decisionReason()!=null&&who==null)throw new WorkflowViolation("invalid_mortuary_record");
+     sql="identification='IDENTIFIED',checked_by=?,decision_reason=COALESCE(decision_reason,?),identified_name=?,identity_evidence=?";args=new Object[]{a.actor(),note,who,proof};
     }
     case "INTAKE:POLICE_NOTIFIED"->{
      a.require("m27:review");need(st,"DONE");
@@ -318,7 +320,7 @@ public final class MortuaryRegisterStore {
     nested.executeWithoutResult(x->messages.sendToStaff(a,"M27",UUID.nameUUIDFromBytes((cmd+"|"+who+"|release").getBytes(StandardCharsets.UTF_8)),who,
      "Release of a body: your authorisation / Sortie d’un corps : votre autorisation",
      "The documents of release "+r.recordRef()+" are checked. Open Mortuary > Release review.\nLes pièces de la sortie "+r.recordRef()+" sont vérifiées. Ouvrez Morgue > Autorisation de sortie.","en"));
-   }catch(RuntimeException e){LOG.log(System.Logger.Level.ERROR,"mortuary_release_message_not_delivered command="+cmd,e);}
+   }catch(RuntimeException e){LOG.log(System.Logger.Level.ERROR,"mortuary_release_message_not_delivered command="+cmd+" "+e.getClass().getSimpleName());}
   }
  }
  /**

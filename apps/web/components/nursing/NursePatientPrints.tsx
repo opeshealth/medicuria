@@ -24,7 +24,8 @@ import {OBSERVATION_CODES} from "../../lib/care-chart/care-chart.mjs";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import {allergyGapWords} from "../../lib/allergies/allergy-reading.mjs";
 import {usePatientIdentities} from "../shared-pickers/pickers";
-import {staffName,useStaffNames} from "../notes/use-staff-names";
+import {staffName} from "../notes/use-staff-names";
+import {useWardStaff} from "./use-ward-staff";
 import {listClass} from "./NurseKit";
 import {VOID_STATES,readCode,type Reading} from "./WardRound";
 import {WARD_ROUND_TEXT} from "./ward-round.mjs";
@@ -90,7 +91,7 @@ function usePatientDocuments(patientId:string,encounterId:string){
  useFacilityProfile();
  const [shell]=useShellLanguage(),lang:Lang=shell==="fr"?"fr":"en",t=TEXT[lang];
  const pid=patientId.toLowerCase(),enc=encounterId.toLowerCase();
- const who=usePatientIdentities([pid])[pid],allergyEn=usePatientAllergyStatus(pid,"en"),allergyFr=usePatientAllergyStatus(pid,"fr"),staff=useStaffNames();
+ const who=usePatientIdentities([pid])[pid],allergyEn=usePatientAllergyStatus(pid,"en"),allergyFr=usePatientAllergyStatus(pid,"fr"),staff=useWardStaff();
  const [busy,setBusy]=useState<DocId|null>(null),[failed,setFailed]=useState(false),[doc,setDoc]=useState<Filled|null>(null);
  const mounted=useRef(true);
  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);

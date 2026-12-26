@@ -45,6 +45,12 @@ How settings work: [configuration](../04-configuration.md).
 ## Connections
 
 - Service: operations-core. No contract file.
+<!-- BEGIN FROM MODULE-MAP -->
+- Tables (13, in the database of operations-core, schema `medicuria_operations`): `m36_*`.
+- Sends: `m36.reading.accepted` and others, own outbox, only counted by analytics-feed.
+- Receives: no event.
+- Code, web folders and first tests: [module map](../../architecture/MODULE-MAP.md).
+<!-- END FROM MODULE-MAP -->
 - Readings are meant for vital signs (M06) and laboratory (M11).
 - The equipment itself is in M23.
 

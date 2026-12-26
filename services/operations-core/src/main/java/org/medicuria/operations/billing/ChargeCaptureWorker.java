@@ -24,7 +24,7 @@ public class ChargeCaptureWorker implements SmartLifecycle {
  private static final String PREFIX="MEDICURIA_M19_CAPTURE_";
  /** Governed M19 setting: minutes of already-read activity each run reads again (default 15, never less). */
  static final String OVERLAP_SETTING="charge_capture_overlap_minutes";
- /** Governed M19 settings: seconds between runs while there is new activity (default 10, as fixed in code before) and the longest idle back-off (default 60). */
+ /** Governed M19 settings: seconds between runs while there is new activity (default 10, as fixed in code before) and the longest idle back-off (default 20). */
  static final String INTERVAL_SETTING="charge_capture_interval_seconds",IDLE_MAX_SETTING="charge_capture_idle_max_seconds";
  private static final int PAGE=500;
  /** {@code cursor} names the high-water mark; it is the kind itself unless one kind is read from two places. */
@@ -43,9 +43,7 @@ public class ChargeCaptureWorker implements SmartLifecycle {
   // One item per bed assignment. No per-night rule is applied: the hospital has not configured one.
   new Source("BED",false,"SELECT x.ref,x.code,x.label,x.patient,x.encounter,1::numeric,x.at FROM (SELECT a.tenant_id,a.facility_id,a.assignment_id AS ref,w.ward_code AS code,w.ward_name AS label,a.patient_id AS patient,a.encounter_id AS encounter,a.assigned_at AS at "+
    "FROM bed_assignments a JOIN ward_beds b ON b.tenant_id=a.tenant_id AND b.facility_id=a.facility_id AND b.bed_id=a.bed_id JOIN ward_units w ON w.tenant_id=b.tenant_id AND w.facility_id=b.facility_id AND w.ward_id=b.ward_id) x WHERE x.tenant_id=? AND x.facility_id=?"),
-  // Consultation fee before triage (V486): one item per triage case, at its revision-one ARRIVAL event. The case is the visit.
-  new Source(ConsultationFeeService.KIND,false,"SELECT x.ref,'ARRIVAL','Consultation fee',x.patient,NULL::uuid,1::numeric,x.at FROM (SELECT tenant_id,facility_id,case_id AS ref,patient_id AS patient,created_at AS at "+
-   "FROM medicuria_triage_secure_outbox_quarantine WHERE event_type='ARRIVAL') x WHERE x.tenant_id=? AND x.facility_id=?"),
+  // The consultation fee is not here: it has two references that must not both be charged (ReceptionArrivalCharges).
   // A birth, for the mother: the way of birth is the code, so the hospital can price a normal, an assisted and a caesarean birth.
   // Twins are one delivery (the first baby). Read by the time it was written up, so a birth entered hours later is not missed.
   new Source("BIRTH",false,"SELECT x.ref,x.code,x.label,x.patient,NULL::uuid,1::numeric,x.at FROM (SELECT tenant_id,facility_id,birth_id AS ref,mode AS code,'Birth '||lower(mode) AS label,mother_patient_id AS patient,COALESCE(written_at,born_at) AS at "+
@@ -187,20 +185,24 @@ public class ChargeCaptureWorker implements SmartLifecycle {
  boolean runOnce(Settings s){
   if(!org.medicuria.operations.Issue71ModuleGateFilter.authorized("M19",System::getenv))return false;
   boolean work=false;
-  // Where the consultation fee is charged (M19 setting consultation_fee_charge_point): only one of the two arrival sources is read, so a visit
-  // is never charged at both triage and reception. Unreadable setting: the shipped TRIAGE, the behaviour before the setting existed.
-  boolean atReception=false;
+  // Where the consultation fee is charged (M19 setting consultation_fee_charge_point). RECEPTION reads the arrivals; the triage cases are read
+  // at both points and charged unless their arrival is. Unreadable setting: neither is read and no cursor moves, so the next run finds them all.
+  Boolean atReception=null;
   try{atReception=ReceptionArrivalCharges.atReception(reception.chargePoint(s.cell(),s.facility()));}
   catch(RuntimeException e){fail("m19 consultation fee charge point unreadable: {}",e.getClass().getSimpleName());}
-  if(atReception){
+  if(Boolean.TRUE.equals(atReception)){
    try{if(reception.read(s,()->source(s,false))>0)work=true;}
    catch(SQLException|RuntimeException e){fail("m19 capture of {} failed: {}",ReceptionArrivalCharges.CURSOR,e.getClass().getSimpleName());}
+  }
+  if(atReception!=null){
+   try{if(reception.cases(s,()->source(s,false))>0)work=true;}
+   catch(SQLException|RuntimeException e){fail("m19 capture of {} failed: {}",ConsultationFeeService.KIND,e.getClass().getSimpleName());}
   }
   // The emergency mark of each arrival, for the cashier's list (V1279). Read at both charge points; it never charges anything.
   try{if(reception.marks(s,()->source(s,false))>0)work=true;}
   catch(SQLException|RuntimeException e){fail("m19 capture of {} failed: {}",ReceptionArrivalCharges.MARKS,e.getClass().getSimpleName());}
-  // The source not in force keeps its cursor at now, so switching the setting later never charges the visits the other point already charged.
-  try{skipTo(s,atReception?ConsultationFeeService.KIND:ReceptionArrivalCharges.CURSOR);}
+  // At the charge point TRIAGE the arrivals' cursor stays at now, so switching the setting later never charges the arrivals triage already charged.
+  if(Boolean.FALSE.equals(atReception))try{skipTo(s,ReceptionArrivalCharges.CURSOR);}
   catch(RuntimeException e){fail("m19 capture cursor of the unused charge point not moved: {}",e.getClass().getSimpleName());}
   // The prescriptions before the supplies, so a medicine charged with its prescription is not charged again when it is prepared or handed over.
   if(!s.pharmacyUrl().isBlank()){
@@ -209,7 +211,6 @@ public class ChargeCaptureWorker implements SmartLifecycle {
   // One failing source never holds back the others, and its cursor stays where it was.
   for(Source source:SOURCES){
    if(source.pharmacy()&&s.pharmacyUrl().isBlank())continue;
-   if(atReception&&ConsultationFeeService.KIND.equals(source.kind()))continue;
    try{if(read(s,source)>0)work=true;}catch(SQLException|RuntimeException e){fail("m19 capture of {} failed: {}",source.cursor(),e.getClass().getSimpleName());}
   }
   if(!s.pharmacyUrl().isBlank()){

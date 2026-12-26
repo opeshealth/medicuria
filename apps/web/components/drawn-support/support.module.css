@@ -49,6 +49,10 @@
 .regForm :global(.cx-form){border:0;padding:0;margin:0;background:transparent}
 .regForm :global(.cx-form) input:focus-visible,.regForm :global(.cx-form) select:focus-visible,.regForm :global(.cx-form) textarea:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .regForm :global(.cx-form) input[type=file]{min-height:44px;padding:8px}
+/* The fields most records do not need, and the number of a patient the hospital does not know. */
+.regForm :global(.cx-form) summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--text);font-weight:600}
+.regForm :global(.cx-form) summary:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.regForm :global(.cx-form) details{border-top:1px solid var(--border);border-bottom:1px solid var(--border);padding:0 0 8px;margin:4px 0}
 .notConnected:global(.note),.notConnected{background:var(--warning-bg);color:var(--warning);border:1px solid var(--warning-border);border-radius:6px;padding:8px 12px}
 @media(max-width:700px){.regForm :global(.cx-form) input:not([type=checkbox]),.regForm :global(.cx-form) select,.regForm :global(.cx-form) textarea{min-height:48px}}
 .glass :global(.bars)>div>b{display:inline;height:auto;background:none;border-radius:0;font-weight:600;font-size:13px;white-space:nowrap;text-align:right}

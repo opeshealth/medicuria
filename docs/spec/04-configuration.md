@@ -14,11 +14,11 @@ Medicuria will run in more than 100 institutions. **Anything that differs betwee
 
 ## 2. How settings work today
 
-- The register has **712 settings** (24 December 2026, counted by `python tools/build_facility_settings.py --check`). Each entry holds the key, the name in both languages, the default, the reason for the default, the service that owns it and the right needed to change it.
+- The register has **730 settings** (24 December 2026, counted by `python tools/build_facility_settings.py --check`). Each entry holds the key, the name in both languages, the default, the reason for the default, the service that owns it and the right needed to change it.
 - Files: `registers/facility-settings.json` and one file per subject in `registers/facility-settings.d/`. `python tools/build_facility_settings.py` joins them into the list the web app shows. A hand edit of that list is overwritten.
 - The value itself is kept by the service that uses it, with every earlier version, the person, the time and the reason.
 - `tools/check_hardcoded_settings.py` fails when a hospital value is written in code. A constant that is truly not a hospital choice goes into `registers/hardcoded-settings-allowlist.json` with its reason.
-- **687 can be changed on a screen.** 25 are chosen at installation; the settings page shows them read-only and says where they are changed. `registers/facility-settings-forms.json` holds this for each setting without a module form, and the build fails for a setting that has no way to be changed.
+- **705 can be changed on a screen.** 25 are chosen at installation; the settings page shows them read-only and says where they are changed. `registers/facility-settings-forms.json` holds this for each setting without a module form, and the build fails for a setting that has no way to be changed.
 - Most changes apply at once. 19 need a restart of the service; the entry says so (`effect`).
 - Switching off one of 14 marked safety checks asks again with a warning.
 
@@ -33,7 +33,7 @@ Medicuria will run in more than 100 institutions. **Anything that differs betwee
 
 Some changes wait for a second person. Step by step: [administrator settings](../workflows/23-administrator-settings.md). Adding one in the code: [10-how-to-change.md](10-how-to-change.md).
 
-**Settings by module** (each page lists them with their defaults; together 700)
+**Settings by module** (each page lists them with their defaults; together 717)
 
 | Module | Settings |
 |---|---|
@@ -41,35 +41,35 @@ Some changes wait for a second person. Step by step: [administrator settings](..
 | [Appointments and scheduling](05-modules/appointments-and-scheduling.md) | 4 |
 | [Triage and emergency intake](05-modules/triage-and-emergency-intake.md) | 32 |
 | [Encounters, admission and beds](05-modules/encounters-admission-and-beds.md) | 21 |
-| [Clinical notes and diagnoses](05-modules/clinical-notes-and-diagnoses.md) | 9 |
+| [Clinical notes and diagnoses](05-modules/clinical-notes-and-diagnoses.md) | 10 |
 | [Observations and vitals](05-modules/observations-and-vitals.md) | 10 |
 | [Allergies](05-modules/allergies.md) | 2 |
 | [Medication prescribing](05-modules/medication-prescribing.md) | 12 |
 | [Medication administration](05-modules/medication-administration.md) | 5 |
 | [Nursing care](05-modules/nursing-care.md) | 32 |
-| [Laboratory](05-modules/laboratory.md) | 27 |
+| [Laboratory](05-modules/laboratory.md) | 29 |
 | [Imaging and radiology](05-modules/imaging-and-radiology.md) | 22 |
 | [Pharmacy dispensing](05-modules/pharmacy-dispensing.md) | 16 |
 | [Surgery and theatre](05-modules/surgery-and-theatre.md) | 20 |
-| [Blood bank](05-modules/blood-bank.md) | 16 |
+| [Blood bank](05-modules/blood-bank.md) | 17 |
 | [Referrals and transitions](05-modules/referrals-and-transitions.md) | 8 |
 | [Specialty clinical packages](05-modules/specialty-clinical-packages.md) | 2 |
 | [Patient portal](05-modules/patient-portal.md) | 7 |
 | [Billing and cashier](05-modules/billing-and-cashier.md) | 88 |
-| [Insurance and claims](05-modules/insurance-and-claims.md) | 3 |
+| [Insurance and claims](05-modules/insurance-and-claims.md) | 4 |
 | [Procurement and suppliers](05-modules/procurement-and-suppliers.md) | 16 |
 | [Stores](05-modules/stores.md) | 37 |
 | [Assets and maintenance](05-modules/assets-and-maintenance.md) | 8 |
-| [Human resources and payroll](05-modules/human-resources-and-payroll.md) | 62 |
+| [Human resources and payroll](05-modules/human-resources-and-payroll.md) | 65 |
 | [Transport and ambulances](05-modules/transport-and-ambulances.md) | 8 |
-| [Catering and diets](05-modules/catering-and-diets.md) | 5 |
-| [Mortuary](05-modules/mortuary.md) | 5 |
+| [Catering and diets](05-modules/catering-and-diets.md) | 6 |
+| [Mortuary](05-modules/mortuary.md) | 6 |
 | [Operations and analytics](05-modules/operations-and-analytics.md) | 21 |
-| [Facility configuration](05-modules/facility-configuration.md) | 17 |
-| [Terminology and clinical content](05-modules/terminology-and-clinical-content.md) | 3 |
+| [Facility configuration](05-modules/facility-configuration.md) | 21 |
+| [Terminology and clinical content](05-modules/terminology-and-clinical-content.md) | 4 |
 | [Forms and documents](05-modules/forms-and-documents.md) | 21 |
 | [Consent and privacy](05-modules/consent-and-privacy.md) | 14 |
-| [Identity and access](05-modules/identity-and-access.md) | 21 |
+| [Identity and access](05-modules/identity-and-access.md) | 22 |
 | [Audit and provenance](05-modules/audit-and-provenance.md) | 3 |
 | [Interoperability](05-modules/interoperability.md) | 4 |
 | [Devices and gateways](05-modules/devices-and-gateways.md) | 1 |
@@ -132,6 +132,7 @@ These tables were compared with the settings register on 24 December. They show 
 | Pharmacy dispensing | A change of medicine needs a second person | `m13.dispensing.substitutionSecondPerson` | `NOT_APPROVED_SUBSTITUTE` |
 | Pharmacy dispensing | Medicines that need a second person before release | `m13.dispensing.secondCheckScope` | `CONTROLLED` |
 | Surgery and theatre | Theatre settings change only after a second person approves (1 = yes, 0 = no) | `settings_second_person` | Off |
+| Blood bank | A second qualified person of the blood bank may do the second check (off: the head only) | `blood_second_check_by_colleague` | On |
 | Blood bank | One person may record and validate a blood group or a cross-match (1 = yes, 0 = no) | `blood_lab_one_person_allowed` | Off |
 | Referrals and transitions | Let one person take the second-person steps of the drawn referral registers | `m16_register_single_person_allowed` | Off |
 | Referrals and transitions | Another person must authorise a referral before it is sent, and close it | `referral_second_person` | Off |
@@ -144,21 +145,33 @@ These tables were compared with the settings register on 24 December. They show 
 | Billing and cashier | Another person than the cashier counts and closes the shift (1 = yes, 0 = no: the cashier may close the own shift) | `shift_close_second_person` | Off |
 | Insurance and claims | Let one person take the second-person steps of the drawn insurance registers | `m20_register_single_person_allowed` | Off |
 | Procurement and suppliers | One person may record and approve the same procurement form (1 = yes, 0 = no: a second person approves) | `procurement_forms_single_person_allowed` | Off |
+| Procurement and suppliers | An order needs a budget of the department that pays (1 = yes, 0 = no: without a budget the order goes out and is marked) | `order_needs_budget` | Off |
 | Procurement and suppliers | The person who asked for or received the goods does not record the payment (1 = yes, 0 = no) | `supplier_payment_separate_people` | On |
 | Procurement and suppliers | A change to a supplier's details waits for a second person (1 = yes, 0 = no) | `supplier_change_confirmation` | On |
-| Procurement and suppliers | Purchases above this amount need two signatures (0 = off) | `two_signatures_above_minor` | `0` |
+| Procurement and suppliers | Purchases and supplier bills above this amount need two signatures (0 = off) | `two_signatures_above_minor` | `0` |
 | Stores | Department head approves a stock request before the stock office sees it (1 = yes, 0 = no) | `request_head_approval_required` | Off |
-| Stores | Stock office approves a department stock request before picking (1 = yes, 0 = no: a submitted request goes straight to picking) | `request_office_approval_required` | On |
+| Stores | Stock office approves a department stock request before picking (1 = yes, 0 = no: a submitted request goes straight to picking) | `request_office_approval_required` | Off |
 | Stores | One person may record and sign the same stock office form (1 = yes, 0 = no: a second person signs or witnesses) | `stock_forms_single_person_allowed` | Off |
 | Human resources and payroll | Who approves a department roster: DIRECTOR (hospital director), REVIEWER (roster reviewer in human resources) or EITHER | `department_roster_approver` | `DIRECTOR` |
 | Human resources and payroll | Who decides vacancies, posts, the staffing plan and job offers: DIRECTOR (hospital director), HR (human resources) or EITHER | `recruitment_approver` | `DIRECTOR` |
 | Human resources and payroll | Who decides the leave of a head of department or assistant: DIRECTOR (hospital director), HR (human resources) or EITHER | `head_leave_approver` | `EITHER` |
+| Human resources and payroll | Who decides the leave of other staff: HEAD (the head of the department; where there is none, the hospital director or human resources) or HR | `staff_leave_approver` | `HEAD` |
+| Human resources and payroll | Who reads and treats blood exposure reports of staff: MEDICAL_DIRECTOR (medical director), HR (human resources) or EITHER | `exposure_report_reader` | `MEDICAL_DIRECTOR` |
+| Insurance and claims | A second person approves claims | `claim_second_person_required` | Off |
+| Insurance and claims | Who records the insurer’s answer to a request | `insurer_answer_recorder` | `FINANCE_MANAGER` |
+| Terminology and clinical content | Who decides the clinical governance reviews | `m30.governance.decider` | `MEDICAL_DIRECTOR` |
+| Clinical notes and diagnoses | The hospital director may read patients’ signed notes (reading only, each opening recorded; the director cannot change it) | `workflowRules.note.director_reads` | Off |
 | Human resources and payroll | A second person must approve that somebody leaves (1 = yes, 0 = no) | `leaving_second_person_required` | On |
 | Human resources and payroll | A second person approves a new head of department or assistant (1 = yes, 0 = no) | `department_head_two_person` | Off |
 | Human resources and payroll | Approval steps for a payroll run (2 or 3) | `pay_run_approval_steps` | `3` |
 | Human resources and payroll | A second person records the filing of a CNPS or tax declaration (1 = yes, 0 = no) | `declaration_filing_two_person` | Off |
 | Transport and ambulances | Let one person take the second-person steps of the drawn transport registers | `register_single_person_allowed` | Off |
 | Catering and diets | People needed to put a diet order in force (1: its author alone) | `diet_order_people` | `1` |
+| Catering and diets | People needed to let a meal leave the kitchen (1: the person who planned it may; never the cook) | `meal_dispatch_people` | `1` |
+| Mortuary | A body move is confirmed by another person | `custody_move_second_person` | Off |
+| Facility configuration | Every change of the hospital profile waits for a second person | `profile_second_person` | Off |
+| Facility configuration | The person who approves a configuration change also confirms its impact (off: the records office first) | `approval_covers_impact` | On |
+| Surgery and theatre | In an emergency, theatre goes on before a second person confirms the consent exception | `theatre_exception_before_confirmation` | On |
 | Terminology and clinical content | Who writes and approves the prescribing rule package | `m30.rulePackageApproval` | `THREE_JOBS` |
 | Forms and documents | A second person confirms each drawn administration step marked for a second person (for example Migration done) (1 = yes, 0 = no) | `admin_step_second_person` | Off |
 | Consent and privacy | How consent for care counts: at the desk at once (AT_DESK), or after a second and a third person approve it (SECOND_PERSON) | `privacy.careConsentApproval` | `AT_DESK` |

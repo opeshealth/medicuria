@@ -68,6 +68,26 @@ final class LabOrderFlowPgIntegrationTest {
   try (var c = admin()) { assertThrows(java.sql.SQLException.class, () -> exec(c, "UPDATE clinical_order_flow_settings SET lab_auto_accept=true WHERE tenant_id=?", fx.tenant)); }
  }
 
+ /** The laboratory desk enters the paper of an outside doctor, and a doctor says where a request came from: both are saved, and repeated without a second order. */
+ @Test void aPaperRequestOfAnOutsideDoctorAndARequestThatNamesItsUnitAreSaved() throws Exception {
+  Assumptions.assumeTrue(LabFixture.enabled());
+  fx.seed();
+  fx.configure(maker, checker, "TEST", LabFixture.test("SYN-T1", "SYN-SPECIMEN"));
+  setting(2, true);
+  UUID patient = fx.patient();
+  var desk = new TrustedAccessContext(fx.tenant, fx.fac, UUID.randomUUID(), Set.of("lab:outside_request", "lab:read"), Set.of(patient));
+  var doctor = doctor(UUID.randomUUID(), patient);
+  var paper = new LabOrderService.NewOrder(patient, UUID.randomUUID(), "ROUTINE", List.of("SYN-T1"), null, null, null, "SYNTHETIC outside doctor", "+237 600 000 000");
+  var unit = new LabOrderService.NewOrder(patient, UUID.randomUUID(), "ROUTINE", List.of("SYN-T1"), null, null, "SYNTHETIC clinic");
+  UUID paperCommand = UUID.randomUUID(), unitCommand = UUID.randomUUID();
+  UUID first = new LabOrderService(fx.kernel(desk)).createOrder(desk, paperCommand, paper, Instant.now()).id();
+  UUID second = new LabOrderService(fx.kernel(doctor)).createOrder(doctor, unitCommand, unit, Instant.now()).id();
+  assertEquals("SYNTHETIC outside doctor", scalar("SELECT outside_doctor_name FROM lab_orders WHERE order_id=?", first));
+  assertEquals("SYNTHETIC clinic", scalar("SELECT requesting_unit FROM lab_orders WHERE order_id=?", second));
+  assertTrue(new LabOrderService(fx.kernel(desk)).createOrder(desk, paperCommand, paper, Instant.now()).replayed());
+  assertTrue(new LabOrderService(fx.kernel(doctor)).createOrder(doctor, unitCommand, unit, Instant.now()).replayed());
+ }
+
  @Test void theAdministratorChangesTheSettingsOnTheRestrictedRoleAndEveryChangeIsAVersion() throws Exception {
   Assumptions.assumeTrue(LabFixture.enabled());
   fx.seed();

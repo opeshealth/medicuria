@@ -5,7 +5,7 @@
   "labelEn": "Where the consultation fee is charged: at triage arrival or when reception confirms identity",
   "labelFr": "Lieu de facturation des frais de consultation : à l'arrivée au triage ou à la confirmation d'identité par l'accueil",
   "type": "CHOICE",
-  "default": "TRIAGE",
+  "default": "RECEPTION",
   "allowed": [
    "TRIAGE",
    "RECEPTION"
@@ -19,9 +19,9 @@
   "effect": "immediate",
   "state": "working",
   "clinical": false,
-  "basis": "Owner decision 2026-12-20 (make the charge point configurable). Default TRIAGE keeps the V486 behaviour: one fee per triage case at its ARRIVAL event. RECEPTION charges one fee per arrival when reception confirms identity (M03 consultation.arrival.identified) and keeps reception's payment choice append-only (V1277). Only the chosen point is read, so a visit is never charged twice; PostgreSQL refuses any other value.",
-  "helpEn": "TRIAGE: the fee is created when the patient arrives at triage. RECEPTION: the fee is created when reception confirms identity; Send to cashier, Insurance checked (noted on the fee) and Emergency pay later (deferred with reason and author, queue not held) are kept with the fee. Changing it applies to arrivals after the change.",
-  "helpFr": "TRIAGE : les frais sont créés à l'arrivée du patient au triage. RECEPTION : les frais sont créés quand l'accueil confirme l'identité ; Envoyer à la caisse, Assurance vérifiée (notée sur les frais) et Urgence, payer plus tard (différé avec motif et auteur, file non bloquée) sont conservés avec les frais. Le changement s'applique aux arrivées suivantes.",
+  "basis": "Owner decision 2026-12-20 (make the charge point configurable). The default was changed from TRIAGE to RECEPTION on 24 December 2026 because payment comes before triage: with TRIAGE the cashier had no fee to take until triage opened the visit. A hospital that stored a choice keeps it. TRIAGE: one fee per triage case at its ARRIVAL event (V486). RECEPTION charges one fee per arrival when reception confirms identity (M03 consultation.arrival.identified) and keeps reception's payment choice append-only (V1277). A patient taken straight into triage is charged there at both points, and one coming never has two fees; PostgreSQL refuses any other value.",
+  "helpEn": "TRIAGE: the fee is created when the patient arrives at triage. RECEPTION: the fee is created when reception confirms identity; Send to cashier, Insurance checked (noted on the fee) and Emergency pay later (deferred with reason and author, queue not held) are kept with the fee. A patient taken straight into triage is charged there. Changing it applies to arrivals after the change.",
+  "helpFr": "TRIAGE : les frais sont créés à l'arrivée du patient au triage. RECEPTION : les frais sont créés quand l'accueil confirme l'identité ; Envoyer à la caisse, Assurance vérifiée (notée sur les frais) et Urgence, payer plus tard (différé avec motif et auteur, file non bloquée) sont conservés avec les frais. Un patient pris directement au triage y est facturé. Le changement s'applique aux arrivées suivantes.",
   "web": {
    "read": "/api/billing-and-cashier/proxy/settings",
    "valuePath": "settings.key=consultation_fee_charge_point.value",

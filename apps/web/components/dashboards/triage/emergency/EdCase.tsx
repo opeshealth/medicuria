@@ -8,7 +8,7 @@
  * and its forms open read only. Printed documents carry only what is known.
  */
 import {patientNumber} from "../../../../lib/registry/patient-number.mjs";
-import {Activity,ArrowUpCircle,BedDouble,Check,ClipboardList,DoorOpen,FileText,HeartPulse,Link2,LockOpen,MessageSquarePlus,Paperclip,Pencil,Plus,Printer,Stethoscope,Users,type LucideIcon,RefreshCw,ArrowLeft,Send,Siren} from "lucide-react";
+import {Activity,ArrowUpCircle,BedDouble,Check,ClipboardList,DoorOpen,FileText,HeartPulse,Link2,LockOpen,MessageSquarePlus,Pencil,Plus,Printer,Stethoscope,Users,type LucideIcon,RefreshCw,ArrowLeft,Send,Siren} from "lucide-react";
 import {BedMark} from "../../../ui/BedMark";
 import {useRouter} from "next/navigation";
 import {CriticalAlert,StateMessage} from "../../kit";
@@ -17,6 +17,7 @@ import {allergyText,readingGroups,useEdAllergies,useEdAssessment} from "./ed-fil
 import {PrintPatient} from "../../../print/Letterhead";
 import {showTime} from "../../../../lib/facility-profile";
 import {durationText,screenRoute,waitMinutes} from "../../../../lib/dashboards/triage.mjs";
+import {detailedPath} from "../../../../lib/app-shell/detailed-view.mjs";
 import {isTab,tabsFor,type CaseTab} from "./ed-config";
 import {ordersGap,triageStepOf} from "../../../../lib/triage/emergency-record.mjs";
 import {BEFORE_CALL,DOCTOR_STAGES,WAITING_DOCTOR,OpenLink,PriorityPill,StagePill,StepLink,Wait,reassessHref,targetOf,useEd,useTrEd} from "./ed-context";
@@ -27,14 +28,16 @@ import {useCallback,useEffect,useRef,useState} from "react";
 import {ageYears} from "../../../../lib/registry/patient-search";
 import {readIdentity,saveIdentity,type RegistryDetail} from "./ed-identity";
 import {KIND_WORDS,RESULT_WORDS,useResus,useResusCommands,type ResusRecord} from "./ed-resus";
-import {isDeath,KIND_WORDS as EV_WORDS,MODE_WORDS,OUTCOME_WORDS,STAGE_WORDS,refusalText,reviewOverdue,useCaseEvents,useEdSettings,useRecordEvent,sendEscalationAlert,word as evWord} from "./ed-events";
+import {isDeath,KIND_WORDS as EV_WORDS,MODE_WORDS,OUTCOME_WORDS,STAGE_WORDS,observationPlan,refusalText,reviewOverdue,useCaseEvents,useEdSettings,useRecordEvent,sendEscalationAlert,word as evWord} from "./ed-events";
 import type {FormSpec as EdFormSpec} from "../../dw/dw";
 import {EmergencyDrawer} from "../../doctor/drawn/PatientActions";
-import {PatientTaskLink} from "../../../encounters/PatientTaskLink";
+import {PatientTaskLink,patientTaskHref} from "../../../encounters/PatientTaskLink";
 import {StoredDocuments} from "../../../document-store/StoredDocuments";
+import {signWord} from "../../../triage/QueueTriageRecord";
 import {DOSE_SCREEN,NEW_ORDER_SCREEN,ORDER_OPEN_SCREEN,isOpenOrder,useEdOrders} from "./ed-orders";
-import {setPatientHandoff} from "../../../encounters/patient-handoff";
-import {readWards,requestWardBed,raiseCaseEscalation,revisePriority,signDeath} from "./ed-outcome-steps";
+import {CONSULT_PRESS} from "../../../encounters/consult-press";
+import {handOffActivePatient} from "../../../../lib/patient-context/active-patient";
+import {bedNotAsked,readWards,requestWardBed,raiseCaseEscalation,revisePriority,signDeath} from "./ed-outcome-steps";
 
 export function CaseView({caseId}:{caseId:string}){
  const ed=useEd();const {role,t,L,queue,handovers,queueState,params,go,now,nameOf,labelOf}=ed;const tr=useTrEd();const {doc}=useDw();const f=useEdForms();
@@ -59,11 +62,23 @@ export function CaseView({caseId}:{caseId:string}){
  const board=ed.board;const events=useCaseEvents(row?.caseId??null);const setts=useEdSettings(!!row);const record=useRecordEvent();
  const state=row?ed.states.get(row.caseId):undefined;
  // What happened to a step that reaches another service (bed request, priority), said on the file; the wards for "To"; steps already recorded.
- const [notice,setNotice]=useState("");const [bedAsk,setBedAsk]=useState<{ward:string;note:string}|null>(null);const [wards,setWards]=useState<[string,string][]>([]);const recorded=useRef(new Set<string>());
+ const [notice,setNotice]=useState("");const [bedAsk,setBedAsk]=useState<{ward:string;note:string}|null>(null);const [wards,setWards]=useState<[string,string][]|null>(null);const recorded=useRef(new Set<string>());
  const admitted=state?.outcome==="ADMITTED";
- useEffect(()=>{if(!admitted)return;let live=true;void readWards().then(w=>{if(live)setWards(w);});return()=>{live=false;};},[admitted]);
+ useEffect(()=>{if(!admitted)return;let live=true;void readWards().catch(()=>[]).then(w=>{if(live)setWards(w);});return()=>{live=false;};},[admitted]);
  useEffect(()=>{setNotice("");setBedAsk(null);},[caseId]);
  const evs=events.value&&typeof events.value==="object"?events.value.events:null;
+ const companion=events.value&&typeof events.value==="object"?events.value.companion??null:null;
+ // The bed request can fail after the handover is saved. The service is asked, so the button is there after a reload and for a colleague too.
+ const lastStep=admitted?[...(evs??[])].reverse().find(e=>["OUTCOME","HANDOVER_SENT","HANDOVER_ACCEPTED"].includes(e.kind)):undefined;
+ const bedOf=lastStep?.kind==="HANDOVER_SENT"?lastStep:undefined;
+ useEffect(()=>{
+  if(!bedOf)return;let live=true;
+  void bedNotAsked(bedOf.patientId).then(no=>{if(live&&no)setBedAsk(b=>b?.ward?b:{ward:wards?.find(w=>w[1]===bedOf.party)?.[0]??"",note:bedOf.note??""});});
+  return()=>{live=false;};
+ },[bedOf?.eventId,wards]);
+ // Beds, wards and priorities can be read after a form was opened: the open form then gets them, and what was typed stays.
+ const late=useRef<(()=>void)|null>(null);late.current=null;
+ useEffect(()=>{late.current?.();},[setts.value,wards,ed.labels]);
  const tabs=tabsFor(role);
  const asked=params.get("tab");
  const tab:CaseTab=isTab(asked)&&tabs.some(x=>x.id===asked)?asked:"summary";
@@ -89,6 +104,7 @@ export function CaseView({caseId}:{caseId:string}){
   const e=await record(row.caseId,row.patientId,kind,code(v),note(v));if(e)return refusalText(e,fr);};
  const reviewMinutes=setts.value&&typeof setts.value==="object"?setts.value.observationReviewMinutes??60:60;
  const bedOpts:[string,string][]=setts.value&&typeof setts.value==="object"?setts.value.observationBeds.map(b=>[b,b] as [string,string]):[];
+ const bedsState=setts.value===undefined?"reading" as const:typeof setts.value==="object"?"read" as const:"unread" as const;
  const minutes=(v?:string)=>{const n=Math.round(Number(v));return Number.isFinite(n)&&n>=1&&n<=1440?n:reviewMinutes;};
  const runs={
   bedChange:async(v:Record<string,string>)=>{
@@ -125,10 +141,11 @@ export function CaseView({caseId}:{caseId:string}){
    const lang=v.language==="English"?"en":v.language==="Français"?"fr":undefined;
    const e=await saveIdentity(row.patientId,{dateOfBirth:(v.born??"").trim()||undefined,language:lang});
    if(e&&e!=="nothing")return idRefusal(e);setIdTick(n=>n+1);},
-  outcomeConfirm:async()=>{const o=[...(evs??[])].reverse().find(e=>e.kind==="OUTCOME");if(!o?.code)return refusalText("no_outcome",fr);
-   const e=await record(row.caseId,row.patientId,"OUTCOME_CONFIRMED",o.code,null);if(e)return refusalText(e,fr);},
+  // The history can be read later than the board: the outcome the board shows on this page is then the one confirmed, never "no outcome".
+  outcomeConfirm:async()=>{const code=[...(evs??[])].reverse().find(e=>e.kind==="OUTCOME")?.code??state?.outcome;if(!code)return refusalText("no_outcome",fr);
+   const e=await record(row.caseId,row.patientId,"OUTCOME_CONFIRMED",code,null);if(e)return refusalText(e,fr);},
   handoverSend:async(v:Record<string,string>)=>{
-   const to=v.ward?wards.find(w=>w[0]===v.ward)?.[1]??"":(v.to??"").trim();const note=(v.note??"").trim();
+   const to=v.ward?wards?.find(w=>w[0]===v.ward)?.[1]??"":(v.to??"").trim();const note=(v.note??"").trim();
    const e=await record(row.caseId,row.patientId,"HANDOVER_SENT",null,note.slice(0,2000)||null,{party:to.slice(0,160)});if(e)return refusalText(e,fr);
    // An admission also asks the admissions desk for a bed; the handover itself is saved either way.
    if(admitted){const why=await requestWardBed(row.patientId,v.ward??"",note||tr("Admission from the emergency department","Hospitalisation depuis les urgences"),tr,L);
@@ -151,7 +168,7 @@ export function CaseView({caseId}:{caseId:string}){
  const ageWord=!idd?"—":years==null?tr("age unknown","âge inconnu"):years+" "+tr(years===1?"year":"years",years===1?"an":"ans");
  const asr=asmt&&typeof asmt==="object"?asmt:null;
  const groups=asr?readingGroups(asr):[];
- const readLine=(items:{code:string;value:string;unit:string}[])=>items.map(o=>o.code+" "+o.value+(o.unit?" "+o.unit:"")).join(" · ");
+ const readLine=(items:{code:string;value:string;unit:string}[])=>items.map(o=>signWord(o.code,fr)+" "+o.value+(o.unit?" "+o.unit:"")).join(" · ");
  const asWhy=asmt==="denied"?tr("Your role may not read the triage record of this patient.","Votre rôle ne peut pas lire le dossier de triage de ce patient."):asmt==="unavailable"?t.unavailable:null;
  const allergies=allergyText(alg,L==="fr");
  const kindWord=(k:"rx"|"lab"|"img")=>k==="rx"?tr("Medicine","Médicament"):k==="lab"?tr("Laboratory","Laboratoire"):tr("Imaging","Imagerie");
@@ -186,20 +203,23 @@ export function CaseView({caseId}:{caseId:string}){
   const why=!state?.stage&&!state?.outcome?await record(row.caseId,row.patientId,"STAGE","TREATMENT",null):null;
   // No priority yet: the hand-over screen cannot take the patient, so treatment starts and goes on in this record. A refusal is said here.
   if(!DOCTOR_STAGES.has(row.stage)){setNotice(why?refusalText(why,fr):tr("Treatment started.","Soins commencés."));return;}
-  setPatientHandoff(row.patientId);router.push(targetOf(row));
+  // The consultation opens ready to write for this patient, as "Consult" on any row does: no list to find the patient in again.
+  handOffActivePatient({patient:row.patientId,encounter:"",triageCase:null,target:"M05-S01"});router.push(patientTaskHref("M05-S01",CONSULT_PRESS)??targetOf(row));
  };
  const clinical=role==="nurse"||role==="doctor"||role==="charge";
+ const bedForm=()=>({run:{bedChange:runs.bedChange},beds:bedOpts,bedsState,reviewMinutes}),handForm=()=>({run:{handoverSend:runs.handoverSend},toWard:admitted,wards}),secondForm=()=>({run:{second:runs.second}});
+ late.current=()=>{f.refresh("bedChange",bedForm());f.refresh("handoverSend",handForm());f.refresh("second",secondForm());};
  const actions:React.ReactNode[]=[];
  if(triageOpen&&(role==="triage"||role==="nurse"||role==="charge"))actions.push(<StepLink key="tri" r={row}/>);
  if(role==="doctor"&&(DOCTOR_STAGES.has(row.stage)||WAITING_DOCTOR.has(row.stage)&&!state?.stage&&!state?.outcome))actions.push(<Btn key="start" primary icon={Stethoscope} label={tr("Start treatment","Commencer les soins")} onClick={()=>void startTreatment()}/>);
- if(!triageOpen&&(role==="triage"||clinical))actions.push(<Btn key="re" icon={RefreshCw} label={tr("Reassess","Réévaluer")} onClick={()=>f.open("reassess",{reassessHref:reassessHref(row)})}/>);
- if(role==="triage"||role==="doctor"||role==="charge")actions.push(<Btn key="2nd" icon={Users} label={tr("Second opinion on priority","Second avis sur la priorité")} onClick={()=>f.open("second",{run:{second:runs.second}})}/>);
- if(clinical)actions.push(<Btn key="rs" icon={HeartPulse} label={tr("Start resuscitation","Réanimation")} onClick={()=>f.open("resusStart",{run:{resusStart:cmd.start}})}/>,<Btn key="cb" icon={BedDouble} label={tr("Change bed","Changer de lit")} onClick={()=>f.open("bedChange",{run:{bedChange:runs.bedChange},beds:bedOpts,reviewMinutes})}/>,<Btn key="bt" icon={ArrowLeft} label={tr("Back to treatment","Retour en soins")} onClick={()=>f.open("backToTreatment",{run:{backToTreatment:runs.backToTreatment}})}/>);
+ if(!triageOpen&&(role==="triage"||clinical))actions.push(<OpenLink key="re" icon={RefreshCw} href={reassessHref(row)} patientId={row.patientId} label={tr("Reassess","Réévaluer")}/>);// One press opens the repeat triage form itself.
+ if(role==="triage"||role==="doctor"||role==="charge")actions.push(<Btn key="2nd" icon={Users} label={tr("Second opinion on priority","Second avis sur la priorité")} onClick={()=>f.open("second",secondForm())}/>);
+ if(clinical)actions.push(<Btn key="rs" icon={HeartPulse} label={tr("Start resuscitation","Réanimation")} onClick={()=>f.open("resusStart",{run:{resusStart:cmd.start}})}/>,<Btn key="cb" icon={BedDouble} label={tr("Change bed","Changer de lit")} onClick={()=>{if(bedsState==="unread")setts.reload();f.open("bedChange",bedForm());}}/>,/* Only from an observation bed is there a treatment to go back to. */state?.stage==="OBSERVATION"&&<Btn key="bt" icon={ArrowLeft} label={tr("Back to treatment","Retour en soins")} onClick={()=>f.open("backToTreatment",{run:{backToTreatment:runs.backToTreatment}})}/>);
  if(role==="nurse"||role==="triage"||role==="charge")actions.push(<Btn key="es" icon={ArrowUpCircle} label={tr("Escalate","Signaler")} onClick={()=>f.open("escalate",{run:{escalate:runs.escalate}})}/>);
  const next=actions.length?<Row>{actions}</Row>:<Fnote>{tr("No action for your job now.","Aucune action pour votre poste.")}</Fnote>;
 
  const doneBtn=(id:Parameters<typeof f.open>[0],icon:LucideIcon,lab:string,primary?:boolean)=><Btn icon={icon} label={lab} primary={primary} onClick={()=>f.open(id,id==="timedEntry"?{run:{timedEntry:cmd.entry}}:id==="resusEnd"?{run:{resusEnd:cmd.end}}
-  :id==="obsReview"?{run:{obsReview:runs.obsReview},reviewMinutes}:id==="outcomeDecide"?{run:{outcomeDecide:runs.outcomeDecide}}:id==="careNote"?{run:{careNote:runs.careNote}}:id==="identity"?{run:{identity:runs.identity}}:id==="more"?{run:{more:runs.more}}:id==="outcomeConfirm"&&state?.outcome?{run:{outcomeConfirm:runs.outcomeConfirm}}:id==="link"?{linkHref:screenRoute("M01-S05")}:{})}/>;
+  :id==="obsReview"?{run:{obsReview:runs.obsReview},reviewMinutes}:id==="outcomeDecide"?{run:{outcomeDecide:runs.outcomeDecide}}:id==="careNote"?{run:{careNote:runs.careNote}}:id==="identity"?{run:{identity:runs.identity}}:id==="more"?{run:{more:runs.more}}:id==="outcomeConfirm"&&state?.outcome?{run:{outcomeConfirm:runs.outcomeConfirm}}:{})}/>;
  const reviews=(evs??[]).filter(e=>e.kind==="OBS_REVIEW");
  const overdue=reviewOverdue(state,now);
  // The hand-off of the outcome in force (a corrected outcome starts again).
@@ -218,23 +238,23 @@ export function CaseView({caseId}:{caseId:string}){
     {/* Consent still to be collected after the emergency: said, and recorded, where the nurse works. */}
     <CareConsentNotice patientId={row.patientId} lang={L} source="EMERGENCY"/>
     <Card title={tr("Next action","Action suivante")} id="cs-next">{next}</Card>
-    <Card title={tr("Summary","Résumé")} id="cs-sum"><Kv rows={[[tr("Concern","Motif"),asr?.arrivalReason||"—"],[tr("Arrived","Arrivée"),showTime(row.arrivedAt)],[tr("Waiting","Attente"),<Wait key="w" r={row}/>],[tr("Doctor","Médecin"),row.assigned?tr("Assigned","Affecté"):"—"],[tr("Where","Situation"),stageWord+(row.consultationPoint?" · "+row.consultationPoint:"")]]}/>
+    <Card title={tr("Summary","Résumé")} id="cs-sum"><Kv rows={[[tr("Concern","Motif"),asr?.arrivalReason||"—"],[tr("Arrived","Arrivée"),showTime(row.arrivedAt)],[tr("Waiting","Attente"),<Wait key="w" r={row}/>],[tr("Doctor","Médecin"),state?.stage||state?.outcome?tr("Has the patient","A pris le patient"):tr("Not yet","Pas encore")],[tr("Where","Situation"),stageWord+(row.consultationPoint?" · "+row.consultationPoint:"")]]}/>
      {asWhy&&nc(asWhy)}</Card></div>
-   <div>{role!=="clerk"&&<><Card title={tr("Latest readings","Dernières constantes")} id="cs-read">{groups.length?<Kv rows={[[tr("Taken","Prises"),showTime(groups[0].takenAt)],...groups[0].items.map(o=>[o.code,o.value+(o.unit?" "+o.unit:"")] as [string,string])]}/>:<Empty>{asmt===undefined?t.loading:tr("Not yet triaged.","Pas encore trié.")}</Empty>}{asWhy&&nc(asWhy)}</Card>
+   <div>{role!=="clerk"&&<><Card title={tr("Latest readings","Dernières constantes")} id="cs-read">{groups.length?<Kv rows={[[tr("Taken","Prises"),showTime(groups[0].takenAt)],...groups[0].items.map(o=>[signWord(o.code,fr),o.value+(o.unit?" "+o.unit:"")] as [string,string])]}/>:<Empty>{asmt===undefined?t.loading:tr("Not yet triaged.","Pas encore trié.")}</Empty>}{asWhy&&nc(asWhy)}</Card>
     <Card title={tr("Open orders","Prescriptions en cours")} id="cs-ord">{ords===null?<Empty>{t.loading}</Empty>:openOrds.length?<Kv rows={openOrds.slice(0,6).map(o=>[kindWord(o.kind),(o.what??"—")+" · "+ordStatus(o.status)] as [string,string])}/>:!ordGap&&<Empty>{tr("None.","Aucune.")}</Empty>}{ordNote}</Card></>}</div></div>,
   identity:<Stack>
-   <Card title={tr("Identity","Identité")} id="cs-id" extra={<Row>{doneBtn("identity",Pencil,tr("Edit","Modifier"))}{doneBtn("link",Link2,tr("Link to existing record","Rattacher à un dossier"),true)}</Row>}>
-    <Kv rows={[[tr("Name","Nom"),idd?.legalName||name],[tr("Sex","Sexe"),idd?.administrativeSex==="male"?tr("Male","Homme"):idd?.administrativeSex==="female"?tr("Female","Femme"):tr("Not recorded","Non renseigné")],[tr("Age","Âge"),idd?.estimatedAgeYears!=null?String(idd.estimatedAgeYears):idd?.dateOfBirth??"—"],[tr("Record","Dossier"),label],[tr("Telephone","Téléphone"),"—"],[tr("Next of kin","Proche"),"—"],[tr("Allergies","Allergies"),allergies],[tr("Arrival mode","Mode d’arrivée"),"—"]]}/>
+   <Card title={tr("Identity","Identité")} id="cs-id" extra={<Row>{doneBtn("identity",Pencil,tr("Edit","Modifier"))}{(role==="clerk"||role==="charge")&&<Btn primary icon={Link2} label={tr("Link to existing record","Rattacher à un dossier")} href={detailedPath("M01-S05")}/>}{/* Only for the jobs that may open that page. */}</Row>}>
+    <Kv rows={[[tr("Name","Nom"),idd?.legalName||name],[tr("Sex","Sexe"),idd?.administrativeSex==="male"?tr("Male","Homme"):idd?.administrativeSex==="female"?tr("Female","Femme"):tr("Not recorded","Non renseigné")],[tr("Age","Âge"),idd?.estimatedAgeYears!=null?String(idd.estimatedAgeYears):idd?.dateOfBirth??"—"],[tr("Record","Dossier"),label],[tr("Telephone","Téléphone"),"—"],[tr("Came with","Accompagné par"),companion?[companion.name,companion.relationship,companion.phone].filter(Boolean).join(" · "):"—"],[tr("Allergies","Allergies"),allergies],[tr("Arrival mode","Mode d’arrivée"),"—"]]}/>
     {idv==="denied"||idv==="unavailable"?nc(idv==="denied"?tr("Your role may not read the registry record.","Votre rôle ne peut pas lire le dossier du registre."):t.unavailable):null}</Card>
    <Card title={tr("More details","Autres renseignements")} id="cs-more" extra={doneBtn("more",Pencil,tr("Edit","Modifier"))}><Kv rows={[[tr("Date of birth","Date de naissance"),idd?.dateOfBirth??"—"],[tr("Language","Langue"),idd?.language==="en"?"English":idd?.language==="fr"?"Français":"—"],[tr("Nurse","Infirmier"),"—"]]}/></Card>
    <Card title={tr("Restricted earlier record","Dossier antérieur restreint")} id="cs-res" extra={role==="doctor"||role==="nurse"||role==="charge"?<Btn icon={LockOpen} label={tr("Emergency access","Accès d’urgence")} onClick={()=>{setEaMsg("");setEaOpen(true);}}/>:undefined}>
     <Fnote>{tr("Only in an emergency. Every use is written down and reviewed.","Seulement en urgence. Chaque accès est noté et revu.")}</Fnote>{eaMsg&&<p role="status">{eaMsg}</p>}
     {eaOpen&&<EmergencyDrawer lang={L} patients={[{id:row.patientId,name}]} onClose={()=>setEaOpen(false)} onDone={setEaMsg}/>}</Card></Stack>,
-  triage:<Card title={tr("Assessments","Évaluations")} id="cs-ass" extra={triageOpen?undefined:doneBtn("reassess",RefreshCw,tr("Reassess","Réévaluer"),true)}>
+  triage:<Card title={tr("Assessments","Évaluations")} id="cs-ass" extra={triageOpen?undefined:<OpenLink primary icon={RefreshCw} href={reassessHref(row)} patientId={row.patientId} label={tr("Reassess","Réévaluer")}/>}>
    {asWhy?<NcTable cols={[tr("Time","Heure"),tr("Priority","Priorité"),tr("Complaint and readings","Plainte et constantes"),tr("Responsiveness","Conscience"),tr("By","Par")]} why={asWhy}/>
     :!groups.length?<Empty>{asmt===undefined?t.loading:tr("No reading recorded yet.","Aucune mesure enregistrée.")}</Empty>
     :<Table cols={[tr("Time","Heure"),tr("Priority","Priorité"),tr("Complaint and readings","Plainte et constantes"),tr("Responsiveness","Conscience"),tr("By","Par")]} rows={groups.map((g,i)=>({key:g.takenAt,cells:[showTime(g.takenAt),i===groups.length-1?(row.emergency&&!row.priorityCode?t.emergencyWord:ed.priorityName(row.priorityCode)??t.notTriaged):"—",(i===groups.length-1&&asr?.arrivalReason?asr.arrivalReason+" · ":"")+readLine(g.items.filter(o=>!/^(AVPU|GCS|RESPONSIVENESS)/i.test(o.code))),readLine(g.items.filter(o=>/^(AVPU|GCS|RESPONSIVENESS)/i.test(o.code)))||"—",asr?.signed?tr("Triage nurse","Infirmier de tri"):"—"]}))}/>}
-   <Row>{triageOpen?<StepLink r={row}/>:<OpenLink icon={RefreshCw} href={reassessHref(row)} patientId={row.patientId} label={tr("Open the reassessment screen","Ouvrir l’écran de réévaluation")}/>}</Row></Card>,
+   {triageOpen&&<Row><StepLink r={row}/></Row>}</Card>,
   orders:<Stack>
    <Card title={tr("Orders","Prescriptions")} id="cs-orders" extra={<Row>{role==="doctor"&&(["rx","lab","img"] as const).map(k=><PatientTaskLink key={k} screen={NEW_ORDER_SCREEN[k]} patient={row.patientId} className="button-primary"><Plus aria-hidden="true"/>{tr("New order","Prescrire")}: {kindWord(k)}</PatientTaskLink>)}
      {clinical&&<PatientTaskLink screen={DOSE_SCREEN} patient={row.patientId} className="button-secondary"><Check aria-hidden="true"/>{tr("Record done","Enregistrer")}</PatientTaskLink>}</Row>}>
@@ -243,7 +263,7 @@ export function CaseView({caseId}:{caseId:string}){
       <PatientTaskLink key="open" screen={ORDER_OPEN_SCREEN[o.kind]} patient={o.patientId} order={o.kind==="img"?undefined:o.id} className="button-secondary"><ClipboardList aria-hidden="true"/>{tr("Open","Ouvrir")}</PatientTaskLink>]}))}/></>}
     <Fnote>{tr("Orders are placed and doses recorded on the prescription, laboratory, imaging and bedside dose screens, with their safety checks.","Les prescriptions et les administrations se font sur les écrans de prescription, de laboratoire, d’imagerie et de vérification au lit, avec leurs contrôles de sécurité.")}</Fnote></Card>
    <Card title={tr("Care notes","Notes de soins")} id="cs-notes" extra={clinical?doneBtn("careNote",MessageSquarePlus,tr("Add note","Ajouter une note")):undefined}><Timeline empty={tr("Nothing recorded.","Rien d’enregistré.")} items={[...(evs??[])].filter(e=>e.kind==="CARE_NOTE"||e.kind==="ESCALATION"||e.kind==="SECOND_OPINION").reverse().map(e=>({key:e.eventId,what:evWord(EV_WORDS,e.kind,fr)+(e.code?" · "+(e.kind==="ESCALATION"?(e.code==="DOCTOR"?tr("Emergency doctor","Médecin urgentiste"):tr("Charge nurse","Infirmière-cheffe")):e.code):""),meta:showTime(e.recordedAt)+" · "+staff(e.recordedBy),note:e.note??undefined}))}/>{evDown&&nc(t.unavailable)}</Card></Stack>,
-  resus:<Card title={tr("Resuscitation","Réanimation")} id="cs-resus" extra={clinical&&(!rec||rec.running)?<Row>{doneBtn("timedEntry",Plus,tr("Add timed entry","Ajouter une entrée"),true)}{doneBtn("resusEnd",Check,tr("End resuscitation","Terminer"))}</Row>:undefined}>
+  resus:<Card title={tr("Resuscitation","Réanimation")} id="cs-resus" extra={clinical&&rec?.running?<Row>{doneBtn("timedEntry",Plus,tr("Add timed entry","Ajouter une entrée"),true)}{doneBtn("resusEnd",Check,tr("End resuscitation","Terminer"))}</Row>/* Nothing runs: only a start can be recorded, and the service refuses an entry or an end. */:clinical&&(resus.rec===null||rec)?<Btn primary icon={HeartPulse} label={tr("Start resuscitation","Réanimation")} onClick={()=>f.open("resusStart",{run:{resusStart:cmd.start}})}/>:undefined}>
    {rec?<><Kv rows={[[tr("Started","Début"),showTime(rec.startedAt)],[tr("Leader","Responsable"),staff(rec.leaderStaffId)],[tr("Ended","Fin"),rec.endedAt?showTime(rec.endedAt)+" · "+word(RESULT_WORDS,rec.result):"—"]]}/>
     <Timeline empty={tr("No entry yet.","Aucune entrée.")} items={[...rec.entries].reverse().map(e=>({key:e.entryId,what:word(KIND_WORDS,e.kind),meta:showTime(e.at)+" · "+staff(e.by),note:e.note}))}/></>
    :resus.rec===null?<Empty>{tr("No resuscitation for this visit.","Aucune réanimation.")}</Empty>
@@ -252,7 +272,7 @@ export function CaseView({caseId}:{caseId:string}){
    <Fnote>{tr("Entries are only added. A correction is a new entry.","Les entrées s’ajoutent. Une correction est une nouvelle entrée.")}</Fnote></Card>,
   obs:<Card title={tr("Observation","Observation")} id="cs-obs" extra={clinical?doneBtn("obsReview",Check,tr("Record review","Enregistrer la revue"),true):undefined}>
    {state?.stage==="OBSERVATION"&&!state.outcome?<Kv rows={[[tr("Bed","Lit"),state.observationBed?<span key="bed"><BedMark/>{state.observationBed}</span>:"—"],[tr("Since","Depuis"),showTime([...(evs??[])].reverse().find(e=>e.kind==="OBS_BED"||(e.kind==="STAGE"&&e.code==="OBSERVATION"))?.recordedAt??state.lastAt)],
-     [tr("Next review","Prochaine revue"),state.reviewDueAt?<span key="due">{showTime(state.reviewDueAt)}{overdue&&<> <Pill tone="crit">{tr("Overdue","En retard")}</Pill></>}</span>:"—"]]}/>:<Empty>{tr("Not in observation.","Pas en observation.")}</Empty>}
+     [tr("Next review","Prochaine revue"),state.reviewDueAt?<span key="due">{showTime(state.reviewDueAt)}{overdue&&<> <Pill tone="crit">{tr("Overdue","En retard")}</Pill></>}</span>:"—"],[tr("Plan","Plan"),evs?observationPlan(evs)??"—":events.value===undefined?t.loading:"—"]]}/>:<Empty>{tr("Not in observation.","Pas en observation.")}</Empty>}
    {reviews.length>0&&<Timeline empty="" items={[...reviews].reverse().map(e=>({key:e.eventId,what:evWord(EV_WORDS,e.kind,fr),meta:showTime(e.recordedAt)+" · "+staff(e.recordedBy),note:e.note??undefined}))}/>}
    {evDown&&nc(NO.obs)}</Card>,
   outcome:<Stack>
@@ -263,7 +283,7 @@ export function CaseView({caseId}:{caseId:string}){
        return c?showTime(c.recordedAt)+" · "+staff(c.recordedBy):tr("Waiting for confirmation","En attente de confirmation");})()]]}/>:<Empty>{tr("No decision yet.","Pas de décision.")}</Empty>}
     {evDown&&nc(NO.out)}</Card>
    <Card title={tr("Handover to the receiving team","Transmission à l’équipe qui reçoit")} id="cs-ho" extra={<Row>
-     {clinical&&leaves&&!sent&&<Btn icon={Send} primary label={tr("Send handover","Transmettre")} onClick={()=>f.open("handoverSend",{run:{handoverSend:runs.handoverSend},toWard:admitted,wards})}/>}
+     {clinical&&leaves&&!sent&&<Btn icon={Send} primary label={tr("Send handover","Transmettre")} onClick={()=>f.open("handoverSend",handForm())}/>}
      {clinical&&sent&&bedAsk&&<Btn icon={BedDouble} label={tr("Ask for the bed again","Redemander le lit")} onClick={()=>void requestWardBed(row.patientId,bedAsk.ward,bedAsk.note,tr,L).then(why=>{setNotice(why??tr("Bed requested.","Lit demandé."));if(!why)setBedAsk(null);})}/>}
      {clinical&&sent&&!accepted&&<Btn icon={Check} label={tr("Record acceptance","Enregistrer l’acceptation")} onClick={()=>f.open("handoverAccept",{run:{handoverAccept:runs.handoverAccept}})}/>}</Row>}>
     {sent?<Kv rows={[[tr("To","À"),sent.party??"—"],[tr("Note","Note"),sent.note??"—"],[tr("Sent by","Envoyée par"),staff(sent.recordedBy)+" · "+showTime(sent.recordedAt)],
@@ -279,7 +299,7 @@ export function CaseView({caseId}:{caseId:string}){
    <Card title={tr("Print for this patient","Imprimer pour ce patient")} id="cs-print"><Row>{[...docs,slip].map(d=><Btn key={d.id} icon={Printer} label={d.label} onClick={d.run}/>)}</Row></Card>
    <Card title={tr("Police case","Cas de police")} id="cs-police" extra={clinical||role==="triage"?<Btn icon={Siren} label={tr("Record police case","Enregistrer un cas de police")} onClick={()=>f.open("policeCase",{run:{policeCase:runs.policeCase}})}/>:undefined}>
     {evs?<Timeline empty={tr("Not a police case.","Pas de cas de police.")} items={[...policeEv].reverse().map(e=>({key:e.eventId,what:e.code?tr("Reference ","Référence ")+e.code:tr("No reference","Sans référence"),meta:showTime(e.recordedAt)+" · "+staff(e.recordedBy),note:e.note??undefined}))}/>:evDown?nc(t.unavailable):<Empty>{t.loading}</Empty>}</Card>
-   <Card title={tr("Attached files","Pièces jointes")} id="cs-files" extra={doneBtn("attach",Paperclip,tr("Attach file","Joindre"))}>
+   <Card title={tr("Attached files","Pièces jointes")} id="cs-files">
     {/* Files are kept in the document store on the hospital backup server or drive (operations V1140); recorded document steps stay listed. */}
     <StoredDocuments owner="ed-case" subject={row.caseId} lang={fr?"fr":"en"} label={tr("Attach file","Joindre un fichier")}/>
     {docsEv.length>0&&<Timeline empty="" items={docsEv.map(e=>({key:e.eventId,what:e.note??"—",meta:showTime(e.recordedAt)+" · "+staff(e.recordedBy)}))}/>}</Card></Stack>,

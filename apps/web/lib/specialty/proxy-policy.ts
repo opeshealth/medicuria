@@ -12,7 +12,7 @@ export function validSegments(parts:unknown):parts is string[]{
 }
 export function policy(method:"GET"|"POST",route:string){
  if(method==="GET")return route==="list"||route==="config"||reads.test(route);
- if(["enrol","cfg-package","cfg-pathway","cfg-reason"].includes(route)||idWrites.test(route))return true;
+ if(["enrol","cfg-package","cfg-pathway","cfg-reason","cfg-one-person"].includes(route)||idWrites.test(route))return true;
  const m=route.match(cfgActions);
  if(!m)return false;
  return m[1]==="package"?m[2]!=="retire":m[2]!=="suspend";
@@ -20,7 +20,7 @@ export function policy(method:"GET"|"POST",route:string){
 export function upstreamRoute(route:string){
  const base="/api/v1/specialty";
  const fixed:Record<string,string>={list:base+"/episodes",enrol:base+"/episodes",config:base+"/config",
-  "cfg-package":base+"/config/packages","cfg-pathway":base+"/config/pathways","cfg-reason":base+"/config/closure-reasons"};
+  "cfg-package":base+"/config/packages","cfg-pathway":base+"/config/pathways","cfg-reason":base+"/config/closure-reasons","cfg-one-person":base+"/config/one-person"};
  if(fixed[route])return fixed[route];
  let m=route.match(new RegExp("^(detail|history)/("+uuid+")$"));
  if(m)return base+"/episodes/"+m[2]+(m[1]==="history"?"/history":"");

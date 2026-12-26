@@ -31,7 +31,8 @@ export const RECORD_WORDS:Record<RecordKind,{search:Words;heading:Words;none:Wor
   failed:{en:"The staff accounts could not be read. Try again.",fr:"Les comptes du personnel n’ont pas pu être lus. Réessayez."},
   signin:{en:"Your sign-in has ended. Sign in again.",fr:"Votre session est terminée. Reconnectez-vous."}}};
 const KINDS:Record<string,Words>={REQUISITION:{en:"Purchase",fr:"Achat"},STOCK_REQUEST:{en:"Stock request",fr:"Demande de stock"},DISCOUNT:{en:"Discount",fr:"Remise"},
- DEPOSIT_REFUND:{en:"Deposit refund",fr:"Remboursement d’acompte"},LEAVE:{en:"Leave",fr:"Congé"},PAYROLL_RUN:{en:"Payroll",fr:"Paie"},
+ DEPOSIT_REFUND:{en:"Deposit refund",fr:"Remboursement d’acompte"},LEAVE:{en:"Leave",fr:"Congé"},PAYROLL_RUN:{en:"Payroll",fr:"Paie"},STAFF_START:{en:"Start of work",fr:"Prise de service"},STAFF_SUSPENSION:{en:"Suspension",fr:"Suspension"},STAFF_RETURN:{en:"Return from suspension",fr:"Retour de suspension"},STAFF_TRANSFER:{en:"Transfer",fr:"Mutation"},STAFF_LEAVING:{en:"End of employment",fr:"Fin d’emploi"},STAFF_REHIRE:{en:"Rehire",fr:"Réembauche"},
+
  PAYROLL_HELD_PAY:{en:"Pay of an approver",fr:"Paie d’un approbateur"},STOCK_DISPOSAL:{en:"Stock disposal",fr:"Destruction de stock"},OUTGOING_REPORT:{en:"Report to send",fr:"Rapport à envoyer"}};
 const SOURCES:Record<RecordKind,{url:string;list:string}>={approvals:{url:"/api/operations/approvals-inbox",list:"items"},accounts:{url:"/api/identity-and-access/workforce/staff-accounts",list:"accounts"}};
 

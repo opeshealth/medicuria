@@ -394,14 +394,19 @@ public final class ConsultationArrivalHttpHandler implements HttpHandler {
   var untriaged=store.awaitingTriage(day,since,point);
   var allowed=new HashMap<UUID,Boolean>();
   // One fee reader for the whole response; it answers once per identified arrival still before the queue (cached for the counts below).
-  var owed=new java.util.concurrent.ConcurrentHashMap<UUID,Boolean>();
+  var owed=new java.util.concurrent.ConcurrentHashMap<UUID,String>();   // "" = nothing to say
   var reader=ConsultationArrivals.ReceptionFee.over(receptionClearance,triageHold,a);
   // Each answer is a wait on billing, so a few are asked at once; the list and the counts below then read what was answered.
   try(var pool=java.util.concurrent.Executors.newFixedThreadPool(FEE_READS,Thread.ofVirtual().factory())){
    for(var r:rows)if(ConsultationArrivals.needsReceptionClearance(r.state(),r.patient(),r.queueState(),r.paymentState(),r.paymentDeferred()))
-    pool.execute(()->owed.put(r.arrivalId(),reader.owed(r.arrivalId(),r.patient())));
+    pool.execute(()->owed.put(r.arrivalId(),Objects.requireNonNullElse(reader.shown(r.arrivalId(),r.patient()),"")));
   }
-  ConsultationArrivals.ReceptionFee fee=(arrival,patient)->owed.computeIfAbsent(arrival,k->reader.owed(arrival,patient));
+  ConsultationArrivals.ReceptionFee fee=new ConsultationArrivals.ReceptionFee(){
+   @Override public boolean owed(UUID arrival,UUID patient){return "AWAITING_PAYMENT".equals(shown(arrival,patient));}
+   @Override public String shown(UUID arrival,UUID patient){
+    String said=owed.computeIfAbsent(arrival,k->Objects.requireNonNullElse(reader.shown(arrival,patient),""));return said.isEmpty()?null:said;
+   }
+  };
   var registered=phonesFor(a,rows,now);
   var out=rows.stream().limit(MAX_LIST).map(r0->{
    var r=ConsultationArrivals.withReceptionFee(r0,fee);
@@ -416,7 +421,7 @@ public final class ConsultationArrivalHttpHandler implements HttpHandler {
     "declaredName",own?r.declaredName():null,"declaredPhone",r.declaredPhone()!=null||owner==null?r.declaredPhone():registered.get(owner),"language",r.language(),"answers",own?r.answers():List.of(),
     "state",r.state(),"admission",r.admission(),"queueState",r.queueState(),"revision",r.revision(),"recordedAt",r.recordedAt(),
      "visitType",r.visitType(),"paymentIntent",r.paymentIntent(),"payLaterReason",visible?r.payLaterReason():null,
-     // V1152: AWAITING_PAYMENT = "At cashier"; a cleared state once queued = "Cashier confirmed"; EMERGENCY_PAYMENT_DEFERRED = emergency, pay later.
+     // V1152: AWAITING_PAYMENT = "At cashier"; FEE_NOT_CONFIGURED = no consultation fee is set, the patient goes on; a cleared state once queued = "Cashier confirmed"; EMERGENCY_PAYMENT_DEFERRED = emergency, pay later.
      "paymentState",r.paymentState(),"paymentDeferred",r.paymentDeferred(),
      // V1157: the note under a removed arrival, and the appointment it came from; the booked patient only inside the caller's care scope.
      "removalReasonCode",removed.code(),"removalReason",removed.text(),"appointmentId",r.appointmentId(),
@@ -426,9 +431,11 @@ public final class ConsultationArrivalHttpHandler implements HttpHandler {
      // No triage case has been opened since this arrival: the triage lists show the patient from here, or nobody would call them.
      "awaitingTriage",untriaged.contains(r.arrivalId()));
   }).toList();
-  // The active points to register at: names only, so the gate can choose without the consultation-point administration rights.
+  // The active points to register at: names, and whether a doctor is assigned (yes or no, never who), so the gate can choose without the
+  // consultation-point administration rights and does not send a patient where nobody will see them.
   var points=queue.apply(a).points().stream().filter(ConsultationJdbc.Point::active)
-   .map(p->map("pointId",p.pointId(),"nameEn",p.nameEn(),"nameFr",p.nameFr(),"department",p.department())).toList();
+   .map(p->map("pointId",p.pointId(),"nameEn",p.nameEn(),"nameFr",p.nameFr(),"department",p.department(),
+    "doctorAssigned",hasDoctor(p))).toList();
   send(x,200,map("serviceDay",day.toString(),"arrivals",out,"truncated",truncated,"points",points,"lastSevenDays",store.week(day,point),
    // Uncapped day totals (codes and counts only) so reports stay right when the item list is truncated.
    "counts",store.dayCounts(day,point,zone.of(a),fee),
@@ -477,6 +484,12 @@ public final class ConsultationArrivalHttpHandler implements HttpHandler {
   String s=v.replaceAll("[\\p{Cntrl}<>]"," ").strip();
   return s.isEmpty()?null:s.length()>200?s.substring(0,200).strip():s;
  }
+ static boolean hasDoctor(ConsultationJdbc.Point p){return p.staff().stream().anyMatch(s->"DOCTOR".equals(s.role()));}
+ /** False when the point has no doctor while another open one has: the patient is then not sent there without anybody choosing it. */
+ static boolean seesADoctor(UUID point,List<ConsultationJdbc.Point> points){
+  var open=points.stream().filter(ConsultationJdbc.Point::active).toList();
+  return open.stream().noneMatch(ConsultationArrivalHttpHandler::hasDoctor)||open.stream().anyMatch(p->p.pointId().equals(point)&&hasDoctor(p));
+ }
  /**
   * V1157 (drawing 4, Appointments "Arrived"): the person of an M02 appointment marked Arrived gets today's next number at the check-in point of that
   * service and waits for identity, like every other arrival. The appointment is read from M02, never taken from the caller. Without a mapping the
@@ -495,7 +508,7 @@ public final class ConsultationArrivalHttpHandler implements HttpHandler {
   if(!"ARRIVED".equals(booked.status()))throw new ConsultationJdbc.Refused("appointment_not_arrived");
   LocalDate day=today(a,now);
   if(!zone.today(a,booked.startsAt()).equals(day))throw new ConsultationJdbc.Refused("appointment_not_today");
-  if(point==null)point=store.pointForService(booked.resourceCode()).orElseThrow(()->new ConsultationJdbc.Refused("point_required"));
+  if(point==null)point=store.pointForService(booked.resourceCode()).filter(p->seesADoctor(p,queue.apply(a).points())).orElseThrow(()->new ConsultationJdbc.Refused("point_required"));
   // The reason given when booking answers the point's first written question, as a walk-in's reason does. A point without one keeps it in the
   // arrival's own booking reason (V1160), so it is never lost and never stored twice.
   String why=clean(booked.reason());

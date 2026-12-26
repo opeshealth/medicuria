@@ -24,6 +24,7 @@
    "valuePath": "note_second_review_required",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {

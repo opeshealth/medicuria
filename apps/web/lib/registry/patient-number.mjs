@@ -63,5 +63,7 @@ export function patientOfNumber(raw){
  const found=[...known].filter(([,number])=>spelling(number)===wanted);
  return found.length===1?found[0][0]:null;
 }
+/** True when both texts are the same whole patient number, however it is spelled. */
+export function samePatientNumber(a,b){const x=spelling(a);return x!==""&&x===spelling(b);}
 /** True when the text is a whole patient number with its prefix, whoever it belongs to. */
 export function isPatientNumber(raw){return spelling(raw)!=="";}

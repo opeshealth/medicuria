@@ -247,9 +247,11 @@ public final class DoseAdministrationJdbc {
  }
  /** An order its owner marks CONTROLLED always needs a witness (AGENTS.md section 5: never a setting); the policy adds other flags. */
  private static final String CONTROLLED_FLAG="CONTROLLED";
+ /** The hospital added the medicine to its own witness list (V1507). It only adds a witness, it never takes one away. */
+ private static final String WITNESS_LIST_FLAG="HOSPITAL_WITNESS_LIST";
  private static boolean witnessRequired(DoseOrder o,Policy p){
   if(o.alertFlags()==null)throw new SafetyRefused("alert_flags_unavailable");
-  return o.alertFlags().contains(CONTROLLED_FLAG)||o.alertFlags().stream().anyMatch(p.witnessRequiredFlags()::contains);
+  return o.alertFlags().contains(CONTROLLED_FLAG)||o.alertFlags().contains(WITNESS_LIST_FLAG)||o.alertFlags().stream().anyMatch(p.witnessRequiredFlags()::contains);
  }
  private static String inputsJson(Snapshot s){
   List<Object> out=new ArrayList<>();
@@ -911,6 +913,9 @@ public final class DoseAdministrationJdbc {
    out.put("administrationSites",sites);
    out.put("manualDoseSecondPerson",WorkflowRules.on(c,a,WorkflowRule.MEDICATION_MANUAL_DOSE_SECOND_PERSON));
    out.put("bedsideWitnessPin",p.bedsideWitnessPin()&&ports.witnessPinConfigured());
+   out.put("batchAndExpiryRequired",WorkflowRules.on(c,a,WorkflowRule.MEDICATION_DOSE_BATCH_AND_EXPIRY));
+   // Said before the form is filled in. Only for the screen: every check, dose and outcome asks again.
+   out.put("mayRecordDoses",registered(c,a,a.actorId(),p,now)||WorkByJob.allows(c,a,p.requiredPrivilegeCodes()));
    return out;
   });
  }

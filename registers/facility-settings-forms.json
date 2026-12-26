@@ -405,7 +405,8 @@
   },
   {
    "settings": {
-    "m10.tasks.reminderLeadMinutes": "leadMinutes"
+    "m10.tasks.reminderLeadMinutes": "leadMinutes",
+    "m10.tasks.overdueAlertHours": "overdueAlertHours"
    },
    "read": "/api/nursing/proxy/task-reminder-settings",
    "write": {
@@ -421,6 +422,15 @@
       "required": true,
       "min": 1,
       "max": 240
+     },
+     {
+      "name": "overdueAlertHours",
+      "labelEn": "Hours during which an overdue critical task is still announced",
+      "labelFr": "Heures pendant lesquelles une tâche critique en retard est encore signalée",
+      "type": "integer",
+      "required": true,
+      "min": 1,
+      "max": 720
      },
      {
       "name": "reasonCode",
@@ -464,6 +474,7 @@
    "read": "/api/nursing/proxy/ward-round-settings",
    "write": {
     "path": "/api/nursing/proxy/ward-round-settings",
+    "secondPerson": false,
     "command": true,
     "versionFrom": "version",
     "fields": [
@@ -523,6 +534,7 @@
    "read": "/api/clinical/observation-governance/device-verification",
    "write": {
     "path": "/api/clinical/observation-governance/device-verification",
+    "secondPersonFrom": "setting.secondPerson",
     "command": true,
     "versionFrom": "setting.version",
     "versionName": "version",
@@ -1014,6 +1026,95 @@
   },
   {
    "settings": {
+    "claim_second_person_required": "settings.key=claim_second_person_required.value"
+   },
+   "read": "/api/insurance/proxy/register-settings",
+   "write": {
+    "path": "/api/insurance/proxy/register-setting-propose",
+    "secondPerson": true,
+    "fixed": {
+     "key": "claim_second_person_required"
+    },
+    "mayPath": "canEdit",
+    "whoEn": "Your job can see this value, not change it.",
+    "whoFr": "Votre poste peut voir cette valeur, pas la modifier.",
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "A second person approves claims",
+      "labelFr": "Une seconde personne approuve les demandes de remboursement",
+      "type": "boolean",
+      "currentPath": "settings.key=claim_second_person_required.value"
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 3,
+      "max": 300
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
+    "insurer_answer_recorder": "settings.key=insurer_answer_recorder.value"
+   },
+   "read": "/api/insurance/proxy/register-settings",
+   "write": {
+    "path": "/api/insurance/proxy/register-setting-propose",
+    "secondPerson": true,
+    "fixed": {
+     "key": "insurer_answer_recorder"
+    },
+    "mayPath": "canEdit",
+    "whoEn": "Your job can see this value, not change it.",
+    "whoFr": "Votre poste peut voir cette valeur, pas la modifier.",
+    "fields": [
+     {
+      "name": "choice",
+      "labelEn": "Who records the insurer’s answer",
+      "labelFr": "Qui enregistre la réponse de l’assureur",
+      "type": "select",
+      "currentPath": "settings.key=insurer_answer_recorder.value",
+      "asText": true,
+      "required": true,
+      "options": [
+       "FINANCE_MANAGER",
+       "INSURANCE_OFFICER",
+       "EITHER"
+      ],
+      "optionLabels": {
+       "FINANCE_MANAGER": [
+        "The finance manager",
+        "Le responsable financier"
+       ],
+       "INSURANCE_OFFICER": [
+        "The insurance officer",
+        "L’agent des assurances"
+       ],
+       "EITHER": [
+        "Either of them",
+        "L’un ou l’autre"
+       ]
+      }
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 3,
+      "max": 300
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
     "payer_chase_days": "settings.key=payer_chase_days.value"
    },
    "read": "/api/insurance/proxy/register-settings",
@@ -1336,6 +1437,37 @@
       "labelFr": "Les patients peuvent demander un rendez-vous",
       "type": "boolean",
       "currentPath": "key=m18\\.patientAppointmentRequests.value"
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 3,
+      "max": 500
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
+    "m18.onePersonOpensAccount": "key=m18\\.onePersonOpensAccount.value"
+   },
+   "read": "/api/patient-portal/proxy/admin/settings",
+   "write": {
+    "path": "/api/patient-portal/proxy/admin/settings/changes",
+    "secondPerson": true,
+    "fixed": {
+     "key": "m18.onePersonOpensAccount"
+    },
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "One person may check the identity and open a portal account",
+      "labelFr": "Une seule personne peut vérifier l’identité et ouvrir un compte du portail",
+      "type": "boolean",
+      "currentPath": "key=m18\\.onePersonOpensAccount.value"
      },
      {
       "name": "reason",
@@ -1809,6 +1941,7 @@
    "read": "/api/operations/proxy/connectors/M37/settings/critical-acknowledgement-note",
    "write": {
     "path": "/api/operations/proxy/connectors/M37/settings/critical-acknowledgement-note",
+    "secondPerson": false,
     "method": "PUT",
     "versionFrom": "revision",
     "versionName": "expectedRevision",
@@ -1849,6 +1982,7 @@
    "read": "/api/operations/proxy/connectors/M37/settings/urgent-alert-receivers",
    "write": {
     "path": "/api/operations/proxy/connectors/M37/settings/urgent-alert-receivers",
+    "secondPerson": false,
     "method": "PUT",
     "versionFrom": "revision",
     "versionName": "expectedRevision",

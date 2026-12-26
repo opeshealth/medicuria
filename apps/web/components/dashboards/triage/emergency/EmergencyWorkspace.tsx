@@ -16,18 +16,20 @@ import {homeTime,useFacilityProfile} from "../../../../lib/facility-profile";
 import {dashboardProfile} from "../../../../lib/app-shell/role-nav.mjs";
 import {useShellLanguage} from "../../../../lib/app-shell/lang-sync";
 import {usePatientNames} from "../../../../lib/app-shell/patient-names";
+import {priorityWords} from "../../../../lib/triage/next-patient.mjs";
 import {hasRows,queueLabel,type QueueRow} from "../../../../lib/dashboards/triage.mjs";
 import {useNurseSheet} from "../../../nursing/NursePrintSheet";
 import {EM,type EmText,type Lang} from "./emergency-text";
 import {useEmergencyReads} from "./useEmergencyReads";
 import {useWaitingArrivals} from "../../../../lib/triage/use-waiting-arrivals";
-import {WAITING_TEXT,mergeByArrival,saidAtReception} from "../../../../lib/triage/waiting-arrivals.mjs";
+import {WAITING_TEXT,mergeByArrival,saidAtReception,saidEmergencyIn,showsEmergency} from "../../../../lib/triage/waiting-arrivals.mjs";
 import {MassCasualtyView,ReportsView} from "./EmergencyViews";
 import {ArrivalView,HandoverView,HelpView,HomeView,ListView,ObsView,SettingsView,StockView} from "./EdScreens";
 import {CaseView} from "./EdCase";
-import {EdProvider} from "./ed-context";
+import {BEFORE_CALL,EdProvider} from "./ed-context";
+import {useMayRead} from "../../../../lib/app-shell/viewer-access";
 import {caseStates,useBoard} from "./ed-events";
-import {useBoardRows} from "./ed-board-rows";
+import {boardRowsCut,useBoardRows} from "./ed-board-rows";
 import {MENUS,ROLES,ROLE_TITLE,isView,roleOf,type View} from "./ed-config";
 import {phaseState} from "./ed-phase";
 
@@ -50,16 +52,18 @@ export function EmergencyWorkspace({profile:shellProfile=null,person=null}:{prof
  const board=useBoard();
  const states=useMemo(()=>caseStates(board.value),[board.value]);
  const known=useMemo(()=>loaded.queue&&loaded.queue.phase!=="loading"&&!loaded.queue.waiting?new Set(triageRows.map(r=>r.caseId)):null,[loaded.queue]); // eslint-disable-line react-hooks/exhaustive-deps
- const boardRows=useBoardRows(states,known);
+ const boardRows=useBoardRows(states,known),cut=boardRowsCut(states,known);
  // Registered at reception and waiting for triage, with no case yet: the triage queue does not list them, so they are added here for the jobs that triage.
- const triages=role==="triage"||role==="nurse"||role==="charge";
+ const triages=useMayRead("arrivals")&&(role==="triage"||role==="nurse"||role==="charge"),mayArrive=useMayRead("emergencyIntake");
  const fromReception=useWaitingArrivals(triageRows,triages&&hasRows(loaded.queue)),w=WAITING_TEXT[L];
  const arrivals=useMemo(()=>new Map(fromReception.waiting.map(a=>[a.caseId,a])),[fromReception.waiting]);
- const arrivalRows=fromReception.waiting.map((a):QueueRow=>({caseId:a.caseId,patientId:a.patientId,stage:"ARRIVED",arrivedAt:a.arrivedAt,emergency:false,firstLook:null,paymentState:null,paymentCheckedAt:null,
+ const arrivalRows=fromReception.waiting.map((a):QueueRow=>({caseId:a.caseId,patientId:a.patientId,stage:"ARRIVED",arrivedAt:a.arrivedAt,emergency:false,saidEmergency:a.saidEmergency,firstLook:null,paymentState:null,paymentCheckedAt:null,...(a.owes?{paymentCleared:false}:{}),
   safetyHold:false,paused:false,manualEscalation:false,assigned:false,stationSet:false,priorityCode:null,consultationPoint:null,concern:a.said[L]}));
  // A case opened from an arrival carries no words of its own until the nurse writes some: what reception wrote is shown.
- const withSaid=triageRows.map(r=>r.concern?r:{...r,concern:saidAtReception(fromReception.arrivals,r.caseId)[L]});
- const queue=[...mergeByArrival(withSaid,arrivalRows),...boardRows];
+ const withSaid=triageRows.map((r):QueueRow=>({...r,concern:r.concern||saidAtReception(fromReception.arrivals,r.caseId)[L],saidEmergency:saidEmergencyIn(fromReception.arrivals,r.caseId)&&BEFORE_CALL.has(r.stage)}));
+ // Who still waits for triage as an emergency stands first; the others keep the order of the service.
+ const coming=mergeByArrival(withSaid,arrivalRows),early=(r:QueueRow)=>BEFORE_CALL.has(r.stage);
+ const queue=[...coming.filter(r=>early(r)&&showsEmergency(r)),...coming.filter(r=>!early(r)||!showsEmergency(r)),...boardRows];
  const handovers=(hasRows(loaded.handovers)?loaded.handovers!.rows??[]:[]) as QueueRow[];
  const names=usePatientNames([...queue,...handovers].map(r=>r.patientId));
  // Times follow the hospital's clock: the page is drawn again when its zone arrives. The server draws the first picture before it knows the
@@ -79,13 +83,13 @@ export function EmergencyWorkspace({profile:shellProfile=null,person=null}:{prof
   queueState:phaseState(loaded.queue,t,L,reads.reload),handoverState:phaseState(loaded.handovers,t,L,reads.reload),
   nameOf:(id:string)=>names(id)??t.nameUnknown,
   labelOf:(r:QueueRow)=>{const n=arrivals.get(r.caseId)?.queueNumber;return n?w.ticket.replace("{n}",String(n)):queueLabel(Math.max(0,queue.findIndex(q=>q.caseId===r.caseId)),L);},
-  priorityName:(code:string|null)=>{if(!code)return null;const l=(labels??[]).find(x=>x.code===code);return l?(L==="fr"?l.fr:l.en):code;},
+  priorityName:(code:string|null)=>{if(!code)return null;const l=(labels??[]).find(x=>x.code===code);return l?(L==="fr"?l.fr:l.en):priorityWords(code,L);},
   now,params,go,reload:()=>{reads.reload();void fromReception.reload();},person,board,states,arrivals,openArrival:fromReception.open,
   // eslint-disable-next-line react-hooks/exhaustive-deps
  }),[role,L,loaded,labels,queue,handovers,names,now,zone,params.toString(),reads.reload,person,board.value,arrivals]);
 
  const key=params.get("key");
- const allowed=MENUS[role].includes(view)||(!!caseId&&MENUS[role].includes("patients"));
+ const allowed=MENUS[role].includes(view)&&(view!=="arrival"||mayArrive)||(!!caseId&&MENUS[role].includes("patients"));
  const nav=(k:string|null)=>go(view,{key:k});
  let body:ReactNode;
  if(!allowed)body=<><Head icon={ShieldAlert} title={L==="fr"?"Non autorisé":"Not allowed"} sub={L==="fr"?"Votre poste ne permet pas d’ouvrir cette page.":"Your job cannot open this page."}><Btn primary label={L==="fr"?"Revenir":"Back to work"} onClick={()=>go("home")}/></Head></>;
@@ -113,6 +117,7 @@ export function EmergencyWorkspace({profile:shellProfile=null,person=null}:{prof
      <select value={role} onChange={e=>navigate({view:null,role:e.target.value})}>{ROLES.map(r=><option key={r} value={r}>{ROLE_TITLE[r][L==="fr"?1:0]}</option>)}</select></label>}
     {!reads.online&&<p className="note" role="alert"><WifiOff aria-hidden="true" width={14} height={14}/> {t.offline}</p>}
     {triages&&fromReception.unread&&<p className="note" role="alert">{w.unread}</p>}
+    {cut>0&&<p className="note" role="status">{L==="fr"?`Seuls les cas les plus récents sont affichés : ${cut} plus anciens ne sont pas dans cette liste.`:`Only the most recent cases are shown: ${cut} older ones are not in this list.`}</p>}
     {triages&&fromReception.hidden>0&&<p className="note" role="status">{w.hidden.replace("{n}",String(fromReception.hidden))}</p>}
     {body}
     {view==="home"&&!caseId&&<p className="note" data-emergency-updated="">{reads.lastOk?t.updated.replace("{t}",homeTime(reads.lastOk)):t.never}</p>}

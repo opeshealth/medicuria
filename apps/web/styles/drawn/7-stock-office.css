@@ -525,3 +525,12 @@
 .dw-7 .mc-glass .mc-gl.mc-gl{background-color:rgba(255,255,255,.55)!important}
 .dw-7 .mc-glass table td,.dw-7 .mc-glass table th{background-color:transparent!important}
 @media print{.dw-7 .mc-glass::before{display:none}}
+/* The app's windows (DrawnKit DrawnDialog, #veil > #box) as the drawing has them: a white sheet on the right, full height, that scrolls.
+   The drawing's own rule above asks for the classes .page.cx, which the shared window does not carry: without this one the window filled
+   the width, lay under the top bar and could not scroll, so the Save button of a long form was out of reach. */
+.dw-7 #veil{z-index:var(--layer-modal)}
+.dw-7 #box:not(.page){position:absolute;right:0;left:auto;top:0;bottom:0;width:560px;max-width:100%;height:auto;margin:0;padding:22px 24px;background:var(--white);overflow:auto}
+.dw-7 #box:not(.page)[style*="max-width"]{width:980px}
+/* Each tick box on its own line, box and words together. */
+.dw-7 #box .cx-form label.chk{display:flex;flex-direction:row;align-items:center;gap:8px;min-height:32px;margin:0}
+.dw-7 #box .cx-form label.chk input{flex:none;margin:0}

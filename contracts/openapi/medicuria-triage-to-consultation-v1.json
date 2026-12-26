@@ -3,7 +3,7 @@
   "jsonSchemaDialect": "https://spec.openapis.org/oas/3.1/dialect/base",
   "info": {
     "title": "Medicuria: triage to doctor's queue to consultation",
-    "version": "1.7.0",
+    "version": "1.8.0",
     "summary": "The requests a nurse and a doctor's screens send from a patient's arrival at triage to a saved consultation.",
     "description": "This contract describes the service as it behaves. Version 1.0.0 was written before the code of the first delivery; version 1.1.0 brings every element in line with the delivered code. What changed, including two changes of behaviour, is listed under `x-changelog`.\n\nWhat it covers: recording arrival, the triage steps (first look, queue, payment check, call, assessment, signing), reading again what was recorded on a case and where its patient stands for the doctor's queue, sending the patient to a consultation point, the doctor's queue and its actions, the doctor's read of the triage record and of the patient, opening the visit, saving a consultation note and reading it back.\n\nMarks. An element marked `x-status: planned-first-delivery` is agreed but not yet implemented. No element carries that mark in this version. The service's inconsistencies are documented as they are, not corrected (for example a stale revision is answered 412 on a triage command and 409 on a queue ticket).\n\nRules that apply to every request:\n- The caller is identified only by the bearer token. The hospital, the facility, the staff member, the time and the proof of access to the patient are never taken from the request. A request carrying any of the headers Origin, Cookie, Expect, Transfer-Encoding, X-Tenant-Id, X-Facility-Id, X-Patient-Id, X-Actor-Id, X-Clinical-Evidence or X-Forwarded-User is refused with 400.\n- A request with a body must send exactly `Content-Type: application/json` (no charset parameter).\n- Identifiers are lowercase UUIDs.\n- Every answer, success or refusal, carries the header `X-Request-ID` and is never cached.\n- Every refusal has the same two-field body: `status` (the HTTP status) and `code`. Each operation lists the codes it can answer for each status.\n- A patient has at most one live consultation ticket (waiting, called or in consultation) in a facility.\n- A patient who is outside the caller's care, in another facility, or whom the caller's role may not see is answered as not found, so that nothing is disclosed.\n\nExtensions used on each operation: `x-required-capabilities` (the permissions checked by the service), `x-state-transitions` (what the request changes), `x-retry` (what to do after a lost reply). Each path also carries `x-method-not-allowed`: the answer when the path is called with a method this service does not accept there."
   },
@@ -11,6 +11,10 @@
     "planned-first-delivery": "Agreed but not yet implemented. A service that already implements the element conforms; a service that does not yet implement it also conforms. No element carries this mark in version 1.1.0."
   },
   "x-changelog": [
+    {
+      "version": "1.8.0",
+      "summary": "Additive: the action OBSERVATION_SET records a whole set of vital signs in one step (one revision, one receipt); when one reading is refused, none is recorded. OBSERVATION_RECORD stays; no member and no problem code was removed."
+    },
     {
       "version": "1.7.0",
       "summary": "Additive: every TriageQueueItem carries visitReason, what the patient came for as one short line, and the views AWAITING_ASSIGNMENT and AWAITING_PRIORITY carry standing, the answer of readTriageHandoff for each case, so a list of 30 patients is one read and not one read for each patient. The right (triage:read) and the check of access to each patient are those of the single reads; no member and no problem code was removed."
@@ -279,7 +283,7 @@
           "Triage"
         ],
         "summary": "Carry out one triage step on a case",
-        "description": "One request is one step, chosen by `action`. This contract describes only the eight actions this workflow uses: FIRST_LOOK, QUEUE_ENQUEUE, PAYMENT_CHECK, QUEUE_CALL, ASSESSMENT_BEGIN, ASSESSMENT_NARRATIVE, OBSERVATION_RECORD and ASSESSMENT_ATTEST. The service accepts other actions on this path (priority, reassessment, escalation, handover and more); they are described in medicuria-m03-triage-restricted-v1.yaml and are not part of this contract.\n\nEvery request names the case revision it was prepared against (`expectedRevision`). If the case has changed since, the request is refused with 412 and nothing is recorded. An accepted step raises the revision by one.\n\nThe body is limited to 16384 bytes, a text value to 4000 characters, and the request must send its Content-Length. Unknown members, a member an action does not take, or malformed JSON are refused with 422.\n\nCalling a routine patient (QUEUE_CALL) follows the hospital's payment rule: an emergency is always called; anyone else needs a recorded first look and a cleared payment, otherwise the call is refused with 409 and a code saying which is missing.\n\nSign and send. Signing the assessment (ASSESSMENT_ATTEST) may name a consultation point in `reference`. The caller then also needs the permission to send a patient (`triage:queue` or `triage:handover`); without it the answer is 404. A point that is unknown or closed is refused with 422, and a request to send that cannot be recorded is answered 503; in both cases nothing is signed. Without `reference` the request signs only, and the patient goes to the point they were already held for, if any.\n\nThe request to send is recorded together with the signature, as one change: both are recorded, or neither. A signing request that is refused (for example 404, 409, 412 or 422) therefore leaves no request to send, and a repeated signing request records nothing a second time and moves nobody. The request to send replaces any request still held for the patient. A patient who is with a doctor, or whose triage case was already seen by a doctor, is not sent: the signature is recorded and no request to send is recorded with it.\n\nOnce the signature is recorded the service queues the patient at once when the usual rule allows it (an emergency or the highest acuity at once; anyone else once the assessment is signed and payment is cleared). Otherwise, and also if the service stops between the two steps, it keeps re-checking the request until the patient is queued, the request is no longer needed, or the hospital's hold period has passed (see sending a patient to a consultation point). A failure after the signature cannot lose the request.\n\nThe answer to a signature carries `handoff`: QUEUED (the patient has a live ticket, at `pointId`), HELD (the patient will be queued at `pointId` when `waitingReason` clears) or NONE (the patient is in no queue and nothing is held). `handoff` is read after the signature is recorded and reading it changes nothing; on a repeated request it reports where the patient is at that moment. It is left out when the queue could not be read after the signature was recorded; the signature stands, and the screen reads it with GET /triage/patients/{patientId}/cases/{caseId}/handoff instead.",
+        "description": "One request is one step, chosen by `action`. This contract describes only the nine actions this workflow uses: FIRST_LOOK, QUEUE_ENQUEUE, PAYMENT_CHECK, QUEUE_CALL, ASSESSMENT_BEGIN, ASSESSMENT_NARRATIVE, OBSERVATION_RECORD, OBSERVATION_SET and ASSESSMENT_ATTEST. The service accepts other actions on this path (priority, reassessment, escalation, handover and more); they are described in medicuria-m03-triage-restricted-v1.yaml and are not part of this contract.\n\nEvery request names the case revision it was prepared against (`expectedRevision`). If the case has changed since, the request is refused with 412 and nothing is recorded. An accepted step raises the revision by one.\n\nThe body is limited to 16384 bytes, a text value to 4000 characters, and the request must send its Content-Length. Unknown members, a member an action does not take, or malformed JSON are refused with 422.\n\nCalling a routine patient (QUEUE_CALL) follows the hospital's payment rule: an emergency is always called; anyone else needs a recorded first look and a cleared payment, otherwise the call is refused with 409 and a code saying which is missing.\n\nSign and send. Signing the assessment (ASSESSMENT_ATTEST) may name a consultation point in `reference`. The caller then also needs the permission to send a patient (`triage:queue` or `triage:handover`); without it the answer is 404. A point that is unknown or closed is refused with 422, and a request to send that cannot be recorded is answered 503; in both cases nothing is signed. Without `reference` the request signs only, and the patient goes to the point they were already held for, if any.\n\nThe request to send is recorded together with the signature, as one change: both are recorded, or neither. A signing request that is refused (for example 404, 409, 412 or 422) therefore leaves no request to send, and a repeated signing request records nothing a second time and moves nobody. The request to send replaces any request still held for the patient. A patient who is with a doctor, or whose triage case was already seen by a doctor, is not sent: the signature is recorded and no request to send is recorded with it.\n\nOnce the signature is recorded the service queues the patient at once when the usual rule allows it (an emergency or the highest acuity at once; anyone else once the assessment is signed and payment is cleared). Otherwise, and also if the service stops between the two steps, it keeps re-checking the request until the patient is queued, the request is no longer needed, or the hospital's hold period has passed (see sending a patient to a consultation point). A failure after the signature cannot lose the request.\n\nThe answer to a signature carries `handoff`: QUEUED (the patient has a live ticket, at `pointId`), HELD (the patient will be queued at `pointId` when `waitingReason` clears) or NONE (the patient is in no queue and nothing is held). `handoff` is read after the signature is recorded and reading it changes nothing; on a repeated request it reports where the patient is at that moment. It is left out when the queue could not be read after the signature was recorded; the signature stands, and the screen reads it with GET /triage/patients/{patientId}/cases/{caseId}/handoff instead.",
         "security": [
           {
             "bearerAuth": []
@@ -306,6 +310,9 @@
               "triage:assess"
             ],
             "OBSERVATION_RECORD": [
+              "triage:assess"
+            ],
+            "OBSERVATION_SET": [
               "triage:assess"
             ],
             "ASSESSMENT_ATTEST": [
@@ -392,6 +399,15 @@
           },
           {
             "resource": "triage case stage",
+            "action": "OBSERVATION_SET",
+            "from": [
+              "ASSESSING"
+            ],
+            "to": "unchanged",
+            "condition": "Adds every measurement of the set, each under the rules of OBSERVATION_RECORD, or none of them."
+          },
+          {
+            "resource": "triage case stage",
             "action": "ASSESSMENT_ATTEST",
             "from": [
               "ASSESSING"
@@ -454,6 +470,30 @@
                       "unit": "/min",
                       "takenAt": "2026-12-12T08:41:00Z"
                     }
+                  }
+                },
+                "recordVitalSet": {
+                  "summary": "Record a set of vital signs in one step",
+                  "value": {
+                    "commandId": "00000000-0000-4000-8000-00000000f017",
+                    "expectedRevision": 6,
+                    "action": "OBSERVATION_SET",
+                    "observations": [
+                      {
+                        "id": "00000000-0000-4000-8000-00000000b511",
+                        "code": "HEART_RATE",
+                        "value": "88",
+                        "unit": "/min",
+                        "takenAt": "2026-12-12T08:41:00Z"
+                      },
+                      {
+                        "id": "00000000-0000-4000-8000-00000000b512",
+                        "code": "RESPIRATORY_RATE",
+                        "value": "18",
+                        "unit": "/min",
+                        "takenAt": "2026-12-12T08:41:00Z"
+                      }
+                    ]
                   }
                 },
                 "sign": {
@@ -1380,7 +1420,7 @@
           "Consultation queue"
         ],
         "summary": "List the live tickets of the doctor's consultation points",
-        "description": "Without a parameter: the live tickets (waiting, called, in consultation) of every point the caller is assigned to. With `pointId`: the live tickets of that one point.\n\nOrder: emergencies first, then the hospital's acuity rank (1 is the most urgent; unranked last), then the longest wait. At most 100 tickets are returned and `truncated` says when there were more. A ticket whose patient is outside the caller's care is never shown; `hidden` counts them.\n\nAge, sex and the arrival number are added when the registry can supply them and are simply absent or null otherwise.\n\nWith `scope=mine-in-consultation`: the tickets in consultation that the caller started, at whatever point, so that the chart can restore itself after a reload. That list holds at most 20 tickets, the earliest started first; `truncated` says when the caller started more than 20, and `hidden` counts those whose patient the caller may no longer see.\n\nThe query string is absent, or exactly `pointId=<id>`, or exactly `scope=mine-in-consultation`; anything else, including the two together, is refused with 400.",
+        "description": "Without a parameter: the live tickets (waiting, called, in consultation) of every point the caller is assigned to. With `pointId`: the live tickets of that one point.\n\nOrder: emergencies first, then the hospital's acuity rank (1 is the most urgent; unranked last), then the longest wait. At most 100 tickets are returned and `truncated` says when there were more. A ticket whose patient is outside the caller's care is never shown; `hidden` counts them.\n\nAge, sex and the arrival number are added when the registry can supply them and are simply absent or null otherwise.\n\nWith `scope=mine-in-consultation`: the tickets in consultation that the caller started, at whatever point, so that the chart can restore itself after a reload. That list holds at most 100 tickets, the earliest started first, and it is the oldest that are left out; `truncated` says when the caller started more than 100, and `hidden` counts those whose patient the caller may no longer see.\n\nThe query string is absent, or exactly `pointId=<id>`, or exactly `scope=mine-in-consultation`; anything else, including the two together, is refused with 400.",
         "security": [
           {
             "bearerAuth": []
@@ -1854,7 +1894,7 @@
               "IN_CONSULTATION"
             ],
             "to": "IN_CONSULTATION",
-            "condition": "Only a consultation a colleague started. A reason is required; startedBy becomes the caller and a pause is cleared. Both names are in the audit."
+            "condition": "Only a consultation a colleague started. A reason is required; startedBy becomes the caller and a pause is cleared. Both names are in the audit. The doctor who had started it gets one staff message (outbox event consultation.taken_over, no reason and no patient in it), and the caller becomes the responsible doctor of an outpatient visit that answered to the first doctor, when the caller may assign (encounter.assign)."
           },
           {
             "resource": "consultation ticket",
@@ -2950,7 +2990,7 @@
             "$ref": "#/components/responses/NotAcceptable"
           },
           "409": {
-            "$ref": "#/components/responses/EncounterStateConflict"
+            "$ref": "#/components/responses/EncounterCommandConflict"
           },
           "413": {
             "$ref": "#/components/responses/PayloadTooLarge"
@@ -3571,6 +3611,38 @@
           }
         }
       },
+      "EncounterCommandConflict": {
+        "description": "state_conflict: the visit or the note does not allow this now, or the visit has changed since expectedRevision. As the service is written today, a storage failure on this path is also answered with this status and code. signing_authority_missing: the signature is refused because the signer's own right to sign is not confirmed (no registration recorded, and signing by approved job is not allowed); nothing is written and the note stays as it was.",
+        "headers": {
+          "X-Request-ID": {
+            "$ref": "#/components/headers/X-Request-ID"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                {
+                  "properties": {
+                    "status": {
+                      "const": 409
+                    },
+                    "code": {
+                      "enum": [
+                        "state_conflict",
+                        "signing_authority_missing"
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
       "PayloadTooLarge": {
         "description": "The body is larger than this operation accepts.",
         "headers": {
@@ -4148,6 +4220,9 @@
             "$ref": "#/components/schemas/TriageObservationRecord"
           },
           {
+            "$ref": "#/components/schemas/TriageObservationSet"
+          },
+          {
             "$ref": "#/components/schemas/TriageAssessmentAttest"
           }
         ],
@@ -4161,6 +4236,7 @@
             "ASSESSMENT_BEGIN": "#/components/schemas/TriageAssessmentBegin",
             "ASSESSMENT_NARRATIVE": "#/components/schemas/TriageAssessmentNarrative",
             "OBSERVATION_RECORD": "#/components/schemas/TriageObservationRecord",
+            "OBSERVATION_SET": "#/components/schemas/TriageObservationSet",
             "ASSESSMENT_ATTEST": "#/components/schemas/TriageAssessmentAttest"
           }
         }
@@ -4372,6 +4448,40 @@
           },
           "observation": {
             "$ref": "#/components/schemas/TriageObservationInput"
+          },
+          "rationale": {
+            "$ref": "#/components/schemas/Rationale"
+          }
+        }
+      },
+      "TriageObservationSet": {
+        "type": "object",
+        "description": "Record a set of measurements taken together (the vital signs of one check). All are recorded in one step, or none.",
+        "additionalProperties": false,
+        "required": [
+          "commandId",
+          "expectedRevision",
+          "action",
+          "observations"
+        ],
+        "properties": {
+          "commandId": {
+            "$ref": "#/components/schemas/CommandId"
+          },
+          "expectedRevision": {
+            "$ref": "#/components/schemas/TriageExpectedRevision"
+          },
+          "action": {
+            "const": "OBSERVATION_SET"
+          },
+          "observations": {
+            "type": "array",
+            "description": "The measurements of the set. Their identifiers differ.",
+            "minItems": 1,
+            "maxItems": 20,
+            "items": {
+              "$ref": "#/components/schemas/TriageObservationInput"
+            }
           },
           "rationale": {
             "$ref": "#/components/schemas/Rationale"
@@ -5287,7 +5397,7 @@
           },
           "truncated": {
             "type": "boolean",
-            "description": "True when more tickets matched than are returned: more than 100, or more than 20 with scope=mine-in-consultation."
+            "description": "True when more tickets matched than are returned: more than 100, also with scope=mine-in-consultation."
           }
         }
       },

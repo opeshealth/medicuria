@@ -5,7 +5,7 @@
  * Shown by the clinical workspace (M05-S01) when no patient is open; the chart itself is unchanged.
  *
  * Reads: the clinician's own consultations in progress (passed in, the workspace already reads them) and the consultation queue (the same
- * read as the doctor's queue). Signed today, with its diagnosis, comes from the M05 signature worklist (scope=signed-today); the history from the paged
+ * read as the doctor's queue). "Consult next patient" starts the first patient waiting and opens that chart in one press. Signed today, with its diagnosis, comes from the M05 signature worklist (scope=signed-today); the history from the paged
  * read of the clinician's own consultations; how far they have got from one M05 read for the whole list (consultations/progress); why it paused from the
  * queue ticket. Start sends the queue's own START, as "Attend next patient" on My work does; Continue lifts the pause (RESUME) and opens the chart.
  */
@@ -15,11 +15,11 @@ import {ArrowLeft,ArrowRight,BarChart3,CalendarDays,ChevronLeft,ChevronRight,Cli
 import {bff} from "../../lib/clinical-bff";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {QUEUE_API} from "../../lib/consultation/queue-client";
-import {queueAcuity} from "../../lib/dashboards/doctor.mjs";
+import {nextToAttend,queueAcuity} from "../../lib/dashboards/doctor.mjs";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {rowFacts,waitPhrase} from "../../lib/consultation/queue-row-words.mjs";
 import type {OwnConsultation,QueueCommand} from "../../lib/consultation/queue-commands.mjs";
-import {parseWaitingQueue,startConsultation,type OwnTicket,type WaitingTicket} from "./consultation-pause";
+import {parseWaitingQueue,consultTicket,type OwnTicket,type WaitingTicket} from "./consultation-pause";
 import {PatientRecord} from "./PatientRecord";
 import {cx} from "../dashboards/doctor/drawn/Kit";
 import {showDate,showTime,useFacilityProfile} from "../../lib/facility-profile";
@@ -137,7 +137,7 @@ const TEXT={
   noHistory:"You have no signed consultation yet.",
   inProgress:"In progress",waiting:"Waiting",signed:"Signed today",longest:"Longest wait",noCount:"No count yet",tabs:"Consultation lists",
   open:"Open consultations",waitingList:"Waiting to be seen",signedList:"Signed today",diagnosisCol:"Diagnosis",signedAt:"Signed at",stateCol:"State",patient:"Patient",howFar:"How far",whyPaused:"Why paused",since:"Since",
-  action:"Action",continue:"Continue",waited:"Waiting",queue:"Patient queue",noneProgress:"You have no consultation in progress.",noneWaiting:"Nobody is waiting.",
+  action:"Action",continue:"Continue",waited:"Waiting",queue:"Patient queue",moreOpen:"The {n} latest are shown; you have more. Finish those that are over, or search the patient's name in Choose a patient below.",noneProgress:"You have no consultation in progress.",noneWaiting:"Nobody is waiting.",
   progressNotYet:"Some steps could not be read and stay empty. This does not mean they are not done.",signedNotYet:"No list of today's signed consultations is connected yet.",noneSigned:"You have signed nothing today.",signedFailed:"Today's signed notes could not be read. This does not mean there are none.",signedDenied:"Your role cannot read signed notes.",signedState:"Signed",open2:"Open record",diagnosisNotHere:"Your role cannot read diagnoses, so that column stays empty.",
   failedOwn:"Your consultations in progress could not be read. This does not mean you have none.",reading:"Reading…",
   queueFailed:"The queue could not be read. This does not mean nobody is waiting.",queueDenied:"Your role cannot read the consultation queue.",
@@ -153,7 +153,7 @@ const TEXT={
   noHistory:"Vous n’avez encore aucune consultation signée.",
   inProgress:"En cours",waiting:"En attente",signed:"Signées aujourd’hui",longest:"Plus longue attente",noCount:"Pas encore de chiffre",tabs:"Listes de consultations",
   open:"Consultations ouvertes",waitingList:"En attente d’être vus",signedList:"Signées aujourd’hui",diagnosisCol:"Diagnostic",signedAt:"Signée à",stateCol:"État",patient:"Patient",howFar:"Avancement",whyPaused:"Motif de la pause",since:"Depuis",
-  action:"Action",continue:"Continuer",waited:"Attente",queue:"File d’attente",noneProgress:"Vous n’avez aucune consultation en cours.",noneWaiting:"Personne n’attend.",
+  action:"Action",continue:"Continuer",waited:"Attente",queue:"File d’attente",moreOpen:"Les {n} plus récentes sont affichées ; vous en avez d’autres. Terminez celles qui sont finies, ou cherchez le nom du patient dans Choisir un patient ci-dessous.",noneProgress:"Vous n’avez aucune consultation en cours.",noneWaiting:"Personne n’attend.",
   progressNotYet:"Certaines étapes n’ont pas pu être lues et restent vides. Cela ne signifie pas qu’elles ne sont pas faites.",signedNotYet:"Aucune liste des consultations signées aujourd’hui n’est encore reliée.",noneSigned:"Vous n’avez rien signé aujourd’hui.",signedFailed:"Les notes signées aujourd’hui n’ont pas pu être lues. Cela ne veut pas dire qu’il n’y en a pas.",signedDenied:"Votre rôle ne peut pas lire les notes signées.",signedState:"Signée",open2:"Ouvrir le dossier",diagnosisNotHere:"Votre rôle ne peut pas lire les diagnostics : cette colonne reste vide.",
   failedOwn:"Vos consultations en cours n’ont pas pu être lues. Cela ne signifie pas que vous n’en avez aucune.",reading:"Lecture…",
   queueFailed:"La file n’a pas pu être lue. Cela ne signifie pas que personne n’attend.",queueDenied:"Votre rôle ne peut pas lire la file de consultation.",
@@ -171,7 +171,7 @@ export const CONSULTATION_GROUPS=Object.freeze([
  {en:"Diagnoses, vital signs and allergies",fr:"Diagnostics, constantes et allergies",ids:["M05-S03","M06-S01","M06-S02","M06-S03","M06-S04","M07-S01","M07-S02","M07-S03"]},
 ]);
 
-export function ConsultationsPage({lang,own,ownPhase,onResume,onRetryOwn,queueHref,initialTab="progress",now=Date.now()}:{lang:Lang;own:OwnTicket[]|null;ownPhase:OwnPhase;
+export function ConsultationsPage({lang,own,ownMore=false,ownPhase,onResume,onRetryOwn,queueHref,initialTab="progress",now=Date.now()}:{lang:Lang;own:OwnTicket[]|null;/** The doctor has more open consultations than the list holds. */ownMore?:boolean;ownPhase:OwnPhase;
  /** Opens the chart of this consultation: one in progress, or the one Start has just begun. */
  onResume:(e:OwnTicket|OwnConsultation)=>void;onRetryOwn?:()=>void;queueHref:string;initialTab?:Tab;now?:number}){
  useFacilityProfile();
@@ -203,20 +203,26 @@ export function ConsultationsPage({lang,own,ownPhase,onResume,onRetryOwn,queueHr
  const [record,setRecord]=useState<{patient:string;encounter:string|null}|null>(null);
  // Start: the queue's START for this row. A lost answer keeps the command, so pressing again repeats the same request.
  const [starting,setStarting]=useState<{entry:string|null;said:string|null}>({entry:null,said:null}),keptStart=useRef<QueueCommand|null>(null);
+ const live=useRef(true);
+ useEffect(()=>{live.current=true;return()=>{live.current=false;};},[]);
  const start=async(e:WaitingTicket)=>{
   if(starting.entry)return;
   setStarting({entry:e.entryId,said:null});
-  const {outcome,command}=await startConsultation(e,keptStart.current);
+  const {started,problem,stale,command}=await consultTicket(e,keptStart.current,{live:()=>live.current});
   keptStart.current=command;
-  if(outcome.kind==="done"){
+  // The doctor left the page while a lost answer was looked for: this patient is not opened over what they chose since.
+  if(!live.current)return;
+  if(started){
    setStarting({entry:null,said:null});
-   onResume({entryId:e.entryId.toLowerCase(),patientId:e.patientId,encounterId:outcome.receipt.encounterId??e.encounterId??"",hasTriage:e.triageCaseId!==null,startedAt:null,pointNameEn:"",pointNameFr:""});
+   onResume(started);
    onRetryOwn?.();return;
   }
-  setStarting({entry:null,said:outcome.kind==="stale"?t.startStale:outcome.kind==="unreachable"?t.startLost:t.startRefused});
+  setStarting({entry:null,said:stale?t.startStale:problem==="unknown"?t.startLost:t.startRefused});
   // After a lost answer the row keeps its revision, so the kept command still matches it; any other answer reads the queue again.
-  if(outcome.kind!=="unreachable")setAgain(n=>n+1);
+  if(problem!=="unknown")setAgain(n=>n+1);
  };
+ /** "Consult next patient": the first of the queue's own order starts at once. With nobody to start, the waiting list opens and says why. */
+ const startNext=()=>{const next=queue.phase==="ready"?nextToAttend(queue.data??[]) as WaitingTicket|null:null;setTab("waiting");if(next)void start(next);};
  const priority=(e:WaitingTicket)=>{const level=queueAcuity(e),label=lang==="fr"?e.priorityLabelFr??e.priorityLabelEn:e.priorityLabelEn??e.priorityLabelFr;
   return <span className={drawn.pill} data-tone={level==="urgent"?"urgent":level==="routine"?"info":"neutral"}>{level==="urgent"&&<TriangleAlert className="icon-md" aria-hidden="true"/>}{e.emergency?t.emergency:label??(level==="unset"?t.noPriority:level==="urgent"?t.urgent:t.routine)}</span>;};
  const longest=waiting.reduce<number|null>((m,r)=>{const w=minutesSince(r.queuedAt,now);return w===null?m:m===null?w:Math.max(m,w);},null);
@@ -232,7 +238,7 @@ export function ConsultationsPage({lang,own,ownPhase,onResume,onRetryOwn,queueHr
  </Dw2Page>;
  return <Dw2Page data-drawn-consultations="">
   <DrawnHead icon={Stethoscope} title={t.title} line={t.line} id="consultations-title"
-   actions={<Link className={"button-primary "+drawn.headAction} href={queueHref} prefetch={false}><Stethoscope aria-hidden="true"/>{t.attend}</Link>}/>
+   actions={<button type="button" className={"button-primary "+drawn.headAction} disabled={queue.phase==="reading"||starting.entry!==null} aria-busy={starting.entry!==null||undefined} onClick={startNext}><Stethoscope aria-hidden="true"/>{t.attend}</button>}/>
   <DrawnStrip label={t.strip} tiles={[
    {key:"progress",icon:PauseCircle,label:t.inProgress,value:count(ownReady,mine.length)},
    {key:"waiting",icon:Users,label:t.waiting,value:count(queueReady,waiting.length)},
@@ -260,6 +266,7 @@ export function ConsultationsPage({lang,own,ownPhase,onResume,onRetryOwn,queueHr
        <td data-action=""><button type="button" className={(i===0?"button-primary ":"button-open ")+drawn.rowAction} aria-label={t.continue+": "+name} onClick={()=>onResume(e)}><ArrowRight aria-hidden="true"/>{t.continue}</button></td>
       </tr>;})}</tbody>
      </table></div>
+     {ownMore&&<p className={drawnMore.none} data-more-open="">{t.moreOpen.replace("{n}",String(mine.length))}</p>}
      {progress.partial&&<NotConnected>{t.progressNotYet}</NotConnected>}
     </>}
    </DrawnCard>}

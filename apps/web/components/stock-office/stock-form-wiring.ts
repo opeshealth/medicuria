@@ -78,6 +78,8 @@ function reg(kind:string,page:string,o:RegOpts={}):Wire{
 function sentBack(a:WireRow):[string,string]|null{
  const left:[string,string][]=[];
  if(a.batchHeld!==true)left.push(["The batch is not held: put it in quarantine.","Le lot n’est pas bloqué : mettez-le en quarantaine."]);
+ // An older service does not send this field: then nothing is claimed.
+ if(a.removalRequested===false)left.push(["A removal of this batch is already open: check its quantity under Disposal.","Une sortie de ce lot est déjà en cours : vérifiez sa quantité dans Élimination."]);
  if(a.purchaseReturnRecorded!==true)left.push(["The return still has to be recorded on the order.","Le retour doit encore être noté sur la commande."]);
  return left.length?["Saved. "+left.map(x=>x[0]).join(" "),"Enregistré. "+left.map(x=>x[1]).join(" ")]:null;
 }
@@ -193,6 +195,9 @@ const DOC_KIND:Record<string,string>={"Business registration":"REGISTRATION","Ta
 export const RECORD_FORMS:ReadonlySet<string>=new Set(["batches-and-expiry/quar","suppliers/supdoc","suppliers/rcenter","quotations/addq"]);
 Object.assign(STOCK_WIRES,{
  "suppliers/newsup":{key:null,path:()=>FORMS21+"suppliers",body:v=>t(v.n)?{name:t(v.n),...supplierDetails(v),registrationValidUntil:t(v.docs)||null}:"fields_required"},
+ /** The same form for a supplier already in the list without a registration (loaded from an earlier list): it keeps its name and its record. */
+ "suppliers/listedsup":{key:"supplierId",path:id=>FORMS21+"suppliers/"+id+"/registration",prefill:(row:WireRow)=>({tel:String(row.phone??""),email:String(row.email??"")}),
+  body:v=>({...supplierDetails(v),registrationValidUntil:t(v.docs)||null})},
  "suppliers/supedit":{key:"supplierId",path:id=>FORMS21+"suppliers/"+id+"/edit",body:v=>{const d=supplierDetails(v);
   return Object.values(d).some(x=>x!==null)?d:"fields_required";}},
  "suppliers/supdoc":{key:"supplierId",path:()=>"M21/procurement/office/supplier-documents",body:(v,row)=>{
@@ -222,7 +227,12 @@ Object.assign(STOCK_WIRES,{
  "purchase-orders/pook":{key:"itemId",path:id=>FORMS21+"orders/"+id+"/decision",body:v=>({accept:true,note:t(v.note)||null})},
  "purchase-orders/pono":{key:"itemId",path:id=>FORMS21+"orders/"+id+"/decision",body:v=>t(v.note)?{accept:false,note:t(v.note)}:"reason_required"},
  "purchase-orders/pocancel":{key:"itemId",path:id=>FORMS21+"orders/"+id+"/cancel",body:v=>t(v.note)?{reason:t(v.note)}:"reason_required"},
- "purchase-requisitions/newpr":{key:null,path:()=>FORMS21+"requisitions",body:v=>{
+ "purchase-requisitions/newpr":{key:null,path:()=>FORMS21+"requisitions",
+  // From an item that runs low: the item, the packs the service suggests, the recorded price of a pack and the plain reason. All can be changed.
+  prefill:row=>row.reorderPoint===undefined?{}:{item:String(row.itemId??""),...(Number(row.suggestedPacks)>0?{packs:String(row.suggestedPacks)}:{}),
+   ...(Number(row.suggestedPacks)>0&&row.suggestedValueMinor!=null?{price:String(Math.round(Number(row.suggestedValueMinor)/Number(row.suggestedPacks)))}:{}),why:String(row.reorderWhy??"")},
+  after:a=>a.status==="DRAFT"?["Saved as a draft. Send it for approval from Purchase requisitions.","Enregistrée comme brouillon. Envoyez-la pour approbation depuis Demandes d’achat."]:null,
+  body:v=>{
   const item=uuidOr(v.item),packs=whole(v.packs),price=whole(v.price),c=cur(v);
   if(!item||!packs||price===null)return "fields_required";
   const item2=uuidOr(v.item2),packs2=whole(v.packs2),price2=whole(v.price2);
@@ -230,13 +240,19 @@ Object.assign(STOCK_WIRES,{
   if(!item2&&(t(v.packs2)||t(v.price2)))return "fields_required";
   if(!t(v.why))return "reason_required";
   if(!c)return "currency_missing";
-  return {stockItemId:item,packs,pricePerPackMinor:price,stockItemId2:item2,packs2:item2?packs2:null,pricePerPack2Minor:item2?price2:null,reason:t(v.why),currency:c};}},
+  return {stockItemId:item,packs,pricePerPackMinor:price,stockItemId2:item2,packs2:item2?packs2:null,pricePerPack2Minor:item2?price2:null,reason:t(v.why),currency:c,...(t(v.centre)?{costCentre:t(v.centre)}:{})};}},
 } satisfies Record<string,Wire>);
+
+/** The right the service asks for each of these forms: who is known not to hold it is not offered the button (the service still decides). */
+export const FORM_RIGHT:Record<string,string>={"purchase-requisitions/newpr":"m21:create","purchase-requisitions/prok":"m21:approve","purchase-requisitions/prno":"m21:approve",
+ "purchase-orders/pook":"m21:approve","purchase-orders/pono":"m21:approve","purchase-orders/pocancel":"m21:order","quotations/addq":"m21:create","quotations/choose":"m21:order",
+ "suppliers/newsup":"m21:create","suppliers/listedsup":"m21:create","suppliers/supedit":"m21:create","suppliers/supapp":"m21:qualify","suppliers/supok":"m21:qualify","suppliers/supno":"m21:qualify",
+ "contracts/ctext":"m21:configure","contracts/ctend":"m21:configure","invoice-matching/match":"m21:match","adjustments/adjok":"m22:adjust","adjustments/adjno":"m22:adjust"};
 
 type Drawn={k:string;en:string;fr:string;type:string;source?:string};
 const BATCH:Drawn={k:"lot",en:"Batch and bin",fr:"Lot et casier",type:"select",source:"batches"};
-const SENT_BACK:[string,string]=["The whole batch is held at once: nobody can issue it. To take it off the stock, record a disposal of the type return to supplier; another person approves it.",
- "Tout le lot est bloqué aussitôt : personne ne peut le sortir. Pour le retirer du stock, enregistrez une élimination de type retour au fournisseur ; une autre personne l’approuve."];
+const SENT_BACK:[string,string]=["The whole batch is held at once: nobody can issue it. The removal of this quantity from the stock is asked for at the same time, under Disposal: another person approves it, and the stock is lowered when it is completed there, once the goods have left.",
+ "Tout le lot est bloqué aussitôt : personne ne peut le sortir. La sortie de cette quantité du stock est demandée en même temps, dans Élimination : une autre personne l’approuve, et le stock diminue quand elle y est terminée, une fois la marchandise partie."];
 const KEPT:[string,string]=["This is kept as a note only: it changes no stock, kit, return or adjustment.","Ceci est gardé en note seulement : aucun stock, kit, retour ni ajustement ne change."];
 /** What a form needs to do its work and the drawing leaves out. "replace" stands for the drawn fields, "first" goes before them. */
 export const FORM_FIELDS:Record<string,{replace?:Drawn[];first?:Drawn[];/** What the form does and does not do to the stock [EN, FR]. */note?:[string,string]}>={

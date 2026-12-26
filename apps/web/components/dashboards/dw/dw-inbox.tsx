@@ -13,7 +13,7 @@ import {StateMessage} from "../kit";
 import {csrfHeader} from "../../../lib/clinical-bff";
 import {uuidV4} from "../../../lib/uuid";
 import {markNoticesRead,noticeFacts} from "../../../lib/app-shell/notice-read";
-import {noticeKind} from "../../../lib/app-shell/notice-words";
+import {noticeKind,noticeRef} from "../../../lib/app-shell/notice-words";
 import {readableAddress} from "../../../lib/app-shell/public-page-routes.mjs";
 import {mayRead} from "../../../lib/app-shell/viewer-access";
 import {showTime} from "../../../lib/facility-profile";
@@ -40,10 +40,10 @@ function parse(body:unknown):Item[]|null{
  const list=Array.isArray(body)?body:body&&typeof body==="object"?((body as {items?:unknown[]}).items??(body as {notifications?:unknown[]}).notifications??null):null;
  if(!Array.isArray(list))return null;
  return list.filter((x):x is Record<string,unknown>=>!!x&&typeof x==="object"&&(x.item_id??x.itemId??x.notificationId??x.id)!=null).map(x=>({
-  id:String(x.item_id??x.itemId??x.notificationId??x.id),title:(str(x.title)??str(x.subject)??str(x.message)??"").trim(),body:str(x.body)??str(x.summary),templateRef:str(x.template_ref)??str(x.templateRef)??str(x.templateKey),
+  id:String(x.item_id??x.itemId??x.notificationId??x.id),title:(str(x.title)??str(x.subject)??str(x.message)??"").trim(),body:str(x.body)??str(x.summary),templateRef:noticeRef(x)??str(x.templateKey),
   severity:String(str(x.severity as string)??str(x.priority as string)??"MEDIUM").toUpperCase(),
   ...noticeFacts(x),
-  createdAt:str(x.created_at)??str(x.createdAt),deepLink:inside(readableAddress(str(x.deep_link)??str(x.deepLink))??null),kind:kindOf(str(x.template_ref)??str(x.templateRef))}));
+  createdAt:str(x.created_at)??str(x.createdAt),deepLink:inside(readableAddress(str(x.deep_link)??str(x.deepLink))??null),kind:kindOf(noticeRef(x))}));
 }
 const kindLabel=(k:Kind,tr:(en:string,fr:string)=>string)=>k==="message"?tr("Message from a colleague","Message d’un collègue"):k==="alert"?tr("Alert","Alerte"):k==="result"?tr("Result","Résultat"):k==="task"?tr("Task","Tâche"):tr("Notice","Avis");
 /** An urgent message, or one the service asks an answer to, waits until it is acknowledged, also after it was read. */
@@ -85,7 +85,7 @@ export function NotificationsView({sub,openHref}:{sub?:string;/** Where Open lea
  const noteId=useId(),noteField=useRef<HTMLTextAreaElement>(null);
  const lang=tr("en","fr") as "en"|"fr";
  /** The title in the reader's language; without one, the kind of message in words, never its reference code alone. */
- const titleOf=(i:Item)=>own(i.title,lang==="fr")||noticeKind(i.templateRef,lang)||kindLabel(i.kind,tr);
+ const titleOf=(i:Item)=>own(i.title,lang==="fr",i.templateRef)||noticeKind(i.templateRef,lang)||kindLabel(i.kind,tr);
  const [busy,setBusy]=useState(false),[problem,setProblem]=useState("");
  const keys=useRef(new Map<string,string>());
  /** Acknowledges one notice. Its key is dropped only after a definite answer, so a retry after a lost reply is the same command. */
@@ -146,7 +146,7 @@ export function NotificationsView({sub,openHref}:{sub?:string;/** Where Open lea
  if(view==="one"&&one)return <>
   <Crumb items={[{label:tr("Notifications","Notifications"),go:toList}]} current={titleOf(one)}/>
   <Head icon={Bell} title={titleOf(one)} sub={one.createdAt?showTime(one.createdAt):"—"}>{urgent(one)&&<Pill tone="urg">{tr("Urgent","Urgent")}</Pill>}{one.acked&&<Pill tone="ok">{tr("Acknowledged","Acquitté")}</Pill>}</Head>
-  <Card title={tr("Message","Message")} id="nt-one"><p style={{whiteSpace:"pre-line",overflowWrap:"anywhere"}}>{one.body?own(one.body,lang==="fr"):titleOf(one)}</p>
+  <Card title={tr("Message","Message")} id="nt-one"><p style={{whiteSpace:"pre-line",overflowWrap:"anywhere"}}>{one.body?own(one.body,lang==="fr",one.templateRef):titleOf(one)}</p>
    {waits(one)&&<div className="cx-form"><label htmlFor={noteId}><span>{one.noteRequired?tr("What you did (required)","Ce que vous avez fait (obligatoire)"):tr("Note (optional)","Note (facultatif)")}</span>
     <textarea id={noteId} ref={noteField} rows={3} maxLength={500} value={note} onChange={e=>setNote(e.target.value)} aria-required={one.noteRequired||undefined} aria-describedby={problem?noteId+"-e":undefined}/></label></div>}
    {problem&&<p role="alert" id={noteId+"-e"}>{problem}</p>}

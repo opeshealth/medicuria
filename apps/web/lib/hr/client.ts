@@ -45,7 +45,12 @@ export async function call<T>(method: "GET" | "POST", path: string, opts?: {
    headers["Idempotency-Key"] = opts?.key ?? clientIntents.id(requestIntent(method, buildPath(path, opts?.query), opts?.body));
    headers["x-synq-ops-csrf"] = csrf();
   }
-  const res = await fetch(buildPath(path, opts?.query), {
+  // A search asks in the body, like the patient search. It stays a read, so it needs no idempotency key.
+  const words = method === "GET" && path === "staff" && !!opts?.query?.q;
+  const res = words ? await fetch("/api/hr/search/staff", {
+   method: "POST", headers: { ...headers, "Content-Type": "application/json", "x-synq-ops-csrf": csrf() },
+   credentials: "same-origin", cache: "no-store", signal: opts?.signal, body: JSON.stringify(opts?.query)
+  }) : await fetch(buildPath(path, opts?.query), {
    method, headers, credentials: "same-origin", cache: "no-store", signal: opts?.signal,
    body: method === "POST" ? JSON.stringify(opts?.body ?? {}) : undefined
   });

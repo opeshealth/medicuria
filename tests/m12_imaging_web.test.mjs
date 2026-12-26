@@ -62,7 +62,7 @@ test("a viewer launch keeps its command id until a definite answer and an alread
 
 test("a verified or amended result needs the requester's receipt after the report was opened", () => {
  const ui=read(root+"components/imaging/ImagingWorkbench.tsx");
- for (const marker of ['"worklists/results"','"/acknowledge"','x.versionId===v.versionId&&x.status==="VERIFIED"','target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer"']) assert.ok(ui.includes(marker),marker);
+ for (const marker of ['"worklists/results"','"/acknowledge"','r.status==="VERIFIED"?results?.find(v=>v.versionId===r.versionId)','target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer"']) assert.ok(ui.includes(marker),marker);
 });
 
 test("the idempotency key must be the command id of the body", () => {
@@ -141,4 +141,23 @@ test("Imaging words come from the shared helpers, the worklist filters by modali
  assert.match(bench,/<select id="im-modality" value=\{modalityFilter\}/,"modality is chosen from the modalities on the list, never typed");
  assert.match(bench,/modalityFilter:"Show modality",allModalities:"All modalities"/);assert.match(bench,/modalityFilter:"Afficher la modalité",allModalities:"Toutes les modalités"/);
  assert.match(bench,/setF\(initialForm\(\)\);announceQueueChanged\(\);/);
+});
+
+const drawnSource=name=>readFileSync(new URL("../apps/web/components/"+name,import.meta.url),"utf8").replace(/\r\n/g,"\n");
+test("the reason to scan one patient unpaid never stays for the next patient",()=>{
+ const src=drawnSource("imaging/ImagingWorkbench.tsx"),reset=src.slice(src.indexOf(" const resetTarget="),src.indexOf(" const choose="));
+ assert.match(reset,/unpaidWhy:""/);
+});
+test("of two critical findings on one examination the open one decides",()=>{
+ const src=drawnSource("imaging-drawn/ImagingDrawnPages.tsx"),line=src.split("\n").find(l=>l.startsWith("const withAlerts="));
+ const withAlerts=new Function("critOf",line.replace("(rows:Ord[],l:Lists)","(rows,l)").replace("const withAlerts=","return ").replace(/;$/,""))(a=>a.status==="ACKNOWLEDGED"?"Acknowledged":"Not communicated");
+ // The service lists the open finding first.
+ const [row]=withAlerts([{id:"r1"}],{alerts:[{alertId:"new",requestId:"r1",status:"OPEN"},{alertId:"old",requestId:"r1",status:"ACKNOWLEDGED"}]});
+ assert.deepEqual([row.alertId,row.crit],["new","Not communicated"]);
+});
+test("each critical finding of one examination has its own form",()=>{
+ const src=drawnSource("imaging-drawn/ImagingDrawnPages.tsx");
+ assert.match(src,/row:a\.alertId/);
+ assert.match(src,/shown\.find\(o=>rowOf\(o\)===sel\)\?\?shown\.find\(o=>o\.id===sel\)/);
+ assert.match(src,/onClick=\{\(\)=>choose\(rowOf\(o\)\)\}/);assert.match(src,/<Fragment key=\{rowOf\(o\)\}>\{form\}/);
 });

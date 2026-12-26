@@ -45,6 +45,9 @@
 /* The drawn proportions, as shares of the card: in a card narrower than 873px the columns narrow with it, so the Consult button is never behind a sideways scroll. */
 table.table{table-layout:fixed;margin-block:0;width:100%}
 .colNumber{width:6.19%}.colPatient{width:14.78%}.colRecord{width:11.91%}.colReason{width:20.39%}.colWait{width:11.11%}.colAcuity{width:13.97%}.colAction{width:21.65%}
+/* Beside the side cards on a 1366px screen the list is about 710px wide: the acuity and action columns take a little from the others. */
+@container (min-width:37.51rem) and (max-width:54rem){.colNumber{width:5%}.colPatient{width:15%}.colRecord{width:13%}.colReason{width:13.5%}.colWait{width:11.5%}.colAcuity{width:18%}.colAction{width:24%}.rowActions.rowActions{gap:6px}.moreBox.moreBox>button.dots.dots{padding-inline:9px}.rowActions.rowActions.rowActions>:is(a,button).attend.attend{padding-inline:6px;gap:5px}.pill.pill{padding-inline:6px;gap:6px}}
+.waitPart.waitPart{white-space:normal}
 /* Drawn on one line; a longer French word wraps inside its column rather than run into the next. */
 table.table th{height:40px;overflow-wrap:break-word}
 /* Header icons: navy 15px, 6px before the word, 2px under the line; Patient, Reason and Acuity carry theirs at 1.2em in the header colour. */
@@ -73,7 +76,7 @@ table.table tbody tr.emergencyRow td,table.table tbody tr.emergencyRow:hover td{
 .wait b{font-weight:700}
 .badges{display:flex;flex-wrap:wrap;align-items:center;gap:4px;min-width:0}
 /* Drawn .pill: 32px, 0 10px, radius 6, 13.5px bold, icon 19px. Routine is #0B3A7E on #E8F0FE. */
-.pill{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 10px;border-radius:6px;font-size:13.5px;font-weight:700;white-space:nowrap}
+.pill{display:inline-flex;align-items:center;gap:8px;min-height:32px;max-width:100%;padding:0 10px;border-radius:6px;font-size:13.5px;font-weight:700;line-height:1.2;white-space:normal}
 .pill svg{width:19px;height:19px;flex:none}
 .pill[data-tone="urgent"]{background:var(--danger-bg);color:var(--danger)}
 .pill[data-tone="routine"]{background:var(--selected-bg);color:var(--link-strong)}
@@ -84,7 +87,7 @@ table.table tbody tr.emergencyRow td,table.table tbody tr.emergencyRow:hover td{
 .rowActions{display:flex;flex-wrap:nowrap;align-items:center;gap:12px;min-width:0}
 .remove .rowActions{flex-wrap:wrap}
 .rowActions.rowActions.rowActions>:is(a,button){white-space:nowrap;text-decoration:none}
-.rowActions.rowActions.rowActions>:is(a,button).attend{min-block-size:0;min-inline-size:0;block-size:var(--control-height-row);padding:0 16px;gap:7px;border:1px solid var(--navy);border-radius:5px;background:var(--navy);color:var(--surface);font-size:13.5px;font-weight:600;line-height:normal}
+.rowActions.rowActions.rowActions>:is(a,button).attend{block-size:auto;min-block-size:var(--control-height-row);min-inline-size:min-content;white-space:normal;text-align:center;padding:0 16px;gap:7px;border:1px solid var(--navy);border-radius:5px;background:var(--navy);color:var(--surface);font-size:13.5px;font-weight:600;line-height:1.1}
 .rowActions.rowActions.rowActions>:is(a,button).attend svg{width:13.5px;height:13.5px}
 .rowActions.rowActions.rowActions>:is(a,button).attend:hover:not(:disabled){background:var(--navy-hover-drawn);border-color:var(--navy-hover-drawn)}
 .rowActions.rowActions.rowActions>button.attend:disabled{background:var(--action-disabled);color:var(--on-action-disabled);border-color:var(--border-strong)}

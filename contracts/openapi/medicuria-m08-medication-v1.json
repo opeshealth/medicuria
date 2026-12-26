@@ -1796,7 +1796,7 @@
   "/api/v1/medication/orders/{orderId}/pharmacy-questions": {
    "post": {
     "operationId": "post_orders_orderId_pharmacy_questions",
-    "description": "The pharmacy asked the prescriber a question (kept by M13; commandId is its question id): the prescriber gets one M37 message. No question text is sent. The same commandId never makes a second message.",
+    "description": "The pharmacy asked the prescriber a question (kept by M13; commandId is its question id): the prescriber gets one M37 message, over the same link that tells them of a new allergy that stopped their signed prescriptions (medication.order.allergy_stopped, one for each allergy list). No question text is sent. The same commandId never makes a second message.",
     "x-capability": "medication:release:request",
     "security": [
      {
@@ -1874,6 +1874,155 @@
          "commandId": {
           "type": "string",
           "format": "uuid"
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/medication/orders/{orderId}/pharmacy-refusals": {
+   "post": {
+    "operationId": "post_orders_orderId_pharmacy_refusals",
+    "description": "The pharmacy did not take a version of a prescription (sent by the pharmacy's order relay, a service): the prescriber gets one M37 message with the reason in plain words and a link to that prescription. commandId stands for that one refusal: a repeat never makes a second message, a new refusal after 'send again' does. told=false: the prescriber has written a newer version since, so nobody is told. With outcome NOT_SUPPLIED the pharmacist recorded that the patient did not get the medicine, or not all of it: the message names the medicine and the reason, and commandId stands for that one record.",
+    "x-capability": "pharmacy.refusal.feed",
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "401": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "403": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "404": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "409": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "412": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "422": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "503": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "201": {
+      "description": "Success",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "orderId",
+          "orderVersion",
+          "told",
+          "replay"
+         ],
+         "properties": {
+          "orderId": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "orderVersion": {
+           "type": "integer"
+          },
+          "told": {
+           "type": "boolean"
+          },
+          "replay": {
+           "type": "boolean"
+          }
+         }
+        }
+       }
+      }
+     },
+     "200": {
+      "description": "Replay of the original result",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "orderId",
+          "orderVersion",
+          "told",
+          "replay"
+         ],
+         "properties": {
+          "orderId": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "orderVersion": {
+           "type": "integer"
+          },
+          "told": {
+           "type": "boolean"
+          },
+          "replay": {
+           "type": "boolean"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "orderId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "orderVersion",
+         "reasonCode"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "orderVersion": {
+          "type": "integer",
+          "minimum": 1
+         },
+         "reasonCode": {
+          "type": "string",
+          "pattern": "^[A-Z0-9_.-]{1,64}$",
+          "description": "A refusal: ^[A-Z][A-Z0-9_]{1,63}$. With outcome NOT_SUPPLIED: a reason of the hospital's list, ^[A-Z0-9_.-]{1,40}$."
+         },
+         "outcome": {
+          "type": "string",
+          "enum": [
+           "NOT_SUPPLIED"
+          ],
+          "description": "Absent: the pharmacy refused the prescription."
          }
         }
        }
@@ -2232,6 +2381,130 @@
       }
      }
     }
+   }
+  },
+  "/api/v1/medication/release-tickets/{ticketId}/reservation-release": {
+   "post": {
+    "operationId": "post_release_tickets_ticketId_reservation_release",
+    "x-capability": "medication:release:request",
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "401": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "403": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "404": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "409": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "412": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "422": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "503": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "200": {
+      "description": "Success",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "decisionId",
+          "ticketId",
+          "dispenseId",
+          "decision",
+          "denialCode",
+          "safetyRevision",
+          "decidedAt"
+         ],
+         "properties": {
+          "decisionId": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "ticketId": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "dispenseId": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "decision": {
+           "type": "string",
+           "const": "DENIED"
+          },
+          "denialCode": {
+           "type": "string"
+          },
+          "safetyRevision": {
+           "type": "integer"
+          },
+          "decidedAt": {
+           "type": "string",
+           "format": "date-time"
+          },
+          "replay": {
+           "type": "boolean"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "ticketId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "dispenseId"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "dispenseId": {
+          "type": "string",
+          "format": "uuid"
+         }
+        }
+       }
+      }
+     }
+    },
+    "description": "The pharmacy put the reserved stock back before the release was decided: the ticket is decided DENIED, reservation_released, and its quantity is free at once. Safe to repeat. Never authorises anything; an authorised ticket is refused with ticket_already_decided."
    }
   },
   "/api/v1/medication/release-decisions/by-dispense/{dispenseId}": {
@@ -3024,6 +3297,130 @@
           "minimum": 1,
           "maximum": 30,
           "description": "Days of doses made at once for an order without a duration."
+         },
+         "reasonCode": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]{2,63}$"
+         },
+         "expectedVersion": {
+          "type": "integer",
+          "minimum": 0
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "401": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "403": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "409": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "412": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "422": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "503": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "200": {
+      "description": "Replay",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "201": {
+      "description": "Changed",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/medication/witness-list": {
+   "get": {
+    "operationId": "get_witness_list",
+    "x-capability": "clinical:workflow_rules",
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "description": "Medicines the hospital adds to those that always need a witness (version 0 = nothing chosen yet, an empty list): words, version, changedAt. The fixed list of controlled medicines (V1390) applies besides it and is not shown or changed here. medication:read reads it too.",
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "401": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "403": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "503": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "200": {
+      "description": "Success",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "operationId": "post_witness_list",
+    "x-capability": "clinical:workflow_rules",
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "description": "New version of the hospital's witness list (append-only, audited, outbox event medication.witness_list.changed). It applies to doses checked from now on. It never shortens the fixed list of controlled medicines.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "words",
+         "reasonCode"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "words": {
+          "type": "string",
+          "maxLength": 3000,
+          "description": "Beginnings of medicine names, one on each line, 4 to 40 letters, at most 60; accents and capitals do not matter. Empty: no medicine is added."
          },
          "reasonCode": {
           "type": "string",

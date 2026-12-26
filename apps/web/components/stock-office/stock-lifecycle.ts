@@ -30,7 +30,7 @@ export function openWorkLines(p:Position,lang:"en"|"fr"):string[]{
 
 /** General stores classes the service accepts for a new item (StockClassGuard); medicines belong to the pharmacy. */
 export const STOCK_CLASSES:[string,string,string][]=[["GENERAL_SUPPLIES","General supplies","Fournitures générales"],["HOUSEKEEPING","Housekeeping","Entretien"],
- ["LINEN","Linen","Linge"],["STATIONERY","Stationery","Papeterie"],["MAINTENANCE_SPARES","Maintenance spares","Pièces de maintenance"]];
+ ["LINEN","Linen","Linge"],["STATIONERY","Stationery","Papeterie"],["MAINTENANCE_SPARES","Maintenance spares","Pièces de maintenance"],["LABORATORY_SUPPLIES","Laboratory supplies and reagents","Fournitures et réactifs de laboratoire"]];
 
 /** Supplier steps that do not fit the open supplier's state: they are not drawn (drawing 7, supplier page). */
 export function supplierOmit(row:Record<string,unknown>):string[]{
@@ -42,6 +42,10 @@ export function supplierOmit(row:Record<string,unknown>):string[]{
  // Suspension and reinstatement are drawn by SupplierStatusButton with the right words.
  out.push("supst");
  return out;
+}
+/** True for a supplier in the list that nobody has registered yet: without a registration nobody can approve it, so nothing can be ordered from it. */
+export function supplierNeedsRegistration(row:Record<string,unknown>):boolean{
+ return row.status==="SUPPLIER_DRAFT"&&!row.approvalState;
 }
 /** What may be asked for the supplier now, or null while a request waits or the supplier is not yet approved. */
 export function supplierStatusStep(row:Record<string,unknown>):"suspend"|"reinstate"|null{

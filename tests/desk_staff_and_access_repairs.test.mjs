@@ -20,7 +20,7 @@ test("the same deposit keeps its key over a page reload until the service has an
 });
 test("all three deposit forms send the key, and a lost answer never reads as a refusal",()=>{
  const desk=read(CX+"CashierDesk.tsx"),acc=read(CX+"Accounts.tsx"),words=read(CX+"words.ts");
- assert.equal((desk.match(/businessKey:once\.key/g)??[]).length,2);assert.equal((acc.match(/businessKey:once\.key/g)??[]).length,1);
+ assert.equal((desk.match(/businessKey:once\.key/g)??[]).length,4,"deposit, direct payment, and a bill paid in one way or two");assert.equal((acc.match(/businessKey:once\.key/g)??[]).length,1);
  for(const s of ["No answer. The payment may be recorded: press the same button again, do not start again.","You have no open shift of your own."])assert.ok(words.includes(JSON.stringify(s)+":"),s);
  assert.match(desk,/open_shift_required:/);assert.match(desk,/amount_exceeds_balance:/);
 });

@@ -64,16 +64,18 @@ public final class TriageCommandHttpHandler implements HttpHandler {
   if(!(data.get("action") instanceof String action))throw new IllegalArgumentException("missing action");
   String text=data.containsKey("text")?requireText(data.get("text")):null;
   UUID reference=data.containsKey("reference")?uuid(data.get("reference")):null;
-  TriageCase.Observation observation=null;
-  if(data.containsKey("observation")){
-   @SuppressWarnings("unchecked") var values=(Map<String,Object>)data.get("observation");
+  TriageCase.Observation observation=data.containsKey("observation")?observation(data.get("observation"),verifiedActor):null;
+  List<TriageCase.Observation> observations=data.containsKey("observations")
+   ?((List<?>)data.get("observations")).stream().map(o->observation(o,verifiedActor)).toList():null;
+  return new TriageAuthenticatedCommandGateway.Input(action,text,reference,observation,observations);
+ }
+ private static TriageCase.Observation observation(Object member,UUID verifiedActor){
+   @SuppressWarnings("unchecked") var values=(Map<String,Object>)member;
    if(values.size()!=(values.containsKey("replaces")?6:5))throw new IllegalArgumentException("observation shape unavailable");
    String code=requireText(values.get("code")),value=requireText(values.get("value")),unit=requireText(values.get("unit"));
    Instant taken;try{taken=Instant.parse(requireText(values.get("takenAt")));}catch(java.time.format.DateTimeParseException ex){throw new IllegalArgumentException("observation time invalid");}
-   observation=new TriageCase.Observation(uuid(values.get("id")),code,value,unit,taken,verifiedActor,
+   return new TriageCase.Observation(uuid(values.get("id")),code,value,unit,taken,verifiedActor,
       values.containsKey("replaces")?uuid(values.get("replaces")):null);
-  }
-  return new TriageAuthenticatedCommandGateway.Input(action,text,reference,observation);
  }
  /** One request: route, headers, bearer, body, evidence for the patient, then the command. */
  @Override public void handle(HttpExchange x)throws IOException{

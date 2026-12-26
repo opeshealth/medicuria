@@ -10,9 +10,11 @@ const read=f=>readFileSync(new URL(f,import.meta.url),"utf8").replace(/\r\n/g,"\
 const generated=read("./stock-forms-generated.ts");
 const route=read("../../app/api/operations/proxy/[...segments]/route.ts");
 
+// Forms made on the page from a drawn form: the drawn form they come from must exist.
+const MADE_FROM={"suppliers/listedsup":"newsup"};
 test("every wired form exists in the drawing's generated forms",()=>{
  for(const k of Object.keys(STOCK_WIRES)){const [page,id]=k.split("/");
-  assert.ok(generated.includes(`"${page}"`),page);assert.ok(generated.includes(`"id": "${id}"`),k);}
+  assert.ok(generated.includes(`"${page}"`),page);assert.ok(generated.includes(`"id": "${MADE_FROM[k]??id}"`),k);}
 });
 
 test("a record form needs the record id from the service, never a typed one",()=>{
@@ -131,6 +133,30 @@ test("M21: register supplier needs the legal name and sends the picked category 
  assert.equal(r.body.categoryId,null);assert.equal(r.body.registrationValidUntil,"2027-01-01");assert.equal(r.body.commandId,CMD);
  assert.equal(wireRequest(w,"",{n:"Pharma SA",scat:SUP},{},CMD).body.categoryId,SUP);
 });
+test("M21: a supplier already in the list is registered on its own record, without a name and without a second supplier",()=>{
+ const w=wireFor("suppliers","listedsup"),row={supplierId:SUP,title:"Pharma SA",phone:"699",email:null};
+ assert.equal(wireId(w,row),SUP);assert.equal(wireId(w,{}),null);
+ assert.deepEqual(w.prefill(row),{tel:"699",email:""});
+ const r=wireRequest(w,SUP,{tel:"699",docs:"2027-01-01"},row,CMD);
+ assert.equal(r.path,"M21/procurement/forms/suppliers/"+SUP+"/registration");
+ assert.equal("name" in r.body,false);assert.equal(r.body.phone,"699");assert.equal(r.body.registrationValidUntil,"2027-01-01");assert.equal(r.body.commandId,CMD);
+ const page=read("./StockDrawnForms.tsx");
+ assert.ok(page.includes('id="listedsup"')&&page.includes("supplierNeedsRegistration(row)"),"offered on the supplier");
+ assert.ok(read("../../app/api/operations/proxy/[...segments]/route.ts").includes("edit|registration|approve"),"the web lets it through");
+});
+test("a lost reply is never told as \"Nothing was saved\", and the second press repeats the same command",()=>{
+ const page=read("./StockDrawnForms.tsx"),submit=page.slice(page.indexOf("let sent=false"),page.indexOf("return <Dw7><FormDialog lang={lang} title={title??"));
+ // Only what was really sent may be saved; the reading of the version before it saves nothing.
+ assert.ok(submit.indexOf("sent=true")>submit.indexOf("version=typeof item.version"));
+ assert.match(submit,/sent=true;const answer=await call/);
+ assert.match(submit,/if\(sent&&NO_ANSWER\.has\(code\)\)\{unanswered\.current=version;return wireSay\("answer_unread",fr\);\}/);
+ // A step repeated with a newer version is another command for the service: the version of the first press is kept.
+ assert.match(submit,/if\(wire\.transition&&version===undefined\)/);
+ const proxy=read("../../app/api/operations/proxy/[...segments]/route.ts");
+ for(const code of ["operations_unavailable","operations_upstream_unavailable","operations_protocol_error","response_too_large"]){
+  assert.ok(new RegExp("NO_ANSWER[^\\n]*\""+code+"\"").test(page),code);assert.ok(proxy.includes('send("'+code+'",503)'),code);}
+ assert.match(page,/answer_unread:\["We could not read the answer\. Press again, it is saved once\.","[^"]*Appuyez à nouveau/);
+});
 test("M21: approvals, confirmations and refusals; a refusal needs its reason",()=>{
  assert.equal(wireRequest(wireFor("suppliers","supapp"),ID,{ok:""},{},CMD),"confirm_required");
  assert.deepEqual(wireRequest(wireFor("suppliers","supapp"),ID,{ok:"true"},{},CMD).body,{checked:true,commandId:CMD});
@@ -210,6 +236,8 @@ test("a batch going back to its supplier is held; a refused adjustment keeps its
  assert.equal(b.kind,"SUPPLIER_RETURN");assert.equal(b.subjectRef,"L1");assert.deepEqual(b.fields,{lot:ID+"|B1|L1",sup:ID,q:"4",why:"Broken",itemId:ID,bin:"B1"});
  assert.equal(w.after({batchHeld:true,purchaseReturnRecorded:true}),null);assert.match(w.after({batchHeld:true,purchaseReturnRecorded:false})[0],/still has to be recorded on the order/);
  assert.match(w.after({batchHeld:false,purchaseReturnRecorded:true})[0],/not held/);
+ const twice=w.after({batchHeld:true,purchaseReturnRecorded:true,removalRequested:false});assert.match(twice[0],/already open/);assert.match(twice[1],/déjà en cours/);
+ assert.equal(w.after({batchHeld:true,purchaseReturnRecorded:true,removalRequested:true}),null);
  for(const k of ["supplier-returns/newsret","batches-and-expiry/newsret","returns/newret"])assert.equal(FORM_FIELDS[k].note.length,2);
  assert.deepEqual(wireRequest(wireFor("adjustments","adjno"),ID,{note:"Counted twice"},{},CMD).body,{accept:false,note:"Counted twice",commandId:CMD});
 });

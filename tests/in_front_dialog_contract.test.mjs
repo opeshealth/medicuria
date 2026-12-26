@@ -163,3 +163,9 @@ test("split screens keep their detail in place on larger screens and open it as 
  assert.match(rounds,/PatientTaskLink/);
  assert.match(beds,/PatientTaskLink/);
 });
+
+test("the reset and the heading colour of a drawing's own sheet never take the space or the title of a dialog opened inside it",()=>{
+ const sheet=readFileSync(new URL("../apps/web/components/dashboards/kit/in-front-dialog.module.css",import.meta.url),"utf8");
+ for(const c of ["head","body","foot","ask"])assert.doesNotMatch(sheet,new RegExp("(^|[\\s,])\\."+c+"(?=[{,])","m"),"."+c+" must outweigh .dw-NN *");
+ assert.match(sheet,/\.title\.title\.title\{/);
+});

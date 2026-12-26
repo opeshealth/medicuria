@@ -39,9 +39,9 @@ public final class MedicationHttpHandler implements HttpHandler {
  private static final String U="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
  private static final String P="^/api/v1/medication/";
  private static final Pattern WORKLIST=Pattern.compile(P+"worklists/(orders|reassessment|review-due)$"),PATIENT_ORDERS=Pattern.compile(P+"patients/("+U+")/orders$"),PATIENT_RECON=Pattern.compile(P+"patients/("+U+")/reconciliations$"),
-  ORDERS=Pattern.compile(P+"orders$"),ORDER=Pattern.compile(P+"orders/("+U+")$"),ORDER_CMD=Pattern.compile(P+"orders/("+U+")/(revise|assessments|independent-checks|authorize|reassess|transition|release-tickets|pharmacy-questions|doses|as-needed-dose)$"),INTERACTIONS=Pattern.compile(P+"orders/("+U+")/interaction-screen$"),IX_REVIEW=Pattern.compile(P+"orders/("+U+")/interaction-reviews$"),
-  RECON_DECIDE=Pattern.compile(P+"reconciliations/("+U+")/decision$"),TICKET_CMD=Pattern.compile(P+"release-tickets/("+U+")/(consume|handover-confirmation|stop-resolution)$"),BY_DISPENSE=Pattern.compile(P+"release-decisions/by-dispense/("+U+")$"),ORDER_RX=Pattern.compile(P+"orders/("+U+")/prescription$"),
-  REVIEW=Pattern.compile(P+"content-review$"),CONFIG=Pattern.compile(P+"config$"),CONFIG_CMD=Pattern.compile(P+"config/(M08_RULE_PACKAGE|M08_RELEASE_POLICY|M08_INTERACTION_CONTENT)/([1-9][0-9]{0,8})/(approve|retire)$"),INTERACTION_LIST=Pattern.compile(P+"interaction-list$"),REVIEW_SETTINGS=Pattern.compile(P+"review-settings$"),ROUND_TIMES=Pattern.compile(P+"round-times$"),
+  ORDERS=Pattern.compile(P+"orders$"),ORDER=Pattern.compile(P+"orders/("+U+")$"),ORDER_CMD=Pattern.compile(P+"orders/("+U+")/(revise|assessments|independent-checks|authorize|reassess|transition|release-tickets|pharmacy-questions|pharmacy-refusals|doses|as-needed-dose)$"),INTERACTIONS=Pattern.compile(P+"orders/("+U+")/interaction-screen$"),IX_REVIEW=Pattern.compile(P+"orders/("+U+")/interaction-reviews$"),
+  RECON_DECIDE=Pattern.compile(P+"reconciliations/("+U+")/decision$"),TICKET_CMD=Pattern.compile(P+"release-tickets/("+U+")/(consume|handover-confirmation|stop-resolution|reservation-release)$"),BY_DISPENSE=Pattern.compile(P+"release-decisions/by-dispense/("+U+")$"),ORDER_RX=Pattern.compile(P+"orders/("+U+")/prescription$"),
+  REVIEW=Pattern.compile(P+"content-review$"),CONFIG=Pattern.compile(P+"config$"),CONFIG_CMD=Pattern.compile(P+"config/(M08_RULE_PACKAGE|M08_RELEASE_POLICY|M08_INTERACTION_CONTENT)/([1-9][0-9]{0,8})/(approve|retire)$"),INTERACTION_LIST=Pattern.compile(P+"interaction-list$"),REVIEW_SETTINGS=Pattern.compile(P+"review-settings$"),ROUND_TIMES=Pattern.compile(P+"round-times$"),WITNESS_LIST=Pattern.compile(P+"witness-list$"),
   ENTRY_ROUTES=Pattern.compile(P+"formulary/("+U+")/versions/([1-9][0-9]{0,8})/routes$"),ALLERGY_CHECK=Pattern.compile(P+"patients/("+U+")/allergy-check$");
  private static final List<String> FORBIDDEN=List.of("Origin","Cookie","Expect","Transfer-Encoding","X-HTTP-Method-Override","X-Tenant-Id","X-Facility-Id","X-Patient-Id","X-Actor-Id","X-Role","X-Capabilities","X-Forwarded-User");
  private final BearerAdmission bearer;private final ScopedConnections connections;private final Services services;private final ModuleGate gate;private final Clock clock;
@@ -118,9 +118,9 @@ public final class MedicationHttpHandler implements HttpHandler {
    if(uri.getRawFragment()!=null||uri.getRawQuery()!=null||uri.getRawPath()==null){send(x,404,problem(404,"not_found"),rid);return;}
    String path=uri.getRawPath(),method=x.getRequestMethod();
    Matcher work=WORKLIST.matcher(path),po=PATIENT_ORDERS.matcher(path),pr=PATIENT_RECON.matcher(path),orders=ORDERS.matcher(path),one=ORDER.matcher(path),cmd=ORDER_CMD.matcher(path),rd=RECON_DECIDE.matcher(path),tc=TICKET_CMD.matcher(path),bd=BY_DISPENSE.matcher(path),rx=ORDER_RX.matcher(path),cf=CONFIG.matcher(path),cc=CONFIG_CMD.matcher(path),ix=INTERACTIONS.matcher(path),ixr=IX_REVIEW.matcher(path),ixl=INTERACTION_LIST.matcher(path),er=ENTRY_ROUTES.matcher(path),ac=ALLERGY_CHECK.matcher(path);
-   boolean isRt=ROUND_TIMES.matcher(path).matches(),isRs=REVIEW_SETTINGS.matcher(path).matches(),isReview=REVIEW.matcher(path).matches(),isWork=work.matches(),isPo=po.matches(),isPr=pr.matches(),isOrders=orders.matches(),isOne=one.matches(),isCmd=cmd.matches(),isRd=rd.matches(),isTc=tc.matches(),isBd=bd.matches(),isRx=rx.matches(),isCf=cf.matches(),isCc=cc.matches(),isIx=ix.matches(),isIxr=ixr.matches(),isIxl=ixl.matches(),isEr=er.matches(),isAc=ac.matches();
-   if(!(isRt||isRs||isRx||isReview||isWork||isPo||isPr||isOrders||isOne||isCmd||isRd||isTc||isBd||isCf||isCc||isIx||isIxr||isIxl||isEr||isAc)){send(x,404,problem(404,"not_found"),rid);return;}
-   boolean mayGet=isRt||isRs||isRx||isWork||isPo||isPr||isOne||isBd||isCf||isIx||isIxl||isEr||isAc,mayPost=isRt||isRs||isReview||isPr||isOrders||isCmd||isRd||isTc||isCf||isCc||isIxr;
+   boolean isWl=WITNESS_LIST.matcher(path).matches(),isRt=ROUND_TIMES.matcher(path).matches(),isRs=REVIEW_SETTINGS.matcher(path).matches(),isReview=REVIEW.matcher(path).matches(),isWork=work.matches(),isPo=po.matches(),isPr=pr.matches(),isOrders=orders.matches(),isOne=one.matches(),isCmd=cmd.matches(),isRd=rd.matches(),isTc=tc.matches(),isBd=bd.matches(),isRx=rx.matches(),isCf=cf.matches(),isCc=cc.matches(),isIx=ix.matches(),isIxr=ixr.matches(),isIxl=ixl.matches(),isEr=er.matches(),isAc=ac.matches();
+   if(!(isWl||isRt||isRs||isRx||isReview||isWork||isPo||isPr||isOrders||isOne||isCmd||isRd||isTc||isBd||isCf||isCc||isIx||isIxr||isIxl||isEr||isAc)){send(x,404,problem(404,"not_found"),rid);return;}
+   boolean mayGet=isWl||isRt||isRs||isRx||isWork||isPo||isPr||isOne||isBd||isCf||isIx||isIxl||isEr||isAc,mayPost=isWl||isRt||isRs||isReview||isPr||isOrders||isCmd||isRd||isTc||isCf||isCc||isIxr;
    boolean read=method.equals("GET")&&mayGet,write=method.equals("POST")&&mayPost;
    if(!read&&!write){send(x,405,problem(405,"method_not_allowed"),rid);return;}
    var h=x.getRequestHeaders();
@@ -147,6 +147,7 @@ public final class MedicationHttpHandler implements HttpHandler {
     if(read){
      if(isWork)send(x,200,items(work.group(1).equals("orders")?svc.withPayment(a,svc.worklist(a,null),billing):work.group(1).equals("review-due")?svc.reviewDue(a,now):svc.reassessmentQueue(a)),rid);
      else if(isRt)replyOk(x,new MedicationRoundTimes(new MedicationDoses(conn,gate)).settings(a),rid);
+     else if(isWl)replyOk(x,new MedicationWitnessList(new MedicationDoses(conn,gate)).settings(a),rid);
      else if(isRs)replyOk(x,svc.reviewSettings(a),rid);
      else if(isPo)send(x,200,items(svc.withPayment(a,svc.worklist(a,UUID.fromString(po.group(1))),billing)),rid);
      else if(isPr)send(x,200,items(svc.reconciliations(a,UUID.fromString(pr.group(1)))),rid);
@@ -162,6 +163,10 @@ public final class MedicationHttpHandler implements HttpHandler {
     }
     if(isRt){allow(b,Set.of("commandId","onceDaily","twiceDaily","threeTimesDaily","fourTimesDaily","bedtime","daysAhead","reasonCode"),Set.of("expectedVersion"));
      reply(x,new MedicationRoundTimes(new MedicationDoses(conn,gate)).change(a,uuid(b.get("commandId")),seenVersion(b),text(b,"onceDaily"),text(b,"twiceDaily"),text(b,"threeTimesDaily"),text(b,"fourTimesDaily"),text(b,"bedtime"),integer(b,"daysAhead"),text(b,"reasonCode"),now),rid);}
+    else if(isWl){allow(b,Set.of("commandId","words","reasonCode"),Set.of("expectedVersion"));
+     // An emptied list is a choice: only the fixed list of controlled medicines is left.
+     if(!(b.get("words") instanceof String words))throw new SafetyRefused("invalid_request");
+     reply(x,new MedicationWitnessList(new MedicationDoses(conn,gate)).change(a,uuid(b.get("commandId")),seenVersion(b),words,text(b,"reasonCode"),now),rid);}
     else if(isRs){allow(b,Set.of("commandId","enabled","reviewAfterHours","reasonCode"),Set.of("expectedVersion"));
      reply(x,svc.changeReviewSettings(a,uuid(b.get("commandId")),seenVersion(b),Boolean.TRUE.equals(b.get("enabled")),integer(b,"reviewAfterHours"),text(b,"reasonCode"),now),rid);}
     else if(isReview){allow(b,Set.of("commandId"),Set.of());replyOk(x,svc.contentReview(a,uuid(b.get("commandId")),now),rid);}
@@ -195,6 +200,9 @@ public final class MedicationHttpHandler implements HttpHandler {
    case "reassess"->{allow(b,Set.of("commandId"),Set.of("allergyMatchReason"));reply(x,svc.reassess(a,command,id,optText(b,"allergyMatchReason"),now),rid);}
    case "transition"->{allow(b,Set.of("commandId","ifVersion","action","reasonCode","effectiveAt"),Set.of());replyOk(x,svc.transition(a,command,id,integer(b,"ifVersion"),text(b,"action"),text(b,"reasonCode"),instant(b,"effectiveAt"),now),rid);}
    case "pharmacy-questions"->{allow(b,Set.of("commandId"),Set.of());reply(x,rel.questionAsked(a,command,id),rid);}
+   case "pharmacy-refusals"->{allow(b,Set.of("commandId","orderVersion","reasonCode"),Set.of("outcome"));String outcome=optText(b,"outcome");
+    if(outcome!=null&&!outcome.equals("NOT_SUPPLIED"))throw new IllegalArgumentException("outcome");
+    reply(x,outcome==null?rel.pharmacyRefused(a,command,id,integer(b,"orderVersion"),text(b,"reasonCode")):rel.notSupplied(a,command,id,integer(b,"orderVersion"),text(b,"reasonCode")),rid);}
    case "as-needed-dose"->{allow(b,Set.of("commandId"),Set.of());reply(x,doses.issueNow(a,command,id,now),rid);}
    case "doses"->{allow(b,Set.of("commandId","ifVersion"),Set.of("scheduledTimes","replacesDoseId","notGivenConfirmed","gapReason"));if(!b.containsKey("scheduledTimes")&&!b.containsKey("replacesDoseId")){reply(x,doses.issue(a,command,id,integer(b,"ifVersion"),null,now),rid);return;}if(!(b.get("scheduledTimes") instanceof List<?> l))throw new IllegalArgumentException("times");List<Instant> times=new ArrayList<>();for(Object o:l){if(!(o instanceof String s))throw new IllegalArgumentException("time");try{times.add(Instant.parse(s));}catch(DateTimeParseException e){throw new IllegalArgumentException("time");}}if(b.containsKey("replacesDoseId")){if(times.size()!=1)throw new IllegalArgumentException("times");reply(x,doses.replace(a,command,id,integer(b,"ifVersion"),uuid(b.get("replacesDoseId")),times.getFirst(),Boolean.TRUE.equals(b.get("notGivenConfirmed")),optText(b,"gapReason"),now),rid);return;}if(b.containsKey("notGivenConfirmed")||b.containsKey("gapReason"))throw new IllegalArgumentException("replacesDoseId");reply(x,doses.issue(a,command,id,integer(b,"ifVersion"),times,now),rid);}
    default->{allow(b,Set.of("commandId","dispenseId","orderVersion","patientId","reservationDigest","proposedQuantity"),Set.of());reply(x,rel.issue(a,command,id,uuid(b.get("dispenseId")),integer(b,"orderVersion"),uuid(b.get("patientId")),text(b,"reservationDigest"),quantity(b.get("proposedQuantity")),now),rid);}
@@ -205,6 +213,7 @@ public final class MedicationHttpHandler implements HttpHandler {
   switch(verb){
    case "consume"->{allow(b,Set.of("commandId","dispenseId","orderVersion","reservationDigest"),Set.of());replyOk(x,rel.consume(a,command,id,dispense,integer(b,"orderVersion"),text(b,"reservationDigest"),now),rid);}
    case "handover-confirmation"->{allow(b,Set.of("commandId","dispenseId","handedOverBy","occurredAt","dispensedQuantity"),Set.of());replyOk(x,rel.confirmHandover(a,command,id,dispense,uuid(b.get("handedOverBy")),instant(b,"occurredAt"),quantity(b.get("dispensedQuantity")),now),rid);}
+   case "reservation-release"->{allow(b,Set.of("commandId","dispenseId"),Set.of());replyOk(x,rel.releaseReservation(a,command,id,dispense,now),rid);}
    default->{allow(b,Set.of("commandId","dispenseId","outcome","resolvedBy"),Set.of());replyOk(x,rel.resolveStop(a,command,id,dispense,text(b,"outcome"),uuid(b.get("resolvedBy")),now),rid);}
   }
  }

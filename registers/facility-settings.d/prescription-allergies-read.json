@@ -24,6 +24,7 @@
    "valuePath": "prescription_allergies_read_before_signing",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -77,6 +78,7 @@
    "valuePath": "prescription_unknown_inputs_doctor_may_proceed",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {

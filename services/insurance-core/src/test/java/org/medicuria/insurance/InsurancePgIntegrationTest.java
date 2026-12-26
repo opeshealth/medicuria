@@ -257,6 +257,29 @@ class InsurancePgIntegrationTest{
   assertEquals("nothing_to_settle",code(()->store.settleClaim(who(CLERK),key(),c2,4,"P",0L)));
  }
 
+ /** The working screen asks the same setting as the drawn registers (V1290): the job that was not chosen is refused, and the job that answered is kept. */
+ @Test void theWorkingScreenRecordsTheAnswerOnlyForTheChosenJob(){
+  UUID payer=activePayer(true),cov=coverage(payer),el=eligible(cov);
+  Actor manager=new Actor(PEER,CELL,FAC,Set.of("m20:read","m20:auth_record")),officer=new Actor(CHECKER,CELL,FAC,Set.of("m20:read","m20:auth_record_officer"));
+  UUID first=sentAuth(el),second=sentAuth(el);
+  assertEquals("answer_recorder_other_job",code(()->store.recordAuthorizationDecision(officer,key(),first,2,"DENIED","D",SHA,null,null,"NOT_COVERED",null)));
+  store.recordAuthorizationDecision(manager,key(),first,2,"DENIED","D",SHA,null,null,"NOT_COVERED",null);
+  var reg=new InsuranceRegisterStore(store,new JdbcTemplate(runtimeDs),JsonMapper.builder().build(),false);
+  Actor asks=new Actor(ADMIN,CELL,FAC,Set.of("m20:configure")),agrees=new Actor(CLERK,CELL,FAC,Set.of("m20:configure"));
+  UUID p=UUID.fromString((String)body(reg.proposeSetting(asks,key(),new InsuranceRegisterStore.SettingProposal(null,"Hospital choice","insurer_answer_recorder",null,"INSURANCE_OFFICER"))).get("proposalId"));
+  reg.decideSetting(agrees,key(),p,new InsuranceRegisterStore.SettingDecision(true,null));
+  assertEquals("answer_recorder_other_job",code(()->store.recordAuthorizationDecision(manager,key(),second,2,"DENIED","D",SHA,null,null,"NOT_COVERED",null)));
+  store.recordAuthorizationDecision(officer,key(),second,2,"APPROVED","A",SHA,100L,null,null,Instant.now().plusSeconds(3600));
+  assertEquals("FINANCE_MANAGER",admin.queryForObject("SELECT answered_as FROM medicuria_insurance.authorizations WHERE id=?",String.class,first));
+  assertEquals("INSURANCE_OFFICER",admin.queryForObject("SELECT answered_as FROM medicuria_insurance.authorizations WHERE id=?",String.class,second));
+  assertEquals("answer_recorder_other_job",code(()->store.closeAuthorization(manager,key(),second,3,"expire")));
+  assertEquals("not_yet_expired",code(()->store.closeAuthorization(officer,key(),second,3,"expire")));
+ }
+ private UUID sentAuth(UUID elig){
+  UUID au=id(store.createAuthorization(who(CLERK),key(),elig,UUID.randomUUID(),LocalDate.now(),LocalDate.now().plusDays(1),List.of(new ServiceLine("LOCAL","SCAN",1,100)),"C",SHA,null));
+  store.submitAuthorization(who(CLERK),key(),au,1);
+  return au;
+ }
  @Test void claimVersionsAreRetainedAndSubmittedHistoryIsImmutable(){
   UUID payer=activePayer(true),cov=coverage(payer),enc=UUID.randomUUID();
   UUID claim=id(store.prepareClaim(who(CLERK),key(),enc,cov,List.of(),List.of()));

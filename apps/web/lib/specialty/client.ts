@@ -22,7 +22,9 @@ export type PlannedSession={waits:boolean;sessionId:string|null;state:"WAITING"|
 export type History={from_status:string;to_status:string;actor_id:string;version:number;occurred_at:string;reason_code:string|null};
 export type Config={packages:{id:string;package_code:string;protocol_ref:string;status:string;version:number;proposed_by?:string|null;approved_by?:string|null}[];
  pathways:{id:string;package_code:string;pathway_code:string;pathway_version:number;label_en:string;label_fr:string;status:string;version:number;proposed_by?:string|null;approved_by?:string|null}[];
- closureReasons:{code:string;label_en:string;label_fr:string;active:boolean}[]};
+ closureReasons:{code:string;label_en:string;label_fr:string;active:boolean}[];
+ /** The hospital setting "one person may switch on" (V112); maySwitchOn: it is on and this person holds both rights. */
+ onePerson?:{value:boolean;version:number;mayChange:boolean;maySwitchOn:boolean}};
 export function sessionMarker(){
  if(typeof document==="undefined")return "";
  const cookies=document.cookie.split("; ");

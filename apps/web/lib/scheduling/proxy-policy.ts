@@ -124,7 +124,7 @@ function kindOf(route: string): string | null {
   if (history.test(route)) return "history";
   if (route === "follow-ups") return "followUps";
   if (route === "appointments/without-staff" || re(`merge-check/${UUID}`).test(route)) return "none";
-  if (single.test(route) || links.test(route) || route === "facility/settings" || route === "reception-publish-settings") return "none";
+  if (single.test(route) || links.test(route) || route === "facility/settings" || route === "reception-publish-settings" || route === "doctor-appointment-settings") return "none";
   return null;
 }
 

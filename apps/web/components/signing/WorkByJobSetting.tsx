@@ -10,7 +10,7 @@ import {Badge,ConfirmDialog,Field,FormError,Panel,StateMessage} from "../dashboa
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import {Commands,SigningError,clinical} from "../../lib/signing/client";
-import {WORK_BY_JOB_REASONS,WORK_BY_JOB_TEXT,actsToCheck,reasonWord,refusalWord,type WorkByJob} from "../../lib/signing/work-by-job";
+import {WORK_BY_JOB_REASONS,WORK_BY_JOB_TEXT,actsToCheck,questions,reasonWord,refusalWord,type WorkByJob} from "../../lib/signing/work-by-job";
 
 /**
  * Hospital setting: whether staff may work by their approved job before their registration is recorded. A change needs a reason and a confirmation.
@@ -19,7 +19,7 @@ export function WorkByJobSetting({lang,headingLevel=2}:{lang:"en"|"fr";headingLe
  useFacilityProfile(); // times are shown in the hospital's own time zone
  const c=WORK_BY_JOB_TEXT[lang],directory=useStaffDirectory(),commands=useRef(new Commands());
  const [data,setData]=useState<WorkByJob|null>(null),[failed,setFailed]=useState<""|"denied"|"down">("");
- const [reason,setReason]=useState(""),[asking,setAsking]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(""),[done,setDone]=useState("");
+ const [reason,setReason]=useState(""),[asking,setAsking]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState(""),[done,setDone]=useState("");
  const load=useCallback(async()=>{
   try{setData(await clinical<WorkByJob>("settings/work-by-job"));setFailed("");}
   catch(e){setData(null);setFailed(e instanceof SigningError&&e.status===403?"denied":"down");}
@@ -37,9 +37,9 @@ export function WorkByJobSetting({lang,headingLevel=2}:{lang:"en"|"fr";headingLe
    const code=e instanceof SigningError?e.message:"unavailable";
    setError(refusalWord(code,lang));
    if(code==="conflict"){commands.current.answered();await load();} // somebody else decided meanwhile: show their choice before asking again
-  }finally{setBusy(false);setAsking(false);}
+  }finally{setBusy(false);setAsking(0);}
  };
- const ask=()=>{setDone("");if(!reason){setError(c.needReason);return;}setError("");setAsking(true);};
+ const ask=()=>{setDone("");if(!reason){setError(c.needReason);return;}setError("");setAsking(1);};
  const blocked=next&&data?.mayTurnOn===false;
  return <Panel id="work-by-job-setting" title={c.title} icon={ShieldAlert} headingLevel={headingLevel}>
   {failed?<StateMessage kind={failed==="denied"?"empty":"error"} lang={lang} message={failed==="denied"?c.denied:c.failed} onRetry={failed==="down"?()=>void load():undefined}/>:
@@ -51,12 +51,13 @@ export function WorkByJobSetting({lang,headingLevel=2}:{lang:"en"|"fr";headingLe
    {data.mayChange===true?blocked?<p role="note">{refusalWord("self_grant_refused",lang)}</p>:<>
      <Field label={c.why} lang={lang} required><select value={reason} disabled={busy} onChange={e=>{setReason(e.target.value);setError("");}}>
       <option value="">{c.choose}</option>{WORK_BY_JOB_REASONS.map(r=><option key={r} value={r}>{reasonWord(r,lang)}</option>)}</select></Field>
+     {!next&&<div role="note"><b>{c.stopsTitle}.</b> {c.stops}<ul>{c.stopped.map(x=><li key={x}>{x}</li>)}</ul>{c.stopsBefore}</div>}
      <button type="button" className="button-primary" disabled={busy} onClick={ask}>{next?c.turnOn:c.turnOff}</button>
     </>:<p role="note">{c.whoMay}</p>}
   </>}
   <FormError message={error||null}/>
   <p role="status" aria-live="polite">{done}</p>
-  <ConfirmDialog open={asking} lang={lang} tone={next?"danger":"primary"} busy={busy} title={next?c.turnOn:c.turnOff} message={next?c.confirmOn:c.confirmOff}
-   confirmLabel={next?c.turnOn:c.turnOff} cancelLabel={c.cancel} onConfirm={()=>void save()} onCancel={()=>setAsking(false)}/>
+  {questions(next,lang).map((q,i,all)=><ConfirmDialog key={i} open={asking===i+1} lang={lang} tone={q.tone} busy={busy} title={q.title} message={q.message} confirmLabel={q.confirm}
+   cancelLabel={c.cancel} onConfirm={()=>{if(i+1<all.length)setAsking(i+2);else void save();}} onCancel={()=>setAsking(0)}/>)}
  </Panel>;
 }

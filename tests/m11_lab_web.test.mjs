@@ -53,6 +53,8 @@ test("the laboratory BFF allows exactly the documented routes", () => {
  assert.ok(lab.policy("POST","orders/"+ID+"/call")&&!lab.policy("GET","orders/"+ID+"/call")&&!lab.policy("POST","orders/not-a-uuid/call")&&!lab.policy("POST","orders/"+ID+"/recall"));
  assert.ok(!lab.policy("GET","orders/"+ID+"/accept")&&!lab.policy("POST","worklist")&&!lab.policy("POST","orders/"+ID+"/results"));
  assert.ok(lab.validSegments(["orders",ID,"accept"])&&!lab.validSegments([])&&!lab.validSegments(["..",ID])&&!lab.validSegments(["a","b","c","d","e"])&&!lab.validSegments(["a b"]));
+ // The home reads the first results of its last five orders in one address; a list of anything but order numbers stays refused.
+ const five=Array(5).fill(ID).join(",");assert.ok(lab.validSegments(["results","first",five])&&lab.policy("GET","results/first/"+five)&&!lab.validSegments(["results","first","a,b"])&&!lab.validSegments([Array(21).fill(ID).join(",")]));
  assert.equal(lab.scopedQuery("GET",new URLSearchParams("x=1")),null);
  assert.equal(lab.scopedQuery("POST",new URLSearchParams()).size,0);
 });

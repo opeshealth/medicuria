@@ -17,9 +17,10 @@ import {PayAttachments,PAY_ATTACH_REGISTER} from "./Attachments";
 import {Acts,Crumb,M24,NotConnected,PayBtn,PayHead,PayList,refusal,usePay} from "./kit";
 import {payHref,type PaySlug} from "./routes";
 import {gridDoc,type GradeRow} from "./printouts";
-import {call,type Page} from "../../../lib/hr/client";
+import {call,showMoney,type Page} from "../../../lib/hr/client";
 import {CatalogueCard,sendAllowanceType} from "./Catalogue";
-import {useAllowanceRows,useOvertimeRows} from "./RegisterData";
+import {AddOvertime,GiveAllowance,useAllowanceRows,useOvertimeRows} from "./RegisterData";
+import {actFits,needsApprover,NOT_PAID_OUT,shownFields} from "../../../lib/hr/pay-register";
 import {LiveRegisterForm,hasLiveForm,liveAct,useLiveRecord,useLiveRows,type LiveAct} from "./RegisterLive";
 import {PayForm} from "./kit";
 import {useGradeRegister,useLayoutRegister} from "./PayRegistersLive";
@@ -56,7 +57,7 @@ const REGS:Record<RegKey,Reg>={
    acts:[{en:"Check",fr:"Contrôler",icon:Check,kind:"p",form:"check"},{en:"Send back",fr:"Renvoyer",icon:Undo2,off:"nc.formOff" as const},...registerActs]}},
  settlement:{slug:"settlement",icon:Calculator,titleKey:"settlement.title",sub:["Worked out line by line from the figures entered.","Calculé ligne par ligne."],
   cols:[f("Staff member","Employé"),f("Monthly salary","Salaire"),f("Days worked, not yet paid","Jours non payés"),f("State","État")],create:[{en:"New settlement",fr:"Nouveau solde",icon:Plus,kind:"p",form:"settlementNew"}],nc:"nc.settlement",
-  record:{en:"Final settlement calculation",fr:"Calcul du solde de tout compte",kind:"register",fields:[f("Staff member","Employé"),f("Monthly salary","Salaire"),f("Days worked, not yet paid","Jours non payés"),f("Leave days owed","Congés dus"),f("Notice pay","Préavis"),f("End of service pay","Indemnité de départ"),f("Advances still owed","Avances restantes"),f("To pay, before tax","À payer, avant impôt"),f("Paid","Payé")],
+  record:{en:"Final settlement calculation",fr:"Calcul du solde de tout compte",kind:"register",fields:[f("Staff member","Employé"),f("Monthly salary","Salaire"),f("Days worked, not yet paid","Jours non payés"),f("Leave days owed","Congés dus"),f("Notice pay","Préavis"),f("End of service pay","Indemnité de départ"),f("Advances still owed","Avances restantes"),f(NOT_PAID_OUT,"Avance ou prêt approuvé, non versé : non repris"),f("To pay, before tax","À payer, avant impôt"),f("Paid","Payé")],
    acts:[{en:"Check",fr:"Contrôler",icon:Check,kind:"p",form:"check"},{en:"Approve",fr:"Approuver",icon:Check,off:"nc.formOff" as const},{en:"Send back",fr:"Renvoyer",icon:Undo2,off:"nc.formOff" as const},{en:"Record the payment",fr:"Enregistrer le paiement",icon:Check,kind:"p",form:"settlementPaid"},...registerActs]}},
  "bank-layouts":{slug:"bank-layouts",icon:Landmark,titleKey:"bank.title",sub:["Each bank gets its own columns and order.","Chaque banque a son format."],
   cols:[f("Bank","Banque"),f("Columns in order","Colonnes dans l’ordre"),f("Separator","Séparateur"),f("State","État")],create:[{en:"Add a bank",fr:"Ajouter",icon:Plus,kind:"p",form:"bankAdd"}],nc:"nc.bank",
@@ -95,7 +96,9 @@ export function NcRegisterList({reg,children}:{reg:RegKey;children?:React.ReactN
   {reg==="structures"&&prev.node}
   <p><Link className="lnk" href={payHref(r.slug,"layout")}>{t("nc.layout")}</Link></p>
   {form&&hasLiveForm(form,reg,false)&&<LiveRegisterForm kind={form} reg={reg} onClose={()=>setForm(null)} onDone={()=>lv?.reload()}/>}
-  {form&&!hasLiveForm(form,reg,false)&&<NcForm kind={form} onClose={()=>setForm(null)} onSend={form==="typeNew"?v=>sendAllowanceType(v,lang):(lay??gr)?v=>(lay??gr)!.send(form,v):undefined}/>}
+  {form==="allowanceGive"&&<GiveAllowance onClose={()=>setForm(null)} onDone={()=>al?.reload()}/>}
+  {form==="overtime"&&<AddOvertime onClose={()=>setForm(null)} onDone={()=>ot?.reload()}/>}
+  {form&&form!=="allowanceGive"&&form!=="overtime"&&!hasLiveForm(form,reg,false)&&<NcForm kind={form} onClose={()=>setForm(null)} onSend={form==="typeNew"?v=>sendAllowanceType(v,lang):(lay??gr)?v=>(lay??gr)!.send(form,v):undefined}/>}
  </>;
 }
 
@@ -107,27 +110,29 @@ export function NcRecord({reg,id}:{reg:RegKey;id:string}){
  const rec=r.record;
  const {lang}=usePay();
  const prev=usePreview(lang);
- const title=id==="layout"?l(rec.en,rec.fr):`${l(rec.en,rec.fr)} ${id}`;
  /* Live registers (V525-V529): the record's values, schedule and history from hr-payroll-core, and its buttons send real commands. */
  const lr=useLiveRecord(reg,id);
+ /* The record is named by its person, never by its long number. */
+ const person=lr?.row?[lr.row.familyName,lr.row.givenName].filter(Boolean).join(" "):"";
+ const title=person?`${l(rec.en,rec.fr)} · ${person}`:l(rec.en,rec.fr);
  const [dec,setDec]=useState<LiveAct|null>(null);
  const [decErr,setDecErr]=useState<string|null>(null);
  const val=(en:string)=>lr?.values[en]??"—";
  const runAct=async(act:LiveAct)=>{if(!lr)return;if(act.note){setDec(act);return;}setDecErr(await lr.send(act.path,act.body(lr.version,"")));};
- /* Paper preview of this record: its own drawn fields, values shown as a dash until the payroll service holds the record (never sample data). */
+ /* Paper preview of this record: its own drawn fields, with the values the payroll service holds; empty when it holds none (never sample data). */
  const paper=():PaperSection[]=>{
-  const blank=(rows:[string,string][])=>rows.map(([en,fr])=>[l(en,fr),null] as [string,string|null]);
+  const blank=(rows:[string,string][])=>rows.map(([en,fr])=>[l(en,fr),lr?.values[en]??null] as [string,string|null]);
   const main:PaperSection=rec.kind==="question"?{heading:l("Question","Question"),rows:blank([f("Employee","Employé"),f("Month","Mois"),f("Question","Question"),f("Answer","Réponse")])}
    :rec.kind==="grade"?{heading:l("Steps","Échelons"),rows:blank([f("Step","Échelon"),f("Monthly base","Base mensuelle")])}
-   :{heading:rec.kind==="register"?l("Details","Détails"):l("Request","Demande"),rows:blank(rec.fields)};
+   :{heading:rec.kind==="register"?l("Details","Détails"):l("Request","Demande"),rows:blank(shownFields(rec.fields,lr?.values))};
   const out=[main];
-  if(rec.extra==="schedule")out.push({heading:l("Repayment schedule","Échéancier"),rows:blank([f("Month","Mois"),f("Taken","Retenu"),f("Left","Reste")])});
+  if(rec.extra==="schedule")out.push({heading:l("Repayment schedule","Échéancier"),rows:lr?.schedule.length?lr.schedule.map(x=>[x.month.slice(0,7),`${l("Taken","Retenu")} ${showMoney(x.taken,lang)} · ${l("Left","Reste")} ${showMoney(x.left,lang)}`] as [string,string|null]):blank([f("Month","Mois"),f("Taken","Retenu"),f("Left","Reste")])});
   return out;
  };
  return <>
-  <Crumb label={t(r.titleKey)} href={payHref(r.slug)} id={id==="layout"?"—":id}/>
-  <PayHead title={title} sub={t("nc.recordSub")} icon={rec.kind==="question"?CircleHelp:FileText} acts={<Acts>{rec.acts.filter(a=>a.form!=="settlementPaid"||lr?.status==="APPROVED"&&!lr.row?.paidOn).map(a=>
-   <PayBtn key={a.en} kind={a.kind??"s"} label={l(a.en,a.fr)} icon={a.icon} reason={a.off&&!(lr&&liveAct(reg,a.en,lr.status))?t(a.off):undefined}
+  <Crumb label={t(r.titleKey)} href={payHref(r.slug)} id={person||"—"}/>
+  <PayHead title={title} sub={lr?.row?lr.values["State"]:lr?"":t("nc.recordSub")} icon={rec.kind==="question"?CircleHelp:FileText} acts={<Acts>{rec.acts.filter(a=>(a.form!=="settlementPaid"||!!lr?.status)&&actFits(reg,a.en,lr?.status,!!lr?.row?.paidOn)).map(a=>
+   <PayBtn key={a.en} kind={a.kind??"s"} label={l(a.en,a.fr)} icon={a.icon} need={needsApprover(reg,a.en,lr?.status)?M24.payrollApprove:undefined} reason={a.off&&!(lr&&liveAct(reg,a.en,lr.status))?t(a.off):undefined}
     onClick={a.print?()=>prev.open({title,sections:paper(),warning:lr?undefined:t(r.nc)}):lr&&liveAct(reg,a.en,lr.status)?()=>void runAct(liveAct(reg,a.en,lr.status)!):a.form?()=>setForm(a.form!):undefined}/>)}</Acts>}/>
   {!lr&&<NotConnected reason={t(r.nc)}/>}
   {decErr&&<p role="alert">{decErr}</p>}
@@ -135,10 +140,10 @@ export function NcRecord({reg,id}:{reg:RegKey;id:string}){
    :rec.kind==="grade"?<>
     <DwCard title={l("Steps","Échelons")}><DwKv rows={[[l("Step","Échelon"),"—"],[l("Monthly base","Base mensuelle"),"—"]]}/></DwCard>
     <DwCard title={l("Staff on this grade","Employés de ce grade")}><DwEmpty>—</DwEmpty></DwCard></>
-   :<DwCard title={rec.kind==="register"?l("Details","Détails"):l("Request","Demande")}><DwKv rows={rec.fields.map(([en,fr])=>[l(en,fr),val(en)] as [string,string])}/></DwCard>}
+   :<DwCard title={rec.kind==="register"?l("Details","Détails"):l("Request","Demande")}><DwKv rows={shownFields(rec.fields,lr?.values).map(([en,fr])=>[l(en,fr),val(en)] as [string,string])}/></DwCard>}
   {rec.extra==="schedule"&&<DwCard title={l("Repayment schedule","Échéancier")}>{lr?.schedule.length
    ?<DwTable label={l("Repayment schedule","Échéancier")} keys={lr.schedule.map(x=>x.month)} cols={[l("Month","Mois"),l("Taken","Retenu"),l("Left","Reste")]}
-     rows={lr.schedule.map(x=>[x.month.slice(0,7),x.taken,x.left])}/>
+     rows={lr.schedule.map(x=>[x.month.slice(0,7),showMoney(x.taken,lang),showMoney(x.left,lang)])}/>
    :<DwKv rows={[[l("Month","Mois"),"—"],[l("Taken","Retenu"),"—"],[l("Left","Reste"),"—"]]}/>}</DwCard>}
   {rec.kind==="register"&&(lr?.row&&PAY_ATTACH_REGISTER[reg]?<PayAttachments register={PAY_ATTACH_REGISTER[reg]!} recordId={String(lr.row.id)} open={form==="attach"} onClose={()=>setForm(null)}/>
    :<DwCard title={l("Attachments","Pièces jointes")}><DwEmpty>{l("No file.","Aucun fichier.")}</DwEmpty></DwCard>)}

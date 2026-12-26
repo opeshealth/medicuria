@@ -299,6 +299,8 @@ export function ReceptionDesk({lang,arrivals,statuses,loaded,now,who}:{lang:Lang
   <RoomScreen day={day} points={points} lang={lang} why={why}/>
  </Home>;
 
+ // Before the day's arrivals have answered, "Resume" would say that nothing is half done although a ticket still waits.
+ const reading=day.kind==="loading";
  const take=()=>{if(toConfirm[0])go(identifyHref(toConfirm[0]));else setSaid(t.nobody);};
  /* Resume, as drawn: back to the half-done identity confirmation (while its ticket still waits for one) or registration; otherwise "Nothing is half done".
     ReceptionPages keeps "<page>|<arrival id>" for this browser session: never a patient's data. */
@@ -307,7 +309,7 @@ export function ReceptionDesk({lang,arrivals,statuses,loaded,now,who}:{lang:Lang
   const [page,arrival=""]=kept.split("|"),waiting=toConfirm.find(a=>a.arrivalId===arrival);
   if(page==="identify"&&waiting)go(identifyHref(waiting));
   else if(page==="register"&&(!arrival||waiting))go(receptionViewHref("register")+(arrival?"&arrival="+encodeURIComponent(arrival):""));
-  else setSaid(t.nothingHalf);
+  else setSaid(arrival&&day.kind!=="ready"?why:t.nothingHalf);
  };
  return <Home className={seal.on?"mc-glass cx-homepage":undefined} style={seal.style} data-reception-home>
   <div className="cx-top">
@@ -317,9 +319,9 @@ export function ReceptionDesk({lang,arrivals,statuses,loaded,now,who}:{lang:Lang
     <span className="m" suppressHydrationWarning>{line}</span>
    </header>
    <nav className="cx-three" aria-label={t.actions} data-home-actions data-reception-actions>
-    <button type="button" className="button-primary" data-reception-next data-primary="true" disabled={!canIdentify} onClick={take}><Play aria-hidden="true"/><span>{t.takeNext}</span></button>
+    <button type="button" className="button-primary" data-reception-next data-primary="true" disabled={!canIdentify} aria-busy={reading||undefined} onClick={take}><Play aria-hidden="true"/><span>{t.takeNext}</span></button>
     <ActionLink href={receptionViewHref("patients")} icon={Search} data="find">{t.find}</ActionLink>
-    <button type="button" className="button-secondary" data-reception-action="resume" onClick={resume}><History aria-hidden="true"/><span>{t.resume}</span></button>
+    <button type="button" className="button-secondary" data-reception-action="resume" disabled={reading} aria-busy={reading||undefined} onClick={resume}><History aria-hidden="true"/><span>{t.resume}</span></button>
    </nav>
   </div>
   <SavedNotice notice={said} className="toast" data={{"data-reception-said":""}}/>
@@ -333,7 +335,7 @@ export function ReceptionDesk({lang,arrivals,statuses,loaded,now,who}:{lang:Lang
   <div className="cx-note warn" role="note" data-reception-handover data-not-available><Info aria-hidden="true"/>
    <span>{t.handoverFailed} <Link href={receptionViewHref("handover")} className="button-secondary rc-note-act" onClick={e=>workspaceNavigationIntent(e,receptionViewHref("handover"))}><ArrowRightLeft aria-hidden="true"/><span>{t.openHandover}</span></Link></span></div></>
     :hoCount>0?<div className="cx-note warn" role="note" data-reception-handover><Info aria-hidden="true"/>
-    <span>{hoCount} {t.handoverToRead} <Link href={receptionViewHref("handover")} className="button-secondary rc-note-act" onClick={e=>workspaceNavigationIntent(e,receptionViewHref("handover"))}><ArrowRightLeft aria-hidden="true"/><span>{t.openHandover}</span></Link></span></div>
+    <span>{hoCount} {/* one note is said in the singular, in both languages */hoCount===1?t.handoverToRead.replace("notes","note"):t.handoverToRead} <Link href={receptionViewHref("handover")} className="button-secondary rc-note-act" onClick={e=>workspaceNavigationIntent(e,receptionViewHref("handover"))}><ArrowRightLeft aria-hidden="true"/><span>{t.openHandover}</span></Link></span></div>
     :null}
   <div className="cx-kpis" role="group" aria-label={t.counts} data-reception-counts>
    <Kpi n={1} tone="warn" icon={UserCheck} label={t.toConfirm} value={tile(dc?.byStage.TO_CONFIRM,toConfirm.length)} sub={t.atDesk} why={why} href={receptionViewHref("arrivals")}/>

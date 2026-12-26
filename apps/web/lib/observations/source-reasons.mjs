@@ -7,7 +7,8 @@ export const OBSERVATION_REASONS=Object.freeze({
  device_not_associated_with_patient:{en:"This device has no verified association with this patient for this measurement time. Record the value as a manual entry.",fr:"Cet appareil n’a pas d’association vérifiée avec ce patient à l’heure de la mesure. Enregistrez la valeur en saisie manuelle."},
  device_registry_unavailable:{en:"The device registry is unavailable, so device verification is not possible. Manual entry is still available.",fr:"Le registre des appareils est indisponible : la vérification par appareil est impossible. La saisie manuelle reste disponible."},
  device_evidence_expired:{en:"The device check took too long to be relied on. Submit again.",fr:"La vérification de l’appareil a pris trop de temps pour être fiable. Soumettez à nouveau."},
- observation_quarantined:{en:"The value is held for review by a second person.",fr:"La valeur est retenue pour revue par une seconde personne."}
+ observation_quarantined:{en:"The value is held for review by a second person.",fr:"La valeur est retenue pour revue par une seconde personne."},
+ observation_set_held:{en:"Some values are held for review by a second person.",fr:"Des valeurs sont retenues pour revue par une seconde personne."}
 });
 export const OBSERVATION_REASON_CODES=Object.freeze(Object.keys(OBSERVATION_REASONS));
 /** The text for a refused response, or an empty string when the service gave no listed reason. */

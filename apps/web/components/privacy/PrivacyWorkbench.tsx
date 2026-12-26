@@ -6,10 +6,13 @@ import {screenLabel} from "../../lib/app-shell/workforce-routes.mjs";
 import {EvidencePanel} from "../evidence/EvidencePanel";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
+import {useMayRead} from "../../lib/app-shell/viewer-access";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {useCallback,useEffect,useRef,useState} from "react";
+import {useSearchParams} from "next/navigation";
 import {Ban,Check,CircleCheck,Eye,FolderCheck,LogIn,Power,RefreshCw,Send,TimerOff,X} from "lucide-react";
 import {code,uuid,type RecordRow} from "../../lib/privacy/client";
+import {useCurrentStaff} from "../app-shell/CurrentStaff";
 import {PrivacySessionExpired,usePrivacyRequest} from "./session-access";
 import {gov,failureText} from "../../lib/privacy/strings";
 import {codeLabel} from "../../lib/dashboards/doctor.mjs";
@@ -142,7 +145,10 @@ function PrivacyContent({screen}:{screen:Screen}){
  const [busy,setBusy]=useState(false);
  const [tab,setTab]=useState("all");
  const [search,setSearch]=useState("");
- const [view,setView]=useState<GovView>("cases");
+ // The menu entry "Data erasure requests" is this screen with ?view=erasure: it opens on the erasure forms, not on the privacy cases.
+ const asked:GovView=useSearchParams()?.get("view")==="erasure"?"erasure":"cases";
+ const [view,setView]=useState<GovView>(asked);
+ useEffect(()=>setView(asked),[asked]);
  const {ask,dialog}=useConfirmDialog(lang);
  const [tried,setTried]=useState(false);
  const [proofs,setProofs]=useState<EvidenceRow[]|null>(null);
@@ -153,6 +159,8 @@ function PrivacyContent({screen}:{screen:Screen}){
  const name=usePatientLabel(rows.map(r=>r.subject_ref),lang);
  const collection=screen==="M32-S04"?"disclosures":screen==="M32-S05"?"cases":"directives";
  const change=(key:keyof Form)=>(value:string)=>setForm(f=>({...f,[key]:value}));
+ // Who writes a consent down but does not keep the list of the whole hospital still gets the form: only the list is refused.
+ const mayWrite=useMayRead("consentCreate"),formOnly=screen==="M32-S02"&&status==="forbidden"&&mayWrite;
  const latest=useRef(0);
  const shown=useRef(false);
  const refresh=useCallback(async()=>{
@@ -180,16 +188,19 @@ function PrivacyContent({screen}:{screen:Screen}){
   void listEvidence("M32","ISSUED").then(r=>{if(!live)return;setProofFailed(!r.ok);setProofs(r.ok?r.value:null);});
   return()=>{live=false;};
  },[screen,selected?.id,selected?.status]);
- const needsActive=screen==="M32-S04"||(screen==="M32-S03"&&selected?.status==="VERIFIED");
+ // Only the directives of the patient in question are read: every registration records a consent, so a list of the whole hospital, cut at 100,
+ // would soon miss the patient of today's request.
+ const activeOf=screen==="M32-S04"?(uuidValid(form.subjectRef)?form.subjectRef:""):screen==="M32-S03"&&selected?.status==="VERIFIED"?selected.subject_ref:"";
+ useEffect(()=>{setActive(null);setActiveFailed(false);},[activeOf]);
  useEffect(()=>{
-  if(!needsActive)return;
+  if(!activeOf)return;
   let live=true;
-  void call<RecordRow[]>("GET","directives",{query:{limit:100,status:"ACTIVE"}}).then(r=>{
+  void call<RecordRow[]>("GET","directives",{query:{limit:100,status:"ACTIVE",subjectRef:activeOf}}).then(r=>{
    if(!live)return;
    const list=r.ok&&Array.isArray(r.data)?r.data:null;
    setActiveFailed(!list);setActive(list);});
   return()=>{live=false;};
- },[call,needsActive,selected?.id,rows]);
+ },[call,activeOf,selected?.id,rows]);
  const run=async(route:string,body:object)=>{
   if(busy)return;
   setBusy(true);setNotice(null);
@@ -258,6 +269,8 @@ function PrivacyContent({screen}:{screen:Screen}){
   }
   void run("cases",{subjectRef:form.subjectRef,category:form.category,reason:toCode(form.reason)});
  };
+ // Whoever recorded a case does not close it. Said before the reason is written, not after the last press; the service still decides.
+ const me=useCurrentStaff(),ownCase=!!me&&selected?.opened_by===me;
  const late=(r:RecordRow)=>r.status==="OPEN"&&!!r.due_at&&Date.parse(r.due_at)<Date.now();
  const categoryLabel=(c:string)=>(CATEGORIES as readonly string[]).includes(c)?t[c as "ACCESS"]:codeLabel(c,lang);
  const about=(r:RecordRow)=>(collection==="cases"?[r.category?categoryLabel(r.category):"",r.reason?codeLabel(r.reason,lang):""]
@@ -272,6 +285,9 @@ function PrivacyContent({screen}:{screen:Screen}){
  const filtered=searched.filter(r=>activeTab==="all"||r.status===activeTab)
   .sort((a,b)=>Number(OPEN_STATES.includes(b.status))-Number(OPEN_STATES.includes(a.status))||Date.parse(a.created_at)-Date.parse(b.created_at));
  const subjectError=tried&&!uuidValid(form.subjectRef)?t.subjectError:null;
+ // The chosen record is shown under the list: it is brought into view and read out, so the press is seen to do something.
+ const details=useRef<HTMLDivElement>(null);
+ useEffect(()=>{if(selected?.id){details.current?.focus({preventScroll:true});details.current?.scrollIntoView({block:"nearest"});}},[selected?.id]);
  const choose=(row:RecordRow)=>{setSelected(row);setDecisionTried(false);setForm(f=>({...f,evidenceId:""}));};
  const matching=(proofs??[]).filter(p=>p.proof_id&&p.subject_ref===selected?.subject_ref&&p.claim?.purpose===selected?.purpose&&
   p.claim?.recipient===selected?.recipient&&p.claim?.operation===selected?.operation);
@@ -322,9 +338,9 @@ function PrivacyContent({screen}:{screen:Screen}){
    {status==="loading"&&<StateMessage kind="loading" message={t.loading}/>}
    {status==="signin"&&<StateMessage kind="login" message={t.signInNeeded}
     action={<a href={"/login?workspace=operations&lang="+lang}><LogIn className="icon-md" aria-hidden="true"/> {t.signIn}</a>}/>}
-   {status==="forbidden"&&<StateMessage kind="denied" message={t.forbidden}/>}
+   {status==="forbidden"&&<StateMessage kind="denied" message={formOnly?gov[lang].listRefused:t.forbidden}/>}
    {status==="error"&&<StateMessage kind="error" message={t.notConfigured} onRetry={()=>void refresh()} lang={lang}/>}
-   {notice&&status==="ready"&&(notice.kind==="ok"
+   {notice&&(status==="ready"||formOnly)&&(notice.kind==="ok"
     ?<p className={styles.result} role="status" aria-live="polite">{notice.text}</p>
     :<FormError message={notice.text}/>)}
    {status==="ready"&&<Panel title={t.data} description={screen==="M32-S01"?t.authorization+". "+t.noClinical:undefined}>
@@ -337,10 +353,10 @@ function PrivacyContent({screen}:{screen:Screen}){
      </TabPanel>
     </div>
    </Panel>}
-   {selected&&status==="ready"&&<Panel title={t.details}>
+   {selected&&status==="ready"&&<div ref={details} tabIndex={-1}><Panel title={t.details}>
     <dl className={styles.facts}>{facts.filter(([,v])=>v).map(([k,v],i)=><div key={i}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
-   </Panel>}
-   {status==="ready"&&screen==="M32-S02"&&<Panel title={t.newRecord}>
+   </Panel></div>}
+   {(status==="ready"||formOnly)&&screen==="M32-S02"&&<Panel title={t.newRecord}>
     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();directives();}}>
      <RequiredNote lang={lang}/>
      <FormSection legend={t.patient}><SubjectPicker id="m32-directive-subject" lang={lang} value={form.subjectRef} onChange={change("subjectRef")} error={subjectError}/></FormSection>
@@ -401,13 +417,14 @@ function PrivacyContent({screen}:{screen:Screen}){
    </Panel>}
    {status==="ready"&&screen==="M32-S05"&&selected?.category==="INCIDENT"&&<BreachRecord key={selected.id} caseId={selected.id} lang={lang} open={selected.status==="OPEN"} when={when}/>}
    {status==="ready"&&screen==="M32-S05"&&selected?.status==="OPEN"&&<Panel title={t.decide}>
-    <div className="form-stack">
+    {ownCase?<p className={styles.note} role="note">{gov[lang].caseOwn}</p>:<div className="form-stack">
+     <p className={styles.muted}>{gov[lang].caseCloser}</p>
      {reasonInput}
      <div className={styles.actions}><Button icon={FolderCheck} disabled={busy} onClick={()=>void stateAction("close",true)}>{t.closed}</Button>
       {selected.category!=="INCIDENT"&&<Button icon={X} disabled={busy} onClick={()=>void stateAction("close",false)}>{gov[lang].refuseCase}</Button>}</div>
-    </div>
+    </div>}
    </Panel>}
-   {status==="ready"&&screen==="M32-S05"&&<Panel title={t.open}>
+   {status==="ready"&&screen==="M32-S05"&&<Panel title={t.open} description={gov[lang].caseCloser}>
     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();openCase();}}>
      <RequiredNote lang={lang}/>
      <FormSection legend={t.patient}><SubjectPicker id="m32-case-subject" lang={lang} value={form.subjectRef} onChange={change("subjectRef")} error={subjectError}/></FormSection>

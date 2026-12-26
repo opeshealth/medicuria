@@ -71,6 +71,8 @@ test("real React HR forms preserve drafts, staff scope, retry keys and denial pr
   const url=new URL(request.url,"http://fixture.invalid");
   if(url.pathname==="/"){response.writeHead(200,{"Content-Type":"text/html; charset=utf-8"});response.end('<!doctype html><html lang="en"><head><meta charset="utf-8"></head><body><div id="root"></div><script src="/fixture.js"></script></body></html>');return;}
   if(url.pathname==="/fixture.js"){response.writeHead(200,{"Content-Type":"application/javascript; charset=utf-8"});response.end(await readFile(path.join(bundleDirectory,"fixture.js")));return;}
+  // The words typed to find a person are asked in the body, never in the address (people_search_words.test.mjs).
+  if(request.method==="POST"&&url.pathname==="/api/hr/search/staff"){let body="";for await(const chunk of request)body+=chunk;assert.ok(JSON.parse(body).q);send(response,200,pageOf(Object.values(records)));return;}
   const endpoint=url.pathname.replace("/api/hr/proxy/","");
   if(request.method==="GET"){
    if(endpoint==="organisation"){send(response,200,{departments:[{id:DEPARTMENT,code:"FIXTURE"}],positions:[{id:POSITION_A,title:"Same title",departmentId:DEPARTMENT},{id:POSITION_B,title:"Same title",departmentId:DEPARTMENT}]});return;}

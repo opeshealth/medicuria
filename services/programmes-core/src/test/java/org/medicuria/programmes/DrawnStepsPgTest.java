@@ -93,6 +93,44 @@ class DrawnStepsPgTest {
   assertEquals("not_found",code(()->drawn.step(maker,k(),"plan",id,"a0",new DrawnSteps.DrawnStep(0L,null))),"a link of another page is not this screen's record");
  }
 
+ /** An approved notifiable disease of this hospital (synthetic). */
+ void approved(String condition){
+  var sur=new Surveillance(db,null,"");
+  var c=b(sur.proposeCondition(maker,k(),new Surveillance.ConditionRequest(condition,"Synthetic disease","Maladie synthétique","DEF-1",List.of("SYN-suspected"),24,List.of("MAL"),"APP-SYN","Synthetic condition")));
+  sur.decideCondition(checker,k(),UUID.fromString(String.valueOf(c.get("id"))),new Surveillance.Decision(v(c),true,"Synthetic approval"));
+ }
+ long cases(){return count("SELECT count(*) FROM "+T+"sur_cases WHERE facility_id=?",facility);}
+
+ @Test void makeACaseOnTheSignalListOpensTheCaseOnce(){
+  approved("SYN-COND");UUID patient=UUID.randomUUID();
+  var line=b(reg.create(clerk,k(),"signals",new Registers.RegisterEntry(Map.of("source","MANUAL","signal","Synthetic cluster","patientRef",patient.toString(),"when","2026-01-10"))));
+  UUID id=UUID.fromString(String.valueOf(line.get("id"))),key=k();
+  assertEquals("invalid_field",code(()->reg.step(clerk,k(),"signals",id,"a0",new Registers.RegisterStep(1L,null))),"the disease is asked, never guessed");
+  assertEquals("condition_not_approved",code(()->reg.step(clerk,k(),"signals",id,"a0",new Registers.RegisterStep(1L,null,null,null,null,null,"NOT-APPROVED"))));
+  assertEquals("NEW",admin.queryForObject("SELECT status FROM "+T+"prog_reg_signals WHERE id=?",String.class,id),"a refused case leaves the line as it was");
+  var q=new Registers.RegisterStep(1L,null,null,null,null,null,"SYN-COND");
+  var done=b(reg.step(clerk,key,"signals",id,"a0",q));
+  assertEquals("DONE",done.get("status"));assertEquals(1L,cases());
+  assertEquals(String.valueOf(done.get("caseId")),String.valueOf(b(reg.step(clerk,key,"signals",id,"a0",q)).get("caseId")),"a retry after a lost reply is the same case");
+  assertEquals("stale_version",code(()->reg.step(clerk,k(),"signals",id,"a0",q)),"a second press makes no second case");
+  assertEquals(1L,cases());
+  assertEquals(patient,admin.queryForObject("SELECT patient_ref FROM "+T+"sur_cases WHERE facility_id=?",UUID.class,facility));
+  assertEquals("permission_denied",code(()->reg.step(reader,k(),"signals",id,"a0",q)));
+ }
+
+ @Test void reviewAndNotifyOnALaboratoryResultOpensTheCaseOnce(){
+  approved("SYN-COND");UUID id=UUID.randomUUID(),patient=UUID.randomUUID(),key=k();
+  admin.update("INSERT INTO "+T+"care_links(id,cell_id,facility_id,page_id,patient_ref,kind,target_module,target_ref,target_version,event_id,test_code,status,reason,created_by) "+
+   "VALUES(?,?,?,'MAL-F-P04',?,'LAB_RESULT','M11',?,1,?,'RDT','ACTIVE','Synthetic result',?)",id,cell,facility,patient,"RES-"+id,UUID.randomUUID(),author);
+  assertEquals("invalid_field",code(()->drawn.step(clerk,k(),"labreview",id,"a0",new DrawnSteps.DrawnStep(0L,null))));
+  var q=new DrawnSteps.DrawnStep(0L,null,null,null,null,"SYN-COND");
+  var done=b(drawn.step(clerk,key,"labreview",id,"a0",q));
+  assertEquals("DONE",done.get("status"));assertNotNull(done.get("caseId"));assertEquals(1L,cases());
+  drawn.step(clerk,key,"labreview",id,"a0",q);
+  assertEquals("stale_version",code(()->drawn.step(clerk,k(),"labreview",id,"a0",q)));
+  assertEquals(1L,cases());
+ }
+
  @Test void theDatabaseRefusesUndrawnTransitionsAndAnotherFacilitySeesNothing(){
   UUID id=testOrder(facility);
   drawn.step(maker,k(),"mtest",id,"a0",new DrawnSteps.DrawnStep(0L,"Result read"));

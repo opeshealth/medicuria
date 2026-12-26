@@ -30,7 +30,7 @@
   "labelEn": "Longest wait, in seconds, between charge capture runs when nothing new was recorded",
   "labelFr": "Attente la plus longue, en secondes, entre deux captures des prestations quand rien de nouveau n'a été enregistré",
   "type": "INTEGER",
-  "default": 60,
+  "default": 20,
   "scope": "facility",
   "ownerService": "operations-core",
   "readApi": "GET /api/v1/operations/M19/facility-settings",
@@ -40,7 +40,7 @@
   "effect": "immediate",
   "state": "working",
   "clinical": false,
-  "basis": "Exponential back-off while idle (doubling from the interval) to cut database load on a quiet system (live incident 2026-12-20: capture polling kept PostgreSQL near 130% CPU). Default 60 s keeps a new arrival's consultation fee ready within about a minute; any new work resets to the interval.",
+  "basis": "Exponential back-off while idle (doubling from the interval) to cut database load on a quiet system (live incident 2026-12-20: capture polling kept PostgreSQL near 130% CPU). Default 20 s (60 s until 24 December 2026): the fee made at reception is on the cashier's desk before the patient has walked there; any new work resets to the interval.",
   "web": {
    "read": "/api/billing-and-cashier/proxy/settings",
    "valuePath": "settings.key=charge_capture_idle_max_seconds.value"

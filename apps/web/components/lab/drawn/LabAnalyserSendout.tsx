@@ -12,12 +12,16 @@ import {useState,type ReactNode} from "react";
 import {Check,CheckCheck,Eye,FileInput,Filter,Link2,List,Plus,Printer,RefreshCw,Truck,X} from "lucide-react";
 import {DualPreview,type PreviewContent} from "../../drawn-support/DualPreview";
 import {useCurrencyCode} from "../../../lib/facility-currency";
-import {TaskLink,useLab,useLabList,usePatientLabel,s as str,when,type Row} from "../lab-kit";
+import {AMOUNT_WORDS,typedMajor} from "../../../lib/typed-amount";
+import {TaskLink,useLab,useLabList,usePatientLabel,useTestNames,s as str,when,type Row,whenDay} from "../lab-kit";
 import {plainCode} from "../lab-text";
+import {dispatchBatch} from "../../../lib/lab/row-words";
+import {facilityDayOf,useFacilityProfile} from "../../../lib/facility-profile";
 import {criticalGap} from "../../../lib/lab/critical-check.mjs";
 import {DrawnTable,EmptyLine,ReadLine} from "../lab-drawn-bits";
 import {NotConnected} from "./NotConnected";
-import {staffName,useStaffNames} from "../../notes/use-staff-names";
+import {staffName} from "../../notes/use-staff-names";
+import {useStaffNames} from "../lab-kit";
 import {patientLabel,usePatientIdentities} from "../../shared-pickers/pickers";
 import {pages as css,f} from "../lab-classes";
 
@@ -72,7 +76,7 @@ const SO_DLG:Record<string,Dlg>={
  courier:{title:E("Hand to courier","Remettre au coursier"),save:E("Record departure","Enregistrer le départ"),fields:[{id:"who",en:"Courier name",fr:"Nom du coursier"},{id:"temp",en:"Transport temperature",fr:"Température de transport",kind:"select",options:[E("2–8 °C","2–8 °C"),E("Room temperature","Température ambiante"),E("Frozen","Congelé")]},{id:"n",en:"Number of tubes or containers",fr:"Nombre de tubes",kind:"number"}]},
  result:{title:E("Record the outside result","Saisir le résultat extérieur"),save:E("Save","Enregistrer"),fields:[{id:"res",en:"Result as written on their report",fr:"Résultat tel qu’écrit"},{id:"ref",en:"Their report number",fr:"Numéro de leur rapport"},{id:"file",en:"Scan of their report",fr:"Numérisation du rapport",kind:"file"}]},
  review:{title:E("Review and attach to the record","Vérifier et joindre au dossier"),save:E("Attach to the record","Joindre au dossier"),fields:[{id:"ok",en:"Report matches the patient and the request",fr:"Rapport conforme au patient et à la demande",kind:"select",options:[E("Yes","Oui"),E("No","Non")]},{id:"c",en:"Comment for the doctor",fr:"Commentaire pour le médecin"}]},
- cancel:{title:E("Cancel send-out","Annuler l’envoi"),save:E("Cancel it","Annuler"),fields:[{id:"why",en:"Reason",fr:"Motif"}]},
+ cancel:{title:E("Cancel send-out","Annuler l’envoi"),save:E("Cancel it","Annuler l’envoi"),fields:[{id:"why",en:"Reason",fr:"Motif"}]},
 };
 /** The three drawn papers (anList, soForm, soMan): letterhead and columns, no rows until the service serves them. */
 function paper(kind:string,lang:"en"|"fr",why:string):PreviewContent{
@@ -228,20 +232,22 @@ function LiveDialog({lang,title,onClose,onSave,save,busy,children}:{lang:"en"|"f
    <button type="button" className={css.chip} onClick={onClose}>{lang==="fr"?"Annuler":"Cancel"}</button></div>}
  </div></div>;
 }
-function Fld({id,label,children}:{id:string;label:string;children:ReactNode}){return <div className={f.f}><label htmlFor={id}>{label}</label>{children}</div>;}
+/** One field of a form: the label above its field, as in every other laboratory form (side by side, "Patient" and "Test" were cut in two). */
+function Fld({id,label,children}:{id:string;label:string;children:ReactNode}){return <div><label htmlFor={id}>{label}</label>{children}</div>;}
 
 function SendoutRow({r,lang,onOpen}:{r:Row;lang:"en"|"fr";onOpen:(r:Row,step:string)=>void}){
  const who=usePatientLabel(r.patientId);const i=lang==="fr"?1:0;const st=str(r.status),next=SO_NEXT[st];
  return <tr>
   <td><b>{str(r.sendoutNo)||"—"}</b></td><td>{who||"—"}</td><td>{str(r.testText)||"—"}</td><td>{str(r.outsideLabName)||"—"}</td>
-  <td>{str(r.resultDueOn)||"—"}</td><td><span className={css.pill+" "+(SO_TONE[st]??"")}>{SO_WORD[st]?.[i]??plainCode(st,lang)}</span></td>
+  <td>{whenDay(r.resultDueOn)}</td><td><span className={css.pill+" "+(SO_TONE[st]??"")}>{SO_WORD[st]?.[i]??plainCode(st,lang)}</span></td>
   <td>{next&&<button type="button" className={css.chip+" "+css.chipPrimary} aria-haspopup="dialog" onClick={()=>onOpen(r,next.dlg)}>{next.icon}{next.label[i]}</button>}
    <button type="button" className={css.chip} aria-haspopup="dialog" onClick={()=>onOpen(r,"open")}><Eye aria-hidden="true"/>{i?"Ouvrir":"Open"}</button></td>
  </tr>;
 }
-function OrderOption({o,lang}:{o:Row;lang:"en"|"fr"}){
+/** One order in the list: the patient, the tests by the names of the hospital's test list, and the moment of the request. */
+function OrderOption({o,names}:{o:Row;names:(codes:unknown)=>string}){
  const who=usePatientLabel(o.patientId);
- return <option value={str(o.orderId)}>{(who||shownPatientNumber(str(o.patientId)))+" · "+(Array.isArray(o.testCodes)?(o.testCodes as unknown[]).map(c=>plainCode(str(c),lang)).join(", "):"")+" · "+when(o.requestedAt)}</option>;
+ return <option value={str(o.orderId)}>{(who||shownPatientNumber(str(o.patientId)))+" · "+names(o.testCodes)+" · "+when(o.requestedAt)}</option>;
 }
 
 /** Samples sent to outside laboratories, and the list of those laboratories. */
@@ -249,9 +255,14 @@ export function SentOutTests(){
  const {lang,post,busy,confirm,t:lt}=useLab();const l=lang==="fr"?"fr":"en";const w=WORDS[l];const i=l==="fr"?1:0;
  const [tab,setTab]=useState(0),[open,setOpen]=useState<""|"new"|"lab">(""),[dlg,setDlg]=useState(""),[cur,setCur]=useState<Row|null>(null),[pv,setPv]=useState<PreviewContent|null>(null);
  const money=useCurrencyCode()??"";
+ useFacilityProfile();
  const so=useLabList("sendouts","sendouts"),labs=useLabList("outside-labs","outsideLabs"),orders=useLabList("orders","orders");
  const [nf,setNf]=useState({order:"",test:"",lab:"",why:"",due:"",cost:""}),[lf,setLf]=useState({n:"",d:"",t:""});
  const [sf,setSf]=useState({who:"",temp:"",n:"",res:"",ref:"",ok:"",c:"",why:""}),[err,setErr]=useState("");
+ const testNames=useTestNames();
+ // Choosing the order writes its test, so it is not typed again; a test typed by hand is kept.
+ const testsOf=(id:string)=>{const o=(orders.rows??[]).find(x=>str(x.orderId)===id);return o?testNames(o.testCodes).replace(/^—$/,"").slice(0,200):"";};
+ const pickOrder=(id:string)=>setNf({...nf,order:id,test:!nf.test.trim()||nf.test===testsOf(nf.order)?testsOf(id):nf.test});
  const people=useStaffNames(),nameOf=usePaperNames(so.rows??[],l);
  const all=so.rows??[];const count=(k:number)=>so.rows?String(k===0?all.length:all.filter(r=>r.status===SO_STATUS[k]).length):"—";
  const shown=tab===0?all:all.filter(r=>r.status===SO_STATUS[tab]);
@@ -264,7 +275,8 @@ export function SentOutTests(){
  const need=(ok:boolean,en:string,fr:string)=>{if(!ok)setErr(l==="fr"?fr:en);return ok;};
  const submitNew=async()=>{
   if(!need(!!nf.order&&!!nf.test.trim()&&!!nf.lab&&!!nf.why&&!!nf.due,"Fill in patient, test, laboratory, reason and date.","Renseignez patient, examen, laboratoire, motif et date."))return;
-  if(await post("sendouts",{orderId:nf.order,testText:nf.test.trim(),outsideLabId:nf.lab,reasonCode:nf.why,...(nf.due?{resultDueOn:nf.due}:{}),...(nf.cost.trim()?{quotedPrice:nf.cost.trim()}:{})})){
+  const quoted=nf.cost.trim()?typedMajor(nf.cost,money):"";if(!need(quoted!==null,AMOUNT_WORDS.en,AMOUNT_WORDS.fr))return;
+  if(await post("sendouts",{orderId:nf.order,testText:nf.test.trim(),outsideLabId:nf.lab,reasonCode:nf.why,...(nf.due?{resultDueOn:nf.due}:{}),...(quoted?{quotedPrice:quoted}:{})})){
    setNf({order:"",test:"",lab:"",why:"",due:"",cost:""});close();reload();}
   else setErr(lt.notSaved);
  };
@@ -296,15 +308,15 @@ export function SentOutTests(){
  const rowsFor=(list:Row[])=>list.map(r=>[str(r.sendoutNo),nameOf(r.patientId)||"—",str(r.testText),pick(SO_REASONS,r.reasonCode,i),pick(SO_TEMPS,lastEvent(r,"DISPATCHED")?.transportTemperature,i)]);
  const paperOf=(k:string,r:Row):PreviewContent=>{
   const base=paper(k,l,"");const res=lastEvent(r,"RESULT_RECEIVED"),rev=lastEvent(r,"REVIEWED");
-  const rowsK=k==="manifest"?rowsFor(all.filter(x=>x.outsideLabId===r.outsideLabId&&x.status!=="REVIEWED"&&x.status!=="CANCELLED"))
-   :k==="report"?[[nameOf(r.patientId)||"—",str(r.testText),str(r.outsideLabName),str(res?.resultText)||"—",rev?when(rev.performedAt):"—"]]:rowsFor([r]);
+  const rowsK=k==="manifest"?rowsFor(dispatchBatch(all,r,facilityDayOf))
+   :k==="report"?[[nameOf(r.patientId)||"—",str(r.testText),str(r.outsideLabName),str(res?.resultText)||"—",rev?staffName(people,str(rev.performedBy)||null,l)+" · "+when(rev.performedAt):"—"]]:rowsFor([r]);
   return {...base,warning:null,table:{columns:base.table!.columns,rows:rowsK}};
  };
  const step=SO_DLG[dlg];const st=str(cur?.status);
  const inp=(k:keyof typeof sf,label:string,extra:Record<string,unknown>={})=><Fld id={"so-"+k} label={label}><DateInput id={"so-"+k} className={f.in} value={sf[k]} onChange={e=>setSf({...sf,[k]:e.target.value})} {...extra}/></Fld>;
  return <div className={css.page}>
   {cur&&dlg==="open"&&<LiveDialog lang={l} title={SO_DLG.open!.title[i]} busy={busy} onClose={()=>{setCur(null);close();}}>
-   <dl>{([[0,<PatientName id={cur.patientId}/>],[1,str(cur.testText)],[2,str(cur.outsideLabName)],[3,pick(SO_REASONS,cur.reasonCode,i)],[4,str(cur.resultDueOn)||"—"],
+   <dl>{([[0,<PatientName id={cur.patientId}/>],[1,str(cur.testText)],[2,str(cur.outsideLabName)],[3,pick(SO_REASONS,cur.reasonCode,i)],[4,whenDay(cur.resultDueOn)],
     [5,SO_WORD[st]?.[i]??st],[6,str(lastEvent(cur,"RESULT_RECEIVED")?.resultText)||"—"],[7,staffName(people,str(cur.requestedBy)||null,l)]] as [number,ReactNode][]).map(([n,v])=><div key={n}><dt>{SO_DLG.open!.kv![n]![i]}</dt><dd>{v}</dd></div>)}</dl>
    <div className={f.acts}>
     {st==="TO_SEND"&&<button type="button" className={css.chip+" "+css.chipPrimary} onClick={()=>setDlg("courier")}>{SO_DLG.courier!.title[i]}</button>}
@@ -331,7 +343,7 @@ export function SentOutTests(){
   </LiveDialog>}
   <DualPreview content={pv} lang={l} onClose={()=>setPv(null)}/>
   {open==="new"&&<LiveDialog lang={l} title={w.soNew} save={l==="fr"?"Créer":"Create"} busy={busy} onSave={()=>void submitNew()} onClose={close}>
-   <Fld id="so-new-order" label={i?"Patient":"Patient"}><select id="so-new-order" className={f.in} value={nf.order} onChange={e=>setNf({...nf,order:e.target.value})}><option value="">—</option>{(orders.rows??[]).filter(o=>o.status!=="CANCELLED").map(o=><OrderOption key={str(o.orderId)} o={o} lang={l}/>)}</select></Fld>
+   <Fld id="so-new-order" label={i?"Patient":"Patient"}><select id="so-new-order" className={f.in} value={nf.order} onChange={e=>pickOrder(e.target.value)}><option value="">—</option>{(orders.rows??[]).filter(o=>o.status!=="CANCELLED").map(o=><OrderOption key={str(o.orderId)} o={o} names={testNames}/>)}</select></Fld>
    <Fld id="so-new-test" label={i?"Examen":"Test"}><input id="so-new-test" className={f.in} value={nf.test} onChange={e=>setNf({...nf,test:e.target.value})}/></Fld>
    <Fld id="so-new-lab" label={i?"Laboratoire extérieur":"Outside laboratory"}><select id="so-new-lab" className={f.in} value={nf.lab} onChange={e=>setNf({...nf,lab:e.target.value})}><option value="">—</option>{activeLabs.map(x=><option key={str(x.outsideLabId)} value={str(x.outsideLabId)}>{str(x.name)}</option>)}</select></Fld>
    <Fld id="so-new-why" label={i?"Motif":"Reason"}><select id="so-new-why" className={f.in} value={nf.why} onChange={e=>setNf({...nf,why:e.target.value})}><option value="">—</option>{SO_REASONS.map(o=><option key={o[0]} value={o[0]}>{o[i+1]}</option>)}</select></Fld>

@@ -93,6 +93,8 @@ final class OperationsAuthorityPgIntegrationTest {
   var asset=service.create(maker,"M23",new OperationsApi.NewItem("ASSET",
    Map.of("title","Mobile X-ray device","serial","BIO-X-99","locationRef","RAD-1",
    "inspectionRef","INSP-2026-99"),UUID.randomUUID()));
+  // As installed the technician confirms the tests; this hospital has a records office that must confirm them first.
+  admin.update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M23','commissioning_proof_by_records_office','1'::jsonb,?) ON CONFLICT DO NOTHING",CELL,FAC,REVIEWER);
   var cmd=new OperationsApi.TransitionItem("COMMISSION",1,Map.of(),UUID.randomUUID());
   assertThrows(WorkflowViolation.class,()->service.transition(reviewer,"M23",asset.id(),cmd));
   attest(admin,asset.id(),REVIEWER,"COMMISSION",3,"biomed_inspection","wrong-version");

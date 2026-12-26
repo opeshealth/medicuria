@@ -49,6 +49,12 @@ How settings work: [configuration](../04-configuration.md).
 ## Connections
 
 - Service: audit-core, audit-relay. Contract: 1 file, 24 operations.
+<!-- BEGIN FROM MODULE-MAP -->
+- Tables (14, in the database of audit-core, schema `medicuria_audit`): every table.
+- Sends: none (its outbox is bookkeeping).
+- Receives: audit rows of every source, from the worker audit-relay.
+- Code, web folders and first tests: [module map](../../architecture/MODULE-MAP.md).
+<!-- END FROM MODULE-MAP -->
 - Every service sends here through the audit relay.
 - Privacy cases (M32) and access reviews (M33) read from here.
 

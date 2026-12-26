@@ -12,12 +12,13 @@ import {useRouter} from "next/navigation";
 import {uuidV4} from "../../../../lib/uuid";
 import {csrfHeader} from "../../../../lib/clinical-bff";
 import {showTime} from "../../../../lib/facility-profile";
+import {noticeRef,noticeSender,ownWords} from "../../../../lib/app-shell/notice-words";
 import {useStaffDirectory} from "../../../../lib/hr/staff-directory";
 import {shownPhase,useJsonRead} from "../DrawnMore";
 import {useAutoRefresh} from "../../../../lib/app-shell/auto-refresh";
 import {Acts,Btn,Card,Detail,Drawer,Field,Head,ListBar,Page,Pill,Unread,cx,fill,matches,useLang,type Lang} from "./Kit";
 
-type Msg={id:string;title:string;body:string|null;senderRef:string|null;source:string|null;severity:string;state:string;read:boolean;createdAt:string|null;escalated:boolean};
+type Msg={id:string;title:string;body:string|null;senderRef:string|null;templateRef:string|null;/** noticeRef: "system" for a notice of the system. */ref:string|null;source:string|null;severity:string;state:string;read:boolean;createdAt:string|null;escalated:boolean};
 const str=(v:unknown)=>typeof v==="string"?v:null;
 function parseInbox(body:unknown):Msg[]|null{
  const list=Array.isArray(body)?body:body&&typeof body==="object"?((body as {items?:unknown[]}).items??(body as {notifications?:unknown[]}).notifications??null):null;
@@ -25,7 +26,7 @@ function parseInbox(body:unknown):Msg[]|null{
  return list.filter((x):x is Record<string,unknown>=>!!x&&typeof x==="object"&&((x as Record<string,unknown>).item_id??(x as Record<string,unknown>).itemId??(x as Record<string,unknown>).id)!=null).map(x=>{
   const state=String(str(x.state)??"").toUpperCase();
   return {id:String(x.item_id??x.itemId??x.id),title:String(str(x.title)??str(x.subject)??""),body:str(x.body)??str(x.description),
-   senderRef:str(x.sender_ref)??str(x.senderRef),source:str(x.source),severity:String(str(x.severity)??"MEDIUM").toUpperCase(),
+   senderRef:str(x.sender_ref)??str(x.senderRef),templateRef:str(x.template_ref)??str(x.templateRef),ref:noticeRef(x),source:str(x.source),severity:String(str(x.severity)??"MEDIUM").toUpperCase(),
    state,read:state==="ACKNOWLEDGED"||x.acknowledged===true||x.read===true,createdAt:str(x.created_at)??str(x.createdAt),
    escalated:!!str(x.local_escalated_at)};});
 }
@@ -49,7 +50,8 @@ async function postCompose(payload:Record<string,unknown>,key:string):Promise<{o
   return {ok:r.ok,status:r.status,error};
  }catch{return {ok:false,status:0,error:"unavailable"};}
 }
-const staffRefOf=(ref:string|null)=>ref&&ref.startsWith("staff:")?ref.slice(6):null;
+/** The inbox gives the sender as a bare account id, other lists as "staff:<id>". Only the second was understood, so no message had a name or a Reply. */
+const staffRefOf=(ref:string|null)=>ref?ref.replace(/^staff:/,""):null;
 
 export function DoctorMessages({lang:asked,presetTo}:{lang?:Lang;presetTo?:string}){
  const lang=useLang(asked),t=TEXT[lang];
@@ -58,7 +60,8 @@ export function DoctorMessages({lang:asked,presetTo}:{lang?:Lang;presetTo?:strin
  const inbox=useJsonRead<Msg[]>("/api/operations/proxy/connectors/M37/inbox?limit=50",parseInbox,again);
  // New messages appear by themselves; the list, the opened one and what is typed stay on screen while it reads.
  useAutoRefresh(()=>setAgain(n=>n+1));
- const items=inbox.data??[];
+ // Texts of the system carry both languages: the reader sees one. A colleague's message stays as written.
+ const items=(inbox.data??[]).map(m=>({...m,title:ownWords(m.title,lang,m.ref),body:m.body&&ownWords(m.body,lang,m.ref)}));
  const [chosen,setChosen]=useState<string|null>(null),[compose,setCompose]=useState<string|null>(presetTo??null),[note,setNote]=useState(""),[q,setQ]=useState("");
  const staff=useStaffDirectory();
  const ack=useCallback(async(m:Msg)=>{
@@ -69,8 +72,8 @@ export function DoctorMessages({lang:asked,presetTo}:{lang?:Lang;presetTo?:strin
  const pick=items.find(m=>m.id===chosen)??null;
  const shown=items.filter(m=>matches(q,m.title,m.body,m.source));
  const inboxPhase=shownPhase(inbox),ready=inboxPhase==="ready";
- const senderName=(m:Msg)=>m.source||(staffRefOf(m.senderRef)?staff.find(staffRefOf(m.senderRef)!)?.displayName??m.senderRef:"—");
- const replyTo=pick?staffRefOf(pick.senderRef):null;
+ const senderName=(m:Msg)=>m.source||noticeSender(m.ref,m.senderRef?staff.find(staffRefOf(m.senderRef)!)?.displayName:null,lang);
+ const replyTo=pick&&pick.templateRef?.startsWith("staff-")&&(pick.ref!=="system"||!!pick.senderRef&&!!staff.find(staffRefOf(pick.senderRef)!)?.displayName)?staffRefOf(pick.senderRef):null;   // an automatic message has nobody to answer
  return <Page data-drawn-doctor="messages">
   <Head icon={MessagesSquare} title={t.title} line={ready?fill(t.unreadN,{n:items.filter(m=>!m.read).length}):undefined} id="ms-title" actions={<>
    <Btn icon={ArrowLeft} onClick={()=>router.back()}>{t.back}</Btn>

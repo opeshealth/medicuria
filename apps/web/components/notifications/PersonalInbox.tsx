@@ -13,15 +13,18 @@ import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {joinFirstPage} from "../../lib/app-shell/first-page.mjs";
 import styles from "../../app/workforce/referrals/referrals.module.css";
 import v24 from "./notification-actions.module.css";
+import {noticeRef,ownWords} from "../../lib/app-shell/notice-words";
 import {stateWord} from "../reliability/state-words";
 import type {NotificationApi} from "./NotificationWorkbench";
-export type InboxRow={item_id:string;title:string|null;body?:string|null;deep_link?:string|null;acknowledged?:boolean;noteRequired?:boolean;severity:string|null;reference:string|null;template_ref:string|null;channel:string;state:string;local_escalated_at?:string|null;ack_deadline_at:string|null;created_at:string};
+export type InboxRow={item_id:string;title:string|null;body?:string|null;deep_link?:string|null;acknowledged?:boolean;/** One message with many readers: it keeps no note. */announcement?:boolean;noteRequired?:boolean;severity:string|null;reference:string|null;template_ref:string|null;channel:string;state:string;local_escalated_at?:string|null;ack_deadline_at:string|null;created_at:string};
 type Row=InboxRow;
 
 const PAGE=25;
+/** The hospital can ask for a note on every critical message (CriticalNoteRule). This list has no note field, so it says where the note is written. */
+const NOTE_NEEDED="acknowledgement_note_required";
 const dict={
- en:{heading:"Messages to you",message:"Message",severity:"Priority",state:"State",received:"Received",deadline:"Acknowledge by",action:"Action",open:"Open laboratory record",openRecovery:"Open Recovery and handover",ack:"Acknowledge",ackSelected:"Acknowledge selected",selectAll:"Select all waiting",selectRow:"Select message",batchDone:"Acknowledged",batchPartial:"acknowledged, failed",more:"Show more",empty:"No messages are addressed to you.",ok:"The message is acknowledged.",refused:"Action refused: ",failed:"Your messages could not be read: ",waiting:"Not delivered yet",raised:"Urgent: raised here because the outside delivery is not confirmed",refresh:"Refresh",note:"Acknowledging a message does not acknowledge a critical result. Do that on the laboratory record."},
- fr:{heading:"Messages pour vous",message:"Message",severity:"Priorité",state:"État",received:"Reçu",deadline:"À acquitter avant",action:"Action",open:"Ouvrir le dossier de laboratoire",openRecovery:"Ouvrir Réveil et transmission",ack:"Acquitter",ackSelected:"Acquitter la sélection",selectAll:"Tout sélectionner (en attente)",selectRow:"Sélectionner le message",batchDone:"Acquittés",batchPartial:"acquittés, échecs",more:"Charger la suite",empty:"Aucun message ne vous est adressé.",ok:"Le message est acquitté.",refused:"Action refusée : ",failed:"Vos messages n'ont pas pu être lus : ",waiting:"Pas encore livré",raised:"Urgent : signalé ici car la livraison extérieure n'est pas confirmée",refresh:"Actualiser",note:"Acquitter un message n'acquitte pas un résultat critique. Faites-le dans le dossier de laboratoire."}
+ en:{heading:"Messages to you",message:"Message",severity:"Priority",state:"State",received:"Received",deadline:"Acknowledge by",action:"Action",open:"Open laboratory record",openRecovery:"Open Recovery and handover",ack:"Acknowledge",ackSelected:"Acknowledge selected",selectAll:"Select all waiting",selectRow:"Select message",batchDone:"Acknowledged",batchPartial:"acknowledged, failed",more:"Show more",empty:"No messages are addressed to you.",ok:"The message is acknowledged.",refused:"Action refused: ",noteNeeded:"The hospital asks for a note on an urgent message. Open the message, write what you did, then acknowledge it.",failed:"Your messages could not be read: ",waiting:"Not delivered yet",raised:"Urgent: raised here because the outside delivery is not confirmed",refresh:"Refresh",note:"Acknowledging a message does not acknowledge a critical result. Do that on the laboratory record."},
+ fr:{heading:"Messages pour vous",message:"Message",severity:"Priorité",state:"État",received:"Reçu",deadline:"À acquitter avant",action:"Action",open:"Ouvrir le dossier de laboratoire",openRecovery:"Ouvrir Réveil et transmission",ack:"Acquitter",ackSelected:"Acquitter la sélection",selectAll:"Tout sélectionner (en attente)",selectRow:"Sélectionner le message",batchDone:"Acquittés",batchPartial:"acquittés, échecs",more:"Charger la suite",empty:"Aucun message ne vous est adressé.",ok:"Le message est acquitté.",refused:"Action refusée : ",noteNeeded:"L’hôpital demande une note pour un message urgent. Ouvrez le message, écrivez ce que vous avez fait, puis acquittez-le.",failed:"Vos messages n'ont pas pu être lus : ",waiting:"Pas encore livré",raised:"Urgent : signalé ici car la livraison extérieure n'est pas confirmée",refresh:"Actualiser",note:"Acquitter un message n'acquitte pas un résultat critique. Faites-le dans le dossier de laboratoire."}
 } as const;
 /** The M11 screen that owns the referenced record. The record itself is read there, inside the reader's own care scope. */
 /** The theatre handover message (title fixed in M14Service.HANDOVER_TITLE) opens Recovery and handover, where the receiver accepts. */
@@ -51,10 +54,10 @@ export function PersonalInbox({api,lang,onAvailable}:{api:NotificationApi;lang:"
   window.addEventListener("medicuria:inbox-updated",changed);
   return ()=>window.removeEventListener("medicuria:inbox-updated",changed);
  },[load]);
- const isAckable=(m:Row)=>m.state==="DELIVERED"||m.state==="ESCALATED"||(Boolean(m.local_escalated_at)&&m.state!=="ACKNOWLEDGED");
+ const isAckable=(m:Row)=>m.acknowledged!==true&&(m.state==="DELIVERED"||m.state==="ESCALATED"||(Boolean(m.local_escalated_at)&&m.state!=="ACKNOWLEDGED"));
  const acknowledge=async(id:string)=>{
   if(busy)return;setBusy(true);setNotice("");
-  try{const r=await api("POST","connectors/M37/"+id+"/acknowledge");setNotice(r.ok?t.ok:t.refused+stateWord(lang,r.error));if(r.ok)window.dispatchEvent(new Event("medicuria:inbox-updated"));}
+  try{const r=await api("POST","connectors/M37/"+id+"/acknowledge");setNotice(r.ok?t.ok:r.error===NOTE_NEEDED?t.noteNeeded:t.refused+stateWord(lang,r.error));if(r.ok)window.dispatchEvent(new Event("medicuria:inbox-updated"));}
   finally{setBusy(false);}
  };
  const ackSelected=async()=>{
@@ -64,7 +67,8 @@ export function PersonalInbox({api,lang,onAvailable}:{api:NotificationApi;lang:"
    const res=await Promise.allSettled(checkedIds.map(id=>api("POST","connectors/M37/"+id+"/acknowledge")));
    const okCount=res.filter(x=>x.status==="fulfilled"&&x.value.ok).length;
    const failCount=res.length-okCount;
-   setNotice(failCount===0?`${t.batchDone}: ${okCount}`:`${okCount} ${t.batchPartial}: ${failCount}`);
+   const note=res.some(x=>x.status==="fulfilled"&&!x.value.ok&&x.value.error===NOTE_NEEDED);
+   setNotice(failCount===0?`${t.batchDone}: ${okCount}`:`${okCount} ${t.batchPartial}: ${failCount}${note?". "+t.noteNeeded:""}`);
    if(okCount>0)window.dispatchEvent(new Event("medicuria:inbox-updated"));
   }finally{setBusy(false);}
  };
@@ -85,8 +89,8 @@ export function PersonalInbox({api,lang,onAvailable}:{api:NotificationApi;lang:"
   {!rows.length?<StateMessage kind="empty" message={t.empty}/>:<div className={styles.tableWrap}><table className={styles.table}>
    <thead><tr><th>{t.selectRow}</th><th>{t.message}</th><th>{t.severity}</th><th>{t.state}</th><th>{t.received}</th><th>{t.deadline}</th><th>{t.action}</th></tr></thead>
    <tbody>{rows.map(m=>{const href=laboratoryTarget(m.reference)??theatreTarget(m.title);const ackable=isAckable(m);const checked=checkedIds.includes(m.item_id);return <tr key={m.item_id}>
-    <td><input type="checkbox" aria-label={`${t.selectRow}: ${m.title||m.template_ref||showTime(m.created_at)}`} disabled={!ackable||busy} checked={checked} onChange={e=>setCheckedIds(prev=>e.target.checked?[...prev,m.item_id]:prev.filter(x=>x!==m.item_id))}/></td>
-    <td><Link href={notificationHref(m.item_id)}>{m.title||m.template_ref||t.message}</Link></td><td>{m.severity?stateWord(lang,m.severity):"—"}</td><td>{stateWord(lang,m.state)}{m.local_escalated_at&&m.state!=="ACKNOWLEDGED"&&<> · <strong>{t.raised}</strong></>}</td><td>{showTime(m.created_at)}</td>
+    <td><input type="checkbox" aria-label={`${t.selectRow}: ${(m.title&&ownWords(m.title,lang,noticeRef(m)))||m.template_ref||showTime(m.created_at)}`} disabled={!ackable||busy} checked={checked} onChange={e=>setCheckedIds(prev=>e.target.checked?[...prev,m.item_id]:prev.filter(x=>x!==m.item_id))}/></td>
+    <td><Link href={notificationHref(m.item_id)}>{(m.title&&ownWords(m.title,lang,noticeRef(m)))||m.template_ref||t.message}</Link></td><td>{m.severity?stateWord(lang,m.severity):"—"}</td><td>{stateWord(lang,m.state)}{m.local_escalated_at&&m.state!=="ACKNOWLEDGED"&&<> · <strong>{t.raised}</strong></>}</td><td>{showTime(m.created_at)}</td>
     <td>{m.ack_deadline_at?showTime(m.ack_deadline_at):"—"}</td>
     <td>{href&&<Link href={href}><ExternalLink className="icon-sm" aria-hidden="true"/> {theatreTarget(m.title)?t.openRecovery:t.open}</Link>} {ackable?<button type="button" className={v24.primary} disabled={busy} onClick={()=>void acknowledge(m.item_id)}><Check className="icon-md" aria-hidden="true"/>{t.ack}</button>:m.state!=="ACKNOWLEDGED"&&<span className={styles.muted}>{t.waiting}</span>}</td></tr>;})}</tbody></table></div>}
   {more&&<div className={styles.actions}><button type="button" className={v24.secondary} disabled={busy} onClick={()=>void load(rows[rows.length-1])}><ChevronDown className="icon-md" aria-hidden="true"/>{t.more}</button></div>}

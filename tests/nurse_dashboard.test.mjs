@@ -302,6 +302,11 @@ test("drawn large actions (FINAL-nurse.html): Triage next patient, Find patient,
  assert.equal((tiles.match(/<b aria-hidden="true" title="[^"]+">\u2014<\/b>/g)||[]).length,6);assert.doesNotMatch(tiles,/<b>0<\/b>/);assert.doesNotMatch(tiles,/Not available yet/);
 });
 
+test("Triage next and Resume wait until the triage queue has answered",()=>{
+ const html=renderToStaticMarkup(React.createElement(NurseDashboard,{state:state({M01:"available",M03:"available",M10:"available"}),lang:"en",workArea:"M10"}));
+ const nav=html.match(/<nav [^>]*data-home-actions="true"[^>]*>([\s\S]*?)<\/nav>/)[1];
+ assert.equal((nav.match(/<button [^>]*disabled=""[^>]*aria-busy="true"/g)||[]).length,2,nav);
+});
 test("v2.4 role quick actions: R06 ward nurse and R07 supervisor, each to an existing catalogue screen, bilingual",()=>{
  assert.deepEqual(nurse.quickActionKeys(false),["board","qVitals","qDose","qRecordTask","qHandover"]);
  assert.deepEqual(nurse.quickActionKeys(true),["board","qOverdue","qCarePlan","qReviewHandover"]);
@@ -425,6 +430,20 @@ test("one waiting alert reads in the singular, several in the plural, in English
  assert.equal(unitWords("0",["transmission","transmissions"],"fr"),"0 transmission");
  assert.equal(unitWords("0",["handover","handovers"],"en"),"0 handovers");
  assert.equal(unitWords("—",["handover","handovers"],"en"),"— handovers");
+});
+
+test("vital signs saved to the bed board stay Done after a reload, for any nurse, until the next time or the next hospital day",async()=>{
+ const {vitalsDone}=await import("../apps/web/components/nursing/ward-round.mjs");
+ const now=Date.parse("2026-12-26T00:10:00Z"),taken="2026-12-25T23:53:33Z",day=iso=>new Date(Date.parse(iso)+3600000).toISOString().slice(0,10); // Africa/Douala
+ const row={lastNews2At:taken,lastNews2:1,nextRoundDueAt:null};
+ assert.deepEqual(vitalsDone(row,undefined,now,day),{at:Date.parse(taken),readings:"NEWS2 1"});
+ assert.equal(vitalsDone({...row,lastNews2At:"2026-12-25T21:00:00Z"},undefined,now,day),null,"yesterday's set is not today's");
+ assert.equal(vitalsDone({...row,nextRoundDueAt:"2026-12-26T00:05:00Z"},undefined,now,day),null,"a later round is past its time");
+ assert.ok(vitalsDone({...row,nextRoundDueAt:"2026-12-26T04:00:00Z"},undefined,now,day));
+ assert.equal(vitalsDone({nextRoundDueAt:null},undefined,now,day),null);
+ const here={at:now-1000,readings:"37 °C"};assert.equal(vitalsDone(row,here,now,day),here,"the newest set, with its readings");
+ const page=readFileSync(new URL("../apps/web/components/dashboards/nurse/NurseDashboard.tsx",import.meta.url),"utf8");
+ assert.match(page,/done:vitalsDone\(r,/);
 });
 
 test("vital signs due follow the ward round's list, and a bed without a time is never counted as 0",async()=>{

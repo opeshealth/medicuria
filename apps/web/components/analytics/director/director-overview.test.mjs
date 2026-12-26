@@ -6,7 +6,7 @@ import {readFileSync} from "node:fs";
 const read=f=>readFileSync(new URL(f,import.meta.url),"utf8");
 // The workspace is one frame and one file per page: the checks read all of it, so a text that must not appear is refused in every file.
 const ws=["DirectorWorkspace.tsx","shared.tsx","decisions.ts","data.tsx","pieces.tsx","documents.tsx","Forms.tsx","context.ts","Home.tsx","Approvals.tsx","Money.tsx","Activity.tsx","Departments.tsx","Staff.tsx",
- "Supplies.tsx","Quality.tsx","Actions.tsx","Announcements.tsx","Delegation.tsx","DirectorAccount.tsx","Reports.tsx","HospitalSettings.tsx","Help.tsx"].map(f=>read("./"+f)).join("\n");
+ "Supplies.tsx","Quality.tsx","Actions.tsx","Announcements.tsx","Delegation.tsx","DirectorAccount.tsx","Reports.tsx","HospitalSettings.tsx","Help.tsx","DecideCard.tsx"].map(f=>read("./"+f)).join("\n");
 const catalog=read("../../../../../deploy/synthetic/init/pilot-roles.catalog");
 const audit=read("../../../lib/audit/proxy-policy.ts");
 
@@ -32,7 +32,7 @@ test("money, supplies and staff cards read their own service only on their page"
  // The closings are those of the chosen period, and both the home and Money read them only for themselves (Reports prints them).
  assert.match(ws,/billing-and-cashier\/proxy\/shifts\?status=CLOSED"\+\(view!=="home"&&closeSpan\?"&from="/);
  assert.match(ws,/view==="home"\|\|forMoney&&!!closeSpan,listOf,tick\)/);assert.match(ws,/const forMoney=view==="money"\|\|view==="reports";/);
- assert.match(ws,/M22\/stores\/office\/par-levels\?limit=100",view==="supplies"/);
+ assert.match(ws,/M22\/stores\/office\/par-levels\?limit=200",view==="supplies"/);
  assert.match(ws,/hr\/proxy\/leave-requests\?status=APPROVED&size=100",view==="staff"/);
  for(const j of ["hospitaldirector","actingdirector"]){
   // A job's grant lines may be merged into one line per service: check the set of grants, not the line.
@@ -116,6 +116,16 @@ test("Approve and Refuse go to the module that owns the request, through its own
  assert.match(ws,/"Idempotency-Key":key/);
 });
 
+test("every change of a staff file that the service lists is named in both languages and has its decision",()=>{
+ const java=read("../../../../../services/hr-payroll-core/src/main/java/org/medicuria/hr/PendingDecisionsApi.java"),domain=read("../../../../../services/hr-payroll-core/src/main/java/org/medicuria/hr/domain/Domain.java");
+ const kinds=/enum ChangeKind\{([A-Z,]+)\}/.exec(domain)[1].split(",").sort();
+ const listed=[.../STAFF_CHANGES=Map\.of\(([^)]+)\)/.exec(java)[1].matchAll(/"([A-Z]+)","(STAFF_[A-Z]+)"/g)];
+ assert.deepEqual(listed.map(x=>x[1]).sort(),kinds,"no kind of change is left out");
+ for(const [,,k] of listed){assert.ok(ws.includes('case "M24:'+k+'":'),k);assert.match(ws,new RegExp(k+':\\["[^"]+","[^"]+"\\]'));}
+ // A leaving goes to its case: deciding only the change would not plan the closing of the sign-in.
+ assert.ok(ws.includes('case "M24:STAFF_LEAVING":return proxyPost("/api/hr/proxy/leavings/"+id+"/decision"'));
+});
+
 // Round 3d: requester in the inbox, Ask for more, register of decisions, HR staff figures, paid out per closing.
 const inboxJava=read("../../../../../services/operations-core/src/main/java/org/medicuria/operations/ApprovalsInbox.java");
 const hrApi=read("../../../../../services/hr-payroll-core/src/main/java/org/medicuria/hr/TimeService.java");
@@ -157,7 +167,7 @@ test("the register of decisions adds HR decisions read through the HR api",()=>{
 test("needs attention, staff summary, register HR note and department figures are wired",()=>{
  assert.match(ws,/useGovList\("actions",view==="followup"\|\|view==="home"/);
  assert.match(ws,/useGovList\("complaints",view==="quality"\|\|view==="home"/);
- assert.match(ws,/par-levels\?limit=100",view==="supplies"\|\|view==="home"/);
+ assert.match(ws,/par-levels\?limit=200",view==="supplies"\|\|view==="home"/);
  assert.match(ws,/id:"attn-stock"/);assert.match(ws,/id:"attn-actions"/);assert.match(ws,/id:"attn-complaints"/);
  assert.ok(!ws.includes("are not listed: no service holds them"));
  assert.equal((ws.match(/onClick=\{staffSummary\}/g)??[]).length,2);

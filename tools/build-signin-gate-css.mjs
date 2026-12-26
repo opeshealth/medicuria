@@ -14,11 +14,17 @@ const strip=s=>s.replaceAll(".dw-2 ","");
 
 // Base rules of the drawing that the gate relies on (button, input, label, the .sm button), then every #gate rule except the
 // ECG line, the anatomy figure and the status strip, which the sign-in pages do not carry.
-const base=[7,8,18,19,25,29,30].map(n=>web[n-1]);
+// Found by how each rule begins, not by line number: the drawing's sheet grows, and a wrong line would leave the pages without their controls.
+const starts=["button,","button:hover{",".sm{",".sm.p{","small{","label{",".in{"];
+const base=starts.map(start=>{
+ const found=web.filter(l=>strip(l).startsWith(start));
+ if(found.length!==1)throw new Error(found.length+" rules of the drawing begin with "+start);
+ return found[0];
+});
 const skip=/\.(gecg|ganat|gbody|gvit|gtop)\b/;
 const gateRules=web.filter(l=>l.includes("#gate")&&!l.includes(".dw-2, ")&&!skip.test(l));
 
-const tokens=":root{--sidebar-fg:#FFFFFF;--sidebar-bg:#073656;--sidebar-muted:#C3D2E0;--nav-hover:#104766;--icon-md:20px;--space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-5:24px;"
+const tokens=":root{--window-h:100dvh;--sidebar-fg:#FFFFFF;--sidebar-bg:#073656;--sidebar-muted:#C3D2E0;--nav-hover:#104766;--icon-md:20px;--space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-5:24px;"
  +"--type-body:1rem;--type-helper:.875rem;--lh-helper:1.25rem;--radius-control:6px;--control-height:44px;--control-height-bedside:48px}";
 
 const pages=`/* sign-in pages: form parts the lock screen does not need */
@@ -40,7 +46,22 @@ const pages=`/* sign-in pages: form parts the lock screen does not need */
 #gate .gform .choice input:checked+span{background:#fff;color:#073656;border-color:#fff}
 #gate .gform .choice input:focus-visible+span{outline:3px solid #fff;outline-offset:2px}
 #gate .gseal{display:grid;place-items:center}
-#gate.gx .gseal svg{width:60px;height:60px}
+#gate.gx .gseal svg{width:54%;height:54%}
+/* the hospital's panel and the form's title centred under a large seal, as on /login */
+#gate.gx .gbrand{gap:var(--space-5);text-align:center}
+#gate.gx .gbrand>div:not(.ganat){max-width:none}
+#gate.gx .gseal{width:168px;height:168px;margin:0}
+#gate.gx .gx-top{justify-content:center;margin-top:auto}
+#gate.gx .gx-top+div{margin-bottom:auto}
+#gate.gx .gbrand h1{max-width:none;text-wrap:balance}
+#gate.gx .gbrand p{max-width:46ch;margin-inline:auto}
+#gate.gx .gfoot2{flex-direction:column;align-items:center;gap:var(--space-1);overflow-wrap:anywhere}
+#gate.gx .gform h2{text-align:center!important}
+#gate.gx .gform .gsub,#gate.gx .gform .gnote{display:block;text-align:center}
+#gate.gx .gform .glang{justify-content:center!important}
+@media(min-width:901px){#gate.gx .gbrand{align-self:start;min-height:calc(100dvh - 96px)}}
+@media(max-width:900px){#gate.gx .gbrand{gap:var(--space-4)}#gate.gx .gseal{width:128px;height:128px}}
+@media(max-width:600px){#gate.gx .gseal{width:104px;height:104px}}
 #gate .gform .help{margin-top:var(--space-3)}
 #gate .gform .hint a{color:#fff}
 #gate .gform .gx-msg{display:flex;gap:var(--space-2);align-items:flex-start}

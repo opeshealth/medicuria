@@ -17,6 +17,7 @@ Takes diet orders, checks them against allergies and fasting, plans meals, and r
 
 - The dietitian or doctor writes a diet order. The person who wrote it may put it in force (`diet_order_people` = 1). With 2, a second person must do it.
 - The allergy check is the same in both cases.
+- An allergy without a kitchen code is shown in the words of the patient's record. The system compares nothing then: the person who approves the diet reads the words and confirms them. A change in the allergies stops the meals until somebody confirms again.
 - The kitchen plans the meals and prepares trays. A tray that meets an allergy or a fasting period is blocked.
 - The tray is delivered and confirmed. It can be returned after delivery, with a reason.
 - A move to another bed or a new fasting period asks for a review.
@@ -40,15 +41,17 @@ Other pages in the menus: Patients and diets, Diet orders, Meal production, Meal
 
 ## Settings
 
-6 settings, from the settings register.
+7 settings, from the settings register.
 
 | Setting | Meaning | Default | Changed |
 |---|---|---|---|
 | `accept_daily_allergy_news` | Kitchen accepts the daily allergy news of the ward (1: yes, 0: somebody confirms the allergies again) | `1` | on a page |
+| `allergies_in_words_accepted` | A person may confirm a diet against allergies written in words (1: yes, 0: only allergies with a code) | `1` | on a page |
 | `allergy_max_age_hours` | Longest time since allergies were last verified before a tray is blocked, in hours | none (the hospital enters it) | on a page |
 | `diet_order_people` | People needed to put a diet order in force (1: the person who wrote it may do it alone) | `1` | on a page |
 | `incident_escalation_roles` | Roles a delivery incident can be escalated to | `["DIETITIAN", "NUTRITION_MANAGER", "KITCHEN_SUPERVISOR", ...` | on a page |
 | `meal_cutoff_hours` | Hours until the order cutoff suggested for a new meal batch | `4` | on a page |
+| `meal_dispatch_people` | People needed to let a meal leave the kitchen (1: the person who planned it may allow it; never the person who cooked it) | `1` | on a page |
 | `meal_window_minutes` | Length of a meal service checked against fasting periods, in minutes | none (the hospital enters it) | on a page |
 
 Changing them needs the right m26:settings_manage. Releasing the kitchen's plan is a separate right, m26:plan_release, and the person who made the plan may release it.
@@ -57,7 +60,13 @@ How settings work: [configuration](../04-configuration.md).
 
 ## Connections
 
-- Service: nutrition-core. Contract: 1 file, 44 operations.
+- Service: nutrition-core. Contract: 1 file, 47 operations.
+<!-- BEGIN FROM MODULE-MAP -->
+- Tables (17, in the database of nutrition-core, schema `medicuria_nutrition`): every table.
+- Sends: own outbox, only counted by analytics-feed.
+- Receives: allergies from M07; ward, bed and diet from M04; consent asked from M32.
+- Code, web folders and first tests: [module map](../../architecture/MODULE-MAP.md).
+<!-- END FROM MODULE-MAP -->
 - Allergies, ward, bed and diet come from clinical records (M04, M07).
 - Consent rules come from consent and privacy (M32).
 

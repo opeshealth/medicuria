@@ -4,7 +4,7 @@ import {Building2,Lock,Plus,ShieldCheck,Trash2,UserCheck} from "lucide-react";
 import {FacilityDateTimeInput,StaffPicker} from "../dashboards/kit/SafetyControls";
 import {Field,FormSection,RequiredNote} from "../dashboards/kit/Form";
 import {stateLabel} from "../../lib/clinical/server-message";
-import {staffName,useStaffNames} from "../notes/use-staff-names";
+import {colleague,staffName,useStaffNames} from "../notes/use-staff-names";
 import {showTime} from "../../lib/facility-profile";
 import {useCallback,useEffect,useState} from "react";
 import {bff,csrfHeader,uuid} from "../../lib/clinical-bff";
@@ -142,7 +142,7 @@ export function newWardBody(v:{code:string;name:string;wardNumber:string;floor:s
 
 const failure=(status:number):Phase=>status===401?"signin":status===403||status===404?"denied":status===409?"conflict":status===400||status===422?"invalid":"unavailable";
 
-export function WardAdminPanel({lang,ward,onChanged,onManage}:{lang:Locale;ward:string;onChanged:()=>Promise<void>;/** Told whether this person may change the ward, so a page can offer its shortcut. */onManage?:(may:boolean)=>void}){
+export function WardAdminPanel({lang,ward,wardName:chosenName,onCreated,onChanged,onManage}:{lang:Locale;ward:string;/** Name of the chosen ward, shown where a bed is added to it. */wardName?:string;/** Opens the ward that was just made. */onCreated?:(wardId:string)=>Promise<void>;onChanged:()=>Promise<void>;/** Told whether this person may change the ward, so a page can offer its shortcut. */onManage?:(may:boolean)=>void}){
  const t=dict[lang];
  const [code,setCode]=useState("");
  const [staff,setStaff]=useState(""),[privilege,setPrivilege]=useState<typeof PRIVILEGES[number]>(PRIVILEGES[0]);
@@ -187,7 +187,7 @@ export function WardAdminPanel({lang,ward,onChanged,onManage}:{lang:Locale;ward:
  const grantWhy=!ward?t.needWard:!uuid.test(staff)?t.needStaff:until&&!(Date.parse(until)>Date.now())?t.badUntil:"";
 
  /** A person whose name is not in the staff list is said in words, never as a piece of an internal number. */
- const named=(id:string)=>people.people.some(p=>p.practitionerId.toLowerCase()===id.toLowerCase());
+ const named=(id:string)=>!!colleague(people,id);
  const privLabel=(p:string)=>{
   const k=`priv_${p}` as keyof typeof t;
   return k in t?String(t[k]):stateLabel(p,lang);
@@ -204,6 +204,8 @@ export function WardAdminPanel({lang,ward,onChanged,onManage}:{lang:Locale;ward:
   clientIntents.settle(intent,r.status);
   if(!r.ok){setPhase(await refused(r.status,r.error));return;}
   setWardCode("");setWardName("");setWardNumber("");setWardFloor("");setWardWing("");setPhase("done");await onChanged();
+  // The new ward becomes the chosen one: the beds added next belong to it, not to the ward that was open before.
+  if(typeof r.data?.wardId==="string")await onCreated?.(r.data.wardId);
  };
 
  const create=async()=>{
@@ -284,7 +286,7 @@ export function WardAdminPanel({lang,ward,onChanged,onManage}:{lang:Locale;ward:
    <RequiredNote lang={lang}/>
    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void grant();}}>
     <FormSection legend={t.grantSection} columns={2}>
-     <StaffPicker id="wa-staff" label={t.staff} lang={lang} required hint={t.staffHint} value={staff} onChange={v=>setStaff(v.trim())}/>
+     <StaffPicker id="wa-staff" accountOnly label={t.staff} lang={lang} required hint={t.staffHint} value={staff} onChange={v=>setStaff(v.trim())}/>
      <Field label={t.privilege} lang={lang} required><select id="wa-priv" value={privilege} onChange={e=>setPrivilege(e.target.value as typeof PRIVILEGES[number])}>{PRIVILEGES.map(p=><option key={p} value={p}>{privLabel(p)}</option>)}</select></Field>
      <Field label={t.until} lang={lang}><FacilityDateTimeInput id="wa-until" lang={lang} value={until} onChange={setUntil}/></Field>
     </FormSection>
@@ -294,7 +296,7 @@ export function WardAdminPanel({lang,ward,onChanged,onManage}:{lang:Locale;ward:
    </form>
 
    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void create();}}>
-    <FormSection legend={t.bedSection} columns={2}>
+    <FormSection legend={t.bedSection+(chosenName?": "+chosenName:"")} columns={2}>
      <Field label={t.code} lang={lang} required hint={t.codeHint}><input id="wa-code" value={code} maxLength={32} spellCheck={false} autoComplete="off" onChange={e=>setCode(e.target.value.toUpperCase())} placeholder={t.phCode}/></Field>
     </FormSection>
     <div className="cx-row"><button className="button" type="submit" disabled={busy||Boolean(createWhy)} aria-describedby={createWhy?"wa-create-why":undefined}><Plus aria-hidden="true"/>{t.create}</button></div>

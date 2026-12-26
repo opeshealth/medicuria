@@ -404,7 +404,7 @@ public final class BloodStore {
  private void alert(OperationWorkflow.Actor a,UUID cmd,UUID who,String title,String body){
   try{
    nested.executeWithoutResult(s->messages.sendToStaff(a,"M15",UUID.nameUUIDFromBytes((cmd+"|"+who+"|blood-alert").getBytes(StandardCharsets.UTF_8)),who,title,body,"en"));
-  }catch(RuntimeException e){LOG.log(System.Logger.Level.ERROR,"blood_alert_not_delivered command="+cmd,e);}
+  }catch(RuntimeException e){LOG.log(System.Logger.Level.ERROR,"blood_alert_not_delivered command="+cmd+" "+e.getClass().getSimpleName());}
  }
 
  // ---------- configured-policy helpers (fail closed) ----------
@@ -625,7 +625,9 @@ public final class BloodStore {
     return new Done(v,mm!=null&&mm>0);
    }
    Snap u=lock(a,unitId);
-   BloodWorkflow.authorize(action,u.state(),u.version(),req.expectedVersion(),a);
+   // The right to the second check was checked above (requireChecker, checkerAllowed): the reviewer or a qualified colleague.
+   if(action==Action.SCREEN_REVIEW)BloodWorkflow.state(action,u.state(),u.version(),req.expectedVersion());
+   else BloodWorkflow.authorize(action,u.state(),u.version(),req.expectedVersion(),a);
    boolean mismatch=false;
    String auditAction=action.name();String outboxType=null;
    UUID patient=null,reservation=null;

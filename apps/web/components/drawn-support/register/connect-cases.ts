@@ -5,8 +5,10 @@
  * in the outbox for approval. A register shows the service's own records and these cases together; a step on a case goes to the case.
  */
 import {currencyCodeNow} from "../../../lib/facility-currency";
+import {amountDigits,typedMinor} from "../../../lib/typed-amount";
 import {specOf} from "./spec-lookup";
 import {short,str} from "./connect-util";
+import {nameOf,staffNames} from "./staff-names";
 import type {ActFn,ActResult,Bi,Connector,Extra,Input,ReadResult,RegRow} from "./types";
 
 export type CaseAnswer={ok:true;data:unknown}|{ok:false;error:string;status:number};
@@ -28,14 +30,12 @@ export function caseRow(r:Rec):RegRow{
 /** The drawn amount turned into minor units of the hospital currency (hospital profile); no currency is assumed. */
 export function amountOf(input:Input,field:string|undefined):{amountMinor:number|null;currency:string|null}|{error:string}{
  if(!field)return {amountMinor:null,currency:null};
- const raw=str(input[field]).trim().replace(/\s/g,"").replace(",",".");
+ const raw=str(input[field]).trim();
  if(!raw)return {amountMinor:null,currency:null};
- const n=Number(raw);
- if(!Number.isFinite(n)||n<0)return {error:"invalid_amount"};
  const currency=currencyCodeNow()?.trim().toUpperCase()??"";
- if(!/^[A-Z]{3}$/.test(currency))return {error:"currency_not_configured"};
- const digits=new Intl.NumberFormat("en",{style:"currency",currency}).resolvedOptions().maximumFractionDigits??0;
- return {amountMinor:Math.round(n*10**digits),currency};
+ if(amountDigits(currency)===null)return {error:"currency_not_configured"};
+ const typed=typedMinor(raw,currency);
+ return typed.ok?{amountMinor:typed.minor,currency}:{error:"invalid_amount"};
 }
 /** The cases are read a hundred at a time, newest first. */
 const CUT=100;
@@ -86,15 +86,20 @@ export function withCases(conn:Connector,screen:string,io:CaseIO,opts?:{amountFi
  };
  const detail=async(row:RegRow)=>{
   if(!isCase(row))return conn.detail?conn.detail(row):null;
-  const [r,extra]=await Promise.all([io.steps(row.key),opts?.facts?.(row)]);
+  // The history names the person who did the step; the short reference stands only where this job may not read the staff names.
+  const [r,extra,names]=await Promise.all([io.steps(row.key),opts?.facts?.(row),staffNames().catch(()=>new Map<string,string>())]);
   if(!r.ok||!Array.isArray(r.data))return extra?{extra}:null;
-  // The step's own words and the state it led to, as the drawing writes them.
+  // The step's own words and the state it led to, as the drawing writes them. A record of the register before this one also waits in the list
+  // (an accepted request on the assignment page): its steps are read in the words of its own register, where "a1" is another step.
+  const from=str((row.raw as Rec).screen),spoken=from&&from!==screen?specOf(from):found;
   const what=(s:Rec):Bi=>{
-   const act=found?.screen.acts.find(a=>a.id===str(s.step))?.l,to=found?.spec.states[str(s.to_status)]?.l;
+   const act=spoken?.screen.acts.find(a=>a.id===str(s.step))?.l,to=spoken?.spec.states[str(s.to_status)]?.l;
    const say=(l:"en"|"fr")=>[act?.[l],str(s.from_status)===str(s.to_status)&&act?"":to?.[l]].filter(Boolean).join(" → ");
    return {en:say("en"),fr:say("fr")};
   };
-  return {extra,log:(r.data as Rec[]).map(s=>({at:str(s.occurred_at)||null,by:str(s.actor_id)?short(s.actor_id):undefined,what:what(s),note:str(s.note)||undefined}))};
+  // A step one person took on their own work, as the hospital allows, is said in the history (self_approved, worked out by the database).
+  const own=(s:Rec):Bi=>{const w=what(s);return s.self_approved===true?{en:w.en+" (no second person)",fr:w.fr+" (sans seconde personne)"}:w;};
+  return {extra,log:(r.data as Rec[]).map(s=>({at:str(s.occurred_at)||null,by:nameOf(names,str(s.actor_id))||undefined,what:own(s),note:str(s.note)||undefined}))};
  };
  return {...conn,read,act,create,detail};
 }

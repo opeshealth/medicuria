@@ -83,6 +83,32 @@ final class ProcurementFormsPgTest {
   assertEquals(2L,count("SELECT count(*) FROM medicuria_operations.procurement_office_forms WHERE subject_id=? AND form_kind='STATEMENT_TOTAL'",sup),"a new figure is a new row");
  }
 
+ /** A supplier loaded from the hospital's earlier list has no registration: it gets one, then the ordinary approval by another person. */
+ @Test void aSupplierAlreadyInTheListIsRegisteredWithoutASecondSupplierAndThenApproved(){
+  ready();var s=svc();
+  UUID loader=UUID.randomUUID(),sup=item("M21","SUPPLIER","SUPPLIER_DRAFT",loader,"{\"title\":\"synthetic listed supplier\"}");
+  String status="SELECT count(*) FROM medicuria_operations.items WHERE id=? AND status=?",suppliers="SELECT count(*) FROM medicuria_operations.items WHERE facility_id=? AND record_type='SUPPLIER'";
+  long before=count(suppliers,facility);
+  assertEquals("invalid_transition",assertThrows(WorkflowViolation.class,()->s.approveSupplier(actor(checker,"m21:qualify"),sup,new ProcurementFormsService.ApprovalRequest(true,null,UUID.randomUUID()))).getMessage(),"nothing to approve yet");
+  var req=new ProcurementFormsService.SupplierRegistrationRequest("Gloves",null,"Contact A","600000000",null,"Douala",null,"2040-01-01",UUID.randomUUID());
+  assertThrows(WorkflowViolation.class,()->s.registerListedSupplier(actor(maker,"m21:read"),sup,req));
+  // Another facility cannot register it.
+  assertEquals("supplier_not_found",assertThrows(WorkflowViolation.class,()->s.registerListedSupplier(new OperationWorkflow.Actor(maker,cell,UUID.randomUUID(),Set.of("m21:create")),sup,req)).getMessage());
+  var f=s.registerListedSupplier(actor(maker,"m21:create"),sup,req);
+  assertEquals("PENDING",f.get("state"));assertEquals(sup.toString(),f.get("subjectId"));
+  assertTrue(String.valueOf(f.get("fields")).contains("synthetic listed supplier"),"the name comes from the list");
+  assertEquals(f.get("formId"),s.registerListedSupplier(actor(maker,"m21:create"),sup,req).get("formId"),"retry records nothing twice");
+  assertEquals("invalid_transition",assertThrows(WorkflowViolation.class,()->s.registerListedSupplier(actor(checker,"m21:create"),sup,
+   new ProcurementFormsService.SupplierRegistrationRequest(null,null,null,null,null,null,null,null,UUID.randomUUID()))).getMessage(),"one registration per supplier");
+  assertEquals(before,count(suppliers,facility),"no second supplier");
+  assertEquals(1L,count(status,sup,"SUPPLIER_DRAFT"),"nothing is approved by registering");
+  assertEquals(1L,count("SELECT count(*) FROM medicuria_operations.procurement_supplier_documents WHERE supplier_id=? AND doc_kind='REGISTRATION'",sup));
+  assertEquals(1L,count("SELECT count(*) FROM medicuria_operations.audit_events WHERE facility_id=? AND actor_id=? AND command_id=? AND action='PROCUREMENT_FORM_SUPPLIER_REGISTRATION'",facility,maker,req.commandId()));
+  assertEquals("second_person_required",assertThrows(WorkflowViolation.class,()->s.approveSupplier(actor(maker,"m21:qualify"),sup,new ProcurementFormsService.ApprovalRequest(true,null,UUID.randomUUID()))).getMessage());
+  assertEquals("SIGNED",s.approveSupplier(actor(checker,"m21:qualify"),sup,new ProcurementFormsService.ApprovalRequest(true,null,UUID.randomUUID())).get("state"));
+  assertEquals(1L,count(status,sup,"SUPPLIER_QUALIFIED"));
+ }
+
  @Test void anApprovedSupplierCanBeOrderedFromAndASuspensionNeedsAnotherPerson(){
   ready();var s=svc();
   var expired=s.registerSupplier(actor(maker,"m21:create"),new ProcurementFormsService.SupplierRequest("Synthetic Old Papers",null,null,null,null,null,null,null,"2020-01-01",UUID.randomUUID()));
@@ -181,6 +207,46 @@ final class ProcurementFormsPgTest {
   assertEquals(12500L,((Number)out.get("amountMinor")).longValue());
   assertEquals(out.get("itemId"),s.newRequisition(actor(maker,"m21:create"),r).get("itemId"),"retry makes no duplicate");
   assertEquals(1L,count("SELECT count(*) FROM medicuria_operations.procurement_lines WHERE item_id=?::uuid",out.get("itemId")));
+ }
+
+ /** A person without a department names the one that pays in the same form: the requisition goes to its approver at once, never as a draft. */
+ @Test void requisitionWithTheDepartmentThatPaysIsSentAtOnce(){
+  ready();var s=svc();
+  UUID gloves=item("M22","STOCK_ITEM","AVAILABLE",maker,"{\"title\":\"Gloves\",\"sku\":\"GLV-D\",\"unit\":\"box\",\"stockClass\":\"GENERAL_SUPPLIES\"}");
+  admin().update("INSERT INTO medicuria_operations.procurement_budgets(cell_id,facility_id,cost_centre,currency,limit_minor) VALUES(?,?,'WARD_PAYS','XAF',100000)",cell,facility);
+  var buyer=actor(maker,"m21:create","m21:submit");
+  var sent=new ProcurementFormsService.RequisitionRequest(gloves,5L,2500L,null,null,null,"below reorder level","XAF","WARD_PAYS",UUID.randomUUID());
+  var out=s.newRequisition(buyer,sent);
+  assertEquals("SUBMITTED",out.get("status"));assertEquals("WARD_PAYS",out.get("costCentre"));
+  // A retry after a lost reply answers the same requisition, although its lines are frozen by now.
+  var again=s.newRequisition(buyer,sent);
+  assertEquals(out.get("itemId"),again.get("itemId"));assertEquals("SUBMITTED",again.get("status"));
+  assertEquals(1L,count("SELECT count(*) FROM medicuria_operations.procurement_lines WHERE item_id=?::uuid",out.get("itemId")));
+  assertThrows(WorkflowViolation.class,()->s.newRequisition(buyer,
+   new ProcurementFormsService.RequisitionRequest(gloves,5L,2500L,null,null,null,"below reorder level","XAF","NOT_A_DEPARTMENT",UUID.randomUUID())));
+ }
+
+ /** Packs keep the purchase unit, so that a delivery of 5 boxes of 100 becomes 500 pieces. */
+ @Test void requisitionInPacksIsRecordedInThePurchaseUnit(){
+  ready();var s=svc();
+  UUID gloves=item("M22","STOCK_ITEM","AVAILABLE",maker,"{\"title\":\"Gloves\",\"sku\":\"GLV-2\",\"unit\":\"piece\",\"stockClass\":\"GENERAL_SUPPLIES\"}");
+  admin().update("INSERT INTO medicuria_operations.stock_item_profiles(cell_id,facility_id,item_id,purchase_unit,issue_unit,pack_factor,updated_by) VALUES(?,?,?,'box','piece',100,?)",
+   cell,facility,gloves,maker);
+  var out=s.newRequisition(actor(maker,"m21:create"),new ProcurementFormsService.RequisitionRequest(gloves,5L,2500L,null,null,null,"below reorder level","XAF",UUID.randomUUID()));
+  assertEquals("box",admin().queryForObject("SELECT unit FROM medicuria_operations.procurement_lines WHERE item_id=?::uuid",String.class,out.get("itemId")));
+ }
+
+ /** The drawn requisition names no supplier: the order follows the supplier of the chosen quotation. */
+ @Test void orderFollowsTheChosenQuotationWhenTheRequisitionNamesNoSupplier(){
+  ready();var s=svc();
+  UUID sup=item("M21","SUPPLIER","SUPPLIER_QUALIFIED",maker,"{\"title\":\"synthetic supplier\"}");
+  UUID req=item("M21","REQUISITION","APPROVED",maker,"{\"title\":\"synthetic requisition\",\"currency\":\"XAF\",\"amountMinor\":1000}");
+  s.addQuotation(actor(maker,"m21:create"),req,new ProcurementFormsService.QuotationRequest(sup,1000L,"XAF",3,true,UUID.randomUUID()));
+  var record=new OperationWorkflow.Item(req,cell,facility,"M21","REQUISITION","APPROVED",1,maker,maker,Map.of("currency","XAF","amountMinor",1000L));
+  assertEquals("supplier_not_chosen",assertThrows(WorkflowViolation.class,()->ProcurementGuards.requireQuotationIfCollected(admin(),record,1000L)).getMessage());
+  s.chooseQuotation(actor(maker,"m21:order"),req,new ProcurementFormsService.ChoiceRequest(sup,"lowest price",null,null,UUID.randomUUID()));
+  assertDoesNotThrow(()->ProcurementGuards.requireQuotationIfCollected(admin(),record,1000L));
+  assertEquals("quotation_mismatch",assertThrows(WorkflowViolation.class,()->ProcurementGuards.requireQuotationIfCollected(admin(),record,999L)).getMessage());
  }
 
  /** Budgets page: spent is the accepted deliveries, on order is what has not come, and spent is empty while nothing came. */

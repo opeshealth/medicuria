@@ -93,7 +93,8 @@ public final class ShiftHandoverHttpHandler {
    if(write){
     byte[] raw=x.getRequestBody().readNBytes(MAX_BODY+1);
     if(raw.length>MAX_BODY){refuse(x,413,"too_large",rid);return;}
-    try{b=org.medicuria.http.StrictJson.parse(raw);}catch(RuntimeException e){refuse(x,400,"invalid_request",rid);return;}
+    // The shared reader stops at 400 characters a text: that is six patients, so a normal department could never hand over.
+    try{b=org.medicuria.http.StrictJson.parse(raw,16,ShiftHandoverRecord.TEXT_MAX);}catch(RuntimeException e){refuse(x,400,"invalid_request",rid);return;}
    }
    var db=store.apply(a);
    java.util.function.Predicate<UUID> visible=p->covered(a,p,now);
@@ -116,7 +117,8 @@ public final class ShiftHandoverHttpHandler {
      for(var p:patients){
       if(!covered(a,p.patientId(),now))throw new ConsultationJdbc.Refused("not_found");
       var open=openCases.of(a.tenantId(),a.facilityId(),p.patientId());
-      if(open==null||!open.contains(p.caseId()))throw new ConsultationJdbc.Refused("not_found");
+      // A patient the doctor has taken over is no open triage work any more, but is still in the department and is handed over with the others.
+      if((open==null||!open.contains(p.caseId()))&&!db.known(p.caseId(),p.patientId()))throw new ConsultationJdbc.Refused("not_found");
      }
      r=db.write(a,uuid(b.get("commandId")),text(b,"message"),patients,zone.apply(a),now);
     }else{

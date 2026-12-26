@@ -12,11 +12,14 @@ COPY packages/ux-core packages/ux-core
 COPY registers registers
 COPY packages/offline-device-sdk packages/offline-device-sdk
 COPY apps/web apps/web
-ENV NEXT_TELEMETRY_DISABLED=1 NODE_OPTIONS=--max-old-space-size=2048
+# Memory of the build in MB. The type check needs a little over 2 GB; a small server skips it (below) and asks for less.
+ARG MEDICURIA_BUILD_HEAP_MB=3584
+ENV NEXT_TELEMETRY_DISABLED=1 NODE_OPTIONS=--max-old-space-size=$MEDICURIA_BUILD_HEAP_MB
 # 1 only when this exact revision already passed the type check (GitHub or tsc): a small server then builds without the 2 GB it needs.
 ARG MEDICURIA_TYPES_CHECKED=0
 ENV MEDICURIA_TYPES_CHECKED=$MEDICURIA_TYPES_CHECKED
-RUN npm run build --workspace packages/ux-core && npm run build --workspace apps/web && npm prune --omit=dev --ignore-scripts --workspace apps/web --workspace packages/ux-core --include-workspace-root
+# The build cache (some 370 MB) is of no use to the running hospital and is left out of the image.
+RUN npm run build --workspace packages/ux-core && npm run build --workspace apps/web && rm -rf apps/web/.next/cache && mkdir apps/web/.next/cache && npm prune --omit=dev --ignore-scripts --workspace apps/web --workspace packages/ux-core --include-workspace-root
 
 FROM node:24-bookworm-slim@sha256:01d566e8d94d8c619591d78652babfccd3c6992a3dffa9ed5ab39e11cf6c70e9
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1

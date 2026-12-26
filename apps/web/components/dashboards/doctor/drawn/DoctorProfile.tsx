@@ -31,6 +31,7 @@ import {useJsonRead} from "../DrawnMore";
 import {OWN_ACTIVITY_URL,activityWords,parseOwnActivity} from "../../../../lib/clinical/own-activity";
 import {decodePreferences,encodePreferences,PREFERENCE_KEY} from "../../../../lib/workforce-preferences.mjs";
 import {showTime} from "../../../../lib/facility-profile";
+import {CAP_WORDS} from "../../../../lib/clinical/right-words";
 import {Btn,Drawer,Ic,Page,Pill,cx,type Lang} from "./Kit";
 import p from "./profile.module.css";
 import {parseSignIns} from "../../../../lib/identity-and-access/sign-ins.mjs";
@@ -89,16 +90,6 @@ type W=(typeof T)[keyof typeof T];
 const parseShifts=(body:unknown)=>{const v=body&&typeof body==="object"?(body as {shifts?:unknown}).shifts:null;return Array.isArray(v)?v.filter(x=>!!x&&typeof x==="object") as {startsAt?:unknown;endsAt?:unknown}[]:null;};
 const ask=(name:string)=>window.dispatchEvent(new CustomEvent(name));
 const parseCaps=(body:unknown)=>{const v=body&&typeof body==="object"?(body as {capabilities?:unknown}).capabilities:null;return Array.isArray(v)?v.filter((x):x is string=>typeof x==="string"):null;};
-/** Plain words for the permissions a doctor's job commonly holds; any other is shown by its own name (never an invented meaning). */
-const CAP_WORDS:Record<string,{en:string;fr:string}>={
- "medication:prescribe":{en:"Prescribe medicines",fr:"Prescrire des médicaments"},"lab:order":{en:"Order laboratory tests",fr:"Demander des examens de laboratoire"},
- "imaging:request":{en:"Request imaging",fr:"Demander de l’imagerie"},"bed:assign":{en:"Admit to a bed",fr:"Admettre dans un lit"},"bed:manage":{en:"Manage beds",fr:"Gérer les lits"},
- "triage:read":{en:"See the waiting board",fr:"Voir le tableau d’attente"},"triage:queue":{en:"Call patients from the queue",fr:"Appeler les patients de la file"},
- "patient:view":{en:"Open patient records",fr:"Ouvrir les dossiers des patients"},"patient:register":{en:"Register patients",fr:"Enregistrer des patients"},
- "lab:critical_ack":{en:"Acknowledge critical results",fr:"Prendre connaissance des résultats critiques"},"emergency:request":{en:"Ask for emergency access",fr:"Demander un accès d’urgence"},
- "appointment:request":{en:"Book appointments",fr:"Prendre des rendez-vous"},"facility:view":{en:"Work in this hospital",fr:"Travailler dans cet hôpital"},
- "maternity:write":{en:"Record maternity care",fr:"Enregistrer les soins de maternité"},"incident:report":{en:"Report incidents",fr:"Déclarer des incidents"},
-};
 function setTextSize(size:"standard"|"large"){
  try{const cur=decodePreferences(window.localStorage.getItem(PREFERENCE_KEY));window.localStorage.setItem(PREFERENCE_KEY,encodePreferences({...cur,textSize:size}));}catch{/* storage unavailable: this page only */}
  document.documentElement.dataset.medicuriaTextSize=size;

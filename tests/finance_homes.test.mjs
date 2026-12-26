@@ -73,6 +73,16 @@ test("cashier home: today's money and receipts are the service's sums, not the r
  const html=cashier(base);assert.match(html,/1\s250\s000\sFCFA/);assert.match(html,/250 receipts/);
  const nothing=cashier({...base,totals:R({currencies:[]})});assert.match(nothing,/0\sFCFA/);
 });
+// 25 Dec 2026: the home said "Paid" for a receipt that Receipts & refunds called "Refunded", and nothing told the cashier that a refund waits to be paid out.
+test("homes: a receipt given back never says Paid, and an approved refund is an alert for the cashier",()=>{
+ const pay=(id,more)=>({paymentId:id,invoiceId:"i1",receiptNumber:id,amountMinor:5000,currency:"XAF",status:"CONFIRMED",tenderCode:"CASH",patientName:"Patient A",createdAt:"2026-12-04T08:12:00Z",...more});
+ const list=R([pay("7",{refundedMinor:5000}),pay("8",{refundedMinor:1000}),pay("9")]),refunds=R([{refundId:"r9",paymentId:"9",amountMinor:5000,currency:"XAF",status:"APPROVED",requestedBy:"me"}]);
+ const html=cashier({...base,payments:list,refunds});
+ for(const word of ["Refunded","Partly refunded","Refund approved","1 approved refund to pay back"])assert.ok(html.includes(word),word);
+ assert.doesNotMatch(html,/>Paid</);
+ assert.doesNotMatch(html,/1 request waiting/,"an approved refund no longer waits for the supervisor");
+ assert.match(cashier({...base,payments:list,refunds},"fr"),/Rembours\u00e9 en partie/);
+});
 test("cashier home in French",()=>{
  const html=cashier(base,"fr");
  assert.match(html,/Encaisser le suivant/);assert.match(html,/À encaisser, par catégorie/);assert.match(html,/18\s000\sFCFA/);
@@ -112,13 +122,23 @@ test("insurance officer home: claims blocks only; says insurance is off when M20
 });
 test("finance manager home: needs attention, approvals waiting, money held from class 5 accounts only",()=>{
  const src={...cur,payments,totals,refunds:R([{refundId:"r1",amountMinor:2000,currency:"XAF",requestedBy:"x"}]),discounts:R([]),debt:R({items:[]}),expenses:R({items:[{totalMinor:304500,currency:"XAF",dueDate:"2026-12-01"}]}),
-  reconciliations:R({items:[{status:"OPEN"}]}),shifts:R([]),trial:R([{accountCode:"5711",name:"Cash",debitMinor:5000,creditMinor:0,currency:"XAF"},{accountCode:"4111",name:"Patients",debitMinor:9000,creditMinor:0,currency:"XAF"}]),
+  reconciliations:R({items:[{status:"OPEN"}]}),shifts:R([]),tenders:R([{code:"MOMO",status:"ACTIVE",ledger_account_code:"MOMO-1"}]),trial:R([{accountCode:"MOMO-1",name:"Mobile money",debitMinor:700,creditMinor:0,currency:"XAF"},{accountCode:"5711",name:"Cash",debitMinor:5000,creditMinor:0,currency:"XAF"},{accountCode:"4111",name:"Patients",debitMinor:9000,creditMinor:0,currency:"XAF"}]),
   disputes:R([{status:"OPEN"}]),tariffs:R({items:[{status:"DRAFT"}],total:1}),serviceTariffs:R({items:[],total:0}),claims:{phase:"off"},auths:{phase:"off"}};
  const html=renderToStaticMarkup(React.createElement(FinanceManagerHomeView,{lang:"fr",statuses:{M19:"available"},now:NOW,src,refresh(){}}));
  assert.match(html,/À traiter : 1 facture contestée/);assert.match(html,/Remboursement/);assert.match(html,/1 en retard/);
- assert.match(html,/5711 Cash/);assert.doesNotMatch(html,/4111 Patients/);
+ assert.match(html,/5711 Cash/);assert.match(html,/MOMO-1 Mobile money/,"the account of a way to pay holds money whatever its number");assert.doesNotMatch(html,/4111 Patients/);
  assert.match(html,/1\s250\s000\sFCFA/,"the day is the service's own sum");assert.match(html,/700\s000\sFCFA/,"and so is each of the seven days");
  for(const k of ['data-finance-card="decision"','data-finance-card="closing"','data-finance-chart="received7"','data-finance-chart="held"','data-finance-card="receipts"'])assert.match(html,new RegExp(k));
+});
+test("finance manager home: every kind of request is counted, and each tile opens the page that has its entries",()=>{
+ const src={...cur,payments,totals,refunds:R([]),discounts:R([]),coverages:R([]),depositRefunds:R([{refundId:"d1",amountMinor:500,currency:"XAF",requestedByMe:true}]),cancellations:R([{requestId:"c1"}]),corrections:R([{requestId:"k1",amountMinor:10,currency:"XAF"}]),
+  unchecked:R([{},{},{}]),debt:R({items:[]}),expenses:R({items:[]}),reconciliations:R({items:[{status:"OPEN"}]}),shifts:R([]),trial:R([]),disputes:R([]),tariffs:R({items:[],total:2}),serviceTariffs:R({items:[],total:1}),claims:{phase:"off"},auths:{phase:"off"}};
+ const show=s=>renderToStaticMarkup(React.createElement(FinanceManagerHomeView,{lang:"en",statuses:{M19:"available"},now:NOW,src:s,refresh(){}}));
+ const html=show(src);
+ for(const word of ["Deposit refund","Cancellation","Correction",">You<"])assert.ok(html.includes(word),word);
+ assert.match(html,/3 payments/,"the transfers nobody checked, not the ones among the latest receipts");
+ assert.match(html,/view=reconciliation/);assert.match(html,/view=proposed/);
+ assert.doesNotMatch(show({...src,tariffs:R({items:[],total:0})}),/view=proposed/,"only an automatic charge waits: the tile opens Billing setup");
 });
 test("the billing homes are wired only from the finance branch of the office home, and the drawn home is the whole home",()=>{
  const src=readFileSync(path.join(root,"apps/web/components/dashboards/office/OfficeDashboard.tsx"),"utf8");
@@ -197,4 +217,10 @@ test("billing pages carry the drawn page names, documents come first in Reports,
  assert.match(pages,/\["P11","Payment receipt","Reçu de paiement","80mm",true,\["C","F"\]\]/);
  // Stock requests (total-cashier): the drawn page reads the department's own requests from the stock request service (scope=mine); nothing is kept in the browser.
  const st=read("cx/Stock.tsx");assert.match(st,/listRequests\(\{scope:"mine"\}\)/);assert.doesNotMatch(st,/localStorage/);assert.doesNotMatch(pages,/function StockRequestsScreen/);
+});
+test("received today counts deposits, and says what was given back only when money went back",()=>{
+ const day=R({...totals.data,currencies:[{...totals.data.currencies[0],todayDepositsMinor:50000,todayDepositReceipts:2,todayGivenBackMinor:2000}]});
+ const html=cashier({...base,totals:day});assert.match(html,/1\s300\s000\sFCFA/);assert.match(html,/252 receipts · given back: 2\s000\sFCFA/);
+ assert.match(cashier({...base,totals:day},"fr"),/252 reçus · rendu\s?: 2\s000\sFCFA/);
+ assert.doesNotMatch(cashier(base),/given back/);
 });

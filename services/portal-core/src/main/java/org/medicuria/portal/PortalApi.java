@@ -34,6 +34,9 @@ public class PortalApi {
   return reply(store.configure(actor(jwt),key(key),body));}
  @GetMapping("/accounts") public ResponseEntity<List<Object>> accounts(@AuthenticationPrincipal Jwt jwt,
    @RequestParam(defaultValue="25")int limit){return list(jwt,"accounts",limit);}
+ /** Whether one person may invite, check the identity and open. */
+ @GetMapping("/accounts/opening-rule") public ResponseEntity<Map<String,Object>> openingRule(@AuthenticationPrincipal Jwt jwt){
+  return ok(store.openingRule(actor(jwt)));}
  @PostMapping("/accounts") public ResponseEntity<Object> invite(@AuthenticationPrincipal Jwt jwt,
    @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody Invite body){
   return reply(store.invite(actor(jwt),key(key),body));}

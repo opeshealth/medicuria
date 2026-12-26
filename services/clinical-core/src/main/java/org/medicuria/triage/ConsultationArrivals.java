@@ -211,7 +211,7 @@ public final class ConsultationArrivals {
    // The person: identified, or the one the appointment was booked for. Someone already holding a ticket at the point today keeps that number.
    UUID person=n.patient()!=null?n.patient():n.expectedPatient();
    if(person!=null){
-    SafetySql.one(c,"SELECT pg_advisory_xact_lock(hashtextextended(?::text,0))::text",r->1,"arrival|"+a.tenantId()+"|"+a.facilityId()+"|"+person+"|"+n.pointId()+"|"+serviceDay);
+    lockPerson(c,a,person,n.pointId(),serviceDay);
     var live=SafetySql.one(c,"SELECT v.arrival_id,v.queue_number,v.state,v.revision FROM consultation_arrivals v WHERE v.patient_id=? AND v.point_id=? AND v.service_day=? AND v.state<>'CANCELLED' AND NOT ("+ENDED+") ORDER BY v.recorded_at DESC LIMIT 1",
      r->new Recorded(r.getObject(1,UUID.class),r.getInt(2),false,person,n.pointId(),r.getString(3),r.getInt(4)),person,n.pointId(),serviceDay);
     if(live.isPresent())return live.get();
@@ -375,10 +375,10 @@ public final class ConsultationArrivals {
  }
  /**
   * True when M19's answer for the arrival id says the fee charged at reception is still owed. NO_ACCOUNT is not "owed": it is what M19 answers
-  * for an arrival id when the facility charges at TRIAGE (no account is ever opened on the arrival), so the shipped TRIAGE behaviour is
+  * for an arrival id when the facility charges at TRIAGE (no account is ever opened on the arrival), so the behaviour of TRIAGE is
   * unchanged; it is also the short moment before the pricing worker opens the reception account. UNAVAILABLE and POLICY_NOT_CONFIGURED are
-  * never read as owed either: an outage must not move every arrival to the cashier. FEE_NOT_CONFIGURED is owed (the arrival was charged at
-  * reception but the hospital has no fee set up; the cashier and administrator must act).
+  * never read as owed either: an outage must not move every arrival to the cashier. FEE_NOT_CONFIGURED is owed only when
+  * M19 does not clear it (the hospital chose to hold such patients); by default it is cleared and the patient goes on.
   */
  static boolean owedAtReception(TriagePaymentClearance.Answer answer){
   if(answer==null||answer.cleared())return false;
@@ -396,23 +396,29 @@ public final class ConsultationArrivals {
  /** Asks whether an identified arrival (arrival id, patient) still owes the consultation fee, charged at reception or at triage; never throws. */
  @FunctionalInterface public interface ReceptionFee{boolean owed(UUID arrival,UUID patient);
   ReceptionFee NONE=(arrival,patient)->false;
+  /** The state to show: AWAITING_PAYMENT, or FEE_NOT_CONFIGURED for a patient who goes on because the hospital has set no consultation fee, or null. */
+  default String shown(UUID arrival,UUID patient){return owed(arrival,patient)?"AWAITING_PAYMENT":null;}
   /**
    * Over the M03 view of M19 clearance, read by arrival id; any failure is "not owed". NO_ACCOUNT means that nothing is charged on the arrival
    * itself (charge point TRIAGE): then the triage desk's own answer for the patient's open case decides, so reception and triage say the same.
    */
   static ReceptionFee over(TriagePaymentClearance clearance,TriageHold triage,TrustedAccessContext actor){
    if(clearance==null)return NONE;
-   return (arrival,patient)->{
-    try{
-     var answer=clearance.current(actor,patient,arrival);
-     return answer!=null&&"NO_ACCOUNT".equals(answer.state())?triage.held(actor,patient):owedAtReception(answer);
-    }catch(RuntimeException unreadable){return false;}
+   return new ReceptionFee(){
+    @Override public boolean owed(UUID arrival,UUID patient){return "AWAITING_PAYMENT".equals(shown(arrival,patient));}
+    @Override public String shown(UUID arrival,UUID patient){
+     try{
+      var answer=clearance.current(actor,patient,arrival);
+      if(answer!=null&&answer.cleared()&&"FEE_NOT_CONFIGURED".equals(answer.state()))return "FEE_NOT_CONFIGURED";
+      return (answer!=null&&"NO_ACCOUNT".equals(answer.state())?triage.held(actor,patient):owedAtReception(answer))?"AWAITING_PAYMENT":null;
+     }catch(RuntimeException unreadable){return null;}
+    }
    };
   }
  }
- /** The payment state to show: the stored/gate one, or AWAITING_PAYMENT when the consultation fee of this visit is still owed ({@link ReceptionFee}). */
+ /** The payment state to show: the stored/gate one, or what the consultation fee of this visit says ({@link ReceptionFee#shown}). */
  static String paymentState(String state,UUID arrival,UUID patient,String queueState,String paymentState,boolean deferred,ReceptionFee fee){
-  if(fee!=null&&needsReceptionClearance(state,patient,queueState,paymentState,deferred)&&fee.owed(arrival,patient))return "AWAITING_PAYMENT";
+  if(fee!=null&&needsReceptionClearance(state,patient,queueState,paymentState,deferred)){String said=fee.shown(arrival,patient);if(said!=null)return said;}
   return paymentState;
  }
  /** The arrival with its payment state completed by the reception charge point (see {@link #paymentState}). */
@@ -509,6 +515,10 @@ public final class ConsultationArrivals {
     +"AND NOT EXISTS (SELECT 1 FROM consultation_held_requests t WHERE t.tenant_id=a.tenant_id AND t.facility_id=a.facility_id AND t.patient_id=a.patient_id AND t.triage_case_id IS NOT NULL AND t.held_at>=a.recorded_at)",
    r->r.getObject(1,UUID.class),serviceDay,serviceDay,since,point==null?null:point.toString(),point==null?null:point.toString())));
  }
+ /** One person, one point, one day at a time: a colleague who registers the same person at the same moment waits here and then sees the first ticket. */
+ private static void lockPerson(Connection c,TrustedAccessContext a,UUID person,UUID point,LocalDate serviceDay) throws SQLException {
+  SafetySql.one(c,"SELECT pg_advisory_xact_lock(hashtextextended(?::text,0))::text",r->1,"arrival|"+a.tenantId()+"|"+a.facilityId()+"|"+person+"|"+point+"|"+serviceDay);
+ }
  /** Staff confirm who a self-registered or gate-registered person is: the arrival now names the M01 patient. The desk also records
   *  this visit's type and payment intent (V521; the handler has already closed the codes and the pay-later pairing). */
  public int identify(TrustedAccessContext a,UUID arrivalId,int expected,UUID patient,String visitType,String paymentIntent,String payLaterReason,Instant now){
@@ -528,6 +538,8 @@ public final class ConsultationArrivals {
     SafetySql.exec(c,"UPDATE consultation_arrivals SET point_id=?,point_changed_from=? WHERE arrival_id=?",pointId,declared,arrivalId);
     row[2]=pointId;
    }
+   // Two arrivals of one person confirmed at the same moment: the second waits for the first and is then refused, never both kept.
+   lockPerson(c,a,patient,(UUID)row[2],(LocalDate)row[3]);
    if(SafetySql.one(c,"SELECT 1 FROM consultation_arrivals v WHERE v.patient_id=? AND v.point_id=? AND v.service_day=? AND v.state<>'CANCELLED' AND v.arrival_id<>? AND NOT ("+ENDED+")",r->1,patient,row[2],row[3],arrivalId).isPresent())
     throw new ConsultationJdbc.Refused("already_arrived");
    // The V1152 trigger stamps the facility's emergency payment rule on the row in this statement; RETURNING reads what it decided.

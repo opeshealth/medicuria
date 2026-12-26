@@ -1,9 +1,9 @@
 "use client";
 /**
- * "My department": the page of the head (or assistant head) of any department, whatever that person's job is. On duty today, the staff, the
+ * "My department": the page of the head (or assistant head) of any department, whatever that person's job is. On duty today, the results, the staff, the
  * roster of the week, leave and swaps, and the tasks of the department (kept by the clinical service, shown by its own list). The HR service answers for the caller's own department only and decides every command; the page shows its reasons.
  */
-import {ArrowLeftRight,Building2,CalendarDays,CalendarPlus,Check,ChevronLeft,ChevronRight,ClipboardList,Copy,History,ListChecks,Pencil,Send,Trash2,Users,UserCheck,X,type LucideIcon} from "lucide-react";
+import {ArrowLeftRight,Building2,ChartColumn,CalendarDays,CalendarPlus,Check,ChevronLeft,ChevronRight,ClipboardList,Copy,History,ListChecks,Pencil,Send,Trash2,Users,UserCheck,X,type LucideIcon} from "lucide-react";
 import Link from "next/link";
 import {useCallback,useContext,useEffect,useState,type ReactNode} from "react";
 import {ViewerAccess} from "../../../lib/app-shell/viewer-access";
@@ -14,6 +14,7 @@ import {facilityDayOf,facilityToday,showTime,useFacilityProfile} from "../../../
 import {DwCard,DwChips,DwEmpty,DwField,DwHead,DwKv,DwNote,DwRow,DwSelect,DwTable,DwTools,DwWho} from "../dw/Dw";
 import {Btn,Pill} from "./blocks";
 import {DepartmentTasks} from "../../nursing/DepartmentTasks";
+import {DepartmentResults} from "./DepartmentResults";
 import {refusalWords} from "./DepartmentRoleFields";
 import {usePeople} from "./Frame";
 import {fmtDate} from "./lists";
@@ -23,7 +24,7 @@ import styles from "./people.module.css";
 type StaffItem={id:string;staffNumber:string;givenName:string;familyName:string;jobTitle:string|null;status:string;hasAccount:boolean;onLeaveToday:boolean;role:"HEAD"|"ASSISTANT"|"MEMBER"};
 type DutyItem={shiftId:string;staffNumber:string;displayName:string;role:string;shiftCode:string;startsAt:string;endsAt:string;state:string};
 type Roster=RosterRow&{shifts:ShiftRow[]};
-type Leave={id:string;departmentId:string;staffNumber:string;givenName:string|null;familyName:string;leaveType:string;fromDate:string;toDate:string;days:string|number;status:string};
+type Leave={id:string;departmentId:string;staffNumber:string;givenName:string|null;familyName:string;leaveType:string;fromDate:string;toDate:string;days:string|number;status:string;version:number;canDecide?:boolean};
 type Swap={id:string;departmentId:string;rosterStatus:string;reason:string;version:number;givenName:string;familyName:string;colleagueGivenName:string;colleagueFamilyName:string;colleagueAcceptedAt:string|null;startsAt:string;endsAt:string};
 type Check={ok:boolean;problems:string[];vacancies:number;cover?:{day:string;templateCode:string;onDuty:number;minimum:number}[]};
 type Loaded<T>={phase:"loading"|"ready"|"failed";data?:T;failure?:Failure;reload:()=>void};
@@ -59,7 +60,7 @@ function useCommand(){
 }
 const hours=(a:string,b:string)=>`${showTime(a).split(" ").pop()} → ${showTime(b).split(" ").pop()}`;
 
-type Tab="duty"|"staff"|"roster"|"requests"|"tasks";
+type Tab="duty"|"results"|"staff"|"roster"|"requests"|"tasks";
 export function MyDepartment(){
  const {t}=usePeople();
  const seesLog=useContext(ViewerAccess)?.["M34.activity"]==="available";
@@ -69,7 +70,7 @@ export function MyDepartment(){
  const led=ledDepartments(mine.data);
  const d=led.find(x=>x.id===picked)??led[0];
  const nobody=t("nobody named","personne n’est nommé");
- const tabs:[Tab,LucideIcon,string][]=[["duty",UserCheck,t("On duty","En service")],["staff",Users,t("Staff","Personnel")],["roster",CalendarDays,t("Roster","Planning")],["requests",ArrowLeftRight,t("Leave and swaps","Congés et échanges")],["tasks",ClipboardList,t("Tasks","Tâches")]];
+ const tabs:[Tab,LucideIcon,string][]=[["duty",UserCheck,t("On duty","En service")],["results",ChartColumn,t("Results","Résultats")],["staff",Users,t("Staff","Personnel")],["roster",CalendarDays,t("Roster","Planning")],["requests",ArrowLeftRight,t("Leave and swaps","Congés et échanges")],["tasks",ClipboardList,t("Tasks","Tâches")]];
  return <>
   <DwHead icon={Building2} title={d?d.name:t("My department","Mon service")} sub={d?d.role==="HEAD"?t("You are the head of this department.","Vous êtes le chef de ce service."):d.actingHead?t("You are the assistant head and stand in for the head, who is away.","Vous êtes l’adjoint et remplacez le chef, absent."):t("You are the assistant head of this department.","Vous êtes l’adjoint au chef de ce service."):t("For the head and the assistant head of a department.","Pour le chef et l’adjoint d’un service.")}
    acts={led.length>1&&d?<DwSelect label={t("Department","Service")} value={d.id} onChange={setPicked}>{led.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</DwSelect>:undefined}/>
@@ -77,7 +78,7 @@ export function MyDepartment(){
    <DwCard><DwKv rows={[[t("Head","Chef"),(d.head?.name??(d.head?t("Name not shown","Nom non affiché"):nobody))+(d.headAway?" · "+t("away","absent"):"")],[t("Assistant head","Adjoint"),d.assistant?.name??(d.assistant?t("Name not shown","Nom non affiché"):nobody)]]}/></DwCard>
    {seesLog&&<DwCard title={t("Activity log","Journal d’activité")}><p>{t("What the staff of your department did: sign-ins, records opened, orders, medicines and stock.","Ce que le personnel de votre service a fait : connexions, dossiers ouverts, demandes, médicaments et stock.")}</p><Link className="button-secondary" href="/workforce/activity-log" data-my-department-activity=""><History aria-hidden="true"/>{t("Open the activity log","Ouvrir le journal d’activité")}</Link></DwCard>}
    <div className="ptabs" role="tablist" aria-label={t("My department","Mon service")}>{tabs.map(([k,I,l])=><button key={k} type="button" role="tab" aria-selected={tab===k} onClick={()=>setTab(k)}><I aria-hidden="true"/><span>{l}</span></button>)}</div>
-   <div className="stack" role="tabpanel" key={d.id+tab}>{tab==="duty"?<OnDuty d={d}/>:tab==="staff"?<StaffTab d={d}/>:tab==="roster"?<RosterTab d={d}/>:tab==="requests"?<Requests d={d}/>:<DwCard label={t("Tasks","Tâches")}><DepartmentTasks departmentId={d.id}/></DwCard>}</div>
+   <div className="stack" role="tabpanel" key={d.id+tab}>{tab==="duty"?<OnDuty d={d}/>:tab==="results"?<DepartmentResults d={d}/>:tab==="staff"?<StaffTab d={d}/>:tab==="roster"?<RosterTab d={d}/>:tab==="requests"?<Requests d={d}/>:<DwCard label={t("Tasks","Tâches")}><DepartmentTasks departmentId={d.id}/></DwCard>}</div>
   </>}</Answer>
  </>;
 }
@@ -172,7 +173,7 @@ function AddShift({roster,week,dayName,people,onAdded}:{roster:Roster;week:strin
  </form>;
 }
 
-/** Leave and swap requests of the department. The HR service decides which the head may settle, and never one's own. */
+/** Leave and swap requests of the department. The HR service says which the head may settle (canDecide), and never one's own. */
 function Requests({d}:{d:Dept}){
  const {t,lang,say}=usePeople();
  const [status,setStatus]=useState("SUBMITTED");
@@ -180,13 +181,20 @@ function Requests({d}:{d:Dept}){
  const swaps=useAnswer<Page<Swap>>(s=>call("GET","roster-swaps",{signal:s,query:{status:"REQUESTED",size:100}}),"swaps");
  const cmd=useCommand();
  const [refusing,setRefusing]=useState<Swap|null>(null);const [note,setNote]=useState("");
+ const answer=useCommand();const [no,setNo]=useState<Leave|null>(null);const [why,setWhy]=useState("");
+ const settle=(x:Leave,approve:boolean)=>void answer.run(()=>call("POST",`leave-requests/${x.id}/decision`,{body:{expectedVersion:x.version,approve,note:approve?undefined:why.trim()}}),()=>{say(approve?t("The leave is approved.","Le congé est approuvé."):t("The leave is refused.","Le congé est refusé."));setNo(null);setWhy("");leave.reload();});
  const decide=(x:Swap,approve:boolean)=>void cmd.run(()=>call("POST",`roster-swaps/${x.id}/decision`,{body:{expectedVersion:x.version,approve,note:approve?undefined:note.trim()}}),()=>{say(approve?t("The swap is approved.","L’échange est approuvé."):t("The swap is refused.","L’échange est refusé."));setRefusing(null);setNote("");swaps.reload();});
  return <>
   <DwCard title={t("Leave","Congés")}>
    <DwChips label={t("Status","Statut")} value={status} onChange={setStatus} chips={[{key:"SUBMITTED",label:t("Waiting","En attente")},{key:"APPROVED",label:t("Approved","Approuvés")}]}/>
-   <p className="fnote">{t("For planning. The person allowed to decide leave approves or refuses it.","Pour la planification. La personne habilitée approuve ou refuse les congés.")}</p>
-   <Answer d={leave}>{x=>{const rows=x.items.filter(l=>l.departmentId===d.id);return rows.length?<DwTable label={t("Leave","Congés")} cols={[t("Employee","Employé"),t("Leave","Congé"),t("Dates","Dates"),t("Days","Jours")]} keys={rows.map(l=>l.id)}
-    rows={rows.map(l=>[<DwWho key="w" name={`${l.givenName??""} ${l.familyName}`.trim()} sub={l.staffNumber}/>,l.leaveType,`${fmtDate(l.fromDate,lang)} → ${fmtDate(l.toDate,lang)}`,String(l.days)])}/>:<DwEmpty>{t("No leave here.","Aucun congé ici.")}</DwEmpty>;}}</Answer></DwCard>
+   <p className="fnote">{t("Approve or refuse what waits for you. Where there is no button, somebody else decides.","Approuvez ou refusez ce qui vous attend. Sans bouton, une autre personne décide.")}</p>
+   {answer.error}
+   <Answer d={leave}>{x=>{const rows=x.items.filter(l=>l.departmentId===d.id);return rows.length?<DwTable label={t("Leave","Congés")} cols={[t("Employee","Employé"),t("Leave","Congé"),t("Dates","Dates"),t("Days","Jours"),""]} keys={rows.map(l=>l.id)}
+    rows={rows.map(l=>[<DwWho key="w" name={`${l.givenName??""} ${l.familyName}`.trim()} sub={l.staffNumber}/>,l.leaveType,`${fmtDate(l.fromDate,lang)} → ${fmtDate(l.toDate,lang)}`,String(l.days),
+     l.status==="SUBMITTED"&&l.canDecide?<DwRow key="a"><Btn kind="p" label={t("Approve","Approuver")} icon={Check} disabled={answer.busy} onClick={()=>settle(l,true)}/><Btn label={t("Refuse","Refuser")} icon={X} disabled={answer.busy} onClick={()=>{setNo(l);setWhy("");answer.clear();}}/></DwRow>:""])}/>:<DwEmpty>{t("No leave here.","Aucun congé ici.")}</DwEmpty>;}}</Answer>
+   {no&&<form className="cx-form" noValidate onSubmit={e=>{e.preventDefault();if(why.trim()&&!answer.busy)settle(no,false);}}>
+    <DwField required label={`${t("Reason for refusing","Motif du refus")} · ${no.givenName??""} ${no.familyName}`}><input autoFocus maxLength={300} value={why} onChange={e=>setWhy(e.target.value)}/></DwField>
+    <DwRow><button type="submit" className="button-primary b" disabled={!why.trim()||answer.busy}><X aria-hidden="true"/><span>{t("Refuse the leave","Refuser le congé")}</span></button><Btn label={t("Cancel","Annuler")} icon={X} onClick={()=>setNo(null)}/></DwRow></form>}</DwCard>
   <DwCard title={t("Swaps waiting","Échanges en attente")}>
    {cmd.error}
    {!d.canDecideSwaps&&<p className="fnote">{t("In this hospital the head decides swaps, or somebody else is chosen for it.","Dans cet hôpital, le chef décide des échanges, ou une autre personne est désignée.")}</p>}

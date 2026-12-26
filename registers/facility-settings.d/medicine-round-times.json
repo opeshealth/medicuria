@@ -24,6 +24,7 @@
    "valuePath": "onceDaily",
    "write": {
     "path": "/api/medication/proxy/roundTimesChange",
+    "secondPerson": false,
     "command": true,
     "versionFrom": "version",
     "fields": [
@@ -124,6 +125,7 @@
    "valuePath": "twiceDaily",
    "write": {
     "path": "/api/medication/proxy/roundTimesChange",
+    "secondPerson": false,
     "command": true,
     "versionFrom": "version",
     "fields": [
@@ -224,6 +226,7 @@
    "valuePath": "threeTimesDaily",
    "write": {
     "path": "/api/medication/proxy/roundTimesChange",
+    "secondPerson": false,
     "command": true,
     "versionFrom": "version",
     "fields": [
@@ -324,6 +327,7 @@
    "valuePath": "fourTimesDaily",
    "write": {
     "path": "/api/medication/proxy/roundTimesChange",
+    "secondPerson": false,
     "command": true,
     "versionFrom": "version",
     "fields": [
@@ -424,6 +428,7 @@
    "valuePath": "bedtime",
    "write": {
     "path": "/api/medication/proxy/roundTimesChange",
+    "secondPerson": false,
     "command": true,
     "versionFrom": "version",
     "fields": [
@@ -526,6 +531,7 @@
    "valuePath": "daysAhead",
    "write": {
     "path": "/api/medication/proxy/roundTimesChange",
+    "secondPerson": false,
     "command": true,
     "versionFrom": "version",
     "fields": [

@@ -66,7 +66,13 @@ How settings work: [configuration](../04-configuration.md).
 
 ## Connections
 
-- Service: pharmacy-core. Contract: 5 files, 100 operations.
+- Service: pharmacy-core. Contract: 5 files, 101 operations.
+<!-- BEGIN FROM MODULE-MAP -->
+- Tables (37, in the database of pharmacy-core, schema `medicuria_pharmacy`): every table.
+- Sends: own outbox, read by nobody yet.
+- Receives: medication orders and stops from M08 (worker m13-feed-relay); payment state asked from M19; release asked from M08. A refused prescription is reported to M08, once per refusal, and its prescriber gets a message (needs the connection `MEDICURIA_M13_REFUSALS_*`).
+- Code, web folders and first tests: [module map](../../architecture/MODULE-MAP.md).
+<!-- END FROM MODULE-MAP -->
 - Prescriptions, changes and stops come from prescribing (M08).
 - Billing (M19) charges the medicine once, when the prescription reaches the pharmacy, and says whether it is paid.
 - New stock comes from stores (M22) and procurement (M21).

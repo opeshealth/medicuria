@@ -137,3 +137,6 @@ table.roundList tr[data-urgent] td:first-child{border-left:1.5px solid var(--dan
 table.roundList tr[data-urgent] td:last-child{border-right:1px solid var(--danger)}
 /* Visual pass 19 Dec: the drawn sheet's ".cx h1" (28px) outranked .title; the drawn .g4head h1 is 23px / 1.25. */
 .head .title.title{font-size:23px;line-height:1.25;margin:0}
+/* The first opening on a device: one button for each ward, one under the other on a phone. */
+.wardChoice{display:flex;flex-wrap:wrap;gap:var(--space-2,8px)}
+@media (max-width:640px){.wardChoice{flex-direction:column}.wardChoice>button{width:100%;min-height:48px}}

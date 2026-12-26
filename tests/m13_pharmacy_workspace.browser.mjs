@@ -89,6 +89,11 @@ try{
  await page.locator("#ph-id").selectOption(D);await answer(true);await page.waitForFunction(id=>document.querySelector("#ph-id")?.value===id&&!document.querySelector("#ph-r"),D);
  await page.locator("#ph-id").selectOption(D2);await shows(D2);readHold.resolve();readHold=null;await lateRead;await page.waitForTimeout(100);
  assert.equal(await page.locator("#ph-id").inputValue(),D2);assert.equal(await page.locator("#ph-q").inputValue(),"3");assert.equal(await page.locator("#ph-r").inputValue(),"");assert.equal(await page.getByText("SYNTHETIC_BATCH_A",{exact:false}).count(),0);pass();
+ // Changing one's mind in the very moment the old form leaves the screen: nothing typed is there any more, so no question may hold up the choice.
+ readHold=defer();
+ await page.evaluate(id=>{const watch=new MutationObserver(()=>{if(document.querySelector("#ph-r"))return;watch.disconnect();const list=document.querySelector("#ph-id");list.value=id;list.dispatchEvent(new Event("change",{bubbles:true}));window.__switched=true;});watch.observe(document.body,{childList:true,subtree:true});},D2);
+ await page.locator("#ph-id").selectOption(D);await answer(true);await page.waitForFunction(()=>window.__switched===true);await shows(D2);
+ assert.equal(await page.locator("dialog[open]").count(),0,"no question about a form that is not shown");readHold.resolve();readHold=null;pass();
  // The sign-in ended while a record is read: the page stays open and says so, and a record that was not read is not shown.
  // Another person who takes the screen finds nothing of either record.
  await page.locator("#ph-r").fill("SYNTHETIC RECIPIENT");denial=401;await page.locator("#ph-id").selectOption(D);await answer(true);

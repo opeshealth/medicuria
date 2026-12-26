@@ -103,7 +103,7 @@ test('billing prints a proforma of an account; insurers are named as the account
   assert.deepEqual(sent(calls).map((c) => [c.path, c.body]), [[at(`proformas/${ACC}`), { locale: 'en' }], [at('remittances'), { locale: 'en', payerRef: 'Insurer A' }]]);
 });
 test('each job sees the papers its rights allow, and no others', () => {
-  const see = (job, d, screen, of) => shownButtons(d, screen, SPEC.screens[`${d}:${screen}`], of, { desk: d, role: null, held: jobOf(job).rights }).map((b) => b.key);
+  const see = (job, d, screen, of, held = jobOf(job).rights) => shownButtons(d, screen, SPEC.screens[`${d}:${screen}`], of, { desk: d, role: null, held }).map((b) => b.key);
   const has = (list, ...k) => { for (const x of k) assert.ok(list.includes(x), x); };
   has(see('jobcashier', 'cashier', 'w-my-shift', 'record'), 'Cash book', 'Denomination count sheet', 'Bank or mobile money deposit slip');
   has(see('jobcashier', 'cashier', 'w-receipts-refunds', 'page'), 'Reprint a receipt');
@@ -112,7 +112,10 @@ test('each job sees the papers its rights allow, and no others', () => {
   has(see('jobbillingandinsuranceofficer', 'insurance', 'w-claims-and-shift-report', 'record'), 'Insurer remittance', 'Prior authorization request');
   has(see('jobcashier', 'cashier', 'w-price-list', 'record'), 'Price list', 'Ask to change a price');
   assert.ok(!see('jobcashier', 'cashier', 'w-price-list', 'page').includes('Preview quotation'));
-  assert.ok(!see('jobfinancemanager', 'finance', 'w-receipts-refunds', 'record').includes('Print receipt'));
+  // The finance manager prints the books since 25 December (m19:print, job_roles_added_rights_v2.sql); the same job without that right does not.
+  has(see('jobfinancemanager', 'finance', 'w-receipts-refunds', 'record'), 'Print receipt');
+  const noPrint = jobOf('jobfinancemanager').rights.filter((r) => r !== 'm19:print');
+  assert.ok(!see('jobfinancemanager', 'finance', 'w-receipts-refunds', 'record', noPrint).includes('Print receipt'));
   has(see('jobfinancemanager', 'finance', 'w-receipts-refunds', 'record'), 'Payment receipt');
 });
 test('every button here names its rights, speaks French and stays short', () => {
