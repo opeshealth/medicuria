@@ -59,7 +59,7 @@ function useMedicineBook():MedicineRead{
  return book;
 }
 export type MedicineNames=((code:unknown)=>string)&{/** Whether the medicines list was read. */state:MedicineListState;/** Ids of the list entries, as the pharmacy carries them. */ids:string[];list:{code:string;name:string}[];/** The medicines to choose from when a batch or a change of medicine is saved. */entries:MedicineEntry[];detailOf:(code:unknown)=>MedicineDetailInfo|null;
- /** A typed quantity in packs of this medicine ("2 × box of 14 (28 in all)"); empty when the medicine carries no pack note. */
+ /** A typed quantity in packs of this medicine ("2 boxes of 14 = 28 in all"); empty when the medicine carries no pack note. */
  packs:(code:unknown,quantity:unknown)=>string};
 export function useMedicineNames(lang:Lang):MedicineNames{
  const {names,details,entries,state}=useMedicineBook();

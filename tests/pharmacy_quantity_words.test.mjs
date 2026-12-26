@@ -1,6 +1,6 @@
 // A quantity on the pharmacy pages is written as staff read it, never as the record holds it (6.0000 UNIT).
 import test from "node:test";import assert from "node:assert/strict";import {readFileSync} from "node:fs";
-import {otherUnitWords,quantityWords,sameUnit} from "../apps/web/lib/pharmacy/quantity-words.mjs";
+import {otherRuleWords,otherUnitWords,quantityWords,sameUnit} from "../apps/web/lib/pharmacy/quantity-words.mjs";
 test("the amount loses its empty decimals and the unit is a word",()=>{
  assert.equal(quantityWords("6.0000","UNIT","en"),"6 units");assert.equal(quantityWords("1.0000","UNIT","en"),"1 unit");
  assert.equal(quantityWords("6.0000","UNIT","fr"),"6 unités");assert.equal(quantityWords("2.5000","ML","fr"),"2,5 ml");
@@ -34,7 +34,16 @@ test("a batch in another unit is not offered as stock, and the drawer says what 
  assert.equal(otherUnitWords("E-A1","TABLET","UNIT","en"),"Batch E-A1 is recorded in tablets, the prescription in units. It cannot be given. Take it out of stock, then receive it again in units.");
  assert.match(otherUnitWords("E-A1","TABLET","UNIT","fr"),/enregistré en comprimés, l’ordonnance en unités/);
  const drawer=readFileSync(new URL("../apps/web/components/pharmacy/drawn/dispense.tsx",import.meta.url),"utf8");
- assert.match(drawer,/onShelf\(b\)&&sameUnit\(b\.unit,row\.unit\)/);assert.match(drawer,/noStock=otherUnit\?otherUnitWords/);
+ assert.match(drawer,/onShelf\(b\)&&sameUnit\(b\.unit,row\.unit\)/);assert.match(drawer,/noStock=otherRule\?otherRuleWords\(s\(row\.unit\),ruleUnit,lang\):otherUnit\?otherUnitWords/);
+ assert.match(drawer,/if\(!fefo\|\|otherRule\)return setErr\(noStock\)/,"nothing is reserved when the rule counts another unit");
+});
+test("a prescription in another unit than the medicine's rule names the doctor, never the stock",()=>{
+ assert.equal(otherRuleWords("TABLET","UNIT","en"),'The prescription is written in tablets, this medicine is counted in units. It cannot be given like this. Press "Ask the doctor": the doctor stops it and writes it again in units.');
+ assert.match(otherRuleWords("TABLET","UNIT","fr"),/écrite en comprimés, ce médicament est compté en unités/);
+});
+test("a new batch is offered only in the unit of the medicine's rule",()=>{
+ const page=readFileSync(new URL("../apps/web/components/pharmacy/drawn/PharmacyDrawnPages.tsx",import.meta.url),"utf8");
+ assert.match(page,/forBatch=governed\?units\.filter\(\(\[v\]\)=>v===governed\):units/);assert.equal((page.match(/orBatch\.map\(/g)??[]).length,2);
 });
 test("the birth date in a drawer's title is a day, without a time zone",()=>{
  const data=readFileSync(new URL("../apps/web/components/pharmacy/drawn/data.ts",import.meta.url),"utf8");

@@ -11,7 +11,8 @@ import {bff} from "../../lib/clinical-bff";
 import {cachedGetJson} from "../../lib/request-cache.mjs";
 import {medicationCall} from "../../lib/medication/client";
 import {routeWords} from "../../lib/medication/route-words.mjs";
-import {quantityInPacks} from "../../lib/pharmacy/selling-unit.mjs";
+import {PACK_UNIT,packFieldLabel} from "../../lib/pharmacy/selling-unit.mjs";
+import {PackQuantity} from "../medication/PackQuantity";
 import {askClearNumber} from "../../lib/clear-number";
 import {weightInKg} from "../../lib/pharmacy/dose-line.mjs";
 import {matchReasonReady,type AllergyMatch} from "../../lib/medication/allergy-match.mjs";
@@ -432,10 +433,10 @@ export function ConsultationDrawers({
   const doseAsk=askClearNumber(rx.dose,fr),qtyAsk=askClearNumber(rx.qty,fr);
   if(doseAsk||qtyAsk){setFeedback({ok:false,msg:doseAsk?(fr?"Dose : ":"Dose: ")+doseAsk:(fr?"Quantité à délivrer : ":"Quantity to dispense: ")+qtyAsk});return;}
   const dose=quantity(rx.dose,rx.unitSystem,rx.unitCode),duration=quantity(rx.duration,rx.durationSystem,rx.durationUnit);
-  // The pharmacy dispenses a quantity: without one the order never reaches its queue. A counted dose unit (tablet) is also the
-  // dispensing unit; a measured one (mg, ml) is not: the stock is counted in boxes, tablets or bottles, so "20 mg to dispense" could not be reserved.
+  // The pharmacy dispenses a quantity: without one the order never reaches its queue. It is counted as
+  // the medicine is sold (UNIT, filled in by itself); the unit of the dose (mg, tablet) never becomes the unit to hand over: neither stock nor price is counted in it.
   if(dispenseUnitNeeded(rx.unitCode,rx.qtyUnit)){
-   setFeedback({ok:false,msg:fr?"Choisissez l’unité à délivrer : ce que la pharmacie remet (unité, comprimé, flacon), pas l’unité de dose.":"Choose the dispensing unit: what the pharmacy hands over (unit, tablet, bottle), not the dose unit."});return;
+   setFeedback({ok:false,msg:fr?"Choisissez l’unité à délivrer : ce que la pharmacie remet (unité telle que vendue : boîte, flacon), pas l’unité de dose.":"Choose the dispensing unit: what the pharmacy hands over (unit as sold: box, bottle), not the dose unit."});return;
   }
   const dispense=quantity(rx.qty,rx.qtySystem||rx.unitSystem,rx.qtyUnit||rx.unitCode);
   if(!dispense||!rx.qty.trim()||!rx.entry||!/^[1-9][0-9]*$/.test(rx.version)||!dose||duration===null||![rx.routeSystem,rx.routeCode,rx.freqSystem,rx.freqCode].every(x=>x.trim())||!rx.indication.trim()){
@@ -666,10 +667,10 @@ export function ConsultationDrawers({
      </div>
      <TerminologyPicker kind="duration" id="cvw-rx-d" lang={locale} systemLabel={fr?"Système d’unité de durée":"Duration unit system"} codeLabel={fr?"Unité de durée":"Duration unit"} system={rx.durationSystem} code={rx.durationUnit} onChange={(sys,c)=>setRx(x=>({...x,durationSystem:sys,durationUnit:c}))}/>
      <div className="cvw-form-row">
-      <label>{fr?"Quantité à délivrer":"Quantity to dispense"} <span aria-hidden="true">*</span><input type="text" inputMode="decimal" required aria-required="true" aria-invalid={tried&&(!/^[0-9]{1,6}([.][0-9]{1,4})?$/.test(rx.qty.trim())||!!askClearNumber(rx.qty,fr))||undefined} aria-describedby="cvw-rx-packs" value={rx.qty} maxLength={12} onChange={e=>setRxField("qty")(e.target.value)}/></label>
-      <p id="cvw-rx-packs" className="cvw-tile-meta" aria-live="polite">{quantityInPacks(rx.qty,rx.formulation,locale)}</p>
+      <label>{(rx.qtyUnit===""||rx.qtyUnit===PACK_UNIT)&&packFieldLabel(rx.formulation,locale)||(fr?"Quantité à délivrer":"Quantity to dispense")} <span aria-hidden="true">*</span><input id="cvw-rx-qty" type="text" inputMode="decimal" required aria-required="true" aria-invalid={tried&&(!/^[0-9]{1,6}([.][0-9]{1,4})?$/.test(rx.qty.trim())||!!askClearNumber(rx.qty,fr))||undefined} aria-describedby="cvw-rx-packs" value={rx.qty} maxLength={12} onChange={e=>setRxField("qty")(e.target.value)}/></label>
      </div>
-     <TerminologyPicker kind="unit" id="cvw-rx-n" lang={locale} systemLabel={fr?"Système d’unité à délivrer":"Dispensing unit system"} codeLabel={fr?"Unité à délivrer (ce que la pharmacie remet)":"Dispensing unit (what the pharmacy hands over)"} system={rx.qtySystem} code={rx.qtyUnit} onChange={(sys,c)=>setRx(x=>({...x,qtySystem:sys,qtyUnit:c}))}/>
+     <PackQuantity id="cvw-rx-packs" quantity={rx.qty} unit={rx.qtyUnit} formulation={rx.formulation} lang={locale} onChange={setRxField("qty")}/>
+     <TerminologyPicker kind="unit" id="cvw-rx-n" lang={locale} preset={PACK_UNIT} systemLabel={fr?"Système d’unité à délivrer":"Dispensing unit system"} codeLabel={fr?"Unité à délivrer (ce que la pharmacie remet)":"Dispensing unit (what the pharmacy hands over)"} system={rx.qtySystem} code={rx.qtyUnit} onChange={(sys,c)=>setRx(x=>({...x,qtySystem:sys,qtyUnit:c}))}/>
      <div className="cvw-sig-box" aria-live="polite"><strong>{fr?"Posologie lisible (Sig)":"Live Patient Sig Preview"}:</strong> {sigPreview||(fr?"Complétez dose, unité, voie et fréquence pour voir la posologie.":"Complete dose, unit, route and frequency to see the instructions.")}</div>
      <label>{fr?"Indication":"Indication"} <span aria-hidden="true">*</span><input type="text" required aria-required="true" aria-invalid={tried&&!rx.indication.trim()||undefined} value={rx.indication} maxLength={390} onChange={e=>setRxField("indication")(e.target.value)}/></label>
      {/* The diagnoses this visit already holds: one press writes one here. Never written without that press. */}

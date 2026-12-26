@@ -622,7 +622,9 @@ function useUnits(m:string,med:ReturnType<typeof useMedicineNames>,stock:Row[]|n
  const ruleUnit=(id:string)=>{const product=med.entries.find(e=>e.id===id)?.code,active=rules?.filter(q=>s(q.status)==="ACTIVE"),b=(active?.find(q=>s(q.configKey)===id)??active?.find(q=>s(q.configKey)===product))?.body;try{return s((typeof b==="string"?JSON.parse(b) as Row:b as Row|undefined)?.unit);}catch{return "";}};
  const governed=m?ruleUnit(m):"",held=[...new Set([governed,...(stock??[]).map(b=>s(b.unit))].filter(Boolean))];
  const units=[...held.map(v=>[v,stateLabel(v,"en"),stateLabel(v,"fr")] as const),...UNITS.filter(([en])=>!held.some(h=>h.toLowerCase()===en.toLowerCase())).map(([en,fr])=>[en,en,fr] as const)];
- return {governed,units,own:(id:string)=>ruleUnit(id)||s(stock?.find(b=>isBatchOf(b,id))?.unit)};
+ // A new batch of a medicine with a rule is offered in the unit of the rule only: in another unit it could never be given.
+ const forBatch=governed?units.filter(([v])=>v===governed):units;
+ return {governed,units,forBatch,own:(id:string)=>ruleUnit(id)||s(stock?.find(b=>isBatchOf(b,id))?.unit)};
 }
 /**
  * Receive delivery in one go (22 December 2026): the medicine, its batch (one already registered, or a new one with its number, expiry and unit),
@@ -663,7 +665,7 @@ export function ReceiveForm({codes,batch="",onBatch,start,done}:{/** Only this m
   {!f.batchId&&<><Field label={say("Batch number *","Numéro de lot *")}><input value={f.batchNo} maxLength={60} onChange={e=>set("batchNo",e.target.value)}/></Field>
    <Field label={say("Expiry (MM/YYYY) *","Péremption (MM/AAAA) *")}><input value={f.expiry} inputMode="numeric" maxLength={7} placeholder={say("MM/YYYY","MM/AAAA")} onChange={e=>set("expiry",e.target.value)}/></Field>
    {lastDayOf(f.expiry)&&lastDayOf(f.expiry)<facilityToday()&&<Note tone="warn" icon={AlertTriangle}>{say("This expiry is in the past. Check the box.","Cette péremption est passée. Vérifiez la boîte.")}</Note>}
-   <Field label={say("Unit *","Unité *")}><select value={unit} onChange={e=>set("unit",e.target.value)}><option value="">{say("Choose…","Choisir…")}</option>{units.units.map(([v,en,fr])=><option key={v} value={v}>{say(en,fr)}</option>)}</select></Field>
+   <Field label={say("Unit *","Unité *")}><select value={unit} onChange={e=>set("unit",e.target.value)}><option value="">{say("Choose…","Choisir…")}</option>{units.forBatch.map(([v,en,fr])=><option key={v} value={v}>{say(en,fr)}</option>)}</select></Field>
    {units.governed&&unit&&unit!==units.governed&&<Note tone="warn" icon={AlertTriangle}>{say(`The rule of this medicine uses ${stateLabel(units.governed,lang)}. A batch in another unit cannot be given.`,`La règle de ce médicament utilise ${stateLabel(units.governed,lang)}. Un lot dans une autre unité ne pourra pas être remis.`)}</Note>}</>}
   <Field label={say("Quantity received *","Quantité reçue *")}><input type="number" min={1} step={1} value={f.quantity} onChange={e=>set("quantity",e.target.value)}/></Field><Packs text={medicine?med.packs(medicine,f.quantity):""}/>
   <PlacePick value={place} onChange={v=>set("place",v)} stock={stock}/>
@@ -682,10 +684,10 @@ function ProcurementPage(){
 /** Registers a batch. The expiry is typed as month and year and counts to the last day of that month. */
 export function RegisterForm({med,stock,done}:{med:ReturnType<typeof useMedicineNames>;stock:Row[]|null;done:()=>void}){
  const {lang,say}=useSay();const {post,busy}=useIo();const [m,setM]=useState(""),[n,setN]=useState(""),[x,setX]=useState(""),[u,setU]=useState(""),[err,setErr]=useState("");
- const {governed,units,own}=useUnits(m,med,stock);
+ const {governed,forBatch,own}=useUnits(m,med,stock);
  return <><Field label={say("Medicine","Médicament")}><select value={m} onChange={e=>{const v=e.target.value;setM(v);const unit=own(v);if(unit)setU(unit);}}><option value="">{say("Choose…","Choisir…")}</option>{med.entries.map(o=><option key={o.id} value={o.id}>{o.name}</option>)}</select></Field>
   <Field label={say("Batch number","Numéro de lot")}><input value={n} onChange={e=>setN(e.target.value)}/></Field><Field label={say("Expiry (MM/YYYY)","Péremption (MM/AAAA)")}><input value={x} onChange={e=>setX(e.target.value)}/></Field>
-  <Field label={say("Unit","Unité")}><select value={u} onChange={e=>setU(e.target.value)}><option value="">{say("Choose…","Choisir…")}</option>{units.map(([v,en,fr])=><option key={v} value={v}>{say(en,fr)}</option>)}</select></Field>
+  <Field label={say("Unit","Unité")}><select value={u} onChange={e=>setU(e.target.value)}><option value="">{say("Choose…","Choisir…")}</option>{forBatch.map(([v,en,fr])=><option key={v} value={v}>{say(en,fr)}</option>)}</select></Field>
   {governed&&u&&u!==governed&&<Note tone="warn" icon={AlertTriangle}>{say(`The rule of this medicine uses ${governed}. A batch in another unit cannot be given.`,`La règle de ce médicament utilise ${governed}. Un lot dans une autre unité ne pourra pas être remis.`)}</Note>}
   <Ok err={err} icon={Plus} off={busy&&say("Working…","En cours…")} onClick={()=>{const mm=/^(0[1-9]|1[0-2])\/(20\d\d)$/.exec(x);if(!m||!n.trim()||!mm||!u.trim())return setErr(say("Fill every field; expiry as MM/YYYY; the batch number must be new.","Remplissez chaque champ ; péremption au format MM/AAAA ; le numéro de lot doit être nouveau."));
    const last=new Date(Date.UTC(+mm[2],+mm[1],0)).toISOString().slice(0,10);

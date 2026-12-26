@@ -40,7 +40,7 @@ export async function publishedNames(systemUri:string,lang:"en"|"fr"):Promise<Re
 }
 /** Not a code: the last line of the values, which brings back the choice of the list. */
 const OTHER="__another-list__";
-export function TerminologyPicker({id,lang,systemLabel,codeLabel,system,code,onChange,required,kind}:{kind?:ListKind;id:string;lang:"en"|"fr";systemLabel?:string;codeLabel?:string;system:string;code:string;onChange:(system:string,code:string)=>void;required?:boolean}){
+export function TerminologyPicker({id,lang,systemLabel,codeLabel,system,code,onChange,required,kind,preset}:{kind?:ListKind;/** A code written by itself while the field is empty, only when the published list holds it. Never for a dose, a route or a time. */preset?:string;id:string;lang:"en"|"fr";systemLabel?:string;codeLabel?:string;system:string;code:string;onChange:(system:string,code:string)=>void;required?:boolean}){
  const t=text[lang];
  const [systems,setSystems]=useState<{kind:"loading"}|{kind:"ok";items:Sys[]}|{kind:"denied"|"fail"}>({kind:"loading"});
  const [concepts,setConcepts]=useState<{systemUri:string;kind:"loading"|"ok"|"fail";items:Concept[]}|null>(null);
@@ -63,6 +63,11 @@ export function TerminologyPicker({id,lang,systemLabel,codeLabel,system,code,onC
   })();
   return()=>controller.abort();
  },[chosen?.id,chosen?.systemUri]);
+ const presetOf=preset&&quiet&&!code&&concepts?.kind==="ok"&&concepts.systemUri===own?.systemUri&&concepts.items.some(c=>c.code===preset)?own.systemUri:"";
+ useEffect(()=>{if(presetOf&&preset)onChange(presetOf,preset);
+  // The callback of the form is new at every drawing; the field is written once, when the list is there and the field is empty.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[presetOf,preset]);
  const typed=systems.kind==="denied"||systems.kind==="fail"||(concepts?.kind==="fail");
  if(typed)return <>
   <p role="status" className="form-note field-wide">{systems.kind==="denied"?t.denied:t.fail}</p>

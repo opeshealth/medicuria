@@ -764,7 +764,7 @@ async function prescribeOne(page, s, name) {
   await choose(drawer.locator("#cvw-rx-r"), "ORAL", "the route");
   await chooseList(drawer, "q", RX.frequencies, "the frequency list");
   await choose(drawer.locator("#cvw-rx-q-c"), "THREE_TIMES_DAILY", "the frequency");
-  await drawer.getByLabel(/^Quantity to dispense/).first().fill(RX.quantity);
+  await drawer.locator("#cvw-rx-qty").fill(RX.quantity);
   await chooseList(drawer, "n", RX.units, "the dispensing unit list");
   await choose(drawer.locator("#cvw-rx-n-c"), "UNIT", "the dispensing unit");
   await drawer.getByLabel(/^Indication/).first().fill("SYNTHETIC fever and headache");

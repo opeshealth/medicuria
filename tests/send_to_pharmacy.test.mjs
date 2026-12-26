@@ -2,6 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { otherUnitAsked } from "../apps/web/lib/pharmacy/selling-unit.mjs";
 import { sendToPharmacy, notSentText, dispenseUnitNeeded, INTERACTION_ACK } from "../apps/web/lib/medication/send-to-pharmacy.mjs";
 
 const ok = (data) => ({ ok: true, status: 200, data }), no = (status, error) => ({ ok: false, status, error });
@@ -64,10 +65,18 @@ test("the consultation drawer sends the dispense quantity and calls the one-acti
 
 test("a dose measured in mg or ml never becomes the unit the pharmacy hands over", () => {
   // The pharmacy counts boxes, tablets and bottles: "20 mg to dispense" matches no stock and could not be reserved.
-  for (const dose of ["MG", "mg", "G", "MCG", "ML", "IU"]) assert.equal(dispenseUnitNeeded(dose, ""), true, dose);
-  for (const [dose, chosen] of [["MG", "UNIT"], ["ML", "ML"], ["UNIT", ""], ["TABLET", ""], ["", ""]]) assert.equal(dispenseUnitNeeded(dose, chosen), false, dose + "/" + chosen);
+  for (const dose of ["MG", "mg", "G", "MCG", "ML", "IU", "TABLET", "CAPSULE"]) assert.equal(dispenseUnitNeeded(dose, ""), true, dose);
+  for (const [dose, chosen] of [["MG", "UNIT"], ["ML", "ML"], ["UNIT", ""], ["TABLET", "UNIT"], ["", ""]]) assert.equal(dispenseUnitNeeded(dose, chosen), false, dose + "/" + chosen);
   const ui = readFileSync("apps/web/components/consultation/ConsultationDrawers.tsx", "utf8");
   assert.match(ui, /if\(dispenseUnitNeeded\(rx\.unitCode,rx\.qtyUnit\)\)\{/);
+});
+
+test("the quantity to hand over is counted as the medicine is sold, and another unit is said", () => {
+  assert.equal(otherUnitAsked("UNIT", "pack B/25", "en"), ""); assert.equal(otherUnitAsked("", "pack B/25", "en"), "");
+  assert.match(otherUnitAsked("TABLET", "pack B/25", "en"), /as it is sold \(sold per box of 25\)/); assert.match(otherUnitAsked("TABLET", "", "fr"), /tel qu’il est vendu\. Dans/);
+  assert.match(readFileSync("apps/web/components/consultation/ConsultationDrawers.tsx", "utf8"), /id="cvw-rx-n" lang=\{locale\} preset=\{PACK_UNIT\}/);
+  const picker = readFileSync("apps/web/components/medication/TerminologyPicker.tsx", "utf8");
+  assert.match(picker, /preset&&quiet&&!code&&/, "a unit a person chose is never replaced"); assert.match(picker, /concepts\.items\.some\(c=>c\.code===preset\)/, "only a published value");
 });
 
 test("a hospital that is not set up yet is named as the reason, never a passing failure", () => {

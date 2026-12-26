@@ -34,7 +34,8 @@ import {GAP_REASON_MAX,gapMinutes,gapReasonReady,gapWords} from "../../lib/medic
 import {reasonNeeded,unknownInputs,unknownTick} from "../../lib/medication/unknown-inputs.mjs";
 import {AllergyMatchNotice,AllergyReading,StoredAllergyReading,type AllergyChoice,type StoredReading} from "./AllergyReading";
 import {routeWords} from "../../lib/medication/route-words.mjs";
-import {quantityInPacks} from "../../lib/pharmacy/selling-unit.mjs";
+import {PACK_UNIT,packFieldLabel} from "../../lib/pharmacy/selling-unit.mjs";
+import {PackQuantity} from "./PackQuantity";
 import {Badge,CheckField,ConfirmDialog,FacilityDateTimeInput,Field as KitField,FormActions,FormSection,PatientBanner,RequiredNote,StateMessage,TabList,TabPanel,facilityInputToIso,getFacilityZoneLabel} from "../dashboards/kit";
 import type {Column} from "../dashboards/kit";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
@@ -469,7 +470,8 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
      <CheckField id="e-an" lang={lang} label={t("asNeeded")} checked={editor.asNeeded} onChange={v=>setEditor(x=>({...x,asNeeded:v}))}/></FormSection>
     <FormSection legend={t("supplyLegend")} columns={2} note={t("tripleHint")}>
      <Field id="e-du" lang={lang} numeric wide label={t("duration")} value={editor.duration} onChange={set("duration")}/><TerminologyPicker kind="duration" id="e-du2" lang={lang} systemLabel={t("durationSystem")} codeLabel={t("durationUnit")} system={editor.durationSystem} code={editor.durationUnit} onChange={(sys,c)=>setEditor(x=>({...x,durationSystem:sys,durationUnit:c}))}/>
-     <Field id="e-q" lang={lang} numeric wide label={t("dispenseQty")} value={editor.dispense} onChange={set("dispense")} hint={quantityInPacks(editor.dispense,formulation,lang)||undefined}/><TerminologyPicker kind="unit" id="e-q2" lang={lang} systemLabel={t("dispenseSystem")} codeLabel={t("dispenseUnit")} system={editor.dispenseSystem} code={editor.dispenseUnit} onChange={(sys,c)=>setEditor(x=>({...x,dispenseSystem:sys,dispenseUnit:c}))}/></FormSection>
+     <Field id="e-q" lang={lang} numeric wide label={(editor.dispenseUnit===""||editor.dispenseUnit===PACK_UNIT)&&packFieldLabel(formulation,lang)||t("dispenseQty")} value={editor.dispense} onChange={set("dispense")}/><TerminologyPicker kind="unit" id="e-q2" lang={lang} preset={editor.dispense.trim()?PACK_UNIT:undefined} systemLabel={t("dispenseSystem")} codeLabel={t("dispenseUnit")} system={editor.dispenseSystem} code={editor.dispenseUnit} onChange={(sys,c)=>setEditor(x=>({...x,dispenseSystem:sys,dispenseUnit:c}))}/>
+     <PackQuantity id="e-q-packs" quantity={editor.dispense} unit={editor.dispenseUnit} formulation={formulation} lang={lang} onChange={set("dispense")}/></FormSection>
     <FormSection legend={t("indicationLegend")} columns={2} note={t("indicationHint")}>
      <Field id="e-i" lang={lang} wide label={t("indication")} value={editor.indication} onChange={set("indication")}/>
      {encDx.state==="ok"&&encDx.rows.length>0

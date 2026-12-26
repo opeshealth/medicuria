@@ -56,10 +56,11 @@ export async function sendToPharmacy(call,orderId,commandId,allergiesReadDigest,
  if(done.error==="review_required"&&ruleCodes)return ruleCodes.length?{sent:false,reason:"rule_reason_needed",reasons:ruleCodes}:{sent:false,reason:"reason_list_empty"};
  return {sent:false,reason:done.status===403?(ruleWhy||ixWhy?"reason_not_permitted":"not_permitted"):done.error||"unavailable"};
 }
-/** Units that measure a dose. The pharmacy counts what it hands over (box, tablet, bottle), so these never become the dispensing unit by default. */
-const MEASURED=new Set(["KG","G","MG","MCG","UG","NG","L","DL","ML","CL","UL","IU","[IU]","MIU","U","MEQ","MMOL","MOL","%"]);
-/** True when the prescriber must choose the dispensing unit: none was chosen and the dose is a measured amount. */
-export const dispenseUnitNeeded=(doseUnit,dispenseUnit)=>!String(dispenseUnit??"").trim()&&MEASURED.has(String(doseUnit??"").trim().toUpperCase());
+/**
+ * True when the prescriber must choose the dispensing unit: none was chosen and the dose is in another unit than UNIT. The pharmacy's rules, stock and prices
+ * count a medicine as it is sold (UNIT: one box, one bottle), so neither "20 mg" nor "9 tablets" of a dose may become the quantity to hand over.
+ */
+export const dispenseUnitNeeded=(doseUnit,dispenseUnit)=>!String(dispenseUnit??"").trim()&&!["","UNIT"].includes(String(doseUnit??"").trim().toUpperCase());
 /** What to tell the prescriber when the order stayed a draft. */
 export function notSentText(reason,fr){
  const text={

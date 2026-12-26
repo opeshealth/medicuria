@@ -7,6 +7,12 @@ export function quantityWords(quantity,unit,lang){
 }
 /** Whether a batch is recorded in the unit of the prescription. A unit that is not written hides nothing: the service decides. */
 export const sameUnit=(a,b)=>{const x=String(a??"").trim().toUpperCase(),y=String(b??"").trim().toUpperCase();return !x||!y||x===y;};
+/** The prescription is written in another unit than the hospital's rule of the medicine: no batch can ever fit, so only the prescriber can put it right. */
+export function otherRuleWords(unit,ruleUnit,lang){
+ const word=u=>quantityWords(2,u,lang).replace(/^2 ?/,"");
+ return lang==="fr"?`L’ordonnance est écrite en ${word(unit)}, ce médicament est compté en ${word(ruleUnit)}. Il ne peut pas être remis ainsi. Appuyez sur « Demander au médecin » : le médecin l’arrête et la réécrit en ${word(ruleUnit)}.`
+  :`The prescription is written in ${word(unit)}, this medicine is counted in ${word(ruleUnit)}. It cannot be given like this. Press "Ask the doctor": the doctor stops it and writes it again in ${word(ruleUnit)}.`;
+}
 /** Why boxes on the shelf cannot be given: they were recorded in another unit than prescriptions use, with what to do about it. */
 export function otherUnitWords(batchNo,batchUnit,unit,lang){
  const word=u=>quantityWords(2,u,lang).replace(/^2 ?/,"");
