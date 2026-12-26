@@ -87,7 +87,7 @@ type Diagnosis={diagnosisId:string;code:string;display:string;certainty?:string;
 type MedOrder={orderId:string;medication:string;doseLine:string;/** The row as read, so that the dose follows the page's language. */raw?:Record<string,unknown>;status:string;openStop:boolean;reviewRequired:boolean;priority?:string;updatedAt?:string;prescriberId?:string};
 type DispenseRow={dispenseId:string;status:string;quantity:string;unit:string;handedOverAt:string|null;handedOverQuantity:string|null;handedOverUnit:string|null};
 type LabOrder={indication?:string;priority?:string;orderId:string;encounter:string;requestedAt:string;status:string;tests:OrderTest[];specimenStatus:string|null};
-type LabResult={resultId:string;testCode:string;analyteCode:string;value:string;unit:string;interpretation:string;status:string};
+type LabResult={resultId:string;testCode:string;analyteCode:string;value:string;unit:string;interpretation:string;status:string;/** The outside laboratory that gave this answer. */outside?:string};
 type ImagingReq={question?:string;requestId:string;encounter:string;accessionNumber:string;procedureDisplay:string;modalityCode:string;lifecycleState:string};
 type ImagingRes={id:string;requestId:string;accessionNumber:string;procedureDisplay:string;criticalFinding:boolean;verifiedAt:string|null;kind:string};
 type ReferralRow={id:string;status:string;urgency:string;side:string;updatedAt:string|null};
@@ -133,7 +133,7 @@ const T={
   tabsLabel:"Chart sections",
   tab_overview:"Overview",tab_vitals:"Vitals",tab_notes:"Notes and diagnoses",tab_meds:"Medicines",tab_diagnostics:"Lab and imaging",tab_history:"Allergies and history",tab_visits:"Visits",tab_followup:"Referrals and follow-up",
   backOne:"Back to the consultation",moreActions:"More for this patient",document:"Document",medicineOpen:"Open",viewResult:"View result",ready:"Result ready",critResult:"Critical",outside:"Out of range",normal:"Normal",resultUnread:"Result could not be read",noKnownAllergy:"No known allergies",lastVisit:"Last visit {d}",visitsUnread:"Earlier visits could not be read.",problemsUnread:"Earlier problems could not be read.",untitled:"Consultation note",
-  actions:"Actions for this patient",a_admit:"Admit",a_discharge_plan:"Plan discharge",takenAt:"Taken",upFrom:"up from",downFrom:"down from",sameAs:"same as before",stepOf:"step",of:"of",dispensedNot:"Not yet dispensed",dispensedGiven:"Given to patient",atPharmacy:"At pharmacy",reason:"Reason for visit",noReason:"No reason recorded by triage for this visit.",todo:"To do this visit",waiting:"Results waiting",noWaiting:"No result waiting.",
+  actions:"Actions for this patient",a_admit:"Admit",a_discharge_plan:"Plan discharge",takenAt:"Taken",upFrom:"up from",downFrom:"down from",sameAs:"same as before",stepOf:"step",of:"of",dispensedNot:"Not yet dispensed",dispensedGiven:"Given to patient",atPharmacy:"At pharmacy",reason:"Reason for visit",noReason:"No reason recorded by triage for this visit.",todo:"To do this visit",waiting:"Results waiting",noWaiting:"No result waiting.",enteredWaiting:"Entered, waiting for a second person",outsideLab:"Outside laboratory:",
   lastVisits:"Last visits",visitsTitle:"Visits of this patient",noVisits:"No other visit could be found in the loaded lists.",seeAll:"See all",viewVisit:"View",openRecord:"Patient record",problems:"Active problems",sinceDate:"since {d}",stepView:"Step view",backProfile:"Back to profile",
   visitsNote:"Visits are listed from the lab, imaging, referral and appointment records read for this patient. Open the encounter worklist for the full history.",
   vitals:"Latest vitals for this visit",noVitals:"No vitals recorded for this visit yet.",trend:"Trend",chartFor:"Show trend for",systolic:"Systolic",diastolic:"Diastolic",
@@ -171,7 +171,7 @@ const T={
   tabsLabel:"Sections du dossier",
   tab_overview:"Vue d’ensemble",tab_vitals:"Constantes",tab_notes:"Notes et diagnostics",tab_meds:"Médicaments",tab_diagnostics:"Laboratoire et imagerie",tab_history:"Allergies et antécédents",tab_visits:"Consultations",tab_followup:"Orientations et suivi",
   backOne:"Retour à la consultation",moreActions:"Autres actions pour ce patient",document:"Document",medicineOpen:"Ouvrir",viewResult:"Voir le résultat",ready:"Résultat disponible",critResult:"Critique",outside:"Hors norme",normal:"Normal",resultUnread:"Résultat non lu",noKnownAllergy:"Aucune allergie connue",lastVisit:"Dernière consultation le {d}",visitsUnread:"Les consultations antérieures n’ont pas pu être lues.",problemsUnread:"Les problèmes antérieurs n’ont pas pu être lus.",untitled:"Note de consultation",
-  actions:"Actions pour ce patient",a_admit:"Hospitaliser",a_discharge_plan:"Planifier la sortie",takenAt:"Mesuré",upFrom:"en hausse depuis",downFrom:"en baisse depuis",sameAs:"inchangé",stepOf:"étape",of:"sur",dispensedNot:"Pas encore dispensé",dispensedGiven:"Remis au patient",atPharmacy:"En pharmacie",reason:"Motif de la consultation",noReason:"Aucun motif enregistré par le triage pour cette consultation.",todo:"À faire pour cette consultation",waiting:"Résultats en attente",noWaiting:"Aucun résultat en attente.",
+  actions:"Actions pour ce patient",a_admit:"Hospitaliser",a_discharge_plan:"Planifier la sortie",takenAt:"Mesuré",upFrom:"en hausse depuis",downFrom:"en baisse depuis",sameAs:"inchangé",stepOf:"étape",of:"sur",dispensedNot:"Pas encore dispensé",dispensedGiven:"Remis au patient",atPharmacy:"En pharmacie",reason:"Motif de la consultation",noReason:"Aucun motif enregistré par le triage pour cette consultation.",todo:"À faire pour cette consultation",waiting:"Résultats en attente",noWaiting:"Aucun résultat en attente.",enteredWaiting:"Saisi, en attente d’une deuxième personne",outsideLab:"Laboratoire extérieur :",
   lastVisits:"Dernières consultations",visitsTitle:"Consultations de ce patient",noVisits:"Aucune autre consultation trouvée dans les listes chargées.",seeAll:"Tout voir",viewVisit:"Voir",openRecord:"Dossier du patient",stepView:"Vue par étapes",backProfile:"Retour au profil",sinceDate:"depuis le {d}",problems:"Problèmes actifs",
   visitsNote:"Les consultations sont reprises des dossiers de laboratoire, d’imagerie, d’orientation et de rendez-vous lus pour ce patient. Ouvrez la liste des consultations pour l’historique complet.",
   vitals:"Dernières constantes de cette consultation",noVitals:"Aucune constante enregistrée pour cette consultation.",trend:"Tendance",chartFor:"Afficher la tendance de",systolic:"Systolique",diastolic:"Diastolique",
@@ -407,6 +407,7 @@ export default function ConsultationOverview({
  const [labStatus,setLabStatus]=useState<ReadStatus>("loading");
  const [labOrders,setLabOrders]=useState<LabOrder[]>([]);
  const [labResults,setLabResults]=useState<Record<string,LabResult[]|null>>({});
+ const [labEntered,setLabEntered]=useState<Record<string,number>>({});
  const [imgStatus,setImgStatus]=useState<ReadStatus>("loading");
  const [imgRequests,setImgRequests]=useState<ImagingReq[]>([]);
  const [imgResults,setImgResults]=useState<ImagingRes[]>([]);
@@ -591,8 +592,8 @@ export default function ConsultationOverview({
     }).filter(o=>uuid.test(o.orderId));
     setLabOrders(parsed);
     setLabStatus("ready");
-    // An order the laboratory has not worked on yet has no result to read: it is known to be empty without asking.
-    const recent=parsed.slice(0,10),early=(o:LabOrder)=>/^(REQUESTED|ACCEPTED|COLLECTED|RECEIVED)$/.test(o.status),subset=recent.filter(o=>!early(o));
+    // An order nobody accepted has no result to read. Any other may have one: one sample can be verified while another is still awaited.
+    const recent=parsed.slice(0,10),early=(o:LabOrder)=>/^(REQUESTED|CANCELLED)$/.test(o.status),subset=recent.filter(o=>!early(o));
     setLabResults(prev=>({...prev,...Object.fromEntries(recent.filter(early).map(o=>[o.orderId,[]]))}));
     await Promise.allSettled(subset.map(async ord=>{
      const rr=await fetchStatus("/api/lab/proxy/orders/"+encodeURIComponent(ord.orderId)+"/results",signal);
@@ -608,6 +609,11 @@ export default function ConsultationOverview({
       interpretation:str(res.interpretation),
       status:str(res.status)
      }));
+     // The reviewed answer of an outside laboratory stands beside the hospital's own values, with the name of that laboratory.
+     for(const x of listFrom(rr.body,["outsideResults"])??[])mapped.push({resultId:str(x.sendoutId),testCode:"",analyteCode:str(x.testText),value:str(x.resultText)||"—",unit:"",interpretation:"",status:"VERIFIED",outside:str(x.outsideLabName)||"—"});
+     // How many values wait for the second person. The values themselves are not kept: they are not verified.
+     const entered=rlist.filter(res=>res.status==="ENTERED").length;
+     if(!signal.aborted)setLabEntered(prev=>({...prev,[ord.orderId]:entered}));
      if(!signal.aborted)setLabResults(prev=>({...prev,[ord.orderId]:mapped}));
     }));
    });
@@ -823,7 +829,7 @@ export default function ConsultationOverview({
   vitals:done?tiles.flatMap(x=>{const row=x.found.find(f=>f.row)?.row;return row?[{label:locale==="fr"?x.def.fr:x.def.en,value:row.value+(row.unit?" "+row.unit:""),at:showTime(row.measuredAt)}]:[];}):null,
   notes:notes===null?null:notes.filter(n=>!n.confidential).map(n=>({title:n.title,status:stateLabel(n.status,locale)})),
   labs:labStatus==="ready"?labOrders.map(o=>{const res=labResults[o.orderId];return {test:o.tests.map(x=>testLabel(x,testNames)).join(", ")||"—",state:stateLabel(o.status,locale),
-   results:Array.isArray(res)?res.map(r=>`${r.analyteCode||r.testCode} ${r.value}${r.unit?" "+r.unit:""}`).join("; "):""};}):null,
+   results:Array.isArray(res)?res.map(r=>`${r.analyteCode||r.testCode} ${r.value}${r.unit?" "+r.unit:""}${r.outside?" ("+r.outside+")":""}`).join("; "):""};}):null,
   imaging:imgStatus==="ready"?imgRequests.map(r=>({study:r.procedureDisplay,state:stateLabel(r.lifecycleState,locale),critical:imgResults.some(x=>x.requestId===r.requestId&&x.criticalFinding)})):null,
   referrals:refStatus==="ready"?referrals.map(r=>({urgency:stateLabel(r.urgency,locale),status:stateLabel(r.status,locale),side:stateLabel(r.side,locale),at:r.updatedAt?showTime(r.updatedAt):""})):null,
   appointments:apptStatus==="ready"?appointments.map(a=>({when:a.startsAt?showTime(a.startsAt):"",status:stateLabel(a.status,locale),where:serviceName(a.resource,locale)})):null,
@@ -887,10 +893,12 @@ export default function ConsultationOverview({
  const labLines=lines(labStatus,labOrders.filter(o=>hereOnly(o.encounter)&&!dropped.test(o.status)),o=>{
   // A result counts here only once the laboratory verified it (the read above keeps no other).
   const res=labResults[o.orderId],tones=(res??[]).map(x=>interpTone(x.interpretation)),out=tones.includes("urgent"),off=tones.includes("warning");
+  // Nobody here compared an outside laboratory's answer with a range: it is never shown as good.
+  const unjudged=(res??[]).some(x=>x.outside);
   const word=res?.length===1?[res[0].value,res[0].unit].filter(Boolean).join(" "):"",said=out?t.critResult:off?t.outside:res?.length&&tones.every(x=>x==="good")?t.normal:t.ready;
-  const unread=res===null&&labStageIndex(o.status)===4;
-  return {key:o.orderId,what:o.tests.map(x=>testLabel(x,testNames)).join(", ")||t.labRef+" "+o.orderId.slice(0,8).toUpperCase(),state:stateLabel(o.status,locale),
-   ...(res?.length?{tone:out?"urgent" as const:off?"warning" as const:"good" as const,result:word?(said===t.ready?word:word+" · "+said):said}:unread?{tone:"warning" as const,result:t.resultUnread}:{}),
+  const unread=res===null,wait=(labEntered[o.orderId]??0)>0;
+  return {key:o.orderId,what:o.tests.map(x=>testLabel(x,testNames)).join(", ")||t.labRef+" "+o.orderId.slice(0,8).toUpperCase(),state:stateLabel(o.status,locale)+(wait?" · "+t.enteredWaiting:""),
+   ...(res?.length?{tone:out?"urgent" as const:off||unjudged?"warning" as const:"good" as const,result:word?(said===t.ready?word:word+" · "+said):said}:unread?{tone:"warning" as const,result:t.resultUnread}:{}),
    view:res?.length||unread?<PatientTaskLink screen="M11-S09" patient={patientId} encounter={encounterId} order={o.orderId} className="cv1-view" aria-label={t.viewResult+": "+o.tests.map(x=>testLabel(x,testNames)).join(", ")}><Eye aria-hidden="true"/>{t.viewResult}</PatientTaskLink>:undefined};});
  const scanLines=lines(imgStatus,imgRequests.filter(x=>hereOnly(x.encounter)&&!dropped.test(x.lifecycleState)),x=>{
   const report=imgResults.find(y=>y.requestId===x.requestId);
@@ -1070,7 +1078,7 @@ export default function ConsultationOverview({
        {waitingLab.map(o=>{const at=labStageIndex(o.status);return <li key={o.orderId}><strong>{o.tests.map(x=>testLabel(x,testNames)).join(", ")||t.colTests}</strong>
         {at>=0?<span className="cvw-stages" aria-label={`${stateLabel(o.status,locale)}: ${t.stepOf} ${at+1} ${t.of} ${LAB_STAGES.length}`}>
          {LAB_STAGES.map((st,k)=><span key={st} className="cvw-stage-dot" data-done={k<=at||undefined} aria-hidden="true"/>)}<span className="cvw-tile-meta" aria-hidden="true">{t[`stage_${LAB_STAGES[at]}`]}</span></span>
-         :<span className="cvw-tags"><Badge>{stateLabel(o.status,locale)}</Badge></span>}</li>;})}
+         :<span className="cvw-tags"><Badge>{stateLabel(o.status,locale)}</Badge></span>}{(labEntered[o.orderId]??0)>0&&<span className="cvw-tags"><Badge tone="warning">{t.enteredWaiting}</Badge></span>}</li>;})}
        {waitingImg.map(r=><li key={r.requestId}><strong>{r.procedureDisplay||r.accessionNumber}</strong><span className="cvw-tags"><Badge>{stateLabel(r.lifecycleState,locale)}</Badge></span></li>)}
       </ul>}
     </section>
@@ -1121,7 +1129,7 @@ export default function ConsultationOverview({
        <td data-label={t.dxCode}>{d.code||"—"}</td><td data-label={t.dxDisplay}>{d.display}</td><td data-label={t.dxCertainty}>{d.certainty?stateLabel(d.certainty,locale):"—"}</td><td data-label={t.dxRole}>{d.role?stateLabel(d.role,locale):"—"}</td>
       </tr>)}</tbody>
      </table></div>}
-    <ReportDisease lang={locale} patientId={patientId} encounterId={encounterId} diagnoses={activeDx} results={labOrders.filter(o=>o.encounter.toLowerCase()===encounterId.toLowerCase()).flatMap(o=>labResults[o.orderId]??[])}/>
+    <ReportDisease lang={locale} patientId={patientId} encounterId={encounterId} diagnoses={activeDx} results={labOrders.filter(o=>o.encounter.toLowerCase()===encounterId.toLowerCase()).flatMap(o=>(labResults[o.orderId]??[]).filter(r=>!r.outside))}/>
    </div>
 
    <div className="cvw-section">
@@ -1203,11 +1211,12 @@ export default function ConsultationOverview({
        <ol className="cvw-stepper" aria-label={t.colOrderStep}>
         {LAB_STAGES.map((st,i)=><li key={st}><Badge tone={i<=stageIdx?"good":undefined}>{t[`stage_${st}`]}</Badge></li>)}
        </ol>
+       {(labEntered[ord.orderId]??0)>0&&<p><Badge tone="warning">{t.enteredWaiting}</Badge></p>}
        {!resList?.length?<p className="cvw-muted">{resList===undefined?t.detailNotLoaded:resList===null?t.detailsUnavailable:t.noResults}</p>:
         <div className="cvw-table-wrap"><table className="cvw-table">
          <thead><tr><th scope="col">{t.colTests}</th><th scope="col">{t.colAnalyte}</th><th scope="col">{t.colValue}</th><th scope="col">{t.colUnit}</th><th scope="col">{t.colInterp}</th></tr></thead>
          <tbody>{resList.map(r=><tr key={r.resultId||`${r.testCode}-${r.analyteCode}`}>
-          <td data-label={t.colTests}>{r.testCode?testLabel(r.testCode,testNames):"—"}</td>
+          <td data-label={t.colTests}>{r.outside?t.outsideLab+" "+r.outside:r.testCode?testLabel(r.testCode,testNames):"—"}</td>
           <td data-label={t.colAnalyte}>{r.analyteCode||"—"}</td>
           <td data-label={t.colValue}><strong>{r.value}</strong></td>
           <td data-label={t.colUnit}>{r.unit||"—"}</td>

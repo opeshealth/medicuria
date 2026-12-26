@@ -319,6 +319,8 @@ test("doctor, nurse, reception, laboratory, pharmacy, cashier, billing and finan
  assert.match(render({statuses:allAvailable(),extra:{roleProfile:"R06"}}).match(/<header[\s\S]*?<\/header>/)[0],/data-shell-all-areas/);
  // The doctor's drawing is the doctor's whole UI (owner, 13 Dec 2026: "a total swap"): no All my pages.
  assert.doesNotMatch(render({statuses:allAvailable(),extra:{roleProfile:"R01"}}).match(/<header[\s\S]*?<\/header>/)[0],/data-shell-all-areas/);
+ // With a second job (26 December 2026) the pages of that job are found there, whatever the menu of the first one.
+ for(const roleProfile of ["R01","R08","R11","R15"])assert.match(render({statuses:allAvailable(),extra:{roleProfile,severalJobs:true}}).match(/<header[\s\S]*?<\/header>/)[0],/data-shell-all-areas/,roleProfile);
  // Ward nursing tasks are no longer on the doctor's designed menu; they stay on the nurse's.
  const ids=role=>nav.roles[role].groups.flatMap(g=>g.ids);
  assert.ok(!ids("R01").includes("M10-S01")&&ids("R06").includes("M10-S01"));

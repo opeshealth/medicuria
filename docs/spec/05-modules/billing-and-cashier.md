@@ -67,6 +67,7 @@ Other pages in the menus: Price list, Reports, Check a document, Approvals, Ledg
 | `charge_capture_unpriced_retry_minutes` | Minutes before a service that could not be priced is tried again | `5` | on a page |
 | `charge_reversal_needs_second_person` | Reversing a charge waits for a second person (1 = yes, 0 = no) | `0` | on a page |
 | `claim_refused_part_written_off` | The part of a claim the insurer does not pay is written off with a credit note (1 = yes, 0 = no: the patient owes it) | `0` | on a page |
+| `consultation_accepts_unverified_transfer` | A transfer or mobile payment recorded by the cashier lets the patient go on to triage and the doctor before a second person has checked it (1 = yes, 0 = no) | `1` | on a page |
 | `consultation_fee_charge_point` | Where the consultation fee is charged: at triage arrival or when reception confirms identity | `RECEPTION` | on a page |
 | `consultation_fee_worklist_hours` | Hours of patient arrivals shown on the cashier's consultation fee list | `24` | on a page |
 | `coverage_ask_limit_and_end_date` | Ask for a limit and an end date when credit or exemption is requested at the cashier desk (1 = yes, 0 = no) | `0` | on a page |

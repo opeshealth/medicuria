@@ -106,5 +106,23 @@
     "whoFr": "Modifié par l’infirmier du bloc chargé des paramètres du bloc."
    }
   }
+ },
+ {
+  "key": "theatre_operating_doctor_runs_case",
+  "module": "M14",
+  "labelEn": "The doctor named as surgeon of an operation may schedule, start and cancel it without the surgeon's job (1 = yes, 0 = no)",
+  "labelFr": "Le médecin désigné comme chirurgien d'une opération peut la programmer, la commencer et l'annuler sans la fonction de chirurgien (1 = oui, 0 = non)",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M14/facility-settings",
+  "writeApi": "POST /api/v1/operations/M14/facility-settings/{key}",
+  "screenId": "M14-S01",
+  "permission": "m14:configure",
+  "effect": "immediate",
+  "basis": "Workable default for hospitals where a doctor or an obstetrician operates: only the case they are named on, never another. The checks of the case (consent, readiness, team, counts, payment) stay for everyone. A hospital that keeps theatre to the surgeon's job sets 0."
  }
 ]

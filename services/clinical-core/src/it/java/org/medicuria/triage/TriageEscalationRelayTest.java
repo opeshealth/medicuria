@@ -32,7 +32,9 @@ class TriageEscalationRelayTest {
   new TriageEscalationRelay(m37(seen,accepted())).publish(event(TriageEscalationRelay.EVENT));
   var sent=seen.getFirst();
   assertEquals("CRITICAL",sent.get("severity"));assertEquals("alert:doctor-on-duty",sent.get("recipientRef"));assertEquals(E.toString(),sent.get("commandId"));
-  assertFalse(sent.toString().contains(P.toString())||sent.toString().contains(CASE.toString()),"no patient and no case in the message");
+  assertFalse(sent.toString().contains(P.toString()),"no patient in the message");
+  // The case is named by its number, and the message opens it.
+  assertTrue(String.valueOf(sent.get("body")).contains(TriageEscalationRelay.shortCase(CASE)));assertTrue(String.valueOf(sent.get("link")).endsWith("?case="+CASE));
  }
  @Test void aRetryAfterALostAnswerIsTheSameMessageAndEndsDelivered()throws Exception{
   var seen=new ArrayList<Map<String,Object>>();
@@ -45,7 +47,7 @@ class TriageEscalationRelayTest {
   new TriageEscalationRelay(m37(seen,accepted())).publish(event(TriageEscalationRelay.CRITICAL_SIGNED));
   new TriageEscalationRelay(m37(seen,accepted())).publish(event(TriageEscalationRelay.ARRIVED));
   assertEquals(2,seen.size());assertNotEquals(seen.get(0).get("title"),seen.get(1).get("title"));
-  for(var m:seen){assertEquals("alert:doctor-on-duty",m.get("recipientRef"));assertEquals("CRITICAL",m.get("severity"));assertFalse(m.toString().contains(P.toString()));}
+  for(var m:seen){assertEquals("alert:doctor-on-duty",m.get("recipientRef"));assertEquals("CRITICAL",m.get("severity"));assertFalse(m.toString().contains(P.toString()));assertTrue(m.toString().contains(TriageEscalationRelay.shortCase(CASE)));}
  }
  @Test void aDueReassessmentTellsTheTriageNursesWithoutPatientData()throws Exception{
   var seen=new ArrayList<Map<String,Object>>();

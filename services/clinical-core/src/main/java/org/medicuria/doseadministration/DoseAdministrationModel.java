@@ -69,6 +69,13 @@ public final class DoseAdministrationModel {
                 Set<String> requiredPrivilegeCodes,Map<String,Set<String>> reasonCodes,Set<String> escalationRequiredOutcomes,String downtimeProcedureRef){
    this(version,requiredSafetyInputIds,identityMethods,manualIdentityMethods,doseUnitSystems,routeSystems,siteSystems,checkValidSeconds,earlyToleranceSeconds,lateToleranceSeconds,lateEntryAfterSeconds,witnessRequiredFlags,correctionWitnessRequired,requiredPrivilegeCodes,reasonCodes,escalationRequiredOutcomes,downtimeProcedureRef,Map.of(),DEFAULT_SITES,true);
   }
+  /**
+   * The outcomes for which the nurse must type a message reference and a time. A dose that was not given (OMITTED, for example because the medicine is not there) never
+   * needs them, also under a policy approved earlier that names it: the record itself sends the doctor a report (hospital setting m10.doctorReport.doseNotGiven, on by default).
+   */
+  Set<String> typedReferenceOutcomes(){
+   Set<String> out=new TreeSet<>(escalationRequiredOutcomes);out.remove("OMITTED");return out;
+  }
  }
  private static final Set<String> POLICY_KEYS=Set.of("requiredSafetyInputIds","identityMethods","manualIdentityMethods","doseUnitSystems","routeSystems","siteSystems","checkValidSeconds","earlyToleranceSeconds","lateToleranceSeconds","lateEntryAfterSeconds","witnessRequiredFlags","correctionWitnessRequired","requiredPrivilegeCodes","reasonCodes","escalationRequiredOutcomes","downtimeProcedureRef");
  private static final Set<String> REASON_KEYS=Set.of("OMITTED","REFUSED","HELD","CORRECTION","LATE");

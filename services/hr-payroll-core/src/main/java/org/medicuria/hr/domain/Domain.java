@@ -65,6 +65,13 @@ public final class Domain {
   public boolean humanResources(){return has(Perm.STAFF_MANAGE)||approvesAsHr();}
   /** m24:staff_approve held as Human Resources, not as the hospital director. */
   public boolean approvesAsHr(){return has(Perm.STAFF_APPROVE)&&(has(Perm.STAFF_MANAGE)||!has(Perm.DEPARTMENT_HEAD_MANAGE));}
+  /** Changes and approves the hospital's pay and staff settings: Human Resources (the pay and work rules, the approval of staff files, or the first HR
+   *  officer's rights) and the hospital director. Built from rights these
+   *  jobs already hold, so nothing has to be given on an installed hospital. Who proposed a change never approves it: FacilitySettings and the database. */
+  public boolean managesHrSettings(){
+   return has(Perm.RULES_MANAGE)||has(Perm.RULES_APPROVE)||has(Perm.STAFF_APPROVE)||has(Perm.DEPARTMENT_HEAD_MANAGE)||(has(Perm.STAFF_MANAGE)&&has(Perm.LEAVE_REQUEST)&&has(Perm.ROSTER_MANAGE));
+  }
+  public void requireHrSettings(){if(!managesHrSettings())throw new Violation("permission_denied");}
   /** Payroll work: any right beyond m24:payroll_read itself. A nurse holds payroll_read alone, for the own pay. */
   public boolean payrollDesk(){
    return has(Perm.COMP_READ)||has(Perm.PAYROLL_PREPARE)||has(Perm.PAYROLL_APPROVE)||has(Perm.PAYMENT_INSTRUCT)||has(Perm.PAYMENT_CONFIRM)||has(Perm.RECONCILE)||has(Perm.EXPORT)

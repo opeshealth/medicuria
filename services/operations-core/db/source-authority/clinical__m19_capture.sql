@@ -47,6 +47,8 @@ GRANT SELECT (emergency) ON consultation_queue_entries TO medicuria_m19_capture_
 GRANT SELECT (ended_at,return_of) ON consultation_queue_entries TO medicuria_m19_capture_reader;
 GRANT SELECT (tenant_id,facility_id,patient_id,case_id,revision,emergency,recorded_at) ON triage_emergency_changes TO medicuria_m19_capture_reader;
 GRANT SELECT (tenant_id,facility_id,patient_id,reason,mother_patient_id,recorded_at) ON patient_provisional_reasons TO medicuria_m19_capture_reader;
+-- A woman in labour and her newborn pay later (clinical V1530): references, state and times only.
+GRANT SELECT (tenant_id,facility_id,patient_id,started_at,state,closed_at) ON maternity_labours TO medicuria_m19_capture_reader;
 GRANT EXECUTE ON FUNCTION patient_pays_later(uuid,uuid,uuid,timestamptz), patient_in_emergency(uuid,uuid,uuid,timestamptz) TO medicuria_m19_capture_reader;
 -- The records of one person count together (clinical V1394): which record was merged into which. References only; the pointer may lead to a record that
 -- another facility opened first, so this one policy asks for the tenant alone.
@@ -60,7 +62,7 @@ GRANT SELECT (tenant_id,facility_id,plan_id,kind,patient_id,birth_mode,planned_a
 DO $p$
 DECLARE t text;
 BEGIN
- FOREACH t IN ARRAY ARRAY['triage_emergency_changes','patient_provisional_reasons','m03_emergency_intakes','m03_emergency_known_arrivals','emergency_case_events','encounter_outcomes','consultation_arrival_settings','clinical_outbox','lab_orders','lab_order_items','imaging_requests','consultation_queue_entries','consultation_points','bed_assignments','ward_beds','ward_units','patient_registration_demographics','patient_hospital_numbers','medicuria_triage_secure_outbox_quarantine','consultation_arrivals','maternity_births','maternity_antenatal_visits','maternity_pregnancies','maternity_planned_care','death_confirmations','lab_config_versions'] LOOP
+ FOREACH t IN ARRAY ARRAY['maternity_labours','triage_emergency_changes','patient_provisional_reasons','m03_emergency_intakes','m03_emergency_known_arrivals','emergency_case_events','encounter_outcomes','consultation_arrival_settings','clinical_outbox','lab_orders','lab_order_items','imaging_requests','consultation_queue_entries','consultation_points','bed_assignments','ward_beds','ward_units','patient_registration_demographics','patient_hospital_numbers','medicuria_triage_secure_outbox_quarantine','consultation_arrivals','maternity_births','maternity_antenatal_visits','maternity_pregnancies','maternity_planned_care','death_confirmations','lab_config_versions'] LOOP
   EXECUTE format('DROP POLICY IF EXISTS m19_capture_read ON %I',t);
   EXECUTE format($q$CREATE POLICY m19_capture_read ON %I FOR SELECT TO medicuria_m19_capture_reader
    USING (tenant_id=NULLIF(current_setting('app.tenant_id',true),'')::uuid AND facility_id=NULLIF(current_setting('app.facility_id',true),'')::uuid)$q$,t);

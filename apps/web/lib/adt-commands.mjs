@@ -16,7 +16,8 @@ const printable=(v,max=1000)=>typeof v==="string"&&v.trim().length>0&&v.length<=
 // A clinical reason is written in a box of several lines, and the doctor's page puts the condition, vital signs and plan on lines of their own.
 const reasonText=v=>typeof v==="string"&&printable(v.replaceAll("\n"," "));
 const OPERATIONS=new Map([
- ["encounter.request_admission",{keys:["reason"],valid:i=>reasonText(i.reason),capabilities:[]}],
+ // Maternity staff may ask for a woman in labour; the service looks whether her labour is open.
+ ["encounter.request_admission",{keys:["reason"],valid:i=>reasonText(i.reason),capabilities:[],or:"maternity:write"}],
  ["encounter.approve_admission",{keys:[],valid:()=>true,capabilities:["encounter.admission.approve"]}],
  ["encounter.assign_clinician",{keys:["clinicianId"],valid:i=>canonical(i.clinicianId),capabilities:["encounter.assign"]}],
  ["encounter.propose_bed",{keys:["bedId"],valid:i=>canonical(i.bedId),capabilities:[]}],
@@ -60,6 +61,7 @@ function upstreamRefusal(r,code){
 
 /**
  * Sends one admission, transfer or discharge command to clinical-core. Needs encounter.write, patient:view and the command's own rights.
+ * An admission request is also passed on for maternity:write: the service accepts it only while the patient's labour is open.
  * A 409 or 422 is passed on, because staff must see why the step was refused.
  */
 export async function writeAdtEncounterCommand(request,patientId,encounterId,options={}){
@@ -73,8 +75,11 @@ export async function writeAdtEncounterCommand(request,patientId,encounterId,opt
     !v.inputs||typeof v.inputs!=="object"||Array.isArray(v.inputs))return reject(400,"invalid_request");
  const operation=OPERATIONS.get(v.operation);
  if(!operation||!exactKeys(v.inputs,operation.keys)||!operation.valid(v.inputs))return reject(400,"invalid_request");
- const scope=await admission(request,{...options,capability:"encounter.write",additionalCapabilities:["patient:view",...operation.capabilities]});
+ // One of two rights is enough for a request; the other checks stay the same for both.
+ const either=operation.or?[operation.or]:[];
+ const scope=await admission(request,{...options,capability:"patient:view",additionalCapabilities:operation.capabilities});
  if(scope.error)return scope.error;
+ if(!["encounter.write",...either].some(c=>scope.staff.capabilities.includes(c)))return reject(404,"not_found");
  if(env.MEDICURIA_REQUIRE_ENCOUNTER_DISCLOSURE==="1"){
   try{await authorizeEncounterDisclosure(scope.staff,patientId,encounterId,"summary",{origin:scope.origin,fetcher:scope.fetcher,nowMs:options.nowMs??Date.now()});}
   catch{return reject(404,"not_found");}

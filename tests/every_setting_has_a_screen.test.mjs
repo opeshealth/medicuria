@@ -59,7 +59,7 @@ test("a page that owns a setting still sends its change",()=>{
 test("every change is refused by the server without the right",()=>{
  for(const base of new Set(settings.filter(x=>x.web.screen==="module").map(s=>s.web.module.base))){
   const file=sourceOf(base),java=read(file);
-  assert.match(java,file===OPERATIONS?/a\.require\(editPermission\(module\)\)/:/a\.require\((?:Perm\.[A-Z_]*(?:MANAGE|RELEASE)|"m35:[a-z_-]+")\)/,file);
+  assert.match(java,file===OPERATIONS?/a\.require\(editPermission\(module\)\)/:/a\.require\((?:Perm\.[A-Z_]*(?:MANAGE|RELEASE)|"m35:[a-z_-]+")\)|a\.requireHrSettings\(\);\n/,file);
  }
  const m37=read(J("operations-core/src/main/java/org/medicuria/operations/NotificationDeliveryService.java"));
  assert.match(m37.slice(m37.indexOf("putDoctorOnDutyRole(")),/^putDoctorOnDutyRole\([^{]*\{\s*a\.require\("m37:approve"\)/);

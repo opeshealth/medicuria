@@ -1,6 +1,7 @@
 "use client";
 /** First-day clinical set-up: what each ward still needs before it can work, read from the content, clinical and other services. It uses their ordinary
  * commands, so the second person and every other check still apply. */
+import {isControlledName} from "../../lib/pharmacy/controlled-names.mjs";
 import {ArrowRight,Check,CheckCheck,Clock,Eye,RefreshCw,Send,TriangleAlert,X} from "lucide-react";
 import Link from "next/link";
 import {useCallback,useContext,useEffect,useMemo,useState,type ReactNode} from "react";
@@ -206,7 +207,7 @@ function Medicines({lang,proposes,reviews,rulesKey,turn,onReview}:{lang:Lang;pro
   {proposes&&shown.length>0&&<><p className={styles.note}>{t.controlledHint}</p>
    <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th scope="col">{t.include}</th><th scope="col">{t.medicine}</th><th scope="col">{t.form}</th><th scope="col">{t.controlled}</th></tr></thead>
     <tbody>{shown.map(e=><tr key={e.id}><td data-label={t.include}><input type="checkbox" aria-label={t.include+": "+name(e)} checked={chosen[e.id]===true} onChange={x=>setChosen(c=>({...c,[e.id]:x.target.checked}))}/></td><td data-label={t.medicine}>{name(e)}</td><td data-label={t.form}>{e.formulation} · {e.route}</td>
-     <td data-label={t.controlled}><input type="checkbox" aria-label={t.controlled+": "+name(e)} checked={controlled[e.id]===true} onChange={x=>setControlled(c=>({...c,[e.id]:x.target.checked}))}/></td></tr>)}</tbody></table></div>
+     <td data-label={t.controlled}><input type="checkbox" aria-label={t.controlled+": "+name(e)} checked={controlled[e.id]===true||isControlledName(e.productDisplayEn,e.productDisplayFr)} disabled={isControlledName(e.productDisplayEn,e.productDisplayFr)} onChange={x=>setControlled(c=>({...c,[e.id]:x.target.checked}))}/></td></tr>)}</tbody></table></div>
    <Field label={t.qty} hint={t.qtyHint} lang={lang} required><input inputMode="decimal" autoComplete="off" value={qty} onChange={e=>setQty(e.target.value)}/></Field>
    <div className={styles.rowActions}><button type="button" className="button" disabled={busy} onClick={sendRules}><Send aria-hidden="true"/>{t.sendRules}</button></div></>}
   {reviews&&waiting.length>0&&<ul className={styles.list}>{waiting.slice(0,BATCH).map(c=><li key={c.configId} className={styles.rowActions}><span>{nameOf(c.configKey)}</span><button type="button" className="button-secondary" onClick={()=>{const title={en:nameOf(c.configKey),fr:nameOf(c.configKey)};const v=versionsOf({...control,key:c.configKey},[c])?.[0];if(v)onReview({...control,title},v);}}><Eye aria-hidden="true"/>{t.review}</button></li>)}</ul>}

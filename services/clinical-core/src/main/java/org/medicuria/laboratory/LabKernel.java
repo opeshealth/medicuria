@@ -73,7 +73,7 @@ public final class LabKernel {
     if (m.contains("lab_config_retirements_one_open")) return "proposal_pending";
     return "conflict";
    case "23514":
-    for (String code : List.of("panel_definition_required", "analyte_not_in_panel", "results_incomplete", "result_already_verified", "acceptance_required", "phone_ack_off", "supervisor_required", "retirement_proposal_required", "specimen_has_results"))
+    for (String code : List.of("panel_definition_required", "analyte_not_in_panel", "results_incomplete", "result_already_verified", "acceptance_required", "phone_ack_off", "supervisor_required", "retirement_proposal_required", "specimen_has_results", "specimen_closed"))
      if (m.contains(code)) return code;
     if (m.contains("separation of duties") || m.contains("lab_analyser_messages_two_people")) return "separation_of_duties";
     if (m.contains("lab_config_retirements_two_people") || m.contains("lab_config_versions_two_people")) return "self_review_refused";
@@ -152,6 +152,11 @@ public final class LabKernel {
  /** Transactional outbox. The payload carries identifiers and codes only, never a measured value or a name. */
  public void outbox(Connection c, TrustedAccessContext a, String aggregateType, UUID aggregateId, long revision, String eventType, UUID correlation, Map<String, String> payload) throws SQLException {
   exec(c, "INSERT INTO clinical_outbox (tenant_id,facility_id,event_id,aggregate_type,aggregate_id,aggregate_revision,event_type,schema_version,correlation_id,payload) VALUES (?,?,?,?,?,?,?,1,?,?::jsonb)",
+   a.tenantId(), a.facilityId(), UUID.randomUUID(), aggregateType, aggregateId, revision, eventType, correlation, payload(payload));
+ }
+ /** The same for a notice that is told once however often its moment returns: the unique key of the outbox drops the second one. */
+ void outboxOnce(Connection c, TrustedAccessContext a, String aggregateType, UUID aggregateId, long revision, String eventType, UUID correlation, Map<String, String> payload) throws SQLException {
+  exec(c, "INSERT INTO clinical_outbox (tenant_id,facility_id,event_id,aggregate_type,aggregate_id,aggregate_revision,event_type,schema_version,correlation_id,payload) VALUES (?,?,?,?,?,?,?,1,?,?::jsonb) ON CONFLICT DO NOTHING",
    a.tenantId(), a.facilityId(), UUID.randomUUID(), aggregateType, aggregateId, revision, eventType, correlation, payload(payload));
  }
 

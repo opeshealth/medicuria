@@ -13,7 +13,7 @@
   "readApi": "GET /api/v1/hr/facility-settings",
   "writeApi": "POST /api/v1/hr/facility-settings/{key}",
   "screenId": "M24-S03",
-  "permission": "m24:roster_manage",
+  "permission": "m24:rules_manage",
   "effect": "new staff IDs only; an ID already given never changes, also after a change of department",
   "clinical": false,
   "basis": "Owner decision, 22 December 2026, repeated 23 December 2026: staff IDs start with the letters of the department. The defaults are the letters of the installed job accounts.",

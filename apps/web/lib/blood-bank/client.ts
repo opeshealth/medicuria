@@ -7,7 +7,11 @@ export type Reservation={reservationId:string;patientRef:string;requestRef:strin
  /** V1292: who received the bag on the ward, and when. */
  wardReceivedBy?:string|null;wardReceivedAt?:string|null;
  /** V1334: reserved on a doctor's signed emergency release, before the group and cross-match were known. */
- emergencyRelease?:boolean};
+ emergencyRelease?:boolean;
+ /** Of a finished transfusion: until when a reaction to it can still be reported (setting blood_reaction_report_days_after_end); null while it runs. */
+ reactionReportUntil?:string|null};
+/** A finished bag for which a reaction can still be reported: many reactions start hours or days after the last drop. */
+export const lateReactionPossible=(r:Reservation|null|undefined,now=Date.now()):boolean=>r?.status==="COMPLETED"&&!r.reactionOpen&&!!r.reactionReportUntil&&Date.parse(r.reactionReportUntil)>now;
 export type Unit={unitId:string;unitRef:string;productCode:string;groupCode:string;state:string;version:number;storageCode:string|null;receivedAt:string;expiresAt:string;expired:boolean;reservation:Reservation|null;
  /** V1260: where the unit came from (NOT_RECORDED when added without one) and the place intended at intake. */
  originRef?:string|null;intakeStorageCode?:string|null;

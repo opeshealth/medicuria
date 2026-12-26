@@ -83,10 +83,36 @@ export function verifyAllPlan<T extends Rec>(results:T[],mine:(r:T)=>boolean):{p
  return {patients:[...by].map(([patientId,list])=>({patientId,results:list})),alone};
 }
 /** One result line no value was given for. */
-export type EmptyLine={testCode:string;analyteCode:string};
+export type EmptyLine={testCode:string;analyteCode:string;/** Why it is empty, when it is not simply left out: TO_FOLLOW (its sample is still missing) or CLOSED (nobody waits for it any more). */state?:"TO_FOLLOW"|"CLOSED"};
 /** The lines a released report has no value for, as the service lists them on the report. Shown and printed as "Not reported", never as a blank or a dash. */
 export function notReported(report:Rec|null|undefined):EmptyLine[]{
- return recs(report?.notReported).map(r=>({testCode:String(r.testCode??""),analyteCode:String(r.analyteCode??"")})).filter(r=>r.testCode&&r.analyteCode);
+ return recs(report?.notReported).map(r=>({testCode:String(r.testCode??""),analyteCode:String(r.analyteCode??""),...(r.state==="TO_FOLLOW"||r.state==="CLOSED"?{state:r.state as "TO_FOLLOW"|"CLOSED"}:{})})).filter(r=>r.testCode&&r.analyteCode);
+}
+/** What stands in place of the value of an empty line, on the screen and on paper. */
+export function emptyLineWord(line:EmptyLine,lang:"en"|"fr"):string{
+ return line.state==="TO_FOLLOW"?(lang==="fr"?"À suivre":"To follow"):line.state==="CLOSED"?(lang==="fr"?"Clos, sans valeur ici":"Closed, no value here"):lang==="fr"?"Non rendu":"Not reported";
+}
+/** Samples of the order that can still be taken: one that was closed with a reason is not asked for any more. */
+export function awaitedSpecimens<T extends Rec>(order:T|null|undefined):Rec[]{
+ const closed=new Set(recs(order?.closedTests).map(x=>x.specimenId).filter(Boolean));
+ return recs(order?.specimens).filter(x=>x.status==="AWAITING_COLLECTION"&&!closed.has(x.specimenId));
+}
+/** One awaited sample can be closed only while another sample of the order remains; the only one is cancelled with the order. */
+export function mayCloseSample(order:Rec|null|undefined):boolean{
+ const closed=new Set(recs(order?.closedTests).map(x=>x.specimenId).filter(Boolean));
+ return awaitedSpecimens(order).length>0&&(recs(order?.specimens).filter(x=>x.status!=="REJECTED"&&!closed.has(x.specimenId)).length>1||recs(order?.closedTests).some(x=>x.closureKind==="OUTSIDE_RESULT"));
+}
+/** Verified values that may go to the doctor now although another sample of the order is missing. The service says whether each test of them is complete. */
+export function mayReleasePart(order:Rec|null|undefined,results:unknown,report:Rec|null|undefined):boolean{
+ if(order?.reportable!==true||order.status==="VERIFIED")return false;
+ const sent=new Set(Array.isArray(report?.resultIds)?report.resultIds.map(String):[]);
+ return recs(results).some(r=>r.status==="VERIFIED"&&!sent.has(String(r.resultId)));
+}
+/** Ordered tests that have no verified value yet and are not closed: they follow in a later version of the report. */
+export function testsToFollow(order:Rec|null|undefined,results:unknown):string[]{
+ const have=new Set([...recs(results).filter(r=>r.status==="VERIFIED"),...recs(order?.closedTests)].map(r=>String(r.testCode)));
+ const tests=order?.tests??order?.testCodes;
+ return (Array.isArray(tests)?tests:[]).map(String).filter(x=>!have.has(x));
 }
 /** Before release: the lines still without a verified value, only on an order whose lines may stay empty. */
 export function linesLeftEmpty(order:Rec|null|undefined):EmptyLine[]{

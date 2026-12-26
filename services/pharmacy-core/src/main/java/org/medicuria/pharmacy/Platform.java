@@ -149,7 +149,7 @@ public class Platform {
     case "permission_denied","grant_denied","service_access_denied","tenant_not_mapped","tenant_mapping_mismatch","reviewer_must_be_independent","approver_must_be_independent",
      "resolver_must_be_independent","release_approver_must_be_independent","witness_must_be_independent","reconciler_must_be_independent",
      "pharmacist_required","technician_dispensing_off","allergy_needs_pharmacist","witness_pin_refused","witness_not_confirmed"->HttpStatus.FORBIDDEN;
-    case "invalid_quantity","invalid_code","invalid_text","invalid_configuration","controlled_needs_witness","idempotency_key_required","malformed_request"->HttpStatus.UNPROCESSABLE_ENTITY;
+    case "invalid_quantity","invalid_code","invalid_text","invalid_configuration","controlled_needs_witness","controlled_by_name","substitution_dose_required","idempotency_key_required","malformed_request"->HttpStatus.UNPROCESSABLE_ENTITY;
     default->HttpStatus.CONFLICT;
    };
   }

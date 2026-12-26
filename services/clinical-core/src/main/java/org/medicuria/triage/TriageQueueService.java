@@ -94,6 +94,10 @@ public final class TriageQueueService {
  public TriageCase recordPatientUnavailable(TrustedAccessContext a,TrustedClinicalAccessEvidence e,TriageCase c,TriageCommand q){
   return TriageMutation.change(a,e,c,q,"triage:queue","QUEUE_PATIENT_UNAVAILABLE",d->{d.require(TriageCase.Stage.CALLED);TriageMutation.requireRationale(q);d.stage=TriageCase.Stage.WAITING;d.paused=true;d.metadata("unavailableReason",q.rationale(),500);});
  }
+ /** The patient left the waiting room before being seen: the case ends with the reason. An emergency is ended by an outcome, never here. */
+ public TriageCase recordPatientLeft(TrustedAccessContext a,TrustedClinicalAccessEvidence e,TriageCase c,TriageCommand q){
+  return TriageMutation.change(a,e,c,q,"triage:queue",TriageCaseEnd.LEFT,d->{d.requireOpen();if(emergency(c))throw new IllegalStateException("an emergency needs an outcome");TriageMutation.requireRationale(q);TriageCaseEnd.close(d,q.rationale());});
+ }
  public TriageCase placeSafetyHold(TrustedAccessContext a,TrustedClinicalAccessEvidence e,TriageCase c,TriageCommand q){
   return TriageMutation.change(a,e,c,q,"triage:manage","SAFETY_HOLD",d->{d.requireOpen();if(d.hold)throw new IllegalStateException("already held");TriageMutation.requireRationale(q);d.hold=true;d.metadata("safetyHoldReason",q.rationale(),500);});
  }

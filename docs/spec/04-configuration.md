@@ -194,6 +194,7 @@ Outpatients pay first. Emergency and admitted patients never wait. See [paying b
 | Encounters, admission and beds | An unpaid inpatient's bed is freed only once the cashier is paid | `workflowRules.discharge.payment_before_bed_release` | On |
 | Billing and cashier | At night the ward may let an unpaid patient leave, with a written reason; the debt stays (20:00 to 07:00, both hours are settings) | `discharge_night_release` | On |
 | Billing and cashier | A transfer or mobile payment ends the wait at discharge before a second person checked it | `discharge_accepts_unverified_transfer` | On |
+| Billing and cashier | A transfer or mobile payment lets the patient go on to triage and the doctor before a second person checked it | `consultation_accepts_unverified_transfer` | On |
 | Billing and cashier | A routine patient waits when the hospital has set no consultation fee | `missing_consultation_fee_holds_patient` | Off |
 | Billing and cashier | An insurer's share must be the agreed one; another needs a written reason and the right to approve credit | `insurer_share_follows_agreement` | On |
 | Laboratory | A laboratory test is paid before the sample is taken | `workflowRules.lab.payment_before_collection` | On |

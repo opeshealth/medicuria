@@ -54,8 +54,9 @@ test("a read that failed says so, and offers to try again",()=>{
 });
 test("a surgeon writes and signs the operation record and ends the operation",()=>{
  const p=read(ops+"M14PeriopService.java");
- for(const m of ["recordOperativeNote","signOperativeNote"])assert.match(p,new RegExp("public Map<String,Object> "+m+"\\([^\\n]*\\n\\s*M14Service\\.operationRight\\(a\\)"),m);
- assert.match(read(ops+"M14Service.java"),/recordOutcome\([^\n]*\n\s*operationRight\(a\)/);
+ for(const m of ["recordOperativeNote","signOperativeNote"])assert.match(p,new RegExp("public Map<String,Object> "+m+"\\([^\\n]*\\n\\s*M14Service\\.mayBeOperating\\(a,\"m14:intraop\",\"m14:perform\"\\)"),m);
+ assert.equal(p.split("theatre.operationRight(a,c)").length,3,"and again on the case itself");
+ assert.match(read(ops+"M14Service.java"),/recordOutcome\([^\n]*\n\s*mayBeOperating\(a,"m14:intraop","m14:perform"\)/);
 });
 test("each step of a case leads to the page that does it",()=>{
  assert.match(wb,/key="enter"[^\n]*go\("M14-S03"\)/);

@@ -18,6 +18,8 @@ export const TRIAGE_ACTIONS=Object.freeze({
  QUEUE_ENQUEUE:{cap:"triage:queue",screens:["M03-S01"],shape:"reference"},
  QUEUE_CALL:{cap:"triage:queue",screens:["M03-S01"],shape:"none"},
  QUEUE_PATIENT_UNAVAILABLE:{cap:"triage:queue",screens:["M03-S01","M03-S05"],shape:"none",rationale:true},
+ // The patient left before being seen: the case, the tickets and the arrival end together. The reason is required; an emergency is refused (it needs an outcome).
+ PATIENT_LEFT:{cap:"triage:queue",screens:["M03-S01"],shape:"none",rationale:true},
  ASSESSMENT_BEGIN:{cap:"triage:assess",screens:["M03-S01","M03-S03"],shape:"none"},
  OBSERVATION_RECORD:{cap:"triage:assess",screens:["M03-S03","M03-S04"],shape:"observation"},
  // One set of vital signs, saved together or not at all.

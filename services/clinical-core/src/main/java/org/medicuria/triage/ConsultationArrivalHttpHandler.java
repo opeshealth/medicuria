@@ -58,6 +58,9 @@ public final class ConsultationArrivalHttpHandler implements HttpHandler {
  private final FacilityZone zone;
  /** M19 clearance read by arrival id (charge point RECEPTION shows "At cashier" until paid); null = not wired, the shipped TRIAGE stage. */
  private volatile TriagePaymentClearance receptionClearance;
+ private volatile TriagePersistencePort triageCases;
+ /** Closes the triage case opened from an arrival when that arrival is cancelled; without it only the arrival is cancelled. */
+ public ConsultationArrivalHttpHandler closingTriage(TriagePersistencePort cases){this.triageCases=Objects.requireNonNull(cases);return this;}
  /** Wires the same M19 clearance reader the queue gate uses, so an arrival charged at reception shows AT_CASHIER until its fee clears. */
  public ConsultationArrivalHttpHandler withPaymentClearance(TriagePaymentClearance clearance){this.receptionClearance=clearance;return this;}
  /** Whether triage holds the patient for the cashier (charge point TRIAGE), so the arrival says "At cashier" while the triage board does. */
@@ -615,7 +618,9 @@ public final class ConsultationArrivalHttpHandler implements HttpHandler {
  private void cancel(HttpExchange x,TrustedAccessContext a,ConsultationArrivals store,UUID arrival,Map<String,Object> b,Instant now,UUID rid)throws IOException{
   need(a,ARRIVAL,"triage:intake",MANAGE);
   fields(b,Set.of("expectedRevision","reason"));
-  send(x,200,map("arrivalId",arrival,"state","CANCELLED","revision",store.cancel(a,arrival,integer(b,"expectedRevision",1,Integer.MAX_VALUE),text(b,"reason",1,200),now)),rid);
+  int expected=integer(b,"expectedRevision",1,Integer.MAX_VALUE);String reason=text(b,"reason",1,200);
+  var cases=triageCases;
+  send(x,200,map("arrivalId",arrival,"state","CANCELLED","revision",cases==null?store.cancel(a,arrival,expected,reason,now):TriageCaseEnd.cancelArrival(cases,a,arrival,expected,reason,now)),rid);
  }
  /** Lists, adds or changes the intake questions. Arrival staff may read; changing needs consultation:manage. */
  private void questions(HttpExchange x,TrustedAccessContext a,ConsultationArrivals store,String question,boolean read,String query,Instant now,UUID rid)throws IOException{

@@ -11,6 +11,7 @@ import catalog from "../../../lib/app-shell/catalog.json";
 import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-intent";
 import {moduleLabel} from "../../../lib/app-shell/workforce-routes.mjs";
 import {useFacilityProfile,homeTime} from "../../../lib/facility-profile";
+import {ofEarlierDay} from "../../../lib/consultation/earlier-day";
 import type {ShellState} from "../../../lib/app-shell/load-shell-state";
 import {DOCTOR_TEXT,LIMITS,parseQueue,attentionItems,consultationToResume,criticalResults,HOME_LINES,readyOnHome,navigable,nextToAttend,queueCounts,resultsToReview,nameState,shortRef,acuityCounts,parseBloodAsked,
  type Acuity,type MyPatient,type QueueTicket,type Result,type SourceId,type Stay} from "../../../lib/dashboards/doctor.mjs";
@@ -179,7 +180,7 @@ export function LargeActions({data,lang,t,statuses}:{data:DoctorData;lang:Lang;t
  const queuePhase=data.phases.queue??"off",rows=data.data.queue??[];
  /** A press whose answer was lost. Until it is known, this button stays with that patient and repeats that very command: it never starts the next one. */
  const [lost,setLost]=useState<{command:QueueCommand;ticket:QueueTicket}|null>(null);
- const next=lost?.ticket??nextToAttend(rows),resume=consultationToResume(rows,me);
+ const next=lost?.ticket??nextToAttend(rows,ofEarlierDay),resume=consultationToResume(rows,me);
  // As on the queue row, Start waits until the patient can be named: the name has been read (or refused), or the day's queue number is there.
  const identified=next?rowIdentified(next,data.queueNames?.[next.patientId]?.loading===true):false;
  const [attend,setAttend]=useState<Attend>({kind:"idle"});

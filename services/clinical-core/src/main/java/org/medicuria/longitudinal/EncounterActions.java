@@ -28,6 +28,11 @@ public final class EncounterActions {
     /** Each action takes exactly the fields named here; a missing or extra field is refused. */
     static Result run(ClinicalCaseCore engine,Scope scope,Actor actor,Command command,
                              String operation,Map<String,String> input,Alone alone){
+        return run(engine,scope,actor,command,operation,input,alone,"encounter.write",tx->{});
+    }
+    /** @param capability the right this step is taken with; @param admission asked in the writing transaction, throwing refuses and writes nothing */
+    static Result run(ClinicalCaseCore engine,Scope scope,Actor actor,Command command,
+                             String operation,Map<String,String> input,Alone alone,String capability,java.util.function.Consumer<Persistence.Tx> admission){
         if(!OPERATIONS.contains(operation))throw new IllegalArgumentException("unknown encounter action");
         Map<String,String> in=switch(operation) {
             case "encounter.checkin" -> validateExact(input);
@@ -52,7 +57,7 @@ public final class EncounterActions {
             case "encounter.authorize_discharge" -> validateExact(input,"authority");
             default -> throw new IllegalArgumentException("unknown action");
         };
-        return engine.execute(scope,actor,command,"encounter.write",operation,canonical(in),s->apply(s,actor,command,operation,in,alone));
+        return engine.execute(scope,actor,command,capability,operation,canonical(in),s->apply(s,actor,command,operation,in,alone),admission);
     }
     /**
      * The rules of the visit. Each action is allowed only in certain stages. The person who approves or accepts is not the one who asked, unless the

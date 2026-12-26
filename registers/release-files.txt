@@ -364,6 +364,12 @@ services/clinical-core/db/migration/V1500__m10_m09_open_handover_and_dose_batch.
 services/clinical-core/db/migration/V1501__m07_allergies_in_words_for_the_kitchen.sql
 services/clinical-core/db/migration/V1502__m10_overdue_task_alert_hours.sql
 services/clinical-core/db/migration/V1507__m08_m09_hospital_witness_list.sql
+services/clinical-core/db/migration/V1510__m11_part_ready_orders_and_closed_tests.sql
+services/clinical-core/db/migration/V1515__m08_the_ward_sees_the_medicine_given.sql
+services/clinical-core/db/migration/V1516__m08_stop_lifted_after_the_new_check.sql
+services/clinical-core/db/migration/V1520__m08_as_needed_dose_again_early.sql
+services/clinical-core/db/migration/V1530__m10_m12_labour_pays_later.sql
+services/clinical-core/db/migration/V1535__m12_images_ready_not_reported.sql
 services/clinical-core/db/migration/V153__m01_merge_reproposal.sql
 services/clinical-core/db/migration/V158__m39_cell_fence_delivery.sql
 services/clinical-core/db/migration/V160__m06_observation_alerts.sql
@@ -605,7 +611,11 @@ services/clinical-core/db/runtime-authority/R1454__m08_m10_messages_of_24_decemb
 services/clinical-core/db/runtime-authority/R1455__m10_task_without_published_shift_runtime_scope.sql
 services/clinical-core/db/runtime-authority/R147__m08_m09_content_pins_runtime_scope.sql
 services/clinical-core/db/runtime-authority/R1507__m08_m09_hospital_witness_list_runtime_scope.sql
+services/clinical-core/db/runtime-authority/R1510__m11_part_ready_orders_and_closed_tests_runtime_scope.sql
+services/clinical-core/db/runtime-authority/R1515__m08_the_ward_sees_the_medicine_given_runtime_scope.sql
+services/clinical-core/db/runtime-authority/R1516__m08_stop_lifted_after_the_new_check_runtime_scope.sql
 services/clinical-core/db/runtime-authority/R152__m04_bed_projection_lag_runtime_scope.sql
+services/clinical-core/db/runtime-authority/R1535__m12_images_ready_not_reported_runtime_scope.sql
 services/clinical-core/db/runtime-authority/R160__m06_observation_alerts_runtime_scope.sql
 services/clinical-core/db/runtime-authority/R162__m06_m09_facility_safety_settings_runtime_scope.sql
 services/clinical-core/db/runtime-authority/R172__m01_identity_proof_and_reversal_runtime_scope.sql
@@ -722,6 +732,12 @@ services/clinical-core/db/undo/U1500__m10_m09_open_handover_and_dose_batch.sql
 services/clinical-core/db/undo/U1501__m07_allergies_in_words_for_the_kitchen.sql
 services/clinical-core/db/undo/U1502__m10_overdue_task_alert_hours.sql
 services/clinical-core/db/undo/U1507__m08_m09_hospital_witness_list.sql
+services/clinical-core/db/undo/U1510__m11_part_ready_orders_and_closed_tests.sql
+services/clinical-core/db/undo/U1515__m08_the_ward_sees_the_medicine_given.sql
+services/clinical-core/db/undo/U1516__m08_stop_lifted_after_the_new_check.sql
+services/clinical-core/db/undo/U1520__m08_as_needed_dose_again_early.sql
+services/clinical-core/db/undo/U1530__m10_m12_labour_pays_later.sql
+services/clinical-core/db/undo/U1535__m12_images_ready_not_reported.sql
 services/hr-payroll-core/db/migration/V001__m24_hr_payroll.sql
 services/hr-payroll-core/db/migration/V002__m24_db_bound_maker_checker.sql
 services/hr-payroll-core/db/migration/V003__m24_payment_account_maker_checker.sql
@@ -823,6 +839,7 @@ services/identity/db/job_rights_second_person_v1.sql
 services/identity/db/job_roles_activity_log_v1.sql
 services/identity/db/job_roles_added_rights_v1.sql
 services/identity/db/job_roles_added_rights_v2.sql
+services/identity/db/job_roles_added_rights_v3.sql
 services/identity/db/job_roles_document_kinds_v1.sql
 services/identity/db/job_roles_document_store_v1.sql
 services/identity/db/job_roles_reception_tasks_v1.sql
@@ -834,6 +851,7 @@ services/identity/db/m33_account_lifecycle_guard_v1.sql
 services/identity/db/m33_account_lifecycle_v1.sql
 services/identity/db/m33_p03_session_registry_v1.sql
 services/identity/db/m33_screens_v1.sql
+services/identity/db/module_switch_authority_v1.sql
 services/identity/db/oidc_replay_roles_rls_v1.sql
 services/identity/db/oidc_replay_state_candidate.sql
 services/identity/db/operations_staff_job_holders_sync_v1.sql
@@ -1081,6 +1099,9 @@ services/operations-core/db/migration/V1570__m14_changes_for_the_wards_index.sql
 services/operations-core/db/migration/V159__m39_cell_write_fence.sql
 services/operations-core/db/migration/V1620__m22_laboratory_supplies_class.sql
 services/operations-core/db/migration/V1640__m23_who_confirms_the_first_inspection.sql
+services/operations-core/db/migration/V1645__m37_unanswered_critical_alert_is_repeated.sql
+services/operations-core/db/migration/V1650__m27_director_authorises_a_release.sql
+services/operations-core/db/migration/V1655__m19_bills_of_one_visit_indexes.sql
 services/operations-core/db/migration/V168__m19_payment_clearance.sql
 services/operations-core/db/migration/V169__m19_single_receipt_register.sql
 services/operations-core/db/migration/V170__m19_clearance_policy.sql
@@ -1185,6 +1206,9 @@ services/operations-core/db/undo/U1460__m22_who_accepts_a_short_dated_delivery.s
 services/operations-core/db/undo/U1570__m14_changes_for_the_wards_index.sql
 services/operations-core/db/undo/U1620__m22_laboratory_supplies_class.sql
 services/operations-core/db/undo/U1640__m23_who_confirms_the_first_inspection.sql
+services/operations-core/db/undo/U1645__m37_unanswered_critical_alert_is_repeated.sql
+services/operations-core/db/undo/U1650__m27_director_authorises_a_release.sql
+services/operations-core/db/undo/U1655__m19_bills_of_one_visit_indexes.sql
 services/pharmacy-core/db/migration/V001__m13_foundation_governed_configuration_audit.sql
 services/pharmacy-core/db/migration/V002__m13_medication_stock_ledger.sql
 services/pharmacy-core/db/migration/V003__m13_dispensing_release_handover.sql
@@ -1200,6 +1224,8 @@ services/pharmacy-core/db/migration/V012__m13_admin_requests.sql
 services/pharmacy-core/db/migration/V013__m13_admin_request_close.sql
 services/pharmacy-core/db/migration/V014__m13_medicine_reference_and_relations.sql
 services/pharmacy-core/db/migration/V1573__m13_the_prescriber_is_told_of_a_refusal.sql
+services/pharmacy-core/db/migration/V1580__m13_changed_medicine_dose_and_controlled_names.sql
+services/pharmacy-core/db/migration/V1581__m13_stop_lifted_after_the_new_check.sql
 services/pharmacy-core/db/migration/V560__m39_fence_later_tables.sql
 services/pharmacy-core/db/migration/V561__m13_foreign_key_indexes_round2.sql
 services/pharmacy-core/db/migration/V562__m13_dispensing_config_kind.sql
@@ -1228,6 +1254,8 @@ services/pharmacy-core/db/runtime-authority/R009__m13_prescription_numbers_suppl
 services/pharmacy-core/db/runtime-authority/R010__m13_supply_records_authority.sql
 services/pharmacy-core/db/runtime-authority/R011__m13_not_supplied_notices_authority.sql
 services/pharmacy-core/db/undo/U1573__m13_the_prescriber_is_told_of_a_refusal.sql
+services/pharmacy-core/db/undo/U1580__m13_changed_medicine_dose_and_controlled_names.sql
+services/pharmacy-core/db/undo/U1581__m13_stop_lifted_after_the_new_check.sql
 services/pharmacy-core/db/undo/U575__m13_the_prescriber_is_told_what_was_not_supplied.sql
 services/portal-core/db/migration/V110__m18_portal_accounts_proxy_grants.sql
 services/portal-core/db/migration/V111__m18_portal_transition_guards.sql
@@ -1316,8 +1344,10 @@ services/referrals-core/db/migration/V565__m16_doctor_referral_rights_setting.sq
 services/referrals-core/db/migration/V566__m16_no_self_answer.sql
 services/referrals-core/db/migration/V567__m16_doctor_sends_own_referral.sql
 services/referrals-core/db/migration/V568__m16_receiving_hospitals.sql
+services/referrals-core/db/migration/V569__m16_reply_of_an_outside_hospital.sql
 services/referrals-core/db/runtime-authority/R001__m16_evidence_issuer_scope.sql
 services/referrals-core/db/runtime-authority/R002__m16_policy_named_roles.sql
+services/referrals-core/db/undo/U569__m16_reply_of_an_outside_hospital.sql
 services/reliability-core/db/migration/V001__m40_reliability.sql
 services/reliability-core/db/migration/V002__m40_backup_policy.sql
 services/reliability-core/db/migration/V003__m40_posture_alarms.sql
@@ -1399,5 +1429,7 @@ services/staff-signin/db/migration/V439__wrong_tries_never_pause.sql
 services/staff-signin/db/migration/V440__emergency_access_true_length.sql
 services/staff-signin/db/migration/V441__screen_lock_is_kept.sql
 services/staff-signin/db/migration/V442__director_reviews_emergency_access.sql
+services/staff-signin/db/migration/V443__module_switches.sql
 services/staff-signin/db/undo/U441__screen_lock_is_kept.sql
 services/staff-signin/db/undo/U442__director_reviews_emergency_access.sql
+services/staff-signin/db/undo/U443__module_switches.sql

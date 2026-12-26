@@ -45,7 +45,7 @@ test("the proxy route refuses first, and release routes are not exposed",()=>{
 });
 test("every verb maps to a contract path with the same method and capability",()=>{
  for(const [verb,spec] of Object.entries(VERBS)){
-  const path=spec.subject==="configVersion"?spec.path("{kind}/{version}"):spec.subject==="entryVersion"?spec.path(order+"-7").replace(order,"{entryId}").replace("/7/","/{version}/"):spec.path("{id}").replace("{id}",spec.subject==="patient"?"{patientId}":spec.subject==="order"?"{orderId}":"{reconciliationId}");
+  const path=spec.subject==="configVersion"?spec.path("{kind}/{version}"):spec.subject==="entryVersion"?spec.path(order+"-7").replace(order,"{entryId}").replace("/7/","/{version}/"):spec.subject==="frequency"?spec.path("{frequency}"):spec.path("{id}").replace("{id}",spec.subject==="patient"?"{patientId}":spec.subject==="order"?"{orderId}":"{reconciliationId}");
   const op=SPEC.paths[path]?.[spec.method.toLowerCase()];
   assert.ok(op,verb+" "+path);assert.equal(op["x-capability"],spec.cap,verb);
  }

@@ -200,6 +200,13 @@ class DomainRulesTest {
   assertEquals("'+1",PayrollService.csvCell("+1"));assertEquals("'-1",PayrollService.csvCell("-1"));assertEquals("'@SUM",PayrollService.csvCell("@SUM"));
   assertEquals("'\tx",PayrollService.csvCell("\tx"));assertEquals("\"a,b\"",PayrollService.csvCell("a,b"));assertEquals("plain",PayrollService.csvCell("plain"));
  }
+ /** Pay and staff settings: Human Resources and the hospital director. */
+ @Test void onlyHumanResourcesAndTheDirectorManageTheSettings(){
+  for(Set<String> yes:List.of(Set.of(Perm.RULES_MANAGE),Set.of(Perm.RULES_APPROVE),Set.of(Perm.STAFF_APPROVE),Set.of(Perm.DEPARTMENT_HEAD_MANAGE),Set.of(Perm.STAFF_MANAGE,Perm.LEAVE_REQUEST,Perm.ROSTER_MANAGE)))
+   assertTrue(new Actor(UUID.randomUUID(),UUID.randomUUID(),UUID.randomUUID(),yes).managesHrSettings(),yes.toString());
+  for(Set<String> no:List.of(Set.<String>of(),Set.of(Perm.ROSTER_MANAGE,Perm.ROSTER_READ),Set.of(Perm.ROSTER_MANAGE,Perm.STAFF_MANAGE,Perm.CONTRACT_MANAGE),Set.of(Perm.STAFF_MANAGE,Perm.LEAVE_REQUEST),Set.of(Perm.PAYROLL_PREPARE,Perm.PAYROLL_READ)))
+   assertEquals("permission_denied",assertThrows(Violation.class,()->new Actor(UUID.randomUUID(),UUID.randomUUID(),UUID.randomUUID(),no).requireHrSettings()).code());
+ }
  @Test void checkerPermissionsAreDistinctFromMakerPermissions(){
   assertTrue(Perm.CHECKER.stream().noneMatch(p->List.of(Perm.STAFF_MANAGE,Perm.CONTRACT_MANAGE,Perm.ROSTER_MANAGE,Perm.RULES_MANAGE,Perm.PAYROLL_PREPARE,Perm.PAYMENT_INSTRUCT).contains(p)));
   assertEquals("permission_denied",assertThrows(Violation.class,()->new Actor(UUID.randomUUID(),UUID.randomUUID(),UUID.randomUUID(),Set.of(Perm.STAFF_READ)).require(Perm.COMP_READ)).code());

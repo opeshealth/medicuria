@@ -18,7 +18,7 @@ import {notePriorityRight,usePriorityRight} from "../../lib/triage/priority-name
 import {SavedNotice,useSavedNotice} from "../ui/SavedNotice";
 import "../drawn/Dw3";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
-import {AlertOctagon,ArrowLeft,Check,Droplet,Flag,History,Info,MousePointerClick,RefreshCw,Send,Stethoscope,TriangleAlert,Users} from "lucide-react";
+import {AlertOctagon,ArrowLeft,Check,Droplet,Flag,History,Info,MousePointerClick,RefreshCw,Send,Stethoscope,TriangleAlert,Users,UserX} from "lucide-react";
 import {ActivityBeatIcon,HeartbeatIcon,KidIcon,LungsIcon,MessageIcon,NotesIcon,SadIcon,ScaleIcon,TemperatureIcon,WalkIcon} from "../ui/drawn-glyphs";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
@@ -135,8 +135,8 @@ export const NURSE_TRIAGE_TEXT={
 } as const;
 /** The readings behind "More measurements", in the words of the full assessment screen. */
 const MORE={
- en:{toCashier:"Send to the cashier",dangerRow:"Danger signs",waitsTitle:"Waiting for payment",orDanger:"Is there a danger sign? Choose it: the visit becomes an emergency and the form opens at once.",cashierSaid:"{p} goes to the cashier. The row opens here once the consultation fee is paid.",paidNow:"The fee is paid: triage can start.",more:"More measurements",signSend:"Sign and send to the doctor",avpu:"Consciousness (AVPU)",none:"Not assessed",A:"A: Alert",V:"V: Responds to voice",P:"P: Responds to pain",U:"U: Unresponsive",gcs:"Glasgow Coma Scale (3 to 15)",glucose:"Blood glucose",height:"Height (cm)",flow:"Oxygen flow (L/min)"},
- fr:{toCashier:"Envoyer à la caisse",dangerRow:"Signes de danger",waitsTitle:"En attente de paiement",orDanger:"Y a-t-il un signe de danger ? Choisissez-le : la visite devient une urgence et la fiche s’ouvre tout de suite.",cashierSaid:"{p} va à la caisse. La ligne s’ouvre ici dès que les frais de consultation sont payés.",paidNow:"Les frais sont payés : le triage peut commencer.",more:"Autres mesures",signSend:"Signer et envoyer au médecin",avpu:"Conscience (AVPU)",none:"Non évaluée",A:"A : Alerte",V:"V : Réagit à la voix",P:"P : Réagit à la douleur",U:"U : Aréactif",gcs:"Score de Glasgow (3 à 15)",glucose:"Glycémie",height:"Taille (cm)",flow:"Débit d’oxygène (L/min)"}} as const;
+ en:{left:"Patient left",leftFor:"{p} left before being seen",leftReason:"Why did the patient leave?",leftMissing:"Write the reason.",leftConfirm:"Confirm: patient left",leftSaid:"{p} has left. The visit is closed.",toCashier:"Send to the cashier",dangerRow:"Danger signs",waitsTitle:"Waiting for payment",orDanger:"Is there a danger sign? Choose it: the visit becomes an emergency and the form opens at once.",cashierSaid:"{p} goes to the cashier. The row opens here once the consultation fee is paid.",paidNow:"The fee is paid: triage can start.",more:"More measurements",signSend:"Sign and send to the doctor",avpu:"Consciousness (AVPU)",none:"Not assessed",A:"A: Alert",V:"V: Responds to voice",P:"P: Responds to pain",U:"U: Unresponsive",gcs:"Glasgow Coma Scale (3 to 15)",glucose:"Blood glucose",height:"Height (cm)",flow:"Oxygen flow (L/min)"},
+ fr:{left:"Patient parti",leftFor:"{p} est parti(e) avant d’être vu(e)",leftReason:"Pourquoi le patient est-il parti ?",leftMissing:"Écrivez le motif.",leftConfirm:"Confirmer le départ",leftSaid:"{p} est parti(e). La visite est clôturée.",toCashier:"Envoyer à la caisse",dangerRow:"Signes de danger",waitsTitle:"En attente de paiement",orDanger:"Y a-t-il un signe de danger ? Choisissez-le : la visite devient une urgence et la fiche s’ouvre tout de suite.",cashierSaid:"{p} va à la caisse. La ligne s’ouvre ici dès que les frais de consultation sont payés.",paidNow:"Les frais sont payés : le triage peut commencer.",more:"Autres mesures",signSend:"Signer et envoyer au médecin",avpu:"Conscience (AVPU)",none:"Non évaluée",A:"A : Alerte",V:"V : Réagit à la voix",P:"P : Réagit à la douleur",U:"U : Aréactif",gcs:"Score de Glasgow (3 à 15)",glucose:"Glycémie",height:"Taille (cm)",flow:"Débit d’oxygène (L/min)"}} as const;
 /** The measurement of the service behind each of these fields. */
 const EXTRA:Record<string,"avpu"|"gcs"|"glucose"|"height"|"flow">={avpu:"avpu",gcs:"gcs",glucose:"glucose",height:"height",oxygenFlow:"flow"};
 type T=typeof NURSE_TRIAGE_TEXT.en|typeof NURSE_TRIAGE_TEXT.fr;
@@ -331,6 +331,20 @@ export function NurseTriage({again:openAgain=false}:{again?:boolean}={}){
    const now=(await load())?.find(x=>x.caseId===r.caseId);
    if(now&&!unpaid(now)){say(MORE[L].paidNow);if(sel!==r.caseId)openCard(now);return;}
    say(MORE[L].cashierSaid.replace("{p}",name(r.patientId)));if(sel)back();
+  }finally{setBusy(false);}
+ }
+ // "Patient left": asked with a reason, on the row itself. An emergency has no such button: it is ended by an outcome.
+ const [leaving,setLeaving]=useState(""),[leftWhy,setLeftWhy]=useState(""),[leftMissing,setLeftMissing]=useState(false);
+ const stopLeaving=()=>{setLeaving("");setLeftWhy("");setLeftMissing(false);};
+ const mayLeave=(r:Row)=>!r.arrival&&!showsEmergency(r)&&!r.manualEscalation;
+ async function patientLeft(r:Row){
+  if(busy)return;
+  const reason=leftWhy.trim();if(!reason){setLeftMissing(true);return;}
+  setBusy(true);setToast("");
+  try{
+   const result=await sendTriageSteps({ledger:ledger.current,caseId:r.caseId,revision:Math.max(r.revision,revs.current.get(r.caseId)??0),screen:"M03-S01",steps:[{action:"PATIENT_LEFT",extra:{rationale:reason}}],post:post(r.patientId,r.caseId)});
+   if(result.kind!=="done"){explain(result);void load();return;}
+   stopLeaving();say(MORE[L].leftSaid.replace("{p}",name(r.patientId)));void load();void reloadArrivals();void signed.reload();
   }finally{setBusy(false);}
  }
  /** The queue, call and start that run while the nurse already types. A signature or an escalation pressed meanwhile waits for them: two at once refuse each other. */
@@ -594,6 +608,14 @@ export function NurseTriage({again:openAgain=false}:{again?:boolean}={}){
        {unpaid(r)&&!why?<button type="button" className={"button-primary "+s.btn} disabled={busy} onClick={()=>void toCashier(r)} data-triage-to-cashier=""><Send aria-hidden="true"/>{MORE[L].toCashier}</button>:null}
        <button type="button" className={(unpaid(r)?"button-secondary ":"button-primary ")+s.btn} disabled={!!why||(!!starting&&starting!==r.caseId)} aria-busy={starting===r.caseId||undefined} aria-describedby={why?whyId:undefined} onClick={()=>void choose(r)} data-nurse-triage-start=""><Stethoscope aria-hidden="true"/>{unpaid(r)?MORE[L].dangerRow:t.triage}</button>
        {why?<span id={whyId} className={s.sr}>{why==="held"?t.heldWhy:feeMissing(r)?t.feeMissing:t.payment}</span>:null}
+       {!mayLeave(r)?null:leaving!==r.caseId?<button type="button" className={"button-secondary "+s.btn} disabled={busy} onClick={()=>{stopLeaving();setLeaving(r.caseId);}} data-nurse-triage-left=""><UserX aria-hidden="true"/>{MORE[L].left}</button>
+       :<form noValidate aria-label={MORE[L].leftFor.replace("{p}",name(r.patientId))} data-nurse-triage-left-form="" onKeyDown={e=>{if(e.key==="Escape"){e.preventDefault();stopLeaving();}}} onSubmit={e=>{e.preventDefault();void patientLeft(r);}}>
+        <label className={s.label} htmlFor={"nt-left-"+r.caseId}><UserX aria-hidden="true"/>{MORE[L].leftReason}</label>
+        <input className={s.in} id={"nt-left-"+r.caseId} value={leftWhy} maxLength={200} required autoFocus autoComplete="off" aria-invalid={leftMissing||undefined} aria-describedby={leftMissing?"nt-left-missing":undefined} onChange={e=>{setLeftWhy(e.target.value);if(e.target.value.trim())setLeftMissing(false);}}/>
+        {leftMissing?<span id="nt-left-missing" className={s.g} role="alert">{MORE[L].leftMissing}</span>:null}
+        <div className={s.end}><button type="button" className={"button-secondary "+s.btn} disabled={busy} onClick={stopLeaving}><ArrowLeft aria-hidden="true"/>{t.cancel}</button>
+         <button type="submit" className={"button-danger "+s.btn} disabled={busy} aria-busy={busy||undefined}><Check aria-hidden="true"/>{MORE[L].leftConfirm}</button></div>
+       </form>}
       </td></tr>;})}</tbody></table>}
    <ListFoot lang={L} paging={paged.foot}/>
   </section>

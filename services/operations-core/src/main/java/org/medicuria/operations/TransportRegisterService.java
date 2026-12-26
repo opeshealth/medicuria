@@ -36,6 +36,10 @@ public final class TransportRegisterService {
  private org.medicuria.operations.api.ServicePaymentGate payments=org.medicuria.operations.api.ServicePaymentGate.UNCONNECTED;
  @org.springframework.beans.factory.annotation.Autowired(required=false)
  void payments(org.medicuria.operations.api.ServicePaymentGate gate){this.payments=gate;}
+ /** M37, to tell the crew of an emergency request. Not wired in a unit test: nobody is told. */
+ private org.medicuria.operations.api.SystemMessages messages;
+ @org.springframework.beans.factory.annotation.Autowired(required=false)
+ void messages(org.medicuria.operations.api.SystemMessages m){this.messages=m;}
  /** Transport request, "Emergency": Yes or No. Left open, or no request at all, counts as an emergency: nobody waits for an ambulance because of a form. */
  private static final String EMERGENCY="f6",PLANNED="No";
  private boolean planned(OperationWorkflow.Actor a,UUID request){
@@ -169,6 +173,10 @@ public final class TransportRegisterService {
    jdbc.update("INSERT INTO "+S+"cases(id,cell_id,facility_id,screen,status,fields,patient_ref,created_by,command_id,last_actor,source_case) VALUES(?,?,?,?,?,?::jsonb,?,?,?,?,?)",
     id,a.cell(),a.facility(),sc,start,json.writeValueAsString(f),patient,a.actor(),r.commandId(),a.actor(),source==null?null:source.get("id"));
    audit(a,"REGISTER_"+sc.toUpperCase(Locale.ROOT)+"_CREATED",r.commandId(),"case|"+id);
+   // The crew hears of an emergency at once, in this transaction; a repeated request was answered above and rings nobody twice. No patient in the message.
+   if("trequest".equals(sc)&&!PLANNED.equals(f.get(EMERGENCY))&&messages!=null)
+    messages.alertRole(a,derived(r.commandId(),"emergency-alert"),"TRANSPORT_TEAM","Emergency ambulance request / Demande d’ambulance en urgence",
+     "Open the transport requests: an ambulance is needed now. / Ouvrez les demandes de transport : une ambulance est demandée maintenant.","/workforce/transport/transport-requests");
    return one(a,id);
   });
  }

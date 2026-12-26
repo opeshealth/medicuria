@@ -135,7 +135,7 @@ class MedicineCodesPgIntegrationTest {
   UUID order=prescribe(entry,"2");
   assertEquals("medicine_code_ambiguous",refused(()->dispense.reserve(pharm,k(),ask(order,entry,"2"))));
   assertEquals("medicine_code_ambiguous",refused(()->stock.createBatch(pharm,k(),lot(PRODUCT,"NEW-2"))));
-  assertEquals("medicine_code_ambiguous",refused(()->dispense.proposeSubstitution(pharm,k(),order,new DispenseService.NewSubstitution(PRODUCT,"synthetic reason"))));
+  assertEquals("medicine_code_ambiguous",refused(()->dispense.proposeSubstitution(pharm,k(),order,new DispenseService.NewSubstitution(PRODUCT,"synthetic reason","1","TABLET","2"))));
   onHand("5",old);
   UUID exact=id(stock.createBatch(pharm,k(),lot(entry,"OLD-2")),"batchId");receive(exact,"4","SYN-SOURCE");
   assertEquals(exact,give(order,entry,"2"));
@@ -148,7 +148,7 @@ class MedicineCodesPgIntegrationTest {
   UUID order=prescribe(entry,"2");
   medicines.list=null;
   assertEquals("medicines_list_unavailable",refused(()->dispense.reserve(pharm,k(),ask(order,entry,"2"))));
-  assertEquals("substitution_same_product",refusedWithList(()->dispense.proposeSubstitution(pharm,k(),order,new DispenseService.NewSubstitution(PRODUCT,"synthetic reason"))));
+  assertEquals("substitution_same_product",refusedWithList(()->dispense.proposeSubstitution(pharm,k(),order,new DispenseService.NewSubstitution(PRODUCT,"synthetic reason","1","TABLET","2"))));
  }
  String refusedWithList(Runnable r){medicines.list=List.of(new Entry(entry,"SYN-A",PRODUCT,"Tablet","ORAL",true,true));return refused(r);}
 }

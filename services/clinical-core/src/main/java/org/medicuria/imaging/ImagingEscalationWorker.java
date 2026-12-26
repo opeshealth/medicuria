@@ -11,7 +11,7 @@ import org.medicuria.security.TrustedAccessContext;
 /**
  * M12 overdue critical findings, on a schedule. Before this, a finding nobody acknowledged was escalated only when somebody opened a list of critical
  * findings. The worker records the same escalation ({@link ImagingJdbc#escalateOverdue}) every minute; it never closes an alert, and the hand-over to
- * the messages stays with {@link ImagingAlertRelay}. It acts as a service identity: MEDICURIA_M12_CRITICAL_SWEEP_ACTOR_ID for the facilities in
+ * the messages stays with {@link ImagingAlertRelay}. The same round tells the doctor who asked about a scan without a report ({@link ImagingJdbc#tellUnreported}). It acts as a service identity: MEDICURIA_M12_CRITICAL_SWEEP_ACTOR_ID for the facilities in
  * MEDICURIA_M12_CRITICAL_SWEEP_FACILITIES, or, when these are not set, the identity and facilities of the laboratory's critical sweep
  * (MEDICURIA_M11_CRITICAL_SWEEP_*), which does the same work for laboratory values. The time a doctor has to answer is the hospital's imaging setting.
  */

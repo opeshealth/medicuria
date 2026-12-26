@@ -56,8 +56,9 @@ services:
       backend:
         aliases: [clinical-core]
     environment:
-      # Demo only: payment states that let a routine triage patient be called. Each hospital sets its own.
-      MEDICURIA_M03_PAYMENT_CLEARED_STATES: PAID,INSURED,EXEMPT
+      # Billing states that let a routine patient go on to triage and the doctor, the same ones the laboratory, imaging and the pharmacy accept.
+      # CREDIT: approved credit, the debt stays. NOT_REQUIRED: the hospital's clearance policy asks for no routine check.
+      MEDICURIA_M03_PAYMENT_CLEARED_STATES: PAID,INSURED,EXEMPT,CREDIT,NOT_REQUIRED
       # While billing does not answer: CONTINUE lets a routine patient go on, marked "to be paid"; HOLD keeps the patient waiting.
       MEDICURIA_M03_BILLING_NOT_ANSWERING: ${MEDICURIA_M03_BILLING_NOT_ANSWERING:-CONTINUE}
       MEDICURIA_M32_PROVIDER: m32-http

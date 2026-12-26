@@ -1556,7 +1556,7 @@
     "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
     "x-browser-reachable": false,
     "x-java-service-method": "clearance.visit",
-    "description": "Routine queue clearance of one visit, no amount and no name. visitRef is the triage case (charge point TRIAGE) or the M03 reception arrival id (charge point RECEPTION). state is one of PAID, INSURED, CREDIT, EXEMPT, NOT_REQUIRED, NO_ACCOUNT, NO_CHARGE, UNPAID, PARTIAL, DISPUTED, UNVERIFIED_ELECTRONIC, FEE_NOT_CONFIGURED, or PAY_LATER (cleared: reception recorded an append-only EMERGENCY_PAY_LATER deferral with reason and author; the debt stays). INSURED with decisionRef insurance-check:{arrival} is a patient whose insurance card reception checked (setting insurance_checked_clears_queue, default 1, and a clearance policy that accepts insurance); the fee stays on the cashier desk. FEE_NOT_CONFIGURED means the hospital has set no consultation fee for this visit: it is cleared (decisionRef no-fee-set:{visitRef}) and the patient goes on without paying, unless the setting missing_consultation_fee_holds_patient is 1, when it is not cleared.",
+    "description": "Routine queue clearance of one visit, no amount and no name. visitRef is the triage case (charge point TRIAGE) or the M03 reception arrival id (charge point RECEPTION). state is one of PAID, INSURED, CREDIT, EXEMPT, NOT_REQUIRED, NO_ACCOUNT, NO_CHARGE, UNPAID, PARTIAL, DISPUTED, UNVERIFIED_ELECTRONIC, FEE_NOT_CONFIGURED, or PAY_LATER (cleared: reception recorded an append-only EMERGENCY_PAY_LATER deferral with reason and author; the debt stays). INSURED with decisionRef insurance-check:{arrival} is a patient whose insurance card reception checked (setting insurance_checked_clears_queue, default 1, and a clearance policy that accepts insurance); the fee stays on the cashier desk. FEE_NOT_CONFIGURED means the hospital has set no consultation fee for this visit: it is cleared (decisionRef no-fee-set:{visitRef}) and the patient goes on without paying, unless the setting missing_consultation_fee_holds_patient is 1, when it is not cleared. UNVERIFIED_ELECTRONIC is cleared when the setting consultation_accepts_unverified_transfer is 1 (default) and the transfers or mobile payments the cashier recorded cover the bill: the patient goes on and a second person checks the money afterwards.",
     "x-required-permission": "m19:clearance_read",
     "parameters": [
      {
@@ -5022,6 +5022,7 @@
     "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
     "x-browser-reachable": false,
     "x-java-service-method": "billing.chargesForEncounter",
+    "description": "The posted and invoiced charges of one visit or admission, for the insurer's claim: those on the bill of the consultation record, the bill of the arrival (consultation fee) and the services on bills that name no visit but were given during it, medicines above all. A charge belongs to one visit only. What the patient has already paid in full on the last two is left out. 404 encounter_not_found when billing holds nothing of the visit; 422 code_system_not_configured:{code} when a charge code has no code system.",
     "parameters": [
      {
       "name": "encounterRef",

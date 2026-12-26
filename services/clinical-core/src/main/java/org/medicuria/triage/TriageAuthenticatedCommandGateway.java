@@ -85,6 +85,10 @@ public final class TriageAuthenticatedCommandGateway {
     return coordinator.mutate(actor,proof,scope,command,cap,input.action(),input.canonical(),c->queue.call(actor,proof,c,command,answer,firstLook,pay));
    }
   }
+  // The case ends together with the patient's tickets and the arrival, or not at all.
+  if(input.action().equals("PATIENT_LEFT"))
+   return coordinator.mutate(actor,proof,scope,command,cap,input.action(),input.canonical(),c->queue.recordPatientLeft(actor,proof,c,command),
+    (transaction,after)->TriageCaseEnd.left(transaction,actor,after,command.trustedNow()));
   UnaryOperator<TriageCase> action=switch(input.action()) {
    case "ARRIVAL_REASON" -> c->intake.recordArrivalReason(actor,proof,c,command,input.text());
    case "LANGUAGE" -> c->intake.recordPreferredLanguage(actor,proof,c,command,input.text());
@@ -300,7 +304,7 @@ public final class TriageAuthenticatedCommandGateway {
  /** The permission an action needs. A new action must be listed here, or it is refused. */
  public static String capability(String action){return switch(action){
   case "ARRIVAL_REASON","LANGUAGE","INTERPRETER_REQUEST","ACCESSIBILITY_SUPPORT","IDENTITY_VERIFICATION","ARRIVAL_CHANNEL","REFERRAL_REFERENCE","ATTENDANT_CONTACT","CONSENT_EVIDENCE" -> "triage:intake";
-  case "QUEUE_ENQUEUE","QUEUE_CALL","QUEUE_RECALL","QUEUE_RETURN","QUEUE_PAUSE","QUEUE_RESUME","QUEUE_MOVE_STATION","QUEUE_PATIENT_UNAVAILABLE","PAYMENT_CHECK" -> "triage:queue";
+  case "QUEUE_ENQUEUE","QUEUE_CALL","QUEUE_RECALL","QUEUE_RETURN","QUEUE_PAUSE","QUEUE_RESUME","QUEUE_MOVE_STATION","QUEUE_PATIENT_UNAVAILABLE","PATIENT_LEFT","PAYMENT_CHECK" -> "triage:queue";
   case "SAFETY_HOLD","SAFETY_HOLD_RELEASE" -> "triage:manage";
   case "FIRST_LOOK","ASSESSMENT_BEGIN","OBSERVATION_RECORD","OBSERVATION_SET","OBSERVATION_CORRECTION","ASSESSMENT_NARRATIVE","ASSESSMENT_DEVICE_SOURCE","PATIENT_STATEMENT","ALLERGY_REVIEW_REFERENCE","MEASUREMENT_DECLINED","ESCALATION_RAISED" -> "triage:assess";
   case "ASSESSMENT_ATTEST","ASSESSMENT_ADDENDUM" -> "triage:sign";

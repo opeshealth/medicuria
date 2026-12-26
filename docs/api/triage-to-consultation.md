@@ -3096,7 +3096,7 @@ A type named in a table above is described here once.
 
 <a id="type-paymentstate"></a>
 
-**PaymentState**: text, pattern `^[A-Z_]{2,40}$`. The payment state as recorded or as read from billing. Values in use: PAID, INSURED, CREDIT, EXEMPT, NOT_REQUIRED, NO_ACCOUNT, NO_CHARGE, UNPAID, PARTIAL, DISPUTED, UNVERIFIED_ELECTRONIC, FEE_NOT_CONFIGURED, PAY_LATER (an emergency deferral recorded at reception, cleared), TO_BE_PAID (billing did not answer and the hospital lets the patient go on, cleared, the fee is still owed), UNAVAILABLE (billing could not be asked), POLICY_NOT_CONFIGURED (the hospital has not set which states allow a call) and EMERGENCY_BYPASS (an emergency, never held for payment). Which states count as cleared is a hospital setting.
+**PaymentState**: text, pattern `^[A-Z_]{2,40}$`. The payment state as recorded or as read from billing. Values in use: PAID, INSURED, CREDIT, EXEMPT, NOT_REQUIRED, NO_ACCOUNT, NO_CHARGE, UNPAID, PARTIAL, DISPUTED, UNVERIFIED_ELECTRONIC, FEE_NOT_CONFIGURED, PAY_LATER (an emergency deferral recorded at reception, cleared), TO_BE_PAID (billing did not answer and the hospital lets the patient go on, cleared, the fee is still owed), UNAVAILABLE (billing could not be asked), POLICY_NOT_CONFIGURED (the hospital has not set which states allow a call) and EMERGENCY_BYPASS (an emergency, never held for payment). Which states count as cleared is a hospital setting. UNVERIFIED_ELECTRONIC is cleared when billing answers so (billing setting consultation_accepts_unverified_transfer).
 
 <a id="type-pointstaffrole"></a>
 

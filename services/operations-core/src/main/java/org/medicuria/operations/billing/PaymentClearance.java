@@ -117,6 +117,19 @@ public class PaymentClearance {
   recalculate(c,core.jdbc.queryForObject("SELECT account_id FROM "+T+"m19_invoices WHERE cell_id=? AND facility_id=? AND invoice_id=?",UUID.class,c.actor().cell(),c.actor().facility(),invoice));
  }
 
+ /** Governed M19 setting: 1 (shipped) = a transfer or mobile payment the cashier recorded lets the visit go on and is checked by a second person afterwards; 0 = the patient waits for that check. */
+ static final String TRANSFER_SETTING="consultation_accepts_unverified_transfer";
+ /**
+  * Only the missing check of a recorded transfer or mobile payment stands between this account and "paid". Money an operator has not confirmed yet
+  * never counts. The answer keeps the state UNVERIFIED_ELECTRONIC, so the payment stays on the list to check. Call inside the scoped transaction.
+  */
+ boolean recordedTransferCovers(OperationWorkflow.Actor a,UUID account,Decision d){
+  if(!"UNVERIFIED_ELECTRONIC".equals(d.state())||d.confirmed()+d.unverified()+d.insured()<d.obligation())return false;
+  Long open=core.jdbc.queryForObject("SELECT count(*) FROM "+T+"m19_payments p JOIN "+T+"m19_invoices i ON i.cell_id=p.cell_id AND i.facility_id=p.facility_id AND i.invoice_id=p.invoice_id "+
+   "WHERE p.cell_id=? AND p.facility_id=? AND i.account_id=? AND p.status NOT IN('CONFIRMED','FAILED')",Long.class,a.cell(),a.facility(),account);
+  return open!=null&&open==0;
+ }
+
  // ------------------------------------------------------------------ reads
  /**
   * Minimum necessary answer for the routine queue: no amount, no name. Expired coverage is seen at once because the state is derived now.
@@ -176,7 +189,8 @@ public class PaymentClearance {
    }
    UUID account=(UUID)r.getFirst().get("account_id");Decision d=derive(a,account);
    long version=core.jdbc.queryForObject("SELECT COALESCE(max(version),0) FROM "+T+"m19_clearance_decisions WHERE cell_id=? AND facility_id=? AND account_id=?",Long.class,a.cell(),a.facility(),account);
-   return Map.of("visitRef",visitRef.toString(),"state",d.state(),"cleared",d.cleared(),"decisionRef",account+":"+version);
+   boolean cleared=d.cleared()||recordedTransferCovers(a,account,d)&&org.medicuria.operations.api.FacilitySettingValues.number(core.jdbc,a.cell(),a.facility(),"M19",TRANSFER_SETTING)==1;
+   return Map.of("visitRef",visitRef.toString(),"state",d.state(),"cleared",cleared,"decisionRef",account+":"+version);
  }
  /** The clearance of one account with its figures, coverages, unverified money and past decisions. Needs m19:read; reads only. */
  public Map<String,Object> account(OperationWorkflow.Actor a,UUID account){

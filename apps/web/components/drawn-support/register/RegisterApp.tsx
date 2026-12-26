@@ -98,7 +98,7 @@ function RegisterView({spec,screen,recordKey}:{spec:RegSpec;screen:RegScreen;rec
  const lang=useLang(),r=R[lang],Dw=DW[spec.dw];
  const conn=CONNECTORS[screen.id];
  const {state,reload,refresh}=useRegisterRows(conn);
- const {can,phase:rights}=useCapabilities("operations",[conn?.rights?.create,...Object.values(conn?.rights?.act??{}).flat()]);
+ const {can,phase:rights}=useCapabilities("operations",[conn?.office?.right,conn?.rights?.create,...Object.values(conn?.rights?.act??{}).flat()]);
  /** Unknown rights leave the step to the service; only a right the person surely lacks hides it. */
  /** A person with reading rights only (the hospital director) sees the register without its steps. */
  const looks=useLooksOnly(LOOKS[AREA_OF[screen.id]]);
@@ -161,7 +161,9 @@ function RegisterView({spec,screen,recordKey}:{spec:RegSpec;screen:RegScreen;rec
   if(sort==="name")a=[...a].sort((x,y)=>text(x).localeCompare(text(y)));
   return a;
  },[state.rows,tab,q,sort,names,lang]); // eslint-disable-line react-hooks/exhaustive-deps -- text() reads the same inputs
- const steps=(x:RegRow)=>ownOnly?[]:screen.acts.filter(a=>a.from.includes(x.st)&&mayStep(a.id)&&!waited?.steps.includes(a.id)&&conn?.offers?.(x,a.id)!==false);
+ /** The steps an office takes on a record nobody else can decide: shown also to a person who otherwise only reads. */
+ const byOffice=(x:RegRow)=>conn?.office&&x.officeDecides&&can(conn.office.right)===true?screen.acts.filter(a=>a.from.includes(x.st)&&conn.office?.steps.includes(a.id)):[];
+ const steps=(x:RegRow)=>byOffice(x).length?byOffice(x):ownOnly?[]:screen.acts.filter(a=>a.from.includes(x.st)&&mayStep(a.id)&&!waited?.steps.includes(a.id)&&conn?.offers?.(x,a.id)!==false);
  const open=(x:RegRow|null)=>{
   setNotice(null);
   const next=new URLSearchParams(params.toString());

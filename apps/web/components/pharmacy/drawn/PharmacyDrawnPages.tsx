@@ -37,6 +37,7 @@ import {notSuppliedWords} from "../../../lib/pharmacy/not-supplied";
 import {withMedicineTotals} from "../../../lib/pharmacy/medicine-totals";
 import {reviewClosed,reviewWaits} from "../../../lib/pharmacy/review-state";
 import {doseLine,doseParts} from "../../../lib/pharmacy/dose-line.mjs";
+import {asGiven,changeBody,changeMissing,DOSE_UNITS,newDoseWords} from "../../../lib/pharmacy/changed-medicine.mjs";
 import {isFinished,isPart,notListed,actWord,nameOf,priorityOf,since,sortedWaiting,stageOf,statusOf,stockState,useClock,useMedicineNames,word} from "./data";
 import {refusalWords,DispenseDrawer,PatientOf,PharmacyTechnician,codesOf,drawerTitle,type CareKind} from "./dispense";
 import {allergyNotRead,deliveryReason,openProblemOf,readyNow,stoppedByChange,factText} from "./next-step";
@@ -202,12 +203,21 @@ export function HoldForm({r,release,done}:{r:Row;release?:boolean;done:(m:string
    if(why.trim()&&why.trim().length<3)return setErr(say("Write a reason of at least 3 letters.","Écrivez un motif d’au moins 3 lettres."));
    void post(release?"holds/"+s(r.holdId).toLowerCase()+"/release":"orders/"+s(r.orderRef).toLowerCase()+"/holds",release?{reason:why.trim()}:{reason:why.trim(),dispenseId:isId(r.latestDispenseId)?s(r.latestDispenseId).toLowerCase():null}).then(x=>x.ok?done(release?say("Hold removed","Attente levée"):say("Prescription on hold","Ordonnance mise en attente")):setErr(refusalWords(x.error,lang)));}}>{release?say("Remove hold","Lever l’attente"):say("Put on hold","Suspendre")}</Ok></>;
 }
+/** The dose and the whole quantity of the new medicine. Always empty at first: the old figures belong to the other strength. */
+type NewAmounts={dose:string;unit:string;quantity:string};
+function NewAmountFields({v,set,r}:{v:NewAmounts;set:(v:NewAmounts)=>void;r:Row}){
+ const {lang,say}=useSay();
+ return <><Field label={say("Dose of the new medicine, each time","Dose du nouveau médicament, à chaque prise")}><input inputMode="decimal" maxLength={12} value={v.dose} onChange={e=>set({...v,dose:e.target.value})}/></Field>
+  <Field label={say("Unit of that dose","Unité de cette dose")}><select value={v.unit} onChange={e=>set({...v,unit:e.target.value})}><option value="">{say("Choose…","Choisir…")}</option>{DOSE_UNITS.map(u=><option key={u} value={u}>{amountWords({value:"1",unitCode:u},lang).replace(/^1\s*/,"")||u}</option>)}</select></Field>
+  <Field label={say("Quantity to give in all","Quantité totale à remettre")}><input inputMode="decimal" maxLength={12} value={v.quantity} onChange={e=>set({...v,quantity:e.target.value})}/></Field>
+  <Note tone="warn" icon={AlertTriangle}>{say(`Prescribed: ${quantityWords(r.quantity,r.unit,lang)} of the old medicine. Another strength needs another dose and another quantity.`,`Prescrit : ${quantityWords(r.quantity,r.unit,lang)} de l’ancien médicament. Un autre dosage demande une autre dose et une autre quantité.`)}</Note></>;
+}
 /** Drawn "Change medicine": another medicine for the prescribed one, with a reason. A different person approves it before it can be given.
  *  The hospital's stocked medicines come first, then the rest of the approved list. The choice is saved as the medicines-list entry, the code
  *  prescriptions carry; a stocked code that the list does not hold is offered as it is saved. */
 function SubstituteForm({r,med,done}:{r:Row;med:ReturnType<typeof useMedicineNames>;done:(m:string)=>void}){
  const {lang,say}=useSay();const {post,busy}=useIo();const stock=rowsOf(useRead<Row[]>("stock"));
- const from=s(r.productCode);const [to,setTo]=useState(""),[why,setWhy]=useState(""),[err,setErr]=useState("");
+ const from=s(r.productCode);const [to,setTo]=useState(""),[why,setWhy]=useState(""),[err,setErr]=useState(""),[amounts,setAmounts]=useState<NewAmounts>({dose:"",unit:"",quantity:""});
  const held=new Set((stock??[]).flatMap(batchCodes)),choices=med.entries.map(e=>({code:e.id,name:e.name,stocked:held.has(e.id),product:e.code}));
  const listed=new Set(med.entries.flatMap(e=>[e.id,e.code]));
  // The prescribed medicine is not offered, whatever code a batch of it carries.
@@ -215,10 +225,12 @@ function SubstituteForm({r,med,done}:{r:Row;med:ReturnType<typeof useMedicineNam
  const options=[...choices.filter(c=>c.stocked),...[...new Set((stock??[]).filter(b=>!batchCodes(b).some(c=>listed.has(c))).map(b=>s(b.productCode)).filter(Boolean))].map(code=>({code,name:med(code)})),...choices.filter(c=>!c.stocked)].filter(o=>!own.has(o.code));
  return <><Field label={say("Medicine to replace","Médicament à remplacer")}><select value={from} onChange={()=>undefined}><option value={from}>{med(from)}</option></select></Field>
   <Field label={say("Replace with","Remplacer par")}><select value={to} onChange={e=>{setTo(e.target.value);setErr("");}}><option value="">{say("Choose…","Choisir…")}</option>{options.map(o=><option key={o.code} value={o.code}>{o.name}</option>)}</select></Field>
+  <NewAmountFields v={amounts} set={v=>{setAmounts(v);setErr("");}} r={r}/>
   <Field label={say("Reason (3 letters or more)","Motif (3 lettres ou plus)")}><textarea rows={3} maxLength={400} value={why} onChange={e=>{setWhy(e.target.value);setErr("");}}/></Field>
   <Note icon={Info}>{say("A substitute on the hospital's approved list is approved by the pharmacist alone. Any other one needs a different person.","Un substitut de la liste approuvée de l’hôpital est approuvé par le pharmacien seul. Tout autre exige une autre personne.")}</Note>
   <Ok err={err} icon={Replace} off={busy&&say("Working…","En cours…")} onClick={()=>{if(!to||why.trim().length<3)return setErr(say("Choose two different medicines and write the reason.","Choisissez deux médicaments différents et écrivez le motif."));
-   void post("orders/"+s(r.orderRef).toLowerCase()+"/substitutions",{substituteProductCode:to,reason:why.trim()}).then(x=>x.ok?done(say("Substitution proposed","Substitution proposée")):setErr(refusalWords(x.error,lang)));}}>{say("Propose","Proposer")}</Ok></>;
+   const unclear=askClearNumber(amounts.dose,lang==="fr")||askClearNumber(amounts.quantity,lang==="fr")||changeMissing(amounts,lang);if(unclear)return setErr(unclear);
+   void post("orders/"+s(r.orderRef).toLowerCase()+"/substitutions",changeBody(to,why,amounts)).then(x=>x.ok?done(say("Substitution proposed","Substitution proposée")):setErr(refusalWords(x.error,lang)));}}>{say("Propose","Proposer")}</Ok></>;
 }
 /** Drawn "Release reserved stock": the stock goes back on the shelf. The reason travels in the release request itself, and the
  *  service stores it on the dispense and in the release's audit record (P48). It is also kept as a note of the prescription so the
@@ -346,7 +358,7 @@ export function LabelPreview({id,onClose,med}:{id:string;onClose:()=>void;med:(c
  const labelBody=<>
   <p><b>ÉTIQUETTE DE DISPENSATION</b><br/>Dispensing label</p>
   {x?<><p><b>{s(x.patientRef)?names(x.patientRef):"-"}</b></p><table className={css.tbl}><thead><tr><th>Médicament · Medicine</th><th>Qté</th><th>Lot</th><th>Exp.</th></tr></thead><tbody><tr><td>{med(x.productCode)}</td><td>{quantityWords(x.quantity,x.unit,lang)}</td><td>{s(x.batchNo)||"-"}</td><td>{showDay(x.expiryDate)||"-"}</td></tr></tbody></table>
-   <div data-testid="label-how"><b>Comment prendre · How to take</b>{how?.data?<><p>{doseLine(how.data,"fr")}</p><p>{doseLine(how.data,"en")}</p></>
+   <div data-testid="label-how"><b>Comment prendre · How to take</b>{how?.data?<><p>{doseLine(asGiven(how.data,x),"fr")}</p><p>{doseLine(asGiven(how.data,x),"en")}</p>{isId(x.substitutionId)&&<p>Remplace · Replaces: {med(x.originalProductCode)}</p>}{isId(x.substitutionId)&&!s(x.newDoseValue)&&<p><b>Dose du nouveau médicament non enregistrée, demandez au pharmacien · Dose of the new medicine not recorded, ask the pharmacist</b></p>}</>
      :<p>{how?"Consignes non lues, demandez au pharmacien · Instructions not read, ask the pharmacist":"…"}</p>}</div>
    <p>Délivré · Dispensed {date(handedAt)} {time(handedAt)} · Réf. {s(x.dispenseId).slice(0,8).toUpperCase()}</p><p>Données enregistrées uniquement · Recorded details only</p></>:<p role="status">{d==="failed"?say("The dispense could not be read.","La dispensation n'a pas pu être lue."):"."}</p>}
  </>;
@@ -944,7 +956,9 @@ function ReviewDecisionForm({r,start="",done}:{r:Row;start?:string;done:(decisio
 /** Drawn "Substitution" decision. The service refuses the person who proposed it. */
 function SubstitutionForm({v,line,done}:{v:Row;line:string;done:(m:string)=>void}){
  const {lang,say}=useSay();const {post,busy}=useIo();const [dec,setDec]=useState(""),[err,setErr]=useState("");
+ const dose=newDoseWords(v,lang);
  return <><p><b>{line}</b><br/>{s(v.reason)}</p>
+  {dose?<p>{say("New dose: ","Nouvelle dose : ")}<b>{dose}</b> · {say("quantity in all: ","quantité totale : ")}<b>{quantityWords(v.newQuantity,v.unit,lang)}</b></p>:<Note tone="warn" icon={AlertTriangle}>{say("Asked without a dose for the new medicine. Reject it and propose it again with the dose.","Demandé sans dose pour le nouveau médicament. Rejetez-le et proposez-le de nouveau avec la dose.")}</Note>}
   <Field label={say("Decision","Décision")}><select value={dec} onChange={e=>{setDec(e.target.value);setErr("");}}><option value="">{say("Choose…","Choisir…")}</option><option value="1">{say("Approve","Approuver")}</option><option value="0">{say("Reject","Rejeter")}</option></select></Field>
   <Ok err={err} icon={CheckCheck} off={busy&&say("Working…","En cours…")} onClick={()=>{if(!dec)return setErr(say("Choose approve or reject.","Choisissez approuver ou rejeter."));
    void post("substitutions/"+s(v.substitutionId).toLowerCase()+"/decision",{approve:dec==="1"}).then(x=>x.ok?done(dec==="1"?say("Substitution approved. It is the medicine given from now on.","Substitution approuvée. C’est désormais le médicament remis."):say("Substitution rejected","Substitution rejetée")):setErr(serverMessage(x.error,lang)));}}>{say("Record decision","Enregistrer la décision")}</Ok></>;
@@ -960,7 +974,7 @@ function SubstitutionCard({q}:{q:ReturnType<typeof useQueue>}){
    :!rows?<Line><span className={css.g} role="status">{say("Loading…","Chargement…")}</span></Line>
    :!rows.length?<Line><span className={css.g}>{say("None.","Aucune.")}</span></Line>
    :rows.map(v=>{const st=state[s(v.status)]??s(v.status),line=nameOf(v,names)+": "+q.med(v.originalProductCode)+" → "+q.med(v.substituteProductCode);
-    return <Line key={s(v.substitutionId)}><span><b>{nameOf(v,names)}</b>: {q.med(v.originalProductCode)} → {q.med(v.substituteProductCode)}<br/><span className={css.g}>{s(v.reason)} · {say("proposed by ","proposé par ")}{staffName(staff,s(v.requestedBy),lang)}</span></span>
+    return <Line key={s(v.substitutionId)}><span><b>{nameOf(v,names)}</b>: {q.med(v.originalProductCode)} → {q.med(v.substituteProductCode)}<br/><span className={css.g}>{newDoseWords(v,lang)&&<>{newDoseWords(v,lang)} · {quantityWords(v.newQuantity,v.unit,lang)} · </>}{s(v.reason)} · {say("proposed by ","proposé par ")}{staffName(staff,s(v.requestedBy),lang)}</span></span>
      <span><Tag tone={st} text={word(lang,st)}/> {st!=="Proposed"?null:v.singlePersonAllowed!==true&&me&&s(v.requestedBy).toLowerCase()===me.toLowerCase()?say("Another person approves","Une autre personne approuve")
       :<B icon={CheckCheck} primary onClick={()=>q.drawer.open({title:say("Substitution","Substitution"),body:<SubstitutionForm v={v} line={line} done={m=>{q.drawer.close();toast(m);setTick(n=>n+1);q.refresh();}}/>})}>{say("Approve or reject","Approuver ou rejeter")}</B>}</span></Line>;})}
  </Card>;
@@ -994,7 +1008,8 @@ const IX_SEV=["CONTRAINDICATED","MAJOR","MODERATE","MINOR"],IX_ACT=["BLOCK","OVE
 /** The severity and the action in words, the same as on the interaction list page: the codes stay in the record. */
 const ixSeverity=(v:string,lang:"en"|"fr")=>(PHARMACY_DETAIL_TEXT[lang].severity as Record<string,string>)[v]??stateLabel(v,lang),ixAction=(v:string,lang:"en"|"fr")=>(PHARMACY_STOCK_TEXT[lang].act as Record<string,string>)[v]??stateLabel(v,lang);
 /** Proposes a new version of the interaction list with one pair added or removed. The list in force changes only when it is approved. */
-function IxProposeForm({entries,activePairs,removePair,done}:{entries:{id:string;name:string}[];activePairs:IxPair[];removePair?:IxPair;done:(m:string)=>void}){
+/** `reasons`: the reasons of the list in force. They travel with every new version; without them a pair that needs a reason could not be prescribed any more. */
+function IxProposeForm({entries,activePairs,reasons,removePair,done}:{entries:{id:string;name:string}[];activePairs:IxPair[];reasons:string[];removePair?:IxPair;done:(m:string)=>void}){
  const {lang,say}=useSay();const [busy,setBusy]=useState(false);
  const [a,setA]=useState(""),[b,setB]=useState(""),[sev,setSev]=useState("MAJOR"),[act,setAct]=useState("INFORM"),[code,setCode]=useState(""),[ev,setEv]=useState(""),[err,setErr]=useState("");
  const pairName=(p:IxPair)=>[...p.a,...p.b].map(id=>entries.find(e=>e.id===id)?.name??id.slice(0,8)).join(" + ");
@@ -1002,12 +1017,12 @@ function IxProposeForm({entries,activePairs,removePair,done}:{entries:{id:string
   if(removePair){
    if(ev.trim().length<6)return setErr(say("Evidence reference (at least 6 letters).","Référence de la preuve (au moins 6 lettres)."));
    const pairs=activePairs.filter(p=>!(p.a.join()===removePair.a.join()&&p.b.join()===removePair.b.join()));
-   setBusy(true);const r=await medicationCall("POST","configPropose",{kind:"M08_INTERACTION_CONTENT",payload:{pairs,overrideReasonCodes:[]},evidenceRef:ev.trim()});setBusy(false);
+   setBusy(true);const r=await medicationCall("POST","configPropose",{kind:"M08_INTERACTION_CONTENT",payload:{pairs,overrideReasonCodes:reasons},evidenceRef:ev.trim()});setBusy(false);
    if(r.ok)done(say("Removal proposed as a new version","Retrait proposé comme nouvelle version"));else setErr(serverMessage(r.error,lang));return;
   }
   if(!a||!b||a===b||!/^[A-Z][A-Z0-9_]{2,63}$/.test(code.trim())||ev.trim().length<6)return setErr(say("Choose two different medicines, a severity, an action, a code and an evidence reference.","Choisissez deux médicaments différents, une gravité, une action, un code et une référence de preuve."));
   if(activePairs.some(p=>[...p.a].includes(a)&&[...p.b].includes(b)||[...p.a].includes(b)&&[...p.b].includes(a)))return setErr(say("This pair is already in the approved list.","Cette paire est déjà dans la liste approuvée."));
-  setBusy(true);const r=await medicationCall("POST","configPropose",{kind:"M08_INTERACTION_CONTENT",payload:{pairs:[...activePairs,{a:[a],b:[b],severity:sev,code:code.trim(),action:act}],overrideReasonCodes:[]},evidenceRef:ev.trim()});setBusy(false);
+  setBusy(true);const r=await medicationCall("POST","configPropose",{kind:"M08_INTERACTION_CONTENT",payload:{pairs:[...activePairs,{a:[a],b:[b],severity:sev,code:code.trim(),action:act}],overrideReasonCodes:reasons},evidenceRef:ev.trim()});setBusy(false);
   if(r.ok)done(say("Proposed as a new version. Another person approves.","Proposé comme nouvelle version. Une autre personne approuve."));else setErr(serverMessage(r.error,lang));
  };
  return <>{removePair?<p><b>{pairName(removePair)}</b></p>:<>
@@ -1048,12 +1063,12 @@ function InteractionsPage(){
 /** The hospital's interaction list: its pairs, a proposal of a pair or a removal, and the versions, approved as one by another person. */
 function InteractionListSection({back}:{back:()=>void}){
  const {lang,say}=useSay();const {toast}=useIo();const drawer=useDrawer();const med=useMedicineNames(lang);
- const [versions,setVersions]=useState<Rows<IxVersion>>(null),[pairs,setPairs]=useState<Rows<IxPair>>(null),[entries,setEntries]=useState<{id:string;name:string}[]>([]),[namesUnread,setNamesUnread]=useState(false),[err,setErr]=useState(""),[tick,setTick]=useState(0);
+ const [versions,setVersions]=useState<Rows<IxVersion>>(null),[pairs,setPairs]=useState<Rows<IxPair>>(null),[reasons,setReasons]=useState<string[]>([]),[entries,setEntries]=useState<{id:string;name:string}[]>([]),[namesUnread,setNamesUnread]=useState(false),[err,setErr]=useState(""),[tick,setTick]=useState(0);
  useEffect(()=>{let live=true;setVersions(null);setPairs(null);setErr("");
-  void Promise.all([medicationCall<{items:Row[]}>("GET","configList"),medicationCall<{pairs:IxPair[]}>("GET","interactionList")]).then(([v,p])=>{if(!live)return;
+  void Promise.all([medicationCall<{items:Row[]}>("GET","configList"),medicationCall<{pairs:IxPair[];overrideReasonCodes?:string[]}>("GET","interactionList")]).then(([v,p])=>{if(!live)return;
    if(v.ok)setVersions(((v.data.items??[]) as Row[]).filter(x=>s(x.kind)==="M08_INTERACTION_CONTENT") as IxVersion[]);else{setVersions("failed");setErr(serverMessage(v.error,lang));}
    // With no approved version there is no list to read; with one, a list that does not answer is not an empty list.
-   setPairs(p.ok?(p.data.pairs??[]):v.ok&&!(v.data.items??[]).some(x=>s(x.kind)==="M08_INTERACTION_CONTENT"&&s(x.status)==="ACTIVE")?[]:"failed");});
+   setReasons(p.ok?(p.data.overrideReasonCodes??[]):[]);setPairs(p.ok?(p.data.pairs??[]):v.ok&&!(v.data.items??[]).some(x=>s(x.kind)==="M08_INTERACTION_CONTENT"&&s(x.status)==="ACTIVE")?[]:"failed");});
   return()=>{live=false;};},[tick,lang]);
  useEffect(()=>{let live=true;setNamesUnread(false);const unread=()=>{if(live)setNamesUnread(true);};(async()=>{try{const out:{id:string;name:string}[]=[];
    for(let page=0;page<50;page++){const r=await fetch("/api/content/proxy/formulary?status=APPROVED&size=100&page="+page,{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}});const body=r.ok?await r.json() as {items?:Row[];total?:number}:null;if(!body||!Array.isArray(body.items)){unread();return;}for(const e of body.items){const nm=s(e.productDisplayEn)||s(e.productDisplayFr)||s(e.productCode);if(nm&&s(e.id))out.push({id:s(e.id).toLowerCase(),name:nm});}if(body.items.length<100||(typeof body.total==="number"&&out.length>=body.total))break;}
@@ -1066,12 +1081,12 @@ function InteractionListSection({back}:{back:()=>void}){
  };
  const done=(m:string)=>{drawer.close();toast(m);setTick(n=>n+1);};
  return <>
-  <Bar><B icon={ArrowLeft} onClick={back}>{say("Back to Drug Interactions","Retour aux interactions médicamenteuses")}</B><B icon={Plus} primary off={draft?say("A version is already waiting for approval.","Une version attend déjà l’approbation."):!Array.isArray(pairs)?say("The present list is not read yet; a proposal without it would drop its pairs.","La liste actuelle n’est pas encore lue ; une proposition sans elle perdrait ses paires."):false} onClick={()=>drawer.open({title:say("Propose an interaction pair","Proposer une paire d’interactions"),body:<IxProposeForm entries={entries} activePairs={Array.isArray(pairs)?pairs:[]} done={done}/>})}>{say("Propose a pair","Proposer une paire")}</B></Bar>
+  <Bar><B icon={ArrowLeft} onClick={back}>{say("Back to Drug Interactions","Retour aux interactions médicamenteuses")}</B><B icon={Plus} primary off={draft?say("A version is already waiting for approval.","Une version attend déjà l’approbation."):!Array.isArray(pairs)?say("The present list is not read yet; a proposal without it would drop its pairs.","La liste actuelle n’est pas encore lue ; une proposition sans elle perdrait ses paires."):false} onClick={()=>drawer.open({title:say("Propose an interaction pair","Proposer une paire d’interactions"),body:<IxProposeForm reasons={reasons} entries={entries} activePairs={Array.isArray(pairs)?pairs:[]} done={done}/>})}>{say("Propose a pair","Proposer une paire")}</B></Bar>
   {err&&<Note tone="danger" icon={AlertTriangle}>{err}</Note>}
   {namesUnread&&<Note tone="warn" icon={AlertTriangle}>{say("The medicine names could not be read, so the pairs below cannot be told apart. Do not approve or retire a list until the names are shown.","Les noms des médicaments n’ont pas pu être lus : les paires ci-dessous ne peuvent pas être distinguées. N’approuvez et ne retirez aucune liste avant que les noms s’affichent.")} <B icon={RefreshCw} onClick={()=>setTick(n=>n+1)}>{say("Try again","Réessayer")}</B></Note>}
   {versions===null||pairs===null?<p className={css.g} role="status">{say("Loading…","Chargement…")}</p>:<>
    {known&&!active&&<Note tone="warn" icon={AlertTriangle}>{say("No approved list: the app answers Not configured and asks for acknowledgement.","Aucune liste approuvée : l’application répond Non configuré et demande une prise de connaissance.")}</Note>}
-   <Table2 label={say("Interaction list","Liste des interactions")} head={[say("Pair","Paire"),say("Severity","Gravité"),say("Action","Action"),say("Code","Code"),""]} rows={fromRead(pairs,all=>all.map(p=>[`${p.a.map(nameOfId).join(" + ")} + ${p.b.map(nameOfId).join(" + ")}`,<Tag key="s" tone={p.severity==="CONTRAINDICATED"||p.severity==="MAJOR"?"Urgent":p.severity==="MODERATE"?"Pending":"Normal"} text={ixSeverity(p.severity,lang)}/>,ixAction(p.action,lang),p.code,<B key="r" icon={Archive} off={Boolean(draft)&&say("A version is already waiting for approval.","Une version attend déjà l’approbation.")} onClick={()=>drawer.open({title:say("Retire this pair","Retirer cette paire"),body:<IxProposeForm entries={entries} activePairs={all} removePair={p} done={done}/>})}>{say("Retire","Retirer")}</B>]))}/>
+   <Table2 label={say("Interaction list","Liste des interactions")} head={[say("Pair","Paire"),say("Severity","Gravité"),say("Action","Action"),say("Code","Code"),""]} rows={fromRead(pairs,all=>all.map(p=>[`${p.a.map(nameOfId).join(" + ")} + ${p.b.map(nameOfId).join(" + ")}`,<Tag key="s" tone={p.severity==="CONTRAINDICATED"||p.severity==="MAJOR"?"Urgent":p.severity==="MODERATE"?"Pending":"Normal"} text={ixSeverity(p.severity,lang)}/>,ixAction(p.action,lang),p.code,<B key="r" icon={Archive} off={Boolean(draft)&&say("A version is already waiting for approval.","Une version attend déjà l’approbation.")} onClick={()=>drawer.open({title:say("Retire this pair","Retirer cette paire"),body:<IxProposeForm reasons={reasons} entries={entries} activePairs={all} removePair={p} done={done}/>})}>{say("Retire","Retirer")}</B>]))}/>
    <Card title={say("Versions (the whole list is approved as one)","Versions (la liste entière est approuvée d’un bloc)")}>{!known?<Line><span role="status">{say(...NOT_READ)}</span></Line>:known.length?known.map(v=><Line key={s(v.version)+s(v.status)}><span><b>{say("Version","Version")} {s(v.version)}</b> · {stateLabel(v.status,lang)} · {say("evidence","référence")} {s(v.evidenceRef)||"—"}</span><span>{s(v.status)==="DRAFT"?<B icon={CheckCheck} primary onClick={()=>void decideVersion(v,true)}>{say("Approve this version","Approuver cette version")}</B>:s(v.status)==="ACTIVE"?<B icon={Archive} onClick={()=>drawer.open({title:say("Retire the interaction list","Retirer la liste d’interactions"),body:<><Note tone="danger" icon={AlertTriangle}>{say("Screening will answer Not configured until a new list is approved.","Le contrôle répondra « Non configuré » jusqu’à l’approbation d’une nouvelle liste.")}</Note><Bar><B icon={Archive} primary onClick={()=>{drawer.close();void decideVersion(v,false);}}>{say("Retire","Retirer")}</B></Bar></>})}>{say("Retire the list","Retirer la liste")}</B>:null}</span></Line>):<p className={css.g}>{say("No version has been proposed.","Aucune version n’a été proposée.")}</p>}</Card>
    <p className={css.g} style={{marginTop:8}}>{say("Versions are proposed and approved here. A different person approves.","Les versions sont proposées et approuvées ici. Une autre personne approuve.")}</p></>}
   {drawer.node}</>;

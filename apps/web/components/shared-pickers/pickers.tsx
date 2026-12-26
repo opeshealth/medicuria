@@ -11,6 +11,7 @@ import {readNamesTogether,rememberedName,type NameRecord} from "../../lib/regist
 import {classifyQuery,recordNumber} from "../../lib/registry/patient-search";
 import {patientNumber,patientNumberSearch} from "../../lib/registry/patient-number.mjs";
 import {everyPage} from "../../lib/clinical/vitals-line.mjs";
+import {fullAddress} from "../../lib/patient-context/plain-address.ts";
 import css from "./pickers.module.css";
 
 /** M01-M06 patient, encounter, ward and triage-case pickers. They replace free-typed identifiers. Data comes only from authorized same-origin BFF routes, and every
@@ -335,6 +336,7 @@ export function TriageCasePicker({id,value,onChange,lang="en",label}:{id:string;
  const t=text[lang];
  // The message is kept as a code and translated at render, so it follows a language switch.
  const [rows,setRows]=useState<TriageRow[]>([]),[note,setNote]=useState<CaseNote>(""),[truncated,setTruncated]=useState(false);
+ const latest=useRef({value,onChange});latest.current={value,onChange};
  useEffect(()=>{let live=true;void (async()=>{
   try{
    const r=await fetch("/api/clinical/triage/facility-queue?view=FACILITY_QUEUE",{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}});
@@ -344,6 +346,9 @@ export function TriageCasePicker({id,value,onChange,lang="en",label}:{id:string;
    if(!live)return;
    if(!Array.isArray(v.items)){setNote("caseFail");return;}
    setRows(v.items);setTruncated(v.truncated===true);setNote(v.items.length?"":"caseEmpty");
+   // An alert opens the page with its case and no patient: the case is chosen once the list, which the service limits to what this person may see, holds it.
+   const asked=latest.current.value?null:new URLSearchParams(fullAddress().search).get("case")?.toLowerCase(),named=asked?v.items.find(r=>r.caseId.toLowerCase()===asked):undefined;
+   if(named)latest.current.onChange(named);
   }catch{if(live)setNote("caseFail");}
  })();return()=>{live=false;};},[]);
  const who=usePatientIdentities(rows.map(r=>r.patientId));

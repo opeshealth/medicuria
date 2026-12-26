@@ -285,29 +285,31 @@ public class ReferralRegisterStore{
  }
 
  // ---------------------------------------------------------------- receiving hospitals (V568)
- /** One receiving hospital. hospitalId: only for a new entry of a hospital that runs Medicuria itself; expectedVersion and active: only to change one. */
- public record Hospital(UUID hospitalId,String name,String town,String phone,Boolean active,Long expectedVersion){}
+ /** One receiving hospital. hospitalId: only for a new entry of a hospital that runs Medicuria itself; expectedVersion, active and onMedicuria (V569, left out: unchanged): only to change one. */
+ public record Hospital(UUID hospitalId,String name,String town,String phone,Boolean active,Long expectedVersion,Boolean onMedicuria){
+  public Hospital(UUID hospitalId,String name,String town,String phone,Boolean active,Long expectedVersion){this(hospitalId,name,town,phone,active,expectedVersion,null);}
+ }
  private static String line(String v,int min,int max,String allowed){
   String s=v==null?"":v.strip().replaceAll(" {2,}"," ");
   if(s.length()<min||s.length()>max||!s.matches(allowed))throw new Problem("invalid_request");
   return s;
  }
  private static final String LINE="[^\\p{Cntrl}<>]*",PHONE="[0-9+() ./-]*";
- private static final String HOSPITAL="hospital_id::text AS \"hospitalId\",name,town,phone,active,version";
+ private static final String HOSPITAL="hospital_id::text AS \"hospitalId\",name,town,phone,active,version,NOT "+S+"hospital_is_outside(cell_id,facility_id,hospital_id) AS \"onMedicuria\"";
  public List<Map<String,Object>> hospitals(Actor a){
   a.require("m16:read");
   return store.scoped(a,()->jdbc.queryForList("SELECT "+HOSPITAL+" FROM "+S+"receiving_hospitals WHERE cell_id=? AND facility_id=? ORDER BY active DESC,lower(name),lower(town) LIMIT 1000",a.cell(),a.facility()));
  }
  /** Whoever refers a patient may name a hospital. The same name and town again answers the entry there is, so a hospital is listed once. */
  public Reply addHospital(Actor a,UUID key,Hospital h){
-  if(h==null||h.active()!=null||h.expectedVersion()!=null)throw new Problem("invalid_request");
+  if(h==null||h.active()!=null||h.expectedVersion()!=null||h.onMedicuria()!=null)throw new Problem("invalid_request");
   String name=line(h.name(),2,160,LINE),town=line(h.town(),0,80,LINE),phone=line(h.phone(),0,40,PHONE);
   return command(a,key,"register.hospital.add",h,()->{
    if(!a.permissions().contains("m16:evidence_configure"))a.require("m16:create");
    if(a.facility().equals(h.hospitalId()))throw new Problem("invalid_request");
    UUID id=h.hospitalId()!=null?h.hospitalId():UUID.randomUUID();
-   int made=jdbc.update("INSERT INTO "+S+"receiving_hospitals(cell_id,facility_id,hospital_id,name,town,phone,created_by,updated_by) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING",
-    a.cell(),a.facility(),id,name,town,phone,a.id(),a.id());
+   int made=jdbc.update("INSERT INTO "+S+"receiving_hospitals(cell_id,facility_id,hospital_id,name,town,phone,on_medicuria,created_by,updated_by) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING",
+    a.cell(),a.facility(),id,name,town,phone,h.hospitalId()!=null,a.id(),a.id());
    var row=jdbc.queryForList("SELECT "+HOSPITAL+" FROM "+S+"receiving_hospitals WHERE cell_id=? AND facility_id=? AND (hospital_id=? OR lower(name)=lower(?) AND lower(town)=lower(?)) ORDER BY (hospital_id=?) DESC LIMIT 1",
     a.cell(),a.facility(),id,name,town,id).getFirst();
    if(made==1)event(a,key,id,"hospital","added","ACTIVE",1,false);
@@ -325,8 +327,8 @@ public class ReferralRegisterStore{
    long v=((Number)r.getFirst().get("version")).longValue();
    if(v!=h.expectedVersion())throw new Problem("stale_version");
    if(!jdbc.queryForList("SELECT 1 FROM "+S+"receiving_hospitals WHERE cell_id=? AND facility_id=? AND hospital_id<>? AND lower(name)=lower(?) AND lower(town)=lower(?)",a.cell(),a.facility(),id,name,town).isEmpty())throw new Problem("invalid_request");
-   jdbc.update("UPDATE "+S+"receiving_hospitals SET name=?,town=?,phone=?,active=?,version=version+1,updated_by=?,updated_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND hospital_id=?",
-    name,town,phone,h.active(),a.id(),a.cell(),a.facility(),id);
+   jdbc.update("UPDATE "+S+"receiving_hospitals SET name=?,town=?,phone=?,active=?,on_medicuria=COALESCE(?,on_medicuria),version=version+1,updated_by=?,updated_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND hospital_id=?",
+    name,town,phone,h.active(),h.onMedicuria(),a.id(),a.cell(),a.facility(),id);
    event(a,key,id,"hospital","changed",h.active()?"ACTIVE":"HIDDEN",v+1,false);
    return new Reply(200,jdbc.queryForMap("SELECT "+HOSPITAL+" FROM "+S+"receiving_hospitals WHERE cell_id=? AND facility_id=? AND hospital_id=?",a.cell(),a.facility(),id));
   });

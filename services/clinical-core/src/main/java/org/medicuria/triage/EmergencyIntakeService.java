@@ -90,7 +90,9 @@ public final class EmergencyIntakeService {
     try{
      if(companion!=null)insertCompanion(c,actor,caseId,patientId,companion,now);
      insertKnownArrival(c,actor,caseId,patientId,arrivalMode,now);
-     EmergencyConsentRelay.raise(c,actor,caseId,patientId,commandId);TriageEscalationRelay.raiseArrival(c,actor,caseId,patientId,commandId);
+     EmergencyConsentRelay.raise(c,actor,caseId,patientId,commandId);
+     // Reception saved the same coming as an emergency: that alert has gone out.
+     if(!ConsultationArrivals.emergencyAtReception(c,patientId,now))TriageEscalationRelay.raiseArrival(c,actor,caseId,patientId,commandId);
     }catch(SQLException e){throw new IllegalStateException("emergency intake unavailable",e);}
     return fresh;
    });

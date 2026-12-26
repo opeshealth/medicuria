@@ -224,11 +224,11 @@ public final class ImagingHttpHandler implements HttpHandler {
       reply(x,svc.recordCriticalAttempt(a,uuid(body.get("commandId")),UUID.fromString(m.group(1)),text(body,"methodCode"),text(body,"outcomeCode"),optUuid(body,"reachedStaffId"),now),"attemptId",rid);
      }
     }else if(isSettingsCmd){
-     allow(body,Set.of("commandId","ackMinutes","vettingRequired","reasonCode"),Set.of("escalateToRoleCode","riskyScreeningSecondPerson","onlyOrderingDoctorAcknowledges","paymentBeforeScan","sonographerPreliminaryReports","scanAfterArrival","arrivalQuestionsRequired","machineRequired","dateLocale"));
-     ImagingJdbc.WorkflowRules rules=body.containsKey("riskyScreeningSecondPerson")||body.containsKey("onlyOrderingDoctorAcknowledges")||body.containsKey("paymentBeforeScan")||body.containsKey("sonographerPreliminaryReports")||body.containsKey("scanAfterArrival")||body.containsKey("arrivalQuestionsRequired")||body.containsKey("machineRequired")||body.containsKey("dateLocale")
+     allow(body,Set.of("commandId","ackMinutes","vettingRequired","reasonCode"),Set.of("escalateToRoleCode","riskyScreeningSecondPerson","onlyOrderingDoctorAcknowledges","paymentBeforeScan","sonographerPreliminaryReports","scanAfterArrival","arrivalQuestionsRequired","machineRequired","dateLocale","unreportedAlertMinutes"));
+     ImagingJdbc.WorkflowRules rules=body.containsKey("riskyScreeningSecondPerson")||body.containsKey("onlyOrderingDoctorAcknowledges")||body.containsKey("paymentBeforeScan")||body.containsKey("sonographerPreliminaryReports")||body.containsKey("scanAfterArrival")||body.containsKey("arrivalQuestionsRequired")||body.containsKey("machineRequired")||body.containsKey("dateLocale")||body.containsKey("unreportedAlertMinutes")
       ?new ImagingJdbc.WorkflowRules(bool(body,"riskyScreeningSecondPerson"),bool(body,"onlyOrderingDoctorAcknowledges"),bool(body,"paymentBeforeScan"),bool(body,"sonographerPreliminaryReports"),
        body.containsKey("scanAfterArrival")?(Boolean)bool(body,"scanAfterArrival"):null,body.containsKey("arrivalQuestionsRequired")?(Boolean)bool(body,"arrivalQuestionsRequired"):null,
-       body.containsKey("machineRequired")?(Boolean)bool(body,"machineRequired"):null,optText(body,"dateLocale")):null;
+       body.containsKey("machineRequired")?(Boolean)bool(body,"machineRequired"):null,optText(body,"dateLocale"),body.containsKey("unreportedAlertMinutes")?(Integer)integer(body,"unreportedAlertMinutes"):null):null;
      send(x,201,ImagingJson.render(svc.changeImagingSettings(a,uuid(body.get("commandId")),integer(body,"ackMinutes"),optText(body,"escalateToRoleCode"),bool(body,"vettingRequired"),text(body,"reasonCode"),rules,now)),rid);
     }else if(isMachines){
      allow(body,Set.of("commandId","code","name","room","modalityCode"),Set.of("model","serialNumber","aeTitle","nextServiceDate"));

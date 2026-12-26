@@ -34,5 +34,23 @@
   "permission": "m15:configure",
   "effect": "immediate",
   "basis": "AABB Technical Manual asks for a second qualified person, not for the head. 1 lets two scientists on duty check each other's group, cross-match and received unit (right m15:second_check). Nobody checks their own work with this right. Taking back a verified result stays with the head."
+ },
+ {
+  "key": "blood_reaction_report_days_after_end",
+  "module": "M15",
+  "labelEn": "Days after the end of a transfusion during which a reaction can be reported",
+  "labelFr": "Jours après la fin d’une transfusion pendant lesquels une réaction peut être signalée",
+  "type": "INTEGER",
+  "default": 28,
+  "min": 0,
+  "max": 180,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M15/facility-settings",
+  "writeApi": "POST /api/v1/operations/M15/facility-settings/{key}",
+  "screenId": "M15-S01",
+  "permission": "m15:configure",
+  "effect": "immediate",
+  "basis": "ISBT and CDC haemovigilance definitions: a delayed haemolytic reaction appears from 24 hours to 28 days after the transfusion, so the default is 28 days. 0 allows a report only while the transfusion runs. A reaction that is open is always reviewed by a second person, however old it is."
  }
 ]

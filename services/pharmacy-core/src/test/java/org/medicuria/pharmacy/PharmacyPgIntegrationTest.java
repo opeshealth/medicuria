@@ -53,7 +53,9 @@ class PharmacyPgIntegrationTest {
   @Override public String handoverRefusal(Actor a,UUID id){return handoverRefusal;}
   @Override public Lookup lookup(Actor a,UUID id){Decision d=decided.get(id);return d==null?new Lookup(LookupState.ABSENT,null):new Lookup(LookupState.valueOf(d.outcome().name()),d);}
   final AtomicInteger confirmed=new AtomicInteger(),stops=new AtomicInteger();volatile boolean failConfirm=false;volatile Boolean lastOccurred=null;
+  ProductGiven given; // the changed medicine the ward is told of
   @Override public void confirmHandover(Actor a,UUID c,UUID t,UUID d,UUID by,Instant at,Quantity q){if(failConfirm)throw new OutcomeUnknown();confirmed.incrementAndGet();}
+  @Override public void confirmHandover(Actor a,UUID c,UUID t,UUID d,UUID by,Instant at,Quantity q,ProductGiven p){given=p;confirmHandover(a,c,t,d,by,at,q);}
   @Override public void resolveStop(Actor a,UUID c,UUID t,UUID d,boolean occurred,UUID resolvedBy){stops.incrementAndGet();lastOccurred=occurred;}
   /** The dispenses whose undecided ticket the pharmacy ended after it put the stock back. */
   final List<UUID> ended=new java.util.concurrent.CopyOnWriteArrayList<>();
@@ -241,7 +243,7 @@ class PharmacyPgIntegrationTest {
   configure(alt,false,"100");batch(alt,"ALT-CHECK",days(90),"10");
   UUID patient=UUID.randomUUID(),o=orderOf(patient,PROD,"ACTIVE",null),other=orderOf(patient,held,"CANCELLED","HELD");
   orderOf(patient,stopped,"CANCELLED","DISCONTINUED");orderOf(UUID.randomUUID(),stopped,"ACTIVE",null);
-  UUID s=id(dispense.proposeSubstitution(pharm,k(),o,new DispenseService.NewSubstitution(alt,"synthetic reason")),"substitutionId");
+  UUID s=id(dispense.proposeSubstitution(pharm,k(),o,new DispenseService.NewSubstitution(alt,"synthetic reason","1","TABLET","2")),"substitutionId");
   dispense.decideSubstitution(second,k(),s,new DispenseService.Decide(true));
   UUID d=id(dispense.reserve(pharm,k(),new DispenseService.Reserve(o,alt,"1",UNIT,LOC,s,"LOW_STOCK")),"dispenseId");
   m08.interactions=null;
@@ -394,7 +396,7 @@ class PharmacyPgIntegrationTest {
   batch(alt,"ALT",days(30),"5");
   UUID o2=order("2");
   assertEquals("substitution_required",refused(()->dispense.reserve(pharm,k(),new DispenseService.Reserve(o2,alt,"1",UNIT,LOC,null,"LOW_STOCK"))));
-  UUID s=id(dispense.proposeSubstitution(pharm,k(),o2,new DispenseService.NewSubstitution(alt,"synthetic reason")),"substitutionId");
+  UUID s=id(dispense.proposeSubstitution(pharm,k(),o2,new DispenseService.NewSubstitution(alt,"synthetic reason","1","TABLET","2")),"substitutionId");
   assertEquals("substitution_not_approved",refused(()->dispense.reserve(pharm,k(),new DispenseService.Reserve(o2,alt,"1",UNIT,LOC,s,"LOW_STOCK"))));
   assertEquals("approver_must_be_independent",refused(()->dispense.decideSubstitution(pharm,k(),s,new DispenseService.Decide(true))));
   assertEquals("23514",attempt(pharm,"UPDATE medicuria_pharmacy.substitution_approvals SET status='APPROVED',decided_by=requested_by,decided_at=now() WHERE substitution_id=?",s));
@@ -518,9 +520,20 @@ class PharmacyPgIntegrationTest {
   m08.away=true;assertEquals(true,dispense.tellAgain(pharm,k(),q).get("doctorTold"),"already told: M08 is not asked again");
   verifyAuditChain();
  }
+ /** V1580: another strength has its own dose and quantity, and never more than the approved quantity of it is given. */
+ @Test void aChangedMedicineNeedsItsOwnDoseAndQuantity(){
+  String alt="SYN-PROD-B";configure(alt,false,"100");batch(alt,"ALT-DOSE",days(90),"20");
+  UUID o=order("10");
+  assertEquals("substitution_dose_required",refused(()->dispense.proposeSubstitution(pharm,k(),o,new DispenseService.NewSubstitution(alt,"synthetic reason"))));
+  UUID s=id(dispense.proposeSubstitution(pharm,k(),o,new DispenseService.NewSubstitution(alt,"synthetic reason","1","TABLET","5")),"substitutionId");
+  dispense.decideSubstitution(second,k(),s,new DispenseService.Decide(true));
+  assertNotNull(refused(()->dispense.reserve(pharm,k(),new DispenseService.Reserve(o,alt,"6",UNIT,LOC,s,null))));
+  UUID d=id(dispense.reserve(pharm,k(),new DispenseService.Reserve(o,alt,"5",UNIT,LOC,s,null)),"dispenseId");
+  assertEquals("10.0000",scalar("SELECT covers_quantity::text FROM medicuria_pharmacy.dispenses WHERE dispense_id=?",d),"5 of the new one are the whole prescription");
+ }
  @Test void anApprovedSubstituteNeedsNoSecondPersonWhenTheHospitalSaysSo(){
   configure();active("DISPENSING",DispenseService.SUBSTITUTION_SECOND_PERSON,Map.of("codes",List.of("NEVER")));
-  UUID s=id(dispense.proposeSubstitution(pharm,k(),order("1"),new DispenseService.NewSubstitution("SYN-PROD-B","synthetic reason")),"substitutionId");
+  UUID s=id(dispense.proposeSubstitution(pharm,k(),order("1"),new DispenseService.NewSubstitution("SYN-PROD-B","synthetic reason","1","TABLET","1")),"substitutionId");
   dispense.decideSubstitution(pharm,k(),s,new DispenseService.Decide(true));
   assertEquals("APPROVED",scalar("SELECT status FROM medicuria_pharmacy.substitution_approvals WHERE substitution_id=?",s));
  }

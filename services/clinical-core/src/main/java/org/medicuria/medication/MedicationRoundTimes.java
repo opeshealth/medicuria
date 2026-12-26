@@ -35,6 +35,18 @@ public final class MedicationRoundTimes extends MedicationSupport {
   if(!a.capabilities().contains("clinical:workflow_rules"))need(a,"medication:read");
   return tx(c->view(row(c,a)));
  }
+ /**
+  * When the first dose of a ward order would be given, for the prescriber who is still writing it: at the next round, or when it starts at the signature. Both are null
+  * for a frequency without times, and equal when there is nothing to choose (a dose ordered once, a dose at bedtime). Needs medication:prescribe. Nothing is stored.
+  */
+ public Map<String,Object> firstDose(TrustedAccessContext a,String frequency,Instant now){
+  gate.authorizationRef();need(a,"medication:prescribe");
+  return tx(c->{
+   var rounds=row(c,a).rounds();var zone=HospitalDay.zone(a);Instant at=now.truncatedTo(java.time.temporal.ChronoUnit.MINUTES);
+   Instant round=DoseTimes.first(frequency,"routine",at,rounds,zone),soon=DoseTimes.first(frequency,"asap",at,rounds,zone);
+   return map("nextRoundAt",round==null?null:round.toString(),"nowAt",soon==null?null:soon.toString());
+  });
+ }
  private static List<LocalTime> times(String text,int count){
   try{List<LocalTime> t=DoseTimes.parse(text==null?null:text.replace(" ",""));if(t.size()==count)return t;}catch(IllegalArgumentException e){/* refused below */}
   throw new SafetyRefused("invalid_settings");

@@ -395,8 +395,9 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
  const roleLinks=roleGroups.flatMap(group=>(group.links??[]).filter(link=>(link.href==="/workforce/hospital-areas"?true:link.href.startsWith("/workforce/programmes/")?programmes:linkArea(link.href)?canOpen(linkArea(link.href)!):false)&&usable(link.href,link.href)));
  // The drawn sidebar of this sign-in's job, exactly as drawn; the first item that matches the open page is the current one.
  const drawn=state.signedIn?drawnMenu(effectiveRoleKey):null;
- /* total-reception: an old page of a fully drawn role opens its drawn page instead (the old screens stay for the roles that still use them). */
- const drawnReplacement=shell==="workforce"&&drawn?.replaces&&activeScreenId&&!(drawn.keep??[]).includes(activeScreenId)?drawn.replaces[activeScreenId]??drawn.replaces["*"]??null:null;
+ /* total-reception: an old page of a fully drawn role opens its drawn page instead (the old screens stay for the roles that still use them).
+  * Somebody with a second job needs those pages for it, so nothing is replaced for them. */
+ const drawnReplacement=shell==="workforce"&&!state.severalJobs&&drawn?.replaces&&activeScreenId&&!(drawn.keep??[]).includes(activeScreenId)?drawn.replaces[activeScreenId]??drawn.replaces["*"]??null:null;
  // A search goes along to the drawn page, so it opens filtered: its number only (search-words.ts), never the words.
  useEffect(()=>{if(!drawnReplacement)return;const q=new URLSearchParams(fullAddress().search).get("search");
   router.replace(q?drawnReplacement+(drawnReplacement.includes("?")?"&":"?")+"search="+encodeURIComponent(q):drawnReplacement);},[drawnReplacement,router]);
@@ -742,8 +743,8 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
   {platformLink&&<Link href="/platform" onClick={event=>navigateIntent(event,"/platform")} aria-current={shell==="platform"?"page":undefined}><Settings size={20} aria-hidden="true"/>{t.platform}</Link>}
  </nav>;
  // Pages the menu does not list stay reachable: "All my pages" in the account menu lists every page of the session, and Ctrl + K finds them.
- // A drawn menu marked total (the doctor's) or allAreas false is the whole UI of its role: no such entry.
- const canListAreas=!drawn?.total&&(workAreas.length>0||programmes)&&drawn?.allAreas!==false;
+ // A drawn menu marked total (the doctor's) or allAreas false is the whole UI of its role: no such entry, unless the person also holds another job.
+ const canListAreas=(!drawn?.total&&drawn?.allAreas!==false||state.severalJobs===true)&&(workAreas.length>0||programmes);
  // CSS-05: the connection state is told by its word and by the icon's shape (Wifi or WifiOff), never by colour alone.
  const connectionIcon=online?<Wifi size={20} aria-hidden="true"/>:<WifiOff size={20} aria-hidden="true"/>;
  // The connection chip opens the offline work status (queued changes, conflicts) wherever the session may use it.

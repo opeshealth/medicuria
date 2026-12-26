@@ -23,6 +23,6 @@ test("what the question offers is clear itself, three real decimals too",()=>{
 });
 test("every form that reads such a number asks before it sends",()=>{
  const src=f=>readFileSync(new URL("../apps/web/components/"+f,import.meta.url),"utf8");
- for(const [f,times] of [["consultation/ConsultationDrawers.tsx",4],["medication/MedicationWorkbench.tsx",2],["pharmacy/drawn/dispense.tsx",1],["pharmacy/drawn/SupplyForms.tsx",1],["pharmacy/drawn/PharmacyDrawnPages.tsx",3],
+ for(const [f,times] of [["consultation/ConsultationDrawers.tsx",4],["medication/MedicationWorkbench.tsx",2],["pharmacy/drawn/dispense.tsx",1],["pharmacy/drawn/SupplyForms.tsx",1],["pharmacy/drawn/PharmacyDrawnPages.tsx",5],
   ["pharmacy/PharmacyStockPages.tsx",2],["pharmacy/MedicineReferenceForms.tsx",1],["nursing/WardStockUse.tsx",1]])assert.equal(src(f).split("askClearNumber(").length-1,times,f);
 });

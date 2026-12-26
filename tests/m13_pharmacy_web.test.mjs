@@ -10,7 +10,7 @@ import * as ph from "../apps/web/lib/pharmacy/proxy-policy.ts";
 const read=p=>readFileSync(p,"utf8");
 const root="apps/web/";
 const ID="0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
-const NOT_BROWSER=new Set(["put /feed/orders/{order}","post /feed/stop-requests"]);
+const NOT_BROWSER=new Set(["put /feed/orders/{order}","post /feed/stop-requests","post /feed/stop-lifts"]);
 
 test("the pharmacy BFF is dark by default and needs BOTH settings",()=>{
  assert.equal(ph.pharmacyModuleState({}),"module_not_authorized");
@@ -50,9 +50,9 @@ test("the BFF allows exactly the documented browser routes",()=>{
   assert.ok(ph.policy(method.toUpperCase(),concrete),method+" "+concrete);
   assert.equal(ph.upstreamRoute(concrete),base+concrete);
  }
- // 80 = the 82 contract routes less the two service feeds. The latest: the supplies of one patient, tell-doctor, not-supplied, given-in-error, ward stock, the delivery of an order, the controlled register, and the check for overdue releases.
+ // 80 = the 83 contract routes less the three service feeds. The latest: the supplies of one patient, tell-doctor, not-supplied, given-in-error, ward stock, the delivery of an order, the controlled register, and the check for overdue releases.
  assert.equal(browser,80);
- for(const r of ["feed/orders/"+ID,"feed/stop-requests","config/versions/"+ID+"/purge","config/versions/nope/review","config/PRODUCT_CONTROL/x","dispenses/"+ID+"/purge","dispenses/not-a-uuid","../queue","dispenses//handover"])assert.ok(!ph.policy("POST",r)&&!ph.policy("GET",r),r);
+ for(const r of ["feed/orders/"+ID,"feed/stop-requests","feed/stop-lifts","config/versions/"+ID+"/purge","config/versions/nope/review","config/PRODUCT_CONTROL/x","dispenses/"+ID+"/purge","dispenses/not-a-uuid","../queue","dispenses//handover"])assert.ok(!ph.policy("POST",r)&&!ph.policy("GET",r),r);
  // Settings form on M13-S03 (gaps-forms): propose, independent review and retire go through the BFF; the service keeps maker-checker and the audit.
  for(const r of ["config/PRODUCT_CONTROL","config/RELEASE_TIMING","config/versions/"+ID+"/review","config/versions/"+ID+"/retire"])assert.ok(ph.policy("POST",r),r);
  assert.ok(!ph.policy("POST","config/lower_case")&&!ph.policy("POST","config/versions/"+ID));

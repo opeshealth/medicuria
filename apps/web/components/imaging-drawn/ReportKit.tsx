@@ -87,7 +87,8 @@ export function EchoMeasurements({group,lang,requestId,saved,acquired,onSaved}:{
  </>;
 }
 
-/** Drawing 8 item 8-F11 "Attach images": image files from the machine, kept as stored files in the document store on the hospital backup
+/** On the scan form and on the report form: a hospital without a radiologist keeps its images with the scan.
+ * Drawing 8 item 8-F11 "Attach images": image files from the machine, kept as stored files in the document store on the hospital backup
  * server or drive (operations V1140, owner decision 19 Dec 2026). Stored images only: no viewer and no DICOM network; they show as file links. */
 export function AttachImages({lang,requestId}:{lang:Lang;requestId?:string|null}){
  const fr=lang==="fr";

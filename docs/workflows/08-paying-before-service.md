@@ -17,6 +17,7 @@ flowchart TD
 ## The rule
 
 An outpatient pays first. An admitted patient and an emergency patient are treated first.
+So are a woman whose labour is open and her newborn, also before they have a bed.
 
 | Service | Waits for payment |
 | --- | --- |
@@ -29,6 +30,8 @@ An outpatient pays first. An admitted patient and an emergency patient are treat
 | Planned ambulance trip | yes |
 | Antenatal visit, planned birth, clinic session | only where the hospital switches it on, one switch each; otherwise charged when recorded. On: charged at the arrival or when planned, and the start waits. A labour or a birth under way never waits, and a finding is always recorded |
 | Mortuary | no: charged when recorded |
+
+A transfer or mobile payment counts as soon as the cashier has recorded it. A second person checks it afterwards. For triage and consultation the hospital can choose to wait for that check. A payment the operator has not confirmed, or a part of the bill, does not count.
 
 **Exceptions:** an admitted patient, an emergency (for the hours set), an urgent order, the newborn of an admitted mother, a patient with accepted insurance, credit or exemption, and a reason written by the member of staff.
 
@@ -45,6 +48,7 @@ An outpatient pays first. An admitted patient and an emergency patient are treat
 | What you see | How to go on |
 | --- | --- |
 | Waiting for payment, but the patient paid | Refresh. If it stays, the cashier checks that the payment covers this service. |
+| The insurer's share was entered, but the patient still waits | Enter the share with its claim reference. Without it, the share is not counted. |
 | The service has no price | Finance sets the price. A consultation without a fee does not hold the patient, by default. |
 | "Waiting for the bill, or no price yet" | Try again in a minute, or ask the cashier. |
 | Billing does not answer | The service goes on and is marked, so that it can be billed later. |
@@ -68,6 +72,7 @@ An outpatient pays first. An admitted patient and an emergency patient are treat
 | `m03.emergency.paysLaterHours` | 72 |
 | `consultation_fee_charge_point` | reception |
 | `missing_consultation_fee_holds_patient` | 0 (no) |
+| `consultation_accepts_unverified_transfer` | 1 (yes) |
 | `m19.clearancePolicy.acceptInsurance`, `m19.clearancePolicy.acceptCredit`, `m19.clearancePolicy.acceptExemption` | on |
 
 ## Not built

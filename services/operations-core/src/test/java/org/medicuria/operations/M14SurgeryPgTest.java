@@ -638,6 +638,24 @@ final class M14SurgeryPgTest {
   assertEquals("invalid_offset",code(()->e.s.listCases(e.A(),null,null,null,50,1_000_001)));
  }
 
+ /** A doctor with a doctor's account who is named as the surgeon runs their own case, and no other; the setting takes it away again. */
+ @Test void theOperatingDoctorRunsTheirOwnCase(){
+  ready();Env e=new Env();e.fullConfig();
+  Actor operates=e.a(e.p3,"m14:read"),other=e.a(e.p2,"m14:read");
+  UUID id=e.book("PROC1","LEFT","ELECTIVE");Instant at=Instant.now().plus(1,ChronoUnit.DAYS);
+  java.util.function.LongFunction<Map<String,Object>> when=v->cmd("roomCode","R1","scheduledStart",at.toString(),"scheduledEnd",at.plus(1,ChronoUnit.HOURS).toString(),"expectedVersion",v);
+  assertEquals("capability_denied",code(()->e.s.schedule(other,id,when.apply(1))));
+  assertEquals("BOOKED",e.s.schedule(operates,id,when.apply(1)).get("state"));
+  assertEquals(true,((Map<?,?>)e.s.details(operates,id).get("may")).get("cancel"));assertEquals(false,((Map<?,?>)e.s.details(other,id).get("may")).get("cancel"));
+  admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M14','theatre_operating_doctor_runs_case','0'::jsonb,?)",e.cell,e.fac,e.p1);
+  assertEquals("capability_denied",code(()->e.s.cancel(operates,id,cmd("reason","synthetic","expectedVersion",2))));
+  admin().update("UPDATE medicuria_operations.facility_settings SET value='1'::jsonb,version=version+1 WHERE cell_id=? AND setting_key='theatre_operating_doctor_runs_case'",e.cell);
+  assertEquals("CANCELLED",e.s.cancel(operates,id,cmd("reason","synthetic","expectedVersion",2)).get("state"));
+  UUID next=e.toPreOp();e.check(next,"TIME_OUT","TO1");e.teamAndFirstCount(next);
+  assertEquals("capability_denied",code(()->e.s.startProcedure(other,next,cmd("expectedVersion",3))));
+  assertEquals("IN_PROCEDURE",e.s.startProcedure(operates,next,cmd("expectedVersion",3)).get("state"));
+ }
+
  @Test void statusMappingFailsClosed(){
   assertEquals(HttpStatus.NOT_FOUND,M14Api.status("not_found"));
   assertEquals(HttpStatus.CONFLICT,M14Api.status("stale_version"));

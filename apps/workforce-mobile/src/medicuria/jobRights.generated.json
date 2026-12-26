@@ -444,6 +444,13 @@
    "m14:intraop",
    "m14:read",
    "m14:recovery",
+   "m15:administer",
+   "m15:bedside_verify",
+   "m15:custody_receive",
+   "m15:monitor",
+   "m15:reaction_review",
+   "m15:read",
+   "m15:request",
    "m24:self_gate_scan",
    "m24:self_workday_read",
    "m37:inbox",
@@ -468,6 +475,13 @@
    "m14:intraop",
    "m14:read",
    "m14:recovery",
+   "m15:administer",
+   "m15:bedside_verify",
+   "m15:custody_receive",
+   "m15:monitor",
+   "m15:reaction_review",
+   "m15:read",
+   "m15:request",
    "m24:self_gate_scan",
    "m24:self_workday_read",
    "m37:inbox",
@@ -482,10 +496,10 @@
   ]
  },
  "jobbillingandinsuranceofficer": {
-  "desk": "billing",
   "also": [
    "insurance"
   ],
+  "desk": "billing",
   "rights": [
    "incident:read",
    "incident:report",
@@ -539,10 +553,10 @@
   ]
  },
  "jobbillingandinsuranceofficer2": {
-  "desk": "billing",
   "also": [
    "insurance"
   ],
+  "desk": "billing",
   "rights": [
    "incident:read",
    "incident:report",
@@ -897,10 +911,10 @@
   ]
  },
  "jobdoctor": {
-  "desk": "doctor",
   "also": [
    "emergency"
   ],
+  "desk": "doctor",
   "rights": [
    "adt:outcome:confirm",
    "adt:outcome:confirm-death",
@@ -1098,10 +1112,10 @@
   ]
  },
  "jobdoctor2": {
-  "desk": "doctor",
   "also": [
    "emergency"
   ],
+  "desk": "doctor",
   "rights": [
    "adt:outcome:confirm",
    "adt:outcome:confirm-death",
@@ -3053,11 +3067,11 @@
   ]
  },
  "jobnurse": {
-  "desk": "ward_nurse",
   "also": [
    "emergency",
    "maternity"
   ],
+  "desk": "ward_nurse",
   "rights": [
    "allergy:assess",
    "allergy:correct",
@@ -3166,11 +3180,11 @@
   ]
  },
  "jobnurse2": {
-  "desk": "ward_nurse",
   "also": [
    "emergency",
    "maternity"
   ],
+  "desk": "ward_nurse",
   "rights": [
    "allergy:assess",
    "allergy:correct",
@@ -3688,10 +3702,10 @@
   ]
  },
  "jobradiographer": {
-  "desk": "radiologist",
   "also": [
    "sonographer"
   ],
+  "desk": "radiologist",
   "rights": [
    "authority:read",
    "documents:attach",
@@ -3727,10 +3741,10 @@
   ]
  },
  "jobradiographer2": {
-  "desk": "radiologist",
   "also": [
    "sonographer"
   ],
+  "desk": "radiologist",
   "rights": [
    "authority:read",
    "documents:attach",
@@ -3766,10 +3780,10 @@
   ]
  },
  "jobradiologist": {
-  "desk": "radiologist",
   "also": [
    "sonographer"
   ],
+  "desk": "radiologist",
   "rights": [
    "authority:read",
    "documents:attach",
@@ -3811,10 +3825,10 @@
   ]
  },
  "jobradiologist2": {
-  "desk": "radiologist",
   "also": [
    "sonographer"
   ],
+  "desk": "radiologist",
   "rights": [
    "authority:read",
    "documents:attach",
@@ -3859,10 +3873,10 @@
   ]
  },
  "jobreceptionist": {
-  "desk": "reception",
   "also": [
    "kiosk"
   ],
+  "desk": "reception",
   "rights": [
    "adt:consent:record",
    "bed:assign",
@@ -3946,10 +3960,10 @@
   ]
  },
  "jobreceptionist2": {
-  "desk": "reception",
   "also": [
    "kiosk"
   ],
+  "desk": "reception",
   "rights": [
    "adt:consent:record",
    "bed:assign",
@@ -4039,12 +4053,12 @@
   ]
  },
  "jobspecialistdoctor": {
-  "desk": "doctor",
   "also": [
    "pediatrician",
    "obstetrician",
    "emergency"
   ],
+  "desk": "doctor",
   "rights": [
    "adt:outcome:confirm",
    "adt:outcome:confirm-death",
@@ -4244,12 +4258,12 @@
   ]
  },
  "jobspecialistdoctor2": {
-  "desk": "doctor",
   "also": [
    "pediatrician",
    "obstetrician",
    "emergency"
   ],
+  "desk": "doctor",
   "rights": [
    "adt:outcome:confirm",
    "adt:outcome:confirm-death",
@@ -4664,16 +4678,24 @@
  "jobsurgeon": {
   "desk": "theatre",
   "rights": [
+   "allergy:assess",
    "allergy:read",
+   "allergy:record",
    "attachment:read",
    "attachment:register",
+   "authority:read",
    "diagnosis:read",
    "diagnosis:record",
    "encounter.read",
    "encounter.worklist",
    "facility:view",
+   "imaging:cancel",
+   "imaging:read",
+   "imaging:request",
    "incident:read",
    "incident:report",
+   "lab:critical_ack",
+   "lab:order",
    "lab:read",
    "m14:book",
    "m14:cancel",
@@ -4684,9 +4706,18 @@
    "m14:readiness",
    "m14:schedule",
    "m14:sign",
+   "m15:administer",
+   "m15:bedside_verify",
+   "m15:custody_receive",
+   "m15:monitor",
+   "m15:reaction_review",
+   "m15:read",
+   "m15:request",
    "m24:self_gate_scan",
    "m24:self_workday_read",
    "m25:request",
+   "m30:formulary_read",
+   "m30:terminology_read",
    "m31:amend",
    "m31:create",
    "m31:print",
@@ -4694,6 +4725,12 @@
    "m31:sign",
    "m37:inbox",
    "maternity:caesarean_calls_read",
+   "medication:assess",
+   "medication:authorize",
+   "medication:lifecycle",
+   "medication:order:check",
+   "medication:override",
+   "medication:prescribe",
    "medication:read",
    "note.error.flag",
    "note.read",
@@ -4704,10 +4741,13 @@
    "patient:read",
    "patient:search",
    "patient:view",
+   "pharmacy.question.reply",
    "service:clinical",
+   "service:content",
    "service:hr",
    "service:mobile-gateway",
    "service:operations",
+   "service:pharmacy",
    "staff:self_profile",
    "triage:assess",
    "triage:read"
@@ -4716,16 +4756,24 @@
  "jobsurgeon2": {
   "desk": "theatre",
   "rights": [
+   "allergy:assess",
    "allergy:read",
+   "allergy:record",
    "attachment:read",
    "attachment:register",
+   "authority:read",
    "diagnosis:read",
    "diagnosis:record",
    "encounter.read",
    "encounter.worklist",
    "facility:view",
+   "imaging:cancel",
+   "imaging:read",
+   "imaging:request",
    "incident:read",
    "incident:report",
+   "lab:critical_ack",
+   "lab:order",
    "lab:read",
    "m14:book",
    "m14:cancel",
@@ -4738,9 +4786,18 @@
    "m14:readiness",
    "m14:schedule",
    "m14:sign",
+   "m15:administer",
+   "m15:bedside_verify",
+   "m15:custody_receive",
+   "m15:monitor",
+   "m15:reaction_review",
+   "m15:read",
+   "m15:request",
    "m24:self_gate_scan",
    "m24:self_workday_read",
    "m25:request",
+   "m30:formulary_read",
+   "m30:terminology_read",
    "m31:amend",
    "m31:create",
    "m31:print",
@@ -4749,6 +4806,12 @@
    "m34:activity_department",
    "m37:inbox",
    "maternity:caesarean_calls_read",
+   "medication:assess",
+   "medication:authorize",
+   "medication:lifecycle",
+   "medication:order:check",
+   "medication:override",
+   "medication:prescribe",
    "medication:read",
    "note.error.flag",
    "note.read",
@@ -4759,11 +4822,14 @@
    "patient:read",
    "patient:search",
    "patient:view",
+   "pharmacy.question.reply",
    "service:audit",
    "service:clinical",
+   "service:content",
    "service:hr",
    "service:mobile-gateway",
    "service:operations",
+   "service:pharmacy",
    "staff:self_profile",
    "triage:assess",
    "triage:read"
@@ -4785,6 +4851,12 @@
    "m14:read",
    "m14:readiness",
    "m14:recovery",
+   "m15:administer",
+   "m15:bedside_verify",
+   "m15:custody_receive",
+   "m15:monitor",
+   "m15:read",
+   "m15:request",
    "m22:create",
    "m22:read",
    "m22:request",
@@ -4823,6 +4895,12 @@
    "m14:read",
    "m14:readiness",
    "m14:recovery",
+   "m15:administer",
+   "m15:bedside_verify",
+   "m15:custody_receive",
+   "m15:monitor",
+   "m15:read",
+   "m15:request",
    "m22:create",
    "m22:read",
    "m22:request",
@@ -4903,10 +4981,10 @@
   ]
  },
  "jobtriagenurse": {
-  "desk": "nurse",
   "also": [
    "emergency"
   ],
+  "desk": "nurse",
   "rights": [
    "allergy:assess",
    "allergy:read",
@@ -4953,10 +5031,10 @@
   ]
  },
  "jobtriagenurse2": {
-  "desk": "nurse",
   "also": [
    "emergency"
   ],
+  "desk": "nurse",
   "rights": [
    "allergy:assess",
    "allergy:read",
@@ -5185,6 +5263,7 @@
    "documents:read",
    "encounter.read",
    "encounter.worklist",
+   "facility:view",
    "imaging:read",
    "incident:read",
    "incident:read_unit",
@@ -5227,6 +5306,7 @@
    "observation:quarantine_reenter",
    "patient:read",
    "patient:search",
+   "patient:view",
    "pharmacy.order_care.read",
    "service:clinical",
    "service:hr",

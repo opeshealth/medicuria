@@ -49,6 +49,22 @@ public final class DoseTimes {
  /** Whether this frequency can be turned into times at all. */
  public static boolean understood(String frequency){String c=normal(frequency);return SINGLE.contains(c)||hours(c)>0||clock(c,DEFAULT)!=null;}
 
+ /**
+  * The first dose of an order signed at this moment, to show to the prescriber before the signature: null when the frequency gives no times. The same rules as
+  * {@link #from}, so what is shown is what the order then gets (a signature some minutes later moves "now" with it).
+  */
+ public static Instant first(String frequency,String priority,Instant now,Rounds rounds,ZoneId zone){
+  var times=from(frequency,priority,null,null,now,now,rounds,zone);
+  return times.isEmpty()?null:times.getFirst();
+ }
+ /** The prescribed time between two doses: every N hours, or the day divided by the number of doses a day. Null when it is not known, also for a dose ordered once. */
+ public static Duration interval(String frequency){
+  String c=normal(frequency);int every=hours(c);
+  if(every>0)return Duration.ofHours(every);
+  var clock=clock(c,DEFAULT);
+  return clock==null?null:Duration.ofMinutes(1440L/clock.size());
+ }
+
  /** The end of the course that started then: empty when the order has no duration; null when its unit is not understood. */
  public static Optional<Instant> courseEnd(Instant start,BigDecimal duration,String unit,ZoneId zone){
   if(duration==null)return Optional.empty();

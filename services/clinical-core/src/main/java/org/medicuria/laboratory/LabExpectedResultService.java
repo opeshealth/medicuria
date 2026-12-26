@@ -18,7 +18,7 @@ public final class LabExpectedResultService {
  public enum Action { PLAN, OFFER, ACCEPT, DECLINE, CHASE }
  public record Change(Action action, int revision, UUID recipient, Instant dueAt, String policyRef, String outcome) {}
 
- // M11 releases only complete, verified orders: one released report covers all their ordered items.
+ // A report may cover a part of an order (V1510): each test is awaited until a report has it, or until it is closed.
  private static final String ITEMS = """
    FROM lab_order_items i JOIN lab_orders o USING (tenant_id,facility_id,order_id)
    LEFT JOIN LATERAL (
@@ -29,8 +29,7 @@ public final class LabExpectedResultService {
    ) s ON TRUE
    """;
  private static final String OPEN = """
-   o.status <> 'CANCELLED' AND NOT EXISTS (
-    SELECT FROM lab_reports r WHERE (r.tenant_id,r.facility_id,r.order_id)=(o.tenant_id,o.facility_id,o.order_id))
+   o.status <> 'CANCELLED' AND lab_item_awaited(i.tenant_id,i.facility_id,i.item_id)
    """;
  private static final String OWNER = "COALESCE(s.owner_id,o.ordering_clinician_id)";
 
@@ -44,7 +43,8 @@ public final class LabExpectedResultService {
    SELECT i.item_id,i.order_id,o.patient_id,o.encounter_id,i.test_code,o.ordering_clinician_id,
     COALESCE(s.owner_id,o.ordering_clinician_id),s.offered_to,s.due_at,s.policy_ref,COALESCE(s.revision,0),
     CASE WHEN s.due_at IS NULL THEN 'POLICY_REQUIRED' WHEN s.due_at<=? THEN 'OVERDUE' ELSE 'EXPECTED' END,
-    chase.chase_outcome,chase.recorded_at, CASE WHEN s.offered_to=? THEN 'OFFERED' ELSE 'OWNER' END
+    chase.chase_outcome,chase.recorded_at, CASE WHEN s.offered_to=? THEN 'OFFERED' ELSE 'OWNER' END,
+    EXISTS (SELECT FROM lab_results e WHERE (e.tenant_id,e.facility_id,e.order_id,e.test_code)=(i.tenant_id,i.facility_id,i.order_id,i.test_code) AND e.status='ENTERED')
    """ + ITEMS + """
    LEFT JOIN LATERAL (
     SELECT h.chase_outcome,h.recorded_at FROM lab_expected_result_actions h
@@ -55,7 +55,7 @@ public final class LabExpectedResultService {
    """ + OPEN + " AND (" + OWNER + "=? OR s.offered_to=?) AND (? OR o.patient_id = ANY(?)) "
     + "AND (NOT ? OR "+OWNER+"=?) AND (NOT ? OR s.offered_to=?) AND (NOT ? OR s.due_at<=?) AND (?::uuid IS NULL OR i.item_id>?) ORDER BY i.item_id LIMIT 100",
    LabRows.map("itemId","orderId","patientId","encounterId","testCode","orderingClinicianId","ownerId","offeredTo",
-    "dueAt","policyRef","revision","timing","lastChaseOutcome","lastChasedAt","relationship"),
+    "dueAt","policyRef","revision","timing","lastChaseOutcome","lastChasedAt","relationship","enteredWaiting"),
    now,a.actorId(),a.actorId(),a.actorId(),facilityWide(a),c.createArrayOf("uuid",a.permittedPatientIds().toArray()),
    view==View.ASSIGNED,a.actorId(),view==View.OFFERED,a.actorId(),view==View.OVERDUE,now,after,after));
  }

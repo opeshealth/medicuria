@@ -11,8 +11,8 @@ import java.util.regex.Pattern;
 public final class OperationWorkflow {
  private OperationWorkflow(){}
  private static final Pattern CODE=Pattern.compile("[a-zA-Z0-9_.:/-]{1,160}");
- /** The staff page a message is about (routingRef "page:..."): an address inside the staff pages, never another site, and no query except the record number of one result or order. */
- private static final Pattern STAFF_PAGE=Pattern.compile("/workforce(/[A-Za-z0-9_-]{1,64}){1,6}(\\?(result|order|record)=[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?");
+ /** The staff page a message is about (routingRef "page:..."): an address inside the staff pages, never another site, and no query except the record number of one result, order or triage case. */
+ private static final Pattern STAFF_PAGE=Pattern.compile("/workforce(/[A-Za-z0-9_-]{1,64}){1,6}(\\?(result|order|record|case)=[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?");
  public static boolean staffPage(String link){return link!=null&&link.length()<=155&&STAFF_PAGE.matcher(link).matches();}
  /**
   * The person who acts, with their cell, facility and current rights. Made only by an admission class from a verified token, never from a request

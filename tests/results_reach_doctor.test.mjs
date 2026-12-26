@@ -75,7 +75,9 @@ test("the database admits exactly the events the laboratory writes, and each has
 });
 test("validation tells the doctor; the release waits for that message and is then no second one",()=>{
  assert.match(read(CORE+"laboratory/LabOrderService.java"),/LabReadyNotices\.validated\(/);
- assert.match(read(CORE+"laboratory/LabNotificationRelay.java"),/"lab\.report\.released"\.equals\(e\.eventType\(\)\)&&backlog\.toldReady\([^;]+\)return;/);
+ // A part of an order is announced under its sample, a whole one under the order: the release asks for the one that carried its values.
+ const relay=read(CORE+"laboratory/LabNotificationRelay.java");
+ assert.match(relay,/"lab\.report\.released"\.equals\(e\.eventType\(\)\)/);assert.match(relay,/if\(backlog\.toldReady\([^;]+toldSampleId[^;]+\)return;/);
  assert.match(read(CORE+"laboratory/LabAlertBacklog.java"),/if\(found&&!told\)throw new ClinicalOutboxDispatcher\.Unavailable/);
 });
 test("the inbox reads again by itself and says when the result of a message is not in the lists",()=>{
@@ -86,7 +88,7 @@ test("the inbox reads again by itself and says when the result of a message is n
 // The journey waits for these exact words and these exact steps; a change of either is seen here before a browser run.
 test("the alert the journey waits for is the one triage sends for an emergency at the first look",()=>{
  const lane=read("tests/e2e_results_reach_doctor_browser.cjs"),words=new RegExp(lane.match(/ALERT = \/(.+?)\/i/)[1],"i");
- const relay=read(CORE+"triage/TriageEscalationRelay.java"),titles=[...relay.matchAll(/"title","([^"]+)"/g)].map(m=>m[1]).filter(t=>words.test(t));
+ const relay=read(CORE+"triage/TriageEscalationRelay.java"),titles=[...relay.matchAll(/urgent\(event,caseId,[A-Z_]+,"([^"]+)"/g)].map(m=>m[1]).filter(t=>words.test(t));
  assert.equal(titles.length,1,"one message of triage has these words");
  for(const p of ["apps/web/components/nursing/NurseTriage.tsx","apps/web/app/workforce/clinical/TriageQueueWorkspace.tsx"])
   assert.match(read(p),/ESCALATION_RAISED/,p+" tells the doctor after an emergency first look");

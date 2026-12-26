@@ -61,16 +61,21 @@ public final class ImagingJdbc {
  public record WorkflowRules(boolean riskyScreeningSecondPerson,boolean onlyOrderingDoctorAcknowledges,boolean paymentBeforeScan,boolean sonographerPreliminaryReports,Boolean scanAfterArrival,
    /** V1247: no scan is recorded before the safety questions were asked at arrival; off, the screens warn. */Boolean arrivalQuestionsRequired,
    /** V1350: a scan names the machine used. */Boolean machineRequired,
-   /** V1350: one date format for the imaging screens, as a language tag (fr-FR); empty: the hospital's own format and the reader's language. */String dateLocale){
-  public static final WorkflowRules DEFAULT=new WorkflowRules(false,false,true,true,true,false,false,"");
-  public WorkflowRules(boolean riskyScreeningSecondPerson,boolean onlyOrderingDoctorAcknowledges,boolean paymentBeforeScan,boolean sonographerPreliminaryReports,Boolean scanAfterArrival){
-   this(riskyScreeningSecondPerson,onlyOrderingDoctorAcknowledges,paymentBeforeScan,sonographerPreliminaryReports,scanAfterArrival,null,null,null);
+   /** V1350: one date format for the imaging screens, as a language tag (fr-FR); empty: the hospital's own format and the reader's language. */String dateLocale,
+   /** V1535: minutes a recorded scan may stand without a report before the doctor who asked is told; 0 tells nobody. */Integer unreportedAlertMinutes){
+  public static final WorkflowRules DEFAULT=new WorkflowRules(false,false,true,true,true,false,false,"",60);
+  public WorkflowRules(boolean riskyScreeningSecondPerson,boolean onlyOrderingDoctorAcknowledges,boolean paymentBeforeScan,boolean sonographerPreliminaryReports,Boolean scanAfterArrival,Boolean arrivalQuestionsRequired,Boolean machineRequired,String dateLocale){
+   this(riskyScreeningSecondPerson,onlyOrderingDoctorAcknowledges,paymentBeforeScan,sonographerPreliminaryReports,scanAfterArrival,arrivalQuestionsRequired,machineRequired,dateLocale,null);
   }
-  /** V1170, V1247, V1350: a value the caller did not send (an older client) is null; the value in force is then kept. */
+  public WorkflowRules(boolean riskyScreeningSecondPerson,boolean onlyOrderingDoctorAcknowledges,boolean paymentBeforeScan,boolean sonographerPreliminaryReports,Boolean scanAfterArrival){
+   this(riskyScreeningSecondPerson,onlyOrderingDoctorAcknowledges,paymentBeforeScan,sonographerPreliminaryReports,scanAfterArrival,null,null,null,null);
+  }
+  /** V1170, V1247, V1350, V1535: a value the caller did not send (an older client) is null; the value in force is then kept. */
   WorkflowRules orInForce(WorkflowRules now){
    return new WorkflowRules(riskyScreeningSecondPerson,onlyOrderingDoctorAcknowledges,paymentBeforeScan,sonographerPreliminaryReports,
     scanAfterArrival!=null?scanAfterArrival:now.scanAfterArrival(),arrivalQuestionsRequired!=null?arrivalQuestionsRequired:now.arrivalQuestionsRequired(),
-    machineRequired!=null?machineRequired:now.machineRequired(),dateLocale!=null?dateLocale:now.dateLocale());
+    machineRequired!=null?machineRequired:now.machineRequired(),dateLocale!=null?dateLocale:now.dateLocale(),
+    unreportedAlertMinutes!=null?unreportedAlertMinutes:now.unreportedAlertMinutes());
   }
  }
  static final Set<String> ATTEMPT_METHODS=Set.of("PHONE","PAGER","IN_PERSON","SECURE_MESSAGE");
@@ -928,7 +933,7 @@ public final class ImagingJdbc {
    throw new ImagingRefusal("invalid_settings");
  }
  private static ImagingSettings settingsCurrent(Connection c)throws SQLException{
-  var r=one(c,"SELECT version,ack_minutes,escalate_to_role_code,vetting_required,changed_by,changed_at,reason_code,risky_screening_second_person,only_ordering_doctor_acknowledges,imaging_payment_before_scan(tenant_id,facility_id) AS payment_before_scan,sonographer_preliminary_reports,scan_after_arrival,arrival_questions_required,machine_required,date_locale FROM imaging_settings ORDER BY version DESC LIMIT 1");
+  var r=one(c,"SELECT version,ack_minutes,escalate_to_role_code,vetting_required,changed_by,changed_at,reason_code,risky_screening_second_person,only_ordering_doctor_acknowledges,imaging_payment_before_scan(tenant_id,facility_id) AS payment_before_scan,sonographer_preliminary_reports,scan_after_arrival,arrival_questions_required,machine_required,date_locale,unreported_alert_minutes FROM imaging_settings ORDER BY version DESC LIMIT 1");
   if(r==null)return ImagingSettings.DEFAULT;
   return new ImagingSettings(((Number)r.get("version")).longValue(),((Number)r.get("ackMinutes")).intValue(),str(r.get("escalateToRoleCode")),
    Boolean.TRUE.equals(r.get("vettingRequired")),uid(r.get("changedBy")),r.get("changedAt")==null?null:Instant.parse(str(r.get("changedAt"))),str(r.get("reasonCode")),rulesOf(r));
@@ -937,7 +942,7 @@ public final class ImagingJdbc {
  private static WorkflowRules rulesOf(Map<String,Object> r){
   return new WorkflowRules(Boolean.TRUE.equals(r.get("riskyScreeningSecondPerson")),Boolean.TRUE.equals(r.get("onlyOrderingDoctorAcknowledges")),
    Boolean.TRUE.equals(r.get("paymentBeforeScan")),Boolean.TRUE.equals(r.get("sonographerPreliminaryReports")),Boolean.TRUE.equals(r.get("scanAfterArrival")),Boolean.TRUE.equals(r.get("arrivalQuestionsRequired")),
-   Boolean.TRUE.equals(r.get("machineRequired")),str(r.get("dateLocale")));
+   Boolean.TRUE.equals(r.get("machineRequired")),str(r.get("dateLocale")),((Number)r.get("unreportedAlertMinutes")).intValue());
  }
  public Map<String,Object> imagingSettingsView(TrustedAccessContext a){
   need(a,"imaging:read");
@@ -951,7 +956,7 @@ public final class ImagingJdbc {
    WorkflowRules w=s.rules();
    out.put("riskyScreeningSecondPerson",w.riskyScreeningSecondPerson());out.put("onlyOrderingDoctorAcknowledges",w.onlyOrderingDoctorAcknowledges());
    out.put("paymentBeforeScan",w.paymentBeforeScan());out.put("sonographerPreliminaryReports",w.sonographerPreliminaryReports());out.put("scanAfterArrival",w.scanAfterArrival());out.put("arrivalQuestionsRequired",w.arrivalQuestionsRequired());
-   out.put("machineRequired",w.machineRequired());out.put("dateLocale",w.dateLocale());
+   out.put("machineRequired",w.machineRequired());out.put("dateLocale",w.dateLocale());out.put("unreportedAlertMinutes",w.unreportedAlertMinutes());
    return out;
   });
  }
@@ -963,10 +968,11 @@ public final class ImagingJdbc {
  public Map<String,Object> changeImagingSettings(TrustedAccessContext a,UUID command,int ackMinutes,String escalateToRoleCode,boolean vettingRequired,String reasonCode,WorkflowRules rulesIn,Instant now){
   need(a,"imaging:config-approve");validateSettingsInput(ackMinutes,escalateToRoleCode,reasonCode);
   if(rulesIn!=null&&rulesIn.dateLocale()!=null&&!DATE_LOCALE.matcher(rulesIn.dateLocale()).matches())throw new ImagingRefusal("invalid_settings");
+  if(rulesIn!=null&&rulesIn.unreportedAlertMinutes()!=null&&(rulesIn.unreportedAlertMinutes()<0||rulesIn.unreportedAlertMinutes()>1440))throw new ImagingRefusal("invalid_settings");
   return tx((c,ref)->{
    final WorkflowRules inForce=settingsCurrent(c).rules(),rules=rulesIn!=null?rulesIn.orInForce(inForce):inForce;
    try(PreparedStatement s=c.prepareStatement("SELECT pg_advisory_xact_lock(hashtextextended(?,0))")){s.setQueryTimeout(5);s.setString(1,"imaging-settings|"+a.tenantId()+"|"+a.facilityId());s.executeQuery().close();}
-   var done=one(c,"SELECT version,ack_minutes,escalate_to_role_code,vetting_required,risky_screening_second_person,only_ordering_doctor_acknowledges,payment_before_scan,sonographer_preliminary_reports,scan_after_arrival,arrival_questions_required,machine_required,date_locale FROM imaging_settings WHERE command_id=?",command);
+   var done=one(c,"SELECT version,ack_minutes,escalate_to_role_code,vetting_required,risky_screening_second_person,only_ordering_doctor_acknowledges,payment_before_scan,sonographer_preliminary_reports,scan_after_arrival,arrival_questions_required,machine_required,date_locale,unreported_alert_minutes FROM imaging_settings WHERE command_id=?",command);
    if(done!=null){
     if(((Number)done.get("ackMinutes")).intValue()!=ackMinutes||!Objects.equals(str(done.get("escalateToRoleCode")),escalateToRoleCode)||!Boolean.valueOf(vettingRequired).equals(done.get("vettingRequired"))
      ||(rulesIn!=null&&!rulesIn.orInForce(rulesOf(done)).equals(rulesOf(done))))
@@ -976,9 +982,9 @@ public final class ImagingJdbc {
    var next=one(c,"SELECT COALESCE(max(version),0)+1 AS v FROM imaging_settings");
    long v=((Number)next.get("v")).longValue();
    exec(c,"INSERT INTO imaging_settings (tenant_id,facility_id,version,command_id,ack_minutes,escalate_to_role_code,vetting_required,reason_code,changed_by,changed_at,"
-     +"risky_screening_second_person,only_ordering_doctor_acknowledges,payment_before_scan,sonographer_preliminary_reports,scan_after_arrival,arrival_questions_required,machine_required,date_locale,payment_rule_saved) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,true)",
+     +"risky_screening_second_person,only_ordering_doctor_acknowledges,payment_before_scan,sonographer_preliminary_reports,scan_after_arrival,arrival_questions_required,machine_required,date_locale,unreported_alert_minutes,payment_rule_saved) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,true)",
     a.tenantId(),a.facilityId(),v,command,ackMinutes,escalateToRoleCode,vettingRequired,reasonCode,a.actorId(),now,
-    rules.riskyScreeningSecondPerson(),rules.onlyOrderingDoctorAcknowledges(),rules.paymentBeforeScan(),rules.sonographerPreliminaryReports(),rules.scanAfterArrival(),rules.arrivalQuestionsRequired(),rules.machineRequired(),rules.dateLocale());
+    rules.riskyScreeningSecondPerson(),rules.onlyOrderingDoctorAcknowledges(),rules.paymentBeforeScan(),rules.sonographerPreliminaryReports(),rules.scanAfterArrival(),rules.arrivalQuestionsRequired(),rules.machineRequired(),rules.dateLocale(),rules.unreportedAlertMinutes());
    audit(c,a,null,"m12.settings.change",command,ref);
    return m("version",v,"replayed",false);
   });
@@ -1025,6 +1031,30 @@ public final class ImagingJdbc {
  public void escalateOverdue(TrustedAccessContext a,Instant now){
   need(a,ImagingEscalationWorker.CAPABILITY);
   tx((c,ref)->{backfillCriticalAlerts(c,a,ref);escalateDueAlerts(c,a,ref,now);return null;});
+ }
+ /**
+  * A scan that stands without a report for longer than the hospital's setting is told once to the doctor who asked (V1535). It writes the ledger
+  * event and the outbox event in one transaction; the acquisition is the command id, so a scan is told once however often this runs. A scan older
+  * than a day beyond the setting is left alone, so the first start does not announce old work.
+  */
+ public void tellUnreported(TrustedAccessContext a,Instant now){
+  need(a,ImagingEscalationWorker.CAPABILITY);
+  tx((c,ref)->{
+   int minutes=settingsCurrent(c).rules().unreportedAlertMinutes();
+   if(minutes==0)return null;
+   Instant due=now.minusSeconds(minutes*60L);
+   for(var d:rows(c,"SELECT q.acquisition_id,r.request_id,r.patient_id,r.requester_id,r.version FROM imaging_acquisitions q"
+     +" JOIN imaging_requests r ON r.tenant_id=q.tenant_id AND r.facility_id=q.facility_id AND r.request_id=q.request_id"
+     +" WHERE r.lifecycle_state='ACQUIRED' AND r.cancelled_at IS NULL AND q.recorded_at<=? AND q.recorded_at>?"
+     +" AND NOT EXISTS (SELECT 1 FROM imaging_events e WHERE e.request_id=r.request_id AND e.event_type='UNREPORTED_TOLD')"
+     +" ORDER BY q.recorded_at,q.acquisition_id LIMIT 100 FOR UPDATE OF r SKIP LOCKED",java.sql.Timestamp.from(due),java.sql.Timestamp.from(due.minusSeconds(86400)))){
+    UUID request=uid(d.get("requestId")),scan=uid(d.get("acquisitionId"));
+    event(c,a,ref,request,scan,"UNREPORTED_TOLD",now,m("acquisitionId",scan.toString()));
+    outbox(c,a,ref,request,((Number)d.get("version")).longValue(),"imaging.images_unreported",scan,
+     m("requestId",request.toString(),"patientId",str(d.get("patientId")),"requestingClinicianId",str(d.get("requesterId"))));
+   }
+   return null;
+  });
  }
  /** After escalation the doctors on duty (people who may ask for imaging) and the radiologists see it. */
  private static boolean escalatedTo(TrustedAccessContext a,boolean escalated){return escalated&&(a.capabilities().contains("imaging:verify")||a.capabilities().contains("imaging:request"));}

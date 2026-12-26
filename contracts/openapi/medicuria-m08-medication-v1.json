@@ -666,7 +666,7 @@
       }
      }
     ],
-    "description": "missedDose is the first dose of an urgent or once-only order that is too late to give and may get one new time {doseId, scheduledAt, nextDoseAt}, or null. givenLate lists the doses given after their time limit, the last first, at most 20: {doseId, scheduledAt, givenAt (the real time), reasonCode, recordedBy, nextDoseAt (the next dose without a record, or null)}. Such a dose counts as given: it is never a missedDose."
+    "description": "missedDose is the first dose of an urgent or once-only order that is too late to give and may get one new time {doseId, scheduledAt, nextDoseAt}, or null. givenLate lists the doses given after their time limit, the last first, at most 20: {doseId, scheduledAt, givenAt (the real time), reasonCode, recordedBy, nextDoseAt (the next dose without a record, or null)}. Such a dose counts as given: it is never a missedDose. repeatedEarly lists the as-needed doses given out before the end of the prescribed interval, the last first, at most 20: {doseId, askedAt, reason, askedBy}."
    }
   },
   "/api/v1/medication/orders/{orderId}/revise": {
@@ -1011,7 +1011,7 @@
       "bearer": []
      }
     ],
-    "description": "One dose of a signed as-needed order, due now, for the nurse who then checks and records it. A dose of this order that is still open is given back instead of a second one.",
+    "description": "One dose of a signed as-needed order, due now, for the nurse who then checks and records it. A dose of this order that is still open is given back instead of a second one. When the last dose was given more recently than the prescribed interval the answer is 409 as_needed_too_soon: a warning, not a stop. The same request with earlyReason is accepted, and the reason stays on the dose.",
     "parameters": [
      {
       "name": "orderId",
@@ -1037,6 +1037,12 @@
          "commandId": {
           "type": "string",
           "format": "uuid"
+         },
+         "earlyReason": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 300,
+          "description": "Why the medicine is given again before its interval ended, in the nurse's words. Kept only when the dose is early."
          }
         }
        }
@@ -2277,6 +2283,35 @@
          },
          "dispensedQuantity": {
           "$ref": "#/components/schemas/Quantity"
+         },
+         "productGiven": {
+          "type": [
+           "object",
+           "null"
+          ],
+          "description": "Only for a changed medicine: the name and the dose of the medicine given instead. The ward reads them on the chart and the round.",
+          "additionalProperties": false,
+          "required": [
+           "medicationDisplay",
+           "doseValue",
+           "doseUnitCode"
+          ],
+          "properties": {
+           "medicationDisplay": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+           },
+           "doseValue": {
+            "type": "string",
+            "pattern": "^[0-9]{1,12}([.][0-9]{1,6})?$"
+           },
+           "doseUnitCode": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+           }
+          }
          }
         }
        }
@@ -3356,6 +3391,80 @@
     }
    }
   },
+  "/api/v1/medication/round-times/first-dose/{frequency}": {
+   "get": {
+    "operationId": "get_first_dose_time",
+    "x-capability": "medication:prescribe",
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "description": "For the prescriber who is still writing a ward order: when its first dose would be given. Nothing is stored. The order gets nextRoundAt with priority routine and nowAt with any other priority; the next doses then follow at equal intervals.",
+    "parameters": [
+     {
+      "name": "frequency",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[A-Za-z0-9-]{1,46}$"
+      },
+      "description": "The frequency code; every character that is not a letter or digit is written as a dash (TWICE_DAILY is TWICE-DAILY)."
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "401": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "403": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "404": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "503": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "200": {
+      "description": "Success",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "nextRoundAt",
+          "nowAt"
+         ],
+         "properties": {
+          "nextRoundAt": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "format": "date-time",
+           "description": "The next round time of the hospital for this frequency; null when the frequency gives no times."
+          },
+          "nowAt": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "format": "date-time",
+           "description": "The first dose when it starts at the signature. Equal to nextRoundAt when there is nothing to choose: a dose ordered once, or a dose at bedtime."
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/medication/witness-list": {
    "get": {
     "operationId": "get_witness_list",
@@ -3696,6 +3805,13 @@
            "items": {
             "$ref": "#/components/schemas/Coding"
            }
+          },
+          "doseLimit": {
+           "type": [
+            "boolean",
+            "null"
+           ],
+           "description": "Whether an approved rule limits the dose of this entry. False: no dose, however high, is stopped, and the form says so. null: not known."
           }
          }
         }

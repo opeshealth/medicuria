@@ -4091,8 +4091,8 @@
   "/api/v1/clinical/adt/encounters/{encounterId}/admission-request": {
    "post": {
     "operationId": "recordAdmissionRequestDetails",
-    "summary": "The ward asked and the reason of an admission request (V1163). Needs encounter.write. Append-only, idempotent by commandId.",
-    "description": "Sent after the encounter command encounter.request_admission. Writes the row and the outbox event admission.request_recorded in one transaction.",
+    "summary": "The ward asked and the reason of an admission request (V1163). Needs encounter.write, or maternity:write while the labour of the patient is open. Append-only, idempotent by commandId.",
+    "description": "Sent after the encounter command encounter.request_admission, which takes the same rights: maternity staff ask only for a woman in labour (404 otherwise), and the approval stays with encounter.admission.approve. Writes the row and the outbox event admission.request_recorded in one transaction.",
     "security": [
      {
       "bearerAuth": []

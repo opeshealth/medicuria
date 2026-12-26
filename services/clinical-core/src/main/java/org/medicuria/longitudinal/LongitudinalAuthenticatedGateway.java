@@ -50,6 +50,9 @@ public final class LongitudinalAuthenticatedGateway {
   public LongitudinalAuthenticatedGateway workflowRules(org.medicuria.workflowrules.WorkflowRules.Reader reader){
     this.secondReviewRules=Objects.requireNonNull(reader);return this;
   }
+  private org.medicuria.facility.api.OpenLabour labour=org.medicuria.facility.api.OpenLabour.UNKNOWN;
+  /** Who says that a woman is in labour, so that maternity staff may request her admission. Without it nobody asks with the maternity right. */
+  public LongitudinalAuthenticatedGateway openLabour(org.medicuria.facility.api.OpenLabour reads){this.labour=Objects.requireNonNull(reads);return this;}
   /** Records who read which part of a chart, in the transaction of the read. The deployed service sets it; a failure refuses the read. */
   @FunctionalInterface public interface ReadAudit {void record(java.sql.Connection chart,TrustedAccessContext reader,UUID patient,String operation) throws java.sql.SQLException;}
   private ReadAudit readAudit;
@@ -221,6 +224,18 @@ public final class LongitudinalAuthenticatedGateway {
     var intersection=new HashSet<>(identity.capabilities());intersection.retainAll(proof.authorizedOperations());
     return new Actor(identity.actorId(),intersection);
   }
+  /** The right a command is taken with. Maternity staff without encounter.write may do one step of a visit: ask for the admission of a woman in labour.
+   *  The labour is checked in the writing transaction; the approval stays with whoever may approve admissions. */
+  static String capability(TrustedAccessContext identity,String op){
+    if("encounter.request_admission".equals(op)&&!identity.capabilities().contains("encounter.write")&&identity.capabilities().contains("maternity:write"))return "maternity:write";
+    return capability(op);
+  }
+  private void requireLabour(Persistence.Tx tx,Scope scope){
+    try{
+      if(tx.connection()!=null&&labour.of(tx.connection(),scope.tenant(),scope.facility(),scope.patient()))return;
+    }catch(java.sql.SQLException e){throw new IllegalStateException("clinical persistence unavailable",e);}
+    throw new SecurityException("clinical resource unavailable");
+  }
   private static String capability(String op){
     if(EncounterActions.OPERATIONS.contains(op))return "encounter.write";
     if(NoteActions.OPERATIONS.contains(op))return "note.write";
@@ -235,13 +250,14 @@ public final class LongitudinalAuthenticatedGateway {
   public Result command(TrustedAccessContext identity,TrustedClinicalAccessEvidence proof,Scope scope,Command command,
                         String operation,Map<String,String> inputs,Instant serverNow){
     Objects.requireNonNull(command);Objects.requireNonNull(inputs);
-    String cap=capability(operation);
+    String cap=capability(identity,operation);
     Actor actor=authorize(identity,proof,scope,cap,serverNow);
     // The action timestamp must be supplied by the trusted server clock, not from a client request.
     if(!serverNow.equals(command.at()))throw new SecurityException("untrusted command timestamp");
     if(operation.startsWith("encounter."))return EncounterActions.run(core,scope,actor,command,operation,inputs,new EncounterActions.Alone(
         operation.endsWith("_admission")&&alone(identity,org.medicuria.workflowrules.WorkflowRule.ENCOUNTER_ADMISSION_SECOND_PERSON),
-        operation.endsWith("_transfer")&&alone(identity,org.medicuria.workflowrules.WorkflowRule.ENCOUNTER_TRANSFER_SECOND_PERSON)));
+        operation.endsWith("_transfer")&&alone(identity,org.medicuria.workflowrules.WorkflowRule.ENCOUNTER_TRANSFER_SECOND_PERSON)),
+        cap,tx->{if(cap.equals("maternity:write"))requireLabour(tx,scope);});
     if(operation.startsWith("note.")){
       // Signature operations need positive registry authority for the AUTHENTICATED actor, checked before any state change. The refusal has its own code: the person already
       // has access to the patient here, and must learn that it is their signing right and not the note.

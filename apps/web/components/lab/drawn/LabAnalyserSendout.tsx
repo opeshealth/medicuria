@@ -257,12 +257,15 @@ export function SentOutTests(){
  const money=useCurrencyCode()??"";
  useFacilityProfile();
  const so=useLabList("sendouts","sendouts"),labs=useLabList("outside-labs","outsideLabs"),orders=useLabList("orders","orders");
- const [nf,setNf]=useState({order:"",test:"",lab:"",why:"",due:"",cost:""}),[lf,setLf]=useState({n:"",d:"",t:""});
+ const [nf,setNf]=useState({order:"",test:"",code:"",lab:"",why:"",due:"",cost:""}),[lf,setLf]=useState({n:"",d:"",t:""});
  const [sf,setSf]=useState({who:"",temp:"",n:"",res:"",ref:"",ok:"",c:"",why:""}),[err,setErr]=useState("");
  const testNames=useTestNames();
  // Choosing the order writes its test, so it is not typed again; a test typed by hand is kept.
  const testsOf=(id:string)=>{const o=(orders.rows??[]).find(x=>str(x.orderId)===id);return o?testNames(o.testCodes).replace(/^—$/,"").slice(0,200):"";};
- const pickOrder=(id:string)=>setNf({...nf,order:id,test:!nf.test.trim()||nf.test===testsOf(nf.order)?testsOf(id):nf.test});
+ // The test that goes out is chosen by its code: the answer then stands for that test and does not hold the others.
+ const codesOf=(id:string)=>{const o=(orders.rows??[]).find(x=>str(x.orderId)===id);return Array.isArray(o?.testCodes)?o.testCodes.map(str).filter(Boolean):[];};
+ const pickOrder=(id:string)=>{const codes=codesOf(id);setNf({...nf,order:id,code:codes.length===1?codes[0]!:"",test:codes.length>1?"":!nf.test.trim()||nf.test===testsOf(nf.order)?testsOf(id):nf.test});};
+ const pickTest=(code:string)=>setNf({...nf,code,test:testNames([code]).slice(0,200)});
  const people=useStaffNames(),nameOf=usePaperNames(so.rows??[],l);
  const all=so.rows??[];const count=(k:number)=>so.rows?String(k===0?all.length:all.filter(r=>r.status===SO_STATUS[k]).length):"—";
  const shown=tab===0?all:all.filter(r=>r.status===SO_STATUS[tab]);
@@ -276,8 +279,8 @@ export function SentOutTests(){
  const submitNew=async()=>{
   if(!need(!!nf.order&&!!nf.test.trim()&&!!nf.lab&&!!nf.why&&!!nf.due,"Fill in patient, test, laboratory, reason and date.","Renseignez patient, examen, laboratoire, motif et date."))return;
   const quoted=nf.cost.trim()?typedMajor(nf.cost,money):"";if(!need(quoted!==null,AMOUNT_WORDS.en,AMOUNT_WORDS.fr))return;
-  if(await post("sendouts",{orderId:nf.order,testText:nf.test.trim(),outsideLabId:nf.lab,reasonCode:nf.why,...(nf.due?{resultDueOn:nf.due}:{}),...(quoted?{quotedPrice:quoted}:{})})){
-   setNf({order:"",test:"",lab:"",why:"",due:"",cost:""});close();reload();}
+  if(await post("sendouts",{orderId:nf.order,testText:nf.test.trim(),...(nf.code?{testCode:nf.code}:{}),outsideLabId:nf.lab,reasonCode:nf.why,...(nf.due?{resultDueOn:nf.due}:{}),...(quoted?{quotedPrice:quoted}:{})})){
+   setNf({order:"",test:"",code:"",lab:"",why:"",due:"",cost:""});close();reload();}
   else setErr(lt.notSaved);
  };
  const submitLab=async()=>{
@@ -344,7 +347,7 @@ export function SentOutTests(){
   <DualPreview content={pv} lang={l} onClose={()=>setPv(null)}/>
   {open==="new"&&<LiveDialog lang={l} title={w.soNew} save={l==="fr"?"Créer":"Create"} busy={busy} onSave={()=>void submitNew()} onClose={close}>
    <Fld id="so-new-order" label={i?"Patient":"Patient"}><select id="so-new-order" className={f.in} value={nf.order} onChange={e=>pickOrder(e.target.value)}><option value="">—</option>{(orders.rows??[]).filter(o=>o.status!=="CANCELLED").map(o=><OrderOption key={str(o.orderId)} o={o} names={testNames}/>)}</select></Fld>
-   <Fld id="so-new-test" label={i?"Examen":"Test"}><input id="so-new-test" className={f.in} value={nf.test} onChange={e=>setNf({...nf,test:e.target.value})}/></Fld>
+   <Fld id="so-new-test" label={i?"Examen":"Test"}>{codesOf(nf.order).length>1?<select id="so-new-test" className={f.in} value={nf.code} onChange={e=>pickTest(e.target.value)}><option value="">—</option>{codesOf(nf.order).map(c=><option key={c} value={c}>{testNames([c])}</option>)}</select>:<input id="so-new-test" className={f.in} value={nf.test} onChange={e=>setNf({...nf,test:e.target.value})}/>}</Fld>
    <Fld id="so-new-lab" label={i?"Laboratoire extérieur":"Outside laboratory"}><select id="so-new-lab" className={f.in} value={nf.lab} onChange={e=>setNf({...nf,lab:e.target.value})}><option value="">—</option>{activeLabs.map(x=><option key={str(x.outsideLabId)} value={str(x.outsideLabId)}>{str(x.name)}</option>)}</select></Fld>
    <Fld id="so-new-why" label={i?"Motif":"Reason"}><select id="so-new-why" className={f.in} value={nf.why} onChange={e=>setNf({...nf,why:e.target.value})}><option value="">—</option>{SO_REASONS.map(o=><option key={o[0]} value={o[0]}>{o[i+1]}</option>)}</select></Fld>
    <Fld id="so-new-due" label={i?"Résultat attendu":"Result expected"}><DateInput id="so-new-due" type="date" className={f.in} value={nf.due} onChange={e=>setNf({...nf,due:e.target.value})}/></Fld>

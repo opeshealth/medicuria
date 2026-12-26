@@ -22,7 +22,7 @@ import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import {recordNumber} from "../../lib/registry/patient-search";
-import {allUnits,api,uuid,ref,type Unit,type Screening,type TxEvent,type Trace,type PolicyStatus,type LabResult,type OpenReaction} from "../../lib/blood-bank/client";
+import {lateReactionPossible,allUnits,api,uuid,ref,type Unit,type Screening,type TxEvent,type Trace,type PolicyStatus,type LabResult,type OpenReaction} from "../../lib/blood-bank/client";
 import {productWords,readWristband,compareIdentity,shortRecord} from "../../lib/blood-bank/bedside";
 import {createCommandIntents} from "../../lib/allergies/command-intent";
 import {transfusionRecordPrintPath} from "../../lib/print-bound/source-links";
@@ -695,14 +695,15 @@ function ClassicBloodBankWorkbench({screen,first="",onLeave}:{screen:Screen;firs
     </>}
     {screen==="M15-S06"&&sel.state==="ADMINISTERED"&&<>
      {res?.reactionOpen&&<div role="alert"><StateMessage kind="error" message={t.reactionOpen}/></div>}
-     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(!ref.test(obsCode)||(obsRef&&!ref.test(obsRef))){invalid();return;}void act("RECORD_OBSERVATION",{observationCode:obsCode,observationRef:obsRef||null});}}>
+     {res?.status!=="COMPLETED"&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(!ref.test(obsCode)||(obsRef&&!ref.test(obsRef))){invalid();return;}void act("RECORD_OBSERVATION",{observationCode:obsCode,observationRef:obsRef||null});}}>
       <RequiredNote lang={lang}/>
       <FormSection legend={t.observeSection} columns={2}>{text(t.obsCode,"obsCode")}{text(t.obsRef,"obsRef",false)}</FormSection>
-      {submit(t.observe,<Activity aria-hidden="true"/>)}</form>
+      {submit(t.observe,<Activity aria-hidden="true"/>)}</form>}
      {res?.status==="ADMINISTERED"&&!res.reactionOpen&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();const v=Number(form.volume);if(!/^[0-9]{1,4}$/.test(form.volume)||v<1||v>2000){invalid();return;}void act("COMPLETE_TRANSFUSION",{volumeMl:v},{label:t.complete,question:t.confirmComplete,extra:v+" mL"});}}>
       <FormSection legend={t.completeSection}>{field(t.volume,<input type="number" inputMode="numeric" min={1} max={2000} step={1} required value={form.volume} onChange={e=>change("volume")(e.target.value)}/>,t.volumeHint)}</FormSection>
       {submit(t.complete,<CheckCheck aria-hidden="true"/>)}</form>}
-     {!res?.reactionOpen&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();reportReaction();}}>
+     {/* After the end a reaction can still be reported, for the days the hospital allows. */}
+     {!res?.reactionOpen&&(res?.status!=="COMPLETED"||lateReactionPossible(res))&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();reportReaction();}}>
       <FormSection legend={t.reactionSection} columns={2}>
        {select(t.category,"rxCategory",REACTION_CATEGORIES)}
        {select(t.severity,"rxSeverity",REACTION_SEVERITIES)}

@@ -126,9 +126,8 @@ final class DoseAdministrationPgIntegrationTest {
    assertEquals(1L,count("SELECT count(*) FROM clinical_outbox WHERE aggregate_id=? AND event_type='MedicationDoseNotAdministered'",o.doseId()));
   }
   var o=m.dose(p,Set.of());
-  refused("escalation_required",()->m.svc(a).recordNotGiven(a,UUID.randomUUID(),new NotGivenInput(o.doseId(),p,1,"OMITTED","SYNTHETIC_OMIT",null,null,fx.now),fx.now));
   refused("reason_not_allowed",()->m.svc(a).recordNotGiven(a,UUID.randomUUID(),new NotGivenInput(o.doseId(),p,1,"REFUSED","SYNTHETIC_OMIT",null,null,fx.now),fx.now));
-  assertEquals("OMITTED",m.svc(a).recordNotGiven(a,UUID.randomUUID(),new NotGivenInput(o.doseId(),p,1,"OMITTED","SYNTHETIC_OMIT","SYNTHETIC-ESCALATION-1",fx.now.plusSeconds(60),fx.now),fx.now).outcome());
+  assertEquals("OMITTED",m.svc(a).recordNotGiven(a,UUID.randomUUID(),new NotGivenInput(o.doseId(),p,1,"OMITTED","SYNTHETIC_OMIT",null,null,fx.now),fx.now).outcome(),"no typed reference, although the approved policy names OMITTED: the record reports itself to the doctor");
   var d=m.dose(p,Set.of());assertEquals("DUE",status(a,p,d.doseId()));checked(a,d);assertEquals("CHECKED",status(a,p,d.doseId()));
  }
  @SuppressWarnings("unchecked") private String status(TrustedAccessContext a,UUID p,UUID d){

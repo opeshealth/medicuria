@@ -947,7 +947,7 @@ function AuditPage(){
   </div>
  </ImagingShell>;
 }
-type SettingsView={version:number;ackMinutes:number;escalateToRoleCode:string|null;vettingRequired:boolean;changedBy?:string|null;changedAt?:string|null;reasonCode?:string|null;imagingWalkIn?:boolean;riskyScreeningSecondPerson?:boolean;onlyOrderingDoctorAcknowledges?:boolean;paymentBeforeScan?:boolean;sonographerPreliminaryReports?:boolean;scanAfterArrival?:boolean;arrivalQuestionsRequired?:boolean;machineRequired?:boolean;dateLocale?:string};
+type SettingsView={version:number;ackMinutes:number;escalateToRoleCode:string|null;vettingRequired:boolean;changedBy?:string|null;changedAt?:string|null;reasonCode?:string|null;imagingWalkIn?:boolean;riskyScreeningSecondPerson?:boolean;onlyOrderingDoctorAcknowledges?:boolean;paymentBeforeScan?:boolean;sonographerPreliminaryReports?:boolean;scanAfterArrival?:boolean;arrivalQuestionsRequired?:boolean;machineRequired?:boolean;dateLocale?:string;unreportedAlertMinutes?:number};
 function SettingsPage(){
  const {lang,t}=useWords();const [title,sub]=TITLES[lang].settings;
  const staff=useStaffNames();

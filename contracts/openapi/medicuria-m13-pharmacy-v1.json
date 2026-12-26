@@ -662,6 +662,7 @@
     "x-gate": "503 module_not_authorized unless MEDICURIA_M13_ENABLED and MEDICURIA_M13_AUTHORIZATION_REF are both set"
    },
    "post": {
+    "description": "422 controlled_by_name: a PRODUCT_CONTROL rule that writes a medicine of the fixed controlled list as not controlled is refused, when proposed and when approved.",
     "operationId": "configPropose",
     "parameters": [
      {
@@ -2596,6 +2597,81 @@
     "x-gate": "503 module_not_authorized unless MEDICURIA_M13_ENABLED and MEDICURIA_M13_AUTHORIZATION_REF are both set"
    }
   },
+  "/api/v1/pharmacy/feed/stop-lifts": {
+   "post": {
+    "description": "The prescribing service checked the order again after the change that stopped this supply, and it passed. stopNumber says which stop of this supply it ends. The stop ends only while the supply still waits and nobody has started to settle it. 409 stop_not_received: the stop itself has not arrived yet, send again.",
+    "operationId": "feedLift",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "Idempotency-Key",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "additionalProperties": false,
+        "properties": {
+         "dispenseId": {
+          "format": "uuid",
+          "type": [
+           "string",
+           "null"
+          ]
+         },
+         "sourceEventId": {
+          "format": "uuid",
+          "type": [
+           "string",
+           "null"
+          ]
+         },
+         "stopNumber": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "sourceEventId",
+         "dispenseId",
+         "stopNumber"
+        ],
+        "type": "object"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "401": {
+      "description": "identity_denied"
+     },
+     "403": {
+      "description": "permission_denied"
+     },
+     "409": {
+      "description": "business refusal, stable code"
+     },
+     "503": {
+      "description": "module_not_authorized"
+     }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "x-gate": "503 module_not_authorized unless MEDICURIA_M13_ENABLED and MEDICURIA_M13_AUTHORIZATION_REF are both set"
+   }
+  },
   "/api/v1/pharmacy/feed/stop-requests": {
    "post": {
     "operationId": "feedStop",
@@ -3687,7 +3763,7 @@
     "x-gate": "503 module_not_authorized unless MEDICURIA_M13_ENABLED and MEDICURIA_M13_AUTHORIZATION_REF are both set"
    },
    "post": {
-    "description": "substituteProductCode is read like productCode of createBatch. 409 medicine_code_ambiguous when it names more than one medicine; 409 substitution_same_product when it is the prescribed medicine under another code.",
+    "description": "substituteProductCode is read like productCode of createBatch. 409 medicine_code_ambiguous when it names more than one medicine; 409 substitution_same_product when it is the prescribed medicine under another code. A changed medicine has its own dose (doseValue, doseUnitCode: what the patient takes each time) and its own quantity (how much is given in all, in the unit of the prescription): 422 substitution_dose_required without them. The label and the ward get this dose, and the supply is counted against this quantity.",
     "operationId": "proposeSubstitution",
     "parameters": [
      {
@@ -3714,6 +3790,15 @@
        "schema": {
         "additionalProperties": false,
         "properties": {
+         "doseUnitCode": {
+          "type": "string"
+         },
+         "doseValue": {
+          "type": "string"
+         },
+         "quantity": {
+          "type": "string"
+         },
          "reason": {
           "type": "string"
          },
@@ -3723,7 +3808,10 @@
         },
         "required": [
          "substituteProductCode",
-         "reason"
+         "reason",
+         "doseValue",
+         "doseUnitCode",
+         "quantity"
         ],
         "type": "object"
        }

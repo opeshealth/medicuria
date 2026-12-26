@@ -308,6 +308,12 @@
     "V1500__m10_m09_open_handover_and_dose_batch.sql": "a00e8504c9865a5b54178454f151c847868ea983d46bc367381105d7122524c6",
     "V1501__m07_allergies_in_words_for_the_kitchen.sql": "7b08f372df0320272218a09b08c25f1e09b21cc1efd18297e8e208621d6ab553",
     "V1502__m10_overdue_task_alert_hours.sql": "740cf917a88da36fd3868bb9fa2d48f0900acc9fb3b04d306273bc45636dc08b",
-    "V1507__m08_m09_hospital_witness_list.sql": "8e8239849917ae23a4c5f8f259968bf2b8f684984d849c1fdc6754e7917a3a22"
+    "V1507__m08_m09_hospital_witness_list.sql": "8e8239849917ae23a4c5f8f259968bf2b8f684984d849c1fdc6754e7917a3a22",
+    "V1535__m12_images_ready_not_reported.sql": "7ae24852882db3cba7dec3f42845de06190951f407fc7647f29cfbe749a203d2",
+    "V1530__m10_m12_labour_pays_later.sql": "68e9af341fb315e32e1b28bdf106e5d536b41cd0f6bd96ca688f8375dadc16f8",
+    "V1510__m11_part_ready_orders_and_closed_tests.sql": "96c623abf0e28ee6723f385ce2f4fac11ca5b83ba61e62df4d865b9fc3e66d6d",
+    "V1515__m08_the_ward_sees_the_medicine_given.sql": "0546a946f1b857945f1f3e23d75f4baaba20a439b2b61366e6eaacc2be6cc694",
+    "V1516__m08_stop_lifted_after_the_new_check.sql": "6195585bc86626541e0a577ae55287edded532ebc3c4a29be41cdc5539983e96",
+    "V1520__m08_as_needed_dose_again_early.sql": "56945e73874928225071def9d49753b095e2b8790e042cbd77c80d2c19ad9cea"
   }
 }

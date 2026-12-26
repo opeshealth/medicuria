@@ -20,7 +20,7 @@ public class BloodErrors {
  private static final Set<String> CONFLICT=Set.of("stale_version","idempotency_collision","idempotency_result_superseded","invalid_state_transition",
   "maker_checker_denied","unit_expired","screening_incomplete","incompatible_unit","crossmatch_incompatible","crossmatch_evidence_required",
   "patient_grouping_evidence_required","patient_grouping_conflict","evidence_revoked_or_expired","bedside_identity_mismatch","bedside_mismatch_unresolved","bedside_checker_must_be_independent",
-  "bedside_checks_complete","bedside_checks_incomplete","reaction_already_open","no_open_reaction","reaction_review_pending","storage_not_approved",
+  "bedside_checks_complete","bedside_checks_incomplete","reaction_already_open","no_open_reaction","reaction_report_too_late","reaction_review_pending","storage_not_approved",
   "ward_receipt_already_recorded","custody_receiver_not_on_shift","custody_receiver_must_be_independent","second_person_required","proposal_already_decided","policy_already_revoked","lab_result_already_decided","lab_result_expired",
   "emergency_unit_not_allowed","emergency_release_used","emergency_release_already_signed","emergency_release_already_reviewed","second_check_not_needed","payment_required","payment_price_missing",
   "bag_ref_taken","donor_not_eligible","donor_correction_after_eligibility","nothing_to_correct");

@@ -33,7 +33,7 @@ billing|operations||m22:request,m19:payer_share,m19:issue,m19:post,m19:cashier,m
 # Ward manager: approves admissions, assigns the responsible clinician, accepts transfers, assigns beds, records admission consent
 # evidence, and confirms (never proposes) the stay outcome the doctor proposed. Reads the patient identity (patient:read, patient:view) the encounter screens need. Admission approval (which needs encounter.write) stays with the separate admission approver; the ward manager does not hold it. The ward manager also checks the nurses' work: it publishes and reviews care plans (the service refuses the author) and acknowledges handovers addressed to it.
 # Ward manager (head of department: ward manager, nurse in charge, matron) also directs nursing work: creates tasks for a patient or the ward and assigns and reassigns them to a named nurse on the roster (nursing_task:create, nursing_task:assign). It also cancels a task, always with a reason, and reads the reasons offered (nursing_task:cancel, nursing_policy:read, 24 December 2026): no other job of the hospital could. Performing and verifying stay with the nurses and the nursing checker.
-wardmanager|clinical|care|patient:read,patient:view,encounter.read,encounter.worklist,encounter.assign,encounter.transfer.accept,bed:assign,observation:alert_read,adt:consent:record,adt:outcome:confirm,nursing_task:read,nursing_handover:read,nursing_handover:acknowledge,nursing_handover:submit,nursing_plan:read,nursing_plan:publish,nursing_plan:review,medication:read,bed:round_frequency:approve,nursing_task:create,nursing_task:assign,nursing_task:cancel,nursing_policy:read,nursing_assignment:manage,authority:read,allergy:read,maternity:read,incident:report,incident:read,patient:search,observation:alert_acknowledge,observation:alert_act,observation:alert_escalate,nursing_task:write,observation:quarantine_read,observation:quarantine_resolve,observation:quarantine_reenter,observation.write,triage:read,lab:read,imaging:read,triage:emergency-intake,patient:register
+wardmanager|clinical|care|patient:read,patient:view,encounter.read,encounter.worklist,encounter.assign,encounter.transfer.accept,bed:assign,observation:alert_read,adt:consent:record,adt:outcome:confirm,nursing_task:read,nursing_handover:read,nursing_handover:acknowledge,nursing_handover:submit,nursing_plan:read,nursing_plan:publish,nursing_plan:review,medication:read,bed:round_frequency:approve,nursing_task:create,nursing_task:assign,nursing_task:cancel,nursing_policy:read,nursing_assignment:manage,authority:read,allergy:read,maternity:read,incident:report,incident:read,patient:search,observation:alert_acknowledge,observation:alert_act,observation:alert_escalate,nursing_task:write,observation:quarantine_read,observation:quarantine_resolve,observation:quarantine_reenter,observation.write,triage:read,lab:read,imaging:read,triage:emergency-intake,patient:register,triage:intake,triage:assess,patient:identity-review
 # Doctor: reads the approved formulary and the terminology lists (read only) so the medicine, unit, route and frequency pick lists can be filled.
 clinician|content||m30:formulary_read,m30:terminology_read
 # Doctor: sees and answers the pharmacist's questions on prescriptions. Not pharmacy.read: no stock, dispensing or queue.
@@ -116,7 +116,7 @@ itadmin|pharmacy||pharmacy.admin_request.handle
 identityreviewer|operations||m33:read,m33:account_verify,m33:privilege_approve,m33:grant_approve,m33:role_profile_manage
 # Nurse and ward manager: their own notification inbox (listed in their sidebar).
 wardnurse|operations||m22:request,m37:inbox,m37:create,m15:read,m15:bedside_verify,m15:custody_receive,m14:read,m14:receive,m29:casualty_record,documents:read,documents:attach,documents:kind_ward_record,documents:kind_incident,documents:kind_ed_case,documents:kind_blood_register,m31:read,m31:print,m25:request,m23:read,m23:create
-wardmanager|operations||gov:complaints_register,m29:emergency_start,m37:inbox,documents:read,documents:attach,documents:kind_ward_record,documents:kind_incident,documents:kind_ed_case,documents:kind_blood_register,m22:request,m15:read,m15:request,m14:read,m14:book,m23:read,m23:create
+wardmanager|operations||gov:complaints_register,m29:emergency_start,m37:inbox,documents:read,documents:attach,documents:kind_ward_record,documents:kind_incident,documents:kind_ed_case,documents:kind_blood_register,m22:request,m15:read,m15:request,m14:read,m14:book,m23:read,m23:create,m37:create
 # Triage acuity policy (M03-S03) is clinical content approved by a second person. The two halves go to the two existing clinical configuration
 # personas (medication and safety configuration maker and checker), never to one person: the maker proposes the labels, the checker activates them.
 medconfigmaker|clinical||triage:policy_propose,triage:policy_read
@@ -278,7 +278,7 @@ transfusionnurse|clinical|care|patient:read,allergy:read
 # Patient documents (attachments): clinicians and nurses read them; clinicians register them; withdrawing consent for a document is a
 # clinician or privacy reviewer action. Virus-scan results stay with the scanning service. The clinician, ward nurse and prescriber rows above
 # also carry these, and the prescriber's worklist and allergy read (prescribing rights are unchanged).
-surgeon|clinical|care|note.single_sign,note.error.flag,attachment:read,attachment:register,maternity:caesarean_calls_read,incident:report,incident:read,patient:search,triage:read,triage:assess,allergy:read
+surgeon|clinical|care|note.single_sign,note.error.flag,attachment:read,attachment:register,maternity:caesarean_calls_read,incident:report,incident:read,patient:search,triage:read,triage:assess,allergy:read,encounter.read,encounter.worklist,note.read,note.write,note.sign,observation.read,diagnosis:read,diagnosis:record,patient:read,patient:view,facility:view,authority:read,lab:read,lab:order,lab:critical_ack,imaging:read,imaging:request,imaging:cancel,medication:read,medication:prescribe,medication:assess,medication:authorize,medication:override,medication:order:check,medication:lifecycle,allergy:record,allergy:assess
 # Payer authorization: whoever drafts the request (insurance clerk, billing) never records the payer's decision; the claims reviewer records it.
 # Workflow steps that had no holder: the dispatcher dispatches, tracks, cancels, escalates and records the cost of a trip; the purchase
 # approver closes a purchase order; the storekeeper raises a reorder (approval stays with the stores supervisor); the gate clerk records gate events.
@@ -314,7 +314,7 @@ storesrequester|operations||m22:request
 # m31:amend (drawing 21): the doctor and the surgeon add an amendment to a signed document; the signed text itself never changes.
 clinician|operations||m22:request,m29:emergency_start,m31:read,m31:create,m31:amend,m31:sign,m31:print,m29:casualty_record,m37:inbox,m15:read,m15:bedside_verify,m15:request,m15:reaction_review,m37:create,documents:read,documents:attach,documents:kind_ward_record,documents:kind_ed_case,documents:kind_incident,documents:kind_imaging_study,documents:kind_blood_register,documents:kind_portal_message,m14:read,m25:request
 # Surgeon: drafts, signs and prints operation letters and certificates.
-surgeon|operations||m31:read,m31:create,m31:amend,m31:sign,m31:print,m37:inbox,m25:request
+surgeon|operations||m31:read,m31:create,m31:amend,m31:sign,m31:print,m37:inbox,m25:request,m15:read,m15:request,m15:custody_receive,m15:bedside_verify,m15:administer,m15:monitor,m15:reaction_review
 # Triage nurse: records vital signs at triage; verification stays with another person. Reads allergies (drawing 3: check the name and allergies first).
 # Sets the triage priority as well (22 December 2026): that is the triage nurse's work. A hospital that wants a second person switches the rule of the emergency settings on.
 # patient:update: name, age and sex of a patient who came in unknown, on the emergency case. triage:manage: a safety hold and its release.
@@ -443,7 +443,7 @@ selfcheckin|clinical|aggregate|patient:read
 # Midwife: a ward nurse of the maternity ward. Reads and answers the ward handover, the stay and the care plan exactly as wardnurse does (the job JOB_NURSE holds both).
 # Never bed:manage: who may work in a ward stays with the ward clerk and the ward manager.
 # patient:read (23 December): the maternity admission page lets the midwife choose the patient by name; the job JOB_NURSE already holds it.
-midwife|clinical|care|observation.read,observation.write,nursing_plan:read,nursing_task:read,nursing_task:perform,nursing_handover:read,nursing_handover:acknowledge,triage:intake,triage:read,triage:queue,triage:assess,triage:sign,triage:handover,nursing_task:create,nursing_task:assign,nursing_handover:submit,nursing_plan:write,nursing_policy:read,allergy:record,allergy:assess,note.read,note.write,lab:read,lab:specimen,observation:alert_read,attachment:read,imaging:read,incident:report,incident:read,incident:read_unit,m22:request,maternity:read,maternity:write,medication:read,medication:check,medication:administer,medication:dose:outcome,allergy:read,encounter.read,encounter.worklist,bed:read,triage:prioritize,patient:read,patient:search,observation:alert_acknowledge,observation:alert_act,observation:alert_escalate,nursing_task:write,observation:quarantine_read,observation:quarantine_reenter
+midwife|clinical|care|observation.read,observation.write,nursing_plan:read,nursing_task:read,nursing_task:perform,nursing_handover:read,nursing_handover:acknowledge,triage:intake,triage:read,triage:queue,triage:assess,triage:sign,triage:handover,nursing_task:create,nursing_task:assign,nursing_handover:submit,nursing_plan:write,nursing_policy:read,allergy:record,allergy:assess,note.read,note.write,lab:read,lab:specimen,observation:alert_read,attachment:read,imaging:read,incident:report,incident:read,incident:read_unit,m22:request,maternity:read,maternity:write,medication:read,medication:check,medication:administer,medication:dose:outcome,allergy:read,encounter.read,encounter.worklist,bed:read,triage:prioritize,patient:read,patient:search,observation:alert_acknowledge,observation:alert_act,observation:alert_escalate,nursing_task:write,observation:quarantine_read,observation:quarantine_reenter,patient:view,facility:view
 # 19 Dec: reads the drawn lab reagent/team-task and pharmacy supplier/name screens need
 pharmacychecker|content||m30:formulary_read
 # 22 Dec (owner): writing and approving the prescribing rule package is a hospital setting (m30.rulePackageApproval), shared by three jobs by default.
@@ -486,14 +486,14 @@ transfusionphysician|operations||documents:read,documents:attach,documents:kind_
 # Rights the drawn pages of these jobs need (22 December 2026; the owner's rule: follow the drawing, carry on). Reading, own notifications and asking
 # only: nothing here approves, signs or gives a dose.
 dietitian|operations||m37:inbox
-anaesthetist|operations||m37:inbox
+anaesthetist|operations||m37:inbox,m15:read,m15:request,m15:custody_receive,m15:bedside_verify,m15:administer,m15:monitor,m15:reaction_review
 auditor|operations||m33:read,m37:inbox
 auditor|analytics||m28:report_read
 programmesowner|programmes||programmes:coverage:read,programmes:finance:read
 # The programme lead's five coverage and finance pages (drawing 19, 22 December 2026): reading only, never a command or an approval. Here and not in
 # personas.catalog, because only this file reaches a stack that already has the account. The Statistician job, which has this member, reads them too.
 programmelead|programmes||programmes:coverage:read,programmes:finance:read
-theatrenurse|operations||m22:request,m37:inbox,m23:read,m23:create
+theatrenurse|operations||m22:request,m37:inbox,m23:read,m23:create,m15:read,m15:request,m15:custody_receive,m15:bedside_verify,m15:administer,m15:monitor
 # Every job may report an incident and read their own reports ("Report an incident" on My staff profile): an incident is seen by whoever is there. The rights open no
 # patient record and no other list. The jobs without a clinical line above get one here, without patients.
 driver|clinical|aggregate|incident:report,incident:read
@@ -580,3 +580,11 @@ contentclinicalreviewer|content||m30:governance_decide,m30:governance_revoke
 # patient:names: the dispatcher and the crew know who they fetch. Name and patient number only: no birth date, no record, no search.
 transportcrew|clinical|aggregate|patient:names
 # The doctor who refers picks the recorded consent when the hospital asks for one (m16:evidence_request); issuing the proof stays with the records office.
+# 26 December 2026, theatre. The surgeon treats the patient like every doctor: notes, prescriptions, orders, results and the drug list; the checks of
+# allergy, interaction and dose stay the same for everyone. Theatre asks for blood, receives it, checks it at the patient and starts it; two people still check
+# each bag. Only the two doctors sign an emergency release or look at a reaction (m15:reaction_review). The theatre nurse also records the recovery; that right
+# stood only in the first installation's list, so a hospital installed earlier never got it.
+# The midwife opens the woman's visit to ask for her admission (patient:view, facility:view), as the nurse does.
+surgeon|content||m30:formulary_read,m30:terminology_read
+surgeon|pharmacy||pharmacy.question.reply
+recoverynurse|operations||m14:read,m14:recovery,m14:handover

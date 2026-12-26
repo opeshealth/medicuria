@@ -44,7 +44,7 @@ import {canMarkCritical,criticalGap} from "../../../lib/lab/critical-check.mjs";
 import {maySuggest} from "../../../lib/programmes/notifiable.mjs";
 import {ReportDisease} from "../../consultation/ReportDisease";
 import {CONTAINERS,asKeptCode,keptUnit,readNumber} from "../../../lib/lab/specimen-input.mjs";
-import {benchStep,canCallPatient,isCriticalValue,labStepFor,linesLeftEmpty,mayAddLines,notReported,rowStep,verifyAllPlan,type LabStep} from "../lab-workflow";
+import {awaitedSpecimens,benchStep,canCallPatient,emptyLineWord,isCriticalValue,labStepFor,linesLeftEmpty,mayAddLines,mayCloseSample,mayReleasePart,notReported,testsToFollow,rowStep,verifyAllPlan,type LabStep} from "../lab-workflow";
 import {asCode,plainCode,type Lang} from "../lab-text";
 import {printLabel} from "../specimen-label";
 import {LAB_PAGE_ROUTES,LAB_PAGE_TEXT} from "../lab-pages-text";
@@ -267,7 +267,7 @@ function FocusStep({fields}:{fields:boolean}){
 /** One order, on its step. The panel reads the order, its results and its reports from the service each time it opens. */
 export function OrderPanel({id,problem,reject,correct,bench}:{id:string;problem:string;reject?:boolean;correct?:boolean;bench?:boolean}){
  const {lang,get}=useLab();const say=L(lang);const staff=useCurrentStaff();const {office}=useLabViewer();const may=useLabRights();const mayOrder=useMayOrderLab();
- const [order,setOrder]=useState<Row|null>(null),[results,setResults]=useState<Row[]>([]),[reports,setReports]=useState<Row[]>([]),[failed,setFailed]=useState(false),[entering,setEntering]=useState(false),[rejecting,setRejecting]=useState(false),[atBench,setAtBench]=useState(!!bench);
+ const [order,setOrder]=useState<Row|null>(null),[results,setResults]=useState<Row[]>([]),[reports,setReports]=useState<Row[]>([]),[failed,setFailed]=useState(false),[entering,setEntering]=useState(false),[rejecting,setRejecting]=useState(false),[atBench,setAtBench]=useState(!!bench),[sendPart,setSendPart]=useState(false);
  const load=useCallback(async()=>{
   const [o,r,p]=await Promise.all([get<Row>("orders/"+id),get<{results:Row[]}>("orders/"+id+"/results"),get<{reports:Row[]}>("orders/"+id+"/reports",true)]);
   if(!o||s(o.orderId).toLowerCase()!==id||!r){setFailed(true);return;}
@@ -294,10 +294,13 @@ export function OrderPanel({id,problem,reject,correct,bench}:{id:string;problem:
  const foot=<OrderFoot order={order} reports={reports} enter={mayEnter&&!entering?()=>setEntering(true):undefined}/>;
  if(mayEnter&&entering)return <><Enter {...props} onReject={benchReject?()=>setRejecting(true):undefined}/>{foot}<FocusStep fields/></>;
  // Doctors and nurses open the same panel: a form the service would refuse them is not offered, they read where the order stands.
+ // Verified values do not wait for a sample that is missing: they can go to the doctor now, the rest follows as a new version of the report.
+ const part=may("lab:release")&&mayReleasePart(order,results,latest);
+ if(part&&sendPart)return <>{latest?<ReleaseCorrection {...props}/>:<Release {...props}/>}{foot}<FocusStep/></>;
  const wait=(title:string,now:number,text:string)=><Waiting {...props} title={title} now={now} text={text}/>;
  const panel=()=>{switch(step){
   case "accept":return may("lab:specimen")?<Accept {...props}/>:wait(say("Accept request","Accepter la demande"),0,say("The laboratory still has to accept this request.","Le laboratoire doit encore accepter cette demande."));
-  case "collect":return may("lab:specimen")?<Collect {...props}/>:<>{wait(say("Collect sample","Prélever l’échantillon"),1,say("The sample still has to be taken by a nurse or the laboratory.","L’échantillon doit encore être prélevé par un infirmier ou le laboratoire."))}{mayOrder&&<CancelOrder order={order}/>}</>;
+  case "collect":return may("lab:specimen")?<Collect {...props}/>:<>{wait(say("Collect sample","Prélever l’échantillon"),1,say("The sample still has to be taken by a nurse or the laboratory.","L’échantillon doit encore être prélevé par un infirmier ou le laboratoire."))}{mayOrder&&<><CloseSample order={order}/><CancelOrder order={order}/></>}</>;
   case "awaitReceipt":return <Waiting {...props} title={say("Receive sample","Réceptionner l’échantillon")} now={2} text={say("You collected this sample, so another member of the laboratory team must receive it.","Vous avez prélevé cet échantillon : un autre membre du laboratoire doit le réceptionner.")}/>;
   case "receive":return may("lab:specimen")?<Receive {...props}/>:wait(say("Receive sample","Réceptionner l’échantillon"),2,say("The laboratory still has to receive the sample.","Le laboratoire doit encore réceptionner l’échantillon."));
   case "enter":return !may("lab:result_enter")?wait(say("Enter result","Saisir le résultat"),3,say("The sample is in the laboratory. The result is not entered yet.","L’échantillon est au laboratoire. Le résultat n’est pas encore saisi.")):<Enter {...props} onReject={benchReject?()=>setRejecting(true):undefined}/>;
@@ -310,7 +313,8 @@ export function OrderPanel({id,problem,reject,correct,bench}:{id:string;problem:
  }};
  // A verified result that names a notifiable disease asks whoever may report it (the doctor on this page). The laboratory's own jobs hold no such right.
  const naming=office?results.filter(r=>r.status==="VERIFIED").map(r=>({resultId:s(r.resultId),testCode:s(r.testCode),analyteCode:s(r.analyteCode),value:s(r.valueText)})).filter(maySuggest):[];
- return <>{!!arrived&&!onBench&&<div className={f.acts}><Act onClick={()=>setAtBench(true)}><FlaskConical aria-hidden="true"/>{say("Results of the sample that has arrived","Résultats de l’échantillon déjà arrivé")}</Act></div>}
+ return <>{part&&<div className={f.acts} data-release-part=""><Act onClick={()=>setSendPart(true)}><Send aria-hidden="true"/>{say("Release what is validated","Libérer ce qui est validé")}</Act></div>}
+  {!!arrived&&!onBench&&<div className={f.acts}><Act onClick={()=>setAtBench(true)}><FlaskConical aria-hidden="true"/>{say("Results of the sample that has arrived","Résultats de l’échantillon déjà arrivé")}</Act></div>}
   {naming.length>0&&<ReportDisease lang={lang} patientId={s(order.patientId)} encounterId={s(order.encounterId)||null} results={naming} promptOnly box={f.m}/>}{panel()}{foot}<FocusStep key={step} fields={["collect","receive","enter"].includes(step)}/></>;
 }
 /** A value the reader entered, or accepted from an analyser: somebody else must validate it. The laboratory service and the database refuse it too. */
@@ -372,11 +376,41 @@ function Accept({order,problem}:P){
    <Act onClick={()=>returning?void giveBack():setReturning(true)}><RefreshCw aria-hidden="true"/>{say("Return to doctor","Renvoyer au médecin")}</Act></div></>;
 }
 
+/** Why an awaited sample is closed (POST specimens/{id}/close, V1510). */
+const CLOSE_WHY:[string,string,string][]=[["NOT_BROUGHT","Sample not brought","Échantillon non apporté"],["PATIENT_REFUSED","The patient refuses it","Le patient le refuse"],["PATIENT_LEFT","The patient has left","Le patient est parti"],["NOT_NEEDED","No longer needed","Plus nécessaire"],["OTHER_REASON","Other, see the note","Autre, voir la note"]];
+/** A button that asks for a reason from a short list and a note before it sends. */
+function WithReason({id,label,icon,reasons,ask,send}:{id:string;label:string;icon:ReactNode;reasons:[string,string,string][];ask:string;send:(reasonCode:string,note:string)=>void}){
+ const {lang}=useLab();const say=L(lang);const [open,setOpen]=useState(false),[why,setWhy]=useState(""),[note,setNote]=useState(""),[err,setErr]=useState("");
+ const go=()=>{
+  if(!why)return setErr(say("Choose the reason.","Choisissez le motif."));
+  if(note.trim()?note.trim().length<3:why==="OTHER_REASON")return setErr(say("Write the reason in the note.","Écrivez le motif dans la note."));
+  setErr("");send(why,note.trim());
+ };
+ return <>{open&&<><label htmlFor={id+"-why"}>{ask}</label><select id={id+"-why"} className={f.in} value={why} onChange={e=>setWhy(e.target.value)}><option value="">—</option>{reasons.map(o=><option key={o[0]} value={o[0]}>{lang==="fr"?o[2]:o[1]}</option>)}</select>
+   <label htmlFor={id+"-note"}>{say("Note for the doctor","Note pour le médecin")}</label><input id={id+"-note"} className={f.in} maxLength={300} value={note} onChange={e=>setNote(e.target.value)}/><Problem text={err}/></>}
+  <div className={f.acts}><Act onClick={()=>open?go():setOpen(true)}>{icon}{label}</Act></div></>;
+}
+/** One sample of the order will not come: its tests are closed with a reason, and the results of the other samples are not held any longer. */
+function CloseSample({order,specimen}:{order:Row;specimen?:Row}){
+ const {lang,post}=useLab();const say=L(lang);const {toast}=useSteps();const chosen=specimen??awaitedSpecimens(order)[0];
+ if(!chosen||!mayCloseSample(order))return null;
+ return <WithReason key={s(chosen.specimenId)} id="lc-close" icon={<X aria-hidden="true"/>} label={say("Sample will not come","L’échantillon ne viendra pas")+" · "+plainCode(s(chosen.specimenTypeCode),lang)} reasons={CLOSE_WHY}
+  ask={say("Why the sample is closed","Motif de la clôture de l’échantillon")}
+  send={(reasonCode,note)=>void post("specimens/"+s(chosen.specimenId)+"/close",{reasonCode,...(note?{note}:{}),...ver(chosen)}).then(ok=>ok&&toast(say("Sample closed, the doctor is told","Échantillon clos, le médecin est prévenu")))}/>;
+}
+/** An accepted request goes back to the doctor while nothing was taken from the patient. */
+function ReturnAccepted({order}:{order:Row}){
+ const {lang,post}=useLab();const say=L(lang);const {toast,close}=useSteps();
+ if(order.status!=="ACCEPTED"||rows(order.specimens).some(x=>x.status!=="AWAITING_COLLECTION"))return null;
+ return <WithReason id="lc-return" icon={<RefreshCw aria-hidden="true"/>} label={say("Return to doctor","Renvoyer au médecin")} reasons={RETURN_WHY} ask={say("Why it goes back","Motif du renvoi")}
+  send={(reasonCode,note)=>void post("orders/"+s(order.orderId)+"/return",{reasonCode,...(note?{note}:{}),...ver(order)}).then(ok=>{if(ok){toast(say("Request returned to the doctor","Demande renvoyée au médecin"));close();}})}/>;
+}
+
 /** Step 2: collect the sample. At least two identity checks and the number read from the label are required, so the sample belongs to the patient in
  * front of the collector. */
 function Collect({order,problem}:P){
  const {lang,t,get,post,confirm}=useLab();const say=L(lang);const {toast,close}=useSteps();const testNames=useTestNames();const patient=usePatientLabel(order.patientId);
- const waiting=rows(order.specimens).filter(x=>x.status==="AWAITING_COLLECTION");
+ const waiting=awaitedSpecimens(order) as Row[];
  const [pick,setPick]=useState(s(waiting[0]?.specimenId));const chosen=waiting.find(x=>s(x.specimenId)===pick)??waiting[0];
  const [checks,setChecks]=useState<string[]>([]),[container,setContainer]=useState(""),[usual,setUsual]=useState(""),[at,setAt]=useState(nowLocal),[readback,setReadback]=useState("");
  // Cancelling a request is the right of those who may order it (lab:order); laboratory staff return a request to the doctor instead.
@@ -431,7 +465,8 @@ function Collect({order,problem}:P){
    <Act off={!order.lastCalledAt} onClick={()=>call("NO_ANSWER")}><PhoneMissed aria-hidden="true"/>{say("No answer","Pas de réponse")}</Act>
    {mayOrder&&<Act onClick={()=>cancelling?void cancel():setCancelling(true)}><X aria-hidden="true"/>{say("Cancel order","Annuler la demande")}</Act>}
    <Act off={!chosen} onClick={label}><Printer aria-hidden="true"/>{say("Print label","Imprimer l’étiquette")}</Act>
-   <Act primary onClick={submit}><Check aria-hidden="true"/>{say("Collected","Prélevé")}</Act></div></>;
+   <Act primary onClick={submit}><Check aria-hidden="true"/>{say("Collected","Prélevé")}</Act></div>
+  <CloseSample order={order} specimen={chosen}/><ReturnAccepted order={order}/></>;
 }
 
 /** Step 3: receive the sample at the bench, or reject it with a reason so that it is collected again. The label number must match. */
@@ -631,17 +666,23 @@ function VerifyAll({problem,onBack}:{problem:string;onBack:()=>void}){
    <Act onClick={onBack}><X aria-hidden="true"/>{say("Back","Retour")}</Act></div></>;
 }
 
+/** Who closed a test, when and why, in words. */
+const closedWhy=(x:Row,lang:Lang)=>[(o=>o?(lang==="fr"?o[2]:o[1]):x.reasonCode?plainCode(s(x.reasonCode),lang):"")(CLOSE_WHY.find(o=>o[0]===x.reasonCode)),s(x.note),s(x.closedByName),x.closedAt?when(x.closedAt):""].filter(Boolean).join(" · ");
 function Release({order,results,problem}:P){
  const {lang,post}=useLab();const say=L(lang);const {toast}=useSteps();const testNames=useTestNames();const names=useStaffNames();
- const verified=results.filter(r=>r.status==="VERIFIED"),empty=linesLeftEmpty(order);const [fixing,setFixing]=useState(false);
+ const verified=results.filter(r=>r.status==="VERIFIED"),later=testsToFollow(order,results),shut=new Set(rows(order.closedTests).map(x=>s(x.testCode)));
+ // A test whose sample is still missing is not an empty line of this report: it follows. A closed one is not measured any more.
+ const empty=linesLeftEmpty(order).filter(l=>!later.includes(l.testCode)&&!shut.has(l.testCode));const [fixing,setFixing]=useState(false);
  if(fixing)return <Report order={order} results={results} reports={[]} problem={problem} correct/>;
  return <><Head title={say("Release result","Libérer le résultat")} now={5} order={order}/>
   {verified.map(r=><div key={s(r.resultId)} className={f.m}><b>{resultLine(r,testNames,lang)}<Flag r={r}/></b><CriticalGap r={r}/><MarkCritical r={r}/><small>{say("Validated by","Validé par")} {staffName(names,s(r.verifiedBy),lang)}</small></div>)}
   {empty.map(l=><div key={"n"+l.testCode+"|"+l.analyteCode} className={f.m}><b>{testNames(l.testCode)} {plainCode(l.analyteCode,lang)}: {say("Not reported","Non rendu")}</b></div>)}
+  {later.length>0&&<W tone="y" icon={<Clock4 aria-hidden="true"/>}>{say("To follow in a new version of the report: ","À suivre dans une nouvelle version du compte rendu : ")}{testNames(later)}</W>}
+  {rows(order.closedTests).map(x=><div key={"c"+s(x.testCode)} className={f.m}><b>{testNames(x.testCode)}: {x.closureKind==="OUTSIDE_RESULT"?say("answered by an outside laboratory","rendu par un laboratoire extérieur"):say("closed","clos")}</b><small>{closedWhy(x,lang)}</small></div>)}
   {empty.length>0&&<W tone="y" icon={<AlertTriangle aria-hidden="true"/>}>{say("Lines without a value go out as “Not reported”. Enter them first if they were measured.","Les lignes sans valeur partent comme « Non rendu ». Saisissez-les d’abord si elles ont été mesurées.")}</W>}
   <W tone="b" icon={<Send aria-hidden="true"/>}>{say("The doctor sees it at once. The patient sees it when the hospital allows it.","Le médecin le voit aussitôt. Le patient le voit quand l’hôpital le permet.")}</W>
   <Problem text={problem}/>
-  <div className={f.acts}><Act primary onClick={()=>void post("orders/"+s(order.orderId)+"/report",{}).then(ok=>{if(ok){announceLabResults();toast(say("Released to the doctor","Libéré au médecin"));}})}><Send aria-hidden="true"/>{say("Release to doctor","Libérer au médecin")}</Act>
+  <div className={f.acts}><Act primary off={!verified.length} onClick={()=>void post("orders/"+s(order.orderId)+"/report",{}).then(ok=>{if(ok){announceLabResults();toast(say("Released to the doctor","Libéré au médecin"));}})}><Send aria-hidden="true"/>{say("Release to doctor","Libérer au médecin")}</Act>
    <Act off={!verified.length} onClick={()=>setFixing(true)}><FileText aria-hidden="true"/>{say("Correct or withdraw","Corriger ou retirer")}</Act></div></>;
 }
 
@@ -709,7 +750,9 @@ function ReportPaper({order,results,report,critical,tests,names,who,model,lang,p
     <tr><td colSpan={5} style={{border:0,padding:"9px 6px 3px"}}><b>{s(test?.display)||plainCode(code,lang)}</b> <span style={grey}>{[s(test?.terminologyCode)?((/:/.test(s(test?.terminologySystem))?"":s(test?.terminologySystem))+" "+s(test?.terminologyCode)).trim():"",plainCode(s(test?.specimenTypeCode),lang)].filter(Boolean).join(" · ")}</span></td></tr>
     {list.map(r=>{const flag=flagLetters(r);return <tr key={s(r.resultId)}><td style={cell}>{plainCode(s(r.analyteCode),lang)}</td><td style={{...cell,fontWeight:flag?700:500,color:flag?"var(--danger)":"inherit"}}>{r.valueKind==="NOT_PERFORMED"?valueWords(r,lang):rawValue(r)||"—"}</td>
      <td style={{...cell,color:"var(--danger)",fontWeight:700}}>{flag}</td><td style={cell}>{s(r.unit)}</td><td style={cell}>{rangeText(r,lang)||"—"}</td></tr>;})}
-    {notReported(report).filter(l=>l.testCode===code).map(l=><tr key={"n"+l.analyteCode}><td style={cell}>{plainCode(l.analyteCode,lang)}</td><td style={{...cell,...grey}} colSpan={4}>{say("Not reported","Non rendu")}</td></tr>)}</Fragment>;})}</tbody></table>
+    {notReported(report).filter(l=>l.testCode===code).map(l=><tr key={"n"+l.analyteCode}><td style={cell}>{plainCode(l.analyteCode,lang)}</td><td style={{...cell,...grey}} colSpan={4}>{emptyLineWord(l,lang)}</td></tr>)}</Fragment>;})}
+    {/* Tests this version has no value of at all are named, so that nobody takes a part for the whole. */}
+    {[...new Set(notReported(report).filter(l=>!byTest.has(l.testCode)).map(l=>l.testCode))].map(code=><tr key={"t"+code}><td style={cell}><b>{s(tests[code]?.display)||plainCode(code,lang)}</b></td><td style={{...cell,...grey}} colSpan={4}>{emptyLineWord(notReported(report).find(l=>l.testCode===code)!,lang)}</td></tr>)}</tbody></table>
   <p style={{...grey,marginTop:12}}>{say("H: above range · L: below range · HH or LL: critical value · !: outside the range. Ranges are those approved by this hospital's laboratory; one without a sex or an age is the same for every patient.","H : au-dessus de l’intervalle · L : au-dessous · HH ou LL : valeur critique · ! : hors intervalle. Les intervalles sont ceux approuvés par le laboratoire de cet hôpital ; un intervalle sans sexe ni âge est le même pour tous les patients.")}</p>
   <p style={{marginTop:8}}><b>{say("Comment:","Commentaire :")}</b> {comments.join(". ")||"—"}</p>
   <div style={{flex:1}}/>

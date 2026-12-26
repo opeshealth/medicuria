@@ -31,7 +31,7 @@
   "readApi": "GET /api/v1/hr/facility-settings",
   "writeApi": "POST /api/v1/hr/facility-settings/{key}",
   "screenId": "M24-S03",
-  "permission": "m24:roster_manage",
+  "permission": "m24:rules_manage",
   "effect": "immediate",
   "basis": "The CFA franc has no decimals in use."
  },
@@ -49,7 +49,7 @@
   "readApi": "GET /api/v1/hr/facility-settings",
   "writeApi": "POST /api/v1/hr/facility-settings/{key}",
   "screenId": "M24-S03",
-  "permission": "m24:roster_manage",
+  "permission": "m24:rules_manage",
   "effect": "immediate",
   "basis": "Usual 30-day month of payroll practice; the hospital sets its own."
  },
@@ -67,7 +67,7 @@
   "readApi": "GET /api/v1/hr/facility-settings",
   "writeApi": "POST /api/v1/hr/facility-settings/{key}",
   "screenId": "M24-S03",
-  "permission": "m24:roster_manage",
+  "permission": "m24:rules_manage",
   "effect": "immediate",
   "basis": "One month as a starting value; the notice of the person's category and agreement applies."
  },
@@ -85,7 +85,7 @@
   "readApi": "GET /api/v1/hr/facility-settings",
   "writeApi": "POST /api/v1/hr/facility-settings/{key}",
   "screenId": "M24-S03",
-  "permission": "m24:roster_manage",
+  "permission": "m24:rules_manage",
   "effect": "immediate",
   "basis": "Two years as a starting value; the hospital's collective agreement applies."
  },
@@ -103,7 +103,7 @@
   "readApi": "GET /api/v1/hr/facility-settings",
   "writeApi": "POST /api/v1/hr/facility-settings/{key}",
   "screenId": "M24-S03",
-  "permission": "m24:roster_manage",
+  "permission": "m24:rules_manage",
   "effect": "new staff IDs only; an ID already given never changes, also after a change of department",
   "basis": "Used only when a department has no letters of its own."
  },

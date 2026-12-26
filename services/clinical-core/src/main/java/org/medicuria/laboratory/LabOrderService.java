@@ -34,6 +34,8 @@ public final class LabOrderService {
  private static final String ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
  private static final SecureRandom RANDOM = new SecureRandom();
  private static final Set<String> STATUSES = Set.of("REQUESTED", "ACCEPTED", "COLLECTED", "RECEIVED", "PROCESSED", "VERIFIED", "RECOLLECT_REQUIRED", "CANCELLED");
+ /** A list filter, not a status: every order the doctor can read a result of, finished or still waiting for another sample (V1510). */
+ private static final String WITH_RESULTS = "WITH_RESULTS";
  private final LabKernel k;
 
  private final ServicePayment.Billing billing;
@@ -198,7 +200,7 @@ public final class LabOrderService {
 
 
  /**
-  * Return to doctor (drawing 6-laboratory.html, Accept dialog; V860): a REQUESTED order the laboratory cannot accept as written is closed as
+  * Return to doctor (drawing 6-laboratory.html, Accept dialog; V860): an order the laboratory cannot do as written, accepted or not, while no sample is taken, is closed as
   * CANCELLED with reason RETURNED_TO_DOCTOR and one append-only return row keeps the laboratory's reason and note. The ordering doctor is told
   * by a message (lab.notice.order_returned, relayed to M37 by LabNotificationRelay) and sees the reason and note on the order reads below.
   * Drawn for the laboratory (Accept panel), whose staff accept and reject with lab:specimen and see the whole facility (lab:facility); anyone
@@ -217,9 +219,11 @@ public final class LabOrderService {
    if (who == null) throw new Refused("not_found");
    requireScope(a, who[0]);
    lockPanel(c, a, orderId);
-   Integer version = one(c, "SELECT version FROM lab_orders WHERE order_id = ? AND status = 'REQUESTED' FOR UPDATE", r -> r.getInt(1), orderId);
+   Integer version = one(c, "SELECT version FROM lab_orders WHERE order_id = ? AND status IN ('REQUESTED','ACCEPTED') FOR UPDATE", r -> r.getInt(1), orderId);
    if (version == null) throw new Refused("order_state");
    expectVersion(expectedVersion, version);
+   // An accepted order goes back only while nothing was taken from the patient.
+   if (one(c, "SELECT 1 FROM lab_specimens WHERE order_id = ? AND status <> 'AWAITING_COLLECTION' LIMIT 1", r -> 1, orderId) != null) throw new Refused("order_state");
    exec(c, "UPDATE lab_orders SET status='CANCELLED', version=version+1, cancelled_by=?, cancelled_at=?, cancel_reason_code='RETURNED_TO_DOCTOR' WHERE order_id=?", a.actorId(), now, orderId);
    exec(c, "INSERT INTO lab_order_returns (tenant_id,facility_id,order_id,command_id,reason_code,note,returned_by,returned_at) VALUES (?,?,?,?,?,?,?,?)",
     a.tenantId(), a.facilityId(), orderId, command, reasonCode, n, a.actorId(), now);
@@ -300,6 +304,7 @@ public final class LabOrderService {
     r -> new Object[]{r.getString(1), r.getInt(2), r.getString(3), r.getObject(4, UUID.class), r.getObject(5, UUID.class), r.getString(6), r.getTimestamp(7).toInstant()}, specimenId);
    if (s == null) throw new Refused("not_found");
    if (!"AWAITING_COLLECTION".equals(s[0])) throw new Refused("specimen_state");
+   if (one(c, "SELECT 1 FROM lab_test_closures WHERE specimen_id = ? LIMIT 1", r -> 1, specimenId) != null) throw new Refused("specimen_closed");
    expectVersion(expectedVersion, s[1]);
    if (!Set.of("ACCEPTED", "COLLECTED", "RECOLLECT_REQUIRED").contains(s[5])) throw new Refused("order_state");
    k.checkPatient(c, a, (UUID) s[4]);
@@ -402,6 +407,54 @@ public final class LabOrderService {
   });
  }
 
+ /**
+  * The awaited sample will not come (V1510): its tests are closed with a reason, so the other results of the order are not held any longer. Nothing is deleted;
+  * a sample that comes after all needs a new request. The ordering doctor and the doctors who follow the order are told. Whoever may return an order may do this.
+  * When no other test of the order remains the whole order is cancelled instead (only_sample).
+  */
+ public Result closeSample(TrustedAccessContext a, UUID command, UUID specimenId, String reasonCode, String note, Integer expectedVersion, Instant now) {
+  String ref = k.guard(a, facilityWide(a) && a.capabilities().contains("lab:specimen") ? "lab:specimen" : "lab:order");
+  if (reasonCode == null || !REASON.matcher(reasonCode).matches()) throw new Refused("invalid_reason");
+  String n = note == null || note.isBlank() ? null : note.strip();
+  if (n != null && (n.length() < 3 || n.length() > 300)) throw new Refused("invalid_note");
+  String d = digest("lab.specimen.close", specimenId.toString(), reasonCode, String.valueOf(n));
+  return k.tx(c -> {
+   UUID done = k.replay(c, command, "lab.specimen.close", d);
+   if (done != null) return new Result(done, true);
+   UUID patient = one(c, "SELECT patient_id FROM lab_specimens WHERE specimen_id = ?", r -> r.getObject(1, UUID.class), specimenId);
+   if (patient == null) throw new Refused("not_found");
+   requireScope(a, patient);
+   // The row lock first, as the collection takes it: only one of the two can win.
+   Object[] s = one(c, "SELECT version, order_id, specimen_type_code FROM lab_specimens WHERE specimen_id = ? AND status = 'AWAITING_COLLECTION' FOR UPDATE",
+    r -> new Object[]{r.getInt(1), r.getObject(2, UUID.class), r.getString(3)}, specimenId);
+   if (s == null) throw new Refused("specimen_state");
+   expectVersion(expectedVersion, s[0]);
+   UUID order = (UUID) s[1];
+   lockPanel(c, a, order);
+   Object[] o = one(c, "SELECT status, ordering_clinician_id FROM lab_orders WHERE order_id = ?", r -> new Object[]{r.getString(1), r.getObject(2, UUID.class)}, order);
+   if (!Set.of("ACCEPTED", "COLLECTED", "RECOLLECT_REQUIRED").contains(o[0])) throw new Refused("order_state");
+   // Every test of the order: whether this sample carries it, and how it was closed before.
+   List<Object[]> tests = query(c, "SELECT i.test_code, cv.specimen_type_code = ?, x.closure_kind FROM lab_order_items i JOIN lab_config_versions cv ON cv.tenant_id=i.tenant_id AND cv.facility_id=i.facility_id AND cv.config_id=i.test_config_id "
+     + "LEFT JOIN lab_test_closures x ON x.tenant_id=i.tenant_id AND x.facility_id=i.facility_id AND x.order_id=i.order_id AND x.test_code=i.test_code WHERE i.order_id = ? ORDER BY i.test_code",
+    r -> new Object[]{r.getString(1), r.getBoolean(2), r.getString(3)}, s[2], order);
+   List<String> close = tests.stream().filter(t -> (Boolean) t[1] && t[2] == null).map(t -> (String) t[0]).toList();
+   if (close.isEmpty()) throw new Refused("specimen_closed");
+   if (tests.stream().noneMatch(t -> !close.contains((String) t[0]) && !"SAMPLE_NOT_COMING".equals(t[2]))) throw new Refused("only_sample");
+   for (String test : close)
+    exec(c, "INSERT INTO lab_test_closures (tenant_id,facility_id,order_id,test_code,command_id,closure_kind,specimen_id,reason_code,note,closed_by,closed_at) VALUES (?,?,?,?,?,'SAMPLE_NOT_COMING',?,?,?,?,?)",
+     a.tenantId(), a.facilityId(), order, test, command, specimenId, reasonCode, n, a.actorId(), now);
+   recompute(c, k, a, order, command, now);
+   k.outbox(c, a, "lab_specimen", specimenId, ((Integer) s[0]) + 1, "lab.specimen.closed", command, Map.of("specimenId", specimenId.toString(), "orderId", order.toString(), "reasonCode", reasonCode));
+   var told = Map.of("orderId", order.toString(), "specimenId", specimenId.toString());
+   var mine = new HashMap<>(told);
+   mine.put("recipientId", o[1].toString());
+   k.outbox(c, a, "lab_notice", UUID.randomUUID(), 1, "lab.notice.sample_closed", command, mine);
+   LabFollowers.also(c, k, a, order, "lab.notice.sample_closed", command, told);
+   k.audit(c, a, ref, command, "lab.specimen.close", "lab_specimen", specimenId, specimenId, d);
+   return new Result(specimenId, false);
+  });
+ }
+
  // ---------------------------------------------------------------- order status derivation (shared with the result service)
  /**
   * The order status is DERIVED from its live specimens and results, never set by a caller: a rejected specimen not yet recollected -> RECOLLECT_REQUIRED;
@@ -421,8 +474,15 @@ public final class LabOrderService {
   String cur = (String) o[0];
   int version = (Integer) o[1];
   if (Set.of("REQUESTED", "CANCELLED", "VERIFIED").contains(cur)) return;
-  List<Object[]> live = query(c, "SELECT status, replaces_specimen_id FROM lab_specimens WHERE order_id = ? AND status <> 'REJECTED'", r -> new Object[]{r.getString(1), r.getObject(2)}, orderId);
-  if (live.isEmpty()) return;
+  List<Object[]> live = query(c, "SELECT status, replaces_specimen_id FROM lab_specimens WHERE order_id = ? AND status <> 'REJECTED' "
+   // A sample whose tests are all closed holds nothing any more.
+   + "AND NOT (EXISTS (SELECT 1 FROM lab_test_closures x WHERE x.tenant_id=lab_specimens.tenant_id AND x.facility_id=lab_specimens.facility_id AND x.order_id=lab_specimens.order_id) "
+   + "AND NOT EXISTS (SELECT 1 FROM lab_order_items i JOIN lab_config_versions cv ON cv.tenant_id=i.tenant_id AND cv.facility_id=i.facility_id AND cv.config_id=i.test_config_id "
+   + "WHERE i.tenant_id=lab_specimens.tenant_id AND i.facility_id=lab_specimens.facility_id AND i.order_id=lab_specimens.order_id AND cv.specimen_type_code=lab_specimens.specimen_type_code "
+   + "AND NOT EXISTS (SELECT 1 FROM lab_test_closures x WHERE x.tenant_id=i.tenant_id AND x.facility_id=i.facility_id AND x.order_id=i.order_id AND x.test_code=i.test_code)))",
+   r -> new Object[]{r.getString(1), r.getObject(2)}, orderId);
+  boolean complete = Boolean.TRUE.equals(one(c, "SELECT lab_panel_complete(?,?,?)", r -> r.getBoolean(1), a.tenantId(), a.facilityId(), orderId));
+  if (live.isEmpty() && !complete) return;
   String target;
   boolean recollect = live.stream().anyMatch(s -> "AWAITING_COLLECTION".equals(s[0]) && s[1] != null);
   if (recollect) target = "RECOLLECT_REQUIRED";
@@ -432,15 +492,21 @@ public final class LabOrderService {
    target = "RECEIVED";
    if (one(c, "SELECT 1 FROM lab_results WHERE order_id=? AND status IN ('ENTERED','VERIFIED','AMENDED') LIMIT 1", r -> 1, orderId) != null)
     target = "PROCESSED";
-   if (one(c, "SELECT lab_panel_complete(?,?,?)", r -> r.getBoolean(1), a.tenantId(), a.facilityId(), orderId))
-    target = "VERIFIED";
+   if (complete) target = "VERIFIED";
   }
   if (target.equals(cur)) return;
   if (cur.equals("PROCESSED") && target.equals("RECEIVED")) return;
-  // an order with several specimen types can already hold results when its last specimen arrives: walk every legal step instead of jumping over one
+  // an order with several specimen types can already hold results when its last specimen arrives: walk every legal step instead of jumping over one,
+  // also from ACCEPTED or RECOLLECT_REQUIRED (index -1), when the sample that was still awaited is closed
   List<String> path = List.of("COLLECTED", "RECEIVED", "PROCESSED", "VERIFIED");
-  for (int i = path.indexOf(cur); i >= 0 && i + 1 < path.indexOf(target); i++) { version = step(c, k, a, orderId, cur, path.get(i + 1), version, correlation); cur = path.get(i + 1); }
+  for (int i = path.indexOf(cur); i + 1 < path.indexOf(target); i++) { version = step(c, k, a, orderId, cur, path.get(i + 1), version, correlation); cur = path.get(i + 1); }
   step(c, k, a, orderId, cur, target, version, correlation);
+ }
+ /** After a validation, under the lock of the order: a sample that is done in an order that is not. */
+ static void tellSample(Connection c, LabKernel k, TrustedAccessContext a, UUID orderId, UUID resultId, UUID correlation) throws SQLException {
+  UUID[] o = one(c, "SELECT o.patient_id, o.ordering_clinician_id, r.specimen_id FROM lab_orders o JOIN lab_results r ON r.tenant_id=o.tenant_id AND r.facility_id=o.facility_id AND r.order_id=o.order_id WHERE o.order_id = ? AND r.result_id = ? AND o.status <> 'VERIFIED'",
+   r -> new UUID[]{r.getObject(1, UUID.class), r.getObject(2, UUID.class), r.getObject(3, UUID.class)}, orderId, resultId);
+  if (o != null && o[2] != null) LabReadyNotices.sampleValidated(c, k, a, orderId, o[2], o[0], o[1], correlation);
  }
  /** One step of the status. It fails when another transaction was faster. */
  private static int step(Connection c, LabKernel k, TrustedAccessContext a, UUID orderId, String from, String to, int version, UUID correlation) throws SQLException {
@@ -453,7 +519,8 @@ public final class LabOrderService {
   };
   if (event != null) k.outbox(c, a, "lab_order", orderId, version + 1L, event, correlation, Map.of("orderId", orderId.toString()));
   // The whole order is validated: it is in the doctor's lists from now on, so the doctor (and the ward of a patient in a bed) is told now.
-  if ("VERIFIED".equals(to)) {
+  // An order that ends with outside answers or closed tests only has its own notice for each of them.
+  if ("VERIFIED".equals(to) && one(c, "SELECT 1 FROM lab_results WHERE order_id = ? AND status = 'VERIFIED' LIMIT 1", r -> 1, orderId) != null) {
    UUID[] who = one(c, "SELECT patient_id, ordering_clinician_id FROM lab_orders WHERE order_id = ?", r -> new UUID[]{r.getObject(1, UUID.class), r.getObject(2, UUID.class)}, orderId);
    LabReadyNotices.validated(c, k, a, orderId, who[0], who[1], correlation);
   }
@@ -471,17 +538,19 @@ public final class LabOrderService {
   + RETURN.formatted("rt.reason_code") + "," + RETURN.formatted("rt.note") + "," + RETURN.formatted("rt.returned_at") + ",outside_doctor_name,outside_doctor_phone";
  private static final LabKernel.RowMap<Map<String, Object>> ORDER_ROW = LabRows.map("orderId", "patientId", "encounterId", "orderingClinicianId", "priority", "indication", "collectionConstraints", "status", "version", "requestedAt", "acceptedAt", "lastCalledAt", "lastCallOutcome", "lastCalledByName", "requestingUnit", "returnReasonCode", "returnNote", "returnedAt", "outsideDoctorName", "outsideDoctorPhone");
  private static final LabKernel.RowMap<Map<String, Object>> ORDER_LIST_ROW = LabRows.map("orderId", "patientId", "encounterId", "orderingClinicianId", "priority", "indication", "collectionConstraints", "status", "version", "requestedAt", "acceptedAt", "lastCalledAt", "lastCallOutcome", "lastCalledByName", "requestingUnit", "returnReasonCode", "returnNote", "returnedAt", "outsideDoctorName", "outsideDoctorPhone", "testCodes", "releasedAt",
-  "testNames", "specimenTypeCodes", "accessionNos", "mainResultTestCode", "mainResultAnalyteCode", "mainResultValueKind", "mainResultValueNumeric", "mainResultValueText", "mainResultUnit", "mainResultInterpretation", "mainResultStatus", "latestReportId", "reportAcknowledged", "orderedByMe");
+  "testNames", "specimenTypeCodes", "accessionNos", "mainResultTestCode", "mainResultAnalyteCode", "mainResultValueKind", "mainResultValueNumeric", "mainResultValueText", "mainResultUnit", "mainResultInterpretation", "mainResultStatus", "latestReportId", "reportAcknowledged", "orderedByMe", "newestUnreported");
  /** Most rows one order list answers; the answer always carries the full count beside them (listOrdersPage), so a shorter list is never silent. */
  private static final int LIST_ROWS = 500;
  /** One patient's list is the patient's chart: the orders of a record merged into it are in it (REG-01), each with the patient it was filed under. */
  private static String listFilter(UUID patientId) {
-  return " WHERE (?::text IS NULL OR status = ?)" + (patientId == null ? "" : " AND " + ChartRecords.belongs("lab_orders", "lab_orders.order_id::text", "lab_orders.patient_id"))
+  return " WHERE (?::text IS NULL OR status = ? OR (?::text = 'WITH_RESULTS' AND (status = 'VERIFIED' OR (status NOT IN ('REQUESTED','CANCELLED') AND ("
+   + "EXISTS (SELECT 1 FROM lab_results x WHERE x.tenant_id=lab_orders.tenant_id AND x.facility_id=lab_orders.facility_id AND x.order_id=lab_orders.order_id AND x.status='VERIFIED') "
+   + "OR EXISTS (SELECT 1 FROM lab_sendouts x WHERE x.tenant_id=lab_orders.tenant_id AND x.facility_id=lab_orders.facility_id AND x.order_id=lab_orders.order_id AND x.status='REVIEWED'))))))" + (patientId == null ? "" : " AND " + ChartRecords.belongs("lab_orders", "lab_orders.order_id::text", "lab_orders.patient_id"))
    + " AND (? OR patient_id = ANY(?) OR ordering_clinician_id = ?)";
  }
  /** The binds of {@link #listFilter}. Who may read the patient may read that whole chart; everyone else keeps the orders of their own patients and their own requests. */
  private static List<Object> listBinds(Connection c, TrustedAccessContext a, String status, UUID patientId) throws SQLException {
-  List<Object> b = new ArrayList<>(Arrays.asList(status, status));
+  List<Object> b = new ArrayList<>(Arrays.asList(status, status, status));
   if (patientId != null) b.addAll(Collections.nCopies(ChartRecords.BINDS, patientId));
   b.addAll(Arrays.asList(facilityWide(a) || patientId != null && a.permittedPatientIds().contains(patientId), c.createArrayOf("uuid", a.permittedPatientIds().toArray()), a.actorId()));
   return b;
@@ -516,13 +585,13 @@ public final class LabOrderService {
 
  public List<Map<String, Object>> listOrders(TrustedAccessContext a, String status, UUID patientId) {
   k.guard(a, "lab:read");
-  if (status != null && !STATUSES.contains(status)) throw new Refused("invalid_filter");
+  if (status != null && !STATUSES.contains(status) && !WITH_RESULTS.equals(status)) throw new Refused("invalid_filter");
   return k.tx(c -> orderRows(c, a, status, patientId));
  }
  /** The same list with the number of orders that match ({@code total}), which is larger than the rows when the list was cut at its limit. */
  public Map<String, Object> listOrdersPage(TrustedAccessContext a, String status, UUID patientId) {
   k.guard(a, "lab:read");
-  if (status != null && !STATUSES.contains(status)) throw new Refused("invalid_filter");
+  if (status != null && !STATUSES.contains(status) && !WITH_RESULTS.equals(status)) throw new Refused("invalid_filter");
   return k.tx(c -> {
    var rows = orderRows(c, a, status, patientId);
    Object total = rows.size() < LIST_ROWS ? (Object) rows.size() : one(c, "SELECT count(*) FROM lab_orders" + listFilter(patientId), r -> r.getLong(1),
@@ -541,7 +610,7 @@ public final class LabOrderService {
    List<Object> binds = new ArrayList<>(List.of(a.actorId()));
    binds.addAll(listBinds(c, a, status, patientId));
    // Finished orders grow without end: what this doctor asked for and has not confirmed comes first, so that the limit never cuts an unread result.
-   boolean unreadFirst = "VERIFIED".equals(status);
+   boolean unreadFirst = "VERIFIED".equals(status) || WITH_RESULTS.equals(status);
    if (unreadFirst) binds.add(a.actorId());
    var rows = query(c, "SELECT " + ORDER_COLS + ",ARRAY(SELECT i.test_code FROM lab_order_items i WHERE i.tenant_id=lab_orders.tenant_id AND i.facility_id=lab_orders.facility_id AND i.order_id=lab_orders.order_id ORDER BY i.test_code),"
      // When the first report of the order was released (null when none): the drawn Released tile and chips.
@@ -552,7 +621,15 @@ public final class LabOrderService {
      + "mr.main_test,mr.main_analyte,mr.main_kind,mr.main_numeric,mr.main_text,mr.main_unit,mr.main_flag,mr.main_state,(SELECT rp.report_id FROM lab_reports rp WHERE rp.tenant_id=lab_orders.tenant_id AND rp.facility_id=lab_orders.facility_id AND rp.order_id=lab_orders.order_id ORDER BY rp.report_version DESC LIMIT 1),"
      // Whether somebody confirmed reading the latest report: a colleague's list may then drop it; the doctor who asked keeps it until they read it.
      + "EXISTS (SELECT 1 FROM lab_report_acknowledgements k WHERE k.tenant_id=lab_orders.tenant_id AND k.facility_id=lab_orders.facility_id AND k.report_id=(SELECT rp.report_id FROM lab_reports rp WHERE rp.tenant_id=lab_orders.tenant_id AND rp.facility_id=lab_orders.facility_id AND rp.order_id=lab_orders.order_id ORDER BY rp.report_version DESC LIMIT 1)),"
-     + "ordering_clinician_id = ? FROM lab_orders "
+     + "ordering_clinician_id = ?,"
+     // The newest result that the latest report does not carry: a verified value of an unfinished order or one added since, or an outside answer. Null when the
+     // report has everything, and for a finished order without a report, which counts as one result until it is reported.
+     + "(SELECT n.ref::text FROM (SELECT x.result_id AS ref, x.verified_at AS at FROM lab_results x WHERE x.tenant_id=lab_orders.tenant_id AND x.facility_id=lab_orders.facility_id AND x.order_id=lab_orders.order_id AND x.status='VERIFIED' "
+     + "AND (lab_orders.status<>'VERIFIED' OR EXISTS (SELECT 1 FROM lab_reports p WHERE p.tenant_id=x.tenant_id AND p.facility_id=x.facility_id AND p.order_id=x.order_id)) "
+     + "AND NOT EXISTS (SELECT 1 FROM lab_report_results rr WHERE rr.tenant_id=x.tenant_id AND rr.facility_id=x.facility_id AND rr.result_id=x.result_id) "
+     + "UNION ALL SELECT x.sendout_id, e.performed_at FROM lab_sendouts x JOIN lab_sendout_events e ON e.tenant_id=x.tenant_id AND e.facility_id=x.facility_id AND e.sendout_id=x.sendout_id AND e.event_kind='REVIEWED' "
+     + "WHERE x.tenant_id=lab_orders.tenant_id AND x.facility_id=lab_orders.facility_id AND x.order_id=lab_orders.order_id AND x.status='REVIEWED' AND NOT EXISTS (SELECT 1 FROM lab_reports p WHERE p.tenant_id=x.tenant_id AND p.facility_id=x.facility_id AND p.order_id=x.order_id AND p.released_at>=e.performed_at)"
+     + ") n ORDER BY n.at DESC, n.ref LIMIT 1) FROM lab_orders "
      + "LEFT JOIN LATERAL (SELECT r.test_code AS main_test,r.analyte_code AS main_analyte,r.value_kind AS main_kind,r.value_numeric AS main_numeric,r.value_text AS main_text,r.unit AS main_unit,r.interpretation AS main_flag,r.status AS main_state "
      + "FROM lab_results r WHERE r.tenant_id=lab_orders.tenant_id AND r.facility_id=lab_orders.facility_id AND r.order_id=lab_orders.order_id AND r.status IN ('ENTERED','VERIFIED') AND r.value_kind<>'NOT_PERFORMED' "
      + "ORDER BY (CASE WHEN r.interpretation LIKE 'CRITICAL%' THEN 0 WHEN r.interpretation='OUTSIDE_REFERENCE' THEN 1 ELSE 2 END), (r.status='ENTERED'), r.test_code, r.analyte_code, r.result_id LIMIT 1) mr ON true"
@@ -591,6 +668,18 @@ public final class LabOrderService {
   }
  }
 
+ /** Outside laboratory results reviewed and attached to an order (V620), as their report has them. Whoever shows them writes the read of the patient's results. */
+ static List<Map<String, Object>> outsideResults(Connection c, UUID orderId) throws SQLException {
+  return query(c, "SELECT s.sendout_id, s.sendout_no, s.test_text, l.name, res.result_text, res.their_report_no, rev.note, rev.performed_at FROM lab_sendouts s "
+    + "JOIN lab_outside_laboratories l ON l.tenant_id=s.tenant_id AND l.facility_id=s.facility_id AND l.outside_lab_id=s.outside_lab_id "
+    + "JOIN lab_sendout_events res ON res.tenant_id=s.tenant_id AND res.facility_id=s.facility_id AND res.sendout_id=s.sendout_id AND res.event_kind='RESULT_RECEIVED' "
+    // The last answer only: an earlier one may have been returned because it did not match.
+    + "AND NOT EXISTS (SELECT 1 FROM lab_sendout_events nx WHERE nx.tenant_id=res.tenant_id AND nx.facility_id=res.facility_id AND nx.sendout_id=res.sendout_id AND nx.event_kind='RESULT_RECEIVED' AND nx.performed_at>res.performed_at) "
+    + "JOIN lab_sendout_events rev ON rev.tenant_id=s.tenant_id AND rev.facility_id=s.facility_id AND rev.sendout_id=s.sendout_id AND rev.event_kind='REVIEWED' "
+    + "WHERE s.order_id = ? AND s.status = 'REVIEWED' ORDER BY rev.performed_at, s.sendout_no",
+   LabRows.map("sendoutId", "sendoutNo", "testText", "outsideLabName", "resultText", "theirReportNo", "comment", "reviewedAt"), orderId);
+ }
+
  /** One order with its tests, samples and results. Needs lab:read, and the caller ordered it or has the patient in scope; otherwise "not found". */
  public Map<String, Object> orderDetail(TrustedAccessContext a, UUID orderId) {
   k.guard(a, "lab:read");
@@ -601,14 +690,7 @@ public final class LabOrderService {
    // The ids billing keeps against each ordered test: the Accept panel asks billing for the payment state of these, and nothing else.
    o.put("itemIds", query(c, "SELECT item_id::text FROM lab_order_items WHERE order_id = ? ORDER BY test_code, item_id", r -> r.getString(1), orderId));
    // Outside laboratory results reviewed and attached to this order (V620): the text exactly as their report has it, never a measured analyte of ours.
-   o.put("outsideResults", query(c, "SELECT s.sendout_id, s.sendout_no, s.test_text, l.name, res.result_text, res.their_report_no, rev.note, rev.performed_at FROM lab_sendouts s "
-     + "JOIN lab_outside_laboratories l ON l.tenant_id=s.tenant_id AND l.facility_id=s.facility_id AND l.outside_lab_id=s.outside_lab_id "
-     + "JOIN lab_sendout_events res ON res.tenant_id=s.tenant_id AND res.facility_id=s.facility_id AND res.sendout_id=s.sendout_id AND res.event_kind='RESULT_RECEIVED' "
-     // The last answer only: an earlier one may have been returned because it did not match.
-     + "AND NOT EXISTS (SELECT 1 FROM lab_sendout_events nx WHERE nx.tenant_id=res.tenant_id AND nx.facility_id=res.facility_id AND nx.sendout_id=res.sendout_id AND nx.event_kind='RESULT_RECEIVED' AND nx.performed_at>res.performed_at) "
-     + "JOIN lab_sendout_events rev ON rev.tenant_id=s.tenant_id AND rev.facility_id=s.facility_id AND rev.sendout_id=s.sendout_id AND rev.event_kind='REVIEWED' "
-     + "WHERE s.order_id = ? AND s.status = 'REVIEWED' ORDER BY rev.performed_at, s.sendout_no",
-    LabRows.map("sendoutId", "sendoutNo", "testText", "outsideLabName", "resultText", "theirReportNo", "comment", "reviewedAt"), orderId));
+   o.put("outsideResults", outsideResults(c, orderId));
    // The outside laboratory's answer is a result of the patient: showing it is a read.
    if (!((List<?>) o.get("outsideResults")).isEmpty()) org.medicuria.persistence.RecordReadAudit.write(c, a, UUID.fromString((String) o.get("patientId")), "lab_result:read");
    o.put("panels", query(c, "SELECT i.test_code,c.version,c.required_analytes,CASE WHEN c.required_analytes IS NOT NULL THEN ARRAY(SELECT a FROM unnest(c.required_analytes) a " +
@@ -618,6 +700,10 @@ public final class LabOrderService {
     "WHERE i.order_id=? ORDER BY i.test_code", LabRows.map("testCode","version","requiredAnalytes","missingAnalytes"), orderId));
    // The rule stamped on this order by the database (V1213): may lines stay empty when each test has a verified line. The page then says "Not reported".
    o.put("emptyLinesAllowed", one(c, "SELECT empty_lines_allowed FROM lab_orders WHERE order_id = ?", r -> r.getBoolean(1), orderId));
+   // V1510: the tests nobody waits for any more, and whether what is verified may go out now although another sample is missing.
+   o.put("closedTests", query(c, "SELECT x.test_code, x.closure_kind, x.specimen_id, x.sendout_id, x.reason_code, x.note, x.closed_at, (SELECT pr.display_name FROM practitioner_registry pr WHERE pr.tenant_id=x.tenant_id AND pr.facility_id=x.facility_id AND pr.practitioner_id=x.closed_by) "
+     + "FROM lab_test_closures x WHERE x.order_id = ? ORDER BY x.test_code", LabRows.map("testCode", "closureKind", "specimenId", "sendoutId", "reasonCode", "note", "closedAt", "closedByName"), orderId));
+   o.put("reportable", LabReportService.reportable(c, a, orderId, false));
    // Whether this reader may receive a sample they collected (V1221), so the page offers the step or says that a second person is needed.
    o.put("mayReceiveOwn", mayReceiveOwn(c, a));
    // collectedByMe: whether the reader collected it, so the page can say a second person must receive it (self_receipt_refused) without exposing the staff id.

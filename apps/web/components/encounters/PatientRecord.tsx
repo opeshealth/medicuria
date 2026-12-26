@@ -102,8 +102,8 @@ type Allergy={substance:string;reaction:string;status:string};
 type Shown={title:string;rows:[string,ReactNode][];open?:{screen:string;order?:string;label:string}}|{title:string;note:NoteRef};
 /** How many orders have their values or doses read at once; the rest are listed too, with a button that reads them. */
 const READ_STEP=20;
-/** Laboratory states in which a verified value can exist. */
-const LAB_WITH_VALUES=new Set(["RECEIVED","PROCESSED","VERIFIED"]);
+/** Laboratory states in which a verified value can exist: also while another sample of the same order is still awaited. */
+const LAB_WITH_VALUES=new Set(["ACCEPTED","COLLECTED","RECOLLECT_REQUIRED","RECEIVED","PROCESSED","VERIFIED"]);
 
 export function PatientRecord({patientId,encounterId,lang,initialTab="summary"}:{patientId:string;encounterId?:string|null;lang:Lang;initialTab?:TabKey}){
  const t=T[lang],p=patientId.toLowerCase();

@@ -26,7 +26,7 @@ import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {showTime} from "../../lib/facility-profile";
 import {refusedMessage,serverMessage} from "../../lib/clinical/server-message";
 import {uuidV4} from "../../lib/uuid";
-import {allUnits,api,ref,uuid,type Unit} from "../../lib/blood-bank/client";
+import {allUnits,api,lateReactionPossible,ref,uuid,type Unit} from "../../lib/blood-bank/client";
 import {bagAsRead,compareIdentity,productWords,readWristband,shortRecord,transfusionTyped,unansweredSteps} from "../../lib/blood-bank/bedside";
 import {facilityInputToIso} from "../dashboards/kit/index";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
@@ -70,6 +70,7 @@ export const TRANSFUSION_TEXT={
   loading:"Loading…",failed:"The transfusion could not be loaded. This does not mean there is nothing to do.",retry:"Try again",
   saved:"Saved.",refused:"Not saved: ",choose:"Choose…",unanswered:"The answer did not arrive, so this step may already be saved. If its button is still here, press it again without changing anything: it is recorded only once.",already:"This step was already recorded. Read what is shown now before you go on.",
   mismatch:"STOP. The patient or the bag does not match. Do not transfuse.",
+  over:"Transfusion finished",lateReaction:"A reaction that starts later can be reported here until",reactionOpenOver:"A reaction to this finished transfusion is reported. A second person reviews it in the blood bank screens.",
   reactionOpen:"A reaction is open. The transfusion cannot be finished until a second person has reviewed it in the blood bank screens.",close:"Close"},
  fr:{title:"Transfusion",bag:"Poche",bagId:"N° de poche",group:"Groupe",product:"Produit",expires:"Péremption",expired:"Cette poche est périmée. Ne la transfusez pas.",
   scanBag:"N° de poche scanné sur la poche",scanWristband:"Code du bracelet du patient",cannotScan:"Pas de scan : utiliser ce patient",useScan:"Scanner le bracelet à la place",
@@ -87,6 +88,7 @@ export const TRANSFUSION_TEXT={
   loading:"Chargement…",failed:"La transfusion n’a pas pu être chargée. Cela ne veut pas dire qu’il n’y a rien à faire.",retry:"Réessayer",
   saved:"Enregistré.",refused:"Non enregistré : ",choose:"Choisir…",unanswered:"La réponse n’est pas arrivée : cette étape est peut-être déjà enregistrée. Si son bouton est encore là, appuyez de nouveau sans rien changer : elle n’est enregistrée qu’une fois.",already:"Cette étape était déjà enregistrée. Lisez ce qui est affiché maintenant avant de continuer.",
   mismatch:"STOP. Le patient ou la poche ne correspond pas. Ne pas transfuser.",
+  over:"Transfusion terminée",lateReaction:"Une réaction qui débute plus tard peut être signalée ici jusqu’au",reactionOpenOver:"Une réaction à cette transfusion terminée est signalée. Une deuxième personne la revoit dans les écrans de la banque de sang.",
   reactionOpen:"Une réaction est ouverte. La transfusion ne peut pas être terminée avant sa revue par une deuxième personne dans les écrans de la banque de sang.",close:"Fermer"},
 } as const;
 
@@ -109,10 +111,12 @@ export function NurseTransfusion({patientId,encounterId,typed}:{patientId:string
  const [signs,setSigns]=useState<string[]>([]);
  const [busy,setBusy]=useState(false),[msg,setMsg]=useState(""),[stop,setStop]=useState(false);
  const load=useCallback(async()=>{
-  const r=await allUnits({patientRef:pid,open:"true"});
+  // Finished bags are read too: a reaction that starts later is still reported here, for the days the hospital allows.
+  const r=await allUnits({patientRef:pid});
   if(!r.ok){setFailed(r.error);setUnits(null);return;}
   setFailed(null);
-  setUnits((Array.isArray(r.data)?r.data:[]).filter(u=>u&&typeof u.unitId==="string"&&u.reservation?.patientRef?.toLowerCase()===pid&&["ISSUED","ADMINISTERED"].includes(u.state)));
+  setUnits((Array.isArray(r.data)?r.data:[]).filter(u=>u&&typeof u.unitId==="string"&&u.reservation?.patientRef?.toLowerCase()===pid&&["ISSUED","ADMINISTERED"].includes(u.state)&&(u.reservation?.status!=="COMPLETED"||u.reservation.reactionOpen||lateReactionPossible(u.reservation)))
+   .sort((a,b)=>Number(a.reservation?.status==="COMPLETED")-Number(b.reservation?.status==="COMPLETED")));
  },[pid]);
  useEffect(()=>{void load();},[load,tick]);
  const unit=units?.find(u=>u.unitId===unitId)??units?.[0]??null;
@@ -145,17 +149,17 @@ export function NurseTransfusion({patientId,encounterId,typed}:{patientId:string
  const start=async()=>{if(!await confirmAccessible(t.confirmStart,L,{title:t.start,confirmLabel:t.start,cancelLabel:L==="fr"?"Annuler":"Cancel",tone:"primary"}))return;await act("ADMINISTER",{});};
  const word=(map:Record<string,{en:string;fr:string}>,code:string)=>map[code]?.[L]??code;
  const field=(id:string,label:string,control:React.ReactNode)=><div className={s.field}><label className={s.label} htmlFor={id}><WordIcon words={label}/>{label}</label>{control}</div>;
- const checks=unit?.reservation?.bedsideChecksPassed??0;
+ const checks=unit?.reservation?.bedsideChecksPassed??0,over=unit?.reservation?.status==="COMPLETED";
  return <section className={s.card} aria-labelledby="nurse-tx-title" data-nurse-transfusion="">
   <h2 id="nurse-tx-title" className={s.h2}><Droplet aria-hidden="true"/>{t.title}</h2>
   {failed?<p className={s.g} role="alert">{t.failed} <button type="button" className={"button-secondary "+s.btn} onClick={()=>setTick(n=>n+1)}>{t.retry}</button></p>
    :units===null?<p className={s.g} role="status">{t.loading}</p>
    :!unit?<p className={s.g} role="status">{t.noUnit}</p>
    :<>
-    {units.length>1&&field("tx-unit",t.bag,<select className={s.in} id="tx-unit" value={unit.unitId} onChange={e=>{setUnitId(e.target.value);setScannedUnit("");setWristband("");setTickBag(false);setTickId(false);}}>{units.map(u=><option key={u.unitId} value={u.unitId}>{u.unitRef} · {productWords(u.productCode,L)} · {u.groupCode}</option>)}</select>)}
+    {units.length>1&&field("tx-unit",t.bag,<select className={s.in} id="tx-unit" value={unit.unitId} onChange={e=>{setUnitId(e.target.value);setScannedUnit("");setWristband("");setTickBag(false);setTickId(false);}}>{units.map(u=><option key={u.unitId} value={u.unitId}>{u.unitRef} · {productWords(u.productCode,L)} · {u.groupCode}{u.reservation?.status==="COMPLETED"?" · "+t.over:""}</option>)}</select>)}
     <p><b>{t.bagId}:</b> {unit.unitRef} · <b>{t.product}:</b> {productWords(unit.productCode,L)} · <b>{t.group}:</b> {unit.groupCode} · <b>{t.expires}:</b> {unit.expiresAt?showTime(unit.expiresAt,{part:"date"}):"—"}</p>
     {stop&&<CriticalAlerts label={t.title}><CriticalAlert id="nurse-tx-stop" title={t.mismatch}/></CriticalAlerts>}
-    {unit.expired?<CriticalAlerts label={t.title}><CriticalAlert id="nurse-tx-expired" title={t.expired}/></CriticalAlerts>
+    {unit.expired&&!over?<CriticalAlerts label={t.title}><CriticalAlert id="nurse-tx-expired" title={t.expired}/></CriticalAlerts>
     :unit.state==="ISSUED"&&<>
      {unit.reservation?.wardReceivedAt?<p className={s.g}>{t.received}: {showTime(unit.reservation.wardReceivedAt)}</p>
       :<div className={s.end}><button type="button" className={"button-secondary "+s.btn} disabled={busy} onClick={()=>void act("RECEIVE_ON_WARD",{})} data-nurse-tx-receive=""><Droplet aria-hidden="true"/>{t.receive}</button></div>}
@@ -178,17 +182,18 @@ export function NurseTransfusion({patientId,encounterId,typed}:{patientId:string
      <p className={s.g} role="note">{t.secondNote}</p>
     </>}
     {unit.state==="ADMINISTERED"&&<>
-     {unit.reservation?.reactionOpen&&<p className={s.g} role="alert">{t.reactionOpen}</p>}
-     <h3 className={s.h2}>{t.check15}</h3>
+     {unit.reservation?.reactionOpen&&<p className={s.g} role="alert">{over?t.reactionOpenOver:t.reactionOpen}</p>}
+     {over&&<p className={s.g} role="status">{t.over}. {unit.reservation?.reactionReportUntil&&!unit.reservation.reactionOpen?t.lateReaction+" "+showTime(unit.reservation.reactionReportUntil)+".":""}</p>}
+     {!over&&<><h3 className={s.h2}>{t.check15}</h3>
      <div className={s.row}>
       {field("tx-obs",t.obsCode,<input className={s.in} id="tx-obs" maxLength={500} autoComplete="off" value={obsCode} onChange={e=>setObsCode(e.target.value)}/>)}
      </div>
-     <div className={s.end}><button type="button" className={"button-secondary "+s.btn} disabled={busy||!obsCode.trim()} onClick={()=>void act("RECORD_OBSERVATION",{observationCode:"OBSERVATION",note:obsCode.trim(),observationRef:null})/* kept in the nurse's own words, as on the monitoring register */} data-nurse-tx-obs=""><CheckCheck aria-hidden="true"/>{t.recordObs}</button></div>
+     <div className={s.end}><button type="button" className={"button-secondary "+s.btn} disabled={busy||!obsCode.trim()} onClick={()=>void act("RECORD_OBSERVATION",{observationCode:"OBSERVATION",note:obsCode.trim(),observationRef:null})/* kept in the nurse's own words, as on the monitoring register */} data-nurse-tx-obs=""><CheckCheck aria-hidden="true"/>{t.recordObs}</button></div></>}
      {!unit.reservation?.reactionOpen&&<>
-      <h3 className={s.h2}>{t.finished}</h3>
+      {!over&&<><h3 className={s.h2}>{t.finished}</h3>
       <div className={s.row}>{field("tx-vol",t.volume,<input className={s.in} id="tx-vol" type="number" inputMode="numeric" min={1} max={2000} step={1} value={volume} onChange={e=>setVolume(e.target.value)}/>)}
-       <button type="button" className={"button-primary "+s.btn} disabled={busy||!/^[0-9]{1,4}$/.test(volume)||Number(volume)<1||Number(volume)>2000} onClick={()=>void act("COMPLETE_TRANSFUSION",{volumeMl:Number(volume)})} data-nurse-tx-complete=""><CheckCheck aria-hidden="true"/>{t.complete}</button></div>
-      <h3 className={s.h2}>{t.stopReaction}</h3>
+       <button type="button" className={"button-primary "+s.btn} disabled={busy||!/^[0-9]{1,4}$/.test(volume)||Number(volume)<1||Number(volume)>2000} onClick={()=>void act("COMPLETE_TRANSFUSION",{volumeMl:Number(volume)})} data-nurse-tx-complete=""><CheckCheck aria-hidden="true"/>{t.complete}</button></div></>}
+      <h3 className={s.h2}>{over?t.reportReaction:t.stopReaction}</h3>
       <div className={s.row}>
        {field("tx-rxcat",t.category,<select className={s.in} id="tx-rxcat" value={rxCategory} onChange={e=>setRxCategory(e.target.value)}><option value="">{t.choose}</option>{Object.entries(REACTION_CATEGORIES).map(([code,l])=><option key={code} value={code}>{l[L]}</option>)}</select>)}
        {field("tx-rxsev",t.severity,<select className={s.in} id="tx-rxsev" value={rxSeverity} onChange={e=>setRxSeverity(e.target.value)}><option value="">{t.choose}</option>{Object.entries(REACTION_SEVERITIES).map(([code,l])=><option key={code} value={code}>{l[L]}</option>)}</select>)}

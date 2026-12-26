@@ -33,6 +33,12 @@ final class ImagingEscalationWorkerTest {
   assertEquals(nurse.toString(),ward.get("recipientRef"));assertEquals("/workforce/radiology/imaging-requests",ward.get("link"));assertNotEquals(ready.get("commandId"),ward.get("commandId"));
   assertEquals(ward,ImagingAlertRelay.wardMessage(ready,event,nurse,true),"a retry sends the same command");
  }
+ @Test void aScanWithoutAReportIsToldToTheDoctorWhoAsked(){
+  UUID event=UUID.randomUUID();
+  var told=ImagingAlertRelay.message(event,ImagingAlertRelay.UNREPORTED,Map.of("requestingClinicianId",actor.toString(),"requestId",UUID.randomUUID().toString()));
+  assertEquals(actor.toString(),told.get("recipientRef"));assertEquals(event.toString(),told.get("commandId"),"a retry sends the same command");
+  assertTrue(String.valueOf(told.get("title")).startsWith("Images ready, not reported"));assertEquals("MEDIUM",told.get("severity"));
+ }
  @Test void aReturnedOrRefusedExaminationIsToldToTheDoctorWhoAskedAndAnApprovalIsNot(){
   UUID event=UUID.randomUUID();
   assertTrue(ImagingAlertRelay.refusal(ImagingAlertRelay.RETURNED,Map.of("reasonCode","UNCLEAR_INDICATION")));

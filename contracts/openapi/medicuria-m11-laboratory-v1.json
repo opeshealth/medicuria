@@ -406,7 +406,7 @@
   "/api/v1/clinical/lab/orders": {
    "get": {
     "operationId": "listLabOrders",
-    "summary": "Latest orders of the facility. Each order row gives testCodes (its ordered test codes, sorted), testNames (the hospital's own name of each, in the same order), specimenTypeCodes, accessionNos (sample numbers issued, rejected ones left out), patientRecordNumber, releasedAt (when its first report was released, null when none), one main result (mainResultTestCode, mainResultAnalyteCode, mainResultValueKind, mainResultValueNumeric or mainResultValueText, mainResultUnit, mainResultInterpretation, and mainResultStatus: ENTERED is not validated yet), administrativeSex, ageYears and ageEstimated where the patient register is connected and, for an order the laboratory returned to the doctor, returnReasonCode, returnNote and returnedAt (null otherwise). At most 500 rows, newest first; total is the full count. reportAcknowledged says whether somebody confirmed reading the latest report, and orderedByMe whether the caller asked for the order; the caller also sees the orders they asked for of patients no longer in their list. For a holder of lab:specimen, and for the doctor on their own orders, an order whose sample is awaited also gives paymentState (billing's word: PAID, PART_PAID, NOT_PAID, INSURED, EXEMPT, NO_PRICE, NOT_CHARGED, or UNKNOWN when billing did not answer; never an amount), paysLater (admitted, emergency, or an urgent order of a doctor of the hospital) and paymentHolds (the sample waits for the payment) (V1249).",
+    "summary": "Latest orders of the facility. newestUnreported is the id of the newest result the latest report does not carry (a verified value of an order that still waits for a sample, one added since, or a reviewed outside answer), null when there is none (V1510). Each order row gives testCodes (its ordered test codes, sorted), testNames (the hospital's own name of each, in the same order), specimenTypeCodes, accessionNos (sample numbers issued, rejected ones left out), patientRecordNumber, releasedAt (when its first report was released, null when none), one main result (mainResultTestCode, mainResultAnalyteCode, mainResultValueKind, mainResultValueNumeric or mainResultValueText, mainResultUnit, mainResultInterpretation, and mainResultStatus: ENTERED is not validated yet), administrativeSex, ageYears and ageEstimated where the patient register is connected and, for an order the laboratory returned to the doctor, returnReasonCode, returnNote and returnedAt (null otherwise). At most 500 rows, newest first; total is the full count. reportAcknowledged says whether somebody confirmed reading the latest report, and orderedByMe whether the caller asked for the order; the caller also sees the orders they asked for of patients no longer in their list. For a holder of lab:specimen, and for the doctor on their own orders, an order whose sample is awaited also gives paymentState (billing's word: PAID, PART_PAID, NOT_PAID, INSURED, EXEMPT, NO_PRICE, NOT_CHARGED, or UNKNOWN when billing did not answer; never an amount), paysLater (admitted, emergency, or an urgent order of a doctor of the hospital) and paymentHolds (the sample waits for the payment) (V1249).",
     "x-required-capability": "lab:read",
     "x-outbox-events": [],
     "security": [
@@ -554,7 +554,7 @@
   "/api/v1/clinical/lab/orders/status/{status}": {
    "get": {
     "operationId": "listLabOrdersByStatus",
-    "summary": "Orders in one derived status. Each order row gives testCodes (its ordered test codes, sorted), testNames (the hospital's own name of each, in the same order), specimenTypeCodes, accessionNos (sample numbers issued, rejected ones left out), patientRecordNumber, releasedAt (when its first report was released, null when none), one main result (mainResultTestCode, mainResultAnalyteCode, mainResultValueKind, mainResultValueNumeric or mainResultValueText, mainResultUnit, mainResultInterpretation, and mainResultStatus: ENTERED is not validated yet), administrativeSex, ageYears and ageEstimated where the patient register is connected and, for an order the laboratory returned to the doctor, returnReasonCode, returnNote and returnedAt (null otherwise). At most 500 rows, newest first; total is the full count. reportAcknowledged says whether somebody confirmed reading the latest report, and orderedByMe whether the caller asked for the order; the caller also sees the orders they asked for of patients no longer in their list. For a holder of lab:specimen, and for the doctor on their own orders, an order whose sample is awaited also gives paymentState (billing's word: PAID, PART_PAID, NOT_PAID, INSURED, EXEMPT, NO_PRICE, NOT_CHARGED, or UNKNOWN when billing did not answer; never an amount), paysLater (admitted, emergency, or an urgent order of a doctor of the hospital) and paymentHolds (the sample waits for the payment) (V1249).",
+    "summary": "Orders in one derived status, or with WITH_RESULTS every order that has a result to read: finished, or still waiting for a sample while another one is verified or an outside answer is reviewed (V1510). newestUnreported is the id of the newest result the latest report does not carry (a verified value of an order that still waits for a sample, one added since, or a reviewed outside answer), null when there is none (V1510). Each order row gives testCodes (its ordered test codes, sorted), testNames (the hospital's own name of each, in the same order), specimenTypeCodes, accessionNos (sample numbers issued, rejected ones left out), patientRecordNumber, releasedAt (when its first report was released, null when none), one main result (mainResultTestCode, mainResultAnalyteCode, mainResultValueKind, mainResultValueNumeric or mainResultValueText, mainResultUnit, mainResultInterpretation, and mainResultStatus: ENTERED is not validated yet), administrativeSex, ageYears and ageEstimated where the patient register is connected and, for an order the laboratory returned to the doctor, returnReasonCode, returnNote and returnedAt (null otherwise). At most 500 rows, newest first; total is the full count. reportAcknowledged says whether somebody confirmed reading the latest report, and orderedByMe whether the caller asked for the order; the caller also sees the orders they asked for of patients no longer in their list. For a holder of lab:specimen, and for the doctor on their own orders, an order whose sample is awaited also gives paymentState (billing's word: PAID, PART_PAID, NOT_PAID, INSURED, EXEMPT, NO_PRICE, NOT_CHARGED, or UNKNOWN when billing did not answer; never an amount), paysLater (admitted, emergency, or an urgent order of a doctor of the hospital) and paymentHolds (the sample waits for the payment) (V1249).",
     "x-required-capability": "lab:read",
     "x-outbox-events": [],
     "security": [
@@ -652,7 +652,7 @@
   "/api/v1/clinical/lab/orders/{id}": {
    "get": {
     "operationId": "getLabOrder",
-    "summary": "Order with tests and specimens; each specimen gives collectedByName, the collector's registered practitioner name (null when not collected or not registered), never a staff id, and collectedByMe, whether the caller collected it. returnReasonCode, returnNote and returnedAt give the laboratory's return to the doctor (null otherwise; also on the order lists); itemIds are the billing references of the ordered tests; outsideResults are the reviewed outside laboratory results attached to the order; emptyLinesAllowed is the empty-line rule stamped on this order when it was requested, and each panel gives requiredAnalytes and missingAnalytes (no verified value yet). paymentState, paysLater and paymentHolds as on the order lists (V1249)",
+    "summary": "Order with tests and specimens; each specimen gives collectedByName, the collector's registered practitioner name (null when not collected or not registered), never a staff id, and collectedByMe, whether the caller collected it. returnReasonCode, returnNote and returnedAt give the laboratory's return to the doctor (null otherwise; also on the order lists); itemIds are the billing references of the ordered tests; outsideResults are the reviewed outside laboratory results attached to the order; closedTests are the tests nobody waits for any more (closureKind SAMPLE_NOT_COMING with reasonCode, or OUTSIDE_RESULT with sendoutId), and reportable says whether the verified results may be released now (V1510); emptyLinesAllowed is the empty-line rule stamped on this order when it was requested, and each panel gives requiredAnalytes and missingAnalytes (no verified value yet). paymentState, paysLater and paymentHolds as on the order lists (V1249)",
     "x-required-capability": "lab:read",
     "x-outbox-events": [],
     "security": [
@@ -701,7 +701,7 @@
   "/api/v1/clinical/lab/expected-results": {
    "get": {
     "operationId": "listExpectedResults",
-    "summary": "Assigned and offered open test items, at most 100 per page in itemId order; includes POLICY_REQUIRED items",
+    "summary": "Assigned and offered open test items, at most 100 per page in itemId order; includes POLICY_REQUIRED items. A test is listed until a report has it or it is closed (V1510); enteredWaiting says that a value is entered and waits for a second person, never the value",
     "x-required-capability": "lab:order",
     "x-outbox-events": [],
     "security": [
@@ -1679,7 +1679,7 @@
   "/api/v1/clinical/lab/orders/{id}/reports": {
    "get": {
     "operationId": "listLabReports",
-    "summary": "Report lineage of an order, with the registered names of who released and who acknowledged (releasedByName, acknowledgedByName); notReported lists the ordered result lines (testCode, analyteCode) this report version has no value for, to be shown as Not reported",
+    "summary": "Report lineage of an order, with the registered names of who released and who acknowledged (releasedByName, acknowledgedByName); notReported lists the ordered result lines (testCode, analyteCode) this report version has no value for, with state NOT_REPORTED (an empty line of a reported test), TO_FOLLOW (the test is not in this report yet) or CLOSED (V1510)",
     "x-required-capability": "lab:read",
     "x-outbox-events": [],
     "security": [
@@ -2591,7 +2591,7 @@
    },
    "post": {
     "operationId": "createSendout",
-    "summary": "Send a test of an existing order to an ACTIVE outside laboratory (TO_SEND) (V620)",
+    "summary": "Send a test of an existing order to an ACTIVE outside laboratory (TO_SEND) (V620). testCode names the ordered test, so that the reviewed answer closes it (V1510)",
     "x-required-capability": "lab:specimen",
     "x-outbox-events": [
      "lab.sendout.requested"
@@ -2666,6 +2666,10 @@
           "maxLength": 400
          },
          "resultDueOn": {
+          "type": "string",
+          "maxLength": 400
+         },
+         "testCode": {
           "type": "string",
           "maxLength": 400
          },
@@ -3283,7 +3287,7 @@
   "/api/v1/clinical/lab/orders/{id}/return": {
    "post": {
     "operationId": "returnLabOrderToDoctor",
-    "summary": "Return a REQUESTED order to the ordering doctor (closes it as CANCELLED, reason RETURNED_TO_DOCTOR; append-only return row, V860). A caller without the facility-wide laboratory view (lab:facility) needs lab:order instead",
+    "summary": "Return an order to the ordering doctor while no sample is taken: REQUESTED, or ACCEPTED (closes it as CANCELLED, reason RETURNED_TO_DOCTOR; append-only return row, V860). A caller without the facility-wide laboratory view (lab:facility) needs lab:order instead",
     "x-required-capability": "lab:specimen",
     "x-outbox-events": [
      "lab.order.returned",
@@ -4155,6 +4159,97 @@
      "lab.specimen.created",
      "lab.order.recollect_required",
      "lab.notice.specimen_rejected"
+    ],
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "responses": {
+     "400": {
+      "description": "Malformed request, unknown or duplicate member, or caller-supplied scope header/field"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Missing capability, separation-of-duties or qualification refusal"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "State conflict, lost race, replay with a different body, or stale_version: the row changed since the caller read the given expectedVersion"
+     },
+     "422": {
+      "description": "Refused by governed configuration (including configuration_empty) or by validation"
+     },
+     "503": {
+      "description": "module_not_authorized (disabled build) or unavailable (fail closed)"
+     },
+     "201": {
+      "description": "Created; 200 with replay=true when the command id was already applied"
+     },
+     "415": {
+      "description": "Content-Type must be application/json"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "reasonCode"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "expectedVersion": {
+          "type": "integer",
+          "minimum": 0
+         },
+         "note": {
+          "type": "string",
+          "maxLength": 400
+         },
+         "reasonCode": {
+          "type": "string",
+          "maxLength": 400
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/lab/specimens/{id}/close": {
+   "post": {
+    "operationId": "closeLabSpecimen",
+    "summary": "The awaited sample will not come: its tests are closed with a reason and the other results of the order are not held any longer. Refused with only_sample when no other test remains (cancel the order instead) and with specimen_closed when it is closed already. A caller without the facility-wide laboratory view (lab:facility) needs lab:order instead (V1510)",
+    "x-required-capability": "lab:specimen",
+    "x-outbox-events": [
+     "lab.specimen.closed",
+     "lab.notice.sample_closed",
+     "lab.order.processed",
+     "lab.order.verified",
+     "lab.notice.results_ready"
     ],
     "security": [
      {
@@ -5205,7 +5300,7 @@
   "/api/v1/clinical/lab/orders/{id}/report": {
    "post": {
     "operationId": "releaseLabReport",
-    "summary": "Release the first report of a fully verified order (FHIR DiagnosticReport shape); M31 lineage by reference",
+    "summary": "Release the first report of an order: every verified value, each test complete. A test whose sample is still missing follows as an amendment (V1510) (FHIR DiagnosticReport shape); M31 lineage by reference",
     "x-required-capability": "lab:release",
     "x-outbox-events": [
      "lab.report.released"
@@ -6303,7 +6398,7 @@
   "/api/v1/clinical/lab/sendouts/{id}/review": {
    "post": {
     "operationId": "reviewSendout",
-    "summary": "Review the outside report and attach it to the record (REVIEWED); refused with report_mismatch when it does not match (V620)",
+    "summary": "Review the outside report and attach it to the record (REVIEWED); refused with report_mismatch when it does not match (V620). The answer closes its test, except for a CONFIRMATION, so the rest of the order is not held by it (V1510)",
     "x-required-capability": "lab:verify",
     "x-outbox-events": [
      "lab.sendout.reviewed",

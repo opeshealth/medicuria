@@ -988,6 +988,7 @@ export const FR:Record<string,string>={
  "Split this invoice by percentage":"Répartir cette facture en pourcentage",
  "The payer's share is a percentage of the invoice total. The rest stays with the patient.":"La part du payeur est un pourcentage du total de la facture. Le reste reste au patient.",
  "Claim reference":"Référence de la demande",
+ "Without a claim reference this share does not release the patient: the consultation, laboratory, imaging and pharmacy still wait for the payment. Give the claim reference to release them.":"Sans référence de la demande, cette part ne libère pas le patient : la consultation, le laboratoire, l’imagerie et la pharmacie attendent toujours le paiement. Indiquez la référence de la demande pour le libérer.",
  "Credit note":"Avoir",
  "Credit note on this invoice":"Avoir sur cette facture",
  "Reduces what the patient owes. The invoice itself never changes.":"Réduit ce que le patient doit. La facture elle-même ne change jamais.",

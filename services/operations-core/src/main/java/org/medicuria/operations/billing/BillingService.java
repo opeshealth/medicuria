@@ -715,14 +715,16 @@ public class BillingService implements BillingLedgerPort {
  @Override public EncounterChargesView chargesForEncounter(OperationWorkflow.Actor a,UUID encounterRef){
   a.require("m19:read");
   return core.scoped(a,()->{
-   List<Map<String,Object>> accts=core.jdbc.queryForList("SELECT account_id,currency FROM medicuria_operations.m19_accounts WHERE cell_id=? AND facility_id=? AND encounter_ref=?",a.cell(),a.facility(),encounterRef);
-   if(accts.isEmpty())throw BillingException.notFound("encounter_not_found");
-   Set<String> currencies=new TreeSet<>();for(Map<String,Object> m:accts)currencies.add(m.get("currency").toString());
+   // All bills of the visit: the consultation record, the arrival that pays the fee, and the medicines (VisitBills).
+   String[] charges=VisitBills.of(core,a,encounterRef).stream().map(x->x.charge().toString()).toArray(String[]::new);
+   Set<String> currencies=new TreeSet<>(core.jdbc.queryForList("SELECT currency::text FROM medicuria_operations.m19_accounts WHERE cell_id=? AND facility_id=? AND encounter_ref=? "+
+    "UNION SELECT currency::text FROM medicuria_operations.m19_charges WHERE cell_id=? AND facility_id=? AND charge_id=ANY(?::uuid[])",String.class,a.cell(),a.facility(),encounterRef,a.cell(),a.facility(),charges));
+   if(currencies.isEmpty())throw BillingException.notFound("encounter_not_found");
    if(currencies.size()!=1)throw BillingException.conflict("mixed_currency");
    List<Map<String,Object>> rows=core.jdbc.queryForList("SELECT c.charge_id,c.charge_code,c.description,c.quantity,c.unit_price_minor,c.net_minor,c.tax_minor,c.version,cc.code_system "+
-    "FROM medicuria_operations.m19_charges c JOIN medicuria_operations.m19_accounts ac ON ac.cell_id=c.cell_id AND ac.facility_id=c.facility_id AND ac.account_id=c.account_id "+
+    "FROM medicuria_operations.m19_charges c "+
     "LEFT JOIN medicuria_operations.m19_charge_codes cc ON cc.cell_id=c.cell_id AND cc.facility_id=c.facility_id AND cc.code=c.charge_code "+
-    "WHERE c.cell_id=? AND c.facility_id=? AND ac.encounter_ref=? AND c.status IN('POSTED','INVOICED') ORDER BY c.created_at,c.charge_id",a.cell(),a.facility(),encounterRef);
+    "WHERE c.cell_id=? AND c.facility_id=? AND c.charge_id=ANY(?::uuid[]) ORDER BY c.created_at,c.charge_id",a.cell(),a.facility(),charges);
    List<ChargeView> out=new ArrayList<>();StringBuilder snap=new StringBuilder();
    for(Map<String,Object> r:rows){
     String system=(String)r.get("code_system");
@@ -744,12 +746,16 @@ public class BillingService implements BillingLedgerPort {
    a.cell(),a.facility(),claimRef);
  }
  private static long sum(List<Map<String,Object>> shares){long t=0;for(Map<String,Object> s:shares)t+=((Number)s.get("amount_minor")).longValue();return t;}
- /** Puts up to {@code wanted} of a claim on the issued invoices of its admission or visit, never more than each still owes. A share billing had
+ /** Puts up to {@code wanted} of a claim on the issued invoices of its admission or visit ({@link VisitBills}), never more than each still owes, and on
+  * a bill that also holds services of other days never more than the services of this visit. A share billing had
   * already typed for the same insurer without a claim becomes the claim's. {@code careful}: an invoice that carries another insurer's share is left to people. Returns what was put. */
  private long share(Cmd c,String claimRef,UUID encounterRef,String payerRef,long wanted,String currency,boolean careful){
   OperationWorkflow.Actor a=c.actor();long left=wanted;
+  Map<UUID,Long> most=new HashMap<>();
+  for(VisitBills.Item x:VisitBills.of(core,a,encounterRef))if(x.invoice()!=null)most.merge(x.invoice(),x.shared()?x.amount():Long.MAX_VALUE,(p,q)->p==Long.MAX_VALUE||q==Long.MAX_VALUE?Long.MAX_VALUE:Math.addExact(p,q));
+  String[] bills=most.keySet().stream().map(UUID::toString).toArray(String[]::new);
   for(UUID invoice:core.jdbc.queryForList("SELECT i.invoice_id FROM medicuria_operations.m19_invoices i JOIN medicuria_operations.m19_accounts ac ON ac.cell_id=i.cell_id AND ac.facility_id=i.facility_id AND ac.account_id=i.account_id "+
-    "WHERE i.cell_id=? AND i.facility_id=? AND ac.encounter_ref=? AND i.status='ISSUED' AND i.currency=? ORDER BY i.issued_at,i.invoice_id",UUID.class,a.cell(),a.facility(),encounterRef,currency)){
+    "WHERE i.cell_id=? AND i.facility_id=? AND (ac.encounter_ref=? OR i.invoice_id=ANY(?::uuid[])) AND i.status='ISSUED' AND i.currency=? ORDER BY i.issued_at,i.invoice_id",UUID.class,a.cell(),a.facility(),encounterRef,bills,currency)){
    if(left<=0)break;
    lockInvoice(a,invoice);
    List<Map<String,Object>> typed=core.jdbc.queryForList("SELECT allocation_id,payer_ref FROM medicuria_operations.m19_payer_allocations WHERE cell_id=? AND facility_id=? AND invoice_id=? AND status='ALLOCATED' AND claim_ref IS NULL ORDER BY allocation_id",a.cell(),a.facility(),invoice);
@@ -757,7 +763,8 @@ public class BillingService implements BillingLedgerPort {
    for(Map<String,Object> t:typed)if(payerRef.equalsIgnoreCase(String.valueOf(t.get("payer_ref")).strip()))writeOffInner(c,(UUID)t.get("allocation_id"),"Carried by the claim");
    Map<String,Object> inv=lockInvoice(a,invoice);
    long due=((Number)inv.get("total_minor")).longValue()-((Number)inv.get("paid_minor")).longValue()-((Number)inv.get("payer_allocated_minor")).longValue()-((Number)inv.get("credited_minor")).longValue()-pending(a,invoice);
-   long part=Math.min(left,due);
+   long part=Math.min(left,due),limit=most.getOrDefault(invoice,Long.MAX_VALUE);
+   if(limit!=Long.MAX_VALUE)part=Math.min(part,limit-liveShares(a,claimRef).stream().filter(x->invoice.equals(x.get("invoice_id"))).mapToLong(x->((Number)x.get("amount_minor")).longValue()).sum());
    if(part<=0||!"ISSUED".equals(inv.get("status")))continue;
    allocatePayerShare(new Cmd(a,claimStep(claimRef,"share|"+c.id()+"|"+invoice)),invoice,payerRef,claimRef,part,"CLAIM|"+claimStep(claimRef,c.id()+"|"+invoice));
    left-=part;

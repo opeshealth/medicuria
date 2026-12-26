@@ -117,6 +117,6 @@ final class HttpMedicineList implements MedicineList {
   boolean approved="APPROVED".equals(status);
   // A withdrawn draft was never in force; a withdrawn entry that had been approved still names its approver.
   boolean once=approved||"SUPERSEDED".equals(status)||"WITHDRAWN".equals(status)&&e.hasNonNull("approverId");
-  return new MedicineCodes.Entry(id,key,code,e.path("formulation").asString("").strip(),e.path("route").asString(""),approved,once);
+  return new MedicineCodes.Entry(id,key,code,e.path("formulation").asString("").strip(),e.path("route").asString(""),approved,once,e.path("productDisplayEn").asString(""),e.path("productDisplayFr").asString(""));
  }
 }

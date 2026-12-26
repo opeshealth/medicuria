@@ -31,6 +31,7 @@ import {recordNumber} from "../../lib/registry/patient-search";
 import {printElement} from "./print-document";
 import {frequencyWords,readPaper,type PaperLine,type PrescriptionPaper} from "../../lib/consultation/prescription-paper.mjs";
 import {staffName,useStaffNames} from "../notes/use-staff-names";
+import {FirstDoseChoice} from "../medication/FirstDoseChoice";
 import {FormularyPicker} from "../medication/FormularyPicker";
 import {TerminologyPicker} from "../medication/TerminologyPicker";
 import {MoreDetails} from "../lab/MoreDetails";
@@ -580,6 +581,8 @@ export function ConsultationDrawers({
   img:{en:"Order Diagnostic Imaging",fr:"Demander une imagerie médicale",icon:ScanLine},
   print:{en:"Official Patient Document & Print",fr:"Document officiel patient & Impression",icon:Printer},
  };
+ // A regular medicine for a patient in a bed: its first dose waits for a round unless the prescriber says now. An as-needed or a take-home medicine has no round.
+ const firstDose=patient.inBed===true&&!rx.asNeeded&&!rx.takeHome;
  const HeaderIcon=titles[kind].icon;
 
  // Behaviour from the shared InFrontDialog (native modal: page behind inert, Tab contained, Escape and unsaved-input guard,
@@ -668,6 +671,7 @@ export function ConsultationDrawers({
       :patient.weightUnread?(fr?"Le poids n’a pas pu être lu. Pesez le patient ou saisissez son poids actuel.":"The weight could not be read. Weigh the patient, or type the current weight.")
       :(fr?"Aucun poids enregistré. Pesez le patient, surtout un enfant.":"No weight recorded. Weigh the patient, above all a child.")}{rx.entry&&!kg&&(fr?" Les règles de dose de l’hôpital n’acceptent pas encore de poids : il n’est pas envoyé avec l’ordonnance.":" The hospital's dose rules do not accept a weight yet: it is not sent with the prescription.")}</small>
      <TerminologyPicker kind="frequency" id="cvw-rx-q" lang={locale} required systemLabel={fr?"Système de fréquence":"Frequency system"} codeLabel={fr?"Fréquence":"Frequency"} system={rx.freqSystem} code={rx.freqCode} onChange={(sys,c)=>setRx(x=>({...x,freqSystem:sys,freqCode:c}))}/>
+     {firstDose&&<FirstDoseChoice id="cvw-rx-first" lang={locale} frequency={rx.freqCode} priority={rx.priority} onPriority={setRxField("priority")}/>}
      <div className="cvw-form-row">
       <label>{fr?"Durée":"Duration"}<input type="text" inputMode="decimal" value={rx.duration} maxLength={12} onChange={e=>setRxField("duration")(e.target.value)}/></label>
       <label className="cvw-check"><input type="checkbox" checked={rx.asNeeded} onChange={e=>setRxField("asNeeded")(e.target.checked)}/>{fr?"Si besoin":"As needed"}</label>
@@ -683,7 +687,7 @@ export function ConsultationDrawers({
      <label>{fr?"Indication":"Indication"} <span aria-hidden="true">*</span><input type="text" required aria-required="true" aria-invalid={tried&&!rx.indication.trim()||undefined} value={rx.indication} maxLength={390} onChange={e=>setRxField("indication")(e.target.value)}/></label>
      {/* The diagnoses this visit already holds: one press writes one here. Never written without that press. */}
      {!rx.indication.trim()&&!!patient.activeDx?.length&&<div className="cvw-form-row" data-rx-reasons="">{patient.activeDx.slice(0,3).map(d=><button key={d.code} type="button" className="cvw-secondary" onClick={()=>setRxField("indication")(d.display.slice(0,390))}><Plus size={18} aria-hidden="true"/>{d.display}</button>)}</div>}
-     <MoreDetails lang={locale} show={rx.priority!=="routine"||rx.notes!==""}>
+     <MoreDetails lang={locale} show={(rx.priority!=="routine"&&!(firstDose&&rx.priority==="asap"))||rx.notes!==""}>
       <label>{fr?"Priorité":"Priority"}<select value={rx.priority} onChange={e=>setRxField("priority")(e.target.value)}>
        {["routine","urgent","asap","stat"].map(v=><option key={v} value={v}>{PRIORITY_WORDS[v.toUpperCase()][locale]}</option>)}</select></label>
      <label>{fr?"Instructions pharmacien / patient":"Counseling / pharmacist notes"}<input type="text" value={rx.notes} maxLength={200} onChange={e=>setRxField("notes")(e.target.value)} placeholder={fr?"Ex: Prendre au milieu des repas…":"e.g. Take with meals, complete full course…"}/></label>
@@ -696,7 +700,7 @@ export function ConsultationDrawers({
       <button type="button" className="cvw-secondary cvw-inline-btn" onClick={()=>requestClose("close")}><X size={18} aria-hidden="true"/>{fr?"Fermer":"Close"}</button>
       <button type="submit" className="cvw-primary cvw-inline-btn" disabled={busy}><Pill size={18} aria-hidden="true"/>{busy?(fr?"Envoi…":"Sending…"):(fr?"Prescrire et envoyer à la pharmacie":"Prescribe and send to pharmacy")}</button>
      </div>
-     <p className="cvw-tile-meta">{fr?"À l’envoi, le système vérifie les règles de dose et les interactions de la liste de l’hôpital.":"On sending, the system checks dose rules and the hospital’s interaction list."}</p>
+     <p className="cvw-tile-meta">{fr?"À l’envoi, le système applique les règles de dose de l’hôpital, pour les médicaments qui en ont une, et contrôle les interactions de la liste de l’hôpital.":"On sending, the system applies the hospital’s dose rules, for the medicines that have one, and checks the hospital’s interaction list."}</p>
     </form>}
 
     {kind==="lab"&&<form className="cvw-form" onSubmit={submitLab}>

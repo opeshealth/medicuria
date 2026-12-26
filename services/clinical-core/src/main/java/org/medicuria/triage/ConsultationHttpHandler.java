@@ -497,5 +497,8 @@ public final class ConsultationHttpHandler implements HttpHandler {
   if(action.equals("COMPLETE")&&open!=null&&!done.replay()&&done.encounterId()!=null&&!current.emergency()&&db.homeSettings().closeVisitAtFinish())open.finished(a,db.find(entryId),now);
   if(action.equals("TAKE_OVER")&&open!=null&&!done.replay()&&done.encounterId()!=null&&current.startedBy()!=null)open.takenOver(a,current,current.startedBy(),now);
   send(x,200,map("entryId",entryId,"state",done.state(),"revision",done.revision(),"encounterId",done.encounterId(),"replay",done.replay()),rid);
+  // The consultation is over, so is the triage case. After the answer: the doctor does not wait for it, and it never undoes the finish.
+  var triage=cases;
+  if(action.equals("COMPLETE")&&!done.replay()&&triage!=null)TriageCaseEnd.afterFinish(triage,db,a,current,now);
  }
 }

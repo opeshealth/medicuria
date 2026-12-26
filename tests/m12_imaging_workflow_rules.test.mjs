@@ -18,7 +18,7 @@ test("the four rules are facility settings with the same defaults in register, S
  assert.match(v870,/only_ordering_doctor_acknowledges boolean NOT NULL DEFAULT false/);
  assert.match(read("services/clinical-core/db/migration/V1249__m11_m12_payment_before_the_service.sql"),/payment_before_scan SET DEFAULT true/); // V870 said false
  assert.match(v870,/sonographer_preliminary_reports boolean NOT NULL DEFAULT true/);
- assert.match(jdbc,/WorkflowRules DEFAULT=new WorkflowRules\(false,false,true,true,true,false,false,""\)/); // the fifth: a scan waits for the arrival (V1170)
+ assert.match(jdbc,/WorkflowRules DEFAULT=new WorkflowRules\(false,false,true,true,true,false,false,"",60\)/); // the fifth: a scan waits for the arrival (V1170)
  for(const r of register)assert.equal(r.writeApi,"POST /api/v1/imaging/settings");
 });
 
@@ -106,4 +106,23 @@ test("patient cards, payment value chart and QC words come from rows the service
  assert.match(pages,/patient=\{n&&shown\.length===1/);
  assert.ok(pages.includes('id="pay-value"')&&pages.includes('id="rep-qc"'));
  assert.ok(forms.includes('"Passed"')&&forms.includes('"Résultat"'));
+});
+test("images that nobody reported are told once to the doctor who asked, after the time the hospital chose",()=>{
+ const sql=read("services/clinical-core/db/migration/V1535__m12_images_ready_not_reported.sql"),relay=read("services/clinical-core/src/main/java/org/medicuria/imaging/ImagingAlertRelay.java");
+ assert.match(sql,/unreported_alert_minutes integer NOT NULL DEFAULT 60 CHECK \(unreported_alert_minutes BETWEEN 0 AND 1440\)/);
+ // The event list may only grow: the ledger is append-only.
+ const names=t=>new Set([...t.slice(t.indexOf("ADD CONSTRAINT imaging_events_event_type_check")).matchAll(/'([A-Z_]+)'/g)].map(x=>x[1]));
+ const now=names(sql);for(const n of names(read("services/clinical-core/db/migration/V1187__m12_imaging_arrival_screening.sql")))assert.ok(now.has(n),n);assert.ok(now.has("UNREPORTED_TOLD"));
+ assert.match(read("services/clinical-core/db/runtime-authority/R1535__m12_images_ready_not_reported_runtime_scope.sql"),/event_type='imaging\.images_unreported'/);
+ assert.match(jdbc,/if\(minutes==0\)return null;/);assert.match(jdbc,/r\.lifecycle_state='ACQUIRED' AND r\.cancelled_at IS NULL/);
+ assert.match(relay,/if\(unreported&&!stillUnreported\(sender,payload\)\)return;/);assert.match(relay,/Images ready, not reported \/ Images prêtes, sans compte rendu/);
+ for(const f of ["production/ProductionCompositionRoot","testdeployment/SyntheticTestCompositionRoot"])assert.match(read("services/clinical-core/src/main/java/org/medicuria/"+f+".java"),/sweep\.escalateOverdue\([^;]+;sweep\.tellUnreported\(/,f);
+ const posted=contract.paths["/api/v1/imaging/settings"].post.requestBody.content["application/json"].schema.properties.unreportedAlertMinutes;
+ assert.deepEqual([posted.type,posted.minimum,posted.maximum],["integer",0,1440]);assert.ok(http.includes('"unreportedAlertMinutes"'));
+ assert.match(forms,/initial\.unreportedAlertMinutes!==undefined\?\{unreportedAlertMinutes:wait\}:\{\}/,"an older service is never sent it");
+});
+test("the scan form takes the images, so a hospital without a radiologist keeps them too",()=>{
+ const bench=read("apps/web/components/imaging/ImagingWorkbench.tsx");
+ const scan=bench.slice(bench.indexOf("t.confirmAcquisition")-2500,bench.indexOf("t.confirmAcquisition"));
+ assert.match(scan,/<AttachImages lang=\{lang\} requestId=\{chosen\.requestId\}\/>/);
 });

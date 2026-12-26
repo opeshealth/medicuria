@@ -23,7 +23,13 @@ public class DispenseService {
   public OrderFeed(UUID patientRef,String patientLabel,long orderVersion,String productCode,String quantity,String unit,String unitSystem,String unitCode,String priority,String status,UUID sourceEventId){this(patientRef,patientLabel,orderVersion,productCode,quantity,unit,unitSystem,unitCode,priority,status,sourceEventId,null);}
  }
  public record ConfirmStop(String whatWasDone){}
- public record NewSubstitution(String substituteProductCode,String reason){}
+ /**
+  * doseValue, doseUnitCode and quantity belong to the NEW medicine: how much of it the patient takes each time, and how much of it is given in all. Another
+  * strength never keeps the old figures. They are asked for every change; the reply to a request without them is substitution_dose_required.
+  */
+ public record NewSubstitution(String substituteProductCode,String reason,String doseValue,String doseUnitCode,String quantity){
+  public NewSubstitution(String substituteProductCode,String reason){this(substituteProductCode,reason,null,null,null);}
+ }
  public record Decide(boolean approve){}
  /** restFollows: the rest of what the person asked comes from the next batch in the same action, so this part needs no "why less" reason. */
  public record Reserve(UUID orderRef,String productCode,String quantity,String unit,String locationCode,UUID substitutionId,String partialReasonCode,Boolean restFollows){
@@ -62,6 +68,8 @@ public class DispenseService {
   Handover request(){return new Handover(recipientRef,recipientCheckCode,quantity,instructionsAcknowledged,witnessId,null,null,collectedBy,recipientName,recipientPhone,paymentOverrideReason);}
  }
  public record StopEvent(UUID sourceEventId,UUID dispenseId){}
+ /** stopNumber: which stop of this supply the new check ended, counted from 1. */
+ public record StopLift(UUID sourceEventId,UUID dispenseId,Integer stopNumber){}
 
   private static final Set<String> RELEASABLE=Set.of("RESERVED","RELEASE_REQUESTED","PREPARED","DENIED");
  /** The drawn give-less reasons (5-pharmacy.html: low stock, patient asked for part, doctor changed it, allergy doctor asked), as codes. */
@@ -85,8 +93,10 @@ public class DispenseService {
   Map<String,Object> body=dispensingSetting(key);
   return body!=null&&body.get("codes") instanceof List<?> l&&l.size()==1&&known.contains(String.valueOf(l.getFirst()))?String.valueOf(l.getFirst()):otherwise;
  }
+ /** How much of the PRESCRIBED quantity one dispense covers. Different from its own quantity only for a changed medicine (V1580): 5 boxes of 1000 mg can cover 10 of 500 mg. */
+ static final String COVERS="coalesce(%s.covers_quantity,%s.quantity)";
  /** What order "o" was given so far. A medicine handed to the wrong person does not count for the right one. */
- static final String SUPPLIED="(SELECT coalesce(sum(g.quantity),0) FROM "+S+"dispenses g WHERE g.cell_id=o.cell_id AND g.facility_id=o.facility_id AND g.order_ref=o.order_ref AND g.status IN ('HANDED_OVER','RECONCILED') AND g.given_in_error_at IS NULL)";
+ static final String SUPPLIED="(SELECT coalesce(sum("+COVERS.formatted("g","g")+"),0) FROM "+S+"dispenses g WHERE g.cell_id=o.cell_id AND g.facility_id=o.facility_id AND g.order_ref=o.order_ref AND g.status IN ('HANDED_OVER','RECONCILED') AND g.given_in_error_at IS NULL)";
  /** The last "not supplied" of order "o" for its present version, while nothing was reserved again since. */
  static final String NOT_SUPPLIED="(SELECT n.record_id FROM "+S+"not_supplied_records n WHERE n.cell_id=o.cell_id AND n.facility_id=o.facility_id AND n.order_ref=o.order_ref AND n.order_version=o.order_version "+
   "AND NOT EXISTS(SELECT 1 FROM "+S+"dispenses x WHERE x.cell_id=o.cell_id AND x.facility_id=o.facility_id AND x.order_ref=o.order_ref AND x.reserved_at>n.recorded_at) ORDER BY n.recorded_at DESC LIMIT 1)";
@@ -316,7 +326,7 @@ public class DispenseService {
  private List<Runnable> receiveStop(Actor a,UUID key,UUID order,OrderFeed b,BigDecimal ordered){
   List<Map<String,Object>> waiting=beforeRelease(order);
   boolean authorised=!db.rows("SELECT 1 FROM "+S+"dispenses WHERE order_ref=? AND status='AUTHORIZED'",order).isEmpty();
-  BigDecimal given=db.jdbc.queryForObject("SELECT coalesce(sum(quantity),0) FROM "+S+"dispenses WHERE order_ref=? AND status IN ('HANDED_OVER','RECONCILED') AND given_in_error_at IS NULL",BigDecimal.class,order);
+  BigDecimal given=db.jdbc.queryForObject("SELECT coalesce(sum(coalesce(covers_quantity,quantity)),0) FROM "+S+"dispenses WHERE order_ref=? AND status IN ('HANDED_OVER','RECONCILED') AND given_in_error_at IS NULL",BigDecimal.class,order);
   boolean somethingLeft=!"COMPLETED".equals(b.sourceStatus())&&!authorised&&given.compareTo(ordered)<0;
   if(waiting.isEmpty()&&!somethingLeft)return List.of();
   UUID stop=UUID.randomUUID();
@@ -385,6 +395,34 @@ public class DispenseService {
   });
  }
  /**
+  * The order was checked again after the change that stopped this supply, and it passed: the stop ends by itself (V1581). Only while the supply still waits and nobody has
+  * started to settle the stop; otherwise it is settled by two people as before. A lift that arrives before its stop is refused, so that the relay sends it again, and one
+  * that arrives after a newer stop changes nothing.
+  */
+ public Reply stopLifted(Actor a,UUID key,StopLift b){
+  a.require(Perm.FEED);
+  if(b.sourceEventId()==null||b.dispenseId()==null||b.stopNumber()==null||b.stopNumber()<1)throw new Violation("malformed_request");
+  return db.command(a,key,"stop.lifted",b,()->{
+   int fresh=db.jdbc.update("INSERT INTO "+S+"inbox(cell_id,facility_id,source_event_id,kind,dispense_id) VALUES (?,?,?,'STOP_LIFTED',?) ON CONFLICT DO NOTHING",a.cell(),a.facility(),b.sourceEventId(),b.dispenseId());
+   if(fresh==0)return new Reply(200,m("duplicate",true));
+   // The exception first and then the supply, in the order the people who settle it take them.
+   var open=db.rows("SELECT exception_id,status FROM "+S+"dispense_exceptions WHERE dispense_id=? AND kind='STOP_REQUESTED' AND status<>'RESOLVED' FOR UPDATE",b.dispenseId());
+   Map<String,Object> d=lock(b.dispenseId());
+   long stops=db.jdbc.queryForObject("SELECT count(*) FROM "+S+"inbox WHERE dispense_id=? AND kind='STOP_REQUESTED'",Long.class,b.dispenseId());
+   if(stops<b.stopNumber())throw new Violation("stop_not_received");
+   String status=(String)d.get("status");
+   boolean lift=stops==b.stopNumber()&&open.size()==1&&"OPEN".equals(open.getFirst().get("status"))&&Set.of("CONSUME_PENDING","AUTHORIZED").contains(status);
+   if(lift){
+    UUID ex=Db.uuid(open.getFirst().get("exceptionId"));
+    db.jdbc.update("UPDATE "+S+"dispense_exceptions SET status='RESOLVED',lifted_at=?,row_version=row_version+1 WHERE exception_id=?",db.ts(db.now()),ex);
+    db.jdbc.update("UPDATE "+S+"dispenses SET stop_requested=false,row_version=row_version+1 WHERE dispense_id=?",b.dispenseId());
+    db.audit(a,key,"EXCEPTION",ex,"LIFTED","OPEN","RESOLVED",m("dispenseId",b.dispenseId().toString(),"reason","SAFETY_RECHECK_PASSED"));
+    db.audit(a,key,"DISPENSE",b.dispenseId(),"STOP_LIFTED",status,status,m("reason","SAFETY_RECHECK_PASSED"));
+   }
+   return new Reply(200,m("dispenseId",b.dispenseId(),"lifted",lift,"dispenseStatus",status));
+  });
+ }
+ /**
   * Takes the dispense row lock that handover also takes, so a stop and a handover are always ordered. If the stop is first, handover refuses (here and in the database). If handover is first, the dispense is
   * recorded as handed over and the exception tells a person the handover happened before the stop. M08 sends a stop whatever the state, so every state is accepted and recorded. Returns the status at the moment of the stop.
   */
@@ -406,6 +444,10 @@ public class DispenseService {
  public Reply proposeSubstitution(Actor a,UUID key,UUID order,NewSubstitution b){
   a.require(Perm.RESERVE);
   String given=Domain.code(b.substituteProductCode(),"invalid_code");Domain.text(b.reason(),3,400,"invalid_text");
+  // The dose and the quantity of the new medicine: never taken over from the old one.
+  if(blank(b.doseValue())||blank(b.doseUnitCode())||blank(b.quantity()))throw new Violation("substitution_dose_required");
+  BigDecimal dose=Domain.qty(b.doseValue()),quantity=Domain.qty(b.quantity());
+  if(!UNIT_CODE.matcher(b.doseUnitCode()).matches())throw new Violation("invalid_code");
   List<MedicineCodes.Entry> list=medicines.entries(a);
   return db.command(a,key,"substitution.propose",List.of(order,b),()->{
    Map<String,Object> o=db.one("SELECT order_version,product_code,status FROM "+S+"order_feed WHERE order_ref=? FOR UPDATE",order);
@@ -413,15 +455,20 @@ public class DispenseService {
    // Saved as the medicines-list entry in force, like a batch; a product code of two medicines is refused.
    String sub=MedicineCodes.toSave(list,given);
    if(MedicineCodes.match(list,(String)o.get("productCode")).codes().contains(sub))throw new Violation("substitution_same_product");
+   // The name goes to the ward with the hand-over. Without the list nobody could read there what was given.
+   MedicineCodes.Entry entry=MedicineCodes.named(list,sub);
+   String name=entry==null?null:entry.display();
+   if(name==null){if(medicines.connected()&&MedicineCodes.isEntryId(sub))throw new Violation("medicines_list_unavailable");name=sub;}
    UUID id=UUID.randomUUID();
    // Stamped now: a later change of the setting never changes a proposal, and the database enforces the same (V570).
    boolean alone=onePersonMaySubstitute(list,(String)o.get("productCode"),sub);
-   db.jdbc.update("INSERT INTO "+S+"substitution_approvals(substitution_id,cell_id,facility_id,order_ref,order_version,original_product_code,substitute_product_code,reason,status,requested_by,single_person_allowed) VALUES (?,?,?,?,?,?,?,?,'PROPOSED',?,?)",
-    id,a.cell(),a.facility(),order,o.get("orderVersion"),o.get("productCode"),sub,b.reason(),a.id(),alone);
-   db.audit(a,key,"SUBSTITUTION",id,"PROPOSED",null,"PROPOSED",m("singlePersonAllowed",alone));
+   db.jdbc.update("INSERT INTO "+S+"substitution_approvals(substitution_id,cell_id,facility_id,order_ref,order_version,original_product_code,substitute_product_code,reason,status,requested_by,single_person_allowed,new_dose_value,new_dose_unit_code,new_quantity,substitute_name) VALUES (?,?,?,?,?,?,?,?,'PROPOSED',?,?,?,?,?,?)",
+    id,a.cell(),a.facility(),order,o.get("orderVersion"),o.get("productCode"),sub,b.reason(),a.id(),alone,dose,b.doseUnitCode(),quantity,name.length()>300?name.substring(0,300):name);
+   db.audit(a,key,"SUBSTITUTION",id,"PROPOSED",null,"PROPOSED",m("singlePersonAllowed",alone,"newDose",dose.toPlainString()+" "+b.doseUnitCode(),"newQuantity",quantity.toPlainString()));
    return new Reply(201,m("substitutionId",id,"status","PROPOSED","singlePersonAllowed",alone));
   });
  }
+ private static boolean blank(String v){return v==null||v.isBlank();}
  /** Setting SUBSTITUTION_SECOND_PERSON. "Approved substitute" is a line of the hospital's own list (medicine_relations), in either direction; anything not known asks for two people. */
  private boolean onePersonMaySubstitute(List<MedicineCodes.Entry> list,String original,String substitute){
   String rule=oneCode(SUBSTITUTION_SECOND_PERSON,SUBSTITUTION_RULES,"NOT_APPROVED_SUBSTITUTE");
@@ -434,12 +481,14 @@ public class DispenseService {
  public Reply decideSubstitution(Actor a,UUID key,UUID id,Decide b){
   a.require(Perm.SUBSTITUTION_APPROVE);
   return db.command(a,key,"substitution.decide",List.of(id,b),()->{
-   Map<String,Object> s=db.one("SELECT status,requested_by,single_person_allowed FROM "+S+"substitution_approvals WHERE substitution_id=? FOR UPDATE",id);
+   Map<String,Object> s=db.one("SELECT status,requested_by,single_person_allowed,new_quantity FROM "+S+"substitution_approvals WHERE substitution_id=? FOR UPDATE",id);
    if(a.id().equals(s.get("requestedBy"))){
     if(!Boolean.TRUE.equals(s.get("singlePersonAllowed")))throw new Violation("approver_must_be_independent");
     pharmacistOnly(a); // alone, only a pharmacist
    }
    if(!"PROPOSED".equals(s.get("status")))throw new Violation("invalid_transition");
+   // Asked before doses were written with a change: it can be refused, and asked again with the dose.
+   if(b.approve()&&s.get("newQuantity")==null)throw new Violation("substitution_dose_required");
    String to=b.approve()?"APPROVED":"REJECTED";
    db.jdbc.update("UPDATE "+S+"substitution_approvals SET status=?,decided_by=?,decided_at=? WHERE substitution_id=?",to,a.id(),db.ts(db.now()),id);
    db.audit(a,key,"SUBSTITUTION",id,to,"PROPOSED",to,m());
@@ -457,7 +506,9 @@ public class DispenseService {
   String product=Domain.code(b.productCode(),"invalid_code"),location=Domain.code(b.locationCode(),"invalid_code");
   if(b.orderRef()==null)throw new Violation("malformed_request");
   // Every code that is certain to name this medicine, read before the transaction opens. The dispense keeps the prescribed code.
-  MedicineCodes.Match match=MedicineCodes.match(medicines.entries(a),product);
+  List<MedicineCodes.Entry> list=medicines.entries(a);
+  MedicineCodes.Match match=MedicineCodes.match(list,product);
+  MedicineCodes.Entry named=MedicineCodes.named(list,product);
   // A substitution approved long ago for a product code that names two medicines: it cannot say which one was meant.
   if(match.ambiguous()&&!MedicineCodes.isEntryId(product))throw new Violation("medicine_code_ambiguous",List.of(product));
   return db.command(a,key,"reserve",b,()->{
@@ -468,21 +519,30 @@ public class DispenseService {
    if(!Objects.equals(o.get("unit"),b.unit()))throw new Violation("unit_mismatch");
    if(o.get("unitSystem")==null||!Objects.equals(o.get("unitCode"),b.unit()))throw new Violation("unit_system_required");
    long orderVersion=((Number)o.get("orderVersion")).longValue();
+   BigDecimal ordered=new BigDecimal(o.get("quantity").toString()),newQuantity=null;
    if(!product.equals(o.get("productCode"))){
     if(b.substitutionId()==null)throw new Violation("substitution_required");
-    Map<String,Object> s=db.one("SELECT status,order_ref,order_version,substitute_product_code FROM "+S+"substitution_approvals WHERE substitution_id=?",b.substitutionId());
+    Map<String,Object> s=db.one("SELECT status,order_ref,order_version,substitute_product_code,new_quantity FROM "+S+"substitution_approvals WHERE substitution_id=?",b.substitutionId());
     if(!"APPROVED".equals(s.get("status"))||!b.orderRef().equals(s.get("orderRef"))||orderVersion!=((Number)s.get("orderVersion")).longValue()||!product.equals(s.get("substituteProductCode")))
      throw new Violation("substitution_not_approved");
+    // Approved before the dose of the new medicine was asked: it would be labelled with the old dose, so the change is asked again.
+    if(s.get("newQuantity")==null)throw new Violation("substitution_dose_required");
+    newQuantity=new BigDecimal(s.get("newQuantity").toString());
    }else if(b.substitutionId()!=null)throw new Violation("substitution_not_applicable");
    // Controlled-medicine classification and limits are governed configuration. No active version for the product refuses.
    Map<String,Object> control=productControl(match.codes());
    Map<String,Object> rule=db.map(control.get("body"));
+   // A name on the fixed list is controlled whatever the rule says. When the name cannot be read, "not controlled" cannot be believed.
+   boolean byName=named!=null&&named.controlledName(),controlled=byName||Boolean.TRUE.equals(rule.get("controlled"));
+   if(!controlled&&list==null&&medicines.connected())throw new Violation("medicines_list_unavailable");
    if(!Objects.equals(rule.get("unit"),b.unit()))throw new Violation("unit_mismatch");
    if(q.compareTo(new BigDecimal((String)rule.get("maxDispenseQuantity")))>0)throw new Violation("dispense_limit_exceeded");
-   BigDecimal used=db.jdbc.queryForObject("SELECT coalesce(sum(quantity),0) FROM "+S+"dispenses WHERE order_ref=? AND status NOT IN ('DENIED','RESERVATION_RELEASED') AND given_in_error_at IS NULL",BigDecimal.class,b.orderRef());
+   BigDecimal used=db.jdbc.queryForObject("SELECT coalesce(sum(coalesce(covers_quantity,quantity)),0) FROM "+S+"dispenses WHERE order_ref=? AND status NOT IN ('DENIED','RESERVATION_RELEASED') AND given_in_error_at IS NULL",BigDecimal.class,b.orderRef());
    if(!db.rows("SELECT 1 FROM "+S+"order_holds WHERE order_ref=? AND status='ACTIVE'",b.orderRef()).isEmpty())throw new Violation("order_on_hold");
-   if(used.add(q).compareTo(new BigDecimal(o.get("quantity").toString()))>0)throw new Violation("order_quantity_exceeded");
-   boolean partial=used.add(q).compareTo(new BigDecimal(o.get("quantity").toString()))<0;
+   // The share of the prescription this supply covers: its own quantity, or for a changed medicine the same part of the new quantity (V1580).
+   BigDecimal covers=newQuantity==null?null:share(b.substitutionId(),q,newQuantity,ordered,used),counted=covers==null?q:covers;
+   if(used.add(counted).compareTo(ordered)>0)throw new Violation("order_quantity_exceeded");
+   boolean partial=used.add(counted).compareTo(ordered)<0;
    String partialReason=b.partialReasonCode()==null||b.partialReasonCode().isBlank()?null:Domain.code(b.partialReasonCode(),"invalid_code");
    if(partial){if(partialReason==null){if(!Boolean.TRUE.equals(b.restFollows())&&partialReasonRequired())throw new Violation("partial_reason_required");}else if(!partialReasons().contains(partialReason))throw new Violation("invalid_code");}
    List<Object> find=new ArrayList<>(match.codes());find.addAll(List.of(location,b.unit(),db.today()));
@@ -497,17 +557,29 @@ public class DispenseService {
    UUID id=UUID.randomUUID();
    UUID patient=Db.uuid(o.get("patientRef"));
    // Stamped now, so a later change of the setting never changes a dispense already under way, and the database can enforce it.
-   boolean twoPeople=Boolean.TRUE.equals(rule.get("controlled"))||Boolean.TRUE.equals(rule.get("witnessRequired"))||secondPersonForAll();
+   boolean twoPeople=controlled||Boolean.TRUE.equals(rule.get("witnessRequired"))||secondPersonForAll();
    String digest=Db.sha(String.join("|",id.toString(),b.orderRef().toString(),Long.toString(orderVersion),patient.toString(),product,batch.toString(),q.toPlainString(),b.unit()));
-   db.jdbc.update("INSERT INTO "+S+"dispenses(dispense_id,cell_id,facility_id,order_ref,order_version,patient_ref,product_code,batch_id,location_code,quantity,unit,unit_system,unit_code,substitution_id,control_config_id,witness_required,second_person_required,reservation_digest,status,reserved_by,partial_reason_code,counselling_blocks_handover) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'RESERVED',?,?,?)",
-    id,a.cell(),a.facility(),b.orderRef(),orderVersion,patient,product,batch,location,q,b.unit(),o.get("unitSystem"),o.get("unitCode"),b.substitutionId(),Db.uuid(control.get("configId")),Boolean.TRUE.equals(rule.get("controlled"))||Boolean.TRUE.equals(rule.get("witnessRequired")),twoPeople,digest,a.id(),partial?partialReason:null,counsellingBlocksHandover());
+   db.jdbc.update("INSERT INTO "+S+"dispenses(dispense_id,cell_id,facility_id,order_ref,order_version,patient_ref,product_code,batch_id,location_code,quantity,unit,unit_system,unit_code,substitution_id,control_config_id,witness_required,second_person_required,reservation_digest,status,reserved_by,partial_reason_code,counselling_blocks_handover,covers_quantity,controlled_by_name) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'RESERVED',?,?,?,?,?)",
+    id,a.cell(),a.facility(),b.orderRef(),orderVersion,patient,product,batch,location,q,b.unit(),o.get("unitSystem"),o.get("unitCode"),b.substitutionId(),Db.uuid(control.get("configId")),controlled||Boolean.TRUE.equals(rule.get("witnessRequired")),twoPeople,digest,a.id(),partial?partialReason:null,counsellingBlocksHandover(),covers,byName);
    ledger(a,batch,location,"RESERVE",BigDecimal.ZERO,q,id);
-   UUID counselling=needCounselling(a,id,b.orderRef(),patient,product,Boolean.TRUE.equals(rule.get("controlled")));
+   UUID counselling=needCounselling(a,id,b.orderRef(),patient,product,controlled);
    Object saved=fefo.getFirst().get("productCode");
    db.audit(a,key,"DISPENSE",id,"RESERVED",null,"RESERVED",product.equals(saved)?m("orderVersion",orderVersion):m("orderVersion",orderVersion,"batchCode",saved));
    if(counselling!=null)db.audit(a,key,"COUNSELLING",counselling,"RECORDED",null,"WAITING",m("patientRef",patient.toString()));
    return new Reply(201,m("dispenseId",id,"batchId",batch,"status","RESERVED","reservationDigest",digest));
   });
+ }
+ /**
+  * How much of the prescribed quantity q of the changed medicine covers. The new quantity stands for everything that was still to give when the first box
+  * of it was reserved; the last box covers exactly the rest, so nothing is left over by rounding.
+  */
+ private BigDecimal share(UUID substitution,BigDecimal q,BigDecimal newQuantity,BigDecimal ordered,BigDecimal used){
+  Map<String,Object> so=db.one("SELECT coalesce(sum(quantity),0) AS given,coalesce(sum(coalesce(covers_quantity,quantity)),0) AS covered FROM "+S+"dispenses WHERE substitution_id=? AND status NOT IN ('DENIED','RESERVATION_RELEASED') AND given_in_error_at IS NULL",substitution);
+  BigDecimal given=new BigDecimal(so.get("given").toString()),covered=new BigDecimal(so.get("covered").toString()),whole=ordered.subtract(used.subtract(covered));
+  int left=given.add(q).compareTo(newQuantity);
+  if(left>0||whole.compareTo(covered)<=0)throw new Violation("order_quantity_exceeded");
+  if(left==0)return whole.subtract(covered);
+  return whole.multiply(q).divide(newQuantity,4,java.math.RoundingMode.DOWN).max(new BigDecimal("0.0001"));
  }
  private static String marks(int n){return String.join(",",Collections.nCopies(n,"?"));}
  /**
@@ -689,7 +761,7 @@ public class DispenseService {
    if(!"RESERVED".equals(d.get("status")))throw new Violation("invalid_transition");
    if(Boolean.TRUE.equals(d.get("stopRequested")))throw new Violation("stop_requested");
    if(d.get("unitSystem")==null||d.get("unitCode")==null)throw new Violation("unit_system_required");
-   TicketRequest ticket=new TicketRequest(ReleaseAuthority.commandId(id,"issue"),id,Db.uuid(d.get("orderRef")),((Number)d.get("orderVersion")).longValue(),Db.uuid(d.get("patientRef")),(String)d.get("reservationDigest"),new Quantity(new BigDecimal(d.get("quantity").toString()),(String)d.get("unitSystem"),(String)d.get("unitCode")));
+   TicketRequest ticket=new TicketRequest(ReleaseAuthority.commandId(id,"issue"),id,Db.uuid(d.get("orderRef")),((Number)d.get("orderVersion")).longValue(),Db.uuid(d.get("patientRef")),(String)d.get("reservationDigest"),new Quantity(covered(d),(String)d.get("unitSystem"),(String)d.get("unitCode")));
    boolean changed=d.get("substitutionId")!=null;
    return new Asking(ticket,changed?(String)d.get("productCode"):null,changed?otherOrders(ticket.orderRef(),ticket.patientRef()):List.of());
   });
@@ -732,6 +804,8 @@ public class DispenseService {
   });
  }
 
+ /** The part of the prescription this dispense stands for, as the prescribing service counts it. */
+ private static BigDecimal covered(Map<String,Object> d){return new BigDecimal((d.get("coversQuantity")==null?d.get("quantity"):d.get("coversQuantity")).toString());}
  private record Consuming(ConsumeRequest request,Reply earlier,boolean expired){}
 
  /**
@@ -885,7 +959,7 @@ public class DispenseService {
  private boolean recipientNameRequired(UUID dispense){
   String rule=oneCode(RECIPIENT_NAME_REQUIRED,RECIPIENT_NAME_RULES,"CONTROLLED");
   if(!"CONTROLLED".equals(rule))return "ALWAYS".equals(rule);
-  return !db.rows("SELECT 1 FROM "+S+"dispenses d JOIN "+S+"governed_config_versions c ON c.cell_id=d.cell_id AND c.facility_id=d.facility_id AND c.config_id=d.control_config_id WHERE d.dispense_id=? AND c.body->>'controlled'='true'",dispense).isEmpty();
+  return !db.rows("SELECT 1 FROM "+S+"dispenses d LEFT JOIN "+S+"governed_config_versions c ON c.cell_id=d.cell_id AND c.facility_id=d.facility_id AND c.config_id=d.control_config_id WHERE d.dispense_id=? AND (d.controlled_by_name OR c.body->>'controlled'='true')",dispense).isEmpty();
  }
  /** For the audit record: who confirmed as witness and how, and the workstation's own time. */
  private static Map<String,Object> handoverNotes(Handover b,String basis,String unpaid){
@@ -903,11 +977,14 @@ public class DispenseService {
  }
  /** Contract 4.4, with no transaction open. The local handover is already durable, so a failure here is reported and retried, and never touches stock. */
  private boolean confirmToM08(Actor a,UUID key,UUID id){
-  List<Map<String,Object>> pending=db.scoped(a,()->db.rows("SELECT t.ticket_id,h.actor_id,h.occurred_at,h.quantity,d.unit_system,d.unit_code FROM "+S+"handovers h JOIN "+S+"dispenses d ON d.cell_id=h.cell_id AND d.facility_id=h.facility_id AND d.dispense_id=h.dispense_id "+
+  List<Map<String,Object>> pending=db.scoped(a,()->db.rows("SELECT t.ticket_id,h.actor_id,h.occurred_at,h.quantity,d.covers_quantity,d.unit_system,d.unit_code,v.substitute_name,v.new_dose_value,v.new_dose_unit_code FROM "+S+"handovers h JOIN "+S+"dispenses d ON d.cell_id=h.cell_id AND d.facility_id=h.facility_id AND d.dispense_id=h.dispense_id "+
+   "LEFT JOIN "+S+"substitution_approvals v ON v.cell_id=d.cell_id AND v.facility_id=d.facility_id AND v.substitution_id=d.substitution_id "+
    "JOIN "+S+"release_tickets t ON t.cell_id=h.cell_id AND t.facility_id=h.facility_id AND t.dispense_id=h.dispense_id WHERE h.dispense_id=? AND h.source='NORMAL' AND t.status='CONSUMED' AND d.m08_handover_confirmed_at IS NULL",id));
   if(pending.isEmpty())return db.scoped(a,()->!db.rows("SELECT 1 FROM "+S+"dispenses WHERE dispense_id=? AND m08_handover_confirmed_at IS NOT NULL",id).isEmpty());
   Map<String,Object> h=pending.getFirst();
-  try{authority.confirmHandover(a,ReleaseAuthority.commandId(id,"handover-confirmation"),Db.uuid(h.get("ticketId")),id,Db.uuid(h.get("actorId")),Instant.parse((String)h.get("occurredAt")),new Quantity(new BigDecimal(h.get("quantity").toString()),(String)h.get("unitSystem"),(String)h.get("unitCode")));}
+  try{authority.confirmHandover(a,ReleaseAuthority.commandId(id,"handover-confirmation"),Db.uuid(h.get("ticketId")),id,Db.uuid(h.get("actorId")),Instant.parse((String)h.get("occurredAt")),new Quantity(covered(h),(String)h.get("unitSystem"),(String)h.get("unitCode")),
+   // The ward reads the medicine that was given and its own dose, not only the prescribed one.
+   h.get("substituteName")==null?null:new ReleaseAuthority.ProductGiven((String)h.get("substituteName"),new BigDecimal(h.get("newDoseValue").toString()).stripTrailingZeros(),(String)h.get("newDoseUnitCode")));}
   catch(RuntimeException e){return false;}
   return db.scoped(a,()->{
    db.jdbc.update("UPDATE "+S+"dispenses SET m08_handover_confirmed_at=?,row_version=row_version+1 WHERE dispense_id=? AND m08_handover_confirmed_at IS NULL",db.ts(db.now()),id);
@@ -1046,7 +1123,7 @@ public class DispenseService {
   return db.scoped(a,()->{
    Map<String,Object> out=new LinkedHashMap<>(db.one("SELECT order_ref,patient_ref,order_version,product_code,status,source_status,received_at FROM "+S+"order_feed WHERE order_ref=?",order));
    out.put("holds",db.rows("SELECT hold_id,reason,status,held_by,held_at,released_by,released_at,release_reason FROM "+S+"order_holds WHERE order_ref=? ORDER BY held_at DESC LIMIT 20",order));
-   out.put("substitutions",db.rows("SELECT substitution_id,order_version,original_product_code,substitute_product_code,reason,status,requested_by,requested_at,decided_by,decided_at FROM "+S+"substitution_approvals WHERE order_ref=? ORDER BY requested_at DESC LIMIT 20",order));
+   out.put("substitutions",db.rows("SELECT substitution_id,order_version,original_product_code,substitute_product_code,substitute_name,new_dose_value,new_dose_unit_code,new_quantity,reason,status,requested_by,requested_at,decided_by,decided_at FROM "+S+"substitution_approvals WHERE order_ref=? ORDER BY requested_at DESC LIMIT 20",order));
    out.put("questions",db.rows("SELECT question_id,reason_code,message,status,asked_by,asked_at,reply_text,replied_by,replied_at,doctor_told_at FROM "+S+"order_questions WHERE order_ref=? ORDER BY asked_at DESC LIMIT 20",order));
    out.put("stops",db.rows("SELECT stop_id,source_status,status,received_at,what_was_done,closed_by,closed_at FROM "+S+"order_stops WHERE order_ref=? ORDER BY received_at DESC LIMIT 20",order));
    out.put("notSupplied",db.rows("SELECT record_id,order_version,reason_code,note,quantity,recorded_by,recorded_at FROM "+S+"not_supplied_records WHERE order_ref=? ORDER BY recorded_at DESC LIMIT 20",order));
@@ -1282,7 +1359,8 @@ public class DispenseService {
    "(CASE WHEN o.prescription_no IS NULL THEN 1 ELSE (SELECT count(*) FROM "+S+"order_feed i WHERE i.cell_id=o.cell_id AND i.facility_id=o.facility_id AND i.patient_ref=o.patient_ref AND i.prescription_no=o.prescription_no) END) AS prescription_items,"+
    "stop.stop_id AS order_stop_id,stop.received_at AS stop_received_at,(stop.stop_id IS NOT NULL OR EXISTS("+liveException+")) AS stop_requested,"+
    // The approved change of medicine for this version of the prescription: the dispense drawer gives this one. A newer proposal still waits for its approver.
-   "sub.substitution_id AS approved_substitution_id,sub.substitute_product_code AS approved_substitute_code,"+
+   "sub.substitution_id AS approved_substitution_id,sub.substitute_product_code AS approved_substitute_code,sub.new_quantity AS approved_quantity,sub.new_dose_value AS approved_dose_value,sub.new_dose_unit_code AS approved_dose_unit_code,"+
+   "(SELECT coalesce(sum(g.quantity),0) FROM "+S+"dispenses g WHERE g.cell_id=o.cell_id AND g.facility_id=o.facility_id AND g.substitution_id=sub.substitution_id AND g.status NOT IN ('DENIED','RESERVATION_RELEASED') AND g.given_in_error_at IS NULL) AS approved_supplied_quantity,"+
    "EXISTS(SELECT 1 FROM "+S+"substitution_approvals p WHERE p.cell_id=o.cell_id AND p.facility_id=o.facility_id AND p.order_ref=o.order_ref AND p.order_version=o.order_version AND p.status='PROPOSED') AS substitution_waiting,"+
    // waiting: still to give (or a stop to settle). A part supply stays here with what was given; a finished one only follows in the short list after it.
    "o.waiting,o.supplied_at,"+SUPPLIED+" AS supplied_quantity,"+
@@ -1305,7 +1383,7 @@ public class DispenseService {
    "SELECT x.order_ref FROM "+S+"dispense_exceptions e JOIN "+S+"dispenses x ON x.cell_id=e.cell_id AND x.facility_id=e.facility_id AND x.dispense_id=e.dispense_id WHERE e.kind='STOP_REQUESTED' AND e.status<>'RESOLVED') "+
    "ORDER BY f.updated_at LIMIT 200)) o "+
    "LEFT JOIN "+S+"order_stops stop ON stop.cell_id=o.cell_id AND stop.facility_id=o.facility_id AND stop.order_ref=o.order_ref AND stop.status='OPEN' "+
-   "LEFT JOIN LATERAL (SELECT v.substitution_id,v.substitute_product_code FROM "+S+"substitution_approvals v WHERE v.cell_id=o.cell_id AND v.facility_id=o.facility_id AND v.order_ref=o.order_ref AND v.order_version=o.order_version AND v.status='APPROVED' ORDER BY v.decided_at DESC,v.substitution_id LIMIT 1) sub ON true "+
+   "LEFT JOIN LATERAL (SELECT v.substitution_id,v.substitute_product_code,v.new_quantity,v.new_dose_value,v.new_dose_unit_code FROM "+S+"substitution_approvals v WHERE v.cell_id=o.cell_id AND v.facility_id=o.facility_id AND v.order_ref=o.order_ref AND v.order_version=o.order_version AND v.status='APPROVED' ORDER BY v.decided_at DESC,v.substitution_id LIMIT 1) sub ON true "+
    "LEFT JOIN LATERAL (SELECT d.status,d.dispense_id,d.reserved_at FROM "+S+"dispenses d "+
    "WHERE d.cell_id=o.cell_id AND d.facility_id=o.facility_id AND d.order_ref=o.order_ref "+
    "ORDER BY d.reserved_at DESC,d.dispense_id DESC LIMIT 1) latest ON true ORDER BY o.waiting DESC,"+URGENT+" DESC,o.updated_at DESC")));
@@ -1336,8 +1414,10 @@ public class DispenseService {
   a.require(Perm.READ);
   return db.scoped(a,()->db.whole(DISPENSE_ROWS+"WHERE d.patient_ref=? ORDER BY coalesce(h.occurred_at,d.reserved_at) DESC,d.dispense_id",patient));
  }
+ /** The quantity "d" is a part of: the prescribed one, or the quantity of the changed medicine. */
+ private static final String ORDERED="coalesce((SELECT v.new_quantity FROM "+S+"substitution_approvals v WHERE v.cell_id=d.cell_id AND v.facility_id=d.facility_id AND v.substitution_id=d.substitution_id),o.quantity)";
  /** What was ordered, when and by whom it was handed over, and from which batch: the drawn "Given today", "(20 of 30)" and the medicine record. */
- private static final String DISPENSE_ROWS="SELECT d.dispense_id,d.order_ref,"+PRESCRIPTION_NUMBER+" AS prescription_number,d.patient_ref,d.product_code,d.quantity,o.quantity AS ordered_quantity,d.unit,d.status,d.stop_requested,d.given_in_error_at,d.partial_reason_code,d.reserved_by,d.reserved_at,d.prepared_by,"+
+ private static final String DISPENSE_ROWS="SELECT d.dispense_id,d.order_ref,"+PRESCRIPTION_NUMBER+" AS prescription_number,d.patient_ref,d.product_code,d.quantity,"+ORDERED+" AS ordered_quantity,d.unit,d.status,d.stop_requested,d.given_in_error_at,d.partial_reason_code,d.reserved_by,d.reserved_at,d.prepared_by,"+
    "b.batch_no,b.expiry_date,h.actor_id AS handed_over_by,h.occurred_at AS handed_over_at,h.recipient_ref FROM "+S+"dispenses d "+
    "JOIN "+S+"order_feed o ON o.cell_id=d.cell_id AND o.facility_id=d.facility_id AND o.order_ref=d.order_ref "+
    "JOIN "+S+"batches b ON b.cell_id=d.cell_id AND b.facility_id=d.facility_id AND b.batch_id=d.batch_id "+
@@ -1348,19 +1428,19 @@ public class DispenseService {
   */
  public List<Map<String,Object>> substitutionList(Actor a){
   a.require(Perm.READ);
-  return db.scoped(a,()->disclosed(a,"SUBSTITUTIONS",db.rows("SELECT v.substitution_id,v.order_ref,v.original_product_code,v.substitute_product_code,v.reason,v.status,v.single_person_allowed,v.requested_by,v.requested_at,v.decided_by,v.decided_at,o.patient_ref,o.patient_label "+
+  return db.scoped(a,()->disclosed(a,"SUBSTITUTIONS",db.rows("SELECT v.substitution_id,v.order_ref,v.original_product_code,v.substitute_product_code,v.new_dose_value,v.new_dose_unit_code,v.new_quantity,v.reason,v.status,v.single_person_allowed,v.requested_by,v.requested_at,v.decided_by,v.decided_at,o.patient_ref,o.patient_label "+
    "FROM "+S+"substitution_approvals v JOIN "+S+"order_feed o ON o.cell_id=v.cell_id AND o.facility_id=v.facility_id AND o.order_ref=v.order_ref AND o.order_version=v.order_version AND o.status='ACTIVE' "+
    "ORDER BY (v.status<>'PROPOSED'),v.requested_at DESC LIMIT 200")));
  }
  public List<Map<String,Object>> substitutionsOf(Actor a,UUID order){
   requireOrderRead(a,order);
-  return db.scoped(a,()->db.rows("SELECT substitution_id,order_ref,order_version,original_product_code,substitute_product_code,reason,status,requested_at FROM "+S+"substitution_approvals WHERE order_ref=? ORDER BY requested_at DESC LIMIT 100",order));
+  return db.scoped(a,()->db.rows("SELECT substitution_id,order_ref,order_version,original_product_code,substitute_product_code,new_dose_value,new_dose_unit_code,new_quantity,reason,status,requested_at FROM "+S+"substitution_approvals WHERE order_ref=? ORDER BY requested_at DESC LIMIT 100",order));
  }
  /** One dispense with its tickets, decision, handover, holds and questions. */
  public Map<String,Object> detail(Actor a,UUID id){
   a.require(Perm.READ);
   return db.scoped(a,()->{
-   Map<String,Object> out=new LinkedHashMap<>(db.one("SELECT d.dispense_id,d.order_ref,d.order_version,d.patient_ref,d.product_code,d.batch_id,b.batch_no,b.expiry_date,d.location_code,d.quantity,d.unit,d.substitution_id,"+WITNESS+" AS witness_required,d.reservation_digest,d.status,d.stop_requested,d.preparation_checks,d.prepared_by,d.handed_over_by,d.reconciled_by,d.reserved_by,d.reserved_at,d.partial_reason_code,d.reservation_release_reason,d.counselling_blocks_handover,d.release_checked_by,"+SECOND_PERSON+" AS second_person_required,"+PRESCRIPTION_NUMBER+" AS prescription_number,o.quantity AS ordered_quantity FROM "+S+"dispenses d JOIN "+S+"order_feed o ON o.cell_id=d.cell_id AND o.facility_id=d.facility_id AND o.order_ref=d.order_ref JOIN "+S+"batches b ON b.cell_id=d.cell_id AND b.facility_id=d.facility_id AND b.batch_id=d.batch_id WHERE d.dispense_id=?",id));
+   Map<String,Object> out=new LinkedHashMap<>(db.one("SELECT d.dispense_id,d.order_ref,d.order_version,d.patient_ref,d.product_code,d.batch_id,b.batch_no,b.expiry_date,d.location_code,d.quantity,d.unit,d.substitution_id,"+WITNESS+" AS witness_required,d.reservation_digest,d.status,d.stop_requested,d.preparation_checks,d.prepared_by,d.handed_over_by,d.reconciled_by,d.reserved_by,d.reserved_at,d.partial_reason_code,d.reservation_release_reason,d.counselling_blocks_handover,d.release_checked_by,"+SECOND_PERSON+" AS second_person_required,"+PRESCRIPTION_NUMBER+" AS prescription_number,"+ORDERED+" AS ordered_quantity,sv.original_product_code,sv.new_dose_value,sv.new_dose_unit_code FROM "+S+"dispenses d LEFT JOIN "+S+"substitution_approvals sv ON sv.cell_id=d.cell_id AND sv.facility_id=d.facility_id AND sv.substitution_id=d.substitution_id JOIN "+S+"order_feed o ON o.cell_id=d.cell_id AND o.facility_id=d.facility_id AND o.order_ref=d.order_ref JOIN "+S+"batches b ON b.cell_id=d.cell_id AND b.facility_id=d.facility_id AND b.batch_id=d.batch_id WHERE d.dispense_id=?",id));
    out.put("tickets",db.rows("SELECT ticket_id,safety_revision,order_version,expires_at,status,issued_at FROM "+S+"release_tickets WHERE dispense_id=? ORDER BY issued_at DESC",id));
    out.put("decision",db.rows("SELECT outcome,safety_revision,denial_code,recorded_by,recorded_at FROM "+S+"release_decisions WHERE dispense_id=?",id));
    out.put("handover",db.rows("SELECT source,recipient_ref,collected_by,recipient_name,recipient_phone,recipient_check_code,quantity,witness_id,actor_id,occurred_at FROM "+S+"handovers WHERE dispense_id=?",id));

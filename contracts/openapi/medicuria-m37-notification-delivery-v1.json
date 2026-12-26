@@ -535,6 +535,14 @@
             "format": "date-time",
             "description": "urgent external message raised in the local inbox; the transport state is unchanged"
           },
+          "last_called_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When the alert was last called again because nobody acknowledged it (V1645); null when it was not"
+          },
           "type": {
             "type": "string",
             "description": "Notification type derived by the service from the stored template_ref (NotificationTypeRules): M11_* RESULTS, M12_* IMAGING, M06_* PATIENT_SAFETY, M03_QUEUE_CALLED PATIENTS, M14_* HANDOVER, staff-message MESSAGES, M40_*/OHN_* SYSTEM, otherwise OTHER"
@@ -659,6 +667,25 @@
               "ALWAYS",
               "OFF"
             ]
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "CriticalRepeatRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "minutes",
+          "expectedRevision"
+        ],
+        "properties": {
+          "minutes": {
+            "type": "integer",
+            "minimum": 5,
+            "maximum": 60
           },
           "expectedRevision": {
             "type": "integer",
@@ -2474,6 +2501,129 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/CriticalNoteRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "revision"
+                  ],
+                  "properties": {
+                    "revision": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Access denied"
+          },
+          "409": {
+            "description": "Conflicting or stale state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/connectors/M37/settings/critical-repeat": {
+      "get": {
+        "operationId": "NotificationDeliveryApi_criticalRepeat",
+        "summary": "Minutes between two calls of a critical alert nobody acknowledged (default 10); it is repeated until somebody acknowledges it (V1645)",
+        "tags": [
+          "M37 notification delivery"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "NotificationDeliveryApi",
+        "x-required-permission": "m37:deliver",
+        "x-scope-policy": "Validated OIDC JWT AND current workforce grant; cell/facility from the grant only (never from the request); PostgreSQL FORCE RLS",
+        "responses": {
+          "200": {
+            "description": "Current interval and settings revision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "minutes",
+                    "revision"
+                  ],
+                  "properties": {
+                    "minutes": {
+                      "type": "integer",
+                      "minimum": 5,
+                      "maximum": 60
+                    },
+                    "revision": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Access denied"
+          },
+          "409": {
+            "description": "Conflicting or stale state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "NotificationDeliveryApi_putCriticalRepeat",
+        "summary": "Change the repeat interval of unanswered critical alerts (m37:approve, optimistic revision; audited by trigger in the same transaction)",
+        "tags": [
+          "M37 notification delivery"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "NotificationDeliveryApi",
+        "x-required-permission": "m37:approve",
+        "x-scope-policy": "Validated OIDC JWT AND current workforce grant; cell/facility from the grant only (never from the request); PostgreSQL FORCE RLS",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CriticalRepeatRequest"
               }
             }
           }
@@ -5757,15 +5907,31 @@
                     },
                     "otherRoles": {
                       "type": "array",
-                      "description": "Who answers ordinary messages, by role: PATIENT_PORTAL_DESK, CRITICAL_LIMIT_REVIEWER, IMAGING_PRICE_REVIEWER (a price imaging asks finance to change), and STAFF_ with the code of each announcement group. Changed with the same PUT, under roles. gapFrom is always null: nobody has to be on duty for them.",
+                      "description": "Who answers ordinary messages, by role: PATIENT_PORTAL_DESK, CRITICAL_LIMIT_REVIEWER, IMAGING_PRICE_REVIEWER (a price imaging asks finance to change), TRANSPORT_TEAM (an emergency ambulance request), and STAFF_ with the code of each announcement group. Changed with the same PUT, under roles. gapFrom is always null: nobody has to be on duty for them.",
                       "items": {
                         "type": "object",
-                        "required": ["role", "jobs", "holders"],
+                        "required": [
+                          "role",
+                          "jobs",
+                          "holders"
+                        ],
                         "properties": {
-                          "role": {"type": "string"},
-                          "jobs": {"type": "array", "items": {"type": "string"}},
-                          "holders": {"type": "integer", "minimum": 0},
-                          "gapFrom": {"type": "null"}
+                          "role": {
+                            "type": "string"
+                          },
+                          "jobs": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "holders": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "gapFrom": {
+                            "type": "null"
+                          }
                         }
                       }
                     }

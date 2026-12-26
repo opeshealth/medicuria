@@ -13,7 +13,7 @@
   "readApi": "GET /api/v1/hr/facility-settings",
   "writeApi": "POST /api/v1/hr/facility-settings/{key}",
   "screenId": "M24-S03",
-  "permission": "m24:roster_manage",
+  "permission": "m24:rules_manage",
   "effect": "immediate",
   "clinical": false,
   "basis": "Shortest real path (AGENTS §4): the director names the head and it applies; a hospital that wants a second signature switches it on. Self-approval is refused either way (database check V1520)."

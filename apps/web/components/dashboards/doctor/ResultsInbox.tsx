@@ -4,7 +4,7 @@
  * buttons (All, Laboratory, Blood, X-ray & CT, Ultrasound, Heart), the numbered list (#, Patient, MRN, Result with its department under it,
  * Time, Flag, Open) and the two charts (a ring of what is to review by kind, and critical against others). Critical results come first.
  *
- * Reads: open critical laboratory values (/api/lab/proxy/critical/open), verified laboratory orders (/api/lab/proxy/orders/status/VERIFIED), verified
+ * Reads: open critical laboratory values (/api/lab/proxy/critical/open), laboratory orders with a verified or outside result, finished or not (/api/lab/proxy/orders/status/WITH_RESULTS), verified
  * imaging reports (/api/imaging/proxy/worklists/results), blood bank results of the patients this doctor asked blood for, the laboratory's expected
  * results and this doctor's own imaging requests (Waiting), and the results this doctor reviewed (clinical-core V1172). Each read is gated by its
  * service; a refused or failed read is said in words, never shown as no results.
@@ -23,7 +23,7 @@ import {bff} from "../../../lib/clinical-bff";
 import {intentIds} from "../../../lib/uuid";
 import {serverMessage} from "../../../lib/clinical/server-message";
 import {useCurrentStaff} from "../../app-shell/CurrentStaff";
-import {SOURCES,camelKeys,fullLists,imagingState,markCritical,resultsToReview,type Result} from "../../../lib/dashboards/doctor.mjs";
+import {SOURCES,camelKeys,fullLists,imagingState,labVersion,markCritical,resultsToReview,type Result} from "../../../lib/dashboards/doctor.mjs";
 import {rowFacts} from "../../../lib/consultation/queue-row-words.mjs";
 import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
@@ -49,7 +49,7 @@ const TEXT={
   none:"No result is waiting for your review.",reading:"Reading results…",notListed:"The result of this message is not in your lists. It may have been withdrawn, the patient may no longer be in your care, or the list may be full. Look in the patient’s record.",listFull:"These lists are full: {which}. More may be waiting than is shown here. Look in the patient’s record.",fullOf:{labResults:"laboratory results",labCritical:"critical laboratory values",imagingResults:"imaging reports",imagingRequests:"imaging requests",medication:"prescriptions"},
   failed:"Some results could not be read. This does not mean there are none: {which}.",denied:"Your role cannot read: {which}.",
   srcLab:"laboratory",srcImaging:"imaging",
-  waitingNotYet:"The results you are waiting for could not be read. This does not mean there are none.",waitingNone:"No laboratory result is awaited.",test:"Test",due:"Due",overdue:"Overdue",waitTitle:"Requested, not back yet",request:"Request",sent:"Sent",department:"Department",remind:"Remind",reminded:"Reminder sent to the department.",remindFailed:"The reminder was not sent: ",remindTitle:"Result still awaited",chaseFailed:"The reminder was sent, but it could not be noted on the laboratory’s list.",waitPart:"Only the first {n} awaited laboratory results are shown.",
+  waitingNotYet:"The results you are waiting for could not be read. This does not mean there are none.",waitingNone:"No laboratory result is awaited.",test:"Test",due:"Due",overdue:"Overdue",waitTitle:"Requested, not back yet",entered:"Entered, waiting for a second person",request:"Request",sent:"Sent",department:"Department",remind:"Remind",reminded:"Reminder sent to the department.",remindFailed:"The reminder was not sent: ",remindTitle:"Result still awaited",chaseFailed:"The reminder was sent, but it could not be noted on the laboratory’s list.",waitPart:"Only the first {n} awaited laboratory results are shown.",
   reviewedPart:"Your reviewed results could not be read. Only critical laboratory results you acknowledged are listed.",reviewedNone:"You have not reviewed a result yet.",reviewedCut:"Only your 500 newest reviewed results are shown.",flagReviewed:"Reviewed",view:"View",doneOne:"{n} reviewed",bloodOthers:"{n} blood bank result(s) belong to patients you did not ask blood for; they are on the blood bank screens.",
   deptBlood:"Blood bank",bloodNotYet:"The blood bank’s results could not be read. This does not mean there are none.",grouping:"Blood group",crossmatch:"Crossmatch",
   labReports:"Laboratory reports",imgRequests:"Imaging requests",imgRequestsLine:"What was asked of radiology: the imaging requests the service lets you read, newest first",requested:"Requested",noImgRequests:"No imaging request.",openRequest:"Open request",imgReports:"Imaging reports",labReportsLine:"Verified reports and amendments",imgReportsLine:"Radiology reports and amendments",study:"Study",released:"Released",reported:"Reported",state:"State",verified:"Verified",openReport:"Open report",noLabReports:"No verified laboratory report.",noImgReports:"No verified imaging report.",charts:"Result charts",byKind:"To review, by kind",critVsOther:"Critical against others",other:"Other",imaging:"Imaging"},
@@ -61,7 +61,7 @@ const TEXT={
   none:"Aucun résultat n’attend votre examen.",reading:"Lecture des résultats…",notListed:"Le résultat de ce message n’est pas dans vos listes. Il a peut-être été retiré, vous ne suivez peut-être plus ce patient, ou la liste est pleine. Regardez dans le dossier du patient.",listFull:"Ces listes sont pleines : {which}. Il peut y en avoir plus que ce qui est affiché ici. Regardez dans le dossier du patient.",fullOf:{labResults:"résultats de laboratoire",labCritical:"valeurs critiques de laboratoire",imagingResults:"comptes rendus d’imagerie",imagingRequests:"demandes d’imagerie",medication:"ordonnances"},
   failed:"Certains résultats n’ont pas pu être lus. Cela ne signifie pas qu’il n’y en a aucun : {which}.",denied:"Votre rôle ne peut pas lire : {which}.",
   srcLab:"laboratoire",srcImaging:"imagerie",
-  waitingNotYet:"Les résultats attendus n’ont pas pu être lus. Cela ne veut pas dire qu’il n’y en a aucun.",waitingNone:"Aucun résultat de laboratoire attendu.",test:"Examen",due:"Prévu",overdue:"En retard",waitTitle:"Demandés, pas encore rendus",request:"Demande",sent:"Envoyée",department:"Service",remind:"Relancer",reminded:"Rappel envoyé au service.",remindFailed:"Le rappel n’a pas été envoyé : ",remindTitle:"Résultat toujours attendu",chaseFailed:"Le rappel est envoyé, mais il n’a pas pu être noté sur la liste du laboratoire.",waitPart:"Seuls les {n} premiers résultats de laboratoire attendus sont affichés.",
+  waitingNotYet:"Les résultats attendus n’ont pas pu être lus. Cela ne veut pas dire qu’il n’y en a aucun.",waitingNone:"Aucun résultat de laboratoire attendu.",test:"Examen",due:"Prévu",overdue:"En retard",waitTitle:"Demandés, pas encore rendus",entered:"Saisi, en attente d’une deuxième personne",request:"Demande",sent:"Envoyée",department:"Service",remind:"Relancer",reminded:"Rappel envoyé au service.",remindFailed:"Le rappel n’a pas été envoyé : ",remindTitle:"Résultat toujours attendu",chaseFailed:"Le rappel est envoyé, mais il n’a pas pu être noté sur la liste du laboratoire.",waitPart:"Seuls les {n} premiers résultats de laboratoire attendus sont affichés.",
   reviewedPart:"Vos résultats examinés n’ont pas pu être lus. Seuls les résultats critiques de laboratoire dont vous avez accusé réception figurent ici.",reviewedNone:"Vous n’avez encore examiné aucun résultat.",reviewedCut:"Seuls vos 500 derniers résultats examinés sont affichés.",flagReviewed:"Examiné",view:"Voir",doneOne:"{n} : examiné",bloodOthers:"{n} résultat(s) de la banque de sang concernent des patients pour qui vous n’avez pas demandé de sang ; ils sont sur les écrans de la banque de sang.",
   deptBlood:"Banque de sang",bloodNotYet:"Les résultats de la banque de sang n’ont pas pu être lus. Cela ne veut pas dire qu’il n’y en a aucun.",grouping:"Groupe sanguin",crossmatch:"Épreuve de compatibilité",
   labReports:"Comptes rendus de laboratoire",imgRequests:"Demandes d’imagerie",imgRequestsLine:"Ce qui a été demandé à la radiologie : les demandes que le service vous laisse lire, les plus récentes d’abord",requested:"Demandé",noImgRequests:"Aucune demande d’imagerie.",openRequest:"Ouvrir la demande",imgReports:"Comptes rendus d’imagerie",labReportsLine:"Comptes rendus validés et modifications",imgReportsLine:"Comptes rendus de radiologie et modifications",study:"Examen",released:"Publié",reported:"Rédigé",state:"État",verified:"Validé",openReport:"Ouvrir le compte rendu",noLabReports:"Aucun compte rendu de laboratoire validé.",noImgReports:"Aucun compte rendu d’imagerie validé.",charts:"Graphiques des résultats",byKind:"À examiner, par nature",critVsOther:"Critiques contre autres",other:"Autres",imaging:"Imagerie"},
@@ -87,7 +87,7 @@ const parseLabCritical=withRaw(LAB_CRITICAL.parse,"notifications",r=>r.notificat
  item:{source:"LAB_CRITICAL",ownId:o.id.toLowerCase(),sourceId:low(r.orderId)??"",versionRef:o.id.toLowerCase(),mayAcknowledge:r.canAcknowledge!==false,
   value:r.value==null?null:[text(r.analyteName)??plainCode(r.analyteCode),String(r.value),text(r.unit)].filter(Boolean).join(" "),state:text(r.resultState)}}));
 const parseLabResults=withRaw(LAB_RESULTS.parse,"orders",r=>r.orderId,(r,o)=>({names:words(r.testNames,r.testCodes),versionKnown:"latestReportId" in r,
- item:{source:"LAB",ownId:o.id.toLowerCase(),sourceId:o.id.toLowerCase(),versionRef:low(r.latestReportId),value:null,mayAcknowledge:true}}));
+ item:{source:"LAB",ownId:o.id.toLowerCase(),sourceId:o.id.toLowerCase(),versionRef:labVersion(r),value:null,mayAcknowledge:true}}));
 const parseImaging=withRaw(IMAGING.parse,"items",r=>r.versionId??r.requestId,(r,o)=>({names:null,versionKnown:true,
  item:{source:"IMAGING",ownId:o.id.toLowerCase(),sourceId:low(r.requestId)??o.id.toLowerCase(),versionRef:low(r.versionId),value:null,mayAcknowledge:true}}));
 /** Critical laboratory values already acknowledged, and by whom: what Reviewed shows for the days before the reviews were kept. */
@@ -114,13 +114,13 @@ export function resultKind(r:Result):Exclude<Kind,"all"|"blood">{
 }
 const fill=(s:string,v:Record<string,string|number>)=>s.replace(/\{(\w+)\}/g,(_,k)=>String(v[k]??""));
 
-type Waiting={itemId:string;orderId:string;patientId:string;testCode:string;dueAt:string|null;timing:string;revision:number|null};
+type Waiting={itemId:string;orderId:string;patientId:string;testCode:string;dueAt:string|null;timing:string;revision:number|null;/** A value is entered and waits for the second person; the value itself is never sent. */entered:boolean};
 const WUUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 export function parseWaiting(body:unknown):Waiting[]|null{
  const items=body&&typeof body==="object"?(body as {items?:unknown}).items:null;
  if(!Array.isArray(items))return null;
  return (items.filter(x=>!!x&&typeof x==="object") as Record<string,unknown>[]).filter(x=>WUUID.test(String(x.itemId))&&WUUID.test(String(x.patientId))&&WUUID.test(String(x.orderId)))
-  .map(x=>({itemId:String(x.itemId),orderId:String(x.orderId).toLowerCase(),patientId:String(x.patientId).toLowerCase(),testCode:String(x.testCode??""),dueAt:typeof x.dueAt==="string"?x.dueAt:null,timing:String(x.timing??""),revision:Number.isInteger(x.revision)?x.revision as number:null}));
+  .map(x=>({itemId:String(x.itemId),orderId:String(x.orderId).toLowerCase(),patientId:String(x.patientId).toLowerCase(),testCode:String(x.testCode??""),dueAt:typeof x.dueAt==="string"?x.dueAt:null,timing:String(x.timing??""),revision:Number.isInteger(x.revision)?x.revision as number:null,entered:x.enteredWaiting===true}));
 }
 /** Imaging requests (M12 worklists/requests): the request, its procedure and lifecycle state. */
 type ImgReq={id:string;patientId:string;study:string;at:string;state:string;by:string|null;cancelled:boolean};
@@ -329,7 +329,7 @@ export function ResultsInbox({lang:asked}:{lang?:Lang}){
       <caption className="visually-hidden">{t.waitTitle}</caption>
       <thead><tr><th scope="col"><ThIcon icon={User}/>{t.patient}</th><th scope="col"><ThIcon icon={FlaskConical}/>{t.request}</th><th scope="col"><ThIcon icon={Clock}/>{t.sent}</th><th scope="col"><ThIcon icon={Building2}/>{t.department}</th><th scope="col"><ThIcon icon={MousePointerClick}/>{t.action}</th></tr></thead>
       <tbody>{waits.map(w=><tr key={w.key}><td data-primary="" data-label={t.patient}>{name(w.patientId)}</td>
-       <td data-label={t.request}>{w.request} {w.late&&<span className={drawn.pill} data-tone="urgent">{t.overdue}</span>}</td>
+       <td data-label={t.request}>{w.request} {w.late&&<span className={drawn.pill} data-tone="urgent">{t.overdue}</span>} {w.lab?.entered&&<span className={drawn.pill} data-tone="warning">{t.entered}</span>}</td>
        <td data-time="" data-label={t.sent}>{w.sent?showTime(w.sent):w.lab?.dueAt?t.due+" "+showTime(w.lab.dueAt):"—"}</td><td data-label={t.department}>{w.dept}</td>
        <td data-action=""><button type="button" className={"button-secondary "+drawn.rowAction} disabled={sending===w.key} aria-label={t.remind+": "+w.request+", "+name(w.patientId)} onClick={()=>void remind(w)}><Bell aria-hidden="true"/>{t.remind}</button>{" "}
         <PatientTaskLink screen={w.lab?"M11-S09":"M12-S02"} patient={w.patientId} order={w.lab?.orderId} className={"button-secondary "+drawn.rowAction} aria-label={t.open+": "+w.request+", "+name(w.patientId)}><ScanLine aria-hidden="true"/>{t.open}</PatientTaskLink></td></tr>)}</tbody>

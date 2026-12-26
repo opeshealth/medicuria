@@ -13,7 +13,7 @@
   "readApi": "GET /api/v1/hr/facility-settings",
   "writeApi": "POST /api/v1/hr/facility-settings/{key}",
   "screenId": "M24-S03",
-  "permission": "m24:roster_manage",
+  "permission": "m24:rules_manage",
   "effect": "immediate",
   "clinical": false,
   "basis": "The rule in force before (V001): the end of employment is decided by a person other than the one who asked. The choice is stamped on each request and the database checks it (V1539). Never a setting: nobody records or approves their own leaving, and an urgent removal of access waits for nobody."
@@ -32,7 +32,7 @@
   "readApi": "GET /api/v1/hr/facility-settings",
   "writeApi": "POST /api/v1/hr/facility-settings/{key}",
   "screenId": "M24-S03",
-  "permission": "m24:roster_manage",
+  "permission": "m24:rules_manage",
   "effect": "immediate",
   "clinical": false,
   "basis": "24 lets the last shift of the day finish its records. Read in the hospital's own time zone. The sign-in closes at this hour even when a step is still open."
@@ -51,7 +51,7 @@
   "readApi": "GET /api/v1/hr/facility-settings",
   "writeApi": "POST /api/v1/hr/facility-settings/{key}",
   "screenId": "M24-S03",
-  "permission": "m24:roster_manage",
+  "permission": "m24:rules_manage",
   "effect": "immediate",
   "clinical": false,
   "basis": "Owner request, 22 December 2026: a clear way to offboard a member of staff. All seven steps by default. The confirmed closure of the sign-in is always required and is not in this list.",

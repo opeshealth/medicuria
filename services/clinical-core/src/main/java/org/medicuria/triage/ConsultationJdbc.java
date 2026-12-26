@@ -121,6 +121,18 @@ public final class ConsultationJdbc {
   }
  }
 
+ /** A finished ticket whose patient may still have an open triage case. */
+ record FinishedCase(UUID patient,UUID caseId,UUID entryId,Instant endedAt){}
+ /** The next of them after ({@code after}, {@code entry}), oldest first; a case with a live ticket is left out. The case itself is read by the caller. */
+ List<FinishedCase> finishedOfOpenPatients(Instant after,UUID entry,int most){
+  return tx(c->SafetySql.query(c,"SELECT q.patient_id,q.triage_case_id,q.entry_id,q.ended_at FROM medicuria_triage_open_patients o "
+    +"JOIN consultation_queue_entries q ON q.tenant_id=o.tenant_id AND q.facility_id=o.facility_id AND q.patient_id=o.patient_id "
+    +"WHERE q.state='COMPLETED' AND q.triage_case_id IS NOT NULL AND q.ended_at IS NOT NULL AND (q.ended_at,q.entry_id)>(?,?) "
+    +"AND NOT EXISTS (SELECT 1 FROM consultation_queue_entries l WHERE l.tenant_id=q.tenant_id AND l.facility_id=q.facility_id AND l.triage_case_id=q.triage_case_id AND l.state IN "+LIVE+") "
+    +"ORDER BY q.ended_at,q.entry_id LIMIT ?",
+   r->new FinishedCase(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getObject(3,UUID.class),r.getTimestamp(4).toInstant()),Timestamp.from(after),entry,most));
+ }
+
  // ---- points
  public List<Point> points(){
   return tx(c->{

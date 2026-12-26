@@ -623,7 +623,7 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
    {fields(<>
     {F(t.procedure+" *",<select name="procedureCode" required>{choose}{procs.map(c=><option key={c.code} value={c.code}>{opt(c)}</option>)}</select>)}
     {F(t.laterality+" *",<select name="laterality" required>{choose}{LATERALITY.map(l2=><option key={l2} value={l2}>{state(l2)}</option>)}</select>)}
-    <StaffPicker id="m14-surgeon" label={x.surgeon} value={surgeonId} onChange={setSurgeonId} accountOnly lang={locale} required roleFilter="surgeon|chirurgien"
+    <StaffPicker id="m14-surgeon" label={x.surgeon} value={surgeonId} onChange={setSurgeonId} accountOnly lang={locale} required roleFilter="surgeon|chirurgien|doctor|médecin|medecin"
      nobodyHint={locale==="fr"?"Aucun chirurgien n’a encore de compte : demandez aux ressources humaines. Vous pouvez choisir un autre collègue de la liste.":"No surgeon has an account yet: ask human resources. You can choose another colleague from the list."}/>
     {F(t.priority+" *",<select name="priority" required defaultValue={fromCall?"EMERGENCY":""}>{choose}{PRIORITY.map(p=><option key={p} value={p}>{state(p)}</option>)}</select>)}
     {F(t.resources,<textarea name="resourceNeeds" maxLength={2000} rows={3}/>,true)}</>)}

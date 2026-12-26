@@ -300,7 +300,12 @@ final class HttpReleaseAuthority implements ReleaseAuthority {
  }
 
  @Override public void confirmHandover(Actor actor,UUID commandId,UUID ticketId,UUID dispenseId,UUID handedOverBy,Instant occurredAt,Quantity quantity){
-  expectOk(actor,"POST","/release-tickets/"+ticketId+"/handover-confirmation",Db.m("commandId",commandId.toString(),"dispenseId",dispenseId.toString(),"handedOverBy",handedOverBy.toString(),"occurredAt",occurredAt.toString(),"dispensedQuantity",q(quantity)));
+  confirmHandover(actor,commandId,ticketId,dispenseId,handedOverBy,occurredAt,quantity,null);
+ }
+ @Override public void confirmHandover(Actor actor,UUID commandId,UUID ticketId,UUID dispenseId,UUID handedOverBy,Instant occurredAt,Quantity quantity,ProductGiven given){
+  Map<String,Object> body=Db.m("commandId",commandId.toString(),"dispenseId",dispenseId.toString(),"handedOverBy",handedOverBy.toString(),"occurredAt",occurredAt.toString(),"dispensedQuantity",q(quantity));
+  if(given!=null)body.put("productGiven",Db.m("medicationDisplay",given.name(),"doseValue",given.doseValue().toPlainString(),"doseUnitCode",given.doseUnitCode()));
+  expectOk(actor,"POST","/release-tickets/"+ticketId+"/handover-confirmation",body);
  }
 
  @Override public void resolveStop(Actor actor,UUID commandId,UUID ticketId,UUID dispenseId,boolean occurred,UUID resolvedBy){

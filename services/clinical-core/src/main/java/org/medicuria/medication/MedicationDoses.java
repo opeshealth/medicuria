@@ -111,8 +111,12 @@ public final class MedicationDoses extends MedicationSupport {
 
  /** One dose row with its event. A dose of this order at this moment that exists already stays as it is: false. */
  private static boolean insert(Connection c,TrustedAccessContext a,UUID dose,UUID order,int version,UUID patient,Instant at,UUID command,Instant now,String auth) throws SQLException {
+  return insert(c,a,dose,order,version,patient,at,command,now,auth,null);
+ }
+ /** early: why an as-needed dose is given again before its interval, or null. */
+ private static boolean insert(Connection c,TrustedAccessContext a,UUID dose,UUID order,int version,UUID patient,Instant at,UUID command,Instant now,String auth,String early) throws SQLException {
   if(SafetySql.one(c,"SELECT 1 FROM medication_order_doses WHERE tenant_id=? AND order_id=? AND scheduled_at=?",r->1,a.tenantId(),order,at).isPresent())return false;   // the order row is locked
-  SafetySql.exec(c,"INSERT INTO medication_order_doses (tenant_id,facility_id,dose_id,order_id,order_version,patient_id,scheduled_at,command_id,issued_by,issued_at,authorization_ref) VALUES (?,?,?,?,?,?,?,?,?,?,?)",a.tenantId(),a.facilityId(),dose,order,version,patient,at,command,a.actorId(),now,auth);
+  SafetySql.exec(c,"INSERT INTO medication_order_doses (tenant_id,facility_id,dose_id,order_id,order_version,patient_id,scheduled_at,command_id,issued_by,issued_at,authorization_ref,early_reason) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",a.tenantId(),a.facilityId(),dose,order,version,patient,at,command,a.actorId(),now,auth,early);
   event(c,a,"medication_order_dose",dose,1,"medication.dose.issued",command,map("doseId",dose.toString(),"orderId",order.toString(),"orderVersion",(long)version,"patientId",patient.toString(),"scheduledAt",at.toString()));
   return true;
  }
@@ -158,44 +162,79 @@ public final class MedicationDoses extends MedicationSupport {
  /**
   * "Give an as-needed dose now": one dose of a signed as-needed order, due at this moment, for the nurse who then checks and records it like any other. A dose of this
   * order that is still open is given back instead of a second one, so asking twice never makes two.
+  * When the last dose was given more recently than the prescribed interval, the nurse is warned (as_needed_too_soon) and may go on with a reason (earlyReason), which is
+  * kept on the dose (V1520) and shown to the prescriber. It is a warning: with a reason the dose is never refused for this.
   */
- public Map<String,Object> issueNow(TrustedAccessContext a,UUID command,UUID order,Instant now){
+ public Map<String,Object> issueNow(TrustedAccessContext a,UUID command,UUID order,String earlyReason,Instant now){
   String auth=gate.authorizationRef();Objects.requireNonNull(command);need(a,"medication:administer");
-  String hash=MedicationModel.fingerprint(order,"AS_NEEDED");UUID patient=patientOf(a,order);
+  String why=earlyReason==null||earlyReason.isBlank()?null:earlyReason.strip();
+  if(why!=null&&(why.length()<2||why.length()>300||why.chars().anyMatch(Character::isISOControl)))throw new SafetyRefused("invalid_order");
+  String hash=why==null?MedicationModel.fingerprint(order,"AS_NEEDED"):MedicationModel.fingerprint(order,"AS_NEEDED",why);UUID patient=patientOf(a,order);
   return guarded(a,patient,"medication.dose.as_needed",command,auth,"medication:administer",c->{
    PatientSafetyState.Locked l=PatientSafetyState.lock(c,a,patient);
    var prior=replay(c,a,command,"medication.dose.as_needed",hash);if(prior.isPresent())return prior.get();
    OrderHead h=lockOrder(c,a,order);
    if(org.medicuria.registration.api.DeathMarks.deceased(c,a.tenantId(),patient))throw new SafetyRefused(org.medicuria.registration.api.DeathMarks.REFUSAL);
    if(!"AUTHORIZED".equals(h.status()))throw new SafetyRefused("order_not_active");
-   if(!MedicationJdbc.load(c,a,h).in().asNeeded())throw new SafetyRefused("order_not_as_needed");
+   var in=MedicationJdbc.load(c,a,h).in();
+   if(!in.asNeeded())throw new SafetyRefused("order_not_as_needed");
    if(!org.medicuria.facility.api.StayReads.now(c,a.tenantId(),a.facilityId(),h.encounterId()).inBed())throw new SafetyRefused("patient_not_in_bed");
    if(PatientSafetyState.orderReviewRequired(h.assessedPost(),l.revision()))throw new SafetyRefused("order_review_required");
    var open=SafetySql.one(c,"SELECT d.dose_id FROM medication_order_doses d WHERE d.tenant_id=? AND d.facility_id=? AND d.order_id=? AND NOT EXISTS (SELECT 1 FROM medication_dose_records r WHERE r.tenant_id=d.tenant_id AND r.facility_id=d.facility_id AND r.dose_id=d.dose_id) AND NOT "+CLOSED+" ORDER BY d.scheduled_at LIMIT 1",
     r->r.getObject(1,UUID.class),a.tenantId(),a.facilityId(),order);
    UUID dose=open.orElseGet(UUID::randomUUID);
-   if(open.isEmpty())insert(c,a,dose,order,h.version(),patient,now.truncatedTo(java.time.temporal.ChronoUnit.MICROS),command,now,auth);
+   if(open.isEmpty()){
+    boolean early=tooSoon(in.frequency().code(),lastGiven(c,a,order),now);
+    if(early&&why==null)throw new SafetyRefused("as_needed_too_soon");
+    // The reason is kept only when it was needed: one sent without need would read like a dose that came too early.
+    insert(c,a,dose,order,h.version(),patient,now.truncatedTo(java.time.temporal.ChronoUnit.MICROS),command,now,auth,early?why:null);
+   }
    return finish(c,a,command,"medication.dose.as_needed",hash,auth,patient,map("orderId",order.toString(),"doseId",dose.toString()));
   });
  }
+ /** When the last dose of this order was really given, corrections applied; null when none was. */
+ private static Instant lastGiven(Connection c,TrustedAccessContext a,UUID order) throws SQLException {
+  return SafetySql.query(c,"SELECT max(medication_dose_given_at(r.tenant_id,r.dose_id)) FROM medication_dose_records r JOIN medication_order_doses d ON d.tenant_id=r.tenant_id AND d.facility_id=r.facility_id AND d.dose_id=r.dose_id WHERE d.tenant_id=? AND d.facility_id=? AND d.order_id=? AND r.outcome='ADMINISTERED'",
+   r->Optional.ofNullable(r.getTimestamp(1)).map(Timestamp::toInstant),a.tenantId(),a.facilityId(),order).getFirst().orElse(null);
+ }
+ /** The end of the prescribed interval after the last dose given; null when none was given or the frequency names no interval. */
+ private static Instant againFrom(String frequency,Instant last){var gap=DoseTimes.interval(frequency);return last==null||gap==null?null:last.plus(gap);}
+ /** Given again before its interval ended, or given again although it was ordered once. */
+ static boolean tooSoon(String frequency,Instant last,Instant now){
+  if(last==null)return false;
+  Instant from=againFrom(frequency,last);
+  return from==null?DoseTimes.single(frequency):now.isBefore(from);
+ }
+ /** The doses of this order that a nurse gave out before the end of the interval, the last first, with the reason: the prescriber reads them on the order. */
+ static List<Object> repeatedEarly(Connection c,TrustedAccessContext a,UUID order) throws SQLException {
+  return new ArrayList<>(SafetySql.query(c,"SELECT dose_id,scheduled_at,early_reason,issued_by FROM medication_order_doses WHERE tenant_id=? AND facility_id=? AND order_id=? AND early_reason IS NOT NULL ORDER BY scheduled_at DESC LIMIT 20",
+   r->map("doseId",r.getObject(1,UUID.class).toString(),"askedAt",r.getTimestamp(2).toInstant().toString(),"reason",r.getString(3),"askedBy",r.getObject(4,UUID.class).toString()),a.tenantId(),a.facilityId(),order));
+ }
+ /**
+  * The pharmacy may have given another medicine than the prescribed one (V1515): the ward then reads that medicine, with the prescribed one behind it, and its
+  * own dose. 200 letters are what a dose record holds.
+  */
+ private static final String GIVEN=" LEFT JOIN LATERAL medication_given_product(o.tenant_id,o.order_id) g ON true";
+ private static final String NAME="CASE WHEN g.display IS NULL THEN v.medication_display ELSE left(g.display||' (prescrit / prescribed: '||v.medication_display||')',200) END";
+ private static final String DOSE="COALESCE(g.dose_value,v.dose_value),COALESCE(g.dose_unit_code,v.dose_unit_code)";
  /** need: NO_TIMES (signed, no times yet), TIMES_ENDED (the last entered time is past and the order goes on) or AS_NEEDED. */
- public record RoundOrder(UUID orderId,long orderVersion,UUID patientId,UUID encounterId,UUID prescriberId,String display,BigDecimal doseValue,String unitCode,String routeCode,String frequencyCode,String need,Instant lastGivenAt){}
+ public record RoundOrder(UUID orderId,long orderVersion,UUID patientId,UUID encounterId,UUID prescriberId,String display,BigDecimal doseValue,String unitCode,String routeCode,String frequencyCode,String need,Instant lastGivenAt,Instant againFrom){}
  /** For the medicine round, display only: signed ward orders of patients in a bed that have no dose to come, and the as-needed ones. patients null: the whole facility. */
  public List<RoundOrder> withoutTimes(Connection c,TrustedAccessContext a,Set<UUID> patients,Instant now,int limit) throws SQLException {
   gate.authorizationRef();inTransaction(c);
   if(patients!=null&&patients.isEmpty())return List.of();
   record Row(RoundOrder order,boolean asNeeded,Instant last,Instant start,BigDecimal duration,String unit){}
-  var rows=SafetySql.query(c,"SELECT o.order_id,o.current_version,o.patient_id,o.encounter_id,o.prescriber_id,v.medication_display,v.dose_value,v.dose_unit_code,v.route_code,v.frequency_code,v.as_needed,"
+  var rows=SafetySql.query(c,"SELECT o.order_id,o.current_version,o.patient_id,o.encounter_id,o.prescriber_id,"+NAME+","+DOSE+",v.route_code,v.frequency_code,v.as_needed,"
     +"(SELECT max(d.scheduled_at) FROM medication_order_doses d WHERE d.tenant_id=o.tenant_id AND d.order_id=o.order_id),"
     +"(SELECT max(medication_dose_given_at(r.tenant_id,r.dose_id)) FROM medication_dose_records r JOIN medication_order_doses d ON d.tenant_id=r.tenant_id AND d.facility_id=r.facility_id AND d.dose_id=r.dose_id WHERE d.tenant_id=o.tenant_id AND d.order_id=o.order_id AND r.outcome='ADMINISTERED'),"
     +"(SELECT min(x.recorded_at) FROM medication_order_versions x WHERE x.tenant_id=o.tenant_id AND x.order_id=o.order_id AND x.status='AUTHORIZED'),v.duration_value,v.duration_unit_code"
-    +" FROM medication_orders o JOIN medication_order_versions v ON v.tenant_id=o.tenant_id AND v.order_id=o.order_id AND v.version=o.current_version"
+    +" FROM medication_orders o JOIN medication_order_versions v ON v.tenant_id=o.tenant_id AND v.order_id=o.order_id AND v.version=o.current_version"+GIVEN
     +" WHERE o.tenant_id=? AND o.facility_id=? AND o.status='AUTHORIZED' AND COALESCE(o.category,'INPATIENT')='INPATIENT' AND (? OR o.patient_id=ANY(?)) AND "+org.medicuria.facility.api.StayReads.inBed("o")+LIVING
     +" AND (v.as_needed OR NOT EXISTS (SELECT 1 FROM medication_order_doses d WHERE d.tenant_id=o.tenant_id AND d.order_id=o.order_id AND d.scheduled_at>=?)) ORDER BY o.updated_at,o.order_id LIMIT ?",
    r->{
     Timestamp last=r.getTimestamp(12),given=r.getTimestamp(13),start=r.getTimestamp(14);boolean prn=r.getBoolean(11);
     var order=new RoundOrder(r.getObject(1,UUID.class),r.getInt(2),r.getObject(3,UUID.class),r.getObject(4,UUID.class),r.getObject(5,UUID.class),r.getString(6),r.getBigDecimal(7),r.getString(8),r.getString(9),r.getString(10),
-     prn?"AS_NEEDED":last==null?"NO_TIMES":"TIMES_ENDED",given==null?null:given.toInstant());
+     prn?"AS_NEEDED":last==null?"NO_TIMES":"TIMES_ENDED",given==null?null:given.toInstant(),prn&&given!=null?againFrom(r.getString(10),given.toInstant()):null);
     return new Row(order,prn,last==null?null:last.toInstant(),start==null?now:start.toInstant(),r.getBigDecimal(15),r.getString(16));
    },a.tenantId(),a.facilityId(),patients==null,c.createArrayOf("uuid",patients==null?new UUID[0]:patients.toArray()),Timestamp.from(now),limit);
   List<RoundOrder> out=new ArrayList<>();
@@ -216,8 +255,8 @@ public final class MedicationDoses extends MedicationSupport {
  private static final String DIED="(o.status='DISCONTINUED' AND v.reason_code='"+MedicationJdbc.STOP_DEATH+"' AND EXISTS (SELECT 1 FROM medication_order_versions b WHERE b.tenant_id=o.tenant_id AND b.order_id=o.order_id AND b.version=o.current_version-1 AND b.status='AUTHORIZED'))";
  /** The moment after which nothing can have been given: the recorded death, or the stop when that is earlier or the mark was taken back. */
  private static final String DIED_AT="LEAST(v.recorded_at,"+org.medicuria.registration.api.DeathMarks.diedAt("o")+")";
- private static final String COLS="d.dose_id,d.patient_id,d.order_id,o.current_version,CASE WHEN "+CLOSED+" THEN '"+REPLACED+"' WHEN "+DIED+" THEN '"+STOPPED_BY_DEATH+"' ELSE o.status END,v.formulary_entry_id,v.formulary_version,v.medication_display,v.dose_value,v.dose_unit_system,v.dose_unit_code,v.route_system,v.route_code,d.scheduled_at,v.high_alert,o.encounter_id,o.assessed_post_revision,COALESCE(v.controlled,false) OR medication_name_is_controlled(v.medication_display),(SELECT min(s.recorded_at) FROM medication_order_versions s WHERE s.tenant_id=o.tenant_id AND s.order_id=o.order_id AND s.status='AUTHORIZED'),medication_name_on_witness_list(o.tenant_id,o.facility_id,v.medication_display)";
- private static final String FROM=" FROM medication_order_doses d JOIN medication_orders o ON o.tenant_id=d.tenant_id AND o.order_id=d.order_id JOIN medication_order_versions v ON v.tenant_id=o.tenant_id AND v.order_id=o.order_id AND v.version=o.current_version";
+ private static final String COLS="d.dose_id,d.patient_id,d.order_id,o.current_version,CASE WHEN "+CLOSED+" THEN '"+REPLACED+"' WHEN "+DIED+" THEN '"+STOPPED_BY_DEATH+"' ELSE o.status END,v.formulary_entry_id,v.formulary_version,"+NAME+",COALESCE(g.dose_value,v.dose_value),v.dose_unit_system,COALESCE(g.dose_unit_code,v.dose_unit_code),v.route_system,v.route_code,d.scheduled_at,v.high_alert,o.encounter_id,o.assessed_post_revision,COALESCE(v.controlled,false) OR medication_name_is_controlled(v.medication_display) OR medication_name_is_controlled(g.display),(SELECT min(s.recorded_at) FROM medication_order_versions s WHERE s.tenant_id=o.tenant_id AND s.order_id=o.order_id AND s.status='AUTHORIZED'),medication_name_on_witness_list(o.tenant_id,o.facility_id,v.medication_display) OR medication_name_on_witness_list(o.tenant_id,o.facility_id,g.display)";
+ private static final String FROM=" FROM medication_order_doses d JOIN medication_orders o ON o.tenant_id=d.tenant_id AND o.order_id=d.order_id JOIN medication_order_versions v ON v.tenant_id=o.tenant_id AND v.order_id=o.order_id AND v.version=o.current_version"+GIVEN;
  /** Nothing is due for a patient marked as deceased, also when the death was recorded before deaths stopped the orders. */
  private static final String LIVING=" AND NOT patient_is_deceased(o.tenant_id,o.patient_id)";
  private static Set<String> flags(boolean highAlert,boolean controlled,boolean listed){

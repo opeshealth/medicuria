@@ -21,7 +21,18 @@ public class ConfigService {
  static final Set<String> STATISTICS_KEYS=Set.of(StatisticsService.TRACER_MEDICINES,StatisticsService.LOSS_REASONS,StatisticsService.RELEASE_WAIT_HOURS,StatisticsService.MOVEMENT_WAIT_HOURS);
  private static final int MAX_STATISTICS_CODES=200;
  private final Db db;
- public ConfigService(Db db){this.db=db;}
+ private final MedicineList medicines;
+ public ConfigService(Db db,org.springframework.beans.factory.ObjectProvider<MedicineList> medicines){this.db=db;this.medicines=medicines.getIfAvailable(()->MedicineList.NONE);}
+
+ /**
+  * A medicine whose name is on the fixed controlled list ({@link ControlledNames}) is never written as "not controlled", by a person or by an import. A
+  * rule already in force stays as it is: the counter treats the medicine as controlled anyway. An unread list refuses "not controlled": its name is unknown.
+  */
+ private void controlledNames(List<MedicineCodes.Entry> list,String product,Map<String,Object> body){
+  if(Boolean.TRUE.equals(body.get("controlled")))return;
+  if(list==null){if(medicines.connected())throw new Violation("medicines_list_unavailable");return;}
+  if(MedicineCodes.controlledByName(list).contains(product))throw new Violation("controlled_by_name",List.of(product));
+ }
 
  /** Refuses a body that does not have exactly the shape of its kind. A controlled medicine without a witness is refused here and by the database. */
  static void validate(String kind,Map<String,Object> body){
@@ -97,6 +108,7 @@ public class ConfigService {
   if(DispenseService.COUNSELLING_REQUIRED_FOR.equals(ck)&&DispenseService.DISPENSING_KIND.equals(kind)&&!counsellingCases(b.body().get("codes")))throw new Violation("invalid_configuration");
   if(StatisticsService.LISTS_KIND.equals(kind)&&(StatisticsService.RELEASE_WAIT_HOURS.equals(ck)||StatisticsService.MOVEMENT_WAIT_HOURS.equals(ck))!=b.body().containsKey("hours"))throw new Violation("invalid_configuration");
   Domain.text(b.sourceCitation(),3,400,"invalid_text");
+  if("PRODUCT_CONTROL".equals(kind))controlledNames(medicines.entries(a),ck,b.body());
   return db.command(a,key,"config.propose."+kind,b,()->{
    UUID id=UUID.randomUUID();
    String body=db.encode(new TreeMap<>(b.body()));
@@ -114,12 +126,16 @@ public class ConfigService {
   */
  public Reply review(Actor a,UUID key,UUID id,Review b){
   a.require(Perm.CONFIG_REVIEW);
+  List<MedicineCodes.Entry> list=b.approve()?medicines.entries(a):null; // read with no transaction open
   return db.command(a,key,"config.review",b,()->{
-   Map<String,Object> c=db.one("SELECT kind,body,proposed_by,status FROM "+S+"governed_config_versions WHERE config_id=? FOR UPDATE",id);
+   Map<String,Object> c=db.one("SELECT kind,config_key,body,proposed_by,status FROM "+S+"governed_config_versions WHERE config_id=? FOR UPDATE",id);
    if(a.id().equals(c.get("proposedBy")))throw new Violation("reviewer_must_be_independent");
    if(!"PROPOSED".equals(c.get("status")))throw new Violation("invalid_transition");
    // A rule proposed before the witness was fixed for controlled medicines: it can be refused, never put into use.
-   if(b.approve()&&"PRODUCT_CONTROL".equals(c.get("kind")))validate("PRODUCT_CONTROL",db.map(c.get("body")));
+   if(b.approve()&&"PRODUCT_CONTROL".equals(c.get("kind"))){
+    Map<String,Object> body=db.map(c.get("body"));
+    validate("PRODUCT_CONTROL",body);controlledNames(list,(String)c.get("configKey"),body);
+   }
    String to=b.approve()?"ACTIVE":"REJECTED";
    if(!b.approve())Domain.text(b.note(),3,400,"invalid_text");
    if(b.approve())db.jdbc.update("UPDATE "+S+"governed_config_versions o SET status='RETIRED',retired_by=?,retired_at=?,row_version=o.row_version+1 FROM "+S+"governed_config_versions n "+

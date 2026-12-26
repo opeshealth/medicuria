@@ -3,6 +3,7 @@ package org.medicuria.laboratory;
 import static org.medicuria.laboratory.LabKernel.*;
 
 import java.math.BigDecimal;
+import java.sql.Connection;
 import java.sql.Date;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -109,24 +110,29 @@ public final class LabSendoutService {
 
  // ------------------------------------------------------------------ send-outs
  public Result create(TrustedAccessContext a, UUID command, UUID orderId, String test, UUID labId, String reason, String dueOn, String price, Instant now) {
+  return create(a, command, orderId, test, null, labId, reason, dueOn, price, now);
+ }
+ /** {@code testCode}: the ordered test that goes out (V1510); its reviewed answer then stands for that test. Null when the words name no single test. */
+ public Result create(TrustedAccessContext a, UUID command, UUID orderId, String test, String testCode, UUID labId, String reason, String dueOn, String price, Instant now) {
   String ref = k.guard(a, "lab:specimen");
   String t = text(test, 200);
   if (reason == null || !REASONS.contains(reason)) throw new Refused("invalid_sendout");
   Date due = optDate(dueOn);
   BigDecimal p = optPrice(price);
-  String d = digest("lab.sendout.create", orderId.toString(), t, labId.toString(), reason, String.valueOf(dueOn), String.valueOf(p));
+  String d = digest("lab.sendout.create", orderId.toString(), t, labId.toString(), reason, String.valueOf(dueOn), String.valueOf(p) + (testCode == null ? "" : "|" + testCode));
   return k.tx(c -> {
    UUID done = k.replay(c, command, "lab.sendout.create", d);
    if (done != null) return new Result(done, true);
    Object[] order = one(c, "SELECT patient_id, status FROM lab_orders WHERE order_id = ?", r -> new Object[]{r.getObject(1), r.getString(2)}, orderId);
    if (order == null) throw new Refused("not_found");
    if ("CANCELLED".equals(order[1])) throw new Refused("order_state");
+   if (testCode != null && one(c, "SELECT 1 FROM lab_order_items WHERE order_id = ? AND test_code = ?", r -> 1, orderId, testCode) == null) throw new Refused("test_not_ordered");
    String labState = one(c, "SELECT status FROM lab_outside_laboratories WHERE outside_lab_id = ?", r -> r.getString(1), labId);
    if (labState == null) throw new Refused("not_found");
    if (!"ACTIVE".equals(labState)) throw new Refused("outside_lab_not_active");
    UUID id = UUID.randomUUID();
-   exec(c, "INSERT INTO lab_sendouts (tenant_id,facility_id,sendout_id,command_id,order_id,patient_id,test_text,outside_lab_id,reason_code,result_due_on,quoted_price,status,version,requested_by,requested_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,'TO_SEND',1,?,?)",
-    a.tenantId(), a.facilityId(), id, command, orderId, order[0], t, labId, reason, due, p, a.actorId(), now);
+   exec(c, "INSERT INTO lab_sendouts (tenant_id,facility_id,sendout_id,command_id,order_id,patient_id,test_text,test_code,outside_lab_id,reason_code,result_due_on,quoted_price,status,version,requested_by,requested_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'TO_SEND',1,?,?)",
+    a.tenantId(), a.facilityId(), id, command, orderId, order[0], t, testCode, labId, reason, due, p, a.actorId(), now);
    k.outbox(c, a, "lab_sendout", id, 1, "lab.sendout.requested", command, Map.of("sendoutId", id.toString(), "orderId", orderId.toString(), "outsideLabId", labId.toString()));
    k.audit(c, a, ref, command, "lab.sendout.create", "lab_sendout", id, id, d);
    return new Result(id, false);
@@ -152,6 +158,7 @@ public final class LabSendoutService {
    k.outbox(c, a, "lab_sendout", sendoutId, (Integer) row[1] + 1L, eventType, command, Map.of("sendoutId", sendoutId.toString(), "eventId", id.toString()));
    // A reviewed outside result is part of the order (LabOrderService.orderDetail, outsideResults); the ordering doctor is told of it.
    if ("REVIEWED".equals(kind)) {
+    closeTest(c, a, command, (UUID) row[2], sendoutId, now);
     UUID doctor = one(c, "SELECT ordering_clinician_id FROM lab_orders WHERE order_id = ?", r -> r.getObject(1, UUID.class), row[2]);
     k.outbox(c, a, "lab_notice", UUID.randomUUID(), 1, "lab.notice.outside_result", command, Map.of("orderId", row[2].toString(), "sendoutId", sendoutId.toString(), "recipientId", doctor.toString()));
     LabFollowers.also(c, k, a, (UUID) row[2], "lab.notice.outside_result", command, Map.of("orderId", row[2].toString(), "sendoutId", sendoutId.toString()));
@@ -159,6 +166,25 @@ public final class LabSendoutService {
    k.audit(c, a, ref, command, op, "lab_sendout", sendoutId, id, d);
    return new Result(id, false);
   });
+ }
+
+ /**
+  * The accepted outside answer stands for its test (V1510), so the rest of the order is not held by it. An answer that only confirms our own value closes nothing.
+  * A send-out from before the test was recorded is matched by its words, or by the only test of the order; without a match the order waits as before.
+  */
+ private void closeTest(Connection c, TrustedAccessContext a, UUID command, UUID orderId, UUID sendoutId, Instant now) throws java.sql.SQLException {
+  LabOrderService.lockPanel(c, a, orderId);
+  int closed = exec(c, "INSERT INTO lab_test_closures (tenant_id,facility_id,order_id,test_code,command_id,closure_kind,sendout_id,closed_by,closed_at) "
+    + "SELECT s.tenant_id, s.facility_id, s.order_id, i.test_code, ?::uuid, 'OUTSIDE_RESULT', s.sendout_id, ?::uuid, ?::timestamptz FROM lab_sendouts s JOIN lab_orders o ON o.tenant_id=s.tenant_id AND o.facility_id=s.facility_id AND o.order_id=s.order_id "
+    + "JOIN lab_order_items i ON i.tenant_id=s.tenant_id AND i.facility_id=s.facility_id AND i.order_id=s.order_id "
+    + "JOIN lab_config_versions v ON v.tenant_id=i.tenant_id AND v.facility_id=i.facility_id AND v.config_id=i.test_config_id "
+    + "WHERE s.sendout_id = ? AND s.reason_code <> 'CONFIRMATION' AND o.status NOT IN ('REQUESTED','CANCELLED','VERIFIED') AND i.test_code = COALESCE(s.test_code, "
+    + "(SELECT min(m.test_code) FROM lab_order_items m JOIN lab_config_versions w ON w.tenant_id=m.tenant_id AND w.facility_id=m.facility_id AND w.config_id=m.test_config_id "
+    + "WHERE m.tenant_id=s.tenant_id AND m.facility_id=s.facility_id AND m.order_id=s.order_id AND (lower(s.test_text) IN (lower(m.test_code), lower(w.display)) "
+    + "OR (SELECT count(*) FROM lab_order_items n WHERE n.tenant_id=s.tenant_id AND n.facility_id=s.facility_id AND n.order_id=s.order_id) = 1) HAVING count(*) = 1)) "
+    + "AND NOT EXISTS (SELECT 1 FROM lab_test_closures x WHERE x.tenant_id=i.tenant_id AND x.facility_id=i.facility_id AND x.order_id=i.order_id AND x.test_code=i.test_code)",
+   command, a.actorId(), now, sendoutId);
+  if (closed > 0) LabOrderService.recompute(c, k, a, orderId, command, now);
  }
 
  /** The sample leaves for the outside laboratory. Needs lab:specimen. */

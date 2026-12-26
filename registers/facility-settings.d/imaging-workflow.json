@@ -126,5 +126,21 @@
     "screenId": "M12-S05",
     "permission": "imaging:config-approve",
     "effect": "immediate"
+  },
+  {
+    "key": "m12.workflow.unreportedAlertMinutes",
+    "labelEn": "Minutes before the doctor is told that images have no report (0: never)",
+    "labelFr": "Minutes avant de signaler au médecin des images sans compte rendu (0 : jamais)",
+    "default": 60,
+    "basis": "Default 60 minutes: a hospital without a radiologist, or at night, would otherwise leave a scan \"To report\" and tell nobody. The doctor who asked is told once that the images are ready and not reported; nothing is sent when a report was sent meanwhile.",
+    "module": "M12",
+    "type": "integer",
+    "scope": "facility",
+    "ownerService": "clinical-core",
+    "readApi": "GET /api/v1/imaging/settings",
+    "writeApi": "POST /api/v1/imaging/settings",
+    "screenId": "M12-S05",
+    "permission": "imaging:config-approve",
+    "effect": "immediate"
   }
 ]

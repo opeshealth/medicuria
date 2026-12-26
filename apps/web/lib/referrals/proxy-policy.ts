@@ -2,7 +2,7 @@
 const uuid="[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[1-8][a-fA-F0-9]{3}-[89aAbB][a-fA-F0-9]{3}-[a-fA-F0-9]{12}";
 export const STATUSES=["DRAFT","AUTHORIZED","SENT","ACCEPTED","REJECTED","TRANSFERRED","ATTENDED","CLOSED","CANCELLED","WITHDRAWN"];
 const reads=new RegExp("^(detail|history|links|escalations|notices)/"+uuid+"$");
-const action=new RegExp("^action/"+uuid+"/(authorize|send|accept|reject|reopen|transfer|attend|close|cancel|withdraw)$");
+const action=new RegExp("^action/"+uuid+"/(authorize|send|accept|reject|reopen|transfer|attend|close|close-outside|cancel|withdraw)$");
 const reconciliation=new RegExp("^reconcile/"+uuid+"$");
 const writes=new RegExp("^(link|escalate|ack|notice)/"+uuid+"$");
 // M16-S02 authority evidence: list and record requests, then a different person's issue/reject decision or a revocation. The evidence
@@ -52,7 +52,7 @@ export function upstreamRoute(route:string){
  if(m)return base+"/"+m[2]+suffixes[m[1]];
  m=route.match(new RegExp("^ack/("+uuid+")$"));
  if(m)return base+"/escalations/"+m[1]+"/acknowledge";
- m=route.match(new RegExp("^action/("+uuid+")/([a-z]+)$"));
+ m=route.match(new RegExp("^action/("+uuid+")/([a-z-]+)$"));
  return m?base+"/"+m[1]+"/"+m[2]:null;
 }
 // patient: one patient's referrals, for the page read only.

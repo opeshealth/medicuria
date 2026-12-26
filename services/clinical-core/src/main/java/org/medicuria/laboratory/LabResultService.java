@@ -314,6 +314,8 @@ public final class LabResultService {
     if (alerted(c, resultId)) tellWithdrawn(c, k, a, resultId, (UUID) r[2], command);
    }
    LabOrderService.recompute(c, k, a, (UUID) r[2], command, at);
+   // Another sample of the order is still missing: the doctor hears of this one now. A corrected value has its own message.
+   if ("VERIFIED".equals(decision) && r[5] == null) LabOrderService.tellSample(c, k, a, (UUID) r[2], resultId, command);
    k.outbox(c, a, "lab_result", resultId, 2, "VERIFIED".equals(decision) ? "lab.result.verified" : "lab.result.returned", command, Map.of("resultId", resultId.toString(), "orderId", r[2].toString()));
    if (r[5] != null && "VERIFIED".equals(decision)) k.outbox(c, a, "lab_result", (UUID) r[5], 2, "lab.result.amended", command, Map.of("resultId", r[5].toString(), "amendedBy", resultId.toString()));
    k.audit(c, a, ref, command, op, "lab_result", resultId, resultId, d);
@@ -455,7 +457,10 @@ public final class LabResultService {
    Map<String, Object> out = new LinkedHashMap<>();
    out.put("results", rows);
    out.put("deltaCheck", "NOT_CONFIGURED");
-   if (!rows.isEmpty()) org.medicuria.persistence.RecordReadAudit.write(c, a, patient, "lab_result:read");
+   // The reviewed answers of outside laboratories belong to the same order: whoever reads its results reads them too.
+   var outside = LabOrderService.outsideResults(c, orderId);
+   out.put("outsideResults", outside);
+   if (!rows.isEmpty() || !outside.isEmpty()) org.medicuria.persistence.RecordReadAudit.write(c, a, patient, "lab_result:read");
    // Quality control is recorded since V512: say so when this facility has runs, rather than the old NOT_CONFIGURED.
    out.put("qualityControl", one(c, "SELECT 1 FROM lab_qc_runs LIMIT 1", r -> 1) == null ? "NOT_CONFIGURED" : "RECORDED");
    return out;

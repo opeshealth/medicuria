@@ -19,7 +19,8 @@ import org.medicuria.pharmacy.Domain.*;
 @Service
 public class ReportsService {
  private final Db db;
- public ReportsService(Db db){this.db=db;}
+ private final MedicineList medicines;
+ public ReportsService(Db db,org.springframework.beans.factory.ObjectProvider<MedicineList> medicines){this.db=db;this.medicines=medicines.getIfAvailable(()->MedicineList.NONE);}
 
  private record Window(Instant from,Instant to,Instant previousFrom,LocalDate today,ZoneId zone,int days){
   OffsetDateTime fromTs(Db d){return d.ts(from);}
@@ -39,6 +40,7 @@ public class ReportsService {
  public Map<String,Object> summary(Actor a,int days){
   a.require(Perm.READ);
   Window w=window(a,days);
+  Set<String> controlledNames=MedicineCodes.controlledByName(medicines.entries(a)); // read with no transaction open
   return db.scoped(a,()->{
    Map<String,Object> out=new LinkedHashMap<>();
    out.put("days",days);out.put("from",w.from().toString());out.put("to",w.to().toString());out.put("zone",w.zone().getId());
@@ -56,7 +58,7 @@ public class ReportsService {
    out.put("byDay",db.rows("SELECT ((h.occurred_at AT TIME ZONE ?) + INTERVAL '0' SECOND)::date AS day,count(*) AS count FROM "+S+"handovers h WHERE h.occurred_at>=? AND h.occurred_at<? GROUP BY 1 ORDER BY 1",w.zone().getId(),w.fromTs(db),w.toTs(db)));
    // Fill result over prescription items first received in the period (feed audit), state read now.
    var fill=db.one("WITH rx AS (SELECT e.aggregate_id AS order_ref,min(e.recorded_at) AS received_at FROM "+S+"audit_events e WHERE e.aggregate_type='ORDER_FEED' AND e.action='RECEIVED' GROUP BY e.aggregate_id), "+
-    "given AS (SELECT d.order_ref,sum(h.quantity) AS quantity FROM "+S+"handovers h JOIN "+S+"dispenses d ON d.cell_id=h.cell_id AND d.facility_id=h.facility_id AND d.dispense_id=h.dispense_id WHERE d.given_in_error_at IS NULL GROUP BY d.order_ref) "+
+    "given AS (SELECT d.order_ref,sum(coalesce(d.covers_quantity,h.quantity)) AS quantity FROM "+S+"handovers h JOIN "+S+"dispenses d ON d.cell_id=h.cell_id AND d.facility_id=h.facility_id AND d.dispense_id=h.dispense_id WHERE d.given_in_error_at IS NULL GROUP BY d.order_ref) "+
     "SELECT count(*) AS received,count(*) FILTER (WHERE COALESCE(g.quantity,0)>=o.quantity) AS full_n,"+
     "count(*) FILTER (WHERE COALESCE(g.quantity,0)>0 AND g.quantity<o.quantity) AS partial_n,"+
     "count(*) FILTER (WHERE COALESCE(g.quantity,0)=0) AS none_n "+
@@ -65,7 +67,7 @@ public class ReportsService {
    out.put("fillFull",((Number)fill.get("fullN")).longValue());
    out.put("fillPartial",((Number)fill.get("partialN")).longValue());
    out.put("fillNone",((Number)fill.get("noneN")).longValue());
-   out.put("partials",db.rows("WITH given AS (SELECT d.order_ref,sum(h.quantity) AS quantity FROM "+S+"handovers h JOIN "+S+"dispenses d ON d.cell_id=h.cell_id AND d.facility_id=h.facility_id AND d.dispense_id=h.dispense_id WHERE d.given_in_error_at IS NULL GROUP BY d.order_ref) "+
+   out.put("partials",db.rows("WITH given AS (SELECT d.order_ref,sum(coalesce(d.covers_quantity,h.quantity)) AS quantity FROM "+S+"handovers h JOIN "+S+"dispenses d ON d.cell_id=h.cell_id AND d.facility_id=h.facility_id AND d.dispense_id=h.dispense_id WHERE d.given_in_error_at IS NULL GROUP BY d.order_ref) "+
     "SELECT o.order_ref,o.patient_ref,o.patient_label,o.product_code,o.quantity AS ordered,o.unit,COALESCE(g.quantity,0) AS given,"+
     // Why it was not fully given: the reason of the last part supply that carries one.
     "(SELECT p.partial_reason_code FROM "+S+"dispenses p WHERE p.cell_id=o.cell_id AND p.facility_id=o.facility_id AND p.order_ref=o.order_ref AND p.partial_reason_code IS NOT NULL AND p.status<>'RESERVATION_RELEASED' ORDER BY p.reserved_at DESC LIMIT 1) AS partial_reason_code FROM "+S+"order_feed o LEFT JOIN given g ON g.order_ref=o.order_ref "+
@@ -82,16 +84,14 @@ public class ReportsService {
    // The same movements in quantities, one line for each kind and unit, and what was handed over for each unit.
    out.put("movedUnits",db.rows("SELECT mr.movement_type,b.unit,sum(mr.quantity) AS quantity,count(*) AS events FROM "+S+"movement_requests mr JOIN "+S+"batches b ON b.cell_id=mr.cell_id AND b.facility_id=mr.facility_id AND b.batch_id=mr.batch_id WHERE mr.status='APPROVED' AND mr.decided_at>=? AND mr.decided_at<? GROUP BY mr.movement_type,b.unit ORDER BY mr.movement_type,b.unit",w.fromTs(db),w.toTs(db)));
    out.put("givenUnits",db.rows("SELECT d.unit,sum(h.quantity) AS quantity,count(*) AS events FROM "+S+"handovers h JOIN "+S+"dispenses d ON d.cell_id=h.cell_id AND d.facility_id=h.facility_id AND d.dispense_id=h.dispense_id WHERE h.occurred_at>=? AND h.occurred_at<? GROUP BY d.unit ORDER BY d.unit",w.fromTs(db),w.toTs(db)));
-   // Controlled medicines: the hospital's own PRODUCT_CONTROL configuration decides which products are controlled.
+   // Controlled medicines: the hospital's own PRODUCT_CONTROL configuration, and always the names of the fixed list that have stock here.
+   Set<String> controlledCodes=new TreeSet<>(controlledNames);
+   for(Map<String,Object> cfg:db.rows("SELECT config_key,body FROM "+S+"governed_config_versions WHERE kind='PRODUCT_CONTROL' AND status='ACTIVE'"))
+    if(cfg.get("body") instanceof Map<?,?> b&&Boolean.TRUE.equals(b.get("controlled")))controlledCodes.add((String)cfg.get("configKey"));
    List<Map<String,Object>> controlled=new ArrayList<>();
-   for(Map<String,Object> cfg:db.rows("SELECT config_key,body FROM "+S+"governed_config_versions WHERE kind='PRODUCT_CONTROL' AND status='ACTIVE'")){
-    Object body=cfg.get("body");
-    boolean isControlled=body instanceof Map<?,?> b&&Boolean.TRUE.equals(b.get("controlled"));
-    if(!isControlled)continue;
-    String product=(String)cfg.get("configKey");
+   for(String product:controlledCodes)
     for(Map<String,Object> bal:db.rows("SELECT b.unit,coalesce(sum(s.on_hand),0) AS on_hand,coalesce(sum(s.on_hand-s.reserved),0) AS available FROM "+S+"batches b LEFT JOIN "+S+"stock_balances s ON s.cell_id=b.cell_id AND s.facility_id=b.facility_id AND s.batch_id=b.batch_id WHERE b.product_code=? GROUP BY b.unit",product))
      controlled.add(m("productCode",product,"unit",bal.get("unit"),"onHand",bal.get("onHand"),"available",bal.get("available")));
-   }
    out.put("controlled",controlled);
    if(!controlled.isEmpty()){
     List<String> products=controlled.stream().map(c->(String)c.get("productCode")).toList();

@@ -649,6 +649,20 @@ final class MedicationPgIntegrationTest {
   assertEquals("SAFETY_REVISION_ADVANCED",str("SELECT reason_code FROM medication_release_stops WHERE ticket_id=?",j.ticket()),"raised in the writer's own transaction by the database");
   assertEquals(1,n("SELECT count(*) FROM clinical_outbox WHERE aggregate_id=? AND event_type='medication.release.stop_requested'",j.ticket()));
  }
+ /** V1516: the new check passes, so the stop ends by itself and the pharmacy is told; the next change of the safety data stops the same release again. */
+ @Test void aPassedNewCheckLiftsTheStopAndANewChangeStopsAgain()throws Exception{
+  ready();s.configured();var i=issued();var a=s.prescriber();var ph=s.pharmacy();consume(i,UUID.randomUUID(),s.now());
+  s.allergies(s.fx.scoped(a)).record(a,UUID.randomUUID(),i.patient(),allergy("A5"),s.now());
+  assertNotNull(s.rel(ph).byDispense(ph,i.dispense()).get("stop"));
+  s.verdict=Verdict.REVIEW_REQUIRED;s.svc(a).reassess(a,UUID.randomUUID(),i.order().order(),s.now());
+  assertNotNull(s.rel(ph).byDispense(ph,i.dispense()).get("stop"),"a check that does not pass lifts nothing");
+  s.verdict=Verdict.PASS;s.svc(a).reassess(a,UUID.randomUUID(),i.order().order(),s.now());
+  assertNull(s.rel(ph).byDispense(ph,i.dispense()).get("stop"));
+  assertEquals(1,n("SELECT count(*) FROM clinical_outbox WHERE aggregate_id=? AND event_type='medication.release.stop_requested' AND payload->>'lifted'='true'",i.ticket()));
+  s.allergies(s.fx.scoped(a)).record(a,UUID.randomUUID(),i.patient(),allergy("A6"),s.now());
+  assertNotNull(s.rel(ph).byDispense(ph,i.dispense()).get("stop"));
+  assertEquals(3,n("SELECT count(*) FROM clinical_outbox WHERE aggregate_id=? AND event_type='medication.release.stop_requested'",i.ticket()));
+ }
  private Issued issuedAfterReassess(Issued i)throws Exception{
   var a=s.prescriber();var ph=s.pharmacy();s.svc(a).reassess(a,UUID.randomUUID(),i.order().order(),s.now());UUID d=UUID.randomUUID();
   var t=s.rel(ph).issue(ph,UUID.randomUUID(),i.order().order(),d,i.order().version(),i.patient(),DIGEST,unit("1"),s.now());

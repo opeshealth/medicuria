@@ -27,7 +27,8 @@ public class MedicineReferenceService {
  public record Retire(String reason){}
  private static final Set<String> KINDS=Set.of("INTERACTION","SUBSTITUTE"),SEVERITIES=Set.of("MAJOR","MODERATE","MINOR");
  private final Db db;
- public MedicineReferenceService(Db db){this.db=db;}
+ private final MedicineList medicines;
+ public MedicineReferenceService(Db db,org.springframework.beans.factory.ObjectProvider<MedicineList> medicines){this.db=db;this.medicines=medicines.getIfAvailable(()->MedicineList.NONE);}
 
  private static String opt(String v,int max){
   if(v==null||v.isBlank())return null;
@@ -40,6 +41,7 @@ public class MedicineReferenceService {
  public Map<String,Object> read(Actor a,String productCode){
   a.require(Perm.READ);
   String code=Domain.code(productCode,"invalid_code");
+  boolean byName=MedicineCodes.controlledByName(medicines.entries(a)).contains(code);
   return db.scoped(a,()->{
    Map<String,Object> out=new LinkedHashMap<>();
    out.put("productCode",code);
@@ -52,7 +54,7 @@ public class MedicineReferenceService {
    out.put("reference",refs.stream().filter(r->"ACTIVE".equals(r.get("status"))).findFirst().orElse(null));
    out.put("pending",refs.stream().filter(r->"PROPOSED".equals(r.get("status"))).findFirst().orElse(null));
    List<Map<String,Object>> ctl=db.rows("SELECT body FROM "+S+"governed_config_versions WHERE kind='PRODUCT_CONTROL' AND status='ACTIVE' AND config_key=?",code);
-   out.put("controlled",ctl.isEmpty()?null:ctl.getFirst().get("body") instanceof Map<?,?> b&&Boolean.TRUE.equals(b.get("controlled")));
+   out.put("controlled",byName?Boolean.TRUE:ctl.isEmpty()?null:ctl.getFirst().get("body") instanceof Map<?,?> b&&Boolean.TRUE.equals(b.get("controlled")));
    List<Map<String,Object>> rel=db.rows("SELECT relation_id,kind,CASE WHEN product_code=? THEN other_code ELSE product_code END AS other_code,severity,action,advice,source,status,proposed_by,decided_by,decided_at FROM "+S+
     "medicine_relations WHERE (product_code=? OR other_code=?) AND status IN ('ACTIVE','PROPOSED') ORDER BY kind,status,severity",code,code,code);
    List<Map<String,Object>> pairs=new ArrayList<>(),subs=new ArrayList<>();

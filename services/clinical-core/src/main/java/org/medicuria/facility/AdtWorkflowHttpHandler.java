@@ -44,6 +44,9 @@ public final class AdtWorkflowHttpHandler implements HttpHandler {
  /** Who answers for billing at the last step of a discharge (V1231). */
  public AdtWorkflowHttpHandler withDischargePayment(DischargePaymentClearance clearance){this.billing=Objects.requireNonNull(clearance);return this;}
  private volatile org.medicuria.facility.api.StayEnding stay=org.medicuria.facility.api.StayEnding.NONE;
+ private volatile org.medicuria.facility.api.OpenLabour labour=org.medicuria.facility.api.OpenLabour.UNKNOWN;
+ /** The maternity register: may a nurse name the ward for a woman in labour. */
+ public AdtWorkflowHttpHandler withOpenLabour(org.medicuria.facility.api.OpenLabour reads){this.labour=Objects.requireNonNull(reads);return this;}
  /** What ends with a stay: the medicine orders and the visit. */
  public AdtWorkflowHttpHandler withStayEnding(org.medicuria.facility.api.StayEnding ending){this.stay=Objects.requireNonNull(ending);return this;}
  private static String json(String s){
@@ -120,7 +123,7 @@ public final class AdtWorkflowHttpHandler implements HttpHandler {
     if(raw.length>4096||raw.length!=Integer.parseInt(h.getFirst("Content-Length"))){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
     try{body=StrictJson.parse(raw,16,1000,Set.of("withoutPayment"));}catch(RuntimeException e){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
    }
-   var svc=new AdtWorkflowJdbc(connections.forActor(a),gateway,patients).dischargePayment(billing).stay(stay);
+   var svc=new AdtWorkflowJdbc(connections.forActor(a),gateway,patients).dischargePayment(billing).stay(stay).openLabour(labour);
    try{
     switch(kind){
      case "census"->send(x,200,render(svc.census(a,now)),rid);

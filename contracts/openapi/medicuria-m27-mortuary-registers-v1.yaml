@@ -53,7 +53,7 @@ paths:
         content: {application/json: {schema: {$ref: '#/components/schemas/Step'}}}
       responses:
         '200': {description: The record after the step, content: {application/json: {schema: {$ref: '#/components/schemas/Record'}}}}
-        '409': {description: "stale_version, invalid_state_transition, second_person_required, mortuary_full, mortuary_body_not_matched, mortuary_identity_required"}
+        '409': {description: "stale_version, invalid_state_transition, second_person_required, mortuary_full, mortuary_body_not_matched, mortuary_identity_required, mortuary_head_doctor_authorises (the director, while another person may authorise)"}
 components:
   schemas:
     Kind: {type: string, enum: [INTAKE, MOVE, RELEASE, HANDOVER]}
@@ -103,6 +103,7 @@ components:
         identityEvidence: {type: [string, 'null'], description: INTAKE only, what proved it.}
         handedOverAt: {type: [string, 'null'], format: date-time, description: INTAKE only, when the body left.}
         intakeRef: {type: [string, 'null'], description: "MOVE and RELEASE: the MIN reference of the body."}
+        directorDecides: {type: [boolean, 'null'], description: "RELEASE still to decide (V1650): true while nobody but the asker and the checker holds m27:authorize and the setting release_by_director is on. AUTHORISE and REFUSE then also accept gov:director, never the asker, and for AUTHORISE never the checker. Null for every other record."}
         createdBy: {type: string, format: uuid}
         checkedBy: {type: [string, 'null'], format: uuid}
         decidedBy: {type: [string, 'null'], format: uuid}

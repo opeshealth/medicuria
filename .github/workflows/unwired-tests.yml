@@ -45,7 +45,7 @@ jobs:
         run: |
           node --test             tests/idle_lock_keeps_work.test.mjs tests/session_state.test.mjs tests/pharmacy_selling_unit.test.mjs tests/pharmacy_medicines_list_access.test.mjs tests/stock_recall_and_receiving.test.mjs tests/pharmacy_technician_dispensing.test.mjs tests/pharmacy_release_acknowledgements.test.mjs tests/adt_commands_bff.test.mjs \
             tests/app_shell_web.test.mjs tests/pharmacy_witness_pin.test.mjs tests/pharmacy_dose_line.test.mjs tests/prescribe_again.test.mjs tests/triage_limit_reminder.test.mjs tests/steady_reads.test.mjs tests/first_day_setup.test.mjs tests/rule_package_approval_setting.test.mjs \
-            tests/clinical_bff_csrf.test.mjs tests/unread_results_and_open_orders.test.mjs tests/results_reach_doctor.test.mjs \
+            tests/clinical_bff_csrf.test.mjs tests/unread_results_and_open_orders.test.mjs tests/results_reach_doctor.test.mjs tests/lab_part_results_reach_doctor.test.mjs \
             tests/clinical_admission_same_origin.test.mjs \
             tests/dark_theme_preview_gate.test.mjs \
             tests/ui_prototype_catalog_gate.test.mjs \
@@ -86,7 +86,7 @@ jobs:
             tests/print_french_completeness.test.mjs \
             tests/every_setting_has_a_screen.test.mjs \
             tests/facility_settings_web.test.mjs \
-            tests/consultation_alerts_and_stays.test.mjs \
+            tests/consultation_alerts_and_stays.test.mjs tests/emergency_and_triage_ends.test.mjs \
             tests/consultation_paper_and_record.test.mjs tests/last_round_consultation_records.test.mjs tests/last_findings_repairs.test.mjs tests/ward_doctor_round_repairs.test.mjs tests/insurer_share_as_agreed_web.test.mjs tests/merged_chart_reads.test.mjs tests/consultation_take_over_and_return.test.mjs tests/referral_receiving_hospitals.test.mjs tests/alert_cover_by_job_and_rota.test.mjs tests/report_notifiable_disease.test.mjs tests/record_reports_round9.test.mjs \
             tests/consultation_admin_web.test.mjs \
             tests/diet_order_allergies.test.mjs tests/hr_and_accounts_one_press.test.mjs tests/one_press_doctor.test.mjs tests/one_press_lab_imaging_blood.test.mjs \
@@ -153,7 +153,7 @@ jobs:
             tests/identity_document_required.test.mjs \
             tests/triage_news.test.mjs \
             tests/ward_round.test.mjs \
-            tests/ward_round_own_ward.test.mjs tests/witness_list_and_round.test.mjs tests/director_attach_and_registers.test.mjs tests/merge_undo_from_kept_record.test.mjs tests/last_small_round_screens.test.mjs \
+            tests/ward_round_own_ward.test.mjs tests/witness_list_and_round.test.mjs tests/theatre_labour_and_release_rights.test.mjs tests/director_attach_and_registers.test.mjs tests/merge_undo_from_kept_record.test.mjs tests/last_small_round_screens.test.mjs \
             tests/consultation_progress.test.mjs \
             tests/consultation_doctor_screens_web.test.mjs \
             tests/consultation_queue_commands.test.mjs \
@@ -310,6 +310,7 @@ jobs:
             tests/maternity_theatre_day_repairs.test.mjs \
             tests/mortuary_identity_web.test.mjs \
             tests/notices_read_is_not_acknowledged.test.mjs \
+            tests/pharmacy_changed_medicine_and_controlled_names.test.mjs \
             tests/pharmacy_medicine_totals.test.mjs \
             tests/pharmacy_review_state.test.mjs \
             tests/portal_privacy_statistics_steps.test.mjs \
@@ -356,16 +357,20 @@ jobs:
             tests/diet_kitchen_equipment_words.test.mjs \
             tests/consultation_reads_when_needed.test.mjs \
             tests/day_round_money.test.mjs \
+            tests/visit_payment_and_claims.test.mjs \
             tests/detailed_view_opens.test.mjs \
             tests/doctor_home_reads_each_minute.test.mjs \
             tests/document_starts_with_patient.test.mjs \
             tests/emergency_day_round.test.mjs \
             tests/emergency_most_urgent_and_names.test.mjs \
             tests/nurse_round_states_and_incidents.test.mjs \
+            tests/first_dose_and_early_repeat.test.mjs \
             tests/empty_chart_words.test.mjs \
             tests/handover_receiver_and_open_pages.test.mjs \
             tests/home_buttons_wait.test.mjs \
             tests/hr_day_round.test.mjs \
+            tests/hr_settings_who_changes.test.mjs \
+            tests/second_job_pages.test.mjs \
             tests/people_search_words.test.mjs \
             tests/records_office_one_name.test.mjs \
             tests/service_log_lines.test.mjs \

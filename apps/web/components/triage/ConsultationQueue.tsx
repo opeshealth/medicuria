@@ -7,7 +7,7 @@ import {PatientBackButton,QueueStepPanel} from "./QueueSteps";
 import {DetailPanel} from "../ui/DetailPanel";
 import {queueNumberText,rowIdentified} from "../../lib/consultation/patient-summary.mjs";
 import {rowFacts,waitParts,waitPhrase} from "../../lib/consultation/queue-row-words.mjs";
-import {ArrowRightLeft,CalendarPlus,CheckCheck,ChevronLeft,ChevronRight,CircleAlert,ClipboardList,ClipboardPlus,Clock,CreditCard,Dot,EllipsisVertical,Eye,FileHeart,FlaskConical,FolderOpen,IdCard,Info,LogIn,MessageSquare,MousePointerClick,PhoneCall,PhoneMissed,Pill,MessagesSquare,Play,Plus,RefreshCw,Send,Siren,Stethoscope,TriangleAlert,CornerUpLeft,User,UserCheck,Users,UserX,X,type LucideIcon} from "lucide-react";
+import {ArrowRightLeft,CalendarPlus,CheckCheck,ChevronLeft,ChevronRight,CircleAlert,ClipboardList,ClipboardPlus,Clock,CreditCard,Dot,EllipsisVertical,Eye,FileHeart,FlaskConical,FolderOpen,History,IdCard,Info,LogIn,MessageSquare,MousePointerClick,PhoneCall,PhoneMissed,Pill,MessagesSquare,Play,Plus,RefreshCw,Send,Siren,Stethoscope,TriangleAlert,CornerUpLeft,User,UserCheck,Users,UserX,X,type LucideIcon} from "lucide-react";
 import {newIntentKey} from "../../lib/clinical-bff";
 import {isLastConsultPress,newConsultPress,postQueueAction,QUEUE_API} from "../../lib/consultation/queue-client";
 import {focusAfterAction,holdQueueRows,queueCommand,queueWait,refusalReason,rowAction,sameCommand,sendQueueCommand,type QueueAction,type QueueChange,type QueueCommand,type QueueRefusal} from "../../lib/consultation/queue-commands.mjs";
@@ -15,6 +15,7 @@ import {frenchRoleTitle} from "../../lib/app-shell/role-titles-fr.mjs";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import {useCurrentStaff} from "../app-shell/CurrentStaff";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
+import {ofEarlierDay} from "../../lib/consultation/earlier-day";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {workspaceNavigationIntent} from "../../lib/app-shell/navigation-intent";
 import {handOffActivePatient} from "../../lib/patient-context/active-patient";
@@ -85,7 +86,7 @@ const TEXT={
   triage:"Triage",call:"Call",recall:"Call again",noAnswer:"Record no answer",attend:"Consult",start:"Start consultation",resume:"Resume consultation",complete:"Finish",remove:"Remove",
   removeFor:"Remove {name} from the queue",reason:"Reason for removing (required)",reasonMissing:"Give the reason before removing the patient from the queue.",confirm:"Confirm removal",cancel:"Cancel",close:"Close",
   withOther:"With another clinician",withNamed:"With another clinician: {who}",
-  sending:"Recording: {action} for {name}…",doneCALL:"Called: {name}.",doneNO_ANSWER:"No answer recorded for {name}: back to waiting.",doneSTART:"Consultation started for {name}. Opening the chart.",doneCOMPLETE:"Consultation finished for {name}.",doneREMOVE:"Removed from the queue: {name}.",doneSENT_IN:"Sent in: {name}.",sentIn:"gone in",takeOver:"Take over",sendOn:"Send to another point",isBack:"Patient is back",doneTAKE_OVER:"The consultation of {name} is now yours.",doneSEND_TO:"Sent to the other point: {name}.",doneRETURN:"Back: {name}.",paused:"Paused",cameBack:"Back, to be seen again",sentOn:"Sent on by a doctor",upToDate:"The queue is up to date.",
+  sending:"Recording: {action} for {name}…",doneCALL:"Called: {name}.",doneNO_ANSWER:"No answer recorded for {name}: back to waiting.",doneSTART:"Consultation started for {name}. Opening the chart.",doneCOMPLETE:"Consultation finished for {name}.",doneREMOVE:"Removed from the queue: {name}.",doneSENT_IN:"Sent in: {name}.",sentIn:"gone in",takeOver:"Take over",sendOn:"Send to another point",isBack:"Patient is back",doneTAKE_OVER:"The consultation of {name} is now yours.",doneSEND_TO:"Sent to the other point: {name}.",doneRETURN:"Back: {name}.",paused:"Paused",earlierDay:"From an earlier day",cameBack:"Back, to be seen again",sentOn:"Sent on by a doctor",upToDate:"The queue is up to date.",
   held:"The queue has changed.",heldAdded:"New patients: {n}",heldEmergencies:"emergencies: {n}",heldRemoved:"Left or changed stage: {n}",heldMoved:"Order changed",showChanges:"Show changes",
   changed:"The queue changed before your action was recorded, so nothing was done. The list is now up to date: check it and try again.",
   taken:"A colleague has just started the consultation for {name}. Nothing was recorded for you.",
@@ -111,7 +112,7 @@ const TEXT={
   triage:"Triage",call:"Appeler",recall:"Rappeler",noAnswer:"Noter l’absence de réponse",attend:"Consulter",start:"Commencer la consultation",resume:"Reprendre la consultation",complete:"Terminer",remove:"Retirer",
   removeFor:"Retirer {name} de la file",reason:"Motif du retrait (obligatoire)",reasonMissing:"Indiquez le motif avant de retirer le patient de la file.",confirm:"Confirmer le retrait",cancel:"Annuler",close:"Fermer",
   withOther:"Avec un autre clinicien",withNamed:"Avec un autre clinicien\u00a0: {who}",
-  sending:"Enregistrement\u00a0: {action} pour {name}…",doneCALL:"Appelé\u00a0: {name}.",doneNO_ANSWER:"Absence de réponse notée pour {name}\u00a0: retour en attente.",doneSTART:"Consultation commencée pour {name}. Ouverture du dossier.",doneCOMPLETE:"Consultation terminée pour {name}.",doneREMOVE:"Retiré de la file\u00a0: {name}.",doneSENT_IN:"Entré\u00a0: {name}.",sentIn:"entré",takeOver:"Reprendre à mon compte",sendOn:"Envoyer à un autre point",isBack:"Le patient est revenu",doneTAKE_OVER:"La consultation de {name} est maintenant la vôtre.",doneSEND_TO:"Envoyé à l’autre point\u00a0: {name}.",doneRETURN:"De retour\u00a0: {name}.",paused:"En pause",cameBack:"De retour, à revoir",sentOn:"Envoyé par un médecin",upToDate:"La file est à jour.",
+  sending:"Enregistrement\u00a0: {action} pour {name}…",doneCALL:"Appelé\u00a0: {name}.",doneNO_ANSWER:"Absence de réponse notée pour {name}\u00a0: retour en attente.",doneSTART:"Consultation commencée pour {name}. Ouverture du dossier.",doneCOMPLETE:"Consultation terminée pour {name}.",doneREMOVE:"Retiré de la file\u00a0: {name}.",doneSENT_IN:"Entré\u00a0: {name}.",sentIn:"entré",takeOver:"Reprendre à mon compte",sendOn:"Envoyer à un autre point",isBack:"Le patient est revenu",doneTAKE_OVER:"La consultation de {name} est maintenant la vôtre.",doneSEND_TO:"Envoyé à l’autre point\u00a0: {name}.",doneRETURN:"De retour\u00a0: {name}.",paused:"En pause",earlierDay:"D’un jour précédent",cameBack:"De retour, à revoir",sentOn:"Envoyé par un médecin",upToDate:"La file est à jour.",
   held:"La file a changé.",heldAdded:"Nouveaux patients\u00a0: {n}",heldEmergencies:"urgences\u00a0: {n}",heldRemoved:"Sortis ou passés à une autre étape\u00a0: {n}",heldMoved:"Ordre modifié",showChanges:"Afficher les changements",
   changed:"La file a changé avant l’enregistrement de votre action\u00a0: rien n’a été fait. La liste est maintenant à jour\u00a0: vérifiez-la puis réessayez.",
   taken:"Un collègue vient de commencer la consultation de {name}. Rien n’a été enregistré pour vous.",
@@ -479,7 +480,9 @@ export function ConsultationQueue({lang,onRead,reload,headerAction,otherDay=fals
  const listed=needle?shown.rows.filter(e=>[patientLabel(who[e.patientId],lang),e.reasonForVisit??"",e.recordNumber??""].some(x=>x.toLocaleLowerCase().includes(needle))):shown.rows;
  const pages=Math.max(1,Math.ceil(listed.length/size)),current=Math.min(page,pages-1),first=current*size,pageRows=listed.slice(first,first+size);
  /** The page's Attend: the queue's own START for the first patient waiting (the drawn "+ Attend"), the same command as the row's Attend. */
- const nextUp=entries.find(e=>e.state==="WAITING"&&rowAction(e,me)==="start")??entries.find(e=>e.state==="WAITING");
+ // A ticket of an earlier day is passed over: the person has most probably gone. Its row says so, and its own Attend still works. An emergency is never passed over.
+ const old=(e:Entry)=>ofEarlierDay(e),mayBeNext=(e:Entry)=>e.state==="WAITING"&&(e.emergency||!old(e));
+ const nextUp=entries.find(e=>mayBeNext(e)&&rowAction(e,me)==="start")??entries.find(mayBeNext);
  const readStage=READ_STAGES.includes(stage);
  /** The acuity pill: red with the warning sign for the urgent levels and emergencies, blue with the info sign otherwise. */
  const urgentLevel=(e:Entry)=>queueAcuity(e)==="urgent";
@@ -574,6 +577,7 @@ export function ConsultationQueue({lang,onRead,reload,headerAction,otherDay=fals
           :<><span className={q.wait}><Stethoscope aria-hidden="true"/><b>{t.seen}</b></span>
             {wait.at&&<small className={q.sub}>{t.since} {moment(wait.at)}</small>}</>}
          {e.gone?<small className={q.subWarn}><UserX aria-hidden="true"/>{t.gone}</small>:e.state==="CALLED"&&<small className={q.sub}><PhoneCall aria-hidden="true"/>{t.CALLED}</small>}
+         {!e.gone&&old(e)&&<small className={q.subWarn} data-queue-earlier-day=""><History aria-hidden="true"/>{t.earlierDay}</small>}
          {/* A colleague's consultation in progress: a plain state, never an action. */}
          {main==="with-other"&&<span className={q.sub} data-with-colleague="">{colleague(e.startedBy)}</span>}
          {e.state==="IN_CONSULTATION"&&e.pausedAt&&<small className={q.sub}>{e.returnedAt?t.cameBack:t.paused}</small>}

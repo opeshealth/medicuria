@@ -72,11 +72,7 @@ public class DischargeClearance {
    "AND (i.source_kind<>'CONSULTATION' OR NOT "+MAPPED+"'"+ConsultationFeeService.KIND+"'))";
  /** Setting on (shipped): a transfer or mobile payment the cashier recorded ends the wait at once and is checked by a second person afterwards. Money an operator has not confirmed yet never counts. */
  private boolean transferCounts(OperationWorkflow.Actor a,UUID account,PaymentClearance.Decision d){
-  if(!"UNVERIFIED_ELECTRONIC".equals(d.state())||d.confirmed()+d.unverified()+d.insured()<d.obligation())return false;
-  if(FolioService.numberSetting(core,a,TRANSFER_SETTING)!=1)return false;
-  Long open=core.jdbc.queryForObject("SELECT count(*) FROM "+T+"m19_payments p JOIN "+T+"m19_invoices i ON i.cell_id=p.cell_id AND i.facility_id=p.facility_id AND i.invoice_id=p.invoice_id "+
-   "WHERE p.cell_id=? AND p.facility_id=? AND i.account_id=? AND p.status NOT IN('CONFIRMED','FAILED')",Long.class,a.cell(),a.facility(),account);
-  return open!=null&&open==0;
+  return clearance.recordedTransferCovers(a,account,d)&&FolioService.numberSetting(core,a,TRANSFER_SETTING)==1;
  }
 
  /** For the ward service only: a state and a reference, no amount and no name. */

@@ -28,7 +28,12 @@ NOTES = {
     "createBatch": ("productCode is the id of the medicines-list entry in capitals, or its product code, which is saved as the entry in force. "
                     "409 medicine_code_ambiguous: the product code names more than one medicine; send the entry id. 409 duplicate_record: this lot is already saved for this medicine."),
     "proposeSubstitution": ("substituteProductCode is read like productCode of createBatch. 409 medicine_code_ambiguous when it names more than one medicine; "
-                            "409 substitution_same_product when it is the prescribed medicine under another code."),
+                            "409 substitution_same_product when it is the prescribed medicine under another code. "
+                            "A changed medicine has its own dose (doseValue, doseUnitCode: what the patient takes each time) and its own quantity (how much is given in all, in the unit of the "
+                            "prescription): 422 substitution_dose_required without them. The label and the ward get this dose, and the supply is counted against this quantity."),
+    "configPropose": ("422 controlled_by_name: a PRODUCT_CONTROL rule that writes a medicine of the fixed controlled list as not controlled is refused, when proposed and when approved."),
+    "feedLift": ("The prescribing service checked the order again after the change that stopped this supply, and it passed. stopNumber says which stop of this supply it ends. The stop ends only "
+                 "while the supply still waits and nobody has started to settle it. 409 stop_not_received: the stop itself has not arrived yet, send again."),
     "movementList": "Every movement waiting for a second person, then the 200 latest decided ones.",
     "transferList": "Every transfer waiting for a second person, then the 200 latest decided ones.",
     "releaseReservation": ("Frees the reserved stock. reason (3 to 400 letters) is kept on the dispense and in the audit record; the drawn screen asks for it. A supply that is ready "
@@ -144,6 +149,8 @@ def schema_type(java):
         return {"type": ["string", "null"], "format": "uuid"}
     if java == "boolean":
         return {"type": "boolean"}
+    if java == "Integer":
+        return {"type": "integer"}
     if java == "long":
         return {"type": "integer", "format": "int64"}
     if java.startswith("List<"):

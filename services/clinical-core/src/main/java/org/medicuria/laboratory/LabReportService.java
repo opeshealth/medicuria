@@ -30,7 +30,12 @@ public final class LabReportService {
   return query(c, "SELECT result_id FROM lab_results WHERE order_id = ? AND status = 'VERIFIED' ORDER BY test_code, analyte_code, result_id", r -> r.getObject(1, UUID.class), orderId);
  }
 
- /** First release (version 1) of a fully verified order. */
+ /** Whether a report may go out now (V1510): something is verified and every test with a verified value is complete. The database checks the same at the insert. */
+ static boolean reportable(Connection c, TrustedAccessContext a, UUID orderId, boolean correction) throws java.sql.SQLException {
+  return Boolean.TRUE.equals(one(c, "SELECT lab_order_reportable(?,?,?,?)", r -> r.getBoolean(1), a.tenantId(), a.facilityId(), orderId, correction));
+ }
+
+ /** First release (version 1): every verified value of the order. A test whose sample is still missing follows as version 2 (V1510). */
  public Result release(TrustedAccessContext a, UUID command, UUID orderId, Lineage m31, Instant now) {
   String ref = k.guard(a, "lab:release");
   if (m31 == null) m31 = new Lineage(null, null, null);
@@ -44,7 +49,7 @@ public final class LabReportService {
    Object[] o = one(c, "SELECT status, patient_id, ordering_clinician_id FROM lab_orders WHERE order_id = ?", r -> new Object[]{r.getString(1), r.getObject(2, UUID.class), r.getObject(3, UUID.class)}, orderId);
    if (o == null) throw new Refused("not_found");
    k.checkPatient(c, a, (UUID) o[1]);
-   if (!"VERIFIED".equals(o[0])) throw new Refused("results_incomplete");
+   if (!reportable(c, a, orderId, false)) throw new Refused("results_incomplete");
    if (one(c, "SELECT 1 FROM lab_reports WHERE order_id = ?", r -> 1, orderId) != null) throw new Refused("report_already_exists");
    List<UUID> results = currentVerified(c, orderId);
    if (results.isEmpty()) throw new Refused("results_incomplete");
@@ -53,7 +58,10 @@ public final class LabReportService {
    exec(c, "INSERT INTO lab_reports (tenant_id,facility_id,report_id,command_id,order_id,patient_id,recipient_id,report_version,m31_document_id,m31_document_version,m31_content_digest,released_by,released_at,as_supervisor) VALUES (?,?,?,?,?,?,?,1,?,?,?,?,?,?)",
     a.tenantId(), a.facilityId(), id, command, orderId, o[1], o[2], link.documentId(), link.documentVersion(), link.contentDigest(), a.actorId(), now, asSupervisor);
    for (UUID rid : results) exec(c, "INSERT INTO lab_report_results (tenant_id,facility_id,report_id,result_id) VALUES (?,?,?,?)", a.tenantId(), a.facilityId(), id, rid);
-   k.outbox(c, a, "lab_report", id, 1, "lab.report.released", command, Map.of("reportId", id.toString(), "orderId", orderId.toString(), "patientId", o[1].toString(), "recipientId", o[2].toString()));
+   Map<String, String> told = new HashMap<>(Map.of("reportId", id.toString(), "orderId", orderId.toString(), "patientId", o[1].toString(), "recipientId", o[2].toString()));
+   UUID sample = "VERIFIED".equals(o[0]) ? null : LabReadyNotices.toldSample(c, orderId);
+   if (sample != null) told.put("toldSampleId", sample.toString());
+   k.outbox(c, a, "lab_report", id, 1, "lab.report.released", command, told);
    k.audit(c, a, ref, command, "lab.report.release", "lab_report", id, id, d);
    return new Result(id, false);
   });
@@ -82,7 +90,7 @@ public final class LabReportService {
    // A line that was empty at the release (V1213) and measured later also needs a new report version; otherwise its verified value would never reach the doctor.
    boolean late = one(c, "SELECT 1 FROM lab_results o WHERE o.order_id = ? AND o.status = 'VERIFIED' AND o.amends_result_id IS NULL AND NOT EXISTS (SELECT 1 FROM lab_report_results rr WHERE rr.tenant_id=o.tenant_id AND rr.facility_id=o.facility_id AND rr.report_id = ? AND rr.result_id=o.result_id) LIMIT 1", r -> 1, p[0], reportId) != null;
    if ((replaced == null || replaced == 0) && !late) throw new Refused("no_verified_amendment");
-   if (one(c, "SELECT 1 FROM lab_results WHERE order_id = ? AND status = 'ENTERED' LIMIT 1", r -> 1, p[0]) != null) throw new Refused("results_incomplete");
+   if (!reportable(c, a, (UUID) p[0], true)) throw new Refused("results_incomplete");
    List<UUID> results = currentVerified(c, (UUID) p[0]);
    UUID id = UUID.randomUUID();
    int version = ((Integer) p[3]) + 1;
@@ -135,9 +143,11 @@ public final class LabReportService {
     LabRows.map("reportId", "reportVersion", "amendsReportId", "amendmentReasonCode", "amendmentNote", "m31DocumentId", "m31DocumentVersion", "m31ContentDigest", "releasedBy", "releasedAt", "acknowledgedBy", "acknowledgedAt", "acknowledgementNote"), orderId);
    for (var rep : reports) {
     // Lines of the ordered tests that this report version has no value for (V1213): every reader shows and prints them as "Not reported".
-    rep.put("notReported", query(c, "SELECT i.test_code, u.a FROM lab_order_items i JOIN lab_config_versions v ON v.tenant_id=i.tenant_id AND v.facility_id=i.facility_id AND v.config_id=i.test_config_id "
+    // state: CLOSED (the laboratory no longer waits for the test), TO_FOLLOW (no line of the test is in this report yet) or NOT_REPORTED (an empty line of a reported test).
+    rep.put("notReported", query(c, "SELECT i.test_code, u.a, CASE WHEN EXISTS (SELECT 1 FROM lab_test_closures x WHERE x.tenant_id=i.tenant_id AND x.facility_id=i.facility_id AND x.order_id=i.order_id AND x.test_code=i.test_code) THEN 'CLOSED' "
+     + "WHEN EXISTS (SELECT 1 FROM lab_report_results x JOIN lab_results r ON r.tenant_id=x.tenant_id AND r.facility_id=x.facility_id AND r.result_id=x.result_id WHERE x.report_id = ? AND r.test_code=i.test_code) THEN 'NOT_REPORTED' ELSE 'TO_FOLLOW' END FROM lab_order_items i JOIN lab_config_versions v ON v.tenant_id=i.tenant_id AND v.facility_id=i.facility_id AND v.config_id=i.test_config_id "
      + "CROSS JOIN LATERAL unnest(v.required_analytes) WITH ORDINALITY u(a,n) WHERE i.order_id = ? AND NOT EXISTS (SELECT 1 FROM lab_report_results x JOIN lab_results r ON r.tenant_id=x.tenant_id AND r.facility_id=x.facility_id AND r.result_id=x.result_id "
-     + "WHERE x.report_id = ? AND r.test_code=i.test_code AND r.analyte_code=u.a) ORDER BY i.test_code, u.n", LabRows.map("testCode", "analyteCode"), orderId, UUID.fromString((String) rep.get("reportId"))));
+     + "WHERE x.report_id = ? AND r.test_code=i.test_code AND r.analyte_code=u.a) ORDER BY i.test_code, u.n", LabRows.map("testCode", "analyteCode", "state"), UUID.fromString((String) rep.get("reportId")), orderId, UUID.fromString((String) rep.get("reportId"))));
     rep.put("resultIds", query(c, "SELECT result_id FROM lab_report_results WHERE report_id = ? ORDER BY result_id", r -> r.getObject(1).toString(), UUID.fromString((String) rep.get("reportId"))));
    }
    // Names for the signature lines of the printed report; null when the person is not in the staff register.

@@ -8,6 +8,7 @@
 import {createHash} from "node:crypto";
 import {readFileSync} from "node:fs";
 import {signIn} from "../e2e/demo-session.mjs";
+import {isControlledName} from "../../../apps/web/lib/pharmacy/controlled-names.mjs";
 
 const list = JSON.parse(readFileSync(new URL("./padre-pio-medicines-2025-2026.json", import.meta.url), "utf8"));
 const limitAt = process.argv.indexOf("--limit");
@@ -94,11 +95,13 @@ async function pharmacy() {
   for (const d of withdrawOnly ? [] : items) {
     const code = entryIds.get(d.code);
     if (!code) continue;
+    // A name on the fixed controlled list is never imported as "not controlled"; the service refuses it too. The others are classified by the hospital.
+    const controlled = isControlledName(d.name);
     await step(`pharmacy control ${d.code}`, async () => {
       const same = controls.filter(x => x.configKey === code);
       if (same.some(x => x.status === "ACTIVE")) return "already in force";
       let id = same.find(x => x.status === "PROPOSED")?.configId;
-      id ??= must(await maker.post(base + "config/PRODUCT_CONTROL", {key: code, body: {controlled: false, witnessRequired: false, maxDispenseQuantity: "500", unit: "UNIT"}, sourceCitation: SOURCE}), "propose").configId;
+      id ??= must(await maker.post(base + "config/PRODUCT_CONTROL", {key: code, body: {controlled, witnessRequired: controlled, maxDispenseQuantity: "500", unit: "UNIT"}, sourceCitation: SOURCE}), "propose").configId;
       must(await checker.post(`${base}config/versions/${id}/review`, {approve: true, note: null}), "approve");
       return "approved";
     });

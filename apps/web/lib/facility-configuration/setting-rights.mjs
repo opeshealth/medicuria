@@ -24,6 +24,7 @@ export const SETTING_RIGHTS=Object.freeze({
  "m33:read":["operations","the IT administrator","l’administrateur informatique"],
  "m37:approve":["operations","the hospital director","la direction de l’hôpital"],
  "m30:governance_settings":["content","the hospital director, the facility administrator or the IT administrator","la direction de l’hôpital, l’administrateur de l’établissement ou l’administrateur informatique"],
+ "m24:rules_manage":["hr","human resources or the hospital director","les ressources humaines ou la direction de l’hôpital"],
  "m32:case_review":["privacy","the privacy and audit officer","l’agent de confidentialité et d’audit"],
 });
 /** The right itself when it is one of those above; null when the register's words are not a single known right. */

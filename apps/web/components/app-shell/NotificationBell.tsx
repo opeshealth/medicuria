@@ -30,6 +30,8 @@ type NotificationItem = {
  deepLink?: string;
  ackDeadlineAt?: string;
  createdAt?: string;
+ /** When the service called this unanswered critical alert again. */
+ calledAt?: string;
  templateRef?: string;
  /** Marked read by this person, or acknowledged. */
  read: boolean;
@@ -184,6 +186,7 @@ export function NotificationBell({
      deepLink: readableAddress(typeof x.deep_link === "string" ? x.deep_link : typeof x.deepLink === "string" ? x.deepLink : undefined),
      ackDeadlineAt: typeof x.ack_deadline_at === "string" ? x.ack_deadline_at : typeof x.ackDeadlineAt === "string" ? x.ackDeadlineAt : undefined,
      createdAt: typeof x.created_at === "string" ? x.created_at : typeof x.createdAt === "string" ? x.createdAt : undefined,
+     calledAt: typeof x.last_called_at === "string" ? x.last_called_at : undefined,
      templateRef: typeof x.template_ref === "string" ? x.template_ref : typeof x.templateRef === "string" ? x.templateRef : undefined,
      ...noticeFacts(x),
     }));
@@ -252,7 +255,7 @@ export function NotificationBell({
  const unreadCount = items.filter(waiting).length;
  const told = problem ? null : unreadCount;
  useEffect(() => onCount?.(told), [onCount, told]);
- const inFront = items.filter((i) => arrived.has(i.id) && !i.read && !i.acked);
+ const inFront = items.filter((i) => arrived.has(i.id) && !i.acked && (!i.read || !!i.calledAt));
 
  // One Idempotency-Key per notification until the service answers definitely, so a retry after a lost answer is a replay.
  const ackKeys = useRef(new Map<string, string>());

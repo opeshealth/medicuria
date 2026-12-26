@@ -30,6 +30,8 @@ public final class TriageEscalationRelay implements ClinicalOutboxDispatcher.Sin
  public static final String PREFIX="MEDICURIA_M06_ALERTS_";
  static final String AGGREGATE="triage_escalation",EVENT="triage.escalation.raised",PATH="/api/v1/operations/connectors/M37/compose";
  static final String CRITICAL_SIGNED="triage.critical.signed",ARRIVED="triage.emergency.arrived";
+ /** Staff pages the alerts open. */
+ private static final String QUEUE_PAGE="/workforce/triage/triage-queue",CASE_PAGE="/workforce/triage/triage-reassessment";
  static final String REASSESSMENT="triage_reassessment",REASSESS_DUE="triage.reassessment.due";
  static final String TAKEOVER="consultation_takeover",TAKEN_OVER="consultation.taken_over";
  static final Set<String> PERMISSIONS=Set.of("m37:create");
@@ -108,21 +110,26 @@ public final class TriageEscalationRelay implements ClinicalOutboxDispatcher.Sin
   return false;
  }
  static Map<String,Object> payload(TriageCase c){return Map.of("caseId",c.id().toString(),"patientId",c.patient().toString(),"severity","CRITICAL");}
+ /** The start of the case number, as staff can read it out; the message carries no patient detail. */
+ static String shortCase(UUID caseId){return caseId.toString().substring(0,8).toUpperCase(Locale.ROOT);}
+ /** An urgent alert says which case it is about and opens that case; the page checks the reader's rights. */
+ private static Map<String,Object> urgent(UUID event,UUID caseId,String page,String en,String fr,String bodyEn,String bodyFr){
+  String no=shortCase(caseId);
+  return Map.of("commandId",event.toString(),"recipientRef","alert:doctor-on-duty","title",en+" / "+fr+" ("+no+")",
+   "body","Case "+no+". "+bodyEn+" / Dossier "+no+". "+bodyFr,"severity","CRITICAL","locale","en","link",page+"?case="+caseId);
+ }
  /** The M37 message of one event. An unknown event fails, so it is never marked delivered. */
- static Map<String,Object> message(UUID event,String type){
-  if(CRITICAL_SIGNED.equals(type))return Map.of("commandId",event.toString(),"recipientRef","alert:doctor-on-duty",
-   "title","Triage: a signed reading is beyond the critical limit / Triage : une mesure signée dépasse la limite critique",
-   "body","Open the triage queue and see the patient's latest readings. / Ouvrez la file de triage et consultez les dernières mesures du patient.","severity","CRITICAL","locale","en");
-  if(ARRIVED.equals(type))return Map.of("commandId",event.toString(),"recipientRef","alert:doctor-on-duty",
-   "title","An emergency patient has arrived / Un patient en urgence est arrivé",
-   "body","Open the emergency list: the patient is waiting. / Ouvrez la liste des urgences : le patient attend.","severity","CRITICAL","locale","en");
+ static Map<String,Object> message(UUID event,String type,UUID caseId){
+  if(CRITICAL_SIGNED.equals(type))return urgent(event,caseId,CASE_PAGE,"Triage: a signed reading is beyond the critical limit","Triage : une mesure signée dépasse la limite critique",
+   "Open the triage queue and see the patient's latest readings.","Ouvrez la file de triage et consultez les dernières mesures du patient.");
+  if(ARRIVED.equals(type))return urgent(event,caseId,QUEUE_PAGE,"An emergency patient has arrived","Un patient en urgence est arrivé",
+   "Open the emergency list: the patient is waiting.","Ouvrez la liste des urgences : le patient attend.");
   if(REASSESS_DUE.equals(type))return Map.of("commandId",event.toString(),"recipientRef","alert:emergency",
    "title","Triage: a waiting patient is due for a new assessment / Triage : un patient en attente doit être réévalué",
    "body","Open the triage queue: the patients to measure again are marked. / Ouvrez la file de triage : les patients à mesurer de nouveau y sont marqués.","severity","HIGH","locale","en");
   if(!EVENT.equals(type))throw new IllegalStateException("unmapped triage escalation event");
-  return Map.of("commandId",event.toString(),"recipientRef","alert:doctor-on-duty",
-   "title","Triage escalation: a patient needs a doctor now / Alerte du triage : un patient a besoin d’un médecin maintenant",
-   "body","Open the triage queue: the patient is marked as escalated. / Ouvrez la file de triage : le patient y est marqué comme signalé.","severity","CRITICAL","locale","en");
+  return urgent(event,caseId,CASE_PAGE,"Triage escalation: a patient needs a doctor now","Alerte du triage : un patient a besoin d’un médecin maintenant",
+   "Open the triage queue: the patient is marked as escalated.","Ouvrez la file de triage : le patient y est marqué comme signalé.");
  }
  /** The message to the doctor whose consultation a colleague took over: no name, no reason, nothing to do. */
  static Map<String,Object> takeoverMessage(UUID event,String payload){
@@ -135,7 +142,7 @@ public final class TriageEscalationRelay implements ClinicalOutboxDispatcher.Sin
   var sender=new TrustedAccessContext(e.tenantId(),e.facilityId(),SENDER,Set.of(),Set.of());
   try{
    if(REASSESS_DUE.equals(e.eventType())&&settled(sender,e))return;
-   var reply=writer.post(sender,PATH,TAKEN_OVER.equals(e.eventType())?takeoverMessage(e.eventId(),e.payload()):message(e.eventId(),e.eventType()));
+   var reply=writer.post(sender,PATH,TAKEN_OVER.equals(e.eventType())?takeoverMessage(e.eventId(),e.payload()):message(e.eventId(),e.eventType(),e.aggregateId()));
    var answer=ContentJson.object(reply.body());
    // 409: M37 already holds the message of this command (it moved on, or a setting changed since). Only this event uses the command id.
    if(reply.status()==409&&answer.get("error") instanceof String held&&Set.of("idempotency_result_superseded","idempotency_collision").contains(held))return;

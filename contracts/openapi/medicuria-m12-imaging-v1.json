@@ -2087,6 +2087,12 @@
           "type": "string",
           "pattern": "^([a-z]{2,3}(-[A-Z]{2})?)?$",
           "description": "V1350: one date format for the imaging screens, as a language tag such as fr-FR (default empty: the hospital's format and the reader's language). Needs the four V870 rules with it; left out, the value in force is kept."
+         },
+         "unreportedAlertMinutes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1440,
+          "description": "V1535: minutes a recorded scan may stand without a report before the doctor who asked is told \"images ready, not reported\" (default 60; 0 tells nobody). Needs the four V870 rules with it; left out, the value in force is kept."
          }
         },
         "additionalProperties": false

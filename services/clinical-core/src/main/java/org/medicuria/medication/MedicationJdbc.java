@@ -170,7 +170,7 @@ public final class MedicationJdbc extends MedicationSupport {
   for(Coding x:r.choices())choices.add(map("system",x.system(),"code",x.code()));
   List<Object> weights=new ArrayList<>();
   for(Coding x:r.weightUnits())weights.add(map("system",x.system(),"code",x.code()));
-  return map("formularyEntryId",entry.toString(),"formularyVersion",version,"entryRoute",r.entryRoute(),"choices",choices,"weightUnits",weights);
+  return map("formularyEntryId",entry.toString(),"formularyVersion",version,"entryRoute",r.entryRoute(),"choices",choices,"weightUnits",weights,"doseLimit",r.doseLimit());
  }
  private PatientFacts patientFacts(Connection c,TrustedAccessContext a,UUID patient,UUID order,Instant now) throws SQLException {
   List<String> codes=new ArrayList<>();boolean uncoded=false;
@@ -502,7 +502,10 @@ public final class MedicationJdbc extends MedicationSupport {
    boolean cleared=Set.of("PASS","OVERRIDDEN").contains(outcome);
    if(cleared&&!matches.isEmpty()&&matchReason==null)throw new SafetyRefused(MedicationAllergyMatch.NOT_ANSWERED);
    UUID id=recordAssessment(c,a,h,h.version(),command,"REASSESS",g,outcome,reason,covered&&cleared?gaps:List.of(),null,triggeredBy,matches,matchReason,now,auth);
-   if(cleared)SafetySql.exec(c,"UPDATE medication_orders SET assessed_post_revision=? WHERE tenant_id=? AND order_id=?",l.revision(),a.tenantId(),order);
+   if(cleared){
+    SafetySql.exec(c,"UPDATE medication_orders SET assessed_post_revision=? WHERE tenant_id=? AND order_id=?",l.revision(),a.tenantId(),order);
+    MedicationRelease.liftStops(c,a,h,patient,order,command,now);
+   }
    return finish(c,a,command,op,hash,auth,patient,assessmentResult(id,outcome,g,null));
   });
  }
@@ -570,14 +573,16 @@ public final class MedicationJdbc extends MedicationSupport {
   }
   return map("checked",checked,"notChecked",notChecked,"more",found.size()>max,"held",held);
  }
- /** Consumed tickets of this order with no stop yet. Raised before advance so that the order's own reason is the one recorded. */
+ /** Consumed tickets of this order with no stop in force. Raised before advance so that the order's own reason is the one recorded. */
  private static void raiseStops(Connection c,TrustedAccessContext a,UUID order,String reason,UUID command) throws SQLException {
-  record T(UUID ticket,UUID dispense,boolean handedOver){}
-  var open=SafetySql.query(c,"SELECT k.ticket_id,k.dispense_id,EXISTS(SELECT 1 FROM medication_release_handovers h WHERE h.tenant_id=k.tenant_id AND h.ticket_id=k.ticket_id) FROM medication_release_tickets k JOIN medication_release_decisions d ON d.tenant_id=k.tenant_id AND d.ticket_id=k.ticket_id AND d.decision='AUTHORIZED_FOR_HANDOVER' WHERE k.tenant_id=? AND k.order_id=? AND NOT EXISTS(SELECT 1 FROM medication_release_stops s WHERE s.tenant_id=k.tenant_id AND s.ticket_id=k.ticket_id)",
-   r->new T(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getBoolean(3)),a.tenantId(),order);
+  record T(UUID ticket,UUID dispense,boolean handedOver,Integer lifts){}
+  var open=SafetySql.query(c,"SELECT k.ticket_id,k.dispense_id,EXISTS(SELECT 1 FROM medication_release_handovers h WHERE h.tenant_id=k.tenant_id AND h.ticket_id=k.ticket_id),s.lift_count FROM medication_release_tickets k JOIN medication_release_decisions d ON d.tenant_id=k.tenant_id AND d.ticket_id=k.ticket_id AND d.decision='AUTHORIZED_FOR_HANDOVER' LEFT JOIN medication_release_stops s ON s.tenant_id=k.tenant_id AND s.ticket_id=k.ticket_id WHERE k.tenant_id=? AND k.order_id=? AND (s.ticket_id IS NULL OR s.lifted_at IS NOT NULL AND s.resolution IS NULL)",
+   r->new T(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getBoolean(3),r.getObject(4,Integer.class)),a.tenantId(),order);
   for(T t:open){
-   SafetySql.exec(c,"INSERT INTO medication_release_stops (tenant_id,facility_id,ticket_id,order_id,reason_code,requested_by) VALUES (?,?,?,?,?,?)",a.tenantId(),a.facilityId(),t.ticket(),order,reason,a.actorId());
-   event(c,a,"medication_release",t.ticket(),t.handedOver()?4:3,"medication.release.stop_requested",command,map("ticketId",t.ticket().toString(),"dispenseId",t.dispense().toString(),"orderId",order.toString(),"reasonCode",reason));
+   if(t.lifts()==null)SafetySql.exec(c,"INSERT INTO medication_release_stops (tenant_id,facility_id,ticket_id,order_id,reason_code,requested_by) VALUES (?,?,?,?,?,?)",a.tenantId(),a.facilityId(),t.ticket(),order,reason,a.actorId());
+   // An earlier stop of this release was lifted by a passed re-check (V1516): it is raised again, now with this reason.
+   else SafetySql.exec(c,"UPDATE medication_release_stops SET lifted_at=NULL,reason_code=?,requested_by=?,requested_at=transaction_timestamp() WHERE tenant_id=? AND ticket_id=?",reason,a.actorId(),a.tenantId(),t.ticket());
+   event(c,a,"medication_release",t.ticket(),(t.handedOver()?4:3)+(t.lifts()==null?0:2*t.lifts()),"medication.release.stop_requested",command,map("ticketId",t.ticket().toString(),"dispenseId",t.dispense().toString(),"orderId",order.toString(),"reasonCode",reason));
   }
  }
 
@@ -630,7 +635,7 @@ public final class MedicationJdbc extends MedicationSupport {
 
  // ------------------------------------------------------------------------------------------------ reads (display only: none of these feeds a decision)
  private static final String REVIEW="(o.status IN ('AUTHORIZED','HELD') AND s.safety_revision > COALESCE(o.assessed_post_revision,0))";
- private static final String WORK_COLS="o.order_id,o.patient_id,o.status,o.current_version,o.prescriber_id,o.updated_at,v.medication_display,v.priority,"+REVIEW+",s.safety_revision,o.assessed_post_revision,EXISTS(SELECT 1 FROM medication_release_stops p WHERE p.tenant_id=o.tenant_id AND p.order_id=o.order_id AND p.resolution IS NULL),medication_order_given_late_at(o.tenant_id,o.order_id)";
+ private static final String WORK_COLS="o.order_id,o.patient_id,o.status,o.current_version,o.prescriber_id,o.updated_at,v.medication_display,v.priority,"+REVIEW+",s.safety_revision,o.assessed_post_revision,EXISTS(SELECT 1 FROM medication_release_stops p WHERE p.tenant_id=o.tenant_id AND p.order_id=o.order_id AND p.resolution IS NULL AND p.lifted_at IS NULL),medication_order_given_late_at(o.tenant_id,o.order_id)";
  private static final String WORK_FROM=" FROM medication_orders o JOIN medication_order_versions v ON v.tenant_id=o.tenant_id AND v.order_id=o.order_id AND v.version=o.current_version JOIN patient_safety_state s ON s.tenant_id=o.tenant_id AND s.patient_id=o.patient_id WHERE o.tenant_id=? AND o.facility_id=?";
  private static Map<String,Object> workRow(ResultSet r) throws SQLException {
   long assessed=r.getLong(11);Long a=r.wasNull()?null:assessed;
@@ -774,7 +779,7 @@ public final class MedicationJdbc extends MedicationSupport {
      long p=r.getLong(5);Long post=r.wasNull()?null:p;
      return map("assessmentId",r.getObject(1,UUID.class).toString(),"orderVersion",(long)r.getInt(2),"kind",r.getString(3),"safetyRevision",r.getLong(4),"postRevision",post,"rulePackageVersion",(long)r.getInt(6),"rulePackageHash",r.getString(7),"outcome",r.getString(8),
       "missingInputIds",r.getString(9),"staleInputIds",r.getString(10),"inputVersions",SafetyJson.parse(r.getString(11).getBytes(java.nio.charset.StandardCharsets.UTF_8)),"findings",SafetyJson.parse(r.getString(12).getBytes(java.nio.charset.StandardCharsets.UTF_8)),"overrideReasonCode",r.getString(13),"recordedBy",r.getObject(14,UUID.class).toString(),"recordedAt",r.getTimestamp(15).toInstant().toString(),"acceptedUnknownInputs",List.of((Object[])r.getArray(16).getArray()));},a.tenantId(),order));
-   m.put("fulfilment",SafetySql.query(c,"SELECT k.ticket_id,k.dispense_id,k.order_version,k.quantity_value,k.quantity_unit_code,k.expires_at,d.decision,d.denial_code,h.occurred_at,s.reason_code,s.resolution,h.quantity_value,h.quantity_unit_code FROM medication_release_tickets k LEFT JOIN medication_release_decisions d ON d.tenant_id=k.tenant_id AND d.ticket_id=k.ticket_id LEFT JOIN medication_release_handovers h ON h.tenant_id=k.tenant_id AND h.ticket_id=k.ticket_id LEFT JOIN medication_release_stops s ON s.tenant_id=k.tenant_id AND s.ticket_id=k.ticket_id WHERE k.tenant_id=? AND k.order_id=? ORDER BY k.issued_at",r->{
+   m.put("fulfilment",SafetySql.query(c,"SELECT k.ticket_id,k.dispense_id,k.order_version,k.quantity_value,k.quantity_unit_code,k.expires_at,d.decision,d.denial_code,h.occurred_at,s.reason_code,s.resolution,h.quantity_value,h.quantity_unit_code FROM medication_release_tickets k LEFT JOIN medication_release_decisions d ON d.tenant_id=k.tenant_id AND d.ticket_id=k.ticket_id LEFT JOIN medication_release_handovers h ON h.tenant_id=k.tenant_id AND h.ticket_id=k.ticket_id LEFT JOIN medication_release_stops s ON s.tenant_id=k.tenant_id AND s.ticket_id=k.ticket_id AND (s.lifted_at IS NULL OR s.resolution IS NOT NULL) WHERE k.tenant_id=? AND k.order_id=? ORDER BY k.issued_at",r->{
      Timestamp hand=r.getTimestamp(9);var given=r.getBigDecimal(12);
      return map("ticketId",r.getObject(1,UUID.class).toString(),"dispenseId",r.getObject(2,UUID.class).toString(),"orderVersion",(long)r.getInt(3),"quantity",r.getBigDecimal(4).stripTrailingZeros().toPlainString(),"unitCode",r.getString(5),"expiresAt",r.getTimestamp(6).toInstant().toString(),"decision",r.getString(7),"denialCode",r.getString(8),"handedOverAt",hand==null?null:hand.toInstant().toString(),"handedOverQuantity",given==null?null:given.stripTrailingZeros().toPlainString(),"handedOverUnitCode",r.getString(13),"stopReason",r.getString(10),"stopResolution",r.getString(11));},a.tenantId(),order));
    m.put("allergiesRead",MedicationAllergyReading.latest(c,a,order));
@@ -786,6 +791,7 @@ public final class MedicationJdbc extends MedicationSupport {
    // The first dose of an urgent or once-only order that is too late to give: the prescriber may give one new time for it.
    m.put("missedDose","AUTHORIZED".equals(h.status())?MedicationDoses.missed(c,a,order,x,Instant.now()).map(MedicationDoses.Missed::json).orElse(null):null);
    m.put("givenLate",MedicationDoses.givenLate(c,a,order));
+   m.put("repeatedEarly",MedicationDoses.repeatedEarly(c,a,order));
    m.put("administrations",null);   // given doses belong to M09 and are not read here: null means not available, never "none given"
    return m;
   });

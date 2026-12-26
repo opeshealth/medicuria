@@ -44,6 +44,10 @@ public final class AdtWorkflowJdbc {
  /** What ends with the stay, in the same transaction: the medicine orders and the visit. */
  AdtWorkflowJdbc stay(StayEnding ending){this.stay=Objects.requireNonNull(ending);return this;}
 
+ private org.medicuria.facility.api.OpenLabour labour=org.medicuria.facility.api.OpenLabour.UNKNOWN;
+ /** Who says that a woman is in labour, so that maternity staff may name the ward asked for her. */
+ AdtWorkflowJdbc openLabour(org.medicuria.facility.api.OpenLabour reads){this.labour=Objects.requireNonNull(reads);return this;}
+
  private interface Work<T> { T run(Connection c) throws SQLException; }
  private <T> T tx(Work<T> work){
   try(Connection c=connections.open()){
@@ -190,7 +194,9 @@ public final class AdtWorkflowJdbc {
   * Refused when the visit is closed or no admission was requested. Append-only revisions; the same command id with the same content is a replay.
   */
  public RequestRecorded recordAdmissionRequest(TrustedAccessContext a,UUID command,UUID encounter,UUID patient,UUID wardAsked,String reason,Instant now){
-  need(a,"encounter.write"); // the right the admission request itself needs
+  // The right the admission request itself needs. Maternity staff may do it for a woman in labour: checked below, in the transaction.
+  boolean forLabour=!a.capabilities().contains("encounter.write")&&a.capabilities().contains("maternity:write");
+  if(!forLabour)need(a,"encounter.write");
   String why=reason==null?"":reason.strip();
   if(command==null||encounter==null||patient==null||why.isEmpty()||why.length()>1000||why.chars().anyMatch(ch->ch<32&&ch!='\n'))throw new BedOccupancyJdbc.Refused("invalid_input");
   String digest=sha256Hex(encounter+"|"+patient+"|"+wardAsked+"|"+why);
@@ -202,6 +208,7 @@ public final class AdtWorkflowJdbc {
      return new RequestRecorded(r.getLong(1),true);}}
    }
    patientUsable(c,a,patient);
+   if(forLabour&&!labour.of(c,a.tenantId(),a.facilityId(),patient))throw new BedOccupancyJdbc.Refused("permission_denied");
    var f=facts(a,encounter,patient);
    if(f.stage()!=Stage.ACTIVE)throw new BedOccupancyJdbc.Refused("encounter_closed");
    if(!f.admissionApproved()){

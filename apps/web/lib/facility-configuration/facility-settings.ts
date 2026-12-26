@@ -13,6 +13,8 @@ export type Setting={key:string;module:string;labelEn:string;labelFr:string;type
  ownerService:string;readApi:string;writeApi:string;screenId:string;permission:string;effect:string;basis:string;state:"working"|"form_here"|"gap"|"installation";/** Read-only here: where the server's administrator changes it. */changedEn?:string;changedFr?:string;safety?:boolean;clinical?:boolean;gapEn?:string;gapFr?:string;helpEn?:string;helpFr?:string;
  web:{read:string;valuePath?:string;/** How the value is changed (tools/build_facility_settings.py). */screen?:"module"|"form"|"page"|"installation"|"reception"|"profile"|"governance";
   /** The module's own facility-settings API: browser base and the service's key. */module?:{base:string;key:string};write?:{path:string;method?:"PUT";/** A change waits for a second person: always, or when this path of the read answer is true. */secondPerson?:boolean;secondPersonFrom?:string;/** A header of the read answer that the change must carry. */scopeHeader?:string;/** Name of the version in the body (expectedVersion). */versionName?:string;command?:boolean;fixed?:Record<string,unknown>;fields:Field[];
+  /** Values saved in one document with this one: name in the body → dotted path in the read answer. Sent back as read. */
+  keep?:Record<string,string>;
   /** Optimistic version: dotted path (see valueAt) into the setting's read answer, sent as expectedVersion; 0 when the answer has none yet. */
   versionFrom?:string;
   /** Dotted path into the read answer that says whether this reader may change the value, and who may when they may not. */
@@ -133,6 +135,8 @@ export const stopsWith=(write:NonNullable<Setting["web"]["write"]>,before:Record
 /** Body of a proposal, or the name of the first bad field. Empty optional fields are left out. */
 export function proposal(write:NonNullable<Setting["web"]["write"]>,input:Record<string,string|boolean>,commandId:string,read?:unknown):{body:Record<string,unknown>}|{bad:string}{
  const body:Record<string,unknown>={...(write.command?{commandId}:{}),...(write.fixed||{})};
+ // A service that saves several values together gets the others back as they were read; only this one changes.
+ for(const [name,path] of Object.entries(write.keep??{})){const v=valueAt(read,path);if(v!==undefined)body[name]=v;}
  // Owner APIs that refuse a stale write take the version the administrator saw, read from the setting's own GET answer.
  if(write.versionFrom){const v=Number(valueAt(read,write.versionFrom)??0);body[write.versionName??"expectedVersion"]=Number.isFinite(v)?v:0;}
  const put=(f:Field,value:unknown)=>{

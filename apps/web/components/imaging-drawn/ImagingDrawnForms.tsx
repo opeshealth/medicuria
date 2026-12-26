@@ -535,7 +535,7 @@ export function StockMovementForm({itemId,lang,t,onDone}:{itemId:string;lang:Lan
 }
 
 /** Imaging workflow settings in force (V509), changed with a reason. */
-export type ImagingSettingsLike={ackMinutes:number;escalateToRoleCode:string|null;vettingRequired:boolean;reasonCode?:string|null;/** The department's date format (V1350); empty follows the hospital and the reader's language. */dateLocale?:string}&Partial<WorkflowRuleValues>;
+export type ImagingSettingsLike={ackMinutes:number;escalateToRoleCode:string|null;vettingRequired:boolean;reasonCode?:string|null;/** The department's date format (V1350); empty follows the hospital and the reader's language. */dateLocale?:string;/** V1535: minutes before the doctor is told that images have no report; 0 never. */unreportedAlertMinutes?:number}&Partial<WorkflowRuleValues>;
 /** The four drawn workflow rules (V870), stored on the same settings version. */
 export type WorkflowRuleValues={riskyScreeningSecondPerson:boolean;onlyOrderingDoctorAcknowledges:boolean;paymentBeforeScan:boolean;sonographerPreliminaryReports:boolean;scanAfterArrival:boolean;arrivalQuestionsRequired:boolean;machineRequired:boolean};
 export const WORKFLOW_RULE_KEYS=["riskyScreeningSecondPerson","onlyOrderingDoctorAcknowledges","paymentBeforeScan","sonographerPreliminaryReports","scanAfterArrival","arrivalQuestionsRequired","machineRequired"] as const;
@@ -557,14 +557,14 @@ export function SettingsForm({initial,lang,t,onDone}:{initial:ImagingSettingsLik
  const shown=WORKFLOW_RULE_KEYS.filter(k=>typeof initial[k]==="boolean"),hasRules=shown.length>=4;
  const [rules,setRules]=useState<WorkflowRuleValues>({riskyScreeningSecondPerson:initial.riskyScreeningSecondPerson??false,onlyOrderingDoctorAcknowledges:initial.onlyOrderingDoctorAcknowledges??false,
   paymentBeforeScan:initial.paymentBeforeScan??true,sonographerPreliminaryReports:initial.sonographerPreliminaryReports??true,scanAfterArrival:initial.scanAfterArrival??true,arrivalQuestionsRequired:initial.arrivalQuestionsRequired??false,machineRequired:initial.machineRequired??false}),
-  [dateLocale,setDateLocale]=useState(initial.dateLocale??"");
+  [dateLocale,setDateLocale]=useState(initial.dateLocale??""),[unreported,setUnreported]=useState(String(initial.unreportedAlertMinutes??60));
  const code=reasonCode(words);
  const submit=async(e:FormEvent)=>{
   e.preventDefault();if(busy)return;
-  const minutes=Number(ack),roleTrim=role.trim().toUpperCase();
-  if(!Number.isInteger(minutes)||minutes<1||minutes>1440||(roleTrim&&!/^[A-Z][A-Z0-9_]{1,63}$/.test(roleTrim))||!reasonRe.test(code)){setNotice({kind:"err",text:t.invalidForm});return;}
+  const minutes=Number(ack),roleTrim=role.trim().toUpperCase(),wait=Number(unreported);
+  if(!unreported.trim()||!Number.isInteger(wait)||wait<0||wait>1440||!Number.isInteger(minutes)||minutes<1||minutes>1440||(roleTrim&&!/^[A-Z][A-Z0-9_]{1,63}$/.test(roleTrim))||!reasonRe.test(code)){setNotice({kind:"err",text:t.invalidForm});return;}
   setBusy(true);setNotice(null);
-  const r=await post("settings",{ackMinutes:minutes,vettingRequired:vetting,reasonCode:code,...(roleTrim?{escalateToRoleCode:roleTrim}:{}),...(hasRules?Object.fromEntries(shown.map(k=>[k,rules[k]])):{}),...(hasRules&&initial.dateLocale!==undefined?{dateLocale}:{})});
+  const r=await post("settings",{ackMinutes:minutes,vettingRequired:vetting,reasonCode:code,...(roleTrim?{escalateToRoleCode:roleTrim}:{}),...(hasRules?Object.fromEntries(shown.map(k=>[k,rules[k]])):{}),...(hasRules&&initial.dateLocale!==undefined?{dateLocale}:{}),...(hasRules&&initial.unreportedAlertMinutes!==undefined?{unreportedAlertMinutes:wait}:{})});
   setBusy(false);
   if(!r.ok){setNotice({kind:"err",text:t.refused+refusalText(r.error,lang)});return;}
   setNotice({kind:"ok",text:t.saved});setWords("");onDone();
@@ -575,6 +575,7 @@ export function SettingsForm({initial,lang,t,onDone}:{initial:ImagingSettingsLik
    <Field label={t.ackMinutes}><input className={fcss.input} type="number" min={1} max={1440} value={ack} onChange={e=>setAck(e.target.value)} required/></Field>
    <Field label={t.escalateRole}><input className={fcss.input} value={role} maxLength={64} onChange={e=>setRole(e.target.value)}/></Field>
   </div>
+  {hasRules&&initial.unreportedAlertMinutes!==undefined&&<Field label={lang==="fr"?"Minutes avant de signaler au médecin des images sans compte rendu (0 : jamais)":"Minutes before the doctor is told that images have no report (0: never)"}><input className={fcss.input} type="number" min={0} max={1440} value={unreported} onChange={e=>setUnreported(e.target.value)} required/></Field>}
   <CheckField label={t.vettingRequired} checked={vetting} onChange={setVetting}/>
   {hasRules&&shown.map(k=><CheckField key={k} label={lang==="fr"?WORKFLOW_RULE_WORDS[k][1]:WORKFLOW_RULE_WORDS[k][0]} checked={rules[k]} onChange={v=>setRules(r=>({...r,[k]:v}))}/>)}
   {hasRules&&initial.dateLocale!==undefined&&<Field label={lang==="fr"?"Format des dates des écrans d’imagerie":"Date format of imaging screens"}><select className={fcss.input} value={dateLocale} onChange={e=>setDateLocale(e.target.value)}>

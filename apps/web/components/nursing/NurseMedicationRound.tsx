@@ -63,7 +63,7 @@ type Place={recordNumber?:string|null;ward?:string|null;bed?:string|null;weight?
 type OnRound={lastGivenAt?:string|null;lastGivenLate?:boolean;reason?:string|null;prescriberId?:string|null;pharmacyState?:"AWAITING"|"RELEASED"|"HANDED_OVER"|null;witnessRequired?:boolean|null;controlled?:boolean|null};
 type Due=Place&OnRound&{doseId:string;patientId:string;encounterId?:string|null;orderId?:string;medicationDisplay:string|null;scheduledAt:string|null;overdue:boolean;doseValue?:string|null;unit?:string|null;route?:string|null};
 /** A signed order of a patient in a bed with no dose to come: no times yet, times ended, or to be given when needed. */
-type NoTimes=Place&{orderId:string;patientId:string;prescriberId:string;medicationDisplay:string|null;doseValue:string|null;unit:string|null;route:string|null;frequency:string|null;need:"NO_TIMES"|"TIMES_ENDED"|"AS_NEEDED";lastGivenAt:string|null};
+type NoTimes=Place&{orderId:string;patientId:string;prescriberId:string;medicationDisplay:string|null;doseValue:string|null;unit:string|null;route:string|null;frequency:string|null;need:"NO_TIMES"|"TIMES_ENDED"|"AS_NEEDED";lastGivenAt:string|null;againFrom?:string|null};
 type Worklist={items:Due[];total:number;overdue:number;withoutTimes?:NoTimes[];withoutTimesTruncated?:boolean};
 type Dose=OnRound&{doseId:string;orderId?:string;orderVersion:number;medication:string;medicationDisplay:string|null;doseValue:string|null;unit:string|null;route:string|null;scheduledAt:string|null;status:string;late:boolean;record:{occurredAt:string;givenLate?:boolean}|null};
 type Mar=Place&{patientId:string;doses:Dose[]};
@@ -263,14 +263,18 @@ export function NurseMedicationRound(){
   if(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(patient))start(patient,task?.patient===patient?task.dose:undefined);
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[]);
- /** "Give an as-needed dose now": the service adds one dose of the order as signed, then its card opens for the usual checks. */
- const asNeededNow=async(o:NoTimes)=>{
-  const from=curNow.current,key="as-needed "+o.orderId;const commandId=pending.current[key]??(pending.current[key]=newCommand());
+ /** "Give an as-needed dose now": the service adds one dose of the order as signed, then its card opens for the usual checks.
+  * Given again before the prescribed interval ended: the nurse is warned first and goes on with a reason. The service asks the same, also when this list is old. */
+ const [soon,setSoon]=useState<{orderId:string;why:string}|null>(null);
+ const asNeededNow=async(o:NoTimes,earlyReason="")=>{
+  if(!earlyReason&&o.againFrom&&Date.parse(o.againFrom)>Date.now())return setSoon({orderId:o.orderId,why:""});
+  const from=curNow.current,key="as-needed "+o.orderId+earlyReason;const commandId=pending.current[key]??(pending.current[key]=newCommand());
   setBusy(true);
-  const r=await orderCall<{doseId?:string}>("POST","asNeededDose/"+o.orderId.toLowerCase(),{commandId});
+  const r=await orderCall<{doseId?:string}>("POST","asNeededDose/"+o.orderId.toLowerCase(),{commandId,...(earlyReason?{earlyReason}:{})});
   setBusy(false);
   if(r.status>0&&r.status<500&&r.status!==401)delete pending.current[key];
-  if(r.ok&&typeof r.data.doseId==="string"){if(curNow.current===from)start(o.patientId.toLowerCase(),r.data.doseId);return;}
+  if(!r.ok&&r.error==="as_needed_too_soon")return setSoon({orderId:o.orderId,why:""});
+  if(r.ok&&typeof r.data.doseId==="string"){setSoon(null);if(curNow.current===from)start(o.patientId.toLowerCase(),r.data.doseId);return;}
   if(!r.ok&&noAnswer(r.status,r.error))return toast(t("noAnswer"));
   if(!r.ok&&isRefusalCode(r.error)){setRefusal(r.error);return;}
   toast(t("denied")+failText(r.ok?"request_failed":r.error));
@@ -705,6 +709,12 @@ export function NurseMedicationRound(){
  const looseCard=(id:string,title:string,rows:NoTimes[],asNeeded:boolean)=>rows.length>0&&<section className={css.card} aria-labelledby={id} data-m09-without-times={asNeeded?"as-needed":"no-times"}>
   <h2 id={id} className={css.title}>{title}</h2>
   {!asNeeded&&<p className={css.line}>{t("noTimesWho")}</p>}
+  {asNeeded&&rows.filter(o=>o.orderId===soon?.orderId).map(o=><div key={o.orderId} data-m09-too-soon="">
+   <CriticalAlerts label={t("soonTitle")}><CriticalAlert id={"m09-soon-"+o.orderId} title={t("soonTitle")+" · "+name(o.patientId)}
+    detail={fill(t(o.againFrom&&Date.parse(o.againFrom)>Date.now()?"soonText":"soonPlain"),{m:o.medicationDisplay??"—",t:o.lastGivenAt?showTime(o.lastGivenAt):"—",n:o.againFrom?showTime(o.againFrom):"—"})}/></CriticalAlerts>
+   {field("mr-soon",t("soonWhy"),<input className={css.in} id="mr-soon" autoComplete="off" maxLength={300} value={soon?.why??""} onChange={e=>{const why=e.target.value;setSoon({orderId:o.orderId,why});}}/>)}
+   <div className={css.row}>{btn(t("cancel"),()=>setSoon(null))}{btn(t("soonGo"),()=>{const why=(soon?.why??"").trim();if(why.length<2)return toast(t("tSoonWhy"));void asNeededNow(o,why);},{primary:true,icon:<Pill aria-hidden="true"/>})}</div>
+  </div>)}
   <div className={"list-rows-wrap "+listIn}><table className={listClass}><caption className="visually-hidden">{title}</caption>
    <thead><tr><th scope="col"><WordIcon words={t("colWardBed")}/>{t("colWardBed")}</th><th scope="col"><WordIcon words={t("colPatient")}/>{t("colPatient")}</th><th scope="col"><WordIcon words={t("colMedicine")}/>{t("colMedicine")}</th><th scope="col"><WordIcon words={t("colAmount")}/>{t("colAmount")}</th><th scope="col"><WordIcon words={t("lastGiven")}/>{t("lastGiven")}</th><th scope="col"><WordIcon words={t("orderedBy")}/>{t("orderedBy")}</th><th scope="col"><WordIcon words={asNeeded?t("colAction"):t("colState")}/>{asNeeded?t("colAction"):t("colState")}</th></tr></thead>
    <tbody>{rows.map(o=><tr key={o.orderId}>

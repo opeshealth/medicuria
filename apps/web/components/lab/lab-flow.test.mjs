@@ -3,7 +3,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {benchStep,canCallPatient,handoffLabTask,labStepFor,linesLeftEmpty,mayAddLines,notReported,rowStep,takeLabTask,verifyAllPlan} from "./lab-workflow.ts";
+import {benchStep,canCallPatient,emptyLineWord,handoffLabTask,labStepFor,linesLeftEmpty,mayAddLines,notReported,rowStep,takeLabTask,verifyAllPlan} from "./lab-workflow.ts";
 
 const ME="11111111-1111-4111-8111-111111111111",OTHER="22222222-2222-4222-8222-222222222222",ORDER="33333333-3333-4333-8333-333333333333";
 const read=f=>readFileSync(new URL(f,import.meta.url),"utf8");
@@ -105,9 +105,10 @@ test("a line can still be entered after the first is validated, until the report
 
 test("the release step, the paper and the doctor's drawer say Not reported in both languages",()=>{
  const flow=read("./drawn/LabFlow.tsx"),drawer=read("../dashboards/doctor/drawn/ResultReviewDrawer.tsx");
- assert.equal(flow.match(/say\("Not reported","Non rendu"\)/g)?.length,2);
+ assert.equal(flow.match(/say\("Not reported","Non rendu"\)/g)?.length,1);
+ assert.match(flow,/emptyLineWord\(l,lang\)/);assert.equal(emptyLineWord({},"en"),"Not reported");assert.equal(emptyLineWord({},"fr"),"Non rendu");
  assert.match(flow,/notReported\(report\)\.filter\(l=>l\.testCode===code\)/);
- assert.match(drawer,/"Non rendu : ":"Not reported: "/);
+ assert.match(drawer,/emptyLineWord\(l,lang\)/);
 });
 
 test("a received sample is worked on while the other sample of the order is still awaited",()=>{
@@ -183,5 +184,5 @@ test("a form the service would refuse is not offered to a doctor or nurse; the d
  for(const step of ["accept","collect","receive"])assert.match(flow,new RegExp('case "'+step+'":return may\\("lab:specimen"\\)\\?<'),step);
  assert.match(flow,/case "enter":return !may\("lab:result_enter"\)\?wait\(/);
  assert.match(flow,/const mayEnter=[^\n]*step\)&&may\("lab:result_enter"\)\|\|[^\n]*&&may\("lab:result_enter"\);/);
- assert.match(flow,/case "collect":[^\n]*\{mayOrder&&<CancelOrder order=\{order\}\/>\}/);
+ assert.match(flow,/case "collect":[^\n]*\{mayOrder&&<><CloseSample order=\{order\}\/><CancelOrder order=\{order\}\/><\/>\}/);
 });

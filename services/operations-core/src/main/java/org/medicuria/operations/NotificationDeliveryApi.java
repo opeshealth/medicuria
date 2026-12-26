@@ -169,6 +169,13 @@ public final class NotificationDeliveryApi {
  @PutMapping("/api/v1/operations/connectors/M37/settings/doctor-on-duty-role")
  public Map<String,Long> putDoctorOnDutyRole(@RequestBody EmergencyAlertRoleRequest r,@AuthenticationPrincipal Jwt jwt){
   return Map.of("revision",service.putDoctorOnDutyRole(actor(jwt),r.roleKey(),r.expectedRevision()));}
+ /** V1645: minutes between two calls of a critical alert nobody acknowledged, 5 to 60. */
+ public record CriticalRepeatRequest(int minutes,long expectedRevision){}
+ @GetMapping("/api/v1/operations/connectors/M37/settings/critical-repeat")
+ public NotificationDeliveryService.CriticalRepeat criticalRepeat(@AuthenticationPrincipal Jwt jwt){return service.getCriticalRepeat(actor(jwt));}
+ @PutMapping("/api/v1/operations/connectors/M37/settings/critical-repeat")
+ public Map<String,Long> putCriticalRepeat(@RequestBody CriticalRepeatRequest r,@AuthenticationPrincipal Jwt jwt){
+  return Map.of("revision",service.putCriticalRepeat(actor(jwt),r.minutes(),r.expectedRevision()));}
  /** V1278: FORM (default) a form that offers the note must carry it for a critical message; ALWAYS every screen must; OFF never. */
  public record CriticalNoteRequest(String rule,long expectedRevision){}
  @GetMapping("/api/v1/operations/connectors/M37/settings/critical-acknowledgement-note")

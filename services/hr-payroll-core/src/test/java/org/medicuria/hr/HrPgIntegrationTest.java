@@ -324,7 +324,7 @@ class HrPgIntegrationTest {
  long count(String sql,Object...args){return admin.queryForObject(sql,Long.class,args);}
  /** The hospital switches hr_occupational_health_visible_to_hr off (owner default is on, 2026-12-19). */
  void hideConfidentialFromHr(){
-  new FacilitySettings(db).change(a(k(),Perm.ROSTER_MANAGE,Perm.ROSTER_READ),k(),"hr_occupational_health_visible_to_hr",new FacilitySettings.Change(0,settingVersion("hr_occupational_health_visible_to_hr"),"Test: confidential rule"));
+  new FacilitySettings(db).change(a(k(),Perm.RULES_MANAGE,Perm.ROSTER_READ),k(),"hr_occupational_health_visible_to_hr",new FacilitySettings.Change(0,settingVersion("hr_occupational_health_visible_to_hr"),"Test: confidential rule"));
  }
  /** Current version of a facility setting (0 when never set): a change must name the version it replaces. */
  long settingVersion(String key){return count("SELECT COALESCE(max(version),0) FROM medicuria_hr.facility_settings WHERE cell_id=? AND facility_id=? AND setting_key=?",cell,facility,key);}
@@ -755,7 +755,7 @@ class HrPgIntegrationTest {
   UUID s1=admin.queryForObject("SELECT id FROM medicuria_hr.staff WHERE staff_number='S1'",UUID.class);
   Map<String,Object> all=body(ok(payroll.exportRun(exporter,k(),id(run))));
   assertEquals(List.of(),all.get("leftOut"));assertTrue(all.get("content").toString().contains("S1,"));assertTrue(all.get("content").toString().contains("S2,"));
-  Actor settings=a(k(),Perm.ROSTER_MANAGE,Perm.ROSTER_READ);
+  Actor settings=a(k(),Perm.RULES_MANAGE,Perm.ROSTER_READ);
   new FacilitySettings(db).change(settings,k(),"pay_bank_transfer_enabled",new FacilitySettings.Change(0,settingVersion("pay_bank_transfer_enabled"),"Test: no bank file"));
   Map<String,Object> some=body(ok(payroll.exportRun(exporter,k(),id(run))));
   assertEquals(List.of("S1"),some.get("leftOut"));assertFalse(some.get("content").toString().contains("S1,"));assertTrue(some.get("content").toString().contains("S2,"));
@@ -1744,10 +1744,13 @@ class HrPgIntegrationTest {
 
  @SuppressWarnings("unchecked") static Map<String,Object> setting(Map<String,Object> view){return ((List<Map<String,Object>>)view.get("settings")).getFirst();}
  @Test void hospitalSettingIsVersionedPermissionedAndScoped(){
-  FacilitySettings fs=new FacilitySettings(db);Actor manager=a(k(),Perm.ROSTER_MANAGE,Perm.ROSTER_READ),viewer=a(k(),Perm.ROSTER_READ),elsewhere=new Actor(k(),cell,UUID.randomUUID(),Set.of(Perm.ROSTER_READ));
+  FacilitySettings fs=new FacilitySettings(db);Actor manager=a(k(),Perm.RULES_MANAGE,Perm.ROSTER_READ),viewer=a(k(),Perm.ROSTER_READ),elsewhere=new Actor(k(),cell,UUID.randomUUID(),Set.of(Perm.ROSTER_READ));
   assertEquals(480L,((Number)setting(fs.view(viewer)).get("value")).longValue());assertEquals(Boolean.FALSE,fs.view(viewer).get("canEdit"));
   var c=new FacilitySettings.Change(720,0L,"Local working rule");
   assertEquals("permission_denied",code(()->fs.change(viewer,k(),"shift_template_minutes",c)));
+  assertEquals("permission_denied",code(()->fs.change(rosterMgr,k(),"shift_template_minutes",c)));
+  assertEquals(Boolean.FALSE,fs.view(rosterMgr).get("canEdit"));assertEquals(Boolean.TRUE,fs.view(manager).get("canEdit"));
+  assertEquals(Boolean.TRUE,fs.view(a(k(),Perm.ROSTER_READ,Perm.DEPARTMENT_HEAD_MANAGE)).get("canEdit"),"the hospital director");
   assertEquals("invalid_setting_value",code(()->fs.change(manager,k(),"shift_template_minutes",new FacilitySettings.Change(961,0L,"Local working rule"))));
   assertEquals("not_found",code(()->fs.change(manager,k(),"nothing",c)));
   UUID cmd=k();ok(fs.change(manager,cmd,"shift_template_minutes",c));ok(fs.change(manager,cmd,"shift_template_minutes",c));
@@ -1760,7 +1763,7 @@ class HrPgIntegrationTest {
 
  /** Every new person gets a generated staff ID from the hospital's prefix setting; the old staff number stays as it was (spec D2, D8). */
  @Test void onboardingGivesEveryPersonAGeneratedStaffId(){
-  FacilitySettings fs=new FacilitySettings(db);Actor manager=a(k(),Perm.ROSTER_MANAGE,Perm.ROSTER_READ);
+  FacilitySettings fs=new FacilitySettings(db);Actor manager=a(k(),Perm.RULES_MANAGE,Perm.ROSTER_READ);
   Map<String,Object> first=body(ok(staff.onboard(officer,k(),new OnboardRequest(null,"Ama","Fon",dept,pos,HIRE,"STANDARD",null))));
   String id1=(String)first.get("staffId");
   assertTrue(id1.matches("WAR-001001-\\d"),id1);
@@ -1790,7 +1793,7 @@ class HrPgIntegrationTest {
   Db unseeded=new Db(new JdbcTemplate(runtimeDs),JsonMapper.builder().build(),new DataSourceTransactionManager(runtimeDs),clock,"medicuria_hr_runtime","UTC");
   TimeService t=new TimeService(unseeded,(Long)null);
   FacilitySettings fs=new FacilitySettings(unseeded);
-  Actor proposer=a(UUID.randomUUID(),Perm.ROSTER_MANAGE,Perm.ROSTER_READ),second=a(UUID.randomUUID(),Perm.ROSTER_MANAGE,Perm.ROSTER_READ);
+  Actor proposer=a(UUID.randomUUID(),Perm.RULES_MANAGE,Perm.ROSTER_READ),second=a(UUID.randomUUID(),Perm.RULES_MANAGE,Perm.ROSTER_READ);
   Map<String,Object> ro=Map.of("departmentId",dept,"periodStart","2026-01-05","periodEnd","2026-01-11");
   var refused=assertThrows(Violation.class,()->unseeded.scoped(proposer,()->t.problems(UUID.randomUUID(),ro)));
   assertEquals("setting_not_approved",refused.code());assertEquals(List.of("min_rest_hours"),refused.details());
@@ -1807,6 +1810,7 @@ class HrPgIntegrationTest {
   UUID pid=(UUID)proposal.get("proposalId");
   assertEquals("approver_must_be_independent",code(()->fs.decide(proposer,k(),"min_rest_hours",new FacilitySettings.Decision(pid,"APPROVE",null))));
   assertEquals("permission_denied",code(()->fs.decide(reader,k(),"min_rest_hours",new FacilitySettings.Decision(pid,"APPROVE",null))));
+  assertEquals("permission_denied",code(()->fs.decide(rosterMgr,k(),"min_rest_hours",new FacilitySettings.Decision(pid,"APPROVE",null))));
   assertEquals("invalid_setting_value",code(()->fs.decide(second,k(),"shift_template_minutes",new FacilitySettings.Decision(pid,"APPROVE",null))),"ordinary settings have no proposals");
   ok(fs.decide(second,k(),"min_rest_hours",new FacilitySettings.Decision(pid,"APPROVE",null)));
   var after=settingNamed(fs.view(proposer),"min_rest_hours");
@@ -2153,7 +2157,7 @@ class HrPgIntegrationTest {
  @Test void healthSafetyAndWelfareRecordsKeepOccupationalHealthConfidential(){
   StaffRecordService records=new StaffRecordService(db);
   // this test covers the confidential rule, so the HR-visibility setting is put at 0 (tests share one database)
-  new FacilitySettings(db).change(a(k(),Perm.ROSTER_MANAGE,Perm.ROSTER_READ),k(),"hr_occupational_health_visible_to_hr",new FacilitySettings.Change(0,settingVersion("hr_occupational_health_visible_to_hr"),"Test: confidential rule"));
+  new FacilitySettings(db).change(a(k(),Perm.RULES_MANAGE,Perm.ROSTER_READ),k(),"hr_occupational_health_visible_to_hr",new FacilitySettings.Change(0,settingVersion("hr_occupational_health_visible_to_hr"),"Test: confidential rule"));
   UUID s=activeStaff("SR530","400000");
   Actor clerk=a(officerId,Perm.STAFF_MANAGE,Perm.STAFF_READ);
   Actor health=a(officerId,Perm.STAFF_MANAGE,Perm.STAFF_READ,Perm.CONFIDENTIAL_READ);
@@ -2627,7 +2631,7 @@ class HrPgIntegrationTest {
  @Test void hrSeesOccupationalHealthByDefaultAndEveryReadIsAudited(){
   StaffRecordService records=new StaffRecordService(db);
   FacilitySettings fs=new FacilitySettings(db);
-  fs.change(a(k(),Perm.ROSTER_MANAGE,Perm.ROSTER_READ),k(),"hr_occupational_health_visible_to_hr",new FacilitySettings.Change(1,settingVersion("hr_occupational_health_visible_to_hr"),"Test: owner default"));
+  fs.change(a(k(),Perm.RULES_MANAGE,Perm.ROSTER_READ),k(),"hr_occupational_health_visible_to_hr",new FacilitySettings.Change(1,settingVersion("hr_occupational_health_visible_to_hr"),"Test: owner default"));
   UUID s=activeStaff("OH01","300000");
   Actor health=a(k(),Perm.STAFF_MANAGE,Perm.CONFIDENTIAL_READ,Perm.STAFF_READ);
   ok(records.create(health,k(),new StaffRecordService.RecordRequest("exposures",s,Map.of("date","2026-06-03","what","Needlestick"))));
@@ -2638,7 +2642,7 @@ class HrPgIntegrationTest {
   assertEquals(before+1,admin.queryForObject("SELECT count(*) FROM medicuria_hr.audit_events WHERE action='READ_CONFIDENTIAL'",Long.class),"the read is audited");
   Actor hrClerk=a(k(),Perm.STAFF_MANAGE,Perm.STAFF_READ);
   assertEquals("permission_denied",code(()->records.create(hrClerk,k(),new StaffRecordService.RecordRequest("exposures",s,Map.of("date","2026-06-04","what","Splash")))),"seeing is not recording");
-  Actor admin2=a(k(),Perm.ROSTER_MANAGE,Perm.ROSTER_READ);
+  Actor admin2=a(k(),Perm.RULES_MANAGE,Perm.ROSTER_READ);
   ok(fs.change(admin2,k(),"hr_occupational_health_visible_to_hr",new FacilitySettings.Change(0,settingVersion("hr_occupational_health_visible_to_hr"),"Health service keeps its notes")));
   assertEquals("permission_denied",code(()->records.list(hrReader,"exposures",s,null,0,25)));
  }
@@ -2661,7 +2665,7 @@ class HrPgIntegrationTest {
   // the person exposed never treats their own report, whatever they hold
   assertEquals("decider_must_be_independent",code(()->records.step(a(me,Perm.EXPOSURE_TREAT),k(),id,new StaffRecordService.StepRequest(2,"follow",null,null))));
   // the change: two people, neither of whom gains from it
-  Actor one=a(k(),Perm.ROSTER_MANAGE,Perm.ROSTER_READ),two=a(k(),Perm.ROSTER_MANAGE,Perm.ROSTER_READ),gains=a(k(),Perm.ROSTER_MANAGE,Perm.ROSTER_READ,Perm.STAFF_APPROVE);
+  Actor one=a(k(),Perm.RULES_MANAGE,Perm.ROSTER_READ),two=a(k(),Perm.RULES_MANAGE,Perm.ROSTER_READ),gains=a(k(),Perm.ROSTER_READ,Perm.STAFF_APPROVE);
   var change=new FacilitySettings.Change("HR",0L,"Test: the hospital has no medical director");
   assertEquals("own_access_forbidden",code(()->fs.change(gains,k(),"exposure_report_reader",change)));
   assertEquals(202,fs.change(one,k(),"exposure_report_reader",change).status());
@@ -3179,7 +3183,7 @@ class HrPgIntegrationTest {
   var fs=new FacilitySettings(db);
   @SuppressWarnings("unchecked") List<Map<String,Object>> all=(List<Map<String,Object>>)fs.view(rosterMgr).get("settings");
   long v=((Number)all.stream().filter(x->key.equals(x.get("key"))).findFirst().orElseThrow().get("version")).longValue();
-  ok(fs.change(rosterMgr,k(),key,new FacilitySettings.Change(value,v,"synthetic change")));
+  ok(fs.change(a(k(),Perm.RULES_MANAGE),k(),key,new FacilitySettings.Change(value,v,"synthetic change")));
  }
  @Test void aHeadPreparesOnlyTheOwnDepartmentAndTheDirectorPublishes(){
   UUID h=activeStaff("H1","1000"),n=activeStaff("N1","1000");

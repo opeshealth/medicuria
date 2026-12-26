@@ -25,7 +25,7 @@ import {allergyGapWords} from "../../../../lib/allergies/allergy-reading.mjs";
 import type {PatientIdentity} from "../../../shared-pickers/pickers";
 import {PatientTaskLink} from "../../../encounters/PatientTaskLink";
 import {CALL_ANSWERS,callRecord,type CallAnswer} from "../../../../lib/patient-call-record.mjs";
-import {notReported,type EmptyLine} from "../../../lab/lab-workflow";
+import {emptyLineWord,notReported,type EmptyLine} from "../../../lab/lab-workflow";
 import {printElement} from "../../../consultation/print-document";
 import {fill,text,type Desk,type ResultItem} from "../desk";
 import {Acts,Btn,Drawer,Field,Ic,PatientWho,Pill,cx,type Lang,type Tone} from "./Kit";
@@ -48,8 +48,8 @@ const TEXT={
 } as const;
 type Row=Record<string,unknown>;
 type Alert={id:string;version:number;may:boolean};
-type Loaded={values:Row[];unverified:number;/** The verified values a correction replaced, by result id. */corrected:Record<string,Row>;/** Lines the released report has no value for. */notReported:EmptyLine[];/** The laboratory's latest released report, and whether it is already acknowledged. */report:{id:string;acknowledged:boolean}|null;study:Row|null;alerts:Alert[]};
-const EMPTY:Loaded={values:[],unverified:0,corrected:{},notReported:[],report:null,study:null,alerts:[]};
+type Loaded={values:Row[];unverified:number;/** The verified values a correction replaced, by result id. */corrected:Record<string,Row>;/** Lines the released report has no value for. */notReported:EmptyLine[];/** Reviewed answers of outside laboratories on this order. */outside:Row[];/** The laboratory's latest released report, and whether it is already acknowledged. */report:{id:string;acknowledged:boolean}|null;study:Row|null;alerts:Alert[]};
+const EMPTY:Loaded={values:[],unverified:0,corrected:{},notReported:[],outside:[],report:null,study:null,alerts:[]};
 const rowsOf=(b:unknown,k:string)=>Array.isArray((b as Row|null)?.[k])?(b as Record<string,Row[]>)[k]:[];
 const show=(num:unknown,words:unknown)=>num!==null&&num!==undefined&&num!==""?String(num):text(words);
 
@@ -67,7 +67,7 @@ async function load(item:ResultItem):Promise<Loaded|null>{
  const [values,reports]=await Promise.all([bff<Row>("lab","GET","orders/"+item.sourceId+"/results"),bff<Row>("lab","GET","orders/"+item.sourceId+"/reports")]);
  if(!values.ok||!reports.ok)return null;
  const all=rowsOf(values.data,"results"),last=rowsOf(reports.data,"reports").sort((a,b)=>Number(b.reportVersion)-Number(a.reportVersion))[0];
- return {...EMPTY,values:all.filter(v=>v.status==="VERIFIED"||early(v)),unverified:all.filter(v=>v.status==="ENTERED"&&!early(v)).length,corrected:Object.fromEntries(all.filter(v=>v.status==="AMENDED").map(v=>[String(v.resultId),v])),notReported:notReported(last),report:last?{id:String(last.reportId).toLowerCase(),acknowledged:!!last.acknowledgedAt}:null};
+ return {...EMPTY,values:all.filter(v=>v.status==="VERIFIED"||early(v)),unverified:all.filter(v=>v.status==="ENTERED"&&!early(v)).length,corrected:Object.fromEntries(all.filter(v=>v.status==="AMENDED").map(v=>[String(v.resultId),v])),notReported:notReported(last),outside:rowsOf(values.data,"outsideResults"),report:last?{id:String(last.reportId).toLowerCase(),acknowledged:!!last.acknowledgedAt}:null};
 }
 
 export function ResultReviewDrawer({lang,item,who,desk,done,onClose,onReviewed}:{lang:Lang;item:ResultItem;who:PatientIdentity|undefined;desk:Desk;/** Set when it is opened from Reviewed. */done?:{action:string|null}|null;
@@ -119,8 +119,8 @@ export function ResultReviewDrawer({lang,item,who,desk,done,onClose,onReviewed}:
    if(refused){setErr(serverMessage(refused,lang));setBusy(false);return;}
    setOwned(true);
   }
-  // The version that was read: a corrected report is another version and comes back to the list.
-  const version=item.source==="LAB"?data?.report?.id??null:item.versionRef;
+  // The version that was listed: a result that arrived since, or a corrected report, is another version and comes back to the list.
+  const version=item.versionRef;
   const kept=await send("result-reviews",{source:item.source,sourceId:item.sourceId,...(version?{versionRef:version}:{}),patientId:item.patientId,resultName:item.name.slice(0,200),critical:item.critical,...(did?{actionCode:did}:{})},
    (route,body,id)=>bff<unknown>("beds","POST",route,{body,idempotencyKey:id}));
   setBusy(false);
@@ -149,12 +149,14 @@ export function ResultReviewDrawer({lang,item,who,desk,done,onClose,onReviewed}:
    {data?.study&&table([t.report,t.detail],[[t.findings,text(data.study.findings)??"—"],[t.conclusion,text(data.study.impression)??"—"],...(text(data.study.comparison)?[[t.compared,text(data.study.comparison)]]:[])])}
    {data&&(item.source==="LAB"||item.source==="LAB_CRITICAL")&&<>
     {data.values.length?table([t.test,t.result,t.range,t.unit,t.flag],data.values.map(r=>{const flag=text(r.interpretation);return [text(r.analyteName)??stateLabel(r.analyteCode,lang),<b key="v">{show(r.valueNumeric,r.valueText)??stateLabel(r.valueKind,lang)}</b>,range(r),text(r.unit)??"—",
-     <Pill key="f" tone={tone(flag)}>{flagWord(r,flag)+(early(r)?" · "+(lang==="fr"?"pas encore validé":"not yet validated"):"")}</Pill>];})):<p>{t.none}</p>}
+     <Pill key="f" tone={tone(flag)}>{flagWord(r,flag)+(early(r)?" · "+(lang==="fr"?"pas encore validé":"not yet validated"):"")}</Pill>];})):data.outside.length?null:<p>{t.none}</p>}
+    {/* The answer of an outside laboratory, in their words: no range of this hospital was compared with it. */}
+    {data.outside.map(r=><p key={String(r.sendoutId)} className={cx.note} data-outside-result=""><b>{(text(r.testText)??"—")+": "}</b>{text(r.resultText)??"—"}<br/><small>{[(lang==="fr"?"Laboratoire extérieur : ":"Outside laboratory: ")+(text(r.outsideLabName)??"—"),text(r.theirReportNo)?(lang==="fr"?"compte rendu ":"report ")+r.theirReportNo:"",text(r.reviewedAt)?showTime(String(r.reviewedAt)):"",text(r.comment)??""].filter(Boolean).join(" · ")}</small></p>)}
     {/* A corrected value names the value it replaced: the doctor may already have been told, or have acted on, the first one. */}
     {data.values.filter(r=>r.status==="VERIFIED"&&r.amendsResultId).map(r=>{const old=data.corrected[String(r.amendsResultId)],was=old?show(old.valueNumeric,old.valueText):null;return <p key={"c"+String(r.resultId)} className={cx.note}><Ic icon={AlertTriangle}/> {(lang==="fr"?"Corrigé par le laboratoire : ":"Corrected by the laboratory: ")+(text(r.analyteName)??stateLabel(r.analyteCode,lang))+(was?(lang==="fr"?", valeur rendue avant : ":", value reported before: ")+was+(text(old?.unit)?" "+old?.unit:""):"")}</p>;})}
     {/* Values no critical limit was compared with: no alert would have been raised for them. */}
     {data.values.map(r=>({r,g:criticalGap(r,lang)})).filter(x=>x.g).map(({r,g})=><p key={String(r.resultId)} className={cx.note}>{g!.warn&&<><Ic icon={AlertTriangle}/>{" "}</>}{(text(r.analyteName)??stateLabel(r.analyteCode,lang))+": "+g!.words}</p>)}
-    {data.notReported.length>0&&<p className={cx.note}>{(lang==="fr"?"Non rendu : ":"Not reported: ")+data.notReported.map(l=>stateLabel(l.analyteCode,lang)).join(", ")}</p>}
+    {data.notReported.length>0&&<p className={cx.note}>{[...new Set(data.notReported.map(l=>emptyLineWord(l,lang)))].map(w=>w+(lang==="fr"?" : ":": ")+data.notReported.filter(l=>emptyLineWord(l,lang)===w).map(l=>stateLabel(l.analyteCode,lang)).join(", ")).join(". ")}</p>}
     {data.unverified>0&&<p className={cx.note}>{fill(t.unverified,{n:data.unverified})}</p>}
     <small>{t.earlier+(before.length?before.join("; "):t.noEarlier)}</small></>}
   </div>

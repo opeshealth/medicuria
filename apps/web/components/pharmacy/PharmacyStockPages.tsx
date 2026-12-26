@@ -534,9 +534,11 @@ export function InteractionListPage({lang}:{lang:Lang}){
  // The ACTIVE pairs themselves (display read): formulary entry ids resolved to names from the approved formulary list.
  type Pair={a:string[];b:string[];severity:string;code:string;action:string};
  const [pairs,setPairs]=useState<Pair[]|null>(null),[pairNames,setPairNames]=useState<Record<string,string>>({}),[namesUnread,setNamesUnread]=useState(false),[pairsUnread,setPairsUnread]=useState(false);
+ // The reasons of the list in force go with every new version: a version without them would take them away.
+ const [reasons,setReasons]=useState<string[]>([]);
  const fr=lang==="fr",listUnread=pairsUnread&&(rows===null||!!active||!!error);// with no approved version there is no list to read
  useEffect(()=>{let live=true;setPairs(null);setPairsUnread(false);
-  void medicationCall<{status:string;contentVersion:number|null;pairs:Pair[]}>("GET","interactionList").then(r=>{if(!live)return;setPairs(r.ok?(r.data.pairs??[]):[]);setPairsUnread(!r.ok);});
+  void medicationCall<{status:string;contentVersion:number|null;pairs:Pair[];overrideReasonCodes?:string[]}>("GET","interactionList").then(r=>{if(!live)return;setPairs(r.ok?(r.data.pairs??[]):[]);setReasons(r.ok?(r.data.overrideReasonCodes??[]):[]);setPairsUnread(!r.ok);});
   return()=>{live=false;};},[tick]);
  useEffect(()=>{let live=true;
   const unread=()=>{if(live)setNamesUnread(true);};setNamesUnread(false);
@@ -563,9 +565,9 @@ export function InteractionListPage({lang}:{lang:Lang}){
  const SEVERITIES=["CONTRAINDICATED","MAJOR","MODERATE","MINOR"],shownPairs=found.filter(p=>!chip||p.severity===chip);
  const PER=10,pages=Math.max(1,Math.ceil(shownPairs.length/PER)),pg=Math.min(page,pages-1);
  const closeDrawer=()=>{setShowPropose(false);setRetireTarget(null);setConfirm(null);setIxErr("");};
- const proposePairs=async(next:Pair[])=>{const r=await medicationCall("POST","configPropose",{kind:"M08_INTERACTION_CONTENT",payload:{pairs:next,overrideReasonCodes:[]},evidenceRef:pairEv.trim()});if(r.ok){setIxNotice(y.pairProposed);closeDrawer();setTick(n=>n+1);}else setIxErr(serverMessage(r.error,lang));};
+ const proposePairs=async(next:Pair[])=>{const r=await medicationCall("POST","configPropose",{kind:"M08_INTERACTION_CONTENT",payload:{pairs:next,overrideReasonCodes:reasons},evidenceRef:pairEv.trim()});if(r.ok){setIxNotice(y.pairProposed);closeDrawer();setTick(n=>n+1);}else setIxErr(serverMessage(r.error,lang));};
  const submitPropose=()=>{if(!pairA||!pairB||pairA===pairB||!/^[A-Z][A-Z0-9_]{2,63}$/.test(pairCode.trim())||pairEv.trim().length<6||(pairs??[]).some(p=>p.a.includes(pairA)&&p.b.includes(pairB)||p.a.includes(pairB)&&p.b.includes(pairA))){setIxErr(y.fillPair);return;}void proposePairs([...(pairs??[]),{a:[pairA],b:[pairB],severity:pairSev,code:pairCode.trim(),action:pairAct}]);};
- const retirePair=(p:Pair)=>{if(pairEv.trim().length<6){setIxErr(y.pairEvidence);return;}void (async()=>{const r=await medicationCall("POST","configPropose",{kind:"M08_INTERACTION_CONTENT",payload:{pairs:(pairs??[]).filter(q=>!(q.a.join()===p.a.join()&&q.b.join()===p.b.join())),overrideReasonCodes:[]},evidenceRef:pairEv.trim()});if(!r.ok){setIxErr(serverMessage(r.error,lang));return;}closeDrawer();setIxNotice(y.removalProposed);setTick(n=>n+1);})();};
+ const retirePair=(p:Pair)=>{if(pairEv.trim().length<6){setIxErr(y.pairEvidence);return;}void (async()=>{const r=await medicationCall("POST","configPropose",{kind:"M08_INTERACTION_CONTENT",payload:{pairs:(pairs??[]).filter(q=>!(q.a.join()===p.a.join()&&q.b.join()===p.b.join())),overrideReasonCodes:reasons},evidenceRef:pairEv.trim()});if(!r.ok){setIxErr(serverMessage(r.error,lang));return;}closeDrawer();setIxNotice(y.removalProposed);setTick(n=>n+1);})();};
  const decideVersion=async(v:Version,approve:boolean)=>{const subject="interactions-"+v.version;const r=approve?await medicationCall("POST","configApprove/"+subject,{}):await medicationCall("POST","configRetire/"+subject,{});if(!r.ok){setIxErr(serverMessage(r.error,lang));return;}closeDrawer();setIxNotice(approve?y.versionApproved:y.listRetired);setTick(n=>n+1);};
  return <div className={css.page} data-pharmacy-page="interactions" lang={lang}>
   <h1>{y.ixTitle}</h1>

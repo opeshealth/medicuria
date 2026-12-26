@@ -165,6 +165,24 @@ public final class M14Service {
   if(("SCRUB_NURSE".equals(role)&&otherRolesOfThisStaff.contains("CIRCULATING_NURSE"))||("CIRCULATING_NURSE".equals(role)&&otherRolesOfThisStaff.contains("SCRUB_NURSE")))
    throw new WorkflowViolation("m14_scrub_and_circulating_differ");
  }
+ /**
+  * The doctor named as the surgeon of a case may schedule, start and cancel it, and write and end the operation, without the surgeon's job (setting
+  * theatre_operating_doctor_runs_case, on by default): an obstetrician with a doctor's account operates too. Only their own case; reading theatre
+  * (m14:read) is still needed, and every check of the case itself stays.
+  */
+ private boolean operates(Actor a,Map<String,Object> c){
+  return a.permissions().contains("m14:read")&&a.actor().equals(c.get("surgeon_id"))&&setting(a,"theatre_operating_doctor_runs_case")==1;
+ }
+ /** The person holds one of the rights, or operates on this case. The first right is the one named in the refusal. */
+ void requireOnCase(Actor a,Map<String,Object> c,String... rights){
+  for(String r:rights)if(a.permissions().contains(r))return;
+  if(!operates(a,c))a.require(rights[0]);
+ }
+ /** Refused before anything is read: without one of the rights only somebody who reads theatre can be the operating doctor. */
+ static void mayBeOperating(Actor a,String... rights){
+  for(String r:rights)if(a.permissions().contains(r))return;
+  if(!a.permissions().contains("m14:read"))a.require(rights[0]);
+ }
  Map<String,Object> lockCase(Actor a,UUID caseId,boolean lock){
   var r=jdbc.queryForList("SELECT * FROM medicuria_operations.m14_cases WHERE cell_id=? AND facility_id=? AND case_id=?"+(lock?" FOR UPDATE":""),a.cell(),a.facility(),caseId);
   if(r.size()!=1)throw new WorkflowViolation("not_found");return r.getFirst();
@@ -268,7 +286,7 @@ public final class M14Service {
   });
  }
  public Map<String,Object> schedule(Actor a,UUID caseId,Map<String,Object> b){
-  a.require("m14:schedule");
+  mayBeOperating(a,"m14:schedule");
   String room=code(b.get("roomCode"),"invalid_room");
   // PostgreSQL keeps microseconds: compare and store the same instants the database will hold, so the clash check and the trigger agree at the boundary.
   Instant s=instant(b.get("scheduledStart"),"invalid_time").truncatedTo(java.time.temporal.ChronoUnit.MICROS),e=instant(b.get("scheduledEnd"),"invalid_time").truncatedTo(java.time.temporal.ChronoUnit.MICROS);
@@ -279,7 +297,7 @@ public final class M14Service {
   Map<String,Object> req=new LinkedHashMap<>(Map.of("case",caseId.toString(),"room",room,"s",s.toString(),"e",e.toString(),"v",version(b.get("expectedVersion"))));
   if(displace)req.put("displaceReason",why);
   return cmd(a,b.get("commandId"),"SCHEDULE",req,()->{
-   var c=lockCase(a,caseId,true);expect(c,b.get("expectedVersion"),"PROPOSED","BOOKED","PRE_OP_VERIFIED");
+   var c=lockCase(a,caseId,true);requireOnCase(a,c,"m14:schedule");expect(c,b.get("expectedVersion"),"PROPOSED","BOOKED","PRE_OP_VERIFIED");
    requireActive(a,"ROOM",room,"room_not_configured");
    long v=((Number)c.get("version")).longValue();
    // "Time between two cases" (theatre_turnover_minutes, V1072): stamped on the case; the database repeats this check from the stamp.
@@ -344,11 +362,11 @@ public final class M14Service {
   });
  }
  public Map<String,Object> cancel(Actor a,UUID caseId,Map<String,Object> b){
-  a.require("m14:cancel");
+  mayBeOperating(a,"m14:cancel");
   String reason=text(b.get("reason"),"invalid_reason",500,true);
   Map<String,Object> req=Map.of("case",caseId.toString(),"reason",reason,"v",version(b.get("expectedVersion")));
   return cmd(a,b.get("commandId"),"CANCEL",req,()->{
-   var c=lockCase(a,caseId,true);expect(c,b.get("expectedVersion"),"PROPOSED","BOOKED","PRE_OP_VERIFIED");
+   var c=lockCase(a,caseId,true);requireOnCase(a,c,"m14:cancel");expect(c,b.get("expectedVersion"),"PROPOSED","BOOKED","PRE_OP_VERIFIED");
    long v=((Number)c.get("version")).longValue();
    jdbc.update("UPDATE medicuria_operations.m14_cases SET state='CANCELLED',version=version+1,cancel_reason=? WHERE cell_id=? AND facility_id=? AND case_id=?",reason,a.cell(),a.facility(),caseId);
    releaseReservedSets(a,b.get("commandId"),caseId);
@@ -422,14 +440,15 @@ public final class M14Service {
    return m;
   });
  }
- /** The operation record and the end of the operation: written by the theatre nurse, or by the surgeon who operates. */
- static void operationRight(Actor a){if(!a.permissions().contains("m14:perform"))a.require("m14:intraop");}
+ /** The operation record and the end of the operation: written by the theatre nurse, by a surgeon, or by the doctor who operates on this case. */
+ void operationRight(Actor a,Map<String,Object> c){requireOnCase(a,c,"m14:intraop","m14:perform");}
  /** What this person may do on a case, so the page offers no form the service would refuse. Each command still checks its own right. */
- private static Map<String,Object> may(Actor a){
+ private Map<String,Object> may(Actor a,UUID caseId){
+  boolean own=operates(a,lockCase(a,caseId,false));
   var p=a.permissions();Map<String,Object> m=new LinkedHashMap<>();
-  m.put("schedule",p.contains("m14:schedule"));m.put("cancel",p.contains("m14:cancel"));m.put("consent",p.contains("m14:book"));
-  m.put("readiness",p.contains("m14:readiness"));m.put("checklist",p.contains("m14:checklist"));m.put("start",p.contains("m14:perform"));
-  m.put("intraop",p.contains("m14:intraop"));m.put("outcome",p.contains("m14:intraop")||p.contains("m14:perform"));
+  m.put("schedule",own||p.contains("m14:schedule"));m.put("cancel",own||p.contains("m14:cancel"));m.put("consent",p.contains("m14:book"));
+  m.put("readiness",p.contains("m14:readiness"));m.put("checklist",p.contains("m14:checklist"));m.put("start",own||p.contains("m14:perform"));
+  m.put("intraop",p.contains("m14:intraop"));m.put("outcome",own||p.contains("m14:intraop")||p.contains("m14:perform"));
   m.put("recovery",p.contains("m14:recovery"));
   return m;
  }
@@ -459,7 +478,7 @@ public final class M14Service {
    m.put("outcome",rows("SELECT completed_at AS \"completedAt\",summary,recorded_by AS \"recordedBy\" FROM medicuria_operations.m14_operative_outcomes"+w,k).stream().findFirst().orElse(null));
    m.put("recovery",rows("SELECT criterion_code AS \"criterionCode\",met,observation,aldrete_score AS \"aldreteScore\",assessed_by AS \"assessedBy\",assessed_at AS \"assessedAt\" FROM medicuria_operations.m14_recovery_assessments"+w+"ORDER BY assessed_at",k));
    m.put("canRequestHandover",a.permissions().contains("m14:handover"));
-   m.put("may",may(a));
+   m.put("may",may(a,caseId));
    m.put("handoverRequest",latestHandover(a,caseId).orElse(null));
    m.put("handoverHistory",rows("SELECT revision,destination_code AS \"destinationCode\",receiver_id AS \"receiverId\",receiver_name AS \"receiverName\",submitted_by AS \"submittedBy\",submitted_at AS \"submittedAt\",reassign_reason AS \"reassignReason\" FROM medicuria_operations.m14_handover_requests"+w+"ORDER BY revision",k));
    // The accepted handover keeps the four SBAR parts of the request it answers: the case page and the printed sheet read them here.
@@ -576,10 +595,10 @@ public final class M14Service {
   return Map.of("caseId",caseId.toString(),"state","PRE_OP_VERIFIED","version",v+1);
  }
  public Map<String,Object> startProcedure(Actor a,UUID caseId,Map<String,Object> b){
-  a.require("m14:perform");
+  mayBeOperating(a,"m14:perform");
   Map<String,Object> req=Map.of("case",caseId.toString(),"v",version(b.get("expectedVersion")));
   return cmd(a,b.get("commandId"),"START",req,()->{
-   var c=lockCase(a,caseId,true);expect(c,b.get("expectedVersion"),"PRE_OP_VERIFIED");
+   var c=lockCase(a,caseId,true);requireOnCase(a,c,"m14:perform");expect(c,b.get("expectedVersion"),"PRE_OP_VERIFIED");
    // Drawn "team named before entry" and "first count before incision" (V1315): the two facility settings (default on) are stamped on the
    // case in the same update that starts it; the database trigger m14_case_start_prereq refuses the start from that stamp.
    long v=((Number)c.get("version")).longValue();
@@ -664,11 +683,11 @@ public final class M14Service {
  }
  /** Records the operative outcome and moves IN_PROCEDURE -> RECOVERY; DB gates require counts and the SIGN_OUT checklist (or an approved exception). */
  public Map<String,Object> recordOutcome(Actor a,UUID caseId,Map<String,Object> b){
-  operationRight(a);
+  mayBeOperating(a,"m14:intraop","m14:perform");
   Instant done=instant(b.get("completedAt"),"invalid_time");String summary=text(b.get("summary"),"invalid_summary",2000,true);
   Map<String,Object> req=Map.of("case",caseId.toString(),"at",done.toString(),"summary",summary,"v",version(b.get("expectedVersion")));
   return cmd(a,b.get("commandId"),"OUTCOME",req,()->{
-   var c=lockCase(a,caseId,true);expect(c,b.get("expectedVersion"),"IN_PROCEDURE");
+   var c=lockCase(a,caseId,true);operationRight(a,c);expect(c,b.get("expectedVersion"),"IN_PROCEDURE");
    jdbc.update("INSERT INTO medicuria_operations.m14_operative_outcomes(cell_id,facility_id,case_id,completed_at,summary,recorded_by) VALUES(?,?,?,?,?,?)",
     a.cell(),a.facility(),caseId,java.sql.Timestamp.from(done),summary,a.actor());
    tell(a,onShift(a,"m14:recovery"),"Patient coming to recovery / Patient au réveil","Open Recovery and handover."+inRoom(c)+" / Ouvrez Réveil et transmission."+inRoom(c));

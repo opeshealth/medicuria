@@ -93,27 +93,29 @@ public final class BloodStore {
  /** A unit with its latest reservation, the bedside checks passed for it and the number of screening results recorded: one read for a whole list. */
  private static final String UNIT_FROM="SELECT u.unit_id,u.unit_ref,u.product_code,u.group_code,u.state,u.version,u.storage_code,u.received_at,u.expires_at,u.origin_ref,u.intake_storage_code,u.collected_at,"+
   "(SELECT count(*) FROM medicuria_operations.blood_screening_results s WHERE s.cell_id=u.cell_id AND s.facility_id=u.facility_id AND s.unit_id=u.unit_id) AS screened,"+
+  "(SELECT max(t.recorded_at) FROM medicuria_operations.blood_transfusion_events t WHERE t.reservation_id=r.reservation_id AND t.kind='COMPLETE') AS completed_at,"+
   "r.reservation_id,r.patient_ref,r.request_ref,r.status AS reservation_status,r.reaction_open,r.issue_receiver,r.issued_at,r.reserved_at,r.ward_received_by,r.ward_received_at,r.emergency_release_id,"+
   "(r.emergency_release_id IS NOT NULL OR EXISTS(SELECT 1 FROM medicuria_operations.blood_requests q WHERE q.cell_id=r.cell_id AND q.facility_id=r.facility_id "+
   "AND q.request_id::text=r.request_ref AND q.urgency<>'ROUTINE')) AS urgent,"+
   "(SELECT count(*) FROM medicuria_operations.blood_bedside_checks c WHERE c.cell_id=u.cell_id AND c.facility_id=u.facility_id AND c.reservation_id=r.reservation_id AND c.outcome='PASS') AS passed "+
   "FROM medicuria_operations.blood_units u LEFT JOIN LATERAL (SELECT * FROM medicuria_operations.blood_reservations x WHERE x.cell_id=u.cell_id AND x.facility_id=u.facility_id "+
   "AND x.unit_id=u.unit_id ORDER BY x.reserved_at DESC LIMIT 1) r ON true WHERE u.cell_id=? AND u.facility_id=? ";
- /** Nothing is left to do with these units: destroyed, or transfused to the end. */
- private static final String FINISHED="(u.state='DISCARDED' OR (u.state='ADMINISTERED' AND COALESCE(r.status,'')='COMPLETED'))";
+ /** Nothing is left to do with these units: destroyed, or transfused to the end without a reaction that waits for its review. */
+ private static final String FINISHED="(u.state='DISCARDED' OR (u.state='ADMINISTERED' AND COALESCE(r.status,'')='COMPLETED' AND r.reaction_open IS NOT TRUE))";
  private List<UnitView> units(OperationWorkflow.Actor a,String more,Object...args){
   // Facility settings (drawn Settings > Blood bank): expiry warning window and reservation hold, read once for the list.
   long warnDays=org.medicuria.operations.api.FacilitySettingValues.number(jdbc,a.cell(),a.facility(),"M15","blood_expiry_warning_days");
   long holdHours=org.medicuria.operations.api.FacilitySettingValues.number(jdbc,a.cell(),a.facility(),"M15","blood_reservation_hold_hours");
+  long lateDays=org.medicuria.operations.api.FacilitySettingValues.number(jdbc,a.cell(),a.facility(),"M15","blood_reaction_report_days_after_end");
   List<Object> p=new ArrayList<>(Arrays.asList(a.cell(),a.facility()));p.addAll(Arrays.asList(args));
   return jdbc.query(UNIT_FROM+more,(rs,i)->{
    Instant exp=rs.getTimestamp("expires_at").toInstant(),now=Instant.now();
    UUID rid=rs.getObject("reservation_id",UUID.class);
-   Instant reserved=inst(rs.getTimestamp("reserved_at"));
+   Instant reserved=inst(rs.getTimestamp("reserved_at")),completed=inst(rs.getTimestamp("completed_at"));
    ReservationView res=rid==null?null:new ReservationView(rid,rs.getObject("patient_ref",UUID.class),rs.getString("request_ref"),rs.getString("reservation_status"),
     rs.getBoolean("reaction_open"),rs.getInt("passed"),rs.getObject("issue_receiver",UUID.class),inst(rs.getTimestamp("issued_at")),
     reserved==null?null:reserved.plus(java.time.Duration.ofHours(holdHours)),rs.getObject("ward_received_by",UUID.class),inst(rs.getTimestamp("ward_received_at")),
-    rs.getObject("emergency_release_id",UUID.class)!=null);
+    rs.getObject("emergency_release_id",UUID.class)!=null,completed==null?null:completed.plus(java.time.Duration.ofDays(lateDays)));
    return new UnitView(rs.getObject("unit_id",UUID.class),rs.getString("unit_ref"),rs.getString("product_code"),rs.getString("group_code"),rs.getString("state"),
     rs.getLong("version"),rs.getString("storage_code"),rs.getTimestamp("received_at").toInstant(),exp,!exp.isAfter(now),res,
     exp.isAfter(now)&&!exp.isAfter(now.plus(java.time.Duration.ofDays(warnDays))),rs.getString("origin_ref"),rs.getString("intake_storage_code"),
@@ -762,7 +764,9 @@ public final class BloodStore {
      next=State.ADMINISTERED;
     }
     case RECORD_OBSERVATION, REPORT_REACTION, ESCALATE_REACTION, REVIEW_REACTION, COMPLETE_TRANSFUSION -> {
-     var r=reservationFor(a,unitId,"ADMINISTERED");reservation=r.id();patient=r.patient();
+     // A reaction can show itself hours or days after the bag is empty, so its three steps also work on a finished transfusion.
+     var r=switch(action){case REPORT_REACTION,ESCALATE_REACTION,REVIEW_REACTION->transfusion(a,unitId);default->reservationFor(a,unitId,"ADMINISTERED");};
+     reservation=r.id();patient=r.patient();
      String kind;String obsCode=req.observationCode()==null?null:code(req.observationCode(),80);
      String obsRef=req.observationRef()==null?null:code(req.observationRef(),160);
      ReactionDetail rx=null;ReviewDetail rv=null;
@@ -772,6 +776,7 @@ public final class BloodStore {
        kind="REACTION";rx=reaction(req.reaction());
        if(obsCode==null)obsCode=rx.category();
        if(r.reactionOpen())throw new WorkflowViolation("reaction_already_open");
+       requireReportInTime(a,reservation);
        jdbc.update("UPDATE medicuria_operations.blood_reservations SET reaction_open=true,updated_at=clock_timestamp() WHERE reservation_id=?",reservation);
        outboxType="REACTION_ESCALATION";
       }
@@ -824,6 +829,18 @@ public final class BloodStore {
   });
   if(done.mismatch())throw new WorkflowViolation("bedside_identity_mismatch");
   return done.view();
+ }
+ /** The transfusion of a bag: the running one, otherwise the one that is finished. */
+ private Res transfusion(OperationWorkflow.Actor a,UUID unit){
+  Boolean running=jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM medicuria_operations.blood_reservations WHERE cell_id=? AND facility_id=? AND unit_id=? AND status='ADMINISTERED')",Boolean.class,a.cell(),a.facility(),unit);
+  return reservationFor(a,unit,Boolean.TRUE.equals(running)?"ADMINISTERED":"COMPLETED");
+ }
+ /** The hospital chooses for how many days after the end a reaction is reported here (blood_reaction_report_days_after_end). A running transfusion has no end yet. */
+ private void requireReportInTime(OperationWorkflow.Actor a,UUID reservation){
+  Timestamp end=jdbc.queryForObject("SELECT max(recorded_at) FROM medicuria_operations.blood_transfusion_events WHERE reservation_id=? AND kind='COMPLETE'",Timestamp.class,reservation);
+  if(end==null)return;
+  long days=org.medicuria.operations.api.FacilitySettingValues.number(jdbc,a.cell(),a.facility(),"M15","blood_reaction_report_days_after_end");
+  if(Instant.now().isAfter(end.toInstant().plus(java.time.Duration.ofDays(days))))throw new WorkflowViolation("reaction_report_too_late");
  }
  private record Res(UUID id,UUID patient,boolean reactionOpen){}
  private Res reservationFor(OperationWorkflow.Actor a,UUID unit,String status){

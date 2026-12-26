@@ -35,3 +35,23 @@ test("the drawn referral lists name the hospital instead of its number",()=>{
  assert.match(register,/r\.data\.items\.map\(x=>rowOf\(name\(x\)\)\)/);
  assert.match(register,/api<Detail>\("GET","detail\/"\+key\),named\(\)/);
 });
+test("a hospital counts as on Medicuria only when the service says so clearly; the administrator can set it",()=>{
+ const one={hospitalId:ID,name:"A",town:"",phone:"",active:true,version:1},said=onMedicuria=>parseHospitals([{...one,...onMedicuria}])[0].onMedicuria;
+ assert.deepEqual([said({}),said({onMedicuria:null}),said({onMedicuria:"true"}),said({onMedicuria:false}),said({onMedicuria:true})],[false,false,false,false,true]);
+ assert.match(read("apps/web/components/referrals/ReceivingHospitals.tsx"),/onMedicuria:onMed,expectedVersion:open\.version/);
+});
+test("the reply of an outside hospital: only for such a hospital, only on a sent referral, and the reply is named by the closing",()=>{
+ const sql=read("services/referrals-core/db/migration/V569__m16_reply_of_an_outside_hospital.sql"),store=read("services/referrals-core/src/main/java/org/medicuria/referrals/ReferralStore.java");
+ assert.match(sql,/OLD\.status='SENT' AND NEW\.status='CLOSED' AND NEW\.closed_on_reply IS NOT NULL/);
+ assert.match(sql,/n\.referral_version=OLD\.version AND n\.kind='OUTSIDE_REPLY'/);
+ assert.match(sql,/OR NOT medicuria_referral\.hospital_is_outside\(NEW\.cell_id,NEW\.facility_id,NEW\.recipient_facility\)/);
+ assert.match(sql,/CHECK\(closed_on_reply IS NULL OR status='CLOSED'\)/);
+ assert.match(store,/onReply\?"SENT"\.equals\(previous\)/);assert.match(store,/case "close","close-outside"->"m16:close"/);
+ const words=read("apps/web/lib/clinical/server-message.ts");
+ for(const code of ["hospital_on_medicuria","outside_reply_required"]){assert.ok(store.includes('"'+code+'"'));assert.ok(words.includes(" "+code+":p("));}
+ assert.match(read("contracts/openapi/medicuria-m16-referrals-v1.yaml"),/close-outside/);
+});
+test("the proxy lets the closing on a reply through, and no other new action",async()=>{
+ const policy=read("apps/web/lib/referrals/proxy-policy.ts");
+ assert.match(policy,/attend\|close\|close-outside\|cancel/);assert.match(policy,/\(\[a-z-\]\+\)\$/);
+});

@@ -22,8 +22,10 @@ final class M14PeriopRulesTest {
  }
  /** The surgeon operates (m14:perform) and the theatre nurse assists (m14:intraop): either writes the operation record and ends the operation. */
  @Test void theOperationRecordTakesTheSurgeonOrTheNurse(){
-  for(String right:new String[]{"m14:perform","m14:intraop"})assertDoesNotThrow(()->M14Service.operationRight(person(right)));
-  assertEquals("capability_denied",code(()->M14Service.operationRight(person("m14:read"))));
+  for(String right:new String[]{"m14:perform","m14:intraop"})assertDoesNotThrow(()->M14Service.mayBeOperating(person(right),"m14:intraop","m14:perform"));
+  // Whoever reads theatre may be the operating doctor: the case decides, in the transaction (M14SurgeryPgTest). Everybody else is refused at once.
+  assertDoesNotThrow(()->M14Service.mayBeOperating(person("m14:read"),"m14:intraop","m14:perform"));
+  assertEquals("capability_denied",code(()->M14Service.mayBeOperating(person("m14:receive"),"m14:intraop","m14:perform")));
  }
  private static org.medicuria.operations.domain.OperationWorkflow.Actor person(String right){
   var id=java.util.UUID.randomUUID();return new org.medicuria.operations.domain.OperationWorkflow.Actor(id,id,id,java.util.Set.of(right));

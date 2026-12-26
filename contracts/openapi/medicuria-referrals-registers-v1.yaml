@@ -75,7 +75,7 @@ paths:
       parameters:
         - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
         - {name: Idempotency-Key, in: header, required: true, schema: {type: string, format: uuid}}
-      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [name, active, expectedVersion], properties: {name: {type: string, minLength: 2, maxLength: 160}, town: {type: string, maxLength: 80}, phone: {type: string, maxLength: 40, pattern: '^[0-9+() ./-]*$'}, active: {type: boolean}, expectedVersion: {type: integer, minimum: 1}}}}}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [name, active, expectedVersion], properties: {name: {type: string, minLength: 2, maxLength: 160}, town: {type: string, maxLength: 80}, phone: {type: string, maxLength: 40, pattern: '^[0-9+() ./-]*$'}, active: {type: boolean}, onMedicuria: {type: [boolean, 'null'], description: 'V569: this hospital uses Medicuria and answers here itself; left out, unchanged'}, expectedVersion: {type: integer, minimum: 1}}}}}}
       responses:
         '200': {description: Changed, content: {application/json: {schema: {$ref: '#/components/schemas/ReceivingHospital'}}}}
         '403': {$ref: '#/components/responses/Error'}
@@ -118,7 +118,7 @@ components:
     Error: {type: object, required: [error], properties: {error: {type: string}}}
     ReceivingHospital:
       type: object
-      required: [hospitalId, name, town, phone, active, version]
+      required: [hospitalId, name, town, phone, active, version, onMedicuria]
       properties:
         hospitalId: {type: string, format: uuid}
         name: {type: string}
@@ -126,6 +126,7 @@ components:
         phone: {type: string}
         active: {type: boolean}
         version: {type: integer, minimum: 1}
+        onMedicuria: {type: boolean, description: V569. False means the hospital receives nothing by itself}
     Fields:
       type: object
       propertyNames: {pattern: '^f[0-9]$'}

@@ -13,7 +13,7 @@
   "readApi": "GET /api/v1/hr/facility-settings",
   "writeApi": "POST /api/v1/hr/facility-settings/{key}",
   "screenId": "M24-S03",
-  "permission": "m24:roster_manage",
+  "permission": "m24:rules_manage",
   "effect": "immediate",
   "clinical": false,
   "basis": "Owner request, 22 December 2026: the head of department makes the roster and the hospital director approves it. DIRECTOR is the holder of m24:department_head_manage (hospital director and acting director). Whoever prepared or submitted a roster can never approve it, whatever the setting (Java and database, V1538).",
@@ -33,7 +33,7 @@
   "readApi": "GET /api/v1/hr/facility-settings",
   "writeApi": "POST /api/v1/hr/facility-settings/{key}",
   "screenId": "M24-S03",
-  "permission": "m24:roster_manage",
+  "permission": "m24:rules_manage",
   "effect": "immediate",
   "clinical": false,
   "basis": "Owner request, 22 December 2026: the head always has an assistant who helps with the roster."
@@ -52,7 +52,7 @@
   "readApi": "GET /api/v1/hr/facility-settings",
   "writeApi": "POST /api/v1/hr/facility-settings/{key}",
   "screenId": "M24-S03",
-  "permission": "m24:roster_manage",
+  "permission": "m24:rules_manage",
   "effect": "immediate",
   "clinical": false,
   "basis": "Usual practice: the assistant stands in, so the department is never without somebody to prepare the roster. Away means approved leave, an absence recorded for the day, or a head who is not active."
@@ -71,7 +71,7 @@
   "readApi": "GET /api/v1/hr/facility-settings",
   "writeApi": "POST /api/v1/hr/facility-settings/{key}",
   "screenId": "M24-S03",
-  "permission": "m24:roster_manage",
+  "permission": "m24:rules_manage",
   "effect": "immediate",
   "clinical": false,
   "basis": "Off by default so a small department is not blocked."
@@ -90,7 +90,7 @@
   "readApi": "GET /api/v1/hr/facility-settings",
   "writeApi": "POST /api/v1/hr/facility-settings/{key}",
   "screenId": "M24-S03",
-  "permission": "m24:roster_manage",
+  "permission": "m24:rules_manage",
   "effect": "immediate",
   "clinical": false,
   "basis": "Shortest real path (AGENTS section 4): the head knows the department. Nobody ever decides a swap they take part in (Java and database, V1538)."

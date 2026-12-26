@@ -139,6 +139,9 @@ public final class FacilitySettings {
    // A consultation fee the hospital has not set yet never stops care by itself (PaymentClearance.visit). 1 holds the routine patient as before.
    SettingSpec.number("missing_consultation_fee_holds_patient","A routine patient waits when the hospital has set no consultation fee (1 = yes, 0 = no: the patient goes on without paying)",
     "Un patient non urgent attend lorsque l'hôpital n'a défini aucun tarif de consultation (1 = oui, 0 = non : le patient continue sans payer)",0,0,1),
+   // Payment of the visit itself (PaymentClearance.visit): the same choice as at discharge, and as the laboratory, imaging and the pharmacy already do.
+   SettingSpec.number("consultation_accepts_unverified_transfer","A transfer or mobile payment recorded by the cashier lets the patient go on to triage and the doctor before a second person has checked it (1 = yes, 0 = no)",
+    "Un virement ou paiement mobile enregistré par le caissier laisse le patient continuer vers le triage et le médecin avant le contrôle d'une seconde personne (1 = oui, 0 = non)",1,0,1),
    // Inpatient folios (FolioService, V499). Bed days: one per patient per hospital day whose census time (local hour of the facility) the stay
    // covers; the usual midnight census ships. A stay that never crosses a census (day case) is charged one day when the hospital keeps the minimum.
    SettingSpec.number("bed_day_census_hour","Hour of the day (facility time, 0 = midnight) at which admitted patients are counted for the bed-day charge",
@@ -449,6 +452,9 @@ public final class FacilitySettings {
     "En urgence, le bloc continue avant qu'une seconde personne confirme l'exception de consentement (1 = oui, 0 = non)",1,0,1),
    SettingSpec.number("theatre_emergency_may_displace","An emergency may take a theatre room that a planned operation holds (1 = yes, 0 = no)",
     "Une urgence peut prendre une salle réservée à une opération programmée (1 = oui, 0 = non)",1,0,1),
+   // Who may schedule, start and cancel an operation besides the surgeon's job: the doctor named as its surgeon (M14Service.operates).
+   SettingSpec.number("theatre_operating_doctor_runs_case","The doctor named as surgeon of an operation may schedule, start and cancel it without the surgeon's job (1 = yes, 0 = no)",
+    "Le médecin désigné comme chirurgien d'une opération peut la programmer, la commencer et l'annuler sans la fonction de chirurgien (1 = oui, 0 = non)",1,0,1),
    SettingSpec.codes("theatre_team_roles","Roles offered when the case team is named","Rôles proposés pour l'équipe de l'intervention",40,Set.of("SCRUB_NURSE","CIRCULATING_NURSE"),
     "SCRUB_NURSE","Scrub nurse","Instrumentiste","CIRCULATING_NURSE","Circulating nurse","Circulant","ASSISTANT","Assistant","Assistant"),
    SettingSpec.number("m14_consent_valid_days","Days a recorded consent stays valid","Jours de validité d'un consentement noté",30,1,365),
@@ -497,6 +503,8 @@ public final class FacilitySettings {
    // One person may record and validate a blood group or a crossmatch (BloodStore.decideLab, V1334): 0 = two people (default, AABB Technical Manual),
    // 1 = one person may, for a shift with one technician; the row says so and another person confirms it afterwards. The bedside checks do not change.
    SettingSpec.number("blood_lab_one_person_allowed","One person may record and validate a blood group or a cross-match (1 = yes, 0 = no)","Une seule personne peut saisir et valider un groupage ou une épreuve de compatibilité (1 = oui, 0 = non)",0,0,1),
+   // A reaction after the bag is finished (BloodStore.requireReportInTime): 28 days covers a delayed haemolytic reaction (ISBT / CDC haemovigilance definitions: 24 hours to 28 days).
+   SettingSpec.number("blood_reaction_report_days_after_end","Days after the end of a transfusion during which a reaction can be reported","Jours après la fin d’une transfusion pendant lesquels une réaction peut être signalée",28,0,180),
    // Who may do the second check of a group, a cross-match or a received unit (BloodStore.checkerAllowed): 1 = also a colleague who holds m15:second_check (default, two scientists on duty
    // work without the head), 0 = the reviewer only. Nobody checks their own work as a colleague.
    SettingSpec.number("blood_second_check_by_colleague","A second qualified person of the blood bank may do the second check (1 = yes, 0 = no: the head only)","Une deuxième personne qualifiée de la banque de sang peut faire le second contrôle (1 = oui, 0 = non : le responsable seulement)",1,0,1),
@@ -507,7 +515,9 @@ public final class FacilitySettings {
    SettingSpec.number("cold_places","Cold places in the mortuary (an intake is refused when all are taken)","Cases froides de la morgue (admission refusée quand toutes sont occupées)",6,1,500),
    SettingSpec.number("daily_storage_fee","Daily storage fee (hospital currency), stamped on a release","Frais journaliers de conservation (monnaie de l’hôpital), inscrits sur la sortie",5000,0,10_000_000),
    // Who confirms a body move (MortuaryRegisterStore, V1401): 0 = the attendant who recorded it may (default, one attendant on duty), 1 = another person. A release always needs a second person.
-   SettingSpec.number("custody_move_second_person","A body move is confirmed by another person (1 = yes, 0 = no: the attendant who recorded the move may confirm it)","Un déplacement de corps est confirmé par une autre personne (1 = oui, 0 = non : l’agent qui a noté le déplacement peut le confirmer)",0,0,1)));
+   SettingSpec.number("custody_move_second_person","A body move is confirmed by another person (1 = yes, 0 = no: the attendant who recorded the move may confirm it)","Un déplacement de corps est confirmé par une autre personne (1 = oui, 0 = non : l’agent qui a noté le déplacement peut le confirmer)",0,0,1),
+   // Who authorises a release when nobody holds the right to (MortuaryRegisterStore, V1650). Never the person who asked for it or checked its documents.
+   SettingSpec.number("release_by_director","When no head doctor may authorise the release of a body, the hospital director does (1 = yes, 0 = no)","Quand aucun médecin chef ne peut autoriser la sortie d’un corps, le directeur de l’hôpital le fait (1 = oui, 0 = non)",1,0,1)));
   // Administration record pages (drawing 15, AdminRecordStore, V1240): the largest file accepted on a record's Attachments card.
   m.put("M31",List.of(
    SettingSpec.number("admin_attachment_max_bytes","Largest file, in bytes, that can be attached to an administration record",

@@ -1152,7 +1152,8 @@
          },
          "escalationRef": {
           "type": "string",
-          "pattern": "^[A-Za-z0-9][A-Za-z0-9:/_.\\-]{5,255}$"
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9:/_.\\-]{5,255}$",
+          "description": "Needed only for an outcome in escalationRequiredOutcomes of the pick lists; never for OMITTED."
          },
          "reviewAt": {
           "type": "string",
@@ -1752,6 +1753,50 @@
           "truncated"
          ],
          "properties": {
+          "withoutTimes": {
+           "type": "array",
+           "maxItems": 200,
+           "description": "Signed ward orders with no dose to come, and the as-needed ones.",
+           "items": {
+            "type": "object",
+            "properties": {
+             "orderId": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "patientId": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "need": {
+              "type": "string",
+              "enum": [
+               "NO_TIMES",
+               "TIMES_ENDED",
+               "AS_NEEDED"
+              ]
+             },
+             "lastGivenAt": {
+              "type": [
+               "string",
+               "null"
+              ],
+              "format": "date-time"
+             },
+             "againFrom": {
+              "type": [
+               "string",
+               "null"
+              ],
+              "format": "date-time",
+              "description": "As-needed orders: the end of the prescribed interval since the last dose given. Before it the screen warns, and the service answers as_needed_too_soon until a reason is sent. Null when none was given or the frequency names no interval."
+             }
+            }
+           }
+          },
+          "withoutTimesTruncated": {
+           "type": "boolean"
+          },
           "items": {
            "type": "array",
            "maxItems": 100,
@@ -2307,6 +2352,7 @@
           },
           "escalationRequiredOutcomes": {
            "type": "array",
+           "description": "Outcomes for which escalationRef and reviewAt are required. OMITTED is never among them: the record itself reports the dose to the doctor.",
            "items": {
             "type": "string"
            }

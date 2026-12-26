@@ -14,6 +14,8 @@ import {featureStatuses,moduleStatus,type ExchangeResult,type ModuleStatus} from
 import catalog from "./catalog.json";
 import {sessionTag,workspaceScopeKey} from "./scope-key.mjs";
 import {hiddenMenuEntries,resolveRoleProfile} from "./role-profile.mjs";
+import {holdsSecondJob} from "./second-job.mjs";
+import {dashboardProfile} from "./role-nav.mjs";
 import {ownHomePage} from "./own-home";
 import {demoLoginEnabled,demoReviewersOnly,demoRole} from "../demo-login.mjs";
 import {isReviewerPersona} from "./reviewer.mjs";
@@ -35,6 +37,8 @@ export type ShellState={
  sessionTag?:string|null;
  /** Role menu profile (role-nav.json) from verified claims or granted permissions; null when unknown. Chooses a menu only, grants nothing. */
  roleProfile?:string|null;
+ /** The person holds rights of a job other than the one the menu is drawn for: "All my pages" is then offered in every menu. Presentation only. */
+ severalJobs?:boolean;
  /** The address of this job's "My work" when it is a page of its own (own-home.ts), so the menu can mark "My work" there; null when /workforce shows it. */
  homePage?:string|null;
  /** Menu entries (screen ids or address prefixes) this session is known not to hold any permission for. No grant itself reaches the browser. */
@@ -162,7 +166,7 @@ const readSession=cache(async():Promise<ShellState>=>{
  const reviewer=signedIn&&demoLoginEnabled(process.env)&&(demoReviewersOnly(process.env)
   ?readReviewerProof(config?.clientSecret,jar.get(OPS_COOKIE.reviewer)?.value,sessionId(claims))!==null
   :isReviewerPersona(claims?.medicuria_persona)||jar.get(OPS_COOKIE.reviewer)?.value==="1");
- return {signedIn,identityReady,user:claims?displayName(claims):null,facility,statuses,scopeKey,sessionTag:sessionTag(claims?.sub,claims?.auth_time??claims?.iat),roleProfile,homePage:ownHomePage(roleProfile,statuses),hiddenMenu:signedIn?hiddenMenuEntries(known):[],staffId:signedIn&&typeof claims?.sub==="string"?claims.sub:null,pharmacyDispenser:!signedIn||!known.pharmacy?.includes("pharmacy.dispense")?null:known.pharmacy.includes("pharmacy.exception.resolve")?"pharmacist":"technician",pharmacyRecords:signedIn&&(known.pharmacy?.includes("pharmacy.stock.propose")??false),pharmacyRules:signedIn&&(known.pharmacy?.includes("pharmacy.config.propose")??false),pharmacyAccounts:signedIn&&Object.values(known).some(l=>l?.includes("pharmacy.stock.approve")),stockAccounts:signedIn&&(known.operations?.includes("m21:match")??false),reviewer};
+ return {signedIn,identityReady,user:claims?displayName(claims):null,facility,statuses,scopeKey,sessionTag:sessionTag(claims?.sub,claims?.auth_time??claims?.iat),roleProfile,severalJobs:signedIn&&holdsSecondJob(dashboardProfile(roleProfile),Object.values(known).flatMap(list=>list??[])),homePage:ownHomePage(roleProfile,statuses),hiddenMenu:signedIn?hiddenMenuEntries(known):[],staffId:signedIn&&typeof claims?.sub==="string"?claims.sub:null,pharmacyDispenser:!signedIn||!known.pharmacy?.includes("pharmacy.dispense")?null:known.pharmacy.includes("pharmacy.exception.resolve")?"pharmacist":"technician",pharmacyRecords:signedIn&&(known.pharmacy?.includes("pharmacy.stock.propose")??false),pharmacyRules:signedIn&&(known.pharmacy?.includes("pharmacy.config.propose")??false),pharmacyAccounts:signedIn&&Object.values(known).some(l=>l?.includes("pharmacy.stock.approve")),stockAccounts:signedIn&&(known.operations?.includes("m21:match")??false),reviewer};
 });
 
 /** The session with the person's own name, position and department, read at the same time, so the first picture names the person and nothing is

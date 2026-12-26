@@ -48,6 +48,8 @@ public class Api {
  public ResponseEntity<Object> feedOrder(@PathVariable UUID order,@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody DispenseService.OrderFeed b,@AuthenticationPrincipal Jwt jwt){return out(dispense.feedOrder(actor(jwt),key(k),order,req(b)));}
  @PostMapping("/feed/stop-requests")
  public ResponseEntity<Object> feedStop(@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody DispenseService.StopEvent b,@AuthenticationPrincipal Jwt jwt){return out(dispense.stopRequested(actor(jwt),key(k),req(b)));}
+ @PostMapping("/feed/stop-lifts")
+ public ResponseEntity<Object> feedLift(@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody DispenseService.StopLift b,@AuthenticationPrincipal Jwt jwt){return out(dispense.stopLifted(actor(jwt),key(k),req(b)));}
 
  // ---- S01 queue, S02 workbench
  @GetMapping("/queue")

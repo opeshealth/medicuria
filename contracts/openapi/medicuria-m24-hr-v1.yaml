@@ -65,7 +65,10 @@ paths:
     post:
       operationId: settingsChange
       summary: Settings change
-      description: Requires `m24:roster_manage`.
+      description: >-
+        Human Resources or the hospital director: any one of `m24:rules_manage`, `m24:rules_approve`, `m24:staff_approve`,
+        `m24:department_head_manage`, or `m24:staff_manage` together with `m24:leave_request` and `m24:roster_manage`.
+        A person never approves a change they proposed.
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - name: settingKey
@@ -73,7 +76,7 @@ paths:
         required: true
         schema:
           type: string
-      x-permission: m24:roster_manage
+      x-permission: [m24:rules_manage, m24:rules_approve, m24:staff_approve, m24:department_head_manage, m24:staff_manage]
       responses:
         '401':
           $ref: '#/components/responses/Unauthorized'
@@ -99,7 +102,10 @@ paths:
     post:
       operationId: settingsDecide
       summary: Settings decide
-      description: Requires `m24:roster_manage`.
+      description: >-
+        Human Resources or the hospital director: any one of `m24:rules_manage`, `m24:rules_approve`, `m24:staff_approve`,
+        `m24:department_head_manage`, or `m24:staff_manage` together with `m24:leave_request` and `m24:roster_manage`.
+        A person never approves a change they proposed.
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - name: settingKey
@@ -107,7 +113,7 @@ paths:
         required: true
         schema:
           type: string
-      x-permission: m24:roster_manage
+      x-permission: [m24:rules_manage, m24:rules_approve, m24:staff_approve, m24:department_head_manage, m24:staff_manage]
       responses:
         '401':
           $ref: '#/components/responses/Unauthorized'

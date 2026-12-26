@@ -92,6 +92,28 @@ final class MortuaryRegisterPgTest {
   assertEquals(1,told.size());assertTrue(told.getFirst().startsWith(director.toString())&&told.getFirst().contains(r.recordRef()));
   assertFalse(told.getFirst().contains("Synthetic Six"),"the message never names the body");
  }
+ private void grant(UUID who,String right){
+  admin().update("INSERT INTO medicuria_operations.workforce_grants(cell_id,facility_id,actor_id,grant_revision,permissions,active,shift_from,shift_until,valid_until,approved_by,source_ref)"
+   +" VALUES(?,?,?,1,ARRAY[?],true,clock_timestamp()-interval '9 hours',clock_timestamp()-interval '1 hour',clock_timestamp()+interval '1 day',?,'synthetic-ci')",cell,fac,who,right,UUID.randomUUID());
+ }
+ /** Nobody holds the right to authorise: the hospital director does, never for a release they asked for, and not once somebody else can or the hospital said no. */
+ @Test void theDirectorAuthorisesOnlyWhenNobodyElseCan(){
+  pgOnly();var s=store();var a=as(attendant,fac,ALL);var c=as(checker,fac,ALL);var dir=as(director,fac,"m27:read","m27:review","gov:director");
+  grant(director,"gov:director");body(s,a,"Synthetic Seven");body(s,a,"Synthetic Eight");body(s,a,"Synthetic Nine");
+  var r=s.create(a,release("Synthetic Seven",null));assertEquals(true,r.directorDecides());
+  told.clear();s.step(c,r.recordId(),step(1,"CHECK",null));assertTrue(told.size()==1&&told.getFirst().startsWith(director.toString()));
+  assertEquals("OK",s.step(dir,r.recordId(),step(2,"AUTHORISE",null)).status());assertNull(s.get(a,r.recordId()).directorDecides());
+  var own=s.create(dir,release("Synthetic Eight",null));s.step(c,own.recordId(),step(1,"CHECK",null));
+  assertEquals("second_person_required",code(()->s.step(dir,own.recordId(),step(2,"AUTHORISE",null))));
+  var later=s.create(a,release("Synthetic Nine",null));s.step(c,later.recordId(),step(1,"CHECK",null));
+  assertEquals("capability_denied",code(()->s.step(as(UUID.randomUUID(),fac,"m27:read","gov:acting"),later.recordId(),step(2,"AUTHORISE",null))));
+  admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M27','release_by_director','0'::jsonb,?)",cell,fac,attendant);
+  assertEquals("mortuary_head_doctor_authorises",code(()->s.step(dir,later.recordId(),step(2,"AUTHORISE",null))));
+  assertThrows(Exception.class,()->admin().update("UPDATE medicuria_operations.mortuary_register_records SET status='OK',decided_by=?,authorised_as_director=true,version=3 WHERE record_id=?",director,later.recordId()));
+  admin().update("UPDATE medicuria_operations.facility_settings SET value='1'::jsonb,version=version+1 WHERE cell_id=? AND setting_key='release_by_director'",cell);
+  grant(UUID.randomUUID(),"m27:authorize");
+  assertEquals("mortuary_head_doctor_authorises",code(()->s.step(dir,later.recordId(),step(2,"AUTHORISE",null))));
+ }
  private static final UUID KNOWN_DEATH=UUID.randomUUID();
  private OperationWorkflow.Actor as(UUID who,UUID facility,String...p){return new OperationWorkflow.Actor(who,cell,facility,Set.of(p));}
  private String code(Runnable r){try{r.run();return "NO_ERROR";}catch(WorkflowViolation v){return v.getMessage();}}

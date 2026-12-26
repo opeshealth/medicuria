@@ -361,6 +361,34 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
    return cur.revision()+1;
   });
  }
+ public record CriticalRepeat(int minutes,long revision){}
+ /** How often a critical alert nobody acknowledged is repeated until the hospital chooses otherwise. */
+ private static final int DEFAULT_REPEAT_MINUTES=10;
+ private int criticalRepeat(OperationWorkflow.Actor a){
+  var r=jdbc.queryForList("SELECT critical_repeat_minutes FROM medicuria_operations.notification_settings WHERE cell_id=? AND facility_id=?",Integer.class,a.cell(),a.facility());
+  return r.isEmpty()?DEFAULT_REPEAT_MINUTES:r.getFirst();
+ }
+ /** The minutes between two calls of an unanswered critical alert, and the settings revision. Needs m37:deliver. */
+ public CriticalRepeat getCriticalRepeat(OperationWorkflow.Actor a){
+  a.require("m37:deliver");
+  return store.scoped(a,()->new CriticalRepeat(criticalRepeat(a),settings(a).revision()));
+ }
+ /** Changes the interval, 5 to 60 minutes (m37:approve, optimistic revision; audited by the V194 trigger). It cannot be switched off. */
+ public long putCriticalRepeat(OperationWorkflow.Actor a,int minutes,long expectedRevision){
+  a.require("m37:approve");
+  if(minutes<5||minutes>60)throw new WorkflowViolation("invalid_settings");
+  return store.scoped(a,()->{
+   jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtext(?))::text","m37settings|"+a.cell()+"|"+a.facility());
+   Settings cur=settings(a);
+   if(cur.revision()!=expectedRevision)throw new WorkflowViolation("stale_revision");
+   if(cur.revision()==0)jdbc.update("INSERT INTO medicuria_operations.notification_settings(cell_id,facility_id,internal_enabled,email_enabled,"+
+    "sms_enabled,push_enabled,default_locale,ack_window_minutes,receipt_wait_minutes,critical_repeat_minutes,updated_by) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+    a.cell(),a.facility(),cur.internal(),cur.email(),cur.sms(),cur.push(),cur.locale(),cur.ack(),cur.receipt(),minutes,a.actor());
+   else jdbc.update("UPDATE medicuria_operations.notification_settings SET critical_repeat_minutes=?,revision=revision+1,updated_by=?,updated_at=clock_timestamp() "+
+    "WHERE cell_id=? AND facility_id=?",minutes,a.actor(),a.cell(),a.facility());
+   return cur.revision()+1;
+  });
+ }
  /** The delivery settings of the facility: channels, language and waiting times. Needs m37:deliver. */
  public Settings getSettings(OperationWorkflow.Actor a){a.require("m37:deliver");return store.scoped(a,()->settings(a));}
  /** Optimistic revision check prevents lost updates between two administrators. */
@@ -552,7 +580,7 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
 
  // ---------------------------------------------------------------- alert roles answered by a job, and the second call (V1333)
  /** Which jobs answer an alert role until the hospital chooses others. A role named after a job (JOB_...) is that job. */
- private static final Map<String,List<String>> DEFAULT_ROLE_JOBS=Map.of(
+ private static final Map<String,List<String>> DEFAULT_ROLE_JOBS=withTransport(Map.of(
   "DOCTOR",List.of("JOB_DOCTOR","JOB_SPECIALIST_DOCTOR"),
   "EMERGENCY_NURSE",List.of("JOB_TRIAGE_NURSE","JOB_NURSE"),
   "M06_ON_DUTY_TEAM",List.of("JOB_DOCTOR","JOB_NURSE"),
@@ -563,7 +591,13 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
   // Messages of patients to the hospital, a critical limit that waits for a doctor's review, and a price imaging asks finance to change.
   "PATIENT_PORTAL_DESK",List.of("JOB_RECORDS_OFFICER"),
   "CRITICAL_LIMIT_REVIEWER",List.of("JOB_MEDICAL_DIRECTOR"),
-  "IMAGING_PRICE_REVIEWER",List.of("JOB_FINANCE_MANAGER"));
+  "IMAGING_PRICE_REVIEWER",List.of("JOB_FINANCE_MANAGER")));
+ /** An emergency ambulance request: the transport officer and the crew. */
+ private static final String TRANSPORT="TRANSPORT_TEAM";
+ private static Map<String,List<String>> withTransport(Map<String,List<String>> others){
+  var out=new HashMap<>(others);out.put("TRANSPORT_TEAM",List.of("JOB_TRANSPORT_OFFICER","JOB_DRIVER"));
+  return Map.copyOf(out);
+ }
  private static final List<String> DEFAULT_ESCALATION_JOBS=List.of("JOB_DOCTOR","JOB_MEDICAL_DIRECTOR");
  private static boolean jobList(List<String> jobs){
   return jobs!=null&&!jobs.isEmpty()&&jobs.size()<=10&&jobs.stream().noneMatch(j->j==null||!j.matches("[A-Z][A-Z0-9_]{2,47}"))&&new HashSet<>(jobs).size()==jobs.size();
@@ -606,7 +640,7 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
  private List<RoleCover> otherRoles(OperationWorkflow.Actor a){
   var jobs=new TreeMap<String,List<String>>();
   DEFAULT_AUDIENCE_JOBS.forEach((code,list)->jobs.put("STAFF_"+code,list));
-  allRoleJobs(a).forEach((role,list)->{if(role.startsWith("STAFF_")||Set.of("PATIENT_PORTAL_DESK","CRITICAL_LIMIT_REVIEWER","IMAGING_PRICE_REVIEWER").contains(role))jobs.put(role,list);});
+  allRoleJobs(a).forEach((role,list)->{if(role.startsWith("STAFF_")||Set.of("PATIENT_PORTAL_DESK","CRITICAL_LIMIT_REVIEWER","IMAGING_PRICE_REVIEWER",TRANSPORT).contains(role))jobs.put(role,list);});
   return jobs.entrySet().stream().map(e->new RoleCover(e.getKey(),e.getValue(),holdersOf(a,e.getValue()).size(),null)).toList();
  }
  /** Changes the jobs of the alert roles and of the second call (m37:approve, optimistic revision; audited by the V194 trigger). A role left out keeps what it has. */
@@ -1270,6 +1304,29 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
    "AND item_id=?",Boolean.class,a.cell(),a.facility(),item));
  }
  /**
+  * Calls an unanswered CRITICAL alert again at the hospital's interval until somebody acknowledges it: the bell of every reader rings anew
+  * ({@code last_called_at}), and once it was raised, whoever holds a second-call job by now is told too. The message stays one, with one acknowledgement.
+  * Management's copy and announcements are for information and are not repeated. An alert from before V1645 stays quiet after one day.
+  */
+ private void repeatUnanswered(OperationWorkflow.Actor a,List<UUID> second,int max){
+  store.scoped(a,()->{
+   List<UUID> due=jdbc.queryForList("SELECT n.item_id FROM medicuria_operations.notification_jobs n JOIN medicuria_operations.items i ON i.cell_id=n.cell_id "+
+    "AND i.facility_id=n.facility_id AND i.id=n.item_id WHERE n.cell_id=? AND n.facility_id=? AND n.channel='internal' AND n.state IN('DELIVERED','ESCALATED') "+
+    "AND n.recipient_ref NOT IN('role:"+MANAGEMENT+"','role:"+ANNOUNCEMENT+"') AND upper(btrim(COALESCE(i.fields->>'severity','')))='CRITICAL' "+
+    "AND COALESCE(n.last_called_at,n.delivered_at)<=clock_timestamp()-make_interval(mins=>?) "+
+    "AND (n.last_called_at IS NOT NULL OR n.delivered_at>clock_timestamp()-interval '1 day') "+
+    "ORDER BY COALESCE(n.last_called_at,n.delivered_at),n.item_id LIMIT ? FOR UPDATE OF n SKIP LOCKED",UUID.class,a.cell(),a.facility(),criticalRepeat(a),max);
+   for(UUID id:due){
+    Job j=lockJob(a,id,"");
+    jdbc.update("UPDATE medicuria_operations.notification_jobs SET last_called_at=clock_timestamp(),call_count=call_count+1 WHERE cell_id=? AND facility_id=? AND item_id=?",
+     a.cell(),a.facility(),id);
+    if("ESCALATED".equals(j.state()))secondCall(a,id,without(second,callerOf(a,id).person()),false);
+    audit(a,id,"M37_CALLED_AGAIN",j.state(),j.state(),"not_acknowledged",UUID.randomUUID().toString());
+   }
+   return due.size();
+  });
+ }
+ /**
   * Raises overdue deliveries, dead letters and urgent external messages without a confirmed delivery after the acknowledgement window to humans.
   * It needs only the database: no SMS, e-mail, internet or dispatcher. No automatic clinical decision is made.
   */
@@ -1310,6 +1367,7 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
    return due.size()+raised;
   });
   unanswered.forEach((id,person)->tellCaller(a,id,person,"unanswered"));
+  repeatUnanswered(a,second,max);
   return raisedNow;
  }
  /** SENT without a receipt past the wait window is treated as a transient failure (may duplicate: at-least-once). */
@@ -1389,7 +1447,7 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
    // Every internal message has the template staff-message. Only the system sets a module, a page or raised-by, so the reader learns which are notices.
    // The director's own announcement also carries a module, but its words are the director's.
    "(COALESCE(i.fields->>'routingRef','') ~ '^(module|page|raised-by):' AND NOT(i.fields->>'routingRef'='module:GOV' AND n.recipient_ref='role:"+ANNOUNCEMENT+"')) AS from_system,"+
-   "n.template_ref,n.channel,n.state,n.local_escalated_at,n.ack_deadline_at,n.created_at,"+
+   "n.template_ref,n.channel,n.state,n.local_escalated_at,n.ack_deadline_at,n.created_at,n.last_called_at,"+
    "(SELECT r.read_at FROM medicuria_operations.notification_reads r WHERE r.cell_id=n.cell_id AND r.facility_id=n.facility_id AND r.item_id=n.item_id AND r.actor_id=?) AS read_at,"+
    "(n.state='ACKNOWLEDGED' OR own.seen_at IS NOT NULL OR COALESCE(ended.stood_down,false)) AS acknowledged,(n.recipient_ref='role:"+ANNOUNCEMENT+"') AS announcement,"+
    "(own.seen_at IS NULL AND NOT COALESCE(ended.stood_down,false) AND (n.state='ESCALATED' OR (n.state<>'ACKNOWLEDGED' AND n.local_escalated_at IS NOT NULL) OR (n.state='DELIVERED' AND "+OperationsConnectorService.ESCALATION+"))) AS \"actionRequired\","+
@@ -1483,6 +1541,14 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
   if(!OperationWorkflow.staffPage(page))throw new WorkflowViolation("invalid_reference");
   if(recipientStaff==null)throw new WorkflowViolation("invalid_recipient");
   return message(onBehalfOf,"page:"+page,commandId,recipientStaff.toString(),title,body,"MEDIUM",locale,true).id();
+ }
+ /** An urgent alert to the jobs of a role. While nobody holds one, management is told as well; the copy of {@link #copyToManagement} covers a sender without an inbox. */
+ @Override public void alertRole(OperationWorkflow.Actor onBehalfOf,UUID commandId,String role,String title,String body,String page){
+  if(!OperationWorkflow.staffPage(page))throw new WorkflowViolation("invalid_reference");
+  message(onBehalfOf,"page:"+page,commandId,"role:"+role,title,body,"CRITICAL","en",true);
+  if((onBehalfOf.permissions().contains("m37:inbox")||onBehalfOf.permissions().contains("m37:acknowledge"))&&
+    store.scoped(onBehalfOf,()->holdersOf(onBehalfOf,roleJobs(onBehalfOf,role))).isEmpty())
+   message(onBehalfOf,"page:"+page,UUID.nameUUIDFromBytes((commandId+"|management").getBytes(StandardCharsets.UTF_8)),"role:"+MANAGEMENT,title,body,"CRITICAL","en",true);
  }
  /** ManagementNotices: a fault another module reports about itself, to the jobs that receive urgent alerts. */
  @Override public void tellManagement(OperationWorkflow.Actor onBehalfOf,String fromModule,UUID commandId,String title,String body){

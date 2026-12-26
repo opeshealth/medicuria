@@ -66,7 +66,7 @@ final class PaymentClearancePgTest {
  }
 
  @Test void unverifiedElectronicMoneyNeverClearsUntilASecondPersonVerifiesIt(){
-  ready();var v=new Visit(false).invoiced();var f=v.f;
+  ready();var v=new Visit(false).invoiced();var f=v.f;f.setting("consultation_accepts_unverified_transfer",0); // the hospital chose to wait for the check
   UUID pid=f.id(f.pay(f.cashierA,v.invoice,"BANK",2200,"b1","externalRef","typed-by-cashier"),"paymentId");
   assertEquals("SETTLED",f.invoice(v.invoice).get("status"));
   v.is("UNVERIFIED_ELECTRONIC",false);
@@ -85,6 +85,56 @@ final class PaymentClearancePgTest {
   g.is("UNVERIFIED_ELECTRONIC",false);
   g.f.gw.nextLookup=new PaymentGateway.Result(PaymentGateway.Outcome.CONFIRMED,"gw",2200L,null);
   g.f.cashier.lookup(g.f.c(g.f.cashierA),gp);g.is("PAID",true);
+ }
+
+ /** As shipped: the recorded transfer lets the patient go on, and it stays on the list to check. */
+ @Test void aRecordedTransferLetsTheVisitGoOnAndIsStillChecked(){
+  ready();var v=new Visit(false).invoiced();var f=v.f;
+  f.pay(f.cashierA,v.invoice,"BANK",1200,"t1","externalRef","MOMO-1");v.is("UNVERIFIED_ELECTRONIC",false); // a part of the fee is not the fee
+  f.pay(f.cashierA,v.invoice,"BANK",1000,"t2","externalRef","MOMO-2");v.is("UNVERIFIED_ELECTRONIC",true);
+  assertEquals(2,((List<?>)v.clr.account(f.clerk,v.account).get("unverifiedPayments")).size(),"both stay on the list to check");
+  assertEquals(false,v.clr.account(f.clerk,v.account).get("cleared"),"the money itself is not confirmed by this");
+  f.setting("consultation_accepts_unverified_transfer",0);v.is("UNVERIFIED_ELECTRONIC",false);
+ }
+
+ /** The claim of an outpatient: the fee on the arrival's bill and the medicine on a bill without a visit, each on one claim only. */
+ @Test void aClaimTakesAllBillsOfTheVisitAndNothingOfAnotherDay(){
+  ready();var f=host.new Fx(false).configured();var now=Instant.now();
+  f.cfg("charge-codes",f.m("code","CF","description","Coded service","currency","XTS","revenueAccountCode","A_REV","codeSystem","TESTSYS"));
+  f.cfg("tariff-prices",f.m("chargeCode","CF","currency","XTS","unitPriceMinor",1000,"effectiveFrom",now.minus(Duration.ofDays(1)).toString(),"basisRef","TEST-TARIFF"));
+  UUID patient=UUID.randomUUID(),arrival=UUID.randomUUID(),visit=UUID.randomUUID(),second=UUID.randomUUID();
+  UUID fee=f.id(f.billing.openAccount(f.c(f.clerk),f.m("patientRef",patient.toString(),"visitRef",arrival.toString(),"currency","XTS")),"accountId");
+  UUID medicines=f.id(f.billing.openAccount(f.c(f.clerk),f.m("patientRef",patient.toString(),"currency","XTS")),"accountId");
+  UUID feeCharge=f.postedCharge(fee,"CF",5),medicine=f.postedCharge(medicines,"CF",2),old=f.postedCharge(medicines,"CF",3);
+  item(f,"TRIAGE_ARRIVAL",arrival,patient,null,now.minusSeconds(3600),feeCharge);
+  item(f,"CONSULTATION",UUID.randomUUID(),patient,visit,now.minusSeconds(3000),null);
+  item(f,"DISPENSE",UUID.randomUUID(),patient,null,now.minusSeconds(2400),medicine);
+  item(f,"DISPENSE",UUID.randomUUID(),patient,null,now.minus(Duration.ofDays(3)),old);
+  java.util.function.Function<UUID,Set<UUID>> claim=e->new HashSet<>(f.billing.chargesForEncounter(f.clerk,e).charges().stream().map(BillingLedgerPort.ChargeView::chargeId).toList());
+  assertEquals(Set.of(feeCharge,medicine),claim.apply(visit));
+  // a second record of the same arrival never claims the fee or that medicine again
+  item(f,"CONSULTATION",UUID.randomUUID(),patient,second,now.minusSeconds(1800),null);
+  assertEquals("encounter_not_found",assertThrows(BillingException.class,()->claim.apply(second)).getMessage());
+  assertEquals(Set.of(feeCharge,medicine),claim.apply(visit));
+  // the insurer's share is put on both bills, and on the medicines bill never more than the medicine of this visit
+  UUID feeBill=f.id(f.billing.draftInvoice(f.c(f.clerk),fee),"invoiceId"),medBill=f.id(f.billing.draftInvoice(f.c(f.clerk),medicines),"invoiceId");
+  f.billing.issueInvoice(f.c(f.issuer),feeBill,f.m());f.billing.issueInvoice(f.c(f.issuer),medBill,f.m());
+  assertEquals(7000L,((Number)f.billing.shareClaim(f.c(f.payer),"CLAIM-V",visit,"PAYER-1",9000,"XTS").get("allocatedMinor")).longValue());
+  assertEquals(0L,((Number)f.invoice(feeBill).get("patientDueMinor")).longValue());assertEquals(3000L,((Number)f.invoice(medBill).get("patientDueMinor")).longValue());
+  assertEquals(Set.of(feeCharge,medicine),claim.apply(visit),"a bill the insurer pays stays in the claim");f.balancedLedger();
+ }
+ /** A fee the patient has already paid in full is not asked from the insurer again. */
+ @Test void aFeeThePatientPaidIsNotClaimed(){
+  ready();var v=new Visit(false).invoiced();var f=v.f;UUID visit=UUID.randomUUID();
+  item(f,"CONSULTATION",UUID.randomUUID(),v.patient,visit,Instant.now().plusSeconds(60),null);
+  assertEquals("code_system_not_configured:CC1",assertThrows(BillingException.class,()->f.billing.chargesForEncounter(f.clerk,visit)).getMessage(),"the unpaid fee is part of the claim");
+  f.openShift(f.cashierA,0);v.cash(2200);
+  assertEquals("encounter_not_found",assertThrows(BillingException.class,()->f.billing.chargesForEncounter(f.clerk,visit)).getMessage());
+ }
+ /** One captured service, as the charge capture stores it; {@code charge} null: no price yet. */
+ private void item(BillingPgTest.Fx f,String kind,UUID ref,UUID patient,UUID encounter,Instant at,UUID charge){
+  host.admin().update("INSERT INTO medicuria_operations.m19_billable_items(cell_id,facility_id,source_kind,source_ref,source_code,source_label,patient_ref,encounter_ref,quantity,occurred_at,status,charge_id) VALUES(?,?,?,?,'TEST','Test service',?,?,1,?,?,?)",
+   f.cell,f.fac,kind,ref,patient,encounter,java.sql.Timestamp.from(at),charge==null?"UNPRICED":"CHARGED",charge);
  }
 
  @Test void onlyInsuranceThatBelongsToAClaimCounts(){

@@ -4,6 +4,7 @@
 // No database writes. Re-runnable: what is already in force is skipped. Run: node deploy/synthetic/import/formulary-cm-demo.mjs
 import {createHash} from "node:crypto";
 import {signIn} from "../e2e/demo-session.mjs";
+import {isControlledName} from "../../../apps/web/lib/pharmacy/controlled-names.mjs";
 
 const SOURCE = "Standard default, to be confirmed by the hospital";
 const SYSTEM_URI = "urn:medicuria:demo:cm-products";
@@ -82,7 +83,7 @@ async function pharmacy() {
       const same = must(await maker.get(base + "config/PRODUCT_CONTROL"), "list").filter(x => x.configKey === code);
       if (same.some(x => x.status === "ACTIVE")) return "already in force";
       let id = same.find(x => x.status === "PROPOSED")?.configId;
-      id ??= must(await maker.post(base + "config/PRODUCT_CONTROL", {key: code, body: {controlled: false, witnessRequired: d.highAlert, maxDispenseQuantity: "100", unit: "UNIT"}, sourceCitation: SOURCE}), "propose").configId;
+      id ??= must(await maker.post(base + "config/PRODUCT_CONTROL", {key: code, body: {controlled: isControlledName(d.en, d.fr), witnessRequired: d.highAlert || isControlledName(d.en, d.fr), maxDispenseQuantity: "100", unit: "UNIT"}, sourceCitation: SOURCE}), "propose").configId;
       must(await checker.post(`${base}config/versions/${id}/review`, {approve: true, note: null}), "approve");
       return "approved";
     });

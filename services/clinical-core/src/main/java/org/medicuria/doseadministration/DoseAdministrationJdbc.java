@@ -515,7 +515,7 @@ public final class DoseAdministrationJdbc {
    DoseOrder o=order(c,a,in.doseId(),in.patientId(),in.orderVersion());notReplaced(o);
    privilege(c,a,p,now);
    if(!p.reasonCodes().get(in.outcome()).contains(in.reasonCode()))throw new SafetyRefused("reason_not_allowed");
-   if(p.escalationRequiredOutcomes().contains(in.outcome())&&(in.escalationRef()==null||in.reviewAt()==null))throw new SafetyRefused("escalation_required");
+   if(p.typedReferenceOutcomes().contains(in.outcome())&&(in.escalationRef()==null||in.reviewAt()==null))throw new SafetyRefused("escalation_required");
    long committed=advanceIfRegistered(c,a,l,in.doseId(),1,in.outcome(),command,auth,now);
    SafetySql.exec(c,"INSERT INTO medication_dose_records (tenant_id,facility_id,dose_id,command_id,request_hash,patient_id,order_id,order_version,outcome,entry_mode,medication_system,medication_code,medication_version,medication_display,occurred_at,reason_code,escalation_ref,review_at,actor_id,recorded_at,safety_snapshot_state,safety_inputs,checked_safety_revision,committed_safety_revision,policy_version,authorization_ref,details_text) VALUES (?,?,?,?,?,?,?,?,?,'REALTIME',?,?,?,?,?,?,?,?,?,?,'NOT_EVALUATED','[]'::jsonb,?,?,?,?,?)",
     a.tenantId(),a.facilityId(),in.doseId(),command,h,in.patientId(),o.orderId(),o.orderVersion(),in.outcome(),o.medication().system(),o.medication().code(),o.medicationVersion(),o.medicationDisplay(),in.occurredAt(),in.reasonCode(),in.escalationRef(),in.reviewAt(),a.actorId(),now,l.revision(),committed,p.version(),auth,DoseAdministrationModel.strip(details));
@@ -674,7 +674,7 @@ public final class DoseAdministrationJdbc {
    var bed=beds.get(o.patientId());Map<String,Object> m=new LinkedHashMap<>();
    m.put("orderId",o.orderId().toString());m.put("orderVersion",o.orderVersion());m.put("patientId",o.patientId().toString());m.put("encounterId",o.encounterId().toString());m.put("prescriberId",o.prescriberId().toString());
    m.put("medicationDisplay",o.display());m.put("doseValue",o.doseValue()==null?null:plain(o.doseValue()).toPlainString());m.put("unit",o.unitCode());m.put("route",o.routeCode());m.put("frequency",o.frequencyCode());
-   m.put("need",o.need());m.put("lastGivenAt",o.lastGivenAt()==null?null:o.lastGivenAt().toString());m.put("ward",bed==null?null:bed.ward());m.put("bed",bed==null?null:bed.bed());
+   m.put("need",o.need());m.put("lastGivenAt",o.lastGivenAt()==null?null:o.lastGivenAt().toString());m.put("againFrom",o.againFrom()==null?null:o.againFrom().toString());m.put("ward",bed==null?null:bed.ward());m.put("bed",bed==null?null:bed.bed());
    list.add(m);
   }
   out.put("withoutTimes",list);out.put("withoutTimesTruncated",rows.size()>WITHOUT_TIMES_CAP);
@@ -904,7 +904,7 @@ public final class DoseAdministrationJdbc {
    Map<String,Object> reasons=new LinkedHashMap<>();
    for(String k:List.of("OMITTED","REFUSED","HELD","LATE","CORRECTION"))reasons.put(k,new ArrayList<Object>(p.reasonCodes().get(k)));
    out.put("reasonCodes",reasons);
-   out.put("escalationRequiredOutcomes",new ArrayList<Object>(p.escalationRequiredOutcomes()));
+   out.put("escalationRequiredOutcomes",new ArrayList<Object>(p.typedReferenceOutcomes()));
    out.put("correctionWitnessRequired",p.correctionWitnessRequired());
    out.put("downtimeProcedureConfigured",p.downtimeProcedureRef()!=null);
    Map<String,Object> labels=new LinkedHashMap<>();for(var e:p.labels().entrySet())labels.put(e.getKey(),new LinkedHashMap<String,Object>(e.getValue()));

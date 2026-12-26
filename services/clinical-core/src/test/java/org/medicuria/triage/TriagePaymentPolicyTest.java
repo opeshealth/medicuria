@@ -42,6 +42,12 @@ public final class TriagePaymentPolicyTest {
   var goesOn=read.apply(Map.of("visitRef",caseId.toString(),"state","FEE_NOT_CONFIGURED","cleared",true,"decisionRef","no-fee-set:"+caseId),policy);
   ok(goesOn.cleared()&&"FEE_NOT_CONFIGURED".equals(goesOn.state()),"no fee set and M19 lets the patient go on: cleared, with the reason kept");
   ok(!ConsultationArrivals.owedAtReception(goesOn),"nothing is owed at the cashier when no fee is set and the patient goes on");
+  // a recorded transfer nobody has checked yet: only M19 decides whether the patient goes on, and the state is kept so that it is still checked
+  ok(!read.apply(Map.of("visitRef",caseId.toString(),"state","UNVERIFIED_ELECTRONIC","cleared",false,"decisionRef","a:1"),policy).cleared(),"the hospital waits for the check");
+  var transfer=read.apply(Map.of("visitRef",caseId.toString(),"state","UNVERIFIED_ELECTRONIC","cleared",true,"decisionRef","a:1"),policy);
+  ok(transfer.cleared()&&"UNVERIFIED_ELECTRONIC".equals(transfer.state()),"recorded transfer: the patient goes on, not shown as paid");
+  // approved credit goes on when the hospital lists it, as the installation does
+  ok(read.apply(Map.of("visitRef",caseId.toString(),"state","CREDIT","cleared",true,"decisionRef","a:1"),TriagePaymentClearance.Policy.from(Map.of(key,"PAID,INSURED,EXEMPT,CREDIT,NOT_REQUIRED")).orElseThrow()).cleared(),"approved credit");
   // no policy: refused as policy not configured, M19 is not asked
   ok(TriagePaymentClearance.over((a,path)->{throw new AssertionError("M19 asked without policy");},null).current(null,patient,caseId)==TriagePaymentClearance.Answer.POLICY_NOT_CONFIGURED,"no policy");
   // composition: no M19 setting at all stays UNAVAILABLE; M19 set but no policy is POLICY_NOT_CONFIGURED

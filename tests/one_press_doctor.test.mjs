@@ -42,7 +42,7 @@ function loader(stubbed){
    if(name==="next/link")return {__esModule:true,default:({children,prefetch:_p,onNavigate:_n,...p})=>h("a",p,children)};
    if(name==="next/dynamic")return {__esModule:true,default:()=>()=>null};
    if(name.endsWith(".css"))return {__esModule:true,default:new Proxy({},{get:(_,k)=>String(k)})};
-   if(name.endsWith("/facility-profile"))return {useFacilityProfile:()=>({values:{},timeZone:"Africa/Douala"}),showTime:v=>String(v),facilityZone:()=>"Africa/Douala",facilityToday:()=>"2026-12-24",showDate:v=>String(v)};
+   if(name.endsWith("/facility-profile"))return {useFacilityProfile:()=>({values:{},timeZone:"Africa/Douala"}),showTime:v=>String(v),facilityZone:()=>"Africa/Douala",facilityToday:()=>"2026-12-24",facilityDayOf:()=>"2026-12-24",showDate:v=>String(v)};
    if(stubbed)for(const [end,value] of Object.entries(stubs))if(name.endsWith(end))return value;
    if(name.startsWith(".")){
     const base=path.relative(root,path.resolve(path.dirname(file),name));
@@ -273,11 +273,11 @@ test("Follow-up: a day and a reason, one press; nothing is sent without the reas
  assert.match(document.body.textContent,/Follow-up saved for/);await page.close();
 });
 const H="d0000000-0000-4000-8000-000000000001",N="e0000000-0000-4000-8000-000000000001",R="f0000000-0000-4000-8000-000000000001";
-/** The referral service: `second` = the hospital asks another person to authorise; `lose` = the answer of the sending is lost that many times. */
-const referrals=({second=false,lose=0,notes=[{id:N,title:"Visit",status:"SIGNED",confidential:false}]}={})=>({notes,route:(p,m)=>{
+/** The referral service: `here` = the other hospital uses Medicuria; `second` = the hospital asks another person to authorise; `lose` = the answer of the sending is lost that many times. */
+const referrals=({second=false,lose=0,here=true,notes=[{id:N,title:"Visit",status:"SIGNED",confidential:false}]}={})=>({notes,route:(p,m)=>{
  if(!/\/api\/referrals\/proxy\//.test(p))return undefined;
  if(/register-settings/.test(p))return {settings:[{key:"referral_second_person",value:second}]};
- if(/hospitals/.test(p))return [{hospitalId:H,name:"District Hospital",town:"",phone:"",active:true,version:1}];
+ if(/hospitals/.test(p))return [{hospitalId:H,name:"District Hospital",town:"",phone:here?"":"+237 600 00 00 01",active:true,version:1,onMedicuria:here}];
  if(m==="POST"){if(/\/send$/.test(p)&&lose-->0)return 503;return {id:R,version:2};}
  return {items:[],nextCursor:null};}});
 async function referral(extra){
@@ -294,6 +294,15 @@ test("Refer: one press creates, authorises and sends, with the signed note alrea
  assert.deepEqual(steps(),["create","action/R/authorize","action/R/send"]);
  assert.deepEqual(sent.find(x=>/create$/.test(x.p)).body.summary,{encounterId:V,noteId:N});
  assert.match(document.body.textContent,/Referral signed and sent\./);await page.close();
+});
+test("Refer: a hospital that does not use Medicuria receives nothing by itself: the page says so, gives its telephone, and the letter opens",async()=>{
+ serve(referrals({here:false}));const page=await referral();
+ await press(anyButton("Sign and send referral"));await wait(500);
+ assert.deepEqual(steps(),["create","action/R/authorize","action/R/send"]);
+ assert.match(document.body.textContent,/District Hospital receives nothing by itself: print the letter and telephone the hospital \(\+237 600 00 00 01\)/);
+ assert.doesNotMatch(document.body.textContent,/Referral signed and sent\./);
+ assert.match(document.body.textContent,/Referral letter/,"the letter is open");assert.ok(anyButton("Print letter"),"and can be opened again");
+ await page.close();
 });
 test("Refer: with only the doctor's draft the button says it signs the note, and signs it first; no signature, nothing sent",async()=>{
  serve(referrals({notes:[{id:N,title:"Visit",status:"DRAFT",confidential:false}]}));let answer=null;
@@ -719,6 +728,24 @@ for(const [status,attends] of [["TRANSFERRED",true],["ACCEPTED",false]])test("An
   assert.deepEqual(steps(),["action/R/attend"]);assert.deepEqual(sent.at(-1).body,{expectedVersion:4,proofId:F});
  }else{assert.equal(anyButton("Patient attended"),undefined);assert.match(document.body.textContent,/recorded here once the handover/);}
  await page.close();
+});
+test("A sent referral to an outside hospital: no reminder; the reply is written, and the referral is closed on it without a proof",async()=>{
+ const row={id:R,patient_ref:P,recipient_facility:H,reason_code:"SPECIALIST_OPINION",status:"SENT",urgency:"ROUTINE",created_at:"2026-12-24T08:00:00Z",version:3},rest=referrals({here:false});let refuse=true;
+ const route=outside=>(p,m)=>/proxy\/page/.test(p)?{items:[row],nextCursor:null}:/proxy\/detail\//.test(p)?{...row,recipientOutside:outside}:/proxy\/(notices|registers|received)/.test(p)?[]:m==="POST"&&/close-outside$/.test(p)&&refuse?503:rest.route(p,m);
+ const {ReferralsPage}=real("apps/web/components/dashboards/doctor/pages/ReferralsPage.tsx");
+ const open=async()=>{const page=await show(h(ReferralsPage,{lang:"en"}));await wait(400);await press([...document.querySelectorAll("table button")].find(b=>/^Open/.test(b.textContent.trim())));await wait(300);return page;};
+ serve({...rest,route:route(true)});let page=await open();
+ assert.match(document.body.textContent,/This hospital receives nothing by itself\. Print the letter and telephone the hospital \(\+237 600 00 00 01\)/);
+ assert.equal(anyButton("Send a reminder"),undefined);assert.doesNotMatch(document.body.textContent,/proof/i);
+ const close="Save the reply and close the referral";
+ await press(anyButton(close));assert.deepEqual(steps(),[]);assert.match(document.body.textContent,/Choose what happened first/);
+ await type("#rs-happened","PATIENT_SEEN");await press(anyButton(close));assert.deepEqual(steps(),[]);assert.match(document.body.textContent,/Write what the hospital said first/);
+ await type("#rs-reply","Seen by the surgeon");await press(anyButton(close));await wait(300);
+ assert.deepEqual(steps(),["notice/R","action/R/close-outside"]);assert.deepEqual(sent.find(x=>/notice\//.test(x.p)).body,{kind:"OUTSIDE_REPLY",message:"Seen by the surgeon",reasonCode:"PATIENT_SEEN"});
+ refuse=false;await press(anyButton(close));await wait(300);
+ assert.deepEqual(steps(),["notice/R","action/R/close-outside","action/R/close-outside"],"the reply is not written twice");assert.deepEqual(sent.at(-1).body,{expectedVersion:3,proofId:null});
+ await page.close();
+ serve({...referrals(),route:route(false)});page=await open();assert.ok(anyButton("Send a reminder"));assert.equal(anyButton(close),undefined);assert.equal(document.querySelector("#rs-reply"),null);await page.close();
 });
 /** React ids hold characters a selector must escape. */
 function CSS_ID(id){return id.replace(/[^\w-]/g,c=>"\\"+c);}

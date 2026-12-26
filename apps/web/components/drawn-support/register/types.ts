@@ -42,6 +42,8 @@ export type RegRow={
  mark?:Bi;
  /** The hospital lets one person finish this row: the drawn "Another person must do this" is not said. */
  onePerson?:boolean;
+ /** The holder of the connector's office right decides this record, because nobody with the ordinary right can. */
+ officeDecides?:boolean;
 };
 
 export type Phase="loading"|"ready"|"login"|"denied"|"off"|"unavailable";
@@ -71,6 +73,8 @@ export type Connector={
  /** The right the service asks for each step and for the create form. A step whose right the person lacks is not offered. */
  /** act: the right a step needs; several names: one of them is enough. */
  rights?:{create?:string;act?:Record<string,string|readonly string[]>};
+ /** An office that takes these steps on a record nobody with the ordinary right can decide (RegRow.officeDecides). */
+ office?:{right:string;steps:readonly string[]};
  /** Steps that belong to another job: a person without that right reads who is waited for, and is offered no button. create: the create form belongs to it too. */
  /** ask: which job the hospital chose for these steps, and whether this person has it; no answer = the right above decides. */
  waits?:{may:ReadName;steps:readonly string[];create?:boolean;who:Bi;ask?:()=>Promise<{may:boolean;who:Bi}|null>};

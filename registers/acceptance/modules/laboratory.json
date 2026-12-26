@@ -670,6 +670,7 @@
   "runtimeVerification": "pending"
  },
  "implementationProgress": [
+  "Engineering only, 26 December 2026 (part results): verified results reach the doctor, are announced and can be reported while another sample of the order is missing; a sample that will not come is closed with a reason; the reviewed answer of an outside laboratory stands for its test; an accepted request can still go back to the doctor before a sample is taken (V1510, R1510, POST specimens/{id}/close). Test: tests/lab_part_results_reach_doctor.test.mjs. SQL and Java not run here; not seen in a browser. No requirement status changed; not a clinical, legal or production approval.",
   "Engineering only, 23 December 2026 (hospital stay and death mark): a new order is refused for a patient marked as deceased (V1241); results stay possible. No requirement status changed; unverified: Java not compiled, no PostgreSQL, no browser.",
   "Engineering only, 22 December 2026 (hand-offs): the phone app acknowledges a result again under the same command when the answer was lost. Not run: phone.",
   "2026-12-22 engineering only, no requirement status changed (node tests only; not seen in a browser): in the laboratory's order list, worklist and home two patients of the same list who share a name are both marked in words, with the record number and the birth date or age (SameNameNote, lib/registry/same-name.ts). Tests: tests/same_name_warning.test.mjs.",

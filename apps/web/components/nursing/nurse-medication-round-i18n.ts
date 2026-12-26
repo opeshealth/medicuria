@@ -61,7 +61,8 @@ const en={
  suppliedBy:"Supplied by",supHOSPITAL:"The hospital",supFAMILY:"The family",
  noTimesTitle:"Signed, no times yet",noTimesYet:"No times yet",timesEnded:"The times have ended",
  noTimesWho:"These medicines are signed but the round has no time for them. The doctor who ordered them, or another doctor who may prescribe, enters the times under Medicines, \u201cIssue dose times for the nurses\u201d.",
- asNeededTitle:"When needed",asNeededNow:"Give an as-needed dose now",moreOrders:"More orders have no times than this list shows.",
+ asNeededTitle:"When needed",soonTitle:"Given a short time ago",soonText:"{m}: last given {t}. The prescribed interval ends {n}.",soonPlain:"{m} was last given {t}. The prescription does not plan another dose yet.",soonWhy:"Why it is given again now",soonGo:"Give now with this reason",tSoonWhy:"Write why it is given again now.",
+ asNeededNow:"Give an as-needed dose now",moreOrders:"More orders have no times than this list shows.",
  x_order_not_as_needed:"This medicine is not ordered as needed.",x_patient_not_in_bed:"The patient is no longer in a bed.",x_patient_deceased:"The patient is recorded as deceased.",
 };
 type K=keyof typeof en;
@@ -115,7 +116,8 @@ const fr:Record<K,string>={
  suppliedBy:"Fourni par",supHOSPITAL:"L’hôpital",supFAMILY:"La famille",
  noTimesTitle:"Signé, pas encore d’horaires",noTimesYet:"Pas encore d’horaires",timesEnded:"Les horaires sont terminés",
  noTimesWho:"Ces médicaments sont signés mais la tournée n’a pas d’heure pour eux. Le médecin qui les a prescrits, ou un autre médecin autorisé à prescrire, saisit les heures dans Médicaments, « Émettre les heures de dose pour les infirmiers ».",
- asNeededTitle:"Si besoin",asNeededNow:"Donner une dose si besoin maintenant",moreOrders:"D’autres prescriptions sans horaires ne figurent pas dans cette liste.",
+ asNeededTitle:"Si besoin",soonTitle:"Donné il y a peu de temps",soonText:"{m} : dernière dose {t}. L’intervalle prescrit se termine {n}.",soonPlain:"{m} : dernière dose {t}. La prescription ne prévoit pas encore d’autre dose.",soonWhy:"Pourquoi il est redonné maintenant",soonGo:"Donner maintenant avec ce motif",tSoonWhy:"Écrivez pourquoi il est redonné maintenant.",
+ asNeededNow:"Donner une dose si besoin maintenant",moreOrders:"D’autres prescriptions sans horaires ne figurent pas dans cette liste.",
  x_order_not_as_needed:"Ce médicament n’est pas prescrit si besoin.",x_patient_not_in_bed:"Le patient n’occupe plus de lit.",x_patient_deceased:"Le patient est enregistré comme décédé.",
 };
 export const MED_ROUND_TEXT:Record<Lang,Record<K,string>>={en,fr};

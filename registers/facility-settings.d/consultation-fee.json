@@ -50,5 +50,32 @@
    "read": "/api/billing-and-cashier/proxy/settings",
    "valuePath": "settings.key=missing_consultation_fee_holds_patient.value"
   }
+ },
+ {
+  "key": "consultation_accepts_unverified_transfer",
+  "module": "M19",
+  "labelEn": "A transfer or mobile payment recorded by the cashier lets the patient go on to triage and the doctor before a second person has checked it (1 = yes, 0 = no)",
+  "labelFr": "Un virement ou paiement mobile enregistré par le caissier laisse le patient continuer vers le triage et le médecin avant le contrôle d'une seconde personne (1 = oui, 0 = non)",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "1 = yes, 0 = no",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Shortest real path (Cameroon practice): the consultation fee is often paid by mobile money, and at night nobody may be there to check the transaction number. The laboratory, imaging, the pharmacy and the discharge accept the same money at once. The check still happens. A payment the operator has not confirmed never counts.",
+  "helpEn": "1: the patient goes on as soon as the cashier has recorded the payment; the billing officer or the finance manager checks it afterwards. 0: the patient waits until that check is done.",
+  "helpFr": "1 : le patient continue dès que le caissier a enregistré le paiement ; l'agent de facturation ou le responsable financier le contrôle ensuite. 0 : le patient attend que ce contrôle soit fait.",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=consultation_accepts_unverified_transfer.value"
+  }
  }
 ]

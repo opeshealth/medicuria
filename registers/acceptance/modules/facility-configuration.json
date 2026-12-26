@@ -429,6 +429,7 @@
   "runtimeVerification": "pending"
  },
  "implementationProgress": [
+  "Engineering only, 26 December 2026: setting blood_reaction_report_days_after_end (0 to 180 days, default 28) registered. Test: tests/lab_part_results_reach_doctor.test.mjs. No requirement status changed; not a clinical, legal or production approval.",
   "2026-12-22 engineering only, no requirement status changed (node tests only; not seen in a browser): every Help page shows the hospital's telephone number (m29.facilityProfile.phone); without one nothing is shown, and a person who may change the settings is told where to enter it. Platform is in the account menu only for a person who can open a page of it. Tests: tests/help_support_line.test.mjs.",
   "2026-12-18 engineering only, no requirement status changed (unverified): integration-guide pass: imaging workflow settings and service fee currency from settings. Run: apps/web tsc clean and the related node tests. Not yet verified in a browser; no clinical or production approval claimed.",
   "2026-12-18 engineering only, no requirement status changed (unverified): responsive and unbuilt-items pass: letterhead settings confidentialityLine and sealWatermark (default on) registered. Run: apps/web tsc clean and the related node tests. Not yet verified in a browser; no clinical or production approval claimed.",

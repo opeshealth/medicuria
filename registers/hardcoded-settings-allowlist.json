@@ -10,6 +10,30 @@
  },
  "entries": [
   {
+   "file": "apps/web/lib/dashboards/doctor.mjs",
+   "kind": "duration",
+   "text": "OLD_AFTER_HOURS=6",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Guard at midnight: an evening patient who still waits is not taken for one of an earlier day; the ticket is only marked and passed over, never closed."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/NotificationDeliveryService.java",
+   "kind": "duration",
+   "text": "DEFAULT_REPEAT_MINUTES=10",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Default of the hospital setting m37.criticalRepeatMinutes while no settings row exists; the same value as the V1645 column."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/NotificationDeliveryService.java",
+   "kind": "duration",
+   "text": "interval '1 day'",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Alerts delivered long before V1645 and never repeated stay quiet after the update; a running repeat has no end but the acknowledgement."
+  },
+  {
    "file": "apps/web/components/facility-configuration/ProfileSection.tsx",
    "kind": "duration",
    "text": "openingHours:120",
@@ -1080,6 +1104,14 @@
    "count": 1,
    "category": "technical_timeout",
    "reason": "Connection network timeout."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/imaging/ImagingJdbc.java",
+   "kind": "duration",
+   "text": "minusSeconds(86400)",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "How far back a scan without a report is still announced (V1535): the first start must not announce old work. The time a hospital chooses is m12.workflow.unreportedAlertMinutes."
   },
   {
    "file": "services/clinical-core/src/main/java/org/medicuria/imaging/ImagingJdbc.java",

@@ -665,7 +665,8 @@
     "m12.workflow.scanAfterArrival": "scanAfterArrival",
     "m12.workflow.arrivalQuestionsRequired": "arrivalQuestionsRequired",
     "m12.acquisition.machineRequired": "machineRequired",
-    "m12.display.dateLocale": "dateLocale"
+    "m12.display.dateLocale": "dateLocale",
+    "m12.workflow.unreportedAlertMinutes": "unreportedAlertMinutes"
    },
    "read": "/api/imaging/proxy/settings",
    "write": {
@@ -720,6 +721,14 @@
       "labelFr": "Format des dates des écrans d'imagerie (vide : suit la langue de l'utilisateur)",
       "type": "text",
       "max": 20
+     },
+     {
+      "name": "unreportedAlertMinutes",
+      "labelEn": "Minutes before the doctor is told that images have no report (0: never)",
+      "labelFr": "Minutes avant de signaler au médecin des images sans compte rendu (0 : jamais)",
+      "type": "integer",
+      "min": 0,
+      "max": 1440
      },
      {
       "name": "ackMinutes",
@@ -1971,6 +1980,30 @@
         "Jamais"
        ]
       }
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
+    "m37.criticalRepeatMinutes": "minutes"
+   },
+   "read": "/api/operations/proxy/connectors/M37/settings/critical-repeat",
+   "write": {
+    "path": "/api/operations/proxy/connectors/M37/settings/critical-repeat",
+    "secondPerson": false,
+    "method": "PUT",
+    "versionFrom": "revision",
+    "versionName": "expectedRevision",
+    "fields": [
+     {
+      "name": "minutes",
+      "labelEn": "Minutes before an unanswered critical alert is called again",
+      "labelFr": "Minutes avant de relancer une alerte critique sans réponse",
+      "type": "integer",
+      "required": true,
+      "min": 5,
+      "max": 60
      }
     ]
    }

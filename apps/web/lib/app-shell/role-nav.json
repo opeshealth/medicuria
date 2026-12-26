@@ -579,7 +579,8 @@
   [
    "R01",
    "m31:create",
-   "medication:prescribe"
+   "medication:prescribe",
+   "!m14:perform"
   ],
   [
    "R20",
@@ -1125,7 +1126,8 @@
   "M27-S04": [
    "operations",
    "m27:review",
-   "m27:authorize"
+   "m27:authorize",
+   "gov:director"
   ],
   "M27-S05": [
    "operations",

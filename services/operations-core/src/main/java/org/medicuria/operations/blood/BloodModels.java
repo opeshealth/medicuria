@@ -27,7 +27,8 @@ public final class BloodModels {
  public record ReservationView(UUID reservationId,UUID patientRef,String requestRef,String status,
   boolean reactionOpen,int bedsideChecksPassed,UUID issueReceiver,Instant issuedAt,Instant holdUntil,
   UUID wardReceivedBy,Instant wardReceivedAt,
-  /** V1334: reserved on a doctor's signed emergency release, before the group and crossmatch were known. */ boolean emergencyRelease){}
+  /** V1334: reserved on a doctor's signed emergency release, before the group and crossmatch were known. */ boolean emergencyRelease,
+  /** Finished transfusions only: until when a reaction can still be reported here. Null while it runs. */ Instant reactionReportUntil){}
  public record UnitView(UUID unitId,String unitRef,String productCode,String groupCode,String state,long version,
   String storageCode,Instant receivedAt,Instant expiresAt,boolean expired,ReservationView reservation,boolean expiringSoon,String originRef,String intakeStorageCode,
   Instant collectedAt,int screeningResults,
