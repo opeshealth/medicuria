@@ -26,7 +26,7 @@ import {PatientTaskLink} from "../encounters/PatientTaskLink";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
 import {usePatientIdentities} from "../shared-pickers/pickers";
 import {bff,csrfHeader} from "../../lib/clinical-bff";
-import {saveWard} from "../../lib/beds/ward-memory";
+import {readSavedWard,saveWard} from "../../lib/beds/ward-memory";
 import {startWard} from "../../lib/nursing/my-ward";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {takeActivePatient} from "../../lib/patient-context/active-patient";
@@ -733,23 +733,30 @@ export function WardRoundScreen({lang,role="nurse",initialWard,heading="h1"}:{la
  const failed=(phase:string|undefined)=>phase!==undefined&&phase!=="loading"&&phase!=="denied"&&phase!=="login"&&phase!=="empty";
  const wardRows=(wards&&hasRows(wards)?wards.rows??[]:[]) as {wardId:string;ward:string;name:string}[];
  const current=wardRows.find(w=>w.wardId===ward);
+ // Nobody said which ward is meant (no ward chosen on this device, none given by the page, no patient handed over): the round asks, instead of
+ // opening at the bedside of a patient in a ward that may be somebody else's.
+ const [picked,setPicked]=useState(false),saved=readSavedWard();
+ const choose=(id:string)=>{setHanded(null);setPicked(true);setWard(id);saveWard(id);};
+ const askWard=begin&&!handed&&!picked&&wardRows.length>1&&!wardRows.some(w=>w.wardId===saved||w.wardId===initialWard?.toLowerCase());
  // The bed placement names the ward by its code; the occupancy list turns it into the ward to show.
  const handedWard=handed?.ward?wardRows.find(w=>w.ward===handed.ward)?.wardId??"":"";
  useEffect(()=>{if(handedWard)setWard(handedWard);},[handedWard]);
  const beds:WardRoundBed[]=useMemo(()=>((board&&hasRows(board)?board.rows??[]:[]) as {bedId:string;bed:string;room:string;patientId:string|null;encounterId:string|null;assignedAt?:string|null;lastRoundAt:string|null;lastNews2?:number|null;lastNews2At?:string|null}[])
   .map(b=>({bedId:b.bedId,bed:b.bed,room:b.room||null,patientId:b.patientId,encounterId:b.encounterId,assignedAt:b.assignedAt??null,lastRoundAt:b.lastRoundAt,lastNews2:b.lastNews2,lastNews2At:b.lastNews2At,allergy:allergyStateOf(b.patientId?allergies.get(b.patientId):undefined,lang)})),[board,allergies,lang]);
  // The drawing has no ward selector: the ward stands under the title, the other wards are chosen under "More".
- const picker=wardRows.length>1?<PageMore always lang={lang} items={wardRows.map(w=>({key:w.wardId,icon:w.wardId===ward?Check:Bed,label:t.ward+": "+(w.name||w.ward)+(w.wardId===ward?" ✓":""),onClick:()=>{setHanded(null);setWard(w.wardId);saveWard(w.wardId);}}))}/>:null;
+ const picker=wardRows.length>1?<PageMore always lang={lang} items={wardRows.map(w=>({key:w.wardId,icon:w.wardId===ward&&!askWard?Check:Bed,label:t.ward+": "+(w.name||w.ward)+(w.wardId===ward&&!askWard?" ✓":""),onClick:()=>choose(w.wardId)}))}/>:null;
  // Drawn "Use without connection": no offline queue serves the round (the medication round refuses offline too, and bedside
  // capture keeps its draft only on this screen), so the button honestly says what still works without a connection.
  const offline=<><button type="button" className="button-secondary" aria-expanded={showOffline} aria-controls="ward-round-offline-note" onClick={()=>setShowOffline(v=>!v)} data-ward-round-offline=""><CloudOff aria-hidden="true"/>{t.useOffline}</button>
   {showOffline&&<p id="ward-round-offline-note" className={styles.empty} role="status">{t.offlineLater}</p>}</>;
- const head=<><div className={styles.offlineRow}>{offline}</div><Head as={heading} id="ward-round-title" title={t.title} sub={current?t.intro+" · "+(current.name||current.ward):t.intro}>{picker}</Head>{handed?.ward===""&&<p className={styles.empty} role="status">{BEDSIDE_TEXT[lang].notInBed}</p>}</>;
+ const head=<><div className={styles.offlineRow}>{offline}</div><Head as={heading} id="ward-round-title" title={t.title} sub={current&&!askWard?t.intro+" · "+(current.name||current.ward):t.intro}>{picker}</Head>{handed?.ward===""&&<p className={styles.empty} role="status">{BEDSIDE_TEXT[lang].notInBed}</p>}</>;
  const state=(phase:string|undefined,message?:string)=><section className={styles.root} aria-labelledby="ward-round-title">{head}<div className={styles.card}>
   <p className={styles.empty} role="status">{message??stateText(phase)}</p>
   {failed(phase)&&<button type="button" className={styles.sm} onClick={()=>setTick(n=>n+1)}><RotateCw aria-hidden="true"/>{t.tryAgain}</button>}</div></section>;
  return <div className={styles.screen} data-ward-round-screen>
   {!wards?state(undefined):!hasRows(wards)?state(wards.phase):!wardRows.length?state("empty",t.noWards)
+   :askWard?<section className={styles.root} aria-labelledby="ward-round-title">{head}<div className={styles.card} data-ward-round-choose=""><p role="status">{lang==="fr"?"Choisissez votre service pour commencer la visite.":"Choose your ward to begin the round."}</p>
+    <div className={styles.wardChoice}>{wardRows.map(w=><button key={w.wardId} type="button" className="button-secondary" onClick={()=>choose(w.wardId)}><Bed aria-hidden="true"/>{w.name||w.ward}</button>)}</div></div></section>
    :!board?state(undefined):!hasRows(board)?state(board.phase)
    :<WardRound lang={lang} role={role} heading={heading} wardId={ward} startFirst={begin} onRecorded={reread} wardLabel={current?(current.name||current.ward):undefined} beds={beds} head={head} initialPatient={handed?.patient??null}/>}
  </div>;

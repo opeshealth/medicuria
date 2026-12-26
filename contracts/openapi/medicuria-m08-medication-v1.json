@@ -3356,6 +3356,130 @@
     }
    }
   },
+  "/api/v1/medication/witness-list": {
+   "get": {
+    "operationId": "get_witness_list",
+    "x-capability": "clinical:workflow_rules",
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "description": "Medicines the hospital adds to those that always need a witness (version 0 = nothing chosen yet, an empty list): words, version, changedAt. The fixed list of controlled medicines (V1390) applies besides it and is not shown or changed here. medication:read reads it too.",
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "401": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "403": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "503": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "200": {
+      "description": "Success",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "operationId": "post_witness_list",
+    "x-capability": "clinical:workflow_rules",
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "description": "New version of the hospital's witness list (append-only, audited, outbox event medication.witness_list.changed). It applies to doses checked from now on. It never shortens the fixed list of controlled medicines.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "words",
+         "reasonCode"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "words": {
+          "type": "string",
+          "maxLength": 3000,
+          "description": "Beginnings of medicine names, one on each line, 4 to 40 letters, at most 60; accents and capitals do not matter. Empty: no medicine is added."
+         },
+         "reasonCode": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]{2,63}$"
+         },
+         "expectedVersion": {
+          "type": "integer",
+          "minimum": 0
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "401": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "403": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "409": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "412": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "422": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "503": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "200": {
+      "description": "Replay",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "201": {
+      "description": "Changed",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/medication/review-settings": {
    "get": {
     "operationId": "get_review_settings",

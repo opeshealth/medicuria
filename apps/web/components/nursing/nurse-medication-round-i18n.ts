@@ -12,7 +12,7 @@ const en={
  giveDose:"Give dose",check:"Check",record:"Record",whenNeeded:"When needed",notSent:"Not recorded",
  printRegister:"Print controlled register",registerTitle:"Controlled medicines register",witnessBatch:"Witness / batch",hour:"Time",
  dosesToday:"Doses today",doses:"doses",dosesByTime:"Doses by time due",stillToGive:"Still to give",
- noDue:"No dose is due.",noMatch:"No dose matches.",moreDue:"More doses are due than this list shows.",workFailed:"The medication round could not be read.",workStale:"The list may be out of date: the last refresh failed.",retry:"Try again",loading:"Loading…",
+ noDue:"No dose is due.",noMatch:"No dose matches.",moreDue:"More doses are due than this list shows.",workFailed:"The medication round could not be read.",workStale:"The list may be out of date: the last refresh failed.",retry:"Try again",noAnswer:"No answer came back, so it is not known whether this was recorded. What you typed is still here. Try again: nothing is recorded twice.",loading:"Loading…",
  // patient (drawn)
  give:"Give medicines",back:"Medication round",next:"Next patient",seeWhy:"See why",giveBtn:"Give",
  ward:"Ward",bed:"Bed",patient:"Patient",dob:"Date of birth",mrn:"MRN",weight:"Weight",years:"{n} years",
@@ -72,7 +72,7 @@ const fr:Record<K,string>={
  giveDose:"Donner la dose",check:"Vérifier",record:"Dossier",whenNeeded:"Si besoin",notSent:"Non renseigné",
  printRegister:"Imprimer le registre des stupéfiants",registerTitle:"Registre des stupéfiants",witnessBatch:"Témoin / lot",hour:"Heure",
  dosesToday:"Doses du jour",doses:"doses",dosesByTime:"Doses par heure prévue",stillToGive:"Restent à donner",
- noDue:"Aucune dose n’est à donner.",noMatch:"Aucune dose ne correspond.",moreDue:"Plus de doses sont à donner que cette liste n’en montre.",workFailed:"La tournée des médicaments n’a pas pu être lue.",workStale:"La liste n’est peut-être pas à jour : la dernière actualisation a échoué.",retry:"Réessayer",loading:"Chargement…",
+ noDue:"Aucune dose n’est à donner.",noMatch:"Aucune dose ne correspond.",moreDue:"Plus de doses sont à donner que cette liste n’en montre.",workFailed:"La tournée des médicaments n’a pas pu être lue.",workStale:"La liste n’est peut-être pas à jour : la dernière actualisation a échoué.",retry:"Réessayer",noAnswer:"Aucune réponse n’est arrivée : on ne sait pas si l’enregistrement a eu lieu. Votre saisie est toujours là. Réessayez : rien n’est enregistré deux fois.",loading:"Chargement…",
  give:"Donner les médicaments",back:"Tournée des médicaments",next:"Patient suivant",seeWhy:"Voir pourquoi",giveBtn:"Donner",
  ward:"Service",bed:"Lit",patient:"Patient",dob:"Date de naissance",mrn:"N° de dossier",weight:"Poids",years:"{n} ans",
  allergy:"Allergie : {a}",noKnownAllergy:"Aucune allergie connue",allergyNotAsked:"Allergies pas encore demandées",askRecord:"Demandez au patient ou à l’accompagnant, puis enregistrez",choose:"Choisir",

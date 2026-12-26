@@ -20,6 +20,7 @@ import {Badge,CheckField,ConfirmDialog,Field,FormActions,FormError,FormSection,I
 import {stateWord} from "../reliability/state-words";
 import {AREA,fill,isId,person,type Locale} from "./text";
 import styles from "./facility-configuration.module.css";
+import {optionWord} from "../../lib/facility-configuration/facility-settings";
 
 export type Read={state:"loading"|"ready"|"denied"|"failed";data?:unknown;/** X-Referral-Scope of the answer: a referral setting is changed for the scope it was read in. */scope?:string};
 export type Reads=Record<string,Read>;
@@ -204,7 +205,7 @@ function ProposalForm({s,locale,read,scope,secondPerson,onSent,onClose}:{s:Setti
      f.type==="boolean"||f.type==="flag"?<CheckField key={f.name} lang={locale} label={label(f.name)} checked={input[f.name]===true} onChange={checked=>change(f.name,checked)}/>:
      <Field key={f.name} lang={locale} label={label(f.name)} required={f.required} wide={f.type==="json"||f.type==="codes"||f.type==="lines"} error={bad===f.name?fill(t.badField,{name:label(f.name)}):null}
       hint={f.type==="integer"||f.type==="number"?(limits(f)?t.allowed+": "+limits(f):undefined):f.type==="list"?t.listHint:f.type==="lines"?t.linesHint:f.type==="codes"?(locale==="fr"?"Un par ligne : code|anglais|français":"One per line: code|English|French"):undefined}>
-      {f.type==="select"?<select value={String(input[f.name]??"")} onChange={e=>change(f.name,e.target.value)}><option value="">{words.choose}</option>{f.options!.map(o=><option key={o} value={o}>{o==="en"?"English":o==="fr"?"Français":f.optionLabels?.[o]?.[locale==="fr"?1:0]??o}</option>)}</select>:
+      {f.type==="select"?<select value={String(input[f.name]??"")} onChange={e=>change(f.name,e.target.value)}><option value="">{words.choose}</option>{f.options!.map(o=><option key={o} value={o}>{optionWord(f,o,locale)}</option>)}</select>:
        f.type==="json"||f.type==="codes"||f.type==="lines"?<textarea rows={5} value={String(input[f.name]??"")} onChange={e=>change(f.name,e.target.value)}/>:
        <input type="text" inputMode={f.type==="integer"||f.type==="number"?"numeric":undefined} maxLength={f.type==="text"?f.max:undefined} value={String(input[f.name]??"")} autoComplete="off" onChange={e=>change(f.name,e.target.value)}/>}
      </Field>)}

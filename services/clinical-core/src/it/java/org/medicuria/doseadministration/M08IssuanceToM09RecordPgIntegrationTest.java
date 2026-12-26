@@ -139,6 +139,51 @@ final class M08IssuanceToM09RecordPgIntegrationTest {
   assertThrows(SQLException.class,()->fx.inTx(a,c->{exec(c,"INSERT INTO medication_dose_checks SELECT (jsonb_populate_record(k,jsonb_build_object('check_id',gen_random_uuid(),'command_id',gen_random_uuid(),'witness_required',false))).* FROM medication_dose_checks k WHERE check_id=?",ck.checkId());return null;}));
  }
 
+ /** V1507: the hospital adds medicines to those that need a witness; its list never takes a controlled medicine out. */
+ @Test void theHospitalsOwnListAddsAWitnessAndNeverTakesOneAway()throws Exception{
+  ready();setup(false);var a=m.nurse();var admin=fx.who(Set.of("clinical:workflow_rules"));var list=new MedicationWitnessList(doses(admin));
+  assertEquals(List.of(),list.settings(admin).get("words"),"empty as shipped");
+  list.change(admin,UUID.randomUUID(),0L,"Diazepam","HOSPITAL_POLICY",fx.now);
+  drugName="DIAZEPAM 5 mg";var o=authorized();UUID dose=issue(o,0);
+  var ck=m09(a).check(a,UUID.randomUUID(),check(dose,o.patient(),o.version()),fx.now);
+  assertTrue(ck.witnessRequired(),"on the list, although it was scanned");
+  refused("witness_required",()->m09(a).administer(a,UUID.randomUUID(),give(dose,o.patient(),o.version(),ck,null),fx.now));
+  assertThrows(RuntimeException.class,()->new MedicationWitnessList(doses(a)).change(a,UUID.randomUUID(),0L,"","HOSPITAL_POLICY",fx.now),"a nurse may not change it");
+  for(String bad:List.of("diazepam 5 mg","abc"))refused("invalid_settings",()->list.change(admin,UUID.randomUUID(),1L,bad,"HOSPITAL_POLICY",fx.now));
+  UUID command=UUID.randomUUID();
+  assertEquals(List.of("ketamine","tramadol"),list.change(admin,command,1L," Tramadol\nk\u00e9tamine\n\nKETAMINE","HOSPITAL_POLICY",fx.now).get("words"));
+  assertEquals(true,list.change(admin,command,1L,"tramadol\nketamine","HOSPITAL_POLICY",fx.now).get("replay"));
+  refused("stale_version",()->list.change(admin,UUID.randomUUID(),0L,"valium","HOSPITAL_POLICY",fx.now));
+  var free=authorized();UUID second=issue(free,0);
+  var plain=m09(a).check(a,UUID.randomUUID(),check(second,free.patient(),free.version()),fx.now);
+  assertFalse(plain.witnessRequired(),"diazepam was taken off the hospital's list");
+  assertEquals("ADMINISTERED",m09(a).administer(a,UUID.randomUUID(),give(second,free.patient(),free.version(),plain,null),fx.now).outcome());
+  refused("witness_required",()->m09(a).administer(a,UUID.randomUUID(),give(dose,o.patient(),o.version(),ck,null),fx.now));
+  list.change(admin,UUID.randomUUID(),2L,"","HOSPITAL_POLICY",fx.now);
+  drugName="Morphine 10 mg/ml";var strong=authorized();UUID third=issue(strong,0);
+  assertTrue(m09(a).check(a,UUID.randomUUID(),check(third,strong.patient(),strong.version()),fx.now).witnessRequired(),"an empty list leaves the fixed one of V1390");
+  assertEquals(3L,count("SELECT count(*) FROM medication_witness_lists WHERE facility_id=?",a.facilityId()));
+ }
+
+ /** V1507 as shipped: with nothing on the hospital's list a dose of diazepam is checked and given as before it, scanned or not. */
+ @Test void withAnEmptyListDiazepamIsCheckedAndGivenAsBefore()throws Exception{
+  ready();setup(false);var a=m.nurse();drugName="DIAZEPAM 5 mg";
+  var scanned=authorized();UUID one=issue(scanned,0);
+  var ck=m09(a).check(a,UUID.randomUUID(),check(one,scanned.patient(),scanned.version()),fx.now);
+  assertFalse(ck.witnessRequired(),"a scanned dose is given by one nurse");
+  assertEquals("ADMINISTERED",m09(a).administer(a,UUID.randomUUID(),give(one,scanned.patient(),scanned.version(),ck,null),fx.now).outcome());
+  assertEquals(0L,count("SELECT count(*) FROM medication_dose_checks WHERE dose_id=? AND hospital_witness_list",one));
+  // Without a scan the general rule decides alone: on as shipped, off when the hospital says so.
+  var byHand=authorized();UUID two=issue(byHand,0);
+  var manual=new CheckInput(two,byHand.patient(),byHand.version(),"SYNTHETIC_MANUAL",null,medication(),DOSE,UNIT,ROUTE,"SCANNER_UNAVAILABLE");
+  var asked=m09(a).check(a,UUID.randomUUID(),manual,fx.now);
+  refused("witness_required",()->m09(a).administer(a,UUID.randomUUID(),give(two,byHand.patient(),byHand.version(),asked,null),fx.now));
+  try(Connection on=admin()){exec(on,"INSERT INTO clinical_workflow_rules(tenant_id,facility_id,rule_key,version,command_id,enabled,reason_code,changed_by,changed_at) VALUES(?,?,'medication.manual_dose_second_person',1,gen_random_uuid(),false,'HOSPITAL_POLICY',?,now())",a.tenantId(),a.facilityId(),UUID.randomUUID());}
+  var alone=m09(a).check(a,UUID.randomUUID(),manual,fx.now);
+  assertFalse(alone.witnessRequired());
+  assertEquals("ADMINISTERED",m09(a).administer(a,UUID.randomUUID(),give(two,byHand.patient(),byHand.version(),alone,null),fx.now).outcome());
+ }
+
  @Test void m08IssuedDoseReachesAnM09RecordWithItsIdentityIntact()throws Exception{
   ready();setup(false);
   assertEquals(0L,count("SELECT count(*) FROM pg_roles WHERE rolname=? AND (rolsuper OR rolbypassrls)",env("MEDICURIA_CC_TEST_DB_USER")));

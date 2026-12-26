@@ -247,9 +247,11 @@ public final class DoseAdministrationJdbc {
  }
  /** An order its owner marks CONTROLLED always needs a witness (AGENTS.md section 5: never a setting); the policy adds other flags. */
  private static final String CONTROLLED_FLAG="CONTROLLED";
+ /** The hospital added the medicine to its own witness list (V1507). It only adds a witness, it never takes one away. */
+ private static final String WITNESS_LIST_FLAG="HOSPITAL_WITNESS_LIST";
  private static boolean witnessRequired(DoseOrder o,Policy p){
   if(o.alertFlags()==null)throw new SafetyRefused("alert_flags_unavailable");
-  return o.alertFlags().contains(CONTROLLED_FLAG)||o.alertFlags().stream().anyMatch(p.witnessRequiredFlags()::contains);
+  return o.alertFlags().contains(CONTROLLED_FLAG)||o.alertFlags().contains(WITNESS_LIST_FLAG)||o.alertFlags().stream().anyMatch(p.witnessRequiredFlags()::contains);
  }
  private static String inputsJson(Snapshot s){
   List<Object> out=new ArrayList<>();

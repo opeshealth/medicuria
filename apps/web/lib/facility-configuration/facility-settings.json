@@ -7679,8 +7679,8 @@
   "table": "clinical_workflow_rules; medication_dose_checks; medication_dose_records",
   "state": "form_here",
   "clinical": true,
-  "helpEn": "On (default): a dose given without scanning needs a second person before it is given. Off: the nurse states why no scan was made and goes on alone. A controlled medicine always needs a witness.",
-  "helpFr": "Activé (défaut) : une dose donnée sans scanner est confirmée par une deuxième personne avant d’être donnée. Désactivé : l’infirmier indique pourquoi il n’a pas scanné et continue seul. Un stupéfiant exige toujours un témoin.",
+  "helpEn": "On (default): a dose given without scanning needs a second person before it is given. Off: the nurse states why no scan was made and goes on alone. A controlled medicine, and every medicine of the setting “Medicines that always need a witness”, keeps its witness.",
+  "helpFr": "Activé (défaut) : une dose donnée sans scanner est confirmée par une deuxième personne avant d’être donnée. Désactivé : l’infirmier indique pourquoi il n’a pas scanné et continue seul. Un stupéfiant, et chaque médicament du paramètre « Médicaments qui exigent toujours un témoin », garde son témoin.",
   "web": {
    "read": "/api/hospital-settings/proxy/workflow-rules",
    "valuePath": "medication_manual_dose_second_person",
@@ -7717,6 +7717,60 @@
    "screen": "form"
   },
   "safety": true
+ },
+ {
+  "key": "medication.witness_list",
+  "module": "M09",
+  "labelEn": "Medicines that always need a witness, besides the controlled ones",
+  "labelFr": "Médicaments qui exigent toujours un témoin, en plus des stupéfiants",
+  "type": "lines",
+  "default": [],
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/medication/witness-list",
+  "writeApi": "POST /api/v1/medication/witness-list",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Owner, 26 December 2026: the second person at a dose is the hospital's choice. V1390 keeps a fixed list of controlled medicines (morphine, codeine, pethidine, fentanyl and the like) that no setting shortens; benzodiazepines, phenobarbital, ketamine and tramadol were left to each hospital. The list is empty as shipped, so that no dose changes on the day of an update; the help text names the four many hospitals add. The database puts the answer on the dose check and refuses a dose without the witness (V1507). Each version keeps author, time and reason and writes an audit record and an outbox event. For review by the hospital's pharmacist.",
+  "table": "medication_witness_lists; medication_dose_checks",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "A dose of these medicines is given only with a second staff member who watches and signs, whether it was scanned or not and also when the second person without scanning is switched off. One name on each line, without the strength; write the brand name as well when the medicine list uses it. Many hospitals add diazepam, ketamine, phenobarbital and tramadol. While the list is empty, nothing is asked beyond the controlled medicines. Controlled medicines such as morphine, codeine, pethidine and fentanyl always need a witness and are not listed here.",
+  "helpFr": "Une dose de ces médicaments n’est donnée qu’avec un deuxième membre du personnel qui observe et signe, qu’elle soit scannée ou non et même si la deuxième personne sans scanner est désactivée. Un nom par ligne, sans le dosage ; ajoutez le nom commercial si la liste des médicaments l’utilise. Beaucoup d’hôpitaux ajoutent diazépam, kétamine, phénobarbital et tramadol. Tant que la liste est vide, rien n’est demandé au-delà des stupéfiants. Les stupéfiants comme la morphine, la codéine, la péthidine et le fentanyl exigent toujours un témoin et ne figurent pas ici.",
+  "web": {
+   "read": "/api/medication/proxy/witnessList",
+   "valuePath": "words",
+   "write": {
+    "path": "/api/medication/proxy/witnessListChange",
+    "secondPerson": false,
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "words",
+      "labelEn": "Names, one on each line (at least four letters)",
+      "labelFr": "Noms, un par ligne (quatre lettres au moins)",
+      "type": "lines",
+      "sendEmpty": true
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   },
+   "screen": "form"
+  }
  },
  {
   "key": "m10.taskPolicies",

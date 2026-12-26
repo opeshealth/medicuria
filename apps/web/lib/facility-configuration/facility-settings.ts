@@ -94,6 +94,16 @@ export function limits(s:{min?:number;max?:number;allowed?:string|string[]}):str
  return [Array.isArray(s.allowed)?s.allowed.join(", "):s.allowed||"",range].filter(Boolean).join("; ");
 }
 const WHY=new Set(["reason","reasonCode"]);
+/** Words of the codes many settings share, so that a form never shows the code itself. A field's own words (optionLabels) come first. */
+const SHARED_WORDS:Record<string,[string,string]>={en:["English","English"],fr:["Français","Français"],
+ HOSPITAL_POLICY:["Decision of the hospital","Décision de l’hôpital"],STAFFING:["Number of staff available","Effectif disponible"],
+ SAFETY_REVIEW:["After a safety review","À la suite d’une revue de sécurité"],CORRECTION:["Correction of a mistake","Correction d’une erreur"],
+ AT_ONCE:["At once","Immédiatement"],TODAY:["Today","Aujourd’hui"],END_OF_SHIFT:["Before the end of the shift","Avant la fin du poste"]};
+export function optionWord(field:Pick<Field,"optionLabels"|"options">,code:string,locale:Locale):string{
+ // Beside "At once" and "Today" the same code says by when, not why.
+ const when=code==="HOSPITAL_POLICY"&&field.options?.includes("AT_ONCE")?["As the hospital’s policy says","Selon la règle de l’hôpital"]:undefined;
+ return (field.optionLabels?.[code]??when??SHARED_WORDS[code])?.[locale==="fr"?1:0]??code;
+}
 /**
  * What a form shows first: the values in force, so that a value the administrator does not touch is sent back unchanged. A yes/no whose present
  * value the answer does not carry is left out: the form then asks for it instead of sending "no".

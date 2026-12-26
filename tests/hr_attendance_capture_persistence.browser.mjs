@@ -33,6 +33,9 @@ try{
   if(url.pathname==="/"){await route.fulfill({contentType:"text/html",body:'<!doctype html><html lang="en"><meta charset="utf-8"><div id="root"></div></html>'});return;}
   if(url.pathname==="/api/operations/proxy/M29/facility-profile/display"){assert.equal(req.method(),"GET");await route.fulfill({status:404,json:{error:"profile_not_configured"}});return;}
   // The gate attendant's other card, consultation arrivals, is not this test's subject: this person may not read it, so it stays hidden.
+  // The words typed to find a person are asked in the body, never in the address (people_search_words.test.mjs).
+  if(url.pathname==="/api/hr/search/staff"){assert.equal(req.method(),"POST");assert.ok(req.postDataJSON().q);
+   await route.fulfill({json:{items:[{id:A,familyName:"Alpha",givenName:"Fixture",staffNumber:"A"},{id:B,familyName:"Beta",givenName:"Fixture",staffNumber:"B"}],page:0,size:25,total:2}});return;}
   if(url.pathname.startsWith("/api/")&&!url.pathname.startsWith("/api/hr/proxy/")){await route.fulfill({status:403,json:{error:"permission_denied"}});return;}
   const endpoint=url.pathname.replace("/api/hr/proxy/","");
   if(req.method()==="GET")gets.push(endpoint);

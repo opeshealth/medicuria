@@ -16,6 +16,7 @@ import {
 import {countForVisit,progressSummary,stepState,type CountedStep} from "../../lib/consultation/consultation-progress.mjs";
 import {orderTests,testLabel,testNameMap,type OrderTest} from "../../lib/consultation/lab-test-names.mjs";
 import {bff} from "../../lib/clinical-bff";
+import {lastDoseGiven} from "../../lib/dose-administration/last-dose-given";
 import {cachedGetJson} from "../../lib/request-cache.mjs";
 import {allergyCall} from "../../lib/allergies/client";
 import {activeAllergies,allergyGapWords,allergyWords,readAllergySummary} from "../../lib/allergies/allergy-reading.mjs";
@@ -143,7 +144,7 @@ const T={
   noteLoading:"Opening the note.",noteFailed:"This note could not be opened. Try again.",confidential:"Confidential",noteBody:"Note text",noteAuthor:"Written by",
   meds:"Medicines and dispensing across visits",noMeds:"No medicine prescribed for this patient.",
   colMed:"Medicine",colDose:"Dose, route, frequency",colOrderStatus:"Prescription",colDispense:"Pharmacy",colHandover:"Given to patient",colOpen:"Open",
-  openOrder:"View prescription",detailNotLoaded:"Details not loaded",detailsUnavailable:"Details unavailable",noDispense:"Not yet dispensed",handedOver:"Given",openStop:"Stop requested",reviewReq:"Review needed",
+  lastDose:"Last dose given",dosesUnread:"Doses given: not read",openOrder:"View prescription",detailNotLoaded:"Details not loaded",detailsUnavailable:"Details unavailable",noDispense:"Not yet dispensed",handedOver:"Given",openStop:"Stop requested",reviewReq:"Review needed",
   labTitle:"Laboratory orders and verified results across visits",noLab:"No laboratory test requested for this patient.",labRef:"Request ref.",
   colTests:"Test",colAnalyte:"Measure",colValue:"Result",colUnit:"Unit",colInterp:"Reading",colOrderStep:"Progress",colSpecimen:"Sample",
   noResults:"Waiting for verified results.",viewReport:"View report",
@@ -181,7 +182,7 @@ const T={
   noteLoading:"Ouverture de la note.",noteFailed:"Cette note n’a pas pu être ouverte. Réessayez.",confidential:"Confidentielle",noteBody:"Texte de la note",noteAuthor:"Rédigée par",
   meds:"Médicaments et dispensation, toutes consultations",noMeds:"Aucun médicament prescrit à ce patient.",
   colMed:"Médicament",colDose:"Dose, voie, fréquence",colOrderStatus:"Prescription",colDispense:"Pharmacie",colHandover:"Remis au patient",colOpen:"Ouvrir",
-  openOrder:"Voir la prescription",detailNotLoaded:"Détails non chargés",detailsUnavailable:"Détails indisponibles",noDispense:"Pas encore dispensé",handedOver:"Remis",openStop:"Arrêt demandé",reviewReq:"Revue nécessaire",
+  lastDose:"Dernière dose donnée",dosesUnread:"Doses données : non lues",openOrder:"Voir la prescription",detailNotLoaded:"Détails non chargés",detailsUnavailable:"Détails indisponibles",noDispense:"Pas encore dispensé",handedOver:"Remis",openStop:"Arrêt demandé",reviewReq:"Revue nécessaire",
   labTitle:"Analyses et résultats vérifiés, toutes consultations",noLab:"Aucune analyse demandée pour ce patient.",labRef:"Demande réf.",
   colTests:"Analyse",colAnalyte:"Mesure",colValue:"Résultat",colUnit:"Unité",colInterp:"Lecture",colOrderStep:"Avancement",colSpecimen:"Prélèvement",
   noResults:"En attente de résultats vérifiés.",viewReport:"Voir le compte rendu",
@@ -399,6 +400,8 @@ export default function ConsultationOverview({
  const [medStatus,setMedStatus]=useState<ReadStatus>("loading");
  const [medOrders,setMedOrders]=useState<MedOrder[]>([]);
  const [dispenses,setDispenses]=useState<Record<string,DispenseRow[]|null>>({});
+ /** The last dose given for each prescription, from the nurses' medicine chart. "unread": the chart could not be read, and then nothing is claimed. */
+ const [dosesGiven,setDosesGiven]=useState<Record<string,string>|"unread"|null>(null);
 
  // Lab & Imaging state
  const [labStatus,setLabStatus]=useState<ReadStatus>("loading");
@@ -560,6 +563,13 @@ export default function ConsultationOverview({
     setMedStatus("ready");
    });
 
+   // 7b. Doses given on the ward: without them the doctor saw the prescription only, and could not tell whether it was given.
+   const doseRead=fetchStatus("/api/dose-administration/proxy/mar/"+pidLower,signal).then(r=>{
+    if(signal.aborted)return;
+    if(r.status===401||r.status===403){setDosesGiven(null);return;}
+    setDosesGiven((r.status===200?lastDoseGiven(r.body,pidLower):null)??"unread");
+   });
+
    // 8. Lab orders + verified results (up to 10 orders)
    const labRead=fetchStatus("/api/lab/proxy/patients/"+encodeURIComponent(patientId)+"/orders",signal).then(async r=>{
     if(signal.aborted)return;
@@ -636,7 +646,7 @@ export default function ConsultationOverview({
     setImgStatus("ready");
    });
 
-   await Promise.allSettled([place,allergyRead,noteIndex,...reads,dxRead,longRead,medRead,labRead,imgRead]);
+   await Promise.allSettled([place,allergyRead,noteIndex,...reads,dxRead,longRead,medRead,doseRead,labRead,imgRead]);
    if(!signal.aborted)setDone(true);
   })();
   return()=>abort.abort();
@@ -889,7 +899,8 @@ export default function ConsultationOverview({
  const dxLines=lines(dxStatus,activeDx,d=>({key:d.diagnosisId||d.code,what:[d.code,d.display].filter(Boolean).join(" · "),state:stateLabel(d.status,locale),tone:"good",result:d.certainty?stateLabel(d.certainty,locale):undefined}));
  const rxLines=lines(medStatus,medOrders.filter(o=>onThisPage(o,encounterId)),o=>{
   const given=dispenses[o.orderId]?.some(d=>d.handedOverAt);
-  return {key:o.orderId,what:o.medication+" · "+(o.raw?formatDose(o.raw,locale):o.doseLine),state:stateLabel(o.status,locale),...(o.openStop?{tone:"urgent" as const,result:t.openStop}:given?{tone:"good" as const,result:t.dispensedGiven}:{}),
+  const doseAt=dosesGiven&&dosesGiven!=="unread"?dosesGiven[o.orderId.toLowerCase()]:undefined;
+  return {key:o.orderId,what:o.medication+" · "+(o.raw?formatDose(o.raw,locale):o.doseLine),state:stateLabel(o.status,locale),...(o.openStop?{tone:"urgent" as const,result:t.openStop}:doseAt?{tone:"good" as const,result:t.lastDose+": "+showTime(doseAt)}:given?{tone:"good" as const,result:t.dispensedGiven}:dosesGiven==="unread"?{tone:"warning" as const,result:t.dosesUnread}:{}),
    view:<PatientTaskLink screen="M08-S05" patient={patientId} encounter={encounterId} order={o.orderId} className="cv1-view" aria-label={t.openOrder+": "+o.medication}><Eye aria-hidden="true"/>{t.medicineOpen}</PatientTaskLink>};});
  const pageVitals=((): VitalTile[]|null=>{
   if(!page)return null;
@@ -921,6 +932,9 @@ export default function ConsultationOverview({
  const earlier=visits.find(v=>!hereOnly(v.encounterId)),since=(d:{since?:string|null})=>d.since?" · "+t.sinceDate.replace("{d}",showDate(d.since,locale)):"";
  // Signed prescriptions still in force, whichever visit wrote them: what the patient takes is read before another medicine is added.
  const inForce=medOrders.filter(o=>o.status.toUpperCase()==="AUTHORIZED"),medicineWord=locale==="fr"?"Médicaments en cours\u00a0: ":"Current medicines: ";
+ /** The last dose the nurses recorded as given for a prescription. No line when none was: a prescription for home has no doses here. */
+ const doseBadge=(orderId:string)=>dosesGiven==="unread"?<Badge tone="warning">{t.dosesUnread}</Badge>
+  :dosesGiven?.[orderId.toLowerCase()]?<Badge tone="good">{t.lastDose+": "+showTime(dosesGiven[orderId.toLowerCase()])}</Badge>:null;
  const currentMedicines=medStatus==="loading"?"":medStatus!=="ready"?medicineWord+(locale==="fr"?"non lus":"not read"):medicineWord+([...new Set(inForce.map(o=>o.medication))].slice(0,6).join(", ")+(inForce.length>6?" …":"")||(locale==="fr"?"aucun prescrit ici":"none prescribed here"));
  const safety=<SafetyLines allergies={liveAllergies.map(e=>(e.substance.display||e.substance.text||"—")+(String(e.criticality).toLowerCase()==="high"?" · "+t.high:""))} gap={allergyGap} none={t.noKnownAllergy}
   problems={problems?problems.slice(0,4).map(d=>(d.display||d.code)+since(d)):typeof longDx==="string"?[t.problemsUnread]:[]}
@@ -1043,6 +1057,7 @@ export default function ConsultationOverview({
         <strong>{o.medication}</strong>
         <span className="cvw-tile-meta">{o.raw?formatDose(o.raw,locale):o.doseLine}</span>
         <span className="cvw-tags"><Badge>{stateLabel(o.status,locale)}</Badge>{o.openStop&&<Badge tone="urgent">{t.openStop}</Badge>}{o.reviewRequired&&<Badge tone="warning">{t.reviewReq}</Badge>}
+         {doseBadge(o.orderId)}
          {Array.isArray(d)&&<Badge tone={given?"good":undefined}>{given?t.dispensedGiven:d.length?t.atPharmacy+": "+stateLabel(d[0].status,locale):t.dispensedNot}</Badge>}</span>
        </li>;})}</ul>}
     </section>
@@ -1152,6 +1167,7 @@ export default function ConsultationOverview({
         <Badge>{stateLabel(o.status,locale)}</Badge>
         {o.openStop&&<Badge tone="urgent">{t.openStop}</Badge>}
         {o.reviewRequired&&<Badge tone="warning">{t.reviewReq}</Badge>}
+        {doseBadge(o.orderId)}
        </span></td>
        <td data-label={t.colDispense}>{latestD?<Badge>{stateLabel(latestD.status,locale)}</Badge>:<span className="cvw-muted">{history===undefined?t.detailNotLoaded:history===null?t.detailsUnavailable:t.noDispense}</span>}</td>
        <td data-label={t.colHandover}>{latestD?.handedOverAt?<span>{t.handedOver}: {latestD.handedOverQuantity??latestD.quantity} {latestD.handedOverUnit??latestD.unit} · {showTime(latestD.handedOverAt)}</span>:"—"}</td>

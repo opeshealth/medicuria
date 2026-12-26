@@ -153,7 +153,7 @@ jobs:
             tests/identity_document_required.test.mjs \
             tests/triage_news.test.mjs \
             tests/ward_round.test.mjs \
-            tests/ward_round_own_ward.test.mjs tests/director_attach_and_registers.test.mjs tests/merge_undo_from_kept_record.test.mjs tests/last_small_round_screens.test.mjs \
+            tests/ward_round_own_ward.test.mjs tests/witness_list_and_round.test.mjs tests/director_attach_and_registers.test.mjs tests/merge_undo_from_kept_record.test.mjs tests/last_small_round_screens.test.mjs \
             tests/consultation_progress.test.mjs \
             tests/consultation_doctor_screens_web.test.mjs \
             tests/consultation_queue_commands.test.mjs \
@@ -353,6 +353,19 @@ jobs:
             tests/blood_register_steps.test.mjs \
             tests/department_results.test.mjs \
             tests/diet_kitchen_equipment_words.test.mjs \
+            tests/consultation_reads_when_needed.test.mjs \
+            tests/day_round_money.test.mjs \
+            tests/detailed_view_opens.test.mjs \
+            tests/doctor_home_reads_each_minute.test.mjs \
+            tests/document_starts_with_patient.test.mjs \
+            tests/emergency_day_round.test.mjs \
+            tests/empty_chart_words.test.mjs \
+            tests/handover_receiver_and_open_pages.test.mjs \
+            tests/home_buttons_wait.test.mjs \
+            tests/hr_day_round.test.mjs \
+            tests/people_search_words.test.mjs \
+            tests/records_office_one_name.test.mjs \
+            tests/service_log_lines.test.mjs \
             tests/finance_manager_finds_what_waits.test.mjs \
             tests/maternity_refusals_named.test.mjs \
             tests/mortuary_known_values.test.mjs \

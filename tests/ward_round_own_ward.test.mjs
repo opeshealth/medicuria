@@ -29,7 +29,7 @@ test("the bedside names the patient and the ward, and no width hides or cuts the
 });
 test("the ward round uses that rule and keeps the ward chosen under More",()=>{
  const x=read("apps/web/components/nursing/WardRound.tsx");
- assert.match(x,/\?\?startWard\(rows\)/);assert.match(x,/setWard\(w\.wardId\);saveWard\(w\.wardId\)/);
+ assert.match(x,/\?\?startWard\(rows\)/);assert.match(x,/setWard\(id\);saveWard\(id\)/);
 });
 test("a prescription outside the hospital's rules is refused in its own words, English and French",()=>{
  const x=read("apps/web/components/consultation/ConsultationDrawers.tsx");

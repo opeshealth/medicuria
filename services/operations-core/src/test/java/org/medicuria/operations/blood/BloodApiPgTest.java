@@ -773,7 +773,8 @@ final class BloodApiPgTest {
  }
  /** A colleague with the second check releases a bag somebody else received; never their own, and not when the hospital keeps it to the reviewer. */
  @Test void aColleagueReleasesAScreenedBagNeverTheirOwn()throws Exception{
-  pgOnly();rosterAll();var mvc=mvc();String[] tech={"m15:read","m15:intake","m15:second_check"};UUID colleague=UUID.randomUUID();
+  // The person who received the bag also holds the second check: the refusal is then about their own bag, not about the right.
+  pgOnly();roster(intake,fac,"m15:read","m15:intake","m15:screen_review","m15:second_check");rosterAll();var mvc=mvc();String[] tech={"m15:read","m15:intake","m15:second_check"};UUID colleague=UUID.randomUUID();
   roster(colleague,fac,tech);
   policyStorage("STORE-C");policyScreening("PROD-C","T_ALPHA","R-OK");policyScreening("PROD-C","T_BETA","R-OK");
   String id=create(mvc,intakeBody("UNIT-COL-"+UUID.randomUUID(),"PROD-C","GRP-1",true));
