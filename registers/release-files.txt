@@ -363,6 +363,7 @@ services/clinical-core/db/migration/V148__m12_scheduling_resource_and_result_rec
 services/clinical-core/db/migration/V1500__m10_m09_open_handover_and_dose_batch.sql
 services/clinical-core/db/migration/V1501__m07_allergies_in_words_for_the_kitchen.sql
 services/clinical-core/db/migration/V1502__m10_overdue_task_alert_hours.sql
+services/clinical-core/db/migration/V1507__m08_m09_hospital_witness_list.sql
 services/clinical-core/db/migration/V153__m01_merge_reproposal.sql
 services/clinical-core/db/migration/V158__m39_cell_fence_delivery.sql
 services/clinical-core/db/migration/V160__m06_observation_alerts.sql
@@ -603,6 +604,7 @@ services/clinical-core/db/runtime-authority/R1453__m05_director_reads_notes_when
 services/clinical-core/db/runtime-authority/R1454__m08_m10_messages_of_24_december_runtime_scope.sql
 services/clinical-core/db/runtime-authority/R1455__m10_task_without_published_shift_runtime_scope.sql
 services/clinical-core/db/runtime-authority/R147__m08_m09_content_pins_runtime_scope.sql
+services/clinical-core/db/runtime-authority/R1507__m08_m09_hospital_witness_list_runtime_scope.sql
 services/clinical-core/db/runtime-authority/R152__m04_bed_projection_lag_runtime_scope.sql
 services/clinical-core/db/runtime-authority/R160__m06_observation_alerts_runtime_scope.sql
 services/clinical-core/db/runtime-authority/R162__m06_m09_facility_safety_settings_runtime_scope.sql
@@ -719,6 +721,7 @@ services/clinical-core/db/undo/U1455__m10_task_without_published_shift.sql
 services/clinical-core/db/undo/U1500__m10_m09_open_handover_and_dose_batch.sql
 services/clinical-core/db/undo/U1501__m07_allergies_in_words_for_the_kitchen.sql
 services/clinical-core/db/undo/U1502__m10_overdue_task_alert_hours.sql
+services/clinical-core/db/undo/U1507__m08_m09_hospital_witness_list.sql
 services/hr-payroll-core/db/migration/V001__m24_hr_payroll.sql
 services/hr-payroll-core/db/migration/V002__m24_db_bound_maker_checker.sql
 services/hr-payroll-core/db/migration/V003__m24_payment_account_maker_checker.sql
