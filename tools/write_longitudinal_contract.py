@@ -56,7 +56,8 @@ ok200={
 paths={}
 paths[root_route+'/commands']={'post':{'summary':'Authenticated clinical command; no client actor/tenant/facility grants','security':security,
   'parameters':params,'requestBody':{'required':True,'content':{'application/json':{'schema':command}}},
-  'responses':{'200':{'description':'Idempotent command revision and audit digest'},**errors}}}
+  'responses':{'200':{'description':'Idempotent command revision and audit digest'},**errors,
+   '409':{'description':"Stale revision or invalid clinical transition; code signing_authority_missing when the signer's own right to sign is not confirmed (nothing is written)"}}}}
 for suffix,method,summary in views:
  p=[*params]
  if suffix.startswith('notes/'):

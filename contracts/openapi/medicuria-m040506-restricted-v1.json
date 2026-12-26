@@ -146,7 +146,7 @@
             "description": "Unavailable or not disclosed"
           },
           "409": {
-            "description": "Stale revision or invalid clinical transition"
+            "description": "Stale revision or invalid clinical transition; code signing_authority_missing when the signer's own right to sign is not confirmed (nothing is written)"
           },
           "422": {
             "description": "Malformed or unsupported command"

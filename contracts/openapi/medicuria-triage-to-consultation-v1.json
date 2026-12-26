@@ -2990,7 +2990,7 @@
             "$ref": "#/components/responses/NotAcceptable"
           },
           "409": {
-            "$ref": "#/components/responses/EncounterStateConflict"
+            "$ref": "#/components/responses/EncounterCommandConflict"
           },
           "413": {
             "$ref": "#/components/responses/PayloadTooLarge"
@@ -3602,6 +3602,38 @@
                     "code": {
                       "enum": [
                         "state_conflict"
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "EncounterCommandConflict": {
+        "description": "state_conflict: the visit or the note does not allow this now, or the visit has changed since expectedRevision. As the service is written today, a storage failure on this path is also answered with this status and code. signing_authority_missing: the signature is refused because the signer's own right to sign is not confirmed (no registration recorded, and signing by approved job is not allowed); nothing is written and the note stays as it was.",
+        "headers": {
+          "X-Request-ID": {
+            "$ref": "#/components/headers/X-Request-ID"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                {
+                  "properties": {
+                    "status": {
+                      "const": 409
+                    },
+                    "code": {
+                      "enum": [
+                        "state_conflict",
+                        "signing_authority_missing"
                       ]
                     }
                   }
