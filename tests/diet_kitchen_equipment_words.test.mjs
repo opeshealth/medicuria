@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {pairOf,said,joined,portionCount,specialDiets,faultOf} from "../apps/web/lib/support-clinics/words-18.ts";
+import {equipmentState,pairOf,said,joined,portionCount,specialDiets,faultOf} from "../apps/web/lib/support-clinics/words-18.ts";
 import {caseWords} from "../apps/web/lib/programmes/drawn/cases.ts";
 import {lg} from "../apps/web/components/support-clinics/register/text.ts";
 const file=n=>readFileSync(new URL("../apps/web/components/support-clinics/"+n,import.meta.url),"utf8");
@@ -21,6 +21,15 @@ test("codes become words in both languages, and joined values never mix them",()
  const v=joined([said("meal","LUNCH"),"Ward A",""]," · ");
  assert.equal(lg(v,"en"),"Lunch · Ward A");
  assert.equal(lg(v,"fr"),"Déjeuner · Ward A");
+});
+test("equipment marked unsafe is not shown as accepted until it is made safe",()=>{
+ const unsafe=new Set(["a1"]);
+ assert.equal(equipmentState("OK","a1",unsafe),"ALERT");
+ assert.equal(equipmentState("OK","a2",unsafe),"OK");
+ assert.equal(equipmentState("OFF","a1",unsafe),"OFF","retired equipment stays retired");
+ const src=file("connections-18.ts"),list=src.slice(src.indexOf("const assets:Conn"),src.indexOf("const commissioning:Conn"));
+ assert.match(list,/holds\?activeOnly=true/,"the register reads the open holds");
+ assert.match(list,/if\(!h\.ok\)return failed\(h\)/,"and shows no list without them");
 });
 test("a finished work order still shows the fault, not the findings",()=>{
  assert.equal(faultOf("Pump 4: no power","Fuse changed","Pump 4",true),"no power");

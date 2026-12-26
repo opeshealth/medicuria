@@ -12,6 +12,11 @@ const EQUIPMENT_FR:Record<string,string>={
  MANUFACTURER_RECALL:"Rappel du fabricant",REGULATOR_NOTICE:"Avis de l'autorité",
  SCRAP:"Mise au rebut",RECYCLE:"Recyclage",DONATE:"Don",RETURN_TO_SUPPLIER:"Retour au fournisseur",TRANSFER:"Transfert",
 };
+/**
+ * What the register says about a piece of equipment. A safety hold does not change the equipment's own state, so the open holds are read beside it:
+ * equipment marked unsafe is never shown as accepted. Retired equipment stays retired.
+ */
+export const equipmentState=(state:string,id:string,unsafe:ReadonlySet<string>):string=>state==="OK"&&unsafe.has(id)?"ALERT":state;
 /** One code of a group ("diet", "texture", "meal", "severity", "incidentType", "identity", "equipment") as [English, French]. */
 export function pairOf(group:string,code:string):readonly [string,string]{
  const en=plain(code);

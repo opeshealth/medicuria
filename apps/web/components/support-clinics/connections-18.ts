@@ -16,7 +16,7 @@ import {dictionaries as statWords} from "../statistics/i18n";
 import {facilityClock,facilityDayOf,facilityInstant,facilityToday} from "../../lib/facility-profile";
 import {readSettings} from "../../lib/settings/client";
 import {stateLabel} from "../../lib/clinical/server-message";
-import {faultOf,joined,pairOf,portionCount,said,specialDiets} from "../../lib/support-clinics/words-18";
+import {equipmentState,faultOf,joined,pairOf,portionCount,said,specialDiets} from "../../lib/support-clinics/words-18";
 import {closingStop,episodeLines,offlineFirst,plannedVisits,visitLabel,wristbandPatient,type Episode} from "../../lib/support-clinics/steps";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {bi,lg} from "./register/text";
@@ -542,8 +542,17 @@ const assetName=(all:Item[],id:string)=>{const a=all.find(x=>x.id===id);return a
 const assets:Conn={
  settled:["OK"],
  why:OPS_WHY,actWhy:OPS_ACT,link:link("M23-S01"),
- list:opsList(all=>all.filter(i=>i.recordType==="ASSET").map(i=>({id:i.id,ref:F(i,"serial")||i.id.slice(0,8).toUpperCase(),state:ASSET_STATE[i.status]??"OK",version:i.version,
-  values:{f0:F(i,"title"),f1:F(i,"model")||F(i,"manufacturer"),f2:F(i,"serial"),f3:F(i,"locationRef"),f4:day(F(i,"dueAt"))}}))),
+ // Without every open safety hold the list is not shown: it would call unsafe equipment accepted. The service gives 100 at most.
+ list:async({signal})=>{
+  const [r,h]=await Promise.all([items(signal),http<unknown>("GET","/api/operations/proxy/M23/maintenance/holds?activeOnly=true&limit=100",{signal})]);
+  if(!r.ok)return r.res;
+  if(!h.ok)return failed(h);
+  const held=itemsOf(h.data);
+  if(!held||held.length>=100)return {ok:false,phase:"unavailable"};
+  const unsafe=new Set(held.map(x=>str(x.assetRef)));
+  return {ok:true,rows:r.items.filter(i=>i.recordType==="ASSET").map(i=>({id:i.id,ref:F(i,"serial")||i.id.slice(0,8).toUpperCase(),state:equipmentState(ASSET_STATE[i.status]??"OK",i.id,unsafe),version:i.version,
+   values:{f0:F(i,"title"),f1:F(i,"model")||F(i,"manufacturer"),f2:F(i,"serial"),f3:F(i,"locationRef"),f4:day(F(i,"dueAt"))}}))};
+ },
  create:async(v,key)=>trim(v.f0)?opsPost("items",{recordType:"ASSET",fields:{...clean({title:v.f0,model:v.f1,serial:v.f2,locationRef:v.f3}),...(v.f4?{dueAt:instant(v.f4)}:{})}},key):bad("invalid_asset"),
  actFields:{a0:[fd("kind","Kind of hold","Type de retenue","select",true,words(HOLD_KINDS,"equipment")),fd("reasonCode","Why it is unsafe","Motif","select",true,words(HOLD_REASONS,"equipment"))]},
  acts:{
