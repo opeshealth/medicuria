@@ -183,6 +183,9 @@ class ProgrammesCore(unittest.TestCase):
         self.assertEqual("https://clinical.render.invalid", e["MEDICURIA_PROGRAMMES_OWNER_M11_ORIGIN"])
         self.assertEqual("https://referrals-core.render.invalid", e["MEDICURIA_PROGRAMMES_OWNER_M16_ORIGIN"])
         self.assertNotIn("MEDICURIA_PROGRAMMES_OWNER_M13_ORIGIN", e)
+        # Remittance matching asks the insurance module whether a claim exists.
+        self.assertEqual("https://insurance-core.render.invalid", e["MEDICURIA_PROGRAMMES_OWNER_M20_ORIGIN"])
+        self.assertIn(f"render/only/programmes-core/owner-reads/{F1}/m20", remotes(docs, f"rel-programmes-owners-{F1}"))
         self.assertIn(f"render/only/programmes-core/owner-reads/{F1}/m11", remotes(docs, f"rel-programmes-owners-{F1}"))
         volume = next(v for v in pod(docs, "programmes-core")["volumes"] if v["name"] == "programmes-owners")
         self.assertIn(f"{F1}.M11.jwt", [i["path"] for i in volume["projected"]["sources"][0]["secret"]["items"]])

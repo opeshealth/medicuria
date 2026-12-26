@@ -2,7 +2,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {registerHooks} from "node:module";
-import {existsSync,readFileSync} from "node:fs";
+import {existsSync,readFileSync,mkdtempSync,mkdirSync,writeFileSync,rmSync} from "node:fs";
+import {execFileSync} from "node:child_process";
+import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {fileURLToPath} from "node:url";
 registerHooks({resolve(spec,ctx,next){
@@ -47,4 +49,18 @@ test("the director reads what was billed, whose budget and which leave in words"
  const d=p=>web("components/analytics/director/"+p);
  assert.match(d("Money.tsx"),/chargeKind\(r\.dims\.service,L\)/);assert.doesNotMatch(d("Money.tsx"),/showMoney/);
  assert.match(d("documents.tsx"),/costCentreName\(b\.costCentre,L\)/);assert.match(d("pieces.tsx"),/leaveWords\(leave\[1\],L\)/);
+});
+
+test("the stack connects remittance matching to the insurance module with a client that may only read, once",()=>{
+ assert.match(file("deploy/synthetic/compose.e2e.yaml"),/MEDICURIA_PROGRAMMES_OWNER_M20_ORIGIN: https:\/\/insurance-api-synthetic\.test:8443/);
+ const links=file("deploy/synthetic/init/round3-links.sh"),part=links.slice(links.indexOf("  ID=medicuria-synthetic-programmes-m20"),links.indexOf("# Who the reminders reach"));
+ const dir=mkdtempSync(join(tmpdir(),"m20-"));
+ try{
+  mkdirSync(join(dir,"issuer"));writeFileSync(join(dir,"issuer/service_clients"),"");writeFileSync(join(dir,"clients.json"),'{"issuer":"https://i.test","facility":"f","targets":[{"dir":"m02"}]}\n');
+  const block='set -eu\nOUT=.\nPEERS=./clients.json\nCELL=c\nFACILITY=f\nhex() { echo abc; }\nuuid() { echo u1; }\nif true; then\n'+part;
+  writeFileSync(join(dir,"run.sh"),block);
+  for(let i=0;i<2;i++)execFileSync("bash",["run.sh"],{cwd:dir});
+  assert.equal(readFileSync(join(dir,"issuer/service_clients"),"utf8"),"medicuria-synthetic-programmes-m20|abc|medicuria-synthetic-insurance|c|f|m20:read|u1\n");
+  assert.deepEqual(JSON.parse(readFileSync(join(dir,"clients.json"),"utf8")).targets,[{dir:"m02"},{dir:"programmes-owners",module:"M20",client:"medicuria-synthetic-programmes-m20",secret:"abc",audience:"medicuria-synthetic-insurance"}]);
+ }finally{rmSync(dir,{recursive:true,force:true});}
 });

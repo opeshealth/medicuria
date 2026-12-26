@@ -44,6 +44,8 @@ services:
       # The financing pages read the issued invoices and their payer shares from billing (OwnerViews). The token is kept fresh by clinical-peer-tokens;
       # without its client in clients.json the pages say that billing gave nothing.
       MEDICURIA_PROGRAMMES_OWNER_M19_ORIGIN: https://ops-api-synthetic.test:8443
+      # A line of an insurer's remittance names a claim: the service asks the insurance module whether it exists (client from init/round3-links.sh).
+      MEDICURIA_PROGRAMMES_OWNER_M20_ORIGIN: https://insurance-api-synthetic.test:8443
       MEDICURIA_PROGRAMMES_OWNER_TOKEN_DIR: /run/medicuria-peers/programmes-owners
     volumes:
       - { type: volume, source: clinical-peer-tokens, target: /run/medicuria-peers, read_only: true }

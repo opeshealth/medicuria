@@ -17,6 +17,7 @@
 #                 portal.consent.feed at clinical-core and m37:consent_feed at operations-core, and the login medicuria_portal_dispatcher that
 #                 reads the portal's outbox (init/db-init.sh makes it on a new stack, init/portal-dispatcher.sh on an existing one);
 #   staff-signin  notices about staff accounts to M37 (MEDICURIA_SIGNIN_NOTICES_*, compose.staff-signin.yaml): one principal with m37:create;
+#   programmes-core  whether a claim on an insurer's remittance exists (MEDICURIA_PROGRAMMES_OWNER_M20_ORIGIN): one principal with m20:read;
 #   hr-payroll-core, scheduling-core and portal-core  notices to staff (MEDICURIA_HR_NOTICES_*, MEDICURIA_SCHEDULING_NOTICES_*,
 #                 MEDICURIA_PORTAL_STAFF_NOTICES_*): one principal each with m37:create.
 # The static halves (addresses, client ids, audiences, timings) are in compose.e2e.yaml; only secrets and stack ids are written here.
@@ -286,6 +287,14 @@ if [ -f "$PEERS" ]; then
       printf "export MEDICURIA_SCHEDULING_M24ROSTER_SERVICEACTORID='%s' MEDICURIA_SCHEDULING_CELLID='%s'\n" "$A" "$CELL" >> "$OUT/$SVC/service.env"
       chown 10001:10001 "$OUT/$SVC/service.env" 2>/dev/null || true; }
   done
+  # Remittance matching (programmes-core OwnerRecords): is the claim on the insurer's advice a claim of this hospital? One client that may only read at
+  # insurance-core (m20:read). Without it every remittance was refused with "try again later". Same worker, file <facility>.M20.jwt.
+  ID=medicuria-synthetic-programmes-m20
+  if ! grep -q "^$ID|" "$OUT/issuer/service_clients"; then
+    S=$(hex)
+    printf '%s|%s|medicuria-synthetic-insurance|%s|%s|m20:read|%s\n' "$ID" "$S" "$CELL" "$FACILITY" "$(uuid)" >> "$OUT/issuer/service_clients"
+    sed "s#]}\$#,{\"dir\":\"programmes-owners\",\"module\":\"M20\",\"client\":\"$ID\",\"secret\":\"$S\",\"audience\":\"medicuria-synthetic-insurance\"}]}#" "$PEERS" > "$PEERS.new" && cat "$PEERS.new" > "$PEERS" && rm -f "$PEERS.new"
+  fi
 fi
 
 # Who the reminders reach: role:INSURANCE_OFFICER -> the insurance officer job, role:REFERRAL_COORDINATOR -> the receptionist job (the referral
