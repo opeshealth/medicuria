@@ -73,6 +73,7 @@ function serve(over={}){
   else if(/\/provision$/.test(p)){const [,patient,encounter]=p.match(/longitudinal\/([^/]+)\/([^/]+)/);r={provisioned:true,patientId:patient,encounterId:encounter};}
   else if(/(encounter|adt)-commands$/.test(p)){if(body.expectedRevision!==revision){s=409;r={};}else{revision++;if(body.operation==="encounter.activate")world.stage="ACTIVE";if(body.operation==="encounter.request_admission")world.admission=true;r={revision};}}
   else if(/\/summary$/.test(p)&&/longitudinal/.test(p)){const [,patient,encounter]=p.match(/longitudinal\/([^/]+)\/([^/]+)/);r={patientId:patient,encounterId:encounter,data:{revision,stage:world.stage,admissionRequested:!!world.admission}};}
+  else if(own?.refuse){s=own.refuse;r={code:own.code};}
   else if(own!==undefined){if(typeof own==="number"){s=own;r={error:"refused"};}else r=own;}
   else if(/beds\/proxy\/occupancy/.test(p))r={wards:[{wardId:T,ward:"MED",name:"Medicine",free:2,occupied:0}]};
   else if(/critical\/open/.test(p))r={notifications:world.critical};
@@ -379,6 +380,69 @@ test("Prescribe: refused by the service, the form keeps what was written and the
  let first=true;const {page,drafts,send}=await prescribing(()=>{if(first){first=false;return 503;}return undefined;});
  await send();assert.ok(document.querySelector("[data-rx-chosen]"),"nothing written is lost");
  await send();assert.equal(drafts(),1);assert.match(document.body.textContent,/Prescription sent to the pharmacy\./);await page.close();
+});
+/** A hospital service that holds a prescription because an allergy is written in words, as MedicationJdbc.sign does; it keeps what was signed. */
+async function stopped({reasons=["BENEFIT_OUTWEIGHS_RISK","TOLERATED_BEFORE"],matches=[],locale="en",lose=false,right=true}={}){
+ const coded=(system,code)=>({system,code}),amount=(value,unitCode)=>({value,unitSystem:"urn:x:units",unitCode}),D="d".repeat(64);
+ const kept={drafts:0,signed:null,assessed:false,refusals:0};
+ serve({route:(p,m,b)=>{
+  if(/allergyCheck/.test(p))return {patientId:P,allergies:[{allergyId:H,version:1,substance:"Latex gloves and catheters",type:"ALLERGY",criticality:"HIGH",verificationStatus:"UNCONFIRMED"}],confirmationRequired:true,allergyListDigest:D,allergyStatus:"RECORDED"};
+  if(/interactionList/.test(p))return {status:"ACTIVE"};
+  if(/interactionScreen/.test(p))return {blocked:false,overrideRequired:false,acknowledgementRequired:false,overrideReasonCodes:[],ruleOverrideReasonCodes:reasons};
+  if(/entryRoutes/.test(p))return {entryRoute:"ORAL",choices:[coded("urn:x:r","ORAL")]};
+  if(/formulary\?/.test(p))return {items:[{id:H,versionNo:3,formulation:"tablet"}]};
+  if(/medication\/proxy\/draft$/.test(p)&&m==="POST"){kept.drafts++;return {orderId:R,status:"DRAFT"};}
+  if(/medication\/proxy\/assess/.test(p)&&m==="POST"){kept.assessed=true;return {outcome:"REVIEW_REQUIRED",unknownInputs:[],doctorMayProceed:false};}
+  if(/medication\/proxy\/authorize/.test(p)&&m==="POST"){
+   if(!b.overrideReasonCode){kept.refusals++;return {refuse:409,code:"review_required"};}
+   if(!right)return {refuse:403,code:"forbidden"};
+   if(!reasons.includes(b.overrideReasonCode))return {refuse:409,code:"override_not_permitted"};
+   kept.signed=b;return lose?503:{orderId:R,status:"AUTHORIZED"};}
+  if(/medication\/proxy\/detail/.test(p))return {orderId:R,status:kept.signed?"AUTHORIZED":"DRAFT",version:1,currentRevision:1,formularyEntryId:H,medicationDisplay:"Paracetamol 500 mg",dose:amount("500","MG"),
+   route:coded("urn:x:r","ORAL"),frequency:coded("urn:x:f","TDS"),dispenseQuantity:amount("9","UNIT"),indicationText:"Fever",allergyMatches:matches,allergyMatchReasonRequired:matches.length>0,
+   assessments:kept.assessed?[{outcome:"REVIEW_REQUIRED",findings:[{code:"UNCODED_ALLERGY_NOT_EVALUATED",severity:"WARNING",detailRef:"m07:allergy-list"}]}]:[]};
+  return undefined;}});
+ const {ConsultationDrawers}=real("apps/web/components/consultation/ConsultationDrawers.tsx"),nop=()=>{},again={orderId:G,turn:1};
+ const patient={patientId:P,encounterId:V,name:"Synthetic One",dob:null,age:30,sex:"Female",wardBed:"Outpatient",allergies:["Latex gloves and catheters"],allergyGap:null,activeDx:[]};
+ const page=await show(h(ConsultationDrawers,{note:{state:noteState},kind:"rx",locale,patient,again,onClose:nop,onNoteSaved:nop,onDxSaved:nop,onRxSaved:nop,onLabSaved:nop,onImgSaved:nop}));await wait(400);
+ await act(async()=>document.querySelector("#cvw-rx-al-read").click());
+ return {page,kept,ask:()=>document.querySelector("#cvw-rx-stop"),send:async()=>{await press(anyButton(locale==="fr"?"Prescrire et envoyer à la pharmacie":"Prescribe and send to pharmacy"));await wait(400);}};
+}
+test("Prescribe with an allergy written in words: the form asks for the hospital's reason, the next press signs the same prescription with it",async()=>{
+ const {page,kept,ask,send}=await stopped();
+ assert.equal(ask(),null,"nothing is asked before the service asks");await send();
+ assert.equal(kept.signed,null);assert.ok(ask(),"the reason is asked in the form");assert.equal(ask().value,"","no reason is chosen for the doctor");assert.equal(document.activeElement,ask(),"the question is in view");
+ assert.deepEqual([...ask().options].map(o=>o.textContent),["Choose a reason","The benefit outweighs the risk","Tolerated before"]);
+ assert.match(document.querySelector("[data-stop-reason]").textContent,/written in words.*Recorded allergies: Latex gloves and catheters\./);assert.ok(document.querySelector("#cvw-rx-al-read").checked,"what was ticked stays");
+ await send();assert.equal(kept.refusals,1,"without a reason nothing is sent again");assert.equal(kept.signed,null);
+ await type("#cvw-rx-stop","TOLERATED_BEFORE");await send();
+ assert.equal(kept.signed.overrideReasonCode,"TOLERATED_BEFORE");assert.equal(kept.signed.allergiesReadDigest,"d".repeat(64));assert.equal(kept.drafts,1,"one prescription");
+ assert.match(document.body.textContent,/Prescription sent to the pharmacy\./);assert.equal(ask(),null);await page.close();
+});
+test("Prescribe with a matching allergy too: its own written reason is asked first and both reach the service",async()=>{
+ const {page,kept,ask,send}=await stopped({matches:[{allergyId:H,substance:"Paracetamol",kind:"SAME_SUBSTANCE",family:null}]});
+ await send();assert.ok(document.querySelector("#cvw-rx-match"));assert.equal(ask(),null);assert.equal(kept.refusals,0);
+ await type("#cvw-rx-match","Taken before without harm");await send();assert.ok(ask());assert.equal(document.querySelector("#cvw-rx-match").value,"Taken before without harm");
+ await type("#cvw-rx-stop","BENEFIT_OUTWEIGHS_RISK");await send();
+ assert.equal(kept.signed.allergyMatchReason,"Taken before without harm");assert.equal(kept.signed.overrideReasonCode,"BENEFIT_OUTWEIGHS_RISK");assert.equal(kept.drafts,1);await page.close();
+});
+test("Prescribe: the answer to the signature is lost, the service holds it, and no second prescription is written",async()=>{
+ const {page,kept,send}=await stopped({lose:true});
+ await send();await type("#cvw-rx-stop","TOLERATED_BEFORE");await send();
+ assert.match(document.body.textContent,/Prescription sent to the pharmacy\./);await send();assert.equal(kept.drafts,1);await page.close();
+});
+test("Prescribe: a reason given for one prescription is not carried to a changed one",async()=>{
+ const {page,kept,ask,send}=await stopped();
+ await send();await type("#cvw-rx-stop","TOLERATED_BEFORE");
+ const dose=[...document.querySelectorAll(".cvw-form input")].find(i=>i.value==="500");dose.id="the-dose";await type("#the-dose","1000");await send();
+ assert.equal(kept.signed,null,"asked again");assert.equal(ask().value,"");await page.close();
+});
+test("Prescribe: with an empty list the form says who fills it in, in both languages; without the right it says so",async()=>{
+ for(const [locale,words] of [["en",/list of reasons is still empty\. Ask the pharmacist.*head pharmacist to approve/],["fr",/liste des motifs de l’hôpital est encore vide\. Demandez au pharmacien.*pharmacien responsable/]]){
+  const {page,kept,ask,send}=await stopped({reasons:[],locale});await send();assert.equal(ask(),null);assert.equal(kept.signed,null);assert.match(document.body.textContent,words);await page.close();}
+ const {page,kept,send}=await stopped({right:false});await send();await type("#cvw-rx-stop","TOLERATED_BEFORE");await send();
+ assert.equal(kept.signed,null);assert.match(document.body.textContent,/your account may not go on past it/);await page.close();
+ const fr=await stopped({locale:"fr"});await fr.send();assert.match(document.querySelector("[data-stop-reason]").textContent,/Un contrôle de sécurité demande votre motif.*en toutes lettres.*Allergies enregistrées : Latex gloves and catheters\..*Choisir un motif/);await fr.page.close();
 });
 /** Asking for blood, for a patient of one consultation. The same press after the answer must not order the blood again. */
 test("Blood: a second press after the request was sent makes no second request; a refused request keeps what was written",async()=>{

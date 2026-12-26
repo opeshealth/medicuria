@@ -16,6 +16,7 @@ import {askClearNumber} from "../../lib/clear-number";
 import {weightInKg} from "../../lib/pharmacy/dose-line.mjs";
 import {matchReasonReady,type AllergyMatch} from "../../lib/medication/allergy-match.mjs";
 import {dispenseUnitNeeded,notSentText,sendToPharmacy} from "../../lib/medication/send-to-pharmacy.mjs";
+import {stopFindings,type StopFinding} from "../../lib/medication/stop-reason.mjs";
 import {unknownTick} from "../../lib/medication/unknown-inputs.mjs";
 import {prescribeAgain} from "../../lib/medication/prescribe-again.mjs";
 import {imaging} from "../../lib/imaging/client";
@@ -34,6 +35,7 @@ import {TerminologyPicker} from "../medication/TerminologyPicker";
 import {MoreDetails} from "../lab/MoreDetails";
 import {RoutePicker} from "../medication/RoutePicker";
 import {AllergyMatchNotice,AllergyReading,type AllergyChoice} from "../medication/AllergyReading";
+import {StopReason} from "../medication/StopReason";
 import {PatientTaskLink} from "../encounters/PatientTaskLink";
 import {OfferedImagingPicker,type OfferedExam} from "../imaging/OfferedImagingPicker";
 import {InFrontDialog} from "../dashboards/kit";
@@ -69,6 +71,8 @@ export type DrawerPatient={
  inBed?:boolean;
  /** The last weight measured, with its unit and time; null when none was read. */
  weight?:{value:string;unit:string;at:string}|null;
+ /** The weights could not all be read: the form then says so and proposes none, instead of saying that there is none. */
+ weightUnread?:boolean;
  allergies:string[];
  /** When no allergy is named: why it is not known, in words; null when the service says "no known allergies". */
  allergyGap:string|null;
@@ -221,6 +225,8 @@ export function ConsultationDrawers({
  const [unknownAsk,setUnknownAsk]=useState<string[]>([]);const [unknownTicked,setUnknownTicked]=useState(false);
  // The medicine matches a recorded allergy (said by the service): the prescriber writes why they go on. Cleared after every sending and with the medicine.
  const [matchAsk,setMatchAsk]=useState<AllergyMatch[]>([]);const [matchWhy,setMatchWhy]=useState("");
+ // A safety check held the draft and asks for a reason of the hospital's list. The choice belongs to this one draft and starts empty.
+ const [stopAsk,setStopAsk]=useState<{of:"rule_reason_needed"|"interaction_override";reasons:string[];findings:StopFinding[]}|null>(null);const [ruleWhy,setRuleWhy]=useState("");const [ixWhy,setIxWhy]=useState("");
  // A draft that waits only for a tick: sending again uses it instead of writing a second prescription.
  const unsent=useRef<{intent:string;orderId:string}|null>(null);
  const againTurn=again?.turn??0,againOrder=again?.orderId??"";
@@ -358,7 +364,7 @@ export function ConsultationDrawers({
   lab:{catalog:labCatalog,selected:labSelected,toggle:code=>{setFeedback(null);setLabSelected(prev=>prev.includes(code)?prev.filter(x=>x!==code):[...prev,code]);},send:()=>sendLab()},
   img:{exam:imgExam,choose:x=>{setImgExam(x);setScrAnswers({});setScrOutcome("");setScrWhy("");if(!x)setImgQuestion("");},question:imgQuestion,setQuestion:setImgQuestion},
   // Another medicine starts from an empty form: a dose, route or duration written for the one before is never carried over.
-  rx:{choose:(entry,version,formulation,name="")=>{setRxName({entry:name?entry:"",name});if(entry===rx.entry&&version===rx.version)return;unsent.current=null;setTried(false);setUnknownAsk([]);setUnknownTicked(false);setMatchAsk([]);setMatchWhy("");setIxTicked(false);
+  rx:{choose:(entry,version,formulation,name="")=>{setRxName({entry:name?entry:"",name});if(entry===rx.entry&&version===rx.version)return;unsent.current=null;setTried(false);setUnknownAsk([]);setUnknownTicked(false);setMatchAsk([]);setMatchWhy("");setStopAsk(null);setRuleWhy("");setIxWhy("");setIxTicked(false);
    setRx({entry,version,formulation,priority:"routine",dose:"",unitSystem:"",unitCode:"",routeSystem:"",routeCode:"",freqSystem:"",freqCode:"",asNeeded:false,duration:"",durationSystem:"",durationUnit:"",qty:"",qtySystem:"",qtyUnit:"",indication:"",notes:"",takeHome:false});}}};
  // The page keeps the same place in the tree with and without an open form, so nothing written on it is lost when one opens.
  const page=children?.(desk)??null;
@@ -444,11 +450,14 @@ export function ConsultationDrawers({
   // The reason and the instructions are kept as one line of 390 characters: a longer one is refused, so that no instruction is lost.
   const indicationText=rx.indication.trim()+(rx.notes.trim()?" — "+rx.notes.trim():"");
   const long=tooLong(fr?"fr":"en",fr?"Indication + instructions":"Indication + notes",indicationText,390);if(long){setFeedback({ok:false,msg:long});return;}
-  setBusy(true);setFeedback(null);
   const order={patientId:patient.patientId.toLowerCase(),encounterId:patient.encounterId.toLowerCase(),formularyEntryId:rx.entry,formularyVersion:Number(rx.version),priority:rx.priority,
    dose,route:{system:rx.routeSystem.trim(),code:rx.routeCode.trim()},frequency:{system:rx.freqSystem.trim(),code:rx.freqCode.trim()},asNeeded:rx.asNeeded,...(patient.inBed&&rx.takeHome?{category:"DISCHARGE"}:{}),
    ...(duration?{duration}:{}),...(bodyWeight?{weight:bodyWeight}:{}),dispenseQuantity:dispense,indicationText};
   const intent="rx "+JSON.stringify(order),commandId=intents.current.id(intent);
+  // A reason answers one draft only: when the prescription was changed, it is a new one and the check asks again.
+  const same=unsent.current?.intent===intent;
+  if(same&&stopAsk&&!(stopAsk.of==="interaction_override"?ixWhy:ruleWhy)){setFeedback({ok:false,msg:notSentText(stopAsk.of,fr)});return;}
+  setBusy(true);setFeedback(null);
   try{
    let o:Outcome<{orderId:string;status:string}>;
    if(unsent.current?.intent===intent)o={kind:"saved",value:{orderId:unsent.current.orderId,status:"DRAFT"}};
@@ -462,9 +471,9 @@ export function ConsultationDrawers({
    if(o.kind!=="saved"){show(o);return;}
    // One action: the saved draft is authorised straight away, so the pharmacy sees it. The service still decides (allergy, dose rules, interactions).
    const sent=await sendToPharmacy(medicationCall,o.value.orderId,intents.current.id("rxsend "+o.value.orderId),allergyRead.digest,ixTicked,
-    {acceptedUnknown:unknownTicked?unknownAsk:[],newId:uuidV4,allergyMatchReason:matchReasonReady(matchWhy)?matchWhy:""});
+    {acceptedUnknown:unknownTicked?unknownAsk:[],newId:uuidV4,allergyMatchReason:matchReasonReady(matchWhy)?matchWhy:"",ruleReason:same?ruleWhy:"",interactionReason:same?ixWhy:""});
    const missing=!sent.sent&&sent.reason==="inputs_unknown"?sent.unknown??[]:[];
-   const waiting=!sent.sent&&["interaction_not_acknowledged","inputs_unknown","allergy_match_reason_required"].includes(sent.reason);
+   const waiting=!sent.sent&&["interaction_not_acknowledged","inputs_unknown","allergy_match_reason_required"].includes(sent.reason)||!sent.sent&&!!sent.reasons?.length;
    const matched=!sent.sent&&sent.reason==="allergy_match_reason_required"?sent.matches??[]:[];
    setUnknownAsk(missing);setUnknownTicked(false);
    if(matched.length)setMatchAsk(matched);else if(!waiting){setMatchAsk([]);setMatchWhy("");}
@@ -472,11 +481,13 @@ export function ConsultationDrawers({
    if(waiting){if(!sent.sent&&sent.reason==="interaction_not_acknowledged")setIxAsk(true);}else{setAllergyTurn(n=>n+1);setIxTicked(false);}
    // The medicine's name and the review flag are the service's: read back, never composed here.
    const d=await medicationCall<Record<string,unknown>>("GET","detail/"+o.value.orderId);
+   const stopped=!sent.sent&&sent.reasons?.length&&(sent.reason==="rule_reason_needed"||sent.reason==="interaction_override")?{of:sent.reason,reasons:sent.reasons,findings:sent.reason==="rule_reason_needed"&&d.ok?stopFindings(d.data):[]} as const:null;
    const text=(k:string)=>d.ok&&typeof d.data?.[k]==="string"?d.data[k] as string:"";
    // The answer to the signature can be lost although it was recorded: what the service holds decides. While it is still a draft, or could not be
    // read, the next press goes on with this prescription instead of writing the same medicine a second time.
    const went=sent.sent||text("status")==="AUTHORIZED";
    unsent.current=!went&&(waiting||draftStillOpen(d.ok?d.data:null))?{intent,orderId:o.value.orderId}:null;
+   setStopAsk(went?null:stopped);if(went||!waiting||!same){setRuleWhy("");setIxWhy("");}else if(stopped?.of==="rule_reason_needed")setRuleWhy("");else if(stopped)setIxWhy("");
    onRxSaved({orderId:o.value.orderId,medication:text("medicationDisplay"),doseLine:`${dose.value} ${dose.unitCode} · ${routeWords(order.route.code,locale)} · ${frequencyWords(order.frequency.code,locale)}`,status:text("status")||(went?"AUTHORIZED":o.value.status),priority:rx.priority,
     openStop:false,reviewRequired:d.ok&&d.data?.reviewRequired===true,updatedAt:new Date().toISOString()});
    announceQueueChanged(); // this tab and other open billing tabs
@@ -645,6 +656,7 @@ export function ConsultationDrawers({
      <RoutePicker id="cvw-rx-r" lang={locale} entry={rx.entry} version={rx.version} invalid={tried} system={rx.routeSystem} code={rx.routeCode} onChange={(sys,c)=>setRx(x=>({...x,routeSystem:sys,routeCode:c}))} onWeightUnits={setWeightUnits}/>
      <label>{fr?"Poids (kg)":"Weight (kg)"}<input type="text" inputMode="decimal" value={weight} maxLength={8} disabled={!kg} aria-describedby="cvw-rx-kg" onChange={e=>setWeightTyped({of:patient.patientId,value:e.target.value})}/></label>
      <small id="cvw-rx-kg">{patient.weight?(fr?`Dernier poids mesuré : ${patient.weight.value} ${patient.weight.unit}, ${patient.weight.at}. Corrigez-le s’il a changé.`:`Last weight measured: ${patient.weight.value} ${patient.weight.unit}, ${patient.weight.at}. Correct it if it has changed.`)
+      :patient.weightUnread?(fr?"Le poids n’a pas pu être lu. Pesez le patient ou saisissez son poids actuel.":"The weight could not be read. Weigh the patient, or type the current weight.")
       :(fr?"Aucun poids enregistré. Pesez le patient, surtout un enfant.":"No weight recorded. Weigh the patient, above all a child.")}{rx.entry&&!kg&&(fr?" Les règles de dose de l’hôpital n’acceptent pas encore de poids : il n’est pas envoyé avec l’ordonnance.":" The hospital's dose rules do not accept a weight yet: it is not sent with the prescription.")}</small>
      <TerminologyPicker kind="frequency" id="cvw-rx-q" lang={locale} required systemLabel={fr?"Système de fréquence":"Frequency system"} codeLabel={fr?"Fréquence":"Frequency"} system={rx.freqSystem} code={rx.freqCode} onChange={(sys,c)=>setRx(x=>({...x,freqSystem:sys,freqCode:c}))}/>
      <div className="cvw-form-row">
@@ -668,6 +680,7 @@ export function ConsultationDrawers({
      <label>{fr?"Instructions pharmacien / patient":"Counseling / pharmacist notes"}<input type="text" value={rx.notes} maxLength={200} onChange={e=>setRxField("notes")(e.target.value)} placeholder={fr?"Ex: Prendre au milieu des repas…":"e.g. Take with meals, complete full course…"}/></label>
      </MoreDetails>
      <AllergyMatchNotice id="cvw-rx-match" matches={matchAsk} lang={locale} reason={matchWhy} onReason={setMatchWhy}/>
+     {stopAsk&&<StopReason key={stopAsk.of} id="cvw-rx-stop" lang={locale} findings={stopAsk.findings} allergies={patient.allergies} reasons={stopAsk.reasons} value={stopAsk.of==="interaction_override"?ixWhy:ruleWhy} onChange={stopAsk.of==="interaction_override"?setIxWhy:setRuleWhy} invalid={tried}/>}
      {unknownAsk.length>0&&<label className="cvw-check" htmlFor="cvw-rx-unknown"><input id="cvw-rx-unknown" type="checkbox" checked={unknownTicked} onChange={e=>setUnknownTicked(e.target.checked)}/>{unknownTick(unknownAsk,fr)}</label>}
      {ixAsk&&<label className="cvw-check" htmlFor="cvw-rx-ix"><input id="cvw-rx-ix" type="checkbox" required checked={ixTicked} onChange={e=>setIxTicked(e.target.checked)}/>{fr?"J’ai vérifié les interactions avec les autres médicaments du patient (l’hôpital n’a pas de liste d’interactions : le système n’a rien vérifié)":"I checked the interactions with the patient's other medicines (the hospital has no interaction list: the system checked nothing)"}</label>}
      <div className="cvw-drawer-foot">

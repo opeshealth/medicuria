@@ -16,6 +16,7 @@ import {useSidebarRoutes} from "../app-shell/ShellControls";
 import {finishWarnings,type FinishWarning} from "../../lib/consultation/active-problems.mjs";
 import {finishGate,seenResults,type FinishGate,type GateRead} from "../../lib/consultation/finish-gate.mjs";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
+import {everyPage} from "../../lib/clinical/vitals-line.mjs";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {newIntentKey,uuid} from "../../lib/clinical-bff";
 import {takeContext as takeTaskContext} from "../../lib/clinical-notes-and-diagnoses/task-context";
@@ -283,13 +284,16 @@ export function EncounterOverview({screen="M04-S02"}:{screen?:"M04-S02"|"M05-S01
   void (async()=>{
    const get=async(u:string):Promise<GateRead>=>{try{const r=await fetch(u,{method:"GET",headers:{Accept:"application/json"},credentials:"same-origin",cache:"no-store",redirect:"error",signal:AbortSignal.any([c.signal,AbortSignal.timeout(READ_TIMEOUT_MS)])});return {status:r.status,body:await r.json().catch(()=>null) as unknown};}catch{return {status:0,body:null};}};
    setGateWarn([]);
+   // Every page of the visit's notes: one that waits for a signature may stand on a later page.
+   const allNotes=async():Promise<GateRead>=>{let status=0;const notes=await everyPage("/api/clinical/longitudinal/"+visit.patient+"/"+visit.encounter+"/note-index",async a=>{const r=await get(a);status=r.status;return r.status===200?r.body:null;});
+    return notes?{status:200,body:{data:{notes}}}:{status:status===200?0:status,body:null};};
    const [lab,imaging,critical]=await Promise.all([
     get("/api/lab/proxy/patients/"+visit.patient+"/orders"),
     get("/api/imaging/proxy/patients/"+visit.patient.toLowerCase()+"/requests"),
     get("/api/lab/proxy/critical/open")]);
    if(c.signal.aborted)return;
    // What the record still lacks is said in the same place; it warns and never stops the doctor.
-   void Promise.all([get("/api/clinical/longitudinal/"+visit.patient+"/"+visit.encounter+"/note-index"),get("/api/diagnoses/proxy/lineage/"+visit.encounter)])
+   void Promise.all([allNotes(),get("/api/diagnoses/proxy/lineage/"+visit.encounter)])
     .then(([notes,diagnoses])=>{if(c.signal.aborted)return;
      setGateWarn(finishWarnings({notes,diagnoses}));
      // When the only unsigned note is the one signed on finishing, saying "not signed yet" would be wrong.

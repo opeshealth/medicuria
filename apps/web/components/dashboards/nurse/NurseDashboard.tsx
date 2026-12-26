@@ -27,6 +27,7 @@ import {medicationCall} from "../../../lib/medication/client";
 import {listIncidents} from "../../../lib/nursing/incidents";
 import {NurseSheetButton,useNurseSheet} from "../../nursing/NursePrintSheet";
 import {prepareBedsideCapture,sendBedsideCapture,type BedsideCapture,type VitalEntry} from "../../../lib/observations/bedside-capture";
+import {readOpenAlerts} from "../../../lib/nursing/patient-alerts.mjs";
 import {heldWords} from "../../../lib/observations/vital-set.mjs";
 import {observationSessionBoundary} from "../../../lib/clinical-notes-and-diagnoses/observation-handoff";
 import {homeTime,showTime,useFacilityProfile} from "../../../lib/facility-profile";
@@ -255,6 +256,8 @@ async function readList(key:string,url:string,signal:AbortSignal):Promise<Read<a
  try{
   const res=await fetch(url,{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",signal});
   let body:unknown=null;try{body=await res.json();}catch{body=null;}
+  // The alerts come oldest first, 50 at a time: a new critical one may stand on a later page. When not all were read, the count keeps its "+".
+  if(key==="observations"&&res.status===200&&(body as {nextCursor?:unknown}|null)?.nextCursor){const items=await readOpenAlerts((u,i)=>fetch(u,{...i,signal}));if(items)body={items,nextCursor:null};}
   return withExtraFields(key,body,readPhase(res.status,body,parserFor(key)));
  }catch{return {phase:"unavailable"};}
 }

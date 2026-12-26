@@ -89,3 +89,18 @@ test("a refused admission, bed or discharge step says what is missing, not 'try 
     assert.match(board, new RegExp(` ${code}:\\{en:"[^"]{30,}",fr:"[^"]{30,}"\\}`), code);
   assert.match(board, /BED_REFUSED\[r\.error\]\?\.\[lang\]\?\?serverMessage\(r\.error,lang\)/);
 });
+
+test("a safety rule or an interaction that needs a reason names the hospital's list; only a listed reason is sent", async () => {
+  const screen = (x) => ok({ ruleOverrideReasonCodes: ["TOLERATED_BEFORE"], ...x }), refuse = (b) => (b.overrideReasonCode ? ok({}) : no(409, "review_required"));
+  const f = fake({ detail: draft, interactionScreen: screen(), authorize: refuse });
+  for (const ruleReason of ["", "MADE_UP"]) assert.deepEqual(await sendToPharmacy(f.call, "o1", "c1", undefined, false, { ruleReason }), { sent: false, reason: "rule_reason_needed", reasons: ["TOLERATED_BEFORE"] });
+  assert.ok(!f.calls.some((c) => c.body?.overrideReasonCode));
+  assert.deepEqual(await sendToPharmacy(f.call, "o1", "c1", undefined, false, { ruleReason: "TOLERATED_BEFORE" }), { sent: true });
+  const ix = fake({ detail: draft, interactionScreen: screen({ overrideRequired: true, overrideReasonCodes: ["MONITORED"] }), authorize: ok({}) });
+  assert.deepEqual(await sendToPharmacy(ix.call, "o1", "c1"), { sent: false, reason: "interaction_override", reasons: ["MONITORED"] });
+  assert.deepEqual(await sendToPharmacy(ix.call, "o1", "c1", undefined, false, { interactionReason: "MONITORED" }), { sent: true });
+  assert.equal(ix.calls.at(-1).body.interactionOverrideReasonCode, "MONITORED");
+  for (const s of [{ ruleOverrideReasonCodes: [] }, { overrideRequired: true, overrideReasonCodes: [] }]) assert.deepEqual(await sendToPharmacy(fake({ detail: draft, interactionScreen: screen(s), authorize: refuse }).call, "o1", "c1"), { sent: false, reason: "reason_list_empty" });
+  assert.equal((await sendToPharmacy(fake({ detail: draft, interactionScreen: screen({ blocked: true }), authorize: ok({}) }).call, "o1", "c1", undefined, false, { ruleReason: "TOLERATED_BEFORE" })).reason, "interaction_blocked", "a stop without a way through stays a stop");
+  for (const r of ["rule_reason_needed", "reason_list_empty", "reason_not_permitted", "override_not_permitted"]) for (const fr of [false, true]) assert.notEqual(notSentText(r, fr), notSentText("unavailable", fr), r);
+});

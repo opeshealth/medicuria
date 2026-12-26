@@ -22,6 +22,7 @@ import {EncounterPicker,PatientPicker,patientLabel,usePatientIdentities} from ".
 import {printElement} from "../../../consultation/print-document";
 import {useJsonRead} from "../DrawnMore";
 import {INCIDENT_CATEGORIES,INCIDENT_SEVERITIES,incidentBody,incidentNo,incidentRefusal,incidentsCall,listIncidents,type IncidentRow} from "../../../../lib/nursing/incidents";
+import {allReadings} from "../../../../lib/clinical/vitals-line.mjs";
 import {uuidV4} from "../../../../lib/uuid";
 import {documentError,storeDocument} from "../../../../lib/document-store/client";
 import {StoredDocuments} from "../../../document-store/StoredDocuments";
@@ -93,7 +94,9 @@ const harmTone=(sev:string)=>sev==="NO_HARM"?"ok" as const:sev==="MINOR"?"warn" 
 const parts=(v:string|null)=>v?v.split("; ").map(x=>x.trim()).filter(Boolean):[];
 
 type Reading={code:string;value:string;unit:string;at:string};
-const VITALS=[["BP_SYSTOLIC","TA max","BP systolic"],["BP_DIASTOLIC","TA min","BP diastolic"],["HEART_RATE","Pouls","Pulse"],["BODY_TEMPERATURE","Température","Temperature"],["SPO2","SpO₂","SpO₂"]] as const;
+const VITALS=[["BP_SYSTOLIC","TA max","BP systolic"],["BP_DIASTOLIC","TA min","BP diastolic"],["HEART_RATE","Pouls","Pulse"],["BODY_TEMPERATURE","Température","Temperature"],["SPO2_ROOM_AIR","SpO₂ à l’air ambiant","SpO₂ on room air"],["SPO2_ON_OXYGEN","SpO₂ sous oxygène","SpO₂ on oxygen"],["SPO2","SpO₂","SpO₂"]] as const;
+/** Oxygen is written on room air or on oxygen: the first of them after the event is shown, with its own words. */
+const firstOxygen=(list:Reading[])=>{const oxygen=list.filter(x=>x.code.startsWith("SPO2")).sort((a,b)=>Date.parse(a.at)-Date.parse(b.at));return list.filter(x=>!oxygen.includes(x)||x===oxygen[0]);};
 /** The first reading of each vital sign measured after the event, from the record of the visit named on the report (the chart's own read). */
 function VitalsAfter({row,lang}:{row:IncidentRow;lang:Lang}){
  const t=TEXT[lang],[state,setState]=useState<{phase:"reading"|"ready"|"failed";list:Reading[]}>({phase:"reading",list:[]});
@@ -101,15 +104,14 @@ function VitalsAfter({row,lang}:{row:IncidentRow;lang:Lang}){
  useEffect(()=>{
   if(!patient||!visit||!since)return;
   const c=new AbortController(),from=Date.parse(since);
-  const base="/api/clinical/longitudinal/"+encodeURIComponent(patient)+"/"+encodeURIComponent(visit)+"/observations?limit=100&code=";
+  const base="/api/clinical/longitudinal/"+encodeURIComponent(patient)+"/"+encodeURIComponent(visit);
   void Promise.all(VITALS.map(async([code]):Promise<Reading|null>=>{
-   const r=await fetch(base+code,{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"},signal:c.signal});
-   if(!r.ok)throw new Error("vitals_unavailable");
-   const b=await r.json() as {data?:{observations?:{value?:unknown;unit?:unknown;measuredAt?:unknown;status?:unknown}[]}};
-   const after=(b.data?.observations??[]).filter(o=>typeof o.value==="string"&&typeof o.measuredAt==="string"&&Date.parse(o.measuredAt)>=from&&!["CORRECTED","INVALIDATED","REJECTED"].includes(String(o.status)))
+   const rows=await allReadings(base,code,async a=>{const r=await fetch(a,{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"},signal:c.signal});return r.ok?r.json():null;});
+   if(!rows)throw new Error("vitals_unavailable");
+   const after=rows.filter(o=>typeof o.value==="string"&&typeof o.measuredAt==="string"&&Date.parse(o.measuredAt)>=from&&!["CORRECTED","INVALIDATED","REJECTED"].includes(String(o.status)))
     .sort((x,y)=>Date.parse(String(x.measuredAt))-Date.parse(String(y.measuredAt)))[0];
    return after?{code,value:String(after.value),unit:typeof after.unit==="string"?after.unit:"",at:String(after.measuredAt)}:null;
-  })).then(v=>{if(!c.signal.aborted)setState({phase:"ready",list:v.filter((x):x is Reading=>x!==null)});}).catch(()=>{if(!c.signal.aborted)setState({phase:"failed",list:[]});});
+  })).then(v=>{if(!c.signal.aborted)setState({phase:"ready",list:firstOxygen(v.filter((x):x is Reading=>x!==null))});}).catch(()=>{if(!c.signal.aborted)setState({phase:"failed",list:[]});});
   return()=>c.abort();
  },[patient,visit,since]);
  // What the reporter wrote comes first; the readings of the chart are added under it.

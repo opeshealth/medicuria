@@ -1,6 +1,7 @@
 "use client";
 /** All reads of the doctor's home and lists: queue, patients, results, beds, follow-ups, through the existing proxies. Reads only. Each read keeps its
  * own state, so one refused or failed list never hides the others or reads as empty. */
+import {readOpenAlerts} from "../../../lib/nursing/patient-alerts.mjs";
 import {useEffect,useMemo,useRef,useState} from "react";
 import type {ShellState} from "../../../lib/app-shell/load-shell-state";
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
@@ -103,7 +104,10 @@ export function useDoctorData(state:ShellState,day?:string|null,view:DoctorView=
     const {status,body}=await getJson(sourceUrl(source,now,zone),signal);
     let rows=status>=200&&status<300?source.parse(body):null;
     if(rows&&reviews&&source.id==="labResults")rows=notReviewed(rows as Result[],(await reviews).body);
-    const phase=readPhase(status,rows);
+    // The alerts come oldest first, 50 at a time: a new critical one may stand on a later page. Not all read: the first ones stay, and the list is said to be unread.
+    let whole=true;
+    if(rows&&source.id==="alerts"&&(body as {nextCursor?:unknown}).nextCursor){const items=await readOpenAlerts((u,i)=>fetch(u,{...i,signal}));if(items)rows=source.parse({items});else whole=false;}
+    const phase=readPhase(status,whole?rows:null);
     if(!signal.aborted){setPhases(p=>({...p,[source.id]:phase}));if(rows!==null)setData(d=>({...d,[source.id]:rows}));}
     if(!signal.aborted&&rows&&view==="home"&&namesConnected&&(source.id==="labCritical"||source.id==="imagingResults"||source.id==="labResults"))
      early.push(readNames(patientsToName(homePatients({[source.id]:rows} as Data))));

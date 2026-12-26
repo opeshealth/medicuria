@@ -51,6 +51,7 @@ import {PatientDemographicsCard} from "../encounters/PatientDemographicsCard";
 import {PatientSummaryCard} from "./PatientSummaryCard";
 import {DoctorPharmacyQuestions} from "../pharmacy/DoctorPharmacyQuestions";
 import type {TriageRead} from "../triage/QueueTriageRecord";
+import {allReadings,everyPage} from "../../lib/clinical/vitals-line.mjs";
 import {withTriageReadings} from "../../lib/consultation/triage-vitals.mjs";
 import {triageRows} from "../../lib/consultation/triage-rows.mjs";
 import {triageNews} from "../../lib/triage-news.mjs";
@@ -235,10 +236,11 @@ const latestTime=(tiles:{found:{row:Obs|null}[]}[])=>tiles.flatMap(x=>x.found.ma
 const isCritical=(o?:Obs)=>o?.interpretation==="CRITICAL_LOW"||o?.interpretation==="CRITICAL_HIGH";
 const str=(v:unknown)=>typeof v==="string"&&v.trim()?v.trim():"";
 
+/** The newest reading that counts, as every other page picks it: an older verified value never stands in front of a newer one. */
 function latest(rows:Obs[]):Obs|null{
- const time=(o:Obs)=>Date.parse(o.measuredAt)||0;
- const pick=(list:Obs[])=>list.reduce<Obs|null>((a,o)=>!a||time(o)>time(a)?o:a,null);
- return pick(rows.filter(o=>o.status==="VERIFIED"))??pick(rows.filter(o=>!/^(REJECTED|INVALIDATED|CORRECTED|SUPERSEDED)/.test(o.status)));
+ const time=(o:Obs)=>Date.parse(o.measuredAt)||0,sure=(o:Obs)=>o.status==="VERIFIED"?1:0;
+ return rows.filter(o=>!/^(REJECTED|INVALIDATED|CORRECTED|SUPERSEDED)/.test(o.status))
+  .reduce<Obs|null>((a,o)=>!a||time(o)>time(a)||time(o)===time(a)&&sure(o)>sure(a)?o:a,null);
 }
 
 async function fetchStatus(url:string,signal:AbortSignal):Promise<{status:number;body:unknown}>{
@@ -372,7 +374,7 @@ export default function ConsultationOverview({
  const [allergyState,setAllergyState]=useState<string|null>(null);
  /** Laboratory test names from the hospital's active test list; a test not listed keeps its code. */
  const [testNames,setTestNames]=useState<Record<string,string>>({});
- const [obs,setObs]=useState<Record<string,Obs[]>>({});
+ const [obs,setObs]=useState<Record<string,Obs[]>>({}),[obsUnread,setObsUnread]=useState<ReadonlySet<string>>(new Set());
  const [done,setDone]=useState(false);
  const [chart,setChart]=useState("");
  const [chartCode,setChartCode]=useState("");
@@ -457,7 +459,7 @@ export default function ConsultationOverview({
   const visitKey=pidLower+"/"+encounterId.toLowerCase();
   if(shownVisit.current!==visitKey){
   shownVisit.current=visitKey;
-  setPlacement(null);setAllergies([]);setAllergyState(null);setObs({});setNotes(null);setDone(false);setChart("");setOpenNotes({});setReadingNote("");setSavedHere(new Set());
+  setPlacement(null);setAllergies([]);setAllergyState(null);setObs({});setObsUnread(new Set());setNotes(null);setDone(false);setChart("");setOpenNotes({});setReadingNote("");setSavedHere(new Set());
   setDxStatus("loading");setDiagnoses([]);setLongDx(null);
   setMedStatus("loading");setMedOrders([]);setDispenses({});
   setLabStatus("loading");setLabOrders([]);setLabResults({});
@@ -491,16 +493,17 @@ export default function ConsultationOverview({
    });
 
    // 4. Note index
-   const noteIndex=getJson(base+"note-index",signal).then(v=>{
-    const list=(v?.data as {notes?:NoteMeta[]}|undefined)?.notes;
-    if(!signal.aborted)setNotes(Array.isArray(list)?list:null);
+   const noteIndex=everyPage<NoteMeta>(base+"note-index",a=>getJson(a,signal)).then(list=>{
+    if(!signal.aborted)setNotes(list);
    });
 
    // 5. Vitals observations (all 12 codes)
    const codes=VITALS.flatMap(v=>v.codes);
-   const reads=codes.map(code=>getJson(base+"observations?code="+encodeURIComponent(code)+"&limit=50",signal).then(v=>{
-    const rows=(v?.data as {observations?:Obs[]}|undefined)?.observations;
-    if(Array.isArray(rows)&&rows.length&&!signal.aborted)setObs(prev=>({...prev,[code]:rows}));
+   const reads=codes.map(code=>allReadings(base.slice(0,-1),code,a=>getJson(a,signal)).then(rows=>{
+    if(signal.aborted)return;
+    // A sign that was not read in full leaves the page and is named as not read: an older value never stays there as the latest one.
+    setObsUnread(prev=>{if(prev.has(code)===!rows)return prev;const next=new Set(prev);if(rows)next.delete(code);else next.add(code);return next;});
+    setObs(prev=>{if(rows?.length)return {...prev,[code]:rows};if(!(code in prev))return prev;const {[code]:_gone,...rest}=prev;return rest;});
    }));
 
    // 6. Encounter diagnoses
@@ -736,13 +739,15 @@ export default function ConsultationOverview({
 
  // The triage nurse's readings belong to this visit: they count, and show, beside the ones taken since.
  const triageObs=page?.triageRead?.observations;
- const readings=useMemo(()=>withTriageReadings(obs,triageObs),[obs,triageObs]);
+ const readings=useMemo(()=>Object.fromEntries(Object.entries(withTriageReadings(obs,triageObs)).filter(([code])=>!obsUnread.has(code))) as Record<string,Obs[]>,[obs,triageObs,obsUnread]);
  const tiles=useMemo(()=>VITALS.map(v=>{
   const found=v.codes.map(c=>({code:c,row:latest(readings[c]??[])}));
   if(found.every(f=>!f.row))return null;
   return {def:v,found};
  }).filter((x):x is NonNullable<typeof x>=>x!==null),[readings]);
 
+ const unreadSigns=VITALS.filter(v=>v.codes.some(c=>obsUnread.has(c))).map(v=>v[locale]);
+ const vitalsUnread=unreadSigns.length?<p className="cvw-muted" role="status" data-vitals-unread="">{(locale==="fr"?"Non lu : ":"Not read: ")+unreadSigns.join(", ")}. <button type="button" className="sm cvw-noprint" onClick={()=>setReload(n=>n+1)}><RefreshCw aria-hidden="true"/>{t.retry}</button></p>:null;
  const chartDef=tiles.find(x=>x.def.key===chart)??tiles[0]??null;
  const chartRows=chartDef?chartDef.found.find(f=>f.row)?.code:undefined;
  const activeChartCode=chartCode&&chartDef?.def.codes.some(c=>c===chartCode)?chartCode:chartRows;
@@ -802,14 +807,14 @@ export default function ConsultationOverview({
   age:identity?.age??null,
   sex:/^m/i.test(identity?.sex??"")?(locale==="fr"?"Homme":"Male"):/^f/i.test(identity?.sex??"")?(locale==="fr"?"Femme":"Female"):"—",
   inBed:Boolean(placement&&typeof placement==="object"&&placement.bed),
-  weight:(()=>{const w=tiles.find(x=>x.def.key==="wt")?.found.find(f=>f.row)?.row;return w?{value:String(w.value),unit:w.unit??"",at:showTime(w.measuredAt)}:null;})(),
+  weight:(()=>{const w=tiles.find(x=>x.def.key==="wt")?.found.find(f=>f.row)?.row;return w?{value:String(w.value),unit:w.unit??"",at:showTime(w.measuredAt)}:null;})(),weightUnread:obsUnread.has("BODY_WEIGHT"),
   wardBed:placement&&typeof placement==="object"?[placement.ward,placement.bed?`${t.bed} ${placement.bed}`:""].filter(Boolean).join(" · "):placement==="none"?t.outpatient:"—",
   allergies:liveAllergies.map(e=>e.substance.display||e.substance.text||"").filter(Boolean),allergyGap,
   activeDx:dxStatus==="ready"?activeDx.map(d=>({code:d.code,display:d.display})):null,
   requests:labStatus==="ready"&&imgStatus==="ready"?[
    ...labOrders.filter(o=>o.encounter.toLowerCase()===encounterId.toLowerCase()&&!/CANCEL|REJECT|ENTERED_IN_ERROR/i.test(o.status)).map(o=>({what:o.tests.map(x=>testLabel(x,testNames)).join(", ")||"—",indication:o.indication??"",priority:o.priority?stateLabel(o.priority,locale):"",at:o.requestedAt?showTime(o.requestedAt):""})),
    ...imgRequests.filter(r=>r.encounter.toLowerCase()===encounterId.toLowerCase()&&!/CANCEL|REJECT/i.test(r.lifecycleState)).map(r=>({what:r.procedureDisplay,indication:r.question??"",priority:"",at:""}))]:null,
- }),[record,tiles,patientId,encounterId,identity,locale,placement,t.bed,t.outpatient,liveAllergies,allergyGap,activeDx,dxStatus,labStatus,labOrders,testNames,imgStatus,imgRequests]);
+ }),[record,tiles,obsUnread,patientId,encounterId,identity,locale,placement,t.bed,t.outpatient,liveAllergies,allergyGap,activeDx,dxStatus,labStatus,labOrders,testNames,imgStatus,imgRequests]);
 
  const diagCount=(labStatus==="ready"?labOrders.length:0)+(imgStatus==="ready"?imgRequests.length+imgResults.length:0);
  const hasCritDiag=imgResults.some(r=>r.criticalFinding)||Object.values(labResults).some(list=>list?.some(r=>interpTone(r.interpretation)==="urgent"));
@@ -871,6 +876,7 @@ export default function ConsultationOverview({
   if(!page)return null;
   // The newest reading of each sign, whether triage took it or this visit did.
   const triaged=page.triageRead?.observations??[],newest=(code:string)=>{
+   if(obsUnread.has(code))return null;
    const own=latest(obs[code]??[]),first=triaged.filter(o=>o.code===code).sort((a,b)=>(Date.parse(b.takenAt)||0)-(Date.parse(a.takenAt)||0))[0];
    return own&&(!first||(Date.parse(own.measuredAt)||0)>=(Date.parse(first.takenAt)||0))?{value:own.value,unit:own.unit,at:own.measuredAt,critical:isCritical(own)}
     :first?{value:String(first.value),unit:first.unit??"",at:first.takenAt,critical:false}:null;};
@@ -881,7 +887,9 @@ export default function ConsultationOverview({
   const points=triageNews(read.flatMap(x=>x.found.flatMap(f=>f.row?[{code:f.code,value:f.row.value,takenAt:f.row.at}]:[])),{age:identity?.age??null,pregnant})?.points??{};
   const tile=(key:string,label:string):VitalTile=>{
    const own=read.find(x=>x.v.key===key),oxygen=key==="spo2"?read.find(x=>x.v.key==="spo2o2"):undefined;
+   const unread=[own,oxygen].some(x=>x?.v.codes.some(c=>obsUnread.has(c)));
    const found=(oxygen?.found[0].row&&(!own?.found[0].row||Date.parse(oxygen.found[0].row.at)>Date.parse(own.found[0].row.at))?oxygen:own)?.found??[],one=found.find(f=>f.row)?.row;
+   if(unread)return {key,label,value:null,unit:"",at:"",abnormal:false,critical:false,unread:true};
    return {key,label,value:one?found.map(f=>f.row?.value??"—").join("/"):null,unit:one?.unit??"",at:one?showTime(one.at):"",abnormal:found.some(f=>f.row&&(points[f.code]??0)>0),critical:found.some(f=>f.row?.critical)};
   };
   const six=PAGE_VITALS.map(([key,en,fr])=>tile(key,locale==="fr"?fr:en));
@@ -971,7 +979,8 @@ export default function ConsultationOverview({
     <section className="cvw-card" aria-labelledby="cvw-ov-vitals">
      <div className="cvw-card-head"><h3 className="cvw-h" id="cvw-ov-vitals"><HeartPulse aria-hidden="true"/>{t.sideVitals}</h3>
       {tiles.length>0&&<button type="button" className="sm cvw-noprint" onClick={()=>setActiveTab("vitals")}>{t.seeAll}</button>}</div>
-     {tiles.length===0?(done?<p className="cvw-muted">{t.noVitals}</p>:<StateMessage kind="loading" message={t.loading}/>):<>
+     {vitalsUnread}
+     {tiles.length===0?(done?(vitalsUnread?null:<p className="cvw-muted">{t.noVitals}</p>):<StateMessage kind="loading" message={t.loading}/>):<>
       <ul className="cvw-vitals">{tiles.map(({def,found})=>{
        const first=found.map(f=>f.row).find(Boolean) as Obs;
        const crit=found.some(f=>isCritical(f.row??undefined));
@@ -1044,7 +1053,8 @@ export default function ConsultationOverview({
    {/* What the triage nurse recorded (reason, assessment and her observations), next to the visit's own vitals. */}
    {triageSummary}
    <h3 className="cvw-h"><HeartPulse aria-hidden="true"/>{t.vitals}</h3>
-   {tiles.length===0?(done?nothing(t.noVitals):notReady("loading")):
+   {vitalsUnread}
+   {tiles.length===0?(done?(vitalsUnread?null:nothing(t.noVitals)):notReady("loading")):
     <ul className="cvw-tiles">{tiles.map(({def,found})=>{
      const rows=found.map(f=>f.row);
      const crit=rows.some(r=>isCritical(r??undefined));

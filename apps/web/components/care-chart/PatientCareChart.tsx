@@ -17,6 +17,7 @@ import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {bff,uuid} from "../../lib/clinical-bff";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
+import {allReadings} from "../../lib/clinical/vitals-line.mjs";
 import {interpretationText} from "../../lib/observations/source-reasons.mjs";
 import {
  KINDS,MAX_UNIT_TRACES,PERIODS,byKinds,combineReads,currentEncounter,defaultPeriod,encountersToRead,failureOf,groupByDay,inWindow,kindCounts,
@@ -143,10 +144,13 @@ export default function PatientCareChart(){
   void (async()=>{
    const outcomes:Read[]=[],found:Value[]=[];
    await Promise.allSettled(encounters.flatMap(e=>OBSERVATION_CODES.map(async c=>{
-    const r=await getJson("/api/clinical/longitudinal/"+ownerOf(e)+"/"+e+"/observations?code="+encodeURIComponent(c.code)+"&limit=100",signal);
-    const answer=r.ok?r.body as {patientId?:unknown;encounterId?:unknown;data?:{observations?:unknown}}:null;
-    const rows=answer&&answer.patientId===ownerOf(e)&&answer.encounterId===e&&Array.isArray(answer.data?.observations)?answer.data.observations as unknown[]:null;
-    outcomes.push(rows?r:r.ok?{ok:false,failure:"unavailable"}:r);
+    let last:Read={ok:false,failure:"unavailable"};
+    const rows=await allReadings("/api/clinical/longitudinal/"+ownerOf(e)+"/"+e,c.code,async a=>{
+     const r=await getJson(a,signal);last=r;
+     const answer=r.ok?r.body as {patientId?:unknown;encounterId?:unknown}:null;
+     return answer&&answer.patientId===ownerOf(e)&&answer.encounterId===e?answer:null;
+    }) as unknown[]|null;
+    outcomes.push(rows||!last.ok?last:{ok:false,failure:"unavailable"});
     if(rows)found.push(...observationEntries(rows,e).values as Value[]);
    })));
    if(signal.aborted)return;

@@ -6,6 +6,7 @@ import Link from "next/link";
 import {useRouter} from "next/navigation";
 import {dashboardProfile} from "../../../lib/app-shell/role-nav.mjs";
 import {Activity,Calendar,CalendarClock,ChartColumn,ChevronDown,ChevronRight,ChevronsDownUp,ChevronsUpDown,CircleDashed,ClipboardList,Clock,FilePen,FileText,FlaskConical,History,MousePointerClick,NotebookText,Pill,RefreshCw,Scissors,Search,Send,Siren,Stethoscope,TriangleAlert,User,Users,ArrowLeftRight,ArrowRight,X,Bell,type LucideIcon} from "lucide-react";
+import {RulesInForceLink} from "../../facility-configuration/FirstDayLink";
 import catalog from "../../../lib/app-shell/catalog.json";
 import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-intent";
 import {moduleLabel} from "../../../lib/app-shell/workforce-routes.mjs";
@@ -437,6 +438,7 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date(),who
     note={data.updatedAt?t.updated.replace("{t}",clock(data.updatedAt.toISOString())):undefined}/>
    <LargeActions data={data} lang={lang} t={t} statuses={state.statuses}/>
   </div>
+  <RulesInForceLink lang={lang}/>
 
   {/* One critical alert: unacknowledged critical results. A failed read behind it says so; it never reads as "nothing critical". */}
   {(critical.length>0||criticalDown)&&<div id="doctor-urgent" className={styles.urgent} data-doctor-urgent>

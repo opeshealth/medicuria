@@ -83,3 +83,10 @@ test("the triage priority list is proposed and approved here, by the pharmacists
  assert.match(roles,/^medconfigmaker\|clinical\|\|[^\n]*triage:policy_propose/m);assert.match(roles,/^medconfigchecker\|clinical\|\|[^\n]*triage:policy_review/m);
  assert.ok(job[0].split(",").includes("medconfigmaker"),"every pharmacist proposes");assert.ok(job[1].split(",").includes("medconfigchecker"),"the head pharmacist approves");
 });
+test("a second job as medical director finds the set-up on the doctor's home; nobody else sees the link",async()=>{
+ const {featureStatuses}=await import("../apps/web/lib/app-shell/module-status.mjs");
+ const of=permissions=>featureStatuses({content:{ok:true,permissions}})["read.rulesInForce"];
+ assert.equal(of(["m30:terminology_read","m30:activation_manage"]),"available");assert.equal(of(["m30:terminology_read","m30:activation_read"]),"role");assert.notEqual(featureStatuses({})["read.rulesInForce"],"available","unknown shows nothing");
+ assert.match(read("apps/web/components/facility-configuration/FirstDayLink.tsx"),/\["read\.rulesInForce"\]==="available"\?<FirstDayLink/);
+ assert.match(read("apps/web/components/dashboards/doctor/DoctorDashboard.tsx"),/<RulesInForceLink lang=\{lang\}\/>/);
+});

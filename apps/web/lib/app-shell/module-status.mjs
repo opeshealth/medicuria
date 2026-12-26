@@ -176,6 +176,8 @@ const READS=Object.freeze({
  "read.privacyOffice":["privacy",["m32:case_","m32:disclosure_","m32:retention_","m32:hold_manage","m32:erasure_","m32:evidence_request","m32:evidence_issue"]],
  "read.consentCreate":["privacy",["m32:directive_create"]],
  "read.competencies":["content",["m30:governance_read"]],
+ // Puts the prescribing rules in force (medical director), also as a second job: the doctor's home then shows the way to the set-up page.
+ "read.rulesInForce":["content",["m30:activation_manage"]],
  "read.operationsList":["content",["m30:catalogue_read","m30:stocklist_manage"]],
 });
 /**

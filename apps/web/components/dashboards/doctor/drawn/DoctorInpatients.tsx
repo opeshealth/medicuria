@@ -26,7 +26,7 @@ import {usePatientIdentities,patientLabel} from "../../../shared-pickers/pickers
 import {PatientTaskLink} from "../../../encounters/PatientTaskLink";
 import {OpenOrdersNotice} from "../../../encounters/OpenOrdersNotice";
 import {StayOpenWork} from "../../../encounters/StayOpenWork";
-import {vitalsLine,type VitalRead} from "../../../../lib/clinical/vitals-line.mjs";
+import {latestReading,vitalsLine,type VitalRead} from "../../../../lib/clinical/vitals-line.mjs";
 import {dischargePlan,dischargeSummaryRoom,leftWords,tooLong} from "../../../../lib/clinical/kept-text.mjs";
 import {nursingCall} from "../../../../lib/nursing/client";
 import {commandIds,directedTaskRequest,refusal} from "../../../../lib/nursing/task-direction";
@@ -652,16 +652,16 @@ function DeathRecordDrawn({lang,onClose}:{lang:Lang;onClose:()=>void}){
 }
 export default DoctorInpatients;
 
-/** The latest vital signs of a stay, one read per measure from the longitudinal record (the chart's own read): "—" when none is recorded, words when a read failed. */
-const VITAL_CODES=["BP_SYSTOLIC","BP_DIASTOLIC","HEART_RATE","BODY_TEMPERATURE","SPO2"] as const;
+/** The latest vital signs of a stay, each measure read to its newest value from the longitudinal record (the chart's own read): "—" when none is recorded, words when a read failed. */
+// Oxygen is written as "on room air" or "on oxygen"; the newer of the two is shown.
+const VITAL_CODES=[["BP_SYSTOLIC"],["BP_DIASTOLIC"],["HEART_RATE"],["BODY_TEMPERATURE"],["SPO2","SPO2_ROOM_AIR","SPO2_ON_OXYGEN"]] as const;
 function LatestVitals({patientId,encounterId,lang}:{patientId:string;encounterId:string;lang:Lang}){
  const [line,setLine]=useState<string|null>(null);
  useEffect(()=>{
   const c=new AbortController();
-  const base="/api/clinical/longitudinal/"+encodeURIComponent(patientId)+"/"+encodeURIComponent(encounterId)+"/observations?limit=1&code=";
-  void Promise.all(VITAL_CODES.map((code):Promise<VitalRead>=>fetch(base+code,{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"},signal:c.signal})
-   .then(r=>r.ok?r.json():null).then((b:{data?:{observations?:{value?:unknown;unit?:unknown}[]}}|null):VitalRead=>{const list=b?.data?.observations;if(!Array.isArray(list))return {ok:false};
-    const o=list[0];return {ok:true,v:typeof o?.value==="string"?o.value:null,u:typeof o?.unit==="string"?o.unit:""};}).catch(():VitalRead=>({ok:false}))))
+  const base="/api/clinical/longitudinal/"+encodeURIComponent(patientId)+"/"+encodeURIComponent(encounterId);
+  const get=(address:string):Promise<unknown>=>fetch(address,{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"},signal:c.signal}).then(r=>r.ok?r.json():null);
+  void Promise.all(VITAL_CODES.map(codes=>latestReading(base,codes,get).catch(():VitalRead=>({ok:false}))))
    .then(v=>{if(!c.signal.aborted)setLine(vitalsLine(v,lang));});
   return()=>c.abort();
  },[patientId,encounterId,lang]);

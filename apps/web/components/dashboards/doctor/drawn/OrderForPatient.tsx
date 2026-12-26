@@ -20,11 +20,12 @@ import {PatientTaskLink} from "../../../encounters/PatientTaskLink";
 import {CONSULT_PRESS} from "../../../encounters/consult-press";
 import {PatientPicker,patientLabel,usePatientIdentities} from "../../../shared-pickers/pickers";
 import type {OfferedExam} from "../../../imaging/OfferedImagingPicker";
+import {latestReading} from "../../../../lib/clinical/vitals-line.mjs";
 import {Acts,Btn,Drawer,Ic,cx,type Lang} from "./Kit";
 
 export type OrderKind="rx"|"lab"|"img";
 type Visit={encounterId:string;patientId:string;stage:string;startedAt?:string|null};
-type Facts={place:{ward:string|null;bed:string|null}|"none"|"unread";allergies:string[];gap:string|null;weight:DrawerPatient["weight"];dx:DrawerPatient["activeDx"]};
+type Facts={place:{ward:string|null;bed:string|null}|"none"|"unread";allergies:string[];gap:string|null;weight:DrawerPatient["weight"];weightUnread:boolean;dx:DrawerPatient["activeDx"]};
 const T={
  en:{title:"New order",again:"Order again",kinds:{rx:"Prescription",lab:"Laboratory",img:"Imaging"},kind:"What to order",patient:"Patient",reading:"Opening the form…",visit:"Which visit is it for?",started:"Started {t}",
   none:"This patient has no open visit, so nothing can be ordered yet. Consult the patient first.",failed:"The patient’s visits could not be read, so nothing can be ordered. Try again.",consult:"Consult",bed:"Bed",outpatient:"Outpatient",
@@ -39,17 +40,15 @@ const getJson=async(url:string):Promise<{status:number;body:Record<string,unknow
 };
 /** What the form shows beside its fields: where the patient is, the allergies, the last weight and the diagnoses. A read that failed is said, never shown as "none". */
 async function readFacts(patient:string,encounter:string,lang:Lang):Promise<Facts>{
- const [place,allergy,weights,dx]=await Promise.all([getJson("/api/beds/proxy/placement/"+encounter),allergyCall<unknown>("GET","summary/"+patient),
-  getJson("/api/clinical/longitudinal/"+patient+"/"+encounter+"/observations?code=BODY_WEIGHT&limit=50"),getJson("/api/diagnoses/proxy/lineage/"+encounter)]);
+ const [place,allergy,w,dx]=await Promise.all([getJson("/api/beds/proxy/placement/"+encounter),allergyCall<unknown>("GET","summary/"+patient),
+  latestReading("/api/clinical/longitudinal/"+patient+"/"+encounter,["BODY_WEIGHT"],async a=>(await getJson(a)).body),getJson("/api/diagnoses/proxy/lineage/"+encounter)]);
  const read=allergy.ok?readAllergySummary(allergy.data,patient):null;
  const named=read?read.active.map(allergyName).filter(Boolean):[];
- const rows=((weights.body?.data as {observations?:{value:unknown;unit?:string;measuredAt:string;status:string}[]}|undefined)?.observations??[]).filter(o=>!/^(REJECTED|INVALIDATED|CORRECTED|SUPERSEDED)/.test(String(o.status)));
- const w=[...rows].sort((a,b)=>(Date.parse(b.measuredAt)||0)-(Date.parse(a.measuredAt)||0))[0];
  const found=dx.body?.diagnoses;
  const ward=text(place.body?.ward)||null,bed=text(place.body?.bed)||null;
  return {place:place.status===404?"none":place.status!==200?"unread":ward||bed?{ward,bed}:"none",allergies:named,
   gap:!read?allergyGapWords("unread",lang):read.status==="none"||named.length?null:read.status==="present"?allergyWords({status:"present",summary:""},lang):allergyGapWords(read.why,lang),
-  weight:w?{value:String(w.value),unit:w.unit??"",at:showTime(w.measuredAt)}:null,
+  weight:w.ok&&w.v!==null&&w.at?{value:w.v,unit:w.u,at:showTime(w.at)}:null,weightUnread:!w.ok,
   dx:Array.isArray(found)?(found as Record<string,unknown>[]).filter(d=>d.status==="ACTIVE").map(d=>({code:text(d.code),display:text(d.display)})):null};
 }
 /** The tests or the examination of the earlier order. `missing` when it could not be read or is no longer offered: the doctor then chooses. */
@@ -97,7 +96,7 @@ export function OrderForPatient({lang,kind:first="rx",patient:given="",orderId="
   const place=facts.place,named=patientLabel(who,lang);
   const shown:DrawerPatient={patientId:patient,encounterId:encounter,name:named,dob:null,age:who?.age??null,sex:/^m/i.test(who?.sex??"")?(lang==="fr"?"Homme":"Male"):/^f/i.test(who?.sex??"")?(lang==="fr"?"Femme":"Female"):"—",
    inBed:typeof place==="object"&&!!place.bed,wardBed:typeof place==="object"?[place.ward,place.bed?t.bed+" "+place.bed:""].filter(Boolean).join(" · "):place==="none"?t.outpatient:"—",
-   weight:facts.weight,allergies:facts.allergies,allergyGap:facts.gap,activeDx:facts.dx};
+   weight:facts.weight,weightUnread:facts.weightUnread,allergies:facts.allergies,allergyGap:facts.gap,activeDx:facts.dx};
   return <ConsultationDrawers kind={kind} locale={lang} patient={shown} note={note} again={again} fill={fill} onClose={onClose} onNoteSaved={()=>{}} onDxSaved={()=>{}}
    onRxSaved={()=>onSent(t.rxSent)} onLabSaved={()=>onSent(t.labSent)} onImgSaved={()=>onSent(t.imgSent)}/>;
  }

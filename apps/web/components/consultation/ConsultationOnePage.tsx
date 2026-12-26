@@ -27,7 +27,7 @@ type Lang="en"|"fr";
 type Tone="good"|"warning"|"urgent";
 /** One request of this visit with where it stands; `view` opens its result or report. */
 export type RequestLine={key:string;what:string;state:string;tone?:Tone;result?:string;view?:ReactNode};
-export type VitalTile={key:string;label:string;value:string|null;unit:string;at:string;abnormal:boolean;critical:boolean};
+export type VitalTile={key:string;label:string;value:string|null;unit:string;at:string;abnormal:boolean;critical:boolean;/** Not all readings of this sign could be read: said in words, never shown as a value or as none. */unread?:boolean};
 /** null: being read; a node: why it is not shown (not permitted, failed), never an empty list. */
 type Lines={lines:RequestLine[]}|{say:ReactNode};
 
@@ -178,8 +178,8 @@ export function ConsultationOnePage(p:OnePageProps){
  const triage=<Box n="1" icon={ClipboardCheck} title={t.triage} card="triage">{p.triage}</Box>;
  const vitals=<Box n={<Check/>} icon={HeartPulse} title={t.vitals} card="vitals" extra={formLink("vitals",t.record)}>
   {p.vitals===null?<p className="cv1-muted" role="status">{t.reading}</p>:<ul className="cv1-vitals">{p.vitals.map(v=>{const I=VITAL_ICONS[v.key]??Activity;
-   return <li key={v.key} data-abnormal={v.abnormal||v.critical||undefined} title={v.at||undefined}><I aria-hidden="true"/><span>{v.label}<b>{v.value===null?"—":v.value+(v.unit?" "+v.unit:"")}</b>
-    {(v.value===null||v.critical||v.abnormal)&&<span className="visually-hidden">{v.value===null?t.noVital:v.critical?t.critical:t.abnormal}</span>}</span></li>;})}</ul>}</Box>;
+   return <li key={v.key} data-abnormal={v.abnormal||v.critical||undefined} title={v.at||undefined}><I aria-hidden="true"/><span>{v.label}<b>{v.unread?(lang==="fr"?"Non lu":"Not read"):v.value===null?"—":v.value+(v.unit?" "+v.unit:"")}</b>
+    {!v.unread&&(v.value===null||v.critical||v.abnormal)&&<span className="visually-hidden">{v.value===null?t.noVital:v.critical?t.critical:t.abnormal}</span>}</span></li>;})}</ul>}</Box>;
  const safety=<Box n="!" icon={AlertTriangle} title={t.safety} card="safety">{p.safety}</Box>;
  const history=<Box n="2" icon={Stethoscope} title={t.note} card="note" extra={<button type="button" className="cv1-link" data-open-drawer="note" onClick={()=>p.openForm("note")}><PenLine aria-hidden="true"/>{t.more}</button>}>
   <div className="cv1-areas">{area("history",t.history,"h")}{area("examination",t.exam,"h")}</div>{noteSays}{view==="steps"&&<p className="cv1-muted">{t.theNote}</p>}</Box>;
