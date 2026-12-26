@@ -15,7 +15,7 @@ import {Badge,FacilityDateTimeInput,Field,FormActions,FormError,FormSection,Pane
 import {PatientPicker,patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {staffName,useStaffNames} from "../notes/use-staff-names";
 import {OutsideShell} from "../app-shell/ShellControls";
-import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
+import {refusedMessage,serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {PAYMENT_REFUSALS,UNPAID_WHY,paymentKind,paymentWords} from "../../lib/payment-state";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -318,7 +318,7 @@ function ClassicBloodBankWorkbench({screen,first="",onLeave}:{screen:Screen;firs
    if(!r.ok){
     if(r.error==="bedside_identity_mismatch")setStop(true);
     else if(PAYMENT_REFUSALS[r.error]&&keep)setUnpaid(u=>({unit:keep,why:u.unit===keep?u.why:""}));
-    if(r.error!=="bedside_identity_mismatch")setNotice({kind:"problem",text:r.error==="stale_version"?t.changed:t.denied+explain(r.error)});
+    if(r.error!=="bedside_identity_mismatch")setNotice({kind:"problem",text:r.error==="stale_version"?t.changed:reasons[r.error]?t.denied+explain(r.error):refusedMessage(t.denied,r.error,lang)});
     await refresh(keep);return;
    }
    intents.done(key);clearEntries();if(preserve)setForm(f=>({...f,...preserve}));setNotice({kind:"saved",text:t.success});await refresh(keep?(r.data.unitId??keep):undefined);

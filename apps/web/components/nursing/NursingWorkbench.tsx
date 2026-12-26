@@ -219,6 +219,8 @@ function StaffSelectRead({receiver,id,lang,label,required,value,onChange,text,re
 // "gated" note are not rendered. Other roles are unchanged.
 const nurseView=(screen:Screen,drawnOnly:boolean):Screen=>drawnOnly&&(screen==="M10-S02"||screen==="M10-S05")?"M10-S03":screen;
 // ---- NURSE TOTAL REPLACEMENT: end ----
+/** The nurse has the page Incidents of the nurse menu; the incident desk (M40) refuses a nurse. */
+const NURSE_INCIDENTS="/workforce/nurse?view=incidents";
 export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOnly?:boolean}){
  useFacilityProfile();
  const [view,setView]=useState<Screen>(nurseView(screen,drawnOnly));
@@ -438,7 +440,7 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
   <DrawnHead icon={view==="M10-S01"?ListChecks:view==="M10-S02"?FileText:view==="M10-S03"?ClipboardCheck:view==="M10-S04"?MessagesSquare:FilePen} title={t[view==="M10-S01"?"s01":view==="M10-S02"?"s02":view==="M10-S03"?"dTasks":view==="M10-S04"?"dHandover":"s05"]} sub={view==="M10-S01"||view==="M10-S03"?t.sub01:view==="M10-S04"?t.sub04:undefined}>
    {(view==="M10-S01"||view==="M10-S03")&&!locked&&(drawnOnly?<button type="button" className={"button-primary "+headAction} aria-expanded={newTask} aria-controls="nt-new-title" data-nurse-new-task-open="" onClick={()=>setNewTask(true)}><Plus aria-hidden="true"/>{t.newTaskBtn}</button>
     :<a className={"button-primary "+headAction} href={screenPath("M10-S02")}><Plus aria-hidden="true"/>{t.newTaskBtn}</a>)}
-   {(view==="M10-S01"||view==="M10-S03")&&(reportsHere?<ReportIncident className={"button-secondary "+headAction}/>:<a className={"button-secondary "+headAction} href={screenPath("M40-S02")} data-report-incident=""><CircleAlert aria-hidden="true"/>{t.reportIncident}</a>)}
+   {(view==="M10-S01"||view==="M10-S03")&&(reportsHere?<ReportIncident className={"button-secondary "+headAction}/>:<a className={"button-secondary "+headAction} href={drawnOnly?NURSE_INCIDENTS:screenPath("M40-S02")} data-report-incident=""><CircleAlert aria-hidden="true"/>{t.reportIncident}</a>)}
    {view==="M10-S04"&&!locked&&<button type="button" className={"button-primary "+headAction} data-open-new-handover="" aria-haspopup={drawnOnly?undefined:"dialog"} onClick={()=>drawnOnly?(setWritingHandover(true),window.scrollTo(0,0)):setHandoverOpen(true)}>{/* <total-nurse-3>: drawnOnly opens the drawn page */}<Pencil aria-hidden="true"/>{t.writeHandover}</button>}
    <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={e=>changeLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></DrawnHead>
   {!drawnOnly&&<p className={styles.warning} role="note">{t.gated}</p>}

@@ -249,6 +249,33 @@ export const FORM_RIGHT:Record<string,string>={"purchase-requisitions/newpr":"m2
  "suppliers/newsup":"m21:create","suppliers/listedsup":"m21:create","suppliers/supedit":"m21:create","suppliers/supapp":"m21:qualify","suppliers/supok":"m21:qualify","suppliers/supno":"m21:qualify",
  "contracts/ctext":"m21:configure","contracts/ctend":"m21:configure","invoice-matching/match":"m21:match","adjustments/adjok":"m22:adjust","adjustments/adjno":"m22:adjust"};
 
+/** A return to the supplier changes the stock record (m22:adjust), which the storekeeper does not hold. */
+export const RETURN_RIGHT="m22:adjust";
+export const isSupplierReturn=(page:string,formId:string)=>formId==="newsret"&&(page==="supplier-returns"||page==="batches-and-expiry");
+/** The batch of the open record, as the batch list writes it; empty when the record is not a batch in a bin. */
+const batchOf=(row:WireRow):Record<string,string>=>UUID_RE.test(String(row.itemId??""))&&typeof row.bin==="string"&&row.bin&&typeof row.lot==="string"&&row.lot?{lot:row.itemId+"|"+row.bin+"|"+row.lot}:{};
+/**
+ * The same form for a person without that right: it asks for a disposal "Return to supplier", which their job may do. The service holds the batch;
+ * other people approve it and take it out of the stock.
+ */
+const RETURN_REQUEST:Wire={key:null,path:()=>OFFICE+"disposals",prefill:batchOf,body:v=>{
+  const b=batchParts(t(v.lot)),q=t(v.q),why=t(v.why).replace(/\s+/g," ");
+  if(!b.itemId)return "subject_required";
+  if(!/^[1-9]\d{0,8}$/.test(q)||!t(v.sup))return "fields_required";
+  // The request has no field for the supplier: its name stands in the reason, where the person who approves reads it.
+  const name=t(v["$label:sup"]),reason=((name?name+": ":"")+why).slice(0,500);
+  // The register of disposals asks for a reason of five letters or more.
+  if(!why||reason.length<5)return "reason_required";
+  return {itemId:b.itemId,lot:b.lot,bin:b.bin,quantity:Number(q),method:"RETURN_TO_SUPPLIER",reason};},
+ after:a=>a.batchHeld===true
+  ?["Asked for, and the batch is held. Another person approves it under Disposal. The return still has to be recorded on the order.","Demande enregistrée, et le lot est bloqué. Une autre personne l’approuve dans Élimination. Le retour doit encore être noté sur la commande."]
+  :["Asked for, but the batch is not held: put it in quarantine. Another person approves the request under Disposal.","Demande enregistrée, mais le lot n’est pas bloqué : mettez-le en quarantaine. Une autre personne approuve la demande dans Élimination."]};
+/** The step behind a drawn form for this person. While the rights are not known the usual step stands, and the service decides. */
+export function wireForPerson(page:string,formId:string,mayReturn:boolean|null):Wire|undefined{
+ const w=wireFor(page,formId);
+ return w&&isSupplierReturn(page,formId)?mayReturn===false?RETURN_REQUEST:{...w,prefill:batchOf}:w;
+}
+
 type Drawn={k:string;en:string;fr:string;type:string;source?:string};
 const BATCH:Drawn={k:"lot",en:"Batch and bin",fr:"Lot et casier",type:"select",source:"batches"};
 const SENT_BACK:[string,string]=["The whole batch is held at once: nobody can issue it. The removal of this quantity from the stock is asked for at the same time, under Disposal: another person approves it, and the stock is lowered when it is completed there, once the goods have left.",

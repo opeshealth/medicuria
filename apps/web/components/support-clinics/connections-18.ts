@@ -539,20 +539,21 @@ const opsList=(pick:(all:Item[],signal?:AbortSignal)=>Row[])=>async({signal}:{si
  return r.ok?{ok:true,rows:pick(r.items)}:r.res;
 };
 const assetName=(all:Item[],id:string)=>{const a=all.find(x=>x.id===id);return a?F(a,"title"):"";};
+/** The equipment and which of it is unsafe. Without every open safety hold no list is shown: it would call unsafe equipment accepted. The service gives
+ *  100 at most. */
+const equipmentList=(pick:(all:Item[],unsafe:ReadonlySet<string>)=>Row[])=>async({signal}:{signal?:AbortSignal}):Promise<ListResult>=>{
+ const [r,h]=await Promise.all([items(signal),http<unknown>("GET","/api/operations/proxy/M23/maintenance/holds?activeOnly=true&limit=100",{signal})]);
+ if(!r.ok)return r.res;
+ if(!h.ok)return failed(h);
+ const held=itemsOf(h.data);
+ if(!held||held.length>=100)return {ok:false,phase:"unavailable"};
+ return {ok:true,rows:pick(r.items,new Set(held.map(x=>str(x.assetRef))))};
+};
 const assets:Conn={
  settled:["OK"],
  why:OPS_WHY,actWhy:OPS_ACT,link:link("M23-S01"),
- // Without every open safety hold the list is not shown: it would call unsafe equipment accepted. The service gives 100 at most.
- list:async({signal})=>{
-  const [r,h]=await Promise.all([items(signal),http<unknown>("GET","/api/operations/proxy/M23/maintenance/holds?activeOnly=true&limit=100",{signal})]);
-  if(!r.ok)return r.res;
-  if(!h.ok)return failed(h);
-  const held=itemsOf(h.data);
-  if(!held||held.length>=100)return {ok:false,phase:"unavailable"};
-  const unsafe=new Set(held.map(x=>str(x.assetRef)));
-  return {ok:true,rows:r.items.filter(i=>i.recordType==="ASSET").map(i=>({id:i.id,ref:F(i,"serial")||i.id.slice(0,8).toUpperCase(),state:equipmentState(ASSET_STATE[i.status]??"OK",i.id,unsafe),version:i.version,
-   values:{f0:F(i,"title"),f1:F(i,"model")||F(i,"manufacturer"),f2:F(i,"serial"),f3:F(i,"locationRef"),f4:day(F(i,"dueAt"))}}))};
- },
+ list:equipmentList((all,unsafe)=>all.filter(i=>i.recordType==="ASSET").map(i=>({id:i.id,ref:F(i,"serial")||i.id.slice(0,8).toUpperCase(),state:equipmentState(ASSET_STATE[i.status]??"OK",i.id,unsafe),version:i.version,
+   values:{f0:F(i,"title"),f1:F(i,"model")||F(i,"manufacturer"),f2:F(i,"serial"),f3:F(i,"locationRef"),f4:day(F(i,"dueAt"))}}))),
  create:async(v,key)=>trim(v.f0)?opsPost("items",{recordType:"ASSET",fields:{...clean({title:v.f0,model:v.f1,serial:v.f2,locationRef:v.f3}),...(v.f4?{dueAt:instant(v.f4)}:{})}},key):bad("invalid_asset"),
  actFields:{a0:[fd("kind","Kind of hold","Type de retenue","select",true,words(HOLD_KINDS,"equipment")),fd("reasonCode","Why it is unsafe","Motif","select",true,words(HOLD_REASONS,"equipment"))]},
  acts:{
@@ -574,7 +575,8 @@ const assets:Conn={
 };
 const commissioning:Conn={
  why:OPS_WHY,actWhy:OPS_ACT,link:link("M23-S02"),
- list:opsList(all=>all.filter(i=>i.recordType==="ASSET").map(i=>({id:i.id,ref:F(i,"serial")||i.id.slice(0,8).toUpperCase(),state:COMM_STATE[i.status]??"NEW",version:i.version,
+ // Unsafe equipment is shown as in the register; its own steps stay (it can still be refused, and the service accepts none that is unsafe).
+ list:equipmentList((all,unsafe)=>all.filter(i=>i.recordType==="ASSET").map(i=>({id:i.id,ref:F(i,"serial")||i.id.slice(0,8).toUpperCase(),state:equipmentState(COMM_STATE[i.status]??"NEW",i.id,unsafe),stepsOf:COMM_STATE[i.status]??"NEW",version:i.version,
   values:{f0:F(i,"title"),f1:F(i,"supplierName"),f2:day(F(i,"warrantyExpiresOn")),f3:day(F(i,"installedOn")),f4:F(i,"inspectionRef")}}))),
  /** Commissioning registers the delivered asset with its supplier, warranty, installation and the reference of its acceptance tests. */
  create:async(v,key)=>trim(v.f0)?opsPost("items",{recordType:"ASSET",fields:clean({title:v.f0,supplierName:v.f1,warrantyExpiresOn:v.f2,installedOn:v.f3,inspectionRef:trim(v.f4).slice(0,160)})},key):bad("invalid_asset"),
@@ -676,7 +678,7 @@ const execution:Conn={
   return move({id:w.id,state:"",values:{},version:w.version},"COMPLETE_WORK",clean({inspectionRef:v.f3,description:text}),key);
  },
  /** Signing is the independent verification: a person other than the technician, against a calibration the service holds as safe. */
- acts:{a0:async(row,v,key)=>move(row,"VERIFY_WORK",{workOrderRef:row.id},key)},
+ acts:{a0:async(row,v,key)=>{const r=await move(row,"VERIFY_WORK",{workOrderRef:row.id},key);return !r.ok&&r.error==="maker_checker_denied"?{...r,error:"another_person_must_sign"}:r;}},
 };
 /** The latest repair of an asset that a second person has verified. */
 const repairOf=(asset:string)=>opsAll.filter(i=>i.recordType==="WORK_ORDER"&&i.status==="WORK_VERIFIED"&&F(i,"assetRef")===asset).at(-1);

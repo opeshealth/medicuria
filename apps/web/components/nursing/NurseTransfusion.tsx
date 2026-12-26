@@ -8,7 +8,7 @@
  * the same calls BloodBankWorkbench M15-S05 (bedside verification) and M15-S06 (monitoring) make:
  * units list, BEDSIDE_CHECK (twice, by two different signed-in staff), ADMINISTER,
  * RECORD_OBSERVATION, COMPLETE_TRANSFUSION and REPORT_REACTION, each with its expected version and
- * one command id per intent. M15 stays gated: when the service refuses (module not authorised, no
+ * one command number per step, kept until a clear answer has come (unansweredSteps). M15 stays gated: when the service refuses (module not authorised, no
  * privilege), the refusal is shown in words and nothing is recorded here.
  *
  * Honest limits, in the open on the screen: the second check is recorded by the second staff member
@@ -24,14 +24,13 @@ import {CheckCheck,Droplet,Play,ShieldAlert,UserSearch} from "lucide-react";
 import {WordIcon} from "../ui/WordIcon";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {showTime} from "../../lib/facility-profile";
-import {serverMessage} from "../../lib/clinical/server-message";
+import {refusedMessage,serverMessage} from "../../lib/clinical/server-message";
 import {uuidV4} from "../../lib/uuid";
 import {allUnits,api,ref,uuid,type Unit} from "../../lib/blood-bank/client";
-import {bagAsRead,compareIdentity,productWords,readWristband,shortRecord,transfusionTyped} from "../../lib/blood-bank/bedside";
+import {bagAsRead,compareIdentity,productWords,readWristband,shortRecord,transfusionTyped,unansweredSteps} from "../../lib/blood-bank/bedside";
 import {facilityInputToIso} from "../dashboards/kit/index";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {PatientTaskLink} from "../encounters/PatientTaskLink";
-import {commandIds} from "../../lib/nursing/task-direction";
 import {CriticalAlert,CriticalAlerts,confirmAccessible} from "../dashboards/kit/index";
 import s from "./nurse-triage.module.css";
 import c from "./nurse-carry-out.module.css";
@@ -69,7 +68,8 @@ export const TRANSFUSION_TEXT={
   stopReaction:"Stop for reaction",category:"Reaction category",severity:"Severity",signs:"Signs observed",onset:"Onset time",stopped:"Was the transfusion stopped?",yes:"Yes",no:"No",note:"Note (optional)",reportReaction:"Report reaction",
   noUnit:"No bag is issued for this patient yet. The blood bank issues a bag here before the transfusion can start.",
   loading:"Loading…",failed:"The transfusion could not be loaded. This does not mean there is nothing to do.",retry:"Try again",
-  saved:"Saved.",refused:"Not saved: ",choose:"Choose…",mismatch:"STOP. The patient or the bag does not match. Do not transfuse.",
+  saved:"Saved.",refused:"Not saved: ",choose:"Choose…",unanswered:"The answer did not arrive, so this step may already be saved. If its button is still here, press it again without changing anything: it is recorded only once.",already:"This step was already recorded. Read what is shown now before you go on.",
+  mismatch:"STOP. The patient or the bag does not match. Do not transfuse.",
   reactionOpen:"A reaction is open. The transfusion cannot be finished until a second person has reviewed it in the blood bank screens.",close:"Close"},
  fr:{title:"Transfusion",bag:"Poche",bagId:"N° de poche",group:"Groupe",product:"Produit",expires:"Péremption",expired:"Cette poche est périmée. Ne la transfusez pas.",
   scanBag:"N° de poche scanné sur la poche",scanWristband:"Code du bracelet du patient",cannotScan:"Pas de scan : utiliser ce patient",useScan:"Scanner le bracelet à la place",
@@ -85,7 +85,8 @@ export const TRANSFUSION_TEXT={
   stopReaction:"Arrêter : réaction",category:"Catégorie de réaction",severity:"Gravité",signs:"Signes observés",onset:"Heure de début",stopped:"La transfusion a-t-elle été arrêtée ?",yes:"Oui",no:"Non",note:"Note (facultatif)",reportReaction:"Signaler la réaction",
   noUnit:"Aucune poche n’est encore délivrée pour ce patient. La banque de sang délivre une poche ici avant le début de la transfusion.",
   loading:"Chargement…",failed:"La transfusion n’a pas pu être chargée. Cela ne veut pas dire qu’il n’y a rien à faire.",retry:"Réessayer",
-  saved:"Enregistré.",refused:"Non enregistré : ",choose:"Choisir…",mismatch:"STOP. Le patient ou la poche ne correspond pas. Ne pas transfuser.",
+  saved:"Enregistré.",refused:"Non enregistré : ",choose:"Choisir…",unanswered:"La réponse n’est pas arrivée : cette étape est peut-être déjà enregistrée. Si son bouton est encore là, appuyez de nouveau sans rien changer : elle n’est enregistrée qu’une fois.",already:"Cette étape était déjà enregistrée. Lisez ce qui est affiché maintenant avant de continuer.",
+  mismatch:"STOP. Le patient ou la poche ne correspond pas. Ne pas transfuser.",
   reactionOpen:"Une réaction est ouverte. La transfusion ne peut pas être terminée avant sa revue par une deuxième personne dans les écrans de la banque de sang.",close:"Fermer"},
 } as const;
 
@@ -98,7 +99,7 @@ export function NurseTransfusion({patientId,encounterId,typed}:{patientId:string
  const pid=patientId.toLowerCase();
  // The person is named, so that the nurse compares a name with the wristband and never a technical number.
  const who=usePatientIdentities([pid]);
- const cmds=useRef(commandIds(uuidV4)).current;
+ const steps=useRef(unansweredSteps(uuidV4)).current;
  const [units,setUnits]=useState<Unit[]|null>(null),[failed,setFailed]=useState<string|null>(null),[tick,setTick]=useState(0);
  const [unitId,setUnitId]=useState("");
  const [scannedUnit,setScannedUnit]=useState(""),[wristband,setWristband]=useState(""),[pickPatient,setPickPatient]=useState(false);
@@ -124,11 +125,13 @@ export function NurseTransfusion({patientId,encounterId,typed}:{patientId:string
  const identity=compareIdentity(unit?.reservation?.patientRef,bedsidePatient);
  const act=async(action:string,fields:Record<string,unknown>)=>{
   if(!unit||busy)return;setBusy(true);setMsg("");setStop(false);
-  const body={action,expectedVersion:unit.version,...fields};
   try{
-   const r=await api<Unit>("POST","action/"+unit.unitId,{body:{...body,commandId:cmds.id(action,body)}});
-   if(!r.ok){cmds.done(action,body);if(r.error==="bedside_identity_mismatch")setStop(true);else setMsg(t.refused+serverMessage(r.error,L));setTick(n=>n+1);return;}
-   cmds.done(action,body);setMsg(t.saved);
+   const r=await api<Unit>("POST","action/"+unit.unitId,{body:steps.body(unit.unitId,action,unit.version,fields)});
+   const open=steps.open(unit.unitId,action,r.status,!r.ok&&r.error==="offline");
+   // "superseded": the service has this step already, and the bag has moved on since. The page is read again; it never says that a check passed.
+   const kept=!r.ok&&r.error==="idempotency_result_superseded";
+   if(!r.ok&&!kept){if(r.error==="bedside_identity_mismatch")setStop(true);else setMsg(open?t.unanswered:refusedMessage(t.refused,r.error,L));setTick(n=>n+1);return;}
+   setMsg(kept?t.already:t.saved);
    if(action==="REPORT_REACTION"){setRxCategory("");setRxSeverity("");setRxOnset("");setRxStopped("");setRxNote("");setSigns([]);}
    setObsCode("");setVolume("");setTickBag(false);setTickId(false);setTickConsent(false);setTick(n=>n+1);
   }finally{setBusy(false);}

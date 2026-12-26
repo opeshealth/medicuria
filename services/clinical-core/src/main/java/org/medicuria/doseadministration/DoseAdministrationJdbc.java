@@ -608,6 +608,7 @@ public final class DoseAdministrationJdbc {
    var x=orders.get(o.orderId());var last=lastGiven.get(key(o.patientId(),o.medication().system(),o.medication().code()));
    m.put("lastGivenAt",last==null?null:last.toString());m.put("lastGivenLate",lastGivenLate.contains(key(o.patientId(),o.medication().system(),o.medication().code())));m.put("reason",x==null?null:x.indication());m.put("prescriberId",x==null?null:x.prescriberId().toString());m.put("pharmacyState",x==null?null:x.pharmacyState());
    m.put("witnessRequired",o.alertFlags()==null?null:(Object)witnessRequired(o,p));
+   m.put("controlled",o.alertFlags()==null?null:(Object)o.alertFlags().contains(CONTROLLED_FLAG));
   }
   static String key(UUID patient,String system,String code){return patient+"|"+system+"|"+code;}
  }

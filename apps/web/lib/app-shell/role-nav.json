@@ -8713,7 +8713,12 @@
        "icon": "ListChecks",
        "ids": [
         "M33-S05"
-       ]
+       ],
+       "setting": {
+        "key": "grants",
+        "hideWhen": "NONE",
+        "read": "/api/identity-and-access/screens/my-authorities"
+       }
       },
       {
        "en": "Data erasure requests",

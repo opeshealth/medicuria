@@ -300,6 +300,7 @@ const ANSWER_LOST=/^(?:operations|insurance|referrals?)_(?:upstream_)?unavailabl
 function refusalText(res:Extract<ActResult,{ok:false}>,lang:Lang):string{
  const r=R[lang],own=refusedWords(res.error,lang);
  if(own)return r.notSaved+own;
+ if(res.error==="blood_bank_answer_lost")return r.answerLost;
  // The answer did not come back: the service may have saved it all the same, so "Not saved" would be a guess and invite a second record.
  if(ANSWER_LOST.test(res.error)&&(res.status===503||res.status===0&&(typeof navigator==="undefined"||navigator.onLine)))return r.answerLost;
  return res.status===0?r.offline:res.status===401?r.login:res.status===403&&!isKnownServerCode(res.error)?r.denied:res.error==="stale_version"?r.changed:

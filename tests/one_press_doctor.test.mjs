@@ -700,6 +700,7 @@ test("Refer: an unsigned note is answered with \"sign it first\" and the way to 
  const page=await referral();await type("#rp-note",N);await press(anyButton("Sign and send referral"));await wait(300);
  assert.match(document.body.textContent,/This note is not signed yet, so nothing was sent\. Sign it first/);assert.doesNotMatch(document.body.textContent,/document_not_signed/);
  const way=[...document.querySelectorAll("a")].find(a=>/Open the note to sign it/.test(a.textContent));assert.ok(way);assert.ok(!way.getAttribute("href").includes(N),"no number in the address");
+ assert.match(way.getAttribute("href"),/note-signing-review$/,"the page where the note is signed, not the editor");
  await page.close();
 });
 for(const [status,attends] of [["TRANSFERRED",true],["ACCEPTED",false]])test("An own referral "+status+": the attendance is "+(attends?"recorded in the open referral, on its proof":"announced for later, without a button that leads nowhere"),async()=>{
@@ -735,4 +736,161 @@ test("Portal: bills and a queue number that no service supplies are said plainly
  const page=await show(h(QueueCallBanner,{lang:"en",subject:"",notHere:"NOT HERE"}));await wait(300);assert.equal(page.host.textContent,"");await page.close();
  // The first page says it beside "Work waiting", where an unpaid bill would stand.
  assert.match(readFileSync(path.join(root,"apps/web/components/patient-portal/PatientPortal.tsx"),"utf8"),/workWaiting\}>\{bl\.code==="billing_unavailable"&&/);
+});
+for(const [lang,words] of [["en","Reading…"],["fr","Lecture…"]])test("Referrals ("+lang+"): a slow list says that it is being read, also when the forms beside it are there",async()=>{
+ serve({route:p=>/proxy\/page/.test(p)?{items:[],nextCursor:null}:/proxy\/(notices|registers|received)/.test(p)?[]:undefined});
+ const served=globalThis.fetch;let answer;const slow=new Promise(r=>{answer=r;});
+ globalThis.fetch=async(input,init)=>{if(/proxy\/page/.test(String(input?.url??input)))await slow;return served(input,init);};
+ const {ReferralsPage}=real("apps/web/components/dashboards/doctor/pages/ReferralsPage.tsx");
+ const page=await show(h(ReferralsPage,{lang}));await wait(400);
+ const panel=()=>page.host.querySelector("#rf2-panel-sent").textContent;
+ assert.ok(panel().includes(words),panel());
+ answer();await wait(400);assert.ok(!panel().includes(words));assert.match(panel(),lang==="fr"?/Aucune orientation/:/No referral/);
+ await page.close();
+});
+/** The director's menu: "Access reviews" stands there for whoever may read that list, and not for whoever the page would refuse. */
+for(const [lang,label] of [["en","Access reviews"],["fr","Revues d’accès"]])test("Director's menu ("+lang+"): the access reviews are offered only to who may read them",async()=>{
+ const {setShellLang}=real("apps/web/lib/app-shell/lang-sync.ts"),{AppShell}=real("apps/web/components/app-shell/AppShell.tsx");setShellLang(lang);
+ const statuses=Object.fromEntries(["M28","M29","M32","M33","M34","M34.exports","M40"].map(m=>[m,"available"]));
+ for(const [role,grants,offered] of [["R38",[],false],["R38",["VIEW"],true],["R38",null,true],["R39",[],true]]){
+  serve({route:p=>/screens\/my-authorities/.test(p)?(grants?{screens:[],emergencyAccess:[],grants}:503):undefined});
+  const page=await show(h(AppShell,{shell:"workforce",state:{signedIn:true,identityReady:true,user:"Synthetic reviewer",facility:"F",statuses,roleProfile:role,language:lang}},h("p",null,"page")));await wait(400);
+  const items=[...page.host.querySelectorAll("aside a")].map(a=>a.textContent.trim());
+  assert.ok(items.length>5,items.join());
+  assert.equal(items.some(x=>x.includes(label)),offered,role+" "+JSON.stringify(grants)+": "+items.join(" | "));
+  await page.close();
+ }
+ setShellLang("en");
+});
+/** Blood bank: a write that was cut on its way back may be saved, so no form says "Nothing was saved" or "Not saved". */
+const lostAnswers=[["cut",()=>{throw new TypeError("Failed to fetch");}],["503",()=>new Response(JSON.stringify({error:"blood_bank_unavailable"}),{status:503})]];
+for(const lang of ["en","fr"])test("Blood bank ("+lang+"): after a lost answer a form says that it may be saved",async()=>{
+ const {EmergencyReleases}=real("apps/web/components/blood-bank/EmergencyReleases.tsx"),{refusedMessage}=real("apps/web/lib/clinical/server-message.ts");
+ const row={requestId:R,patientRef:P,product:"RBC",units:1,emergencyReason:"Bleeding",emergencySignedBy:T,emergencySignedAt:"2026-12-26T08:00:00Z",emergencyReviewedAt:null};
+ for(const [name,lose] of lostAnswers){
+  serve({route:p=>/blood-bank\/proxy\/requests/.test(p)?[row]:undefined});const served=globalThis.fetch;
+  globalThis.fetch=async(input,init={})=>init.method==="POST"?lose():served(input,init);
+  const page=await show(h(EmergencyReleases,{lang,patientName:()=>"Synthetic One",staff:()=>"Dr"}));
+  await press(page.host.querySelector("table button"));
+  const words=page.host.querySelector("[role=status]").textContent;
+  assert.match(words,lang==="fr"?/^La réponse n’est pas arrivée\. C’est peut-être enregistré/:/^The answer did not arrive\. It may be saved/,name);
+  await page.close();
+ }
+ // A refusal that did arrive still says "Not saved".
+ assert.match(refusedMessage("Not saved. ","capability_denied",lang),/^Not saved\. /);
+});
+for(const lang of ["en","fr"])test("Blood register ("+lang+"): receiving a bag whose answer was lost is not called unsaved; without a network nothing was sent",async()=>{
+ const {setShellLang}=real("apps/web/lib/app-shell/lang-sync.ts");setShellLang(lang);
+ const nodeForm=globalThis.FormData;globalThis.FormData=dom.window.FormData;
+ const {RegisterScreen}=real("apps/web/components/drawn-support/register/RegisterApp.tsx");
+ const rule=[{kind:"STORAGE",code:"FRIDGE-1",storageCode:"FRIDGE-1",status:"APPROVED"}];
+ serve({route:p=>/blood-bank\/proxy\/policy-rows/.test(p)?rule:/blood-bank\/proxy/.test(p)?[]:undefined});const served=globalThis.fetch;let posts=0,online=true;
+ Object.defineProperty(dom.window.navigator,"onLine",{get:()=>online,configurable:true});
+ globalThis.fetch=async(input,init={})=>{if(init.method==="POST"&&/blood-bank/.test(String(input))){posts++;throw new TypeError("Failed to fetch");}return served(input,init);};
+ const page=await show(h(RegisterScreen,{id:"donors"}));await wait(300);
+ const open=[...document.querySelectorAll("button")].filter(b=>/^(New|Nouveau|Nouvelle|Register|Enregistrer|Add|Ajouter)/.test(b.textContent.trim()))[0];
+ assert.ok(open,[...document.querySelectorAll("button")].map(b=>b.textContent.trim()).join(" | "));await press(open);
+ const form=document.querySelector("form.cx-form"),submit=async()=>{await act(async()=>form.requestSubmit(form.querySelector("button[type=submit]")));await wait(200);return document.querySelector("#ferr").textContent;};
+ for(const e of form.querySelectorAll("input,select,textarea")){if(e.type==="checkbox")e.checked=true;else if(e.tagName==="SELECT")e.value=[...e.options].map(o=>o.value).filter(Boolean)[0];else e.value=e.type==="date"?"2026-12-26":e.type==="number"?"30":"Answer 1";}
+ const lost=await submit();
+ assert.equal(posts,1,lost);assert.match(lost,lang==="fr"?/n’est pas arrivée à temps\. C’est peut-être enregistré/:/did not come back in time\. It may be saved/);
+ online=false;assert.match(await submit(),lang==="fr"?/hors connexion\. Rien n’a été enregistré/:/You are offline\. Nothing was saved/);assert.equal(posts,1);
+ delete dom.window.navigator.onLine;globalThis.FormData=nodeForm;await page.close();setShellLang("en");
+});
+/** The top bar of the patient portal on a phone. jsdom lays nothing out, so the rules themselves are held: two rows of 48px controls that keep their size. */
+test("Portal: on a phone the top bar has two rows, the sign-out button is whole, and the page starts below it",()=>{
+ const css=readFileSync(path.join(root,"apps/web/components/patient-portal/portal-drawn.module.css"),"utf8"),src=readFileSync(path.join(root,"apps/web/components/patient-portal/PatientPortal.tsx"),"utf8");
+ assert.match(src,/styles\.shell\+" "\+styles\.twoRows/);
+ assert.match(css,/@media\(max-width:900px\)\{\.tools\{flex:none\}\.tools button\[data-action\]\{white-space:nowrap\}\}/);
+ const phone=css.slice(css.indexOf("@media(max-width:640px)"));
+ assert.match(phone,/button\[data-action\]\{order:1;flex:none/);assert.match(phone,/\.topin::after\{content:"";order:2;flex:0 0 100%/);
+ for(const part of [/:global\(\.top\)\{height:var\(--portal-top\)/,/:global\(#side\)\{top:var\(--portal-top\)/,/:global\(#main\.page\.cx\)\{margin-top:var\(--portal-top\)/])assert.match(phone,part);
+});
+/**
+ * The nurse's bedside transfusion form against a service that keeps BloodStore's rules: the bag's version, one result per command number, one check per
+ * person, one open reaction. The answer of the first press is lost after the service has saved it; the page reads the bag again; the nurse presses again.
+ */
+function bedside(start,checks=0){
+ const unit={unitId:T,unitRef:"BAG-7",productCode:"PACKED_RED_CELLS",groupCode:"O+",state:start,version:5,expired:false,expiresAt:"2027-01-01T00:00:00Z",
+  reservation:{patientRef:P,reactionOpen:false,bedsideChecksPassed:checks,wardReceivedAt:start==="ISSUED"&&!checks?null:"2026-12-26T08:00:00Z"}};
+ const done=new Map(),records=[],posts=[];let mine=false,answers=[];
+ const apply=b=>{
+  const before=done.get(b.commandId),same=JSON.stringify({...b,commandId:0});
+  if(before)return before.same!==same?[409,"idempotency_collision"]:unit.version!==b.expectedVersion+1?[409,"idempotency_result_superseded"]:[200];
+  if(b.expectedVersion!==unit.version)return [409,"stale_version"];
+  const r=unit.reservation;
+  if(b.action==="BEDSIDE_CHECK"){if(mine)return [409,"bedside_checker_must_be_independent"];mine=true;r.bedsideChecksPassed++;}
+  if(b.action==="RECEIVE_ON_WARD"){if(r.wardReceivedAt)return [409,"ward_receipt_already_recorded"];r.wardReceivedAt="2026-12-26T08:00:00Z";}
+  if(b.action==="ADMINISTER"){if(unit.state!=="ISSUED")return [409,"invalid_state_transition"];unit.state="ADMINISTERED";}
+  if(b.action==="REPORT_REACTION"){if(r.reactionOpen)return [409,"reaction_already_open"];r.reactionOpen=true;}
+  if(b.action==="COMPLETE_TRANSFUSION")unit.done=true;
+  unit.version++;done.set(b.commandId,{same});records.push(b.action);return [200];
+ };
+ serve();const other=globalThis.fetch;
+ globalThis.fetch=async(input,init={})=>{
+  const p=String(input?.url??input),json=(v,status=200)=>new Response(JSON.stringify(v),{status});
+  if(!/blood-bank\/proxy/.test(p))return other(input,init);
+  if(init.method!=="POST")return json(unit.done?[]:[structuredClone(unit)]);
+  const body=JSON.parse(init.body),how=answers.shift();posts.push(body);
+  if(how==="never")throw new TypeError("Failed to fetch");
+  if(typeof how==="number")return json({error:"identity_denied"},how);
+  const [status,error]=apply(body);
+  if(how==="cut")throw new TypeError("Failed to fetch");
+  if(how==="503")return json({error:"blood_bank_unavailable"},503);
+  return json(error?{error}:unit,status);
+ };
+ return {unit,records,posts,answer:(...a)=>{answers=a;}};
+}
+const transfusion=async lang=>{real("apps/web/lib/app-shell/lang-sync.ts").setShellLang(lang);return show(h(real("apps/web/components/nursing/NurseTransfusion.tsx").NurseTransfusion,{patientId:P,encounterId:V}));};
+const $=s=>document.querySelector(s),said2=()=>[...document.querySelectorAll("[data-nurse-transfusion] p[role=status][aria-live]")].map(p=>p.textContent).join();
+const again=lang=>lang==="fr"?/^La réponse n’est pas arrivée.*appuyez de nouveau sans rien changer/:/^The answer did not arrive.*press it again without changing anything/;
+async function bedsideTicks(){await type("#tx-bag","BAG-7");if($("#tx-wrist"))await press([...document.querySelectorAll("[data-nurse-transfusion] button")].find(b=>/Cannot scan|Pas de scan/.test(b.textContent)));
+ for(const c of document.querySelectorAll("[data-nurse-transfusion] input[type=checkbox]"))if(!c.checked)await act(async()=>c.click());}
+for(const lang of ["en","fr"])for(const how of ["cut","503"])test("Bedside transfusion ("+lang+", "+how+"): the 15-minute check pressed again after a lost answer is one check",async()=>{
+ const s=bedside("ADMINISTERED",2),page=await transfusion(lang);
+ await type("#tx-obs","BP 118/74");s.answer(how);await press($("[data-nurse-tx-obs]"));
+ assert.match(said2(),again(lang));assert.equal($("#tx-obs").value,"BP 118/74","the words stay");
+ await press($("[data-nurse-tx-obs]"));
+ assert.deepEqual(s.posts[1],s.posts[0],"the very same step");assert.deepEqual(s.records,["RECORD_OBSERVATION"]);assert.equal(said2(),lang==="fr"?"Enregistré.":"Saved.");assert.equal($("#tx-obs").value,"");
+ // The next check, in the same words, is a check of its own.
+ await type("#tx-obs","BP 118/74");await press($("[data-nurse-tx-obs]"));
+ assert.notEqual(s.posts[2].commandId,s.posts[0].commandId);assert.equal(s.records.length,2);
+ await page.close();
+});
+for(const lang of ["en","fr"])test("Bedside transfusion ("+lang+"): receipt, check, start, reaction and finish are recorded once after a lost answer",async()=>{
+ const refused=lang==="fr"?/Non enregistré/:/Not saved/;
+ let s=bedside("ISSUED"),page=await transfusion(lang);
+ s.answer("cut");await press($("[data-nurse-tx-receive]"));assert.match(said2(),again(lang));assert.equal($("[data-nurse-tx-receive]"),null);assert.deepEqual(s.records,["RECEIVE_ON_WARD"]);
+ await bedsideTicks();s.answer("cut");await press($("[data-nurse-tx-check]"));assert.match(said2(),again(lang));
+ await press($("[data-nurse-tx-check]"));assert.doesNotMatch(said2(),refused);assert.deepEqual(s.records,["RECEIVE_ON_WARD","BEDSIDE_CHECK"]);
+ // The same nurse still cannot make the second check.
+ await bedsideTicks();await press($("[data-nurse-tx-check]"));assert.match(said2(),refused);assert.equal(s.records.length,2);assert.equal(s.unit.reservation.bedsideChecksPassed,1);
+ await page.close();
+ s=bedside("ISSUED",2);page=await transfusion(lang);s.answer("cut");
+ await act(async()=>$("[data-nurse-tx-start]").click());await wait();
+ await press([...document.querySelectorAll("dialog button,[role=alertdialog] button,[role=dialog] button")].find(b=>/^(Start transfusion|Démarrer la transfusion)$/.test(b.textContent.trim())));await wait(200);
+ assert.match(said2(),again(lang));assert.deepEqual(s.records,["ADMINISTER"]);assert.equal($("[data-nurse-tx-start]"),null,"a started bag offers no second start");
+ for(const [field,value] of [["#tx-rxcat","ALLERGIC"],["#tx-rxsev","NON_SEVERE"],["#tx-rxstop","yes"],["[data-date-input] input[type=datetime-local]","2026-12-26T09:00"]])await type(field,value);
+ assert.equal($("[data-nurse-tx-reaction]").disabled,false);
+ // This time the service never got it: pressed again, it goes out as the same step, once.
+ s.answer("never","cut");await press($("[data-nurse-tx-reaction]"));assert.match(said2(),again(lang));await press($("[data-nurse-tx-reaction]"));
+ assert.equal(s.posts.at(-1).commandId,s.posts.at(-2).commandId);assert.deepEqual(s.records,["ADMINISTER","REPORT_REACTION"]);assert.equal($("[data-nurse-tx-reaction]"),null);assert.equal($("[data-nurse-tx-complete]"),null,"not finished while the reaction is open");
+ s.unit.reservation.reactionOpen=false;s.unit.version++;await page.close();page=await transfusion(lang);
+ await type("#tx-vol","60");s.answer("cut");await press($("[data-nurse-tx-complete]"));assert.deepEqual(s.records,["ADMINISTER","REPORT_REACTION","COMPLETE_TRANSFUSION"]);assert.equal($("[data-nurse-tx-complete]"),null);
+ await page.close();
+});
+test("Bedside transfusion: nothing arrived, then signed out, then answered: still one step, and never called unsaved in between",async()=>{
+ const s=bedside("ADMINISTERED",2),page=await transfusion("en");await type("#tx-obs","Pulse 88");
+ s.answer("never",401);await press($("[data-nurse-tx-obs]"));await press($("[data-nurse-tx-obs]"));assert.match(said2(),again("en"));
+ await press($("[data-nurse-tx-obs]"));assert.equal(new Set(s.posts.map(p=>p.commandId)).size,1);assert.deepEqual(s.records,["RECORD_OBSERVATION"]);
+ await page.close();
+});
+test("Bedside transfusion: the bag moved on after a lost answer: the step is said to be recorded already; a clear refusal ends the step",async()=>{
+ let s=bedside("ADMINISTERED",2),page=await transfusion("en");await type("#tx-obs","Pulse 88");
+ s.answer("cut");await press($("[data-nurse-tx-obs]"));s.unit.version++;await press($("[data-nurse-tx-obs]"));
+ assert.match(said2(),/already recorded/);assert.equal($("#tx-obs").value,"");assert.deepEqual(s.records,["RECORD_OBSERVATION"]);await page.close();
+ s=bedside("ADMINISTERED",2);page=await transfusion("en");await type("#tx-obs","Pulse 88");
+ s.unit.version++;await press($("[data-nurse-tx-obs]"));assert.match(said2(),/Not saved/);
+ await press($("[data-nurse-tx-obs]"));assert.notEqual(s.posts[1].commandId,s.posts[0].commandId);assert.deepEqual(s.records,["RECORD_OBSERVATION"]);await page.close();
+ real("apps/web/lib/app-shell/lang-sync.ts").setShellLang("en");
 });

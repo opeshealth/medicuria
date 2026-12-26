@@ -364,6 +364,13 @@
        "null"
       ],
       "description": "A second person is needed because of the medicine. Null: not known. The dose check gives the binding answer; a manual identity check needs one too, unless the hospital setting medication.manual_dose_second_person is off. A controlled medicine always needs one."
+     },
+     "controlled": {
+      "type": [
+       "boolean",
+       "null"
+      ],
+      "description": "The medicine is on the fixed list of controlled medicines. False with witnessRequired true: the hospital asks for the witness (its own list or its rules). Null: not known. Display only."
      }
     }
    }
@@ -1896,6 +1903,13 @@
                "null"
               ],
               "description": "A second person is needed because of the medicine. Null: not known. The dose check gives the binding answer; a manual identity check needs one too, unless the hospital setting medication.manual_dose_second_person is off. A controlled medicine always needs one."
+             },
+             "controlled": {
+              "type": [
+               "boolean",
+               "null"
+              ],
+              "description": "The medicine is on the fixed list of controlled medicines. False with witnessRequired true: the hospital asks for the witness (its own list or its rules). Null: not known. Display only."
              }
             }
            }

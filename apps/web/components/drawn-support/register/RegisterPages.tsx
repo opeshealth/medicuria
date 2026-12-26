@@ -6,6 +6,7 @@
  */
 import Link from "next/link";
 import {useCallback,useEffect,useState} from "react";
+import {refusedMessage} from "../../../lib/clinical/server-message";
 import {api as bloodApi} from "../../../lib/blood-bank/client";
 import {clientIntents,requestIntent} from "../../../lib/uuid";
 import {Bell,Check,CheckCheck,CircleCheck,Lock,Printer,Settings,TriangleAlert,Undo2} from "lucide-react";
@@ -106,7 +107,7 @@ export function RegisterSettings({area,workingSettings}:{area:Area;workingSettin
     else value=Number(raw);
     const body={value,expectedVersion:st.version,reason:why.trim()};const route="setting/"+st.key;const intent=requestIntent("POST","M15/"+route,body);
     const res=await bloodApi<unknown>("POST",route,{body:{commandId:clientIntents.id(intent),...body}});clientIntents.settle(intent,res.status);
-    if(!res.ok){setMsg((lang==="fr"?"Refusé : ":"Refused: ")+res.error);await m15.load();return;}
+    if(!res.ok){setMsg(refusedMessage(lang==="fr"?"Refusé : ":"Refused: ",res.error,lang));await m15.load();return;}
    }
    setDraft({});setWhy("");setMsg(lang==="fr"?"Envoyé pour approbation.":"Sent for approval.");await m15.load();await s17.load();
   }finally{setBusy(false);}
@@ -211,7 +212,7 @@ function BloodSettingProposals({lang,m15}:{lang:Lang;m15:ReturnType<typeof useM1
   setBusy(true);setMsg("");
   const body={approve,note:approve?null:n};const route="setting-decision/"+p.proposalId;const intent=requestIntent("POST","M15/"+route,body);
   try{const r=await bloodApi<unknown>("POST",route,{body:{commandId:clientIntents.id(intent),...body}});clientIntents.settle(intent,r.status);
-   setMsg(r.ok?w.saved:w.refused+r.error);await load();}finally{setBusy(false);}
+   setMsg(r.ok?w.saved:refusedMessage(w.refused,r.error,lang));await load();}finally{setBusy(false);}
  };
  return <section className="cx-card su-panel" aria-labelledby="bb-proposals"><header><h2 id="bb-proposals">{w.title}</h2></header>
   {msg&&<p role="status" className="note">{msg}</p>}

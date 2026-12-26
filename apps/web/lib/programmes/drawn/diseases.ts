@@ -14,7 +14,7 @@ export function diseaseField(all:Disease[],screen:string,item:Item):DiseaseAsk{
  // The laboratory review holds malaria results: only the diseases of that programme are offered there.
  const list=all.filter(d=>d.status==="ACTIVE"&&str(d.code)&&(screen!=="labreview"||(Array.isArray(d.programmes)&&d.programmes.includes("MAL"))));
  const codes:Record<string,string>={};
- for(const d of list){const label=(str(d.labelEn)||str(d.code))+"|"+(str(d.labelFr)||str(d.labelEn)||str(d.code));codes[codes[label]?label.replace("|"," ("+str(d.code)+")|"):label]=str(d.code);}
+ for(const d of list){const code=str(d.code),en=str(d.labelEn)||code,fr=str(d.labelFr)||en,label=en+"|"+fr;codes[codes[label]?en+" ("+code+")|"+fr:label]=code;}
  const opts=Object.keys(codes).sort(),said=(item.v.f1??"").trim().toLowerCase();
  const named=screen==="signals"&&said?opts.filter(o=>o.toLowerCase().split("|").includes(said)):[];
  return {field:opts.length?{k:"condition",en:"Disease",fr:"Maladie",type:"select",opts,req:true}:null,codes,first:opts.length===1?opts[0]:named.length===1?named[0]:""};

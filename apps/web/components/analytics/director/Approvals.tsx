@@ -8,7 +8,7 @@ import {RostersWaitingCard} from "../../hr/people/DepartmentDesk";
 import {Check,Clock,MessageCircleQuestion,Printer,Search,ShieldAlert,Signature,Users} from "lucide-react";
 import type {ReactNode} from "react";
 import {Banner,Btn,Card,Chips,Crumb,DocTable,Empty,Head,Kv,ListTools,NcTable,NotConnected,Pill,Table,Timeline} from "../../dashboards/dw/dw";
-import {departmentName} from "../../../lib/service-names";
+import {costCentreName} from "../../../lib/billing-and-cashier/charge-kind";
 import {showTime} from "../../../lib/facility-profile";
 import {Busy} from "../../statistics/ui";
 import {PAGE,type DRow,dmy,AttachmentsCard} from "./shared";
@@ -95,7 +95,7 @@ export function approvalsPage(w:Director){
         ?[...detailRows(apItem),
          [tr("Asked by","Par"),askedLink(apItem)],...(apItem.neededBy?[[tr("Needed by","Pour le"),dmy(apItem.neededBy)]]:[]),
          ...(apItem.reason?[[tr("Reason","Motif"),String(apItem.reason)]]:[]),
-         ...(apItem.costCentre?[[tr("Paid by the budget of","Budget débité"),departmentName(String(apItem.costCentre),L)??String(apItem.costCentre)]]:[]),
+         ...(apItem.costCentre?[[tr("Paid by the budget of","Budget débité"),costCentreName(apItem.costCentre,L)]]:[]),
          ...(apQuotes.length
           ?[[tr("Quotations","Devis"),
            <span key="q" className="tnum">

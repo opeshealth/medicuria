@@ -47,3 +47,32 @@ export function transfusionTyped(unit:{state:string;expired?:boolean|null;reserv
  }
  return v.observation.trim()?"tx-obs":"";
 }
+/** Answers that settle a step: it is saved, or the service refused exactly this step. Anything else (no answer, 5xx, signed out) may hide a step that was saved. */
+const settles=(status:number)=>status>=200&&status<300||[400,404,409,422].includes(status);
+export type SentStep=Record<string,unknown>&{action:string;expectedVersion:number;commandId:string};
+/**
+ * The bedside steps that were sent and not clearly answered. Pressing again sends the very same step: same command number and same version of the bag,
+ * although the page has read the bag again meanwhile. The service then answers "already done" instead of recording it twice (a second 15-minute check
+ * would otherwise be accepted). Other words are a new step. One step is kept per bag and action.
+ */
+export function unansweredSteps(make:()=>string){
+ const sent=new Map<string,{words:string;body:SentStep;lost:boolean}>();
+ const key=(unitId:string,action:string)=>unitId+"|"+action;
+ return {
+  body(unitId:string,action:string,version:number,fields:Record<string,unknown>):SentStep{
+   const k=key(unitId,action),words=JSON.stringify(fields),old=sent.get(k);
+   if(old?.words===words)return old.body;
+   const body:SentStep={...fields,action,expectedVersion:version,commandId:make()};
+   sent.set(k,{words,body,lost:false});return body;
+  },
+  /** Takes the answer. True: it is still open whether this step was saved. offline: this press never left the device. */
+  open(unitId:string,action:string,status:number,offline=false):boolean{
+   const k=key(unitId,action),step=sent.get(k);
+   if(!step)return false;
+   if(settles(status)){sent.delete(k);return false;}
+   if(!offline&&(status===0||status>=500))step.lost=true;
+   if(!step.lost)sent.delete(k);
+   return step.lost;
+  },
+ };
+}

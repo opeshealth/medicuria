@@ -429,6 +429,11 @@ final class DoseAdministrationPgIntegrationTest {
   assertNull(mar.get("ward"));assertNotNull(mar.get("recordNumber"));
   var row=((List<?>)mar.get("doses")).stream().map(x->(Map<?,?>)x).filter(x->next.doseId().toString().equals(x.get("doseId"))).findFirst().orElseThrow();
   assertNotNull(row.get("lastGivenAt"));assertNull(row.get("pharmacyState"));assertEquals(false,row.get("witnessRequired"));
+  // a witness the hospital asks for does not make the medicine controlled
+  for(String flag:List.of("HOSPITAL_WITNESS_LIST","CONTROLLED")){
+   var d=m.dose(p,Set.of(flag));var shown=((List<?>)m.svc(a).administrationRecord(seeing(a,p),p,fx.now).get("doses")).stream().map(x->(Map<?,?>)x).filter(x->d.doseId().toString().equals(x.get("doseId"))).findFirst().orElseThrow();
+   assertEquals(true,shown.get("witnessRequired"));assertEquals("CONTROLLED".equals(flag),shown.get("controlled"));
+  }
  }
 
  @Test void theBedsideWitnessNeedsAProofOfTheirOwnPinForThisCheck()throws Exception{

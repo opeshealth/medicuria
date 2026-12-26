@@ -9,6 +9,7 @@ import {Check} from "lucide-react";
 import {medicationCall} from "../../../../lib/medication/client";
 import {screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
 import {keptCommands,uuidV4} from "../../../../lib/uuid";
+import {refusedMessage} from "../../../../lib/clinical/server-message";
 import {api as bloodApi,ref as unitRefPattern,type Unit} from "../../../../lib/blood-bank/client";
 import {readWristband} from "../../../../lib/blood-bank/bedside";
 import {NotConnected} from "../DrawnMore";
@@ -82,7 +83,7 @@ export function TransfusionCheckDrawer({lang,onClose}:{lang:Lang;onClose:()=>voi
   const r=await bloodApi<Unit>("POST","action/"+unit.unitId,{body:{...body,commandId}});
   setBusy(false);
   if(r.ok||(r.status>0&&r.status<500&&r.status!==401))delete pending.current[intent];
-  setMsg(r.ok?t.saved:r.error==="bedside_identity_mismatch"?t.mismatch:t.refused+r.error);
+  setMsg(r.ok?t.saved:r.error==="bedside_identity_mismatch"?t.mismatch:refusedMessage(t.refused,r.error,lang));
   setTick(n=>n+1);
  };
  return <Drawer title={t.tx} onClose={onClose} lang={lang}>

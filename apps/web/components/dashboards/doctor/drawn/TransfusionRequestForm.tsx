@@ -11,7 +11,7 @@ import {Check,Signature} from "lucide-react";
 import {uuidV4} from "../../../../lib/uuid";
 import {api as bloodApi,type OpenReaction,type PolicyStatus} from "../../../../lib/blood-bank/client";
 import {showTime} from "../../../../lib/facility-profile";
-import {serverMessage} from "../../../../lib/clinical/server-message";
+import {refusedMessage,serverMessage} from "../../../../lib/clinical/server-message";
 import {CriticalAlert,CriticalAlerts} from "../../kit";
 import {Acts,Btn,Drawer,Field,cx,type Lang} from "./Kit";
 
@@ -114,7 +114,7 @@ export function TransfusionRequestDrawer({lang,onClose,patients,onSent,firstProd
   setBusy(false);
   if(r.ok||(r.status>0&&r.status<500&&r.status!==401))delete pending.current[intent];
   // Sent: what was written for this request is cleared, so a second press never asks for the same blood twice; the request now stands in the list above.
-  if(r.ok){setUnits("1");setUrgency(URGENCY[0]);setHb("");setWhy("");setConsent(false);setNow(false);setNowWhy("");setMsg(t.sent);setSentTurn(n=>n+1);onSent?.();}else setMsg(t.refused+serverMessage(r.error,lang));
+  if(r.ok){setUnits("1");setUrgency(URGENCY[0]);setHb("");setWhy("");setConsent(false);setNow(false);setNowWhy("");setMsg(t.sent);setSentTurn(n=>n+1);onSent?.();}else setMsg(refusedMessage(t.refused,r.error,lang));
  };
  return <Drawer title={t.title} onClose={onClose} lang={lang}>
   {mine.length>0&&<CriticalAlerts label={t.rx}>{mine.map(x=><CriticalAlert key={x.unitId} id={"tx-reaction-"+x.unitId} title={t.rx+" · "+x.label}

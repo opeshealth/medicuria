@@ -955,7 +955,37 @@ public final class StockOfficeService {
  public record DisposalRequest(UUID itemId, String lot, String bin, long quantity, String reason, String method, UUID commandId) {}
  public Map<String, Object> requestDisposal(OperationWorkflow.Actor a, DisposalRequest r) {
   a.require("m22:count");
-  return openDisposal(a, r);
+  if (r == null || !"RETURN_TO_SUPPLIER".equals(r.method())) return openDisposal(a, r);
+  return store.scoped(a, () -> {
+   Long before = r.commandId() == null ? Long.valueOf(0) : jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.stock_disposals WHERE requested_by=? AND command_id=?",
+     Long.class, a.actor(), r.commandId());
+   Map<String, Object> asked = new LinkedHashMap<>(openDisposal(a, r));
+   // A repeat of the same request holds nothing again: the hold may have been ended since.
+   if (before == null || before == 0) holdForReturn(a, r);
+   asked.put("batchHeld", openHolds(a, code(r.lot())) > 0);
+   return asked;
+  });
+ }
+ private long openHolds(OperationWorkflow.Actor a, String lot) {
+  Long n = jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.stock_recalls WHERE cell_id=? AND facility_id=? AND lot_code=? AND status='OPEN'",
+    Long.class, a.cell(), a.facility(), lot);
+  return n == null ? 0 : n;
+ }
+ /**
+  * Goods asked to go back to the supplier are held at once, as with the return form, so nobody issues them while the request waits. Holding needs the right
+  * of every hold (requireHold): the request of a person without it is kept, and its answer says that the batch is not held. A batch that is already
+  * held keeps the hold it has. A refused request leaves the hold: another person ends it, as with every hold.
+  */
+ private void holdForReturn(OperationWorkflow.Actor a, DisposalRequest r) {
+  String lot = code(r.lot());
+  if ((a.permissions().contains("m22:receive") || a.permissions().contains("m22:adjust")) && openHolds(a, lot) == 0) {
+   String why = "Return to supplier: " + OperationWorkflow.oneLine(r.reason());
+   startQuarantine(a, new RecallRequest(lot, why.length() > 500 ? why.substring(0, 500) : why, StockOfficeFormsService.stepCommand(r.commandId(), "recall")));
+  }
+  var there = jdbc.queryForList("SELECT on_hand FROM medicuria_operations.stock_balances WHERE cell_id=? AND facility_id=? AND item_id=? AND lot_code=? AND bin_code=? FOR UPDATE",
+    a.cell(), a.facility(), r.itemId(), lot, code(r.bin()));
+  if (there.size() != 1) throw new WorkflowViolation("stock_balance_not_found");
+  if (num(there.getFirst().get("on_hand")) < r.quantity()) throw new WorkflowViolation("insufficient_available_stock");
  }
  /** The same request for a form that asked its own right first (a return to the supplier). Another person still approves it before stock leaves. */
  Map<String, Object> openDisposal(OperationWorkflow.Actor a, DisposalRequest r) {

@@ -1,4 +1,5 @@
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
+import {readHandoffState} from "../triage-handoff.mjs";
 // Triage station home (spec R05, "Triage station / Poste de triage") for work area M03.
 // Every figure comes from the existing M03 facility-queue BFF read (/api/clinical/triage/facility-queue) and its server views.
 // The server decides who is listed and in what order; this file never re-sorts the queue and never invents a clinical rule.
@@ -39,6 +40,8 @@ const isObj=v=>!!v&&typeof v==="object"&&!Array.isArray(v);
 const time=v=>typeof v==="string"&&Number.isFinite(Date.parse(v))?v:null;
 const short=(v,max)=>typeof v==="string"&&v.trim().length>0&&v.length<=max?v.trim():null;
 
+/** Where the patient's place in the doctor's queue stands, on the lists that carry it: a consultation begun or finished, or still waiting (again). */
+const TICKET=x=>{const s=readHandoffState(x);return s?.kind==="consulted"||s?.ticket==="IN_CONSULTATION"?{ticket:"withDoctor"}:s?.kind==="queued"?{ticket:"waiting"}:{};};
 /** body -> rows in server order, or null when the body is not the BFF shape. Identifiers stay internal (keys and joins only). */
 export function parseQueue(b){
  if(!isObj(b)||!Array.isArray(b.items)||typeof b.truncated!=="boolean")return null;
@@ -51,6 +54,7 @@ export function parseQueue(b){
    safetyHold:x.safetyHold===true,paused:x.paused===true,manualEscalation:x.manualEscalation===true,
    assigned:validId(x.assignee),stationSet:validId(x.station),
    priorityCode:short(x.priorityCode,64),consultationPoint:short(x.consultationPoint,128),
+   ...TICKET(x.standing),
    // What the patient came for, one line of at most 200 characters; absent from an older service.
    concern:short(x.visitReason,200),
    arrivalChannel:["WALK_IN","AMBULANCE","APPOINTMENT","REFERRAL","TRANSFER","PRIVATE_VEHICLE","POLICE","OTHER"].includes(x.arrivalChannel)?x.arrivalChannel:null});

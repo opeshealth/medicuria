@@ -4617,6 +4617,14 @@
   {
    "file": "apps/web/components/billing-and-cashier/cx/words.ts",
    "kind": "duration",
+   "text": "days\":\"1",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Ageing bucket display label (1-30 days) mirroring the server statistics_ageing_days setting buckets; label text only, the boundaries themselves come from the setting."
+  },
+  {
+   "file": "apps/web/components/billing-and-cashier/cx/words.ts",
+   "kind": "duration",
    "text": "days\":\"31",
    "count": 1,
    "category": "protocol_constant",

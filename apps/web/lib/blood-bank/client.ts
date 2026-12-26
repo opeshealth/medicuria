@@ -28,6 +28,10 @@ export type OpenReaction={unitId:string;unitRef:string;productCode:string;groupC
  transfusionStopped:boolean|null;onsetAt:string|null;reportedBy:string|null;reportedAt:string|null};
 export type Trace={version:number;action:string;fromState:string|null;toState:string;actorId:string;patientRef:string|null;occurredAt:string};
 export type PolicyStatus={storageLocations:number;screeningRules:number;compatibilityRules:number;/** Units the hospital allows when the group is not known; absent from an older service. */emergencyRules?:number};
+/** Said by the web server or by this client when no usable answer came back from the service. */
+const NO_ANSWER=/^(?:blood_bank_(?:unavailable|upstream_unavailable|protocol_error)|response_too_large|invalid_response)$/;
+/** A write that was sent and never answered may be saved all the same. It gets a code of its own, so no form says "Nothing was saved"; a read keeps its code. */
+const unanswered=(method:"GET"|"POST",error:string)=>method==="POST"&&NO_ANSWER.test(error)?"blood_bank_answer_lost":error;
 function csrf(){
  if(typeof document==="undefined")return "";
  const v=document.cookie.split("; ").find(x=>x.startsWith("__Host-synq_ops_csrf="));
@@ -43,11 +47,11 @@ export async function api<T>(method:"GET"|"POST",route:string,opts?:{body?:unkno
  try{
   const res=await fetch(endpoint,{method,headers,cache:"no-store",credentials:"same-origin",body:method==="POST"?JSON.stringify(opts?.body??{}):undefined});
   let value:unknown;
-  try{value=await res.json();}catch{return {ok:false,status:503,error:"invalid_response"};}
+  try{value=await res.json();}catch{return {ok:false,status:503,error:unanswered(method,"invalid_response")};}
   if(res.ok)return {ok:true,data:value as T,status:res.status};
   const err=value as {error?:unknown};
-  return {ok:false,error:typeof err?.error==="string"?err.error:"request_failed",status:res.status};
- }catch{return {ok:false,error:"blood_bank_unavailable",status:0};}
+  return {ok:false,error:typeof err?.error==="string"?unanswered(method,err.error):"request_failed",status:res.status};
+ }catch{return {ok:false,error:unanswered(method,"blood_bank_unavailable"),status:0};}
 }
 /** Every unit that matches, read page by page (200 at a time): a list is never cut short without saying so. */
 export async function allUnits(query:Record<string,string>={}):Promise<Result<Unit[]>>{

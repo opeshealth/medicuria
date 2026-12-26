@@ -228,3 +228,66 @@ test("a stock paper and list give the day of the hospital's clock, not of world 
  const paper=readFileSync(path.join(web,"components/stock-office/StockDetailPages.tsx"),"utf8");
  assert.ok(paper.includes("printedAt={showTime(new Date(), {zone: true})}"));assert.doesNotMatch(paper,/printedAt=\{new Date\(\)\.toISOString\(\)\}/);
 });
+/** Draws a stock component for one person: held = the rights the service names, post = how it answers a command. */
+async function forPerson(held,post,run){
+ const before=globalThis.fetch,posts=[];
+ // The answers about rights are kept for a minute: each person starts with the pages loaded afresh.
+ cache.clear();dom.window.sessionStorage.clear();
+ globalThis.fetch=dom.window.fetch=async(u,o)=>{const url=String(u);if(url.includes("/capabilities"))return answer({granted:held});
+  if(o?.method!=="POST")return before(u,o);const body=JSON.parse(o.body);posts.push({url,body});return post(url,body,posts.length);};
+ try{await run(posts);}finally{globalThis.fetch=dom.window.fetch=before;}
+}
+const refused=(status,code)=>({ok:false,status,headers:new Headers({"content-type":"application/json"}),json:async()=>({error:code}),text:async()=>JSON.stringify({error:code})});
+const typeIn=(e,v)=>{Object.getOwnPropertyDescriptor(Object.getPrototypeOf(e),"value").set.call(e,v);e.dispatchEvent(new dom.window.Event(e.tagName==="SELECT"?"change":"input",{bubbles:true}));};
+const buttonIn=(host,word)=>[...host.querySelectorAll("button")].find(b=>b.textContent.trim()===word);
+for(const [lang,open,save,said] of [["en","Return to supplier","Return",/batch is held\. Another person approves it under Disposal/],["fr","Retour au fournisseur","Retourner",/lot est bloqué\. Une autre personne l’approuve dans Élimination/]])
+test("who may not record a return to the supplier asks for it, filled in from the batch ("+lang+")",async()=>{
+ rows["office/suppliers"]=[{supplierId:id(4),title:"Depot SYNTHETIC"}];
+ const forms=path.join(web,"components/stock-office/StockDrawnForms.tsx");await ready(forms);
+ for(const [held,url] of [[["m22:count","m22:receive"],"stores/office/disposals"],[["m22:count","m22:receive","m22:adjust"],"stores/office/forms"]])
+  await forPerson(held,()=>answer({batchHeld:true,removalRequested:true,purchaseReturnRecorded:true}),async posts=>{
+   const host=dom.window.document.createElement("div");dom.window.document.body.append(host);const r=createRoot(host);
+   r.render(React.createElement(load(forms).StockFormBar,{page:"batches-and-expiry",lang,row:{itemId:id(6),bin:"A1",lot:"L-9",title:"Gauze"}}));await wait(200);
+   buttonIn(host,open).click();await wait(500);
+   const [batch,supplier]=host.querySelectorAll("#box select");assert.equal(batch.value,id(6)+"|A1|L-9","the chosen batch is not filled in");
+   typeIn(supplier,id(4));typeIn(host.querySelector("#box input"),"2");typeIn(host.querySelector("#box textarea"),"Torn\nboxes");await wait(50);
+   host.querySelector("button[type=submit]").click();await wait(400);
+   assert.equal(posts.length,1);assert.ok(posts[0].url.endsWith(url),posts[0].url);
+   if(url.endsWith("disposals")){const {commandId,...b}=posts[0].body;assert.ok(commandId);
+    assert.deepEqual(b,{itemId:id(6),lot:"L-9",bin:"A1",quantity:2,method:"RETURN_TO_SUPPLIER",reason:"Depot SYNTHETIC: Torn boxes"});assert.match(host.textContent,said);}
+   else assert.equal(posts[0].body.kind,"SUPPLIER_RETURN","who may record the return still does");
+   r.unmount();host.remove();
+  });
+});
+const DONE={en:["Detail","Certificate reference","Complete and remove from stock",/Completed: the quantity has left the stock, once/,"Free the rest of the batch",/can be used again/,/did not hold the batch/,/You held this batch/],
+ fr:["Détail","Référence du certificat","Terminer et sortir du stock",/Terminé : la quantité est sortie du stock, une seule fois/,"Libérer le reste du lot",/de nouveau utilisable/,/n’a pas bloqué le lot/,/Vous avez bloqué ce lot/]};
+for(const lang of ["en","fr"])test("after a lost answer the page says that the goods have left, and the rest of the batch can be freed ("+lang+")",async()=>{
+ const kept=rows["office/disposals"];
+ const one=status=>[{...kept[0],method:"RETURN_TO_SUPPLIER",status}];
+ rows["office/recalls"]=[{recallId:id(8),lot:"L-9",kind:"QUARANTINE",status:"OPEN",heldQuantity:4,reason:"Return to supplier: torn",startedBy:id(3)}];
+ const [detail,,complete,left,free,usable,others,own]=DONE[lang];
+ const speak=l=>load(path.join(web,"lib/app-shell/lang-sync.ts")).setShellLang(l);
+ const start=async()=>{speak(lang);const p=await shown("disposal");buttonIn(p.host,detail).click();await wait(200);
+  const l=[...p.host.querySelectorAll("label")].find(x=>x.textContent.startsWith(DONE[lang][1]));typeIn(l.querySelector("input"),"DN-1");await wait(50);buttonIn(p.host,complete).click();await wait(500);return p;};
+ // The answer of the service is lost although the goods have left.
+ rows["office/disposals"]=one("APPROVED");
+ await forPerson(["m22:adjust","m22:count"],url=>{if(url.endsWith("/complete")){rows["office/disposals"]=one("COMPLETED");return refused(503,"operations_unavailable");}return answer({});},async posts=>{
+  const p=await start();assert.match(p.host.textContent,left);assert.ok(!buttonIn(p.host,complete),"the step is offered again");
+  buttonIn(p.host,free).click();await wait(300);assert.ok(posts.at(-1).url.endsWith("recalls/"+id(8)+"/close"));assert.match(p.host.textContent,usable);p.close();});
+ // Pressed again after the lost answer: the service refuses the second time, the record says it is done.
+ rows["office/disposals"]=one("APPROVED");
+ await forPerson(["m22:count"],()=>{rows["office/disposals"]=one("COMPLETED");return refused(409,"disposal_not_approved");},async()=>{
+  const p=await start();assert.match(p.host.textContent,left);assert.ok(!buttonIn(p.host,free),"offered to a person who may not");assert.match(p.host.textContent,others);p.close();});
+ // The person who held the batch does not free it themselves.
+ rows["office/disposals"]=one("COMPLETED");
+ await forPerson(["m22:adjust"],()=>answer({}),async()=>{speak(lang);
+  const host=dom.window.document.createElement("div");dom.window.document.body.append(host);const r=createRoot(host);
+  r.render(React.createElement(load(path.join(web,"components/app-shell/CurrentStaff.tsx")).CurrentStaff.Provider,{value:id(3)},React.createElement(load(pages).StockDrawnPage,{page:"disposal"})));
+  for(let n=0;n<80&&!host.querySelector("tbody tr");n++)await wait(100);await wait(300);buttonIn(host,detail).click();await wait(300);
+  assert.match(host.textContent,own);assert.ok(!buttonIn(host,free));r.unmount();host.remove();});
+ // Nothing was done: nothing is claimed.
+ rows["office/disposals"]=one("APPROVED");
+ await forPerson(["m22:adjust"],()=>refused(503,"operations_unavailable"),async()=>{const p=await start();assert.doesNotMatch(p.host.textContent,left);assert.ok(buttonIn(p.host,complete));
+  assert.match(p.host.textContent,lang==="fr"?/Appuyez à nouveau/:/Press again/);p.close();});
+ rows["office/disposals"]=kept;delete rows["office/recalls"];speak("en");
+});

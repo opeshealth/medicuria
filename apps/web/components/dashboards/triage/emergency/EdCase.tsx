@@ -90,7 +90,7 @@ export function CaseView({caseId}:{caseId:string}){
  }
  const name=nameOf(row.patientId);
  const label=labelOf(row);
- const initials=name===t.nameUnknown?"?":name.split(/\s+/).map(x=>x[0]).join("").slice(0,2).toUpperCase();
+ const initials=name.startsWith(t.nameUnknown)?"?":name.split(/\s+/).map(x=>x[0]).join("").slice(0,2).toUpperCase();
  const setTab=(id:CaseTab)=>go("patients",{case:row.caseId,patient:row.patientId,tab:id==="summary"?null:id,key:null});
  const inTriage=BEFORE_CALL.has(row.stage)||row.stage==="CALLED";
  // The triage step still to do, until the assessment is signed; after that the patient can be reassessed.

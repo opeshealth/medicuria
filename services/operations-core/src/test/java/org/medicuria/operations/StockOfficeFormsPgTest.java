@@ -190,6 +190,43 @@ final class StockOfficeFormsPgTest {
   assertEquals("5/0", balance(item));
  }
 
+ /** The storekeeper asks for the return as a disposal: the batch is held at once, other people approve and complete, and the rest can then be freed. */
+ @Test void aReturnAskedForByTheStorekeeperHoldsTheBatchAndGivesNoNewRight() {
+  ready();
+  var office = new StockOfficeService(new OperationsStore(new JdbcTemplate(ds), JsonMapper.builder().build(), new DataSourceTransactionManager(ds), "medicuria_operations_runtime"), new JdbcTemplate(ds));
+  UUID item = stocked("SK1", 9);
+  var storekeeper = new OperationWorkflow.Actor(keeper, cell, facility, Set.of("m22:read", "m22:count", "m22:receive"));
+  assertEquals("insufficient_available_stock", denied(() -> office.requestDisposal(storekeeper,
+    new StockOfficeService.DisposalRequest(item, "SK1", "B1", 10, "torn boxes", "RETURN_TO_SUPPLIER", UUID.randomUUID()))));
+  assertEquals("9/0", balance(item), "a refused request holds nothing");
+  var req = new StockOfficeService.DisposalRequest(item, "SK1", "B1", 4, "torn boxes", "RETURN_TO_SUPPLIER", UUID.randomUUID());
+  var asked = office.requestDisposal(storekeeper, req);
+  assertEquals(true, asked.get("batchHeld")); assertEquals("REQUESTED", asked.get("status")); assertEquals("9/9", balance(item));
+  assertEquals(asked.get("disposalId"), office.requestDisposal(storekeeper, req).get("disposalId"), "a repeat is the same request");
+  assertEquals("disposal_already_open", denied(() -> office.requestDisposal(storekeeper,
+    new StockOfficeService.DisposalRequest(item, "SK1", "B1", 4, "torn boxes", "RETURN_TO_SUPPLIER", UUID.randomUUID()))));
+  assertEquals(1L, admin().queryForObject("SELECT count(*) FROM medicuria_operations.stock_recalls WHERE cell_id=? AND lot_code='SK1'", Long.class, cell));
+  assertEquals(1L, admin().queryForObject("SELECT count(*) FROM medicuria_operations.audit_events WHERE cell_id=? AND action='QUARANTINE_STARTED' AND actor_id=?", Long.class, cell, keeper));
+  UUID removal = UUID.fromString((String) asked.get("disposalId"));
+  UUID hold = admin().queryForObject("SELECT recall_id FROM medicuria_operations.stock_recalls WHERE cell_id=? AND lot_code='SK1'", UUID.class, cell);
+  assertEquals("capability_denied", denied(() -> office.decideDisposal(storekeeper, removal, true, UUID.randomUUID())));
+  assertEquals("capability_denied", denied(() -> office.completeDisposal(storekeeper, removal, "DN-1", UUID.randomUUID())));
+  var director = new OperationWorkflow.Actor(UUID.randomUUID(), cell, facility, Set.of("m22:read", "m22:disposal_approve"));
+  office.decideDisposal(director, removal, true, UUID.randomUUID());
+  office.completeDisposal(actor(signer, facility), removal, "DN-1", UUID.randomUUID());
+  assertEquals("5/5", balance(item));
+  assertEquals("capability_denied", denied(() -> office.closeRecall(storekeeper, hold, UUID.randomUUID())));
+  office.closeRecall(actor(signer, facility), hold, UUID.randomUUID());
+  assertEquals("5/0", balance(item));
+  assertEquals("COMPLETED", office.requestDisposal(storekeeper, req).get("status")); assertEquals("5/0", balance(item), "a late repeat holds nothing again");
+  // Without the right to hold, the request is kept as before and says that the batch is not held; another method holds nothing.
+  UUID other = stocked("SK2", 3), burnt = stocked("SK3", 3);
+  var counter = new OperationWorkflow.Actor(keeper, cell, facility, Set.of("m22:read", "m22:count"));
+  assertEquals(false, office.requestDisposal(counter, new StockOfficeService.DisposalRequest(other, "SK2", "B1", 1, "torn boxes", "RETURN_TO_SUPPLIER", UUID.randomUUID())).get("batchHeld"));
+  office.requestDisposal(storekeeper, new StockOfficeService.DisposalRequest(burnt, "SK3", "B1", 1, "expired", "INCINERATION", UUID.randomUUID()));
+  assertEquals("3/0", balance(other)); assertEquals("3/0", balance(burnt));
+ }
+
  /** The purchase return is recorded on the order line that delivered the batch, in the order's units, and once. */
  @Test void aReturnToTheSupplierIsPutOnTheOrderThatDeliveredTheBatch() {
   ready();

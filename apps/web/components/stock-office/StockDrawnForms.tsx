@@ -17,7 +17,7 @@ import {StockStepButton} from "./StockStepActions";
 import {call,OperationsError} from "../../lib/facility-configuration/api";
 import {uuidV4} from "../../lib/uuid";
 import {useCapabilities} from "../ui/ActionButton";
-import {FORM_FIELDS,FORM_RIGHT,RECORD_FORMS,wireFor,wireId,wireRequest,type WireRow} from "./stock-form-wiring";
+import {FORM_FIELDS,FORM_RIGHT,RECORD_FORMS,RETURN_RIGHT,isSupplierReturn,wireForPerson,wireId,wireRequest,type WireRow} from "./stock-form-wiring";
 import {OPTION_SOURCES,toOptions,type Opt} from "./stock-form-options";
 import {listRows} from "./stock-lists";
 import {payingDepartments} from "./OrderSentButton";
@@ -69,7 +69,9 @@ function Dialog({form:drawnForm,page,lang,refText,row,onClose,onSaved,title}:{ti
  const [commandId]=useState(uuidV4);
  /** The version a step was sent with, kept while its answer is unknown: the repeat must be the same command, or the service refuses it. */
  const unanswered=useRef<number|undefined>(undefined);
- const wire=wireFor(page,form.id);const wid=wire?wireId(wire,row):null;
+ /** Who may not record a return to the supplier asks for it instead (stock-form-wiring wireForPerson). */
+ const mayReturn=useCapabilities("operations",[isSupplierReturn(page,form.id)?RETURN_RIGHT:null]);
+ const wire=wireForPerson(page,form.id,mayReturn.can(isSupplierReturn(page,form.id)?RETURN_RIGHT:null));const wid=wire?wireId(wire,row):null;
  const fr=lang==="fr";const fill=(s:string)=>s.replace(/\{ref\}/g,refText).replace(/\{currency\}/g,currency||"");
  const rules=page==="settings"&&form.id==="rules";
  const loaded=useSourceOptions(wire&&wid!==null?form.fields.flatMap(f=>f.source?[String(f.source)]:[]):[],false,fr);

@@ -2942,6 +2942,7 @@
             }
           }
         },
+        "x-hold-note": "Method RETURN_TO_SUPPLIER also holds the whole batch in the same transaction (kind QUARANTINE) when the caller holds m22:receive or m22:adjust and no hold is open; the answer carries batchHeld. It is refused with stock_balance_not_found or insufficient_available_stock when the bin does not hold that quantity. Approval and completion stay with other people.",
         "x-required-permission": "m22:count"
       },
       "get": {

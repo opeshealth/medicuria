@@ -14,6 +14,7 @@ import {mayRead} from "../../../lib/app-shell/viewer-access";
 import {HR_PATH} from "../../../lib/hr/people/routes";
 import {INCIDENT_SEVERITIES,incidentNo} from "../../../lib/nursing/incidents";
 import {departmentName} from "../../../lib/service-names";
+import {knownLeave,leaveWords} from "../../../lib/hr/leave-words";
 import {showMoney} from "../../../lib/hr/client";
 import {showTime} from "../../../lib/facility-profile";
 import {displayValue,statusLabel} from "../../../lib/statistics/table.mjs";
@@ -48,7 +49,7 @@ export function directorPieces(w:DirectorData){
   const text=String(x.title??x.summary??""),stock=/^Stock request (\S+) \((.+)\)$/.exec(text),pay=/^Payroll run (\S+)$/.exec(text),held=/^Held pay (\S+)$/.exec(text);
   const named=PREFIX.exec(text),leave=/^([A-Z_]+) (\d{4}-\d\d-\d\d) – (\d{4}-\d\d-\d\d)$/.exec(text);
   if(named)return kindWord(x)+tr(": "," : ")+(String(x.kind).startsWith("STAFF_")?named[1].replace(/\d{4}-\d\d-\d\d$/,d=>dmy(d)):named[1]);
-  if(leave)return tr("Leave ","Congé ")+whatOf(leave[1],L)+" · "+dmy(leave[2])+" – "+dmy(leave[3]);
+  if(leave)return (knownLeave(leave[1])?"":tr("Leave ","Congé "))+leaveWords(leave[1],L)+" · "+dmy(leave[2])+" – "+dmy(leave[3]);
   return stock?tr("Stock request ","Demande de stock ")+stock[1]+" · "+(departmentName(stock[2],L)??stock[2])
    :pay?tr("Payroll ","Paie ")+pay[1]:held?tr("Pay of an approver, payroll ","Paie d’un approbateur, paie ")+held[1]:text||kindWord(x);};
  /** The amount of a request: whole minor units from the operations services, a plain amount from HR. A request without one shows a dash, never zero. */

@@ -13,6 +13,9 @@ import {ArrowDown,ArrowUp,ArrowUpDown,ChevronLeft,ChevronRight,Inbox,Info,Layout
 import {Dw1} from "../../drawn/Dw1";
 import "./cx-overrides.css";
 import {useW} from "./words";
+import {useBilling} from "../ui";
+import {unreadAmount} from "../../../lib/billing-and-cashier/amount";
+import {AMOUNT_WORDS} from "../../../lib/typed-amount";
 import {useFacilityProfile} from "../../../lib/facility-profile";
 
 export const cx=(...names:(string|false|null|undefined)[])=>names.filter(Boolean).join(" ");
@@ -108,7 +111,7 @@ function FindField({f,id,value,onChange,disabled,why,describedBy}:{f:Field;id:st
   <small id={id+"-said"} role="status">{said}</small>{why}</div>;
 }
 export function Form({d,onCancel,onDone}:{d:FormDef;onCancel:()=>void;onDone:(msg:string)=>void}){
- const w=useW();
+ const w=useW();const {digits,lang}=useBilling();
  const init=()=>Object.fromEntries(d.fields.map(f=>[f.k,f.def??""]));
  const [v,setV]=useState<Record<string,string>>(init);
  const [busy,setBusy]=useState(false);const [err,setErr]=useState("");
@@ -120,8 +123,10 @@ export function Form({d,onCancel,onDone}:{d:FormDef;onCancel:()=>void;onDone:(ms
   setV(o=>{const n={...o};for(const f of d.fields){const same=was[f.k]!==undefined&&o[f.k]===was[f.k];if(f.def!==undefined?(o[f.k]===""||o[f.k]===undefined||same):same)n[f.k]=f.def??"";}return n;});},[defs]); // eslint-disable-line react-hooks/exhaustive-deps
  const set=(k:string,x:string)=>{setErr("");setV(o=>{const n={...o,[k]:x};d.onChange?.(k,x,n,o);return n;});};
  const required=()=>{for(const f of d.fields){if(f.optional||f.disabled)continue;const x=v[f.k]??"";if(f.type==="check"){if(x!=="1")return w("Tick:")+" "+f.label;}else if(!x)return w("Fill in:")+" "+f.label;else if(f.type==="money"&&!/^[\d\s.,]+$/.test(x))return f.label+" "+w("must be a number");}return "";};/* money fields: only digits, spaces, dots and commas, as drawn */
- const submit=async(e:React.FormEvent)=>{e.preventDefault();if(busy)return;const miss=required();if(miss){setErr(miss);return;}setBusy(true);
-  try{const r=await d.run(v);if(r==="keep"){setBusy(false);return;}if(r){setErr(r);setBusy(false);return;}setBusy(false);onDone(w("Saved"));}catch{setBusy(false);setErr(w("The billing service is not answering"));}};
+ /** A filled amount that cannot be read says how to write it, on every form: "Fill in: Amount" told nobody what was wrong with "25.000". */
+ const amountSaid=(refused?:string)=>{const fill=w("Fill in:")+" ",label=unreadAmount(d.fields,v,digits,refused?.startsWith(fill)?refused.slice(fill.length):undefined);return label===null?"":label+": "+AMOUNT_WORDS[lang==="fr"?"fr":"en"];};
+ const submit=async(e:React.FormEvent)=>{e.preventDefault();if(busy)return;const miss=required()||amountSaid();if(miss){setErr(miss);return;}setBusy(true);
+  try{const r=await d.run(v);if(r==="keep"){setBusy(false);return;}if(r){setErr(amountSaid(r)||r);setBusy(false);return;}setBusy(false);onDone(w("Saved"));}catch{setBusy(false);setErr(w("The billing service is not answering"));}};
  const id=(k:string)=>"f_"+k;
  return <form className="cx-form" onSubmit={submit} noValidate>
   <h3>{d.title}</h3>{d.info&&<Note>{d.info}</Note>}

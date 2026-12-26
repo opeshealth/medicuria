@@ -776,7 +776,7 @@ export function PatientPortal({initial="S01",initialLocale="en",brand}:{initial?
   setMessage(x.nothing);
  };
  const second=menu[2];
- return <Dw20 className={styles.shell}>
+ return <Dw20 className={styles.shell+" "+styles.twoRows}>
   <header className="top" lang={lang} data-module="M18" data-screen={shown}>
    <div className={styles.topin}>
     <span className="brand" data-logo="">{brand}</span>

@@ -34,6 +34,7 @@ const KNOWN:Record<string,Pair>={
  appointment_requests_off:p("The hospital does not take appointment requests here at the moment. Call the hospital. Nothing was sent.","L’hôpital ne prend pas de demandes de rendez-vous ici pour le moment. Appelez l’hôpital. Rien n’a été envoyé."),
  booking_not_cancellable:p("This visit has already started or is over, so it cannot be cancelled here. Call the hospital.","Cette visite a déjà commencé ou est terminée : elle ne peut pas être annulée ici. Appelez l’hôpital."),
  booking_cancel_unavailable:p("The appointment could not be cancelled and is still booked. Try again, or call the hospital.","Le rendez-vous n’a pas pu être annulé et reste réservé. Réessayez ou appelez l’hôpital."),
+ blood_bank_answer_lost:p("The answer did not arrive. It may be saved: look in the list before you press again.","La réponse n’est pas arrivée. C’est peut-être enregistré : regardez la liste avant d’appuyer de nouveau."),
  offline:p("This device is offline. Nothing was sent.","Cet appareil est hors ligne. Rien n’a été envoyé."),
  doctor_referral_right_off:p("This hospital does not let doctors make a referral urgent, answer a received referral or close a referral. Ask the referral coordinator. Nothing was saved.","Cet hôpital ne permet pas au médecin de rendre une référence urgente, de répondre à une référence reçue ni de clôturer une référence. Adressez-vous au coordinateur des références. Rien n’a été enregistré."),
  aborted:p("The request was stopped before an answer arrived. Check the record before trying again.","La demande a été interrompue avant la réponse. Vérifiez le dossier avant de réessayer."),
@@ -159,6 +160,11 @@ export function serverMessage(code:unknown,lang:string):string{
  return l==="fr"
   ?"La demande n’a pas été acceptée. Vérifiez le dossier avant de réessayer. (code d’assistance : "+shown+")"
   :"The request was not accepted. Check the record before trying again. (support code: "+shown+")";
+}
+
+/** Why a write failed, after the form's own "Not saved" words; without them when the answer was lost, because it may be saved. */
+export function refusedMessage(notSaved:string,code:unknown,lang:string):string{
+ return (typeof code==="string"&&/_answer_lost$/.test(code)?"":notSaved)+serverMessage(code,lang);
 }
 
 /** The language the page is shown in: the shell keeps html[lang] in step with its language switch. Only for helpers that are given no language. */

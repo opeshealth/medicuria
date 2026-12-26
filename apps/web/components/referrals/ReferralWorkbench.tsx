@@ -420,7 +420,7 @@ function ClassicReferralWorkbench({screen}:{screen:Screen}){
    </select></label></OutsideShell></>}/>
   {state==="ready"&&<StaleBanner lang={lang} show={stale}/>}
   <div aria-live="polite">{notice&&state==="ready"&&<p className={styles.notice} role="status">{notice}</p>}</div>
-  {notice===t.notSigned&&state==="ready"&&noteToSign.patient&&noteToSign.encounter&&<p><PatientTaskLink screen="M05-S02" patient={noteToSign.patient} encounter={noteToSign.encounter} note={noteToSign.note} className="button-secondary"><FileText {...I}/>{t.openNote}</PatientTaskLink></p>}
+  {notice===t.notSigned&&state==="ready"&&noteToSign.patient&&noteToSign.encounter&&<p><PatientTaskLink screen="M05-S04" patient={noteToSign.patient} encounter={noteToSign.encounter} note={noteToSign.note} className="button-secondary"><FileText {...I}/>{t.openNote}</PatientTaskLink></p>}
   {state==="loading"&&<StateMessage kind="loading" message={t.loading}/>}
   {state==="signin"&&<StateMessage kind="login" message={t.signin} action={<a href="/login">{t.signinLink}</a>}/>}
   {state==="forbidden"&&<StateMessage kind="denied" message={t.forbidden}/>}

@@ -101,7 +101,7 @@ function show(f:FieldDef,v:string|undefined,lang:Lang):string{
  if(f.type==="select"){const o=f.opts.find(x=>x[0]===v);return o?pick(o,lang):v;}
  return v;
 }
-const actsFor=(scr:ScreenDef,row:Row,conn:Conn|undefined,role:string|null|undefined)=>[...scr.acts,...(conn?.moreActs??[])].filter(a=>a.from.includes(row.state)&&
+const actsFor=(scr:ScreenDef,row:Row,conn:Conn|undefined,role:string|null|undefined)=>[...scr.acts,...(conn?.moreActs??[])].filter(a=>a.from.includes(row.stepsOf??row.state)&&
  // A page opened without the job in its address offers every step, and the service decides.
  (!conn?.jobs||!role||(conn.jobs[a.id]??a.by).includes(role)));
 function csv(name:string,rows:string[][]){

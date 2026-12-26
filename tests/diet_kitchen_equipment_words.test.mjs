@@ -27,9 +27,45 @@ test("equipment marked unsafe is not shown as accepted until it is made safe",()
  assert.equal(equipmentState("OK","a1",unsafe),"ALERT");
  assert.equal(equipmentState("OK","a2",unsafe),"OK");
  assert.equal(equipmentState("OFF","a1",unsafe),"OFF","retired equipment stays retired");
- const src=file("connections-18.ts"),list=src.slice(src.indexOf("const assets:Conn"),src.indexOf("const commissioning:Conn"));
+ const src=file("connections-18.ts"),list=src.slice(src.indexOf("const equipmentList="),src.indexOf("const assets:Conn"));
  assert.match(list,/holds\?activeOnly=true/,"the register reads the open holds");
  assert.match(list,/if\(!h\.ok\)return failed\(h\)/,"and shows no list without them");
+});
+/** The real connections against a service that answers as operations-core does. */
+async function equipment(answer){
+ const {registerHooks}=await import("node:module"),{existsSync}=await import("node:fs"),{fileURLToPath}=await import("node:url");
+ registerHooks({resolve(s,c,next){
+  if(s.startsWith(".")&&c.parentURL)for(const end of [".ts",".tsx","/index.ts"]){const u=new URL(s+end,c.parentURL);if(existsSync(fileURLToPath(u)))return next(u.href,c);}
+  return next(s,c);
+ }});
+ globalThis.fetch=async(url,o)=>{const [status,body]=answer(String(url),o?.method??"GET");return new Response(JSON.stringify(body),{status});};
+ return {conns:await import("../apps/web/components/support-clinics/connections-18.ts"),http:await import("../apps/web/components/support-clinics/register/http.ts")};
+}
+const machine=(id,status)=>({id,recordType:"ASSET",status,version:1,fields:{title:"Pump "+id,serial:id}});
+const holdsUrl="/api/operations/proxy/M23/maintenance/holds?activeOnly=true&limit=100";
+test("Commissioning shows unsafe equipment as unsafe, the same as the register, and keeps its steps",async()=>{
+ let holds=[200,[{holdId:"h1",assetRef:"a1"},{holdId:"h2",assetRef:"a2"}]];
+ const {conns}=await equipment(url=>url===holdsUrl?holds:url.endsWith("/M23/items")?[200,[machine("a1","ACTIVE"),machine("a2","COMMISSIONED"),machine("a3","ACTIVE"),machine("a4","COMMISSIONED")]]:[200,[]]);
+ const read=async k=>conns.CONNS_18[k].list({}),states=r=>Object.fromEntries(r.rows.map(x=>[x.id,x.state]));
+ const page=await read("commissioning");
+ assert.deepEqual(states(page),{a1:"ALERT",a2:"ALERT",a3:"OK",a4:"PENDING"});
+ for(const id of ["a1","a2"])assert.equal(states(await read("assets"))[id],"ALERT");
+ assert.equal(page.rows.find(x=>x.id==="a2").stepsOf,"PENDING","unsafe new equipment can still be refused");
+ assert.match(file("register/Workspace.tsx"),/a\.from\.includes\(row\.stepsOf\?\?row\.state\)/);
+ holds=[503,{error:"unavailable"}];
+ assert.equal((await read("commissioning")).ok,false,"no list without the open holds");
+});
+test("signing one's own repair says that another person must sign; a missing right keeps its words",async()=>{
+ let code="maker_checker_denied";
+ const {conns,http}=await equipment((url,method)=>method==="POST"?[403,{error:code}]:[200,[]]);
+ const row={id:"w1",state:"NEW",values:{},version:3},say=async(k,a,lang)=>http.refusal((await conns.CONNS_18[k].acts[a](row,{},"key")).error,lang);
+ assert.equal(await say("execution","a0","en"),"Another person must sign this repair: you reported it or did the work.");
+ assert.equal(await say("execution","a0","fr"),"Une autre personne doit signer cette réparation : vous l'avez signalée ou faite vous-même.");
+ assert.equal(await say("commissioning","a1","en"),"A different person must do this step.");
+ assert.equal(await say("commissioning","a1","fr"),"Une autre personne doit faire cette étape.");
+ code="capability_denied";
+ assert.equal(await say("execution","a0","en"),"Your job does not include this step.");
+ assert.equal(await say("execution","a0","fr"),"Votre fonction ne comprend pas cette étape.");
 });
 test("a finished work order still shows the fault, not the findings",()=>{
  assert.equal(faultOf("Pump 4: no power","Fuse changed","Pump 4",true),"no power");

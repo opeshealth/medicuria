@@ -30,6 +30,11 @@ class OwnerRecordsTest {
   assertEquals("owner_unavailable",assertThrows(Violation.class,()->OwnerRecords.require((x,k,r,p)->OwnerRecords.Answer.UNAVAILABLE,a,"LAB_ORDER","O",null)).code());
   assertEquals("owner_record_not_found",assertThrows(Violation.class,()->OwnerRecords.require((x,k,r,p)->OwnerRecords.Answer.ABSENT,a,"LAB_ORDER","O",null)).code());
  }
+ @Test void aClaimNumberTheInsuranceModuleCannotHaveIsUnknownNotAnOutage(){
+  var env=Map.of("MEDICURIA_PROGRAMMES_OWNER_M20_ORIGIN","https://127.0.0.1:9","MEDICURIA_PROGRAMMES_OWNER_TOKEN_DIR",dir.toString());
+  assertEquals(OwnerRecords.Answer.ABSENT,of(env).check(a,"M20_CLAIM","CLAIM-2026-14",null),"try again later would never help");
+  assertEquals(OwnerRecords.Answer.UNAVAILABLE,of(env).check(a,"M20_CLAIM",UUID.randomUUID().toString(),null),"a real number still needs the answer of the module");
+ }
  @Test void anUnavailableOwnerIsAnOutageNotARefusal(){
   assertEquals(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,Platform.Errors.status("owner_unavailable"),"a caller retries an owner outage");
   assertEquals(org.springframework.http.HttpStatus.UNPROCESSABLE_ENTITY,Platform.Errors.status("owner_record_not_found"));

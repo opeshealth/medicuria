@@ -204,8 +204,8 @@ function TriageDesk({state,lang}:{state:ShellState;lang:Lang;workArea?:string}){
   ...reassessRows.slice(0,PANEL_ROWS).map(r=>r.patientId),
   ...handoverRows.slice(0,PANEL_ROWS).map(r=>r.patientId),
  ],[queue,ed,reassessRows,handoverRows]);
- const resolvePatientName=usePatientNames(visiblePatientIds);
- const patientDisplay=(id:string)=>resolvePatientName(id)??t.nameUnknown;
+ const resolvePatientName=usePatientNames(visiblePatientIds,visiblePatientIds.length,t.nameUnknown);
+ const patientDisplay=(id:string)=>resolvePatientName(id);
 
  // Side lists name a patient by place in the main queue, so the same patient has the same label everywhere.
  const pos=new Map(queue.map((r,i)=>[r.caseId,i]));

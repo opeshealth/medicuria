@@ -421,7 +421,8 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
    const found:Record<string,string>={};
    if(Array.isArray(body.settings)){for(const e of body.settings)if(typeof e?.key==="string"&&typeof e.value==="string")found[e.key]=e.value;}
    // The laboratory settings answer is a plain object (settingsShown: true or false), not a list of keys.
-   else for(const [key,value] of Object.entries(body))if(typeof value==="string"||typeof value==="boolean")found[key]=String(value);
+   // A list says only whether it holds anything: the authorities of this person (my-authorities) hide a page that would refuse them.
+   else for(const [key,value] of Object.entries(body)){if(typeof value==="string"||typeof value==="boolean")found[key]=String(value);else if(Array.isArray(value))found[key]=value.length?"SOME":"NONE";}
    setMenuSettings(old=>({...old,...found}));
   }).catch(()=>{/* unreadable: the registered default (shown) applies */});
   return()=>{live=false;};

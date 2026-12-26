@@ -24,7 +24,7 @@ import {PatientTaskLink} from "../../../encounters/PatientTaskLink";
 import {DrawnCard,DrawnHead,DrawnTabs,DrawnTools,ThIcon,drawn} from "../DrawnPage";
 import {Dw2Page} from "../Dw2Page";
 import {PageMore} from "../PageMore";
-import {CountRing,CountRows,DrawnChart,DrawnCharts,drawnMore,useJsonRead,type ReadPhase} from "../DrawnMore";
+import {CountRing,CountRows,DrawnChart,DrawnCharts,drawnMore,steady,useJsonRead,type ReadPhase} from "../DrawnMore";
 import {Pill,ReadLines,WhoCell,fill,pageKit as k,useOpenable,usePageLang,type Lang} from "./PageKit";
 import {Acts,Btn,Drawer,Field,cx} from "../drawn/Kit";
 import {DualPreview,type PreviewContent} from "../../../drawn-support/DualPreview";
@@ -246,7 +246,8 @@ export function ReferralsPage({lang:asked}:{lang?:Lang}){
  const hospitals=useHospitals(tick).data,named=useCallback((rows:Ref[])=>rows.map(r=>({...r,to:hospitalNameOf(hospitals,r.to)})),[hospitals]);
  const received=useMemo(()=>named(inbound.data??[]),[inbound.data,named]);
  // 17-H9: the drawn referral forms this hospital prepared are part of the doctor's own lists, beside the working records.
- const forms=useJsonRead<Ref[]>("/api/referrals/proxy/registers/rprep?limit=100",parseForms,tick);
+ // steady: a refresh by itself keeps the list as it is and does not say "Reading…" again.
+ const forms=steady(useJsonRead<Ref[]>("/api/referrals/proxy/registers/rprep?limit=100",parseForms,tick));
  const all=useMemo(()=>named([...(forms.data??[]),...(read.data??[])]),[forms.data,read.data,named]);
  const who=usePatientIdentities([...all,...received].map(r=>r.patientId).filter((x):x is string=>!!x));
  const [tab,setTab]=useState<Tab>("sent"),[query,setQuery]=useState(""),[letter,setLetter]=useState<PreviewContent|null>(null);
@@ -428,9 +429,9 @@ function ReferPanel({lang,scope,fullScreen,hospitals,onClose,onDone,start}:{/** 
  </div></Drawer>;
 }
 
-/** The way to the note that stopped a referral: it opens in its editor, where its author signs it. */
+/** The way to the note that stopped a referral: it opens on the signing page, where its author signs it. */
 function NoteToSign({patient,encounter,note,words,onNavigate}:{patient:string;encounter:string;note:string;words:string;onNavigate?:()=>void}){
- return <PatientTaskLink screen="M05-S02" patient={patient} encounter={encounter} note={note} className="button-secondary" onNavigate={onNavigate}><FolderOpen aria-hidden="true"/>{words}</PatientTaskLink>;
+ return <PatientTaskLink screen="M05-S04" patient={patient} encounter={encounter} note={note} className="button-secondary" onNavigate={onNavigate}><FolderOpen aria-hidden="true"/>{words}</PatientTaskLink>;
 }
 /** A patient's visit the referral form was opened from. */
 export type ReferStart={patient:string;encounter:string;name:string;/** Signs the doctor's own note of this visit and answers its id, null when it was not signed. Absent when there is no such note. */signNote?:()=>Promise<string|null>};

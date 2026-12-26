@@ -118,6 +118,8 @@ export function refusal(error:string,lang:"en"|"fr",details:readonly string[]=[]
   run_required:["Choose the report. Only a report that was run can be exported.","Choisissez le rapport. Seul un rapport déjà lancé peut être exporté."],
   invalid_correction:["Choose the figure, and write the problem and who is asked. A record reference has no spaces.","Choisissez le chiffre, puis écrivez le problème et à qui on le demande. Une référence de dossier n'a pas d'espaces."],
   invalid_manual_entry:["Choose what was counted, the two days and the register, and write the figure.","Choisissez ce qui a été compté, les deux jours et le registre, puis écrivez le chiffre."],
+  maker_checker_denied:["A different person must do this step.","Une autre personne doit faire cette étape."],
+  another_person_must_sign:["Another person must sign this repair: you reported it or did the work.","Une autre personne doit signer cette réparation : vous l'avez signalée ou faite vous-même."],
   reviewer_must_be_independent:["A different person must do this step.","Une autre personne doit faire cette étape."],
   second_person_required:["A different person must do this step.","Une autre personne doit faire cette étape."],
  };
@@ -127,7 +129,7 @@ export function refusal(error:string,lang:"en"|"fr",details:readonly string[]=[]
  return meal??(fr?"L'étape a été refusée. Rien n'a été enregistré. Référence pour l'assistance : ":"The step was refused. Nothing was saved. Reference for support: ")+error;
 }
 /** The operations service answers 403 to every refusal, also to a missing detail. Only a refusal about rights, or one without words of its own, is told
- *  as "not your job"; before, a location written "Ward A" sent the technician away as if the job did not allow it. */
-const rightsRefusal=(error:string)=>/denied|forbidden|grant|permission|authori[sz]ed/.test(error)||refusal(error,"en").includes("Reference for support");
+ *  as "not your job" (maker_checker_denied is not: the job is right, the person is the same one); before, a location written "Ward A" sent the technician away as if the job did not allow it. */
+const rightsRefusal=(error:string)=>error!=="maker_checker_denied"&&/denied|forbidden|grant|permission|authori[sz]ed/.test(error)||refusal(error,"en").includes("Reference for support");
 export const fail=(r:{status:number;error:string}):ActResult=>({ok:false,status:r.status,error:r.status===403&&rightsRefusal(r.error)?"forbidden":r.error});
 

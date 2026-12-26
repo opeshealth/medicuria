@@ -350,6 +350,7 @@ jobs:
             apps/web/lib/hr/department-role.test.mjs \
             apps/web/lib/hr/my-department.test.mjs \
             apps/web/lib/hr/pay-i18n.test.mjs \
+            tests/amount_with_a_space_and_money_words.test.mjs \
             tests/blood_register_steps.test.mjs \
             tests/department_results.test.mjs \
             tests/diet_kitchen_equipment_words.test.mjs \
@@ -359,6 +360,8 @@ jobs:
             tests/doctor_home_reads_each_minute.test.mjs \
             tests/document_starts_with_patient.test.mjs \
             tests/emergency_day_round.test.mjs \
+            tests/emergency_most_urgent_and_names.test.mjs \
+            tests/nurse_round_states_and_incidents.test.mjs \
             tests/empty_chart_words.test.mjs \
             tests/handover_receiver_and_open_pages.test.mjs \
             tests/home_buttons_wait.test.mjs \

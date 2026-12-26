@@ -4,6 +4,7 @@
 import {DocTable} from "../../dashboards/dw/dw";
 import {whatOf} from "../../../lib/audit/activity";
 import {departmentName} from "../../../lib/service-names";
+import {costCentreName} from "../../../lib/billing-and-cashier/charge-kind";
 import {displayValue} from "../../../lib/statistics/table.mjs";
 import type {FlatRow} from "../../../lib/statistics/types";
 import {type DRow,type SupplierDebts,cashBankFigure,closingsByDay,dmy,nOf,perCurrency} from "./shared";
@@ -24,7 +25,7 @@ export function directorDocuments(w:DirectorData&DirectorPieces){
    {split.length>0&&<DocTable head={[tr("Ward or clinic","Unité ou consultation"),tr("Item","Élément"),tr("Value","Valeur")]}
     rows={split.map(r=>[departmentName(r.dims.ward??r.dims.clinic,L)??"",r.indicator,displayValue(r,L)])}/>}</>);};
  /** Budgets with the part used: what was ordered less what was given back, against the limit. */
- const budgetUse=Array.isArray(budgets)?budgets.filter(b=>nOf(b.limitMinor)>0).map(b=>({row:b,name:departmentName(String(b.costCentre??""),L)??"",
+ const budgetUse=Array.isArray(budgets)?budgets.filter(b=>nOf(b.limitMinor)>0).map(b=>({row:b,name:costCentreName(b.costCentre,L),
   used:nOf(b.committedMinor)-nOf(b.releasedMinor)})):[];
  const debtsRead=debts&&typeof debts==="object"?debts as SupplierDebts:null;
  /**

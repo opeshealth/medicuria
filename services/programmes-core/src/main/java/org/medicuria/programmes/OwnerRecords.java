@@ -56,6 +56,7 @@ public interface OwnerRecords {
  @Component
  final class Https implements OwnerRecords,OwnerReads {
   private static final Duration TIMEOUT=Duration.ofSeconds(2);
+  private static final java.util.regex.Pattern UUID_REF=java.util.regex.Pattern.compile("[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}");
   static final int MAX_BODY=4*1024*1024;
   private static final JsonMapper JSON=JsonMapper.builder().build();
   private final Map<String,String> env;private final HttpClient http;
@@ -83,6 +84,8 @@ public interface OwnerRecords {
    String[] read=READS.get(kind);
    if(read==null||ref==null)return Answer.UNAVAILABLE;
    if(read[1].contains("{patient}")&&patient==null)return Answer.UNAVAILABLE;
+   // The insurance module numbers its claims with a UUID and answers 400 to anything else: such a claim does not exist, it is not an outage to retry.
+   if("M20_CLAIM".equals(kind)&&!UUID_REF.matcher(ref).matches())return Answer.ABSENT;
    try{
     var r=get(a,read[0],read[1].replace("{ref}",enc(ref)).replace("{patient}",patient==null?"":patient.toString()),false);
     if(r==null)return Answer.UNAVAILABLE;

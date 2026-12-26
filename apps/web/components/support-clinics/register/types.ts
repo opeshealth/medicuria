@@ -39,6 +39,8 @@ export type Row={
  ref?:string;
  /** A state key of the drawing (spec.st). The tone comes from it, never from a word. */
  state:string;
+ /** The state whose steps are offered, when the state shown is a warning put over it. */
+ stepsOf?:string;
  /** Values by field key (f0, f1, ...). */
  values:Record<string,string>;
  /** A patient reference whose name the engine looks up for the first field. */

@@ -275,6 +275,7 @@ test("a currency with no decimal places: 5000 stays 5000 and a decimal part is r
  assert.equal(minorOf(" 5000 ", 0), 5000);
  assert.equal(minorOf("0", 0), 0);
  assert.equal(minorOf("0005000", 0), 5000);
+ assert.equal(minorOf("5 000", 0), 5000, "a space between thousands is how people here write it");
  assert.equal(refused("5000.00", 0), "too_many_decimals");
  assert.equal(refused("5000,5", 0), "too_many_decimals");
  assert.equal(refused("5,000", 0), "too_many_decimals", "a thousands comma is not read as 5000 or as 5");
@@ -331,7 +332,7 @@ test("unknown decimal places: the amount is refused and nothing can be sent; the
 });
 
 test("malformed amounts are refused and very large amounts stay exact up to the service limit", () => {
- for (const bad of ["abc", "-1", "+5", "1e3", "1 000", "1.", ".", ".5", "1.2.3", "1,2,3", "1,234.56", "0x10", "١٢", "5000 XAF"]) assert.equal(refused(bad, 2), "format", bad);
+ for (const bad of ["abc", "-1", "+5", "1e3", "1 00", "1.", ".", ".5", "1.2.3", "1,2,3", "1,234.56", "0x10", "١٢", "5000 XAF"]) assert.equal(refused(bad, 2), "format", bad);
  assert.equal(refused("", 2), "empty");
  assert.equal(refused("   ", 0), "empty");
  assert.equal(minorOf("999999999999999", 0), 999999999999999);

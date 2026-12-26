@@ -15,7 +15,7 @@ import {medicationCall} from "../../../../lib/medication/client";
 import {api as bloodApi} from "../../../../lib/blood-bank/client";
 import {EmergencySignature} from "./TransfusionRequestForm";
 import {intentIds} from "../../../../lib/uuid";
-import {serverMessage} from "../../../../lib/clinical/server-message";
+import {refusedMessage,serverMessage} from "../../../../lib/clinical/server-message";
 import {recordNumber} from "../../../../lib/registry/patient-search";
 import {showTime} from "../../../../lib/facility-profile";
 import {screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
@@ -69,7 +69,7 @@ export function OrderPanel({lang,order,what,who,mine,desk,onClose,onChanged,onOr
    :await bloodApi<unknown>("POST","request-decision/"+order.id,{body:{commandId,expectedVersion:version,action:"CANCEL"}});
   ids.current.settle(intent,r.status);
   setBusy(false);
-  if(!r.ok){setErr(t.refused+serverMessage(r.error,lang));return;}
+  if(!r.ok){setErr(refusedMessage(t.refused,r.error,lang));return;}
   onChanged(action==="HOLD"?t.holdDone:t.cancelDone);
  };
  /** The record number, never the name, goes into the message: a message list is read by more people than a record is. */

@@ -735,7 +735,7 @@ export function StockDrawnPage({page}: {page: StockSpecPage}) {
    {page === "returns" && str(sel.movementId) && <ReturnActions key={str(sel.movementId)} row={sel} lang={lang} onDone={() => setTick(t => t + 1)}/>}
    {page === "loans-and-consignment" && <LoanActions row={sel} lang={lang} onDone={() => setTick(t => t + 1)}/>}
    {page === "donations" && str(sel.status) === "RECEIVED" && <DecisionButtons label={lang === "fr" ? "Approuver le don" : "Approve donation"} path={OFFICE + "donations/" + str(sel.donationId) + "/decision"} lang={lang} onDone={() => setTick(t => t + 1)}/>}
-   {page === "disposal" && <DisposalActions row={sel} lang={lang} onDone={() => setTick(t => t + 1)}/>}
+   {page === "disposal" && <DisposalActions key={str(sel.disposalId)} row={sel} lang={lang} onDone={status => { if (status) setSel(o => o && {...o, status}); setTick(t => t + 1); }}/>}
    {page === "ward-par-levels" && str(sel.parId) && <><CupboardAction parId={str(sel.parId)} lang={lang} onDone={() => setTick(t => t + 1)}/>
     {(num(sel.toTopUp) ?? 0) > 0 && <TopUpRequestAction row={sel} lang={lang}/>}</>}
    {page === "transfers" && str(sel.state) === "IN_TRANSIT" && str(sel.transferId) && <ReceiveTransferAction transferId={str(sel.transferId)} lang={lang} onDone={() => setTick(t => t + 1)}/>}
@@ -800,14 +800,66 @@ function LoanActions({row, lang, onDone}: {row: Row; lang: Lang; onDone: () => v
   {status === "OPEN" && btn(lang === "fr" ? "Marquer rendu" : "Mark returned", "return")}
   {status === "PENDING_APPROVAL" && btn(lang === "fr" ? "Annuler" : "Cancel", "cancel")}</div>;
 }
-/** Approves a disposal, then records its certificate. */
-function DisposalActions({row, lang, onDone}: {row: Row; lang: Lang; onDone: () => void}) {
+/** Codes that leave open whether the step was done: the page then reads the record instead of guessing. */
+const UNSURE = new Set(["operations_unavailable", "operations_upstream_unavailable", "operations_protocol_error", "response_too_large"]);
+/** Approves a disposal, records its certificate, then shows what is still held of the batch. onDone gets the new state when the page must show it at once. */
+function DisposalActions({row, lang, onDone}: {row: Row; lang: Lang; onDone: (status?: string) => void}) {
+ const fr = lang === "fr";
  const id = str(row.disposalId); const [cert, setCert] = useState(""); const [problem, setProblem] = useState<string | null>(null);
- if (str(row.status) === "REQUESTED") return <DecisionButtons label={lang === "fr" ? "Approuver la destruction" : "Approve disposal"} path={OFFICE + "disposals/" + id + "/decision"} lang={lang} onDone={onDone}/>;
+ const [busy, setBusy] = useState(false); const [done, setDone] = useState(false);
+ const completed = () => { setDone(true); setProblem(null); onDone("COMPLETED"); };
+ async function complete() {
+  setBusy(true); setProblem(null);
+  try { await post(OFFICE + "disposals/" + id + "/complete", {certificateRef: cert.trim(), commandId: uuidV4()}); completed(); }
+  catch (e) {
+   const code = e instanceof OperationsError ? e.message : "operations_unavailable";
+   // The answer was lost, or this is the press after it: the record says whether the goods have left the stock.
+   if (UNSURE.has(code) || code === "disposal_not_approved") {
+    const now = await readRows(OFFICE + "disposals?limit=100");
+    if (now.state === "ok" && now.rows.some(r => str(r.disposalId) === id && str(r.status) === "COMPLETED")) { completed(); setBusy(false); return; }
+   }
+   setProblem(UNSURE.has(code) ? (fr ? "Nous n’avons pas pu lire la réponse. Appuyez à nouveau : le stock n’est diminué qu’une fois." : "We could not read the answer. Press again: the stock is lowered only once.") : code);
+  }
+  setBusy(false);
+ }
+ if (str(row.status) === "REQUESTED") return <DecisionButtons label={fr ? "Approuver la destruction" : "Approve disposal"} path={OFFICE + "disposals/" + id + "/decision"} lang={lang} onDone={() => onDone()}/>;
  if (str(row.status) === "APPROVED") return <div>{problem && <p className={css.crit} role="alert">{officeRefusal(lang,problem)}</p>}
-  <label className={css.filter}>{lang === "fr" ? "Référence du certificat" : "Certificate reference"}<input className={css.select} value={cert} onChange={e => setCert(e.target.value)}/></label>
-  <button type="button" className={cx("button-primary", css.rowBtn)} disabled={!cert.trim()} onClick={async () => { try { await post(OFFICE + "disposals/" + id + "/complete", {certificateRef: cert.trim(), commandId: uuidV4()}); onDone(); } catch (e) { setProblem(e instanceof OperationsError ? e.message : "operations_unavailable"); } }}>{lang === "fr" ? "Terminer et sortir du stock" : "Complete and remove from stock"}</button></div>;
+  <label className={css.filter}>{fr ? "Référence du certificat" : "Certificate reference"}<input className={css.select} value={cert} onChange={e => setCert(e.target.value)}/></label>
+  <button type="button" className={cx("button-primary", css.rowBtn)} disabled={busy || !cert.trim()} onClick={() => void complete()}>{fr ? "Terminer et sortir du stock" : "Complete and remove from stock"}</button></div>;
+ if (str(row.status) === "COMPLETED") return <>{done && <p role="status"><CircleCheck aria-hidden="true"/> {fr ? "Terminé : la quantité est sortie du stock, une seule fois." : "Completed: the quantity has left the stock, once."}</p>}
+  <RestOfBatch lot={str(row.lot)} lang={lang}/></>;
  return null;
+}
+/**
+ * What is still held of a batch after a part of it has left. Who may correct the stock (m22:adjust) and did not start the hold frees it here, by the
+ * same step as "Close" on the recall page; the service checks both again. A recall or a temperature excursion has its own rules and stays on that page.
+ */
+function RestOfBatch({lot, lang}: {lot: string; lang: Lang}) {
+ const fr = lang === "fr", me = useCurrentStaff(), rights = useCapabilities("operations", ["m22:adjust"]);
+ const [hold, setHold] = useState<Row | null>(null); const [freed, setFreed] = useState(false); const [busy, setBusy] = useState(false); const [problem, setProblem] = useState<string | null>(null);
+ useEffect(() => { let live = true;
+  void readRows(OFFICE + "recalls?limit=100").then(r => { if (live && r.state === "ok") setHold(r.rows.find(x => str(x.lot) === lot && str(x.status) === "OPEN" && (num(x.heldQuantity) ?? 0) > 0) ?? null); });
+  return () => { live = false; };
+ }, [lot]);
+ async function free() {
+  setBusy(true); setProblem(null);
+  try { await post(OFFICE + "recalls/" + str(hold!.recallId) + "/close", {commandId: uuidV4()}); setFreed(true); }
+  catch (e) { const code = e instanceof OperationsError ? e.message : "operations_unavailable";
+   setProblem(UNSURE.has(code) ? (fr ? "Nous n’avons pas pu lire la réponse. Appuyez à nouveau : le lot n’est libéré qu’une fois." : "We could not read the answer. Press again: the batch is freed only once.") : code); }
+  setBusy(false);
+ }
+ if (!hold) return null;
+ if (freed) return <p role="status"><CircleCheck aria-hidden="true"/> {fr ? "Le reste du lot est de nouveau utilisable." : "The rest of the batch can be used again."}</p>;
+ const mine = !!me && str(hold.startedBy).toLowerCase() === me.toLowerCase(), may = rights.can("m22:adjust");
+ return <div>
+  <p className={css.line}>{(fr ? "Encore bloqué dans le lot " : "Still held in batch ") + lot + (fr ? " : " : ": ") + str(hold.heldQuantity) + ". " + str(hold.reason)}</p>
+  {problem && <p className={css.crit} role="alert">{officeRefusal(lang, problem)}</p>}
+  {str(hold.kind) !== "QUARANTINE" ? <p className={css.line}><Link className={css.link} href="/workforce/stores/recall-and-quarantine">{fr ? "Rappels et quarantaine" : "Recall and quarantine"}<ArrowRight aria-hidden="true"/></Link></p>
+   : rights.phase === "loading" ? null
+   : mine ? <p className={css.line}>{fr ? "Vous avez bloqué ce lot : une autre personne qui peut corriger le stock libère le reste." : "You held this batch: another person who may correct the stock frees the rest."}</p>
+   : may === false ? <p className={css.line}>{fr ? "Une personne qui peut corriger le stock libère le reste, si elle n’a pas bloqué le lot." : "A person who may correct the stock frees the rest, if they did not hold the batch."}</p>
+   : <button type="button" className={cx("button-secondary", css.rowBtn)} disabled={busy} onClick={() => void free()}><Check aria-hidden="true"/>{fr ? "Libérer le reste du lot" : "Free the rest of the batch"}</button>}
+ </div>;
 }
 /** Records how much a ward's cupboard holds now. */
 function CupboardAction({parId, lang, onDone}: {parId: string; lang: Lang; onDone: () => void}) {
