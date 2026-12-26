@@ -224,10 +224,10 @@ public final class ConsultationJdbc {
   });
  }
  /** How many of a member of staff's own consultations one answer shows. */
- public static final int OWN_CONSULTATIONS=20;
- /** The consultations this member of staff started and has not finished, oldest first: what the chart reopens after a reload. One more than is shown is read, so the caller can tell that there are more. */
+ public static final int OWN_CONSULTATIONS=100;
+ /** The consultations this member of staff started and has not finished, newest first, so that a long list never loses the patient being seen now: what the chart reopens after a reload. One more than is shown is read, so the caller can tell that there are more. */
  public List<Entry> inConsultationBy(UUID staff){
-  return tx(c->SafetySql.query(c,ENTRY+"WHERE e.state='IN_CONSULTATION' AND e.started_by=? ORDER BY e.started_at,e.entry_id LIMIT "+(OWN_CONSULTATIONS+1),ConsultationJdbc::entry,staff));
+  return tx(c->SafetySql.query(c,ENTRY+"WHERE e.state='IN_CONSULTATION' AND e.started_by=? ORDER BY e.started_at DESC,e.entry_id DESC LIMIT "+(OWN_CONSULTATIONS+1),ConsultationJdbc::entry,staff));
  }
  // ---- the doctor's own stages (My work: "Awaiting investigations" and "Completed")
  /** A laboratory order or imaging request this doctor made whose result is not there yet. {@code kind}: lab or imaging. */

@@ -10,7 +10,7 @@ import {b,day,first,phaseOf,short,str,upper} from "./connect-util";
 import type {ActFn,ActResult,Bi,Choices,Connector,Connectors,Field,Input,ReadResult,RegRow} from "./types";
 import {amountOf,withCases,type CaseIO} from "./connect-cases";
 import {linkedPatient,withPatient} from "./patient-lookup";
-import {billOf,claimFields,coverOf,eligibilityFields,inForce,major,notFollowed,paidAnswer,unpaidPart} from "./known-values";
+import {UNREAD_CLAIMS,billOf,claimFields,claimedOf,coverOf,eligibilityFields,inForce,major,notFollowed,paidAnswer,unpaidPart} from "./known-values";
 import {currencyCodeNow} from "../../../lib/facility-currency";
 import {facilityToday} from "../../../lib/facility-profile";
 
@@ -155,9 +155,13 @@ const eligibilityKnown=async(patient:string)=>eligibilityFields(coverOf(await co
 const coverNow=(covers:Row[])=>{const now=inForce(covers,facilityToday());return now.length===1?coverOf(now,facilityToday()):null;};
 const preauthKnown=async(patient:string):Promise<Record<string,string>>=>{const c=coverNow(await coversOf(patient));return c?.payer?{f1:c.payer}:{};};
 const claimKnown=async(patient:string)=>{
- const [covers,auths,bill]=await Promise.all([coversOf(patient),api<Row[]>("GET","authorizations",{query:{limit:100}}),patientBill(patient)]),m=decimals();
+ const [covers,auths,bill,made,sent,asked]=await Promise.all([coversOf(patient),api<Row[]>("GET","authorizations",{query:{limit:100}}),patientBill(patient),
+  ...["claims","submissions","appeals"].map(s=>io.list(s).then(listOf,()=>null))]),m=decimals();
+ // Without the three lists nobody knows what is claimed already: the bill is filled in as before and the person is told to look.
+ const claimed=made&&sent&&asked?claimedOf(made,sent,asked,patient):null;
  const approvals=auths.ok&&Array.isArray(auths.data)?auths.data.filter(a=>upper(a.status)==="APPROVED"&&str(a.patient_ref).toLowerCase()===patient.toLowerCase()):[];
- return claimFields({cover:coverNow(covers),bill:m?bill:null,approvals,digits:m?.digits??0,currency:m?.currency??""});
+ const found=claimFields({cover:coverNow(covers),bill:m?bill:null,approvals,digits:m?.digits??0,currency:m?.currency??"",claimed:claimed??[]});
+ return claimed||!found.f4?found:{...found,...UNREAD_CLAIMS};
 };
 const waitingRow=(c:Row,st:string,v:Record<string,string>,mark:Bi):RegRow=>({id:short(c.id),key:str(c.id),st,raw:c,at:str(c.updated_at)||null,log:[],patientRef:str(c.patient_ref)||undefined,v,mark});
 const listOf=(r:{ok:boolean;data?:unknown})=>r.ok&&Array.isArray(r.data)?r.data as Row[]:null;

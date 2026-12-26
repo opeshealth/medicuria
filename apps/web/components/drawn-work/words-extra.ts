@@ -3,6 +3,9 @@
  * drawing writes only in English). Checked first, so a pair mined wrongly from a drawing can be corrected here. Owner-drawn French stays in words13/words14.
  */
 export const X13:Record<string,string>={
+ "Summary":"Résumé",
+ "Before theatre":"Avant le bloc",
+ "Anaesthesia":"Anesthésie",
  "Emergency":"Urgence","Pass":"Réussi","Fail":"Échec","Today’s theatre list":"Programme du jour",
 };
 export const X14:Record<string,string>={

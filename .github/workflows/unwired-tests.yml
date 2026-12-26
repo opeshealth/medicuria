@@ -153,6 +153,7 @@ jobs:
             tests/identity_document_required.test.mjs \
             tests/triage_news.test.mjs \
             tests/ward_round.test.mjs \
+            tests/ward_round_own_ward.test.mjs tests/director_attach_and_registers.test.mjs tests/merge_undo_from_kept_record.test.mjs tests/last_small_round_screens.test.mjs \
             tests/consultation_progress.test.mjs \
             tests/consultation_doctor_screens_web.test.mjs \
             tests/consultation_queue_commands.test.mjs \

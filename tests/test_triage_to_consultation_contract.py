@@ -1014,7 +1014,7 @@ class Enumerations(unittest.TestCase):
             self.assertEqual(set(self.schemas[schema]["properties"]), {"entryId", "created", "state", "moved", "pointId"})
             self.assertEqual(set(self.schemas[schema]["required"]), {"entryId", "created", "state", "moved", "pointId"})
         self.assertIn("r.entryId()==null?202:r.created()?201:200", handler)
-        # the caller's own consultations: the whole query string, the same page members, at most 20, and truncated says when there were more
+        # the caller's own consultations: the whole query string, the same page members, at most 100, and truncated says when there were more
         self.assertIn('if("scope=mine-in-consultation".equals(query)){ownConsultations(x,a,db,now,rid);return;}', handler)
         self.assertIn('if(query!=null){if(!query.matches("pointId="+U)){refuse(x,400,"invalid_request",rid);return;}only=UUID.fromString(query.substring(8));}', handler)
         own = 'send(x,200,map("entries",rows(a,db,visible,label,now),"assignedPoints",assigned,"hidden",(long)(started.size()-visible.size()),"truncated",truncated),rid);'
@@ -1022,11 +1022,11 @@ class Enumerations(unittest.TestCase):
         self.assertEqual(set(re.findall(r'"([A-Za-z]+)",', own)), set(self.schemas["ConsultationQueuePage"]["properties"]))
         self.assertIn('need(a,"triage:read");\n  var found=db.inConsultationBy(a.actorId());', handler)
         # one more than is shown is read, so that the answer can say there were more
-        self.assertIn("boolean truncated=found.size()>ConsultationJdbc.OWN_CONSULTATIONS;\n  var started=truncated?found.subList(0,ConsultationJdbc.OWN_CONSULTATIONS):found;", handler)
-        self.assertIn("public static final int OWN_CONSULTATIONS=20;", java("triage/ConsultationJdbc.java"))
-        self.assertIn("WHERE e.state='IN_CONSULTATION' AND e.started_by=? ORDER BY e.started_at,e.entry_id LIMIT \"+(OWN_CONSULTATIONS+1)", java("triage/ConsultationJdbc.java"))
+        self.assertIn("boolean truncated=found.size()>ConsultationJdbc.OWN_CONSULTATIONS;\n  // The newest are kept; they are shown with the earliest started first.\n  var started=(truncated?found.subList(0,ConsultationJdbc.OWN_CONSULTATIONS):found).reversed();", handler)
+        self.assertIn("public static final int OWN_CONSULTATIONS=100;", java("triage/ConsultationJdbc.java"))
+        self.assertIn("WHERE e.state='IN_CONSULTATION' AND e.started_by=? ORDER BY e.started_at DESC,e.entry_id DESC LIMIT \"+(OWN_CONSULTATIONS+1)", java("triage/ConsultationJdbc.java"))
         listing = SPEC["paths"]["/triage/consultation-queue"]["get"]
-        self.assertIn("at most 20 tickets, the earliest started first; `truncated` says when the caller started more than 20", listing["description"])
+        self.assertIn("at most 100 tickets, the earliest started first, and it is the oldest that are left out; `truncated` says when the caller started more than 100", listing["description"])
         self.assertEqual([(p["name"], p["required"]) for p in listing["parameters"]], [("pointId", False), ("scope", False)])
         self.assertEqual(listing["parameters"][1]["schema"]["enum"], ["mine-in-consultation"])
         row = self.schemas["ConsultationQueueEntry"]

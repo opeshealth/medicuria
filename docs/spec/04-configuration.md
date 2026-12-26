@@ -167,6 +167,7 @@ These tables were compared with the settings register on 24 December. They show 
 | Human resources and payroll | A second person records the filing of a CNPS or tax declaration (1 = yes, 0 = no) | `declaration_filing_two_person` | Off |
 | Transport and ambulances | Let one person take the second-person steps of the drawn transport registers | `register_single_person_allowed` | Off |
 | Catering and diets | People needed to put a diet order in force (1: its author alone) | `diet_order_people` | `1` |
+| Catering and diets | People needed to let a meal leave the kitchen (1: the person who planned it may; never the cook) | `meal_dispatch_people` | `1` |
 | Mortuary | A body move is confirmed by another person | `custody_move_second_person` | Off |
 | Facility configuration | Every change of the hospital profile waits for a second person | `profile_second_person` | Off |
 | Facility configuration | The person who approves a configuration change also confirms its impact (off: the records office first) | `approval_covers_impact` | On |

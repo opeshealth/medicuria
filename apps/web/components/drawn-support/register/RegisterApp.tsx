@@ -34,6 +34,7 @@ import type {Lang} from "../support-text";
 import css from "../support.module.css";
 import {CONNECTORS} from "./connectors";
 import {iconOf} from "./icons";
+import {SAID} from "./known-values";
 import {specOf} from "./spec-lookup";
 import {SPEC16} from "./spec16";
 import {SPEC17} from "./spec17";
@@ -338,6 +339,8 @@ function FormDialog({spec,screen,conn,dialog,ctx,lang,title1,facts,onClose,onDon
  const [given,setGiven]=useState<Record<string,string>>(()=>making?{...(conn?.start?.()??{}),...((ctx as {start?:Record<string,string>}|null|undefined)?.start??{}),...(dialog.fill??{})}:{});
  const fromPatient=useRef<string[]>([]),now=useRef(given);now.current=given;
  const [patient,setPatient]=useState(making?dialog.fill?.[PATIENT_KEY]??"":"")/* the patient of the line the form was opened from */,[typed,setTyped]=useState(making?dialog.fill?.[conn?.patientField??""]??"":"");
+ /** What the person is told about the chosen patient, beside the fields that were filled in. */
+ const [said,setSaid]=useState("");
  const write=(found:Record<string,string>)=>{
   const next={...now.current};
   for(const k of new Set([...fromPatient.current,...Object.keys(found)])){
@@ -351,8 +354,8 @@ function FormDialog({spec,screen,conn,dialog,ctx,lang,title1,facts,onClose,onDon
   setPatient(ref);
   const turn=++asked.current;
   // Another person: what was known about the first one goes at once.
-  write({});
-  if(ref&&conn?.follow)void conn.follow(ref,ctx).then(found=>{if(turn===asked.current)write(found);}).catch(()=>{});
+  write({});setSaid("");
+  if(ref&&conn?.follow)void conn.follow(ref,ctx).then(({[SAID.en]:en,[SAID.fr]:french,...found})=>{if(turn===asked.current){write(found);setSaid((lang==="fr"?french:en)??"");}}).catch(()=>{});
  };
  const later=making?fields.filter(f=>conn?.later?.includes(f.k)):[],asks=fields.filter(f=>!later.includes(f));
  const field=(f:Field)=>making&&f.k===conn?.patientField
@@ -392,6 +395,7 @@ function FormDialog({spec,screen,conn,dialog,ctx,lang,title1,facts,onClose,onDon
    {step?.second&&!row?.onePerson&&<p className="fnote">{r.second}</p>}
    {dialog.kind==="attach"&&<p className="fnote">{fn?r.attachStored:r.attachNote}</p>}
    {why&&<p className={cx("note",css.notConnected)} role="status"><TriangleAlert aria-hidden="true" size={14}/> <b>{r.notConnected}.</b> {why}</p>}
+   {making&&<p className={said?"note":undefined} role="status">{said&&<><TriangleAlert aria-hidden="true" size={14}/> {said}</>}</p>}
    {asks.map(field)}
    {later.length>0&&<details><summary>{r.moreDetails}</summary>{later.map(field)}</details>}
    {dialog.kind==="correct"&&<label><span>{r.correctWhy} *</span><textarea name="why" rows={3}/></label>}

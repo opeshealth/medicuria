@@ -15,6 +15,12 @@ final class MergeCheckPgTest {
   UUID patient=UUID.randomUUID(),account=f.id(f.billing.openAccount(f.c(f.clerk),f.m("patientRef",patient.toString(),"currency","XTS")),"accountId");
   var decider=f.actor(MergeCheckApi.RIGHT);
   assertEquals(Map.of("OPEN_BILL",0L,"DEPOSIT",0L),api.counts(decider,patient),"an account with nothing on it holds nothing");
+  // A service captured by the hospital's own services stays CALCULATED until it is billed or paid: it is owed as well.
+  UUID captured=UUID.randomUUID(),open=f.id(f.billing.openAccount(f.c(f.clerk),f.m("patientRef",captured.toString(),"currency","XTS")),"accountId");
+  UUID charge=f.id(f.billing.capture(f.c(f.clerk),f.m("accountId",open.toString(),"chargeCode","CC1","quantity",1,"sourceKind","ORDER","sourceRef","ref-"+UUID.randomUUID())),"chargeId");
+  assertEquals(1L,api.counts(decider,captured).get("OPEN_BILL"),"a captured service that nobody posted yet");
+  f.billing.reverseCharge(f.c(f.clerk),charge,f.m("reason","TEST"));
+  assertEquals(0L,api.counts(decider,captured).get("OPEN_BILL"),"a service taken back is not owed");
   f.postedCharge(account,"CC1",2);assertEquals(1L,api.counts(decider,patient).get("OPEN_BILL"),"a service waiting for its bill");
   UUID bill=f.id(f.billing.draftInvoice(f.c(f.clerk),account),"invoiceId");f.billing.issueInvoice(f.c(f.issuer),bill,f.m());
   assertEquals(1L,api.counts(decider,patient).get("OPEN_BILL"));

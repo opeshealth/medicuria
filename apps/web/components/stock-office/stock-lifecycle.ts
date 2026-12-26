@@ -43,6 +43,10 @@ export function supplierOmit(row:Record<string,unknown>):string[]{
  out.push("supst");
  return out;
 }
+/** True for a supplier in the list that nobody has registered yet: without a registration nobody can approve it, so nothing can be ordered from it. */
+export function supplierNeedsRegistration(row:Record<string,unknown>):boolean{
+ return row.status==="SUPPLIER_DRAFT"&&!row.approvalState;
+}
 /** What may be asked for the supplier now, or null while a request waits or the supplier is not yet approved. */
 export function supplierStatusStep(row:Record<string,unknown>):"suspend"|"reinstate"|null{
  if(row.statusRequested)return null;

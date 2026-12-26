@@ -137,8 +137,9 @@ export function CaseView({caseId}:{caseId:string}){
    const lang=v.language==="English"?"en":v.language==="Français"?"fr":undefined;
    const e=await saveIdentity(row.patientId,{dateOfBirth:(v.born??"").trim()||undefined,language:lang});
    if(e&&e!=="nothing")return idRefusal(e);setIdTick(n=>n+1);},
-  outcomeConfirm:async()=>{const o=[...(evs??[])].reverse().find(e=>e.kind==="OUTCOME");if(!o?.code)return refusalText("no_outcome",fr);
-   const e=await record(row.caseId,row.patientId,"OUTCOME_CONFIRMED",o.code,null);if(e)return refusalText(e,fr);},
+  // The history can be read later than the board: the outcome the board shows on this page is then the one confirmed, never "no outcome".
+  outcomeConfirm:async()=>{const code=[...(evs??[])].reverse().find(e=>e.kind==="OUTCOME")?.code??state?.outcome;if(!code)return refusalText("no_outcome",fr);
+   const e=await record(row.caseId,row.patientId,"OUTCOME_CONFIRMED",code,null);if(e)return refusalText(e,fr);},
   handoverSend:async(v:Record<string,string>)=>{
    const to=v.ward?wards.find(w=>w[0]===v.ward)?.[1]??"":(v.to??"").trim();const note=(v.note??"").trim();
    const e=await record(row.caseId,row.patientId,"HANDOVER_SENT",null,note.slice(0,2000)||null,{party:to.slice(0,160)});if(e)return refusalText(e,fr);

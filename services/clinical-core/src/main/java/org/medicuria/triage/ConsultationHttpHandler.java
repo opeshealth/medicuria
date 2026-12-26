@@ -315,7 +315,8 @@ public final class ConsultationHttpHandler implements HttpHandler {
   var found=db.inConsultationBy(a.actorId());
   // One more than is shown was read: when it came back, the answer says that there are more.
   boolean truncated=found.size()>ConsultationJdbc.OWN_CONSULTATIONS;
-  var started=truncated?found.subList(0,ConsultationJdbc.OWN_CONSULTATIONS):found;
+  // The newest are kept; they are shown with the earliest started first.
+  var started=(truncated?found.subList(0,ConsultationJdbc.OWN_CONSULTATIONS):found).reversed();
   var allowed=coveredAll(a,started.stream().map(ConsultationJdbc.Entry::patient).toList(),now);
   var visible=started.stream().filter(e->allowed.contains(e.patient())).toList();
   var policy=visible.stream().anyMatch(e->e.priorityCode()!=null)?acuity.active(a).orElse(null):null;

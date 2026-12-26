@@ -8,6 +8,7 @@ import {serverMessage} from "../../lib/clinical/server-message";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {canRefuse,controlProposal,decision,GROUPS,ITEMS,LINKS,listPath,listSystem,proposal,RULES_KEY,stateOf,versionsOf,withoutControl,type FormularyEntry,type SetupCall,type SetupContext,type SetupItem,type SetupVersion,type Words} from "../../lib/clinical/first-day-setup.mjs";
 import {csrf} from "../../lib/facility-configuration/api";
+import {packageInForce,routesFor} from "../../lib/content/package-draft.mjs";
 import {clientIntents,requestIntent} from "../../lib/uuid";
 import {ViewerAccess} from "../../lib/app-shell/viewer-access";
 import {useOpsLang} from "../OpsLang";
@@ -31,7 +32,7 @@ const TEXT={
   rules:"Published prescribing content",rulesText:"The units, routes and prescribing rules are published in clinical content, not from this page.",rulesWho:{THREE_JOBS:"A pharmacist writes and validates the rule package. The head pharmacist does the policy review. The medical director does the clinical review and puts it in force. They are three different people.",MEDICAL_DIRECTORS:"At this hospital only medical directors do this: one writes the rule package, two others approve it, one for the clinical side and one for the policy side.",unread:"Who writes and approves the rule package is a hospital setting."},openRules:"Write and validate the rules",openApproval:"Submit and review the rules",rulesReady:"Published",
   others:"Set up on their own page",openPage:"Open the set-up page",
   meds:"Medicines on the hospital’s list",medsLead:"A medicine can be dispensed only when it is approved on the hospital’s list and has a rule saying whether it is controlled and the largest quantity per dispense. Names and forms are shown exactly as loaded; strength is shown only when it is part of the loaded name.",
-  drafts:"{n} waiting to be sent to the medical director",sendDrafts:"Send up to 25 for approval",submitted:"{n} waiting for the medical director",openList:"Open the hospital’s list",noRule:"{n} approved with no dispensing rule",ruleWait:"{n} dispensing rules waiting for another pharmacist",
+  drafts:"{n} waiting to be sent to the medical director",sendDrafts:"Send up to 25 for approval",submitted:"{n} waiting for the medical director",openList:"Open the hospital’s list",noRoute:"{n} approved medicines cannot be prescribed by any doctor: their route is not in the prescribing rules in force",noRule:"{n} approved with no dispensing rule",ruleWait:"{n} dispensing rules waiting for another pharmacist",
   qty:"Largest quantity per dispense, in units, for the medicines ticked",qtyHint:"The hospital decides this number; none is suggested.",controlled:"Controlled",include:"Include",medicine:"Medicine",form:"Form and route",sendRules:"Propose for the ticked medicines",controlledHint:"Tick “Controlled” for every narcotic or controlled medicine. A controlled medicine always needs a witness.",
   sentCount:"{n} sent, {f} not sent.",none:"Nothing is waiting here.",tests:"Laboratory tests, reference ranges and critical limits come from your laboratory. None is suggested; the laboratory manager enters them.",openLab:"Open laboratory settings"},
  fr:{title:"Mise en service clinique",lead:"Les règles qui doivent être en vigueur avant que le personnel puisse enregistrer les allergies, prescrire, délivrer, administrer les médicaments et demander des examens d’imagerie. Une personne propose, une autre approuve. Rien ne s’applique avant l’approbation.",
@@ -43,7 +44,7 @@ const TEXT={
   rules:"Contenu de prescription publié",rulesText:"Les unités, les voies et les règles de prescription sont publiées dans le contenu clinique, pas depuis cette page.",rulesWho:{THREE_JOBS:"Un pharmacien rédige et valide l’ensemble de règles. Le pharmacien responsable du service fait la revue de politique. Le directeur médical fait la revue clinique et le met en vigueur. Ce sont trois personnes différentes.",MEDICAL_DIRECTORS:"Dans cet hôpital, seuls des directeurs médicaux le font : l’un rédige l’ensemble de règles, deux autres l’approuvent, l’un pour le volet clinique, l’autre pour le volet politique.",unread:"Qui rédige et approuve l’ensemble de règles est un paramètre de l’hôpital."},openRules:"Rédiger et valider les règles",openApproval:"Soumettre et revoir les règles",rulesReady:"Publié",
   others:"À mettre en place sur leur propre page",openPage:"Ouvrir la page de mise en place",
   meds:"Médicaments de la liste de l’hôpital",medsLead:"Un médicament ne peut être délivré que s’il est approuvé sur la liste de l’hôpital et s’il a une règle indiquant s’il est contrôlé et la quantité maximale par délivrance. Les noms et les formes sont affichés exactement comme chargés ; le dosage n’apparaît que s’il fait partie du nom chargé.",
-  drafts:"{n} à envoyer au directeur médical",sendDrafts:"En envoyer jusqu’à 25 pour approbation",submitted:"{n} en attente du directeur médical",openList:"Ouvrir la liste de l’hôpital",noRule:"{n} approuvés sans règle de délivrance",ruleWait:"{n} règles de délivrance en attente d’un autre pharmacien",
+  drafts:"{n} à envoyer au directeur médical",sendDrafts:"En envoyer jusqu’à 25 pour approbation",submitted:"{n} en attente du directeur médical",openList:"Ouvrir la liste de l’hôpital",noRoute:"{n} médicaments approuvés ne peuvent être prescrits par aucun médecin : leur voie n’est pas dans les règles de prescription en vigueur",noRule:"{n} approuvés sans règle de délivrance",ruleWait:"{n} règles de délivrance en attente d’un autre pharmacien",
   qty:"Quantité maximale par délivrance, en unités, pour les médicaments cochés",qtyHint:"L’hôpital décide de ce nombre ; aucun n’est proposé.",controlled:"Contrôlé",include:"Inclure",medicine:"Médicament",form:"Forme et voie",sendRules:"Proposer pour les médicaments cochés",controlledHint:"Cochez « Contrôlé » pour chaque stupéfiant ou médicament contrôlé. Un médicament contrôlé exige toujours un témoin.",
   sentCount:"{n} envoyés, {f} non envoyés.",none:"Rien n’est en attente ici.",tests:"Les examens de laboratoire, les valeurs de référence et les limites critiques viennent de votre laboratoire. Aucun n’est proposé ; le responsable du laboratoire les saisit.",openLab:"Ouvrir les réglages du laboratoire"},
 };
@@ -126,7 +127,7 @@ export function FirstDaySetup({pharmacyProposes,pharmacyReviews}:{pharmacyPropos
       </div>}
      </li>;})}</ul>
     {g.id==="prescribing"&&<div className={styles.row}><div className={styles.rowHead}><h4>{t.rules}</h4><Badge tone={!published?"info":ctx.rulesKey&&ctx.units&&ctx.routes?"good":"warning"}>{!published?t.unread:ctx.rulesKey&&ctx.units&&ctx.routes?t.rulesReady:t.missing}</Badge></div><p className={styles.note}>{t.rulesText} {t.rulesWho[rule.who]}</p>{rule.reach&&<div className={styles.rowActions}><Link className="button-secondary" href={screenPath("M30-S03")}><ArrowRight aria-hidden="true"/>{t.openRules}</Link><Link className="button-secondary" href={screenPath("M30-S04")}><ArrowRight aria-hidden="true"/>{t.openApproval}</Link></div>}</div>}
-    {g.id==="pharmacy"&&<Medicines lang={lang} proposes={pharmacyProposes} reviews={pharmacyReviews} turn={turn} onReview={start}/>}
+    {g.id==="pharmacy"&&<Medicines lang={lang} proposes={pharmacyProposes} reviews={pharmacyReviews} rulesKey={ctx.rulesKey} turn={turn} onReview={start}/>}
     {g.id==="laboratory"&&<div className={styles.row}><p className={styles.note}>{t.tests}</p><div className={styles.rowActions}><Link className="button-secondary" href="/workforce/laboratory/laboratory-orders?view=settings"><ArrowRight aria-hidden="true"/>{t.openLab}</Link></div></div>}
    </section>)}
    <section className={styles.group} aria-labelledby="setup-others"><h2 id="setup-others">{t.others}</h2>
@@ -161,7 +162,7 @@ export function FirstDaySetup({pharmacyProposes,pharmacyReviews}:{pharmacyPropos
 const BATCH=25;
 type Control={configId:string;configKey:string;status:string;body:unknown;proposedBy:string};
 /** The medicines loaded from the price list: what is still needed before each can be dispensed. Nothing is invented; the hospital classifies each one. */
-function Medicines({lang,proposes,reviews,turn,onReview}:{lang:Lang;proposes:boolean;reviews:boolean;turn:number;onReview:(item:SetupItem,version:SetupVersion)=>void}){
+function Medicines({lang,proposes,reviews,rulesKey,turn,onReview}:{lang:Lang;proposes:boolean;reviews:boolean;rulesKey:string|null;turn:number;onReview:(item:SetupItem,version:SetupVersion)=>void}){
  const t=TEXT[lang];
  const [entries,setEntries]=useState<FormularyEntry[]|null>(null),[controls,setControls]=useState<Control[]>([]),[bad,setBad]=useState(false),[again,setAgain]=useState(0);
  const [chosen,setChosen]=useState<Record<string,boolean>>({}),[controlled,setControlled]=useState<Record<string,boolean>>({}),[qty,setQty]=useState(""),[notice,setNotice]=useState(""),[error,setError]=useState(""),[busy,setBusy]=useState(false);
@@ -175,9 +176,17 @@ function Medicines({lang,proposes,reviews,turn,onReview}:{lang:Lang;proposes:boo
   const c=await read("/api/pharmacy/proxy/config/PRODUCT_CONTROL");if(!live)return;
   setBad(!ok||!c.ok||!Array.isArray(c.data));setEntries(all);setControls(c.ok&&Array.isArray(c.data)?c.data as Control[]:[]);
  })();return()=>{live=false;};},[turn,again]);
+ // The routes a doctor can choose come from the rule package in force. A job that may not read it gets no line: no count is guessed.
+ const [rules,setRules]=useState<unknown>(null);
+ useEffect(()=>{let live=true;void (async()=>{
+  const active=rulesKey?await read("/api/content/proxy/activations/active"):null,found=active?.ok?packageInForce((active.data as {items?:unknown})?.items,rulesKey):null;
+  const pack=found&&found!=="choose"?await read("/api/content/proxy/packages/"+found.subjectId):null;
+  if(live)setRules(pack?.ok?(pack.data as {definition?:unknown}).definition??null:null);
+ })();return()=>{live=false;};},[rulesKey,turn]);
  if(!entries)return <StateMessage kind="loading" message={t.loading} lang={lang}/>;
  if(bad)return <div className={styles.row}><h4>{t.meds}</h4><p className={styles.note}>{t.failed}</p></div>;
  const drafts=entries.filter(e=>e.status==="DRAFT"),submitted=entries.filter(e=>e.status==="SUBMITTED"),open=withoutControl(entries,controls),shown=open.slice(0,BATCH),waiting=controls.filter(c=>c.status==="PROPOSED");
+ const noRoute=rules?entries.filter(e=>e.status==="APPROVED"&&!routesFor(rules,e.route).length).length:0;
  const name=(e:FormularyEntry)=>(lang==="fr"&&e.productDisplayFr)||e.productDisplayEn||e.productCode;
  // One after the other, so the service is never flooded and each answer is known; a failed one stays in the list.
  const each=async(calls:SetupCall[])=>{if(busy||!calls.length)return;setBusy(true);setNotice("");setError("");let n=0,why="";for(const c of calls){const r=await send(c);if(r.ok)n++;else why=r.code;}
@@ -189,7 +198,7 @@ function Medicines({lang,proposes,reviews,turn,onReview}:{lang:Lang;proposes:boo
  const nameOf=(key:string)=>{const e=entries.find(x=>x.id.toUpperCase()===key.toUpperCase()||x.productCode.toUpperCase()===key.toUpperCase());return e?name(e):key;};
  return <div className={styles.row}><h4>{t.meds}</h4><p className={styles.note}>{t.medsLead}</p>
   <p role="status" className={styles.status}>{notice}</p>{error&&<p role="alert" className={styles.status}>{error}</p>}
-  <ul className={styles.plain}><li>{fill(t.drafts,{n:drafts.length})}</li><li>{fill(t.submitted,{n:submitted.length})}</li><li>{fill(t.noRule,{n:open.length})}</li><li>{fill(t.ruleWait,{n:waiting.length})}</li></ul>
+  <ul className={styles.plain}>{noRoute>0&&<li><strong>{fill(t.noRoute,{n:noRoute})}</strong></li>}<li>{fill(t.drafts,{n:drafts.length})}</li><li>{fill(t.submitted,{n:submitted.length})}</li><li>{fill(t.noRule,{n:open.length})}</li><li>{fill(t.ruleWait,{n:waiting.length})}</li></ul>
   <div className={styles.rowActions}>{proposes&&drafts.length>0&&<button type="button" className="button" disabled={busy} onClick={()=>void each(drafts.slice(0,BATCH).map(e=>({path:`/api/content/proxy/formulary/${e.id}/submit`,body:{expectedVersion:e.version},command:false})))}><Send aria-hidden="true"/>{t.sendDrafts}</button>}
    <Link className="button-secondary" href={screenPath("M30-S02")}><ArrowRight aria-hidden="true"/>{t.openList}</Link></div>
   {proposes&&shown.length>0&&<><p className={styles.note}>{t.controlledHint}</p>

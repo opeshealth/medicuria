@@ -181,7 +181,7 @@ export function FormDrawer({spec,onClose,onSaved}:{spec:FormSpec;onClose:()=>voi
      :<label key={f.k} htmlFor={id}><span><WordIcon words={f.label}/>{f.label}{f.req?" *":""}</span>
       {f.type==="textarea"?<textarea {...common} rows={3} maxLength={f.len} value={v[f.k]} onChange={e=>set(f.k,e.target.value)}/>
        :f.type==="select"?<select {...common} value={v[f.k]} onChange={e=>set(f.k,e.target.value)}><option value="">—</option>{(f.options??[]).map(([a,b])=><option key={a} value={a}>{b}</option>)}</select>
-       :f.type==="file"?<input {...common} type="file"/>
+       :f.type==="file"?<input {...common} type="file" onChange={e=>set(f.k,e.target.files?.[0]?.name??"")}/>
        :<DateInput {...common} type={f.type??"text"} min={f.min} max={f.max} maxLength={f.len} inputMode={f.type==="number"?"numeric":undefined} value={v[f.k]} onChange={e=>set(f.k,e.target.value)}/>}
      </label>;
    })}

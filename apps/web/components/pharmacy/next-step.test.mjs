@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {allergyNotRead,boxesToGive,deliveryReason,openProblemOf,readyNow,receiverOf} from "./drawn/next-step.ts";
+import {allergyNotRead,boxesToGive,deliveryReason,openProblemOf,readyNow,receiverOf,stoppedByChange,factText} from "./drawn/next-step.ts";
 const stageOf=r=>r.stage;
 test("after the stock is reserved the same prescription opens for the hand-over, never another one",()=>{
  const own={orderRef:"A1",productCode:"P",stage:"Ready to hand over"},other={orderRef:"B2",productCode:"P",stage:"Ready to hand over"};
@@ -26,6 +26,10 @@ test("the identity check, the ticks and the witness start empty",()=>{
  const drawer=readFileSync(new URL("./drawn/dispense.tsx",import.meta.url),"utf8");
  for(const start of ['[idc,setIdc]=useState("")','[wit,setWit]=useState("")','[ack,setAck]=useState(false)','[c2,setC2]=useState(false)'])assert.ok(drawer.includes(start),start);
 });
+test("nothing is handed over while the page does not show which batch is given",()=>{
+ const drawer=readFileSync(new URL("./drawn/dispense.tsx",import.meta.url),"utf8"),button=drawer.slice(0,drawer.indexOf("void hand()}")).split("<Ok ").pop();
+ assert.ok(button.includes("nameHold")&&button.includes("!boxes.length"));
+});
 test("the hand-over names every reserved box, and never a part as all of it",()=>{
  const own={dispenseId:"D1",orderRef:"A",status:"AUTHORIZED",batchNo:"B1",quantity:"5"},first={...own,dispenseId:"D0",batchNo:"B0",quantity:"25"};
  assert.deepEqual(boxesToGive(own,[own,first,{...first,dispenseId:"D2",status:"HANDED_OVER"},{...first,dispenseId:"D3",orderRef:"B"},{...first,dispenseId:"D4",stopRequested:true},{...first,dispenseId:"D5",witnessRequired:true}],"a").map(b=>b.batchNo+" "+b.quantity),["B0 25","B1 5"]);
@@ -47,4 +51,10 @@ test("allergies that did not come with the list are said to be unread, never to 
  const pages=readFileSync(new URL("./drawn/PharmacyDrawnPages.tsx",import.meta.url),"utf8");
  assert.equal(pages.split('say("Allergies not read yet","Allergies pas encore lues")').length-1,2,"in the queue and among the patients");
  assert.ok(pages.includes("Allergies not read yet for ${unread}"),"on the review page");
+});
+test("a stop that nobody asked for is not said to come from the doctor",()=>{
+ const stopped={stopRequested:true,status:"ACTIVE",sourceStatus:"AUTHORIZED",orderStopId:null};
+ assert.equal(stoppedByChange(stopped),true);
+ for(const other of [{sourceStatus:"HELD"},{status:"CANCELLED"},{orderStopId:"x"},{stopRequested:false}])assert.equal(stoppedByChange({...stopped,...other}),false);
+ assert.equal(factText({note:"x"}),"");assert.equal(factText("late"),"late");
 });

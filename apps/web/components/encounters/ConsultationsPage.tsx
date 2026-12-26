@@ -137,7 +137,7 @@ const TEXT={
   noHistory:"You have no signed consultation yet.",
   inProgress:"In progress",waiting:"Waiting",signed:"Signed today",longest:"Longest wait",noCount:"No count yet",tabs:"Consultation lists",
   open:"Open consultations",waitingList:"Waiting to be seen",signedList:"Signed today",diagnosisCol:"Diagnosis",signedAt:"Signed at",stateCol:"State",patient:"Patient",howFar:"How far",whyPaused:"Why paused",since:"Since",
-  action:"Action",continue:"Continue",waited:"Waiting",queue:"Patient queue",noneProgress:"You have no consultation in progress.",noneWaiting:"Nobody is waiting.",
+  action:"Action",continue:"Continue",waited:"Waiting",queue:"Patient queue",moreOpen:"The {n} latest are shown; you have more. Finish those that are over, or search the patient's name in Choose a patient below.",noneProgress:"You have no consultation in progress.",noneWaiting:"Nobody is waiting.",
   progressNotYet:"Some steps could not be read and stay empty. This does not mean they are not done.",signedNotYet:"No list of today's signed consultations is connected yet.",noneSigned:"You have signed nothing today.",signedFailed:"Today's signed notes could not be read. This does not mean there are none.",signedDenied:"Your role cannot read signed notes.",signedState:"Signed",open2:"Open record",diagnosisNotHere:"Your role cannot read diagnoses, so that column stays empty.",
   failedOwn:"Your consultations in progress could not be read. This does not mean you have none.",reading:"Reading…",
   queueFailed:"The queue could not be read. This does not mean nobody is waiting.",queueDenied:"Your role cannot read the consultation queue.",
@@ -153,7 +153,7 @@ const TEXT={
   noHistory:"Vous n’avez encore aucune consultation signée.",
   inProgress:"En cours",waiting:"En attente",signed:"Signées aujourd’hui",longest:"Plus longue attente",noCount:"Pas encore de chiffre",tabs:"Listes de consultations",
   open:"Consultations ouvertes",waitingList:"En attente d’être vus",signedList:"Signées aujourd’hui",diagnosisCol:"Diagnostic",signedAt:"Signée à",stateCol:"État",patient:"Patient",howFar:"Avancement",whyPaused:"Motif de la pause",since:"Depuis",
-  action:"Action",continue:"Continuer",waited:"Attente",queue:"File d’attente",noneProgress:"Vous n’avez aucune consultation en cours.",noneWaiting:"Personne n’attend.",
+  action:"Action",continue:"Continuer",waited:"Attente",queue:"File d’attente",moreOpen:"Les {n} plus récentes sont affichées ; vous en avez d’autres. Terminez celles qui sont finies, ou cherchez le nom du patient dans Choisir un patient ci-dessous.",noneProgress:"Vous n’avez aucune consultation en cours.",noneWaiting:"Personne n’attend.",
   progressNotYet:"Certaines étapes n’ont pas pu être lues et restent vides. Cela ne signifie pas qu’elles ne sont pas faites.",signedNotYet:"Aucune liste des consultations signées aujourd’hui n’est encore reliée.",noneSigned:"Vous n’avez rien signé aujourd’hui.",signedFailed:"Les notes signées aujourd’hui n’ont pas pu être lues. Cela ne veut pas dire qu’il n’y en a pas.",signedDenied:"Votre rôle ne peut pas lire les notes signées.",signedState:"Signée",open2:"Ouvrir le dossier",diagnosisNotHere:"Votre rôle ne peut pas lire les diagnostics : cette colonne reste vide.",
   failedOwn:"Vos consultations en cours n’ont pas pu être lues. Cela ne signifie pas que vous n’en avez aucune.",reading:"Lecture…",
   queueFailed:"La file n’a pas pu être lue. Cela ne signifie pas que personne n’attend.",queueDenied:"Votre rôle ne peut pas lire la file de consultation.",
@@ -171,7 +171,7 @@ export const CONSULTATION_GROUPS=Object.freeze([
  {en:"Diagnoses, vital signs and allergies",fr:"Diagnostics, constantes et allergies",ids:["M05-S03","M06-S01","M06-S02","M06-S03","M06-S04","M07-S01","M07-S02","M07-S03"]},
 ]);
 
-export function ConsultationsPage({lang,own,ownPhase,onResume,onRetryOwn,queueHref,initialTab="progress",now=Date.now()}:{lang:Lang;own:OwnTicket[]|null;ownPhase:OwnPhase;
+export function ConsultationsPage({lang,own,ownMore=false,ownPhase,onResume,onRetryOwn,queueHref,initialTab="progress",now=Date.now()}:{lang:Lang;own:OwnTicket[]|null;/** The doctor has more open consultations than the list holds. */ownMore?:boolean;ownPhase:OwnPhase;
  /** Opens the chart of this consultation: one in progress, or the one Start has just begun. */
  onResume:(e:OwnTicket|OwnConsultation)=>void;onRetryOwn?:()=>void;queueHref:string;initialTab?:Tab;now?:number}){
  useFacilityProfile();
@@ -262,6 +262,7 @@ export function ConsultationsPage({lang,own,ownPhase,onResume,onRetryOwn,queueHr
        <td data-action=""><button type="button" className={(i===0?"button-primary ":"button-open ")+drawn.rowAction} aria-label={t.continue+": "+name} onClick={()=>onResume(e)}><ArrowRight aria-hidden="true"/>{t.continue}</button></td>
       </tr>;})}</tbody>
      </table></div>
+     {ownMore&&<p className={drawnMore.none} data-more-open="">{t.moreOpen.replace("{n}",String(mine.length))}</p>}
      {progress.partial&&<NotConnected>{t.progressNotYet}</NotConnected>}
     </>}
    </DrawnCard>}

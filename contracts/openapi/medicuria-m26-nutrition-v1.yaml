@@ -382,7 +382,7 @@ paths:
       tags: [Production]
       operationId: approveBatchDispatch
       summary: Independent dispatch approval (m26:dispatch_approve)
-      description: The approver can be neither the planner nor the person who recorded preparation (403 `dispatch_must_be_independent`). Lines are re-checked once more.
+      description: The approver is never the person who recorded preparation, and the planner only where the hospital setting `meal_dispatch_people` is 1, as shipped (403 `dispatch_must_be_independent`). Lines are re-checked once more.
       parameters: [{$ref: '#/components/parameters/BatchId'}, {$ref: '#/components/parameters/IdempotencyKey'}]
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/BatchTransition'}}}}
       responses: *batchTransitionResponses

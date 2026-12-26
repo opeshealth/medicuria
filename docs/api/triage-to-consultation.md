@@ -1398,7 +1398,7 @@ Order: emergencies first, then the hospital's acuity rank (1 is the most urgent;
 
 Age, sex and the arrival number are added when the registry can supply them and are simply absent or null otherwise.
 
-With `scope=mine-in-consultation`: the tickets in consultation that the caller started, at whatever point, so that the chart can restore itself after a reload. That list holds at most 20 tickets, the earliest started first; `truncated` says when the caller started more than 20, and `hidden` counts those whose patient the caller may no longer see.
+With `scope=mine-in-consultation`: the tickets in consultation that the caller started, at whatever point, so that the chart can restore itself after a reload. That list holds at most 100 tickets, the earliest started first, and it is the oldest that are left out; `truncated` says when the caller started more than 100, and `hidden` counts those whose patient the caller may no longer see.
 
 The query string is absent, or exactly `pointId=<id>`, or exactly `scope=mine-in-consultation`; anything else, including the two together, is refused with 400.
 
@@ -1461,7 +1461,7 @@ This operation takes no body.
 | `entries[].returnedAt` | yes | text (date-time) or null | When a paused patient was marked as back; null otherwise. |
 | `assignedPoints` | yes | whole number, at least 0 | How many points the caller is assigned to. Zero explains an empty list. |
 | `hidden` | yes | whole number, at least 0 | Tickets not shown because their patient is outside the caller's care. |
-| `truncated` | yes | true or false | True when more tickets matched than are returned: more than 100, or more than 20 with scope=mine-in-consultation. |
+| `truncated` | yes | true or false | True when more tickets matched than are returned: more than 100, also with scope=mine-in-consultation. |
 
 No other member is sent.
 

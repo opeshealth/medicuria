@@ -131,6 +131,17 @@ test("M21: register supplier needs the legal name and sends the picked category 
  assert.equal(r.body.categoryId,null);assert.equal(r.body.registrationValidUntil,"2027-01-01");assert.equal(r.body.commandId,CMD);
  assert.equal(wireRequest(w,"",{n:"Pharma SA",scat:SUP},{},CMD).body.categoryId,SUP);
 });
+test("M21: a supplier already in the list is registered on its own record, without a name and without a second supplier",()=>{
+ const w=wireFor("suppliers","listedsup"),row={supplierId:SUP,title:"Pharma SA",phone:"699",email:null};
+ assert.equal(wireId(w,row),SUP);assert.equal(wireId(w,{}),null);
+ assert.deepEqual(w.prefill(row),{tel:"699",email:""});
+ const r=wireRequest(w,SUP,{tel:"699",docs:"2027-01-01"},row,CMD);
+ assert.equal(r.path,"M21/procurement/forms/suppliers/"+SUP+"/registration");
+ assert.equal("name" in r.body,false);assert.equal(r.body.phone,"699");assert.equal(r.body.registrationValidUntil,"2027-01-01");assert.equal(r.body.commandId,CMD);
+ const page=read("./StockDrawnForms.tsx");
+ assert.ok(page.includes('id="listedsup"')&&page.includes("supplierNeedsRegistration(row)"),"offered on the supplier");
+ assert.ok(read("../../app/api/operations/proxy/[...segments]/route.ts").includes("edit|registration|approve"),"the web lets it through");
+});
 test("M21: approvals, confirmations and refusals; a refusal needs its reason",()=>{
  assert.equal(wireRequest(wireFor("suppliers","supapp"),ID,{ok:""},{},CMD),"confirm_required");
  assert.deepEqual(wireRequest(wireFor("suppliers","supapp"),ID,{ok:"true"},{},CMD).body,{checked:true,commandId:CMD});

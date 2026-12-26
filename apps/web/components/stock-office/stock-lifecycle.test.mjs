@@ -1,7 +1,7 @@
 /** Bringing stock items in, taking them out of use, and the supplier's steps: the pure parts of the screens. */
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {hasOpenWork,lifecyclePath,openWorkLines,supplierOmit,supplierStatusStep} from "./stock-lifecycle.ts";
+import {hasOpenWork,lifecyclePath,openWorkLines,supplierNeedsRegistration,supplierOmit,supplierStatusStep} from "./stock-lifecycle.ts";
 import {STOCK_WIRES} from "./stock-form-wiring.ts";
 
 const none={kind:"items",ref:"x",retired:false,remaining:[],onHand:0,openRequests:[],openPurchases:[],parLevels:0,kits:0,transfersOnTheWay:0};
@@ -20,6 +20,11 @@ test("a supplier shows only the steps that fit its state",()=>{
  assert.equal(supplierStatusStep({status:"SUPPLIER_DRAFT"}),null);
  assert.ok(!supplierOmit({status:"SUPPLIER_DRAFT",approvalState:"PENDING"}).includes("supapp"));
  assert.ok(supplierOmit({status:"SUPPLIER_QUALIFIED",approvalState:"SIGNED"}).includes("supapp"));
+ // Loaded from an earlier list: it is registered first, only then can it be approved.
+ assert.equal(supplierNeedsRegistration({status:"SUPPLIER_DRAFT",approvalState:null}),true);
+ assert.ok(supplierOmit({status:"SUPPLIER_DRAFT",approvalState:null}).includes("supapp"));
+ for(const approvalState of ["PENDING","SIGNED","REFUSED"])assert.equal(supplierNeedsRegistration({status:"SUPPLIER_DRAFT",approvalState}),false,approvalState);
+ assert.equal(supplierNeedsRegistration({status:"SUPPLIER_QUALIFIED",approvalState:null}),false);
 });
 const wire=STOCK_WIRES["items/newitem"];
 /** An amount as typed on the form. */

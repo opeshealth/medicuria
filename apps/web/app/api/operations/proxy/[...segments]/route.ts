@@ -151,7 +151,7 @@ extraQuery.push({test:p=>p==="M21/procurement/office/budgets/orders",keys:["cost
 // M21 drawn procurement forms (V980, ProcurementFormsApi): supplier registration, edit, approval and change decision, statement totals,
 // supplier category edit, contract extend/end, three-way match decision, order approve/reject/cancel, requisition, quotation and choice.
 // Permissions, second person, facility (RLS) and idempotency are checked by the service.
-const m21FormsPost=new RegExp("^M21/procurement/forms/(?:suppliers|requisitions|suppliers/"+uuid+"/(?:edit|approve|change-decision|status-requests|statement-totals)"
+const m21FormsPost=new RegExp("^M21/procurement/forms/(?:suppliers|requisitions|suppliers/"+uuid+"/(?:edit|registration|approve|change-decision|status-requests|statement-totals)"
  +"|supplier-categories/"+uuid+"/edit|contracts/"+uuid+"/(?:extend|end)|orders/"+uuid+"/(?:match|decision|cancel)|requisitions/"+uuid+"/(?:quotations|choice))$");
 extraPost.push(m21FormsPost);
 extraGet.push(/^M21\/procurement\/forms$/,/^M21\/procurement\/forms\/item-categories$/);

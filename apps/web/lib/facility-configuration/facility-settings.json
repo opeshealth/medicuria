@@ -23996,6 +23996,34 @@
   }
  },
  {
+  "key": "meal_dispatch_people",
+  "module": "M26",
+  "labelEn": "People needed to let a meal leave the kitchen (1: the person who planned it may allow it; never the person who cooked it)",
+  "labelFr": "Personnes nécessaires pour autoriser le départ d’un repas (1 : la personne qui l’a planifié peut l’autoriser ; jamais celle qui l’a préparé)",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 1,
+  "max": 2,
+  "scope": "facility",
+  "ownerService": "nutrition-core",
+  "readApi": "GET /api/v1/nutrition/facility-settings",
+  "writeApi": "POST /api/v1/nutrition/facility-settings/{key}",
+  "screenId": "M26-S03",
+  "permission": "m26:settings_manage",
+  "effect": "immediate",
+  "basis": "Owner's rule of 22 December 2026: nobody waits for a second person unless the hospital asks for one. Before, a hospital with one dietitian could send no meal out. The cook never allows their own meal; the allergy checks are unchanged",
+  "state": "working",
+  "web": {
+   "module": {
+    "base": "/api/nutrition/proxy/facility-settings",
+    "key": "meal_dispatch_people"
+   },
+   "read": "/api/nutrition/proxy/facility-settings",
+   "valuePath": "settings.key=meal_dispatch_people.value",
+   "screen": "module"
+  }
+ },
+ {
   "key": "m27.evidence.issuers",
   "module": "M27",
   "labelEn": "Authorities accepted as issuers of mortuary death, identity, custody and release evidence",

@@ -193,6 +193,9 @@ const DOC_KIND:Record<string,string>={"Business registration":"REGISTRATION","Ta
 export const RECORD_FORMS:ReadonlySet<string>=new Set(["batches-and-expiry/quar","suppliers/supdoc","suppliers/rcenter","quotations/addq"]);
 Object.assign(STOCK_WIRES,{
  "suppliers/newsup":{key:null,path:()=>FORMS21+"suppliers",body:v=>t(v.n)?{name:t(v.n),...supplierDetails(v),registrationValidUntil:t(v.docs)||null}:"fields_required"},
+ /** The same form for a supplier already in the list without a registration (loaded from an earlier list): it keeps its name and its record. */
+ "suppliers/listedsup":{key:"supplierId",path:id=>FORMS21+"suppliers/"+id+"/registration",prefill:(row:WireRow)=>({tel:String(row.phone??""),email:String(row.email??"")}),
+  body:v=>({...supplierDetails(v),registrationValidUntil:t(v.docs)||null})},
  "suppliers/supedit":{key:"supplierId",path:id=>FORMS21+"suppliers/"+id+"/edit",body:v=>{const d=supplierDetails(v);
   return Object.values(d).some(x=>x!==null)?d:"fields_required";}},
  "suppliers/supdoc":{key:"supplierId",path:()=>"M21/procurement/office/supplier-documents",body:(v,row)=>{
@@ -241,7 +244,7 @@ Object.assign(STOCK_WIRES,{
 /** The right the service asks for each of these forms: who is known not to hold it is not offered the button (the service still decides). */
 export const FORM_RIGHT:Record<string,string>={"purchase-requisitions/newpr":"m21:create","purchase-requisitions/prok":"m21:approve","purchase-requisitions/prno":"m21:approve",
  "purchase-orders/pook":"m21:approve","purchase-orders/pono":"m21:approve","purchase-orders/pocancel":"m21:order","quotations/addq":"m21:create","quotations/choose":"m21:order",
- "suppliers/newsup":"m21:create","suppliers/supedit":"m21:create","suppliers/supapp":"m21:qualify","suppliers/supok":"m21:qualify","suppliers/supno":"m21:qualify",
+ "suppliers/newsup":"m21:create","suppliers/listedsup":"m21:create","suppliers/supedit":"m21:create","suppliers/supapp":"m21:qualify","suppliers/supok":"m21:qualify","suppliers/supno":"m21:qualify",
  "contracts/ctext":"m21:configure","contracts/ctend":"m21:configure","invoice-matching/match":"m21:match","adjustments/adjok":"m22:adjust","adjustments/adjno":"m22:adjust"};
 
 type Drawn={k:string;en:string;fr:string;type:string;source?:string};

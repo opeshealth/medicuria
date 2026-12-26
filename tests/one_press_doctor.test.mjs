@@ -138,6 +138,21 @@ test("Sign and finish is one press when the record holds nothing to decide",asyn
  assert.deepEqual(calls,["SIGN","COMPLETE"]);assert.equal(pushed.length,1);assert.equal(page.host.querySelector("[data-finish-gates]"),null);
  await page.close();
 });
+test("Sign and finish works for a consultation the queue no longer lists; missing from a shortened list it is never called closed",async()=>{
+ const json=r=>new Response(JSON.stringify(r),{status:200,headers:{"content-type":"application/json"}});
+ const other=ticket({entryId:V,patientId:T,state:"IN_CONSULTATION"});
+ for(const held of [true,false]){
+  const world=serve({queue:[ticket()]}),page=await consult();calls=[];
+  // The doctor left the point, so the queue does not list the ticket; the doctor's own list does, or is itself shortened.
+  const rest=globalThis.fetch;globalThis.fetch=async(input,init={})=>{const p=String(input?.url??input);
+   if((init.method??"GET")==="GET"&&/consultation\/queue($|\?)/.test(p))return /scope=mine/.test(p)?json({entries:held?[other,...world.queue]:[other],assignedPoints:0,hidden:0,truncated:true}):json({entries:[],assignedPoints:0,hidden:0,truncated:false});
+   return rest(input,init);};
+  await press(page.button("Sign and finish"));await wait();
+  assert.deepEqual(calls,held?["SIGN","COMPLETE"]:["SIGN"]);assert.equal(pushed.length,held?1:0);
+  if(!held)assert.ok(page.button("Sign and finish")||page.button("Finish"),"the doctor can press again: "+page.host.textContent.slice(0,400));
+  await page.close();
+ }
+});
 test("a critical result, an unread list or a missing diagnosis opens one list with one button; the critical tick stays required",async()=>{
  for(const [world,needsTick] of [[{critical:[{patientId:P,resultId:V,status:"OPEN",analyteCode:"K",value:"6.9"}]},true],[{labDown:true},false],[{diagnoses:[]},false]]){
   serve({queue:[ticket()],...world});const page=await consult();calls=[];
@@ -463,6 +478,11 @@ test("Consult next patient: a lost answer opens the consultation this doctor sta
  }),1);
  assert.equal(posts.length,3);assert.ok(posts.every(x=>x[0]===T&&x[1]===posts[0][1]),"one patient, one command: "+JSON.stringify(posts));
  await page.close();document.cookie="__Host-synq_ops_csrf=; Path=/; Secure; Max-Age=0";
+});
+/** The prescription form is longer than the screen: "Read the patient's allergies…" stood above the fields while the doctor looked at the button. */
+test("the answer of a consultation form is brought into view",()=>{
+ const s=readFileSync(path.join(root,"apps/web/components/consultation/ConsultationDrawers.tsx"),"utf8");
+ assert.match(s,/if\(feedback\)answer\.current\?\.scrollIntoView\?\.\(\{block:"nearest"\}\);\},\[feedback\]\)/);assert.match(s,/\{feedback&&<div ref=\{answer\}/);
 });
 /** A result on a phone: words were one letter per line and the critical line was cut. */
 test("a result on a phone keeps whole words, and its allergy and critical lines wrap",()=>{

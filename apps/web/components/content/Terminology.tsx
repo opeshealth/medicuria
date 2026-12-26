@@ -10,7 +10,7 @@ import {ActionButton,ActionError,Badge,ContentFrame,Empty,FailureView,Field,fmtT
 import {facilityInputToIso,FacilityDateTimeInput,facilityNowInput} from "../dashboards/kit";
 import {Steps} from "../ui/Steps";
 import {ConceptPicker} from "./pickers";
-import {usualCsv,usualList} from "../../lib/content/usual-lists.mjs";
+import {publishedCodes,usualCsv,usualLacking,usualList} from "../../lib/content/usual-lists.mjs";
 
 type Sys={id:string;systemUri:string;name:string;licensingClass:string;rejectedImports:number;effectiveVersion:null|{id:string;versionLabel:string;conceptCount:number}};
 type Hit={id:string;code:string;status:string;displayEn:string;displayFr:string|null;parentCode:string|null;versionId:string;versionLabel:string;systemUri:string};
@@ -49,6 +49,17 @@ function Inner(){
  const regReason=!/^[a-z][a-z0-9+.-]*:[A-Za-z0-9._~:/%-]{2,255}$/.test(reg.uri)||!reg.name.trim()?t("disabled.input"):reg.licensing==="LICENSED_RESTRICTED"&&!reg.licenseRef.trim()?t("err.license_reference_required"):null;
  const impReason=!sys?t("disabled.select"):!/^[A-Za-z0-9._-]{1,64}$/.test(imp.label)||!imp.provenance.trim()||parsed.problems.length>0||parsed.concepts.length===0||!sum?t("disabled.input"):null;
  const mapReason=!pick?t("disabled.select"):!UUID.test(map.targetVersion)||!/^[A-Za-z0-9._-]{1,64}$/.test(map.targetCode)?t("disabled.input"):null;
+ /** Fills in the import form: the usual list, or every code of the published list with the usual ones it lacks. The person reads it and imports it below. */
+ const fillUsual=(s:Sys,kind:NonNullable<ReturnType<typeof usualList>>)=>void run(()=>s.effectiveVersion?publishedCodes(call,s,true):Promise.resolve({ok:true as const,status:200,data:[]}),codes=>{
+  const lacking=usualLacking(kind,codes).length;
+  if(!lacking){setDone(t("tm.usualNothing"));return;}
+  // A label is used once for each list, so a second change on the same day gets a number.
+  const taken=new Set((versions.data??[]).map((v:any)=>v.versionLabel)),day="usual-"+facilityNowInput().slice(0,10);
+  let label=codes.length?day:"1";for(let n=2;taken.has(label);n++)label=day+"-"+n;
+  setImp(x=>({...x,label:x.label||label,from:codes.length?facilityNowInput():x.from,provenance:x.provenance||t("tm.usualSource"),csv:usualCsv(kind,codes)}));impKey.current=newKey();
+  if(codes.length)setDone(t("tm.usualAdded",{count:String(lacking)}));
+ });
+ const usualKind=sys?usualList(sys.systemUri):null;
  const failed=failure&&failure.code==="import_rejected"?failure.details:[];
 
  return <>
@@ -137,8 +148,8 @@ function Inner(){
     {tab==="import"&&<section className={styles.panel} role="tabpanel" id="tm-panel-import" aria-labelledby="tm-tab-import">
      <h2>{t("tm.import")}{sys?` — ${sys.name}`:""}</h2>
      {!sys&&<p>{t("tm.select")}</p>}
-     {/* A new hospital starts from the usual list, reads it, changes it and publishes it below. Offered only while the list has nothing published. */}
-     {sys&&!sys.effectiveVersion&&usualList(sys.systemUri)&&<div className={styles.actions}><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>{setImp({...imp,label:imp.label||"1",provenance:imp.provenance||t("tm.usualSource"),csv:usualCsv(usualList(sys.systemUri)!)});impKey.current=newKey();}}><FileText aria-hidden="true"/>{t("tm.usual")}</button></div>}
+     {/* A new hospital starts from the usual list, reads it, changes it and publishes it below. A list published before keeps every code it has. */}
+     {sys&&usualKind&&<div className={styles.actions}><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={busy} onClick={()=>fillUsual(sys,usualKind)}><FileText aria-hidden="true"/>{t("tm.usual")}</button></div>}
      {sys&&<Steps of="terminology"><form onSubmit={e=>e.preventDefault()} noValidate>
       <div className={styles.formGrid}>
        <Field id="im-l" label={t("tm.versionLabel")}><input id="im-l" className={styles.input} value={imp.label} maxLength={64} onChange={e=>{setImp({...imp,label:e.target.value.trim()});impKey.current=newKey();}}/></Field>

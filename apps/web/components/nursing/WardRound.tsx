@@ -26,6 +26,8 @@ import {PatientTaskLink} from "../encounters/PatientTaskLink";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
 import {usePatientIdentities} from "../shared-pickers/pickers";
 import {bff,csrfHeader} from "../../lib/clinical-bff";
+import {saveWard} from "../../lib/beds/ward-memory";
+import {startWard} from "../../lib/nursing/my-ward";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {takeActivePatient} from "../../lib/patient-context/active-patient";
 import {triageNews,type NewsResponse} from "../../lib/triage-news.mjs";
@@ -707,7 +709,8 @@ export function WardRoundScreen({lang,role="nurse",initialWard,heading="h1"}:{la
  };
  useEffect(()=>{const c=new AbortController();setWards(null);void get(SOURCES.occupancy.url,"occupancy",c.signal).then(r=>{if(c.signal.aborted)return;setWards(r);
   const rows=(hasRows(r)?r.rows??[]:[]) as {wardId:string;occupied:number}[];
-  setWard(w=>rows.some(x=>x.wardId===w)?w:(rows.find(x=>x.wardId===initialWard?.toLowerCase())??rows.find(x=>x.occupied>0)??rows[0])?.wardId??"");});return()=>c.abort();
+  // The same ward as on Inpatients and Write handover: a nurse of another ward must not land on the first patient of a ward that is not theirs.
+  setWard(w=>rows.some(x=>x.wardId===w)?w:rows.find(x=>x.wardId===initialWard?.toLowerCase())?.wardId??startWard(rows));});return()=>c.abort();
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[tick]);
  useEffect(()=>{
@@ -736,7 +739,7 @@ export function WardRoundScreen({lang,role="nurse",initialWard,heading="h1"}:{la
  const beds:WardRoundBed[]=useMemo(()=>((board&&hasRows(board)?board.rows??[]:[]) as {bedId:string;bed:string;room:string;patientId:string|null;encounterId:string|null;assignedAt?:string|null;lastRoundAt:string|null;lastNews2?:number|null;lastNews2At?:string|null}[])
   .map(b=>({bedId:b.bedId,bed:b.bed,room:b.room||null,patientId:b.patientId,encounterId:b.encounterId,assignedAt:b.assignedAt??null,lastRoundAt:b.lastRoundAt,lastNews2:b.lastNews2,lastNews2At:b.lastNews2At,allergy:allergyStateOf(b.patientId?allergies.get(b.patientId):undefined,lang)})),[board,allergies,lang]);
  // The drawing has no ward selector: the ward stands under the title, the other wards are chosen under "More".
- const picker=wardRows.length>1?<PageMore always lang={lang} items={wardRows.map(w=>({key:w.wardId,icon:w.wardId===ward?Check:Bed,label:t.ward+": "+(w.name||w.ward)+(w.wardId===ward?" ✓":""),onClick:()=>{setHanded(null);setWard(w.wardId);}}))}/>:null;
+ const picker=wardRows.length>1?<PageMore always lang={lang} items={wardRows.map(w=>({key:w.wardId,icon:w.wardId===ward?Check:Bed,label:t.ward+": "+(w.name||w.ward)+(w.wardId===ward?" ✓":""),onClick:()=>{setHanded(null);setWard(w.wardId);saveWard(w.wardId);}}))}/>:null;
  // Drawn "Use without connection": no offline queue serves the round (the medication round refuses offline too, and bedside
  // capture keeps its draft only on this screen), so the button honestly says what still works without a connection.
  const offline=<><button type="button" className="button-secondary" aria-expanded={showOffline} aria-controls="ward-round-offline-note" onClick={()=>setShowOffline(v=>!v)} data-ward-round-offline=""><CloudOff aria-hidden="true"/>{t.useOffline}</button>

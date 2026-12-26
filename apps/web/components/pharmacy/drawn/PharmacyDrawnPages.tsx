@@ -39,7 +39,7 @@ import {reviewClosed,reviewWaits} from "../../../lib/pharmacy/review-state";
 import {doseLine,doseParts} from "../../../lib/pharmacy/dose-line.mjs";
 import {isFinished,isPart,notListed,actWord,nameOf,priorityOf,since,sortedWaiting,stageOf,statusOf,stockState,useClock,useMedicineNames,word} from "./data";
 import {refusalWords,DispenseDrawer,PatientOf,PharmacyTechnician,codesOf,drawerTitle,type CareKind} from "./dispense";
-import {allergyNotRead,deliveryReason,openProblemOf,readyNow} from "./next-step";
+import {allergyNotRead,deliveryReason,openProblemOf,readyNow,stoppedByChange,factText} from "./next-step";
 import {DocPreview} from "./prints";
 import {NotReceived} from "./NotReceived";
 import {MedicineList} from "./MedicineList";
@@ -262,7 +262,7 @@ function StopException({r,patient,done}:{r:Row;patient:string;done:(m:string)=>v
  if(!rows)return <p className={css.g} role="status">{say("Loading…","Chargement…")}</p>;
  // The doctor's stop, or another problem of this supply (for example an answer that never came).
  const stop=r.stopRequested===true,e=openProblemOf(rows,s(r.latestDispenseId),stop);
- const warn=!stop?<Note tone="warn" icon={AlertTriangle}>{say("This supply has a problem. It cannot be handed over before it is settled.","Cette remise a un problème. Elle ne peut pas être faite avant qu’il soit réglé.")}</Note>:<Note tone="danger" icon={Hand}><b>{say("The doctor asked to stop this prescription.","Le médecin a demandé l’arrêt de cette ordonnance.")}</b> {say("It cannot be handed over.","Elle ne peut pas être remise.")}</Note>;
+ const warn=!stop?<Note tone="warn" icon={AlertTriangle}>{say("This supply has a problem. It cannot be handed over before it is settled.","Cette remise a un problème. Elle ne peut pas être faite avant qu’il soit réglé.")}</Note>:<Note tone="danger" icon={Hand}><b>{stoppedByChange(r)?say("The patient’s medicines or safety facts changed after this was prepared.","Les médicaments ou les données de sécurité du patient ont changé après la préparation."):say("The doctor asked to stop this prescription.","Le médecin a demandé l’arrêt de cette ordonnance.")}</b> {say("It cannot be handed over.","Elle ne peut pas être remise.")}</Note>;
  return e?<>{warn}<ExceptionBody e={{...e,patientRef:s(e.patientRef)||s(r.patientRef)}} patient={patient} done={done}/></>
   :<>{warn}<Bar>{s(r.latestDispenseStatus)==="CONSUME_PENDING"&&<AskAnswer id={s(r.latestDispenseId)} done={done}/>}<B icon={FolderOpen} href={screenPath("M13-S02")+"?view=exceptions"}>{say("Open Exceptions","Ouvrir les exceptions")}</B></Bar></>;
 }
@@ -396,7 +396,7 @@ function DispensingPage(){
  const st=(e:Row)=>({OPEN:"Open",PROPOSED:"Proposed",RESOLVED:"Resolved"} as Record<string,string>)[s(e.status)]??s(e.status);
  const body=tab==="Exceptions"?<List rows={fromRead(exceptionsRead,r=>r)} keyOf={e=>s(e.exceptionId)} label={say("Exceptions","Exceptions")} open={openExc} search={e=>names(refOf(e))+s(e.kind)+s(e.evidence)} chips={[{key:"Open",text:say("Open","Ouverte")},{key:"Proposed",text:say("Proposed","Proposé")},{key:"Resolved",text:say("Resolved","Résolue")}]} chipOf={st}
    empty={say("Nothing matches.","Rien ne correspond.")} cols={[{head:say("Number","Numéro"),cell:e=>s(e.exceptionId).slice(0,8).toUpperCase(),sort:e=>s(e.exceptionId)},{head:say("Kind","Nature"),cell:e=><Tag tone={["STOP_REQUESTED","OUTCOME_UNKNOWN"].includes(s(e.kind))?"Stop requested":"Open"} text={stateLabel(e.kind,lang)}/>,sort:e=>s(e.kind)},{head:say("Patient","Patient"),cell:e=>names(refOf(e)),sort:e=>names(refOf(e))},
-    {head:say("What happened","Ce qui s’est passé"),cell:e=>s(e.evidence)||stateLabel(e.kind,lang)},{head:say("State","État"),cell:e=><Tag tone={st(e)} text={word(lang,st(e))}/>,sort:st},
+    {head:say("What happened","Ce qui s’est passé"),cell:e=>factText(e.evidence)||stateLabel(e.kind,lang)},{head:say("State","État"),cell:e=><Tag tone={st(e)} text={word(lang,st(e))}/>,sort:st},
     {head:"",cell:e=>st(e)==="Resolved"?"—":<B icon={CheckCheck} primary onClick={()=>openExc(e)}>{st(e)==="Proposed"?say("Confirm outcome","Confirmer l’issue"):say("Propose outcome","Proposer une issue")}</B>}]}/>
   :tab==="Given today"?<><Lead>{say("Given today. To give a medicine, open it from the queue.","Donnés aujourd’hui. Pour donner, ouvrez depuis la file.")}</Lead>
    <List rows={fromRead(dispensesRead,()=>given??[])} per={10} open={openGiven} keyOf={d=>s(d.dispenseId)} label={say("Given today","Remis aujourd’hui")} search={d=>names(d.patientRef)+q.med(d.productCode)} chips={[{key:"Handed over",text:say("Handed over","Remis")},{key:"Reconciled",text:say("Reconciled","Rapproché")}]} chipOf={d=>s(d.status)==="RECONCILED"?"Reconciled":"Handed over"}
@@ -419,7 +419,7 @@ const OUTCOMES:[string,string,string][]=[["HANDED_OVER","Handed over","Remis"],[
 function ExceptionBody({e,patient,done}:{e:Row;patient:string;done:(m:string)=>void}){
  const {lang,say}=useSay();const {post,busy,toast,fail}=useIo();const me=useCurrentStaff(),staff=useStaffNames();const [err,setErr]=useState(""),[print,setPrint]=useState(false);
  const all=rowsOf(useRead<Row[]>(print?"exceptions":null)),names=usePatientNames((all??[]).map(x=>s(x.patientRef)));const med=useMedicineNames(lang);
- const id=s(e.exceptionId).toLowerCase(),state=s(e.status),what=s(e.evidence)||stateLabel(e.kind,lang);
+ const id=s(e.exceptionId).toLowerCase(),state=s(e.status),what=factText(e.evidence)||stateLabel(e.kind,lang);
  const outcome=(v:unknown)=>{const o=OUTCOMES.find(x=>x[0]===s(v));return o?say(o[1],o[2]):s(v)||"—";};
  const lead=<p><b>{patient}</b> · {what}</p>;
  if(state==="RESOLVED")return <>{lead}<p><Tag tone="Resolved" text={word(lang,"Resolved")}/> {outcome(e.proposedOutcome)} {s(e.proposedEvidence)}</p></>;
@@ -980,7 +980,7 @@ function ReviewPage(){
   {unread>0&&<Note tone="warn" icon={AlertTriangle}>{say(`Allergies not read yet for ${unread} ${unread===1?"patient":"patients"}. A prescription may be missing here. Read the list again in a moment.`,`Allergies pas encore lues pour ${unread} ${unread===1?"patient":"patients"}. Une ordonnance peut manquer ici. Relisez la liste dans un instant.`)} <B icon={RefreshCw} onClick={q.refresh}>{say("Read again","Relire")}</B></Note>}
   <List rows={rows} keyOf={r=>s(r.orderRef)+s(r.productCode)} label={say("Medication Review","Revue médicamenteuse")} search={r=>nameOf(r,q.names)+q.med(r.productCode)} chips={[{key:"Waiting",text:say("Waiting","En attente")},{key:"Done",text:say("Done","Terminé")}]} chipOf={stateOf}
    empty={say("Nothing matches.","Rien ne correspond.")} open={r=>decide(r)}
-   cols={[{head:say("Patient","Patient"),cell:r=>nameOf(r,q.names),sort:r=>nameOf(r,q.names)},{head:say("Why it needs review","Pourquoi une revue"),cell:r=>(r.stopRequested?say("Doctor asked to stop","Le médecin a demandé l’arrêt"):r.allergyAfterOrder===true?say("Allergy recorded after prescribing","Allergie notée après la prescription"):s(r.holdStatus)==="ACTIVE"?say("On hold at the pharmacy","En attente à la pharmacie"):say("Independent check before hand over","Contrôle indépendant avant la remise"))+" · "+q.med(r.productCode)},
+   cols={[{head:say("Patient","Patient"),cell:r=>nameOf(r,q.names),sort:r=>nameOf(r,q.names)},{head:say("Why it needs review","Pourquoi une revue"),cell:r=>(r.stopRequested?stoppedByChange(r)?say("The patient’s medicines or safety facts changed","Les médicaments ou les données de sécurité du patient ont changé"):say("Doctor asked to stop","Le médecin a demandé l’arrêt"):r.allergyAfterOrder===true?say("Allergy recorded after prescribing","Allergie notée après la prescription"):s(r.holdStatus)==="ACTIVE"?say("On hold at the pharmacy","En attente à la pharmacie"):say("Independent check before hand over","Contrôle indépendant avant la remise"))+" · "+q.med(r.productCode)},
     {head:say("State","État"),cell:r=><Tag tone={stateOf(r)} text={word(lang,stateOf(r))}/>,sort:stateOf},{head:"",cell:r=>r.stopRequested===true?<B icon={Hand} primary onClick={()=>q.disp(r)}>{say("See stop request","Voir la demande d’arrêt")}</B>:stateOf(r)==="Done"?"—"
      :<span className={css.rowActions}><B icon={CheckIcon} onClick={()=>decide(r,"AUTHORIZE")}>{say("Approve","Approuver")}</B><B icon={PauseCircle} onClick={()=>decide(r,"HOLD")}>{say("Hold","Suspendre")}</B><B icon={X} onClick={()=>decide(r,"CANCEL")}>{say("Cancel order","Annuler la prescription")}</B></span>}]}/>
   <SubstitutionCard q={q}/>

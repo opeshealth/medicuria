@@ -23,7 +23,7 @@ import {listRows} from "./stock-lists";
 import {payingDepartments} from "./OrderSentButton";
 import {askedAmount,quoteWords,whyNotOrdered,type AskedFor} from "./order-sent";
 import {getRequestUnits} from "../../lib/stock-requests/api";
-import {STOCK_CLASSES,supplierOmit,supplierStatusStep} from "./stock-lifecycle";
+import {STOCK_CLASSES,supplierNeedsRegistration,supplierOmit,supplierStatusStep} from "./stock-lifecycle";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import {RULE_SETTINGS,ruleChanges,type RuleSetting} from "./stock-rules";
 
@@ -187,9 +187,11 @@ export function StockFormBar({page,lang,refText,record=false,row,omit,onSaved,st
  </div>{quotes}</Dw7>;
 }
 
+/** The drawn "Register supplier" for a supplier already in the list: the same form without the name, which the record already has. */
+const listedSupplier=():DrawnForm|undefined=>{const f=(STOCK_FORMS.suppliers??[]).find(x=>x.id==="newsup");return f&&{...f,id:"listedsup",fields:f.fields.filter(x=>x.k!=="n")};};
 /** One drawn form behind its own button, for the page head and the cards the drawing puts a button in. Nothing is drawn for an unknown form. */
 export function StockFormButton({page,id,lang,label,primary,row,refText,onSaved,title,start}:{title?:string;/** Opens at once. */start?:boolean;page:string;id:string;lang:Lang;label:string;primary?:boolean;row?:WireRow;refText?:string;onSaved?:()=>void}){
- const [open,setOpen]=useState(!!start);const form=(STOCK_FORMS[page]??[]).find(f=>f.id===id);const right=FORM_RIGHT[page+"/"+id],may=useCapabilities("operations",[right]);
+ const [open,setOpen]=useState(!!start);const form=page==="suppliers"&&id==="listedsup"?listedSupplier():(STOCK_FORMS[page]??[]).find(f=>f.id===id);const right=FORM_RIGHT[page+"/"+id],may=useCapabilities("operations",[right]);
  if(!form||may.can(right)===false)return null;
  const I=iconOf(form.en);
  return <><button type="button" className={(primary?"button-primary":"button-secondary")+" b"} onClick={()=>setOpen(true)}><I aria-hidden="true" strokeWidth={2}/><span>{label}</span></button>
@@ -198,12 +200,14 @@ export function StockFormButton({page,id,lang,label,primary,row,refText,onSaved,
 
 /** Steps of one supplier that fit its state (drawing 7): approve, confirm or refuse, edit, documents, and suspension or reinstatement on request. */
 export function SupplierSteps({row,lang,onSaved}:{row:WireRow;lang:Lang;onSaved?:()=>void}){
- const fr=lang==="fr",name=String(row.title??""),step=supplierStatusStep(row),orders=Number(row.openOrders??0);
+ const fr=lang==="fr",name=String(row.title??""),step=supplierStatusStep(row),unregistered=supplierNeedsRegistration(row),orders=Number(row.openOrders??0);
  const ask=step==="reinstate"?(fr?"Demander la réintégration":"Request reinstatement"):(fr?"Demander la suspension":"Request suspension");
  return <>{row.statusRequested?<p role="status">{(row.statusRequested==="SUPPLIER_SUSPENDED"?(fr?"Suspension demandée, à confirmer par une autre personne. Motif : ":"Suspension requested, another person must confirm. Reason: ")
    :(fr?"Réintégration demandée, à confirmer par une autre personne. Motif : ":"Reinstatement requested, another person must confirm. Reason: "))+String(row.statusReason??"")}</p>
    :row.status==="SUPPLIER_SUSPENDED"&&row.statusReason?<p>{(fr?"Suspendu. Motif : ":"Suspended. Reason: ")+String(row.statusReason)}</p>:null}
   {step==="suspend"&&orders>0&&<p>{fr?`${orders} commande(s) en cours chez ce fournisseur : elles restent à recevoir ou à annuler.`:`${orders} open order(s) with this supplier: still to be received or cancelled.`}</p>}
+  {unregistered&&<><p>{fr?"Pas encore enregistré : enregistrez ce fournisseur, puis une autre personne l’approuve. Ensuite on peut lui commander.":"Not registered yet: register this supplier, then another person approves it. After that it can be ordered from."}</p>
+   <Dw7><div className="cx-acts"><StockFormButton page="suppliers" id="listedsup" lang={lang} primary label={fr?"Enregistrer ce fournisseur":"Register this supplier"} title={(fr?"Enregistrer : ":"Register: ")+name} row={row} refText={name} onSaved={onSaved}/></div></Dw7></>}
   <StockFormBar page="suppliers" lang={lang} record row={row} refText={name} omit={supplierOmit(row)} onSaved={onSaved}/>
   {step&&<Dw7><div className="cx-acts"><StockFormButton page="suppliers" id="supst" lang={lang} label={ask} title={ask+" : "+name} row={row} refText={name} onSaved={onSaved}/></div></Dw7>}</>;
 }

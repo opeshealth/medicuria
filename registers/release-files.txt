@@ -903,9 +903,11 @@ services/nutrition-core/db/migration/V012__m26_one_person_diet_order.sql
 services/nutrition-core/db/migration/V013__m26_a_stopped_tray_is_replaced.sql
 services/nutrition-core/db/migration/V014__m26_daily_allergy_news.sql
 services/nutrition-core/db/migration/V015__m26_allergies_in_words.sql
+services/nutrition-core/db/migration/V016__m26_one_dietitian_lets_meals_leave.sql
 services/nutrition-core/db/undo/U013__m26_a_stopped_tray_is_replaced.sql
 services/nutrition-core/db/undo/U014__m26_daily_allergy_news.sql
 services/nutrition-core/db/undo/U015__m26_allergies_in_words.sql
+services/nutrition-core/db/undo/U016__m26_one_dietitian_lets_meals_leave.sql
 services/offline-sync-core/db/migration/V001__m38_offline_sync.sql
 services/offline-sync-core/db/migration/V002__m38_device_lifecycle.sql
 services/offline-sync-core/db/migration/V003__m38_device_enrollment_verification.sql

@@ -1,7 +1,7 @@
 /** What is written into a new insurance record for the person, and what is left to them. */
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {billOf,claimFields,coverOf,eligibilityFields,major,notFollowed,paidAnswer,unpaidPart} from "../apps/web/components/drawn-support/register/known-values.ts";
+import {SAID,billOf,claimFields,claimedOf,coverOf,eligibilityFields,major,notFollowed,paidAnswer,unpaidPart} from "../apps/web/components/drawn-support/register/known-values.ts";
 const today="2026-12-24",P="1b2c3d4e-1111-4222-8333-444455556666";
 const cover=(o={})=>({status:"ACTIVE",payer_name:"Insurer A",policy_ref:"P-1",member_ref:"M-1",coverage_from:"2026-01-01",coverage_to:"2026-12-31",...o});
 
@@ -23,6 +23,29 @@ test("a bill in another currency, or two bills, fill no amount",()=>{
  assert.equal(claimFields({cover:null,bill,approvals:[],digits:2,currency:"EUR"}).f5,undefined);
  assert.equal(billOf([bill,{...bill,accountId:"b"}],P),null);
  assert.equal(billOf([bill,{...bill,accountId:"b",status:"CLOSED"}],P),bill);
+});
+// The same charge is not claimed twice by the form (26 December 2026).
+const old=(o={})=>({id:"4f6f4566-0000-4000-8000-000000000000",status:"OK",patient_ref:P.toUpperCase(),created_at:"2026-12-24T10:00:00Z",fields:{f4:"1 x Consultation = 5000\r\n2 x Dressing = 2000"},...o});
+const dated={...bill,charges:bill.charges.map(c=>({...c,createdAt:"2026-12-24T09:00:00.5+00:00"}))};
+const again=(claims,answers=[],appeals=[],b=dated)=>claimFields({cover:null,bill:b,approvals:[],digits:0,currency:"XAF",claimed:claimedOf(claims,answers,appeals,P)});
+test("charges of an open or paid claim are not filled in again, and the claim is named in both languages",()=>{
+ for(const answers of [[],[{source_case:old().id,status:"SENT"}],[{source_case:old().id,status:"DONE"}],[{status:"DONE",fields:{f0:"4F6F4566"}}],[{source_case:old().id,status:"ALERT",answer_note:"500 · Part only"}]]){
+  const f=again([old()],answers);
+  assert.equal(f.f4,undefined);assert.equal(f.f5,undefined);assert.equal(f.f2,"ABCDEF12");
+  assert.match(f[SAID.en],/claim 4F6F4566 \(1 x Consultation = 5000; 2 x Dressing = 2000\)/);assert.match(f[SAID.fr],/demande 4F6F4566/);
+ }
+});
+test("a claim the insurer refused gives its charges back, unless it is appealed; another patient's claim holds nothing",()=>{
+ const no=[{source_case:old().id,status:"ALERT",answer_note:"Not covered"}];
+ assert.equal(again([old()],no).f5,"7000");assert.equal(again([old()],no)[SAID.en],undefined);
+ assert.equal(again([old()],no,[{source_case:old().id,status:"SENT"}]).f5,undefined);
+ assert.equal(again([old({patient_ref:"9b2c3d4e-1111-4222-8333-444455556666"})]).f5,"7000");
+});
+test("only what is claimed is left out: a new charge, the second of two equal ones and a later equal one stay",()=>{
+ const one=old({fields:{f4:"1 x Consultation = 5000"}}),visit=dated.charges[0];
+ assert.deepEqual([again([one]).f4,again([one]).f5],["2 x Dressing = 2000","2000"]);
+ assert.equal(again([one],[],[],{...dated,charges:[visit,visit]}).f5,"5000");
+ assert.equal(again([one],[],[],{...dated,charges:[{...visit,createdAt:"2026-12-25T09:00:00Z"}]}).f5,"5000");
 });
 test("amounts are written in the currency's own decimals",()=>{assert.equal(major(7000,0),"7000");assert.equal(major(1234,2),"12.34");assert.equal(major(null,0),"");});
 test("an approved claim waits until a submission follows it",()=>{

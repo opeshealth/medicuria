@@ -46,6 +46,9 @@ public final class ProcurementFormsService {
    String taxNumber, String registrationValidUntil, UUID commandId) {}
  public record SupplierEditRequest(String kind, UUID categoryId, String contact, String phone, String email, String address,
    String taxNumber, UUID commandId) {}
+ /** The registration of a supplier that is already in the list: its name stays, the rest is what the new-supplier form asks. */
+ public record SupplierRegistrationRequest(String kind, UUID categoryId, String contact, String phone, String email, String address,
+   String taxNumber, String registrationValidUntil, UUID commandId) {}
  public record ApprovalRequest(Boolean checked, String note, UUID commandId) {}
  public record DecisionRequest(Boolean accept, String note, UUID commandId) {}
  public record StatementTotalRequest(Long totalMinor, String currency, UUID commandId) {}
@@ -228,13 +231,40 @@ public final class ProcurementFormsService {
    if (f.get("address") instanceof String s) item.put("address", s);
    if (f.get("taxNumber") instanceof String s && s.matches("[A-Za-z0-9_.:/-]{1,160}")) item.put("taxRef", s);
    var created = store.create(a, "M21", new OperationsApi.NewItem("SUPPLIER", item, derived(r.commandId(), "supplier")));
-   if (docUntil != null) {
-    FacilitySettings.requireCode(jdbc, a.cell(), a.facility(), "M21", "supplier_document_kinds", "REGISTRATION", "invalid_supplier_document");
-    jdbc.update("INSERT INTO medicuria_operations.procurement_supplier_documents (doc_id,cell_id,facility_id,supplier_id,doc_kind,doc_ref,"
-      + "valid_until,recorded_by) VALUES (?,?,?,?,'REGISTRATION',?,?,?)", UUID.randomUUID(), a.cell(), a.facility(), created.id(),
-      "REG-" + r.commandId().toString().substring(0, 8), java.sql.Date.valueOf(docUntil), a.actor());
-   }
+   registrationDocument(a, created.id(), docUntil, r.commandId());
    return insert(a, "SUPPLIER_REGISTRATION", created.id(), null, f, null, null, true, r.commandId());
+  });
+ }
+ /** Keeps the date of the registration document, when one was given, in the V021 document register. */
+ private void registrationDocument(OperationWorkflow.Actor a, UUID supplierId, java.time.LocalDate until, UUID command) {
+  if (until == null) return;
+  FacilitySettings.requireCode(jdbc, a.cell(), a.facility(), "M21", "supplier_document_kinds", "REGISTRATION", "invalid_supplier_document");
+  jdbc.update("INSERT INTO medicuria_operations.procurement_supplier_documents (doc_id,cell_id,facility_id,supplier_id,doc_kind,doc_ref,"
+    + "valid_until,recorded_by) VALUES (?,?,?,?,'REGISTRATION',?,?,?)", UUID.randomUUID(), a.cell(), a.facility(), supplierId,
+    "REG-" + command.toString().substring(0, 8), java.sql.Date.valueOf(until), a.actor());
+ }
+ /** Registers a supplier that is already in the list without a registration, for example one loaded from the hospital's earlier list. It gets the
+  * same waiting form as a new supplier; no second supplier is made, its status does not change, and approval (supapp) stays a separate step. */
+ public Map<String, Object> registerListedSupplier(OperationWorkflow.Actor a, UUID supplierId, SupplierRegistrationRequest r) {
+  a.require("m21:create");
+  if (r == null) throw new WorkflowViolation("invalid_procurement_form");
+  command(r.commandId());
+  var f = details(opt(r.kind, 240), r.categoryId, opt(r.contact, 160), opt(r.phone, 40), opt(r.email, 160), opt(r.address, 240), opt(r.taxNumber, 60));
+  var docUntil = r.registrationValidUntil == null || r.registrationValidUntil.isBlank() ? null : date(r.registrationValidUntil, "invalid_date");
+  if (docUntil != null) f.put("registrationValidUntil", docUntil.toString());
+  return store.scoped(a, () -> {
+   var prior = replay(a, r.commandId(), "SUPPLIER_REGISTRATION", supplierId);
+   if (prior != null) return prior;
+   supplier(a, supplierId);
+   // Two people pressing at the same time wait for each other here; the second one finds the registration of the first.
+   var item = store.getLocked("M21", supplierId, true);
+   Long registered = jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.procurement_office_forms WHERE cell_id=? AND facility_id=?"
+     + " AND subject_id=? AND form_kind='SUPPLIER_REGISTRATION'", Long.class, a.cell(), a.facility(), supplierId);
+   if (!"SUPPLIER_DRAFT".equals(item.status()) || registered == null || registered > 0) throw new WorkflowViolation("invalid_transition");
+   activeCategory(a, r.categoryId);
+   f.put("name", String.valueOf(item.fields().get("title")));
+   registrationDocument(a, supplierId, docUntil, r.commandId());
+   return insert(a, "SUPPLIER_REGISTRATION", supplierId, null, f, null, null, true, r.commandId());
   });
  }
  /** Edit details (drawn supedit): a new version of the supplier's details; nothing earlier is overwritten. Waits for confirmation

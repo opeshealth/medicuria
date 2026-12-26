@@ -180,16 +180,20 @@ public class ProductionService {
   });
  }
 
- /** Allows the meals to leave the kitchen. Never the person who planned or cooked them. */
+ /** Allows the meals to leave the kitchen. Never the person who cooked them; the person who planned them only where the hospital lets one person do both (meal_dispatch_people). */
  public Reply approveDispatch(Actor a,UUID cmd,UUID id,Transition t){
   a.require(Perm.DISPATCH_APPROVE);
   return db.command(a,cmd,"BATCH_DISPATCH|"+id,t,()->{
    Map<String,Object> b=batchLock(id,t.expectedVersion());
-   if(a.id().equals(b.get("plannedBy"))||a.id().equals(b.get("preparedBy")))throw new Violation("dispatch_must_be_independent");
+   // The answer of the setting is stamped on the batch, so the database holds the same rule.
+   boolean ownAllowed=FacilitySettings.number(FacilitySettings.current(db),"meal_dispatch_people")<2;
+   if((!ownAllowed&&a.id().equals(b.get("plannedBy")))||a.id().equals(b.get("preparedBy")))throw new Violation("dispatch_must_be_independent");
    advance(a,cmd,id,t,BatchStatus.DISPATCH_APPROVED,"DISPATCH",List.of("PREPARED"),"DISPATCHED");
    db.jdbc.update("UPDATE medicuria_nutrition.production_batches SET status='DISPATCH_APPROVED',dispatch_approved_by=?,dispatch_approved_at=clock_timestamp(),"+
-    "version=version+1,updated_at=clock_timestamp() WHERE id=?",a.id(),id);
-   db.audit(a,cmd,"BATCH",id,"DISPATCH_APPROVE","PREPARED","DISPATCH_APPROVED",t.expectedVersion()+1,m());
+    "own_dispatch_allowed=?,version=version+1,updated_at=clock_timestamp() WHERE id=?",a.id(),ownAllowed,id);
+   // The history says whether the planner allowed their own meal out, and that the hospital let them.
+   db.audit(a,cmd,"BATCH",id,"DISPATCH_APPROVE","PREPARED","DISPATCH_APPROVED",t.expectedVersion()+1,
+    m("ownPlan",a.id().equals(b.get("plannedBy")),"ownPlanAllowed",ownAllowed));
    return new Reply(200,detail(id));
   });
  }

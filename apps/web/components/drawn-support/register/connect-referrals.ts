@@ -6,6 +6,7 @@
  */
 import {api,type Detail,type History,type Page,type Row} from "../../../lib/referrals/client";
 import {browserReferralIntents} from "../../../lib/referrals/intents";
+import {hospitalNameOf,parseHospitals} from "../../../lib/referrals/hospitals.mjs";
 import {b,day,phaseOf,str,upper,words,short} from "./connect-util";
 import type {ActFn,ActResult,Bi,Connector,Connectors,ReadResult,RegRow} from "./types";
 import {withCases,type CaseAnswer,type CaseIO} from "./connect-cases";
@@ -23,13 +24,18 @@ const NO_CREATE:Bi=b("a referral is created for a registered patient with a code
 
 /** Every page of this hospital's referrals. The bound only stops an endless answer; reaching it is a failed read, never a short list. */
 const PAGES=50;
+/** The receiving hospital by its name, as on the referral itself. A list that could not be read leaves the hospital as it was recorded. */
+const named=async():Promise<<T extends Row>(x:T)=>T>=>{
+ const r=await api<unknown>("GET","hospitals"),list=r.ok?parseHospitals(r.data):null;
+ return x=>({...x,recipient_facility:hospitalNameOf(list,x.recipient_facility)});
+};
 const page=async():Promise<ReadResult>=>{
- const rows:RegRow[]=[];let after="",scope="";
+ const rows:RegRow[]=[],name=await named();let after="",scope="";
  for(let i=0;i<PAGES;i++){
   const r=await api<Page>("GET","page",{query:after?{limit:100,after}:{limit:100}});
   if(!r.ok)return {phase:phaseOf(r.status,r.error)};
   if(r.commandScope)scope=lastScope=r.commandScope;
-  rows.push(...r.data.items.map(rowOf));
+  rows.push(...r.data.items.map(x=>rowOf(name(x))));
   after=r.data.nextCursor??"";
   if(!after)return {phase:"ready",rows,ctx:{scope} as Scope};
  }
@@ -121,10 +127,10 @@ const DRAWN:Connectors={
   read:as(s=>s==="DRAFT"?"NEW":s==="AUTHORIZED"?"PENDING":s==="REJECTED"?"REJECTED":"SENT",["DRAFT","AUTHORIZED","REJECTED","SENT"],()=>({}))},
  rworklist:{...common,classic:base+"referral-worklist?classic=1",
   one:async key=>{
-   const r=await api<Detail>("GET","detail/"+key);
+   const [r,name]=await Promise.all([api<Detail>("GET","detail/"+key),named()]);
    if(!r.ok)return null;
-   const x=rowOf(r.data);
-   return {...x,st:worklistState(upper(r.data.status)),v:{...x.v,...worklistFields(r.data)}};
+   const raw=name(r.data),x=rowOf(raw);
+   return {...x,st:worklistState(upper(raw.status)),v:{...x.v,...worklistFields(raw)}};
   },
   read:as(worklistState,null,(_x,raw)=>worklistFields(raw))},
  raccept:{...common,classic:base+"referral-acceptance-review?classic=1",

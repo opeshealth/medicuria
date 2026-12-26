@@ -73,7 +73,7 @@ test("the chart restores itself from the server, never from the address or brows
  assert.match(chart,/useOwnConsultations\(screen==="M05-S01"\)/);
  assert.match(chart,/if\(own\.own\?\.length===1&&!own\.own\[0\]\.pausedReason\)openOwn\(own\.own\[0\]\)/,"exactly one consultation in progress opens directly, unless it is paused");
  // Owner, 13 Dec 2026 (2-doctor.html): with no patient open, the drawn Consultations page lists them, each with Continue.
- assert.match(chart,/\{listing&&<ConsultationsPage lang=\{lang\} own=\{own\.own\} ownPhase=\{own\.phase\} onResume=\{continueOwn\} onRetryOwn=\{own\.retry\} queueHref=\{QUEUE_HOME\}\/>\}/);
+ assert.match(chart,/\{listing&&<ConsultationsPage lang=\{lang\} own=\{own\.own\} ownMore=\{own\.more\} ownPhase=\{own\.phase\} onResume=\{continueOwn\} onRetryOwn=\{own\.retry\} queueHref=\{QUEUE_HOME\}\/>\}/);
  const page=read("components/encounters/ConsultationsPage.tsx");
  assert.match(page,/onClick=\{\(\)=>onResume\(e\)\}/);assert.match(page,/does not mean you have none/);assert.match(page,/Cela ne signifie pas que vous n’en avez aucune/);
  assert.match(chart,/ticketForVisit\(own\.own,visit\.patient,visit\.encounter\)/,"Finish consultation follows the ticket of the open visit");

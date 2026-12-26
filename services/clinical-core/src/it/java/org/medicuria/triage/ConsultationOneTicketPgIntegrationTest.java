@@ -325,6 +325,9 @@ final class ConsultationOneTicketPgIntegrationTest {
   expect(get(DOCTOR,"?scope=mine-in-consultation"),200,"\"truncated\":false");
   startAnother(asDoctor);
   expect(get(DOCTOR,"?scope=mine-in-consultation"),200,"\"truncated\":true");
+  // What is left out is the oldest, never the patient the doctor has just started with.
+  var kept=asDoctor.inConsultationBy(doctorId).subList(0,ConsultationJdbc.OWN_CONSULTATIONS);
+  for(int n=1;n<kept.size();n++)assertFalse(kept.get(n).startedAt().isAfter(kept.get(n-1).startedAt()),"newest first");
  }
 
  @Test void aCommandIdSentForTwoTicketsAtTheSameMomentIsCarriedOutOnceAndRefusedOnceAsReused()throws Exception{

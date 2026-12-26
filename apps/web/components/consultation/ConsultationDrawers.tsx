@@ -186,6 +186,9 @@ export function ConsultationDrawers({
  const head=usePrintLetterhead(locale,kind==="print");
  const [busy,setBusy]=useState(false);
  const [feedback,setFeedback]=useState<{ok:boolean;msg:string}|null>(null);
+ // The answer stands at the top of the drawer and the button at its foot: the answer is brought into view, so that a refused press never looks dead.
+ const answer=useRef<HTMLDivElement>(null);
+ useEffect(()=>{if(feedback)answer.current?.scrollIntoView?.({block:"nearest"});},[feedback]);
 
  // SOAP Note state
  // The title is the author's own words; no English default is stored in the record (I18N-11).
@@ -454,6 +457,8 @@ export function ConsultationDrawers({
     intents.current.settle(intent,r.status);
     o=fromResult(r,b=>{const id=idFrom("orderId")(b);return id?{orderId:id,status:typeof b.status==="string"?b.status:""}:null;});
    }
+   // invalid_order: the value is on the published list, but the hospital's active medicine rules do not name it yet. "Check the entries" would send the prescriber looking for a mistake that is not theirs.
+   if(o.kind==="refused"&&o.code==="invalid_order"){setFeedback({ok:false,msg:fr?"Les règles de médicaments de l’hôpital n’acceptent pas encore cette fréquence, cette unité ou cette voie. Rien n’a été enregistré. Choisissez-en une autre, ou demandez au responsable des listes de l’hôpital de l’ajouter aux règles.":"The hospital's medicine rules do not accept this frequency, unit or route yet. Nothing was saved. Choose another one, or ask the person who keeps the hospital's lists to add it to the rules."});return;}
    if(o.kind!=="saved"){show(o);return;}
    // One action: the saved draft is authorised straight away, so the pharmacy sees it. The service still decides (allergy, dose rules, interactions).
    const sent=await sendToPharmacy(medicationCall,o.value.orderId,intents.current.id("rxsend "+o.value.orderId),allergyRead.digest,ixTicked,
@@ -571,7 +576,7 @@ export function ConsultationDrawers({
    </header>
 
    <div className="cvw-drawer-body">
-    {feedback&&<div className={feedback.ok?"cvw-drawer-ok":"cvw-drawer-err"} role="status">
+    {feedback&&<div ref={answer} className={feedback.ok?"cvw-drawer-ok":"cvw-drawer-err"} role="status">
      {feedback.ok?<CheckCircle2 aria-hidden="true"/>:<AlertTriangle aria-hidden="true"/>}<span>{feedback.msg}</span>
     </div>}
 

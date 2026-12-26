@@ -34,6 +34,10 @@ public final class ProcurementFormsApi {
  public Map<String, Object> editSupplier(@PathVariable UUID supplierId, @RequestBody ProcurementFormsService.SupplierEditRequest r, @AuthenticationPrincipal Jwt jwt) {
   return service.editSupplier(actor(jwt), supplierId, r);
  }
+ @PostMapping("/suppliers/{supplierId}/registration") @ResponseStatus(HttpStatus.CREATED)
+ public Map<String, Object> registerListedSupplier(@PathVariable UUID supplierId, @RequestBody ProcurementFormsService.SupplierRegistrationRequest r, @AuthenticationPrincipal Jwt jwt) {
+  return service.registerListedSupplier(actor(jwt), supplierId, r);
+ }
  @PostMapping("/suppliers/{supplierId}/approve")
  public Map<String, Object> approveSupplier(@PathVariable UUID supplierId, @RequestBody ProcurementFormsService.ApprovalRequest r, @AuthenticationPrincipal Jwt jwt) {
   return service.approveSupplier(actor(jwt), supplierId, r);

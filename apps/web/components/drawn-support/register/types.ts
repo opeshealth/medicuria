@@ -95,7 +95,8 @@ export type Connector={
  start?:()=>Record<string,string>;
  /** The field that names a patient: chosen from the hospital's patients; a number that is not in the hospital can still be written. */
  patientField?:string;
- /** What the hospital already knows about the chosen patient, by field. Empty when nothing, or more than one answer, was found. */
+ /** What the hospital already knows about the chosen patient, by field. Empty when nothing, or more than one answer, was found.
+  * said_en and said_fr carry a sentence for the person (known-values.ts, SAID). */
  follow?:(patientRef:string,ctx:unknown)=>Promise<Record<string,string>>;
 };
 export type Connectors=Record<string,Connector>;

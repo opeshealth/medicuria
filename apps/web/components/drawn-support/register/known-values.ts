@@ -29,8 +29,28 @@ export function billOf(accounts:R[],patient:string):R|null{
  const open=mine.filter(a=>upper(a.status)==="OPEN"),pick=open.length?open:mine;
  return pick.length===1?pick[0]:null;
 }
-/** The charges of the bill as lines, their total, the visit and the insurer's approval. The diagnosis code is the coder's: it is never written here. */
-export function claimFields(known:{cover:Cover|null;bill:R|null;approvals:R[];digits:number;currency:string}):Record<string,string>{
+/** What an earlier claim of the patient asks the insurer for: its number, when it was made and the lines as they were written. */
+export type Claimed={claim:string;at:number;lines:string[]};
+const newest=(rows:R[],claim:R)=>rows.find(r=>text(r.source_case)?text(r.source_case)===text(claim.id):upper((r.fields as R|undefined)?.f0).slice(0,8)===code(claim.id));
+/**
+ * The claims of a patient that still hold their charges: being written, waiting, sent, or paid in full or in part. A claim the insurer refused
+ * without paying, and that nobody appeals, gives its charges back: they may be claimed again. The lists come newest first.
+ */
+export function claimedOf(claims:R[],answers:R[],appeals:R[],patient:string):Claimed[]{
+ return claims.filter(c=>{
+  if(text(c.patient_ref).toLowerCase()!==patient.toLowerCase())return false;
+  const a=newest(answers,c),paid=Number(a?.amount_minor??0)>0||Number(paidAnswer(a?.answer_note).paid)>0;
+  return upper(a?.status)!=="ALERT"||paid||!!newest(appeals,c);
+ }).map(c=>({claim:code(c.id),at:Date.parse(text(c.created_at)),lines:text((c.fields as R|undefined)?.f4).split(/\r?\n/).map(l=>l.trim()).filter(Boolean)}));
+}
+/** Keys under which what is known also carries a sentence for the person. They are no fields of the form. */
+export const SAID={en:"said_en",fr:"said_fr"} as const;
+export const UNREAD_CLAIMS={[SAID.en]:"The earlier claims could not be read. Check that these charges are not in another claim.",
+ [SAID.fr]:"Les demandes précédentes n’ont pas pu être lues. Vérifiez que ces actes ne sont pas dans une autre demande."};
+/** The charges of the bill as lines, their total, the visit and the insurer's approval. The diagnosis code is the coder's: it is never written here.
+ * A charge that an earlier claim holds is left out, and the person is told which claim has it: it can still be written in on purpose. The same line
+ * twice on the bill is two charges, and a charge made after a claim is never in it. */
+export function claimFields(known:{cover:Cover|null;bill:R|null;approvals:R[];digits:number;currency:string;claimed?:Claimed[]}):Record<string,string>{
  const {cover,bill,approvals,digits,currency}=known,out:Record<string,string>={f1:cover?.payer??"",f6:approvals.length===1?code(approvals[0].id):""};
  // The form writes amounts in the hospital's own currency: a bill in another one is left to the person.
  if(bill&&upper(bill.currency)===currency){
@@ -38,8 +58,23 @@ export function claimFields(known:{cover:Cover|null;bill:R|null;approvals:R[];di
   out.f2=code(bill.visitRef)||code(bill.encounterRef);
   if(lines.length){
    const net=(c:R)=>Number(c.netMinor)+Number(c.taxMinor??0);
-   out.f4=lines.map(c=>text(c.quantity)+" x "+(text(c.description)||text(c.chargeCode))+" = "+major(net(c),digits)).join("\n").slice(0,2000);
-   out.f5=major(lines.reduce((s,c)=>s+net(c),0),digits);
+   const word=(c:R)=>text(c.quantity)+" x "+(text(c.description)||text(c.chargeCode))+" = "+major(net(c),digits);
+   const held=(known.claimed??[]).map(x=>({...x,lines:[...x.lines]})),by=new Map<string,string[]>();
+   const open=lines.filter(c=>{
+    const w=word(c),made=typeof c.createdAt==="number"?c.createdAt:Date.parse(text(c.createdAt)),h=held.find(x=>!(made>x.at)&&x.lines.includes(w));
+    if(!h)return true;
+    h.lines.splice(h.lines.indexOf(w),1);by.set(h.claim,[...(by.get(h.claim)??[]),w]);
+    return false;
+   });
+   if(open.length){
+    out.f4=open.map(word).join("\n").slice(0,2000);
+    out.f5=major(open.reduce((s,c)=>s+net(c),0),digits);
+   }
+   if(by.size){
+    const list=(name:string)=>[...by].map(([claim,w])=>name+" "+claim+" ("+w.join("; ")+")").join(", ");
+    out[SAID.en]="Not filled in again, already claimed: "+list("claim")+". Write a charge in yourself only if it must be claimed again.";
+    out[SAID.fr]="Non repris, déjà demandé : "+list("demande")+". N’écrivez vous-même un acte que s’il doit être demandé de nouveau.";
+   }
   }
  }
  return kept(out);

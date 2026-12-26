@@ -51,6 +51,7 @@ Other pages in the menus: Patients and diets, Diet orders, Meal production, Meal
 | `diet_order_people` | People needed to put a diet order in force (1: the person who wrote it may do it alone) | `1` | on a page |
 | `incident_escalation_roles` | Roles a delivery incident can be escalated to | `["DIETITIAN", "NUTRITION_MANAGER", "KITCHEN_SUPERVISOR", ...` | on a page |
 | `meal_cutoff_hours` | Hours until the order cutoff suggested for a new meal batch | `4` | on a page |
+| `meal_dispatch_people` | People needed to let a meal leave the kitchen (1: the person who planned it may allow it; never the person who cooked it) | `1` | on a page |
 | `meal_window_minutes` | Length of a meal service checked against fasting periods, in minutes | none (the hospital enters it) | on a page |
 
 Changing them needs the right m26:settings_manage. Releasing the kitchen's plan is a separate right, m26:plan_release, and the person who made the plan may release it.

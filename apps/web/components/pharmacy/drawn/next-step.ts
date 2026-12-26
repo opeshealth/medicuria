@@ -35,3 +35,10 @@ export const deliveryReason=(reasons:string[]|null|undefined,fromStores:boolean)
  * shown as "none known". Preparing the medicine reads them again.
  */
 export const allergyNotRead=(r:Row)=>r.waiting!==false&&!["HAS_ALLERGIES","NO_KNOWN_ALLERGIES","NOT_ASSESSED"].includes(s(r.allergyState));
+/**
+ * A released medicine is stopped by itself when another prescription, an allergy or another safety fact of the patient is written before the hand-over
+ * (clinical-core V063). The prescription itself is then still in force: nobody asked to stop it, and the page must not say that the doctor did.
+ */
+export const stoppedByChange=(r:Row)=>r.stopRequested===true&&!s(r.orderStopId)&&s(r.status)==="ACTIVE"&&s(r.sourceStatus)==="AUTHORIZED";
+/** What a problem says about itself, when it is words. A stop carries a small record instead, which would be shown as "[object Object]". */
+export const factText=(v:unknown)=>typeof v==="string"?v:"";

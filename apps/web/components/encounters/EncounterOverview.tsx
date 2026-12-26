@@ -335,7 +335,8 @@ export function EncounterOverview({screen="M04-S02"}:{screen?:"M04-S02"|"M05-S01
     if(ticket.kind==="gone"){
      const mine=await fetch(OWN_CONSULTATIONS_API,{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"},signal:AbortSignal.timeout(READ_TIMEOUT_MS)}).then(r=>r.ok?r.json():null).catch(()=>null);
      if(mine===null)listed={truncated:true};
-     else ticket=ticketToFinish(mine,ticketId);
+     // This list can be a shortened one too: then a ticket it does not hold is not "gone".
+     else{ticket=ticketToFinish(mine,ticketId);if((mine as {truncated?:unknown}).truncated===true)listed=mine;}
     }
     if(ticket.kind!=="ready"){
      // "Gone" is certain only when the whole queue was returned: a shortened list that does not hold the ticket proves nothing.
@@ -472,7 +473,7 @@ export function EncounterOverview({screen="M04-S02"}:{screen?:"M04-S02"|"M05-S01
      {gateBlocked&&<span id="cw-gate-why" className="visually-hidden">{gateBlocked}</span>}
     </div>
    </section>}
-  {listing&&<ConsultationsPage lang={lang} own={own.own} ownPhase={own.phase} onResume={continueOwn} onRetryOwn={own.retry} queueHref={QUEUE_HOME}/>}
+  {listing&&<ConsultationsPage lang={lang} own={own.own} ownMore={own.more} ownPhase={own.phase} onResume={continueOwn} onRetryOwn={own.retry} queueHref={QUEUE_HOME}/>}
   {/* Changing patient and going back to the queue sit in the full record; that a patient has died is said on every view. */}
   {consulting&&view!=="record"&&<DeceasedNote patient={visit.patient} lang={lang}/>}
   {consult?.busy&&<StateMessage kind="loading" message={t.loading}/>}
