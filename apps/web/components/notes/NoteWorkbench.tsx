@@ -14,6 +14,7 @@ import {StartVisit} from "./StartVisit";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {bff,csrfHeader} from "../../lib/clinical-bff";
+import {notSavedMessage,SIGNING_RIGHT_MISSING} from "../consultation/drawer-commands";
 import "./note-workbench.css";
 import actions from "../shared-pickers/actions.module.css";
 import {staffName,useStaffNames} from "./use-staff-names";
@@ -25,6 +26,7 @@ import {Badge,FormSection,StateMessage,useConfirmDialog} from "../dashboards/kit
 import {Ban,ClipboardCheck,FilePlus2,FileText,Languages,PenLine,Printer,RefreshCcw,Save,Send,Trash2,Undo2,UserRoundCheck,UserRoundPlus,type LucideIcon} from "lucide-react";
 import {NoteAttachments} from "../attachments/NoteAttachments";
 import {leftWords} from "../../lib/clinical/kept-text.mjs";
+import {everyPage} from "../../lib/clinical/vitals-line.mjs";
 
 export type NoteScreen="M05-S02"|"M05-S04"|"M05-S05";
 type Note={id:string;status:string;author:string;title:string;body:string;confidential:boolean;sections:Record<string,string>;/** false: this author signs alone (hospital rule at the time the note was started). */secondReviewRequired?:boolean};
@@ -33,7 +35,7 @@ type DxState={state:"idle"|"loading"|"ok"|"signin"|"denied"|"unavailable";rows:D
 /** The four section keys named by the M05-S02 screen specification; note.set_section stores them as given. */
 const SECTION_KEYS=["history","examination","assessment","plan"] as const;
 type PendingNoteCommand={fingerprint:string;commandId:string;patient:string;encounter:string;note:string;screen:NoteScreen;operation:string;inputs:Record<string,string>;revision:number};
-type Phase="idle"|"loading"|"ready"|"saving"|"login"|"denied"|"unavailable"|"invalid"|"conflict";
+type Phase="idle"|"loading"|"ready"|"saving"|"login"|"denied"|"unavailable"|"invalid"|"conflict"|"unsigned";
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[89ab0-9a-f]{12}$/;
 const t={
  en:{note:"Note",title:"Title",body:"Note text",status:"Status",author:"Written by",
@@ -200,6 +202,8 @@ export default function NoteWorkbench({screen}:{screen:NoteScreen}){
     headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},
     body:JSON.stringify({commandId,expectedRevision:revision,operation,inputs})});
    if(!current())return false;
+   // The note stays open: only the signature is refused, and the page says who can put that right.
+   if(r.status===403&&(await r.json().catch(()=>null))?.code===SIGNING_RIGHT_MISSING){if(current())setPhase("unsigned");return false;}
    if(r.status===401||r.status===403||r.status===404){scrubDenied(r.status);return false;}
    if(r.status!==200){setPhase(r.status===409?"conflict":"unavailable");return false;}
    const j=await r.json();
@@ -321,11 +325,14 @@ export default function NoteWorkbench({screen}:{screen:NoteScreen}){
   let live=true;
   void (async()=>{
    try{
-    const r=await fetch(base+"/note-index",{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}});
-    if(!live||r.status!==200)return;
-    const j=await r.json() as {patientId?:string;encounterId?:string;data?:{notes?:{id:string;status:string;secondReviewRequired?:boolean}[]}};
-    if(!live||j?.patientId!==patient||j?.encounterId!==encounter||!Array.isArray(j.data?.notes))return;
-    const notes=j.data.notes.filter(n=>n&&uuid.test(n.id));
+    // Every page: with more than fifty notes the draft in hand is on a later one.
+    const all=await everyPage<{id:string;status:string;secondReviewRequired?:boolean}>(base+"/note-index",async address=>{
+     const r=await fetch(address,{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}});
+     const j=r.status===200?await r.json() as {patientId?:string;encounterId?:string}:null;
+     return j?.patientId===patient&&j.encounterId===encounter?j:null;
+    });
+    if(!live||!all)return;
+    const notes=all.filter(n=>n&&uuid.test(n.id));
     if(!notes.length){setNoNotes(true);return;}
     const preferred=screen==="M05-S02"?notes.find(n=>n.status==="DRAFT"):screen==="M05-S04"?(notes.find(n=>n.status==="REVIEW"||n.status==="READY")??notes.find(n=>n.status==="DRAFT"&&n.secondReviewRequired===false)):notes.find(n=>n.status==="SIGNED"||n.status==="AMENDED");
     const pick=preferred??notes[0];
@@ -362,6 +369,7 @@ export default function NoteWorkbench({screen}:{screen:NoteScreen}){
    {phase==="saving"&&<StateMessage kind="loading" message={x.saving}/>}
    {phase==="login"&&<StateMessage kind="login" message={x.login} action={retryButton}/>}
    {phase==="denied"&&<StateMessage kind="denied" message={x.denied}/>}
+   {phase==="unsigned"&&<StateMessage kind="denied" message={notSavedMessage({kind:"refused",status:403,code:SIGNING_RIGHT_MISSING},lang)}/>}
    {phase==="invalid"&&<StateMessage kind="error" message={x.invalid}/>}
    {phase==="conflict"&&<StateMessage kind="error" message={x.conflict} action={retryButton}/>}
    {phase==="unavailable"&&<StateMessage kind="unavailable" message={x.unavailable} action={retryButton}/>}

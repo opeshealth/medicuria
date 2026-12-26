@@ -144,6 +144,19 @@ test("M21: a supplier already in the list is registered on its own record, witho
  assert.ok(page.includes('id="listedsup"')&&page.includes("supplierNeedsRegistration(row)"),"offered on the supplier");
  assert.ok(read("../../app/api/operations/proxy/[...segments]/route.ts").includes("edit|registration|approve"),"the web lets it through");
 });
+test("a lost reply is never told as \"Nothing was saved\", and the second press repeats the same command",()=>{
+ const page=read("./StockDrawnForms.tsx"),submit=page.slice(page.indexOf("let sent=false"),page.indexOf("return <Dw7><FormDialog lang={lang} title={title??"));
+ // Only what was really sent may be saved; the reading of the version before it saves nothing.
+ assert.ok(submit.indexOf("sent=true")>submit.indexOf("version=typeof item.version"));
+ assert.match(submit,/sent=true;const answer=await call/);
+ assert.match(submit,/if\(sent&&NO_ANSWER\.has\(code\)\)\{unanswered\.current=version;return wireSay\("answer_unread",fr\);\}/);
+ // A step repeated with a newer version is another command for the service: the version of the first press is kept.
+ assert.match(submit,/if\(wire\.transition&&version===undefined\)/);
+ const proxy=read("../../app/api/operations/proxy/[...segments]/route.ts");
+ for(const code of ["operations_unavailable","operations_upstream_unavailable","operations_protocol_error","response_too_large"]){
+  assert.ok(new RegExp("NO_ANSWER[^\\n]*\""+code+"\"").test(page),code);assert.ok(proxy.includes('send("'+code+'",503)'),code);}
+ assert.match(page,/answer_unread:\["We could not read the answer\. Press again, it is saved once\.","[^"]*Appuyez à nouveau/);
+});
 test("M21: approvals, confirmations and refusals; a refusal needs its reason",()=>{
  assert.equal(wireRequest(wireFor("suppliers","supapp"),ID,{ok:""},{},CMD),"confirm_required");
  assert.deepEqual(wireRequest(wireFor("suppliers","supapp"),ID,{ok:"true"},{},CMD).body,{checked:true,commandId:CMD});
@@ -223,6 +236,8 @@ test("a batch going back to its supplier is held; a refused adjustment keeps its
  assert.equal(b.kind,"SUPPLIER_RETURN");assert.equal(b.subjectRef,"L1");assert.deepEqual(b.fields,{lot:ID+"|B1|L1",sup:ID,q:"4",why:"Broken",itemId:ID,bin:"B1"});
  assert.equal(w.after({batchHeld:true,purchaseReturnRecorded:true}),null);assert.match(w.after({batchHeld:true,purchaseReturnRecorded:false})[0],/still has to be recorded on the order/);
  assert.match(w.after({batchHeld:false,purchaseReturnRecorded:true})[0],/not held/);
+ const twice=w.after({batchHeld:true,purchaseReturnRecorded:true,removalRequested:false});assert.match(twice[0],/already open/);assert.match(twice[1],/déjà en cours/);
+ assert.equal(w.after({batchHeld:true,purchaseReturnRecorded:true,removalRequested:true}),null);
  for(const k of ["supplier-returns/newsret","batches-and-expiry/newsret","returns/newret"])assert.equal(FORM_FIELDS[k].note.length,2);
  assert.deepEqual(wireRequest(wireFor("adjustments","adjno"),ID,{note:"Counted twice"},{},CMD).body,{accept:false,note:"Counted twice",commandId:CMD});
 });

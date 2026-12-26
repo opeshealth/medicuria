@@ -10,6 +10,7 @@ import {bff,uuid} from "../../lib/clinical-bff";
 import {readNamesTogether,rememberedName,type NameRecord} from "../../lib/registry/names-together";
 import {classifyQuery,recordNumber} from "../../lib/registry/patient-search";
 import {patientNumber,patientNumberSearch} from "../../lib/registry/patient-number.mjs";
+import {everyPage} from "../../lib/clinical/vitals-line.mjs";
 import css from "./pickers.module.css";
 
 /** M01-M06 patient, encounter, ward and triage-case pickers. They replace free-typed identifiers. Data comes only from authorized same-origin BFF routes, and every
@@ -395,13 +396,14 @@ export function NotePicker({id,patient,encounter,value,onChange,lang="en",label}
   if(!patient||!encounter)return()=>{live=false;};
   void (async()=>{
    try{
-    const response=await fetch("/api/clinical/longitudinal/"+patient+"/"+encounter+"/note-index",{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}});
+    // The service answers fifty notes at a time: every page is read, so a later note can be chosen too. A page of another visit is not used.
+    const notes=await everyPage<NoteRow>("/api/clinical/longitudinal/"+patient+"/"+encounter+"/note-index",async address=>{
+     const response=await fetch(address,{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}});
+     const body=response.status===200?await response.json() as {patientId?:string;encounterId?:string}:null;
+     return body?.patientId===patient&&body.encounterId===encounter?body:null;
+    });
     if(!live)return;
-    if(response.status!==200){setResult({patient,encounter,rows:[],note:copy.fail,ready:false});return;}
-    const body=await response.json() as {patientId?:string;encounterId?:string;data?:{notes?:NoteRow[]}};
-    if(!live)return;
-    const notes=body?.data?.notes;
-    const valid=body?.patientId===patient&&body?.encounterId===encounter&&Array.isArray(notes)&&notes.every(note=>note&&uuid.test(note.id)&&typeof note.title==="string"&&typeof note.status==="string"&&typeof note.confidential==="boolean")&&new Set(notes.map(note=>note.id)).size===notes.length;
+    const valid=!!notes&&notes.every(note=>note&&uuid.test(note.id)&&typeof note.title==="string"&&typeof note.status==="string"&&typeof note.confidential==="boolean")&&new Set(notes.map(note=>note.id)).size===notes.length;
     const rows=valid?notes:[];
     setResult({patient,encounter,rows,note:valid?(rows.length?"":copy.empty):copy.fail,ready:valid});
    }catch{if(live)setResult({patient,encounter,rows:[],note:copy.fail,ready:false});}

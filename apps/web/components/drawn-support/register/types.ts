@@ -89,6 +89,9 @@ export type Connector={
  /** Office steps whose tick "I have checked this" only repeated the press: the form shows the record and its one button is the confirmation.
   * Never a step about a patient's safety or identity, a signature, or a second person. */
  plain?:readonly string[];
+ /** Fields that are amounts of money: a plain text box, so what was typed reaches the reader of amounts as it stands. The browser's number box gives
+  * an empty value for what it does not understand, and an optional amount was then left out without a word. */
+ money?:readonly string[];
  /** Fields of the create form most records do not need: behind "More details". */
  later?:readonly string[];
  /** What a new record starts with whoever it is about (today, now). Every value can be changed. */

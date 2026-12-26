@@ -69,10 +69,10 @@ export function isToday(iso:unknown,tz=FALLBACK_ZONE){const s=str(iso);if(!s)ret
 
 /** GET with a reload; failures are kept so the page shows the drawn "service is not answering" state. */
 export function useGet<T>(path:string|null,query?:Record<string,string|number|undefined>,deps:unknown[]=[]){
- const [s,setS]=useState<{loading:boolean;data?:T;failure?:Failure}>({loading:!!path});const [tick,setTick]=useState(0);
+ const [s,setS]=useState<{loading:boolean;data?:T;failure?:Failure;/** The address the data or the failure answers: while another one is read, the old answer is still here. */of?:string}>({loading:!!path});const [tick,setTick]=useState(0);
  const q=JSON.stringify(query??{});
  useEffect(()=>{if(!path){setS({loading:false});return;}const ctl=new AbortController();setS(o=>({...o,loading:true}));
-  void call<T>("GET",path,{signal:ctl.signal,query:JSON.parse(q)}).then(r=>{if(ctl.signal.aborted)return;setS(r.ok?{loading:false,data:r.data}:{loading:false,failure:r});});
+  void call<T>("GET",path,{signal:ctl.signal,query:JSON.parse(q)}).then(r=>{if(ctl.signal.aborted)return;setS(r.ok?{loading:false,data:r.data,of:path}:{loading:false,failure:r,of:path});});
   return()=>ctl.abort();},[path,q,tick,...deps]); // eslint-disable-line react-hooks/exhaustive-deps
  return {...s,reload:useCallback(()=>setTick(x=>x+1),[])};
 }

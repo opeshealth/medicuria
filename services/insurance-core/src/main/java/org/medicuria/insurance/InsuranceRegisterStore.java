@@ -157,6 +157,29 @@ public class InsuranceRegisterStore{
   event(a,derived(key,"coverage"),id,"coverage","created","ACTIVE",1,false);
   return "CREATED";
  }
+ /** On a claim: why a charge that another claim holds is asked for again. No drawn form has this field; the page shows it on the record. */
+ private static final String AGAIN="f9";
+ /**
+  * A second claim for the same bill is refused, unless the person writes why. The lock lets two officers who press at the same moment wait for each other.
+  * Only for a patient of the hospital: a number copied from a paper names nobody for certain.
+  */
+ private void notClaimedYet(Actor a,UUID patient,Map<String,String> f){
+  String why=f.get(AGAIN),visit=f.getOrDefault("f2",""),insurer=f.getOrDefault("f1","");
+  if(patient==null||why!=null&&why.length()>=3)return;
+  jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?,21))",a.facility()+"|"+patient);
+  // The answer that counts is the last one. A submission made before the records were joined (V1287) names its claim only by number.
+  var earlier=jdbc.query("SELECT c.fields->>'f4' AS charges,s.status AS answer,s.amount_minor AS paid,"+
+    "(SELECT p.note FROM "+S+"register_steps p WHERE p.cell_id=s.cell_id AND p.facility_id=s.facility_id AND p.case_id=s.id AND p.step IN('a0','a1') ORDER BY p.version DESC LIMIT 1) AS note,"+
+    "EXISTS(SELECT 1 FROM "+S+"register_cases x WHERE x.cell_id=c.cell_id AND x.facility_id=c.facility_id AND x.screen='appeals' AND "+NAMES.formatted("x")+") AS appealed "+
+    "FROM "+S+"register_cases c LEFT JOIN LATERAL (SELECT y.* FROM "+S+"register_cases y WHERE y.cell_id=c.cell_id AND y.facility_id=c.facility_id AND y.screen='submissions' AND "+
+    NAMES.formatted("y")+" ORDER BY y.updated_at DESC LIMIT 1) s ON true "+
+    "WHERE c.cell_id=? AND c.facility_id=? AND c.screen='claims' AND c.patient_ref=? AND lower(btrim(c.fields->>'f2'))=lower(?) AND lower(btrim(c.fields->>'f1'))=lower(?)",
+   (r,i)->new SameBill.Earlier(r.getString("charges"),r.getString("answer"),r.getString("note"),r.getObject("paid",Long.class),r.getBoolean("appealed")),
+   a.cell(),a.facility(),patient,visit,insurer);
+  if(SameBill.asksAgain(f.get("f4"),earlier))throw new Problem("bill_already_claimed");
+ }
+ /** The record %1$s follows claim c. */
+ private static final String NAMES="(%1$s.source_case=c.id OR (%1$s.source_case IS NULL AND lower(left(btrim(%1$s.fields->>'f0'),8))=left(c.id::text,8)))";
  /**
   * Opens a record on one of the drawn registers. The register's definition in the database decides the right needed, the required fields and the first
   * status. The insurer is linked only when the typed name matches exactly one active insurer.
@@ -188,6 +211,7 @@ public class InsuranceRegisterStore{
    var follows=FOLLOWS.containsKey(sc)?numbered(a,FOLLOWS.get(sc),f.get("f0")):null;
    if(follows!=null)payer=(UUID)follows.get("payer_id");
    UUID patient=r.patientRef()!=null||follows==null?r.patientRef():(UUID)follows.get("patient_ref");
+   if("claims".equals(sc))notClaimedYet(a,patient,f);
    UUID id=UUID.randomUUID();String start=(String)d.get("start_status");
    jdbc.update("INSERT INTO "+S+"register_cases(id,cell_id,facility_id,screen,status,fields,patient_ref,payer_id,amount_minor,currency,created_by,command_id,last_actor,source_case) "+
     "VALUES(?,?,?,?,?,?::jsonb,?,?,?,?,?,?,?,?)",id,a.cell(),a.facility(),sc,start,encode(f),patient,payer,r.amountMinor(),r.amountMinor()==null?null:r.currency(),a.id(),key,a.id(),follows==null?null:follows.get("id"));

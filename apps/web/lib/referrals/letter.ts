@@ -6,6 +6,7 @@ import {parseDosage,parseMeds,parseNote,parseNoteIndex,parseVisits,str} from "..
 import type {PaperSection} from "../../components/drawn-support/print-html";
 import {allergyName,allergyWords,readAllergySummary} from "../allergies/allergy-reading.mjs";
 import {stateLabel} from "../clinical/server-message";
+import {everyPage} from "../clinical/vitals-line.mjs";
 
 type Lang="en"|"fr";
 export type LetterReferral={id:string;patientId:string|null;/** A drawn referral form carries these two in its own words. */form?:{summary:string;treatment:string}|null};
@@ -35,8 +36,9 @@ async function summaryOf(id:string,patient:string,read:Read):Promise<{title:stri
  if(!note||!visits)return null;
  const base="/api/clinical/longitudinal/"+patient+"/";
  for(const visit of visits.slice(0,VISITS)){
-  const index=await read(base+visit.encounterId+"/note-index");
-  if(!index.ok||!parseNoteIndex(index.body)?.some(n=>n.id===note))continue;
+  // Every page of the visit's notes: the note of the referral may be the sixtieth.
+  const notes=await everyPage(base+visit.encounterId+"/note-index",async address=>{const page=await read(address);return page.ok?page.body:null;});
+  if(!notes||!parseNoteIndex({data:{notes}})?.some(n=>n.id===note))continue;
   const found=await read(base+visit.encounterId+"/notes/"+note),text=found.ok?parseNote(found.body):null;
   if(!text)return null;
   const parts=Object.entries(text.sections).map(([k,v])=>k.replace(/[_-]+/g," ").replace(/^./,c=>c.toUpperCase())+": "+v);

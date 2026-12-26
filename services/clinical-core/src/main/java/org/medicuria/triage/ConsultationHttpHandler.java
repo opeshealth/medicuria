@@ -292,6 +292,8 @@ public final class ConsultationHttpHandler implements HttpHandler {
  private List<Map<String,Object>> rows(TrustedAccessContext a,ConsultationJdbc db,List<ConsultationJdbc.Entry> shown,Function<ConsultationJdbc.Entry,Optional<TriageAcuityPolicy.Label>> label,Instant now){
   // The day's arrival number (V484), so staff and the calling screen use the number the patient holds.
   var numbers=db.arrivalNumbers(shown);
+  // Without a reason from triage the doctor reads what the patient said at the desk.
+  var saidAtDesk=db.reasonsAtReception(shown.stream().filter(e->e.reasonForVisit()==null).toList());
   var sentIn=db.sentIn(shown);
   var returning=db.returning(shown);
   var patientNumbers=db.patientNumbers(shown.stream().map(ConsultationJdbc.Entry::patient).toList());
@@ -300,7 +302,7 @@ public final class ConsultationHttpHandler implements HttpHandler {
     "priorityRank",label.apply(e).map(TriageAcuityPolicy.Label::rank).orElse(null),"priorityLabelEn",label.apply(e).map(TriageAcuityPolicy.Label::labelEn).orElse(null),
     "priorityLabelFr",label.apply(e).map(TriageAcuityPolicy.Label::labelFr).orElse(null),"emergency",e.emergency(),"paymentState",e.paymentState(),
     "queuedAt",e.queuedAt(),"calledAt",e.calledAt(),"startedAt",e.startedAt(),"startedBy",e.startedBy(),"queueNumber",numbers.get(e.entryId()),
-    "reasonForVisit",e.reasonForVisit(),"triagedAt",e.triagedAt(),"pausedReason",e.pausedReason(),"pausedAt",e.pausedAt(),"sentInAt",sentIn.get(e.entryId()),
+    "reasonForVisit",e.reasonForVisit()!=null?e.reasonForVisit():saidAtDesk.get(e.entryId()),"triagedAt",e.triagedAt(),"pausedReason",e.pausedReason(),"pausedAt",e.pausedAt(),"sentInAt",sentIn.get(e.entryId()),
     // V1238: a patient who came back (returnTo: the doctor who saw them) or was sent on, and when a paused patient was back.
     "returnOf",returning.get(e.entryId())==null?null:returning.get(e.entryId()).of(),"returnTo",returning.get(e.entryId())==null?null:returning.get(e.entryId()).to(),
     "returnedAt",returning.get(e.entryId())==null?null:returning.get(e.entryId()).backAt(),

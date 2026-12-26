@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {bedToMoveTo,dayOfTime,handoverShown,readVitals,stayTime,vitalRows} from "../apps/web/lib/beds/ward-record.ts";
+import {bedToMoveTo,dayOfTime,handoverShown,mayAcceptHandover,readVitals,stayTime,vitalRows} from "../apps/web/lib/beds/ward-record.ts";
 
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8").replace(/\r\n/g,"\n");
 const record=read("apps/web/components/wards-maternity/InpatientRecord.tsx"),screens=read("apps/web/components/wards-maternity/WardScreens.tsx");
@@ -59,7 +59,12 @@ test("Accept accepts the handover on screen",()=>{
  assert.equal(handoverShown(list,null).handoverId,"w1");assert.equal(handoverShown(list,"w2").handoverId,"w2");
  assert.equal(handoverShown(list,"gone").handoverId,"w1");assert.equal(handoverShown([list[0]],null).handoverId,"new");assert.equal(handoverShown([],null),undefined);
  const page=screens.slice(screens.indexOf("function HandoverDetail"),screens.indexOf("type WardPatient"));
- assert.match(page,/const shown=handoverShown\(items,open\);\n const toAccept=shown\?\.status==="SUBMITTED"\?shown:undefined;/);
+ assert.match(page,/const shown=handoverShown\(items,open,me\);/);assert.match(page,/const toAccept=mayAcceptHandover\(shown,me\)\?shown:undefined;/);
+ // Given to somebody else: no Accept, and the name of the person it waits for.
+ const given=[{handoverId:"a",status:"SUBMITTED",receiverId:E},{handoverId:"b",status:"SUBMITTED",receiverId:P},{handoverId:"c",status:"ACKNOWLEDGED",receiverId:P}];
+ assert.equal(handoverShown(given,null,P).handoverId,"b","the one that waits for me comes first");assert.equal(handoverShown(given,"a",P).handoverId,"a");
+ assert.deepEqual(given.map(h=>mayAcceptHandover(h,P.toUpperCase())),[false,true,false]);assert.equal(mayAcceptHandover(undefined,P),false);
+ assert.match(page,/\{!waitsFor&&<button/);assert.match(page,/"Waits for "/);
  assert.match(page,/shown\?\.situation/);assert.doesNotMatch(page,/items\[0\]/);
 });
 

@@ -20,10 +20,16 @@ export type OneTimePassword={staff_id:string;one_time_password:string;expires_at
 
 /** One command id per intention, kept until a success or a definite refusal: a retry after a lost answer never makes a second person or job. */
 const commands=new Map<string,string>();
+const RETRY_AFTER_MS=1500;
+const lostAnswer=(r:Result<unknown>)=>!r.ok&&r.code!=="offline"&&[0,502,503,504].includes(r.status);
 async function send<T>(path:string,body:Record<string,unknown>):Promise<Result<T>>{
  const intent=path+"|"+JSON.stringify(body);
  let id=commands.get(intent);if(!id){id=uuidV4();commands.set(intent,id);}
- const r=await access<T>("POST",path,{body:{...body,commandId:id},key:id,base:BASE});
+ const ask=()=>access<T>("POST",path,{body:{...body,commandId:id},key:id,base:BASE});
+ let r=await ask();
+ // A lost answer says nothing about the work: the same command is sent once more, and the service answers what it did the first time.
+ // A one-time password is left out: it is shown once, so only the person asks for it again.
+ if(lostAnswer(r)&&!path.endsWith("/one-time-password")){await new Promise(done=>setTimeout(done,RETRY_AFTER_MS));r=await ask();}
  if(r.ok||(r.status>=400&&r.status<500&&r.status!==401&&r.status!==408&&r.status!==429))commands.delete(intent);
  return r;
 }
@@ -84,6 +90,12 @@ const REFUSALS:Record<string,Two>={
  offline:["You are offline. Nothing was sent.","Vous êtes hors connexion. Rien n’a été envoyé."]
 };
 export const REFUSAL_CODES=Object.keys(REFUSALS);
+/** True when the service gave no answer that can be read: the step may be done or not, so a screen never says "not done". */
+export const noAnswer=(code:string)=>!Object.hasOwn(REFUSALS,code);
+/** The heading and the advice for steps without an answer. */
+export const noAnswerWords=(lang:Lang):Two=>lang==="fr"?["Sans réponse, peut-être déjà fait :","Regardez d’abord dans la liste, puis réessayez : rien n’est fait deux fois."]:["No answer, it may already be done:","Look in the list first, then try again: nothing is done twice."];
+/** May this person start an account or a job? No only when the service listed their steps and preparing is not among them (Human Resources approve). */
+export const mayPrepare=(held:readonly string[]|null)=>!held||held.includes("ONBOARD");
 export const refusalText=(lang:Lang,code:string)=>say(REFUSALS[code]??["The service did not answer. Try again: nothing is done twice.","Le service n’a pas répondu. Réessayez : rien n’est fait deux fois."],lang);
 
 const STATES:Record<string,readonly [string,string,"ok"|"warn"|"urg"|"rou"]>={

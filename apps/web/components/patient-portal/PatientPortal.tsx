@@ -121,7 +121,7 @@ function S01({c}:{c:Ctx}){
    <Btn icon="file-text" label={screenName("S02",c.lang)} onClick={()=>c.go("S02")}/>
    <Btn icon="messages" label={x.write} onClick={()=>c.go("S05",NEW_FORM)}/>
   </div>
-  <QueueCallBanner lang={c.lang} subject={c.subject}/>
+  <QueueCallBanner lang={c.lang} subject={c.subject} notHere={t.queueNotHere}/>
   <StateView phase={h.phase} code={h.code} t={t} onRetry={()=>void h.reload()}/>
   {h.phase==="ready"&&h.data&&<>
    <Kpis label={t.summary} items={[{key:"wait",label:x.waitingForMe,value:todo.length,icon:"clock",tone:todo.length?"warn":undefined,onClick:first?()=>c.go(first.screen,first.item):undefined},
@@ -130,7 +130,7 @@ function S01({c}:{c:Ctx}){
     return <p key={k} className="crumb">{label}: {t.notAvailable}{v.reason?" ("+humanize(v.reason)+")":""}</p>;})}
   </>}
   <div className="stack">
-   <Card title={x.workWaiting}>{todo.length?<div className="cx-tb"><table className="list-rows" aria-label={x.workWaiting}>
+   <Card title={x.workWaiting}>{bl.code==="billing_unavailable"&&<p className="crumb" data-bills="not-here">{t.billsNotHere}</p>}{todo.length?<div className="cx-tb"><table className="list-rows" aria-label={x.workWaiting}>
     <thead><tr><th scope="col">{x.what}</th><th scope="col">{x.where}</th><th scope="col">{x.state}</th><th scope="col"><span className="visually-hidden">{x.open}</span></th></tr></thead>
     <tbody>{todo.slice(0,8).map(r=><tr key={r.key}><td data-l={x.what}><div><b>{r.what}</b></div></td><td data-l={x.where}><div>{area(r.screen)}</div></td><td data-l={x.state}><div>{r.state}</div></td>
      <td><div><Btn label={x.open} icon="eye" onClick={()=>c.go(r.screen,r.item)}/></div></td></tr>)}</tbody></table></div>:<Empty>{x.nothingWaiting}</Empty>}</Card>

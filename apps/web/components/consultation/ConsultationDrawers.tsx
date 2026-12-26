@@ -50,6 +50,8 @@ export type DrawerKind="vitals"|"note"|"dx"|"rx"|"lab"|"img"|"print"|null;
 /** What the chart already holds for the printed summary (17 Dec: "Print summary" is the complete record). Each list is what was read; a section
  *  whose read failed is null and the document says "not read", never "none". */
 export type DrawerRecord={
+ /** The referrals or appointments are still being read: the summary is printed only after that, so it never says "not read" of a list on its way. */
+ reading?:boolean;
  vitals:{label:string;value:string;at:string}[]|null;
  notes:{title:string;status:string}[]|null;
  labs:{test:string;state:string;results:string}[]|null;
@@ -193,7 +195,6 @@ export function ConsultationDrawers({
  const [feedback,setFeedback]=useState<{ok:boolean;msg:string}|null>(null);
  // The answer stands at the top of the drawer and the button at its foot: the answer is brought into view, so that a refused press never looks dead.
  const answer=useRef<HTMLDivElement>(null);
- useEffect(()=>{if(feedback)answer.current?.scrollIntoView?.({block:"nearest"});},[feedback]);
 
  // SOAP Note state
  // The title is the author's own words; no English default is stored in the record (I18N-11).
@@ -228,6 +229,13 @@ export function ConsultationDrawers({
  const [matchAsk,setMatchAsk]=useState<AllergyMatch[]>([]);const [matchWhy,setMatchWhy]=useState("");
  // A safety check held the draft and asks for a reason of the hospital's list. The choice belongs to this one draft and starts empty.
  const [stopAsk,setStopAsk]=useState<{of:"rule_reason_needed"|"interaction_override";reasons:string[];findings:StopFinding[]}|null>(null);const [ruleWhy,setRuleWhy]=useState("");const [ixWhy,setIxWhy]=useState("");
+ // When the answer asks for a reason, the field for that reason stands far below it: the view goes to the field, never back up to the words.
+ const asked=!feedback||feedback.ok?"":feedback.msg===notSentText("allergy_match_reason_required",fr)?"cvw-rx-match":stopAsk&&feedback.msg===notSentText(stopAsk.of,fr)?"cvw-rx-stop":"";
+ useEffect(()=>{
+  if(!feedback)return;
+  const question=asked?document.getElementById(asked):null;
+  if(question)question.scrollIntoView?.({block:"center"});else answer.current?.scrollIntoView?.({block:"nearest"});
+ },[feedback,asked]);
  // A draft that waits only for a tick: sending again uses it instead of writing a second prescription.
  const unsent=useRef<{intent:string;orderId:string}|null>(null);
  const againTurn=again?.turn??0,againOrder=again?.orderId??"";
@@ -356,7 +364,7 @@ export function ConsultationDrawers({
  const medicinesUnread=paper==="reading"?(fr?"Lecture des prescriptions…":"Reading the prescriptions…"):(fr?"Non lu : les prescriptions n’ont pas pu être chargées.":"Not read: the prescriptions could not be loaded.");
  const docTitle=docKind==="summary"?(fr?"Compte rendu de consultation":"Consultation summary"):docKind==="lab"?(fr?"Demande d’examens":"Request for tests"):(fr?"Ordonnance médicale":"Medical prescription");
  /** A prescription is printed only when every signed order was read and there is one; the request form only when there is a request. */
- const mayPrint=docKind==="rx"?paperReady&&paper.visit.length>0:docKind==="lab"?!!patient.requests?.length:paper!=="reading";
+ const mayPrint=docKind==="rx"?paperReady&&paper.visit.length>0:docKind==="lab"?!!patient.requests?.length:paper!=="reading"&&!patient.record?.reading;
  /** 17 Dec: the document opens as the print preview first; "On screen" is the same content without the letterhead frame. */
  const [docView,setDocView]=useState<"paper"|"screen">("paper");
 

@@ -46,7 +46,7 @@ import {useRouter} from "next/navigation";
 import type {MouseEvent} from "react";
 import {handOff,takeContext,M08_ROUTE} from "../../lib/medication-prescribing/task-context";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
-import {setEncounterContext} from "../encounters/encounter-context";
+import {isEncounterNavigation,setEncounterContext} from "../encounters/encounter-context";
 import {setPatientHandoff} from "../encounters/patient-handoff";
 import {takeActivePatient} from "../../lib/patient-context/active-patient";
 import {fullAddress} from "../../lib/patient-context/plain-address.ts";
@@ -383,7 +383,8 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
  return <section className={styles.root} lang={lang} data-screen-id={screen}>
   {screen==="M08-S05"?<NurseHead icon={ClipboardList} title={t("s05")} sub={DRAWN[lang].s05Line}/>
   :screen==="M08-S01"?<DrawnHead icon={LayoutDashboard} title={t("s01")} line={DRAWN[lang].line}
-   actions={<Link className={"button-primary "+drawn.headAction} href={here("M08-S03")}><Plus aria-hidden="true"/>{DRAWN[lang].newOrder}</Link>}/>
+   /* The patient this list was opened for (Inpatients, the queue) goes on into the form, which shows who it is; asking again invites a wrong choice. */
+   actions={<Link className={"button-primary "+drawn.headAction} href={here("M08-S03")} onClick={e=>{if(uuid.test(patient)&&isEncounterNavigation(e))carryClinical(patient,encounter,true);}}><Plus aria-hidden="true"/>{DRAWN[lang].newOrder}</Link>}/>
   :<div className={styles.head}><div><h1>{t(SCREENS.find(s=>s.id===screen)!.key)}</h1></div></div>}
   {refusal&&<div role="alert"><RefusalState code={refusal}/></div>}
   {refusal==="module_not_authorized"&&<StateMessage kind="unavailable" message={errorText(lang,refusal)}/>}

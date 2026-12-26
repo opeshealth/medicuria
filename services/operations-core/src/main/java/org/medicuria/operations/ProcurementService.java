@@ -527,7 +527,7 @@ public final class ProcurementService {
      +"WHERE cell_id=? AND facility_id=? AND item_id=? ORDER BY amount_minor,quote_id",
      actor.cell(),actor.facility(),itemId));
    }else if(kind.equals("PO")){
-    doc.put("orderedAt",o.get("ordered_at").toString());
+    doc.put("orderedAt",moment(o.get("ordered_at")));
     doc.put("lines",lines(actor,itemId));
     doc.put("totalMinor",String.valueOf(((Number)o.get("amount_minor")).longValue()));
    }else{
@@ -543,7 +543,7 @@ public final class ProcurementService {
     if(rows.isEmpty())throw new WorkflowViolation("not_found");
     doc.put("receiptRef",receiptRef);
     doc.put("receivedBy",rows.getFirst().get("received_by").toString());
-    doc.put("receivedAt",rows.getFirst().get("received_at").toString());
+    doc.put("receivedAt",moment(rows.getFirst().get("received_at")));
     List<Map<String,Object>> receiptLines=new ArrayList<>();
     for(var r:rows){
      Map<String,Object> line=new LinkedHashMap<>();
@@ -564,6 +564,9 @@ public final class ProcurementService {
    return doc;
   });
  }
+
+ /** A moment with its zone (…Z), whatever the clock of the server: without one the reader takes it for another hour, and near midnight for another day. */
+ private static String moment(Object at){return ((java.sql.Timestamp)at).toInstant().toString();}
 
  /** Supplier performance from recorded receipts only: completeness (accepted of received) and quality
   *  issues (damaged/rejected/short lines). On-time cannot be computed — orders record no due date —

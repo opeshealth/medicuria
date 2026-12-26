@@ -1,6 +1,6 @@
 // The latest vital signs of a stay in one line.
 // Types only: the code and the reasons are in vitals-line.mjs; a change there is made here too.
-export type VitalRead={ok:false}|{ok:true;v:string|null;u:string;/** When it was measured; absent when there is no reading. */at?:string};
+export type VitalRead={ok:false}|{ok:true;v:string|null;u:string;/** When it was measured; absent when there is no reading. */at?:string;/** An oxygen reading taken while the patient was given oxygen. */o2?:true};
 /** One reading as the service sends it. */
 export type PagedReading={id:string;code:string;value:string;unit:string;measuredAt:string;status:string;interpretation?:string};
 export const MOST_PAGES:number;

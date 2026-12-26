@@ -204,7 +204,9 @@ const units:Connector={
   const [all,rules]=await Promise.all([allUnits(),rulesInForce()]);
   const r=fromClient(all,list=>list.map(u=>{
   const s=upper(u.state);
-  const st=expired(u)&&["AVAILABLE","RESERVED"].includes(s)?"ALERT":s==="AVAILABLE"||s==="RESERVED"?"OK":s==="RECEIVED"||s==="QUARANTINED"?"HELD":s==="DISCARDED"?"CLOSED":s==="RETURNED"?"HELD":"PROGRESS";
+  const st=expired(u)&&["AVAILABLE","RESERVED"].includes(s)?"ALERT":s==="AVAILABLE"||s==="RESERVED"?"OK":s==="RECEIVED"||s==="QUARANTINED"?"HELD":s==="DISCARDED"?"CLOSED":s==="RETURNED"?"HELD"
+   // The bag stays ADMINISTERED for good; its reservation says when the transfusion is over (as on the monitoring page).
+   :s==="ADMINISTERED"&&upper(u.reservation?.status)==="COMPLETED"&&!u.reservation?.reactionOpen?"DONE":"PROGRESS";
   return unitRow(u,st,{f0:u.unitRef,f1:productWord(u.productCode),f2:u.groupCode,f3:day(u.expiresAt),f4:str(u.storageCode)});
  }));
   if(r.phase!=="ready")return r;

@@ -41,7 +41,7 @@ final class AskerNotice {
       text("en",s.en,approved?"approved":"refused",what,amount(core,a,amountMinor,currency,"en"),note)+"\n"+
       text("fr",s.fr,approved?"acceptée":"refusée",what,amount(core,a,amountMinor,currency,"fr"),note),"en");
     });
-   }catch(RuntimeException e){LOG.log(System.Logger.Level.ERROR,"decision_notice_not_delivered command="+c.id(),e);}
+   }catch(RuntimeException e){LOG.log(System.Logger.Level.ERROR,"decision_notice_not_delivered command="+c.id()+" "+e.getClass().getSimpleName());}
   });
  }
  private static String text(String loc,String subject,String decision,String what,String amount,String note){

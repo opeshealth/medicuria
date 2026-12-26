@@ -28,7 +28,7 @@ import {useCallback,useEffect,useRef,useState} from "react";
 import {ageYears} from "../../../../lib/registry/patient-search";
 import {readIdentity,saveIdentity,type RegistryDetail} from "./ed-identity";
 import {KIND_WORDS,RESULT_WORDS,useResus,useResusCommands,type ResusRecord} from "./ed-resus";
-import {isDeath,KIND_WORDS as EV_WORDS,MODE_WORDS,OUTCOME_WORDS,STAGE_WORDS,refusalText,reviewOverdue,useCaseEvents,useEdSettings,useRecordEvent,sendEscalationAlert,word as evWord} from "./ed-events";
+import {isDeath,KIND_WORDS as EV_WORDS,MODE_WORDS,OUTCOME_WORDS,STAGE_WORDS,observationPlan,refusalText,reviewOverdue,useCaseEvents,useEdSettings,useRecordEvent,sendEscalationAlert,word as evWord} from "./ed-events";
 import type {FormSpec as EdFormSpec} from "../../dw/dw";
 import {EmergencyDrawer} from "../../doctor/drawn/PatientActions";
 import {PatientTaskLink,patientTaskHref} from "../../../encounters/PatientTaskLink";
@@ -62,9 +62,9 @@ export function CaseView({caseId}:{caseId:string}){
  const board=ed.board;const events=useCaseEvents(row?.caseId??null);const setts=useEdSettings(!!row);const record=useRecordEvent();
  const state=row?ed.states.get(row.caseId):undefined;
  // What happened to a step that reaches another service (bed request, priority), said on the file; the wards for "To"; steps already recorded.
- const [notice,setNotice]=useState("");const [bedAsk,setBedAsk]=useState<{ward:string;note:string}|null>(null);const [wards,setWards]=useState<[string,string][]>([]);const recorded=useRef(new Set<string>());
+ const [notice,setNotice]=useState("");const [bedAsk,setBedAsk]=useState<{ward:string;note:string}|null>(null);const [wards,setWards]=useState<[string,string][]|null>(null);const recorded=useRef(new Set<string>());
  const admitted=state?.outcome==="ADMITTED";
- useEffect(()=>{if(!admitted)return;let live=true;void readWards().then(w=>{if(live)setWards(w);});return()=>{live=false;};},[admitted]);
+ useEffect(()=>{if(!admitted)return;let live=true;void readWards().catch(()=>[]).then(w=>{if(live)setWards(w);});return()=>{live=false;};},[admitted]);
  useEffect(()=>{setNotice("");setBedAsk(null);},[caseId]);
  const evs=events.value&&typeof events.value==="object"?events.value.events:null;
  const companion=events.value&&typeof events.value==="object"?events.value.companion??null:null;
@@ -73,9 +73,12 @@ export function CaseView({caseId}:{caseId:string}){
  const bedOf=lastStep?.kind==="HANDOVER_SENT"?lastStep:undefined;
  useEffect(()=>{
   if(!bedOf)return;let live=true;
-  void bedNotAsked(bedOf.patientId).then(no=>{if(live&&no)setBedAsk(b=>b?.ward?b:{ward:wards.find(w=>w[1]===bedOf.party)?.[0]??"",note:bedOf.note??""});});
+  void bedNotAsked(bedOf.patientId).then(no=>{if(live&&no)setBedAsk(b=>b?.ward?b:{ward:wards?.find(w=>w[1]===bedOf.party)?.[0]??"",note:bedOf.note??""});});
   return()=>{live=false;};
  },[bedOf?.eventId,wards]);
+ // Beds, wards and priorities can be read after a form was opened: the open form then gets them, and what was typed stays.
+ const late=useRef<(()=>void)|null>(null);late.current=null;
+ useEffect(()=>{late.current?.();},[setts.value,wards,ed.labels]);
  const tabs=tabsFor(role);
  const asked=params.get("tab");
  const tab:CaseTab=isTab(asked)&&tabs.some(x=>x.id===asked)?asked:"summary";
@@ -101,6 +104,7 @@ export function CaseView({caseId}:{caseId:string}){
   const e=await record(row.caseId,row.patientId,kind,code(v),note(v));if(e)return refusalText(e,fr);};
  const reviewMinutes=setts.value&&typeof setts.value==="object"?setts.value.observationReviewMinutes??60:60;
  const bedOpts:[string,string][]=setts.value&&typeof setts.value==="object"?setts.value.observationBeds.map(b=>[b,b] as [string,string]):[];
+ const bedsState=setts.value===undefined?"reading" as const:typeof setts.value==="object"?"read" as const:"unread" as const;
  const minutes=(v?:string)=>{const n=Math.round(Number(v));return Number.isFinite(n)&&n>=1&&n<=1440?n:reviewMinutes;};
  const runs={
   bedChange:async(v:Record<string,string>)=>{
@@ -141,7 +145,7 @@ export function CaseView({caseId}:{caseId:string}){
   outcomeConfirm:async()=>{const code=[...(evs??[])].reverse().find(e=>e.kind==="OUTCOME")?.code??state?.outcome;if(!code)return refusalText("no_outcome",fr);
    const e=await record(row.caseId,row.patientId,"OUTCOME_CONFIRMED",code,null);if(e)return refusalText(e,fr);},
   handoverSend:async(v:Record<string,string>)=>{
-   const to=v.ward?wards.find(w=>w[0]===v.ward)?.[1]??"":(v.to??"").trim();const note=(v.note??"").trim();
+   const to=v.ward?wards?.find(w=>w[0]===v.ward)?.[1]??"":(v.to??"").trim();const note=(v.note??"").trim();
    const e=await record(row.caseId,row.patientId,"HANDOVER_SENT",null,note.slice(0,2000)||null,{party:to.slice(0,160)});if(e)return refusalText(e,fr);
    // An admission also asks the admissions desk for a bed; the handover itself is saved either way.
    if(admitted){const why=await requestWardBed(row.patientId,v.ward??"",note||tr("Admission from the emergency department","Hospitalisation depuis les urgences"),tr,L);
@@ -203,12 +207,14 @@ export function CaseView({caseId}:{caseId:string}){
   handOffActivePatient({patient:row.patientId,encounter:"",triageCase:null,target:"M05-S01"});router.push(patientTaskHref("M05-S01",CONSULT_PRESS)??targetOf(row));
  };
  const clinical=role==="nurse"||role==="doctor"||role==="charge";
+ const bedForm=()=>({run:{bedChange:runs.bedChange},beds:bedOpts,bedsState,reviewMinutes}),handForm=()=>({run:{handoverSend:runs.handoverSend},toWard:admitted,wards}),secondForm=()=>({run:{second:runs.second}});
+ late.current=()=>{f.refresh("bedChange",bedForm());f.refresh("handoverSend",handForm());f.refresh("second",secondForm());};
  const actions:React.ReactNode[]=[];
  if(triageOpen&&(role==="triage"||role==="nurse"||role==="charge"))actions.push(<StepLink key="tri" r={row}/>);
  if(role==="doctor"&&(DOCTOR_STAGES.has(row.stage)||WAITING_DOCTOR.has(row.stage)&&!state?.stage&&!state?.outcome))actions.push(<Btn key="start" primary icon={Stethoscope} label={tr("Start treatment","Commencer les soins")} onClick={()=>void startTreatment()}/>);
  if(!triageOpen&&(role==="triage"||clinical))actions.push(<OpenLink key="re" icon={RefreshCw} href={reassessHref(row)} patientId={row.patientId} label={tr("Reassess","Réévaluer")}/>);// One press opens the repeat triage form itself.
- if(role==="triage"||role==="doctor"||role==="charge")actions.push(<Btn key="2nd" icon={Users} label={tr("Second opinion on priority","Second avis sur la priorité")} onClick={()=>f.open("second",{run:{second:runs.second}})}/>);
- if(clinical)actions.push(<Btn key="rs" icon={HeartPulse} label={tr("Start resuscitation","Réanimation")} onClick={()=>f.open("resusStart",{run:{resusStart:cmd.start}})}/>,<Btn key="cb" icon={BedDouble} label={tr("Change bed","Changer de lit")} onClick={()=>f.open("bedChange",{run:{bedChange:runs.bedChange},beds:bedOpts,reviewMinutes})}/>,/* Only from an observation bed is there a treatment to go back to. */state?.stage==="OBSERVATION"&&<Btn key="bt" icon={ArrowLeft} label={tr("Back to treatment","Retour en soins")} onClick={()=>f.open("backToTreatment",{run:{backToTreatment:runs.backToTreatment}})}/>);
+ if(role==="triage"||role==="doctor"||role==="charge")actions.push(<Btn key="2nd" icon={Users} label={tr("Second opinion on priority","Second avis sur la priorité")} onClick={()=>f.open("second",secondForm())}/>);
+ if(clinical)actions.push(<Btn key="rs" icon={HeartPulse} label={tr("Start resuscitation","Réanimation")} onClick={()=>f.open("resusStart",{run:{resusStart:cmd.start}})}/>,<Btn key="cb" icon={BedDouble} label={tr("Change bed","Changer de lit")} onClick={()=>{if(bedsState==="unread")setts.reload();f.open("bedChange",bedForm());}}/>,/* Only from an observation bed is there a treatment to go back to. */state?.stage==="OBSERVATION"&&<Btn key="bt" icon={ArrowLeft} label={tr("Back to treatment","Retour en soins")} onClick={()=>f.open("backToTreatment",{run:{backToTreatment:runs.backToTreatment}})}/>);
  if(role==="nurse"||role==="triage"||role==="charge")actions.push(<Btn key="es" icon={ArrowUpCircle} label={tr("Escalate","Signaler")} onClick={()=>f.open("escalate",{run:{escalate:runs.escalate}})}/>);
  const next=actions.length?<Row>{actions}</Row>:<Fnote>{tr("No action for your job now.","Aucune action pour votre poste.")}</Fnote>;
 
@@ -266,7 +272,7 @@ export function CaseView({caseId}:{caseId:string}){
    <Fnote>{tr("Entries are only added. A correction is a new entry.","Les entrées s’ajoutent. Une correction est une nouvelle entrée.")}</Fnote></Card>,
   obs:<Card title={tr("Observation","Observation")} id="cs-obs" extra={clinical?doneBtn("obsReview",Check,tr("Record review","Enregistrer la revue"),true):undefined}>
    {state?.stage==="OBSERVATION"&&!state.outcome?<Kv rows={[[tr("Bed","Lit"),state.observationBed?<span key="bed"><BedMark/>{state.observationBed}</span>:"—"],[tr("Since","Depuis"),showTime([...(evs??[])].reverse().find(e=>e.kind==="OBS_BED"||(e.kind==="STAGE"&&e.code==="OBSERVATION"))?.recordedAt??state.lastAt)],
-     [tr("Next review","Prochaine revue"),state.reviewDueAt?<span key="due">{showTime(state.reviewDueAt)}{overdue&&<> <Pill tone="crit">{tr("Overdue","En retard")}</Pill></>}</span>:"—"]]}/>:<Empty>{tr("Not in observation.","Pas en observation.")}</Empty>}
+     [tr("Next review","Prochaine revue"),state.reviewDueAt?<span key="due">{showTime(state.reviewDueAt)}{overdue&&<> <Pill tone="crit">{tr("Overdue","En retard")}</Pill></>}</span>:"—"],[tr("Plan","Plan"),evs?observationPlan(evs)??"—":events.value===undefined?t.loading:"—"]]}/>:<Empty>{tr("Not in observation.","Pas en observation.")}</Empty>}
    {reviews.length>0&&<Timeline empty="" items={[...reviews].reverse().map(e=>({key:e.eventId,what:evWord(EV_WORDS,e.kind,fr),meta:showTime(e.recordedAt)+" · "+staff(e.recordedBy),note:e.note??undefined}))}/>}
    {evDown&&nc(NO.obs)}</Card>,
   outcome:<Stack>
@@ -277,7 +283,7 @@ export function CaseView({caseId}:{caseId:string}){
        return c?showTime(c.recordedAt)+" · "+staff(c.recordedBy):tr("Waiting for confirmation","En attente de confirmation");})()]]}/>:<Empty>{tr("No decision yet.","Pas de décision.")}</Empty>}
     {evDown&&nc(NO.out)}</Card>
    <Card title={tr("Handover to the receiving team","Transmission à l’équipe qui reçoit")} id="cs-ho" extra={<Row>
-     {clinical&&leaves&&!sent&&<Btn icon={Send} primary label={tr("Send handover","Transmettre")} onClick={()=>f.open("handoverSend",{run:{handoverSend:runs.handoverSend},toWard:admitted,wards})}/>}
+     {clinical&&leaves&&!sent&&<Btn icon={Send} primary label={tr("Send handover","Transmettre")} onClick={()=>f.open("handoverSend",handForm())}/>}
      {clinical&&sent&&bedAsk&&<Btn icon={BedDouble} label={tr("Ask for the bed again","Redemander le lit")} onClick={()=>void requestWardBed(row.patientId,bedAsk.ward,bedAsk.note,tr,L).then(why=>{setNotice(why??tr("Bed requested.","Lit demandé."));if(!why)setBedAsk(null);})}/>}
      {clinical&&sent&&!accepted&&<Btn icon={Check} label={tr("Record acceptance","Enregistrer l’acceptation")} onClick={()=>f.open("handoverAccept",{run:{handoverAccept:runs.handoverAccept}})}/>}</Row>}>
     {sent?<Kv rows={[[tr("To","À"),sent.party??"—"],[tr("Note","Note"),sent.note??"—"],[tr("Sent by","Envoyée par"),staff(sent.recordedBy)+" · "+showTime(sent.recordedAt)],

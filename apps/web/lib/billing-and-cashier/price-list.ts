@@ -27,3 +27,5 @@ export async function everyPage<T>(path:string,query:Query={},read:Read=viaProxy
   seen.add(next);after=next;
  }
 }
+/** Is this price in use, or approved to start? Approving a new price gives the old one an end and leaves its stored state ACTIVE, so the end is read too. */
+export const priceStands=(r:{status:string;effectiveUntil?:string|null},now:number=Date.now()):boolean=>r.status==="ACTIVE"&&!(r.effectiveUntil&&Date.parse(r.effectiveUntil)<=now);

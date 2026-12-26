@@ -90,6 +90,7 @@ function SupportHomeView({Dw,spec,user}:{Dw:DrawingWrap;spec:HomeSpec;user?:stri
     <div className="greet"><span>{w.welcome}</span><b>{user||spec.role[l]}</b><span>{spec.role[l]} · {showDate(new Date(),l,fp?.timeZone??null)}</span></div>
     <Link className={cx("button-primary","b",css.lnk)} href={first?act(first.a,first.i):open(spec.areas[0])}><Play aria-hidden="true"/><span>{first?w.next:spec.areas[0].label[l]}</span></Link>
     {second.map(a=><Link key={a.id} className={cx("button-secondary","b",css.lnk)} href={open(a)}><a.icon aria-hidden="true"/><span>{a.label[l]}</span></Link>)}
+    {spec.form&&<Link className={cx("button-secondary","b",css.lnk)} href={pressHref(href(spec.form.target))} data-home-form=""><spec.form.icon aria-hidden="true"/><span>{spec.form.label[l]}</span></Link>}
    </div>
    {unread.length>0&&<p className={cx(css.state,css.bad)} role="status">{[...new Set(unread.map(s=>phaseWords(reads[s.id].phase)))].join(" ")}{unread.some(s=>reads[s.id].phase!=="denied")&&<button type="button" className={cx("button-secondary",css.retry)} onClick={reload}><RotateCw aria-hidden="true"/>{w.retry}</button>}</p>}
    {loading&&!unread.length&&<p className="visually-hidden" role="status">{w.loading}</p>}

@@ -61,6 +61,8 @@ globalThis.fetch=async(url,init)=>{
  if(p==="handovers/receivers")return reply(service.receivers??[{receiverId:STAFF,shiftUntil:"2030-01-02T18:00:00Z"}]);
  if(p.startsWith("handovers/"))return reply([]);
  if(p==="facility-settings")return reply({settings:[{key:"theatre_recovery_score_to_leave",value:9},{key:"theatre_team_roles",value:[{code:"SURGEON",en:"Surgeon",fr:"Chirurgien"}]}]});
+ if(p.endsWith("/medications")&&service.medicines)return service.medicines==="down"?reply({error:"unavailable"},503):reply({items:service.medicines});
+ if(p.endsWith("/times")&&service.times)return reply({current:service.times,history:[service.times]});
  if(p.endsWith("/sets"))return reply(service.sets??[]);
  if(String(url).includes("/practitioners/all")&&service.noRegister)return reply({error:"forbidden"},403);
  if(String(url).includes("/staff-names")&&service.names)return reply({items:service.names});
@@ -228,4 +230,24 @@ test("medicine given: a job that may not read the practitioner register still ch
  await press(host,"Medicine or fluid");const by=document.querySelector("[name=by]");
  assert.deepEqual([...by.options].map(o=>o.value).filter(Boolean).sort(),[STAFF,ACCOUNT].sort());assert.equal(by.value,STAFF,"the person at the screen");
  await act(async()=>setValue(by,ACCOUNT));assert.equal(by.value,ACCOUNT,"and somebody else can be chosen");await act(async()=>r.unmount());
+});
+test("the printed anaesthesia record holds the medicines given and the times; medicines that cannot be read are said",async()=>{
+ const given=(entryId,more)=>({entryId,kind:"MEDICINE",name:"Test medicine",dose:"10 mg",route:"IV",givenAt:"2030-01-02T08:10:00Z",givenBy:STAFF,correctsId:null,correctionReason:null,recordedAt:"2030-01-02T08:11:00Z",...more});
+ const read=detail("IN_PROCEDURE",{anaesthesia:[{entryKind:"RECORD",fieldCode:"PULSE",value:"82",observedAt:"2030-01-02T08:05:00Z",clinicianId:STAFF}]});
+ const paper=async medicines=>{const p=await page("M14-S05",{detail:read,medicines,times:{timesId:"t1",anaesthesiaStart:"2030-01-02T08:00:00Z",incision:"2030-01-02T08:20:00Z",closure:null,anaesthesiaEnd:null}},{viewerRole:"anaes"});
+  await press(p.host,"Documents");await press(p.host,"Anaesthesia record");await settle();const e=document.querySelector("[data-nurse-sheet]").cloneNode(true);await p.end();return e;};
+ const whole=await paper([given("m1"),given("m2",{dose:"20 mg",correctsId:"m1",correctionReason:"Wrong dose written"})]);
+ assert.match(whole.textContent,/82/);assert.match(whole.textContent,/20 mg · Into a vein/);assert.match(whole.textContent,/Marie Test/);assert.match(whole.textContent,/Wrong dose written/);
+ assert.ok([...whole.querySelectorAll("s")].some(x=>/10 mg/.test(x.textContent)),"the corrected dose is struck through");
+ assert.match(whole.textContent,/Anaesthesia start/);assert.match(whole.textContent,/Incision/);
+ assert.match((await paper("down")).textContent,/could not be read\. This paper is not complete/);
+});
+test("a job account is known as the theatre job it is drawn as, and the surgeon's own name is filled in",async()=>{
+ const {dashboardProfile}=await import(new URL("../apps/web/lib/app-shell/role-nav.mjs",import.meta.url)),{theatreViewerRole}=load("apps/web/components/surgery-and-theatre/viewer-role.ts");
+ assert.deepEqual(["JOB-SURGEON","JOB-SURGEON-2","JOB-ANAESTHETIST","JOB-THEATRENURSE","R20"].map(j=>theatreViewerRole(dashboardProfile(j))),["surgeon","surgeon","anaes","nurse","surgeon"]);
+ const {CurrentStaff}=load("apps/web/components/app-shell/CurrentStaff.tsx"),{M14Workbench}=load("apps/web/components/surgery-and-theatre/M14Workbench.tsx");
+ service={directory:[{id:HR_RECORD,userRef:STAFF,displayName:"Marie Test",role:"Surgeon",department:"Theatre"}]};createRequire(path.join(root,"apps/web/lib/x.js"))("./request-cache.mjs").invalidateRequests();
+ const host=document.createElement("div");document.body.append(host);const r=createRoot(host);
+ await act(async()=>r.render(h(CurrentStaff.Provider,{value:STAFF},h(M14Workbench,{screen:"M14-S02",locale:"en",viewerRole:theatreViewerRole(dashboardProfile("JOB-SURGEON"))}))));await settle();await settle();
+ await press(host,"Fill in the booking");await settle();assert.match(host.querySelector("#m14-surgeon").value,/Marie Test/);await act(async()=>r.unmount());
 });

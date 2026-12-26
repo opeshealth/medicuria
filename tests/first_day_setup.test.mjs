@@ -13,7 +13,7 @@ const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 const item=id=>s.ITEMS.find(i=>i.id===id);
 const FULL={ttl:"60",report:"60",escalate:"120",early:"30",late:"60",lateReason:"60",checkValid:"10",privilege:"MEDICINE_GIVING"};
 test("no starting content carries a demonstration marker, and every item names both people in English and French",()=>{
- for(const i of s.ITEMS){const p=s.proposal(i,FULL,ctx);assert.ok(p.path&&p.body,i.id);assert.doesNotMatch(JSON.stringify(p),/synthetic|demo/i,i.id);
+ for(const i of s.ITEMS.filter(x=>!x.comesWith)){const p=s.proposal(i,FULL,ctx);assert.ok(p.path&&p.body,i.id);assert.doesNotMatch(JSON.stringify(p),/synthetic|demo/i,i.id);
   for(const w of [i.title,i.stops,i.proposer,i.approver])assert.ok(w.en&&w.fr);assert.notEqual(i.propose,i.approve);}
 });
 test("the dose rules stay unsent until the hospital fills in every number and the privilege",()=>{
@@ -28,7 +28,17 @@ test("rules that need published content wait for it instead of naming content th
  assert.equal(s.proposal(item("rule-package"),{},none).waitsFor,"rules-content");assert.equal(s.proposal(item("dose-policy"),FULL,none).waitsFor,"rules-content");
 });
 test("safety and dose proposals pass the check of the web proxy",()=>{
- for(const id of ["safety-inputs","allergy-terms","dose-policy"])assert.ok(parseConfigBody("propose",{commandId:"6f1c2a52-6f0e-4c39-9a3e-0f3c5f0a7b11",...s.proposal(item(id),FULL,ctx).body}),id);
+ for(const id of ["safety-inputs","dose-policy"])assert.ok(parseConfigBody("propose",{commandId:"6f1c2a52-6f0e-4c39-9a3e-0f3c5f0a7b11",...s.proposal(item(id),FULL,ctx).body}),id);
+});
+test("the accepted allergy names come with Medicuria: in force without a proposal, and no narrower list can be sent from here",()=>{
+ const i=item("allergy-terms"),p=s.proposal(i,FULL,ctx);
+ assert.equal(p.path,undefined);assert.equal(p.body,undefined);assert.ok(i.comesWith.en&&i.comesWith.fr&&i.narrows.en&&i.narrows.fr);
+ assert.equal(s.settled(i,s.stateOf([])),true);assert.equal(s.settled(i,null),false,"a state that was not read is not called in force");
+ assert.equal(s.settled(item("safety-inputs"),s.stateOf([])),false);
+ // It counts only because the service has such a list for this kind, wider than any list a hospital could name.
+ assert.match(read("services/clinical-core/db/migration/V1402__m07_shipped_safety_lists.sql"),/M07_TERMINOLOGY_BINDINGS[\s\S]*urn:medicuria:\*/);
+ const page=read("apps/web/components/facility-configuration/FirstDaySetup.tsx");
+ assert.match(page,/s\.state==="missing"&&!item\.comesWith&&may\(item,"propose"\)&&<button/);assert.match(page,/settled\(item,s\)&&<Badge tone="good"/);assert.match(page,/open\.item\.narrows&&/);
 });
 test("the state follows the service: missing, waiting, in force; an unreadable answer is not called missing",()=>{
  const i=item("safety-inputs"),row=(status,version)=>({kind:"SAFETY_INPUT_REGISTRY",version,status,payload:{a:1},proposedBy:"x",proposedByMe:true});

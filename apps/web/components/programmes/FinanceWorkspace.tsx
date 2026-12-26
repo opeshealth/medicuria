@@ -5,7 +5,8 @@ import type {ReactNode} from "react";
 import styles from "../offline/offline.module.css";
 import {InFrontDisclosure,StateMessage} from "../dashboards/kit";
 import {FIN_PAGES,type FinSlug} from "../../lib/programmes/pages";
-import {Decide,Loaded,Pick,Table,Text,lines,useCommand,useData,type Ctx,type Paged,type Row} from "./ExchangeWorkspace";
+import {remittanceRows,wholeAmount} from "../../lib/programmes/whole-amount";
+import {AmountText,Decide,Loaded,Pick,Table,Text,lines,useCommand,useData,type Ctx,type Paged,type Row} from "./ExchangeWorkspace";
 import {CodeLists,OwnerReadings,OwnerScreens,Unavailable} from "./CareWorkspace";
 import {ExpenditureFeeds,IndicatorsPanel} from "./IndicatorsPanel";
 import {Frame} from "./SurveillanceWorkspace";
@@ -35,7 +36,7 @@ function ClaimDecisions({c}:{c:Ctx}){
 function Remittance({c}:{c:Ctx}){
  const {r,reload}=useData<{items:Row[];differences:number}>("fin/remittances");
  const [f,setF]=useState<Record<string,string>>({});const cmd=useCommand(c,reload);
- const parsed=lines(f.lines??"").map(l=>{const [claim,claimed,paid]=l.split("|").map(x=>x.trim());return {claimRef:claim,claimedMinor:Number(claimed),paidMinor:Number(paid)};});
+ const parsed=remittanceRows(lines(f.lines??""),c.lang);
  return <>
   <section className={styles.panel}><Loaded c={c} r={r} reload={reload}>{d=><><p>{c.w("differences")}: <strong>{d.differences}</strong></p>
    {d.items.map(x=><div key={String(x.id)} className={styles.panel}><h3>{String(x.payerRef)} · {String(x.remittanceRef)} · {String(x.valueDate)} · {String(x.totalMinor)} {String(x.currency)}</h3>
@@ -46,10 +47,10 @@ function Remittance({c}:{c:Ctx}){
    <Text id="r-ref" label={c.w("remittanceRef")} value={f.ref??""} set={v=>setF({...f,ref:v})}/>
    <Text id="r-date" label={c.w("valueDate")} value={f.date??""} set={v=>setF({...f,date:v})} type="date"/>
    <Text id="r-cur" label={c.w("currency")} value={f.cur??""} set={v=>setF({...f,cur:v})}/>
-   <Text id="r-lines" label={c.w("remLines")} value={f.lines??""} set={v=>setF({...f,lines:v})} area/>
+   <Text id="r-lines" label={c.w("remLines")} value={f.lines??""} set={v=>setF({...f,lines:v})} area hint={parsed.problem??undefined} wrong={!!parsed.problem}/>
    <Text id="r-reason" label={c.w("reason")} value={f.reason??""} set={v=>setF({...f,reason:v})} area/></div>
-   <div className={styles.actions}><button type="button" className="button-primary" disabled={cmd.busy||parsed.some(p=>!p.claimRef||Number.isNaN(p.claimedMinor)||Number.isNaN(p.paidMinor))}
-    onClick={()=>void cmd.run("fin/remittances",{payerRef:f.payer,remittanceRef:f.ref,valueDate:f.date,currency:f.cur,lines:parsed,reason:f.reason})}><Save aria-hidden="true"/>{c.w("record")}</button></div>{cmd.view}</section></>;
+   <div className={styles.actions}><button type="button" className="button-primary" disabled={cmd.busy||!!parsed.problem}
+    onClick={()=>void cmd.run("fin/remittances",{payerRef:f.payer,remittanceRef:f.ref,valueDate:f.date,currency:f.cur,lines:parsed.rows,reason:f.reason})}><Save aria-hidden="true"/>{c.w("record")}</button></div>{cmd.view}</section></>;
 }
 function LineAction({c,l,after}:{c:Ctx;l:Row;after:()=>void}){
  const [res,setRes]=useState("DENIAL_APPEAL"),[ref,setRef]=useState("");const path="fin/remittance-lines/"+String(l.id);
@@ -82,11 +83,14 @@ function CostCentres({c}:{c:Ctx}){
 function Snapshot({c,centre,after}:{c:Ctx;centre:string;after:()=>void}){
  const [f,setF]=useState<Record<string,string>>({});const cmd=useCommand(c,after);
  const field=(k:string,label:string,type="text")=><Text key={k} id={"sn-"+k+centre} label={c.w(label)} value={f[k]??""} set={v=>setF({...f,[k]:v})} type={type} area={k==="sources"||k==="reason"}/>;
+ const amount=(k:"direct"|"allocated")=><AmountText key={k} id={"sn-"+k+centre} label={c.w(k)} value={f[k]??""} set={v=>setF({...f,[k]:v})}/>;
+ // Both amounts are needed: an empty box used to be sent as 0.
+ const direct=wholeAmount(f.direct),allocated=wholeAmount(f.allocated);
  return <InFrontDisclosure label={c.w("newDraft")} icon={FilePlus2} title={c.w("newDraft")} lang={c.lang} busy={cmd.busy} saved={cmd.ok}><div className={styles.formGrid}>
-  {field("start","periodStart","date")}{field("end","periodEnd","date")}{field("cur","currency")}{field("direct","direct","number")}{field("allocated","allocated","number")}
+  {field("start","periodStart","date")}{field("end","periodEnd","date")}{field("cur","currency")}{amount("direct")}{amount("allocated")}
   {field("basis","basis")}{field("approval","financeApproval")}{field("sources","sources")}{field("reason","reason")}</div>
-  <div className={styles.actions}><button type="button" className="button-primary" disabled={cmd.busy} onClick={()=>void cmd.run("fin/cost-snapshots",{costCentreId:centre,periodStart:f.start,periodEnd:f.end,currency:f.cur,
-   directMinor:Number(f.direct),allocatedMinor:Number(f.allocated),allocationBasis:f.basis,financeApprovalRef:f.approval,sourceRefs:lines(f.sources??""),reason:f.reason})}><Save aria-hidden="true"/>{c.w("save")}</button></div>{cmd.view}</InFrontDisclosure>;
+  <div className={styles.actions}><button type="button" className="button-primary" disabled={cmd.busy||!direct.ok||!allocated.ok} onClick={()=>direct.ok&&allocated.ok&&void cmd.run("fin/cost-snapshots",{costCentreId:centre,periodStart:f.start,periodEnd:f.end,currency:f.cur,
+   directMinor:direct.minor,allocatedMinor:allocated.minor,allocationBasis:f.basis,financeApprovalRef:f.approval,sourceRefs:lines(f.sources??""),reason:f.reason})}><Save aria-hidden="true"/>{c.w("save")}</button></div>{cmd.view}</InFrontDisclosure>;
 }
 
 

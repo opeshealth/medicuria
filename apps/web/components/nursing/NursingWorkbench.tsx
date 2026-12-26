@@ -39,6 +39,9 @@ import {NurseNewTask} from "./NurseNewTask"; // NURSE TOTAL REPLACEMENT
 import {NurseWriteHandover} from "./NurseWriteHandover";
 // <total-nurse-3> end
 import {useNurseSheet} from "./NursePrintSheet";
+import {ReceiverOptions} from "./ReceiverOptions";
+import {ReportIncident} from "../profile/ReportIncident";
+import {useSidebarRoutes} from "../app-shell/ShellControls";
 import {TaskAssignment} from "./TaskAssignment";
 import {NurseTasksList,initials} from "./NurseTasksList";
 import {NurseHandoverRound,senderOf} from "./NurseHandoverRound";
@@ -194,20 +197,20 @@ function InpatientPicker({lang,t,encounter,patientName,disabled,onPick,initialWa
 
 /** Colleague picker from the staff directory. If the directory cannot be read, staff are told so and can retry; a raw account reference is never typed. */
 type StaffText={colleague:string;staffDown:string;noStaff:string;retry:string;loading:string};
-type StaffProps={id:string;lang:Locale;label:string;required?:boolean;value:string;onChange:(v:string)=>void;text:StaffText};
+type StaffProps={/** The person who takes the patients over: nurses first, never the sender. */receiver?:boolean;id:string;lang:Locale;label:string;required?:boolean;value:string;onChange:(v:string)=>void;text:StaffText};
 /** Colleague list with "Try again". */
 function StaffSelect(props:StaffProps){
  const [round,setRound]=useState(0);
  return <StaffSelectRead key={round} {...props} retry={()=>setRound(n=>n+1)}/>;
 }
 /** The colleague list itself. "Try again" replaces this whole component, which reads the directory afresh. */
-function StaffSelectRead({id,lang,label,required,value,onChange,text,retry}:StaffProps&{retry:()=>void}){
+function StaffSelectRead({receiver,id,lang,label,required,value,onChange,text,retry}:StaffProps&{retry:()=>void}){
  const staff=useStaffDirectory();
  const people=staff.entries.filter(e=>e.userRef);
  if(staff.phase==="loading")return <StateMessage kind="loading" message={text.loading}/>;
  if(staff.phase==="failed")return <div className={styles.unread}><StateMessage kind="unavailable" message={label+": "+text.staffDown}/><button type="button" className={actions.secondary} onClick={retry}><RefreshCw aria-hidden="true"/>{text.retry}</button></div>;
  if(!people.length)return <StateMessage kind="empty" message={label+": "+text.noStaff}/>;
- return <Field lang={lang} label={label} required={required}><select id={id} value={value} onChange={e=>onChange(e.target.value)}><option value="">{text.colleague}</option>{people.map(e=><option key={e.userRef} value={e.userRef!}>{e.displayName+" - "+e.role}</option>)}</select></Field>;
+ return <Field lang={lang} label={label} required={required}><select id={id} value={value} onChange={e=>onChange(e.target.value)}><option value="">{text.colleague}</option>{receiver?<ReceiverOptions entries={people} lang={lang}/>:people.map(e=><option key={e.userRef} value={e.userRef!}>{e.displayName+" - "+e.role}</option>)}</select></Field>;
 }
 
 // ---- NURSE TOTAL REPLACEMENT (3-nurse.html, 13 Dec 2026): begin ----
@@ -223,6 +226,8 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
  const [newTask,setNewTask]=useState(drawnOnly&&screen==="M10-S02"),[listRound,setListRound]=useState(0); // NURSE TOTAL REPLACEMENT
  useEffect(()=>{const sync=()=>{const id=screenIdForHref(fullAddress().pathname+fullAddress().search+location.hash);if(id&&/^M10-S0[1-5]$/.test(id))setView(nurseView(id as Screen,drawnOnly));};window.addEventListener("popstate",sync);return()=>window.removeEventListener("popstate",sync);},[]);
  const [lang,setLang]=useShellLanguage();const t=dict[lang];
+ // The list of incidents is not a page of every job here (the ward manager): the report is then written on this page.
+ const menu=useSidebarRoutes(),reportsHere=!drawnOnly&&menu.length>0&&!menu.includes(screenPath("M40-S02"));
  // The handover sheet prints on the universal letterhead, from the notes read for this page.
  const handoverSheet=useNurseSheet(lang);
  const enumLabels:Record<string,readonly [string,string]>={PLANNED:["Planned","Planifiée"],ASSIGNED:["Assigned","Assignée"],PERFORMED:["Performed","Réalisée"],REVIEWED:["Reviewed","Revue"],NOT_DONE:["Not performed","Non réalisée"],CANCELLED:["Cancelled","Annulée"],DRAFT:["Draft","Brouillon"],ACTIVE:["Active","Actif"],REVISED:["Revised","Révisé"],CLOSED:["Closed","Clôturé"],PROPOSED:["Proposed","Proposée"],APPROVED:["Approved","Approuvée"],REJECTED:["Rejected","Rejetée"],SUBMITTED:["Submitted","Soumise"],ACKNOWLEDGED:["Acknowledged","Accusée reçue"],ROUTINE:["Routine","Courante"],URGENT:["Urgent","Urgente"],ASAP:["As soon as possible","Dès que possible"],STAT:["Immediate","Immédiate"]};
@@ -433,7 +438,7 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
   <DrawnHead icon={view==="M10-S01"?ListChecks:view==="M10-S02"?FileText:view==="M10-S03"?ClipboardCheck:view==="M10-S04"?MessagesSquare:FilePen} title={t[view==="M10-S01"?"s01":view==="M10-S02"?"s02":view==="M10-S03"?"dTasks":view==="M10-S04"?"dHandover":"s05"]} sub={view==="M10-S01"||view==="M10-S03"?t.sub01:view==="M10-S04"?t.sub04:undefined}>
    {(view==="M10-S01"||view==="M10-S03")&&!locked&&(drawnOnly?<button type="button" className={"button-primary "+headAction} aria-expanded={newTask} aria-controls="nt-new-title" data-nurse-new-task-open="" onClick={()=>setNewTask(true)}><Plus aria-hidden="true"/>{t.newTaskBtn}</button>
     :<a className={"button-primary "+headAction} href={screenPath("M10-S02")}><Plus aria-hidden="true"/>{t.newTaskBtn}</a>)}
-   {(view==="M10-S01"||view==="M10-S03")&&<a className={"button-secondary "+headAction} href={screenPath("M40-S02")} data-report-incident=""><CircleAlert aria-hidden="true"/>{t.reportIncident}</a>}
+   {(view==="M10-S01"||view==="M10-S03")&&(reportsHere?<ReportIncident className={"button-secondary "+headAction}/>:<a className={"button-secondary "+headAction} href={screenPath("M40-S02")} data-report-incident=""><CircleAlert aria-hidden="true"/>{t.reportIncident}</a>)}
    {view==="M10-S04"&&!locked&&<button type="button" className={"button-primary "+headAction} data-open-new-handover="" aria-haspopup={drawnOnly?undefined:"dialog"} onClick={()=>drawnOnly?(setWritingHandover(true),window.scrollTo(0,0)):setHandoverOpen(true)}>{/* <total-nurse-3>: drawnOnly opens the drawn page */}<Pencil aria-hidden="true"/>{t.writeHandover}</button>}
    <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={e=>changeLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></DrawnHead>
   {!drawnOnly&&<p className={styles.warning} role="note">{t.gated}</p>}
@@ -724,7 +729,7 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
     <RequiredNote lang={lang}/>
     <FormSection legend={t.patient} columns={2}>
      {stayPicker}
-     <StaffSelect id="nw-rcv" lang={lang} label={t.receiver} required value={f.receiver} onChange={set("receiver")} text={staffText}/>
+     <StaffSelect receiver id="nw-rcv" lang={lang} label={t.receiver} required value={f.receiver} onChange={set("receiver")} text={staffText}/>
     </FormSection>
     {f.encounter&&<div className={styles.hoHelperBar}>
      <div>

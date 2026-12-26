@@ -20,13 +20,14 @@ import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {totalsOf} from "../../../lib/billing-and-cashier/totals";
 import {toMinor,decimalsFor} from "../../../lib/billing-and-cashier/amount";
 import {minorToMajorInput} from "../../../lib/billing-and-cashier/format";
-import {useBilling,useBillingFlow} from "../ui";
+import {useBilling,useBillingFlow,useOptionLabel} from "../ui";
 import {search} from "../../../lib/billing-and-cashier/client";
 import {Actions,Amount,Badge,Btn,Card,Chart,Donut,Grid2,HBars,Head,Kpis,List,Note,Page,Who,useToast} from "./Kit";
 import type {Act,Col} from "./Kit";
 import {CAT_ICON,CATS,catOf,listOf,numv,receiptNo,shareByCategory,str,useAccountMissing,useFmt,useGet,usePaged,useTenders} from "./data";
 import type {Cat,Row} from "./data";
-import {QuantityMissing} from "./BillingGaps";
+import {PriceMissing,QuantityMissing,usePriceMissing} from "./BillingGaps";
+import {missingFor} from "../../../lib/billing-and-cashier/price-missing";
 import {usePrint} from "./Preview";
 import {depositToBillAct,dueBills,heldDeposits} from "./Deposits";
 import {usePatientFind} from "./patient-find";
@@ -69,6 +70,7 @@ export function CashierDesk(){
  const wanted=useGet<{items?:Row[]}>(want?"worklists/unpaid":null,{account:want??undefined},[tick]);
  // Arrivals that cannot be charged because the hospital has no consultation fee price: said here, or the patient would wait for nothing.
  const fees=useGet<{notConfigured?:number;holdsPatient?:boolean}>("worklists/consultation-fees",{limit:1},[tick]);const noFee=numv(fees.data?.notConfigured);
+ const noPrice=usePriceMissing([tick]);
  const shifts=useGet<Row[]>("shifts",{status:"OPEN"},[tick]);
  const pays=useGet<unknown>("payments/totals",{days:1},[tick]);
  useAutoRefresh(unpaid.reload,!open,4000);useAutoRefresh(shifts.reload,!open);
@@ -120,7 +122,8 @@ export function CashierDesk(){
      setOpen(null);void receipt.print("payments/"+paymentId+"/receipt/print",w("Payment receipt")).then(e=>{if(e)toast.fail(w("The payment is recorded.")+" "+refusal(w,e));});}}/>}/>
   {selected===undefined&&sel&&!unpaid.loading&&<span className="sr" role="status">{w("Nothing matches")}</span>}
   <QuantityMissing/>
-  <DeskExtras rows={rows} reading={unpaid.loading&&!unpaid.items.length} allRead={allRead} shiftOpen={!!myShift}
+  <PriceMissing read={noPrice}/>
+  <DeskExtras noPrice={noPrice.all} rows={rows} reading={unpaid.loading&&!unpaid.items.length} allRead={allRead} shiftOpen={!!myShift}
    settleRow={(account,row)=>{setWant(account);setSel(row);setOpen("pay");document.querySelector(".cx-split")?.scrollIntoView({block:"start"});}} done={m=>{setTick(x=>x+1);flow.refreshQueue();toast.show(m);}}/>
   {receipt.node}
   {toast.node}
@@ -368,8 +371,8 @@ const UUID_RE=/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-
 const DIRECT_CATS:[string,string][]=[["CONSULTATION","Consultation"],["LAB_TEST","Laboratory"],["IMAGING","Imaging"],["DISPENSE","Pharmacy"],["PROCEDURE","Procedures"],["BED","Ward"],["THEATRE","Theatre"],["MATERNITY","Maternity"],["OTHER","Other"]];
 
 /** The drawn parts under the desk list (EXTRA and INSIGHT["Cashier desk"]): new-since note, Discharge clearance, Other payment, then the two charts. */
-function DeskExtras({rows,reading,allRead,shiftOpen,settleRow,done}:{rows:Row[];/** The list has not been read yet: nothing is called empty. */reading:boolean;allRead:boolean;shiftOpen:boolean;settleRow:(account:string,row:string)=>void;done:(m:string)=>void}){
- const w=useW();const f=useFmt();const flow=useBillingFlow();const {digits,currencyName,lang}=useBilling();const [open,setOpen]=useState<string|null>(null);const [busy,setBusy]=useState("");const tenders=useTenders();const curs=listOf(useGet<Row[]>("config/currencies").data).filter(x=>str(x.status)==="ACTIVE");
+function DeskExtras({noPrice,rows,reading,allRead,shiftOpen,settleRow,done}:{/** What no price covers yet. */noPrice:Row[];rows:Row[];/** The list has not been read yet: nothing is called empty. */reading:boolean;allRead:boolean;shiftOpen:boolean;settleRow:(account:string,row:string)=>void;done:(m:string)=>void}){
+ const w=useW();const opt=useOptionLabel();const f=useFmt();const flow=useBillingFlow();const {digits,currencyName,lang}=useBilling();const [open,setOpen]=useState<string|null>(null);const [busy,setBusy]=useState("");const tenders=useTenders();const curs=listOf(useGet<Row[]>("config/currencies").data).filter(x=>str(x.status)==="ACTIVE");
  // "Common charge": the hospital's charge codes, searched on the service while typing (a price list has about 1,800 lines). The rows found are kept
  // for the one chosen; its price in force is read then.
  const foundCodes=useRef(new Map<string,Row>());const lastPick=useRef("");
@@ -424,9 +427,11 @@ function DeskExtras({rows,reading,allRead,shiftOpen,settleRow,done}:{rows:Row[];
   {flow.newQueueIds.length>0&&<Note tone="warn" icon={<Bell aria-hidden="true"/>}>{w("New since you last looked:")} {flow.newQueueIds.length} {w("patients sent to pay.")} <Btn label={w("Mark seen")} icon={<Eye aria-hidden="true"/>} onClick={()=>flow.ackQueueAlerts()}/></Note>}
   <Card title={w("Discharge clearance")}>{beds.length?<table className="list-rows cx-tb"><caption className="sr">{w("Discharge clearance")}</caption>
    <thead><tr>{["Patient","Ward and bed","Not yet billed (4181)","Billed, due (4111)","Outstanding",""].map(h=><th key={h} scope="col">{h?w(h):<span className="sr">{w("Action")}</span>}</th>)}</tr></thead>
-   <tbody>{beds.map(a=>{const st=dischargeStatus(a,lang);const out=numv(a.outstandingDebtMinor??numv(a.unbilledWipMinor)+numv(a.billedDueMinor));return <tr key={str(a.accountId)}>
+   <tbody>{beds.map(a=>{const st=dischargeStatus(a,lang);const out=numv(a.outstandingDebtMinor??numv(a.unbilledWipMinor)+numv(a.billedDueMinor));
+    // A missing price holds the discharge although nothing can be paid: said also before the discharge is signed, with the services.
+    const unpriced=a.dischargeState==="CHARGES_TO_BE_PRICED",lacking=unpriced?missingFor(noPrice,a.patientRef,opt):[];return <tr key={str(a.accountId)}>
     <td data-l={w("Patient")}><Who n={str(a.patientName)||names(a.patientRef)}/></td><td data-l={w("Ward and bed")}>{str(a.bedCode)?<BedMark/>:null}{[str(a.wardCode),str(a.bedCode)].filter(Boolean).join(" · ")||"—"}</td>
-    <td data-l={w("Not yet billed (4181)")}>{f.money(numv(a.unbilledWipMinor)+numv(a.draftedMinor),a.currency)}</td><td data-l={w("Billed, due (4111)")}>{f.money(a.billedDueMinor,a.currency)}</td><td data-l={w("Outstanding")}><b>{f.money(out,a.currency)}</b>{st&&(st.signed||st.done&&out>0||a.dischargeState==="DISPUTED")&&<><br/><small>{st.text}</small></>}</td>
+    <td data-l={w("Not yet billed (4181)")}>{f.money(numv(a.unbilledWipMinor)+numv(a.draftedMinor),a.currency)}</td><td data-l={w("Billed, due (4111)")}>{f.money(a.billedDueMinor,a.currency)}</td><td data-l={w("Outstanding")}><b>{f.money(out,a.currency)}</b>{st&&(st.signed||st.done&&out>0||a.dischargeState==="DISPUTED"||unpriced)&&<><br/><small>{st.text}{unpriced&&lacking.length>0&&<> · {w("Without a price:")} {lacking.join(", ")}</>}</small></>}</td>
     {/* The same answer as the ward: the bed is freed when this row is settled. */}
     <td>{out>0&&!(st?.done&&a.dischargeState!=="RELEASED")?<Btn kind="p" label={w("Bill and settle")} icon={<Banknote aria-hidden="true"/>} disabled={busy===str(a.accountId)} reason={w("Working…")} onClick={()=>void settle(a)}/>:st&&!st.done?<Badge s="Waiting"/>:<Badge s="Paid"/>}</td></tr>;})}</tbody></table>
    :<p style={{color:"var(--muted)"}}>{debt.failure?w("The billing service is not answering"):debt.data?w("Nothing to show."):w("Loading…")}</p>}</Card>

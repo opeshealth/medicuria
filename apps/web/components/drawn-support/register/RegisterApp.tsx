@@ -321,6 +321,8 @@ function FormDialog({spec,screen,conn,dialog,ctx,lang,title1,facts,onClose,onDon
  const [err,setErr]=useState(refused),[busy,setBusy]=useState(false);
  /** The last answer was "not paid": the reason to go on is then offered. */
  const [unpaid,setUnpaid]=useState(!!refused);
+ /** Another claim holds the same charge: the reason to claim it again is then offered (f9, kept on the record). */
+ const [again,setAgain]=useState(false);
  const sending=useRef(false);
  const step=dialog.kind==="act"?dialog.step:null;
  const row=dialog.kind==="create"?null:dialog.row;
@@ -357,11 +359,12 @@ function FormDialog({spec,screen,conn,dialog,ctx,lang,title1,facts,onClose,onDon
   write({});setSaid("");
   if(ref&&conn?.follow)void conn.follow(ref,ctx).then(({[SAID.en]:en,[SAID.fr]:french,...found})=>{if(turn===asked.current){write(found);setSaid((lang==="fr"?french:en)??"");}}).catch(()=>{});
  };
+ const isMoney=(f:Field)=>!!conn?.money?.includes(f.k);
  const later=making?fields.filter(f=>conn?.later?.includes(f.k)):[],asks=fields.filter(f=>!later.includes(f));
  const field=(f:Field)=>making&&f.k===conn?.patientField
   ?<div key={f.k}><PatientCombobox id={"reg-"+screen.id+"-patient"} value={patient} onChange={choosePatient} lang={lang} label={f.l[lang]+(f.r?" *":"")}/>
    {!patient&&<details><summary>{r.notInHospital}</summary><label><span>{r.numberAsWritten}</span><input type="text" autoComplete="off" value={typed} onChange={e=>setTyped(e.target.value)}/></label></details>}</div>
-  :<FieldInput key={f.k+"|"+(given[f.k]??"")} f={f} lang={lang} value={dialog.kind==="correct"?dialog.row.v[f.k]:making?given[f.k]:f.t==="select"&&f.o?.length===1?f.o[0].v/* one possible answer is not a question */:undefined}
+  :<FieldInput key={f.k+"|"+(given[f.k]??"")} f={f} lang={lang} money={isMoney(f)} value={dialog.kind==="correct"?dialog.row.v[f.k]:making?given[f.k]:f.t==="select"&&f.o?.length===1?f.o[0].v/* one possible answer is not a question */:undefined}
    choices={making?(ctx as {choices?:Choices}|null|undefined)?.choices?.[f.k]:undefined}/>;
  const submit=async(e:FormEvent<HTMLFormElement>)=>{
   e.preventDefault();
@@ -374,7 +377,7 @@ function FormDialog({spec,screen,conn,dialog,ctx,lang,title1,facts,onClose,onDon
   const miss=fields.find(f=>f.r&&f.t!=="check"&&!String(input[f.k]??"").trim());
   if(miss){setErr(r.fillIn+miss.l[lang]);return;}
   if(dialog.kind==="correct"&&!String(input.why??"").trim()){setErr(r.fillIn+r.correctWhy);return;}
-  const bad=fields.find(f=>f.t==="number"&&input[f.k]!==""&&!(Number(input[f.k])>=0));
+  const bad=fields.find(f=>f.t==="number"&&!isMoney(f)&&input[f.k]!==""&&!(Number(input[f.k])>=0));
   if(bad){setErr(bad.l[lang]+": "+r.zero);return;}
   if(tick&&!input.ok){setErr(r.tickIt);return;}
   if(step?.reason&&!String(input.why??"").trim()){setErr(r.fillIn+r.reasonNote);return;}
@@ -384,6 +387,7 @@ function FormDialog({spec,screen,conn,dialog,ctx,lang,title1,facts,onClose,onDon
    const res=await fn(input);
    if(res.ok){onDone(r.saved);return;}
    if(PAYMENT_REFUSALS[res.error])setUnpaid(true);
+   if(res.error==="bill_already_claimed")setAgain(true);
    setErr(refusalText(res,lang));
   }catch{setErr(r.notSaved);}
   finally{sending.current=false;setBusy(false);}
@@ -402,6 +406,7 @@ function FormDialog({spec,screen,conn,dialog,ctx,lang,title1,facts,onClose,onDon
    {tick&&<label className="chk"><input type="checkbox" name="ok"/> {r.checked}</label>}
    {step?.reason&&<label><span>{r.reasonNote} *</span><textarea name="why" rows={3}/></label>}
    {unpaid&&<label><span>{UNPAID_WHY[lang==="fr"?1:0]}</span><textarea name="unpaidWhy" rows={2} maxLength={500}/></label>}
+   {again&&<label><span>{r.againWhy}</span><textarea name="f9" rows={2} minLength={3} maxLength={300}/></label>}
    {dialog.kind==="attach"&&<label><span>{r.file} *</span><input type="file" name="file"/></label>}
    {dialog.kind==="attach"&&fn&&<label><span>{r.reasonNote}</span><textarea name="note" rows={2} maxLength={300}/></label>}
    <p id="ferr" role="alert">{err}</p>
@@ -436,12 +441,13 @@ function ChoiceInput({f,lang,value,choices}:{f:Field;lang:Lang;value?:string;cho
   <p id={id+"-note"} className="fnote" role="status">{said?said[lang]:""}</p></>;
 }
 
-function FieldInput({f,lang,value,choices}:{f:Field;lang:Lang;value?:string;choices?:Choices[string]}){
+function FieldInput({f,lang,value,choices,money}:{f:Field;lang:Lang;value?:string;choices?:Choices[string];money?:boolean}){
  if(choices)return <ChoiceInput f={f} lang={lang} value={value} choices={choices}/>;
  const label=<span>{f.l[lang]}{f.r?" *":""}</span>;
  if(f.t==="select")return <label>{label}<select name={f.k} defaultValue={value??""}><option value="">—</option>{(f.o??[]).map(o=><option key={o.v} value={o.v}>{o.l[lang]}</option>)}</select></label>;
  if(f.t==="area")return <label>{label}<textarea name={f.k} rows={3} defaultValue={value??""}/></label>;
  if(f.t==="check")return <label className="chk"><input type="checkbox" name={f.k} defaultChecked={value==="true"}/> {f.l[lang]}</label>;
+ if(money)return <label>{label}<input name={f.k} type="text" inputMode="decimal" autoComplete="off" maxLength={24} defaultValue={value??""}/></label>;
  return <label>{label}<DateInput name={f.k} type={f.t==="number"?"number":f.t} defaultValue={value??""} {...(f.t==="number"?{min:0,step:"any"}:{})}/></label>;
 }
 

@@ -150,11 +150,13 @@ export function SavedLine({title}:{title:string}){
  * Once saved it closes itself; a refusal keeps it open with everything that was typed. onSaved is the place to say on the page that it was saved. */
 export function FormDrawer({spec,onClose,onSaved}:{spec:FormSpec;onClose:()=>void;onSaved?:()=>void}){
  const tr=useTr();
- const [v,setV]=useState<Record<string,string>>(()=>Object.fromEntries(spec.fields.map(f=>[f.k,f.value??(f.type==="select"?"":"")])));
+ // Only what was typed is kept; the rest comes from the form, so a list or a proposed value that is read late still reaches the open form.
+ const [typed,setTyped]=useState<Record<string,string>>({});
+ const v:Record<string,string>=Object.fromEntries(spec.fields.map(f=>[f.k,typed[f.k]??f.value??""]));
  const [err,setErr]=useState(""),[busy,setBusy]=useState(false);
  // Closed by hand while the answer was on its way: the late answer must not close a form that was opened since.
  const shown=useRef(true);useEffect(()=>{shown.current=true;return()=>{shown.current=false;};},[]);
- const set=(k:string,x:string)=>setV(p=>({...p,[k]:x}));
+ const set=(k:string,x:string)=>setTyped(p=>({...p,[k]:x}));
  const off=!!spec.off||!spec.run;
  const submit=async(e:FormEvent)=>{
   e.preventDefault();
@@ -196,7 +198,10 @@ export function FormDrawer({spec,onClose,onSaved}:{spec:FormSpec;onClose:()=>voi
 export function useForms(){
  const [spec,setSpec]=useState<FormSpec|null>(null);
  const [bump,setBump]=useState(0),[last,setLast]=useState("");
- return {open:(s:FormSpec|null)=>{setLast("");setSpec(s);},node:spec?<FormDrawer key={spec.title} spec={spec} onClose={()=>setSpec(null)} onSaved={()=>{setBump(n=>n+1);setLast(spec.title);}}/>:last?<SavedLine title={last}/>:null,saved:bump,close:()=>setSpec(null)};
+ return {open:(s:FormSpec|null)=>{setLast("");setSpec(s);},
+  /** The same form again, when a list it offers has been read since it was opened; what was typed stays. Does nothing when that form is not open. */
+  refresh:(s:FormSpec)=>setSpec(p=>p&&p.title===s.title?s:p),
+  node:spec?<FormDrawer key={spec.title} spec={spec} onClose={()=>setSpec(null)} onSaved={()=>{setBump(n=>n+1);setLast(spec.title);}}/>:last?<SavedLine title={last}/>:null,saved:bump,close:()=>setSpec(null)};
 }
 
 /** The drawn settings page (.su-*): section menu, rows with their explanation and control, and the reason/approval bar. Read only unless the caller connects a save. */

@@ -11,7 +11,7 @@ import {programmePageReference,programmeDisplayText} from "../../lib/programmes/
 import {csrf} from "../../lib/facility-configuration/api";
 import {settingRight,whoChanges} from "../../lib/facility-configuration/setting-rights.mjs";
 import {useMayChange} from "../../lib/app-shell/viewer-access";
-import {TEXT,changedAt,changedBy,describe,limits,presentInput,proposal,reviewState,rowsOf,switchedOff,unanswered,valueAt} from "../../lib/facility-configuration/facility-settings";
+import {TEXT,changedAt,changedBy,describe,limits,presentInput,proposal,reviewState,rowsOf,switchedOff,stopsWith,unanswered,valueAt} from "../../lib/facility-configuration/facility-settings";
 import type {Setting} from "../../lib/facility-configuration/facility-settings";
 import type {Setting as ModuleSetting} from "../../lib/settings/client";
 import {SettingRow,choicesOf,shown} from "../settings/ModuleSettingsPanel";
@@ -166,7 +166,7 @@ function ProposalForm({s,locale,read,scope,secondPerson,onSent,onClose}:{s:Setti
  const name=settingName(s,locale);
  const inFrontConfirm=useInFrontConfirm();
  const asks={title:secondPerson?t.confirmSend:t.confirmNow,send:secondPerson?t.send:t.saveNow,
-  body:()=>{const off=switchedOff(write,before,input);return (off.length?fill(t.safetyOff,{names:off.map(f=>label(f.name)).join(", ")})+" ":"")+fill(secondPerson?t.confirmSendBody:t.confirmNowBody,{name});}};
+  body:()=>{const off=switchedOff(write,before,input),stops=stopsWith(write,before,input,locale);return (stops?stops+" ":"")+(off.length?fill(t.safetyOff,{names:off.map(f=>label(f.name)).join(", ")})+" ":"")+fill(secondPerson?t.confirmSendBody:t.confirmNowBody,{name});}};
  const submit=(e:FormEvent)=>{
   e.preventDefault();
   const content=JSON.stringify(input);
@@ -177,7 +177,11 @@ function ProposalForm({s,locale,read,scope,secondPerson,onSent,onClose}:{s:Setti
   if("bad" in made){setBad(made.bad);setError(fill(t.badField,{name:label(made.bad)}));return;}
   setBad("");setError("");
   // Inside the in-front proposal dialog the question is its own bar, so no second modal stacks on the form.
-  if(inFrontConfirm)void inFrontConfirm({title:asks.title,message:asks.body(),confirmLabel:asks.send,cancelLabel:t.cancel}).then(ok=>{if(ok)void send(made.body);});
+  if(inFrontConfirm)void inFrontConfirm({title:asks.title,message:asks.body(),confirmLabel:asks.send,cancelLabel:t.cancel}).then(async ok=>{
+   // A change that stops work at once is asked twice: one press must not do it.
+   const stops=ok?stopsWith(write,before,input,locale):"";
+   if(stops)ok=await inFrontConfirm({title:t.sureTitle,message:stops,confirmLabel:asks.send,cancelLabel:t.cancel,tone:"danger"});
+   if(ok)void send(made.body);});
   else setBody(made.body);
  };
  const send=async(body:Record<string,unknown>|null)=>{

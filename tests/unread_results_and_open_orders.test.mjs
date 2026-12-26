@@ -105,6 +105,10 @@ test("vital signs: read, none recorded and could not be read are three different
  assert.equal(vitalsLine([bad,bad,bad,bad,bad],"fr"),"Lecture impossible");
  assert.equal(vitalsLine([ok("120","mmHg"),bad,ok("72","/min"),none,none],"en"),"BP 120/? mmHg · HR 72 /min · some could not be read");
  assert.equal(vitalsLine([none,none,bad,none,none],"en"),"Some could not be read");
+ // The inpatients list: a number measured on oxygen is not read as one on room air.
+ assert.equal(vitalsLine([none,none,none,none,{...ok("93","%"),o2:true}],"en"),"SpO₂ 93% on oxygen");
+ assert.equal(vitalsLine([none,none,none,none,{...ok("93","%"),o2:true}],"fr"),"SpO₂ 93% sous oxygène");
+ assert.equal(vitalsLine([none,none,none,none,ok("97","%")],"en"),"SpO₂ 97%");
  assert.match(read("apps/web/components/dashboards/doctor/drawn/DoctorInpatients.tsx"),/setLine\(vitalsLine\(/);
 });
 test("a result in words can be marked critical by a person, once",()=>{
@@ -116,7 +120,7 @@ test("the latest vital sign is the newest reading that counts, on whatever page 
  const pages={SPO2_ROOM_AIR:[[o("a","98","2026-12-01T08:00:00Z")],[o("b","91","2026-12-03T08:00:00Z"),o("c","20","2026-12-05T08:00:00Z","INVALIDATED")]],SPO2_ON_OXYGEN:[[o("d","88","2026-12-04T08:00:00Z")]]};
  const get=async address=>{const q=new URL("https://x"+address).searchParams,list=pages[q.get("code")],n=q.get("afterId")?1:0;return {data:{observations:list[n],nextCursor:n+1<list.length?list[n].at(-1).id:null}};};
  assert.deepEqual(await latestReading("/r",["SPO2_ROOM_AIR"],get),{ok:true,v:"91",u:"%",at:"2026-12-03T08:00:00Z"});
- assert.deepEqual(await latestReading("/r",["SPO2_ROOM_AIR","SPO2_ON_OXYGEN"],get),{ok:true,v:"88",u:"%",at:"2026-12-04T08:00:00Z"});
+ assert.deepEqual(await latestReading("/r",["SPO2_ROOM_AIR","SPO2_ON_OXYGEN"],get),{ok:true,v:"88",u:"%",at:"2026-12-04T08:00:00Z",o2:true});
  assert.deepEqual(await latestReading("/r",["X"],async()=>({data:{observations:[],nextCursor:null}})),{ok:true,v:null,u:""});
  assert.deepEqual(await latestReading("/r",["SPO2_ROOM_AIR"],async a=>a.includes("afterId")?null:get(a)),{ok:false},"a page that was not read is never shown as the latest value");
 });

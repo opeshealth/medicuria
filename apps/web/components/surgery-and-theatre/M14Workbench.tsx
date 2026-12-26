@@ -115,7 +115,7 @@ import {useCssd,useM14Setting} from "./cssd-data";
 import {TheatreCareView} from "./TheatreCare";
 import {takeActivePatient} from "../../lib/patient-context/active-patient";
 import {fullAddress} from "../../lib/patient-context/plain-address.ts";
-import {AssessmentCard,ConsentPaper,FinishOperation,MedicationCard,OperativeNoteCard,VitalsChart} from "./PeriopCards";
+import {AssessmentCard,ConsentPaper,FinishOperation,MedicationCard,MedicationPaper,OperativeNoteCard,VitalsChart} from "./PeriopCards";
 export {theatreViewerRole,type TheatreViewerRole};
 /**
  * The theatre screens M14, from request to recovery. Every step carries a command id that a repeat uses again; details that belong to another case
@@ -510,7 +510,9 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
    {sheetOpen===w("Consent form")&&sheetHook.sheet(sheetOpen,<>{caseHead}<ConsentPaper lang={l} surgeon={staff(d.case.surgeonId)}/></>)}
    {sheetOpen===w("Anaesthesia assessment")&&sheetHook.sheet(sheetOpen,<>{caseHead}<AssessmentCard caseId={selected} lang={l} canRecord={false}/></>)}
    {sheetOpen===w("Specimen labels")&&sheetHook.sheet(sheetOpen,<>{specimens.map(e=><section key={String(e.eventId??e.specimenNo)} style={{border:"1px solid",padding:8,marginBlockEnd:8,breakInside:"avoid"}}>{caseHead}<p><b>{s(e.specimenNo)}</b> · {s(e.value)}{e.note?" · "+s(e.note):""}</p><p>{when(e.recordedAt)}</p></section>)}</>)}
-   {sheetFor&&sheetHook.sheet(sheetFor.title,<>{caseHead}<table><thead><tr>{sheetFor.head.map((h,i)=><th key={i}>{h}</th>)}</tr></thead><tbody>{sheetFor.rows.map((r,i)=><tr key={i}>{r.map((c,j)=><td key={j}>{c}</td>)}</tr>)}</tbody></table></>)}
+   {sheetFor&&sheetHook.sheet(sheetFor.title,<>{caseHead}<table><thead><tr>{sheetFor.head.map((h,i)=><th key={i}>{h}</th>)}</tr></thead><tbody>{sheetFor.rows.map((r,i)=><tr key={i}>{r.map((c,j)=><td key={j}>{c}</td>)}</tr>)}</tbody></table>
+    {/* The anaesthesia record on paper is whole: the medicines given and the times stand beside the readings. */}
+    {sheetFor.key==="anaes"&&<><h3>{w("Medicine or fluid given")}</h3><MedicationPaper caseId={selected} lang={l}/><h3>{w("Times")}</h3><CaseTimesCard caseId={selected} lang={l} canRecord={false}/></>}</>)}
   </>;
  };
  const readTab=(k:string,d:Details):ReactNode=>{

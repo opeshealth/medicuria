@@ -33,6 +33,7 @@ paths:
       responses:
         '201': {description: Recorded, or the first answer replayed, content: {application/json: {schema: {$ref: '#/components/schemas/Case'}}}}
         '403': {$ref: '#/components/responses/Error'}
+        '409': {description: 'The idempotency key was used for another request, or a claim asks again for a charge that another claim of the same patient, visit and insurer holds (bill_already_claimed). The field f9 with a reason of three letters or more lets it through and stays on the record.', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
         '422': {$ref: '#/components/responses/Error'}
   /api/v1/insurance/registers/cases/{id}/step:
     post:

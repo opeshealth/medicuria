@@ -67,6 +67,8 @@ export function StateView({phase,code,t,onRetry}:{phase:Phase;code:string;t:T;on
  if(phase==="loading")return <Empty icon="clock">{slow?t.slow:t.loading}</Empty>;
  // A patient whose portal was never opened by the hospital is told what to do, not only refused.
  if(code==="account_not_found")return <Empty icon="info">{t.notOpened}</Empty>;
+ // No service supplies the bills: said plainly, without a code or a button that can only fail again.
+ if(code==="billing_unavailable")return <Empty icon="info">{t.billsNotHere}</Empty>;
  if(code==="portal_closed")return <Empty icon="info">{t.closed}</Empty>;
  const msg=phase==="signin"?t.signin:phase==="forbidden"?t.forbidden:phase==="external"?t.external:phase==="error"?t.error:t.unavailable;
  return <div className="crit" role="alert" data-state={phase}><Ico name="alert-triangle"/><div><b>{code?msg+" ("+t.detail+": "+code+")":msg}</b></div><Btn label={t.refresh} icon="arrow-back-up" onClick={onRetry}/></div>;

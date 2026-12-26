@@ -125,3 +125,16 @@ test("a colleague who may only make the second check can release a screened bag;
  assert.deepEqual(intake.rights.act.a1,["m15:second_check","m15:screen_review"]);
  assert.equal(intake.rights.act.a2,"m15:screen_review");assert.equal(intake.rights.act.a0,"m15:intake");
 });
+test("a bag whose transfusion is finished reads Done in the inventory; one that still runs or has an open reaction does not",async()=>{
+ const given=(status,o={})=>bag({state:"ADMINISTERED",reservation:{patientRef:PATIENT,status,...o}});
+ const reads=async u=>{begin({units:[u],"policy-rows":rules});return (await BLOOD.units.read()).rows[0].st;};
+ assert.equal(await reads(given("COMPLETED")),"DONE");
+ assert.equal(await reads(given("ADMINISTERED")),"PROGRESS");
+ assert.equal(await reads(given("COMPLETED",{reactionOpen:true})),"PROGRESS");
+ assert.equal(await reads(bag({state:"ISSUED",reservation:{patientRef:PATIENT,status:"ISSUED"}})),"PROGRESS");
+});
+test("the service asks a colleague's release only for the second check, never again for the reviewer's right",()=>{
+ const store=readFileSync(new URL("../services/operations-core/src/main/java/org/medicuria/operations/blood/BloodStore.java",import.meta.url),"utf8");
+ assert.match(store,/if\(action==Action\.SCREEN_REVIEW\)requireChecker\(a\);else a\.require\(action\.permission\);/);
+ assert.match(store,/if\(action==Action\.SCREEN_REVIEW\)BloodWorkflow\.state\(/);
+});

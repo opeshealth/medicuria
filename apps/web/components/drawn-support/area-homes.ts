@@ -20,7 +20,9 @@ export type Source={id:string;url:string};
 export type Area={id:string;label:Both;icon:LucideIcon;target:string;sources:string[];pick:(d:Data)=>Item[];off?:boolean;
  /** The items are not records of the page they open: without an address of its own ("to") an item leads to the list. */
  listOnly?:boolean};
-export type HomeSpec={id:string;dw:16|17|18|19;role:Both;first:Both;sources:Source[];areas:Area[]};
+export type HomeSpec={id:string;dw:16|17|18|19;role:Both;first:Both;sources:Source[];areas:Area[];
+ /** One more button beside the two quick ones: opens the empty form of that page in one press. The page checks the right to it. */
+ form?:{label:Both;icon:LucideIcon;target:string}};
 
 const b=(en:string,fr:string):Both=>({en,fr});
 const str=(v:unknown)=>typeof v==="string"?v:typeof v==="number"?String(v):"";
@@ -44,7 +46,8 @@ const unitTitle=(u:Row)=>str(u.unitRef)+" · "+str(u.groupCode);
 /** The product in words of both languages, written after the bag number. */
 const product=(u:Row):Both=>b(productWords(u.productCode,"en"),productWords(u.productCode,"fr"));
 const unit=(u:Row,state:Both,tone:Tone,needs:boolean,urgent=false):Item=>({key:str(u.unitId),title:unitTitle(u),what:product(u),ref:str(u.storageCode)||undefined,state,tone,needs,urgent,at:str(u.receivedAt)||null});
-const blood:HomeSpec={id:"M15",dw:16,role:b("Blood bank technician","Technicien de banque de sang"),first:b("Donors and collection","Donneurs et collecte"),sources:[UNITS,REACTIONS,DONORS,REQUESTS],areas:[
+const blood:HomeSpec={id:"M15",dw:16,role:b("Blood bank technician","Technicien de banque de sang"),first:b("Donors and collection","Donneurs et collecte"),sources:[UNITS,REACTIONS,DONORS,REQUESTS],
+ form:{label:b("Issue unit","Délivrer une poche"),icon:Send,target:"M15-S04"},areas:[
  // Drawing 16 menu order of the technician: Donors and collection, Unit intake and screening, Blood unit inventory (the hero and the first tiles follow it).
  {id:"donors",label:b("Donors and collection","Donneurs et collecte"),icon:HeartHandshake,target:"/workforce/blood-bank/donors-and-collection",sources:["donors"],
   pick:d=>d.donors.filter(x=>["REGISTERED","ELIGIBLE"].includes(upper(x.status))).map(x=>({key:str(x.donorId),title:str(x.donorRef),

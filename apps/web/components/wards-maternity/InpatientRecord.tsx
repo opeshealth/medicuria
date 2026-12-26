@@ -16,6 +16,7 @@ import {FirstDayLink} from "../facility-configuration/FirstDayLink";
 import {useRouter} from "next/navigation";
 import {handOffActivePatient} from "../../lib/patient-context/active-patient";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
+import {useBedsPage} from "../app-shell/ShellControls";
 import {useMayChange,useMayRead} from "../../lib/app-shell/viewer-access";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {Card,Empty,Head,Pill,Table} from "../drawn-work/DrawnWork";
@@ -102,6 +103,7 @@ export function InpatientRecord({patient,bed,patientId,encounter,act}:{patient?:
   const fresh:Attempt={cmd,base:was?crypto.randomUUID():cmd,values,at:was?.at??new Date().toISOString(),settled:was?.settled??false,to:was?.to};
   attempt.current=fresh;return fresh;};
  /** One button of the record: its form, or straight to the page that does the work for this patient. */
+ const beds=useBedsPage();
  const stayWrite=useMayRead("stayWrite"),offered=(a:{form:string})=>stayWrite||!STAY_WRITE.includes(a.form);
  const press=(k:string)=>{if(ids&&GOES_STRAIGHT.includes(k))void save(k)?.({});else setForm(k);};
  const save=(k:string):((v:Record<string,string>)=>Promise<string|null>)|undefined=>{
@@ -149,15 +151,16 @@ export function InpatientRecord({patient,bed,patientId,encounter,act}:{patient?:
    const s0=await readEncounterSummary(p,e);
    if(!("revision" in s0))return refused(s0.status);
    let rev=s0.revision,stage=s0.stage;
+   // The visit was read just now, so 404 here is the service's quiet refusal of somebody who may not send the plan, not a patient who left.
    const notDoctor=tr(l,["The plan is saved. Only a doctor can send it to be authorised: ask the doctor to open this record and plan the discharge.","Le plan est enregistré. Seul un médecin peut l’envoyer pour autorisation : demandez au médecin d’ouvrir ce dossier et de préparer la sortie."]);
    if(stage==="ACTIVE"){
     const plan=[(v.summary??"").trim(),[v.when,v.type].filter(Boolean).join(" · "),(v.followup??"").trim()].filter(Boolean).join("\n").slice(0,4096);
     const r=await postEncounterCommand(p,e,"adt-commands","encounter.submit_discharge_plan",{plan},rev,uuidV5ish(cmd,900));
-    if(!r.ok)return r.status===403?notDoctor:refused(r.status);
+    if(!r.ok)return r.status===403||r.status===404?notDoctor:refused(r.status);
     rev=r.revision;stage="DISCHARGE_PLANNED";}
    if(stage==="DISCHARGE_PLANNED"){
     const r=await postEncounterCommand(p,e,"adt-commands","encounter.authorize_discharge",{authority:tr(l,["Discharge planned on the ward","Sortie préparée dans le service"])},rev,uuidV5ish(cmd,901));
-    if(!r.ok)return r.status===403?notDoctor:refused(r.status);}
+    if(!r.ok)return r.status===403||r.status===404?notDoctor:refused(r.status);}
    return propose("DISCHARGED",x=>(x.summary??"").trim()||[x.when,x.type].filter(Boolean).join(" · "))(v);};
   if(k==="ama")return propose("LEFT_AGAINST_ADVICE",v=>v.risks??"");
   if(k==="gone")return async v=>{
@@ -435,10 +438,12 @@ export function InpatientRecord({patient,bed,patientId,encounter,act}:{patient?:
   if(form==="planreview")s.fields=[{name:"plan",label:tr(l,["Plan","Plan"]),type:"select",required:true,options:(read.plans??[]).map(x=>[x.planId,x.label] as [string,string]),value:read.plans?.length===1?read.plans[0].planId:undefined},...s.fields];
   // What is decided is read in the form itself: the plan to authorise or send back, the transfer to accept.
   const about=["dcok","dcback","taccept"].includes(form)?T.cards.find(c=>c.kv&&c.actions?.some(a=>a.form===form)):undefined;
+  // Read before the button is pressed: the cashier, billing that is silent, or a service without a price and who sets it.
+  const pays=form==="dcok"&&!read.loading?stayPaymentWords(read.outcome?.payment,l==="fr"?"fr":"en"):null;
   return <FormDialog key={form+(["taskdone","planreview"].includes(form)&&!read.loading?"-read":"")} title={s.title} intro={s.intro} ok={s.ok} fields={s.fields} lang={l} close={tr(l,["Close","Fermer"])} onSubmit={save(form)} notConnected={save(form)?undefined:why} onClose={()=>setForm(null)}
-   notice={about||ENDS_STAY.includes(form)&&patientId&&encounter?<>{about&&(read.loading?<p className="fnote" role="status">{tr(l,["Loading…","Chargement…"])}</p>:<Kv rows={(about.kv??[]).map((k,j)=>[tr(l,k),lineOf(0,j)] as [string,string])}/>)}{ENDS_STAY.includes(form)&&patientId&&encounter&&<>{(form==="dcplan"||form==="dcok")&&<OpenOrdersNotice patient={patientId} encounter={encounter} lang={l}/>}<StayOpenWork patient={patientId} encounter={encounter} lang={l}/></>}</>:undefined}/>;})();
+   notice={about||ENDS_STAY.includes(form)&&patientId&&encounter?<>{about&&(read.loading?<p className="fnote" role="status">{tr(l,["Loading…","Chargement…"])}</p>:<Kv rows={(about.kv??[]).map((k,j)=>[tr(l,k),lineOf(0,j)] as [string,string])}/>)}{pays&&<p className="fnote" role="status">{pays}.</p>}{ENDS_STAY.includes(form)&&patientId&&encounter&&<>{(form==="dcplan"||form==="dcok")&&<OpenOrdersNotice patient={patientId} encounter={encounter} lang={l}/>}<StayOpenWork patient={patientId} encounter={encounter} lang={l}/></>}</>:undefined}/>;})();
  return <div lang={l} data-ward-view="record"><WardShell>
-  <Crumb label={tr(l,["Inpatients","Patients"])} here={name} href={screenPath("M04-S04")}/>
+  <Crumb label={tr(l,["Inpatients","Patients"])} here={name} href={beds.href}/>
   <Profile initials={name.split(/\s+/).map(x=>x[0]).join("").slice(0,2).toUpperCase()} name={name} line={bed?<><BedMark/>{tr(l,["Bed","Lit"])+" "+bed}</>:"—"}/>
   {/* Drawn: an allergy stays in red at the top of the record. The hospital's list first, then what was told on the ward. */}
   {ids&&(allergy.status==="present"||allergyNamed?<CriticalAlerts label={tr(l,["Allergies","Allergies"])}><CriticalAlert id="ward-allergy" title={tr(l,["Allergies","Allergies"])} detail={allergyNamed||tr(l,["Documented allergies","Allergies documentées"])}/></CriticalAlerts>:null)}
@@ -467,7 +472,7 @@ export function InpatientRecord({patient,bed,patientId,encounter,act}:{patient?:
    </Card>)}
    {/* What theatre gave and ordered, beside the ward's own medicines; on the Summary only when there is an operation. */}
    {ids&&(T.key==="summary"||T.key==="meds")&&<WardTheatreCard key={T.key} patientId={patientId!} lang={l} quietWhenEmpty={T.key==="summary"}/>}
-   {(T.key==="move"||T.key==="vitals"||T.key==="meds")&&<p className="cx-row"><Link className="button-secondary b" href={screenPath("M04-S04")+(bed?"?bed="+encodeURIComponent(bed):"")}><BedDouble aria-hidden="true"/>{tr(l,["Open the bed board","Ouvrir le tableau des lits"])}</Link></p>}
+   {(T.key==="move"||T.key==="vitals"||T.key==="meds")&&<p className="cx-row"><Link className="button-secondary b" href={beds.board?beds.href+(bed?"?bed="+encodeURIComponent(bed):""):beds.href}><BedDouble aria-hidden="true"/>{beds.board?tr(l,["Open the bed board","Ouvrir le tableau des lits"]):tr(l,["Open inpatients","Ouvrir les patients hospitalisés"])}</Link></p>}
   </Stack>
   {dlg}
   <DualPreview lang={l} content={preview} onClose={()=>setPreview(null)}/>
@@ -801,7 +806,7 @@ function useRoundNotes(l:L,stay:StayBed|"none"|null,encounter?:string,n=0):[stri
  *  code), the medication administration record (M07) and the stay's nursing tasks (M10). Each read is the existing service's own, so the
  *  server decides who may see what; a refusal or outage shows the drawn "Not connected" notice with its reason. Tabs without a read keep theirs. */
 type PlanMeta={planId:string;version:number;status:string;approvedRevision:number|null;content:Record<string,unknown>;label:string};
-type Outcome={outcomeId:string;patientId:string;outcome:string;status:string;reason:string;proposedBy:string|null;proposedAt:string;confirmedBy:string|null;confirmedAt:string|null};
+type Outcome={outcomeId:string;patientId:string;outcome:string;status:string;reason:string;proposedBy:string|null;proposedAt:string;confirmedBy:string|null;confirmedAt:string|null;/** What the bill waits for, while the outcome is still proposed. */payment?:StayPayment};
 const OUTCOME_WORD:Record<string,[string,string]>={ABSCONDED:["Left without telling anyone","Parti sans prévenir"],TRANSFERRED_OUT:["Sent to another hospital","Transféré vers un autre hôpital"],DISCHARGED:["Home or other place (discharged)","Sortie"],LEFT_AGAINST_ADVICE:["Left against advice","Sortie contre avis"],DECEASED:["Deceased","Décédé"],ADMISSION_CANCELLED:["Admission cancelled","Admission annulée"]};
 type TabRead={planRevision?:number;outcome?:Outcome;plans?:PlanMeta[];tasks?:{taskId:string;version:number;label:string}[];connected:boolean;loading:boolean;cards:Record<number,string[][]>;kv?:Record<number,string[]>;why?:[string,string]};
 /** The hospital's clock, never the UTC text the services answer. */

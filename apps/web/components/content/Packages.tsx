@@ -9,12 +9,13 @@ import {enumLabel} from "../../lib/content/i18n";
 import {ActionButton,ActionError,Badge,ContentFrame,Empty,FailureView,Field,fmtTime,humanize,severityWord,Loading,Notice,Pager,styles,toneFor,useContent,useLoad} from "./ui";
 import {FirstDayLink} from "../facility-configuration/FirstDayLink";
 import {publishedCodes,usualList} from "../../lib/content/usual-lists.mjs";
-import {draftFrom,packageInForce,withUsual} from "../../lib/content/package-draft.mjs";
+import {againstForce,approvedUntil,draftFrom,packageInForce,withUsual} from "../../lib/content/package-draft.mjs";
+import {LeftOutList,type Compared} from "./LeftOut";
 import {ApprovalRuleNote,useApprovalRule} from "./approval-rule";
 import {facilityInputToIso,FacilityDateTimeInput,StructuredInspector,facilityNowInput} from "../dashboards/kit";
 
 type Pkg={id:string;packageKey:string;versionNo:number;status:string;definitionHash:string;sourceAttribution:string;effectiveFrom:string;effectiveTo:string|null;
- previousId:string|null;authorId:string;version:number;updatedAt:string;definition?:any;goldenCases?:any[];dependsOn?:{key:string}[]};
+ previousId:string|null;authorId:string;version:number;updatedAt:string;definition?:any;approvals?:unknown[];goldenCases?:any[];dependsOn?:{key:string}[]};
 type CodeList={id:string;systemUri:string;effectiveVersion:unknown};
 const STATUSES=["DRAFT","VALIDATED","VALIDATION_FAILED","IN_REVIEW","APPROVED","REJECTED","REVOKED","RETIRED"];
 export const EXAMPLE_DEFINITION=JSON.stringify({schemaVersion:1,rules:[{id:"R1",when:{all:[{field:"patient.age_years",op:"gte",value:65}]},
@@ -31,11 +32,13 @@ function Inner(){
  const [evalOut,setEvalOut]=useState<any>(null);
  const [failure,setFailure]=useState<Failure|null>(null);const [done,setDone]=useState<string|null>(null);const [busy,setBusy]=useState(false);
  const createKey=useRef(newKey());
+ /** What the draft leaves out of the version in force; shown once, and the next press creates the same draft all the same. */
+ const [lost,setLost]=useState<Compared>(null);
  const list=useLoad<Page<Pkg>>(s=>call("GET","packages",{signal:s,query:{status:status||undefined,key:/^[A-Za-z0-9._-]{1,64}$/.test(keyQ)?keyQ:undefined,page,size:25}}),[status,keyQ,page]);
  const detail=useLoad<Pkg>(s=>sel?call("GET",`packages/${sel}`,{signal:s}):Promise.resolve({ok:false,kind:"notfound",status:0,code:"none",details:[]} as Failure),[sel]);
  const p=sel?detail.data:undefined;
  /** Every edit of the draft is a new intent with a new command key; a retry keeps its key, so one package is created once. */
- const edit=(patch:Partial<typeof f>)=>{setF(x=>({...x,...patch}));createKey.current=newKey();setFailure(null);};
+ const edit=(patch:Partial<typeof f>)=>{setF(x=>({...x,...patch}));createKey.current=newKey();setFailure(null);setLost(null);};
  const def=parseJsonObject(f.def);const goldenParsed=(()=>{try{const v=JSON.parse(f.golden);return Array.isArray(v)&&v.length<=200?v:null;}catch{return null;}})();
  const deps=f.deps.split("\n").map(x=>x.trim()).filter(Boolean);
  const createReason=!/^[A-Za-z0-9._-]{1,64}$/.test(f.key)||!f.source.trim()?t("disabled.input"):!def.value?t(def.problem==="definition_too_large"?"pk.tooBig":"pk.badJson"):!goldenParsed?t("pk.badJson"):deps.length>20?t("disabled.input"):null;
@@ -108,9 +111,14 @@ function Inner(){
      <Field id="pn-g" label={t("pk.golden")} wide><textarea id="pn-g" className={`${styles.input} ${styles.mono}`} rows={6} value={f.golden} onChange={e=>edit({golden:e.target.value})}/></Field>
      <Field id="pn-p" label={t("pk.dependsOn")} wide><textarea id="pn-p" className={`${styles.input} ${styles.mono}`} rows={2} value={f.deps} onChange={e=>edit({deps:e.target.value})}/></Field>
     </div>
+    <LeftOutList found={lost} todo={t("pk.leftAgain")}/>
     <div className={styles.actions}>
-     <ActionButton icon={FilePlus2} label={t("pk.create")} reason={createReason} busy={busy} onClick={()=>void run<Pkg>(()=>call("POST","packages",{key:createKey.current,body:{packageKey:f.key,definition:def.value,sourceAttribution:f.source.trim(),
-      dependsOn:deps.map(k=>({type:"CODE_SYSTEM",key:k})),effectiveFrom:new Date(facilityInputToIso(f.from)).toISOString(),effectiveTo:f.to?new Date(facilityInputToIso(f.to)).toISOString():null,goldenCases:goldenParsed}}),d=>{createKey.current=newKey();setSel(d.id);setDone(t("pk.create"));})}/>
+     <ActionButton icon={FilePlus2} label={t("pk.create")} reason={createReason} busy={busy} onClick={()=>void run<Pkg|null>(async()=>{
+      // Comparing first: a rule deleted by mistake is seen here, not after the approvals.
+      const left=lost?null:await againstForce(call,f.key,def.value);
+      if(left){setLost(left);return {ok:true,status:200,data:null};}
+      return call<Pkg>("POST","packages",{key:createKey.current,body:{packageKey:f.key,definition:def.value,sourceAttribution:f.source.trim(),
+      dependsOn:deps.map(k=>({type:"CODE_SYSTEM",key:k})),effectiveFrom:new Date(facilityInputToIso(f.from)).toISOString(),effectiveTo:f.to?new Date(facilityInputToIso(f.to)).toISOString():null,goldenCases:goldenParsed}});},d=>{if(!d)return;setLost(null);createKey.current=newKey();setSel(d.id);setDone(t("pk.create"));})}/>
      <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={busy} onClick={startFromActive}><CopyPlus aria-hidden="true"/>{t("pk.fromActive")}</button>
      <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>edit({def:EXAMPLE_DEFINITION,golden:EXAMPLE_GOLDEN})}><FileText aria-hidden="true"/>{t("pk.template")}</button>
      <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={busy||!def.value} onClick={addUsual}><FileText aria-hidden="true"/>{t("pk.usual")}</button>
@@ -130,6 +138,7 @@ function Inner(){
      <dl className={styles.kv}>
       <dt>{t("pk.source")}</dt><dd>{p.sourceAttribution}</dd><dt>{t("pk.hash")}</dt><dd className={styles.mono}>{p.definitionHash}</dd>
       <dt>{t("pk.from")}</dt><dd>{fmtTime(lang,p.effectiveFrom)} → {p.effectiveTo?fmtTime(lang,p.effectiveTo):"∞"}</dd>
+      {approvedUntil(p.approvals)&&<><dt>{t("ap.until")}</dt><dd>{fmtTime(lang,approvedUntil(p.approvals))}</dd></>}
       {p.previousId&&<><dt>{t("pk.previous")}</dt><dd className={styles.mono}>{p.previousId}</dd></>}<dt>{t("common.version")}</dt><dd>{p.version}</dd>
      </dl>
      {may("mayValidate")&&<div className={styles.actions}><ActionButton icon={ShieldCheck} label={t("pk.validate")} reason={why(["DRAFT"])} busy={busy} onClick={()=>void run(()=>call("POST",`packages/${p.id}/validate`,{body:{expectedVersion:p.version}}),()=>setDone(t("pk.validate")))}/></div>}

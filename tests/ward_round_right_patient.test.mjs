@@ -69,3 +69,8 @@ test("text typed about a transfusion and not sent stops the round, as an unsaved
  assert.equal(s.split("saveBlood:").length,3,"English and French");assert.match(s,/status===b\.saveBlood/);
  assert.match(read("apps/web/components/nursing/NurseTransfusion.tsx"),/if\(action==="REPORT_REACTION"\)\{setRxCategory\(""\)/,"a sent reaction no longer counts as typed");
 });
+test("pressing Blood again keeps the panel open while something typed there is not sent",()=>{
+ const s=read("apps/web/components/nursing/WardRound.tsx"),at=s.lastIndexOf("onClick=",s.indexOf("data-nurse-tx-open")),press=s.slice(at,s.indexOf("data-nurse-tx-open"));
+ const stop=press.indexOf("if(showTx&&bloodTyped.current)");
+ assert.ok(stop>0&&press.indexOf("return;",stop)<press.indexOf("setShowTx("),"it stops before the panel closes");assert.match(press,/setStatus\(b\.saveBlood\)/);
+});

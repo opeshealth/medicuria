@@ -13,7 +13,7 @@ import {Card,Empty,Head,SearchBox,Table} from "../drawn-work/DrawnWork";
 import {bff} from "../../lib/clinical-bff";
 import {parseOrderSearch} from "../../lib/dashboards/order-search";
 import {readBoards} from "../../lib/beds/read-boards";
-import {handoverShown} from "../../lib/beds/ward-record";
+import {handoverShown,mayAcceptHandover} from "../../lib/beds/ward-record";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {SameNameNote} from "../dashboards/kit";
 import {sameNames} from "../../lib/registry/same-name";
@@ -107,13 +107,13 @@ export function WardNotes({l}:{l:"en"|"fr"}){
  </>;
 }
 
-type Ho={handoverId:string;patientId:string|null;status:string;situation:string|null;submittedAt:string|null};
+type Ho={handoverId:string;receiverId?:string|null;patientId:string|null;status:string;situation:string|null;submittedAt:string|null};
 /** Drawn handover record (Accept by another person, Print, Message, Patients on this ward). The unit's handovers are read from M10
- *  (nursing handovers, scope=unit; nursing_handover:read on the server). Accepting is done per handover on the nursing handover screen,
- *  so Accept and Print stay off here. */
+ *  (nursing handovers, scope=unit; nursing_handover:read on the server). Accept is offered to the person the handover was given to. */
 function HandoverDetail({l}:{l:"en"|"fr"}){
  const w=(x:string)=>w14(l,x);
  const off=l==="fr"?"Aucune relève à accepter.":"No handover to accept.";
+ const me=useCurrentStaff(),staff=useWardNames();
  const [list,setList]=useState<Ho[]|"off"|null>(null);
  const [turn,setTurn]=useState(0);const [busy,setBusy]=useState(false);const [msg,setMsg]=useState<string|null>(null);
  const [cmd]=useState(()=>new Map<string,string>());
@@ -130,9 +130,11 @@ function HandoverDetail({l}:{l:"en"|"fr"}){
  useAutoRefresh(()=>setTurn(x=>x+1),!busy);
  const items=Array.isArray(list)?list:[];
  const [open,setOpen]=useState<string|null>(null);
- const shown=handoverShown(items,open);
- const toAccept=shown?.status==="SUBMITTED"?shown:undefined;
- // Accept: the nursing handover acknowledge command (M10); the server refuses the author (another person accepts) and the wrong unit.
+ const shown=handoverShown(items,open,me);
+ // Only the person it was given to may accept: anybody else is told whom it waits for, instead of a button the service refuses.
+ const toAccept=mayAcceptHandover(shown,me)?shown:undefined;
+ const waitsFor=shown?.status==="SUBMITTED"&&!toAccept&&shown.receiverId?shown.receiverId:null;
+ // Accept: the nursing handover acknowledge command (M10); the server accepts it only from the person it was given to.
  const accept=async()=>{
   if(!toAccept)return;
   const id=toAccept.handoverId;if(!cmd.has(id))cmd.set(id,uuidV4());
@@ -148,9 +150,9 @@ function HandoverDetail({l}:{l:"en"|"fr"}){
   <button key="o" type="button" className="button-secondary b" aria-pressed={shown?.handoverId===h.handoverId} onClick={()=>{setMsg(null);setOpen(h.handoverId);}}><FileText aria-hidden="true"/><span>{tw(l,["Open","Ouvrir"])}</span></button>]}));
  const failed=l==="fr"?"Les relèves n'ont pas pu être lues pour votre rôle.":"Handovers could not be read for your role.";
  return <Card id="wh-detail" title={w("Handover detail")} actions={<div className="cx-row">
-  <button type="button" className="button-primary b" disabled={!toAccept||busy} title={toAccept?undefined:off} onClick={()=>void accept()}><Check aria-hidden="true"/>{w("Accept")}</button>
+  {!waitsFor&&<button type="button" className="button-primary b" disabled={!toAccept||busy} title={toAccept?undefined:off} onClick={()=>void accept()}><Check aria-hidden="true"/>{w("Accept")}</button>}
   <button type="button" className="button-secondary b" disabled={!items.length} onClick={()=>window.print()}><Printer aria-hidden="true"/>{w("Print")}</button></div>}>
-  <p className="fnote">{w("Another person accepts.")}</p>{msg&&<p className="fnote" role="status">{msg}</p>}
+  <p className="fnote">{waitsFor?tw(l,["Waits for ","En attente de "])+staff(waitsFor)+".":w("Another person accepts.")}</p>{msg&&<p className="fnote" role="status">{msg}</p>}
   <h3>{w("Message")}</h3>{list===null?<Empty>{l==="fr"?"Chargement…":"Loading…"}</Empty>:list==="off"?<Empty>{failed}</Empty>:shown?.situation?<><p><b>{shown.patientId?patientLabel(who[shown.patientId],l):"—"}</b>{shown.submittedAt?" · "+showTime(shown.submittedAt):""}</p><p>{shown.situation}</p></>:<Empty>{w("Nothing here.")}</Empty>}
   <Table caption={w("Patients on this ward")} cols={[w("Bed"),w("Patient"),w("Alerts"),w("State"),""]} rows={rows}/>
   {items.length===100&&<p className="fnote">{tw(l,["Only the 100 latest are shown.","Seules les 100 dernières sont affichées."])}</p>}

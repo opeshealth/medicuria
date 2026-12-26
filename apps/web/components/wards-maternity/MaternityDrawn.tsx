@@ -36,7 +36,7 @@ import {api,type Row as EpisodeRow} from "../../lib/specialty/client";
 import {handOffEpisode} from "../../lib/specialty/task-context";
 import {readBoards} from "../../lib/beds/read-boards";
 import {PatientCombobox,patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
-import {OutsideShell} from "../app-shell/ShellControls";
+import {OutsideShell,useBedsPage,useRefusedScreen} from "../app-shell/ShellControls";
 import {CriticalAlert,CriticalAlerts,StateMessage} from "../dashboards/kit";
 import {useNurseSheet} from "../nursing/NursePrintSheet";
 import {Card,Cols,Empty,Head,Kpis,Line,SearchBox,Table,cx,tileGridClass} from "../drawn-work/DrawnWork";
@@ -64,7 +64,7 @@ const T={
   printList:"Print list",exportList:"Export",
   labour:"Labour ward — maternity beds",labourSub:"Women on the maternity ward, from the bed board. Bed data alone does not say who is in labour.",
   bed:"Bed",patient:"Patient",state:"State",sinceBed:"Since",occupied:"Occupied",free:"Free",noBeds:"No maternity ward bed is shown.",
-  openBoard:"Open the bed board",
+  openBoard:"Open the bed board",openInpatients:"Open inpatients",
   births:"Births and newborns",birthsSub:"A birth is recorded from the woman's row on the Labour ward. The blank forms can be printed here.",
   birthRecord:"Delivery record (assessment & treatment)",birthRecordHint:"Obstetrics treatment screen: delivery summary, blood loss, newborn APGAR and immediate newborn care.",
   partographForm:"Partograph worksheet (blank form)",birthRegisterForm:"Delivery and birth register (blank form)",birthNoticeForm:"Birth notification (blank form)",
@@ -82,7 +82,7 @@ const T={
   printList:"Imprimer la liste",exportList:"Exporter",
   labour:"Salle d’accouchement — lits de maternité",labourSub:"Les femmes du service de maternité, d’après le tableau des lits. Le lit seul ne dit pas qui est en travail.",
   bed:"Lit",patient:"Patiente",state:"État",sinceBed:"Depuis",occupied:"Occupé",free:"Libre",noBeds:"Aucun lit de maternité n’est affiché.",
-  openBoard:"Ouvrir le tableau des lits",
+  openBoard:"Ouvrir le tableau des lits",openInpatients:"Ouvrir les patients hospitalisés",
   births:"Naissances et nouveau-nés",birthsSub:"Une naissance se note depuis la ligne de la patiente en salle de travail. Les formulaires vierges s’impriment ici.",
   birthRecord:"Dossier d’accouchement (évaluation et traitement)",birthRecordHint:"Écran de traitement obstétrical : résumé de l’accouchement, pertes sanguines, APGAR et soins immédiats du nouveau-né.",
   partographForm:"Feuille de partogramme (formulaire vierge)",birthRegisterForm:"Registre d’accouchement et de naissance (formulaire vierge)",birthNoticeForm:"Avis de naissance (formulaire vierge)",
@@ -111,6 +111,7 @@ function csv(name:string,head:string[],rows:(string|number)[][]){
 export function MaternityDrawn({view="anc",id}:{view?:MaternityView;id?:string}={}){
  useFacilityProfile();
  const [locale,setLocale]=useShellLanguage(); const t=T[locale];
+ const bedsPage=useBedsPage(),noEnrolment=useRefusedScreen("M17-S02"),noVisitScreen=useRefusedScreen("M17-P01-S03"),noBirthScreen=useRefusedScreen("M17-P01-S02");
  const [ancPhase,setAncPhase]=useState<Phase>("loading");
  const [episodes,setEpisodes]=useState<EpisodeRow[]>([]);
  const [query,setQuery]=useState("");
@@ -265,7 +266,7 @@ export function MaternityDrawn({view="anc",id}:{view?:MaternityView;id?:string}=
 
  const printBtn=<button type="button" className="button-secondary b" disabled={ancPhase!=="ready"} onClick={()=>ancSheet.print(t.anc)}><Printer aria-hidden="true"/><span>{t.printList}</span></button>;
  const exportBtn=<button type="button" className="button-secondary b" disabled={ancPhase!=="ready"} onClick={()=>csv("antenatal-care.csv",[t.woman,t.status,t.since,t.nextDue,t.followupsDue],ancRows)}><Download aria-hidden="true"/><span>{t.exportList}</span></button>;
- const boardLink=<Link className="button-secondary b" href={screenPath("M04-S04")}><BedDouble aria-hidden="true"/><span>{t.openBoard}</span></Link>;
+ const boardLink=<Link className="button-secondary b" href={bedsPage.href}><BedDouble aria-hidden="true"/><span>{bedsPage.board?t.openBoard:t.openInpatients}</span></Link>;
 const w=(s:string)=>w14(locale,s);
   const why=(en:string,fr:string)=>pick(locale,en,fr);
   /** Said wherever a list stops at its page, so nobody takes it for the whole register. */
@@ -485,7 +486,7 @@ const w=(s:string)=>w14(locale,s);
       <span className="cx-count" role="status">{shown.length} / {episodes.length}</span>
      </div>
      <div className="cx-row" style={{paddingInline:14}}>
-      <Link className="button-secondary b" href={screenPath("M17-S02")}><ClipboardCheck aria-hidden="true"/><span>{why("Specialty enrolment","Inscription en spécialité")}</span></Link>
+      {!noEnrolment&&<Link className="button-secondary b" href={screenPath("M17-S02")}><ClipboardCheck aria-hidden="true"/><span>{why("Specialty enrolment","Inscription en spécialité")}</span></Link>}
       {printBtn}{exportBtn}
      </div>
      <Line>{t.registerHint}</Line>
@@ -508,7 +509,7 @@ const w=(s:string)=>w14(locale,s);
      {matRead&&!ancPreg&&!matErr&&<Line>{why("No pregnancy is registered for this woman yet.","Aucune grossesse n'est encore enregistrée pour cette patiente.")}</Line>}
     </Card>
     {ancPreg&&<MaternityPaidFirst pregnancyId={ancPreg.pregnancyId} lang={locale} recorded={visits.length}/>}
-    <Card id="anc-visits" title={w("Visits")} actions={<div className="cx-row">{!ancPreg?.closedAt&&formOpener("visit",Baby,true)}{e&&<Link className="button-secondary b" href={screenPath("M17-P01-S03")} onClick={()=>handOffEpisode(e.id)}><ClipboardCheck aria-hidden="true"/><span>{t.open}</span></Link>}</div>}>
+    <Card id="anc-visits" title={w("Visits")} actions={<div className="cx-row">{!ancPreg?.closedAt&&formOpener("visit",Baby,true)}{e&&!noVisitScreen&&<Link className="button-secondary b" href={screenPath("M17-P01-S03")} onClick={()=>handOffEpisode(e.id)}><ClipboardCheck aria-hidden="true"/><span>{t.open}</span></Link>}</div>}>
      <Table caption={w("Visits")} cols={[w("Date"),w("Weeks"),w("Pressure"),w("Weight"),w("Fundal height"),w("Fetal heart"),w("Note"),w("Next")]} rows={visits.map(x=>({key:x.visitId,cells:[
       showTime(x.visitedAt),x.gestationWeeks==null?"—":String(x.gestationWeeks),x.alert?<span key="p"><span className="pill warn">{why("Check now","À vérifier")}</span> {x.bloodPressure}</span>:x.bloodPressure,String(x.weightKg),x.fundalHeightCm==null?"—":String(x.fundalHeightCm),x.fetalHeartRate==null?"—":String(x.fetalHeartRate),x.note??"—",x.nextVisitOn?showDate(x.nextVisitOn,locale):"—"]}))}/>
      {ancPreg&&readNote("visits",()=>void loadVisits(ancPreg.pregnancyId))}
@@ -587,7 +588,7 @@ const w=(s:string)=>w14(locale,s);
     <Card id="mat-forms" title={t.births}>
      <small>{t.birthsSub}</small>
      <div className={tileGridClass}>
-      <Link className="cx-tile" href={screenPath("M17-P01-S02")}><span aria-hidden="true"><ClipboardCheck/></span><div><b>{t.birthRecord}</b><small>{t.birthRecordHint}</small></div></Link>
+      {!noBirthScreen&&<Link className="cx-tile" href={screenPath("M17-P01-S02")}><span aria-hidden="true"><ClipboardCheck/></span><div><b>{t.birthRecord}</b><small>{t.birthRecordHint}</small></div></Link>}
       <a className="cx-tile" href="/ui/printables/specialty-team/labor-monitoring-partograph-worksheet" target="_blank" rel="noreferrer"><span aria-hidden="true"><HeartPulse/></span><div><b>{t.partographForm}</b><small>{t.blankForm}</small></div></a>
       <a className="cx-tile" href="/ui/printables/specialty-team/delivery-and-birth-register" target="_blank" rel="noreferrer"><span aria-hidden="true"><Baby/></span><div><b>{t.birthRegisterForm}</b><small>{t.blankForm}</small></div></a>
       <a className="cx-tile" href="/ui/printables/specialty-team/birth-notification-document" target="_blank" rel="noreferrer"><span aria-hidden="true"><Baby/></span><div><b>{t.birthNoticeForm}</b><small>{t.blankForm}</small></div></a>

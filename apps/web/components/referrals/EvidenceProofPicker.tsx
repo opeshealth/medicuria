@@ -12,7 +12,7 @@ const T={
  en:{choose:"Select an issued proof",none:"No issued proof is waiting for this step. Record one under Authority evidence on Referral preparation.",
   failed:"The evidence register could not be read. This does not mean there is no proof.",denied:"Your job cannot read the issued proofs. Medical records keeps them: ask there for the reference and enter it below.",manual:"Enter a proof reference by hand",ref:"Proof reference",until:"valid until",issued:"Issued proof"},
  fr:{choose:"Choisir une preuve émise",none:"Aucune preuve émise pour cette étape. Enregistrez-en une sous Preuves d'autorité, dans Préparation d'une référence.",
-  failed:"Le registre des preuves n'a pas pu être lu. Cela ne signifie pas qu'aucune preuve n'existe.",denied:"Votre fonction ne peut pas lire les preuves émises. Le service des dossiers médicaux les garde : demandez-lui la référence et saisissez-la ci-dessous.",manual:"Saisir une référence de preuve à la main",ref:"Référence de la preuve",until:"valide jusqu'au",issued:"Preuve émise"}
+  failed:"Le registre des preuves n'a pas pu être lu. Cela ne signifie pas qu'aucune preuve n'existe.",denied:"Votre fonction ne peut pas lire les preuves émises. Le bureau des dossiers les garde : demandez-lui la référence et saisissez-la ci-dessous.",manual:"Saisir une référence de preuve à la main",ref:"Référence de la preuve",until:"valide jusqu'au",issued:"Preuve émise"}
 } as const;
 export type IssuedProof={proofId:string;patientRef:string;recipientFacility:string;validUntil:string};
 const text=(v:unknown)=>typeof v==="string"?v:"";

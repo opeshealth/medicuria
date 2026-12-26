@@ -3,6 +3,7 @@
 import {newIntentKey} from "../../lib/clinical-bff";
 import {parseQueue,type QueueTicket} from "../../lib/dashboards/doctor.mjs";
 import {OWN_CONSULTATIONS_API,postQueueAction,QUEUE_API} from "../../lib/consultation/queue-client";
+import {confirmStart,type StartProblem} from "../../lib/consultation/start-lookup.mjs";
 import {ownConsultations,queueCommand,sameCommand,sendQueueCommand,type OwnConsultation,type QueueAction,type QueueCommand,type QueueOutcome} from "../../lib/consultation/queue-commands.mjs";
 
 /**
@@ -89,4 +90,17 @@ export async function startConsultation(ticket:{entryId:string;revision:number},
  const command=kept&&sameCommand(kept,ticket,"START")?kept:queueCommand(ticket,"START",newIntentKey());
  const outcome=await sendQueueCommand(command,body=>postQueueAction(command.entryId,body));
  return {outcome,command:outcome.kind==="unreachable"?command:null};
+}
+
+/**
+ * One press on "Consult", the same for every button of the consultation pages: START is sent, and when the answer is lost or a refusal, the doctor's
+ * own consultations say whether it started all the same. `started` is the consultation to open. Otherwise `problem` says why, `stale` that the queue
+ * had moved on, and `command` is the one to repeat at the next press (kept only while it is unknown, so nothing is recorded twice).
+ */
+export async function consultTicket(ticket:QueueTicket,kept:QueueCommand|null,options?:{live?:()=>boolean;tries?:number;pauseMs?:number}):Promise<
+ {started:OwnConsultation;problem?:undefined;stale?:undefined;command:null}|{started:null;problem:Exclude<StartProblem,"unread">;stale:boolean;command:QueueCommand|null}>{
+ const {outcome,command}=await startConsultation(ticket,kept);
+ if(outcome.kind==="done")return {command:null,started:{entryId:ticket.entryId.toLowerCase(),patientId:ticket.patientId,encounterId:outcome.receipt.encounterId??ticket.encounterId??"",hasTriage:ticket.triageCaseId!==null,startedAt:null,pointNameEn:"",pointNameFr:""}};
+ const found=await confirmStart(ticket.entryId,outcome,readOwnTickets,options);
+ return found.kind==="started"?{started:found.ticket,command:null}:{started:null,problem:found.kind,stale:outcome.kind==="stale",command};
 }

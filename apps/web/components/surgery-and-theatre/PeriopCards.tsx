@@ -13,7 +13,7 @@ import {facilityClock,facilityDayOf,facilityInstant,showTime} from "../../lib/fa
 import {Empty,Table} from "../drawn-work/DrawnWork";
 import {FormDialog,Kv,pick,type FieldSpec,type L} from "../drawn-work/DrawnKit";
 import {w13} from "../drawn-work/words13";
-import {colleague,useStaffNames} from "../notes/use-staff-names";
+import {colleague,staffName,useStaffNames} from "../notes/use-staff-names";
 import {useCurrentStaff} from "../app-shell/CurrentStaff";
 import {cssdError,newCommand,post,useCssd} from "./cssd-data";
 import {NowInput} from "./NowInput";
@@ -227,6 +227,20 @@ export function MedicationCard({caseId,lang,canRecord}:{caseId:string;lang:L;can
     setForm(null);void list.reload();return null;
    }}/>}
  </>;
+}
+
+/** The same medicines on the printed anaesthesia record. A corrected entry stays, struck through; a list that cannot be read is said, never left out. */
+export function MedicationPaper({caseId,lang}:{caseId:string;lang:L}){
+ const w=(s:string)=>w13(lang,s);
+ const list=useCssd<{items:Medication[]}>(path(caseId,"medications")),staff=useStaffNames();
+ const rows=list.data?.items??[],corrected=new Set(rows.map(r=>r.correctsId).filter(Boolean));
+ if(list.phase==="loading")return <p>{pick(lang,"Loading…","Chargement…")}</p>;
+ if(list.phase!=="ready")return <p role="alert"><b>{pick(lang,"The medicines given could not be read. This paper is not complete.","Les médicaments donnés n’ont pas pu être lus. Ce document n’est pas complet.")}</b></p>;
+ if(rows.length===0)return <p>{w("Nothing recorded.")}</p>;
+ return <table><thead><tr>{["Time","Medicine or fluid","Dose and route","Given by"].map(c=><th key={c}>{w(c)}</th>)}</tr></thead>
+  <tbody>{rows.map(m=>{const old=corrected.has(m.entryId),cell=(v:string)=>old?<s>{v}</s>:v;return <tr key={m.entryId}><td>{showTime(m.givenAt)}</td>
+   <td>{cell(m.name)}{old?" · "+pick(lang,"corrected","corrigé"):""}{m.correctsId?" · "+pick(lang,"correction","correction")+(m.correctionReason?": "+m.correctionReason:""):""}</td>
+   <td>{cell(m.dose+" · "+routeWord(lang,m.route))}</td><td>{staffName(staff,m.givenBy,lang)}</td></tr>;})}</tbody></table>;
 }
 
 /** One reading of the anaesthesia record, with the label of its configured field. */

@@ -8,6 +8,7 @@ import {usePreview} from "../../drawn-support/DualPreview";
 import {showDate,useFacilityProfile,showTime} from "../../../lib/facility-profile";
 import {SPEC} from "../../../lib/identity-and-access/admin-it/spec";
 import {TEXT} from "../../../lib/identity-and-access/admin-it/text";
+import {emptyWords} from "../../../lib/app-shell/empty-chart.mjs";
 import {bi,fieldLabel,notYoursList,roleWords,type LogLine,type RoleKey} from "../../../lib/identity-and-access/admin-it/model";
 import {Bars,Btn,Card,Empty,Head,Ico,Kv,NotConnected,Pill,Timeline,cx,stateText} from "./ui";
 import {ViewerAccess} from "../../../lib/app-shell/viewer-access";
@@ -85,12 +86,12 @@ export function HomePage({role,user,profile,job}:{role:RoleKey;user?:string|null
        <td data-l={t.where}><div>{nameOf(x.page)}</div></td>
        <td data-l={t.state}><div>{"code" in x.state?<Pill code={x.state.code} lang={lang}/>:<span className="pill warn">{bi(x.state.words,lang)}</span>}</div></td>
        <td><div><Btn label={t.open} icon="eye" onClick={()=>router.push(x.href)}/></div></td></tr>)}</tbody></table></div>
-      :<Empty text={loading?t.loading:t.nothingWaiting}/>}
+      :<Empty text={emptyWords({loading,unread},t,t.nothingWaiting)} icon={loading||unread?"alert-circle":undefined}/>}
     </Card>
     <div className="grid2">
-     <Card title={t.byArea}><Bars items={bars} empty={t.nothingYet}/></Card>
+     <Card title={t.byArea}><Bars items={bars} empty={emptyWords({loading,unread},t,t.nothingWaiting)}/></Card>
      {/* These lines come from the lists above; the activity log holds everything, for the jobs that may read it. */}
-     <Card title={t.latest} extra={statuses?.["M34.activity"]==="available"&&<Btn label={fr?"Journal d’activité":"Activity log"} icon="history" onClick={()=>router.push("/workforce/activity-log")}/>}><Timeline lines={latest} empty={t.nothingYet}/></Card>
+     <Card title={t.latest} extra={statuses?.["M34.activity"]==="available"&&<Btn label={fr?"Journal d’activité":"Activity log"} icon="history" onClick={()=>router.push("/workforce/activity-log")}/>}><Timeline lines={latest} empty={emptyWords({loading,unread},t,t.nothingRecorded)}/></Card>
     </div>
    </div>
   </div>
@@ -111,7 +112,7 @@ export function ReportsPage({role,profile}:{role:RoleKey;profile?:string|null}){
    const cols=s.f.slice(0,3);
    return <Card key={p} title={name} extra={<Btn label={t.register} icon="printer" haspopup disabled={ph!=="ready"||!rows.length}
      onClick={()=>preview.open({title:t.registerPaper+" · "+name.toUpperCase(),table:{columns:[...cols.map(c=>fieldLabel(c,lang)),t.state],rows:rows.map(r=>[...cols.map(c=>r.v[c.k]||""),stateText(r.st,lang)])}})}/>}>
-    {ph==="ready"?<Bars items={states.map(k=>[stateText(k,lang),rows.filter(r=>r.st===k).length] as [string,number])} empty={t.nothingYet}/>
+    {ph==="ready"?<Bars items={states.map(k=>[stateText(k,lang),rows.filter(r=>r.st===k).length] as [string,number])} empty={t.nothingRecorded}/>
      :<Empty text={ph==="loading"||!ph?t.loading:ph==="none"?t.notConnected:ph==="forbidden"?t.notYoursLine(notYoursList([p],lang)):t.notRead} icon="alert-circle"/>}
    </Card>;})}</div>
   {preview.node}

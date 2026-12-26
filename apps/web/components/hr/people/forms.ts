@@ -19,6 +19,17 @@ const local=(message:string):Failure=>({ok:false,kind:"invalid",status:0,code:"l
 /** An amount as the pay service takes it; null when it is refused ("250.000" is never 250). */
 const amountOf=(typed:string|undefined)=>typedMajor(typed??"",facilityCurrencyCode());
 const badAmount=(env:Env)=>local(env.t(AMOUNT_WORDS.en,AMOUNT_WORDS.fr));
+/** The filled fields of a register entry. Its amounts are kept as they are written, so each is read first: "250.000" is refused with the name of its field. */
+export function recordFields(c:Collection,v:Record<string,string|undefined>,env:Env):Record<string,string>|Failure{
+ const kept=clean(v);
+ for(const f of c.fields)if(f.type==="money"&&kept[f.k]){
+  const amount=amountOf(kept[f.k]);
+  if(amount===null)return local(pick(f.l,env.lang)+": "+env.t(AMOUNT_WORDS.en,AMOUNT_WORDS.fr));
+  kept[f.k]=amount;
+ }
+ return kept;
+}
+const refusedFields=(x:Record<string,string>|Failure):x is Failure=>(x as Failure).ok===false;
 
 export function fieldOf(f:Field,lang:Lang,req?:boolean):FormField{
  const base={k:f.k,label:pick(f.l,lang),req:req??!!f.req};
@@ -109,10 +120,10 @@ export function createSpec(c:Collection,env:Env,o:{staffId?:string;own?:boolean;
   };
  }
  if((RECORD_KINDS as readonly string[]).includes(c.key)){
-  run=(v,key)=>{const {staff,...rest}=v;return call("POST","staff-records",{key,body:{kind:c.key,staffId:o.staffId??(staff||undefined),fields:clean(rest)}});};
+  run=async(v,key)=>{const {staff,...rest}=v,fields=recordFields(c,rest,env);if(refusedFields(fields))return fields;return call("POST","staff-records",{key,body:{kind:c.key,staffId:o.staffId??(staff||undefined),fields}});};
   // a person's own letter or data request: the service takes the staff member from the signed-in account (POST /me/staff-records)
   if((self||own)&&(SELF_RECORD_KINDS as readonly string[]).includes(c.key))
-   run=(v,key)=>{const {staff:_s,...rest}=v;return call("POST","me/staff-records",{key,body:{kind:c.key,fields:clean(rest)}});};
+   run=async(v,key)=>{const {staff:_s,...rest}=v,fields=recordFields(c,rest,env);if(refusedFields(fields))return fields;return call("POST","me/staff-records",{key,body:{kind:c.key,fields}});};
  }
  if(c.key==="cover")note=t("Sending opens a new draft of the latest published roster for that day. Place the replacement in the draft and submit it: another person reviews it before it is published. The reason is not stored by the roster.","L’envoi ouvre un nouveau brouillon du dernier planning publié pour ce jour. Placez le remplaçant dans le brouillon et soumettez-le : une autre personne le vérifie avant publication. Le motif n’est pas enregistré par le planning.");
  // One's own advance: the service takes the person from the sign-in, and somebody else decides.
@@ -298,7 +309,8 @@ export function actionSpec(c:Collection,a:Action,r:Row,env:Env,done:()=>void):Fo
  if((RECORD_KINDS as readonly string[]).includes(c.key)&&r.version!==undefined){
   // A person's own step (their review, explanation or expenses) has its own address: the general one is for those who decide.
   const path=env.role==="self"||r.own?"me/staff-records":"staff-records";
-  run=(v,key)=>{const {note,...rest}=v;return call("POST",`${path}/${r.id}/steps`,{key,body:{expectedVersion:r.version,action:a.k,note:(note??"").trim()||undefined,fields:clean(rest)}});};
+  run=async(v,key)=>{const {note,...rest}=v,fields=recordFields(c,rest,env);if(refusedFields(fields))return fields;
+   return call("POST",`${path}/${r.id}/steps`,{key,body:{expectedVersion:r.version,action:a.k,note:(note??"").trim()||undefined,fields}});};
  }
  // The drawn approve / refuse steps of the lists the service already decides (all take {expectedVersion, approve, note});
  // the person who raised the record never decides it (checked by the service and PostgreSQL).

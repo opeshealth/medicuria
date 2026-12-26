@@ -176,6 +176,21 @@ test("Consult next patient on the Consultations page starts the first waiting pa
  assert.deepEqual(calls,["START"]);assert.equal(opened?.patientId,P);assert.equal(opened?.encounterId,V);
  await page.close();
 });
+/** The same rule as "Consult" on a row: the answer is lost, the service holds the start, and the consultation opens by itself. */
+test("Consult next patient on the Consultations page: a lost answer opens the consultation that was started",async()=>{
+ serve({queue:[ticket()]});const served=globalThis.fetch;let started=false,opened=null;
+ globalThis.fetch=async(input,init={})=>{const p=String(input?.url??input);
+  if(/consultation\/queue\/[^?]+$/.test(p)&&init.method==="POST"){started=true;return new Response("{}",{status:503});}
+  if(/scope=mine-in-consultation/.test(p))return new Response(JSON.stringify({entries:started?[ticket({state:"IN_CONSULTATION",startedAt:"2026-12-24T08:10:00Z"})]:[],truncated:false}),{status:200,headers:{"content-type":"application/json"}});
+  return served(input,init);};
+ const {ConsultationsPage}=loader(false)("apps/web/components/encounters/ConsultationsPage.tsx");
+ const page=await show(h(ConsultationsPage,{lang:"en",own:[],ownPhase:"ready",onResume:e=>{opened=e;},queueHref:"/q"}));
+ await press(page.button("Consult next patient"));await wait(300);
+ assert.equal(started,true);assert.equal(opened?.patientId,P);assert.equal(opened?.encounterId,V);
+ await page.close();
+ // Every start of the consultation pages goes through the one helper.
+ for(const f of ["ConsultationsPage","EncounterOverview"]){const s=readFileSync(path.join(root,"apps/web/components/encounters/"+f+".tsx"),"utf8");assert.match(s,/consultTicket\(/);assert.doesNotMatch(s,/startConsultation\(/);}
+});
 test("Admit is a form over the consultation: a reason and one press; without a reason nothing is sent",async()=>{
  serve();const {AdmitDrawer}=loader(false)("apps/web/components/encounters/AdmitDrawer.tsx");
  const page=await show(h(AdmitDrawer,{patient:P,encounter:V,name:"Synthetic One",lang:"en",onClose(){}}));
@@ -546,7 +561,48 @@ test("Consult next patient: a lost answer opens the consultation this doctor sta
 /** The prescription form is longer than the screen: "Read the patient's allergies…" stood above the fields while the doctor looked at the button. */
 test("the answer of a consultation form is brought into view",()=>{
  const s=readFileSync(path.join(root,"apps/web/components/consultation/ConsultationDrawers.tsx"),"utf8");
- assert.match(s,/if\(feedback\)answer\.current\?\.scrollIntoView\?\.\(\{block:"nearest"\}\);\},\[feedback\]\)/);assert.match(s,/\{feedback&&<div ref=\{answer\}/);
+ assert.match(s,/else answer\.current\?\.scrollIntoView\?\.\(\{block:"nearest"\}\);/);assert.match(s,/\{feedback&&<div ref=\{answer\}/);
+});
+/** The view went back to the words at the top while the reason was asked far below them. */
+test("Prescribe: when a reason is asked the view goes to its field, also after a press without it; any other answer is shown at the top",async()=>{
+ const seen=[],own=Object.getOwnPropertyDescriptor(dom.window.Element.prototype,"scrollIntoView");
+ dom.window.Element.prototype.scrollIntoView=function(){seen.push(this.id||"answer");};
+ try{
+  const {page,send}=await stopped({matches:[{allergyId:H,substance:"Paracetamol",kind:"SAME_SUBSTANCE",family:null}]});
+  await send();assert.equal(seen.at(-1),"cvw-rx-match");
+  await type("#cvw-rx-match","Taken before without harm");await send();assert.equal(seen.at(-1),"cvw-rx-stop");
+  seen.length=0;await send();assert.equal(seen.at(-1),"cvw-rx-stop","a press without the reason shows the field again");
+  await type("#cvw-rx-stop","BENEFIT_OUTWEIGHS_RISK");await send();assert.equal(seen.at(-1),"answer");await page.close();
+ }finally{if(own)Object.defineProperty(dom.window.Element.prototype,"scrollIntoView",own);else delete dom.window.Element.prototype.scrollIntoView;}
+});
+/** Inpatients > Order or prescribe opened the order list, and "New order" there asked for the patient again. */
+test("Order or prescribe: New order goes on with the patient and the visit it was opened for; opened from the menu it hands over nobody",async()=>{
+ serve();
+ const {MedicationWorkbench}=real("apps/web/components/medication/MedicationWorkbench.tsx"),{handOffActivePatient,takeActivePatient}=real("apps/web/lib/patient-context/active-patient.ts"),m08=real("apps/web/lib/medication-prescribing/task-context.ts");
+ const next=()=>{const seed=m08.takeContext();return takeActivePatient(seed?.patient?{patient:seed.patient}:null);};
+ const link=()=>[...document.querySelectorAll("a")].find(a=>a.textContent.trim()==="New order"),stay=e=>e.preventDefault();
+ const go=async over=>act(async()=>{link().dispatchEvent(new dom.window.MouseEvent("click",{bubbles:true,cancelable:true,button:0,...over}));});
+ document.addEventListener("click",stay);
+ try{
+  handOffActivePatient({patient:P,encounter:V,target:"M08-S01"});
+  const page=await show(h(MedicationWorkbench,{screen:"M08-S01"}));
+  await go({ctrlKey:true});assert.equal(next(),null,"a new tab leaves nothing behind for the next page here");
+  await go();const got=next();assert.equal(got?.patient,P);assert.equal(got.encounter,V);await page.close();
+  const menu=await show(h(MedicationWorkbench,{screen:"M08-S01"}));await go();assert.equal(next(),null);await menu.close();
+ }finally{document.removeEventListener("click",stay);}
+});
+test("Notes: a visit with more than fifty notes offers every one of them, and a page that fails is not shown as the whole list",async()=>{
+ const id=n=>"d0000000-0000-4000-8000-"+String(n).padStart(12,"0"),row=n=>({id:id(n),status:"SIGNED",title:"Note "+n,confidential:false});
+ let down=false;serve();
+ globalThis.fetch=async a=>{const later=String(a).includes("afterId");return new Response(JSON.stringify({patientId:P,encounterId:V,data:later?{notes:[row(51)],nextId:null}:{notes:Array.from({length:50},(_,i)=>row(i+1)),nextId:id(50)}}),{status:later&&down?503:200});};
+ const {NotePicker}=real("apps/web/components/shared-pickers/pickers.tsx"),picks=()=>[...document.querySelectorAll("#np option")].map(o=>o.textContent);
+ const page=await show(h(NotePicker,{id:"np",patient:P,encounter:V,value:"",onChange(){}}));
+ assert.equal(picks().length,52);assert.ok(picks().some(x=>x.includes("Note 51")));await page.close();
+ down=true;const bad=await show(h(NotePicker,{id:"np",patient:P,encounter:V,value:"",onChange(){}}));
+ assert.equal(picks().length,1);assert.match(bad.host.textContent,/Note index unavailable/);await bad.close();
+ // The three other places that look for a note of the visit read every page as well.
+ for(const f of ["components/notes/NoteWorkbench.tsx","components/dashboards/doctor/pages/ReferralsPage.tsx","lib/referrals/letter.ts"])
+  assert.match(readFileSync(path.join(root,"apps/web",f),"utf8"),/everyPage(<[^(]+>)?\([^;]*note-index"/,f);
 });
 /** A result on a phone: words were one letter per line and the critical line was cut. */
 test("a result on a phone keeps whole words, and its allergy and critical lines wrap",()=>{
@@ -627,4 +683,56 @@ test("Consultation page: refused reads are not sent; the admission asked for and
   assert.match(page.host.querySelector("[data-follow-ups]")?.textContent??page.host.textContent,/Check the wound/);assert.doesNotMatch(page.host.textContent,/Someone else/);
   await page.close();
  }
+});
+/** These services name a refusal in `error`. */
+const refusing=(match,status,error)=>{const served=globalThis.fetch;globalThis.fetch=async(input,init)=>match.test(String(input?.url??input))?new Response(JSON.stringify({error}),{status,headers:{"content-type":"application/json"}}):served(input,init);};
+test("Refer: the button waits until the notes of the visit are read, and says so",async()=>{
+ serve(referrals());const served=globalThis.fetch;let answer;const notes=new Promise(r=>{answer=r;});
+ globalThis.fetch=async(input,init)=>{if(/note-index/.test(String(input?.url??input)))await notes;return served(input,init);};
+ const page=await referral(),button=anyButton("Reading the notes of this visit…");
+ assert.ok(button,"the button says what it waits for");assert.equal(button.disabled,true);assert.doesNotMatch(document.body.textContent,/Choose the visit and its signed summary note/);
+ answer();await wait(300);await press(anyButton("Sign and send referral"));await wait(300);
+ assert.deepEqual(steps(),["create","action/R/authorize","action/R/send"]);await page.close();
+});
+test("Refer: an unsigned note is answered with \"sign it first\" and the way to that note",async()=>{
+ serve(referrals());refusing(/proxy\/create$/,409,"document_not_signed");const served=globalThis.fetch;
+ globalThis.fetch=async(input,init)=>/note-index/.test(String(input?.url??input))?new Response(JSON.stringify({patientId:P,encounterId:V,data:{notes:[{id:N,title:"Untitled draft",status:"DRAFT",confidential:false}]}}),{status:200}):served(input,init);
+ const page=await referral();await type("#rp-note",N);await press(anyButton("Sign and send referral"));await wait(300);
+ assert.match(document.body.textContent,/This note is not signed yet, so nothing was sent\. Sign it first/);assert.doesNotMatch(document.body.textContent,/document_not_signed/);
+ const way=[...document.querySelectorAll("a")].find(a=>/Open the note to sign it/.test(a.textContent));assert.ok(way);assert.ok(!way.getAttribute("href").includes(N),"no number in the address");
+ await page.close();
+});
+for(const [status,attends] of [["TRANSFERRED",true],["ACCEPTED",false]])test("An own referral "+status+": the attendance is "+(attends?"recorded in the open referral, on its proof":"announced for later, without a button that leads nowhere"),async()=>{
+ const F="f1000000-0000-4000-8000-000000000001",row={id:R,patient_ref:P,recipient_facility:H,reason_code:"SPECIALIST_OPINION",status,urgency:"ROUTINE",created_at:"2026-12-24T08:00:00Z",version:4};
+ const rest=referrals();
+ serve({...rest,route:(p,m)=>/proxy\/page/.test(p)?{items:[row],nextCursor:null}:/proxy\/detail\//.test(p)?row:/proxy\/(notices|registers|received)/.test(p)?[]:rest.route(p,m)});
+ const {ReferralsPage}=real("apps/web/components/dashboards/doctor/pages/ReferralsPage.tsx");
+ const page=await show(h(ReferralsPage,{lang:"en"}));await wait(400);
+ const open=[...document.querySelectorAll("table button")].find(b=>/^Open/.test(b.textContent.trim()));await press(open);await wait(300);
+ assert.ok(![...document.querySelectorAll("a")].some(a=>/Patient attended/.test(a.textContent)));
+ if(attends){
+  await press(anyButton("Patient attended"));assert.deepEqual(steps(),[]);assert.match(document.body.textContent,/Choose the proof that the patient attended first/);
+  const field=[...document.querySelectorAll("label")].find(l=>/reference/i.test(l.textContent)&&l.querySelector("input")||l.htmlFor&&document.getElementById(l.htmlFor)?.tagName==="INPUT"&&/reference/i.test(l.textContent));
+  const input=field.querySelector("input")??document.getElementById(field.htmlFor);input.id||="proof-by-hand";await type("#"+CSS_ID(input.id),F);
+  await press(anyButton("Patient attended"));await wait(300);
+  assert.deepEqual(steps(),["action/R/attend"]);assert.deepEqual(sent.at(-1).body,{expectedVersion:4,proofId:F});
+ }else{assert.equal(anyButton("Patient attended"),undefined);assert.match(document.body.textContent,/recorded here once the handover/);}
+ await page.close();
+});
+/** React ids hold characters a selector must escape. */
+function CSS_ID(id){return id.replace(/[^\w-]/g,c=>"\\"+c);}
+test("Portal: bills and a queue number that no service supplies are said plainly, never as \"no bill\"",async()=>{
+ const {pdict}=real("apps/web/lib/patient-portal/patient-i18n.ts"),{StateView}=real("apps/web/components/patient-portal/portal-core.tsx"),{QueueCallBanner}=real("apps/web/components/patient-portal/QueueCallBanner.tsx");
+ for(const lang of ["en","fr"]){
+  const t=pdict[lang];serve();refusing(/queue-status/,503,"queue_status_unavailable");
+  const page=await show(h("div",null,h(StateView,{phase:"external",code:"billing_unavailable",t,onRetry(){}}),h(QueueCallBanner,{lang,subject:"",notHere:t.queueNotHere})));await wait(300);
+  assert.ok(page.host.textContent.includes(lang==="en"?"This does not mean that you have no bill":"Cela ne veut pas dire que vous n'avez aucune facture"));
+  assert.ok(page.host.textContent.includes(lang==="en"?"Your queue number is not shown here yet":"Votre numéro de file n'est pas encore affiché ici"));
+  assert.doesNotMatch(page.host.textContent,/billing_unavailable/);assert.equal(page.host.querySelector("button"),null,"no retry that can only fail again");await page.close();
+ }
+ // A failure that passes says nothing about the number.
+ serve();refusing(/queue-status/,503,"portal_unavailable");
+ const page=await show(h(QueueCallBanner,{lang:"en",subject:"",notHere:"NOT HERE"}));await wait(300);assert.equal(page.host.textContent,"");await page.close();
+ // The first page says it beside "Work waiting", where an unpaid bill would stand.
+ assert.match(readFileSync(path.join(root,"apps/web/components/patient-portal/PatientPortal.tsx"),"utf8"),/workWaiting\}>\{bl\.code==="billing_unavailable"&&/);
 });

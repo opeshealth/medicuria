@@ -320,7 +320,7 @@ public final class MortuaryRegisterStore {
     nested.executeWithoutResult(x->messages.sendToStaff(a,"M27",UUID.nameUUIDFromBytes((cmd+"|"+who+"|release").getBytes(StandardCharsets.UTF_8)),who,
      "Release of a body: your authorisation / Sortie d’un corps : votre autorisation",
      "The documents of release "+r.recordRef()+" are checked. Open Mortuary > Release review.\nLes pièces de la sortie "+r.recordRef()+" sont vérifiées. Ouvrez Morgue > Autorisation de sortie.","en"));
-   }catch(RuntimeException e){LOG.log(System.Logger.Level.ERROR,"mortuary_release_message_not_delivered command="+cmd,e);}
+   }catch(RuntimeException e){LOG.log(System.Logger.Level.ERROR,"mortuary_release_message_not_delivered command="+cmd+" "+e.getClass().getSimpleName());}
   }
  }
  /**

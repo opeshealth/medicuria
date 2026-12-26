@@ -6388,7 +6388,7 @@
         ],
         "x-java-service-method": "service.staffOptions",
         "x-required-permission": "m22:read",
-        "description": "Active staff of the hospital with a current grant, as actorId and label. for=short-dated lists only the people the receiver may name for a delivery that expires soon, by the setting short_dated_acceptance; the caller is never in it, and it is empty when the receiver accepts alone.",
+        "description": "Active staff of the hospital with a current grant, as actorId and label. for=short-dated lists only the people the receiver may name for a delivery that expires soon, by the setting short_dated_acceptance; the caller is never in it, and it is empty when the receiver accepts alone. for=release lists the people who may release received goods (m22:adjust).",
         "parameters": [
           {
             "name": "for",
@@ -6397,7 +6397,8 @@
             "schema": {
               "type": "string",
               "enum": [
-                "short-dated"
+                "short-dated",
+                "release"
               ]
             }
           }

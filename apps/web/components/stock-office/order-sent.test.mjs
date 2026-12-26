@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {orderNumber,quoteWords,whyNotOrdered} from "./order-sent.ts";
-import {isShortDated,receiptMissing,receiptToClose,shortDatedRule} from "./receiving.ts";
+import {heldAfterReceipt,isShortDated,receiptMissing,receiptToClose,releaseJobs,shortDatedRule,waitsForRelease} from "./receiving.ts";
 const read=f=>readFileSync(new URL(f,import.meta.url),"utf8");
 const ID="0a1b2c3d-0000-4000-8000-000000000001";
 test("the order number is made from the day and the request, in the shape the service takes",()=>{
@@ -38,7 +38,16 @@ test("who accepts a short expiry follows the hospital's setting",()=>{
  assert.deepEqual(receiptMissing({...v,shortReason:""},true,true,"RECEIVER_ALONE"),["shortReason"],"the reason is asked in every case");
  const page=read("./StockDrawnPages.tsx");
  assert.ok(page.includes("staff-options?for=short-dated"));assert.ok(page.includes("(!str(r.confirmBy) || mine(r)) &&"),"only the named person sees Release");
- assert.ok(read("../../app/api/operations/proxy/[...segments]/route.ts").includes('if(v!=="short-dated")return "invalid_filter"'));
+ assert.ok(read("../../app/api/operations/proxy/[...segments]/route.ts").includes('if(v!=="short-dated"&&v!=="release")return "invalid_filter"'));
+});
+test("goods that wait after a receipt say so, with the jobs that may release them and never the receiver's own",()=>{
+ const doc={receipts:[{receipt_ref:"GRN-1",line_no:1,intake_state:"HELD"},{receipt_ref:"GRN-1",line_no:2,intake_state:null}]};
+ assert.equal(heldAfterReceipt(doc,"GRN-1","1"),true);assert.equal(heldAfterReceipt(doc,"GRN-1","2"),false);assert.equal(heldAfterReceipt(null,"GRN-1","1"),false);
+ const people=[{actorId:"A"},{actorId:"b"},{actorId:"c"},{actorId:"d"}],names=[{userRef:"a",role:"Storekeeper"},{userRef:"b",role:"Finance manager"},{userRef:"c",role:"Finance manager"}];
+ assert.equal(releaseJobs(people,names,"a",x=>x),"Finance manager");
+ assert.equal(waitsForRelease("Finance manager",false),"Held until another person releases it: Finance manager.");
+ assert.equal(waitsForRelease("",true),"Bloqué jusqu’à ce qu’une autre personne le libère.");
+ const page=read("./StockDrawnPages.tsx");assert.equal(page.split("useReleaseWords(lang)").length-1,2,"said after the receipt and in the waiting list");
 });
 test("the service decides who accepts short-dated goods, and a count is chosen, never typed",()=>{
  const dir="../../../../services/operations-core/src/main/java/org/medicuria/operations/";

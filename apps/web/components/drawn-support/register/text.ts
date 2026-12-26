@@ -1,4 +1,5 @@
 /** The words of the register engine that are not in a drawing's data: English and French, as the drawings write them. */
+import {AMOUNT_WORDS} from "../../../lib/typed-amount";
 import type {Lang} from "../support-text";
 
 /** Refusals of these registers that need their own sentence: what is wrong and what to do next. Without it the person read only a support code. */
@@ -20,7 +21,8 @@ const REFUSED:Record<string,Record<Lang,string>>={
  maker_checker_denied:{en:"Another person must do this: you recorded it.",fr:"Une autre personne doit le faire : vous l’avez enregistré."},
  blood_request_needed:{en:"This patient has no open request for this kind of blood. Write the request first, under Blood requests.",fr:"Ce patient n’a pas de demande en cours pour ce type de sang. Faites d’abord la demande, dans Demandes de sang."},
  bag_is_not_this_one:{en:"STOP. The number read on the bag is not the bag of this line.",fr:"STOP. Le numéro lu sur la poche n’est pas celui de cette ligne."},
- invalid_amount:{en:"Check the amount.",fr:"Vérifiez le montant."},
+ invalid_amount:AMOUNT_WORDS,
+ bill_already_claimed:{en:"Another claim of this patient already asks this insurer for one of these charges, for the same visit. Take the charge out, or write below why it is claimed again.",fr:"Une autre demande de ce patient réclame déjà l’un de ces actes à cet assureur, pour la même visite. Retirez l’acte, ou écrivez ci-dessous pourquoi il est demandé de nouveau."},
  text_over_300:{en:"The text is too long: this record keeps 300 characters in all. Nothing was saved: shorten it and try again.",fr:"Le texte est trop long : ce dossier garde 300 caractères en tout. Rien n’a été enregistré : raccourcissez-le et recommencez."},
  text_over_500:{en:"The text is too long: this record keeps 500 characters in all. Nothing was saved: shorten it and try again.",fr:"Le texte est trop long : ce dossier garde 500 caractères en tout. Rien n’a été enregistré : raccourcissez-le et recommencez."},
  text_over_1000:{en:"The text is too long: this record keeps 1000 characters in all. Nothing was saved: shorten it and try again.",fr:"Le texte est trop long : ce dossier garde 1000 caractères en tout. Rien n’a été enregistré : raccourcissez-le et recommencez."},
@@ -32,7 +34,7 @@ export const refusedWords=(code:string,lang:Lang):string|null=>Object.hasOwn(REF
 
 export const R={
  en:{
-  sayWhy:"Say why, in a few words.",moreDetails:"More details",notInHospital:"This patient is not in the hospital list",numberAsWritten:"Number as written on the paper",notWaiting:"This item is not in this list, or it was just finished. Choose it below.",nothingToDo:"Nothing is left for you to do on this record.",noNotice:"No notice yet.",all:"All",search:"Search this list",searchAria:"Search",sort:"Sort",asListed:"As listed",byName:"By name",export:"Export",printList:"Print list",nothing:"Nothing here.",
+  sayWhy:"Say why, in a few words.",againWhy:"Claim it again: write the reason",moreDetails:"More details",notInHospital:"This patient is not in the hospital list",numberAsWritten:"Number as written on the paper",notWaiting:"This item is not in this list, or it was just finished. Choose it below.",nothingToDo:"Nothing is left for you to do on this record.",noNotice:"No notice yet.",all:"All",search:"Search this list",searchAria:"Search",sort:"Sort",asListed:"As listed",byName:"By name",export:"Export",printList:"Print list",nothing:"Nothing here.",
   state:"State",open:"Open",details:"Details",attachments:"Attachments",history:"History (added to, never edited)",correct:"Correct details",correctWhy:"Reason for the correction",
   print:"Print",attach:"Attach",attachFile:"Attach a file",file:"File",chooseFile:"Choose a file.",reasonNote:"Reason or note",checked:"I have checked this",
   second:"Another person must do this.",save:"Save",confirm:"Confirm",fillIn:"Fill in: ",tickIt:"Tick the confirmation.",
@@ -68,7 +70,7 @@ export const R={
   mandatory:"Required",
  },
  fr:{
-  sayWhy:"Dites pourquoi, en quelques mots.",moreDetails:"Plus de détails",notInHospital:"Ce patient n’est pas dans la liste de l’hôpital",numberAsWritten:"Numéro écrit sur le papier",notWaiting:"Cet élément n’est pas dans cette liste, ou il vient d’être terminé. Choisissez-le ci-dessous.",nothingToDo:"Il ne vous reste rien à faire sur ce dossier.",noNotice:"Aucun avis pour le moment.",all:"Tous",search:"Chercher",searchAria:"Chercher",sort:"Trier",asListed:"Ordre initial",byName:"Par nom",export:"Exporter",printList:"Imprimer la liste",nothing:"Rien ici.",
+  sayWhy:"Dites pourquoi, en quelques mots.",againWhy:"Demander de nouveau : écrivez le motif",moreDetails:"Plus de détails",notInHospital:"Ce patient n’est pas dans la liste de l’hôpital",numberAsWritten:"Numéro écrit sur le papier",notWaiting:"Cet élément n’est pas dans cette liste, ou il vient d’être terminé. Choisissez-le ci-dessous.",nothingToDo:"Il ne vous reste rien à faire sur ce dossier.",noNotice:"Aucun avis pour le moment.",all:"Tous",search:"Chercher",searchAria:"Chercher",sort:"Trier",asListed:"Ordre initial",byName:"Par nom",export:"Exporter",printList:"Imprimer la liste",nothing:"Rien ici.",
   state:"État",open:"Ouvrir",details:"Détails",attachments:"Pièces jointes",history:"Historique (ajouts seulement)",correct:"Corriger",correctWhy:"Motif de la correction",
   print:"Imprimer",attach:"Joindre",attachFile:"Joindre un fichier",file:"Fichier",chooseFile:"Choisissez un fichier.",reasonNote:"Motif ou note",checked:"J’ai vérifié",
   second:"Une autre personne doit le faire.",save:"Enregistrer",confirm:"Confirmer",fillIn:"Renseignez : ",tickIt:"Cochez la confirmation.",

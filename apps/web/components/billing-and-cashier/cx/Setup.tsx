@@ -52,7 +52,8 @@ const [tick,setTick]=useState(0);const [open,setOpen]=useState<string|null>(null
  // Charge codes are as many as the price list has lines (about 1,800): the service searches and pages them. The other lists are short and are read whole.
  const long=kind==="charge-codes";const [chip,setChip]=useState("All");
  const paged=useCursorList(long?pathOf(kind)+"/page":null,{status:({Active:"ACTIVE",Proposed:"DRAFT",Retired:"RETIRED"} as Record<string,string>)[chip]},[tick]);
- const short=useGet<R[]>(long?null:pathOf(kind),undefined,[kind,tick]);const rows=long?paged.rows:listOf(short.data);const failure=long?paged.failure:short.failure;
+ const short=useGet<R[]>(long?null:pathOf(kind),undefined,[kind,tick]);// The answer of the tab before is not drawn under this one: its rows had no code and no value here, and stayed as two empty "Active" lines.
+ const own=short.of===pathOf(kind);const rows=long?paged.rows:own?listOf(short.data):[];const failure=long?paged.failure:own?short.failure:undefined;
  const states=paged.counts?.byState??{};const inAll=Object.values(states).reduce((n,x)=>n+x,0);
   // The drawn extra cards (EXTRA["Billing setup"]): services charged automatically and the receipt/invoice templates, read the same way as the older setup screen; module settings open the shared settings panel.
   const auto=useCursorList("config/service-tariffs/page",{},[tick]);const autoWaiting=useCursorList("config/service-tariffs/page",{status:"DRAFT"},[tick]);
@@ -107,8 +108,8 @@ const [tick,setTick]=useState(0);const [open,setOpen]=useState<string|null>(null
   <Tabs label={w("Billing setup")} items={SETUP_TABS.map(([k,l])=>({key:k,label:w(l)}))} value={kind} onChange={k=>{setKind(k);setOpen(null);setSel(null);}}/>
   {failure&&<Note tone="urg">{w("The billing service is not answering")}</Note>}
   {/* A role without an account stops a step elsewhere (a supplier bill could not be approved): say it here, before it does. */}
-  {kind==="system-accounts"&&short.data!==undefined&&rolesLeft.length>0&&<Note tone="warn">{w("No account chosen yet, so the steps that need it are refused:")} {rolesLeft.map(opt).join(", ")}</Note>}
-  <List key={kind} startChip={kind===asked?"Proposed":undefined} label={label} rows={rows} server={long?{q:paged.typed,onQ:paged.setTyped,chip,onChip:setChip,counts:{All:inAll,Active:states.ACTIVE??0,Proposed:states.DRAFT??0,Retired:states.RETIRED??0},sort:0,onSort:()=>undefined,page:paged.page,onPage:paged.onPage,total:paged.total,all:inAll,hasNext:paged.hasNext,busy:paged.busy}:undefined} cols={cols} rowKey={r=>keyOf(kind,r)} search={r=>keyOf(kind,r)+" "+valueOf(kind,r,opt)} chips={["Active","Proposed","Retired"].map(k=>({key:k,label:w(k)}))} chipOf={r=>[stateOf(r)]}
+  {kind==="system-accounts"&&own&&short.data!==undefined&&rolesLeft.length>0&&<Note tone="warn">{w("No account chosen yet, so the steps that need it are refused:")} {rolesLeft.map(opt).join(", ")}</Note>}
+  <List key={kind} loading={!long&&!own} startChip={kind===asked?"Proposed":undefined} label={label} rows={rows} server={long?{q:paged.typed,onQ:paged.setTyped,chip,onChip:setChip,counts:{All:inAll,Active:states.ACTIVE??0,Proposed:states.DRAFT??0,Retired:states.RETIRED??0},sort:0,onSort:()=>undefined,page:paged.page,onPage:paged.onPage,total:paged.total,all:inAll,hasNext:paged.hasNext,busy:paged.busy}:undefined} cols={cols} rowKey={r=>keyOf(kind,r)} search={r=>keyOf(kind,r)+" "+valueOf(kind,r,opt)} chips={["Active","Proposed","Retired"].map(k=>({key:k,label:w(k)}))} chipOf={r=>[stateOf(r)]}
    sel={sel} onSel={setSel} empty={w("Nothing to show.")}
    panel={r=><><h2>{valueOf(kind,r,opt)}</h2><KV rows={[[w("Code"),keyOf(kind,r)],[w("State"),<Badge key="s" s={stateOf(r)}/>]]}/>
     {stateOf(r)==="Proposed"&&<Row><Btn kind="p" label={w("Second person: approve")} icon={<CheckCheck aria-hidden="true"/>} onClick={()=>void step(r,"approve")}

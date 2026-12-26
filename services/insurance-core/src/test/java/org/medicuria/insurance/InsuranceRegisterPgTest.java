@@ -108,6 +108,37 @@ class InsuranceRegisterPgTest{
   Reply s=reg.create(who(CLERK),UUID.randomUUID(),new InsuranceRegisterStore.CreateRequest("submissions",Map.of("f0",id(c).toString().substring(0,8).toUpperCase(),"f1","1","f2","2026-12-24"),null,null,null));
   assertEquals(id(c).toString(),body(s).get("source_case"));assertEquals("20000000-0000-4000-8000-0000000000a1",body(s).get("patient_ref"));
  }
+ private Reply bill(UUID key,UUID who,UUID patient,String insurer,String visit,String why){
+  Map<String,String> f=new HashMap<>(Map.of("f0","REC-1","f1",insurer,"f2",visit,"f3","A09","f4","1 x Consultation = 50","f5","50"));if(why!=null)f.put("f9",why);
+  return reg.create(who(who),key,new InsuranceRegisterStore.CreateRequest("claims",f,patient,5000L,"XTS"));
+ }
+ private String refused(UUID patient,String insurer,String visit){return assertThrows(Problem.class,()->bill(UUID.randomUUID(),PEER,patient,insurer,visit,null)).code;}
+ @Test void theSameBillIsNotClaimedTwiceUnlessThePersonSaysWhy(){
+  UUID p=UUID.fromString("20000000-0000-4000-8000-0000000000a1"),key=UUID.randomUUID();
+  Reply first=bill(key,CLERK,p,"P","ENC-1",null);
+  assertEquals(id(first),id(bill(key,CLERK,p,"P","ENC-1",null)),"a retry after a lost answer is the same claim");
+  assertEquals("bill_already_claimed",refused(p,"P","ENC-1"));assertEquals("bill_already_claimed",refused(p,"p "," enc-1"));
+  // Another visit, another insurer or another patient is another claim; a written reason lets the same one through and stays on the record.
+  bill(UUID.randomUUID(),PEER,p,"P","ENC-2",null);bill(UUID.randomUUID(),PEER,p,"Q","ENC-1",null);
+  bill(UUID.randomUUID(),PEER,UUID.fromString("20000000-0000-4000-8000-0000000000a2"),"P","ENC-1",null);
+  assertEquals("The diagnosis was wrong",((Map<?,?>)body(bill(UUID.randomUUID(),PEER,p,"P","ENC-1","The diagnosis was wrong")).get("fields")).get("f9"));
+ }
+ @Test void aRefusedClaimMayBeClaimedAgainAPaidOrAppealedOneNot(){
+  UUID p=UUID.fromString("20000000-0000-4000-8000-0000000000a1");String n=id(bill(UUID.randomUUID(),CLERK,p,"P","ENC-1",null)).toString().substring(0,8).toUpperCase();
+  UUID s=id(reg.create(who(CLERK),UUID.randomUUID(),new InsuranceRegisterStore.CreateRequest("submissions",Map.of("f0",n,"f1","1","f2","2026-12-24"),null,null,null)));
+  assertEquals("bill_already_claimed",refused(p,"P","ENC-1"));
+  reg.step(who(CLERK),UUID.randomUUID(),s,new InsuranceRegisterStore.StepRequest(1,"a1","50 · Part only"));
+  assertEquals("bill_already_claimed",refused(p,"P","ENC-1"));
+  reg.step(who(CLERK),UUID.randomUUID(),s,new InsuranceRegisterStore.StepRequest(2,"a2","Sent again"));
+  reg.step(who(CLERK),UUID.randomUUID(),s,new InsuranceRegisterStore.StepRequest(3,"a1","Not covered"));
+  reg.create(who(CLERK),UUID.randomUUID(),new InsuranceRegisterStore.CreateRequest("appeals",Map.of("f0",n,"f1","x","f2","y","f3","5"),null,500L,"XTS"));
+  assertEquals("bill_already_claimed",refused(p,"P","ENC-1"));
+  // The same without an appeal.
+  UUID q=UUID.fromString("20000000-0000-4000-8000-0000000000a2");String m=id(bill(UUID.randomUUID(),CLERK,q,"P","ENC-1",null)).toString().substring(0,8).toUpperCase();
+  UUID t=id(reg.create(who(CLERK),UUID.randomUUID(),new InsuranceRegisterStore.CreateRequest("submissions",Map.of("f0",m,"f1","1","f2","2026-12-24"),null,null,null)));
+  reg.step(who(CLERK),UUID.randomUUID(),t,new InsuranceRegisterStore.StepRequest(1,"a1","Not covered"));
+  assertEquals(201,bill(UUID.randomUUID(),PEER,q,"P","ENC-1",null).status());
+ }
  /** A claim that CLERK wrote. */
  private UUID claim(){return id(reg.create(who(CLERK),UUID.randomUUID(),new InsuranceRegisterStore.CreateRequest("claims",
   Map.of("f0","REC-1","f1","P","f2","ENC-1","f3","A09","f4","Consult 1","f5","50"),null,5000L,"XTS")));}

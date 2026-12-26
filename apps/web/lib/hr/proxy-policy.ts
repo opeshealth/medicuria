@@ -84,8 +84,10 @@ export function isSafeSegments(parts: unknown): parts is string[] {
   parts.every(p => typeof p === "string" && p.length > 0 && p.length <= 80 && !p.includes("%") && !p.includes(".."));
 }
 const QUERY_KEYS = new Set(["q", "departmentId", "status", "page", "size", "staffId", "from", "to", "kind", "expiringWithinDays"]);
-/** The question a browser may send with an HR route, or null to refuse it. Gate and badge routes take none. */
-export function safeQuery(search: URLSearchParams, path?: string): URLSearchParams | null {
+/** The question a browser may send with an HR route, or null to refuse it. Gate and badge routes take none. The staff search
+ * asks in the body of POST /api/hr/search/staff (inBody), like the patient search. */
+export function safeQuery(search: URLSearchParams, path?: string, inBody = false): URLSearchParams | null {
+ if(path==="staff"&&!inBody&&search.has("q"))return null;
  const out = new URLSearchParams();
  if(path&&(path.startsWith("gate/")||/^staff\/[^/]+\/badge(?:\/revoke)?$/.test(path)))return search.size===0?out:null;
  for (const [k, v] of search.entries()) {

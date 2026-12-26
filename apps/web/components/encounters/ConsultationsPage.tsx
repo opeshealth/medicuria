@@ -19,7 +19,7 @@ import {nextToAttend,queueAcuity} from "../../lib/dashboards/doctor.mjs";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {rowFacts,waitPhrase} from "../../lib/consultation/queue-row-words.mjs";
 import type {OwnConsultation,QueueCommand} from "../../lib/consultation/queue-commands.mjs";
-import {parseWaitingQueue,startConsultation,type OwnTicket,type WaitingTicket} from "./consultation-pause";
+import {parseWaitingQueue,consultTicket,type OwnTicket,type WaitingTicket} from "./consultation-pause";
 import {PatientRecord} from "./PatientRecord";
 import {cx} from "../dashboards/doctor/drawn/Kit";
 import {showDate,showTime,useFacilityProfile} from "../../lib/facility-profile";
@@ -203,19 +203,23 @@ export function ConsultationsPage({lang,own,ownMore=false,ownPhase,onResume,onRe
  const [record,setRecord]=useState<{patient:string;encounter:string|null}|null>(null);
  // Start: the queue's START for this row. A lost answer keeps the command, so pressing again repeats the same request.
  const [starting,setStarting]=useState<{entry:string|null;said:string|null}>({entry:null,said:null}),keptStart=useRef<QueueCommand|null>(null);
+ const live=useRef(true);
+ useEffect(()=>{live.current=true;return()=>{live.current=false;};},[]);
  const start=async(e:WaitingTicket)=>{
   if(starting.entry)return;
   setStarting({entry:e.entryId,said:null});
-  const {outcome,command}=await startConsultation(e,keptStart.current);
+  const {started,problem,stale,command}=await consultTicket(e,keptStart.current,{live:()=>live.current});
   keptStart.current=command;
-  if(outcome.kind==="done"){
+  // The doctor left the page while a lost answer was looked for: this patient is not opened over what they chose since.
+  if(!live.current)return;
+  if(started){
    setStarting({entry:null,said:null});
-   onResume({entryId:e.entryId.toLowerCase(),patientId:e.patientId,encounterId:outcome.receipt.encounterId??e.encounterId??"",hasTriage:e.triageCaseId!==null,startedAt:null,pointNameEn:"",pointNameFr:""});
+   onResume(started);
    onRetryOwn?.();return;
   }
-  setStarting({entry:null,said:outcome.kind==="stale"?t.startStale:outcome.kind==="unreachable"?t.startLost:t.startRefused});
+  setStarting({entry:null,said:stale?t.startStale:problem==="unknown"?t.startLost:t.startRefused});
   // After a lost answer the row keeps its revision, so the kept command still matches it; any other answer reads the queue again.
-  if(outcome.kind!=="unreachable")setAgain(n=>n+1);
+  if(problem!=="unknown")setAgain(n=>n+1);
  };
  /** "Consult next patient": the first of the queue's own order starts at once. With nobody to start, the waiting list opens and says why. */
  const startNext=()=>{const next=queue.phase==="ready"?nextToAttend(queue.data??[]) as WaitingTicket|null:null;setTab("waiting");if(next)void start(next);};

@@ -24,6 +24,7 @@ import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import {usePatientIdentities} from "../shared-pickers/pickers";
 import {ordersOf,readWardChecks,readWardChecksTogether,toCheckToday,WARD_ROUND_TEXT,type NursingCall,type Plan} from "./ward-round.mjs";
 import {handoverRefusal} from "./handover-records.mjs";
+import {ReceiverOptions} from "./ReceiverOptions";
 import {checksMadeToday} from "./WardRound";
 import {useFacilityProfile} from "../../lib/facility-profile";
 import d2 from "./nurse-drawn-2.module.css";
@@ -104,7 +105,6 @@ export function NurseHandoverRound({lang,onSent}:{lang:Lang;onSent?:()=>void}){
   const checks=toCheckToday(p).filter(c=>!done?.has(c.kind)).map(c=>w["check_"+c.kind]).filter(Boolean);
   const orders=ordersOf(p).map(o=>o.reason).filter((x):x is string=>!!x);
   return [t.stillToCheck.replace("{c}",checks.length?checks.join(", "):t.nothing),...orders].join(" · ");};
- const people=staff.entries.filter(e=>e.userRef);
  const send=async()=>{
   if(busy)return;
   if(!ward||!isId(ward.wardId)){setMsg(t.failed);return;}
@@ -131,7 +131,7 @@ export function NurseHandoverRound({lang,onSent}:{lang:Lang;onSent?:()=>void}){
     return <li key={b.bedId}><b>{n?.loading?"…":n?.name??"—"}</b> · <BedMark/>{[wardName,t.bed+" "+b.bed].filter(Boolean).join(" · ")}<br/>{line(b)}</li>;})}</ul>}
   <div className={d2.roundForm}>
    <label htmlFor="ho-round-to"><span><Pencil aria-hidden="true"/>{t.handTo}</span>
-    <select id="ho-round-to" value={to} onChange={e=>setTo(e.target.value)}><option value="">{t.choose}</option>{people.map(e=><option key={e.userRef!} value={e.userRef!}>{e.displayName}</option>)}</select>
+    <select id="ho-round-to" value={to} onChange={e=>setTo(e.target.value)}><option value="">{t.choose}</option><ReceiverOptions entries={staff.entries} lang={lang}/></select>
     {staff.phase==="failed"&&<small>{t.staffDown}</small>}</label>
    <label htmlFor="ho-round-add"><span><Pencil aria-hidden="true"/>{t.add}</span><input id="ho-round-add" value={extra} maxLength={1000} onChange={e=>setExtra(e.target.value)}/></label>
   </div>

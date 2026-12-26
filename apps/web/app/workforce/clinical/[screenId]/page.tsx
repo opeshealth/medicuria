@@ -56,6 +56,7 @@ import {LAB_PAGE_ROUTES} from "../../../../components/lab/lab-pages-text";
 import type {Screen as NursingScreen} from "../../../../components/nursing/NursingWorkbench";
 import {wardRoundRole} from "../../../../components/nursing/ward-round.mjs";
 import roleNav,{dashboardProfile} from "../../../../lib/app-shell/role-nav.mjs";
+import {nurseScreens} from "../../../../lib/app-shell/nurse-pages";
 import type {Screen as ImagingScreen} from "../../../../components/imaging/ImagingWorkbench";
 import type {AllergyScreen} from "../../../../components/allergies/AllergyWorkbench";
 import type {MedicationScreen} from "../../../../components/medication/MedicationWorkbench";
@@ -267,9 +268,7 @@ export default async function OperationalScreen({params,searchParams}:{params:Pr
  // A nurse reaches only the screens of the drawn nurse menu (role-nav.json drawn.R06) and the drawn Help, Not found and profile pages;
  // any other screen is not reachable for this role (owner, 13 Dec 2026: total replacement). The server checks every read and write anyway.
  if(nurse){
-  type DrawnItem={ids?:string[]};const menu=(roleNav as unknown as {drawn?:Record<string,{sections?:{items?:DrawnItem[]}[];after?:DrawnItem[]}>}).drawn?.R06;
-  const reachable=new Set<string>(["G-S11","G-S12","G-S06",...(menu?.sections??[]).flatMap(x=>(x.items??[]).flatMap(i=>i.ids??[])),...(menu?.after??[]).flatMap(i=>i.ids??[])]);
-  if(!reachable.has(screenId))redirect("/workforce?refused=1");
+  if(!nurseScreens(roleNav).has(screenId))redirect("/workforce?refused=1");
  }
  if(nurse&&(screenId==="M03-S01"||screenId==="M03-S03"))return <NurseTriage/>;
  // Nurse Tasks and Handover (M10-S02..S05): the drawn pages alone, without the old task panel, care-plan forms, review queue or task rules.
@@ -352,7 +351,8 @@ async function renderClassic({screen,screenId,searchParams,shellState,nurse,phys
  // M18 patient screens: the patient session decides access; a staff session gets the same refusal as /portal/patient.
  if(screen.module==="M18")return <PatientPortalGate locale={await requestLanguage()} initial={screenId.slice(4) as PatientScreen}/>;
  // M14 surgery (Issue #71 review pending): mounted on its canonical routes; authorization and every clinical gate stay server-side.
- if(screen.module==="M14")return <M14Workbench screen={screenId as M14ScreenId} viewerRole={theatreViewerRole(shellState.roleProfile)}/>;
+ // A job account (JOB-SURGEON) works as the designed profile it is drawn as (R20). Without this step the page did not know the surgeon, and the booking left the name empty.
+ if(screen.module==="M14")return <M14Workbench screen={screenId as M14ScreenId} viewerRole={theatreViewerRole(dashboardProfile(shellState.roleProfile))}/>;
  // M15, M17, M19, M20 and M36 (Issue #71): mounted on their canonical routes; each BFF answers 503 module_not_authorized until the flag and reference exist.
  if(screen.module==="M15")return <BloodBankWorkbench screen={screenId as BloodBankScreen}/>;
  if(specialtyScreens.has(screenId))return <SpecialtyWorkbench screen={screenId as SpecialtyScreen}/>;

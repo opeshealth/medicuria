@@ -17,6 +17,7 @@ import {screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
 import {serverMessage,stateLabel} from "../../../../lib/clinical/server-message";
 import {Ambulance,ArrowRight,BarChart3,Bell,CalendarDays,Check,CircleAlert,CircleHelp,FolderOpen,Inbox,ListChecks,MessageSquare,MousePointerClick,PieChart,Send,ArrowRightLeft,User,XCircle,Archive,Building2,MailOpen} from "lucide-react";
 import {REFERRAL_REASONS,referralReasonLabel} from "../../../../lib/referrals/reason-codes";
+import {everyPage} from "../../../../lib/clinical/vitals-line.mjs";
 import {showTime} from "../../../../lib/facility-profile";
 import {EncounterPicker,NotePicker,PatientPicker,patientLabel,usePatientIdentities} from "../../../shared-pickers/pickers";
 import {PatientTaskLink} from "../../../encounters/PatientTaskLink";
@@ -95,7 +96,8 @@ const TEXT={
   from:"From",notes:"Messages",noNotes:"No message yet.",kinds:{RECEIVED:"Received",INFORMATION_REQUEST:"More information asked",ACCEPTED:"The receiver accepts",DECLINED:"The receiver declines",REMINDER:"Reminder",URGENT:"Marked urgent"} as Record<string,string>,appointment:"Appointment",
   remind:"Send a reminder",reminded:"Reminder recorded; the receiving hospital sees it on the referral.",makeUrgent:"Make it urgent",madeUrgent:"Marked urgent; the receiving hospital sees it on its list.",cancelReason:"Reason for cancelling",cancel:"Cancel referral",cancelled:"Referral cancelled.",
   record:"Record the receiver’s decision",recordNote:"Accepting or refusing needs the issued receiving proof.",closeRead:"Read and close referral",advice:"Reply note *",needAdvice:"Choose the visit and the reply note.",closedOk:"Referral closed.",
-  again:"Correct and send again",againReason:"What was corrected",againOk:"The referral is open for correction. Open the full referral screen to finish it.",closeRef:"Close referral",closeReason:"Reason for closing",attended:"Patient attended",record2:"Open patient record",fullScreen:"Full referral screen",print:"Print letter",
+  again:"Correct and send again",againReason:"What was corrected",againOk:"The referral is open for correction. Open the full referral screen to finish it.",closeRef:"Close referral",closeReason:"Reason for closing",attended:"Patient attended",attendProof:"Proof of attendance",needAttendProof:"Choose the proof that the patient attended first.",attendedOk:"Attendance recorded.",attendLater:"The patient’s attendance is recorded here once the handover to the receiving hospital is confirmed.",
+  notSigned:"This note is not signed yet, so nothing was sent. Sign it first, then come back to the referral.",openNote:"Open the note to sign it",notesReading:"Reading the notes of this visit…",record2:"Open patient record",fullScreen:"Full referral screen",print:"Print letter",
   apptDate:"Appointment date (if accepting)",acceptBook:"Accept and book",message:"Message (needed to decline or ask)",ask:"Ask for more information",declineBack:"Decline and send back",confirmReceipt:"Confirm it was received",
   receiptOk:"Receipt recorded.",answerOk:"Accepted. The referring hospital sees your answer and the date; it records the acceptance with the receiving proof.",askOk:"Question sent to the referring clinician.",declineOk:"Sent back with your reason.",needDate:"Give the appointment date and time, in the future.",needMessage:"Write a short message first.",
   answered:"This referral has been answered.",uncertain:"The answer did not arrive. Press the same button again: nothing is recorded twice.",pending:"An earlier attempt with other details is not settled yet. Send the same details again, or check it on the full referral screen."},
@@ -117,7 +119,8 @@ const TEXT={
   from:"De",notes:"Messages",noNotes:"Aucun message.",kinds:{RECEIVED:"Reçue",INFORMATION_REQUEST:"Informations demandées",ACCEPTED:"Le receveur accepte",DECLINED:"Le receveur refuse",REMINDER:"Rappel",URGENT:"Marquée urgente"} as Record<string,string>,appointment:"Rendez-vous",
   remind:"Envoyer un rappel",reminded:"Rappel enregistré ; l’hôpital receveur le voit sur l’orientation.",makeUrgent:"Rendre urgente",madeUrgent:"Marquée urgente ; l’hôpital receveur le voit dans sa liste.",cancelReason:"Motif d’annulation",cancel:"Annuler l’orientation",cancelled:"Orientation annulée.",
   record:"Enregistrer la décision du receveur",recordNote:"L’acceptation ou le refus exige la preuve de réception émise.",closeRead:"Lire et clore l’orientation",advice:"Note de réponse *",needAdvice:"Choisissez la consultation et la note de réponse.",closedOk:"Orientation close.",
-  again:"Corriger et renvoyer",againReason:"Ce qui a été corrigé",againOk:"L’orientation est ouverte à la correction. Ouvrez l’écran complet pour la terminer.",closeRef:"Clore l’orientation",closeReason:"Motif de clôture",attended:"Patient présent",record2:"Ouvrir le dossier du patient",fullScreen:"Écran complet des orientations",print:"Imprimer la lettre",
+  again:"Corriger et renvoyer",againReason:"Ce qui a été corrigé",againOk:"L’orientation est ouverte à la correction. Ouvrez l’écran complet pour la terminer.",closeRef:"Clore l’orientation",closeReason:"Motif de clôture",attended:"Patient présent",attendProof:"Preuve de présence",needAttendProof:"Choisissez d’abord la preuve que le patient s’est présenté.",attendedOk:"Présence enregistrée.",attendLater:"La présence du patient s’enregistre ici dès que le transfert vers l’hôpital receveur est confirmé.",
+  notSigned:"Cette note n’est pas encore signée ; rien n’a été envoyé. Signez-la d’abord, puis revenez à l’orientation.",openNote:"Ouvrir la note à signer",notesReading:"Lecture des notes de cette visite…",record2:"Ouvrir le dossier du patient",fullScreen:"Écran complet des orientations",print:"Imprimer la lettre",
   apptDate:"Date du rendez-vous (si acceptée)",acceptBook:"Accepter et fixer la date",message:"Message (obligatoire pour refuser ou demander)",ask:"Demander des informations",declineBack:"Refuser et renvoyer",confirmReceipt:"Confirmer la réception",
   receiptOk:"Réception enregistrée.",answerOk:"Acceptée. L’hôpital référent voit votre réponse et la date ; il enregistre l’acceptation avec la preuve de réception.",askOk:"Question envoyée au clinicien référent.",declineOk:"Renvoyée avec votre motif.",needDate:"Indiquez la date et l’heure du rendez-vous, dans le futur.",needMessage:"Écrivez d’abord un court message.",
   answered:"Cette orientation a reçu une réponse.",uncertain:"La réponse n’est pas arrivée. Appuyez de nouveau sur le même bouton : rien n’est enregistré deux fois.",pending:"Une tentative antérieure avec d’autres informations n’est pas réglée. Renvoyez les mêmes informations, ou vérifiez-la sur l’écran complet des orientations."},
@@ -214,7 +217,7 @@ function useReferralCommand(scope:()=>string,t:Words,lang:Lang){
    const r=await referralApi<unknown>("POST",route,{body,command:{key:intent.key,scope:scope()}});
    // A definite refusal settles the attempt; an answer that never arrived keeps its key for the retry.
    if(r.ok||(r.status>=400&&r.status<500))await ledger.finish(intent.key);
-   if(!r.ok)setError(r.status===0||r.status>=500?t.uncertain:t.refused+serverMessage(r.error,lang));
+   if(!r.ok)setError(r.error==="document_not_signed"?t.notSigned:r.status===0||r.status>=500?t.uncertain:t.refused+serverMessage(r.error,lang));
    if(r.ok)answer?.(r.data);
    return r.ok;
   }catch(e){setError(e instanceof Error&&e.message==="referral_pending_changed"?t.pending:t.refused+serverMessage("request_failed",lang));return false;}
@@ -351,11 +354,14 @@ function ReferPanel({lang,scope,fullScreen,hospitals,onClose,onDone,start}:{/** 
  // Opened from the consultation: the visit's signed note is taken by itself. When only the doctor's own draft exists, the one press signs it first,
  // and the button says so. "unread" keeps the ordinary list of notes on the form.
  const signedNotes=useSignedNotes(start),mustSign=!!start?.signNote&&!note&&Array.isArray(signedNotes)&&signedNotes.length===0,[signing,setSigning]=useState(false);
+ // Until the notes are read nobody can say which note goes with the referral, so the button waits instead of asking for a field the form does not show.
+ const notesReading=!!start&&signedNotes==="reading";
  useEffect(()=>{if(Array.isArray(signedNotes)&&signedNotes.length===1)setNote(signedNotes[0]);},[signedNotes]);
  /** The referral already saved while a later step is missing: pressing again goes on from there and never writes a second one. */
  const kept=useRef<{id:string;status:string;version:number}|null>(null),[saved,setSaved]=useState(false);
  const who=usePatientIdentities(patient?[patient]:[]),places=useHospitals().data,[moreOpen,setMoreOpen]=useState(false);
  const send=async()=>{
+  if(notesReading)return;
   const missing=!patient?t.needPatient:needConsent&&!consent?t.needConsent:!UUID.test(to)?t.needHospital:!reason?t.needReason:!visit||(!note&&!mustSign)?t.needSummary:!future(replyBy)&&!saved?t.needReplyBy:"";
   if(missing){setError(missing);return;}
   if(kept.current){await finish();return;}
@@ -409,8 +415,9 @@ function ReferPanel({lang,scope,fullScreen,hospitals,onClose,onDone,start}:{/** 
    {!needConsent&&!moreOpen&&<Btn icon={FolderOpen} onClick={()=>setMoreOpen(true)}>{t.addConsent}</Btn>}
    </fieldset>
    {error&&<p role="alert">{error}</p>}
+   {error===t.notSigned&&<NoteToSign patient={patient} encounter={visit} note={note} words={t.openNote} onNavigate={close}/>}
    {saved&&!busy&&<p className={cx.note} role="status">{t.savedNotSent}</p>}
-   <Btn primary wide tall icon={Send} busy={busy||signing} onClick={()=>void send()}>{mustSign?t.signNoteSend:t.signSend}</Btn>{second&&<p className={cx.note}>{t.second}</p>}
+   <Btn primary wide tall icon={Send} busy={busy||signing||notesReading} onClick={()=>void send()}>{notesReading?t.notesReading:mustSign?t.signNoteSend:t.signSend}</Btn>{second&&<p className={cx.note}>{t.second}</p>}
    {fullScreen&&(patient?<PatientTaskLink screen="M16-S02" patient={patient} className={start?cx.sm:"button-secondary"} encounter={start?.encounter}><ArrowRight aria-hidden="true"/>{t.fullScreen}</PatientTaskLink>
     :<Btn wide icon={ArrowRight} href={screenPath("M16-S02")}>{t.fullScreen}</Btn>)}
   </div>
@@ -421,6 +428,10 @@ function ReferPanel({lang,scope,fullScreen,hospitals,onClose,onDone,start}:{/** 
  </div></Drawer>;
 }
 
+/** The way to the note that stopped a referral: it opens in its editor, where its author signs it. */
+function NoteToSign({patient,encounter,note,words,onNavigate}:{patient:string;encounter:string;note:string;words:string;onNavigate?:()=>void}){
+ return <PatientTaskLink screen="M05-S02" patient={patient} encounter={encounter} note={note} className="button-secondary" onNavigate={onNavigate}><FolderOpen aria-hidden="true"/>{words}</PatientTaskLink>;
+}
 /** A patient's visit the referral form was opened from. */
 export type ReferStart={patient:string;encounter:string;name:string;/** Signs the doctor's own note of this visit and answers its id, null when it was not signed. Absent when there is no such note. */signNote?:()=>Promise<string|null>};
 /** The signed notes of the visit that may be sent; a confidential note is never taken by itself. */
@@ -429,8 +440,11 @@ function useSignedNotes(start:ReferStart|undefined):string[]|"reading"|"unread"{
  useEffect(()=>{
   if(!patient||!encounter){setFound("unread");return;}
   let live=true;setFound("reading");
-  void fetch("/api/clinical/longitudinal/"+patient+"/"+encounter+"/note-index",{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}})
-   .then(async r=>r.status===200?(await r.json() as {data?:{notes?:{id:string;status:string;confidential:boolean}[]}}).data?.notes:null).catch(()=>null)
+  // Every page of the visit's notes, so the note signed last is among them; one page that fails is "not read".
+  // The button waits for this answer: after ten seconds in all without one the ordinary list of notes is offered.
+  const limit=AbortSignal.timeout(10_000);
+  void everyPage<{id:string;status:string;confidential:boolean}>("/api/clinical/longitudinal/"+patient+"/"+encounter+"/note-index",async address=>{
+   const r=await fetch(address,{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"},signal:limit});return r.status===200?await r.json():null;}).catch(()=>null)
    .then(rows=>{if(live)setFound(Array.isArray(rows)?rows.filter(n=>(n.status==="SIGNED"||n.status==="AMENDED")&&!n.confidential).map(n=>n.id):"unread");});
   return()=>{live=false;};
  },[patient,encounter]);
@@ -484,7 +498,11 @@ function SentPanel({r,name,lang,scope,fullScreen,onClose,onDone,onPrint}:PanelPr
     <Choose id="rs-cancel" label={t.cancelReason} lang={lang} options={CANCELLING} value={why} onChange={setWhy}/>
     <Btn wide icon={XCircle} busy={busy} onClick={stop}>{t.cancel}</Btn></>}
    {status==="ACCEPTED"&&mayAsk&&<Btn wide icon={Ambulance} href="/workforce/transport/transport-requests">{t.transport}</Btn>}
-   {["ACCEPTED","TRANSFERRED"].includes(status)&&r.patientId&&<PatientTaskLink screen={status==="ACCEPTED"?"M16-S04":"M16-S05"} patient={r.patientId} className="button-primary"><Check aria-hidden="true"/>{t.attended}</PatientTaskLink>}
+   {status==="ACCEPTED"&&<p className={cx.note}>{t.attendLater}</p>}
+   {/* Recorded here: for a doctor the addresses of the handover and attendance screens open Handover and Follow-ups, where it cannot be recorded. */}
+   {status==="TRANSFERRED"&&<>
+    <EvidenceProofPicker label={t.attendProof} lang={lang} kind="FOLLOWUP_VERIFICATION" referralId={r.id} required version={expectedVersion} value={proof} onChange={p=>setProof(p)}/>
+    <Btn primary wide icon={Check} busy={busy} onClick={()=>{if(!proof.trim()){setError(t.needAttendProof);return;}void act("attend",{proofId:proof.trim()},t.attendedOk);}}>{t.attended}</Btn></>}
    {status==="ATTENDED"&&r.patientId&&<>
     <EncounterPicker id="rs-visit" lang={lang} label={t.visit} patient={r.patientId} value={visit} onChange={v=>{setVisit(v);setNote("");}}/>
     <NotePicker id="rs-note" lang={lang} label={t.advice} patient={r.patientId} encounter={visit} value={note} onChange={setNote}/>
@@ -496,6 +514,7 @@ function SentPanel({r,name,lang,scope,fullScreen,onClose,onDone,onPrint}:PanelPr
     <Choose id="rs-stop" label={t.closeReason} lang={lang} options={CANCELLING} value={why} onChange={setWhy}/>
     <Btn wide icon={XCircle} busy={busy} onClick={stop}>{t.closeRef}</Btn></>}
    {error&&<p role="alert">{error}</p>}
+   {error===t.notSigned&&r.patientId&&<NoteToSign patient={r.patientId} encounter={visit} note={note} words={t.openNote}/>}
    {status==="SENT"&&<details open={!!r.answer}><summary>{t.record}</summary><p className={cx.note}>{t.recordNote}</p>
     <EvidenceProofPicker label={t.proof} lang={lang} kind="RECEIVING_DECISION" referralId={r.id} required version={expectedVersion} value={proof} onChange={p=>setProof(p)}/>
     <Choose id="rs-capacity" label={t.capacity} lang={lang} options={CAPACITY} value={capacity} onChange={setCapacity}/>

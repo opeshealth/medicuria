@@ -229,7 +229,7 @@ The body of every refusal. `status` repeats the HTTP status; `code` is a fixed w
 
 No other member is sent.
 
-Codes in use in this contract (27): `already_consulted`, `authentication_required`, `command_id_reused`, `conflict`, `constraint_violation`, `consultation_fee_not_configured`, `first_look_required`, `forbidden`, `in_consultation`, `invalid_request`, `lock_timeout`, `method_not_allowed`, `not_found`, `patient_deceased`, `patient_merged`, `payment_clearance_unavailable`, `payment_not_cleared`, `payment_policy_not_configured`, `permission_denied`, `point_inactive`, `serialization_conflict`, `service_unavailable`, `stale_revision`, `started_by_colleague`, `state_conflict`, `unavailable`, `unsupported_media_type`. The [index of codes](triage-to-consultation.md#index-of-refusal-codes) lists where each one is answered.
+Codes in use in this contract (28): `already_consulted`, `authentication_required`, `command_id_reused`, `conflict`, `constraint_violation`, `consultation_fee_not_configured`, `first_look_required`, `forbidden`, `in_consultation`, `invalid_request`, `lock_timeout`, `method_not_allowed`, `not_found`, `patient_deceased`, `patient_merged`, `payment_clearance_unavailable`, `payment_not_cleared`, `payment_policy_not_configured`, `permission_denied`, `point_inactive`, `serialization_conflict`, `service_unavailable`, `signing_authority_missing`, `stale_revision`, `started_by_colleague`, `state_conflict`, `unavailable`, `unsupported_media_type`. The [index of codes](triage-to-consultation.md#index-of-refusal-codes) lists where each one is answered.
 <!-- END GENERATED: error-shape -->
 
 Things to know:

@@ -22,6 +22,7 @@ import {Actions,Amount,Badge,Btn,Card,Chart,Donut,Grid2,HBars,Head,KV,Kpis,List,
 import type {Act,Col,Field} from "./Kit";
 import {numv,str,useFmt,useGet} from "./data";
 import type {Row as R} from "./data";
+import {useMayRead} from "../../../lib/app-shell/viewer-access";
 import {usePatientFind} from "./patient-find";
 import {useW} from "./words";
 
@@ -337,7 +338,11 @@ export function InsurersRules(){
  const payers=useIns("payers",{limit:100},[tick]);const settings=useInsuranceSettings();
  const done=(m:string)=>{setTick(x=>x+1);toast.show(m);};
  const st=(p:R)=>p.status==="ACTIVE"?"Active":p.status==="SUSPENDED"||p.status==="REFUSED"?"Ended":"Proposed";
- const newpay:Act={id:"newpay",label:w("New insurer"),icon:<Plus aria-hidden="true"/>,kind:"p",form:{title:w("New insurer"),ok:w("Send for approval"),icon:<Send aria-hidden="true"/>,
+ /** Approving a rule is the second person's right, not the one of the person who adds it. */
+ const noApprove=useMayRead("insurerActivate")?undefined:w("Your job does not approve the rules of an insurer.");
+ /** The insurance service asks the same right for a new insurer, its terms and its rules: without it the buttons are closed and say who does it. */
+ const noAdd=useMayRead("insurerAdd")?undefined:w("Your job does not add insurers or change their rules. The insurance officer does it, and another person approves.");
+ const newpay:Act={id:"newpay",disabled:noAdd,label:w("New insurer"),icon:<Plus aria-hidden="true"/>,kind:"p",form:{title:w("New insurer"),ok:w("Send for approval"),icon:<Send aria-hidden="true"/>,
   fields:[{k:"n",label:w("Name"),type:"text"},{k:"code",label:w("Code"),type:"text",optional:true},{k:"pct",label:w("Pays (%)"),type:"text",optional:true},{k:"days",label:w("Days to send a claim"),type:"text",optional:true}],
   run:async o=>{const n=o.n.trim();if(n.length<2||n.length>160)return w("Fill in:")+" "+w("Name");
    const pct=o.pct.trim().replace(",","."),days=o.days.trim();
@@ -372,7 +377,7 @@ export function InsurersRules(){
   const s=st(p);
   return <><h2>{str(p.name)}</h2><KV rows={[[w("Code"),str(p.payer_code)||"—"],[w("Pays"),pays(p)],[w("Permission needed for"),needs(p)],[w("Days to claim"),str(p.claim_days)||"—"],[w("State"),<Badge key="s" s={s}/>],[w("Appeal grounds"),named(inUse(p,"APPEAL_GROUND")).join(" · ")||"—"]]}/>
    {termsOpen&&termsOpen.payer_id===p.id&&<Note tone="warn">{w("Waiting for a second person")}: {w("Insurer pays (%)")} {termsOpen.patient_share_percent==null?"—":String(Math.round((100-Number(termsOpen.patient_share_percent))*100)/100)} · {w("Days to send a claim")} {str(termsOpen.claim_days)||"—"} · {str(termsOpen.reason)}</Note>}
-   <Actions items={[{id:"rules",label:w("Change rules"),icon:<Pencil aria-hidden="true"/>,kind:"p",form:{title:w("Change the rules"),ok:w("Send for approval"),icon:<Send aria-hidden="true"/>,
+   <Actions items={[{id:"rules",disabled:noAdd,label:w("Change rules"),icon:<Pencil aria-hidden="true"/>,kind:"p",form:{title:w("Change the rules"),ok:w("Send for approval"),icon:<Send aria-hidden="true"/>,
      fields:[{k:"pct",label:w("Insurer pays (%)"),type:"text",optional:true,def:p.patient_share_percent==null?"":String(Math.round((100-Number(p.patient_share_percent))*100)/100)},
       {k:"auth",label:w("Needs permission for"),type:"text",optional:true,def:str(p.needs_authorization_note)},{k:"days",label:w("Days to send a claim"),type:"text",optional:true,def:str(p.claim_days)},
       {k:"why",label:w("Why"),type:"area"}],
@@ -389,7 +394,7 @@ export function InsurersRules(){
     s==="Proposed"&&{id:"activate",label:w("Second person: activate"),icon:<CheckCheck aria-hidden="true"/>,kind:"p" as const,...status("ACTIVE")},
     s==="Proposed"&&refuse(p),
     s==="Ended"&&{id:"reactivate",label:w("Reactivate"),icon:<RefreshCw aria-hidden="true"/>,...status("ACTIVE")}]} open={open} setOpen={setOpen} onDone={done}/></>;};
- const addRule:Act={id:"addrule",label:w("Add rule"),icon:<Plus aria-hidden="true"/>,kind:"p",form:{title:w("Add a payer rule"),ok:w("Send for approval"),icon:<Send aria-hidden="true"/>,
+ const addRule:Act={id:"addrule",disabled:noAdd,label:w("Add rule"),icon:<Plus aria-hidden="true"/>,kind:"p",form:{title:w("Add a payer rule"),ok:w("Send for approval"),icon:<Send aria-hidden="true"/>,
   fields:[{k:"p",label:w("Insurer"),type:"select",options:payers.rows.map(p=>({v:str(p.id),l:str(p.name)}))},{k:"kind",label:w("Rule"),type:"select",options:["CODE","AUTH_REQUIRED","APPEAL_GROUND"].map(k=>({v:k,l:k}))},
    {k:"system",label:w("Code system"),type:"select",options:systems,optional:true},{k:"code",label:w("Code"),type:"text"},{k:"description",label:w("Description"),type:"text",optional:true}],
   run:async o=>{if(o.kind!=="APPEAL_GROUND"&&!o.system)return w("Fill in:")+" "+w("Code system");const b=payerRuleBody(o.kind==="APPEAL_GROUND"?{...o,system:"APPEAL",auth:"true"}:{...o,auth:"true"});if(!b)return insuranceRefusal("invalid",lang);
@@ -397,6 +402,7 @@ export function InsurersRules(){
  const cols:Col<R>[]=[{t:w("Insurer"),f:p=><><b>{str(p.name)}</b><small>{str(p.payer_code)}</small></>},{t:w("Pays"),num:true,f:p=>pays(p)},{t:w("Permission needed for"),f:p=>needs(p)},{t:w("Days to claim"),num:true,f:p=>str(p.claim_days)||"—"},{t:w("State"),f:p=><Badge s={st(p)}/>}];
  return <Page>
   <Head icon={<Building2 aria-hidden="true"/>} title={w("Insurers & rules")} sub={w("Insurers, their codes and rules. A second person activates.")}><Actions items={[newpay]} open={open} setOpen={setOpen} onDone={done}/></Head>
+  {noAdd&&<Note>{noAdd}</Note>}
   <Gate failure={payers.failure??allRules.failure}/><NotConnected/>
   <List label={w("Insurers & rules")} rows={payers.rows} cols={cols} rowKey={p=>str(p.id)} search={p=>str(p.name)+" "+str(p.payer_code)} chips={["Active","Proposed","Ended"].map(k=>({key:k,label:w(k)}))} chipOf={p=>[st(p)]}
    sel={sel} onSel={k=>{setSel(k);setOpen(null);}} panel={panel} empty={w("Nothing to show.")}/>
@@ -404,8 +410,8 @@ export function InsurersRules(){
    <table className="list-rows cx-tb"><caption className="sr">{w("Rules by insurer")}</caption><thead><tr>{["Insurer","Rule","System","Code","Description","State",""].map(h=><th key={h} scope="col">{h?w(h):<span className="sr">{w("Action")}</span>}</th>)}</tr></thead>
     <tbody>{allRules.rows.map(r=><tr key={str(r.id)}><td data-l={w("Insurer")}>{payerName(r.payer_id)}</td><td data-l={w("Rule")}>{str(r.rule_kind)}</td><td data-l={w("System")}>{str(r.code_system)}</td><td data-l={w("Code")}><code>{str(r.code)}</code></td><td data-l={w("Description")}>{str(r.description)||"—"}</td>
      <td data-l={w("State")}><Badge s={r.retired_at?"Retired":r.review_status==="PROPOSED"?"Proposed":r.review_status==="REFUSED"?"Refused":"Active"}/></td>
-     <td>{!r.retired_at&&r.review_status==="PROPOSED"&&<Btn label={w("Approve")} icon={<CheckCheck aria-hidden="true"/>} kind="p" onClick={()=>void post("rule-review/"+str(r.id),{decision:"APPROVED"}).then(x=>done(x.ok?w("Saved"):x.msg))}/>}
-      {!r.retired_at&&r.review_status!=="PROPOSED"&&r.review_status!=="REFUSED"&&<Btn label={w("Retire")} icon={<Archive aria-hidden="true"/>} onClick={()=>void post("rule-retire/"+str(r.id),{}).then(x=>done(x.ok?w("Saved"):x.msg))}/>}</td></tr>)}</tbody></table>
+     <td>{!r.retired_at&&r.review_status==="PROPOSED"&&<Btn label={w("Approve")} icon={<CheckCheck aria-hidden="true"/>} kind="p" disabled={!!noApprove} reason={noApprove} onClick={()=>void post("rule-review/"+str(r.id),{decision:"APPROVED"}).then(x=>done(x.ok?w("Saved"):x.msg))}/>}
+      {!r.retired_at&&r.review_status!=="PROPOSED"&&r.review_status!=="REFUSED"&&<Btn label={w("Retire")} icon={<Archive aria-hidden="true"/>} disabled={!!noAdd} reason={noAdd} onClick={()=>void post("rule-retire/"+str(r.id),{}).then(x=>done(x.ok?w("Saved"):x.msg))}/>}</td></tr>)}</tbody></table>
    {!allRules.rows.length&&<p style={{color:"var(--muted)"}}>{w("Nothing to show.")}</p>}
    <Actions items={[addRule]} open={open} setOpen={setOpen} onDone={done}/>
   </Card>

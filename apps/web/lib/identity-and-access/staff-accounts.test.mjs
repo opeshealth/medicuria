@@ -4,7 +4,7 @@
  */
 import test from "node:test";
 import assert from "node:assert/strict";
-import {CLINICAL_STEPS,REFUSAL_CODES,canDecide,oneByOne,openedAlone,proposedJob,refusalText,requestsWaiting,rightsInWords,waitsForPassword,withoutAccount} from "./staff-accounts.ts";
+import {CLINICAL_STEPS,REFUSAL_CODES,canDecide,decideJob,issuePassword,mayPrepare,noAnswer,oneByOne,openedAlone,proposedJob,refusalText,requestsWaiting,rightsInWords,waitsForPassword,withoutAccount} from "./staff-accounts.ts";
 import {readFileSync} from "node:fs";
 
 const job=(code,name_en,name_fr)=>({code,name_en,name_fr,category:"CLINICAL",has_head_rights:false,password_only:false,clinical_steps:[]});
@@ -69,3 +69,33 @@ test("a group is sent one by one and goes on after a refusal",async()=>{
  assert.deepEqual(seen,[1,2,3]);assert.deepEqual(r.map(x=>x.result.ok),[true,false,true]);
 });
 test("each clinical step has a screen",()=>{for(const s of Object.values(CLINICAL_STEPS))assert.match(s.screen,/^M\d\d-S\d\d$/);});
+/** The answers of the service, one after the other; what was sent is kept. */
+async function answered(list,work){
+ const before=globalThis.fetch,sent=[];
+ globalThis.fetch=async(at,init)=>{sent.push({at,key:init.headers["Idempotency-Key"],body:init.body});const x=list[Math.min(sent.length,list.length)-1];if(x===0)throw new TypeError("lost");return new Response(JSON.stringify(x===200?{status:"ACTIVE"}:{error:x===409?"staff_id_taken":"unreachable"}),{status:x});};
+ try{return {r:await work(),sent};}finally{globalThis.fetch=before;}
+}
+test("after a lost answer the same decision is sent once more, with the same key, and counts as done",async()=>{
+ const id="11111111-1111-4111-8111-111111111111";
+ for(const lost of [0,503]){
+  const {r,sent}=await answered([lost,200],()=>decideJob(id,true));
+  assert.equal(r.ok,true);assert.equal(sent.length,2);assert.equal(sent[0].key,sent[1].key);assert.equal(sent[0].body,sent[1].body);
+ }
+ assert.equal((await answered([503],()=>decideJob(id,false,"no"))).sent.length,2,"twice, never on and on");
+ assert.equal((await answered([409,200],()=>decideJob(id,true))).sent.length,1,"a refusal is an answer");
+ assert.equal((await answered([503,200],()=>issuePassword(id))).sent.length,1,"a one-time password is shown once: only the person asks again");
+});
+test("a step without an answer is never called not done",()=>{
+ assert.deepEqual([noAnswer("grant_admin_unavailable"),noAnswer("invalid_response"),noAnswer("offline"),noAnswer("maker_checker_required")],[true,true,false,false]);
+ for(const p of ["StaffRequestDecision.tsx","admin-it/StaffOnboarding.tsx"]){
+  const src=readFileSync(new URL("../../components/identity-and-access/"+p,import.meta.url),"utf8");
+  assert.match(src,/bad=[^;]*!noAnswer\(x\.code\)/,p);assert.match(src,/unknown\.length>0/,p);
+ }
+});
+test("only who prepares accounts is offered the steps of preparing; not known hides nothing",()=>{
+ assert.deepEqual([mayPrepare(["ONBOARD","VERIFY"]),mayPrepare(["PRIV_APPROVE"]),mayPrepare([]),mayPrepare(null)],[true,false,false,true]);
+ const src=readFileSync(new URL("../../components/identity-and-access/admin-it/StaffAccounts.tsx",import.meta.url),"utf8");
+ for(const step of ['"New account"','"Add a job"','"Reset PIN"','"Unlock"','"New one-time password"','"Correct and prepare again"']){
+  const line=src.split("\n").find(l=>l.includes("<Btn")&&l.includes("label={t("+step));assert.ok(line,step);assert.match(line,/\{prepares&&/,step);
+ }
+});

@@ -11,6 +11,13 @@ import {REFUSALS_FR} from "./refusal-words";
 export const FR:Record<string,string>={
  // What the service refuses, in words (refusal-words.ts keeps both languages together).
  ...REFUSALS_FR,
+ "Your job does not approve the rules of an insurer.":"Votre poste n’approuve pas les règles d’un assureur.",
+ "In use until":"En vigueur jusqu’au",
+ "Your job does not add insurers or change their rules. The insurance officer does it, and another person approves.":"Votre poste n’ajoute pas d’assureur et ne modifie pas ses règles. L’agent d’assurance s’en charge, et une autre personne approuve.",
+ "Services without a price could not be read: a patient without a bill may be waiting for one.":"Les prestations sans prix n’ont pas pu être lues : un patient sans facture attend peut-être un prix.",
+ "No bill yet: price missing":"Pas encore de facture : prix manquant",
+ "These services have no price, so there is no bill for them and no money to take. The finance manager sets the price on the Price list: the bill then appears by itself.":"Ces prestations n’ont pas de prix : il n’y a donc ni facture ni argent à encaisser pour elles. Le responsable financier fixe le prix dans la Liste des prix : la facture apparaît ensuite d’elle-même.",
+ "Only the oldest 1000 are shown.":"Seules les 1000 plus anciennes sont affichées.",
  "A different person counts and closes the shift.":"Une autre personne compte et clôture le poste.",
  "Prepare the missing papers":"Préparer les documents manquants",
  "Second person: approve all":"Seconde personne : tout approuver",

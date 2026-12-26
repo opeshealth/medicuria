@@ -51,4 +51,5 @@ export type EdBoard={total:number;more:boolean;segments:EdSegment[];longestWaitM
 export const ED_ROWS:number;
 export function queueRowTone(row:QueueRow):"urgent"|"warning"|undefined;
 export function parseAcuityLabels(body:unknown):AcuityLabel[]|null;
+export function priorityBars(rows:readonly {priorityCode:string|null}[]|undefined,labels:readonly {code:string}[]|null|undefined,nameOf:(code:string)=>string|null,unranked:string):[string,number][];
 export function edBoard(read:Read|undefined,opts?:{labels?:AcuityLabel[]|null;lang?:Lang;now?:Date;unrankedLabel?:string}):EdBoard|null;

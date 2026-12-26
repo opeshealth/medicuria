@@ -163,6 +163,28 @@ test("Record the answer asks approved or refused, and sends the outcome with the
  await INSURANCE.submissions.act.a1(row({...request,screen:"submissions"}),{paid:"3000",why:"Short"},null);
  assert.equal(sent[0].body.note,"3000 · Short");
 });
+test("the amount the insurer paid goes into the note as a plain figure, and one with a point for thousands is refused",async()=>{
+ const sub=row({...request,screen:"submissions"});
+ for(const paid of ["25.000","25,000","2 5"]){sent=[];assert.equal((await INSURANCE.submissions.act.a1(sub,{paid,why:"Short"},null)).error,"invalid_amount",paid);assert.equal(sent.length,0);}
+ sent=[];await INSURANCE.submissions.act.a1(sub,{paid:"25 000",why:"Short"},null);assert.equal(sent[0].body.note,"25000 · Short");
+ sent=[];await INSURANCE.submissions.act.a1(sub,{paid:"",why:"Not covered"},null);assert.equal(sent[0].body.note,"Not covered");
+});
+test("every amount of the insurance and trip forms is typed in a text box, so a value the browser does not understand is never left out in silence",async()=>{
+ const {SPEC17}=await import("../apps/web/components/drawn-support/register/spec17.ts");
+ for(const s of SPEC17.screens){const money=s.f.filter(f=>f.l.en.includes("{currency}")).map(f=>f.k),c=INSURANCE[s.id]??TRANSPORT[s.id];for(const k of money)assert.ok(c?.money?.includes(k),s.id+" "+k);}
+ assert.ok(INSURANCE.preauth.money.includes("limit")&&INSURANCE.tracking.money.includes("limit"));
+ const page=readFileSync(new URL("../apps/web/components/drawn-support/register/RegisterApp.tsx",import.meta.url),"utf8");
+ assert.match(page,/if\(money\)return <label>\{label\}<input name=\{f\.k\} type="text" inputMode="decimal"/);assert.match(page,/!isMoney\(f\)&&input/);
+});
+test("a bill that another claim holds is refused in both languages, and the reason to claim it again is asked, sent and shown",async()=>{
+ const {refusedWords}=await import("../apps/web/components/drawn-support/register/text.ts");
+ assert.match(refusedWords("bill_already_claimed","en"),/Another claim/);assert.match(refusedWords("bill_already_claimed","fr"),/Une autre demande/);
+ const page=readFileSync(new URL("../apps/web/components/drawn-support/register/RegisterApp.tsx",import.meta.url),"utf8");
+ assert.match(page,/bill_already_claimed"\)setAgain\(true\)/);assert.match(page,/<textarea name="f9"/);
+ sent=[];await INSURANCE.claims.create({f0:"P",f1:"Insurer A",f2:"V",f3:"A09",f4:"1 x Scan = 9000",f9:"Wrong diagnosis"},null);assert.equal(sent[0].body.fields.f9,"Wrong diagnosis");
+ answers={};const d=await INSURANCE.claims.detail(row({id:CLM,screen:"claims",status:"NEW",version:1,source:"REGISTER",fields:{f9:"Wrong diagnosis"}}));
+ assert.deepEqual(d.extra[0][1],"Wrong diagnosis");
+});
 test("the officer's claims join the claims list, never as settled money",()=>{
  const claim=(id,status)=>({id,source:"REGISTER",status,version:1,amount_minor:5000,currency:"XAF",fields:{f0:"P-1",f1:"Insurer A",f3:"B50"}});
  const out=preparedClaims([claim(CLM,"OK"),claim(CLN,"NEW")],[{source_case:CLM,status:"DONE"}]);

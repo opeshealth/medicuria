@@ -41,7 +41,9 @@ public final class ConsultationJdbc {
   * (cut on a whole character, ending with "\u2026"). Null when the case has none.
   */
  static String reasonForVisit(TriageCase c){
-  String raw=c==null?null:c.metadata().get("arrivalReason");
+  return oneLine(c==null?null:c.metadata().get("arrivalReason"));
+ }
+ private static String oneLine(String raw){
   if(raw==null)return null;
   String line=raw.replaceAll("[\\p{Cntrl}\\s]+"," ").strip();
   if(line.isEmpty())return null;
@@ -510,6 +512,8 @@ public final class ConsultationJdbc {
    });
   }catch(Refused unavailable){return Map.of();}
  }
+ /** The arrival (a) a ticket (q) comes from: at the same point, recorded at most one day before the ticket. */
+ private static final String SAME_VISIT="a.point_id=q.point_id AND a.recorded_at<=q.queued_at AND a.recorded_at>q.queued_at-interval '1 day'";
  /** The arrival number each ticket's patient holds today. A ticket without an arrival has no entry. */
  public Map<UUID,Integer> arrivalNumbers(Collection<Entry> entries){
   if(entries.isEmpty())return Map.of();
@@ -517,11 +521,34 @@ public final class ConsultationJdbc {
    return tx(c->{
     Array ids=c.createArrayOf("uuid",entries.stream().map(Entry::entryId).toArray(UUID[]::new));
     try(var s=c.prepareStatement("SELECT q.entry_id,(SELECT a.queue_number FROM consultation_arrivals a WHERE a.tenant_id=q.tenant_id AND a.facility_id=q.facility_id AND a.patient_id=q.patient_id "
-      +"AND a.point_id=q.point_id AND a.state<>'CANCELLED' AND a.recorded_at<=q.queued_at AND a.recorded_at>q.queued_at-interval '1 day' ORDER BY a.recorded_at DESC LIMIT 1) "
+      +"AND a.state<>'CANCELLED' AND "+SAME_VISIT+" ORDER BY a.recorded_at DESC LIMIT 1) "
       +"FROM consultation_queue_entries q WHERE q.entry_id=ANY(?)")){
      s.setQueryTimeout(5);s.setArray(1,ids);
      Map<UUID,Integer> out=new HashMap<>();
      try(var r=s.executeQuery()){while(r.next()){int n=r.getInt(2);if(!r.wasNull())out.put(r.getObject(1,UUID.class),n);}}
+     return out;
+    }finally{ids.free();}
+   });
+  }catch(Refused unavailable){return Map.of();}
+ }
+ /**
+  * What was written at reception as the reason, for tickets that carry none: the booking reason, else the first answer to a written question
+  * (a yes/no answer or a choice says nothing without its question). The arrival is the one the ticket's triage case was opened from (same id),
+  * else the patient's latest at this point in the day before the ticket, as for the number above. Read only; the ticket is not changed.
+  */
+ public Map<UUID,String> reasonsAtReception(Collection<Entry> entries){
+  if(entries.isEmpty())return Map.of();
+  try{
+   return tx(c->{
+    Array ids=c.createArrayOf("uuid",entries.stream().map(Entry::entryId).toArray(UUID[]::new));
+    try(var s=c.prepareStatement("SELECT q.entry_id,(SELECT COALESCE(NULLIF(btrim(a.booking_reason),''),(SELECT x.v->>'value' FROM jsonb_array_elements(a.answers) WITH ORDINALITY x(v,n) "
+      +"JOIN consultation_intake_questions i ON i.tenant_id=a.tenant_id AND i.facility_id=a.facility_id AND i.question_id::text=x.v->>'questionId' AND i.answer_kind='TEXT' "
+      +"WHERE btrim(x.v->>'value')<>'' ORDER BY x.n LIMIT 1)) FROM consultation_arrivals a WHERE a.tenant_id=q.tenant_id AND a.facility_id=q.facility_id AND a.patient_id=q.patient_id "
+      +"AND a.state<>'CANCELLED' AND (a.arrival_id=q.triage_case_id OR "+SAME_VISIT+") "
+      +"ORDER BY (a.arrival_id=q.triage_case_id) DESC NULLS LAST,a.recorded_at DESC LIMIT 1) FROM consultation_queue_entries q WHERE q.entry_id=ANY(?)")){
+     s.setQueryTimeout(5);s.setArray(1,ids);
+     Map<UUID,String> out=new HashMap<>();
+     try(var r=s.executeQuery()){while(r.next()){String line=oneLine(r.getString(2));if(line!=null)out.put(r.getObject(1,UUID.class),line);}}
      return out;
     }finally{ids.free();}
    });

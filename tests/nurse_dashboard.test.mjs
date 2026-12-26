@@ -302,6 +302,11 @@ test("drawn large actions (FINAL-nurse.html): Triage next patient, Find patient,
  assert.equal((tiles.match(/<b aria-hidden="true" title="[^"]+">\u2014<\/b>/g)||[]).length,6);assert.doesNotMatch(tiles,/<b>0<\/b>/);assert.doesNotMatch(tiles,/Not available yet/);
 });
 
+test("Triage next and Resume wait until the triage queue has answered",()=>{
+ const html=renderToStaticMarkup(React.createElement(NurseDashboard,{state:state({M01:"available",M03:"available",M10:"available"}),lang:"en",workArea:"M10"}));
+ const nav=html.match(/<nav [^>]*data-home-actions="true"[^>]*>([\s\S]*?)<\/nav>/)[1];
+ assert.equal((nav.match(/<button [^>]*disabled=""[^>]*aria-busy="true"/g)||[]).length,2,nav);
+});
 test("v2.4 role quick actions: R06 ward nurse and R07 supervisor, each to an existing catalogue screen, bilingual",()=>{
  assert.deepEqual(nurse.quickActionKeys(false),["board","qVitals","qDose","qRecordTask","qHandover"]);
  assert.deepEqual(nurse.quickActionKeys(true),["board","qOverdue","qCarePlan","qReviewHandover"]);

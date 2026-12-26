@@ -35,3 +35,37 @@ export function routesFor(definition,entryRoute){
  const allowed=definition?.routeGroups?.[entryRoute]??[entryRoute];
  return (Array.isArray(definition?.codeRefs)?definition.codeRefs:[]).filter(r=>r?.kind==="ROUTE"&&allowed.includes(r.code)).map(r=>r.code);
 }
+/**
+ * What the version in force has and this draft lacks: rules by their id, codes, and route groups with the routes that are gone. A rule that is left out
+ * stops warning on the day the draft is put in force, and nothing else says so. null when nothing is missing.
+ */
+export function leftOut(inForce,draft){
+ const all=(d,k)=>Array.isArray(d?.[k])?d[k]:[],same=c=>[c?.kind,c?.system,c?.code].join("|");
+ const ids=new Set(all(draft,"rules").map(r=>r?.id)),codes=new Set(all(draft,"codeRefs").map(same)),now=draft?.routeGroups??{};
+ const rules=all(inForce,"rules").map(r=>r?.id).filter(id=>id&&!ids.has(id)),gone=all(inForce,"codeRefs").filter(c=>!codes.has(same(c))).map(c=>({kind:String(c?.kind??""),code:String(c?.code??"")}));
+ const groups=Object.entries(inForce?.routeGroups??{}).map(([name,routes])=>({name,whole:!(name in now),routes:(Array.isArray(routes)?routes:[]).filter(r=>!(Array.isArray(now[name])?now[name]:[]).includes(r))}))
+  .filter(g=>g.whole||g.routes.length);
+ return rules.length||gone.length||groups.length?{rules,codes:gone,groups}:null;
+}
+/**
+ * Compares a draft with the version of the same package in force. call: the content client. "unread": the version in force could not be read, so nothing is
+ * known; null: nothing is left out, or no version of this package is in force.
+ */
+export async function againstForce(call,key,definition){
+ const active=await call("GET","activations/active");
+ if(!active.ok||!Array.isArray(active.data?.items))return "unread";
+ const found=active.data.items.find(a=>a?.subjectType==="RULE_PACKAGE"&&a.status==="ACTIVE"&&a.subjectKey===key);
+ if(!found)return null;
+ const version=await call("GET","packages/"+found.subjectId);
+ if(!version.ok||!version.data?.definition)return "unread";
+ const left=leftOut(version.data.definition,definition);
+ return left&&{...left,version:version.data.versionNo};
+}
+const DAY=86_400_000;
+/** The day an approval given now for so many days ends; null for a number that cannot be used. */
+export const endOf=(days,now=Date.now())=>Number.isInteger(days)&&days>0&&days<=3650?new Date(now+days*DAY).toISOString():null;
+/** When the rules stop being usable: the first of the approvals that still count to end. null without one. */
+export function approvedUntil(approvals){
+ const ends=(Array.isArray(approvals)?approvals:[]).filter(a=>a?.decision==="APPROVE"&&!a.revokedAt&&a.expiresAt).map(a=>a.expiresAt);
+ return ends.sort((a,b)=>Date.parse(a)-Date.parse(b))[0]??null;
+}

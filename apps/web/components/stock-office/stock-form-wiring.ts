@@ -78,6 +78,8 @@ function reg(kind:string,page:string,o:RegOpts={}):Wire{
 function sentBack(a:WireRow):[string,string]|null{
  const left:[string,string][]=[];
  if(a.batchHeld!==true)left.push(["The batch is not held: put it in quarantine.","Le lot n’est pas bloqué : mettez-le en quarantaine."]);
+ // An older service does not send this field: then nothing is claimed.
+ if(a.removalRequested===false)left.push(["A removal of this batch is already open: check its quantity under Disposal.","Une sortie de ce lot est déjà en cours : vérifiez sa quantité dans Élimination."]);
  if(a.purchaseReturnRecorded!==true)left.push(["The return still has to be recorded on the order.","Le retour doit encore être noté sur la commande."]);
  return left.length?["Saved. "+left.map(x=>x[0]).join(" "),"Enregistré. "+left.map(x=>x[1]).join(" ")]:null;
 }
@@ -249,8 +251,8 @@ export const FORM_RIGHT:Record<string,string>={"purchase-requisitions/newpr":"m2
 
 type Drawn={k:string;en:string;fr:string;type:string;source?:string};
 const BATCH:Drawn={k:"lot",en:"Batch and bin",fr:"Lot et casier",type:"select",source:"batches"};
-const SENT_BACK:[string,string]=["The whole batch is held at once: nobody can issue it. To take it off the stock, record a disposal of the type return to supplier; another person approves it.",
- "Tout le lot est bloqué aussitôt : personne ne peut le sortir. Pour le retirer du stock, enregistrez une élimination de type retour au fournisseur ; une autre personne l’approuve."];
+const SENT_BACK:[string,string]=["The whole batch is held at once: nobody can issue it. The removal of this quantity from the stock is asked for at the same time, under Disposal: another person approves it, and the stock is lowered when it is completed there, once the goods have left.",
+ "Tout le lot est bloqué aussitôt : personne ne peut le sortir. La sortie de cette quantité du stock est demandée en même temps, dans Élimination : une autre personne l’approuve, et le stock diminue quand elle y est terminée, une fois la marchandise partie."];
 const KEPT:[string,string]=["This is kept as a note only: it changes no stock, kit, return or adjustment.","Ceci est gardé en note seulement : aucun stock, kit, retour ni ajustement ne change."];
 /** What a form needs to do its work and the drawing leaves out. "replace" stands for the drawn fields, "first" goes before them. */
 export const FORM_FIELDS:Record<string,{replace?:Drawn[];first?:Drawn[];/** What the form does and does not do to the stock [EN, FR]. */note?:[string,string]}>={

@@ -30,17 +30,18 @@ export const allReadings=(base,code,get)=>everyPage(base+"/observations?code="+e
  * is the reading of the admission. A page that fails makes the whole answer "not read". get(address) gives the body, or null when it was not read.
  */
 export async function latestReading(base,codes,get){
- let best=null;
+ let best=null,o2=false;
  for(const code of codes){
   const rows=await allReadings(base,code,get);
   if(!rows)return {ok:false};
-  for(const o of rows)if(!VOID.includes(o.status)&&(!best||Date.parse(o.measuredAt)>=Date.parse(best.measuredAt)))best=o;
+  for(const o of rows)if(!VOID.includes(o.status)&&(!best||Date.parse(o.measuredAt)>=Date.parse(best.measuredAt))){best=o;o2=code==="SPO2_ON_OXYGEN";}
  }
- return {ok:true,v:typeof best?.value==="string"?best.value:null,u:typeof best?.unit==="string"?best.unit:"",...(typeof best?.measuredAt==="string"?{at:best.measuredAt}:{})};
+ return {ok:true,v:typeof best?.value==="string"?best.value:null,u:typeof best?.unit==="string"?best.unit:"",...(typeof best?.measuredAt==="string"?{at:best.measuredAt}:{}),...(o2?{o2}:{})};
 }
 /**
  * The latest vital signs of a stay in one line. Three different answers: the values, "—" when none is recorded, and words when a read failed.
- * reads, in this order: systolic, diastolic, heart rate, temperature, oxygen; each is {ok:false} (not read) or {ok:true,v:value or null,u:unit}.
+ * An oxygen reading taken while the patient was given oxygen says so: the same number means something else then.
+ * reads, in this order: systolic, diastolic, heart rate, temperature, oxygen; each is {ok:false} (not read) or {ok:true,v:value or null,u:unit,o2:true when on oxygen}.
  */
 export function vitalsLine(reads,lang){
  const fr=lang==="fr",[sys,dia,hr,temp,spo2]=reads,has=r=>!!r?.ok&&r.v!=null,parts=[];
@@ -48,7 +49,7 @@ export function vitalsLine(reads,lang){
  if(has(sys)||has(dia))parts.push((fr?"TA ":"BP ")+(has(sys)?sys.v:"?")+(has(dia)?"/"+dia.v:dia?.ok?"":"/?")+" "+(has(sys)?sys.u:dia.u));
  if(has(hr))parts.push((fr?"FC ":"HR ")+hr.v+" "+hr.u);
  if(has(temp))parts.push("T "+temp.v+" "+temp.u);
- if(has(spo2))parts.push("SpO₂ "+spo2.v+spo2.u);
+ if(has(spo2))parts.push("SpO₂ "+spo2.v+spo2.u+(spo2.o2?fr?" sous oxygène":" on oxygen":""));
  const failed=reads.filter(r=>!r?.ok).length;
  if(failed===reads.length)return fr?"Lecture impossible":"Could not be read";
  if(failed)return parts.length?parts.join(" · ")+(fr?" · certaines n’ont pas pu être lues":" · some could not be read"):fr?"Certaines n’ont pas pu être lues":"Some could not be read";

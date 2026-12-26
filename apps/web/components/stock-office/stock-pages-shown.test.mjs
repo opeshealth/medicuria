@@ -180,6 +180,16 @@ test("the quotations show the approved amount beside each price, and only the on
  // The request could not be read: the service decides, nothing is blocked here.
  d=await draw([quotes[0]],"en",null);assert.equal(d.rows[0].querySelector("button").disabled,false);d.close();
 });
+test("goods that wait after a receipt say so and name the job that releases them, never the receiver's own",async()=>{
+ const before=globalThis.fetch;
+ globalThis.fetch=dom.window.fetch=async(u,o)=>{const url=String(u);
+  if(url.includes("intake-holds"))return answer([{holdId:id(1),title:"Gauze",sku:"GZ",lot:"H-2",quantity:3,state:"HELD",receivedBy:id(5),receiptRef:"GRN-1"}]);
+  if(url.includes("staff-options?for=release"))return answer([{actorId:id(5),label:"S5"},{actorId:id(7),label:"S7"}]);
+  if(url.includes("/staff-names"))return answer({items:[{userRef:id(5),displayName:"Awa Test SYNTHETIC",role:"Storekeeper"},{userRef:id(7),displayName:"Ben Test SYNTHETIC",role:"Finance manager"}]});return before(u,o);};
+ const {host,close}=await shown("receiving-queue");for(let n=0;n<60&&!/Finance manager/.test(host.querySelector("#stock-intake")?.textContent??"");n++)await wait(100);
+ const said=host.querySelector("#stock-intake").textContent;close();globalThis.fetch=dom.window.fetch=before;
+ assert.match(said,/Held until another person releases it: Finance manager\./);assert.doesNotMatch(said,/Storekeeper/,"the receiver cannot release");
+});
 test("Batches and expiry lists a recalled and a new batch that expire in years, and names the hospital's own warning days",async()=>{
  const live=path.join(web,"components/stock-office/StockLivePages.tsx");await ready(live);const before=globalThis.fetch;
  globalThis.fetch=dom.window.fetch=async(u,o)=>{const url=String(u);

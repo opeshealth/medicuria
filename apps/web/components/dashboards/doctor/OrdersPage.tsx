@@ -42,7 +42,7 @@ import {STEP_WORDS,progressOf,text,useDesk,type Kind as DeskKind} from "./desk";
 import {OrderPanel,type Order} from "./drawn/OrderPanel";
 import {OrderForPatient,type OrderKind} from "./drawn/OrderForPatient";
 import {Drawer,Steps,Pill as StatePill,useToast,type Icon} from "./drawn/Kit";
-import {orderSearchUrl,parseOrderSearch} from "../../../lib/dashboards/order-search";
+import {orderSearch,parseOrderSearch} from "../../../lib/dashboards/order-search";
 
 type Lang="en"|"fr";
 type Kind=DeskKind;
@@ -139,10 +139,10 @@ function useDispenses(ids:readonly string[],again:number):Record<string,string|n
 function useOrderSearch(query:string):Order[]{
  const [found,setFound]=useState<Order[]>([]);
  useEffect(()=>{
-  const url=orderSearchUrl(query);
-  if(!url){setFound([]);return;}
+  const ask=orderSearch(query);
+  if(!ask){setFound([]);return;}
   const ctl=new AbortController();
-  const timer=setTimeout(()=>{void fetch(url,{headers:{Accept:"application/json"},credentials:"same-origin",signal:ctl.signal})
+  const timer=setTimeout(()=>{void ask(ctl.signal)
    .then(r=>r.ok?r.json():null).then(b=>setFound(parseOrderSearch(b)??[])).catch(()=>{if(!ctl.signal.aborted)setFound([]);});},300);
   return()=>{clearTimeout(timer);ctl.abort();};
  },[query]);

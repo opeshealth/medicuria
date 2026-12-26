@@ -159,6 +159,37 @@ final class StockOfficeFormsPgTest {
     new StockOfficeFormsService.FormRequest("SUPPLIER_RETURN", "supplier-returns", "SL1", null, null, tooMany, UUID.randomUUID()))));
  }
 
+ /** The stock is lowered when the goods leave: one movement, after another person approved it, and never twice. */
+ @Test void aReturnToTheSupplierLowersTheStockOnceWhenTheGoodsLeave() {
+  ready(); var f = forms();
+  var office = new StockOfficeService(new OperationsStore(new JdbcTemplate(ds), JsonMapper.builder().build(), new DataSourceTransactionManager(ds), "medicuria_operations_runtime"), new JdbcTemplate(ds));
+  UUID item = stocked("SB1", 9);
+  Map<String, Object> fields = Map.of("itemId", item.toString(), "bin", "B1", "q", "4", "why", "torn");
+  var req = new StockOfficeFormsService.FormRequest("SUPPLIER_RETURN", "supplier-returns", "SB1", null, null, fields, UUID.randomUUID());
+  assertEquals(true, f.record(actor(keeper, facility), req).get("removalRequested"));
+  assertEquals(true, f.record(actor(keeper, facility), req).get("removalRequested"), "a repeat answers the same");
+  // A second return of the batch adds no second removal while one is open, and says so.
+  assertEquals(false, f.record(actor(keeper, facility), new StockOfficeFormsService.FormRequest("SUPPLIER_RETURN", "supplier-returns", "SB1", null, null, fields, UUID.randomUUID())).get("removalRequested"));
+  var rows = admin().queryForList("SELECT disposal_id,quantity,method,status FROM medicuria_operations.stock_disposals WHERE cell_id=? AND lot_code='SB1'", cell);
+  assertEquals(1, rows.size()); assertEquals("RETURN_TO_SUPPLIER", rows.getFirst().get("method")); assertEquals("REQUESTED", rows.getFirst().get("status"));
+  assertEquals(4L, ((Number) rows.getFirst().get("quantity")).longValue());
+  assertEquals("9/9", balance(item), "nothing has left yet");
+  UUID removal = (UUID) rows.getFirst().get("disposal_id");
+  UUID hold = admin().queryForObject("SELECT recall_id FROM medicuria_operations.stock_recalls WHERE cell_id=? AND lot_code='SB1'", UUID.class, cell);
+  assertEquals("disposal_already_open", denied(() -> office.closeRecall(actor(signer, facility), hold, UUID.randomUUID())), "goods on their way out are not freed");
+  assertEquals("maker_checker_denied", denied(() -> office.decideDisposal(actor(keeper, facility), removal, true, UUID.randomUUID())));
+  office.decideDisposal(actor(signer, facility), removal, true, UUID.randomUUID());
+  UUID gone = UUID.randomUUID();
+  office.completeDisposal(actor(keeper, facility), removal, "DELIVERY-NOTE-1", gone);
+  assertEquals("5/5", balance(item));
+  assertEquals("disposal_not_approved", denied(() -> office.completeDisposal(actor(keeper, facility), removal, "DELIVERY-NOTE-1", gone)));
+  assertEquals("5/5", balance(item));
+  assertEquals(1L, admin().queryForObject("SELECT count(*) FROM medicuria_operations.stock_movements WHERE cell_id=? AND lot_code='SB1' AND direction='DECREASE' AND quantity=4", Long.class, cell));
+  // What stayed is usable again once the hold is closed; the returned pieces do not come back.
+  office.closeRecall(actor(signer, facility), hold, UUID.randomUUID());
+  assertEquals("5/0", balance(item));
+ }
+
  /** The purchase return is recorded on the order line that delivered the batch, in the order's units, and once. */
  @Test void aReturnToTheSupplierIsPutOnTheOrderThatDeliveredTheBatch() {
   ready();
@@ -254,6 +285,22 @@ final class StockOfficeFormsPgTest {
   assertEquals("7/0", admin().queryForObject("SELECT on_hand||'/'||held FROM medicuria_operations.stock_balances WHERE item_id=?", String.class, item));
  }
 
+ /** A fridge has a name in ordinary words; only an empty or an overlong one is refused. */
+ @Test void aTemperatureIsKeptForAFridgeWhoseNameHasSpacesAndAccents() {
+  ready();
+  var s = new OperationsStore(new JdbcTemplate(ds), JsonMapper.builder().build(), new DataSourceTransactionManager(ds), "medicuria_operations_runtime");
+  var office = new StockOfficeService(s, new JdbcTemplate(ds));
+  var receiver = new OperationWorkflow.Actor(keeper, cell, facility, Set.of("m22:read", "m22:receive"));
+  UUID command = UUID.randomUUID();
+  var request = new StockOfficeService.TemperatureRequest(" R\u00e9frig\u00e9rateur 2 ", new java.math.BigDecimal("4.5"), false, command);
+  var saved = office.recordTemperature(receiver, request);
+  assertEquals("R\u00e9frig\u00e9rateur 2", saved.get("unitCode"));
+  assertEquals(saved.get("readingId"), office.recordTemperature(receiver, request).get("readingId"), "a retry keeps one reading");
+  for (String bad : new String[]{"  ", "x".repeat(161)})
+   assertEquals("invalid_reference", denied(() -> office.recordTemperature(receiver,
+     new StockOfficeService.TemperatureRequest(bad, new java.math.BigDecimal("4.5"), false, UUID.randomUUID()))));
+ }
+
  @Test void destructionNeedsAWitnessWhoIsStaffAndNotTheRecorder() {
   ready(); var f = forms(); staff(signer, "STAFF-W1"); staff(keeper, "STAFF-K1");
   assertEquals("witness_required", denied(() -> f.record(actor(keeper, facility),
@@ -266,6 +313,14 @@ final class StockOfficeFormsPgTest {
     new StockOfficeFormsService.FormRequest("DESTRUCTION", "disposal", "DSP-1", null, signer, Map.of("place", "incinerator"), UUID.randomUUID()));
   assertEquals("RECORDED", ok.get("state"));
   assertTrue(f.staffOptions(actor(keeper, facility)).stream().anyMatch(s -> "STAFF-W1".equals(s.get("label"))));
+  // "release" lists the holders of m22:adjust of this facility only.
+  UUID releaser = UUID.randomUUID();
+  admin().update("INSERT INTO medicuria_operations.workforce_grants(cell_id,facility_id,actor_id,grant_revision,permissions,active,shift_from,shift_until,"
+    + "valid_until,approved_by,source_ref) VALUES(?,?,?,1,ARRAY['m22:read','m22:adjust'],true,clock_timestamp()-interval '1 hour',clock_timestamp()+interval '8 hour',"
+    + "clock_timestamp()+interval '30 day',?,'STAFF-R1')", cell, facility, releaser, UUID.randomUUID());
+  assertEquals(List.of(releaser.toString()), f.staffOptions(actor(keeper, facility), "release").stream().map(s -> String.valueOf(s.get("actorId"))).toList());
+  assertTrue(f.staffOptions(actor(keeper, other), "release").isEmpty(), "another facility sees nobody");
+  assertEquals("invalid_stock_form", denied(() -> f.staffOptions(actor(keeper, facility), "anything")));
   // the database keeps what was entered: no edit, no delete, even through the runtime role
   var rt = new JdbcTemplate(ds);
   assertThrows(Exception.class, () -> new OperationsStore(rt, JsonMapper.builder().build(), new DataSourceTransactionManager(ds), "medicuria_operations_runtime")

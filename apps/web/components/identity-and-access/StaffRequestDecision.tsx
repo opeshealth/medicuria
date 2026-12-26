@@ -6,7 +6,7 @@
  */
 import {useEffect,useId,useRef,useState} from "react";
 import {Check,CircleCheck,TriangleAlert,X} from "lucide-react";
-import {changeText,jobName,jobRights,refusalText,rightsInWords,type AccountJob,type Lang,type Request,type StaffJob} from "../../lib/identity-and-access/staff-accounts";
+import {changeText,jobName,jobRights,noAnswer,noAnswerWords,refusalText,rightsInWords,type AccountJob,type Lang,type Request,type StaffJob} from "../../lib/identity-and-access/staff-accounts";
 import {decideRequests,type Outcome} from "../../lib/identity-and-access/staff-hr";
 
 export function JobRights({job,held,lang}:{job:StaffJob|undefined;held:Pick<AccountJob,"name_en"|"name_fr"|"department_head">;lang:Lang}){
@@ -34,7 +34,7 @@ export function StaffRequestDecision({requests,lang,onDone}:{requests:readonly R
   finally{setDone(null);}
   onDone();
  };
- const bad=out?.list.filter(x=>!x.ok)??[],good=out?.list.filter(x=>x.ok)??[],later=good.filter(x=>x.link==="later"||x.link==="failed");
+ const failed=out?.list.filter(x=>!x.ok)??[],bad=failed.filter(x=>!noAnswer(x.code)),unknown=failed.filter(x=>noAnswer(x.code)),good=out?.list.filter(x=>x.ok)??[],later=good.filter(x=>x.link==="later"||x.link==="failed");
  return <div>
   {n>0&&<div className="cx-form" role="group" aria-label={t("Your decision","Votre décision")}>
    <p><b>{requests.map(r=>r.account.given_name+" "+r.account.family_name+(r.change?" ("+changeText(lang,r.change,[])+")":r.job?" ("+jobName(r.job,lang)+")":"")).join(", ")}</b></p>
@@ -48,6 +48,7 @@ export function StaffRequestDecision({requests,lang,onDone}:{requests:readonly R
    {good.length>0&&<p className="fnote"><CircleCheck aria-hidden="true" className="icon-md"/> <b>{out?.approve?t("Approved: ","Approuvé : "):t("Refused: ","Refusé : ")}</b>{good.map(x=>x.name).join(", ")}. {t("The administrator who asked is told.","L’administrateur qui a demandé est prévenu.")}</p>}
    {out?.approve&&later.length>0&&<p className="fnote"><b>{t("Next step: ","Étape suivante : ")}</b>{t("the staff file is linked within a few minutes by itself. If it is not, someone in Human Resources accepts the link (Waiting for me, Sign-in account links): ","le dossier est lié de lui-même en quelques minutes. Sinon, une personne des ressources humaines accepte le lien (En attente pour moi, Comptes de connexion) : ")}{later.map(x=>x.name).join(", ")}.</p>}
    {bad.length>0&&<div role="alert"><p><TriangleAlert aria-hidden="true" className="icon-md"/> <b>{t("Not done:","Non effectué :")}</b></p><ul>{bad.map(x=><li key={x.key}><b>{x.name}</b>: {refusalText(lang,x.code)}</li>)}</ul></div>}
+   {unknown.length>0&&<div role="alert"><p><TriangleAlert aria-hidden="true" className="icon-md"/> <b>{noAnswerWords(lang)[0]}</b> {unknown.map(x=>x.name).join(", ")}. {noAnswerWords(lang)[1]}</p></div>}
   </div>
  </div>;
 }

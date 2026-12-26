@@ -838,9 +838,13 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
  const next=waitingTriage[0];
  // "Resume": a triage already called or under way (oldest first), opened where it was left. With none, the button stays, disabled, and says why.
  const resume=rows<TriageWaiting>("triageQueue").filter(q=>["CALLED","ASSESSING"].includes(q.stage)).sort((a,b)=>(Date.parse(a.arrivedAt??"")||Infinity)-(Date.parse(b.arrivedAt??"")||Infinity))[0];
+ // Until the triage queue has answered, the two buttons wait: they must not say that nobody is there.
+ const triageReading=on("M03")&&(!triageRead||triageRead.phase==="loading");
+ // A queue that was not read says so ("not available"), never "no triage in progress".
+ const noTriage=(none:string)=>setHomeSaid(triageRead&&hasRows(triageRead)?none:h.notYet);
  const bigActions=<nav aria-label={h.pageActions} data-home-actions className="cx-three">
   {next&&on("M03")?<PatientTaskLink screen="M03-S03" patient={next.patientId} triageCase={next.caseId} className="button-primary"><Play aria-hidden="true"/><span>{h.triageNext}</span></PatientTaskLink>
-   :/* >>> enable-nurse-2 */<button type="button" className="button-primary" onClick={()=>setHomeSaid(triageRead&&hasRows(triageRead)?h.triageEmpty:h.notYet)}><Play aria-hidden="true"/><span>{h.triageNext}</span></button>/* <<< enable-nurse-2 */}
+   :/* >>> enable-nurse-2 */<button type="button" className="button-primary" disabled={triageReading} aria-busy={triageReading||undefined} onClick={()=>noTriage(h.triageEmpty)}><Play aria-hidden="true"/><span>{h.triageNext}</span></button>/* <<< enable-nurse-2 */}
   {on("M01")?<Link className="button-secondary" href={screenRoute("M01-S01")} onClick={e=>workspaceNavigationIntent(e,screenRoute("M01-S01"))}><Search aria-hidden="true"/><span>{h.findPatient}</span></Link>
    :<button type="button" className="button-secondary" disabled><Search aria-hidden="true"/><span>{h.findPatient}</span></button>}
   {/* 3-nurse.html home: "Start medication round" opens the round (M09-S01) */}
@@ -849,7 +853,7 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
   {/* 3-nurse.html home: the "Today, 4 Dec 2026" date chooser; another day opens Reports for that day */}
   {screenExtras.homeExtras&&dayPicker(true)}
   {resume&&on("M03")?<PatientTaskLink screen="M03-S03" patient={resume.patientId} triageCase={resume.caseId} className="button-secondary" title={h.resumeWho.replace("{p}",nameOnly(resume.patientId))}><History aria-hidden="true"/><span>{h.resume}</span></PatientTaskLink>
-   :/* >>> enable-nurse-2 */<button type="button" className="button-secondary" onClick={()=>setHomeSaid(h.resumeNone)}><History aria-hidden="true"/><span>{h.resume}</span></button>/* <<< enable-nurse-2 */}
+   :/* >>> enable-nurse-2 */<button type="button" className="button-secondary" disabled={triageReading} aria-busy={triageReading||undefined} onClick={()=>noTriage(h.resumeNone)}><History aria-hidden="true"/><span>{h.resume}</span></button>/* <<< enable-nurse-2 */}
   {/* >>> enable-nurse-2 */}<span className={notConnectedClass} role="status" aria-live="polite" data-nurse-home-said="">{homeSaid}</span>{/* <<< enable-nurse-2 */}
  </nav>;
  // The alert bar: what is waiting or could not be loaded. A zero is one quiet bar of the same size, not a row of tiles.

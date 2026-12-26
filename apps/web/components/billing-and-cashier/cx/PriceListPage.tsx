@@ -14,7 +14,7 @@ import {PageMore} from "../../dashboards/doctor/PageMore";
 import {reportJob} from "../DrawnPages";
 import {useStaffDirectory} from "../../../lib/hr/staff-directory";
 import {call} from "../../../lib/billing-and-cashier/client";
-import {everyPage,itemName} from "../../../lib/billing-and-cashier/price-list";
+import {everyPage,itemName,priceStands} from "../../../lib/billing-and-cashier/price-list";
 import type {Page as Paged,PriceItem} from "../../../lib/billing-and-cashier/price-list";
 import {toMinor,decimalsFor} from "../../../lib/billing-and-cashier/amount";
 import {facilityInstant,facilityToday,useFacilityProfile} from "../../../lib/facility-profile";
@@ -64,7 +64,8 @@ export function PriceListPage(){
  const coverWord="—";
  const price=(r:PriceItem)=>numv(r.unitPriceMinor)===0?w("Free"):f.money(r.unitPriceMinor,r.currency);
  const done=(m:string)=>{setTick(x=>x+1);toast.show(m);};
- const st=(r:{status:string})=>r.status==="DRAFT"?"Proposed":stateWord(r.status);
+ // A price replaced by a newer one has reached its end: it is not "Active" any more, whatever its stored state.
+ const st=(r:{status:string;effectiveUntil?:string|null})=>r.status==="DRAFT"?"Proposed":r.status==="ACTIVE"&&!priceStands(r)?"Ended":stateWord(r.status);
  const cols:Col<PriceItem>[]=[{t:w("Code"),f:r=><code>{r.chargeCode||"—"}</code>,sort:r=>r.chargeCode},
   {t:w("Item"),f:r=><Who n={nm(r)} sub={w(cat(r))} sq icon={CAT_ICON[cat(r)]}/>,sort:r=>nm(r)},{t:w("Unit"),f:unit},
   {t:w("Price"),num:true,f:r=><b>{price(r)}</b>,sort:r=>numv(r.unitPriceMinor)},{t:w("Insurance"),f:()=>coverWord},{t:w("State"),f:r=><Badge s={st(r)}/>,sort:r=>st(r)}];
@@ -104,14 +105,14 @@ export function PriceListPage(){
  const printLines=async()=>{const all=await everyPage<PriceItem>("price-list");return all.ok?all.items.map(r=>({key:r.priceId,cells:[r.chargeCode||"—",nm(r),unit(r),price(r),coverWord,w(st(r))]})):null;};
  // The new price waiting for an active item stands on another line, perhaps on another page: it is read for the item that is open.
  const chosen=list.rows.find(r=>r.priceId===sel);
- const waiting=useGet<Paged<PriceItem>>(chosen?.status==="ACTIVE"?"price-list":null,{chargeCode:chosen?.chargeCode,status:"DRAFT",limit:1},[tick]).data?.items?.[0];
+ const waiting=useGet<Paged<PriceItem>>(chosen&&priceStands(chosen)?"price-list":null,{chargeCode:chosen?.chargeCode,status:"DRAFT",limit:1},[tick]).data?.items?.[0];
  // "This item is the consultation fee": the consultation points are read when an item in use is open, for a job that may propose it.
- const feeSetup=useGet<FeeSetup>(canConfig&&chosen?.status==="ACTIVE"?"consultation-fees/setup":null,undefined,[tick]).data??null;
+ const feeSetup=useGet<FeeSetup>(canConfig&&chosen&&priceStands(chosen)?"consultation-fees/setup":null,undefined,[tick]).data??null;
  const fee=useFeeAct({chargeCode:chosen?.chargeCode,setup:feeSetup,done});
  /** The second person's two buttons for a proposed price. */
  const decide=(r:PriceItem)=><Row><Btn kind="p" label={w("Second person: approve")} icon={<CheckCheck aria-hidden="true"/>} disabled={r.proposedByMe===true||!flow.can("m19:config_approve")} reason={r.proposedByMe===true?w("You proposed it: another person approves"):w("Your job does not approve prices.")} onClick={()=>void step(r,"approve")}/>
   <Btn label={w("Refuse")} icon={<X aria-hidden="true"/>} disabled={!flow.can("m19:config_approve")} reason={w("Your job does not approve prices.")} onClick={()=>void step(r,"retire")}/></Row>;
- const panel=(r:PriceItem)=>{const active=r.status==="ACTIVE";const prop=r.status==="DRAFT";
+ const panel=(r:PriceItem)=>{const active=priceStands(r);const prop=r.status==="DRAFT";
   const next=active&&waiting?.chargeCode===r.chargeCode?waiting:undefined;
   const by=next?.proposedByMe===true?w("You"):dir.find(str(next?.createdBy))?.displayName?.trim()||w("Another person");
   const change:Act={id:"price",label:w("Change price"),icon:<Pencil aria-hidden="true"/>,kind:"p",disabled:canConfig?undefined:w("Your job does not change prices."),
@@ -123,7 +124,7 @@ export function PriceListPage(){
   return <>
    <div className="cx-who"><span className="cx-mark" aria-hidden="true">{CAT_ICON[cat(r)]}</span><div><h2>{nm(r)}</h2><small>{r.chargeCode} · {w(cat(r))}</small></div></div>
    <Amount label={unit(r)==="—"?w("Price"):w("Price")+", "+unit(r)}>{price(r)}</Amount>
-   <KV rows={[[w("State"),<Badge key="s" s={st(r)}/>],[w(str(r.status)==="DRAFT"?"Starts on":"In use since"),f.day(r.effectiveFrom)||"—"],[w("Tax"),tax(r)],[w("Insurers may cover"),coverWord]]}/>
+   <KV rows={[[w("State"),<Badge key="s" s={st(r)}/>],[w(str(r.status)==="DRAFT"?"Starts on":"In use since"),f.day(r.effectiveFrom)||"—"],...(st(r)==="Ended"?[[w("In use until"),f.day(r.effectiveUntil)||"—"] as [string,string]]:[]),[w("Tax"),tax(r)],[w("Insurers may cover"),coverWord]]}/>
    {next&&<Note tone="warn" icon={<Clock aria-hidden="true"/>}>{w("New price")} {price(next)} {w("from")} {f.day(next.effectiveFrom)||"—"}, {w("proposed by")} {by}.</Note>}
    {next?decide(next):prop?decide(r):null}
    <Actions items={[canConfig&&active&&change,canConfig&&active&&fee,(canConfig||flow.can("m19:config_approve"))&&active&&retire]} open={open} setOpen={setOpen} onDone={done}/>

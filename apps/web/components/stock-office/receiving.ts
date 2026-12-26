@@ -55,6 +55,20 @@ export function receiptToClose(doc:unknown):string{
  const d=(doc??{}) as Row;
  return s(d.status)==="ORDERED"&&rows(d.lines).length>0&&!openLines(d).length?s(rows(d.receipts).at(-1)?.receipt_ref):"";
 }
+/** Whether the receipt just saved holds this line until it is released (the service decides: the hospital's setting, short expiry). */
+export function heldAfterReceipt(doc:unknown,receiptRef:string,lineNo:string|number):boolean{
+ return rows(((doc??{}) as Row).receipts).some(r=>s(r.receipt_ref)===receiptRef&&n(r.line_no)===Number(lineNo)&&s(r.intake_state)==="HELD");
+}
+/** The jobs that may release goods, each once, in the reader's language; never the person who received them. "" when no job is known. */
+export function releaseJobs(people:Row[],names:{userRef:string;role:string}[],receiver:string|null|undefined,title:(role:string)=>string):string{
+ const not=s(receiver).toLowerCase(),jobs=people.map(p=>s(p.actorId).toLowerCase()).filter(x=>x&&x!==not)
+  .map(x=>s(names.find(e=>e.userRef.toLowerCase()===x)?.role)).filter(Boolean).map(title);
+ return [...new Set(jobs)].sort().join(", ");
+}
+/** What to say while received goods wait. */
+export function waitsForRelease(jobs:string,fr:boolean):string{
+ return fr?"Bloqué jusqu’à ce qu’une autre personne le libère"+(jobs?" : "+jobs:"")+".":"Held until another person releases it"+(jobs?": "+jobs:"")+".";
+}
 /** What is still missing before the receipt can be saved, by field name. Stock needs its batch and its bin, as the service asks. */
 export function receiptMissing(v:Record<string,string|undefined>,lineHasItem:boolean,shortDated:boolean|null=false,rule:ShortDatedRule="OTHER_PERSON_NAMED"):string[]{
  const whole=(x?:string)=>/^\d+$/.test((x??"").trim()),out:string[]=[];

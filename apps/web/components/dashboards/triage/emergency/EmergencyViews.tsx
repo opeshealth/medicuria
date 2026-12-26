@@ -20,7 +20,7 @@ import {FigureTable} from "../../../statistics/FigureTable";
 import {PeriodPicker,chosenRange,type PeriodChoice} from "../../../statistics/PeriodPicker";
 import {useAreaData} from "../../../statistics/useAreaData";
 import {Busy,Fail,Nothing,StatProvider,useStat} from "../../../statistics/ui";
-import {durationText,waitMinutes} from "../../../../lib/dashboards/triage.mjs";
+import {durationText,priorityBars,waitMinutes} from "../../../../lib/dashboards/triage.mjs";
 import {useMeasureAgain} from "../../../../lib/triage/use-measure-again";
 import {KINDS,TAGS,TAG_TONE,DISPOSITIONS,useCasualtyHistory,useCommand,useMass,type Casualty,type Level} from "./ed-m29";
 import {edForm} from "./ed-forms";
@@ -166,7 +166,9 @@ function ReportsBody(){
  const range=chosenRange(choice,today);
  const data=useAreaData(["triage"],range,zone);
  const rows=useMemo(()=>flatRows(data.responses,facility,lang),[data.responses,facility,lang]);
- const byPrio=(labels??[]).map(l=>[L==="fr"?l.fr:l.en,queue.filter(r=>r.priorityCode===l.code).length] as [string,number]).concat([[t.notTriaged,queue.filter(r=>!r.priorityCode).length]]).filter(x=>x[1]);
+ const byPrio=priorityBars(queue,labels,priorityName,t.notTriaged);
+ // A list that is still read, or could not be read, is said; it never looks like a list with nobody on it.
+ const ofQueue=(bars:React.ReactNode)=>ed.queueState?<StateMessage {...ed.queueState}/>:bars;
  const stages=["ARRIVED","WAITING","CALLED","ASSESSING","ASSESSED","PRIORITIZED","ASSIGNED","HANDED_OVER","CLOSED"].map(s=>[t[("st"+s) as keyof typeof t] as string,queue.filter(r=>r.stage===s).length] as [string,number]).filter(x=>x[1]);
  const registerRows=queue.map(r=>[labelOf(r),showTime(r.arrivedAt),nameOf(r.patientId),waitingEmergency(r)&&!r.priorityCode?t.emergencyWord:priorityName(r.priorityCode)??t.notTriaged,t[("st"+r.stage) as keyof typeof t] as string]);
  const head=[tr("No.","N°"),tr("Arrived","Arrivée"),tr("Patient","Patient"),tr("Priority","Priorité"),tr("Stage","Étape")];
@@ -191,13 +193,13 @@ function ReportsBody(){
    <Btn icon={Download} label={tr("Export register","Exporter le registre")} onClick={()=>downloadCsv("emergency-register",[head,...registerRows])} why={queue.length?undefined:tr("The triage queue has no patient to export.","La file de triage n’a aucun patient à exporter.")}/></Row>
    <Fnote>{tr("The register lists the patients now in the triage queue. Outcomes are not in it.","Le registre liste les patients de la file de triage. Les issues n’y figurent pas.")}</Fnote></Card>
   <Grid n={3}>
-   <Card title={tr("Arrivals by mode","Arrivées par mode")} id="rp-mode">{bok?<><Bars items={modeBars} empty={t.nothingHere}/><Fnote>{tr("Today, emergency department.","Aujourd’hui, service des urgences.")}</Fnote></>:<NotConnected why={ncOut}/>}</Card>
-   <Card title={tr("By priority","Par priorité")} id="rp-prio"><Bars items={byPrio} empty={t.nothingHere}/></Card>
-   <Card title={tr("By stage","Par étape")} id="rp-stage"><Bars items={stages} empty={t.nothingHere}/></Card>
-   <Card title={tr("Outcomes","Issues")} id="rp-out">{bok?<><Bars items={Object.entries(bok.outcomesBySex).map(([k,m])=>[word(OUTCOME_WORDS,k,fr),Object.values(m).reduce((x,y)=>x+y,0)] as [string,number])} empty={t.nothingHere}/><Fnote>{tr("Today, emergency department.","Aujourd’hui, service des urgences.")}</Fnote></>:flow&&typeof flow==="object"?<><Bars items={flowBars} empty={t.nothingHere}/><Fnote>{tr("Today, whole hospital (bed service). Emergency-only outcomes are not separated.","Aujourd’hui, tout l’hôpital (service des lits). Les issues des seules urgences ne sont pas séparées.")}</Fnote></>:flow===null?<Busy/>:<NotConnected why={flow==="denied"?tr("Your role may not read how stays ended.","Votre rôle ne peut pas lire l’issue des séjours."):tr("The bed service did not answer.","Le service des lits n’a pas répondu.")}/>}</Card>
+   <Card title={tr("Arrivals by mode","Arrivées par mode")} id="rp-mode">{bok?<><Bars items={modeBars} empty={tr("No way of arrival was recorded today.","Aucun mode d’arrivée n’a été enregistré aujourd’hui.")}/><Fnote>{tr("Today, emergency department.","Aujourd’hui, service des urgences.")}</Fnote></>:<NotConnected why={ncOut}/>}</Card>
+   <Card title={tr("By priority","Par priorité")} id="rp-prio">{ofQueue(<Bars items={byPrio} empty={t.nothingHere}/>)}</Card>
+   <Card title={tr("By stage","Par étape")} id="rp-stage">{ofQueue(<Bars items={stages} empty={t.nothingHere}/>)}</Card>
+   <Card title={tr("Outcomes","Issues")} id="rp-out">{bok?<><Bars items={Object.entries(bok.outcomesBySex).map(([k,m])=>[word(OUTCOME_WORDS,k,fr),Object.values(m).reduce((x,y)=>x+y,0)] as [string,number])} empty={tr("No outcome was recorded today.","Aucune issue n’a été enregistrée aujourd’hui.")}/><Fnote>{tr("Today, emergency department.","Aujourd’hui, service des urgences.")}</Fnote></>:flow&&typeof flow==="object"?<><Bars items={flowBars} empty={t.nothingHere}/><Fnote>{tr("Today, whole hospital (bed service). Emergency-only outcomes are not separated.","Aujourd’hui, tout l’hôpital (service des lits). Les issues des seules urgences ne sont pas séparées.")}</Fnote></>:flow===null?<Busy/>:<NotConnected why={flow==="denied"?tr("Your role may not read how stays ended.","Votre rôle ne peut pas lire l’issue des séjours."):tr("The bed service did not answer.","Le service des lits n’a pas répondu.")}/>}</Card>
    <Card title={tr("Waiting beyond target now","Attente au-delà de la cible")} id="rp-late">
-    <Bars items={late} fmt={v=>durationText(v,L)} empty={t.nothingHere}/><Fnote>{tr("Time since each patient should have been measured again, from the hospital's priority policy. Patients without a priority, or a priority without a time, are not counted.","Temps écoulé depuis l’heure de remesure prévue par la politique de priorité de l’hôpital. Les patients sans priorité, ou dont la priorité n’a pas de délai, ne sont pas comptés.")}</Fnote></Card>
-   <Card title={tr("By sex","Par sexe")} id="rp-sex">{bok?<><Bars items={sexBars} empty={t.nothingHere}/><Fnote>{tr("Outcomes recorded today in the emergency department, by sex.","Issues enregistrées aujourd’hui aux urgences, par sexe.")}</Fnote></>:<NotConnected why={ncOut}/>}</Card></Grid>
+    {ofQueue(<Bars items={late} fmt={v=>durationText(v,L)} empty={tr("Nobody waits beyond the target.","Personne n’attend au-delà de la cible.")}/>)}<Fnote>{tr("Time since each patient should have been measured again, from the hospital's priority policy. Patients without a priority, or a priority without a time, are not counted.","Temps écoulé depuis l’heure de remesure prévue par la politique de priorité de l’hôpital. Les patients sans priorité, ou dont la priorité n’a pas de délai, ne sont pas comptés.")}</Fnote></Card>
+   <Card title={tr("By sex","Par sexe")} id="rp-sex">{bok?<><Bars items={sexBars} empty={tr("No outcome was recorded today.","Aucune issue n’a été enregistrée aujourd’hui.")}/><Fnote>{tr("Outcomes recorded today in the emergency department, by sex.","Issues enregistrées aujourd’hui aux urgences, par sexe.")}</Fnote></>:<NotConnected why={ncOut}/>}</Card></Grid>
   <Card title={tr("Emergency access used","Accès d’urgence utilisés")} id="rp-acc">
    <NcTable cols={[tr("Patient","Patient"),tr("By","Par"),tr("Reason","Motif"),tr("Review","Revue"),""]} why={tr("Not connected: emergency access to a restricted record is reviewed on the access review screen, not listed here.","Non relié : l’accès d’urgence à un dossier restreint est revu sur l’écran de revue des accès, pas listé ici.")}/>
    <Row><Btn icon={Eye} label={tr("Open the access review","Ouvrir la revue des accès")} href={screenPath("M33-S07")}/></Row></Card>

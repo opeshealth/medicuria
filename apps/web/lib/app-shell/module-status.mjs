@@ -158,6 +158,10 @@ const READS=Object.freeze({
  // The insurance cover of the patient in front of the person (card facts), and the hospital's list of insurers.
  "read.patientCover":["insurance",["m20:read","m20:cover_read"]],
  "read.insurers":["insurance",["m20:read"]],
+ // Adding an insurer and changing its rules. The finance manager puts an insurer in use and does not add one.
+ "read.insurerAdd":["insurance",["m20:configure"]],
+ // Approving a rule somebody else added: the second person, the finance manager in the standard set-up.
+ "read.insurerActivate":["insurance",["m20:payer_activate"]],
  "read.programmeFollowUp":["programmes",["programmes:followup:read"]],
  "read.programmeCoverage":["programmes",["programmes:coverage:read"]],
  "read.programmeFinance":["programmes",["programmes:finance:read"]],
@@ -175,6 +179,8 @@ const READS=Object.freeze({
  // The privacy office's own lists (privacy-core Rules.OFFICE), and writing down a consent.
  "read.privacyOffice":["privacy",["m32:case_","m32:disclosure_","m32:retention_","m32:hold_manage","m32:erasure_","m32:evidence_request","m32:evidence_issue"]],
  "read.consentCreate":["privacy",["m32:directive_create"]],
+ // The consents of the whole hospital: the office, and who checks, activates or withdraws a consent (privacy-core Rules.requireConsentList).
+ "read.consentList":["privacy",["m32:case_","m32:disclosure_","m32:retention_","m32:hold_manage","m32:erasure_","m32:evidence_request","m32:evidence_issue","m32:directive_verify","m32:directive_activate","m32:directive_revoke"]],
  "read.competencies":["content",["m30:governance_read"]],
  // Puts the prescribing rules in force (medical director), also as a second job: the doctor's home then shows the way to the set-up page.
  "read.rulesInForce":["content",["m30:activation_manage"]],
@@ -238,6 +244,17 @@ export function featureStatuses(exchange){
  };
  return Object.fromEntries([...Object.entries(homeStatuses(exchange)),...Object.entries(actStatuses(exchange)),...Object.entries(settingStatuses(exchange)),...Object.entries(workStatuses(exchange)),...Object.entries(FEATURES).map(([id,rule])=>[id,answer(rule,STATUS.ROLE)]),...Object.entries(READS).map(([id,rule])=>[id,answer(rule,STATUS.CHECK)])]);
 }
+
+/**
+ * Pages whose list needs more than the right to read their area, with the reads of which any one is enough. The IT administrator, for example, may read
+ * the settings of the privacy service (m32:read), but its pages would only answer "not allowed".
+ */
+const SCREEN_NEEDS=Object.freeze({
+ "M32-S01":["read.consentList"],"M32-S02":["read.consentCreate","read.consentList"],"M32-S03":["read.consentList"],
+ "M32-S04":["read.privacyOffice"],"M32-S05":["read.privacyOffice"],
+});
+/** May the menu, the list of all pages and the search offer this page? No only when the service said that every one of its rights is missing. */
+export const screenOffered=(statuses,id)=>!Object.hasOwn(SCREEN_NEEDS,id)||SCREEN_NEEDS[id].some(need=>statuses?.[need]!==STATUS.ROLE);
 
 /** True when a code means the screen cannot serve anyone in this state, as opposed to a business rule on one action. */
 export function isRefusalCode(code){

@@ -771,6 +771,19 @@ final class BloodApiPgTest {
   mvc.perform(post(D).contentType("application/json").content("{\"expectedVersion\":2,\"decision\":\"CONFIRM\"}")).andExpect(status().isOk()).andExpect(jsonPath("$.secondCheckedBy").value(reviewer.toString()));
   mvc.perform(post(D).contentType("application/json").content("{\"expectedVersion\":3,\"decision\":\"CONFIRM\"}")).andExpect(status().isConflict()).andExpect(jsonPath("$.error").value("second_check_not_needed"));
  }
+ /** A colleague with the second check releases a bag somebody else received; never their own, and not when the hospital keeps it to the reviewer. */
+ @Test void aColleagueReleasesAScreenedBagNeverTheirOwn()throws Exception{
+  pgOnly();rosterAll();var mvc=mvc();String[] tech={"m15:read","m15:intake","m15:second_check"};UUID colleague=UUID.randomUUID();
+  roster(colleague,fac,tech);
+  policyStorage("STORE-C");policyScreening("PROD-C","T_ALPHA","R-OK");policyScreening("PROD-C","T_BETA","R-OK");
+  String id=create(mvc,intakeBody("UNIT-COL-"+UUID.randomUUID(),"PROD-C","GRP-1",true));
+  step(mvc,id,intake,tech,with(act("SCREEN_REVIEW",1),"storageCode","STORE-C"),409,"maker_checker_denied");
+  admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M15','blood_second_check_by_colleague','0'::jsonb,?)",cell,fac,authority);
+  step(mvc,id,colleague,tech,with(act("SCREEN_REVIEW",1),"storageCode","STORE-C"),403,null);
+  admin().update("UPDATE medicuria_operations.facility_settings SET value='1'::jsonb,version=version+1 WHERE cell_id=? AND facility_id=? AND setting_key='blood_second_check_by_colleague'",cell,fac);
+  step(mvc,id,colleague,tech,with(act("SCREEN_REVIEW",1),"storageCode","STORE-C"),200,null);
+  assertTrue(view(mvc,colleague,tech,id).contains("\"state\":\"AVAILABLE\""));
+ }
  /** A colleague of the blood bank who holds the second check checks another person's result, never their own; the hospital can switch it off. */
  @Test void aColleagueDoesTheSecondCheckNeverTheirOwn()throws Exception{
   pgOnly();rosterAll();var mvc=mvc();String L="/api/v1/operations/M15/lab-results";

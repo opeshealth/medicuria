@@ -440,6 +440,11 @@ final class ProcurementPgTest {
   assertEquals(false,doc.get("validAsOriginal"));
  }
 
+ /** Instant.parse refuses a time without a zone; a wrong zone would be an hour or more away. */
+ private static void assertMomentIsNow(Object at){
+  assertTrue(java.time.Duration.between(java.time.Instant.parse(String.valueOf(at)),java.time.Instant.now()).abs().toMinutes()<10,()->"not now: "+at);
+ }
+
  @Test void printablePurchaseOrderAndGrnAreBoundToAuthoritativeRowsAndMarkedUnapproved(){
   ready();var s=store();var p=procurement(s);
   var sup=supplier(s);String centre="cc-"+UUID.randomUUID();budget(centre,1_000_000);
@@ -454,6 +459,7 @@ final class ProcurementPgTest {
   assertEquals("P15",doc.get("code"));
   recordedButNotAnOriginal(doc,"RECORDED_ORDER");
   assertEquals("1500",doc.get("totalMinor"));
+  assertMomentIsNow(doc.get("orderedAt"));
   assertEquals(approver.toString(),doc.get("approverId"));
   assertEquals(doc.get("contentDigest"),p.document(officer(),po.id(),"PO",null).get("contentDigest"));
   denied("not_found",()->p.document(officer(),po.id(),"GRN","GRN-NONE"));
@@ -462,6 +468,7 @@ final class ProcurementPgTest {
    List.of(new ProcurementService.ReceiptLineInput(1,3,3,"GOOD")),UUID.randomUUID()));
   var g=p.document(officer(),po.id(),"GRN",grn);
   assertEquals("P16",g.get("code"));assertEquals(grn,g.get("receiptRef"));
+  assertMomentIsNow(g.get("receivedAt"));
   recordedButNotAnOriginal(g,"RECORDED_RECEIPT");
   denied("unknown_document",()->p.document(officer(),po.id(),"INVOICE",null));
   var foreign=new OperationWorkflow.Actor(officer,cell,UUID.randomUUID(),Set.of("m21:read"));

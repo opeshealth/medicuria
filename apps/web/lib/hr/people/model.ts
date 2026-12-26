@@ -97,7 +97,9 @@ export const rowWaits=(c:Collection,r:{status:string;own?:boolean;may?:May},role
 export const columnsOf=(c:Collection)=>c.fields.filter(f=>f.col&&f.k!=="staff").slice(0,3);
 export const filtersOf=(c:Collection)=>c.fields.filter(f=>f.filter).slice(0,2);
 export const hasStaff=(c:Collection)=>c.fields.some(f=>f.k==="staff");
-export const fieldOpt=(f:Field,v:string,lang:Lang)=>{const o=f.opts?.find(x=>x[0]===v);return o?o[lang==="fr"?2:1]:v;};
+/** Kinds of a debt as the pay register keeps them. The drawing has codes of its own for two of them; court orders and union dues are never created from its form. */
+const DEBT_KINDS:Record<string,[string,string]>={ADVANCE:["Salary advance","Avance sur salaire"],COURT_ORDER:["Court attachment","Saisie sur salaire"],UNION_DUES:["Union dues","Cotisation syndicale"]};
+export const fieldOpt=(f:Field,v:string,lang:Lang)=>{const o=f.opts?.find(x=>x[0]===v);return o?o[lang==="fr"?2:1]:f.k==="kind"&&DEBT_KINDS[v]?pick(DEBT_KINDS[v],lang):v;};
 export const NOT_FORMS=new Set(["staff"]);
 /** The leave types of the hospital as choices: the drawing's words where the hospital's code or name is one the drawing knows, else the code itself. */
 export const leaveTypeChoices=(types:readonly {id:string;code:string}[],drawn:readonly (readonly string[])[],lang:Lang):[string,string][]=>types.map(x=>{

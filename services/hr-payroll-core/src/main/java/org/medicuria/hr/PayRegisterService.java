@@ -66,9 +66,12 @@ public class PayRegisterService {
  }
 
  // ---------------------------------------------------------------- advances and court deductions (V525, V526)
+ // left_amount: still to be taken from later pay. What an approved run took counts at once; it becomes a repayment when the payment is confirmed, and a
+ // reversed run gives it back. For reading only: what a run, a settlement or a repayment may take is counted by OpenDebts and the database.
  private static final String ADV_COLS="v.id,v.staff_id,v.kind,v.total_amount,v.monthly_amount,v.first_month,v.reference,v.reason,v.status,v.requested_by,v.decided_by,v.decided_at,v.decision_note,"+
   "v.stopped_by,v.stopped_at,v.stop_reason,v.paid_out_at,v.max_months,v.max_percent,v.version,v.created_at,s.staff_number,s.given_name,s.family_name,"+
-  "v.total_amount-coalesce((SELECT sum(p.amount) FROM medicuria_hr.pay_advance_repayments p WHERE p.advance_id=v.id),0) AS left_amount";
+  "v.total_amount-coalesce((SELECT sum(p.amount) FROM medicuria_hr.pay_advance_repayments p WHERE p.advance_id=v.id),0)"+
+  "-coalesce((SELECT sum(d.amount) FROM medicuria_hr.pay_advance_deductions d JOIN medicuria_hr.payroll_runs r ON r.id=d.run_id WHERE d.advance_id=v.id AND r.status='APPROVED'),0) AS left_amount";
  private static final String ADV_FROM=" FROM medicuria_hr.pay_advances v JOIN medicuria_hr.staff s ON s.id=v.staff_id";
  private Map<String,Object> advance(UUID id){
   return money(db.one("SELECT "+ADV_COLS+ADV_FROM+" WHERE v.id=?",id),"totalAmount","monthlyAmount","leftAmount");

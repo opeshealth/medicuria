@@ -20,13 +20,15 @@ import {resolveScreenId,isNavigableStatus} from "../../lib/app-shell/navigation-
 import {OWN_SEARCH_WORDS,patientSearchBy} from "../../lib/registry/own-patients.ts";
 import {isAdministrator,isDirector,recordsOf,RECORD_WORDS} from "../../lib/app-shell/own-records.ts";
 import {profileHome} from "../../lib/app-shell/role-profile.mjs";
+import {screenOffered} from "../../lib/app-shell/module-status.mjs";
 import styles from "./app-shell.module.css";
 import {Seal} from "../brand/Brand";
 import {usePrintBranding} from "../print/print-branding";
 import {departmentName} from "../../lib/service-names";
 import type {DisplaySize} from "../../lib/app-shell/display-size";
 import {frenchRoleTitle} from "../../lib/app-shell/role-titles-fr.mjs";
-import {DrawnReception,DrawnSidebar,SidebarRoutes} from "./ShellControls";
+import {DrawnReception,DrawnSidebar,OnlyScreens,SidebarRoutes} from "./ShellControls";
+import {nurseScreens} from "../../lib/app-shell/nurse-pages.ts";
 import {MORE_DRAWN_ICONS} from "./drawn-icons.mjs";
 import {DRAWN_LOGO} from "./drawn-logo.mjs";
 import {CurrentFacility,CurrentStaff} from "./CurrentStaff";
@@ -66,6 +68,7 @@ const STAFF_TITLE_FR:Record<string,string>={"General practitioner": "MÃ©decin gÃ
 const staffTitle=(raw:string|null,lang:string)=>{const name=raw??"";return lang==="fr"?STAFF_TITLE_FR[name]||frenchRoleTitle(name)||name:name;};
 // Role menus from the design specification: labels and candidate destinations only. They grant nothing; a destination is offered
 // only when the server-derived status lets this session open its work area, and every page still re-authorises.
+const NURSE_SCREENS=nurseScreens(roleNav);
 const ROLE_AREAS=roleNav.areas as Record<string,string>;
 type MenuLink={href:string;en:string;fr:string};
 /** Work area of a menu link outside the screen catalogue (a section of a screen); a link of an unknown area is never offered. */
@@ -363,7 +366,7 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
  const selectedHome=homeArea(currentPath);
  const anyConfirmed=Object.values(state.statuses).some(status=>status==="available");
  const canOpen=(id:string)=>anyConfirmed?state.statuses[id]==="available":isNavigableStatus(state.statuses[id]);
- const workAreas=catalog.groups.map(group=>({...group,modules:group.modules.filter(module=>canOpen(module.id)).map(module=>({...module,screens:module.screens.filter(screen=>!screen.route.startsWith("/portal/"))})).filter(module=>module.screens.length>0)})).filter(group=>group.modules.length>0);
+ const workAreas=catalog.groups.map(group=>({...group,modules:group.modules.filter(module=>canOpen(module.id)).map(module=>({...module,screens:module.screens.filter(screen=>!screen.route.startsWith("/portal/")&&screenOffered(state.statuses,screen.id))})).filter(module=>module.screens.length>0)})).filter(group=>group.modules.length>0);
  // Health programmes are reporting/public-health work: one link, listed with the work areas.
  const inProgrammes=currentPath.startsWith("/workforce/programmes");
  const programmes=state.signedIn&&state.statuses.programmes==="available";
@@ -865,7 +868,7 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
     {/* The hospital seal, very faint, behind the workspace: it shows on the page background only (cards and tables are opaque), is not announced and is not printed. */}
     {/* Reception: only My work has the seal, and it draws its own (useHomeSeal); its inner pages are plain, as drawn. */}
     {state.signedIn&&onHome&&!receptionist&&<div className={styles.watermark} aria-hidden="true" data-workspace-seal><Seal hospitalName={facility.hospitalName} city={facility.city} sealMediaType={facility.sealMediaType} sealBase64={facility.sealBase64} size={480} id="workspace-seal"/></div>}
-    <ViewerAccess.Provider value={state.signedIn?state.statuses:null}><SidebarRoutes.Provider value={sidebarRoutes}><DrawnSidebar.Provider value={state.signedIn}><DrawnReception.Provider value={receptionist}><CurrentStaff.Provider value={state.signedIn?state.staffId??null:null}><CurrentFacility.Provider value={state.signedIn?state.facility??null:null}><main id="app-content" className={styles.main} lang={lang} tabIndex={-1} key={state.scopeKey??(state.signedIn?"unresolved-session":"signed-out")}>{children}{state.signedIn&&isHelpAddress(currentHref)&&!drawn?.total&&<SupportLine lang={lang} maySet={state.statuses["read.hospitalSettings"]==="available"}/>}</main></CurrentFacility.Provider></CurrentStaff.Provider></DrawnReception.Provider></DrawnSidebar.Provider></SidebarRoutes.Provider></ViewerAccess.Provider>
+    <ViewerAccess.Provider value={state.signedIn?state.statuses:null}><SidebarRoutes.Provider value={sidebarRoutes}><OnlyScreens.Provider value={state.signedIn&&designed==="R06"?NURSE_SCREENS:null}><DrawnSidebar.Provider value={state.signedIn}><DrawnReception.Provider value={receptionist}><CurrentStaff.Provider value={state.signedIn?state.staffId??null:null}><CurrentFacility.Provider value={state.signedIn?state.facility??null:null}><main id="app-content" className={styles.main} lang={lang} tabIndex={-1} key={state.scopeKey??(state.signedIn?"unresolved-session":"signed-out")}>{children}{state.signedIn&&isHelpAddress(currentHref)&&!drawn?.total&&<SupportLine lang={lang} maySet={state.statuses["read.hospitalSettings"]==="available"}/>}</main></CurrentFacility.Provider></CurrentStaff.Provider></DrawnReception.Provider></DrawnSidebar.Provider></OnlyScreens.Provider></SidebarRoutes.Provider></ViewerAccess.Provider>
    </div>
   </div>
   {state.signedIn&&<GlobalSearchModal open={searchOpen&&!locked} onClose={()=>setSearchOpen(false)} screens={searchableScreens} patientSearchHref={searchHref} canSearchPatients={searchBy==="registry"} ownPatients={searchBy==="registry"?null:searchBy} records={records} lang={lang} drawnFind={Boolean(drawnBar)} patientsDesk={reception?"/workforce?desk=patients":null} onNavigate={setCurrentHref}/>}

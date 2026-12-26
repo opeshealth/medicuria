@@ -2,6 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
+import {featureStatuses,screenOffered} from "./module-status.mjs";
 
 const catalog=JSON.parse(readFileSync(new URL("./catalog.json",import.meta.url),"utf8"));
 const registered=JSON.parse(readFileSync(new URL("../../../../registers/canonical-screens.json",import.meta.url),"utf8")).screen_register;
@@ -42,4 +43,15 @@ test("M01 has the six distinct canonical registration and identity routes",()=>{
  for(const screen of m01.screens){
   assert.equal(screen.route,"/workforce/"+registered.find(s=>s.id===screen.id).slug);
  }
+});
+test("a page of the privacy office is offered only to who may read it",()=>{
+ const offered=(...permissions)=>modules.find(module=>module.id==="M32").screens.map(screen=>screen.id)
+  .filter(id=>screenOffered(featureStatuses({privacy:{ok:true,permissions}}),id)).map(id=>id.slice(-3)).join();
+ assert.equal(offered("m32:read"),"","the IT administrator: every one of these pages would refuse");
+ assert.equal(offered("m32:read","m32:directive_create","m32:care_consent_record"),"S02","doctor and reception: writing down a consent");
+ assert.equal(offered("m32:read","m32:directive_verify"),"S01,S02,S03","who checks consents");
+ assert.equal(offered("m32:read","m32:erasure_review"),"S01,S02,S03,S04,S05","the hospital director");
+ // An answer that is missing hides nothing: the service then decides. A page without a rule is always offered.
+ assert.ok(screenOffered(featureStatuses({}),"M32-S05"));
+ assert.ok(screenOffered(featureStatuses({privacy:{ok:true,permissions:["m32:read"]}}),"M01-S01"));
 });

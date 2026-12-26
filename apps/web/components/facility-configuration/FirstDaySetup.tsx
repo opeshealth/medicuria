@@ -6,7 +6,7 @@ import Link from "next/link";
 import {useCallback,useContext,useEffect,useMemo,useState,type ReactNode} from "react";
 import {serverMessage} from "../../lib/clinical/server-message";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
-import {canRefuse,controlProposal,decision,GROUPS,ITEMS,LINKS,listPath,listSystem,proposal,RULES_KEY,stateOf,versionsOf,withoutControl,type FormularyEntry,type SetupCall,type SetupContext,type SetupItem,type SetupVersion,type Words} from "../../lib/clinical/first-day-setup.mjs";
+import {canRefuse,controlProposal,decision,GROUPS,ITEMS,LINKS,listPath,listSystem,proposal,RULES_KEY,settled,stateOf,versionsOf,withoutControl,type FormularyEntry,type SetupCall,type SetupContext,type SetupItem,type SetupVersion,type Words} from "../../lib/clinical/first-day-setup.mjs";
 import {csrf} from "../../lib/facility-configuration/api";
 import {packageInForce,routesFor} from "../../lib/content/package-draft.mjs";
 import {clientIntents,requestIntent} from "../../lib/uuid";
@@ -97,7 +97,7 @@ export function FirstDaySetup({pharmacyProposes,pharmacyReviews}:{pharmacyPropos
  useEffect(()=>{void load();},[load,turn]);
  const may=(item:SetupItem,step:"propose"|"approve")=>item.service==="pharmacy"?(step==="propose"?pharmacyProposes:pharmacyReviews):rights.includes(item[step]);
  const states=useMemo(()=>new Map(ITEMS.map(item=>{const a=answers?.[listPath(item)];const v=a?.ok?versionsOf(item,a.data):null;return [item.id,{read:v?stateOf(v):null,refused:a?.status===403}] as const;})),[answers]);
- const ready=[...states.values()].filter(s=>s.read?.state==="inForce").length;
+ const ready=ITEMS.filter(i=>settled(i,states.get(i.id)?.read)).length;
  const start=(item:SetupItem,version?:SetupVersion)=>{setForm(Object.fromEntries((item.fields??[]).map(f=>[f.name,f.value??""])));setNote("");setError("");setNotice("");setOpen({item,version});};
  const plan=open&&!open.version?proposal(open.item,form,ctx):null;
  const run=async(call:SetupCall|null,ok:string)=>{
@@ -118,17 +118,18 @@ export function FirstDaySetup({pharmacyProposes,pharmacyReviews}:{pharmacyPropos
      const {read:s,refused}=states.get(item.id)!;
      return <li key={item.id} className={styles.row}>
       <div className={styles.rowHead}><h4>{say(item.title)}</h4>
-       {!s?<Badge tone="info" icon={TriangleAlert}>{refused?t.unread:t.failed}</Badge>:<>{s.inForce&&<Badge tone="good" icon={CheckCheck}>{t.inForce}</Badge>}{s.waiting.length>0&&<Badge tone="warning" icon={Clock}>{fill(t.waiting,{who:say(item.approver)})}</Badge>}{s.state==="missing"&&<Badge tone="urgent" icon={TriangleAlert}>{t.missing}</Badge>}</>}</div>
-      <dl className={styles.values}>{!s?.inForce&&<div><dt>{t.stops}</dt><dd>{say(item.stops)}</dd></div>}<div><dt>{t.proposes}</dt><dd>{say(item.proposer)}</dd></div><div><dt>{t.approves}</dt><dd>{say(item.approver)}</dd></div></dl>
+       {!s?<Badge tone="info" icon={TriangleAlert}>{refused?t.unread:t.failed}</Badge>:<>{settled(item,s)&&<Badge tone="good" icon={CheckCheck}>{t.inForce}</Badge>}{s.waiting.length>0&&<Badge tone="warning" icon={Clock}>{fill(t.waiting,{who:say(item.approver)})}</Badge>}{s.state==="missing"&&!item.comesWith&&<Badge tone="urgent" icon={TriangleAlert}>{t.missing}</Badge>}</>}</div>
+      {s&&!s.inForce&&item.comesWith&&<p className={styles.note}>{say(item.comesWith)}</p>}
+      <dl className={styles.values}>{!s?.inForce&&!item.comesWith&&<div><dt>{t.stops}</dt><dd>{say(item.stops)}</dd></div>}<div><dt>{t.proposes}</dt><dd>{say(item.proposer)}</dd></div><div><dt>{t.approves}</dt><dd>{say(item.approver)}</dd></div></dl>
       {s&&<div className={styles.rowActions}>
-       {s.state==="missing"&&may(item,"propose")&&<button type="button" className="button" onClick={()=>start(item)}><Send aria-hidden="true"/>{t.propose}</button>}
+       {s.state==="missing"&&!item.comesWith&&may(item,"propose")&&<button type="button" className="button" onClick={()=>start(item)}><Send aria-hidden="true"/>{t.propose}</button>}
        {s.waiting.map(v=><button key={v.id} type="button" className={may(item,"approve")&&!v.mine?"button":"button-secondary"} disabled={v.content===null} onClick={()=>start(item,v)}><Eye aria-hidden="true"/>{may(item,"approve")&&!v.mine?t.review:t.view}</button>)}
        {s.inForce?.content!=null&&<button type="button" className="button-secondary" onClick={()=>start(item,s.inForce!)}><Eye aria-hidden="true"/>{t.view}</button>}
       </div>}
      </li>;})}</ul>
     {g.id==="prescribing"&&<div className={styles.row}><div className={styles.rowHead}><h4>{t.rules}</h4><Badge tone={!published?"info":ctx.rulesKey&&ctx.units&&ctx.routes?"good":"warning"}>{!published?t.unread:ctx.rulesKey&&ctx.units&&ctx.routes?t.rulesReady:t.missing}</Badge></div><p className={styles.note}>{t.rulesText} {t.rulesWho[rule.who]}</p>{rule.reach&&<div className={styles.rowActions}><Link className="button-secondary" href={screenPath("M30-S03")}><ArrowRight aria-hidden="true"/>{t.openRules}</Link><Link className="button-secondary" href={screenPath("M30-S04")}><ArrowRight aria-hidden="true"/>{t.openApproval}</Link></div>}</div>}
     {g.id==="pharmacy"&&<Medicines lang={lang} proposes={pharmacyProposes} reviews={pharmacyReviews} rulesKey={ctx.rulesKey} turn={turn} onReview={start}/>}
-    {g.id==="laboratory"&&<div className={styles.row}><p className={styles.note}>{t.tests}</p><div className={styles.rowActions}><Link className="button-secondary" href="/workforce/laboratory/laboratory-orders?view=settings"><ArrowRight aria-hidden="true"/>{t.openLab}</Link></div></div>}
+    {g.id==="laboratory"&&<div className={styles.row}><p className={styles.note}>{t.tests}</p>{/* Whoever may not open the laboratory reads who enters it; a link would only send them back. */}{access?.M11!=="role"&&access?.M11!=="off"&&<div className={styles.rowActions}><Link className="button-secondary" href="/workforce/laboratory/laboratory-orders?view=settings"><ArrowRight aria-hidden="true"/>{t.openLab}</Link></div>}</div>}
    </section>)}
    <section className={styles.group} aria-labelledby="setup-others"><h2 id="setup-others">{t.others}</h2>
     <ul className={styles.rows}>{LINKS.map(l=>{
@@ -153,6 +154,7 @@ export function FirstDaySetup({pharmacyProposes,pharmacyReviews}:{pharmacyPropos
      {plan?.content!==undefined&&<Content value={plan.content} lang={lang}/>}{plan?.missing&&<p className={styles.note}>{t.fill}</p>}</>}
     {open.version&&<><p className={styles.note}>{fill(t.by,{who:staffName(staff,open.version.by,lang)})}</p>
      {open.version.state==="waiting"&&<p className={styles.note}>{open.version.mine?t.own:deciding?t.decide:fill(t.waiting,{who:say(open.item.approver)})}</p>}
+     {open.item.narrows&&<p className={styles.note}><strong>{say(open.item.narrows)}</strong></p>}
      <Content value={open.version.content} lang={lang}/>
      {deciding&&(canRefuse(open.item)?<Field label={t.reason} lang={lang}><input value={note} maxLength={300} onChange={e=>setNote(e.target.value)}/></Field>:<p className={styles.note}>{t.noRefuse}</p>)}</>}
    </div>}

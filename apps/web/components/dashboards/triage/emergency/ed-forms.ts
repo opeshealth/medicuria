@@ -18,10 +18,12 @@ export type FormCtx={
  kinds?:[string,string][];
  /** Observation beds of the hospital's emergency settings (V711): code and label. */
  beds?:[string,string][];
+ /** Why `beds` is empty: still being read, not read, or none set up. */
+ bedsState?:"reading"|"unread"|"read";
  /** Minutes until the next observation review proposed by the hospital's setting (emergency.observation_review_minutes, default 60). */
  reviewMinutes?:number;
- /** V1169 handover: true for an admission (the ward is chosen), and the wards that could be read. */
- toWard?:boolean;wards?:[string,string][];
+ /** V1169 handover: true for an admission (the ward is chosen), and the wards that could be read; null while they are being read. */
+ toWard?:boolean;wards?:[string,string][]|null;
 };
 
 /** The 21 drawn forms of 10-emergency.html (and the few its screens open besides), with the drawing's words. A form no service can save is read only with the reason. */
@@ -70,10 +72,13 @@ export function edForm(id:FormId,tr:Tr,c:FormCtx):FormSpec{
   case "resusStart":return {title:tr("Start resuscitation","Commencer la réanimation"),submit:tr("Start","Commencer"),off:c.run?.resusStart?undefined:R.resus,run:c.run?.resusStart,fields:[F("leader",tr("Team leader","Chef d’équipe"),"select",true,{options:c.doctors??(c.run?.resusStart?[["self",tr("Me (signed in)","Moi (connecté)")]]:[])})]};
   // Drawn "Observe": the bed, the minutes until the next review (default 60) and the plan.
   case "bedChange":return {title:tr("Observation bed","Lit d’observation"),submit:tr("Save","Enregistrer"),off:c.run?.bedChange?undefined:R.obs,run:c.run?.bedChange,fields:[F("bed",tr("Bed","Lit"),"select",true,{options:c.beds??[]}),
-   F("mins",tr("Next review in (minutes)","Prochaine revue (minutes)"),"number",true,{min:1,max:1440,value:String(c.reviewMinutes??60)}),F("plan",tr("Plan","Plan"),"textarea",false,{keep:2000})]};
+   F("mins",tr("Next review in (minutes)","Prochaine revue (minutes)"),"number",true,{min:1,max:1440,value:String(c.reviewMinutes??60)}),F("plan",tr("Plan","Plan"),"textarea",false,{keep:2000})],
+   note:c.beds?.length?undefined:c.bedsState==="reading"?tr("The list of beds is being read.","La liste des lits est en cours de lecture."):c.bedsState==="unread"?tr("The list of beds could not be read. Close this form and open it again.","La liste des lits n’a pas pu être lue. Fermez ce formulaire et ouvrez-le de nouveau."):tr("No observation bed is set up yet. An administrator adds the beds in the emergency settings.","Aucun lit d’observation n’est encore défini. Un administrateur ajoute les lits dans les réglages des urgences.")};
   case "handoverSend":return {title:tr("Send handover","Transmettre"),submit:tr("Send handover","Transmettre"),off:c.run?.handoverSend?undefined:R.record,run:c.run?.handoverSend,
    intro:c.toWard?tr("The admissions desk receives the bed request with this note.","Le bureau des admissions reçoit la demande de lit avec cette note."):undefined,
-   fields:[c.toWard&&c.wards?.length?F("ward",tr("To","À"),"select",true,{options:c.wards}):F("to",tr("To","À"),"text",true,{keep:160}),F("note",tr("Note","Note"),"textarea",true,{keep:2000})]};
+   note:c.toWard&&c.wards===null?tr("The list of wards is being read.","La liste des services est en cours de lecture."):undefined,
+   // While the wards are read the list is empty; the ward is typed only when they could not be read.
+   fields:[c.toWard&&(c.wards===null||c.wards?.length)?F("ward",tr("To","À"),"select",true,{options:c.wards??[]}):F("to",tr("To","À"),"text",true,{keep:160}),F("note",tr("Note","Note"),"textarea",true,{keep:2000})]};
   case "handoverAccept":return {title:tr("Record acceptance","Enregistrer l’acceptation"),submit:tr("Save","Enregistrer"),off:c.run?.handoverAccept?undefined:R.record,run:c.run?.handoverAccept,
    fields:[F("name",tr("Name of the receiving person","Nom de la personne qui reçoit"),"text",true,{keep:160})]};
   case "signDeath":return {title:tr("Sign death confirmation","Signer le constat de décès"),submit:tr("Sign","Signer"),off:c.run?.signDeath?undefined:R.record,run:c.run?.signDeath,

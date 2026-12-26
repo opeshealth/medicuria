@@ -487,6 +487,17 @@ final class ConsultationOneTicketPgIntegrationTest {
   assertEquals(1,SafetyPgFixture.count("SELECT count(*) FROM consultation_queue_entries WHERE return_of=? AND point_id=? AND state='WAITING' AND return_to IS NULL",second,roomB));
  }
 
+ @Test void theReasonWrittenAtReceptionIsReadByTheDoctorWhenTriageGaveNone()throws Exception{
+  var arrivals=new ConsultationArrivals(f.scoped(nurse));
+  UUID ward=arrivals.createQuestion(nurse,UUID.randomUUID(),null,1,"Do you have a fever?","Avez-vous de la fi\u00e8vre ?","YES_NO",List.of(),false,arrival).questionId();
+  UUID why=arrivals.createQuestion(nurse,UUID.randomUUID(),null,2,"Reason for visit","Motif","TEXT",List.of(),false,arrival).questionId();
+  arrivals.record(nurse,new ConsultationArrivals.NewArrival(UUID.randomUUID(),roomA,"GATE",patient,null,null,"en",List.of(
+    new ConsultationArrivals.Answer(ward,"Do you have a fever?","Avez-vous de la fi\u00e8vre ?","YES",null,null),
+    new ConsultationArrivals.Answer(why,"Reason for visit","Motif","Synthetic cough\nfor three days",null,null))),LocalDate.now(ZoneOffset.UTC),arrival);
+  send(NURSE,roomA,null);
+  expect(get(DOCTOR,""),200,"\"reasonForVisit\":\"Synthetic cough for three days\"");
+ }
+
  @Test void onlyARemovalRecordsTheReasonATicketEnded()throws Exception{
   UUID ticket=entryId(send(NURSE,roomA,null));
   // A reason sent with a call, a start or a finish is kept in the audit trail, not as the reason the ticket ended.

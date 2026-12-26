@@ -20,7 +20,7 @@
 import {startWard} from "../../lib/nursing/my-ward";
 import {stayReason,type StayReasonRead} from "../../lib/beds/stay-reason";
 import {SavedNotice,useSavedNotice} from "../ui/SavedNotice";
-import {useEffect,useMemo,useRef,useState} from "react";
+import {useEffect,useRef,useState} from "react";
 import {ArrowLeft,Bed,Clock,LayoutGrid,NotebookText,Pencil,Save,Send,UserRound,X} from "lucide-react";
 import {WordIcon} from "../ui/WordIcon";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -40,6 +40,7 @@ import {fillFromRecords,handoverRefusal,openHandover,ownTodo,type StayRecords} f
 import {commandIds,isId,refusal} from "../../lib/nursing/task-direction";
 import {handoverBody} from "../../lib/nursing/carry-out.mjs";
 import {usePatientIdentities} from "../shared-pickers/pickers";
+import {ReceiverOptions} from "./ReceiverOptions";
 import {kit} from "./NurseKit";
 import {Dw3Page} from "./Dw3Page";
 import s from "./nurse-triage.module.css";
@@ -162,7 +163,6 @@ export function NurseWriteHandover({received,onClose}:{received:Json[];onClose:(
  // setToast: what was refused or must be corrected (stays until closed); say: what was saved.
  const notice=useSavedNotice(),setToast=notice.fail,say=notice.say;
  const who=usePatientIdentities(notes.map(n=>n.patientId));
- const people=useMemo(()=>staff.entries.filter(e=>e.userRef),[staff.entries]);
  const setNote=(i:number,k:keyof Note,v:string|boolean)=>{setBad("");touched.current.add(notes[i].patientId+"-"+k);setNotes(ns=>ns.map((n,j)=>j===i?{...n,[k]:v}:n));};
  const name=(pid:string)=>who[pid]?.name??(who[pid]?.loading?"…":t.someone);
  const saveDraft=()=>{kept={ward,shift,to,general,notes:Object.fromEntries(notes.map(n=>[n.patientId,n]))};say(t.draftKept);};
@@ -231,7 +231,7 @@ export function NurseWriteHandover({received,onClose}:{received:Json[];onClose:(
       {wards.failed?<span id="howa-why" className={c.sr}>{t.wardsDown}</span>:null}</div>
      <div><label className={s.label} htmlFor="hoto"><Pencil aria-hidden="true"/>{t.to}</label>
       <select className={s.in} id="hoto" value={to} aria-invalid={bad==="hoto"||undefined} disabled={staff.phase==="failed"} aria-describedby={staff.phase==="failed"?"hoto-why":undefined} onChange={e=>{setBad("");setTo(e.target.value);}}>
-       <option value="">{t.choose}</option>{people.map(e=><option key={e.userRef!} value={e.userRef!}>{e.displayName}</option>)}</select>
+       <option value="">{t.choose}</option><ReceiverOptions entries={staff.entries} lang={L}/></select>
       {staff.phase==="failed"?<span id="hoto-why" className={c.sr}>{t.staffDown}</span>:null}</div>
     </div>
     <label className={c.hoArea} htmlFor="hogen"><NotebookText aria-hidden="true" className={s.thIcon}/>{t.general}<textarea id="hogen" rows={2} maxLength={500} value={general} onChange={e=>setGeneral(e.target.value)}/></label>

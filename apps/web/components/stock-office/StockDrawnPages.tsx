@@ -51,7 +51,9 @@ import {showForm,useOpenOnce,useOpenStep} from "./open-step";
 import {OrderSentButton,SubmitRequisitionButton} from "./OrderSentButton";
 import {NO_BUDGET} from "./order-sent";
 import {batchKey,batchValues,codeWord,dueDay,piecesOnShelf,stockDay,transferNumber} from "./stock-words";
-import {isShortDated,nextReceiptNumber,openLines,receiptDefaults,receiptMissing,receiptToClose, shortDatedRule} from "./receiving";
+import {heldAfterReceipt,isShortDated,nextReceiptNumber,openLines,receiptDefaults,receiptMissing,receiptToClose,releaseJobs,shortDatedRule,waitsForRelease} from "./receiving";
+import {readStaffNames,type StaffNameEntry} from "../../lib/hr/staff-names";
+import {titleIn} from "../../lib/service-names";
 const DAY_ZONE = "Africa/Douala"; // platform default time zone (AGENTS section 4) when no facility zone is supplied
 
 export type Row = Record<string, unknown>;
@@ -1152,7 +1154,7 @@ function ReceivingForm({lang, onDone, order = "", onClose}: {lang: Lang; onDone:
   void call<Row[]>(OFFICE + "forms/staff-options?for=short-dated").then(v => setPeople(Array.isArray(v) ? v : "failed"), () => setPeople("failed"));
  }, []);
  useEffect(() => { readRules(); }, [readRules]);
- const acceptance = shortDatedRule(rules), alone = acceptance === "RECEIVER_ALONE";
+ const acceptance = shortDatedRule(rules), alone = acceptance === "RECEIVER_ALONE", releaseWords = useReleaseWords(lang);
  const orderId = vals.order ?? "";
  // The order itself says what is still to arrive. When it cannot be read, every field stays free to fill in.
  useEffect(() => {
@@ -1217,7 +1219,8 @@ function ReceivingForm({lang, onDone, order = "", onClose}: {lang: Lang; onDone:
     shortDatedReason: askShort ? vals.shortReason?.trim() || null : null, shortDatedApprovedBy: askShort && !alone ? vals.shortBy || null : null}]}) as Row | null;
    // The service answers with the order as it is now: the next line follows by itself.
    const left = Array.isArray(saved?.lines) ? openLines(saved) : null;
-   setDone((fr ? "Enregistré. " : "Recorded. ") + (left === null ? "" : left.length ? (fr ? `Encore ${left.length} ligne(s) à recevoir.` : `${left.length} line(s) still to receive.`) : fr ? "Toute la commande est arrivée." : "The whole order has arrived."));
+   setDone((fr ? "Enregistré. " : "Recorded. ") + (left === null ? "" : left.length ? (fr ? `Encore ${left.length} ligne(s) à recevoir.` : `${left.length} line(s) still to receive.`) : fr ? "Toute la commande est arrivée." : "The whole order has arrived.")
+    + (heldAfterReceipt(saved, vals.receiptRef.trim(), vals.lineNo) ? " " + releaseWords(me) : ""));
    // The goods are saved whatever comes next; an order that could not be closed stays open here with its button.
    const closed = left && !left.length && saved ? await closeOrder(saved) : true;
    if (left && !left.length && closed) closedNow();
@@ -1288,6 +1291,17 @@ function ReceivingForm({lang, onDone, order = "", onClose}: {lang: Lang; onDone:
    {!allIn && <button type="button" className={cx("button-primary", css.btn)} disabled={busy || missing.length > 0} onClick={() => void submit()}><CircleCheck aria-hidden="true"/>{L.go}</button>}</div>
  </section>;
 }
+/** Says that received goods are held and which jobs may release them. The jobs come from the rights the hospital gave, never from a fixed list. */
+function useReleaseWords(lang: Lang): (receiver: unknown) => string {
+ const [people, setPeople] = useState<Row[]>([]); const [names, setNames] = useState<StaffNameEntry[]>([]);
+ useEffect(() => {
+  let live = true;
+  void call<Row[]>(OFFICE + "forms/staff-options?for=release").then(v => { if (live && Array.isArray(v)) setPeople(v); }, () => { /* the sentence stays without the jobs */ });
+  void readStaffNames().then(v => { if (live) setNames(v); });
+  return () => { live = false; };
+ }, []);
+ return receiver => waitsForRelease(releaseJobs(people, names, str(receiver), role => titleIn(role, lang)), lang === "fr");
+}
 /** Quarantined GRN stock awaiting the second person's inspection decision. */
 function IntakePanel({lang, onDone}: {lang: Lang; onDone: () => void}) {
  const fr = lang === "fr";
@@ -1314,6 +1328,7 @@ function IntakePanel({lang, onDone}: {lang: Lang; onDone: () => void}) {
   }
   catch (e) { setProblem(e instanceof OperationsError ? e.message : "operations_unavailable"); }
  };
+ const releaseWords = useReleaseWords(lang);
  return <section id="stock-intake" className={cx(css.card, css.flush)} aria-label={L.title}>
   <div className={css.bar}><h2 className={css.cardTitle}>{L.title}</h2>
    <label className={css.filter}>{L.note}<input className={css.select} value={note} onChange={e => setNote(e.target.value)}/></label></div>
@@ -1324,6 +1339,7 @@ function IntakePanel({lang, onDone}: {lang: Lang; onDone: () => void}) {
    : <Table caption={L.title} cols={[L.item, L.lot, L.qty, L.state, ""]} rows={rows.map((r, i) => ({key: str(r.holdId) + i, cells: [
      <span key="t"><b>{str(r.title) || "—"}</b><small className={css.sub}>{str(r.sku)} · {str(r.receiptRef)}</small>
       {str(r.openRecallKind) && str(r.state) !== "REJECTED" && <small className={css.sub}>{L.recalled(str(r.openRecallKind))}{str(r.openRecallReason) ? " (" + str(r.openRecallReason) + ")" : ""}</small>}
+      {str(r.state) === "HELD" && !str(r.confirmBy) && <small className={css.sub}>{releaseWords(r.receivedBy)}</small>}
       {/* Goods that expire soon wait for the person named on the receipt: only that person can release them. */}
       {str(r.confirmBy) && str(r.state) === "HELD" && <small className={css.sub}>{(fr ? "Périme bientôt. À confirmer par " : "Expires soon. To be confirmed by ") + (mine(r) ? (fr ? "vous" : "you") : directory.find(str(r.confirmBy))?.displayName || (fr ? "la personne nommée" : "the person named")) + (str(r.shortDatedReason) ? " (" + str(r.shortDatedReason) + ")" : "")}</small>}</span>, str(r.lot), num(r.quantity) ?? "—",
      pill(codeWord(r.state, lang), str(r.state) === "RELEASED" ? "ok" : str(r.state) === "REJECTED" ? "urg" : "warn"),

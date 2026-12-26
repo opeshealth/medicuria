@@ -220,6 +220,17 @@ export function resultsToReview({labCritical,labResults,imagingResults}){
  return rows.sort((a,b)=>Number(b.critical)-Number(a.critical)||(Date.parse(a.at??"")||0)-(Date.parse(b.at??"")||0));
 }
 
+/**
+ * A critical value the laboratory told by telephone is acknowledged, so its alert has left the open ones, but the doctor has not read the result yet:
+ * its row keeps the critical mark and its place among the critical ones. `told`: the acknowledged alerts, newest first; one whose value was corrected
+ * or withdrawn since marks nothing. The row's own `critical` stays false: the read-back was given and is not asked for a second time.
+ */
+export function markCritical(rows,told){
+ const orders=new Set((told??[]).filter(a=>a.orderId&&!a.replaced).map(a=>a.orderId));
+ const marked=rows.map(r=>({...r,marked:r.critical||(r.item?.source==="LAB"&&orders.has(r.item.sourceId))}));
+ return [...marked.filter(r=>r.marked),...marked.filter(r=>!r.marked)];
+}
+
 /** Urgent exceptions for the strip: only from successful reads. */
 export function urgentItems(data){
  const out=[];

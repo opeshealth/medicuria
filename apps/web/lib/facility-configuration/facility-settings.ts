@@ -6,7 +6,9 @@ export type Field={name:string;labelEn:string;labelFr:string;type:"text"|"intege
  /** json: the value is a list. asText: the service takes every value as text. sendEmpty: an emptied field is sent, so the value is cleared. */
  array?:boolean;asText?:boolean;sendEmpty?:boolean;
  /** An automatic safety check: switching it off asks again with a warning. */
- safety?:boolean};
+ safety?:boolean;
+ /** What stops when this is switched off, in words: said before saving, and asked a second time. */
+ offEn?:string;offFr?:string};
 export type Setting={key:string;module:string;labelEn:string;labelFr:string;type:string;default?:unknown;min?:number;max?:number;allowed?:string|string[];
  ownerService:string;readApi:string;writeApi:string;screenId:string;permission:string;effect:string;basis:string;state:"working"|"form_here"|"gap"|"installation";/** Read-only here: where the server's administrator changes it. */changedEn?:string;changedFr?:string;safety?:boolean;clinical?:boolean;gapEn?:string;gapFr?:string;helpEn?:string;helpFr?:string;
  web:{read:string;valuePath?:string;/** How the value is changed (tools/build_facility_settings.py). */screen?:"module"|"form"|"page"|"installation"|"reception"|"profile"|"governance";
@@ -115,6 +117,9 @@ export function presentInput(web:Setting["web"],read:unknown):Record<string,stri
 export const unanswered=(write:NonNullable<Setting["web"]["write"]>,input:Record<string,string|boolean>)=>write.fields.find(f=>(f.type==="boolean"||f.type==="flag")&&input[f.name]===undefined)?.name??null;
 /** The automatic safety checks this change switches off. */
 export const switchedOff=(write:NonNullable<Setting["web"]["write"]>,before:Record<string,string|boolean>,input:Record<string,string|boolean>)=>write.fields.filter(f=>f.safety&&before[f.name]!==false&&input[f.name]===false);
+/** What stops with this change, or an empty text: the confirmation says it and asks once more. */
+export const stopsWith=(write:NonNullable<Setting["web"]["write"]>,before:Record<string,string|boolean>,input:Record<string,string|boolean>,locale:Locale)=>write.fields
+ .filter(f=>f.offEn&&before[f.name]!==false&&input[f.name]===false).map(f=>(locale==="fr"?f.offFr:f.offEn)??f.offEn).join(" ");
 /** Body of a proposal, or the name of the first bad field. Empty optional fields are left out. */
 export function proposal(write:NonNullable<Setting["web"]["write"]>,input:Record<string,string|boolean>,commandId:string,read?:unknown):{body:Record<string,unknown>}|{bad:string}{
  const body:Record<string,unknown>={...(write.command?{commandId}:{}),...(write.fixed||{})};

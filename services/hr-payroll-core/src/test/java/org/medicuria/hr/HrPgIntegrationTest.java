@@ -953,6 +953,7 @@ class HrPgIntegrationTest {
   Map<String,Object> yes=body(ok(payroll.decide(approver,k(),id(sent),new PayrollService.Decision(ver(sent),true,null,true))));
   ok(payroll.reverse(approver,k(),id(yes),new ReverseRequest(ver(yes),"wrong hours")));
   assertEquals("0",taken(adv),"a reversed run took nothing");
+  assertEquals("90000",reg.getAdvance(prep,adv).get("leftAmount"),"and nothing is missing from what is left");
   Map<String,Object> again=submittedRun(p);
   assertEquals("30000",taken(adv));
   Map<String,Object> run=body(ok(payroll.decide(approver,k(),id(again),new PayrollService.Decision(ver(again),true,null,true))));
@@ -963,6 +964,7 @@ class HrPgIntegrationTest {
   UUID close=k();ok(payroll.reconcile(reconciler,close,id(run),new PayrollService.Transition(v)));ok(payroll.reconcile(reconciler,close,id(run),new PayrollService.Transition(v)));
   assertEquals(1L,count("SELECT count(*) FROM medicuria_hr.pay_advance_repayments WHERE advance_id=? AND run_id=? AND amount=30000",adv,id(run)),"one repayment, booked by the run");
   assertEquals("30000",taken(adv));
+  assertEquals("60000",reg.getAdvance(prep,adv).get("leftAmount"),"the confirmed part is counted once");
   UUID nov=id(body(ok(payroll.createPeriod(prep,k(),new PeriodRequest(EMP,CTRY,CUR,LocalDate.parse("2026-11-01"),LocalDate.parse("2026-11-30"))))));
   ok(payroll.calculate(prep,k(),nov));
   assertEquals("60000",taken(adv),"November takes the second part only");
@@ -989,6 +991,9 @@ class HrPgIntegrationTest {
   assertEquals("30000",taken(adv));
   ok(payroll.decide(approver,k(),id(sent),new PayrollService.Decision(ver(sent),true,null,true)));
   assertEquals("30000",taken(adv));
+  // the page says what is left after the approved run, before the payment is confirmed
+  assertEquals("60000",reg.getAdvance(prep,adv).get("leftAmount"));
+  assertEquals("60000",((Map<?,?>)((List<?>)reg.listAdvances(prep,s,"APPROVED",0,25).get("items")).getFirst()).get("leftAmount"));
   // the settlement takes the rest once
   Map<String,Object> f=body(ok(reg.enterSettlement(prep,k(),leaves(s,"10",null))));
   assertEquals("60000",f.get("advancesOwed"));

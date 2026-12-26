@@ -30,6 +30,9 @@ export const draftStillOpen=(order:Record<string,unknown>|null):boolean=>order==
 /** The SOAP fields map onto the note sections the service stores (M05-S02 keys). Empty sections are not sent. */
 export const NOTE_SECTIONS=[["subjective","history"],["objective","examination"],["assessment","assessment"],["plan","plan"]] as const;
 
+/** The service refused a signature because the signer's own right is not confirmed (no registration recorded and work by job off). */
+export const SIGNING_RIGHT_MISSING="signing_authority_missing";
+
 const WORDS={
  en:{
   unknown:"The service did not confirm this. Nothing is shown as saved. Your entries are kept: try again; the same request is sent, so it cannot be recorded twice.",
@@ -41,6 +44,7 @@ const WORDS={
   400:"The service refused these details. Nothing was saved. Check the entries and try again.",
   module:"This service is not switched on in this hospital yet. Nothing was saved.",
   screening_incomplete:"Every safety-screening question must be answered. Nothing was sent.",
+  signing_authority_missing:"The note is saved but not signed: your right to sign notes is not confirmed. Human Resources can record your registration and your right to sign; the hospital director can allow signing by approved job. Then sign again.",
  },
  fr:{
   unknown:"Le service n’a pas confirmé l’opération. Rien n’est affiché comme enregistré. Vos saisies sont conservées : réessayez ; la même demande est renvoyée, elle ne peut pas être enregistrée deux fois.",
@@ -52,6 +56,7 @@ const WORDS={
   400:"Le service a refusé ces informations. Rien n’a été enregistré. Vérifiez les saisies et réessayez.",
   module:"Ce service n’est pas encore activé dans cet hôpital. Rien n’a été enregistré.",
   screening_incomplete:"Chaque question de sécurité doit avoir une réponse. Rien n’a été envoyé.",
+  signing_authority_missing:"La note est enregistrée mais pas signée\u00a0: votre droit de signer les notes n’est pas confirmé. Les ressources humaines peuvent enregistrer votre inscription et votre droit de signer\u00a0; la direction de l’hôpital peut autoriser la signature selon le poste approuvé. Signez ensuite de nouveau.",
  },
 } as const;
 /** The staff-facing words for an outcome that is not a success, in EN or FR. Never raw codes. */
@@ -61,6 +66,7 @@ export function notSavedMessage(o:Outcome<unknown>,locale:"en"|"fr"):string{
  if(o.kind==="unknown")return w.unknown;
  if(o.code==="module_not_authorized")return w.module;
  if(o.code==="screening_incomplete")return w.screening_incomplete;
+ if(o.code===SIGNING_RIGHT_MISSING)return w.signing_authority_missing;
  const k=String(o.status) as keyof typeof w;
  return (w as Record<string,string>)[k]??w[422];
 }

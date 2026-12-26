@@ -451,7 +451,8 @@ public final class StockOfficeService {
   if (r == null || r.commandId() == null || r.temperatureCelsius() == null
       || r.temperatureCelsius().compareTo(new BigDecimal("-60")) < 0
       || r.temperatureCelsius().compareTo(new BigDecimal("60")) > 0) throw new WorkflowViolation("invalid_temperature");
-  String unit = code(r.unitCode());
+  // The name of a fridge or a room as staff write it ("Fridge 2"), so spaces and accents are allowed.
+  String unit = text(r.unitCode(), 160);
   return store.scoped(a, () -> {
    var prev = jdbc.queryForList("SELECT reading_id FROM medicuria_operations.stock_temperature_readings"
      + " WHERE recorded_by=? AND command_id=?", a.actor(), r.commandId());
@@ -954,6 +955,10 @@ public final class StockOfficeService {
  public record DisposalRequest(UUID itemId, String lot, String bin, long quantity, String reason, String method, UUID commandId) {}
  public Map<String, Object> requestDisposal(OperationWorkflow.Actor a, DisposalRequest r) {
   a.require("m22:count");
+  return openDisposal(a, r);
+ }
+ /** The same request for a form that asked its own right first (a return to the supplier). Another person still approves it before stock leaves. */
+ Map<String, Object> openDisposal(OperationWorkflow.Actor a, DisposalRequest r) {
   if (r == null || r.commandId() == null || r.itemId() == null || r.quantity() < 1 || r.quantity() > 1_000_000_000)
    throw new WorkflowViolation("invalid_disposal");
   if (!Set.of("RETURN_TO_SUPPLIER", "INCINERATION", "ENCAPSULATION", "OTHER").contains(r.method()))

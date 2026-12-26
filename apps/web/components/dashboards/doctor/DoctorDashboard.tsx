@@ -234,6 +234,8 @@ export function LargeActions({data,lang,t,statuses}:{data:DoctorData;lang:Lang;t
    {queueOn&&<li data-slot="resume">{resume?<Link href={CLINICAL_WORKSPACE_ROUTE} prefetch={false} className={"btn "+styles.bigAction} data-doctor-resume aria-describedby="doctor-resume-who"
      onClick={e=>{newConsultPress();const ok=handoffQueueWorkspace({patient:resume.patientId,encounter:resume.encounterId??"",...(resume.triageCaseId?{triageEntryId:resume.entryId}:{}),ticketId:resume.entryId},clinicalWorkspaceSessionBoundary());
       if(!ok){e.preventDefault();setAttend({kind:"said",words:t.handoffFailed});}}}><History aria-hidden="true"/>{t.resume}</Link>
+    /* While the queue is read it is not known whether one is in progress: the button waits, as "Consult next patient" does. */
+    :queuePhase==="loading"?<button type="button" className={"btn "+styles.bigAction} data-doctor-resume disabled aria-busy="true" aria-describedby="doctor-resume-who"><History aria-hidden="true"/>{t.resume}</button>
     /* Nothing in progress: the button still opens the Consultations page, where paused and unfinished ones are listed (drawn: never disabled). */
     :<Link href={consultations} className={"btn "+styles.bigAction} data-doctor-resume aria-describedby="doctor-resume-who" onClick={e=>workspaceNavigationIntent(e,consultations)}><History aria-hidden="true"/>{t.resume}</Link>}
     <span id="doctor-resume-who" className="visually-hidden">{resumeWords}</span></li>}
@@ -396,7 +398,7 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date(),who
  // A list behind "Needs attention" that failed to load: the panel says so (rule 2.4) and never reads as "nothing urgent".
  // Work another department sent back (pharmacist question, returned or declined order, refused blood): one line here, answered on Orders & prescriptions.
  // Read once the queue has answered; until then the card says it is still reading.
- const returned=useReturnedWork(d.medication,ph("queue")!=="loading");
+ const returned=useReturnedWork(d.medication,ph("queue")!=="loading",60_000);
  const attentionDown=attentionSources.some(id=>ph(id)==="unavailable")||returned.failed;
  // Nothing may be called "nothing urgent" while a list is still on its way, or when every list was refused.
  const attentionReading=anyLoading||returned.reading;

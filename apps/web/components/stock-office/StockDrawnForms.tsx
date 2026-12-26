@@ -7,7 +7,7 @@
  * No stores/procurement command records these forms yet: the drawn fields stay, disabled, with one "Not connected" line. Never a fake save.
  */
 import Link from "next/link";
-import {useEffect,useState} from "react";
+import {useEffect,useRef,useState} from "react";
 import {Ban,Check,CircleCheck,ClipboardCheck,FilePlus,ListChecks,Lock,Move,OctagonAlert,Pencil,Plus,Settings,SquarePen,Truck,Undo2,X,Zap,type LucideIcon} from "lucide-react";
 import {Dw7} from "../drawn/Dw7";
 import {FormDialog,type FieldSpec} from "../drawn-work/DrawnKit";
@@ -67,6 +67,8 @@ function Dialog({form:drawnForm,page,lang,refText,row,onClose,onSaved,title}:{ti
  const currency=useCurrencyCode();
  /** One command id per opened dialog: a retry after a lost reply is recognised by the service, never recorded twice. */
  const [commandId]=useState(uuidV4);
+ /** The version a step was sent with, kept while its answer is unknown: the repeat must be the same command, or the service refuses it. */
+ const unanswered=useRef<number|undefined>(undefined);
  const wire=wireFor(page,form.id);const wid=wire?wireId(wire,row):null;
  const fr=lang==="fr";const fill=(s:string)=>s.replace(/\{ref\}/g,refText).replace(/\{currency\}/g,currency||"");
  const rules=page==="settings"&&form.id==="rules";
@@ -119,19 +121,23 @@ function Dialog({form:drawnForm,page,lang,refText,row,onClose,onSaved,title}:{ti
  }
  if(wire&&wid!==null){
   const submit=async(v:Record<string,string>):Promise<string|null>=>{
+   let sent=false,version=unanswered.current;
    try{
-    let version:number|undefined;
-    if(wire.transition){const item=await call<{version?:number}>(wire.path(wid).replace(/\/transitions$/,""));version=typeof item.version==="number"?item.version:undefined;}
+    if(wire.transition&&version===undefined){const item=await call<{version?:number}>(wire.path(wid).replace(/\/transitions$/,""));version=typeof item.version==="number"?item.version:undefined;}
     /** The hospital currency travels with the values ("$currency") for the forms that record an amount. */
     /** Picked list labels travel too ("$label:<field>"), for forms that keep the name of what was picked (supplier category coverage). */
     const labels=Object.fromEntries(fields.filter(f=>f.options).map(f=>["$label:"+f.name,f.options!.find(o=>o[0]===v[f.name])?.[1]??""]));
     const req=wireRequest(wire,wid,{...v,...labels,"$currency":currency||""},row??{},commandId,version);
     if(typeof req==="string")return wireSay(req,fr);
     // Sent on its own line: inside "wire.after?.( … )" the save was skipped for every form without an "after", and the window closed as if it had worked.
-    const answer=await call<WireRow>(req.path,{method:"POST",body:req.body});const left=wire.after?.(answer);
+    sent=true;const answer=await call<WireRow>(req.path,{method:"POST",body:req.body});unanswered.current=undefined;const left=wire.after?.(answer);
     // Something is still to be done: the form stays open to say so. Pressing again repeats the same command, which the service recognises.
     onSaved?.();if(left)return left[fr?1:0];onClose();return null;
-   }catch(e){if(newItem&&e instanceof OperationsError&&e.message==="item_name_exists")setSameName(true);return wireSay(e instanceof OperationsError?e.message:"operations_unavailable",fr);}
+   }catch(e){if(newItem&&e instanceof OperationsError&&e.message==="item_name_exists")setSameName(true);
+    const code=e instanceof OperationsError?e.message:"operations_unavailable";
+    // Sent, but no readable answer: it may be saved. The same command is sent again, so a second press never saves it twice.
+    if(sent&&NO_ANSWER.has(code)){unanswered.current=version;return wireSay("answer_unread",fr);}
+    unanswered.current=undefined;return wireSay(code,fr);}
   };
   return <Dw7><FormDialog lang={lang} title={title??fill(fr?form.fr:form.en)} intro={notes.join(" ")||undefined} fields={fields} ok={okWord} close={fr?"Fermer":"Close"} onSubmit={submit} onClose={onClose}/></Dw7>;
  }
@@ -139,6 +145,8 @@ function Dialog({form:drawnForm,page,lang,refText,row,onClose,onSaved,title}:{ti
   fields={fields} ok={okWord} close={fr?"Fermer":"Close"} notConnected={why} onClose={onClose}/></Dw7>;
 }
 
+/** What the web answers when the service was asked but its answer did not come back or could not be read. */
+const NO_ANSWER:ReadonlySet<string>=new Set(["operations_unavailable","operations_upstream_unavailable","operations_protocol_error","response_too_large"]);
 const WIRE_MSG:Record<string,[string,string]>={department_not_found:["Choose the department that pays from the list.","Choisissez dans la liste le service qui paie."],confirm_required:["Tick the box to confirm.","Cochez la case pour confirmer."],
  reported_to_required:["Name the authority.","Indiquez l’autorité."],outcome_required:["Write the outcome.","Indiquez la conclusion."],
  reason_required:["Give the reason.","Indiquez le motif."],invalid_transition:["This record has changed: close and open it again.","Ce dossier a changé : fermez et rouvrez-le."],
@@ -160,7 +168,7 @@ const WIRE_MSG:Record<string,[string,string]>={department_not_found:["Choose the
  invalid_stock_form:["Some details are not valid. Check the quantity and the department.","Des informations ne sont pas valides. Vérifiez la quantité et le service."],
  recall_already_open:["This batch is already held.","Ce lot est déjà bloqué."],subject_required:["Pick the record from the list.","Choisissez l’élément dans la liste."],
  witness_required:["Pick the witness from the staff list.","Choisissez le témoin dans la liste du personnel."],witness_not_staff:["The witness must be staff of this facility.","Le témoin doit faire partie du personnel de cet établissement."],
- fields_required:["Fill in the required fields.","Renseignez les champs obligatoires."],select_row_first:["Select a row in the list first.","Sélectionnez d’abord une ligne de la liste."],operations_unavailable:["The service could not be reached. Nothing was saved.","Le service est injoignable. Rien n’a été enregistré."]};
+ fields_required:["Fill in the required fields.","Renseignez les champs obligatoires."],select_row_first:["Select a row in the list first.","Sélectionnez d’abord une ligne de la liste."],answer_unread:["We could not read the answer. Press again, it is saved once.","Nous n’avons pas pu lire la réponse. Appuyez à nouveau, l’enregistrement ne se fait qu’une fois."],operations_unavailable:["The service could not be reached. Nothing was saved.","Le service est injoignable. Rien n’a été enregistré."]};
 const wireSay=(c:string,fr:boolean)=>{const m=WIRE_MSG[c];return m?(fr?m[1]:m[0]):(fr?"Refusé : ":"Refused: ")+c;};
 
 /** Drawn page buttons that open no form in the drawing; each runs its service step (StockStepActions). */

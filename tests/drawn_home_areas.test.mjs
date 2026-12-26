@@ -61,3 +61,10 @@ test("a claim whose answer was recorded before the two were joined is not offere
  const items=area.pick({...empty,"form-claims":[claim("dc2e0feb-0000-4000-8000-000000000001"),claim("aa2e0feb-0000-4000-8000-000000000002")],"form-submissions":[{id:"s1",status:"DONE",fields:{f0:"DC2E0FEB"}}]});
  assert.deepEqual(items.map(i=>i.key),["start-form-aa2e0feb-0000-4000-8000-000000000002"]);
 });
+test("the blood bank home opens the empty issue form in one press; no other home gets the button",()=>{
+ const form=home("M15").form;
+ assert.deepEqual([form.label.en,form.label.fr,form.target],["Issue unit","Délivrer une poche","M15-S04"]);
+ for(const id of mod.exports.SUPPORT_HOME_AREAS)if(id!=="M15")assert.equal(home(id).form,undefined,id);
+ assert.match(read("apps/web/components/drawn-support/AreaHome.tsx"),/spec\.form&&<Link [^>]*href=\{pressHref\(href\(spec\.form\.target\)\)\}/);
+ assert.equal(onePress.pressHref("/x"),"/x?do=new");
+});

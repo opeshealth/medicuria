@@ -143,6 +143,12 @@ export const KIND_WORDS:Record<EdEvent["kind"],Bi>={ARRIVAL_MODE:["Arrival mode"
  HANDOVER_SENT:["Handover sent","Transmission envoyée"],HANDOVER_ACCEPTED:["Handover accepted","Transmission acceptée"],MORTUARY_SENT:["Sent to mortuary","Envoyé à la morgue"],POLICE_CASE:["Police case","Cas de police"]};
 export const SEX_KEYS:[string,Bi][]=[["MALE",["Male","Homme"]],["FEMALE",["Female","Femme"]],["NOT_RECORDED",["Not recorded","Non renseigné"]]];
 export const word=(w:Record<string,Bi>,code:string|null|undefined,fr:boolean)=>code?(w[code]?w[code][fr?1:0]:code):"—";
+/** What was planned for this observation: the last plan written with a bed since the observation began; a later change of bed without a plan keeps it. */
+export function observationPlan(events:readonly {kind:string;code?:string|null;note?:string|null}[]):string|null{
+ let plan:string|null=null;
+ for(const e of events){if(e.kind==="STAGE"&&e.code!=="OBSERVATION")plan=null;else if(e.kind==="OBS_BED"&&e.note)plan=e.note;}
+ return plan;
+}
 /** The refusal words of the event service. */
 export function refusalText(code:string,fr:boolean):string{
  const m:Record<string,Bi>={own_handover:["Somebody else accepts the handover you sent.","Une autre personne accepte la transmission que vous avez envoyée."],

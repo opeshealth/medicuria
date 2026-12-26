@@ -126,7 +126,7 @@ public class InsuranceApplication{
     case "grant_denied","permission_denied","independent_checker_required","answer_recorder_other_job","own_access_forbidden"->403;
     case "not_found"->404;
     case "invalid_transition","stale_version","idempotency_collision","appeal_already_open",
-         "already_settled","duplicate_entry","bill_changed","writeoff_already_waiting","payer_active_suspend_first"->409;
+         "already_settled","duplicate_entry","bill_already_claimed","bill_changed","writeoff_already_waiting","payer_active_suspend_first"->409;
     case "db_role_denied","billing_ledger_unavailable","payer_endpoint_not_configured","payer_gateway_failed"->503;
     default->422;
    };

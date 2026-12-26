@@ -67,8 +67,11 @@ export const LINKS=[
   proposer:w("Theatre nurse","Infirmier de bloc"),approver:w("Surgeon, head of department","Chirurgien, responsable du service")}];
 export const ITEMS=[
  {group:"allergy",...safety("safety-inputs","SAFETY_INPUT_REGISTRY",w("List of required safety information","Liste des informations de sécurité exigées"),w("Recording an allergy status, sending a prescription and giving a dose","L’enregistrement des allergies, l’envoi d’une prescription et l’administration d’une dose"),SAFETY_INPUTS)},
- {group:"allergy",...safety("allergy-terms","M07_TERMINOLOGY_BINDINGS",w("Accepted allergy names","Noms d’allergies acceptés"),w("Recording an allergy","L’enregistrement d’une allergie"),
-  {substanceSystems:["urn:medicuria:allergy-substances"],manifestationSystems:["urn:medicuria:allergy-reactions"],allowUncodedSubstance:true})},
+ // The list that comes with Medicuria (V1402) accepts every list published in this hospital. A list of its own must name each one, so a proposal from here would
+ // only make it narrower, and an allergy to a medicine of the hospital's list would be refused. It is therefore never proposed here.
+ {group:"allergy",...safety("allergy-terms","M07_TERMINOLOGY_BINDINGS",w("Accepted allergy names","Noms d’allergies acceptés"),w("Recording an allergy","L’enregistrement d’une allergie"),null),content:()=>({waitsFor:"nothing"}),
+  comesWith:w("It comes with Medicuria and is in force: every allergy, medicine and reaction list published in this hospital is accepted. There is nothing to propose.","Elle est fournie avec Medicuria et en vigueur : toutes les listes d’allergies, de médicaments et de réactions publiées dans cet hôpital sont acceptées. Il n’y a rien à proposer."),
+  narrows:w("Only the lists named here are accepted once this is in force. An allergy to a medicine of another list is then refused. Without it, every list published in this hospital is accepted.","Une fois en vigueur, seules les listes nommées ici sont acceptées. Une allergie à un médicament d’une autre liste est alors refusée. Sans elle, toutes les listes publiées dans cet hôpital sont acceptées.")},
  // Every current allergy and intolerance goes to the kitchen, also one that is not confirmed yet: leaving one out is the dangerous side.
  {group:"allergy",...safety("kitchen-feed","M07_FEED_POLICY",w("Allergies sent to the kitchen","Allergies transmises à la cuisine"),w("The automatic comparison of a meal with the patient’s allergies; the kitchen reads the words of the record meanwhile","La comparaison automatique d’un repas avec les allergies du patient ; la cuisine lit entre-temps les mots du dossier"),
   {consumer:"M26",includeTypes:["allergy","intolerance"],includeClinicalStatuses:["active"],includeVerificationStatuses:["unconfirmed","presumed","confirmed"]})},
@@ -112,6 +115,8 @@ export function versionsOf(item,answer){
  return mine.map(r=>({id:String(r.configId??r.version??r.policyVersion),state:r.status==="ACTIVE"?"inForce":["DRAFT","PROPOSED"].includes(r.status)?"waiting":"past",
   mine:r.proposedByMe===true&&r.ownProposalAllowed!==true||r.draftedByMe===true,by:r.proposedBy??r.draftedBy??null,content:parsed(r.payload??r.body??r.content)??(item.service==="lab"?{reasonCode:r.reasonCode,display:r.display,sourceRef:r.sourceRef}:null)}));
 }
+/** Whether an item is settled: a version of the hospital is in force, or none is and the one that comes with Medicuria counts. */
+export const settled=(item,s)=>!!s&&(s.state==="inForce"||!!item.comesWith);
 /** missing, waiting or inForce; a proposal that would replace what is in force is still shown as waiting. */
 export function stateOf(versions){
  const waiting=versions.filter(v=>v.state==="waiting"),inForce=versions.find(v=>v.state==="inForce")??null;

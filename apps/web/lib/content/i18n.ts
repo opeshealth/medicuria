@@ -217,7 +217,12 @@ const en = {
  "ac.check": "Check impact (dry run)", "ac.activate": "Activate", "ac.rollback": "Roll back", "ac.rollbackReason": "Reason for rollback", "ac.canActivate": "Ready to activate",
  "ac.blocked": "Blocked", "ac.blockers": "Blockers", "ac.currentlyActive": "Currently active version", "ac.none": "Nothing is active.",
  "ac.noImpact": "Run the impact check first.", "ac.done": "Done.", "ac.since": "Since", "ac.dryRunNote": "A dry run changes nothing.",
- "ac.rulesAdded": "Rules added", "ac.rulesRemoved": "Rules removed"
+ "ac.rulesAdded": "Rules added", "ac.rulesRemoved": "Rules removed",
+ "pk.left": "This version leaves out what version {version}, now in force, has. What is left out stops working when this version is put in force.",
+ "pk.leftRules": "Rules ({count}):", "pk.leftCodes": "Units, routes and times ({count}):", "pk.leftGroups": "Route groups ({count}):", "pk.leftWithout": "without",
+ "pk.leftUnread": "Your job could not read the version in force, so this page cannot say whether this version leaves out a rule.", "pk.leftAgain": "Press Create draft again to create it all the same.",
+ "pk.kindUnit": "unit", "pk.kindRoute": "route", "pk.kindTime": "time", "ap.nothingLeft": "Every rule, code and route group in force is also in this version.",
+ "ap.until": "Approved until", "ap.endsAt": "This approval would end on {date}. After that day the rules cannot be used until they are approved again."
 } as const;
 
 export type Key = keyof typeof en;
@@ -432,7 +437,12 @@ const fr: Record<Key, string> = {
  "ac.check": "Vérifier l’impact (essai à blanc)", "ac.activate": "Activer", "ac.rollback": "Revenir en arrière", "ac.rollbackReason": "Motif du retour arrière", "ac.canActivate": "Prêt à activer",
  "ac.blocked": "Bloqué", "ac.blockers": "Blocages", "ac.currentlyActive": "Version actuellement active", "ac.none": "Rien n’est actif.",
  "ac.noImpact": "Lancez d’abord la vérification d’impact.", "ac.done": "Terminé.", "ac.since": "Depuis", "ac.dryRunNote": "Un essai à blanc ne change rien.",
- "ac.rulesAdded": "Règles ajoutées", "ac.rulesRemoved": "Règles retirées"
+ "ac.rulesAdded": "Règles ajoutées", "ac.rulesRemoved": "Règles retirées",
+ "pk.left": "Cette version laisse de côté des éléments de la version {version}, en vigueur. Ce qui est laissé de côté cesse de fonctionner dès que cette version entre en vigueur.",
+ "pk.leftRules": "Règles ({count}) :", "pk.leftCodes": "Unités, voies et horaires ({count}) :", "pk.leftGroups": "Groupes de voies ({count}) :", "pk.leftWithout": "sans",
+ "pk.leftUnread": "Votre poste n’a pas pu lire la version en vigueur : cette page ne peut pas dire si cette version laisse une règle de côté.", "pk.leftAgain": "Appuyez de nouveau sur Créer le brouillon pour la créer quand même.",
+ "pk.kindUnit": "unité", "pk.kindRoute": "voie", "pk.kindTime": "horaire", "ap.nothingLeft": "Toutes les règles, tous les codes et tous les groupes de voies en vigueur sont aussi dans cette version.",
+ "ap.until": "Approuvée jusqu’au", "ap.endsAt": "Cette approbation prendrait fin le {date}. Après ce jour, les règles ne peuvent plus servir tant qu’elles ne sont pas approuvées de nouveau."
 };
 
 export const dictionaries: Record<Lang, Record<Key, string>> = { en, fr };

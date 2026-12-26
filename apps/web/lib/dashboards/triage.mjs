@@ -141,6 +141,16 @@ export function parseAcuityLabels(b){
  return out.sort((a,b)=>a.rank-b.rank);
 }
 
+/** The bars "By priority" of a list: one per priority in the policy's order, then a code the policy does not name (or while the names are not read), then
+ *  "no priority yet". Every row is counted once, so the chart is empty only when the list is. */
+export function priorityBars(rows,labels,nameOf,unranked){
+ const count=new Map();let none=0;
+ for(const r of rows??[]){if(r.priorityCode)count.set(r.priorityCode,(count.get(r.priorityCode)??0)+1);else none++;}
+ const known=(labels??[]).map(l=>l.code).filter(c=>count.has(c));
+ const bars=[...known,...[...count.keys()].filter(c=>!known.includes(c)).sort()].map(c=>[nameOf(c)??c,count.get(c)]);
+ return none?[...bars,[unranked,none]]:bars;
+}
+
 /** Patients who have left triage (handed over or closed) are not on the board. */
 const LEFT_TRIAGE=new Set(["HANDED_OVER","CLOSED"]);
 export const ED_ROWS=8;

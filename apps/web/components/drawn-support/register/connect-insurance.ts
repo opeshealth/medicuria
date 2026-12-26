@@ -12,6 +12,7 @@ import {amountOf,withCases,type CaseIO} from "./connect-cases";
 import {linkedPatient,withPatient} from "./patient-lookup";
 import {UNREAD_CLAIMS,billOf,claimFields,claimedOf,coverOf,eligibilityFields,inForce,major,notFollowed,paidAnswer,unpaidPart} from "./known-values";
 import {currencyCodeNow} from "../../../lib/facility-currency";
+import {typedMajor} from "../../../lib/typed-amount";
 import {facilityToday} from "../../../lib/facility-profile";
 
 const base="/workforce/insurance";
@@ -127,7 +128,12 @@ const answer=(input:Input)=>{
  return "error" in m?m:outcome==="REFUSED"&&"amountMinor" in m?{error:"limit_on_a_refusal"}:{outcome,...m};
 };
 const PAID:Field={k:"paid",l:b("Amount paid by the insurer","Montant payé par l’assureur"),t:"text",r:false};
-const paidNote=(step:string,input:Input)=>step==="a1"&&str(input.paid).trim()?str(input.paid).trim().slice(0,40)+" · "+str(input.why).trim():null;
+/** The amount paid goes in front of the note as a plain figure ("25000"); one that cannot be read for certain is refused, never kept as typed. */
+const paidText=(input:Input)=>str(input.paid).trim()?typedMajor(str(input.paid),currencyCodeNow()):"";
+const paidNote=(step:string,input:Input)=>{const p=step==="a1"?paidText(input):"";return p?p+" · "+str(input.why).trim():null;};
+const paidCheck=(step:string,input:Input):Record<string,unknown>|{error:string}=>step==="a1"&&paidText(input)===null?{error:"invalid_amount"}:{};
+/** Why a charge that another claim holds was claimed again. */
+const againFact=async(row:RegRow):Promise<[Bi,string][]>=>row.v.f9?[[b("Claimed again because","Demandé de nouveau parce que"),row.v.f9]]:[];
 const moneyPlace=async():Promise<[Bi,Bi][]>=>[[b("Insurer's money","Argent de l’assureur"),
  b("Not settled by this record. The billing office settles the insurer's share on the invoice.","Non réglé par ce dossier. Le bureau de facturation règle la part de l’assureur sur la facture.")]];
 /** The insurer is chosen from the hospital's own list; the only one in use is already written. */
@@ -237,10 +243,10 @@ const claimChecker=(conn:Connector):Connector=>({...conn,read:async()=>{
 }});
 export const INSURANCE:Connectors={payers,
  eligibility:{...withPatient(payerChoices(eligibilityWithCover),"f0"),follow:eligibilityKnown},
- preauth:{waits:{may:"insurerAnswer",steps:["a1","a2"],who:FINANCE,ask:askAnswer},...withPatient({...payerChoices(withCases(preauth,"preauth",io,{amountField:"f4",patient:pf,more:(step,input)=>step==="a1"?limit(input):{}})),actFields:(row,step)=>step==="a1"&&registered(row)?[LIMIT]:[]},"f0"),plain:["a0"],follow:preauthKnown,start:()=>({f5:facilityToday()})},
+ preauth:{waits:{may:"insurerAnswer",steps:["a1","a2"],who:FINANCE,ask:askAnswer},...withPatient({...payerChoices(withCases(preauth,"preauth",io,{amountField:"f4",patient:pf,more:(step,input)=>step==="a1"?limit(input):{}})),actFields:(row,step)=>step==="a1"&&registered(row)?[LIMIT]:[]},"f0"),plain:["a0"],follow:preauthKnown,start:()=>({f5:facilityToday()}),money:["f4","limit"]},
  // Chasing the payer records no answer: the officer who asked does it. Only the answer (a1) waits for the job the hospital chose.
- tracking:{waits:{may:"insurerAnswer",steps:["a1"],create:true,who:FINANCE,ask:askAnswer},...withLimit(withCases(tracking,"tracking",io,{amountField:"f2",more:(step,input)=>step==="a1"?answer(input):{}})),actFields:(row,step)=>step==="a1"&&registered(row)?ANSWER:[]},
+ tracking:{waits:{may:"insurerAnswer",steps:["a1"],create:true,who:FINANCE,ask:askAnswer},...withLimit(withCases(tracking,"tracking",io,{amountField:"f2",more:(step,input)=>step==="a1"?answer(input):{}})),actFields:(row,step)=>step==="a1"&&registered(row)?ANSWER:[],money:["f2","limit"]},
  // The finance manager reads the claims and the appeals; writing, checking and sending them is the insurance officer's work.
- claims:{waits:{may:"claimSend",steps:["a0","a1","a2"],create:true,who:OFFICER},...withPatient(payerChoices(claimChecker(withCases(claims,"claims",io,{amountField:"f5",patient:pf}))),"f0"),plain:["a0"],later:["f6"],follow:claimKnown},
- submissions:{waits:{may:"claimAnswer",steps:["a0","a1","a2"],create:true,who:OFFICER},...claimsToSend(claimChoices(withAnswer(withCases(submissions,"submissions",io,{amountField:"f4",facts:moneyPlace,note:paidNote})))),later:["f3","f4"],start:()=>({f1:"1",f2:facilityToday()}),actFields:(row,step)=>step==="a1"&&registered(row)?[PAID]:[]},
- appeals:{waits:{may:"claimSend",steps:["a0","a1","a2"],create:true,who:OFFICER},...claimsToAppeal(claimChoices(withCases(appeals,"appeals",io,{amountField:"f3"}))),plain:["a0"]}};
+ claims:{waits:{may:"claimSend",steps:["a0","a1","a2"],create:true,who:OFFICER},...withPatient(payerChoices(claimChecker(withCases(claims,"claims",io,{amountField:"f5",patient:pf,facts:againFact}))),"f0"),plain:["a0"],later:["f6"],follow:claimKnown,money:["f5"]},
+ submissions:{waits:{may:"claimAnswer",steps:["a0","a1","a2"],create:true,who:OFFICER},...claimsToSend(claimChoices(withAnswer(withCases(submissions,"submissions",io,{amountField:"f4",facts:moneyPlace,note:paidNote,more:paidCheck})))),later:["f3","f4"],start:()=>({f1:"1",f2:facilityToday()}),actFields:(row,step)=>step==="a1"&&registered(row)?[PAID]:[],money:["f4"]},
+ appeals:{waits:{may:"claimSend",steps:["a0","a1","a2"],create:true,who:OFFICER},...claimsToAppeal(claimChoices(withCases(appeals,"appeals",io,{amountField:"f3"}))),plain:["a0"],money:["f3"]}};

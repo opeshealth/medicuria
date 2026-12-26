@@ -100,3 +100,30 @@ test("a published list is filled in with every code it has, also a retired one, 
  assert.deepEqual(concepts.slice(122).map(c=>c.code),usualLacking("routes",own));assert.equal(new Set(concepts.map(c=>c.code)).size,concepts.length);
  const refused={ok:false,status:403};assert.equal(await publishedCodes(async()=>refused,{id:"s"}),refused,"a refused read fills in nothing");
 });
+// What a draft leaves out is said before it is sent (26 December 2026).
+import {againstForce,approvedUntil,endOf,leftOut} from "../apps/web/lib/content/package-draft.mjs";
+test("a draft with fewer rules, codes or route groups names each one; a complete draft names nothing",()=>{
+ const now={...small(),routeGroups:{PARENTERAL:["IV","IM"],MOUTH:["ORAL"]}};
+ assert.equal(leftOut(now,structuredClone(now)),null);assert.equal(leftOut(now,withUsual(now,SYSTEMS,FULL).definition),null,"more is not less");
+ const less={...now,rules:[],codeRefs:now.codeRefs.filter(c=>c.code!=="IM"),routeGroups:{PARENTERAL:["IV"]}};
+ assert.deepEqual(leftOut(now,less),{rules:["NOTE"],codes:[{kind:"ROUTE",code:"IM"}],groups:[{name:"PARENTERAL",whole:false,routes:["IM"]},{name:"MOUTH",whole:true,routes:["ORAL"]}]});
+ assert.equal(leftOut(now,{}).rules.length,1,"a draft without any part does not pass as complete");
+});
+test("the draft is compared with the same package in force; what could not be read is said, never taken as complete",async()=>{
+ const service=(items,version)=>async(_,p)=>p==="activations/active"?(items?{ok:true,data:{items}}:{ok:false}):version?{ok:true,data:version}:{ok:false};
+ const on=[{subjectType:"RULE_PACKAGE",status:"ACTIVE",subjectKey:"K",subjectId:"1"}],v={versionNo:3,definition:small()};
+ assert.equal((await againstForce(service(on,v),"K",{...small(),rules:[]})).version,3);assert.equal(await againstForce(service(on,v),"K",small()),null);
+ assert.equal(await againstForce(service(on,v),"OTHER",{}),null);assert.equal(await againstForce(service(null),"K",{}),"unread");assert.equal(await againstForce(service(on,null),"K",small()),"unread");
+ // Create draft asks first and sends nothing; an edit asks again; the reviewer sees the same list.
+ const page=read("apps/web/components/content/Packages.tsx");
+ assert.match(page,/const left=lost\?null:await againstForce\(call,f\.key,def\.value\);\s*if\(left\)\{setLost\(left\);return/);assert.match(page,/setFailure\(null\);setLost\(null\);\};/);
+ assert.match(read("apps/web/components/content/Approvals.tsx"),/<LeftOutList found=\{against\.data\}\/>/);
+});
+test("the end of an approval is a day: the one being given, and the first to end of those that count",()=>{
+ const t=Date.parse("2026-12-26T09:00:00Z");
+ assert.equal(endOf(365,t),"2027-12-26T09:00:00.000Z");for(const bad of [0,-1,1.5,NaN])assert.equal(endOf(bad,t),null);
+ const a=(expiresAt,over)=>({decision:"APPROVE",expiresAt,revokedAt:null,...over});
+ assert.equal(approvedUntil([a("2027-06-01T00:00:00Z"),a("2027-03-01T00:00:00Z"),a("2027-01-01T00:00:00Z",{revokedAt:"x"}),a("2027-01-02T00:00:00Z",{decision:"REJECT"})]),"2027-03-01T00:00:00Z");
+ assert.equal(approvedUntil(undefined),null);
+ assert.match(read("apps/web/components/content/Approvals.tsx"),/t\("ap\.endsAt",\{date:fmtTime\(lang,endOf\(days\)\)\}\)/);
+});

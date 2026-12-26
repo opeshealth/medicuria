@@ -235,6 +235,9 @@ function trend(now:string,before:string):"up"|"down"|"same"|null{
 const latestTime=(tiles:{found:{row:Obs|null}[]}[])=>tiles.flatMap(x=>x.found.map(f=>f.row?.measuredAt??"")).filter(Boolean).sort().at(-1)??"";
 const isCritical=(o?:Obs)=>o?.interpretation==="CRITICAL_LOW"||o?.interpretation==="CRITICAL_HIGH";
 const str=(v:unknown)=>typeof v==="string"&&v.trim()?v.trim():"";
+const dropped=/CANCEL|REJECT|ENTERED_IN_ERROR/i;
+/** The prescriptions the drawn page lists: those of this visit. One saved a moment ago carries no visit yet: it was made here. */
+const onThisPage=(o:MedOrder,visit:string)=>!dropped.test(o.status)&&(!o.raw||!str(o.raw.encounterId)||str(o.raw.encounterId).toLowerCase()===visit.toLowerCase());
 
 /** The newest reading that counts, as every other page picks it: an older verified value never stands in front of a newer one. */
 function latest(rows:Obs[]):Obs|null{
@@ -356,6 +359,9 @@ export default function ConsultationOverview({
  /** The other tasks that open over the patient like "Admit" does; null when none is open. */
  const [over,setOver]=useState<OverTask|null>(null);
  const [again,setAgain]=useState<{orderId:string;turn:number}|null>(null);
+ /** The full record or the printed summary is open. Only they show referrals, appointments, follow-ups and what was dispensed at other visits, so the
+  * drawn page does not ask for these. Allergies, vital signs, results, diagnoses and the medicines themselves are always read at once. */
+ const wholeRecord=!page||page.view==="record"||drawer==="print",wholeRead=useRef(false);
  /** 17 Dec: a consultation's read-only detail page, or the single patient record, opens in place of the chart; Back returns to it. */
  const [overlay,setOverlay]=useState<{kind:"visit";id:string}|{kind:"record"}|null>(null);
  // The doctor's note of this visit: written on the page, in the step view or in the note form, always the same one.
@@ -530,8 +536,8 @@ export default function ConsultationOverview({
     setLongDx(r.status===200?parseDiagnoses(r.body)??"unavailable":r.status===401||r.status===403?"denied":"unavailable");
    });
 
-   // 7. Medication orders + Pharmacy dispenses (up to 12 orders)
-   const medRead=fetchStatus("/api/medication/proxy/patientOrders/"+encodeURIComponent(patientId),signal).then(async r=>{
+   // 7. Medication orders (what the pharmacy dispensed is read below, for the orders on screen)
+   const medRead=fetchStatus("/api/medication/proxy/patientOrders/"+encodeURIComponent(patientId),signal).then(r=>{
     if(signal.aborted)return;
     if(r.status===401||r.status===403){setMedStatus("denied");return;}
     if(r.status!==200){setMedStatus("unavailable");return;}
@@ -552,25 +558,6 @@ export default function ConsultationOverview({
     }).filter(o=>uuid.test(o.orderId));
     setMedOrders(parsed);
     setMedStatus("ready");
-    {
-     const subset=parsed.slice(0,12);
-     await Promise.allSettled(subset.map(async ord=>{
-      const dr=await fetchStatus("/api/pharmacy/proxy/orders/"+encodeURIComponent(ord.orderId)+"/dispenses",signal);
-      if(signal.aborted)return;
-      const dlist=dr.status===200?listFrom(dr.body,["dispenses","items"]):null;
-      if(!dlist){setDispenses(prev=>({...prev,[ord.orderId]:null}));return;}
-      const mapped:DispenseRow[]=dlist.map(d=>({
-       dispenseId:str(d.dispenseId)||str(d.id),
-       status:str(d.status)||"—",
-       quantity:d.quantity!=null?String(d.quantity):"",
-       unit:str(d.unit)||str(d.unitCode),
-       handedOverAt:str(d.handedOverAt)||null,
-       handedOverQuantity:d.handedOverQuantity!=null?String(d.handedOverQuantity):null,
-       handedOverUnit:str(d.handedOverUnitCode)||str(d.unit)||null
-      }));
-      if(!signal.aborted)setDispenses(prev=>({...prev,[ord.orderId]:mapped}));
-     }));
-    }
    });
 
    // 8. Lab orders + verified results (up to 10 orders)
@@ -649,51 +636,7 @@ export default function ConsultationOverview({
     setImgStatus("ready");
    });
 
-   // 10. Referrals filtered to patientId
-   const refRead=fetchStatus("/api/referrals/proxy/page?limit=100&patient="+pidLower,signal).then(r=>{
-    if(signal.aborted)return;
-    if(r.status===401||r.status===403){setRefStatus("denied");return;}
-    if(r.status!==200){setRefStatus("unavailable");return;}
-    const list=listFrom(r.body,["items","referrals"]);
-    if(!list){setRefStatus("unavailable");return;}
-    setReferrals(list.filter(x=>(str(x.patient_ref)||str(x.patientRef)||str(x.patientId)).toLowerCase()===pidLower).map(x=>({
-     id:str(x.id)||str(x.referralId),
-     status:str(x.status)||"—",
-     urgency:str(x.urgency)||"—",
-     side:str(x.owner_side)||str(x.ownerSide)||"—",
-     updatedAt:str(x.updated_at)||str(x.updatedAt)||str(x.created_at)||str(x.createdAt)||null
-    })));
-    setRefStatus("ready");
-   });
-
-   // 11. Scheduling appointments filtered to patientId
-   const apptRead=fetchStatus("/api/scheduling/proxy/appointments/page?limit=100&patient="+pidLower,signal).then(r=>{
-    if(signal.aborted)return;
-    if(r.status===401||r.status===403){setApptStatus("denied");return;}
-    if(r.status!==200){setApptStatus("unavailable");return;}
-    const list=listFrom(r.body,["items","appointments"]);
-    if(!list){setApptStatus("unavailable");return;}
-    setAppointments(list.filter(x=>(str(x.patient_ref)||str(x.patientRef)||str(x.patientId)).toLowerCase()===pidLower).map(x=>({
-     id:str(x.appointmentId)||str(x.id),
-     status:str(x.status)||"—",
-     startsAt:str(x.starts_at)||str(x.startsAt)||null,
-     resource:{resource_code:str(x.resource_code)||str(x.resourceCode)||str(x.clinicCode),name_en:str(x.resource_name_en)||str(x.resourceNameEn),name_fr:str(x.resource_name_fr)||str(x.resourceNameFr)}
-    })));
-    setApptStatus("ready");
-   });
-
-   // 12. Follow-ups the doctor asked for (scheduling service: one's own, or the hospital's for a reader of the diary).
-   const followRead=fetchStatus("/api/scheduling/proxy/follow-ups?limit=100&from="+facilityToday(),signal).then(r=>{
-    if(signal.aborted)return;
-    if(r.status===401||r.status===403){setFollowUpStatus("denied");return;}
-    const list=r.status===200?listFrom(r.body,["items"]):null;
-    if(!list){setFollowUpStatus("unavailable");return;}
-    setFollowUps(list.filter(x=>(str(x.patient_ref)||str(x.patientRef)).toLowerCase()===pidLower&&!str(x.appointment_id)&&!str(x.appointmentId)&&str(x.status)==="OPEN")
-     .map(x=>({id:str(x.followUpId)||str(x.id),due:str(x.due_on)||str(x.dueOn),reason:str(x.reason)})));
-    setFollowUpStatus("ready");
-   });
-
-   await Promise.allSettled([place,allergyRead,noteIndex,...reads,dxRead,longRead,medRead,labRead,imgRead,refRead,apptRead,followRead]);
+   await Promise.allSettled([place,allergyRead,noteIndex,...reads,dxRead,longRead,medRead,labRead,imgRead]);
    if(!signal.aborted)setDone(true);
   })();
   return()=>abort.abort();
@@ -706,6 +649,82 @@ export default function ConsultationOverview({
   void cachedGetJson("/api/lab/proxy/config/TEST",{ttlMs:0,sameMoment:true}).then(r=>{if(live&&r.status===200)setTestNames(testNameMap((r.body as {versions?:unknown}|null)?.versions));});
   return()=>{live=false;};
  },[]);
+
+ // What only the full record and the printed summary show: read when one of them opens, then every minute with the rest.
+ useEffect(()=>{
+  if(!wholeRecord){wholeRead.current=false;return;}
+  if(!uuid.test(patientId)||!uuid.test(encounterId))return;
+  // Opened again: an earlier answer may be old, so the lists say "loading" until the new one is there.
+  if(!wholeRead.current){wholeRead.current=true;setRefStatus("loading");setApptStatus("loading");setFollowUpStatus("loading");}
+  const abort=new AbortController(),{signal}=abort,pidLower=patientId.toLowerCase();
+
+  // 10. Referrals filtered to patientId
+  void fetchStatus("/api/referrals/proxy/page?limit=100&patient="+pidLower,signal).then(r=>{
+   if(signal.aborted)return;
+   if(r.status===401||r.status===403){setRefStatus("denied");return;}
+   if(r.status!==200){setRefStatus("unavailable");return;}
+   const list=listFrom(r.body,["items","referrals"]);
+   if(!list){setRefStatus("unavailable");return;}
+   setReferrals(list.filter(x=>(str(x.patient_ref)||str(x.patientRef)||str(x.patientId)).toLowerCase()===pidLower).map(x=>({
+    id:str(x.id)||str(x.referralId),
+    status:str(x.status)||"—",
+    urgency:str(x.urgency)||"—",
+    side:str(x.owner_side)||str(x.ownerSide)||"—",
+    updatedAt:str(x.updated_at)||str(x.updatedAt)||str(x.created_at)||str(x.createdAt)||null
+   })));
+   setRefStatus("ready");
+  });
+
+  // 11. Scheduling appointments filtered to patientId
+  void fetchStatus("/api/scheduling/proxy/appointments/page?limit=100&patient="+pidLower,signal).then(r=>{
+   if(signal.aborted)return;
+   if(r.status===401||r.status===403){setApptStatus("denied");return;}
+   if(r.status!==200){setApptStatus("unavailable");return;}
+   const list=listFrom(r.body,["items","appointments"]);
+   if(!list){setApptStatus("unavailable");return;}
+   setAppointments(list.filter(x=>(str(x.patient_ref)||str(x.patientRef)||str(x.patientId)).toLowerCase()===pidLower).map(x=>({
+    id:str(x.appointmentId)||str(x.id),
+    status:str(x.status)||"—",
+    startsAt:str(x.starts_at)||str(x.startsAt)||null,
+    resource:{resource_code:str(x.resource_code)||str(x.resourceCode)||str(x.clinicCode),name_en:str(x.resource_name_en)||str(x.resourceNameEn),name_fr:str(x.resource_name_fr)||str(x.resourceNameFr)}
+   })));
+   setApptStatus("ready");
+  });
+
+  // 12. Follow-ups the doctor asked for (scheduling service: one's own, or the hospital's for a reader of the diary).
+  void fetchStatus("/api/scheduling/proxy/follow-ups?limit=100&from="+facilityToday(),signal).then(r=>{
+   if(signal.aborted)return;
+   if(r.status===401||r.status===403){setFollowUpStatus("denied");return;}
+   const list=r.status===200?listFrom(r.body,["items"]):null;
+   if(!list){setFollowUpStatus("unavailable");return;}
+   setFollowUps(list.filter(x=>(str(x.patient_ref)||str(x.patientRef)).toLowerCase()===pidLower&&!str(x.appointment_id)&&!str(x.appointmentId)&&str(x.status)==="OPEN")
+    .map(x=>({id:str(x.followUpId)||str(x.id),due:str(x.due_on)||str(x.dueOn),reason:str(x.reason)})));
+   setFollowUpStatus("ready");
+  });
+  return()=>abort.abort();
+ },[patientId,encounterId,reload,wholeRecord]);
+
+ // What the pharmacy dispensed, for at most 12 of the prescriptions on screen: this visit's on the drawn page, every visit's in the full record.
+ const dispensedFor=medStatus==="ready"?(wholeRecord?medOrders:medOrders.filter(o=>onThisPage(o,encounterId))).slice(0,12).map(o=>o.orderId).join(","):"";
+ useEffect(()=>{
+  if(!dispensedFor)return;
+  const abort=new AbortController(),{signal}=abort;
+  void Promise.allSettled(dispensedFor.split(",").map(async id=>{
+   const dr=await fetchStatus("/api/pharmacy/proxy/orders/"+encodeURIComponent(id)+"/dispenses",signal);
+   if(signal.aborted)return;
+   const dlist=dr.status===200?listFrom(dr.body,["dispenses","items"]):null;
+   setDispenses(prev=>({...prev,[id]:dlist?dlist.map(d=>({
+    dispenseId:str(d.dispenseId)||str(d.id),
+    status:str(d.status)||"—",
+    quantity:d.quantity!=null?String(d.quantity):"",
+    unit:str(d.unit)||str(d.unitCode),
+    handedOverAt:str(d.handedOverAt)||null,
+    handedOverQuantity:d.handedOverQuantity!=null?String(d.handedOverQuantity):null,
+    handedOverUnit:str(d.handedOverUnitCode)||str(d.unit)||null
+   })):null}));
+  }));
+  return()=>abort.abort();
+ },[dispensedFor,reload]);
 
  // The note saved from the page joins the list at once; its earlier text is read again when it is opened.
  const writtenId=written.phase==="saved"||written.phase==="signed"?written.noteId:null,writtenTitle=written.fields.title.trim(),writtenState=written.phase==="signed"?"SIGNED":"DRAFT",writtenAt=written.savedAt;
@@ -790,6 +809,7 @@ export default function ConsultationOverview({
  const identity=identities[patientId];
  /** The lists of the printed summary (17 Dec: the complete record), from what this chart has read; a failed read stays null so the document says "not read". */
  const record:DrawerRecord=useMemo(()=>({
+  reading:refStatus==="loading"||apptStatus==="loading",
   vitals:done?tiles.flatMap(x=>{const row=x.found.find(f=>f.row)?.row;return row?[{label:locale==="fr"?x.def.fr:x.def.en,value:row.value+(row.unit?" "+row.unit:""),at:showTime(row.measuredAt)}]:[];}):null,
   notes:notes===null?null:notes.filter(n=>!n.confidential).map(n=>({title:n.title,status:stateLabel(n.status,locale)})),
   labs:labStatus==="ready"?labOrders.map(o=>{const res=labResults[o.orderId];return {test:o.tests.map(x=>testLabel(x,testNames)).join(", ")||"—",state:stateLabel(o.status,locale),
@@ -852,7 +872,7 @@ export default function ConsultationOverview({
   :opened?.kind==="record"?<div><button type="button" className="sm cvw-noprint" onClick={()=>setOverlay(null)}><ArrowLeft aria-hidden="true"/>{t.backProfile}</button><PatientRecord patientId={patientId} encounterId={encounterId} lang={locale}/></div>:null;
 
  // ---- The drawn page: what its cards show, from the same reads as the chart.
- const hereOnly=(e:string)=>e.toLowerCase()===encounterId.toLowerCase(),dropped=/CANCEL|REJECT|ENTERED_IN_ERROR/i;
+ const hereOnly=(e:string)=>e.toLowerCase()===encounterId.toLowerCase();
  const lines=<R,>(status:ReadStatus,rows:R[],line:(row:R)=>RequestLine)=>status==="ready"?{lines:rows.map(line)}:{say:notReady(status)};
  const labLines=lines(labStatus,labOrders.filter(o=>hereOnly(o.encounter)&&!dropped.test(o.status)),o=>{
   // A result counts here only once the laboratory verified it (the read above keeps no other).
@@ -867,8 +887,7 @@ export default function ConsultationOverview({
   return {key:x.requestId,what:x.procedureDisplay,state:stateLabel(x.lifecycleState,locale),...(report?{tone:report.criticalFinding?"urgent" as const:"good" as const,result:report.criticalFinding?t.criticalFinding:t.verifiedReport,
    view:<PatientTaskLink screen="M12-S01" patient={patientId} encounter={encounterId} className="cv1-view" aria-label={t.viewResult+": "+x.procedureDisplay}><Eye aria-hidden="true"/>{t.viewResult}</PatientTaskLink>}:{})};});
  const dxLines=lines(dxStatus,activeDx,d=>({key:d.diagnosisId||d.code,what:[d.code,d.display].filter(Boolean).join(" · "),state:stateLabel(d.status,locale),tone:"good",result:d.certainty?stateLabel(d.certainty,locale):undefined}));
- // A prescription saved a moment ago carries no visit yet: it was made here. Every other one names its visit.
- const rxLines=lines(medStatus,medOrders.filter(o=>!dropped.test(o.status)&&(!o.raw||!str(o.raw.encounterId)||hereOnly(str(o.raw.encounterId)))),o=>{
+ const rxLines=lines(medStatus,medOrders.filter(o=>onThisPage(o,encounterId)),o=>{
   const given=dispenses[o.orderId]?.some(d=>d.handedOverAt);
   return {key:o.orderId,what:o.medication+" · "+(o.raw?formatDose(o.raw,locale):o.doseLine),state:stateLabel(o.status,locale),...(o.openStop?{tone:"urgent" as const,result:t.openStop}:given?{tone:"good" as const,result:t.dispensedGiven}:{}),
    view:<PatientTaskLink screen="M08-S05" patient={patientId} encounter={encounterId} order={o.orderId} className="cv1-view" aria-label={t.openOrder+": "+o.medication}><Eye aria-hidden="true"/>{t.medicineOpen}</PatientTaskLink>};});
@@ -888,9 +907,12 @@ export default function ConsultationOverview({
   const tile=(key:string,label:string):VitalTile=>{
    const own=read.find(x=>x.v.key===key),oxygen=key==="spo2"?read.find(x=>x.v.key==="spo2o2"):undefined;
    const unread=[own,oxygen].some(x=>x?.v.codes.some(c=>obsUnread.has(c)));
-   const found=(oxygen?.found[0].row&&(!own?.found[0].row||Date.parse(oxygen.found[0].row.at)>Date.parse(own.found[0].row.at))?oxygen:own)?.found??[],one=found.find(f=>f.row)?.row;
+   const onOxygen=Boolean(oxygen?.found[0].row&&(!own?.found[0].row||Date.parse(oxygen.found[0].row.at)>Date.parse(own.found[0].row.at)));
+   const found=(onOxygen?oxygen:own)?.found??[],one=found.find(f=>f.row)?.row;
    if(unread)return {key,label,value:null,unit:"",at:"",abnormal:false,critical:false,unread:true};
-   return {key,label,value:one?found.map(f=>f.row?.value??"—").join("/"):null,unit:one?.unit??"",at:one?showTime(one.at):"",abnormal:found.some(f=>f.row&&(points[f.code]??0)>0),critical:found.some(f=>f.row?.critical)};
+   return {key,label,value:one?found.map(f=>f.row?.value??"—").join("/"):null,unit:one?.unit??"",at:one?showTime(one.at):"",abnormal:found.some(f=>f.row&&(points[f.code]??0)>0),critical:found.some(f=>f.row?.critical),
+    // The same number means something else when the patient is given oxygen: the tile says so.
+    ...(onOxygen?{note:locale==="fr"?"sous oxygène":"on oxygen"}:{})};
   };
   const six=PAGE_VITALS.map(([key,en,fr])=>tile(key,locale==="fr"?fr:en));
   // A critical value of any other sign is never left out for want of a drawn tile.

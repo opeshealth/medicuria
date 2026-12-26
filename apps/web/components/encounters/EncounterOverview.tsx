@@ -42,8 +42,9 @@ import {ConsultationsPage} from "./ConsultationsPage";
 import workspace from "./encounter-workspace.module.css";
 import {Acts,Btn,Drawer,Field,Page as DrawnPage2} from "../dashboards/doctor/drawn/Kit";
 import {nextToAttend} from "../../lib/dashboards/doctor.mjs";
-import {confirmStart,startWords,type StartProblem} from "../../lib/consultation/start-lookup.mjs";
-import {parseWaitingQueue,pauseReason,readOwnTickets,setPause,startConsultation,type OwnTicket} from "./consultation-pause";
+import {startWords,type StartProblem} from "../../lib/consultation/start-lookup.mjs";
+import {parseWaitingQueue,pauseReason,consultTicket,readOwnTickets,setPause,type OwnTicket} from "./consultation-pause";
+import {notSavedMessage,SIGNING_RIGHT_MISSING} from "../consultation/drawer-commands";
 
 /**
  * The consultation workspace (sidebar "Consultations"). A patient opened from the queue or from a worklist row arrives
@@ -67,6 +68,7 @@ const finishText={
   finishNoReply:"The answer did not arrive, so it is not known yet whether the consultation was finished. Try again: it is never recorded twice.",
   signMine:"Sign my note when I finish",unsent:"Chosen on the page but not sent: {l}",
   noteNotKept:"Your note is not saved yet, so nothing was finished. Your text is kept: see the message under it and try again.",
+  noteNoRight:"To finish without signing, press Sign and finish again and untick “Sign my note when I finish”.",
   noteNotSigned:"Your note was not signed, so the consultation is not finished. Try again, or untick “Sign my note when I finish”.",
   signIn:"Sign in"},
  fr:{back:"Retour à la file de consultation",finish:"Signer et terminer",finishing:"Clôture de la consultation.",
@@ -77,6 +79,7 @@ const finishText={
   finishNoReply:"La réponse n’est pas arrivée\u00a0: on ne sait pas encore si la consultation a été terminée. Réessayez\u00a0: elle n’est jamais enregistrée deux fois.",
   signMine:"Signer ma note en terminant",unsent:"Choisi sur la page mais non envoyé\u00a0: {l}",
   noteNotKept:"Votre note n’est pas encore enregistrée\u00a0: rien n’a été terminé. Votre texte est conservé\u00a0; voyez le message sous la note et réessayez.",
+  noteNoRight:"Pour terminer sans signer, appuyez de nouveau sur Signer et terminer et décochez «\u00a0Signer ma note en terminant\u00a0».",
   noteNotSigned:"Votre note n’a pas été signée\u00a0: la consultation n’est pas terminée. Réessayez, ou décochez «\u00a0Signer ma note en terminant\u00a0».",
   signIn:"Se connecter"}
 } as const;
@@ -165,14 +168,8 @@ export function EncounterOverview({screen="M04-S02"}:{screen?:"M04-S02"|"M05-S01
      const mine=rows.filter(e=>e.patientId.toLowerCase()===patient.toLowerCase()),next=nextToAttend(mine) as typeof mine[number]|null;
      fresh=mine.length===0&&(body as {truncated?:unknown}).truncated!==true;
      if(next){
-      const {outcome,command}=await startConsultation(next,startKept.current);
-      startKept.current=command;
-      if(outcome.kind==="done")started={entryId:next.entryId.toLowerCase(),patientId:next.patientId,encounterId:outcome.receipt.encounterId??next.encounterId??"",hasTriage:next.triageCaseId!==null,startedAt:null,pointNameEn:"",pointNameFr:""};
-      else{
-       // Refused, or the answer was lost: the doctor's own list says whether it started all the same.
-       const found=await confirmStart(next.entryId,outcome,readOwnTickets,{live:()=>live.current});
-       if(found.kind==="started"){started=found.ticket;startKept.current=null;}else problem=found.kind;
-      }
+      const taken=await consultTicket(next,startKept.current,{live:()=>live.current});
+      startKept.current=taken.command;started=taken.started;problem=taken.problem;
      // Already in consultation: with this doctor (an earlier press that was recorded late) it opens as theirs; with a colleague it is not theirs.
      }else if(mine.length)started=(await readOwnTickets())?.find(e=>e.patientId.toLowerCase()===patient.toLowerCase())??null;
     }
@@ -242,7 +239,7 @@ export function EncounterOverview({screen="M04-S02"}:{screen?:"M04-S02"|"M05-S01
  const chartReady=phase==="ready"&&opened.current===visit.patient+"/"+visit.encounter;
  // The drawn consultation page (2-doctor.html) opens first; "Full record" and "Step view" switch it. Another patient or visit starts on it again.
  const consulting=screen==="M05-S01"&&chartReady;
- const [view,setView]=useState<ConsultView>("one"),[triageRead,setTriageRead]=useState<TriageRead|null>(null),[noteStop,setNoteStop]=useState<""|"kept"|"signed">("");
+ const [view,setView]=useState<ConsultView>("one"),[triageRead,setTriageRead]=useState<TriageRead|null>(null),[noteStop,setNoteStop]=useState<""|"kept"|"signed"|"right">("");
  const unsent=useRef<string[]>([]),[gateUnsent,setGateUnsent]=useState<string[]>([]),onUnsent=useCallback((names:string[])=>{unsent.current=names;},[]);
  useEffect(()=>{setView("one");setTriageRead(null);setNoteStop("");unsent.current=[];},[visit.patient,visit.encounter]);
  const note=useVisitNote(visit.patient,visit.encounter,consulting);
@@ -273,7 +270,7 @@ export function EncounterOverview({screen="M04-S02"}:{screen?:"M04-S02"|"M05-S01
   openingGate.current=true;
   try{
    // After a signature that did not come through the list opens, so that "Sign my note when I finish" can be unticked.
-   const signFailed=noteStop==="signed";
+   const signFailed=noteStop==="signed"||noteStop==="right";
    setNoteStop("");
    if(!await noteKept()){setNoteStop("kept");return;}
    setSignNote(true);setGateSeen("");setGateUnsent(unsent.current);setGate(READING_GATE);setWarnRead(false);setQuick(!signFailed);setGateOpen(true);setGateRetry(n=>n+1);
@@ -372,6 +369,8 @@ export function EncounterOverview({screen="M04-S02"}:{screen?:"M04-S02"|"M05-S01
    setFinish("busy");
    const signed=await note.sign();
    setFinish("idle");
+   // Without the right to sign, trying again cannot help: the page says who can put it right and how to finish meanwhile.
+   if(!signed&&note.current().refusal?.code===SIGNING_RIGHT_MISSING){setNoteStop("right");return;}
    if(!signed){setNoteStop("signed");return;}
   }
   await finishConsultation();
@@ -410,9 +409,10 @@ export function EncounterOverview({screen="M04-S02"}:{screen?:"M04-S02"|"M05-S01
     const rows=r.status===200?parseWaitingQueue(await r.json()):null;
     if(rows){next=nextToAttend(rows);if(!next)said=pt.noNext;}
    }catch{/* the queue was not read: the list opens instead */}
-   const started=next?await startConsultation(next,null):null;
+   const taken=next?await consultTicket(next,null,{live:()=>live.current}):null;
+   if(!live.current)return;
    retryOwn();
-   if(next&&started?.outcome.kind==="done"){setPauseSaid("");openOwn({entryId:next.entryId.toLowerCase(),patientId:next.patientId,encounterId:started.outcome.receipt.encounterId??next.encounterId??"",hasTriage:next.triageCaseId!==null,startedAt:null,pointNameEn:"",pointNameFr:""});return;}
+   if(taken?.started){setPauseSaid("");openOwn(taken.started);return;}
    setPauseSaid(said);setTriage(null);setTicket(null);setUnlinkedTicket("");setVisit({patient:"",encounter:""});
   }finally{pausing.current=false;setPauseBusy(false);}
  };
@@ -435,7 +435,7 @@ export function EncounterOverview({screen="M04-S02"}:{screen?:"M04-S02"|"M05-S01
    <div data-finish-status={finish}>
     {consult?.problem&&consult.patient===visit.patient&&!ticket&&!own.own?.some(e=>e.patientId.toLowerCase()===visit.patient.toLowerCase())&&<div data-consult-problem={consult.problem}>
      <StateMessage kind="error" message={startWords(consult.problem,lang)} onRetry={()=>void pressConsult(consult.patient)} lang={lang}/></div>}
-    {noteStop&&<StateMessage kind="error" message={noteStop==="kept"?f.noteNotKept:f.noteNotSigned}/>}
+    {noteStop&&<StateMessage kind="error" message={noteStop==="kept"?f.noteNotKept:noteStop==="right"?notSavedMessage({kind:"refused",status:403,code:SIGNING_RIGHT_MISSING},lang)+" "+f.noteNoRight:f.noteNotSigned}/>}
     {gateOpen&&quick&&<StateMessage kind="loading" message={g.readingGate}/>}
     {finish==="busy"&&<StateMessage kind="loading" message={f.finishing}/>}
     {finish==="gone"&&<StateMessage kind="unavailable" message={f.finishGone}/>}

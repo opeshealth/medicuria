@@ -27,6 +27,7 @@ import {patientLabel,usePatientIdentities} from "../../shared-pickers/pickers";
 import {sortUnread} from "../../../lib/programmes/drawn/rights.ts";
 import {NEXT,pressHref} from "../../drawn-support/one-press";
 import css from "./drawn.module.css";
+import {emptyWords} from "../../../lib/app-shell/empty-chart.mjs";
 
 const useSpec=()=>localiseDeep(DRAWN_SPEC,useCurrencyCode());
 const useLang=():Lang=>{const [l]=useShellLanguage();return l==="fr"?"fr":"en";};
@@ -84,8 +85,8 @@ export function HomePage({role,known,user}:{role:RoleId;known:boolean;user?:stri
    {mayFollowUp?<MissedVisits lang={lang}/>:known&&role==="clinician"&&<FollowUpRefused lang={lang}/>}
    {mine.length>wired.length&&<NotConnected lang={lang} why={lang==="en"?"Some of your pages have no service yet, so nothing from them is counted here.":"Certaines de vos pages n'ont pas encore de service ; rien n'en est compté ici."}/>}
    <div className="grid2">
-    <Card title={w.byArea}><Bars rows={bars} empty={w.nothingYet}/></Card>
-    <Card title={w.latest}><Timeline empty={w.noneRecorded} items={latest.map(({id,item})=>({what:title(id,item)+" · "+stateLabel(item.st,lang).text,at:showTime(String(item.at))+" · "+label(id)}))}/></Card>
+    <Card title={w.byArea}><Bars rows={bars} empty={emptyWords({loading,unread:unread.length},w,w.nothingWaiting)}/></Card>
+    <Card title={w.latest}><Timeline empty={emptyWords({loading,unread:unread.length},w,w.noneRecorded)} items={latest.map(({id,item})=>({what:title(id,item)+" · "+stateLabel(item.st,lang).text,at:showTime(String(item.at))+" · "+label(id)}))}/></Card>
    </div>
   </div>
  </Frame>;
@@ -104,7 +105,7 @@ export function ReportsPage({role}:{role:RoleId}){
    if(r?.phase==="ready"){const m=new Map<string,number>();r.items.forEach(x=>m.set(x.st,(m.get(x.st)??0)+1));m.forEach((n,k)=>rows.push([stateLabel(k,lang).text,n]));}
    const ok=r?.phase==="ready";
    return <Card key={id} title={pick(s.n,lang)} extra={<button type="button" className="button-secondary b" disabled={!ok||!r.items.length} onClick={()=>r&&preview.open(registerDoc(s,r.items,lang))}><Printer aria-hidden="true"/><span>{w.register}</span></button>}>
-    {!connectorOf(id)?<NotConnected lang={lang} why={lang==="en"?"No service gives this register yet.":"Aucun service ne donne encore ce registre."}/>:!r||r.phase==="loading"?<p className={css.busy} role="status">{w.loading}</p>:ok?<Bars rows={rows} empty={w.nothingYet}/>:r.phase==="denied"||r.phase==="off"?<p className={css.busy} role="status">{r.phase==="denied"?w.denied:w.off}</p>:<p className={css.bad} role="status">{w.unread}</p>}</Card>;})}</div>
+    {!connectorOf(id)?<NotConnected lang={lang} why={lang==="en"?"No service gives this register yet.":"Aucun service ne donne encore ce registre."}/>:!r||r.phase==="loading"?<p className={css.busy} role="status">{w.loading}</p>:ok?<Bars rows={rows} empty={w.noneRecorded}/>:r.phase==="denied"||r.phase==="off"?<p className={css.busy} role="status">{r.phase==="denied"?w.denied:w.off}</p>:<p className={css.bad} role="status">{w.unread}</p>}</Card>;})}</div>
   {preview.node}
  </Frame>;
 }

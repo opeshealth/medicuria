@@ -94,6 +94,16 @@ test("signing saves first, survives a lost reply, and a signed note no longer ch
  assert.equal(state.sent.filter(x=>x.operation==="note.sign").map(x=>x.commandId).filter((x,i,a)=>a.indexOf(x)===i).length,1);
  note.another();note.set({history:"Second"});await note.flush();assert.equal(Object.keys(state.notes).length,2);
 });
+test("a signature refused for the signer's own right: the note stays saved, the reason is kept and the page says who can put it right",async()=>{
+ const {state,io}=service(),send=io.send;io.send=async b=>b.operation==="note.sign"?{status:403,body:{code:"signing_authority_missing"}}:send(b);
+ const note=createVisitNote(io);await note.open();note.set({history:"Malaria"});
+ assert.equal(await note.sign(),false);
+ assert.deepEqual(note.get().refusal,{kind:"refused",status:403,code:"signing_authority_missing"});
+ assert.equal(note.get().signing,false);assert.equal(note.get().dirty,false);assert.equal(only(state).sections.history,"Malaria");assert.equal(only(state).status,"DRAFT");
+ const words=read("components/consultation/drawer-commands.ts"),page=read("components/encounters/EncounterOverview.tsx");
+ assert.match(words,/signing_authority_missing:"[^"]*not signed[^"]*Human Resources[^"]*hospital director/);assert.match(words,/signing_authority_missing:"[^"]*pas signée[^"]*ressources humaines[^"]*direction de l’hôpital/);
+ assert.ok(page.includes('refusal?.code===SIGNING_RIGHT_MISSING){setNoteStop("right");return;}'));
+});
 test("note text is compared as the service keeps it",()=>{
  assert.equal(kept(" a\r\nb\u0007 "),"a\nb");
  const f={title:"",history:"a ",examination:"",assessment:"",plan:""};

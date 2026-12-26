@@ -40,8 +40,10 @@ const readResume=()=>lastCase.read();
 export function useEdForms(){
  const ed=useEd();const tr=useTrEd();const forms=useForms();
  const levels=useMemo<[string,string][]>(()=>(ed.labels??[]).map(l=>[l.code,ed.L==="fr"?l.fr:l.en]),[ed.labels,ed.L]);
- const open=useCallback((id:FormId,x:{reassessHref?:string;linkHref?:string;stockOpenHref?:string;run?:FormCtx["run"];doctors?:[string,string][];beds?:[string,string][];reviewMinutes?:number;toWard?:boolean;wards?:[string,string][]}={})=>forms.open(edForm(id,tr,{levels,stockNewHref:"/workforce/stock-requests/new",...x})),[forms,tr,levels]);
- return {open,node:forms.node};
+ const make=useCallback((id:FormId,x:Partial<FormCtx>={})=>edForm(id,tr,{levels,stockNewHref:"/workforce/stock-requests/new",...x}),[tr,levels]);
+ const open=useCallback((id:FormId,x?:Partial<FormCtx>)=>forms.open(make(id,x)),[forms,make]);
+ const refresh=useCallback((id:FormId,x?:Partial<FormCtx>)=>forms.refresh(make(id,x)),[forms,make]);
+ return {open,refresh,node:forms.node};
 }
 
 /* ====================================================== My work ====================================================== */

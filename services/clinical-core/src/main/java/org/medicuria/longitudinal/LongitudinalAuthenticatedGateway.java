@@ -243,11 +243,12 @@ public final class LongitudinalAuthenticatedGateway {
         operation.endsWith("_admission")&&alone(identity,org.medicuria.workflowrules.WorkflowRule.ENCOUNTER_ADMISSION_SECOND_PERSON),
         operation.endsWith("_transfer")&&alone(identity,org.medicuria.workflowrules.WorkflowRule.ENCOUNTER_TRANSFER_SECOND_PERSON)));
     if(operation.startsWith("note.")){
-      // Signature operations need positive registry authority for the AUTHENTICATED actor, checked before any state change; refusal is indistinguishable from not-found.
-      if(!signing.permits(identity,operation,serverNow))throw new SecurityException("signing authority unavailable");
+      // Signature operations need positive registry authority for the AUTHENTICATED actor, checked before any state change. The refusal has its own code: the person already
+      // has access to the patient here, and must learn that it is their signing right and not the note.
+      if(!signing.permits(identity,operation,serverNow))throw new NoteSigningPolicy.AuthorityMissing();
       // Asked again where the revision is written, so a privilege withdrawn since the first check cannot sign.
       return NoteActions.run(core,scope,actor,command,operation,inputs,tx->{
-        if(!signing.permitsInTransaction(tx.connection(),identity,operation,serverNow))throw new SecurityException("signing authority unavailable");
+        if(!signing.permitsInTransaction(tx.connection(),identity,operation,serverNow))throw new NoteSigningPolicy.AuthorityMissing();
       },singleSignatureExempt(identity,actor));
     }
     if(operation.equals(VitalSignsSet.OPERATION))return vitalSigns(identity,scope,actor,command,inputs,serverNow);

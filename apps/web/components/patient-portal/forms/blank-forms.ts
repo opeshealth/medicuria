@@ -39,7 +39,7 @@ export const BLANK_FORMS:Record<M18DocId,BlankForm>={
    line("Who to call with questions (name and phone)","Qui appeler en cas de question (nom et téléphone)",1,true),
    {kind:"note",text:t("Come back at once or go to the emergency department if you feel much worse.","Revenez immédiatement ou allez aux urgences si votre état s'aggrave nettement.")}]}]},
 
- "DOC-M18-02":{subtitle:t("Ask for a copy of your health records. Hand it in at the records office.","Demande de copie de votre dossier médical. À remettre au service des archives médicales."),sections:[
+ "DOC-M18-02":{subtitle:t("Ask for a copy of your health records. Hand it in at the records office.","Demande de copie de votre dossier médical. À remettre au bureau des dossiers."),sections:[
   {title:t("Person making the request","Demandeur"),blocks:[line("Full name","Nom et prénoms",1,true),line("Date of birth","Date de naissance"),line("Phone","Téléphone"),
    ticks("Identity document","Pièce d'identité",ID_TYPES),line("Document number","Numéro de la pièce")]},
   {title:t("Who you are","Qualité du demandeur"),blocks:[
@@ -62,7 +62,7 @@ export const BLANK_FORMS:Record<M18DocId,BlankForm>={
   {title:t("What the caregiver may do","Ce que l'aidant peut faire"),blocks:[
    ticks("Tick each item allowed","Cochez chaque élément autorisé",[["Appointments","Rendez-vous"],["Results","Résultats"],["Messages with the care team","Messages avec l'équipe soignante"],["Documents","Documents"],["Payments","Paiements"]])]},
   {title:t("Period","Durée"),blocks:[line("Start date","Date de début"),line("End date (leave blank for no end date)","Date de fin (laisser vide si sans fin)"),
-   {kind:"note",text:t("The patient or legal representative can end this access at any time, in writing at the records office or in the patient portal. It stops on the day it is recorded.","Le patient ou son représentant légal peut mettre fin à cet accès à tout moment, par écrit au service des archives médicales ou dans le portail patient. L'accès cesse le jour de l'enregistrement.")}]},
+   {kind:"note",text:t("The patient or legal representative can end this access at any time, in writing at the records office or in the patient portal. It stops on the day it is recorded.","Le patient ou son représentant légal peut mettre fin à cet accès à tout moment, par écrit au bureau des dossiers ou dans le portail patient. L'accès cesse le jour de l'enregistrement.")}]},
   {title:t("Signatures","Signatures"),blocks:[
    {kind:"signature",who:t("Patient or legal representative","Patient ou représentant légal"),name:true},
    {kind:"signature",who:t("Caregiver","Aidant"),name:true},

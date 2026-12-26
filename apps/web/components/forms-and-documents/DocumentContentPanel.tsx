@@ -7,9 +7,12 @@ import {useCallback,useEffect,useRef,useState} from "react";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import styles from "../../app/workforce/operations/operations.module.css";
 import {STRINGS,reason,renditionSrc,uncertainOutcome} from "../../lib/forms-and-documents/document-print";
-import type {ArchiveRow} from "../../lib/forms-and-documents/document-print";
+import type {ArchiveDetail,ArchiveRow} from "../../lib/forms-and-documents/document-print";
 import {DRAFT_WORDS,draftOnOpen,draftSaved,keepDraft,withDraft} from "../../lib/forms-and-documents/document-draft";
 import type {DocumentDrafts} from "../../lib/forms-and-documents/document-draft";
+import {PATIENT_WORDS,emptyPatientFields,patientWords} from "../../lib/forms-and-documents/patient-words";
+import type {PatientFacts} from "../../lib/forms-and-documents/patient-words";
+import {bff} from "../../lib/clinical-bff";
 import type {Definition} from "../../lib/forms-and-documents/template-designer";
 import {PreviewField} from "./TemplatePreview";
 import {Field,FormSection} from "../dashboards/kit";
@@ -57,18 +60,32 @@ export function DocumentContentPanel({initial="",onChanged,drafts}:{initial?:str
   setValues(next);setLanguage(lang);
   if(content)keepDraft(drafts,content,next,lang);
  };
+ /**
+  * A document nobody has filled in yet starts with what the patient's record says. The registry decides whether this person may read the patient; when
+  * it does not answer, the fields stay empty as before. Words typed in the meantime stay.
+  */
+ const fromRecord=async(c:Content,mine:number)=>{
+  if(c.contentDigest||c.status!=="DOCUMENT_DRAFT"||!emptyPatientFields(c.definition,c.values).length)return;
+  const about=(await call<ArchiveDetail>("M31/documents/"+c.itemId).catch(()=>null))?.patientRef;
+  if(!about||mine!==epoch.current)return;
+  const who=await bff<PatientFacts>("registry","GET","read/"+encodeURIComponent(about));
+  if(mine!==epoch.current||!who.ok||who.data.patientId!==about)return;
+  if(!Object.keys(patientWords(c.definition,c.values,who.data)).length)return;
+  setValues(old=>({...old,...patientWords(c.definition,old,who.data)}));setNotice(PATIENT_WORDS[locale]);
+ };
  const open=async(id:string)=>{
   const mine=++epoch.current;
   setSelected(id);setContent(null);setNotice("");setWaiting("none");attempt.current=null;
   if(!id)return;
-  try{const c=await call<Content>("M31/documents/"+id+"/content");if(mine!==epoch.current)return;show(c);const kept=draftOnOpen(drafts,c);setWaiting(kept);if(kept==="back")putBack(c);}
+  try{const c=await call<Content>("M31/documents/"+id+"/content");if(mine!==epoch.current)return;show(c);const kept=draftOnOpen(drafts,c);setWaiting(kept);if(kept==="back")putBack(c);if(kept==="none")void fromRecord(c,mine);}
   catch(e){if(mine===epoch.current)setNotice(reason(e instanceof Error?e.message:"",t));}
  };
  useEffect(()=>{if(initial)void open(initial);},[initial]);// eslint-disable-line react-hooks/exhaustive-deps -- once per document
  /** Saves the filled values against the version read. The same values keep their command id, and an answer for a document no longer open is dropped. */
  const save=async()=>{
   if(!content||busy)return;
-  const mine=epoch.current,body={values,language,expectedVersion:content.itemVersion},key=JSON.stringify(body),sent=drafts?.get(content.itemId);
+  // A new number: an answer about the patient that is still on its way must not touch what is being saved.
+  const mine=++epoch.current,body={values,language,expectedVersion:content.itemVersion},key=JSON.stringify(body),sent=drafts?.get(content.itemId);
   if(attempt.current?.key!==key)attempt.current={key,commandId:uuidV4()};
   setBusy(true);setNotice("");
   try{
