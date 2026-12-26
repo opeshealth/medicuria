@@ -87,7 +87,7 @@ table.table tbody tr.emergencyRow td,table.table tbody tr.emergencyRow:hover td{
 .rowActions{display:flex;flex-wrap:nowrap;align-items:center;gap:12px;min-width:0}
 .remove .rowActions{flex-wrap:wrap}
 .rowActions.rowActions.rowActions>:is(a,button){white-space:nowrap;text-decoration:none}
-.rowActions.rowActions.rowActions>:is(a,button).attend{block-size:auto;min-block-size:var(--control-height-row);min-inline-size:min-content;white-space:normal;text-align:center;padding:0 16px;gap:7px;border:1px solid var(--navy);border-radius:5px;background:var(--navy);color:var(--surface);font-size:13.5px;font-weight:600;line-height:normal}
+.rowActions.rowActions.rowActions>:is(a,button).attend{block-size:auto;min-block-size:var(--control-height-row);min-inline-size:min-content;white-space:normal;text-align:center;padding:0 16px;gap:7px;border:1px solid var(--navy);border-radius:5px;background:var(--navy);color:var(--surface);font-size:13.5px;font-weight:600;line-height:1.1}
 .rowActions.rowActions.rowActions>:is(a,button).attend svg{width:13.5px;height:13.5px}
 .rowActions.rowActions.rowActions>:is(a,button).attend:hover:not(:disabled){background:var(--navy-hover-drawn);border-color:var(--navy-hover-drawn)}
 .rowActions.rowActions.rowActions>button.attend:disabled{background:var(--action-disabled);color:var(--on-action-disabled);border-color:var(--border-strong)}
