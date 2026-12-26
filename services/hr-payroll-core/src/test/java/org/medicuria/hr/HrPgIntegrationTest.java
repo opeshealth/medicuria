@@ -476,7 +476,7 @@ class HrPgIntegrationTest {
 
  // ---------------------------------------------------------------- payroll engine and controls
  @Test void payrollCalculatesExactlyAndRunResultsAreImmutable(){
-  Map<String,Object> run=approvedRun("400000","250000.50");
+  Map<String,Object> run=approvedRun("400000","250005");
   assertEquals("APPROVED",run.get("status"));
   var lines=payroll.getRun(prep,id(run));
   for(String k:List.of("periodStart","periodEnd","employerCode","countryCode"))assertNotNull(lines.get(k),k);  // the page names its month and employer
@@ -485,10 +485,10 @@ class HrPgIntegrationTest {
   Map<String,Object> s1=ls.stream().filter(l->"S1".equals(l.get("staffNumber"))).findFirst().orElseThrow();
   assertEquals(0,new BigDecimal("450000").compareTo((BigDecimal)s1.get("gross")));
   assertEquals(0,new BigDecimal("389000").compareTo((BigDecimal)s1.get("net")));
-  // 250000.50: scale 0 half-up per line => basic 250001, +50000 = 300001, tax 30000, social min(10000,20000)=10000 => net 260001
+  // 250005: +50000 = 300005 gross; half-up per line: tax 30000.5 => 30001, social 10000.2 => 10000 (below cap) => net 260004
   Map<String,Object> s2=ls.stream().filter(l->"S2".equals(l.get("staffNumber"))).findFirst().orElseThrow();
-  assertEquals(0,new BigDecimal("260001").compareTo((BigDecimal)s2.get("net")));
-  assertEquals(0,new BigDecimal("649001").compareTo((BigDecimal)run.get("totalNet")));
+  assertEquals(0,new BigDecimal("260004").compareTo((BigDecimal)s2.get("net")));
+  assertEquals(0,new BigDecimal("649004").compareTo((BigDecimal)run.get("totalNet")));
   assertEquals(2,((Number)run.get("staffCount")).intValue());
   assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_hr.payroll_lines SET net=1"));
   assertThrows(DataAccessException.class,()->admin.update("DELETE FROM medicuria_hr.payroll_lines"));
@@ -2087,7 +2087,7 @@ class HrPgIntegrationTest {
   assertEquals(0L,((Number)time.listOvertime(elsewhere,null,null,0,25).get("total")).longValue());
  }
  @Test void employeeSeesOnlyTheirOwnApprovedPayslipsWithTheirName(){
-  Map<String,Object> run=approvedRun("400000","250000.50");
+  Map<String,Object> run=approvedRun("400000","250005");
   UUID user=k();
   UUID s1=admin.queryForObject("SELECT id FROM medicuria_hr.staff WHERE staff_number='S1'",UUID.class);
   admin.update("UPDATE medicuria_hr.staff SET user_ref=? WHERE id=?",user,s1);
@@ -2496,7 +2496,7 @@ class HrPgIntegrationTest {
 
  /** 23 December 2026: the pay part of a staff file, and the latest activity without any value in it. */
  @Test void thePayFileAndTheLatestActivityFollowTheExistingRights(){
-  Map<String,Object> run=approvedRun("400000","250000.50");
+  Map<String,Object> run=approvedRun("400000","250005");
   UUID s=admin.queryForObject("SELECT id FROM medicuria_hr.staff WHERE staff_number='S1'",UUID.class);
   StaffFileReads reads=new StaffFileReads(db);StaffRecordService records=new StaffRecordService(db);
   Actor hr=a(k(),Perm.STAFF_MANAGE,Perm.STAFF_APPROVE,Perm.STAFF_READ),itAdmin=a(k(),Perm.STAFF_MANAGE,Perm.STAFF_READ),nurse=a(k(),Perm.STAFF_READ,Perm.PAYROLL_READ),
