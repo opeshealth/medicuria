@@ -966,6 +966,7 @@ class HrPgIntegrationTest {
   UUID nov=id(body(ok(payroll.createPeriod(prep,k(),new PeriodRequest(EMP,CTRY,CUR,LocalDate.parse("2026-11-01"),LocalDate.parse("2026-11-30"))))));
   ok(payroll.calculate(prep,k(),nov));
   assertEquals("60000",taken(adv),"November takes the second part only");
+ }
  /** From the approval to the last instalment: nothing is taken before the money is handed over, afterwards each part exactly once, and the asker never records it. */
  @Test void anAdvanceIsTakenBackOnlyAfterTheHandOverAndEachPartOnce(){
   UUID s=activeStaff("S1","400000");approvedRules();UUID october=openPeriod();PayRegisterService reg=new PayRegisterService(db);
