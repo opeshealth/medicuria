@@ -120,7 +120,7 @@ export function withSteps(register:string,b:Binding,o:{steps?:Record<string,{val
         ctx.lang))].filter(Boolean).join(" · ")||undefined});
    const log=[...l.map(words),...r.log];
    // A record that exists only in this register has no other state or values than those of its steps.
-   if(st)return {...r,st:l[0].toState,v:{...r.v,...Object.fromEntries(Object.entries(l[0].values??{}).filter(([k])=>k in r.v||k==="to"))},log};
+   if(st)return {...r,st:l[0].toState,v:{...r.v,...Object.fromEntries(Object.entries(savedWords(sc?.f??[],l[0].values??{},ctx.lang)).filter(([k])=>k in r.v||k==="to"))},log};
    // The qualification of a site is kept nowhere else, so it fills the column its service leaves empty.
    const evidence=r.v.qual===""?l.find(x=>x.values?.ev)?.values.ev:undefined;
    return {...r,st:shownState(register,r.st,l),v:evidence?{...r.v,qual:evidence}:r.v,log};

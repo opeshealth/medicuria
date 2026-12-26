@@ -25,7 +25,7 @@ import {RESULT_WORDS,useResusList,type ResusRecord} from "./ed-resus";
 import {useHandoverCommands,useHandovers,type Handover} from "./ed-handover";
 import {MODE_WORDS,latestSteps,OUTCOME_WORDS,STAGE_WORDS,refusalText,reviewOverdue,sendEscalationAlert,toConfirm,useEdSettings,useSaveSettings,usePreAlerts,usePreAlertCommands,type PreAlert,useSettingsProposals,useDecideProposal,word} from "./ed-events";
 import {staffName,useStaffNames} from "../../../notes/use-staff-names";
-import {BEING_STAGES,DOCTOR_STAGES,WAITING_DOCTOR,hasLeft,OpenCase,OpenLink,PriorityPill,StagePill,TRIAGE_STAGES,Wait,Who,isUrgentRow,targetOf,useEd,useTrEd} from "./ed-context";
+import {BEING_STAGES,DOCTOR_STAGES,WAITING_DOCTOR,hasLeft,OpenCase,OpenLink,PriorityPill,StagePill,TRIAGE_STAGES,Wait,Who,isUrgentRow,waitingEmergency,BEFORE_CALL,targetOf,useEd,useTrEd} from "./ed-context";
 import {alertVerdict,listState,UNREAD_ALERTS,type ListState} from "../../../../lib/dashboards/alert-verdict.mjs";
 import {sessionMemory} from "../../../../lib/ui/session-memory";
 import {MENUS,PAGE} from "./ed-config";
@@ -67,7 +67,8 @@ export function HomeView(){
  const q4=(v:number)=>queueState?"—":v;
  // The triage queue is read; the patients already past triage are still on their way: no empty list and no total is claimed for them yet.
  const laterWaiting=!!loaded.queue?.waiting;
- const figures=urgentFigures(loaded);const fview=urgentView(figures);
+ const said=toTriage.filter(r=>!r.emergency&&BEFORE_CALL.has(r.stage)&&waitingEmergency(r)).length; // sent as an emergency by reception, not looked at yet
+ const figures=urgentFigures(loaded).map(f=>f.key==="emergency"&&f.count!==undefined?{...f,count:f.count+said}:f);const fview=urgentView(figures);
  const attention=fview.shown.filter(x=>x.count!==undefined&&x.count>0);
  const attentionKey:Record<string,keyof EmText["uOne"]>={emergency:"uEmergency",reassess:"uReassess",holds:"uHolds",handovers:"uHandovers"};
  const ed2=edBoard(loaded.queue,{labels:labels??null,lang:L,now,unrankedLabel:t.notTriaged});
@@ -234,7 +235,7 @@ export function ListView({kind}:{kind:ListKind}){
  const lastCol=kind==="resus"?tr("Resuscitation","Réanimation"):kind==="leaving"?tr("Outcome","Issue"):t.where;
  const listHead=[t.patient,t.priority,t.waiting,tr("Concern","Motif"),lastCol];
  const resusWord=(x:ResusRecord|undefined)=>!x?"—":x.running?tr("Running since ","En cours depuis ")+showTime(x.startedAt):(x.result&&RESULT_WORDS[x.result]?RESULT_WORDS[x.result][L==="fr"?1:0]:tr("Ended","Terminée"))+(x.endedAt?" · "+showTime(x.endedAt):"");
- const listRows=shown.map(r=>[ed.nameOf(r.patientId),r.emergency&&!r.priorityCode?t.emergencyWord:ed.priorityName(r.priorityCode)??t.notTriaged,durationText(waitMinutes(r.arrivedAt,now),L),r.concern??"—",kind==="resus"?resusWord(resusOf.get(r.caseId)):kind==="leaving"?outWord(r.caseId):(t[("st"+r.stage) as keyof EmText] as string)+(r.consultationPoint?" · "+r.consultationPoint:"")]);
+ const listRows=shown.map(r=>[ed.nameOf(r.patientId),waitingEmergency(r)&&!r.priorityCode?t.emergencyWord:ed.priorityName(r.priorityCode)??t.notTriaged,durationText(waitMinutes(r.arrivedAt,now),L),r.concern??"—",kind==="resus"?resusWord(resusOf.get(r.caseId)):kind==="leaving"?outWord(r.caseId):(t[("st"+r.stage) as keyof EmText] as string)+(r.consultationPoint?" · "+r.consultationPoint:"")]);
  const printList=()=>doc(page[L],<table><thead><tr>{listHead.map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{listRows.map((r,i)=><tr key={i}>{r.map((c,j)=><td key={j}>{c}</td>)}</tr>)}</tbody></table>);
  function outWord(caseId:string){const c=states.get(caseId);return c?.outcome?word(OUTCOME_WORDS,c.outcome,L==="fr")+(c.outcomeAt?" · "+showTime(c.outcomeAt):"")+(c.outcomeConfirmedAt?"":" · "+tr("to confirm","à confirmer")):word(STAGE_WORDS,c?.stage,L==="fr");}
  const ncWhy=kind==="leaving"&&(board.value==="denied"||board.value==="unavailable")?t.unavailable:kind==="leaving"&&board.value===undefined?t.loading:kind==="resus"?(resus==="denied"||resus==="unavailable"?t.unavailable:resus===undefined?t.loading:t.nc_resusWhy):t.nc_leavingWhy;

@@ -14,7 +14,7 @@
 import {DateInput} from "../../../ui/DateInput";
 import {BedMark} from "../../../ui/BedMark";
 import {useEffect,useMemo,useRef,useState} from "react";
-import {ArrowRight,ArrowRightLeft,Bed,BedDouble,Bookmark,Building2,Check,ClipboardCheck,ClipboardList,Clock,DoorOpen,FileBadge,HeartPulse,IdCard,ListChecks,LogOut,MousePointerClick,Eye,Printer,Pill as PillIcon,Scissors,Send,SprayCan,User,Users,UserRound,X} from "lucide-react";
+import {ArrowRight,ArrowRightLeft,Ban,Bed,BedDouble,Bookmark,Building2,Check,ClipboardCheck,ClipboardList,Clock,DoorOpen,FileBadge,HeartPulse,IdCard,ListChecks,LogOut,MousePointerClick,Eye,Printer,Pill as PillIcon,Scissors,Send,SprayCan,User,Users,UserRound,X} from "lucide-react";
 import {cachedGetJson,invalidateRequests} from "../../../../lib/request-cache.mjs";
 import {bff} from "../../../../lib/clinical-bff";
 import {dischargeSummaryPrintPath} from "../../../../lib/print-bound/source-links";
@@ -39,6 +39,7 @@ import {heldForAnother,placeInBed} from "../../../../lib/beds/place-in-bed.mjs";
 import {EncounterPicker,PatientPicker} from "../../../shared-pickers/pickers";
 import {adtCommand,commandLedger,createNoteDraft,readEncounterSummary,refusedWords} from "./encounter-commands";
 import {isDischargeWait,type DischargeWaitCode,type WithoutPayment} from "../../../../lib/beds/discharge-payment.mjs";
+import {bedKind} from "../../../../lib/beds/bed-kind";
 import {PaymentWait} from "../../../beds/PaymentWait";
 import {NotARelease} from "../../../beds/NotARelease";
 import {askFollowUp,confirmStayOutcome,proposeStayOutcome,sendAdmissionDetails} from "./ward-handoffs";
@@ -106,7 +107,7 @@ const TEXT={
   freeBeds:"Free beds",tabs:"Inpatient lists",wardBeds:"Ward & beds",discharges:"Discharges",bed:"Bed",patient:"Patient",mrn:"MRN",day:"Day",diagnosis:"Diagnosis",vitals:"Latest vitals",state:"State",
   action:"Action",open:"Open",assignments:"Assignments",bedBoard:"Bed board",
   charts:"Inpatient charts",daysIn:"Days in hospital",byWard:"Patients by ward",patients:"patients",wardRound:"Ward round",theatre:"Theatre list",death:"Death record",admitTransfer:"Admit or transfer",
-  discharge:"Discharge",pageButtons:"Inpatient pages",occupied:"Occupied",free:"Free",reserved:"Reserved",cleaning:"Cleaning",readyFor:"Ready for a patient",heldFor:"Held for an admission",
+  discharge:"Discharge",pageButtons:"Inpatient pages",occupied:"Occupied",free:"Free",reserved:"Reserved",cleaning:"Cleaning",out:"Out of service",outLine:"Choose another bed",readyFor:"Ready for a patient",heldFor:"Held for an admission",
   beingCleaned:"Being cleaned",what:"your patients",whatBeds:"wards and beds",planned:"Discharge planned",active:"Admitted",bedWord:"Bed {b}",nurse:"Nurse in charge",note:"Ward round note",
   notePh:"How is the patient today? What changes?",saveRound:"Save ward round",order:"Order or prescribe",task:"Give a task",transfer:"Transfer",full:"Open record",admitBed:"Admit to this bed",
   reserve:"Reserve",release:"Release the bed",needsCleaning:"Needs cleaning",reason:"Reason",ward:"Ward",request:"Request admission",toWard:"To ward",doTransfer:"Transfer",condition:"Condition",
@@ -132,7 +133,7 @@ const TEXT={
   freeBeds:"Lits libres",tabs:"Listes des hospitalisés",wardBeds:"Salles et lits",discharges:"Sorties",bed:"Lit",patient:"Patient",mrn:"N° de dossier",day:"Jour",diagnosis:"Diagnostic",vitals:"Dernières constantes",state:"État",
   action:"Action",open:"Ouvrir",assignments:"Affectations",bedBoard:"Tableau des lits",
   charts:"Graphiques des hospitalisés",daysIn:"Jours d’hospitalisation",byWard:"Patients par service",patients:"patients",wardRound:"Tour de salle",theatre:"Programme opératoire",death:"Constat de décès",admitTransfer:"Admettre ou transférer",
-  discharge:"Sortie",pageButtons:"Pages des hospitalisés",occupied:"Occupés",free:"Libres",reserved:"Réservés",cleaning:"Nettoyage",readyFor:"Prêt pour un patient",heldFor:"Réservé pour une admission",
+  discharge:"Sortie",pageButtons:"Pages des hospitalisés",occupied:"Occupés",free:"Libres",reserved:"Réservés",cleaning:"Nettoyage",out:"Hors service",outLine:"Choisissez un autre lit",readyFor:"Prêt pour un patient",heldFor:"Réservé pour une admission",
   beingCleaned:"En nettoyage",what:"vos patients",whatBeds:"services et lits",planned:"Sortie prévue",active:"Hospitalisé",bedWord:"Lit {b}",nurse:"Infirmier responsable",note:"Note de tournée",
   notePh:"Comment va le patient aujourd’hui ? Qu’est-ce qui change ?",saveRound:"Enregistrer la tournée",order:"Prescrire ou demander",task:"Donner une tâche",transfer:"Transférer",full:"Ouvrir le dossier",admitBed:"Admettre dans ce lit",
   reserve:"Réserver",release:"Libérer le lit",needsCleaning:"À nettoyer",reason:"Motif",ward:"Service",request:"Demander l’admission",toWard:"Vers le service",doTransfer:"Transférer",condition:"État",
@@ -398,9 +399,8 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
  const where=(v:Visit)=>{const p=places[v.encounterId];return p===undefined?"…":p==="unread"?t.unknown:p===null?t.noBed:[p.ward,p.bed].filter(Boolean).join(" · ");};
  const name=(id:string)=>patientLabel(who[id]?{...who[id],age:null}:undefined,lang);
  const list=(tab==="discharges"?planned:visits).filter(v=>matches(q,name(v.patientId),where(v)));
- const kind=(b:BedRow)=>b.assignmentId?"occupied":b.reserved?"reserved":b.evs==="DIRTY"||b.evs==="IN_PROGRESS"?"cleaning":"free";
- const allBeds=Object.values(boards).flatMap(b=>b==="unread"?[]:b);
- const counts={occupied:0,free:0,reserved:0,cleaning:0};for(const b of allBeds)counts[kind(b)]++;
+ const kind=bedKind,allBeds=Object.values(boards).flatMap(b=>b==="unread"?[]:b);
+ const counts={occupied:0,free:0,reserved:0,cleaning:0,out:0};for(const b of allBeds)counts[kind(b)]++;
  // The totals are shown once every ward is read; a part of the wards never passes for the whole hospital.
  const wardReads=(occupancy.data??[]).map(w=>boards[w.wardId]),bedCount=(n:number)=>wardReads.includes("unread")?"—":wardReads.some(b=>b===undefined)?"…":String(n);
  const byWard=new Map<string,number>();for(const v of visits){const p=places[v.encounterId];if(p&&p!=="unread"&&p.ward)byWard.set(p.ward,(byWard.get(p.ward)??0)+1);}
@@ -422,14 +422,14 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
   2:(q:string)=>({phase:occupancy.phase,what:t.whatBeds,rows:(occupancy.data??[]).flatMap(w=>{const b=boards[w.wardId];return Array.isArray(b)?b.map(x=>({w,x})):[];})
    .filter(({w,x})=>matches(q,w.name,x.bed,x.patientId?who[x.patientId.toLowerCase()]?.name:null)).map(({w,x})=><tr key={x.bedId}>
     <td><BedMark/>{(w.name||w.ward)+" · "+t.bedWord.replace("{b}",x.bed)}</td><td>{x.patientId&&UUID.test(x.patientId)?<PatientWho who={who[x.patientId.toLowerCase()]} lang={lang}/>:"—"}</td>
-    <td>{x.assignedAt?showTime(x.assignedAt):"—"}</td><td>{({occupied:t.occupied,free:t.free,reserved:t.reserved,cleaning:t.cleaning} as const)[kind(x)]}</td>
+    <td>{x.assignedAt?showTime(x.assignedAt):"—"}</td><td>{({occupied:t.occupied,free:t.free,reserved:t.reserved,cleaning:t.cleaning,out:t.out} as const)[kind(x)]}</td>
     <td><span data-row-actions=""><Btn primary icon={ArrowRight} onClick={()=>{setSub(0);setDrawer({kind:"bed",ward:w.name||w.ward,b:x});}}>{t.open}</Btn></span></td></tr>)}),
  };
  // Read before the early return below: a hook that is sometimes skipped makes the page fail when Admission or Transfer is opened.
  const dx=useStayDiagnoses(visits.map(v=>v.encounterId));
  if(sub>0)return <Page data-drawn-doctor="inpatients-other"><GenericDrawn item={{en:"Inpatients",fr:"Hospitalisés"}} icon={Bed} screens={INPATIENT_SCREENS} sub={sub} onSub={setSub} lang={lang} wired={wired}>{sub===3?<AdmissionAssessmentDrawn lang={lang}/>:sub===4?<TransferCoordinationDrawn lang={lang}/>:undefined}</GenericDrawn><div className={cx.end}/></Page>;
  const dxText=(id:string)=>{const d=dx[id];return d===undefined||d==="reading"?"…":d==="unread"?<span className={cx.why}>{t.dxUnread}</span>:d.length?d.join("; "):t.dxNone;};
- const BEDWORD={occupied:t.occupied,free:t.free,reserved:t.reserved,cleaning:t.cleaning},BEDLINE={free:t.readyFor,reserved:t.heldFor,cleaning:t.beingCleaned,occupied:""};
+ const BEDWORD={occupied:t.occupied,free:t.free,reserved:t.reserved,cleaning:t.cleaning,out:t.out},BEDLINE={free:t.readyFor,reserved:t.heldFor,cleaning:t.beingCleaned,out:t.outLine,occupied:""};
  return <Page data-drawn-doctor="inpatients">
   {/* Page actions belong in the heading row, one size, the main one last at the right. */}
   <Head icon={Bed} title={t.title} line={t.line} id="ip-title" actions={<>
@@ -449,12 +449,13 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
     <Unread phase={occupancy.phase} lang={lang} what={t.whatBeds}/>
     {occupancy.phase==="ready"&&<><div className={cx.bar}>
      <span className={cx.pill+" "+cx.rou}><Ic icon={BedDouble}/>{t.occupied}: {bedCount(counts.occupied)}</span><span className={cx.pill+" "+cx.ok}><Ic icon={Bed}/>{t.free}: {bedCount(counts.free)}</span>
-     <span className={cx.pill+" "+cx.warn}><Ic icon={Bookmark}/>{t.reserved}: {bedCount(counts.reserved)}</span><span className={cx.pill+" "+cx.grey}><Ic icon={SprayCan}/>{t.cleaning}: {bedCount(counts.cleaning)}</span></div>
+     <span className={cx.pill+" "+cx.warn}><Ic icon={Bookmark}/>{t.reserved}: {bedCount(counts.reserved)}</span><span className={cx.pill+" "+cx.grey}><Ic icon={SprayCan}/>{t.cleaning}: {bedCount(counts.cleaning)}</span>
+     {counts.out>0&&<span className={cx.pill+" "+cx.grey}><Ic icon={Ban}/>{t.out}: {bedCount(counts.out)}</span>}</div>
      {(occupancy.data??[]).map(w=>{const beds=boards[w.wardId];return <div key={w.wardId} className={cx.gap10+" "+cx.wardBlock}>
       <Card icon={Building2} title={w.name||w.ward} id={"ip-w-"+w.wardId}>
        {beds===undefined?<Unread phase="reading" lang={lang} what={t.whatBeds}/>:beds==="unread"?<Unread phase="failed" lang={lang} what={w.name}/>:
         <div className={cx.beds}>{beds.map(b=>{const k=kind(b),pid=(b.patientId??"").toLowerCase();return <button key={b.bedId} type="button" className={cx.bedTile} data-kind={k} onClick={()=>setDrawer({kind:"bed",ward:w.name||w.ward,b})}>
-         <span className={cx.f+" "+cx.between}><b><Ic icon={k==="occupied"?BedDouble:k==="reserved"?Bookmark:Bed}/> {t.bedWord.replace("{b}",b.bed)}</b><span className={cx.bedState} data-kind={k}>{BEDWORD[k]}</span></span>
+         <span className={cx.f+" "+cx.between}><b><Ic icon={k==="occupied"?BedDouble:k==="reserved"?Bookmark:k==="out"?Ban:Bed}/> {t.bedWord.replace("{b}",b.bed)}</b><span className={cx.bedState} data-kind={k}>{BEDWORD[k]}</span></span>
          {k==="occupied"&&UUID.test(pid)?<span className={cx.bedWho}><PatientWho who={who[pid]} lang={lang} line={(lang==="fr"?"Jour ":"Day ")+(daysSince(b.assignedAt,now)??"—")}/></span>:<small className={cx.bedLine}>{BEDLINE[k]}</small>}
         </button>;})}</div>}
       </Card></div>;})}</>}
@@ -505,7 +506,7 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
    </Acts>
   </Drawer>}
   {drawer?.kind==="bed"&&<Drawer title={drawer.ward+" · "+t.bedWord.replace("{b}",drawer.b.bed)} onClose={()=>setDrawer(null)} lang={lang}>
-   <Pill tone={kind(drawer.b)==="reserved"?"warn":kind(drawer.b)==="occupied"?"rou":"ok"}>{BEDWORD[kind(drawer.b)]}</Pill><div className={cx.gap10}/>
+   <Pill tone={kind(drawer.b)==="reserved"?"warn":kind(drawer.b)==="occupied"?"rou":kind(drawer.b)==="out"?"grey":"ok"}>{BEDWORD[kind(drawer.b)]}</Pill><div className={cx.gap10}/>
    {kind(drawer.b)==="occupied"&&drawer.b.patientId&&drawer.b.assignmentId?<><PatientWho who={who[drawer.b.patientId.toLowerCase()]} lang={lang}/><div className={cx.gap10}/>
     <Field id="ip-brel" label={t.releaseReason}><select id="ip-brel" className={cx.in} value={bedReleaseReason} onChange={e=>setBedReleaseReason(e.target.value)}>
      <option value="DISCHARGED">{t.relDischarge}</option>
@@ -516,6 +517,10 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
     <Acts><Btn red icon={LogOut} busy={drawerBusy} onClick={()=>void bedRelease(drawer.b)}>{t.release}</Btn>
      <Btn icon={SprayCan} busy={drawerBusy} onClick={()=>void bedNeedsCleaning(drawer.b)}>{t.needsCleaning}</Btn></Acts></>
    :kind(drawer.b)==="occupied"?<PatientWho who={drawer.b.patientId?who[drawer.b.patientId.toLowerCase()]:undefined} lang={lang}/>
+   :kind(drawer.b)==="out"?<>
+    {/* No admission and no reservation here: the bed service refuses both. A place still kept in it can be given back. */}
+    <p>{t.outLine}</p>{drawerError&&<p role="alert">{drawerError}</p>}{drawerMsg&&<p role="status">{drawerMsg}</p>}
+    {drawer.b.reserved&&<Acts><Btn icon={Bookmark} busy={drawerBusy} onClick={()=>void bedUnreserve(drawer.b)}>{t.release}</Btn></Acts>}</>
    :<>
     <PatientPicker id="ip-bp" lang={lang} label={t.patient} value={bedPatient} onChange={v=>{setBedPatient(v);setBedEncounter("");}}/>
     {bedPatient&&<EncounterPicker id="ip-be" lang={lang} patient={bedPatient} value={bedEncounter} onChange={setBedEncounter}/>}
@@ -629,7 +634,6 @@ function DeathRecordDrawn({lang,onClose}:{lang:Lang;onClose:()=>void}){
   </fieldset>
   <div className={cx.gap10}/>
   <p className={cx.why}>{t.witnessNote}</p>
-  {saved&&<p role="status">{saved}</p>}{err&&<p role="alert">{err}</p>}
   {/* Preview of the confirmation as typed so far (nothing is saved until "Sign death record"). */}
   {preview&&<section aria-label={t.previewDeath} data-death-preview="">
    <h3>{t.deathTitle}</h3>
@@ -638,7 +642,9 @@ function DeathRecordDrawn({lang,onClose}:{lang:Lang;onClose:()=>void}){
     <dt>{t.witness}</dt><dd>{witness||"—"}</dd><dt>{t.nextSteps}</dt><dd>{[nextSteps.trim(),mortuary?t.toMortuary:"",belong?t.belongings:""].filter(Boolean).join(" · ")||"—"}</dd></dl>
    <Acts><Btn icon={X} onClick={()=>setPreview(false)}>{t.closePreview}</Btn><Btn icon={Printer} onClick={()=>window.print()}>{t.paperCopy}</Btn></Acts>
   </section>}
-  <Acts><Btn icon={X} onClick={onClose}>{t.close}</Btn><Btn primary icon={FileBadge} onClick={sign}>{t.signDeath}</Btn></Acts>
+  {/* Beside the button: above an open preview the answer was out of sight. */}
+  {saved&&<p role="status">{saved}</p>}{err&&<p role="alert">{err}</p>}
+  <Acts><Btn icon={X} onClick={onClose}>{t.close}</Btn><Btn primary icon={FileBadge} busy={busy} onClick={sign}>{t.signDeath}</Btn></Acts>
  </Drawer>;
 }
 export default DoctorInpatients;

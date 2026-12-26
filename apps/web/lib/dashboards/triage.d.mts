@@ -3,7 +3,7 @@
 export type Lang="en"|"fr";
 export type Phase="loading"|"ready"|"empty"|"denied"|"login"|"off"|"unavailable";
 export type SourceKey="queue"|"reassess"|"holds"|"handovers";
-export type QueueRow={caseId:string;patientId:string;stage:string;arrivedAt:string;emergency:boolean;firstLook:"EMERGENCY"|"NO_EMERGENCY_SIGNS"|null;paymentState:string|null;paymentCheckedAt:string|null;/** Billing's present answer; absent when it was not asked. */paymentCleared?:boolean;safetyHold:boolean;paused:boolean;manualEscalation:boolean;assigned:boolean;stationSet:boolean;priorityCode:string|null;consultationPoint:string|null;/** What the patient came for, one line. */concern?:string|null;arrivalChannel?:"WALK_IN"|"AMBULANCE"|"APPOINTMENT"|"REFERRAL"|"TRANSFER"|"PRIVATE_VEHICLE"|"POLICE"|"OTHER"|null};
+export type QueueRow={caseId:string;patientId:string;stage:string;arrivedAt:string;emergency:boolean;/** Reception sent the patient as an emergency; shown until the first look. */saidEmergency?:boolean;firstLook:"EMERGENCY"|"NO_EMERGENCY_SIGNS"|null;paymentState:string|null;paymentCheckedAt:string|null;/** Billing's present answer; absent when it was not asked. */paymentCleared?:boolean;safetyHold:boolean;paused:boolean;manualEscalation:boolean;assigned:boolean;stationSet:boolean;priorityCode:string|null;consultationPoint:string|null;/** What the patient came for, one line. */concern?:string|null;arrivalChannel?:"WALK_IN"|"AMBULANCE"|"APPOINTMENT"|"REFERRAL"|"TRANSFER"|"PRIVATE_VEHICLE"|"POLICE"|"OTHER"|null};
 export type Read={phase:Phase;rows?:QueueRow[];more?:boolean;
  /** Set when the last refresh failed and these are the rows of the read before it. */failed?:Phase;
  /** Set while later views of the department list are still being read. */waiting?:boolean};

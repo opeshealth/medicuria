@@ -286,7 +286,7 @@ export function WardAdminPanel({lang,ward,wardName:chosenName,onCreated,onChange
    <RequiredNote lang={lang}/>
    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void grant();}}>
     <FormSection legend={t.grantSection} columns={2}>
-     <StaffPicker id="wa-staff" label={t.staff} lang={lang} required hint={t.staffHint} value={staff} onChange={v=>setStaff(v.trim())}/>
+     <StaffPicker id="wa-staff" accountOnly label={t.staff} lang={lang} required hint={t.staffHint} value={staff} onChange={v=>setStaff(v.trim())}/>
      <Field label={t.privilege} lang={lang} required><select id="wa-priv" value={privilege} onChange={e=>setPrivilege(e.target.value as typeof PRIVILEGES[number])}>{PRIVILEGES.map(p=><option key={p} value={p}>{privLabel(p)}</option>)}</select></Field>
      <Field label={t.until} lang={lang}><FacilityDateTimeInput id="wa-until" lang={lang} value={until} onChange={setUntil}/></Field>
     </FormSection>

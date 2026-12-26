@@ -22,11 +22,11 @@ import {useNurseSheet} from "../../../nursing/NursePrintSheet";
 import {EM,type EmText,type Lang} from "./emergency-text";
 import {useEmergencyReads} from "./useEmergencyReads";
 import {useWaitingArrivals} from "../../../../lib/triage/use-waiting-arrivals";
-import {WAITING_TEXT,mergeByArrival,saidAtReception} from "../../../../lib/triage/waiting-arrivals.mjs";
+import {WAITING_TEXT,mergeByArrival,saidAtReception,saidEmergencyIn,showsEmergency} from "../../../../lib/triage/waiting-arrivals.mjs";
 import {MassCasualtyView,ReportsView} from "./EmergencyViews";
 import {ArrivalView,HandoverView,HelpView,HomeView,ListView,ObsView,SettingsView,StockView} from "./EdScreens";
 import {CaseView} from "./EdCase";
-import {EdProvider} from "./ed-context";
+import {BEFORE_CALL,EdProvider} from "./ed-context";
 import {useMayRead} from "../../../../lib/app-shell/viewer-access";
 import {caseStates,useBoard} from "./ed-events";
 import {boardRowsCut,useBoardRows} from "./ed-board-rows";
@@ -57,11 +57,13 @@ export function EmergencyWorkspace({profile:shellProfile=null,person=null}:{prof
  const triages=useMayRead("arrivals")&&(role==="triage"||role==="nurse"||role==="charge"),mayArrive=useMayRead("emergencyIntake");
  const fromReception=useWaitingArrivals(triageRows,triages&&hasRows(loaded.queue)),w=WAITING_TEXT[L];
  const arrivals=useMemo(()=>new Map(fromReception.waiting.map(a=>[a.caseId,a])),[fromReception.waiting]);
- const arrivalRows=fromReception.waiting.map((a):QueueRow=>({caseId:a.caseId,patientId:a.patientId,stage:"ARRIVED",arrivedAt:a.arrivedAt,emergency:false,firstLook:null,paymentState:null,paymentCheckedAt:null,...(a.owes?{paymentCleared:false}:{}),
+ const arrivalRows=fromReception.waiting.map((a):QueueRow=>({caseId:a.caseId,patientId:a.patientId,stage:"ARRIVED",arrivedAt:a.arrivedAt,emergency:false,saidEmergency:a.saidEmergency,firstLook:null,paymentState:null,paymentCheckedAt:null,...(a.owes?{paymentCleared:false}:{}),
   safetyHold:false,paused:false,manualEscalation:false,assigned:false,stationSet:false,priorityCode:null,consultationPoint:null,concern:a.said[L]}));
  // A case opened from an arrival carries no words of its own until the nurse writes some: what reception wrote is shown.
- const withSaid=triageRows.map(r=>r.concern?r:{...r,concern:saidAtReception(fromReception.arrivals,r.caseId)[L]});
- const queue=[...mergeByArrival(withSaid,arrivalRows),...boardRows];
+ const withSaid=triageRows.map((r):QueueRow=>({...r,concern:r.concern||saidAtReception(fromReception.arrivals,r.caseId)[L],saidEmergency:saidEmergencyIn(fromReception.arrivals,r.caseId)&&BEFORE_CALL.has(r.stage)}));
+ // Who still waits for triage as an emergency stands first; the others keep the order of the service.
+ const coming=mergeByArrival(withSaid,arrivalRows),early=(r:QueueRow)=>BEFORE_CALL.has(r.stage);
+ const queue=[...coming.filter(r=>early(r)&&showsEmergency(r)),...coming.filter(r=>!early(r)||!showsEmergency(r)),...boardRows];
  const handovers=(hasRows(loaded.handovers)?loaded.handovers!.rows??[]:[]) as QueueRow[];
  const names=usePatientNames([...queue,...handovers].map(r=>r.patientId));
  // Times follow the hospital's clock: the page is drawn again when its zone arrives. The server draws the first picture before it knows the

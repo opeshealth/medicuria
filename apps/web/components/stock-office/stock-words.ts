@@ -62,3 +62,39 @@ export function piecesOnShelf(accepted:string|undefined,packFactor:unknown,inPac
  const f=Number(packFactor);
  return inPacks&&/^\d+$/.test((accepted??"").trim())&&Number.isFinite(f)&&f>0?Number(accepted)*f:null;
 }
+/**
+ * The day of a record in words, on the hospital's clock (dayAt = facilityDayOf of lib/facility-profile). A plain day (YYYY-MM-DD) is never moved.
+ * The order and receipt papers send their moment without a time zone (ProcurementService, server clock in world time): it is read as world time.
+ */
+export function stockDay(v:unknown,lang:Lang,dayAt:(at:string)=>string|null):string{
+ const s=typeof v==="string"?v.trim():"";if(!s)return "—";
+ let day=s.slice(0,10);
+ if(s.length>10){
+  const at=s.replace(" ","T").replace(/([+-]\d{2})$/,"$1:00"),full=/(?:Z|[+-]\d{2}:?\d{2})$/.test(at)?at:at+"Z";
+  if(!Number.isNaN(new Date(full).getTime()))day=dayAt(full)??day;
+ }
+ const d=new Date(day+"T00:00:00Z");if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||Number.isNaN(d.getTime()))return day;
+ return new Intl.DateTimeFormat(lang==="fr"?"fr-FR":"en-GB",{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"}).format(d);
+}
+type Fact=Record<string,unknown>;
+const batchOf=(r:Fact)=>[r.itemId??r.sku,r.lot,r.bin].map(x=>String(x??"")).join("|");
+/**
+ * Every batch on the shelf for "Batches and expiry": all balances (office/batch-reconciliation), which of them are held or recalled
+ * (office/held-batches) and which are expired or expire within the hospital's warning days (reports/expiry, days from the setting).
+ * status: EXPIRED, EXPIRING or AVAILABLE; hold: RECALLED, QUARANTINE or "".
+ */
+export function shelfBatches(balances:Fact[],held:Fact[],expiring:Fact[],today:string):Fact[]{
+ const kept=new Map(held.map(r=>[batchOf(r),r] as const)),ends=new Map(expiring.map(r=>[batchOf(r),r] as const));
+ return balances.filter(r=>Number(r.onShelf)>0).map(r=>{
+  const end=ends.get(batchOf(r)),expiry=typeof r.expiryDate==="string"?r.expiryDate.slice(0,10):"";
+  const days=expiry?Math.round((Date.parse(expiry)-Date.parse(today))/864e5):NaN;
+  return {...r,...end,onHand:Number(r.onShelf),status:end?.status??"AVAILABLE",hold:kept.get(batchOf(r))?.recalled===true?"RECALLED":Number(r.held)>0?"QUARANTINE":"",daysToExpiry:Number.isFinite(days)?days:null};
+ });
+}
+/** The drawn chips of a batch: 1 expired, 2 expiring, 3 quarantine, 4 recalled, 5 available (something is left to use). */
+export function batchChips(r:Fact):number[]{
+ const at=r.status==="EXPIRED"?[1]:r.status==="EXPIRING"?[2]:[];
+ if(r.hold==="RECALLED")at.push(4);if(r.hold==="QUARANTINE")at.push(3);
+ if(r.status!=="EXPIRED"&&r.hold!=="RECALLED"&&Number(r.onHand)>Number(r.held??0))at.push(5);
+ return at;
+}

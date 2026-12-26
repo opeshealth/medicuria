@@ -111,6 +111,7 @@ jobs:
             tests/alert_verdict.test.mjs \
             tests/date_input.test.mjs \
             tests/department_tasks.test.mjs \
+            tests/doctor_bed_out_of_service.test.mjs \
             tests/plain_words_and_reasons.test.mjs \
             tests/price_list_paging.test.mjs \
             tests/list_print_export.test.mjs tests/former_records.test.mjs \
@@ -367,6 +368,7 @@ jobs:
             apps/web/lib/hr/people/staff-history.test.mjs \
             apps/web/lib/lab/row-words.test.mjs \
             apps/web/lib/identity-and-access/admin-it/plain-names.test.mjs \
+            apps/web/components/stock-office/order-sent.test.mjs \
             apps/web/components/stock-office/stock-words.test.mjs \
             apps/web/components/stock-office/stock-pages-shown.test.mjs \
             apps/web/lib/hr/pay-items.test.mjs \

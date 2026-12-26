@@ -62,6 +62,9 @@ globalThis.fetch=async(url,init)=>{
  if(p.startsWith("handovers/"))return reply([]);
  if(p==="facility-settings")return reply({settings:[{key:"theatre_recovery_score_to_leave",value:9},{key:"theatre_team_roles",value:[{code:"SURGEON",en:"Surgeon",fr:"Chirurgien"}]}]});
  if(p.endsWith("/sets"))return reply(service.sets??[]);
+ if(String(url).includes("/practitioners/all")&&service.noRegister)return reply({error:"forbidden"},403);
+ if(String(url).includes("/staff-names")&&service.names)return reply({items:service.names});
+ if(String(url).includes("/staff-directory")&&service.directory)return reply({items:service.directory});
  return reply({items:[],kinds:[],people:[],practitioners:[{practitionerId:STAFF,displayName:"Marie Test"}],current:null,history:[]});
 };
 const settle=()=>act(async()=>{await new Promise(r=>setTimeout(r,60));});
@@ -162,4 +165,35 @@ test("the papers of the case can be printed and name the patient's operation",as
  await press(p.host,"Documents");
  for(const n of ["Consent form","Anaesthesia assessment","Specimen labels"])assert.equal(button(p.host,n)?.disabled,false,n);
  await press(p.host,"Specimen labels");assert.match(document.body.textContent,/SP-000009/);assert.match(document.querySelector("[data-nurse-sheet]").textContent,/Hernia repair/);await p.end();
+});
+
+/** The people of the hospital: the HR record and the account are two different numbers; one person has no account. */
+const ACCOUNT="44000000-0000-4000-8000-00000000000d",HR_RECORD="54000000-0000-4000-8000-00000000000e",HR_ONLY="64000000-0000-4000-8000-00000000000f";
+const PEOPLE=[{id:HR_RECORD,userRef:ACCOUNT,displayName:"Paul Chirurgien",role:"Surgeon",department:"Theatre"},{id:HR_ONLY,userRef:null,displayName:"Rose Sanscompte",role:"Surgeon",department:"Theatre"}];
+test("a booking names the surgeon by the account that signs, never by the HR record; somebody without an account is not taken and the reason is said",async()=>{
+ const p=await page("M14-S02",{directory:PEOPLE},{viewerRole:"surgeon"});await press(p.host,"Fill in the booking");await settle();
+ const box=()=>p.host.querySelector("#m14-surgeon");
+ await act(async()=>setValue(box(),"Rose Sanscompte (Surgeon)"));
+ assert.equal(box().value,"","the person without an account is not taken");assert.match(box().closest(".field").textContent,/Rose Sanscompte has no sign-in account and cannot be chosen\./);
+ await act(async()=>setValue(box(),"Paul Chirurgien (Surgeon)"));
+ assert.equal(box().value,"Paul Chirurgien (Surgeon)");assert.doesNotMatch(box().closest(".field").textContent,/cannot be chosen/);
+ const f=box().closest("form");await act(async()=>[...f.querySelectorAll("input[type=checkbox]")].at(-1).click());
+ await act(async()=>{setValue(f.querySelector("input[maxlength='160']"),"OUTSIDE-2");for(const [n,v] of [["procedureCode","HERNIA"],["laterality","LEFT"],["priority","ELECTIVE"]])setValue(f.querySelector(`[name=${n}]`),v);});
+ await act(async()=>f.dispatchEvent(new dom.window.Event("submit",{bubbles:true,cancelable:true})));await settle();
+ assert.equal(sent.find(x=>x[0]==="cases")?.[1].surgeonId,ACCOUNT);await p.end();
+});
+test("every person whose account the service checks is chosen by account",()=>{
+ for(const [f,ids] of [["surgery-and-theatre/M14Workbench.tsx",["m14-surgeon","m14-pre-team-staff","m14-team-staff"]],["triage/TriageCommandPanel.tsx",["s05-cl"]],["beds/WardAdminPanel.tsx",["wa-staff"]],["specialty/SpecialtyWorkbench.tsx",["m17-clinician"]]]){
+  const s=readFileSync(path.join(root,"apps/web/components",f),"utf8");
+  for(const id of ids)assert.match(s,new RegExp(`<StaffPicker id="${id}"[^\\n]* accountOnly `),id);
+ }
+});
+test("medicine given: a job that may not read the practitioner register still chooses who gave it, and the signed-in person is chosen first",async()=>{
+ const {CurrentStaff}=load("apps/web/components/app-shell/CurrentStaff.tsx"),{MedicationCard}=load("apps/web/components/surgery-and-theatre/PeriopCards.tsx");
+ createRequire(path.join(root,"apps/web/lib/x.js"))("./request-cache.mjs").invalidateRequests();service={noRegister:true,names:[{userRef:ACCOUNT,displayName:"Paul Chirurgien",role:"Surgeon"},{userRef:STAFF,displayName:"Marie Test",role:"Anaesthetist"}]};sent.length=0;
+ const host=document.createElement("div");document.body.append(host);const r=createRoot(host);
+ await act(async()=>r.render(h(CurrentStaff.Provider,{value:STAFF},h(MedicationCard,{caseId:CASE,lang:"en",canRecord:true}))));await settle();await settle();
+ await press(host,"Medicine or fluid");const by=document.querySelector("[name=by]");
+ assert.deepEqual([...by.options].map(o=>o.value).filter(Boolean).sort(),[STAFF,ACCOUNT].sort());assert.equal(by.value,STAFF,"the person at the screen");
+ await act(async()=>setValue(by,ACCOUNT));assert.equal(by.value,ACCOUNT,"and somebody else can be chosen");await act(async()=>r.unmount());
 });

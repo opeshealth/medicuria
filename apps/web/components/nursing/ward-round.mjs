@@ -280,6 +280,17 @@ export function vitalsTime(nextRoundDueAt,plan){
  const times=[check?.dueAt,nextRoundDueAt].filter(x=>Number.isFinite(Date.parse(x??""))).sort((a,b)=>Date.parse(a)-Date.parse(b));
  return times[0]??(plan?.phase==="ready"&&!check?undefined:null);
 }
+/**
+ * The set of vital signs that makes a bed "Done": the newest of the one saved on this page (here, with its readings) and the one kept on the bed board
+ * (lastNews2At), so a reload or a colleague sees it too. null when a later round is past its time; without a set time a kept set counts for the hospital's
+ * day it was taken on (dayOf). A set without a NEWS2 score (child, pregnancy) is not told apart from another round on the board.
+ */
+export function vitalsDone(row,here,now=Date.now(),dayOf=iso=>iso.slice(0,10)){
+ const at=Date.parse(row.lastNews2At??""),due=Date.parse(row.nextRoundDueAt??"");
+ const kept=Number.isFinite(at)&&dayOf(row.lastNews2At)===dayOf(new Date(now).toISOString())?{at,readings:Number.isFinite(row.lastNews2)?"NEWS2 "+row.lastNews2:""}:null;
+ const last=here&&!(kept&&kept.at>here.at+60000)?here:kept; // the board notes the round moments after the page: the same set keeps its readings
+ return last&&!(due<now&&due>last.at)?last:null;
+}
 /** Beds whose vital signs are past their time. null when none is past its time but a bed has no time set: that is never shown as 0. */
 export function vitalsDueCount(times,now=Date.now()){
  const late=times.filter(x=>overdue(x,now)).length;

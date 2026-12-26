@@ -180,3 +180,26 @@ test("the quotations show the approved amount beside each price, and only the on
  // The request could not be read: the service decides, nothing is blocked here.
  d=await draw([quotes[0]],"en",null);assert.equal(d.rows[0].querySelector("button").disabled,false);d.close();
 });
+test("Batches and expiry lists a recalled and a new batch that expire in years, and names the hospital's own warning days",async()=>{
+ const live=path.join(web,"components/stock-office/StockLivePages.tsx");await ready(live);const before=globalThis.fetch;
+ globalThis.fetch=dom.window.fetch=async(u,o)=>{const url=String(u);
+  if(url.includes("batch-reconciliation"))return answer([{itemId:id(6),title:"Gloves",lot:"O8-LOT1",bin:"A1",onShelf:7,held:7,expiryDate:"2029-12-31"},{itemId:id(6),title:"Tape",lot:"NEW-1",bin:"A1",onShelf:5,held:0,expiryDate:"2029-06-30"}]);
+  if(url.includes("held-batches"))return answer([{itemId:id(6),title:"Gloves",lot:"O8-LOT1",bin:"A1",onHand:7,held:7,recalled:true}]);
+  if(url.includes("M22/facility-settings"))return answer({settings:[{key:"expiry_warning_days",value:45}]});return before(u,o);};
+ const host=dom.window.document.createElement("div");dom.window.document.body.append(host);const r=createRoot(host);
+ r.render(React.createElement(load(live).StockLivePage,{page:"batches-and-expiry"}));for(let n=0;n<60&&!host.querySelector("tbody tr");n++)await wait(100);await wait(200);
+ const rowsOf=()=>[...host.querySelectorAll("table")[0].querySelectorAll("tbody tr")].map(x=>x.textContent);
+ assert.ok(host.textContent.includes("Warning starts 45 days before expiry"),"the heading does not follow the setting");
+ assert.match(rowsOf().find(x=>x.includes("O8-LOT1"))??"",/Recalled/);assert.match(rowsOf().find(x=>x.includes("NEW-1"))??"",/Available/);
+ [...host.querySelectorAll("button")].find(x=>/^Recalled/.test(x.textContent)).click();await wait(100);
+ assert.equal(rowsOf().length,1);assert.ok(rowsOf()[0].includes("O8-LOT1"));
+ r.unmount();host.remove();globalThis.fetch=dom.window.fetch=before;
+});
+test("a stock paper and list give the day of the hospital's clock, not of world time",async()=>{
+ const {stockDay}=await import("./stock-words.ts");const at=v=>new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Douala"}).format(new Date(v));
+ assert.equal(stockDay("2026-12-25T23:26:39Z","en",at),"26 Dec 2026");assert.equal(stockDay("2026-12-25 23:26:39+00","fr",at),"26 déc. 2026");
+ assert.equal(stockDay("2026-12-25","en",at),"25 Dec 2026","a plain day is never moved");assert.equal(stockDay("","en",at),"—");
+ for(const f of ["StockDetailPages.tsx","StockDrawnPages.tsx"])assert.match(readFileSync(path.join(web,"components/stock-office",f),"utf8"),/dayOf = \(v: unknown, lang: Lang\) => stockDay\(v, lang, facilityDayOf\)/);
+ const paper=readFileSync(path.join(web,"components/stock-office/StockDetailPages.tsx"),"utf8");
+ assert.ok(paper.includes("printedAt={showTime(new Date(), {zone: true})}"));assert.doesNotMatch(paper,/printedAt=\{new Date\(\)\.toISOString\(\)\}/);
+});

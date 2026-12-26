@@ -33,6 +33,7 @@ import {homeTime,showTime,useFacilityProfile} from "../../../lib/facility-profil
 import {countWords,oneOnly,unitWords} from "../../../lib/dashboards/count-words";
 import {waitText} from "../../../lib/wait-text";
 import {useWaitingArrivals} from "../../../lib/triage/use-waiting-arrivals";
+import {saidEmergencyIn,showsEmergency} from "../../../lib/triage/waiting-arrivals.mjs";
 import type {ShellState} from "../../../lib/app-shell/load-shell-state";
 import {
  MAX_ALLERGY_READS,NEEDS,minutesFrom,NEED_TEXT,NURSE_TEXT,PANEL_ROWS,SCREENS,SOURCES,adtToday,attentionPatients,myPatients,needCounts,boardUrl,buildBoard,criticalPatients,dueText,hasRows,isChargeView,isToday,pickMostUrgent,
@@ -72,7 +73,7 @@ import {NursePatientRecord,NursePatientRecordRoute} from "../../nursing/NursePat
 import {MyLeave} from "../../hr/MyLeave";
 import {INPATIENT_TEXT,InpatientCarePlans,useStayPlans} from "../../nursing/NurseInpatientExtras";
 import {AskSwapButton,MySwapRequests,ReportDeathButton} from "../../nursing/NurseDrawnForms";
-import {ordersOf,toCheckToday,vitalsDueCount,vitalsTime} from "../../nursing/ward-round.mjs";
+import {ordersOf,toCheckToday,vitalsDone,vitalsDueCount,vitalsTime} from "../../nursing/ward-round.mjs";
 import {facilityDay} from "../../../lib/facility-format";
 import {facilityInstant,facilityToday} from "../../../lib/facility-profile";
 import {stateLabel} from "../../../lib/clinical/server-message";
@@ -578,7 +579,7 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
  const queuedForTriage=useMemo(()=>rows<TriageWaiting>("triageQueue"),
  // eslint-disable-next-line react-hooks/exhaustive-deps
  [loaded.triageQueue]);
- const {waiting:fromReception}=useWaitingArrivals(queuedForTriage,hasRows(loaded.triageQueue));
+ const {waiting:fromReception,arrivals:receptionArrivals}=useWaitingArrivals(queuedForTriage,hasRows(loaded.triageQueue));
  const allVisiblePatientIds=useMemo(()=>{
   const set=new Set<string>();
   for(const r of boardRows)if(r.patientId&&(page!=="home"||typeof r.lastNews2==="number"))set.add(r.patientId); // the home names only the patients of its score chart
@@ -787,11 +788,11 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
  const worst=worseAlerts[0]??null;
  // Drawn "My work": arrivals waiting for triage, emergencies first, then the longest wait.
  const triageRead=loaded.triageQueue;
- const waitingTriage=useMemo(()=>[...rows<TriageWaiting>("triageQueue").filter(q=>["ARRIVED","WAITING"].includes(q.stage)),
-   ...fromReception.map((a):TriageWaiting=>({caseId:a.caseId,patientId:a.patientId,stage:"ARRIVED",arrivedAt:a.arrivedAt,emergency:false,visitReason:a.said[lang]}))]
+ const waitingTriage=useMemo(()=>[...rows<TriageWaiting>("triageQueue").filter(q=>["ARRIVED","WAITING"].includes(q.stage)).map(q=>({...q,emergency:showsEmergency({...q,saidEmergency:saidEmergencyIn(receptionArrivals,q.caseId)})})),
+   ...fromReception.map((a):TriageWaiting=>({caseId:a.caseId,patientId:a.patientId,stage:"ARRIVED",arrivedAt:a.arrivedAt,emergency:a.saidEmergency===true,visitReason:a.said[lang]}))]
   .sort((a,b)=>Number(b.emergency)-Number(a.emergency)||(Date.parse(a.arrivedAt??"")||Infinity)-(Date.parse(b.arrivedAt??"")||Infinity)),
  // eslint-disable-next-line react-hooks/exhaustive-deps
- [loaded.triageQueue,fromReception,lang]);
+ [loaded.triageQueue,fromReception,receptionArrivals,lang]);
  const retry=<HomeRetry lang={lang} onRetry={home.refresh}/>;
  // The large actions open a screen only when the server says its module is available for this session (the gate the page actions used before).
  const on=(m:string)=>state.statuses[m]==="available";
@@ -1035,9 +1036,9 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
  // A patient without a set time is listed after the others, so that vital signs can always be recorded from here.
  const dueAt=(r:BoardRow)=>r.nextRoundDueAt?Date.parse(r.nextRoundDueAt):Infinity;
  const vitalsRows=roundRows.filter((r):r is BoardRow&{patientId:string}=>!!r.patientId&&(!!r.nextRoundDueAt||!!r.encounterId))
-  .map(r=>{const due=dueAt(r),late=due<nowMs,saved=r.encounterId?recorded[r.encounterId]:undefined;
-   // Recorded in this session stays "Done" until a later round is itself past its time.
-   return {r,late,done:saved&&!(late&&due>saved.at)?saved:null};}).sort((a,b)=>{const x=dueAt(a.r),y=dueAt(b.r);return x===y?0:x-y;});
+  .map(r=>{const due=dueAt(r),late=due<nowMs;
+   // "Done" also after a reload and for a colleague: from the bed board, until a later round is itself past its time.
+   return {r,late,done:vitalsDone(r,r.encounterId?recorded[r.encounterId]:undefined,nowMs,iso=>facilityDay(iso,profile?.timeZone))};}).sort((a,b)=>{const x=dueAt(a.r),y=dueAt(b.r);return x===y?0:x-y;});
  const vitalsState3=(x:{r:BoardRow;late:boolean;done:unknown})=>x.done?"done":x.late?"late":x.r.nextRoundDueAt?"due":"free";
  // "Doctor not told" / "Told 10:42": undefined when the alert list did not say, null while one of the patient's critical alerts is unsent.
  const toldOf=(pid:string):{at:string;who:string}|null|undefined=>{

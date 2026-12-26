@@ -284,7 +284,7 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
  },[phase]);
  const who=(ref:unknown)=>{const id=String(ref??"");if(!uuid.test(id))return s(ref);return identities[id]?.name?patientLabel(identities[id],locale):x.nameMissing;};
  // A surgeon who books is the surgeon of the case until another name is chosen: filled in once for each opening, so it can be emptied.
- const me=useCurrentStaff(),ownName=useRef(false);const iAmListed=viewerRole==="surgeon"&&!!me&&staffList.people.some(p=>p.practitionerId.toLowerCase()===me.toLowerCase());
+ const me=useCurrentStaff(),ownName=useRef(false);const iAmListed=viewerRole==="surgeon"&&!!me&&!!colleague(staffList,me);
  useEffect(()=>{if(!bookOpen){ownName.current=false;return;}if(iAmListed&&me&&!ownName.current){ownName.current=true;setSurgeonId(v=>v||me);}},[bookOpen,iAmListed,me]);
  const staff=(id:unknown)=>typeof id==="string"&&id?colleague(staffList,id)?.displayName??x.nameMissing:"—";
  /** The handover keeps the receiver's name beside the staff record; it comes from the staff list, nobody types it. */
@@ -616,7 +616,7 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
    {fields(<>
     {F(t.procedure+" *",<select name="procedureCode" required>{choose}{procs.map(c=><option key={c.code} value={c.code}>{opt(c)}</option>)}</select>)}
     {F(t.laterality+" *",<select name="laterality" required>{choose}{LATERALITY.map(l2=><option key={l2} value={l2}>{state(l2)}</option>)}</select>)}
-    <StaffPicker id="m14-surgeon" label={x.surgeon} value={surgeonId} onChange={setSurgeonId} lang={locale} required roleFilter="surgeon"/>
+    <StaffPicker id="m14-surgeon" label={x.surgeon} value={surgeonId} onChange={setSurgeonId} accountOnly lang={locale} required roleFilter="surgeon"/>
     {F(t.priority+" *",<select name="priority" required defaultValue={fromCall?"EMERGENCY":""}>{choose}{PRIORITY.map(p=><option key={p} value={p}>{state(p)}</option>)}</select>)}
     {F(t.resources,<textarea name="resourceNeeds" maxLength={2000} rows={3}/>,true)}</>)}
    <h3>{w("Room and time")}</h3>
@@ -788,7 +788,7 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
          <h3>{w("Name the team")}</h3>
          <p className="fnote">{locale==="fr"?"Les champs marqués * sont obligatoires.":"Fields marked * are required."}{team.length>0?" "+(locale==="fr"?"Déjà nommés : ":"Named so far: ")+team.map(e=>staff(e.staffId)+" ("+roleWord(e.value)+")").join(", "):""}</p>
          {fields(<>
-           <StaffPicker id="m14-pre-team-staff" label={x.staffMember} value={teamStaffId} onChange={setTeamStaffId} lang={locale} required/>
+           <StaffPicker id="m14-pre-team-staff" label={x.staffMember} value={teamStaffId} onChange={setTeamStaffId} accountOnly lang={locale} required/>
            {F(t.role+" *",<select name="value" required>{choose}{(teamRoles??[]).map(r=><option key={r.code} value={r.code}>{locale==="fr"?r.fr:r.en}</option>)}</select>)}</>)}
          {submit(t.recordEvent,<Check aria-hidden="true"/>,disabled,true)}</form>}
         {/* Every item on one form, saved with one press; an item already counted is not asked again. */}
@@ -886,7 +886,7 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
        {fields(<>
         {F(t.entryKind,<select name="kind" value={eventKind} onChange={e=>setEventKind(e.target.value)}><option value="TEAM_MEMBER">{t.team}</option><option value="COUNT">{t.count}</option><option value="SPECIMEN">{t.specimen}</option><option value="EVENT">{t.event}</option></select>,true)}
         {eventKind==="TEAM_MEMBER"&&<>
-         <StaffPicker id="m14-team-staff" label={x.staffMember} value={teamStaffId} onChange={setTeamStaffId} lang={locale} required/>
+         <StaffPicker id="m14-team-staff" label={x.staffMember} value={teamStaffId} onChange={setTeamStaffId} accountOnly lang={locale} required/>
          {F(t.role+" *",<select name="value" required>{choose}{(teamRoles??[]).map(r=><option key={r.code} value={r.code}>{locale==="fr"?r.fr:r.en}</option>)}</select>)}
          <p className="fnote">{w("Scrub and circulating are two people.")}</p></>}
         {eventKind==="COUNT"&&<>

@@ -16,7 +16,8 @@ import {commandOnce} from "../../lib/operations/command-once";
 import {uuidV4} from "../../lib/uuid";
 import {screenLabel,screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
-import {showTime} from "../../lib/facility-profile";
+import {facilityToday,showTime,useFacilityProfile} from "../../lib/facility-profile";
+import {batchChips,codeWord,shelfBatches} from "./stock-words";
 import {Chips,Empty,Head,Kpis,SearchBox,Table,cx,drawnCss as css,type Lang} from "../drawn-work/DrawnWork";
 import {StockShell} from "./StockShell";
 import {askOnce,listRows} from "./stock-lists";
@@ -34,7 +35,7 @@ import {stepHref,useOpenOnce,useOpenStep} from "./open-step";
 
 export type LivePage="reorder"|"batches-and-expiry"|"adjustments"|"stock-counts";
 type Row=Record<string,unknown>;
-const ROUTE:Record<LivePage,string>={reorder:"M22/stores/reports/reorder?limit=100","batches-and-expiry":"M22/stores/reports/expiry?withinDays=180&limit=100",
+const ROUTE:Record<LivePage,string>={reorder:"M22/stores/reports/reorder?limit=100","batches-and-expiry":"M22/stores/office/batch-reconciliation?limit=100",
  adjustments:"M22/stores/adjustments?limit=100","stock-counts":"M22/stores/stock-counts?limit=100"};
 const OFFICE="M22/stores/office/";
 /** The drawn head button that opens a form; the other two pages have a printable list there. */
@@ -68,14 +69,14 @@ async function read(route:string):Promise<Read>{
 }
 
 const W={
- en:{status:{EXPIRED:"Expired",EXPIRING:"Expiring",PENDING:"Waiting",APPROVED:"Approved",REJECTED:"Rejected",COUNT_WAITING:"Waiting approval",BELOW:"At or below reorder",TO_COUNT:"To count",CLOSED:"Closed"},
+ en:{status:{AVAILABLE:"Available",EXPIRED:"Expired",EXPIRING:"Expiring",PENDING:"Waiting",APPROVED:"Approved",REJECTED:"Rejected",COUNT_WAITING:"Waiting approval",BELOW:"At or below reorder",TO_COUNT:"To count",CLOSED:"Closed"},
   countKind:{FULL:"Full count",CYCLE:"Cycle count"},everyCategory:"All categories",countNow:"Count",
   dir:{INCREASE:"+",DECREASE:"−"},open:"Open",notBuilt:"Not available yet.",noRead:"This list could not be read. This does not mean it is empty.",
   denied:"Your job does not include this list.",off:"Stores is not switched on for this hospital.",login:"Sign in again to continue.",
   partial:"Not available yet.",days:(n:number)=>n<0?`${-n} days ago`:`in ${n} days`,today:"Today this work is done on: ",
   useFirst:"Use first",dispose:"Dispose",approve:"Approve",reject:"Reject",createReq:"Create requisition",reqCreated:"Purchase requisition recorded.",beingBought:"Already being bought",reqWhy:(point:unknown)=>`Stock is at or below its reorder point (${point}).`,print:"Print",buckets:(a:number,b:number,c:number)=>`Expiring within 30d: ${a} · 90d: ${b} · 180d: ${c}`,ven:(v:string)=>`VEN ${v}`,recount:"Recount needed on variance",
   search:"Search this list",reasons:{DAMAGED:"Damaged",EXPIRED_WRITE_OFF:"Expired write-off",LOST:"Lost",FOUND:"Found",DATA_CORRECTION:"Data correction",COUNT_VARIANCE:"Count variance"} as Record<string,string>},
- fr:{status:{EXPIRED:"Périmé",EXPIRING:"Bientôt périmé",PENDING:"En attente",APPROVED:"Approuvé",REJECTED:"Refusé",COUNT_WAITING:"En attente d’approbation",BELOW:"Au seuil de commande ou en dessous",TO_COUNT:"À compter",CLOSED:"Clos"},
+ fr:{status:{AVAILABLE:"Disponible",EXPIRED:"Périmé",EXPIRING:"Bientôt périmé",PENDING:"En attente",APPROVED:"Approuvé",REJECTED:"Refusé",COUNT_WAITING:"En attente d’approbation",BELOW:"Au seuil de commande ou en dessous",TO_COUNT:"À compter",CLOSED:"Clos"},
   countKind:{FULL:"Inventaire complet",CYCLE:"Inventaire tournant"},everyCategory:"Toutes les catégories",countNow:"Compter",
   dir:{INCREASE:"+",DECREASE:"−"},open:"Ouvrir",notBuilt:"Pas encore disponible : aucun service n’enregistre cette étape.",noRead:"Cette liste n’a pas pu être lue. Cela ne signifie pas qu’elle est vide.",
   denied:"Votre fonction ne donne pas accès à cette liste.",off:"Le magasin n’est pas activé pour cet hôpital.",login:"Reconnectez-vous pour continuer.",
@@ -85,6 +86,13 @@ const W={
 };
 type Words=(typeof W)["en"];
 
+/** Every batch on the shelf with what is held, recalled, expired or near its end. The days before expiry are the hospital's setting (the service
+ * uses it when no number is sent). One list that cannot be read is no list: a recalled batch must never look free. */
+async function batches():Promise<Read>{
+ const [all,held,ends]=await Promise.all([read(ROUTE["batches-and-expiry"]),read(OFFICE+"held-batches?limit=100"),read("M22/stores/reports/expiry?limit=100")]);
+ const bad=[all,held,ends].find(x=>x.state!=="ok");if(bad)return bad;
+ return {state:"ok",rows:shelfBatches(...[all,held,ends].map(x=>x.state==="ok"?x.rows:[]) as [Row[],Row[],Row[]],facilityToday())};
+}
 /** Planned and closed count sheets (GET office/count-sheets). A planned count has no count line yet, so the list of open counts cannot show it. */
 async function countSheets():Promise<Row[]>{
  try{const got=await askOnce<{items?:Row[]}>(OFFICE+"count-sheets?limit=100");
@@ -95,13 +103,13 @@ async function countSheets():Promise<Row[]>{
 function chipOf(page:LivePage,r:Row):number[]{
  switch(page){
   case "reorder":return [];
-  case "batches-and-expiry":return [str(r.status)==="EXPIRED"?1:2];
+  case "batches-and-expiry":return batchChips(r);
   case "adjustments":return [str(r.state)==="PENDING"?1:str(r.state)==="APPROVED"?3:str(r.state)==="REJECTED"?4:-1];
   case "stock-counts":return !str(r.sheetId)?[2]:[str(r.state)==="TO_COUNT"?1:str(r.state)==="CLOSED"?3:2,str(r.kind)==="FULL"?5:4];
  }
 }
 /** Drawn chips that the read covers (others show no count and the "not available" line). */
-const KNOWN:Record<LivePage,number[]>={reorder:[0],"batches-and-expiry":[1,2],adjustments:[0,1,3,4],"stock-counts":[0,1,2,3,4,5]};
+const KNOWN:Record<LivePage,number[]>={reorder:[0],"batches-and-expiry":[0,1,2,3,4,5],adjustments:[0,1,3,4],"stock-counts":[0,1,2,3,4,5]};
 
 // quick: setting stock_show_batch_quick_actions ("Use first" and "Dispose" on batch rows), shown as shipped.
 type RowActions={useFirst:(r:Row)=>void;decide:(r:Row,accept:boolean)=>void;/** A refusal needs its reason: it goes through the drawn form. */lang:Lang;reload:()=>void;/** Another person's adjustment, and a job that decides on them: only then Approve and Reject are offered. */mayDecide:(r:Row)=>boolean;/** The hospital currency: a recorded price in another one is not proposed. */currency:string;reqSaved:()=>void;/** The row whose form another page asked to open. */startId:string;busy:boolean;quick?:boolean};
@@ -118,8 +126,9 @@ function cells(page:LivePage,r:Row,w:Words,href:string,acts:RowActions):ReactNod
    <span key="a" className={css.actions}>{open}<StockFormButton key={"req"+start} start={start} page="purchase-requisitions" id="newpr" lang={acts.lang} label={w.createReq} primary={r.beingBought!==true} row={known} onSaved={acts.reqSaved}/></span>];}
   case "batches-and-expiry":{const d=num(r.daysToExpiry);const st=str(r.status);
    return [item,<span key="b">{str(r.lot)}<small className={css.sub}>{str(r.bin)}</small></span>,<span key="e">{str(r.expiryDate)||"—"}{d!==null&&<small className={css.sub}>{w.days(d)}</small>}</span>,
-    num(r.onHand)??"—",<span key="s" className={cx(css.opill,st==="EXPIRED"?css.urg:css.warn)}>{w.status[st as "EXPIRED"]??st}</span>,
-    <span key="a" className={css.actions}>{open}{acts.quick!==false&&r.useFirst!==true&&<button type="button" className={cx("button-secondary",css.rowBtn)} disabled={acts.busy} onClick={()=>acts.useFirst(r)}><Flag aria-hidden="true"/>{w.useFirst}</button>}
+    num(r.onHand)??"—",<span key="s"><span className={cx(css.opill,st==="EXPIRED"||str(r.hold)==="RECALLED"?css.urg:st==="AVAILABLE"&&!str(r.hold)?css.ok:css.warn)}>{str(r.hold)?codeWord(r.hold,acts.lang):w.status[st as "EXPIRED"]??st}</span>
+     {/* Held and near its end at once: both are said. */}{str(r.hold)&&<small className={css.sub}>{[acts.lang==="fr"?`${num(r.held)??0} bloqué(s)`:`${num(r.held)??0} held`,st!=="AVAILABLE"?w.status[st as "EXPIRED"]??"":""].filter(Boolean).join(" · ")}</small>}</span>,
+    <span key="a" className={css.actions}>{open}{acts.quick!==false&&r.useFirst!==true&&!str(r.hold)&&<button type="button" className={cx("button-secondary",css.rowBtn)} disabled={acts.busy} onClick={()=>acts.useFirst(r)}><Flag aria-hidden="true"/>{w.useFirst}</button>}
      {acts.quick!==false&&<Link className={cx("button-secondary",css.rowBtn)} href={stepHref("/workforce/stores/disposal","new",[str(r.itemId),str(r.bin),str(r.lot)].join("|"))}><Trash2 aria-hidden="true"/>{w.dispose}</Link>}</span>];}
   case "adjustments":{const st=str(r.state);const reason=str(r.reasonCode);
    return [<span key="a"><b>{stockRecordName(r,timeOf(r))}</b><small className={css.sub}>{[str(r.recordNo)?timeOf(r):"",str(r.askedBy)].filter(Boolean).join(" · ")}</small></span>,
@@ -142,6 +151,7 @@ function cells(page:LivePage,r:Row,w:Words,href:string,acts:RowActions):ReactNod
 
 /** The stock pages with live lists: items, batches and expiry, counts, movements, reorder. */
 export function StockLivePage({page}:{page:LivePage}){
+ useFacilityProfile();// drawn again when the hospital's time zone has been read
  const [raw]=useShellLanguage();const lang:Lang=raw==="fr"?"fr":"en";const w=W[lang];
  const spec=STOCK_SPEC[page][lang];const existing=STOCK_EXISTING[page];
  // Hospital display settings of M22 (stock-office-display.json): blocks not in the drawing, each shown as shipped and hideable by an administrator.
@@ -157,15 +167,18 @@ export function StockLivePage({page}:{page:LivePage}){
  const [sel,setSel]=useState<Row|null>(null);
  const selectable=page==="stock-counts"||page==="adjustments";
  const selId=(r:Row)=>str(r.adjustmentId)||str(r.countId);
- const [heldCount,setHeldCount]=useState<number|null>(null);
- const load=useCallback(()=>{void read(ROUTE[page]).then(async got=>{
+ /** Days before expiry when a batch counts as expiring: the hospital's setting; null until it is read. */
+ const [warnDays,setWarnDays]=useState<number|null>(null);
+ useEffect(()=>{if(page!=="batches-and-expiry")return;let live=true;
+  void call<{settings?:{key?:string;value?:unknown}[]}>("M22/facility-settings").then(v=>{const n=num((v.settings??[]).find(x=>x.key==="expiry_warning_days")?.value);if(live)setWarnDays(n);},()=>{/* the heading then names no number */});
+  return ()=>{live=false;};},[page]);
+ const load=useCallback(()=>{void (page==="batches-and-expiry"?batches():read(ROUTE[page])).then(async got=>{
    // The list of open counts carries no number and no name: both come from the office list of the same counts.
    if(page==="stock-counts"&&got.state==="ok"){const [all,sheets]=await Promise.all([read(OFFICE+"counts?limit=100"),countSheets()]);
     const known=new Map((all.state==="ok"?all.rows:[]).map(c=>[str(c.countId),c] as const));
     setData({state:"ok",rows:[...sheets,...got.rows.map(r=>{const c=known.get(str(r.countId));return c?{...r,recordNo:c.recordNo,requestedBy:c.requestedBy}:r;})]});return;}
    if(page!=="reorder"||got.state!=="ok"){setData(got);return;}
-   const more=await suggestions();setData({state:"ok",rows:got.rows.map(r=>({...r,...more.get(str(r.itemId))}))});});
-  if(page==="batches-and-expiry")void read(OFFICE+"held-batches?limit=100").then(r=>setHeldCount(r.state==="ok"?r.rows.length:null));},[page]);
+   const more=await suggestions();setData({state:"ok",rows:got.rows.map(r=>({...r,...more.get(str(r.itemId))}))});});},[page]);
  const act=useCallback(async(fn:()=>Promise<unknown>)=>{setBusy(true);setProblem(null);setDone(null);
   try{await fn();load();}catch(e){setProblem(e instanceof OperationsError?e.message:"operations_unavailable");}finally{setBusy(false);}},[load]);
  const mine=useOwnStaffRecord().actorId,rights=useCapabilities("operations",[page==="adjustments"?"m22:adjust":null]);
@@ -177,7 +190,7 @@ export function StockLivePage({page}:{page:LivePage}){
   currency,startId,reqSaved:()=>{setProblem(null);setDone(w.reqCreated);load();},
   busy,lang,reload:load};
  useEffect(load,[load]);
- useEffect(()=>{const id=setInterval(()=>{if(document.visibilityState==="visible")load();},30000);return ()=>clearInterval(id);},[load]);
+ useEffect(()=>{const id=setInterval(()=>{if(document.visibilityState==="visible")load();},/* the whole shelf is a long read */page==="batches-and-expiry"?120000:30000);return ()=>clearInterval(id);},[load,page]);
  const staff=useStaffNames();
  const rows=useMemo<Row[]>(()=>data.state!=="ok"?[]:page==="reorder"?data.rows.filter(r=>r.belowReorderPoint===true)
   :data.rows.map(r=>str(r.requestedBy)?{...r,askedBy:colleague(staff,str(r.requestedBy))?.displayName??""}:r),[data,page,staff]);
@@ -200,18 +213,20 @@ export function StockLivePage({page}:{page:LivePage}){
  const cols=spec.lists?.[0]?.cols??[];
  const kpis=page==="batches-and-expiry"&&spec.kpis?spec.kpis.map((label,i)=>({key:label,icon:STOCK_ICON[page],label,
   value:data.state!=="ok"?"—":i===0?rows.filter(r=>str(r.status)==="EXPIRED").length:i===1?rows.filter(r=>str(r.status)==="EXPIRING").length
-   :i===2?(()=>{const priced=rows.filter(r=>num(r.unitCostMinor)!==null);if(!priced.length)return "—";
+   :i===2?(()=>{const priced=rows.filter(r=>str(r.status)!=="AVAILABLE"&&num(r.unitCostMinor)!==null);if(!priced.length)return "—";
      const cur=priced.map(r=>str(r.costCurrency)).find(c=>c)||"";
      return moneyMinor(priced.reduce((s,r)=>s+(num(r.onHand)??0)*(num(r.unitCostMinor)??0),0),cur,lang);})()
-   :i===3?(heldCount??"—"):"—"})):null;
+   :i===3?rows.filter(r=>str(r.hold)).length:"—"})):null;
  const buckets=page==="batches-and-expiry"&&data.state==="ok"
   ?w.buckets(rows.filter(r=>{const d=num(r.daysToExpiry);return d!==null&&d>=0&&d<=30;}).length,
      rows.filter(r=>{const d=num(r.daysToExpiry);return d!==null&&d>=0&&d<=90;}).length,
      rows.filter(r=>{const d=num(r.daysToExpiry);return d!==null&&d>=0&&d<=180;}).length):null;
  const failed=data.state==="failed"?data:null;
+ // The drawn heading carries an example number: the hospital's own number stands there, or none while it is not known.
+ const sub=page!=="batches-and-expiry"?spec.sub:warnDays!==null?spec.sub?.replace(/\d+/,String(warnDays)):lang==="fr"?"L’alerte commence avant péremption (réglage)":"Warning starts before expiry (setting)";
  return <StockShell>
-  <Head variant="stock" icon={STOCK_ICON[page]} title={spec.title} sub={spec.sub} actions={spec.actions?.length?HEAD_FORM[page]?<>{page==="stock-counts"&&<StockFormButton page={page} id="docount" lang={lang} label={lang==="fr"?"Compter le stock":"Count stock"} title={lang==="fr"?"Compter le stock":"Count stock"} onSaved={load}/>}<StockFormButton page={page} id={HEAD_FORM[page]!} lang={lang} label={spec.actions[0]} primary onSaved={load}/></>
-   :<StockListPreview label={spec.actions[0]} title={spec.title} lang={lang} cols={cols.filter(c=>c!=="")} rows={shown.map((r,i)=>({key:str(r.itemId)+str(r.lot)+i,cells:cells(page,r,w,href,rowActs)}))}/>:undefined}/>
+  <Head variant="stock" icon={STOCK_ICON[page]} title={spec.title} sub={sub} actions={spec.actions?.length?HEAD_FORM[page]?<>{page==="stock-counts"&&<StockFormButton page={page} id="docount" lang={lang} label={lang==="fr"?"Compter le stock":"Count stock"} title={lang==="fr"?"Compter le stock":"Count stock"} onSaved={load}/>}<StockFormButton page={page} id={HEAD_FORM[page]!} lang={lang} label={spec.actions[0]} primary onSaved={load}/></>
+   :<StockListPreview label={spec.actions[0]} title={spec.title} lang={lang} cols={cols.filter(c=>c!=="")} rows={(page==="batches-and-expiry"&&chip===0?shown.filter(r=>str(r.status)!=="AVAILABLE")/* the expiry list on paper */:shown).map((r,i)=>({key:str(r.itemId)+str(r.lot)+i,cells:cells(page,r,w,href,rowActs)}))}/>:undefined}/>
   {kpis&&<Kpis label={spec.title} items={kpis}/>}
   {done&&<p className={css.line} role="status">{done}</p>}
   {problem&&<p className={css.crit} role="alert">{officeRefusal(lang,problem)}</p>}

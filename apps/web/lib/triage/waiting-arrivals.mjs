@@ -32,6 +32,18 @@ export function saidAtReception(arrivals,caseId){
  const a=(Array.isArray(arrivals)?arrivals:[]).find(x=>x&&typeof x==="object"&&caseIdOf(x.arrivalId)===caseId);
  return a?saidAt(a):{en:null,fr:null};
 }
+/** Reception sent this case's patient as an emergency (visit type of the arrival with the same id). It is what the desk said, not a clinical finding. */
+export function saidEmergencyIn(arrivals,caseId){
+ const c=String(caseId??"").toLowerCase();
+ return !!c&&(Array.isArray(arrivals)?arrivals:[]).some(a=>a&&typeof a==="object"&&a.visitType==="EMERGENCY"&&caseIdOf(String(a.arrivalId).toLowerCase())===c);
+}
+/**
+ * Whether a list shows this patient as an emergency: the service's own answer, or what reception said until the nurse has had the first look.
+ * For the colour, the order and the counts only. Calling and starting follow the service's answer alone (emergency, firstLook).
+ */
+export const showsEmergency=r=>r.emergency===true||r.firstLook==="EMERGENCY"||r.saidEmergency===true&&!r.firstLook;
+/** Emergencies first; inside each group the order stays as it was. */
+export const emergencyFirst=rows=>[...rows.filter(showsEmergency),...rows.filter(r=>!showsEmergency(r))];
 /** body -> {rows, hidden}, longest wait first; null when the body is not the arrivals answer. hidden: waiting, but outside this person's patients. */
 export function parseWaitingArrivals(body){
  if(!body||typeof body!=="object"||!Array.isArray(body.arrivals))return null;
@@ -45,11 +57,13 @@ export function parseWaitingArrivals(body){
   rows.push({arrivalId:a.arrivalId,caseId:caseIdOf(a.arrivalId),patientId:a.patientId,queueNumber:Number.isInteger(a.queueNumber)?a.queueNumber:null,
    arrivedAt:a.recordedAt,pointId:id(a.pointId)?a.pointId:null,said:saidAt(a),
    // The consultation fee is taken before triage here and is not paid yet. An emergency never waits for it.
-   ...(a.paymentState==="AWAITING_PAYMENT"&&a.paymentDeferred!==true&&a.visitType!=="EMERGENCY"?{owes:true}:{})});
+   ...(a.paymentState==="AWAITING_PAYMENT"&&a.paymentDeferred!==true&&a.visitType!=="EMERGENCY"?{owes:true}:{}),
+   ...(a.visitType==="EMERGENCY"?{saidEmergency:true}:{})});
  }
  rows.sort((x,y)=>Date.parse(x.arrivedAt)-Date.parse(y.arrivedAt)||(x.queueNumber??0)-(y.queueNumber??0));
  // One line per patient: a second ticket the same day is the same triage.
- const seen=new Set();
+ const seen=new Set(),urgent=new Set(rows.filter(r=>r.saidEmergency).map(r=>r.patientId));
+ for(const r of rows)if(urgent.has(r.patientId)){r.saidEmergency=true;delete r.owes;}
  return {rows:rows.filter(r=>!seen.has(r.patientId)&&seen.add(r.patientId)),hidden};
 }
 /** Without the patients the triage queue already shows. */

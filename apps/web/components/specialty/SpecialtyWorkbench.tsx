@@ -277,7 +277,7 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
        <option value="">—</option>{activePkgs.map(p=><option key={p.id} value={p.package_code}>{packageName(p.package_code,lang)}</option>)}</select></Field>
       <Field label={t.pathway} lang={lang} required error={missing(!f.pathwayId)} hint={f.packageCode&&!approvedPaths.length?say("No approved pathway for this package.","Aucun parcours approuvé pour ce programme."):undefined}><select value={f.pathwayId} onChange={e=>set("pathwayId")(e.target.value)}>
        <option value="">—</option>{approvedPaths.map(p=><option key={p.id} value={p.id}>{lang==="fr"?p.label_fr:p.label_en} v{p.pathway_version}</option>)}</select></Field>
-      <StaffPicker id="m17-clinician" label={t.clinician} value={f.clinician} onChange={set("clinician")} lang={lang} required error={badId(f.clinician)}/>
+      <StaffPicker id="m17-clinician" accountOnly label={t.clinician} value={f.clinician} onChange={set("clinician")} lang={lang} required error={badId(f.clinician)}/>
       <Text lang={lang} label={t.start} type="date" value={f.start} onChange={set("start")} required error={missing(!f.start)}/>
       <ReferralPicker id="m17-referral" patient={f.patient} value={f.referral} onChange={set("referral")} lang={lang} label={t.referral}/>
       <Field label={t.team} lang={lang} wide><textarea rows={3} maxLength={240} value={f.team} onChange={e=>set("team")(e.target.value)}/></Field>

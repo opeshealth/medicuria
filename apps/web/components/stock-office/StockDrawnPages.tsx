@@ -30,7 +30,7 @@ import {StockReportTabs} from "./StockReportTabs";
 import {PrepareForSignOff,RECONCILIATION_PAGES,StockListPreview} from "./StockHeadActions";
 import {colleague,useStaffNames} from "../notes/use-staff-names";
 import {useCurrentStaff} from "../app-shell/CurrentStaff";
-import {facilityToday} from "../../lib/facility-profile";
+import {facilityDayOf,facilityToday,useFacilityProfile} from "../../lib/facility-profile";
 import {useCurrencyCode} from "../../lib/facility-currency";
 import {getUnitDirectory} from "../../lib/stock-requests/api";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
@@ -48,7 +48,7 @@ import {useStockFilters} from "./StockFilterBar";
 import {showForm,useOpenOnce,useOpenStep} from "./open-step";
 import {OrderSentButton,SubmitRequisitionButton} from "./OrderSentButton";
 import {NO_BUDGET} from "./order-sent";
-import {batchKey,batchValues,codeWord,dueDay,piecesOnShelf,transferNumber} from "./stock-words";
+import {batchKey,batchValues,codeWord,dueDay,piecesOnShelf,stockDay,transferNumber} from "./stock-words";
 import {isShortDated,nextReceiptNumber,openLines,receiptDefaults,receiptMissing,receiptToClose, shortDatedRule} from "./receiving";
 const DAY_ZONE = "Africa/Douala"; // platform default time zone (AGENTS section 4) when no facility zone is supplied
 
@@ -61,7 +61,7 @@ const money = (minor: unknown, currency: unknown, lang: Lang) => {
  if (/^[A-Z]{3}$/.test(cur)) { try { return new Intl.NumberFormat(lang === "fr" ? "fr-FR" : "en-GB", {style: "currency", currency: cur, currencyDisplay: "code"}).format(n); } catch { /* fall through */ } }
  return new Intl.NumberFormat(lang === "fr" ? "fr-FR" : "en-GB").format(n);
 };
-const dayOf = (v: unknown, lang: Lang) => { const s = str(v); if (!s) return "—"; const d = new Date(s.length <= 10 ? s + "T00:00:00" : s); return Number.isNaN(d.getTime()) ? s.slice(0, 10) : new Intl.DateTimeFormat(lang === "fr" ? "fr-FR" : "en-GB", {day: "numeric", month: "short", year: "numeric", timeZone: DAY_ZONE}).format(d); };
+const dayOf = (v: unknown, lang: Lang) => stockDay(v, lang, facilityDayOf);
 
 const W = {
  en: {search: "Search this list", all: "All", open: "Open", close: "Close", loading: "Loading…", noRead: "This list could not be read. This does not mean it is empty.",
@@ -588,6 +588,7 @@ function urgentRow(r: Row): Row {
  return {formId: r.formId, issueRef: str(f.ref) || str(r.subjectRef), lot: r.subjectRef, unitCode: f.dept, quantity: f.q, lineCount: 1, status: "TO_REGULARISE", stockClasses: [], submittedAt: r.recordedAt};
 }
 export function StockDrawnPage({page}: {page: StockSpecPage}) {
+ useFacilityProfile(); // drawn again when the hospital's time zone has been read
  const [raw] = useShellLanguage(); const lang: Lang = raw === "fr" ? "fr" : "en"; const w = W[lang];
  const spec = STOCK_SPEC[page][lang]; const cfg = CFG[page];
  const [data, setData] = useState<Read>({state: "loading"});

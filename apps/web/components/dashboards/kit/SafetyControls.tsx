@@ -619,6 +619,7 @@ export function StaffPicker({
  required,
  error,
  hint,
+ accountOnly = false,
 }: {
  id?: string;
  label: string;
@@ -630,7 +631,13 @@ export function StaffPicker({
  required?: boolean;
  error?: string | null;
  hint?: string;
+ /**
+  * The service compares this person with the signed-in account (who signs, who accepts, who may enter): the value is then the account
+  * (userRef), never the HR record. Somebody without a sign-in account is listed but cannot be chosen, and the reason is said.
+  */
+ accountOnly?: boolean;
 }) {
+ const [noAccount, setNoAccount] = useState<string | null>(null);
  const autoId = useId();
  const listId = useId();
  const errId = useId();
@@ -643,8 +650,9 @@ export function StaffPicker({
   const byId = new Map<string, StaffDirectoryEntry>();
   for (const e of hrDir.entries) {
    if (!e.id) continue;
-   byId.set(e.id.toLowerCase(), {
-    id: e.id,
+   const ref = accountOnly && e.userRef ? e.userRef : e.id;
+   byId.set(ref.toLowerCase(), {
+    id: ref,
     name: e.displayName || e.id,
     role: e.role || "",
     department: e.department || "",
@@ -664,7 +672,7 @@ export function StaffPicker({
    }
   }
   return Array.from(byId.values());
- }, [hrDir.entries, m05Dir.people, lang]);
+ }, [hrDir.entries, m05Dir.people, lang, accountOnly]);
 
  const options = useMemo(() => {
   if (!roleFilter) return directory;
@@ -687,7 +695,10 @@ export function StaffPicker({
   : unavailable
    ? (lang === "fr" ? "Annuaire du personnel indisponible — saisissez un identifiant autorisé." : "Staff directory unavailable — enter an authorized staff ID.")
    : hint;
- const describedBy = [error ? errId : null, statusHint ? hintId : null].filter(Boolean).join(" ") || undefined;
+ const problem = noAccount && !value
+  ? (lang === "fr" ? `${noAccount} n’a pas de compte de connexion et ne peut pas être choisi(e).` : `${noAccount} has no sign-in account and cannot be chosen.`)
+  : error;
+ const describedBy = [problem ? errId : null, statusHint ? hintId : null].filter(Boolean).join(" ") || undefined;
 
  return (
   <div className="field">
@@ -696,7 +707,7 @@ export function StaffPicker({
     id={inputId}
     list={listId}
     required={required}
-    aria-invalid={error ? true : undefined}
+    aria-invalid={problem ? true : undefined}
     aria-describedby={describedBy}
     value={selected ? (selected.role ? `${selected.name} (${selected.role})` : selected.name) : value}
     placeholder={placeholder ?? (lang === "fr" ? "Sélectionner un clinicien…" : "Search staff by name or role…")}
@@ -708,16 +719,19 @@ export function StaffPicker({
        s.name.toLowerCase() === raw.toLowerCase() ||
        s.id.toLowerCase() === raw.toLowerCase(),
      );
-     if (match) onChange(match.id, match);
+     const refused = accountOnly && match && !match.userRef;
+     setNoAccount(refused ? match.name : null);
+     if (refused) onChange("");
+     else if (match) onChange(match.id, match);
      else onChange(raw);
     }}
    />
    {statusHint && <small id={hintId} className="text-helper">{statusHint}</small>}
-   {error && <small id={errId} role="alert" className="field-error">{error}</small>}
+   {problem && <small id={errId} role="alert" className="field-error">{problem}</small>}
    <datalist id={listId}>
     {options.map((s) => (
      <option key={s.id} value={s.role ? `${s.name} (${s.role})` : s.name}>
-      {s.department}
+      {accountOnly && !s.userRef ? (lang === "fr" ? "Pas de compte de connexion" : "No sign-in account") : s.department}
      </option>
     ))}
    </datalist>

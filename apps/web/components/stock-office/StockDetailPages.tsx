@@ -25,7 +25,8 @@ import {StockShell} from "./StockShell";
 import {stockRecordName} from "./stock-office-text";
 import {colleague,useStaffNames} from "../notes/use-staff-names";
 import {listRows} from "./stock-lists";
-import {codeWord} from "./stock-words";
+import {codeWord,stockDay} from "./stock-words";
+import {facilityDayOf,showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useStockUnitNames} from "./StockOfficeShared";
 // S370: record heads carry the icon of their page (the drawn menu icons), not an empty circle.
 import {StockFormBar,SupplierSteps} from "./StockDrawnForms";
@@ -35,7 +36,6 @@ import {OrderSentButton,SubmitRequisitionButton} from "./OrderSentButton";
 import {NO_BUDGET} from "./order-sent";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {officeRefusal} from "../../lib/stock-requests/labels";
-const DAY_ZONE = "Africa/Douala"; // platform default time zone (AGENTS section 4) when no facility zone is supplied
 
 type Row = Record<string, unknown>;
 const str = (v: unknown) => typeof v === "string" ? v : typeof v === "number" ? String(v) : "";
@@ -58,13 +58,14 @@ const money = (minor: unknown, currency: unknown, lang: Lang) => {
  if (/^[A-Z]{3}$/.test(cur)) { try { return new Intl.NumberFormat(lang === "fr" ? "fr-FR" : "en-GB", {style: "currency", currency: cur, currencyDisplay: "code"}).format(n); } catch { /* plain */ } }
  return new Intl.NumberFormat(lang === "fr" ? "fr-FR" : "en-GB").format(n);
 };
-const dayOf = (v: unknown, lang: Lang) => { const s = str(v); if (!s) return "—"; const d = new Date(s.length <= 10 ? s + "T00:00:00" : s); return Number.isNaN(d.getTime()) ? s.slice(0, 10) : new Intl.DateTimeFormat(lang === "fr" ? "fr-FR" : "en-GB", {day: "numeric", month: "short", year: "numeric", timeZone: DAY_ZONE}).format(d); };
+const dayOf = (v: unknown, lang: Lang) => stockDay(v, lang, facilityDayOf);
 const W = {
  en: {loading: "Loading…", noRead: "This record could not be read. This does not mean it does not exist.", denied: "Your job does not include this record.", login: "Sign in again to continue.", off: "Stores is not switched on for this hospital.", unsearched: "This record was not found: only the first 100 of the list were searched.", back: "Back", print: "Print", open: "Open", detail: "Detail", lines: "Lines", history: "History", actions: "Actions", today: "Today this work is done on: ", nothing: "Nothing recorded yet.", record: "Recorded.", refuse: "Refuse", approve: "Approve"},
  fr: {loading: "Chargement…", noRead: "Cet enregistrement n’a pas pu être lu. Cela ne signifie pas qu’il n’existe pas.", denied: "Votre fonction ne donne pas accès à cet enregistrement.", login: "Reconnectez-vous pour continuer.", off: "Le magasin n’est pas activé pour cet hôpital.", unsearched: "Cet enregistrement n’a pas été trouvé : seuls les 100 premiers de la liste ont été cherchés.", back: "Retour", print: "Imprimer", open: "Ouvrir", detail: "Détail", lines: "Lignes", history: "Historique", actions: "Actions", today: "Aujourd’hui, ce travail se fait sur : ", nothing: "Rien d’enregistré pour l’instant.", record: "Enregistré.", refuse: "Refuser", approve: "Approuver"},
 };
 type Words = (typeof W)["en"];
-function useLang(): Lang { const [raw] = useShellLanguage(); return raw === "fr" ? "fr" : "en"; }
+/** Every page here shows days: it is drawn again when the hospital's time zone has been read. */
+function useLang(): Lang { useFacilityProfile(); const [raw] = useShellLanguage(); return raw === "fr" ? "fr" : "en"; }
 function useRead<T>(fn: () => Promise<T>, deps: unknown[]) {
  const [state, setState] = useState<{state: "loading"} | {state: "ok"; value: T} | {state: "failed"; kind: string; code: string}>({state: "loading"});
  const load = useCallback(() => { setState(s => s.state === "ok" ? s : {state: "loading"}); fn().then(value => setState({state: "ok", value}), e => { const f = failure(e); setState({state: "failed", kind: f.kind, code: f.code}); }); }, deps); // eslint-disable-line react-hooks/exhaustive-deps
@@ -321,7 +322,7 @@ function PrintShell({lang, title, number, date, facts, cols, rows, signs, backHr
    <table className="so-t"><thead><tr>{cols.map((c, i) => <th key={i} className={i > 0 ? "n" : undefined}>{c}</th>)}</tr></thead>
     <tbody>{rows.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j} className={j > 0 ? "n" : undefined}>{c}</td>)}</tr>)}</tbody></table>
    <div className="so-signs">{signs.map(s => <span key={s}>{s}</span>)}</div>
-   <PrintFooter model={model} lang={lang} printedAt={new Date().toISOString()}/>
+   <PrintFooter model={model} lang={lang} printedAt={showTime(new Date(), {zone: true})}/>
   </article></>;
 }
 /** Purchase order on paper. */

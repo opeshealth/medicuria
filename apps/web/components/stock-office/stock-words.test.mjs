@@ -49,3 +49,16 @@ test("the services name their columns as the pages read them",()=>{
  assert.ok(/AS lines,min\(q\.amount_minor\) AS \\"lowestMinor\\"/.test(buying));
  assert.ok(/AS title FROM \(SELECT NULL::text AS \\"movementId\\"/.test(java("StockControlService.java")));
 });
+test("batches: held, recalled and just received ones are listed whatever their expiry date",async()=>{
+ const {shelfBatches,batchChips}=await import("./stock-words.ts");
+ const b=(lot,more={})=>({itemId:"i",lot,bin:"A1",title:"Gloves",onShelf:7,held:0,expiryDate:"2028-06-30",...more});
+ const got=shelfBatches([b("NEW"),b("REC",{held:7}),b("QUA",{held:3}),b("OLD",{expiryDate:"2026-12-20"}),b("SOON",{expiryDate:"2027-01-10"}),b("NONE",{expiryDate:null}),b("EMPTY",{onShelf:0})],
+  [{itemId:"i",lot:"REC",bin:"A1",recalled:true},{itemId:"i",lot:"QUA",bin:"A1",recalled:false}],
+  [{itemId:"i",lot:"OLD",bin:"A1",status:"EXPIRED",daysToExpiry:-6,unitCostMinor:5},{itemId:"i",lot:"SOON",bin:"A1",status:"EXPIRING",daysToExpiry:15}],"2026-12-26");
+ const row=l=>got.find(r=>r.lot===l);
+ assert.equal(row("EMPTY"),undefined,"an empty batch is not on the shelf");assert.equal(got.length,6);
+ assert.deepEqual([row("NEW").status,row("NEW").hold,row("NEW").onHand,row("NEW").daysToExpiry],["AVAILABLE","",7,552]);
+ assert.equal(row("REC").hold,"RECALLED");assert.equal(row("QUA").hold,"QUARANTINE");assert.equal(row("OLD").unitCostMinor,5);assert.equal(row("NONE").daysToExpiry,null);
+ // Chips: 1 expired, 2 expiring, 3 quarantine, 4 recalled, 5 available. A batch held only in part is still usable for the rest.
+ assert.deepEqual(["NEW","REC","QUA","OLD","SOON"].map(l=>batchChips(row(l))),[[5],[4],[3,5],[1],[2,5]]);
+});

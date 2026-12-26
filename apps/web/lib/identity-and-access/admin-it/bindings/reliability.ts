@@ -53,6 +53,10 @@ const SEV:Record<string,string>={Low:"SEV3",High:"SEV2",Critical:"SEV1"};
 
 export const INCIDENTS:Binding={
  read:async()=>pageList(reliability("GET","incidents",{query:{page:0,size:100}})),
+ /* The list has no timeline: the incident itself gives it, oldest first. */
+ history:async(key,ctx)=>{const r=await reliability<{timeline?:Record<string,unknown>[]}>("GET","incidents/"+key);if(!r.ok)return [];
+  return (r.data.timeline??[]).map(l=>({at:when(l.at,ctx.lang),by:ctx.who(l.actorId),
+   what:s(l.kind)==="NOTE"?(ctx.lang==="fr"?"Ajout à la chronologie":"Added to the timeline"):word(ctx.lang,l.kind),note:s(l.text)||undefined})).reverse();},
  create:{check:v=>SEV[s(v.sev)]&&s(v.title).trim()&&s(v.impact).trim()?null:"sev",
   run:async v=>relPost("incidents",{title:s(v.title).trim().slice(0,200),severity:SEV[s(v.sev)],serviceKey:null,impact:s(v.impact).trim().slice(0,500)})},
  acts:{

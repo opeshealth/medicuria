@@ -350,7 +350,7 @@ export function TriageCommandPanel({screen}:{screen:TriageCommandScreen}){
    {(stage==="PRIORITIZED"||stage==="ASSIGNED"&&(!prog||!prog.handover.requested))&&<div className={cx.group}><h3>{t.x.requestGroup}</h3>
     {denied.has("handover")?<p className={styles.warning} role="note">{t.x.noRole}</p>:<>
     <div className={styles.grid}>
-     <StaffPicker id="s05-cl" label={t.s05.clinician} value={f.clinician} onChange={(v,entry)=>{set("clinician")(v.trim().toLowerCase());setPickedName(entry?.name??"");}} lang={lang} required/>
+     <StaffPicker id="s05-cl" accountOnly label={t.s05.clinician} value={f.clinician} onChange={(v,entry)=>{set("clinician")(v.trim().toLowerCase());setPickedName(entry?.name??"");}} lang={lang} required/>
      <label className={styles.field} htmlFor="s05-dest">{t.s05.destination}<input id="s05-dest" value={f.destination} maxLength={128} autoComplete="off" onChange={e=>set("destination")(e.target.value)}/></label>
      <label className={styles.field} htmlFor="s05-note">{t.s05.note}<input id="s05-note" value={f.note} maxLength={2000} autoComplete="off" onChange={e=>set("note")(e.target.value)}/></label>
     </div>

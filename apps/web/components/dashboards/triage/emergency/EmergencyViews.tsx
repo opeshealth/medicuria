@@ -25,7 +25,7 @@ import {useMeasureAgain} from "../../../../lib/triage/use-measure-again";
 import {KINDS,TAGS,TAG_TONE,DISPOSITIONS,useCasualtyHistory,useCommand,useMass,type Casualty,type Level} from "./ed-m29";
 import {edForm} from "./ed-forms";
 import {useThroughput} from "./useEdAdt";
-import {useEd,useTrEd} from "./ed-context";
+import {useEd,useTrEd,waitingEmergency} from "./ed-context";
 import {DeathRegister} from "../../../deaths/DeathRegister";
 import {MODE_WORDS,OUTCOME_WORDS,SEX_KEYS,useBoard,word} from "./ed-events";
 import {staffName,useStaffNames} from "../../../notes/use-staff-names";
@@ -163,7 +163,7 @@ function ReportsBody(){
  const rows=useMemo(()=>flatRows(data.responses,facility,lang),[data.responses,facility,lang]);
  const byPrio=(labels??[]).map(l=>[L==="fr"?l.fr:l.en,queue.filter(r=>r.priorityCode===l.code).length] as [string,number]).concat([[t.notTriaged,queue.filter(r=>!r.priorityCode).length]]).filter(x=>x[1]);
  const stages=["ARRIVED","WAITING","CALLED","ASSESSING","ASSESSED","PRIORITIZED","ASSIGNED","HANDED_OVER","CLOSED"].map(s=>[t[("st"+s) as keyof typeof t] as string,queue.filter(r=>r.stage===s).length] as [string,number]).filter(x=>x[1]);
- const registerRows=queue.map(r=>[labelOf(r),showTime(r.arrivedAt),nameOf(r.patientId),r.emergency&&!r.priorityCode?t.emergencyWord:priorityName(r.priorityCode)??t.notTriaged,t[("st"+r.stage) as keyof typeof t] as string]);
+ const registerRows=queue.map(r=>[labelOf(r),showTime(r.arrivedAt),nameOf(r.patientId),waitingEmergency(r)&&!r.priorityCode?t.emergencyWord:priorityName(r.priorityCode)??t.notTriaged,t[("st"+r.stage) as keyof typeof t] as string]);
  const head=[tr("No.","N°"),tr("Arrived","Arrivée"),tr("Patient","Patient"),tr("Priority","Priorité"),tr("Stage","Étape")];
  const flow=useThroughput(true,1);
  const flowBars:[string,number][]=flow&&typeof flow==="object"?([[tr("Admitted","Admis"),flow.admissions],[tr("Discharged","Sortis"),flow.discharged],[tr("Transferred out","Transférés"),flow.transfersOut],[tr("Died","Décédés"),flow.deceased]] as [string,number|null][]).filter((x):x is [string,number]=>x[1]!==null):[];

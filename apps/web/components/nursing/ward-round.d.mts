@@ -42,6 +42,8 @@ export function checksFor(role:Role,plan:Plan|null|undefined):{ids:CheckId[];pla
 export function listedChecks(plan:Plan|null|undefined):Map<CheckId,PlanCheck>;
 export function toCheckToday(plan:Plan|null|undefined):{kind:CheckId;dueAt:string|null}[];
 export function ordersOf(plan:Plan|null|undefined):{kind:CheckId;reason:string|null;dueAt:string|null}[];
+/** The set of vital signs that makes a bed "Done": saved on this page, or kept on the bed board; null when none counts any more. */
+export function vitalsDone(row:{lastNews2At?:string|null;lastNews2?:number|null;nextRoundDueAt?:string|null},here:{at:number;readings:string}|undefined,now?:number,dayOf?:(iso:string)=>string):{at:number;readings:string}|null;
 export function vitalsTime(nextRoundDueAt:string|null|undefined,plan:Plan|null|undefined):string|null|undefined;
 export function vitalsDueCount(times:readonly (string|null|undefined)[],now?:number):number|null;
 export function overdue(dueAt:string|null|undefined,now?:number):boolean;

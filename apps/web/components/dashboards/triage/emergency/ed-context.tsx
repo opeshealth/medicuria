@@ -12,6 +12,7 @@ import {setPatientHandoff} from "../../../encounters/patient-handoff";
 import {workspaceNavigationIntent} from "../../../../lib/app-shell/navigation-intent";
 import {SCREENS,caseRoute,durationText,queueRowTone,screenRoute,waitMinutes,type AcuityLabel,type QueueRow} from "../../../../lib/dashboards/triage.mjs";
 import {WAITING_TEXT,type OpenedArrival,type WaitingArrival} from "../../../../lib/triage/waiting-arrivals.mjs";
+import {showsEmergency} from "../../../../lib/triage/waiting-arrivals.mjs";
 import {waitsForPayment} from "../../../../lib/triage/next-patient.mjs";
 import {BEING_TRIAGED,WAITS_DOCTOR,stepWords,triageStepOf} from "../../../../lib/triage/emergency-record.mjs";
 import type {EmText,Lang} from "./emergency-text";
@@ -47,9 +48,11 @@ export function hasLeft(r:QueueRow,c:EdCaseState|undefined):boolean{
  return finished(c)||(LEFT.has(r.stage)&&!(c&&(c.stage||c.outcome)));
 }
 
+/** An emergency on the record, or one that reception sent and nobody has looked at yet. */
+export const waitingEmergency=(r:QueueRow)=>r.emergency||!r.priorityCode&&BEFORE_CALL.has(r.stage)&&showsEmergency(r);
 /** Colour from what is stored: the emergency flag, else the rank of the priority in the hospital's own policy. Never from the word. */
 export function priorityTone(r:QueueRow,labels:AcuityLabel[]|null|undefined):PillTone{
- if(r.emergency)return "crit";
+ if(waitingEmergency(r))return "crit";
  if(!r.priorityCode)return "warn";
  const i=(labels??[]).findIndex(l=>l.code===r.priorityCode);
  return i<0?"rou":i<2?"urg":i===2?"warn":"rou";
@@ -61,7 +64,7 @@ export function stageTone(r:QueueRow):PillTone{
  if(BEING_STAGES.has(r.stage))return "rou";
  return "warn";
 }
-export const isUrgentRow=(r:QueueRow)=>queueRowTone(r)==="urgent"||r.safetyHold||r.manualEscalation;
+export const isUrgentRow=(r:QueueRow)=>queueRowTone(r)==="urgent"||waitingEmergency(r)&&BEFORE_CALL.has(r.stage)||r.safetyHold||r.manualEscalation;
 const qs=(screen:string,caseId:string,patientId:string)=>screenRoute(screen)+"?"+new URLSearchParams({patient:patientId,case:caseId}).toString();
 /** The existing screen that does the next step for this row. Before the triage is signed that is the triage form of this patient: it calls and starts by itself. */
 export function targetOf(r:QueueRow){
@@ -111,7 +114,8 @@ export function OpenCase({r,label}:{r:QueueRow;label?:string}){
 }
 export function PriorityPill({r}:{r:QueueRow}){
  const ed=useEd();
- return r.emergency||r.priorityCode?<Pill tone={priorityTone(r,ed.labels)} icon={r.emergency?Siren:undefined}>{r.emergency&&!r.priorityCode?ed.t.emergencyWord:ed.priorityName(r.priorityCode)}</Pill>:<Pill tone="warn">{ed.t.notTriaged}</Pill>;
+ const urgent=waitingEmergency(r);
+ return urgent||r.priorityCode?<Pill tone={priorityTone(r,ed.labels)} icon={urgent?Siren:undefined}>{urgent&&!r.priorityCode?ed.t.emergencyWord:ed.priorityName(r.priorityCode)}</Pill>:<Pill tone="warn">{ed.t.notTriaged}</Pill>;
 }
 export function StagePill({r}:{r:QueueRow}){
  const {t,L,states}=useEd();

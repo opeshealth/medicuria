@@ -203,12 +203,12 @@ form.card{padding:20px}
 .root.root .bedTile{display:block;border:1px solid var(--border-strong);border-radius:9px;background:var(--surface);padding:10px;min-height:104px;text-align:left;cursor:pointer}
 .root.root .bedTile[data-kind="occupied"]{background:var(--selected-bg)}
 .root.root .bedTile[data-kind="reserved"]{background:var(--warning-bg)}
-.root.root .bedTile[data-kind="cleaning"]{background:var(--surface-subtle)}
+.root.root .bedTile:is([data-kind="cleaning"],[data-kind="out"]){background:var(--surface-subtle)}
 .bedState{font-size:12px;font-weight:700}
 .bedState[data-kind="free"]{color:var(--success-fg)}
 .bedState[data-kind="reserved"]{color:var(--warning-fg)}
 .bedState[data-kind="occupied"]{color:var(--navy)}
-.bedState[data-kind="cleaning"]{color:var(--text-muted)}
+.bedState:is([data-kind="cleaning"],[data-kind="out"]){color:var(--text-muted)}
 .bedLine{display:block;margin-top:12px}
 .bedWho{display:flex;gap:8px;margin-top:8px}
 

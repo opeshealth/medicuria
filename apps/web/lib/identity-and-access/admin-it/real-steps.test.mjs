@@ -91,6 +91,28 @@ test("a list the form needs that was not read stops the form with a reason", asy
   assert.deepEqual(await app().B.privileges.create.load(), {code: "list_not_read"});
 });
 
+test("an empty procedure list is said as such, not as a list that could not be read", async () => {
+  const people = [["p1", "Awa Test"]];
+  assert.deepEqual(await app({people, procedures: {items: []}}).B.privileges.create.load(), {code: "no_procedures"});
+  assert.deepEqual(await app({people}).B.privileges.create.load(), {code: "list_not_read"});
+  assert.equal(app().load(path.join(here, "refusals.ts")).SAYS.no_procedures?.length, 2);
+});
+
+test("the lines added to an incident are read back for its history, newest first", async () => {
+  const line = (text, at, kind = "NOTE") => ({kind, text, actorId: "p1", at});
+  const {B} = app({"incidents/i1": {id: "i1", timeline: [line("Printer checked", "2026-12-24T08:00:00Z"), line("Printer replaced", "2026-12-24T09:00:00Z")]}});
+  const read = await B.incidents.history("i1", ctx);
+  assert.deepEqual(read.map(l => [l.by, l.what, l.note]), [["who:p1", "Added to the timeline", "Printer replaced"], ["who:p1", "Added to the timeline", "Printer checked"]]);
+  assert.deepEqual(await B.incidents.history("gone", ctx), []);
+});
+
+test("a noted room keeps one language after its last step is read", async () => {
+  const noted = [{recordRef: "r1", step: "start", toState: "DRAFT", values: {code: "CR1", name: "Room 1", parent: "Medicine|Médecine"}, actorId: "p1", recordedAt: "2026-12-24T08:00:00Z"}];
+  const {B} = app({"M29/hierarchy": {nodes: []}}, noted);
+  assert.equal((await rows(B.locations))[0].v.parent, "Medicine");
+  assert.equal((await rows(B.locations, {...ctx, lang: "fr"}))[0].v.parent, "Médecine");
+});
+
 test("Request access asks the identity service for the rights of one job for some days; a retry is the same request", async () => {
   const lists = {people: [["p1", "Awa Test"]], "staff-jobs": {jobs: [{code: "nurse", name_en: "Nurse", name_fr: "Infirmier", permissions: ["m1:read", "m2:write"]}]}, "my-authorities": {requestsAddToJob: true}};
   const {B, sent} = app({...lists, "POST requests": {ok: false, status: 0, code: "grant_admin_unavailable"}});

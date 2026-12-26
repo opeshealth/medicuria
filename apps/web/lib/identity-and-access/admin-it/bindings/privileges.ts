@@ -28,7 +28,9 @@ export const PRIVILEGES:Binding={
   "Un privilège est demandé pour une personne et un acte de la liste de l’hôpital ; une autre personne le décide."],
  create:{
   load:async()=>{const [names,list]=await Promise.all([readPeople(),screensList("procedures")]);
-   if(!names.size||!list.ok||!list.items.length)return {code:"list_not_read"};
+   if(!names.size||!list.ok)return {code:"list_not_read"};
+   /* An empty list was read well: the hospital has not filled it in yet, and trying again would not help. */
+   if(!list.items.length)return {code:"no_procedures"};
    people=choices([...names].map(([id,en])=>({id,en})));
    procedures=choices((list.items as string[]).map(c=>({id:c,en:word("en",c),fr:word("fr",c),also:c})));
    return {fields:[...SPEC.screens.privileges.f.map(f=>f.k==="name"?{...f,type:"select" as const,opts:people.opts}:f.k==="proc"?{...f,type:"select" as const,opts:procedures.opts}:f),

@@ -18,6 +18,7 @@ export const SAYS:Record<string,Bi>={
  no_earlier_version:["There is no earlier version to go back to.","Il n’y a pas de version précédente à remettre."],
  choose_from_list:["Choose from the list.","Choisissez dans la liste."],
  list_not_read:["A list this form needs could not be read. Nothing was sent. Try again.","Une liste nécessaire à ce formulaire n’a pas pu être lue. Rien n’a été envoyé. Réessayez."],
+ no_procedures:["The hospital’s list of procedures is still empty, so no privilege can be asked for yet. It is filled in during installation, not on a page: ask the team that installs Medicuria.","La liste des actes de l’hôpital est encore vide : aucun privilège ne peut être demandé pour l’instant. Elle est remplie à l’installation, pas sur une page : adressez-vous à l’équipe qui installe Medicuria."],
  maker_checker_denied:ANOTHER,self_approval_denied:ANOTHER,second_person_required:ANOTHER,
  self_review_denied:["You cannot review your own access.","Vous ne pouvez pas revoir votre propre accès."],
  permission_denied:NO_RIGHT,capability_denied:NO_RIGHT,

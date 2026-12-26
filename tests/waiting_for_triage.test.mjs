@@ -3,7 +3,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {readFileSync} from "node:fs";
-import {WAITING_TEXT,caseIdOf,commandIdOf,mergeByArrival,openWaitingArrival,parseWaitingArrivals,withoutQueued} from "../apps/web/lib/triage/waiting-arrivals.mjs";
+import {WAITING_TEXT,caseIdOf,commandIdOf,mergeByArrival,openWaitingArrival,parseWaitingArrivals,saidEmergencyIn,showsEmergency,emergencyFirst,withoutQueued} from "../apps/web/lib/triage/waiting-arrivals.mjs";
+import {nextForTriage,waitsForPayment} from "../apps/web/lib/triage/next-patient.mjs";
 import {parseArrival} from "../apps/web/lib/triage-arrival.mjs";
 
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
@@ -40,6 +41,30 @@ test("the waiting arrivals join the queue in the order the patients came, withou
 test("the ids come from the arrival, so every press names the same case, and the web service accepts them",()=>{
  assert.equal(caseIdOf(A),A);assert.equal(commandIdOf(A),"3f2a6c1e-8b4d-8e2f-9a1b-0c2d3e4f5a6b");
  assert.ok(parseArrival({patientId:P,caseId:caseIdOf(A),commandId:commandIdOf(A)}));
+});
+// Found on the demo, 26 December 2026: reception sent a patient as an emergency and the triage list showed "Awaiting triage" on its last page.
+test("a patient reception sends as an emergency is marked, first in the list, and never asked to pay first",()=>{
+ const {rows}=parseWaitingArrivals({arrivals:[arrival(),arrival({arrivalId:B,patientId:Q,queueNumber:2,recordedAt:"2026-12-22T09:00:00Z",visitType:"EMERGENCY"})]});
+ assert.deepEqual(rows.map(r=>r.saidEmergency),[undefined,true]);
+ assert.deepEqual(emergencyFirst(rows).map(r=>r.arrivalId),[B,A],"before who came earlier");
+ const day=()=>"d",row=x=>({stage:"ARRIVED",arrivedAt:"2026-12-22T09:00:00Z",emergency:false,firstLook:null,...x});
+ const early=row({arrivedAt:"2026-12-22T07:00:00Z"}),said=row({saidEmergency:true,paymentCleared:false});
+ assert.equal(waitsForPayment(said),false);assert.equal(nextForTriage([early,said],"d",day),said,"Take next");
+ assert.equal(parseWaitingArrivals({arrivals:[arrival(),arrival({arrivalId:B,recordedAt:"2026-12-22T09:00:00Z",visitType:"EMERGENCY"})]}).rows[0].saidEmergency,true,"a second ticket of the same patient keeps the mark");
+});
+test("the mark stays on the case opened from the arrival, until the nurse's own first look",()=>{
+ const all=[arrival({visitType:"EMERGENCY",awaitingTriage:false}),arrival({arrivalId:B,visitType:"NEW_PROBLEM"}),null];
+ assert.equal(saidEmergencyIn(all,A),true);assert.equal(saidEmergencyIn(all,A.toUpperCase()),true);assert.equal(saidEmergencyIn(all,B),false);assert.equal(saidEmergencyIn(null,A),false);
+ assert.equal(showsEmergency({emergency:false,firstLook:null,saidEmergency:true}),true);
+ assert.equal(showsEmergency({emergency:false,firstLook:"NO_EMERGENCY_SIGNS",saidEmergency:true}),false,"the nurse has looked");
+ assert.equal(showsEmergency({emergency:false,firstLook:"EMERGENCY"}),true);assert.equal(showsEmergency({emergency:true}),true);assert.equal(showsEmergency({emergency:false}),false);
+});
+test("every triage list uses the mark for what it shows, never for the start steps",()=>{
+ const nurse=read("apps/web/components/nursing/NurseTriage.tsx");
+ assert.match(nurse,/const canStart=.*urgent\(r\)/);assert.doesNotMatch(nurse.match(/const canStart=.*/)[0],/said|shows/);
+ assert.match(nurse,/const urgent=\(r:Row\)=>r\.emergency\|\|r\.firstLook==="EMERGENCY";/,"the service's own answer, unchanged");
+ assert.match(nurse,/by\.filter\(showsEmergency\)/);
+ for(const f of ["components/dashboards/nurse/NurseDashboard.tsx","components/dashboards/triage/emergency/EmergencyWorkspace.tsx","app/workforce/clinical/TriageQueueWorkspace.tsx"])assert.match(read("apps/web/"+f),/saidEmergency/,f);
 });
 /** A small service: keeps one case per id, and can lose the reply after recording. */
 function service({lose=false,refuse=0,existing=null}={}){

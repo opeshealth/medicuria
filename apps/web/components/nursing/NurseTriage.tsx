@@ -26,7 +26,7 @@ import {patientRef} from "../../lib/dashboards/nurse.mjs";
 import {csrfHeader} from "../../lib/clinical-bff";
 import {uuidV4} from "../../lib/uuid";
 import {useWaitingArrivals} from "../../lib/triage/use-waiting-arrivals";
-import {WAITING_TEXT,mergeByArrival,saidAtReception,type WaitingArrival} from "../../lib/triage/waiting-arrivals.mjs";
+import {WAITING_TEXT,mergeByArrival,saidAtReception,saidEmergencyIn,showsEmergency,type WaitingArrival} from "../../lib/triage/waiting-arrivals.mjs";
 import {waitText} from "../../lib/wait-text";
 import {emergencyCodes,priorityWords,routineCodes} from "../../lib/triage/next-patient.mjs";
 import {MoreDetails} from "../lab/MoreDetails";
@@ -58,7 +58,7 @@ import {NurseTriageAgain} from "./NurseTriageAgain";
 // <total-nurse-3> end
 
 type Lang="en"|"fr";
-type Row={patientId:string;caseId:string;stage:string;revision:number;station:string|null;arrivedAt:string;paused:boolean;safetyHold:boolean;manualEscalation?:boolean;emergency:boolean;firstLook:string|null;paymentCleared?:boolean|null;/** Absent from an older service. */visitReason?:string|null;paymentState?:string|null;
+type Row={patientId:string;caseId:string;stage:string;revision:number;station:string|null;arrivedAt:string;paused:boolean;safetyHold:boolean;manualEscalation?:boolean;emergency:boolean;/** What reception said, for the lists only: never for calling or starting. */saidEmergency?:boolean;firstLook:string|null;paymentCleared?:boolean|null;/** Absent from an older service. */visitReason?:string|null;paymentState?:string|null;
  /** Registered at reception and waiting for triage; the case is opened by the "Triage" press. */arrival?:WaitingArrival};
 type Point={pointId:string;nameEn:string;nameFr:string;active:boolean}&RoomStaff;
 type Label={code:string;labelEn:string;labelFr:string};
@@ -195,7 +195,7 @@ export function NurseTriage({again:openAgain=false}:{again?:boolean}={}){
  // <total-nurse-3> end
  // Registered at reception, no triage case yet: listed with the queue, in the order they came.
  const {waiting,hidden,unread:arrivalsUnread,arrivals,reload:reloadArrivals,open:openArrival}=useWaitingArrivals(rows,phase==="ready"),w=WAITING_TEXT[L];
- const all:Row[]=mergeByArrival(rows,waiting.map(a=>({patientId:a.patientId,caseId:a.caseId,stage:"ARRIVED",revision:0,station:null,arrivedAt:a.arrivedAt,paused:false,safetyHold:false,emergency:false,firstLook:null,...(a.owes?{paymentCleared:false}:{}),visitReason:a.said[L],arrival:a})));
+ const all:Row[]=mergeByArrival(rows.map(r=>saidEmergencyIn(arrivals,r.caseId)?{...r,saidEmergency:true}:r),waiting.map(a=>({patientId:a.patientId,caseId:a.caseId,stage:"ARRIVED",revision:0,station:null,arrivedAt:a.arrivedAt,paused:false,safetyHold:false,emergency:false,saidEmergency:a.saidEmergency,firstLook:null,...(a.owes?{paymentCleared:false}:{}),visitReason:a.said[L],arrival:a})));
  const who=usePatientIdentities([...all.map(r=>r.patientId),...signedRows.map(r=>r.patientId)]);
  const row=rows.find(r=>r.caseId===sel)??null;
  const allergy=usePatientAllergyStatus(row?.patientId,L);
@@ -263,20 +263,20 @@ export function NurseTriage({again:openAgain=false}:{again?:boolean}={}){
  const stationName=(id:string|null)=>{const x=stations.find(y=>y.id===id);return x?(L==="fr"?x.nameFr:x.nameEn):"";};
  const pointName=(id:string|null|undefined)=>{const x=points.find(y=>y.pointId===id);return x?(L==="fr"?x.nameFr:x.nameEn):"";};
  const urgent=(r:Row)=>r.emergency||r.firstLook==="EMERGENCY";
- const unpaid=(r:Row)=>!urgent(r)&&["ARRIVED","WAITING"].includes(r.stage)&&r.paymentCleared===false;
+ const unpaid=(r:Row)=>!showsEmergency(r)&&["ARRIVED","WAITING"].includes(r.stage)&&r.paymentCleared===false;
  const blocked=(r:Row)=>r.safetyHold||r.paused?"held":unpaid(r)?"payment":"";
  // Waiting for payment never closes the card: the danger signs on it are the first look, a patient can get worse while waiting, and an emergency
  // never waits for payment. A routine patient is still refused at the call until the fee is paid.
  const shut=(r:Row)=>{const why=blocked(r);return why==="payment"?"":why;};
  const feeMissing=(r:Row)=>unpaid(r)&&r.paymentState==="FEE_NOT_CONFIGURED";
- const stateOf=(r:Row):[string,string]=>urgent(r)?[t.emergency,"urg"]:r.safetyHold||r.paused?[t.held,"urg"]:unpaid(r)?[t.cashier,"warn"]:r.stage==="ASSESSING"?[t.being,"rou"]:[t.awaiting,"warn"];
+ const stateOf=(r:Row):[string,string]=>showsEmergency(r)?[t.emergency,"urg"]:r.safetyHold||r.paused?[t.held,"urg"]:unpaid(r)?[t.cashier,"warn"]:r.stage==="ASSESSING"?[t.being,"rou"]:[t.awaiting,"warn"];
  const open=all.filter(r=>OPEN.includes(r.stage));
  // Emergencies first, then the server's order (AGENTS.md section 5); a sorted column applies within that.
  const cols=(r:Row):(string|number)[]=>[name(r.patientId),said[r.caseId]??"",minutesSince(r.arrivedAt,now),stateOf(r)[0],""];
  const listed=useMemo(()=>{
   const f=open.filter(r=>matches(query,name(r.patientId),said[r.caseId],stateOf(r)[0]));
   const by=sort?[...f].sort((a,b)=>{const x=cols(a)[sort.col],y=cols(b)[sort.col];const c=typeof x==="number"&&typeof y==="number"?x-y:String(x).localeCompare(String(y),L);return sort.dir==="asc"?c:-c;}):f;
-  return [...by.filter(urgent),...by.filter(r=>!urgent(r))];
+  return [...by.filter(showsEmergency),...by.filter(r=>!showsEmergency(r))];
  },[open,query,sort,asked,signedRows,who,L,now]);// eslint-disable-line react-hooks/exhaustive-deps
  const paged=usePages(listed,query),due=useMeasureAgain(useMemo(()=>signedRows.filter(r=>r.priorityCode),[signedRows]));
  // TRI-12: past the re-triage time first, then by the hospital's priority rank, then the longest since signing.
@@ -581,7 +581,7 @@ export function NurseTriage({again:openAgain=false}:{again?:boolean}={}){
      {head.map((h,i)=><SortHead key={h} label={h} on={sort?.col===i} dir={sort?.col===i?sort.dir:"asc"} onSort={()=>setSort(p=>p?.col===i?{col:i,dir:p.dir==="asc"?"desc":"asc"}:{col:i,dir:"asc"})}/>)}
      <th scope="col"><MousePointerClick aria-hidden="true" className={s.thIcon}/>{t.action}</th></tr></thead>
     <tbody>{paged.part.map(r=>{const [st,tone]=stateOf(r),why=shut(r),whyId="nt-why-"+r.caseId;
-     return <tr key={r.caseId} data-case-id={r.caseId} data-emergency={urgent(r)||undefined} data-urgent={urgent(r)||undefined}>
+     return <tr key={r.caseId} data-case-id={r.caseId} data-emergency={showsEmergency(r)||undefined} data-urgent={showsEmergency(r)||undefined}>
       <td data-label={t.patient}><b className={s.n}>{name(r.patientId)}</b><small className={s.small}>{[r.arrival?.queueNumber?w.ticket.replace("{n}",String(r.arrival.queueNumber)):stationName(r.station),patientRef(r.patientId)].filter(Boolean).join(" · ")}</small></td>
       <td data-label={t.said}>{said[r.caseId]??<span className={s.dash}>—</span>}</td>
       <td data-label={t.waiting} data-time="">{waitText(minutesSince(r.arrivedAt,now),L)}</td>

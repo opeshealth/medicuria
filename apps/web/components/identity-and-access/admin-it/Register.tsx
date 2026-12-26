@@ -202,9 +202,12 @@ function RecordView({s,page,role,user,row,rights,data,forms,preview,onBack,under
  const title=row.title||row.v[s.f[0].k]||"—";
  const [trail,setTrail]=useState<Trail|null>(null);
  useEffect(()=>{let live=true;void readTrail(page,row.key).then(r=>{if(live)setTrail(r.ok?r.trail:null);});return ()=>{live=false;};},[page,row.key,forms.trailVersion]);
+ /* Lines only the service of this record keeps (the timeline of an incident); read again when a step gave the record a new row. */
+ const [kept,setKept]=useState<Row["log"]>([]);const ctx=data.ctx;
+ useEffect(()=>{let live=true;void BINDINGS[page]?.history?.(row.key,ctx).then(l=>{if(live)setKept(l);},()=>{});return ()=>{live=false;};},[page,row,ctx]);
  const label=(k:string)=>{const f=s.f.find(x=>x.k===k);return f?fieldLabel(f,lang):k;};
  const added=trail?trailLines(trail,lang,data.ctx.who,x=>showTime(x),label,(k,v)=>savedWord(s.f.find(f=>f.k===k),v,lang)):[];
- const log=[...added,...row.log];
+ const log=[...added,...kept,...row.log];
  const files=trail?.files??[];
  const details:[string,ReactNode][]=[...s.f.map(f=>[fieldLabel(f,lang),row.v[f.k]||""] as [string,ReactNode]),...(row.extra??[])];
  const print=()=>preview.open({title:name+" · "+title,sections:[

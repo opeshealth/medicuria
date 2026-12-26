@@ -14,6 +14,7 @@ import {Empty,Table} from "../drawn-work/DrawnWork";
 import {FormDialog,Kv,pick,type FieldSpec,type L} from "../drawn-work/DrawnKit";
 import {w13} from "../drawn-work/words13";
 import {colleague,useStaffNames} from "../notes/use-staff-names";
+import {useCurrentStaff} from "../app-shell/CurrentStaff";
 import {cssdError,newCommand,post,useCssd} from "./cssd-data";
 import {NowInput} from "./NowInput";
 import {facilityInputToIso} from "../dashboards/kit";
@@ -188,7 +189,13 @@ export function ConsentPaper({lang,surgeon}:{lang:L;surgeon:string}){
 export function MedicationCard({caseId,lang,canRecord}:{caseId:string;lang:L;canRecord:boolean}){
  const w=(s:string)=>w13(lang,s);
  const list=useCssd<{items:Medication[]}>(path(caseId,"medications"));
- const staff=useStaffNames();
+ const staff=useStaffNames(),me=useCurrentStaff();
+ // Who gave it: the registered practitioners, or everybody with an account where the job may not read that register (the anaesthetist).
+ // The person at the screen is always in the list and is chosen first.
+ const givers=()=>{const known=staff.people.length?staff.people:staff.others??[];
+  const list=me&&!known.some(p=>p.practitionerId.toLowerCase()===me.toLowerCase())?[{practitionerId:me,displayName:colleague(staff,me)?.displayName??pick(lang,"Myself","Moi-même")},...known]:known;
+  return list.map(p=>[p.practitionerId,p.displayName] as [string,string]).sort((a,b)=>a[1].localeCompare(b[1]));};
+ const myRef=()=>givers().find(g=>g[0].toLowerCase()===me?.toLowerCase())?.[0];
  // at: the time the form opens with. A correction keeps the time already recorded; a new entry starts at this moment and can be changed.
  const [form,setForm]=useState<{command:string;at:string;corrects?:Medication}|null>(null);
  const rows=list.data?.items??[];const corrected=new Set(rows.map(r=>r.correctsId).filter(Boolean));
@@ -206,7 +213,7 @@ export function MedicationCard({caseId,lang,canRecord}:{caseId:string;lang:L;can
     {name:"name",label:w("Medicine or fluid"),required:true,value:form.corrects?.name},{name:"dose",label:pick(lang,"Dose","Dose"),required:true,value:form.corrects?.dose},
     {name:"route",label:pick(lang,"Route","Voie"),type:"select",required:true,options:ROUTES.map(r=>[r[0],pick(lang,r[1],r[2])] as [string,string]),value:form.corrects?.route},
     {name:"day",label:pick(lang,"Date","Date"),type:"date",required:true,value:facilityDayOf(form.at)??""},{name:"at",label:w("Time"),type:"time",required:true,value:facilityClock(form.at)},
-    {name:"by",label:w("Given by"),type:"select",required:true,options:staff.people.map(p=>[p.practitionerId,p.displayName] as [string,string]),value:form.corrects?.givenBy},
+    {name:"by",label:w("Given by"),type:"select",required:true,options:givers(),value:form.corrects?.givenBy??myRef()},
     // Drawn "Allergies checked" (V1315): ticked before a medicine; the service refuses a medicine without it while the hospital's setting is on (default).
     {name:"allergy",label:pick(lang,"Allergies checked before giving the medicine","Allergies vérifiées avant de donner le médicament"),type:"checkbox",value:form.corrects?.allergiesChecked?"1":""},
     ...(form.corrects?[{name:"reason",label:pick(lang,"Reason for the correction","Motif de la correction"),type:"textarea" as const,required:true}]:[])]}
