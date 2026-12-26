@@ -1,7 +1,7 @@
 {
   "schemaVersion": "medicuria.reconciliation.v1",
-  "generatedAtUtc": "2026-12-24T19:04:45+00:00",
-  "mainShaInspected": "00103bfcaf27fb4a50bc6c99a7697c9f3772066d",
+  "generatedAtUtc": "2026-12-26T19:12:05+00:00",
+  "mainShaInspected": "b82557ee729f3c0418a83e5113dd1eaac36771c2",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 0
+    "openPrs": 1
   },
   "activeWork": {
     "claude": {
@@ -225,7 +225,16 @@
       "lastCompleted": "Claude MEGA-600 original PR #100 M01 merged 61d93ed36d1ce5c85d607b3cd1361b9d5ff82472 and #102 M02 merged 34c446a5a0e25a3adc9a58cd8cdf4b99a46893b6. Remaining M04/M05/M06/M16 source+PG tests and 14 unknown evidence dossiers PRs #103-106,#108-121 exact blob sources integrated through merged PR #123 51d274f9a797c7beff58f08ee09fb57414cf0454; 10/10 combined CI green after additive PG R001+R002 authorization overlays applied together. All 18 original overlapping PRs closed with explicit source-integrated (not individually merged) comments, all 20 module registers in main. 99/600 Claude author-reported checkpoints, independent review still pending and unknown modules remain UNKNOWN."
     }
   },
-  "openPullRequests": [],
+  "openPullRequests": [
+    {
+      "number": 699,
+      "title": "fix: allergies and prescriptions work from the first day",
+      "head": "36e0efff4d05900c99df0ad0d9ffdcaabf3f26e6",
+      "branch": "release/live-first-day-2026-12-25",
+      "base": "release/live-2026-12-24",
+      "draft": true
+    }
+  ],
   "modules": [
     {
       "id": "M01",
@@ -252,7 +261,7 @@
     },
     {
       "id": "M02",
-      "codeSignals": 31,
+      "codeSignals": 33,
       "exampleSourcePaths": [
         "services/scheduling-core/db/migration/V001__m02_resource_appointments.sql",
         "services/scheduling-core/db/migration/V002__m02_rescheduling_transition.sql",
@@ -275,7 +284,7 @@
     },
     {
       "id": "M03",
-      "codeSignals": 74,
+      "codeSignals": 76,
       "exampleSourcePaths": [
         "services/clinical-core/db/migration/V035__m03_acuity_policy.sql",
         "services/clinical-core/db/migration/V036__m03_emergency_intake.sql",
@@ -324,7 +333,7 @@
     },
     {
       "id": "M05",
-      "codeSignals": 29,
+      "codeSignals": 32,
       "exampleSourcePaths": [
         "services/clinical-core/db/migration/V025__m05_encounter_diagnoses.sql",
         "services/clinical-core/db/migration/V045__m05_attachment_references.sql",
@@ -370,18 +379,20 @@
     },
     {
       "id": "M07",
-      "codeSignals": 10,
+      "codeSignals": 15,
       "exampleSourcePaths": [
         "services/clinical-core/db/migration/V052__m07_allergy_intolerance_reconciliation.sql",
         "services/clinical-core/db/migration/V1236__m07_m08_allergies_of_merged_records.sql",
         "services/clinical-core/db/migration/V1355__m07_kitchen_feed_asks_for_the_care_consent.sql",
+        "services/clinical-core/db/migration/V1402__m07_shipped_safety_lists.sql",
         "services/clinical-core/db/migration/V141__m07_nutrition_feed_projection.sql",
         "services/clinical-core/db/migration/V142__m07_nutrition_delivery_receipts.sql",
+        "services/clinical-core/db/migration/V1501__m07_allergies_in_words_for_the_kitchen.sql",
         "services/clinical-core/db/migration/V186__m07_nutrition_receipt_patient.sql",
         "services/clinical-core/db/runtime-authority/R052__m07_allergy_intolerance_reconciliation_runtime_scope.sql",
         "services/clinical-core/db/runtime-authority/R1236__m07_m08_allergies_of_merged_records_runtime_scope.sql",
-        "services/clinical-core/db/runtime-authority/R141__m07_nutrition_feed_projection.sql",
-        "services/clinical-core/db/runtime-authority/R142__m07_nutrition_delivery_receipts.sql"
+        "services/clinical-core/db/runtime-authority/R1402__m07_shipped_safety_lists_runtime_scope.sql",
+        "services/clinical-core/db/runtime-authority/R141__m07_nutrition_feed_projection.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -391,7 +402,7 @@
     },
     {
       "id": "M08",
-      "codeSignals": 34,
+      "codeSignals": 39,
       "exampleSourcePaths": [
         "services/clinical-core/db/migration/V060__m08_medication_governance.sql",
         "services/clinical-core/db/migration/V061__m08_medication_orders.sql",
@@ -414,20 +425,20 @@
     },
     {
       "id": "M09",
-      "codeSignals": 14,
+      "codeSignals": 19,
       "exampleSourcePaths": [
         "services/clinical-core/db/migration/V070__m09_medication_administration.sql",
         "services/clinical-core/db/migration/V1060__m09_dose_correction_countersign.sql",
         "services/clinical-core/db/migration/V1161__m09_dose_entry_details_and_bedside_witness.sql",
         "services/clinical-core/db/migration/V1390__m08_m09_doses_controlled_and_second_person.sql",
         "services/clinical-core/db/migration/V147__m08_m09_content_pins.sql",
+        "services/clinical-core/db/migration/V1500__m10_m09_open_handover_and_dose_batch.sql",
+        "services/clinical-core/db/migration/V1507__m08_m09_hospital_witness_list.sql",
         "services/clinical-core/db/migration/V161__m09_controlled_manual_verification.sql",
         "services/clinical-core/db/migration/V162__m06_m09_facility_safety_settings.sql",
         "services/clinical-core/db/migration/V471__m08_interaction_screening_m09_witness_worklist.sql",
         "services/clinical-core/db/runtime-authority/R070__m09_medication_administration_runtime_scope.sql",
-        "services/clinical-core/db/runtime-authority/R1060__m09_dose_correction_countersign_runtime_scope.sql",
-        "services/clinical-core/db/runtime-authority/R1161__m09_bedside_witness_runtime_scope.sql",
-        "services/clinical-core/db/runtime-authority/R1390__m08_m09_doses_controlled_and_second_person_runtime_scope.sql"
+        "services/clinical-core/db/runtime-authority/R1060__m09_dose_correction_countersign_runtime_scope.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -437,7 +448,7 @@
     },
     {
       "id": "M10",
-      "codeSignals": 57,
+      "codeSignals": 69,
       "exampleSourcePaths": [
         "services/clinical-core/db/migration/V080__m10_nursing_task_policy.sql",
         "services/clinical-core/db/migration/V081__m10_nursing_care_plans.sql",
@@ -506,7 +517,7 @@
     },
     {
       "id": "M13",
-      "codeSignals": 37,
+      "codeSignals": 42,
       "exampleSourcePaths": [
         "services/pharmacy-core/db/migration/V001__m13_foundation_governed_configuration_audit.sql",
         "services/pharmacy-core/db/migration/V002__m13_medication_stock_ledger.sql",
@@ -529,7 +540,7 @@
     },
     {
       "id": "M14",
-      "codeSignals": 26,
+      "codeSignals": 28,
       "exampleSourcePaths": [
         "services/operations-core/db/migration/V080__m14_surgery_config_and_audit.sql",
         "services/operations-core/db/migration/V081__m14_theatre_cases.sql",
@@ -598,7 +609,7 @@
     },
     {
       "id": "M17",
-      "codeSignals": 11,
+      "codeSignals": 13,
       "exampleSourcePaths": [
         "services/specialty-core/db/migration/V100__m17_specialty_episode_core.sql",
         "services/specialty-core/db/migration/V101__m17_specialty_configuration_followups_links.sql",
@@ -610,6 +621,7 @@
         "services/specialty-core/db/migration/V109__m17_foreign_key_indexes.sql",
         "services/specialty-core/db/migration/V110__m17_session_handoffs.sql",
         "services/specialty-core/db/migration/V111__m17_planned_sessions.sql",
+        "services/specialty-core/db/migration/V112__m17_one_person_switches_on.sql",
         "services/specialty-core/db/undo/U111__m17_planned_sessions.sql"
       ],
       "sourceEvidence": "located",
@@ -620,7 +632,7 @@
     },
     {
       "id": "M18",
-      "codeSignals": 19,
+      "codeSignals": 23,
       "exampleSourcePaths": [
         "services/portal-core/db/migration/V110__m18_portal_accounts_proxy_grants.sql",
         "services/portal-core/db/migration/V111__m18_portal_transition_guards.sql",
@@ -631,9 +643,9 @@
         "services/portal-core/db/migration/V117__m18_correction_statement_text.sql",
         "services/portal-core/db/migration/V118__m18_policy_named_roles.sql",
         "services/portal-core/db/migration/V119__m18_foreign_key_indexes.sql",
-        "services/portal-core/db/migration/V319__m18_portal_settings_installer_steps.sql",
-        "services/portal-core/db/migration/V320__m18_care_seen_proxy_requests.sql",
-        "services/portal-core/db/migration/V321__m18_profile_requests.sql"
+        "services/portal-core/db/migration/V1571__m18_a_moved_booking_moves_the_appointment.sql",
+        "services/portal-core/db/migration/V1572__m18_one_person_opens_an_account.sql",
+        "services/portal-core/db/migration/V319__m18_portal_settings_installer_steps.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -666,20 +678,20 @@
     },
     {
       "id": "M20",
-      "codeSignals": 21,
+      "codeSignals": 25,
       "exampleSourcePaths": [
         "services/insurance-core/db/migration/V1286__m20_claim_write_off_requests.sql",
         "services/insurance-core/db/migration/V1287__m20_register_case_links.sql",
         "services/insurance-core/db/migration/V1288__m20_payer_answer_carries_its_limit.sql",
         "services/insurance-core/db/migration/V1289__m20_insurer_share_waits_for_billing.sql",
+        "services/insurance-core/db/migration/V1290__m20_who_records_the_insurers_answer.sql",
+        "services/insurance-core/db/migration/V1300__m20_one_officer_and_the_chase.sql",
         "services/insurance-core/db/migration/V130__m20_insurance_claims_schema.sql",
         "services/insurance-core/db/migration/V131__m20_lifecycle_and_immutability_guards.sql",
         "services/insurance-core/db/migration/V133__m20_programmes_claim_relay.sql",
         "services/insurance-core/db/migration/V134__m20_authorization_decider_not_drafter.sql",
         "services/insurance-core/db/migration/V135__m20_policy_named_roles.sql",
-        "services/insurance-core/db/migration/V136__m20_foreign_key_indexes.sql",
-        "services/insurance-core/db/migration/V137__m20_payer_terms_and_refusal.sql",
-        "services/insurance-core/db/migration/V138__m20_rule_review_card_and_reasons.sql"
+        "services/insurance-core/db/migration/V136__m20_foreign_key_indexes.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -715,7 +727,7 @@
     },
     {
       "id": "M22",
-      "codeSignals": 25,
+      "codeSignals": 29,
       "exampleSourcePaths": [
         "services/operations-core/db/migration/V011__m22_scoped_stock_count_review.sql",
         "services/operations-core/db/migration/V025__m22_lots_reorder_adjustments_transfers.sql",
@@ -741,13 +753,15 @@
     },
     {
       "id": "M23",
-      "codeSignals": 5,
+      "codeSignals": 7,
       "exampleSourcePaths": [
         "services/operations-core/db/migration/V013__m23_preventive_maintenance.sql",
         "services/operations-core/db/migration/V018__m23_parts_usage.sql",
         "services/operations-core/db/migration/V030__m23_safety_holds.sql",
         "services/operations-core/db/migration/V1399__m21_m23_who_confirms_the_papers.sql",
-        "services/operations-core/db/undo/U1399__m21_m23_who_confirms_the_papers.sql"
+        "services/operations-core/db/migration/V1640__m23_who_confirms_the_first_inspection.sql",
+        "services/operations-core/db/undo/U1399__m21_m23_who_confirms_the_papers.sql",
+        "services/operations-core/db/undo/U1640__m23_who_confirms_the_first_inspection.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "engineering_source_claimed_needs_system_acceptance",
@@ -760,7 +774,7 @@
     },
     {
       "id": "M24",
-      "codeSignals": 73,
+      "codeSignals": 79,
       "exampleSourcePaths": [
         "services/audit-relay/config/source-extra/m24.hr.sql",
         "services/hr-payroll-core/db/migration/V001__m24_hr_payroll.sql",
@@ -807,7 +821,7 @@
     },
     {
       "id": "M26",
-      "codeSignals": 15,
+      "codeSignals": 19,
       "exampleSourcePaths": [
         "services/nutrition-core/db/migration/V001__m26_nutrition_core.sql",
         "services/nutrition-core/db/migration/V002__m26_outbox_dispatch_state.sql",
@@ -900,7 +914,7 @@
     },
     {
       "id": "M30",
-      "codeSignals": 10,
+      "codeSignals": 12,
       "exampleSourcePaths": [
         "services/clinical-content-core/db/migration/V001__m30_clinical_content.sql",
         "services/clinical-content-core/db/migration/V002__m30_retirement.sql",
@@ -911,7 +925,9 @@
         "services/clinical-content-core/db/migration/V008__m30_reference_categories.sql",
         "services/clinical-content-core/db/migration/V009__m30_operations_reference_and_loinc.sql",
         "services/clinical-content-core/db/migration/V010__m30_foreign_key_indexes.sql",
-        "services/clinical-content-core/db/migration/V562__m30_rule_package_approval_setting.sql"
+        "services/clinical-content-core/db/migration/V562__m30_rule_package_approval_setting.sql",
+        "services/clinical-content-core/db/migration/V563__m30_who_decides_clinical_governance_reviews.sql",
+        "services/clinical-content-core/db/undo/U563__m30_who_decides_clinical_governance_reviews.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
