@@ -112,12 +112,18 @@ const chart={
  [`/api/clinical/longitudinal/${PAT}/${VIS}/note-index`]:{patientId:PAT,encounterId:VIS,data:{notes:[]}},
  [`/api/clinical/longitudinal/${PAT}/${OLD}/note-index`]:{patientId:PAT,encounterId:OLD,data:{notes:[{id:NOTE,title:"Summary",status:"SIGNED",confidential:false}]}},
  [`/api/clinical/longitudinal/${PAT}/${OLD}/notes/${NOTE}`]:{patientId:PAT,encounterId:OLD,data:{id:NOTE,title:"Summary",status:"SIGNED",body:"Acute abdomen since two days.",sections:{}}},
- ["/api/allergies/summary/"+PAT]:{patientId:PAT,assessmentState:"HAS_ALLERGIES",entries:[{substance:{display:"Penicillin"},criticality:"high"}]},
+ ["/api/allergies/proxy/summary/"+PAT]:{patientId:PAT,assessmentState:"HAS_ALLERGIES",entries:[{substance:{display:"Penicillin"},criticality:"high"}]},
  ["/api/medication/proxy/patientOrders/"+PAT]:{items:[{orderId:MED,encounterId:VIS,medication:"Paracetamol 1 g",status:"AUTHORIZED"},{orderId:DRAFT,encounterId:VIS,medication:"Never signed",status:"DRAFT"}]},
  ["/api/medication/proxy/detail/"+MED]:{fhir:{dosageInstruction:[{doseAndRate:[{doseQuantity:{value:1,unit:"g"}}],timing:{code:{text:"every 6 hours"}}}]}},
 };
 const reader=table=>async url=>table[url]===undefined?{ok:false,body:null}:{ok:true,body:table[url]};
 const letter=async(table,ref={id:REF,patientId:PAT})=>Object.fromEntries((await letterSections(ref,"en",reader(table))).flatMap(s=>s.rows.map(([k,v])=>[s.heading+"/"+k,v])));
+test("every address the referral letter reads has a door in the web app",async()=>{
+ const {existsSync,readFileSync:text}=await import("node:fs"),web=new URL("../apps/web/",import.meta.url);
+ const doors=[...text(new URL("lib/referrals/letter.ts",web),"utf8").matchAll(/"\/api\/([a-z-]+)\/([a-z-]+)\//g)].map(m=>m[1]+"/"+m[2]);
+ assert.ok(doors.includes("allergies/proxy")&&doors.length>=5,doors.join());
+ for(const d of doors)assert.ok(existsSync(new URL("app/api/"+d,web)),d);
+});
 test("the referral letter carries the signed summary, the allergies and the medicines of the record",async()=>{
  const l=await letter(chart);
  assert.equal(l["Clinical summary/Summary"],"Acute abdomen since two days.");
@@ -132,7 +138,7 @@ test("a part of the letter that could not be read says Not read, never none",asy
  assert.equal((await letter(noDose))["Medicines/Paracetamol 1 g"],"Dose not read");
 });
 test("no allergy is written only when the record says it was asked, and no medicine only when the list was read",async()=>{
- const l=await letter({...chart,["/api/allergies/summary/"+PAT]:{patientId:PAT,assessmentState:"NOT_ASSESSED",entries:[]},["/api/medication/proxy/patientOrders/"+PAT]:{items:[]}});
+ const l=await letter({...chart,["/api/allergies/proxy/summary/"+PAT]:{patientId:PAT,assessmentState:"NOT_ASSESSED",entries:[]},["/api/medication/proxy/patientOrders/"+PAT]:{items:[]}});
  assert.match(l["Allergies/Allergies"],/not yet assessed/);
  assert.equal(l["Medicines/Medicines"],"No medicine prescribed on the record");
 });

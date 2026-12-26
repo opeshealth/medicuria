@@ -10,9 +10,11 @@ const read=f=>readFileSync(new URL(f,import.meta.url),"utf8").replace(/\r\n/g,"\
 const generated=read("./stock-forms-generated.ts");
 const route=read("../../app/api/operations/proxy/[...segments]/route.ts");
 
+// Forms made on the page from a drawn form: the drawn form they come from must exist.
+const MADE_FROM={"suppliers/listedsup":"newsup"};
 test("every wired form exists in the drawing's generated forms",()=>{
  for(const k of Object.keys(STOCK_WIRES)){const [page,id]=k.split("/");
-  assert.ok(generated.includes(`"${page}"`),page);assert.ok(generated.includes(`"id": "${id}"`),k);}
+  assert.ok(generated.includes(`"${page}"`),page);assert.ok(generated.includes(`"id": "${MADE_FROM[k]??id}"`),k);}
 });
 
 test("a record form needs the record id from the service, never a typed one",()=>{

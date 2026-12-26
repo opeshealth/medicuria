@@ -45,7 +45,7 @@ async function summaryOf(id:string,patient:string,read:Read):Promise<{title:stri
  return null;
 }
 async function allergiesOf(patient:string,lang:Lang,read:Read):Promise<string|null>{
- const r=await read("/api/allergies/summary/"+patient),a=r.ok?readAllergySummary(r.body,patient):null;
+ const r=await read("/api/allergies/proxy/summary/"+patient),a=r.ok?readAllergySummary(r.body,patient):null;
  if(!a||(a.status==="unknown"&&a.why==="unread"))return null;
  if(a.status!=="present")return allergyWords(a,lang);
  const names=[...new Set(a.active.map(e=>allergyName(e)+(allergyName(e)&&e.criticality==="high"?" (!)":"")).filter(Boolean))];

@@ -534,7 +534,8 @@ export async function runSignAndSendCases(openPage,{log=console.log,only=null}={
      assert.equal(await c.ask("__t.type('m03-s03-temperature','39.1')"),"ok");
      await c.press("form button",t.save);
      await c.until("(e=>!!e&&__t.norm(e.textContent)==="+JSON.stringify(t.saved)+")(document.querySelector('#m03-s03-sign [role=status]'))","Saved, said in the sign card");
-     assert.equal(await c.ask("document.activeElement===document.querySelector('#m03-s03-sign [role=status]')"),true,"focus is on the confirmation");
+     // The page moves the focus one frame after the words are shown, so this waits for it.
+     await c.until("document.activeElement===document.querySelector('#m03-s03-sign [role=status]')","focus on the confirmation");
      assert.ok((await c.ask("__t.norm(document.querySelector('[data-m03-recorded-sign=BODY_TEMPERATURE]').innerText)")).includes(t.temp("39.1")),"the saved value is on screen when Saved is said");
      assert.equal(c.state.commands.length,1);
      await c.filledIs([t.signSend],"signing is the next step");
