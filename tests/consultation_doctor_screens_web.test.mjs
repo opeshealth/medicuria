@@ -57,7 +57,7 @@ test("every queue action is one repeatable command, and a lost reply offers Try 
  assert.match(queue,/sendQueueCommand\(command,body=>postQueueAction\(command\.entryId,body\)\)/);
  assert.match(queue,/function tryAgain\(\)\{const last=kept\.current;if\(last\)void send\(last\.entry,last\.command\);\}/);
  assert.doesNotMatch(queue+chart,/expectedRevision:/,"no screen builds a queue action by hand");
- assert.match(queue,/const fresh=await load\([^;]*\);sending\.current=false/,"the queue is read again after every answer");
+ assert.match(queue,/let fresh=await load\([^;]*\);[\s\S]{0,700}sending\.current=false/,"the queue is read again after every answer");
  assert.match(queue,/const why=refusalReason\(outcome,after,me\)/,"the sentence for an action that was not recorded follows the queue as read after the answer");
 });
 

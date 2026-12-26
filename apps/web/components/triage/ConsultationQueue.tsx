@@ -376,7 +376,14 @@ export function ConsultationQueue({lang,onRead,reload,headerAction,otherDay=fals
   if(outcome.kind!=="unreachable")kept.current=null;
   const done=outcome.kind==="done";
   // The queue is read again after every answer, so a refusal or a changed ticket is shown against the current list.
-  const fresh=await load(done&&(action==="COMPLETE"||action==="REMOVE"||action==="SEND_TO")?entry.entryId:undefined);sending.current=false;setBusy("");
+  let fresh=await load(done&&(action==="COMPLETE"||action==="REMOVE"||action==="SEND_TO")?entry.entryId:undefined);
+  // On a slow minute the first read can fail as well, or come before the start is seen: a lost START is looked for up to three times more.
+  const startedByMe=(e:Entry|null|undefined)=>!!me&&e?.state==="IN_CONSULTATION"&&e.startedBy?.toLowerCase()===me.toLowerCase();
+  for(let n=0;n<3&&action==="START"&&outcome.kind==="unreachable"&&me&&fresh?.entries.find(e=>e.entryId===entry.entryId)?.state!=="IN_CONSULTATION";n++){
+   await new Promise(done=>setTimeout(done,2000));
+   fresh=await load()??fresh;
+  }
+  sending.current=false;setBusy("");
   setFinishing(null);setStepping(null);
   // A finished consultation moves to "Completed".
   if(done&&(action==="COMPLETE"||action==="SEND_TO")&&!onPage)void readLater();
@@ -388,7 +395,7 @@ export function ConsultationQueue({lang,onRead,reload,headerAction,otherDay=fals
   // The sentence depends on what the queue says now: the ticket as read after the answer, none when it has left, unknown when unread.
   const after=fresh?fresh.entries.find(e=>e.entryId===entry.entryId)??null:undefined;
   // The answer was lost but the queue shows this patient in consultation with this very doctor: the press worked, so the consultation opens as it would have.
-  if(action==="START"&&outcome.kind==="unreachable"&&me&&after?.state==="IN_CONSULTATION"&&after.startedBy?.toLowerCase()===me.toLowerCase()){
+  if(action==="START"&&outcome.kind==="unreachable"&&after&&startedByMe(after)){
    kept.current=null;setSaid({code:"done",action,entry});
    if(prepareChart(after,{encounterId:after.encounterId??null})){wantFocus.current=null;setGo(CLINICAL_WORKSPACE_ROUTE);}
    return;
