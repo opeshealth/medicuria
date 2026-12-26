@@ -2,11 +2,11 @@
 import type {ProfileValues} from "../../lib/facility-configuration/facility-settings";
 
 export type Locale="en"|"fr";
-export type SectionKey="profile"|"structure"|"identity"|"clinical"|"billing"|"documents"|"users"|"support"|"approvals";
+export type SectionKey="profile"|"structure"|"identity"|"clinical"|"billing"|"documents"|"users"|"support"|"approvals"|"access"|"system";
 
 export const AREA={
  en:{
-  pageTitle:"Hospital settings",index:"Settings sections",intro:"Every rule this hospital can change is listed here, section by section. Each section is saved on its own.",
+  pageTitle:"Settings",index:"Settings categories",intro:"Everything this hospital decides, in one place.",
   find:"Find a setting",results:"Settings found",noResults:"No setting matches this search.",clearSearch:"Clear search",
   refresh:"Refresh",retry:"Try again",
   loadingPage:"Loading the hospital settings…",signin:"Sign in again to see the hospital settings.",signinLink:"Sign in",
@@ -18,9 +18,19 @@ export const AREA={
   clinical:"Clinical rules",clinicalNote:"Triage, observations, laboratory, imaging, pharmacy and theatre rules. Clinical values need a second person before they are used.",
   billing:"Billing and currency",billingNote:"The currency of the hospital, billing documents and insurance rules.",
   documents:"Documents and printing",documentsNote:"Logo, seal and contact details on prints, and document rules.",
-  users:"Users and roles",usersNote:"Staff access, staff records and privacy rules.",
-  support:"Support services",supportNote:"Stores, purchasing, maintenance, transport, mortuary, reports, messages and health programmes.",
+  users:"Staff, payroll and privacy",usersNote:"Human resources, payroll and privacy rules.",
+  support:"Stores and support services",supportNote:"Stores, purchasing, maintenance, transport, mortuary and health programmes.",
   approvals:"Awaiting approval",approvalsNote:"Changes that need a second person before they take effect.",
+  // one settings page (27 December 2026)
+  searchHint:"For example: payment, PIN, discount",sectionPick:"Category",areaPick:"Area",access:"Sign-in and access",accessNote:"Sign-in, screen lock and who may open what.",
+  system:"Messages, reports and system",systemNote:"Alerts and messages, reports, links with other systems, devices and recovery.",
+  areaProfile:"Name, language and formats",areaCurrency:"Currency",areaPrints:"Logo, seal and contact details",areaTree:"Departments and wards",areaPoints:"Consultation points",areaQuestions:"Arrival questions",areaRooms:"Wards and beds list",areaGovernance:"Clinical review rules",programmes:"Health programmes",
+  show:"Show",all:"All",mine:"I can change",different:"Not standard",noneInFilter:"No setting here matches this choice.",showAll:"Show all",
+  on:"On",off:"Off",whenOff:"When off",standardShort:"Standard",allowedShort:"Allowed",openShort:"Open",failedShort:"Not loaded",entry1:"1 entry",switches:"On or off",values:"Values and choices",lists:"Lists and longer forms",elsewhere:"Kept on another page",areaMore:"More hospital rules",areaCodes:"Recovery codes and other access rules",hiddenShort:"Not shown to your job",restore:"Use the standard value",
+  whyShort:"Reason for the change",whyHint:"At least {n} characters. It is recorded with your name.",whyNeed:"Write the reason, in at least {n} characters.",whyPick:"Choose the reason.",valueNeed:"Check the value.",was:"Now",willBe:"New",
+  safetyNow:"This switches off an automatic safety check that protects patients.",waitsNow:"A second person must approve it before it is used.",atOnce:"It applies as soon as you save it.",
+  leaveTitle:"Leave without saving?",leaveBody:"The change you started is not saved.",leave:"Leave",stay:"Stay",
+  areaDenied:"Your job cannot read the values of this area.",areaFailed:"The departments could not be read. Refresh the page to try again.",
   // profile forms
   profileLegend:"Name, language and formats",currencyLegend:"Currency",printLegend:"Contact details on prints",brandLegend:"Logo and seal",
   reason:"Reason for the change",reasonHint:"At least 3 characters. It is kept with the change.",
@@ -78,7 +88,7 @@ export const AREA={
   cfgChange:"Departments and services: {name}",
  },
  fr:{
-  pageTitle:"Paramètres de l’hôpital",index:"Sections des paramètres",intro:"Chaque règle que cet hôpital peut modifier figure ici, section par section. Chaque section s'enregistre séparément.",
+  pageTitle:"Paramètres",index:"Catégories de paramètres",intro:"Tout ce que cet hôpital décide, en un seul endroit.",
   find:"Chercher un paramètre",results:"Paramètres trouvés",noResults:"Aucun paramètre ne correspond à cette recherche.",clearSearch:"Effacer la recherche",
   refresh:"Actualiser",retry:"Réessayer",
   loadingPage:"Chargement des paramètres de l'hôpital…",signin:"Reconnectez-vous pour voir les paramètres de l'hôpital.",signinLink:"Se connecter",
@@ -90,9 +100,18 @@ export const AREA={
   clinical:"Règles cliniques",clinicalNote:"Règles de triage, d'observations, de laboratoire, d'imagerie, de pharmacie et de bloc. Les valeurs cliniques exigent une seconde personne avant d'être utilisées.",
   billing:"Facturation et devise",billingNote:"La devise de l'hôpital, les documents de facturation et les règles d'assurance.",
   documents:"Documents et impression",documentsNote:"Logo, sceau et coordonnées sur les impressions, et règles des documents.",
-  users:"Utilisateurs et rôles",usersNote:"Accès du personnel, dossiers du personnel et règles de confidentialité.",
-  support:"Services de soutien",supportNote:"Magasins, achats, maintenance, transport, morgue, rapports, messages et programmes de santé.",
+  users:"Personnel, paie et confidentialité",usersNote:"Ressources humaines, paie et règles de confidentialité.",
+  support:"Magasins et services de soutien",supportNote:"Magasins, achats, maintenance, transport, morgue et programmes de santé.",
   approvals:"En attente d'approbation",approvalsNote:"Modifications qui exigent une seconde personne avant de prendre effet.",
+  searchHint:"Par exemple : paiement, code PIN, remise",sectionPick:"Catégorie",areaPick:"Domaine",access:"Connexion et accès",accessNote:"Connexion, verrouillage de l’écran et droits d’accès.",
+  system:"Messages, rapports et système",systemNote:"Alertes et messages, rapports, liens avec d’autres systèmes, appareils et reprise.",
+  areaProfile:"Nom, langue et formats",areaCurrency:"Devise",areaPrints:"Logo, sceau et coordonnées",areaTree:"Services et unités",areaPoints:"Points de consultation",areaQuestions:"Questions à l’arrivée",areaRooms:"Liste des unités et des lits",areaGovernance:"Règles de revue clinique",programmes:"Programmes de santé",
+  show:"Afficher",all:"Tous",mine:"Je peux modifier",different:"Hors standard",noneInFilter:"Aucun paramètre ne correspond à ce choix.",showAll:"Tout afficher",
+  on:"Activé",off:"Désactivé",whenOff:"Si désactivé",standardShort:"Standard",allowedShort:"Autorisé",openShort:"Ouvrir",failedShort:"Non chargé",entry1:"1 entrée",switches:"Activé ou désactivé",values:"Valeurs et choix",lists:"Listes et formulaires",elsewhere:"Gérés sur une autre page",areaMore:"Autres règles de l’hôpital",areaCodes:"Codes de récupération et autres règles d’accès",hiddenShort:"Non visible pour votre poste",restore:"Reprendre la valeur standard",
+  whyShort:"Motif de la modification",whyHint:"Au moins {n} caractères. Il est enregistré avec votre nom.",whyNeed:"Écrivez le motif, en au moins {n} caractères.",whyPick:"Choisissez le motif.",valueNeed:"Vérifiez la valeur.",was:"Actuel",willBe:"Nouveau",
+  safetyNow:"Ceci désactive un contrôle de sécurité automatique qui protège les patients.",waitsNow:"Une seconde personne doit l’approuver avant son utilisation.",atOnce:"La modification s’applique dès l’enregistrement.",
+  leaveTitle:"Quitter sans enregistrer ?",leaveBody:"La modification commencée n’est pas enregistrée.",leave:"Quitter",stay:"Rester",
+  areaDenied:"Votre poste ne permet pas de lire les valeurs de ce domaine.",areaFailed:"Les services n’ont pas pu être lus. Actualisez la page pour réessayer.",
   profileLegend:"Nom, langue et formats",currencyLegend:"Devise",printLegend:"Coordonnées sur les impressions",brandLegend:"Logo et sceau",
   reason:"Motif de la modification",reasonHint:"Au moins 3 caractères. Il est conservé avec la modification.",
   save:"Enregistrer",saving:"Enregistrement…",discard:"Annuler les modifications",
@@ -147,13 +166,14 @@ export const AREA={
  }
 } satisfies Record<Locale,Record<string,string>>;
 
-/** Which section of the settings area holds the settings of each work area. Anything not listed goes to Support services. */
+/** Which section of the settings area holds the settings of each work area. Anything not listed goes to Stores and support services. */
 export const SECTION_OF:Record<string,SectionKey>={
  M01:"identity",M18:"identity",M02:"structure",
  M03:"clinical",M06:"clinical",M07:"clinical",M08:"clinical",M09:"clinical",M10:"clinical",M11:"clinical",M12:"clinical",M13:"clinical",M14:"clinical",M15:"clinical",M16:"clinical",M17:"clinical",M26:"clinical",M30:"clinical",
- M19:"billing",M20:"billing",M31:"documents",M33:"users",M24:"users",M32:"users"
+ M19:"billing",M20:"billing",M31:"documents",M33:"access",M24:"users",M32:"users",M29:"profile",
+ M28:"system",M34:"system",M35:"system",M36:"system",M37:"system",M38:"system",M40:"system"
 };
-export const SECTIONS:SectionKey[]=["profile","structure","identity","clinical","billing","documents","users","support","approvals"];
+export const SECTIONS:SectionKey[]=["approvals","profile","structure","access","identity","clinical","billing","documents","users","support","system"];
 /** The fields of the shared hospital profile, by the section that saves them. */
 export const PROFILE_FIELDS:Partial<Record<SectionKey,(keyof ProfileValues)[]>>={
  profile:["hospitalName","defaultLanguage","dateFormat","timeFormat"],

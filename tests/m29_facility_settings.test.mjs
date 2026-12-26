@@ -87,7 +87,7 @@ test("the settings area is on M29-S01, as an index of sections that each save on
  const read=p=>readFileSync("apps/web/components/facility-configuration/"+p,"utf8");
  assert.ok(read("M29Hierarchy.tsx").includes("<SettingsArea tree={tree}"));
  const text=read("text.ts");
- assert.match(text,/SECTIONS:SectionKey\[\]=\["profile","structure","identity","clinical","billing","documents","users","support","approvals"\]/);
+ assert.match(text,/SECTIONS:SectionKey\[\]=\["approvals","profile","structure","access","identity","clinical","billing","documents","users","support","system"\]/);
  const area=read("SettingsArea.tsx");
  for(const part of ["<ProfileSection","<HierarchySection","<ConsultationPoints","<SettingGroups","<AwaitingApproval"])assert.ok(area.includes(part),part);
  const profile=read("ProfileSection.tsx");

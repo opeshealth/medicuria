@@ -118,11 +118,11 @@ const {SettingCard}=load(path.join(root,"apps/web/components/facility-configurat
 const card=(key,answer,locale="en")=>renderToStaticMarkup(React.createElement(SettingCard,{s:settings.find(s=>s.key===key),locale,read:answer&&{state:"ready",data:answer},reload(){}}));
 test("a wrong role sees the value and who changes it, and gets no editor",()=>{
  const one=canEdit=>({canEdit,settings:[{key:"trips_wait_for_payment",type:"INTEGER",labelEn:"x",labelFr:"x",value:1,default:0,min:0,max:1,locked:[],version:2}]});
- assert.match(card("trips_wait_for_payment",one(true)),/<button[^>]*>.*Change<\/button>/);
+ assert.match(card("trips_wait_for_payment",one(true)),/role="switch"/);
  const refused=card("trips_wait_for_payment",one(false));
- assert.doesNotMatch(refused,/<button/);assert.match(refused,/Your job can see (?:it|this value), not change it\./);
+ assert.doesNotMatch(refused,/<button|<input|<select/);assert.match(refused,/Your job can see (?:it|this value), not change it\./);
  holds=false;
- try{assert.doesNotMatch(card("workflowRules.medication.manual_dose_second_person",{medication_manual_dose_second_person:true}),/<button/);}finally{holds=true;}
+ try{assert.doesNotMatch(card("workflowRules.medication.manual_dose_second_person",{medication_manual_dose_second_person:true}),/<button|<input|<select/);}finally{holds=true;}
 });
 test("a value set at installation is read-only and says where it is changed, in both languages",()=>{
  for(const [locale,words] of [["en","Where it is changed"],["fr","Où elle se modifie"]]){
@@ -131,8 +131,8 @@ test("a value set at installation is read-only and says where it is changed, in 
  }
 });
 test("a form waits for the values in force before it can be opened",()=>{
- assert.doesNotMatch(card("lab.qcStopOnFail",undefined),/<button/);
- assert.match(card("lab.qcStopOnFail",{statTurnaroundMinutes:45,qcStopOnFail:true,version:4}),/<button/);
+ assert.doesNotMatch(card("lab.qcStopOnFail",undefined),/<button|<input|<select/);
+ assert.match(card("lab.qcStopOnFail",{statTurnaroundMinutes:45,qcStopOnFail:true,version:4}),/role="switch"[^>]*checked=""/);
 });
 test("no secret and no safety rule of the platform becomes a value on the page",()=>{
  for(const s of settings.filter(x=>x.type==="secret")){assert.equal(s.web.write,undefined,s.key);assert.notEqual(s.web.screen,"module",s.key);}

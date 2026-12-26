@@ -81,6 +81,8 @@ export function ModuleSettingsPanel({base,lang}:{base:string;lang:Lang}){
   </>}
  </InFrontDisclosure>;
 }
+/** Why a module setting was not saved, in words. */
+export const refusedWords=(r:{status:number;code:string},lang:Lang):string=>{const t=TEXT[lang];return r.code==="stale_version"?t.stale:r.code==="setting_order_invalid"?t.order:r.code==="invalid_setting_value"?t.invalid:r.status===403?t.readOnly:t.failed;};
 /** One line for a value of a module setting. */
 export function shown(value:Value,lang:Lang,choice=false){
  if(value===null||value===undefined)return TEXT[lang].empty;

@@ -61,7 +61,14 @@
 .root :global(.listtools) :global(.b){min-height:44px}
 @media (max-width:600px){.root :global(.listtools) :global(.b){min-height:48px}}
 /* The refusal line of a small form of these pages. */
-.moreSettings{margin-top:var(--space-6)}
 .formError{color:var(--danger);font-weight:600;margin:6px 0}
 /* A value that belongs to another page: the value, and under it the link to that page. */
 .sharedValue{display:flex;flex-direction:column;align-items:flex-end;gap:4px;text-align:end}
+/* One section of these settings inside the hospital's settings page: the page has the menu. */
+.root .oneSection{grid-template-columns:minmax(0,1fr)}
+.root .oneSection :global(.su-row){grid-template-columns:minmax(0,1fr) minmax(200px,280px)}
+.root .oneSection :global(.su-in){justify-content:flex-end}
+.root .oneSection :global(.su-in) input[type=number]{width:112px;text-align:end;font-variant-numeric:tabular-nums}
+.root .oneSection :global(.su-bar)>input{flex:1 1 200px;width:auto}
+.root .oneSection :global(.su-bar)>span{flex:1 1 100%}
+@media (max-width:767px){.root .oneSection :global(.su-row){grid-template-columns:minmax(0,1fr)}.root .oneSection :global(.su-in){justify-content:flex-start}}

@@ -124,7 +124,8 @@ export function ProfileSection({section,locale,store}:{section:ProfileSectionKey
  };
  const label=(name:Name)=>words[name as keyof typeof words]??fieldWord(name,locale);
  const errorOf=(name:Name)=>!tried?null:name==="hospitalName"?nameError:name==="defaultCurrency"?currencyError:null;
- const legend=section==="profile"?t.profileLegend:section==="billing"?t.currencyLegend:t.printLegend;
+ // The area already has these words as its heading; the logo and seal area has two groups, each with its own.
+ const legend=section==="documents"?t.printLegend:t.details;
  return <>
   <form className="form-stack" noValidate onSubmit={submit}>
    <p className={styles.note}>{profile.configured?fill(t.lastChange,{who:person(profile.changedBy,t)||t.staff,when:profile.changedAt?showTime(profile.changedAt):"—"}):t.firstSetup}</p>
