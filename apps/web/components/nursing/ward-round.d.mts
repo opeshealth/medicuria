@@ -6,8 +6,7 @@ export type CheckField={id:string;type:"number"|"text"|"select"|"area"|"check";u
 export type Check={id:CheckId;record:"observation"|"entry"|"notes";server:ServerKind;roles?:Role[];fields:CheckField[]};
 export type Values=Record<string,string|boolean>;
 export type ObservationEntry={code:string;value:string;unit:string;categorical:boolean};
-export type CaptureCommand={operation:string;inputs:Record<string,string>;commandId:string;expectedRevision:number};
-export type CaptureDraft={commands:CaptureCommand[];next:number;boundary:string|null;observations:{observationId:string;code:string}[]};
+export type CaptureDraft=import("../../lib/observations/vital-set.mjs").VitalSetDraft;
 export type News={total:number;band:string;extreme:boolean;response:"emergency"|"urgent"|"ward"|"routine";points:Record<string,number>};
 export type AlertRow={alertId:string;kind:string;version:number;resolved:boolean;escalatedAt:string|null;observationId?:string};
 export type AlertRead={observationId:string;read:"ok"|"failed";alert:AlertRow|null};
@@ -32,6 +31,8 @@ export function entryAnswers(kindId:string,values?:Values):Record<string,string|
 export function inChartUnits(kindId:string,values?:Values,glucoseUnit?:"MMOL_L"|"G_L"|"MG_DL"):Values;
 export function observationEntries(kindId:string,values?:Values):{context:string|null;entries:ObservationEntry[]}|null;
 export function fluidTotals(values?:Values):{inMl:number;outMl:number;balance:number};
+export function withoutHeld(kindId:string,values:Values,held:readonly string[]):Values;
+export function bedInHand<B extends {patientId:string;encounterId:string}>(list:readonly B[],open:string|null,was:B|null):{bed:B|null;left:boolean};
 export function newsFor(values?:Values,who?:{age?:number|null;pregnant?:boolean}|null):News|null;
 export function buildCaptureDraft(input:{entries:ObservationEntry[];context:string|null;revision:number;source:string;boundary:string|null;measuredAt:string;newId:()=>string}):CaptureDraft;
 export function worryOf(input?:{alerts?:AlertRead[];news?:News|null}):Worry;
@@ -41,6 +42,8 @@ export function checksFor(role:Role,plan:Plan|null|undefined):{ids:CheckId[];pla
 export function listedChecks(plan:Plan|null|undefined):Map<CheckId,PlanCheck>;
 export function toCheckToday(plan:Plan|null|undefined):{kind:CheckId;dueAt:string|null}[];
 export function ordersOf(plan:Plan|null|undefined):{kind:CheckId;reason:string|null;dueAt:string|null}[];
+/** The set of vital signs that makes a bed "Done": saved on this page, or kept on the bed board; null when none counts any more. */
+export function vitalsDone(row:{lastNews2At?:string|null;lastNews2?:number|null;nextRoundDueAt?:string|null},here:{at:number;readings:string}|undefined,now?:number,dayOf?:(iso:string)=>string):{at:number;readings:string}|null;
 export function vitalsTime(nextRoundDueAt:string|null|undefined,plan:Plan|null|undefined):string|null|undefined;
 export function vitalsDueCount(times:readonly (string|null|undefined)[],now?:number):number|null;
 export function overdue(dueAt:string|null|undefined,now?:number):boolean;

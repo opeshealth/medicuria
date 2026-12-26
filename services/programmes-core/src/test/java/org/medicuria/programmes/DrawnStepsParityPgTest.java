@@ -190,7 +190,11 @@ class DrawnStepsParityPgTest {
    // The step that keeps the hospital's own order changes no state and needs that order: aMalariaLineKeepsTheHospitalsOwnOrder tests it.
    var first=d.steps().values().stream().filter(x->x.from().contains(d.start())&&!x.id().equals(Registers.ORDER_STEP)).findFirst().orElseThrow();
    if(first.second())assertEquals("second_person_required",code(()->reg.step(maker,k(),d.name(),id,first.id(),new Registers.RegisterStep(1L,"Synthetic reason"))),d.name());
-   var r=b(reg.step(checker,k(),d.name(),id,first.id(),new Registers.RegisterStep(1L,"Synthetic reason")));
+   // "Make a case" on the signal list opens a case, so it names a disease the hospital approved.
+   boolean makesCase="signals".equals(d.name());
+   if(makesCase)admin.update("INSERT INTO "+T+"sur_conditions(id,cell_id,facility_id,code,revision,status,label_en,label_fr,definition_version,classifications,notify_within_hours,programmes,approval_ref,created_by,approved_by,reason) "+
+    "VALUES(?,?,?,'SYN-PARITY',1,'ACTIVE','Synthetic','Synthétique','DEF-SYN',ARRAY['confirmed'],24,ARRAY['MAL'],'APP-SYN',?,?,'Synthetic condition')",UUID.randomUUID(),cell,facility,UUID.randomUUID(),UUID.randomUUID());
+   var r=b(reg.step(checker,k(),d.name(),id,first.id(),new Registers.RegisterStep(1L,"Synthetic reason",null,null,null,null,makesCase?"SYN-PARITY":null)));
    assertEquals(first.to(),r.get("status"),d.name());
    var other=new Actor(UUID.randomUUID(),cell,UUID.randomUUID(),Perm.ALL);
    assertEquals(0,items(reg.list(other,d.name(),null,0,100)).size(),d.name()+": another facility sees none");

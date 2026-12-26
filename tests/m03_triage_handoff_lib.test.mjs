@@ -115,7 +115,7 @@ test("the answer to signing says where the patient is; an absent or unreadable h
 });
 
 test("the consultation point offered first: the arrival ticket's point, else the only active point, else none",()=>{
- const p=(pointId,active=true)=>({pointId,active,nameEn:"Room",nameFr:"Salle",staff:[]});
+ const p=(pointId,active=true)=>({pointId,active,nameEn:"Room",nameFr:"Salle",staff:[{role:"DOCTOR"}]});
  assert.equal(defaultPoint([p(POINT),p(OTHER)],OTHER),OTHER);
  assert.equal(defaultPoint([p(POINT)],null),POINT);
  assert.equal(defaultPoint([p(POINT),p(OTHER)],null),"");

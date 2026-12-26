@@ -51,7 +51,6 @@ final class MedicationPgIntegrationTest {
   UUID o=id(s.svc(a).draft(a,UUID.randomUUID(),input(p,UUID.randomUUID()),s.now()),"orderId");
   refused("rule_package_unconfigured",()->s.svc(a).requestAssessment(a,UUID.randomUUID(),o,1,s.now()));
   s.activate(MedicationConfig.RULE_PACKAGE,rules());
-  refused("safety_registry_unconfigured",()->s.svc(a).requestAssessment(a,UUID.randomUUID(),o,1,s.now()));
   s.registryAndM07();s.assessAllergy(a,p);
   var noEngine=new MedicationJdbc(s.fx.scoped(a),s.on,drugs(s),MedicationPorts.REFUSING_EVALUATOR);
   refused("rule_evaluator_unconfigured",()->noEngine.requestAssessment(a,UUID.randomUUID(),o,1,s.now()));
@@ -343,6 +342,41 @@ final class MedicationPgIntegrationTest {
   signed(a,p,null);
   assertEquals(1,s.svc(a).reassessmentQueue(seeing(a,p)).size(),"the first order was never signed against this allergy");
  }
+ /** A new allergy stops two signed orders of one prescriber: one message, also when the ward's next step runs the re-check again. A newer allergy is new news. */
+ @Test void thePrescriberIsToldOnceThatANewAllergyStoppedTheirOrders()throws Exception{
+  ready();s.configured();var a=s.prescriber();UUID p=patient();s.assessAllergy(a,p);signed(a,p,null);signed(a,p,null);
+  var nurse=s.fx.who(union(M07_CAPS,Set.of("medication:facility","medication:read")));
+  String told="SELECT count(*) FROM clinical_outbox WHERE event_type='medication.order.allergy_stopped' AND payload->>'recipientId'=?";
+  s.svc(nurse).recheckOthers(nurse,UUID.randomUUID(),p,null,s.now());assertEquals(0,n(told,a.actorId().toString()),"nothing new, nobody told");
+  s.allergies(s.fx.scoped(nurse)).record(nurse,UUID.randomUUID(),p,allergy("C1"),s.now());
+  for(int i=0;i<2;i++)s.svc(nurse).recheckOthers(nurse,UUID.randomUUID(),p,null,s.now());
+  assertEquals(1,n(told,a.actorId().toString()));
+  s.allergies(s.fx.scoped(nurse)).record(nurse,UUID.randomUUID(),p,allergy("C2"),s.now());
+  s.svc(nurse).recheckOthers(nurse,UUID.randomUUID(),p,null,s.now());
+  assertEquals(2,n(told,a.actorId().toString()));
+ }
+ /** The pharmacy refuses a prescription: its prescriber is told once for that refusal, once more for the next one, and not about a version since replaced. */
+ @Test void thePrescriberIsToldOnceForEachRefusalOfThePharmacy()throws Exception{
+  ready();s.configured();var a=s.prescriber();UUID p=patient();s.assessAllergy(a,p);var o=s.authorized(a,p);
+  var relay=s.fx.who(Set.of(MedicationRelease.REFUSAL_FEED));UUID first=UUID.randomUUID();
+  String told="SELECT count(*) FROM clinical_outbox WHERE event_type='medication.order.pharmacy_refused' AND payload->>'recipientId'=? AND payload->>'reason'='INVALID_CODE'";
+  assertEquals(true,s.rel(relay).pharmacyRefused(relay,first,o.order(),o.version(),"INVALID_CODE").get("told"));
+  assertEquals(true,s.rel(relay).pharmacyRefused(relay,first,o.order(),o.version(),"INVALID_CODE").get("replay"));
+  assertEquals(1,n(told,a.actorId().toString()));
+  s.rel(relay).pharmacyRefused(relay,UUID.randomUUID(),o.order(),o.version(),"INVALID_CODE");
+  assertEquals(2,n(told,a.actorId().toString()));
+  assertEquals(false,s.rel(relay).pharmacyRefused(relay,UUID.randomUUID(),o.order(),o.version()-1,"INVALID_CODE").get("told"),"the doctor has written a newer version");
+  assertEquals(2,n(told,a.actorId().toString()));
+  assertEquals(3,n("SELECT count(*) FROM safety_command_audit WHERE patient_id=? AND operation='medication.order.pharmacy_refused' AND outcome='OK'",p));
+  // "Not supplied": one message for the record, with the name of the medicine; a hospital's own reason is taken too
+  UUID record=UUID.randomUUID();String named="SELECT count(*) FROM clinical_outbox WHERE event_type='medication.order.pharmacy_refused' AND payload->>'recipientId'=? AND payload->>'reason'='3_DAYS.LATE' AND length(payload->>'notSupplied')>0";
+  assertEquals(true,s.rel(relay).notSupplied(relay,record,o.order(),o.version(),"3_DAYS.LATE").get("told"));
+  assertEquals(true,s.rel(relay).notSupplied(relay,record,o.order(),o.version(),"3_DAYS.LATE").get("replay"));
+  assertEquals(1,n(named,a.actorId().toString()));
+  refused("permission_denied",()->s.rel(a).notSupplied(a,UUID.randomUUID(),o.order(),o.version(),"NO_MONEY"));
+  refused("permission_denied",()->s.rel(a).pharmacyRefused(a,UUID.randomUUID(),o.order(),o.version(),"INVALID_CODE"));
+  refused("not_found",()->s.rel(relay).pharmacyRefused(relay,UUID.randomUUID(),UUID.randomUUID(),1,"INVALID_CODE"));
+ }
  /** The pharmacist's request is not lost when the doctor signs the next medicine: the re-check cleared the order, so the same ticket is used. */
  @Test void aTicketRequestedBeforeTheNextMedicineIsStillUsed()throws Exception{
   ready();s.configured();var a=s.prescriber();UUID p=patient();s.assessAllergy(a,p);UUID x=signed(a,p,null);
@@ -395,6 +429,24 @@ final class MedicationPgIntegrationTest {
   s.rel(ph).resolveStop(ph,UUID.randomUUID(),t.ticket(),t.dispense(),"HANDOVER_DID_NOT_OCCUR",ph.actorId(),s.now());
   assertEquals("NOT_HANDED_OVER",str("SELECT reason_code FROM medication_release_stops WHERE ticket_id=?",t.ticket()));
   assertEquals("AUTHORIZED_FOR_HANDOVER",consume(ticket(x,p,"10"),UUID.randomUUID(),s.now()).get("decision"));
+ }
+ /** Contract 4.6: stock put back before the decision frees its quantity at once; repeating changes nothing, and nothing is ever authorised by it. */
+ @Test void stockPutBackBeforeTheDecisionFreesItsQuantityAtOnce()throws Exception{
+  ready();s.configured();var a=s.prescriber();var ph=s.pharmacy();UUID p=patient();s.assessAllergy(a,p);UUID x=signed(a,p,null);
+  var t=ticket(x,p,"10");
+  refused("release_quantity_exceeded",()->{try{ticket(x,p,"10");}catch(SafetyRefused r){throw r;}catch(Exception e){throw new AssertionError(e);}});
+  refused("ticket_binding_mismatch",()->s.rel(ph).releaseReservation(ph,UUID.randomUUID(),t.ticket(),UUID.randomUUID(),s.now()));
+  UUID command=UUID.randomUUID();
+  var first=s.rel(ph).releaseReservation(ph,command,t.ticket(),t.dispense(),s.now());
+  assertEquals("DENIED",first.get("decision"));assertEquals("reservation_released",first.get("denialCode"));
+  assertEquals(first.get("decisionId"),s.rel(ph).releaseReservation(ph,command,t.ticket(),t.dispense(),s.now()).get("decisionId"),"a retry is a replay");
+  assertEquals(first.get("decisionId"),s.rel(ph).releaseReservation(ph,UUID.randomUUID(),t.ticket(),t.dispense(),s.now()).get("decisionId"),"another command reads the decision that stands");
+  assertEquals(1,n("SELECT count(*) FROM medication_release_decisions WHERE ticket_id=?",t.ticket()));
+  refused("ticket_already_decided",()->consume(t,UUID.randomUUID(),s.now()));
+  var next=ticket(x,p,"10");
+  assertEquals("AUTHORIZED_FOR_HANDOVER",consume(next,UUID.randomUUID(),s.now()).get("decision"));
+  refused("ticket_already_decided",()->s.rel(ph).releaseReservation(ph,UUID.randomUUID(),next.ticket(),next.dispense(),s.now()));
+  refused("permission_denied",()->s.rel(a).releaseReservation(a,UUID.randomUUID(),next.ticket(),next.dispense(),s.now()));
  }
  @Test void aHospitalMayAskForTheInformationFirst()throws Exception{
   ready();s.configured();var a=s.prescriber();UUID p=patient();

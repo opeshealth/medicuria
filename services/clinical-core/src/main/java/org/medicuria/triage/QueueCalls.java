@@ -168,6 +168,12 @@ public final class QueueCalls {
   return display(pointId,now,java.time.LocalDate.ofInstant(now,java.time.ZoneOffset.UTC).atStartOfDay(java.time.ZoneOffset.UTC).toInstant());
  }
  /**
+  * Queue numbers start again every day, so a visit left open on an earlier day would put a second "G-011" on the screen. The people of today are
+  * shown, and those who came during the night before. The doctor's own list still holds the older visits.
+  */
+ static final Duration NIGHT=Duration.ofHours(12);
+ static Instant waitingFrom(Instant now,Instant dayStart){Instant night=now.minus(NIGHT);return dayStart.isBefore(night)?dayStart:night;}
+ /**
   * As {@link #display(UUID,Instant)}; {@code dayStart} is the start of today in the hospital's time zone (FacilityZone), from which the
   * earlier numbers are counted.
   */
@@ -183,8 +189,8 @@ public final class QueueCalls {
    called=withLaboratory(c,called,pointId,now);
    var waiting=SafetySql.query(c,"SELECT (SELECT a.queue_number FROM consultation_arrivals a WHERE a.tenant_id=q.tenant_id AND a.facility_id=q.facility_id AND a.patient_id=q.patient_id "
      +"AND a.state<>'CANCELLED' AND a.recorded_at<=q.queued_at AND a.recorded_at>q.queued_at-interval '1 day' ORDER BY (a.point_id=q.point_id) DESC,a.recorded_at DESC LIMIT 1) "
-     +"FROM consultation_queue_entries q WHERE q.point_id=? AND q.state='WAITING' ORDER BY q.emergency DESC,q.queued_at,q.entry_id LIMIT 60",
-    r->{int n=r.getInt(1);return r.wasNull()?0:n;},pointId);
+     +"FROM consultation_queue_entries q WHERE q.point_id=? AND q.state='WAITING' AND q.queued_at>=?::timestamptz ORDER BY q.emergency DESC,q.queued_at,q.entry_id LIMIT 60",
+    r->{int n=r.getInt(1);return r.wasNull()?0:n;},pointId,waitingFrom(now,dayStart));
    List<Integer> numbers=waiting.stream().filter(n->n>0).toList();
    // Earlier · Déjà appelés: the latest real call (not an unanswered one) of each ticket called today, newest first, minus the numbers still
    // on the "now calling" list. A few extra rows are read so that removing those still leaves up to the setting's count.

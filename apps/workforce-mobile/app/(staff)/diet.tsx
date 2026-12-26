@@ -44,14 +44,14 @@ export default function DietList() {
         {!error && !rows ? <StateView kind="loading" message={t.loading} /> : null}
         {rows && shown.length === 0 ? <StateView kind="empty" message={t.noPatients} /> : null}
         {shown.map((r) => {
-          const allergies = r.allergenCodes ?? [];
+          const allergies = [...(r.allergyWords ?? []), ...(r.allergenCodes ?? []).map((c) => codeList(t, [c]))];
           return (
             <ListRow key={r.patientRef} title={r.patientLabel ?? t.patient} subtitle={`${t.ward} ${r.wardCode ?? '—'} · ${t.bed} ${r.bedCode ?? '—'}`}
               leading={r.exceptions.length ? <Badge tone="warning" label={t.exceptions} /> : null}
               values={[
                 { label: t.diet, value: r.orderId ? `${word(t, r.dietCategory)} · ${word(t, r.texture)}` : t.noOrder, tone: r.orderId ? 'normal' : 'warning' },
                 { label: t.order, value: word(t, r.orderStatus) },
-                { label: t.allergies, value: allergies.length ? codeList(t, allergies) : r.noKnownAllergies ? t.nka : t.allergyUnknown, tone: allergies.length ? 'danger' : r.noKnownAllergies ? 'normal' : 'warning' },
+                { label: t.allergies, value: allergies.length ? allergies.join(', ') : r.noKnownAllergies ? t.nka : t.allergyUnknown, tone: allergies.length ? 'danger' : r.noKnownAllergies ? 'normal' : 'warning' },
                 ...(r.fastingReason ? [{ label: t.fasting, value: codeList(t, [r.fastingReason]), tone: 'warning' as const }] : []),
               ]}
               onPress={() => open(r)}

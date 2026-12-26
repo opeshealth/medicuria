@@ -25,6 +25,7 @@
    "valuePath": "fetalHeartLow",
    "write": {
     "path": "/api/maternity/proxy/settings",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -96,6 +97,7 @@
    "valuePath": "fetalHeartHigh",
    "write": {
     "path": "/api/maternity/proxy/settings",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -167,6 +169,7 @@
    "valuePath": "maxContractionsPer10Min",
    "write": {
     "path": "/api/maternity/proxy/settings",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -238,6 +241,7 @@
    "valuePath": "bloodLossAlertMl",
    "write": {
     "path": "/api/maternity/proxy/birth-alert-settings",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -291,6 +295,7 @@
    "valuePath": "singlePersonAllowed",
    "write": {
     "path": "/api/maternity/proxy/newborn-settings",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -341,6 +346,7 @@
    "valuePath": "systolicLow",
    "write": {
     "path": "/api/maternity/proxy/pressure-settings",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -412,6 +418,7 @@
    "valuePath": "systolicHigh",
    "write": {
     "path": "/api/maternity/proxy/pressure-settings",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -483,6 +490,7 @@
    "valuePath": "diastolicHigh",
    "write": {
     "path": "/api/maternity/proxy/pressure-settings",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {

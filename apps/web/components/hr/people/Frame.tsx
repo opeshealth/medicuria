@@ -20,14 +20,18 @@ import {newKey,type Failure,type Result} from "../../../lib/hr/client";
 import {loadOrg,loadAllStaff,type Org,type StaffRow} from "../../../lib/hr/people/source";
 import {personaOf} from "../../../lib/hr/people/routes";
 import type {Role} from "../../../lib/hr/people/catalogue";
-import type {Lang} from "../../../lib/hr/people/model";
+import {jobChoices,type Lang} from "../../../lib/hr/people/model";
 import {M24} from "../ui";
 import {Btn} from "./blocks";
 import styles from "./people.module.css";
 
-export type FormField={k:string;label:string;type:"text"|"area"|"date"|"number"|"select"|"staff"|"dept"|"file";req?:boolean;opts?:[string,string][];hint?:string;
+export type FormField={k:string;label:string;type:"text"|"area"|"date"|"time"|"number"|"select"|"staff"|"dept"|"job"|"file";req?:boolean;opts?:[string,string][];hint?:string;
  /** shown but not editable (a value another path owns, such as the grade) */
- readOnly?:boolean};
+ readOnly?:boolean;
+ /** longest text of an area; empty: the 300 characters the service keeps for a note or a reason */
+ max?:number;
+ /** the choices of a select that the hospital has set up itself, read when the form opens (null: they could not be read), and what to say when there are none */
+ choices?:()=>Promise<[string,string][]|null>;noChoice?:string};
 export type FormSpec={title:string;intro?:string;fields:FormField[];ok:string;icon?:LucideIcon;initial?:Record<string,string>;
  /** Sends the command. Absent: the form is drawn in full and its Save is disabled with `notConnected`. */
  run?:(values:Record<string,string>,key:string)=>Promise<Result<unknown>>;notConnected?:string;note?:string;onDone?:()=>void;
@@ -40,12 +44,12 @@ type Ctx={lang:Lang;t:(en:string,fr:string)=>string;role:Role;online:boolean;cap
 const Context=createContext<Ctx|null>(null);
 export function usePeople():Ctx{const c=useContext(Context);if(!c)throw new Error("PeopleFrame is missing");return c;}
 
-const PERMS=[M24.staffManage,M24.staffApprove,M24.payrollPrepare,M24.rosterManage,M24.attendanceReview,M24.selfRequestDecide];
+const PERMS=[M24.staffManage,M24.staffApprove,M24.payrollPrepare,M24.rosterManage,M24.attendanceReview,M24.selfRequestDecide,M24.exposureTreat];
 export function PeopleFrame({profile,children}:{profile?:string|null;label?:string;children:ReactNode}){
  const [lang]=useShellLanguage();
  const l:Lang=lang==="fr"?"fr":"en";
  const caps=useCapabilities("hr",PERMS);
- const role=useMemo(()=>personaOf(profile,{staffManage:caps.can(M24.staffManage),staffApprove:caps.can(M24.staffApprove),payrollPrepare:caps.can(M24.payrollPrepare),rosterManage:caps.can(M24.rosterManage)}),[profile,caps]);
+ const role=useMemo(()=>personaOf(profile,{staffManage:caps.can(M24.staffManage),staffApprove:caps.can(M24.staffApprove),payrollPrepare:caps.can(M24.payrollPrepare),rosterManage:caps.can(M24.rosterManage),exposureTreat:caps.can(M24.exposureTreat)}),[profile,caps]);
  const [online,setOnline]=useState(true);
  const [form,setForm]=useState<FormSpec|null>(null);
  const [preview,setPreview]=useState<PreviewSpec|null>(null);
@@ -75,14 +79,14 @@ function failureText(lang:Lang,f:Failure){
  return translate(lang,errorKey(f.code))+(causes.length?` ${causes.join(". ")}.`:"");
 }
 
-function useChoices(need:{staff:boolean;dept:boolean}){
+function useChoices(need:{staff:boolean;org:boolean}){
  const [staff,setStaff]=useState<StaffRow[]>([]);const [org,setOrg]=useState<Org|null>(null);
  useEffect(()=>{
   const c=new AbortController();
   if(need.staff)void loadAllStaff({},c.signal).then(r=>{if(r.ok&&!c.signal.aborted)setStaff(r.data);});
-  if(need.dept)void loadOrg(c.signal).then(r=>{if(r.ok&&!c.signal.aborted)setOrg(r.data);});
+  if(need.org)void loadOrg(c.signal).then(r=>{if(r.ok&&!c.signal.aborted)setOrg(r.data);});
   return()=>c.abort();
- },[need.staff,need.dept]);
+ },[need.staff,need.org]);
  return {staff,org};
 }
 
@@ -93,9 +97,16 @@ function FormDialog({spec,onClose}:{spec:FormSpec;onClose:()=>void}){
  const key=useRef(newKey());
  const [values,setValues]=useState<Record<string,string>>(spec.initial??{});
  const [error,setError]=useState("");const [busy,setBusy]=useState(false);
- const need=useMemo(()=>({staff:spec.fields.some(f=>f.type==="staff"),dept:spec.fields.some(f=>f.type==="dept")}),[spec]);
+ const need=useMemo(()=>({staff:spec.fields.some(f=>f.type==="staff"),org:spec.fields.some(f=>f.type==="dept"||f.type==="job")}),[spec]);
  const {staff,org}=useChoices(need);
  useEffect(()=>{const d=ref.current;if(d&&!d.open)d.showModal();d?.querySelector<HTMLElement>("input,select,textarea")?.focus();},[]);
+ const [read,setRead]=useState<Record<string,[string,string][]|null>>({});
+ useEffect(()=>{let on=true;for(const f of spec.fields)if(f.choices)void f.choices().then(c=>{if(!on)return;setRead(x=>({...x,[f.k]:c}));
+  // one choice only leaves nothing to choose
+  if(c?.length===1)setValues(v=>v[f.k]?v:{...v,[f.k]:c[0][0]});});
+  return()=>{on=false;};},[spec]);
+ // A job is chosen from the hospital's own positions; a hospital that has set up none yet writes it.
+ const jobs=jobChoices(org?.positions??[],values.dept);
  const set=(k:string,v:string)=>setValues(x=>({...x,[k]:v}));
  const missing=spec.fields.find(f=>f.req&&!(values[f.k]??"").trim());
  const reason=spec.run?(missing?t("Fill in: ","À remplir : ")+missing.label:null):(spec.notConnected??t("Not connected: the HR service does not take this yet.","Non connecté : le service RH ne prend pas encore cela en charge."));
@@ -113,16 +124,19 @@ function FormDialog({spec,onClose}:{spec:FormSpec;onClose:()=>void}){
    <div className="ch"><h2 id="hrp-form-title">{spec.title}</h2><Btn label={t("Close","Fermer")} icon={X} onClick={onClose}/></div>
    {spec.intro&&<p className="fnote">{spec.intro}</p>}
    {spec.fields.map(f=><label key={f.k}><span>{f.label}{f.req?" *":""}</span>
-    {f.type==="area"?<textarea rows={3} value={values[f.k]??""} onChange={e=>set(f.k,e.target.value)} required={f.req} maxLength={1000}/>:
-     f.type==="select"||f.type==="staff"||f.type==="dept"?<select value={values[f.k]??""} onChange={e=>set(f.k,e.target.value)} required={f.req}>
+    {f.type==="area"?<textarea rows={3} value={values[f.k]??""} onChange={e=>set(f.k,e.target.value)} required={f.req} maxLength={f.max??300}/>:
+     f.type==="select"||f.type==="staff"||f.type==="dept"||f.type==="job"&&jobs.length>0?<select value={values[f.k]??""} onChange={e=>set(f.k,e.target.value)} required={f.req}>
       <option value="">—</option>
-      {f.type==="select"&&f.opts?.map(o=><option key={o[0]} value={o[0]}>{o[1]}</option>)}
+      {f.type==="select"&&(read[f.k]??f.opts)?.map(o=><option key={o[0]} value={o[0]}>{o[1]}</option>)}
       {f.type==="staff"&&staff.map(s=><option key={s.id} value={s.id}>{s.givenName} {s.familyName} · {s.staffNumber}</option>)}
+      {f.type==="job"&&jobs.map(j=><option key={j} value={j}>{j}</option>)}
       {f.type==="dept"&&org?.departments.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}
      </select>:
      f.type==="file"?<input type="file" required={f.req} onChange={e=>set(f.k,e.target.files?.[0]?.name??"")}/>:
-     <DateInput type={f.type==="date"?"date":f.type==="number"?"number":"text"} inputMode={f.type==="number"?"decimal":undefined} value={values[f.k]??""} onChange={e=>set(f.k,e.target.value)} required={f.req} readOnly={f.readOnly} aria-readonly={f.readOnly||undefined} maxLength={200}/>}
-    {f.hint&&<small className="fnote">{f.hint}</small>}</label>)}
+     <DateInput type={f.type==="date"||f.type==="time"?f.type:f.type==="number"?"number":"text"} inputMode={f.type==="number"?"decimal":undefined} value={values[f.k]??""} onChange={e=>set(f.k,e.target.value)} required={f.req} readOnly={f.readOnly} aria-readonly={f.readOnly||undefined} maxLength={200}/>}
+    {f.hint&&<small className="fnote">{f.hint}</small>}
+    {f.choices&&read[f.k]===null&&<small className={styles.err} role="alert">{t("The choices could not be read. Close the form and open it again.","Les choix n’ont pas pu être lus. Fermez le formulaire et rouvrez-le.")}</small>}
+    {f.choices&&read[f.k]?.length===0&&<small className={styles.err} role="alert">{f.noChoice}</small>}</label>)}
    {spec.note&&<p className="fnote">{spec.note}</p>}
    {error&&<p className={styles.err} role="alert">{error}</p>}
    <button type="submit" className="button-primary b wide" disabled={!!reason||busy} aria-describedby={reason?reasonId:undefined}><Check aria-hidden="true"/><span>{spec.ok}</span></button>

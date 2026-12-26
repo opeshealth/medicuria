@@ -69,7 +69,7 @@ final class FeedRelayMain {
   CellPlacements placements=CellPlacements.from(env::apply);
   FeedRelay.Connections own=db(pharmacy,placements);
   if(placements.declared())try(java.sql.Connection c=own.open()){placements.verify(c);}
-  FeedRelay relay=new FeedRelay(own,db(source,placements),scopes,new FeedRelay.Client(base,tokens),gate,FeedRelay.Policy.standard(),Clock.systemUTC());
+  FeedRelay relay=new FeedRelay(own,db(source,placements),scopes,new FeedRelay.Client(base,tokens),gate,FeedRelay.Policy.standard(),Clock.systemUTC()).withPrescribers(PrescriberNotices.configured(env));
   switch(mode){
    case "run-once"->{System.out.println(json.writeValueAsString(relay.runOnce()));return 0;}
    case "run"->{

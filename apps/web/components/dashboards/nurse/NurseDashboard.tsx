@@ -27,11 +27,14 @@ import {medicationCall} from "../../../lib/medication/client";
 import {listIncidents} from "../../../lib/nursing/incidents";
 import {NurseSheetButton,useNurseSheet} from "../../nursing/NursePrintSheet";
 import {prepareBedsideCapture,sendBedsideCapture,type BedsideCapture,type VitalEntry} from "../../../lib/observations/bedside-capture";
+import {readOpenAlerts} from "../../../lib/nursing/patient-alerts.mjs";
+import {heldWords} from "../../../lib/observations/vital-set.mjs";
 import {observationSessionBoundary} from "../../../lib/clinical-notes-and-diagnoses/observation-handoff";
 import {homeTime,showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import {countWords,oneOnly,unitWords} from "../../../lib/dashboards/count-words";
 import {waitText} from "../../../lib/wait-text";
 import {useWaitingArrivals} from "../../../lib/triage/use-waiting-arrivals";
+import {saidEmergencyIn,showsEmergency} from "../../../lib/triage/waiting-arrivals.mjs";
 import type {ShellState} from "../../../lib/app-shell/load-shell-state";
 import {
  MAX_ALLERGY_READS,NEEDS,minutesFrom,NEED_TEXT,NURSE_TEXT,PANEL_ROWS,SCREENS,SOURCES,adtToday,attentionPatients,myPatients,needCounts,boardUrl,buildBoard,criticalPatients,dueText,hasRows,isChargeView,isToday,pickMostUrgent,
@@ -51,6 +54,7 @@ import {HomeRetry} from "../../app-shell/RoleDashboard";
 import {useStaffDirectory} from "../../../lib/hr/staff-directory";
 import {call as hrCall} from "../../../lib/hr/client";
 import {plainCode} from "../../lab/lab-text";
+import {handoffLabTask} from "../../lab/lab-workflow";
 import {NurseNewTask} from "../../nursing/NurseNewTask";
 import {frenchRoleTitle} from "../../../lib/app-shell/role-titles-fr.mjs";
 import {WardRoundsPanel} from "../../beds/WardRoundsPanel";
@@ -70,7 +74,7 @@ import {NursePatientRecord,NursePatientRecordRoute} from "../../nursing/NursePat
 import {MyLeave} from "../../hr/MyLeave";
 import {INPATIENT_TEXT,InpatientCarePlans,useStayPlans} from "../../nursing/NurseInpatientExtras";
 import {AskSwapButton,MySwapRequests,ReportDeathButton} from "../../nursing/NurseDrawnForms";
-import {ordersOf,toCheckToday,vitalsDueCount,vitalsTime} from "../../nursing/ward-round.mjs";
+import {ordersOf,toCheckToday,vitalsDone,vitalsDueCount,vitalsTime} from "../../nursing/ward-round.mjs";
 import {facilityDay} from "../../../lib/facility-format";
 import {facilityInstant,facilityToday} from "../../../lib/facility-profile";
 import {stateLabel} from "../../../lib/clinical/server-message";
@@ -113,7 +117,7 @@ const HOME_TEXT={
   inpatientsEmpty:"No patient is in a bed on this ward.",inpatientsNone:"No patient matches this search.",carePlans:"Care plans",carePlansSub:"Written by nurses; a second nurse approves",
   checksTitle:"Checks still to do",byBed:"By bed",actNow:"act now",wardLists:"Ward lists",
   vitalsTitle:"Vital signs",vitalsSub:"Readings outside the normal range are flagged and sent to the doctor",where:"Where",dueCol:"Due",state:"State",record:"Record",
-  dueNow:"Due",vitalsNone:"No time is set for the next vital signs on this ward. See the Ward round for the checks still to do.",vitalsOutpatients:"Outpatients waiting for vital signs are taken at triage (Triage queue).",
+  dueNow:"Due",vitalsNoTime:"No time set",vitalsNone:"No time is set for the next vital signs on this ward. See the Ward round for the checks still to do.",vitalsOutpatients:"Outpatients waiting for vital signs are taken at triage (Triage queue).",
   worseTitle:"Getting worse",whatCol:"What",notAcknowledged:"Not acknowledged",acknowledged:"Acknowledged",worseNone:"No patient is getting worse.",
   readingsTitle:"Readings",readingsSub:"Due and recorded",stillDue:"Still due",recorded:"Recorded",patientsLabel:"patients",
   done:"Done",recordAgain:"Record again",notTold:"Doctor not told",toldAt:"Told {t}",sampleDue:"Sample due",collect:"Collect",given:"Given",
@@ -142,7 +146,7 @@ const HOME_TEXT={
   inpatientsEmpty:"Aucun patient n’occupe un lit dans ce service.",inpatientsNone:"Aucun patient ne correspond à cette recherche.",carePlans:"Plans de soins",carePlansSub:"Rédigés par les infirmières ; une seconde approuve",
   checksTitle:"Contrôles restants",byBed:"Par lit",actNow:"agir",wardLists:"Listes du service",
   vitalsTitle:"Signes vitaux",vitalsSub:"Les valeurs anormales sont signalées au médecin",where:"Lieu",dueCol:"À faire",state:"État",record:"Saisir",
-  dueNow:"À faire",vitalsNone:"Aucune heure n’est fixée pour les prochains signes vitaux dans ce service. Voir le Tour de salle pour les contrôles à faire.",vitalsOutpatients:"Les signes vitaux des patients externes sont pris au tri (File de triage).",
+  dueNow:"À faire",vitalsNoTime:"Pas d’heure fixée",vitalsNone:"Aucune heure n’est fixée pour les prochains signes vitaux dans ce service. Voir le Tour de salle pour les contrôles à faire.",vitalsOutpatients:"Les signes vitaux des patients externes sont pris au tri (File de triage).",
   worseTitle:"S’aggrave",whatCol:"Quoi",notAcknowledged:"Non pris en compte",acknowledged:"Pris en compte",worseNone:"Aucun patient dont l’état s’aggrave.",
   readingsTitle:"Mesures",readingsSub:"Dues et notées",stillDue:"À prendre",recorded:"Notées",patientsLabel:"patients",
   done:"Fait",recordAgain:"Saisir à nouveau",notTold:"Médecin non informé",toldAt:"Prévenu à {t}",sampleDue:"Prélèvement à faire",collect:"Prélever",given:"Données",
@@ -252,6 +256,8 @@ async function readList(key:string,url:string,signal:AbortSignal):Promise<Read<a
  try{
   const res=await fetch(url,{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",signal});
   let body:unknown=null;try{body=await res.json();}catch{body=null;}
+  // The alerts come oldest first, 50 at a time: a new critical one may stand on a later page. When not all were read, the count keeps its "+".
+  if(key==="observations"&&res.status===200&&(body as {nextCursor?:unknown}|null)?.nextCursor){const items=await readOpenAlerts((u,i)=>fetch(u,{...i,signal}));if(items)body={items,nextCursor:null};}
   return withExtraFields(key,body,readPhase(res.status,body,parserFor(key)));
  }catch{return {phase:"unavailable"};}
 }
@@ -485,6 +491,10 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
  // Team & roster: the list search, the colleague "Assign task" was pressed for ("" when that person has no account), and what the form said.
  const [teamQuery,setTeamQuery]=useState("");
  const [assignTo,setAssignTo]=useState<string|null>(null);
+ /** The stay whose row was pressed for "Give a task", and what was said after it was sent. */
+ /** The bed a nurse is being assigned to, from its row; "" when the form is closed. */
+ const [assignBed,setAssignBed]=useState("");
+ const [taskFor,setTaskFor]=useState(""),[taskSaid,setTaskSaid]=useState("");
  const [teamSaid,setTeamSaid]=useState("");
  const vitalsNotice=useSavedNotice(),setVitalsToast=vitalsNotice.say;
  useEffect(()=>{const m=takeVitalsFlash();if(m)setVitalsToast(m);},[setVitalsToast]);
@@ -572,7 +582,7 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
  const queuedForTriage=useMemo(()=>rows<TriageWaiting>("triageQueue"),
  // eslint-disable-next-line react-hooks/exhaustive-deps
  [loaded.triageQueue]);
- const {waiting:fromReception}=useWaitingArrivals(queuedForTriage,hasRows(loaded.triageQueue));
+ const {waiting:fromReception,arrivals:receptionArrivals}=useWaitingArrivals(queuedForTriage,hasRows(loaded.triageQueue));
  const allVisiblePatientIds=useMemo(()=>{
   const set=new Set<string>();
   for(const r of boardRows)if(r.patientId&&(page!=="home"||typeof r.lastNews2==="number"))set.add(r.patientId); // the home names only the patients of its score chart
@@ -781,11 +791,11 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
  const worst=worseAlerts[0]??null;
  // Drawn "My work": arrivals waiting for triage, emergencies first, then the longest wait.
  const triageRead=loaded.triageQueue;
- const waitingTriage=useMemo(()=>[...rows<TriageWaiting>("triageQueue").filter(q=>["ARRIVED","WAITING"].includes(q.stage)),
-   ...fromReception.map((a):TriageWaiting=>({caseId:a.caseId,patientId:a.patientId,stage:"ARRIVED",arrivedAt:a.arrivedAt,emergency:false,visitReason:a.said[lang]}))]
+ const waitingTriage=useMemo(()=>[...rows<TriageWaiting>("triageQueue").filter(q=>["ARRIVED","WAITING"].includes(q.stage)).map(q=>({...q,emergency:showsEmergency({...q,saidEmergency:saidEmergencyIn(receptionArrivals,q.caseId)})})),
+   ...fromReception.map((a):TriageWaiting=>({caseId:a.caseId,patientId:a.patientId,stage:"ARRIVED",arrivedAt:a.arrivedAt,emergency:a.saidEmergency===true,visitReason:a.said[lang]}))]
   .sort((a,b)=>Number(b.emergency)-Number(a.emergency)||(Date.parse(a.arrivedAt??"")||Infinity)-(Date.parse(b.arrivedAt??"")||Infinity)),
  // eslint-disable-next-line react-hooks/exhaustive-deps
- [loaded.triageQueue,fromReception,lang]);
+ [loaded.triageQueue,fromReception,receptionArrivals,lang]);
  const retry=<HomeRetry lang={lang} onRetry={home.refresh}/>;
  // The large actions open a screen only when the server says its module is available for this session (the gate the page actions used before).
  const on=(m:string)=>state.statuses[m]==="available";
@@ -828,9 +838,13 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
  const next=waitingTriage[0];
  // "Resume": a triage already called or under way (oldest first), opened where it was left. With none, the button stays, disabled, and says why.
  const resume=rows<TriageWaiting>("triageQueue").filter(q=>["CALLED","ASSESSING"].includes(q.stage)).sort((a,b)=>(Date.parse(a.arrivedAt??"")||Infinity)-(Date.parse(b.arrivedAt??"")||Infinity))[0];
+ // Until the triage queue has answered, the two buttons wait: they must not say that nobody is there.
+ const triageReading=on("M03")&&(!triageRead||triageRead.phase==="loading");
+ // A queue that was not read says so ("not available"), never "no triage in progress".
+ const noTriage=(none:string)=>setHomeSaid(triageRead&&hasRows(triageRead)?none:h.notYet);
  const bigActions=<nav aria-label={h.pageActions} data-home-actions className="cx-three">
   {next&&on("M03")?<PatientTaskLink screen="M03-S03" patient={next.patientId} triageCase={next.caseId} className="button-primary"><Play aria-hidden="true"/><span>{h.triageNext}</span></PatientTaskLink>
-   :/* >>> enable-nurse-2 */<button type="button" className="button-primary" onClick={()=>setHomeSaid(triageRead&&hasRows(triageRead)?h.triageEmpty:h.notYet)}><Play aria-hidden="true"/><span>{h.triageNext}</span></button>/* <<< enable-nurse-2 */}
+   :/* >>> enable-nurse-2 */<button type="button" className="button-primary" disabled={triageReading} aria-busy={triageReading||undefined} onClick={()=>noTriage(h.triageEmpty)}><Play aria-hidden="true"/><span>{h.triageNext}</span></button>/* <<< enable-nurse-2 */}
   {on("M01")?<Link className="button-secondary" href={screenRoute("M01-S01")} onClick={e=>workspaceNavigationIntent(e,screenRoute("M01-S01"))}><Search aria-hidden="true"/><span>{h.findPatient}</span></Link>
    :<button type="button" className="button-secondary" disabled><Search aria-hidden="true"/><span>{h.findPatient}</span></button>}
   {/* 3-nurse.html home: "Start medication round" opens the round (M09-S01) */}
@@ -839,7 +853,7 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
   {/* 3-nurse.html home: the "Today, 4 Dec 2026" date chooser; another day opens Reports for that day */}
   {screenExtras.homeExtras&&dayPicker(true)}
   {resume&&on("M03")?<PatientTaskLink screen="M03-S03" patient={resume.patientId} triageCase={resume.caseId} className="button-secondary" title={h.resumeWho.replace("{p}",nameOnly(resume.patientId))}><History aria-hidden="true"/><span>{h.resume}</span></PatientTaskLink>
-   :/* >>> enable-nurse-2 */<button type="button" className="button-secondary" onClick={()=>setHomeSaid(h.resumeNone)}><History aria-hidden="true"/><span>{h.resume}</span></button>/* <<< enable-nurse-2 */}
+   :/* >>> enable-nurse-2 */<button type="button" className="button-secondary" disabled={triageReading} aria-busy={triageReading||undefined} onClick={()=>noTriage(h.resumeNone)}><History aria-hidden="true"/><span>{h.resume}</span></button>/* <<< enable-nurse-2 */}
   {/* >>> enable-nurse-2 */}<span className={notConnectedClass} role="status" aria-live="polite" data-nurse-home-said="">{homeSaid}</span>{/* <<< enable-nurse-2 */}
  </nav>;
  // The alert bar: what is waiting or could not be loaded. A zero is one quiet bar of the same size, not a row of tiles.
@@ -880,7 +894,7 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
   ...doses.filter((d):d is Dose&{patientId:string}=>d.overdue&&!!d.patientId).map(d=>({key:"d"+d.doseId,patient:d.patientId,why:d.medication||"—",since:<span className="pill urg">{h.overdue}</span>,
    action:<Go screen="M09-S02" patientId={d.patientId} encounterId={encounterByPatient.get(d.patientId)} doseId={d.doseId} className="button-secondary" showArrow={false}><Pill aria-hidden="true"/><span>{h.giveDose}</span></Go>})),
   ...dueCounts.sampleRows.map(s=>({key:"s"+s.orderId,patient:s.patientId,why:s.tests.map(c=>plainCode(c,lang)).join(", ")||"—",since:<span className="pill warn">{h.sampleDue}</span>,
-   action:<Link className="button-secondary" href="/workforce/nurse?view=samples" onClick={e=>workspaceNavigationIntent(e,"/workforce/nurse?view=samples")}><TestTube aria-hidden="true"/><span>{h.collect}</span></Link>})),
+   action:<Link className="button-secondary" href="/workforce/nurse?view=samples" onClick={e=>{workspaceNavigationIntent(e,"/workforce/nurse?view=samples");handoffLabTask("M11-S03",{order:s.orderId});}}><TestTube aria-hidden="true"/><span>{h.collect}</span></Link>})),
  ];
  // An empty queue is "nothing waiting" only when every list this role may read was read.
  const queueLists=[triageRead,loaded.observations,loaded.doses],allowedLists=queueLists.filter(r=>r?.phase!=="denied"),queueParts=allowedLists.length?allowedLists:queueLists;
@@ -1026,11 +1040,13 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
  const inpatientsState:StateProps|undefined=stateFor(loaded.occupancy)??(home.wards.length?stateFor(home.board):undefined);
  // Drawn Vital signs page: inpatients whose round is due (bed board), then patients getting worse (critical observation alerts), then charts.
  const nowMs=Date.now();
- const vitalsRows=roundRows.filter((r):r is BoardRow&{patientId:string}=>!!r.patientId&&!!r.nextRoundDueAt)
-  .map(r=>{const due=Date.parse(r.nextRoundDueAt as string),late=due<nowMs,saved=r.encounterId?recorded[r.encounterId]:undefined;
-   // Recorded in this session stays "Done" until a later round is itself past its time.
-   return {r,late,done:saved&&!(late&&due>saved.at)?saved:null};}).sort((a,b)=>Date.parse(a.r.nextRoundDueAt as string)-Date.parse(b.r.nextRoundDueAt as string));
- const vitalsState3=(x:{late:boolean;done:unknown})=>x.done?"done":x.late?"late":"due";
+ // A patient without a set time is listed after the others, so that vital signs can always be recorded from here.
+ const dueAt=(r:BoardRow)=>r.nextRoundDueAt?Date.parse(r.nextRoundDueAt):Infinity;
+ const vitalsRows=roundRows.filter((r):r is BoardRow&{patientId:string}=>!!r.patientId&&(!!r.nextRoundDueAt||!!r.encounterId))
+  .map(r=>{const due=dueAt(r),late=due<nowMs;
+   // "Done" also after a reload and for a colleague: from the bed board, until a later round is itself past its time.
+   return {r,late,done:vitalsDone(r,r.encounterId?recorded[r.encounterId]:undefined,nowMs,iso=>facilityDay(iso,profile?.timeZone))};}).sort((a,b)=>{const x=dueAt(a.r),y=dueAt(b.r);return x===y?0:x-y;});
+ const vitalsState3=(x:{r:BoardRow;late:boolean;done:unknown})=>x.done?"done":x.late?"late":x.r.nextRoundDueAt?"due":"free";
  // "Doctor not told" / "Told 10:42": undefined when the alert list did not say, null while one of the patient's critical alerts is unsent.
  const toldOf=(pid:string):{at:string;who:string}|null|undefined=>{
   const mine=(worseAlerts as ToldAlert[]).filter(a=>a.patientId===pid);
@@ -1280,7 +1296,7 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
        <td data-label={t.patient}>{who(r.patientId)}</td>
        <td data-label={h.where}><BedMark/>{[wardName,t.bed+" "+r.bed].filter(Boolean).join(" · ")}</td>
        <td data-label={h.dueCol}><span>{clock(r.nextRoundDueAt??null)}</span></td>
-       <td data-label={h.state}>{done?<><span className="pill ok">{h.done}</span><small>{[showTime(done.at,{part:"time"}),done.readings].filter(Boolean).join(" · ")}</small></>:<span className={late?"pill urg":"pill warn"}>{late?h.overdue:h.dueNow}</span>}</td>
+       <td data-label={h.state}>{done?<><span className="pill ok">{h.done}</span><small>{[showTime(done.at,{part:"time"}),done.readings].filter(Boolean).join(" · ")}</small></>:<span className={late?"pill urg":"pill warn"}>{late?h.overdue:r.nextRoundDueAt?h.dueNow:h.vitalsNoTime}</span>}</td>
        {/* <total-nurse-3> begin: the drawn Record opens the drawn form on this page (a stay is needed to record against). */}
        <td data-label={h.action} data-action>{r.encounterId?<button type="button" className={done?"button-secondary":"button-primary"} data-nurse-vitals-open="" onClick={()=>{setRecording({patientId:r.patientId,encounterId:r.encounterId as string,where:[wardName,t.bed+" "+r.bed].filter(Boolean).join(" · ")});window.scrollTo(0,0);}}><Check aria-hidden="true"/><span>{done?h.recordAgain:h.record}</span></button>
         :<Go screen={SCREENS.capture} patientId={r.patientId} encounterId={r.encounterId} className="button-primary" showArrow={false}><Check aria-hidden="true"/><span>{h.record}</span></Go>}</td>
@@ -1304,7 +1320,7 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
      </tr>;})}</tbody></table></>}
    </section>
    <ChartGrid data-nurse-vitals-charts="">
-    <ChartCard title={h.readingsTitle} sub={h.readingsSub}><Ring label={h.patientsLabel} empty={h.nothingYet} rows={[[h.stillDue,vitalsRows.filter(x=>!x.done).length],[h.recorded,vitalsRows.filter(x=>x.done).length]]}/></ChartCard>
+    <ChartCard title={h.readingsTitle} sub={h.readingsSub}><Ring label={h.patientsLabel} empty={h.nothingYet} rows={[[h.stillDue,vitalsRows.filter(x=>!x.done&&x.r.nextRoundDueAt).length],[h.recorded,vitalsRows.filter(x=>x.done).length]]}/></ChartCard>
     <ChartCard title={h.scoreTitle} sub={h.scoreSub}>{inpatientsState?<p className="g">{inpatientsState.message}</p>:<Bars rows={scoreRows} empty={h.nothingYet}/>}</ChartCard>
    </ChartGrid>
    {/* <total-nurse-3> begin: the drawing's toast after Save readings */}
@@ -1335,7 +1351,14 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
  const wardItems:MoreItem[]=home.wards.length>1?home.wards.map(w=>({key:w.wardId,icon:w.wardId===home.ward?Check:Building2,label:t.ward+": "+wardTitle(w,lang)+(w.wardId===home.ward?" ✓":""),onClick:()=>home.choose(w.wardId)})):[];
  const inpatientsSub=wardName?h.inpatientsSub+" · "+wardName:h.inpatientsSub;
  const openRecord=(r:{patientId:string;encounterId:string|null})=>{if(!r.encounterId)return;handOffActivePatient({patient:r.patientId,encounter:r.encounterId,target:"M31-S04"});setRecordPatient({patientId:r.patientId,encounterId:r.encounterId});setPage("patientrecord");window.scrollTo(0,0);};
- const inpatientsList=<section className="cx-card" aria-labelledby="nurse-inpatients-list" data-nurse-inpatients>
+ // One press on a bed: the assignment form with ward, bed and shift filled in; the manager says who. Only for those who assign nurses.
+ const assignPanel=charge&&currentWard&&<DetailPanel open={!!assignBed} onClose={()=>setAssignBed("")} closeLabel={lang==="fr"?"Fermer":"Close"} wide title={lang==="fr"?"Attribuer un infirmier":"Assign a nurse"}>
+  {assignBed&&<NurseAssignmentsPanel key={currentWard.wardId+assignBed} wardId={currentWard.wardId} initialBed={assignBed} beds={boardRows.map(b=>({bedId:b.bedId,bed:b.bed}))} lang={lang} onChanged={()=>home.refresh()}/>}</DetailPanel>;
+ const inpatientsList=<>
+ {assignPanel}
+ {taskFor&&<NurseNewTask key={taskFor} initialWard={home.ward??""} initialEncounter={taskFor} onClose={()=>setTaskFor("")} onSaved={m=>{setTaskFor("");setTaskSaid(m);home.refresh();}}/>}
+ <p className="g" role="status" aria-live="polite" data-nurse-row-task-said="">{taskSaid}</p>
+ <section className="cx-card" aria-labelledby="nurse-inpatients-list" data-nurse-inpatients>
   <h2 id="nurse-inpatients-list" className="visually-hidden">{h.inpatientsTitle}</h2>
   {inpatientsState?<div><StateMessage {...inpatientsState} action={canRetry(inpatientsState)?retry:undefined}/></div>
    :!inRows.length?<p className="g" role="status">{h.inpatientsEmpty}</p>
@@ -1353,12 +1376,15 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
        {/* Drawn Open: the nurse goes to the ward-round bedside of this patient. R07 and R57 have the patient panel on this page. */}
        {nurseR06?<PatientTaskLink screen="M04-S08" patient={r.patientId} encounter={r.encounterId} className="button-primary"><BedDouble aria-hidden="true"/><span>{h.openBtn}</span></PatientTaskLink>
         :<button type="button" className="button-primary" onClick={()=>selectPatient(r.patientId)}><BedDouble aria-hidden="true"/><span>{h.openBtn}</span></button>}
+       {/* One press: the task form with this patient, their nurse and the time filled in. */}
+       {r.encounterId&&<button type="button" className="button-secondary" onClick={()=>{setTaskSaid("");setTaskFor(r.encounterId as string);}} data-row-task=""><ClipboardList aria-hidden="true"/><span>{lang==="fr"?"Confier une tâche":"Give a task"}</span></button>}
+       {charge&&<button type="button" className="button-secondary" aria-haspopup="dialog" onClick={()=>setAssignBed(r.bedId)} data-row-assign=""><Users aria-hidden="true"/><span>{lang==="fr"?"Attribuer un infirmier":"Assign a nurse"}</span></button>}
         {/* As drawn: Open and Admission. The patient's name opens the record; its own button only with m10.nurseScreens.rowExtras. */}
         {screenExtras.rowExtras&&r.encounterId&&<button type="button" className="button-secondary" onClick={()=>openRecord(r)}><FileText aria-hidden="true"/><span>{h.recordBtn}</span></button>}
        <Go screen="M04-S03" patientId={r.patientId} encounterId={r.encounterId} className="button-secondary" showArrow={false}><ClipboardCheck aria-hidden="true"/><span>{h.admissionBtn}</span></Go>
       </div></td>
      </tr>)}</tbody></table>}</Paged>}</>}
- </section>;
+ </section></>;
  // Drawn top right, above the page head.
  const reportDeath=!inpatientsState&&<ReportDeathButton lang={lang} patients={inRows.map(r=>({id:r.patientId,label:[nameOnly(r.patientId),patientRef(r.patientId)].filter(Boolean).join(" · ")}))}/>;
  // Drawn after the list: the "Beds" card (the free ones), the "Care plans" card, then "Print handover sheet"; the charts follow.
@@ -1466,6 +1492,7 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
    wardLabel={currentWard?wardTitle(currentWard,lang):""}/>
   </DetailPanel>
 
+  {assignPanel}
   <DetailPanel open={news2Open} onClose={()=>setNews2Open(false)} closeLabel={lang==="fr"?"Fermer":"Close"} wide
    title={lang==="fr"?"Score NEWS2 au chevet":"Bedside NEWS2 score"}>
     <News2QuickCard key={[state.scopeKey,state.user,state.facility,occupiedBedsWithStay.some(b=>b.patientId+":"+b.encounterId===news2BedKey)?news2BedKey:""].join("|")}
@@ -1525,7 +1552,7 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
      :!home.board||!hasRows(home.board)?<StateMessage {...stateOf(home.board?.phase,t)}/>
      :filteredBoardRows.length===0?<StateMessage kind="empty" message={lang==="fr"?"Aucun lit ne correspond à ce filtre.":"No beds match the active filter."}/>
      :<WorklistTable<BoardRow> clinical caption={t.boardCaption.replace("{w}",currentWard?.ward??"")} rows={filteredBoardRows} rowKey={r=>r.bedId}
-       rowTone={r=>needsAttention(r)?"urgent":undefined} columns={boardColumns(t,lang,nameOf,launchBedsideNews2,chosenPatient,selectPatient)}/>}
+       rowTone={r=>needsAttention(r)?"urgent":undefined} columns={boardColumns(t,lang,nameOf,launchBedsideNews2,chosenPatient,selectPatient,charge?setAssignBed:undefined)}/>}
     {notRead.length>0&&hasRows(home.board)&&<p className={styles.note} role="status"><Info aria-hidden="true"/>{t.notJoined.replace("{l}",notRead.join(", "))}</p>}
    </Panel>
    </div>}
@@ -1573,8 +1600,8 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
    <Panel id="nurse-rounds" title={lang==="fr"?"Tournées infirmières et visites":"Nursing & ward rounds"} icon={ClipboardCheck} span={8} action={<OpenAll screen={SCREENS.board} wardId={currentWard?.wardId} t={t}/>}>
     {!home.ward||!currentWard?<StateMessage kind="empty" message={t.boardNone}/>
      :!home.board||!hasRows(home.board)?<StateMessage {...stateOf(home.board?.phase,t)}/>
-     :<><WardRound lang={lang} role="nurse" wardLabel={wardTitle(currentWard,lang)} nameOf={nameOf} initialPatient={chosenPatient}
-       beds={boardRows.map(b=>({bedId:b.bedId,bed:b.bed,room:b.room,patientId:b.patientId,encounterId:b.encounterId,lastRoundAt:b.lastRoundAt,lastNews2:b.lastNews2,allergy:allergyOf(b,lang)}))}
+     :<><WardRound lang={lang} role="nurse" wardId={home.ward} wardLabel={wardTitle(currentWard,lang)} nameOf={nameOf} initialPatient={chosenPatient}
+       beds={boardRows.map(b=>({bedId:b.bedId,bed:b.bed,room:b.room,patientId:b.patientId,encounterId:b.encounterId,lastRoundAt:b.lastRoundAt,lastNews2:b.lastNews2,lastNews2At:b.lastNews2At,allergy:allergyOf(b,lang)}))}
        onRecorded={home.refresh}/>
       <WardRoundsPanel
        wardId={home.ward}
@@ -1900,7 +1927,7 @@ function renderAllergyBadge(r:BoardRow,t:T){
  return x.state==="NO_KNOWN_ALLERGIES"?<Badge tone="info">{t.allergyNka}</Badge>:<Badge tone="warning">{t.allergyNot}</Badge>;
 }
 
-function BedQuickActions({r,lang,onOpenNews2}:{r:BoardRow;lang:Lang;onOpenNews2:(patientId:string,encounterId:string|null)=>void}){
+function BedQuickActions({r,lang,onOpenNews2,onAssign}:{r:BoardRow;lang:Lang;/** Opens the nurse assignment of this bed; left out for those who do not assign. */onAssign?:(bedId:string)=>void;onOpenNews2:(patientId:string,encounterId:string|null)=>void}){
  if(!r.occupied||!r.patientId)return <span className={styles.muted}>—</span>;
  return <div className={styles.quickRowActions}>
   <Go screen="M05-S01" patientId={r.patientId} encounterId={r.encounterId} className={`${styles.quickChip} ${styles.quickChipPrimary}`} showArrow={false}><FileText aria-hidden="true"/>{lang==="fr"?"Dossier":"Chart"}</Go>
@@ -1908,6 +1935,7 @@ function BedQuickActions({r,lang,onOpenNews2}:{r:BoardRow;lang:Lang;onOpenNews2:
   <Go screen={SCREENS.capture} patientId={r.patientId} encounterId={r.encounterId} className={styles.quickChip} showArrow={false}><Activity aria-hidden="true"/>{lang==="fr"?"Constantes":"Vitals"}</Go>
   <Go screen={SCREENS.doses} patientId={r.patientId} encounterId={r.encounterId} className={styles.quickChip} showArrow={false}><Pill aria-hidden="true"/>MAR</Go>
   <Go screen={SCREENS.handovers} patientId={r.patientId} encounterId={r.encounterId} className={styles.quickChip} showArrow={false}><MessagesSquare aria-hidden="true"/>SBAR</Go>
+  {onAssign&&<button type="button" className={styles.quickChip} aria-haspopup="dialog" onClick={()=>onAssign(r.bedId)}><Users aria-hidden="true"/>{lang==="fr"?"Infirmier":"Nurse"}</button>}
  </div>;
 }
 
@@ -1921,7 +1949,7 @@ function PatientSelect({r,chosen,onSelect,nameOf,lang}:{r:BoardRow;chosen:string
   aria-label={(lang==="fr"?"Prendre en charge ":"Attend to ")+nameOf(pid)+(lang==="fr"?", lit ":", bed ")+r.bed} onClick={()=>onSelect(pid)}><Ref id={pid} nameOf={nameOf}/></button>;
 }
 
-function boardColumns(t:T,lang:Lang,nameOf:(id:string|null|undefined)=>string,onOpenNews2:(patientId:string,encounterId:string|null)=>void,chosen:string|null,onSelect:(patientId:string)=>void):Column<BoardRow>[]{
+function boardColumns(t:T,lang:Lang,nameOf:(id:string|null|undefined)=>string,onOpenNews2:(patientId:string,encounterId:string|null)=>void,chosen:string|null,onSelect:(patientId:string)=>void,onAssign?:(bedId:string)=>void):Column<BoardRow>[]{
  const count=(n:number|null,late:number|null,unit:{late:string;open:string})=>n===null?<span className={styles.muted}>—</span>
   :late?<span className={styles.nowrap}><Badge tone="urgent">{unit.late.replace("{n}",String(late))}</Badge></span>:n?unit.open.replace("{n}",String(n)):<span className={styles.muted}>0</span>;
  return [
@@ -1937,7 +1965,7 @@ function boardColumns(t:T,lang:Lang,nameOf:(id:string|null|undefined)=>string,on
     {!r.nextRoundDueAt&&<><span data-round-frequency="not-set-up">{lang==="fr"?"Fréquence des tournées non configurée":"Round frequency not set up"}</span></>}</span>;}},
   {key:"news2",label:"NEWS2",render:r=>r.occupied&&r.lastNews2!=null?(r.lastNews2>=5?<Badge tone="urgent">{String(r.lastNews2)}</Badge>:String(r.lastNews2)):<span className={styles.muted}>—</span>},
   {key:"alerts",label:t.alerts,render:r=>r.occupied?(r.alerts===null?<span className={styles.muted}>—</span>:r.alerts?<span className={styles.nowrap}><Badge tone="urgent">{t.alertN.replace("{n}",String(r.alerts))}</Badge></span>:<span className={styles.muted}>0</span>):"—"},
-  {key:"actions",label:lang==="fr"?"Actions au chevet":"Bedside actions",render:r=><BedQuickActions r={r} lang={lang} onOpenNews2={onOpenNews2}/>},
+  {key:"actions",label:lang==="fr"?"Actions au chevet":"Bedside actions",render:r=><BedQuickActions r={r} lang={lang} onOpenNews2={onOpenNews2} onAssign={onAssign}/>},
   {key:"open",label:t.open,render:r=>r.occupied&&r.patientId&&r.encounterId?<button type="button" className="button-open" aria-haspopup="dialog" aria-label={t.open+": "+nameOf(r.patientId)+", "+t.bed+" "+r.bed} onClick={()=>onSelect(r.patientId!)}><FolderOpen aria-hidden="true"/>{t.open}</button>:<span className={styles.muted}>—</span>},
  ];
 }
@@ -2024,13 +2052,15 @@ function News2QuickCard({lang,recordLabel,occupiedBeds,nameOf,selectedBedKey,onS
     headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},body:JSON.stringify(command),
    }),current);
    if(!current())return;
+   const held=heldWords(attempt.current?.held,lang);
+   if(result==="held"){resetReadings();setSaveMsg({kind:"err",text:held});return;}
    if(result!=="complete"){
     const refused=typeof result==="number"&&[400,403,404,409,422].includes(result);
     setReview(refused);
     setSaveMsg({kind:"err",text:refused?checkChart:uncertain});return;
    }
    resetReadings();
-   setSaveMsg({kind:"ok",text:lang==="fr"?"Constantes enregistrées et soumises à vérification.":"Vitals recorded and submitted for verification."});
+   setSaveMsg({kind:held?"err":"ok",text:(lang==="fr"?"Constantes enregistrées et soumises à vérification.":"Vitals recorded and submitted for verification.")+(held?" "+held:"")});
    onSaved?.();
   }catch{
    if(current())setSaveMsg({kind:"err",text:uncertain});

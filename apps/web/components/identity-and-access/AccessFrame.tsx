@@ -10,7 +10,7 @@ import {OutsideShell} from "../app-shell/ShellControls";
 import {RefusalState} from "../app-shell/RefusalState";
 import {Badge,Field,StateMessage,TabList} from "../dashboards/kit";
 import type {Tone} from "../dashboards/kit";
-import {useStaffNames} from "../notes/use-staff-names";
+import {colleague,useStaffNames} from "../notes/use-staff-names";
 import {readPeople} from "../../lib/identity-and-access/access-people";
 import {stateWord} from "../reliability/state-words";
 import styles from "../../app/workforce/access-admin/access-admin.module.css";
@@ -76,7 +76,7 @@ export function useWho(lang:Locale){
  useEffect(()=>{let on=true;void readPeople().then(p=>{if(on)setPeople(p);});return()=>{on=false;};},[]);
  return useCallback((id:unknown)=>{
   if(typeof id!=="string"||!id)return "—";
-  return staff.people.find(p=>p.practitionerId.toLowerCase()===id.toLowerCase())?.displayName??people.get(id.toLowerCase())??TEXT[lang].noName;
+  return colleague(staff,id)?.displayName??people.get(id.toLowerCase())??TEXT[lang].noName;
  },[staff,people,lang]);
 }
 

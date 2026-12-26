@@ -43,6 +43,14 @@ public final class ObservationAdmissionGuard {
   public Decision decision(){return decision;}
   public Map<String,String> inputs(){return inputs;}
  }
+ /** Some readings of a set wait for a second person (maps to 409); nothing of the set is recorded, and the answer names the held ones. */
+ public static final class SetHeld extends IllegalStateException {
+  private final List<UUID> observations;
+  public SetHeld(List<UUID> observations){super("vital signs held: "+observations.size());this.observations=List.copyOf(observations);}
+  public List<UUID> observations(){return observations;}
+  public String problem(){return "{\"status\":409,\"code\":\"observation_set_held\",\"observationIds\":["+
+    String.join(",",observations.stream().map(id->"\""+id+"\"").toList())+"]}";}
+ }
  private static final Set<String> CAPTURES=Set.of("observation.capture_numeric","observation.capture_text","observation.capture_categorical","observation.capture_correction");
  private final TerminologySource terminology;
  private final PolicySource policies;

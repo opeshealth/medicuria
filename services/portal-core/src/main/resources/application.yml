@@ -39,6 +39,8 @@ medicuria:
       portal-open: ${MEDICURIA_PORTAL_SETTING_PORTAL_OPEN}
       results-release-hours: ${MEDICURIA_PORTAL_SETTING_RESULTS_RELEASE_HOURS}
       patient-appointment-requests: ${MEDICURIA_PORTAL_SETTING_APPOINTMENT_REQUESTS}
+      # One records officer may invite, check the identity and open an account (m18.onePersonOpensAccount). Off: three different people.
+      one-person-opens-account: ${MEDICURIA_PORTAL_SETTING_ONE_PERSON_OPENS_ACCOUNT:true}
       # Phone payment of bills (m18.phonePayments): off unless the installer sets it; payment is made at the cashier.
       phone-payments: ${MEDICURIA_PORTAL_SETTING_PHONE_PAYMENTS:false}
       # A recorded death closes the patient's account and the family's access (m18.deathClosesAccess). Off: the family keeps the access it had.

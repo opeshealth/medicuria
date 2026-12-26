@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {canMarkCritical,criticalGap} from "../apps/web/lib/lab/critical-check.mjs";
 import {parseOpenOrders,openOrderLines} from "../apps/web/lib/clinical/open-orders.mjs";
-import {vitalsLine} from "../apps/web/lib/clinical/vitals-line.mjs";
+import {MOST_PAGES,allReadings,comesInPages,everyPage,latestReading,vitalsLine} from "../apps/web/lib/clinical/vitals-line.mjs";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8").replace(/\r\n/g,"\n");
 const P="11111111-1111-4111-8111-111111111111",E="22222222-2222-4222-8222-222222222222",O="33333333-3333-4333-8333-333333333333";
 
@@ -57,7 +57,8 @@ test("'nothing open' is said only when every kind was read in full",()=>{
  const empty={...answer,items:[]};
  assert.equal(openOrderLines(parseOpenOrders(empty,P,E),"en").none,true);
  const part=openOrderLines(parseOpenOrders({...empty,unavailable:[{kind:"imaging",reason:"forbidden"}]},P,E),"en");
- assert.equal(part.none,false);assert.match(part.gaps[0],/Imaging.*could not be read/i);
+ assert.equal(part.none,false);assert.match(part.gaps[0],/Imaging.*your job does not see them/i);
+ assert.match(openOrderLines(parseOpenOrders({...empty,unavailable:[{kind:"imaging",reason:"module_not_authorized"}]},P,E),"en").gaps[0],/Imaging.*could not be read/i);
  assert.equal(openOrderLines(parseOpenOrders({...empty,truncated:true},P,E),"en").none,false);
 });
 test("an answer for another patient, or of another shape, is not read as nothing open",()=>{
@@ -104,9 +105,48 @@ test("vital signs: read, none recorded and could not be read are three different
  assert.equal(vitalsLine([bad,bad,bad,bad,bad],"fr"),"Lecture impossible");
  assert.equal(vitalsLine([ok("120","mmHg"),bad,ok("72","/min"),none,none],"en"),"BP 120/? mmHg · HR 72 /min · some could not be read");
  assert.equal(vitalsLine([none,none,bad,none,none],"en"),"Some could not be read");
+ // The inpatients list: a number measured on oxygen is not read as one on room air.
+ assert.equal(vitalsLine([none,none,none,none,{...ok("93","%"),o2:true}],"en"),"SpO₂ 93% on oxygen");
+ assert.equal(vitalsLine([none,none,none,none,{...ok("93","%"),o2:true}],"fr"),"SpO₂ 93% sous oxygène");
+ assert.equal(vitalsLine([none,none,none,none,ok("97","%")],"en"),"SpO₂ 97%");
  assert.match(read("apps/web/components/dashboards/doctor/drawn/DoctorInpatients.tsx"),/setLine\(vitalsLine\(/);
 });
 test("a result in words can be marked critical by a person, once",()=>{
  assert.equal(canMarkCritical({status:"ENTERED",criticalCheck:"NOT_EVALUATED"}),true);assert.equal(canMarkCritical({status:"ENTERED",criticalCheck:"MARKED"}),false);
  const ui=readFileSync("apps/web/components/lab/drawn/LabFlow.tsx","utf8");assert.equal(ui.split("<MarkCritical r={r}/>").length-1,2,"when validating and when releasing");
+});
+test("the latest vital sign is the newest reading that counts, on whatever page and under whichever oxygen code it stands",async()=>{
+ const o=(id,value,measuredAt,status="CAPTURED")=>({id,value,unit:"%",measuredAt,status});
+ const pages={SPO2_ROOM_AIR:[[o("a","98","2026-12-01T08:00:00Z")],[o("b","91","2026-12-03T08:00:00Z"),o("c","20","2026-12-05T08:00:00Z","INVALIDATED")]],SPO2_ON_OXYGEN:[[o("d","88","2026-12-04T08:00:00Z")]]};
+ const get=async address=>{const q=new URL("https://x"+address).searchParams,list=pages[q.get("code")],n=q.get("afterId")?1:0;return {data:{observations:list[n],nextCursor:n+1<list.length?list[n].at(-1).id:null}};};
+ assert.deepEqual(await latestReading("/r",["SPO2_ROOM_AIR"],get),{ok:true,v:"91",u:"%",at:"2026-12-03T08:00:00Z"});
+ assert.deepEqual(await latestReading("/r",["SPO2_ROOM_AIR","SPO2_ON_OXYGEN"],get),{ok:true,v:"88",u:"%",at:"2026-12-04T08:00:00Z",o2:true});
+ assert.deepEqual(await latestReading("/r",["X"],async()=>({data:{observations:[],nextCursor:null}})),{ok:true,v:null,u:""});
+ assert.deepEqual(await latestReading("/r",["SPO2_ROOM_AIR"],async a=>a.includes("afterId")?null:get(a)),{ok:false},"a page that was not read is never shown as the latest value");
+});
+test("a list is read to its end, or it is not read: never its first page as the newest",async()=>{
+ const V=`/api/clinical/longitudinal/${P}/${E}`,row=i=>({id:"r"+i,value:String(i),unit:"kg",measuredAt:new Date(Date.UTC(2026,0,1)+i*3600000).toISOString(),status:"CAPTURED"});
+ let calls=0;
+ const service=total=>async address=>{calls++;const q=new URL("https://x"+address).searchParams,from=q.get("afterId")?Number(q.get("afterId").slice(1))+1:0,n=Number(q.get("limit")??50),rows=Array.from({length:Math.min(n,total-from)},(_,i)=>row(from+i));
+  return {data:{observations:rows,nextCursor:from+n<total?rows.at(-1).id:null}};};
+ for(const total of [100,101,250])assert.equal((await latestReading(V,["BODY_WEIGHT"],service(total))).v,String(total-1),total+" readings");
+ assert.equal((await allReadings(V,"BODY_WEIGHT",service(100*MOST_PAGES))).length,100*MOST_PAGES);
+ calls=0;assert.deepEqual(await latestReading(V,["BODY_WEIGHT"],service(100*MOST_PAGES+1)),{ok:false},"longer than the bound: not read");assert.equal(calls,MOST_PAGES);
+ // Page marks that go round in a circle end the reading.
+ calls=0;assert.equal(await allReadings(V,"BODY_WEIGHT",async()=>({data:{observations:[],nextCursor:calls++%2?"a":"b"}})),null);assert.equal(calls,3);
+ const asked=[];
+ assert.deepEqual(await everyPage(V+"/note-index",async a=>{asked.push(a);return {data:asked.length<2?{notes:[1],nextId:"n1"}:{notes:[2],nextId:null}};}),[1,2]);
+ assert.deepEqual(asked,[V+"/note-index",V+"/note-index?afterId=n1"]);
+ asked.length=0;
+ assert.deepEqual(await everyPage(V+"/audit?limit=100",async a=>{asked.push(a);return {data:asked.length<2?{history:[1],nextRevision:100}:{history:[2],nextRevision:null}};}),[1,2]);
+ assert.equal(asked[1],V+"/audit?limit=100&afterRevision=100");
+ assert.equal(comesInPages(V+"/notes/"+O),false);assert.equal(comesInPages("/api/blood-bank/proxy/audit?limit=100"),false);
+});
+test("the pages that show or use the latest reading go through the shared page reader",()=>{
+ const src=f=>read("apps/web/components/"+f+".tsx");
+ for(const [f,call] of [["dashboards/doctor/drawn/OrderForPatient","latestReading("],["consultation/ConsultationOverview","allReadings("],["dashboards/doctor/drawn/DoctorIncidents","allReadings("],["care-chart/PatientCareChart","allReadings("],["observations/ObservationLifecycle","allReadings("]])assert.ok(src(f).includes(call),f);
+ assert.match(read("apps/web/components/encounters/record-data.ts"),/everyPage\(u,/);
+ assert.match(src("consultation/ConsultationDrawers"),/patient\.weightUnread\?/);
+ for(const code of ["SPO2_ROOM_AIR","SPO2_ON_OXYGEN"]){assert.ok(src("dashboards/doctor/drawn/DoctorIncidents").includes(code),code);assert.ok(read("apps/web/components/encounters/record-data.ts").includes(code),code);}
+ for(const f of ["components/dashboards/nurse/NurseDashboard.tsx","components/dashboards/doctor/useDoctorData.ts"])assert.match(read("apps/web/"+f),/await readOpenAlerts\(/,f);
 });

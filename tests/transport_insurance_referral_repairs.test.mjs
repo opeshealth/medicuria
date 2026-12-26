@@ -112,12 +112,18 @@ const chart={
  [`/api/clinical/longitudinal/${PAT}/${VIS}/note-index`]:{patientId:PAT,encounterId:VIS,data:{notes:[]}},
  [`/api/clinical/longitudinal/${PAT}/${OLD}/note-index`]:{patientId:PAT,encounterId:OLD,data:{notes:[{id:NOTE,title:"Summary",status:"SIGNED",confidential:false}]}},
  [`/api/clinical/longitudinal/${PAT}/${OLD}/notes/${NOTE}`]:{patientId:PAT,encounterId:OLD,data:{id:NOTE,title:"Summary",status:"SIGNED",body:"Acute abdomen since two days.",sections:{}}},
- ["/api/allergies/summary/"+PAT]:{patientId:PAT,assessmentState:"HAS_ALLERGIES",entries:[{substance:{display:"Penicillin"},criticality:"high"}]},
+ ["/api/allergies/proxy/summary/"+PAT]:{patientId:PAT,assessmentState:"HAS_ALLERGIES",entries:[{substance:{display:"Penicillin"},criticality:"high"}]},
  ["/api/medication/proxy/patientOrders/"+PAT]:{items:[{orderId:MED,encounterId:VIS,medication:"Paracetamol 1 g",status:"AUTHORIZED"},{orderId:DRAFT,encounterId:VIS,medication:"Never signed",status:"DRAFT"}]},
  ["/api/medication/proxy/detail/"+MED]:{fhir:{dosageInstruction:[{doseAndRate:[{doseQuantity:{value:1,unit:"g"}}],timing:{code:{text:"every 6 hours"}}}]}},
 };
 const reader=table=>async url=>table[url]===undefined?{ok:false,body:null}:{ok:true,body:table[url]};
 const letter=async(table,ref={id:REF,patientId:PAT})=>Object.fromEntries((await letterSections(ref,"en",reader(table))).flatMap(s=>s.rows.map(([k,v])=>[s.heading+"/"+k,v])));
+test("every address the referral letter reads has a door in the web app",async()=>{
+ const {existsSync,readFileSync:text}=await import("node:fs"),web=new URL("../apps/web/",import.meta.url);
+ const doors=[...text(new URL("lib/referrals/letter.ts",web),"utf8").matchAll(/"\/api\/([a-z-]+)\/([a-z-]+)\//g)].map(m=>m[1]+"/"+m[2]);
+ assert.ok(doors.includes("allergies/proxy")&&doors.length>=5,doors.join());
+ for(const d of doors)assert.ok(existsSync(new URL("app/api/"+d,web)),d);
+});
 test("the referral letter carries the signed summary, the allergies and the medicines of the record",async()=>{
  const l=await letter(chart);
  assert.equal(l["Clinical summary/Summary"],"Acute abdomen since two days.");
@@ -132,7 +138,7 @@ test("a part of the letter that could not be read says Not read, never none",asy
  assert.equal((await letter(noDose))["Medicines/Paracetamol 1 g"],"Dose not read");
 });
 test("no allergy is written only when the record says it was asked, and no medicine only when the list was read",async()=>{
- const l=await letter({...chart,["/api/allergies/summary/"+PAT]:{patientId:PAT,assessmentState:"NOT_ASSESSED",entries:[]},["/api/medication/proxy/patientOrders/"+PAT]:{items:[]}});
+ const l=await letter({...chart,["/api/allergies/proxy/summary/"+PAT]:{patientId:PAT,assessmentState:"NOT_ASSESSED",entries:[]},["/api/medication/proxy/patientOrders/"+PAT]:{items:[]}});
  assert.match(l["Allergies/Allergies"],/not yet assessed/);
  assert.equal(l["Medicines/Medicines"],"No medicine prescribed on the record");
 });
@@ -157,6 +163,28 @@ test("Record the answer asks approved or refused, and sends the outcome with the
  await INSURANCE.submissions.act.a1(row({...request,screen:"submissions"}),{paid:"3000",why:"Short"},null);
  assert.equal(sent[0].body.note,"3000 · Short");
 });
+test("the amount the insurer paid goes into the note as a plain figure, and one with a point for thousands is refused",async()=>{
+ const sub=row({...request,screen:"submissions"});
+ for(const paid of ["25.000","25,000","2 5"]){sent=[];assert.equal((await INSURANCE.submissions.act.a1(sub,{paid,why:"Short"},null)).error,"invalid_amount",paid);assert.equal(sent.length,0);}
+ sent=[];await INSURANCE.submissions.act.a1(sub,{paid:"25 000",why:"Short"},null);assert.equal(sent[0].body.note,"25000 · Short");
+ sent=[];await INSURANCE.submissions.act.a1(sub,{paid:"",why:"Not covered"},null);assert.equal(sent[0].body.note,"Not covered");
+});
+test("every amount of the insurance and trip forms is typed in a text box, so a value the browser does not understand is never left out in silence",async()=>{
+ const {SPEC17}=await import("../apps/web/components/drawn-support/register/spec17.ts");
+ for(const s of SPEC17.screens){const money=s.f.filter(f=>f.l.en.includes("{currency}")).map(f=>f.k),c=INSURANCE[s.id]??TRANSPORT[s.id];for(const k of money)assert.ok(c?.money?.includes(k),s.id+" "+k);}
+ assert.ok(INSURANCE.preauth.money.includes("limit")&&INSURANCE.tracking.money.includes("limit"));
+ const page=readFileSync(new URL("../apps/web/components/drawn-support/register/RegisterApp.tsx",import.meta.url),"utf8");
+ assert.match(page,/if\(money\)return <label>\{label\}<input name=\{f\.k\} type="text" inputMode="decimal"/);assert.match(page,/!isMoney\(f\)&&input/);
+});
+test("a bill that another claim holds is refused in both languages, and the reason to claim it again is asked, sent and shown",async()=>{
+ const {refusedWords}=await import("../apps/web/components/drawn-support/register/text.ts");
+ assert.match(refusedWords("bill_already_claimed","en"),/Another claim/);assert.match(refusedWords("bill_already_claimed","fr"),/Une autre demande/);
+ const page=readFileSync(new URL("../apps/web/components/drawn-support/register/RegisterApp.tsx",import.meta.url),"utf8");
+ assert.match(page,/bill_already_claimed"\)setAgain\(true\)/);assert.match(page,/<textarea name="f9"/);
+ sent=[];await INSURANCE.claims.create({f0:"P",f1:"Insurer A",f2:"V",f3:"A09",f4:"1 x Scan = 9000",f9:"Wrong diagnosis"},null);assert.equal(sent[0].body.fields.f9,"Wrong diagnosis");
+ answers={};const d=await INSURANCE.claims.detail(row({id:CLM,screen:"claims",status:"NEW",version:1,source:"REGISTER",fields:{f9:"Wrong diagnosis"}}));
+ assert.deepEqual(d.extra[0][1],"Wrong diagnosis");
+});
 test("the officer's claims join the claims list, never as settled money",()=>{
  const claim=(id,status)=>({id,source:"REGISTER",status,version:1,amount_minor:5000,currency:"XAF",fields:{f0:"P-1",f1:"Insurer A",f3:"B50"}});
  const out=preparedClaims([claim(CLM,"OK"),claim(CLN,"NEW")],[{source_case:CLM,status:"DONE"}]);
@@ -168,4 +196,146 @@ test("a bill that changed is said in both languages, and the claim can be prepar
  assert.match(refusals,/bill_changed:\["The bill changed: prepare again\.[^"]*","La facture a changé/);
  const page=readFileSync(new URL("../apps/web/components/billing-and-cashier/cx/Insurance.tsx",import.meta.url),"utf8");
  assert.match(page,/\(s==="DRAFT"\|\|s==="VALIDATED"\)&&revise/);assert.doesNotMatch(page,/authorizationIds:\[\]/);assert.match(page,/share_waiting===true/);
+});
+
+test("a record of the register before this one is read in its own words: the vehicle is never the pick-up place",async()=>{
+ answers={["registers/cases/"+REQ]:request,["registers/cases/"+ASN+"/steps"]:[{step:"a1",from_status:"OK",to_status:"SENT",actor_id:"x",occurred_at:"2026-12-24T10:00:00Z"}],
+  ["registers/cases/"+REQ+"/steps"]:[{step:"a0",from_status:"NEW",to_status:"PROGRESS",actor_id:"x",occurred_at:"2026-12-24T09:00:00Z"}]};
+ const waiting=await TRANSPORT.trips.detail(row(assignment));
+ assert.equal(words(waiting,"Vehicle"),"LT 123 AB");assert.equal(words(waiting,"Crew"),"Driver A, Nurse B");assert.equal(words(waiting,"Pickup"),"Ward B");
+ assert.match(waiting.log[0].what.en,/^Dispatch/);
+ const asked=await TRANSPORT.assign.detail(row(request));
+ assert.equal(words(asked,"Clinical needs"),"Oxygen, stretcher");
+ assert.match(asked.log[0].what.en,/^Accept/);
+});
+test("a vehicle check sent again after a lost answer is the same check; the next one is a new check",async()=>{
+ const input={f0:"LT 9",f1:"Full",f2:"Full",f3:"Yes",f4:""},fleet=[{registration:"LT 9",status:"IN_SERVICE",kind:"AMBULANCE",vehicleId:"w"}];
+ sent=[];answers={vehicles:fleet};
+ assert.equal((await TRANSPORT.checks.create(input)).ok,false);
+ answers={vehicles:fleet,"vehicle-checks":{checkId:"c"}};
+ assert.equal((await TRANSPORT.checks.create(input)).ok,true);
+ assert.equal((await TRANSPORT.checks.create(input)).ok,true);
+ const keys=sent.map(x=>x.body.commandId);
+ assert.equal(keys.length,3);assert.equal(keys[0],keys[1]);assert.notEqual(keys[1],keys[2]);
+});
+test("each transport step names the right its service asks for",()=>{
+ const service=["TransportRegisterService","TransportFleetService","TransportTrackingService","TransportService"].map(f=>readFileSync(new URL("../services/operations-core/src/main/java/org/medicuria/operations/"+f+".java",import.meta.url),"utf8")).join("\n");
+ const sql=readFileSync(new URL("../services/operations-core/db/migration/V920__m25_drawn_transport_register_cases.sql",import.meta.url),"utf8");
+ for(const screen of ["trequest","assign","trips","exceptions"])
+  for(const [step,right] of Object.entries(TRANSPORT[screen].rights.act))assert.match(sql,new RegExp("\\('"+screen+"','"+step+"',[^)]*'"+right+"'\\)"),screen+" "+step);
+ for(const screen of ["assign","trips","exceptions"])assert.match(sql,new RegExp("\\('"+screen+"','[A-Z]+','"+TRANSPORT[screen].rights.create+"'"));
+ for(const screen of ["board","fleet","checks","tripcost"])for(const right of Object.values(TRANSPORT[screen].rights.act))assert.ok(service.includes('a.require("'+right+'")'),screen);
+});
+test("a refused dispatch says what to do in both languages, not a support code",async()=>{
+ const {refusedWords}=await import("../apps/web/components/drawn-support/register/text.ts");
+ for(const code of ["vehicle_check_required","vehicle_out_of_service","vehicle_fault_open","trip_already_started","vehicle_not_registered","vehicle_already_registered","cost_already_recorded","decider_must_be_independent"]){
+  assert.ok(refusedWords(code,"en"),code);assert.ok(refusedWords(code,"fr"),code);assert.notEqual(refusedWords(code,"en"),refusedWords(code,"fr"));
+ }
+ assert.equal(refusedWords("something_else","en"),null);
+});
+
+test("the history of a transport or insurance record names the person, and a list of numbers names the patient first",async()=>{
+ const WHO="44444444-4444-4444-8444-444444444444",before=globalThis.fetch;
+ globalThis.fetch=async(url,init)=>String(url).includes("practitioners/all")?Response.json({practitioners:[{practitionerId:WHO,displayName:"Driver A"}]}):before(url,init);
+ try{
+  answers={["registers/cases/"+ASN]:assignment,["registers/cases/"+REQ]:request,["registers/cases/"+TRP+"/steps"]:[{step:"a1",from_status:"SENT",to_status:"PROGRESS",actor_id:WHO,occurred_at:"2026-12-25T10:00:00Z"}]};
+  const d=await TRANSPORT.trips.detail(row(trip));
+  assert.equal(d.log[0].by,"Driver A");
+ }finally{globalThis.fetch=before;}
+ const app=readFileSync(new URL("../apps/web/components/drawn-support/register/RegisterApp.tsx",import.meta.url),"utf8");
+ assert.match(app,/i===0\?<><b>\{who\(x,f\)\|\|shown\(x,f\)\|\|x\.id\}<\/b>/);
+});
+
+test("a request for transport starts with the signed-in person as requester; a write without an answer is not called unsaved",async()=>{
+ const before=globalThis.fetch;
+ globalThis.fetch=async(url,init)=>String(url).includes("me/profile")?Response.json({linked:true,employment:{givenName:"Esther",familyName:"Ngo"}}):before(url,init);
+ try{
+  answers={board:403,"registers/trequest":[request]};
+  const r=await TRANSPORT.trequest.read();
+  assert.equal(r.ctx.start.f5,"Esther Ngo");assert.equal(r.ctx.ownOnly,true);
+ }finally{globalThis.fetch=before;}
+ const app=readFileSync(new URL("../apps/web/components/drawn-support/register/RegisterApp.tsx",import.meta.url),"utf8");
+ const lost=new RegExp(/ANSWER_LOST=\/(.+)\/;/.exec(app)[1]);
+ for(const x of ["operations_upstream_unavailable","operations_unavailable","insurance_unavailable"])assert.ok(lost.test(x),x);
+ for(const x of ["vehicles_unavailable","trips_unavailable"])assert.ok(!lost.test(x),x);
+});
+
+test("the limit of the insurer's answer is shown on the tracking list, and a patient without a readable name keeps the number",()=>{
+ const src=readFileSync(new URL("../apps/web/components/drawn-support/register/connect-insurance.ts",import.meta.url),"utf8");
+ assert.match(src,/tracking:\{[^\n]*\.\.\.withLimit\(withCases\(tracking/);
+ const app=readFileSync(new URL("../apps/web/components/drawn-support/register/RegisterApp.tsx",import.meta.url),"utf8");
+ assert.match(app,/names\(x\.patientRef\)\.replace\(\/\^—\$\/,""\):""\)\|\|show\(x\.v\[f\.k\],f,lang\)/);
+});
+
+test("who only asks for transport never sends the read of the dispatch board, and still gets the own requests",async()=>{
+ const {setViewerAccess}=await import("../apps/web/lib/app-shell/viewer-access.ts");
+ const before=globalThis.fetch,asked=[];
+ globalThis.window=globalThis.window??{};
+ globalThis.fetch=async(url,init)=>{asked.push(String(url));return before(url,init);};
+ try{
+  answers={board:403,"registers/trequest":[request]};
+  setViewerAccess({"read.transport":"role","read.transportRequests":"available"});
+  const r=await TRANSPORT.trequest.read();
+  assert.equal(r.phase,"ready");assert.equal(r.rows.length,1);assert.equal(r.ctx.ownOnly,true);
+  assert.ok(!asked.some(u=>u.includes("/transport/board")),"the board is not asked");
+  setViewerAccess({"read.transport":"available"});await TRANSPORT.trequest.read();
+  assert.ok(asked.some(u=>u.includes("/transport/board")),"the transport desk still reads it");
+ }finally{setViewerAccess(null);globalThis.fetch=before;delete globalThis.window;}
+});
+
+test("one insurance officer can send a claim and chase the payer; the finance manager is offered no step the service would refuse",async()=>{
+ const {featureStatuses}=await import("../apps/web/lib/app-shell/module-status.mjs");
+ const can=permissions=>featureStatuses({insurance:{ok:true,permissions}});
+ const finance=can(["m20:read","m20:settle","m20:auth_record"]),officer=can(["m20:read","m20:auth_request","m20:claim_submit","m20:adjudicate"]);
+ for(const right of ["claimSend","claimAnswer"]){assert.equal(finance["read."+right],"role",right);assert.notEqual(officer["read."+right],"role",right);}
+ // Writing, checking, approving and correcting a claim, and the steps of an appeal, wait for the officer.
+ for(const [screen,may] of [["claims","claimSend"],["submissions","claimAnswer"],["appeals","claimSend"]]){
+  const w=INSURANCE[screen].waits;
+  assert.deepEqual([w.may,w.steps,w.create,w.who.en],[may,["a0","a1","a2"],true,"Waiting for the insurance officer"],screen);
+ }
+ assert.deepEqual(INSURANCE.tracking.waits.steps,["a1"],"chasing the payer is not kept for the finance manager");
+ // The setting on the page is the claim's own one, and the service and the database know it.
+ const at=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+ assert.match(at("apps/web/components/drawn-support/register/settings-17.ts"),/two:regIO\(insRead,insWrite,"claim_second_person_required","bool"\)/);
+ const sql=at("services/insurance-core/db/migration/V1300__m20_one_officer_and_the_chase.sql");
+ assert.match(sql,/self_approved boolean\s+GENERATED ALWAYS AS \(second_person AND/);assert.match(sql,/SET permission='m20:auth_request' WHERE screen='tracking' AND step='a0'/);
+ assert.match(sql,/register_transitions FORCE ROW LEVEL SECURITY;\r?\nCOMMIT;/);
+ const setting=JSON.parse(at("registers/facility-settings.d/drawn-registers-17.json")).find(s=>s.key==="claim_second_person_required");
+ assert.equal(setting.default,false);assert.equal(setting.approval,"two-person");
+});
+
+test("a claim one person approved alone says so in its history",async()=>{
+ const by="44444444-4444-4444-8444-444444444444";
+ answers={["/api/insurance/proxy/register-steps/"+CLM]:[{step:"a1",from_status:"PENDING",to_status:"OK",actor_id:by,second_person:true,self_approved:true,occurred_at:"2026-12-25T10:00:00Z"},
+  {step:"a1",from_status:"PENDING",to_status:"OK",actor_id:by,second_person:true,self_approved:false,occurred_at:"2026-12-25T11:00:00Z"}]};
+ const claims=[{...request,id:CLM,screen:"claims",status:"PENDING"}],settings=value=>({settings:[{key:"claim_second_person_required",value}]});
+ answers={...answers,"/api/insurance/proxy/registers/claims":claims,"/api/insurance/proxy/register-settings":settings(false)};
+ assert.equal((await INSURANCE.claims.read()).rows.find(x=>x.key===CLM).onePerson,true,"the form does not ask for another person");
+ answers["/api/insurance/proxy/register-settings"]=settings(true);
+ assert.ok(!(await INSURANCE.claims.read()).rows.find(x=>x.key===CLM).onePerson);
+ const d=await INSURANCE.claims.detail(row({...request,id:CLM,screen:"claims"}));
+ assert.match(d.log[0].what.en,/\(no second person\)$/);assert.match(d.log[0].what.fr,/\(sans seconde personne\)$/);assert.doesNotMatch(d.log[1].what.en,/second person/);
+});
+
+test("a trip that arrived shows its arrival and its receiver in the columns, not only in the history",async()=>{
+ const {withArrival}=await import("../apps/web/components/drawn-support/register/connect-transport.ts");
+ const at="2026-12-25T18:51:00Z",row_=raw=>({id:"x",key:"x",st:"DONE",raw,log:[],v:{f0:"A",f1:"19:40",f2:"",f3:"",f4:"Regional hospital"}});
+ const rows=[row_({screen:"trips",arrived_at:at,handover_note:"Received by / Reçu par : Nurse B, 15:10"}),row_({screen:"trips",arrived_at:null,handover_note:null}),row_({screen:"assign"})];
+ const r=await withArrival({read:async()=>({phase:"ready",rows})},ms=>new Date(ms).toISOString().slice(11,16)).read();
+ assert.equal(r.rows[0].v.f2,"18:51");assert.equal(r.rows[0].v.f4,"Nurse B, 15:10");
+ assert.deepEqual([r.rows[1].v.f2,r.rows[1].v.f4,r.rows[2].v.f4],["","Regional hospital","Regional hospital"]);
+});
+
+test("the dispatcher who escalates a delay can resolve it; a second person is a hospital setting, off by default",()=>{
+ const at=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8"),J="services/operations-core/src/main/java/org/medicuria/operations/",key="escalated_delay_second_person";
+ const setting=JSON.parse(at("registers/facility-settings.d/drawn-registers-17.json")).find(s=>s.key===key);
+ assert.deepEqual([setting?.module,setting?.default,setting?.approval],["M25",0,"two-person"]);
+ const java=at(J+"FacilitySettings.java"),service=at(J+"TransportRegisterService.java");
+ assert.match(java.slice(java.indexOf('"'+key+'"')),/^[^;]*?",0,0,1\)/);assert.ok(java.includes('"M25/'+key+'"'),"a change of the setting is decided by two people");
+ // Only an escalated delay follows it; the value in force is stamped on the step, where the database checks it.
+ assert.match(service,/boolean escalated="exceptions"\.equals\(sc\)&&"a1"\.equals\(r\.step\(\)\)&&"ALERT"\.equals\(from\);/);
+ assert.match(service,/AS self_approved/);
+ const page=at("apps/web/components/drawn-support/register/RegisterPages.tsx");
+ assert.match(at("apps/web/components/drawn-support/register/settings-17.ts"),/esc:opsIO\("M25","escalated_delay_second_person"\)/);
+ assert.match(page,/k:"esc",type:"toggle"/);assert.match(page,/SETTINGS_TOGGLE=new Set\(\[[^\]]*"esc"/);
 });

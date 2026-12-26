@@ -100,6 +100,51 @@ final class WardRoundPgIntegrationTest {
   assertThrows(SQLException.class,()->f.execAdmin("DELETE FROM nursing_ward_checks WHERE encounter_id=?",stay.encounter()));
  }
 
+ /** PATIENT SAFETY: the page showed patient A; A has left the bed and B is in it. The round of A is refused, and never written for B. */
+ @Test void aRoundIsRefusedWhenTheBedNowHoldsAnotherPatient()throws Exception{
+  ready();var f=new NursingFixture();var stay=f.admitted();var other=f.admittedTo(stay.ward());
+  Set<String> rights=new HashSet<>(WARD);rights.add("observation.write");var nurse=f.who(rights);
+  UUID bed=UUID.fromString(f.str("SELECT bed_id::text FROM bed_assignments WHERE encounter_id=?",stay.encounter()));
+  UUID otherBed=UUID.fromString(f.str("SELECT bed_id::text FROM bed_assignments WHERE encounter_id=?",other.encounter()));
+  var board=new org.medicuria.facility.WardBoardJdbc(f.scoped(nurse));boolean[] none=new boolean[6];UUID command=UUID.randomUUID();
+  // the stay the page showed is in the bed: recorded, and the same command again is the same round
+  var mine=new org.medicuria.facility.WardBoardJdbc.Round(command,bed,stay.encounter(),"NURSING_HOURLY",none,null,null,false,"Synthetic note of A");
+  assertFalse(board.recordRound(nurse,stay.ward(),mine,f.now).replayed());assertTrue(board.recordRound(nurse,stay.ward(),mine,f.now).replayed());
+  // the bed the page names holds another stay: refused, nothing is written for either of them
+  var stale=new org.medicuria.facility.WardBoardJdbc.Round(UUID.randomUUID(),otherBed,stay.encounter(),"PHYSICIAN_ROUND",none,null,null,false,"Synthetic note of A");
+  assertEquals("bed_occupant_changed",assertThrows(BedOccupancyJdbc.Refused.class,()->board.recordRound(nurse,stay.ward(),stale,f.now)).getMessage());
+  assertEquals(0,f.count("SELECT count(*) FROM ward_rounds WHERE encounter_id=?",other.encounter()));assertEquals(1,f.count("SELECT count(*) FROM ward_rounds WHERE encounter_id=?",stay.encounter()));
+  var reused=new org.medicuria.facility.WardBoardJdbc.Round(command,bed,other.encounter(),"NURSING_HOURLY",none,null,null,false,"Synthetic note of A");
+  assertEquals("command_id_reused",assertThrows(BedOccupancyJdbc.Refused.class,()->board.recordRound(nurse,stay.ward(),reused,f.now)).getMessage());
+  // a page of an older version does not name the stay and still works
+  board.recordRound(nurse,stay.ward(),new org.medicuria.facility.WardBoardJdbc.Round(UUID.randomUUID(),bed,"NURSING_HOURLY",none,null,null,false,"Synthetic older page"),f.now);
+  assertEquals(2,f.count("SELECT count(*) FROM ward_rounds WHERE encounter_id=?",stay.encounter()));
+ }
+
+ /** The bed board: a real check stops "Round overdue"; the warning score is the last one recorded for the visit and stays empty until there is one. */
+ @Test void theBedBoardShowsTheLastScoreAndCountsARecordedCheckAsARound()throws Exception{
+  ready();var f=new NursingFixture();var stay=f.admitted();var other=f.admittedTo(stay.ward());
+  Set<String> rights=new HashSet<>(WARD);rights.add("observation.write");var nurse=f.who(rights);
+  UUID bed=UUID.fromString(f.str("SELECT bed_id::text FROM bed_assignments WHERE encounter_id=?",stay.encounter()));
+  UUID otherBed=UUID.fromString(f.str("SELECT bed_id::text FROM bed_assignments WHERE encounter_id=?",other.encounter()));
+  var board=new org.medicuria.facility.WardBoardJdbc(f.scoped(nurse),org.medicuria.nursing.api.WardCheckTimes::last);
+  var before=board.boardExtras(nurse,stay.ward()).get(bed.toString());
+  assertNull(before.get("lastRoundAt"));assertNull(before.get("lastNews2"),"no vital signs, no score");assertNull(before.get("lastNews2At"));
+  // a check of the ward round is a round, and still no score
+  Instant at=Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
+  ward(f,nurse).record(nurse,UUID.randomUUID(),stay.encounter(),"WOUND",at,json(wound("CLEAN_HEALING",1)),f.now);
+  var checked=board.boardExtras(nurse,stay.ward());
+  assertEquals(at,Instant.parse((String)checked.get(bed.toString()).get("lastRoundAt")));assertNull(checked.get(bed.toString()).get("lastNews2"));
+  assertNull(checked.get(otherBed.toString()).get("lastRoundAt"),"another patient's check is not this patient's round");
+  // the score recorded with a round, then a later round without one: the last score stays, with its own time
+  boolean[] none=new boolean[6];Instant scored=at.plusSeconds(60),later=at.plusSeconds(120);
+  board.recordRound(nurse,stay.ward(),new org.medicuria.facility.WardBoardJdbc.Round(UUID.randomUUID(),bed,"NURSING_HOURLY",none,null,7,true,"Vital signs measured"),scored);
+  board.recordRound(nurse,stay.ward(),new org.medicuria.facility.WardBoardJdbc.Round(UUID.randomUUID(),bed,"NURSING_HOURLY",none,2,null,false,"Pain asked"),later);
+  var row=board.boardExtras(nurse,stay.ward()).get(bed.toString());
+  assertEquals(7,row.get("lastNews2"));assertEquals(scored,Instant.parse((String)row.get("lastNews2At")));assertEquals(later,Instant.parse((String)row.get("lastRoundAt")));
+  assertNull(board.boardExtras(nurse,stay.ward()).get(otherBed.toString()).get("lastNews2"));
+ }
+
  @Test void entriesAreAppendOnlyAndWorryingFollowsTheHospitalSettings()throws Exception{
   ready();var f=new NursingFixture();var stay=f.admitted();var nurse=f.who(WARD);
   UUID cmd=UUID.randomUUID();Instant at=Instant.now();   // after the stay took its bed (the fixture clock f.now is older)

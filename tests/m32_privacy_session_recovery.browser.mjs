@@ -20,17 +20,19 @@ const privacy=path.join(root,"apps/web/components/privacy/PrivacyWorkbench.tsx")
 const bundle=path.join(temporary,"bundle.js");
 let browser;
 try{
- const loader=path.join(temporary,"ts.cjs"),css=path.join(temporary,"css.cjs"),link=path.join(temporary,"link.js");
+ const loader=path.join(temporary,"ts.cjs"),css=path.join(temporary,"css.cjs"),link=path.join(temporary,"link.js"),navigation=path.join(temporary,"navigation.js");
  const entry=path.join(temporary,"entry.tsx");
  await writeFile(loader,"const ts=require("+JSON.stringify(require.resolve("typescript"))+");module.exports=function(s){return ts.transpileModule(s,{fileName:this.resourcePath,compilerOptions:{jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText;};");
  await writeFile(css,'module.exports=()=> "export default new Proxy({},{get:(_,key)=>key});";');
  await writeFile(link,'import React from "react";export default function Link({children,...props}){return React.createElement("a",props,children)}');
+ // The real next/navigation runs only inside a page built by Next (it reads "process"); here it answers from the address of the page.
+ await writeFile(navigation,'export const useSearchParams=()=>new URLSearchParams(window.location.search);export const usePathname=()=>window.location.pathname;export const useRouter=()=>({push(){},replace(){},refresh(){}});');
  await writeFile(entry,'import React from "react";import {createRoot} from "react-dom/client";import {PrivacyWorkbench} from '+JSON.stringify(privacy)+';import {SessionKeeper} from '+JSON.stringify(keeper)+';'
   // As in the application: the page's frame (AppShell) carries the SessionKeeper, which says on every page that the sign-in has ended.
   +'createRoot(document.querySelector("main")).render(<><SessionKeeper lang={navigator.language.startsWith("fr")?"fr":"en"} person="staff-1" tag="tag-1" idleMs={null} locked={false}/><PrivacyWorkbench screen={location.pathname.split("/").pop()}/></>);');
  await new Promise((resolve,reject)=>webpack({mode:"development",entry,output:{path:temporary,filename:"bundle.js"},devtool:false,performance:{hints:false},
   module:{rules:[{test:/\.tsx?$/,use:loader},{test:/\.css$/,use:css}]},
-  resolve:{extensions:[".tsx",".ts",".js"],modules:[path.dirname(path.dirname(require.resolve("next/package.json")))],alias:{"next/link":link,
+  resolve:{extensions:[".tsx",".ts",".js"],modules:[path.dirname(path.dirname(require.resolve("next/package.json")))],alias:{"next/link":link,"next/navigation$":navigation,
    react:path.dirname(require.resolve("react/package.json")),"react-dom":path.dirname(require.resolve("react-dom/package.json"))}}},(error,stats)=>error||stats.hasErrors()?reject(error||Error(stats.toString({all:false,errors:true}))):resolve()));
  browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH||undefined});
  for(const locale of ["en","fr"]){
@@ -39,7 +41,8 @@ try{
    try{
     await context.addCookies([{name:"__Host-synq_ops_csrf",value:"synthetic-form-token",url:"https://privacy.fixture/",secure:true}]);
     const page=await context.newPage(),errors=[];
-    page.on("pageerror",error=>errors.push(error.message));
+    // Also printed at once: a page that breaks while it loads would otherwise only show as a wait that ran out.
+    page.on("pageerror",error=>{errors.push(error.message);process.stderr.write("PAGE ERROR "+error.message+"\n");});
     let writes=0,reads=0,ended=scenario==="initial",asked=0;
     await page.route("https://privacy.fixture/**",async route=>{
      const request=route.request(),address=new URL(request.url());

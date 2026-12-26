@@ -5,6 +5,7 @@
  * the people department by department. What a person does today comes from the approved leave and the approved roster; when that was not read, it says so.
  */
 import {Baby,Banknote,Bone,Brain,Building2,Droplet,Ear,Eye,FlaskConical,HeartPulse,Hospital,Pill as PillIcon,Scan,Scissors,Siren,Smile,Sparkles,Stethoscope,Users,Wrench,ChevronLeft,ChevronRight,Download,Search,type LucideIcon} from "lucide-react";
+import Link from "next/link";
 import {useEffect,useMemo,useRef,useState} from "react";
 import {call} from "../../../lib/hr/client";
 import {departmentSlugs} from "../../../lib/hr/people/department-slug";
@@ -129,7 +130,7 @@ export function DepartmentStaff({lang,chosen,onChoose}:{lang:"en"|"fr";/** The d
     <label className="fsel">{tr("State","État")}<select value={status} onChange={e=>{setStatus(e.target.value);setPage(0);}}><option value="">{tr("Working here","En poste")}</option>{Object.entries(STAFF_STATUS).filter(([k])=>k!=="TERMINATED"||mayRead("hrStaff")).map(([k,v])=><option key={k} value={k}>{tr(v.l[0],v.l[1])}</option>)}</select></label>
     <span className="cx-count tnum" role="status">{found.length} / {inTab.length}</span></div>
    {shown.length?<Table cols={cols} rows={shown.map(p=>({key:p.id,cells:[
-     <span key="w" className="cx-who"><span className="cx-av" aria-hidden="true">{initials(p)}</span><span><b>{p.name}</b><small className="tnum">{p.staffId}</small></span></span>,
+     <span key="w" className="cx-who"><span className="cx-av" aria-hidden="true">{initials(p)}</span><span><Link className="lnk" href={HR_PATH.file(p.id)}>{p.name}</Link><small className="tnum">{p.staffId}</small></span></span>,
      <span key="j">{jobTitle(p.job,lang)||"—"}{post(p)&&<small>{post(p)}</small>}</span>,nameOf(p),...(phones?[<span key="t" className="tnum">{phones.get(p.id)??"—"}</span>]:[]),<span key="s">{doing(p)}</span>,
      <Btn key="o" icon={Eye} label={tr("Open","Ouvrir")} href={HR_PATH.file(p.id)}/>]}))}/>
     :<Empty>{words||status?tr("Nobody matches.","Personne ne correspond."):tr("Nobody works in this department yet.","Personne ne travaille encore dans ce service.")}</Empty>}

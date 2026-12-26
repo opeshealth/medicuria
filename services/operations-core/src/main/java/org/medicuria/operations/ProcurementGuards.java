@@ -85,7 +85,8 @@ final class ProcurementGuards {
    "WHERE cell_id=? AND facility_id=? AND item_id=?",Long.class,item.cell(),item.facility(),item.id());
   if(any==null||any==0)return;
   UUID supplier;
-  try{supplier=UUID.fromString(text(item,"supplierRef"));}
+  // The drawn requisition names no supplier: the chosen quotation does, exactly as the ORDER step reads it.
+  try{supplier=item.fields().get("supplierRef")!=null?UUID.fromString(text(item,"supplierRef")):chosenSupplier(jdbc,item);}
   catch(IllegalArgumentException e){throw new WorkflowViolation("quotation_mismatch");}
   Long ok=jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.procurement_quotations "+
    "WHERE cell_id=? AND facility_id=? AND item_id=? AND supplier_ref=? AND currency=? AND amount_minor=? "+
@@ -109,7 +110,8 @@ final class ProcurementGuards {
    item.cell(),item.facility(),item.id(),text(item,"currency"));
   if(have==null||have<min)throw new WorkflowViolation("insufficient_quotations");
  }
- /** Atomic budget commitment; a missing budget fails closed. */
+ /** Atomic budget commitment. A department without a budget stops the order only when the hospital asks for one (M21 order_needs_budget, off as
+  *  installed): the order then has no commitment row, which the order lists show as "withoutBudget". An existing budget is never exceeded. */
  static void onOrder(JdbcTemplate jdbc,OperationWorkflow.Item item){
   long total=orderedMinor(jdbc,item);
   if(total!=amount(item))throw new WorkflowViolation("requisition_total_mismatch");
@@ -121,6 +123,7 @@ final class ProcurementGuards {
    "SELECT limit_minor,committed_minor,released_minor FROM medicuria_operations.procurement_budgets "+
    "WHERE cell_id=? AND facility_id=? AND cost_centre=? AND currency=? FOR UPDATE",
    item.cell(),item.facility(),centre,currency);
+  if(budget.isEmpty()&&FacilitySettings.number(jdbc,item.cell(),item.facility(),"M21","order_needs_budget")!=1)return;
   if(budget.size()!=1)throw new WorkflowViolation("budget_not_provisioned");
   long limit=((Number)budget.getFirst().get("limit_minor")).longValue();
   // Released amounts (cancelled orders, V981) are available again: committed - released is what is still held.

@@ -26,6 +26,7 @@
    "valuePath": "reviewAfterHours",
    "write": {
     "path": "/api/medication/proxy/reviewSettingsChange",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {

@@ -10,6 +10,7 @@ import {Dw15} from "../../drawn/Dw15";
 import {canOpen,isRegister,pageFor,roleForProfile,type RoleKey} from "../../../lib/identity-and-access/admin-it/model";
 import {TEXT} from "../../../lib/identity-and-access/admin-it/text";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
+import {uuid} from "../../../lib/identity-and-access/client";
 import {Head,PhaseMessage} from "./ui";
 import {HelpPage,HomePage,NoticesPage,ReportsPage,SettingsPage} from "./Pages";
 import {RegisterPage} from "./Register";
@@ -35,16 +36,22 @@ export function AdminItScreen({page,role,record,user,profile,job,below}:Person&{
  return null;
 }
 
+/** A notice about an access request names the request by its id and no view: messages take only ?record= (Onboarding is opened with a staff ID). */
+const asksForRequests=(view:string|null,record:string|null)=>view==="requests"||(!view&&uuid.test(record??""));
+
 /** The same two pages for a job outside the drawing's five roles that may open M33-S01 or M33-S02: there is one way to add staff. The server decides what each person may do. */
 export function StaffPageFromAddress({page}:{page:"accounts"|"onboarding"}){
- const record=useSearchParams().get("record");
+ const q=useSearchParams(),record=q.get("record");
+ // Human Resources decide the access requests: the notice and its address open the request itself, not the list of new staff.
+ if(page==="onboarding"&&asksForRequests(q.get("view"),record))return <div data-module-id="M33" data-screen-id="M33-S02"><RegisterPage page="requests" role="admin" record={record}/></div>;
  return <div data-module-id="M33" data-screen-id={page==="accounts"?"M33-S01":"M33-S02"}>{page==="accounts"?<StaffAccountsPage role="admin" record={record}/>:<StaffOnboardingPage staffId={record}/>}</div>;
 }
 
 /** `profile` is the shell's role profile (R-code); `role` names the drawing's role directly. Either one is enough. */
 export function AdminItFromAddress({screenId,profile,role,user,job,below}:Person&{screenId:string;role?:RoleKey;below?:(page:string)=>ReactNode}){
  const q=useSearchParams();
- const page=pageFor(screenId,q.get("view"));
+ const view=screenId==="M33-S02"&&asksForRequests(q.get("view"),q.get("record"))?"requests":q.get("view");
+ const page=pageFor(screenId,view);
  const r=role??roleForProfile(profile,page);
  if(!r||!page)return null;
  const forms=canOpen(r,page)?below?.(page):null;

@@ -43,13 +43,13 @@ export const TITLE:Record<Role,[string,string]>={director:["Hospital director","
  deputy:["Deputy director (second signature)","Direction adjointe (seconde signature)"]};
 export const AREAS:readonly StatArea[]=["outpatient","triage","inpatient","surgery","finance"];
 /** Screens that own each kind of work. A drawn page of its own is preferred where one exists (HR, stores); else the catalogue screen. */
-type Link={label:[string,string];href:string;module?:string};
+type Link={label:[string,string];href:string;module?:string;/** The list that page is about, when the module alone is not enough. */read?:string};
 /** Where billing decides refunds, credit, exemptions and prices. */
 export const BILLING_APPROVALS="/workforce/billing/billing-account?tab=approvals";
 /** Where the director declares, lowers or ends a mass casualty alert. */
 export const MASS_CASUALTY="/workforce/emergency?view=mass";
 export const LINKS:Partial<Record<View,Link[]>>={
- approvals:[{label:["Payroll approval","Approbation de la paie"],href:"/workforce/hr/approval",module:"M24"},
+ approvals:[{label:["Payroll approval","Approbation de la paie"],href:screenPath("M24-S06"),module:"M24"},
   {label:["Purchase requests","Demandes d’achat"],href:screenPath("M21-S03"),module:"M21"},
   {label:["Billing and price approvals","Approbations de facturation et de tarifs"],href:BILLING_APPROVALS,module:"M19"},
   {label:["Hospital settings approvals","Approbations des paramètres"],href:screenPath("M29-S01")+"?section=approvals",module:"M29"}],
@@ -63,7 +63,7 @@ export const LINKS:Partial<Record<View,Link[]>>={
  quality:[{label:["Mass casualty","Afflux massif de victimes"],href:MASS_CASUALTY,module:"M29"},
   {label:["Emergency access review","Revue des accès d’urgence"],href:screenPath("M33-S07"),module:"M33"},
   {label:["Audit log","Journal d’audit"],href:screenPath("M34-S01"),module:"M34"},
-  {label:["Privacy requests and incidents","Demandes et incidents de confidentialité"],href:screenPath("M32-S05"),module:"M32"}],
+  {label:["Privacy requests and incidents","Demandes et incidents de confidentialité"],href:screenPath("M32-S05"),module:"M32",read:"privacyOffice"}],
  reports:[{label:["Prepare and submit reports","Préparer et transmettre les rapports"],href:screenPath("M28-S24"),module:"M28"},
   {label:["Report archive","Archives des rapports"],href:screenPath("M28-S25"),module:"M28"},
   {label:["Report forms","Formulaires de rapport"],href:screenPath("M28-S27"),module:"M28"}],
@@ -136,7 +136,8 @@ export function useAuditLatest(on:boolean){
  return rows;
 }
 /** One read for a director card: the service checks the permission and the facility; 401/403/404/503 keeps the drawn "Not connected" line. */
-export function useRead<T>(url:string,on:boolean,pick:(b:unknown)=>T|null,tick=0){
+export function useRead<T>(url:string,on:boolean,pick:(b:unknown)=>T|null,tick=0,
+ /** Rows of one page, for a list that is longer than one answer: the next pages are read too, so nothing is missed. */pageOf=0){
  const [v,setV]=useState<T|null|"denied"|"unavailable">(null);
  // Another address is another record: the answer of the one before is never shown under it.
  const [of,setOf]=useState(url);if(of!==url){setOf(url);setV(null);}
@@ -146,7 +147,13 @@ export function useRead<T>(url:string,on:boolean,pick:(b:unknown)=>T|null,tick=0
   void (async()=>{try{
    const r=await fetch(url,{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",redirect:"error",signal:c.signal});
    if(r.status===401||r.status===403||r.status===404||r.status===503){setV("denied");return;}
-   const b=await r.json().catch(()=>null) as unknown;const out=r.ok?pick(b):null;setV(out===null?"unavailable":out);
+   let b=await r.json().catch(()=>null) as unknown;
+   // At most 5000 rows. A page that fails makes the whole list "not read": a part of it is never shown as all of it.
+   if(r.ok&&pageOf&&Array.isArray(b))for(let last=b.length,at=pageOf;last===pageOf&&at<5000;at+=pageOf){
+    const n=await fetch(url+"&offset="+at,{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",redirect:"error",signal:c.signal});
+    const more=n.ok?await n.json().catch(()=>null) as unknown:null;if(!Array.isArray(more)){setV("unavailable");return;}
+    b=[...b as unknown[],...more];last=more.length;}
+   const out=r.ok?pick(b):null;setV(out===null?"unavailable":out);
   }catch{if(!c.signal.aborted)setV("unavailable");}})();
   return()=>c.abort();
  // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -164,7 +171,7 @@ export const sameRecord=<T extends DRow>(rows:T[]|unknown,field:string,id:unknow
 export const listOf=(b:unknown):DRow[]|null=>Array.isArray(b)?b as DRow[]
  :b&&typeof b==="object"&&Array.isArray((b as {items?:unknown}).items)?(b as {items:DRow[]}).items:null;
 /** The operations double-submit token (cookie set at sign-in), sent with every change. */
-function opsCsrf(){
+export function opsCsrf(){
  if(typeof document==="undefined")return "";
  const pair=document.cookie.split("; ").find(x=>x.startsWith("__Host-synq_ops_csrf="));
  return pair?decodeURIComponent(pair.split("=").slice(1).join("=")):"";

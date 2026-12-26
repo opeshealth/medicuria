@@ -49,7 +49,8 @@ final class NursingTaskDirectionPgIntegrationTest {
   assertEquals(2L,f.count("SELECT count(*) FROM clinical_outbox WHERE aggregate_id=? AND event_type='nursing_task.accepted'",r.taskId()));
   assertEquals(2L,f.count("SELECT count(*) FROM nursing_task_events WHERE task_id=? AND event_type='ACCEPTED'",r.taskId()));
   assertEquals(2L,f.count("SELECT count(*) FROM nursing_audit_chain WHERE aggregate_id=? AND operation='nursing_task.accepted'",r.taskId()));
-  // a nurse without assign cannot direct a task; the head cannot assign someone off shift (fail closed)
+  // a nurse without assign cannot direct a task; where the hospital asks for a shift, the head cannot assign someone off shift
+  f.taskWithoutShift(false);
   refused("permission_denied",()->f.tasks(nurse).create(nurse,UUID.randomUUID(),in,f.now));
   var offShift=f.who(NURSE);
   refused("assignee_not_on_shift",()->f.tasks(head).create(head,UUID.randomUUID(),new NursingTaskJdbc.Create(st.encounter(),st.patient(),null,f.cat("DIR-1"),"synthetic","ROUTINE",f.now.plusSeconds(60),null,null,offShift.actorId()),f.now));
@@ -103,7 +104,8 @@ final class NursingTaskDirectionPgIntegrationTest {
   // never a patient's task, nor a nursing task of the same ward
   refused("not_desk_task",()->f.tasks(desk).accept(desk,UUID.randomUUID(),care.taskId(),1,f.now));
   refused("not_desk_task",()->f.tasks(desk).accept(desk,UUID.randomUUID(),nursing.taskId(),1,f.now));
-  // Start needs a published shift, then assigns and accepts in one transaction; a retry is a replay
+  // where the hospital asks for it, Start needs a published shift; then it assigns and accepts in one transaction; a retry is a replay
+  f.taskWithoutShift(false);
   refused("not_on_shift",()->f.tasks(colleague).accept(colleague,UUID.randomUUID(),t.taskId(),1,f.now));
   UUID start=UUID.randomUUID();
   assertEquals(3L,f.tasks(desk).accept(desk,start,t.taskId(),1,f.now).version());

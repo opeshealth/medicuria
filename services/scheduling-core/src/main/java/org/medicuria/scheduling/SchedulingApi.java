@@ -48,6 +48,11 @@ public class SchedulingApi {
    @RequestParam(defaultValue="50") int limit){
   return ResponseEntity.ok().header("Cache-Control","no-store").body(store.patientAppointments(a(jwt),patientRef,limit));
  }
+ /** The bookings moved or cancelled in the last days, for the patient portal (read only; m02:read_patient). */
+ @GetMapping("/appointments/changes")
+ public ResponseEntity<Map<String,Object>> changes(@AuthenticationPrincipal Jwt jwt,@RequestParam(required=false) UUID after,@RequestParam(defaultValue="200") int limit){
+  return ResponseEntity.ok().header("Cache-Control","no-store").body(store.appointmentChanges(a(jwt),after,limit));
+ }
  /** Day list for reception and the clinician home: appointments whose slot starts in [from,to), earliest first (read only). */
  @GetMapping("/appointments/day")
  public ResponseEntity<Map<String,Object>> day(@AuthenticationPrincipal Jwt jwt,

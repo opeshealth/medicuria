@@ -7,6 +7,7 @@ import {certificateRefusal,hireDateText} from "../../../lib/hr/hire-date";
 import {screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
 import {call,showMoney} from "../../../lib/hr/client";
 import {enumLabel} from "../../../lib/hr/i18n";
+import {runState} from "../../../lib/hr/run-steps";
 import {usePreview} from "../../drawn-support/DualPreview";
 import {DwCard,DwEmpty,DwKv,DwPill,DwWho} from "../dw/Dw";
 import {fmtDay,fmtTime} from "../ui";
@@ -86,7 +87,7 @@ export function StaffRecord({id}:{id:string}){
  const paid=(r:Run)=>["APPROVED","RECONCILED"].includes(r.status);
  const approved=(acct.data?.items??[]).filter(a=>a.status==="APPROVED");
  const slipRows:PayRow[]=lines.items.map(({run,line})=>({key:run.id+line.id,search:runPeriod(run),plain:[],
-  cells:[runPeriod(run),showMoney(line.net,lang),<DwPill tone={runTone(run.status)}>{enumLabel(lang,"run",run.status)}</DwPill>,
+  cells:[runPeriod(run),showMoney(line.net,lang),<DwPill tone={runTone(run.status)}>{runState(lang,run)}</DwPill>,
    <PayBtn label={t("run.payslip")} icon={Printer} reason={paid(run)?null:t("run.afterApproval")} onClick={()=>prev.open(payslipDoc(lang,run,line))}/>]}));
  return <>
   <Crumb label={t("staff.title")} href={payHref("staff")} id={d.staffNumber}/>

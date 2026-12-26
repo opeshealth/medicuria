@@ -91,7 +91,8 @@ export type Field={k:string;label:string;type:"text"|"money"|"select"|"area"|"da
  find?:(q:string)=>Promise<{options:{v:string;l:string}[];total:number}|null>};
 export type FormDef={title:string;info?:ReactNode;ok:string;icon?:ReactNode;fields:Field[];live?:(v:Record<string,string>)=>ReactNode;
  /** "" = done (the form closes and "Saved" shows), "keep" = stay open, any other text = the reason it was refused (shown, form stays). */
- run:(v:Record<string,string>)=>Promise<string>|string;onChange?:(k:string,v:string,all:Record<string,string>)=>void;disabled?:string};
+ run:(v:Record<string,string>)=>Promise<string>|string;/** `all` may be changed: a field that follows another one; `was` holds the values before this change. */
+ onChange?:(k:string,v:string,all:Record<string,string>,was:Record<string,string>)=>void;disabled?:string};
 /** "find": what is typed is searched on the service, and the matches are chosen from the list under it. When there are more matches than are shown, it says so. */
 function FindField({f,id,value,onChange,disabled,why,describedBy}:{f:Field;id:string;value:string;onChange:(v:string)=>void;disabled:boolean;why:ReactNode;describedBy?:string}){
  const w=useW();const [q,setQ]=useState("");const [s,setS]=useState<{state:"busy"|"done"|"failed";options:{v:string;l:string}[];total:number}>({state:"busy",options:[],total:0});
@@ -117,7 +118,7 @@ export function Form({d,onCancel,onDone}:{d:FormDef;onCancel:()=>void;onDone:(ms
  const defs=d.fields.map(f=>f.k+"="+(f.def??"")).join("|");
  useEffect(()=>{const was=filled.current;filled.current=Object.fromEntries(d.fields.filter(f=>f.def!==undefined).map(f=>[f.k,f.def!]));
   setV(o=>{const n={...o};for(const f of d.fields){const same=was[f.k]!==undefined&&o[f.k]===was[f.k];if(f.def!==undefined?(o[f.k]===""||o[f.k]===undefined||same):same)n[f.k]=f.def??"";}return n;});},[defs]); // eslint-disable-line react-hooks/exhaustive-deps
- const set=(k:string,x:string)=>{setErr("");setV(o=>{const n={...o,[k]:x};d.onChange?.(k,x,n);return n;});};
+ const set=(k:string,x:string)=>{setErr("");setV(o=>{const n={...o,[k]:x};d.onChange?.(k,x,n,o);return n;});};
  const required=()=>{for(const f of d.fields){if(f.optional||f.disabled)continue;const x=v[f.k]??"";if(f.type==="check"){if(x!=="1")return w("Tick:")+" "+f.label;}else if(!x)return w("Fill in:")+" "+f.label;else if(f.type==="money"&&!/^[\d\s.,]+$/.test(x))return f.label+" "+w("must be a number");}return "";};/* money fields: only digits, spaces, dots and commas, as drawn */
  const submit=async(e:React.FormEvent)=>{e.preventDefault();if(busy)return;const miss=required();if(miss){setErr(miss);return;}setBusy(true);
   try{const r=await d.run(v);if(r==="keep"){setBusy(false);return;}if(r){setErr(r);setBusy(false);return;}setBusy(false);onDone(w("Saved"));}catch{setBusy(false);setErr(w("The billing service is not answering"));}};
@@ -142,13 +143,14 @@ export function Form({d,onCancel,onDone}:{d:FormDef;onCancel:()=>void;onDone:(ms
  </form>;
 }
 
-/** The drawn row of action buttons; the chosen one opens its form below (same engine for every workflow). */
+/** The drawn row of action buttons; the chosen one opens its form below (same engine for every workflow). The main action never closes
+ * by a second press: it may already be open because the row was chosen. Cancel closes it. */
 export type Act={id:string;label:string;icon:ReactNode;kind?:"p";form?:FormDef;onClick?:()=>void;disabled?:string};
 export function Actions({items,open,setOpen,onDone}:{items:(Act|false|null|undefined)[];open:string|null;setOpen:(id:string|null)=>void;onDone:(msg:string)=>void}){
  const list=items.filter(Boolean) as Act[];const cur=list.find(a=>a.id===open&&a.form);
  if(!list.length)return null;
  return <><div className="cx-row">{list.map(a=><Btn key={a.id} label={a.label} icon={a.icon} kind={open===a.id||a.kind==="p"?"p":""} pressed={a.form?open===a.id:undefined}
-  disabled={!!a.disabled} reason={a.disabled} onClick={()=>{if(a.onClick)a.onClick();else setOpen(open===a.id?null:a.id);}}/>)}</div>
+  disabled={!!a.disabled} reason={a.disabled} onClick={()=>{if(a.onClick)a.onClick();else setOpen(open===a.id&&a.kind!=="p"?null:a.id);}}/>)}</div>
   {cur?.form&&<Form key={cur.id} d={cur.form} onCancel={()=>setOpen(null)} onDone={m=>{setOpen(null);onDone(m);}}/>}</>;
 }
 
@@ -166,19 +168,22 @@ export type ServerList={q:string;onQ:(q:string)=>void;chip:string;onChip:(k:stri
 export function Pager({page,pages,hasNext,busy,onPage}:{page:number;pages:string|number;hasNext:boolean;busy?:boolean;onPage:(n:number)=>void}){const w=useW();
  return <div className="cx-pages"><Btn label={w("Previous")} icon={<ChevronLeft aria-hidden="true"/>} disabled={page===0||!!busy} reason={w("This is the first page")} onClick={()=>onPage(page-1)}/><span>{w("Page")} {page+1} {w("of")} {pages}</span><Btn label={w("Next")} icon={<ChevronRight aria-hidden="true"/>} disabled={!hasNext||!!busy} reason={w("This is the last page")} onClick={()=>onPage(page+1)}/></div>;
 }
-export function List<T>({rows,total,cols,rowKey,search,chips,chipOf,chipIcons,panel,sel,onSel,empty,per=12,more,label,rowUrgent,server,loading,seek}:{
+export function List<T>({rows,total,cols,rowKey,search,chips,chipOf,chipIcons,panel,sel,onSel,empty,per=12,more,label,rowUrgent,server,loading,seek,startChip}:{
  rows:T[];total?:number;cols:Col<T>[];rowKey:(r:T)=>string;search:(r:T)=>string;chips?:{key:string;label:string}[];chipOf?:(r:T)=>string[];chipIcons?:Record<string,ReactNode>;
  panel?:(r:T)=>ReactNode;sel?:string|null;onSel?:(k:string|null)=>void;empty?:string;per?:number;
  /** The words typed are also searched on the service (useSeek): what it found for them is shown even when it is on a page not read yet. */
  seek?:{onQ:(q:string)=>void;q:string;hit:(r:T)=>boolean;busy:boolean;failed:boolean;more?:{has:boolean;load:()=>void;busy?:boolean}};
  /** The first read is still running: the list says so instead of saying it is empty. */
  loading?:boolean;
+ /** The filter the list opens with, when a link of another page asked for it ("Disputes: 1" opens the disputed invoices). */
+ startChip?:string;
  /** Rows that must be seen before anything routine (stored urgency, e.g. an emergency patient): a thin, even red edge, no side strip. */
  rowUrgent?:(r:T)=>boolean;
  /** Server paging: rows already read are shown 12 a page; "Next" on the last page reads the next server page, so every record stays reachable. */
  more?:{has:boolean;load:()=>void;busy?:boolean};label:string;server?:ServerList}){
  const w=useW();
  const [ownQ,setOwnQ]=useState("");const [ownChip,setOwnChip]=useState("All");const [ownSort,setOwnSort]=useState(0);const [page,setPage]=useState(0);
+ useEffect(()=>{if(startChip)setOwnChip(startChip);},[startChip]);
  const q=server?server.q:ownQ,chip=server?server.chip:ownChip,sort=server?server.sort:ownSort;
  const setQ=server?server.onQ:(v:string)=>{setOwnQ(v);seek?.onQ(v);},setChip=server?server.onChip:setOwnChip,setSort=server?server.onSort:setOwnSort;
  const searched=useMemo(()=>rows.filter(r=>server||!q||!!seek&&seek.q===q.trim()&&seek.hit(r)||search(r).toLowerCase().includes(q.toLowerCase())),[rows,q,search,server,seek]);

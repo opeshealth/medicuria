@@ -198,6 +198,15 @@ final class DirectorMoneyPgTest {
   assertEquals(1,now.size());assertEquals(1500L,n(now.getFirst().get("amountMinor")));
   var d=o.decided(chief,"PRICE_CHANGE",id);assertEquals("APPROVED",d.get("decision"));assertEquals(1000L,n(d.get("oldAmountMinor")));
  }
+ @Test void theFirstPriceOfANewItemWaitsOnlyOnceItCanBeApproved(){
+  ready();var o=new Office();var f=o.f;var chief=f.actor("m19:price_approve","gov:read");
+  f.config.create(f.c(f.maker),"charge-codes",f.m("code","CC_NEW","description","Test new item","currency","XTS","revenueAccountCode","A_REV"));
+  UUID id=UUID.fromString((String)f.config.create(f.c(f.maker),"tariff-prices",f.m("chargeCode","CC_NEW","currency","XTS","unitPriceMinor",700,"effectiveFrom",Instant.now().toString(),"basisRef","Test")).get("key"));
+  code("charge_code_not_active",()->f.config.approve(f.c(chief),"tariff-prices",id.toString()));
+  assertNull(o.waiting(chief,"PRICE_CHANGE",id),"nothing is offered that is always refused");
+  f.config.approve(f.c(f.approver),"charge-codes","CC_NEW");
+  assertNotNull(o.waiting(chief,"PRICE_CHANGE",id));f.config.approve(f.c(chief),"tariff-prices",id.toString());
+ }
  @Test void theRightForPricesOpensNothingElse(){
   ready();var o=new Office();var f=o.f;var chief=f.actor("m19:price_approve");
   String account=(String)f.config.create(f.c(f.maker),"ledger-accounts",f.m("code","A_X","name","Test","accountType","ASSET","normalSide","DEBIT")).get("key");

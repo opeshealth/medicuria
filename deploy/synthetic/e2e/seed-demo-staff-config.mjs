@@ -21,7 +21,7 @@ const sql = (db, q) => execFileSync("docker", ["exec", "-u", "postgres", PG, "ps
 // The registry only lists inputs that exist in the code; it carries no clinical threshold and no freshness limit (those stay with the clinical owners).
 const governed = [
   ["M07 allergy terminology bindings", "M07_TERMINOLOGY_BINDINGS", "SYNTHETIC-DEMO-ALLERGY-TERMS",
-    {substanceSystems: ["urn:medicuria:synthetic:allergy-substances"], manifestationSystems: ["urn:medicuria:synthetic:allergy-reactions"], allowUncodedSubstance: true}],
+    {substanceSystems: ["urn:medicuria:synthetic:allergy-substances", "urn:medicuria:synthetic:products"], manifestationSystems: ["urn:medicuria:synthetic:allergy-reactions", "urn:medicuria:allergy-reactions"], allowUncodedSubstance: true}],
   ["Safety input registry", "SAFETY_INPUT_REGISTRY", "SYNTHETIC-DEMO-SAFETY-INPUTS", {inputs: [
     {inputId: "m07.allergy_status", sourceModule: "M07", sourceField: "allergy_list.state", affectsDecisions: ["prescribing_check", "dose_administration_check"], freshnessRuleRef: null, asyncAllowed: false},
     {inputId: "medication.active_orders", sourceModule: "M08", sourceField: "medication_order.status", affectsDecisions: ["prescribing_check", "dose_administration_check"], freshnessRuleRef: null, asyncAllowed: false},
@@ -124,6 +124,14 @@ async function printing() {
       return "approved";
     });
   }
+  // Every other money paper (cash pay-out slip, deposit receipt, price list and the rest): the same two presses a hospital makes in Billing setup.
+  await step("M19 print templates of the other papers", async () => {
+    const made = must(await maker.post(`${base}/prepare`, {}), "prepare").prepared;
+    const list = must(await checker.get(base), "list"), inForce = new Set(list.filter(x => x.status === "ACTIVE").map(x => `${x.docCode} ${x.locale}`)), newest = new Map();
+    for (const x of list) if (x.status === "DRAFT" && !x.proposedByMe && !inForce.has(`${x.docCode} ${x.locale}`) && !newest.has(`${x.docCode} ${x.locale}`)) newest.set(`${x.docCode} ${x.locale}`, x.templateId);
+    if (!newest.size) return "already in force";
+    return `${made} prepared, ${must(await checker.post(`${base}/approve`, {templateIds: [...newest.values()]}), "approve").approved} approved`;
+  });
 }
 
 // ---- M03 triage acuity policy (maker medconfigmaker holds triage:policy_propose, a different checker medconfigchecker holds triage:policy_review).

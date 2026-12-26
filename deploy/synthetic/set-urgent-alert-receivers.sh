@@ -44,7 +44,7 @@ echo "hospital: facility $FAC"
 # --- what is missing now
 feed=$(q -d "$IDN" -c "select has_column_privilege('medicuria_identity_grant_feed_reader','medicuria_identity.staff_assignments','profile_code','SELECT')")
 sync=$(q -d "$OPS" -c "select has_function_privilege('medicuria_operations_grant_sync','medicuria_operations.apply_staff_job_holders(uuid,uuid,jsonb)','EXECUTE')")
-texts=$(q -d "$OPS" -c "select r||' '||l from unnest(array['M11_CRITICAL_RESULT','M11_CRITICAL_ESCALATED','M06_CRITICAL_OBSERVATION','M10_TASK_REMINDER','HAND_OFF_UNDELIVERED','M11_ORDER_RETURNED','M11_SPECIMEN_REJECTED','M11_OUTSIDE_RESULT']) r, unnest(array['en','fr']) l
+texts=$(q -d "$OPS" -c "select r||' '||l from unnest(array['M11_CRITICAL_RESULT','M11_CRITICAL_ESCALATED','M06_CRITICAL_OBSERVATION','M10_TASK_REMINDER','M10_TASK_NOT_DONE','HAND_OFF_UNDELIVERED','M11_ORDER_RETURNED','M11_SPECIMEN_REJECTED','M11_OUTSIDE_RESULT']) r, unnest(array['en','fr']) l
  where not exists(select 1 from medicuria_operations.notification_templates t where t.cell_id='$CELL' and t.facility_id='$FAC' and t.template_ref=r and t.locale=l and t.active)")
 noted=$(q -d "$OPS" -c "select count(*) from medicuria_operations.notification_settings_audit where cell_id='$CELL' and facility_id='$FAC' and settings->>'setup'='urgent-alert-receivers'")
 [ "$feed" = t ] && echo "ok      the sync may read who holds which job" || echo "CHANGE  let the sync read who holds which job ($IDN)"
@@ -82,6 +82,8 @@ SELECT '$CELL','$FAC',x.r,COALESCE((SELECT max(version) FROM medicuria_operation
 FROM (VALUES
  ('M10_TASK_REMINDER','en','A nursing task is due soon ({{reference}}). Open your task list.'),
  ('M10_TASK_REMINDER','fr','Une tâche infirmière arrive à échéance ({{reference}}). Ouvrez votre liste de tâches.'),
+ ('M10_TASK_NOT_DONE','en','A critical nursing task was not done in time ({{reference}}). Open the task list.'),
+ ('M10_TASK_NOT_DONE','fr','Une tâche infirmière critique n’a pas été faite à temps ({{reference}}). Ouvrez la liste des tâches.'),
  ('M11_ORDER_RETURNED','en','The laboratory returned a request to you ({{reference}}). Open Orders.'),
  ('M11_ORDER_RETURNED','fr','Le laboratoire vous a renvoyé une demande ({{reference}}). Ouvrez les demandes.'),
  ('M11_SPECIMEN_REJECTED','en','The laboratory rejected a sample; a new one is needed ({{reference}}). Open Orders.'),

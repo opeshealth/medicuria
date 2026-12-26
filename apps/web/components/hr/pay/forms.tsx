@@ -33,8 +33,8 @@ export function NcForm({kind,onClose,code,staffId,onSend,gradeOptions,first,init
  const off=t("nc.formOff");
  const spec:Record<NcKind,{title:string;submit:string;fields:FieldSpec[];intro?:string;reason?:string}>={
   gradeNew:{title:l("Propose a grade","Proposer un grade"),submit:send,fields:[txt("code","Code"),txt("en",l("English name","Nom anglais")),txt("fr",l("French name","Nom français")),
-   n("base",l("Base salary","Base")),n("step",l("Amount per step","Par échelon"))],reason:t("nc.grades")},
-  gradeChange:{title:`${l("Change grade ","Modifier le grade ")}${code??""}`,submit:send,fields:[n("base",l("Base salary","Base")),n("step",l("Amount per step","Par échelon"))],reason:t("nc.grades")},
+   n("base",l("Base salary","Base")),n("step",l("Amount per step","Par échelon"),{money:true})],reason:t("nc.grades")},
+  gradeChange:{title:`${l("Change grade ","Modifier le grade ")}${code??""}`,submit:send,fields:[n("base",l("Base salary","Base")),n("step",l("Amount per step","Par échelon"),{money:true})],reason:t("nc.grades")},
   stepChange:{title:l("Change grade or step","Changer grade ou échelon"),submit:send,fields:[sel("grade","Grade",gradeOptions??[]),n("step",l("Step (0 to 12)","Échelon (0 à 12)"),{max:12})],reason:t("nc.grades")},
   typeNew:{title:l("New allowance type","Nouveau type"),submit:save,fields:[txt("code","Code"),txt("en",l("English name","Nom anglais")),txt("fr",l("French name","Nom français")),
    n("amount",l("Usual amount","Montant usuel")),{name:"taxable",label:l("Taxable","Imposable"),type:"check"}],reason:t("nc.allowances")},

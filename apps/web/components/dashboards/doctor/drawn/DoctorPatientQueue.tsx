@@ -22,6 +22,7 @@ import {showTime} from "../../../../lib/facility-profile";
 import {useStaffDirectory} from "../../../../lib/hr/staff-directory";
 import {usePatientIdentities} from "../../../shared-pickers/pickers";
 import {PatientTaskLink} from "../../../encounters/PatientTaskLink";
+import {CONSULT_PRESS} from "../../../encounters/consult-press";
 import {useJsonRead} from "../DrawnMore";
 import {QueueTriageRecord} from "../../../triage/QueueTriageRecord";
 import {GenericDrawn,type GenericScreen} from "./GenericDrawn";
@@ -29,7 +30,7 @@ import {EmergencyIntakeDrawn,TriageAssessmentDrawn,TriageReassessmentDrawn} from
 import {sameNames} from "../../../../lib/registry/same-name";
 import {SameNameNote} from "../../kit";
 import {Acts,Btn,Drawer,Bars,Chart,Charts,Ic,Page,PatientWho,Pill,Ring,cx,matches,useLang,type Lang} from "./Kit";
-import {ArrowRight,ClipboardList,MoreHorizontal,UserRoundX,ArrowRightLeft} from "lucide-react";
+import {ArrowRight,ClipboardList,MoreHorizontal,Stethoscope,UserRoundX,ArrowRightLeft} from "lucide-react";
 
 const TEXT={
  en:{open:"Open",waitingW:"Waiting",calledW:"Called",withDoctor:"With doctor",active:"Admitted",planned:"Discharge planned",queueWhat:"the consultation queue",visitsWhat:"your visits",
@@ -84,7 +85,9 @@ export function DoctorPatientQueue({lang:asked,initialSub=0}:{lang?:Lang;initial
   if(out.kind==="done"||out.kind==="stale"){setAgain(n=>n+1);if(out.kind==="done")setMore(m=>m?{...m,entry:undefined}:m);}
  };
  const [showTriage,setShowTriage]=useState(false);
- const open=(patient:string,encounter:string|null,entryId?:string,entry?:QueueTicket)=><span data-row-actions=""><PatientTaskLink screen="M05-S01" patient={patient} encounter={encounter} className={cx.sm+" "+cx.p}><Ic icon={ArrowRight}/>{t.open}</PatientTaskLink>
+ const open=(patient:string,encounter:string|null,entryId?:string,entry?:QueueTicket)=><span data-row-actions="">{entry?.state==="WAITING"||entry?.state==="CALLED"
+   ?<PatientTaskLink query={CONSULT_PRESS} screen="M05-S01" patient={patient} encounter={encounter} className={cx.sm+" "+cx.p}><Ic icon={Stethoscope}/>{lang==="fr"?"Consulter":"Consult"}</PatientTaskLink>
+   :<PatientTaskLink screen="M05-S01" patient={patient} encounter={encounter} className={cx.sm+" "+cx.p}><Ic icon={ArrowRight}/>{t.open}</PatientTaskLink>}
   <Btn icon={MoreHorizontal} onClick={()=>{setShowTriage(false);setDna({busy:false,said:null,kept:null});setMore({patient,entryId,encounterId:encounter,entry});}} label={t.more}>{t.more}</Btn></span>;
  const state=(x:string)=>x==="WAITING"?<Pill tone="warn">{t.waitingW}</Pill>:x==="CALLED"?<Pill tone="rou">{t.calledW}</Pill>:x==="IN_CONSULTATION"?<Pill tone="ok">{t.withDoctor}</Pill>
   :x==="ACTIVE"?<Pill tone="rou">{t.active}</Pill>:x==="DISCHARGE_PLANNED"?<Pill tone="warn">{t.planned}</Pill>:<span aria-hidden="true">—</span>;

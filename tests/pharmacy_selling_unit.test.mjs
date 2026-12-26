@@ -4,7 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {quantityInPacks, sellingUnit, sellingUnitLabel, withSellingUnit} from "../apps/web/lib/pharmacy/selling-unit.mjs";
+import {packFieldLabel, quantityInPacks, singlesAsPacks, sellingUnit, sellingUnitLabel, withSellingUnit} from "../apps/web/lib/pharmacy/selling-unit.mjs";
 
 test("a single item pack is sold per item", () => {
   assert.deepEqual(sellingUnit("pack TAB/1"), {container: "TAB", size: 1, perBox: false});
@@ -27,12 +27,12 @@ test("a box is sold per box, with its content count", () => {
 });
 
 test("a typed quantity says how many packs it is, so a tablet count is seen at once", () => {
-  assert.equal(quantityInPacks("2", "pack B/14", "en"), "2 × box of 14 (28 in all)");
-  assert.equal(quantityInPacks("14", "pack B/14", "en"), "14 × box of 14 (196 in all)");
-  assert.equal(quantityInPacks("2", "pack B/14", "fr"), "2 × boîte de 14 (28 au total)");
-  assert.equal(quantityInPacks("0.5", "pack B/14", "fr"), "0,5 × boîte de 14 (7 au total)");
+  assert.equal(quantityInPacks("2", "pack B/14", "en"), "2 boxes of 14 = 28 in all");
+  assert.equal(quantityInPacks("14", "pack B/14", "en"), "14 boxes of 14 = 196 in all");
+  assert.equal(quantityInPacks("2", "pack B/14", "fr"), "2 boîtes de 14 = 28 au total");
+  assert.equal(quantityInPacks("0.5", "pack B/14", "fr"), "0,5 boîte de 14 = 7 au total");
   assert.equal(quantityInPacks("6", "pack TAB/1", "en"), "6 × tablet");
-  assert.equal(quantityInPacks("3", "pack TAB/30", "fr"), "3 × lot de 30 comprimés (90 au total)");
+  assert.equal(quantityInPacks("3", "pack TAB/30", "fr"), "3 lots de 30 comprimés = 90 au total");
   assert.equal(quantityInPacks("2", "pack S/12", "en"), "2 × pack S/12", "a note not understood is repeated as written");
   for (const [q, f] of [["", "pack B/14"], ["0", "pack B/14"], ["-1", "pack B/14"], ["abc", "pack B/14"], ["2", ""], ["2", "500 mg tablet"], ["2", "pack not stated"]]) assert.equal(quantityInPacks(q, f, "en"), "", q + "|" + f);
 });
@@ -67,4 +67,25 @@ test("the pharmacy reads the whole medicines list, not only its first page", () 
 test("the prescriber, the pharmacist and the medicine page all show it", () => {
   for (const f of ["components/medication/FormularyPicker.tsx", "components/pharmacy/drawn/data.ts", "components/record-detail/MedicineDetail.tsx", "components/content/Formulary.tsx"])
     assert.match(readFileSync(new URL("../apps/web/" + f, import.meta.url), "utf8"), /sellingUnitLabel|withSellingUnit/, f);
+});
+
+test("the quantity field is named for the pack, and nine tablets are never silently nine boxes", () => {
+  assert.equal(packFieldLabel("pack B/8", "en"), "Boxes to hand over (box of 8)");
+  assert.equal(packFieldLabel("pack B/8", "fr"), "Boîtes à remettre (boîte de 8)");
+  assert.equal(packFieldLabel("pack TAB/30", "en"), "Packs to hand over (pack of 30 tablets)");
+  for (const f of ["pack TAB/1", "pack B/1", "pack S/12", "pack not stated", ""]) { assert.equal(packFieldLabel(f, "en"), "", f); assert.equal(singlesAsPacks("9", f, "en"), null, f); }
+  assert.equal(quantityInPacks("9", "pack B/8", "en"), "9 boxes of 8 = 72 in all");
+  assert.equal(quantityInPacks("1", "pack B/8", "en"), "1 box of 8 = 8 in all");
+  assert.deepEqual(singlesAsPacks("9", "pack B/8", "en"), {packs: "2", words: "I meant 9 single ones: write 2 boxes"});
+  assert.deepEqual(singlesAsPacks("8", "pack B/8", "fr"), {packs: "1", words: "Je voulais dire 8 à l’unité : écrire 1 boîte"});
+  for (const q of ["", "0", "1", "1.5", "abc"]) assert.equal(singlesAsPacks(q, "pack B/8", "en"), null, q);
+});
+
+test("both prescription forms and the pharmacy's drawer show the packs in full-size words", () => {
+  const read = f => readFileSync(new URL("../apps/web/components/" + f, import.meta.url), "utf8");
+  for (const f of ["consultation/ConsultationDrawers.tsx", "medication/MedicationWorkbench.tsx"]) { assert.match(read(f), /<PackQuantity id=/, f); assert.match(read(f), /packFieldLabel\(/, f); }
+  const line = read("medication/PackQuantity.tsx");
+  assert.match(line, /onClick=\{\(\)=>\{setWritten\([^)]*\);onChange\(singles\.packs\);\}\}/, "only a press changes the number"); assert.equal((line.match(/onChange\(/g) ?? []).length, 1);
+  assert.match(line, /other\|\|mine\?null/, "never divided a second time"); assert.match(line, /var\(--type-body\)/); assert.match(line, /whiteSpace:"normal"/);
+  assert.match(read("pharmacy/drawn/dispense.tsx"), /data-pack-words=""/);
 });

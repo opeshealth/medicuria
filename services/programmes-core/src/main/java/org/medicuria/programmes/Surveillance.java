@@ -113,12 +113,16 @@ public class Surveillance {
  // ================================================================== SUR-F-P02 signals
  public record SignalRequest(String sourceRef,Integer sourceVersion,String condition,String ruleRef,UUID patient,UUID encounter,Instant observedAt,String signalType,List<String> evidence,Boolean synthetic){}
  public record Review(Long expectedVersion,String decision,String reason){}
- /** The surveillance signals, newest first, page by page. */
+ /**
+  * The surveillance signals, newest first, page by page. The confirmation of a line of the signal register (caseFrom) is left out: that line is already in the
+  * register, and the case shows both.
+  */
+ private static final String LISTED=" AND source_ref NOT LIKE 'SIGNAL:%' ";
  public Map<String,Object> signals(Actor a,String status,int page,int size){
   a.require(Perm.SURVEILLANCE_READ);
   if(page<0||page>10000||size<1||size>100)throw new Violation("invalid_field",List.of("page"));
-  return db.scoped(a,()->db.pageOf(db.rows("SELECT * FROM "+S+"sur_signals WHERE (?::text IS NULL OR status=?) ORDER BY observed_at DESC,id LIMIT ? OFFSET ?",status,status,size,(long)page*size),page,size,
-   db.jdbc.queryForObject("SELECT count(*) FROM "+S+"sur_signals WHERE (?::text IS NULL OR status=?)",Long.class,status,status)));
+  return db.scoped(a,()->db.pageOf(db.rows("SELECT * FROM "+S+"sur_signals WHERE (?::text IS NULL OR status=?)"+LISTED+"ORDER BY observed_at DESC,id LIMIT ? OFFSET ?",status,status,size,(long)page*size),page,size,
+   db.jdbc.queryForObject("SELECT count(*) FROM "+S+"sur_signals WHERE (?::text IS NULL OR status=?)"+LISTED,Long.class,status,status)));
  }
  /**
   * A diagnosis or laboratory signal needs the reference of an approved rule and an approved condition; an event or a manual signal needs only the condition.
@@ -164,6 +168,25 @@ public class Surveillance {
    db.audit(a,cmd,"SUR_SIGNAL",id,"ACCEPT".equals(q.decision())?"ROUTED":"DISMISSED","OPEN","ACCEPT".equals(q.decision())?"ROUTED":"DISMISSED",version(s)+1,m("case",caseId==null?null:caseId.toString()));
    return new Reply(200,db.one("SELECT * FROM "+S+"sur_signals WHERE id=?",id));
   });
+ }
+ /**
+  * Makes the case of a line that a person confirmed on the signal list or the laboratory review, inside that person's own transaction. The confirmation is
+  * kept as a routed signal named after the line, so the same line never makes a second case and the case shows where it came from.
+  */
+ UUID caseFrom(Actor a,UUID cmd,String sourceRef,String conditionCode,UUID patient,Instant observedAt,String why){
+  a.require(Perm.SURVEILLANCE_COMMAND);
+  code(sourceRef,"sourceRef");
+  var before=db.rows("SELECT case_id FROM "+S+"sur_signals WHERE source_ref=? AND status='ROUTED'",sourceRef);
+  if(!before.isEmpty())return (UUID)before.getFirst().get("caseId");
+  if(conditionCode==null||conditionCode.isBlank())throw new Violation("invalid_field",List.of("condition"));
+  var c=condition(conditionCode);UUID id=UUID.randomUUID();
+  db.jdbc.update("INSERT INTO "+S+"sur_signals(id,cell_id,facility_id,source_ref,source_version,condition_code,patient_ref,observed_at,signal_type,evidence_refs,synthetic,status,created_by) "+
+   "VALUES(?,?,?,?,1,?,?,?,'MANUAL',?,false,'OPEN',?)",id,a.cell(),a.facility(),sourceRef,c.get("code"),patient,Timestamp.from(observedAt),array(List.of(sourceRef)),a.id());
+  db.audit(a,cmd,"SUR_SIGNAL",id,"RAISED",null,"OPEN",1,m("condition",c.get("code"),"type","MANUAL"));
+  UUID caseId=joinOrOpen(a,cmd,c,db.one("SELECT * FROM "+S+"sur_signals WHERE id=?",id),why);
+  db.jdbc.update("UPDATE "+S+"sur_signals SET status='ROUTED',case_id=?,review_reason=?,reviewed_by=?,reviewed_at=clock_timestamp(),version=version+1 WHERE id=?",caseId,why,a.id(),id);
+  db.audit(a,cmd,"SUR_SIGNAL",id,"ROUTED","OPEN","ROUTED",2,m("case",caseId.toString()));
+  return caseId;
  }
  /** Adds the signal to the patient's open case of this condition, or opens a new case. The lock keeps two signals from opening two cases. */
  @SuppressWarnings("unchecked")

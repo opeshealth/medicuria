@@ -49,7 +49,7 @@ const EN:Words={
  settingsSub:"Chosen at installation; a change needs a second person.",settingsNote:"These settings are read and changed in Hospital settings. This drawn page has no setting store of its own, so no value is shown and nothing is saved from it.",
  settingsOpen:"Open Hospital settings",sectionsLabel:"Settings sections",discard:"Discard",sendForApproval:"Send for approval",alwaysOn:"Always on",on:"On",off:"Off",
  breadcrumb:"Path",back:"Back",
- verifyIntegrity:"Verify integrity",verifyResult:(ok,bad,n)=>bad?bad+" of "+n+" streams are not intact.":"All "+ok+" streams read are intact.",verifyNone:"No stream is listed to check.",
+ verifyIntegrity:"Verify integrity",verifyResult:(ok,bad,n)=>bad?"The audit trail is not intact ("+bad+" of "+n+" parts).":"The audit trail is intact ("+ok+" checked).",verifyNone:"No stream is listed to check.",
  codeOnce:"Give this code to the person. It is shown once, works once and expires at",codeNote:"The person opens Recover your account on the sign-in page and types their staff ID, this code and a new PIN or password.",
  areaOf:"Area"
 };
@@ -80,7 +80,7 @@ const FR:Words={
  settingsSub:"Choisis à l’installation ; un changement exige une seconde personne.",settingsNote:"Ces paramètres se lisent et se changent dans Paramètres de l’hôpital. Cette page dessinée n’a pas de réserve de paramètres : aucune valeur n’est affichée et rien n’y est enregistré.",
  settingsOpen:"Ouvrir les paramètres de l’hôpital",sectionsLabel:"Sections des paramètres",discard:"Annuler",sendForApproval:"Envoyer pour approbation",alwaysOn:"Toujours actif",on:"Activé",off:"Désactivé",
  breadcrumb:"Chemin",back:"Retour",
- verifyIntegrity:"Vérifier l’intégrité",verifyResult:(ok,bad,n)=>bad?bad+" flux sur "+n+" ne sont pas intacts.":"Les "+ok+" flux lus sont intacts.",verifyNone:"Aucun flux à vérifier.",
+ verifyIntegrity:"Vérifier l’intégrité",verifyResult:(ok,bad,n)=>bad?"Le journal d’audit n’est pas intact ("+bad+" partie(s) sur "+n+").":"Le journal d’audit est intact (contrôlé : "+ok+").",verifyNone:"Aucun flux à vérifier.",
  codeOnce:"Donnez ce code à la personne. Il s’affiche une seule fois, sert une fois et expire à",codeNote:"La personne ouvre Récupérer votre compte sur la page de connexion et saisit son matricule, ce code et un nouveau code PIN ou mot de passe.",
  areaOf:"Rubrique"
 };

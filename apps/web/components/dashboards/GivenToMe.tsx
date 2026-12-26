@@ -7,7 +7,7 @@
 import {Dw12} from "../drawn/Dw12";
 import {ArrowLeft,Check,Clock,Eye,Inbox,MessageSquareReply,Plus,ShieldAlert} from "lucide-react";
 import {useState} from "react";
-import {Btn,Card,Dw,DwCtx,Empty,FormDrawer,Head,Kv,Pill,Table,Timeline,type FormSpec} from "./dw/dw";
+import {Btn,Card,Dw,DwCtx,Empty,FormDrawer,Head,Kv,Pill,SavedLine,Table,Timeline,type FormSpec} from "./dw/dw";
 import {StateMessage} from "./kit";
 import {listOf,useRead,dmy,govPost,type DRow} from "../analytics/director/shared";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -33,12 +33,13 @@ const line=(v:string)=>v.replace(/\s*[\r\n]+\s*/g," · ").trim();
 export function GivenToMe({incidentId}:{incidentId?:string}){
  const [shell]=useShellLanguage();
  const L=shell==="fr"?"fr" as const:"en" as const,tr:Tr=(en,fr)=>L==="fr"?fr:en;
- const [form,setForm]=useState<FormSpec|null>(null),[tick,setTick]=useState(0);
+ const [form,setForm]=useState<FormSpec|null>(null),[saved,setSaved]=useState(""),[tick,setTick]=useState(0);
  const reread=()=>setTick(t=>t+1);
- const page={L,tr,tick,open:setForm,reread};
+ const page={L,tr,tick,open:(f:FormSpec)=>{setSaved("");setForm(f);},reread};
  return <Dw wrap={Dw12} attrs={{"data-given-to-me":"",lang:L}}><DwCtx.Provider value={{L,doc:()=>{}}}><div className="stack">
   {incidentId?<OneIncident id={incidentId} {...page}/>:<Lists {...page}/>}
-  {form&&<FormDrawer spec={form} onClose={()=>setForm(null)}/>}
+  {form&&<FormDrawer spec={form} onClose={()=>setForm(null)} onSaved={()=>setSaved(form.title)}/>}
+  {!form&&saved&&<SavedLine title={saved}/>}
  </div></DwCtx.Provider></Dw>;
 }
 type PageProps={L:"en"|"fr";tr:Tr;tick:number;open:(f:FormSpec)=>void;reread:()=>void};

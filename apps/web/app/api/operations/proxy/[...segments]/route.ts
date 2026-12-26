@@ -124,7 +124,7 @@ extraPost.push(/^M21\/procurement\/policy\/[1-9][0-9]{0,8}\/activate$/,
  new RegExp("^M21/procurement/code-sets/"+m21CodeSet+"/codes$"),
  new RegExp("^M21/procurement/code-sets/"+m21CodeSet+"/codes/"+m21Code+"/versions/[1-9][0-9]{0,8}/activate$"));
 // M21 procurement office reads (ProcurementOfficeApi, GET only, m21:read checked by the service): the drawn stock office and pharmacy
-// supplier, order, receipt and invoice lists. No office write is proxied here.
+// supplier, order, receipt and invoice lists. The office writes that are allowed are listed one by one further down.
 const m21OfficeReads=/^M21\/procurement\/office\/(?:requisitions|orders|receipts|invoices|suppliers|quotations-overview|contracts|supplier-returns|supplier-statements|supplier-debts|three-way|budgets|supplier-categories|supplier-performance|supplier-returns-credit)$/;
 extraGet.push(m21OfficeReads);
 extraLimited.push(m21OfficeReads);
@@ -151,7 +151,7 @@ extraQuery.push({test:p=>p==="M21/procurement/office/budgets/orders",keys:["cost
 // M21 drawn procurement forms (V980, ProcurementFormsApi): supplier registration, edit, approval and change decision, statement totals,
 // supplier category edit, contract extend/end, three-way match decision, order approve/reject/cancel, requisition, quotation and choice.
 // Permissions, second person, facility (RLS) and idempotency are checked by the service.
-const m21FormsPost=new RegExp("^M21/procurement/forms/(?:suppliers|requisitions|suppliers/"+uuid+"/(?:edit|approve|change-decision|status-requests|statement-totals)"
+const m21FormsPost=new RegExp("^M21/procurement/forms/(?:suppliers|requisitions|suppliers/"+uuid+"/(?:edit|registration|approve|change-decision|status-requests|statement-totals)"
  +"|supplier-categories/"+uuid+"/edit|contracts/"+uuid+"/(?:extend|end)|orders/"+uuid+"/(?:match|decision|cancel)|requisitions/"+uuid+"/(?:quotations|choice))$");
 extraPost.push(m21FormsPost);
 extraGet.push(/^M21\/procurement\/forms$/,/^M21\/procurement\/forms\/item-categories$/);
@@ -164,6 +164,8 @@ extraQuery.push({test:p=>p==="M21/procurement/forms",keys:["kind","subjectId"],v
 }});
 // Drawn supplier category and supplier return steps, and the two printed buying documents (ProcurementOfficeApi; the service checks the permission).
 extraPost.push(new RegExp("^M21/procurement/office/(?:supplier-categories/"+uuid+"/state|supplier-returns/"+uuid+"/credit)$"));
+// First save of the stock and buying registers (StockOfficeApi, ProcurementOfficeApi); the service checks the permission of each.
+extraPost.push(/^M22\/stores\/office\/(?:temperature|donations|loans|complaints|inspections|disposals|recalls|kits)$/,/^M21\/procurement\/office\/(?:budgets|supplier-categories)$/);
 extraGet.push(new RegExp("^M21/procurement/office/documents/"+uuid+"/(?:purchase-requisition|request-for-quotation)$"));
 // ===== proxy slot M21 end =====
 // ===== proxy slot M22 begin =====
@@ -410,6 +412,9 @@ const m31Definition=new RegExp("^M31/templates/"+uuid+"/definition$");
 const m31SignatureRequest=new RegExp("^M31/items/"+uuid+"/signature-requests$");
 extraGet.push(m31Definition);
 extraPost.push(m31Definition,m31SignatureRequest);
+// The usual templates of a new hospital: the list, and the two presses (prepare, then publish by another person).
+extraGet.push(/^M31\/usual-templates$/);
+extraPost.push(/^M31\/usual-templates\/(?:prepare|publish)$/);
 // M31-S04 document content, M31-S05 review/signature/amendment and M31-S06 archive/print release; only paging and status reach the query string.
 const m31Archive=/^M31\/documents$/;
 const m31Content=new RegExp("^M31/documents/"+uuid+"/content$");
@@ -616,6 +621,8 @@ extraGet.push(/^M22\/stores\/office\/stores$/,new RegExp(m22Subject+"$"));
 extraPost.push(/^M22\/stores\/office\/items$/,new RegExp(m22Subject+"/(?:retire|bring-back)$"));
 extraLimited.push(m22Forms);
 extraPost.push(m22Forms,new RegExp("^M22/stores/office/(?:forms/"+uuid+"/sign|par-levels|par-levels/"+uuid+"/cupboard|counts/"+uuid+"/sign)$"));
+// for=short-dated: only the people who may accept a delivery that expires soon; for=release: those who may release received goods.
+extraQuery.push({test:p=>p==="M22/stores/office/forms/staff-options",keys:["for"],validate:(sp,url)=>{const v=sp.get("for");if(v!==null){if(v!=="short-dated"&&v!=="release")return "invalid_filter";url.searchParams.set("for",v);}return null;}});
 extraQuery.push({test:p=>m22Forms.test(p),keys:["kind","page","state"],validate:(sp,url)=>{
  for(const [k,re] of [["kind",/^[A-Z_]{1,32}$/],["page",/^[a-z0-9-]{1,40}$/],["state",/^(?:RECORDED|PENDING|SIGNED|REFUSED)$/]] as const){
   const v=sp.get(k);if(v!==null){if(!re.test(v))return "invalid_filter";url.searchParams.set(k,v);}

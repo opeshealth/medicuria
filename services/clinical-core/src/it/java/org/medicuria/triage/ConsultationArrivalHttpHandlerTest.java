@@ -187,4 +187,14 @@ class ConsultationArrivalHttpHandlerTest {
   assertEquals(1,warnings.size());
   assertEquals("Africa/Douala",ConsultationArrivalHttpHandler.zone(Map.of(ConsultationArrivalHttpHandler.ZONE,"Africa/Douala")::get,warnings).getId());
  }
+ @Test void anAppointmentIsNotSentByItselfToAPointWithoutADoctorWhileAnotherHasOne(){
+  UUID a=UUID.randomUUID(),b=UUID.randomUUID(),c=UUID.randomUUID();
+  var doctor=List.of(new ConsultationJdbc.Staff(UUID.randomUUID(),"DOCTOR","D"));var nurse=List.of(new ConsultationJdbc.Staff(UUID.randomUUID(),"NURSE","N"));
+  java.util.function.Function<List<ConsultationJdbc.Staff>,ConsultationJdbc.Point> at=s->new ConsultationJdbc.Point(a,"A","A","A","",true,1,"q",s);
+  var withDoctor=new ConsultationJdbc.Point(b,"B","B","B","",true,1,"q",doctor);var closed=new ConsultationJdbc.Point(c,"C","C","C","",false,1,"q",doctor);
+  assertFalse(ConsultationArrivalHttpHandler.seesADoctor(a,List.of(at.apply(nurse),withDoctor)));
+  assertTrue(ConsultationArrivalHttpHandler.seesADoctor(b,List.of(at.apply(nurse),withDoctor)));
+  assertTrue(ConsultationArrivalHttpHandler.seesADoctor(a,List.of(at.apply(doctor),withDoctor)));
+  assertTrue(ConsultationArrivalHttpHandler.seesADoctor(a,List.of(at.apply(List.of()),closed)),"no open point has a doctor: the arrival is never held back");
+ }
 }

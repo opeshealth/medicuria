@@ -42,3 +42,13 @@ test("nothing cuts a patient reference to make a number, and things that are not
   assert.doesNotMatch(web(f),/patient(?:Id|Ref|_ref)?\)?\.slice\(0, ?8\)/,f);
  assert.equal(n.shortCode(A),"0A1B2C3D");assert.match(web("components/surgery-and-theatre/M14Workbench.tsx"),/shortCode\(caseRef\)/);
 });
+
+test("the patient list of a form reads all its names together, not one by one",()=>{
+ const picker=readFileSync(new URL("../apps/web/components/shared-pickers/pickers.tsx",import.meta.url),"utf8");
+ assert.match(picker,/const names=usePatientIdentities\(options\.map\(r=>r\.patientId\)\);/);
+ assert.doesNotMatch(picker,/for\(const r of options\)/);
+});
+test("the patient list shows the date of birth day first",()=>{
+ const src=readFileSync(new URL("../apps/web/components/shared-pickers/pickers.tsx",import.meta.url),"utf8");
+ assert.equal(src.match(/dayFirst\((d\?\.dob|detail\.data\.dateOfBirth)\)/g)?.length,3);
+});

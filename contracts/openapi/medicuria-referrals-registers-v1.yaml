@@ -83,7 +83,7 @@ paths:
   /api/v1/referrals/registers/settings:
     get:
       operationId: refRegisterSettings
-      summary: register_single_person_allowed, urgent_referral_answer_hours and referral_letter_on_each_row in force (settings list), (newest approved change, else the deployment seed), whether the caller may propose, and the last 20 proposals.
+      summary: register_single_person_allowed, urgent_referral_answer_hours and referral_letter_on_each_row in force (settings list), (newest approved change, else the deployment seed), whether the caller may propose, whether the caller may read the issued proofs (mayReadProofs), and the last 20 proposals.
       responses:
         '200': {description: Setting and proposals, content: {application/json: {schema: {type: object}}}}
   /api/v1/referrals/registers/settings/proposals:

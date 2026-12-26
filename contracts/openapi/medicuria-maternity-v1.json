@@ -3820,6 +3820,165 @@
     "x-audit-event": "nursing_maternity.labour_closed"
    }
   },
+  "/pregnancies/{pregnancyId}/closure": {
+   "parameters": [
+    {
+     "name": "pregnancyId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "post": {
+    "summary": "Close a pregnancy that ended without a birth recorded here, with a reason (refused with a recorded birth or an open labour). It takes no new visit, labour or planned care; the record stays",
+    "operationId": "closePregnancy",
+    "x-capability": "maternity:write",
+    "responses": {
+     "201": {
+      "description": "Recorded",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "200": {
+      "description": "Replay of the same commandId",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "Refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "Refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "Refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "reason"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "reason": {
+          "type": "string",
+          "enum": [
+           "PREGNANCY_ENDED_EARLY",
+           "BORN_ELSEWHERE",
+           "FOLLOWED_ELSEWHERE",
+           "DIED",
+           "OPENED_IN_ERROR"
+          ]
+         },
+         "note": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "maxLength": 1000
+         }
+        }
+       }
+      }
+     }
+    },
+    "x-audit-event": "nursing_maternity.pregnancy_closed"
+   }
+  },
   "/births/{birthId}/correction": {
    "parameters": [
     {

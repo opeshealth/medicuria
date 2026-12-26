@@ -29,11 +29,13 @@ import {recordNumber,sexLabel,sexShort} from "../../../lib/registry/patient-sear
 import {showTime} from "../../../lib/facility-profile";
 import {stateLabel} from "../../../lib/clinical/server-message";
 import {bff,reason,uuid} from "../../../lib/clinical-bff";
+import {useMayRead} from "../../../lib/app-shell/viewer-access";
 import {classifyQuery,phoneSearchRequest,searchRequest} from "../../../lib/registry/patient-search";
 import {call as billingCall} from "../../../lib/billing-and-cashier/client";
 import {PAYMENT_REFUSALS,isPaymentWait,paymentFilterOf,paymentFilters,paymentKind,paymentWords} from "../../../lib/payment-state";
 import {announceQueueChanged} from "../../../lib/billing-and-cashier/queue-events";
-import {staffName,useStaffNames,type StaffList} from "../../notes/use-staff-names";
+import {staffName,type StaffList} from "../../notes/use-staff-names";
+import {useStaffNames} from "../lab-kit";
 import {PrintFooter,PrintLetterhead,PrintTitle,PrintWatermark,usePrintLetterhead} from "../../print/Letterhead";
 import {currentPrintRelease,printWithRelease,subscribePrintRelease} from "../../print/print-release";
 import {useLab,useLabList,usePatientLabel,useTestNames,rows,s,when,words,type Row} from "../lab-kit";
@@ -53,6 +55,7 @@ import {PrintWorklist} from "../LabWorklistPrint";
 import {pages,f} from "../lab-classes";
 import {EmptyLine,OlderHidden,ReadLine,StaleLine} from "../lab-drawn-bits";
 import {PaperSheetLine} from "../../notes/PaperSheetLine";
+import {MoreDetails} from "../MoreDetails";
 import {orderReason,paperLine} from "../../../lib/clinical/paper-sheet";
 
 const L=(lang:Lang)=>(en:string,fr:string)=>lang==="fr"?fr:en;
@@ -194,6 +197,8 @@ function Act({primary,onClick,off,children}:{primary?:boolean;onClick?:()=>void;
 }
 /** What went wrong. Waiting for the cashier is no fault: it is a notice. */
 function Problem({text}:{text:string}){if(isPaymentWait(text))return <div role="status"><W tone="y" icon={<Banknote aria-hidden="true"/>}>{text}</W></div>;return text?<p className={f.err} role="alert">{text}</p>:null;}
+/** The service refused because of the folded time (a computer clock that is wrong): the field is opened, so it can be corrected. */
+const refusedFor=(problem:string,words:string|undefined)=>!!words&&problem.includes(words);
 const nowLocal=()=>{const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16);};
 const fromLocal=(v:string)=>{const d=new Date(v);return Number.isFinite(d.getTime())?d.toISOString():"";};
 /** A stored time as the date field of this file shows it. */
@@ -223,7 +228,7 @@ function OrderRecord({id}:{id:unknown}){
  const {lang}=useLab();const {office}=useLabViewer();
  return office?<RecordLink href={recordPath("labOrder",s(id))} label={DETAIL_TEXT[lang].openRecord}/>:null;
 }
-/** Cancelling a request the laboratory has not accepted yet. Collect has the drawn button of its own; a collected sample is rejected, not cancelled. */
+/** Cancelling a request before its sample is taken. Collect has the drawn button of its own, so this one serves who does not get that form; a collected sample is rejected, not cancelled. */
 function CancelOrder({order}:{order:Row}){
  const {lang,t,post,confirm}=useLab();const say=L(lang);const {toast,close}=useSteps();const testNames=useTestNames();const patient=usePatientLabel(order.patientId);
  const [asking,setAsking]=useState(false),[why,setWhy]=useState(""),[err,setErr]=useState("");
@@ -250,9 +255,18 @@ function OrderFoot({order,reports,enter}:{order:Row;reports:Row[];enter?:()=>voi
   <NextSteps patientId={order.patientId} encounterId={order.encounterId}/></>;
 }
 
+/** The opened step gets the focus: its first field where something is written or ticked, otherwise its title, so no saving button is pressed by accident. */
+function FocusStep({fields}:{fields:boolean}){
+ useEffect(()=>{
+  const title=document.getElementById("lab-step-title");if(!title)return;
+  const first=fields?title.parentElement?.querySelector<HTMLElement>("input:not(:disabled):not([readonly]),select:not(:disabled),textarea:not(:disabled)"):null;
+  title.tabIndex=-1;(first??title).focus();
+ },[fields]);
+ return null;
+}
 /** One order, on its step. The panel reads the order, its results and its reports from the service each time it opens. */
 export function OrderPanel({id,problem,reject,correct,bench}:{id:string;problem:string;reject?:boolean;correct?:boolean;bench?:boolean}){
- const {lang,get}=useLab();const say=L(lang);const staff=useCurrentStaff();const {office}=useLabViewer();const may=useLabRights();
+ const {lang,get}=useLab();const say=L(lang);const staff=useCurrentStaff();const {office}=useLabViewer();const may=useLabRights();const mayOrder=useMayOrderLab();
  const [order,setOrder]=useState<Row|null>(null),[results,setResults]=useState<Row[]>([]),[reports,setReports]=useState<Row[]>([]),[failed,setFailed]=useState(false),[entering,setEntering]=useState(false),[rejecting,setRejecting]=useState(false),[atBench,setAtBench]=useState(!!bench);
  const load=useCallback(async()=>{
   const [o,r,p]=await Promise.all([get<Row>("orders/"+id),get<{results:Row[]}>("orders/"+id+"/results"),get<{reports:Row[]}>("orders/"+id+"/reports",true)]);
@@ -273,18 +287,20 @@ export function OrderPanel({id,problem,reject,correct,bench}:{id:string;problem:
  const props={order,results,reports,problem};
  const benchReject=(order.status==="RECEIVED"||order.status==="PROCESSED"||onBench)&&rows(order.specimens).some(x=>x.status==="RECEIVED"&&!results.some(r=>s(r.specimenId)===s(x.specimenId)&&(r.status==="VERIFIED"||r.status==="AMENDED")));
  // The row button "Reject" opens the form at once, also for the person who collected the sample: rejecting needs no second person.
- if((reject&&(step==="receive"||step==="awaitReceipt"))||(rejecting&&benchReject))return <Receive {...props} direct/>;
+ if((reject&&(step==="receive"||step==="awaitReceipt"))||(rejecting&&benchReject))return <><Receive {...props} direct/><FocusStep fields/></>;
  // While a result waits for the second person, a value may still be corrected or a missing one entered. The service refuses who may not.
  // Where lines may stay empty, the first verified line already completes the order: the rest can still be entered until the release.
- const mayEnter=mayAddLines(order,!!latest,step)||onBench&&step!=="enter";
+ const mayEnter=mayAddLines(order,!!latest,step)&&may("lab:result_enter")||onBench&&step!=="enter"&&may("lab:result_enter");
  const foot=<OrderFoot order={order} reports={reports} enter={mayEnter&&!entering?()=>setEntering(true):undefined}/>;
- if(mayEnter&&entering)return <><Enter {...props} onReject={benchReject?()=>setRejecting(true):undefined}/>{foot}</>;
+ if(mayEnter&&entering)return <><Enter {...props} onReject={benchReject?()=>setRejecting(true):undefined}/>{foot}<FocusStep fields/></>;
+ // Doctors and nurses open the same panel: a form the service would refuse them is not offered, they read where the order stands.
+ const wait=(title:string,now:number,text:string)=><Waiting {...props} title={title} now={now} text={text}/>;
  const panel=()=>{switch(step){
-  case "accept":return <Accept {...props}/>;
-  case "collect":return <Collect {...props}/>;
+  case "accept":return may("lab:specimen")?<Accept {...props}/>:wait(say("Accept request","Accepter la demande"),0,say("The laboratory still has to accept this request.","Le laboratoire doit encore accepter cette demande."));
+  case "collect":return may("lab:specimen")?<Collect {...props}/>:<>{wait(say("Collect sample","Prélever l’échantillon"),1,say("The sample still has to be taken by a nurse or the laboratory.","L’échantillon doit encore être prélevé par un infirmier ou le laboratoire."))}{mayOrder&&<CancelOrder order={order}/>}</>;
   case "awaitReceipt":return <Waiting {...props} title={say("Receive sample","Réceptionner l’échantillon")} now={2} text={say("You collected this sample, so another member of the laboratory team must receive it.","Vous avez prélevé cet échantillon : un autre membre du laboratoire doit le réceptionner.")}/>;
-  case "receive":return <Receive {...props}/>;
-  case "enter":return <Enter {...props} onReject={benchReject?()=>setRejecting(true):undefined}/>;
+  case "receive":return may("lab:specimen")?<Receive {...props}/>:wait(say("Receive sample","Réceptionner l’échantillon"),2,say("The laboratory still has to receive the sample.","Le laboratoire doit encore réceptionner l’échantillon."));
+  case "enter":return !may("lab:result_enter")?wait(say("Enter result","Saisir le résultat"),3,say("The sample is in the laboratory. The result is not entered yet.","L’échantillon est au laboratoire. Le résultat n’est pas encore saisi.")):<Enter {...props} onReject={benchReject?()=>setRejecting(true):undefined}/>;
   case "awaitVerify":return <Waiting {...props} title={say("Validate result","Valider le résultat")} now={4} text={say("You entered or accepted these results, so another qualified person must validate them.","Vous avez saisi ou accepté ces résultats : une autre personne qualifiée doit les valider.")}/>;
   case "verify":return may("lab:verify")?<Validate {...props}/>:<Waiting {...props} title={say("Validate result","Valider le résultat")} now={4} text={say("The laboratory still has to validate these results.","Le laboratoire doit encore valider ces résultats.")}/>;
   case "release":case "releaseCorrection":return !may("lab:release")?<Waiting {...props} title={say("Release result","Libérer le résultat")} now={5} text={say("The laboratory still has to release this report.","Le laboratoire doit encore libérer ce compte rendu.")}/>
@@ -295,7 +311,7 @@ export function OrderPanel({id,problem,reject,correct,bench}:{id:string;problem:
  // A verified result that names a notifiable disease asks whoever may report it (the doctor on this page). The laboratory's own jobs hold no such right.
  const naming=office?results.filter(r=>r.status==="VERIFIED").map(r=>({resultId:s(r.resultId),testCode:s(r.testCode),analyteCode:s(r.analyteCode),value:s(r.valueText)})).filter(maySuggest):[];
  return <>{!!arrived&&!onBench&&<div className={f.acts}><Act onClick={()=>setAtBench(true)}><FlaskConical aria-hidden="true"/>{say("Results of the sample that has arrived","Résultats de l’échantillon déjà arrivé")}</Act></div>}
-  {naming.length>0&&<ReportDisease lang={lang} patientId={s(order.patientId)} encounterId={s(order.encounterId)||null} results={naming} promptOnly box={f.m}/>}{panel()}{foot}</>;
+  {naming.length>0&&<ReportDisease lang={lang} patientId={s(order.patientId)} encounterId={s(order.encounterId)||null} results={naming} promptOnly box={f.m}/>}{panel()}{foot}<FocusStep key={step} fields={["collect","receive","enter"].includes(step)}/></>;
 }
 /** A value the reader entered, or accepted from an analyser: somebody else must validate it. The laboratory service and the database refuse it too. */
 const mineToCheck=(r:Row,staff:string|null|undefined)=>r.ownValidationAllowed!==true&&byMe(r,staff);
@@ -305,7 +321,13 @@ function Head({title,now,order}:{title:string;now?:number;order:Row}){
  const testNames=useTestNames();
  return <><h3 id="lab-step-title">{title}</h3>{now!==undefined&&<Flow now={now}/>}<Ident patientId={order.patientId} detail={testNames(order.tests??order.testCodes)} priority={order.priority}/></>;
 }
-function Waiting({order,title,now,text}:P&{title:string;now:number;text:string}){return <><Head title={title} now={now} order={order}/><W tone="y" icon={<Users aria-hidden="true"/>}>{text}</W></>;}
+/** The step belongs to somebody else. A refusal is still said: when the second of several values is refused, the first is saved and the panel stands here.
+ * A critical value is shown at once, marked as not validated: the nurses and doctors who were alerted open this panel to read it. */
+function Waiting({order,results,title,now,text,problem}:P&{title:string;now:number;text:string}){
+ const {lang}=useLab();const testNames=useTestNames();const urgentValues=results.filter(r=>r.status==="ENTERED"&&isCriticalValue(r));
+ return <><Head title={title} now={now} order={order}/>
+  {urgentValues.map(r=><div key={s(r.resultId)} className={f.m} data-critical-waiting><b className={pages.red}>{resultLine(r,testNames,lang)}<Flag r={r}/></b><small>{L(lang)("Critical value, not yet validated","Valeur critique, pas encore validée")}</small></div>)}
+  <W tone="y" icon={<Users aria-hidden="true"/>}>{text}</W><Problem text={problem}/></>;}
 
 /** What the doctor asked for at the bedside (fasting, time of day): read before the sample is taken. */
 function CollectionNote({order}:{order:Row}){const {t}=useLab();return s(order.collectionConstraints)?<W tone="y" icon={<Info aria-hidden="true"/>}><b>{t.constraints}:</b> {s(order.collectionConstraints)}</W>:null;}
@@ -353,19 +375,25 @@ function Accept({order,problem}:P){
 /** Step 2: collect the sample. At least two identity checks and the number read from the label are required, so the sample belongs to the patient in
  * front of the collector. */
 function Collect({order,problem}:P){
- const {lang,t,post,confirm}=useLab();const say=L(lang);const {toast,close}=useSteps();const testNames=useTestNames();const patient=usePatientLabel(order.patientId);
+ const {lang,t,get,post,confirm}=useLab();const say=L(lang);const {toast,close}=useSteps();const testNames=useTestNames();const patient=usePatientLabel(order.patientId);
  const waiting=rows(order.specimens).filter(x=>x.status==="AWAITING_COLLECTION");
  const [pick,setPick]=useState(s(waiting[0]?.specimenId));const chosen=waiting.find(x=>s(x.specimenId)===pick)??waiting[0];
- const [checks,setChecks]=useState<string[]>([]),[type,setType]=useState(""),[container,setContainer]=useState(""),[at,setAt]=useState(nowLocal),[readback,setReadback]=useState("");
+ const [checks,setChecks]=useState<string[]>([]),[container,setContainer]=useState(""),[usual,setUsual]=useState(""),[at,setAt]=useState(nowLocal),[readback,setReadback]=useState("");
  // Cancelling a request is the right of those who may order it (lab:order); laboratory staff return a request to the doctor instead.
  const mayOrder=useMayOrderLab();
  const [cancelWhy,setCancelWhy]=useState(""),[cancelling,setCancelling]=useState(false),[err,setErr]=useState(""),[unpaidWhy,setUnpaidWhy]=useState("");
  const typeName=plainCode(s(chosen?.specimenTypeCode),lang)||"—";
+ // The container the hospital wrote in its test list for these tests and this sample type is shown beside the field. It is never filled in: the person says which one was really used.
+ const ordered=words(order.tests??order.testCodes).join(","),typeCode=s(chosen?.specimenTypeCode);
+ useEffect(()=>{let live=true;setUsual("");
+  void get<{versions:Row[]}>("config/TEST",true).then(r=>{if(!live)return;
+   const codes=ordered.split(","),found=new Set(rows(r?.versions).filter(v=>v.status==="ACTIVE"&&codes.includes(s(v.testCode))&&s(v.specimenTypeCode)===typeCode).map(v=>s(v.containerText)));
+   if(found.size===1)setUsual([...found][0]!);});
+  return()=>{live=false;};},[get,ordered,typeCode]);
  const call=(callOutcome:"CALLED"|"NO_ANSWER")=>void post("orders/"+s(order.orderId)+"/call",{callOutcome,...ver(order)}).then(ok=>ok&&toast(callOutcome==="CALLED"?say("Patient called to the collection room","Patient appelé en salle de prélèvement"):say("Recorded: no answer","Enregistré : pas de réponse")));
  const submit=()=>{
   if(!chosen)return setErr(say("No sample waits for collection on this order.","Aucun échantillon n’attend de prélèvement sur cette demande."));
   if(checks.length<2)return setErr(say("Tick at least two identity checks.","Cochez au moins deux vérifications d’identité."));
-  if(!type)return setErr(say("Confirm the sample type.","Confirmez le type d’échantillon."));
   if(!asKeptCode(container))return setErr(say("Say which container you used, for example EDTA tube.","Indiquez le contenant utilisé, par exemple tube EDTA."));
   if(!fromLocal(at))return setErr(say("Give the collection time.","Indiquez l’heure du prélèvement."));
   if(!ACCESSION.test(readback.trim().toUpperCase())||readback.trim().toUpperCase()!==s(chosen.accessionNo))return setErr(say("Type the specimen number exactly as read from the label.","Saisissez le numéro d’échantillon exactement comme lu sur l’étiquette."));
@@ -389,11 +417,13 @@ function Collect({order,problem}:P){
   {waiting.length>1&&<><label htmlFor="lc-pick">{say("Sample","Échantillon")}</label><select id="lc-pick" className={f.in} value={pick} onChange={e=>setPick(e.target.value)}>{waiting.map(x=><option key={s(x.specimenId)} value={s(x.specimenId)}>{s(x.accessionNo)} · {plainCode(s(x.specimenTypeCode),lang)}</option>)}</select></>}
   <W tone="y" icon={<IdCard aria-hidden="true"/>}>{say("Check identity with the patient. Tick at least two.","Vérifiez l’identité avec le patient. Cochez-en au moins deux.")}</W>
   {IDENTITY.map((c,i)=><label key={c} className={f.check}><input type="checkbox" checked={checks.includes(c)} onChange={e=>setChecks(x=>e.target.checked?[...x,c]:x.filter(y=>y!==c))}/>{say(...([["Full name","Nom complet"],["Date of birth","Date de naissance"],["Hospital number","Numéro d’hôpital"],["National identity number","Numéro d’identité nationale"]] as [string,string][])[i])}</label>)}
-  <label htmlFor="lc-type">{say("Sample type","Type d’échantillon")}</label><select id="lc-type" className={f.in} value={type} onChange={e=>setType(e.target.value)}><option value="">{say("Confirm the type…","Confirmez le type…")}</option><option value="ok">{typeName}</option></select>
-  <label htmlFor="lc-cont">{say("Container used","Contenant utilisé")}</label><input id="lc-cont" className={f.in} list="lc-conts" maxLength={64} autoComplete="off" value={container} onChange={e=>setContainer(e.target.value)}/><datalist id="lc-conts">{CONTAINERS.map(c=><option key={c[0]} value={say(...c)}/>)}</datalist>
-  <label htmlFor="lc-at">{say("Collection time","Heure du prélèvement")}</label><DateInput id="lc-at" type="datetime-local" className={f.in} value={at} onChange={e=>setAt(e.target.value)}/>
+  {/* The order says the type: one possible answer is shown, not asked. */}
+  <div className={f.m} data-sample-type><small>{say("Sample type","Type d’échantillon")}</small><b>{typeName}</b></div>
+  <label htmlFor="lc-cont">{say("Container used","Contenant utilisé")}</label><input id="lc-cont" className={f.in} list="lc-conts" maxLength={64} autoComplete="off" value={container} onChange={e=>setContainer(e.target.value)}/>{usual&&<div className={f.m}><small>{say("Asked by the test list","Demandé par la liste des analyses")}</small><b>{usual}</b></div>}<datalist id="lc-conts">{CONTAINERS.map(c=><option key={c[0]} value={say(...c)}/>)}</datalist>
   {chosen&&<div className={f.m+" "+f.code}><b aria-hidden="true">||||| || |||| |||</b><small>{s(chosen.accessionNo)} · {patient} · {typeName}</small></div>}
   <label htmlFor="lc-read">{say("Specimen number read from the label","Numéro d’échantillon lu sur l’étiquette")}</label><input id="lc-read" className={f.in} value={readback} autoComplete="off" spellCheck={false} onChange={e=>setReadback(e.target.value)}/>
+  <MoreDetails lang={lang} show={!!err&&!fromLocal(at)||refusedFor(problem,t.errors.invalid_collection_time)} label={say("Collection time: ","Heure du prélèvement : ")+(fromLocal(at)?showTime(fromLocal(at)):"—")}>
+   <label htmlFor="lc-at">{say("Collection time","Heure du prélèvement")}</label><DateInput id="lc-at" type="datetime-local" className={f.in} value={at} onChange={e=>setAt(e.target.value)}/></MoreDetails>
   {cancelling&&<><label htmlFor="lc-why">{say("Reason for cancelling","Motif de l’annulation")}</label><input id="lc-why" className={f.in} value={cancelWhy} onChange={e=>setCancelWhy(e.target.value)}/></>}
   <Problem text={err||problem}/>
   <div className={f.acts}>
@@ -496,9 +526,12 @@ function Enter({order,results,problem,onReject}:P&{onReject?:()=>void}){
    {(analyzers??[]).map(a=><option key={s(a.analyzerId)||s(a.analyzerCode)} value={s(a.analyzerCode)}>{s(a.display)} ({s(a.analyzerCode)}){a.qcFailed===true?" · "+t.analyzerQcFailed:a.status==="OUT_OF_SERVICE"?" · "+t.analyzerOut:""}</option>)}</select>
   {analyzers!==null&&!analyzers.length&&<p className={pages.hint}>{say("No analyser is registered yet. Register one on the Equipment page, or choose Manual.","Aucun automate n’est encore enregistré. Enregistrez-en un sur la page Équipements, ou choisissez Manuel.")}</p>}
   <label htmlFor="le-kind">{say("Result type","Type de résultat")}</label><select id="le-kind" className={f.in} value={kind} onChange={e=>setKind(e.target.value)}><option value="QUANTITY">{say("Number","Nombre")}</option><option value="TEXT">{say("Text","Texte")}</option><option value="NOT_PERFORMED">{say("Not done (give reason)","Non réalisé (motif)")}</option></select>
+  {/* The time is now, the method and the paper sheet are rarely needed: one press away. */}
+  <MoreDetails lang={lang} show={!!err&&(!!method.trim()&&!asKeptCode(method)||!fromLocal(at))||refusedFor(problem,t.errors.invalid_observed_time)}>
   <label htmlFor="le-m">{say("Method","Méthode")}</label><input id="le-m" className={f.in} value={method} placeholder={say("optional","facultatif")} onChange={e=>setMethod(e.target.value)}/>
   <label htmlFor="le-at">{say("Measured at","Mesuré à")}</label><DateInput id="le-at" type="datetime-local" className={f.in} value={at} onChange={e=>setAt(e.target.value)}/>
   {sheet?<PaperKept line={paperLine(sheet,at,lang)} onClear={()=>setSheet("")}/>:<PaperSheetLine beside lang={lang} onAdd={(_line,real,no)=>{setSheet(no);setAt(toLocal(real));}}/>}
+  </MoreDetails>
   <Problem text={err||problem}/>
   <div className={f.acts}><Act primary onClick={()=>void submit()}><Send aria-hidden="true"/>{say("Submit for verification","Envoyer pour vérification")}</Act>
    {onReject&&<Act onClick={onReject}><X aria-hidden="true"/>{say("Reject sample","Rejeter l’échantillon")}</Act>}</div></>;
@@ -673,7 +706,7 @@ function ReportPaper({order,results,report,critical,tests,names,who,model,lang,p
   <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:10,borderBottom:"1px solid var(--border)",padding:"12px 0"}}>{facts.map(([k,v])=><div key={k}><span style={grey}>{k}</span><br/><b>{v}</b></div>)}</div>
   <table style={{width:"100%",borderCollapse:"collapse",marginTop:14,fontSize:12}}><thead><tr>{["Analyte",say("Result","Résultat"),say("Flag","Signal"),say("Unit","Unité"),say("Reference range","Intervalle de référence")].map(h=><th key={h} scope="col" style={head}>{h}</th>)}</tr></thead>
    <tbody>{[...byTest].map(([code,list])=>{const test=tests[code];return <Fragment key={code}>
-    <tr><td colSpan={5} style={{border:0,padding:"9px 6px 3px"}}><b>{s(test?.display)||plainCode(code,lang)}</b> <span style={grey}>{[s(test?.terminologyCode)?(s(test?.terminologySystem)+" "+s(test?.terminologyCode)).trim():"",plainCode(s(test?.specimenTypeCode),lang)].filter(Boolean).join(" · ")}</span></td></tr>
+    <tr><td colSpan={5} style={{border:0,padding:"9px 6px 3px"}}><b>{s(test?.display)||plainCode(code,lang)}</b> <span style={grey}>{[s(test?.terminologyCode)?((/:/.test(s(test?.terminologySystem))?"":s(test?.terminologySystem))+" "+s(test?.terminologyCode)).trim():"",plainCode(s(test?.specimenTypeCode),lang)].filter(Boolean).join(" · ")}</span></td></tr>
     {list.map(r=>{const flag=flagLetters(r);return <tr key={s(r.resultId)}><td style={cell}>{plainCode(s(r.analyteCode),lang)}</td><td style={{...cell,fontWeight:flag?700:500,color:flag?"var(--danger)":"inherit"}}>{r.valueKind==="NOT_PERFORMED"?valueWords(r,lang):rawValue(r)||"—"}</td>
      <td style={{...cell,color:"var(--danger)",fontWeight:700}}>{flag}</td><td style={cell}>{s(r.unit)}</td><td style={cell}>{rangeText(r,lang)||"—"}</td></tr>;})}
     {notReported(report).filter(l=>l.testCode===code).map(l=><tr key={"n"+l.analyteCode}><td style={cell}>{plainCode(l.analyteCode,lang)}</td><td style={{...cell,...grey}} colSpan={4}>{say("Not reported","Non rendu")}</td></tr>)}</Fragment>;})}</tbody></table>
@@ -859,11 +892,13 @@ export function RegisterPanel({problem}:{problem:string}){
  return <><h3 id="lab-step-title">{say("Register sample","Enregistrer un échantillon")}</h3><p className={pages.empty}>{right===null?say("Loading…","Chargement…"):say("Your role cannot create a laboratory request. A doctor or another authorised person records the paper request; it then appears here at once.","Votre rôle ne peut pas créer une demande de laboratoire. Un médecin ou une autre personne autorisée enregistre la demande papier ; elle apparaît alors ici aussitôt.")}</p></>;
 }
 function RegisterForm({problem,paper}:{problem:string;paper:boolean}){
+ const maySearch=useMayRead("patientSearch"); // without it the search is only refused: the person is told whom to ask instead
  const {lang,t,get,post,confirm}=useLab();const say=L(lang);const {toast,close,lastId}=useSteps();const {office}=useLabViewer();const testNames=useTestNames();const active=useActivePatient();const patient=usePatientLabel(active.patient);
  const [catalog,setCatalog]=useState<Row[]|null>(null),[test,setTest]=useState(""),[more,setMore]=useState<string[]>([]),[indication,setIndication]=useState(""),[constraints,setConstraints]=useState(""),[visit,setVisit]=useState({patient:"",id:""}),[priority,setPriority]=useState("ROUTINE"),[err,setErr]=useState("");
- const [query,setQuery]=useState(""),[hits,setHits]=useState<{patientId:string;name:string|null}[]|null>(null),[chosenPatient,setChosenPatient]=useState<{patientId:string;name:string|null}|null>(null),[searchErr,setSearchErr]=useState("");
+ const [finding,setFinding]=useState(false),[query,setQuery]=useState(""),[hits,setHits]=useState<{patientId:string;name:string|null}[]|null>(null),[chosenPatient,setChosenPatient]=useState<{patientId:string;name:string|null}|null>(null),[searchErr,setSearchErr]=useState("");
  const patientId=(chosenPatient?.patientId??active.patient).toLowerCase();
  const encounterId=visit.patient===patientId?visit.id:patientId===active.patient.toLowerCase()?active.encounter.toLowerCase():"";
+ const noSearch=say("Your job may not search the hospital's patients. Ask the administrator for the right “Find patients”.","Votre poste ne permet pas de rechercher les patients de l’hôpital. Demandez à l’administrateur le droit « Rechercher des patients ».");
  const runSearch=async()=>{
   const q=classifyQuery(query);
   if(q.kind==="empty"||q.kind==="short"){setSearchErr(say("Enter at least 2 letters of the name, the patient number, or a phone number of 6 digits or more.","Saisissez au moins 2 lettres du nom, le numéro du patient, ou un téléphone de 6 chiffres ou plus."));return;}
@@ -876,6 +911,7 @@ function RegisterForm({problem,paper}:{problem:string;paper:boolean}){
    }
    const body=q.kind==="number"?{patientNumber:q.patientNumber}:q.kind==="phone"?phoneSearchRequest(q.phone,""):searchRequest(q.legalName,"");
    const r=await bff<{items:{patientId:string}[]}>("registry","POST","search",{body});
+   if(!r.ok&&r.status===403){setSearchErr(noSearch);return;}
    if(!r.ok||!Array.isArray(r.data.items)){setSearchErr(say("The patient list could not be read. Try again in a moment.","La liste des patients n’a pas pu être lue. Réessayez dans un instant."));return;}
    const reads=await Promise.all(r.data.items.slice(0,10).map(async h=>{
     const d=await bff<{patientId:string;legalName:string|null}>("registry","GET","read/"+h.patientId);
@@ -912,13 +948,15 @@ function RegisterForm({problem,paper}:{problem:string;paper:boolean}){
  };
  return <><h3 id="lab-step-title">{office?say("New laboratory request","Nouvelle demande de laboratoire"):say("Register sample","Enregistrer un échantillon")}</h3><Flow now={1}/>
   <label htmlFor="rg-p">{say("Patient","Patient")}</label><input id="rg-p" className={f.in} readOnly value={chosenPatient?chosenPatient.name??recordNumber(chosenPatient.patientId):uuid.test(active.patient)?patient:""} placeholder={say("Search by name or number","Rechercher par nom ou numéro")}/>
+  {uuid.test(patientId)&&!finding?<div className={f.acts}><Act onClick={()=>setFinding(true)}><Search aria-hidden="true"/>{say("Another patient","Un autre patient")}</Act></div>:<>
+  {!maySearch?<p className={f.err} role="status">{noSearch}</p>:<>
   <label htmlFor="rg-q">{say("Find a patient","Trouver un patient")}</label>
   <div className={f.f} style={{gap:8}}><input id="rg-q" className={f.in} value={query} autoComplete="off" spellCheck={false} placeholder={say("Name, phone or record number","Nom, téléphone ou numéro de dossier")} onChange={e=>setQuery(e.target.value)}
    onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();void runSearch();}}}/>
    <button type="button" className={pages.chip} disabled={!query.trim()} onClick={()=>void runSearch()}>{say("Search","Rechercher")}</button></div>
   {searchErr&&<p className={f.err} role="alert">{searchErr}</p>}
   {hits!==null&&!hits.length&&!searchErr&&<p className={pages.empty}>{say("No patient matches this search.","Aucun patient ne correspond à cette recherche.")}</p>}
-  {hits?.map(h=><button key={h.patientId} type="button" className={pages.chip} style={{margin:"4px 4px 0 0"}} onClick={()=>setChosenPatient(h)}>{h.name??recordNumber(h.patientId)} · {recordNumber(h.patientId)}</button>)}
+  {hits?.map(h=><button key={h.patientId} type="button" className={pages.chip} style={{margin:"4px 4px 0 0"}} onClick={()=>{setChosenPatient(h);setHits(null);setFinding(false);}}>{h.name??recordNumber(h.patientId)} · {recordNumber(h.patientId)}</button>)}</>}</>}
   {paper&&<><p className={pages.empty}>{say("A new patient is registered at the reception first.","Un nouveau patient est d’abord inscrit à l’accueil.")}</p>
    <label htmlFor="rg-dr">{say("Outside doctor","Médecin extérieur")}</label><input id="rg-dr" className={f.in} maxLength={120} autoComplete="off" value={doctor} onChange={e=>setDoctor(e.target.value)}/>
    <label htmlFor="rg-dp">{say("Doctor’s telephone","Téléphone du médecin")}</label><input id="rg-dp" className={f.in} type="tel" maxLength={30} autoComplete="off" value={phone} onChange={e=>setPhone(e.target.value)}/></>}
@@ -928,12 +966,14 @@ function RegisterForm({problem,paper}:{problem:string;paper:boolean}){
   <div className={f.acts}><Act off={!test} onClick={()=>{setMore(tests);setTest("");}}><Plus aria-hidden="true"/>{say("Add another test","Ajouter une analyse")}</Act>
    {more.map(code=><Act key={code} onClick={()=>setMore(x=>x.filter(y=>y!==code))}><X aria-hidden="true"/><span className={f.srOnly}>{say("Remove","Retirer")} </span>{testLabel(code)}</Act>)}</div>
   <label htmlFor="rg-pr">{say("Priority","Priorité")}</label><select id="rg-pr" className={f.in} value={priority} onChange={e=>setPriority(e.target.value)}>{["ROUTINE","URGENT","ASAP","STAT"].map(p=><option key={p} value={p}>{p==="STAT"?"STAT":stateLabel(p,lang)}</option>)}</select>
+  <MoreDetails lang={lang} show={!!err&&orderReason(indication,copied,300)===null}>
   <label htmlFor="rg-u">{say("Where the request came from (optional)","Provenance de la demande (facultatif)")}</label><input id="rg-u" className={f.in} maxLength={120} value={unit} placeholder={say("Ward, clinic or outside doctor","Service, consultation ou médecin extérieur")} onChange={e=>setUnit(e.target.value)}/>
   <label htmlFor="rg-in">{t.indicationOptional}</label><input id="rg-in" className={f.in} maxLength={300} value={indication} onChange={e=>setIndication(e.target.value)}/>
   {copied?<PaperKept line={copied} onClear={()=>setCopied("")}/>:<PaperSheetLine beside lang={lang} onAdd={line=>setCopied(line)}/>}
   <label htmlFor="rg-co">{t.constraintsOptional}</label><input id="rg-co" className={f.in} maxLength={300} value={constraints} onChange={e=>setConstraints(e.target.value)}/>
+  </MoreDetails>
   <label htmlFor="rg-st">{say("Sample type","Type d’échantillon")}</label><input id="rg-st" className={f.in} readOnly value={chosen?plainCode(s(chosen.specimenTypeCode),lang):""}/>
   <W tone="b" icon={<Info aria-hidden="true"/>}>{paper?say("For the paper request of a doctor who does not work here. The patient pays at the cashier before the sample is taken.","Pour la demande papier d’un médecin extérieur. Le patient paie à la caisse avant le prélèvement."):office?t.requester:say("Normally the doctor's request is already here. Use this only for a walk-in or paper request.","Normalement la demande du médecin est déjà là. Utilisez ceci seulement pour un patient sans rendez-vous ou une demande papier.")}</W>
   <Problem text={err||problem}/>
-  <div className={f.acts}><Act primary onClick={()=>void submit()}>{office?<><Send aria-hidden="true"/>{t.send}</>:<><Printer aria-hidden="true"/>{say("Register and print label","Enregistrer et imprimer l’étiquette")}</>}</Act></div></>;
+  <div className={f.acts}><Act primary onClick={()=>void submit()}>{office?<><Send aria-hidden="true"/>{t.send}</>:<><Printer aria-hidden="true"/>{say("Register and print label","Enregistrer et imprimer l’étiquette")}</>}</Act></div><FocusStep fields/></>;
 }

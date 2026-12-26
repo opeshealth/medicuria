@@ -55,7 +55,7 @@ public final class FacilitySettings {
    SettingSpec.number("charge_capture_interval_seconds","Seconds between charge capture runs while new services are being recorded",
     "Secondes entre deux captures des prestations tant que de nouvelles prestations sont enregistrées",10,5,600),
    SettingSpec.number("charge_capture_idle_max_seconds","Longest wait, in seconds, between charge capture runs when nothing new was recorded",
-    "Attente la plus longue, en secondes, entre deux captures des prestations quand rien de nouveau n'a été enregistré",60,5,3600),
+    "Attente la plus longue, en secondes, entre deux captures des prestations quand rien de nouveau n'a été enregistré",20,5,3600),
    // A service that could not be priced stays UNPRICED on the cashier's list with its reason; it is tried again after this many minutes.
    SettingSpec.number("charge_capture_unpriced_retry_minutes","Minutes before a service that could not be priced is tried again",
     "Minutes avant une nouvelle tentative de tarification d'une prestation non tarifée",5,0,1440),
@@ -123,12 +123,12 @@ public final class FacilitySettings {
    // Consultation fee before triage (ConsultationFeeService): how far back the cashier's list of arriving patients reaches.
    SettingSpec.number("consultation_fee_worklist_hours","Hours of patient arrivals shown on the cashier's consultation fee list",
     "Heures d'arrivées de patients affichées sur la liste des frais de consultation de la caisse",24,1,168),
-   // Where the consultation fee is charged (ConsultationFeeService, ReceptionArrivalCharges). TRIAGE (shipped, the behaviour before): one fee per
-   // triage case at its ARRIVAL event. RECEPTION: one fee per arrival when reception confirms identity with the payment choice SEND_TO_CASHIER,
-   // INSURANCE_CHECKED (noted on the fee) or EMERGENCY_PAY_LATER (deferred, with reason and author). Only the chosen point is read, so a visit
-   // is never charged twice.
+   // Where the consultation fee is charged (ConsultationFeeService, ReceptionArrivalCharges). TRIAGE: one fee per
+   // triage case at its ARRIVAL event. RECEPTION (shipped since 24 December 2026, because payment comes before triage): one fee per arrival when reception confirms identity with the payment choice SEND_TO_CASHIER,
+   // INSURANCE_CHECKED (noted on the fee) or EMERGENCY_PAY_LATER (deferred, with reason and author). A patient taken straight into triage is
+   // charged there at both points; one coming never has two fees. A choice the hospital stored is kept.
    SettingSpec.choice("consultation_fee_charge_point","Where the consultation fee is charged: at triage arrival or when reception confirms identity",
-    "Lieu de facturation des frais de consultation : à l'arrivée au triage ou à la confirmation d'identité par l'accueil","TRIAGE","TRIAGE","RECEPTION"),
+    "Lieu de facturation des frais de consultation : à l'arrivée au triage ou à la confirmation d'identité par l'accueil","RECEPTION","TRIAGE","RECEPTION"),
    // Drawing 1 (Cashier desk): a posted charge is on the desk at once and becomes an invoice when the cashier takes the money
    // (BillingService.payableInvoice). 0: only an invoice a second person issued is listed. The drafter or poster never issues in either case.
    SettingSpec.number("cashier_collects_posted_charges","The cashier collects posted charges at once, without waiting for billing to issue the invoice (1 = yes, 0 = no)",
@@ -280,6 +280,9 @@ public final class FacilitySettings {
    SettingSpec.number("contract_ending_soon_days","Days before a supplier contract ends when it is listed as ending soon","Jours avant la fin d'un contrat fournisseur où il est signalé comme bientôt échu",60,0,365),
    SettingSpec.number("delivery_on_time_grace_days","Days after the due delivery date that a delivery still counts as on time","Jours après la date de livraison prévue pendant lesquels une livraison compte encore à temps",0,0,60),
    // Drawn procurement forms (V980): approvals are made by a second person unless the hospital allows one person (stamped on each row).
+   // Off until a hospital keeps budgets: an order then goes out without one and is marked so. A budget that exists is always respected.
+   SettingSpec.number("order_needs_budget","An order needs a budget of the department that pays (1 = yes, 0 = no: without a budget the order goes out and is marked)",
+    "Une commande exige un budget du service qui paie (1 = oui, 0 = non : sans budget la commande part et est signalée)",0,0,1),
    SettingSpec.number("procurement_forms_single_person_allowed","One person may record and approve the same procurement form (1 = yes, 0 = no: a second person approves)",
     "Une même personne peut saisir et approuver le même formulaire d'achat (1 = oui, 0 = non : une seconde personne approuve)",0,0,1),
    SettingSpec.number("supplier_approval_opens_orders","Approving a supplier makes it available for orders (1 = yes, 0 = no: a separate qualification proof is also needed)","L'approbation d'un fournisseur l'ouvre aux commandes (1 = oui, 0 = non : une preuve de qualification distincte est aussi nécessaire)",1,0,1),
@@ -305,6 +308,9 @@ public final class FacilitySettings {
    // short-dated deliveries inside the minimum shelf life need a reason and a second person's approval.
    SettingSpec.number("receipt_quarantine_on_receipt","Received goods wait in intake quarantine until inspected (1 = yes, 0 = no: accepted lots go straight to their bin)","Les marchandises reçues attendent en quarantaine d'entrée jusqu'à inspection (1 = oui, 0 = non)",1,0,1),
    SettingSpec.number("receipt_min_shelf_life_days","Minimum shelf life left a delivery may arrive with without a reason and a second approval (days)","Durée de vie restante minimale à la livraison sans motif ni seconde approbation (jours)",90,0,3650),
+   // Who accepts such a delivery (ShortDatedDelivery). Stamped on the receipt line; PostgreSQL checks the same rule (V1460).
+   SettingSpec.choice("short_dated_acceptance","Who accepts a delivery that expires soon","Qui accepte une livraison qui périme bientôt",
+    ShortDatedDelivery.NAMED,ShortDatedDelivery.NAMED,ShortDatedDelivery.CONFIRMS,ShortDatedDelivery.ALONE),
    // Cycle counting (drawn stock office): how often each ABC class is counted, and the variance that orders a recount.
    SettingSpec.number("count_frequency_a_days","Count A-class items at least every this many days","Compter les articles de classe A au moins tous les 30 jours par défaut",30,1,366),
    SettingSpec.number("count_frequency_b_days","Count B-class items at least every this many days","Compter les articles de classe B au moins tous les 90 jours par défaut",90,1,366),
@@ -315,8 +321,9 @@ public final class FacilitySettings {
     // the person who issued the stock may also confirm its receipt. Stamped on each request at submit.
     SettingSpec.number("request_head_approval_required","Department head approves a stock request before the stock office sees it (1 = yes, 0 = no)",
      "Le chef de service approuve une demande de stock avant le magasin (1 = oui, 0 = non)",0,0,1),
+    // Off until a hospital decides: with it on and no stores supervisor named yet, nobody could serve a department. A saved choice is kept.
     SettingSpec.number("request_office_approval_required","Stock office approves a department stock request before picking (1 = yes, 0 = no: a submitted request goes straight to picking)",
-     "Le magasin approuve une demande de stock avant la préparation (1 = oui, 0 = non : la demande part directement en préparation)",1,0,1),
+     "Le magasin approuve une demande de stock avant la préparation (1 = oui, 0 = non : la demande part directement en préparation)",0,0,1),
     // Who may ask for a unit without being added by hand: the people HR recorded in that department (StockRequestService.followDepartment).
     SettingSpec.number("request_unit_from_department","A person's department in the staff register gives them its stock request unit (1 = yes, 0 = no: the stock office adds each person)",
      "Le service inscrit au dossier du personnel donne à la personne son unité demandeuse de stock (1 = oui, 0 = non : le magasin ajoute chaque personne)",1,0,1),
@@ -373,6 +380,8 @@ public final class FacilitySettings {
   m.put("M23",List.of(
    // Who confirms the inspection of a repair (V1399, RecordsOfficeProof). Off: the person who holds the right to the step.
    SettingSpec.number("repair_proof_by_records_office","The records office confirms the inspection before a repair is finished, verified or the equipment returns to service (1 = yes, 0 = no: the person who does the step does)","Le bureau des documents confirme l'inspection avant la fin ou la vérification d'une réparation ou la remise en service (1 = oui, 0 = non : la personne qui fait l'étape le fait)",0,0,1),
+   // Who confirms the first inspection of new equipment (V1640, RecordsOfficeProof). Off: the technician, by the reference of the tests.
+   SettingSpec.number("commissioning_proof_by_records_office","The records office confirms the inspection before new equipment is put into service (1 = yes, 0 = no: the technician who records the tests does)","Le bureau des documents confirme l'inspection avant la mise en service d'un nouvel équipement (1 = oui, 0 = non : le technicien qui enregistre les essais le fait)",0,0,1),
    SettingSpec.codes("facility_categories","Facility request categories","Catégories de demande d'installation",32,Set.of(),
     "ELECTRICAL","Electrical","Électricité","PLUMBING","Plumbing","Plomberie","HVAC","Heating, ventilation and cooling","Chauffage, ventilation et climatisation",
     "MEDICAL_GAS","Medical gas","Gaz médicaux","STRUCTURAL","Structural","Bâtiment","CLEANING","Cleaning","Nettoyage","OTHER","Other","Autre"),
@@ -397,6 +406,9 @@ public final class FacilitySettings {
    // Drawn transport registers (TransportRegisterService, V920): may one person take a second-person step (default 0 = no, four eyes).
    SettingSpec.number("register_single_person_allowed","One person may take the second-person steps of the drawn transport registers (1 = yes, 0 = no)",
     "Une seule personne peut faire les étapes à deux personnes des registres de transport dessinés (1 = oui, 0 = non)",0,0,1),
+   // Delays and exceptions: who escalated (or reported) an escalated delay may also resolve it, unless the hospital asks for a second person (default 0 = off).
+   SettingSpec.number("escalated_delay_second_person","A second person resolves an escalated delay (1 = yes, 0 = no)",
+    "Une seconde personne résout un retard escaladé (1 = oui, 0 = non)",0,0,1),
    // Drawing 17 settings: when a hospital sets this to 1, a dispatch (assign a1) needs the vehicle check reference (default 0 = off; V1270 stamps it on the step).
    SettingSpec.number("vehicle_check_before_dispatch","Vehicle check needed before dispatch (1 = yes, 0 = no)",
     "Contrôle du véhicule exigé avant le départ (1 = oui, 0 = non)",0,0,1),
@@ -503,6 +515,9 @@ public final class FacilitySettings {
    // Drawing 15 steps drawn for a second person (AdminStepStore, V1241): the person differs from the previous step's when 1. Off by default (extra approvals off).
    SettingSpec.number("admin_step_second_person","A second person confirms each drawn administration step marked for a second person (for example Migration done) (1 = yes, 0 = no)",
     "Une seconde personne confirme chaque étape d'administration dessinée pour une seconde personne (par exemple Migration terminée) (1 = oui, 0 = non)",0,0,1),
+   // How long the documents written on the usual templates are kept (UsualTemplates). Read when the set is prepared and approved with it.
+   SettingSpec.number("usual_documents_keep_months","How long documents written on the usual templates are kept (months)",
+    "Durée de conservation des documents rédigés sur les modèles usuels (mois)",240,12,1200),
    // Document store (DocumentStore, V1140; owner decision 19 Dec 2026): files kept on the hospital's backup server or drive. Both values are
    // stamped on each row; the ceiling keeps the base64 body under the JSON reader's 20 million character string limit. A media type code is the type in capitals with its "/" written as the first "_" (IMAGE_JPEG = image/jpeg).
    SettingSpec.number("document_store_max_bytes","Largest image or attachment, in bytes, kept in the document store",
@@ -619,7 +634,7 @@ public final class FacilitySettings {
  /** Modules whose settings change only with a second person (V656): a change is proposed, and another holder of the edit permission decides it. */
  static final Set<String> TWO_PERSON=Set.of("M15");
  /** Single settings of other modules that also change only with a second person (module/key). */
- static final Set<String> TWO_PERSON_KEYS=Set.of("M25/register_single_person_allowed","M25/vehicle_check_before_dispatch","M25/refuse_unfit_vehicle","M25/vehicle_check_valid_hours");
+ static final Set<String> TWO_PERSON_KEYS=Set.of("M25/register_single_person_allowed","M25/escalated_delay_second_person","M25/vehicle_check_before_dispatch","M25/refuse_unfit_vehicle","M25/vehicle_check_valid_hours");
  static boolean twoPerson(String module,String key){return TWO_PERSON.contains(module)||TWO_PERSON_KEYS.contains(module+"/"+key);}
  /** Modules where a second person is a hospital setting (settings_second_person, default 0). */
  static final Set<String> SECOND_PERSON_SETTING=Set.of("M14");

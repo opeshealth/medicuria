@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {fromResult,idFrom,notSavedMessage,outcome} from "./drawer-commands.ts";
+import {draftStillOpen,fromResult,idFrom,notSavedMessage,outcome} from "./drawer-commands.ts";
 
 const ID="4d1c2b3a-1111-4222-8333-444455556666";
 
@@ -30,4 +30,20 @@ test("the drawer has no 'saved below 500' rule, no invented ids, no fixed UUIDs"
  assert.doesNotMatch(src,/\?\?\s*(commandId|idemKey)\b/,"no command key used as a record id");
  assert.doesNotMatch(src,/IMG-\$\{/,"no invented accession number");
  assert.doesNotMatch(src,/useState\(true\)/,"no safety answer starts as true");
+});
+test("a prescription whose signature was not confirmed is continued, never written a second time",()=>{
+ assert.equal(draftStillOpen({status:"DRAFT"}),true,"still a draft: the next press signs this one");
+ assert.equal(draftStillOpen(null),true,"not read back: it may be signed already, so the next press asks about this one first");
+ for(const status of ["AUTHORIZED","CANCELLED","DISCONTINUED","HELD","COMPLETED"])assert.equal(draftStillOpen({status}),false,status);
+ const src=readFileSync(new URL("./ConsultationDrawers.tsx",import.meta.url),"utf8");
+ assert.match(src,/const went=sent\.sent\|\|text\("status"\)==="AUTHORIZED"/);
+ assert.match(src,/unsent\.current=!went&&\(waiting\|\|draftStillOpen\(d\.ok\?d\.data:null\)\)\?/);
+});
+test("the priority of one request is not carried to the next",()=>{
+ const src=readFileSync(new URL("./ConsultationDrawers.tsx",import.meta.url),"utf8");
+ assert.match(src,/setLabFasting\(false\);setLabPriority\("ROUTINE"\)/);
+ assert.match(src,/setImgContrast\(false\);setImgPriority\("ROUTINE"\)/);
+});
+test("a confidential draft is never signed and sent to another hospital by the referral's one press",()=>{
+ assert.match(readFileSync(new URL("./ConsultationOverview.tsx",import.meta.url),"utf8"),/const signForReferral=written\.created&&!written\.confidential&&/);
 });

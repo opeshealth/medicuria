@@ -16,7 +16,7 @@ import org.medicuria.registration.PatientRegistryHttpHandler;
 import org.medicuria.security.TrustedAccessContext;
 
 /**
- * Hospital workflow rules HTTP adapter (V504, {@link WorkflowRules}). Scope comes only from the verified bearer; both routes need clinical:workflow_rules.
+ * Hospital workflow rules HTTP adapter (V504, {@link WorkflowRules}). Scope comes only from the verified bearer; both routes need clinical:workflow_rules, or clinical:record_access_rule for the rule note.director_reads.
  *   GET  /api/v1/clinical/workflow-rules           every rule: value in force, default, version, last change
  *   POST /api/v1/clinical/workflow-rules/{key}     {commandId,enabled,reasonCode,version?}  a new version of one rule, applied at once
  */
@@ -33,7 +33,7 @@ public final class WorkflowRulesHttpHandler implements HttpHandler {
  }
  static int statusFor(String code){
   return switch(code){
-   case "permission_denied"->403;
+   case "permission_denied","own_access_forbidden"->403;
    case "not_found"->404;
    case "stale_revision","command_id_reused"->409;
    case "invalid_settings"->422;

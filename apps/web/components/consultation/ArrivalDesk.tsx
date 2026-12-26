@@ -10,10 +10,11 @@ import {csrfHeader} from "../../lib/clinical-bff";
 import {uuidV4} from "../../lib/uuid";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {arrivalStage} from "../../lib/consultation/arrivals.mjs";
+import {doctorRoomsFirst,roomLabel,roomWarning} from "../../lib/consultation-rooms.mjs";
 import styles from "./arrivals.module.css";
 
 type Lang="en"|"fr";
-type Point={pointId:string;nameEn:string;nameFr:string;department:string};
+type Point={pointId:string;nameEn:string;nameFr:string;department:string;doctorAssigned?:boolean};
 type Answer={questionId:string;promptEn:string;promptFr:string;value:string;valueEn?:string;valueFr?:string};
 type Arrival={arrivalId:string;pointId:string;pointNameEn:string;pointNameFr:string;queueNumber:number;channel:"SELF"|"GATE"|"TRIAGE"|"APPOINTMENT";identified:boolean;patientId:string|null;
  declaredName:string|null;declaredPhone:string|null;language:string;answers:Answer[];state:string;admission:string|null;queueState:string|null;revision:number;recordedAt:string;bookingReason?:string|null};
@@ -116,14 +117,16 @@ function RegisterForm({lang,points,canPickPatient,onDone}:{lang:Lang;points:Poin
   if(r.ok){command.current=null;setGiven(r.data.queueNumber);setPatient("");setName("");setPhone("");await onDone();return;}
   setError(refusal(t,r));
  }
+ const rooms=doctorRoomsFirst(points),warning=roomWarning(rooms,point,lang);
  return <form className="form-stack" noValidate onSubmit={e=>void submit(e)}>
   <RequiredNote lang={lang}/>
   <FormSection legend={t.register} columns={2}>
    <Field label={t.point} lang={lang} required error={bad==="point"?t.pointMissing:null}>
     <select id="arrival-point" value={point} required onChange={e=>edit(()=>setPoint(e.target.value))}>
      <option value="">{t.choosePoint}</option>
-     {points.map(p=><option key={p.pointId} value={p.pointId}>{(lang==="fr"?p.nameFr:p.nameEn)+(p.department?" · "+p.department:"")}</option>)}
+     {rooms.map(p=><option key={p.pointId} value={p.pointId}>{roomLabel(p,lang)+(p.department?" · "+p.department:"")}</option>)}
     </select></Field>
+   {warning&&<p className={"form-note "+styles.wide} role="status" data-room-without-doctor="">{warning}</p>}
    {canPickPatient&&<div className={styles.wide}><PatientPicker id="arrival-patient" lang={lang} label={t.patient} value={patient} onChange={v=>edit(()=>setPatient(v))}/><p className="form-note">{t.patientHint}</p></div>}
    {!patient&&<Field label={t.name} lang={lang} required error={bad==="name"?t.nameMissing:null}>
     <input id="arrival-name" maxLength={200} autoComplete="off" value={name} onChange={e=>edit(()=>setName(e.target.value))}/></Field>}

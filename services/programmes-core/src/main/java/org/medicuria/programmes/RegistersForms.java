@@ -86,7 +86,7 @@ final class RegistersForms {
     List.of(Field.patient(),Field.text("service","service",true,160),new Field("amount","amount",Kind.INT,true,0,1000000000,List.of()),new Field("schemeShare","scheme_share",Kind.INT,true,0,1000000000,List.of())),
     Registers.steps(Registers.step("a0","DONE",false,false,"NEW"),Registers.step("a1","NEW",true,false,"DONE"))),
    new Def("tariffs","prog_reg_tariffs","PROG_TARIFFS",Area.FINANCE,"PENDING",
-    List.of(Field.text("service","service",true,160),new Field("tariff","tariff",Kind.INT,true,0,1000000000,List.of()),new Field("patientSharePct","patient_share_pct",Kind.INT,true,0,1000000000,List.of()),new Field("from","from_value",Kind.DATE,true,0,0,List.of())),
+    List.of(Field.text("service","service",true,160),new Field("tariff","tariff",Kind.INT,true,0,1000000000,List.of()),new Field("patientSharePct","patient_share_pct",Kind.INT,true,0,100,List.of()),new Field("from","from_value",Kind.DATE,true,0,0,List.of())),
     Registers.steps(Registers.step("a0","ACTIVE",false,true,"PENDING"),Registers.step("a1","REJECTED",true,false,"PENDING"),Registers.step("a2","OFF",true,false,"ACTIVE"))),
    new Def("expend","prog_reg_expend","PROG_EXPEND",Area.FINANCE,"NEW",
     List.of(Field.text("month","month",true,160),new Field("income","income",Kind.INT,true,0,1000000000,List.of()),new Field("spending","spending",Kind.INT,true,0,1000000000,List.of())),

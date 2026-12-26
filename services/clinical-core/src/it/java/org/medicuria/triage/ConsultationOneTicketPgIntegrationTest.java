@@ -325,6 +325,9 @@ final class ConsultationOneTicketPgIntegrationTest {
   expect(get(DOCTOR,"?scope=mine-in-consultation"),200,"\"truncated\":false");
   startAnother(asDoctor);
   expect(get(DOCTOR,"?scope=mine-in-consultation"),200,"\"truncated\":true");
+  // What is left out is the oldest, never the patient the doctor has just started with.
+  var kept=asDoctor.inConsultationBy(doctorId).subList(0,ConsultationJdbc.OWN_CONSULTATIONS);
+  for(int n=1;n<kept.size();n++)assertFalse(kept.get(n).startedAt().isAfter(kept.get(n-1).startedAt()),"newest first");
  }
 
  @Test void aCommandIdSentForTwoTicketsAtTheSameMomentIsCarriedOutOnceAndRefusedOnceAsReused()throws Exception{
@@ -400,8 +403,12 @@ final class ConsultationOneTicketPgIntegrationTest {
   expect(act(NURSE,ticket,"REMOVE",2,null),409,"started_by_colleague");
   expect(post(OTHER_DOCTOR,"/"+ticket,"{\"action\":\"TAKE_OVER\",\"expectedRevision\":2}"),400,"invalid_request");
   expect(post(NURSE,"/"+ticket,"{\"action\":\"TAKE_OVER\",\"expectedRevision\":2,\"reason\":\"end of shift\"}"),403,"permission_denied");
+  String told="SELECT count(*) FROM clinical_outbox WHERE aggregate_id=? AND event_type='consultation.taken_over'";
+  assertEquals(0,SafetyPgFixture.count(told,ticket),"a refused takeover tells nobody");
   expect(post(OTHER_DOCTOR,"/"+ticket,"{\"action\":\"TAKE_OVER\",\"expectedRevision\":2,\"reason\":\"end of shift\"}"),200,"IN_CONSULTATION","\"revision\":3");
   assertEquals(1,SafetyPgFixture.count("SELECT count(*) FROM consultation_audit WHERE subject_id=? AND action='queue.take_over' AND reason LIKE 'from "+doctorId+": end of shift'",ticket));
+  // the first doctor is told once; the reason stays in the audit
+  assertEquals(1,SafetyPgFixture.count(told+" AND payload->>'firstDoctorId'='"+doctorId+"' AND payload::text NOT LIKE '%end of shift%'",ticket));
   expect(act(DOCTOR,ticket,"COMPLETE",3,null),409,"started_by_colleague");
   expect(act(OTHER_DOCTOR,ticket,"COMPLETE",3,null),200,"COMPLETED");
  }
@@ -478,6 +485,17 @@ final class ConsultationOneTicketPgIntegrationTest {
   expect(post(DOCTOR,"/"+second,on),200,"COMPLETED","\"replay\":true");
   assertEquals(1,live());
   assertEquals(1,SafetyPgFixture.count("SELECT count(*) FROM consultation_queue_entries WHERE return_of=? AND point_id=? AND state='WAITING' AND return_to IS NULL",second,roomB));
+ }
+
+ @Test void theReasonWrittenAtReceptionIsReadByTheDoctorWhenTriageGaveNone()throws Exception{
+  var arrivals=new ConsultationArrivals(f.scoped(nurse));
+  UUID ward=arrivals.createQuestion(nurse,UUID.randomUUID(),null,1,"Do you have a fever?","Avez-vous de la fi\u00e8vre ?","YES_NO",List.of(),false,arrival).questionId();
+  UUID why=arrivals.createQuestion(nurse,UUID.randomUUID(),null,2,"Reason for visit","Motif","TEXT",List.of(),false,arrival).questionId();
+  arrivals.record(nurse,new ConsultationArrivals.NewArrival(UUID.randomUUID(),roomA,"GATE",patient,null,null,"en",List.of(
+    new ConsultationArrivals.Answer(ward,"Do you have a fever?","Avez-vous de la fi\u00e8vre ?","YES",null,null),
+    new ConsultationArrivals.Answer(why,"Reason for visit","Motif","Synthetic cough\nfor three days",null,null))),LocalDate.now(ZoneOffset.UTC),arrival);
+  send(NURSE,roomA,null);
+  expect(get(DOCTOR,""),200,"\"reasonForVisit\":\"Synthetic cough for three days\"");
  }
 
  @Test void onlyARemovalRecordsTheReasonATicketEnded()throws Exception{

@@ -514,7 +514,10 @@ public class StockOfficeReadsService {
       + " FROM " + S + "stock_intake_holds h JOIN " + S + "procurement_receipts g ON g.cell_id=h.cell_id AND g.facility_id=h.facility_id AND g.receipt_id=h.receipt_id"
       + " JOIN " + S + "stock_balances b ON b.cell_id=h.cell_id AND b.facility_id=h.facility_id AND b.item_id=h.stock_item_id AND b.lot_code=h.lot_code AND b.bin_code=h.bin_code"
       + " JOIN " + S + "items i ON i.cell_id=h.cell_id AND i.facility_id=h.facility_id AND i.id=h.stock_item_id" + LOT_COST_JOINS
-      + " WHERE h.cell_id=? AND h.facility_id=? AND h.state='HELD' AND h.received_by<>?", a.cell(), a.facility(), a.actor())) {
+      + " WHERE h.cell_id=? AND h.facility_id=? AND h.state='HELD' AND h.received_by<>?"
+      // Goods that expire soon and wait for one named person are the work of that person only.
+      + " AND NOT EXISTS(SELECT 1 FROM " + S + "procurement_receipt_lines l WHERE l.cell_id=h.cell_id AND l.facility_id=h.facility_id AND l.receipt_id=h.receipt_id"
+      + " AND l.line_no=h.line_no AND l.short_dated_rule='" + ShortDatedDelivery.CONFIRMS + "' AND l.short_dated_approved_by<>?)", a.cell(), a.facility(), a.actor(), a.actor())) {
      Map<String, Object> m = waiting("INSPECTION", r.get("hold_id"), r.get("receipt_ref"), r.get("title"), r.get("received_by"), r.get("v"), r.get("currency"), r.get("since"), false);
      m.put("itemId", r.get("item")); m.put("lot", r.get("lot_code")); m.put("quantity", r.get("quantity")); out.add(m);
     }

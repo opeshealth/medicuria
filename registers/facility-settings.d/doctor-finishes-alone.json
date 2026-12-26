@@ -24,6 +24,7 @@
    "valuePath": "note_registration_before_signing",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -77,6 +78,7 @@
    "valuePath": "encounter_admission_second_person",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -130,6 +132,7 @@
    "valuePath": "encounter_transfer_second_person",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -183,6 +186,7 @@
    "valuePath": "encounter_outcome_second_person",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -236,6 +240,7 @@
    "valuePath": "emergency_outcome_second_person",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -289,6 +294,7 @@
    "valuePath": "observation_verification_second_person",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -342,6 +348,7 @@
    "valuePath": "observation_alert_second_person",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -395,6 +402,7 @@
    "valuePath": "allergy_reconciliation_second_person",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -448,6 +456,7 @@
    "valuePath": "medication_reconciliation_second_person",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -501,6 +510,7 @@
    "valuePath": "medication_high_alert_second_check",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -554,6 +564,7 @@
    "valuePath": "imaging_report_second_reader",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {

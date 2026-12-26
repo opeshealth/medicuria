@@ -94,7 +94,7 @@ const en={
   // Inline proposal forms (test catalog and settings): codes and values come from the hospital; a proposal waits for a second person.
   pfDisplay:"Name shown to staff",pfTermSystem:"Terminology system",pfTermCode:"Terminology code",pfAnalytes:"Analyte codes, comma separated",
   pfSpecimen:"Specimen type code",pfTest:"Test code",pfAnalyte:"Analyte code",pfReason:"Reason code",pfLower:"Lower limit",pfUpper:"Upper limit",
-  pfSource:"Source (document or committee decision)",pfTimerMin:"Minutes before escalation",pfEscalateTo:"Escalate to (role code)",
+  pfSource:"Source (document or committee decision)",pfTimerMin:"Minutes before escalation",pfEscalateTo:"Escalate to",
   pfSend:"Send proposal",pfInvalid:"Fill in every required field and the source. A range or limit needs at least one bound.",
   pfNote:"A proposal applies only after a different authorised person approves it.",retire:"Retire",
   retireConfirm:"Retire this value? The laboratory stops using it at once.",cancel:"Cancel",
@@ -352,7 +352,7 @@ const fr:typeof en={
  escalatedToast:"Résultats critiques en retard escaladés.",
   pfDisplay:"Nom affiché au personnel",pfTermSystem:"Système terminologique",pfTermCode:"Code terminologique",pfAnalytes:"Codes des analytes, séparés par des virgules",
   pfSpecimen:"Code du type d’échantillon",pfTest:"Code de l’examen",pfAnalyte:"Code de l’analyte",pfReason:"Code du motif",pfLower:"Limite inférieure",pfUpper:"Limite supérieure",
-  pfSource:"Source (document ou décision du comité)",pfTimerMin:"Minutes avant l’escalade",pfEscalateTo:"Escalader vers (code du rôle)",
+  pfSource:"Source (document ou décision du comité)",pfTimerMin:"Minutes avant l’escalade",pfEscalateTo:"Escalader vers",
   pfSend:"Envoyer la proposition",pfInvalid:"Renseignez chaque champ obligatoire et la source. Un intervalle ou une limite exige au moins une borne.",
   pfNote:"Une proposition s’applique seulement après son approbation par une autre personne autorisée.",retire:"Retirer",
   retireConfirm:"Retirer cette valeur ? Le laboratoire cesse aussitôt de l’utiliser.",cancel:"Annuler",

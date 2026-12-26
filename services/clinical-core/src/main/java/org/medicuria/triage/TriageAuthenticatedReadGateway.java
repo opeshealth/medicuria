@@ -18,13 +18,56 @@ public final class TriageAuthenticatedReadGateway {
   */
  public Response read(TrustedAccessContext identity,TrustedClinicalAccessEvidence proof,
   UUID patient,List<UUID> caseIds,View view,Instant trustedNow,UUID stationOrClinician,Instant after){
-  if(identity==null||patient==null||view==null||trustedNow==null||caseIds==null||caseIds.isEmpty()||caseIds.size()>50||caseIds.stream().anyMatch(Objects::isNull)||new HashSet<>(caseIds).size()!=caseIds.size())throw new SecurityException("triage projection unavailable");
+  if(view==null)throw new SecurityException("triage projection unavailable");
+  bounded(identity,patient,caseIds,trustedNow);
   TriageAuthorization.require(identity,proof,identity.tenantId(),identity.facilityId(),patient,"triage:read",trustedNow);
   List<TriageCase> seen=new ArrayList<>();
   Response out=port.transaction(tx->{
-   List<TriageCase> rows=new ArrayList<>();for(var caseId:caseIds){var c=tx.loadShared(new TriagePersistencePort.Scope(identity.tenantId(),identity.facilityId(),patient,caseId));if(c!=null){if(!TriageAudit.verify(c))throw new SecurityException("triage audit unavailable");rows.add(c);}}
+   List<TriageCase> rows=verified(tx,identity,patient,caseIds);
    if(view==View.CASE_SUMMARY||view==View.CASE_HISTORY){if(caseIds.size()!=1||rows.size()!=1)throw new SecurityException("triage resource unavailable");var c=rows.get(0);return view==View.CASE_SUMMARY?new Response(List.of(reader.caseSummary(identity,proof,c,trustedNow)),List.of()):new Response(List.of(),reader.caseHistory(identity,proof,c,trustedNow));}
-   List<TriageReadService.Summary> summaries=switch(view){
+   List<TriageReadService.Summary> summaries=list(view,identity,proof,rows,trustedNow,stationOrClinician,after);
+   seen.addAll(rows);
+   return new Response(summaries,List.of());
+  });
+  if(OPEN_LISTS.contains(view))settle(seen);
+  return out;
+ }
+ /** The lists of unfinished work. They are all chosen from the same open cases (V219 open_work). */
+ public static final Set<View> OPEN_LISTS=Collections.unmodifiableSet(EnumSet.of(View.FACILITY_QUEUE,View.PENDING_HANDOVERS,View.MANUAL_ESCALATIONS,View.PENDING_REASSESSMENTS,View.SAFETY_HOLDS,
+  View.AWAITING_PRIORITY,View.AWAITING_ASSIGNMENT,View.CONSULTATION_WAITING));
+ /**
+  * Every list of unfinished work of one patient, from one read of their cases: a board that shows several lists reads and decrypts each case once.
+  * The rule for each list and each case is exactly that of {@link #read}.
+  */
+ public Map<View,List<TriageReadService.Summary>> readOpenLists(TrustedAccessContext identity,TrustedClinicalAccessEvidence proof,UUID patient,List<UUID> caseIds,Instant trustedNow){
+  bounded(identity,patient,caseIds,trustedNow);
+  TriageAuthorization.require(identity,proof,identity.tenantId(),identity.facilityId(),patient,"triage:read",trustedNow);
+  List<TriageCase> seen=new ArrayList<>();
+  Map<View,List<TriageReadService.Summary>> out=port.transaction(tx->{
+   var rows=verified(tx,identity,patient,caseIds);seen.addAll(rows);
+   var lists=new EnumMap<View,List<TriageReadService.Summary>>(View.class);
+   for(var view:OPEN_LISTS)lists.put(view,list(view,identity,proof,rows,trustedNow,null,null));
+   return lists;
+  });
+  settle(seen);
+  return out;
+ }
+ private static void bounded(TrustedAccessContext identity,UUID patient,List<UUID> caseIds,Instant trustedNow){
+  if(identity==null||patient==null||trustedNow==null||caseIds==null||caseIds.isEmpty()||caseIds.size()>50||caseIds.stream().anyMatch(Objects::isNull)||new HashSet<>(caseIds).size()!=caseIds.size())throw new SecurityException("triage projection unavailable");
+ }
+ /** The cases that exist; one whose audit chain does not verify fails the read. */
+ private static List<TriageCase> verified(TriagePersistencePort.Unit tx,TrustedAccessContext identity,UUID patient,List<UUID> caseIds){
+  List<TriageCase> rows=new ArrayList<>();
+  for(var caseId:caseIds){
+   var c=tx.loadShared(new TriagePersistencePort.Scope(identity.tenantId(),identity.facilityId(),patient,caseId));
+   if(c==null)continue;
+   if(!TriageAudit.verify(c))throw new SecurityException("triage audit unavailable");
+   rows.add(c);
+  }
+  return rows;
+ }
+ private List<TriageReadService.Summary> list(View view,TrustedAccessContext identity,TrustedClinicalAccessEvidence proof,List<TriageCase> rows,Instant trustedNow,UUID stationOrClinician,Instant after){
+  return switch(view){
     case FACILITY_QUEUE->reader.facilityQueue(identity,proof,rows,trustedNow);
     case STATION_QUEUE->reader.stationQueue(identity,proof,rows,trustedNow,stationOrClinician);
     case PENDING_HANDOVERS->reader.pendingHandovers(identity,proof,rows,trustedNow);
@@ -37,16 +80,12 @@ public final class TriageAuthenticatedReadGateway {
     case AWAITING_ASSIGNMENT->reader.awaitingAssignment(identity,proof,rows,trustedNow);
     case CONSULTATION_WAITING->reader.consultationWaiting(identity,proof,rows,trustedNow);
     default->throw new SecurityException("triage query unavailable");
-   };
-   seen.addAll(rows);
-   return new Response(summaries,List.of());
-  });
-  // The list views filter on open_work (V219): finished cases found here are settled so later list reads skip them.
-  if(view==View.FACILITY_QUEUE||view==View.PENDING_HANDOVERS||view==View.MANUAL_ESCALATIONS||view==View.PENDING_REASSESSMENTS||view==View.SAFETY_HOLDS||view==View.AWAITING_PRIORITY||view==View.AWAITING_ASSIGNMENT||view==View.CONSULTATION_WAITING){
-   var finished=seen.stream().filter(c->!TriageReadService.openWork(c)).toList();
-   if(!finished.isEmpty())try{port.settleOpenWork(finished);}catch(RuntimeException ignored){/* the flag stays TRUE: listed, never hidden */}
-  }
-  return out;
+  };
+ }
+ /** The list views filter on open_work (V219): finished cases found here are settled so later list reads skip them. */
+ private void settle(List<TriageCase> seen){
+  var finished=seen.stream().filter(c->!TriageReadService.openWork(c)).toList();
+  if(!finished.isEmpty())try{port.settleOpenWork(finished);}catch(RuntimeException ignored){/* the flag stays TRUE: listed, never hidden */}
  }
  /**
   * One whole case for a patient-scoped read of what is recorded on it, under exactly the rule of the case summary ({@link View#CASE_SUMMARY}):

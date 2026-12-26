@@ -20,6 +20,8 @@ export const TRIAGE_ACTIONS=Object.freeze({
  QUEUE_PATIENT_UNAVAILABLE:{cap:"triage:queue",screens:["M03-S01","M03-S05"],shape:"none",rationale:true},
  ASSESSMENT_BEGIN:{cap:"triage:assess",screens:["M03-S01","M03-S03"],shape:"none"},
  OBSERVATION_RECORD:{cap:"triage:assess",screens:["M03-S03","M03-S04"],shape:"observation"},
+ // One set of vital signs, saved together or not at all.
+ OBSERVATION_SET:{cap:"triage:assess",screens:["M03-S03","M03-S04"],shape:"observations"},
  ASSESSMENT_NARRATIVE:{cap:"triage:assess",screens:["M03-S03"],shape:"text"},
  // The reason is required by the service (contract: rationale); without it the measurement not taken could never be recorded from the web.
  MEASUREMENT_DECLINED:{cap:"triage:assess",screens:["M03-S03","M03-S04"],shape:"text",rationale:true},
@@ -70,6 +72,12 @@ function originOk(request,options){
  return null;
 }
 const text=(v,max)=>typeof v==="string"&&v.trim().length>0&&v.length<=max&&!/[\u0000-\u0008\u000b-\u001f]/.test(v);
+/** One reading as clinical-core takes it, or null. */
+function reading(o){
+ if(!o||typeof o!=="object"||Array.isArray(o)||Object.keys(o).some(k=>!["id","code","value","unit","takenAt"].includes(k)))return null;
+ if(!validUuid(o.id)||!text(o.code,64)||!text(o.value,256)||!text(o.unit,48)||typeof o.takenAt!=="string"||!ISO.test(o.takenAt)||!Number.isFinite(Date.parse(o.takenAt)))return null;
+ return {id:o.id,code:o.code,value:o.value,unit:o.unit,takenAt:o.takenAt};
+}
 /** Returns a frozen upstream command body or null. Unknown members, scope, time and other screens' actions are refused. */
 export function parseTriageCommand(v){
  if(!v||typeof v!=="object"||Array.isArray(v))return null;
@@ -80,6 +88,7 @@ export function parseTriageCommand(v){
  if(spec.shape==="text")allowed.add("text");
  if(spec.shape==="reference")allowed.add("reference");
  if(spec.shape==="observation")allowed.add("observation");
+ if(spec.shape==="observations")allowed.add("observations");
  if(spec.rationale)allowed.add("rationale");
  if(spec.sendTo)allowed.add("reference");
  if(Object.keys(v).some(k=>!allowed.has(k)))return null;
@@ -92,10 +101,13 @@ export function parseTriageCommand(v){
  // a first look needs a reason only when it finds an emergency; the server asks for one again when an emergency is withdrawn
  if(spec.rationale&&!(spec.rationale==="emergency"&&v.text!=="EMERGENCY"&&v.rationale===undefined)){if(!text(v.rationale,500))return null;out.rationale=v.rationale;}
  if(spec.shape==="observation"){
-  const o=v.observation;
-  if(!o||typeof o!=="object"||Array.isArray(o)||Object.keys(o).some(k=>!["id","code","value","unit","takenAt"].includes(k)))return null;
-  if(!validUuid(o.id)||!text(o.code,64)||!text(o.value,256)||!text(o.unit,48)||typeof o.takenAt!=="string"||!ISO.test(o.takenAt)||!Number.isFinite(Date.parse(o.takenAt)))return null;
-  out.observation={id:o.id,code:o.code,value:o.value,unit:o.unit,takenAt:o.takenAt};
+  const o=reading(v.observation);if(!o)return null;out.observation=o;
+ }
+ if(spec.shape==="observations"){
+  if(!Array.isArray(v.observations)||!v.observations.length||v.observations.length>20)return null;
+  const set=v.observations.map(reading);
+  if(set.includes(null)||new Set(set.map(o=>o.id)).size!==set.length)return null;
+  out.observations=set;
  }
  return Object.freeze(out);
 }

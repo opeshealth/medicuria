@@ -15,9 +15,10 @@ import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {createPortal} from "react-dom";
 import Link from "next/link";
 import {ClipboardCheck,Download,FileDown,PackagePlus,Printer,Send,Trash2} from "lucide-react";
-import {useLab,useTestNames,rows,s,when,type Row} from "../lab-kit";
+import {useLab,useTestNames,rows,s,when,type Row,whenDay} from "../lab-kit";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
-import {useStaffNames} from "../../notes/use-staff-names";
+import {staffName as registeredName} from "../../notes/use-staff-names";
+import {useStaffNames} from "../lab-kit";
 import {plainCode} from "../lab-text";
 import {facilityToday,showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import {OperationsError,call} from "../../../lib/facility-configuration/api";
@@ -27,6 +28,7 @@ import {createRequest,failure,getCatalogue,getRequestUnits,type RequestUnit} fro
 import {refusalText} from "../../../lib/stock-requests/labels";
 import {call as billingCall} from "../../../lib/billing-and-cashier/client";
 import {uuidV4} from "../../../lib/uuid";
+import {useMayRead} from "../../../lib/app-shell/viewer-access";
 import {PrintFooter,PrintLetterhead,PrintTitle,PrintWatermark,usePrintLetterhead} from "../../print/Letterhead";
 import type {LabPageText} from "../lab-pages-text";
 import {DrawnRow,DrawnTable,EmptyLine,ReadLine,StaleLine,Tiles,minutes,num,useLabStock,type StockLot} from "../lab-drawn-bits";
@@ -38,7 +40,7 @@ import "../lab-print.css";
 import {printWithRelease} from "../../print/print-release";
 
 /** The real stock-request system (M22 department requests), where a laboratory request is made and followed. */
-const STOCK_NEW="/workforce/stock-requests/new";
+const STOCK_REQUESTS="/workforce/stock-requests",STOCK_NEW=STOCK_REQUESTS+"/new";
 
 const statusOf=(lot:StockLot,t:LabPageText):[string,string]=>{
  if(lot.statusWord==="EXPIRED")return [css.bad,t.rgStatusExpired];
@@ -61,6 +63,8 @@ export function Reagents({t}:{t:LabPageText}){
  const {lang,t:lt}=useLab();
  useFacilityProfile();
  const stock=useLabStock();
+ // The stores decide who counts and who records a delivered batch. A job without the right is not offered a form that can only be refused.
+ const mayCount=useMayRead("stockCount"),mayReceive=useMayRead("stockReceive");
  /** One command id per intent, kept until the stores answer: trying again after a lost reply never records twice. */
  const cmds=useRef(commandIds(()=>uuidV4())).current;
  const [form,setForm]=useState<FormKind>(null),[busy,setBusy]=useState(false),[err,setErr]=useState(""),[done,setDone]=useState(false);
@@ -150,8 +154,10 @@ export function Reagents({t}:{t:LabPageText}){
   </select></div>;
  return <div className={css.page}>
   <div className={css.bar}>
-   <button type="button" className={css.chip} disabled={busy||!lots.length} onClick={()=>open("count",lotKey)}><ClipboardCheck aria-hidden="true"/>{t.stockCount}</button>
-   <button type="button" className={css.chip} disabled={busy} onClick={()=>open("receive")}><PackagePlus aria-hidden="true"/>{t.receiveDelivery}</button>
+   {mayCount&&<button type="button" className={css.chip} disabled={busy||!lots.length} onClick={()=>open("count",lotKey)}><ClipboardCheck aria-hidden="true"/>{t.stockCount}</button>}
+   {/* What the store sent is confirmed on the laboratory's own requests; recording a new batch belongs to who receives for the stores. */}
+   {mayReceive?<button type="button" className={css.chip} disabled={busy} onClick={()=>open("receive")}><PackagePlus aria-hidden="true"/>{t.receiveDelivery}</button>
+    :<Link className={css.chip} href={STOCK_REQUESTS}><PackagePlus aria-hidden="true"/>{t.receiveDelivery}</Link>}
    <span className={css.spacer}/>
    <button type="button" className={css.chip+" "+css.chipPrimary} disabled={busy} aria-haspopup="dialog" onClick={()=>ask()}><Send aria-hidden="true"/>{t.requestFromStore}</button>
   </div>
@@ -203,7 +209,7 @@ export function Reagents({t}:{t:LabPageText}){
   </div>}
   {form==="discard"&&picked&&<div className={css.formBox} aria-label={t.rgDiscardTitle}>
    <h3 className={css.secTitle}>{t.rgDiscardTitle}</h3>
-   <p className={css.hint}><b>{picked.title} · {t.rgLot} {picked.lot} · {t.rgExpiry} {picked.expiryDate||"—"}</b></p>
+   <p className={css.hint}><b>{picked.title} · {t.rgLot} {picked.lot} · {t.rgExpiry} {whenDay(picked.expiryDate)}</b></p>
    <div className={css.formGrid}>
     {input("rg-why",t.rgReason,reason,e=>setReason(e.target.value))}
     {input("rg-wit",t.rgWitness,witness,e=>setWitness(e.target.value))}
@@ -224,7 +230,7 @@ export function Reagents({t}:{t:LabPageText}){
      <span key="q">{l.onHand}{l.unit?" "+l.unit:""}</span>,
      <span key="s" className={css.pill+" "+tone}>{word}</span>,
      <span key="e">{t.rgExp} {expiryText(l)}</span>,
-     l.statusWord==="EXPIRED"
+     l.statusWord==="EXPIRED"&&mayCount
       ?<button key="a" type="button" className={css.chip} disabled={busy} onClick={()=>open("discard",key)}><Trash2 aria-hidden="true"/>{t.rgDiscard}</button>
       :<button key="a" type="button" className={css.chip} disabled={busy} aria-haspopup="dialog" onClick={()=>ask(l.itemId)}><Send aria-hidden="true"/>{t.rgRequestMore}</button>]} />;
    })}</div>
@@ -258,6 +264,11 @@ export function Reports({t}:{t:LabPageText}){
  const [sectionOf,setSectionOf]=useState<Record<string,string>>({});
  useEffect(()=>{if(report!==1)return;let live=true;
   void get<{versions:Row[]}>("config/TEST",true).then(r=>{if(live&&r)setSectionOf(Object.fromEntries(rows(r.versions).filter(v=>v.status==="ACTIVE").map(v=>[s(v.testCode),s(v.sectionCode)])));});
+  return()=>{live=false;};},[report,get]);
+ // The quality control report names each analyser as the equipment page does; the code stands only while the register is not read.
+ const [analyserNames,setAnalyserNames]=useState<Record<string,string>>({});
+ useEffect(()=>{if(report!==7)return;let live=true;
+  void get<{analyzers:Row[]}>("analyzers",true).then(r=>{if(live&&r)setAnalyserNames(Object.fromEntries(rows(r.analyzers).filter(a=>s(a.display)).map(a=>[s(a.analyzerCode),s(a.display)])));});
   return()=>{live=false;};},[report,get]);
  // Drawn "prepared by": the signed-in person's own staff record; left out when there is none.
  const [person,setPerson]=useState("");
@@ -297,7 +308,8 @@ export function Reports({t}:{t:LabPageText}){
  const patientIds=[...rows(data?.rejected),...rows(data?.critical),...rows(data?.pending)].map(r=>s(r.patientId));
  const patient=usePatientNames(patientIds);
  const staff=useStaffNames();
- const staffName=(id:unknown)=>staff.people.find(p=>p.practitionerId.toLowerCase()===s(id).toLowerCase())?.displayName??"—";
+ // A person who is no longer (or not) in the staff register is named by a reference, never by a dash: the reader sees who did it.
+ const staffName=(id:unknown)=>s(id)?registeredName(staff,s(id),lang):"—";
  const statTarget=Number(data?.statTurnaroundMinutes);
  const oneCurrency=Array.isArray(money)&&new Set(money.map(r=>s(r.currency))).size===1;
  const build=():ReportTable=>{
@@ -332,10 +344,10 @@ export function Reports({t}:{t:LabPageText}){
    case 6:return {head:[t.repStaff,t.repCollected,t.repReceivedStaff,t.repEntered,t.repVerified,t.repRejected,t.repCriticalCalls],
     rows:rows(data?.staff).map(r=>[staffName(r.actorId),num(r.collected),num(r.received),num(r.entered),num(r.verified),num(r.rejected),num(r.criticalCalls)])};
    case 7:{const list=rows(data?.qc);return {head:[t.repAnalyzer,t.repRuns,t.repPassed,t.repWarnings,t.repFailed,t.repActionTaken],
-    rows:list.map(r=>[s(r.analyzerCode),num(r.runs),num(r.passed),num(r.warnings),num(r.failed),s(r.actionTaken)||"—"]),note:list.length?"":t.repNoQc};}
+    rows:list.map(r=>[analyserNames[s(r.analyzerCode)]??s(r.analyzerCode),num(r.runs),num(r.passed),num(r.warnings),num(r.failed),s(r.actionTaken)||"—"]),note:list.length?"":t.repNoQc};}
    case 8:return {note:t.repReagentNote,head:[t.repReagent,t.rgLot,t.repOpening,t.repReceivedStock,t.repUsed,t.repDiscarded,t.repLeft,t.rgExpiry,t.repDaysLeft],
     // Days left means days of stock. The stores give no use per day, so it stays a dash: days to expiry would read as a wrong forecast.
-    rows:(stock.lots??[]).map(l=>[l.title,l.lot||"—","—","—","—","—",num(l.onHand),l.expiryDate||"—","—"])};
+    rows:(stock.lots??[]).map(l=>[l.title,l.lot||"—","—","—","—","—",num(l.onHand),whenDay(l.expiryDate),"—"])};
    default:return Array.isArray(money)
     ?{note:money.length?"":t.repMoneyNone,head:[t.cols.test,t.repTestsBilledMoney,t.repAmount,t.repPaid,t.repFreeProgrammes],
       rows:money.map(r=>[s(r.description)||s(r.chargeCode),num(r.testsBilled),amount(r.billedMinor,r),amount(r.paidMinor,r),num(r.freeTests)]),

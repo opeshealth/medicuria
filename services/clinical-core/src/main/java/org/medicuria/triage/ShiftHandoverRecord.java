@@ -18,6 +18,8 @@ public final class ShiftHandoverRecord {
  public static final int MESSAGE_MAX=4000;
  /** Request bound, as many as the V640 position CHECK allows; the screen says when patients are left out. Not a hospital choice. */
  public static final int PATIENTS_MAX=100;
+ /** Longest text member of the write command: the patient list, one "caseId:patientId" pair (73 characters) and a comma each. Not a hospital choice. */
+ public static final int TEXT_MAX=Math.max(MESSAGE_MAX,PATIENTS_MAX*74);
  private static final String U="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 
  public record HandedPatient(UUID caseId,UUID patientId){}

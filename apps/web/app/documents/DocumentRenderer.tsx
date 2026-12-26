@@ -33,7 +33,7 @@ function sampleValueFor(field:DocumentField,lang:Lang):string{
  if(field.type==="date")return "2026-12-08";
  if(field.type==="datetime")return "2026-12-08 09:40 WAT";
  if(field.type==="tel")return "+237 677 48 12 09";
- if(field.type==="email")return "records@saint-raphael.cm";
+ if(field.type==="email")return "exemple@hopital.example";
  if(field.type==="money")return "18,500 XAF";
  if(field.type==="measurement"){
   if(hay.includes("temp"))return "37.2 °C";
@@ -43,7 +43,7 @@ function sampleValueFor(field:DocumentField,lang:Lang):string{
   return "13.8 g/dL (Ref: 12.0–16.0)";
  }
  if(field.type==="identifier"){
-  if(hay.includes("mrn")||hay.includes("patient")||hay.includes("hospital"))return "SRH-2026-04182";
+  if(hay.includes("mrn")||hay.includes("patient")||hay.includes("hospital"))return "MRN-2026-04182";
   if(hay.includes("visit")||hay.includes("encounter"))return "ENC-2026-11904";
   if(hay.includes("accession")||hay.includes("specimen"))return "LAB7K9M3P2Q4R";
   return "DOC-2026-00841";
@@ -126,8 +126,9 @@ export function DocumentRenderer({template}:{template:DocumentTemplate}){
  const [expanded,setExpanded]=useState(false);
  const [sampleFilled,setSampleFilled]=useState(true);
  const [lang,setLang]=useShellLanguage(),L=pick(lang),hospital=usePrintLetterhead(lang),paper=paperOf(template.media);
- const title=lang==="fr"?(template.titleFr?.trim()||frenchText(template.title)||template.title):template.title;
- const titleFr=template.titleFr?.trim()||undefined;
+ // Most templates of the catalogue carry the English title in titleFr: that is no translation, so the reviewed print translation is used.
+ const ownFr=template.titleFr?.trim(),titleFr=(ownFr&&ownFr!==template.title?ownFr:frenchText(template.title))??undefined;
+ const title=lang==="fr"?titleFr??template.title:template.title;
  const titleNode=lang==="fr"&&titleFr?titleFr:<PrintText text={template.title} locale={lang}/>;
  return <div className="syn-doc-app" lang={lang}>
   <a href="#syn-doc-paper" className="syn-doc-skip">{L("Skip to document","Aller au document")}</a>
@@ -166,7 +167,7 @@ export function DocumentRenderer({template}:{template:DocumentTemplate}){
     <div><h1>{titleNode}</h1><p>{L("Structured institutional clinical template with official Medicuria seal for hospital review and printing.","Modèle clinique institutionnel avec sceau officiel Medicuria pour relecture hospitalière et impression.")}</p></div>
     <div className="syn-doc-issue-box">
      <div><span>{L("Status","Statut")}</span><strong>{sampleFilled?L("SAMPLE PREVIEW","APERÇU EXEMPLE"):L("UNISSUED SAMPLE","MODÈLE NON DÉLIVRÉ")}</strong></div>
-     <div><span>{L("Document No.","N° de document")}</span><strong>{sampleFilled?"SRH-2026-00841":L("Not assigned","Non attribué")}</strong></div>
+     <div><span>{L("Document No.","N° de document")}</span><strong>{sampleFilled?"DOC-2026-00841":L("Not assigned","Non attribué")}</strong></div>
      <div><span>Version</span><strong>{L("Template 1","Modèle 1")}</strong></div>
      <div><span>{L("Issue time","Date de délivrance")}</span><strong>{sampleFilled?"2026-12-08 09:40":L("Not issued","Non délivré")}</strong></div>
     </div>

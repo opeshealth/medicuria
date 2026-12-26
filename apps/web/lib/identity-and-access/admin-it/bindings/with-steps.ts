@@ -46,9 +46,6 @@ const RECORD_ONLY_WHY:Record<string,Bi>={
 /* The same for a drawn form that creates a record: it is a note, unless the record itself is what the form makes (a started access review). */
 const START_IS_THE_RECORD=new Set(["reviews"]);
 const START_WHY:Record<string,Bi>={
- /* An approved request takes the place of the rights of the person's job, and that person can then no longer sign in: not sent until it adds to them. */
- requests:["Nobody receives an access from this note. To give more access now, add a job to the person on Staff accounts.",
-  "Personne ne reçoit d’accès par cette note. Pour donner un accès maintenant, ajoutez un poste à la personne dans Comptes du personnel."],
  templates:["A template is written in the template designer, with its sections and both languages. Open the designer to make one that can be used.",
   "Un modèle s’écrit dans l’outil de conception, avec ses sections et les deux langues. Ouvrez-le pour faire un modèle utilisable."]
 };
@@ -123,7 +120,7 @@ export function withSteps(register:string,b:Binding,o:{steps?:Record<string,{val
         ctx.lang))].filter(Boolean).join(" · ")||undefined});
    const log=[...l.map(words),...r.log];
    // A record that exists only in this register has no other state or values than those of its steps.
-   if(st)return {...r,st:l[0].toState,v:{...r.v,...Object.fromEntries(Object.entries(l[0].values??{}).filter(([k])=>k in r.v||k==="to"))},log};
+   if(st)return {...r,st:l[0].toState,v:{...r.v,...Object.fromEntries(Object.entries(savedWords(sc?.f??[],l[0].values??{},ctx.lang)).filter(([k])=>k in r.v||k==="to"))},log};
    // The qualification of a site is kept nowhere else, so it fills the column its service leaves empty.
    const evidence=r.v.qual===""?l.find(x=>x.values?.ev)?.values.ev:undefined;
    return {...r,st:shownState(register,r.st,l),v:evidence?{...r.v,qual:evidence}:r.v,log};

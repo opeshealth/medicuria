@@ -21,9 +21,11 @@ export async function patientByNumber(v:unknown):Promise<string|null>{
 }
 /** Set by withPatient before the record is made; it is not a drawn field, so it is never stored as one. */
 const KEY="__patient";
+export const PATIENT_KEY=KEY;
 export const linkedPatient=(input:Input)=>str(input[KEY])||null;
-/** A register whose "New" form names a patient in this field: the patient is found first, then the record is made with the link. */
+/** A register whose "New" form names a patient in this field: the patient chosen from the list is taken as chosen, a written number is looked up, then
+ * the record is made with the link. */
 export const withPatient=(conn:Connector,field:string):Connector=>{
  const create=conn.create;
- return create?{...conn,create:async(input,ctx)=>create({...input,[KEY]:await patientByNumber(input[field])??""},ctx)}:conn;
+ return create?{...conn,patientField:field,create:async(input,ctx)=>create({...input,[KEY]:await patientByNumber(str(input[KEY])||input[field])??""},ctx)}:conn;
 };

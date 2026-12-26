@@ -12,7 +12,7 @@ import {csvText} from "../../../lib/identity-and-access/admin-it/model";
 import {DateInput} from "../../ui/DateInput";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {facilityInstant} from "../../../lib/facility-profile";
-import {documentName,jobName,notRecorded,oneByOne,prepareAccount,proposedJob,refusalText,withoutAccount,type HrPerson,type Lang,type OnboardingIdentity,type StaffAccount} from "../../../lib/identity-and-access/staff-accounts";
+import {documentName,jobName,noAnswer,noAnswerWords,notRecorded,oneByOne,prepareAccount,proposedJob,refusalText,withoutAccount,type HrPerson,type Lang,type OnboardingIdentity,type StaffAccount} from "../../../lib/identity-and-access/staff-accounts";
 import {askHrLink,loadHrStaff,onboardingIdentity,type HrStaff} from "../../../lib/identity-and-access/staff-hr";
 import {JobRights} from "../StaffRequestDecision";
 import {pageHref} from "./nav";
@@ -54,6 +54,11 @@ export function StaffOnboardingPage({staffId}:{staffId?:string|null}){
  const load=useCallback(async()=>{const r=await loadHrStaff();setHr(r.ok?{phase:"ready",data:r.data}:{phase:phaseOf(r),data:null});},[]);
  useEffect(()=>{void load();},[load]);
  const free=useMemo(()=>hr.data&&st.list?withoutAccount(hr.data.people,hr.data.linked,st.list.accounts):[],[hr.data,st.list]);
+ /** Opened for one person (from their staff file or a notice): that person is already chosen, once; the choice stays theirs to change. */
+ const asked=useRef(false);
+ useEffect(()=>{if(asked.current||!staffId||!free.length)return;asked.current=true;
+  const want=staffId.toLowerCase(),one=free.filter(p=>[p.id,p.staffNumber,p.staffId??""].some(x=>x.toLowerCase()===want));
+  if(one.length===1)setPicked(new Set([one[0].id]));},[free,staffId]);
  const term=q.trim().toLowerCase();
  const shown=free.filter(p=>(!dept||p.departmentCode===dept)&&(!term||[p.givenName,p.familyName,p.staffNumber,p.staffId??"",p.positionTitle].join(" ").toLowerCase().includes(term)));
  const page=shown.slice(0,limit),jobsOf=(p:HrPerson):Choice[]=>chosen[p.id]??[{code:proposedJob(p.positionTitle,st.jobs),head:false}];
@@ -85,7 +90,7 @@ export function StaffOnboardingPage({staffId}:{staffId?:string|null}){
  };
  const phase=st.phase!=="ready"?st.phase:hr.phase!=="ready"?hr.phase:null;
  const cols=[t("Name","Nom"),t("Staff ID","Matricule"),t("Department","Service"),t("Position in HR","Fonction aux RH"),t("Jobs","Postes")];
- const good=lines?.filter(x=>!x.code)??[],bad=lines?.filter(x=>x.code)??[],unlinked=good.filter(x=>!x.linked);
+ const good=lines?.filter(x=>!x.code)??[],bad=lines?.filter(x=>x.code&&!noAnswer(x.code))??[],unknown=lines?.filter(x=>x.code&&noAnswer(x.code))??[],unlinked=good.filter(x=>!x.linked);
  return <Dw15 className={css.root}>
   <Head icon="user-check" title={t("Onboarding and verification","Intégration et vérification")} sub={t("Choose people from the Human Resources files and give each a job.","Choisissez des personnes dans les dossiers RH et donnez un poste à chacune.")} id="admin-it-h"
    acts={<Btn label={t("Staff accounts","Comptes du personnel")} icon="users" onClick={()=>router.push(pageHref("accounts"))}/>}/>
@@ -94,7 +99,8 @@ export function StaffOnboardingPage({staffId}:{staffId?:string|null}){
   <div aria-live="polite">{lines&&<Card title={t("Result","Résultat")}>
    {good.length>0&&<p><Ico name="circle-check"/> <b>{t(`Prepared and sent for approval (${good.length}): `,`Préparés et envoyés pour approbation (${good.length}) : `)}</b>{good.map(x=>x.name+" ("+x.account!.staff_id+")").join(", ")}</p>}
    {unlinked.length>0&&<Warn title={t("The link with the staff file was not asked for:","Le lien avec le dossier n’a pas été demandé :")}>{unlinked.map(x=>x.name).join(", ")}. {t("Open the account and press Ask Human Resources to link it.","Ouvrez le compte et appuyez sur Demander le lien aux RH.")}</Warn>}
-   {bad.length>0&&<div role="alert"><b>{t("Not prepared:","Non préparés :")}</b><ul>{bad.map(x=><li key={x.id}><b>{x.name}</b>: {refusalText(lang,x.code)}</li>)}</ul></div>}</Card>}</div>
+   {bad.length>0&&<div role="alert"><b>{t("Not prepared:","Non préparés :")}</b><ul>{bad.map(x=><li key={x.id}><b>{x.name}</b>: {refusalText(lang,x.code)}</li>)}</ul></div>}
+   {unknown.length>0&&<p role="alert"><b>{noAnswerWords(lang)[0]}</b> {unknown.map(x=>x.name).join(", ")}. {noAnswerWords(lang)[1]}</p>}</Card>}</div>
   {phase?<PhaseMessage phase={phase} lang={lang} onRetry={()=>{void st.retry();void load();}}/>:<>
    <div className="cx-card">
     <div className="cx-bar fil"><label className="cx-search"><Ico name="search"/><input type="search" value={q} maxLength={80} placeholder={t("Name, staff number or position","Nom, numéro ou fonction")} aria-label={t("Search staff without an account","Rechercher parmi le personnel sans compte")} onChange={e=>{setQ(e.target.value);setLimit(SHOWN);}}/></label>

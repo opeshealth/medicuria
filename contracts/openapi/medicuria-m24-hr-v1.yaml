@@ -563,6 +563,51 @@ paths:
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Invalid'
+  /staff-names:
+    get:
+      operationId: staffNames
+      summary: Names and jobs of the staff
+      description: 'Who did something, by name, for every signed-in member of staff (`staff:self_profile`, or `m24:staff_read`). Each item holds
+        the account reference, the name and the job title only: no staff record number, department, telephone or any other part of the staff file.
+        People without an account are left out, and a confidential staff record follows the same rule as in the staff directory.'
+      x-permission: null
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          description: The names of the staff with an account, by family name
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                properties:
+                  items:
+                    type: array
+                    maxItems: 5000
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required:
+                      - userRef
+                      - displayName
+                      - role
+                      properties:
+                        userRef:
+                          type: string
+                          format: uuid
+                        displayName:
+                          type: string
+                        role:
+                          type: string
+                          description: Job title
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
   /establishment:
     get:
       operationId: establishment
@@ -3667,8 +3712,11 @@ paths:
       summary: Leave decision
       description: 'Requires `m24:leave_decide`. The leave of a head of department or assistant is decided by whom the setting `head_leave_approver`
         names: DIRECTOR (`m24:department_head_manage`), HR (`m24:leave_decide`) or EITHER (default); anybody else gets `403 permission_denied`
-        with the detail `HEAD_LEAVE_APPROVER_<setting>`. Other leave needs `m24:leave_decide`. Nobody decides their own leave, whoever asked for
-        it (`403 decider_is_subject`), nor a request they entered (`403 decider_must_be_independent`). The person and whoever asked get a message.'
+        with the detail `HEAD_LEAVE_APPROVER_<setting>`. Other leave is decided by whom `staff_leave_approver` names: HEAD (default: the head
+        of the person''s department, or the assistant standing in; a holder of `m24:department_head_manage` where there is no head or the head
+        is away; holders of `m24:leave_decide` always) or HR (`m24:leave_decide` only); the detail is then `STAFF_LEAVE_APPROVER_<setting>`. Nobody
+        decides their own leave, whoever asked for it (`403 decider_is_subject`), nor a request they entered (`403 decider_must_be_independent`).
+        The person and whoever asked get a message.'
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - name: id
@@ -5092,7 +5140,9 @@ paths:
         like) also need `m24:staff_manage`, `m24:staff_approve` or `m24:staff_private_read`: `403 permission_denied` when named, left out of a
         list that names no kind. Pay kinds (promotions, premiums, bonuses, attachments and the like) need a payroll, HR or director right, or
         are the caller''s own. Reading them writes an audit record. Each item carries `may`, the steps the reader can take on it now. The setting
-        `hr_occupational_health_visible_to_hr` opens the occupational-health kinds to `m24:staff_manage` and `m24:staff_approve`.'
+        `hr_occupational_health_visible_to_hr` opens the occupational-health kinds to `m24:staff_manage` and `m24:staff_approve`. The kind exposures
+        alone is also read by the job that the setting `exposure_report_reader` names: MEDICAL_DIRECTOR (default, `m24:exposure_treat`, which
+        needs no `m24:staff_read` and opens no other kind), HR (`m24:staff_approve`) or EITHER.'
       parameters:
       - name: kind
         in: query
@@ -5978,7 +6028,8 @@ paths:
     post:
       operationId: advancePayOut
       summary: Advance pay out
-      description: Requires `m24:payment_instruct`.
+      description: 'Requires `m24:payment_instruct`. Refused with 409 `advance_person_left` when the person has left or their final settlement
+        is entered, checked or approved: nothing would take the money back.'
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - name: id
@@ -6225,7 +6276,9 @@ paths:
       summary: Settlement enter
       description: Requires `m24:payroll_prepare`. When the settlement owes end-of-service pay (dismissal at or beyond `severance_min_years`)
         and any governed severance tier (`severance_percent_years_1_5`, `severance_percent_years_6_10`, `severance_percent_years_over_10`) has
-        not been set by the hospital, it is refused with 409 `setting_not_approved` naming the missing keys.
+        not been set by the hospital, it is refused with 409 `setting_not_approved` naming the missing keys. Only debts whose money was really
+        handed over are taken back (`advancesOwed`); advances and loans approved but not handed over are named in `advancesNotPaidOut` and not
+        taken.
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       x-permission: m24:payroll_prepare
@@ -7003,6 +7056,12 @@ paths:
                           - LEAVE
                           - PAYROLL_RUN
                           - PAYROLL_HELD_PAY
+                          - STAFF_START
+                          - STAFF_SUSPENSION
+                          - STAFF_RETURN
+                          - STAFF_TRANSFER
+                          - STAFF_LEAVING
+                          - STAFF_REHIRE
                           - VACANCY
                           - POSTS
                           - HEADCOUNT
@@ -7200,12 +7259,15 @@ paths:
     get:
       operationId: pendingHrDecisions
       summary: HR items waiting for a decision the caller may make
-      description: Read by the operations approvals inbox ("Waiting for you"). Leave needs `m24:leave_decide`, the leave of a head or assistant
-        whoever `head_leave_approver` names, payroll runs `m24:payroll_approve`; the kinds VACANCY, POSTS, HEADCOUNT, WORKFORCE_PLAN (after the
-        finance check) and OFFER whoever `recruitment_approver` names. A 3-step payroll run is listed only after its check; never an item the
-        caller asked for, prepared or submitted. The kind `PAYROLL_HELD_PAY` is the pay of the person who approved a run, held out of it, and
-        is shown to the other approvers (approve it with `POST /runs/{id}/held-pay/approval`). A caller with none of these permissions gets an
-        empty list. Read-only.
+      description: Read by the operations approvals inbox ("Waiting for you"). Leave is listed for whoever `staff_leave_approver` lets decide
+        it (a head of department needs no permission), the leave of a head or assistant whoever `head_leave_approver` names, payroll runs `m24:payroll_approve`;
+        the kinds VACANCY, POSTS, HEADCOUNT, WORKFORCE_PLAN (after the finance check) and OFFER whoever `recruitment_approver` names. A 3-step
+        payroll run is listed only after its check; the kinds STAFF_* (dated changes of a staff file, decided with `POST /changes/{id}/decision`,
+        STAFF_LEAVING with `POST /leavings/{id}/decision`) whoever holds `m24:staff_approve`, never for their own file; never an item the caller
+        asked for, prepared or submitted. The kind `PAYROLL_HELD_PAY` is the pay of the person who approved a run, held out of it, and is shown
+        to the other approvers (approve it with `POST /runs/{id}/held-pay/approval`). A caller who may decide none of these gets an empty list.
+        Read-only. The notice "Waits for your decision" that the director receives links to `/workforce/hr/approval/{id}` with the `id` of the
+        item in this list; a head or assistant proposal, which this list does not hold, links to `/workforce/hr/approval`.
       responses:
         '200':
           description: OK
@@ -7236,6 +7298,12 @@ paths:
                           - LEAVE
                           - PAYROLL_RUN
                           - PAYROLL_HELD_PAY
+                          - STAFF_START
+                          - STAFF_SUSPENSION
+                          - STAFF_RETURN
+                          - STAFF_TRANSFER
+                          - STAFF_LEAVING
+                          - STAFF_REHIRE
                           - VACANCY
                           - POSTS
                           - HEADCOUNT
@@ -7259,7 +7327,10 @@ paths:
                         version:
                           type: integer
                         decidePermission:
-                          type: string
+                          type:
+                          - string
+                          - 'null'
+                          description: Null when the caller decides it as head of the department and not by a permission.
                         who:
                           type:
                           - string
@@ -7316,8 +7387,12 @@ paths:
         '403': *id001
     post:
       operationId: fileSelfRequest
-      summary: File a self-service request (CARD_LOST, ATTENDANCE_CORRECTION or PAY_QUERY)
-      description: Requires `staff:self_profile`. Idempotency, state change, audit and outbox in one transaction.
+      summary: File a self-service request about oneself
+      description: Requires `staff:self_profile`. `kind` is CARD_LOST, BADGE_NEW, ATTENDANCE_CORRECTION, PAY_QUERY, RESIGNATION (`workDate` is
+        the last working day), TRANSFER (`toDepartmentId`, `toPositionId`, `workDate` the first day) or OVERTIME (`workDate`, `clockIn`, `clockOut`;
+        a day not after today). `reason` has 3 to 300 characters. RESIGNATION, TRANSFER and BADGE_NEW wait one at a time (`409 duplicate_record`).
+        A shift swap is asked with `POST /roster-swaps`. Whoever may decide gets a notice. Idempotency, state change, audit and outbox in one
+        transaction.
       x-permission: staff:self_profile
       parameters:
       - *id003
@@ -7338,12 +7413,56 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422': &id007
           $ref: '#/components/responses/Invalid'
+  /me/request-choices:
+    get:
+      operationId: myRequestChoices
+      summary: What the caller can pick in a request about themselves
+      description: Requires `staff:self_profile`. `linked`, `staffId`, the open `departments` and `positions` (names), the caller's own coming
+        published `shifts`, and the active `colleagues` of the caller's department (names only).
+      x-permission: staff:self_profile
+      responses:
+        '200': *id004
+        '401': *id002
+        '403': *id001
+  /overtime/requests:
+    get:
+      operationId: overtimeRequests
+      summary: Overtime asked for or entered, newest first
+      description: Requires `m24:roster_read`. The latest 200, each with its status and answer. Overtime shifts of the roster are on `GET /overtime`.
+      x-permission: m24:roster_read
+      responses:
+        '200': *id004
+        '401': *id002
+        '403': *id001
+    post:
+      operationId: enterOvertime
+      summary: Enter overtime a member of staff worked
+      description: Requires `m24:payroll_prepare` or `m24:attendance_capture`. Opens an OVERTIME request for that person, decided like every other
+        by `POST /self-requests/{id}/decision`, never by the person who entered it or who worked it.
+      x-permission: m24:payroll_prepare
+      parameters:
+      - *id003
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OvertimeIn'
+      responses:
+        '201': *id004
+        '200': *id004
+        '401': *id002
+        '403': *id001
+        '404': *id005
+        '409': *id006
+        '422': *id007
   /self-requests:
     get:
       operationId: openSelfRequests
       summary: Open self-service requests the caller may decide
-      description: 'Kinds the caller may decide: CARD_LOST needs `m24:staff_manage`, ATTENDANCE_CORRECTION `m24:attendance_review`, PAY_QUERY
-        `m24:payroll_prepare`; 403 when none.'
+      description: 'Kinds the caller may decide: CARD_LOST and BADGE_NEW need `m24:staff_manage`, ATTENDANCE_CORRECTION and OVERTIME `m24:attendance_review`,
+        PAY_QUERY `m24:payroll_prepare`, RESIGNATION and TRANSFER `m24:staff_approve`; `m24:self_request_decide` sees all; 403 when none. Each
+        item carries `canDecide`, false for a request the caller made or that is about the caller.'
       responses:
         '200': *id004
         '401': *id002
@@ -7352,12 +7471,20 @@ paths:
     post:
       operationId: decideSelfRequest
       summary: Decide a self-service request (never one's own)
-      description: 'Permission by kind: CARD_LOST `m24:staff_manage`, ATTENDANCE_CORRECTION `m24:attendance_review`, PAY_QUERY `m24:payroll_prepare`.'
+      description: 'Permission by kind (`x-permission-by-kind`), or `m24:self_request_decide` for all. An approval carries the request out in
+        the same transaction: a lost card stops, corrected times and overtime become an attendance record that is still reviewed, a resignation
+        opens the approved leaving case, a transfer becomes the dated change. The person asked and the caller approves, so no third person is
+        needed. Refused for the asker (`403 decider_must_be_independent`) and for the person it is about (`403 decider_is_subject`). The person
+        gets a message.'
       x-permission: m24:attendance_review
       x-permission-by-kind:
         CARD_LOST: m24:staff_manage
         ATTENDANCE_CORRECTION: m24:attendance_review
         PAY_QUERY: m24:payroll_prepare
+        RESIGNATION: m24:staff_approve
+        TRANSFER: m24:staff_approve
+        OVERTIME: m24:attendance_review
+        BADGE_NEW: m24:staff_manage
       parameters:
       - *id003
       - name: id
@@ -9552,6 +9679,30 @@ components:
           format: time
         payPeriod:
           type: string
+        toDepartmentId:
+          type: string
+          format: uuid
+        toPositionId:
+          type: string
+          format: uuid
+    OvertimeIn:
+      type: object
+      additionalProperties: false
+      properties:
+        staffId:
+          type: string
+          format: uuid
+        workDate:
+          type: string
+          format: date
+        clockIn:
+          type: string
+          format: time
+        clockOut:
+          type: string
+          format: time
+        reason:
+          type: string
     SelfRequestDecision:
       type: object
       additionalProperties: false
@@ -9726,6 +9877,7 @@ x-permissions:
   - m24:contract_manage
   - m24:department_head_manage
   - m24:export
+  - m24:exposure_treat
   - m24:gate_record
   - m24:leave_decide
   - m24:leave_read

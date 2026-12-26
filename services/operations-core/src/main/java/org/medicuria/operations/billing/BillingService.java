@@ -249,7 +249,7 @@ public class BillingService implements BillingLedgerPort {
  public List<Map<String,Object>> pendingDiscounts(OperationWorkflow.Actor a){
   a.require("m19:read");
   return core.scoped(a,()->core.jdbc.queryForList("SELECT c.charge_id AS \"chargeId\",c.account_id AS \"accountId\",ac.patient_ref AS \"patientRef\",c.charge_code AS \"chargeCode\",c.description,c.quantity,c.currency,"+
-   "c.unit_price_minor AS \"unitPriceMinor\",c.discount_requested_minor AS \"discountRequestedMinor\",c.discount_request_basis AS \"discountRequestBasis\",c.discount_requested_at AS \"requestedAt\",c.version,"+
+   "c.unit_price_minor AS \"unitPriceMinor\",c.discount_requested_minor AS \"discountRequestedMinor\",c.discount_request_basis AS \"discountRequestBasis\",c.discount_requested_at AS \"requestedAt\",c.discount_requested_by AS \"requestedBy\",c.version,"+
    "(c.discount_requested_by=?) AS \"requestedByMe\",(c.created_by=?) AS \"capturedByMe\" "+
    "FROM medicuria_operations.m19_charges c JOIN medicuria_operations.m19_accounts ac ON ac.cell_id=c.cell_id AND ac.facility_id=c.facility_id AND ac.account_id=c.account_id "+
    "WHERE c.cell_id=? AND c.facility_id=? AND c.status='CALCULATED' AND c.discount_request_status='PENDING' ORDER BY c.discount_requested_at,c.charge_id LIMIT 200",
@@ -1043,7 +1043,7 @@ public class BillingService implements BillingLedgerPort {
  public List<Map<String,Object>> cancellationRequests(OperationWorkflow.Actor a,String status){
   a.require("m19:read");
   if(status!=null&&!status.isBlank()&&!List.of("REQUESTED","APPROVED","REJECTED").contains(status))throw BillingException.bad("invalid_status");
-  return core.scoped(a,()->core.jdbc.queryForList("SELECT r.request_id AS \"requestId\",r.invoice_id AS \"invoiceId\",r.account_id AS \"accountId\",ac.patient_ref AS \"patientRef\",r.reason,r.status,r.requested_at AS \"requestedAt\",r.decided_at AS \"decidedAt\",r.decision_note AS \"decisionNote\",r.version,(r.requested_by=?) AS \"requestedByMe\" "+
+  return core.scoped(a,()->core.jdbc.queryForList("SELECT r.request_id AS \"requestId\",r.invoice_id AS \"invoiceId\",r.account_id AS \"accountId\",ac.patient_ref AS \"patientRef\",r.reason,r.status,r.requested_by AS \"requestedBy\",r.requested_at AS \"requestedAt\",r.decided_at AS \"decidedAt\",r.decision_note AS \"decisionNote\",r.version,(r.requested_by=?) AS \"requestedByMe\" "+
    "FROM medicuria_operations.m19_cancellation_requests r JOIN medicuria_operations.m19_accounts ac ON ac.cell_id=r.cell_id AND ac.facility_id=r.facility_id AND ac.account_id=r.account_id "+
    "WHERE r.cell_id=? AND r.facility_id=? AND (?::text IS NULL OR r.status=?) ORDER BY r.requested_at DESC,r.request_id LIMIT 200",a.actor(),a.cell(),a.facility(),status,status));
  }

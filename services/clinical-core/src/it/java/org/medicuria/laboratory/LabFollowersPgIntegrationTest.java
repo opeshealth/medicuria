@@ -113,6 +113,16 @@ final class LabFollowersPgIntegrationTest {
    scalar("SELECT payload::jsonb->>'reason' FROM clinical_outbox WHERE tenant_id=? AND event_type='lab.notice.specimen_rejected' AND payload::jsonb->>'recipientId'=?", fx.tenant, nurse.toString()));
   assertEquals(1L, count("SELECT count(*) FROM clinical_outbox WHERE tenant_id=? AND event_type='lab.notice.specimen_rejected' AND payload::jsonb->>'recipientId'=?", fx.tenant, nurse.toString()));
  }
+ /** A reason pasted from a spreadsheet holds a tab: the payload stays valid JSON and keeps it; the message, which M37 refuses with a control character, is one line. */
+ @Test void aTabInTheReasonNeitherStopsTheRejectionNorTheMessage() {
+  UUID u = UUID.randomUUID();
+  Map<String, String> values = Map.of("orderId", u.toString(), "specimenId", u.toString(), "recipientId", u.toString(), "nurse", "true", "reason", "Clotted\t\"SYN\" \\ sample\u000b");
+  String json = LabKernel.payload(values);
+  assertTrue(json.chars().noneMatch(c -> c < 32), json);
+  assertEquals(values, org.medicuria.safety.ContentJson.parse(json.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+  String body = String.valueOf(LabNotificationRelay.request(new ClinicalOutboxDispatcher.Event(u, u, u, "lab_notice", u, 1, "lab.notice.specimen_rejected", 1, u, json, 1)).orElseThrow().get("body"));
+  assertEquals("Reason: Clotted \"SYN\" \\ sample. / Motif : Clotted \"SYN\" \\ sample.", body);
+ }
  /** The report of an order reads its own critical calls only. */
  @Test void theCriticalCallsOfOneOrderAreReadAlone() throws Exception {
   configured();

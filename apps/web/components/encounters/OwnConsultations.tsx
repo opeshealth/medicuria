@@ -4,7 +4,7 @@
 import {useCallback,useEffect,useRef,useState} from "react";
 import {Stethoscope} from "lucide-react";
 import {OWN_CONSULTATIONS_API} from "../../lib/consultation/queue-client";
-import {ownTickets,type OwnTicket} from "./consultation-pause";
+import {moreThanShown,ownTickets,type OwnTicket} from "./consultation-pause";
 import {finishConfirmation} from "../../lib/consultation/consultation-progress.mjs";
 import {criticalOpenFor,seenResults,type CriticalRow} from "../../lib/consultation/finish-gate.mjs";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
@@ -28,21 +28,21 @@ const text={
 } as const;
 
 /** Reads the list for an `enabled` screen, on `retry` and every 30 seconds; a timed read that fails leaves the list as it is. A role that may not read the queue simply has none. */
-export function useOwnConsultations(enabled:boolean):{phase:OwnPhase;own:OwnTicket[]|null;retry:()=>void;forget:(entryId:string)=>void}{
- const [state,setState]=useState<{phase:OwnPhase;own:OwnTicket[]|null}>({phase:enabled?"reading":"off",own:null});
+export function useOwnConsultations(enabled:boolean):{phase:OwnPhase;own:OwnTicket[]|null;more:boolean;retry:()=>void;forget:(entryId:string)=>void}{
+ const [state,setState]=useState<{phase:OwnPhase;own:OwnTicket[]|null;more:boolean}>({phase:enabled?"reading":"off",own:null,more:false});
  const [attempt,setAttempt]=useState(0),timed=useRef(false);
  useEffect(()=>{
   const quiet=timed.current;timed.current=false;
-  if(!enabled){setState({phase:"off",own:null});return;}
+  if(!enabled){setState({phase:"off",own:null,more:false});return;}
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),READ_TIMEOUT_MS);
   let live=true;
-  if(!quiet)setState(previous=>({phase:"reading",own:previous.own}));
+  if(!quiet)setState(previous=>({phase:"reading",own:previous.own,more:previous.more}));
   void (async()=>{
-   let next:{phase:OwnPhase;own:OwnTicket[]|null}={phase:"failed",own:null};
+   let next:{phase:OwnPhase;own:OwnTicket[]|null;more:boolean}={phase:"failed",own:null,more:false};
    try{
     const r=await fetch(OWN_CONSULTATIONS_API,{method:"GET",headers:{Accept:"application/json"},credentials:"same-origin",cache:"no-store",redirect:"error",signal:controller.signal});
-    if(r.status===401||r.status===403||r.status===404)next={phase:"ready",own:[]};
-    else{const own=r.status===200?ownTickets(await r.json()):null;if(own)next={phase:"ready",own};}
+    if(r.status===401||r.status===403||r.status===404)next={phase:"ready",own:[],more:false};
+    else{const body:unknown=r.status===200?await r.json():null,own=ownTickets(body);if(own)next={phase:"ready",own,more:moreThanShown(body)};}
    }catch{/* failed: shown as such, with a retry */}
    finally{clearTimeout(timer);}
    if(live)setState(previous=>quiet&&next.phase==="failed"&&previous.own?previous:next);

@@ -21,6 +21,8 @@ const record=new RegExp("^("+Object.keys(ACTIONS).join("|")+")/"+id+"/([a-z]+)$"
 const thread=new RegExp("^threads/"+id+"$");
 /** Portal settings (two-person change) and the installer step log (contracts/openapi/medicuria-m18-portal-admin-v1.yaml). */
 const ADMIN_READ=["admin/settings","admin/installer-steps"];
+/** Whether one records officer may invite, check the identity and open (contracts/openapi/medicuria-m18-portal-accounts-v1.yaml). */
+const RULE="accounts/opening-rule";
 const ADMIN_CREATE=["admin/settings/changes","admin/installer-steps"];
 const adminDecision=new RegExp("^admin/settings/changes/"+id+"/(approve|reject)$");
 export function safeSegments(parts:unknown):parts is string[]{
@@ -28,7 +30,7 @@ export function safeSegments(parts:unknown):parts is string[]{
   parts.every(x=>typeof x==="string"&&x.length>0&&x.length<=80&&/^[a-zA-Z0-9_-]+$/.test(x));
 }
 export function isAllowed(method:"GET"|"POST",path:string){
- if(method==="GET")return COLLECTIONS.includes(path)||thread.test(path)||ADMIN_READ.includes(path);
+ if(method==="GET")return COLLECTIONS.includes(path)||thread.test(path)||ADMIN_READ.includes(path)||path===RULE;
  if(CREATE.includes(path)||ADMIN_CREATE.includes(path)||adminDecision.test(path))return true;
  const m=record.exec(path);
  return !!m&&ACTIONS[m[1]].includes(m[2]);

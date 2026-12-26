@@ -30,6 +30,12 @@
  .root :global(.cx) button:global(.b),.root :global(.cx) :global(.cx-form) input,.root :global(.cx) :global(.cx-form) select,.root :global(.cx) :global(.cx-form) textarea{min-height:48px}
  .tabs button{min-height:48px}
 }
+.root .later{display:grid;gap:10px}
+.root .ticks{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:4px 18px}
+.root .ticks legend{font-weight:600;padding:0}
+.root .ticks label{min-height:44px;display:inline-flex;align-items:center;gap:8px}
+@media (max-width:760px){.root .ticks label{min-height:48px}}
+.root .later summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600}
 @media print{.toast{display:none}}
 
 .glass{position:relative;isolation:isolate}

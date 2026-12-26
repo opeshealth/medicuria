@@ -1,0 +1,345 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "Medicuria specialty clinics: programme settings",
+  "version": "1.0.0",
+  "description": "Specialty V112. The hospital setting one_person_switches_on, yes as shipped: the person who proposes a specialty programme or care pathway may also approve, suspend or retire it. No: they get 403 independent_approver_required. The permission m17:approve_config is needed either way. The rule in force is stamped on the row and checked by the database. The write is idempotent on Idempotency-Key and writes its audit record and outbox event in the same transaction. Scope comes only from the verified bearer."
+ },
+ "paths": {
+  "/api/v1/specialty/config": {
+   "get": {
+    "operationId": "getSpecialtyConfiguration",
+    "summary": "The programmes, pathways and closing reasons of this hospital, and the one-person setting",
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-required-permission-any": [
+     "m17:read"
+    ],
+    "responses": {
+     "200": {
+      "description": "The configuration",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "packages",
+          "pathways",
+          "closureReasons",
+          "onePerson"
+         ],
+         "properties": {
+          "packages": {
+           "type": "array",
+           "items": {
+            "type": "object"
+           }
+          },
+          "pathways": {
+           "type": "array",
+           "items": {
+            "type": "object"
+           }
+          },
+          "closureReasons": {
+           "type": "array",
+           "items": {
+            "type": "object"
+           }
+          },
+          "onePerson": {
+           "type": "object",
+           "required": [
+            "value",
+            "version",
+            "mayChange",
+            "maySwitchOn"
+           ],
+           "properties": {
+            "value": {
+             "type": "boolean"
+            },
+            "version": {
+             "type": "integer",
+             "format": "int64",
+             "minimum": 0
+            },
+            "mayChange": {
+             "type": "boolean"
+            },
+            "maySwitchOn": {
+             "type": "boolean"
+            }
+           },
+           "description": "version 0: the shipped default. maySwitchOn: the setting is yes and the caller holds m17:configure and m17:approve_config."
+          }
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Missing or invalid bearer token, or no current grant",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "error"
+         ],
+         "properties": {
+          "error": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "permission_denied",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "error"
+         ],
+         "properties": {
+          "error": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "The service or its database is not available",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "error"
+         ],
+         "properties": {
+          "error": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/specialty/config/one-person": {
+   "post": {
+    "operationId": "changeOnePersonSwitchesOn",
+    "summary": "Saves a new version of the setting, with a reason",
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-required-permission-any": [
+     "m17:approve_config"
+    ],
+    "parameters": [
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": true,
+      "description": "One key per intent: a retry of the same command reuses it.",
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "value",
+         "expectedVersion",
+         "reason"
+        ],
+        "properties": {
+         "value": {
+          "type": "boolean"
+         },
+         "expectedVersion": {
+          "type": "integer",
+          "format": "int64",
+          "minimum": 0
+         },
+         "reason": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 300
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Saved, or the same answer for a retry",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "key",
+          "value",
+          "version"
+         ],
+         "properties": {
+          "key": {
+           "type": "string"
+          },
+          "value": {
+           "type": "boolean"
+          },
+          "version": {
+           "type": "integer",
+           "format": "int64",
+           "minimum": 0
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "malformed_request",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "error"
+         ],
+         "properties": {
+          "error": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Missing or invalid bearer token, or no current grant",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "error"
+         ],
+         "properties": {
+          "error": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "permission_denied",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "error"
+         ],
+         "properties": {
+          "error": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "stale_version or idempotency_collision",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "error"
+         ],
+         "properties": {
+          "error": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "invalid_request or idempotency_key_required",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "error"
+         ],
+         "properties": {
+          "error": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "The service or its database is not available",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "error"
+         ],
+         "properties": {
+          "error": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "components": {
+  "securitySchemes": {
+   "hospitalWorkforceBearer": {
+    "type": "http",
+    "scheme": "bearer",
+    "bearerFormat": "JWT"
+   }
+  }
+ }
+}

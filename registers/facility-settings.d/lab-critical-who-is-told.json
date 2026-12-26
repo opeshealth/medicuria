@@ -24,6 +24,7 @@
    "valuePath": "lab_critical_tells_responsible_doctor",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -77,6 +78,7 @@
    "valuePath": "lab_critical_tells_ward_nurses",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {

@@ -52,7 +52,8 @@
        "UNKNOWN",
        "WITHDRAWN"
       ]
-     }
+     },
+     "allergyWords": {"type": "array", "minItems": 1, "maxItems": 64, "items": {"type": "string", "minLength": 1, "maxLength": 200}, "description": "Only with WITHDRAWN: every current allergy in the words of the record, for a person in the kitchen to read. Left out when one entry has no words."}
     },
     "allOf": [
      {

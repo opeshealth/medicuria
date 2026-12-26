@@ -358,7 +358,11 @@ public final class ImagingJdbc {
   need(a,"imaging:read");
   if(!CONFIG_KINDS.contains(kind))throw new ImagingRefusal("invalid_configuration");
   // draftedByMe: the drafter cannot approve their own draft (enforced on approval); the flag lets the screen not offer it.
-  return tx((c,ref)->mine(rows(c,"SELECT config_id,config_kind,config_key,version,status,content,drafted_by,drafted_at,approved_by,approved_at,retired_at FROM imaging_config_items WHERE config_kind=? ORDER BY config_key,version",kind),"draftedBy","draftedByMe",a));
+  return tx((c,ref)->{
+   var items=mine(rows(c,"SELECT config_id,config_kind,config_key,version,status,content,drafted_by,drafted_at,approved_by,approved_at,retired_at FROM imaging_config_items WHERE config_kind=? ORDER BY config_key,version",kind),"draftedBy","draftedByMe",a);
+   putNames(c,items,"draftedBy");
+   return items;
+  });
  }
 
  // ---- S02 request and screening ---------------------------------------------------------------------------------------------------------------------------
@@ -1035,6 +1039,8 @@ public final class ImagingJdbc {
  private List<Map<String,Object>> alertRows(Connection c,List<Map<String,Object>> alerts,TrustedAccessContext a)throws SQLException{
   if(alerts.isEmpty())return alerts;
   boolean onlyDoctor=settingsCurrent(c).rules().onlyOrderingDoctorAcknowledges();
+  // The person to call, by name: whoever makes the call may not read the staff register.
+  putNames(c,alerts,"recipientId");
   Object[] ids=alerts.stream().map(r->uid(r.get("alertId"))).toArray();
   var attempts=rows(c,"SELECT attempt_id,alert_id,method_code,outcome_code,attempted_by,attempted_at,reached_staff_id FROM imaging_critical_attempts WHERE alert_id=ANY(?) ORDER BY attempted_at,attempt_id",c.createArrayOf("uuid",ids));
   Map<String,List<Map<String,Object>>> byAlert=new LinkedHashMap<>();
@@ -1584,7 +1590,17 @@ public final class ImagingJdbc {
   });
   if(Set.of("requests","schedule","acquisition").contains(name))putPayment(a,out);
   if(Set.of("requests","screening","schedule","acquisition").contains(name))putRequesterNames(out);
+  // Who did it, by name, for the same reason: a list of the department never asks for the whole staff register.
+  String by=switch(name){case "dose-log"->"performedBy";case "repeat-reject"->"recordedBy";case "staff-badges"->"wearerId";case "audit-trail"->"actorId";default->null;};
+  if(by!=null&&!out.isEmpty())tx((c,ref)->{putNames(c,out,by);return null;});
   return out;
+ }
+ /** Beside each id of a person its registered name: performedBy gives performedName, wearerId gives wearerName. Null for a person who is not in the staff register. */
+ private static void putNames(Connection c,List<Map<String,Object>> list,String idKey)throws SQLException{
+  Set<UUID> people=new HashSet<>();for(var r:list)if(r.get(idKey)!=null)people.add(uid(r.get(idKey)));
+  Map<UUID,String> names=PractitionerReads.names(c,people);
+  String nameKey=idKey.replaceFirst("(By|Id)$","")+"Name";
+  for(var r:list)r.put(nameKey,r.get(idKey)==null?null:names.get(uid(r.get(idKey))));
  }
  /** The name of the doctor who asked, beside the id: the imaging room does not hold the right to read the whole staff register. Null for a person who is not in it. */
  private void putRequesterNames(List<Map<String,Object>> list){
@@ -1607,9 +1623,10 @@ public final class ImagingJdbc {
  private static List<Map<String,Object>> summaryCounts(Connection c,TrustedAccessContext a) throws SQLException {
   var row=one(c,"SELECT"
    +" (SELECT count(*) FROM imaging_requests WHERE cancelled_at IS NULL) AS requests,"
-   +" (SELECT count(*) FROM imaging_requests WHERE cancelled_at IS NULL AND vetting_state='NEW' AND lifecycle_state='REQUESTED') AS to_vet,"
+   +" (SELECT count(*) FROM imaging_requests WHERE cancelled_at IS NULL AND vetting_state='NEW' AND lifecycle_state='REQUESTED' AND arrived_at IS NULL AND screening_state IN ('CLEARED','REVIEW_APPROVED')) AS to_vet,"
    +" (SELECT count(*) FROM imaging_requests WHERE cancelled_at IS NULL AND vetting_state='RETURNED') AS returned_orders,"
-   +" (SELECT count(*) FROM imaging_requests WHERE cancelled_at IS NULL AND screening_state='PENDING_REVIEW') AS screening,"
+   // A patient held by the answers given at arrival waits for the same review.
+   +" (SELECT count(*) FROM imaging_requests r WHERE cancelled_at IS NULL AND (screening_state='PENDING_REVIEW' OR (SELECT s.outcome FROM imaging_arrival_screenings s WHERE s.tenant_id=r.tenant_id AND s.facility_id=r.facility_id AND s.request_id=r.request_id ORDER BY s.recorded_at DESC,s.screening_id DESC LIMIT 1)='REVIEW')) AS screening,"
    +" (SELECT count(*) FROM imaging_requests WHERE cancelled_at IS NULL AND lifecycle_state IN ('REQUESTED','SCHEDULED') AND screening_state IN ('CLEARED','REVIEW_APPROVED')) AS schedule,"
    +" (SELECT count(*) FROM imaging_requests WHERE cancelled_at IS NULL AND lifecycle_state='SCHEDULED' AND arrived_at IS NULL AND no_show_at IS NULL) AS awaiting_arrival,"
    +" (SELECT count(*) FROM imaging_requests WHERE cancelled_at IS NULL AND arrived_at IS NOT NULL AND lifecycle_state IN ('REQUESTED','SCHEDULED')) AS arrived,"

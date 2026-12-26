@@ -60,6 +60,17 @@ final class TransportRegisterPgTest {
  }
 
  /** The payment is asked with "urgent" unless the request says that the trip is no emergency. */
+ /** The arrival and the receiver are written on steps; the list of trips gives them, and no other register does. */
+ @Test void aTripSaysWhenItArrivedAndWhoReceivedThePatient(){
+  ready();var s=svc();
+  var t=s.create(as(crew,ALL),new TransportRegisterService.CreateRequest(UUID.randomUUID(),"trips",Map.of("f0","LT 123","f1","14:40"),null));
+  assertNull(t.get("arrived_at"));
+  s.step(as(crew,ALL),id(t),new TransportRegisterService.StepRequest(UUID.randomUUID(),1,"a1",null));
+  s.step(as(crew,ALL),id(t),new TransportRegisterService.StepRequest(UUID.randomUUID(),2,"a2","Received by / Reçu par : Nurse B, 15:10"));
+  var row=s.list(as(dispatcher,ALL),"trips",50).getFirst();
+  assertTrue(String.valueOf(row.get("arrived_at")).matches("\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ"));
+  assertEquals("Received by / Reçu par : Nurse B, 15:10",row.get("handover_note"));
+ }
  @Test void onlyATripThatIsNoEmergencyAsksForThePayment(){
   ready();var s=svc();List<Boolean> urgent=new ArrayList<>();
   s.payments((a,kind,ref,patient,now,reason)->{urgent.add(now);return new org.medicuria.operations.api.ServicePaymentGate.Ground("PAYS_LATER",null,null);});
@@ -90,6 +101,45 @@ final class TransportRegisterPgTest {
    "VALUES('"+UUID.randomUUID()+"','"+cell+"','"+facility+"','"+id(c2)+"','exceptions','a1','OPEN','CLOSED','"+crew+"','"+crew+"','"+crew+"',true,false,'self',2);COMMIT;"));
  }
 
+ /** With one dispatcher an escalated delay can be closed by who escalated it; a hospital that asks for a second person gets one, also from the database. */
+ @Test void anEscalatedDelayIsResolvedByOnePersonUnlessTheHospitalAsksForASecond(){
+  ready();var s=svc();
+  java.util.function.Supplier<UUID> escalated=()->{UUID c=id(s.create(as(crew,ALL),new TransportRegisterService.CreateRequest(UUID.randomUUID(),"exceptions",Map.of("f0","LT 7","f1","Road closed"),null)));
+   s.step(as(dispatcher,ALL),c,new TransportRegisterService.StepRequest(UUID.randomUUID(),1,"a0","Late"));return c;};
+  UUID first=escalated.get();
+  assertEquals("CLOSED",s.step(as(dispatcher,ALL),first,new TransportRegisterService.StepRequest(UUID.randomUUID(),2,"a1","Road open")).get("status"));
+  var last=s.steps(as(dispatcher,ALL),first).getLast();
+  assertEquals(true,last.get("self_approved"),"the history says that no second person was there");
+  assertEquals(true,admin().queryForObject("SELECT single_person_allowed FROM medicuria_operations.transport_register_steps WHERE case_id=? AND step='a1'",Boolean.class,first));
+  assertEquals(1,admin().queryForObject("SELECT count(*) FROM medicuria_operations.audit_events WHERE cell_id=? AND action='REGISTER_EXCEPTIONS_A1'",Integer.class,cell));
+  // Only the escalated delay: the reporter still does not close an own report that nobody looked at.
+  UUID own=id(s.create(as(crew,ALL),new TransportRegisterService.CreateRequest(UUID.randomUUID(),"exceptions",Map.of("f0","LT 8","f1","Flat tyre"),null)));
+  assertEquals("decider_must_be_independent",code(()->s.step(as(crew,ALL),own,new TransportRegisterService.StepRequest(UUID.randomUUID(),1,"a1","Done"))));
+  admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M25','escalated_delay_second_person','1'::jsonb,?)",cell,facility,dispatcher);
+  UUID second=escalated.get();
+  assertEquals("decider_must_be_independent",code(()->s.step(as(dispatcher,ALL),second,new TransportRegisterService.StepRequest(UUID.randomUUID(),2,"a1","Road open"))));
+  assertEquals("CLOSED",s.step(as(ward,ALL),second,new TransportRegisterService.StepRequest(UUID.randomUUID(),2,"a1","Road open")).get("status"));
+  assertEquals(false,s.steps(as(dispatcher,ALL),second).getLast().get("self_approved"));
+ }
+
+ /** A vehicle added on the Fleet page stands on the dispatch board at once, once, and can be marked busy there. */
+ @Test void aVehicleOfTheFleetPageStandsOnTheDispatchBoard(){
+  ready();DataSource ds=ds();var st=store(ds);
+  var tracking=new TransportTrackingService(st,new JdbcTemplate(ds),JsonMapper.builder().build(),Clock.systemUTC());
+  UUID fleet=UUID.randomUUID();
+  admin().update("INSERT INTO medicuria_operations.transport_vehicles(vehicle_id,cell_id,facility_id,registration,kind,insurance_until,next_service_on,created_by,command_id) VALUES(?,?,?,'LT 555 AB','AMBULANCE','2027-06-30','2027-03-01',?,?)",
+   fleet,cell,facility,dispatcher,UUID.randomUUID());
+  var rows=tracking.latestPositions(as(dispatcher,"m25:read"),15,50);
+  assertEquals(1,rows.size());assertEquals(fleet,rows.getFirst().get("vehicle_id"));assertEquals("LT 555 AB",rows.getFirst().get("plate"));assertEquals("NO_FIX",rows.getFirst().get("freshness"));
+  tracking.setAvailability(as(dispatcher,ALL),fleet,new TransportTrackingService.AvailabilityRequest(UUID.randomUUID(),"BUSY",null));
+  assertEquals("BUSY",tracking.latestPositions(as(dispatcher,"m25:read"),15,50).getFirst().get("manual_availability"));
+  assertEquals(1,admin().queryForObject("SELECT count(*) FROM medicuria_operations.audit_events WHERE cell_id=? AND action='VEHICLE_MANUAL_BUSY'",Integer.class,cell));
+  assertEquals("not_found",code(()->tracking.setAvailability(as(dispatcher,ALL),UUID.randomUUID(),new TransportTrackingService.AvailabilityRequest(UUID.randomUUID(),"BUSY",null))));
+  // The same plate on the tracking list: one line, not two.
+  admin().update("INSERT INTO medicuria_operations.items(id,cell_id,facility_id,module_id,record_type,status,version,created_by,last_actor,fields) VALUES(?,?,?,'M25','VEHICLE','ACTIVE',1,?,?,'{\"plate\":\"lt 555 ab\"}'::jsonb)",
+   UUID.randomUUID(),cell,facility,dispatcher,dispatcher);
+  assertEquals(1,tracking.latestPositions(as(dispatcher,"m25:read"),15,50).size());
+ }
  @Test void manualAvailabilityShowsUntilTheNextTripEventAndCrewComesFromTheLatestAssignment(){
   ready();DataSource ds=ds();var st=store(ds);
   var tracking=new TransportTrackingService(st,new JdbcTemplate(ds),JsonMapper.builder().build(),Clock.systemUTC());

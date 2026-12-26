@@ -169,12 +169,13 @@ function DrawnSettingProposals({lang,data,load,labelOf}:{lang:Lang;data:Record<s
    </tbody></table></div>}
  </section>;
 }
-const SETTINGS_TOGGLE=new Set(["two","chk","cons"]);
+const SETTINGS_TOGGLE=new Set(["two","chk","cons","esc"]);
 /** Hospital choices the drawings do not show, added under their drawn section so an administrator finds the switch (owner, 22 December 2026). Off by default. */
 const ADDED_ROWS:Record<string,RegSpec["settings"][number]["rows"]>={
  bb:[{k:"consent",type:"toggle",label:{en:"Blood is requested only with the patient’s recorded consent",fr:"Demande de sang seulement avec le consentement enregistré du patient"}},
   {k:"alone",type:"toggle",label:{en:"One person may record and validate a blood group or cross-match (another person confirms it afterwards)",fr:"Une seule personne peut saisir et valider un groupage ou une épreuve de compatibilité (une autre personne confirme après)"}}],
- mv:[{k:"cons",type:"toggle",label:{en:"A referral needs the patient’s recorded consent",fr:"Une orientation exige le consentement enregistré du patient"}}]};
+ mv:[{k:"cons",type:"toggle",label:{en:"A referral needs the patient’s recorded consent",fr:"Une orientation exige le consentement enregistré du patient"}},
+  {k:"esc",type:"toggle",label:{en:"A second person resolves an escalated delay",fr:"Une seconde personne résout un retard escaladé"}}]};
 /** Drawn row → M15 setting key (registers/facility-settings.d/blood-bank-rules.json). */
 const M15_ROW_KEY:Record<string,string>={warn:"blood_expiry_warning_days",res:"blood_reservation_hold_hours",tests:"blood_screening_tests_required",consent:"blood_request_consent_required",alone:"blood_lab_one_person_allowed"};
 type M15View={settings:SettingRow[];proposals:SettingProposal[];canEdit:boolean};

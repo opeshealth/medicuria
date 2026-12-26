@@ -50,6 +50,8 @@ export async function GET(request:NextRequest){
   if(![200,400,401,403,404,422,503].includes(upstream.status)){
    return NextResponse.json({error:"verify_unavailable"},{status:503,headers:{"Cache-Control":"no-store"}});
   }
+  // The operations service answers this check only to a signed-in person, with an empty 401: said as such, not as a fault of the service.
+  if(upstream.status===401)return NextResponse.json({error:"sign_in_required"},{status:401,headers:{"Cache-Control":"no-store"}});
   const data=await upstream.json();
   return NextResponse.json(data,{status:upstream.status,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
  }catch{

@@ -7,7 +7,6 @@
  * reuses it, so nothing acts twice); a refusal shows the service's own code in the shared wording. Nothing is decided here.
  */
 import {DateInput} from "../ui/DateInput";
-import {NcField} from "./DrawnExtras";
 import {useRef,useState,type FormEvent,type ReactNode} from "react";
 import {Banknote,Check,Phone,Save,Send,UserX} from "lucide-react";
 import {imaging,reason as reasonRe,type Result} from "../../lib/imaging/client";
@@ -16,16 +15,17 @@ import {mayRead} from "../../lib/app-shell/viewer-access";
 import {imagingMessage} from "../../lib/imaging/messages";
 import {departmentDateTime} from "../../lib/imaging/date-format";
 import {facilityZone,showTime} from "../../lib/facility-profile";
-import {serverMessage} from "../../lib/clinical/server-message";
+import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {PAYMENT_REFUSALS,isPaymentWait,paymentKind,type PaymentFacts} from "../../lib/payment-state";
 import {call} from "../../lib/billing-and-cashier/client";
 import {everyPage} from "../../lib/billing-and-cashier/price-list";
 import type {PriceItem} from "../../lib/billing-and-cashier/price-list";
 import {decimalsFromCurrencyList,decimalsFor,type DecimalsMap} from "../../lib/billing-and-cashier/amount";
-import {useStaffNames} from "../notes/use-staff-names";
+import {colleague,useStaffNames} from "../notes/use-staff-names";
 import {NO_ANSWERS,arrivalAnswers,type SafetyAnswers} from "../../lib/imaging/arrival-safety";
 import {cx,imagingCss as css,imagingFormCss as fcss,type Lang} from "../drawn-work/DrawnWork";
 import type {ImagingText} from "./imaging-drawn-text";
+import {MoreDetails} from "../lab/MoreDetails";
 
 /** Staff write a reason in their own words; the service stores it as a code (the old imaging screens' conversion). */
 export const reasonCode=(words:string)=>words.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase().replace(/[^A-Z0-9]+/g,"_").replace(/^[_0-9]+|_+$/g,"").slice(0,64);
@@ -137,8 +137,9 @@ export function CheckInForm({requestId,payment,expectedVersion,lang,t,onDone}:{r
   <Field label={t.preparation}><select className={fcss.input} value={prep} onChange={e=>setPrep(e.target.value)}>
    <option value="YES">{t.prepYes}</option><option value="NO">{t.prepNo}</option><option value="NOT_NEEDED">{t.prepNa}</option></select></Field>
   {payment?.paymentHolds&&<PaymentWait role="note" text={held}/>}
-  <Field label={lang==="fr"?"Numéro du reçu de caisse (si la caisse ne montre pas le paiement)":"Cashier receipt number (when the payment is not shown here)"}
-   hint={lang==="fr"?"Jamais pour une urgence. L’imagerie n’encaisse pas.":"Never for an emergency. Imaging takes no money."}><input className={fcss.input} value={receipt} maxLength={64} onChange={e=>setReceipt(e.target.value)}/></Field>
+  {/* Open only while the payment is not seen; otherwise the cashier has already answered. */}
+  <MoreDetails lang={lang} show={!!payment?.paymentHolds}><Field label={lang==="fr"?"Numéro du reçu de caisse (si la caisse ne montre pas le paiement)":"Cashier receipt number (when the payment is not shown here)"}
+   hint={lang==="fr"?"Jamais pour une urgence. L’imagerie n’encaisse pas.":"Never for an emergency. Imaging takes no money."}><input className={fcss.input} value={receipt} maxLength={64} onChange={e=>setReceipt(e.target.value)}/></Field></MoreDetails>
   {payment?.paymentHolds&&<Field label={lang==="fr"?"Recevoir sans paiement : écrivez le motif":"Let in unpaid: write the reason"}><input className={fcss.input} value={unpaidWhy} maxLength={500} onChange={e=>setUnpaidWhy(e.target.value)}/></Field>}
   <NoticeBox notice={notice}/>
   <button type="submit" className={cx("button-primary",css.btn)} disabled={busy}><Check aria-hidden="true"/>{t.checkIn}</button>
@@ -223,7 +224,7 @@ export function ReleaseForm({requestId,expectedVersion,lang,t,onDone}:{requestId
 }
 
 /** One critical-finding communication attempt and the read-back acknowledgement, as the old imaging screens do them. */
-export type CriticalAlertLike={alertId:string;version:number;canAcknowledge?:boolean;dueAt?:string|null;escalatedAt?:string|null;
+export type CriticalAlertLike={alertId:string;recipientId?:string|null;recipientName?:string|null;version:number;canAcknowledge?:boolean;dueAt?:string|null;escalatedAt?:string|null;
  attempts:{attemptId?:string;methodCode:string;outcomeCode:string;attemptedAt?:string;attemptedBy?:string|null}[]};
 const METHOD_W:Record<Lang,Record<string,string>>={en:{PHONE:"Telephone",PAGER:"Pager",IN_PERSON:"In person",SECURE_MESSAGE:"Secure message"},
  fr:{PHONE:"Téléphone",PAGER:"Bip",IN_PERSON:"En personne",SECURE_MESSAGE:"Message sécurisé"}};
@@ -234,7 +235,10 @@ export function CriticalActions({alert,lang,t,onDone}:{alert:CriticalAlertLike;l
  const post=useImagingPost(),staff=useStaffNames();
  const [method,setMethod]=useState("PHONE"),[outcome,setOutcome]=useState(""),[reached,setReached]=useState(""),
   [readBack,setReadBack]=useState(false),[note,setNote]=useState(""),[busy,setBusy]=useState(false),[notice,setNotice]=useState<Notice>(null);
- const staffName=(id:string|null|undefined)=>staff.people.find(p=>p.practitionerId.toLowerCase()===String(id??"").toLowerCase())?.displayName??(id?String(id).slice(0,8):"—");
+ const staffName=(id:string|null|undefined)=>colleague(staff,String(id??""))?.displayName??(id?String(id).slice(0,8):"—");
+ // The doctor who ordered stands first and is chosen already: the call is for them, and it can be recorded even when the staff list cannot be read.
+ const doctor=alert.recipientId??"",doctorName=alert.recipientName||staff.people.find(p=>p.practitionerId.toLowerCase()===doctor.toLowerCase())?.displayName;
+ const others=staff.people.filter(p=>p.practitionerId.toLowerCase()!==doctor.toLowerCase());
  const attempt=async(e:FormEvent)=>{
   e.preventDefault();if(busy)return;
   if(!outcome||(outcome==="REACHED"&&!reached)){setNotice({kind:"err",text:t.invalidForm});return;}
@@ -262,11 +266,11 @@ export function CriticalActions({alert,lang,t,onDone}:{alert:CriticalAlertLike;l
    <div className={fcss.row2}>
     <Field label={t.method}><select className={fcss.input} value={method} onChange={e=>setMethod(e.target.value)}>
      {Object.entries(METHOD_W[lang]).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></Field>
-    <Field label={t.outcome}><select className={fcss.input} value={outcome} onChange={e=>setOutcome(e.target.value)} required>
+    <Field label={t.outcome}><select className={fcss.input} value={outcome} onChange={e=>{setOutcome(e.target.value);if(!reached)setReached(doctor);}} required>
      <option value="">{t.chooseOne}</option>{Object.entries(OUTCOME_W[lang]).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></Field>
    </div>
    {outcome==="REACHED"&&<Field label={t.reachedClinician}><select className={fcss.input} value={reached} onChange={e=>setReached(e.target.value)} required>
-    <option value="">{t.chooseOne}</option>{staff.people.map(p=><option key={p.practitionerId} value={p.practitionerId}>{p.displayName}</option>)}</select></Field>}
+    <option value="">{t.chooseOne}</option>{doctor&&<option value={doctor}>{(doctorName?doctorName+" · ":"")+(lang==="fr"?"Médecin demandeur":"Ordering doctor")}</option>}{others.map(p=><option key={p.practitionerId} value={p.practitionerId}>{p.displayName}</option>)}</select></Field>}
    <button type="submit" className={cx("button-secondary",css.btn)} disabled={busy}><Phone aria-hidden="true"/>{t.recordAttempt}</button>
   </form>
   {alert.canAcknowledge!==false&&<form onSubmit={e=>void ack(e)} className={fcss.form}>
@@ -410,13 +414,15 @@ export function MaintenanceForm({machines,lang,t,onDone}:{machines:MachineLike[]
 /** Records the next state of a maintenance record: progress of a work order, or the result of a check. */
 export function MaintenanceUpdateForm({recordId,kind,lang,t,onDone}:{recordId:string;kind:string;lang:Lang;t:ImagingText;onDone:()=>void}){
  const post=useImagingPost(),workOrder=kind==="WORK_ORDER",
-  [state,setState]=useState(workOrder?"PLANNED":"PASSED"),[note,setNote]=useState(""),[resultValue,setResultValue]=useState(""),
+  [state,setState]=useState(workOrder?"PLANNED":"PASSED"),[note,setNote]=useState(""),[resultValue,setResultValue]=useState(""),[back,setBack]=useState(false),
   [busy,setBusy]=useState(false),[notice,setNotice]=useState<Notice>(null);
+ // Only a closed work order brings the machine back; the service records both in one step.
+ const returns=workOrder&&state==="CLOSED"&&back;
  const submit=async(e:FormEvent)=>{
   e.preventDefault();if(busy)return;
   if(!note.trim()||(!workOrder&&!resultValue.trim())){setNotice({kind:"err",text:t.invalidForm});return;}
   setBusy(true);setNotice(null);
-  const r=await post("maintenance/"+recordId+"/update",{state,note:note.trim().slice(0,1000),...(resultValue.trim()?{resultValue:resultValue.trim().slice(0,500)}:{})});
+  const r=await post("maintenance/"+recordId+"/update",{state,note:note.trim().slice(0,1000),...(resultValue.trim()?{resultValue:resultValue.trim().slice(0,500)}:{}),...(returns?{returnToService:true}:{})});
   setBusy(false);
   if(!r.ok){setNotice({kind:"err",text:t.refused+refusalText(r.error,lang)});return;}
   setNotice({kind:"ok",text:t.saved});setNote("");setResultValue("");onDone();
@@ -425,11 +431,11 @@ export function MaintenanceUpdateForm({recordId,kind,lang,t,onDone}:{recordId:st
   <h3>{t.updateRecord}</h3>
   <div className={fcss.row2}>
    <Field label={workOrder?t.stateLabel:(lang==="fr"?"Résultat":"Result")}><select className={fcss.input} value={state} onChange={e=>setState(e.target.value)}>
-    {workOrder?<><option value="OPEN">OPEN</option><option value="PLANNED">PLANNED</option><option value="CLOSED">CLOSED</option>
+    {workOrder?<>{["OPEN","PLANNED","CLOSED"].map(s=><option key={s} value={s}>{stateLabel(s,lang)}</option>)}
      </>:<><option value="PASSED">{lang==="fr"?"Réussi":"Passed"}</option><option value="FAILED">{lang==="fr"?"Échoué":"Failed"}</option></>}</select></Field>
    {!workOrder&&<Field label={t.resultValue}><input className={fcss.input} value={resultValue} maxLength={500} onChange={e=>setResultValue(e.target.value)} required/></Field>}
   </div>
-  {workOrder&&<NcField lang={lang} kind="check" label={["Return the machine to service","Remettre l’appareil en service"]} why={["change the machine state on Rooms and machines","changez l’état de l’appareil dans Salles et appareils"]}/>}
+  {workOrder&&<label className="chk full"><input type="checkbox" checked={returns} disabled={state!=="CLOSED"} onChange={e=>setBack(e.target.checked)}/> <span>{lang==="fr"?"Remettre l’appareil en service":"Return the machine to service"}</span>{state!=="CLOSED"&&<small>{lang==="fr"?"Possible quand l’état est « "+stateLabel("CLOSED",lang)+" ».":"Possible when the state is “"+stateLabel("CLOSED",lang)+"”."}</small>}</label>}
   <Field label={lang==="fr"?"Travail fait ou étape suivante":"Work done or next step"}><input className={fcss.input} value={note} maxLength={1000} onChange={e=>setNote(e.target.value)} required/></Field>
   <NoticeBox notice={notice}/>
   <button type="submit" className={cx("button-primary",css.btn)} disabled={busy}><Save aria-hidden="true"/>{t.updateRecord}</button>
@@ -584,6 +590,10 @@ export function SettingsForm({initial,lang,t,onDone}:{initial:ImagingSettingsLik
 export const CONFIG_KINDS=[{route:"screening-protocols",kind:"SCREENING_PROTOCOL"},{route:"report-templates",kind:"REPORT_TEMPLATE"},
  {route:"critical-finding-definitions",kind:"CRITICAL_FINDING_DEFINITION"},{route:"scheduling-resources",kind:"SCHEDULING_RESOURCE"},
  {route:"pacs-connections",kind:"PACS_CONNECTION"}] as const;
+const KIND_WORDS:Record<string,[string,string]>={SCREENING_PROTOCOL:["Safety questions","Questions de sécurité"],REPORT_TEMPLATE:["Report template","Modèle de compte rendu"],
+ CRITICAL_FINDING_DEFINITION:["Critical finding","Découverte critique"],SCHEDULING_RESOURCE:["Room for bookings","Salle pour les rendez-vous"],PACS_CONNECTION:["Image system connection","Connexion au système d’images"]};
+/** What a kind of imaging setting is called on screen. */
+export const configKindWord=(kind:string,lang:Lang)=>KIND_WORDS[kind]?.[lang==="fr"?1:0]??kind.replaceAll("_"," ");
 /** Writes a draft of an imaging setting; it waits on the approvals page. */
 export function ConfigDraftForm({lang,t,onDone}:{lang:Lang;t:ImagingText;onDone:()=>void}){
  const post=useImagingPost(),[kind,setKind]=useState<string>("SCREENING_PROTOCOL"),[key,setKey]=useState(""),[content,setContent]=useState(""),
@@ -604,7 +614,7 @@ export function ConfigDraftForm({lang,t,onDone}:{lang:Lang;t:ImagingText;onDone:
   <p className={fcss.hint}>{t.approvalsNote}</p>
   <div className={fcss.row2}>
    <Field label={t.kindLabel}><select className={fcss.input} value={kind} onChange={e=>setKind(e.target.value)}>
-    {CONFIG_KINDS.map(k=><option key={k.kind} value={k.kind}>{k.kind.replaceAll("_"," ")}</option>)}</select></Field>
+    {CONFIG_KINDS.map(k=><option key={k.kind} value={k.kind}>{configKindWord(k.kind,lang)}</option>)}</select></Field>
    <Field label={t.codeLabel}><input className={fcss.input} value={key} onChange={e=>setKey(e.target.value)} required/></Field>
   </div>
   <Field label={t.configContent}><textarea className={fcss.input} value={content} onChange={e=>setContent(e.target.value)} rows={4} spellCheck={false} required/></Field>
@@ -621,7 +631,7 @@ const rowsOf=(v:unknown):Record<string,unknown>[]=>Array.isArray(v)?v as Record<
 export const MONEY_NOT_FOR_JOB="money_not_for_job";
 /** Why a price or an account is not shown, in words. */
 export const moneyFailure=(code:string|null|undefined,lang:Lang,t:ImagingText)=>code===MONEY_NOT_FOR_JOB
- ?(lang==="fr"?"Les prix et les comptes ne sont pas montrés à votre poste. La facturation les tient.":"Prices and accounts are not shown to your job. Billing keeps them."):t.refused+(code??"");
+ ?(lang==="fr"?"Les prix et les comptes ne sont pas montrés à votre poste. La facturation les tient.":"Prices and accounts are not shown to your job. Billing keeps them."):t.refused+(code?refusalText(code,lang):"");
 export type TariffLine={sourceCode:string;chargeCode:string;name:string;currency:string;minor:number|null;priceStatus:string};
 export type TariffRead={lines:TariffLine[]|null;decimals:DecimalsMap;failure:string|null};
 /** Imaging tariffs as finance keeps them: IMAGING service-tariff mappings joined to the active price of their charge code. Read-only.

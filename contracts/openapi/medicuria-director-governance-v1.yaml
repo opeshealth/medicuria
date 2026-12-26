@@ -333,7 +333,7 @@ paths:
                       required: [source, kind, id, title, decidePermission]
                       properties:
                         source: {enum: [GOV, M19, M21, M22, M24]}
-                        kind: {enum: [REQUISITION, STOCK_REQUEST, STOCK_DISPOSAL, OUTGOING_REPORT, DISCOUNT, DEPOSIT_REFUND, PAYMENT_REFUND, INVOICE_CANCELLATION, CORRECTION, CREDIT, EXEMPTION, EXPENSE, PRICE_CHANGE, LEAVE, PAYROLL_RUN, PAYROLL_HELD_PAY, VACANCY, POSTS, HEADCOUNT, WORKFORCE_PLAN, OFFER]}
+                        kind: {enum: [REQUISITION, STOCK_REQUEST, STOCK_DISPOSAL, OUTGOING_REPORT, DISCOUNT, DEPOSIT_REFUND, PAYMENT_REFUND, INVOICE_CANCELLATION, CORRECTION, CREDIT, EXEMPTION, EXPENSE, PRICE_CHANGE, LEAVE, PAYROLL_RUN, PAYROLL_HELD_PAY, STAFF_START, STAFF_SUSPENSION, STAFF_RETURN, STAFF_TRANSFER, STAFF_LEAVING, STAFF_REHIRE, VACANCY, POSTS, HEADCOUNT, WORKFORCE_PLAN, OFFER]}
                         id: {type: string}
                         title: {type: string}
                         since: {type: [string, "null"]}

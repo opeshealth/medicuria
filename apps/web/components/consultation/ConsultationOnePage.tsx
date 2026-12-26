@@ -27,7 +27,7 @@ type Lang="en"|"fr";
 type Tone="good"|"warning"|"urgent";
 /** One request of this visit with where it stands; `view` opens its result or report. */
 export type RequestLine={key:string;what:string;state:string;tone?:Tone;result?:string;view?:ReactNode};
-export type VitalTile={key:string;label:string;value:string|null;unit:string;at:string;abnormal:boolean;critical:boolean};
+export type VitalTile={key:string;label:string;value:string|null;unit:string;at:string;abnormal:boolean;critical:boolean;/** Not all readings of this sign could be read: said in words, never shown as a value or as none. */unread?:boolean;/** How it was measured, shown under the value: "on oxygen". */note?:string};
 /** null: being read; a node: why it is not shown (not permitted, failed), never an empty list. */
 type Lines={lines:RequestLine[]}|{say:ReactNode};
 
@@ -35,7 +35,7 @@ const T={
  en:{triage:"Triage",vitals:"Vital signs",record:"Record",safety:"Safety and background",note:"History and examination",dx:"Diagnosis and plan",rx:"Prescription",lab:"Laboratory",img:"Imaging",blood:"Blood",
   history:"History — starts from the triage answers",exam:"Examination findings",plan:"Plan and advice to the patient",more:"Title and assessment",
   findDx:"Search diagnosis (ICD-10)…",findRx:"Search medicines…",findLab:"Search laboratory tests…",findImg:"Search scans and X-rays…",findBlood:"Order blood or cross-match…",
-  noMatch:"Nothing matches.",otherDx:"Other diagnosis: type its code",fullForm:"Open the full form",reading:"Reading the list…",unread:"The list could not be read. This does not mean it is empty.",
+  noMatch:"Nothing matches.",noExams:"No examination is set up for this hospital yet. Ask the administrator, or write it in the full form.",otherDx:"Other diagnosis: type its code",fullForm:"Open the full form",reading:"Reading the list…",unread:"The list could not be read. This does not mean it is empty.",
   certainty:"Certainty",CONFIRMED:"Confirmed",PROVISIONAL:"Provisional",SUSPECTED:"Suspected",recordDx:"Record",remove:"Remove",chosen:"{n} chosen",
   question:"Question for the radiologist",bloodNote:"The blood bank reserves the units after the cross-match.",send:"Send requests",send1:"Send 1 request",sendN:"Send {n} requests",
   sendNone:"Choose a test, a scan or a blood product first.",needsForm:"The imaging request opens for its safety questions.",
@@ -50,7 +50,7 @@ const T={
  fr:{triage:"Triage",vitals:"Constantes",record:"Saisir",safety:"Sécurité et antécédents",note:"Anamnèse et examen",dx:"Diagnostic et conduite à tenir",rx:"Ordonnance",lab:"Laboratoire",img:"Imagerie",blood:"Sang",
   history:"Anamnèse — part des réponses du triage",exam:"Résultats de l’examen clinique",plan:"Conduite à tenir et conseils au patient",more:"Titre et évaluation",
   findDx:"Rechercher un diagnostic (CIM-10)…",findRx:"Rechercher des médicaments…",findLab:"Rechercher des analyses…",findImg:"Rechercher des examens et radiographies…",findBlood:"Commander du sang ou une épreuve de compatibilité…",
-  noMatch:"Aucune correspondance.",otherDx:"Autre diagnostic : saisir son code",fullForm:"Ouvrir le formulaire complet",reading:"Lecture de la liste…",unread:"La liste n’a pas pu être lue. Cela ne signifie pas qu’elle est vide.",
+  noMatch:"Aucune correspondance.",noExams:"Aucun examen n’est encore configuré pour cet hôpital. Demandez à l’administrateur, ou écrivez-le dans le formulaire complet.",otherDx:"Autre diagnostic : saisir son code",fullForm:"Ouvrir le formulaire complet",reading:"Lecture de la liste…",unread:"La liste n’a pas pu être lue. Cela ne signifie pas qu’elle est vide.",
   certainty:"Certitude",CONFIRMED:"Confirmé",PROVISIONAL:"Provisoire",SUSPECTED:"Suspecté",recordDx:"Enregistrer",remove:"Retirer",chosen:"{n} choisi(s)",
   question:"Question au radiologue",bloodNote:"La banque de sang réserve les poches après l’épreuve de compatibilité.",send:"Envoyer les demandes",send1:"Envoyer 1 demande",sendN:"Envoyer {n} demandes",
   sendNone:"Choisissez d’abord une analyse, un examen ou un produit sanguin.",needsForm:"La demande d’imagerie s’ouvre pour ses questions de sécurité.",
@@ -133,6 +133,17 @@ export function ConsultationOnePage(p:OnePageProps){
   return()=>{live=false;};
  },[patientId,bloodTurn,lang]);
 
+ // The page opens ready to write: the cursor stands in the history, unless the doctor is already somewhere else. On a phone the page stays at its top,
+ // where the reason, the vital signs and the allergies are.
+ const page=useRef<HTMLDivElement>(null),placed=useRef(false);
+ useEffect(()=>{
+  if(placed.current||s.phase==="loading")return;
+  placed.current=true;
+  const at=document.activeElement;
+  if(view!=="one"||s.phase==="signed"||!window.matchMedia("(min-width:1024px)").matches||(at&&at!==document.body&&!at.matches("main,h1")))return;
+  page.current?.querySelector<HTMLTextAreaElement>('[data-note-field="history"]')?.focus({preventScroll:true});
+ },[s.phase,view]);
+
  const labs=desk.lab.selected.length,scans=desk.img.exam?1:0,waiting=labs+scans;
  /** Tests go at once; the scan's request opens for the safety questions radiology needs before it may be sent. */
  const send=async()=>{
@@ -167,8 +178,8 @@ export function ConsultationOnePage(p:OnePageProps){
  const triage=<Box n="1" icon={ClipboardCheck} title={t.triage} card="triage">{p.triage}</Box>;
  const vitals=<Box n={<Check/>} icon={HeartPulse} title={t.vitals} card="vitals" extra={formLink("vitals",t.record)}>
   {p.vitals===null?<p className="cv1-muted" role="status">{t.reading}</p>:<ul className="cv1-vitals">{p.vitals.map(v=>{const I=VITAL_ICONS[v.key]??Activity;
-   return <li key={v.key} data-abnormal={v.abnormal||v.critical||undefined} title={v.at||undefined}><I aria-hidden="true"/><span>{v.label}<b>{v.value===null?"—":v.value+(v.unit?" "+v.unit:"")}</b>
-    {(v.value===null||v.critical||v.abnormal)&&<span className="visually-hidden">{v.value===null?t.noVital:v.critical?t.critical:t.abnormal}</span>}</span></li>;})}</ul>}</Box>;
+   return <li key={v.key} data-abnormal={v.abnormal||v.critical||undefined} title={v.at||undefined}><I aria-hidden="true"/><span>{v.label}<b>{v.unread?(lang==="fr"?"Non lu":"Not read"):v.value===null?"—":v.value+(v.unit?" "+v.unit:"")}</b>{v.note&&<span data-vital-note="">{v.note}</span>}
+    {!v.unread&&(v.value===null||v.critical||v.abnormal)&&<span className="visually-hidden">{v.value===null?t.noVital:v.critical?t.critical:t.abnormal}</span>}</span></li>;})}</ul>}</Box>;
  const safety=<Box n="!" icon={AlertTriangle} title={t.safety} card="safety">{p.safety}</Box>;
  const history=<Box n="2" icon={Stethoscope} title={t.note} card="note" extra={<button type="button" className="cv1-link" data-open-drawer="note" onClick={()=>p.openForm("note")}><PenLine aria-hidden="true"/>{t.more}</button>}>
   <div className="cv1-areas">{area("history",t.history,"h")}{area("examination",t.exam,"h")}</div>{noteSays}{view==="steps"&&<p className="cv1-muted">{t.theNote}</p>}</Box>;
@@ -186,7 +197,7 @@ export function ConsultationOnePage(p:OnePageProps){
  const prescription=<Box n="4" icon={Pill} title={t.rx} card="rx">
   <SearchPick name="rx" label={t.findRx} icon={Pill} empty={t.noMatch} filter={false} onQuery={findMeds} state={listState(meds)}
    options={Array.isArray(meds)?meds.map(m=>({id:m.id,label:m.productDisplayEn??m.productCode,detail:[sellingUnitLabel(m.formulation,lang),routeWords(m.route,lang)].filter(Boolean).join(" · ")})):[]}
-   onPick={id=>{const m=Array.isArray(meds)?meds.find(x=>x.id===id):undefined;if(m){desk.rx.choose(m.id,String(m.versionNo),m.formulation);p.openForm("rx");}}} more={formLink("rx",t.fullForm)}/>
+   onPick={id=>{const m=Array.isArray(meds)?meds.find(x=>x.id===id):undefined;if(m){desk.rx.choose(m.id,String(m.versionNo),m.formulation,[m.productDisplayEn??m.productCode,sellingUnitLabel(m.formulation,lang),routeWords(m.route,lang)].filter(Boolean).join(" · "));p.openForm("rx");}}} more={formLink("rx",t.fullForm)}/>
   <Sent of={p.prescriptions} none={t.noneRx}/></Box>;
  const catalog=desk.lab.catalog,labName=(code:string)=>Array.isArray(catalog)?catalog.find(x=>x.testCode===code)?.display||stateLabel(code,lang):stateLabel(code,lang);
  const laboratory=<Box n="5" icon={FlaskConical} title={t.lab} card="lab" extra={count(labs)}>
@@ -196,9 +207,9 @@ export function ConsultationOnePage(p:OnePageProps){
   <Chosen items={desk.lab.selected.map(id=>({id,label:labName(id)}))} icon={FlaskConical} remove={id=>[t.remove,()=>desk.lab.toggle(id)]}/>
   <Sent of={p.labs} none={labs?undefined:t.none}/></Box>;
  const imaging=<Box n="6" icon={Radiation} title={t.img} card="img" extra={count(scans)}>
-  <SearchPick name="img" label={t.findImg} icon={Radiation} empty={t.noMatch} state={listState(exams)}
+  <SearchPick name="img" label={t.findImg} icon={Radiation} empty={/* An empty list is not a wrong word: say so. */Array.isArray(exams)&&!exams.length?t.noExams:t.noMatch} state={listState(exams)}
    options={Array.isArray(exams)?[...exams].sort((a,b)=>a.modality.localeCompare(b.modality)).map(e=>({id:e.refCode,label:examName(e),group:e.modality,chosen:desk.img.exam?.exam.refCode===e.refCode})):[]}
-   onPick={id=>{const e=Array.isArray(exams)?exams.find(x=>x.refCode===id):undefined;if(e)desk.img.choose({exam:e,display:examName(e)});}} more={formLink("img",t.fullForm)}/>
+   onPick={id=>{const e=Array.isArray(exams)?exams.find(x=>x.refCode===id):undefined;if(e){desk.img.choose({exam:e,display:examName(e)});p.openForm("img");}}} more={formLink("img",t.fullForm)}/>
   {desk.img.exam&&<><Chosen items={[{id:desk.img.exam.exam.refCode,label:desk.img.exam.display}]} icon={Radiation} remove={()=>[t.remove,()=>desk.img.choose(null)]}/>
    <textarea className="cv1-area" data-size="s" aria-label={t.question} placeholder={t.question} value={desk.img.question} onChange={e=>desk.img.setQuestion(e.target.value)}/></>}
   <Sent of={p.scans} none={scans?undefined:t.none}/></Box>;
@@ -231,7 +242,7 @@ export function ConsultationOnePage(p:OnePageProps){
  const unsent=[...desk.lab.selected.map(labName),desk.img.exam?.display??"",desk.dx.code?desk.dx.display:""].filter(Boolean),unsentKey=unsent.join("\n"),{onUnsent}=p;
  useEffect(()=>{onUnsent?.(unsentKey?unsentKey.split("\n"):[]);},[unsentKey,onUnsent]);
 
- return <div className="cv1" data-consult-view={view}>
+ return <div ref={page} className="cv1" data-consult-view={view}>
   {view==="one"?<div className="cv1-grid">
     <div className="cv1-col">{triage}{vitals}{safety}</div>
     <div className="cv1-col">{history}{diagnosis}</div>
@@ -253,8 +264,8 @@ export function ConsultationOnePage(p:OnePageProps){
  </div>;
 }
 /** The allergy and background lines of the safety card, in the drawn order: the allergies, the lasting problems, the last visit. */
-export function SafetyLines({allergies,gap,none,problems,lastVisit}:{allergies:string[];/** Why no allergy is named; null only when the record says there is none. */gap:string|null;none:string;problems:string[];lastVisit:string}){
+export function SafetyLines({allergies,gap,none,problems,lastVisit,medicines}:{/** The medicines the patient takes now, from any visit; words when they could not be read. */medicines?:string;allergies:string[];/** Why no allergy is named; null only when the record says there is none. */gap:string|null;none:string;problems:string[];lastVisit:string}){
  return <div className="cv1-safety">{allergies.length?allergies.map(a=><span key={a} className="cv1-pill" data-tone="urgent"><AlertTriangle aria-hidden="true"/>{a}</span>)
   :<span className="cv1-pill" data-tone={gap===null?"good":"urgent"}>{gap===null?<ShieldCheck aria-hidden="true"/>:<AlertTriangle aria-hidden="true"/>}{gap??none}</span>}
-  {problems.map(x=><p key={x}>{x}</p>)}{lastVisit&&<p>{lastVisit}</p>}</div>;
+  {problems.map(x=><p key={x}>{x}</p>)}{medicines&&<p data-current-medicines="">{medicines}</p>}{lastVisit&&<p>{lastVisit}</p>}</div>;
 }

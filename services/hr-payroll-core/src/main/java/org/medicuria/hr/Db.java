@@ -82,7 +82,7 @@ public class Db {
    // The director reads every staff file; Human Resources follows the hospital's setting, occupational health its own right (V1554).
    String files=actor.grants().contains("m24:staff_private_read")&&!actor.humanResources()?"on":"off";
    java.util.Map<String,Object> gate=jdbc.queryForMap("SELECT (SELECT rolcanlogin AND NOT rolinherit AND NOT rolsuper AND NOT rolbypassrls AND NOT rolcreaterole AND NOT rolcreatedb AND NOT rolreplication FROM pg_roles WHERE rolname=current_user) AS safe,current_user::text AS principal,"+
-    "set_config('medicuria.cell',?,true),set_config('medicuria.facility',?,true),set_config('medicuria.actor',?,true),set_config('medicuria.hr_conf','off',true),set_config('medicuria.hr_private_files',?,true)",actor.cell().toString(),actor.facility().toString(),actor.id().toString(),files);
+    "set_config('medicuria.cell',?,true),set_config('medicuria.facility',?,true),set_config('medicuria.actor',?,true),set_config('medicuria.hr_conf','off',true),set_config('medicuria.hr_exposure_job',?,true),set_config('medicuria.hr_private_files',?,true)",actor.cell().toString(),actor.facility().toString(),actor.id().toString(),exposureJob(actor),files);
    Boolean safe=(Boolean)gate.get("safe");String principal=(String)gate.get("principal");
    if(!expectedRole.equals(principal)||!Boolean.TRUE.equals(safe))throw new Violation("database_role_denied");
    // Confidential files stay hidden until the scope above is set: the hospital's own setting is only readable inside it. Asked in the
@@ -92,6 +92,11 @@ public class Db {
   }));
  }
 
+ /** The job a person holds for blood exposure reports. The database opens them only when the hospital's setting names that job (V1555). */
+ private static String exposureJob(Actor a){
+  boolean medical=a.grants().contains("m24:exposure_treat"),hr=a.approvesAsHr();
+  return medical&&hr?"BOTH":medical?"MEDICAL_DIRECTOR":hr?"HR":"none";
+ }
  /** Facility setting hr_occupational_health_visible_to_hr (default 1, owner decision 2026-12-19): when on, Human Resources (staff_manage or
   *  staff_approve; a colleague's plain staff_read is not HR, 22 December 2026)
   *  opens confidential staff records and occupational-health entries. Read inside the scoped transaction (facility RLS applies). */

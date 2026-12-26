@@ -34,6 +34,10 @@
     width: 34px;
     height: 34px
 }
+/* Close is taller than in the drawing: the panel starts below it, so it never covers the name. */
+.dw-1 .cx-panel {
+    padding-top: 62px
+}
 .dw-1 .cx-x {
     --control-height: 44px
 }
@@ -161,6 +165,9 @@
     }
 .dw-1 .cx-search input {
         min-height: 46px
+    }
+.dw-1 .cx-panel {
+        padding-top: 66px
     }
 .dw-1 .cx-x {
         --control-height: 48px

@@ -12,7 +12,7 @@ const store=read("services/operations-core/src/main/java/org/medicuria/operation
 test("every drawn blood register has a create form, and none says not connected",()=>{
  assert.doesNotMatch(conn,/reasonCreate/);
  const blocks=conn.split(/\nconst (\w+):Connector=/).slice(1);
- const names=[];for(let i=0;i<blocks.length;i+=2)if(/\n create:async/.test(blocks[i+1]))names.push(blocks[i]);
+ const names=[];for(let i=0;i<blocks.length;i+=2)if(/\n create:(?:async|giveOut,)/.test(blocks[i+1]))names.push(blocks[i]);
  for(const n of ["units","intake","compat","issue","verifyScreen","monitor","reactions","discards","donors","requests"])assert.ok(names.includes(n),n);
 });
 

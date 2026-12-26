@@ -5,19 +5,20 @@
 import {DecisionsCard} from "../../hr/people/Decisions";
 import {PeopleFrame} from "../../hr/people/Frame";
 import {RostersWaitingCard} from "../../hr/people/DepartmentDesk";
-import {Check,Clock,MessageCircleQuestion,Printer,Search,ShieldAlert,Signature,Users,X} from "lucide-react";
+import {Check,Clock,MessageCircleQuestion,Printer,Search,ShieldAlert,Signature,Users} from "lucide-react";
 import type {ReactNode} from "react";
 import {Banner,Btn,Card,Chips,Crumb,DocTable,Empty,Head,Kv,ListTools,NcTable,NotConnected,Pill,Table,Timeline} from "../../dashboards/dw/dw";
 import {departmentName} from "../../../lib/service-names";
 import {showTime} from "../../../lib/facility-profile";
 import {Busy} from "../../statistics/ui";
 import {PAGE,type DRow,dmy,AttachmentsCard} from "./shared";
-import {refusable} from "./decisions";
+import {keepsNote,refusable} from "./decisions";
+import {DecideCard,type Case} from "./DecideCard";
 import type {Director} from "./context";
 
 export function approvalsPage(w:Director){
  const {apQ,apTitle,kindWord,askedBy,apSort,apKind,setApKind,apState,moneyText,waiting,key,inbox,decided,tr,askedMore,L,go,decisionPill,mayDecide,role,form_,doc,amt,twoSig,cur,decidedOps,payRunId,
-  payRun,tick,chip,more,setChip,setApQ,setApSort,approvalCols,inboxRows,unreadSources,exportList,personName}=w;
+  payRun,tick,chip,more,setChip,setApQ,setApSort,approvalCols,inboxRows,unreadSources,exportList,personName,decideOpen,askedLink}=w;
  /* Approvals list: local search and sort over the rows already read (drawn "Sort: As listed / By name"). */
  const apView=(all:DRow[])=>{const q=apQ.trim().toLowerCase(),l=apKind?all.filter(x=>x.kind===apKind):all;
   const f=q?l.filter(x=>(apTitle(x)+" "+kindWord(x)+" "+askedBy(x)).toLowerCase().includes(q)):l;
@@ -49,20 +50,22 @@ export function approvalsPage(w:Director){
   ...(x.billNumber?[[tr("Bill number","N° de facture"),String(x.billNumber)] as [string,ReactNode]]:[]),
   ...(x.dueDate?[[tr("To pay by","À payer avant le"),dmy(x.dueDate)] as [string,ReactNode]]:[]),
   ...(x.validUntil?[[tr("Valid until","Valable jusqu’au"),dmy(x.validUntil)] as [string,ReactNode]]:[])];
+ /** Deputy (drawn ACT.approve for ROLE deputy): above the two-signature limit the deputy gives the second signature once the first is recorded
+  *  (inbox stage SECOND_SIGNATURE); before that the button says "The director signs first.". The service refuses a second signature by the first signer. */
+ const second=role==="deputy"&&!!twoNeeded;
+ const apCase:Case|null=apItem&&mayDecide?{title:apTitle(apItem),canRefuse:refusable(apItem),keepsNote:keepsNote(apItem),askOwnPay:apItem.ownPayUnknown===true,noteMax:apItem.source==="M19"?240:undefined,version:apItem.version,send:decideOpen,
+  yes:second?{label:tr("Give second signature","Seconde signature"),icon:Signature,why:apItem.stage==="FIRST_SIGNATURE"?tr("The director signs first.","Le directeur signe d’abord."):undefined}
+   :{label:tr("Approve","Approuver"),icon:Check}}:null;
+ /** The request that follows this one, urgent first, so that one decision leads to the next without passing by the list. */
+ const apNext=waiting.find(x=>x.id!=null&&String(x.id)!==String(apItem?.id??key));
  return key?<>
   <Crumb items={[{label:PAGE.approvals[L],go:()=>go("approvals")}]} current={apHeadName}/>
   <Head icon={PAGE.approvals.icon} title={apHeadName}
    sub={apAny?[kindWord(apAny),tr("asked by ","demandé par ")+askedBy(apAny)].filter(Boolean).join(" · ")
     :tr("This request no longer waits for a decision.","Cette demande n’attend plus de décision.")}>
-   {/* Deputy (drawn ACT.approve for ROLE deputy): above the two-signature limit the deputy gives the second signature once the first is
-   recorded (inbox stage SECOND_SIGNATURE); before that the button says "The director signs first.". The service refuses a second signature by the first signer. */}
+   {/* Approve and Refuse stand under the request itself (DecideCard), so that the whole case is read and decided on one page. */}
    {apItem?<Pill tone="warn" icon={apItem.openQuestion?MessageCircleQuestion:Clock}>{apState(apItem)}</Pill>:apDone[0]&&decisionPill(apDone[0])}
-   {apItem&&mayDecide&&<>{role==="deputy"&&twoNeeded
-    ?<Btn primary icon={Signature} label={tr("Give second signature","Seconde signature")} onClick={form_("approve")}
-     why={apItem.stage==="FIRST_SIGNATURE"?tr("The director signs first.","Le directeur signe d’abord."):undefined}/>
-    :<Btn primary icon={Check} label={tr("Approve","Approuver")} onClick={form_("approve")}/>}
-    {refusable(apItem)&&<Btn icon={X} label={tr("Refuse","Refuser")} onClick={form_("refuse")}/>}
-    <Btn icon={MessageCircleQuestion} label={tr("Ask for more","Demander un complément")} onClick={form_("ask")}/></>}
+   {apItem&&mayDecide&&<Btn icon={MessageCircleQuestion} label={tr("Ask for more","Demander un complément")} onClick={form_("ask")}/>}
    {/* Drawn printout "Decision sheet" (FICHE DE DÉCISION) of the open request. */}
    <Btn icon={Printer} label={tr("Print","Imprimer")} disabled={!apAny}
     onClick={()=>apAny
@@ -90,7 +93,7 @@ export function approvalsPage(w:Director){
       ?<Kv rows={[[tr("Request","Demande"),apTitle(apAny)],[tr("Kind","Type"),kindWord(apAny)],
        ...(apItem
         ?[...detailRows(apItem),
-         [tr("Asked by","Par"),askedBy(apItem)],...(apItem.neededBy?[[tr("Needed by","Pour le"),dmy(apItem.neededBy)]]:[]),
+         [tr("Asked by","Par"),askedLink(apItem)],...(apItem.neededBy?[[tr("Needed by","Pour le"),dmy(apItem.neededBy)]]:[]),
          ...(apItem.reason?[[tr("Reason","Motif"),String(apItem.reason)]]:[]),
          ...(apItem.costCentre?[[tr("Paid by the budget of","Budget débité"),departmentName(String(apItem.costCentre),L)??String(apItem.costCentre)]]:[]),
          ...(apQuotes.length
@@ -103,12 +106,13 @@ export function approvalsPage(w:Director){
          ...("budgetLeftMinor" in apItem?[[tr("Budget left","Budget restant"),apItem.budgetLeftMinor==null?tr("No budget set","Aucun budget défini")
           :<span key="b" className="tnum">{amt(apItem.budgetLeftMinor,apItem.currency)}</span>]]:[]),
          [tr("Since","Depuis"),apItem.since?showTime(String(apItem.since)):"—"],[tr("State","État"),apState(apItem)]] as [string,ReactNode][]
-        :[...detailRows(apAny),[tr("Asked by","Par"),askedBy(apAny)],...(apAny.reason?[[tr("Reason","Motif"),String(apAny.reason)]]:[]),
+        :[...detailRows(apAny),[tr("Asked by","Par"),askedLink(apAny)],...(apAny.reason?[[tr("Reason","Motif"),String(apAny.reason)]]:[]),
          ...(apAny.note?[[tr("Your note","Votre note"),String(apAny.note)]]:[]),[tr("State","État"),decisionPill(apAny)]] as [string,ReactNode][])]}/>
       :inbox===null||decidedOps===null?<Busy/>
       :inbox==="denied"||inbox==="unavailable"?<NotConnected why={tr("The approvals inbox could not be read.","La boîte d’approbations n’a pas pu être lue.")}/>
       :<Empty>{tr("This request no longer waits for a decision.","Cette demande n’attend plus de décision.")}</Empty>}
     </Card>
+    <DecideCard key={key} open={apCase} back={()=>go("approvals")} next={apNext?()=>go("approvals",String(apNext.id)):undefined}/>
    </div>
    <div><Card title={tr("History","Historique")} id="ap-h"><Timeline empty={tr("Nothing recorded.","Rien d’enregistré.")} items={apStory}/></Card>
     {payRunId&&<Card title={tr("Payroll","Paie")} id="ap-pay">

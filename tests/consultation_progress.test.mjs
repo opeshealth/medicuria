@@ -49,10 +49,10 @@ test("the chart shows step progress, refreshes from the server after each save a
  for(const screen of ["M11-S01","M12-S01","M13-S01"])assert.ok(chart.includes('screen="'+screen+'"'),screen);
 });
 
-test("the consultation workspace returns to the queue, and finishing asks first and names the patient",()=>{
+test("the consultation workspace returns to the queue, and the list before finishing names the patient",()=>{
  const ov=read("components/encounters/EncounterOverview.tsx");
  assert.match(ov,/roleHomes\.M05/);
- assert.match(ov,/<FinishConsultationDialog[^>]*patientName=\{patientName\}/);
+ assert.match(ov,/id="cw-gate-h"[^>]*>\{g\.title\+\(patientName\?/);
  assert.match(ov,/ticketToFinish\(/);
  // First delivery: the finish is one repeatable command (a command id kept for the retry); sendQueueCommand applies the receipt rule.
  assert.match(ov,/queueCommand\(ticket,"COMPLETE",newIntentKey\(\),undefined,undefined,seenRef\.current\)/);
@@ -60,7 +60,7 @@ test("the consultation workspace returns to the queue, and finishing asks first 
  assert.doesNotMatch(ov,/expectedRevision:/,"the chart never builds a queue action by hand");
 });
 
-test("finishing asks one question, the same from the chart and from the queue row, in both languages",()=>{
+test("finishing from a queue row asks one question, in both languages; the chart asks none",()=>{
  for(const lang of ["en","fr"]){
   const chart=finishConfirmation(lang,"chart"),row=finishConfirmation(lang,"queue");
   assert.equal(row.title,chart.title,lang);assert.equal(row.message,chart.message,lang);
@@ -70,9 +70,10 @@ test("finishing asks one question, the same from the chart and from the queue ro
  assert.equal(finishConfirmation("en","chart").confirmLabel,"Finish and return to the queue");
  assert.equal(finishConfirmation("fr","chart").confirmLabel,"Terminer et revenir à la file");
  assert.equal(finishConfirmation("fr","queue").title,"Terminer cette consultation\u00a0?","a non-breaking space before the question mark");
- // One source: neither screen keeps its own copy of the question, and both ask it through the one dialog.
+ // One source: neither screen keeps its own copy of the question. The chart shows the patient, so its own press finishes (owner, 24 Dec: one press).
  const ov=read("components/encounters/EncounterOverview.tsx"),queue=read("components/triage/ConsultationQueue.tsx"),own=read("components/encounters/OwnConsultations.tsx");
- for(const source of [ov,queue]){assert.doesNotMatch(source,/finishTitle|finishMessage|finishConfirm:/);assert.match(source,/<FinishConsultationDialog /);assert.doesNotMatch(source,/<ConfirmDialog /);}
+ for(const source of [ov,queue]){assert.doesNotMatch(source,/finishTitle|finishMessage|finishConfirm:/);assert.doesNotMatch(source,/<ConfirmDialog /);}
+ assert.match(queue,/<FinishConsultationDialog /);
  assert.match(own,/export function FinishConsultationDialog\(/);assert.match(own,/finishConfirmation\(lang,where,critical\.open\)/);
 });
 

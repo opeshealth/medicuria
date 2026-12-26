@@ -34,7 +34,10 @@ export function isSafeSegments(parts: unknown): parts is string[] {
 const QUERY_KEYS = new Set([
  "ward", "mealStatus", "orderStatus", "allergy", "fasting", "exception", "q", "sort", "dir", "page", "size", "patientRef", "status"
 ]);
-export function safeQuery(search: URLSearchParams): URLSearchParams | null {
+/** The question a browser may send, or null to refuse it. The worklist search asks in the body of
+ * POST /api/nutrition/search/worklist (inBody), like the patient search. */
+export function safeQuery(search: URLSearchParams, path?: string, inBody = false): URLSearchParams | null {
+ if (path === "worklist" && !inBody && search.has("q")) return null;
  const out = new URLSearchParams();
  for (const [k, v] of search.entries()) {
   if (!QUERY_KEYS.has(k) || v.length > 80 || /[\u0000-\u001f]/.test(v)) return null;

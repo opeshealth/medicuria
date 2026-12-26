@@ -14,7 +14,7 @@ import static org.medicuria.portal.Rules.*;
  * are the register defaults in registers/facility-settings.d/portal-admin.json. */
 @Component
 public class PortalAdminStore {
- public static final List<String> KEYS=List.of("m18.portalOpen","m18.resultsReleaseHours","m18.patientAppointmentRequests");
+ public static final List<String> KEYS=List.of("m18.portalOpen","m18.resultsReleaseHours","m18.patientAppointmentRequests","m18.onePersonOpensAccount");
  public static final List<String> STEPS=List.of("SERVER_CHECK","HOSPITAL_DETAILS","FIRST_ADMINISTRATOR",
   "SERVICES","BACKUP_TARGET","CERTIFICATE_NETWORK","RESTORE_TEST");
  public record ChangeRequest(String key,Object value,String reason){
@@ -54,12 +54,14 @@ public class PortalAdminStore {
  public PortalAdminStore(PortalStore store,JdbcTemplate jdbc,
    @Value("${medicuria.portal.settings.portal-open}")boolean portalOpen,
    @Value("${medicuria.portal.settings.results-release-hours}")long releaseHours,
-   @Value("${medicuria.portal.settings.patient-appointment-requests}")boolean appointmentRequests){
+   @Value("${medicuria.portal.settings.patient-appointment-requests}")boolean appointmentRequests,
+   @Value("${medicuria.portal.settings.one-person-opens-account:true}")boolean onePersonOpensAccount){
   if(releaseHours<0||releaseHours>720)throw new IllegalStateException("portal_release_hours_out_of_range");
   this.store=store;this.jdbc=jdbc;
   Map<String,Object> d=new LinkedHashMap<>();
   d.put("m18.portalOpen",portalOpen);d.put("m18.resultsReleaseHours",releaseHours);
   d.put("m18.patientAppointmentRequests",appointmentRequests);
+  d.put("m18.onePersonOpensAccount",onePersonOpensAccount);
   store.settingDefaults(d);
   this.defaults=Collections.unmodifiableMap(d);
  }

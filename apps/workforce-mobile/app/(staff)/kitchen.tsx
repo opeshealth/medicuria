@@ -77,17 +77,17 @@ export default function Kitchen() {
         {trays && shown.length === 0 ? <StateView kind="empty" message={t.noTrays} /> : null}
         {shown.map((x) => {
           const w = byPatient.get(x.patientRef);
-          const allergies = w?.allergenCodes ?? [];
+          const allergies = [...(w?.allergyWords ?? []), ...(w?.allergenCodes ?? []).map((c) => codeList(t, [c]))];
           return (
             <View key={x.id} style={{ gap: space(2) }}>
-              {allergies.length ? <CriticalAlert headline={`${t.allergyFor} ${x.patientLabel ?? t.patient}: ${codeList(t, allergies)}`} detail={t.allergyDetail} /> : null}
+              {allergies.length ? <CriticalAlert headline={`${t.allergyFor} ${x.patientLabel ?? t.patient}: ${allergies.join(', ')}`} detail={t.allergyDetail} /> : null}
               <ListRow title={x.patientLabel ?? t.patient} subtitle={`${t.ward} ${x.wardCode ?? '—'} · ${t.bed} ${x.bedCode ?? '—'} · ${t.tray} ${x.trayCode}`}
                 leading={<Badge tone="primary" label={word(t, x.mealType)} />}
                 values={[
                   { label: t.diet, value: `${word(t, x.dietCategory)} · ${word(t, x.texture)}` },
                   ...(w && (w.restrictions ?? []).length ? [{ label: t.instructions, value: codeList(t, w.restrictions ?? []) }] : []),
                   ...(w?.specialInstructions ? [{ label: t.instructions, value: w.specialInstructions }] : []),
-                  { label: t.allergies, value: allergies.length ? codeList(t, allergies) : w?.noKnownAllergies ? t.nka : t.allergyUnknown, tone: allergies.length ? 'danger' : w?.noKnownAllergies ? 'normal' : 'warning' },
+                  { label: t.allergies, value: allergies.length ? allergies.join(', ') : w?.noKnownAllergies ? t.nka : t.allergyUnknown, tone: allergies.length ? 'danger' : w?.noKnownAllergies ? 'normal' : 'warning' },
                 ]}
                 actions={canDeliver ? <RowAction label={t.deliver} icon="tick" tone={open === x.id ? 'primary' : 'secondary'} onPress={() => choose(x.id)} /> : null} />
               {open === x.id ? (

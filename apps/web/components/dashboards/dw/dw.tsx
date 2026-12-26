@@ -15,6 +15,7 @@ import {useSearchParams} from "next/navigation";
 import {useFacilityProfile} from "../../../lib/facility-profile";
 import {CriticalAlerts} from "../kit";
 import {fullAddress} from "../../../lib/patient-context/plain-address.ts";
+import {tooLong} from "../../../lib/clinical/kept-text.mjs";
 import m from "./dw.module.css";
 
 export const dwm=m;
@@ -129,7 +130,8 @@ export function Drawer({title,onClose,children}:{title:string;onClose:()=>void;c
 }
 
 export type Field={k:string;label:string;type?:"text"|"number"|"textarea"|"select"|"date"|"time"|"file"|"checkbox";req?:boolean;options?:[string,string][];value?:string;min?:number|string;max?:number|string;
- /** The longest text the service accepts: the box stops there, so nothing typed is refused for its length. */len?:number};
+ /** The longest text the service accepts: the box stops there, so nothing typed is refused for its length. */len?:number;
+ /** The most characters the service keeps: a longer text is refused with a sentence and stays in the form, never cut. */keep?:number};
 export type FormSpec={title:string;fields:Field[];submit:string;intro?:string;
  /** Present when no service can save this form: its fields show as drawn, are read only, and the submit button is disabled. */
  off?:string;
@@ -139,23 +141,35 @@ export type FormSpec={title:string;fields:Field[];submit:string;intro?:string;
  link?:{href:string;label:string};
  /** Extra words under the fields (for example a count). */
  note?:ReactNode};
-/** A drawn form dialog: required fields marked *, the drawn "Fill in: ..." refusal, one command per open dialog. */
+/** The line that stays on the page after a form closed itself, naming the form that was saved. */
+export function SavedLine({title}:{title:string}){
+ const tr=useTr();
+ return <p className={m.msg} data-tone="good" role="status"><Check aria-hidden="true" width={14} height={14}/> {title+tr(": saved"," : enregistré")}</p>;
+}
+/** A drawn form dialog: required fields marked *, the drawn "Fill in: ..." refusal, one command per open dialog.
+ * Once saved it closes itself; a refusal keeps it open with everything that was typed. onSaved is the place to say on the page that it was saved. */
 export function FormDrawer({spec,onClose,onSaved}:{spec:FormSpec;onClose:()=>void;onSaved?:()=>void}){
  const tr=useTr();
- const [v,setV]=useState<Record<string,string>>(()=>Object.fromEntries(spec.fields.map(f=>[f.k,f.value??(f.type==="select"?"":"")])));
- const [err,setErr]=useState(""),[busy,setBusy]=useState(false),[done,setDone]=useState(false);
- const set=(k:string,x:string)=>setV(p=>({...p,[k]:x}));
+ // Only what was typed is kept; the rest comes from the form, so a list or a proposed value that is read late still reaches the open form.
+ const [typed,setTyped]=useState<Record<string,string>>({});
+ const v:Record<string,string>=Object.fromEntries(spec.fields.map(f=>[f.k,typed[f.k]??f.value??""]));
+ const [err,setErr]=useState(""),[busy,setBusy]=useState(false);
+ // Closed by hand while the answer was on its way: the late answer must not close a form that was opened since.
+ const shown=useRef(true);useEffect(()=>{shown.current=true;return()=>{shown.current=false;};},[]);
+ const set=(k:string,x:string)=>setTyped(p=>({...p,[k]:x}));
  const off=!!spec.off||!spec.run;
  const submit=async(e:FormEvent)=>{
   e.preventDefault();
   if(off||busy)return;
   const miss=spec.fields.find(f=>f.req&&f.type!=="checkbox"&&!(v[f.k]??"").trim());
   if(miss){setErr(tr("Fill in: ","Renseignez : ")+miss.label);return;}
+  for(const f of spec.fields){const x=(v[f.k]??"").trim();if(f.keep&&x.length>f.keep){setErr(tr(tooLong("en",f.label,x,f.keep),tooLong("fr",f.label,x,f.keep)));document.getElementById("f-"+f.k)?.focus();return;}}
   setBusy(true);setErr("");
   const bad=await spec.run!(v);
   setBusy(false);
   if(bad){setErr(bad);return;}
-  setDone(true);onSaved?.();
+  if(!shown.current)return;
+  onSaved?.();onClose();
  };
  return <Drawer title={spec.title} onClose={onClose}>
   <form className="cx-form" noValidate onSubmit={submit}>
@@ -163,29 +177,31 @@ export function FormDrawer({spec,onClose,onSaved}:{spec:FormSpec;onClose:()=>voi
    {off&&<NotConnected why={spec.off??""}/>}
    {spec.fields.map(f=>{
     const id="f-"+f.k;
-    const common={id,name:f.k,disabled:off||done,"aria-required":f.req||undefined};
+    const common={id,name:f.k,disabled:off,"aria-required":f.req||undefined};
     return f.type==="checkbox"
      ?<label key={f.k} className="chk"><input type="checkbox" {...common} checked={v[f.k]==="1"} onChange={e=>set(f.k,e.target.checked?"1":"")}/> {f.label}</label>
      :<label key={f.k} htmlFor={id}><span><WordIcon words={f.label}/>{f.label}{f.req?" *":""}</span>
       {f.type==="textarea"?<textarea {...common} rows={3} maxLength={f.len} value={v[f.k]} onChange={e=>set(f.k,e.target.value)}/>
        :f.type==="select"?<select {...common} value={v[f.k]} onChange={e=>set(f.k,e.target.value)}><option value="">—</option>{(f.options??[]).map(([a,b])=><option key={a} value={a}>{b}</option>)}</select>
-       :f.type==="file"?<input {...common} type="file"/>
+       :f.type==="file"?<input {...common} type="file" onChange={e=>set(f.k,e.target.files?.[0]?.name??"")}/>
        :<DateInput {...common} type={f.type??"text"} min={f.min} max={f.max} maxLength={f.len} inputMode={f.type==="number"?"numeric":undefined} value={v[f.k]} onChange={e=>set(f.k,e.target.value)}/>}
      </label>;
    })}
    {spec.note}
    {spec.link&&<Row><Link className="button-secondary b" href={spec.link.href}><span>{spec.link.label}</span></Link></Row>}
    <p id="ferr" role="alert">{err}</p>
-   {done&&<p className={m.msg} data-tone="good" role="status"><Check aria-hidden="true" width={14} height={14}/> {tr("Saved","Enregistré")}</p>}
-   <button type="submit" className="button-primary b wide" disabled={off||busy||done} title={off?spec.off:undefined}><Check aria-hidden="true"/><span>{spec.submit}</span></button>
+   <button type="submit" className="button-primary b wide" disabled={off||busy} title={off?spec.off:undefined}><Check aria-hidden="true"/><span>{spec.submit}</span></button>
   </form></Drawer>;
 }
 
 /** The screen-level state of one open drawer, so a screen can open any form with one call. */
 export function useForms(){
  const [spec,setSpec]=useState<FormSpec|null>(null);
- const [bump,setBump]=useState(0);
- return {open:setSpec,node:spec?<FormDrawer key={spec.title} spec={spec} onClose={()=>setSpec(null)} onSaved={()=>setBump(n=>n+1)}/>:null,saved:bump,close:()=>setSpec(null)};
+ const [bump,setBump]=useState(0),[last,setLast]=useState("");
+ return {open:(s:FormSpec|null)=>{setLast("");setSpec(s);},
+  /** The same form again, when a list it offers has been read since it was opened; what was typed stays. Does nothing when that form is not open. */
+  refresh:(s:FormSpec)=>setSpec(p=>p&&p.title===s.title?s:p),
+  node:spec?<FormDrawer key={spec.title} spec={spec} onClose={()=>setSpec(null)} onSaved={()=>{setBump(n=>n+1);setLast(spec.title);}}/>:last?<SavedLine title={last}/>:null,saved:bump,close:()=>setSpec(null)};
 }
 
 /** The drawn settings page (.su-*): section menu, rows with their explanation and control, and the reason/approval bar. Read only unless the caller connects a save. */

@@ -90,7 +90,8 @@ public final class LabNotificationRelay implements ClinicalOutboxDispatcher.Sink
  }
  /** To the nurse at the bed: what to do, why, and the page of the samples to take. */
  private static Optional<Map<String,Object>> drawAgain(Event e,Map<String,Object> p){
-  String why=String.valueOf(p.get("reason"));
+  // M37 refuses a tab or another control character, so the reason is told on one line; the record keeps it as it was written.
+  String why=String.valueOf(p.get("reason")).replaceAll("\\p{Cntrl}+"," ").strip();
   return Optional.of(Map.of("commandId",e.eventId().toString(),"recipientRef",id(p,"recipientId"),"title","Take a new sample: the last one was rejected / Refaire le prélèvement : échantillon rejeté",
    "body","Reason: "+why+". / Motif : "+why+".","severity","HIGH","locale","en","link",SAMPLES_PAGE));
  }

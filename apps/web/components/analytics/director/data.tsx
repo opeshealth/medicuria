@@ -110,13 +110,16 @@ export function useDirectorData(state:ShellState,profile:string|null){
  const closeSpan=openDay?{from:openDay,to:openDay}:range;
  const closings=useRead("/api/billing-and-cashier/proxy/shifts?status=CLOSED"+(view!=="home"&&closeSpan?"&from="+closeSpan.from+"&to="+closeSpan.to:""),
   view==="home"||forMoney&&!!closeSpan,listOf,tick);
- const belowPar=useRead("/api/operations/proxy/M22/stores/office/par-levels?limit=100",view==="supplies"||view==="home"||view==="reports",
-  b=>listOf(b)?.filter(r=>nOf(r.toTopUp)>0&&r.active!==false)??null,tick);
- const people=useRead("/api/hr/proxy/staff-directory",
+ const belowPar=useRead("/api/operations/proxy/M22/stores/office/par-levels?limit=200",view==="supplies"||view==="home"||view==="reports",
+  b=>listOf(b)?.filter(r=>nOf(r.toTopUp)>0&&r.active!==false)??null,tick,200);
+ const directory=useRead("/api/hr/proxy/staff-directory",
   view==="supplies"||view==="home"||view==="approvals"||view==="delegation"||view==="followup"||view==="account"||view==="reports"||view==="announce"
    ||view==="departments"||view==="quality"||view==="money",
-  b=>{const l=listOf(b);if(!l)return null;const m=new Map<string,string>();
-   for(const r of l){const u=either(r,"userRef","user_ref"),n=either(r,"displayName","display_name");if(u&&n)m.set(u,n);}return m;});
+  b=>{const l=listOf(b);if(!l)return null;const names=new Map<string,string>(),files=new Map<string,string>();
+   for(const r of l){const u=either(r,"userRef","user_ref"),n=either(r,"displayName","display_name");if(u&&n)names.set(u,n);if(u&&r.id)files.set(u,String(r.id));}return {names,files};});
+ /** The name of each sign-in, and the staff file it belongs to, so that a name can lead to the person. */
+ const people=directory&&typeof directory==="object"?directory.names:directory;
+ const fileOf=(id:unknown)=>directory&&typeof directory==="object"?directory.files.get(String(id??"")):undefined;
  const onDuty=useRead("/api/hr/proxy/on-duty/now",view==="staff"||view==="reports",
   b=>b&&typeof b==="object"&&typeof (b as {onDuty?:unknown}).onDuty==="number"?(b as {onDuty:number}).onDuty:null);
  const establishment=useRead("/api/hr/proxy/establishment",view==="staff"||view==="reports",b=>{
@@ -213,7 +216,7 @@ export function useDirectorData(state:ShellState,profile:string|null){
  return {state,t,today,zone,facility,L,tr,params,askedRole,role,view,key,part,go,chooseDept,hospital,inCurrency,choice,setChoice,setDlg,dlg,setForm,form,tabAt,setTabAt,
   cmdRef,reread,tick,lq,setLq,ls,setLs,apQ,apSort,setApQ,setApSort,apKind,setApKind,acSkip,setAcSkip,chip,setChip,showPeriod,setShowPeriod,sheet,docTitle,docNode,doc,day,range,period,month,dayRows,
   perRows,monRows,incidents,heads,accountOf,staffFig,depList,openDep,depStaff,leadHistory,staffCount,complaints,audit,budgets,orders,debts,cashBank,closings,closeSpan,establishment,
-  belowPar,people,onDuty,vacant,wardList,onLeave,actions,todaySum,yesterdaySum,periodSum,dayMethods,outReports,anns,dels,myDelegation,mayDecide,entries,entriesTotal,entry,entryRead,statement,
+  belowPar,people,fileOf,onDuty,vacant,wardList,onLeave,actions,todaySum,yesterdaySum,periodSum,dayMethods,outReports,anns,dels,myDelegation,mayDecide,entries,entriesTotal,entry,entryRead,statement,
   alertLevel,waiting,rostersWaiting,
   inbox,decidedOps,decided,askedMore,payRunId,payRun,emergency,twoSig,fees};
 }

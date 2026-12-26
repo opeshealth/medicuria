@@ -147,10 +147,11 @@ export function upstreamRoute(route:string){
  }
 }
 const ORDER_SEARCH_KEYS:Record<string,RegExp>={q:/^[^\u0000-\u001f\u007f]{0,100}$/,patient:new RegExp("^"+U+"$","i"),kind:/^(medication|lab|imaging)$/,from:/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/,limit:/^(?:[1-9][0-9]?|1[0-9]{2}|200)$/};
-/** Only the order search takes a query: its five closed keys, each once and well formed; patient ids are lower-cased. Every other route takes none. */
-export function scopedQuery(method:"GET"|"POST",search:URLSearchParams,route?:string){
+/** Only the order search takes a query: its five closed keys, each once and well formed; patient ids are lower-cased. Every other route takes none.
+ * Typed words are asked in the body of POST /api/beds/search/orders (inBody), like the patient search. */
+export function scopedQuery(method:"GET"|"POST",search:URLSearchParams,route?:string,inBody=false){
  if(search.size===0)return new URLSearchParams();
- if(route!=="order-search"||method!=="GET")return null;
+ if(route!=="order-search"||method!=="GET"||search.has("q")&&!inBody)return null;
  const out=new URLSearchParams();
  for(const [k,v] of search){const re=ORDER_SEARCH_KEYS[k];if(!re||out.has(k)||!re.test(v))return null;out.set(k,k==="patient"?v.toLowerCase():v);}
  return out;

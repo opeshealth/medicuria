@@ -34,7 +34,7 @@ import javax.net.ssl.TrustManagerFactory;
  * list reads the requests themselves. Off unless MEDICURIA_SIGNIN_NOTICES_BASE_URL is set.
  */
 final class StaffNoticeSender {
-  /** One message: the words come from facts, the address from kind and approver. No secret and nothing about a patient. */
+  /** One message: the words come from facts, the address from kind and approver. No secret and nothing about a patient. For ACCESS, account is the access request. */
   record Notice(UUID message, UUID facility, UUID recipient, String kind, UUID account, int count, String approver, String request, String outcome,
       String person, String sender, String department, String jobsEn, String jobsFr, String reason, Instant deadline) {
     /** A message about a staff account: it has no deadline. */
@@ -94,7 +94,7 @@ final class StaffNoticeSender {
   static Text text(Notice n, boolean fr) {
     boolean many = n.count() > 1, job = "JOB".equals(n.request());
     String by = n.sender() == null ? (fr ? "Un administrateur" : "An administrator") : n.sender();
-    if ("REACTIVATE".equals(n.request()) || "CHANGE_JOB".equals(n.request())) return change(n, fr, by);
+    if ("REACTIVATE".equals(n.request()) || "CHANGE_JOB".equals(n.request()) || "ACCESS".equals(n.request())) return change(n, fr, by);
     String jobs = Objects.requireNonNullElse(fr ? n.jobsFr() : n.jobsEn(), "");
     String where = n.department() == null ? "" : (fr ? "\nService : " : "\nDepartment: ") + n.department();
     if ("REQUEST".equals(n.kind())) {
@@ -122,11 +122,14 @@ final class StaffNoticeSender {
         + (yes && !job ? fr ? "\nRemettez maintenant le mot de passe à usage unique." : "\nNow hand over the one-time password." : "");
     return new Text(title, body, link);
   }
-  /** A suspended account to open again, or a change of job or department (access_decisions_v1.sql): asked for, then answered. */
+  /** A suspended account to open again, a change of job or department (access_decisions_v1.sql), or more access for some days: asked for, then answered. */
   private static Text change(Notice n, boolean fr, String by) {
-    boolean ask = "REQUEST".equals(n.kind()), open = "REACTIVATE".equals(n.request()), yes = "APPROVED".equals(n.outcome());
-    String link = ask && "HUMAN_RESOURCES".equals(n.approver()) ? "/workforce/hr/accounts" : "/workforce/access/workforce-accounts";
-    String what = fr ? open ? "Réactivation" : "Changement de fonction ou de service" : open ? "Reactivation" : "Change of job or department";
+    boolean ask = "REQUEST".equals(n.kind()), open = "REACTIVATE".equals(n.request()), more = "ACCESS".equals(n.request()), yes = "APPROVED".equals(n.outcome());
+    // An access request has its own list, for Human Resources and for the administrators. The administrators' list shares its address with
+    // Onboarding: the request's id opens the list (AdminItScreen.tsx). M37 refuses a link with ?view=, and a refused notice is never sent again.
+    boolean hr = ask && "HUMAN_RESOURCES".equals(n.approver());
+    String link = more ? hr ? "/workforce/hr/list/access" : "/workforce/access/account-onboarding-and-verification?record=" + n.account() : hr ? "/workforce/hr/accounts" : "/workforce/access/workforce-accounts";
+    String what = more ? fr ? "Demande d’accès" : "Access request" : fr ? open ? "Réactivation" : "Changement de fonction ou de service" : open ? "Reactivation" : "Change of job or department";
     if (n.count() > 1) return new Text(what + (fr ? " : " : ": ") + n.count() + (fr ? ask ? " demandes à approuver" : " réponses" : ask ? " requests to approve" : " answers"),
         fr ? ask ? by + " demande votre approbation." : by + " a répondu à vos demandes." : ask ? by + " asks for your approval." : by + " answered your requests.", link);
     String state = fr ? ask ? " à approuver : " : yes ? " : demande approuvée, " : " : demande refusée, " : ask ? " to approve: " : yes ? ": request approved, " : ": request refused, ";
@@ -142,7 +145,7 @@ final class StaffNoticeSender {
     List<Notice> due = new ArrayList<>();
     UUID c = cell.get();
     identity.inTx(c, db -> {
-      try (var s = db.prepareStatement("SELECT e->>'message',e->>'facility',e->>'recipient',e->>'kind',e->>'account',e->>'count',f->>'approver',f->>'request',f->>'outcome',"
+      try (var s = db.prepareStatement("SELECT e->>'message',e->>'facility',e->>'recipient',e->>'kind',COALESCE(f->>'access',e->>'account'),e->>'count',f->>'approver',f->>'request',f->>'outcome',"
           + "f->>'person',f->>'sender',f->>'department',"
           + "(SELECT string_agg((j->>'en')||CASE WHEN (j->>'head')::boolean THEN ' (head of department)' ELSE '' END,', ') FROM jsonb_array_elements(f->'jobs') j),"
           + "(SELECT string_agg((j->>'fr')||CASE WHEN (j->>'head')::boolean THEN ' (chef de service)' ELSE '' END,', ') FROM jsonb_array_elements(f->'jobs') j),"

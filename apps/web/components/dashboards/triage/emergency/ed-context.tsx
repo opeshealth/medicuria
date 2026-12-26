@@ -6,11 +6,14 @@ import {AlertTriangle,ArrowRight,Lock,Siren,Stethoscope,type LucideIcon} from "l
 import Link from "next/link";
 import type {StateProps} from "../../kit";
 import {Pill,useDw,type PillTone} from "../../dw/dw";
+import {useMayRead} from "../../../../lib/app-shell/viewer-access";
 import {isEncounterNavigation} from "../../../encounters/encounter-context";
 import {setPatientHandoff} from "../../../encounters/patient-handoff";
 import {workspaceNavigationIntent} from "../../../../lib/app-shell/navigation-intent";
 import {SCREENS,caseRoute,durationText,queueRowTone,screenRoute,waitMinutes,type AcuityLabel,type QueueRow} from "../../../../lib/dashboards/triage.mjs";
 import {WAITING_TEXT,type OpenedArrival,type WaitingArrival} from "../../../../lib/triage/waiting-arrivals.mjs";
+import {showsEmergency} from "../../../../lib/triage/waiting-arrivals.mjs";
+import {waitsForPayment} from "../../../../lib/triage/next-patient.mjs";
 import {BEING_TRIAGED,WAITS_DOCTOR,stepWords,triageStepOf} from "../../../../lib/triage/emergency-record.mjs";
 import type {EmText,Lang} from "./emergency-text";
 import type {Role,View} from "./ed-config";
@@ -45,9 +48,11 @@ export function hasLeft(r:QueueRow,c:EdCaseState|undefined):boolean{
  return finished(c)||(LEFT.has(r.stage)&&!(c&&(c.stage||c.outcome)));
 }
 
+/** An emergency on the record, or one that reception sent and nobody has looked at yet. */
+export const waitingEmergency=(r:QueueRow)=>r.emergency||!r.priorityCode&&BEFORE_CALL.has(r.stage)&&showsEmergency(r);
 /** Colour from what is stored: the emergency flag, else the rank of the priority in the hospital's own policy. Never from the word. */
 export function priorityTone(r:QueueRow,labels:AcuityLabel[]|null|undefined):PillTone{
- if(r.emergency)return "crit";
+ if(waitingEmergency(r))return "crit";
  if(!r.priorityCode)return "warn";
  const i=(labels??[]).findIndex(l=>l.code===r.priorityCode);
  return i<0?"rou":i<2?"urg":i===2?"warn":"rou";
@@ -59,19 +64,19 @@ export function stageTone(r:QueueRow):PillTone{
  if(BEING_STAGES.has(r.stage))return "rou";
  return "warn";
 }
-export const isUrgentRow=(r:QueueRow)=>queueRowTone(r)==="urgent"||r.safetyHold||r.manualEscalation;
+export const isUrgentRow=(r:QueueRow)=>queueRowTone(r)==="urgent"||waitingEmergency(r)&&BEFORE_CALL.has(r.stage)||r.safetyHold||r.manualEscalation;
 const qs=(screen:string,caseId:string,patientId:string)=>screenRoute(screen)+"?"+new URLSearchParams({patient:patientId,case:caseId}).toString();
-/** The existing screen that does the next step for this row. */
+/** The existing screen that does the next step for this row. Before the triage is signed that is the triage form of this patient: it calls and starts by itself. */
 export function targetOf(r:QueueRow){
- if(BEFORE_CALL.has(r.stage))return qs(SCREENS.queue,r.caseId,r.patientId);
+ if(BEFORE_CALL.has(r.stage))return qs(SCREENS.assess,r.caseId,r.patientId);
  if(DOCTOR_STAGES.has(r.stage))return qs(SCREENS.handover,r.caseId,r.patientId);
  return caseRoute(r.caseId,r.patientId);
 }
 export const reassessHref=(r:QueueRow)=>qs(SCREENS.reassess,r.caseId,r.patientId);
 
 /**
- * The "Triage" press for a patient registered at reception: opens the triage case (one case however often it is pressed), then the triage queue on
- * that patient. A refusal is said beside the button.
+ * The "Triage" press for a patient registered at reception: opens the triage case (one case however often it is pressed), then the triage form of
+ * that patient, in the same press. A refusal is said beside the button.
  */
 function TriageArrival({a,label,primary,icon:I=Stethoscope}:{a:WaitingArrival;label:string;primary?:boolean;icon?:LucideIcon}){
  const ed=useEd(),router=useRouter();
@@ -82,7 +87,7 @@ function TriageArrival({a,label,primary,icon:I=Stethoscope}:{a:WaitingArrival;la
   const answer=await ed.openArrival(a);
   if(answer.kind!=="opened"){setSaid(WAITING_TEXT[ed.L][answer.kind]);setBusy(false);ed.reload();return;}
   setPatientHandoff(a.patientId);
-  router.push(qs(SCREENS.queue,answer.caseId,a.patientId));
+  router.push(qs(SCREENS.assess,answer.caseId,a.patientId));
  }
  return <><button type="button" className={(primary?"button-primary":"button-secondary")+" b"} disabled={busy} aria-busy={busy||undefined} data-triage-arrival-open="" onClick={()=>void press()}><I aria-hidden="true"/><span>{label}</span></button>
   {said&&<small role="alert">{said}</small>}</>;
@@ -94,19 +99,23 @@ export function OpenLink({href,patientId,label,primary,icon:I=ArrowRight}:{href:
 }
 /** The one triage button of the record: the step this patient is at, on the screen that does it. Nothing once the triage is signed. */
 export function StepLink({r}:{r:QueueRow}){
- const ed=useEd(),at=triageStepOf(r);
- return at&&<OpenLink primary icon={Stethoscope} href={qs(at.screen==="assess"?SCREENS.assess:SCREENS.queue,r.caseId,r.patientId)} patientId={r.patientId} label={stepWords(at.step,ed.L)}/>;
+ const ed=useEd(),at=triageStepOf(r),mayTriage=useMayRead("triageEntry");
+ return at&&mayTriage&&<OpenLink primary icon={Stethoscope} href={qs(at.step==="held"?SCREENS.queue:SCREENS.assess,r.caseId,r.patientId)} patientId={r.patientId} label={stepWords(at.step,ed.L)}/>;
 }
 /** The drawn "Open" button of a row: opens the emergency patient file of this workspace. */
 export function OpenCase({r,label}:{r:QueueRow;label?:string}){
  const ed=useEd(),waiting=ed.arrivals.get(r.caseId);
  // Not in the triage queue yet: there is no file to open before the triage starts.
  if(waiting)return <TriageArrival a={waiting} label={ed.L==="fr"?"Trier":"Triage"} primary/>;
- return <button type="button" className="button-secondary b" onClick={()=>ed.go("patients",{case:r.caseId,patient:r.patientId,tab:null,key:null})}><ArrowRight aria-hidden="true"/><span>{label??ed.t.open}</span></button>;
+ const open=<button type="button" className="button-secondary b" onClick={()=>ed.go("patients",{case:r.caseId,patient:r.patientId,tab:null,key:null})}><ArrowRight aria-hidden="true"/><span>{label??ed.t.open}</span></button>;
+ // The triage nurse presses "Triage" and the form opens; the file stays beside it.
+ const at=ed.role==="triage"&&!r.safetyHold&&!r.paused?triageStepOf(r):null;
+ return at?<>{waitsForPayment(r)&&<Pill tone="warn">{ed.L==="fr"?"En attente de paiement":"Waiting for payment"}</Pill>}<OpenLink primary icon={Stethoscope} href={qs(SCREENS.assess,r.caseId,r.patientId)} patientId={r.patientId} label={ed.L==="fr"?"Trier":"Triage"}/>{open}</>:open;
 }
 export function PriorityPill({r}:{r:QueueRow}){
  const ed=useEd();
- return r.emergency||r.priorityCode?<Pill tone={priorityTone(r,ed.labels)} icon={r.emergency?Siren:undefined}>{r.emergency&&!r.priorityCode?ed.t.emergencyWord:ed.priorityName(r.priorityCode)}</Pill>:<Pill tone="warn">{ed.t.notTriaged}</Pill>;
+ const urgent=waitingEmergency(r);
+ return urgent||r.priorityCode?<Pill tone={priorityTone(r,ed.labels)} icon={urgent?Siren:undefined}>{urgent&&!r.priorityCode?ed.t.emergencyWord:ed.priorityName(r.priorityCode)}</Pill>:<Pill tone="warn">{ed.t.notTriaged}</Pill>;
 }
 export function StagePill({r}:{r:QueueRow}){
  const {t,L,states}=useEd();

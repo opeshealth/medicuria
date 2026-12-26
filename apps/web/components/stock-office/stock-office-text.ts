@@ -272,7 +272,14 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
    ],
    "lists": [
     {
-     "cols": []
+     "cols": [
+      "Record",
+      "Partner",
+      "Item",
+      "Due",
+      "Status",
+      ""
+     ]
     }
    ],
    "empty": "No loan or consignment recorded",
@@ -295,7 +302,14 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
    ],
    "lists": [
     {
-     "cols": []
+     "cols": [
+      "Dossier",
+      "Partenaire",
+      "Article",
+      "Échéance",
+      "État",
+      ""
+     ]
     }
    ],
    "empty": "Aucun prêt ni consignation",
@@ -754,7 +768,14 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
    ],
    "lists": [
     {
-     "cols": []
+     "cols": [
+      "Return",
+      "Supplier",
+      "Item",
+      "Quantity",
+      "Value",
+      ""
+     ]
     }
    ],
    "empty": "No supplier return yet",
@@ -773,7 +794,14 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
    ],
    "lists": [
     {
-     "cols": []
+     "cols": [
+      "Retour",
+      "Fournisseur",
+      "Article",
+      "Quantité",
+      "Valeur",
+      ""
+     ]
     }
    ],
    "empty": "Aucun retour fournisseur",
@@ -1044,7 +1072,14 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
    "sub": "Expired, damaged or recalled stock is destroyed with a witness and a certificate",
    "lists": [
     {
-     "cols": []
+     "cols": [
+      "Disposal",
+      "Item and batch",
+      "Quantity",
+      "Value",
+      "Status",
+      ""
+     ]
     }
    ],
    "missing": "no disposal workflow or certificate exists yet."
@@ -1054,7 +1089,14 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
    "sub": "Le stock périmé, endommagé ou rappelé est détruit devant témoin, avec un certificat",
    "lists": [
     {
-     "cols": []
+     "cols": [
+      "Élimination",
+      "Article et lot",
+      "Quantité",
+      "Valeur",
+      "État",
+      ""
+     ]
     }
    ],
    "missing": "aucun circuit de destruction ni certificat n’existe encore."
@@ -1075,7 +1117,13 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
    ],
    "lists": [
     {
-     "cols": []
+     "cols": [
+      "Complaint",
+      "Item",
+      "Supplier",
+      "Status",
+      ""
+     ]
     }
    ],
    "empty": "No complaint recorded",
@@ -1095,7 +1143,13 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
    ],
    "lists": [
     {
-     "cols": []
+     "cols": [
+      "Réclamation",
+      "Article",
+      "Fournisseur",
+      "État",
+      ""
+     ]
     }
    ],
    "empty": "Aucune réclamation",
@@ -2012,10 +2066,10 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
    "lists": [
     {
      "cols": [
-      "Item or account",
-      "Reference",
-      "Par level",
-      "In cupboard",
+      "Department",
+      "Movement",
+      "Issued",
+      "Returned",
       "Difference",
       "State",
       ""
@@ -2051,10 +2105,10 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
    "lists": [
     {
      "cols": [
-      "Article ou compte",
-      "Référence",
-      "Niveau de dotation",
-      "Dans l’armoire",
+      "Service",
+      "Mouvement",
+      "Servi",
+      "Rendu",
       "Écart",
       "État",
       ""

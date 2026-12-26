@@ -334,12 +334,13 @@ public final class IncidentJdbc {
  }
 
  /** scope=mine: the caller's own reports (incident:read or incident:report). scope=unit: every report of the caller's facility
-  *  (incident:read_unit). scope=assigned: the reports given to the caller to follow up, whoever wrote them (same rights as mine).
+  *  (incident:read_unit). scope=assigned: the reports given to the caller to follow up, whoever wrote them. It needs no
+  *  incident right: the assignment itself is the right, and the query returns only the rows given to the caller now.
   *  The facility scope comes from the session row scope, never from a client-sent id. */
  public Map<String,Object> list(TrustedAccessContext a,String scope,int limit){
   boolean unit="unit".equals(scope),assigned="assigned".equals(scope);
   if(unit)NursingDb.need(a,"incident:read_unit");
-  else if(!a.capabilities().contains("incident:read")&&!a.capabilities().contains("incident:report"))throw new Refused("permission_denied");
+  else if(!assigned&&!a.capabilities().contains("incident:read")&&!a.capabilities().contains("incident:report"))throw new Refused("permission_denied");
   if(limit<1||limit>100)throw new Refused("invalid_limit");
   return NursingDb.tx(connections.forActor(a),c->{
    // m10.doctor.mayReportIncidents: a doctor's own list. An incident somebody gave to the doctor stays readable: the setting is about reporting.

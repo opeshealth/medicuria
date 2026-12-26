@@ -23,10 +23,14 @@ public class WorklistService {
  public record Query(String ward,String mealStatus,String orderStatus,Boolean allergy,Boolean fasting,Boolean exception,
    String q,String sort,String dir,int page,int size){}
 
- private static final String BASE=
+ private static final String LINES=
   " FROM medicuria_nutrition.patient_context pc"+
   " LEFT JOIN medicuria_nutrition.dietary_orders o ON o.patient_ref=pc.patient_ref AND o.status='APPROVED'"+
-  " LEFT JOIN medicuria_nutrition.allergy_snapshots al ON al.patient_ref=pc.patient_ref AND al.withdrawal_state IS NULL"+
+  // A list in words counts for the diet that a person confirmed against exactly this version (see Safety).
+  " LEFT JOIN medicuria_nutrition.allergy_snapshots al ON al.patient_ref=pc.patient_ref AND (al.withdrawal_state IS NULL OR (%WORDS% AND al.withdrawal_state='WITHDRAWN'"+
+  "  AND al.allergy_words_version=al.source_version AND o.allergy_words_confirmed IS NOT NULL AND o.reconciled_allergy_version=al.source_version))"+
+  // The words themselves are always shown, confirmed or not.
+  " LEFT JOIN medicuria_nutrition.allergy_snapshots aw ON aw.patient_ref=pc.patient_ref AND aw.withdrawal_state='WITHDRAWN' AND aw.allergy_words_version=aw.source_version"+
   " LEFT JOIN LATERAL (SELECT f.ends_at,f.reason_code,f.instruction_ref,f.source_version,f.origin FROM medicuria_nutrition.fasting_instructions f WHERE f.patient_ref=pc.patient_ref"+
   "  AND f.status='ACTIVE' AND f.starts_at<=? AND (f.ends_at IS NULL OR f.ends_at>?) ORDER BY f.ends_at DESC NULLS FIRST LIMIT 1) fa ON true"+
   " LEFT JOIN LATERAL (SELECT ms.id,ms.status,ms.meal_type,ms.meal_date,ms.hold_reason,ms.updated_at FROM medicuria_nutrition.meal_services ms"+
@@ -51,6 +55,7 @@ public class WorklistService {
   Instant now=db.clock.instant();
   java.sql.Timestamp t=java.sql.Timestamp.from(now);
   return db.scoped(a,()->{
+   String BASE=LINES.replace("%WORDS%",Safety.acceptsWords(db)?"true":"false");
    // SQL mirror of the domain gate, for filtering/paging only. Row-level codes come from Domain.evaluate.
    String exc="(o.id IS NULL OR al.patient_ref IS NULL OR "+(Safety.acceptsWardNews(db)?"GREATEST(al.verified_at,al.ward_news_at)":"al.verified_at")+" < ?::timestamptz - make_interval(secs => ?) "+
     "OR (o.reconciled_allergy_version IS NOT NULL AND al.source_version > o.reconciled_allergy_version) "+
@@ -64,7 +69,7 @@ public class WorklistService {
    if(q.mealStatus()!=null){w.append(" AND lm.status=?");args.add(q.mealStatus());}
    if("NONE".equals(q.orderStatus()))w.append(" AND o.id IS NULL");else if(q.orderStatus()!=null)w.append(" AND o.status=?");
    if(q.orderStatus()!=null&&!"NONE".equals(q.orderStatus()))args.add(q.orderStatus());
-   if(q.allergy()!=null)w.append(q.allergy()?" AND cardinality(al.allergen_codes)>0":" AND (al.patient_ref IS NULL OR cardinality(al.allergen_codes)=0)");
+   if(q.allergy()!=null)w.append(q.allergy()?" AND (cardinality(al.allergen_codes)>0 OR aw.patient_ref IS NOT NULL)":" AND aw.patient_ref IS NULL AND (al.patient_ref IS NULL OR cardinality(al.allergen_codes)=0)");
    if(q.fasting()!=null)w.append(q.fasting()?" AND fa.reason_code IS NOT NULL":" AND fa.reason_code IS NULL");
    if(q.exception()!=null){
     w.append(q.exception()?" AND ":" AND NOT ").append(exc);args.add(t);args.add((double)staleBefore);
@@ -78,7 +83,7 @@ public class WorklistService {
    List<Map<String,Object>> rows=db.rows("SELECT pc.patient_ref,pc.patient_label,pc.ward_code,pc.bed_code,pc.identity_version,pc.ward_diet,pc.ward_diet_at,"+
     "o.id AS order_id,o.status AS order_status,o.diet_category,o.texture,o.restrictions,o.excluded_allergens,o.meal_timing,o.special_instructions,"+
     "o.version AS order_version,o.approved_at,o.effective_to,o.reconciled_allergy_version,"+
-    "al.allergen_codes,al.no_known_allergies,al.source_version AS allergy_version,al.verified_at AS allergy_verified_at,al.ward_news_at AS allergy_news_at,"+
+    "al.allergen_codes,al.no_known_allergies,al.source_version AS allergy_version,al.verified_at AS allergy_verified_at,al.ward_news_at AS allergy_news_at,aw.allergy_words,aw.source_version AS allergy_words_version,"+
     "fa.reason_code AS fasting_reason,fa.ends_at AS fasting_until,fa.instruction_ref AS fasting_ref,fa.source_version AS fasting_version,fa.origin AS fasting_origin,"+
     "lm.id AS meal_id,lm.status AS meal_status,lm.meal_type,lm.meal_date,lm.hold_reason,lm.updated_at AS meal_updated_at,inc.n AS open_incidents,"+
     exc+" AS has_exception,count(*) OVER() AS total_count"+BASE+w+
@@ -113,6 +118,7 @@ public class WorklistService {
    Map<String,Object> out=new LinkedHashMap<>(pc);
    out.put("orders",db.rows("SELECT * FROM medicuria_nutrition.dietary_orders WHERE patient_ref=? ORDER BY created_at DESC,id LIMIT 20",patient));
    out.put("allergies",db.rows("SELECT allergen_codes,no_known_allergies,source_version,verified_at FROM medicuria_nutrition.allergy_snapshots WHERE patient_ref=? AND withdrawal_state IS NULL",patient));
+   out.put("allergiesInWords",db.rows("SELECT allergy_words,source_version,verified_at FROM medicuria_nutrition.allergy_snapshots WHERE patient_ref=? AND withdrawal_state='WITHDRAWN' AND allergy_words_version=source_version",patient));
    out.put("fasting",db.rows("SELECT instruction_ref,status,reason_code,starts_at,ends_at,source_version,origin FROM medicuria_nutrition.fasting_instructions WHERE patient_ref=? ORDER BY starts_at DESC LIMIT 20",patient));
    out.put("meals",db.rows("SELECT id,meal_date,meal_type,status,hold_reason,diet_category,texture,updated_at,version FROM medicuria_nutrition.meal_services WHERE patient_ref=? ORDER BY meal_date DESC,updated_at DESC LIMIT 30",patient));
    return out;

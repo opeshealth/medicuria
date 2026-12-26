@@ -65,6 +65,15 @@ final class StayDetailsPgIntegrationTest {
   }
   var inScope=SafetyPgFixture.seeing(f.who(Set.of("nursing_task:perform","bed:read")),patient);
   assertEquals(patient,tx(inScope,c->StayDetails.patientOfOpenEncounter(c,inScope,open)));
+  assertNull(tx(inScope,c->StayDetails.read(c,inScope,open,patient,null,now)).get("requestedReason"),"nobody asked yet");
+  try(Connection c=SafetyPgFixture.admin()){
+   int rev=0;for(String why:List.of("Fever","Severe malaria, needs a drip"))
+    SafetyPgFixture.exec(c,"INSERT INTO admission_request_details(tenant_id,facility_id,encounter_id,revision,command_id,patient_id,reason,content_digest,recorded_by,recorded_at) VALUES(?,?,?,?,?,?,?,?,?,now())",
+     f.tenant,f.fac,open,++rev,UUID.randomUUID(),patient,why,"0".repeat(64),inScope.actorId());
+  }
+  var asked=tx(inScope,c->StayDetails.read(c,inScope,open,patient,null,now));
+  assertEquals("Severe malaria, needs a drip",asked.get("requestedReason"),"the doctor's latest reason");
+  assertNull(asked.get("details"),"the ward has written nothing itself");
   var change=new StayDetails.Change(UUID.randomUUID(),0,"Severe malaria",inScope.actorId(),"","","FULL_TREATMENT");
   assertEquals(1,tx(inScope,c->StayDetails.record(c,inScope,open,patient,change,now)).revision(),"written at request time, before any bed");
   var outOfScope=f.who(Set.of("nursing_task:perform","bed:read"));

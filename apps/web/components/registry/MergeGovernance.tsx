@@ -12,6 +12,7 @@ import act from "../shared-pickers/actions.module.css";
 import {Check,Eye,RefreshCw,Undo2,X} from "lucide-react";
 import ps from "./patient-search.module.css";
 import {recordNumber,sexLabel} from "../../lib/registry/patient-search";
+import {closedRecord,mergesToUndo} from "../../lib/registry/merge-undo";
 import {EVIDENCE_KINDS,MERGE_DECISION_REASONS,describeEvidence,evidenceRef,inList} from "../../lib/registry/governed-codes";
 import {useConfirmDialog} from "../dashboards/kit";
 
@@ -22,12 +23,13 @@ type Locale="en"|"fr";
 type QueueMerge={requestId:string;sourcePatientId:string;targetPatientId:string;evidenceRef:string;requestedAt:string;openWork?:Record<string,number>};
 type QueueUnmerge={requestId:string;sourcePatientId:string;targetPatientId:string;restoreStatus:string;evidenceRef:string;requestedAt:string};
 type Queue={merges:QueueMerge[];unmerges:QueueUnmerge[]};
-type Lineage={merges:{requestId:string;targetPatientId:string;status:string;requestedAt:string;decidedAt:string|null;decisionReason:string|null}[];
- unmerges:{requestId:string;mergeRequestId:string;targetPatientId:string;status:string;restoreStatus:string;evidenceRef:string;requestedBy:string;requestedAt:string;decidedAt:string|null;decisionReason:string|null}[]};
+type Lineage={merges:{requestId:string;sourcePatientId:string;targetPatientId:string;status:string;requestedAt:string;decidedAt:string|null;decisionReason:string|null}[];
+ unmerges:{requestId:string;mergeRequestId:string;sourcePatientId:string;targetPatientId:string;status:string;restoreStatus:string;evidenceRef:string;requestedBy:string;requestedAt:string;decidedAt:string|null;decisionReason:string|null}[]};
 const dict={
  en:{openNow:"Work was opened on the record to be closed since you read this request. Read it below, then decide again.",open:"Still open on the record to be closed: {w}. No sample, dose, call or transfer can be recorded on it after the merge. Finish or cancel this work first, or approve and start it again on the record that remains.",queue:"Requests awaiting a decision",refresh:"Refresh",mergeRow:"Merge",unmergeRow:"Unmerge",empty:"No requests awaiting a decision.",denied:"Your role cannot view the decision queue.",unavailable:"Decision queue unavailable.",choose:"Choose",source:"Source",target:"Target",restore:"Restores status",evidence:"Evidence",requested:"Requested",
   decision:"Decision reason code",approve:"Approve",reject:"Reject",pick:"Select a request and enter a decision reason code.",done:"The server accepted the decision.",refused:"Refused: ",
   lineage:"Merge and unmerge lineage",lineageNone:"No merge history for this patient.",lineagePick:"Select a patient to read the lineage.",status:"Status",decided:"Decided",
+  undoWhich:"Merge to undo",noUndo:"This patient has no merge to undo.",
   unmergeTitle:"Request unmerge",unmergeNote:"Unmerge reverses an approved merge of the selected patient. A different person must approve it. No clinical records are moved by this action.",show:"Show the effect",needPreview:"Show the effect of the reversal first, and read it.",stale:"The records changed since you read the effect. It was read again; check it before you go on.",evidenceLabel:"Evidence reference",needEvidence:"Enter a valid evidence reference.",needMerged:"Select a merged patient first.",request:"Request unmerge",
   compare:"Patients in this request",sourceSide:"Record to be merged (closed)",targetSide:"Record that remains",name:"Name",dob:"Date of birth",sex:"Sex",record:"Record no.",identity:"Identity status",unknownName:"Name not recorded",unreadable:"This record could not be read. Do not decide until both patients are shown.",
   confirmApprove:"Approve merging {a} into {b}? {a}'s record will be closed and its care continues under {b}.",confirmReject:"Reject the request to merge {a} into {b}?",confirmApproveUn:"Approve reversing the merge of {a} from {b}?",confirmRejectUn:"Reject the request to reverse the merge of {a} from {b}?",
@@ -35,6 +37,7 @@ const dict={
  fr:{openNow:"Du travail a été ouvert sur le dossier à fermer depuis votre lecture. Lisez-le ci-dessous, puis décidez de nouveau.",open:"Encore ouvert sur le dossier à fermer : {w}. Aucun prélèvement, dose, appel ou transfert ne pourra y être enregistré après la fusion. Terminez ou annulez d’abord ce travail, ou approuvez puis recommencez-le sur le dossier conservé.",queue:"Demandes en attente de décision",refresh:"Actualiser",mergeRow:"Fusion",unmergeRow:"Annulation de fusion",empty:"Aucune demande en attente de décision.",denied:"Votre rôle ne permet pas de voir la file de décision.",unavailable:"File de décision indisponible.",choose:"Choisir",source:"Source",target:"Cible",restore:"Statut restauré",evidence:"Preuve",requested:"Demandée",
   decision:"Code du motif de décision",approve:"Approuver",reject:"Rejeter",pick:"Choisissez une demande et saisissez un code de motif.",done:"Le serveur a accepté la décision.",refused:"Refusé : ",
   lineage:"Historique des fusions et annulations",lineageNone:"Aucun historique de fusion pour ce patient.",lineagePick:"Choisissez un patient pour lire l'historique.",status:"Statut",decided:"Décidée",
+  undoWhich:"Fusion à annuler",noUndo:"Ce patient n’a pas de fusion à annuler.",
   unmergeTitle:"Demander l'annulation de la fusion",unmergeNote:"L'annulation inverse une fusion approuvée du patient sélectionné. Une autre personne doit l'approuver. Cette action ne déplace aucun dossier clinique.",show:"Afficher l'effet",needPreview:"Affichez d'abord l'effet de l'annulation et lisez-le.",stale:"Les dossiers ont changé depuis votre lecture. L'effet a été relu ; vérifiez-le avant de continuer.",evidenceLabel:"Référence de la preuve",needEvidence:"Saisissez une référence de preuve valide.",needMerged:"Choisissez d'abord un patient fusionné.",request:"Demander l'annulation",
   compare:"Patients de cette demande",sourceSide:"Dossier à fusionner (fermé)",targetSide:"Dossier conservé",name:"Nom",dob:"Date de naissance",sex:"Sexe",record:"N° de dossier",identity:"Statut d'identité",unknownName:"Nom non enregistré",unreadable:"Ce dossier n'a pas pu être lu. Ne décidez pas tant que les deux patients ne sont pas affichés.",
   confirmApprove:"Approuver la fusion de {a} dans {b} ? Le dossier de {a} sera fermé et ses soins se poursuivent sous {b}.",confirmReject:"Rejeter la demande de fusion de {a} dans {b} ?",confirmApproveUn:"Approuver l'annulation de la fusion de {a} depuis {b} ?",confirmRejectUn:"Rejeter la demande d'annulation de la fusion de {a} depuis {b} ?",
@@ -90,8 +93,10 @@ export function MergeGovernance({lang,source,selected,onSelect}:{lang:Locale;sou
   if(epoch===lineageEpoch.current)setLineage(r.ok?r.data:null);
  },[source]);
  useEffect(()=>{setLineage(null);void loadLineage();},[loadLineage]);
+ // The search shows the record that was kept; a merge is undone by the record it closed.
+ const [undoId,setUndoId]=useState(""),undoable=mergesToUndo(source,lineage),closed=closedRecord(undoable,undoId);
  const people=usePeople([...(queue?.merges??[]).flatMap(m=>[m.sourcePatientId,m.targetPatientId]),...(queue?.unmerges??[]).flatMap(m=>[m.sourcePatientId,m.targetPatientId]),
-  ...(lineage?.merges??[]).map(m=>m.targetPatientId),...(lineage?.unmerges??[]).map(m=>m.targetPatientId)]);
+  ...[...(lineage?.merges??[]),...(lineage?.unmerges??[])].flatMap(m=>[m.sourcePatientId,m.targetPatientId])]);
  const person=(id:string)=>{const p=people[id];return p&&p!=="failed"?p:null;};
  const nameOf=(id:string)=>{const p=person(id);return (p?.legalName??t.unknownName)+" ("+t.record+" "+recordNumber(id)+")";};
  const shown=kind==="unmerge"&&selected?queue?.unmerges.find(u=>u.requestId===selected)?.sourcePatientId??"":source;
@@ -105,7 +110,7 @@ export function MergeGovernance({lang,source,selected,onSelect}:{lang:Locale;sou
   if(r.ok&&r.data.sourcePatientId!==patient){setNotice(t.refused+serverMessage("invalid_response",lang));return;}
   if(r.ok){setPreview(r.data);if(stale)setNotice(t.stale);}else setNotice(t.refused+serverMessage(r.error,lang));
  };
- useEffect(()=>{previewEpoch.current++;setPreview(null);},[source,selected,kind]);
+ useEffect(()=>{previewEpoch.current++;setPreview(null);},[source,closed,selected,kind]);
  const impactFor=(patient:string)=>preview&&preview.sourcePatientId===patient?preview.impactDigest:null;
  const send=async(route:string,body:object,after:()=>void,patient="",intent="")=>{
   if(busy)return;
@@ -139,13 +144,13 @@ export function MergeGovernance({lang,source,selected,onSelect}:{lang:Locale;sou
   void send((kind==="merge"?"merge-decision/":"unmerge-decision/")+selected,{commandId:intentId(intent),approve,reasonCode:why,...(work?{openWorkSeen:true}:{}),...(impactDigest?{impactDigest}:{})},()=>{onSelect("");setWhy("");},shown,intent);
  };
  const requestUnmerge=()=>{
-  if(!source){setNotice(t.needMerged);return;}
+  if(!closed){setNotice(t.needMerged);return;}
   const proof=evidenceRef(proofKind,proofNo);
   if(!proof||!evidence.test(proof)){setNotice(t.needEvidence);return;}
-  const impactDigest=impactFor(source);
+  const impactDigest=impactFor(closed);
   if(!impactDigest){setNotice(t.needPreview);return;}
-  const intent=["unmerge-request",source,proof,impactDigest].join("|");
-  void send("unmerge-request",{commandId:intentId(intent),sourcePatientId:source,evidenceRef:proof,impactDigest},()=>{setProofKind("");setProofNo("");},source,intent);
+  const intent=["unmerge-request",closed,proof,impactDigest].join("|");
+  void send("unmerge-request",{commandId:intentId(intent),sourcePatientId:closed,evidenceRef:proof,impactDigest},()=>{setProofKind("");setProofNo("");},closed,intent);
  };
  const side=(title:string,id:string)=>{const p=people[id];return <div className={styles.panel} data-merge-side={title}>
   <h3>{title}</h3>{p==="failed"?<p role="alert">{t.unreadable}</p>:!p?<p className={styles.muted}>…</p>:
@@ -172,14 +177,16 @@ export function MergeGovernance({lang,source,selected,onSelect}:{lang:Locale;sou
   <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
   <h2>{t.lineage}</h2>
   {!source?<p className={styles.muted}>{t.lineagePick}</p>:!lineage||(!lineage.merges.length&&!lineage.unmerges.length)?<p className={styles.muted}>{t.lineageNone}</p>:
-   <ul data-merge-lineage={source}>{lineage.merges.map(m=><li key={m.requestId}>{t.mergeRow} → {nameOf(m.targetPatientId)} · {stateLabel(m.status,lang)} · {t.requested} {when(m.requestedAt,lang)} · {t.decided} {when(m.decidedAt,lang)}{m.decisionReason?" · "+m.decisionReason:""}</li>)}
-    {lineage.unmerges.map(m=><li key={m.requestId}>{t.unmergeRow} → {nameOf(m.targetPatientId)} · {stateLabel(m.status,lang)} · {t.restore}: {stateLabel(m.restoreStatus,lang)} · {t.requested} {when(m.requestedAt,lang)} · {t.decided} {when(m.decidedAt,lang)}{m.decisionReason?" · "+m.decisionReason:""}</li>)}</ul>}
+   <ul data-merge-lineage={source}>{lineage.merges.map(m=><li key={m.requestId}>{t.mergeRow}: {nameOf(m.sourcePatientId)} → {nameOf(m.targetPatientId)} · {stateLabel(m.status,lang)} · {t.requested} {when(m.requestedAt,lang)} · {t.decided} {when(m.decidedAt,lang)}{m.decisionReason?" · "+m.decisionReason:""}</li>)}
+    {lineage.unmerges.map(m=><li key={m.requestId}>{t.unmergeRow}: {nameOf(m.sourcePatientId)} → {nameOf(m.targetPatientId)} · {stateLabel(m.status,lang)} · {t.restore}: {stateLabel(m.restoreStatus,lang)} · {t.requested} {when(m.requestedAt,lang)} · {t.decided} {when(m.decidedAt,lang)}{m.decisionReason?" · "+m.decisionReason:""}</li>)}</ul>}
   <h2>{t.unmergeTitle}</h2><p className={styles.muted}>{t.unmergeNote}</p>
-  <div className={styles.actions}><button className={act.secondary} type="button" disabled={busy||!source} onClick={()=>void loadPreview(source)}><Eye className={ps.icon} size={20} aria-hidden="true"/>{t.show}</button></div>
+  {source&&lineage&&(undoable.length===0?<p className={styles.muted}>{t.noUndo}</p>:<label className={styles.field} htmlFor="mg-undo">{t.undoWhich}<select id="mg-undo" value={undoable.find(m=>m.sourcePatientId===closed)?.requestId??""} onChange={e=>setUndoId(e.target.value)}>
+   {undoable.length>1&&<option value="">—</option>}{undoable.map(m=><option key={m.requestId} value={m.requestId}>{nameOf(m.sourcePatientId)+" → "+nameOf(m.targetPatientId)}</option>)}</select></label>)}
+  <div className={styles.actions}><button className={act.secondary} type="button" disabled={busy||!closed} onClick={()=>void loadPreview(closed)}><Eye className={ps.icon} size={20} aria-hidden="true"/>{t.show}</button></div>
   {!(kind==="unmerge"&&selected)&&preview&&<ReversalImpact lang={lang} preview={preview}/>}
   <div className={styles.grid}><label className={styles.field} htmlFor="mg-proof-kind">{t.evidenceKind}<select id="mg-proof-kind" value={proofKind} onChange={e=>setProofKind(e.target.value)}><option value="">{t.chooseReason}</option>{EVIDENCE_KINDS.map(c=><option key={c.code} value={c.code}>{lang==="fr"?c.fr:c.en}</option>)}</select></label>
    <label className={styles.field} htmlFor="mg-proof">{t.documentNumber}<input id="mg-proof" value={proofNo} maxLength={160} spellCheck={false} autoComplete="off" onChange={e=>setProofNo(e.target.value)}/></label></div>
-  <div className={styles.actions}><button type="button" disabled={busy||!source} onClick={requestUnmerge}><Undo2 className={ps.icon} size={20} aria-hidden="true"/>{t.request}</button></div>
+  <div className={styles.actions}><button type="button" disabled={busy||!closed} onClick={requestUnmerge}><Undo2 className={ps.icon} size={20} aria-hidden="true"/>{t.request}</button></div>
   <ReversalItems lang={lang} turn={turn}/>
   {dialog}
  </div>;

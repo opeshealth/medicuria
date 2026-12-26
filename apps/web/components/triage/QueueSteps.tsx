@@ -1,4 +1,5 @@
 "use client";
+import {doctorRoomsFirst,roomLabel,roomWarning,type RoomStaff} from "../../lib/consultation-rooms.mjs";
 import {useEffect,useId,useRef,useState} from "react";
 import {ArrowRightLeft,CircleAlert,CornerUpLeft,UserCheck} from "lucide-react";
 import {DetailPanel} from "../ui/DetailPanel";
@@ -25,7 +26,7 @@ const TEXT={
 } as const;
 
 
-type Point={pointId:string;nameEn:string;nameFr:string};
+type Point={pointId:string;nameEn:string;nameFr:string}&RoomStaff;
 const POINTS_API="/api/clinical/triage/consultation/points";
 
 /** The panel of "Take over" and "Send to another point". The caller sends the command; a refusal is said by the queue as for any other action. */
@@ -38,7 +39,7 @@ export function QueueStepPanel({step,patientName,currentPoint,busy,lang,onClose,
   let live=true;setPoints(null);
   void fetch(POINTS_API,{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}}).then(async r=>{
    const v=r.ok?await r.json() as {points?:(Point&{active?:boolean})[]}:null;
-   if(live)setPoints(Array.isArray(v?.points)?v.points.filter(p=>p.active===true&&p.pointId!==currentPoint):"failed");
+   if(live)setPoints(Array.isArray(v?.points)?doctorRoomsFirst(v.points.filter(p=>p.active===true&&p.pointId!==currentPoint)):"failed");
   }).catch(()=>{if(live)setPoints("failed");});
   return ()=>{live=false;};
  },[step,currentPoint,turn]);
@@ -53,7 +54,8 @@ export function QueueStepPanel({step,patientName,currentPoint,busy,lang,onClose,
     :points.length===0?<StateMessage kind="empty" message={t.noPoint}/>
     :<p><label htmlFor={id+"-point"}>{t.point}</label>
      <select id={id+"-point"} value={point} aria-required="true" aria-invalid={missing||undefined} aria-describedby={missing?id+"-error":undefined} onChange={event=>{setPoint(event.target.value);setMissing(false);}}>
-      <option value="">{t.choose}</option>{points.map(p=><option key={p.pointId} value={p.pointId}>{lang==="fr"?p.nameFr:p.nameEn}</option>)}</select></p>}
+      <option value="">{t.choose}</option>{points.map(p=><option key={p.pointId} value={p.pointId}>{roomLabel(p,lang)}</option>)}</select>
+     {roomWarning(points,point,lang)&&<span role="status" data-room-without-doctor=""><CircleAlert aria-hidden="true"/> {roomWarning(points,point,lang)}</span>}</p>}
    {missing&&<p id={id+"-error"} role="alert"><CircleAlert aria-hidden="true"/> {take?t.reasonMissing:t.pointMissing}</p>}
    <p><button type="submit" className="button-primary" aria-busy={busy||undefined}><Icon aria-hidden="true"/>{take?t.confirmTake:t.confirmSend}</button>{" "}
     <button type="button" className="button-secondary" disabled={busy} onClick={onClose}>{t.cancel}</button></p>

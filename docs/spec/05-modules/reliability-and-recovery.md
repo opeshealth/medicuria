@@ -18,6 +18,7 @@ Watches the health of the services, runs backups, restores them safely and recor
 - Backups are encrypted and checked.
 - A restore is approved by a second person and done apart from the working system first.
 - The pages show health, space, late backups and warnings. A service that hangs is restarted.
+- **Health** also shows "Links between services": what waits, since when, and messages nobody received. They can be sent again, or marked as told another way with the name and time.
 - An incident is recorded, followed and closed.
 
 ## Screens
@@ -78,6 +79,12 @@ How settings work: [configuration](../04-configuration.md).
 ## Connections
 
 - Service: reliability-core. Contract: 2 files, 56 operations.
+<!-- BEGIN FROM MODULE-MAP -->
+- Tables (25, in the database of reliability-core, schema `medicuria_reliability`): every table.
+- Sends: backup alerts to M37.
+- Receives: no event.
+- Code, web folders and first tests: [module map](../../architecture/MODULE-MAP.md).
+<!-- END FROM MODULE-MAP -->
 - Watches every service. Warnings go to notifications (M37).
 - Leads this path across modules: platform recovery.
 

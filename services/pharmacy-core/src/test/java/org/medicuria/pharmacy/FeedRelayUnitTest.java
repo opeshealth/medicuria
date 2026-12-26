@@ -31,6 +31,16 @@ class FeedRelayUnitTest {
   for(int s:new int[]{401,403,429,500,503})assertEquals(Result.RETRY,order(s,"x"),"HTTP "+s);
   assertEquals(Result.RETRY,order(-1,"M13_UNREACHABLE"));
  }
+ @Test void aRefusedCancellationIsSentAgainAndThenWaitsForAPerson(){
+  Outcome refused=FeedRelay.classifyOrder(new Response(409,"unit_mismatch"));
+  for(String s:new String[]{"HELD","COMPLETED","DISCONTINUED","CANCELLED"})assertEquals(new Outcome(Result.RETRY,"UNIT_MISMATCH"),FeedRelay.closingAgain(refused,body(s,"5"),1),s);
+  assertEquals(Result.RETRY,FeedRelay.closingAgain(refused,body("CANCELLED","5"),FeedRelay.CLOSING_TRIES-1).result());
+  assertEquals(refused,FeedRelay.closingAgain(refused,body("CANCELLED","5"),FeedRelay.CLOSING_TRIES),"the last try leaves it to a person, with the reason");
+  assertEquals(refused,FeedRelay.closingAgain(refused,body("AUTHORIZED","5"),1),"a new prescription is not repeated");
+  Outcome taken=new Outcome(Result.DELIVERED,null);assertEquals(taken,FeedRelay.closingAgain(taken,body("CANCELLED","5"),1));
+  long waits=0;for(int n=1;n<FeedRelay.CLOSING_TRIES;n++)waits+=Math.min(300,2L<<(n-1));
+  assertTrue(waits<900,"the last try comes before the relay counts as late");
+ }
  @Test void orderStatusesAndExactQuantities(){
   assertEquals("ACTIVE",body("AUTHORIZED","5").get("status"));
   for(String s:new String[]{"HELD","COMPLETED","DISCONTINUED","CANCELLED"})assertEquals("CANCELLED",body(s,"5").get("status"),s);

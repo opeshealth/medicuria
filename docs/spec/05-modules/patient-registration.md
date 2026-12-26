@@ -20,6 +20,7 @@ Registers each patient once, finds them again, keeps their identifiers and merge
 - Identity is proved and kept for a set time (`m01.identityProof.verifiedDays`, 90 days). By default the person who registered may prove it alone (`m01.identityProof.registrarMayProve`).
 - An emergency patient without a name is registered at once and identified later. A child can be linked to a parent.
 - Two records of one person are merged after a review by another person. Both histories stay, the other number still finds the patient, and the chart shows both.
+- Before a merge the page shows how much appointments, billing, insurance and pharmacy still hold under the record that will be closed. A service that does not answer is shown as "Not read".
 - A patient may check in by phone with the QR code of a check-in point and gets a queue number.
 - When a death is recorded, new orders stop and the record is marked.
 - Printed here: patient identity card.
@@ -89,7 +90,13 @@ How settings work: [configuration](../04-configuration.md).
 
 ## Connections
 
-- Service: clinical-core. Contract: 5 files, 43 operations.
+- Service: clinical-core. Contract: 6 files, 47 operations.
+<!-- BEGIN FROM MODULE-MAP -->
+- Tables (29, in the database of clinical-core, schema `public`): `patient_*`.
+- Sends: `patient.merged`, `patient.unmerged` to programmes; `patient.identity.proofs_revoked`, `patient.death_marked` to M02; deaths also to M18.
+- Receives: no event.
+- Code, web folders and first tests: [module map](../../architecture/MODULE-MAP.md).
+<!-- END FROM MODULE-MAP -->
 - Triage (M03) receives arrivals; appointments (M02) use the identity proof.
 - Consent (M32) receives consent still to be collected.
 - Death is told to the patient portal (M18) and to appointments (M02). Merges are told to the health programmes.

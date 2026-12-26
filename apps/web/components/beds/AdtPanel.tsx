@@ -122,6 +122,15 @@ export function CensusPanel({lang}:{lang:Locale}){
  </div>;
 }
 
+/** What to do next when the service refuses an outcome. */
+const OUTCOME_REFUSED:Record<string,{en:string;fr:string}>={
+ outcome_exists:{en:"this stay already has an outcome. Confirm it, or withdraw it before recording another one.",fr:"ce séjour a déjà une issue. Confirmez-la, ou retirez-la avant d’en enregistrer une autre."},
+ outcome_final:{en:"this outcome was already confirmed or withdrawn. Open the stay again to see it.",fr:"cette issue est déjà confirmée ou retirée. Rouvrez le séjour pour la voir."},
+ maker_checker_required:{en:"your hospital asks for a second person: somebody else must confirm this outcome.",fr:"votre hôpital demande une seconde personne : quelqu’un d’autre doit confirmer cette issue."},
+ encounter_closed:{en:"this visit is already closed. No other outcome can be recorded for it.",fr:"cette visite est déjà close. Aucune autre issue ne peut y être enregistrée."},
+};
+/** What is written for one stay only. */
+const EMPTY_WORDS={outcome:"DISCHARGED" as typeof OUTCOMES[number],reason:"",seen:"",told:"",destination:"",evidence:""};
 /** Outcome (discharged / left against advice / deceased / admission cancelled) and admission-consent evidence (M04-S05). The record service refuses the proposer only when the hospital asks for a second person (rule encounter.outcome_second_person). */
 export function DispositionPanel({lang}:{lang:Locale}){
  const profile=useFacilityProfile();
@@ -161,7 +170,8 @@ export function DispositionPanel({lang}:{lang:Locale}){
   setConsentNow(r.ok?t.lastConsent+": "+(t[r.data.decision as "GRANTED"]??"—")+" · "+(t[r.data.basis as "PATIENT"]??"—")+" · "+showTime(r.data.recordedAt):r.status===404?t.noConsent:t.consentUnread);
  },[t]);
  // A change of stay clears the earlier stay's outcome and consent before the new ones are read.
- useEffect(()=>{setCurrent(null);setConsentNow("");setNotice("");if(uuid.test(f.encounter)){void readOutcome(f.encounter);void readConsent(f.encounter);}},[f.encounter,readOutcome,readConsent]);
+ // The cashier's wait goes too: kept, "Free the bed" would confirm the outcome of the patient before.
+ useEffect(()=>{setCurrent(null);setConsentNow("");setNotice("");setClearanceBlockedOutcome(null);if(uuid.test(f.encounter)){void readOutcome(f.encounter);void readConsent(f.encounter);}},[f.encounter,readOutcome,readConsent]);
  // One command id per intent (route + inputs): a retry after a lost or 5xx answer replays the same command, so an outcome or consent is
  // never recorded twice; a definite answer settles it. `withCommand` false sends the key only as the Idempotency-Key header.
  const run=async(route:string,body:object,withCommand=true)=>{
@@ -173,7 +183,7 @@ export function DispositionPanel({lang}:{lang:Locale}){
    clientIntents.settle(intent,r.status);
    if(!r.ok){
     if(isDischargeWait(r.error)&&route.startsWith("outcome-confirm/"))setClearanceBlockedOutcome({route,code:r.error});
-    setNotice(t.denied+serverMessage(r.error,lang));
+    setNotice(t.denied+(OUTCOME_REFUSED[r.error]?.[lang]??serverMessage(r.error,lang)));
     return false;
    }
    setNotice(t.success);
@@ -190,6 +200,8 @@ export function DispositionPanel({lang}:{lang:Locale}){
   if(!await sure(t.propose,f.outcome,f.outcome==="DECEASED"))return;
   if(await run("outcome/"+f.encounter.toLowerCase(),{patientId:f.patient.toLowerCase(),outcome:f.outcome,reason:f.reason.trim(),...(f.outcome==="ABSCONDED"?{lastSeenAt:seenAt,told:f.told.trim()}:f.outcome==="TRANSFERRED_OUT"?{destination:f.destination.trim()}:{})}))await readOutcome(f.encounter);
  };
+ /** "Review" on a row: that patient's stay, without the words written for another one. */
+ const review=(p:Pending)=>{setF(s=>({...s,...(p.encounterId===f.encounter?{}:EMPTY_WORDS),patient:p.patientId,encounter:p.encounterId}));setFormOpen(true);};
  const settle=async(kind:"outcome-confirm"|"outcome-withdraw")=>{
   if(!current){setNotice(t.invalid);return;}
   if(kind==="outcome-confirm"&&!await sure(t.confirm,current.outcome,current.outcome==="DECEASED"))return;
@@ -197,7 +209,7 @@ export function DispositionPanel({lang}:{lang:Locale}){
  };
  const consent=async()=>{
   if(consentWhy){setNotice(consentWhy);return;}
-  if(await run("consent/"+f.encounter.toLowerCase(),{patientId:f.patient.toLowerCase(),decision:f.decision,basis:f.basis,evidenceRef:f.evidence.trim()}))await readConsent(f.encounter);
+  if(await run("consent/"+f.encounter.toLowerCase(),{patientId:f.patient.toLowerCase(),decision:f.decision,basis:f.basis,evidenceRef:f.evidence.trim()})){setF(s=>({...s,evidence:""}));await readConsent(f.encounter);}
  };
  return <div className="cx-card"><div className="cx-row between"><h2>{t.disposition}</h2>
   <button type="button" className="button-secondary" data-open-outcome="" aria-haspopup="dialog" onClick={()=>setFormOpen(true)}><ClipboardPen aria-hidden="true"/>{t.recordOutcome}</button></div>
@@ -206,7 +218,7 @@ export function DispositionPanel({lang}:{lang:Locale}){
   {!pending?<UnreadList failure={failed} reading={reading}/>:!pending.items.length?<p role="status">{t.noPending}</p>:<div className="list-rows-wrap"><table className="list-rows">
    <thead><tr><th scope="col">{t.patient}</th><th scope="col">{t.outcome}</th><th scope="col">{t.reason}</th><th scope="col">{t.proposedAt}</th><th scope="col">{t.action}</th></tr></thead>
    <tbody>{pending.items.map(p=><tr key={p.outcomeId} data-handed={f.encounter===p.encounterId||undefined}><td data-label={t.patient} data-primary="">{patientLabel(who[p.patientId],lang)}</td><td data-label={t.outcome}>{stateLabel(p.outcome,lang)}{stayPaymentWords(p.payment,lang)&&<><br/><small>{stayPaymentWords(p.payment,lang)}</small></>}</td><td data-label={t.reason}>{p.reason}</td><td data-label={t.proposedAt} data-time="">{showTime(p.proposedAt)}{p.ownProposal&&<><br/><small>{t.yours}</small></>}</td>
-    <td data-action=""><button className="button-open" type="button" aria-pressed={f.encounter===p.encounterId} aria-label={t.review+": "+patientLabel(who[p.patientId],lang)} disabled={busy} aria-haspopup="dialog" onClick={()=>{setF(s=>({...s,patient:p.patientId,encounter:p.encounterId}));setFormOpen(true);}}><Search aria-hidden="true"/>{t.review}</button></td></tr>)}</tbody></table></div>}
+    <td data-action=""><button className="button-open" type="button" aria-pressed={f.encounter===p.encounterId} aria-label={t.review+": "+patientLabel(who[p.patientId],lang)} disabled={busy} aria-haspopup="dialog" onClick={()=>review(p)}><Search aria-hidden="true"/>{t.review}</button></td></tr>)}</tbody></table></div>}
   {pending?.truncated&&<p role="note">{t.more}</p>}
   <div aria-live="polite">{notice&&<p className="cx-note" role="status">{notice}</p>}</div>
   <DetailPanel open={formOpen} onClose={()=>setFormOpen(false)} title={uuid.test(f.patient)?t.disposition+" · "+patientLabel(who[f.patient],lang):t.disposition} closeLabel={lang==="fr"?"Fermer":"Close"} wide>

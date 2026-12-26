@@ -95,11 +95,11 @@ export function useWhen(){
  return useCallback((v:unknown)=>{const text=s(v);return text&&Number.isFinite(Date.parse(text))?showTime(text):t.notRecorded;},[t]);
 }
 
-/** Staff are shown by name from the practitioner list; a person not on that list is "Staff member", never a reference. */
+/** Staff are shown by name; a person whose name cannot be read is "Staff member", never a reference. */
 export function useWho(){
  const {t}=useDetailText();
  const staff=useStaffNames();
- const byId=useMemo(()=>new Map(staff.people.map(p=>[p.practitionerId.toLowerCase(),p.displayName])),[staff.people]);
+ const byId=useMemo(()=>new Map([...(staff.others??[]),...staff.people].map(p=>[p.practitionerId.toLowerCase(),p.displayName])),[staff]);
  return useCallback((v:unknown)=>{const id=s(v).toLowerCase();return id?byId.get(id)??t.staffMember:t.notRecorded;},[byId,t]);
 }
 

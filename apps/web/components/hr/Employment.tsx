@@ -15,7 +15,8 @@ import {StaffBadge} from "./StaffBadge";
 import {StaffProfileView} from "../profile/StaffProfileView";
 import {ProfileReviews} from "../profile/ProfileReviews";
 import {useEffect,useRef,useState} from "react";
-import {call,newKey,showMoney,UUID_RE,validMoney} from "../../lib/hr/client";
+import {call,newKey,showMoney,UUID_RE} from "../../lib/hr/client";
+import {AMOUNT_WORDS,typedMajor} from "../../lib/typed-amount";
 import type {Failure,Page,Result} from "../../lib/hr/client";
 import {enumLabel} from "../../lib/hr/i18n";
 import {fullAddress,linkAddress} from "../../lib/patient-context/plain-address.ts";
@@ -190,7 +191,7 @@ function Inner(){
  const allowed=s?ALLOWED[s.status]??[]:[];
  const changeReason=!s?t("disabled.select"):!ch.kind?t("disabled.input"):!allowed.includes(ch.kind)?t("disabled.status",{status:enumLabel(lang,"staff",s.status)}):!ch.reason.trim()||!ch.date?t("disabled.input"):
   ch.kind==="TRANSFER"&&(!UUID_RE.test(ch.dept)||!UUID_RE.test(ch.pos))?t("disabled.input"):null;
- const contractReason=!s?t("disabled.select"):!UUID_RE.test(s.positionId)?t("disabled.input"):!/^[A-Z0-9_-]{1,32}$/.test(ct.employer)||!/^[A-Z]{2}$/.test(ct.country)||!/^[A-Z]{3}$/.test(ct.currency)||!validMoney(ct.base)||!ct.from?t("disabled.input"):null;
+ const contractReason=!s?t("disabled.select"):!UUID_RE.test(s.positionId)?t("disabled.input"):!/^[A-Z0-9_-]{1,32}$/.test(ct.employer)||!/^[A-Z]{2}$/.test(ct.country)||!/^[A-Z]{3}$/.test(ct.currency)||!ct.base||!ct.from?t("disabled.input"):typedMajor(ct.base,ct.currency)===null?AMOUNT_WORDS[lang==="fr"?"fr":"en"]:null;
  const accountReason=!s?t("disabled.select"):acct.token.length<8||!/^[A-Za-z0-9._:/+=-]+$/.test(acct.token)||!/^[*A-Za-z0-9 -]{4,20}$/.test(acct.mask)?t("disabled.input"):null;
  const posForDept=(org.data?.positions??[]).filter((p:any)=>!ch.dept||p.departmentId===ch.dept);
 
@@ -306,12 +307,12 @@ function Inner(){
        <Field id="ct-c" required label={t("emp.country")}><input id="ct-c" value={ct.country} maxLength={2} onChange={e=>editContract({...ct,country:e.target.value.trim().toUpperCase()})}/></Field>
        <Field id="ct-u" required label={t("emp.currency")}><input id="ct-u" value={ct.currency} maxLength={3} onChange={e=>editContract({...ct,currency:e.target.value.trim().toUpperCase()})}/></Field>
        <Field id="ct-b" required label={t("emp.basis")}><select id="ct-b" value={ct.basis} onChange={e=>editContract({...ct,basis:e.target.value})}>{["MONTHLY","HOURLY"].map(b=><option key={b} value={b}>{enumLabel(lang,"basis",b)}</option>)}</select></Field>
-       <Field id="ct-a" required label={t("emp.base")}><input id="ct-a" inputMode="decimal" className={styles.mono} value={ct.base} onChange={e=>editContract({...ct,base:e.target.value.trim()})}/></Field>
+       <Field id="ct-a" required label={t("emp.base")}><input id="ct-a" inputMode="decimal" className={styles.mono} value={ct.base} onChange={e=>editContract({...ct,base:e.target.value})}/></Field>
        <Field id="ct-f" required label={t("emp.contractFrom")}><DateInput id="ct-f" type="date" value={ct.from} onChange={e=>editContract({...ct,from:e.target.value})}/></Field>
        <Field id="ct-t" label={t("emp.contractTo")}><DateInput id="ct-t" type="date" value={ct.to} onChange={e=>editContract({...ct,to:e.target.value})}/></Field>
       </FormSection>
       <div className={styles.actions}><ActionButton need={M24.contractManage} icon={Save} label={t("emp.draftAction")} reason={contractReason} busy={busy}
-       onClick={()=>void run(()=>call("POST",`staff/${s.id}/contracts`,{key:contractKey.current,body:{employerCode:ct.employer,countryCode:ct.country,currency:ct.currency,payBasis:ct.basis,baseAmount:ct.base,positionId:s.positionId,effectiveFrom:ct.from,effectiveTo:ct.to||null}}),()=>{contractKey.current=newKey();const next={...ct,base:""};original.current.ct=next;setCt(next);setDone(t("emp.draftAction"));},s.id)}/></div></form>}</>}
+       onClick={()=>void run(()=>call("POST",`staff/${s.id}/contracts`,{key:contractKey.current,body:{employerCode:ct.employer,countryCode:ct.country,currency:ct.currency,payBasis:ct.basis,baseAmount:typedMajor(ct.base,ct.currency),positionId:s.positionId,effectiveFrom:ct.from,effectiveTo:ct.to||null}}),()=>{contractKey.current=newKey();const next={...ct,base:""};original.current.ct=next;setCt(next);setDone(t("emp.draftAction"));},s.id)}/></div></form>}</>}
      
      {may(M24.contractManage)&&<form className="form-stack" noValidate onSubmit={e=>e.preventDefault()}><RequiredNote lang={lang}/><FormSection legend={t("emp.account")} note={t("emp.accountHint")} columns={2}>
       <Field id="ac-t" required label={t("emp.accountToken")}><input id="ac-t" autoComplete="off" className={styles.mono} value={acct.token} onChange={e=>editAccount({...acct,token:e.target.value.trim()})}/></Field>

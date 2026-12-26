@@ -45,13 +45,8 @@ services:
       MEDICURIA_GRANT_SYNC_OPERATIONS_DATABASE: operations_synthetic_test
       MEDICURIA_GRANT_SYNC_OPERATIONS_USER: medicuria_operations_grant_writer
       MEDICURIA_GRANT_SYNC_OPERATIONS_PASSWORD_FILE: /run/medicuria/operations.pw
-      # When access ends, the person's ward and professional grants close too. Without the password file (identity-init could not set the login up)
-      # the worker goes on without this step and writes grant_sync_clinical_not_connected in its log.
-      MEDICURIA_GRANT_SYNC_CLINICAL_HOST: postgres
-      MEDICURIA_GRANT_SYNC_CLINICAL_PORT: "5432"
-      MEDICURIA_GRANT_SYNC_CLINICAL_DATABASE: clinical_synthetic_test
-      MEDICURIA_GRANT_SYNC_CLINICAL_USER: medicuria_clinical_grant_closer
-      MEDICURIA_GRANT_SYNC_CLINICAL_PASSWORD_FILE: /run/medicuria/clinical.pw
+      # The clinical connection (MEDICURIA_GRANT_SYNC_CLINICAL_*) is left out: a closed ward or professional entry would also stop a person whose access
+      # is given back. Ended access is refused by clinical-core at each request. Connect it again together with the migration that tells the two apart.
     volumes:
       - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: grant-sync } }
     healthcheck:

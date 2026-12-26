@@ -52,10 +52,29 @@ const STOCK=w("Recording this kind of stock movement","L’enregistrement de ce 
 export const GROUPS=[
  {id:"allergy",title:w("Allergies and safety information","Allergies et informations de sécurité")},{id:"prescribing",title:w("Prescribing","Prescription")},{id:"pharmacy",title:w("Pharmacy","Pharmacie")},
  {id:"doses",title:w("Giving medicines","Administration des médicaments")},{id:"imaging",title:w("Imaging","Imagerie")},{id:"laboratory",title:w("Laboratory","Laboratoire")}];
+/**
+ * What a first day also needs and is written on its own page, because only the hospital knows the content. module: the link is for the jobs that open
+ * that part. kind: the state is read like the items above.
+ */
+export const LINKS=[
+ {id:"kitchen-codes",kind:"M07_FEED_CODE_MAP",module:"M07",href:"/workforce/allergies/allergy-status-correction?part=config",title:w("Allergy names translated for the kitchen","Noms d’allergies traduits pour la cuisine"),
+  text:w("The hospital writes which kitchen code stands for each allergy of its list. Until then the kitchen reads the allergy in words and a person confirms the diet.","L’hôpital écrit quel code de cuisine correspond à chaque allergie de sa liste. D’ici là, la cuisine lit l’allergie en toutes lettres et une personne confirme le régime."),proposer:PHARMACIST,approver:HEAD_PHARMACIST},
+ {id:"blood-bank",module:"M15",href:"/workforce/blood-bank/blood-unit-intake-and-screening?classic=1&section=rules",title:w("Blood bank rules","Règles de la banque de sang"),
+  text:w("Storage places, screening tests and blood groups. No unit can be received or given before they are in force.","Lieux de stockage, tests de dépistage et groupes sanguins. Aucune poche ne peut être reçue ni donnée avant leur entrée en vigueur."),
+  proposer:w("Blood bank scientist","Technicien de la banque de sang"),approver:w("Head of the blood bank","Responsable de la banque de sang")},
+ {id:"theatre",module:"M14",href:"/workforce/surgery/theatre-schedule?view=settings",title:w("Theatre settings","Paramètres du bloc opératoire"),
+  text:w("Theatres, procedures and the safety checklist. No operation can be booked before they are in force.","Salles, actes et liste de contrôle de sécurité. Aucune opération ne peut être programmée avant leur entrée en vigueur."),
+  proposer:w("Theatre nurse","Infirmier de bloc"),approver:w("Surgeon, head of department","Chirurgien, responsable du service")}];
 export const ITEMS=[
  {group:"allergy",...safety("safety-inputs","SAFETY_INPUT_REGISTRY",w("List of required safety information","Liste des informations de sécurité exigées"),w("Recording an allergy status, sending a prescription and giving a dose","L’enregistrement des allergies, l’envoi d’une prescription et l’administration d’une dose"),SAFETY_INPUTS)},
- {group:"allergy",...safety("allergy-terms","M07_TERMINOLOGY_BINDINGS",w("Accepted allergy names","Noms d’allergies acceptés"),w("Recording an allergy","L’enregistrement d’une allergie"),
-  {substanceSystems:["urn:medicuria:allergy-substances"],manifestationSystems:["urn:medicuria:allergy-reactions"],allowUncodedSubstance:true})},
+ // The list that comes with Medicuria (V1402) accepts every list published in this hospital. A list of its own must name each one, so a proposal from here would
+ // only make it narrower, and an allergy to a medicine of the hospital's list would be refused. It is therefore never proposed here.
+ {group:"allergy",...safety("allergy-terms","M07_TERMINOLOGY_BINDINGS",w("Accepted allergy names","Noms d’allergies acceptés"),w("Recording an allergy","L’enregistrement d’une allergie"),null),content:()=>({waitsFor:"nothing"}),
+  comesWith:w("It comes with Medicuria and is in force: every allergy, medicine and reaction list published in this hospital is accepted. There is nothing to propose.","Elle est fournie avec Medicuria et en vigueur : toutes les listes d’allergies, de médicaments et de réactions publiées dans cet hôpital sont acceptées. Il n’y a rien à proposer."),
+  narrows:w("Only the lists named here are accepted once this is in force. An allergy to a medicine of another list is then refused. Without it, every list published in this hospital is accepted.","Une fois en vigueur, seules les listes nommées ici sont acceptées. Une allergie à un médicament d’une autre liste est alors refusée. Sans elle, toutes les listes publiées dans cet hôpital sont acceptées.")},
+ // Every current allergy and intolerance goes to the kitchen, also one that is not confirmed yet: leaving one out is the dangerous side.
+ {group:"allergy",...safety("kitchen-feed","M07_FEED_POLICY",w("Allergies sent to the kitchen","Allergies transmises à la cuisine"),w("The automatic comparison of a meal with the patient’s allergies; the kitchen reads the words of the record meanwhile","La comparaison automatique d’un repas avec les allergies du patient ; la cuisine lit entre-temps les mots du dossier"),
+  {consumer:"M26",includeTypes:["allergy","intolerance"],includeClinicalStatuses:["active"],includeVerificationStatuses:["unconfirmed","presumed","confirmed"]})},
  {group:"prescribing",id:"rule-package",service:"medication",kind:"M08_RULE_PACKAGE",title:w("Prescribing safety rules in use","Règles de sécurité de prescription utilisées"),stops:w("Authorising a prescription","L’autorisation d’une prescription"),
   proposer:PHARMACIST,approver:HEAD_PHARMACIST,propose:"medication:config:propose",approve:"medication:config:approve",
   content:(_,ctx)=>ctx.rulesKey?{body:{requiredInputIds:["m07.allergy_status"],rules:[{m30PackageKey:ctx.rulesKey}],overrideReasonCodes:["BENEFIT_OUTWEIGHS_RISK","NO_SUITABLE_ALTERNATIVE","TOLERATED_BEFORE"]}}:{waitsFor:"rules-content"}},
@@ -71,7 +90,7 @@ export const ITEMS=[
  {group:"pharmacy",...pharmacy("reasons-receipt","MOVEMENT_REASONS","RECEIPT",w("Reasons: receipt","Motifs : réception"),STOCK,{codes:["SUPPLIER_DELIVERY","OPENING_STOCK","TRANSFER_IN"]})},
  {group:"pharmacy",...pharmacy("reasons-return","MOVEMENT_REASONS","RETURN",w("Reasons: return","Motifs : retour"),STOCK,{codes:["WARD_RETURN","RETURN"]})},
  {group:"pharmacy",...pharmacy("reasons-in","MOVEMENT_REASONS","ADJUST_IN",w("Reasons: stock corrected upwards","Motifs : stock corrigé à la hausse"),STOCK,{codes:["COUNT_GAIN","STOCK_CORRECTION"]})},
- {group:"pharmacy",...pharmacy("reasons-out","MOVEMENT_REASONS","ADJUST_OUT",w("Reasons: stock corrected downwards","Motifs : stock corrigé à la baisse"),STOCK,{codes:["COUNT_LOSS","EXPIRED","DAMAGED","RETURN_TO_SUPPLIER","TRANSFER_OUT","STOCK_CORRECTION"]})},
+ {group:"pharmacy",...pharmacy("reasons-out","MOVEMENT_REASONS","ADJUST_OUT",w("Reasons: stock corrected downwards","Motifs : stock corrigé à la baisse"),STOCK,{codes:["COUNT_LOSS","EXPIRED","DAMAGED","LOST","RETURN_TO_SUPPLIER","TRANSFER_OUT","STOCK_CORRECTION"]})},
  {group:"doses",id:"dose-policy",service:"policy",kind:"POLICY",title:w("Rules for giving medicines","Règles d’administration des médicaments"),stops:w("Checking and giving any dose","Le contrôle et l’administration de toute dose"),
   proposer:PHARMACIST,approver:HEAD_PHARMACIST,propose:"medication:policy:propose",approve:"medication:policy:approve",fields:POLICY_FIELDS,content:(form,ctx)=>!ctx.units||!ctx.routes?{waitsFor:"rules-content"}:dosePolicy(form,ctx)},
  {group:"imaging",...imaging("screening-dx","SCREENING_PROTOCOL","DX",w("X-ray: questions before the examination","Radiographie : questions avant l’examen"),w("Requesting an X-ray","La demande d’une radiographie"),{title:"X-ray screening",source:SOURCE,questions:[{code:"PREGNANCY",en:"Could the patient be pregnant?",fr:"La patiente pourrait-elle être enceinte ?"}]})},
@@ -96,6 +115,8 @@ export function versionsOf(item,answer){
  return mine.map(r=>({id:String(r.configId??r.version??r.policyVersion),state:r.status==="ACTIVE"?"inForce":["DRAFT","PROPOSED"].includes(r.status)?"waiting":"past",
   mine:r.proposedByMe===true&&r.ownProposalAllowed!==true||r.draftedByMe===true,by:r.proposedBy??r.draftedBy??null,content:parsed(r.payload??r.body??r.content)??(item.service==="lab"?{reasonCode:r.reasonCode,display:r.display,sourceRef:r.sourceRef}:null)}));
 }
+/** Whether an item is settled: a version of the hospital is in force, or none is and the one that comes with Medicuria counts. */
+export const settled=(item,s)=>!!s&&(s.state==="inForce"||!!item.comesWith);
 /** missing, waiting or inForce; a proposal that would replace what is in force is still shown as waiting. */
 export function stateOf(versions){
  const waiting=versions.filter(v=>v.state==="waiting"),inForce=versions.find(v=>v.state==="inForce")??null;

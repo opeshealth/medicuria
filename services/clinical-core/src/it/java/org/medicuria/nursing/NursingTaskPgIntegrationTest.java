@@ -55,7 +55,7 @@ final class NursingTaskPgIntegrationTest {
 
  @Test void ambiguousPublishedShiftsLeaveNoAssignmentAndARepairedFeedAllowsRetry()throws Exception{
   var f=fixture();var stay=f.admitted();var lead=f.who();var nurse=f.who();
-  f.activate("T-SHIFT",60,false,false,null);
+  f.activate("T-SHIFT",60,false,false,null);f.taskWithoutShift(false);
   var task=f.tasks(lead).create(lead,UUID.randomUUID(),make(f,stay,"T-SHIFT",3600),f.now);
   UUID command=UUID.randomUUID();
   var first=new ShiftAuthority.Shift(nurse.actorId(),UUID.randomUUID(),f.now.minusSeconds(60),f.now.plusSeconds(60));
@@ -149,6 +149,63 @@ final class NursingTaskPgIntegrationTest {
   assertEquals("PERFORMED",f.str("SELECT status FROM nursing_tasks WHERE task_id=?",p3.taskId()));
   assertEquals(3L,(Long)settings.settings(admin).get("version"));
  }
+ /** V1455: as installed, an empty or unreadable roster stops no task. The shift is recorded as soon as there is one. */
+ @Test void withoutARosterANurseTakesAndFinishesATask()throws Exception{
+  var f=fixture();var st=f.admitted();var nurse=f.who();var checker=f.who();var tn=f.tasks(nurse);
+  f.activate("NR-VERIFY",60,false,true,null);f.activate("NR-PLAIN",60,false,false,null);
+  // taken by the nurse, accepted and done, with nobody on the roster
+  var t=tn.create(nurse,UUID.randomUUID(),make(f,st,"NR-VERIFY",3600),f.now);
+  var as=tn.assign(nurse,UUID.randomUUID(),t.taskId(),nurse.actorId(),t.version(),f.now);
+  var ac=tn.accept(nurse,UUID.randomUUID(),t.taskId(),as.version(),f.now);
+  UUID done=UUID.randomUUID();var pf=tn.perform(nurse,done,t.taskId(),ac.version(),null,f.now);assertEquals("PERFORMED",pf.status());
+  assertTrue(tn.perform(nurse,done,t.taskId(),ac.version(),null,f.now).replayed());
+  String row="SELECT concat_ws('|',assignment_shift_id,assignment_shift_check,assignment_unverified_allowed,outcome_shift_id,outcome_shift_check,outcome_unverified_allowed) FROM nursing_tasks WHERE task_id=?";
+  assertEquals("NOT_ON_ROSTER|t|NOT_ON_ROSTER|t",f.str(row,t.taskId()),"no shift is invented and the row says why there is none");
+  // the second person is not the roster's business
+  refused("independent_verification_required",()->tn.verify(nurse,UUID.randomUUID(),t.taskId(),pf.version(),f.now));
+  assertEquals("REVIEWED",f.tasks(checker).verify(checker,UUID.randomUUID(),t.taskId(),pf.version(),f.now).status());
+  // the roster cannot be read
+  f.shifts.stale=true;
+  var u=tn.create(nurse,UUID.randomUUID(),make(f,st,"NR-PLAIN",3600),f.now);var ua=tn.assign(nurse,UUID.randomUUID(),u.taskId(),nurse.actorId(),u.version(),f.now);
+  assertEquals("NOT_DONE",tn.notDone(nurse,UUID.randomUUID(),u.taskId(),ua.version(),"PATIENT_UNAVAILABLE",null,f.now).status());
+  assertEquals("ROSTER_UNREADABLE|t|ROSTER_UNREADABLE|t",f.str(row,u.taskId()));
+  // published meanwhile: the outcome carries the shift, the earlier assignment stays as it was
+  f.shifts.stale=false;
+  var p=tn.create(nurse,UUID.randomUUID(),make(f,st,"NR-PLAIN",3600),f.now);var pa=tn.assign(nurse,UUID.randomUUID(),p.taskId(),nurse.actorId(),p.version(),f.now);
+  UUID shift=f.shifts.put(nurse.actorId());
+  assertEquals("PERFORMED",tn.perform(nurse,UUID.randomUUID(),p.taskId(),pa.version(),null,f.now).status());
+  assertEquals("NOT_ON_ROSTER|t|"+shift+"|VERIFIED|t",f.str(row,p.taskId()));
+  // whom HR has stopped is refused although the rule is on
+  var q=tn.create(nurse,UUID.randomUUID(),make(f,st,"NR-PLAIN",3600),f.now);var qa=tn.assign(nurse,UUID.randomUUID(),q.taskId(),nurse.actorId(),q.version(),f.now);
+  f.shifts.withheld.add(nurse.actorId());
+  refused("withheld_by_hr",()->tn.perform(nurse,UUID.randomUUID(),q.taskId(),qa.version(),null,f.now));
+  refused("assignee_not_on_shift",()->f.tasks(checker).assign(checker,UUID.randomUUID(),q.taskId(),nurse.actorId(),qa.version(),f.now));
+ }
+ /** V1455: the hospital asks for a published shift. The service and the database refuse, and a series begun earlier still goes on. */
+ @Test void aHospitalThatAsksForAShiftRefusesTheTaskWithoutOne()throws Exception{
+  var f=fixture();var st=f.admitted();var nurse=f.who();var receiver=f.who();var checker=f.who();var tn=f.tasks(nurse);
+  f.activate("RS-1",60,false,true,null);
+  var create=new NursingTaskJdbc.Create(st.encounter(),st.patient(),null,f.cat("RS-1"),"synthetic","ROUTINE",f.now.plusSeconds(3600),null,null,nurse.actorId(),"DAILY",3);
+  var t=tn.create(nurse,UUID.randomUUID(),create,f.now);assertEquals("ASSIGNED",t.status());
+  f.taskWithoutShift(false);
+  refused("not_on_shift",()->tn.perform(nurse,UUID.randomUUID(),t.taskId(),t.version(),null,f.now));
+  refused("not_on_shift",()->tn.notDone(nurse,UUID.randomUUID(),t.taskId(),t.version(),"PATIENT_UNAVAILABLE",null,f.now));
+  refused("not_on_shift",()->tn.skipRound(nurse,UUID.randomUUID(),t.taskId(),t.version(),"PATIENT_UNAVAILABLE",null,f.now));
+  refused("assignee_not_on_shift",()->tn.assign(nurse,UUID.randomUUID(),t.taskId(),nurse.actorId(),t.version(),f.now));
+  f.shifts.stale=true;refused("shift_authority_unavailable",()->tn.perform(nurse,UUID.randomUUID(),t.taskId(),t.version(),null,f.now));f.shifts.stale=false;
+  // the database refuses the same outcome when it is written past the service
+  var e=assertThrows(SQLException.class,()->f.execAdmin("UPDATE nursing_tasks SET status='PERFORMED',outcome_by=assigned_to,outcome_at=now(),outcome_shift_check='NOT_ON_ROSTER',outcome_unverified_allowed=true,version=version+1 WHERE task_id=?",t.taskId()));
+  assertEquals("23514",e.getSQLState());
+  UUID shift=f.shifts.put(nurse.actorId());
+  var pf=tn.perform(nurse,UUID.randomUUID(),t.taskId(),t.version(),null,f.now);assertEquals("PERFORMED",pf.status());
+  assertEquals(shift.toString(),f.str("SELECT assignment_shift_id::text FROM nursing_tasks WHERE series_id=? AND repeat_index=2",t.taskId()),"the next round carries the shift that is now known");
+  refused("not_on_shift",()->f.tasks(checker).verify(checker,UUID.randomUUID(),t.taskId(),pf.version(),f.now));
+  // a handover follows its own rule: accepted without a shift, it still moves the open task
+  UUID next=UUID.fromString(f.str("SELECT task_id::text FROM nursing_tasks WHERE series_id=? AND repeat_index=2",t.taskId()));
+  var h=f.handovers(nurse).submit(nurse,UUID.randomUUID(),st.encounter(),st.patient(),receiver.actorId(),new NursingHandoverJdbc.Sbar("s","b","a","r"),List.of(next),f.now);
+  assertEquals(List.of(next.toString()),f.handovers(receiver).acknowledge(receiver,UUID.randomUUID(),h.handoverId(),f.now).transferredTaskIds());
+  assertNull(f.str("SELECT assignment_shift_id::text FROM nursing_tasks WHERE task_id=?",next),"the sender's shift is not the receiver's");
+ }
  @Test void taskLifecycleAssignmentShiftAndOutcomeByTheAssigneeOnly()throws Exception{
   var f=fixture();var st=f.admitted();var lead=f.who();var nurse=f.who();var other=f.who();var checker=f.who();
   f.activate("T-VERIFY",60,false,true,null);f.activate("T-PLAIN",60,false,false,null);
@@ -157,7 +214,8 @@ final class NursingTaskPgIntegrationTest {
   assertTrue(tl.create(lead,create,make(f,st,"T-VERIFY",3600),f.now).replayed());
   refused("command_id_reused",()->tl.create(lead,create,make(f,st,"T-PLAIN",3600),f.now));
   refused("invalid_task",()->tl.create(lead,UUID.randomUUID(),new NursingTaskJdbc.Create(st.encounter(),st.patient(),null,f.cat("T-PLAIN"),"x","URGENTISH",f.now),f.now));
-  // assignment needs the assignee on a published shift
+  // this hospital asks for a published shift: assignment needs the assignee on one
+  f.taskWithoutShift(false);
   refused("assignee_not_on_shift",()->tl.assign(lead,UUID.randomUUID(),t.taskId(),nurse.actorId(),t.version(),f.now));
   f.shifts.put(nurse.actorId());f.shifts.put(other.actorId());f.shifts.put(checker.actorId());
   UUID ac=UUID.randomUUID();var as=tl.assign(lead,ac,t.taskId(),nurse.actorId(),t.version(),f.now);assertEquals("ASSIGNED",as.status());
@@ -267,6 +325,35 @@ final class NursingTaskPgIntegrationTest {
   var noRole=f.who(Set.of("nursing_task:read"));
   refused("permission_denied",()->f.tasks(noRole).escalateOverdue(noRole,10,f.now));
   refused("invalid_limit",()->s.escalateOverdue(a,0,f.now));
+ }
+
+ /** Old tasks nobody closed and tasks of patients who have left never fill the urgent alerts; the limit is the hospital's setting (V1502). */
+ @Test void oldTasksAndTasksOfAnEndedStayAreNotAnnounced()throws Exception{
+  var f=fixture();var st=f.admitted();var gone=f.admittedTo(st.ward());var a=f.who();
+  f.activate("CRIT-2",0,true,false,0);var s=f.tasks(a);
+  var fresh=s.create(a,UUID.randomUUID(),make(f,st,"CRIT-2",-120),f.now);
+  var old=s.create(a,UUID.randomUUID(),make(f,st,"CRIT-2",-25*3600),f.now);
+  var left=s.create(a,UUID.randomUUID(),make(f,gone,"CRIT-2",-120),f.now);
+  // As in the hospital: the death is recorded first, then the bed is freed (V1321).
+  f.execAdmin("INSERT INTO death_confirmations(tenant_id,facility_id,confirmation_id,encounter_id,patient_id,command_id,identity_confirmed,examined_by_confirmer,no_signs_of_life,cause_direct,manner_code,witness_name,content_digest,confirmed_by,confirmed_at) VALUES(?,?,?,?,?,?,true,true,true,'Synthetic cause','NATURAL','Synthetic witness',?,?,clock_timestamp())",
+   f.tenant,f.fac,UUID.randomUUID(),gone.encounter(),gone.patient(),UUID.randomUUID(),"0".repeat(64),UUID.randomUUID());
+  f.execAdmin("UPDATE bed_assignments SET release_command_id=?,released_at=clock_timestamp(),released_by=?,release_reason='DECEASED' WHERE encounter_id=?",UUID.randomUUID(),UUID.randomUUID(),gone.encounter());
+  assertEquals(List.of(fresh.taskId()),s.escalateOverdue(a,50,f.now),"only the task of today and of a patient who is here");
+  assertEquals(2L,f.count("SELECT count(*) FROM nursing_tasks WHERE task_id IN (?,?) AND escalated_at IS NULL AND status IN ('PLANNED','ASSIGNED')",old.taskId(),left.taskId()),"they stay open on the lists");
+  // The hospital allows two days: the older task is announced, the one of the ended stay still not.
+  var admin=f.who(Set.of(NursingTaskReminders.CHANGE));var settings=new NursingTaskReminders(f.scoped(admin)::open,NursingFixture.AUTH);
+  assertEquals(24,settings.settings(admin).get("overdueAlertHours"));
+  UUID cmd=UUID.randomUUID();
+  refused("invalid_settings",()->settings.change(admin,UUID.randomUUID(),0L,15,0,"HOSPITAL_POLICY",f.now));
+  refused("invalid_settings",()->settings.change(admin,UUID.randomUUID(),0L,15,721,"HOSPITAL_POLICY",f.now));
+  assertEquals(1L,settings.change(admin,cmd,0L,15,48,"HOSPITAL_POLICY",f.now).version());
+  assertTrue(settings.change(admin,cmd,0L,15,48,"HOSPITAL_POLICY",f.now).replayed());
+  refused("command_id_reused",()->settings.change(admin,cmd,0L,15,72,"HOSPITAL_POLICY",f.now));
+  // A change of the reminder time alone keeps the hospital's limit.
+  settings.change(admin,UUID.randomUUID(),1L,30,"HOSPITAL_POLICY",f.now);
+  assertEquals(48,settings.settings(admin).get("overdueAlertHours"));
+  assertEquals(List.of(old.taskId()),s.escalateOverdue(a,50,f.now));
+  assertEquals(List.of(),s.escalateOverdue(a,50,f.now));
  }
 
  @Test void completionAndAssignmentRacesAdmitExactlyOneOutcome()throws Exception{

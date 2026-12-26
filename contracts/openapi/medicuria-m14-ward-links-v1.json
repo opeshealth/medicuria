@@ -598,6 +598,87 @@
           }
         }
       }
+    },
+    "/api/v1/operations/M14/ward-changes": {
+      "get": {
+        "operationId": "listM14WardChanges",
+        "summary": "Operations moved, postponed or cancelled in the last 24 hours",
+        "description": "For the clinical service, which knows the bed of the patient and tells the ward's team. The newest change of each case, newest first, at most 500. MOVED: new room or time; WAITING: an emergency took the room, no new time yet; CANCELLED. changeId stays the same for one change, so the reader takes it once. The reason is not sent. Permission: m14:request.",
+        "security": [
+          {
+            "staffBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "items"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "maxItems": 500,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "changeId",
+                          "caseId",
+                          "patientRef",
+                          "surgeonId",
+                          "kind",
+                          "changedAt"
+                        ],
+                        "properties": {
+                          "changeId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "caseId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "patientRef": {
+                            "type": "string"
+                          },
+                          "surgeonId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "MOVED",
+                              "WAITING",
+                              "CANCELLED"
+                            ]
+                          },
+                          "changedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
     }
   },
   "components": {

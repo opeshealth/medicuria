@@ -1,0 +1,28 @@
+{
+ "openapi": "3.1.0",
+ "info": {"title": "Medicuria operations M31 usual document templates", "version": "1.0.0", "description": "The usual templates of a new hospital, prepared by one person and approved and published by another. Every template goes through the ordinary M31 steps (create, definition, APPROVE, PUBLISH), with their audit and outbox."},
+ "security": [{"hospitalWorkforceBearer": []}],
+ "paths": {
+  "/api/v1/operations/M31/usual-templates": {"get": {"operationId": "listUsualTemplates", "summary": "The usual templates and their state", "x-java-controller": "M31TemplateApi", "x-required-permission": "m31:read", "x-scope-policy": "cell and facility of the grant, RLS",
+   "responses": {"200": {"description": "The list", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/UsualTemplates"}}}}, "401": {"$ref": "#/components/responses/Refused"}, "403": {"$ref": "#/components/responses/Refused"}, "503": {"$ref": "#/components/responses/Refused"}}}},
+  "/api/v1/operations/M31/usual-templates/prepare": {"post": {"operationId": "prepareUsualTemplates", "summary": "Make a draft of every usual template that is not there yet, and the code for how long documents are kept", "description": "Repeating the call makes nothing twice.", "x-java-controller": "M31TemplateApi", "x-required-permission": "m31:create", "x-scope-policy": "cell and facility of the grant, RLS",
+   "requestBody": {"$ref": "#/components/requestBodies/Command"},
+   "responses": {"200": {"description": "The list after the call", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/UsualTemplates"}}}}, "400": {"$ref": "#/components/responses/Refused"}, "401": {"$ref": "#/components/responses/Refused"}, "403": {"$ref": "#/components/responses/Refused"}, "409": {"$ref": "#/components/responses/Refused"}, "503": {"$ref": "#/components/responses/Refused"}}}},
+  "/api/v1/operations/M31/usual-templates/publish": {"post": {"operationId": "publishUsualTemplates", "summary": "Approve and publish everything of the set that waits", "description": "Refused with maker_checker_denied when only the caller's own drafts wait. A template changed after it was prepared is left for its own page.", "x-java-controller": "M31TemplateApi", "x-required-permission": "m31:approve and m31:publish", "x-scope-policy": "cell and facility of the grant, RLS",
+   "requestBody": {"$ref": "#/components/requestBodies/Command"},
+   "responses": {"200": {"description": "The list after the call", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/UsualTemplates"}}}}, "400": {"$ref": "#/components/responses/Refused"}, "401": {"$ref": "#/components/responses/Refused"}, "403": {"$ref": "#/components/responses/Refused"}, "409": {"$ref": "#/components/responses/Refused"}, "503": {"$ref": "#/components/responses/Refused"}}}}
+ },
+ "components": {
+  "securitySchemes": {"hospitalWorkforceBearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"}},
+  "requestBodies": {"Command": {"required": true, "content": {"application/json": {"schema": {"type": "object", "additionalProperties": false, "required": ["commandId"], "properties": {"commandId": {"type": "string", "format": "uuid"}}}}}}},
+  "responses": {"Refused": {"description": "Refused with a stable code", "content": {"application/json": {"schema": {"type": "object", "required": ["error"], "properties": {"error": {"type": "string"}}}}}}},
+  "schemas": {
+   "State": {"type": "string", "enum": ["MISSING", "WAITING", "PUBLISHED", "WITHDRAWN"]},
+   "Bilingual": {"type": "object", "required": ["en", "fr"], "properties": {"en": {"type": "string"}, "fr": {"type": "string"}}},
+   "UsualTemplates": {"type": "object", "required": ["templates", "keep", "canPrepare", "canPublish"], "properties": {
+    "templates": {"type": "array", "items": {"type": "object", "required": ["code", "title", "about", "state", "itemId", "changed"], "properties": {"code": {"type": "string"}, "title": {"$ref": "#/components/schemas/Bilingual"}, "about": {"$ref": "#/components/schemas/Bilingual"}, "state": {"$ref": "#/components/schemas/State"}, "itemId": {"type": ["string", "null"], "format": "uuid"}, "changed": {"type": "boolean", "description": "Its content was changed after it was prepared: it is approved on its own page."}}}},
+    "keep": {"type": "object", "required": ["months", "state"], "properties": {"months": {"type": "integer"}, "state": {"$ref": "#/components/schemas/State"}}},
+    "canPrepare": {"type": "boolean"}, "canPublish": {"type": "boolean"}}}
+  }
+ }
+}

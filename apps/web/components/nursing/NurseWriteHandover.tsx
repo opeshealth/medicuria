@@ -11,23 +11,36 @@
  * SBAR parts and needs each one, so Background and Assessment are required too (CONFLICTS in FILES.md); the drawn condition, to-do list,
  * waiting-for, shift and general message are written into "What to do" under their own words (lib/nursing/carry-out handoverBody).
  * Patients: the beds of the chosen ward (M04 bed board). Pre-fill: the latest handover this nurse received for the patient (my-handovers).
+ * Records: the fields are filled in from the stay (reason, allergies, last NEWS2 and round note, the nurse's own open tasks, doses due; handover-records.mjs).
+ * A field the nurse has changed is never written over, a saved draft is left alone, and a record that could not be read is named on the card.
  * "Save draft" is the drawing's own: the draft stays on this screen until it is sent (kept in this tab's memory, restored when the page is
  * opened again, dropped on send or Cancel; nothing is stored or sent). One command id per patient and intent, kept until
  * answered: a retry after a lost answer is a replay, and a patient already sent is not sent again.
  */
+import {startWard} from "../../lib/nursing/my-ward";
+import {stayReason,type StayReasonRead} from "../../lib/beds/stay-reason";
 import {SavedNotice,useSavedNotice} from "../ui/SavedNotice";
-import {useEffect,useMemo,useRef,useState} from "react";
+import {useEffect,useRef,useState} from "react";
 import {ArrowLeft,Bed,Clock,LayoutGrid,NotebookText,Pencil,Save,Send,UserRound,X} from "lucide-react";
 import {WordIcon} from "../ui/WordIcon";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
-import {useFacilityProfile} from "../../lib/facility-profile";
+import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import {serverMessage} from "../../lib/clinical/server-message";
 import {uuidV4} from "../../lib/uuid";
 import {nursingCall} from "../../lib/nursing/client";
+import {bff} from "../../lib/clinical-bff";
+import {medicationCall} from "../../lib/dose-administration/client";
+import {allergyCall} from "../../lib/allergies/client";
+import {allergyStateFrom} from "../../lib/allergies/use-patient-allergy";
+import {allergyWords} from "../../lib/allergies/allergy-reading.mjs";
+import {mayRead} from "../../lib/app-shell/viewer-access";
+import {confirmAccessible,isoToFacilityInput} from "../dashboards/kit";
+import {fillFromRecords,handoverRefusal,openHandover,ownTodo,type StayRecords} from "./handover-records.mjs";
 import {commandIds,isId,refusal} from "../../lib/nursing/task-direction";
 import {handoverBody} from "../../lib/nursing/carry-out.mjs";
 import {usePatientIdentities} from "../shared-pickers/pickers";
+import {ReceiverOptions} from "./ReceiverOptions";
 import {kit} from "./NurseKit";
 import {Dw3Page} from "./Dw3Page";
 import s from "./nurse-triage.module.css";
@@ -48,24 +61,26 @@ export const WRITE_HANDOVER_TEXT={
   shifts:["Day to Night","Night to Day","Weekend cover"],ward:"Ward",to:"Hand over to *",choose:"Choose…",general:"General message",include:"Include",
   levels:{Unstable:"Unstable",Watch:"Watch",Stable:"Stable"},condition:"Condition of {n}",chooseLevel:"Choose the condition",eLevel:"Choose the condition",levelNotKept:"The handover was sent, but the condition was not kept. Press Send handover again. ",
   sit:"Situation *",bg:"Background *",as:"Assessment *",todo:"What to do *",list:"To do (one per line)",wait:"Waiting for",
-  note:"Notes are pre-filled from the last handover you received. Update what changed.",send:"Send handover",cancel:"Cancel",sending:"Sending…",
+  note:"Notes are pre-filled from the last handover you received. Update what changed.",filled:"Filled in from the patient's records. Check it, add what the next nurse must know and choose the condition.",unread:"Could not be read, so not filled in: ",send:"Send handover",cancel:"Cancel",sending:"Sending…",
   years:"years",female:"Female",male:"Male",noWard:"Choose your ward first: the patients of that ward are listed here.",noBeds:"No patient holds a bed on this ward.",
   bedsDown:"The ward's beds could not be read. Try again later.",staffDown:"The staff list could not be read. Try again later.",wardsDown:"The wards could not be read.",
   eTo:"Choose who receives it",eNone:"Include at least one patient",eSituation:"Write the situation",eBackground:"Write the background (the handover service needs it)",
   eAssessment:"Write the assessment (the handover service needs it)",eTodo:"Write what to do",eLong:"This part is too long (1000 characters at most)",
   sentAll:"Handover sent to {n}. Nothing is handed over until they accept it.",sentSome:"{k} of {t} patients sent. Press Send handover again for the others: nothing is sent twice.",
-  refused:"Not sent: ",lvLabel:"Condition",todoLabel:"To do",waitLabel:"Waiting for",shiftLabel:"Shift",generalLabel:"General message",someone:"Not named"},
+  refused:"Not sent: ",lvLabel:"Condition",todoLabel:"To do",waitLabel:"Waiting for",shiftLabel:"Shift",generalLabel:"General message",someone:"Not named",
+  replaceTitle:"Replace the waiting handover?",replace:"{a} already handed {p} over to {b}, who has not accepted it. Yours takes its place; the earlier one is kept as withdrawn, with your name.",replaceYes:"Replace it"},
  fr:{back:"Retour",title:"Écrire la transmission",draft:"Enregistrer le brouillon",draftKept:"Brouillon gardé sur cet écran. Envoyez-le quand il est prêt.",shiftCard:"Équipe et destinataire",shift:"Équipe",
   shifts:["Jour vers nuit","Nuit vers jour","Garde du week-end"],ward:"Service",to:"Transmettre à *",choose:"Choisir…",general:"Message général",include:"Inclure",
   levels:{Unstable:"Instable",Watch:"À surveiller",Stable:"Stable"},condition:"État de {n}",chooseLevel:"Choisir l’état",eLevel:"Choisissez l’état",levelNotKept:"La transmission est envoyée, mais l’état n’a pas été enregistré. Appuyez de nouveau sur Envoyer la transmission. ",
   sit:"Situation *",bg:"Contexte *",as:"Évaluation *",todo:"À faire *",list:"Tâches (une par ligne)",wait:"En attente de",
-  note:"Les notes reprennent la dernière transmission que vous avez reçue. Mettez à jour ce qui a changé.",send:"Envoyer la transmission",cancel:"Annuler",sending:"Envoi…",
+  note:"Les notes reprennent la dernière transmission que vous avez reçue. Mettez à jour ce qui a changé.",filled:"Rempli avec le dossier du patient. Vérifiez, ajoutez ce que la relève doit savoir et choisissez l’état.",unread:"Lecture impossible, donc non rempli : ",send:"Envoyer la transmission",cancel:"Annuler",sending:"Envoi…",
   years:"ans",female:"Femme",male:"Homme",noWard:"Choisissez d’abord votre service : ses patients sont listés ici.",noBeds:"Aucun patient n’occupe de lit dans ce service.",
   bedsDown:"Les lits du service n’ont pas pu être lus. Réessayez plus tard.",staffDown:"La liste du personnel n’a pas pu être lue. Réessayez plus tard.",wardsDown:"Les services n’ont pas pu être lus.",
   eTo:"Choisissez qui la reçoit",eNone:"Incluez au moins un patient",eSituation:"Écrivez la situation",eBackground:"Écrivez le contexte (le service des transmissions l’exige)",
   eAssessment:"Écrivez l’évaluation (le service des transmissions l’exige)",eTodo:"Écrivez ce qu’il faut faire",eLong:"Cette partie est trop longue (1000 caractères au plus)",
   sentAll:"Transmission envoyée à {n}. Rien n’est transmis tant qu’elle n’est pas acceptée.",sentSome:"{k} patients sur {t} envoyés. Appuyez de nouveau sur Envoyer la transmission pour les autres : rien n’est envoyé deux fois.",
-  refused:"Non envoyé : ",lvLabel:"État",todoLabel:"À faire",waitLabel:"En attente de",shiftLabel:"Équipe",generalLabel:"Message général",someone:"Non nommé"},
+  refused:"Non envoyé : ",lvLabel:"État",todoLabel:"À faire",waitLabel:"En attente de",shiftLabel:"Équipe",generalLabel:"Message général",someone:"Non nommé",
+  replaceTitle:"Remplacer la transmission en attente ?",replace:"{a} a déjà transmis {p} à {b}, qui ne l’a pas acceptée. La vôtre prend sa place ; la précédente est gardée comme retirée, avec votre nom.",replaceYes:"Remplacer"},
 } as const;
 
 type Note={patientId:string;encounterId:string;bed:string;include:boolean;lv:Level|"";s:string;b:string;a:string;r:string;td:string;pd:string};
@@ -74,19 +89,35 @@ type Draft={ward:string;shift:number;to:string;general:string;notes:Record<strin
  *  when the nurse opens Write handover again; sending it, or Cancel, drops it. */
 let kept:Draft|null=null;
 
+/** The records of one stay for the handover. null: that part could not be read. */
+async function readStay(patientId:string,encounterId:string,tasks:Json[]|null,lang:Lang):Promise<StayRecords>{
+ const [stay,rounds,doses,allergy]=await Promise.all([
+  bff<StayReasonRead>("beds","GET","stay-details/"+encounterId),
+  bff<{rounds?:Json[]}>("beds","GET","stay-rounds/"+encounterId),
+  medicationCall<{doses?:Json[]}>("GET","mar/"+patientId),
+  mayRead("allergies")?allergyCall<unknown>("GET","summary/"+patientId):null]);
+ const state=allergy?.ok?allergyStateFrom(allergy.data,patientId,lang):null;
+ return {reason:stay.ok?stayReason(stay.data)??"":null,allergy:state?allergyWords(state,lang):null,
+  rounds:rounds.ok&&Array.isArray(rounds.data?.rounds)?rows(rounds.data.rounds).filter(x=>str(x.encounterId).toLowerCase()===encounterId):null,
+  doses:doses.ok&&Array.isArray(doses.data?.doses)?rows(doses.data.doses):null,
+  tasks:tasks&&tasks.filter(x=>str(x.encounterId).toLowerCase()===encounterId&&str(x.status)==="ASSIGNED")};
+}
+
 /** Writes one handover per patient of the ward for the receiving nurse. Patients already sent are not sent again when a later one is refused. */
 export function NurseWriteHandover({received,onClose}:{received:Json[];onClose:(message:string)=>void}){
- useFacilityProfile();
+ const zone=useFacilityProfile().timeZone||undefined;
  const [lang]=useShellLanguage();const L:Lang=lang==="fr"?"fr":"en";const t=WRITE_HANDOVER_TEXT[L];
  const staff=useStaffDirectory();
  const cmds=useRef(commandIds(uuidV4)).current,sent=useRef(new Set<string>());
  const [wards,setWards]=useState<{rows:{wardId:string;name:string}[]|null;failed:boolean}>({rows:null,failed:false});
- const [ward,setWard]=useState(kept?.ward??""),[shift,setShift]=useState(kept?.shift??0),[to,setTo]=useState(kept?.to??""),[general,setGeneral]=useState(kept?.general??"");
+ const [ward,setWard]=useState(kept?.ward??""),[shift,setShift]=useState(()=>kept?.shift??(Number(isoToFacilityInput(new Date(),zone).slice(11,13))>=12?0:1)),[to,setTo]=useState(kept?.to??""),[general,setGeneral]=useState(kept?.general??"");
  const [beds,setBeds]=useState<{rows:{bed:string;patientId:string;encounterId:string}[]|null;failed:boolean}>({rows:null,failed:false});
  const [notes,setNotes]=useState<Note[]>([]),[bad,setBad]=useState(""),[busy,setBusy]=useState(false);
  useEffect(()=>{if(!kept?.ward)try{const w=window.localStorage.getItem(WARD_KEY)??"";if(isId(w))setWard(w.toLowerCase());}catch{/* no storage */}
   void fetch("/api/beds/proxy/occupancy",{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",redirect:"error"}).then(async r=>{
    const b=r.ok?await r.json() as {wards?:unknown}:null;
+   // Nothing kept: the handover starts on the same ward as the nurse's other pages; it can be changed above the patients.
+   if(b&&Array.isArray(b.wards))setWard(w=>w||startWard(rows(b.wards).filter(x=>isId(x.wardId)) as {wardId:string;occupied?:unknown}[]));
    setWards(b&&Array.isArray(b.wards)?{failed:false,rows:rows(b.wards).filter(w=>isId(w.wardId)).map(w=>({wardId:str(w.wardId).toLowerCase(),name:str(w.name)||str(w.ward)}))}:{rows:null,failed:true});
   }).catch(()=>setWards({rows:null,failed:true}));},[]);
  useEffect(()=>{let live=true;setBeds({rows:null,failed:false});if(!isId(ward))return;
@@ -98,17 +129,55 @@ export function NurseWriteHandover({received,onClose}:{received:Json[];onClose:(
  // One card per patient of the ward, pre-filled from the newest handover this nurse received for that patient.
  useEffect(()=>{if(!beds.rows)return;const latest=(pid:string)=>[...received].filter(h=>str(h.patientId).toLowerCase()===pid).sort((x,y)=>str(y.submittedAt).localeCompare(str(x.submittedAt)))[0];
   const saved:Record<string,Note>=kept&&kept.ward===ward?kept.notes:{};
-  setNotes(beds.rows.map(b=>{const h=latest(b.patientId);const base:Note={patientId:b.patientId,encounterId:b.encounterId,bed:b.bed,include:true,lv:"",
-   s:str(h?.situation),b:str(h?.background),a:str(h?.assessment),r:str(h?.recommendation),td:"",pd:""};
+  // The list of received handovers may be read again while the nurse writes: a card already on screen keeps what it holds.
+  setNotes(was=>beds.rows!.map(b=>{const on=was.find(n=>n.patientId===b.patientId&&n.encounterId===b.encounterId);const h=latest(b.patientId);const base:Note={patientId:b.patientId,encounterId:b.encounterId,bed:b.bed,include:true,lv:"",
+   s:str(h?.situation),b:str(h?.background),a:str(h?.assessment),r:ownTodo(h?.recommendation),td:"",pd:""};
+   if(on)return {...on,bed:b.bed,s:on.s||base.s,b:on.b||base.b,a:on.a||base.a,r:on.r||base.r};
    const d=saved[b.patientId];return d?{...d,encounterId:b.encounterId,bed:b.bed}:base;}));},[beds.rows,received]);
+ // What the nurse has changed herself ("patient-field"), and what could not be read, per patient.
+ const touched=useRef(new Set<string>());
+ const [read,setRead]=useState<Record<string,string[]>>({});
+ // The records of each stay, four patients at a time. Only fields nobody has touched are filled; a patient with a saved draft is left as written.
+ useEffect(()=>{
+  setRead({});touched.current.clear();
+  if(!beds.rows?.length)return;let live=true;
+  const saved=kept&&kept.ward===ward?kept.notes:{},todo=beds.rows.filter(b=>!saved[b.patientId]);
+  void (async()=>{
+   const mine=await nursingCall("GET","my-tasks",undefined,"limit=100");
+   const tasks=mine.ok&&Array.isArray(mine.data.tasks)?rows(mine.data.tasks):null;
+   for(let i=0;i<todo.length&&live;i+=4)await Promise.all(todo.slice(i,i+4).map(async b=>{
+    const records=await readStay(b.patientId,b.encounterId,tasks,L);
+    if(!live)return;
+    setNotes(ns=>ns.map(n=>{
+     if(n.patientId!==b.patientId||n.encounterId!==b.encounterId)return n;
+     const got=fillFromRecords(n,records,L,x=>showTime(x)),out={...n};
+     for(const k of ["s","b","a","td","pd"] as const)if(!touched.current.has(n.patientId+"-"+k))out[k]=got[k];
+     return out;}));
+    setRead(r=>({...r,[b.patientId]:fillFromRecords({},records,L,x=>x).unread}));
+   }));
+  })();
+  return()=>{live=false;};
+ // Not read again when only the language changes: the nurse's own text stays as it is.
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[beds.rows,ward]);
  // setToast: what was refused or must be corrected (stays until closed); say: what was saved.
  const notice=useSavedNotice(),setToast=notice.fail,say=notice.say;
  const who=usePatientIdentities(notes.map(n=>n.patientId));
- const people=useMemo(()=>staff.entries.filter(e=>e.userRef),[staff.entries]);
- const setNote=(i:number,k:keyof Note,v:string|boolean)=>{setBad("");setNotes(ns=>ns.map((n,j)=>j===i?{...n,[k]:v}:n));};
+ const setNote=(i:number,k:keyof Note,v:string|boolean)=>{setBad("");touched.current.add(notes[i].patientId+"-"+k);setNotes(ns=>ns.map((n,j)=>j===i?{...n,[k]:v}:n));};
  const name=(pid:string)=>who[pid]?.name??(who[pid]?.loading?"…":t.someone);
  const saveDraft=()=>{kept={ward,shift,to,general,notes:Object.fromEntries(notes.map(n=>[n.patientId,n]))};say(t.draftKept);};
  const cancel=()=>{kept=null;onClose("");};
+ /** Another handover of this patient still waits, perhaps for somebody who has gone home. The nurse replaces it here in one press. "" = the way is clear; otherwise what to show. */
+ async function replaceOpen(n:Note):Promise<string>{
+  const list=await nursingCall("GET","encounters/"+n.encounterId+"/handovers"),old=list.ok?openHandover(list.data.handovers):null;
+  if(!old)return handoverRefusal("handover_open_exists",L);
+  const named=(v:unknown)=>staff.find(str(v))?.displayName??t.someone;
+  if(!await confirmAccessible(t.replace.replace("{a}",named(old.senderId)).replace("{p}",name(n.patientId)).replace("{b}",named(old.receiverId)),L,{title:t.replaceTitle,confirmLabel:t.replaceYes,cancelLabel:t.cancel,tone:"primary"}))return handoverRefusal("handover_open_exists",L);
+  const said={handover:str(old.handoverId).toLowerCase(),reasonCode:"HANDOVER_SUPERSEDED"};
+  const w=await nursingCall("POST","handovers/"+said.handover+"/withdraw",{commandId:cmds.id("replace",said),reasonCode:said.reasonCode});
+  if(!w.ok)return refusal(w.error,L,serverMessage);
+  cmds.done("replace",said);return "";
+ }
  async function send(){
   if(busy)return;
   if(!isId(to)){setBad("hoto");setToast(t.eTo);document.getElementById("hoto")?.focus();return;}
@@ -125,13 +194,15 @@ export function NurseWriteHandover({received,onClose}:{received:Json[];onClose:(
   try{
    for(const {n,b} of built){
     if(!b.ok||sent.current.has(n.patientId))continue;
-    const r=await nursingCall("POST","encounters/"+n.encounterId+"/handovers",{commandId:cmds.id("handover",b.body),...b.body});
+    const put=()=>nursingCall("POST","encounters/"+n.encounterId+"/handovers",{commandId:cmds.id("handover",b.body),...b.body});
+    let r=await put();
+    if(!r.ok&&r.error==="handover_open_exists"){const why=await replaceOpen(n);if(why){setToast(t.refused+name(n.patientId)+": "+why);return;}r=await put();}
     // Both commands keep their ids until both are kept, so pressing Send again repeats the handover as a replay and not as a second one.
     if(r.ok&&n.lv){const id=str(r.data.handoverId).toLowerCase(),said={handover:id,stability:STABILITY[n.lv]};
      const k=await nursingCall("POST","handovers/"+id+"/stability",{commandId:cmds.id("stability",said),stability:said.stability});
      if(!k.ok){setToast(t.levelNotKept+refusal(k.error,L,serverMessage));return;}
      cmds.done("stability",said);}
-    if(!r.ok){setToast((sent.current.size?t.sentSome.replace("{k}",String(sent.current.size)).replace("{t}",String(built.length))+" ":"")+t.refused+refusal(r.error,L,serverMessage));return;}
+    if(!r.ok){setToast((sent.current.size?t.sentSome.replace("{k}",String(sent.current.size)).replace("{t}",String(built.length))+" ":"")+t.refused+name(n.patientId)+": "+(handoverRefusal(r.error,L)||refusal(r.error,L,serverMessage)));return;}
     cmds.done("handover",b.body);sent.current.add(n.patientId);
    }
    kept=null;
@@ -160,7 +231,7 @@ export function NurseWriteHandover({received,onClose}:{received:Json[];onClose:(
       {wards.failed?<span id="howa-why" className={c.sr}>{t.wardsDown}</span>:null}</div>
      <div><label className={s.label} htmlFor="hoto"><Pencil aria-hidden="true"/>{t.to}</label>
       <select className={s.in} id="hoto" value={to} aria-invalid={bad==="hoto"||undefined} disabled={staff.phase==="failed"} aria-describedby={staff.phase==="failed"?"hoto-why":undefined} onChange={e=>{setBad("");setTo(e.target.value);}}>
-       <option value="">{t.choose}</option>{people.map(e=><option key={e.userRef!} value={e.userRef!}>{e.displayName}</option>)}</select>
+       <option value="">{t.choose}</option><ReceiverOptions entries={staff.entries} lang={L}/></select>
       {staff.phase==="failed"?<span id="hoto-why" className={c.sr}>{t.staffDown}</span>:null}</div>
     </div>
     <label className={c.hoArea} htmlFor="hogen"><NotebookText aria-hidden="true" className={s.thIcon}/>{t.general}<textarea id="hogen" rows={2} maxLength={500} value={general} onChange={e=>setGeneral(e.target.value)}/></label>
@@ -175,6 +246,7 @@ export function NurseWriteHandover({received,onClose}:{received:Json[];onClose:(
       <label className={c.hoInclude}><input type="checkbox" checked={n.include} onChange={e=>setNote(i,"include",e.target.checked)}/>{t.include}</label>
       <select id={"hol-"+pid} aria-invalid={bad==="hol-"+pid||undefined} required className={s.in+" "+c.hoLevel} aria-label={t.condition.replace("{n}",name(pid))} value={n.lv} onChange={e=>setNote(i,"lv",e.target.value)}><option value="">{t.chooseLevel}</option>{LEVELS.map(l=><option key={l} value={l}>{t.levels[l]}</option>)}</select>
      </div>
+     {read[pid]&&<small className={c.hoNote} role="status" data-handover-filled="">{t.filled}{read[pid].length?" "+t.unread+read[pid].join(", ")+".":""}</small>}
      <div className={c.hoSbar}>
       {area(i,"s","hos",t.sit)}{area(i,"b","hob",t.bg)}{area(i,"a","hoa",t.as)}
       {area(i,"r","hor",t.todo)}{area(i,"td","hotd",t.list)}{area(i,"pd","hopd",t.wait)}

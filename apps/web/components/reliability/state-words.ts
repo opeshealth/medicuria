@@ -4,6 +4,8 @@
 type Lang = "en" | "fr";
 const W: Record<string, [string, string]> = {
   OK: ["Within policy", "Conforme"], SUCCEEDED: ["Succeeded", "Réussi"], READY: ["Ready", "Prêt"],
+  CARE: ["Care", "Soins"], CARE_TEAM: ["Care team", "Équipe de soins"], TEACHING: ["Teaching", "Enseignement"], RESEARCH: ["Research", "Recherche"], CLINICAL_SUMMARY: ["Clinical summary", "Résumé clinique"],
+  CONTACT_DETAILS: ["Contact details", "Coordonnées"], CLINICAL_RECORD: ["Clinical record", "Dossier clinique"], LABORATORY_RESULT: ["Laboratory result", "Résultat de laboratoire"], KEEP_THIS_RECORD: ["Keep this record", "Conserver ce dossier"],
   APPROVED: ["Approved", "Approuvé"], VERIFIED: ["Verified", "Vérifié"], HEALTHY: ["Healthy", "En bon état"],
   PASS: ["Passed", "Réussi"], RESOLVED: ["Resolved", "Résolu"], REOPENED: ["Reopened", "Rouvert"],
   QUEUED: ["Waiting to run", "En attente"], REQUESTED: ["Requested", "Demandé"], PENDING: ["Pending", "En attente"],
@@ -33,7 +35,7 @@ const PARTS: Record<string, [string, string]> = {
   "cell-lifecycle": ["Hospital set-up", "Mise en place de l’hôpital"], "clinical-content": ["Medicine and code lists", "Listes de médicaments et de codes"],
   "hr-payroll": ["Staff and pay", "Personnel et paie"], "insurance": ["Insurance", "Assurance"],
   "integration-management": ["Partners and devices", "Partenaires et appareils"], "nutrition": ["Kitchen and diets", "Cuisine et régimes"],
-  "offline-sync": ["Work without network", "Travail sans réseau"], "operations": ["Stores, billing and theatre", "Magasin, facturation et bloc"],
+  "offline": ["Work without network", "Travail sans réseau"], "offline-sync": ["Work without network", "Travail sans réseau"], "operations": ["Stores, billing and theatre", "Magasin, facturation et bloc"],
   "pharmacy": ["Pharmacy", "Pharmacie"], "portal": ["Patient portal", "Portail des patients"], "privacy": ["Privacy and consent", "Confidentialité et consentement"],
   "programmes": ["Health programmes", "Programmes de santé"], "referrals": ["Referrals", "Références"], "reliability": ["System health", "Santé du système"],
   "scheduling": ["Appointments", "Rendez-vous"], "specialty": ["Specialty care", "Soins spécialisés"], "identity": ["Staff accounts", "Comptes du personnel"],

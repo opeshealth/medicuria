@@ -66,6 +66,34 @@ final class EmergencyStatusNoticePgTest {
   assertEquals(2,titles(pharmacist).size());
   assertEquals("MEDIUM",severity("Emergency over%"),"only the mass casualty is critical");
  }
+ private OperationWorkflow.Actor reader(UUID who){return new OperationWorkflow.Actor(who,cell,fac,Set.of("m37:inbox"));}
+ /** The newest mass casualty message in this person's inbox. */
+ private Map<String,Object> alarm(UUID who){
+  return m37.inbox(reader(who),null,null,50).stream().filter(r->String.valueOf(r.get("title")).startsWith("Mass casualty")).findFirst().orElseThrow();
+ }
+ private void waits(UUID who,boolean yes,String why){
+  var r=alarm(who);assertEquals(!yes,r.get("acknowledged"),why);assertEquals(yes,r.get("actionRequired"),why);
+ }
+ @Test void aMassCasualtyIsCalmForWhoAcknowledgedAndForEverybodyWhenItIsOver(){
+  ready();staff(nurse,"JOB_NURSE");staff(pharmacist,"JOB_PHARMACIST");
+  status.change(boss(),to("MASS_CASUALTY",0,UUID.randomUUID()));
+  UUID first=(UUID)alarm(nurse).get("item_id");
+  waits(nurse,true,"new");assertEquals(false,alarm(nurse).get("noteRequired"),"a note could not be kept for each reader");
+  m37.markRead(reader(nurse),List.of(first));
+  waits(nurse,true,"reading never quiets a critical message");
+  m37.acknowledge(reader(nurse),first,"");m37.acknowledge(reader(nurse),first);
+  waits(nurse,false,"acknowledged by the nurse");waits(pharmacist,true,"the pharmacist has not answered");
+  assertEquals(nurse,alarm(nurse).get("acknowledged_by"));assertNotNull(alarm(nurse).get("acknowledged_at"));
+  assertNull(alarm(pharmacist).get("acknowledged_by"));
+  status.change(boss(),to("NORMAL",1,UUID.randomUUID()));
+  waits(pharmacist,false,"the emergency is over");assertNull(alarm(pharmacist).get("acknowledged_by"),"nobody is said to have acknowledged");
+  var steps=m37.history(reader(pharmacist),first);
+  assertEquals(List.of(nurse.toString()),steps.stream().filter(h->"READ".equals(h.get("event"))).map(h->h.get("actor_ref")).toList());
+  assertEquals(List.of(nurse.toString()),steps.stream().filter(h->"ACKNOWLEDGED".equals(h.get("event"))).map(h->h.get("actor_ref")).toList(),"once, also after a retry");
+  status.change(boss(),to("MASS_CASUALTY",2,UUID.randomUUID()));
+  assertNotEquals(first,alarm(nurse).get("item_id"));
+  waits(nurse,true,"a second drill alerts again");waits(pharmacist,true,"a second drill alerts again");
+ }
  @Test void theHospitalChoosesWhoIsTold(){
   ready();staff(nurse,"JOB_NURSE");staff(pharmacist,"JOB_PHARMACIST");
   admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M29','emergency_status_audience','\"ED\"'::jsonb,?)",cell,fac,director);

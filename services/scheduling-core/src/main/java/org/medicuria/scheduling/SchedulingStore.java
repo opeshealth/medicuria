@@ -521,6 +521,31 @@ public class SchedulingStore {
    return out;
   });
  }
+ /**
+  * The bookings moved or cancelled in the last 7 days, read from the outbox: the newest change of each, with the booking's present state and time, so a reader
+  * that repeats it or missed some still ends with what is true now. Ordered by booking; "after" is the last booking of the page before.
+  */
+ public Map<String,Object> appointmentChanges(Actor a,UUID after,int limit){
+  a.require("m02:read_patient");
+  if(limit<1||limit>200)throw new Denied("invalid_limit");
+  return scoped(a,()->{
+   var rows=jdbc.queryForList("SELECT DISTINCT ON (p.id) p.id,p.patient_ref,p.status,p.version,s.starts_at,o.id AS change_id,o.created_at FROM medicuria_schedule.outbox o "+
+    "JOIN medicuria_schedule.appointments p ON p.cell_id=o.cell_id AND p.facility_id=o.facility_id AND p.id=o.aggregate_id "+
+    "JOIN medicuria_schedule.slots s ON s.cell_id=p.cell_id AND s.facility_id=p.facility_id AND s.id=p.slot_id "+
+    "WHERE o.cell_id=? AND o.facility_id=? AND o.event_type IN('m02.appointment.RESCHEDULE','m02.appointment.CANCELLED') "+
+    "AND o.created_at>clock_timestamp()-interval '7 days' AND (?::uuid IS NULL OR p.id>?::uuid) ORDER BY p.id,o.created_at DESC,o.id LIMIT ?",
+    a.cell(),a.facility(),after,after,limit+1);
+   List<Map<String,Object>> items=new ArrayList<>();
+   for(var m:rows.subList(0,Math.min(limit,rows.size()))){
+    Map<String,Object> out=new LinkedHashMap<>();
+    out.put("changeId",str(m.get("change_id")));out.put("appointmentId",str(m.get("id")));out.put("patientRef",str(m.get("patient_ref")));
+    out.put("status",str(m.get("status")));out.put("version",((Number)m.get("version")).longValue());
+    out.put("startsAt",((Timestamp)m.get("starts_at")).toInstant().toString());out.put("changedAt",((Timestamp)m.get("created_at")).toInstant().toString());
+    items.add(out);
+   }
+   return Map.<String,Object>of("items",items,"hasMore",rows.size()>limit);
+  });
+ }
  /** Appointments of a window of at most 36 hours. The patient reference is included only with m02:read_patient. */
  public Map<String,Object> day(Actor a,Instant from,Instant to,int limit){
   a.require("m02:read");
@@ -823,7 +848,7 @@ public class SchedulingStore {
   }
   return command(a,key,"APPOINTMENT_"+action,List.of(id,request.reasonCode()==null?(Object)new Version(request.expectedVersion()):request),()->{
    // Doctors (no front-desk Arrived) act here only while m02.doctor.mayManageAppointments is ON; "arrive" stays front desk only.
-   if(!"arrive".equals(action))requireDoctorAppointments(a);
+   if(!"arrive".equals(action)&&!patientGivesUp(a,action,request))requireDoctorAppointments(a);
    var row=row(a,"appointments",id);v(row,request.expectedVersion());
    String previous=str(row.get("status")),next=switch(action){
     case "confirm"->"CONFIRMED";case "arrive"->"ARRIVED";case "fulfil"->"FULFILLED";
@@ -1198,6 +1223,16 @@ public class SchedulingStore {
    audit(a,key,"facility",a.facility(),"RECEPTION_PUBLISH_"+req.mode(),version+1);
    return result(200,a.facility(),req.mode(),version+1);
   });
+ }
+ /** The other steps of an appointment. Whoever holds one of them works with appointments as staff. */
+ private static final Set<String> STAFF_STEPS=Set.of("m02:book","m02:confirm","m02:arrive","m02:no_show","m02:fulfil");
+ /**
+  * A patient gives up their own booking in the patient portal. The portal's connection may read a patient's appointments and cancel, nothing else, and
+  * names the reason PATIENT_REQUEST; it checks that the booking is the patient's own. The setting for doctors does not concern it. A doctor always
+  * holds other steps too, so writing this reason does not open the setting for a doctor.
+  */
+ private static boolean patientGivesUp(Actor a,String action,Closure request){
+  return "cancel".equals(action)&&"PATIENT_REQUEST".equals(request.reasonCode())&&Collections.disjoint(a.grants(),STAFF_STEPS);
  }
  /**
   * Hospital setting m02.doctor.mayManageAppointments (owner decision 21 Dec 2026, default ON as drawn). A doctor is a person holding the

@@ -42,7 +42,10 @@ export function MyShift(){
  const who=(s:R)=>dir.find(str(s.cashierId))?.displayName?.trim()||str(s.cashierLabel)||(s.mine?w("You"):"—");
  const closer=(s:R)=>dir.find(str(s.closedBy))?.displayName?.trim()||str(s.closedByLabel)||"—";
  const myOpen=all.find(s=>s.mine===true&&str(s.status)==="OPEN");const mine=myOpen??all.find(s=>s.mine===true&&str(s.status)==="SUBMITTED");
- const current=mine??all.find(s=>s.canClose===true);
+ // Several drawers can wait at once: what was handed over stands first, and with more than one the person chooses which to count.
+ const toClose=all.filter(s=>s.mine!==true&&s.canClose===true).sort((a,b)=>Number(str(b.status)==="SUBMITTED")-Number(str(a.status)==="SUBMITTED"));
+ const offered=mine?[mine,...toClose]:toClose;const [chosen,setChosen]=useState<string|null>(null);
+ const current=offered.find(s=>str(s.shiftId)===chosen)??offered[0];
  const active=listOf(currencies.data).filter(x=>str(x.status)==="ACTIVE");
  // "Move money" is drawn on Ledger, Cash & transfers; a hospital may also show it here (setting shift_show_move_money, default 0 as drawn).
  const showMove=numv((settings.data?.settings??[]).find(x=>x.key==="shift_show_move_money")?.value)===1;
@@ -50,11 +53,16 @@ export function MyShift(){
   return Array.isArray(v)&&v.length&&v.every(x=>Number.isSafeInteger(x)&&x>0)?[...(v as number[])].sort((a,b)=>b-a):null;})();
  const done=(m:string)=>{setTick(x=>x+1);toast.show(m);};
  const print=async(path:string,body:Record<string,unknown>,title:string)=>{setErr("");const r=await call<PrintedDoc>("POST",path,{body:{...body,locale:lang}});if(!r.ok){setErr(refusal(w,r.code));return;}setDoc({d:r.data,title});};
+ // The service prints for the jobs with the print right only: for the others the button is closed and says why.
+ const noPrint=flow.can("m19:print")?undefined:w("Your job does not print these papers.");
  const openAct:Act={id:"open",label:w("Open shift"),icon:<LockOpen aria-hidden="true"/>,kind:"p",disabled:flow.can("m19:cashier")?undefined:w("Your job does not take money at a till."),
   form:{title:w("Open a shift"),ok:w("Open shift"),icon:<LockOpen aria-hidden="true"/>,info:w("One shift per cashier. Cash cannot be taken without one."),
    fields:[{k:"cur",label:w("Currency"),type:"select",options:active.map(x=>({v:str(x.code),l:str(x.code)})),def:active.length===1?str(active[0].code):undefined},{k:"float",label:w("Cash in the drawer at the start"),type:"money"}],
    run:async v=>{const m=toMinor(v.float,decimalsFor(digits,v.cur));if(!m.ok||m.minor<0)return w("Fill in:")+" "+w("Cash in the drawer at the start");
-    const r=await call("POST","shifts",{body:{currency:v.cur,openingFloatMinor:m.minor}});if(!r.ok)return refusal(w,r.code);done(w("Saved"));return "";}}};
+    const r=await call("POST","shifts",{body:{currency:v.cur,openingFloatMinor:m.minor}});
+    // Sent twice, or opened on another screen: the shift is there, so the page shows it.
+    if(!r.ok&&r.code==="shift_already_open"){setOpen(null);done(refusal(w,r.code));return "keep";}
+    if(!r.ok)return refusal(w,r.code);done(w("Saved"));return "";}}};
  const cur=str(current?.currency);const dec=decimalsFor(digits,cur);const exp=numv(current?.expectedCashMinor);
  const counted=(v:Record<string,string>)=>den?den.reduce((s,d)=>s+d*(Number.parseInt(v["d"+d]||"0",10)||0),0):(()=>{const m=toMinor(v.total??"",dec);return m.ok?m.minor:null;})();
  // The cashier may count and close the own shift: the hospital asks for no second person.
@@ -68,9 +76,13 @@ export function MyShift(){
   form:{title:w(alone?"Count and close":"Count and close (not the cashier)"),ok:w("Close shift"),icon:<Checks aria-hidden="true"/>,
    fields:[...(den&&dec!==null?den.map(d=>({k:"d"+d,label:f.money(d,cur)+" × "+w("how many"),type:"text" as const,optional:true})):[{k:"total",label:w("Counted"),type:"money" as const}]),{k:"why",label:w("Variance reason, if different"),type:"area",optional:true}],
    live:v=>{const t=counted(v);return <p className="cx-big" aria-live="polite">{w("Counted:")} {t===null?"—":f.money(t,cur)}</p>;},
-   run:async v=>{const t=counted(v);if(t===null||(den&&t===0))return w("Count the drawer first");const diff=t-exp;
+   run:async v=>{const t=counted(v);// An empty drawer that should be empty, or whose difference is explained, can be closed; otherwise nothing was counted yet.
+    if(t===null||(den&&t===0&&exp!==0&&!v.why?.trim()))return w("Count the drawer first");const diff=t-exp;
     if(diff&&!v.why?.trim())return w("Expected")+" "+f.money(exp,cur)+". "+w("Give the reason for")+" "+f.money(Math.abs(diff),cur)+" "+(diff>0?w("over"):w("short"))+".";
-    const r=await call("POST","shifts/"+str(current?.shiftId)+"/close",{body:{countedCashMinor:t,varianceReason:v.why?.trim()||undefined,expectedVersion:numv(current?.version)}});if(!r.ok)return refusal(w,r.code);done(w("Saved"));return "";}}};
+    const r=await call("POST","shifts/"+str(current?.shiftId)+"/close",{body:{countedCashMinor:t,varianceReason:v.why?.trim()||undefined,expectedVersion:numv(current?.version)}});
+    // Money came in or went out since this page was read: the figures are read again, and what was counted stays in the form.
+    if(!r.ok&&["variance_reason_required","stale_version"].includes(r.code))setTick(x=>x+1);
+    if(!r.ok)return refusal(w,r.code);done(w("Saved"));return "";}}};
  const transferForm=(kindDef:string)=>({title:w(kindDef==="BANK_DEPOSIT"?"Deposit to bank":"Move money"),ok:w("Record"),icon:<Landmark aria-hidden="true"/>,
    info:w("Between two of the hospital's accounts, in one currency. The service refuses a locked month."),
    fields:[...(kindDef==="BANK_DEPOSIT"?[]:[{k:"kind",label:w("Kind"),type:"select" as const,options:[{v:"INTERNAL_TRANSFER",l:w("Internal transfer")},{v:"PETTY_CASH",l:w("Petty cash")},{v:"BANK_DEPOSIT",l:w("Deposit to bank")}],def:"INTERNAL_TRANSFER"}]),
@@ -87,7 +99,7 @@ export function MyShift(){
     return "";}});
  const depositBank:Act={id:"depbank",label:w("Deposit to bank"),icon:<Landmark aria-hidden="true"/>,disabled:flow.can("m19:cashier")?undefined:w("Your job does not take money at a till."),form:transferForm("BANK_DEPOSIT")};
  const moveMoney:Act={id:"movemoney",label:w("Move money"),icon:<Landmark aria-hidden="true"/>,disabled:flow.can("m19:cashier")?undefined:w("Your job does not take money at a till."),form:transferForm("INTERNAL_TRANSFER")};
- const period:Act={id:"period",label:w("Daily cash report"),icon:<Calendar aria-hidden="true"/>,
+ const period:Act={id:"period",label:w("Daily cash report"),icon:<Calendar aria-hidden="true"/>,disabled:noPrint,
   form:{title:w("Daily cash report for a period"),ok:w("Print"),icon:<Printer aria-hidden="true"/>,fields:[{k:"a",label:w("From"),type:"date",def:facilityToday()},{k:"b",label:w("Until"),type:"date",def:facilityToday()}],
    run:async v=>{if(v.b<v.a)return w("The end is before the start");await print("print/daily-reports",{from:dayAt(v.a),until:dayAt(v.b,1)},w("Daily cashier report"));return "";}}};
  const cols:Col<R>[]=[{t:w("Shift"),f:s=><b>{shiftNo(s)}</b>},{t:w("Cashier"),f:who},{t:w("Opened"),f:s=>f.day(s.openedAt)+" "+f.time(s.openedAt)},
@@ -97,13 +109,15 @@ export function MyShift(){
  // What came in other than cash, per way of paying, and the number of receipts: the service's own totals of the shift, a dash while it gives none.
  const byTender=Array.isArray(current?.takenByTender)?listOf(current?.takenByTender):null;
  const otherWays=tenders.active.filter(x=>str(x.kind)!=="CASH");
- const daily:Act={id:"daily",label:w("Print daily cashier report"),icon:<Printer aria-hidden="true"/>,onClick:()=>void print("print/daily-reports",{from:str(current?.openedAt),until:new Date().toISOString()},w("Daily cashier report"))};
+ const daily:Act={id:"daily",label:w("Print daily cashier report"),icon:<Printer aria-hidden="true"/>,disabled:noPrint,onClick:()=>void print("print/daily-reports",{from:str(current?.openedAt),until:new Date().toISOString()},w("Daily cashier report"))};
  return <Page>
-  <Head icon={<Clock/>} title={w("My shift")} sub={w(alone?"Open, take payments, count and close.":"Open, take payments, count, submit. A supervisor closes.")}/>
+  <Head icon={<Clock/>} title={w("My shift")} sub={w(alone||!current?"Open, take payments, count and close.":"Open, take payments, count, submit. A supervisor closes.")}/>
   {shifts.failure&&<Note tone="urg">{w("The billing service is not answering")}</Note>}
+  {offered.length>1&&<Card title={w("Choose the shift to count")}><Row>{offered.map(s=><Btn key={str(s.shiftId)} label={shiftNo(s)+" · "+who(s)+" · "+w(str(s.status)==="SUBMITTED"?"Handed over":"Open")} icon={<Clock aria-hidden="true"/>}
+   pressed={s===current} kind={s===current?"p":""} onClick={()=>{setChosen(str(s.shiftId));setOpen(null);}}/>)}</Row></Card>}
   {!current?<Card><Note tone="warn" icon={<Lock aria-hidden="true"/>}>{w("No shift is open.")}</Note><Actions items={[openAct]} open={open} setOpen={setOpen} onDone={done}/></Card>
   :<Card><div className="cx-row between"><h2>{shiftNo(current)} · {who(current)}</h2><Badge s={str(current.status)==="SUBMITTED"?"Counted":"Open"}/></div>
-   <Line a={w("Opened")} b={f.time(current.openedAt)}/>
+   <Line a={w("Opened")} b={f.when(current.openedAt)}/>
    <Line a={w("Start amount")} b={f.money(current.openingFloatMinor,cur)}/>
    <Line a={w("Cash taken, less cash refunds")} b={current.openingFloatMinor==null?"—":f.money(exp-numv(current.openingFloatMinor),cur)}/>
    {otherWays.map(x=><Line key={str(x.code)} a={tenders.name(x.code)} b={byTender?f.money(byTender.filter(t=>str(t.tenderCode)===str(x.code)).reduce((s,t)=>s+numv(t.amountMinor),0),cur):"—"}/>)}
@@ -112,7 +126,7 @@ export function MyShift(){
     <Line a={w("Expected in the drawer")} b={f.money(exp,cur)} t/>
     <Note tone="warn" icon={<Clock aria-hidden="true"/>}>{w(alone?"Handed over. Count the money and close the shift.":"Handed over. A different person counts and closes it.")}</Note>
     <Actions items={[close]} open={open} setOpen={setOpen} onDone={done}/>
-    <Row><Btn label={w("Print shift report")} icon={<Printer aria-hidden="true"/>} onClick={()=>void print("print/shifts/"+str(current.shiftId),{},w("Shift reconciliation"))}/></Row>
+    <Row><Btn label={w("Print shift report")} icon={<Printer aria-hidden="true"/>} disabled={!!noPrint} reason={noPrint} onClick={()=>void print("print/shifts/"+str(current.shiftId),{},w("Shift reconciliation"))}/></Row>
    </>:<>
     <Line a={w("Expected in the drawer")} b={f.money(exp,cur)} t/>
     {!current.mine&&<><Note tone="warn" icon={<Clock aria-hidden="true"/>}>{w("The cashier has not handed over. A supervisor may count and close.")}</Note><Actions items={[close]} open={open} setOpen={setOpen} onDone={done}/></>}
@@ -130,7 +144,7 @@ export function MyShift(){
    {closed.length>0&&<table className="list-rows cx-tb"><caption className="sr">{w("Reports and reprints")}</caption><thead><tr><th scope="col">{w("Shift")}</th><th scope="col">{w("Closed by")}</th><th scope="col">{w("Difference")}</th><th scope="col"></th></tr></thead>
     <tbody>{closed.map(s=><tr key={str(s.shiftId)}><td data-l={w("Shift")}>{shiftNo(s)} · {who(s)}</td><td data-l={w("Closed by")}>{closer(s)}</td>
      <td data-l={w("Difference")}>{s.varianceMinor==null?"—":numv(s.varianceMinor)===0?w("Exact"):f.money(s.varianceMinor,s.currency)}</td>
-     <td><Btn label={w("Reprint")} icon={<Printer aria-hidden="true"/>} onClick={()=>void print("print/shifts/"+str(s.shiftId),{},w("Shift reconciliation"))}/></td></tr>)}</tbody></table>}
+     <td><Btn label={w("Reprint")} icon={<Printer aria-hidden="true"/>} disabled={!!noPrint} reason={noPrint} onClick={()=>void print("print/shifts/"+str(s.shiftId),{},w("Shift reconciliation"))}/></td></tr>)}</tbody></table>}
   </Card>
   <Grid2 insight>
    <Chart title={w("Expected against counted")} sub={w("Closed shifts")}>{closed.length?<Cols label={w("Counted by shift")} rows={closed.slice(0,7).reverse().map(s=>[shiftNo(s).slice(3),numv(s.countedCashMinor)])} fmt={n=>f.money(n,cur||str(closed[0]?.currency))} short={n=>f.short(n,str(closed[0]?.currency))}/>:<p style={{color:"var(--muted)"}}>{w("Nothing yet")}</p>}</Chart>

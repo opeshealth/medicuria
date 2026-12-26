@@ -91,3 +91,11 @@ test("the service and the database read the same rule, on by default",()=>{
  }
  assert.equal(settings[0].default,true);
 });
+
+test("a service without a price: the words name who can end the wait, never the cashier",()=>{
+ for(const lang of ["en","fr"]){
+  const row=dischargeStatus({dischargeCleared:false,dischargeState:"CHARGES_TO_BE_PRICED",dischargeSignedAt:"2026-12-25T18:46:34Z"},lang).text,ward=stayPaymentWords({state:"WAITING_FOR_CASHIER",billingState:"CHARGES_TO_BE_PRICED"},lang);
+  assert.match(row,lang==="fr"?/^Sortie signée · .*responsable financier.*direction/:/^Discharge signed · .*finance manager.*hospital management/);
+  assert.ok(row.endsWith(ward));assert.doesNotMatch(row,/cashier|caisse/i);
+ }
+});

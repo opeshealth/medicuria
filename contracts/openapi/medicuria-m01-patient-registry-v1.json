@@ -2049,7 +2049,7 @@
     "/api/v1/clinical/patients/names": {
       "get": {
         "operationId": "patientNames",
-        "summary": "Name, birth date, estimated age and sex of the patients on one list, in one read. Same permission (patient:read) and facility isolation as the read of one patient. A patient the caller may not see, or who does not exist, is left out of the answer.",
+        "summary": "Name, birth date, estimated age and sex of the patients on one list, in one read. Permission patient:read, or patient:names for the jobs that only need to know who a patient is (transport): they receive the name and the patient number, and null for birth date, age and sex. Same facility isolation as the read of one patient. A patient the caller may not see, or who does not exist, is left out of the answer.",
         "parameters": [
           {
             "name": "ids",

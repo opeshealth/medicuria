@@ -2,7 +2,7 @@
 /** Meal trays from the kitchen to the bed, and what went wrong on the way. */
 import {stateLabel} from "../../lib/clinical/server-message";
 import {BedMark} from "../ui/BedMark";
-import {useRef,useState} from "react";
+import {useEffect,useRef,useState} from "react";
 import {call,keyFor,settle,newKey} from "../../lib/nutrition/client";
 import type {AwaitingMeal,Failure,Incident,Page,Tray} from "../../lib/nutrition/client";
 import {wristbandPatient} from "../../lib/support-clinics/steps";
@@ -45,6 +45,10 @@ function Inner(){
  const incidents=useLoad<Page<Incident>>(signal=>call("GET","incidents",{signal,query:{status:incStatus||undefined,page:incPage,size:25}}),[incStatus,incPage]);
  const detail=useLoad<Tray>(signal=>selected?call("GET",`trays/${selected}`,{signal}):Promise.resolve({ok:false,kind:"notfound",status:0,code:"none",details:[]} as Failure),[selected]);
  const tray=selected?detail.data:undefined;
+ // One answer only: the one meal waiting for a tray, and the one tray on the list, are chosen beforehand. The tray code and the wristband are always asked.
+ const onlyMeal=awaiting.phase==="ready"&&awaiting.data?.length===1?awaiting.data[0].id:"",onlyTray=trays.phase==="ready"&&trays.data?.total===1?trays.data.items[0]?.id??"":"";
+ useEffect(()=>{if(onlyMeal)setLoad(x=>x.meal?x:{...x,meal:onlyMeal});},[onlyMeal]);
+ useEffect(()=>{if(onlyTray)setSelected(x=>x??onlyTray);},[onlyTray]);
 
  const refreshAll=()=>{trays.reload();awaiting.reload();incidents.reload();if(selected)detail.reload();};
  async function run<T>(fn:()=>Promise<import("../../lib/nutrition/client").Result<T>>,after?:(d:T)=>void){

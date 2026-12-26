@@ -2266,7 +2266,9 @@
           "labels",
           "administrationSites",
           "bedsideWitnessPin",
-          "manualDoseSecondPerson"
+          "manualDoseSecondPerson",
+          "batchAndExpiryRequired",
+          "mayRecordDoses"
          ],
          "properties": {
           "policyVersion": {
@@ -2342,6 +2344,14 @@
              }
             }
            }
+          },
+          "batchAndExpiryRequired": {
+           "type": "boolean",
+           "description": "Hospital setting medication.dose_batch_and_expiry (default true): the form asks for the batch number and expiry of the dose. The service accepts a dose without them in both cases."
+          },
+          "mayRecordDoses": {
+           "type": "boolean",
+           "description": "True when the signed-in person holds the professional privilege the administration policy asks for, or may work by their approved job. False: every check, dose and outcome answers 403 no_active_privilege, so the screen says so before the form is filled in. For display only: each command decides again."
           },
           "manualDoseSecondPerson": {
             "type": "boolean",

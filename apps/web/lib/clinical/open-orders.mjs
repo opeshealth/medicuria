@@ -19,7 +19,8 @@ export function parseOpenOrders(body,patient,encounter){
 export function openOrderLines(open,lang){
  const l=lang==="fr"?"fr":"en",fr=l==="fr";
  const lines=open.items.map(i=>({key:i.kind+i.orderId,text:(i.display||KINDS[i.kind][l])+" · "+(STATES[i.state]?.[l]??(fr?"toujours ouvert":"still open"))+(i.thisVisit===false?" · "+(fr?"d’une autre visite":"from another visit"):"")}));
- const gaps=open.unavailable.map(u=>(KINDS[u?.kind]?.[l]??(fr?"Certaines demandes":"Some orders"))+(fr?" : lecture impossible ici.":" could not be read here."));
+ // A list the person's job may not see ("forbidden") is not a failure: trying again never helps, so it says who can look.
+ const gaps=open.unavailable.map(u=>(KINDS[u?.kind]?.[l]??(fr?"Certaines demandes":"Some orders"))+(u?.reason==="forbidden"?(fr?" : votre poste ne les voit pas. Vérifiez avec le médecin.":": your job does not see them. Check with the doctor."):fr?" : lecture impossible ici.":" could not be read here."));
  if(open.truncated)gaps.push(fr?"Il y en a d’autres : ouvrez le dossier complet.":"There are more: open the full record.");
  return {lines,gaps,none:!lines.length&&!gaps.length};
 }

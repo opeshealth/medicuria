@@ -1,0 +1,923 @@
+[
+ {
+  "code": "medical-certificate",
+  "title": {
+   "en": "Medical certificate",
+   "fr": "Certificat médical"
+  },
+  "about": {
+   "en": "What a doctor found, given to the patient on request.",
+   "fr": "Constat du médecin, remis au patient à sa demande."
+  },
+  "definition": {
+   "schemaVersion": "1.0",
+   "layout": {
+    "columns": 2
+   },
+   "sections": [
+    {
+     "key": "patient",
+     "title": {
+      "en": "Patient",
+      "fr": "Patient"
+     },
+     "fields": [
+      {
+       "key": "patientName",
+       "type": "text",
+       "label": {
+        "en": "Full name",
+        "fr": "Nom et prénoms"
+       },
+       "required": true
+      },
+      {
+       "key": "birthDate",
+       "type": "date",
+       "label": {
+        "en": "Date of birth",
+        "fr": "Date de naissance"
+       }
+      },
+      {
+       "key": "recordNumber",
+       "type": "text",
+       "label": {
+        "en": "Record number",
+        "fr": "Numéro de dossier"
+       }
+      }
+     ]
+    },
+    {
+     "key": "findings",
+     "title": {
+      "en": "Certificate",
+      "fr": "Certificat"
+     },
+     "fields": [
+      {
+       "key": "examinedOn",
+       "type": "date",
+       "label": {
+        "en": "Date of the examination",
+        "fr": "Date de l’examen"
+       },
+       "required": true
+      },
+      {
+       "key": "findings",
+       "type": "textarea",
+       "label": {
+        "en": "Findings",
+        "fr": "Constatations"
+       },
+       "required": true
+      },
+      {
+       "key": "conclusion",
+       "type": "textarea",
+       "label": {
+        "en": "Conclusion",
+        "fr": "Conclusion"
+       }
+      },
+      {
+       "key": "signerName",
+       "type": "text",
+       "label": {
+        "en": "Name and title of the person who signs",
+        "fr": "Nom et qualité du signataire"
+       },
+       "required": true
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "code": "sick-leave",
+  "title": {
+   "en": "Sick leave certificate",
+   "fr": "Certificat d’arrêt de travail"
+  },
+  "about": {
+   "en": "Days off work or school for illness.",
+   "fr": "Jours d’arrêt de travail ou d’école pour maladie."
+  },
+  "definition": {
+   "schemaVersion": "1.0",
+   "layout": {
+    "columns": 2
+   },
+   "sections": [
+    {
+     "key": "patient",
+     "title": {
+      "en": "Patient",
+      "fr": "Patient"
+     },
+     "fields": [
+      {
+       "key": "patientName",
+       "type": "text",
+       "label": {
+        "en": "Full name",
+        "fr": "Nom et prénoms"
+       },
+       "required": true
+      },
+      {
+       "key": "birthDate",
+       "type": "date",
+       "label": {
+        "en": "Date of birth",
+        "fr": "Date de naissance"
+       }
+      },
+      {
+       "key": "recordNumber",
+       "type": "text",
+       "label": {
+        "en": "Record number",
+        "fr": "Numéro de dossier"
+       }
+      }
+     ]
+    },
+    {
+     "key": "leave",
+     "title": {
+      "en": "Sick leave",
+      "fr": "Arrêt"
+     },
+     "fields": [
+      {
+       "key": "fromDate",
+       "type": "date",
+       "label": {
+        "en": "First day",
+        "fr": "Premier jour"
+       },
+       "required": true
+      },
+      {
+       "key": "toDate",
+       "type": "date",
+       "label": {
+        "en": "Last day",
+        "fr": "Dernier jour"
+       },
+       "required": true
+      },
+      {
+       "key": "leaveKind",
+       "type": "select",
+       "label": {
+        "en": "Kind",
+        "fr": "Type"
+       },
+       "required": true,
+       "options": [
+        {
+         "value": "first",
+         "label": {
+          "en": "First certificate",
+          "fr": "Arrêt initial"
+         }
+        },
+        {
+         "value": "extension",
+         "label": {
+          "en": "Extension",
+          "fr": "Prolongation"
+         }
+        }
+       ]
+      },
+      {
+       "key": "outings",
+       "type": "checkbox",
+       "label": {
+        "en": "May go out",
+        "fr": "Sorties autorisées"
+       }
+      },
+      {
+       "key": "remarks",
+       "type": "textarea",
+       "label": {
+        "en": "Remarks",
+        "fr": "Observations"
+       }
+      },
+      {
+       "key": "signerName",
+       "type": "text",
+       "label": {
+        "en": "Name and title of the person who signs",
+        "fr": "Nom et qualité du signataire"
+       },
+       "required": true
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "code": "fitness",
+  "title": {
+   "en": "Certificate of fitness",
+   "fr": "Certificat d’aptitude"
+  },
+  "about": {
+   "en": "Fit or not for work, school or sport.",
+   "fr": "Aptitude au travail, à l’école ou au sport."
+  },
+  "definition": {
+   "schemaVersion": "1.0",
+   "layout": {
+    "columns": 2
+   },
+   "sections": [
+    {
+     "key": "patient",
+     "title": {
+      "en": "Patient",
+      "fr": "Patient"
+     },
+     "fields": [
+      {
+       "key": "patientName",
+       "type": "text",
+       "label": {
+        "en": "Full name",
+        "fr": "Nom et prénoms"
+       },
+       "required": true
+      },
+      {
+       "key": "birthDate",
+       "type": "date",
+       "label": {
+        "en": "Date of birth",
+        "fr": "Date de naissance"
+       }
+      },
+      {
+       "key": "recordNumber",
+       "type": "text",
+       "label": {
+        "en": "Record number",
+        "fr": "Numéro de dossier"
+       }
+      }
+     ]
+    },
+    {
+     "key": "fitness",
+     "title": {
+      "en": "Fitness",
+      "fr": "Aptitude"
+     },
+     "fields": [
+      {
+       "key": "examinedOn",
+       "type": "date",
+       "label": {
+        "en": "Date of the examination",
+        "fr": "Date de l’examen"
+       },
+       "required": true
+      },
+      {
+       "key": "activity",
+       "type": "text",
+       "label": {
+        "en": "For which activity",
+        "fr": "Pour quelle activité"
+       },
+       "required": true
+      },
+      {
+       "key": "result",
+       "type": "select",
+       "label": {
+        "en": "Result",
+        "fr": "Résultat"
+       },
+       "required": true,
+       "options": [
+        {
+         "value": "fit",
+         "label": {
+          "en": "Fit",
+          "fr": "Apte"
+         }
+        },
+        {
+         "value": "fit_limits",
+         "label": {
+          "en": "Fit with limits",
+          "fr": "Apte avec restrictions"
+         }
+        },
+        {
+         "value": "unfit",
+         "label": {
+          "en": "Not fit",
+          "fr": "Inapte"
+         }
+        }
+       ]
+      },
+      {
+       "key": "limits",
+       "type": "textarea",
+       "label": {
+        "en": "Limits",
+        "fr": "Restrictions"
+       }
+      },
+      {
+       "key": "signerName",
+       "type": "text",
+       "label": {
+        "en": "Name and title of the person who signs",
+        "fr": "Nom et qualité du signataire"
+       },
+       "required": true
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "code": "attendance",
+  "title": {
+   "en": "Certificate of attendance",
+   "fr": "Attestation de présence"
+  },
+  "about": {
+   "en": "The patient was at the hospital on a day.",
+   "fr": "Présence du patient à l’hôpital un jour donné."
+  },
+  "definition": {
+   "schemaVersion": "1.0",
+   "layout": {
+    "columns": 2
+   },
+   "sections": [
+    {
+     "key": "patient",
+     "title": {
+      "en": "Patient",
+      "fr": "Patient"
+     },
+     "fields": [
+      {
+       "key": "patientName",
+       "type": "text",
+       "label": {
+        "en": "Full name",
+        "fr": "Nom et prénoms"
+       },
+       "required": true
+      },
+      {
+       "key": "birthDate",
+       "type": "date",
+       "label": {
+        "en": "Date of birth",
+        "fr": "Date de naissance"
+       }
+      },
+      {
+       "key": "recordNumber",
+       "type": "text",
+       "label": {
+        "en": "Record number",
+        "fr": "Numéro de dossier"
+       }
+      }
+     ]
+    },
+    {
+     "key": "presence",
+     "title": {
+      "en": "Attendance",
+      "fr": "Présence"
+     },
+     "fields": [
+      {
+       "key": "onDate",
+       "type": "date",
+       "label": {
+        "en": "Date",
+        "fr": "Date"
+       },
+       "required": true
+      },
+      {
+       "key": "arrivedAt",
+       "type": "text",
+       "label": {
+        "en": "From (time)",
+        "fr": "De (heure)"
+       }
+      },
+      {
+       "key": "leftAt",
+       "type": "text",
+       "label": {
+        "en": "To (time)",
+        "fr": "À (heure)"
+       }
+      },
+      {
+       "key": "service",
+       "type": "text",
+       "label": {
+        "en": "Department",
+        "fr": "Service"
+       }
+      },
+      {
+       "key": "signerName",
+       "type": "text",
+       "label": {
+        "en": "Name and title of the person who signs",
+        "fr": "Nom et qualité du signataire"
+       },
+       "required": true
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "code": "hospital-stay",
+  "title": {
+   "en": "Certificate of hospital stay",
+   "fr": "Certificat d’hospitalisation"
+  },
+  "about": {
+   "en": "Dates of a stay, for an employer or an insurer.",
+   "fr": "Dates d’un séjour, pour un employeur ou un assureur."
+  },
+  "definition": {
+   "schemaVersion": "1.0",
+   "layout": {
+    "columns": 2
+   },
+   "sections": [
+    {
+     "key": "patient",
+     "title": {
+      "en": "Patient",
+      "fr": "Patient"
+     },
+     "fields": [
+      {
+       "key": "patientName",
+       "type": "text",
+       "label": {
+        "en": "Full name",
+        "fr": "Nom et prénoms"
+       },
+       "required": true
+      },
+      {
+       "key": "birthDate",
+       "type": "date",
+       "label": {
+        "en": "Date of birth",
+        "fr": "Date de naissance"
+       }
+      },
+      {
+       "key": "recordNumber",
+       "type": "text",
+       "label": {
+        "en": "Record number",
+        "fr": "Numéro de dossier"
+       }
+      }
+     ]
+    },
+    {
+     "key": "stay",
+     "title": {
+      "en": "Stay",
+      "fr": "Séjour"
+     },
+     "fields": [
+      {
+       "key": "admittedOn",
+       "type": "date",
+       "label": {
+        "en": "Admitted on",
+        "fr": "Admis(e) le"
+       },
+       "required": true
+      },
+      {
+       "key": "dischargedOn",
+       "type": "date",
+       "label": {
+        "en": "Left on (empty: still in hospital)",
+        "fr": "Sorti(e) le (vide : encore hospitalisé(e))"
+       }
+      },
+      {
+       "key": "ward",
+       "type": "text",
+       "label": {
+        "en": "Ward",
+        "fr": "Service"
+       }
+      },
+      {
+       "key": "signerName",
+       "type": "text",
+       "label": {
+        "en": "Name and title of the person who signs",
+        "fr": "Nom et qualité du signataire"
+       },
+       "required": true
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "code": "companion",
+  "title": {
+   "en": "Certificate for an accompanying person",
+   "fr": "Attestation d’accompagnement"
+  },
+  "about": {
+   "en": "A relative stayed with the patient.",
+   "fr": "Un proche est resté auprès du patient."
+  },
+  "definition": {
+   "schemaVersion": "1.0",
+   "layout": {
+    "columns": 2
+   },
+   "sections": [
+    {
+     "key": "patient",
+     "title": {
+      "en": "Patient",
+      "fr": "Patient"
+     },
+     "fields": [
+      {
+       "key": "patientName",
+       "type": "text",
+       "label": {
+        "en": "Full name",
+        "fr": "Nom et prénoms"
+       },
+       "required": true
+      },
+      {
+       "key": "birthDate",
+       "type": "date",
+       "label": {
+        "en": "Date of birth",
+        "fr": "Date de naissance"
+       }
+      },
+      {
+       "key": "recordNumber",
+       "type": "text",
+       "label": {
+        "en": "Record number",
+        "fr": "Numéro de dossier"
+       }
+      }
+     ]
+    },
+    {
+     "key": "companion",
+     "title": {
+      "en": "Accompanying person",
+      "fr": "Accompagnant"
+     },
+     "fields": [
+      {
+       "key": "companionName",
+       "type": "text",
+       "label": {
+        "en": "Full name of the accompanying person",
+        "fr": "Nom et prénoms de l’accompagnant"
+       },
+       "required": true
+      },
+      {
+       "key": "relationship",
+       "type": "text",
+       "label": {
+        "en": "Relationship to the patient",
+        "fr": "Lien avec le patient"
+       }
+      },
+      {
+       "key": "fromDate",
+       "type": "date",
+       "label": {
+        "en": "From",
+        "fr": "Du"
+       },
+       "required": true
+      },
+      {
+       "key": "toDate",
+       "type": "date",
+       "label": {
+        "en": "To",
+        "fr": "Au"
+       },
+       "required": true
+      },
+      {
+       "key": "signerName",
+       "type": "text",
+       "label": {
+        "en": "Name and title of the person who signs",
+        "fr": "Nom et qualité du signataire"
+       },
+       "required": true
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "code": "medical-report",
+  "title": {
+   "en": "Medical report",
+   "fr": "Rapport médical"
+  },
+  "about": {
+   "en": "History, findings and treatment, for another doctor or an insurer.",
+   "fr": "Antécédents, constatations et traitement, pour un confrère ou un assureur."
+  },
+  "definition": {
+   "schemaVersion": "1.0",
+   "layout": {
+    "columns": 2
+   },
+   "sections": [
+    {
+     "key": "patient",
+     "title": {
+      "en": "Patient",
+      "fr": "Patient"
+     },
+     "fields": [
+      {
+       "key": "patientName",
+       "type": "text",
+       "label": {
+        "en": "Full name",
+        "fr": "Nom et prénoms"
+       },
+       "required": true
+      },
+      {
+       "key": "birthDate",
+       "type": "date",
+       "label": {
+        "en": "Date of birth",
+        "fr": "Date de naissance"
+       }
+      },
+      {
+       "key": "recordNumber",
+       "type": "text",
+       "label": {
+        "en": "Record number",
+        "fr": "Numéro de dossier"
+       }
+      }
+     ]
+    },
+    {
+     "key": "report",
+     "title": {
+      "en": "Report",
+      "fr": "Rapport"
+     },
+     "fields": [
+      {
+       "key": "addressedTo",
+       "type": "text",
+       "label": {
+        "en": "For",
+        "fr": "Destinataire"
+       }
+      },
+      {
+       "key": "history",
+       "type": "textarea",
+       "label": {
+        "en": "History",
+        "fr": "Antécédents et histoire"
+       }
+      },
+      {
+       "key": "findings",
+       "type": "textarea",
+       "label": {
+        "en": "Findings and results",
+        "fr": "Constatations et résultats"
+       },
+       "required": true
+      },
+      {
+       "key": "treatment",
+       "type": "textarea",
+       "label": {
+        "en": "Treatment",
+        "fr": "Traitement"
+       }
+      },
+      {
+       "key": "advice",
+       "type": "textarea",
+       "label": {
+        "en": "Conclusion and advice",
+        "fr": "Conclusion et conseils"
+       },
+       "required": true
+      },
+      {
+       "key": "signerName",
+       "type": "text",
+       "label": {
+        "en": "Name and title of the person who signs",
+        "fr": "Nom et qualité du signataire"
+       },
+       "required": true
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "code": "record-copy",
+  "title": {
+   "en": "Copy of a record: request and handing over",
+   "fr": "Copie du dossier : demande et remise"
+  },
+  "about": {
+   "en": "Who asked for a copy of the record, and what was given.",
+   "fr": "Qui a demandé une copie du dossier, et ce qui a été remis."
+  },
+  "definition": {
+   "schemaVersion": "1.0",
+   "layout": {
+    "columns": 2
+   },
+   "sections": [
+    {
+     "key": "patient",
+     "title": {
+      "en": "Patient",
+      "fr": "Patient"
+     },
+     "fields": [
+      {
+       "key": "patientName",
+       "type": "text",
+       "label": {
+        "en": "Full name",
+        "fr": "Nom et prénoms"
+       },
+       "required": true
+      },
+      {
+       "key": "birthDate",
+       "type": "date",
+       "label": {
+        "en": "Date of birth",
+        "fr": "Date de naissance"
+       }
+      },
+      {
+       "key": "recordNumber",
+       "type": "text",
+       "label": {
+        "en": "Record number",
+        "fr": "Numéro de dossier"
+       }
+      }
+     ]
+    },
+    {
+     "key": "copy",
+     "title": {
+      "en": "Request",
+      "fr": "Demande"
+     },
+     "fields": [
+      {
+       "key": "requestedBy",
+       "type": "text",
+       "label": {
+        "en": "Asked by",
+        "fr": "Demandé par"
+       },
+       "required": true
+      },
+      {
+       "key": "relationship",
+       "type": "select",
+       "label": {
+        "en": "Who is it",
+        "fr": "Qualité"
+       },
+       "required": true,
+       "options": [
+        {
+         "value": "patient",
+         "label": {
+          "en": "The patient",
+          "fr": "Le patient"
+         }
+        },
+        {
+         "value": "guardian",
+         "label": {
+          "en": "Parent or guardian",
+          "fr": "Parent ou tuteur"
+         }
+        },
+        {
+         "value": "representative",
+         "label": {
+          "en": "Person with a written authority",
+          "fr": "Personne munie d’une procuration"
+         }
+        },
+        {
+         "value": "authority",
+         "label": {
+          "en": "Court or authority",
+          "fr": "Justice ou autorité"
+         }
+        }
+       ]
+      },
+      {
+       "key": "idShown",
+       "type": "text",
+       "label": {
+        "en": "Identity document shown",
+        "fr": "Pièce d’identité présentée"
+       },
+       "required": true
+      },
+      {
+       "key": "parts",
+       "type": "textarea",
+       "label": {
+        "en": "What was given",
+        "fr": "Ce qui a été remis"
+       },
+       "required": true
+      },
+      {
+       "key": "givenOn",
+       "type": "date",
+       "label": {
+        "en": "Given on",
+        "fr": "Remis le"
+       },
+       "required": true
+      },
+      {
+       "key": "signerName",
+       "type": "text",
+       "label": {
+        "en": "Name and title of the person who signs",
+        "fr": "Nom et qualité du signataire"
+       },
+       "required": true
+      }
+     ]
+    }
+   ]
+  }
+ }
+]

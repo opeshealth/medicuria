@@ -32,6 +32,8 @@ export type Wire={
 export type Binding={
  read:()=>Promise<ReadResult>;
  map:(raw:Record<string,unknown>,ctx:Ctx)=>Row;
+ /** History lines the list does not carry and the service gives for one record; shown on the record page, newest first. Empty when it was not read. */
+ history?:(key:string,ctx:Ctx)=>Promise<Row["log"]>;
  patientRefs?:(raw:Record<string,unknown>)=>unknown[];
  /** Said when the list was read and holds nothing, where a plain "nothing here" would mislead. */
  none?:Bi;

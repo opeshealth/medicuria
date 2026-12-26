@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {allPages} from "../apps/web/lib/all-pages.ts";
 import {amountOf,csvOf,pageOf,separatorFor} from "../apps/web/lib/list-output.ts";
-import {dispensePrices,genericOf,inPick,medicineRows,medicineTable,quantityText,searchText} from "../apps/web/lib/pharmacy/medicine-list.ts";
+import {dispensePrices,genericOf,inPick,medicineRows,medicineTable,quantityText,searchText,stockValue} from "../apps/web/lib/pharmacy/medicine-list.ts";
 import {isAllowed} from "../apps/web/lib/billing-and-cashier/proxy-policy.ts";
 import {atReorder,inItemPick,itemTable} from "../apps/web/lib/stock-requests/item-list.ts";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8").replace(/\r\n/g,"\n");
@@ -33,7 +33,7 @@ test("every medicine has a line, with or without stock, and stock of no listed m
 test("available, total, expired and nearest expiry are kept apart, unit by unit",()=>{
  const r=one(rows([batch("MED-1",10,{reserved:"3"}),batch("MED-1",4,{expiryDate:"2026-12-22"}),batch("MED-1",6,{status:"QUARANTINED",expiryDate:"2027-02-01"}),batch("MED-1",30,{unit:"tablet"})]),"Alpha 500mg");
  assert.deepEqual(r.available,{box:7,tablet:30});assert.deepEqual(r.total,{box:20,tablet:30});assert.deepEqual(r.expired,{box:4,tablet:0});
- assert.equal(r.nearest,"2027-02-01");assert.equal(r.state,"Expiring");assert.equal(quantityText(r.available),"7 box + 30 tablet");
+ assert.equal(r.nearest,"2027-02-01");assert.equal(r.state,"Expiring");assert.equal(quantityText(r.available),"7 box + 30 tablet");assert.equal(quantityText({TABLET:94,UNIT:37},true,"en"),"94 tablets + 37 units","on the page the unit is a word");assert.equal(quantityText({TABLET:94,UNIT:37},true,"fr"),"94 comprimés + 37 unités");
  assert.equal(one(rows([batch("MED-1",4,{expiryDate:"2026-01-01"})]),"Alpha 500mg").state,"Expired");
 });
 test("the choices of the print: in stock, expired or expiring, at or below the reorder level",()=>{
@@ -73,4 +73,10 @@ test("the pages offer the print and the export, with one shared panel and the le
  assert.equal(grants.length,2,"one row for each persona");for(const g of grants)assert.deepEqual(g.split("|")[3].split(",").filter(p=>p.startsWith("m19:")),["m19:medicine_price_read"],"medicine prices and nothing else of billing");
  assert.match(read("apps/web/components/billing-and-cashier/PriceListPrint.tsx"),/csvOf\(/);
  const api=read("apps/web/lib/stock-requests/api.ts");assert.doesNotMatch(api,/LIST_LIMIT/);assert.equal((api.match(/whole</g)||[]).length,4);
+});
+
+test("the value of a batch is its packs at the selling price; stock in tablets is never priced per box",()=>{
+ const same=c=>({ID1:"Alpha",A1:"Alpha",B1:"Beta"})[c]??c,batch=(batchId,productCode,unit,onHand)=>({batchId,productCode,unit,onHand});
+ const v=stockValue([batch("x","ID1","UNIT","40.0000"),batch("y","A1","TABLET","94"),batch("z","B1","UNIT","2")],[{productCode:"A1",amountMinor:50,currency:"XAF"},{productCode:"A1",amountMinor:10,currency:"XAF"}],same);
+ assert.deepEqual(v.of.get("x"),{minor:2000,currency:"XAF"});assert.equal(v.of.has("y"),false);assert.equal(v.total.get("XAF"),2000);assert.equal(v.unpriced,2);
 });

@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {notReviewed,resultsToReview} from "../apps/web/lib/dashboards/doctor.mjs";
+import {markCritical,notReviewed,resultsToReview} from "../apps/web/lib/dashboards/doctor.mjs";
 import {handOffResult,resultId,takeResult} from "../apps/web/lib/dashboards/open-result.ts";
 
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8"),CORE="services/clinical-core/src/main/java/org/medicuria/";
@@ -26,6 +26,19 @@ test("a report a colleague has read is done for the covering doctor, not for the
 test("critical results stand first",()=>{
  const rows=resultsToReview({labCritical:[lab(B,{critical:true,at:"2026-12-23T09:00:00Z"})],labResults:[lab(A)]});
  assert.deepEqual(rows.map(r=>r.id),[B,A]);
+});
+test("a critical value told by telephone keeps its red mark and its place until the doctor has read the result",()=>{
+ const row=(id,source="LAB")=>({...lab(id),item:{source,sourceId:id}});
+ const told=[{orderId:B,replaced:false}];
+ const rows=markCritical([row(A),row(B)],told);
+ assert.deepEqual(rows.map(r=>[r.id,r.marked]),[[B,true],[A,false]],"first and red");
+ assert.equal(rows[0].critical,false,"the read-back is not asked for a second time");
+ assert.equal(markCritical([row(B)],[{orderId:B,replaced:true}])[0].marked,false,"a corrected value is not red for the first one");
+ assert.equal(markCritical([row(B,"BLOOD")],told)[0].marked,false,"only the laboratory order itself");
+ assert.equal(markCritical([{...row(A),critical:true}],null)[0].marked,true,"an open alert is red when the other list cannot be read");
+ const inbox=read("apps/web/components/dashboards/doctor/ResultsInbox.tsx");
+ assert.match(inbox,/tab==="critical"\?all\.filter\(r=>r\.marked\)/);
+ assert.match(inbox,/data-tone=\{r\.marked\?"urgent":"info"\}/);
 });
 test("one result is handed over once, and only an identifier is accepted",()=>{
  handOffResult(A.toUpperCase());

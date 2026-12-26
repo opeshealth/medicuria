@@ -5,6 +5,7 @@
  */
 import {SPEC} from "./spec.generated.ts";
 import {currencyCodeNow} from "../../facility-currency.ts";
+import {typedMinor} from "../../typed-amount.ts";
 import {orderKindOf,sentBody,sentOf} from "./hospital-orders.ts";
 
 export type Raw=Record<string,unknown>;
@@ -13,7 +14,9 @@ export type Item={id:string;ref:string;st:string;v:Record<string,string>;at?:str
 /** via: another module's browser proxy that owns the list (billing M19, insurance M20); the programmes proxy otherwise. */
 export type Read={path:string;via?:"billing"|"insurance";list:(body:unknown)=>Raw[]|null;row:(r:Raw)=>Item};
 /** via: the step is a command of the module that owns the row (insurance M20), sent through its browser proxy. */
-export type Write={when?:(i:Item)=>boolean;path:(i:Item)=>string;body:(vals:Record<string,string>,i:Item)=>object|null;via?:Via|((i:Item)=>Via|undefined)};
+export type Write={when?:(i:Item)=>boolean;path:(i:Item)=>string;body:(vals:Record<string,string>,i:Item)=>object|null;via?:Via|((i:Item)=>Via|undefined);
+ /** The step opens a case: the form asks which approved disease it is. False for a line that already belongs to a case. */
+ disease?:(i:Item)=>boolean};
 export type Via="billing"|"insurance";
 /** A second source read with the page's own and shown in the same list; its rows carry src=tag and take its own steps. */
 export type Source={tag:string;read:Read;steps?:Record<string,Write>};
@@ -77,9 +80,9 @@ export const CONNECTORS:Record<string,Conn>={
  delivery:{read:{path:"mal/interventions?kind=CAMPAIGN",list:items(),row:r=>base(r,"",stateOf(r.status),[str(r.campaignRound),str(r.productCode),num(r.quantity),""],r.deliveredAt)}},
  pregnancy:{read:{path:"mal/interventions?kind=ANTENATAL",list:items(),row:r=>base(r,"",stateOf(r.status),[str(r.patientRef),"","",str(r.productCode)],r.deliveredAt)}},
  dash:{read:{path:"uhc/overview",list:items("applications"),row:r=>base({...r,id:str(r.kind)+"-"+str(r.status)},"",stateOf(r.status),[str(r.kind)+" ("+str(r.status)+")",num(r.n),""])}},
- enrol:{read:app("ENROLMENT",r=>[str(r.patientRef),str(r.schemeRef),str(r.subject)])},
+ enrol:{read:app("ENROLMENT",r=>[str(r.patientRef),wordsOfCode(r.schemeRef),str(r.subject)])},
  support:{read:app("SUBSIDY",r=>[str(r.patientRef),"Subsidy|Subvention",money(r.amountMinor,r.currency),str(r.subject)])},
- renew:{read:app("CONTRIBUTION",r=>[str(r.patientRef),str(r.schemeRef),money(r.amountMinor,r.currency),""])},
+ renew:{read:app("CONTRIBUTION",r=>[str(r.patientRef),wordsOfCode(r.schemeRef),money(r.amountMinor,r.currency),""])},
  /** Grievance (UHC): the drawn Investigate and Answer are the service's independent review and its decision (Coverage.review/decide); both take the written reason the drawing asks for. */
  complaint:{read:{path:"uhc/applications?kind=GRIEVANCE",list:items(),row:(r:Raw)=>base(r,"",stateOf(r.status,GRIEVANCE_STATE),[str(r.patientRef),str(r.subject),""],r.createdAt)},
   steps:{
@@ -148,8 +151,6 @@ const WHY_READ_DEFAULT:Why=["No service gives this list yet.","Aucun service ne 
 export const whyNoRead=(id:string):Why=>NR[id]??WHY_READ_DEFAULT;
 export const whyNoStep=(_id:string):Why=>WHY_STEP;
 export const whyNoCreate=(_id:string):Why=>WHY_CREATE;
-export const WHY_ATTACH:Why=["Files are not stored for programme records yet.","Les fichiers ne sont pas encore conservés pour les dossiers des programmes."];
-export const WHY_CORRECT:Why=["No service corrects this record yet.","Aucun service ne corrige encore cet enregistrement."];
 
 export const connectorOf=(id:string)=>CONNECTORS[id]??null;
 export const stepWrite=(screen:string,step:string)=>CONNECTORS[screen]?.steps?.[step]??null;
@@ -255,6 +256,9 @@ for(const [screen,steps] of Object.entries(KEYED_STEPS)){
  CONNECTORS[screen]={...c,read:{...c.read,path:BASE_PATH[screen]??"keyed/"+screen,row:r=>{const it=row(r);return {...it,st:r.drawnStatus?stateOf(r.drawnStatus):it.st,version:typeof r.drawnVersion==="number"?r.drawnVersion:0};}},steps:w};
  delete NR[screen];
 }
+// "Review and notify" opens the case of the result, unless the result already belongs to one.
+if(CONNECTORS.labreview?.steps?.a0)addSteps("labreview",{a0:{...CONNECTORS.labreview.steps.a0,disease:i=>!i.raw.caseId,
+ body:(v,i)=>({expectedVersion:i.version??0,reason:v.why?v.why:null,...(v.condition?{condition:v.condition}:{})})}});
 // Policy "Resume" (second person, reason): the retired policy's terms become the next active revision (policies/{id}/resume).
 // Mapping "Change" (reason): the active version's lines become a new draft revision (mappings/{id}/revision), then test and Approve.
 addSteps("policy",{a1:{when:i=>str(i.raw.status)==="RETIRED",path:i=>"policies/"+i.id+"/resume",body:(v,i)=>v.why?{expectedVersion:i.version,reason:v.why}:null}});
@@ -264,11 +268,14 @@ addSteps("maps",{a0:{when:i=>str(i.raw.status)==="ACTIVE",path:i=>"mappings/"+i.
 addSteps("claims2",{a0:{via:"insurance",when:i=>str(i.raw.status)==="DRAFT",path:i=>"claim-validate/"+i.id,body:(_v,i)=>({expectedVersion:typeof i.raw.version==="number"?i.raw.version:i.version})}});
 // Create forms on existing programme commands: enrolment and contribution requests (uhc/applications), cost centres (fin/cost-centres).
 const lines=(t:string|undefined)=>(t??"").split(/[\n,;]+/).map(x=>x.trim()).filter(Boolean);
-const minor=(t:string|undefined)=>{const n=Number(t);return Number.isFinite(n)&&n>0?Math.round(n):null;};
+/** A scheme and its evidence are kept as codes (Domain.CODE: no space, no accent). Staff write words: they are joined when sent, and shown apart again. */
+export const codeOfWords=(t:string)=>t.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/œ/g,"oe").replace(/Œ/g,"OE").replace(/[^A-Za-z0-9_.:/-]+/g,"_").replace(/^[^A-Za-z0-9]+|_+$/g,"").slice(0,120);
+const wordsOfCode=(x:unknown)=>str(x).replace(/_/g," ");
+const minor=(t:string|undefined)=>{const n=typedMinor(t??"",currencyCodeNow());return n.ok&&n.minor>0?n.minor:null;};
 const withCreate=(screen:string,cr:Create)=>{const c=CONNECTORS[screen];if(c)CONNECTORS[screen]={...c,create:cr};};
-withCreate("enrol",{path:"uhc/applications",body:v=>v.f0&&v.f1&&v.f2?{kind:"ENROLMENT",patientRef:v.f0.trim(),schemeRef:v.f1.trim(),subject:"Enrolment request / Demande d'inscription",
- evidenceRefs:lines(v.f2),reason:"Enrolment request recorded on the programme page"}:null});
-withCreate("renew",{path:"uhc/applications",body:v=>{const amt=minor(v.f2),cur=currencyCodeNow();return v.f0&&v.f1&&v.f3&&amt&&cur?{kind:"CONTRIBUTION",patientRef:v.f0.trim(),schemeRef:v.f1.trim(),
+withCreate("enrol",{path:"uhc/applications",body:v=>v.f0&&v.f1&&v.f2?{kind:"ENROLMENT",patientRef:v.f0.trim(),schemeRef:codeOfWords(v.f1),subject:"Enrolment request / Demande d'inscription",
+ evidenceRefs:lines(v.f2).map(codeOfWords).filter(Boolean),reason:"Enrolment request recorded on the programme page"}:null});
+withCreate("renew",{path:"uhc/applications",body:v=>{const amt=minor(v.f2),cur=currencyCodeNow();return v.f0&&v.f1&&v.f3&&amt&&cur?{kind:"CONTRIBUTION",patientRef:v.f0.trim(),schemeRef:codeOfWords(v.f1),
  subject:"Contribution until "+v.f3,amountMinor:amt,currency:cur,reason:"Contribution renewal recorded on the programme page"}:null;}});
 withCreate("costs",{path:"fin/cost-centres",body:v=>v.f0?{code:v.f0.trim().toUpperCase().replace(/[^A-Z0-9_.-]+/g,"_").slice(0,80),labelEn:v.f0.trim(),labelFr:v.f0.trim(),reason:"Cost centre added on the programme page"}:null});
 
@@ -295,6 +302,8 @@ export const registerSource=(screen:string):Source=>{
  const d=FORM_REGISTERS[screen];const steps:Record<string,Write>={};
  for(const [sid,from] of Object.entries(d.steps))steps[sid]={when:i=>from.includes(str(i.raw.status)),path:i=>"registers/"+screen+"/"+i.id+"/"+sid,
   body:(v,i)=>({expectedVersion:i.version,reason:v.why?v.why:null})};
+ // "Make a case" on a line that a person reported opens the case itself; the service needs to know the disease.
+ if(screen==="signals")steps.a0={...steps.a0,disease:()=>true,body:(v,i)=>({expectedVersion:i.version,reason:v.why?v.why:null,...(v.condition?{condition:v.condition}:{})})};
  // Who sent the report, when and how; and the hospital's own order on a malaria line, kept once.
  if(isReport(screen))steps.sent={when:i=>i.st==="READY",path:i=>"registers/"+screen+"/"+i.id+"/sent",body:(v,i)=>withSent("sent",v,{expectedVersion:i.version,reason:null})};
  if(orderKindOf(screen))steps.order={when:i=>!i.raw.ownerRef,path:i=>"registers/"+screen+"/"+i.id+"/order",body:(v,i)=>v.ownerRef?{expectedVersion:i.version,reason:null,ownerRef:v.ownerRef}:null};
@@ -321,7 +330,7 @@ function routeSteps(own:Record<string,Write>|undefined,also:Source[]):Record<str
  const pick=(i:Item,sid:string)=>i.src?also.find(a=>a.tag===i.src)?.steps?.[sid]:own?.[sid];
  const out:Record<string,Write>={};
  for(const sid of ids)out[sid]={when:i=>{const w=pick(i,sid);return !!w&&(!w.when||w.when(i));},path:i=>pick(i,sid)!.path(i),body:(v,i)=>pick(i,sid)?.body(v,i)??null,
-  via:i=>{const w=pick(i,sid);return typeof w?.via==="function"?w.via(i):w?.via;}};
+  via:i=>{const w=pick(i,sid);return typeof w?.via==="function"?w.via(i):w?.via;},disease:i=>!!pick(i,sid)?.disease?.(i)};
  return out;
 }
 for(const screen of Object.keys(FORM_REGISTERS)){

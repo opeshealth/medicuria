@@ -51,6 +51,12 @@ How settings work: [configuration](../04-configuration.md).
 ## Connections
 
 - Service: clinical-core. Contract: 1 file, 21 operations.
+<!-- BEGIN FROM MODULE-MAP -->
+- Tables (7, in the database of clinical-core, schema `public`): `medication_dose_*`, `medication_admin_policy`.
+- Sends: `MedicationDoseNotAdministered`, told to the doctor through M10's relay.
+- Receives: patient and device match asked from M36.
+- Code, web folders and first tests: [module map](../../architecture/MODULE-MAP.md).
+<!-- END FROM MODULE-MAP -->
 - Doses come from prescribing (M08). Medicines come from pharmacy (M13).
 - The encounter and bed come from M04; allergies from M07.
 

@@ -20,3 +20,9 @@
 .im.im :global(.sortl){display:inline-flex;align-items:center;gap:8px;white-space:nowrap;flex:none}
 @media(max-width:600px){.im.im :global(.tools>.search){flex:1 1 100%;max-width:none}.im.im :global(.sortl){flex:1 1 100%}.im.im :global(.sortl select){flex:1;min-width:0}}
 .im.im :global(.b){display:inline-flex;padding-block:8px}
+/* The forms behind a button in the page head (repeat and reject, report a fault, new machine, badge, item) open in the shared dialog, whose box does not
+   carry the drawing's "page cx" classes: without these lines the form had no white sheet and stood over the page.
+   The space above keeps the first line of the form below the top bar. */
+.im.im :global(#veil){padding-top:74px}
+.im.im :global(#box){background:var(--white);border-radius:10px;width:640px;max-width:100%;margin:0 auto;padding:16px}
+.im.im :global(#box)[style*="max-width"]{width:980px}

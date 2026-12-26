@@ -16,12 +16,13 @@ Signs staff in with their staff ID and password or PIN, gives jobs and rights, h
 
 - A person signs in with the staff ID and a password or PIN. Keycloak is not used.
 - A job gives a menu and rights. A person may also have a department, a ward and a shift. The server checks every right again.
-- A new account or an added job is prepared by the administrator and approved by human resources (`m33.staff.accountApprover`). Nobody approves an account they prepared, or their own.
+- A new account or an added job is prepared by the administrator and approved by human resources (`m33.staff.accountApprover`). Nobody approves an account they prepared, or their own. The same approver decides a reopened account, a changed job, a role, a request for access and a clinical privilege.
 - The first sign-in uses a one-time password that works for 72 hours.
 - Roles and permissions shows each job. The administrator adds a right to a job, but not to a job they hold.
-- In an emergency a doctor can open a record outside their rights for 30 minutes (`m33.adminSettings.emergencyAccessMinutes`) with the PIN and a reason. It is always reviewed afterwards. Changing the length needs two people.
+- In an emergency a doctor can open a record outside their rights for 30 minutes (`m33.adminSettings.emergencyAccessMinutes`) with the PIN and a reason. Another person always reviews it afterwards. The director reads the list and may review only when `m33.emergencyAccess.directorReviews` is on. Changing the length needs two people.
 - The screen locks after 5 minutes without use (`m33.screenLock.idleMinutes`). The lock is kept by the server.
-- Access ends by itself on the last working day of a person who leaves.
+- Access ends by itself on the last working day of a person who leaves, and when a suspension approved in human resources starts. Opening it again after a suspension needs a second person.
+- "End now" also ends the jobs that gave the access, so the next sign-in does not bring it back.
 
 ## Screens
 
@@ -82,7 +83,13 @@ How settings work: [configuration](../04-configuration.md).
 
 ## Connections
 
-- Service: staff-signin, identity database, web app. Contract: 2 files, 38 operations.
+- Service: staff-signin, identity database, web app. Contract: 2 files, 44 operations.
+<!-- BEGIN FROM MODULE-MAP -->
+- Tables (11, in the database of staff-signin, schema `medicuria_signin`): every table. Jobs and rights are in the identity database (`services/identity/db`).
+- Sends: account notices to M37; approved jobs to operations-core (worker m33-grant-sync).
+- Receives: leavers and new accounts from M24.
+- Code, web folders and first tests: [module map](../../architecture/MODULE-MAP.md).
+<!-- END FROM MODULE-MAP -->
 - Every service asks here who the person is and what they may do.
 - Staff and leaving come from human resources (M24).
 - Sign-ins and emergency access are written to the activity log (M34).

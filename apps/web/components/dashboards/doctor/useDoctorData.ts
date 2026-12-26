@@ -1,6 +1,7 @@
 "use client";
 /** All reads of the doctor's home and lists: queue, patients, results, beds, follow-ups, through the existing proxies. Reads only. Each read keeps its
  * own state, so one refused or failed list never hides the others or reads as empty. */
+import {readOpenAlerts} from "../../../lib/nursing/patient-alerts.mjs";
 import {useEffect,useMemo,useRef,useState} from "react";
 import type {ShellState} from "../../../lib/app-shell/load-shell-state";
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
@@ -39,6 +40,9 @@ export async function getJson(url:string,signal:AbortSignal):Promise<{status:num
 const NAME_TTL_MS=30_000,PLACEMENT_TTL_MS=25_000,ALLERGY_TTL_MS=0;
 /** Slow lists of the home that only add a line to "Needs attention" (measured 22 December: referrals 3.3 s, triage queue 2.8 s). */
 const LATER:readonly SourceId[]=["medication","referrals","triage"],LATER_WAIT_MS=3000;
+/** Lists the home draws only as a chart: the day's appointments. The timer reads them once a minute, not every 30 seconds. One that has not answered, or
+ * failed, is asked again at the next beat; a refresh by the person, another day or another person always reads them. */
+const EACH_MINUTE:readonly SourceId[]=["clinic"],STILL_NEW_MS=45_000;
 const failed=(status:number)=>status===401||status===403||status===404?"denied" as const:"unavailable" as const;
 
 /** The instant whose calendar day the day lists (clinic, theatre) read: noon of a chosen YYYY-MM-DD day, or now. */
@@ -73,13 +77,17 @@ export function useDoctorData(state:ShellState,day?:string|null,view:DoctorView=
  const shown=useRef("");
  /** True when the person pressed Refresh: patient details are then read again instead of coming from memory. */
  const forced=useRef(false);
- useAutoRefresh(()=>setTick(n=>n+1));
+ /** True when the timer asked for this read; and when each slow list last answered. */
+ const timed=useRef(false),answeredAt=useRef<Partial<Record<SourceId,number>>>({}),answeredFor=useRef("");
+ useAutoRefresh(()=>{timed.current=true;setTick(n=>n+1);});
  const zone=useFacilityProfile().timeZone??null;
  // The lists are read again when the hospital's zone arrives only if its day is not the one already read.
  const dayFrom=localDay(dayInstant(day,zone),zone).from;
  useEffect(()=>{
-  const controller=new AbortController(),signal=controller.signal,now=dayInstant(day,zone),fresh=forced.current;
-  forced.current=false;
+  const controller=new AbortController(),signal=controller.signal,now=dayInstant(day,zone),fresh=forced.current,byTimer=timed.current&&!fresh;
+  forced.current=false;timed.current=false;
+  if(!byTimer||answeredFor.current!==key+"|"+dayFrom)answeredAt.current={};
+  answeredFor.current=key+"|"+dayFrom;
   setRequestCacheScope(scope);
   // A refresh of the same session keeps what is on screen until each new answer arrives; a new session starts empty.
   if(shown.current!==key){shown.current=key;setPhases(offPhases());setData({});setNames({});setPlacements({});setAllergies({});setSettled(false);}
@@ -99,11 +107,16 @@ export function useDoctorData(state:ShellState,day?:string|null,view:DoctorView=
    // What this doctor already reviewed leaves My work as it leaves the Results inbox. A failed read hides nothing: every result then stays.
    const reviews=sources.some(s=>s.id==="labResults")?getJson("/api/beds/proxy/result-reviews",signal):null;
    const results=await Promise.all(sources.map(async source=>{
+    if(view==="home"&&EACH_MINUTE.includes(source.id)&&Date.now()-(answeredAt.current[source.id]??0)<STILL_NEW_MS)return [source.id,null] as const;
     if(turn&&LATER.includes(source.id)){await turn;if(signal.aborted)return [source.id,null] as const;}
     const {status,body}=await getJson(sourceUrl(source,now,zone),signal);
     let rows=status>=200&&status<300?source.parse(body):null;
     if(rows&&reviews&&source.id==="labResults")rows=notReviewed(rows as Result[],(await reviews).body);
-    const phase=readPhase(status,rows);
+    // The alerts come oldest first, 50 at a time: a new critical one may stand on a later page. Not all read: the first ones stay, and the list is said to be unread.
+    let whole=true;
+    if(rows&&source.id==="alerts"&&(body as {nextCursor?:unknown}).nextCursor){const items=await readOpenAlerts((u,i)=>fetch(u,{...i,signal}));if(items)rows=source.parse({items});else whole=false;}
+    const phase=readPhase(status,whole?rows:null);
+    if(!signal.aborted&&rows&&whole)answeredAt.current[source.id]=Date.now();
     if(!signal.aborted){setPhases(p=>({...p,[source.id]:phase}));if(rows!==null)setData(d=>({...d,[source.id]:rows}));}
     if(!signal.aborted&&rows&&view==="home"&&namesConnected&&(source.id==="labCritical"||source.id==="imagingResults"||source.id==="labResults"))
      early.push(readNames(patientsToName(homePatients({[source.id]:rows} as Data))));

@@ -81,12 +81,13 @@ try{
  await close();
 
  // A dispense list that belongs to another order is refused: nothing is released or prepared on it.
- wrongScope=true;await open(OA);await dialog().getByLabel("I reviewed this interaction").check();
+ // The reservation answers with its own number; only an answer without one (an older service) makes the page look in the list.
+ wrongScope=true;reserveAnswer=[201,{status:"RESERVED"}];await open(OA);await dialog().getByLabel("I reviewed this interaction").check();
  await dialog().getByRole("button",{name:"Reserve stock and mark ready",exact:true}).click();
  await page.waitForFunction(()=>document.querySelector('[role="dialog"] [role="alert"]')?.textContent.trim());
  assert.deepEqual(commands().map(c=>c.path),[`/api/pharmacy/proxy/orders/${OA}/notes`,"/api/pharmacy/proxy/dispenses"]);
  assert.equal(calls.some(c=>c.path.includes(DC)),false,"the other order's dispense is never read or acted on");pass();
- await close();wrongScope=false;
+ await close();wrongScope=false;reserveAnswer=null;
 
  // A refused command stops the flow and is said in the drawer; an ended sign-in keeps the drawer.
  for(const [status,error] of [[403,"permission_denied"],[404,"order_not_found"],[409,"order_version_conflict"]]){

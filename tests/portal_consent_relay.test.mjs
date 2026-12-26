@@ -75,6 +75,19 @@ test("a merged patient record is told to the programmes service, by a principal 
  assert.deepEqual([env("CLIENT_ID"),env("AUDIENCE"),env("CLIENT_SECRET_FILE"),env("SYNTHETIC")],[id,"medicuria-synthetic-programmes","/run/medicuria/m01_programmes_client_secret",'"true"']);
  assert.match(compose,new RegExp("aliases: \\[[^\\]]*"+new URL(env("ORIGIN")).hostname.replaceAll(".","\\.")));
 }));
+test("a refused prescription is told to its prescriber, by a principal that may only report a refusal",()=>installation((file,run)=>{
+ const printed=run(),id="medicuria-synthetic-m13-refusals",c=file("issuer/service_clients").split("\n").filter(l=>l.startsWith(id+"|"));
+ assert.equal(c.length,1);const f=c[0].split("|");
+ assert.deepEqual(f.slice(2,6),["medicuria-synthetic-clinical",CELL,FAC,"pharmacy.refusal.feed"]);assert.equal(f[7],TENANT);
+ assert.equal(file("m13-feed-relay/refusals_client_secret"),f[1]);assert.ok(!printed.includes(f[1]),"no secret is printed");
+ const n=new RegExp("^grant\\.(\\d+)\\.actor="+f[6]+"$","m").exec(file("clinical-core/roster.txt"))[1];
+ assert.ok(file("clinical-core/roster.txt").includes(`grant.${n}.facility=${FAC}\ngrant.${n}.capabilities=pharmacy.refusal.feed\ngrant.${n}.patients=\n`),"no patient and no other right");
+ const kept=["issuer/service_clients","clinical-core/roster.txt","m13-feed-relay/refusals_client_secret"],before=kept.map(file);run();assert.deepEqual(kept.map(file),before);
+ const env=k=>new RegExp("MEDICURIA_M13_REFUSALS_"+k+": (.+)").exec(compose)?.[1].trim();
+ assert.deepEqual([env("CLIENT_ID"),env("AUDIENCE"),env("CLIENT_SECRET_FILE")],[id,"medicuria-synthetic-clinical","/run/medicuria/refusals_client_secret"]);
+ assert.match(read("services/clinical-core/src/main/java/org/medicuria/medication/MedicationRelease.java"),/REFUSAL_FEED="pharmacy\.refusal\.feed"/);
+ assert.match(compose,new RegExp("aliases: \\[[^\\]]*"+new URL(env("BASE_URL")).hostname.replaceAll(".","\\.")));
+}));
 test("a recorded death reaches the portal, by a principal with that right only",()=>installation((file,run)=>{
  run();const id="medicuria-synthetic-m01-portal",c=file("issuer/service_clients").split("\n").filter(l=>l.startsWith(id+"|"));
  assert.equal(c.length,1);const f=c[0].split("|");

@@ -74,6 +74,7 @@ public final class ConsultationEligibilityTest {
   d=ConsultationEligibility.decide(false,null,false,()->ConsultationEligibility.DEFERRED,ConsultationEligibility.Rules.ALL);
   ok(ConsultationEligibility.AWAITING_TRIAGE.equals(d.waiting()),"deferred payment never skips triage");
   receptionChargePoint();
+  paidAtReceptionSentToAnotherPoint(measured);
   System.out.println("ConsultationEligibilityTest PASS: "+assertions+" assertions");
  }
  /** Charge point RECEPTION (M19 keys the fee on the arrival id): AT_CASHIER right after identify until paid; TRIAGE (NO_ACCOUNT by arrival) unchanged. */
@@ -88,11 +89,41 @@ public final class ConsultationEligibilityTest {
   ps=ConsultationArrivals.paymentState("REGISTERED",arrival,patient,null,null,false,paid);
   ok(ps==null&&"WAITING".equals(ConsultationArrivals.stepOf("REGISTERED","AWAITING_TRIAGE",null,ps)),"reception charge paid: on to triage");
   for(var f:List.of(triagePoint,outage,ConsultationArrivals.ReceptionFee.NONE))
-   ok(ConsultationArrivals.paymentState("REGISTERED",arrival,patient,null,null,false,f)==null,"TRIAGE charge point, outage or no reader: shipped behaviour");
+   ok(ConsultationArrivals.paymentState("REGISTERED",arrival,patient,null,null,false,f)==null,"TRIAGE charge point, outage or no reader: nothing to say");
   ok(ConsultationArrivals.paymentState("REGISTERED",arrival,patient,null,null,true,unpaid)==null,"emergency deferral is never sent to the cashier");
   ok(ConsultationArrivals.paymentState("AWAITING_IDENTITY",arrival,null,null,null,false,unpaid)==null,"unidentified: not charged yet");
+  // No consultation fee in the price list: the patient goes on to triage and reception reads why; nobody is sent to the cashier.
+  var noFee=ConsultationArrivals.ReceptionFee.over((a,p,v)->new TriagePaymentClearance.Answer("FEE_NOT_CONFIGURED",true,"no-fee-set:1"),(a,p)->{throw new AssertionError("triage asked");},null);
+  ps=ConsultationArrivals.paymentState("REGISTERED",arrival,patient,null,null,false,noFee);
+  ok("FEE_NOT_CONFIGURED".equals(ps)&&!noFee.owed(arrival,patient)&&"WAITING".equals(ConsultationArrivals.stepOf("REGISTERED","AWAITING_TRIAGE",null,ps)),"no fee set: said, and not at the cashier");
+  // Charged on the triage case instead (NO_ACCOUNT by arrival): the triage desk's answer decides.
+  var onCase=ConsultationArrivals.ReceptionFee.over((a,p,v)->new TriagePaymentClearance.Answer("NO_ACCOUNT",false,null),(a,p)->true,null);
+  ok("AWAITING_PAYMENT".equals(onCase.shown(arrival,patient)),"fee on the triage case still owed");
   ok("PAID".equals(ConsultationArrivals.paymentState("REGISTERED",arrival,patient,"WAITING","PAID",false,unpaid)),"a queue ticket's own payment state wins");
   ok(ConsultationArrivals.owedAtReception(new TriagePaymentClearance.Answer("FEE_NOT_CONFIGURED",false,null)),"fee not configured is owed (cashier/admin act)");
+ }
+ /** Paid at point A on the arrival, triage case opened apart from it, sent to point B: the point plays no part, only the visit and its fee. */
+ static void paidAtReceptionSentToAnotherPoint(TriageCase measured){
+  UUID caseId=measured.id(),arrival=UUID.randomUUID();
+  var none=new TriagePaymentClearance.Answer("NO_ACCOUNT",false,null);var paid=new TriagePaymentClearance.Answer("PAID",true,"acc:20");var owed=new TriagePaymentClearance.Answer("UNPAID",false,"acc:21");
+  java.util.function.Function<Map<UUID,TriagePaymentClearance.Answer>,java.util.function.Function<UUID,TriagePaymentClearance.Answer>> billing=m->id->m.getOrDefault(id,none);
+  java.util.function.Function<TriagePaymentClearance.Answer,ConsultationEligibility.Decision> gate=answer->ConsultationEligibility.decide(false,measured,false,()->answer);
+  var d=gate.apply(ConsultationEligibility.visitFee(caseId,arrival,()->false,billing.apply(Map.of(arrival,paid))));
+  ok(d.waiting()==null&&"PAID".equals(d.paymentState()),"paid at reception, separate case, other point: admitted");
+  d=gate.apply(ConsultationEligibility.visitFee(caseId,arrival,()->false,billing.apply(Map.of(arrival,owed))));
+  ok(ConsultationEligibility.AWAITING_PAYMENT.equals(d.waiting()),"unpaid at reception stays held at the other point too");
+  d=gate.apply(ConsultationEligibility.visitFee(caseId,arrival,()->false,billing.apply(Map.of(caseId,owed,arrival,paid))));
+  ok(ConsultationEligibility.AWAITING_PAYMENT.equals(d.waiting()),"a case with its own unpaid fee is never cleared by another fee");
+  d=gate.apply(ConsultationEligibility.visitFee(caseId,arrival,()->true,billing.apply(Map.of(arrival,paid))));
+  ok(ConsultationEligibility.AWAITING_PAYMENT.equals(d.waiting()),"the fee of an arrival with its own triage case belongs to that visit");
+  d=gate.apply(ConsultationEligibility.visitFee(caseId,null,()->false,billing.apply(Map.of(arrival,paid))));
+  ok(ConsultationEligibility.AWAITING_PAYMENT.equals(d.waiting()),"no arrival of this visit: nothing clears it");
+  d=gate.apply(ConsultationEligibility.visitFee(caseId,arrival,()->{throw new IllegalStateException("unreadable");},billing.apply(Map.of(arrival,paid))));
+  ok(ConsultationEligibility.AWAITING_PAYMENT.equals(d.waiting()),"unreadable is never a clearance");
+  // Reception wrote "emergency, pays later", but this hospital switched that rule off: the patient passes the cashier, and goes on once paid.
+  var later=ConsultationEligibility.heldUnlessDeferred(new TriagePaymentClearance.Answer("PAY_LATER",true,"deferral:1"));
+  ok(!later.cleared()&&ConsultationArrivals.owedAtReception(later)&&ConsultationArrivals.owedAtTriage(later),"pay later with the rule off: held at both desks");
+  ok(ConsultationEligibility.heldUnlessDeferred(paid)==paid&&ConsultationEligibility.heldUnlessDeferred(null)==null,"every other answer is billing's own");
  }
  static TriageCase withVitals(TriageCase c,boolean signed){
   var id=UUID.randomUUID();

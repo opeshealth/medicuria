@@ -247,7 +247,7 @@ public final class BloodRequestStore {
   String ref=request.toString().substring(0,8).toUpperCase(Locale.ROOT);
   try{
    nested.executeWithoutResult(s->messages.sendToStaff(a,"M15",UUID.nameUUIDFromBytes((cmd+"|"+who+"|blood-request").getBytes(StandardCharsets.UTF_8)),who,title,body.replace("{ref}",ref),"en"));
-  }catch(RuntimeException e){LOG.log(System.Logger.Level.ERROR,"blood_request_message_not_delivered command="+cmd,e);}
+  }catch(RuntimeException e){LOG.log(System.Logger.Level.ERROR,"blood_request_message_not_delivered command="+cmd+" "+e.getClass().getSimpleName());}
  }
  RequestView one(OperationWorkflow.Actor a,String where,Object...args){
   List<Object> p=new ArrayList<>(List.of(a.cell(),a.facility()));p.addAll(List.of(args));

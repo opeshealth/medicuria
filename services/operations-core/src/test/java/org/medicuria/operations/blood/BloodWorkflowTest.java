@@ -36,6 +36,11 @@ final class BloodWorkflowTest {
   assertFalse(Action.RESERVE.from.contains(State.QUARANTINED));
   assertEquals(Set.of(State.RETURNED),Action.RETURN_REVIEW.from,"a returned unit requires review");
  }
+ @Test void versionAndStateAreCheckedWithoutTheRight(){
+  assertDoesNotThrow(()->BloodWorkflow.state(Action.SCREEN_REVIEW,State.RECEIVED,1,1));
+  assertEquals("stale_version",assertThrows(WorkflowViolation.class,()->BloodWorkflow.state(Action.SCREEN_REVIEW,State.RECEIVED,2,1)).getMessage());
+  assertEquals("invalid_state_transition",assertThrows(WorkflowViolation.class,()->BloodWorkflow.state(Action.SCREEN_REVIEW,State.AVAILABLE,1,1)).getMessage());
+ }
  @Test void everyPermissionIsDeclared(){
   for(Action a:Action.values())assertTrue(BloodWorkflow.permissions().contains(a.permission),a.permission);
  }

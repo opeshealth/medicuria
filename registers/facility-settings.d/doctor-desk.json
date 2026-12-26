@@ -130,6 +130,7 @@
    "valuePath": "reviewActions",
    "write": {
     "path": "/api/beds/proxy/doctor-desk-settings",
+    "secondPerson": false,
     "command": true,
     "versionFrom": "version",
     "fields": [

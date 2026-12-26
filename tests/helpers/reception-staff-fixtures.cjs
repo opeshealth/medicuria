@@ -49,8 +49,8 @@ async function ensureRegistrarStaffRecord({ page, bff, me }) {
   }
   // Stable staff number per account: the lookup finds the record a previous run made.
   const staffNumber = ("SYNREG" + String(me).replace(/[^A-Za-z0-9]/g, "").slice(0, 12)).toUpperCase();
-  const found = await bff(page, "GET", `/api/hr/proxy/staff?q=${encodeURIComponent(staffNumber)}&page=0&size=5`);
-  if (found.status !== 200) return { status: `BLOCKED GET /api/hr/proxy/staff ${found.status}`, departmentId: dep.id };
+  const found = await bff(page, "POST", "/api/hr/search/staff", { q: staffNumber, page: 0, size: 5 });
+  if (found.status !== 200) return { status: `BLOCKED POST /api/hr/search/staff ${found.status}`, departmentId: dep.id };
   const hit = list(found.json).find(s => (s.staffNumber ?? s.staff_number) === staffNumber);
   if (hit) return { status: "exists", staffId: hit.id, staffNumber, departmentId: dep.id };
   const k = stableUuid("onboard", me);
@@ -64,7 +64,7 @@ async function ensureRegistrarStaffRecord({ page, bff, me }) {
 async function activateRegistrarStaffRecord({ as, bff, staffNumber, officer = "hrofficer", approver = "hrapprover" }) {
   if (!staffNumber) return "BLOCKED no staff record to activate";
   const change = await as(officer, async p => {
-    const s = list((await bff(p, "GET", `/api/hr/proxy/staff?q=${encodeURIComponent(staffNumber)}&page=0&size=5`)).json)
+    const s = list((await bff(p, "POST", "/api/hr/search/staff", { q: staffNumber, page: 0, size: 5 })).json)
       .find(x => (x.staffNumber ?? x.staff_number) === staffNumber);
     if (!s) return { stop: "BLOCKED staff record not found" };
     if (s.status === "ACTIVE") return { stop: "exists" };

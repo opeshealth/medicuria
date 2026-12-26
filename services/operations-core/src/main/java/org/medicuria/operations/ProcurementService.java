@@ -231,7 +231,7 @@ public final class ProcurementService {
    if(!orderAudit.isEmpty())ordererId=(UUID)orderAudit.getFirst().get("actor_id");
    boolean separationChecked=false;
    for(ReceiptLineInput l:request.lines()){
-    var ordered=jdbc.queryForList("SELECT quantity,unit_price_minor,stock_item_id FROM medicuria_operations.procurement_lines "+
+    var ordered=jdbc.queryForList("SELECT quantity,unit_price_minor,stock_item_id,unit FROM medicuria_operations.procurement_lines "+
      "WHERE cell_id=? AND facility_id=? AND item_id=? AND line_no=?",actor.cell(),actor.facility(),itemId,l.lineNo());
     if(ordered.size()!=1)throw new WorkflowViolation("receipt_line_unknown");
     long orderedQty=((Number)ordered.getFirst().get("quantity")).longValue();
@@ -256,27 +256,33 @@ public final class ProcurementService {
     boolean quarantined=createsStock&&!Boolean.FALSE.equals(l.quarantine())
      &&FacilitySettings.number(jdbc,actor.cell(),actor.facility(),"M22","receipt_quarantine_on_receipt")!=0;
     java.time.LocalDate expiry=l.expiryDate()==null?null:java.time.LocalDate.parse(l.expiryDate());
+    // Set only for stock that expires soon: the hospital's rule and the other person who accepted it (ShortDatedDelivery).
+    String shortRule=null;UUID acceptedBy=l.shortDatedApprovedBy();
     if(createsStock&&expiry!=null){
      if(!expiry.isAfter(store.hospitalToday()))throw new WorkflowViolation("lot_expired");
      long warnDays=Math.max(FacilitySettings.number(jdbc,actor.cell(),actor.facility(),"M22","expiry_warning_days"),
       FacilitySettings.number(jdbc,actor.cell(),actor.facility(),"M22","receipt_min_shelf_life_days"));
      if(expiry.isBefore(store.hospitalToday().plusDays(warnDays))){
-      String why=l.shortDatedReason()==null?"":l.shortDatedReason().strip();
-      if(why.length()<5||l.shortDatedApprovedBy()==null||l.shortDatedApprovedBy().equals(actor.actor()))
-       throw new WorkflowViolation("short_dated_receipt_refused");
+      shortRule=ShortDatedDelivery.rule(jdbc,actor.cell(),actor.facility());
+      acceptedBy=ShortDatedDelivery.accept(shortRule,l.shortDatedReason(),actor.actor(),acceptedBy,
+       ShortDatedDelivery.staff(jdbc,actor.cell(),actor.facility()));
+      // Goods that wait for a confirmation are held, also where the hospital does not inspect deliveries.
+      if(ShortDatedDelivery.CONFIRMS.equals(shortRule))quarantined=true;
      }
     }
     jdbc.update("INSERT INTO medicuria_operations.procurement_receipt_lines "
      +"(receipt_id,cell_id,facility_id,item_id,line_no,quantity_received,quantity_accepted,condition_code,"
      +"stock_item_id,lot_code,bin_code,expiry_date,check_packaging,check_label,check_lot,check_expiry,"
-     +"check_temperature,check_coa,short_dated_reason,short_dated_approved_by,quarantined) "
-     +"VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",receipt,actor.cell(),actor.facility(),itemId,l.lineNo(),
+     +"check_temperature,check_coa,short_dated_reason,short_dated_approved_by,quarantined,short_dated_rule) "
+     +"VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",receipt,actor.cell(),actor.facility(),itemId,l.lineNo(),
      l.quantityReceived(),l.quantityAccepted(),l.condition(),stockItemId,l.lot(),l.bin(),
      expiry==null?null:java.sql.Date.valueOf(expiry),l.packagingOk(),l.labelOk(),l.lotOk(),l.expiryOk(),
      l.temperatureOk(),l.coaOk(),
      l.shortDatedReason()==null||l.shortDatedReason().isBlank()?null:l.shortDatedReason().strip(),
-     l.shortDatedApprovedBy(),quarantined);
-    if(createsStock)createReceiptStock(actor,receipt,request,l,stockItemId,linePrice,supplierRef,orderCurrency,quarantined,expiry);
+     acceptedBy,quarantined,shortRule);
+    if(shortRule!=null)audit(actor,request.commandId(),itemId,req,"SHORT_DATED_"+shortRule,
+     sha(receipt+"|"+l.lineNo()+"|"+shortRule+"|"+acceptedBy+"|"+l.shortDatedReason().strip()));
+    if(createsStock)createReceiptStock(actor,receipt,request,l,stockItemId,(String)ordered.getFirst().get("unit"),linePrice,supplierRef,orderCurrency,quarantined,expiry);
    }
    audit(actor,request.commandId(),itemId,req,"GOODS_RECEIPT_RECORDED",digest);
    return summary(actor,itemId);
@@ -292,7 +298,7 @@ public final class ProcurementService {
   * pack factor and the unit cost divided, so stock is always held in issue units.
   */
  private void createReceiptStock(OperationWorkflow.Actor actor,UUID receiptId,ReceiptRequest request,
-   ReceiptLineInput l,UUID stockItemId,long linePriceMinor,String supplierRef,String currency,boolean quarantined,
+   ReceiptLineInput l,UUID stockItemId,String lineUnit,long linePriceMinor,String supplierRef,String currency,boolean quarantined,
    java.time.LocalDate expiry){
   var itemRows=jdbc.queryForList("SELECT fields->>'medication' AS med FROM medicuria_operations.items "
    +"WHERE cell_id=? AND facility_id=? AND id=? AND module_id='M22' AND record_type='STOCK_ITEM'",
@@ -301,7 +307,11 @@ public final class ProcurementService {
   if("true".equals(String.valueOf(itemRows.getFirst().get("med"))))throw new WorkflowViolation("m22_medication_item_refused");
   BigDecimal factor=BigDecimal.ONE;
   BigDecimal accepted=BigDecimal.valueOf(l.quantityAccepted());
-  if(Boolean.TRUE.equals(l.purchaseUnits())){
+  // Not said by the receiver (null): the unit of the order line says whether these are packs.
+  boolean packs=l.purchaseUnits()!=null?l.purchaseUnits():lineUnit!=null&&!jdbc.queryForList("SELECT 1 FROM medicuria_operations.stock_item_profiles "
+   +"WHERE cell_id=? AND facility_id=? AND item_id=? AND pack_factor IS NOT NULL AND purchase_unit=? AND purchase_unit IS DISTINCT FROM issue_unit",
+   actor.cell(),actor.facility(),stockItemId,lineUnit).isEmpty();
+  if(packs){
    var prof=jdbc.queryForList("SELECT pack_factor FROM medicuria_operations.stock_item_profiles "
     +"WHERE cell_id=? AND facility_id=? AND item_id=?",actor.cell(),actor.facility(),stockItemId);
    if(prof.isEmpty()||prof.getFirst().get("pack_factor")==null)throw new WorkflowViolation("pack_factor_missing");
@@ -428,7 +438,7 @@ public final class ProcurementService {
    "SELECT r.receipt_ref,r.received_at,l.line_no,l.quantity_received,l.quantity_accepted,l.condition_code,"
    +"l.stock_item_id::text AS stock_item_id,l.lot_code,l.bin_code,l.expiry_date::text AS expiry_date,"
    +"l.check_packaging,l.check_label,l.check_lot,l.check_expiry,l.check_temperature,l.check_coa,"
-   +"l.short_dated_reason,l.short_dated_approved_by::text AS short_dated_approved_by,l.quarantined,"
+   +"l.short_dated_reason,l.short_dated_approved_by::text AS short_dated_approved_by,l.short_dated_rule,l.quarantined,"
    +"ih.hold_id::text AS intake_hold_id,ih.state AS intake_state "
    +"FROM medicuria_operations.procurement_receipts r JOIN medicuria_operations.procurement_receipt_lines l "
    +"ON l.receipt_id=r.receipt_id AND l.cell_id=r.cell_id AND l.facility_id=r.facility_id "
@@ -517,7 +527,7 @@ public final class ProcurementService {
      +"WHERE cell_id=? AND facility_id=? AND item_id=? ORDER BY amount_minor,quote_id",
      actor.cell(),actor.facility(),itemId));
    }else if(kind.equals("PO")){
-    doc.put("orderedAt",o.get("ordered_at").toString());
+    doc.put("orderedAt",moment(o.get("ordered_at")));
     doc.put("lines",lines(actor,itemId));
     doc.put("totalMinor",String.valueOf(((Number)o.get("amount_minor")).longValue()));
    }else{
@@ -533,7 +543,7 @@ public final class ProcurementService {
     if(rows.isEmpty())throw new WorkflowViolation("not_found");
     doc.put("receiptRef",receiptRef);
     doc.put("receivedBy",rows.getFirst().get("received_by").toString());
-    doc.put("receivedAt",rows.getFirst().get("received_at").toString());
+    doc.put("receivedAt",moment(rows.getFirst().get("received_at")));
     List<Map<String,Object>> receiptLines=new ArrayList<>();
     for(var r:rows){
      Map<String,Object> line=new LinkedHashMap<>();
@@ -554,6 +564,9 @@ public final class ProcurementService {
    return doc;
   });
  }
+
+ /** A moment with its zone (…Z), whatever the clock of the server: without one the reader takes it for another hour, and near midnight for another day. */
+ private static String moment(Object at){return ((java.sql.Timestamp)at).toInstant().toString();}
 
  /** Supplier performance from recorded receipts only: completeness (accepted of received) and quality
   *  issues (damaged/rejected/short lines). On-time cannot be computed — orders record no due date —

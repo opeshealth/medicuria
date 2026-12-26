@@ -10,6 +10,7 @@ import {createPortal} from "react-dom";
 import {Printer} from "lucide-react";
 import {PrintFooter,PrintLetterhead,PrintTitle,PrintWatermark,usePrintLetterhead} from "../print/Letterhead";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
+import {nameAlone} from "../../lib/lab/row-words";
 import {showTime} from "../../lib/facility-profile";
 import {recordNumber} from "../../lib/registry/patient-search";
 import {stateLabel} from "../../lib/clinical/server-message";
@@ -41,7 +42,7 @@ export function PrintWorklist({list,className}:{list:LabList;className?:string})
  const head=[fr?"Heure":"Time",t.patient,fr?"Analyses":"Tests",t.priority];
  const stamp=printedAt||openedAt;
  const table=<table><thead><tr>{head.map(h=><th key={h} scope="col">{h}</th>)}</tr></thead>
-  <tbody>{all.map(row=><tr key={s(row.specimenId)}><td>{row.requestedAt||row.receivedAt?showTime(s(row.requestedAt??row.receivedAt),{zone:true}):"—"}</td><td>{patientName(row.patientId)} · {recordNumber(s(row.patientId))}</td><td>{testNames(row.testCodes)}<br/><small>{[s(row.accessionNo),plainCode(s(row.specimenTypeCode),lang)].filter(Boolean).join(" · ")}</small></td>
+  <tbody>{all.map(row=><tr key={s(row.specimenId)}><td>{row.requestedAt||row.receivedAt?showTime(s(row.requestedAt??row.receivedAt),{zone:true}):"—"}</td><td>{nameAlone(patientName(row.patientId))} · {recordNumber(s(row.patientId))}</td><td>{testNames(row.testCodes)}<br/><small>{[s(row.accessionNo),plainCode(s(row.specimenTypeCode),lang)].filter(Boolean).join(" · ")}</small></td>
    <td>{s(row.priority)==="STAT"?"STAT":stateLabel(row.priority,lang)}</td></tr>)}</tbody></table>;
  const shown=<p>{t.bar.printed}: {stamp&&showTime(stamp,{zone:true})} · {t.bar.shown}: {all.length}</p>;
  const paper=<>

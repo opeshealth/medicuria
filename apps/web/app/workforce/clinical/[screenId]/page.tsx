@@ -18,7 +18,7 @@ import {
  ImagingWorkbench,AllergyWorkbench,MedicationWorkbench,DoseAdministrationWorkbench,EmergencyIntakeWorkbench,TriageCommandPanel,
  TriageAssessmentWorkspace,NoteWorkbench,ObservationCapture,AlertWorklist,FacilityAlertSettings,PolicyReview,QuarantineQueue,ObservationWorkspace,
  IntegrationWorkbench,OperationsWorkbench,TransportBoardPanel,MaintenancePanel,MortuaryWorkbench,TemplateDesigner,TemplatePreview,DocumentArchive,
- DocumentContentPanel,DocumentSigningPanel,ClinicalDocuments,DoctorDocuments,DoctorWorklists,ResultsInbox,OrdersPage,DrawnFirst,NurseTriage,NurseIdentityProfile,
+ DocumentContentPanel,DocumentSigningPanel,ClinicalDocuments,DoctorDocuments,DoctorWorklists,ResultsInbox,OrdersPage,DrawnFirst,NurseTriage,TriageCard,NurseIdentityProfile,
  NurseStockRequests,NurseVitalsRecordRoute,NurseDoctorOrders,NurseSamples,NurseMedicationRound,DoctorPatientsPage,DoctorReferralsPage,
  DoctorPatientQueue,DoctorAppointments,DoctorFollowUps,DoctorInpatients,DoctorPatients,DoctorWorkday,DoctorTasks,DoctorTeam,DoctorReports,
  DoctorHandover,DoctorIncidents,DoctorHelp,DoctorNotifications,DoctorMessages,ConsultationJump,DoctorAllWorkflows,M29Hierarchy,M29ImpactScreen,
@@ -56,6 +56,7 @@ import {LAB_PAGE_ROUTES} from "../../../../components/lab/lab-pages-text";
 import type {Screen as NursingScreen} from "../../../../components/nursing/NursingWorkbench";
 import {wardRoundRole} from "../../../../components/nursing/ward-round.mjs";
 import roleNav,{dashboardProfile} from "../../../../lib/app-shell/role-nav.mjs";
+import {nurseScreens} from "../../../../lib/app-shell/nurse-pages";
 import type {Screen as ImagingScreen} from "../../../../components/imaging/ImagingWorkbench";
 import type {AllergyScreen} from "../../../../components/allergies/AllergyWorkbench";
 import type {MedicationScreen} from "../../../../components/medication/MedicationWorkbench";
@@ -83,7 +84,7 @@ const ops001=new Set(["G-S01","G-S02","G-S04","G-S05","G-S07","G-S08","G-S09"]);
 const specialtyScreens=new Set(["M17-S01","M17-S02","M17-S03","M17-S04"]);
 const registryScreens=new Set(["M01-S02","M01-S04","M01-S05","M01-S06"]);
 const bedScreens=new Set(["M04-S04","M04-S05"]);
-/** Diet and kitchen screens (drawing 18) on their catalogue addresses: the drawn register for each, the old workbench kept under it. */
+/** Diet and kitchen screens (drawing 18) on their catalogue addresses: the drawn register for each; the earlier workbench opens on its own with ?view=detailed. */
 const nutritionDrawn:Record<string,{page:string;Old:typeof Worklist}>={
  "M26-S01":{page:"patients",Old:Worklist},"M26-S02":{page:"orders",Old:Orders},"M26-S03":{page:"production",Old:Production},"M26-S04":{page:"delivery",Old:Delivery},
 };
@@ -118,7 +119,9 @@ import {AdminItWithClassic,HospitalSettings,PharmacyRequestsPage} from "../../..
 import {PHARMACY_VIEW} from "../../../../components/identity-and-access/admin-it/nav";
 import {frenchRoleTitle} from "../../../../lib/app-shell/role-titles-fr.mjs";
 import {ADMIN_IT_SCREEN_IDS,canOpen,isRegister,pageFor,roleForProfile} from "../../../../lib/identity-and-access/admin-it/model";
-import {DrawnWithClassic} from "../../../../components/app-shell/DrawnWithClassic";
+import {DrawnWithDetailed} from "../../../../components/app-shell/DrawnWithDetailed";
+import {screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
+import {detailedPath} from "../../../../lib/app-shell/detailed-view.mjs";
 
 // Existing module owners' screen components, not newly generated copies.
 const sourceScreenComponents={
@@ -206,8 +209,8 @@ export default async function OperationalScreen({params,searchParams}:{params:Pr
    if(notification===undefined)return <DoctorNotifications/>;
    if(typeof notification!=="string"||!validRecordId.test(notification))notFound();
    return <InboxNotificationDetail key={notification} id={notification}/>;}
- // A pharmacy technician who dispenses (their menu is R12) works on the pharmacist's drawn pages. Their stores and
- // procurement pages (M21, M22-S01) stay the ones they had, stock requests open the department page, and a page the drawing does not have (Help) opens below.
+ // A pharmacy technician who dispenses (their menu is R12) works on the pharmacist's drawn pages: Inventory (M22-S01) and the requests to the
+ // stores (M21-S01) too, never the general forms with technical fields. A page the drawing does not have (Help) opens below.
  const pharmacyTechnician=drawnRole==="R12"&&shellState.pharmacyDispenser==="technician";
  // The prescribing rule package (M30-S03, M30-S04): a pharmacist writes it and the head pharmacist reviews it, unless the hospital keeps it with the
  // medical directors. Reached from First-day clinical set-up, never a menu line; the service decides each step.
@@ -215,7 +218,7 @@ export default async function OperationalScreen({params,searchParams}:{params:Pr
   const m30=shellState.statuses.M30;if(m30==="role"||m30==="off")redirect("/workforce?refused=1");
   return screenId==="M30-S03"?<Packages/>:<Approvals/>;
  }
- const pharmacyDrawn=drawnRole==="R11"||(pharmacyTechnician&&!/^(M21-|M22-S01$)/.test(screenId)&&!("none" in pharmacyRoute(screenId,searchParams?await searchParams:{})));
+ const pharmacyDrawn=drawnRole==="R11"||(pharmacyTechnician&&!("none" in pharmacyRoute(screenId,searchParams?await searchParams:{})));
  if(pharmacyDrawn){
   const m13=shellState.statuses.M13;
   if(m13==="role"||m13==="off")redirect("/workforce?refused=1");
@@ -265,9 +268,7 @@ export default async function OperationalScreen({params,searchParams}:{params:Pr
  // A nurse reaches only the screens of the drawn nurse menu (role-nav.json drawn.R06) and the drawn Help, Not found and profile pages;
  // any other screen is not reachable for this role (owner, 13 Dec 2026: total replacement). The server checks every read and write anyway.
  if(nurse){
-  type DrawnItem={ids?:string[]};const menu=(roleNav as unknown as {drawn?:Record<string,{sections?:{items?:DrawnItem[]}[];after?:DrawnItem[]}>}).drawn?.R06;
-  const reachable=new Set<string>(["G-S11","G-S12","G-S06",...(menu?.sections??[]).flatMap(x=>(x.items??[]).flatMap(i=>i.ids??[])),...(menu?.after??[]).flatMap(i=>i.ids??[])]);
-  if(!reachable.has(screenId))redirect("/workforce?refused=1");
+  if(!nurseScreens(roleNav).has(screenId))redirect("/workforce?refused=1");
  }
  if(nurse&&(screenId==="M03-S01"||screenId==="M03-S03"))return <NurseTriage/>;
  // Nurse Tasks and Handover (M10-S02..S05): the drawn pages alone, without the old task panel, care-plan forms, review queue or task rules.
@@ -329,10 +330,20 @@ export default async function OperationalScreen({params,searchParams}:{params:Pr
 async function renderClassic({screen,screenId,searchParams,shellState,nurse,physician}:ScreenContext):Promise<ReactNode>{
  // Use the already registered canonical 261 URLs. No duplicate application screens.
  const drawnRecords=recordsDrawn[screenId];
- if(drawnRecords&&screen.module==="M02")return <DrawnWithClassic drawn={<RecordsScreen screen={drawnRecords}/>}><SchedulingWorkbench screen={screenId as SchedulingScreen}/></DrawnWithClassic>;
- if(drawnRecords)return <DrawnWithClassic drawn={<RecordsScreen screen={drawnRecords}/>}><RegistryWorkbench screen={screenId as RegistryScreen}/></DrawnWithClassic>;
+ if(drawnRecords){
+  const old=screen.module==="M02"?<SchedulingWorkbench screen={screenId as SchedulingScreen}/>:<RegistryWorkbench screen={screenId as RegistryScreen}/>;
+  const asked:Record<string,string|string[]|undefined>=searchParams?await searchParams:{},home=screenPath(screenId);
+  // A link that brings a patient (?patientId=) is meant for the earlier form, which reads it.
+  if(asked.view==="detailed"||asked.patientId)return <DrawnWithDetailed backHref={home}>{old}</DrawnWithDetailed>;
+  return <DrawnWithDetailed detailedHref={detailedPath(screenId)}><RecordsScreen screen={drawnRecords}/></DrawnWithDetailed>;
+ }
  const diet=nutritionDrawn[screenId];
- if(diet){const Old=diet.Old;return <DrawnWithClassic drawn={<SupportClinicsScreen screen={diet.page}/>}><Old/></DrawnWithClassic>;}
+ if(diet){
+  const Old=diet.Old,asked:Record<string,string|string[]|undefined>=searchParams?await searchParams:{},home=screenPath(screenId);
+  // A link that brings a patient (?patient=) is meant for the earlier form, which reads it.
+  if(asked.view==="detailed"||asked.patient)return <DrawnWithDetailed backHref={home}><Old/></DrawnWithDetailed>;
+  return <DrawnWithDetailed detailedHref={home+"?view=detailed"}><SupportClinicsScreen screen={diet.page}/></DrawnWithDetailed>;
+ }
  if(screen.module==="M02")return <SchedulingWorkbench screen={screenId as SchedulingScreen}/>;
  if(screen.module==="M16")return <ReferralWorkbench screen={screenId as ReferralScreen}/>;
  // M18-S07 proxy access management: staff-side and fail-closed; no patient authentication is built (needs the P03 patient identity contract).
@@ -340,7 +351,8 @@ async function renderClassic({screen,screenId,searchParams,shellState,nurse,phys
  // M18 patient screens: the patient session decides access; a staff session gets the same refusal as /portal/patient.
  if(screen.module==="M18")return <PatientPortalGate locale={await requestLanguage()} initial={screenId.slice(4) as PatientScreen}/>;
  // M14 surgery (Issue #71 review pending): mounted on its canonical routes; authorization and every clinical gate stay server-side.
- if(screen.module==="M14")return <M14Workbench screen={screenId as M14ScreenId} viewerRole={theatreViewerRole(shellState.roleProfile)}/>;
+ // A job account (JOB-SURGEON) works as the designed profile it is drawn as (R20). Without this step the page did not know the surgeon, and the booking left the name empty.
+ if(screen.module==="M14")return <M14Workbench screen={screenId as M14ScreenId} viewerRole={theatreViewerRole(dashboardProfile(shellState.roleProfile))}/>;
  // M15, M17, M19, M20 and M36 (Issue #71): mounted on their canonical routes; each BFF answers 503 module_not_authorized until the flag and reference exist.
  if(screen.module==="M15")return <BloodBankWorkbench screen={screenId as BloodBankScreen}/>;
  if(specialtyScreens.has(screenId))return <SpecialtyWorkbench screen={screenId as SpecialtyScreen}/>;
@@ -497,6 +509,8 @@ async function renderClassic({screen,screenId,searchParams,shellState,nurse,phys
   if(screenId==="M06-S04")return <LongitudinalReadWorkspace screenId="M06-S04"/>;
   if(screenId==="G-S06")return <StaffPreferences/>;
   if(screenId==="M03-S01")return <TriageQueueWorkspace/>;
+  // One press "Triage": the form of the patient in the address. The full screen stays behind ?details=1.
+  if(screenId==="M03-S03"&&(await searchParams)?.details!=="1")return <TriageCard/>;
   if(screenId==="M03-S03")return <TriageAssessmentWorkspace/>;
   if(screenId==="M03-S04")return <><ScreenHeading screenId={screenId}/><TabbedScreenStack tabs={[
    {id:"review",labelEn:"Case timeline",labelFr:"Chronologie du dossier",content:<TriageReassessmentReview/>},

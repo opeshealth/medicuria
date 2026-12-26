@@ -3,12 +3,14 @@
  * fields into the document's documented shape (percent → decimal rate string, band lines → brackets); the service checks every value
  * and a second person approves the rule set before any run uses it. Components the form does not name are kept from the current set.
  */
+import {facilityCurrencyCode} from "../../../lib/facility-profile";
+import {typedMajor} from "../../../lib/typed-amount";
 import {exampleRules,type RuleSet} from "./data";
 
 type Comp=Record<string,unknown>;
 const rate=(pct:string)=>{const v=pct.trim().replace(",",".");if(!/^\d{1,3}(\.\d{1,6})?$/.test(v))throw new Error(pct);return (Number(v)/100).toFixed(8).replace(/0+$/,"").replace(/\.$/,"");};
 const mult=(pct:string)=>{const v=pct.trim().replace(",",".");if(!/^\d{1,3}(\.\d{1,4})?$/.test(v))throw new Error(pct);return (1+Number(v)/100).toFixed(6).replace(/0+$/,"").replace(/\.$/,"");};
-const money=(s:string)=>{const v=s.trim().replace(/\s/g,"");if(!/^\d{1,15}(\.\d{1,4})?$/.test(v))throw new Error(s);return v;};
+const money=(s:string)=>{const v=typedMajor(s,facilityCurrencyCode());if(v===null)throw new Error(s);return v;};
 /** "limit ; value" per line, the last line without a limit. */
 function bands(text:string){
  const lines=text.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);

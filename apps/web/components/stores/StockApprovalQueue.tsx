@@ -24,8 +24,9 @@ import {Chips,Empty,Head,SearchBox,Table,cx,drawnCss as css} from "../drawn-work
 import {StockShell} from "../stock-office/StockShell";
 import {stockMoney} from "../stock-office/StockOfficeShared";
 import {rememberStockRecord,stockRecordName} from "../stock-office/stock-office-text";
-import {useStaffNames} from "../notes/use-staff-names";
+import {colleague,useStaffNames} from "../notes/use-staff-names";
 import {OFFICE_BASE} from "./StockRequestQueue";
+import {stepHref,useOpenOnce,useOpenStep} from "../stock-office/open-step";
 
 type Row=Record<string,unknown>;
 /** The kinds the approvals read answers with (StockOfficeReadsService.approvals). */
@@ -48,6 +49,8 @@ function hrefOf(kind:ReadKind,id:string,ref:string):string{
  return kind==="REQUEST"?OFFICE_BASE+"/"+ref:kind==="REQUISITION"?"/workforce/procurement/purchase-requisitions/"+id:kind==="ORDER"?"/workforce/procurement/purchase-orders/"+id
   :kind==="INSPECTION"?"/workforce/stores/receiving-queue":kind==="ADJUSTMENT"?"/workforce/stores/adjustments":kind==="COUNT"?"/workforce/stores/stock-counts/"+id:"/workforce/stores/disposal";
 }
+/** "Review" opens the approval form of a department request, and the inspection list of a delivery; the other records show their decision on their page. */
+const reviewHref=(i:Item)=>i.kind==="REQUEST"||i.kind==="INSPECTION"?stepHref(i.href,"next"):i.href;
 /** The service refers to these by a piece of their internal number: here they are named by place and date. */
 const NAMED_BY_PLACE:ReadonlySet<ReadKind>=new Set<ReadKind>(["ADJUSTMENT","COUNT","DISPOSAL"]);
 /** The decision address of the kinds decided in the row (both POST {accept, commandId}; the server refuses one's own record). */
@@ -65,7 +68,7 @@ export function StockApprovalQueue(){
  },[]);
  useEffect(load,[load]);
  useEffect(()=>{const id=setInterval(()=>{if(document.visibilityState==="visible")load();},30000);return ()=>clearInterval(id);},[load]);
- const name=useCallback((id:string)=>{if(!id)return "—";const p=staff.people.find(x=>x.practitionerId.toLowerCase()===id.toLowerCase());return p?.displayName??w.someone;},[staff,w]);
+ const name=useCallback((id:string)=>{if(!id)return "—";const p=colleague(staff,id);return p?.displayName??w.someone;},[staff,w]);
  const all=useMemo(()=>rows.state==="ok"?rows.value:[],[rows]);
  const items=useMemo<Item[]>(()=>all.map((r,i)=>{const k=s(r.kind) as ReadKind,id=s(r.id),ref=!NAMED_BY_PLACE.has(k)&&s(r.reference)||stockRecordName(r,s(r.since)?when(s(r.since)):"");
   const what=[s(r.what),k==="REQUEST"&&r.lines!=null?w.lines(Number(r.lines)||0):"",s(r.lot),r.quantity!=null?s(r.quantity):"",s(r.reason)].filter(Boolean).join(" · ");
@@ -74,6 +77,10 @@ export function StockApprovalQueue(){
  const shown=useMemo(()=>{const n=q.trim().toLowerCase();return items.filter(i=>(kind==="ALL"||i.kind===kind)&&(!n||[i.no,i.what,name(i.byId)].join(" ").toLowerCase().includes(n)));},[items,kind,q,name]);
  const pages=Math.max(1,Math.ceil(shown.length/PER_PAGE)),at=Math.min(page,pages);
  const chips=KINDS.map(k=>({key:k,label:w.kinds[k],count:rows.state==="ok"?(k==="ALL"?items.length:items.filter(i=>i.kind===k).length):undefined}));
+ // "Take next approval": the first record waiting opens. One that is decided in the row (an adjustment, a disposal) stays here, cursor on its button.
+ useOpenOnce(useOpenStep(),rows.state==="ok",()=>{const first=items[0];if(!first)return;
+  if(!decisionPath(first.kind,first.id)){rememberStockRecord(first.href,first.no);window.location.assign(reviewHref(first));return;}
+  setTimeout(()=>document.querySelector<HTMLElement>("[data-decide]")?.focus(),0);});
  /** One decision per click; a retry after a lost reply carries a new command and the server refuses a record already decided. */
  const approve=async(i:Item)=>{const path=decisionPath(i.kind,i.id);if(!path)return;setBusy(i.key);setNote(null);
   try{await call(path,{method:"POST",body:{accept:true,commandId:uuidV4()}});setNote({key:i.key,text:w.done,bad:false});load();}
@@ -94,9 +101,9 @@ export function StockApprovalQueue(){
      <span key="b">{name(i.byId)}<small className={css.sub}>{i.at?when(i.at):""}</small></span>,
      i.value,
      decisionPath(i.kind,i.id)
-      ?<span key="a" className={css.actions}><button type="button" className={cx("button-primary",css.rowBtn)} disabled={busy!==null} onClick={()=>void approve(i)}>{w.approve}</button>
+      ?<span key="a" className={css.actions}><button type="button" className={cx("button-primary",css.rowBtn)} data-decide="" disabled={busy!==null} onClick={()=>void approve(i)}>{w.approve}</button>
         <Link className={cx("button-secondary",css.rowBtn)} href={i.href} onClick={()=>rememberStockRecord(i.href,i.no)}>{w.open}</Link></span>
-      :<Link key="a" className={cx("button-primary",css.rowBtn)} href={i.href} onClick={()=>rememberStockRecord(i.href,i.no)}>{w.review}</Link>]}))}/>}
+      :<Link key="a" className={cx("button-primary",css.rowBtn)} href={reviewHref(i)} onClick={()=>rememberStockRecord(i.href,i.no)}>{w.review}</Link>]}))}/>}
    {pages>1&&<div className={css.pages}>{Array.from({length:pages},(_,i)=><button key={i} type="button" aria-current={at===i+1?"page":undefined} onClick={()=>setPage(i+1)}>{i+1}</button>)}</div>}
   </div>}
  </StockShell>;

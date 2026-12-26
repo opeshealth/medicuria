@@ -12,7 +12,7 @@ const U="123e4567-e89b-42d3-a456-426614174000",open={hireDate:"2026-12-22",hireD
 test("nothing is counted from a hire date that is not known yet, and it is never shown as a date or as 0",()=>{
  assert.equal(hire.yearsOfService(open,"2026-12-22"),null);
  assert.equal(hire.hireDateText(open,false,d=>d),"Hire date to confirm");assert.equal(hire.hireDateText(open,true,d=>d),"Date d’embauche à confirmer");
- assert.equal(hire.leaveFigure(null,false),"Hire date to confirm");assert.equal(hire.leaveFigure("0",false),"0");assert.equal(hire.leaveFigure(undefined,false),"—");
+ assert.equal(hire.leaveFigure(null,false),"Hire date to confirm");assert.equal(hire.leaveFigure("0",false),"0");assert.equal(hire.leaveFigure("0.0000",false),"0");assert.equal(hire.leaveFigure("10.5000",true),"10,5");assert.equal(hire.leaveFigure("20",false),"20");assert.equal(hire.leaveFigure(undefined,false),"—");
 });
 test("a known date counts completed years; a service that does not say is read as before",()=>{
  assert.equal(hire.yearsOfService(known,"2026-03-01"),10);assert.equal(hire.yearsOfService(known,"2026-03-02"),11);

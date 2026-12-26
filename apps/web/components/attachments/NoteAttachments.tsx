@@ -72,7 +72,7 @@ export function NoteAttachments({patient,encounter,noteId,lang,patientName}:{pat
  const loadConsents=useCallback(async(signal?:AbortSignal)=>{
   setConsents({state:"loading",rows:[]});
   try{
-   const r=await fetch("/api/privacy/proxy/directives?limit=100&status=ACTIVE",{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",redirect:"error",signal});
+   const r=await fetch("/api/privacy/proxy/directives?limit=100&status=ACTIVE&subjectRef="+encodeURIComponent(patient.toLowerCase()),{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",redirect:"error",signal});
    if(r.status===401||r.status===403){setConsents({state:"denied",rows:[]});return;}
    if(r.status!==200){setConsents({state:"failed",rows:[]});return;}
    const v=await r.json() as unknown;const list=Array.isArray(v)?v:Array.isArray((v as {items?:unknown})?.items)?(v as {items:unknown[]}).items:null;

@@ -18,6 +18,9 @@ public final class NursingTaskReminders {
  /** Install default: a quarter of an hour before the time (common ward practice). */
  public static final int DEFAULT_LEAD_MINUTES=15;
  public static final int MIN_LEAD=1,MAX_LEAD=240;
+ /** Setting m10.tasks.overdueAlertHours (V1502), install default one day: a critical task whose alert moment passed longer ago is not announced any more.
+  *  It stays on the lists as overdue. So old tasks nobody closed do not fill the urgent alerts all at once. */
+ public static final int DEFAULT_ALERT_HOURS=24,MIN_ALERT_HOURS=1,MAX_ALERT_HOURS=720;
  public static final String READ="nursing_task:read",CHANGE="clinical:workflow_rules",SWEEP="nursing_task:remind";
  public static final String EVENT="nursing_task.reminder_due";
  /** The scoped connection of the caller (the handler's and the worker's, bound to tenant, facility and actor). */
@@ -34,28 +37,32 @@ public final class NursingTaskReminders {
  static Map<String,Object> view(Connection c,TrustedAccessContext a)throws SQLException{
   Map<String,Object> m=new LinkedHashMap<>();
   m.put("leadMinutes",DEFAULT_LEAD_MINUTES);m.put("defaultLeadMinutes",DEFAULT_LEAD_MINUTES);m.put("min",MIN_LEAD);m.put("max",MAX_LEAD);
+  m.put("overdueAlertHours",DEFAULT_ALERT_HOURS);m.put("defaultOverdueAlertHours",DEFAULT_ALERT_HOURS);
   m.put("version",0L);m.put("changedAt",null);m.put("changedBy",null);m.put("reasonCode",null);
-  try(PreparedStatement s=c.prepareStatement("SELECT lead_minutes,version,changed_at,changed_by,reason_code FROM nursing_task_reminder_settings WHERE tenant_id=? AND facility_id=? ORDER BY version DESC LIMIT 1")){
+  try(PreparedStatement s=c.prepareStatement("SELECT lead_minutes,version,changed_at,changed_by,reason_code,overdue_alert_hours FROM nursing_task_reminder_settings WHERE tenant_id=? AND facility_id=? ORDER BY version DESC LIMIT 1")){
    s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());
    try(ResultSet r=s.executeQuery()){if(r.next()){
     m.put("leadMinutes",r.getInt(1));m.put("version",r.getLong(2));
     m.put("changedAt",r.getObject(3,OffsetDateTime.class).toInstant().toString());m.put("changedBy",r.getObject(4,UUID.class).toString());m.put("reasonCode",r.getString(5));
+    m.put("overdueAlertHours",r.getInt(6));
    }}
   }
   return m;
  }
 
  /** A new version. Same command and values = replay; other values = command_id_reused; a version changed meanwhile = stale_revision. */
- public Outcome change(TrustedAccessContext a,UUID command,Long seenVersion,int lead,String reasonCode,Instant now){
+ public Outcome change(TrustedAccessContext a,UUID command,Long seenVersion,int lead,String reasonCode,Instant now){return change(a,command,seenVersion,lead,null,reasonCode,now);}
+ /** alertHours: m10.tasks.overdueAlertHours; null keeps the value in force. */
+ public Outcome change(TrustedAccessContext a,UUID command,Long seenVersion,int lead,Integer alertHours,String reasonCode,Instant now){
   NursingDb.need(a,CHANGE);
-  if(command==null||(seenVersion!=null&&seenVersion<0)||lead<MIN_LEAD||lead>MAX_LEAD)throw new Refused("invalid_settings");
+  if(command==null||(seenVersion!=null&&seenVersion<0)||lead<MIN_LEAD||lead>MAX_LEAD||(alertHours!=null&&(alertHours<MIN_ALERT_HOURS||alertHours>MAX_ALERT_HOURS)))throw new Refused("invalid_settings");
   NursingDb.reason(reasonCode);
   return NursingDb.tx(connections::open,c->{
    try(PreparedStatement s=c.prepareStatement("SELECT pg_advisory_xact_lock(hashtextextended(?,0))")){s.setQueryTimeout(5);s.setString(1,"task-reminder-settings|"+a.tenantId()+"|"+a.facilityId());s.executeQuery().close();}
-   try(PreparedStatement s=c.prepareStatement("SELECT version,lead_minutes,changed_by,reason_code FROM nursing_task_reminder_settings WHERE tenant_id=? AND facility_id=? AND command_id=?")){
+   try(PreparedStatement s=c.prepareStatement("SELECT version,lead_minutes,changed_by,reason_code,overdue_alert_hours FROM nursing_task_reminder_settings WHERE tenant_id=? AND facility_id=? AND command_id=?")){
     s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());s.setObject(3,command);
     try(ResultSet r=s.executeQuery()){if(r.next()){
-     if((seenVersion!=null&&r.getLong(1)!=seenVersion+1)||r.getInt(2)!=lead||!a.actorId().equals(r.getObject(3,UUID.class))||!reasonCode.equals(r.getString(4)))throw new Refused("command_id_reused");
+     if((seenVersion!=null&&r.getLong(1)!=seenVersion+1)||r.getInt(2)!=lead||!a.actorId().equals(r.getObject(3,UUID.class))||!reasonCode.equals(r.getString(4))||(alertHours!=null&&r.getInt(5)!=alertHours))throw new Refused("command_id_reused");
      return new Outcome(true,r.getLong(1));
     }}
    }
@@ -65,8 +72,9 @@ public final class NursingTaskReminders {
    }
    if(seenVersion!=null&&inForce!=seenVersion)throw new Refused("version_conflict");
    long version=inForce+1;
-   NursingDb.exec(c,"INSERT INTO nursing_task_reminder_settings(tenant_id,facility_id,version,command_id,lead_minutes,reason_code,changed_by,changed_at) VALUES(?,?,?,?,?,?,?,?)",
-    a.tenantId(),a.facilityId(),version,command,lead,reasonCode,a.actorId(),now);
+   int hours=alertHours!=null?alertHours:(Integer)view(c,a).get("overdueAlertHours");
+   NursingDb.exec(c,"INSERT INTO nursing_task_reminder_settings(tenant_id,facility_id,version,command_id,lead_minutes,overdue_alert_hours,reason_code,changed_by,changed_at) VALUES(?,?,?,?,?,?,?,?,?)",
+    a.tenantId(),a.facilityId(),version,command,lead,hours,reasonCode,a.actorId(),now);
    return new Outcome(false,version);
   });
  }

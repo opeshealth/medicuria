@@ -48,6 +48,9 @@ public final class TriagePaymentPolicyTest {
   ok(TriagePaymentClearance.configured(Map.of(),UUID.randomUUID(),UUID.randomUUID(),java.time.Clock.systemUTC())==TriagePaymentClearance.UNCONFIGURED,"no M19");
   ok(TriagePaymentClearance.configured(Map.of(TriagePaymentClearance.PREFIX+"BASE_URL","https://billing.invalid"),UUID.randomUUID(),UUID.randomUUID(),java.time.Clock.systemUTC())
    .current(null,patient,caseId)==TriagePaymentClearance.Answer.POLICY_NOT_CONFIGURED,"M19 without policy");
+  // the hospital does not ask for payment before triage: the queue says so, and billing is not asked
+  var notAsked=TriageFacilityQueueHttpHandler.NOT_ASKED.current(null,patient,caseId);
+  ok(notAsked.cleared()&&"NOT_REQUIRED".equals(notAsked.state()),"rule off: the row does not wait for payment");
   // the local never-cleared states cannot be built as cleared
   rejects(()->new TriagePaymentClearance.Answer("POLICY_NOT_CONFIGURED",true,"x:1"),"policy-not-configured cleared");
   rejects(()->new TriagePaymentClearance.Answer("UNAVAILABLE",true,"x:1"),"unavailable cleared");

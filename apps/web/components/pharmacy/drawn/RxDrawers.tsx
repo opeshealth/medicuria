@@ -12,16 +12,18 @@ import {Line,Note,PharmacyFrame,s,useDrawer,useIo,useSay,type Row} from "./kit";
 import {useMedicineNames} from "./data";
 import {PatientOf} from "./dispense";
 import {batchCodes} from "../../../lib/pharmacy/medicine-codes.mjs";
-import {AskForm,HoldForm,LabelPreview,More,MoveForm,ReceiveForm,RegisterForm,ScanForm,useQueue,useStock} from "./PharmacyDrawnPages";
+import {AskForm,HoldForm,LabelPreview,More,MoveForm,ReceiveForm,RegisterForm,ScanForm,StoresRequestForm,useQueue,useStock} from "./PharmacyDrawnPages";
 
 /** What to open. `n` grows by one for each press, so the same drawer opens again after it was closed. */
 export type DrawerAsk={n:number;kind:"act"|"more"|"scan"|"ask"|"hold";order?:string;/** Used only for a question or a hold on a prescription that has already left the queue. */row?:Row}
  |{n:number;kind:"receive"|"adjust"|"register";codes:string[];batch?:string}
+ /** One medicine asked from the medicine store. The general stock office never holds medicines. */
+ |{n:number;kind:"request";code:string}
  |{n:number;kind:"cover";lines:[string,string][];active:boolean};
 
 export default function PharmacyDrawers({ask,onChanged}:{ask:DrawerAsk;onChanged:()=>void}){
  return <PharmacyFrame bare title={["Pharmacy","Pharmacie"]}>
-  {ask.kind==="receive"||ask.kind==="adjust"||ask.kind==="register"?<StockPanel ask={ask} onChanged={onChanged}/>
+  {ask.kind==="request"?<RequestPanel ask={ask} onChanged={onChanged}/>:ask.kind==="receive"||ask.kind==="adjust"||ask.kind==="register"?<StockPanel ask={ask} onChanged={onChanged}/>
    :ask.kind==="cover"?<CoverPanel ask={ask}/>:<OrderPanel ask={ask as Extract<DrawerAsk,{kind:"act"|"more"|"scan"|"ask"|"hold"}>} onChanged={onChanged}/>}
  </PharmacyFrame>;
 }
@@ -62,6 +64,15 @@ function OrderPanel({ask,onChanged}:{ask:Extract<DrawerAsk,{kind:"act"|"more"|"s
 }
 
 /** Receive delivery, Adjust stock and Register batch for one medicine: the batches offered are only this medicine's (or this one batch). */
+/** "Request from stores" of the medicine, batch and out of stock pages: the same form as in Inventory. */
+function RequestPanel({ask,onChanged}:{ask:Extract<DrawerAsk,{kind:"request"}>;onChanged:()=>void}){
+ const {lang,say}=useSay();const {toast}=useIo();const med=useMedicineNames(lang),drawer=useDrawer(),opened=useRef(0),named=useNamesReady(med);
+ useEffect(()=>{
+  if(!named||opened.current===ask.n)return;opened.current=ask.n;
+  drawer.open({title:say("Request from stores","Demander au magasin"),body:<StoresRequestForm code={ask.code} med={med} done={m=>{drawer.close();toast(m);onChanged();}}/>});
+ });
+ return <>{drawer.node}</>;
+}
 function StockPanel({ask,onChanged}:{ask:Extract<DrawerAsk,{kind:"receive"|"adjust"|"register"}>;onChanged:()=>void}){
  const {say}=useSay();const {toast}=useIo();const x=useStock(),drawer=useDrawer(),opened=useRef(0);
  const named=useNamesReady(x.med),[waited,setWaited]=useState(false);

@@ -2,9 +2,11 @@
 // each proposed by a maker persona and approved by a different checker persona. No database writes. Re-runnable: what is already in force is skipped.
 // None of these values is clinically approved; the source of each says that the hospital must confirm it. Run: node deploy/synthetic/e2e/seed-demo-clinical-config.mjs
 // With names after it, only those parts run and no stock is written: "stock-reasons" adds the ordinary stock movement reasons to the hospital's own,
+// "medication-reference" adds the usual times (at once, single dose…) to the list prescribers choose from and publishes the rule package that allows them,
 // "lab-names" gives the laboratory tests that still carry the set-up marker their plain name. Both may be run again; they never delete anything.
 import {randomUUID, createHash} from "node:crypto";
 import {signIn} from "./demo-session.mjs";
+import {USUAL_LISTS} from "../../../apps/web/lib/content/usual-lists.mjs";
 
 const SOURCE = "Standard default, to be confirmed by the hospital";
 let failed = 0;
@@ -164,7 +166,7 @@ const RULES_KEY = "SYNTHETIC-M08-RULES";
 const referenceSystems = [
   {uri: "urn:synthetic-demo:units", name: "Units", codes: [["MG", "milligram", "milligramme"], ["G", "gram", "gramme"], ["ML", "millilitre", "millilitre"], ["UNIT", "unit", "unité"], ["DAY", "day", "jour"], ["KG", "kilogram", "kilogramme"]]},
   {uri: "urn:synthetic-demo:routes", name: "Routes", codes: [["ORAL", "oral", "orale"], ["IV", "intravenous", "intraveineuse"], ["IM", "intramuscular", "intramusculaire"]]},
-  {uri: "urn:synthetic-demo:frequencies", name: "Frequencies", codes: [["ONCE_DAILY", "once daily", "une fois par jour"], ["TWICE_DAILY", "twice daily", "deux fois par jour"], ["THREE_TIMES_DAILY", "three times daily", "trois fois par jour"], ["EVERY_8_HOURS", "every 8 hours", "toutes les 8 heures"]]},
+  {uri: "urn:synthetic-demo:frequencies", name: "Frequencies", codes: USUAL_LISTS.frequencies},
 ];
 async function medicationReference() {
   const author = await signIn("contentauthor"), clinical = await signIn("contentclinicalreviewer"), policy = await signIn("contentpolicyreviewer");
@@ -173,7 +175,13 @@ async function medicationReference() {
       let system = must(await author.get("/api/content/proxy/code-systems?size=100"), "list").items.find(x => x.systemUri === sys.uri);
       system ??= must(await author.post("/api/content/proxy/code-systems", {systemUri: sys.uri, name: sys.name, licensingClass: "INTERNAL"}), "create");
       const versions = must(await author.get(`/api/content/proxy/code-systems/${system.id}/versions`), "versions");
-      if ((versions.items ?? versions).some(x => x.status === "PUBLISHED")) return "already published";
+      if ((versions.items ?? versions).some(x => x.status === "PUBLISHED")) {
+        // A list published before gets the codes it lacks, each as a new checked version; its own codes stay, also those marked as no longer used.
+        const have = must(await author.get(`/api/content/proxy/concepts?systemId=${system.id}&includeInactive=true&page=0&size=100`), "concepts").items.map(x => x.code);
+        const lacking = sys.codes.filter(([code]) => !have.includes(code));
+        for (const [code, displayEn, displayFr] of lacking) must(await author.post(`/api/content/proxy/code-systems/${system.id}/terms`, {code, displayEn, displayFr}), "add " + code);
+        return lacking.length ? "added " + lacking.map(x => x[0]).join(", ") : "already published";
+      }
       const concepts = sys.codes.map(([code, en, fr]) => ({code, status: "ACTIVE", displayEn: en, displayFr: fr}));
       const canonical = [...concepts].sort((a, b) => a.code < b.code ? -1 : 1).map(c => `${c.code}|${c.status}|${c.displayEn}|${c.displayFr}|`).join("\n");
       must(await author.post(`/api/content/proxy/code-systems/${system.id}/imports`, {versionLabel: "SYNTHETIC-1", declaredChecksum: createHash("sha256").update(canonical, "utf8").digest("hex"),
@@ -184,7 +192,7 @@ async function medicationReference() {
   const codeRefs = [];
   const add = (kind, system, ...codes) => { for (const code of codes) codeRefs.push({kind, system, code}); };
   const [units, routes, frequencies] = referenceSystems.map(x => x.uri);
-  add("DOSE_UNIT", units, "MG", "G", "ML", "UNIT"); add("ROUTE", routes, "ORAL", "IV", "IM"); add("FREQUENCY", frequencies, "ONCE_DAILY", "TWICE_DAILY", "THREE_TIMES_DAILY", "EVERY_8_HOURS");
+  add("DOSE_UNIT", units, "MG", "G", "ML", "UNIT"); add("ROUTE", routes, "ORAL", "IV", "IM"); add("FREQUENCY", frequencies, ...USUAL_LISTS.frequencies.map(x => x[0]));
   add("DURATION_UNIT", units, "DAY"); add("DISPENSE_UNIT", units, "UNIT", "ML", "MG"); add("WEIGHT_UNIT", units, "KG");
   const definition = {schemaVersion: 1, codeRefs, rules: [{id: "SYNTH-HIGH-ALERT-NOTE", when: {all: [{field: "order.high_alert", op: "eq", value: true}]},
     advise: {code: "SYNTHETIC_HIGH_ALERT_NOTE", severity: "INFO", text: {en: "Note: this is a high-alert medicine.", fr: "Note : ce médicament est à haute surveillance."}}}]};
@@ -194,7 +202,13 @@ async function medicationReference() {
   ];
   await step("medication rule package " + RULES_KEY, async () => {
     const list = must(await author.get("/api/content/proxy/packages?size=100&key=" + RULES_KEY), "packages").items.filter(x => x.packageKey === RULES_KEY);
-    let pkg = list.find(x => x.status === "APPROVED") ?? list.find(x => ["DRAFT", "VALIDATED", "IN_REVIEW"].includes(x.status));
+    // The list has no content: a package written before a code was added is found by reading it, and a new version takes its place.
+    const current = [];
+    for (const x of list.filter(p => ["APPROVED", "DRAFT", "VALIDATED", "IN_REVIEW"].includes(p.status))) {
+      const refs = must(await author.get(`/api/content/proxy/packages/${x.id}`), "package").definition?.codeRefs ?? [];
+      if (codeRefs.every(c => refs.some(r => r.kind === c.kind && r.system === c.system && r.code === c.code))) current.push(x);
+    }
+    let pkg = current.find(x => x.status === "APPROVED") ?? current[0];
     pkg ??= must(await author.post("/api/content/proxy/packages", {packageKey: RULES_KEY, definition, sourceAttribution: SOURCE, dependsOn: referenceSystems.map(x => ({type: "CODE_SYSTEM", key: x.uri})),
       effectiveFrom: new Date(Date.now() - 60000).toISOString(), effectiveTo: null, goldenCases}), "create");
     if (pkg.status === "DRAFT") {
@@ -237,7 +251,7 @@ const pharmacyItems = [
   ["MOVEMENT_REASONS", "RECEIPT", {codes: ["SUPPLIER_DELIVERY", "OPENING_STOCK", "TRANSFER_IN"]}],
   ["MOVEMENT_REASONS", "RETURN", {codes: ["WARD_RETURN", "RETURN"]}],
   ["MOVEMENT_REASONS", "ADJUST_IN", {codes: ["COUNT_GAIN", "STOCK_CORRECTION"]}],
-  ["MOVEMENT_REASONS", "ADJUST_OUT", {codes: ["COUNT_LOSS", "EXPIRED", "DAMAGED", "RETURN_TO_SUPPLIER", "TRANSFER_OUT", "STOCK_CORRECTION"]}],
+  ["MOVEMENT_REASONS", "ADJUST_OUT", {codes: ["COUNT_LOSS", "EXPIRED", "DAMAGED", "LOST", "RETURN_TO_SUPPLIER", "TRANSFER_OUT", "STOCK_CORRECTION"]}],
   ["RECIPIENT_CHECKS", "DEFAULT", {codes: ["NAME_CHECKED", "BIRTH_DATE_CHECKED"]}],
   ["PREPARATION_CHECKS", "DEFAULT", {codes: ["PRODUCT_CHECKED", "LABEL_CHECKED"]}],
   ["RELEASE_TIMING", "DEFAULT", {unconfirmedExceptionSeconds: 3600, escalationSeconds: 7200}],
@@ -291,7 +305,7 @@ async function pharmacy() {
   }
 }
 
-const only = process.argv.slice(2), parts = {"stock-reasons": stockReasons, "lab-names": labNames};
+const only = process.argv.slice(2), parts = {"stock-reasons": stockReasons, "lab-names": labNames, "medication-reference": medicationReference};
 const unknown = only.filter(x => !parts[x]);
 if (unknown.length) { console.log(`unknown part: ${unknown.join(", ")}; known: ${Object.keys(parts).join(", ")}`); process.exit(1); }
 for (const [name, run] of only.length ? only.map(x => [x, parts[x]]) : [["laboratory", laboratory], ["laboratory names", labNames], ["imaging", imaging], ["formulary", formulary], ["medication reference", medicationReference], ["pharmacy", pharmacy]]) {

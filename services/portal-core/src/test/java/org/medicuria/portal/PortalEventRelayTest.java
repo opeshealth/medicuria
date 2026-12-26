@@ -129,7 +129,7 @@ class PortalEventRelayTest {
     " LOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS NOCREATEROLE NOCREATEDB NOREPLICATION PASSWORD 'm18-ci-only';END IF;END $$");
   admin.execute("DROP SCHEMA IF EXISTS medicuria_portal CASCADE");
   try(Connection c=administrator.getConnection();Statement s=c.createStatement();var files=Files.list(Path.of("db","migration"))){
-   for(Path f:files.sorted().toList())s.execute(Files.readString(f));
+   for(Path f:files.sorted(java.util.Comparator.comparingInt(f->Integer.parseInt(f.getFileName().toString().replaceAll("^V(\\d+)__.*$","$1")))).toList())s.execute(Files.readString(f));
   }
   dispatcher=new PortalOutboxDispatcher(()->{Connection c=DriverManager.getConnection(url,"medicuria_portal_dispatcher","m18-ci-only");c.setAutoCommit(false);return c;},
    2,Duration.ofSeconds(1),Duration.ofSeconds(4));

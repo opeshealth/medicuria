@@ -27,7 +27,7 @@ These override older documents.
 | Offline or hybrid working is the target; an online installation is for demonstration. Blood bank and specialty clinics work offline or hybrid too | 9 December |
 | Shortest real path by default (Cameroon practice): the doctor prescribes and the pharmacy sees it; laboratory and imaging orders reach their queues directly. Extra approvals are settings a hospital switches on | 10 December |
 | Automatic patient-safety checks (allergy, interaction, dose) stay on by default; the owner is told before any check that protects patients is removed | 10 December |
-| 39 job roles plus an assignment replace the 191 demo accounts; one merged home per job; nobody sees what they may not access | 10 December |
+| 39 job roles plus an assignment replace the 191 demo accounts (37 are installed, see [jobs and rights](07-jobs-and-rights.md)); one merged home per job; nobody sees what they may not access | 10 December |
 | Emergency (break-glass) access must exist before go-live | 9 December |
 | Advanced audit log | 10 December |
 | The Hospital director approves a statistics report before it leaves the hospital | 10 December |
@@ -50,6 +50,8 @@ These override older documents.
 | Outpatients pay before laboratory, imaging and medicines. Emergency and admitted patients are treated first | 23 December |
 | Addresses of pages hold no long numbers; printed documents carry icons | 23 December |
 | Every patient has a hospital patient number such as SPH-0000123. The letters are a setting | 23 December |
+| The hospital director may read every register and list, and decides what staff ask of Human Resources, never on their own request ([jobs and rights](07-jobs-and-rights.md)) | 24 December |
+| One press: a button opens the filled-in form of that patient, and one press saves ([user interface](03-ui.md)). Being built | 24 December |
 | The hospital director decides refunds, discounts, credit and exemptions, never on their own request. The administrator can switch this off | 24 December |
 
 ## Scope for go-live

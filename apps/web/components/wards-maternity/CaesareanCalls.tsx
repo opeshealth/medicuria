@@ -34,7 +34,8 @@ export function CaesareanCalls({l,canBook}:{l:L;canBook?:boolean}){
  const label=pick(l,"Emergency caesarean requested","Césarienne demandée");
  if(calls==="failed")return <p className="fnote" role="alert">{pick(l,"The calls for a caesarean could not be read. This does not mean there is none: ask the labour ward.","Les demandes de césarienne n’ont pas pu être lues. Cela ne veut pas dire qu’il n’y en a pas : demandez à la salle de travail.")}</p>;
  if(list.length===0)return null;
- const book=screenPath("M14-S02");
+ // The booking opens on this woman, as an emergency (it can be changed).
+ const book=screenPath("M14-S02")+"?urgent=1";
  return <><CriticalAlerts label={label}>{list.map(x=><CriticalAlert key={x.callId} id={"caesarean-"+x.callId} title={label+": "+patientLabel(who[x.patientId],l)}
   detail={<><BedMark/>{pick(l,"Bed","Lit")+" "+x.bed+" · "+pick(l,"Indication","Indication")+": "+x.indication+" · "+showTime(x.calledAt)}</>}
   href={canBook?book:undefined} actionLabel={canBook?pick(l,"Book a procedure","Programmer une intervention"):undefined}

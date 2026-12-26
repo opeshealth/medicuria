@@ -27,6 +27,9 @@ test("the sheets are in the list of printable lists and their lines are tall eno
 });
 test("vital signs copied from paper on the ward keep their real time and the number of the sheet",()=>{
  const t=read("apps/web/components/wards-maternity/InpatientRecord.tsx");
- assert.match(t,/observation\.record_context",\{observationId,context:"PAPER_SHEET "\+sheet\}/);
+ // All the readings of a sheet are one command (observation.capture_vitals): the number goes with every reading, and the service keeps it.
+ assert.match(t,/context:sheet\?"PAPER_SHEET "\+sheet:null\}\)\),measuredAt:at,/);
+ assert.match(read("apps/web/lib/observations/vital-set.mjs"),/e\.context\?\{context:e\.context\}:\{\}/);
+ assert.match(read("services/clinical-core/src/main/java/org/medicuria/longitudinal/ObservationActions.java"),/if\(!reading\.context\(\)\.isEmpty\(\)\)o\.context=text\(reading\.context\(\),256\);/);
  assert.match(t,/Date\.parse\(at\)>Date\.now\(\)\+60_000/);
 });

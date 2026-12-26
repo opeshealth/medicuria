@@ -100,8 +100,10 @@ public final class IncidentDraftsAndAdditions {
  }
  /** Every addition, oldest first. Who wrote it is only told as "by me": a hidden reporter must not be named by an addition. */
  public Map<String,Object> additions(TrustedAccessContext a,UUID incident){
-  if(!a.capabilities().contains("incident:read")&&!a.capabilities().contains("incident:report")&&!a.capabilities().contains("incident:read_unit"))throw new Refused("permission_denied");
+  boolean right=a.capabilities().contains("incident:read")||a.capabilities().contains("incident:report")||a.capabilities().contains("incident:read_unit");
   return NursingDb.tx(connections.forActor(a),c->{
+   // Whoever was given the incident reads it whole, also when their job has no incident right. Anyone else without a right is refused as before.
+   if(!right&&!IncidentJdbc.assignedTo(c,a,incident))throw new Refused("permission_denied");
    readable(c,a,incident);
    List<Map<String,Object>> out=new ArrayList<>();
    try(PreparedStatement s=c.prepareStatement("SELECT addition_id,body,recorded_at,recorded_by FROM incident_report_additions WHERE incident_id=? ORDER BY sequence_no")){

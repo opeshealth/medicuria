@@ -21,7 +21,7 @@ import {useCallback,useEffect,useRef,useState} from "react";
 import type {ReactNode} from "react";
 import Link from "next/link";
 import {CATALOGUE_REGISTER,DrawnOrClassic} from "../drawn-support/register/DrawnOrClassic";
-import {ArrowRightLeft,Ban,CheckCheck,ChevronsDown,CircleAlert,CircleCheck,CircleX,Clock,FilePlus,FolderCheck,FolderOpen,Hourglass,Inbox,LayoutDashboard,Link2,ListChecks,MessageSquare,MousePointerClick,Printer,RefreshCw,RotateCcw,Send,ShieldCheck,TriangleAlert,Undo2,User,UserCheck,X,type LucideIcon} from "lucide-react";
+import {ArrowRightLeft,Ban,CheckCheck,ChevronsDown,CircleAlert,CircleCheck,CircleX,Clock,FilePlus,FileText,FolderCheck,FolderOpen,Hourglass,Inbox,LayoutDashboard,Link2,ListChecks,MessageSquare,MousePointerClick,Printer,RefreshCw,RotateCcw,Send,ShieldCheck,TriangleAlert,Undo2,User,UserCheck,X,type LucideIcon} from "lucide-react";
 import {DrawnCard,DrawnHead,DrawnTabs,ThIcon,drawn} from "../dashboards/doctor/DrawnPage";
 import {referralLetterPrintPath} from "../../lib/print-bound/source-links";
 import {api,uuid,code,type Row,type History,type Detail,type Escalation,type Page} from "../../lib/referrals/client";
@@ -41,6 +41,7 @@ import {HospitalField} from "./ReceivingHospitals";
 import {takeActivePatient} from "../../lib/patient-context/active-patient";
 import {useJsonRead} from "../dashboards/doctor/DrawnMore";
 import {PatientContextBar} from "../encounters/PatientContext";
+import {PatientTaskLink} from "../encounters/PatientTaskLink";
 /** M16 referrals: prepare (S02) -> authorize and send -> receiving decision (S03) -> handover (S04) -> attendance and closure (S05); S01 is the worklist of all of them.
  * The list loads when the screen opens and refreshes itself. A referral opened on one screen is carried to its next step with its patient. */
 export type Screen="M16-S01"|"M16-S02"|"M16-S03"|"M16-S04"|"M16-S05";
@@ -81,7 +82,7 @@ const dictionary={
   open:"Open",overdue:"Overdue",required:"This field is required.",badCode:"Use capital letters, digits and underscores.",badHash:"A fingerprint is 64 characters, digits and letters a to f.",
   badDate:"Choose a time in the future.",addAttachment:"Add attachment",removeAttachment:"Remove",document:"Signed note",kindCode:"Document type",digest:"Encounter",chooseReason:"Select a reason",recipientFromConsent:"Set by the patient consent you chose.",recipientPick:"Choose the patient consent, or choose the receiving hospital.",serverDigest:"Only signed notes can be sent. The server reads each note and calculates its fingerprint when you send.",reasonDetail:"Explain the reason in the signed summary note.",badRef:"This reference is not valid.",
   decision:"Receiving decision",request:"Clinical request",wrongState:"This step does not apply to the referral at its present status.",
-  linked:"Linked",none:"None",appointmentsFail:"The appointment list could not be read.",escReason:"Escalation reason code",closureProof:"Attendance proof",
+  linked:"Linked",none:"None",appointmentsFail:"The appointment list could not be read.",escReason:"Escalation reason code",notSigned:"One of the chosen notes is not signed yet, so nothing was recorded. Sign it first, then try again.",openNote:"Open the note to sign it",closureProof:"Attendance proof",
   tabToSend:"To send",tabWaiting:"Awaiting reply",tabReturned:"Refused",tabAccepted:"Accepted",tabFollowup:"In follow-up",tabClosed:"Closed",
   viewNew:"New referral",viewList:"Referrals in progress",nextStep:"Continue",close2:"Close",print:"Print referral letter",printLetter:"Print the referral letter as sent",
   confirmBody:"{action}: {patient}, {reason}. Do you confirm?",consentOtherPatient:"This consent belongs to another patient. Choose the consent of the patient shown above, or change patient."},
@@ -118,7 +119,7 @@ const dictionary={
   open:"Ouvrir",overdue:"En retard",required:"Ce champ est obligatoire.",badCode:"Utilisez des majuscules, des chiffres et des tirets bas.",badHash:"Une empreinte comporte 64 caractères, chiffres et lettres de a à f.",
   badDate:"Choisissez une heure future.",addAttachment:"Ajouter une pièce jointe",removeAttachment:"Retirer",document:"Note signée",kindCode:"Type de document",digest:"Consultation",chooseReason:"Choisir un motif",recipientFromConsent:"Défini par le consentement du patient choisi.",recipientPick:"Choisissez le consentement du patient, ou choisissez l’hôpital receveur.",serverDigest:"Seules les notes signées peuvent être envoyées. Le serveur lit chaque note et calcule son empreinte à l'envoi.",reasonDetail:"Expliquez le motif dans la note de résumé signée.",badRef:"Cette référence n'est pas valide.",
   decision:"Décision de réception",request:"Demande clinique",wrongState:"Cette étape ne s'applique pas à la référence dans son état actuel.",
-  linked:"Lié",none:"Aucun",appointmentsFail:"La liste des rendez-vous n'a pas pu être lue.",escReason:"Code du motif d'escalade",closureProof:"Preuve de présence",
+  linked:"Lié",none:"Aucun",appointmentsFail:"La liste des rendez-vous n'a pas pu être lue.",escReason:"Code du motif d'escalade",notSigned:"Une des notes choisies n’est pas encore signée ; rien n’a été enregistré. Signez-la d’abord, puis réessayez.",openNote:"Ouvrir la note à signer",closureProof:"Preuve de présence",
   tabToSend:"À envoyer",tabWaiting:"En attente de réponse",tabReturned:"Refusées",tabAccepted:"Acceptées",tabFollowup:"En suivi",tabClosed:"Closes",
   viewNew:"Nouvelle référence",viewList:"Références en cours",nextStep:"Continuer",close2:"Fermer",print:"Imprimer la lettre de référence",printLetter:"Imprimer la lettre de référence envoyée",
   confirmBody:"{action} : {patient}, {reason}. Confirmez-vous ?",consentOtherPatient:"Ce consentement concerne un autre patient. Choisissez le consentement du patient affiché ci-dessus, ou changez de patient."}
@@ -289,7 +290,7 @@ function ClassicReferralWorkbench({screen}:{screen:Screen}){
      await refresh();if(selected)void loadDetail(selected.id);setStale(true);return;
     }
     const uncertain=response.status===0||response.status>=500;
-    setNotice(uncertain?t.uncertain:t.denied+serverMessage(response.error,lang));return;
+    setNotice(response.error==="document_not_signed"?t.notSigned:uncertain?t.uncertain:t.denied+serverMessage(response.error,lang));return;
    }
    await ledger.finish(intent.key);setPending(ledger.list());
    await refresh();if(selected)void loadDetail(selected.id);
@@ -332,6 +333,8 @@ function ClassicReferralWorkbench({screen}:{screen:Screen}){
   void run("action/"+selected.id+"/"+name,{expectedVersion:selected.version,
    proofId:external?form.transitionProofId:null});
  };
+ // The refusal does not say which note is unsigned: with further documents only the visit is opened, never a guessed note.
+ const noteToSign=form.adviceEncounter&&selected?{patient:selected.patient_ref,encounter:form.adviceEncounter,note:form.advice}:{patient:form.patientRef,encounter:form.summaryEncounter,note:attachmentRows(form.attachments).length?null:form.summaryNote};
  const text=(key:keyof Form,label:string,required=false,upper=true)=><Field label={label} lang={lang} required={required} hint={upper?t.badCode:undefined} error={errors[key]}>
   <input value={form[key]} spellCheck={false} autoComplete="off" onChange={e=>change(key)(upper?e.target.value.toUpperCase():e.target.value.trim())}/></Field>;
  const proofPicker=(kind:string,label:string)=>selected&&<EvidenceProofPicker label={label} lang={lang} kind={kind} referralId={selected.id} required
@@ -417,6 +420,7 @@ function ClassicReferralWorkbench({screen}:{screen:Screen}){
    </select></label></OutsideShell></>}/>
   {state==="ready"&&<StaleBanner lang={lang} show={stale}/>}
   <div aria-live="polite">{notice&&state==="ready"&&<p className={styles.notice} role="status">{notice}</p>}</div>
+  {notice===t.notSigned&&state==="ready"&&noteToSign.patient&&noteToSign.encounter&&<p><PatientTaskLink screen="M05-S02" patient={noteToSign.patient} encounter={noteToSign.encounter} note={noteToSign.note} className="button-secondary"><FileText {...I}/>{t.openNote}</PatientTaskLink></p>}
   {state==="loading"&&<StateMessage kind="loading" message={t.loading}/>}
   {state==="signin"&&<StateMessage kind="login" message={t.signin} action={<a href="/login">{t.signinLink}</a>}/>}
   {state==="forbidden"&&<StateMessage kind="denied" message={t.forbidden}/>}

@@ -9,6 +9,7 @@ import {nextReadDelay} from "../../../lib/pharmacy/keep-reading.mjs";
 import {quantityInPacks,sellingUnitLabel} from "../../../lib/pharmacy/selling-unit.mjs";
 import {facilityDay} from "../../../lib/facility-format";
 import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
+import {showDay} from "../../record-detail/medicine-links.mjs";
 import {copiedName,holdForName,patientNameOf,patientTitle,rowName,withCopy,type PatientName} from "../../../lib/pharmacy/patient-name.mjs";
 import {readShellLang} from "../../../lib/app-shell/lang-sync";
 import {sexShort} from "../../../lib/registry/patient-search";
@@ -58,7 +59,7 @@ function useMedicineBook():MedicineRead{
  return book;
 }
 export type MedicineNames=((code:unknown)=>string)&{/** Whether the medicines list was read. */state:MedicineListState;/** Ids of the list entries, as the pharmacy carries them. */ids:string[];list:{code:string;name:string}[];/** The medicines to choose from when a batch or a change of medicine is saved. */entries:MedicineEntry[];detailOf:(code:unknown)=>MedicineDetailInfo|null;
- /** A typed quantity in packs of this medicine ("2 × box of 14 (28 in all)"); empty when the medicine carries no pack note. */
+ /** A typed quantity in packs of this medicine ("2 boxes of 14 = 28 in all"); empty when the medicine carries no pack note. */
  packs:(code:unknown,quantity:unknown)=>string};
 export function useMedicineNames(lang:Lang):MedicineNames{
  const {names,details,entries,state}=useMedicineBook();
@@ -125,9 +126,9 @@ export const sortedWaiting=(rows:Row[])=>rows.map((r,i)=>({r,i})).sort((a,b)=>ur
 export function useClock(){useFacilityProfile();return {time:(v:unknown)=>s(v)?showTime(s(v),{part:"time"}):"—",date:(v:unknown)=>s(v)?showTime(s(v),{part:"date"}):"—",isToday:(v:unknown)=>Boolean(s(v))&&facilityDay(s(v))===facilityDay(new Date())};}
 /** The patient's present name from the patient record; the copy sent with the prescription only without it, and marked. */
 export const nameOf=(r:Row,names:(id:unknown)=>string)=>rowName(r,names,readShellLang()==="fr"?"fr":"en");
-/** Birth date and sex from the patient record, for the identity check. */
+/** Birth date and sex from the patient record, for the identity check. A birth date is a day: it never carries a time zone ("01/02/1986 UTC"). */
 const facts=(v:{dateOfBirth?:unknown;administrativeSex?:unknown}|null|undefined,lang:Lang)=>
- [s(v?.dateOfBirth)?showTime(s(v?.dateOfBirth),{part:"date",utc:true}):"",sexShort(s(v?.administrativeSex),lang)].filter(Boolean).join(" · ");
+ [s(v?.dateOfBirth)?showDay(s(v?.dateOfBirth)):"",sexShort(s(v?.administrativeSex),lang)].filter(Boolean).join(" · ");
 /**
  * Whose medicine an open drawer is about. The drawer may open before the names of the list are read (right after a reload), so it asks for this one
  * patient itself, asks again while the registry cannot answer, and holds every giving step (`hold`) until the name is there.

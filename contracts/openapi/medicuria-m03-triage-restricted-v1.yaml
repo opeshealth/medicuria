@@ -332,6 +332,7 @@ components:
           - SAFETY_HOLD_RELEASE
           - ASSESSMENT_BEGIN
           - OBSERVATION_RECORD
+          - OBSERVATION_SET
           - OBSERVATION_CORRECTION
           - ASSESSMENT_NARRATIVE
           - ASSESSMENT_DEVICE_SOURCE
@@ -383,6 +384,16 @@ components:
             and while a repeat triage is in progress (REASSESSMENT_STARTED sent and REASSESSMENT_COMPLETED not yet
             sent, stages ASSESSED, PRIORITIZED or ASSIGNED). Readings are append-only: replaces must be absent and
             the id unused, so a repeat triage never alters the signed first assessment's readings.
+        observations:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/ObservationEvidence'
+          description: >-
+            One set of vital signs, for OBSERVATION_SET only: every reading follows the rules of OBSERVATION_RECORD and the ids
+            differ. The set is one step of the case (one revision, one event, one receipt). When one reading is refused, 422,
+            nothing of the set is recorded. The same command sent again answers the first result.
     TriageWorklist:
       type: object
       additionalProperties: false

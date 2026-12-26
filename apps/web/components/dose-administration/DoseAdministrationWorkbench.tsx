@@ -6,12 +6,13 @@ import {uuidV4} from "../../lib/uuid";
 import {Activity,AlertTriangle,ClipboardList,FileText,ChevronRight,ClipboardCheck,List,Pill,Play,Printer,RefreshCw,Save,ScanBarcode,Send,UserCheck} from "lucide-react";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
+import {fullAddress} from "../../lib/patient-context/plain-address.ts";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {RefusalState} from "../app-shell/RefusalState";
 import {isRefusalCode} from "../../lib/app-shell/module-status.mjs";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState,type ReactNode} from "react";
-import {CheckField,FacilityDateTimeInput,Field,FormActions,FormSection,PatientBanner,RequiredNote,StateMessage,TabList,facilityInputToIso,getFacilityZoneLabel,useConfirmDialog} from "../dashboards/kit";
+import {CheckField,FacilityDateTimeInput,Field,FormActions,FormSection,PatientBanner,RequiredNote,StateMessage,TabList,facilityInputToIso,getFacilityZoneLabel,isoToFacilityInput,useConfirmDialog} from "../dashboards/kit";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import {PatientPicker} from "../shared-pickers/pickers";
@@ -215,9 +216,22 @@ export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationS
  useEffect(()=>{if(screen==="M09-S05"&&uuid.test(f.dose))void loadHistory(f.dose);
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[screen,f.dose]);
+ // Arriving straight from the check: the time of giving is now and the entry is made at once, both changeable. A late dose leaves the kind of entry to the nurse.
+ const justChecked=useRef(false);
+ useEffect(()=>{
+  if(screen!=="M09-S03"||justChecked.current||!mar||!uuid.test(f.checkId)||new URLSearchParams(fullAddress().search).get("now")!=="1")return;
+  const d=mar.doses.find(x=>x.doseId===f.dose);if(!d)return;
+  justChecked.current=true;
+  setF(x=>({...x,occurredAt:x.occurredAt||isoToFacilityInput(new Date(),facilityZone()??undefined),entryMode:x.entryMode||(d.late?"":"REALTIME")}));
+ },[screen,mar,f.dose,f.checkId]);
  const given=()=>({medication:codedOf(f.medSystem,f.medCode),doseValue:f.doseValue.trim(),unit:codedOf(f.unitSystem,f.unitCode),route:codedOf(f.routeSystem,f.routeCode)});
  const ident=()=>({doseId:f.dose.toLowerCase(),patientId:f.patient.toLowerCase()});
- const confirmChecks=()=>{const v=num(f.orderVersion);if(!v)return invalid();void send("check",f.dose,{...ident(),orderVersion:v,identityMethod:f.identityMethod.trim(),scanRef:f.scanRef.trim(),scanUnavailableReason:f.scanReason,...given(),...(f.occurredAt?{givenAt:instant(f.occurredAt),...(f.alreadyGiven?{alreadyGiven:true}:{})}:{})},undefined,d=>{if(now.current.dose!==f.dose||now.current.patient!==f.patient)return;setF(x=>({...x,checkId:String(d.checkId),safetyRev:String(d.safetyRevision)}));setWitnessInfo(d.witnessRequired===true);});};
+ const confirmChecks=()=>{const v=num(f.orderVersion);if(!v)return invalid();void send("check",f.dose,{...ident(),orderVersion:v,identityMethod:f.identityMethod.trim(),scanRef:f.scanRef.trim(),scanUnavailableReason:f.scanReason,...given(),...(f.occurredAt?{givenAt:instant(f.occurredAt),...(f.alreadyGiven?{alreadyGiven:true}:{})}:{})},undefined,d=>{if(now.current.dose!==f.dose||now.current.patient!==f.patient)return;setF(x=>({...x,checkId:String(d.checkId),safetyRev:String(d.safetyRevision)}));setWitnessInfo(d.witnessRequired===true);
+  // Nothing left to do here when no second person is needed and the dose is given now: the recording page opens with this check. Every rule of that page
+  // and its question before saving stay. A dose already given, or one that needs a witness, stays on this page as before.
+  if(d.witnessRequired===false&&!f.occurredAt){handOff({patient:f.patient,dose:f.dose,orderVersion:f.orderVersion,checkId:String(d.checkId),safetyRev:String(d.safetyRevision)});
+   if(encounterId)setEncounterContext({patient:f.patient,encounter:encounterId});else setPatientHandoff(f.patient);
+   window.location.assign(screenPath("M09-S03")+"?now=1");}});};
  /** The witness picks a dose from the list; the server refuses if the witness is the person who did the check. */
  const witnessDose=async(w:WitnessRequest)=>{
   const ok=await ask({title:t("witnessThis"),message:`${name(w.patientId)} · ${w.medicationDisplay??t("dose")} · ${t("colCheckedBy")} ${staffName(w.checkedBy)}. ${t("witnessConfirm")}`,confirmLabel:t("attest"),tone:"primary"});

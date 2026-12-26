@@ -10,7 +10,7 @@ import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
-import {useStaffNames} from "../notes/use-staff-names";
+import {colleague,useStaffNames} from "../notes/use-staff-names";
 import {cloneElement,createContext,useCallback,useContext,useEffect,useRef,useState} from "react";
 import type {ReactElement,ReactNode} from "react";
 import styles from "./hr.module.css";
@@ -30,7 +30,7 @@ const HrContext=createContext<Ctx>({lang:"en",t:(k,v)=>translate("en",k,v),onlin
 export const M24={staffManage:"m24:staff_manage",staffApprove:"m24:staff_approve",contractManage:"m24:contract_manage",contractApprove:"m24:contract_approve",
  rosterManage:"m24:roster_manage",rosterReview:"m24:roster_review",overtimeAuthorize:"m24:overtime_authorize",attendanceCapture:"m24:attendance_capture",
  attendanceReview:"m24:attendance_review",leaveRequest:"m24:leave_request",leaveDecide:"m24:leave_decide",rulesManage:"m24:rules_manage",rulesApprove:"m24:rules_approve",
- payrollPrepare:"m24:payroll_prepare",payrollApprove:"m24:payroll_approve",paymentInstruct:"m24:payment_instruct",paymentConfirm:"m24:payment_confirm",reconcile:"m24:reconcile",exportRun:"m24:export",selfRequestDecide:"m24:self_request_decide"} as const;
+ exposureTreat:"m24:exposure_treat",payrollPrepare:"m24:payroll_prepare",payrollApprove:"m24:payroll_approve",paymentInstruct:"m24:payment_instruct",paymentConfirm:"m24:payment_confirm",reconcile:"m24:reconcile",exportRun:"m24:export",selfRequestDecide:"m24:self_request_decide"} as const;
 const M24_ASKED=Object.values(M24);
 export function useHr(){return useContext(HrContext);}
 
@@ -56,7 +56,7 @@ export function HrFrame({screen,intro,lead,children,drawn,icon}:{screen:HrScreen
  const t=useCallback((k:Key,v?:Record<string,string|number>)=>translate(lang,k,v),[lang]);
  const who=useCallback((id:string|null|undefined)=>{
   if(!id)return null;
-  const found=staff.people.find(p=>p.practitionerId.toLowerCase()===String(id).toLowerCase());
+  const found=colleague(staff,String(id));
   return found?.displayName??(lang==="fr"?"Nom non disponible":"Name not available");
  },[staff,lang]);
  const change=(value:string)=>{

@@ -37,6 +37,13 @@ public final class Body {
   if(v instanceof Integer||v instanceof Long){long l=((Number)v).longValue();if(l>=0&&l<=1_000_000_000_000_000L)return l;}
   throw BillingException.bad("invalid_"+k);
  }
+ /** One to {@code max} different identifiers, in the order sent. */
+ public List<UUID> uuids(String k,int max){
+  if(!(m.get(k) instanceof List<?> l)||l.isEmpty()||l.size()>max)throw BillingException.bad("invalid_"+k);
+  Set<UUID> out=new LinkedHashSet<>();
+  for(Object v:l)try{out.add(UUID.fromString((String)v));}catch(RuntimeException e){throw BillingException.bad("invalid_"+k);}
+  return List.copyOf(out);
+ }
  public Long optMinor(String k){return m.get(k)==null?null:minor(k);}
  public int integer(String k,int lo,int hi){
   Object v=m.get(k);

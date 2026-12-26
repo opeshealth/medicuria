@@ -5,7 +5,7 @@ import {Card,Head,Line,Page} from "./Kit";
 import {useW} from "./words";
 
 const ROWS:[string,string][]=[["Take a payment","Cashier desk → choose the patient → Take payment"],["Wrong receipt","Receipts & refunds → choose it → Ask for a refund"],
- ["Refund","Ask → supervisor approves → Pay back"],["End of day","My shift → Count and submit → supervisor closes"],["Emergency","Treatment first. Collect or record credit afterwards."],
+ ["Refund","Ask → supervisor approves → Pay back"],["End of day","My shift → Count and close"],["Emergency","Treatment first. Collect or record credit afterwards."],
  ["No connection","Cash only, on numbered paper receipts, entered when the connection returns."]];
 export function Help(){
  const w=useW();

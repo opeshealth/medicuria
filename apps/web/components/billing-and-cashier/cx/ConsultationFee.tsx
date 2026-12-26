@@ -4,7 +4,7 @@
  * price list (an item's "Use as consultation fee") or here in Billing setup; one person proposes, another approves. The price stays that of the item.
  */
 import {useState} from "react";
-import {Archive,Checks as CheckCheck,Plus,Send,Stethoscope,X} from "./icons";
+import {Checks as CheckCheck,Plus,Send,Stethoscope,X} from "./icons";
 import {call} from "../../../lib/billing-and-cashier/client";
 import {itemName} from "../../../lib/billing-and-cashier/price-list";
 import type {Page as Paged} from "../../../lib/billing-and-cashier/price-list";
@@ -13,6 +13,7 @@ import type {FeeRow,FeeSetup} from "../../../lib/billing-and-cashier/consultatio
 import {useBilling,useBillingFlow} from "../ui";
 import {Actions,Badge,Btn,Card,Note,Row} from "./Kit";
 import type {Act,Field} from "./Kit";
+import {RetireAsk} from "./RetireAsk";
 import {str,useFmt,useGet} from "./data";
 import type {Row as R} from "./data";
 import {refusal} from "./CashierDesk";
@@ -52,6 +53,6 @@ export function ConsultationFeeCard({tick,changed,fail}:{tick:number;changed:(m:
     <td>{r.status==="DRAFT"?<Row><Btn kind="p" label={w("Second person: approve")} icon={<CheckCheck aria-hidden="true"/>} onClick={()=>void step(r,"approve")}
        disabled={!!busy||r.proposedByMe||!flow.can("m19:config_approve")} reason={busy?w("Working…"):r.proposedByMe?w("You proposed it: another person must approve"):w("Your job does not approve billing setup.")}/>
       <Btn label={w("Refuse")} icon={<X aria-hidden="true"/>} disabled={!!busy||!flow.can("m19:config_approve")} reason={busy?w("Working…"):w("Your job does not approve billing setup.")} onClick={()=>void step(r,"retire")}/></Row>
-     :<Btn label={w("Retire")} icon={<Archive aria-hidden="true"/>} disabled={!!busy||!flow.can("m19:config_approve")} reason={busy?w("Working…"):w("Your job does not approve billing setup.")} onClick={()=>void step(r,"retire")}/>}</td></tr>)}</tbody></table>}
+     :<RetireAsk closed={flow.can("m19:config_approve")?busy?w("Working…"):undefined:w("Your job does not approve billing setup.")} run={()=>step(r,"retire")}/>}</td></tr>)}</tbody></table>}
  </Card>;
 }

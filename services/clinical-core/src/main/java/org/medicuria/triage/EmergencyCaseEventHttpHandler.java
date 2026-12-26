@@ -227,7 +227,11 @@ public final class EmergencyCaseEventHttpHandler {
      }
      var rows=new ArrayList<Map<String,Object>>();int hidden=0;
      for(var e:db.history(UUID.fromString(caseText))){if(visible.test(e.patientId()))rows.add(view(e));else hidden++;}
-     send(x,200,Map.of("events",rows,"eventsNotShown",hidden),rid);return;
+     var body=new LinkedHashMap<String,Object>();body.put("events",rows);body.put("eventsNotShown",hidden);
+     var with=db.companion(UUID.fromString(caseText)).filter(p->visible.test(p.patientId())).orElse(null);Map<String,Object> companion=null;
+     if(with!=null){companion=new LinkedHashMap<>();companion.put("name",with.name());companion.put("relationship",with.relationship());companion.put("phone",with.phone());}
+     body.put("companion",companion);
+     send(x,200,body,rid);return;
     }
     // Confirming an outcome may also be done by a person who holds only that right (the medical director); every other record needs WRITE.
     if(!("OUTCOME_CONFIRMED".equals(b.get("kind"))&&a.capabilities().contains(CONFIRM)))need(a,WRITE);

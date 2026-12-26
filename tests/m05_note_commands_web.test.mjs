@@ -98,6 +98,17 @@ test("a malformed or oversize upstream answer is refused and upstream refusals n
  const r=await writeNoteCommand(req(cmd()),patient,encounter,{env,fetcher:async(url,i)=>url.endsWith("/commands")?json({status:409},409):upstream([])(url,i)});
  assert.equal(r.status,409);assert.equal((await r.json()).code,"state_conflict");assert.ok(conflict);
 });
+test("a signature refused for the signer's own right says so and is not taken for somebody else's note",async()=>{
+ const refuse=body=>async(url,i)=>url.endsWith("/commands")?json(body,409):upstream([])(url,i);
+ const sign=body=>writeNoteCommand(req(cmd("note.sign",{noteId})),patient,encounter,{env,fetcher:refuse(body)});
+ const r=await sign({status:409,code:"signing_authority_missing"});
+ assert.equal(r.status,403);assert.equal((await r.json()).code,"signing_authority_missing");
+ // Any other code stays the plain conflict it was.
+ const other=await sign({status:409,code:"something_else"});assert.equal(other.status,409);assert.equal((await other.json()).code,"state_conflict");
+ // The note workbench keeps the note open: the code is read before the branch that closes it.
+ const ui=readFileSync("apps/web/components/notes/NoteWorkbench.tsx","utf8"),send=ui.slice(ui.indexOf('fetch(base+"/commands"'));
+ assert.ok(send.indexOf('setPhase("unsigned")')>0&&send.indexOf('setPhase("unsigned")')<send.indexOf("scrubDenied(r.status)"));
+});
 test("screens M05-S02/S04/S05 route to the note workbench on the existing canonical routes",()=>{
  const page=readFileSync("apps/web/app/workforce/clinical/[screenId]/page.tsx","utf8");
  const ui=readFileSync("apps/web/components/notes/NoteWorkbench.tsx","utf8");

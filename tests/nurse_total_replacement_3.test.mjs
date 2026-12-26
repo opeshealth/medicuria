@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
-import {VITAL_CODES,againSteps,checkVitals,handoverBody,newsOf,vitalsCommands,WHY_NOT} from "../apps/web/lib/nursing/carry-out.mjs";
+import {VITAL_CODES,againSteps,checkVitals,handoverBody,newsOf,vitalsEntries,WHY_NOT} from "../apps/web/lib/nursing/carry-out.mjs";
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
 const read=p=>readFileSync(path.join(root,p),"utf8");
@@ -52,14 +52,12 @@ test("vitals: NEWS2 from lib/triage-news, oxygen scored, outside range listed",(
  assert.ok(sick.outside.includes("RESPIRATORY_RATE"));
 });
 
-test("vitals: one M06 command set per reading, oxygen code, source with NEWS2, comment once",()=>{
- let n=0;const id=()=>"00000000-0000-4000-8000-"+String(++n).padStart(12,"0");
- const c=vitalsCommands({...ok,oxygen:"SUPPLEMENTAL_OXYGEN",com:"after walk"},"2026-12-13T08:00:00Z",id);
- assert.ok(c.some(x=>x.inputs.code==="SPO2_ON_OXYGEN"));
- assert.equal(c.filter(x=>x.operation==="observation.record_context").length,1);
- assert.ok(c.filter(x=>x.operation==="observation.attach_source").every(x=>/^MANUAL_ENTRY:NEWS2=\d+$/.test(x.inputs.source)));
- assert.equal(new Set(c.map(x=>x.commandId)).size,c.length,"a new command id for every command");
- assert.ok(c.some(x=>x.operation==="observation.capture_categorical"&&x.inputs.code==="CONSCIOUSNESS_AVPU"));
+test("vitals: every reading for one command, oxygen code, source with NEWS2, comment once",()=>{
+ const {entries,source}=vitalsEntries({...ok,oxygen:"SUPPLEMENTAL_OXYGEN",com:"after walk"});
+ assert.ok(entries.some(x=>x.code==="SPO2_ON_OXYGEN"));
+ assert.deepEqual(entries.map(x=>x.context).filter(Boolean),["after walk"]);
+ assert.match(source,/^MANUAL_ENTRY:NEWS2=\d+$/);
+ assert.ok(entries.some(x=>x.categorical&&x.code==="CONSCIOUSNESS_AVPU"));
  assert.match(vitals,/CriticalAlert/);
 });
 

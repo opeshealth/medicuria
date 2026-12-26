@@ -420,7 +420,9 @@ async function identifyArrival(page, lang, s) {
   await page.goto(WEB + desk("identify") + `&arrival=${encodeURIComponent(s.arrivalId)}&patient=${encodeURIComponent(s.patient)}`, { waitUntil: "domcontentloaded" });
   await setLang(page, lang);
   const pg = await need(page, "[data-reception-identify-page]");
-  await pg.locator("[data-reception-service-point]").selectOption(s.pointId);
+  await pg.locator("[data-reception-send-queue]").waitFor({ timeout: 20000 });
+  // A hospital with one consultation point is not asked which: the list then does not stand on the page.
+  if (await pg.locator("[data-reception-service-point]").count()) await pg.locator("[data-reception-service-point]").selectOption(s.pointId);
   await pg.locator("[data-reception-visit-type]").selectOption("NEW_PROBLEM");
   await pg.locator("[data-reception-payment-intent]").selectOption("INSURANCE_CHECKED");
   const sent = awaitResponse(page, r => isPost(r, new RegExp(`/arrivals/${s.arrivalId}/identify$`)));

@@ -112,6 +112,21 @@ final class ConsultationVisitOpenerPgIntegrationTest {
   assertEquals(1,recorded(visit,"encounter.assign_clinician"));
  }
 
+ /** Taking the consultation over takes the visit over too, once; a third doctor's visit and a colleague without the right change nothing. */
+ @Test void aColleagueWhoTakesTheConsultationOverAnswersForTheVisit()throws Exception{
+  UUID visit=opener(DAY).open(doctor,UUID.randomUUID(),patient,null,tick());
+  var colleague=SafetyPgFixture.seeing(f.who(CAPS),patient);
+  var helper=SafetyPgFixture.seeing(f.who(Set.of("encounter.write","encounter.read")),patient);
+  opener(DAY).takeOver(helper,patient,visit,doctor.actorId(),tick());
+  assertEquals(1,responsibleFor(visit,doctor),"without the right to assign the visit keeps its doctor");
+  opener(DAY).takeOver(colleague,patient,visit,UUID.randomUUID(),tick());
+  assertEquals(1,responsibleFor(visit,doctor),"the visit answers to somebody else than the doctor taken over from");
+  opener(DAY).takeOver(colleague,patient,visit,doctor.actorId(),tick());
+  assertEquals(1,responsibleFor(visit,colleague));assertEquals(1,recorded(visit,"encounter.change_responsible"));
+  opener(DAY).takeOver(colleague,patient,visit,doctor.actorId(),tick());
+  assertEquals(1,recorded(visit,"encounter.change_responsible"),"asked again it changes nothing");
+ }
+
  @Test void aStarterWhoMayNotAssignOpensTheVisitWithoutAResponsibleDoctor()throws Exception{
   var starter=SafetyPgFixture.seeing(f.who(Set.of("encounter.provision","encounter.write","encounter.read")),patient);
   UUID visit=opener(DAY).open(starter,UUID.randomUUID(),patient,null,tick());

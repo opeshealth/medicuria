@@ -87,8 +87,9 @@ public class DrawnSteps {
   "plan",new Correctable(null,null),"pregnancy",new Correctable(null,null),"vaccine",new Correctable(null,null));
 
  /** sentBy, sentOn (yyyy-mm-dd) and sentWay belong to the step "sent" only. */
- public record DrawnStep(Long expectedVersion,String reason,String sentBy,String sentOn,String sentWay){
-  DrawnStep(Long expectedVersion,String reason){this(expectedVersion,reason,null,null,null);}
+ public record DrawnStep(Long expectedVersion,String reason,String sentBy,String sentOn,String sentWay,String condition){
+  DrawnStep(Long expectedVersion,String reason){this(expectedVersion,reason,null,null,null,null);}
+  DrawnStep(Long expectedVersion,String reason,String sentBy,String sentOn,String sentWay){this(expectedVersion,reason,sentBy,sentOn,sentWay,null);}
  }
  public record Correction(String reason){}
 
@@ -170,8 +171,18 @@ public class DrawnSteps {
    db.jdbc.update("INSERT INTO "+S+"programme_register_steps(id,cell_id,facility_id,register,record_id,step,from_status,to_status,reason,actor_id,command_id) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
     UUID.randomUUID(),a.cell(),a.facility(),screen,id,stepId,from,st.to(),why,a.id(),cmd);
    db.audit(a,cmd,"DRAWN_SIGNOFF",id,"STEP_"+stepId.toUpperCase(Locale.ROOT),from,st.to(),version+1,SentByHand.details(sent,m("screen",screen)));
-   return new Reply(200,db.one("SELECT * FROM "+S+"programme_signoffs WHERE id=?",signoff));
+   var out=db.one("SELECT * FROM "+S+"programme_signoffs WHERE id=?",signoff);
+   if("labreview".equals(screen)&&"a0".equals(stepId))out.put("caseId",labCase(a,cmd,id,q.condition(),why).toString());
+   return new Reply(200,out);
   });
+ }
+
+ /** "Review and notify" on a laboratory result: the case the result already belongs to, or the one made for it now, in the same transaction. */
+ private UUID labCase(Actor a,UUID cmd,UUID link,String condition,String why){
+  var l=db.one("SELECT case_id,patient_ref,created_at FROM "+S+LINKS+" WHERE id=?",link);
+  if(l.get("caseId")!=null)return (UUID)l.get("caseId");
+  return new Surveillance(db,null,"").caseFrom(a,cmd,"LAB_REVIEW:"+link,condition,(UUID)l.get("patientRef"),java.time.Instant.parse(String.valueOf(l.get("createdAt"))),
+   why==null?"Case made from the laboratory review":why);
  }
 
  /** The arguments of an update in order: the step's own, the three sent facts, then the row. */

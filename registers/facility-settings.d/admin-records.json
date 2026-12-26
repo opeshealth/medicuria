@@ -40,5 +40,26 @@
   "min": 0,
   "max": 1,
   "allowed": "0 or 1"
+ },
+ {
+  "key": "usual_documents_keep_months",
+  "module": "M31",
+  "labelEn": "How long documents written on the usual templates are kept (months)",
+  "labelFr": "Durée de conservation des documents rédigés sur les modèles usuels (mois)",
+  "type": "INTEGER",
+  "default": 240,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/facility-settings",
+  "writeApi": "POST /api/v1/operations/M31/facility-settings/{key}",
+  "screenId": "M31-S05",
+  "permission": "m31:configure",
+  "effect": "next preparation",
+  "state": "working",
+  "clinical": false,
+  "basis": "Twenty years, the usual length for a hospital record. Read when the usual templates are prepared; the second person approves the value with the set (UsualTemplates).",
+  "min": 12,
+  "max": 1200,
+  "allowed": "Whole number of months, 12 to 1200"
  }
 ]

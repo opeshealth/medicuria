@@ -106,6 +106,9 @@ test("a listed source reason reaches the browser with its status; an unlisted, o
   const r=await send(()=>json({status,code},status));
   assert.equal(r.status,status);assert.deepEqual(await r.json(),{status,code});
  }
+ const kept=await send(()=>json({status:409,code:"observation_set_held",observationIds:[obsId]},409));
+ assert.equal(kept.status,409);assert.deepEqual(await kept.json(),{status:409,code:"observation_set_held",observationIds:[obsId]},"the form learns which reading waits");
+ assert.deepEqual(await (await send(()=>json({code:"observation_set_held",observationIds:["patient name"]},409))).json(),{status:409,code:"observation_set_held"},"only ids are passed on");
  const big=await send(()=>json({code:"unknown_code",pad:"x".repeat(2000)},422));assert.equal((await big.json()).code,"refused");
  const broken=await send(()=>new Response("{",{status:503,headers:{"content-type":"application/json","cache-control":"no-store"}}));assert.equal((await broken.json()).code,"clinical_command_unavailable");
  for(const r of Object.values(OBSERVATION_REASONS))assert.ok(r.en&&r.fr&&r.en!==r.fr);

@@ -617,7 +617,7 @@ public final class StockControlService {
  public List<Map<String,Object>> returnsNeedingReview(OperationWorkflow.Actor actor,int limit){
   actor.require("m22:read");bounded(limit);
   return store.scoped(actor,()->jdbc.queryForList(
-   "SELECT * FROM (SELECT NULL::text AS \"movementId\",f.fields->>'itemId' AS \"itemId\",'RET-'||f.form_id AS \"referenceCode\","+
+   "SELECT q.*,(SELECT x.fields->>'title' FROM medicuria_operations.items x WHERE x.module_id='M22' AND x.id::text=q.\"itemId\") AS title FROM (SELECT NULL::text AS \"movementId\",f.fields->>'itemId' AS \"itemId\",'RET-'||f.form_id AS \"referenceCode\","+
    "f.fields->>'dept' AS \"unitRef\",NULL::text AS \"conditionCode\",f.subject_ref AS lot,f.fields->>'bin' AS bin,(f.fields->>'q')::bigint AS quantity,"+
    "0::bigint AS \"heldQuantity\",f.recorded_at::text AS \"recordedAt\",NULL::text AS \"returnedAt\",true AS waiting,f.form_id::text AS \"formId\","+
    "f.fields->>'why' AS reason,f.recorded_at AS at,0 AS part,f.form_id AS id "+

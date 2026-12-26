@@ -21,7 +21,7 @@ final class AdminStepNotesPgTest {
  private final DataSource ds=new DriverManagerDataSource(String.valueOf(System.getenv("MEDICURIA_OPS_TEST_JDBC_URL")),
   System.getenv("MEDICURIA_OPS_TEST_DB_USER"),System.getenv("MEDICURIA_OPS_TEST_DB_PASSWORD"));
  private final AdminStepStore steps=new AdminStepStore(new JdbcTemplate(ds),new DataSourceTransactionManager(ds),JsonMapper.builder().build(),"medicuria_operations_runtime");
- private final OperationWorkflow.Actor admin=new OperationWorkflow.Actor(UUID.randomUUID(),cell,fac,Set.of("m31:read","m31:amend"));
+ private final OperationWorkflow.Actor admin=new OperationWorkflow.Actor(UUID.randomUUID(),cell,fac,Set.of("m31:read","m31:amend","m31:retire"));
  private static void ready(){Assumptions.assumeTrue("1".equals(System.getenv("MEDICURIA_OPS_PG_TEST")));}
  private AdminStepStore.StepView step(String register,String ref,String step,String state,String reason){
   return steps.record(admin,register,ref,new AdminStepStore.NewStep(UUID.randomUUID(),step,state,Map.of("did","New cable","ev","File 7","to","2.1"),reason,null));
@@ -50,6 +50,14 @@ final class AdminStepNotesPgTest {
   refused(()->step("fleet","S1","move","ACTIVE","Move to the new release"));
   step("fleet","S1","qual","ACTIVE",null);
   assertEquals("HELD",step("fleet","S1","done","HELD",null).fromState(),"still on hold after the note");
+ }
+ @Test void aReviewSaysWhoseAccessItIs(){
+  ready();
+  String who=UUID.randomUUID().toString();
+  var unnamed=new AdminStepStore.NewStep(UUID.randomUUID(),"keep","OPEN",Map.of(),"Still needed",null);
+  assertEquals("invalid_admin_record",assertThrows(WorkflowViolation.class,()->steps.record(admin,"reviews",who,unnamed)).getMessage());
+  var named=new AdminStepStore.NewStep(UUID.randomUUID(),"keep","OPEN",Map.of(),"Still needed",UUID.fromString(who));
+  assertEquals("DONE",steps.record(admin,"reviews",who,named).toState());
  }
  @Test void aRecordStartedHereHasOnlyTheStateOfItsSteps(){
   ready();

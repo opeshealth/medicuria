@@ -6,6 +6,7 @@ import {useState} from "react";
 import {call,showMoney,validMoney} from "../../../lib/hr/client";
 import type {Page} from "../../../lib/hr/client";
 import {enumLabel} from "../../../lib/hr/i18n";
+import {runState,runStateKey} from "../../../lib/hr/run-steps";
 import {DwCard,DwEmpty,DwKv,DwPill} from "../dw/Dw";
 import {fmtTime} from "../ui";
 import {requestTone,runPeriod,runTone,type Payment,type Run} from "./data";
@@ -21,9 +22,9 @@ export function PaymentsList({embedded}:{embedded?:boolean}){
  const {t,lang}=usePay();
  const runs=useApi<Page<Run>>("runs",{page:0,size:100},[],true);
  const rows:PayRow[]=(runs.data?.items??[]).filter(r=>["APPROVED","RECONCILED"].includes(r.status)).map(r=>({key:r.id,search:runPeriod(r),
-  status:{key:r.status,label:enumLabel(lang,"run",r.status),tone:runTone(r.status)},
-  plain:[runPeriod(r),`${showMoney(r.totalNet,lang)} ${String(r.currency).trim()}`,enumLabel(lang,"run",r.status)],
-  cells:[runPeriod(r),<b>{showMoney(r.totalNet,lang)} {String(r.currency).trim()}</b>,<DwPill tone={runTone(r.status)}>{enumLabel(lang,"run",r.status)}</DwPill>,
+  status:{key:runStateKey(r),label:runState(lang,r),tone:runTone(r.status)},
+  plain:[runPeriod(r),`${showMoney(r.totalNet,lang)} ${String(r.currency).trim()}`,runState(lang,r)],
+  cells:[runPeriod(r),<b>{showMoney(r.totalNet,lang)} {String(r.currency).trim()}</b>,<DwPill tone={runTone(r.status)}>{runState(lang,r)}</DwPill>,
    <PayBtn label={t("c.open")} icon={Eye} href={payHref("payments",r.id)}/>]}));
  return <>
   {!embedded&&<PayHead title={t("pay.title")} sub={t("pay.sub")} icon={Landmark}/>}
@@ -60,7 +61,7 @@ export function PaymentDetail({runId}:{runId:string}){
  return <>
   <Crumb label={t("pay.title")} href={payHref("payments")} id={r.id.slice(0,8)}/>
   <PayHead title={`${t("pay.payments")} ${runPeriod(r)}`} sub={`${showMoney(r.totalNet,lang)} ${c}`} icon={Landmark} acts={<>
-   <DwPill tone={runTone(r.status)}>{enumLabel(lang,"run",r.status)}</DwPill>
+   <DwPill tone={runTone(r.status)}>{runState(lang,r)}</DwPill>
    <PayBtn label={t("pay.openRun")} icon={Eye} href={payHref("runs",r.id)}/>
    <PayBtn kind="p" label={t("pay.instruct")} icon={Send} need={M24.paymentInstruct} busy={cmd.busy} confirmFor={label} reason={r.status==="APPROVED"?null:t("c.notPending")}
     onClick={()=>void cmd.run(()=>call<{created:number;missingAccounts?:string[]}>("POST",`runs/${r.id}/payments`,{body:{expectedVersion:r.version}}),d=>{

@@ -1847,7 +1847,7 @@
          "assigneeId": {
           "type": "string",
           "format": "uuid",
-          "description": "Assign in the same command; the nurse must be on a published shift now or at dueAt"
+          "description": "Assign in the same command; the nurse's published shift now or at dueAt is recorded. Without one the workflow rule nursing.task_without_verified_shift decides (V1455, on by default: accepted; off: refused)"
          },
          "repeatInterval": {
           "type": [
@@ -2063,7 +2063,7 @@
          "assigneeId": {
           "type": "string",
           "format": "uuid",
-          "description": "Assign in the same command; the nurse must be on a published shift now or at dueAt"
+          "description": "Assign in the same command; the nurse's published shift now or at dueAt is recorded. Without one the workflow rule nursing.task_without_verified_shift decides (V1455, on by default: accepted; off: refused)"
          },
          "repeatInterval": {
           "type": [
@@ -2292,7 +2292,7 @@
   "/api/v1/clinical/nursing/tasks/escalation-sweep": {
    "post": {
     "operationId": "escalateOverdueCriticalTasks",
-    "summary": "Escalate overdue critical tasks through the outbox (M37 consumes the event)",
+    "summary": "Escalate overdue critical tasks through the outbox (M37 consumes the event). Tasks of an ended stay, and tasks whose alert moment passed longer ago than m10.tasks.overdueAlertHours, are left out",
     "x-kind": "task.sweep",
     "security": [
      {
@@ -2351,7 +2351,7 @@
   "/api/v1/clinical/nursing/tasks/{taskId}/assign": {
    "post": {
     "operationId": "assignNursingTask",
-    "summary": "Assign or re-assign to a nurse who is on a published shift (M24 feed). V496: nursing_task:ward_assign may (re)assign ward-level tasks only; the assignee may instead be on the shift covering dueAt",
+    "summary": "Assign or re-assign to a nurse; the published shift (M24 feed) is recorded. V1455: without one, or while the roster cannot be read, the workflow rule nursing.task_without_verified_shift decides (on by default: accepted; off: 403 assignee_not_on_shift or 503 shift_authority_unavailable), as it does for taking a task and recording it done, not done, skipped or verified (403 not_on_shift). A person whom HR has stopped is always refused. V496: nursing_task:ward_assign may (re)assign ward-level tasks only; the assignee may instead be on the shift covering dueAt",
     "x-kind": "task.assign",
     "security": [
      {
@@ -2977,7 +2977,7 @@
            "type": "string",
            "format": "uuid"
           },
-          "description": "V497: M08 dose ids of the same patient named as due; identifiers only"
+          "description": "V497: M08 dose ids of the same patient named as due; identifiers only. Left out: every dose of this stay nobody recorded yet (at most 50, the soonest due first). A list, even an empty one, is kept as sent."
          },
          "sendId": {
           "type": "string",
@@ -3559,7 +3559,7 @@
   "/api/v1/clinical/nursing/handovers/{handoverId}/withdraw": {
    "post": {
     "operationId": "withdrawNursingHandover",
-    "summary": "The sender withdraws an unacknowledged handover. Needs no published shift; a person whom HR has stopped is refused (403 withheld_by_hr).",
+    "summary": "Withdraws an unacknowledged handover, with a reason. The sender may; V1500: so may another holder of nursing_handover:submit while the workflow rule nursing.handover_withdrawn_by_colleague is on (default), otherwise 403 not_sender. The handover keeps who withdrew it, when and why. Needs no published shift; a person whom HR has stopped is refused (403 withheld_by_hr).",
     "x-kind": "ho.withdraw",
     "security": [
      {
@@ -7416,7 +7416,7 @@
   "/api/v1/clinical/nursing/task-reminder-settings": {
    "get": {
     "operationId": "getTaskReminderSettings",
-    "summary": "Facility setting m10.tasks.reminderLeadMinutes: minutes before due time the assignee is reminded (install default 15, 1-240). Needs nursing_task:read, nursing_task:remind or clinical:workflow_rules.",
+    "summary": "Facility setting m10.tasks.reminderLeadMinutes: minutes before due time the assignee is reminded (install default 15, 1-240), and m10.tasks.overdueAlertHours (V1502): for how many hours after its alert moment an overdue critical task is still announced (install default 24, 1-720). Needs nursing_task:read, nursing_task:remind or clinical:workflow_rules.",
     "x-kind": "remind.settings",
     "security": [
      {
@@ -7437,6 +7437,14 @@
            "maximum": 240
           },
           "defaultLeadMinutes": {
+           "type": "integer"
+          },
+          "overdueAlertHours": {
+           "type": "integer",
+           "minimum": 1,
+           "maximum": 720
+          },
+          "defaultOverdueAlertHours": {
            "type": "integer"
           },
           "min": {
@@ -7499,7 +7507,7 @@
    },
    "post": {
     "operationId": "changeTaskReminderSettings",
-    "summary": "Change the reminder lead time (clinical:workflow_rules). Append-only version with author, time and reason; same command id replays.",
+    "summary": "Change the reminder lead time and, when sent, overdueAlertHours; left out, that value is kept (clinical:workflow_rules). Append-only version with author, time and reason; same command id replays.",
     "x-kind": "remind.changeSettings",
     "security": [
      {
@@ -7532,6 +7540,11 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 240
+         },
+         "overdueAlertHours": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 720
          },
          "reasonCode": {
           "type": "string",

@@ -68,6 +68,11 @@ final class NotificationInboxPgTest {
   assertTrue(s.inbox(as(doctor,"m37:inbox"),null,null,50).stream().anyMatch(r->result.equals(r.get("deep_link"))));
   s.compose(from,UUID.randomUUID(),colleague.toString(),"Hello","No page.","MEDIUM","en");
   assertNull(s.inbox(as(colleague,"m37:inbox"),null,null,50).getFirst().get("deep_link"));
+  // The reader is told which messages the system wrote: one with a page or of a module, never a colleague's own.
+  assertTrue(s.inbox(as(doctor,"m37:inbox"),null,null,50).stream().allMatch(r->Boolean.TRUE.equals(r.get("from_system"))));
+  assertEquals(false,s.inbox(as(colleague,"m37:inbox"),null,null,50).getFirst().get("from_system"));
+  s.sendToStaff(from,"M22",UUID.randomUUID(),colleague,"Your request was approved / Votre demande a été approuvée","Gloves","en");
+  assertTrue(s.inbox(as(colleague,"m37:inbox"),null,null,50).stream().anyMatch(r->"Gloves".equals(r.get("body"))&&Boolean.TRUE.equals(r.get("from_system"))));
   for(String bad:List.of("https://example.org/workforce/x","//example.org","/workforce/x?token=1","/api/operations","/workforce/../x","/workforce/x?result=abc","/workforce/x?result="+doctor+"&next=1","/workforce/x?patient="+doctor))
    refused("invalid_reference",()->s.compose(from,UUID.randomUUID(),doctor.toString(),"T","B","MEDIUM","en",bad));
  }

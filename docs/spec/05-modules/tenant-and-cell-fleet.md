@@ -41,6 +41,12 @@ How settings work: [configuration](../04-configuration.md).
 ## Connections
 
 - Service: cell-lifecycle-core. Contract: 1 file, 40 operations.
+<!-- BEGIN FROM MODULE-MAP -->
+- Tables (19, in the database of cell-lifecycle-core, schema `medicuria_fleet`, `public`): every table.
+- Sends: own outbox, only counted by analytics-feed.
+- Receives: no event.
+- Code, web folders and first tests: [module map](../../architecture/MODULE-MAP.md).
+<!-- END FROM MODULE-MAP -->
 - Installation and release steps are in [backup, release and going back](../../workflows/24-backup-release-and-going-back.md).
 - Health comes from reliability (M40).
 

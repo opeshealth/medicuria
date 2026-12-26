@@ -20,12 +20,17 @@ test("my profile offers changing the PIN on the staff sign-in pages, with an ico
  assert.match(mine,/<KeyRound aria-hidden="true"\/>/);
  assert.match(ui,/changePin:"Change my PIN"/);assert.match(ui,/changePin:"Changer mon PIN"/);
 });
-test("my profile has the drawing's eleven parts, job-neutral, with honest states where no service exists yet",()=>{
+test("my profile has the drawing's eleven parts, job-neutral, and no part that only says it is missing",()=>{
  const mine=read("apps/web/components/profile/MyProfile.tsx"),ui=read("apps/web/components/profile/profile-ui.tsx");
  for(const key of ["overview","card","schedule","leave","pay","licence","privileges","signature","activity","preferences","security"])
   assert.match(mine,new RegExp(`panel\\("${key}",`),key);
  assert.match(mine,/<TabList tabs=\{tabs\}/);
- assert.match(ui,/title=\{lang==="fr"\?"Pas encore disponible":"Not available yet"\}/);
+ const parts=read("apps/web/components/profile/MyAccountParts.tsx"),week=read("apps/web/components/profile/MySchedule.tsx"),pay=read("apps/web/components/profile/MyPay.tsx");
+ assert.doesNotMatch(mine+ui+parts+week+pay,/not available yet|encore disponible/i);
+ // A part with nothing behind it for this job has no tab.
+ assert.match(mine,/TAB_ORDER\.filter\(key=>!hidden\(key\)\)/);
+ for(const own of ['"/api/clinical/my-capabilities"','OWN_ACTIVITY_URL','"/api/operations/auth/sign-ins"'])assert.ok(parts.includes(own),own);
+ assert.match(parts,/filter\(c=>CAP_WORDS\[c\]\)/,"no permission code is shown");
  // Preferences reuse the existing screen instead of a second form.
  assert.match(mine,/import\("\.\.\/\.\.\/app\/workforce\/clinical\/StaffPreferences"\)/);
  // No job-specific words: the page is shared by every job.

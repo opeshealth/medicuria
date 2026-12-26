@@ -112,9 +112,10 @@ public final class M07M26Withdrawal {
             System.exit(2);
         }
         @SuppressWarnings("unchecked") var wire = (Map<String, Object>) blocked.get("feed");
-        assertEquals(Set.of("sourceEventId", "sourceVersion", "allergenCodes", "verifiedAt", "state"), wire.keySet());
+        assertEquals(Set.of("sourceEventId", "sourceVersion", "allergenCodes", "verifiedAt", "state", "allergyWords"), wire.keySet());
         assertEquals("WITHDRAWN", wire.get("state"));
-        assertFalse(WIRE.writeValueAsString(blocked).toLowerCase(java.util.Locale.ROOT).contains("synthetic"), "no substance text leaves M07");
+        // The kitchen reads the allergy it has no code for in the words of the record, and nothing else of the entry.
+        assertEquals(List.of(recorded.substanceText() != null ? recorded.substanceText() : recorded.substanceDisplay()), wire.get("allergyWords"));
         assertEquals("applied", apply(nutrition, patient, blocked));
         assertEquals("already_applied", apply(nutrition, patient, blocked));
         assertEquals("already_applied", apply(nutrition, patient, noKnown));
@@ -125,7 +126,7 @@ public final class M07M26Withdrawal {
         assertEquals(allergy.listVersion(), ((Number) held.get("sourceVersion")).longValue());
         var proposal = nutrition.body(nutrition.ok(nutrition.orders.prescribe(nutrition.clinician, UUID.randomUUID(),
                 nutrition.req(patient, "CARDIAC", "NORMAL", List.of(), List.of("LUNCH")))));
-        assertEquals("allergy_reconciliation_required", nutrition.code(() -> nutrition.orders.approve(nutrition.approver, UUID.randomUUID(),
+        assertEquals("allergy_words_confirmation_required", nutrition.code(() -> nutrition.orders.approve(nutrition.approver, UUID.randomUUID(),
                 NutritionPgIntegrationTest.id(proposal), new OrderService.TransitionRequest(NutritionPgIntegrationTest.ver(proposal), "checked"))));
 
         // Coding the entry with a governed substance gives the next list version and restores a verified list.

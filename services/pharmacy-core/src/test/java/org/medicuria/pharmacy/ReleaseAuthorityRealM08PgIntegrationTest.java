@@ -332,6 +332,18 @@ class ReleaseAuthorityRealM08PgIntegrationTest {
   assertEquals("1",local("SELECT count(*)::text FROM medicuria_pharmacy.audit_events WHERE aggregate_id=?::uuid AND action='M08_STOP_CONFIRMED'",d.toString()));
  }
 
+ /** Contract 4.6 against the real service: stock put back before the second check, then the same quantity is reserved, released and authorised at once. */
+ @Test void stockPutBackBeforeTheDecisionCanBeSuppliedAgainAtOnce()throws Exception{
+  stocked();Order o=feedOrder(UNIT_SYSTEM);UUID first=prepared(o);
+  String ticket=local("SELECT ticket_id::text FROM medicuria_pharmacy.release_tickets WHERE dispense_id=?::uuid",first.toString());
+  DROP_RESPONSE.set("/reservation-release"); // the answer is lost: the same call before the next release is a replay
+  assertEquals("RESERVATION_RELEASED",body(dispense.releaseReservation(pharm,k(),first)).get("status"));
+  UUID again=prepared(o); // the whole ordered quantity: refused as too much while the first ticket still counted
+  assertEquals("reservation_released",clinicalText("SELECT denial_code FROM medication_release_decisions WHERE ticket_id=?::uuid",ticket));
+  assertEquals(1L,clinicalCount("SELECT count(*) FROM medication_release_decisions WHERE ticket_id=?::uuid",ticket));
+  assertEquals("AUTHORIZED",body(dispense.consume(pharm,k(),again)).get("outcome"));
+ }
+
  @Test void lostConsumeResponseIsResolvedByLookupAndNeverRepeated()throws Exception{
   stocked();Order o=feedOrder(UNIT_SYSTEM);UUID d=prepared(o);
   String ticket=local("SELECT ticket_id::text FROM medicuria_pharmacy.release_tickets WHERE dispense_id=?::uuid",d.toString());

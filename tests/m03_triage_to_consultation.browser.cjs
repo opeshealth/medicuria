@@ -118,7 +118,7 @@ const SELECTORS = {
   cardOxygen: { owner: F.nurseTriage, css: "#nt-oxygen" },
   cardPriority: { owner: F.nurseTriage, css: "#nt-ac" },
   cardSendTo: { owner: F.nurseTriage, css: "#nt-to" },
-  cardSign: { owner: F.nurseTriage, role: "button", name: /^(Sign triage|Signer le triage)$/ },
+  cardSign: { owner: F.nurseTriage, role: "button", name: /^(Sign triage|Signer le triage|Sign and send to the doctor|Signer et envoyer au médecin)$/ },
   triageSigned: { owner: F.nurseTriage, css: "[data-nurse-triage-toast]", text: /(Triage signed\. Patient is in the doctor's queue\.|Triage signé\. Le patient est dans la file du médecin\.)/ },
   // Confirmation dialog (native <dialog>) used by sign and send and by finish consultation
   dialog: { owner: F.confirm, css: "dialog[open]" },
@@ -134,12 +134,10 @@ const SELECTORS = {
   visit: { owner: F.visit, css: '[data-real-screen-id="M05-S01"]' },
   visitReady: { owner: F.visit, css: '[data-visit-status="ready"]' },
   visitFinish: { owner: F.visit, role: "button", name: /^(Sign and finish|Signer et terminer)$/ },
-  // "Before you finish": the tests of the visit and open critical results come first; Continue opens the confirmation.
+  // One press finishes. When the record leaves something to read (no diagnosis, an unread list, a critical result) "Before you finish" opens first, with one button.
   finishGate: { owner: F.visit, css: "[data-finish-gates]" },
-  finishNoTests: { owner: F.visit, role: "checkbox", name: /^(No tests needed|Aucun examen nécessaire)$/ },
+  finishTestsNone: { owner: F.visit, css: '[role="status"]', text: /(No test was ordered for this visit|Aucun examen n.a été demandé pour cette consultation)/ },
   finishSignNote: { owner: F.visit, css: 'input[type="checkbox"][data-sign-note]' },
-  finishGateContinue: { owner: F.visit, role: "button", name: /^(Continue|Continuer)$/ },
-  visitFinishConfirm: { owner: F.visit, role: "button", name: /^(Finish and return to the queue|Terminer et revenir à la file)$/ },
   ownConsultations: { owner: F.own, css: "[data-own-consultations]" },
   ownResume: { owner: F.own, role: "button", name: /^(Resume consultation|Reprendre la consultation): / },
   // Doctor: the chart and its note drawer
@@ -820,7 +818,8 @@ async function ensureDirective(patientId) {
       ui.attest = { text: signed.request().postData(), key: signed.request().headers()["idempotency-key"] || null, body: actionOf(signed) };
       must(signed.status() === 200, `Sign triage answered ${signed.status()}`);
       for (const r of answers.filter(r => actionOf(r).action !== "CLINICIAN_PRIORITY_SET")) must(r.status() === 200, `signing: ${actionOf(r).action} answered ${r.status()}`);
-      ui.sent = answers.map(actionOf).filter(b => b.action === "OBSERVATION_RECORD").map(b => b.observation);
+      // The vital signs of one press travel as one set.
+      ui.sent = answers.map(actionOf).filter(b => b.action === "OBSERVATION_SET").flatMap(b => b.observations);
       const want = { BP_SYSTOLIC: ui.entered.systolic, BP_DIASTOLIC: ui.entered.diastolic, HEART_RATE: ui.entered.heartRate, RESPIRATORY_RATE: ui.entered.respRate, SPO2_ROOM_AIR: ui.entered.spo2, BODY_TEMPERATURE: ui.entered.temperature };
       for (const [code, value] of Object.entries(want)) must(ui.sent.some(o => o.code === code && Number(o.value) === Number(value)), `the screen did not send ${code} = ${value} (sent ${JSON.stringify(ui.sent.map(o => [o.code, o.value]))})`);
       must(answers.some(r => actionOf(r).action === "ASSESSMENT_NARRATIVE" && String(actionOf(r).text).includes("Fever and headache for two days (SYNTHETIC)")), "the screen did not send the main complaint");
@@ -980,17 +979,14 @@ async function ensureDirective(patientId) {
       const during = await send(point.other.pointId);
       must(during.status === 409 && codeOf(during) === "in_consultation", `sending the patient to another point during the consultation answered ${during.status} ${codeOf(during)}, expected 409 in_consultation`);
       await el(page, "visitFinish").first().click();
-      // No test was ordered in this journey: Continue stays closed until the doctor says that none is needed.
-      const gate = el(page, "finishGate"), noTests = el(gate, "finishNoTests"), signNote = el(gate, "finishSignNote");
-      await noTests.waitFor({ state: "visible", timeout: 30000 });
-      must(await el(gate, "finishGateContinue").isDisabled(), "the consultation could be finished before the question about tests was answered");
-      // The other question of the drawn "Sign and finish": the doctor's own note is signed at the end, ticked until the doctor says otherwise.
-      must(!(await noTests.isChecked()) && await signNote.isChecked(), "before the doctor answers, \"No tests needed\" must be empty and \"Sign my note when I finish\" ticked");
-      await noTests.check();
-      await el(gate, "finishGateContinue").click();
+      // This journey records no diagnosis, so the list opens instead of finishing at once. It says that no test was ordered; it no longer asks for a tick.
+      const gate = el(page, "finishGate"), signNote = el(gate, "finishSignNote");
+      await el(gate, "finishTestsNone").waitFor({ state: "visible", timeout: 30000 });
+      // The doctor's own note is signed at the end, ticked until the doctor says otherwise.
+      must(await signNote.isChecked(), "\"Sign my note when I finish\" must be ticked before the doctor answers");
       const [finished] = await Promise.all([
         page.waitForResponse(r => isPost(r, `/api/clinical/triage/consultation/queue/${ui.entryA.entryId}`) && actionOf(r).action === "COMPLETE", { timeout: 30000 }),
-        el(el(page, "dialog"), "visitFinishConfirm").click()]);
+        el(gate, "visitFinish").click()]);
       must(finished.status() === 200 && (await finished.json()).state === "COMPLETED", `Finish consultation answered ${finished.status()}`);
       await page.waitForURL(u => u.pathname === ROUTES.doctor, { timeout: 30000 });
       await el(page, "doctorQueue").waitFor({ state: "visible", timeout: 30000 });
@@ -1027,7 +1023,7 @@ async function ensureDirective(patientId) {
             await el(page, "triageCard").waitFor({ state: "visible", timeout: 30000 });
             const button = el(el(page, "triageCard"), "cardSign").first();
             await reachable(button, `nurse ${tag}: Sign triage`);
-            must((await button.innerText()).trim() === (lang === "fr" ? "Signer le triage" : "Sign triage"), `nurse ${tag}: the main action is not in ${lang}`);
+            must((lang === "fr" ? /^(Signer et envoyer au médecin|Signer le triage)$/ : /^(Sign and send to the doctor|Sign triage)$/).test((await button.innerText()).trim()), `nurse ${tag}: the main action is not in ${lang}`);
             // The head, the patient card and the triage card share their edges, and on a phone no control is smaller than a 44px touch target.
             const form = await page.locator('[data-nurse-triage="form"]').evaluate((s, small) => {
               const edges = e => { const r = e.getBoundingClientRect(); return `${Math.round(r.left)}..${Math.round(r.right)}`; };

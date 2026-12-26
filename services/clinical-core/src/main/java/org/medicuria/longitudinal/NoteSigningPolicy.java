@@ -36,6 +36,12 @@ public final class NoteSigningPolicy {
  }
  public static NoteSigningPolicy denyAll(){return DENY_ALL;}
 
+ /** The signer has no confirmed right to sign. Thrown only after access to the patient was proven, so saying it tells nothing about a patient. */
+ static final class AuthorityMissing extends SecurityException{
+  private static final long serialVersionUID=1L;
+  AuthorityMissing(){super("signing authority unavailable");}
+ }
+
  /** True for operations that are not signatures; for signatures only on positive registry evidence. Never throws. */
  public boolean permits(TrustedAccessContext identity,String operation,Instant at){
   return permits(identity,operation,at,code->gate.maySign(identity,identity.actorId(),code,at));

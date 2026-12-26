@@ -47,7 +47,7 @@ export function parseQueue(b){
   if(!isObj(x)||!validId(x.caseId)||!validId(x.patientId)||!STAGES.includes(x.stage)||!time(x.arrivedAt))return null;
   rows.push({caseId:x.caseId.toLowerCase(),patientId:x.patientId.toLowerCase(),stage:x.stage,arrivedAt:x.arrivedAt,
    emergency:x.emergency===true,firstLook:x.firstLook==="EMERGENCY"||x.firstLook==="NO_EMERGENCY_SIGNS"?x.firstLook:null,
-   paymentState:PAYMENT.has(x.paymentState)?x.paymentState:null,paymentCheckedAt:time(x.paymentCheckedAt),
+   paymentState:PAYMENT.has(x.paymentState)?x.paymentState:null,...(typeof x.paymentCleared==="boolean"?{paymentCleared:x.paymentCleared}:{}),paymentCheckedAt:time(x.paymentCheckedAt),
    safetyHold:x.safetyHold===true,paused:x.paused===true,manualEscalation:x.manualEscalation===true,
    assigned:validId(x.assignee),stationSet:validId(x.station),
    priorityCode:short(x.priorityCode,64),consultationPoint:short(x.consultationPoint,128),
@@ -139,6 +139,16 @@ export function parseAcuityLabels(b){
   out.push({code,rank:l.rank,en:short(l.labelEn,120)??code,fr:short(l.labelFr,120)??short(l.labelEn,120)??code});
  }
  return out.sort((a,b)=>a.rank-b.rank);
+}
+
+/** The bars "By priority" of a list: one per priority in the policy's order, then a code the policy does not name (or while the names are not read), then
+ *  "no priority yet". Every row is counted once, so the chart is empty only when the list is. */
+export function priorityBars(rows,labels,nameOf,unranked){
+ const count=new Map();let none=0;
+ for(const r of rows??[]){if(r.priorityCode)count.set(r.priorityCode,(count.get(r.priorityCode)??0)+1);else none++;}
+ const known=(labels??[]).map(l=>l.code).filter(c=>count.has(c));
+ const bars=[...known,...[...count.keys()].filter(c=>!known.includes(c)).sort()].map(c=>[nameOf(c)??c,count.get(c)]);
+ return none?[...bars,[unranked,none]]:bars;
 }
 
 /** Patients who have left triage (handed over or closed) are not on the board. */

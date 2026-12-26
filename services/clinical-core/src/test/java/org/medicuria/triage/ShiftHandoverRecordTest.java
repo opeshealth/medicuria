@@ -56,6 +56,13 @@ public final class ShiftHandoverRecordTest {
   ok(((List<?>)v.get("patients")).size()==1,"only visible patient listed");
   var acc=new ShiftHandoverRecord.Stored(id,ref,"m",w,Instant.parse("2026-12-19T07:00:00Z"),UUID.randomUUID(),Instant.parse("2026-12-19T07:05:00Z"),List.of());
   ok("ACCEPTED".equals(ShiftHandoverRecord.view(acc,p->true).get("status")),"accepted");
+  // a full department: a hundred patients and the longest message are read; before, the seventh patient was refused as "invalid_request"
+  var pairs=new java.util.StringJoiner(",");
+  for(int i=0;i<ShiftHandoverRecord.PATIENTS_MAX;i++)pairs.add(UUID.randomUUID()+":"+UUID.randomUUID());
+  String body="{\"commandId\":\""+c1+"\",\"message\":\""+"m".repeat(ShiftHandoverRecord.MESSAGE_MAX)+"\",\"patients\":\""+pairs+"\"}";
+  var full=org.medicuria.http.StrictJson.parse(body.getBytes(java.nio.charset.StandardCharsets.UTF_8),16,ShiftHandoverRecord.TEXT_MAX);
+  ok(ShiftHandoverRecord.patients((String)full.get("patients")).size()==ShiftHandoverRecord.PATIENTS_MAX,"a hundred patients are handed over");
+  ok(ShiftHandoverRecord.message((String)full.get("message")).length()==ShiftHandoverRecord.MESSAGE_MAX,"the longest message is read");
   // routes
   ok(ShiftHandoverHttpHandler.handles("/api/v1/triage/emergency/handovers"),"list route");
   ok(ShiftHandoverHttpHandler.handles("/api/v1/triage/emergency/handovers/"+c1),"one route");

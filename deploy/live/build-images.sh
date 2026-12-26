@@ -42,7 +42,7 @@ for i in "${WANT[@]}"; do grep -qxF -- "$i" <<<"$(printf '%s\n' "${ALL[@]}")" ||
   for i in "${ALL[@]}"; do [ "$i" != migrator ] || continue
     printf '  %s:\n    image: %s%s:%s\n' "$i" "$IMAGE_PREFIX" "$i" "$SHA"
     # The type check needs memory this server does not have; it ran in the checks of the commit.
-    [ "$i" != web ] || printf '    build: { args: { MEDICURIA_TYPES_CHECKED: "1" } }\n'
+    [ "$i" != web ] || printf '    build: { args: { MEDICURIA_TYPES_CHECKED: "1", MEDICURIA_BUILD_HEAP_MB: "2048" } }\n'
   done; } > "$WORK/names.yaml"
 cd "$REPO/deploy/synthetic"
 DC=(docker compose -p "$PROJECT" -f compose.yaml -f compose.e2e.yaml -f compose.live.yaml -f compose.staff-signin.yaml -f compose.identity.yaml -f "$WORK/names.yaml"

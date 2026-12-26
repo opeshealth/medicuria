@@ -87,9 +87,12 @@ public final class LabOrderService {
       || (o.collectionConstraints() != null && (o.collectionConstraints().isBlank() || o.collectionConstraints().length() > 300))
       || (o.requestingUnit() != null && (o.requestingUnit().isBlank() || o.requestingUnit().strip().length() > 120))) throw new Refused("invalid_order");
   if (!validOutsideDoctor(o)) throw new Refused("invalid_outside_doctor");
-  String d = digest("lab.order.request", o.patientId().toString(), o.encounterId().toString(), o.priority(), String.join(",", o.tests()), String.valueOf(o.indication()), String.valueOf(o.collectionConstraints()))
-   + (o.requestingUnit() == null ? "" : "|unit=" + o.requestingUnit().strip())
+  // What only some orders carry goes through the digest as well: the audit takes 64 characters only, and never a name or a telephone number.
+  // An order without these fields keeps the digest it always had, so a repeat of an earlier order is still recognised.
+  String plain = digest("lab.order.request", o.patientId().toString(), o.encounterId().toString(), o.priority(), String.join(",", o.tests()), String.valueOf(o.indication()), String.valueOf(o.collectionConstraints()));
+  String more = (o.requestingUnit() == null ? "" : "|unit=" + o.requestingUnit().strip())
    + (o.outside() ? "|outside=" + o.outsideDoctorName().strip() + "|" + o.outsideDoctorPhone().strip() : "");
+  String d = more.isEmpty() ? plain : digest(plain, more);
   return k.tx(c -> {
    UUID done = k.replay(c, command, "lab.order.request", d);
    if (done != null) return new Result(done, true);

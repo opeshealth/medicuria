@@ -43,3 +43,21 @@ test("the portal never invents a Health ID and only knows male and female",()=>{
   assert.ok(!/intersex|non-binary|nonbinary/i.test(src),f);
  }
 });
+
+test("words given up in a form are gone, and a cancellation by the desk is told in both languages",()=>{
+ const shell=read(root+"PatientPortal.tsx"),more=read(root+"PortalMore.tsx");
+ // The words written about one document never open in the form of another.
+ assert.match(shell,/setFormItem\(null\);setReason\(""\);setErr\(""\);c\.setCorrectionTarget\(""\);\}\} title=\{x\.reportMistake/);
+ // A booking request that was closed forgets the appointment it was to move.
+ assert.match(shell,/const close=\(\)=>\{setOpen\(false\);setErrors\(\{\}\);c\.setReschedule\(null\);setF\(/);
+ assert.match(shell,/setReplying\(false\);setText\(""\);\}\} title=\{x\.reply\}/);
+ assert.match(more,/APPOINTMENT_CANCELLED:\["Appointment cancelled by the hospital","Rendez-vous annulé par l'hôpital"\]/);
+ assert.match(read("services/portal-core/src/main/java/org/medicuria/portal/PatientStore.java"),/status='CANCELLED' AND cancel_reason='BOOKING_CANCELLED'/);
+});
+
+test("a patient whose portal was never opened is told to ask the reception",async()=>{
+ const {readFileSync}=await import("node:fs"),read=f=>readFileSync(new URL("../apps/web/"+f,import.meta.url),"utf8");
+ assert.match(read("components/patient-portal/portal-core.tsx"),/code==="account_not_found"\)return <Empty icon="info">\{t\.notOpened\}/);
+ assert.match(read("components/patient-portal/PatientPortal.tsx"),/lossCode==="account_not_found"\?lossCode:""/);
+ assert.equal((read("lib/patient-portal/patient-i18n.ts").match(/notOpened:"/g)??[]).length,2);
+});

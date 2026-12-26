@@ -3,7 +3,7 @@
 import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
 import {useRouter} from "next/navigation";
-import {noticeKind,noticeSeverity,noticeWhen} from "../../lib/app-shell/notice-words";
+import {noticeKind,noticeRef,noticeSeverity,noticeWhen,ownWords} from "../../lib/app-shell/notice-words";
 import {ArrowRight,Bell,Check,CircleAlert,Clock,ExternalLink,Stethoscope,X} from "lucide-react";
 import {markNoticesRead,noticeFacts} from "../../lib/app-shell/notice-read";
 import {csrfHeader} from "../../lib/clinical-bff";
@@ -114,6 +114,7 @@ export function NotificationBell({
  onNavigate,
  reception = false,
  canRead = true,
+ onCount,
 }: {
  href: string;
  /** Where "See all notifications" leads: a job whose menu has its own Notifications page opens that one, so both ways show the same page. */
@@ -125,6 +126,8 @@ export function NotificationBell({
  reception?: boolean;
  /** False when the job is known not to hold the right to an inbox: nothing is asked, and the open panel says so. */
  canRead?: boolean;
+ /** Told the number the bell shows (null when the inbox was not read), so that the menu line Notifications shows the same one. */
+ onCount?: (count: number | null) => void;
 }) {
  const t = T[lang];
  const d = reception ? DRAWN[lang] : null;
@@ -163,14 +166,16 @@ export function NotificationBell({
      : Array.isArray(body?.notifications)
       ? body.notifications
       : [];
+   // Each text in the language of the reader; a colleague's own message stays whole.
+   const words = (v: string, x: Record<string, unknown>) => ownWords(v, lang, noticeRef(x));
    const all: NotificationItem[] = list
     .filter((x): x is Record<string, unknown> => !!x && typeof x === "object")
     // A row without a server id can never be acknowledged, so it is not shown with an acknowledge button under an invented id.
     .filter((x) => (x.item_id ?? x.itemId ?? x.notificationId ?? x.id) != null)
     .map((x) => ({
      id: String(x.item_id ?? x.itemId ?? x.notificationId ?? x.id),
-     title: String(x.title ?? x.subject ?? x.template_ref ?? x.templateKey ?? x.message ?? t.fallbackTitle),
-     body: typeof x.summary === "string" ? x.summary : typeof x.body === "string" ? x.body : typeof x.reference === "string" ? x.reference : undefined,
+     title: words(String(x.title ?? x.subject ?? x.template_ref ?? x.templateKey ?? x.message ?? t.fallbackTitle), x),
+     body: typeof x.summary === "string" ? words(x.summary, x) : typeof x.body === "string" ? words(x.body, x) : typeof x.reference === "string" ? x.reference : undefined,
      severity: typeof x.severity === "string" ? x.severity.toUpperCase() : typeof x.priority === "string" ? x.priority.toUpperCase() : "MEDIUM",
      state: typeof x.state === "string" ? x.state : typeof x.status === "string" ? x.status : "DELIVERED",
      category: typeof x.category === "string" ? x.category : undefined,
@@ -245,6 +250,8 @@ export function NotificationBell({
  // Reception counts unread as drawn. For every other role an alert that still needs an acknowledgement keeps counting after it was read.
  const waiting = (i: NotificationItem) => !i.read || (!reception && i.actionRequired);
  const unreadCount = items.filter(waiting).length;
+ const told = problem ? null : unreadCount;
+ useEffect(() => onCount?.(told), [onCount, told]);
  const inFront = items.filter((i) => arrived.has(i.id) && !i.read && !i.acked);
 
  // One Idempotency-Key per notification until the service answers definitely, so a retry after a lost answer is a replay.

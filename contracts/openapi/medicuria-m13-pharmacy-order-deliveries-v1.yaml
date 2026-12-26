@@ -5,6 +5,8 @@ info:
   description: >
     Prescriptions a doctor sent that the pharmacy has not received: refused by the pharmacy service, or waiting longer than the installation setting
     MEDICURIA_HAND_OFF_LATE_MINUTES (default 15). A prescription the pharmacy has since received in a newer version is not listed.
+    A version that holds, stops or cancels a prescription and is refused is sent again by itself, 10 tries in all (about 13 minutes); then it is BLOCKED and
+    waits for a person. Any other refused version is BLOCKED at once.
 paths:
   /api/v1/pharmacy/order-deliveries:
     get:
@@ -72,7 +74,7 @@ components:
         patientLabel: {type: [string, 'null'], description: Only for a reader with pharmacy.read}
         productCode: {type: [string, 'null']}
         occurredAt: {type: string, format: date-time}
-        status: {type: string, enum: [PENDING, BLOCKED]}
+        status: {type: string, enum: [PENDING, BLOCKED], description: 'BLOCKED: refused, a person has to look. PENDING: waiting, or a refused stop that is being sent again (reason says why)'}
         reason: {type: [string, 'null'], description: 'Error code of the last try, for example UNIT_MISMATCH'}
         attempts: {type: integer}
         sentAgainBy: {type: [string, 'null'], format: uuid}

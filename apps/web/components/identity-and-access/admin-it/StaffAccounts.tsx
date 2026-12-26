@@ -16,13 +16,14 @@ import {facilityInstant,showDate,showTime} from "../../../lib/facility-profile";
 import {pageOf} from "../../../lib/list-output";
 import {preparesAccounts,csvText,LIST_PAGE,type RoleKey} from "../../../lib/identity-and-access/admin-it/model";
 import {documentName,notRecorded,type OnboardingIdentity,CLINICAL_STEPS,accountState,changeText,addJob,approverName,blockOf,canDecide,endJob,issuePassword,jobName,jobState,oneByOne,passwordState,readAccount,refusalText,replacePassword,canResetPin,requestsWaiting,resetPin,unlockAccount,
- alone,openedAlone,waitsForPassword,type AccountJob,type Lang,type StaffAccount,type StaffJob} from "../../../lib/identity-and-access/staff-accounts";
+ alone,mayPrepare,openedAlone,waitsForPassword,type AccountJob,type Lang,type StaffAccount,type StaffJob} from "../../../lib/identity-and-access/staff-accounts";
 import {onboardingIdentity,askHrLink,personOf,staffFileOf} from "../../../lib/identity-and-access/staff-hr";
 import {loadAccountLink,loadOrg,type Org} from "../../../lib/hr/people/source";
 import {JobRights,StaffRequestDecision} from "../StaffRequestDecision";
 import {pageHref} from "./nav";
 import {OneTimeSlips,type Slip} from "./OneTimeSlips";
 import {RegisterPage} from "./Register";
+import {useAuthorities,useGrantSteps} from "./use-work";
 import {StatePill,Warn,WhoApproves,phaseOf,useStaffAccounts,type Failed} from "./staff-parts";
 import {Btn,Card,Dialog,Empty,Head,Ico,Kv,Pages,PhaseMessage,Pill,Toast} from "./ui";
 import {useAdminData} from "./useAdminData";
@@ -61,15 +62,17 @@ function AccountList({st,lang,role}:{st:ReturnType<typeof useStaffAccounts>;lang
  const [q,setQ]=useState(""),[tab,setTab]=useState(""),[sort,setSort]=useState(""),[shownPage,setPage]=useState(0),[picked,setPicked]=useState<ReadonlySet<string>>(new Set());
  const [busy,setBusy]=useState<number|null>(null),[given,setGiven]=useState<{slips:Slip[];refused:Refused}|null>(null);
  const all=useMemo(()=>st.list?.accounts??[],[st.list]);
- const states=[...new Set(all.map(a=>a.state))],toGive=all.filter(waitsForPassword),active=tab===TO_GIVE?(toGive.length?tab:""):states.includes(tab)?tab:"",term=q.trim().toLowerCase();
+ // Human Resources approve and do not prepare: the steps of whoever prepares are not offered to them, the service would refuse each one.
+ const prepares=mayPrepare(useAuthorities());
+ const states=[...new Set(all.map(a=>a.state))],toGive=prepares?all.filter(waitsForPassword):[],active=tab===TO_GIVE?(toGive.length?tab:""):states.includes(tab)?tab:"",term=q.trim().toLowerCase();
  useEffect(()=>{setPage(0);},[q,tab,sort]);
  const found=all.filter(a=>(!active||(active===TO_GIVE?waitsForPassword(a):a.state===active))&&(!term||[personOf(a),a.staff_id,jobsText(a,lang)].join(" ").toLowerCase().includes(term)));
  const shown=sort==="name"?[...found].sort((a,b)=>personOf(a).localeCompare(personOf(b),lang)):found;
  // The screen shows one page; the search, the file and the paper take the whole list.
  const at=pageOf(shown,shownPage,LIST_PAGE);
  const requests=useMemo(()=>requestsWaiting(all),[all]);
- const decidable=requests.filter(r=>canDecide(r)&&!openedAlone(r,st.jobs)&&picked.has(r.account.account_id)),issue=all.filter(a=>picked.has(a.account_id)&&waitsForPassword(a));
- const useful=(a:StaffAccount)=>waitsForPassword(a)||requests.some(r=>r.account.account_id===a.account_id&&canDecide(r)&&!openedAlone(r,st.jobs));
+ const decidable=requests.filter(r=>canDecide(r)&&!openedAlone(r,st.jobs)&&picked.has(r.account.account_id)),issue=toGive.filter(a=>picked.has(a.account_id));
+ const useful=(a:StaffAccount)=>toGive.includes(a)||requests.some(r=>r.account.account_id===a.account_id&&canDecide(r)&&!openedAlone(r,st.jobs));
  const single=(a:StaffAccount)=>requests.some(r=>r.account.account_id===a.account_id&&canDecide(r)&&openedAlone(r,st.jobs));
  const pickable=at.rows.filter(useful),allPicked=pickable.length>0&&pickable.every(a=>picked.has(a.account_id));
  const toggle=(ids:string[],on:boolean)=>setPicked(old=>{const x=new Set(old);for(const i of ids)if(on)x.add(i);else x.delete(i);return x;});
@@ -80,7 +83,7 @@ function AccountList({st,lang,role}:{st:ReturnType<typeof useStaffAccounts>;lang
  const known=new Set(all.map(a=>a.account_id)),before=(earlier.rows.accounts??[]).filter(r=>!known.has(r.key)),title=t("Staff accounts","Comptes du personnel");
  return <>
   <Head icon="users" title={title} sub={t("Who can sign in, with which job and until when.","Qui se connecte, avec quel poste et jusqu’à quand.")} id="admin-it-h"
-   acts={preparesAccounts(role)&&st.phase!=="forbidden"&&<Btn primary label={t("New account","Nouveau compte")} icon="plus" onClick={()=>router.push(pageHref("onboarding"))}/>}/>
+   acts={prepares&&preparesAccounts(role)&&st.phase!=="forbidden"&&<Btn primary label={t("New account","Nouveau compte")} icon="plus" onClick={()=>router.push(pageHref("onboarding"))}/>}/>
   {st.list&&<WhoApproves list={st.list} lang={lang}/>}
   <div className="cx-card">
    {st.phase!=="ready"?<PhaseMessage bare phase={st.phase} lang={lang} onRetry={()=>void st.retry()}/>:<>
@@ -145,18 +148,20 @@ function AccountRecord({first,jobs,lang,role,onChange}:{first:StaffAccount;jobs:
   (r.ok?say:notice.fail)(r.ok?t("Human Resources were asked to link the staff file.","Le lien avec le dossier a été demandé aux ressources humaines."):t("The link could not be asked for. Try again.","Le lien n’a pas pu être demandé. Réessayez."));void readLink();};
  const requests=requestsWaiting([a]),mine=requests.filter(canDecide),block=requests.map(blockOf).find(Boolean);
  const dept=(id:string|null|undefined)=>org?org.departments.find(d=>d.id===id)?.name??"—":id?t("Not shown","Non affiché"):"—";
+ // A job is ended by whoever prepares accounts or may take access away (staff_administrator_authority_v1.sql).
+ const prepares=mayPrepare(useAuthorities()),steps=useGrantSteps(),ends=prepares||!steps||steps.includes("REVOKE");
  const open=a.account_status==="ACTIVE",state=accountState(lang,a.state),cols=[t("Job","Poste"),t("Department","Service"),t("From","Du"),t("Until","Au"),t("State","État")];
  const words:Record<LinkState,string>={linked:t("Linked: workday, roster and tasks work","Lié : journée, planning et tâches fonctionnent"),waiting:t("Waiting for Human Resources to accept (Waiting for me, Sign-in account links)","En attente d’acceptation par les ressources humaines (En attente pour moi, Comptes de connexion)"),
   none:t("Not linked yet","Pas encore lié"),no_file:t("No staff file carries this staff ID","Aucun dossier ne porte ce matricule"),unknown:t("Your job cannot read the staff file, or it did not answer","Votre poste ne peut pas lire le dossier, ou il n’a pas répondu")};
  return <>
   <p className="crumb"><button type="button" className="lnk" onClick={()=>router.push(pageHref("accounts"))}>{t("Staff accounts","Comptes du personnel")}</button> / {personOf(a)}</p>
   <Head icon="user-check" title={personOf(a)} sub={a.staff_id} id="admin-it-h" acts={<><StatePill s={state}/>
-   {open&&a.one_time_password!=="used"&&["ready_for_first_sign_in","not_started"].includes(a.state)&&<Btn primary label={a.one_time_password==="none"?t("Give the one-time password","Donner le mot de passe à usage unique"):t("Make a new one-time password","Créer un nouveau mot de passe")} icon="key" haspopup disabled={busy} onClick={()=>void give()}/>}
-   {open&&a.sign_in_locked&&<Btn primary label={t("Unlock","Débloquer")} icon="lock-open" haspopup onClick={()=>setDlg({kind:"unlock"})}/>}
-   {canResetPin(a,jobs)&&<Btn label={t("Reset PIN","Réinitialiser le PIN")} icon="key" haspopup onClick={()=>setDlg({kind:"pin"})}/>}
-   {open&&a.one_time_password==="used"&&a.state!=="no_current_job"&&<Btn label={t("New one-time password","Nouveau mot de passe à usage unique")} icon="key" haspopup onClick={()=>setDlg({kind:"password"})}/>}
-   {open&&<Btn label={t("Add a job","Ajouter un poste")} icon="plus" haspopup onClick={()=>setDlg({kind:"add"})}/>}
-   {a.state==="refused"&&preparesAccounts(role)&&<Btn primary label={t("Correct and prepare again","Corriger et préparer de nouveau")} icon="pencil" onClick={()=>router.push(pageHref("onboarding",a.staff_id))}/>}</>}/>
+   {prepares&&open&&a.one_time_password!=="used"&&["ready_for_first_sign_in","not_started"].includes(a.state)&&<Btn primary label={a.one_time_password==="none"?t("Give the one-time password","Donner le mot de passe à usage unique"):t("Make a new one-time password","Créer un nouveau mot de passe")} icon="key" haspopup disabled={busy} onClick={()=>void give()}/>}
+   {prepares&&open&&a.sign_in_locked&&<Btn primary label={t("Unlock","Débloquer")} icon="lock-open" haspopup onClick={()=>setDlg({kind:"unlock"})}/>}
+   {prepares&&canResetPin(a,jobs)&&<Btn label={t("Reset PIN","Réinitialiser le PIN")} icon="key" haspopup onClick={()=>setDlg({kind:"pin"})}/>}
+   {prepares&&open&&a.one_time_password==="used"&&a.state!=="no_current_job"&&<Btn label={t("New one-time password","Nouveau mot de passe à usage unique")} icon="key" haspopup onClick={()=>setDlg({kind:"password"})}/>}
+   {prepares&&open&&<Btn label={t("Add a job","Ajouter un poste")} icon="plus" haspopup onClick={()=>setDlg({kind:"add"})}/>}
+   {prepares&&a.state==="refused"&&preparesAccounts(role)&&<Btn primary label={t("Correct and prepare again","Corriger et préparer de nouveau")} icon="pencil" onClick={()=>router.push(pageHref("onboarding",a.staff_id))}/>}</>}/>
   {failed&&<PhaseMessage phase={failed} lang={lang} onRetry={()=>void load()}/>}
   {open&&a.sign_in_locked&&<Warn title={t("Locked: this person cannot sign in","Bloqué : cette personne ne peut pas se connecter")}>{t("Check who is asking, then press Unlock.","Vérifiez l’identité de la personne, puis appuyez sur Débloquer.")}</Warn>}
   {a.state==="refused"&&<Warn title={t("Refused","Refusé")+(a.decided_by_name?" · "+a.decided_by_name:"")}>{a.decision_note}</Warn>}
@@ -174,7 +179,7 @@ function AccountRecord({first,jobs,lang,role,onChange}:{first:StaffAccount;jobs:
     <tbody>{a.jobs.map(j=><tr key={j.assignment_id}><td data-l={cols[0]}><div><JobRights job={jobs.find(x=>x.code===j.code)} held={j} lang={lang}/></div></td><td data-l={cols[1]}><div>{dept(j.department_id)}</div></td>
      <td data-l={cols[2]}><div>{day(j.starts_at,lang)||"—"}</div></td><td data-l={cols[3]}><div>{day(j.ends_at,lang)||t("No end","Sans fin")}</div></td>
      <td data-l={cols[4]}><div><StatePill s={jobState(lang,j.status)}/>{j.decision_note&&<small>{j.decision_note}</small>}</div></td>
-     <td><div>{["ACTIVE","NOT_STARTED"].includes(j.status)&&<Btn label={t("End this job","Mettre fin au poste")} icon="x" haspopup onClick={()=>setDlg({kind:"end",job:j})}/>}</div></td></tr>)}</tbody></table></div></Card>
+     <td><div>{ends&&["ACTIVE","NOT_STARTED"].includes(j.status)&&<Btn label={t("End this job","Mettre fin au poste")} icon="x" haspopup onClick={()=>setDlg({kind:"end",job:j})}/>}</div></td></tr>)}</tbody></table></div></Card>
   <Card title={t("Clinical steps still needed","Étapes cliniques encore nécessaires")}>
    {a.still_needed.length?<ul>{a.still_needed.map(x=>{const s=CLINICAL_STEPS[x.code];return <li key={x.code}>{s?s.text[lang==="fr"?1:0]:x.code.replaceAll("_"," ").toLowerCase()} {s&&<a className="lnk" href={screenPath(s.screen)}>{t("Open the page","Ouvrir la page")}</a>}</li>;})}</ul>
     :<Empty text={t("None for these jobs.","Aucune pour ces postes.")}/>}</Card>

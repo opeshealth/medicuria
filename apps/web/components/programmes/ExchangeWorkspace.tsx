@@ -19,6 +19,7 @@ import {PatientPicker} from "../shared-pickers/pickers";
 import {call,type Failure,type Result} from "../../lib/programmes/client";
 import {PAGES,errorText,word,type Lang,type Slug} from "../../lib/programmes/pages";
 import {cellText,codeLabel} from "../../lib/programmes/codes";
+import {amountHint,wholeAmount} from "../../lib/programmes/whole-amount";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
 import {facilityInputToIso,Badge as KitBadge,FacilityDateTimeInput,InFrontDialog,StateMessage,StructuredInspector,type Tone} from "../dashboards/kit";
 
@@ -80,14 +81,19 @@ export function useCommand(c:Ctx,after:()=>void){
  const view=<>{fail&&<Problem c={c} f={fail}/>}{ok&&<div className={`${styles.banner} ${styles.bannerOk}`} role="status">{c.w("done")}</div>}</>;
  return {run,busy,view,ok};
 }
-export function Text({id,label,value,set,area,type="text",hint}:{id:string;label:string;value:string;set:(v:string)=>void;area?:boolean;type?:string;hint?:string}){
+export function Text({id,label,value,set,area,type="text",hint,digits,wrong}:{id:string;label:string;value:string;set:(v:string)=>void;area?:boolean;type?:string;hint?:string;/** The number keys on a phone; what is typed stays as typed. */digits?:boolean;wrong?:boolean}){
  const [lang]=useShellLanguage();
  if(type==="datetime-local"){
   return <div className={`${styles.field} ${area?styles.wide:""}`}><FacilityDateTimeInput id={id} label={label} value={value} onChange={set} lang={lang}/>{hint&&<span className={styles.hint}>{hint}</span>}</div>;
  }
  return <div className={`${styles.field} ${area?styles.wide:""}`}><label htmlFor={id}>{label}</label>
-  {area?<textarea id={id} className={styles.input} value={value} onChange={e=>set(e.target.value)}/>:<DateInput id={id} className={styles.input} type={type} value={value} onChange={e=>set(e.target.value)} autoComplete="off"/>}
-  {hint&&<span className={styles.hint}>{hint}</span>}</div>;
+  {area?<textarea id={id} className={styles.input} value={value} onChange={e=>set(e.target.value)} aria-describedby={hint?id+"-hint":undefined} aria-invalid={wrong||undefined}/>:<DateInput id={id} className={styles.input} type={type} value={value} onChange={e=>set(e.target.value)} autoComplete="off" inputMode={digits?"numeric":undefined} aria-describedby={hint?id+"-hint":undefined} aria-invalid={wrong||undefined}/>}
+  {hint&&<span id={id+"-hint"} className={styles.hint} role={wrong?"status":undefined}>{hint}</span>}</div>;
+}
+/** An amount box: what is typed is kept as text, so an amount that cannot be read is said and never sent as another number. */
+export function AmountText({id,label,value,set}:{id:string;label:string;value:string;set:(v:string)=>void}){
+ const [lang]=useShellLanguage();const a=wholeAmount(value);
+ return <Text id={id} label={label} value={value} set={set} digits hint={amountHint(value,lang)} wrong={!a.ok&&a.reason!=="empty"}/>;
 }
 export function Pick({id,label,value,set,options}:{id:string;label:string;value:string;set:(v:string)=>void;options:string[]}){
  const [lang]=useShellLanguage();

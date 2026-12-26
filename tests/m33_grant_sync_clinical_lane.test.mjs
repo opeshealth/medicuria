@@ -54,6 +54,11 @@ test("rows with the kept source stay as they are; the same feed still reaches ev
  assert.deepEqual(await syncWorkforceGrantFeed({feedClient:feed(),writerClient:ops,cells:[cell],keepSourceRef:"SEED"}),{read:3,applied:2,skipped:1});
  assert.deepEqual(seen.filter(q=>/apply_workforce/.test(q.text)).map(q=>q.values[2]),[revoked,expired],"a revocation always passes");
  await assert.rejects(()=>syncWorkforceGrantFeed({feedClient:feed(),writerClient:ops,cells:[cell]}),/feed_behind_operations/,"without the setting nothing changes");
+ // A kept person whose feed row has ended keeps the clinical entries too, as operations keeps their row.
+ const ended=client(t=>/FROM medicuria_identity/.test(t)?{rows:[row(live,false,"2027-01-01T00:00:00Z"),row(revoked,false,"2027-01-01T00:00:00Z")]}:{rows:[]});
+ const clinical=client(t=>/close_clinical_grants/.test(t)?{rows:[{closed:1}]}:{rows:[]});
+ await syncWorkforceGrantFeed({feedClient:ended,writerClient:ops,clinicalClient:clinical,cells:[cell],keepSourceRef:"SEED"});
+ assert.deepEqual(clinical.seen.filter(q=>/close_clinical_grants/.test(q.text)).map(q=>q.values[1]),[revoked]);
 });
 
 // V1323: who holds which job, for the urgent alerts to hospital management.

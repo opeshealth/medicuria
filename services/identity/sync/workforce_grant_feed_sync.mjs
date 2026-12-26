@@ -88,12 +88,13 @@ export async function syncWorkforceGrantFeed({feedClient,writerClient,clinicalCl
   const byFac=new Map();
   for(const r of rows){if(!byFac.has(r.facility_id))byFac.set(r.facility_id,[]);byFac.get(r.facility_id).push(r);}
   for(const [fac,list] of byFac){
+   let mine=[];   // the people this pass synchronises: without the kept roster; empty when operations could not be read, so nothing is closed then
    try{
     const {held,conflicts}=await inTx(writerClient,"medicuria_operations_grant_sync",async()=>{
      await guc(writerClient,"medicuria.cell",cell);
      await guc(writerClient,"medicuria.facility",fac);
      const kept=keepSourceRef===null?new Set():new Set((await writerClient.query("SELECT actor_id FROM medicuria_operations.workforce_grants WHERE cell_id=$1 AND facility_id=$2 AND source_ref=$3",[cell,fac,keepSourceRef])).rows.map(r=>r.actor_id));
-     const mine=list.filter(g=>!kept.has(g.actor_id));
+     mine=list.filter(g=>!kept.has(g.actor_id));
      total.read+=list.length-mine.length;total.skipped+=list.length-mine.length;
      for(const g of mine){
       const r=await writerClient.query("SELECT medicuria_operations.apply_workforce_grant_feed_row($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) AS applied",
@@ -119,7 +120,7 @@ export async function syncWorkforceGrantFeed({feedClient,writerClient,clinicalCl
     });
     if(unfed.length)onUnfed(fac,unfed.length,deactivate);
    }catch(e){failures.add("operations_write_failed:"+(/^[0-9A-Z]{5}$/.test(e?.code)?e.code:"connection"));}
-   if(clinicalClient)try{total.clinicalClosed+=await closeClinical(clinicalClient,fac,list,now());}
+   if(clinicalClient)try{total.clinicalClosed+=await closeClinical(clinicalClient,fac,mine,now());}
    catch(e){failures.add("clinical_write_failed:"+(/^[0-9A-Z]{5}$/.test(e?.code)?e.code:"connection"));}
   }
   // After the grants and revocations of every facility: who may do what always goes first.

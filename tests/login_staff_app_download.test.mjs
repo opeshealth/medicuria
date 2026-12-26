@@ -20,3 +20,9 @@ test("the sign-in page offers it, with every word in English and French",()=>{
 test("the code keeps its own size: the gate's icon rule must not shrink it to 20 pixels",()=>{
  assert.match(read("apps/web/app/login/login.module.css"),/:global\(#gate\.gx\) \.app \.appCode\{[^}]*width:112px;height:112px/);
 });
+
+test("on a phone the sign-in form never grows wider than the screen", () => {
+  const phone = readFileSync(new URL("../apps/web/app/login/login.module.css", import.meta.url), "utf8").split("@media(max-width:600px)").slice(1).join("");
+  assert.match(phone, /\.gform\)\{min-width:0\}/);
+  assert.match(phone, /gx-forgot\)\{white-space:normal/);
+});

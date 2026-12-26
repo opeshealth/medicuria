@@ -9,9 +9,9 @@ import {b,day as utcDay,getRows,short,str,upper} from "./connect-util";
 import {clientIntents,requestIntent} from "../../../lib/uuid";
 import {currencyCodeNow} from "../../../lib/facility-currency";
 import {bff} from "../../../lib/clinical-bff";
-import {facilityDayOf,facilityZone,showTime} from "../../../lib/facility-profile";
+import {facilityDayOf,facilityClock,facilityZone,showTime} from "../../../lib/facility-profile";
 import {nameOf,staffNames} from "./staff-names";
-import type {ActFn,ActResult,Bi,Connectors,Field,Input,ReadResult,RegRow} from "./types";
+import type {ActFn,ActResult,Bi,Choices,Connectors,Field,Input,ReadResult,RegRow} from "./types";
 
 const PROXY="/api/operations/proxy/M27/";
 const CASES=PROXY+"cases?limit=100";
@@ -165,6 +165,25 @@ const receive:ActFn=async(row,input,ctx)=>{
  return send("registers/"+str(made.recordId)+"/step",{expectedVersion:Number(made.version),action:"RECEIVE",reason:null});
 };
 
+/** The hospital's time now, as the time field expects it (HH:MM). */
+const timeNow=()=>facilityClock(new Date());
+/** A body received and still here. "say" is what the name field needs so that the service finds exactly this body: its name, or its mortuary number when
+ * nobody could name it or two bodies here bear the same name. */
+type Body={say:string;ref:string;key:string;place:string;at:string|null};
+/** null: the register could not be read; the name is then written, and the service still refuses a body it cannot match. */
+async function bodiesHere():Promise<Body[]|null>{
+ const r=await registers("INTAKE");if(r.phase!=="ready")return null;
+ const here=r.rows.map(x=>x.raw as Rec).filter(x=>upper(x.status)==="DONE"&&!str(x.handedOverAt));
+ const name=(x:Rec)=>(str(x.identifiedName)||f(x,"name")).trim(),same=(x:Rec)=>here.filter(y=>name(y).toLowerCase()===name(x).toLowerCase()).length;
+ return here.map(x=>({say:name(x)&&same(x)===1?name(x):str(x.recordRef),ref:str(x.recordRef),key:str(x.recordId),place:str(x.storagePlace),at:str(x.createdAt)||null}));
+}
+const bodyChoice=(l:Body[]|null):Choices[string]=>({list:l?.map(x=>{const t=[x.ref,x.place].filter(Boolean).join(" · ");return {v:x.say,l:b(t,t)};})??null,
+ other:b("No body here has this name. Choose from the list, or write the mortuary number.","Aucun corps présent ne porte ce nom. Choisissez dans la liste, ou écrivez le numéro de morgue."),
+ unread:b("The mortuary register could not be read. Write the name, or the mortuary number.","Le registre de la morgue n’a pas pu être lu. Écrivez le nom, ou le numéro de morgue.")});
+/** A line that waits for its form: it is not a record yet, so no step is offered on it, only the form that starts with what is known. */
+const isWaiting=(row:RegRow)=>(row.raw as Rec|null|undefined)?.waiting===true;
+const waitingRow=(key:string,id:string,at:string|null,v:Record<string,string>):RegRow=>({id,key,st:"NEW",raw:{waiting:true},at,v,log:[]});
+
 /** Who the body is and how that was proved: the release later asks for both. */
 const IDENTITY:Field[]=[{k:"identifiedName",l:b("Name of the deceased","Nom du défunt"),t:"text",r:true},
  {k:"identityEvidence",l:b("How the identity was confirmed (document, family member)","Comment l’identité a été confirmée (pièce, membre de la famille)"),t:"text",r:true}];
@@ -181,6 +200,7 @@ export const MORTUARY:Connectors={
   rights:{create:"m27:intake",act:{a0:"m27:intake",a1:"m27:intake"}},
   act:{a0:receive,a1:step("REFUSE")},
   actFields:(row,id)=>id==="a0"&&isExpected(row)&&!SEX[upper((row.raw as Rec).sex)]?[SEX_SEEN]:[],
+  start:()=>({f6:timeNow()}),
   create:(i:Input)=>send("registers",{kind:"INTAKE",fields:{name:str(i.f0).trim(),sex:upper(i.f1),from:str(i.f2).trim(),authorisingDocument:str(i.f3).trim(),
    belongings:str(i.f4).trim(),identityEvidence:str(i.f5).trim(),timeReceived:str(i.f6).trim()}}),
   read:async()=>{
@@ -194,8 +214,16 @@ export const MORTUARY:Connectors={
   rights:{create:"m27:transfer",act:{a0:"m27:custody_receive"}},
   act:{a0:step("CONFIRM")},
   create:(i:Input)=>send("registers",{kind:"MOVE",fields:{name:str(i.f0).trim(),from:str(i.f1).trim(),to:str(i.f2).trim(),sealNumber:str(i.f3).trim(),condition:str(i.f4).trim()}}),
-  read:()=>both("MOVE",moveMap,
-   (c,s)=>["IDENTIFIED","STORED"].includes(s)?caseRow(c,s==="IDENTIFIED"?"PENDING":"DONE",{f0:"",f1:"",f2:str(c.currentStorage),f3:str(c.belongingsSealRef),f4:""}):null)},
+  // Bodies received that have no storage place yet stand first: "Move a body" then starts with the body, and with where it is when that is known.
+  read:async()=>{
+   const [all,here]=await Promise.all([both("MOVE",moveMap,
+    (c,s)=>["IDENTIFIED","STORED"].includes(s)?caseRow(c,s==="IDENTIFIED"?"PENDING":"DONE",{f0:"",f1:"",f2:str(c.currentStorage),f3:str(c.belongingsSealRef),f4:""}):null),bodiesHere()]);
+   if(all.phase!=="ready")return all;
+   const moving=new Set(all.rows.filter(x=>x.st==="PENDING").map(x=>str((x.raw as Rec).intakeRef)));
+   const due=(here??[]).filter(x=>!x.place&&!moving.has(x.ref));
+   return {...all,rows:[...due.map(x=>waitingRow(x.key,x.ref,x.at,{f0:x.say,f1:"",f2:"",f3:"",f4:""})),...all.rows],
+    ctx:{choices:{f0:bodyChoice(here)},fill:Object.fromEntries(due.map(x=>[x.key,{f0:x.say}]))}};
+  }},
  release:{reasonAct:WHY,classic:base+"decedent-release-review?classic=1",detail,one:oneWith(releaseMap),
   rights:{create:"m27:review",act:{a0:"m27:review",a1:"m27:authorize",a2:"m27:authorize"}},
   createFields:[UNIDENTIFIED],
@@ -208,13 +236,28 @@ export const MORTUARY:Connectors={
    deathCertificateNumber:str(i.f4).trim(),policeClearance:str(i.f5).trim(),feesReceipt:str(i.f6).trim(),
    ...(str(i.unidentifiedReason).trim()?{unidentifiedReason:str(i.unidentifiedReason).trim()}:{})}});
   },
-  read:()=>both("RELEASE",releaseMap,
-   (c,s)=>["RELEASE_REVIEWED","RELEASE_AUTHORIZED"].includes(s)?caseRow(c,s==="RELEASE_REVIEWED"?"PROGRESS":"OK",{f0:"",f1:"",f2:"",f3:"",f4:"",f5:"",f6:""}):null)},
+  read:async()=>{
+   const [all,here]=await Promise.all([both("RELEASE",releaseMap,
+    (c,s)=>["RELEASE_REVIEWED","RELEASE_AUTHORIZED"].includes(s)?caseRow(c,s==="RELEASE_REVIEWED"?"PROGRESS":"OK",{f0:"",f1:"",f2:"",f3:"",f4:"",f5:"",f6:""}):null),bodiesHere()]);
+   return all.phase==="ready"?{...all,ctx:{choices:{f0:bodyChoice(here)}}}:all;
+  }},
  handover:{reasonAct:WHY,classic:base+"decedent-handover-record?classic=1",detail,one:oneWith(handoverMap),
   rights:{create:"m27:handover",act:{a0:"m27:handover"}},
   act:{a0:step("SIGN")},
+  offers:row=>!isWaiting(row),
+  start:()=>({f5:timeNow()}),
   create:(i:Input)=>send("registers",{kind:"HANDOVER",fields:{name:str(i.f0).trim(),releaseReference:str(i.f1).trim().toUpperCase(),recipient:str(i.f2).trim(),
    belongingsReturned:str(i.f3).trim(),witness:str(i.f4).trim(),time:str(i.f5).trim()}}),
-  read:()=>both("HANDOVER",handoverMap,
-   (c,s)=>["RELEASE_AUTHORIZED","RELEASED"].includes(s)?caseRow(c,s==="RELEASED"?"DONE":"NEW",{f0:"",f1:"",f2:"",f3:"",f4:"",f5:""}):null)},
+  // Authorised releases whose body is still here stand first: the form starts with the body and the release. Who takes the body, what is returned and the
+  // witness are always written at the handover; the authorised claimant is shown beside the line to compare.
+  read:async()=>{
+   const [all,rel]=await Promise.all([both("HANDOVER",handoverMap,
+    (c,s)=>["RELEASE_AUTHORIZED","RELEASED"].includes(s)?caseRow(c,s==="RELEASED"?"DONE":"NEW",{f0:"",f1:"",f2:"",f3:"",f4:"",f5:""}):null),registers("RELEASE")]);
+   if(all.phase!=="ready"||rel.phase!=="ready")return all;
+   const used=new Set(all.rows.map(x=>x.v.f1));
+   const due=rel.rows.map(x=>x.raw as Rec).filter(x=>upper(x.status)==="OK"&&!used.has(str(x.recordRef)));
+   return {...all,rows:[...due.map((x):RegRow=>({...waitingRow(str(x.recordId),str(x.recordRef),str(x.updatedAt)||null,{f0:f(x,"name"),f1:str(x.recordRef),f2:"",f3:"",f4:"",f5:""}),
+     facts:[[b("Authorised claimant","Demandeur autorisé"),[f(x,"claimant"),f(x,"relationship")].filter(Boolean).join(" · ")]]})),...all.rows],
+    ctx:{fill:Object.fromEntries(due.map(x=>[str(x.recordId),{f0:f(x,"name"),f1:str(x.recordRef)}]))}};
+  }},
 };

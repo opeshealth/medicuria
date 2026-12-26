@@ -411,6 +411,21 @@ paths:
         '401': {description: Authentication required}
         '403': {description: Access denied}
         '422': {description: Invalid limit}
+  /api/v1/scheduling/appointments/changes:
+    get:
+      operationId: listAppointmentChanges
+      description: >-
+        Read-only. The bookings moved or cancelled in the last 7 days, from the outbox: one row for each booking, with its newest change and its present state
+        and time. changeId stays the same for one change. For the patient portal, which brings the patient's appointment up to date. Ordered by booking;
+        the next page starts after the last appointmentId. Requires m02:read_patient. No reason is sent.
+      parameters:
+        - {name: after, in: query, required: false, schema: {type: string, format: uuid}}
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200, default: 200}}
+      responses:
+        '200': {description: "{items:[{changeId,appointmentId,patientRef,status,version,startsAt,changedAt}],hasMore}"}
+        '401': {description: Authentication required}
+        '403': {description: Access denied}
+        '422': {description: Invalid limit}
   /api/v1/scheduling/appointments/day:
     get:
       operationId: listAppointmentsInWindow

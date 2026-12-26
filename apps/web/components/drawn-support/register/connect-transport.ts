@@ -7,6 +7,10 @@
 import {b,first,getRows,phaseOf,short,str,upper,words} from "./connect-util";
 import type {ActResult,Bi,Choices,Connector,Connectors,Extra,Field,Input,ReadResult,RegRow} from "./types";
 import {currencyCodeNow} from "../../../lib/facility-currency";
+import {typedMinor} from "../../../lib/typed-amount";
+import {mayRead} from "../../../lib/app-shell/viewer-access";
+import {facilityClock} from "../../../lib/facility-profile";
+import {notFollowed} from "./known-values";
 import {withCases,type CaseAnswer,type CaseIO} from "./connect-cases";
 import {linkedPatient,withPatient} from "./patient-lookup";
 
@@ -39,8 +43,9 @@ const board_:Connector={reasonAct:b("a vehicle's state follows its trips and its
   return {id:str(r.plate)||short(r.vehicle_id),key:str(r.vehicle_id),st:["OUT_OF_SERVICE","UNAVAILABLE","OFFLINE"].includes(s)?"OFF":upper(r.manual_availability)==="BUSY"?"PROGRESS":upper(r.manual_availability)==="FREE"?"OK":["BUSY","ON_TRIP","ASSIGNED"].includes(s)||r.on_trip===true?"PROGRESS":"OK",raw:r,at:str(r.recorded_at)||null,log:[],
    v:{f0:str(r.plate),f1:str(r.crew),f2:str(r.freshness)==="NO_FIX"?"":[str(r.latitude),str(r.longitude)].filter(Boolean).join(", "),f3:str(r.freshness)==="NO_FIX"?"":str(r.recorded_at).slice(11,16)}};
  }))};
+/** The desk's own list of trips. A person who may only ask (reception, a ward) is known not to read the board: it is then not asked, and says "denied". */
 const trequest:Connector={reasonAct:WHY,reasonCreate:WHY,classic,
- read:()=>board(d=>(d.trips??[]).map(r=>tripRow(r,TRIP_NEW.includes(upper(r.status))?"NEW":"PROGRESS",{f0:"",f1:str(r.origin_ref),f2:str(r.destination_ref),f3:"",f4:"",f5:""})))};
+ read:async()=>!mayRead("transport")?{phase:"denied"}:board(d=>(d.trips??[]).map(r=>tripRow(r,TRIP_NEW.includes(upper(r.status))?"NEW":"PROGRESS",{f0:"",f1:str(r.origin_ref),f2:str(r.destination_ref),f3:"",f4:"",f5:""})))};
 const assign:Connector={reasonAct:WHY,reasonCreate:WHY,classic,
  read:()=>board(d=>(d.trips??[]).filter(r=>!TRIP_NEW.includes(upper(r.status))).map(r=>tripRow(r,TRIP_SENT.includes(upper(r.status))?"OK":"SENT",{f0:str(r.title),f1:"",f2:"",f3:route(r),f4:str(r.destination_ref)})))};
 const trips:Connector={reasonAct:WHY,reasonCreate:WHY,classic:"/workforce/transport/transport-execution-and-handover",
@@ -68,10 +73,16 @@ async function rows(path:string,map:(r:Record<string,unknown>)=>RegRow):Promise<
   return Array.isArray(body)?{phase:"ready",rows:(body as Record<string,unknown>[]).map(map)}:{phase:"unavailable"};
  }catch{return {phase:"unavailable"};}
 }
+/** One command key per write, kept until the service answers, so a retry after a lost reply makes no duplicate (a second vehicle check, a second vehicle). */
+const pending=new Map<string,string>();
+const settle=(intent:string,status:number)=>{if(status>=200&&status<500&&status!==401)pending.delete(intent);};
 async function send(path:string,payload:Record<string,unknown>):Promise<ActResult>{
+ const intent=path+"|"+JSON.stringify(payload),commandId=pending.get(intent)??crypto.randomUUID();
+ pending.set(intent,commandId);
  try{
   const res=await fetch(base+path,{method:"POST",credentials:"same-origin",cache:"no-store",
-   headers:{Accept:"application/json","Content-Type":"application/json","x-synq-ops-csrf":csrf()},body:JSON.stringify({commandId:crypto.randomUUID(),...payload})});
+   headers:{Accept:"application/json","Content-Type":"application/json","x-synq-ops-csrf":csrf()},body:JSON.stringify({commandId,...payload})});
+  settle(intent,res.status);
   if(res.ok)return {ok:true};
   let code="request_failed";try{const v=await res.json();if(v&&typeof v.error==="string")code=v.error;}catch{/* a refusal with no body */}
   return {ok:false,error:code,status:res.status};
@@ -114,9 +125,8 @@ const tripcost:Connector={classic,
   const ref=str(input.f0).trim().toUpperCase();
   const currency=currencyCodeNow()?.trim().toUpperCase()??"";
   if(!/^[A-Z]{3}$/.test(currency))return {ok:false,error:"currency_not_configured",status:0};
-  const amount=Number(str(input.f2).replace(",","."));
-  if(!ref||!Number.isFinite(amount)||amount<0)return {ok:false,error:"invalid_amount",status:400};
-  const digits=new Intl.NumberFormat("en",{style:"currency",currency}).resolvedOptions().maximumFractionDigits??0;
+  const amount=typedMinor(str(input.f2),currency);
+  if(!ref||!amount.ok)return {ok:false,error:"invalid_amount",status:400};
   const list=await board(d=>(d.trips??[]).map(r=>tripRow(r,"PROGRESS",{})));
   if(list.phase!=="ready")return {ok:false,error:"trips_unavailable",status:0};
   // A trip started on the drawn Trips page is a register record; the service accepts a cost on either kind.
@@ -129,7 +139,7 @@ const tripcost:Connector={classic,
   const centre=["FUEL","TOLL","REPAIR","OTHER"].includes(kind)?kind:"";
   if(!centre)return {ok:false,error:"invalid_reference",status:400};
   const receipt=str(input.f3).trim();
-  return send("trips/"+hits[0].key+"/costs",{amountMinor:Math.round(amount*10**digits),currency,costCentreRef:centre,noteRef:receipt||null});
+  return send("trips/"+hits[0].key+"/costs",{amountMinor:amount.minor,currency,costCentreRef:centre,noteRef:receipt||null});
  },
  reasonCreate:b("the trip is found by its reference on the dispatch board; the hospital currency must be set in the hospital profile.","la course est retrouvée par sa référence sur le tableau de répartition ; la devise de l’hôpital doit être réglée dans le profil.")};
 
@@ -147,15 +157,13 @@ async function caseCall(path:string,payload?:Record<string,unknown>):Promise<Cas
   return {ok:false,error,status:VEHICLE_REFUSALS.includes(error)?422:res.status};
  }catch{return {ok:false,error:"operations_unavailable",status:0};}
 }
-/** One command key per drawn write, kept until the service answers, so a retry after a lost reply makes no duplicate. */
-const pending=new Map<string,string>();
 /** One command of a register case, whose id is kept until a definite answer, so that a retry repeats the same command. */
 const keyed=async(path:string,body:Record<string,unknown>)=>{
  const intent=path+"|"+JSON.stringify(body);
  const commandId=pending.get(intent)??crypto.randomUUID();
  pending.set(intent,commandId);
  const r=await caseCall(path,{commandId,...body});
- if(r.ok||(r.status>=400&&r.status<500&&r.status!==401))pending.delete(intent);
+ settle(intent,r.ok?200:r.status);
  return r;
 };
 const io:CaseIO={
@@ -204,9 +212,10 @@ const requestLines=(request:Record<string,unknown>|null):Extra=>{
   [b("Emergency","Urgence"),!f?NOT_READ:urgent==="No"?b("No","Non"):urgent==="Yes"?b("Yes","Oui"):b("Yes (not answered on the request)","Oui (sans réponse sur la demande)")]];
 };
 const rawOf=(row:RegRow)=>row.raw as Record<string,unknown>;
-const assignmentFacts=async(row:RegRow):Promise<Extra>=>rawOf(row).screen==="assign"?requestLines(await joined(rawOf(row))):[];
+const assignmentFacts=async(row:RegRow):Promise<Extra>=>rawOf(row).screen==="assign"?requestLines(await joined(rawOf(row))):rawOf(row).screen==="trequest"?requestLines(rawOf(row)):[];
 const tripFacts=async(row:RegRow):Promise<Extra>=>{
- const given=await joined(rawOf(row)),f=given?(given.fields??{}) as Record<string,unknown>:null;
+ // An assignment that waits for its trip stands in this list too: it is itself the record that names the vehicle and the crew.
+ const given=rawOf(row).screen==="assign"?rawOf(row):await joined(rawOf(row)),f=given?(given.fields??{}) as Record<string,unknown>:null;
  return [[b("Vehicle","Véhicule"),f?str(f.f1):NOT_READ],[b("Crew","Équipage"),f?str(f.f2):NOT_READ],...requestLines(await joined(given))];
 };
 /** Who received the patient and when: kept on the handover step itself. */
@@ -217,10 +226,24 @@ const vehicleChoices=(list:ReadResult):Choices=>({f1:{
  list:list.phase==="ready"?[...list.rows].sort((x,y)=>Number(x.st==="OFF")-Number(y.st==="OFF")).map(x=>({v:x.v.f0,l:x.st==="OFF"?b("Out of service","Hors service"):x.v.f1==="Ambulance"?b("Ambulance","Ambulance"):b("Utility","Utilitaire")})):null,
  other:b("This vehicle is not in the fleet: its service state and faults are not checked.","Ce véhicule n’est pas dans le parc : son état et ses pannes ne sont pas contrôlés."),
  unread:b("The fleet could not be read. Type the registration carefully.","Le parc n’a pas pu être lu. Saisissez l’immatriculation avec soin.")}});
+const NONE=b("","");
+/** The only vehicle in service, already written; with several, the person chooses. */
+const oneVehicle=(list:ReadResult,field:string):Record<string,string>=>{const free=list.phase==="ready"?list.rows.filter(x=>x.st!=="OFF"):[];return free.length===1?{[field]:free[0].v.f0}:{};};
+/** The signed-in person's name from their own staff record; "" when it cannot be read (the requester is then typed, as before). */
+async function myName():Promise<string>{
+ try{
+  const res=await fetch("/api/hr/proxy/me/profile",{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}});
+  if(!res.ok)return "";
+  const e=(await res.json() as {employment?:Record<string,unknown>|null})?.employment;
+  return [str(e?.givenName).trim(),str(e?.familyName).trim()].filter(Boolean).join(" ");
+ }catch{return "";}
+}
 /** Asking is open to the wards; the dispatch board is not. A person who only asks sees the own requests and no dispatcher's step. */
 const askers=(conn:Connector):Connector=>({...conn,read:async()=>{
- const [own,desk]=await Promise.all([conn.read!(),trequest.read!()]);
- return own.phase==="ready"&&desk.phase==="denied"?{...own,ctx:{ownOnly:true}}:own;
+ const [own,desk,me]=await Promise.all([conn.read!(),trequest.read!(),myName()]);
+ // The person who asks is the one signed in: already written, and it can be changed when somebody else asked.
+ const ctx=me?{start:{f5:me}}:{};
+ return own.phase==="ready"&&desk.phase==="denied"?{...own,ctx:{...ctx,ownOnly:true}}:own.phase==="ready"&&me?{...own,ctx:{...((own.ctx as object|undefined)??{}),...ctx}}:own;
 }});
 /** Accepted requests that have no assignment yet, on the page where the dispatcher assigns: the number to write, the route and the destination. */
 const assignWaiting:Connector={...assign,read:async()=>{
@@ -235,15 +258,54 @@ const assignWaiting:Connector={...assign,read:async()=>{
  });
  // "New assignment" on a waiting request starts with its number, route and destination, so nothing is typed again.
  const fill=Object.fromEntries(waiting.map(x=>[x.key,{f0:x.v.f0,f3:x.v.f3,f4:x.v.f4}]));
- return {...base_,rows:[...waiting,...base_.rows],ctx:{fill,choices:vehicleChoices(vehicles)}};
+ // The crews of the latest assignments can be chosen again. With one vehicle in service, it is already written.
+ const crews=[...new Set((given.data as Record<string,unknown>[]).map(r=>str(((r.fields??{}) as Record<string,unknown>).f2).trim()).filter(Boolean))].slice(0,20);
+ const choices:Choices={...vehicleChoices(vehicles),...(crews.length?{f2:{list:crews.map(c=>({v:c,l:b("Crew of an earlier trip","Équipage d’une course précédente")})),other:NONE,unread:NONE}}:{})};
+ return {...base_,rows:[...waiting,...base_.rows],ctx:{fill,choices,start:oneVehicle(vehicles,"f1")}};
 }};
+/** Trips a cost or an incident can be about: the newest first, by the number the trip pages show. */
+async function tripChoices(field:string,other:Bi):Promise<Choices>{
+ const r=await caseCall("trips?limit=100"),given=await caseCall("assign?limit=100");
+ const plates=new Map((given.ok&&Array.isArray(given.data)?given.data as Record<string,unknown>[]:[]).map(x=>[str(x.id),str(((x.fields??{}) as Record<string,unknown>).f1)]));
+ const l=(x:Record<string,unknown>)=>{const t=[plates.get(str(x.source_case)),str(((x.fields??{}) as Record<string,unknown>).f1)].filter(Boolean).join(" · ")||short(x.id);return b(t,t);};
+ return {[field]:{list:r.ok&&Array.isArray(r.data)?(r.data as Record<string,unknown>[]).map(x=>({v:short(x.id),l:l(x)})):null,other,
+  unread:b("The trips could not be read. Write the number carefully.","Les trajets n’ont pas pu être lus. Écrivez le numéro avec soin.")}};
+}
+/** A register whose create form offers choices read with its list. */
+const offering=(conn:Connector,choices:()=>Promise<{choices:Choices;start?:Record<string,string>}>):Connector=>({...conn,read:async()=>{
+ const [r,extra]=await Promise.all([conn.read!(),choices()]);
+ return r.phase==="ready"?{...r,ctx:{...((r.ctx as object|undefined)??{}),...extra}}:r;
+}});
+/** Dispatched assignments that no trip follows yet stand first: "Start a trip" begins with the assignment and the time it is now. */
+const tripsToStart=(conn:Connector):Connector=>({...conn,read:async()=>{
+ const [r,given,gone]=await Promise.all([conn.read!(),caseCall("assign?limit=100"),caseCall("trips?limit=100")]);
+ if(r.phase!=="ready"||!given.ok||!gone.ok||!Array.isArray(given.data)||!Array.isArray(gone.data))return r;
+ const rows_=notFollowed(given.data as Record<string,unknown>[],"SENT",gone.data as Record<string,unknown>[]).map((x):RegRow=>{
+  const f=(x.fields??{}) as Record<string,unknown>;
+  return {id:short(x.id),key:str(x.id),st:"OK",raw:x,at:str(x.updated_at)||null,log:[],patientRef:str(x.patient_ref)||undefined,mark:b("Not started","Pas encore parti"),
+   v:{f0:[short(x.id),str(f.f1),str(f.f4)].filter(Boolean).join(" · "),f1:"",f2:"",f3:"",f4:""}};
+ });
+ return {...r,rows:[...rows_,...r.rows],ctx:{...((r.ctx as object|undefined)??{}),fill:Object.fromEntries(rows_.map(x=>[x.key,{f0:x.id}]))}};
+}});
+/** The arrival and the receiver are written by the steps "Arrived" and "Hand over patient": the trip shows them in its own columns, never an empty arrival. */
+export const withArrival=(conn:Connector,clock:(at:number)=>string=facilityClock):Connector=>({...conn,read:async()=>{
+ const r=await conn.read!();
+ return r.phase!=="ready"?r:{...r,rows:r.rows.map(x=>{
+  const raw=(x.raw??{}) as Record<string,unknown>,at=Date.parse(str(raw.arrived_at)),who=str(raw.handover_note).replace(/^Received by \/ Reçu par : /,"");
+  return raw.screen!=="trips"?x:{...x,v:{...x.v,f2:x.v.f2||(Number.isNaN(at)?"":clock(at)),f4:who||x.v.f4}};})};
+}});
+const nowTime=()=>facilityClock(Date.now());
 /** Mark busy / Back and free: a manual availability (V921), with a reason when one is typed, shown on the board until the vehicle's next trip event. */
 const availability=(value:"BUSY"|"FREE")=>async(row:RegRow,input:Record<string,string|boolean>):Promise<ActResult>=>
  send("vehicles/"+row.key+"/availability",{availability:value,reason:note(input)});
-const boardWired:Connector={...board_,act:{a0:availability("BUSY"),a1:availability("FREE"),a2:fleetStep("OUT"),a3:returnToService}};
-export const TRANSPORT:Connectors={board:boardWired,
- trequest:askers(withPatient(withCases(trequest,"trequest",io,{patient:linkedPatient}),"f0")),
- assign:withCases(assignWaiting,"assign",io,{facts:assignmentFacts}),
- trips:{...withCases(trips,"trips",io,{facts:tripFacts,note:handoverNote}),actFields:(_row,step)=>step==="a2"?HANDOVER:[]},
- exceptions:withCases(exceptions,"exceptions",io),
- fleet,checks,tripcost};
+const boardWired:Connector={...board_,quick:["a0","a1"],act:{a0:availability("BUSY"),a1:availability("FREE"),a2:fleetStep("OUT"),a3:returnToService}};
+/** The rights the service asks for (TransportRegisterService, TransportFleetService): a step of another job is not offered, so nobody presses into a refusal. */
+const DISPATCH="m25:dispatch",CREW="m25:respond",COST="m25:cost";
+export const TRANSPORT:Connectors={board:{...boardWired,rights:{act:{a0:DISPATCH,a1:DISPATCH,a2:DISPATCH,a3:DISPATCH}}},
+ trequest:{...askers(withPatient(withCases(trequest,"trequest",io,{patient:linkedPatient}),"f0")),rights:{act:{a0:DISPATCH,a1:"m25:cancel"}},quick:["a0"],start:()=>({f4:nowTime()})},
+ assign:{...withCases(assignWaiting,"assign",io,{facts:assignmentFacts}),rights:{create:"m25:assign",act:{a0:CREW,a1:DISPATCH}},quick:["a1"]},
+ trips:{...tripsToStart(withArrival(withCases(trips,"trips",io,{facts:tripFacts,note:handoverNote}))),rights:{create:CREW,act:{a0:"m25:track",a1:"m25:arrive",a2:"m25:handover"}},quick:["a1"],later:["f2","f3","f4"],start:()=>({f1:nowTime()}),actFields:(_row,step)=>step==="a2"?HANDOVER:[]},
+ exceptions:{...offering(withCases(exceptions,"exceptions",io),async()=>({choices:await tripChoices("f0",NONE)})),rights:{create:CREW,act:{a0:"m25:escalate",a1:"m25:resolve"}},later:["f2"]},
+ fleet:{...fleet,rights:{create:DISPATCH,act:{a0:DISPATCH,a1:DISPATCH}}},
+ checks:{...offering(checks,async()=>{const v=await rows("vehicles?limit=100",vehicleRow);return {choices:{f0:{...vehicleChoices(v).f1,other:b("This vehicle is not in the fleet: add it there first.","Ce véhicule n’est pas dans le parc : ajoutez-le d’abord.")}},start:oneVehicle(v,"f0")};}),rights:{create:CREW,act:{a0:CREW,a1:CREW,a2:DISPATCH}}},
+ tripcost:{...offering(tripcost,async()=>({choices:await tripChoices("f0",b("This number is not among the latest trips.","Ce numéro n’est pas parmi les derniers trajets."))})),money:["f2"],rights:{create:COST,act:{a0:COST,a1:COST}}}};

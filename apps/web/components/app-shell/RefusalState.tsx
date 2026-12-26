@@ -16,8 +16,8 @@ const TEXT:Record<RefusalKind,{en:[string,string];fr:[string,string]}>={
   fr:["Aucune période de travail active pour cet espace","Vérifiez votre planning auprès de votre responsable, puis actualisez cette page."]},
  setup:{en:["This module is not set up","A required service or setting is missing on this deployment. An administrator must complete the setup."],
   fr:["Ce module n’est pas configuré","Un service ou un paramètre requis manque sur ce déploiement. Un administrateur doit terminer la configuration."]},
- unreachable:{en:["The service cannot be reached","The service did not answer. Nothing was changed. Try again, and contact support if it continues."],
-  fr:["Le service est injoignable","Le service n’a pas répondu. Rien n’a été modifié. Réessayez et contactez l’assistance si le problème persiste."]},
+ unreachable:{en:["The service cannot be reached","The service did not answer in time. If you were saving, look first whether it is saved, then try again. Contact support if it continues."],
+  fr:["Le service est injoignable","Le service n’a pas répondu à temps. Si vous enregistriez, regardez d’abord si c’est enregistré, puis réessayez. Contactez l’assistance si le problème persiste."]},
  signin:{en:["Sign-in required","Your session is missing or has expired. Sign in with your hospital account."],
   fr:["Connexion requise","Votre session est absente ou a expiré. Connectez-vous avec votre compte hospitalier."]},
 };

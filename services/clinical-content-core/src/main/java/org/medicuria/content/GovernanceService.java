@@ -38,13 +38,24 @@ public class GovernanceService {
  // ------------------------------------------------------------------ facility settings
  /** Who may write and approve the prescribing rule package: shared by three jobs (the default), or the medical directors alone. */
  public static final String THREE_JOBS="THREE_JOBS",MEDICAL_DIRECTORS="MEDICAL_DIRECTORS";
- /** rulePackageApproval is optional: a caller that does not send it leaves the value as it is. */
- public record SettingsRequest(int competencyMaxDays,int approvalMaxDays,int expectedRevision,String rulePackageApproval){}
- private record Limits(int competency,int approval,int revision,String rulePackageApproval){}
+ /** rulePackageApproval and governanceDecider are optional: a caller that does not send one leaves the value as it is. */
+ public record SettingsRequest(int competencyMaxDays,int approvalMaxDays,int expectedRevision,String rulePackageApproval,String governanceDecider){
+  public SettingsRequest(int competencyMaxDays,int approvalMaxDays,int expectedRevision,String rulePackageApproval){this(competencyMaxDays,approvalMaxDays,expectedRevision,rulePackageApproval,null);}
+ }
+ private record Limits(int competency,int approval,int revision,String rulePackageApproval,String decider){}
+ /** Who decides a governance review: the medical director (default), the hospital director, or either. */
+ public static final String MEDICAL_DIRECTOR="MEDICAL_DIRECTOR",HOSPITAL_DIRECTOR="HOSPITAL_DIRECTOR",EITHER="EITHER";
+ private static final Set<String> DECIDERS=Set.of(MEDICAL_DIRECTOR,HOSPITAL_DIRECTOR,EITHER);
+ /** The job for which this person may decide under a choice, or null. It is stamped on the decision, and the database checks it again. */
+ static String decidesAs(Set<String> grants,String decider){
+  if(grants.contains(Perm.GOV_DECIDE)&&!HOSPITAL_DIRECTOR.equals(decider))return MEDICAL_DIRECTOR;
+  if(grants.contains(Perm.GOV_DECIDE_DIRECTOR)&&!MEDICAL_DIRECTOR.equals(decider))return HOSPITAL_DIRECTOR;
+  return null;
+ }
  /** The caller is inside the facility scope. */
  private Limits limits(){
-  var r=db.rows("SELECT competency_max_days,approval_max_days,revision,rule_package_approval FROM medicuria_content.governance_settings ORDER BY revision DESC LIMIT 1");
-  return r.isEmpty()?new Limits(1096,366,0,THREE_JOBS):new Limits(((Number)r.getFirst().get("competencyMaxDays")).intValue(),((Number)r.getFirst().get("approvalMaxDays")).intValue(),((Number)r.getFirst().get("revision")).intValue(),(String)r.getFirst().get("rulePackageApproval"));
+  var r=db.rows("SELECT competency_max_days,approval_max_days,revision,rule_package_approval,governance_decider FROM medicuria_content.governance_settings ORDER BY revision DESC LIMIT 1");
+  return r.isEmpty()?new Limits(1096,366,0,THREE_JOBS,MEDICAL_DIRECTOR):new Limits(((Number)r.getFirst().get("competencyMaxDays")).intValue(),((Number)r.getFirst().get("approvalMaxDays")).intValue(),((Number)r.getFirst().get("revision")).intValue(),(String)r.getFirst().get("rulePackageApproval"),(String)r.getFirst().get("governanceDecider"));
  }
  /** The value in force, for the rule packages. The caller is inside the facility scope. */
  static String rulePackageApproval(Db db){
@@ -56,31 +67,48 @@ public class GovernanceService {
   db.jdbc.queryForList("SELECT pg_advisory_xact_lock_shared(hashtextextended(?,0))::text",lockName(a,"settings",""));
   return rulePackageApproval(db);
  }
- private static Map<String,Object> view(Limits l){return m("competencyMaxDays",l.competency(),"approvalMaxDays",l.approval(),"rulePackageApproval",l.rulePackageApproval(),"revision",l.revision());}
- public Map<String,Object> settings(Actor a){if(!a.grants().contains(Perm.GOV_READ))a.require(Perm.GOV_SETTINGS);return db.scoped(a,()->view(limits()));}
+ /** The may... values tell the page which steps to offer to this person (mayDecide: or to say who it waits for). Each command checks its right again. */
+ private static Map<String,Object> view(Actor a,Limits l){
+  Set<String> g=a.grants();
+  Map<String,Object> v=values(a,l);
+  v.put("maySubmit",g.contains(Perm.GOV_SUBMIT));
+  v.put("mayConfirmCompetency",g.contains(Perm.COMPETENCY_VERIFY)||(g.contains(Perm.GOV_DECIDE)&&!MEDICAL_DIRECTOR.equals(l.decider())));
+  v.put("mayRevokeCompetency",g.contains(Perm.GOV_REVOKE));
+  v.put("mayRevokeDecision",g.contains(Perm.GOV_REVOKE)||(g.contains(Perm.GOV_DECIDE_DIRECTOR)&&decidesAs(g,l.decider())!=null));
+  v.put("mayChangeSettings",g.contains(Perm.GOV_SETTINGS)||g.contains(Perm.COMPETENCY_VERIFY));
+  return v;
+ }
+ private static Map<String,Object> values(Actor a,Limits l){return m("governanceDecider",l.decider(),"mayDecide",decidesAs(a.grants(),l.decider())!=null,"competencyMaxDays",l.competency(),"approvalMaxDays",l.approval(),"rulePackageApproval",l.rulePackageApproval(),"revision",l.revision());}
+ public Map<String,Object> settings(Actor a){if(!a.grants().contains(Perm.GOV_READ))a.require(Perm.GOV_SETTINGS);return db.scoped(a,()->view(a,limits()));}
  /** Applies to new records at once. Records already made keep their own dates. */
  public Reply putSettings(Actor a,UUID cmd,SettingsRequest r){
   if(!a.grants().contains(Perm.COMPETENCY_VERIFY))a.require(Perm.GOV_SETTINGS);
   return db.command(a,cmd,"GOV_SETTINGS",r,()->{
    if(r.competencyMaxDays()<1||r.competencyMaxDays()>1096||r.approvalMaxDays()<1||r.approvalMaxDays()>366)throw new Violation("invalid_validity");
    if(r.rulePackageApproval()!=null&&!THREE_JOBS.equals(r.rulePackageApproval())&&!MEDICAL_DIRECTORS.equals(r.rulePackageApproval()))throw new Violation("invalid_rule_package_approval");
+   if(r.governanceDecider()!=null&&!DECIDERS.contains(r.governanceDecider()))throw new Violation("invalid_governance_decider");
    lock(a,"settings","");
    Limits before=limits();
    if(before.revision()!=r.expectedRevision())throw new Violation("stale_version");
    String mode=r.rulePackageApproval()==null?before.rulePackageApproval():r.rulePackageApproval();
+   String decider=r.governanceDecider()==null?before.decider():r.governanceDecider();
+   // Nobody gives themselves the decision: a person who would decide under the new choice, and does not now, cannot make that choice.
+   if(decidesAs(a.grants(),decider)!=null&&decidesAs(a.grants(),before.decider())==null)throw new Violation("own_access_forbidden");
    int next=r.expectedRevision()+1;
-   db.jdbc.update("INSERT INTO medicuria_content.governance_settings(cell_id,facility_id,revision,competency_max_days,approval_max_days,actor_id,changed_at,rule_package_approval) VALUES (?,?,?,?,?,?,?,?)",
-    a.cell(),a.facility(),next,r.competencyMaxDays(),r.approvalMaxDays(),a.id(),Timestamp.from(db.clock.instant()),mode);
+   db.jdbc.update("INSERT INTO medicuria_content.governance_settings(cell_id,facility_id,revision,competency_max_days,approval_max_days,actor_id,changed_at,rule_package_approval,governance_decider) VALUES (?,?,?,?,?,?,?,?,?)",
+    a.cell(),a.facility(),next,r.competencyMaxDays(),r.approvalMaxDays(),a.id(),Timestamp.from(db.clock.instant()),mode,decider);
    db.audit(a,cmd,"GOVERNANCE_SETTINGS",a.facility(),"CHANGE",null,"CHANGED",next,m("competencyMaxDays",r.competencyMaxDays(),"approvalMaxDays",r.approvalMaxDays(),
-    "rulePackageApproval",mode,"rulePackageApprovalBefore",before.rulePackageApproval()));
-   return new Reply(200,view(limits()));
+    "rulePackageApproval",mode,"rulePackageApprovalBefore",before.rulePackageApproval(),"governanceDecider",decider,"governanceDeciderBefore",before.decider()));
+   return new Reply(200,view(a,limits()));
   });
  }
 
  // ------------------------------------------------------------------ competency
  public Reply confirmCompetency(Actor a,UUID cmd,CompetencyRequest r){
-  a.require(Perm.COMPETENCY_VERIFY);
+  // Where the hospital director decides, the medical director confirms that person's competence: the director cannot do it for themselves.
+  if(!a.grants().contains(Perm.GOV_DECIDE))a.require(Perm.COMPETENCY_VERIFY);
   return db.command(a,cmd,"GOV_COMPETENCY",r,()->{
+   if(!a.grants().contains(Perm.COMPETENCY_VERIFY)&&MEDICAL_DIRECTOR.equals(limits().decider()))throw new Violation("permission_denied");
    if(r.reviewerId()==null)throw new Violation("malformed_request");
    if(a.id().equals(r.reviewerId()))throw new Violation("approver_must_be_independent");
    if(r.validForDays()<1||r.validForDays()>limits().competency())throw new Violation("invalid_validity");
@@ -121,11 +149,12 @@ public class GovernanceService {
  }
  /** The reviewer is the signed-in person. The digest is sent back so a decision never lands on other material than the person read. */
  public Reply decide(Actor a,UUID cmd,UUID id,DecisionRequest r){
-  a.require(Perm.GOV_DECIDE);
+  if(!a.grants().contains(Perm.GOV_DECIDE_DIRECTOR))a.require(Perm.GOV_DECIDE);
   return db.command(a,cmd,"GOV_DECIDE|"+id,r,()->{
    Map<String,Object> s=db.one("SELECT * FROM medicuria_content.governance_submissions WHERE id=?",id);
    lock(a,(String)s.get("moduleId"),(String)s.get("workflow"));
    if(a.id().equals(s.get("authorId")))throw new Violation("reviewer_must_be_independent");
+   String as=deciding(a);
    if(!s.get("materialDigest").equals(r.materialDigest()))throw new Violation("stale_version");
    if(!latest(s))throw new Violation("invalid_transition");
    if(r.approve()&&(r.validForDays()<1||r.validForDays()>limits().approval()))throw new Violation("invalid_validity");
@@ -138,20 +167,30 @@ public class GovernanceService {
    if(competency.isEmpty())throw new Violation("competency_required");
    UUID did=UUID.randomUUID();
    db.jdbc.update(c->{
-    var p=c.prepareStatement("INSERT INTO medicuria_content.governance_decisions(id,cell_id,facility_id,submission_id,competency_id,material_digest,reviewer_id,decision,conditions,rationale,evidence_refs,decided_at,expires_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)");
-    Object[] v={did,a.cell(),a.facility(),id,competency.getFirst().get("id"),r.materialDigest(),a.id(),r.approve()?"APPROVE":"REJECT",conditions,rationale,null,Timestamp.from(now),r.approve()?Timestamp.from(now.plus(Duration.ofDays(r.validForDays()))):null};
+    var p=c.prepareStatement("INSERT INTO medicuria_content.governance_decisions(id,cell_id,facility_id,submission_id,competency_id,material_digest,reviewer_id,decision,conditions,rationale,evidence_refs,decided_at,expires_at,decided_as) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
+    Object[] v={did,a.cell(),a.facility(),id,competency.getFirst().get("id"),r.materialDigest(),a.id(),r.approve()?"APPROVE":"REJECT",conditions,rationale,null,Timestamp.from(now),r.approve()?Timestamp.from(now.plus(Duration.ofDays(r.validForDays()))):null,as};
     for(int i=0;i<v.length;i++)if(i==10)p.setArray(11,c.createArrayOf("text",evidence));else p.setObject(i+1,v[i]);
     return p;
    });
-   db.audit(a,cmd,"GOVERNANCE_DECISION",did,r.approve()?"APPROVE":"REJECT","SUBMITTED",r.approve()?"APPROVED":"REJECTED",1,m("submissionId",id.toString(),"moduleId",s.get("moduleId"),"materialDigest",r.materialDigest()));
+   db.audit(a,cmd,"GOVERNANCE_DECISION",did,r.approve()?"APPROVE":"REJECT","SUBMITTED",r.approve()?"APPROVED":"REJECTED",1,m("submissionId",id.toString(),"moduleId",s.get("moduleId"),"materialDigest",r.materialDigest(),"decidedAs",as));
    return new Reply(201,submission(id));
   });
+ }
+ /** The job this person decides for, under the hospital's choice in force; a change of the choice waits until this command has ended. */
+ private String deciding(Actor a){
+  db.jdbc.queryForList("SELECT pg_advisory_xact_lock_shared(hashtextextended(?,0))::text",lockName(a,"settings",""));
+  String as=decidesAs(a.grants(),limits().decider());
+  if(as==null)throw new Violation("decider_other_job");
+  return as;
  }
  public Reply revokeDecision(Actor a,UUID cmd,UUID id,RevokeRequest r){return revoke(a,cmd,id,r,"governance_decisions","GOVERNANCE_DECISION");}
  /** Withdraws a competence or a similar record, with a reason. The row is kept and can be withdrawn only once. */
  private Reply revoke(Actor a,UUID cmd,UUID id,RevokeRequest r,String table,String type){
-  a.require(Perm.GOV_REVOKE);
+  boolean decision="governance_decisions".equals(table);
+  if(!decision||!a.grants().contains(Perm.GOV_DECIDE_DIRECTOR))a.require(Perm.GOV_REVOKE);
   return db.command(a,cmd,type+"_REVOKE|"+id,r,()->{
+   // Taking a decision back belongs to the job that decides.
+   if(decision&&!a.grants().contains(Perm.GOV_REVOKE))deciding(a);
    String why=text(r.reason(),500,"reason_required");
    db.one("SELECT id FROM medicuria_content."+table+" WHERE id=?",id);
    if(db.jdbc.update("UPDATE medicuria_content."+table+" SET revoked_at=?,revoked_by=?,revoke_reason=? WHERE id=? AND revoked_at IS NULL",Timestamp.from(db.clock.instant()),a.id(),why,id)!=1)throw new Violation("invalid_transition");

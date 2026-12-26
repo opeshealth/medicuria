@@ -5,6 +5,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # name -> reason. A reason is mandatory; a file that merely fails does not belong here.
 NOT_TESTS = {
     "checkpoint_current.py": "imported helper for the v0.17-v0.25 checkpoint tests",
+    "one_press_harness.mjs": "imported helper of reception_one_press.test.mjs and triage_one_press.test.mjs",
 }
 # name -> reason. Real tests that no workflow can run as they stand. Each entry is a debt with a named cause,
 # not a pass: fix the cause, wire the file into a workflow and delete the entry. Never add a file here to hide

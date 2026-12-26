@@ -88,8 +88,11 @@ final class ClinicalReadAuditRuntimeScopePgIntegrationTest {
  }
  @Test void rowSecurityStaysForcedWithOneInsertPolicyForTheRuntimeOnly()throws Exception{
   assertEquals(1,count("SELECT count(*) FROM pg_class WHERE oid='public.clinical_read_audit'::regclass AND relrowsecurity AND relforcerowsecurity"));
-  assertEquals(1,count("SELECT count(*) FROM pg_policies WHERE schemaname='public' AND tablename='clinical_read_audit'"));
-  assertEquals(1,count("SELECT count(*) FROM pg_policies WHERE schemaname='public' AND tablename='clinical_read_audit' AND cmd='INSERT' AND roles='{medicuria_clinical_runtime}'::name[]"));
+  assertEquals(1,count("SELECT count(*) FROM pg_policies WHERE schemaname='public' AND tablename='clinical_read_audit' AND permissive='PERMISSIVE'"));
+  // R1453 only narrows: the director's reading is refused while the hospital has not opened it.
+  assertEquals(1,count("SELECT count(*) FROM pg_policies WHERE schemaname='public' AND tablename='clinical_read_audit' AND permissive='RESTRICTIVE' AND policyname='clinical_read_audit_director'"));
+  assertEquals(1,count("SELECT count(*) FROM pg_policies WHERE schemaname='public' AND tablename='clinical_read_audit' AND permissive='RESTRICTIVE'"));
+  assertEquals(1,count("SELECT count(*) FROM pg_policies WHERE schemaname='public' AND tablename='clinical_read_audit' AND permissive='PERMISSIVE' AND cmd='INSERT' AND roles='{medicuria_clinical_runtime}'::name[]"));
   assertEquals(1,count("SELECT count(*) FROM information_schema.role_table_grants WHERE table_schema='public' AND table_name='clinical_read_audit' AND grantee<>(SELECT tableowner FROM pg_tables WHERE schemaname='public' AND tablename='clinical_read_audit')"));
   assertEquals(1,count("SELECT count(*) FROM information_schema.role_table_grants WHERE table_schema='public' AND table_name='clinical_read_audit' AND grantee='medicuria_clinical_runtime' AND privilege_type='INSERT'"));
  }

@@ -14,10 +14,10 @@ const TEXT={
 
 /**
  * The patient's live queue status in the portal (M03 calling): "Queue number N, please go to door X" while they are called, otherwise the number
- * they hold today. Renders nothing when the portal has no queue-call source (queue_status_unavailable) or the patient holds no number:
- * a missing status is never shown as "not called".
+ * they hold today. When the portal has no queue-call source (queue_status_unavailable) it says that the number is not shown here (`notHere`);
+ * when the patient holds no number or the read fails it renders nothing: a missing status is never shown as "not called".
  */
-export function QueueCallBanner({lang,subject}:{lang:"en"|"fr";subject:string}){
+export function QueueCallBanner({lang,subject,notHere}:{lang:"en"|"fr";subject:string;notHere:string}){
  const t=TEXT[lang];
  const [status,setStatus]=useState<Status|null>(null),[live,setLive]=useState(true);
  const load=useCallback(async()=>{
@@ -28,6 +28,7 @@ export function QueueCallBanner({lang,subject}:{lang:"en"|"fr";subject:string}){
  },[subject]);
  useEffect(()=>{void load();},[load]);
  useAutoRefresh(load,live,15_000);
+ if(!live)return <p className={styles.note} role="status"><span><Ticket aria-hidden="true"/> {notHere}</span></p>;
  if(!status)return null;
  if(status.call)return <p className={styles.note} role="alert"><span><BellRing aria-hidden="true"/> <strong>{t.called}</strong> · {callText(lang,status.call)}</span></p>;
  if(status.queueNumber)return <p className={styles.note} role="status"><span><Ticket aria-hidden="true"/> {t.number}: <strong>{status.queueNumber}</strong></span></p>;

@@ -3,7 +3,7 @@ import {serverMessage} from "../../lib/clinical/server-message";
 import {showTime} from "../../lib/facility-profile";
 import type {Row} from "../../lib/integrations/client";
 import type {Tone} from "../dashboards/kit";
-import type {StaffList} from "../notes/use-staff-names";
+import {colleague,type StaffList} from "../notes/use-staff-names";
 import {stateWord} from "../reliability/state-words";
 
 export const productName=(x:Row)=>x.api_code+" "+x.api_version;
@@ -39,7 +39,7 @@ export function statusTone(code:unknown):Tone|undefined{
 
 /** The registered name of a member of staff. An identifier is never shown in its place. */
 export function personName(list:StaffList,id:unknown,lang:"en"|"fr"):string{
- const found=typeof id==="string"?list.people.find(p=>p.practitionerId.toLowerCase()===id.toLowerCase()):undefined;
+ const found=typeof id==="string"?colleague(list,id):undefined;
  return found?.displayName??(lang==="fr"?"Nom non disponible":"Name not available");
 }
 

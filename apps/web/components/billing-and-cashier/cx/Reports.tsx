@@ -23,7 +23,7 @@ import {useSidebarRoutes} from "../../app-shell/ShellControls";
 import {Actions,Badge,Btn,Card,Chart,Cols,Donut,Form,Grid2,HBars,Head,Kpis,Line,Note,Page,Tabs,useToast} from "./Kit";
 import type {Act,Field} from "./Kit";
 import {hoursOf} from "../../../lib/billing-and-cashier/receipt-state";
-import {mainTotals,totalsOf} from "../../../lib/billing-and-cashier/totals";
+import {mainTotals,receiptsToday,totalsOf} from "../../../lib/billing-and-cashier/totals";
 import type {CurrencyTotals} from "../../../lib/billing-and-cashier/totals";
 import {catOf,listOf,numv,stateWord,str,useFmt,useGet,useTenders} from "./data";
 import {refusal} from "./CashierDesk";
@@ -96,7 +96,9 @@ function PaperPage({page,title,code,onClose}:{page:string;title:string;code:stri
 }
 /** Money by drawn service category, as the service shares each payment over the categories of the bill it paid. */
 function byCategory(t:CurrencyTotals|undefined,w:(s:string)=>string):[string,number][]{
- return Object.entries((t?.byCategory??[]).reduce<Record<string,number>>((m,x)=>{const k=w(catOf(x.category));m[k]=(m[k]??0)+x.amountMinor;return m;},{})).sort((a,b)=>b[1]-a[1]);
+ // A deposit has no service yet: it stands under its own name, so the parts add up to the money received.
+ const parts=[...(t?.byCategory??[]).map(x=>({name:w(catOf(x.category)),amountMinor:x.amountMinor})),...(t?.todayDepositsMinor?[{name:w("Deposits"),amountMinor:t.todayDepositsMinor}]:[])];
+ return Object.entries(parts.reduce<Record<string,number>>((m,x)=>{m[x.name]=(m[x.name]??0)+x.amountMinor;return m;},{})).sort((a,b)=>b[1]-a[1]);
 }
 const NO_SERVICE="Not available yet: payments do not carry the service they paid for.";
 function ByService(){
@@ -108,13 +110,15 @@ function ByService(){
   <Chart wide title={w("Top items")} sub={w("By money")}><HBars rows={[]} fmt={money} none={w(NO_SERVICE)}/></Chart></Grid2>;
 }
 /** Money received in the main currency, added up by the service over whole days (never from a list that stops at 200). */
-function usePays(days=1){const pays=useGet<unknown>("payments/totals",{days});const t=mainTotals(totalsOf(pays.data));return {pays,t,cur:t?.currency??""};}
+function usePays(days=1){const pays=useGet<unknown>("payments/totals",{days});const t=mainTotals(totalsOf(pays.data));const {digits}=useBilling();
+ // Nothing received yet is 0 in the hospital's only currency, as on My work and the Cashier desk, never a dash.
+ const all=Object.keys(digits);return {pays,t,cur:t?.currency??(pays.data&&all.length===1?all[0]:"")};}
 function Today(){
  const w=useW();const f=useFmt();const {currencyName}=useBilling();const {pays,cur,t}=usePays(7);
  if(pays.failure)return <Note tone="urg">{w("The billing service is not answering")}</Note>;
- const cats=byCategory(t,w);const days=t?.byDay??[],got=t?.todayMinor??0,count=t?.todayReceipts??0,yest=days.length>1?days[days.length-2].amountMinor:0;
+ const cats=byCategory(t,w);const days=t?.byDay??[],got=t?.receivedMinor??0,back=t?.givenBackMinor??0,count=t?receiptsToday([t]):0,yest=days.length>1?days[days.length-2].amountMinor:0;
  return <>
-  <Kpis items={[{t:w("Money received"),v:f.money(got,cur),icon:<Banknote/>,tone:"ok"},{t:w("Receipts"),v:String(count),icon:<ReceiptText/>},
+  <Kpis items={[{t:w("Money received"),v:f.money(got,cur),sub:back>0?w("Given back")+": "+f.money(back,cur):undefined,icon:<Banknote/>,tone:"ok"},{t:w("Receipts"),v:String(count),icon:<ReceiptText/>},
    {t:w("Average receipt"),v:count?f.money(Math.round(got/count),cur):"—",icon:<Calculator/>},{t:w("Against yesterday"),v:yest?(got>=yest?"+":"")+Math.round((got/yest-1)*100)+"%":"—",icon:<TrendingUp/>,tone:got>=yest?"ok":"warn"}]}/>
   <Grid2>
    <Chart wide title={w("Money received, last 7 days")} sub={w("Today is darker")}><Cols label={w("Last 7 days")} rows={days.map(x=>[x.day.slice(8)+"/"+x.day.slice(5,7),x.amountMinor])} fmt={n=>f.money(n,cur)} short={n=>f.short(n,cur)} lastIsNow/></Chart>
@@ -124,15 +128,15 @@ function Today(){
  </>;
 }
 function ByWay(){
- const w=useW();const f=useFmt();const tenders=useTenders();const {pays,cur,t}=usePays();
+ const w=useW();const f=useFmt();const {currencyName}=useBilling();const tenders=useTenders();const {pays,cur,t}=usePays();
  if(pays.failure)return <Note tone="urg">{w("The billing service is not answering")}</Note>;
  // Cash is counted at the till, not checked on a statement: it is left out of the checked chart, as drawn.
  const byWay=t?.byTender??[],outside=byWay.filter(x=>x.kind!=="CASH");
  const checked=([[w("Checked by supervisor"),outside.reduce((s,x)=>s+x.checkedMinor,0)],[w("Waiting to be checked"),outside.reduce((s,x)=>s+x.toCheckMinor,0)]] as [string,number][]).filter(x=>x[1]>0);
- const ways=Object.entries(byWay.reduce<Record<string,number>>((m,x)=>{const k=tenders.name(x.tenderCode);m[k]=(m[k]??0)+x.amountMinor;return m;},{}));
+ const ways=Object.entries([...byWay,...(t?.depositsByTender??[])].reduce<Record<string,number>>((m,x)=>{const k=tenders.name(x.tenderCode);m[k]=(m[k]??0)+x.amountMinor;return m;},{}));
  return <>
-  <Grid2><Chart title={w("Share by way of paying")} sub={w("Today")}><Donut rows={ways} label={w("Money by way of paying")} fmt={n=>f.money(n,cur)} short={n=>f.short(n,cur)} unit={cur} none={w("Nothing yet")}/></Chart>
-   <Chart title={w("Checked and not yet checked")} sub={w("Payments made outside the till")}><Donut rows={checked} label={w("Checked payments")} fmt={n=>f.money(n,cur)} short={n=>f.short(n,cur)} unit={cur} none={w("Nothing yet")}/></Chart></Grid2>
+  <Grid2><Chart title={w("Share by way of paying")} sub={w("Today")}><Donut rows={ways} label={w("Money by way of paying")} fmt={n=>f.money(n,cur)} short={n=>f.short(n,cur)} unit={currencyName(cur)} none={w("Nothing yet")}/></Chart>
+   <Chart title={w("Checked and not yet checked")} sub={w("Payments made outside the till")}><Donut rows={checked} label={w("Checked payments")} fmt={n=>f.money(n,cur)} short={n=>f.short(n,cur)} unit={currencyName(cur)} none={w("Nothing yet")}/></Chart></Grid2>
   <Card title={w("Totals")}>{ways.map(([n,x])=><Line key={n} a={n} b={f.money(x,cur)}/>)}<Line a={w("Total")} b={f.money(ways.reduce((s,x)=>s+x[1],0),cur)} t/></Card>
  </>;
 }
@@ -205,7 +209,7 @@ function InsuranceCharts(){
 /** The drawn documents that are made from a chosen record: each action calls PrintApi for its copy and shows it in the drawn Preview (Preview is slice S10's; it is called, not edited). A record the service refuses sends its code back to the form.
  *  As drawn only the form of the chosen Preview button shows; with the setting reports_show_print_shortcuts every form has its own button here. */
 function DrawnDocActs({open,setOpen,shortcuts}:{open:string|null;setOpen:(x:string|null)=>void;shortcuts:boolean}){
- const w=useW();const f=useFmt();const pr=usePrint();const toast=useToast();
+ const w=useW();const f=useFmt();const pr=usePrint();const toast=useToast();const flow=useBillingFlow();
  // The chosen form opens under a long list: it is brought into view and its first field takes the focus.
  const box=useRef<HTMLDivElement>(null);
  useEffect(()=>{if(!open)return;box.current?.scrollIntoView({block:"center"});box.current?.querySelector<HTMLElement>(".cx-form input,.cx-form select,.cx-form button")?.focus({preventScroll:true});},[open]);
@@ -221,7 +225,9 @@ function DrawnDocActs({open,setOpen,shortcuts}:{open:string|null;setOpen:(x:stri
  const coverageFor=async(accountId:string,kind?:string)=>{const r=await call<R>("GET","accounts/"+accountId+"/clearance");
   if(!r.ok)return {error:r.code};const covs=listOf(r.data.coverages).filter(x=>!kind||(str(x.kind)===kind&&str(x.status)==="APPROVED"));
   return covs.length?{id:str(covs[0].coverageId)}:{error:"not_found"};};
- const docAct=(aid:string,label:string,path:(o:Record<string,string>)=>string,fields:Field[],extra?:(o:Record<string,string>)=>Promise<string>):Act=>({id:aid,label:w(label),icon:<FileText aria-hidden="true"/>,
+ // Only a job with the print right makes these papers; the others see why the button is closed.
+ const noPrint=flow.can("m19:print")?undefined:w("Your job does not print these papers.");
+ const docAct=(aid:string,label:string,path:(o:Record<string,string>)=>string,fields:Field[],extra?:(o:Record<string,string>)=>Promise<string>):Act=>({id:aid,label:w(label),icon:<FileText aria-hidden="true"/>,disabled:noPrint,
   form:{title:w(label),ok:w("Preview and print"),icon:<Printer aria-hidden="true"/>,fields,onChange:(k,v)=>{if(k==="inv")setInvForAlloc(v);},
    run:async o=>{if(extra){const m=await extra(o);if(m)return m;}
     const e=await pr.print(path(o),w(label),o.a?{from:new Date(o.a).toISOString(),until:new Date(o.b).toISOString()}:o.payer?{payerRef:o.payer}:o.view?{view:o.view}:o.cur?{currency:o.cur}:{});

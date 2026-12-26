@@ -24,6 +24,7 @@
    "valuePath": "triage_emergency_handover_same_person",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {

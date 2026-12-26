@@ -86,7 +86,7 @@ test("the doctor's encounter worklist is the drawn one and notes to sign stay on
 test("the drawn sidebar puts Stock requests under Help, resolved like any drawn item",()=>{
  const nav=JSON.parse(read("apps/web/lib/app-shell/role-nav.json"));
  assert.deepEqual(nav.drawn.R01.after,[{en:"Stock requests",fr:"Demandes de stock",icon:"Package",ids:["M22-S03"]}]);
- assert.deepEqual(nav.drawn.R01.sections.flatMap(s=>s.items.map(i=>i.en)),["Patient queue","Consultations","Appointments","Follow-ups","Inpatients","Ward & beds","Results inbox","Patients","Orders & prescriptions","Referrals","Clinical documents","Emergency","Transport requests","My workday","Tasks","Team & roster","Reports","Handover","Incidents"]); // Emergency and Transport requests: 24 December 2026, each only with its right
+ assert.deepEqual(nav.drawn.R01.sections.flatMap(s=>s.items.map(i=>i.en)),["Patient queue","Consultations","Appointments","Follow-ups","Inpatients","Ward & beds","Results inbox","Patients","Orders & prescriptions","Referrals","Clinical documents","Emergency","Transport requests","Health programmes","My workday","Tasks","Team & roster","Reports","Handover","Incidents"]); // Emergency and Transport requests: 24 December 2026, each only with its right; Health programmes: 25 December 2026
  const shell=read("apps/web/components/app-shell/AppShell.tsx");
  assert.match(shell,/const drawnAfter=drawn\?\.after\?\.flatMap\(drawnItem\)\?\?\[\];/);
  assert.match(shell,/data-drawn-after/);

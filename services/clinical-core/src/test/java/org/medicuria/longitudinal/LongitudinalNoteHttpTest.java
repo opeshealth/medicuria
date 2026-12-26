@@ -115,7 +115,8 @@ public final class LongitudinalNoteHttpTest {
    long rev=f.store.snapshot().revision;
    // no registry grant: the author holds every capability and the state machine allows it, but authority is unknown
    f.authorised.remove(A);
-   refused(f.write(TOKEN_A,"note.sign",n()));
+   var unsigned=f.write(TOKEN_A,"note.sign",n());status(unsigned,409);
+   ok(unsigned.body().contains("signing_authority_missing"),"the refusal names the signing right: "+unsigned.body());
    ok(f.store.snapshot().revision==rev,"unknown authority commits nothing");
    // a registry outage fails closed
    f.authorised.add(A);f.gateFails=true;

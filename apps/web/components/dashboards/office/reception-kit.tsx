@@ -382,7 +382,7 @@ export function receptionStage(a:Arrival):string{
 const awaitingSave=new Set<()=>void>();
 /** Call after a reception save answered 2xx (all of its steps): the forms whose save button was clicked are no longer edited. */
 export function markSaved(){for(const clear of [...awaitingSave])clear();awaitingSave.clear();}
-const SAVE_BUTTONS="[data-reception-run],[data-stock-draft],[data-reception-send-queue],[data-reception-save-patient],[data-reception-save-point],[data-reception-save],button[type=submit]";
+const SAVE_BUTTONS="[data-reception-run],[data-stock-draft],[data-reception-send-queue],[data-reception-save-patient],[data-reception-save-send],[data-reception-finish-rest],[data-reception-save-point],[data-reception-save],button[type=submit]";
 /**
  * Wraps a reception form: any typing or choice marks it edited. Cancel (data-reception-form-cancel) clears the mark at once; a save button
  * clears it only when the save succeeds (the save code calls markSaved() after its 2xx answer); a failed save keeps it edited.

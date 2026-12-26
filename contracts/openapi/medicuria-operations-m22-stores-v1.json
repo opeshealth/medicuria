@@ -4455,7 +4455,8 @@
               "type": "integer"
             }
           }
-        ]
+        ],
+        "description": "Deliveries held after receipt. confirmBy is set when the goods expire soon and wait for that person (setting short_dated_acceptance = OTHER_PERSON_CONFIRMS); shortDatedReason is what the receiver wrote."
       }
     },
     "/api/v1/operations/M22/stores/office/items/{itemId}/stock-card": {
@@ -5010,7 +5011,7 @@
             }
           }
         },
-        "description": "Release ends the inspection. While a recall, quarantine or excursion of the batch is open, the stock stays held by that record until it is closed; openRecallKind and openRecallReason in the answer (and in the list) say so.",
+        "description": "Release ends the inspection. While a recall, quarantine or excursion of the batch is open, the stock stays held by that record until it is closed; openRecallKind and openRecallReason in the answer (and in the list) say so. When confirmBy is set, only that person may release (short_dated_confirmation_needed for anyone else); any inspector may reject.",
         "operationId": "StockOfficeApi_post_intake_holds_holdId_decision",
         "x-required-permission": "m22:adjust",
         "parameters": [
@@ -6386,7 +6387,22 @@
           "StockOfficeFormsApi"
         ],
         "x-java-service-method": "service.staffOptions",
-        "x-required-permission": "m22:read"
+        "x-required-permission": "m22:read",
+        "description": "Active staff of the hospital with a current grant, as actorId and label. for=short-dated lists only the people the receiver may name for a delivery that expires soon, by the setting short_dated_acceptance; the caller is never in it, and it is empty when the receiver accepts alone. for=release lists the people who may release received goods (m22:adjust).",
+        "parameters": [
+          {
+            "name": "for",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "short-dated",
+                "release"
+              ]
+            }
+          }
+        ]
       }
     },
     "/api/v1/operations/M22/stores/office/forms/departments": {
@@ -7331,7 +7347,8 @@
                       "HOUSEKEEPING",
                       "LINEN",
                       "STATIONERY",
-                      "MAINTENANCE_SPARES"
+                      "MAINTENANCE_SPARES",
+                      "LABORATORY_SUPPLIES"
                     ]
                   },
                   "reorderPoint": {

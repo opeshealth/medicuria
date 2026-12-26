@@ -58,7 +58,13 @@ How settings work: [configuration](../04-configuration.md).
 
 ## Connections
 
-- Service: operations-core. Contract: 2 files, 46 operations.
+- Service: operations-core. Contract: 2 files, 47 operations.
+<!-- BEGIN FROM MODULE-MAP -->
+- Tables (23, in the database of operations-core, schema `medicuria_operations`): `notification_*`, `portal_sms_choices`.
+- Sends: none to other modules; messages to people.
+- Receives: notices from the modules named in this table; duty roster read from M24 and M02.
+- Code, web folders and first tests: [module map](../../architecture/MODULE-MAP.md).
+<!-- END FROM MODULE-MAP -->
 - Results, critical values, urgent patients, incidents and reminders come from the clinical services.
 - The roster comes from human resources (M24).
 

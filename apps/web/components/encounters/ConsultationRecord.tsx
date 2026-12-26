@@ -63,7 +63,7 @@ export function ConsultationRecord({patientId,encounterId,lang,onBack}:{patientI
  const base=`/api/clinical/longitudinal/${p}/${e}/`;
  const A=base+"audit?limit=100",NI=base+"note-index",DX=`/api/diagnoses/proxy/lineage/${e}`,MED=`/api/medication/proxy/patientOrders/${p}`,LAB=`/api/lab/proxy/patients/${p}/orders`;
  const IR=`/api/imaging/proxy/patients/${p}/requests`,IS=`/api/imaging/proxy/patients/${p}/results`;
- const obsUrls=VISIT_VITALS.map(([code])=>`${base}observations?code=${code}&limit=20`);
+ const obsUrls=VISIT_VITALS.map(([code])=>`${base}observations?code=${code}&limit=100`);
  const first=useReads([A,NI,DX,MED,LAB,IR,IS,...obsUrls]);
  const vitals=vitalRows(first,obsUrls),vitalPhases=obsUrls.map(u=>first[u]?.phase??"reading");
  const vitalsPhase=vitalPhases.includes("reading")?"reading":vitalPhases.includes("ready")?"ready":vitalPhases.every(x=>x==="denied")?"denied":"failed";
@@ -76,7 +76,8 @@ export function ConsultationRecord({patientId,encounterId,lang,onBack}:{patientI
  const visitLabs=(labs.data??[]).filter(o=>o.encounterId===e);
  const visitImg=(imaging??[]).filter(i=>i.encounterId===e);
  const signed=(noteIx.data??[]).filter(n=>!n.confidential&&/SIGNED/i.test(n.status));
- const latestSigned=signed[signed.length-1]??null;
+ // The note index comes in the order of its codes, not of time: the latest note is the one signed last.
+ const latestSigned=signed.reduce<(typeof signed)[number]|null>((a,n)=>!a||(Date.parse(n.signedAt??"")||0)>=(Date.parse(a.signedAt??"")||0)?n:a,null);
  const second=useReads([...visitMeds.map(m=>`/api/pharmacy/proxy/orders/${m.orderId}/dispenses`),...visitLabs.map(o=>`/api/lab/proxy/orders/${o.orderId}/results`),
   ...(latestSigned?[`${base}notes/${latestSigned.id}`]:[])]);
  const note=useParsed(second,latestSigned?`${base}notes/${latestSigned.id}`:null,parseNote);

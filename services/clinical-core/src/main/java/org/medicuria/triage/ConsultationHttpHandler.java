@@ -71,6 +71,8 @@ public final class ConsultationHttpHandler implements HttpHandler {
   default UUID open(TrustedAccessContext actor,ConsultationJdbc.Entry ticket,Set<UUID> finished,Instant now){return open(actor,ticket,now);}
   /** The consultation is finished and the hospital closes outpatient visits then (V1340). It never fails the finish. */
   default void finished(TrustedAccessContext actor,ConsultationJdbc.Entry ticket,Instant now){}
+  /** A colleague took the consultation over from {@code firstDoctor}: whoever answered for the visit as its doctor hands that over too. It never fails the takeover. */
+  default void takenOver(TrustedAccessContext actor,ConsultationJdbc.Entry ticket,UUID firstDoctor,Instant now){}
  }
  private volatile EncounterOpener opener;
  /** Without it START only changes the ticket, as before the first delivery. */
@@ -290,6 +292,8 @@ public final class ConsultationHttpHandler implements HttpHandler {
  private List<Map<String,Object>> rows(TrustedAccessContext a,ConsultationJdbc db,List<ConsultationJdbc.Entry> shown,Function<ConsultationJdbc.Entry,Optional<TriageAcuityPolicy.Label>> label,Instant now){
   // The day's arrival number (V484), so staff and the calling screen use the number the patient holds.
   var numbers=db.arrivalNumbers(shown);
+  // Without a reason from triage the doctor reads what the patient said at the desk.
+  var saidAtDesk=db.reasonsAtReception(shown.stream().filter(e->e.reasonForVisit()==null).toList());
   var sentIn=db.sentIn(shown);
   var returning=db.returning(shown);
   var patientNumbers=db.patientNumbers(shown.stream().map(ConsultationJdbc.Entry::patient).toList());
@@ -298,7 +302,7 @@ public final class ConsultationHttpHandler implements HttpHandler {
     "priorityRank",label.apply(e).map(TriageAcuityPolicy.Label::rank).orElse(null),"priorityLabelEn",label.apply(e).map(TriageAcuityPolicy.Label::labelEn).orElse(null),
     "priorityLabelFr",label.apply(e).map(TriageAcuityPolicy.Label::labelFr).orElse(null),"emergency",e.emergency(),"paymentState",e.paymentState(),
     "queuedAt",e.queuedAt(),"calledAt",e.calledAt(),"startedAt",e.startedAt(),"startedBy",e.startedBy(),"queueNumber",numbers.get(e.entryId()),
-    "reasonForVisit",e.reasonForVisit(),"triagedAt",e.triagedAt(),"pausedReason",e.pausedReason(),"pausedAt",e.pausedAt(),"sentInAt",sentIn.get(e.entryId()),
+    "reasonForVisit",e.reasonForVisit()!=null?e.reasonForVisit():saidAtDesk.get(e.entryId()),"triagedAt",e.triagedAt(),"pausedReason",e.pausedReason(),"pausedAt",e.pausedAt(),"sentInAt",sentIn.get(e.entryId()),
     // V1238: a patient who came back (returnTo: the doctor who saw them) or was sent on, and when a paused patient was back.
     "returnOf",returning.get(e.entryId())==null?null:returning.get(e.entryId()).of(),"returnTo",returning.get(e.entryId())==null?null:returning.get(e.entryId()).to(),
     "returnedAt",returning.get(e.entryId())==null?null:returning.get(e.entryId()).backAt(),
@@ -313,7 +317,8 @@ public final class ConsultationHttpHandler implements HttpHandler {
   var found=db.inConsultationBy(a.actorId());
   // One more than is shown was read: when it came back, the answer says that there are more.
   boolean truncated=found.size()>ConsultationJdbc.OWN_CONSULTATIONS;
-  var started=truncated?found.subList(0,ConsultationJdbc.OWN_CONSULTATIONS):found;
+  // The newest are kept; they are shown with the earliest started first.
+  var started=(truncated?found.subList(0,ConsultationJdbc.OWN_CONSULTATIONS):found).reversed();
   var allowed=coveredAll(a,started.stream().map(ConsultationJdbc.Entry::patient).toList(),now);
   var visible=started.stream().filter(e->allowed.contains(e.patient())).toList();
   var policy=visible.stream().anyMatch(e->e.priorityCode()!=null)?acuity.active(a).orElse(null):null;
@@ -490,6 +495,7 @@ public final class ConsultationHttpHandler implements HttpHandler {
   if(action.equals("START")&&open!=null&&current.revision()==expected&&(current.state().equals("WAITING")||current.state().equals("CALLED")))visit=open.open(a,current,db.finishedVisits(current),now);
   var done=db.act(a,entryId,action,expected,reason,command,visit,target,seen,now);
   if(action.equals("COMPLETE")&&open!=null&&!done.replay()&&done.encounterId()!=null&&!current.emergency()&&db.homeSettings().closeVisitAtFinish())open.finished(a,db.find(entryId),now);
+  if(action.equals("TAKE_OVER")&&open!=null&&!done.replay()&&done.encounterId()!=null&&current.startedBy()!=null)open.takenOver(a,current,current.startedBy(),now);
   send(x,200,map("entryId",entryId,"state",done.state(),"revision",done.revision(),"encounterId",done.encounterId(),"replay",done.replay()),rid);
  }
 }

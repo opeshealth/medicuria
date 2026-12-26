@@ -23,13 +23,15 @@ import {StockFormBar} from "./StockDrawnForms";
 import {HOME_QUEUES,HomeQueue,QueueHead,RoleHomeFigures,StockAgainstMovements,TAB_ICONS,IssuedToDepartments,useQueueCounts} from "./StockHomeQueues";
 import {PROCUREMENT_PAGES,STOCK_EXISTING,STOCK_HELP_STEPS,STOCK_SPEC,lastStockRecord,lastStockRole,rememberStockRecord,rememberStockRole,type StockHomeRole,type StockSpecPage} from "./stock-office-text";
 import {OFFICE_BASE} from "../stores/StockRequestQueue";
+import {stepHref} from "./open-step";
 import {OfficePriorityTag,OfficeStatusTag} from "../stores/OfficeTags";
 import {useHomeSeal} from "../../lib/nursing/home-seal";
 import {useFacilityProfile} from "../../lib/facility-profile";
-import {StockFindDialog,StockRing,stockActionWords,stockClassName,stockMoney,useStockDisplay} from "./StockOfficeShared";
+import {StockFindDialog,StockRing,stockActionWords,stockClassName,stockMoney,useStockDisplay,useStockUnitNames} from "./StockOfficeShared";
 import {HOME_WAIT,ask,askOnce,listRows,requestsOnce,unreadWords,type Unread} from "./stock-lists";
 import {OFFICE_STATUS} from "../../lib/stock-requests/labels";
-import {useStaffNames} from "../notes/use-staff-names";
+import {colleague,useStaffNames} from "../notes/use-staff-names";
+import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import {DrawnDialog} from "../drawn-work/DrawnKit";
 
 /** The drawn menu icons (Tabler in the drawing, the closest Lucide here). */
@@ -158,7 +160,7 @@ const KPI_ICONS:Record<HomeRole,Icon[]>={manager:[],auditor:[],requester:[],stor
 /** Home of each stock and purchasing job. Amounts in different currencies are never added together. */
 export function StockOfficeHome({user,area,profile}:{user:string|null;area:"M21"|"M22";profile?:string|null}){
  const lang=useLang();const w=HOME[lang];const role:HomeRole=area==="M21"?"procurement":profile==="R29M"?"manager":profile==="R29A"?"auditor":profile==="R29D"?"requester":"storekeeper";const seal=useHomeSeal();
- const staff=useStaffNames();
+ const staff=useStaffNames(),directory=useStaffDirectory();
  // S342/S355: remember the role for Help, and read the last record opened in this tab for Resume (after mount: sessionStorage).
  const [resume,setResume]=useState<{href:string;label:string}|null>(null);
  useEffect(()=>{rememberStockRole(role);setResume(lastStockRecord());},[role]);
@@ -170,7 +172,9 @@ export function StockOfficeHome({user,area,profile}:{user:string|null;area:"M21"
  // S344: a requester's title line names their department: the unit of their own requests (stock request service, scope=mine).
  const [mine,setMine]=useState<StockRequestSummary[]|null>(null);const [mineWhy,setMineWhy]=useState<Unread|null>(null);
  useEffect(()=>{if(role!=="requester")return;let live=true;ask(requestsOnce("mine")).then(r=>{if(live){setMine(r.value);setMineWhy(r.value?null:r.why??"failed");}});return ()=>{live=false;};},[role]);
- const department=mine&&mine.length?mine[0].unitCode:null;
+ // Departments by name, never by their code.
+ const unitName=useStockUnitNames(role!=="requester",lang);
+ const department=mine&&mine.length?unitName(mine[0].unitCode):null;
  // S344: a storekeeper's title line names their store: the latest keeper assignment naming them (forms/my-store). None: role alone.
  const [myStore,setMyStore]=useState<string|null>(null);
  useEffect(()=>{if(role!=="storekeeper"&&role!=="manager")return;let live=true;(async()=>{const {call}=await import("../../lib/facility-configuration/api");
@@ -197,7 +201,7 @@ export function StockOfficeHome({user,area,profile}:{user:string|null;area:"M21"
    return stockMoney(list.reduce((n,x)=>n+Number(x[field]??0),0),[...cur][0]||null,lang);};
   put(listRows("M22/stores/reports/reorder?limit=100"),r=>({low:r.filter(x=>x.belowReorderPoint===true).length}),"low");
   put(listRows("M22/stores/office/audit?limit=5"),a=>({activity:a.map(x=>({at:String(x.occurredAt??""),who:String(x.actor??""),ref:String(x.actorRef??""),
-   what:stockActionWords(String(x.action??""),lang)+(x.itemTitle?(lang==="fr"?" : ":": ")+String(x.itemTitle):"")}))}),"activity");
+   what:stockActionWords(String(x.action??""),lang)+(x.itemTitle&&!/\(audit subject\)$/.test(String(x.itemTitle))?(lang==="fr"?" : ":": ")+String(x.itemTitle):"")}))}),"activity");
   put(askOnce<R>("M22/stores/office/kpis"),k=>({outOfStock:k.outOfStockItems==null?null:Number(k.outOfStockItems),
    vitalOut:Array.isArray(k.vitalOut)?(k.vitalOut as R[]).map(x=>({itemId:String(x.itemId??""),title:String(x.title??"")})):null,
    stockValue:k.stockValueMinor==null?null:String(k.stockValueMinor),stockValueCurrency:String(k.stockValueCurrency??""),
@@ -224,7 +228,7 @@ export function StockOfficeHome({user,area,profile}:{user:string|null;area:"M21"
  const facilityZone=useFacilityProfile().timeZone;
  // S351: date and time of each activity line in the hospital time zone (setting), the person's name, and a phrase.
  const atText=(iso:string)=>{const d=new Date(iso);return isNaN(d.getTime())?iso:new Intl.DateTimeFormat(lang==="fr"?"fr-FR":"en-GB",{dateStyle:"short",timeStyle:"short",timeZone:facilityZone||undefined}).format(d);};
- const nameOf=(id:string)=>{if(!id)return "—";const p=staff.people.find(x=>x.practitionerId.toLowerCase()===id.toLowerCase());return p?.displayName??w.someone;};
+ const nameOf=(id:string)=>{if(!id)return "—";const p=colleague(staff,id);return p?.displayName||directory.find(id)?.displayName||w.someone;};
  const today=useMemo(()=>new Intl.DateTimeFormat(lang==="fr"?"fr-FR":"en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:facilityZone||undefined}).format(new Date()),[lang,facilityZone]);
  const rank=(r:StockRequestSummary)=>r.priority==="EMERGENCY"?0:r.priority==="URGENT"?1:2;
  const urgentFirst=(list:StockRequestSummary[]|null)=>list?[...list].sort((x,y)=>rank(x)-rank(y)||String(x.createdAt).localeCompare(String(y.createdAt))):null;
@@ -278,15 +282,15 @@ export function StockOfficeHome({user,area,profile}:{user:string|null;area:"M21"
  const wait=(why:Unread|null|undefined)=><div style={HOME_WAIT}><Line>{unreadWords(why??null,fr)}</Line></div>;
  const activity=role==="requester"?mine?.slice(0,5).map(x=>({at:x.submittedAt??x.createdAt,who:x.requestedBy,ref:x.requestedByName??"",what:x.requestNo+" · "+(OFFICE_STATUS[lang][x.status as keyof (typeof OFFICE_STATUS)["en"]]??x.status)}))??null:extra.activity;
  const activityWhy=role==="requester"?mineWhy:extra.why.activity;
- const takeNextHref=next?OFFICE_BASE+"/"+next.requestNo:null;
+ const takeNextHref=next?stepHref(OFFICE_BASE+"/"+next.requestNo,"next"):null; // opens the form, not only the record
  return <div className={seal.on?glassClass:undefined} style={seal.style}><StockShell><div data-stock-home={role}>
   <h1 id="my-work" className="visually-hidden">{lang==="fr"?"Mon travail":"My work"}</h1>
   <div className={css.homeTop}>
    <div className={css.welcome}><span>{w.welcome}</span><b>{user??""}</b><span>{w[role]}{role==="requester"&&department?" · "+department:""}{role!=="requester"&&myStore?" · "+myStore:""} · {today}</span></div>
    {role==="requester"?<Link className={cx("button-primary",css.big)} href="/workforce/stock-requests/new"><CirclePlus aria-hidden="true"/>{lang==="fr"?"Nouvelle demande":"New request"}</Link>
-    :role==="manager"||role==="auditor"?<Link className={cx("button-primary",css.big)} href={stockHref("approval-queue")}><Play aria-hidden="true"/>{lang==="fr"?"Prendre la prochaine approbation":"Take next approval"}</Link>
-    :role==="procurement"?<Link className={cx("button-primary",css.big)} href={stockHref("reorder")}><Play aria-hidden="true"/>{lang==="fr"?"Prendre le prochain achat":"Take next purchase"}</Link>
-    :takeNextHref?<Link className={cx("button-primary",css.big)} href={takeNextHref} onClick={()=>rememberStockRecord(takeNextHref,next!.requestNo)}><Play aria-hidden="true"/>{w.takeNext}</Link>
+    :role==="manager"||role==="auditor"?<Link className={cx("button-primary",css.big)} href={stepHref(stockHref("approval-queue"),"next")}><Play aria-hidden="true"/>{lang==="fr"?"Prendre la prochaine approbation":"Take next approval"}</Link>
+    :role==="procurement"?<Link className={cx("button-primary",css.big)} href={stepHref(stockHref("reorder"),"requisition")}><Play aria-hidden="true"/>{lang==="fr"?"Prendre le prochain achat":"Take next purchase"}</Link>
+    :takeNextHref?<Link className={cx("button-primary",css.big)} href={takeNextHref} onClick={()=>rememberStockRecord(OFFICE_BASE+"/"+next!.requestNo,next!.requestNo)}><Play aria-hidden="true"/>{w.takeNext}</Link>
     :<button type="button" className={cx("button-primary",css.big)} disabled title={w.nothing}><Play aria-hidden="true"/>{w.takeNext}</button>}
    <button type="button" className={cx("button-secondary",css.big)} onClick={()=>setFinding(true)}><Search aria-hidden="true"/>{w.find}</button>
    {resume?<Link className={cx("button-secondary",css.big)} href={resume.href}><History aria-hidden="true"/>{w.resume+(resume.label?" "+resume.label:"")}</Link>
@@ -306,9 +310,9 @@ export function StockOfficeHome({user,area,profile}:{user:string|null;area:"M21"
      :list.length===0?<><QueueHead caption={w.tabs[role][tab]} n={0} lang={lang}/><Empty>{w.nothing}</Empty></>
      // S352: drawn head "N waiting, urgent first", the first 10 rows, and the waiting time under the request number (no separate column).
      :<><QueueHead caption={w.tabs[role][tab]} n={list.length} lang={lang}/><Table caption={w.tabs[role][tab]} cols={[w.record,w.state,""]} rows={list.slice(0,10).map(r=>({key:r.requestNo,cells:[
-      <span key="r"><Link className={css.link} href={OFFICE_BASE+"/"+r.requestNo} onClick={()=>rememberStockRecord(OFFICE_BASE+"/"+r.requestNo,r.requestNo)}>{r.requestNo}</Link><small className={css.sub}>{r.unitCode} · {waitingText(r.createdAt)}</small></span>,
+      <span key="r"><Link className={css.link} href={OFFICE_BASE+"/"+r.requestNo} onClick={()=>rememberStockRecord(OFFICE_BASE+"/"+r.requestNo,r.requestNo)}>{r.requestNo}</Link><small className={css.sub}>{unitName(r.unitCode)} · {waitingText(r.createdAt)}</small></span>,
       <span key="st" className={css.pills}><OfficeStatusTag status={r.status} lang={lang}/><OfficePriorityTag priority={r.priority} lang={lang}/></span>,
-      <GoButton key="a" row primary={r.status!=="SUBMITTED"} href={OFFICE_BASE+"/"+r.requestNo} icon={r.status==="PICKED"?FileOutput:r.status==="SUBMITTED"?Inbox:ShoppingBasket}
+      <GoButton key="a" row primary={r.status!=="SUBMITTED"} href={r.status==="SUBMITTED"?OFFICE_BASE+"/"+r.requestNo:stepHref(OFFICE_BASE+"/"+r.requestNo,"next")} icon={r.status==="PICKED"?FileOutput:r.status==="SUBMITTED"?Inbox:ShoppingBasket}
        label={r.status==="PICKED"?w.issue:r.status==="SUBMITTED"?w.open:w.pick} onClick={()=>rememberStockRecord(OFFICE_BASE+"/"+r.requestNo,r.requestNo)}/>]}))}/></>}
    </section>
    <Card id="stock-home-alerts" title={w.alerts}>{alertsWait?wait(alertsWait.why):<AlertRows items={alertRows} lang={lang} none={w.noAlertsNow}/>}</Card>
@@ -322,7 +326,7 @@ export function StockOfficeHome({user,area,profile}:{user:string|null;area:"M21"
       :<Line>{fr?"Aucune livraison avec une date prévue n’est encore reçue.":"No delivery with a due date has been received yet."}</Line>)
     :<Line>{w.missing+w.noFigure}</Line>}</Card>)}
    <Card id="stock-home-latest" title={w.latest}>{activity===null?wait(activityWhy):activity.length===0?<Line>{w.nothing}</Line>:
-    <Table caption={w.latest} cols={[w.when,w.who,w.what]} rows={activity.map((a,i)=>({key:String(i),cells:[atText(a.at),/* S351: staff ID from the audit read when the name list has no match */ (()=>{const n=nameOf(a.who);return n===w.someone&&a.ref?a.ref:n;})(),a.what]}))}/>}</Card>
+    <Table caption={w.latest} cols={[w.when,w.who,w.what]} rows={activity.map((a,i)=>({key:String(i),cells:[atText(a.at),/* A staff ID stands in for a name that cannot be read; a technical account reference tells staff nothing. */ (()=>{const n=nameOf(a.who);return n===w.someone&&a.ref&&!/SYNTHETIC|ROSTER|[0-9a-f]{8}-/i.test(a.ref)?a.ref:n;})(),a.what]}))}/>}</Card>
   </div>
    </div></StockShell></div>;
 }

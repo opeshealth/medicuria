@@ -122,3 +122,5 @@ RestrictedRecordsPgIntegrationTest
 ImagingFollowersPgIntegrationTest
 LabFollowersPgIntegrationTest
 StayOpenWorkPgIntegrationTest
+DirectorNotesPgIntegrationTest
+TheatreChangeRelayTest

@@ -28,7 +28,7 @@ import {ArrowRightLeft,Check,ClipboardPlus,PackageCheck,Printer,RefreshCw,Shield
 import {Field as FormField,FormActions,FormError,FormSection,RequiredNote} from "./dashboards/kit";
 import {usePatientNames} from "../lib/app-shell/patient-names";
 import {useStaffDirectory} from "../lib/hr/staff-directory";
-import {useStaffNames} from "./notes/use-staff-names";
+import {colleague,useStaffNames} from "./notes/use-staff-names";
 import actions from "./shared-pickers/actions.module.css";
 import {PrintMark} from "./print-marks/PrintMark";
 import {OpsLangSwitch,useOpsLang} from "./OpsLang";
@@ -324,7 +324,7 @@ function ClassicMortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
  const directory=useStaffDirectory(),practitioners=useStaffNames();
  /** A person by name from the staff directory or the practitioner registry; null when neither knows them. Never an identifier. */
  const personName=(id:string|null|undefined)=>!id?null:directory.find(id)?.displayName??
-  practitioners.people.find(p=>p.practitionerId.toLowerCase()===id.toLowerCase())?.displayName??null;
+  colleague(practitioners,id)?.displayName??null;
  const [summaryFailure,setSummaryFailure]=useState<ReadFailure|null>(null);
  const [recordFailure,setRecordFailure]=useState<ReadFailure|null>(null);
  const selected=records.find(x=>x.caseId===selectedId)||null;

@@ -116,16 +116,17 @@ try{
   await page.context().addCookies([{url:"https://127.0.0.1",name:"__Host-synq_ops_csrf",value:"synthetic-session",secure:true}]);
   const address="http://127.0.0.1:"+server.address().port+"/"+lang;
   const word=(en,fr)=>phone?fr:en;
-  const finish=page.getByRole("button",{name:word("Sign and finish","Signer et terminer"),exact:true});
+  // The button of the page; the list "Before you finish" has one of the same name.
+  const finish=page.locator("#cvw-finish").getByRole("button",{name:word("Sign and finish","Signer et terminer"),exact:true});
   const choose=page.getByRole("heading",{name:word("Choose a patient","Choisir un patient"),exact:true});
   const inProgress=page.getByRole("heading",{name:word("Open consultations","Consultations ouvertes"),exact:true});
   const gate=page.locator("[data-finish-gates]");
-  const gateContinue=gate.getByRole("button",{name:word("Continue","Continuer"),exact:true});
-  // Finish opens the gate first; its Continue opens the question. The gate is a patient-safety check and must say its counts before Continue.
+  const confirm=gate.getByRole("button",{name:word("Sign and finish","Signer et terminer"),exact:true});
+  // The notes and diagnoses of this visit cannot be read here, so Finish opens the list first. The list is a patient-safety check: it says its counts, then one button finishes.
   const openFinish=async()=>{await finish.click();
    await page.waitForFunction(()=>document.activeElement?.id==="cw-gate-h"); // the focus goes to "Before you finish" when it opens
    await gate.getByText(word("Tests ordered for this visit: 1","Examens demandés pour cette consultation : 1")).waitFor();
-   assert.equal(await gateContinue.isEnabled(),true,lang+": Continue is allowed with a test ordered and no critical result open");await gateContinue.click();};
+   assert.equal(await confirm.isEnabled(),true,lang+": finishing is allowed with a test ordered and no critical result open");};
   const resumes=page.getByRole("button",{name:word(/^Continue: /,/^Continuer : |^Continuer: /)});
   const noSidewaysScroll=async step=>{
    const m=await page.evaluate(()=>{const list=document.querySelector("[data-own-consultations]");return {page:document.documentElement.scrollWidth-window.innerWidth,list:list?list.scrollWidth-list.clientWidth:0,
@@ -178,17 +179,16 @@ try{
   // 2. Finish after the reload, the reply lost twice: one automatic retry, then "Try again"; the three requests are the identical command.
   //    Finish is outlined (the chart's filled action is the next step of the consultation); its question names the patient.
   assert.equal(await finish.getAttribute("class"),"cvw-secondary","Finish is outlined, at the end of the action row");
-  const confirm=page.getByRole("button",{name:word("Finish and return to the queue","Terminer et revenir à la file"),exact:true});
   // The gate refuses while a critical result for this patient waits for acknowledgement, then allows once none is open.
   critical=[{patientId:P1,status:"OPEN"}];
   await finish.click();
   await gate.getByRole("alert").filter({hasText:word("A critical result for this patient has not been acknowledged yet","Un résultat critique de ce patient n’a pas encore été acquitté")}).waitFor();
-  assert.equal(await gateContinue.isDisabled(),true,lang+": Continue is refused while a critical result is unacknowledged");
+  assert.equal(await confirm.isDisabled(),true,lang+": finishing is refused while a critical result is unacknowledged");
   await gate.getByRole("button",{name:word("Cancel","Annuler"),exact:true}).click();
   critical=[];
   lose=2;
   await openFinish();
-  assert.match(await page.getByRole("dialog").innerText(),phone?/Terminer cette consultation\s\?[\s\S]*Synthetic patient one/:/Finish this consultation\?[\s\S]*Synthetic patient one/);
+  assert.match(await page.locator("#cw-gate-h").innerText(),/Synthetic patient one/,"the list names the patient being finished");
   await confirm.click();
   const noReply=page.getByRole("alert").filter({hasText:word("The answer did not arrive","La réponse n’est pas arrivée")});
   await noReply.waitFor();

@@ -17,7 +17,7 @@ import {csrfHeader} from "../../../lib/clinical-bff";
 import {RecordArrival} from "../../../components/triage/RecordArrival";
 import {usePatientIdentities} from "../../../components/shared-pickers/pickers";
 import {useWaitingArrivals} from "../../../lib/triage/use-waiting-arrivals";
-import {WAITING_TEXT,mergeByArrival,saidAtReception,type WaitingArrival} from "../../../lib/triage/waiting-arrivals.mjs";
+import {WAITING_TEXT,mergeByArrival,saidAtReception,saidEmergencyIn,showsEmergency,type WaitingArrival} from "../../../lib/triage/waiting-arrivals.mjs";
 import {patientRef} from "../../../lib/dashboards/nurse.mjs";
 import {SIGNED_LIST_ID,SignedPatients,useSignedCases} from "../../../components/triage/SignedPatients";
 import {commandLedger,countText,fill,lostReply,sendTriageSteps,signedCounts,triageNextStep} from "../../../lib/triage-handoff.mjs";
@@ -280,7 +280,11 @@ export default function TriageQueueWorkspace(){
  // Owner patient-arrival flow: a routine patient reaches the triage nurse only after the cashier has taken the consultation fee; an emergency never waits.
  // What the service could not read (null) or an older service did not send (undefined) is shown, never hidden. The call gate still decides.
  const urgent=(r:Row)=>r.emergency||r.firstLook==="EMERGENCY";
- const released=(r:Row)=>urgent(r)||!["ARRIVED","WAITING"].includes(r.stage)||r.paymentCleared!==false;
+ // Registered at reception and waiting for triage, with no case yet. The filters below need a case, so any filter in use leaves these out.
+ const reception=useWaitingArrivals(rows,phase==="ready"),wt=WAITING_TEXT[locale];
+ // What the lists show as an emergency: also the one reception sent, until the first look. The steps follow `urgent` and the service alone.
+ const shows=(r:Row)=>urgent(r)||showsEmergency({firstLook:r.firstLook,saidEmergency:["ARRIVED","WAITING"].includes(r.stage)&&saidEmergencyIn(reception.arrivals,r.caseId)});
+ const released=(r:Row)=>shows(r)||!["ARRIVED","WAITING"].includes(r.stage)||r.paymentCleared!==false;
  const atCashier=rows.filter(r=>!released(r)).length,feeMissing=rows.filter(r=>!released(r)&&r.paymentCleared===false&&r.paymentState==="FEE_NOT_CONFIGURED").length;
  const shown=rows.filter(r=>{
   if(fPay==="released"&&!released(r))return false;
@@ -300,8 +304,6 @@ export default function TriageQueueWorkspace(){
   }
   return true;
  });
- // Registered at reception and waiting for triage, with no case yet. The filters below need a case, so any filter in use leaves these out.
- const reception=useWaitingArrivals(rows,phase==="ready"),wt=WAITING_TEXT[locale];
  const receptionNames=usePatientIdentities(reception.waiting.map(a=>a.patientId));
  // The case's own words, else what reception wrote on the arrival it was opened from.
  const saidOf=(r:Row)=>r.visitReason||saidAtReception(reception.arrivals,r.caseId.toLowerCase())[locale];
@@ -309,12 +311,17 @@ export default function TriageQueueWorkspace(){
  const same=sameNames([...rows.map(r=>r.patientId),...reception.waiting.map(a=>a.patientId)],id=>identity[id]??receptionNames[id]);
  const nameOfArrival=(a:WaitingArrival)=>receptionNames[a.patientId]?.name??patientRef(a.patientId);
  const [opening,setOpening]=useState("");
+ // The way to the triage card after a press: a link that is pressed here, as in the consultation queue.
+ const [goCard,setGoCard]=useState(""),cardRef=useRef<HTMLAnchorElement>(null);
+ useEffect(()=>{if(goCard){cardRef.current?.click();setGoCard("");}},[goCard]);
  async function triageArrival(a:WaitingArrival){
   if(opening)return;
   setOpening(a.arrivalId);setReceptionSaid("");
   try{
    const answer=await reception.open(a);
    if(answer.kind!=="opened"){setReceptionSaid(wt[answer.kind]);void load(true);void reception.reload();return;}
+   // One press: the triage card opens at once and sends the first look, queue, call and start itself when it is signed.
+   if(canAssess!==false){setPatientHandoff(a.patientId);setGoCard(screenPath("M03-S03")+"?"+new URLSearchParams({patient:a.patientId,case:answer.caseId}).toString());return;}
    // The new case still waits for the first look, and often for the cashier: it is shown whatever the payment filter says.
    setFPay("all");await load(true);setFocusedCaseId(answer.caseId);
    requestAnimationFrame(()=>document.getElementById("m03-focused")?.focus());
@@ -322,11 +329,12 @@ export default function TriageQueueWorkspace(){
  }
  const [receptionSaid,setReceptionSaid]=useState("");
  // Emergencies are placed first; within each group the server order (arrival) is kept, so queue numbers do not change.
- const visible=[...shown.filter(urgent),...shown.filter(r=>!urgent(r))];
+ const visible=[...shown.filter(shows),...shown.filter(r=>!shows(r))];
  const noFilter=[fStation,fUrgency,fLook,fReassess,fReady].every(v=>v==="all")&&fPay!=="cashier";
  const arrivalsShown=noFilter?reception.waiting.filter(a=>!searchClean||(nameOfArrival(a)+" "+(a.queueNumber??"")).toLowerCase().includes(searchClean)):[];
- const listed:({row:Row;arrivedAt:string}|{arrival:WaitingArrival;arrivedAt:string})[]=[...visible.filter(urgent).map(row=>({row,arrivedAt:row.arrivedAt})),
-  ...mergeByArrival(visible.filter(r=>!urgent(r)).map(row=>({row,arrivedAt:row.arrivedAt})),arrivalsShown.map(arrival=>({arrival,arrivedAt:arrival.arrivedAt})))];
+ const listed:({row:Row;arrivedAt:string}|{arrival:WaitingArrival;arrivedAt:string})[]=[
+  ...mergeByArrival(visible.filter(shows).map(row=>({row,arrivedAt:row.arrivedAt})),arrivalsShown.filter(a=>a.saidEmergency).map(arrival=>({arrival,arrivedAt:arrival.arrivedAt}))),
+  ...mergeByArrival(visible.filter(r=>!shows(r)).map(row=>({row,arrivedAt:row.arrivedAt})),arrivalsShown.filter(a=>!a.saidEmergency).map(arrival=>({arrival,arrivedAt:arrival.arrivedAt})))];
  const position=(r:Row)=>rows.indexOf(r)+1;
  const waitedMinutes=(a:WaitingArrival)=>Math.max(0,Math.floor((now-Date.parse(a.arrivedAt))/60_000));
  const wait=(a:Ann|undefined)=>a&&a.waitSeconds!==null?waitText(a.waitSeconds/60,locale):x2.notAnnotated;
@@ -349,16 +357,18 @@ export default function TriageQueueWorkspace(){
   // One next step per row, filled and first: the first look, the queue, the call, the start of the assessment, then its continuation.
   const next=triageNextStep(r,canAssess);
   const main=next==="firstLook"?"look":next==="enqueue"?"enq":next==="call"?"call":next==="start"?"start":"";
+  // Who may assess goes straight to the triage card, which sends the first look, queue, call and start on signing; no press for each step.
+  const card=canAssess===true&&["firstLook","enqueue","call","start"].includes(next);
   const i=list.findIndex(a=>a.key===main);if(i>0)list.unshift(...list.splice(i,1));
-  // Drawn row: one button. Starting or continuing the assessment reads "Triage", as drawn; the other first steps (first look, queue, call)
-  // keep their own words. Every other step and link is in the panel that opens on the row (Next steps for this patient).
+  // Drawn row: one button. For who may assess it reads "Triage", as drawn; the other first steps (first look, queue, call) keep their own
+  // words for the other jobs. Every single step and link is in the panel that opens on the row (Next steps for this patient).
   if(where==="row"){
    const first=list.find(a=>a.key===main),busy=(k:string)=>(pressed?.caseId===r.caseId&&pressed.key===k)||undefined;
-   if(next==="continue")return <Link className="button-primary" href={caseHref(r)} onClick={handoff(r.patientId)}><ClipboardCheck aria-hidden="true"/>{t.triageBtn}</Link>;
+   if(next==="continue"||card)return <Link className="button-primary" href={caseHref(r)} onClick={handoff(r.patientId)}><ClipboardCheck aria-hidden="true"/>{t.triageBtn}</Link>;
    if(first){const Icon=first.key==="start"?Stethoscope:actionIcons[first.key]??Check;return <button type="button" disabled={first.disabled} aria-busy={busy(first.key)} className="button-primary" onClick={first.run}><Icon aria-hidden="true"/>{first.key==="start"?t.triageBtn:first.label}</button>;}
    return <Link className="button-secondary" href={caseHref(r)} onClick={handoff(r.patientId)}><Stethoscope aria-hidden="true"/>{t.triageBtn}</Link>;
   }
-  const rest=list.filter(a=>a.key!==main);
+  const rest=list.filter(a=>card||a.key!==main);// what the row no longer offers stays here
   return <div className={q.actions} role="group" aria-label={t.actions}>
    {rest.map(a=>{const Icon=actionIcons[a.key]??Check;return <button key={a.key} type="button" disabled={a.disabled} aria-busy={(pressed?.caseId===r.caseId&&pressed.key===a.key)||undefined} className="button-secondary" onClick={a.run}><Icon aria-hidden="true"/>{a.label}</button>;})}
   </div>;
@@ -378,6 +388,7 @@ export default function TriageQueueWorkspace(){
  const signedTop=signed.read?.state==="failed"?[t.signedFailed]:signedNow?[...(signedNow.notInQueue?[countText(signedNow.notInQueue,t.signedOut1,t.signedOutN)]:[]),...(signedNow.unchecked?[countText(signedNow.unchecked,t.signedUnchecked1,t.signedUncheckedN)]:[])]:[];
  const toSigned=(e:MouseEvent<HTMLAnchorElement>)=>{const heading=document.getElementById(SIGNED_LIST_ID);if(!heading)return;e.preventDefault();heading.scrollIntoView({block:"start"});heading.focus({preventScroll:true});};
  return <section className={q.page+" "+drawnStyles.page} data-real-screen-id="M03-S01" data-triage-queue-status={phase} lang={locale}>
+  {goCard&&<Link ref={cardRef} href={goCard} hidden tabIndex={-1} aria-hidden="true"/>}
   <DrawnHead icon={Users} title={screenLabel("M03-S01",locale)} sub={phase==="ready"?countText(rows.length+reception.waiting.length,t.drawnSub1,t.drawnSubN):undefined}/>
   {!online&&<StateMessage kind="unavailable" message={t.offline}/>}
   {online&&stale&&<StateMessage kind="unavailable" message={t.stale} onRetry={()=>void load(true)} lang={locale}/>}
@@ -449,10 +460,10 @@ export default function TriageQueueWorkspace(){
     <p className="visually-hidden">{countText(listed.length,t.shown1,t.shownN)}</p>
     <div className={"list-rows-wrap "+q.rows+" "+listIn}><table className="list-rows"><caption className="visually-hidden">{t.ready}</caption><thead><tr><th scope="col">{t.patient}</th><th scope="col">{t.said}</th><th scope="col">{t.waitingCol}</th><th scope="col">{t.stateCol}</th><th scope="col">{t.sentTo}</th><th scope="col">{t.actions}</th></tr></thead>
      <tbody>{listed.map(item=>{
-      if("arrival" in item){const a=item.arrival;return <tr key={a.arrivalId} data-waiting-arrival=""><td data-primary="" data-label={t.patient}><span><span>{nameOfArrival(a)}</span>{a.queueNumber!==null&&<span className={q.sub}>{wt.ticket.replace("{n}",String(a.queueNumber))}</span>}<SameNameNote is={same.get(a.patientId)} lang={locale==="fr"?"fr":"en"}/></span></td>
-       <td data-label={t.said}>{a.said[locale]??<span className={q.sub}>—</span>}</td><td data-label={t.waitingCol}>{waitText(waitedMinutes(a),locale)}</td><td data-label={t.stateCol}><Badge tone="warning">{wt.state}</Badge></td><td data-label={t.sentTo}><span className={q.sub}>—</span></td>
+      if("arrival" in item){const a=item.arrival;return <tr key={a.arrivalId} data-waiting-arrival="" data-emergency={a.saidEmergency||undefined}><td data-primary="" data-label={t.patient}><span><span>{nameOfArrival(a)}</span>{a.queueNumber!==null&&<span className={q.sub}>{wt.ticket.replace("{n}",String(a.queueNumber))}</span>}<SameNameNote is={same.get(a.patientId)} lang={locale==="fr"?"fr":"en"}/></span></td>
+       <td data-label={t.said}>{a.said[locale]??<span className={q.sub}>—</span>}</td><td data-label={t.waitingCol}>{waitText(waitedMinutes(a),locale)}</td><td data-label={t.stateCol}>{a.saidEmergency?<Badge tone="urgent">{locale==="fr"?"Urgence":"Emergency"}</Badge>:<Badge tone="warning">{wt.state}</Badge>}</td><td data-label={t.sentTo}><span className={q.sub}>—</span></td>
        <td data-label={t.actions}><button type="button" className="button-primary" disabled={!!opening&&opening!==a.arrivalId} aria-busy={opening===a.arrivalId||undefined} onClick={()=>void triageArrival(a)}><Stethoscope aria-hidden="true"/>{t.triageBtn}</button></td></tr>;}
-      const r=item.row;return <tr key={r.caseId} data-emergency={r.emergency||r.firstLook==="EMERGENCY"||undefined} data-handed={focusedCaseId===r.caseId||undefined} onClick={()=>setFocusedCaseId(r.caseId)}><td data-primary="" data-label={t.patient}><span>{banners(r)}{who(r)}</span></td><td data-label={t.said}>{saidOf(r)??<span className={q.sub}>—</span>}</td><td data-label={t.waitingCol}>{wait(ann[r.caseId])}</td><td data-label={t.stateCol}><Badge tone="warning">{stateLabel(r.stage,locale)}</Badge></td><td data-label={t.sentTo}>{stationName(r.station)}</td><td data-label={t.actions}>{rowActions(r,"row")}</td></tr>;})}</tbody></table></div>
+      const r=item.row;return <tr key={r.caseId} data-emergency={shows(r)||undefined} data-handed={focusedCaseId===r.caseId||undefined} onClick={()=>setFocusedCaseId(r.caseId)}><td data-primary="" data-label={t.patient}><span>{banners(r)}{who(r)}</span></td><td data-label={t.said}>{saidOf(r)??<span className={q.sub}>—</span>}</td><td data-label={t.waitingCol}>{wait(ann[r.caseId])}</td><td data-label={t.stateCol}>{shows(r)&&!urgent(r)?<Badge tone="urgent">{locale==="fr"?"Urgence":"Emergency"}</Badge>:<Badge tone="warning">{stateLabel(r.stage,locale)}</Badge>}</td><td data-label={t.sentTo}>{stationName(r.station)}</td><td data-label={t.actions}>{rowActions(r,"row")}</td></tr>;})}</tbody></table></div>
    </>}
    {/* The drawing has no Refresh or Updated in the page head; both stay, at the foot of the list they refresh (the list also refreshes itself every 30 s). */}
    <ListFoot><div className={q.headActions}>{lastOk!==null&&<span className={q.updated}>{t.updated} {showTime(lastOk)}</span>}

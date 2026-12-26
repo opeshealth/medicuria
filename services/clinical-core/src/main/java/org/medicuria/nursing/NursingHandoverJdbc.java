@@ -16,7 +16,7 @@ import org.medicuria.workflowrules.WorkflowRules;
  * named receiver (an IDOR guard: anyone else in the facility is refused), and is on a published shift according to the M24 shift-authority
  * feed contract, as the sender is. When no shift covers one of them, or the roster cannot be read, the rule nursing.handover_without_verified_shift
  * decides (V1385, on by default: the handover goes on and says so). A person whom HR has stopped is refused in every case. The receiver may instead
- * reject (machine reason code); the sender may withdraw. At most one handover per encounter is open at a time. The decision is a compare-and-set
+ * reject (machine reason code); the sender may withdraw, and so may a colleague while the rule nursing.handover_withdrawn_by_colleague is on (V1500). At most one handover per encounter is open at a time. The decision is a compare-and-set
  * (UPDATE ... WHERE status='SUBMITTED'), so concurrent acknowledgements yield exactly one winner; a retry of the winning command id is a replay.
  * V497 carry-over: the sender also names the medication doses due for the patient (M08 dose ids of the SAME patient, identifiers only), and
  * on acknowledgement every listed task still assigned to the sender moves to the receiving nurse in the same transaction
@@ -66,6 +66,12 @@ public final class NursingHandoverJdbc {
   throw new Refused("ROSTER_UNREADABLE".equals(s.check())?"shift_authority_unavailable":"handover_needs_shift");
  }
  private static String taskList(List<UUID> tasks){return NursingJson.canonical(tasks.stream().map(UUID::toString).sorted().toList());}
+ /** The doses of the stay nobody recorded yet, the soonest due first: at most the 50 a handover may name. */
+ private static List<UUID> dosesToGive(Connection c,TrustedAccessContext a,UUID encounter,UUID patient) throws SQLException {
+  List<UUID> all=org.medicuria.medication.api.OpenDoseReads.ofStay(c,a.tenantId(),a.facilityId(),encounter,patient);
+  var recorded=org.medicuria.doseadministration.api.RecordedDoseReads.among(c,a.tenantId(),a.facilityId(),all);
+  return all.stream().filter(d->!recorded.contains(d)).limit(50).toList();
+ }
  private static String part(String s){if(s==null||s.isBlank()||s.length()>1000)throw new Refused("invalid_handover");return s.strip();}
 
  public Result submit(TrustedAccessContext a,UUID command,UUID encounter,UUID patient,UUID receiver,Sbar sbar,List<UUID> outstandingTasks,Instant now){
@@ -78,26 +84,26 @@ public final class NursingHandoverJdbc {
   * Hands one patient over to a named nurse. Needs nursing_handover:submit; nobody hands over to themselves.
   * Refuses a patient without a bed or admission, and a task or dose of another patient.
   * Without a list of tasks (null) the sender's own open tasks of the stay go with the handover, so nothing stays with a nurse who has gone home;
-  * a list, even an empty one, is the sender's choice and is kept as it is.
+  * a list, even an empty one, is the sender's choice and is kept as it is. The same holds for the doses still to be given.
   */
  public Result submit(TrustedAccessContext a,UUID command,UUID encounter,UUID patient,UUID receiver,Sbar sbar,List<UUID> outstandingTasks,List<UUID> dueDoses,Envelope env,Instant now){
   NursingDb.need(a,"nursing_handover:submit");
   if(receiver==null||sbar==null||outstandingTasks!=null&&(outstandingTasks.size()>50||new HashSet<>(outstandingTasks).size()!=outstandingTasks.size()))throw new Refused("invalid_handover");
-  if(dueDoses==null||dueDoses.size()>50||new HashSet<>(dueDoses).size()!=dueDoses.size())throw new Refused("invalid_handover");
+  if(dueDoses!=null&&(dueDoses.size()>50||new HashSet<>(dueDoses).size()!=dueDoses.size()))throw new Refused("invalid_handover");
   if(receiver.equals(a.actorId()))throw new Refused("maker_checker_violation");
   String s1=part(sbar.situation()),b=optional(sbar.background()),as=optional(sbar.assessment()),rec=part(sbar.recommendation());
   UUID sendId=env.sendId()==null?command:env.sendId();
   String shiftLabel=optPart(env.shiftLabel(),80),general=optPart(env.generalMessage(),1000),waiting=optPart(env.waitingFor(),500);
   var senderShift=verifiedShift(a.actorId(),now);
   String givenTasks=outstandingTasks==null?null:taskList(outstandingTasks);
-  String dosesJson=NursingJson.canonical(dueDoses.stream().map(UUID::toString).sorted().toList());
+  String givenDoses=dueDoses==null?null:taskList(dueDoses);
   return NursingDb.tx(connections,c->{
    try(PreparedStatement s=c.prepareStatement("SELECT handover_id,encounter_id,patient_id,receiver_id,situation,background,assessment,recommendation,outstanding_task_ids::text,status,due_dose_ids::text,waiting_for,send_id FROM nursing_handovers WHERE command_id=?")){
     s.setQueryTimeout(5);s.setObject(1,command);
     try(ResultSet r=s.executeQuery()){if(r.next()){
      if(!encounter.equals(r.getObject(2,UUID.class))||!patient.equals(r.getObject(3,UUID.class))||!receiver.equals(r.getObject(4,UUID.class))||!s1.equals(r.getString(5))||!b.equals(r.getString(6))||!as.equals(r.getString(7))||!rec.equals(r.getString(8))
         ||givenTasks!=null&&!givenTasks.equals(NursingJson.canonical(NursingJson.parse(r.getString(9).getBytes(java.nio.charset.StandardCharsets.UTF_8))))
-        ||!dosesJson.equals(NursingJson.canonical(NursingJson.parse(r.getString(11).getBytes(java.nio.charset.StandardCharsets.UTF_8))))
+        ||givenDoses!=null&&!givenDoses.equals(NursingJson.canonical(NursingJson.parse(r.getString(11).getBytes(java.nio.charset.StandardCharsets.UTF_8))))
         ||!Objects.equals(waiting,r.getString(12))||(r.getObject(13)!=null&&!sendId.equals(r.getObject(13,UUID.class))))throw new Refused("command_id_reused");
      return new Result(r.getObject(1,UUID.class),r.getString(10),true);
     }}
@@ -114,7 +120,9 @@ public final class NursingHandoverJdbc {
     }
    }
    // due doses: identifiers of M08-issued doses of THIS patient only (the dose itself stays owned by M08/M09)
-   for(UUID d:dueDoses){
+   List<UUID> doses=dueDoses==null?dosesToGive(c,a,encounter,patient):dueDoses;
+   String dosesJson=taskList(doses);
+   for(UUID d:doses){
     try(PreparedStatement s=c.prepareStatement("SELECT patient_id FROM medication_order_doses WHERE dose_id=?")){
      s.setQueryTimeout(5);s.setObject(1,d);
      try(ResultSet r=s.executeQuery()){if(!r.next()||!patient.equals(r.getObject(1,UUID.class)))throw new Refused("invalid_dose_reference");}
@@ -148,14 +156,14 @@ public final class NursingHandoverJdbc {
   var shift=verifiedShift(a.actorId(),now);
   return decide(a,command,handoverId,"REJECTED",reasonCode,shift,now);
  }
- /** The sender withdraws an unacknowledged handover. */
+ /** An unacknowledged handover is taken back by its sender, or by another person who may hand patients over where the hospital allows it (V1500). */
  public Result withdraw(TrustedAccessContext a,UUID command,UUID handoverId,String reasonCode,Instant now){
   NursingDb.need(a,"nursing_handover:submit");NursingDb.reason(reasonCode);
   var shift=verifiedShift(a.actorId(),now);
   return decide(a,command,handoverId,"WITHDRAWN",reasonCode,shift,now);
  }
  /**
-  * Accepts, rejects or withdraws one handover. The sender withdraws; the named receiver accepts or rejects.
+  * Accepts, rejects or withdraws one handover. The sender or, by the hospital's rule, a colleague withdraws; the named receiver accepts or rejects.
   * Accepting moves the sender's listed open tasks to the receiver in the same transaction.
   */
  private Result decide(TrustedAccessContext a,UUID command,UUID id,String to,String reason,ShiftAuthority.Standing shift,Instant now){
@@ -166,7 +174,9 @@ public final class NursingHandoverJdbc {
     return new Result(id,h.status(),true,ids(h.transferred()));
    }
    if(!"SUBMITTED".equals(h.status()))throw new Refused("already_decided");
-   if("WITHDRAWN".equals(to)){if(!a.actorId().equals(h.sender()))throw new Refused("not_sender");}
+   // A patient has one open handover at a time: a colleague may clear it, so the patient never waits for somebody who has gone home. The database checks the same rule.
+   boolean byColleague="WITHDRAWN".equals(to)&&!a.actorId().equals(h.sender());
+   if("WITHDRAWN".equals(to)){if(byColleague&&!WorkflowRules.on(c,a,WorkflowRule.NURSING_HANDOVER_WITHDRAWN_BY_COLLEAGUE))throw new Refused("not_sender");}
    else{
     if(a.actorId().equals(h.sender()))throw new Refused("maker_checker_violation");
     if(!a.actorId().equals(h.receiver()))throw new Refused("not_designated_receiver");
@@ -181,7 +191,7 @@ public final class NursingHandoverJdbc {
    }
    if(NursingDb.exec(c,"UPDATE nursing_handovers SET status=?,decision_command_id=?,decided_by=?,decided_at=?,decision_shift_id=?,decision_reason_code=?,decision_authorization_ref=?,transferred_task_ids=?::jsonb,decision_shift_check=? WHERE handover_id=? AND status='SUBMITTED'",
       to,command,a.actorId(),now,shift.shiftId(),reason,authRef,movedJson,shift.check(),id)!=1)throw new Refused("already_decided");
-   NursingDb.outbox(c,a,"nursing_handover",id,2,"nursing_handover."+to.toLowerCase(Locale.ROOT),command,authRef,"ACKNOWLEDGED".equals(to)?"\"transferredTasks\":"+moved.size():null);
+   NursingDb.outbox(c,a,"nursing_handover",id,2,"nursing_handover."+to.toLowerCase(Locale.ROOT),command,authRef,"ACKNOWLEDGED".equals(to)?"\"transferredTasks\":"+moved.size():byColleague?"\"withdrawnByColleague\":true":null);
    return new Result(id,to,false,moved);
   });
  }
@@ -318,15 +328,20 @@ public final class NursingHandoverJdbc {
    allowed(c,a,senderShift);
    SettingsNow cur=settingsNow(c,a);
    UUID batchId=UUID.randomUUID();
-   int created=0;
    send(c,a,batchId,receiver,label,general,authRef,now); // V1175: a ward handover has a number too
    String questionsJson=NursingJson.canonical(wardQuestions);
-   for(BedRow bed:bedsPreRead){
+   // A patient whose handover still waits for its receiver is left out.
+   List<BedRow> going=new ArrayList<>();
+   for(BedRow bed:bedsPreRead)try(PreparedStatement s=c.prepareStatement("SELECT 1 FROM nursing_handovers WHERE encounter_id=? AND status='SUBMITTED'")){
+    s.setQueryTimeout(5);s.setObject(1,bed.encounter());try(ResultSet r=s.executeQuery()){if(!r.next())going.add(bed);}
+   }
+   if(going.isEmpty())throw new Refused(bedsPreRead.isEmpty()?"invalid_handover":"handover_open_exists");
+   // The ward handover comes first: every patient's handover points at it (nursing_handovers_batch_fk).
+   NursingDb.exec(c,"INSERT INTO nursing_ward_handovers (tenant_id,facility_id,batch_id,command_id,ward_id,sender_id,receiver_id,sender_shift_id,shift_label,general_message,questions,patient_count,status,authorization_ref,submitted_at,settings_version,escalation_due_at,sender_shift_check) VALUES (?,?,?,?,?,?,?,?,?,?,?::jsonb,?,'SUBMITTED',?,?,?,?,?)",
+    a.tenantId(),a.facilityId(),batchId,command,wardId,a.actorId(),receiver,senderShift.shiftId(),label,general,questionsJson,going.size(),authRef,now,cur.version(),java.sql.Timestamp.from(now.plus(cur.hours(),java.time.temporal.ChronoUnit.HOURS)),senderShift.check());
+   for(BedRow bed:going){
     WardPatient entry=byEncounter.get(bed.encounter());
     if(entry!=null&&!bed.patient().equals(entry.patientId()))throw new Refused("invalid_handover");
-    try(PreparedStatement s=c.prepareStatement("SELECT 1 FROM nursing_handovers WHERE encounter_id=? AND status='SUBMITTED'")){
-     s.setQueryTimeout(5);s.setObject(1,bed.encounter());try(ResultSet r=s.executeQuery()){if(r.next())continue;}
-    }
     context.requireInpatient(a,bed.encounter(),bed.patient());
     String sit=entry!=null&&entry.situation()!=null?optPart(entry.situation(),1000):wSit;
     String rec=entry!=null&&entry.recommendation()!=null?optPart(entry.recommendation(),1000):wRec;
@@ -344,17 +359,13 @@ public final class NursingHandoverJdbc {
       s.setQueryTimeout(5);s.setObject(1,t);try(ResultSet r=s.executeQuery()){if(!r.next()||!bed.patient().equals(r.getObject(1,UUID.class)))throw new Refused("invalid_task_reference");}
      }
     }
-    String tasksJson=taskList(tasks);
+    String tasksJson=taskList(tasks),dosesJson=taskList(dosesToGive(c,a,bed.encounter(),bed.patient()));
     String todosJson=NursingJson.canonical(pTodos);
     NursingDb.exec(c,"INSERT INTO nursing_handovers (tenant_id,facility_id,handover_id,command_id,patient_id,encounter_id,sender_id,receiver_id,sender_shift_id,situation,background,assessment,recommendation,outstanding_task_ids,status,authorization_ref,submitted_at,due_dose_ids,ward_batch_id,ward_id,stability,todos,waiting_for,send_id,sender_shift_check) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?::jsonb,'SUBMITTED',?,?,?::jsonb,?,?,?,?::jsonb,?,?,?)",
-     a.tenantId(),a.facilityId(),UUID.randomUUID(),UUID.nameUUIDFromBytes((command+"|"+bed.encounter()).getBytes(java.nio.charset.StandardCharsets.UTF_8)),bed.patient(),bed.encounter(),a.actorId(),receiver,senderShift.shiftId(),sit,bkg==null?"":bkg,ass==null?"":ass,rec,tasksJson,authRef,now,"[]",batchId,wardId,stab,todosJson,pWaiting,batchId,senderShift.check());
-    created++;
+     a.tenantId(),a.facilityId(),UUID.randomUUID(),UUID.nameUUIDFromBytes((command+"|"+bed.encounter()).getBytes(java.nio.charset.StandardCharsets.UTF_8)),bed.patient(),bed.encounter(),a.actorId(),receiver,senderShift.shiftId(),sit,bkg==null?"":bkg,ass==null?"":ass,rec,tasksJson,authRef,now,dosesJson,batchId,wardId,stab,todosJson,pWaiting,batchId,senderShift.check());
    }
-   if(created==0)throw new Refused("invalid_handover");
-   NursingDb.exec(c,"INSERT INTO nursing_ward_handovers (tenant_id,facility_id,batch_id,command_id,ward_id,sender_id,receiver_id,sender_shift_id,shift_label,general_message,questions,patient_count,status,authorization_ref,submitted_at,settings_version,escalation_due_at,sender_shift_check) VALUES (?,?,?,?,?,?,?,?,?,?,?::jsonb,?,'SUBMITTED',?,?,?,?,?)",
-    a.tenantId(),a.facilityId(),batchId,command,wardId,a.actorId(),receiver,senderShift.shiftId(),label,general,questionsJson,created,authRef,now,cur.version(),java.sql.Timestamp.from(now.plus(cur.hours(),java.time.temporal.ChronoUnit.HOURS)),senderShift.check());
    NursingDb.outbox(c,a,"nursing_ward_handover",batchId,1,"nursing_ward_handover.submitted",command,authRef,null);
-   return new WardResult(batchId,"SUBMITTED",false,created);
+   return new WardResult(batchId,"SUBMITTED",false,going.size());
   });
  }
  /** Accepts a ward handover: every open patient handover in it, and the listed tasks of each. Only the named receiver may. */
@@ -373,6 +384,7 @@ public final class NursingHandoverJdbc {
    }
    if(a.actorId().equals(sender))throw new Refused("maker_checker_violation");
    if(!a.actorId().equals(receiver))throw new Refused("not_designated_receiver");
+   if(!"SUBMITTED".equals(status))throw new Refused("already_decided");
    allowed(c,a,shift);
    record OpenRow(UUID id,UUID patient,String outstanding){}
    List<OpenRow> open=new ArrayList<>();
@@ -382,8 +394,10 @@ public final class NursingHandoverJdbc {
    for(OpenRow row:open){
     List<UUID> listed=new ArrayList<>();for(String t:ids(row.outstanding()))listed.add(UUID.fromString(t));
     List<String> moved=NursingTaskJdbc.transferOnHandover(c,a,row.id(),command,sender,row.patient(),listed,shift.shiftId(),now,authRef).stream().map(UUID::toString).sorted().toList();
+    // A decision command id is unique per handover: the id of the ward's decision itself would be refused at the second patient.
+    UUID decision=UUID.nameUUIDFromBytes((command+"|"+row.id()).getBytes(java.nio.charset.StandardCharsets.UTF_8));
     if(NursingDb.exec(c,"UPDATE nursing_handovers SET status='ACKNOWLEDGED',decision_command_id=?,decided_by=?,decided_at=?,decision_shift_id=?,decision_authorization_ref=?,transferred_task_ids=?::jsonb,decision_shift_check=? WHERE handover_id=? AND status='SUBMITTED'",
-     command,a.actorId(),now,shift.shiftId(),authRef,NursingJson.canonical(moved),shift.check(),row.id())!=1)throw new Refused("already_decided");
+     decision,a.actorId(),now,shift.shiftId(),authRef,NursingJson.canonical(moved),shift.check(),row.id())!=1)throw new Refused("already_decided");
    }
    if(NursingDb.exec(c,"UPDATE nursing_ward_handovers SET status='ACKNOWLEDGED',decision_command_id=?,decided_by=?,decided_at=?,decision_shift_id=?,decision_authorization_ref=?,decision_shift_check=? WHERE batch_id=?",
     command,a.actorId(),now,shift.shiftId(),authRef,shift.check(),batchId)!=1)throw new Refused("already_decided");

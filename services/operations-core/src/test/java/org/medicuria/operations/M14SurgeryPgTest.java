@@ -510,6 +510,22 @@ final class M14SurgeryPgTest {
   assertEquals(1L,e.count("m14_audit_events","action='THEATRE_REQUEST_CLOSED'"));
   assertEquals("capability_denied",code(()->links.withdrawRequest(theatre,cmd("source","MATERNITY","sourceRef",call))));
  }
+ /** The clinical service reads the newest change of each case, so it can tell the ward; a first booking is no change, and theatre staff have no use for it. */
+ @Test @SuppressWarnings("unchecked") void movedAndCancelledOperationsAreListedForTheWard(){
+  ready();var e=new Env();e.fullConfig();
+  var jdbc=new JdbcTemplate(shared);var store=new OperationsStore(jdbc,JsonMapper.builder().build(),new DataSourceTransactionManager(shared),"medicuria_operations_runtime");
+  var links=new M14WardLinkService(store,jdbc,e.s);Actor reader=e.a(UUID.randomUUID(),"m14:request");
+  UUID id=e.book("PROC2","NOT_APPLICABLE","ELECTIVE");Instant day=Instant.now().plus(1,ChronoUnit.DAYS);
+  e.sched(id,"R1",day,1);
+  assertEquals(List.of(),links.wardChanges(reader).get("items"));
+  e.sched(id,"R2",day,2);
+  var moved=((List<Map<String,Object>>)links.wardChanges(reader).get("items")).getFirst();
+  assertEquals("MOVED",moved.get("kind"));assertEquals("ext-pt-1",moved.get("patientRef"));assertEquals(e.p3.toString(),moved.get("surgeonId"));
+  e.s.cancel(e.A(),id,cmd("reason","synthetic","expectedVersion",3));
+  var items=(List<Map<String,Object>>)links.wardChanges(reader).get("items");
+  assertEquals(1,items.size(),"the newest change of the case only");assertEquals("CANCELLED",items.getFirst().get("kind"));assertNotEquals(moved.get("changeId"),items.getFirst().get("changeId"));
+  assertEquals("capability_denied",code(()->links.wardChanges(e.a(e.p2,"m14:read"))));
+ }
  /** A stay ends with an operation still booked: it is listed, theatre is asked once, and only a holder of m14:cancel takes it off the list. */
  @Test @SuppressWarnings("unchecked") void aStayThatEndsAsksTheatreToCancelAndCancelsNothingItself(){
   ready();var e=new Env();e.fullConfig();UUID id=e.book("PROC2","NOT_APPLICABLE","ELECTIVE");

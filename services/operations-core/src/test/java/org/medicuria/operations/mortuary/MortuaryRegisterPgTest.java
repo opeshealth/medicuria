@@ -59,6 +59,13 @@ final class MortuaryRegisterPgTest {
   assertEquals(in.recordRef(),s.create(a,release("Synthetic Three",null)).intakeRef(),"the release finds the body by the new name");
   assertThrows(Exception.class,()->admin().update("UPDATE medicuria_operations.mortuary_register_records SET identified_name='Other',version=version+1 WHERE record_id=?",in.recordId()));
  }
+ /** The police are told first, the family comes later: the note of the police stays and the body can still be identified. */
+ @Test void aBodyReportedToThePoliceCanStillBeIdentified(){
+  pgOnly();var s=store();var a=as(attendant,fac,ALL);var in=body(s,a,null);
+  s.step(a,in.recordId(),step(2,"POLICE_NOTIFIED","Central police station informed"));
+  var i=s.step(a,in.recordId(),new MortuaryRegisterStore.Step(UUID.randomUUID(),3,"IDENTIFY",null,"Synthetic Six","Brother, CNI 0000"));
+  assertEquals("Synthetic Six",i.identifiedName());assertEquals("Central police station informed",i.decisionReason());
+ }
  @Test void aBodyThatLeftIsShownAsLeftAndCannotLeaveAgain(){
   pgOnly();var s=store();var a=as(attendant,fac,ALL);var c=as(checker,fac,ALL);var dir=as(director,fac,ALL);
   var in=body(s,a,"Synthetic Four");

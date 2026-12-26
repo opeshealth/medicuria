@@ -2,6 +2,7 @@
 // No clinical threshold is kept here: NEWS2 comes from lib/triage-news.mjs (Royal College of Physicians limits, owner decision 2026-12-12);
 // the bounds below only catch typing errors (the drawing's readVitals), and every service still validates what it receives.
 import {triageNews} from "../triage-news.mjs";
+import {observationSteps} from "../triage-handoff.mjs";
 
 /** The drawn readings: field id, text key, the M06 observation code and unit, and the drawing's typing-error bounds. */
 export const VITAL_CODES=Object.freeze([
@@ -39,34 +40,26 @@ export function checkVitals(f,t){
  if(String(f.wt??"").trim()&&!(num(f.wt)>=0.3&&num(f.wt)<=400))return "wt:"+t.eWeight;
  return "";
 }
-/** The M06 bedside-capture commands for one set of readings: capture, source (with the NEWS2 total) and verification request for each,
- *  the comment as the first reading's context. Every id is new: one set per intent, kept by the caller for replays. */
-export function vitalsCommands(f,measuredAt,newId,who){
- const entries=VITAL_CODES.map(v=>[v.id==="o2"&&f.oxygen==="SUPPLEMENTAL_OXYGEN"?"SPO2_ON_OXYGEN":v.code,clean(f[v.id]),v.unit,false]);
- if(String(f.pain??"").trim())entries.push(["PAIN_SCORE",clean(f.pain),"/10",false]);
- entries.push(["CONSCIOUSNESS_AVPU",f.avpu,"{AVPU}",true]);
- if(String(f.wt??"").trim())entries.push(["BODY_WEIGHT",clean(f.wt),"kg",false]);
+/** The readings of the form for one M06 vital-signs command (lib/observations/vital-set.mjs), with the source (its NEWS2 total) and the comment
+ *  as the first reading's context. */
+export function vitalsEntries(f,who){
+ const entries=VITAL_CODES.map(v=>({code:v.id==="o2"&&f.oxygen==="SUPPLEMENTAL_OXYGEN"?"SPO2_ON_OXYGEN":v.code,value:clean(f[v.id]),unit:v.unit}));
+ if(String(f.pain??"").trim())entries.push({code:"PAIN_SCORE",value:clean(f.pain),unit:"/10"});
+ entries.push({code:"CONSCIOUSNESS_AVPU",value:f.avpu,unit:"{AVPU}",categorical:true});
+ if(String(f.wt??"").trim())entries.push({code:"BODY_WEIGHT",value:clean(f.wt),unit:"kg"});
+ const comment=String(f.com??"").trim().slice(0,256);
+ if(comment)entries[0].context=comment;
  const news=triageNews(newsReadings(f),who);
- const source="MANUAL_ENTRY"+(news?":NEWS2="+news.total:"");
- const commands=[];
- entries.forEach(([code,value,unit,categorical],i)=>{
-  const observationId=newId();
-  const push=(operation,inputs)=>commands.push({operation,inputs,commandId:newId(),observationId,code});
-  push(categorical?"observation.capture_categorical":"observation.capture_numeric",{observationId,code,value,unit,measuredAt});
-  push("observation.attach_source",{observationId,source});
-  if(i===0&&String(f.com??"").trim())push("observation.record_context",{observationId,context:String(f.com).trim().slice(0,500)});
-  push("observation.request_verification",{observationId});
- });
- return commands;
+ return {entries,source:"MANUAL_ENTRY"+(news?":NEWS2="+news.total:"")};
 }
 /** The M03 reassessment for a repeat triage: request (with the rationale), start, the structured readings as
- *  OBSERVATION_RECORD commands (append-only while the reassessment is in progress), the text, complete.
+ *  one OBSERVATION_SET command (append-only while the reassessment is in progress), the text, complete.
  *  The priority is sent after it. readings defaults to none, so older callers keep the text-only steps. */
 export function againSteps(text,rationale,readings=[],sendTo="",declined=[]){
  return [{action:"REASSESSMENT_REQUESTED",extra:{rationale}},{action:"REASSESSMENT_STARTED"},
   // A sign that could not be measured, with its reason.
   ...declined.map(extra=>({action:"MEASUREMENT_DECLINED",extra})),
-  ...readings.map(observation=>({action:"OBSERVATION_RECORD",extra:{observation}})),
+  ...observationSteps(readings),
   {action:"REASSESSMENT_DOCUMENTED",extra:{text}},
   // The drawn "Send to": the consultation point id, stored on the case before completion (REASSESSMENT_SEND_TO).
   ...(sendTo?[{action:"REASSESSMENT_SEND_TO",extra:{text:sendTo}}]:[]),

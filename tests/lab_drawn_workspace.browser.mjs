@@ -76,7 +76,7 @@ try{
  await collected.click();assert.match(await problem(),/Tick at least two identity checks/);
  await dialog().getByLabel("Full name").check();await collected.click();assert.match(await problem(),/Tick at least two identity checks/);
  await dialog().getByLabel("Date of birth").check();
- await dialog().locator("#lc-type").selectOption("ok");await dialog().locator("#lc-cont").fill("SYNTHETIC_TUBE");
+ await dialog().locator("#lc-cont").fill("SYNTHETIC_TUBE");
  await dialog().locator("#lc-read").fill("LABBCDEFGH234");await collected.click();assert.match(await problem(),/exactly as read from the label/);
  assert.equal(posts("/api/lab/proxy/specimens/").length,0,"nothing is sent until every check passes");pass();
 

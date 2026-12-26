@@ -115,11 +115,13 @@ function Text({label,value,onChange,error,hint,lang,type="text",required=true,mi
   <DateInput value={value} type={type} min={min} max={max} maxLength={160} onChange={e=>onChange(e.target.value)} autoComplete="off"/>
  </Field>;
 }
+/** A status in words. "Fulfilled" is "Seen" for an appointment, but "Done" for an erasure. */
+const statusWord=(status:string,lang:Locale)=>status==="FULFILLED"?(lang==="fr"?"Exécutée":"Done"):codeLabel(status,lang);
 /** Status filter as tabs. The service filters and pages the list, so it gives no count per status. */
 function StatusTabs({id,value,onChange,lang,states}:{id:string;value:string;onChange:(v:string)=>void;lang:Locale;states:string[]}){
  const t=gov[lang];
  return <TabList idPrefix={id} label={t.statusTabs} active={value||"all"} onChange={key=>onChange(key==="all"?"":key)}
-  tabs={[{key:"all",label:t.allStatuses},...states.map(s=>({key:s,label:codeLabel(s,lang)}))]}/>;
+  tabs={[{key:"all",label:t.allStatuses},...states.map(s=>({key:s,label:statusWord(s,lang)}))]}/>;
 }
 const when=(value:string|null|undefined)=>value?showTime(value,{seconds:true}):"—";
 
@@ -155,7 +157,7 @@ export function RetentionPolicies({lang}:{lang:Locale}){
   {key:"days",label:t.retentionDays,numeric:true,render:r=>r.retention_days},
   {key:"disposition",label:t.disposition,render:r=>r.disposition==="ERASE"?t.dispositionErase:t.dispositionAnonymize},
   {key:"basis",label:t.basisRef,render:r=>r.basis_ref},
-  {key:"status",label:t.status,render:r=><Badge tone={statusTone(r.status)}>{codeLabel(r.status,lang)}</Badge>},
+  {key:"status",label:t.status,render:r=><Badge tone={statusTone(r.status)}>{statusWord(r.status,lang)}</Badge>},
   {key:"action",label:t.actions,render:r=>r.status==="DRAFT"
    ?<button type="button" className="button-secondary" disabled={action.busy} aria-label={t.activate+" "+codeLabel(r.record_class,lang)} onClick={()=>void activate(r)}><Power aria-hidden="true"/>{t.activate}</button>
    :r.status==="ACTIVE"
@@ -221,7 +223,7 @@ export function LegalHolds({lang}:{lang:Locale}){
   {key:"patient",label:t.subject,render:r=>name(r.subject_ref)},
   {key:"class",label:t.recordClass,render:r=>r.record_class?codeLabel(r.record_class,lang):t.everyClass},
   {key:"reason",label:t.reason,render:r=>codeLabel(r.reason,lang)},
-  {key:"status",label:t.status,render:r=><Badge tone={r.status==="ACTIVE"?"warning":undefined}>{codeLabel(r.status,lang)}</Badge>},
+  {key:"status",label:t.status,render:r=><Badge tone={r.status==="ACTIVE"?"warning":undefined}>{statusWord(r.status,lang)}</Badge>},
   {key:"action",label:t.actions,render:r=>r.status==="ACTIVE"
    ?<button type="button" className="button-secondary" disabled={action.busy} aria-label={t.release+" "+name(r.subject_ref)} onClick={()=>void release(r)}><LockOpen aria-hidden="true"/>{t.release}</button>:null}
  ];
@@ -260,6 +262,13 @@ export function ErasureRequests({lang}:{lang:Locale}){
  const [subject,setSubject]=useState("");
  const [recordClass,setRecordClass]=useState("");
  const [reference_,setReference]=useState("");
+ // The service accepts only a record class that has an active keeping rule, so the form offers those. null: the rules could not be read.
+ const call=usePrivacyRequest();
+ const [classes,setClasses]=useState<string[]|null>(null);
+ useEffect(()=>{let current=true;
+  void call<PolicyRow[]>("GET","retention-policies",{query:{limit:100,status:"ACTIVE"}}).then(x=>{
+   if(current&&x.ok)setClasses([...new Set(x.data.map(p=>p.record_class))]);});
+  return ()=>{current=false;};},[call]);
  const [tried,setTried]=useState(false);
  const [step,setStep]=useState<{id:string;kind:"deny"|"fulfil"}|null>(null);
  const [stepText,setStepText]=useState("");
@@ -298,7 +307,7 @@ export function ErasureRequests({lang}:{lang:Locale}){
   {key:"patient",label:t.subject,render:r=>name(r.subject_ref)},
   {key:"class",label:t.recordClass,render:r=>codeLabel(r.record_class,lang)},
   {key:"eligible",label:t.eligible,render:r=>when(r.eligible_at)},
-  {key:"status",label:t.status,render:r=><Badge tone={statusTone(r.status)}>{codeLabel(r.status,lang)}</Badge>},
+  {key:"status",label:t.status,render:r=><Badge tone={statusTone(r.status)}>{statusWord(r.status,lang)}</Badge>},
   {key:"action",label:t.actions,render:r=>r.status==="REQUESTED"?<span className={styles.actions}>
     <button type="button" className="button-secondary" disabled={action.busy} aria-label={t.approve+" "+name(r.subject_ref)} onClick={()=>void approve(r)}><Check aria-hidden="true"/>{t.approve}</button>
     <button type="button" className="button-secondary" disabled={action.busy} aria-label={t.deny+" "+name(r.subject_ref)}
@@ -331,8 +340,12 @@ export function ErasureRequests({lang}:{lang:Locale}){
     <RequiredNote lang={lang}/>
     <FormSection legend={t.erasureNew} columns={2}>
      <SubjectPicker id="m32-erasure-subject" lang={lang} value={subject} onChange={setSubject} error={tried&&!uuidOk(subject)?t.invalidSubject:null}/>
-     <Text lang={lang} label={t.recordClass} hint={t.wordsHint} value={recordClass} onChange={setRecordClass}
-      error={tried&&!wordsOk(recordClass)?t.errors.invalid_code:null}/>
+     {classes===null
+      ?<Text lang={lang} label={t.recordClass} hint={t.wordsHint} value={recordClass} onChange={setRecordClass}
+        error={tried&&!wordsOk(recordClass)?t.errors.invalid_code:null}/>
+      :<Field label={t.recordClass} lang={lang} required hint={classes.length?undefined:t.erasureNoPolicy} error={tried&&!wordsOk(recordClass)?t.chooseClass:null}>
+        <select value={recordClass} onChange={e=>setRecordClass(e.target.value)}><option value="">{t.chooseClass}</option>
+         {classes.map(c=><option key={c} value={c}>{codeLabel(c,lang)}</option>)}</select></Field>}
      <Field label={t.referenceDate} lang={lang} required error={tried&&!dateOk?t.invalidDate:null}>
       <FacilityDateTimeInput lang={lang} required value={reference_} onChange={setReference}/></Field>
      <FormActions primary={t.erasureNew} busyLabel={t.busy} busy={action.busy} icon={<Plus aria-hidden="true"/>}/>

@@ -15,6 +15,12 @@ import org.medicuria.nutrition.domain.Domain.*;
  */
 @Component
 public class Safety {
+ /** Snapshots a person or the service can work with: verified codes, or a list without codes that came with its words for this very version. */
+ static final String READABLE="(withdrawal_state IS NULL OR (withdrawal_state='WITHDRAWN' AND allergy_words_version=source_version))";
+ /** The allergies in words of a READABLE snapshot; null when it has verified codes. */
+ @SuppressWarnings("unchecked") static List<String> words(Map<String,Object> snapshot){return snapshot.get("withdrawalState")==null?null:(List<String>)snapshot.get("allergyWords");}
+ /** Hospital setting: a person may confirm a diet against allergies that are known only in words. */
+ static boolean acceptsWords(Db db){return FacilitySettings.number(FacilitySettings.current(db),"allergies_in_words_accepted")==1;}
  private final Db db;
  public Safety(Db db){this.db=db;}
 
@@ -35,7 +41,9 @@ public class Safety {
   List<UUID> cur=db.jdbc.query("SELECT id FROM medicuria_nutrition.dietary_orders WHERE patient_ref=? AND status='APPROVED'",
    (rs,n)->rs.getObject(1,UUID.class),patient);
   if(!cur.isEmpty())current=cur.getFirst();
-  List<Map<String,Object>> al=db.rows("SELECT * FROM medicuria_nutrition.allergy_snapshots WHERE patient_ref=? AND withdrawal_state IS NULL FOR SHARE",patient);
+  List<Map<String,Object>> al=db.rows("SELECT * FROM medicuria_nutrition.allergy_snapshots WHERE patient_ref=? AND "+READABLE+" FOR SHARE",patient);
+  // Allergies in words count only for the diet a person confirmed against exactly this version; for anything else they are unknown, as before.
+  if(!al.isEmpty()&&words(al.getFirst())!=null&&(o==null||o.get("allergyWordsConfirmed")==null||!Objects.equals(o.get("reconciledAllergyVersion"),al.getFirst().get("sourceVersion"))||!acceptsWords(db)))al=List.of();
   List<Fasting> fasting=db.jdbc.query("SELECT status,starts_at,ends_at FROM medicuria_nutrition.fasting_instructions WHERE patient_ref=?",
    (rs,n)->new Fasting(rs.getString(1),rs.getObject(2,java.time.OffsetDateTime.class).toInstant(),
     rs.getObject(3,java.time.OffsetDateTime.class)==null?null:rs.getObject(3,java.time.OffsetDateTime.class).toInstant()),patient);

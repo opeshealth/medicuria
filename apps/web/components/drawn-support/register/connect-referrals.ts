@@ -6,10 +6,13 @@
  */
 import {api,type Detail,type History,type Page,type Row} from "../../../lib/referrals/client";
 import {browserReferralIntents} from "../../../lib/referrals/intents";
+import {hospitalNameOf,parseHospitals} from "../../../lib/referrals/hospitals.mjs";
 import {b,day,phaseOf,str,upper,words,short} from "./connect-util";
 import type {ActFn,ActResult,Bi,Connector,Connectors,ReadResult,RegRow} from "./types";
 import {withCases,type CaseAnswer,type CaseIO} from "./connect-cases";
 import {linkedPatient,withPatient} from "./patient-lookup";
+import {nameOf,staffNames} from "./staff-names";
+import {stateLabel} from "../../../lib/clinical/server-message";
 
 type Scope={scope:string};
 /** The command scope the referral service gave on its last page read (the same one the working screen uses for its writes). */
@@ -21,13 +24,18 @@ const NO_CREATE:Bi=b("a referral is created for a registered patient with a code
 
 /** Every page of this hospital's referrals. The bound only stops an endless answer; reaching it is a failed read, never a short list. */
 const PAGES=50;
+/** The receiving hospital by its name, as on the referral itself. A list that could not be read leaves the hospital as it was recorded. */
+const named=async():Promise<<T extends Row>(x:T)=>T>=>{
+ const r=await api<unknown>("GET","hospitals"),list=r.ok?parseHospitals(r.data):null;
+ return x=>({...x,recipient_facility:hospitalNameOf(list,x.recipient_facility)});
+};
 const page=async():Promise<ReadResult>=>{
- const rows:RegRow[]=[];let after="",scope="";
+ const rows:RegRow[]=[],name=await named();let after="",scope="";
  for(let i=0;i<PAGES;i++){
   const r=await api<Page>("GET","page",{query:after?{limit:100,after}:{limit:100}});
   if(!r.ok)return {phase:phaseOf(r.status,r.error)};
   if(r.commandScope)scope=lastScope=r.commandScope;
-  rows.push(...r.data.items.map(rowOf));
+  rows.push(...r.data.items.map(x=>rowOf(name(x))));
   after=r.data.nextCursor??"";
   if(!after)return {phase:"ready",rows,ctx:{scope} as Scope};
  }
@@ -74,11 +82,14 @@ const as=(st:(s:string)=>string,only:string[]|null,map:(x:RegRow,raw:Row)=>Recor
  return {...r,rows:r.rows.filter(x=>!only||only.includes(upper((x.raw as Row).status))).map(x=>({...x,st:st(upper((x.raw as Row).status)),v:{...x.v,...map(x,x.raw as Row)}}))};
 };
 const worklistState=(s:string)=>["DRAFT","AUTHORIZED"].includes(s)?"NEW":["CLOSED","CANCELLED","WITHDRAWN"].includes(s)?"CLOSED":s==="REJECTED"?"ALERT":"PROGRESS";
-const worklistFields=(raw:Row)=>({f0:"",f1:OWN[upper(raw.owner_side)]??"",f2:str(raw.recipient_facility),f3:words(str(raw.urgency)),f4:day(raw.response_deadline)});
+// Every row of this list was sent by this hospital. owner_side (REFERRING, RECEIVING) says who has the next step, not the direction.
+const worklistFields=(raw:Row)=>({f0:"",f1:"Outgoing",f2:str(raw.recipient_facility),f3:words(str(raw.urgency)),f4:day(raw.response_deadline)});
 const history=async(row:RegRow)=>{
- const r=await api<History[]>("GET","history/"+row.key,{query:{limit:100}});
+ // The history names the person and says the states in the reader's language; a staff number or an English code says nothing.
+ const [r,names]=await Promise.all([api<History[]>("GET","history/"+row.key,{query:{limit:100}}),staffNames()]);
  if(!r.ok)return null;
- return {log:r.data.map(h=>({at:h.occurred_at,by:short(h.actor_id),what:b(words(h.from_status)+" → "+words(h.to_status),words(h.from_status)+" → "+words(h.to_status)),note:h.reason_code?words(h.reason_code):undefined}))};
+ const went=(h:History,l:string)=>[h.from_status,h.to_status].filter(Boolean).map(x=>stateLabel(x,l)).join(" → ");
+ return {log:r.data.map(h=>({at:h.occurred_at,by:nameOf(names,h.actor_id),what:b(went(h,"en"),went(h,"fr")),note:h.reason_code?words(h.reason_code):undefined}))};
 };
 /** The command ledger of the referral service: the same begin / send / finish the working screen uses. */
 const step=(name:"authorize"|"send"):ActFn=>async(row,_input,ctx):Promise<ActResult>=>{
@@ -116,10 +127,10 @@ const DRAWN:Connectors={
   read:as(s=>s==="DRAFT"?"NEW":s==="AUTHORIZED"?"PENDING":s==="REJECTED"?"REJECTED":"SENT",["DRAFT","AUTHORIZED","REJECTED","SENT"],()=>({}))},
  rworklist:{...common,classic:base+"referral-worklist?classic=1",
   one:async key=>{
-   const r=await api<Detail>("GET","detail/"+key);
+   const [r,name]=await Promise.all([api<Detail>("GET","detail/"+key),named()]);
    if(!r.ok)return null;
-   const x=rowOf(r.data);
-   return {...x,st:worklistState(upper(r.data.status)),v:{...x.v,...worklistFields(r.data)}};
+   const raw=name(r.data),x=rowOf(raw);
+   return {...x,st:worklistState(upper(raw.status)),v:{...x.v,...worklistFields(raw)}};
   },
   read:as(worklistState,null,(_x,raw)=>worklistFields(raw))},
  raccept:{...common,classic:base+"referral-acceptance-review?classic=1",
@@ -142,9 +153,9 @@ const withAmbulance=(conn:Connector):Connector=>({...conn,read:async()=>{
  })};
 }});
 export const REFERRALS:Connectors={
- rworklist:withPatient(withCases(withIncoming({...DRAWN.rworklist,act:{a0:tell(()=>({kind:"RECEIVED"}))}},
+ rworklist:{quick:["a0"],...withPatient(withCases(withIncoming({...DRAWN.rworklist,act:{a0:tell(()=>({kind:"RECEIVED"}))}},
   r=>["CLOSED"].includes(upper(r.status))||r.receiver_answer==="DECLINED"?"CLOSED":r.received_at||r.receiver_answer||upper(r.status)!=="SENT"?"PROGRESS":"NEW",
-  r=>({f0:"",f1:"Incoming",f2:str(r.from_facility),f3:words(str(r.raised_urgency)||str(r.urgency)),f4:day(r.response_deadline)})),"rworklist",io,{patient:linkedPatient}),"f0"),
+  r=>({f0:"",f1:"Incoming",f2:str(r.from_facility),f3:words(str(r.raised_urgency)||str(r.urgency)),f4:day(r.response_deadline)})),"rworklist",io,{patient:linkedPatient}),"f0")},
  rprep:withPatient(withCases(DRAWN.rprep,"rprep",io,{patient:linkedPatient}),"f0"),
  raccept:withCases(withIncoming({...DRAWN.raccept,act:{a0:acceptIncoming,a1:tell(why=>({kind:"DECLINED",message:why}))}},
   r=>upper(r.status)==="REJECTED"||r.receiver_answer==="DECLINED"?"REJECTED":r.receiver_answer==="ACCEPTED"||["ACCEPTED","TRANSFERRED","ATTENDED"].includes(upper(r.status))?"OK":upper(r.status)==="SENT"?"PENDING":null,

@@ -45,6 +45,25 @@ public final class TriageReassessmentObservationTest {
   var first=reading();
   TriageCase recorded=assessment.recordObservation(a,e,assessing,cmd(assessing),first);
   refused(()->assessment.recordObservation(a,e,recorded,cmd(recorded),first),"a reading id was accepted twice");
+  // 5) A whole set of vital signs is one step of the case: one revision, one event, every reading.
+  TriageCase open=special(TriageCase.Stage.ASSESSING,Map.of(),null,false,false,Map.of());
+  var set=List.of(reading(),reading(),reading());
+  TriageCase saved=assessment.recordObservationSet(a,e,open,cmd(open),set);
+  yes(saved.observations().size()==3&&saved.revision()==open.revision()+1&&saved.changes().size()==open.changes().size()+1,"a set is not one step");
+  yes("OBSERVATION_SET".equals(saved.changes().getLast().operation())&&TriageAudit.verify(saved),"a set is not audited");
+  // 6) All or nothing: one refused reading (taken in the future, or used twice) refuses the set, and the case is untouched.
+  var ahead=new TriageCase.Observation(UUID.randomUUID(),"SPO2_ROOM_AIR","97","%",NOW.plusSeconds(3600),A,null);
+  refused(()->assessment.recordObservationSet(a,e,open,cmd(open),List.of(reading(),ahead)),"a set with a reading of the future was accepted");
+  refused(()->assessment.recordObservationSet(a,e,open,cmd(open),List.of(first,first)),"a set with the same reading twice was accepted");
+  refused(()->assessment.recordObservationSet(a,e,open,cmd(open),List.of()),"an empty set was accepted");
+  yes(open.observations().isEmpty(),"a refused set left a reading behind");
+  // 7) The wire: a set is read with its command, and is refused where it does not belong.
+  String one="{\"id\":\"22222222-2222-4222-8222-222222222222\",\"code\":\"HEART_RATE\",\"value\":\"80\",\"unit\":\"/min\",\"takenAt\":\"2026-12-25T08:00:00Z\"}";
+  var body=TriageStrictJson.parse(("{\"action\":\"OBSERVATION_SET\",\"observations\":["+one+","+one+"]}").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+  yes(((List<?>)body.get("observations")).size()==2,"the set of the request was not read");
+  refused(()->TriageStrictJson.parse("{\"observations\":[]}".getBytes(java.nio.charset.StandardCharsets.UTF_8)),"an empty set was read");
+  refused(()->TriageStrictJson.parse("{\"observations\":[\"x\"]}".getBytes(java.nio.charset.StandardCharsets.UTF_8)),"a set of texts was read");
+  yes("triage:assess".equals(TriageAuthenticatedCommandGateway.capability("OBSERVATION_SET")),"a set needs another right than a reading");
   System.out.println("TriageReassessmentObservationTest PASS repeat-triage readings append only while a reassessment is in progress");
  }
 }

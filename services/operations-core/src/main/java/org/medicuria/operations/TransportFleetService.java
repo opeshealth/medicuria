@@ -37,11 +37,16 @@ public final class TransportFleetService {
   try{return LocalDate.parse(v==null?"":v.strip());}catch(RuntimeException e){throw new WorkflowViolation("invalid_date");}
  }
  /** Audit row and outbox event of a register change. Registers are not items of their own, so their audit hangs on one fixed item per facility. */
- private void audit(OperationWorkflow.Actor a,String action,UUID commandId,String digest){
+ /** The one record of a facility that the audit rows of the transport registers point at; made at its first use. */
+ static UUID auditSubject(JdbcTemplate jdbc,OperationWorkflow.Actor a){
   UUID subject=UUID.nameUUIDFromBytes((a.cell()+":"+a.facility()+":M25:transport-registers").getBytes(StandardCharsets.UTF_8));
   jdbc.update("INSERT INTO medicuria_operations.items (id,cell_id,facility_id,module_id,record_type,status,version,created_by,last_actor,fields)"
    +" VALUES (?,?,?,'M25','TRANSPORT_REGISTER','REGISTERED',1,?,?,'{\"title\":\"Transport registers (audit subject)\"}'::jsonb) ON CONFLICT DO NOTHING",
    subject,a.cell(),a.facility(),a.actor(),a.actor());
+  return subject;
+ }
+ private void audit(OperationWorkflow.Actor a,String action,UUID commandId,String digest){
+  UUID subject=auditSubject(jdbc,a);
   Long ver=jdbc.queryForObject("SELECT version FROM medicuria_operations.items WHERE id=?",Long.class,subject);
   UUID ev=UUID.randomUUID();String sha=StockOfficeService.sha(digest);
   jdbc.update("INSERT INTO medicuria_operations.audit_events(event_id,cell_id,facility_id,item_id,module_id,action,from_status,to_status,item_version,actor_id,command_id,field_digest)"

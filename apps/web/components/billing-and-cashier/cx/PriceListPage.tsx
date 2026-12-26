@@ -7,22 +7,22 @@
  * filters by category, sorts and pages, and gives the counts; only "Print list" reads every page. Contract: GET price-list, price-list/new-item.
  * An item is a charge code of the service with its prices: "New item" proposes both, and the second person approves both.
  */
-import {useState} from "react";
+import {useEffect,useState} from "react";
 import {Archive,CheckCheck,Clock,Pencil,Plus,Printer,Send,Tags,X} from "lucide-react";
 import {useSidebarRoutes} from "../../app-shell/ShellControls";
 import {PageMore} from "../../dashboards/doctor/PageMore";
 import {reportJob} from "../DrawnPages";
 import {useStaffDirectory} from "../../../lib/hr/staff-directory";
 import {call} from "../../../lib/billing-and-cashier/client";
-import {everyPage,itemName} from "../../../lib/billing-and-cashier/price-list";
+import {everyPage,itemName,priceStands} from "../../../lib/billing-and-cashier/price-list";
 import type {Page as Paged,PriceItem} from "../../../lib/billing-and-cashier/price-list";
 import {toMinor,decimalsFor} from "../../../lib/billing-and-cashier/amount";
-import {useFacilityProfile} from "../../../lib/facility-profile";
+import {facilityInstant,facilityToday,useFacilityProfile} from "../../../lib/facility-profile";
 import {useBilling,useBillingFlow} from "../ui";
 import {PriceListPrint} from "../PriceListPrint";
 import {Actions,Amount,Badge,Btn,Chart,Grid2,HBars,Head,KV,List,Note,Page,Row,Who,useToast} from "./Kit";
 import type {Act,Col} from "./Kit";
-import {CATS,CAT_ICON,catOf,listOf,numv,stateWord,str,useCursorList,useFmt,useGet} from "./data";
+import {CATS,CAT_ICON,catOf,listOf,numv,stateWord,str,useCursorList,useFmt,useGet,useStartView} from "./data";
 import type {Cat,Row as R} from "./data";
 import {refusal} from "./CashierDesk";
 import {WithoutPrice} from "./BillingGaps";
@@ -36,13 +36,18 @@ const UNITS:[string,string][]=[["EACH","each"],["PER_DAY","per day"],["PER_UNIT"
 /** What the service calls the drawn category, and the order it can give each column (null: not sortable, as drawn). */
 const groupOf=(c:string)=>c.toUpperCase();
 const SORTS=["code","name",null,"price",null,"state"] as const;
+const PROPOSED="Proposed";
+/** When a new price starts: at once when the day is today, else as that day begins at the hospital. */
+export const startOf=(day:string)=>day===facilityToday()?new Date().toISOString():facilityInstant(day,"00:00")??day+"T00:00:00Z";
 type NewItem={nextCode:string;revenueAccountCode:string|null;sameName:{chargeCode:string;currency:string;status:string;hasPrice:boolean}|null};
 
 export function PriceListPage(){
  const w=useW();const f=useFmt();const {digits,lang}=useBilling();const flow=useBillingFlow();const toast=useToast();const profile=useFacilityProfile();
  const [tick,setTick]=useState(0);const [sel,setSel]=useState<string|null>(null);const [open,setOpen]=useState<string|null>(null);const [headOpen,setHeadOpen]=useState<string|null>(null);
  const [chip,setChip]=useState("All");const [sort,setSort]=useState(0);
- const list=useCursorList<PriceItem>("price-list",{group:chip==="All"?undefined:groupOf(chip),sort:sort?SORTS[Math.abs(sort)-1]??undefined:undefined,dir:sort<0?"desc":undefined},[tick]);
+ // "Proposed" is not a category: it shows the prices that wait for a second person, and only while some wait.
+ const view=useStartView();useEffect(()=>{if(view==="proposed")setChip(PROPOSED);},[view]);
+ const list=useCursorList<PriceItem>("price-list",{group:chip==="All"||chip===PROPOSED?undefined:groupOf(chip),status:chip===PROPOSED?"DRAFT":undefined,sort:sort?SORTS[Math.abs(sort)-1]??undefined:undefined,dir:sort<0?"desc":undefined},[tick]);
  // The two charts describe the whole list, whatever is searched above: the counts of the service, no rows.
  const whole=useGet<Paged<PriceItem>>("price-list",{limit:1},[tick]).data;
  const ledger=useGet<R[]>("config/ledger-accounts");const currencies=useGet<R[]>("config/currencies");
@@ -59,7 +64,8 @@ export function PriceListPage(){
  const coverWord="—";
  const price=(r:PriceItem)=>numv(r.unitPriceMinor)===0?w("Free"):f.money(r.unitPriceMinor,r.currency);
  const done=(m:string)=>{setTick(x=>x+1);toast.show(m);};
- const st=(r:{status:string})=>r.status==="DRAFT"?"Proposed":stateWord(r.status);
+ // A price replaced by a newer one has reached its end: it is not "Active" any more, whatever its stored state.
+ const st=(r:{status:string;effectiveUntil?:string|null})=>r.status==="DRAFT"?"Proposed":r.status==="ACTIVE"&&!priceStands(r)?"Ended":stateWord(r.status);
  const cols:Col<PriceItem>[]=[{t:w("Code"),f:r=><code>{r.chargeCode||"—"}</code>,sort:r=>r.chargeCode},
   {t:w("Item"),f:r=><Who n={nm(r)} sub={w(cat(r))} sq icon={CAT_ICON[cat(r)]}/>,sort:r=>nm(r)},{t:w("Unit"),f:unit},
   {t:w("Price"),num:true,f:r=><b>{price(r)}</b>,sort:r=>numv(r.unitPriceMinor)},{t:w("Insurance"),f:()=>coverWord},{t:w("State"),f:r=><Badge s={st(r)}/>,sort:r=>st(r)}];
@@ -68,7 +74,7 @@ export function PriceListPage(){
  const newItem:Act={id:"newp",label:w("New item"),icon:<Plus aria-hidden="true"/>,kind:"p",disabled:canConfig?undefined:w("Your job does not change prices."),
   form:{title:w("New item"),ok:w("Send for approval"),icon:<Send aria-hidden="true"/>,onChange:(k,v)=>{if(k==="c")setNewCat(v);},
    fields:[{k:"n",label:w("Name"),type:"text"},{k:"c",label:w("Category"),type:"select",options:CATS.map(c=>({v:c,l:w(c)}))},{k:"p",label:w("Price"),type:"money"},
-    {k:"u",label:w("Unit"),type:"select",options:UNITS.map(([v,l])=>({v,l:w(l)}))},
+    {k:"u",label:w("Unit"),type:"select",options:UNITS.map(([v,l])=>({v,l:w(l)})),def:"EACH"},
     // Asked only when the hospital's own set-up does not settle them: the income account of a category used for the first time, and one of several currencies.
     ...(newCat&&fresh.data&&!fresh.data.revenueAccountCode?[{k:"acct",label:w("Income account"),type:"select" as const,options:income.map(x=>({v:str(x.code),l:str(x.code)+" "+str(x.name)}))}]:[]),
     ...(curs.length>1?[{k:"cur",label:w("Currency"),type:"select" as const,options:curs.map(x=>({v:str(x.code),l:str(x.code)}))}]:[]),
@@ -90,7 +96,8 @@ export function PriceListPage(){
  const step=async(r:PriceItem,op:"approve"|"retire")=>{
   // The price of a new item can only be used with its charge code: the second person approves the item first, then its price.
   if(op==="approve"&&r.chargeCodeStatus==="DRAFT"){const c=await call("POST","config/charge-codes/"+encodeURIComponent(r.chargeCode)+"/approve");if(!c.ok){toast.fail(refusal(w,c.code));return;}}
-  const x=await call("POST","config/tariff-prices/"+encodeURIComponent(r.priceId)+"/"+op);if(!x.ok){toast.fail(refusal(w,x.code));return;}
+  // Approving a changed price ends the old one in the same step; without this the service refuses two prices for the same time.
+  const x=await call("POST","config/tariff-prices/"+encodeURIComponent(r.priceId)+"/"+op,op==="approve"?{body:{replacesCurrent:true}}:undefined);if(!x.ok){/* The item may be approved by now: a second press must not approve it again. */setTick(t=>t+1);toast.fail(refusal(w,x.code));return;}
   // Refusing the first price of a new item refuses the item too: nothing of it was ever in use, and it may be proposed again.
   if(op==="retire"&&r.status==="DRAFT"&&r.chargeCodeStatus==="DRAFT"){const c=await call("POST","config/charge-codes/"+encodeURIComponent(r.chargeCode)+"/retire");if(!c.ok){setTick(t=>t+1);toast.fail(refusal(w,c.code));return;}}
   done(w("Saved"));};
@@ -98,31 +105,31 @@ export function PriceListPage(){
  const printLines=async()=>{const all=await everyPage<PriceItem>("price-list");return all.ok?all.items.map(r=>({key:r.priceId,cells:[r.chargeCode||"—",nm(r),unit(r),price(r),coverWord,w(st(r))]})):null;};
  // The new price waiting for an active item stands on another line, perhaps on another page: it is read for the item that is open.
  const chosen=list.rows.find(r=>r.priceId===sel);
- const waiting=useGet<Paged<PriceItem>>(chosen?.status==="ACTIVE"?"price-list":null,{chargeCode:chosen?.chargeCode,status:"DRAFT",limit:1},[tick]).data?.items?.[0];
+ const waiting=useGet<Paged<PriceItem>>(chosen&&priceStands(chosen)?"price-list":null,{chargeCode:chosen?.chargeCode,status:"DRAFT",limit:1},[tick]).data?.items?.[0];
  // "This item is the consultation fee": the consultation points are read when an item in use is open, for a job that may propose it.
- const feeSetup=useGet<FeeSetup>(canConfig&&chosen?.status==="ACTIVE"?"consultation-fees/setup":null,undefined,[tick]).data??null;
+ const feeSetup=useGet<FeeSetup>(canConfig&&chosen&&priceStands(chosen)?"consultation-fees/setup":null,undefined,[tick]).data??null;
  const fee=useFeeAct({chargeCode:chosen?.chargeCode,setup:feeSetup,done});
  /** The second person's two buttons for a proposed price. */
- const decide=(r:PriceItem)=><Row><Btn kind="p" label={w("Second person: approve")} icon={<CheckCheck aria-hidden="true"/>} disabled={r.proposedByMe===true||!flow.can("m19:config_approve")} reason={w("You proposed it: another person approves")} onClick={()=>void step(r,"approve")}/>
+ const decide=(r:PriceItem)=><Row><Btn kind="p" label={w("Second person: approve")} icon={<CheckCheck aria-hidden="true"/>} disabled={r.proposedByMe===true||!flow.can("m19:config_approve")} reason={r.proposedByMe===true?w("You proposed it: another person approves"):w("Your job does not approve prices.")} onClick={()=>void step(r,"approve")}/>
   <Btn label={w("Refuse")} icon={<X aria-hidden="true"/>} disabled={!flow.can("m19:config_approve")} reason={w("Your job does not approve prices.")} onClick={()=>void step(r,"retire")}/></Row>;
- const panel=(r:PriceItem)=>{const active=r.status==="ACTIVE";const prop=r.status==="DRAFT";
+ const panel=(r:PriceItem)=>{const active=priceStands(r);const prop=r.status==="DRAFT";
   const next=active&&waiting?.chargeCode===r.chargeCode?waiting:undefined;
   const by=next?.proposedByMe===true?w("You"):dir.find(str(next?.createdBy))?.displayName?.trim()||w("Another person");
   const change:Act={id:"price",label:w("Change price"),icon:<Pencil aria-hidden="true"/>,kind:"p",disabled:canConfig?undefined:w("Your job does not change prices."),
    form:{title:w("Propose a new price"),ok:w("Send for approval"),icon:<Send aria-hidden="true"/>,info:w("The old price stays in use until a second person approves."),
-    fields:[{k:"p",label:w("New price"),type:"money"},{k:"from",label:w("Starts on"),type:"date"},{k:"why",label:w("Reason"),type:"area"}],
-    run:async v=>{if(v.from<new Date().toISOString().slice(0,10))return w("The start date has passed");return propose(r,v.p,v.from+"T00:00:00Z",v.why);}}};
+    fields:[{k:"p",label:w("New price"),type:"money"},{k:"from",label:w("Starts on"),type:"date",def:facilityToday()},{k:"why",label:w("Reason"),type:"area"}],
+    run:async v=>{if(v.from<facilityToday())return w("The start date has passed");return propose(r,v.p,startOf(v.from),v.why);}}};
   const retire:Act={id:"retire",label:w("Retire"),icon:<Archive aria-hidden="true"/>,disabled:flow.can("m19:config_approve")?undefined:w("Your job does not approve prices."),
-   form:{title:w("Retire this item"),ok:w("Retire"),fields:[{k:"why",label:w("Why"),type:"area"}],run:async()=>{await step(r,"retire");return "";}}};
+   form:{title:w("Retire this item"),ok:w("Retire"),info:w("It can no longer be charged. Its past bills stay as they are."),fields:[],run:async()=>{await step(r,"retire");return "";}}};
   return <>
    <div className="cx-who"><span className="cx-mark" aria-hidden="true">{CAT_ICON[cat(r)]}</span><div><h2>{nm(r)}</h2><small>{r.chargeCode} · {w(cat(r))}</small></div></div>
    <Amount label={unit(r)==="—"?w("Price"):w("Price")+", "+unit(r)}>{price(r)}</Amount>
-   <KV rows={[[w("State"),<Badge key="s" s={st(r)}/>],[w("In use since"),f.day(r.effectiveFrom)||"—"],[w("Tax"),tax(r)],[w("Insurers may cover"),coverWord]]}/>
+   <KV rows={[[w("State"),<Badge key="s" s={st(r)}/>],[w(str(r.status)==="DRAFT"?"Starts on":"In use since"),f.day(r.effectiveFrom)||"—"],...(st(r)==="Ended"?[[w("In use until"),f.day(r.effectiveUntil)||"—"] as [string,string]]:[]),[w("Tax"),tax(r)],[w("Insurers may cover"),coverWord]]}/>
    {next&&<Note tone="warn" icon={<Clock aria-hidden="true"/>}>{w("New price")} {price(next)} {w("from")} {f.day(next.effectiveFrom)||"—"}, {w("proposed by")} {by}.</Note>}
    {next?decide(next):prop?decide(r):null}
    <Actions items={[canConfig&&active&&change,canConfig&&active&&fee,(canConfig||flow.can("m19:config_approve"))&&active&&retire]} open={open} setOpen={setOpen} onDone={done}/>
   </>;};
- const groups=list.counts?.byGroup??{};const chipCounts={All:Object.values(groups).reduce((n,x)=>n+x,0),...Object.fromEntries(CATS.map(c=>[c,groups[groupOf(c)]??0]))};
+ const proposed=whole?.counts?.byState?.DRAFT??0;const groups=(chip===PROPOSED?whole:list)?.counts?.byGroup??{};const chipCounts={All:Object.values(groups).reduce((n,x)=>n+x,0),...Object.fromEntries(CATS.map(c=>[c,groups[groupOf(c)]??0])),[PROPOSED]:proposed};
  const byState=Object.entries(whole?.counts?.byState??{}).map(([k,n])=>[w(st({status:k})),n] as [string,number]);
  const byCat=CATS.map(c=>[w(c),whole?.counts?.byGroup?.[groupOf(c)]??0] as [string,number]).filter(x=>x[1]>0);
  return <Page>
@@ -134,7 +141,7 @@ export function PriceListPage(){
   </Head>
   {list.failure&&<Note tone="urg">{list.failure.kind==="forbidden"?w("You do not have permission"):w("The billing service is not answering")}</Note>}
   <List label={w("Price list")} rows={list.rows} cols={cols} rowKey={r=>r.priceId} search={()=>""} per={12}
-   chips={CATS.map(k=>({key:k,label:w(k)}))} chipIcons={CAT_ICON}
+   chips={[...(proposed||chip===PROPOSED?[{key:PROPOSED,label:w(PROPOSED)}]:[]),...CATS.map(k=>({key:k,label:w(k)}))]} chipIcons={{...CAT_ICON,[PROPOSED]:<Clock aria-hidden="true"/>}}
    server={{q:list.typed,onQ:list.setTyped,chip,onChip:setChip,counts:chipCounts,sort,onSort:setSort,page:list.page,onPage:list.onPage,total:list.total,all:whole?.total,hasNext:list.hasNext,busy:list.busy}}
    sel={sel} onSel={k=>{setSel(k);setOpen(null);}} panel={panel}/>
   {/* What the hospital still has to price: an outpatient is refused these. The hospital sets the price; none is proposed here. */}

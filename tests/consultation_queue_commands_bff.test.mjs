@@ -45,6 +45,16 @@ test("the caller's own consultations are read from clinical-core and returned wh
  assert.deepEqual(c.calls,[{path:"/api/v1/triage/consultation-queue?scope=mine-in-consultation",method:"GET",body:null}]);
 });
 
+test("a full list of 100 tickets with long names and reasons reaches the screen, for the own list and for the queue",async()=>{
+ const id=n=>"44444444-4444-4444-8444-"+String(n).padStart(12,"0"),long="Synthétique ".repeat(25);
+ const page={entries:Array.from({length:100},(_,n)=>({entryId:id(n),patientId:id(n+1000),pointId:POINT,pointNameEn:long,pointNameFr:long,state:"IN_CONSULTATION",revision:3,encounterId:id(n+2000),reasonForVisit:long,pausedReason:long})),assignedPoints:1,hidden:0,truncated:true};
+ assert.ok(JSON.stringify(page).length>99999,"larger than the old limit");
+ for(const query of ["?scope=mine-in-consultation",""]){
+  const r=await read(query,cell(()=>json(page)));
+  assert.equal(r.status,200,query);assert.equal((await r.json()).entries.length,100);
+ }
+});
+
 test("any other scope value is refused with 400 before clinical-core is asked",async()=>{
  for(const query of ["?scope=all","?scope=","?scope=mine-in-consultation&pointId="+POINT,"?pointId="+POINT+"&scope=mine-in-consultation","?scope=MINE-IN-CONSULTATION"]){
   const c=cell(()=>json({entries:[]}));

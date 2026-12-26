@@ -197,7 +197,7 @@ public final class AllergyDelivery {
             if (event.schema()!=1 || !"READY".equals(envelope.get("feedStatus")) || !(envelope.get("feed") instanceof Map))
                 throw new Failure(Reason.INVALID_PROJECTION);
             Map<String,Object> feed=(Map<String,Object>)envelope.get("feed");
-            Set<String> fields=Set.of("sourceEventId","sourceVersion","allergenCodes","verifiedAt","state");
+            Set<String> fields=Set.of("sourceEventId","sourceVersion","allergenCodes","verifiedAt","state","allergyWords");
             if (!fields.containsAll(feed.keySet()) || !AllergyFeedProjection.sourceEventId(scope.tenant(),event.patient(),event.version())
                 .toString().equals(feed.get("sourceEventId")) || !(feed.get("sourceVersion") instanceof Long version) || version!=event.version()
                 || !(feed.get("allergenCodes") instanceof List<?> codes) || codes.size()>AllergyFeedProjection.M26_MAX_CODES ||
@@ -208,6 +208,11 @@ public final class AllergyDelivery {
                 if (!(feed.get("state") instanceof String state) || !Set.of("UNKNOWN","WITHDRAWN","LISTED","NO_KNOWN").contains(state)
                     || "LISTED".equals(state)==codes.isEmpty()) throw new Failure(Reason.INVALID_PROJECTION);
             }
+            // Words come only with a list that has no codes, complete and readable, or not at all.
+            if (feed.containsKey("allergyWords") && (!"WITHDRAWN".equals(feed.get("state")) || !(feed.get("allergyWords") instanceof List<?> words)
+                    || words.isEmpty() || words.size()>AllergyFeedProjection.M26_MAX_CODES
+                    || words.stream().anyMatch(w -> !(w instanceof String t) || t.isBlank() || t.length()>AllergyFeedProjection.WORDS_MAX)))
+                throw new Failure(Reason.INVALID_PROJECTION);
             return feed;
         } catch (RuntimeException e) { throw new Failure(Reason.INVALID_PROJECTION); }
     }

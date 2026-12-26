@@ -8,6 +8,17 @@ export const SECOND_CHECK:Field[]=[
  {k:"note",l:{en:"What is wrong (only when you refuse it)",fr:"Ce qui est faux (seulement en cas de refus)"},t:"text",r:false},
 ];
 
+/** The doctor's conclusion on a reaction: how surely the blood caused it, and the kind and grade when they are known by then (ISBT words of the service). */
+const o=(v:string,en:string,fr:string)=>({v,l:{en,fr}});
+export const REVIEW:Field[]=[
+ {k:"imputability",l:{en:"Was it caused by the blood?",fr:"Est-elle due au sang ?"},t:"select",r:true,o:[o("DEFINITE","Certain","Certaine"),o("PROBABLE","Probable","Probable"),o("POSSIBLE","Possible","Possible"),o("UNLIKELY","Unlikely","Peu probable"),
+  o("EXCLUDED","Excluded","Exclue"),o("NOT_ASSESSABLE","Cannot be assessed","Non évaluable")]},
+ {k:"category",l:{en:"Kind of reaction",fr:"Type de réaction"},t:"select",r:false,o:[o("FEBRILE_NON_HAEMOLYTIC","Febrile non-haemolytic","Fébrile non hémolytique"),o("ALLERGIC","Allergic","Allergique"),o("ANAPHYLACTIC","Anaphylactic","Anaphylactique"),
+  o("ACUTE_HAEMOLYTIC","Acute haemolytic","Hémolytique aiguë"),o("DELAYED_HAEMOLYTIC","Delayed haemolytic","Hémolytique retardée"),o("TACO","Circulatory overload (TACO)","Surcharge circulatoire (TACO)"),o("TRALI","Acute lung injury (TRALI)","Œdème pulmonaire lésionnel (TRALI)"),
+  o("TAD","Dyspnoea after transfusion (TAD)","Dyspnée associée (TAD)"),o("HYPOTENSIVE","Hypotensive","Hypotensive"),o("BACTERIAL_CONTAMINATION","Suspected bacterial contamination","Contamination bactérienne suspectée"),o("OTHER","Other","Autre")]},
+ {k:"severity",l:{en:"Severity",fr:"Gravité"},t:"select",r:false,o:[o("NON_SEVERE","Non-severe","Non grave"),o("SEVERE","Severe","Grave"),o("LIFE_THREATENING","Life-threatening","Pronostic vital engagé"),o("DEATH","Death","Décès")]},
+];
+
 /** The decision for the service, or null when a refusal has no reason (3 letters or more, as the service asks) or nothing was answered. */
 export function decisionOf(input:Input):{decision:"VERIFY"}|{decision:"REJECT";note:string}|null{
  if(input.answer==="RIGHT")return {decision:"VERIFY"};

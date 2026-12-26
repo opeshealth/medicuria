@@ -19,7 +19,7 @@
  * recorded on the vital-signs screen, linked below.
  */
 import {DateInput} from "../ui/DateInput";
-import {useCallback,useEffect,useRef,useState} from "react";
+import {useCallback,useEffect,useRef,useState,type RefObject} from "react";
 import {CheckCheck,Droplet,Play,ShieldAlert,UserSearch} from "lucide-react";
 import {WordIcon} from "../ui/WordIcon";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -27,8 +27,9 @@ import {showTime} from "../../lib/facility-profile";
 import {serverMessage} from "../../lib/clinical/server-message";
 import {uuidV4} from "../../lib/uuid";
 import {allUnits,api,ref,uuid,type Unit} from "../../lib/blood-bank/client";
-import {compareIdentity,readWristband,shortRecord} from "../../lib/blood-bank/bedside";
+import {bagAsRead,compareIdentity,productWords,readWristband,shortRecord,transfusionTyped} from "../../lib/blood-bank/bedside";
 import {facilityInputToIso} from "../dashboards/kit/index";
+import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {PatientTaskLink} from "../encounters/PatientTaskLink";
 import {commandIds} from "../../lib/nursing/task-direction";
 import {CriticalAlert,CriticalAlerts,confirmAccessible} from "../dashboards/kit/index";
@@ -63,7 +64,7 @@ export const TRANSFUSION_TEXT={
   check:"Record bedside check",checks:"Bedside checks passed",checker:"Check",passed:"Passed",waiting:"Waiting",
   secondNote:"A second staff member must pass the second check signed in as themselves. No PIN is typed here: the service records who checked.",
   start:"Start transfusion",confirmStart:"Start the transfusion of this bag for this patient?",
-  check15:"15-minute check",obsCode:"Observation",obsRef:"Observation record reference (optional)",recordObs:"Record check",
+  check15:"15-minute check",obsCode:"What you measured and saw (pressure, pulse, temperature)",recordObs:"Record check",
   finished:"Finished",volume:"Volume transfused (mL)",complete:"Finished well",
   stopReaction:"Stop for reaction",category:"Reaction category",severity:"Severity",signs:"Signs observed",onset:"Onset time",stopped:"Was the transfusion stopped?",yes:"Yes",no:"No",note:"Note (optional)",reportReaction:"Report reaction",
   noUnit:"No bag is issued for this patient yet. The blood bank issues a bag here before the transfusion can start.",
@@ -79,7 +80,7 @@ export const TRANSFUSION_TEXT={
   check:"Enregistrer le contrôle au chevet",checks:"Contrôles au chevet réussis",checker:"Contrôle",passed:"Réussi",waiting:"En attente",
   secondNote:"Un second membre du personnel doit réussir le second contrôle, connecté en son propre nom. Aucun PIN n’est saisi ici : le service consigne qui a contrôlé.",
   start:"Démarrer la transfusion",confirmStart:"Démarrer la transfusion de cette poche pour ce patient ?",
-  check15:"Contrôle à 15 minutes",obsCode:"Observation",obsRef:"Référence de l’observation (facultatif)",recordObs:"Saisir le contrôle",
+  check15:"Contrôle à 15 minutes",obsCode:"Ce que vous avez mesuré et vu (tension, pouls, température)",recordObs:"Saisir le contrôle",
   finished:"Terminée",volume:"Volume transfusé (mL)",complete:"Terminée sans incident",
   stopReaction:"Arrêter : réaction",category:"Catégorie de réaction",severity:"Gravité",signs:"Signes observés",onset:"Heure de début",stopped:"La transfusion a-t-elle été arrêtée ?",yes:"Oui",no:"Non",note:"Note (facultatif)",reportReaction:"Signaler la réaction",
   noUnit:"Aucune poche n’est encore délivrée pour ce patient. La banque de sang délivre une poche ici avant le début de la transfusion.",
@@ -91,15 +92,18 @@ export const TRANSFUSION_TEXT={
 /**
  * Bedside steps of a transfusion. The scanned unit and the patient's wristband must match before it can start; each step carries the unit's version.
  */
-export function NurseTransfusion({patientId,encounterId}:{patientId:string;encounterId:string}){
+/** typed: tells the ward round which field holds text that is not sent, so the round does not go on and lose it; "" when there is none. */
+export function NurseTransfusion({patientId,encounterId,typed}:{patientId:string;encounterId:string;typed?:RefObject<string>}){
  const [lang]=useShellLanguage();const L:Lang=lang==="fr"?"fr":"en";const t=TRANSFUSION_TEXT[L];
  const pid=patientId.toLowerCase();
+ // The person is named, so that the nurse compares a name with the wristband and never a technical number.
+ const who=usePatientIdentities([pid]);
  const cmds=useRef(commandIds(uuidV4)).current;
  const [units,setUnits]=useState<Unit[]|null>(null),[failed,setFailed]=useState<string|null>(null),[tick,setTick]=useState(0);
  const [unitId,setUnitId]=useState("");
  const [scannedUnit,setScannedUnit]=useState(""),[wristband,setWristband]=useState(""),[pickPatient,setPickPatient]=useState(false);
  const [tickBag,setTickBag]=useState(false),[tickId,setTickId]=useState(false),[tickConsent,setTickConsent]=useState(false);
- const [obsCode,setObsCode]=useState(""),[obsRef,setObsRef]=useState(""),[volume,setVolume]=useState("");
+ const [obsCode,setObsCode]=useState(""),[volume,setVolume]=useState("");
  const [rxCategory,setRxCategory]=useState(""),[rxSeverity,setRxSeverity]=useState(""),[rxOnset,setRxOnset]=useState(""),[rxStopped,setRxStopped]=useState(""),[rxNote,setRxNote]=useState("");
  const [signs,setSigns]=useState<string[]>([]);
  const [busy,setBusy]=useState(false),[msg,setMsg]=useState(""),[stop,setStop]=useState(false);
@@ -112,6 +116,9 @@ export function NurseTransfusion({patientId,encounterId}:{patientId:string;encou
  useEffect(()=>{void load();},[load,tick]);
  const unit=units?.find(u=>u.unitId===unitId)??units?.[0]??null;
  useEffect(()=>{if(unit&&unit.unitId!==unitId)setUnitId(unit.unitId);},[unit]); // eslint-disable-line react-hooks/exhaustive-deps
+ const waiting=transfusionTyped(units===null?null:unit??"none",{observation:obsCode,volume,category:rxCategory,severity:rxSeverity,onset:rxOnset,stopped:rxStopped,note:rxNote,signs});
+ useEffect(()=>{if(typed)typed.current=waiting;},[typed,waiting]);
+ useEffect(()=>()=>{if(typed)typed.current="";},[typed]);
  const wrist=readWristband(wristband);
  const bedsidePatient=pickPatient?pid:(wrist.kind==="patient"?wrist.patientId:"");
  const identity=compareIdentity(unit?.reservation?.patientRef,bedsidePatient);
@@ -121,13 +128,16 @@ export function NurseTransfusion({patientId,encounterId}:{patientId:string;encou
   try{
    const r=await api<Unit>("POST","action/"+unit.unitId,{body:{...body,commandId:cmds.id(action,body)}});
    if(!r.ok){cmds.done(action,body);if(r.error==="bedside_identity_mismatch")setStop(true);else setMsg(t.refused+serverMessage(r.error,L));setTick(n=>n+1);return;}
-   cmds.done(action,body);setMsg(t.saved);setTickBag(false);setTickId(false);setTickConsent(false);setTick(n=>n+1);
+   cmds.done(action,body);setMsg(t.saved);
+   if(action==="REPORT_REACTION"){setRxCategory("");setRxSeverity("");setRxOnset("");setRxStopped("");setRxNote("");setSigns([]);}
+   setObsCode("");setVolume("");setTickBag(false);setTickId(false);setTickConsent(false);setTick(n=>n+1);
   }finally{setBusy(false);}
  };
  const bedsideCheck=async()=>{
   if(!unit)return;
-  if(!ref.test(scannedUnit)||!uuid.test(bedsidePatient)){setMsg(t.refused+(wrist.kind==="recordNumberOnly"?t.recordOnly:wrist.kind==="unreadable"?t.unreadable:""));return;}
-  await act("BEDSIDE_CHECK",{scannedUnitRef:scannedUnit,scannedPatientRef:bedsidePatient});
+  const bagRead=bagAsRead(scannedUnit,unit.unitRef);
+  if(!ref.test(bagRead)||!uuid.test(bedsidePatient)){setMsg(t.refused+(wrist.kind==="recordNumberOnly"?t.recordOnly:wrist.kind==="unreadable"?t.unreadable:""));return;}
+  await act("BEDSIDE_CHECK",{scannedUnitRef:bagRead,scannedPatientRef:bedsidePatient});
  };
  const start=async()=>{if(!await confirmAccessible(t.confirmStart,L,{title:t.start,confirmLabel:t.start,cancelLabel:L==="fr"?"Annuler":"Cancel",tone:"primary"}))return;await act("ADMINISTER",{});};
  const word=(map:Record<string,{en:string;fr:string}>,code:string)=>map[code]?.[L]??code;
@@ -139,8 +149,8 @@ export function NurseTransfusion({patientId,encounterId}:{patientId:string;encou
    :units===null?<p className={s.g} role="status">{t.loading}</p>
    :!unit?<p className={s.g} role="status">{t.noUnit}</p>
    :<>
-    {units.length>1&&field("tx-unit",t.bag,<select className={s.in} id="tx-unit" value={unit.unitId} onChange={e=>{setUnitId(e.target.value);setScannedUnit("");setWristband("");setTickBag(false);setTickId(false);}}>{units.map(u=><option key={u.unitId} value={u.unitId}>{u.unitRef} · {u.productCode} · {u.groupCode}</option>)}</select>)}
-    <p><b>{t.bagId}:</b> {unit.unitRef} · <b>{t.product}:</b> {unit.productCode} · <b>{t.group}:</b> {unit.groupCode} · <b>{t.expires}:</b> {unit.expiresAt?showTime(unit.expiresAt,{part:"date"}):"—"}</p>
+    {units.length>1&&field("tx-unit",t.bag,<select className={s.in} id="tx-unit" value={unit.unitId} onChange={e=>{setUnitId(e.target.value);setScannedUnit("");setWristband("");setTickBag(false);setTickId(false);}}>{units.map(u=><option key={u.unitId} value={u.unitId}>{u.unitRef} · {productWords(u.productCode,L)} · {u.groupCode}</option>)}</select>)}
+    <p><b>{t.bagId}:</b> {unit.unitRef} · <b>{t.product}:</b> {productWords(unit.productCode,L)} · <b>{t.group}:</b> {unit.groupCode} · <b>{t.expires}:</b> {unit.expiresAt?showTime(unit.expiresAt,{part:"date"}):"—"}</p>
     {stop&&<CriticalAlerts label={t.title}><CriticalAlert id="nurse-tx-stop" title={t.mismatch}/></CriticalAlerts>}
     {unit.expired?<CriticalAlerts label={t.title}><CriticalAlert id="nurse-tx-expired" title={t.expired}/></CriticalAlerts>
     :unit.state==="ISSUED"&&<>
@@ -149,7 +159,7 @@ export function NurseTransfusion({patientId,encounterId}:{patientId:string;encou
      <p className={s.g}>{t.preVitals} <PatientTaskLink screen="M06-S01" patient={pid} encounter={encounterId} className={"button-secondary "+s.btn}>{t.recordVitals}</PatientTaskLink></p>
      <div className={s.row}>
       {field("tx-bag",t.scanBag,<input className={s.in} id="tx-bag" spellCheck={false} autoComplete="off" value={scannedUnit} onChange={e=>setScannedUnit(e.target.value)}/>)}
-      {pickPatient?field("tx-pat",t.scanWristband,<input className={s.in} id="tx-pat" value={pid+" · "+shortRecord(pid)} readOnly aria-readonly="true"/>)
+      {pickPatient?field("tx-pat",t.scanWristband,<input className={s.in} id="tx-pat" value={patientLabel(who[pid],L)+" · "+shortRecord(pid)} readOnly aria-readonly="true"/>)
        :field("tx-wrist",t.scanWristband,<input className={s.in} id="tx-wrist" spellCheck={false} autoComplete="off" inputMode="none" value={wristband} onChange={e=>setWristband(e.target.value)} aria-describedby="tx-wrist-h"/>)}
      </div>
      <p id="tx-wrist-h" className={s.g}>{pickPatient?"":wrist.kind==="recordNumberOnly"?t.recordOnly:wrist.kind==="unreadable"?t.unreadable:identity==="match"?"✓ "+t.tickId:""}</p>
@@ -168,10 +178,9 @@ export function NurseTransfusion({patientId,encounterId}:{patientId:string;encou
      {unit.reservation?.reactionOpen&&<p className={s.g} role="alert">{t.reactionOpen}</p>}
      <h3 className={s.h2}>{t.check15}</h3>
      <div className={s.row}>
-      {field("tx-obs",t.obsCode,<input className={s.in} id="tx-obs" spellCheck={false} autoComplete="off" value={obsCode} onChange={e=>setObsCode(e.target.value)}/>)}
-      {field("tx-obsref",t.obsRef,<input className={s.in} id="tx-obsref" spellCheck={false} autoComplete="off" value={obsRef} onChange={e=>setObsRef(e.target.value)}/>)}
+      {field("tx-obs",t.obsCode,<input className={s.in} id="tx-obs" maxLength={500} autoComplete="off" value={obsCode} onChange={e=>setObsCode(e.target.value)}/>)}
      </div>
-     <div className={s.end}><button type="button" className={"button-secondary "+s.btn} disabled={busy||!ref.test(obsCode)} onClick={()=>void act("RECORD_OBSERVATION",{observationCode:obsCode,observationRef:obsRef||null})} data-nurse-tx-obs=""><CheckCheck aria-hidden="true"/>{t.recordObs}</button></div>
+     <div className={s.end}><button type="button" className={"button-secondary "+s.btn} disabled={busy||!obsCode.trim()} onClick={()=>void act("RECORD_OBSERVATION",{observationCode:"OBSERVATION",note:obsCode.trim(),observationRef:null})/* kept in the nurse's own words, as on the monitoring register */} data-nurse-tx-obs=""><CheckCheck aria-hidden="true"/>{t.recordObs}</button></div>
      {!unit.reservation?.reactionOpen&&<>
       <h3 className={s.h2}>{t.finished}</h3>
       <div className={s.row}>{field("tx-vol",t.volume,<input className={s.in} id="tx-vol" type="number" inputMode="numeric" min={1} max={2000} step={1} value={volume} onChange={e=>setVolume(e.target.value)}/>)}
@@ -186,7 +195,7 @@ export function NurseTransfusion({patientId,encounterId}:{patientId:string;encou
       <p><b>{t.signs}</b></p>
       <div className={s.row}>{Object.entries(REACTION_SIGNS).map(([code,l])=><label key={code} className={c.check}><input type="checkbox" checked={signs.includes(code)} onChange={e=>setSigns(x=>e.target.checked?[...x,code]:x.filter(y=>y!==code))}/><span>{l[L]}</span></label>)}</div>
       {field("tx-rxnote",t.note,<textarea id="tx-rxnote" rows={3} maxLength={500} value={rxNote} onChange={e=>setRxNote(e.target.value)}/>)}
-      <div className={s.end}><button type="button" className={"button-secondary "+s.btn} disabled={busy||!rxCategory||!rxSeverity||!rxOnset||!rxStopped} onClick={()=>{const onset=facilityInputToIso(rxOnset);if(!onset){setMsg(t.refused);return;}void act("REPORT_REACTION",{reaction:{category:rxCategory,severity:rxSeverity,signs:[...signs].sort(),onsetAt:onset,transfusionStopped:rxStopped==="yes",note:rxNote.trim()||null}});}} data-nurse-tx-reaction=""><ShieldAlert aria-hidden="true"/>{t.reportReaction}</button></div>
+      <div className={s.end}><button type="button" className={"button-secondary "+s.btn} disabled={busy||!rxCategory||!rxSeverity||!rxOnset||!rxStopped} onClick={()=>{const onset=facilityInputToIso(rxOnset);if(!onset){setMsg(t.refused+t.onset);return;}void act("REPORT_REACTION",{reaction:{category:rxCategory,severity:rxSeverity,signs:[...signs].sort(),onsetAt:onset,transfusionStopped:rxStopped==="yes",note:rxNote.trim()||null}});}} data-nurse-tx-reaction=""><ShieldAlert aria-hidden="true"/>{t.reportReaction}</button></div>
      </>}
     </>}
    </>}

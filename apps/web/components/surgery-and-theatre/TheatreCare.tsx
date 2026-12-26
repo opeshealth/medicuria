@@ -16,6 +16,7 @@ import {staffName,useStaffNames} from "../notes/use-staff-names";
 import {Card,Empty,Line,Table} from "../drawn-work/DrawnWork";
 import {FormDialog,Kv,pick,type L} from "../drawn-work/DrawnKit";
 import {cssdError,newCommand,post,useCssd} from "./cssd-data";
+import {routeWord} from "./PeriopCards";
 
 type Given={entryId:string;kind:string;name:string;dose:string;route:string;givenAt:string;givenBy:string};
 type PostOp={procedureDone:string|null;bloodLossMl:number|null;orders:string|null;recordedBy:string|null;recordedAt:string|null};
@@ -34,7 +35,7 @@ export function TheatreCareView({medications,postOp,lang}:{medications:unknown;p
   {given===null?<div role="alert"><Line>{pick(lang,"The list of medicines given in theatre could not be read. Ask the theatre team before you give a medicine.","La liste des médicaments donnés au bloc n’a pas pu être lue. Demandez à l’équipe du bloc avant de donner un médicament.")}</Line></div>
    :given.length===0?<Empty icon={false}>{pick(lang,"No medicine or fluid was recorded in theatre.","Aucun médicament ni soluté n’a été noté au bloc.")}</Empty>
    :<Table caption={title} cols={[pick(lang,"Time","Heure"),pick(lang,"Medicine or fluid","Médicament ou soluté"),pick(lang,"Dose and route","Dose et voie"),pick(lang,"Given by","Donné par")]}
-     rows={given.map(m=>({key:m.entryId,cells:[showTime(m.givenAt),<b key="n">{m.name}</b>,m.dose+" · "+m.route,staffName(staff,m.givenBy,lang)]}))}/>}
+     rows={given.map(m=>({key:m.entryId,cells:[showTime(m.givenAt),<b key="n">{m.name}</b>,m.dose+" · "+routeWord(lang,m.route),staffName(staff,m.givenBy,lang)]}))}/>}
   <h3>{pick(lang,"Orders after the operation","Consignes après l’opération")}</h3>
   {orders?<Kv rows={[[pick(lang,"Orders","Consignes"),orders.orders||"—"],[pick(lang,"Procedure done","Acte réalisé"),orders.procedureDone||"—"],
     [pick(lang,"Blood loss (mL)","Pertes sanguines (mL)"),orders.bloodLossMl==null?"—":String(orders.bloodLossMl)],

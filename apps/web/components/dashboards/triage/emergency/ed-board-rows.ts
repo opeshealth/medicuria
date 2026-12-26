@@ -26,6 +26,9 @@ async function readRow(c:EdCaseState):Promise<QueueRow|null>{
   concern:typeof rec?.arrivalReason==="string"&&rec.arrivalReason.trim()?rec.arrivalReason.trim():null};
 }
 
+/** How many cases of the board the page leaves out: those past the newest MAX_CASES. */
+export const boardRowsCut=(states:Map<string,EdCaseState>,known:Set<string>|null):number=>
+ known?Math.max(0,[...states.values()].filter(c=>(c.stage||c.outcome)&&!known.has(c.caseId)).length-MAX_CASES):0;
 /** `known` is null until the triage queue was read, so nothing is read twice. */
 export function useBoardRows(states:Map<string,EdCaseState>,known:Set<string>|null):QueueRow[]{
  const [rows,setRows]=useState<Map<string,QueueRow>>(new Map());

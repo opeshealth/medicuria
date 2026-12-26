@@ -14,7 +14,22 @@ public final class Rules {
   public void require(String permission){
    if(!permissions.contains(permission))throw new Problem("permission_denied");
   }
+  /** The privacy office's own lists: the right to read, and one right of the office's work. */
+  public void requireOffice(){
+   require("m32:read");
+   if(Collections.disjoint(permissions,OFFICE))throw new Problem("permission_denied");
+  }
+  /** The consents of the whole hospital: the office, and those who check, activate or withdraw consents. One patient's consents need m32:read only. */
+  public void requireConsentList(){
+   require("m32:read");
+   if(Collections.disjoint(permissions,OFFICE)&&Collections.disjoint(permissions,CONSENT_CHECKERS))throw new Problem("permission_denied");
+  }
  }
+ /** The rights of the privacy office's work. The rights of a desk or of the care team (reading, writing down a consent, asking for one later) are not among them. */
+ static final Set<String> OFFICE=Set.of("m32:case_create","m32:case_review","m32:disclosure_request","m32:disclosure_review","m32:disclosure_account",
+  "m32:retention_manage","m32:retention_review","m32:hold_manage","m32:erasure_request","m32:erasure_review","m32:erasure_fulfil",
+  "m32:evidence_request","m32:evidence_issue");
+ static final Set<String> CONSENT_CHECKERS=Set.of("m32:directive_verify","m32:directive_activate","m32:directive_revoke");
  public static final Set<String> PERMISSIONS=Set.of("m32:read","m32:directive_create",
   // Narrow desk permissions: record a consent for care; report that consent could not be taken (the emergency intake's service account).
   "m32:care_consent_record","m32:consent_followup_open",

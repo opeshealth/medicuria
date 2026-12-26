@@ -16,3 +16,8 @@ export async function postQueueAction(entryId:string,body:QueueCommand["body"]):
    cache:"no-store",credentials:"same-origin",redirect:"error",signal:controller.signal,body:JSON.stringify(body)});
  }finally{clearTimeout(timer);}
 }
+
+/** Two places on one page start consultations, and a lost answer is looked for during seconds: only the doctor's latest press may open a chart. */
+let consultPress=0;
+export const newConsultPress=():number=>++consultPress;
+export const isLastConsultPress=(press:number):boolean=>press===consultPress;

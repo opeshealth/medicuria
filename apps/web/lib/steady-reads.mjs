@@ -17,6 +17,8 @@ const MOST_WAITING=24,FIRST_LOOK_MS=10_000,LONGEST_LOOK_MS=60_000;
 const SHORT=new Set([429,502,503,504]);
 /** A 503 that says the hospital has not set this up: asking again cannot help. */
 const SETTLED=/not_authorized|not_configured|not_enabled|not_deployed|not_integrated|disabled/;
+/** The patient portal says so with these codes when no bills, no free times or no queue is connected to it. At the cashier the same first word means a short failure. */
+const PORTAL="/api/patient-portal/patient/",PORTAL_SETTLED=/^(billing|slots|queue_status)_unavailable$/;
 
 /** A pause that ends early, with the caller's own reason, when the caller stops waiting. */
 function pause(ms,signal){
@@ -33,9 +35,9 @@ function askedWait(res,now){
  const ms=/^\d+$/.test(v.trim())?Number(v)*1000:Date.parse(v)-now;
  return Number.isFinite(ms)?Math.max(0,ms):null;
 }
-async function settled(res){
+async function settled(res,url){
  if(res.status!==503)return false;
- try{const b=await res.clone().json();return SETTLED.test(String(b?.code??"")+" "+String(b?.error??""));}catch{return false;}
+ try{const b=await res.clone().json();return SETTLED.test(String(b?.code??"")+" "+String(b?.error??""))||url.startsWith(PORTAL)&&PORTAL_SETTLED.test(String(b?.error??""));}catch{return false;}
 }
 
 /** Gives a fetch that repeats a read after a short failure and passes everything else through once. Sign-in addresses are never repeated. */
@@ -82,7 +84,7 @@ export function createSteadyReads({fetch:ask,origin,now=Date.now,random=Math.ran
     let res=null,error=null,wait=null;
     try{res=await ask(input,init);}catch(e){error=e;}
     if(res){
-     if(!SHORT.has(res.status)||await settled(res)){if(lost.delete(url))changed();return res;}
+     if(!SHORT.has(res.status)||await settled(res,url)){if(lost.delete(url))changed();return res;}
      wait=askedWait(res,now());
     }else if(signal?.aborted||!(error instanceof TypeError)||!online())throw error;
     const end=turn>=PAUSES_MS.length||(wait??0)>LONGEST_WAIT_MS||(!counted&&waiting>=MOST_WAITING);

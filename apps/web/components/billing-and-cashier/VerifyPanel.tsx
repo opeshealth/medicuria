@@ -5,6 +5,9 @@ import jsQR from "jsqr";
 import {Camera,CheckCircle2,QrCode,Search,ShieldAlert,ShieldX,Upload,X} from "lucide-react";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {call} from "../../lib/billing-and-cashier/client";
+import {useShellLanguage} from "../../lib/app-shell/lang-sync";
+import {translate} from "../../lib/billing-and-cashier/i18n";
+import {showTime} from "../../lib/facility-profile";
 import {styles,useBilling,useBillingFlow} from "./ui";
 
 /** The verification answer: the service's own field names (documentId, generatedAt, verificationCode, contentDigest) and the names this panel shows. */
@@ -146,10 +149,24 @@ export function normalizeVerify(raw: VerifyResult | null | undefined): VerifyRes
   };
 }
 
+/** Why a check gave no answer, in words. A reason that is not listed is said as "could not be checked", never shown as a code. */
+const NO_ANSWER: Record<string, [string, string]> = {
+  sign_in_required: ["This check needs a staff sign-in. Ask the hospital's cashier to check the paper.", "Cette vérification demande une connexion du personnel. Demandez à la caisse de l’hôpital de contrôler le document."],
+  identity_denied: ["Type the number printed on the paper first.", "Saisissez d’abord le numéro imprimé sur le document."],
+  invalid_document_number: ["This is not a document number. Type the number printed on the paper.", "Ce n’est pas un numéro de document. Saisissez le numéro imprimé sur le document."],
+  invalid_signature: ["This is not a verification code. Type the 16 characters printed on the paper.", "Ce n’est pas un code de vérification. Saisissez les 16 caractères imprimés sur le document."],
+  forbidden: ["Your job does not allow this check.", "Votre fonction ne permet pas cette vérification."],
+};
+const noAnswer = (code: string, lang: "en" | "fr") =>
+  (NO_ANSWER[code] ?? ["The document could not be checked. This does not mean it is false. Try again.", "Le document n’a pas pu être vérifié. Cela ne veut pas dire qu’il est faux. Réessayez."])[lang === "fr" ? 1 : 0];
+
 export function VerifyPanel({publicMode = false, initialDoc = "", initialSig = ""}: {publicMode?: boolean; initialDoc?: string; initialSig?: string}) {
   const billing = useBilling();
   const flow = useBillingFlow();
-  const [publicLang, setPublicLang] = useState<"en" | "fr">("fr");
+  // The public page opens in the language of the person (own choice, then the hospital, then the browser), until they choose here.
+  const [shellLang] = useShellLanguage();
+  const [chosenLang, setPublicLang] = useState<"en" | "fr" | null>(null);
+  const publicLang = chosenLang ?? shellLang;
   const lang = publicMode ? publicLang : billing.lang;
   const tx = L[lang];
 
@@ -328,8 +345,8 @@ export function VerifyPanel({publicMode = false, initialDoc = "", initialSig = "
     }
   };
 
-  // The document kind by its name, never by its catalogue code.
-  const docName = (code: unknown) => billing.t("opt." + String(code ?? ""));
+  // The document kind by its name, never by its catalogue code, in the language of this page (the public page has no billing frame around it).
+  const docName = (code: unknown) => translate(lang, "opt." + String(code ?? ""));
 
   const statusTone =
     result?.status === "VALID"
@@ -447,7 +464,7 @@ export function VerifyPanel({publicMode = false, initialDoc = "", initialSig = "
 
         {err && (
           <p role="alert" className={`${styles.notice} ${styles.noticeBad}`}>
-            {err}
+            {/^[a-z_]+$/.test(err) ? noAnswer(err, lang) : err}
           </p>
         )}
 
@@ -477,7 +494,7 @@ export function VerifyPanel({publicMode = false, initialDoc = "", initialSig = "
                 </div>
                 <div>
                   <div className={styles.hint}>{tx.issuedAt}</div>
-                  <strong>{String(result.issuedAt || "—").slice(0, 19).replace("T", " ")}</strong>
+                  <strong>{result.issuedAt && Number.isFinite(Date.parse(result.issuedAt)) ? showTime(result.issuedAt) : "—"}</strong>
                 </div>
                 <div>
                   <div className={styles.hint}>{tx.copyNo}</div>

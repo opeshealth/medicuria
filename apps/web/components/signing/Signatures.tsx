@@ -12,6 +12,7 @@ import {KEY_REASONS,SIGNATURE_REASONS,STRINGS,refusal,say} from "../../lib/signi
 import type {SignatureRow,SignerKey} from "../../lib/signing/strings";
 import {Commands,SigningError,clinical,operations} from "../../lib/signing/client";
 import {mayRead} from "../../lib/app-shell/viewer-access";
+import {readStaffNames} from "../../lib/hr/staff-names";
 import actions from "../shared-pickers/actions.module.css";
 import {Field,InFrontDisclosure} from "../dashboards/kit";
 
@@ -35,12 +36,16 @@ export function useSigning(){
  };
  return {locale,t,busy,notice,setNotice,run};
 }
-/** Staff names from the practitioner registry. A refused or failed read leaves the short reference; a job without the right does not ask. */
+/** Staff names. A refused or failed read leaves the short reference; a job without the right does not ask for the practitioner register. */
 export function useStaffNames(){
  const [names,setNames]=useState<Record<string,string>>({});
- useEffect(()=>{if(!mayRead("staffNames"))return;let live=true;void (async()=>{
+ useEffect(()=>{let live=true;void (async()=>{
+  // Every member of staff may read the names; the practitioner register, for the jobs that read it, has the last word.
+  const named=await readStaffNames();
+  if(live)setNames(n=>({...Object.fromEntries(named.map(p=>[p.userRef,p.displayName])),...n}));
+  if(!mayRead("staffNames"))return;
   try{const r=await clinical<{practitioners?:{practitionerId:string;displayName:string}[]}>("practitioners/all");
-   if(live)setNames(Object.fromEntries((r.practitioners??[]).map(p=>[p.practitionerId,p.displayName])));}catch{/* short references stay */}
+   if(live)setNames(n=>({...n,...Object.fromEntries((r.practitioners??[]).map(p=>[p.practitionerId,p.displayName]))}));}catch{/* short references stay */}
  })();return()=>{live=false;};},[]);
  return useCallback((id:string)=>names[id]??id.slice(0,8),[names]);
 }

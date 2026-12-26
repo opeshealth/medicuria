@@ -81,6 +81,7 @@
    "valuePath": "qcStopOnFail",
    "write": {
     "path": "/api/lab/proxy/lab-settings",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -138,6 +139,7 @@
    "valuePath": "analyserSecondPerson",
    "write": {
     "path": "/api/lab/proxy/lab-settings",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -201,6 +203,7 @@
    "valuePath": "phoneAcknowledgement",
    "write": {
     "path": "/api/lab/proxy/lab-settings",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {

@@ -87,3 +87,10 @@ test("merged pages: the existing source and the form register are read together;
  const cr=CONNECTORS.claims2.also!.find(a=>a.tag==="register")!.read.row({id:"c2",status:"DONE",version:2});
  assert.equal(CONNECTORS.claims2.steps!.a1.path(cr),"registers/claims2/c2/a1");
 });
+/** "Check the fields marked. schemeRef": a scheme written as people write it was refused, because the service keeps it as one code. */
+test("a scheme and its evidence written in words are saved",()=>{
+ const code=/^[A-Za-z0-9][A-Za-z0-9_.:\/-]{0,119}$/,p="d1237351-09fd-4aaa-a872-6db73928672f";
+ const e=CONNECTORS.enrol.create!.body({f0:p,f1:" Régime général (CNPS)",f2:"Carte d’identité\nActe de naissance"}) as {schemeRef:string;evidenceRefs:string[]};
+ assert.equal(e.schemeRef,"Regime_general_CNPS");assert.deepEqual(e.evidenceRefs,["Carte_d_identite","Acte_de_naissance"]);
+ for(const x of [e.schemeRef,...e.evidenceRefs])assert.match(x,code);
+});

@@ -1,5 +1,23 @@
 [
  {
+  "key": "order_needs_budget",
+  "module": "M21",
+  "type": "INTEGER",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M21/facility-settings",
+  "writeApi": "POST /api/v1/operations/M21/facility-settings/{key}",
+  "screenId": "M21-S05",
+  "permission": "m21:configure",
+  "effect": "immediate",
+  "labelEn": "An order needs a budget of the department that pays (1 = yes, 0 = no: without a budget the order goes out and is marked)",
+  "labelFr": "Une commande exige un budget du service qui paie (1 = oui, 0 = non : sans budget la commande part et est signalée)",
+  "default": 0,
+  "min": 0,
+  "max": 1,
+  "basis": "Shortest real path (25 Dec 2026): a hospital that keeps no budgets yet can still buy, and the order says that no budget was set; a budget that exists is never exceeded. Budgetary control (commitment before order) is switched on by hospitals that budget per department"
+ },
+ {
   "key": "procurement_forms_single_person_allowed",
   "module": "M21",
   "type": "INTEGER",

@@ -47,9 +47,11 @@ export const RETENTION:Binding={forms:true,
 
 export const PROVENANCE:Binding={
  read:()=>auditList("provenance",100),
- map:(r,ctx)=>row(s(r.subject_ref),"CHECKED",{record:s(r.subject_ref).slice(0,8),version:s(r.events),signed:ctx.who(r.last_actor),
+ map:(r,ctx)=>row(s(r.subject_ref),"CHECKED",{record:ctx.patient(r.subject_ref),version:s(r.events),signed:ctx.who(r.last_actor),
    source:word(ctx.lang,r.last_source_id),change:word(ctx.lang,r.last_action)+" · "+word(ctx.lang,r.last_outcome)},
-  {title:s(r.subject_ref).slice(0,8),at:s(r.last_at)}),
+  {title:ctx.patient(r.subject_ref),at:s(r.last_at)}),
+ // The record is named by its patient, as in Audit search; nobody recognises the start of an internal reference.
+ patientRefs:r=>[r.subject_ref],
  why:["Each row is one audited record with how many changes it has and the last one. The full history of a record is opened on the audit screen. Audit entries are only added, so there is no step here.",
   "Chaque ligne est un dossier audité avec son nombre de changements et le dernier. L’historique complet d’un dossier s’ouvre sur l’écran d’audit. Le journal n’a que des ajouts : aucune étape ici."]
 };

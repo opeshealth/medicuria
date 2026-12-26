@@ -5,6 +5,7 @@
  * replays the first result instead of recording twice. Nothing is made up: an empty list is an empty list.
  */
 import {w13} from "../drawn-work/words13";
+import {plainWords} from "../../lib/surgery-and-theatre/theatre-workflow";
 import {useCallback,useEffect,useState} from "react";
 import {useMayRead} from "../../lib/app-shell/viewer-access";
 import {get,phaseOf,type Phase} from "./theatre-data";
@@ -72,6 +73,10 @@ export function useCssdPaged<T extends {items:unknown[]}>(path:string){
  return {phase,data,reload:()=>load()};
 }
 
+/** Where an instrument set is, in words. */
+const SET_STATES:Record<string,[string,string]>={DIRTY:["To clean","À laver"],CLEAN:["To pack","À emballer"],PACKED:["To sterilise","À stériliser"],LOADED:["In steriliser","Au stérilisateur"],
+ STERILE:["Sterile and ready","Stérile, prête"],ISSUED:["Issued to theatre","Au bloc"],QUARANTINE:["Quarantined","En quarantaine"]};
+export const setStateWord=(lang:"en"|"fr",state:string)=>SET_STATES[state]?.[lang==="fr"?1:0]??"—";
 /** Words for the refusal codes of the service, in the user's language. */
 export function cssdError(lang:"en"|"fr",code:string):string{
  const m:Record<string,[string,string]>={
@@ -103,7 +108,7 @@ export function cssdError(lang:"en"|"fr",code:string):string{
  const x=m[code]
   ??(code.startsWith("m14_cssd_steriliser_already_")?["The steriliser is already in that state. Reload the page.","Le stérilisateur est déjà dans cet état. Rechargez la page."] as [string,string]:undefined)
   ??(code.startsWith("invalid_")?["Check the values.","Vérifiez les valeurs."] as [string,string]:undefined);
- return x?(lang==="fr"?x[1]:x[0]):(lang==="fr"?"Non enregistré : ":"Not saved: ")+code;
+ return x?(lang==="fr"?x[1]:x[0]):(lang==="fr"?"Non enregistré : ":"Not saved: ")+plainWords(code,lang);
 }
 
 /** One M14 facility setting's value (GET M14/facility-settings), e.g. theatre_team_roles. null until read. */

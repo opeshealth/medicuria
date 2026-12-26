@@ -99,3 +99,51 @@ test("the proxy passes the documented answer only, and no query",async()=>{
  assert.equal(validConsultationProgress({items:[{...row,notes:"yes"}]}),false);
  assert.equal((await readConsultationProgress(new Request("https://hospital.test/api/clinical/consultations/summary?view=progress&patient=x"))).status,400);
 });
+
+const ticketRow=(n,over={})=>({entryId:id("a",n),patientId:id("b",n),encounterId:id("c",n),state:"IN_CONSULTATION",revision:2,triageCaseId:null,startedAt:"2026-12-22T07:00:00Z",pointNameEn:"Room A",pointNameFr:"Salle A",...over});
+const answer=(entries,truncated=false)=>new Response(JSON.stringify({entries,assignedPoints:1,hidden:0,truncated}),{status:200,headers:{"content-type":"application/json"}});
+
+test("100 open consultations: all are listed with their names in few reads, and the page says when there are more",async()=>{
+ const many=Array.from({length:100},(_,i)=>({...own[0],entryId:id("a",i),patientId:id("b",i),encounterId:id("c",i)}));
+ const {ConsultationsPage}=load("apps/web/components/encounters/ConsultationsPage.tsx");
+ for(const [lang,ownMore,words] of [["en",true,/The 100 latest are shown; you have more/],["fr",true,/Les 100 plus récentes sont affichées/],["en",false,null]]){
+  serve();const host=document.createElement("div");document.body.append(host);const page=createRoot(host);
+  await act(async()=>{page.render(React.createElement(ConsultationsPage,{lang,own:many,ownMore,ownPhase:"ready",onResume(){},queueHref:"/q"}));});await wait(150);
+  assert.equal(host.querySelectorAll("[data-own-consultations] tbody tr").length,100);
+  assert.doesNotMatch(host.querySelector("[data-own-consultations]").textContent,/Name not known|Nom inconnu|Loading name|Chargement/);
+  assert.ok(asked.filter(p=>/registry\/proxy\/names/.test(p)).length<=2,"names in at most two reads");
+  if(words)assert.match(host.textContent,words);else assert.equal(host.querySelector("[data-more-open]"),null);
+  await act(async()=>page.unmount());host.remove();
+ }
+});
+
+test("the own list keeps the service's word that there are more than it holds",async()=>{
+ const {useOwnConsultations}=load("apps/web/components/encounters/OwnConsultations.tsx");
+ const Probe=()=>{const o=useOwnConsultations(true);return React.createElement("p",null,o.phase+":"+o.own?.length+":"+o.more);};
+ for(const more of [true,false]){
+  globalThis.fetch=async()=>answer([ticketRow(1)],more);
+  const host=document.createElement("div"),page=createRoot(host);await act(async()=>{page.render(React.createElement(Probe));});await wait(30);
+  assert.equal(host.textContent,"ready:1:"+more);await act(async()=>page.unmount());
+ }
+});
+
+test("Pause and Resume of a consultation a shortened list does not hold: found in the queue, and never called closed",async()=>{
+ const {setPause}=load("apps/web/components/encounters/consultation-pause.ts");
+ const wanted=id("a",77);let sent=[];
+ const serveLists=(ownAnswer,queueAnswer)=>{sent=[];globalThis.fetch=async(input,init)=>{
+  const p=String(input?.url??input);
+  if((init?.method??"GET")==="POST"){const body=JSON.parse(init.body);sent.push([p,body]);return new Response(JSON.stringify({entryId:wanted,state:"IN_CONSULTATION",revision:body.expectedRevision+1,replay:false}),{status:200,headers:{"content-type":"application/json"}});}
+  if(!/consultation\/queue/.test(p))return new Response(JSON.stringify({csrfToken:"c".repeat(43),token:"c".repeat(43)}),{status:200,headers:{"content-type":"application/json"}});
+  return /scope=mine/.test(p)?ownAnswer():queueAnswer();};};
+ for(const [action,reason] of [["PAUSE","SYNTHETIC blood test"],["RESUME",null]]){
+  serveLists(()=>answer([ticketRow(1)],true),()=>answer([ticketRow(1),ticketRow(77,{revision:5})]));
+  const {outcome}=await setPause(wanted,action,reason,null);
+  assert.equal(sent.length,1,action+" was sent");assert.equal(sent[0][1].action,action);assert.equal(sent[0][1].expectedRevision,5);assert.equal(outcome.kind,"done");
+ }
+ // Found nowhere, but the list was a shortened one: nothing is sent and it is not called closed.
+ serveLists(()=>answer([ticketRow(1)],true),()=>answer([ticketRow(1)]));
+ assert.equal((await setPause(wanted,"PAUSE","x",null)).outcome.kind,"unread");assert.equal(sent.length,0);
+ // The whole list does not hold it: it is closed.
+ serveLists(()=>answer([ticketRow(1)]),()=>answer([]));
+ assert.equal((await setPause(wanted,"PAUSE","x",null)).outcome.kind,"gone");assert.equal(sent.length,0);
+});

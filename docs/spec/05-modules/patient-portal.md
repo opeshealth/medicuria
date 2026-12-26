@@ -42,12 +42,13 @@ Other pages in the menus: Portal invitations, Installer, Settings.
 
 ## Settings
 
-7 settings, from the settings register.
+8 settings, from the settings register.
 
 | Setting | Meaning | Default | Changed |
 |---|---|---|---|
 | `m18.deathClosesAccess` | A recorded death closes the patient's portal account and the family's access | on | at installation |
 | `m18.facilityTimeZone` | Patient portal time zone (from M02) | none (the hospital enters it) | on a page |
+| `m18.onePersonOpensAccount` | One person may check the identity and open a portal account | on | on a page |
 | `m18.patientAppointmentRequests` | Patients may ask for appointments | on | on a page |
 | `m18.phonePayments` | Patients may pay bills on the phone | off | at installation |
 | `m18.portalCodes` | Portal relationships, scopes, services and care teams | none (the hospital enters it) | on a page |
@@ -59,6 +60,12 @@ How settings work: [configuration](../04-configuration.md).
 ## Connections
 
 - Service: portal-core. Contract: 7 files, 37 operations.
+<!-- BEGIN FROM MODULE-MAP -->
+- Tables (23, in the database of portal-core, schema `medicuria_portal`): every table.
+- Sends: choices on care team and SMS to clinical-core and M37.
+- Receives: deaths from M01; consent asked from M32; appointments, and the bookings the desk moved or cancelled, read from M02; files kept by M31.
+- Code, web folders and first tests: [module map](../../architecture/MODULE-MAP.md).
+<!-- END FROM MODULE-MAP -->
 - Shows appointments (M02), released results (M11), documents (M31) and bills (M19).
 - The patient's choices go to clinical records and notifications (M37). Record-copy requests go to consent and privacy (M32).
 - Leads this path across modules: patient/proxy portal.
@@ -78,7 +85,7 @@ How settings work: [configuration](../04-configuration.md).
 | Module ID | M18 |
 | File stem | patient-portal |
 | Issue #71 gate | `MEDICURIA_M18_ENABLED` and `MEDICURIA_M18_AUTHORIZATION_REF` |
-| Contracts (`contracts/openapi/`) | `medicuria-clinical-portal-consent-events-v1.yaml`, `medicuria-m18-portal-admin-v1.yaml`, `medicuria-m18-portal-care-family-v1.yaml`, `medicuria-m18-portal-death-marks-v1.yaml`, `medicuria-m18-portal-releases-v1.yaml`, `medicuria-m37-portal-consent-feed-v1.yaml`, `medicuria-portal-thread-files-v1.yaml` |
+| Contracts (`contracts/openapi/`) | `medicuria-clinical-portal-consent-events-v1.yaml`, `medicuria-m18-portal-accounts-v1.yaml`, `medicuria-m18-portal-admin-v1.yaml`, `medicuria-m18-portal-care-family-v1.yaml`, `medicuria-m18-portal-death-marks-v1.yaml`, `medicuria-m18-portal-releases-v1.yaml`, `medicuria-m37-portal-consent-feed-v1.yaml`, `medicuria-portal-thread-files-v1.yaml` |
 | Screens | M18-S01, M18-S02, M18-S03, M18-S04, M18-S05, M18-S06, M18-S07, M18-S08, M18-S09 |
 | Requirement IDs (`registers/acceptance/specifications/patient-portal.json`) | M18-SPEC-LIFECYCLE, M18-UX-PERSONAS, M18-UX-WORKFLOW, M18-S01-FIELDS, M18-S01-ACTION, M18-S02-FIELDS, M18-S02-ACTION, M18-S03-FIELDS, M18-S03-ACTION, M18-S04-FIELDS, M18-S04-ACTION, M18-S05-FIELDS, M18-S05-ACTION, M18-S06-FIELDS, M18-S06-ACTION, M18-S07-FIELDS, M18-S07-ACTION, M18-S08-FIELDS, M18-S08-ACTION, M18-S09-FIELDS, M18-S09-ACTION, M18-FLOW-W09, M18-UX01, M18-UX02, M18-UX03, M18-UX04, M18-UX05, M18-UX06, M18-UX07, M18-UX08, M18-UX09, M18-UX10 |
 | Platform items (`registers/acceptance/specifications/platform.json`) | PLATFORM-W09 |

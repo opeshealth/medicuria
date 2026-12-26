@@ -9,7 +9,7 @@ import org.springframework.web.bind.annotation.*;
 import org.medicuria.operations.domain.OperationWorkflow;
 import org.medicuria.operations.domain.WorkflowViolation;
 
-/** M31 template designer storage and the fail-closed e-signature request. Scope comes from the verified grant. */
+/** M31 template designer storage, the usual templates of a new hospital and the fail-closed e-signature request. Scope comes from the verified grant. */
 @RestController
 @RequestMapping("/api/v1/operations/M31")
 public final class M31TemplateApi {
@@ -17,8 +17,20 @@ public final class M31TemplateApi {
  private final WorkforceAdmission admission;
  private final OperationsStore store;
  private final ESignatureProvider signatures;
- public M31TemplateApi(WorkforceAdmission admission,OperationsStore store,ESignatureProvider signatures){
-  this.admission=admission;this.store=store;this.signatures=signatures;
+ private final UsualTemplates usual;
+ public M31TemplateApi(WorkforceAdmission admission,OperationsStore store,ESignatureProvider signatures,UsualTemplates usual){
+  this.admission=admission;this.store=store;this.signatures=signatures;this.usual=usual;
+ }
+ public record UsualTemplatesCommand(UUID commandId){}
+ @GetMapping("/usual-templates")
+ public Map<String,Object> usualTemplates(@AuthenticationPrincipal Jwt jwt){return usual.list(admission.requireAuthoritativeGrant(jwt));}
+ @PostMapping("/usual-templates/prepare")
+ public Map<String,Object> prepareUsualTemplates(@RequestBody UsualTemplatesCommand request,@AuthenticationPrincipal Jwt jwt){
+  return usual.prepare(admission.requireAuthoritativeGrant(jwt),request==null?null:request.commandId());
+ }
+ @PostMapping("/usual-templates/publish")
+ public Map<String,Object> publishUsualTemplates(@RequestBody UsualTemplatesCommand request,@AuthenticationPrincipal Jwt jwt){
+  return usual.publish(admission.requireAuthoritativeGrant(jwt),request==null?null:request.commandId());
  }
  @GetMapping("/templates/{itemId}/definition")
  public OperationsStore.TemplateDefinition definition(@PathVariable UUID itemId,@AuthenticationPrincipal Jwt jwt){

@@ -21,7 +21,7 @@ test("a body handed over is closed in the register, and a cut list says so",()=>
  assert.doesNotMatch(read("components/drawn-support/area-homes.ts").split("HANDOVERS],areas")[1].split("const ")[0],/Waiting for the director/);
 });
 test("a step whose right is missing is not offered; unknown rights leave it to the service",()=>{
- assert.match(app,/can\(conn\?\.rights\?\.act\?\.\[a\.id\]\)!==false/);assert.match(app,/create&&mayCreate&&/);
+ assert.match(app,/const mayStep=\(id:string\)=>\{const needs=conn\?\.rights\?\.act\?\.\[id\];return !needs\|\|\[needs\]\.flat\(\)\.some\(n=>can\(n\)!==false\);\}/);assert.match(app,/create&&mayCreate&&/);
  const blood=read("components/drawn-support/register/connect-blood.ts");
  assert.ok((blood.match(/^ rights:/gm)??[]).length>=10);assert.ok((mortuary.match(/^  rights:/gm)??[]).length===5);
 });

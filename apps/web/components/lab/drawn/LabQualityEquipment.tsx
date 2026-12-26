@@ -9,8 +9,9 @@
 import {DateInput} from "../../ui/DateInput";
 import {useCallback,useEffect,useMemo,useState,type ReactNode} from "react";
 import {ClipboardCheck,ClipboardList,Dna,FlaskConical,Microscope,Monitor,Plus,Refrigerator,TestTube,Wrench,Undo2,TriangleAlert} from "lucide-react";
-import {useLab,rows,s,when,type Row} from "../lab-kit";
-import {useStaffNames} from "../../notes/use-staff-names";
+import {useLab,rows,s,when,type Row,whenDay} from "../lab-kit";
+import {staffName as registeredName} from "../../notes/use-staff-names";
+import {useStaffNames} from "../lab-kit";
 import {plainCode} from "../lab-text";
 import type {LabPageText} from "../lab-pages-text";
 import {DrawnRow,DrawnTable,EmptyLine,ReadLine,StaleLine,Tiles,isToday,sameWeekFrom,nowLocal,fromLocal,CODE_OK,NUMERIC} from "../lab-drawn-bits";
@@ -53,7 +54,8 @@ export function QualityControl({t}:{t:LabPageText}){
  },[get]);
  useEffect(()=>{void load();},[load]);
  const staff=useStaffNames();
- const staffName=(id:unknown)=>staff.people.find(p=>p.practitionerId.toLowerCase()===s(id).toLowerCase())?.displayName??"—";
+ // A person who is no longer (or not) in the staff register is named by a reference, never by a dash: the reader sees who did it.
+ const staffName=(id:unknown)=>s(id)?registeredName(staff,s(id),lang):"—";
  const codeOf=(a:Row)=>s(a.analyzerCode)||s(a.display);
  const nameOf=(code:string)=>s(analyzers.find(a=>s(a.analyzerCode)===code)?.display)||code;
  const todayRuns=(runs??[]).filter(r=>onHospitalDay(r.recordedAt));
@@ -195,7 +197,8 @@ export function Equipment({t}:{t:LabPageText}){
  const [af,setAf]=useState({usable:"no",what:"",note:"",next:""});
  const [err,setErr]=useState("");
  const staff=useStaffNames();
- const staffName=(id:unknown)=>staff.people.find(p=>p.practitionerId.toLowerCase()===s(id).toLowerCase())?.displayName??"—";
+ // A person who is no longer (or not) in the staff register is named by a reference, never by a dash: the reader sees who did it.
+ const staffName=(id:unknown)=>s(id)?registeredName(staff,s(id),lang):"—";
  // Not drawn: Register analyser, Maintenance done and Return to service. They stand under More; in plain sight where the hospital switched
  // them on (GET lab-settings, showEquipmentAdministration), while no analyser is registered, and Return to service on a stopped machine.
  const [admin,setAdmin]=useState(false);
@@ -276,7 +279,7 @@ export function Equipment({t}:{t:LabPageText}){
       <b key="n">{s(a.display)}<small>{[s(a.locationText),s(a.analyzerCode)].filter(Boolean).join(" · ")}</small></b>,
       <span key="c">{statusWord(a)}</span>,
       <span key="s" className={css.pill+" "+loadTone(a)}>{loadWord(a)}</span>,
-      <span key="nx">{dueToday(a)?t.eqMaintenanceToday:a.nextServiceOn?`${t.eqNextServiceShort} ${s(a.nextServiceOn)}`:`${t.qcLastRun}: ${a.lastQcAt?when(a.lastQcAt):"—"}`}</span>,
+      <span key="nx">{dueToday(a)?t.eqMaintenanceToday:a.nextServiceOn?`${t.eqNextServiceShort} ${whenDay(a.nextServiceOn)}`:`${t.qcLastRun}: ${a.lastQcAt?when(a.lastQcAt):"—"}`}</span>,
       <span key="a" className={css.bar} style={{margin:0}}>
        <button type="button" className={css.chip} disabled={busy} aria-pressed={logFor===id} onClick={()=>setLogFor(logFor===id?"":id)}>{t.eqLog}</button>
        <button type="button" className={css.chip} disabled={busy} onClick={()=>openAction("fault",a)}><TriangleAlert aria-hidden="true"/>{t.eqFault}</button>

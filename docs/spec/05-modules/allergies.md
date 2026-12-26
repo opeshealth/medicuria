@@ -46,6 +46,12 @@ How settings work: [configuration](../04-configuration.md).
 ## Connections
 
 - Service: clinical-core. Contract: 1 file, 15 operations.
+<!-- BEGIN FROM MODULE-MAP -->
+- Tables (10, in the database of clinical-core, schema `m07_nutrition_delivery`, `public`): `allergy_*`, `m07_*`, `m07_nutrition_delivery.*`, `m04_nutrition_context_events`.
+- Sends: allergy list to M26, through the worker m07-nutrition-delivery.
+- Receives: no event.
+- Code, web folders and first tests: [module map](../../architecture/MODULE-MAP.md).
+<!-- END FROM MODULE-MAP -->
 - Prescribing (M08), dispensing (M13) and giving medicines (M09) check against this list.
 - The kitchen (M26) checks trays against it. Theatre and the emergency room show it.
 

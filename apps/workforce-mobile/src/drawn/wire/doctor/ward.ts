@@ -342,6 +342,9 @@ const waiting = (me: string) => quiet(mx.get<{ items?: Raw[] }>('nutrition', 'nu
 /** Hospital setting diet_order_people: with 1 the author may approve alone. Not known: a second person, as before; the service decides in the end. */
 const alone = () => quiet(mx.get<{ settings?: Raw[] }>('nutrition', 'nutrition/facility-settings').then((r) => rows(r.settings).some((x) => str(x.key) === 'diet_order_people' && Number(x.value) === 1)), false);
 const allergens = (r: Raw) => (Array.isArray(r.allergenCodes) ? (r.allergenCodes as unknown[]).map(str) : []);
+/** Allergies the kitchen has no code for, in the words of the record. */
+const inWords = (r: Raw) => (Array.isArray(r.allergyWords) ? (r.allergyWords as unknown[]).map(str) : []);
+const allergyLine = (r: Raw) => [...inWords(r), ...allergens(r).map(words)].join(', ');
 async function dietRows(ctx: Ctx): Promise<WireRow[]> {
   const [beds, pending, own] = await Promise.all([fed(), waiting(ctx.userId ?? ''), alone()]);
   // One line per patient; a second one when a diet is in force and another waits for approval.
@@ -349,7 +352,7 @@ async function dietRows(ctx: Ctx): Promise<WireRow[]> {
   return all.map((r) => ({
     id: r.orderId && r.orderStatus === 'PRESCRIBED' ? str(r.orderId) : str(r.patientRef), title: str(r.patientLabel) || who(r.patientRef).name, sub: join(words(r.wardCode), !!r.bedCode && `${say('Bed|Lit', ctx)} ${str(r.bedCode)}`, r.orderId ? dietName(r, ctx) : ''),
     status: r.orderId ? status(DIET_STATE, r.orderStatus) : { label: 'No diet order|Pas de régime', tone: 'warn' },
-    facts: [['Diet|Régime', r.orderId ? dietName(r, ctx) : ''], ['Food allergy|Allergie alimentaire', allergens(r).map(words).join(', ') || (r.noKnownAllergies === true ? say('None known|Aucune connue', ctx) : say('Not recorded|Non renseignée', ctx)), allergens(r).length ? 'bad' : r.noKnownAllergies === true ? 'plain' : 'warn']], raw: { ...r, needsOther: r.mine === true && !own },
+    facts: [['Diet|Régime', r.orderId ? dietName(r, ctx) : ''], ['Food allergy|Allergie alimentaire', allergyLine(r) || (r.noKnownAllergies === true ? say('None known|Aucune connue', ctx) : say('Not recorded|Non renseignée', ctx)), allergyLine(r) ? 'bad' : r.noKnownAllergies === true ? 'plain' : 'warn']], raw: { ...r, needsOther: r.mine === true && !own },
   }));
 }
 const DIETS: Record<string, [string, string]> = { Normal: ['REGULAR', 'NORMAL'], Soft: ['REGULAR', 'SOFT_BITE_SIZED'], Diabetic: ['DIABETIC', 'NORMAL'], 'Low salt': ['LOW_SODIUM', 'NORMAL'], 'Nil by mouth': ['NIL_BY_MOUTH', 'NONE'] };
@@ -375,11 +378,12 @@ const newDiet: FormWire = {
 };
 /** Whoever wrote the order may approve it too, unless the hospital asks for two people (diet_order_people). */
 const approveDiet: FormWire & When = {
+  // The list line above the form names the allergies; approving confirms the ones read there.
   title: 'Approve the diet|Approuver le régime', submitLabel: 'Approve|Approuver', fields: [],
   when: (row) => str(rawOf(row).orderStatus) === 'PRESCRIBED' && !rawOf(row).needsOther,
   async submit({ row, key, ctx }) {
     const r = rawOf(row);
-    await told(ctx, () => mx.command('nutrition', 'POST', `nutrition/orders/${seg(str(r.orderId))}/approve`, { expectedVersion: int(r.orderVersion) }, key));
+    await told(ctx, () => mx.command('nutrition', 'POST', `nutrition/orders/${seg(str(r.orderId))}/approve`, { expectedVersion: int(r.orderVersion), ...(inWords(r).length ? { confirmedAllergyVersion: int(r.allergyWordsVersion) } : {}) }, key));
     return sent('Diet approved. It is in force now.|Régime approuvé. Il est en vigueur.');
   },
 };

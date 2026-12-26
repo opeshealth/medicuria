@@ -1,0 +1,56 @@
+[
+ {
+  "key": "workflowRules.medication.dose_batch_and_expiry",
+  "module": "M09",
+  "labelEn": "The nurse writes the batch number and expiry of every dose",
+  "labelFr": "L’infirmier note le numéro de lot et la péremption de chaque dose",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/medication.dose_batch_and_expiry",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Default on, as before: the batch makes a recalled medicine traceable to the patient. A hospital whose ward stock is not labelled dose by dose may switch it off. It decides what the form asks; a batch or expiry that is written is kept in both cases, and an expired date is refused by the form. Not covered: the witness of a controlled medicine, the allergy, dose and time checks. Changing this rule is audited (author, time and reason are kept with every version).",
+  "table": "clinical_workflow_rules",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "On (default): a dose cannot be recorded on the page without batch number and expiry. Off: both may be left empty.",
+  "helpFr": "Activé (défaut) : une dose ne peut pas être enregistrée sur la page sans numéro de lot ni péremption. Désactivé : les deux peuvent rester vides.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "medication_dose_batch_and_expiry",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "key": "medication.dose_batch_and_expiry"
+    }
+   }
+  }
+ }
+]

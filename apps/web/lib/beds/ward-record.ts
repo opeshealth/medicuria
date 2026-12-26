@@ -67,9 +67,14 @@ export function bedToMoveTo(beds:readonly BoardBed[],code:string):BoardBed|"unkn
  return !hit?"unknown":hit.assignmentId||hit.status!=="IN_SERVICE"?"taken":hit;
 }
 
-/** The handover on screen: the one the person opened, else the first that waits, else the latest. "Accept" acts on this one and no other. */
-export function handoverShown<H extends {handoverId:string;status:string}>(list:readonly H[],opened:string|null):H|undefined{
- return list.find(h=>h.handoverId===opened)??list.find(h=>h.status==="SUBMITTED")??list[0];
+type Waiting={handoverId:string;status:string;receiverId?:string|null};
+/** The handover on screen: the one the person opened, else the first that waits for them, else the first that waits, else the latest. "Accept" acts on this one and no other. */
+export function handoverShown<H extends Waiting>(list:readonly H[],opened:string|null,me:string|null=null):H|undefined{
+ return list.find(h=>h.handoverId===opened)??list.find(h=>me!==null&&mayAcceptHandover(h,me))??list.find(h=>h.status==="SUBMITTED")??list[0];
+}
+/** Only the person a waiting handover was given to accepts it. When the page does not know who is signed in, the service answers. */
+export function mayAcceptHandover(h:Waiting|undefined,me:string|null):boolean{
+ return h?.status==="SUBMITTED"&&(me===null||!h.receiverId||h.receiverId.toLowerCase()===me.toLowerCase());
 }
 
 const DAY=86_400_000,HALF_DAY=DAY/2;

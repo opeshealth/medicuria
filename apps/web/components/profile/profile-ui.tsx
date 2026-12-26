@@ -108,7 +108,3 @@ export function LoadFailure({failure,lang,onRetry}:{failure:Failure;lang:Lang;on
 export function Facts({rows}:{rows:[string,string|null|undefined][]}){
  return <dl className={styles.facts}>{rows.map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v||"—"}</dd></div>)}</dl>;
 }
-/** A part of the profile no service provides yet: said plainly, never shown as empty or zero. */
-export function NotYet({lang,what}:{lang:Lang;what:string}){
- return <StateMessage kind="unavailable" title={lang==="fr"?"Pas encore disponible":"Not available yet"} message={what}/>;
-}

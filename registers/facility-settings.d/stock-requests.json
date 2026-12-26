@@ -23,7 +23,7 @@
   "labelEn": "Stock office approves a department stock request before picking (1 = yes, 0 = no: a submitted request goes straight to picking)",
   "labelFr": "Le magasin approuve une demande de stock avant la préparation (1 = oui, 0 = non : la demande part directement en préparation)",
   "type": "INTEGER",
-  "default": 1,
+  "default": 0,
   "min": 0,
   "max": 1,
   "scope": "facility",
@@ -33,7 +33,7 @@
   "screenId": "M22-S01",
   "permission": "m22:configure",
   "effect": "immediate",
-  "basis": "Drawn stock office rules (7-stock-office.html SET.requestApproval, shipped true): the shortest real path is doctor/department requests, the office approves (never the requester); stamped on the request at submit"
+  "basis": "Shortest real path (25 Dec 2026): a department asks and the store picks. The drawing (7-stock-office.html SET.requestApproval) shipped it on, but a hospital without a stores supervisor could then serve no request. A hospital switches the approval on; the requester never approves their own request; stamped on the request at submit"
  },
  {
   "key": "request_receipt_by_other_required",

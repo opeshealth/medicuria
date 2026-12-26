@@ -134,18 +134,26 @@ public final class OperationsStore {
  }
  public OperationWorkflow.Item create(OperationWorkflow.Actor actor,String module,OperationsApi.NewItem req){
   ModuleCatalog.require(module);
-  return insert(actor,module,req,OperationWorkflow.create(module,req.recordType(),UUID.randomUUID(),actor,req.fields()));
+  return insert(actor,module,req,OperationWorkflow.create(module,req.recordType(),UUID.randomUUID(),actor,req.fields()),false);
+ }
+ /**
+  * As create, for a form that creates a record and moves it on in one transaction: a retry after a lost reply answers the record as it is now,
+  * where create refuses a record that has moved on (idempotency_result_superseded). The same command with other content stays refused.
+  */
+ OperationWorkflow.Item createOrCurrent(OperationWorkflow.Actor actor,String module,OperationsApi.NewItem req){
+  ModuleCatalog.require(module);
+  return insert(actor,module,req,OperationWorkflow.create(module,req.recordType(),UUID.randomUUID(),actor,req.fields()),true);
  }
  /** A record another module creates through this module's api package (OperationWorkflow.createForModule); no user permission is added. */
  OperationWorkflow.Item createForModule(OperationWorkflow.Actor onBehalfOf,String module,OperationsApi.NewItem req){
   ModuleCatalog.require(module);
-  return insert(onBehalfOf,module,req,OperationWorkflow.createForModule(module,req.recordType(),UUID.randomUUID(),onBehalfOf,req.fields()));
+  return insert(onBehalfOf,module,req,OperationWorkflow.createForModule(module,req.recordType(),UUID.randomUUID(),onBehalfOf,req.fields()),false);
  }
- private OperationWorkflow.Item insert(OperationWorkflow.Actor actor,String module,OperationsApi.NewItem req,OperationWorkflow.Item draft){
+ private OperationWorkflow.Item insert(OperationWorkflow.Actor actor,String module,OperationsApi.NewItem req,OperationWorkflow.Item draft,boolean currentOnReplay){
   String fingerprint=fingerprint("CREATE",module,null,0,req.recordType(),req.fields());
   return scoped(actor,()->{
    UUID previous=beginCommand(actor,req.commandId(),fingerprint);
-   if(previous!=null)return getVersionedReplay(module,previous,1);
+   if(previous!=null)return currentOnReplay?getLocked(module,previous,false):getVersionedReplay(module,previous,1);
    jdbc.update("INSERT INTO medicuria_operations.items " +
     "(id,cell_id,facility_id,module_id,record_type,status,version,created_by,last_actor,fields) " +
     "VALUES (?,?,?,?,?,?,?,?,?,?::jsonb)",

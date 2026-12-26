@@ -463,6 +463,7 @@ public final class SignInServer {
    * audited in CredentialStore. On success returns a proof bound to the person, purpose and request hash, valid STEP_UP_SECONDS.
    * MEDICATION_WITNESS and PHARMACY_WITNESS name the person by a typed staff_id instead; an unknown one is refused exactly like a wrong PIN.
    * For MEDICATION_WITNESS the proof also says whether the person's approved job may witness doses (nonce with "JOB-" before it); clinical-core decides what that allows.
+   * A dose witness needs access to the hospital now, whatever their job.
    * PHARMACY_WITNESS also needs a clinical job: said only after the right PIN, so it tells nobody else what a person's job is.
    */
   void stepUp(Exchange x) throws Exception {
@@ -499,6 +500,16 @@ public final class SignInServer {
             send(x, 503, "application/json", "{\"error\":\"unavailable\"}"); return;
           }
           if (!may) { send(x, 403, "application/json", "{\"result\":\"refused\",\"signOut\":false,\"reason\":\"not_registered\"}"); return; }
+        } else if (witness) {   // a dose: any person who has access now; their register entry or their job is judged by clinical-core
+          boolean here;
+          try {
+            WitnessJobs jobs = witnessJobs;
+            here = jobs == null || jobs.mayActNow(UUID.fromString(ref));
+          } catch (Exception e) {   // not known is not a yes: the witness confirms from their own sign-in, or the nurse tries again
+            System.getLogger("medicuria.signin").log(System.Logger.Level.WARNING, "the access of a dose witness could not be read (" + e.getClass().getSimpleName() + ")");
+            send(x, 503, "application/json", "{\"error\":\"unavailable\"}"); return;
+          }
+          if (!here) { send(x, 403, "application/json", "{\"result\":\"refused\",\"signOut\":false,\"reason\":\"not_registered\"}"); return; }
         }
         long exp = now.getEpochSecond() + STEP_UP_SECONDS;
         byte[] n = new byte[16]; random.nextBytes(n);

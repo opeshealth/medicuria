@@ -8,7 +8,7 @@ import {PAGE,type DRow,dmy} from "./shared";
 import type {Director} from "./context";
 
 export function actionsPage(w:Director){
- const {tr,actions,sv,chip,personName,L,form_,setChip,listBar,markDone,exportList,doc}=w;
+ const {tr,actions,sv,chip,personName,personLink,L,form_,setChip,listBar,markDone,exportList,doc}=w;
  const followWhy=tr("The actions could not be read.","Les actions n’ont pas pu être lues.");
  const fuAll=Array.isArray(actions)?actions:[],isLate=(x:DRow)=>x.state==="OPEN"&&x.late===true;
  const fuRows=sv("fu",fuAll.filter(x=>chip==="open"?x.state==="OPEN":chip==="late"?isLate(x):true),x=>String(x.title??""));
@@ -28,7 +28,7 @@ export function actionsPage(w:Director){
     :fuRows.length===0?<Empty>{fuAll.length?tr("Nothing matches.","Rien ne correspond."):tr("No action given.","Aucune action confiée.")}</Empty>
     :<Table cols={fuCols}
      rows={fuRows.map(x=>({key:String(x.actionId),
-      cells:[<><b>{String(x.question??x.title??"")}</b>{x.question!=null&&<small>{tr("Question asked","Question posée")}</small>}{x.doneNote!=null&&<small>{String(x.doneNote)}</small>}</>,personName(x.ownerId),
+      cells:[<><b>{String(x.question??x.title??"")}</b>{x.question!=null&&<small>{tr("Question asked","Question posée")}</small>}{x.doneNote!=null&&<small>{String(x.doneNote)}</small>}</>,personLink(x.ownerId),
        <span key="d" className="tnum">{dmy(x.dueOn)}{isLate(x)&&<> <Pill tone="urg" icon={Clock}>{tr("Late","En retard")}</Pill></>}</span>,
        x.state==="OPEN"?<Btn key="m" icon={Check} label={tr("Mark done","Marquer fait")} onClick={()=>markDone(x)}/>
         :<Pill key="s" tone="ok" icon={Check}>{tr("Done","Fait")}</Pill>]}))}/>}

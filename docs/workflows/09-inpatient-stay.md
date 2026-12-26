@@ -92,6 +92,7 @@ A stay ends as: discharged, left against advice, deceased, admission cancelled, 
 | `m04.wards.roundHours` | 4 |
 | `m04.wards.cleanBeforeReuse`, `m04.wards.isolationWarning` | on |
 | `workflowRules.nursing.handover_without_verified_shift` | on |
+| `workflowRules.nursing.task_without_verified_shift` | on |
 | `workflowRules.discharge.payment_before_bed_release` | on |
 | `discharge_waits_for_unpriced_services` | 1 (yes) |
 | `discharge_release_jobs` | hospital director, finance manager |

@@ -1,12 +1,13 @@
 "use client";
 /** The smaller screens of 11-payroll.html: payslips, declarations and entries, reports, settings, notifications and help. */
+import {noticeRef,ownWords} from "../../../lib/app-shell/notice-words";
 import {BarChart3,Bell,Book,CalendarDays,Check,CheckCheck,Clock,Eye,FileBadge,HelpCircle,Lock,Notebook,Printer,ReceiptText as Receipt,Settings,Banknote,Undo2} from "lucide-react";
 import Link from "next/link";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {csrfHeader} from "../../../lib/clinical-bff";
 import {call,showMoney} from "../../../lib/hr/client";
 import type {Page} from "../../../lib/hr/client";
-import {enumLabel} from "../../../lib/hr/i18n";
+import {runState,runStateKey} from "../../../lib/hr/run-steps";
 import {uuidV4} from "../../../lib/uuid";
 import {StateMessage} from "../../dashboards/kit";
 import {usePreview} from "../../drawn-support/DualPreview";
@@ -36,9 +37,9 @@ export function Payslips(){
   const me=mine.phase==="ready"?mine.data?.staff:null;
   const who=me?`${me.familyName} ${me.givenName??""}`.trim():"";
   const rows:PayRow[]=items.map(p=>{const {run,line}=payslipParts(p,me,mine.data?.slipLanguage);return {key:p.id,search:`${runPeriod(run)} ${who} ${line.staffNumber}`,
-   status:{key:run.status,label:enumLabel(lang,"run",run.status),tone:runTone(run.status)},
-   plain:[runPeriod(run),`${who} ${line.staffNumber}`.trim(),showMoney(p.net,lang),enumLabel(lang,"run",run.status)],
-   cells:[runPeriod(run),<DwWho name={who} sub={line.staffNumber}/>,showMoney(p.net,lang),<DwPill tone={runTone(run.status)}>{enumLabel(lang,"run",run.status)}</DwPill>,
+   status:{key:runStateKey(run),label:runState(lang,run),tone:runTone(run.status)},
+   plain:[runPeriod(run),`${who} ${line.staffNumber}`.trim(),showMoney(p.net,lang),runState(lang,run)],
+   cells:[runPeriod(run),<DwWho name={who} sub={line.staffNumber}/>,showMoney(p.net,lang),<DwPill tone={runTone(run.status)}>{runState(lang,run)}</DwPill>,
     <PayBtn label={t("run.payslip")} icon={Printer} reason={null} onClick={()=>prev.open(payslipDoc(lang,run,line))}/>]};});
   return <>
   <PayHead title={t("payslips.title")} sub={t("payslips.sub")} icon={Receipt}/>
@@ -48,9 +49,9 @@ export function Payslips(){
  </>;}
  const paid=(r:Run)=>["APPROVED","RECONCILED"].includes(r.status);
  const rows:PayRow[]=data.items.map(({run,line})=>({key:run.id+line.id,search:`${runPeriod(run)} ${line.familyName} ${line.staffNumber}`,
-  status:{key:run.status,label:enumLabel(lang,"run",run.status),tone:runTone(run.status)},
-  plain:[runPeriod(run),`${line.familyName} ${line.staffNumber}`,showMoney(line.net,lang),enumLabel(lang,"run",run.status)],
-  cells:[runPeriod(run),<DwWho name={`${line.familyName} ${line.givenName??""}`.trim()} sub={line.staffNumber}/>,showMoney(line.net,lang),<DwPill tone={runTone(run.status)}>{enumLabel(lang,"run",run.status)}</DwPill>,
+  status:{key:runStateKey(run),label:runState(lang,run),tone:runTone(run.status)},
+  plain:[runPeriod(run),`${line.familyName} ${line.staffNumber}`,showMoney(line.net,lang),runState(lang,run)],
+  cells:[runPeriod(run),<DwWho name={`${line.familyName} ${line.givenName??""}`.trim()} sub={line.staffNumber}/>,showMoney(line.net,lang),<DwPill tone={runTone(run.status)}>{runState(lang,run)}</DwPill>,
    <PayBtn label={t("run.payslip")} icon={Printer} reason={paid(run)?null:t("run.afterApproval")} onClick={()=>prev.open(payslipDoc(lang,run,line))}/>]}));
  return <>
   <PayHead title={t("payslips.title")} sub={t("payslips.sub")} icon={Receipt}/>
@@ -198,12 +199,13 @@ export function PaySettings(){
 /* ---------------------------------------------------------------- notifications */
 type Note={id:string;title:string;urgent:boolean;read:boolean;at:string|null;link:string|null};
 const str=(v:unknown)=>typeof v==="string"?v:null;
-function parseInbox(body:unknown):Note[]|null{
+/** Titles of the system carry both languages: the reader sees one (lib/app-shell/notice-words.ts). */
+function parseInbox(body:unknown,lang:"en"|"fr"):Note[]|null{
  const list=Array.isArray(body)?body:body&&typeof body==="object"?((body as {items?:unknown[]}).items??(body as {notifications?:unknown[]}).notifications??null):null;
  if(!Array.isArray(list))return null;
  return list.filter((x):x is Record<string,unknown>=>!!x&&typeof x==="object").map(x=>{
   const sev=String(str(x.severity)??str(x.priority)??"").toUpperCase(),link=str(x.deep_link)??str(x.deepLink);
-  return {id:String(x.item_id??x.itemId??x.notificationId??x.id??""),title:String(x.title??x.subject??x.template_ref??x.templateKey??x.message??""),urgent:["CRITICAL","HIGH","URGENT"].includes(sev),
+  return {id:String(x.item_id??x.itemId??x.notificationId??x.id??""),title:ownWords(String(x.title??x.subject??x.template_ref??x.templateKey??x.message??""),lang,noticeRef(x)),urgent:["CRITICAL","HIGH","URGENT"].includes(sev),
    read:x.acknowledged===true||x.read===true||x.state==="ACKNOWLEDGED"||x.status==="ACKNOWLEDGED"||x.status==="READ",at:str(x.created_at)??str(x.createdAt),
    link:link&&/^\/workforce\/[A-Za-z0-9/_?=&.-]*$/.test(link)?link:null};
  }).filter(n=>n.id);
@@ -217,10 +219,10 @@ export function Notifications(){
   const ctl=new AbortController();
   void fetch("/api/operations/proxy/connectors/M37/inbox",{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"},signal:ctl.signal})
    // 403: this job has no inbox of its own. That is a right, not a failed read, and trying again would not help.
-   .then(async r=>{if(r.status===403){if(!ctl.signal.aborted)setState({phase:"denied",items:[]});return;}const items=r.ok?parseInbox(await r.json().catch(()=>null)):null;if(!ctl.signal.aborted)setState(items?{phase:"ready",items}:{phase:"failed",items:[]});})
+   .then(async r=>{if(r.status===403){if(!ctl.signal.aborted)setState({phase:"denied",items:[]});return;}const items=r.ok?parseInbox(await r.json().catch(()=>null),lang):null;if(!ctl.signal.aborted)setState(items?{phase:"ready",items}:{phase:"failed",items:[]});})
    .catch(()=>{if(!ctl.signal.aborted)setState({phase:"failed",items:[]});});
   return()=>ctl.abort();
- },[again]);
+ },[again,lang]);
  const ack=useCallback(async(id:string)=>{
   let key=keys.current.get(id);if(!key){key=uuidV4();keys.current.set(id,key);}
   try{

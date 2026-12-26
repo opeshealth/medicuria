@@ -26,6 +26,7 @@ import {csrfHeader} from "../../lib/clinical-bff";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {fullAddress,linkAddress} from "../../lib/patient-context/plain-address.ts";
 import {handoffText,interpretationText,observationReason} from "../../lib/observations/source-reasons.mjs";
+import {heldWords,sendVitalSet,vitalSetDraft,type VitalSetDraft} from "../../lib/observations/vital-set.mjs";
 
 /** M06-S01 Vital signs and observations. The record service decides admission, quarantine and escalation.
  * No clinical threshold, unit list or default policy exists in this component. */
@@ -172,6 +173,11 @@ export default function ObservationCapture({embedded}:{embedded?:EmbeddedVitals}
   const input={respiratoryRate:vitals.rr?Number(vitals.rr):undefined,spo2:vitals.spo2?Number(vitals.spo2):undefined,onSupplementalOxygen:vitals.onO2,spo2Scale2:vitals.spo2Scale2,systolicBp:vitals.sbp?Number(vitals.sbp):undefined,heartRate:vitals.hr?Number(vitals.hr):undefined,temperatureC:vitals.temp?Number(vitals.temp):undefined,avpu:vitals.avpu};
   return calculateNews2(input);
  },[vitals]);
+ // A reading that is missing adds no points to NEWS2. Until all five are entered the score is not shown as if it were finished: nothing entered must never read "0, low".
+ const newsMissing=vitals.scale==="NEWS2"?[!vitals.rr&&(lang==="fr"?"respiration":"breaths"),!vitals.spo2&&"SpO₂",!vitals.sbp&&(lang==="fr"?"tension systolique":"systolic pressure"),!vitals.hr&&(lang==="fr"?"pouls":"heart rate"),!vitals.temp&&(lang==="fr"?"température":"temperature")].filter(Boolean).join(", "):"";
+ // Points already reached are shown as "at least": a high reading is not hidden while the others are typed.
+ const newsWord=!newsMissing?null:liveScore.total>0?(lang==="fr"?"au moins ":"at least ")+liveScore.total:"—";
+ const newsHint=newsMissing?(lang==="fr"?"Score incomplet. Il manque : ":"Score not complete. Still missing: ")+newsMissing+".":"";
  const loaded=loadedFor===scope&&revision!==null;
  const ids=uuid.test(patient)&&uuid.test(encounter);
  const base="/api/clinical/longitudinal/"+patient+"/"+encounter;
@@ -208,7 +214,7 @@ export default function ObservationCapture({embedded}:{embedded?:EmbeddedVitals}
   const row=(lineage?.data?.lineage as Listed[]|undefined)?.find(o=>o.id===observationId&&o.code===ofCode),alert=Array.isArray(alerts?.items)?alerts.items[0]??null:undefined;
   setOutcome({meaning:row?.interpretation??"UNREADABLE",alert:alert===undefined?"UNREADABLE":alert===null?"NONE":String(alert.handoff),route:alert?.route??""});
  },[base]);
- const batch=useRef<{key:string;commands:(Step&{commandId:string;entry:number})[];next:number}|null>(null);
+ const batch=useRef<{key:string;draft:VitalSetDraft}|null>(null);
  const submitVitalsBatch=useCallback(async()=>{
   if(pending.current||revision===null||loadedFor!==scope||activeScope.current!==scope)return;
   const iso=facilityInputToIso(at||facilityNowInput());
@@ -242,43 +248,28 @@ export default function ObservationCapture({embedded}:{embedded?:EmbeddedVitals}
    return;
   }
   if(entries.length===0){setPhase("invalid");setMessage("");return;}
-  // One set of observation and command ids per intent (same visit, time, readings and source): a retry after a lost or
-  // failed answer resends the same commands and skips the steps already confirmed, so no reading is stored twice.
-  // Changed inputs are a new intent; a definite refusal renews only the refused and later commands.
-  const key=JSON.stringify([scope,at,entries,source,detail.trim()]);
-  if(!batch.current||batch.current.key!==key){
-   const commands:(Step&{commandId:string;entry:number})[]=[];
-   entries.forEach(([obsCode,obsVal,obsUnit],entry)=>{
-    const observationId=uuidV4();
-    for(const st of [
-     {operation:"observation.capture_numeric",inputs:{observationId,code:obsCode,unit:obsUnit,value:obsVal,measuredAt:iso}},
-     {operation:"observation.attach_source",inputs:{observationId,source:detail.trim()?source+":"+detail.trim():source}},
-     {operation:"observation.request_verification",inputs:{observationId}}
-    ] as Step[])commands.push({...st,commandId:uuidV4(),entry});
-   });
-   batch.current={key,commands,next:0};
-  }
-  const b=batch.current;
-  // Readings whose three steps are all confirmed.
-  const recordedNow=()=>{const done=new Set<number>();b.commands.forEach((c,k)=>{if(k<b.next&&(k+1===b.commands.length||b.commands[k+1].entry!==c.entry))done.add(c.entry);});return done.size;};
+  // One command per intent (same visit, time, readings and source), saved together or not at all: a retry after a lost answer sends the same
+  // command again, so nothing is stored twice. Changed inputs are a new intent; so is the press after a definite refusal.
+  // The set is typed by hand: a device claim belongs to the single measurement below, with its device.
+  const by=source==="DEVICE_VERIFIED"?"MANUAL_ENTRY":source;
+  const key=JSON.stringify([scope,at,entries,by,detail.trim()]);
+  if(!batch.current||batch.current.key!==key)batch.current={key,draft:vitalSetDraft({entries:entries.map(([code,value,unit])=>({code,value,unit})),
+   measuredAt:iso,source:detail.trim()?by+":"+detail.trim():by,revision,newId:()=>uuidV4()})};
+  const {draft}=batch.current;let last:Response|null=null;
   pending.current=true;setPhase("saving");setMessage("");setOutcome(null);
-  let rev=revision;
   try{
-   for(let i=b.next;i<b.commands.length;i++){
-    const c=b.commands[i],command={operation:c.operation,inputs:c.inputs,commandId:c.commandId};
-    const r=await fetch(base+"/observation-commands",{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},body:JSON.stringify({...command,expectedRevision:rev})});
-    if([401,403,404].includes(r.status)){deny(r.status);return;}
-    if(r.status!==200){
-     if(r.status<500)for(let k=i;k<b.commands.length;k++)b.commands[k]={...b.commands[k],commandId:uuidV4()};
-     const why=await observationReason(r,lang);setMessage(why);setPhase(recordedNow()>0?"partial":r.status===409?"held":"refused");return;
-    }
-    const j=await r.json();
-    if(!Number.isSafeInteger(j.revision)){setPhase("uncertain");return;}
-    rev=j.revision;setRevision(rev);b.next=i+1;
+   const result=await sendVitalSet(draft,async command=>last=await fetch(base+"/observation-commands",{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},body:JSON.stringify(command)}));
+   const waiting=heldWords(draft.held,lang);
+   if(typeof result==="number"){
+    if([401,403,404].includes(result)){deny(result);return;}
+    if(result>=500){setPhase("uncertain");return;}
+    batch.current=null;setMessage(last?await observationReason(last,lang):"");setPhase(result===409?"held":"refused");return;
    }
-   const recorded=new Set(b.commands.map(c=>c.entry)).size;
+   if(result==="uncertain"||result==="interrupted"){setPhase("uncertain");return;}
    batch.current=null;
-   setVitals(BLANK_VITALS);setPhase("done");setMessage(`(${recorded} ${lang==="fr"?"mesures":"measurements"})`);
+   if(result==="held"){setMessage(waiting);setPhase("held");return;}
+   setRevision(draft.commands[0].expectedRevision+1);
+   setVitals(BLANK_VITALS);setPhase("done");setMessage(`(${draft.observations.length} ${lang==="fr"?"mesures":"measurements"})`+(waiting?" "+waiting:""));
    inFront.markSaved();embedded?.onRecorded?.();
   }catch{setPhase("uncertain");}
   finally{pending.current=false;}
@@ -355,7 +346,8 @@ export default function ObservationCapture({embedded}:{embedded?:EmbeddedVitals}
  const status=phase==="done"?x.done+(message?" "+message:""):phase==="ready"?x.ready:x[phase];
  const who=nameOf(patient);
  const stated=phase==="loading"||phase==="unavailable"||phase==="login"||phase==="denied";
- /** Recording is a clinical commit: the nurse confirms the patient by name first. */
+ /** Recording is a clinical commit: the nurse confirms the patient by name first. Not asked for a set entered over the patient's own chart: that panel
+  * names the patient at its top and the visit cannot be changed there. */
  const confirmed=async(run:()=>Promise<void>)=>{if(await (inFrontAsk??ask)({title:x.confirmTitle,message:x.confirmFor+" "+who+(lang==="fr"?" ?":"?"),confirmLabel:x.confirmYes,tone:"primary"}))await run();};
  const measureName=(c:string)=>{const p=PRESETS.find(q=>q[0]===c);return p?(lang==="fr"?p[3]:p[2]):c;};
  const [listQuery,setListQuery]=useState("");
@@ -384,11 +376,11 @@ export default function ObservationCapture({embedded}:{embedded?:EmbeddedVitals}
    <p>{outcome.alert==="UNREADABLE"?x.alertUnknown:outcome.alert==="NONE"?x.alertNone:handoffText(outcome.alert,lang)}{outcome.route==="ON_DUTY_TEAM"&&<> {x.alertTeam}</>}</p></div>}
   {ids&&<TabList tabs={[{key:"vitals",label:x.modeVitals},{key:"single",label:x.modeSingle}]} active={mode} onChange={k=>setMode(k as "single"|"vitals")} label={x.modeLabel} idPrefix="obs-mode"/>}
   {ids&&<TabPanel idPrefix="obs-mode" tabKey="vitals" active={mode==="vitals"}>
-  <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void confirmed(submitVitalsBatch);}} aria-label={x.modeVitals}>
-   <div className="syn-m06-score" data-band={vitals.scale==="NEWS2"&&!newsCounts?undefined:liveScore.band}>
+  <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void (embedded?submitVitalsBatch():confirmed(submitVitalsBatch));}} aria-label={x.modeVitals}>
+   <div className="syn-m06-score" data-band={(vitals.scale==="NEWS2"&&!newsCounts)||newsWord==="—"?undefined:liveScore.band}>
     <div className="syn-m06-score-head">
-     <div><strong>{vitals.scale}{lang==="fr"?" : ":": "}{vitals.scale==="NEWS2"&&!newsCounts?"—":<>{liveScore.total} — {x["band_"+liveScore.band as "band_low"]}</>}</strong>
-      <p className="text-helper">{vitals.scale==="NEWS2"&&!newsCounts?NEWS_NOT_FOR[lang]:liveScore.clinicalResponse[lang]}</p></div>
+     <div><strong>{vitals.scale}{lang==="fr"?" : ":": "}{vitals.scale==="NEWS2"&&!newsCounts?"—":newsWord!==null?newsWord:<>{liveScore.total} — {x["band_"+liveScore.band as "band_low"]}</>}</strong>
+      <p className="text-helper">{vitals.scale==="NEWS2"&&!newsCounts?NEWS_NOT_FOR[lang]:<>{newsHint}{liveScore.total>0&&newsHint?" ":""}{newsMissing&&!liveScore.total?"":liveScore.clinicalResponse[lang]}</>}</p></div>
      <Field label={x.scale} lang={lang}><select value={vitals.scale} onChange={e=>setVitals(v=>({...v,scale:e.target.value as "NEWS2"|"PEWS"}))}><option value="NEWS2">NEWS2 ({x.adult})</option><option value="PEWS">PEWS ({x.child})</option></select></Field>
      {askPregnant&&<Field label={lang==="fr"?"Enceinte ?":"Pregnant?"} lang={lang}><select value={pregnant} onChange={e=>setPregnantFor({patient,value:e.target.value})}><option value="">{lang==="fr"?"Choisir":"Choose"}</option><option value="no">{lang==="fr"?"Non":"No"}</option><option value="yes">{lang==="fr"?"Oui":"Yes"}</option><option value="unknown">{lang==="fr"?"Ne sait pas":"Not known"}</option></select></Field>}
     </div>

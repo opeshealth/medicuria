@@ -53,12 +53,33 @@ final class StockRequestDraftReceiptPgTest {
  }
  private long version(Map<String, Object> view) { return ((Number) view.get("version")).longValue(); }
 
+ private void approvalOn() {
+  admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M22','request_office_approval_required','1'::jsonb,?)", cell, facility, officer);
+ }
+
+ /** A hospital that never decided: the request goes straight to picking. One that switched the approval on: it waits, and never for the requester. */
+ @Test void aRequestGoesStraightToPickingUnlessTheHospitalChoseTheApproval() {
+  ready(); var s = service();
+  s.assignMember(actor(officer, "m22:configure"), "RECEPTION", new StockRequestService.MemberRequest(author, "REQUESTER", UUID.randomUUID()));
+  UUID gloves = stockItem("DIR-1");
+  var me = actor(author, "m22:request", "m22:read", "m22:approve");
+  String needed = LocalDate.now().plusDays(3).toString();
+  var lines = List.of(new StockRequestService.LineInput(gloves, 2));
+  assertEquals("APPROVED", s.createRequest(me, new StockRequestService.CreateRequest("RECEPTION", needed, "ROUTINE", "front desk supplies", lines, true, UUID.randomUUID())).get("status"));
+  approvalOn();
+  var waits = s.createRequest(me, new StockRequestService.CreateRequest("RECEPTION", needed, "ROUTINE", "front desk supplies", lines, true, UUID.randomUUID()));
+  assertEquals("SUBMITTED", waits.get("status"));
+  assertEquals("self_approval_denied", denied(() -> s.approveRequest(me, (String) waits.get("requestNo"), new StockRequestService.ApproveRequest(
+    List.of(new StockRequestService.ApproveLine(1, 2, null)), null, version(waits), UUID.randomUUID()))));
+ }
+
  @Test void draftIsTheAuthorsUntilSubmittedThenTheDepartmentConfirmsReceipt() {
   ready(); var s = service();
   var configure = actor(officer, "m22:configure");
   // Both reception staff are members of the RECEPTION unit (the unit list is seeded on first use).
   s.assignMember(configure, "RECEPTION", new StockRequestService.MemberRequest(author, "REQUESTER", UUID.randomUUID()));
   s.assignMember(configure, "RECEPTION", new StockRequestService.MemberRequest(colleague, "REQUESTER", UUID.randomUUID()));
+  approvalOn(); // this hospital chose the office approval; it is off until a hospital decides
   UUID gloves = stockItem("DRF-1"), masks = stockItem("DRF-2");
   var me = actor(author, "m22:request");
   var other = actor(colleague, "m22:request");
@@ -87,7 +108,7 @@ final class StockRequestDraftReceiptPgTest {
     List.of(new StockRequestService.LineInput(gloves, 3), new StockRequestService.LineInput(masks, 1)), v, UUID.randomUUID()));
   assertEquals("DRAFT", edited.get("status"));
   var submitted = s.submitRequest(me, no, new StockRequestService.VersionedCommand(version(edited), UUID.randomUUID()));
-  assertEquals("SUBMITTED", submitted.get("status")); // default: office approval on, head approval off
+  assertEquals("SUBMITTED", submitted.get("status")); // office approval switched on, head approval off
   // The list names the first line, counts the others, and finds a request by any of its items (name or code).
   var listed = s.listRequests(other, "mine", null, null, "DRF-2", 100);
   assertEquals(List.of(no), listed.stream().map(r -> r.get("requestNo")).toList());

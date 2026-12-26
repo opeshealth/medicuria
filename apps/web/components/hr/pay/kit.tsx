@@ -14,16 +14,17 @@ import styles from "./pay.module.css";
 import {StateMessage,useConfirmDialog} from "../../dashboards/kit";
 import {OutsideShell} from "../../app-shell/ShellControls";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
-import {useFacilityProfile} from "../../../lib/facility-profile";
+import {facilityCurrencyCode,useFacilityProfile} from "../../../lib/facility-profile";
+import {AMOUNT_WORDS,typedMajor} from "../../../lib/typed-amount";
 import {notAllowedReason,useCapabilities,type Capabilities} from "../../ui/ActionButton";
-import {useStaffNames} from "../../notes/use-staff-names";
+import {colleague,useStaffNames} from "../../notes/use-staff-names";
 import {usePreview} from "../../drawn-support/DualPreview";
 import {call} from "../../../lib/hr/client";
 import type {Failure,Page,Result} from "../../../lib/hr/client";
 import {toCsv} from "../../../lib/hr/pay-money";
 import {pt} from "../../../lib/hr/pay-i18n";
 import type {PayKey,PayVars} from "../../../lib/hr/pay-i18n";
-import {translate} from "../../../lib/hr/i18n";
+import {safetyLabel,translate} from "../../../lib/hr/i18n";
 import type {Key as HrKey,Lang} from "../../../lib/hr/i18n";
 import {M24,useLoad} from "../ui";
 
@@ -61,7 +62,7 @@ export function PayProvider({children}:{children:ReactNode}){
  const t=useCallback((k:PayKey,v?:PayVars)=>pt(lang,k,v),[lang]);
  const who=useCallback((id:string|null|undefined)=>{
   if(!id)return null;
-  const found=names.people.find(p=>p.practitionerId.toLowerCase()===String(id).toLowerCase());
+  const found=colleague(names,String(id));
   return found?.displayName??(lang==="fr"?"Nom non disponible":"Name not available");
  },[names,lang]);
  const l=useCallback((en:string,fr:string)=>lang==="fr"?fr:en,[lang]);
@@ -144,13 +145,15 @@ export function ActionFail({failure,onReload}:{failure:Failure|null;onReload?:()
  const {t,lang}=usePay();
  if(!failure)return null;
  if(failure.kind==="unauthorized")return <Failed failure={failure}/>;
- return <div className="crit" role="alert"><CircleAlert aria-hidden="true"/><div><b>{errorWords(lang,failure.code)}</b>
-  {failure.details.length>0&&<span>{failure.details.join(" · ")}</span>}</div>
+ return <div className="crit" role="alert"><CircleAlert aria-hidden="true"/><div><b>{errorWords(lang,failure.code,failure.details)}</b>
+  {failure.details.length>0&&<span>{failure.details.map(d=>safetyLabel(lang,d)).join(" · ")}</span>}</div>
   {failure.code==="stale_version"&&onReload&&<button type="button" className="button-secondary b" onClick={onReload}><span>{t("c.reload")}</span></button>}</div>;
 }
 const ERR:Record<string,[string,string]>={
  payment_file_off:["Payment files of this kind are switched off in the payroll settings.","Les fichiers de paiement de ce type sont désactivés dans les réglages de la paie."],
- run_takes_stopped_debt:["An advance or deduction in this run was stopped after it was calculated. Refuse the run and calculate it again.","Une avance ou une retenue de cette paie a été arrêtée après le calcul. Refusez la paie et recalculez-la."],
+ advance_person_left:["This person has left, or their final settlement is already entered. The advance can no longer be handed over: stop it in Payroll.","Cette personne est partie, ou son solde de tout compte est déjà saisi. L’avance ne peut plus être versée : arrêtez-la dans la Paie."],
+ settlement_debts_changed:["The advances and deductions changed since this settlement was entered. Send it back and enter it again.","Les avances et retenues ont changé depuis la saisie de ce solde. Renvoyez-le et saisissez-le de nouveau."],
+ run_takes_stopped_debt:["An advance or deduction in this run was stopped after it was calculated, or a final settlement takes it. Refuse the run and calculate it again.","Une avance ou une retenue de cette paie a été arrêtée après le calcul, ou un solde de tout compte la prend. Refusez la paie et recalculez-la."],
  stale_version:["This record changed. Reload it and try again.","Cette fiche a changé. Rechargez-la et réessayez."],
  approver_must_be_independent:["Another person must approve: nobody approves their own work.","Une autre personne doit approuver : personne n’approuve son propre travail."],
  reason_required:["A reason is needed.","Un motif est nécessaire."],
@@ -185,6 +188,7 @@ const ERR:Record<string,[string,string]>={
  staff_record_not_linked:["This account is not linked to a staff record. Ask HR to link it.","Ce compte n’est lié à aucune fiche du personnel. Demandez aux RH de le relier."],
  setting_not_approved:["This setting is not approved yet.","Ce paramètre n’est pas encore approuvé."],
  permission_denied:["Your role does not include this action.","Votre rôle ne comprend pas cette action."],
+ amount_has_decimals:["Write the amount without decimals, for example 25000 or 25 000. A point is not used for thousands.","Écrivez le montant sans décimales, par exemple 25000 ou 25 000. Le point ne sert pas pour les milliers."],
  invalid_advance:["Check the advance amount and months.","Vérifiez le montant et la durée de l’avance."],
  invalid_repayment:["Check the repayment amount.","Vérifiez le montant du remboursement."],
  invalid_settlement:["Check the final settlement details.","Vérifiez les éléments du solde de tout compte."],
@@ -196,7 +200,9 @@ const ERR:Record<string,[string,string]>={
  malformed_request:["The request was not understood. Nothing was saved.","La demande n’a pas été comprise. Rien n’a été enregistré."],
  idempotency_key_required:["The request was not understood. Nothing was saved.","La demande n’a pas été comprise. Rien n’a été enregistré."],
 };
-export function errorWords(lang:Lang,code:string):string{
+/** details: contract_missing also covers a person without a payment account, which is another thing to do. */
+export function errorWords(lang:Lang,code:string,details:readonly string[]=[]):string{
+ if(code==="contract_missing"&&details.some(d=>d.startsWith("NO_ACCOUNT")))return lang==="fr"?"Aucun compte de paiement approuvé. Ajoutez-le dans Changements de compte et faites-le approuver.":"No approved payment account. Add it under Account changes and have it approved.";
  const e=ERR[code];
  return e?e[lang==="fr"?1:0]:(lang==="fr"?"Action refusée par le service ("+code+").":"The service refused this ("+code+").");
 }
@@ -253,9 +259,11 @@ export function PayDialog({title,onClose,children}:{title:string;onClose:()=>voi
   </div></div>;
 }
 
-export type FieldSpec={name:string;label:string;type?:"text"|"number"|"date"|"datetime-local"|"select"|"area"|"check"|"file";required?:boolean;hint?:string;
- options?:{value:string;label:string;off?:string}[];value?:string;min?:number;max?:number;rows?:number;maxLength?:number};
+export type FieldSpec={name:string;label:string;type?:"text"|"number"|"date"|"time"|"datetime-local"|"select"|"area"|"check"|"file";required?:boolean;hint?:string;
+ options?:{value:string;label:string;off?:string}[];value?:string;min?:number;max?:number;rows?:number;maxLength?:number;/** An amount of money, read by the shared reader. */money?:boolean};
 export type Values=Record<string,string>;
+/** The names every pay form gives to an amount of money. */
+const MONEY_NAMES=new Set(["amount","monthly","base","salary","cnpsCap"]);
 
 /**
  * A drawn form. `offReason` set: the form is drawn in full and Save stays off with that reason (nothing is sent anywhere).
@@ -263,7 +271,7 @@ export type Values=Record<string,string>;
  */
 export function PayForm({title,intro,fields,submit,onClose,onSubmit,offReason,initial,extra}:{title:string;intro?:string;fields:FieldSpec[];submit:string;onClose:()=>void;
  onSubmit:(v:Values)=>Promise<string|null>;offReason?:string|null;initial?:Values;extra?:ReactNode}){
- const {t,say}=usePay();
+ const {t,say,lang}=usePay();
  const [v,setV]=useState<Values>(()=>Object.fromEntries(fields.map(f=>[f.name,initial?.[f.name]??f.value??""])));
  const [err,setErr]=useState("");const [busy,setBusy]=useState(false);
  const set=(n:string,x:string)=>{setV(s=>({...s,[n]:x}));setErr("");};
@@ -274,9 +282,16 @@ export function PayForm({title,intro,fields,submit,onClose,onSubmit,offReason,in
   if(busy||off)return;
   const miss=fields.find(f=>f.required&&f.type!=="check"&&!String(v[f.name]??"").trim());
   if(miss){setErr(t("c.fillIn",{field:miss.label}));return;}
+  // "250.000" is never paid as 250: an amount is read before anything is sent.
+  const sent={...v};
+  for(const f of fields)if((f.money||MONEY_NAMES.has(f.name))&&String(v[f.name]??"").trim()){
+   const amount=typedMajor(String(v[f.name]),facilityCurrencyCode());
+   if(amount===null){setErr(f.label+": "+AMOUNT_WORDS[lang==="fr"?"fr":"en"]);return;}
+   sent[f.name]=amount;
+  }
   const bad=fields.find(f=>f.type==="number"&&v[f.name]!==""&&!(Number.isFinite(+v[f.name])&&+v[f.name]>=(f.min??0)&&+v[f.name]<=(f.max??1e12)));
   if(bad){setErr(t("c.checkNumbers")+" "+bad.label);return;}
-  setBusy(true);const r=await onSubmit(v);setBusy(false);
+  setBusy(true);const r=await onSubmit(sent);setBusy(false);
   if(r){setErr(r);return;}
   onClose();say(t("c.saved"));
  }
@@ -326,7 +341,7 @@ export function refusal(lang:Lang,r:Result<unknown>):string|null{
  if(r.ok)return null;
  // These two details only repeat the sentence in code.
  const more=r.details.filter(d=>d!=="POLICY_DOES_NOT_COVER_FULL_PERIOD"&&d!=="NO_PAYABLE_STAFF");
- return errorWords(lang,r.code)+(more.length?" "+more.join(" · "):"");
+ return errorWords(lang,r.code,r.details)+(more.length?" "+more.map(d=>safetyLabel(lang,d)).join(" · "):"");
 }
 /* ------------------------------------------------------------------ data */
 export function useApi<T>(path:string|null,query?:Record<string,string|number|undefined>,deps:unknown[]=[],refresh=false){

@@ -79,6 +79,7 @@ export const OrdersPage=nextDynamic(()=>import("../../../../components/dashboard
 export const DrawnFirst=nextDynamic(()=>import("../../../../components/dashboards/doctor/DrawnMore").then(m=>m.DrawnFirst));
 // Nurse "Patients" (3-nurse.html) and the doctor's Referrals page (clinical pages agent) keep their components.
 // ---- NURSE TOTAL REPLACEMENT (3-nurse.html, 13 Dec 2026): begin ----
+export const TriageCard=nextDynamic(()=>import("../../../../components/triage/TriageCard").then(m=>m.TriageCard));
 export const NurseTriage=nextDynamic(()=>import("../../../../components/nursing/NurseTriage").then(m=>m.NurseTriage));
 // ---- NURSE TOTAL REPLACEMENT: end ----
 // <total-nurse-2> begin: the nurse's drawn Patient identity profile and Stock requests (3-nurse.html, 13 Dec 2026)

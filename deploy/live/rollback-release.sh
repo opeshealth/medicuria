@@ -33,6 +33,12 @@ if [ -n "$rights" ]; then
     RESTART=" oidc-issuer staff-signin "; rm -f "${MEDICURIA_LIVE_BACKUP_DIR:-/opt/medicuria/backups}/release-personas-live.sha256"   # so the next release renews the rights again
   else echo "WARNING: the new rights are still in the staff accounts: the log and HR refuse the staff who got one" >&2; rc=1; fi
 fi
+# The notices about access requests came with that release (deploy.sh wrote it down). The earlier sign-in service would word them as a new staff account.
+if noted "ACCESS_NOTICES_NEW=1" && ! noted "KEEP_SERVICE=staff-signin"; then
+  "${DC[@]}" run --rm --no-deps -T --entrypoint sh db-init -c \
+    'PGPASSWORD=$(cat /run/medicuria/postgres_password) exec psql -X -q -v ON_ERROR_STOP=1 -h postgres -U postgres -d identity_synthetic_test -c "DROP TRIGGER IF EXISTS access_request_waits ON medicuria_identity.grant_requests; DROP TRIGGER IF EXISTS access_request_decided ON medicuria_identity.grant_requests"' </dev/null \
+    || { echo "WARNING: a request for access is still announced, and the earlier sign-in service words it as a new staff account" >&2; rc=1; }
+fi
 # An issuer from 23 December 2026 on writes "mfa":false, which an earlier clinical-core refuses: with that pair nobody can open a patient.
 # So the issuer goes back first, it is never kept without the new clinical-core, and clinical-core stays when the issuer did not go back.
 ISSUER_BACK=1; CLINICAL_NEW=0; running=$("${DC[@]}" ps --services --status running)

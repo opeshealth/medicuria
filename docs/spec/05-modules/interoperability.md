@@ -48,6 +48,12 @@ How settings work: [configuration](../04-configuration.md).
 ## Connections
 
 - Service: integration-management-core. Contract: 2 files, 27 operations.
+<!-- BEGIN FROM MODULE-MAP -->
+- Tables (17, in the database of integration-management-core, schema `medicuria_integration`): every table.
+- Sends: own outbox, only counted by analytics-feed.
+- Receives: no event.
+- Code, web folders and first tests: [module map](../../architecture/MODULE-MAP.md).
+<!-- END FROM MODULE-MAP -->
 - FHIR R4 and HL7 messages can be sent out by adapters that exist in the code and are off.
 - The OHN exchange of the [health programmes](health-programmes.md) uses its own contract.
 

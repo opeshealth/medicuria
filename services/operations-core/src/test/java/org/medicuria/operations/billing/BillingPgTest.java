@@ -577,6 +577,8 @@ final class BillingPgTest {
   assertTrue(chain(assertThrows(Exception.class,()->admin().update("UPDATE medicuria_operations.m19_charges SET discount_minor=5,discount_basis_ref='x',discount_approved_by=gen_random_uuid(),net_minor=net_minor-5,tax_minor=((net_minor-5)*COALESCE(tax_rate_bp,0)+5000)/10000,version=version+1 WHERE charge_id=?",id))).contains("m19_charge_discount_needs_request"));
   f.billing.requestDiscount(f.c(f.clerk),id,f.m("discountMinor",200,"basisRef","TEST-POLICY"));
   assertEquals(1,f.billing.pendingDiscounts(f.discounter).size());
+  // Approvals shows who asked: the staff reference of the requester travels with the request.
+  assertEquals(String.valueOf(f.clerk.actor()),String.valueOf(f.billing.pendingDiscounts(f.discounter).getFirst().get("requestedBy")));
   var d=f.billing.decideDiscount(f.c(f.discounter),id,f.m("decision","APPROVE"));
   assertEquals(800L,((Number)d.get("netMinor")).longValue());assertEquals(80L,((Number)d.get("taxMinor")).longValue());
   assertEquals(0,f.billing.pendingDiscounts(f.discounter).size());

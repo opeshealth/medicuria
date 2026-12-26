@@ -34,6 +34,21 @@ class WitnessJobsTest {
     assertFalse(jobs.mayWitnessDose(UUID.randomUUID()), "nobody knows this person");
   }
 
+  /** Every job passes here: a registered doctor or midwife whose job lacks medication:witness goes on to the professional register. */
+  @Test void aDoseWitnessHasAccessNowWhateverTheJob() throws Exception {
+    var identity = Map.of(NURSE, line("jobnurse", NURSE, "x-clinical=medication:witness"), CASHIER, line("jobdoctor", CASHIER, "x-clinical=note.sign"));
+    UUID roster = UUID.randomUUID();
+    var file = List.of(line("midwife", roster, "x-clinical=medication:administer"));
+    var jobs = new WitnessJobs(null, List.of(identity::get, p -> WitnessJobs.lineOf(file, p)));
+    assertTrue(jobs.mayActNow(NURSE));
+    assertTrue(jobs.mayActNow(CASHIER));
+    assertFalse(jobs.mayWitnessDose(CASHIER), "the job alone does not make this person a witness");
+    assertTrue(jobs.mayActNow(roster), "the installation's own list counts too");
+    assertFalse(jobs.mayActNow(UUID.randomUUID()), "neither source knows this person");
+    assertTrue(new WitnessJobs(null, List.of()).mayActNow(NURSE), "no list of jobs here: the register alone decides");
+    assertThrows(java.sql.SQLException.class, () -> new WitnessJobs(null, List.of(p -> { throw new java.sql.SQLException("down"); })).mayActNow(NURSE));
+  }
+
   @Test void theHospitalMayNameOtherJobs() {
     var jobs = new WitnessJobs("jobpharmacytechnician", List.of());
     assertTrue(jobs.eligible(line("jobpharmacytechnician", NURSE, "")));

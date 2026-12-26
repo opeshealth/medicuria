@@ -65,7 +65,8 @@ export default function DietPatient() {
     paddingHorizontal: space(3), color: palette.nightNavy, backgroundColor: palette.white, fontSize: type.body * textScale };
 
   const allergy = d?.allergies[0];
-  const codes = allergy?.allergenCodes ?? [];
+  // Words of the record for allergies without a code, then the coded ones.
+  const codes = [...(d?.allergiesInWords?.[0]?.allergyWords ?? []), ...(allergy?.allergenCodes ?? []).map((c) => codeList(t, [c]))];
   return (
     <Screen avoidKeyboard>
       <View style={{ gap: space(3), paddingBottom: space(8) }}>
@@ -74,7 +75,7 @@ export default function DietPatient() {
         {!error && !d ? <StateView kind="loading" message={t.loading} /> : null}
         {d ? (
           <>
-            {codes.length ? <CriticalAlert headline={`${t.allergyAlert}: ${codeList(t, codes)}`} detail={t.allergyDetail} />
+            {codes.length ? <CriticalAlert headline={`${t.allergyAlert}: ${codes.join(', ')}`} detail={t.allergyDetail} />
               : <AppText variant="secondary">{allergy?.noKnownAllergies ? t.nka : t.allergyUnknown}</AppText>}
             {msg ? <AppText color={msg.ok ? palette.success : palette.danger} accessibilityLiveRegion="polite">{msg.text}</AppText> : null}
             {d.orders.length === 0 ? <StateView kind="empty" message={t.noOrder} /> : null}

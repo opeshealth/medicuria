@@ -38,8 +38,8 @@ const record=(v:unknown,id:string):NameRecord|null=>v&&typeof v==="object"&&Stri
 export async function readNamesTogether(ids:readonly string[],tell:(answers:Record<string,NameRecord|null|undefined>)=>void,{signal,ttlMs=0,get=cachedGetJson as Get}:{signal?:AbortSignal;ttlMs?:number;get?:Get}={}):Promise<void>{
  const found:typeof tell=answers=>{remember(answers);tell(answers);};
  const wanted=[...new Set(ids.map(id=>id.toLowerCase()))].sort(),parts:string[][]=[];
- // A job that may not read the patient registry is not asked to: the answer is the one a refusal gives.
- if(!mayRead("patients")){found(Object.fromEntries(wanted.map(id=>[id,null])));return;}
+ // A job that may not read the names of patients is not asked to: the answer is the one a refusal gives.
+ if(!mayRead("patientNames")){found(Object.fromEntries(wanted.map(id=>[id,null])));return;}
  for(let i=0;i<wanted.length;i+=NAMES_PER_READ)parts.push(wanted.slice(i,i+NAMES_PER_READ));
  const single:string[]=[];
  await Promise.all(parts.map(async part=>{

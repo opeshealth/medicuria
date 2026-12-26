@@ -36,6 +36,7 @@ import {allergyGapWords} from "../../lib/allergies/allergy-reading.mjs";
 import {usePatientIdentities} from "../shared-pickers/pickers";
 import {facilityInputToIso,facilityNowInput} from "../dashboards/kit";
 import {printLabel} from "../lab/specimen-label";
+import {takeLabTask} from "../lab/lab-workflow";
 import {plainCode} from "../lab/lab-text";
 import {Bars,Ring,type ChartRow} from "../dashboards/nurse/NurseCharts";
 import {ChartCard,ChartGrid,DrawnHead,ListFoot,ListTools,PrintRow,SortHead,kit,listClass,matches,usePages} from "./NurseKit";
@@ -161,6 +162,14 @@ export function NurseSamples(){
  const open=useCallback((o:Json)=>{setSel(str(o.orderId));setBad("");setToast("");setF({idc:false,lbl:false,readback:"",container:"",at:facilityNowInput(profile.timeZone||undefined).slice(11,16),com:"",unpaid:""});window.scrollTo(0,0);
   // The order is read again on open, so the specimen and its version are current.
   void bff<Json>("lab","GET","orders/"+str(o.orderId)).then(r=>{if(r.ok&&str(r.data.orderId)===str(o.orderId))setDetails(d=>({...d,[str(o.orderId)]:r.data}));else if(!r.ok)setToast(t.readFailed);});},[profile.timeZone,t]);
+ // "Collect" on the home names the order: its form opens as soon as the list is read, so Collect is not pressed again here. An order that is no longer
+ // waiting leaves the list as it is. The two checks, the label number and the tube are never filled in for the nurse.
+ const handed=useRef<string|null>(null),handedRead=useRef(false);
+ useEffect(()=>{
+  if(!handedRead.current){handedRead.current=true;handed.current=takeLabTask("M11-S03")?.order??null;}
+  if(!handed.current||!orders.rows)return;
+  const o=waiting.find(x=>str(x.orderId).toLowerCase()===handed.current);handed.current=null;if(o)open(o);
+ },[orders.rows]);// eslint-disable-line react-hooks/exhaustive-deps
  const back=()=>{setSel("");setBad("");};
  /** A sample taken just before midnight and written just after it belongs to the day before. */
  const takenDay=()=>dayOfTime("past",facilityToday(),f.at,x=>facilityInputToIso(x,profile.timeZone||undefined));

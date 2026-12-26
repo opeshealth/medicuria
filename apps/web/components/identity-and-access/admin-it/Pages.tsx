@@ -8,6 +8,7 @@ import {usePreview} from "../../drawn-support/DualPreview";
 import {showDate,useFacilityProfile,showTime} from "../../../lib/facility-profile";
 import {SPEC} from "../../../lib/identity-and-access/admin-it/spec";
 import {TEXT} from "../../../lib/identity-and-access/admin-it/text";
+import {emptyWords} from "../../../lib/app-shell/empty-chart.mjs";
 import {bi,fieldLabel,notYoursList,roleWords,type LogLine,type RoleKey} from "../../../lib/identity-and-access/admin-it/model";
 import {Bars,Btn,Card,Empty,Head,Ico,Kv,NotConnected,Pill,Timeline,cx,stateText} from "./ui";
 import {ViewerAccess} from "../../../lib/app-shell/viewer-access";
@@ -53,7 +54,7 @@ export function HomePage({role,user,profile,job}:{role:RoleKey;user?:string|null
  // as "100+" rather than a number that stops at the cap; the waiting count gets the same "+" when any list it counts may be cut.
  const READ_CAPS=[50,100];
  const full=(p:string)=>READ_CAPS.includes(data.reads[p]?.raws.length??0);
- const atLeast=(n:number,cut:boolean)=>cut?n+"+":String(n);
+ const atLeast=(n:number,cut:boolean)=>cut&&n>0?n+"+":String(n); // "0+" said nothing: none of the entries read waits
  const waitingCut=readable.some(p=>p!=="accounts"&&full(p));
  // Onboarding holds the same people as Accounts, so the third figure is the next register instead of the same number twice.
  const figures=read.slice(0,pharmacy.shown?2:3);
@@ -85,12 +86,12 @@ export function HomePage({role,user,profile,job}:{role:RoleKey;user?:string|null
        <td data-l={t.where}><div>{nameOf(x.page)}</div></td>
        <td data-l={t.state}><div>{"code" in x.state?<Pill code={x.state.code} lang={lang}/>:<span className="pill warn">{bi(x.state.words,lang)}</span>}</div></td>
        <td><div><Btn label={t.open} icon="eye" onClick={()=>router.push(x.href)}/></div></td></tr>)}</tbody></table></div>
-      :<Empty text={loading?t.loading:t.nothingWaiting}/>}
+      :<Empty text={emptyWords({loading,unread},t,t.nothingWaiting)} icon={loading||unread?"alert-circle":undefined}/>}
     </Card>
     <div className="grid2">
-     <Card title={t.byArea}><Bars items={bars} empty={t.nothingYet}/></Card>
+     <Card title={t.byArea}><Bars items={bars} empty={emptyWords({loading,unread},t,t.nothingWaiting)}/></Card>
      {/* These lines come from the lists above; the activity log holds everything, for the jobs that may read it. */}
-     <Card title={t.latest} extra={statuses?.["M34.activity"]==="available"&&<Btn label={fr?"Journal d’activité":"Activity log"} icon="history" onClick={()=>router.push("/workforce/activity-log")}/>}><Timeline lines={latest} empty={t.nothingYet}/></Card>
+     <Card title={t.latest} extra={statuses?.["M34.activity"]==="available"&&<Btn label={fr?"Journal d’activité":"Activity log"} icon="history" onClick={()=>router.push("/workforce/activity-log")}/>}><Timeline lines={latest} empty={emptyWords({loading,unread},t,t.nothingRecorded)}/></Card>
     </div>
    </div>
   </div>
@@ -111,7 +112,7 @@ export function ReportsPage({role,profile}:{role:RoleKey;profile?:string|null}){
    const cols=s.f.slice(0,3);
    return <Card key={p} title={name} extra={<Btn label={t.register} icon="printer" haspopup disabled={ph!=="ready"||!rows.length}
      onClick={()=>preview.open({title:t.registerPaper+" · "+name.toUpperCase(),table:{columns:[...cols.map(c=>fieldLabel(c,lang)),t.state],rows:rows.map(r=>[...cols.map(c=>r.v[c.k]||""),stateText(r.st,lang)])}})}/>}>
-    {ph==="ready"?<Bars items={states.map(k=>[stateText(k,lang),rows.filter(r=>r.st===k).length] as [string,number])} empty={t.nothingYet}/>
+    {ph==="ready"?<Bars items={states.map(k=>[stateText(k,lang),rows.filter(r=>r.st===k).length] as [string,number])} empty={t.nothingRecorded}/>
      :<Empty text={ph==="loading"||!ph?t.loading:ph==="none"?t.notConnected:ph==="forbidden"?t.notYoursLine(notYoursList([p],lang)):t.notRead} icon="alert-circle"/>}
    </Card>;})}</div>
   {preview.node}
@@ -149,7 +150,7 @@ export function NoticesPage(){
    <thead><tr><th scope="col">{fr?"Quand":"When"}</th><th scope="col">{fr?"Message":"Message"}</th><th scope="col">{fr?"Priorité":"Priority"}</th><th scope="col"><span className="visually-hidden">{t.open}</span></th></tr></thead>
    <tbody>{inbox.items.map(n=><tr key={n.id} className={n.urgent?css.urgRow:undefined}>
     <td data-l={fr?"Quand":"When"}><div>{m37When(n.at)}</div></td>
-    <td data-l="Message"><div>{n.read?own(n.title,fr):<b>{own(n.title,fr)}</b>}</div></td>
+    <td data-l="Message"><div>{n.read?own(n.title,fr,n.ref):<b>{own(n.title,fr,n.ref)}</b>}</div></td>
     <td data-l={fr?"Priorité":"Priority"}><div><span className={cx("pill",n.urgent?"urg":n.read?"rou":"warn")}>{n.urgent?(fr?"Urgent":"Urgent"):n.read?(fr?"Lu":"Read"):(fr?"Nouveau":"New")}</span></div></td>
     <td><div><Btn label={t.open} icon="eye" onClick={()=>router.push(notificationHref(n.id))}/>{!n.read&&<Btn label={fr?"Marquer lu":"Mark read"} icon="checks" onClick={()=>{setProblem("");void inbox.markRead([n.id]).then(bad=>{if(bad)setProblem(fr?"Cette notification n’a pas pu être marquée comme lue.":"This notification could not be marked read.");});}}/>}</div></td></tr>)}</tbody></table></div>
    :<Empty text={inbox.phase==="loading"?t.loading:inbox.phase==="ready"?t.noNotice:inbox.phase==="denied"?(fr?"Vous n’avez pas accès à vos notifications.":"You do not have access to your notifications."):(fr?"Vos notifications n’ont pas pu être lues. Rien n’a été modifié.":"Your notifications could not be read. Nothing was changed.")} icon={inbox.phase==="ready"||inbox.phase==="loading"?"circle-check":"alert-circle"}/>}</div>
@@ -187,6 +188,8 @@ export function SettingsPage({role}:{role:RoleKey}){
  const [why,setWhy]=useState("");
  const [err,setErr]=useState("");
  const [busy,setBusy]=useState(false);
+ /* A save takes some seconds on a slow server: the bar says that it runs, then that it is done, so nobody leaves the page or presses again. */
+ const [done,setDone]=useState("");
  const stored=store.phase==="ready"?store.data:null;
  const sections=useMemo(()=>settingSections(stored?.values),[stored?.values]);
  const sec=sections.find(x=>x.id===at)??sections[0];
@@ -199,13 +202,14 @@ export function SettingsPage({role}:{role:RoleKey}){
  const valueOf=(k:string)=>k in draft?draft[k]:inForce(k);
  // Only values that need the second person make the button say so.
  const asks=n===0||Object.keys(draft).some(k=>!(k in MODULE_ROWS));
- const set=(k:string,v:string)=>{setErr("");setDraft(d=>{const x={...d};if(v===(inForce(k)??""))delete x[k];else x[k]=v;return x;});};
+ const set=(k:string,v:string)=>{setErr("");setDone("");setDraft(d=>{const x={...d};if(v===(inForce(k)??""))delete x[k];else x[k]=v;return x;});};
  const words=(code:string)=>settingRefusal(code,lang);
  const save=async()=>{
   const bad=Object.entries(draft).find(([k,v])=>{const r=allRows.find(x=>x.k===k);return !String(v).trim()||(r?.type==="number"&&!(Number(v)>=0));});
   if(bad){setErr((fr?"Vérifiez : ":"Check this value: ")+label(bad[0]));return;}
   if(why.trim().length<5){setErr(words("reason_required"));return;}
-  setBusy(true);
+  setBusy(true);setDone("");
+  const wait=stored?.secondPersonRequired===true&&asks;
   // First the values other services keep: what was saved leaves the draft, so a second try sends only the rest.
   const left={...draft};
   let failed="";
@@ -221,7 +225,7 @@ export function SettingsPage({role}:{role:RoleKey}){
   }
   setBusy(false);
   setDraft(left);setErr(failed);
-  if(!failed)setWhy("");
+  if(!failed){setWhy("");setDone(wait?(fr?"Envoyé pour approbation.":"Sent for approval."):(fr?"Enregistré.":"Saved."));}
   store.reload();
  };
  const decide=async(approve:boolean)=>{
@@ -277,7 +281,7 @@ export function SettingsPage({role}:{role:RoleKey}){
    {/* The service sends the 50 most recent; the total says when there are more, so the list is never cut silently. */}
    {stored.logTotal>stored.log.length&&<p className="su-note">{fr?`${stored.log.length} changements les plus récents sur ${stored.logTotal}.`:`The ${stored.log.length} most recent of ${stored.logTotal} changes.`}</p>}
   </section>}
-  {can&&stored&&!pending&&<div className={cx("su-bar",n>0&&"on")}><span>{n?`${n} ${fr?"changement(s) non enregistré(s)":"unsaved change(s)"}`:(fr?"Aucun changement":"No unsaved change")}</span>
+  {can&&stored&&!pending&&<div className={cx("su-bar",n>0&&"on")}><span role="status">{busy?(fr?"Enregistrement…":"Saving…"):n?`${n} ${fr?"changement(s) non enregistré(s)":"unsaved change(s)"}`:done||(fr?"Aucun changement":"No unsaved change")}</span>
    <input value={why} onChange={e=>{setWhy(e.target.value);setErr("");}} maxLength={300} placeholder={fr?"Motif du changement":"Reason for the change"} aria-label={fr?"Motif":"Reason"}/>
    <button type="button" className="button-secondary b" disabled={!n||busy} title={n?undefined:(fr?"Rien à annuler.":"Nothing to discard.")} onClick={()=>{setDraft({});setErr("");}}><Ico name="arrow-back-up"/><span>{t.discard}</span></button>
    <button type="button" className="button-primary b" disabled={!n||busy} title={n?undefined:(fr?"Modifiez d’abord.":"Change something first.")} onClick={()=>void save()}><Ico name="check"/><span>{stored.secondPersonRequired&&asks?t.sendForApproval:(fr?"Enregistrer":"Save changes")}</span></button>

@@ -44,7 +44,8 @@
         ],
         "x-required-capabilities": {
           "anyOf": [
-            "clinical:workflow_rules"
+            "clinical:workflow_rules",
+            "clinical:record_access_rule"
           ]
         },
         "x-retry": {
@@ -182,7 +183,7 @@
           "Hospital settings"
         ],
         "summary": "Switch one workflow rule on or off",
-        "description": "Stores a new version of one rule at the caller's facility, with the caller, the time and the reason; it applies to the next action at once. `version` is the version the administrator saw (0 for the default): a change made meanwhile by someone else is refused with 409 `stale_revision`. Without it the change goes on top of the version in force. The same `commandId` with the same values answers the first result again with `replayed` true; with other values it is refused with 409 `command_id_reused`.",
+        "description": "Stores a new version of one rule at the caller's facility, with the caller, the time and the reason; it applies to the next action at once. `version` is the version the administrator saw (0 for the default): a change made meanwhile by someone else is refused with 409 `stale_revision`. Without it the change goes on top of the version in force. The same `commandId` with the same values answers the first result again with `replayed` true; with other values it is refused with 409 `command_id_reused`. `clinical:record_access_rule` changes only the rule `note.director_reads` (may the hospital director read signed notes; off by default), and `clinical:workflow_rules` does not change that one. Whoever holds the reading right it opens (`note.read.by_hospital_rule`) is refused with 403 `own_access_forbidden`.",
         "security": [
           {
             "bearerAuth": []
@@ -190,7 +191,8 @@
         ],
         "x-required-capabilities": {
           "anyOf": [
-            "clinical:workflow_rules"
+            "clinical:workflow_rules",
+            "clinical:record_access_rule"
           ]
         },
         "x-retry": {
@@ -297,7 +299,7 @@
             }
           },
           "403": {
-            "description": "The caller does not hold clinical:workflow_rules. Codes: permission_denied.",
+            "description": "The caller may not change this rule, or would open patient records for themselves. Codes: permission_denied, own_access_forbidden.",
             "headers": {
               "X-Request-ID": {
                 "$ref": "#/components/headers/X-Request-ID"
@@ -373,6 +375,411 @@
           },
           "503": {
             "description": "The rule could not be stored. Codes: unavailable.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/clinical/director-notes": {
+      "get": {
+        "operationId": "directorNotesStatus",
+        "tags": [
+          "Hospital settings"
+        ],
+        "summary": "Whether the hospital opened signed notes to its director",
+        "description": "The rule `note.director_reads` in force. Off unless an administrator switched it on.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-capabilities": {
+          "anyOf": [
+            "note.read.by_hospital_rule"
+          ]
+        },
+        "x-retry": {
+          "strategy": "safe",
+          "afterLostReply": "Send the request again."
+        },
+        "responses": {
+          "200": {
+            "description": "The rule in force.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "open"
+                  ],
+                  "properties": {
+                    "open": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid bearer. Codes: authentication_required.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Another job. Codes: forbidden.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The rule or the notes could not be read: nothing is opened. Codes: service_unavailable.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "directorNotesList",
+        "tags": [
+          "Hospital settings"
+        ],
+        "summary": "Signed notes of one patient, for the hospital director",
+        "description": "Reading only. The signed notes of the patient's 20 latest visits with one; drafts and confidential notes are left out. The patient's consent is asked. Each visit read writes `note:director_read` in the audit log in the same transaction, and the database refuses it while the rule is off.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-capabilities": {
+          "anyOf": [
+            "note.read.by_hospital_rule"
+          ]
+        },
+        "x-retry": {
+          "strategy": "safe",
+          "afterLostReply": "Send the request again; it is recorded as another reading."
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "patientNumber"
+                ],
+                "properties": {
+                  "patientNumber": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9-]{1,40}$",
+                    "description": "The hospital number on the patient's card. Never in the address."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The notes, newest visit first.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectorNoteList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not the documented object. Codes: invalid_request.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid bearer. Codes: authentication_required.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Another job, or the hospital keeps this closed. Codes: forbidden, closed_by_hospital.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such patient or note here, a draft, a confidential note, or the patient's consent does not allow it. Codes: not_found.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The privacy officer marked this record: a reason must be given first. Codes: reason_required.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReasonRequired"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The rule or the notes could not be read: nothing is opened. Codes: service_unavailable.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/clinical/director-notes/open": {
+      "post": {
+        "operationId": "directorNoteOpen",
+        "tags": [
+          "Hospital settings"
+        ],
+        "summary": "One signed note, for the hospital director",
+        "description": "The text of one signed note of the list. Same rule, consent and audit as the list.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-capabilities": {
+          "anyOf": [
+            "note.read.by_hospital_rule"
+          ]
+        },
+        "x-retry": {
+          "strategy": "safe",
+          "afterLostReply": "Send the request again; it is recorded as another reading."
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "patientNumber",
+                  "encounterId",
+                  "noteId"
+                ],
+                "properties": {
+                  "patientNumber": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9-]{1,40}$",
+                    "description": "The hospital number on the patient's card. Never in the address."
+                  },
+                  "encounterId": {
+                    "$ref": "#/components/schemas/Uuid"
+                  },
+                  "noteId": {
+                    "$ref": "#/components/schemas/Uuid"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The note.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectorNote"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not the documented object. Codes: invalid_request.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid bearer. Codes: authentication_required.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Another job, or the hospital keeps this closed. Codes: forbidden, closed_by_hospital.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such patient or note here, a draft, a confidential note, or the patient's consent does not allow it. Codes: not_found.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The privacy officer marked this record: a reason must be given first. Codes: reason_required.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReasonRequired"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The rule or the notes could not be read: nothing is opened. Codes: service_unavailable.",
             "headers": {
               "X-Request-ID": {
                 "$ref": "#/components/headers/X-Request-ID"
@@ -554,6 +961,116 @@
           },
           "replayed": {
             "type": "boolean"
+          }
+        }
+      },
+      "DirectorNoteList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "notes",
+          "more"
+        ],
+        "properties": {
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "encounterId",
+                "noteId",
+                "title",
+                "status",
+                "author",
+                "signedAt"
+              ],
+              "properties": {
+                "encounterId": {
+                  "$ref": "#/components/schemas/Uuid"
+                },
+                "noteId": {
+                  "$ref": "#/components/schemas/Uuid"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "author": {
+                  "$ref": "#/components/schemas/Uuid"
+                },
+                "signedAt": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              }
+            }
+          },
+          "more": {
+            "type": "boolean",
+            "description": "There are older visits with signed notes."
+          }
+        }
+      },
+      "DirectorNote": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "noteId",
+          "title",
+          "status",
+          "author",
+          "signedAt",
+          "body",
+          "sections"
+        ],
+        "properties": {
+          "noteId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "author": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "signedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "body": {
+            "type": "string"
+          },
+          "sections": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ReasonRequired": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "code",
+          "patientId"
+        ],
+        "properties": {
+          "status": {
+            "const": 409
+          },
+          "code": {
+            "const": "reason_required"
+          },
+          "patientId": {
+            "$ref": "#/components/schemas/Uuid"
           }
         }
       }

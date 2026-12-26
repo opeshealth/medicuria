@@ -8,6 +8,8 @@ test("every kind of debt taken by the pay run has a name in English and French",
   const en=itemName("en","PAYBACK_"+kind),fr=itemName("fr","PAYBACK_"+kind);
   assert.ok(!en.includes("PAYBACK"));assert.ok(!fr.includes("PAYBACK"));assert.notEqual(en,fr);
  }
+ // the changes of the month (seen as ADJ_ALLOWANCE on a payslip of the demo)
+ for(const k of ["ALLOWANCE","BONUS","ARREARS","CORRECTION","BENEFIT","DEDUCTION"])for(const l of ["en","fr"])assert.ok(!itemName(l,"ADJ_"+k).includes("ADJ"),k);
  assert.equal(itemName("en","CNPS"),"CNPS","a hospital's own code stays");
 });
 test("a person without a payment instruction is named",()=>{

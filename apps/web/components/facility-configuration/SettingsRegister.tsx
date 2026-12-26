@@ -11,15 +11,16 @@ import {programmePageReference,programmeDisplayText} from "../../lib/programmes/
 import {csrf} from "../../lib/facility-configuration/api";
 import {settingRight,whoChanges} from "../../lib/facility-configuration/setting-rights.mjs";
 import {useMayChange} from "../../lib/app-shell/viewer-access";
-import {TEXT,changedAt,changedBy,describe,limits,presentInput,proposal,reviewState,rowsOf,switchedOff,unanswered,valueAt} from "../../lib/facility-configuration/facility-settings";
+import {TEXT,changedAt,changedBy,describe,limits,presentInput,proposal,reviewState,rowsOf,switchedOff,stopsWith,unanswered,valueAt} from "../../lib/facility-configuration/facility-settings";
 import type {Setting} from "../../lib/facility-configuration/facility-settings";
 import type {Setting as ModuleSetting} from "../../lib/settings/client";
-import {SettingRow,shown} from "../settings/ModuleSettingsPanel";
+import {SettingRow,choicesOf,shown} from "../settings/ModuleSettingsPanel";
 import {showTime} from "../../lib/facility-profile";
 import {Badge,CheckField,ConfirmDialog,Field,FormActions,FormError,FormSection,InFrontDialog,Panel,RequiredNote,StateMessage,useInFrontConfirm} from "../dashboards/kit";
 import {stateWord} from "../reliability/state-words";
 import {AREA,fill,isId,person,type Locale} from "./text";
 import styles from "./facility-configuration.module.css";
+import {optionWord} from "../../lib/facility-configuration/facility-settings";
 
 export type Read={state:"loading"|"ready"|"denied"|"failed";data?:unknown;/** X-Referral-Scope of the answer: a referral setting is changed for the scope it was read in. */scope?:string};
 export type Reads=Record<string,Read>;
@@ -100,15 +101,17 @@ export function SettingCard({s,locale,read,reload}:{s:Setting;locale:Locale;read
  const own=view?.settings?.find(x=>x.key===inModule!.key);
  const mayEdit=!!own&&view?.canEdit===true;
  const installed=s.state==="installation";
- const secondPerson=!!s.clinical||!!s.web.decision||s.web.write?.secondPerson===true||(!!s.web.write?.secondPersonFrom&&valueAt(data,s.web.write.secondPersonFrom)===true);
+ // A clinical value waits for a second person unless its form says how it is saved: a workflow rule, for one, applies at once, and the page must not say it was only sent.
+ const how=s.web.write,stated=how?.secondPerson!==undefined||!!how?.secondPersonFrom;
+ const secondPerson=!!s.web.decision||(stated?how?.secondPerson===true||(!!how?.secondPersonFrom&&valueAt(data,how.secondPersonFrom)===true):!!s.clinical);
  const single=rows.length===1&&(s.web.valuePath||rows[0]===data);
- const current=own?shown(own.value,locale):!s.web.read?installed?t.installationValue:t.valueElsewhere:!read||read.state==="loading"?t.valueLoading:read.state==="denied"?t.valueDenied:read.state==="failed"?null:
+ const current=own?shown(own.value,locale,choicesOf(own).length>0):!s.web.read?installed?t.installationValue:t.valueElsewhere:!read||read.state==="loading"?t.valueLoading:read.state==="denied"?t.valueDenied:read.state==="failed"?null:
   rows.length===0?t.noEntries:single?show(rows[0]):fill(t.entries,{n:rows.length});
  const who=single?person(changedBy(meta(rows[0])),t):"",at=single?when(changedAt(meta(rows[0]))):"";
  return <article className={styles.row} aria-label={name} data-setting-key={s.key}>
   <div className={styles.rowHead}><h4>{name}</h4>
-   {s.clinical&&<Badge tone="info">{t.secondPerson}</Badge>}{s.state==="gap"&&<Badge tone="warning">{t.notReady}</Badge>}{installed&&<Badge tone="info">{t.installation}</Badge>}</div>
-  {s.clinical&&<p className={styles.note}>{t.clinicalValueNote}</p>}
+   {s.clinical&&secondPerson&&<Badge tone="info">{t.secondPerson}</Badge>}{s.state==="gap"&&<Badge tone="warning">{t.notReady}</Badge>}{installed&&<Badge tone="info">{t.installation}</Badge>}</div>
+  {s.clinical&&secondPerson&&<p className={styles.note}>{t.clinicalValueNote}</p>}
   {help&&<p className={styles.note}>{help}</p>}
   {installed&&<p className={styles.note} data-setting-installation>{t.installationWhere}: {locale==="fr"?s.changedFr:s.changedEn}</p>}
   {gap&&<p className={styles.note}>{programmeDisplayText(gap,locale)}</p>}
@@ -164,7 +167,7 @@ function ProposalForm({s,locale,read,scope,secondPerson,onSent,onClose}:{s:Setti
  const name=settingName(s,locale);
  const inFrontConfirm=useInFrontConfirm();
  const asks={title:secondPerson?t.confirmSend:t.confirmNow,send:secondPerson?t.send:t.saveNow,
-  body:()=>{const off=switchedOff(write,before,input);return (off.length?fill(t.safetyOff,{names:off.map(f=>label(f.name)).join(", ")})+" ":"")+fill(secondPerson?t.confirmSendBody:t.confirmNowBody,{name});}};
+  body:()=>{const off=switchedOff(write,before,input),stops=stopsWith(write,before,input,locale);return (stops?stops+" ":"")+(off.length?fill(t.safetyOff,{names:off.map(f=>label(f.name)).join(", ")})+" ":"")+fill(secondPerson?t.confirmSendBody:t.confirmNowBody,{name});}};
  const submit=(e:FormEvent)=>{
   e.preventDefault();
   const content=JSON.stringify(input);
@@ -175,7 +178,11 @@ function ProposalForm({s,locale,read,scope,secondPerson,onSent,onClose}:{s:Setti
   if("bad" in made){setBad(made.bad);setError(fill(t.badField,{name:label(made.bad)}));return;}
   setBad("");setError("");
   // Inside the in-front proposal dialog the question is its own bar, so no second modal stacks on the form.
-  if(inFrontConfirm)void inFrontConfirm({title:asks.title,message:asks.body(),confirmLabel:asks.send,cancelLabel:t.cancel}).then(ok=>{if(ok)void send(made.body);});
+  if(inFrontConfirm)void inFrontConfirm({title:asks.title,message:asks.body(),confirmLabel:asks.send,cancelLabel:t.cancel}).then(async ok=>{
+   // A change that stops work at once is asked twice: one press must not do it.
+   const stops=ok?stopsWith(write,before,input,locale):"";
+   if(stops)ok=await inFrontConfirm({title:t.sureTitle,message:stops,confirmLabel:asks.send,cancelLabel:t.cancel,tone:"danger"});
+   if(ok)void send(made.body);});
   else setBody(made.body);
  };
  const send=async(body:Record<string,unknown>|null)=>{
@@ -198,7 +205,7 @@ function ProposalForm({s,locale,read,scope,secondPerson,onSent,onClose}:{s:Setti
      f.type==="boolean"||f.type==="flag"?<CheckField key={f.name} lang={locale} label={label(f.name)} checked={input[f.name]===true} onChange={checked=>change(f.name,checked)}/>:
      <Field key={f.name} lang={locale} label={label(f.name)} required={f.required} wide={f.type==="json"||f.type==="codes"||f.type==="lines"} error={bad===f.name?fill(t.badField,{name:label(f.name)}):null}
       hint={f.type==="integer"||f.type==="number"?(limits(f)?t.allowed+": "+limits(f):undefined):f.type==="list"?t.listHint:f.type==="lines"?t.linesHint:f.type==="codes"?(locale==="fr"?"Un par ligne : code|anglais|français":"One per line: code|English|French"):undefined}>
-      {f.type==="select"?<select value={String(input[f.name]??"")} onChange={e=>change(f.name,e.target.value)}><option value="">{words.choose}</option>{f.options!.map(o=><option key={o} value={o}>{o==="en"?"English":o==="fr"?"Français":f.optionLabels?.[o]?.[locale==="fr"?1:0]??o}</option>)}</select>:
+      {f.type==="select"?<select value={String(input[f.name]??"")} onChange={e=>change(f.name,e.target.value)}><option value="">{words.choose}</option>{f.options!.map(o=><option key={o} value={o}>{optionWord(f,o,locale)}</option>)}</select>:
        f.type==="json"||f.type==="codes"||f.type==="lines"?<textarea rows={5} value={String(input[f.name]??"")} onChange={e=>change(f.name,e.target.value)}/>:
        <input type="text" inputMode={f.type==="integer"||f.type==="number"?"numeric":undefined} maxLength={f.type==="text"?f.max:undefined} value={String(input[f.name]??"")} autoComplete="off" onChange={e=>change(f.name,e.target.value)}/>}
      </Field>)}

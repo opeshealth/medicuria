@@ -240,7 +240,7 @@ paths:
         - {name: offset, in: query, required: false, schema: {type: integer, minimum: 0, maximum: 100000, default: 0}}
         - {name: status, in: query, required: false, schema: {type: string}}
         - {name: subjectRef, in: query, required: false, description: Patient subject reference; returns only that subject's directives, schema: {type: string, format: uuid}}
-      responses: {'200': {description: Authorized scoped directives}}
+      responses: {'200': {description: 'Authorized scoped directives. With subjectRef m32:read; without it also a right of the privacy office, or to verify, activate or revoke.'}}
     post:
       operationId: createDirective
       parameters: [{$ref: '#/components/parameters/Idempotency'}]
@@ -305,7 +305,7 @@ paths:
     get:
       operationId: listDisclosures
       parameters: [{$ref: '#/components/parameters/Limit'}]
-      responses: {'200': {description: Scoped requests}}
+      responses: {'200': {description: 'Scoped requests. Requires m32:read and a right of the privacy office.'}}
     post:
       operationId: requestDisclosure
       parameters: [{$ref: '#/components/parameters/Idempotency'}]
@@ -325,7 +325,7 @@ paths:
     get:
       operationId: listPrivacyCases
       parameters: [{$ref: '#/components/parameters/Limit'}]
-      responses: {'200': {description: Scoped privacy cases}}
+      responses: {'200': {description: 'Scoped privacy cases. Requires m32:read and a right of the privacy office.'}}
     post:
       operationId: openPrivacyCase
       parameters: [{$ref: '#/components/parameters/Idempotency'}]
@@ -337,7 +337,7 @@ paths:
     get:
       operationId: listBreachEntries
       parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
-      responses: {'200': {description: Entries of the breach record, newest first. Requires m32:read.}}
+      responses: {'200': {description: 'Entries of the breach record, newest first. Requires m32:read and a right of the privacy office.'}}
     post:
       operationId: recordBreachEntry
       description: Requires m32:case_create or m32:case_review. The case must be an open INCIDENT.

@@ -6,35 +6,43 @@ import {PaperSheetLine} from "../notes/PaperSheetLine";
 import {orderReason,withPaperLine} from "../../lib/clinical/paper-sheet";
 import {useEffect,useMemo,useRef,useState,type ReactNode} from "react";
 import {BedMark} from "../ui/BedMark";
-import {AlertTriangle,CheckCircle2,Eye,FilePlus2,HeartPulse,Pill,Printer,ScanLine,ShieldAlert,Stethoscope,TestTube2,X} from "lucide-react";
+import {AlertTriangle,CheckCircle2,Eye,FilePlus2,HeartPulse,Pill,Printer,ScanLine,ShieldAlert,PenLine,Plus,Stethoscope,TestTube2,X} from "lucide-react";
 import {bff} from "../../lib/clinical-bff";
+import {cachedGetJson} from "../../lib/request-cache.mjs";
 import {medicationCall} from "../../lib/medication/client";
 import {routeWords} from "../../lib/medication/route-words.mjs";
-import {quantityInPacks} from "../../lib/pharmacy/selling-unit.mjs";
+import {PACK_UNIT,packFieldLabel} from "../../lib/pharmacy/selling-unit.mjs";
+import {PackQuantity} from "../medication/PackQuantity";
+import {askClearNumber} from "../../lib/clear-number";
 import {weightInKg} from "../../lib/pharmacy/dose-line.mjs";
 import {matchReasonReady,type AllergyMatch} from "../../lib/medication/allergy-match.mjs";
 import {dispenseUnitNeeded,notSentText,sendToPharmacy} from "../../lib/medication/send-to-pharmacy.mjs";
+import {stopFindings,type StopFinding} from "../../lib/medication/stop-reason.mjs";
 import {unknownTick} from "../../lib/medication/unknown-inputs.mjs";
 import {prescribeAgain} from "../../lib/medication/prescribe-again.mjs";
 import {imaging} from "../../lib/imaging/client";
 import {asksPregnancy,needsPregnancyReason,PREGNANCY_ANSWERS,protocolQuestions,SCREEN_OUTCOMES} from "../../lib/imaging/screening";
 import {intentIds,uuidV4} from "../../lib/uuid";
-import {fromResult,idFrom,notSavedMessage,type Outcome} from "./drawer-commands";
+import {draftStillOpen,fromResult,idFrom,notSavedMessage,type Outcome} from "./drawer-commands";
 import {showDate} from "../../lib/facility-profile";
 import {PrintFooter,PrintLetterhead,PrintPatient,PrintTitle,PrintWatermark,usePrintLetterhead} from "../print/Letterhead";
 import {announceQueueChanged} from "../../lib/billing-and-cashier/queue-events";
 import {recordNumber} from "../../lib/registry/patient-search";
 import {printElement} from "./print-document";
-import {readPaper,type PaperLine,type PrescriptionPaper} from "../../lib/consultation/prescription-paper.mjs";
+import {frequencyWords,readPaper,type PaperLine,type PrescriptionPaper} from "../../lib/consultation/prescription-paper.mjs";
 import {staffName,useStaffNames} from "../notes/use-staff-names";
 import {FormularyPicker} from "../medication/FormularyPicker";
 import {TerminologyPicker} from "../medication/TerminologyPicker";
+import {MoreDetails} from "../lab/MoreDetails";
 import {RoutePicker} from "../medication/RoutePicker";
 import {AllergyMatchNotice,AllergyReading,type AllergyChoice} from "../medication/AllergyReading";
+import {StopReason} from "../medication/StopReason";
+import {PatientTaskLink} from "../encounters/PatientTaskLink";
 import {OfferedImagingPicker,type OfferedExam} from "../imaging/OfferedImagingPicker";
 import {InFrontDialog} from "../dashboards/kit";
 import type {VisitNoteDesk} from "./use-visit-note";
 import {icd10Words,useIcd10,type Icd10Search} from "./use-icd10";
+import {tooLong} from "../../lib/clinical/kept-text.mjs";
 import ObservationCapture from "../observations/ObservationCapture";
 
 export type DrawerKind="vitals"|"note"|"dx"|"rx"|"lab"|"img"|"print"|null;
@@ -42,6 +50,8 @@ export type DrawerKind="vitals"|"note"|"dx"|"rx"|"lab"|"img"|"print"|null;
 /** What the chart already holds for the printed summary (17 Dec: "Print summary" is the complete record). Each list is what was read; a section
  *  whose read failed is null and the document says "not read", never "none". */
 export type DrawerRecord={
+ /** The referrals or appointments are still being read: the summary is printed only after that, so it never says "not read" of a list on its way. */
+ reading?:boolean;
  vitals:{label:string;value:string;at:string}[]|null;
  notes:{title:string;status:string}[]|null;
  labs:{test:string;state:string;results:string}[]|null;
@@ -49,6 +59,8 @@ export type DrawerRecord={
  referrals:{urgency:string;status:string;side:string;at:string}[]|null;
  appointments:{when:string;status:string;where:string}[]|null;
 };
+/** What an earlier order fills in: its tests, or its examination. An empty list or null means it could not be taken over and is chosen again. */
+export type OrderFill={tests?:string[];exam?:{exam:OfferedExam;display:string}|null};
 export type DrawerPatient={
  record?:DrawerRecord;
  patientId:string;
@@ -62,6 +74,8 @@ export type DrawerPatient={
  inBed?:boolean;
  /** The last weight measured, with its unit and time; null when none was read. */
  weight?:{value:string;unit:string;at:string}|null;
+ /** The weights could not all be read: the form then says so and proposes none, instead of saying that there is none. */
+ weightUnread?:boolean;
  allergies:string[];
  /** When no allergy is named: why it is not known, in words; null when the service says "no known allergies". */
  allergyGap:string|null;
@@ -103,6 +117,9 @@ const FREQ_TEXT:Record<string,{en:string;fr:string}>={
  PRN:{en:"as needed",fr:"si besoin"},
  STAT:{en:"immediately (single STAT dose)",fr:"immédiatement (dose unique)"},
 };
+/** The prescribing form before anything is chosen; it returns to this after every sending. */
+const EMPTY_RX={entry:"",version:"",formulation:"",priority:"routine",dose:"",unitSystem:"",unitCode:"",routeSystem:"",routeCode:"",freqSystem:"",freqCode:"",asNeeded:false,
+ duration:"",durationSystem:"",durationUnit:"",qty:"",qtySystem:"",qtyUnit:"",indication:"",notes:"",takeHome:false};
 /** Routes a patient takes by mouth themselves: the instructions say "Take"; every other route says "Give". */
 const TAKEN=["ORAL","PO","SUBLINGUAL","BUCCAL"];
 
@@ -146,11 +163,11 @@ export type ConsultationDesk={
  lab:{catalog:LabTest[]|null|"failed";selected:string[];toggle:(code:string)=>void;send:()=>Promise<boolean>};
  img:{exam:{exam:OfferedExam;display:string}|null;choose:(exam:{exam:OfferedExam;display:string}|null)=>void;question:string;setQuestion:(v:string)=>void};
  /** The medicine only: dose, route, allergies and interactions are answered in the prescribing form. */
- rx:{choose:(entry:string,version:string,formulation:string)=>void};
+ rx:{choose:(entry:string,version:string,formulation:string,name?:string)=>void};
 };
 
 export function ConsultationDrawers({
- note,children,kind,locale,patient,again,onClose,onVitalsSaved,onNoteSaved,onDxSaved,onRxSaved,onLabSaved,onImgSaved
+ note,children,kind,locale,patient,again,fill,onClose,onVitalsSaved,onNoteSaved,onDxSaved,onRxSaved,onLabSaved,onImgSaved
 }:{
  /** The doctor's note of this visit, the one the page writes in: the form edits the same note, never a second one. */
  note:VisitNoteDesk;
@@ -161,6 +178,8 @@ export function ConsultationDrawers({
  patient:DrawerPatient;
  /** "Prescribe again": the earlier prescription whose values fill the prescribing form; `turn` tells two presses apart. */
  again?:{orderId:string;turn:number}|null;
+ /** "Order again" for the laboratory or imaging; read once, when it arrives. */
+ fill?:OrderFill|null;
  onClose:()=>void;
  /** The bedside vitals form (M06-S01) recorded a set for this visit. */
  onVitalsSaved?:()=>void;
@@ -174,6 +193,8 @@ export function ConsultationDrawers({
  const head=usePrintLetterhead(locale,kind==="print");
  const [busy,setBusy]=useState(false);
  const [feedback,setFeedback]=useState<{ok:boolean;msg:string}|null>(null);
+ // The answer stands at the top of the drawer and the button at its foot: the answer is brought into view, so that a refused press never looks dead.
+ const answer=useRef<HTMLDivElement>(null);
 
  // SOAP Note state
  // The title is the author's own words; no English default is stored in the record (I18N-11).
@@ -193,8 +214,9 @@ export function ConsultationDrawers({
  const [dxRole,setDxRole]=useState("PRIMARY");
 
  // Prescription state: same fields and coded terminology as the prescribing workbench (M08).
- const [rx,setRx]=useState({entry:"",version:"",formulation:"",priority:"routine",dose:"",unitSystem:"",unitCode:"",routeSystem:"",routeCode:"",freqSystem:"",freqCode:"",asNeeded:false,
-  duration:"",durationSystem:"",durationUnit:"",qty:"",qtySystem:"",qtyUnit:"",indication:"",notes:"",takeHome:false});
+ const [rx,setRx]=useState(EMPTY_RX);
+ /** The name of the medicine already picked on the page (or prescribed before), shown instead of asking for it again. */
+ const [rxName,setRxName]=useState({entry:"",name:""});
  // The allergies this prescriber read for this prescription; a new reading is asked after every sending.
  const [allergyRead,setAllergyRead]=useState<AllergyChoice>({ready:false});const [allergyTurn,setAllergyTurn]=useState(0);
  /** The patient whose "no known allergies" was just saved here: the earlier warning "not yet assessed" is no longer true for them. */
@@ -205,6 +227,15 @@ export function ConsultationDrawers({
  const [unknownAsk,setUnknownAsk]=useState<string[]>([]);const [unknownTicked,setUnknownTicked]=useState(false);
  // The medicine matches a recorded allergy (said by the service): the prescriber writes why they go on. Cleared after every sending and with the medicine.
  const [matchAsk,setMatchAsk]=useState<AllergyMatch[]>([]);const [matchWhy,setMatchWhy]=useState("");
+ // A safety check held the draft and asks for a reason of the hospital's list. The choice belongs to this one draft and starts empty.
+ const [stopAsk,setStopAsk]=useState<{of:"rule_reason_needed"|"interaction_override";reasons:string[];findings:StopFinding[]}|null>(null);const [ruleWhy,setRuleWhy]=useState("");const [ixWhy,setIxWhy]=useState("");
+ // When the answer asks for a reason, the field for that reason stands far below it: the view goes to the field, never back up to the words.
+ const asked=!feedback||feedback.ok?"":feedback.msg===notSentText("allergy_match_reason_required",fr)?"cvw-rx-match":stopAsk&&feedback.msg===notSentText(stopAsk.of,fr)?"cvw-rx-stop":"";
+ useEffect(()=>{
+  if(!feedback)return;
+  const question=asked?document.getElementById(asked):null;
+  if(question)question.scrollIntoView?.({block:"center"});else answer.current?.scrollIntoView?.({block:"nearest"});
+ },[feedback,asked]);
  // A draft that waits only for a tick: sending again uses it instead of writing a second prescription.
  const unsent=useRef<{intent:string;orderId:string}|null>(null);
  const againTurn=again?.turn??0,againOrder=again?.orderId??"";
@@ -224,6 +255,7 @@ export function ConsultationDrawers({
     filled=prescribeAgain(d.data,more?.items);
    }
    setRx(filled.form);setTried(false);
+   const before=d.data.medicationDisplay;setRxName({entry:filled.found&&typeof before==="string"&&before?filled.form.entry:"",name:typeof before==="string"?before:""});
    if(!filled.found)setFeedback({ok:false,msg:fr?"Choisissez de nouveau le médicament : l’ancien n’est plus dans la liste approuvée. Le reste est rempli.":"Choose the medicine again: the earlier one is no longer in the approved list. The rest is filled in."});
   });
   return()=>{live=false;};
@@ -235,7 +267,7 @@ export function ConsultationDrawers({
  // Owner's live sig preview, composed only from what the prescriber entered (no default dose, route or frequency).
  const sigPreview=useMemo(()=>{
   if(!rx.dose.trim()||!rx.unitCode||!rx.routeCode||!rx.freqCode)return "";
-  const f=FREQ_TEXT[rx.freqCode.toUpperCase()]?.[locale]??rx.freqCode;
+  const f=FREQ_TEXT[rx.freqCode.toUpperCase()]?.[locale]??frequencyWords(rx.freqCode,locale);
   const r=routeWords(rx.routeCode,locale);
   const d=rx.duration.trim()&&rx.durationUnit?(fr?` pendant ${rx.duration.trim()} ${rx.durationUnit}`:` for ${rx.duration.trim()} ${rx.durationUnit}`):"";
   return (fr?`Administrer ${rx.dose.trim()} ${rx.unitCode} ${r}, ${f}`:`${TAKEN.includes(rx.routeCode.toUpperCase())?"Take":"Give"} ${rx.dose.trim()} ${rx.unitCode} ${r}, ${f}`)+(rx.asNeeded?(fr?" (si besoin)":" (as needed)"):"")+d+".";
@@ -271,6 +303,21 @@ export function ConsultationDrawers({
  },[kind,noteSeeded,noteLoading,written,secret]);
  // What one form answered is not said again in the next one.
  useEffect(()=>{if(kind)setFeedback(null);},[kind]);
+ // An order made again: only tests and examinations the hospital still offers are ticked; what is no longer offered is said, never sent.
+ const filled=useRef<OrderFill|null>(null);
+ useEffect(()=>{
+  if(!fill||filled.current===fill)return;
+  if(fill.tests){
+   if(!Array.isArray(labCatalog))return;
+   const offered=fill.tests.filter(code=>labCatalog.some(x=>x.testCode===code));
+   filled.current=fill;setLabSelected(offered);
+   if(!offered.length||offered.length<fill.tests.length)setFeedback({ok:false,msg:fr?"Certaines analyses de l’ancienne demande ne sont plus proposées ou n’ont pas pu être lues. Vérifiez les analyses cochées.":"Some tests of the earlier order are no longer offered or could not be read. Check the ticked tests."});
+   return;
+  }
+  filled.current=fill;
+  if(fill.exam)setImgExam(fill.exam);
+  else setFeedback({ok:false,msg:fr?"Choisissez de nouveau l’examen : l’ancien n’est plus proposé ou n’a pas pu être lu.":"Choose the examination again: the earlier one is no longer offered or could not be read."});
+ },[fill,labCatalog,fr]);
  const onPage=children!==undefined;
  useEffect(()=>{
   if(kind!=="img"||protocols!==null)return;
@@ -284,9 +331,10 @@ export function ConsultationDrawers({
  useEffect(()=>{
   if((kind!=="lab"&&!onPage)||labCatalog!==null)return;
   let live=true;
-  void bff<{versions?:LabTest[]}>("lab","GET","config/TEST").then(r=>{
+  void cachedGetJson("/api/lab/proxy/config/TEST",{ttlMs:0,sameMoment:true}).then(r=>{
    if(!live)return;
-   setLabCatalog(r.ok&&Array.isArray(r.data?.versions)?r.data.versions.filter(v=>v.status==="ACTIVE"&&Array.isArray(v.requiredAnalytes)&&v.requiredAnalytes.length>0):"failed");
+   const versions=r.status===200?(r.body as {versions?:LabTest[]}|null)?.versions:null;
+   setLabCatalog(Array.isArray(versions)?versions.filter(v=>v.status==="ACTIVE"&&Array.isArray(v.requiredAnalytes)&&v.requiredAnalytes.length>0):"failed");
   });
   return()=>{live=false;};
  },[kind,onPage,labCatalog]);
@@ -316,7 +364,7 @@ export function ConsultationDrawers({
  const medicinesUnread=paper==="reading"?(fr?"Lecture des prescriptions…":"Reading the prescriptions…"):(fr?"Non lu : les prescriptions n’ont pas pu être chargées.":"Not read: the prescriptions could not be loaded.");
  const docTitle=docKind==="summary"?(fr?"Compte rendu de consultation":"Consultation summary"):docKind==="lab"?(fr?"Demande d’examens":"Request for tests"):(fr?"Ordonnance médicale":"Medical prescription");
  /** A prescription is printed only when every signed order was read and there is one; the request form only when there is a request. */
- const mayPrint=docKind==="rx"?paperReady&&paper.visit.length>0:docKind==="lab"?!!patient.requests?.length:paper!=="reading";
+ const mayPrint=docKind==="rx"?paperReady&&paper.visit.length>0:docKind==="lab"?!!patient.requests?.length:paper!=="reading"&&!patient.record?.reading;
  /** 17 Dec: the document opens as the print preview first; "On screen" is the same content without the letterhead frame. */
  const [docView,setDocView]=useState<"paper"|"screen">("paper");
 
@@ -325,7 +373,7 @@ export function ConsultationDrawers({
   lab:{catalog:labCatalog,selected:labSelected,toggle:code=>{setFeedback(null);setLabSelected(prev=>prev.includes(code)?prev.filter(x=>x!==code):[...prev,code]);},send:()=>sendLab()},
   img:{exam:imgExam,choose:x=>{setImgExam(x);setScrAnswers({});setScrOutcome("");setScrWhy("");if(!x)setImgQuestion("");},question:imgQuestion,setQuestion:setImgQuestion},
   // Another medicine starts from an empty form: a dose, route or duration written for the one before is never carried over.
-  rx:{choose:(entry,version,formulation)=>{if(entry===rx.entry&&version===rx.version)return;unsent.current=null;setTried(false);setUnknownAsk([]);setUnknownTicked(false);setMatchAsk([]);setMatchWhy("");setIxTicked(false);
+  rx:{choose:(entry,version,formulation,name="")=>{setRxName({entry:name?entry:"",name});if(entry===rx.entry&&version===rx.version)return;unsent.current=null;setTried(false);setUnknownAsk([]);setUnknownTicked(false);setMatchAsk([]);setMatchWhy("");setStopAsk(null);setRuleWhy("");setIxWhy("");setIxTicked(false);
    setRx({entry,version,formulation,priority:"routine",dose:"",unitSystem:"",unitCode:"",routeSystem:"",routeCode:"",freqSystem:"",freqCode:"",asNeeded:false,duration:"",durationSystem:"",durationUnit:"",qty:"",qtySystem:"",qtyUnit:"",indication:"",notes:"",takeHome:false});}}};
  // The page keeps the same place in the tree with and without an open form, so nothing written on it is lost when one opens.
  const page=children?.(desk)??null;
@@ -335,6 +383,7 @@ export function ConsultationDrawers({
   e.preventDefault();
   if(busy)return;
   if(!noteTitle.trim()||!subjective.trim()){setFeedback({ok:false,msg:fr?"Saisissez le titre et la partie subjective de la note.":"Enter the note title and the subjective section."});return;}
+  const long=tooLong(fr?"fr":"en",fr?"Anamnèse":"History",subjective.trim(),4096);if(long){setFeedback({ok:false,msg:long});return;}
   setBusy(true);setFeedback(null);
   try{
    // The one note of this visit: the form's text replaces the page's, and is saved with the page's own protection against lost replies.
@@ -388,11 +437,14 @@ export function ConsultationDrawers({
   e.preventDefault();
   if(busy)return;
   setTried(true);
+  // "1.000" is asked again before anything is sent: it would be kept as 1.
+  const doseAsk=askClearNumber(rx.dose,fr),qtyAsk=askClearNumber(rx.qty,fr);
+  if(doseAsk||qtyAsk){setFeedback({ok:false,msg:doseAsk?(fr?"Dose : ":"Dose: ")+doseAsk:(fr?"Quantité à délivrer : ":"Quantity to dispense: ")+qtyAsk});return;}
   const dose=quantity(rx.dose,rx.unitSystem,rx.unitCode),duration=quantity(rx.duration,rx.durationSystem,rx.durationUnit);
-  // The pharmacy dispenses a quantity: without one the order never reaches its queue. A counted dose unit (tablet) is also the
-  // dispensing unit; a measured one (mg, ml) is not: the stock is counted in boxes, tablets or bottles, so "20 mg to dispense" could not be reserved.
+  // The pharmacy dispenses a quantity: without one the order never reaches its queue. It is counted as
+  // the medicine is sold (UNIT, filled in by itself); the unit of the dose (mg, tablet) never becomes the unit to hand over: neither stock nor price is counted in it.
   if(dispenseUnitNeeded(rx.unitCode,rx.qtyUnit)){
-   setFeedback({ok:false,msg:fr?"Choisissez l’unité à délivrer : ce que la pharmacie remet (unité, comprimé, flacon), pas l’unité de dose.":"Choose the dispensing unit: what the pharmacy hands over (unit, tablet, bottle), not the dose unit."});return;
+   setFeedback({ok:false,msg:fr?"Choisissez l’unité à délivrer : ce que la pharmacie remet (unité telle que vendue : boîte, flacon), pas l’unité de dose.":"Choose the dispensing unit: what the pharmacy hands over (unit as sold: box, bottle), not the dose unit."});return;
   }
   const dispense=quantity(rx.qty,rx.qtySystem||rx.unitSystem,rx.qtyUnit||rx.unitCode);
   if(!dispense||!rx.qty.trim()||!rx.entry||!/^[1-9][0-9]*$/.test(rx.version)||!dose||duration===null||![rx.routeSystem,rx.routeCode,rx.freqSystem,rx.freqCode].every(x=>x.trim())||!rx.indication.trim()){
@@ -404,11 +456,17 @@ export function ConsultationDrawers({
   if(unknownAsk.length&&!unknownTicked&&unsent.current){setFeedback({ok:false,msg:notSentText("inputs_unknown",fr)});return;}
   if(matchAsk.length&&unsent.current&&!matchReasonReady(matchWhy)){setFeedback({ok:false,msg:notSentText("allergy_match_reason_required",fr)});return;}
   if(ixAsk&&!ixTicked){setFeedback({ok:false,msg:fr?"Cochez « J’ai vérifié les interactions avec les autres médicaments du patient », puis envoyez.":"Tick \"I checked the interactions with the patient's other medicines\", then send."});return;}
-  setBusy(true);setFeedback(null);
+  // The reason and the instructions are kept as one line of 390 characters: a longer one is refused, so that no instruction is lost.
+  const indicationText=rx.indication.trim()+(rx.notes.trim()?" — "+rx.notes.trim():"");
+  const long=tooLong(fr?"fr":"en",fr?"Indication + instructions":"Indication + notes",indicationText,390);if(long){setFeedback({ok:false,msg:long});return;}
   const order={patientId:patient.patientId.toLowerCase(),encounterId:patient.encounterId.toLowerCase(),formularyEntryId:rx.entry,formularyVersion:Number(rx.version),priority:rx.priority,
    dose,route:{system:rx.routeSystem.trim(),code:rx.routeCode.trim()},frequency:{system:rx.freqSystem.trim(),code:rx.freqCode.trim()},asNeeded:rx.asNeeded,...(patient.inBed&&rx.takeHome?{category:"DISCHARGE"}:{}),
-   ...(duration?{duration}:{}),...(bodyWeight?{weight:bodyWeight}:{}),dispenseQuantity:dispense,indicationText:(rx.indication.trim()+(rx.notes.trim()?" — "+rx.notes.trim():"")).slice(0,390)};
+   ...(duration?{duration}:{}),...(bodyWeight?{weight:bodyWeight}:{}),dispenseQuantity:dispense,indicationText};
   const intent="rx "+JSON.stringify(order),commandId=intents.current.id(intent);
+  // A reason answers one draft only: when the prescription was changed, it is a new one and the check asks again.
+  const same=unsent.current?.intent===intent;
+  if(same&&stopAsk&&!(stopAsk.of==="interaction_override"?ixWhy:ruleWhy)){setFeedback({ok:false,msg:notSentText(stopAsk.of,fr)});return;}
+  setBusy(true);setFeedback(null);
   try{
    let o:Outcome<{orderId:string;status:string}>;
    if(unsent.current?.intent===intent)o={kind:"saved",value:{orderId:unsent.current.orderId,status:"DRAFT"}};
@@ -417,26 +475,36 @@ export function ConsultationDrawers({
     intents.current.settle(intent,r.status);
     o=fromResult(r,b=>{const id=idFrom("orderId")(b);return id?{orderId:id,status:typeof b.status==="string"?b.status:""}:null;});
    }
+   // invalid_order: the value is on the published list, but the hospital's active medicine rules do not name it yet. "Check the entries" would send the prescriber looking for a mistake that is not theirs.
+   if(o.kind==="refused"&&o.code==="invalid_order"){setFeedback({ok:false,msg:fr?"Les règles de médicaments de l’hôpital n’acceptent pas encore cette fréquence, cette unité ou cette voie. Rien n’a été enregistré. Choisissez-en une autre, ou demandez au responsable des listes de l’hôpital de l’ajouter aux règles.":"The hospital's medicine rules do not accept this frequency, unit or route yet. Nothing was saved. Choose another one, or ask the person who keeps the hospital's lists to add it to the rules."});return;}
    if(o.kind!=="saved"){show(o);return;}
    // One action: the saved draft is authorised straight away, so the pharmacy sees it. The service still decides (allergy, dose rules, interactions).
    const sent=await sendToPharmacy(medicationCall,o.value.orderId,intents.current.id("rxsend "+o.value.orderId),allergyRead.digest,ixTicked,
-    {acceptedUnknown:unknownTicked?unknownAsk:[],newId:uuidV4,allergyMatchReason:matchReasonReady(matchWhy)?matchWhy:""});
+    {acceptedUnknown:unknownTicked?unknownAsk:[],newId:uuidV4,allergyMatchReason:matchReasonReady(matchWhy)?matchWhy:"",ruleReason:same?ruleWhy:"",interactionReason:same?ixWhy:""});
    const missing=!sent.sent&&sent.reason==="inputs_unknown"?sent.unknown??[]:[];
-   const waiting=!sent.sent&&["interaction_not_acknowledged","inputs_unknown","allergy_match_reason_required"].includes(sent.reason);
+   const waiting=!sent.sent&&["interaction_not_acknowledged","inputs_unknown","allergy_match_reason_required"].includes(sent.reason)||!sent.sent&&!!sent.reasons?.length;
    const matched=!sent.sent&&sent.reason==="allergy_match_reason_required"?sent.matches??[]:[];
    setUnknownAsk(missing);setUnknownTicked(false);
    if(matched.length)setMatchAsk(matched);else if(!waiting){setMatchAsk([]);setMatchWhy("");}
-   unsent.current=waiting?{intent,orderId:o.value.orderId}:null;
    // The allergies stay ticked while only another tick is missing; otherwise the next prescription asks both again.
    if(waiting){if(!sent.sent&&sent.reason==="interaction_not_acknowledged")setIxAsk(true);}else{setAllergyTurn(n=>n+1);setIxTicked(false);}
    // The medicine's name and the review flag are the service's: read back, never composed here.
    const d=await medicationCall<Record<string,unknown>>("GET","detail/"+o.value.orderId);
+   const stopped=!sent.sent&&sent.reasons?.length&&(sent.reason==="rule_reason_needed"||sent.reason==="interaction_override")?{of:sent.reason,reasons:sent.reasons,findings:sent.reason==="rule_reason_needed"&&d.ok?stopFindings(d.data):[]} as const:null;
    const text=(k:string)=>d.ok&&typeof d.data?.[k]==="string"?d.data[k] as string:"";
-   onRxSaved({orderId:o.value.orderId,medication:text("medicationDisplay"),doseLine:`${dose.value} ${dose.unitCode} · ${routeWords(order.route.code,locale)} · ${order.frequency.code}`,status:text("status")||(sent.sent?"AUTHORIZED":o.value.status),priority:rx.priority,
+   // The answer to the signature can be lost although it was recorded: what the service holds decides. While it is still a draft, or could not be
+   // read, the next press goes on with this prescription instead of writing the same medicine a second time.
+   const went=sent.sent||text("status")==="AUTHORIZED";
+   unsent.current=!went&&(waiting||draftStillOpen(d.ok?d.data:null))?{intent,orderId:o.value.orderId}:null;
+   setStopAsk(went?null:stopped);if(went||!waiting||!same){setRuleWhy("");setIxWhy("");}else if(stopped?.of==="rule_reason_needed")setRuleWhy("");else if(stopped)setIxWhy("");
+   onRxSaved({orderId:o.value.orderId,medication:text("medicationDisplay"),doseLine:`${dose.value} ${dose.unitCode} · ${routeWords(order.route.code,locale)} · ${frequencyWords(order.frequency.code,locale)}`,status:text("status")||(went?"AUTHORIZED":o.value.status),priority:rx.priority,
     openStop:false,reviewRequired:d.ok&&d.data?.reviewRequired===true,updatedAt:new Date().toISOString()});
    announceQueueChanged(); // this tab and other open billing tabs
    setTried(false);
-   setFeedback(sent.sent?{ok:true,msg:fr?"Prescription envoyée à la pharmacie.":"Prescription sent to the pharmacy."}:{ok:false,msg:notSentText(sent.reason,fr)});
+   // Sent: the form is empty again, so a second press never prescribes the same medicine twice and the next medicine can be chosen at once.
+   // When it was not sent, everything written stays for the next press.
+   if(went){setRx(EMPTY_RX);setRxName({entry:"",name:""});}
+   setFeedback(sent.sent||went?{ok:true,msg:fr?"Prescription envoyée à la pharmacie.":"Prescription sent to the pharmacy."}:{ok:false,msg:notSentText(sent.reason,fr)});
   }finally{setBusy(false);}
  }
 
@@ -461,7 +529,7 @@ export function ConsultationDrawers({
    announceQueueChanged(); // this tab and other open billing tabs
    setFeedback({ok:true,msg:fr?"Demande d’analyses envoyée au laboratoire.":"Laboratory order sent to the laboratory."});
    // Sent: the ticks and the words of this order are cleared, so the next order never repeats them.
-   setLabSelected([]);setLabIndication("");setLabPaper("");setLabFasting(false);
+   setLabSelected([]);setLabIndication("");setLabPaper("");setLabFasting(false);setLabPriority("ROUTINE");
    return true;
   }finally{setBusy(false);}
  }
@@ -497,7 +565,7 @@ export function ConsultationDrawers({
    const read=(k:string)=>d.ok&&typeof d.data?.[k]==="string"?d.data[k] as string:"";
    onImgSaved({requestId:o.value,accessionNumber:read("accessionNumber"),procedureDisplay:request.procedureDisplay,modalityCode:imgExam.exam.modalityCode,priority:imgPriority,lifecycleState:read("lifecycleState"),screeningState:read("screeningState")});
    announceQueueChanged(); // this tab and other open billing tabs
-   setImgExam(null);setImgQuestion("");setImgPaper("");setImgContrast(false);setScrAnswers({});setScrOutcome("");setScrWhy("");setTried(false);
+   setImgExam(null);setImgQuestion("");setImgPaper("");setImgContrast(false);setImgPriority("ROUTINE");setScrAnswers({});setScrOutcome("");setScrWhy("");setTried(false);
    setFeedback({ok:true,msg:scrOutcome==="CLEARED"?(fr?"Demande d’imagerie envoyée à la radiologie.":"Imaging request sent to radiology.")
     :(fr?"Demande d’imagerie envoyée ; la sécurité doit être revue avant la programmation.":"Imaging request sent; the safety screening must be reviewed before it can be scheduled.")});
   }finally{setBusy(false);}
@@ -528,7 +596,7 @@ export function ConsultationDrawers({
    </header>
 
    <div className="cvw-drawer-body">
-    {feedback&&<div className={feedback.ok?"cvw-drawer-ok":"cvw-drawer-err"} role="status">
+    {feedback&&<div ref={answer} className={feedback.ok?"cvw-drawer-ok":"cvw-drawer-err"} role="status">
      {feedback.ok?<CheckCircle2 aria-hidden="true"/>:<AlertTriangle aria-hidden="true"/>}<span>{feedback.msg}</span>
     </div>}
 
@@ -539,7 +607,7 @@ export function ConsultationDrawers({
      {!noteSeeded&&<p role="status">{fr?"Lecture de votre note…":"Reading your note…"}</p>}
      <fieldset className="cvw-form cvw-form-plain" disabled={!noteSeeded}>
      <label>{fr?"Titre de la note":"Note title"}<input type="text" value={noteTitle} maxLength={160} onChange={e=>setNoteTitle(e.target.value)} placeholder={fr?"Note de consultation clinique":"Clinical Consultation Note"} required/></label>
-     <PaperSheetLine lang={fr?"fr":"en"} disabled={busy||!noteSeeded} onAdd={line=>setSubjective(v=>withPaperLine(v,line).slice(0,4096))}/>
+     <PaperSheetLine lang={fr?"fr":"en"} disabled={busy||!noteSeeded} onAdd={line=>setSubjective(v=>withPaperLine(v,line))}/>
      <label>{fr?"Anamnèse — part des réponses du triage":"History — starts from the triage answers"}<textarea rows={3} value={subjective} maxLength={4096} onChange={e=>setSubjective(e.target.value)} placeholder={fr?"Symptômes rapportés, durée, évolution…":"Reported symptoms, onset, severity…"} required/></label>
      <label>{fr?"Objectif (Examen clinique & constantes)":"Objective (Physical exam & key vitals)"}<textarea rows={3} value={objective} maxLength={4096} onChange={e=>setObjective(e.target.value)} placeholder={fr?"Auscultation, abdomen, examen neurologique…":"Cardiopulmonary exam, abdominal findings, vitals review…"}/></label>
      <label>{fr?"Évaluation (Hypothèses & synthèse)":"Assessment (Clinical impression)"}<textarea rows={2} value={assessment} maxLength={4096} onChange={e=>setAssessment(e.target.value)} placeholder={fr?"Synthèse diagnostique et gravité…":"Working diagnosis & severity assessment…"}/></label>
@@ -587,33 +655,41 @@ export function ConsultationDrawers({
      {patient.allergies.length>0&&<div className="cvw-allergy-stop" role="note"><ShieldAlert size={20} aria-hidden="true"/><div><strong>{fr?"Contrôle Allergie–Médicament":"Drug–Allergy Safety Guard"}</strong><p>{fr?"Allergies documentées":"Documented allergies"}: {patient.allergies.join(", ")}. {fr?"Comparez-les vous-même au médicament : le système compare seulement les noms et les familles.":"Compare them with the medicine yourself: the system compares names and families only."}</p></div></div>}
      {patient.allergies.length===0&&patient.allergyGap&&noneKnownFor!==patient.patientId&&<div className="cvw-allergy-stop" role="note"><ShieldAlert size={20} aria-hidden="true"/><div><strong>{fr?"Contrôle Allergie–Médicament":"Drug–Allergy Safety Guard"}</strong><p>{patient.allergyGap}</p></div></div>}
      <AllergyReading id="cvw-rx-al" patientId={patient.patientId} lang={locale} reloadKey={allergyTurn} onChoice={setAllergyRead} onRecorded={()=>setNoneKnownFor(patient.patientId)}/>
-     <FormularyPicker id="cvw-rx-f" lang={locale} placeholder={fr?"Rechercher des médicaments…":"Search medicines…"} required entry={rx.entry} version={rx.version} onChange={(entry,version,formulation="")=>setRx(x=>({...x,entry,version,formulation,routeSystem:"",routeCode:""}))}/>
+     {/* The medicine picked on the page is not asked for again; "Change" brings the search back. */}
+     {rx.entry&&rxName.entry===rx.entry?<div className="cv1-dx" data-rx-chosen=""><Pill size={18} aria-hidden="true"/><strong className="cv1-line-name">{rxName.name}</strong><button type="button" className="cvw-secondary" onClick={()=>setRxName({entry:"",name:""})}><PenLine size={18} aria-hidden="true"/>{fr?"Changer":"Change"}</button></div>
+     :<FormularyPicker id="cvw-rx-f" lang={locale} placeholder={fr?"Rechercher des médicaments…":"Search medicines…"} required entry={rx.entry} version={rx.version} onChange={(entry,version,formulation="")=>setRx(x=>({...x,entry,version,formulation,routeSystem:"",routeCode:""}))}/>}
      <div className="cvw-form-row">
-      <label>{fr?"Dose":"Dose"} <span aria-hidden="true">*</span><input type="text" inputMode="decimal" required aria-required="true" aria-invalid={tried&&!/^[0-9]{1,6}([.][0-9]{1,4})?$/.test(rx.dose.trim())||undefined} value={rx.dose} maxLength={12} onChange={e=>setRxField("dose")(e.target.value)}/></label>
-      <label>{fr?"Priorité":"Priority"}<select value={rx.priority} onChange={e=>setRxField("priority")(e.target.value)}>
-       {["routine","urgent","asap","stat"].map(v=><option key={v} value={v}>{PRIORITY_WORDS[v.toUpperCase()][locale]}</option>)}</select></label>
+      <label>{fr?"Dose":"Dose"} <span aria-hidden="true">*</span><input type="text" inputMode="decimal" required aria-required="true" aria-invalid={tried&&(!/^[0-9]{1,6}([.][0-9]{1,4})?$/.test(rx.dose.trim())||!!askClearNumber(rx.dose,fr))||undefined} value={rx.dose} maxLength={12} onChange={e=>setRxField("dose")(e.target.value)}/></label>
      </div>
-     <TerminologyPicker id="cvw-rx-u" lang={locale} required systemLabel={fr?"Système d’unité":"Unit system"} codeLabel={fr?"Unité":"Unit"} system={rx.unitSystem} code={rx.unitCode} onChange={(sys,c)=>setRx(x=>({...x,unitSystem:sys,unitCode:c}))}/>
+     <TerminologyPicker kind="unit" id="cvw-rx-u" lang={locale} required systemLabel={fr?"Système d’unité":"Unit system"} codeLabel={fr?"Unité":"Unit"} system={rx.unitSystem} code={rx.unitCode} onChange={(sys,c)=>setRx(x=>({...x,unitSystem:sys,unitCode:c}))}/>
      <RoutePicker id="cvw-rx-r" lang={locale} entry={rx.entry} version={rx.version} invalid={tried} system={rx.routeSystem} code={rx.routeCode} onChange={(sys,c)=>setRx(x=>({...x,routeSystem:sys,routeCode:c}))} onWeightUnits={setWeightUnits}/>
      <label>{fr?"Poids (kg)":"Weight (kg)"}<input type="text" inputMode="decimal" value={weight} maxLength={8} disabled={!kg} aria-describedby="cvw-rx-kg" onChange={e=>setWeightTyped({of:patient.patientId,value:e.target.value})}/></label>
      <small id="cvw-rx-kg">{patient.weight?(fr?`Dernier poids mesuré : ${patient.weight.value} ${patient.weight.unit}, ${patient.weight.at}. Corrigez-le s’il a changé.`:`Last weight measured: ${patient.weight.value} ${patient.weight.unit}, ${patient.weight.at}. Correct it if it has changed.`)
+      :patient.weightUnread?(fr?"Le poids n’a pas pu être lu. Pesez le patient ou saisissez son poids actuel.":"The weight could not be read. Weigh the patient, or type the current weight.")
       :(fr?"Aucun poids enregistré. Pesez le patient, surtout un enfant.":"No weight recorded. Weigh the patient, above all a child.")}{rx.entry&&!kg&&(fr?" Les règles de dose de l’hôpital n’acceptent pas encore de poids : il n’est pas envoyé avec l’ordonnance.":" The hospital's dose rules do not accept a weight yet: it is not sent with the prescription.")}</small>
-     <TerminologyPicker id="cvw-rx-q" lang={locale} required systemLabel={fr?"Système de fréquence":"Frequency system"} codeLabel={fr?"Fréquence":"Frequency"} system={rx.freqSystem} code={rx.freqCode} onChange={(sys,c)=>setRx(x=>({...x,freqSystem:sys,freqCode:c}))}/>
+     <TerminologyPicker kind="frequency" id="cvw-rx-q" lang={locale} required systemLabel={fr?"Système de fréquence":"Frequency system"} codeLabel={fr?"Fréquence":"Frequency"} system={rx.freqSystem} code={rx.freqCode} onChange={(sys,c)=>setRx(x=>({...x,freqSystem:sys,freqCode:c}))}/>
      <div className="cvw-form-row">
       <label>{fr?"Durée":"Duration"}<input type="text" inputMode="decimal" value={rx.duration} maxLength={12} onChange={e=>setRxField("duration")(e.target.value)}/></label>
       <label className="cvw-check"><input type="checkbox" checked={rx.asNeeded} onChange={e=>setRxField("asNeeded")(e.target.checked)}/>{fr?"Si besoin":"As needed"}</label>
       {patient.inBed&&<label className="cvw-check"><input type="checkbox" checked={rx.takeHome} onChange={e=>setRx(x=>({...x,takeHome:e.target.checked}))}/>{fr?"Pour la maison (pas pour la tournée du service)":"To take home (not for the ward round)"}</label>}
      </div>
-     <TerminologyPicker id="cvw-rx-d" lang={locale} systemLabel={fr?"Système d’unité de durée":"Duration unit system"} codeLabel={fr?"Unité de durée":"Duration unit"} system={rx.durationSystem} code={rx.durationUnit} onChange={(sys,c)=>setRx(x=>({...x,durationSystem:sys,durationUnit:c}))}/>
+     <TerminologyPicker kind="duration" id="cvw-rx-d" lang={locale} systemLabel={fr?"Système d’unité de durée":"Duration unit system"} codeLabel={fr?"Unité de durée":"Duration unit"} system={rx.durationSystem} code={rx.durationUnit} onChange={(sys,c)=>setRx(x=>({...x,durationSystem:sys,durationUnit:c}))}/>
      <div className="cvw-form-row">
-      <label>{fr?"Quantité à délivrer":"Quantity to dispense"} <span aria-hidden="true">*</span><input type="text" inputMode="decimal" required aria-required="true" aria-invalid={tried&&!/^[0-9]{1,6}([.][0-9]{1,4})?$/.test(rx.qty.trim())||undefined} aria-describedby="cvw-rx-packs" value={rx.qty} maxLength={12} onChange={e=>setRxField("qty")(e.target.value)}/></label>
-      <p id="cvw-rx-packs" className="cvw-tile-meta" aria-live="polite">{quantityInPacks(rx.qty,rx.formulation,locale)}</p>
+      <label>{(rx.qtyUnit===""||rx.qtyUnit===PACK_UNIT)&&packFieldLabel(rx.formulation,locale)||(fr?"Quantité à délivrer":"Quantity to dispense")} <span aria-hidden="true">*</span><input id="cvw-rx-qty" type="text" inputMode="decimal" required aria-required="true" aria-invalid={tried&&(!/^[0-9]{1,6}([.][0-9]{1,4})?$/.test(rx.qty.trim())||!!askClearNumber(rx.qty,fr))||undefined} aria-describedby="cvw-rx-packs" value={rx.qty} maxLength={12} onChange={e=>setRxField("qty")(e.target.value)}/></label>
      </div>
-     <TerminologyPicker id="cvw-rx-n" lang={locale} systemLabel={fr?"Système d’unité à délivrer":"Dispensing unit system"} codeLabel={fr?"Unité à délivrer (ce que la pharmacie remet)":"Dispensing unit (what the pharmacy hands over)"} system={rx.qtySystem} code={rx.qtyUnit} onChange={(sys,c)=>setRx(x=>({...x,qtySystem:sys,qtyUnit:c}))}/>
+     <PackQuantity id="cvw-rx-packs" quantity={rx.qty} unit={rx.qtyUnit} formulation={rx.formulation} lang={locale} onChange={setRxField("qty")}/>
+     <TerminologyPicker kind="unit" id="cvw-rx-n" lang={locale} preset={PACK_UNIT} systemLabel={fr?"Système d’unité à délivrer":"Dispensing unit system"} codeLabel={fr?"Unité à délivrer (ce que la pharmacie remet)":"Dispensing unit (what the pharmacy hands over)"} system={rx.qtySystem} code={rx.qtyUnit} onChange={(sys,c)=>setRx(x=>({...x,qtySystem:sys,qtyUnit:c}))}/>
      <div className="cvw-sig-box" aria-live="polite"><strong>{fr?"Posologie lisible (Sig)":"Live Patient Sig Preview"}:</strong> {sigPreview||(fr?"Complétez dose, unité, voie et fréquence pour voir la posologie.":"Complete dose, unit, route and frequency to see the instructions.")}</div>
      <label>{fr?"Indication":"Indication"} <span aria-hidden="true">*</span><input type="text" required aria-required="true" aria-invalid={tried&&!rx.indication.trim()||undefined} value={rx.indication} maxLength={390} onChange={e=>setRxField("indication")(e.target.value)}/></label>
+     {/* The diagnoses this visit already holds: one press writes one here. Never written without that press. */}
+     {!rx.indication.trim()&&!!patient.activeDx?.length&&<div className="cvw-form-row" data-rx-reasons="">{patient.activeDx.slice(0,3).map(d=><button key={d.code} type="button" className="cvw-secondary" onClick={()=>setRxField("indication")(d.display.slice(0,390))}><Plus size={18} aria-hidden="true"/>{d.display}</button>)}</div>}
+     <MoreDetails lang={locale} show={rx.priority!=="routine"||rx.notes!==""}>
+      <label>{fr?"Priorité":"Priority"}<select value={rx.priority} onChange={e=>setRxField("priority")(e.target.value)}>
+       {["routine","urgent","asap","stat"].map(v=><option key={v} value={v}>{PRIORITY_WORDS[v.toUpperCase()][locale]}</option>)}</select></label>
      <label>{fr?"Instructions pharmacien / patient":"Counseling / pharmacist notes"}<input type="text" value={rx.notes} maxLength={200} onChange={e=>setRxField("notes")(e.target.value)} placeholder={fr?"Ex: Prendre au milieu des repas…":"e.g. Take with meals, complete full course…"}/></label>
+     </MoreDetails>
      <AllergyMatchNotice id="cvw-rx-match" matches={matchAsk} lang={locale} reason={matchWhy} onReason={setMatchWhy}/>
+     {stopAsk&&<StopReason key={stopAsk.of} id="cvw-rx-stop" lang={locale} findings={stopAsk.findings} allergies={patient.allergies} reasons={stopAsk.reasons} value={stopAsk.of==="interaction_override"?ixWhy:ruleWhy} onChange={stopAsk.of==="interaction_override"?setIxWhy:setRuleWhy} invalid={tried}/>}
      {unknownAsk.length>0&&<label className="cvw-check" htmlFor="cvw-rx-unknown"><input id="cvw-rx-unknown" type="checkbox" checked={unknownTicked} onChange={e=>setUnknownTicked(e.target.checked)}/>{unknownTick(unknownAsk,fr)}</label>}
      {ixAsk&&<label className="cvw-check" htmlFor="cvw-rx-ix"><input id="cvw-rx-ix" type="checkbox" required checked={ixTicked} onChange={e=>setIxTicked(e.target.checked)}/>{fr?"J’ai vérifié les interactions avec les autres médicaments du patient (l’hôpital n’a pas de liste d’interactions : le système n’a rien vérifié)":"I checked the interactions with the patient's other medicines (the hospital has no interaction list: the system checked nothing)"}</label>}
      <div className="cvw-drawer-foot">
@@ -624,14 +700,6 @@ export function ConsultationDrawers({
     </form>}
 
     {kind==="lab"&&<form className="cvw-form" onSubmit={submitLab}>
-     <div className="cvw-form-row">
-      <label>{fr?"Priorité":"Priority"}<select value={labPriority} onChange={e=>setLabPriority(e.target.value)}>
-       {["ROUTINE","URGENT","ASAP","STAT"].map(v=><option key={v} value={v}>{PRIORITY_WORDS[v][locale]}</option>)}
-      </select></label>
-      <label className="cvw-check cvw-check-end"><input type="checkbox" checked={labFasting} onChange={e=>setLabFasting(e.target.checked)}/>{fr?"Patient à jeun requis":"Fasting specimen required"}</label>
-     </div>
-     <label>{fr?"Sang":"Blood"}<input type="search" disabled aria-describedby="cvw-blood-why" placeholder={fr?"Commander du sang ou un test de compatibilité…":"Order blood or cross-match…"}/></label>
-     <small id="cvw-blood-why">{fr?"Non connecté : la demande de sang passe par le formulaire Demande de sang.":"Not connected: blood is requested from the Blood request form."}</small>
      {labCatalog===null?<p role="status">{fr?"Chargement du catalogue d’analyses…":"Loading the test catalogue…"}</p>
       :labCatalog==="failed"?<p className="cvw-drawer-err" role="alert"><AlertTriangle size={18} aria-hidden="true"/><span>{fr?"Le catalogue d’analyses n’a pas pu être lu ; cela ne signifie pas qu’il est vide.":"The test catalogue could not be read; this does not mean it is empty."}</span></p>
       :!labCatalog.length?<p className="cvw-drawer-err" role="note"><AlertTriangle size={18} aria-hidden="true"/><span>{fr?"Aucune analyse n’est encore approuvée dans le catalogue du laboratoire.":"No test has been approved in the laboratory catalogue yet."}</span></p>
@@ -647,7 +715,18 @@ export function ConsultationDrawers({
        })}
       </fieldset>}
      <label>{fr?"Indication clinique":"Clinical indication"}<input type="text" value={labIndication} onChange={e=>setLabIndication(e.target.value)} placeholder={fr?"Ex: Fièvre persistante 72h, suspicion paludisme…":"e.g. Persistent fever 72h, rule out anaemia/infection…"}/></label>
-     <PaperSheetLine beside lang={fr?"fr":"en"} disabled={busy} onAdd={line=>setLabPaper(line)}/>{labPaper&&<p role="status">{labPaper} <button type="button" className="button-secondary" onClick={()=>setLabPaper("")}><X aria-hidden="true"/>{fr?"Pas depuis le papier":"Not from paper"}</button></p>}
+     {labPaper&&<p role="status">{labPaper} <button type="button" className="button-secondary" onClick={()=>setLabPaper("")}><X aria-hidden="true"/>{fr?"Pas depuis le papier":"Not from paper"}</button></p>}
+     <MoreDetails lang={locale} show={labPriority!=="ROUTINE"||labFasting}>
+     <div className="cvw-form-row">
+      <label>{fr?"Priorité":"Priority"}<select value={labPriority} onChange={e=>setLabPriority(e.target.value)}>
+       {["ROUTINE","URGENT","ASAP","STAT"].map(v=><option key={v} value={v}>{PRIORITY_WORDS[v][locale]}</option>)}
+      </select></label>
+      <label className="cvw-check cvw-check-end"><input type="checkbox" checked={labFasting} onChange={e=>setLabFasting(e.target.checked)}/>{fr?"Patient à jeun requis":"Fasting specimen required"}</label>
+     </div>
+     <label>{fr?"Sang":"Blood"}<input type="search" disabled aria-describedby="cvw-blood-why" placeholder={fr?"Commander du sang ou un test de compatibilité…":"Order blood or cross-match…"}/></label>
+     <small id="cvw-blood-why">{fr?"Non connecté : la demande de sang passe par le formulaire Demande de sang.":"Not connected: blood is requested from the Blood request form."}</small>
+      <PaperSheetLine beside lang={fr?"fr":"en"} disabled={busy} onAdd={line=>setLabPaper(line)}/>
+     </MoreDetails>
      <div className="cvw-drawer-foot">
       <button type="button" className="cvw-secondary cvw-inline-btn" onClick={()=>requestClose("close")}><X size={18} aria-hidden="true"/>{fr?"Fermer":"Close"}</button>
       <button type="submit" className="cvw-primary cvw-inline-btn" disabled={busy||!labSelected.length}><TestTube2 size={18} aria-hidden="true"/>{busy?(fr?"Envoi…":"Ordering…"):(fr?`Envoyer les demandes (${labSelected.length})`:`Send requests (${labSelected.length})`)}</button>
@@ -656,6 +735,8 @@ export function ConsultationDrawers({
 
     {kind==="img"&&<form className="cvw-form" onSubmit={submitImg}>
      <OfferedImagingPicker lang={locale} placeholder={fr?"Rechercher des examens et radiographies…":"Search scans and X-rays…"} value={imgExam?.exam.refCode??""} onPick={(exam,display)=>{setImgExam({exam,display});setScrAnswers({});setScrOutcome("");setScrWhy("");}}/>
+     {/* This form knows the examinations of the hospital's list only. One that is not listed is written on the full request form, with this patient and visit. */}
+     {!imgExam&&<p className="cvw-note-meta"><PatientTaskLink screen="M12-S02" patient={patient.patientId} encounter={patient.encounterId}>{fr?"L’examen n’est pas dans la liste : l’écrire dans la demande complète":"The examination is not in the list: write it on the full request"}</PatientTaskLink></p>}
      <label>{fr?"Priorité":"Priority"}
       <select value={imgPriority} onChange={e=>setImgPriority(e.target.value)}>
        {["ROUTINE","URGENT","STAT"].map(v=><option key={v} value={v}>{PRIORITY_WORDS[v][locale]}</option>)}

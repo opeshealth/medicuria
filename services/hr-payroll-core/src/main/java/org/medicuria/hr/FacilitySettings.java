@@ -73,7 +73,7 @@ public class FacilitySettings {
   SettingSpec.number("department_roster_needs_assistant","A department must have an assistant head before its roster can be submitted (1 = yes, 0 = no)","Un service doit avoir un adjoint avant de pouvoir soumettre son planning (1 = oui, 0 = non)",0,0,1),
   SettingSpec.number("department_head_decides_swaps","The head may approve shift swaps in the own department after publication, never their own swap (1 = yes, 0 = no)","Le chef de service peut approuver les échanges de poste de son service après publication, jamais le sien (1 = oui, 0 = non)",1,0,1),
   SettingSpec.number("declaration_filing_two_person","A second person must record the filing of a CNPS or tax declaration (1 = yes, 0 = no)","Une seconde personne doit noter le dépôt d’une déclaration CNPS ou fiscale (1 = oui, 0 = non)",0,0,1),
-  SettingSpec.number("pay_run_approval_steps","Approval steps for a payroll run (2 = officer and director, 3 = officer, accountant and director)","Étapes d’approbation d’une paie (2 = gestionnaire et directeur, 3 = gestionnaire, comptable et directeur)",3,2,3),
+  SettingSpec.number("pay_run_approval_steps","Approval steps for a payroll run (2 = officer and director, 3 = officer, accountant and director)","Étapes d’approbation d’une paie (2 = gestionnaire et directeur, 3 = gestionnaire, comptable et directeur)",2,2,3),
   SettingSpec.number("pay_bank_transfer_enabled","Pay by bank transfer file (1 = yes, 0 = no)","Payer par fichier de virement (1 = oui, 0 = non)",1,0,1),
   SettingSpec.number("pay_mobile_money_enabled","Pay by mobile money file (1 = yes, 0 = no); a file only, no live link","Payer par fichier mobile money (1 = oui, 0 = non) ; fichier seulement",1,0,1),
   SettingSpec.number("pay_hours_per_month","Hours in a working month (not in use yet)","Heures dans un mois de travail (pas encore utilisé)",173,1,744),
@@ -105,7 +105,10 @@ public class FacilitySettings {
  /** Values in force. Call inside the scoped transaction that uses them; row level security limits the rows to the facility. A governed value without approval is the seed or null. */
  static Map<String,Object> current(Db db){
   Map<String,Object> out=new HashMap<>();
-  for(SettingSpec s:SPECS)out.put(s.key(),s.twoPerson()?db.settingSeed(s.key()):s.fallback());
+  for(SettingSpec s:SPECS){
+   Object seed=s.twoPerson()?db.settingSeed(s.key()):null;
+   out.put(s.key(),seed!=null?seed:s.fallback());
+  }
   for(var r:db.rows("SELECT setting_key,value::text AS value FROM medicuria_hr.facility_settings"))
    if(out.containsKey((String)r.get("settingKey")))out.put((String)r.get("settingKey"),spec((String)r.get("settingKey")).check(db.decode((String)r.get("value"))));
   return out;
@@ -130,9 +133,9 @@ public class FacilitySettings {
   for(SettingSpec s:SPECS){
    var r=rows.get(s.key());
    Object seed=s.twoPerson()?db.settingSeed(s.key()):null;
-   Map<String,Object> v=new LinkedHashMap<>(s.view(r!=null?db.decode((String)r.get("value")):s.twoPerson()?seed:s.fallback(),s.fallback(),r==null?0:((Number)r.get("version")).longValue()));
+   Map<String,Object> v=new LinkedHashMap<>(s.view(r!=null?db.decode((String)r.get("value")):seed!=null?seed:s.fallback(),s.fallback(),r==null?0:((Number)r.get("version")).longValue()));
    if(s.twoPerson()){
-    v.put("source",r!=null?"approved":seed!=null?"deployment_seed":"not_set");
+    v.put("source",r!=null?"approved":seed!=null?"deployment_seed":s.fallback()!=null?"default":"not_set");
     var p=open.get(s.key());
     if(p!=null){
      Map<String,Object> pm=new LinkedHashMap<>();
@@ -167,6 +170,7 @@ public class FacilitySettings {
    var now=db.rows("SELECT value::text AS value,version FROM medicuria_hr.facility_settings WHERE setting_key=? FOR UPDATE",key);
    long version=now.isEmpty()?0:((Number)now.getFirst().get("version")).longValue();
    if(version!=c.expectedVersion())throw new Violation("stale_version");
+   DecisionRules.noOwnGain(db,a,s,value);
    String encoded=db.encode(value);
    if(s.twoPerson()){
     // A newer proposal replaces the open one; nothing takes force until an independent person approves.
@@ -197,6 +201,7 @@ public class FacilitySettings {
    long version=now.isEmpty()?0:((Number)now.getFirst().get("version")).longValue();
    boolean approve="APPROVE".equals(d.decision());
    if(approve&&version!=((Number)p.getFirst().get("baseVersion")).longValue())throw new Violation("stale_version");
+   if(approve)DecisionRules.noOwnGain(db,a,s,s.check(db.decode((String)p.getFirst().get("value"))));
    db.jdbc.update("UPDATE medicuria_hr.facility_setting_proposals SET status=?,decided_by=?,decided_at=clock_timestamp(),decision_note=? WHERE proposal_id=?",
     approve?"APPROVED":"REJECTED",a.id(),note,d.proposalId());
    db.audit(a,cmd,"SETTING",d.proposalId(),approve?"APPROVE":"REJECT","PROPOSED",approve?"APPROVED":"REJECTED",2,m("key",key));

@@ -19,8 +19,9 @@ Holds the hospital profile (name, seal, logo, address, currency, language, time 
 - Settings are grouped by department. Each shows its value, its standard value and its history. Every change is recorded.
 - Most settings change on a page. A few are given at installation.
 - The first-day clinical set-up page shows which clinical rules are still missing, who proposes them and who approves them.
-- In a mass casualty the declaration opens the quick registration.
-
+- A major incident is declared, raised and ended here. The staff are told inside Medicuria (`emergency_status_audience`, everybody). The doctor on duty or the nurse in charge may start or raise it, not lower it. In a mass casualty the quick registration opens.
+- The administrator saves the hospital profile. The director proposes a change that another person decides (`profile_director_change`). Every change can be made to wait (`profile_second_person`, off).
+- Nobody puts in force a configuration change they prepared themselves. This is not a setting.
 ## Screens
 
 Main pages:
@@ -66,7 +67,13 @@ How settings work: [configuration](../04-configuration.md).
 
 ## Connections
 
-- Service: operations-core. Contract: 5 files, 11 operations.
+- Service: operations-core. Contract: 6 files, 17 operations.
+<!-- BEGIN FROM MODULE-MAP -->
+- Tables (9, in the database of operations-core, schema `medicuria_operations`): `facility_*`, `m29_*`.
+- Sends: own outbox, only counted by analytics-feed.
+- Receives: no event.
+- Code, web folders and first tests: [module map](../../architecture/MODULE-MAP.md).
+<!-- END FROM MODULE-MAP -->
 - Every module reads its settings and the hospital profile from here.
 - The public pages read only the hospital's name, address and seal.
 

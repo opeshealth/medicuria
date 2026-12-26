@@ -16,5 +16,23 @@
   "permission": "m26:settings_manage",
   "effect": "immediate",
   "basis": "A tray against an allergy is always refused, and a patient whose allergies nobody recorded stays refused. With 1, the age of an unchanged list counts from the ward's latest news; without news the tray is refused as before."
+ },
+ {
+  "key": "allergies_in_words_accepted",
+  "module": "M26",
+  "labelEn": "A person may confirm a diet against allergies written in words (1: yes, 0: only allergies with a code)",
+  "labelFr": "Une personne peut confirmer un régime d’après des allergies écrites en mots (1 : oui, 0 : seulement les allergies codées)",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "nutrition-core",
+  "readApi": "GET /api/v1/nutrition/facility-settings",
+  "writeApi": "POST /api/v1/nutrition/facility-settings/{key}",
+  "screenId": "M26-S03",
+  "permission": "m26:settings_manage",
+  "effect": "immediate",
+  "basis": "An allergy without a code in the kitchen's list is never taken as no allergy. With 1 the kitchen reads it in the words of the record, and the person who approves the diet confirms that version; the words are kept on the order and any new version of the allergies stops the meals. With 0 such a patient gets no diet order until every allergy has a code."
  }
 ]

@@ -63,7 +63,12 @@ public final class ShiftHandovers {
    a.tenantId(),a.facilityId(),UUID.randomUUID(),AGGREGATE,id,revision,type,id,"{\"handoverId\":\""+id+"\"}");
  }
 
- /** Write: the patients were checked by the caller (covered, open emergency case of that patient). */
+ /** Whether emergency steps are recorded for this case of this patient: in treatment, in observation or leaving (the rule of EmergencyCaseEvents). */
+ public boolean known(UUID caseId,UUID patientId){
+  return tx(c->SafetySql.one(c,"SELECT 1 FROM emergency_case_events WHERE case_id=? AND patient_id=? LIMIT 1",r->1,caseId,patientId).isPresent());
+ }
+
+ /** Write: the patients were checked by the caller (covered, emergency case of that patient). */
  public Result write(TrustedAccessContext a,UUID command,String rawMessage,List<ShiftHandoverRecord.HandedPatient> patients,ZoneId zone,Instant now){
   if(command==null||patients==null)throw new IllegalArgumentException("write");
   String message=ShiftHandoverRecord.message(rawMessage);

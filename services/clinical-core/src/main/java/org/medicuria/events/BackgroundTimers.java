@@ -6,11 +6,11 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * When the timed work of this process last ran for each hospital: escalation of critical laboratory values, of critical imaging findings and of critical
- * nursing tasks. A round that fails is only logged; without this a timer that fails every time looks the same as one with nothing to do. In memory:
+ * nursing tasks, and the reading of theatre's changes for the wards. A round that fails is only logged; without this a timer that fails every time looks the same as one with nothing to do. In memory:
  * after a restart a timer has one full delay to show itself.
  */
 public final class BackgroundTimers{
- public static final String LAB="LAB_CRITICAL",IMAGING="IMAGING_CRITICAL",NURSING="NURSING_TASKS";
+ public static final String LAB="LAB_CRITICAL",IMAGING="IMAGING_CRITICAL",NURSING="NURSING_TASKS",THEATRE="THEATRE_CHANGES";
  record State(String kind,Duration period,Instant since,Instant last){
   /** Late: no good round for the set time after the one that was due. */
   boolean late(Instant now,Duration late){return (last==null?since:last).plus(period).plus(late).isBefore(now);}

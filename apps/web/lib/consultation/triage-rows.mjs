@@ -23,6 +23,15 @@ export function triageAnswers(narrative){
  return {answers,free:free.join("\n")};
 }
 
+/** The answers the nurse chooses from a list, in both languages. They are stored in the nurse's language and read in the reader's. */
+const CHOSEN=[["None","Aucun"],["No","Non"],["Yes","Oui"],["Not known","Ne sait pas"],["Not applicable","Sans objet"],["No known allergy","Aucune allergie connue"],["Penicillin","Pénicilline"],
+ ["Difficulty breathing","Difficulté à respirer"],["Severe bleeding","Saignement important"],["Unconscious or confused","Inconscient ou confus"],["Severe chest pain","Douleur thoracique intense"],["Convulsions","Convulsions"]];
+/** A chosen answer in the reader's language; words the nurse typed are shown exactly as they were written. */
+export function answerIn(value,lang){
+ const pair=typeof value==="string"?CHOSEN.find(p=>p.includes(value.trim())):undefined;
+ return pair?pair[lang==="fr"?1:0]:value;
+}
+
 /** The drawn rows, in the drawn order. `record` is the triage record as the queue service answers it. */
 export function triageRows(record){
  const {answers,free}=triageAnswers(record?.narrative),of=k=>answers[k]||null;

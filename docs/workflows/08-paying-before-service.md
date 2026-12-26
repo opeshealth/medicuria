@@ -66,7 +66,7 @@ An outpatient pays first. An admitted patient and an emergency patient are treat
 | `discharge_night_release` | 1 (yes) |
 | `discharge_night_release_from_hour`, `discharge_night_release_until_hour` | 20, 7 |
 | `m03.emergency.paysLaterHours` | 72 |
-| `consultation_fee_charge_point` | triage |
+| `consultation_fee_charge_point` | reception |
 | `missing_consultation_fee_holds_patient` | 0 (no) |
 | `m19.clearancePolicy.acceptInsurance`, `m19.clearancePolicy.acceptCredit`, `m19.clearancePolicy.acceptExemption` | on |
 

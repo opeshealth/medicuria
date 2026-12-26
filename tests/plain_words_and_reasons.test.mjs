@@ -40,3 +40,7 @@ test("doctor chart bars are coloured with fill, and Inpatients keeps its actions
  assert.doesNotMatch(page,/<Links /);
  assert.match(page,/id="ip-title" actions=\{<>/);
 });
+test("a patient without a bed or without an accepted admission is told what to do, in both languages",async()=>{
+ const {serverMessage}=await import("../apps/web/lib/clinical/server-message.ts");
+ for(const code of ["encounter_not_in_bed","admission_not_approved"])for(const lang of ["en","fr"]){const words=serverMessage(code,lang);assert.doesNotMatch(words,/_|support code/);assert.match(words,/\bbed\b|\blit\b/);}
+});

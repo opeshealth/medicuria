@@ -356,7 +356,7 @@ public class DispenseService {
  public Reply confirmStop(Actor a,UUID key,UUID id,ConfirmStop b){
   a.require(Perm.DISPENSE);pharmacistOnly(a);
   String done=Domain.text(b.whatWasDone(),3,1000,"invalid_text").strip();
-  return db.command(a,key,"order.stop.confirm",List.of(id,b),()->{
+  Reply reply=db.command(a,key,"order.stop.confirm",List.of(id,b),()->{
    UUID order=Db.uuid(db.one("SELECT order_ref FROM "+S+"order_stops WHERE stop_id=?",id).get("orderRef"));
    orderLocked(order); // the same first lock as the feed and a reservation
    if(!"OPEN".equals(db.one("SELECT status FROM "+S+"order_stops WHERE stop_id=? FOR UPDATE",id).get("status")))throw new Violation("invalid_transition");
@@ -369,6 +369,8 @@ public class DispenseService {
    db.audit(a,key,"ORDER_STOP",id,"CONFIRMED","OPEN","CONFIRMED",m("orderRef",order.toString(),"reservationsReleased",waiting.size()));
    return new Reply(200,m("stopId",id,"orderRef",order,"status","CONFIRMED","reservationsReleased",waiting.size()));
   });
+  endFreedTickets(a,Db.uuid(db.map(reply.body()).get("orderRef")));
+  return reply;
  }
 
  /** Inbound stop instruction, deduplicated by source event. M08 sends this when an order is cancelled after consumption or a new safety fact arrives. */
@@ -582,6 +584,7 @@ public class DispenseService {
   });
   Map<String,Object> out=new LinkedHashMap<>(db.map(reply.body()));
   if(out.remove("tellM08")!=null)out.put("m08Told",notGivenAtM08(a,key,id));
+  else endFreedTickets(a,orderOf(a,id));
   return new Reply(reply.status(),out);
  }
  /**
@@ -623,11 +626,28 @@ public class DispenseService {
    return true;
   });
  }
+ private UUID orderOf(Actor a,UUID dispense){return db.scoped(a,()->Db.uuid(db.one("SELECT order_ref FROM "+S+"dispenses WHERE dispense_id=?",dispense).get("orderRef")));}
+ /**
+  * Tells the prescribing service that the stock of a release it had not decided yet was put back (contract 4.6). Until it knows, the undecided ticket
+  * counts against the prescription and a new supply is refused as too much. With no transaction open. A failure changes nothing here: the same call is made
+  * again before the next release of this prescription, and it is safe to repeat. A ticket past its time no longer counts, so it is left alone.
+  */
+ private void endFreedTickets(Actor a,UUID order){
+  List<Map<String,Object>> freed=db.scoped(a,()->db.rows("SELECT t.ticket_id,t.dispense_id FROM "+S+"release_tickets t JOIN "+S+"dispenses d ON d.cell_id=t.cell_id AND d.facility_id=t.facility_id AND d.dispense_id=t.dispense_id "+
+   "WHERE d.order_ref=? AND d.status='RESERVATION_RELEASED' AND t.status='EXPIRED' AND t.expires_at>? ORDER BY t.issued_at DESC LIMIT 20",order,db.ts(db.now())));
+  for(Map<String,Object> t:freed){
+   UUID dispense=Db.uuid(t.get("dispenseId"));
+   try{authority.reservationReleased(a,ReleaseAuthority.commandId(dispense,"reservation-release"),Db.uuid(t.get("ticketId")),dispense);}
+   catch(Violation refused){} // this one stays as the prescribing service decided it; the others are still said
+   catch(RuntimeException unavailable){return;} // no answer: all of it is sent again before the next release
+  }
+ }
  /** What the prescribing service was not told yet about this prescription: sent before a new release is asked, or its quantity would still count there. */
  private void tellPending(Actor a,UUID key,UUID dispense){
   List<Map<String,Object>> late=db.scoped(a,()->db.rows("SELECT x.dispense_id,x.not_given_by FROM "+S+"dispenses d JOIN "+S+"dispenses x ON x.cell_id=d.cell_id AND x.facility_id=d.facility_id AND x.order_ref=d.order_ref "+
    "WHERE d.dispense_id=? AND ((x.not_given_by IS NOT NULL AND x.m08_not_given_confirmed_at IS NULL) OR (x.given_in_error_at IS NOT NULL AND x.m08_given_in_error_confirmed_at IS NULL)) ORDER BY x.dispense_id LIMIT 5",dispense));
   for(Map<String,Object> x:late){if(x.get("notGivenBy")!=null)notGivenAtM08(a,key,Db.uuid(x.get("dispenseId")));else givenInErrorAtM08(a,key,Db.uuid(x.get("dispenseId")));}
+  endFreedTickets(a,orderOf(a,dispense));
  }
  void unreserve(Actor a,Map<String,Object> d){
   ledger(a,Db.uuid(d.get("batchId")),(String)d.get("locationCode"),"UNRESERVE",BigDecimal.ZERO,new BigDecimal(d.get("quantity").toString()).negate(),Db.uuid(d.get("dispenseId")));
@@ -1159,6 +1179,7 @@ public class DispenseService {
   });
   Map<String,Object> said=db.map(decided.body());
   if(said.get("notGiven") instanceof List<?> l)for(Object id:l)notGivenAtM08(a,key,Db.uuid(id));
+  if("CANCEL".equals(b.decision()))endFreedTickets(a,order);
   return said.get("questionId")==null?decided:withDoctorTold(a,key,decided);
  }
  /** The pharmacy cancelled this version of the prescription. */
@@ -1210,14 +1231,16 @@ public class DispenseService {
 
  /** The dispensing queue with payment and allergy state for each row. These are read from other services, outside the database transaction. */
  public List<Map<String,Object>> queue(Actor a){
+  long asked=System.nanoTime();
   List<Map<String,Object>> rows=queueRows(a);
   payments(a,rows);
   // Queue flag (drawn chip Has allergy), read from the clinical allergy record per patient OUTSIDE the database transaction.
   // Fails closed: anything but an answer from the clinical service is UNKNOWN, never "no allergy".
-  Map<Object,AllergyRead> states=new HashMap<>();
+  // A few patients side by side and within one time limit (AllergyReads): a slow clinical service must not cost the pharmacy its list.
+  Map<UUID,AllergyRead> states=AllergyReads.read(authority,a,rows.stream().map(r->r.get("patientRef")).filter(Objects::nonNull).map(Db::uuid).toList(),AllergyReads.left((System.nanoTime()-asked)/1_000_000));
   for(Map<String,Object> r:rows){
    Object p=r.get("patientRef");
-   AllergyRead read=p==null?AllergyRead.UNKNOWN:states.computeIfAbsent(p,k->{try{return authority.allergyRead(a,Db.uuid(k));}catch(RuntimeException e){return AllergyRead.UNKNOWN;}});
+   AllergyRead read=p==null?AllergyRead.UNKNOWN:states.getOrDefault(Db.uuid(p),AllergyRead.UNKNOWN);
    String st=read.state();
    // Drawn reason on Medication Review: an allergy written after the doctor sent this version, and not reviewed by a pharmacist since.
    Instant changed=read.changedAt(),sent=instant(r.get("updatedAt")),reviewed=instant(r.get("reviewDecidedAt"));

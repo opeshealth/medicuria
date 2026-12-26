@@ -4,7 +4,7 @@
  */
 import test from "node:test";
 import assert from "node:assert/strict";
-import {activityWords,parseOwnActivity,patientsActedOnToday} from "./own-activity.ts";
+import {activityWords,isReading,parseOwnActivity,patientsActedOnToday} from "./own-activity.ts";
 
 const P="0f8fad5b-d9cb-469f-a165-70867728950e",Q="7c9e6679-7425-40de-944b-e07fc1f90ae7";
 test("parses the own-activity read and drops malformed rows", () => {
@@ -16,6 +16,11 @@ test("words in English and French, unknown operations keep their own words", () 
  assert.equal(activityWords({source:"M10",operation:"nursing_task.created"},"fr"),"Tâche créée");
  assert.equal(activityWords({source:"M11",operation:"lab.order.create"},"en"),"Laboratory · Order create");
  assert.equal(activityWords({source:"M07",operation:"timeline.read_summary"},"fr"),"Résumé ouvert","no module code is shown");
+});
+test("a list that was only opened is told from a real action", () => {
+ assert.ok(isReading({operation:"medication.read.worklist"}));assert.ok(isReading({operation:"timeline.read_summary"}));
+ assert.ok(!isReading({operation:"lab.order.request"}));assert.ok(!isReading({operation:"diagnosis.already_ready"}));
+ assert.equal(activityWords({source:"M11",operation:"lab.order.request"},"fr"),"Analyse demandée");
 });
 test("patients acted on today are counted once each", () => {
  const now=new Date();const at=new Date(now.getTime()-60_000).toISOString(),old="2000-01-01T00:00:00Z";

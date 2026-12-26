@@ -1,5 +1,5 @@
 {
-  "description": "Migrations already merged to main that may still be edited. Each entry needs a path and a reason. Keep this empty: a merged migration is never edited, add a new one instead (AGENTS.md section 3).",
+  "description": "allowed: migrations already merged to main that may still be edited. Each entry needs a path and a reason. Keep this empty: a merged migration is never edited, add a new one instead (AGENTS.md section 3). allowedOutOfOrder: new migrations that may keep a number below the highest on main, only because a hospital's database already carries them under it; exact path and reason.",
   "allowed": [
     {
       "path": "services/pharmacy-core/db/runtime-authority/R003__m13_counts_counselling_authority.sql",
@@ -12,6 +12,16 @@
     {
       "path": "services/pharmacy-core/db/runtime-authority/R007__m13_medicine_reference_authority.sql",
       "reason": "2026-12-19: R007 created medicine_reference_scope and medicine_relations_scope without DROP POLICY IF EXISTS, so re-applying the runtime-authority overlay failed ('policy already exists'; synthetic stack boot and M39 CI). Added DROP POLICY IF EXISTS before CREATE POLICY, as R003 and R005. Same end state; databases that already applied R007 refresh the stored checksum (docs/operations/RELEASE-AND-DEPLOY.md)."
+    }
+  ],
+  "allowedOutOfOrder": [
+    {
+      "path": "services/clinical-core/db/migration/V1402__m07_shipped_safety_lists.sql",
+      "reason": "2026-12-25: shipped safety lists, so that allergies and prescriptions work from the first day. A hospital's database already carries it under number 1402 although main has 1450; the migrator knows a file by its name, so a new number would apply it there twice. It adds functions and replaces guards; it changes no table that a later file made. Any other database that already has a higher number needs this file named in MEDICURIA_MIGRATOR_ALLOW_OUT_OF_ORDER (deploy/production/images/migrator/migrate.sh)."
+    },
+    {
+      "path": "services/clinical-core/db/runtime-authority/R1402__m07_shipped_safety_lists_runtime_scope.sql",
+      "reason": "2026-12-25: shipped safety lists, so that allergies and prescriptions work from the first day. A hospital's database already carries it under number 1402 although main has 1450; the migrator knows a file by its name, so a new number would apply it there twice. It holds only the grants that belong to V1402. Any other database that already has a higher number needs this file named in MEDICURIA_MIGRATOR_ALLOW_OUT_OF_ORDER (deploy/production/images/migrator/migrate.sh)."
     }
   ]
 }

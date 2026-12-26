@@ -19,10 +19,20 @@ test("the form, the web server and the service accept the same ward rights, and 
 });
 test("the rules in Java and in the newest catalogue are the same, with the same defaults",()=>{
  const java=Object.fromEntries([...read(JAVA+"workflowrules/WorkflowRule.java").matchAll(/^ [A-Z_]+\("([a-z_.]+)",(true|false)\)/gm)].map(m=>[m[1],m[2]]));
- const last=readdirSync(new URL("../"+MIG,import.meta.url)).filter(f=>/^V\d+__.*\.sql$/.test(f)&&read(MIG+f).includes("FUNCTION clinical_workflow_rule_catalogue() RETURNS"))
-  .sort((a,b)=>Number(a.match(/\d+/)[0])-Number(b.match(/\d+/)[0])).at(-1);
- const sql=Object.fromEntries([...read(MIG+last).split("FUNCTION clinical_workflow_rule_catalogue() RETURNS")[1].split("$c$")[1].matchAll(/^\s*\('([a-z_.]+)', (true|false)\)/gm)].map(m=>[m[1],m[2]]));
- assert.deepEqual(sql,java,last);
+ const files=readdirSync(new URL("../"+MIG,import.meta.url)).filter(f=>/^V\d+__.*\.sql$/.test(f)&&read(MIG+f).includes("FUNCTION clinical_workflow_rule_catalogue() RETURNS"))
+  .sort((a,b)=>Number(a.match(/\d+/)[0])-Number(b.match(/\d+/)[0]));
+ // A file lists the whole catalogue ($c$), or, since V1500, copies the one in force and adds its own rules (UNION ALL VALUES): follow the files in order.
+ let sql={};
+ for(const f of files){
+  const text=read(MIG+f);
+  if(/clinical_workflow_rule_catalogue\(\) RETURNS[^\n]*\$c\$/.test(text)){
+   sql=Object.fromEntries([...text.split("FUNCTION clinical_workflow_rule_catalogue() RETURNS")[1].split("$c$")[1].matchAll(/^\s*\('([a-z_.]+)', (true|false)\)/gm)].map(m=>[m[1],m[2]]));continue;
+  }
+  const added=/FROM rules_before_v\d+\s[\s\S]*?UNION ALL VALUES ([^;]*?)\) x;/.exec(text)?.[1];assert.ok(added,f+" neither lists the catalogue nor adds to it");
+  const rules=[...added.matchAll(/\('([a-z._]+)', (true|false), \d+\)/g)].map(m=>[m[1],m[2]]);assert.ok(rules.length,f+" adds no rule");
+  sql={...sql,...Object.fromEntries(rules)};
+ }
+ assert.deepEqual(sql,java,files.at(-1));
  assert.equal(java["admission.ward_grant_required"],"false");
 });
 test("the service and the database ask the same question, and a revoked right still refuses",()=>{

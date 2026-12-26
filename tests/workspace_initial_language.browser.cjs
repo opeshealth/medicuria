@@ -16,7 +16,7 @@ const paths = ["/login", "/workforce", "/platform", ...ids.map(id => {
 // addresses lead to that home (a page that is off is not shown), which must also arrive in the saved language.
 const homeWithoutSignIn = "La connexion hospitalière doit être configurée";
 const frenchHeadings = ["Se connecter", homeWithoutSignIn, homeWithoutSignIn,
-  "Connexion", "Examen des doublons d'identité", "Planification de la sortie",
+  "Connexion", "Doublons possibles", "Planification de la sortie",
   "Espace clinique", "Vérification des observations", "Correction d’observation",
   homeWithoutSignIn, homeWithoutSignIn, homeWithoutSignIn,
   "Calendrier des rendez-vous", "File de triage", "Catalogue des modèles"];
@@ -74,6 +74,8 @@ async function scan(page, language, results) {
     }, markup);
     await waitForLanguage(page, language).catch(() => {});
     const hydrated = await page.evaluate(() => document.documentElement.lang);
+    // A large drawn page is sent in parts: its heading is outside <main> in the first answer and takes its place once the page runs.
+    if (!observed.heading) observed.heading = (await page.locator("main h1").first().textContent({timeout: 10000}).catch(() => null))?.trim() || null;
     results.push({path, language, status: response.status(), ...observed, hydrated});
   }
 }

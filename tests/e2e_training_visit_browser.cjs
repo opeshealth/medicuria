@@ -307,7 +307,9 @@ async function registerAndSend(page, s, { document, consent, emergency = false }
   await page.waitForURL(u => u.searchParams.get("desk") === "identify" && !u.searchParams.has("patient"), { timeout: 20000 });
   await waitUntil(page, id => new URL(window.history.state?.__medicuriaRecord ?? "/", location.origin).searchParams.get("patient") === id, s.patientId, 20000);
   const identify = page.locator("[data-reception-identify-page]");
-  await identify.locator("[data-reception-service-point]").selectOption(point.id, { timeout: 20000 });
+  await identify.locator("[data-reception-send-queue]").waitFor({ timeout: 20000 });
+  // A hospital with one consultation point is not asked which: the list then does not stand on the page.
+  if (await identify.locator("[data-reception-service-point]").count()) await identify.locator("[data-reception-service-point]").selectOption(point.id);
   await identify.locator("[data-reception-visit-type]").selectOption(emergency ? "EMERGENCY" : "NEW_PROBLEM");
   await identify.locator("[data-reception-payment-intent]").selectOption(emergency ? "EMERGENCY_PAY_LATER" : "SEND_TO_CASHIER");
   if (emergency) await identify.locator("[data-reception-pay-later]").fill("SYNTHETIC emergency, pays later");
@@ -352,7 +354,8 @@ async function openCard(page, s) {
   must(!/[0-9a-f]{8}-[0-9a-f]{4}-/i.test(page.url()), "the long number of the case is shown in the address");
   s.caseId = await page.evaluate(() => new URL(window.history.state?.__medicuriaRecord ?? "/", location.origin).searchParams.get("case")) || s.caseId;
   await sleep(1500);
-  const toast = (await page.locator("[data-nurse-triage-toast]").allInnerTexts()).join(" ").replace(/\s+/g, " ").trim();
+  // An unpaid routine patient: the card itself says so before anything can be typed.
+  const toast = (await page.locator("[data-nurse-triage-toast], [data-triage-waits-payment]").allInnerTexts()).join(" ").replace(/\s+/g, " ").trim();
   return { card, toast };
 }
 async function nurseOpens(at, s, viewport) {
@@ -361,6 +364,8 @@ async function nurseOpens(at, s, viewport) {
   const { toast } = await openCard(page, s);
   s.opened = true;
   must(T[s.lang].unpaid.test(toast), `the card opened but does not say that the fee is still to be paid (it says "${toast || "nothing"}")`);
+  must(await page.locator("#nt-cc").count() === 0, "the nurse can fill in a form that would be refused for the unpaid fee");
+  must(await page.locator("form [data-triage-to-cashier]").isVisible(), "the card has no button that sends the patient to the cashier");
   return `the patient is in the waiting list; the card opens and says: "${toast.slice(0, 160)}"`;
 }
 async function nurseSigns(at, s, viewport) {
@@ -403,12 +408,12 @@ async function takeFee(at, s) {
   await receiptShown(page, s);
   return `fee ${amount} taken in cash; the receipt is shown with the patient's name`;
 }
-/** After a payment the desk goes on to Receipts & refunds with this receipt open. */
+/** After a payment the receipt opens at the desk, over the list; closing it leaves the cashier ready for the next patient. */
 async function receiptShown(page, s) {
-  await page.getByRole("heading", { level: 1, name: "Receipts & refunds" }).waitFor({ timeout: 20000 });
-  const receipt = page.locator("aside.cx-panel");
-  await receipt.filter({ hasText: is(s.given) }).first().waitFor({ timeout: 20000 })
+  const paper = page.locator("#cx-preview");
+  await paper.frameLocator("iframe").locator("body").filter({ hasText: is(s.given) }).waitFor({ timeout: 20000 })
     .catch(() => { throw new Error("the money was taken but the receipt with the patient's name is not shown"); });
+  await paper.getByRole("button", { name: "Close", exact: true }).click();
 }
 
 /** Everything the patient owes now, until `settled` says so: orders of several departments may reach the desk one after the other. */
@@ -626,7 +631,6 @@ async function pressCollected(at, s) {
   s.accession = read[0];
   await box.getByLabel("Full name", { exact: true }).check();
   await box.getByLabel("Date of birth", { exact: true }).check();
-  await box.locator("#lc-type").selectOption("ok");
   await box.locator("#lc-cont").fill("Grey top tube");
   await box.locator("#lc-read").fill(s.accession);
   return press(page, box.getByRole("button", { name: "Collected", exact: true }), /\/specimens\/[^/]+\/collect$/);
@@ -687,15 +691,22 @@ async function validateAndRelease(at, s) {
   s.released = true;
   return "validated by a person who neither collected nor entered it, then released to the doctor";
 }
-/** "Sign and finish" on the consultation page: the open requirements are read, then one confirmation; the visit leaves the doctor's own consultations. */
+/** "Sign and finish" on the consultation page is one press. Only when the record leaves something to read (here for example no diagnosis) does the list
+ * "Before you finish" open, with one button of the same name. The visit then leaves the doctor's own consultations. */
 async function finishVisit(at, s) {
   need(s.signed && s.released, "the note is not signed or the result is not released");
   const page = at(await as(WHO.doctor));
   await reopenChart(page, s);
+  const done = page.waitForResponse(r => r.request().method() === "POST" && /\/consultation\/queue\/[^/]+$/.test(new URL(r.url()).pathname), { timeout: 60000 });
+  done.catch(() => {}); // a failure is reported where it is awaited
   await page.locator("#cvw-finish").getByRole("button", { name: "Sign and finish", exact: true }).click({ timeout: 20000 });
-  await page.locator("[data-finish-gates]").getByRole("button", { name: "Continue", exact: true }).click({ timeout: 30000 });
-  const sure = page.locator("dialog[open]").last();
-  await accepted(await press(page, sure.getByRole("button", { name: "Finish and return to the queue", exact: true }), /\/consultation\/queue\/[^/]+$/), "finishing the consultation");
+  const list = page.locator("[data-finish-gates]");
+  const first = await Promise.race([done.then(() => "finished"), list.waitFor({ timeout: 60000 }).then(() => "list", () => "none")]);
+  if (first === "list") {
+    must(await list.locator("[data-critical-seen]").count() === 0, "a critical result is open for this patient, which this journey never made");
+    await list.getByRole("button", { name: "Sign and finish", exact: true }).click({ timeout: 30000 });
+  }
+  await accepted(await done, "finishing the consultation");
   await page.waitForURL(u => u.pathname !== ROUTES.chart, { timeout: 30000 });
   return "the consultation is finished and the doctor is back at the queue";
 }
@@ -717,6 +728,12 @@ async function choose(select, value, what) {
     throw new Error(`${what} (${value}) cannot be chosen; the list offers: ${offered || "nothing, or there is no list"}`);
   });
 }
+/** A published list is asked for only when more than one fits (or none is known by its name); with one fitting list its values are offered at once. */
+async function chooseList(drawer, part, value, what) {
+  const lists = drawer.locator(`#cvw-rx-${part}-s`), values = drawer.locator(`#cvw-rx-${part}-c option:not([value=""])`);
+  await lists.or(values).first().waitFor({ state: "attached", timeout: 20000 }).catch(() => { throw new Error(`${what}: neither the list nor its values are on the form`); });
+  if (await lists.count()) await choose(lists, value, what);
+}
 /** The requests the server refused on this page since `from`, with their codes. */
 async function refusals(page, from) {
   await sleep(200); // the code is read from the answer's body
@@ -737,16 +754,18 @@ async function prescribeOne(page, s, name) {
     await accepted(await press(page, askedNone, /\/api\/allergies\/proxy\/assess\/[^/]+$/), `${name}: "no known allergies"`);
     await noAllergy.waitFor({ timeout: 20000 });
   }
-  await drawer.locator("#cvw-rx-f option:checked").filter({ hasText: is(name) }).waitFor({ state: "attached", timeout: 20000 })
-    .catch(async () => { throw new Error(`${name} was chosen in the box, but the form holds "${oneLine((await drawer.locator("#cvw-rx-f option:checked").allInnerTexts()).join(", ")) || "no medicine"}"`); });
+  // The medicine picked on the page is named on the form and is not asked for again.
+  const chosen = drawer.locator("[data-rx-chosen]");
+  await chosen.filter({ hasText: is(name) }).waitFor({ timeout: 20000 })
+    .catch(async () => { throw new Error(`${name} was chosen in the box, but the form holds "${oneLine((await chosen.allInnerTexts()).join(", ")) || "no medicine"}"`); });
   await drawer.getByLabel(/^Dose/).first().fill("500");
-  await choose(drawer.locator("#cvw-rx-u-s"), RX.units, "the unit list");
+  await chooseList(drawer, "u", RX.units, "the unit list");
   await choose(drawer.locator("#cvw-rx-u-c"), "MG", "the dose unit");
   await choose(drawer.locator("#cvw-rx-r"), "ORAL", "the route");
-  await choose(drawer.locator("#cvw-rx-q-s"), RX.frequencies, "the frequency list");
+  await chooseList(drawer, "q", RX.frequencies, "the frequency list");
   await choose(drawer.locator("#cvw-rx-q-c"), "THREE_TIMES_DAILY", "the frequency");
-  await drawer.getByLabel(/^Quantity to dispense/).first().fill(RX.quantity);
-  await choose(drawer.locator("#cvw-rx-n-s"), RX.units, "the dispensing unit list");
+  await drawer.locator("#cvw-rx-qty").fill(RX.quantity);
+  await chooseList(drawer, "n", RX.units, "the dispensing unit list");
   await choose(drawer.locator("#cvw-rx-n-c"), "UNIT", "the dispensing unit");
   await drawer.getByLabel(/^Indication/).first().fill("SYNTHETIC fever and headache");
   // With no interaction list at the hospital the form asks the doctor for this tick; with one it does not.
@@ -857,15 +876,14 @@ async function requestScan(at, s) {
   need(s.encounterId, "the consultation did not start");
   const page = at(await as(WHO.doctor)), question = "SYNTHETIC cough for two weeks";
   await reopenChart(page, s);
+  // Choosing the scan opens its form at once; the question is written there.
   await pickInBox(page, "img", "chest", SCAN);
-  await page.locator('[data-consult-card="img"] textarea').fill(question);
-  await page.locator("[data-send-requests]").first().click({ timeout: 15000 });
   const drawer = page.locator('[data-clinical-drawer="img"]'), asked = drawer.locator("#cvw-scr-0");
   await asked.waitFor({ timeout: 30000 }).catch(async () => { throw new Error(`the safety questions are not asked; the form says "${oneLine(await drawer.innerText({ timeout: 1000 }).catch(() => "")).slice(0, 250) || "nothing"}"`); });
   for (const field of await drawer.locator('[id^="cvw-scr-"]').all())
     if (await field.evaluate(e => e.tagName === "SELECT")) await field.selectOption("NO"); else await field.fill("No");
   await drawer.getByLabel(/^Screening result/).selectOption("CLEARED");
-  must(await drawer.getByLabel(/^Clinical question for radiologist/).inputValue() === question, "the question written in box 6 is not on the form");
+  await drawer.getByLabel(/^Clinical question for radiologist/).fill(question);
   await accepted(await press(page, drawer.getByRole("button", { name: "Send to radiology", exact: true }), /\/api\/imaging\/proxy\/requests$/), "the scan request");
   await drawer.locator(".cvw-drawer-ok").filter({ hasText: /Imaging request sent to radiology\./ }).waitFor({ timeout: 20000 });
   await stillInBox(page, s, "img", SCAN);

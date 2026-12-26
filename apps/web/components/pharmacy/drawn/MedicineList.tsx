@@ -65,7 +65,7 @@ export function MedicineList({med,open,dose,caution,classify,tick=0}:{med:Medici
  const noRules=rulesRead==="failed"?say("The classification could not be read","Classement impossible à lire"):say("Reading the classification…","Lecture du classement…");
  const ready=rows!==null&&med.state==="ready"&&stock!==null;
  const unread=stockRead==="failed"?say("Stock could not be read","Stock impossible à lire"):say("Reading the stock…","Lecture du stock…");
- const sum=(r:MedicineRow,q:Record<string,number>)=>quantityText(q,r.units.length>1);
+ const sum=(r:MedicineRow,q:Record<string,number>)=>quantityText(q,r.units.length>1,lang);
  return <>
   <div className={css.bar}><PrintListLink list="pharmacy-medicines" className={css.b} label={["All printable lists of medicines","Toutes les listes de médicaments"]}/><ListOutput lang={lang} title={t.title} ask={t.ask} which={t.which} noun={t.noun} fileName={t.file} documentKind="MEDICINE_LIST" disabled={!ready&&t.wait}
    choices={(["all",...(found.said?["found"]:[]),...PICKS.filter(k=>rules||!OF_CONTROL.has(k))] as MedicinePick[]).map(k=>({key:k,label:t[k],count:of(k).length,said:k==="found"?found.said:k==="all"?"":t[k]}))} first={found.said?"found":"all"}

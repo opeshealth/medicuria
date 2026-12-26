@@ -168,7 +168,7 @@ const versions = new Map<string, number>();
 /** Sends a yes or no to the service the request came from. */
 async function decide(ctx: Ctx, id: string, yes: boolean, why: string, key: string): Promise<Outcome> {
   const kind = kindOf(id), ref = seg(refOf(id));
-  if (kind === 'price') await send(ctx, `config/tariff-prices/${ref}/${yes ? 'approve' : 'retire'}`, {}, key);
+  if (kind === 'price') await send(ctx, `config/tariff-prices/${ref}/${yes ? 'approve' : 'retire'}`, yes ? { replacesCurrent: true } : {}, key); // approving a changed price ends the old one in the same step
   else if (kind === 'payer') {
     if (!yes && !why.trim()) return refuse(ctx, 'Write the reason.', 'Écrivez le motif.');
     // What was read stays with the entry: sent again after a lost answer it names the same version.

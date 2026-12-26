@@ -26,6 +26,8 @@ test("read-only HR lists are reachable by GET only",()=>{
  }
  assert.equal(isAllowed("POST","badges"),false);
  assert.equal(isAllowed("POST","overtime"),false);
+ for(const p of ["me/request-choices","overtime/requests"])assert.equal(isAllowed("GET",p),true,p);
+ assert.equal(isAllowed("POST","overtime/requests"),true);assert.equal(isAllowed("POST","me/request-choices"),false);
  // V1540: the administrator who prepared the account asks for its link; the service still wants a second person of HR.
  assert.equal(isAllowed("POST",`staff/${ID}/account-link`),true);
  assert.equal(isAllowed("GET","staff/not-an-id/account-link"),false);

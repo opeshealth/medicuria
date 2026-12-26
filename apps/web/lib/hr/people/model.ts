@@ -82,13 +82,31 @@ export function offersFor(c:Collection,status:string,role:Role,own:boolean,may?:
  return c.actions.filter(a=>a.from.includes(status)&&(a.own?own&&(may?.[a.k]??a.roles.includes(role)):may?.[a.k]??a.roles.includes(role)));
 }
 /** Lists this person can have work in: their own drawn steps, and for the HR manager the director's, which the hospital may give to HR. */
-export const worksOn=(c:Collection,role:Role)=>c.actions.some(a=>(a.roles.includes(role)||role==="manager"&&a.roles.includes("director"))&&(!a.own||role==="self")&&isWaitingAction(a));
+export const worksOn=(c:Collection,role:Role)=>c.actions.some(a=>(a.roles.includes(role)||role==="manager"&&(a.roles.includes("director")||c.key==="exposures"))&&(!a.own||role==="self")&&isWaitingAction(a));
 export const SKIP_WAITING=new Set(["cancel","end","freeze","close","supersede","revise","thaw"]);
 /** An action that moves work forward and is waiting for this person: a decision or a step, never a refusal or a closing. */
 export const isWaitingAction=(a:Action)=>!a.danger&&!SKIP_WAITING.has(a.k);
+/** Records that are simply in use (a shift template, a verified paper, a key a person holds). They can still be ended from their own page,
+ *  but nobody has to do anything now, so they are not work in "Waiting for me" and "Take next" never opens them. */
+const IN_USE:Record<string,readonly string[]>={"shift-templates":["ACTIVE"],documents:["VERIFIED"],permits:["VALID"],housing:["ALLOCATED"],secondments:["ACTIVE"],
+ keys:["ISSUED"],assets:["ACKED"],"hr-rules":["APPROVED"],"id-cards":["REVOKED"],attendance:["APPROVED"],"salary-scales":["APPROVED"]};
+/** A record that waits for this person: it is not simply in use, and a step that moves it forward is theirs to take. */
+export const rowWaits=(c:Collection,r:{status:string;own?:boolean;may?:May},role:Role):boolean=>
+ !IN_USE[c.key]?.includes(r.status)&&offersFor(c,r.status,role,role==="self"||!!r.own,r.may).some(isWaitingAction);
 
 export const columnsOf=(c:Collection)=>c.fields.filter(f=>f.col&&f.k!=="staff").slice(0,3);
 export const filtersOf=(c:Collection)=>c.fields.filter(f=>f.filter).slice(0,2);
 export const hasStaff=(c:Collection)=>c.fields.some(f=>f.k==="staff");
-export const fieldOpt=(f:Field,v:string,lang:Lang)=>{const o=f.opts?.find(x=>x[0]===v);return o?o[lang==="fr"?2:1]:v;};
+/** Kinds of a debt as the pay register keeps them. The drawing has codes of its own for two of them; court orders and union dues are never created from its form. */
+const DEBT_KINDS:Record<string,[string,string]>={ADVANCE:["Salary advance","Avance sur salaire"],COURT_ORDER:["Court attachment","Saisie sur salaire"],UNION_DUES:["Union dues","Cotisation syndicale"]};
+export const fieldOpt=(f:Field,v:string,lang:Lang)=>{const o=f.opts?.find(x=>x[0]===v);return o?o[lang==="fr"?2:1]:f.k==="kind"&&DEBT_KINDS[v]?pick(DEBT_KINDS[v],lang):v;};
 export const NOT_FORMS=new Set(["staff"]);
+/** The leave types of the hospital as choices: the drawing's words where the hospital's code or name is one the drawing knows, else the code itself. */
+export const leaveTypeChoices=(types:readonly {id:string;code:string}[],drawn:readonly (readonly string[])[],lang:Lang):[string,string][]=>types.map(x=>{
+ const code=x.code.trim().toLowerCase(),o=drawn.find(d=>d[0].toLowerCase()===code||d[1].toLowerCase()===code);
+ return [x.id,o?o[lang==="fr"?2:1]:x.code];});
+/** The jobs a form offers: the hospital's position titles, once each; those of the chosen department when it has any. */
+export function jobChoices(positions:readonly {title:string;departmentId:string}[],dept?:string):string[]{
+ const here=positions.filter(p=>p.departmentId===dept);
+ return [...new Set((here.length?here:positions).map(p=>p.title.trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+}

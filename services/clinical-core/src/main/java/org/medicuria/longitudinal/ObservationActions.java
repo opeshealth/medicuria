@@ -19,6 +19,8 @@ public final class ObservationActions {
   "observation.create_set", "observation.join_set", "observation.complete_set",
   "observation.timeline", "observation.correction_lineage"
  );
+ /** Every observation action, the whole set of vital signs included. */
+ static boolean isOperation(String action){return OPERATIONS.contains(action)||VitalSignsSet.OPERATION.equals(action);}
  public static Result run(ClinicalCaseCore core,Scope scope,Actor actor,Command cmd,
                          String action,Map<String,String> args){
   return run(core,scope,actor,cmd,action,args,in->{});
@@ -34,6 +36,8 @@ public final class ObservationActions {
   String device(Observation observation);
   /** References kept with a newly captured observation, under reserved "system:" keys. */
   default Map<String,String> captured(){return Map.of();}
+  /** The same for one measurement of a set. */
+  default Map<String,String> captured(UUID observation){return captured();}
   /** Runs in the writing transaction of a new command: what must commit with the measurement or not at all. */
   default void commitWith(java.sql.Connection transaction){}
   SourceProof NONE=o->{throw new ObservationAdmissionGuard.Refusal("DEVICE_REGISTRY_UNAVAILABLE");};
@@ -46,7 +50,7 @@ public final class ObservationActions {
   *  their own measurement. It still needs the right observation.verify, and the measurement keeps a mark that its author verified it. */
  static Result run(ClinicalCaseCore core,Scope scope,Actor actor,Command cmd,String action,
                    Map<String,String> args,SourceProof proof,Consumer<Map<String,String>> admission,boolean alone){
-  if(!OPERATIONS.contains(action)||action.equals("observation.timeline")||action.equals("observation.correction_lineage"))
+  if(!isOperation(action)||action.equals("observation.timeline")||action.equals("observation.correction_lineage"))
    throw new IllegalArgumentException("write operation unavailable");
   // A capture may name the device the reading came from (optional; a staff-entered reference, as attach_device; not a registry claim).
   String device=null;
@@ -72,6 +76,7 @@ public final class ObservationActions {
             case "observation.create_set" -> validateExact(args,"setId");
             case "observation.join_set" -> validateExact(args,"setId","observationId");
             case "observation.complete_set" -> validateExact(args,"setId");
+            case "observation.capture_vitals" -> validateExact(args,"measuredAt","source","readings");
             default -> throw new IllegalArgumentException("unknown action");
         };
   if(device!=null){var all=new java.util.LinkedHashMap<>(in);all.put("device",device);in=validateExact(all,"observationId","code","unit","value","measuredAt","device");}
@@ -110,8 +115,21 @@ public final class ObservationActions {
       previous.status==Observation.Status.REJECTED||previous.status==Observation.Status.INVALIDATED);
       require(previous.code.equals(o.code));previous.status=Observation.Status.CORRECTED;}
   if(in.containsKey("device"))o.device=required(in,"device",128);
-  o.metadata.putAll(proof.captured());
+  o.metadata.putAll(proof.captured(id));
   s.observations.put(id,o);
+ }
+ /** Every reading of the set with its source, its context and the request for verification, or none: a refused reading throws, and nothing is stored. */
+ private static void captureVitals(State s,Actor a,Map<String,String> in,SourceProof proof){
+  String source=required(in,"source",128);
+  // A device claim needs a proof for each device and stays with the single reading.
+  if(sourceTypeOf(source).equals("DEVICE_VERIFIED"))throw new IllegalArgumentException("a set is entered by hand");
+  for(var reading:VitalSignsSet.decode(in.get("readings"))){
+   capture(s,a,reading.id(),reading.capture(in.get("measuredAt")),reading.kind(),null,proof);
+   var o=observation(s,reading.id());
+   o.metadata.put("evidence-source",source);
+   if(!reading.context().isEmpty())o.context=text(reading.context(),256);
+   o.status=Observation.Status.PENDING;
+  }
  }
  /** The proof of every step is kept: who claimed, requested and verified can rest on different device states. */
  private static void verifyDeviceSource(Observation o,String op,SourceProof proof){
@@ -127,6 +145,7 @@ public final class ObservationActions {
  }
  /** The rules of a measurement. Only its author completes it; it counts as verified only after the verification step, and the source of a value is set once. */
  private static void apply(State s,Actor a,Command c,String op,Map<String,String> in,SourceProof proof,boolean alone){
+  if(op.equals(VitalSignsSet.OPERATION)){captureVitals(s,a,in,proof);return;}
   UUID id=op.equals("observation.create_set")||op.equals("observation.complete_set") ? null:requiredId(in,"observationId");
   switch(op){
    case "observation.capture_numeric" -> capture(s,a,id,in,"numeric",null,proof);

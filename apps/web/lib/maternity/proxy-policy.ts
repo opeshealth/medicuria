@@ -20,7 +20,7 @@ const PAIRS:Record<string,{get:boolean;post:boolean}>={
  // V1300: vaccines and growth of a child, by patient; a mark is added to one dose or measurement.
  "children/vaccines":{get:true,post:true},"children/measurements":{get:true,post:true},"child-records/marks":{get:false,post:true},
  // V1396: a visit or a planned birth that is paid first.
- "pregnancies/planned-care":{get:false,post:true},"planned-care/start":{get:false,post:true},"planned-care/cancellation":{get:false,post:true}};
+ "pregnancies/planned-care":{get:false,post:true},"pregnancies/closure":{get:false,post:true},"planned-care/start":{get:false,post:true},"planned-care/cancellation":{get:false,post:true}};
 export function validSegments(parts: unknown): parts is string[] {
   return Array.isArray(parts) && parts.length >= 1 && parts.length <= 3 &&
     parts.every(x => typeof x === "string" && x.length > 0 && x.length <= 80 && /^[a-z0-9-]+$/.test(x));

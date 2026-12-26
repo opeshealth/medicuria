@@ -94,6 +94,20 @@ final class BillingPrintRemainingPgTest {
   assertEquals(2,s.printShift(f.c(p),shift,"en").get("copyNo"));
   code("not_found",()->s.printShift(f.c(p),UUID.randomUUID(),"en"));
  }
+ /** A cash deposit is in the expected cash, so the paper names it: opening + payments + deposits = expected. */
+ @Test void shiftReconciliationNamesTheCashDepositsOfTheDrawer(){
+  ready();var f=fx();var s=svc(f);var p=printer(f);template(f,s,"DOC-M19-03","en","Test Hospital");
+  f.cfg("ledger-accounts",f.m("code","A_DEP","name","Test deposits","accountType","LIABILITY","normalSide","CREDIT"));
+  f.cfg("system-accounts",f.m("role","PATIENT_DEPOSITS","accountCode","A_DEP"));
+  var folios=new FolioService(f.core,f.billing,new ChargeCaptureService(f.core,f.billing),(c,x)->java.util.Optional.of(java.time.ZoneOffset.UTC),
+   ()->java.time.Instant.now().minus(java.time.Duration.ofDays(30)),java.time.Clock.systemUTC());
+  UUID acct=f.account();UUID shift=f.openShift(f.cashierA,500);
+  folios.collectDeposit(f.c(f.cashierA),acct,f.m("amountMinor",700,"tenderCode","CASH"));
+  f.cashier.closeShift(f.c(f.supervisor),shift,f.m("countedCashMinor",1200));
+  var d=s.printShift(f.c(p),shift,"en");
+  assertEquals(700,((Number)snap(s,p,d).get("depositsMinor")).intValue());
+  assertTrue(((String)d.get("html")).contains("Deposits")&&((String)d.get("html")).contains("7.00 XTS"));
+ }
 
  @Test void chargeRequestListsOnlyOpenChargesAndADifferentSetIsADifferentOriginal(){
   ready();var f=fx();var s=svc(f);var p=printer(f);
@@ -188,7 +202,9 @@ final class BillingPrintRemainingPgTest {
   assertEquals(1,net.size());
   assertEquals(3500,((Number)net.getFirst().get("paidMinor")).intValue());assertEquals(100,((Number)net.getFirst().get("refundedMinor")).intValue());assertEquals(3400,((Number)net.getFirst().get("netMinor")).intValue());
   String html=(String)d.get("html");
-  assertTrue(html.contains("34.00 XTS")&&html.contains("Daily cashier report")&&html.contains(shift.toString().substring(0,8))&&!html.contains(shift.toString()));
+  // The paper names the shift by the number the cashier screens show, no longer by the first 8 signs of its reference; neither form of the reference is printed.
+  assertTrue(html.contains("34.00 XTS"));assertTrue(html.contains("Daily cashier report"));
+  assertTrue(html.contains("SH-0001"),"the shift number is on the paper");assertFalse(html.contains(shift.toString().substring(0,8)),"the reference of the shift is not");
   assertEquals(1,d.get("copyNo"),"a different period than the empty one is a different original");
   assertEquals(2,s.printDailyReport(f.c(p),from,until,"en").get("copyNo"));
   assertTrue(((String)s.printDailyReport(f.c(p),from,until,"fr").get("html")).contains("Rapport journalier de caisse"));

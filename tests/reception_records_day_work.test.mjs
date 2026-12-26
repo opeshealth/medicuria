@@ -107,6 +107,30 @@ test("the calendar shows today's appointment that was booked long ago, and says 
  assert.ok(p.host.querySelector("[data-appointments-more]"),"more can be read");
  await p.close();
 });
+test("today's appointments stand first; the days that have passed come under them",async()=>{
+ const day=86400000,at=ms=>new Date(Date.now()+ms).toISOString(),row=(i,patient,ms)=>({id:i,status:"CONFIRMED",version:1,starts_at:at(ms),ends_at:at(ms),patient_ref:patient,resource_code:"GENERAL_MEDICINE"});
+ answer=url=>{const w=who(url);if(w)return w;
+  if(url.includes("appointments/page"))return {body:{items:[row(id(5,1),A.patient,-3*day),row(id(5,2),B.patient,0)],total:2}};
+  return {body:{items:[]}};};
+ const {ReceptionPage}=load(OFFICE+"ReceptionPages.tsx");
+ const p=await mount(h(ReceptionPage,{page:"appointments",ctx:ctx()}));await settle();await settle();
+ const text=p.host.textContent;
+ assert.ok(text.indexOf("CLOSED PERSON")>=0&&text.indexOf("CLOSED PERSON")<text.indexOf("KEPT PERSON"),"the patient of today is above the one of three days ago");
+ await p.close();
+});
+test("a new task: the kind is named in words, and a normal task for today stands chosen",async()=>{
+ answer=url=>{const w=who(url);if(w)return w;
+  if(url.includes("/policies"))return {body:{policies:[{policyId:id(8,1),categorySystem:"x",categoryCode:"WOUND_CARE",sourceRef:"SYNTHETIC demo value",status:"ACTIVE"}]}};
+  return {body:{items:[],wards:[]}};};
+ const {ReceptionPage}=load(OFFICE+"ReceptionPages.tsx");
+ const p=await mount(h(ReceptionPage,{page:"tasks",ctx:ctx()}));await settle();
+ const add=[...p.host.querySelectorAll("button")].find(b=>/Add task/.test(b.textContent));
+ await act(async()=>{add.click();});await settle();await settle();
+ const form=p.host.querySelector('[data-reception-card="task-add"]'),values=[...form.querySelectorAll("select")].map(s=>s.value);
+ assert.match(form.textContent,/Wound care/);assert.doesNotMatch(form.textContent,/WOUND_CARE|SYNTHETIC/);
+ assert.ok(values.includes("today")&&values.includes("ROUTINE"),values.join(","));
+ await p.close();
+});
 test("the free times of the day are offered; a read that failed is never called no free time",async()=>{
  const res=id(6,1);let fail=false;const seen=[];
  answer=url=>{const w=who(url);if(w)return w;
@@ -174,7 +198,7 @@ test("a merge names both patients and the work still open, and is approved with 
  const p=await register("merge-approval-and-history",(url,init)=>{if(init?.method==="POST"){sent.push(JSON.parse(init.body));return {body:{}};}const w=who(url);return w??(url.includes("merge-queue")?{body:{merges:[merge],unmerges:[]}}:null);});
  await settle();
  const line=p.host.querySelector("tbody tr").textContent;assert.match(line,/KEPT PERSON/);assert.match(line,/CLOSED PERSON/);
- assert.ok(p.host.querySelector('a[href="/workforce/patients/merge-approval-and-lineage"]'),"undoing a merge can be reached");
+ assert.ok(p.host.querySelector('a[href="/workforce/patients/merge-approval-and-lineage?view=detailed"]'),"undoing a merge can be reached");
  await press(button(p.host.querySelector("tbody"),/Approve/));await settle();
  const box=p.host.querySelector("#box");assert.match(box.textContent,/KEPT PERSON.*01\/02\/1990/s);assert.match(box.textContent,/CLOSED PERSON.*40/s);assert.match(box.textContent,/1 queue ticket/);
  await change(box.querySelector('select[name="reasonCode"]'),"Same person, confirmed by the evidence");await press(box.querySelector('input[name="ok"]'));await press(box.querySelector('button[type="submit"]'));
@@ -252,4 +276,13 @@ test("each part's proxy gives the merge check of one record and no more",()=>{
  const spec=read("contracts/openapi/medicuria-merge-check-v1.yaml");
  for(const [f,route] of [["scheduling-core/src/main/java/org/medicuria/scheduling","/api/v1/scheduling/"],["operations-core/src/main/java/org/medicuria/operations/billing","/api/v1/operations/M19/billing/"],["insurance-core/src/main/java/org/medicuria/insurance","/api/v1/insurance/"],["pharmacy-core/src/main/java/org/medicuria/pharmacy","/api/v1/pharmacy/"]]){
   assert.ok(read("services/"+f+"/MergeCheckApi.java").includes('@GetMapping("'+route+'merge-check/{patientRef}")'),route);assert.ok(spec.includes("  "+route+"merge-check/{patientRef}:"),route);}
+});
+test("the desk asks for Health ID links only when the job holds the right",async()=>{
+ const {featureStatuses}=await import(pathToFileURL(path.join(root,web+"lib/app-shell/module-status.mjs")).href);
+ const of=programmes=>featureStatuses({programmes})["read.healthIds"];
+ assert.equal(of({ok:false,status:403}),"role");assert.equal(of({ok:true,permissions:["programmes:coverage:read"]}),"role");
+ assert.equal(of({ok:true,permissions:["programmes:identity:read"]}),"available");assert.equal(of(undefined),"check","not known: the service answers");
+ const src=read(web+"components/dashboards/office/ReceptionPages.tsx");
+ assert.equal((src.match(/health-id-links\?patientRef=/g)??[]).length,2);
+ assert.match(src,/may\?"\/api\/programmes\/proxy\/identity\/health-id-links/);assert.match(src,/if\(!idKey\|\|!mayHid\)return;/);
 });

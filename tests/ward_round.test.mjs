@@ -55,11 +55,10 @@ test("one draft per save: consecutive revisions, the context kept with each valu
  let n=0;const newId=()=>`00000000-0000-4000-8000-${String(++n).padStart(12,"0")}`;
  const {entries,context}=wr.observationEntries("glucose",{value:"5.4",timing:"FASTING",action:"NONE"});
  const d=wr.buildCaptureDraft({entries,context,revision:7,source:"MANUAL_ENTRY:WARD_ROUND",boundary:"b",measuredAt:"2026-12-13T08:00:00.000Z",newId});
- assert.deepEqual(d.commands.map(c=>c.operation),["observation.capture_numeric","observation.attach_source","observation.record_context","observation.request_verification"]);
- assert.deepEqual(d.commands.map(c=>c.expectedRevision),[7,8,9,10]);
- assert.equal(d.observations.length,1);assert.equal(d.next,0);
- assert.ok(d.commands.every(c=>c.inputs.observationId===d.observations[0].observationId));
- assert.equal(new Set(d.commands.map(c=>c.commandId)).size,4);
+ assert.deepEqual(d.commands.map(c=>[c.operation,c.expectedRevision]),[["observation.capture_vitals",7]],"one save, one command");
+ const [r]=d.commands[0].inputs.readings;
+ assert.equal(d.observations.length,1);assert.equal(d.next,0);assert.equal(r.observationId,d.observations[0].observationId);
+ assert.equal(r.context,context);assert.equal(d.commands[0].inputs.source,"MANUAL_ENTRY:WARD_ROUND");
 });
 
 test("worry comes from the hospital's alert or the NEWS2 response, never from a limit in the web app",()=>{

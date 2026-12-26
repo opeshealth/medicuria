@@ -439,6 +439,9 @@ final class ImagingPgIntegrationTest {
   assertNull(all.get(0).get("arrivalScreening"));
   s.svc(rg()).recordArrivalScreening(rg(),UUID.randomUUID(),r1,1,new ImagingJdbc.ArrivalScreeningInput(Map.of("PREGNANCY","Yes"),false,false,false,null,"REVIEW"),s.now);
   s.svc(rq()).cancel(rq(),UUID.randomUUID(),r3,"SYN_REASON",2,s.now);
+  // The counts of the home page follow their lists: r2 (order) and r1 (arrival) wait for the safety review; only r1 waits for a radiologist to accept it.
+  var counts=new HashMap<Object,Object>();s.svc(rv()).list(rv(),"summary").forEach(q->counts.put(q.get("queue"),q.get("count")));
+  assertEquals(2L,counts.get("screening"));assertEquals((long)s.svc(rv()).list(rv(),"screening").size(),counts.get("screening"));assertEquals(1L,counts.get("toVet"));
   var order=s.svc(rq()).list(rq(),"requests");assertEquals(r3.toString(),order.get(2).get("requestId"));
   assertEquals("REVIEW",order.stream().filter(m->r1.toString().equals(m.get("requestId"))).findFirst().orElseThrow().get("arrivalScreening"));
   refused("not_found",()->s.svc(rq()).list(rq(),"everything"));

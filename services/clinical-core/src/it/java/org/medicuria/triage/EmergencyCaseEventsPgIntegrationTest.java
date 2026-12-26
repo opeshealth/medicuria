@@ -50,6 +50,15 @@ final class EmergencyCaseEventsPgIntegrationTest {
   assertEquals(0,SafetyPgFixture.count("SELECT count(*) FROM clinical_outbox WHERE aggregate_type='emergency_case_event' AND correlation_id=? AND payload::text ~* 'stable|notification'",caseId));
  }
 
+ /** The person who came with the patient is read back with the case, as written; another hospital and another case see nobody. */
+ @Test void thePersonWhoCameWithThePatientIsReadBack() throws Exception {
+  assertTrue(events.companion(caseId).isEmpty());
+  try(var c=SafetyPgFixture.admin()){SafetyPgFixture.exec(c,"INSERT INTO m03_emergency_intake_companions(tenant_id,facility_id,case_id,patient_id,companion_name,relationship,phone,recorded_by,recorded_at) VALUES(?,?,?,?,'Synthetic Companion','Sister',NULL,?,now())",
+   staff.tenantId(),staff.facilityId(),caseId,patient,staff.actorId());}
+  assertEquals(new EmergencyCaseEvents.Companion(patient,"Synthetic Companion","Sister",null),events.companion(caseId).orElseThrow());
+  assertTrue(otherEvents.companion(caseId).isEmpty());assertTrue(events.companion(UUID.randomUUID()).isEmpty());
+ }
+
  /** A bed is held only while its patient is under observation: going to treatment frees it, staying keeps it. */
  @Test void anObservationBedIsFreeAgainWhenThePatientLeavesIt() throws Exception {
   UUID next=UUID.randomUUID();

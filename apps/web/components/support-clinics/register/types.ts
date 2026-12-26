@@ -7,10 +7,16 @@ export type Lang="en"|"fr";
 export type Both=readonly [string,string];
 export type Tone="rou"|"ok"|"warn"|"urg"|"crit"|"info"|"off";
 
-export type FieldType="text"|"area"|"select"|"date"|"time"|"number"|"check"|"file"|"patient";
+export type FieldType="text"|"area"|"select"|"date"|"time"|"number"|"check"|"ticks"|"file"|"patient";
 export type FieldDef={k:string;en:string;fr:string;type:FieldType;opts:readonly (readonly [string,string])[];req:boolean;
  /** What each choice sends, in the order of opts; without it the English word is sent. */
- vals?:readonly string[]};
+ vals?:readonly string[];
+ /** The usual answer, already written and free to change. Never a finding, a measured value, a reason or a confirmation. */
+ init?:string|(()=>string);
+ /** Said under a list that has nothing to choose, so the person knows what must come first. */
+ none?:Both;
+ /** Optional and seldom used: shown behind "More details". */
+ later?:boolean};
 export type ActDef={id:string;en:string;fr:string;icon:string;from:readonly string[];to:string;by:readonly string[];second:boolean;reason:boolean;confirm:boolean};
 export type ScreenDef={
  icon:string;n:Both;sub:Both;pre:string;start:string;
@@ -48,8 +54,8 @@ export type Row={
  log?:LogLine[];
 };
 export type Phase="login"|"denied"|"off"|"unavailable";
-export type ListResult={ok:true;rows:Row[];/** The list is longer than what is given: "more" can be asked for (Env.more), "end" is all the service gives. */cut?:"more"|"end"}|{ok:false;phase:Phase};
-export type ActResult={ok:true}|{ok:false;status:number;error:string};
+export type ListResult={ok:true;rows:Row[];/** The list is longer than what is given: "more" can be asked for (Env.more), "end" is all the service gives. */cut?:"more"|"end";/** How many lines the service says there are. */total?:number}|{ok:false;phase:Phase};
+export type ActResult={ok:true}|{ok:false;status:number;error:string;/** What the service names in its refusal, as codes. */details?:readonly string[]};
 /** A settings row of type "toggle" that a service stores: read the value in force, write a new version with a reason. */
 export type SettingToggle={
  read:(signal?:AbortSignal)=>Promise<{ok:true;on:boolean;version:number;
@@ -66,7 +72,9 @@ export type Values=Record<string,string>;
 /** more: how many times the usual length the person asked for (1 at first). */
 export type Env={signal?:AbortSignal;more?:number};
 /** What a step shows before it is sent. stop: why it cannot be sent now. */
-export type ActCheck={notes:string[];fields?:readonly FieldDef[];stop?:string};
+export type ActCheck={notes:string[];fields?:readonly FieldDef[];stop?:string;/** A caution that does not stop the step. */warn?:string};
+/** What a form says about the answers chosen so far (for example the allergies of the patient). */
+export type FormAbout=(values:Values,lang:Lang)=>{notes:string[];warn?:string}|null;
 
 export type Conn={
  /** Reads the register from its service. Absent: the register is drawn but not connected. */
@@ -78,12 +86,20 @@ export type Conn={
  /** The create form's fields when a drawn field needs choices read from the service (for example the planned meals of the batches). Same keys
   * and labels as the drawing; only a field's type and choices change, and service-only fields may follow. Absent or null: the drawn fields. */
  createFields?:(env:Env)=>Promise<readonly FieldDef[]|null>;
+ /** Said above the create form as soon as the answers are known, and again when they change. */
+ createAbout?:FormAbout;
  /** Fields a service needs that the drawing does not have, added to a step form (for example a governed reason list). Keyed by step id. */
  actFields?:Record<string,readonly FieldDef[]>;
  /** Read when the step's form opens: the facts to decide on, extra fields, or why the step cannot go on. */
  actCheck?:Record<string,(row:Row,lang:Lang,env:Env)=>Promise<ActCheck>>;
+ /** States in which a record is as it should be although a step is still possible (a machine in service, an approved diet): not work that waits. */
+ settled?:readonly string[];
  /** Steps whose free reason no service keeps: it is not asked. */
  noReason?:readonly string[];
+ /** Steps whose own press is the whole of it: they run at once when they ask nothing. */
+ quick?:readonly string[];
+ /** Office steps whose button is itself the confirmation: no extra tick. Never a safety, signature, identity or second-person step. */
+ plain?:readonly string[];
  /** Where a new record is really made, when that is a page of its own and not the drawn form. */
  createHref?:string;
  /** Steps the service has and the drawing lacks; they follow the drawn ones. */
@@ -99,6 +115,14 @@ export type Conn={
  actWhy:Both;
  /** The existing screen where the whole workflow still runs. */
  link?:string;
+ /** The same screen with this very record open at its step: used for a step that runs there, so the record is not searched for a second time. */
+ openAt?:(row:Row,step?:string)=>string|null;
+ /** The steps put forward first on a row, when the drawn order starts with a side step (waiting for parts before finishing). */
+ main?:readonly string[];
+ /** The answers of the new-record form for one item named by a link (?for=): asked after createFields. */
+ createFor?:(about:string)=>Values;
+ /** The row that already answers such a link: its own step is opened instead of a new record. */
+ rowFor?:(about:string,rows:readonly Row[])=>Row|undefined;
 };
 export type Conns=Record<string,Conn>;
 

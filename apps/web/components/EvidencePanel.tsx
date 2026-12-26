@@ -10,7 +10,7 @@ import {Check,FileUp,Send,ShieldCheck,X} from "lucide-react";
 import {FacilityDateTimeInput,Field,FormActions,FormError,FormSection,RequiredNote} from "./dashboards/kit";
 import {digestFile} from "../lib/evidence/client";
 import {useStaffDirectory} from "../lib/hr/staff-directory";
-import {useStaffNames} from "./notes/use-staff-names";
+import {colleague,useStaffNames} from "./notes/use-staff-names";
 import secondary from "./shared-pickers/actions.module.css";
 import styles from "../app/workforce/operations/operations.module.css";
 
@@ -69,7 +69,7 @@ export function EvidencePanel({call,moduleId,itemId,status,version,steps}:{call:
  const [file,setFile]=useState<{name:string;size?:number;phase:"reading"|"done"|"failed"}|null>(null);
  const [reviewing,setReviewing]=useState<string|null>(null),[confirmed,setConfirmed]=useState(false);
  const directory=useStaffDirectory(),practitioners=useStaffNames();
- const staffName=(id:string)=>directory.find(id)?.displayName??practitioners.people.find(p=>p.practitionerId.toLowerCase()===id.toLowerCase())?.displayName??L.unknownPerson;
+ const staffName=(id:string)=>directory.find(id)?.displayName??colleague(practitioners,id)?.displayName??L.unknownPerson;
  /** One command id per intent: a retry of the same request or decision reuses it, a different one gets a new id. */
  const keys=useRef(new Map<string,string>());
  const keyFor=(intent:string)=>{let k=keys.current.get(intent);if(!k){k=uuidV4();keys.current.set(intent,k);}return k;};

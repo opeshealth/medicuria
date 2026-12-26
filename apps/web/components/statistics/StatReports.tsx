@@ -16,6 +16,7 @@ import {DetailPanel} from "../ui/DetailPanel";
 import {monthOf} from "./periods";
 import {Busy,DueZoneNote,Fail,Nothing,PageHead,StatProvider,StatusBadge,an,fmtTime,periodWords,screenHref,styles,typeName,useLoad,useStat} from "./ui";
 import {fullAddress} from "../../lib/patient-context/plain-address.ts";
+import {NEW,pressDone} from "../drawn-support/one-press";
 import type {Key} from "./i18n";
 
 type Tab="due"|"DRAFT"|"READY"|"APPROVED"|"SUBMITTED"|"RETURNED";
@@ -70,6 +71,12 @@ function Lists({onOpen}:{onOpen:(id:string)=>void}){
  // Preparing a report opens in front of the lists, not at the end of the due list.
  const [prepOpen,setPrepOpen]=useState(false);
  const prepares=useMayRead("statPrepare");
+ // A button elsewhere that says "New report" (?do=new) opens the form at once. Read once, then left out of the address, so a refresh does not open it again.
+ useEffect(()=>{
+  if(!prepares||new URLSearchParams(fullAddress().search).get("do")!==NEW)return;
+  window.history.replaceState(null,"",pressDone(fullAddress().href));
+  setPreset(null);setPrepOpen(true);
+ },[prepares]);
  const types=useLoad(s=>listReportTypes({signal:s}),[],false);
  const span=useMemo(()=>today?{from:monthOf(today,-1).from,to:today}:null,[today]);
  const calendar=useLoad(s=>span?reportCalendar(span,{signal:s}):new Promise<never>(()=>{}),[span?.from,span?.to]);

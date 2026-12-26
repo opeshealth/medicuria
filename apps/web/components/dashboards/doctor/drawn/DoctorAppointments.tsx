@@ -10,7 +10,7 @@
  * Every button is the service's own command with the appointment's version; the service says which commands this person may use (viewerMay).
  */
 import {DateInput} from "../../../ui/DateInput";
-import {useEffect,useMemo,useRef,useState} from "react";
+import {useMemo,useRef,useState} from "react";
 import {ArrowLeft,ArrowRight,Bandage,CalendarCheck,CalendarClock,CalendarDays,CalendarPlus,Check,ChevronRight,CircleCheck,Clock,DoorOpen,Eye,FlaskConical,FolderOpen,History,List,Loader,Lock,
  MessageSquare,MousePointerClick,Plus,Printer,Shapes,Stethoscope,User,UserX,X} from "lucide-react";
 import {api,serviceName,uuid as uuidRe,type Result} from "../../../../lib/scheduling/client";
@@ -30,6 +30,7 @@ import {useAutoRefresh} from "../../../../lib/app-shell/auto-refresh";
 import {steady,useJsonRead} from "../DrawnMore";
 import {GenericDrawn,type GenericScreen} from "./GenericDrawn";
 import {PatientTaskLink} from "../../../encounters/PatientTaskLink";
+import {CONSULT_PRESS} from "../../../encounters/consult-press";
 import {Acts,Bars,Btn,Card,Chart,Charts,Cols,Detail,Drawer,Field,Head,Ic,Page,Panel,PatientWho,Pill,Steps,Table,Tabs,Tiles,Unread,cx,dayWords,fill,useLang,useToast,type Icon,type Lang,type Tone} from "./Kit";
 import a from "./appointments.module.css";
 
@@ -210,7 +211,7 @@ function AppointmentPanel({x,t,lang,zone,today,may,who,staff,hospital,onClose,on
   {open?<>
    <Acts>
     {at===0?<Btn primary icon={DoorOpen} busy={busy!==""} why={!isToday?t.notToday:can("arrive",...(needsConfirm?["confirm"]:[]))?null:t.noCheckIn} onClick={()=>void act("arrive",t.checkedIn)}>{t.checkIn}</Btn>
-     :x.patientId&&<PatientTaskLink screen="M05-S01" patient={x.patientId} className={cx.sm+" "+cx.p} onNavigate={started}><Ic icon={Stethoscope}/>{t.start}</PatientTaskLink>}
+     :x.patientId&&<PatientTaskLink query={CONSULT_PRESS} screen="M05-S01" patient={x.patientId} className={cx.sm+" "+cx.p} onNavigate={started}><Ic icon={Stethoscope}/>{t.start}</PatientTaskLink>}
     {at===0&&<Btn icon={CalendarClock} why={can("book")?null:t.noRight} onClick={()=>onBook({move:x})}>{t.move}</Btn>}
     {at===0&&<Btn icon={UserX} busy={busy!==""} why={can("no-show",...(needsConfirm?["confirm"]:[]))?null:t.noRight} onClick={()=>void act("no-show",t.markedMissed)}>{t.noShow}</Btn>}
     <Btn icon={Printer} onClick={()=>setSlip(true)}>{t.slip}</Btn>
@@ -245,13 +246,8 @@ function BookAppointment({lang,zone,days,diary,first,asked,clinics,staff,onClose
  const [busy,setBusy]=useState(false),[error,setError]=useState("");
  const who=usePatientIdentities(patientRef?[patientRef]:[]);
  const name=patientLabel(patientRef&&who[patientRef]?{...who[patientRef],age:null}:undefined,lang);
- // The shared picker gives only the slot; its time is read so that Confirm can show it.
- const asking=useRef("");
- useEffect(()=>()=>{asking.current="closed";},[]);
- const pickLater=(id:string)=>{
-  asking.current=id;setSlot(null);setError("");
-  if(uuidRe.test(id))void api<{starts_at?:string}>("GET","slots/"+id).then(r=>{if(asking.current!==id)return;if(r.ok&&r.data.starts_at)setSlot({slotId:id,startsAt:r.data.starts_at});else setError(refusalWords(r.ok?"invalid_response":r.error,lang));});
- };
+ /** The time pressed is marked at once: the list already knows when it starts. */
+ const pickLater=(id:string,startsAt:string)=>{setError("");setSlot({slotId:id,startsAt});};
  const sorted=[...(diary?.free??[]).filter(x=>sameDay(x.startsAt,day,zone)&&(!move||x.resourceId===move.resourceId)).map(x=>({at:x.startsAt,slotId:x.slotId,free:true})),
   ...(diary?.items??[]).filter(x=>x.status!=="CANCELLED"&&x.status!=="NO_SHOW"&&sameDay(x.startsAt,day,zone)&&(!move||x.resourceId===move.resourceId)).map(x=>({at:x.startsAt,slotId:x.slotId,free:false}))].sort((p,q)=>Date.parse(p.at)-Date.parse(q.at));
  const next=()=>{
@@ -259,7 +255,8 @@ function BookAppointment({lang,zone,days,diary,first,asked,clinics,staff,onClose
   if(step===0&&(!proofId||!uuidRe.test(patientRef))){setError(t.needPatient);return;}
   if(step===1&&reason.trim().length===1){setError(t.shortReason);return;}
   if(step===2&&!slot){setError(t.needTime);return;}
-  setStep(step+1);
+  // A free time pressed in the diary already answers "Date and time"; Back still leads there to change it.
+  setStep(step===1&&asked.slot&&slot?3:step+1);
  };
  /** Books the chosen free time, or moves the appointment to it with the version read. On a conflict the diary is read again and another time is asked
   * for, so a time taken by somebody else is not booked twice. */

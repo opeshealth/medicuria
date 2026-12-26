@@ -43,6 +43,17 @@ const WORDS:Record<string,{en:string;fr:string}>={
  "diagnosis.recorded":{en:"Diagnosis recorded",fr:"Diagnostic enregistré"},
  "diagnosis.corrected":{en:"Diagnosis corrected",fr:"Diagnostic corrigé"},
  "diagnosis.entered_in_error":{en:"Diagnosis marked as an error",fr:"Diagnostic marqué comme erreur"},
+ "medication.draft":{en:"Prescription prepared",fr:"Ordonnance préparée"},
+ "medication.revise":{en:"Prescription changed",fr:"Ordonnance modifiée"},
+ "medication.assess":{en:"Prescription safety checked",fr:"Sécurité de l'ordonnance vérifiée"},
+ "medication.authorize":{en:"Prescription signed",fr:"Ordonnance signée"},
+ "medication.reconcile.prepare":{en:"Medicines at home written down",fr:"Traitement habituel noté"},
+ "medication.reconcile.decide":{en:"Medicines at home reviewed",fr:"Traitement habituel examiné"},
+ "lab.order.request":{en:"Laboratory test requested",fr:"Analyse demandée"},
+ "lab.order.cancel":{en:"Laboratory request cancelled",fr:"Demande d'analyse annulée"},
+ "lab.report.acknowledge":{en:"Laboratory result reviewed",fr:"Résultat d'analyse examiné"},
+ "lab.critical.attempt":{en:"Critical result: call noted",fr:"Résultat critique : appel noté"},
+ "lab.critical.acknowledge":{en:"Critical result seen",fr:"Résultat critique vu"},
  "authority.granted":{en:"Professional right given",fr:"Droit professionnel accordé"},
  "authority.revoked":{en:"Professional right withdrawn",fr:"Droit professionnel retiré"},
 };
@@ -60,6 +71,8 @@ export function activityWords(item:Pick<ActivityItem,"source"|"operation">,lang:
  const said=TAIL[op.toLowerCase()];if(said)return (src?src+" · ":"")+said[lang];
  return (src?src+" · ":"")+(op?op.charAt(0).toUpperCase()+op.slice(1):"—");
 }
+/** The audit also keeps what a person only looked at ("medication.read.worklist"). That is no news on a home page: those lines are left out there. */
+export const isReading=(item:Pick<ActivityItem,"operation">)=>/(^|[._])read([._]|$)/.test(item.operation);
 export function startOfToday(now=new Date()):number{return new Date(now.getFullYear(),now.getMonth(),now.getDate()).getTime();}
 /** Distinct patients the caller recorded an action for since the start of today. */
 export function patientsActedOnToday(items:ActivityItem[],now=new Date()):number{

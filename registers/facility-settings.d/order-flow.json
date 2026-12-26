@@ -148,6 +148,7 @@
    "valuePath": "triageSecondCheck",
    "write": {
     "path": "/api/lab/proxy/order-flow-settings",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {

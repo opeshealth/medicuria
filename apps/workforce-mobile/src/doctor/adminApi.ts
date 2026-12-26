@@ -168,7 +168,7 @@ export async function signOffPrices(all = true, id?: number | string, key = idem
     : id === undefined ? [] : [id];
   let n = 0;
   // Each price has its own key, made from its id: when the rest is sent again, no price takes the key of another.
-  for (const x of ids) { await mx.command('operations', 'POST', `${M19}/config/tariff-prices/${seg(x)}/approve`, undefined, stepKey(key, parseInt(String(x).slice(-6), 16) || 0)); n++; }
+  for (const x of ids) { await mx.command('operations', 'POST', `${M19}/config/tariff-prices/${seg(x)}/approve`, { replacesCurrent: true }, stepKey(key, parseInt(String(x).slice(-6), 16) || 0)); n++; }
   return { signed_off: n };
 }
 

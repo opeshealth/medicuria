@@ -5,11 +5,12 @@ import {useRouter} from "next/navigation";
 import {useMemo,useState} from "react";
 import {areaOf,col,columnsOf,filtersOf,hasStaff,pick,statusOf,URGENCY} from "../../../lib/hr/people/model";
 import {HR_PATH} from "../../../lib/hr/people/routes";
-import {isConnected,RECORD_KINDS} from "../../../lib/hr/people/source";
+import {isConnected} from "../../../lib/hr/people/source";
 import {screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
 import {DwBar,DwCard,DwChips,DwEmpty,DwHead,DwPages,DwSelect,DwTable,DwWho} from "../dw/Dw";
 import {Bars,Btn,Crumb,NotConnected,Pill} from "./blocks";
-import {createSpec,ownReport} from "./forms";
+import {createSpec,mayCreate,ownReport} from "./forms";
+import {payHref} from "../pay/routes";
 import {usePeople} from "./Frame";
 import {icon} from "./icons";
 import {cellValue,exportCsv,statusLabel,useOrg,useRows} from "./lists";
@@ -17,6 +18,9 @@ import {M24} from "../ui";
 import {WorkByJobSetting} from "../../signing/WorkByJobSetting";
 import styles from "./people.module.css";
 
+/** Lists whose new entry is made on its own page: device files are read, checked and applied on the import screen, office supplies are asked
+ *  with the stock request form, and a final settlement is worked out in Payroll. */
+const SCREENS:Record<string,string>={"attendance-imports":screenPath("M24-S04"),stock:"/workforce/stock-requests/new",settlements:payHref("settlement")};
 export function ListPage({listKey}:{listKey:string}){
  const c=col(listKey);
  if(!c)return <NotFound/>;
@@ -36,7 +40,8 @@ function Inner({listKey}:{listKey:string}){
  const area=areaOf(listKey);
  // A record of the staff register is entered with the right to staff files; people raise their own requests from their own pages.
  // Everybody can report their own blood exposure or accident.
- const canCreate=ownReport(listKey,role)||c.create.includes(role)&&(role==="self"||!(RECORD_KINDS as readonly string[]).includes(listKey)||p.caps.can(M24.staffManage)!==false);
+ const screen=SCREENS[listKey];
+ const canCreate=ownReport(listKey,role)||c.create.includes(role)&&(!!screen||mayCreate(c,role==="self",p.caps.can(M24.staffManage)));
  const open=()=>p.openForm(createSpec(c,{lang,t,role,openForm:p.openForm,say:p.say},{onDone:data.reload}));
  const view=useMemo(()=>{
   const lc=q.trim().toLowerCase();
@@ -58,14 +63,15 @@ function Inner({listKey}:{listKey:string}){
    ...cols.map(f=>cellValue(f,r.f[f.k],lang,org)),<Pill key="s" tone={st.tone}>{st.l[lang==="fr"?1:0]}</Pill>,
    <Btn key="o" label={t("Open","Ouvrir")} icon={icon("Eye")} href={HR_PATH.record(listKey,r.id)}/>];
  });
+ // Records per month they were entered, oldest first; a record without a date is not counted.
+ const months=[...new Set(data.rows.map(r=>r.createdAt.slice(0,7)).filter(m=>/^\d{4}-\d{2}$/.test(m)))].sort().slice(-6).map((m):[string,number]=>[`${m.slice(5)}/${m.slice(0,4)}`,data.rows.filter(r=>r.createdAt.startsWith(m)).length]);
  const printRows=()=>p.openPreview({name:pick(c.title,lang),no:c.key.toUpperCase(),title:pick(c.title,lang).toUpperCase(),body:
   <table><thead><tr>{header.slice(0,-1).map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{view.map(r=><tr key={r.id}><td>{r.ref}</td><td>{r.staffName??"—"}</td>{cols.map(f=><td key={f.k}>{cellValue(f,r.f[f.k],lang,org)}</td>)}<td>{statusLabel(c,r.status,lang)}</td></tr>)}</tbody></table>});
  const exportRows=()=>exportCsv(c.key,[header.slice(0,-1),...view.map(r=>[r.ref,r.staffName??"",...cols.map(f=>cellValue(f,r.f[f.k],lang,org)),statusLabel(c,r.status,lang)])]);
  return <>
   {area&&<Crumb><a className="lnk" href={HR_PATH.area(area.id)}>{pick(area.title,lang)}</a> / {pick(c.title,lang)}</Crumb>}
-  <DwHead title={pick(c.title,lang)} sub={pick(c.sub,lang)} icon={icon(c.icon)} acts={canCreate?(listKey==="attendance-imports"
-   // device files are read, checked and applied on their own import screen (POST /attendance/import), not through a drawn form
-   ?<Btn kind="p" label={t("Open the import screen","Ouvrir l’écran d’import")} icon={Upload} href={screenPath("M24-S04")}/>
+  <DwHead title={pick(c.title,lang)} sub={pick(c.sub,lang)} icon={icon(c.icon)} acts={canCreate?(screen
+   ?<Btn kind="p" label={listKey==="attendance-imports"?t("Open the import screen","Ouvrir l’écran d’import"):pick(c.createLabel??["New","Nouveau"],lang)} icon={listKey==="attendance-imports"?Upload:Plus} href={screen}/>
    :<Btn kind="p" label={pick(c.createLabel??["New","Nouveau"],lang)} icon={Plus} onClick={open}/>):undefined}/>
   {!connected&&<NotConnected c={c} what={t("No rows can be shown and nothing can be saved from this list.","Aucune ligne ne peut être montrée et rien ne peut être enregistré depuis cette liste.")}/>}
   {data.phase==="failed"&&<div className={`${styles.banner} ${styles.warn}`} role="alert"><b>{data.failure?.kind==="forbidden"?t("Your job cannot read this list.","Votre poste ne peut pas lire cette liste."):data.failure?.kind==="unauthorized"?t("Sign in again to read this list.","Reconnectez-vous pour lire cette liste."):`${pick(c.title,lang)}: ${t("the HR service did not answer.","le service RH n’a pas répondu.")}`}</b> <button type="button" className="lnk" onClick={data.reload}>{t("Try again","Réessayer")}</button></div>}
@@ -89,9 +95,9 @@ function Inner({listKey}:{listKey:string}){
   </div>
   <div className="grid2">
    <DwCard title={t("By status","Par statut")}>{connected&&data.rows.length?<Bars rows={present.map(s=>[s.l[lang==="fr"?1:0],data.rows.filter(r=>r.status===s.k).length])}/>:<p className="fnote">{connected?t("Nothing to count.","Rien à compter."):t("Not connected: there is nothing to count.","Non connecté : il n’y a rien à compter.")}</p>}</DwCard>
-   {who&&<DwCard title={t("By department","Par service")}>{connected&&data.rows.some(r=>r.f.dept)?<Bars rows={[...new Set(data.rows.map(r=>r.f.dept||"—"))].map((d):[string,number]=>[d,data.rows.filter(r=>(r.f.dept||"—")===d).length])}/>:<p className="fnote">{connected?t("Not connected: the HR service’s list answer carries no department yet.","Non connecté : la réponse de liste du service RH ne contient pas encore le service."):t("Not connected: there is nothing to count.","Non connecté : il n’y a rien à compter.")}</p>}</DwCard>}
+   {who&&<DwCard title={t("By department","Par service")}>{connected&&data.rows.some(r=>r.f.dept)?<Bars rows={[...new Set(data.rows.map(r=>r.f.dept||"—"))].map((d):[string,number]=>[d,data.rows.filter(r=>(r.f.dept||"—")===d).length])}/>:<p className="fnote">{connected?(data.rows.length?t("The department is not kept with this list.","Le service n’est pas gardé avec cette liste."):t("Nothing to count.","Rien à compter.")):t("Not connected: there is nothing to count.","Non connecté : il n’y a rien à compter.")}</p>}</DwCard>}
    {/* 9-hr: lists without a person (plans, pay periods...) are drawn with "By month" beside "By status" (18 Dec 2026 guide audit). */}
-   {!who&&<DwCard title={t("By month","Par mois")}><p className="fnote">{connected?t("Not connected: the HR service’s list answer carries no month yet.","Non connecté : la réponse de liste du service RH ne contient pas encore le mois."):t("Not connected: there is nothing to count.","Non connecté : il n’y a rien à compter.")}</p></DwCard>}
+   {!who&&<DwCard title={t("By month","Par mois")}>{months.length?<Bars rows={months}/>:<p className="fnote">{connected?t("Nothing to count.","Rien à compter."):t("Not connected: there is nothing to count.","Non connecté : il n’y a rien à compter.")}</p>}</DwCard>}
   </div>
   {c.docs.length>0&&<DwCard title={t("Documents","Documents")}><p className="fnote">{c.docs.map(d=>pick(d.name,lang)).join(" · ")}. {t("Open a record to preview and print its document.","Ouvrez une fiche pour prévisualiser et imprimer son document.")}</p></DwCard>}
  </>;

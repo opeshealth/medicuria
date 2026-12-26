@@ -977,6 +977,7 @@
    "valuePath": "registration_sex_required",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -1237,6 +1238,7 @@
    "valuePath": "emergency_outcome_second_person",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -1626,6 +1628,7 @@
    "valuePath": "triage_emergency_handover_same_person",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -2405,6 +2408,7 @@
    "valuePath": "triageSecondCheck",
    "write": {
     "path": "/api/lab/proxy/order-flow-settings",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -2631,6 +2635,7 @@
    "valuePath": "reception_emergency_visit_bypasses_payment",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -2915,6 +2920,7 @@
    "valuePath": "emergencyArrivalAlert",
    "write": {
     "path": "/api/clinical/triage/arrivals/settings",
+    "secondPerson": false,
     "command": true,
     "versionFrom": "version",
     "fields": [
@@ -2971,6 +2977,7 @@
    "valuePath": "reassessmentAlert",
    "write": {
     "path": "/api/clinical/triage/arrivals/settings",
+    "secondPerson": false,
     "command": true,
     "versionFrom": "version",
     "fields": [
@@ -3032,6 +3039,7 @@
    "valuePath": "glucoseUnit",
    "write": {
     "path": "/api/clinical/triage/arrivals/settings",
+    "secondPerson": false,
     "command": true,
     "versionFrom": "version",
     "fields": [
@@ -3091,6 +3099,7 @@
    "valuePath": "vitalRanges",
    "write": {
     "path": "/api/clinical/triage/arrivals/settings",
+    "secondPerson": false,
     "command": true,
     "versionFrom": "version",
     "fields": [
@@ -3147,6 +3156,7 @@
    "valuePath": "triage_first_look_before_call",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -3201,6 +3211,7 @@
    "valuePath": "triage_payment_before_consultation",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -3255,6 +3266,7 @@
    "valuePath": "triage_triage_before_consultation",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -3309,6 +3321,7 @@
    "valuePath": "triage_signed_assessment_before_consultation",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -3363,6 +3376,7 @@
    "valuePath": "admission_consent_required",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -3471,6 +3485,7 @@
    "valuePath": "encounter_admission_second_person",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -3525,6 +3540,7 @@
    "valuePath": "encounter_transfer_second_person",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -3579,6 +3595,7 @@
    "valuePath": "encounter_outcome_second_person",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -5361,6 +5378,7 @@
    "valuePath": "reviewActions",
    "write": {
     "path": "/api/beds/proxy/doctor-desk-settings",
+    "secondPerson": false,
     "command": true,
     "versionFrom": "version",
     "fields": [
@@ -5674,6 +5692,7 @@
    "valuePath": "note_registration_before_signing",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -5728,6 +5747,7 @@
    "valuePath": "note_second_review_required",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -5752,6 +5772,61 @@
     ],
     "fixed": {
      "key": "note.second_review_required"
+    }
+   },
+   "screen": "form"
+  }
+ },
+ {
+  "key": "workflowRules.note.director_reads",
+  "module": "M05",
+  "labelEn": "The hospital director may read patients’ signed notes",
+  "labelFr": "La direction de l’hôpital peut lire les notes signées des patients",
+  "type": "boolean",
+  "default": false,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/note.director_reads",
+  "screenId": "M29-S01",
+  "permission": "clinical:record_access_rule",
+  "effect": "immediate",
+  "basis": "Owner, 24 December 2026: closed by default, opened by an administrator. Open: reading only, by the number of one patient; no draft, no confidential note. The patient’s consent is respected and every opening is in the audit log. The hospital director can never change this rule. The database refuses the reading while the rule is off (V1453, R1453). Every change is kept with author, time and reason.",
+  "table": "clinical_workflow_rules",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "Off (default): the director opens no patient note. On: the director reads the signed notes of one patient at a time; each opening is recorded.",
+  "helpFr": "Désactivé (défaut) : la direction n’ouvre aucune note de patient. Activé : la direction lit les notes signées d’un patient à la fois ; chaque ouverture est enregistrée.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "note_director_reads",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "key": "note.director_reads"
     }
    },
    "screen": "form"
@@ -6131,6 +6206,7 @@
    "valuePath": "observation_verification_second_person",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -6185,6 +6261,7 @@
    "valuePath": "observation_alert_second_person",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -6239,6 +6316,7 @@
    "valuePath": "observation_policy_second_person",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -6292,6 +6370,7 @@
    "read": "/api/clinical/observation-governance/device-verification",
    "write": {
     "path": "/api/clinical/observation-governance/device-verification",
+    "secondPersonFrom": "setting.secondPerson",
     "command": true,
     "versionFrom": "setting.version",
     "versionName": "version",
@@ -6416,6 +6495,7 @@
    "valuePath": "allergy_reconciliation_second_person",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -6493,6 +6573,7 @@
    "valuePath": "medication_reconciliation_second_person",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -6547,6 +6628,7 @@
    "valuePath": "medication_high_alert_second_check",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -6603,6 +6685,7 @@
    "valuePath": "reviewAfterHours",
    "write": {
     "path": "/api/medication/proxy/reviewSettingsChange",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -6663,6 +6746,7 @@
    "valuePath": "onceDaily",
    "write": {
     "path": "/api/medication/proxy/roundTimesChange",
+    "secondPerson": false,
     "command": true,
     "versionFrom": "version",
     "fields": [
@@ -6764,6 +6848,7 @@
    "valuePath": "twiceDaily",
    "write": {
     "path": "/api/medication/proxy/roundTimesChange",
+    "secondPerson": false,
     "command": true,
     "versionFrom": "version",
     "fields": [
@@ -6865,6 +6950,7 @@
    "valuePath": "threeTimesDaily",
    "write": {
     "path": "/api/medication/proxy/roundTimesChange",
+    "secondPerson": false,
     "command": true,
     "versionFrom": "version",
     "fields": [
@@ -6966,6 +7052,7 @@
    "valuePath": "fourTimesDaily",
    "write": {
     "path": "/api/medication/proxy/roundTimesChange",
+    "secondPerson": false,
     "command": true,
     "versionFrom": "version",
     "fields": [
@@ -7067,6 +7154,7 @@
    "valuePath": "bedtime",
    "write": {
     "path": "/api/medication/proxy/roundTimesChange",
+    "secondPerson": false,
     "command": true,
     "versionFrom": "version",
     "fields": [
@@ -7170,6 +7258,7 @@
    "valuePath": "daysAhead",
    "write": {
     "path": "/api/medication/proxy/roundTimesChange",
+    "secondPerson": false,
     "command": true,
     "versionFrom": "version",
     "fields": [
@@ -7271,6 +7360,7 @@
    "valuePath": "prescription_allergies_read_before_signing",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -7327,6 +7417,7 @@
    "valuePath": "prescription_unknown_inputs_doctor_may_proceed",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -7516,6 +7607,61 @@
   }
  },
  {
+  "key": "workflowRules.medication.dose_batch_and_expiry",
+  "module": "M09",
+  "labelEn": "The nurse writes the batch number and expiry of every dose",
+  "labelFr": "L’infirmier note le numéro de lot et la péremption de chaque dose",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/medication.dose_batch_and_expiry",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Default on, as before: the batch makes a recalled medicine traceable to the patient. A hospital whose ward stock is not labelled dose by dose may switch it off. It decides what the form asks; a batch or expiry that is written is kept in both cases, and an expired date is refused by the form. Not covered: the witness of a controlled medicine, the allergy, dose and time checks. Changing this rule is audited (author, time and reason are kept with every version).",
+  "table": "clinical_workflow_rules",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "On (default): a dose cannot be recorded on the page without batch number and expiry. Off: both may be left empty.",
+  "helpFr": "Activé (défaut) : une dose ne peut pas être enregistrée sur la page sans numéro de lot ni péremption. Désactivé : les deux peuvent rester vides.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "medication_dose_batch_and_expiry",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "key": "medication.dose_batch_and_expiry"
+    }
+   },
+   "screen": "form"
+  }
+ },
+ {
   "key": "workflowRules.medication.manual_dose_second_person",
   "module": "M09",
   "labelEn": "A second person confirms a dose given without scanning",
@@ -7533,13 +7679,14 @@
   "table": "clinical_workflow_rules; medication_dose_checks; medication_dose_records",
   "state": "form_here",
   "clinical": true,
-  "helpEn": "On (default): a dose given without scanning needs a second person before it is given. Off: the nurse states why no scan was made and goes on alone. A controlled medicine always needs a witness.",
-  "helpFr": "Activé (défaut) : une dose donnée sans scanner est confirmée par une deuxième personne avant d’être donnée. Désactivé : l’infirmier indique pourquoi il n’a pas scanné et continue seul. Un stupéfiant exige toujours un témoin.",
+  "helpEn": "On (default): a dose given without scanning needs a second person before it is given. Off: the nurse states why no scan was made and goes on alone. A controlled medicine, and every medicine of the setting “Medicines that always need a witness”, keeps its witness.",
+  "helpFr": "Activé (défaut) : une dose donnée sans scanner est confirmée par une deuxième personne avant d’être donnée. Désactivé : l’infirmier indique pourquoi il n’a pas scanné et continue seul. Un stupéfiant, et chaque médicament du paramètre « Médicaments qui exigent toujours un témoin », garde son témoin.",
   "web": {
    "read": "/api/hospital-settings/proxy/workflow-rules",
    "valuePath": "medication_manual_dose_second_person",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -7570,6 +7717,60 @@
    "screen": "form"
   },
   "safety": true
+ },
+ {
+  "key": "medication.witness_list",
+  "module": "M09",
+  "labelEn": "Medicines that always need a witness, besides the controlled ones",
+  "labelFr": "Médicaments qui exigent toujours un témoin, en plus des stupéfiants",
+  "type": "lines",
+  "default": [],
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/medication/witness-list",
+  "writeApi": "POST /api/v1/medication/witness-list",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Owner, 26 December 2026: the second person at a dose is the hospital's choice. V1390 keeps a fixed list of controlled medicines (morphine, codeine, pethidine, fentanyl and the like) that no setting shortens; benzodiazepines, phenobarbital, ketamine and tramadol were left to each hospital. The list is empty as shipped, so that no dose changes on the day of an update; the help text names the four many hospitals add. The database puts the answer on the dose check and refuses a dose without the witness (V1507). Each version keeps author, time and reason and writes an audit record and an outbox event. For review by the hospital's pharmacist.",
+  "table": "medication_witness_lists; medication_dose_checks",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "A dose of these medicines is given only with a second staff member who watches and signs, whether it was scanned or not and also when the second person without scanning is switched off. One name on each line, without the strength; write the brand name as well when the medicine list uses it. Many hospitals add diazepam, ketamine, phenobarbital and tramadol. While the list is empty, nothing is asked beyond the controlled medicines. Controlled medicines such as morphine, codeine, pethidine and fentanyl always need a witness and are not listed here.",
+  "helpFr": "Une dose de ces médicaments n’est donnée qu’avec un deuxième membre du personnel qui observe et signe, qu’elle soit scannée ou non et même si la deuxième personne sans scanner est désactivée. Un nom par ligne, sans le dosage ; ajoutez le nom commercial si la liste des médicaments l’utilise. Beaucoup d’hôpitaux ajoutent diazépam, kétamine, phénobarbital et tramadol. Tant que la liste est vide, rien n’est demandé au-delà des stupéfiants. Les stupéfiants comme la morphine, la codéine, la péthidine et le fentanyl exigent toujours un témoin et ne figurent pas ici.",
+  "web": {
+   "read": "/api/medication/proxy/witnessList",
+   "valuePath": "words",
+   "write": {
+    "path": "/api/medication/proxy/witnessListChange",
+    "secondPerson": false,
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "words",
+      "labelEn": "Names, one on each line (at least four letters)",
+      "labelFr": "Noms, un par ligne (quatre lettres au moins)",
+      "type": "lines",
+      "sendEmpty": true
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   },
+   "screen": "form"
+  }
  },
  {
   "key": "m10.taskPolicies",
@@ -7678,6 +7879,7 @@
    "valuePath": "doses",
    "write": {
     "path": "/api/maternity/proxy/vaccine-calendar",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -8766,6 +8968,7 @@
    "valuePath": "fetalHeartLow",
    "write": {
     "path": "/api/maternity/proxy/settings",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -8838,6 +9041,7 @@
    "valuePath": "fetalHeartHigh",
    "write": {
     "path": "/api/maternity/proxy/settings",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -8910,6 +9114,7 @@
    "valuePath": "maxContractionsPer10Min",
    "write": {
     "path": "/api/maternity/proxy/settings",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -8982,6 +9187,7 @@
    "valuePath": "bloodLossAlertMl",
    "write": {
     "path": "/api/maternity/proxy/birth-alert-settings",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -9036,6 +9242,7 @@
    "valuePath": "singlePersonAllowed",
    "write": {
     "path": "/api/maternity/proxy/newborn-settings",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -9087,6 +9294,7 @@
    "valuePath": "systolicLow",
    "write": {
     "path": "/api/maternity/proxy/pressure-settings",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -9159,6 +9367,7 @@
    "valuePath": "systolicHigh",
    "write": {
     "path": "/api/maternity/proxy/pressure-settings",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -9231,6 +9440,7 @@
    "valuePath": "diastolicHigh",
    "write": {
     "path": "/api/maternity/proxy/pressure-settings",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -9972,6 +10182,60 @@
   }
  },
  {
+  "key": "workflowRules.nursing.handover_withdrawn_by_colleague",
+  "module": "M10",
+  "labelEn": "A colleague may withdraw a handover nobody has accepted",
+  "labelFr": "Un collègue peut retirer une transmission que personne n’a acceptée",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/nursing.handover_withdrawn_by_colleague",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Default on: a patient has one open handover at a time, and without this the patient cannot be handed over again when the sender and the receiver have both gone home. The colleague needs the right to hand patients over, gives a reason, and is named on the handover with the time. Never a setting: only the named receiver accepts, nobody accepts their own handover, a decided handover is final. Enforced by the service and by the database, which stamps the rule on the withdrawal (V1500). Changing this rule is audited (author, time and reason are kept with every version).",
+  "table": "clinical_workflow_rules; nursing_handovers",
+  "state": "form_here",
+  "clinical": false,
+  "helpEn": "On (default): another nurse or the ward manager may withdraw a waiting handover, with a reason, and send a new one. Off: only the sender.",
+  "helpFr": "Activé (défaut) : un autre infirmier ou le responsable du service peut retirer une transmission en attente, avec un motif, et en envoyer une nouvelle. Désactivé : l’expéditeur seulement.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "nursing_handover_withdrawn_by_colleague",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "key": "nursing.handover_withdrawn_by_colleague"
+    }
+   },
+   "screen": "form"
+  }
+ },
+ {
   "key": "m10.tasks.reminderLeadMinutes",
   "module": "M10",
   "labelEn": "Minutes before a task is due that its assignee is reminded",
@@ -10006,6 +10270,15 @@
       "required": true,
       "min": 1,
       "max": 240
+     },
+     {
+      "name": "overdueAlertHours",
+      "labelEn": "Hours during which an overdue critical task is still announced",
+      "labelFr": "Heures pendant lesquelles une tâche critique en retard est encore signalée",
+      "type": "integer",
+      "required": true,
+      "min": 1,
+      "max": 720
      },
      {
       "name": "reasonCode",
@@ -10045,6 +10318,90 @@
   },
   "helpEn": "Stored per hospital; each change is a new version with author, time and reason, used by the next reminder sweep.",
   "helpFr": "Enregistré par hôpital ; chaque modification est une nouvelle version avec auteur, date et motif, utilisée au prochain passage des rappels."
+ },
+ {
+  "key": "m10.tasks.overdueAlertHours",
+  "module": "M10",
+  "labelEn": "Hours during which an overdue critical task is still announced",
+  "labelFr": "Heures pendant lesquelles une tâche critique en retard est encore signalée",
+  "type": "integer",
+  "default": 24,
+  "min": 1,
+  "max": 720,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/nursing/task-reminder-settings",
+  "writeApi": "POST /api/v1/clinical/nursing/task-reminder-settings",
+  "screenId": "M10-S03",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "One day: long enough for every shift to hear of it, short enough that old tasks nobody closed do not all arrive at once as urgent alerts. The hours run from the moment the alert was due (due time, grace and escalation delay of the task policy). Tasks of a stay that has ended are never announced. Both stay on the lists as overdue.",
+  "table": "nursing_task_reminder_settings.overdue_alert_hours (V1502)",
+  "state": "form_here",
+  "clinical": false,
+  "web": {
+   "read": "/api/nursing/proxy/task-reminder-settings",
+   "write": {
+    "path": "/api/nursing/proxy/task-reminder-settings",
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "leadMinutes",
+      "labelEn": "Minutes before a task is due that its assignee is reminded",
+      "labelFr": "Minutes avant l’échéance d’une tâche où la personne chargée reçoit un rappel",
+      "type": "integer",
+      "required": true,
+      "min": 1,
+      "max": 240
+     },
+     {
+      "name": "overdueAlertHours",
+      "labelEn": "Hours during which an overdue critical task is still announced",
+      "labelFr": "Heures pendant lesquelles une tâche critique en retard est encore signalée",
+      "type": "integer",
+      "required": true,
+      "min": 1,
+      "max": 720
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason",
+      "labelFr": "Motif",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ],
+      "optionLabels": {
+       "HOSPITAL_POLICY": [
+        "Hospital policy",
+        "Politique de l’hôpital"
+       ],
+       "STAFFING": [
+        "Staffing",
+        "Effectifs"
+       ],
+       "SAFETY_REVIEW": [
+        "Safety review",
+        "Revue de sécurité"
+       ],
+       "CORRECTION": [
+        "Correction of an error",
+        "Correction d’une erreur"
+       ]
+      }
+     }
+    ]
+   },
+   "valuePath": "overdueAlertHours",
+   "screen": "form"
+  },
+  "helpEn": "Default 24. A critical task that is overdue for longer sends no new alert; it stays on the list as overdue. Each change is a new version with author, time and reason.",
+  "helpFr": "24 par défaut. Une tâche critique en retard depuis plus longtemps n’envoie plus d’alerte ; elle reste dans la liste, en retard. Chaque modification est une nouvelle version avec auteur, date et motif."
  },
  {
   "key": "m10.taskReopen.allowedBy",
@@ -10112,6 +10469,60 @@
   }
  },
  {
+  "key": "workflowRules.nursing.task_without_verified_shift",
+  "module": "M10",
+  "labelEn": "A nursing task goes on without a published shift",
+  "labelFr": "Une tâche infirmière est possible sans service publié",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/nursing.task_without_verified_shift",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Default on, so that nursing work never stops while the roster is empty or cannot be read; the shift is recorded when there is one, and the task keeps what the roster answered when there is none. A hospital that publishes every roster may switch it off. Never a setting: a person whom HR has suspended, who has left or whose licence has run out is refused in both cases, and a task that needs verification is verified by a different person. Enforced by the service and, for the assignment and the outcome, by the database (V1455). Changing this rule is audited (author, time and reason are kept with every version).",
+  "table": "clinical_workflow_rules",
+  "state": "form_here",
+  "clinical": false,
+  "helpEn": "On (default): a nurse without a published shift may be given a task, take it, and record it as done or not done. Off: a published shift is needed.",
+  "helpFr": "Activé (défaut) : un infirmier sans service publié peut recevoir une tâche, la prendre et la noter faite ou non faite. Désactivé : un service publié est nécessaire.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "nursing_task_without_verified_shift",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "key": "nursing.task_without_verified_shift"
+    }
+   },
+   "screen": "form"
+  }
+ },
+ {
   "key": "nursingWardRound.diagnosisChecks",
   "module": "M10",
   "labelEn": "Checks each diagnosis brings to the ward round",
@@ -10140,6 +10551,7 @@
    "read": "/api/nursing/proxy/ward-round-settings",
    "write": {
     "path": "/api/nursing/proxy/ward-round-settings",
+    "secondPerson": false,
     "command": true,
     "versionFrom": "version",
     "fields": [
@@ -10323,6 +10735,7 @@
    "read": "/api/nursing/proxy/ward-round-settings",
    "write": {
     "path": "/api/nursing/proxy/ward-round-settings",
+    "secondPerson": false,
     "command": true,
     "versionFrom": "version",
     "fields": [
@@ -10733,6 +11146,7 @@
    "valuePath": "lab_critical_tells_responsible_doctor",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -10787,6 +11201,7 @@
    "valuePath": "lab_critical_tells_ward_nurses",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -10845,6 +11260,7 @@
    "valuePath": "resultReleaseRoles",
    "write": {
     "path": "/api/lab/proxy/lab-settings",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -10915,6 +11331,7 @@
    "valuePath": "retireSecondPerson",
    "write": {
     "path": "/api/lab/proxy/lab-settings",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -11486,6 +11903,7 @@
    "valuePath": "emptyLinesAllowed",
    "write": {
     "path": "/api/lab/proxy/lab-settings",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -11553,6 +11971,7 @@
    "valuePath": "managerMayValidate",
    "write": {
     "path": "/api/lab/proxy/lab-settings",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -11620,6 +12039,7 @@
    "valuePath": "samePersonMayReceive",
    "write": {
     "path": "/api/lab/proxy/lab-settings",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -11687,6 +12107,7 @@
    "valuePath": "managerMayApproveOwnProposal",
    "write": {
     "path": "/api/lab/proxy/lab-settings",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -11754,6 +12175,7 @@
    "valuePath": "paperRequestCallSecondPerson",
    "write": {
     "path": "/api/lab/proxy/lab-settings",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -11875,6 +12297,7 @@
    "valuePath": "ownResultValidationAllowed",
    "write": {
     "path": "/api/lab/proxy/lab-settings",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -11942,6 +12365,7 @@
    "valuePath": "criticalEscalationMinutes",
    "write": {
     "path": "/api/lab/proxy/lab-settings",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -12066,6 +12490,7 @@
    "valuePath": "qcStopOnFail",
    "write": {
     "path": "/api/lab/proxy/lab-settings",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -12126,6 +12551,7 @@
    "valuePath": "analyserSecondPerson",
    "write": {
     "path": "/api/lab/proxy/lab-settings",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -12191,6 +12617,7 @@
    "valuePath": "phoneAcknowledgement",
    "write": {
     "path": "/api/lab/proxy/lab-settings",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -12503,6 +12930,7 @@
    "valuePath": "imaging_report_second_reader",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -15813,6 +16241,58 @@
   }
  },
  {
+  "key": "m17.specialty.onePersonSwitchesOn",
+  "module": "M17",
+  "labelEn": "One person may switch on a specialty programme",
+  "labelFr": "Une seule personne peut activer un programme de spécialité",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "specialty-core",
+  "readApi": "GET /api/v1/specialty/config",
+  "writeApi": "POST /api/v1/specialty/config/one-person",
+  "screenId": "M17-S02",
+  "permission": "m17:approve_config",
+  "effect": "immediate",
+  "basis": "Shortest workable path (owner, December 2026): a hospital with one specialist could never switch on a programme or pathway. It is a set-up step, not access, pay or leave granted to oneself. The rule in force is stamped on the row at each step (single_person_allowed) and checked by the database (V112).",
+  "table": "configuration_settings; package_activations; pathways",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "On (default): the person who proposes a programme or care pathway may also switch it on, suspend it or retire it. Off: another person does.",
+  "helpFr": "Activé (défaut) : la personne qui propose un programme ou un parcours de soins peut aussi l'activer, le suspendre ou le retirer. Désactivé : une autre personne le fait.",
+  "web": {
+   "read": "/api/specialty/proxy/config",
+   "valuePath": "onePerson.value",
+   "write": {
+    "path": "/api/specialty/proxy/cfg-one-person",
+    "secondPerson": false,
+    "versionFrom": "onePerson.version",
+    "mayPath": "onePerson.mayChange",
+    "whoEn": "Changed by a person who may approve specialty programmes.",
+    "whoFr": "Modifié par une personne qui peut approuver les programmes de spécialité.",
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean",
+      "currentPath": "onePerson.value"
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 5,
+      "max": 300
+     }
+    ]
+   },
+   "screen": "form"
+  }
+ },
+ {
   "key": "m17.specialty.restrictedPackages",
   "module": "M17",
   "allowed": [],
@@ -16079,6 +16559,53 @@
   "web": {
    "screen": "installation",
    "read": ""
+  }
+ },
+ {
+  "key": "m18.onePersonOpensAccount",
+  "module": "M18",
+  "labelEn": "One person may check the identity and open a portal account",
+  "labelFr": "Une seule personne peut vérifier l’identité et ouvrir un compte du portail",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "portal-core (M18)",
+  "readApi": "GET /api/v1/portal/admin/settings",
+  "writeApi": "POST /api/v1/portal/admin/settings/changes (a second person approves at /changes/{id}/approve)",
+  "screenId": "M18-S07",
+  "permission": "m18:portal_settings",
+  "effect": "immediate",
+  "state": "form_here",
+  "basis": "Shortest workable path (owner, December 2026): three different people were needed, so a hospital with one or two records officers could never open an account. It is access for the patient, not for the person who opens it. Always kept: the reference of the identity check, and who did each step, in the audit. The rule in force is stamped on the row at each step and checked by the database (V1572). Installation value MEDICURIA_PORTAL_SETTING_ONE_PERSON_OPENS_ACCOUNT.",
+  "web": {
+   "read": "/api/patient-portal/proxy/admin/settings",
+   "write": {
+    "path": "/api/patient-portal/proxy/admin/settings/changes",
+    "secondPerson": true,
+    "fixed": {
+     "key": "m18.onePersonOpensAccount"
+    },
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "One person may check the identity and open a portal account",
+      "labelFr": "Une seule personne peut vérifier l’identité et ouvrir un compte du portail",
+      "type": "boolean",
+      "currentPath": "key=m18\\.onePersonOpensAccount.value"
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 3,
+      "max": 500
+     }
+    ]
+   },
+   "valuePath": "key=m18\\.onePersonOpensAccount.value",
+   "screen": "form"
   }
  },
  {
@@ -16830,7 +17357,7 @@
   "labelEn": "Where the consultation fee is charged: at triage arrival or when reception confirms identity",
   "labelFr": "Lieu de facturation des frais de consultation : à l'arrivée au triage ou à la confirmation d'identité par l'accueil",
   "type": "CHOICE",
-  "default": "TRIAGE",
+  "default": "RECEPTION",
   "allowed": [
    "TRIAGE",
    "RECEPTION"
@@ -16844,9 +17371,9 @@
   "effect": "immediate",
   "state": "working",
   "clinical": false,
-  "basis": "Owner decision 2026-12-20 (make the charge point configurable). Default TRIAGE keeps the V486 behaviour: one fee per triage case at its ARRIVAL event. RECEPTION charges one fee per arrival when reception confirms identity (M03 consultation.arrival.identified) and keeps reception's payment choice append-only (V1277). Only the chosen point is read, so a visit is never charged twice; PostgreSQL refuses any other value.",
-  "helpEn": "TRIAGE: the fee is created when the patient arrives at triage. RECEPTION: the fee is created when reception confirms identity; Send to cashier, Insurance checked (noted on the fee) and Emergency pay later (deferred with reason and author, queue not held) are kept with the fee. Changing it applies to arrivals after the change.",
-  "helpFr": "TRIAGE : les frais sont créés à l'arrivée du patient au triage. RECEPTION : les frais sont créés quand l'accueil confirme l'identité ; Envoyer à la caisse, Assurance vérifiée (notée sur les frais) et Urgence, payer plus tard (différé avec motif et auteur, file non bloquée) sont conservés avec les frais. Le changement s'applique aux arrivées suivantes.",
+  "basis": "Owner decision 2026-12-20 (make the charge point configurable). The default was changed from TRIAGE to RECEPTION on 24 December 2026 because payment comes before triage: with TRIAGE the cashier had no fee to take until triage opened the visit. A hospital that stored a choice keeps it. TRIAGE: one fee per triage case at its ARRIVAL event (V486). RECEPTION charges one fee per arrival when reception confirms identity (M03 consultation.arrival.identified) and keeps reception's payment choice append-only (V1277). A patient taken straight into triage is charged there at both points, and one coming never has two fees; PostgreSQL refuses any other value.",
+  "helpEn": "TRIAGE: the fee is created when the patient arrives at triage. RECEPTION: the fee is created when reception confirms identity; Send to cashier, Insurance checked (noted on the fee) and Emergency pay later (deferred with reason and author, queue not held) are kept with the fee. A patient taken straight into triage is charged there. Changing it applies to arrivals after the change.",
+  "helpFr": "TRIAGE : les frais sont créés à l'arrivée du patient au triage. RECEPTION : les frais sont créés quand l'accueil confirme l'identité ; Envoyer à la caisse, Assurance vérifiée (notée sur les frais) et Urgence, payer plus tard (différé avec motif et auteur, file non bloquée) sont conservés avec les frais. Un patient pris directement au triage y est facturé. Le changement s'applique aux arrivées suivantes.",
   "web": {
    "read": "/api/billing-and-cashier/proxy/settings",
    "valuePath": "settings.key=consultation_fee_charge_point.value",
@@ -17516,7 +18043,7 @@
   "labelEn": "Longest wait, in seconds, between charge capture runs when nothing new was recorded",
   "labelFr": "Attente la plus longue, en secondes, entre deux captures des prestations quand rien de nouveau n'a été enregistré",
   "type": "INTEGER",
-  "default": 60,
+  "default": 20,
   "scope": "facility",
   "ownerService": "operations-core",
   "readApi": "GET /api/v1/operations/M19/facility-settings",
@@ -17526,7 +18053,7 @@
   "effect": "immediate",
   "state": "working",
   "clinical": false,
-  "basis": "Exponential back-off while idle (doubling from the interval) to cut database load on a quiet system (live incident 2026-12-20: capture polling kept PostgreSQL near 130% CPU). Default 60 s keeps a new arrival's consultation fee ready within about a minute; any new work resets to the interval.",
+  "basis": "Exponential back-off while idle (doubling from the interval) to cut database load on a quiet system (live incident 2026-12-20: capture polling kept PostgreSQL near 130% CPU). Default 20 s (60 s until 24 December 2026): the fee made at reception is on the cashier's desk before the patient has walked there; any new work resets to the interval.",
   "web": {
    "read": "/api/billing-and-cashier/proxy/settings",
    "valuePath": "settings.key=charge_capture_idle_max_seconds.value",
@@ -18924,6 +19451,58 @@
   }
  },
  {
+  "key": "claim_second_person_required",
+  "module": "M20",
+  "labelEn": "A second person approves claims",
+  "labelFr": "Une seconde personne approuve les demandes de remboursement",
+  "type": "BOOLEAN",
+  "default": false,
+  "scope": "facility",
+  "ownerService": "insurance-core",
+  "readApi": "GET /api/v1/insurance/registers/settings",
+  "writeApi": "POST /api/v1/insurance/registers/settings/proposals {key: claim_second_person_required, value} (decision: POST .../proposals/{id}/decision)",
+  "screenId": "M20-S02",
+  "permission": "m20:configure",
+  "effect": "immediate",
+  "approval": "two-person",
+  "clinical": false,
+  "basis": "Many hospitals have one insurance officer: with a second person required, no claim could leave. Off for a hospital that never decided; a hospital that decided m20_register_single_person_allowed before V1300 keeps that decision for claims until it decides this one. Covers only Approve for sending; the write-off of an appeal and the answer to one's own request keep their own rules. The setting in force is stamped on the step row and the database marks an approval of one's own work (self_approved).",
+  "state": "form_here",
+  "web": {
+   "read": "/api/insurance/proxy/register-settings",
+   "write": {
+    "path": "/api/insurance/proxy/register-setting-propose",
+    "secondPerson": true,
+    "fixed": {
+     "key": "claim_second_person_required"
+    },
+    "mayPath": "canEdit",
+    "whoEn": "Your job can see this value, not change it.",
+    "whoFr": "Votre poste peut voir cette valeur, pas la modifier.",
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "A second person approves claims",
+      "labelFr": "Une seconde personne approuve les demandes de remboursement",
+      "type": "boolean",
+      "currentPath": "settings.key=claim_second_person_required.value"
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 3,
+      "max": 300
+     }
+    ]
+   },
+   "valuePath": "settings.key=claim_second_person_required.value",
+   "screen": "form"
+  }
+ },
+ {
   "key": "payer_chase_days",
   "module": "M20",
   "labelEn": "Chase a payer after (days)",
@@ -18977,6 +19556,84 @@
     ]
    },
    "valuePath": "settings.key=payer_chase_days.value",
+   "screen": "form"
+  }
+ },
+ {
+  "key": "insurer_answer_recorder",
+  "module": "M20",
+  "labelEn": "Who records the insurer’s answer to a request",
+  "labelFr": "Qui enregistre la réponse de l’assureur à une demande",
+  "type": "enum",
+  "default": "FINANCE_MANAGER",
+  "options": [
+   "FINANCE_MANAGER",
+   "INSURANCE_OFFICER",
+   "EITHER"
+  ],
+  "scope": "facility",
+  "ownerService": "insurance-core",
+  "readApi": "GET /api/v1/insurance/registers/settings",
+  "writeApi": "POST /api/v1/insurance/registers/settings/proposals {key: insurer_answer_recorder, choice} (decision: POST .../proposals/{id}/decision)",
+  "screenId": "M20-S02",
+  "permission": "m20:configure",
+  "effect": "immediate",
+  "approval": "two-person",
+  "clinical": false,
+  "basis": "Owner, 24 December 2026: every decision is a configuration. The default is the rule until now: the finance manager. The insurance officer never records the answer to a request they wrote or sent, unless the hospital lets one person do both steps. Nobody proposes or approves a change that gives the step to themselves. The database checks the same rule and stamps for which job the answer was recorded (V1290).",
+  "state": "form_here",
+  "web": {
+   "read": "/api/insurance/proxy/register-settings",
+   "write": {
+    "path": "/api/insurance/proxy/register-setting-propose",
+    "secondPerson": true,
+    "fixed": {
+     "key": "insurer_answer_recorder"
+    },
+    "mayPath": "canEdit",
+    "whoEn": "Your job can see this value, not change it.",
+    "whoFr": "Votre poste peut voir cette valeur, pas la modifier.",
+    "fields": [
+     {
+      "name": "choice",
+      "labelEn": "Who records the insurer’s answer",
+      "labelFr": "Qui enregistre la réponse de l’assureur",
+      "type": "select",
+      "currentPath": "settings.key=insurer_answer_recorder.value",
+      "asText": true,
+      "required": true,
+      "options": [
+       "FINANCE_MANAGER",
+       "INSURANCE_OFFICER",
+       "EITHER"
+      ],
+      "optionLabels": {
+       "FINANCE_MANAGER": [
+        "The finance manager",
+        "Le responsable financier"
+       ],
+       "INSURANCE_OFFICER": [
+        "The insurance officer",
+        "L’agent des assurances"
+       ],
+       "EITHER": [
+        "Either of them",
+        "L’un ou l’autre"
+       ]
+      }
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 3,
+      "max": 300
+     }
+    ]
+   },
+   "valuePath": "settings.key=insurer_answer_recorder.value",
    "screen": "form"
   }
  },
@@ -19113,6 +19770,34 @@
     "base": "/api/operations/proxy/M21/facility-settings",
     "key": "two_signatures_above_minor"
    },
+   "screen": "module"
+  }
+ },
+ {
+  "key": "order_needs_budget",
+  "module": "M21",
+  "type": "INTEGER",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M21/facility-settings",
+  "writeApi": "POST /api/v1/operations/M21/facility-settings/{key}",
+  "screenId": "M21-S05",
+  "permission": "m21:configure",
+  "effect": "immediate",
+  "labelEn": "An order needs a budget of the department that pays (1 = yes, 0 = no: without a budget the order goes out and is marked)",
+  "labelFr": "Une commande exige un budget du service qui paie (1 = oui, 0 = non : sans budget la commande part et est signalée)",
+  "default": 0,
+  "min": 0,
+  "max": 1,
+  "basis": "Shortest real path (25 Dec 2026): a hospital that keeps no budgets yet can still buy, and the order says that no budget was set; a budget that exists is never exceeded. Budgetary control (commitment before order) is switched on by hospitals that budget per department",
+  "state": "working",
+  "web": {
+   "module": {
+    "base": "/api/operations/proxy/M21/facility-settings",
+    "key": "order_needs_budget"
+   },
+   "read": "/api/operations/proxy/M21/facility-settings",
+   "valuePath": "settings.key=order_needs_budget.value",
    "screen": "module"
   }
  },
@@ -19904,6 +20589,37 @@
   }
  },
  {
+  "key": "short_dated_acceptance",
+  "module": "M22",
+  "labelEn": "Who accepts a delivery that expires soon",
+  "labelFr": "Qui accepte une livraison qui périme bientôt",
+  "type": "CHOICE",
+  "default": "OTHER_PERSON_NAMED",
+  "allowed": [
+   "OTHER_PERSON_NAMED",
+   "OTHER_PERSON_CONFIRMS",
+   "RECEIVER_ALONE"
+  ],
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M22/facility-settings",
+  "writeApi": "POST /api/v1/operations/M22/facility-settings/{key}",
+  "screenId": "M22-S01",
+  "permission": "m22:configure",
+  "effect": "immediate",
+  "basis": "Owner decision, 24 December 2026: every decision is a setting. The default is the rule used until then: the receiver names another person. A reason is always written and expired goods are always refused; neither is part of the setting.",
+  "state": "working",
+  "web": {
+   "module": {
+    "base": "/api/operations/proxy/M22/facility-settings",
+    "key": "short_dated_acceptance"
+   },
+   "read": "/api/operations/proxy/M22/facility-settings",
+   "valuePath": "settings.key=short_dated_acceptance.value",
+   "screen": "module"
+  }
+ },
+ {
   "key": "count_frequency_a_days",
   "module": "M22",
   "labelEn": "Count A-class items at least every this many days",
@@ -20361,7 +21077,7 @@
   "labelEn": "Stock office approves a department stock request before picking (1 = yes, 0 = no: a submitted request goes straight to picking)",
   "labelFr": "Le magasin approuve une demande de stock avant la préparation (1 = oui, 0 = non : la demande part directement en préparation)",
   "type": "INTEGER",
-  "default": 1,
+  "default": 0,
   "min": 0,
   "max": 1,
   "scope": "facility",
@@ -20371,7 +21087,7 @@
   "screenId": "M22-S01",
   "permission": "m22:configure",
   "effect": "immediate",
-  "basis": "Drawn stock office rules (7-stock-office.html SET.requestApproval, shipped true): the shortest real path is doctor/department requests, the office approves (never the requester); stamped on the request at submit",
+  "basis": "Shortest real path (25 Dec 2026): a department asks and the store picks. The drawing (7-stock-office.html SET.requestApproval) shipped it on, but a hospital without a stores supervisor could then serve no request. A hospital switches the approval on; the requester never approves their own request; stamped on the request at submit",
   "state": "working",
   "web": {
    "module": {
@@ -20867,7 +21583,7 @@
   "effect": "immediate",
   "state": "working",
   "clinical": false,
-  "basis": "Shortest real path by default: the person who finishes, verifies or returns the equipment confirms the inspection by its reference; the independent verifier, the safety holds and the calibration in date stay. 1: evidence issued by the records office is needed first. Commissioning and calibration certificates always need it. Stamped on the record (records_office_proof_required) and checked by PostgreSQL (V1399).",
+  "basis": "Shortest real path by default: the person who finishes, verifies or returns the equipment confirms the inspection by its reference; the independent verifier, the safety holds and the calibration in date stay. 1: evidence issued by the records office is needed first. Commissioning has its own setting; calibration certificates always need it. Stamped on the record (records_office_proof_required) and checked by PostgreSQL (V1399).",
   "helpEn": "Off: the person who does the step confirms the inspection by its reference; another person still verifies the repair. On: the step waits until the records office has issued the evidence.",
   "helpFr": "Désactivé : la personne qui fait l'étape confirme l'inspection par sa référence ; une autre personne vérifie toujours la réparation. Activé : l'étape attend la preuve émise par le bureau des documents.",
   "web": {
@@ -20877,6 +21593,38 @@
    },
    "read": "/api/operations/proxy/M23/facility-settings",
    "valuePath": "settings.key=repair_proof_by_records_office.value",
+   "screen": "module"
+  }
+ },
+ {
+  "key": "commissioning_proof_by_records_office",
+  "module": "M23",
+  "labelEn": "The records office confirms the inspection before new equipment is put into service (1 = yes, 0 = no: the technician who records the tests does)",
+  "labelFr": "Le bureau des documents confirme l'inspection avant la mise en service d'un nouvel équipement (1 = oui, 0 = non : le technicien qui enregistre les essais le fait)",
+  "type": "INTEGER",
+  "default": 0,
+  "min": 0,
+  "max": 1,
+  "allowed": "1 (yes) or 0 (no)",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M23/facility-settings",
+  "writeApi": "POST /api/v1/operations/M23/facility-settings/{key}",
+  "screenId": "M23-S05",
+  "permission": "m23:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Shortest real path by default: the technician who records the tests of new equipment confirms them by their reference; accepting it for use stays a separate step. 1: evidence issued by the records office is needed first. Stamped on the record (records_office_proof_required) and checked by PostgreSQL (V1640).",
+  "helpEn": "Off: the technician who tests new equipment confirms the inspection by its reference. On: the step waits until the records office has issued the evidence.",
+  "helpFr": "Désactivé : le technicien qui essaie le nouvel équipement confirme l'inspection par sa référence. Activé : l'étape attend la preuve émise par le bureau des documents.",
+  "web": {
+   "module": {
+    "base": "/api/operations/proxy/M23/facility-settings",
+    "key": "commissioning_proof_by_records_office"
+   },
+   "read": "/api/operations/proxy/M23/facility-settings",
+   "valuePath": "settings.key=commissioning_proof_by_records_office.value",
    "screen": "module"
   }
  },
@@ -21640,6 +22388,36 @@
   }
  },
  {
+  "key": "staff_leave_approver",
+  "module": "M24",
+  "labelEn": "Who decides the leave of staff: HEAD (head of the department; the hospital director where there is no head; human resources always can) or HR (human resources only)",
+  "labelFr": "Qui décide des congés du personnel : HEAD (chef du service ; le directeur de l’hôpital s’il n’y a pas de chef ; les ressources humaines le peuvent toujours) ou HR (ressources humaines seulement)",
+  "type": "TEXT",
+  "default": "HEAD",
+  "min": 2,
+  "max": 8,
+  "scope": "facility",
+  "ownerService": "hr-payroll-core",
+  "readApi": "GET /api/v1/hr/facility-settings",
+  "writeApi": "POST /api/v1/hr/facility-settings/{key}",
+  "screenId": "M24-S03",
+  "permission": "m24:roster_manage",
+  "effect": "immediate",
+  "clinical": false,
+  "basis": "Owner order of 25 December 2026: the head of the department answers, otherwise the hospital director or human resources, never the person themselves. HEAD is a relationship to one department (or the assistant standing in), not a permission. Where no head is named, or the head is away and nobody stands in, the holder of m24:department_head_manage answers. The holder of m24:leave_decide always can. Nobody decides their own leave or a request they entered (Java and database, V1543).",
+  "allowed": "Pattern HEAD|HR",
+  "state": "working",
+  "web": {
+   "module": {
+    "base": "/api/hr/proxy/facility-settings",
+    "key": "staff_leave_approver"
+   },
+   "read": "/api/hr/proxy/facility-settings",
+   "valuePath": "settings.key=staff_leave_approver.value",
+   "screen": "module"
+  }
+ },
+ {
   "key": "pay_register_rounding_scale",
   "module": "M24",
   "labelEn": "Decimals kept in part-month and settlement amounts (0 for whole francs)",
@@ -21901,7 +22679,7 @@
   "labelEn": "Approval steps for a payroll run (2 = officer and director, 3 = officer, accountant and director)",
   "labelFr": "Étapes d’approbation d’une paie (2 = gestionnaire et directeur, 3 = gestionnaire, comptable et directeur)",
   "type": "INTEGER",
-  "default": 3,
+  "default": 2,
   "min": 2,
   "max": 3,
   "scope": "facility",
@@ -21912,7 +22690,7 @@
   "permission": "m24:roster_manage",
   "effect": "immediate",
   "clinical": false,
-  "basis": "Drawn default: officer, accountant, director.",
+  "basis": "Two steps by default: the officer prepares, the director approves, never the same person. The shipped jobs give the payroll approval to the director only, so a third step would leave every run waiting; a hospital with an accountant who checks chooses 3. Stamped on the run when it is sent (V1537).",
   "state": "working",
   "web": {
    "module": {
@@ -22746,6 +23524,37 @@
   }
  },
  {
+  "key": "exposure_report_reader",
+  "module": "M24",
+  "labelEn": "Who reads and treats blood exposure reports of staff: MEDICAL_DIRECTOR (medical director), HR (human resources) or EITHER",
+  "labelFr": "Qui lit et prend en charge les déclarations d’exposition au sang du personnel : MEDICAL_DIRECTOR (directeur médical), HR (ressources humaines) ou EITHER (l’un ou l’autre)",
+  "type": "TEXT",
+  "default": "MEDICAL_DIRECTOR",
+  "min": 2,
+  "max": 24,
+  "scope": "facility",
+  "ownerService": "hr-payroll-core",
+  "readApi": "GET /api/v1/hr/facility-settings",
+  "writeApi": "POST /api/v1/hr/facility-settings/{key}",
+  "screenId": "M24-S03",
+  "permission": "m24:roster_manage",
+  "effect": "immediate",
+  "approval": "two-person",
+  "clinical": true,
+  "allowed": "Pattern MEDICAL_DIRECTOR|HR|EITHER",
+  "basis": "Owner, 24 December 2026: every decision is a configuration. A needle injury needs medicine within hours and until now no job could treat the report. MEDICAL_DIRECTOR is the holder of m24:exposure_treat, HR the holder of m24:staff_approve. Only blood exposure reports, never another health record of staff. The person exposed never treats their own report, every reading is recorded, and nobody opens the reports for themselves. The separate setting hr_occupational_health_visible_to_hr still decides whether human resources may see them. The database checks the same rule (V1555).",
+  "state": "working",
+  "web": {
+   "module": {
+    "base": "/api/hr/proxy/facility-settings",
+    "key": "exposure_report_reader"
+   },
+   "read": "/api/hr/proxy/facility-settings",
+   "valuePath": "settings.key=exposure_report_reader.value",
+   "screen": "module"
+  }
+ },
+ {
   "key": "transport_handover_check",
   "module": "M25",
   "labelEn": "A patient is handed over only with their consent and the receiving hospital's acceptance (1 = yes, 0 = no)",
@@ -22803,6 +23612,36 @@
    },
    "read": "/api/operations/proxy/M25/facility-settings",
    "valuePath": "settings.key=register_single_person_allowed.value",
+   "screen": "module"
+  }
+ },
+ {
+  "key": "escalated_delay_second_person",
+  "module": "M25",
+  "labelEn": "A second person resolves an escalated delay (1 = yes, 0 = no)",
+  "labelFr": "Une seconde personne résout un retard escaladé (1 = oui, 0 = non)",
+  "type": "INTEGER",
+  "default": 0,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M25/facility-settings",
+  "writeApi": "POST /api/v1/operations/M25/facility-settings/{key} (two-person proposal, decision on .../proposals/{id}/decision)",
+  "screenId": "M25-S01",
+  "permission": "m25:dispatch",
+  "effect": "immediate",
+  "approval": "two-person",
+  "clinical": false,
+  "basis": "Owner rule: a check that blocks work is a setting whose default lets staff work. With one dispatcher, a delay that person escalated could never be closed. Covers only Resolve on an escalated delay (register exceptions, step a1 from ALERT), whatever register_single_person_allowed says; a report that was not escalated keeps the general rule. The value in force is stamped on the step row (single_person_allowed), which the database check of V920 reads; the history says when no second person was there.",
+  "state": "working",
+  "web": {
+   "module": {
+    "base": "/api/operations/proxy/M25/facility-settings",
+    "key": "escalated_delay_second_person"
+   },
+   "read": "/api/operations/proxy/M25/facility-settings",
+   "valuePath": "settings.key=escalated_delay_second_person.value",
    "screen": "module"
   }
  },
@@ -23035,6 +23874,34 @@
   }
  },
  {
+  "key": "allergies_in_words_accepted",
+  "module": "M26",
+  "labelEn": "A person may confirm a diet against allergies written in words (1: yes, 0: only allergies with a code)",
+  "labelFr": "Une personne peut confirmer un régime d’après des allergies écrites en mots (1 : oui, 0 : seulement les allergies codées)",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "nutrition-core",
+  "readApi": "GET /api/v1/nutrition/facility-settings",
+  "writeApi": "POST /api/v1/nutrition/facility-settings/{key}",
+  "screenId": "M26-S03",
+  "permission": "m26:settings_manage",
+  "effect": "immediate",
+  "basis": "An allergy without a code in the kitchen's list is never taken as no allergy. With 1 the kitchen reads it in the words of the record, and the person who approves the diet confirms that version; the words are kept on the order and any new version of the allergies stops the meals. With 0 such a patient gets no diet order until every allergy has a code.",
+  "state": "working",
+  "web": {
+   "module": {
+    "base": "/api/nutrition/proxy/facility-settings",
+    "key": "allergies_in_words_accepted"
+   },
+   "read": "/api/nutrition/proxy/facility-settings",
+   "valuePath": "settings.key=allergies_in_words_accepted.value",
+   "screen": "module"
+  }
+ },
+ {
   "key": "incident_escalation_roles",
   "module": "M26",
   "labelEn": "Roles a delivery incident can be escalated to",
@@ -23179,6 +24046,34 @@
    },
    "read": "/api/nutrition/proxy/facility-settings",
    "valuePath": "settings.key=diet_order_people.value",
+   "screen": "module"
+  }
+ },
+ {
+  "key": "meal_dispatch_people",
+  "module": "M26",
+  "labelEn": "People needed to let a meal leave the kitchen (1: the person who planned it may allow it; never the person who cooked it)",
+  "labelFr": "Personnes nécessaires pour autoriser le départ d’un repas (1 : la personne qui l’a planifié peut l’autoriser ; jamais celle qui l’a préparé)",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 1,
+  "max": 2,
+  "scope": "facility",
+  "ownerService": "nutrition-core",
+  "readApi": "GET /api/v1/nutrition/facility-settings",
+  "writeApi": "POST /api/v1/nutrition/facility-settings/{key}",
+  "screenId": "M26-S03",
+  "permission": "m26:settings_manage",
+  "effect": "immediate",
+  "basis": "Owner's rule of 22 December 2026: nobody waits for a second person unless the hospital asks for one. Before, a hospital with one dietitian could send no meal out. The cook never allows their own meal; the allergy checks are unchanged",
+  "state": "working",
+  "web": {
+   "module": {
+    "base": "/api/nutrition/proxy/facility-settings",
+    "key": "meal_dispatch_people"
+   },
+   "read": "/api/nutrition/proxy/facility-settings",
+   "valuePath": "settings.key=meal_dispatch_people.value",
    "screen": "module"
   }
  },
@@ -24843,6 +25738,32 @@
   }
  },
  {
+  "key": "m30.governance.decider",
+  "module": "M30",
+  "labelEn": "Who decides the clinical governance reviews",
+  "labelFr": "Qui décide des revues de gouvernance clinique",
+  "type": "enum",
+  "default": "MEDICAL_DIRECTOR",
+  "options": [
+   "MEDICAL_DIRECTOR",
+   "HOSPITAL_DIRECTOR",
+   "EITHER"
+  ],
+  "scope": "facility",
+  "ownerService": "clinical-content-core",
+  "readApi": "GET /api/v1/content/governance/settings",
+  "writeApi": "POST /api/v1/content/governance/settings",
+  "screenId": "M29-S01",
+  "permission": "m30:governance_settings",
+  "effect": "immediate",
+  "basis": "Owner, 24 December 2026: every decision is a configuration. The medical director by default. Whoever sent a review in never decides it, and the person who changes this setting may not give the decision to themselves. The database checks the same rule and stamps for which job it was decided (V563).",
+  "state": "working",
+  "web": {
+   "screen": "governance",
+   "read": "/api/content/proxy/governance/settings"
+  }
+ },
+ {
   "key": "m31.templateDefinitions",
   "module": "M31",
   "labelEn": "Document templates",
@@ -24945,6 +25866,36 @@
    },
    "read": "/api/operations/proxy/M31/facility-settings",
    "valuePath": "settings.key=admin_step_second_person.value",
+   "screen": "module"
+  }
+ },
+ {
+  "key": "usual_documents_keep_months",
+  "module": "M31",
+  "labelEn": "How long documents written on the usual templates are kept (months)",
+  "labelFr": "Durée de conservation des documents rédigés sur les modèles usuels (mois)",
+  "type": "INTEGER",
+  "default": 240,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/facility-settings",
+  "writeApi": "POST /api/v1/operations/M31/facility-settings/{key}",
+  "screenId": "M31-S05",
+  "permission": "m31:configure",
+  "effect": "next preparation",
+  "state": "working",
+  "clinical": false,
+  "basis": "Twenty years, the usual length for a hospital record. Read when the usual templates are prepared; the second person approves the value with the set (UsualTemplates).",
+  "min": 12,
+  "max": 1200,
+  "allowed": "Whole number of months, 12 to 1200",
+  "web": {
+   "module": {
+    "base": "/api/operations/proxy/M31/facility-settings",
+    "key": "usual_documents_keep_months"
+   },
+   "read": "/api/operations/proxy/M31/facility-settings",
+   "valuePath": "settings.key=usual_documents_keep_months.value",
    "screen": "module"
   }
  },
@@ -27471,13 +28422,16 @@
    "valuePath": "workByJobAllowed",
    "write": {
     "path": "/api/diagnoses/proxy/settings/work-by-job",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
       "name": "workByJobAllowed",
       "labelEn": "Staff may work by their approved job (tick = on)",
       "labelFr": "Le personnel peut exercer selon son poste approuvé (coché = activé)",
-      "type": "boolean"
+      "type": "boolean",
+      "offEn": "Doses and doctors' signatures stop at once for everybody whose registration is not yet recorded and checked. Laboratory results wait too.",
+      "offFr": "Les doses et les signatures des médecins s’arrêtent aussitôt pour toute personne dont l’inscription n’est pas encore enregistrée et vérifiée. Les résultats de laboratoire attendent aussi."
      },
      {
       "name": "reasonCode",
@@ -28359,6 +29313,7 @@
    "valuePath": "rule",
    "write": {
     "path": "/api/operations/proxy/connectors/M37/settings/critical-acknowledgement-note",
+    "secondPerson": false,
     "method": "PUT",
     "versionFrom": "revision",
     "versionName": "expectedRevision",
@@ -28422,6 +29377,7 @@
    "valuePath": "jobs",
    "write": {
     "path": "/api/operations/proxy/connectors/M37/settings/urgent-alert-receivers",
+    "secondPerson": false,
     "method": "PUT",
     "versionFrom": "revision",
     "versionName": "expectedRevision",
@@ -28485,7 +29441,7 @@
   "screenId": "M37-S03",
   "permission": "m37:approve",
   "effect": "immediate",
-  "basis": "The people of these jobs who are on the rota HR published receive the alert; when the rota names none of them, every holder does. The other alert roles are set on the same page, and so are who answers patients' messages (PATIENT_PORTAL_DESK, as installed the records officer), who reviews a critical limit (CRITICAL_LIMIT_REVIEWER, the medical director) and the jobs of each announcement group (STAFF_ and its code). Stored in notification_settings.role_jobs (V1333), audited by the V194 trigger.",
+  "basis": "The people of these jobs who are on the rota HR published receive the alert; when the rota names none of them, every holder does. The other alert roles are set on the same page, and so are who answers patients' messages (PATIENT_PORTAL_DESK, as installed the records officer), who reviews a critical limit (CRITICAL_LIMIT_REVIEWER, the medical director), who receives a price request of imaging (IMAGING_PRICE_REVIEWER, the finance manager) and the jobs of each announcement group (STAFF_ and its code). Stored in notification_settings.role_jobs (V1333), audited by the V194 trigger.",
   "helpEn": "Choose the jobs, not the people: the published rota decides who is on duty.",
   "helpFr": "Choisissez des postes, pas des personnes : le planning publié décide qui est de garde.",
   "table": "medicuria_operations.notification_settings",

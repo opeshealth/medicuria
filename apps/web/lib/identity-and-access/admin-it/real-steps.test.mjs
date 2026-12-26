@@ -25,7 +25,7 @@ function app(answers = {}, noted = []) {
   };
   let n = 0;
   const stubs = [
-    [/facility-configuration\/api$/, {call: operations, OperationsError}], [/^\.\.\/\.\.\/client$|\/identity-and-access\/client$/, {call: access, SCREENS: "screens"}],
+    [/facility-configuration\/api$/, {call: operations, OperationsError}], [/^\.\/client(\.ts)?$|^\.\.\/\.\.\/client$|\/identity-and-access\/client$/, {call: access, SCREENS: "screens"}],
     [/facility-profile$/, {showDate: v => String(v).slice(0, 10), showTime: v => String(v), facilityToday: () => "2026-12-24", facilityInstant: (d, t) => d + "T" + t + ":00.000Z", facilityCurrencyCode: () => "XAF"}],
     [/state-words$/, {stateWord: (_l, x) => String(x ?? "")}], [/viewer-access$/, {mayRead: () => true}], [/\/uuid$/, {uuidV4: () => "id-" + ++n}],
     [/billing-and-cashier\/client$/, {call: access}], [/access-people$/, {readPeople: async () => new Map(at("people") ?? [])}],
@@ -91,11 +91,49 @@ test("a list the form needs that was not read stops the form with a reason", asy
   assert.deepEqual(await app().B.privileges.create.load(), {code: "list_not_read"});
 });
 
-test("a drawn form with no service says Record only; a request for access gives nothing yet, so it says so too", () => {
+test("an empty procedure list is said as such, not as a list that could not be read", async () => {
+  const people = [["p1", "Awa Test"]];
+  assert.deepEqual(await app({people, procedures: {items: []}}).B.privileges.create.load(), {code: "no_procedures"});
+  assert.deepEqual(await app({people}).B.privileges.create.load(), {code: "list_not_read"});
+  assert.equal(app().load(path.join(here, "refusals.ts")).SAYS.no_procedures?.length, 2);
+});
+
+test("the lines added to an incident are read back for its history, newest first", async () => {
+  const line = (text, at, kind = "NOTE") => ({kind, text, actorId: "p1", at});
+  const {B} = app({"incidents/i1": {id: "i1", timeline: [line("Printer checked", "2026-12-24T08:00:00Z"), line("Printer replaced", "2026-12-24T09:00:00Z")]}});
+  const read = await B.incidents.history("i1", ctx);
+  assert.deepEqual(read.map(l => [l.by, l.what, l.note]), [["who:p1", "Added to the timeline", "Printer replaced"], ["who:p1", "Added to the timeline", "Printer checked"]]);
+  assert.deepEqual(await B.incidents.history("gone", ctx), []);
+});
+
+test("a noted room keeps one language after its last step is read", async () => {
+  const noted = [{recordRef: "r1", step: "start", toState: "DRAFT", values: {code: "CR1", name: "Room 1", parent: "Medicine|Médecine"}, actorId: "p1", recordedAt: "2026-12-24T08:00:00Z"}];
+  const {B} = app({"M29/hierarchy": {nodes: []}}, noted);
+  assert.equal((await rows(B.locations))[0].v.parent, "Medicine");
+  assert.equal((await rows(B.locations, {...ctx, lang: "fr"}))[0].v.parent, "Médecine");
+});
+
+test("Request access asks the identity service for the rights of one job for some days; a retry is the same request", async () => {
+  const lists = {people: [["p1", "Awa Test"]], "staff-jobs": {jobs: [{code: "nurse", name_en: "Nurse", name_fr: "Infirmier", permissions: ["m1:read", "m2:write"]}]}, "my-authorities": {requestsAddToJob: true}};
+  const {B, sent} = app({...lists, "POST requests": {ok: false, status: 0, code: "grant_admin_unavailable"}});
+  const form = await B.requests.create.load(), pick = k => form.fields.find(f => f.k === k).opts;
+  const v = {who: pick("who"), what: pick("what"), why: "covers the night shift", days: "3"};
+  assert.equal(B.requests.create.recordOnly, undefined);
+  assert.equal(B.requests.create.check(v, ctx), null);
+  assert.equal(B.requests.create.check({...v, days: "0"}, ctx), "days");
+  assert.equal(B.requests.create.check({...v, why: "no"}, ctx), "reason");
+  await B.requests.create.run(v, ctx); await B.requests.create.run(v, ctx);
+  assert.equal(sent.length, 2); assert.deepEqual(sent[0], sent[1]);
+  const b = sent[0].body;
+  assert.deepEqual([sent[0].path, b.actorId, b.permissions, b.reason], ["requests", "p1", ["m1:read", "m2:write"], "covers the night shift"]);
+  assert.equal(Date.parse(b.validUntil) - Date.parse(b.shiftFrom), 3 * 86400000);
+  assert.deepEqual(await app({...lists, "my-authorities": {}}).B.requests.create.load(), {code: "not_supported"});
+});
+
+test("a drawn form with no service says Record only", () => {
   const {B} = app();
-  for (const page of ["requests", "templates"]) assert.equal(B[page].create.recordOnly, true, page);
-  assert.ok(B.requests.create.recordOnlyWhy[0] && B.requests.create.recordOnlyWhy[1]);
-  for (const page of ["facility", "locations", "services", "publications", "privileges", "reviews"]) assert.ok(!B[page].create.recordOnly, page);
+  assert.equal(B.templates.create.recordOnly, true);
+  for (const page of ["requests", "facility", "locations", "services", "publications", "privileges", "reviews"]) assert.ok(!B[page].create.recordOnly, page);
 });
 
 test("the four hospital set-up forms make a real draft", async () => {

@@ -28,6 +28,13 @@ public final class PatientRecordNumbers {
   }
   return out;
  }
+ /** The patient with exactly this hospital number, or null when the caller's facility holds none. */
+ public static UUID patientOf(Connection c,String number) throws SQLException {
+  try(PreparedStatement s=c.prepareStatement("SELECT patient_id FROM patient_hospital_numbers WHERE patient_number=?")){
+   s.setQueryTimeout(5);s.setString(1,number);
+   try(ResultSet r=s.executeQuery()){return r.next()?r.getObject(1,UUID.class):null;}
+  }
+ }
  /** The number of one patient, or null when this facility does not hold the patient. */
  public static String of(Connection c,UUID patient) throws SQLException {
   return patient==null?null:of(c,List.of(patient)).get(patient);

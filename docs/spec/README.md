@@ -1,8 +1,10 @@
 # Medicuria specification
 
-**Version 1.2, checked against the code on 24 December 2026.** For the owner's review.
+**New here? Read [START-HERE.md](START-HERE.md): one page that leads to all the others in order.**
 
-The specification says what the system is. What is running today, and what happens next, is in the [handover](../handover/HANDOVER-2026-12-13.md).
+**Version 1.3, checked against the code on 24 December 2026.** For the owner's review.
+
+The specification says what the system is. What is running today is in the [handover](../handover/HANDOVER-2026-12-13.md); what comes next is in the [finish list](../handover/FINISH-LIST-2026-12-24.md).
 
 This folder is the one current specification of Medicuria: what we build, how it is built, and what each module must do. It replaces the many older specification documents as the place where decisions are written down. The older documents stay available as reference (see [archive-map.md](archive-map.md)).
 
@@ -22,9 +24,11 @@ When two documents disagree, the higher one wins. When this folder is silent, th
 
 | File | What it covers |
 |---|---|
+| [START-HERE.md](START-HERE.md) | The way in, in reading order |
 | [00-product.md](00-product.md) | What Medicuria is, for whom, decisions of the owner, scope |
 | [01-architecture.md](01-architecture.md) | Services, databases, web app, phones, hand-offs, with diagrams |
 | [PLATFORM.md](../architecture/PLATFORM.md), [MODULE-MAP.md](../architecture/MODULE-MAP.md) | Beside this folder: which programs run and call each other, and where the code of each module is |
+| [HOW-MODULES-TALK.md](../architecture/HOW-MODULES-TALK.md) | Beside this folder: what each department sends to the next, how fast, and what happens when it fails |
 | [02-api.md](02-api.md) | Contract rules and the list of all contracts |
 | [03-ui.md](03-ui.md) | The one design system |
 | [04-configuration.md](04-configuration.md) | Settings: where they are changed, the rules that can be switched, the fixed rules |
@@ -36,16 +40,13 @@ When two documents disagree, the higher one wins. When this folder is silent, th
 | [10-how-to-change.md](10-how-to-change.md) | Add a screen, an endpoint, a migration, a setting, a test |
 | [11-glossary.md](11-glossary.md) | Words |
 | [12-not-built-not-proven.md](12-not-built-not-proven.md) | What is missing or untested |
+| [13-how-to-work-here.md](13-how-to-work-here.md) | One folder, one list, the order of a piece of work |
 | [archive-map.md](archive-map.md) | Where the content of older documents went |
 | [../workflows/](../workflows/README.md) | How people work, step by step |
 
-**Where to start**
+The hospital's IT person reads 00, 09, 07, 04 and 12. Hospital staff read the [workflows](../workflows/README.md).
 
-- New developer: 00, 01, the module table, 10. Then [the code tour](../handover/LEARN-THE-CODE.md).
-- The hospital's IT person: 00, 09, 07, 04, 12.
-- Hospital staff: the [workflows](../workflows/README.md).
-
-Approved feature specifications still live in `docs/specs/` (job roles, emergency access, advanced audit log, staff ID and PIN). They move to `docs/spec/features/` in a later step; until then they are part of this specification as they are.
+Approved feature specifications still live in `docs/specs/` (job roles, emergency access, advanced audit log, staff ID and PIN). They are part of this specification as they are.
 
 ## How to change the specification
 
@@ -60,7 +61,7 @@ Approved feature specifications still live in `docs/specs/` (job roles, emergenc
 
 The extracted requirement ledger is kept, not retyped:
 
-- `registers/acceptance/specifications/*.json`: 1,112 module requirements quoted from architecture v2.1 and UI/UX v1.1, 72 platform items, and 8 process rules.
+- `registers/acceptance/specifications/*.json`: 1,114 module requirements quoted from architecture v2.1 and UI/UX v1.1, 72 platform items, and 8 process rules.
 - `registers/acceptance/modules/*.json`: 1,857 tracked acceptance items, all unverified on 24 December 2026.
 - `registers/canonical-screens.json`: 273 screens.
 

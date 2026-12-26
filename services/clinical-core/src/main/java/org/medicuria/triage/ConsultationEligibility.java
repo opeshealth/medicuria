@@ -139,57 +139,67 @@ public final class ConsultationEligibility implements ClinicalOutboxDispatcher.S
   var r=rules;
   var in=new Rules(WorkflowRules.enforced(r,a,WorkflowRule.TRIAGE_TRIAGE_BEFORE_CONSULTATION),
    WorkflowRules.enforced(r,a,WorkflowRule.TRIAGE_SIGNED_ASSESSMENT_BEFORE_CONSULTATION),WorkflowRules.enforced(r,a,WorkflowRule.TRIAGE_PAYMENT_BEFORE_CONSULTATION));
-  return decide(false,c,highest(a,priority),()->deferred(a,e.patient(),e.pointId())?DEFERRED:clearance(a,e.patient(),e.pointId(),c.id()),in);
- }
- /**
-  * The M19 clearance for this visit. When the hospital charges the consultation fee at reception (M19 setting consultation_fee_charge_point =
-  * RECEPTION, owned by operations), M19 keys the visit by the identified arrival's id; M03 cannot read that setting across the module boundary,
-  * so it asks for the arrival first and falls back to the triage case (charge point TRIAGE) when M19 knows no such visit (UNAVAILABLE or NO_ACCOUNT).
-  */
- private TriagePaymentClearance.Answer clearance(TrustedAccessContext a,UUID patient,UUID point,UUID caseId){
-  UUID arrival=null;
-  try{
-   java.sql.Timestamp since=java.sql.Timestamp.from(clock.instant().minus(period(a)));
-   arrival=read(a,c->SafetySql.one(c,"SELECT arrival_id FROM consultation_arrivals WHERE patient_id=? AND point_id=? AND state='REGISTERED' AND recorded_at>=? ORDER BY recorded_at DESC LIMIT 1",
-    r->r.getObject(1,UUID.class),patient,point,since).orElse(null));
-  }catch(RuntimeException unreadable){arrival=null;}
-  if(arrival!=null){
-   var byArrival=payment.current(a,patient,arrival);
-   // NO_ACCOUNT by arrival id means M19 holds no reception-charged visit for it (charge point TRIAGE, the default), so the triage case decides.
-   // Treating it as final would hold every default-hospital patient at the cashier even after paying at triage.
-   if(byArrival!=null&&!TriagePaymentClearance.Answer.UNAVAILABLE.state().equals(byArrival.state())&&!"NO_ACCOUNT".equals(byArrival.state()))return byArrival;
-  }
-  return payment.current(a,patient,caseId);
+  return decide(false,c,highest(a,priority),()->atTriage().current(a,e.patient(),c.id()),in);
  }
  /** The payment answer for an emergency visit whose payment reception deferred (V1152): cleared for the queue, labelled so the cashier still collects. */
  static final TriagePaymentClearance.Answer DEFERRED=new TriagePaymentClearance.Answer("EMERGENCY_PAYMENT_DEFERRED",true,null);
  /**
-  * True when the patient has a live arrival at this point, recent within the hold period, whose payment was deferred as an emergency. The deferral
-  * is the stamp the database wrote at identification (setting reception.emergency_visit_bypasses_payment, default on), never this caller's
-  * opinion. It replaces only the payment answer: triage and the signed assessment are still required above. Unreadable: not deferred.
-  */
- private boolean deferred(TrustedAccessContext a,UUID patient,UUID point){
-  try{
-   java.sql.Timestamp since=java.sql.Timestamp.from(clock.instant().minus(period(a)));
-   return read(a,c->SafetySql.one(c,"SELECT 1 FROM consultation_arrivals WHERE patient_id=? AND point_id=? AND payment_deferred AND state='REGISTERED' AND recorded_at>=? LIMIT 1",
-    r->1,patient,point,since).isPresent());
-  }catch(RuntimeException unreadable){return false;}
- }
- /**
-  * The payment answer for the routine call at the triage desk. A visit whose payment reception deferred as an emergency is called without the
-  * cashier, as the consultation queue already admits it; every other visit gets billing's own answer. Only the patient's latest live arrival
-  * decides, so an earlier emergency never clears a later visit. Unreadable: billing decides.
+  * The payment answer of one visit, for the routine call at the triage desk and for the doctor's queue, whichever consultation point the nurse
+  * chooses. A visit whose payment reception deferred as an emergency goes on without the cashier; every other visit gets billing's own answer.
+  * Unreadable: billing's answer for the case decides.
   */
  public TriagePaymentClearance atTriage(){
   return (a,patient,caseId)->{
-   boolean deferred;
-   try{
-    java.sql.Timestamp since=java.sql.Timestamp.from(clock.instant().minus(period(a)));
-    deferred=read(a,c->SafetySql.one(c,"SELECT payment_deferred FROM consultation_arrivals WHERE patient_id=? AND state='REGISTERED' AND recorded_at>=? ORDER BY recorded_at DESC LIMIT 1",
-     r->r.getBoolean(1),patient,since).orElse(false));
-   }catch(RuntimeException unreadable){deferred=false;}
-   return deferred?DEFERRED:payment.current(a,patient,caseId);
+   VisitArrival arrival;
+   try{arrival=arrivalOf(a,patient,caseId);}catch(RuntimeException unreadable){arrival=null;}
+   if(arrival!=null&&arrival.deferred())return DEFERRED;
+   UUID id=arrival==null?null:arrival.id();
+   return heldUnlessDeferred(visitFee(caseId,id,()->load(a,patient,id)!=null,ref->payment.current(a,patient,ref)));
   };
+ }
+ /**
+  * Billing answers PAY_LATER from what reception wrote; whether an emergency may pay later is this hospital's rule, stamped on the arrival (V1152).
+  * Asked only for a visit without that stamp: the rule is off, so the patient passes the cashier first. A paid visit is answered PAID and goes on.
+  */
+ static TriagePaymentClearance.Answer heldUnlessDeferred(TriagePaymentClearance.Answer answer){
+  return answer!=null&&"PAY_LATER".equals(answer.state())?new TriagePaymentClearance.Answer("UNPAID",false,null):answer;
+ }
+ /** The arrival a triage case belongs to, and whether reception deferred its payment as an emergency (the stamp the database wrote, V1152). */
+ record VisitArrival(UUID id,boolean deferred){}
+ /**
+  * The arrival of this very case, or else the patient's latest one within the hold period, at any point. Only that one is looked at: an older arrival
+  * never answers for a later visit. Null when a doctor has already finished a consultation of it for another case: that visit is over.
+  * A consultation that belongs to another arrival of the patient does not count.
+  */
+ private VisitArrival arrivalOf(TrustedAccessContext a,UUID patient,UUID caseId){
+  java.sql.Timestamp since=java.sql.Timestamp.from(clock.instant().minus(period(a)));
+  return read(a,c->SafetySql.one(c,"SELECT v.arrival_id,v.payment_deferred,EXISTS (SELECT 1 FROM consultation_queue_entries e WHERE e.tenant_id=v.tenant_id AND e.facility_id=v.facility_id "
+    +"AND e.patient_id=v.patient_id AND e.state='COMPLETED' AND e.queued_at>=v.recorded_at AND e.triage_case_id IS DISTINCT FROM ?::uuid "
+    +"AND NOT EXISTS (SELECT 1 FROM consultation_arrivals o WHERE o.tenant_id=v.tenant_id AND o.facility_id=v.facility_id AND o.arrival_id=e.triage_case_id AND o.arrival_id<>v.arrival_id)) "
+    +"FROM consultation_arrivals v WHERE v.patient_id=? AND v.state='REGISTERED' AND v.recorded_at>=? ORDER BY (v.arrival_id=?::uuid) DESC,v.recorded_at DESC LIMIT 1",
+   r->r.getBoolean(3)?Optional.<VisitArrival>empty():Optional.of(new VisitArrival(r.getObject(1,UUID.class),r.getBoolean(2))),
+   caseId.toString(),patient,since,caseId.toString()).flatMap(x->x).orElse(null));
+ }
+ /**
+  * Billing's answer for the case. Only when the case has no fee of its own (NO_ACCOUNT) does the fee reception charged on its arrival decide (charge
+  * point RECEPTION, a case opened apart from the arrival). An arrival that has a triage case of its own pays for that case, never for this one:
+  * billing charges this one itself.
+  */
+ static TriagePaymentClearance.Answer visitFee(UUID caseId,UUID arrival,java.util.function.BooleanSupplier hasOwnCase,Function<UUID,TriagePaymentClearance.Answer> fee){
+  var byCase=fee.apply(caseId);
+  if(byCase==null||!NO_ACCOUNT.equals(byCase.state())||arrival==null||arrival.equals(caseId))return byCase;
+  try{if(hasOwnCase.getAsBoolean())return byCase;}catch(RuntimeException unreadable){return byCase;}
+  var byArrival=fee.apply(arrival);
+  return byArrival==null||NO_ACCOUNT.equals(byArrival.state())||TriagePaymentClearance.Answer.UNAVAILABLE.state().equals(byArrival.state())?byCase:byArrival;
+ }
+ private static final String NO_ACCOUNT="NO_ACCOUNT";
+ /**
+  * The payment answer reception's list shows for an arrival. A hospital that does not ask for payment before the consultation sends nobody to the
+  * cashier first: the fee is still charged, and billing is not asked here.
+  */
+ public TriagePaymentClearance atReception(){
+  return (a,patient,arrival)->WorkflowRules.enforced(rules,a,WorkflowRule.TRIAGE_PAYMENT_BEFORE_CONSULTATION)?heldUnlessDeferred(payment.current(a,patient,arrival))
+   :new TriagePaymentClearance.Answer("NOT_REQUIRED",true,"rule-off:triage.payment_before_consultation");
  }
  /**
   * Whether the triage desk holds this patient for the cashier now: an open routine case not called yet, whose call would be refused because

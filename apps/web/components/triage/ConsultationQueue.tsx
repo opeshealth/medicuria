@@ -9,7 +9,7 @@ import {queueNumberText,rowIdentified} from "../../lib/consultation/patient-summ
 import {rowFacts,waitParts,waitPhrase} from "../../lib/consultation/queue-row-words.mjs";
 import {ArrowRightLeft,CalendarPlus,CheckCheck,ChevronLeft,ChevronRight,CircleAlert,ClipboardList,ClipboardPlus,Clock,CreditCard,Dot,EllipsisVertical,Eye,FileHeart,FlaskConical,FolderOpen,IdCard,Info,LogIn,MessageSquare,MousePointerClick,PhoneCall,PhoneMissed,Pill,MessagesSquare,Play,Plus,RefreshCw,Send,Siren,Stethoscope,TriangleAlert,CornerUpLeft,User,UserCheck,Users,UserX,X,type LucideIcon} from "lucide-react";
 import {newIntentKey} from "../../lib/clinical-bff";
-import {postQueueAction,QUEUE_API} from "../../lib/consultation/queue-client";
+import {isLastConsultPress,newConsultPress,postQueueAction,QUEUE_API} from "../../lib/consultation/queue-client";
 import {focusAfterAction,holdQueueRows,queueCommand,queueWait,refusalReason,rowAction,sameCommand,sendQueueCommand,type QueueAction,type QueueChange,type QueueCommand,type QueueRefusal} from "../../lib/consultation/queue-commands.mjs";
 import {frenchRoleTitle} from "../../lib/app-shell/role-titles-fr.mjs";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
@@ -365,10 +365,12 @@ export function ConsultationQueue({lang,onRead,reload,headerAction,otherDay=fals
   return allowed;
  }
 
+ const live=useRef(true);
+ useEffect(()=>{live.current=true;window.addEventListener("medicuria:navigation-intent",newConsultPress);return()=>{live.current=false;window.removeEventListener("medicuria:navigation-intent",newConsultPress);};},[]);
  /** Sends one command. A lost reply is repeated once with the identical request; clinical-core answers a repeat with the first answer. */
  async function send(entry:Entry,command:QueueCommand){
   if(sending.current)return;
-  const action=command.body.action;
+  const action=command.body.action,press=newConsultPress();
   sending.current=true;setBusy(entry.entryId+":"+action);setNotice(null);setSaid({code:"sending",action,entry});
   kept.current={command,entry};
   wantFocus.current={entryId:entry.entryId,before:shown.rows,part:"main"};
@@ -376,17 +378,34 @@ export function ConsultationQueue({lang,onRead,reload,headerAction,otherDay=fals
   if(outcome.kind!=="unreachable")kept.current=null;
   const done=outcome.kind==="done";
   // The queue is read again after every answer, so a refusal or a changed ticket is shown against the current list.
-  const fresh=await load(done&&(action==="COMPLETE"||action==="REMOVE"||action==="SEND_TO")?entry.entryId:undefined);sending.current=false;setBusy("");
+  let fresh=await load(done&&(action==="COMPLETE"||action==="REMOVE"||action==="SEND_TO")?entry.entryId:undefined);
+  // On a slow minute the first read can fail as well, or come before the start is seen: a lost START is looked for up to three times more.
+  const startedByMe=(e:Entry|null|undefined)=>!!me&&e?.state==="IN_CONSULTATION"&&e.startedBy?.toLowerCase()===me.toLowerCase();
+  for(let n=0;n<3&&live.current&&action==="START"&&outcome.kind==="unreachable"&&me&&fresh?.entries.find(e=>e.entryId===entry.entryId)?.state!=="IN_CONSULTATION";n++){
+   await new Promise(done=>setTimeout(done,2000));
+   fresh=await load()??fresh;
+  }
+  // The doctor left the page meanwhile: nothing is shown here any more, and nobody is handed to the page they are on now.
+  if(!live.current)return;
+  sending.current=false;setBusy("");
   setFinishing(null);setStepping(null);
   // A finished consultation moves to "Completed".
   if(done&&(action==="COMPLETE"||action==="SEND_TO")&&!onPage)void readLater();
+  // The doctor pressed something else meanwhile: that press wins, and this patient stands under "In consultation".
+  const opens=isLastConsultPress(press);
   if(done){
-   setRemoving("");setReason("");setReasonMissing(false);setSaid({code:"done",action,entry});
-   if(action==="START"&&prepareChart(entry,{encounterId:outcome.receipt.encounterId})){wantFocus.current=null;setGo(CLINICAL_WORKSPACE_ROUTE);}
+   setRemoving("");setReason("");setReasonMissing(false);setSaid(action!=="START"||opens?{code:"done",action,entry}:null);
+   if(action==="START"&&opens&&prepareChart(entry,{encounterId:outcome.receipt.encounterId})){wantFocus.current=null;setGo(CLINICAL_WORKSPACE_ROUTE);}
    return;
   }
   // The sentence depends on what the queue says now: the ticket as read after the answer, none when it has left, unknown when unread.
   const after=fresh?fresh.entries.find(e=>e.entryId===entry.entryId)??null:undefined;
+  // The answer was lost but the queue shows this patient in consultation with this very doctor: the press worked, so the consultation opens as it would have.
+  if(action==="START"&&outcome.kind==="unreachable"&&after&&startedByMe(after)){
+   kept.current=null;setSaid(opens?{code:"done",action,entry}:null);
+   if(opens&&prepareChart(after,{encounterId:after.encounterId??null})){wantFocus.current=null;setGo(CLINICAL_WORKSPACE_ROUTE);}
+   return;
+  }
   const why=refusalReason(outcome,after,me);
   setSaid(null);setNotice(why===""?null:{reason:why,action,entry});
  }
@@ -582,7 +601,7 @@ export function ConsultationQueue({lang,onRead,reload,headerAction,otherDay=fals
           {/* One main button per row (drawing 2026-12-13): Attend (the queue's START) while waiting or called, Resume consultation for the clinician who started it. Drawn with its word only. */}
           {main==="call"&&<RowButton className={"button-open "+q.attend} icon={Play} main describedBy={nameId} pressed={busy===key("START")} blocked={blocked("START")} onPress={event=>press(event,e,"START")}>{t.attend}</RowButton>}
           {main==="start"&&<RowButton className={"button-open "+q.attend} icon={Play} main describedBy={nameId} pressed={busy===key("START")} blocked={blocked("START")} onPress={event=>press(event,e,"START")}>{t.attend}</RowButton>}
-          {main==="resume"&&<Link href={CLINICAL_WORKSPACE_ROUTE} prefetch={false} className={"button-open "+q.attend} data-main="" aria-describedby={nameId} onNavigate={ev=>{if(!prepareChart(e))ev.preventDefault();}}><Play aria-hidden="true"/>{t.resume}</Link>}
+          {main==="resume"&&<Link href={CLINICAL_WORKSPACE_ROUTE} prefetch={false} className={"button-open "+q.attend} data-main="" aria-describedby={nameId} onNavigate={ev=>{newConsultPress();if(!prepareChart(e))ev.preventDefault();}}><Play aria-hidden="true"/>{t.resume}</Link>}
           {/* The other actions of the row sit in its "More" menu (a disclosure: a button and the list it opens), drawn as the three dots. */}
           <div className={q.moreBox} data-more-box={e.entryId} onKeyDown={event=>{if(event.key==="Escape"&&open){event.preventDefault();event.stopPropagation();setMenuFor("");(event.currentTarget.querySelector("[data-more]") as HTMLElement|null)?.focus();}}}>
            <RowButton className={"button-secondary "+q.dots} icon={EllipsisVertical} more expanded={open} controls={menuId} label={t.moreFor.replace("{name}",named(e))} onPress={()=>setMenuFor(open?"":e.entryId)}><span className="visually-hidden">{t.more}</span></RowButton>

@@ -2,6 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { otherUnitAsked } from "../apps/web/lib/pharmacy/selling-unit.mjs";
 import { sendToPharmacy, notSentText, dispenseUnitNeeded, INTERACTION_ACK } from "../apps/web/lib/medication/send-to-pharmacy.mjs";
 
 const ok = (data) => ({ ok: true, status: 200, data }), no = (status, error) => ({ ok: false, status, error });
@@ -64,10 +65,18 @@ test("the consultation drawer sends the dispense quantity and calls the one-acti
 
 test("a dose measured in mg or ml never becomes the unit the pharmacy hands over", () => {
   // The pharmacy counts boxes, tablets and bottles: "20 mg to dispense" matches no stock and could not be reserved.
-  for (const dose of ["MG", "mg", "G", "MCG", "ML", "IU"]) assert.equal(dispenseUnitNeeded(dose, ""), true, dose);
-  for (const [dose, chosen] of [["MG", "UNIT"], ["ML", "ML"], ["UNIT", ""], ["TABLET", ""], ["", ""]]) assert.equal(dispenseUnitNeeded(dose, chosen), false, dose + "/" + chosen);
+  for (const dose of ["MG", "mg", "G", "MCG", "ML", "IU", "TABLET", "CAPSULE"]) assert.equal(dispenseUnitNeeded(dose, ""), true, dose);
+  for (const [dose, chosen] of [["MG", "UNIT"], ["ML", "ML"], ["UNIT", ""], ["TABLET", "UNIT"], ["", ""]]) assert.equal(dispenseUnitNeeded(dose, chosen), false, dose + "/" + chosen);
   const ui = readFileSync("apps/web/components/consultation/ConsultationDrawers.tsx", "utf8");
   assert.match(ui, /if\(dispenseUnitNeeded\(rx\.unitCode,rx\.qtyUnit\)\)\{/);
+});
+
+test("the quantity to hand over is counted as the medicine is sold, and another unit is said", () => {
+  assert.equal(otherUnitAsked("UNIT", "pack B/25", "en"), ""); assert.equal(otherUnitAsked("", "pack B/25", "en"), "");
+  assert.match(otherUnitAsked("TABLET", "pack B/25", "en"), /as it is sold \(sold per box of 25\)/); assert.match(otherUnitAsked("TABLET", "", "fr"), /tel qu’il est vendu\. Dans/);
+  assert.match(readFileSync("apps/web/components/consultation/ConsultationDrawers.tsx", "utf8"), /id="cvw-rx-n" lang=\{locale\} preset=\{PACK_UNIT\}/);
+  const picker = readFileSync("apps/web/components/medication/TerminologyPicker.tsx", "utf8");
+  assert.match(picker, /preset&&quiet&&!code&&/, "a unit a person chose is never replaced"); assert.match(picker, /concepts\.items\.some\(c=>c\.code===preset\)/, "only a published value");
 });
 
 test("a hospital that is not set up yet is named as the reason, never a passing failure", () => {
@@ -88,4 +97,19 @@ test("a refused admission, bed or discharge step says what is missing, not 'try 
   for (const code of ["bed_not_clean", "ward_privilege_required", "consent_required", "bed_not_proposed", "admission_not_approved"])
     assert.match(board, new RegExp(` ${code}:\\{en:"[^"]{30,}",fr:"[^"]{30,}"\\}`), code);
   assert.match(board, /BED_REFUSED\[r\.error\]\?\.\[lang\]\?\?serverMessage\(r\.error,lang\)/);
+});
+
+test("a safety rule or an interaction that needs a reason names the hospital's list; only a listed reason is sent", async () => {
+  const screen = (x) => ok({ ruleOverrideReasonCodes: ["TOLERATED_BEFORE"], ...x }), refuse = (b) => (b.overrideReasonCode ? ok({}) : no(409, "review_required"));
+  const f = fake({ detail: draft, interactionScreen: screen(), authorize: refuse });
+  for (const ruleReason of ["", "MADE_UP"]) assert.deepEqual(await sendToPharmacy(f.call, "o1", "c1", undefined, false, { ruleReason }), { sent: false, reason: "rule_reason_needed", reasons: ["TOLERATED_BEFORE"] });
+  assert.ok(!f.calls.some((c) => c.body?.overrideReasonCode));
+  assert.deepEqual(await sendToPharmacy(f.call, "o1", "c1", undefined, false, { ruleReason: "TOLERATED_BEFORE" }), { sent: true });
+  const ix = fake({ detail: draft, interactionScreen: screen({ overrideRequired: true, overrideReasonCodes: ["MONITORED"] }), authorize: ok({}) });
+  assert.deepEqual(await sendToPharmacy(ix.call, "o1", "c1"), { sent: false, reason: "interaction_override", reasons: ["MONITORED"] });
+  assert.deepEqual(await sendToPharmacy(ix.call, "o1", "c1", undefined, false, { interactionReason: "MONITORED" }), { sent: true });
+  assert.equal(ix.calls.at(-1).body.interactionOverrideReasonCode, "MONITORED");
+  for (const s of [{ ruleOverrideReasonCodes: [] }, { overrideRequired: true, overrideReasonCodes: [] }]) assert.deepEqual(await sendToPharmacy(fake({ detail: draft, interactionScreen: screen(s), authorize: refuse }).call, "o1", "c1"), { sent: false, reason: "reason_list_empty" });
+  assert.equal((await sendToPharmacy(fake({ detail: draft, interactionScreen: screen({ blocked: true }), authorize: ok({}) }).call, "o1", "c1", undefined, false, { ruleReason: "TOLERATED_BEFORE" })).reason, "interaction_blocked", "a stop without a way through stays a stop");
+  for (const r of ["rule_reason_needed", "reason_list_empty", "reason_not_permitted", "override_not_permitted"]) for (const fr of [false, true]) assert.notEqual(notSentText(r, fr), notSentText("unavailable", fr), r);
 });

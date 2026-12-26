@@ -200,7 +200,7 @@ try {
   mode = "empty";
   await page.evaluate(() => window.selectScope("b"));
   await page.getByText("No free bed in this ward.", {exact: true}).waitFor();
-  await page.getByText("No notes for this encounter.", {exact: true}).waitFor();
+  await page.getByText("No notes for this visit.", {exact: true}).waitFor();
   await assertNoTitles(); assertionGroups++;
 
   for (const bedState of ["out-of-service", "occupied", "unknown-service-state", "invalid-assignment"]) {

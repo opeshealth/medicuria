@@ -70,7 +70,7 @@ const journeys = [
   await page.getByText("Draft recorded.").waitFor({ timeout: 20000 });
   await savedAfterReload(page, key);
  }],
- ["M32-S02 consent directive", "privacyclerk", async page => {
+ ["M32-S02 consent directive", "jobprivacyandauditofficer", async page => {
   await fromWorkspace(page, "/workforce/privacy/consent-and-privacy-overview", "/workforce/privacy/consent-directive-capture", true);
   await openOtherForms(page);
   const picker = page.locator("#m32-directive-subject"), form = page.locator("form").filter({ has: picker });

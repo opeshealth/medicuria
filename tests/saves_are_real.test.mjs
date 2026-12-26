@@ -126,9 +126,9 @@ test("the uuid intent store replays on a lost answer and settles on a definite o
 test("vitals, medication, bed and imaging commands keep one id per intent",()=>{
  const obs=read("apps/web/components/observations/ObservationCapture.tsx");
  const batch=obs.slice(obs.indexOf("const submitVitalsBatch"),obs.indexOf("const submit=useCallback"));
- assert.ok(/commandId:c\.commandId\}/.test(batch)&&/body:JSON\.stringify\(\{\.\.\.command,expectedRevision:rev\}\)/.test(batch),"the vitals send loop resends the stored command ids");
- assert.ok(/if\(r\.status<500\)for\(let k=i;/.test(batch),"only a definite refusal renews the refused and later commands");
- assert.ok(/batch\.current\.key!==key/.test(batch)&&/b\.next=i\+1/.test(batch),"changed readings are a new intent; confirmed steps are not resent");
+ // The vital signs are one command (tests/vital_signs_one_command.test.mjs): the stored draft is sent again as it is.
+ assert.ok(/batch\.current\.key!==key/.test(batch)&&/sendVitalSet\(draft,/.test(batch),"changed readings are a new intent; the same readings send the stored command");
+ assert.ok(/if\(result>=500\)\{setPhase\("uncertain"\);return;\}\s+batch\.current=null;/.test(batch),"only a definite refusal drops the stored command");
  const med=read("apps/web/components/medication/MedicationWorkbench.tsx");
  assert.ok(/const intent=key\+" "\+route\+" "\+JSON\.stringify\(body\)/.test(med),"an edited draft is a new intent");
  const beds=read("apps/web/components/beds/BedBoard.tsx");

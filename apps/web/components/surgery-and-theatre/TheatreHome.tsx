@@ -83,7 +83,7 @@ export function TheatreRoleHome({role,user}:{role:TheatreRole;user?:string|null}
 
  const head=(children:React.ReactNode)=><Hero welcome={w("Welcome back,")} name={user??undefined} role={roleLine+" · "+dateLine}>{children}</Hero>;
  const third=role==="surgeon"||role==="manager"
-  ?<HeroLink icon={CalendarPlus} label={w("Book a procedure")} href={screenPath("M14-S02")}/>
+  ?<HeroLink icon={CalendarPlus} label={w("Book a procedure")} href={screenPath("M14-S02")+"?book=1"}/>
   :<HeroLink icon={BedDouble} label={w("Recovery")} href={screenPath("M14-S06")}/>;
  if(phase==="dark")return frame(<StateMessage kind="unavailable" message={pick(l,"Theatre is not switched on at this hospital. Ask your administrator.","Le bloc opératoire n'est pas activé dans cet hôpital. Adressez-vous à votre administrateur.")} lang={l}/>);
  if(phase==="denied")return frame(<StateMessage kind="denied" message={pick(l,"You do not have access to the theatre list. Ask your administrator.","Vous n'avez pas accès à la liste du bloc. Adressez-vous à votre administrateur.")} lang={l}/>);

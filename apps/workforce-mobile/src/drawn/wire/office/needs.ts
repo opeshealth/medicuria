@@ -4,12 +4,15 @@
  * clinical and operations statistics. Any one line of a list opens the button; "a+b" means both (wire/types.ts Needs).
  */
 import type { Needs, ScreenMap, ScreenWire } from '../types';
+import { PRIVACY_OFFICE } from '../../../medicuria/permissions';
 
 const STAFF = 'm24:staff_read', KEEP = 'm24:staff_manage', AGREE = 'm24:staff_approve', PLAN = 'm24:roster_manage', ROTA = 'm24:roster_read';
 const PAY = 'm24:payroll_read', PREPARE = 'm24:payroll_prepare', PASS = 'm24:payroll_approve', LEAVES = 'm24:leave_read', HOURS = 'm24:attendance_review', SECRET = 'm24:confidential_read';
 /** Who approves a roster is the hospital's own setting (department_roster_approver): the director, the reviewer of human resources, or either. */
 const ROTA_YES = ['m24:department_head_manage', 'm24:roster_review'];
 const FIGURES = ['statistics:read', 'ops:statistics_read'], GOV = ['gov:read'], ACT = 'gov:actions_manage', BUDGET = 'gov:budget_manage';
+/** Reading, together with any one right of the privacy office's work. */
+const PRIVACY = PRIVACY_OFFICE.map((right) => `m32:read+${right}`);
 const WATCH = ['m40:health_read'], REPAIR = ['m40:incident_manage'];
 
 /** `page` for the page, `rest` for every button not named, then the buttons by their English label. */
@@ -55,8 +58,8 @@ const TABLE: Record<string, Rights> = {
   'w-dir-account': { page: GOV, rest: [BUDGET] },
 
   badge: { page: [STAFF] },
-  privacy: { page: ['m32:read'], Decide: ['m32:case_review'] },
-  'w-adm-privacy': { page: ['m32:read'] },
+  privacy: { page: PRIVACY, Decide: ['m32:case_review'] },
+  'w-adm-privacy': { page: PRIVACY },
   'w-facility-setup': { page: WATCH, 'Change setting': ['m40:policy_manage'] },
   'w-insurance-claims': { page: ['m20:read'] },
   'w-it-incidents': { page: WATCH, rest: REPAIR, Resolve: ['m40:incident_verify'] },

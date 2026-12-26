@@ -122,9 +122,19 @@ export const closeShortDelivery=(enquiryId:string,b:{finding:string;commandId:st
 // ---------- medicines the pharmacy asks the stores for (its own register, never a stock office item) ----------
 /** Units allowed to ask are the setting M22 medicine_request_units; the pharmacy is the shipped one. */
 export const PHARMACY_UNIT="PHARMACY";
-export const listMedicineRequests=(scope:"mine"|"queue")=>whole<MedicineRequest>("medicine-requests",{scope},r=>r.requestNo);
-export const createMedicineRequest=(b:{unitCode:string;medicineCode:string|null;medicineName:string;quantity:number;unit:string|null;commandId:string})=>
- post<MedicineRequest>("medicine-requests",b);
+/**
+ * The server enters a person in the unit of their HR department when they read their own units (setting M22 request_unit_from_department). Without that
+ * read, a pharmacist who opens the pharmacy pages first is refused with not_unit_member. A read that fails stops nothing: the server decides on the request.
+ */
+const enterOwnUnits=()=>getRequestUnits().then(()=>undefined,()=>undefined);
+export const listMedicineRequests=async(scope:"mine"|"queue")=>{
+ if(scope==="mine")await enterOwnUnits();
+ return whole<MedicineRequest>("medicine-requests",{scope},r=>r.requestNo);
+};
+export const createMedicineRequest=async(b:{unitCode:string;medicineCode:string|null;medicineName:string;quantity:number;unit:string|null;commandId:string})=>{
+ await enterOwnUnits();
+ return post<MedicineRequest>("medicine-requests",b);
+};
 export const decideMedicineRequest=(requestNo:string,b:{decision:"APPROVE"|"REJECT";note:string|null;expectedVersion:number;commandId:string})=>
  post<MedicineRequest>("medicine-requests/"+encodeURIComponent(requestNo)+"/decision",b);
 export const receiveMedicineRequest=(requestNo:string,b:{quantityReceived:number;note:string|null;expectedVersion:number;commandId:string})=>

@@ -23,7 +23,7 @@ import {bff} from "../../../lib/clinical-bff";
 import {intentIds} from "../../../lib/uuid";
 import {serverMessage} from "../../../lib/clinical/server-message";
 import {useCurrentStaff} from "../../app-shell/CurrentStaff";
-import {SOURCES,camelKeys,fullLists,imagingState,resultsToReview,type Result} from "../../../lib/dashboards/doctor.mjs";
+import {SOURCES,camelKeys,fullLists,imagingState,markCritical,resultsToReview,type Result} from "../../../lib/dashboards/doctor.mjs";
 import {rowFacts} from "../../../lib/consultation/queue-row-words.mjs";
 import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
@@ -91,9 +91,9 @@ const parseLabResults=withRaw(LAB_RESULTS.parse,"orders",r=>r.orderId,(r,o)=>({n
 const parseImaging=withRaw(IMAGING.parse,"items",r=>r.versionId??r.requestId,(r,o)=>({names:null,versionKnown:true,
  item:{source:"IMAGING",ownId:o.id.toLowerCase(),sourceId:low(r.requestId)??o.id.toLowerCase(),versionRef:low(r.versionId),value:null,mayAcknowledge:true}}));
 /** Critical laboratory values already acknowledged, and by whom: what Reviewed shows for the days before the reviews were kept. */
-type Acked={id:string;orderId:string;patientId:string;name:string|null;at:string;by:string|null};
+type Acked={id:string;orderId:string;patientId:string;name:string|null;at:string;by:string|null;/** The value was corrected or withdrawn after the alert. */replaced:boolean};
 const parseAcked=(b:unknown):Acked[]|null=>Array.isArray((b as Raw|null)?.notifications)?list(b,"notifications").filter(r=>r&&text(r.acknowledgedAt)&&text(r.notificationId)&&text(r.patientId)&&text(r.orderId))
- .map(r=>({id:low(r.notificationId)!,orderId:low(r.orderId)!,patientId:low(r.patientId)!,name:text(r.testName)??text(r.testCode),at:String(r.acknowledgedAt),by:low(r.acknowledgedBy)})):null;
+ .map(r=>({id:low(r.notificationId)!,orderId:low(r.orderId)!,patientId:low(r.patientId)!,name:text(r.testName)??text(r.testCode),at:String(r.acknowledgedAt),by:low(r.acknowledgedBy),replaced:r.resultState==="REPLACED"})):null;
 /** The laboratory orders the service lets this doctor read: the names and the time of the orders behind critical and awaited results. */
 type OrderFact={/** test code to the hospital's own name of that test */test:Record<string,string>;at:string|null};
 /** testNames comes in the order of testCodes; when it does not match, the codes stay. */
@@ -184,8 +184,8 @@ export function ResultsInbox({lang:asked}:{lang?:Lang}){
  const all=useMemo(()=>{
   const left=(rows:Row[]|null)=>(rows??[]).filter(r=>!gone.has(r.item.source+r.item.ownId+(r.item.versionRef??""))&&!(r.versionKnown&&reviewed.has(r.item.source+r.item.sourceId+(r.item.versionRef??""))));
   const bloods=myBlood.map((b):Row=>({id:b.id,patientId:b.patientId,at:b.at||null,critical:false,source:"lab",names:null,versionKnown:true,item:{source:"BLOOD",ownId:b.id,sourceId:b.id,versionRef:null,value:b.value,mayAcknowledge:true}}));
-  return resultsToReview({labCritical:left(critical.data),labResults:[...left(lab.data),...left(bloods)],imagingResults:left(imaging.data)}) as Row[];
- },[critical.data,lab.data,imaging.data,myBlood,gone,reviewed]);
+  return markCritical(resultsToReview({labCritical:left(critical.data),labResults:[...left(lab.data),...left(bloods)],imagingResults:left(imaging.data)}) as Row[],acked.data);
+ },[critical.data,lab.data,imaging.data,acked.data,myBlood,gone,reviewed]);
  // Acknowledged critical values of this doctor that are not among the kept reviews, in the same shape.
  const done=useMemo<Review[]>(()=>{
   const kept=reviews.data?.rows??[],have=new Set(kept.filter(v=>v.source==="LAB_CRITICAL").map(v=>v.versionRef));
@@ -217,7 +217,7 @@ export function ResultsInbox({lang:asked}:{lang?:Lang}){
  const who=usePatientIdentities([...(imgReq.data??[]).filter(x=>tab==="imgRequests"||(!!me&&x.by===me)).map(x=>x.patientId),...all.map(r=>r.patientId),...done.map(r=>r.patientId),...expected.rows.map(w=>w.patientId)]);
  const reading=reads.every(([,p])=>p==="reading");
  const failedSrc=[...new Set(reads.filter(([,p])=>p==="failed"||p==="login").map(([w])=>w))],deniedSrc=[...new Set(reads.filter(([,p])=>p==="denied"||p==="off").map(([w])=>w))];
- const inTab=tab==="critical"?all.filter(r=>r.critical):all;
+ const inTab=tab==="critical"?all.filter(r=>r.marked):all;
  const counts:Record<Kind,number>={all:inTab.length,lab:0,blood:0,xray:0,us:0,heart:0};
  const kindOf=(r:Row):Exclude<Kind,"all">=>r.item.source==="BLOOD"?"blood":resultKind(r);
  for(const r of inTab)counts[kindOf(r)]++;
@@ -281,7 +281,7 @@ export function ResultsInbox({lang:asked}:{lang?:Lang}){
   {opened&&<ResultReviewDrawer key={opened.item.key} lang={lang} item={opened.item} who={who[opened.item.patientId]} desk={desk} done={opened.done} onClose={()=>setOpened(null)} onReviewed={afterReview}/>}
   <DrawnTabs idPrefix="res" label={t.tabs} active={tab} onChange={v=>{setTab(v);setKind("all");}} tabs={[
    {key:"review",label:t.review,icon:ListChecks,count:anyReady?all.length:undefined},
-   {key:"critical",label:t.critical,icon:AlertTriangle,tone:"red",count:anyReady?all.filter(r=>r.critical).length:undefined},
+   {key:"critical",label:t.critical,icon:AlertTriangle,tone:"red",count:anyReady?all.filter(r=>r.marked).length:undefined},
    {key:"waiting",label:t.waiting,icon:Clock,count:expected.phase==="ready"||shownPhase(imgReq)==="ready"?waits.length:undefined},
    {key:"reviewed",label:t.reviewed,icon:FileText,count:shownPhase(reviews)==="ready"||shownPhase(acked)==="ready"?done.length:undefined},
    ...extraLists.filter(x=>desk.resultLists==="TABS"||x.key===tab),
@@ -310,7 +310,7 @@ export function ResultsInbox({lang:asked}:{lang?:Lang}){
         <td data-label={t.mrn}>{recordNumber(r.patientId)}</td>
         <td data-label={t.result}><span className={drawnMore.who}><span>{what(r)}</span><small>{kindWord(r)}</small></span></td>
         <td data-time="" data-label={t.time}>{r.at?showTime(r.at):"—"}</td>
-        <td data-label={t.flag}><span className={drawn.pill} data-tone={r.critical?"urgent":"info"}>{r.critical?t.flagCritical:t.flagNew}</span></td>
+        <td data-label={t.flag}><span className={drawn.pill} data-tone={r.marked?"urgent":"info"}>{r.marked?t.flagCritical:t.flagNew}</span></td>
         <td data-action=""><button type="button" className={"button-primary "+drawn.rowAction} aria-label={t.open+": "+what(r)+", "+name(r.patientId)} onClick={()=>setOpened({item:toItem(r),done:null})}><Eye aria-hidden="true"/>{t.open}</button></td>
        </tr>;})}</tbody>
       </table></div>
@@ -386,7 +386,7 @@ export function ResultsInbox({lang:asked}:{lang?:Lang}){
     {key:"xray",label:t.xray,value:all.filter(r=>kindOf(r)==="xray").length,tone:"green"},
     {key:"heart",label:t.heart,value:all.filter(r=>kindOf(r)==="heart").length,tone:"amber"},
     {key:"blood",label:t.blood,value:all.filter(r=>kindOf(r)==="blood").length,tone:"red"}]}/></DrawnChart>
-   <DrawnChart icon={PieChart} title={t.critVsOther} data-chart="critical"><CountRows label={t.critVsOther} rows={[{key:"critical",label:t.critical,value:all.filter(r=>r.critical).length,tone:"red"},{key:"other",label:t.other,value:all.filter(r=>!r.critical).length,tone:"blue"}]}/></DrawnChart>
+   <DrawnChart icon={PieChart} title={t.critVsOther} data-chart="critical"><CountRows label={t.critVsOther} rows={[{key:"critical",label:t.critical,value:all.filter(r=>r.marked).length,tone:"red"},{key:"other",label:t.other,value:all.filter(r=>!r.marked).length,tone:"blue"}]}/></DrawnChart>
   </DrawnCharts>}
  </Dw2Page>;
 }

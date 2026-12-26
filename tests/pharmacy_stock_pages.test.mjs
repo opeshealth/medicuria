@@ -108,3 +108,36 @@ test("the stock pages show none of the drawing's sample pairs, prices, suppliers
  for(const href of [links.stockViewHref("expiry"),links.stockViewHref("out"),links.stockViewHref("count")])assert.ok(stock.includes('href="'+href+'"'),href);
  assert.ok(render("M13-S03",null).includes('href="'+links.interactionListHref()+'"'),"release review links the interaction list");
 });
+
+test("a started count opens at once, and places are written in words",()=>{
+ const src=read("apps/web/components/pharmacy/PharmacyStockPages.tsx");
+ assert.match(src,/const made=await post\("counts",[\s\S]{0,400}setOpenId\(/,"no second press to open the count just started");
+ assert.match(src,/label=\{y\.approveWord\} onClick=\{\(\)=>void decide\(true\)\}/,"a count is approved with one press on the form");
+ assert.ok(!src.includes(">{s(b.locationCode)}</option>")&&!src.includes('[s(b.locationCode)||"—"'),"no stored place code on the batch page");
+});
+
+test("Request from stores asks the medicine store for that medicine, never the general stock office",()=>{
+ for(const f of ["PharmacyStockPages.tsx","PharmacyDetailPages.tsx"]){
+  const src=read("apps/web/components/pharmacy/"+f);
+  assert.ok(!src.includes('href="/workforce/stock-requests"'),f+" sends nobody to an office that holds no medicines");
+  assert.match(src,/kind:"request",code:/,f);
+ }
+ assert.match(read("apps/web/components/pharmacy/drawn/RxDrawers.tsx"),/<StoresRequestForm code=\{ask\.code\} med=\{med\}/);
+});
+
+test("releasing one's own quarantine is refused in words, not with a code",()=>{
+ const src=read("apps/web/components/pharmacy/PharmacyStockPages.tsx");
+ assert.equal((src.match(/otherPerson:"/g)??[]).length,2);assert.equal((src.match(/"approver_must_be_independent"\?y\.otherPerson/g)??[]).length,2);
+});
+
+test("asking the stores for a medicine first reads the person's own units, so the HR department makes the pharmacist a member",async()=>{
+ const api=load("apps/web/lib/stock-requests/api.ts"),before=globalThis.fetch,calls=[];let units=200;
+ globalThis.fetch=async(url,init)=>{const u=String(url);calls.push((init?.method??"GET")+" "+u.replace(/^.*M22\/stores\//,""));
+  const own=u.endsWith("request-units");return new Response(JSON.stringify(own?(units===200?[{unitCode:"PHARMACY"}]:{code:"operations_unavailable"}):init?.method==="POST"?{requestNo:"SR-001"}:[]),{status:own?units:200,headers:{"content-type":"application/json"}});};
+ try{
+  const ask=()=>api.createMedicineRequest({unitCode:api.PHARMACY_UNIT,medicineCode:null,medicineName:"Doliprane",quantity:5,unit:null,commandId:api.newCommandId()});
+  assert.equal((await ask()).requestNo,"SR-001");assert.deepEqual(calls,["GET request-units","POST medicine-requests"]);
+  calls.length=0;units=503;assert.equal((await ask()).requestNo,"SR-001","the units read stops nothing: the server decides");
+  calls.length=0;await api.listMedicineRequests("queue");assert.equal(calls.some(c=>c.endsWith("request-units")),false,"the stock office reads every request without it");
+ }finally{globalThis.fetch=before;}
+});

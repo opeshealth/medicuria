@@ -16,6 +16,7 @@ Produces hospital statistics, monthly activity reports for the ministry and mana
 
 - Services send their events to the report data at short intervals. Each figure shows its time.
 - The director's pages show approvals, money, activity, staff, quality and complaints.
+- An announcement goes to the staff as a message. The director can name an acting director for some days, only one person at a time.
 - **All registers** leads the hospital director and the acting director to every register of the hospital, by department, with a search. It holds links only and no figure.
 - The statistician prepares the monthly report. The hospital director approves it before it leaves.
 - Notifiable diseases are listed as drafts for the weekly report.
@@ -75,13 +76,20 @@ How settings work: [configuration](../04-configuration.md).
 
 ## Connections
 
-- Service: analytics-core, analytics-feed. Contract: 3 files, 122 operations.
+- Service: analytics-core, analytics-feed. Contract: 3 files, 126 operations.
+<!-- BEGIN FROM MODULE-MAP -->
+- Tables (27, in the database of analytics-core, schema `medicuria_analytics`): every table.
+- Sends: none (its outbox is bookkeeping).
+- Receives: type and time of events, from the worker analytics-feed.
+- Code, web folders and first tests: [module map](../../architecture/MODULE-MAP.md).
+<!-- END FROM MODULE-MAP -->
 - Receives events from clinical, pharmacy, operations and staff services.
 - Refund, discount, credit and exemption decisions made here are carried out by billing (M19).
 
 ## Not built or not proven
 
 - Nothing is sent to the ministry automatically.
+- Waiting times at reception, laboratory and pharmacy are not measured. The page says so.
 - The feed (analytics-feed) does not run on Spring Boot yet.
 - Figures were checked with fictional data only.
 - None of the 61 acceptance items of this module is accepted. Automatic tests on GitHub use fictional data; they are not hospital approval.

@@ -7,10 +7,12 @@ import type {Failure,Page} from "../../lib/content/client";
 import {enumLabel,safetyLabel} from "../../lib/content/i18n";
 import {GovernancePanel} from "./Governance";
 import {FirstDayLink} from "../facility-configuration/FirstDayLink";
+import {againstForce,approvedUntil,endOf} from "../../lib/content/package-draft.mjs";
+import {LeftOutList,type Compared} from "./LeftOut";
 import {ApprovalRuleNote,useApprovalRule} from "./approval-rule";
 import {ActionButton,ActionError,Badge,ContentFrame,Empty,FailureView,Field,fmtTime,humanize,StaffName,Loading,Notice,Pager,styles,toneFor,useContent,useLoad} from "./ui";
 
-type Pkg={id:string;packageKey:string;versionNo:number;status:string;definitionHash:string;authorId:string;version:number;updatedAt:string;
+type Pkg={id:string;packageKey:string;versionNo:number;status:string;definitionHash:string;authorId:string;version:number;updatedAt:string;definition?:unknown;
  validationRuns?:any[];approvals?:any[];history?:any[]};
 const QUEUE=["VALIDATED","IN_REVIEW","APPROVED","VALIDATION_FAILED","REJECTED","REVOKED"];
 
@@ -32,6 +34,9 @@ function Inner(){
  const list=useLoad<Page<Pkg>>(s=>call("GET","packages",{signal:s,query:{status:status||undefined,page,size:25}}),[status,page]);
  const detail=useLoad<Pkg>(s=>sel?call("GET",`packages/${sel}`,{signal:s}):Promise.resolve({ok:false,kind:"notfound",status:0,code:"none",details:[]} as Failure),[sel]);
  const p=sel?detail.data:undefined;
+ // Before it goes to review or is approved: what this version leaves out of the one in force. Compared again when another version is opened.
+ const compares=!!p&&["VALIDATED","IN_REVIEW","APPROVED"].includes(p.status);
+ const against=useLoad<Compared>(async()=>({ok:true,status:200,data:p&&compares?await againstForce(call,p.packageKey,p.definition):null}),[p?.id,p?.definitionHash,compares]);
  const report=p?.validationRuns?.[0]?.report;
 
  async function run<T>(fn:()=>Promise<import("../../lib/content/client").Result<T>>,ok?:()=>void){
@@ -75,6 +80,8 @@ function Inner(){
     {p&&<>
      <h2><Badge tone={toneFor(p.status)}>{enumLabel(lang,"package",p.status)}</Badge> {p.packageKey} v{p.versionNo}</h2>
      <p className={styles.hint}>{t("ap.stepNote")}</p>
+     {approvedUntil(p.approvals)&&<p><strong>{t("ap.until")}</strong> {fmtTime(lang,approvedUntil(p.approvals))}</p>}
+     {compares&&against.phase==="ready"&&(against.data?<LeftOutList found={against.data}/>:<p className={styles.hint}>{t("ap.nothingLeft")}</p>)}
      <h3>{t("ap.report")}</h3>
      {!report?<p>{t("ap.noReport")}</p>:<>
       {[...report.schemaErrors,...report.goldenFailures,...report.integrityErrors,...report.dependencyErrors].length===0&&<Notice>{t("ap.passed")}</Notice>}
@@ -101,7 +108,7 @@ function Inner(){
         {roles.map(r=><option key={r} value={r}>{enumLabel(lang,"role",r)}</option>)}</select></Field>
        <Field id="rv-dec" label={t("ap.decision")}><select id="rv-dec" className={styles.input} value={rv.approve?"A":"R"} onChange={e=>setRv({...rv,approve:e.target.value==="A"})}>
         <option value="A">{t("ap.approve")}</option><option value="R">{t("ap.reject")}</option></select></Field>
-       <Field id="rv-days" label={t("ap.validFor")}><input id="rv-days" type="number" min={1} max={maxDays} step={1} inputMode="numeric" className={styles.input} value={rv.days} onChange={e=>setRv({...rv,days:e.target.value})}/></Field>
+       <Field id="rv-days" label={t("ap.validFor")} hint={rv.approve&&days<=maxDays&&endOf(days)?t("ap.endsAt",{date:fmtTime(lang,endOf(days))}):undefined}><input id="rv-days" type="number" min={1} max={maxDays} step={1} inputMode="numeric" className={styles.input} value={rv.days} onChange={e=>setRv({...rv,days:e.target.value})}/></Field>
        <Field id="rv-why" label={t("common.reason")} wide><input id="rv-why" className={styles.input} maxLength={500} value={rv.reason} onChange={e=>setRv({...rv,reason:e.target.value})}/></Field>
       </div>
       <div className={styles.actions}><ActionButton icon={ClipboardCheck} label={t("ap.record")} tone={rv.approve?"primary":"danger"} reason={reviewReason} busy={busy}

@@ -1,0 +1,55 @@
+[
+ {
+  "key": "workflowRules.nursing.handover_withdrawn_by_colleague",
+  "module": "M10",
+  "labelEn": "A colleague may withdraw a handover nobody has accepted",
+  "labelFr": "Un collègue peut retirer une transmission que personne n’a acceptée",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/nursing.handover_withdrawn_by_colleague",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Default on: a patient has one open handover at a time, and without this the patient cannot be handed over again when the sender and the receiver have both gone home. The colleague needs the right to hand patients over, gives a reason, and is named on the handover with the time. Never a setting: only the named receiver accepts, nobody accepts their own handover, a decided handover is final. Enforced by the service and by the database, which stamps the rule on the withdrawal (V1500). Changing this rule is audited (author, time and reason are kept with every version).",
+  "table": "clinical_workflow_rules; nursing_handovers",
+  "state": "form_here",
+  "clinical": false,
+  "helpEn": "On (default): another nurse or the ward manager may withdraw a waiting handover, with a reason, and send a new one. Off: only the sender.",
+  "helpFr": "Activé (défaut) : un autre infirmier ou le responsable du service peut retirer une transmission en attente, avec un motif, et en envoyer une nouvelle. Désactivé : l’expéditeur seulement.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "nursing_handover_withdrawn_by_colleague",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "key": "nursing.handover_withdrawn_by_colleague"
+    }
+   }
+  }
+ }
+]

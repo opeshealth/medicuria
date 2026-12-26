@@ -14,21 +14,23 @@
 import {DateInput} from "../../../ui/DateInput";
 import {BedMark} from "../../../ui/BedMark";
 import {useEffect,useMemo,useRef,useState} from "react";
-import {ArrowRight,ArrowRightLeft,Bed,BedDouble,Bookmark,Building2,Check,ClipboardCheck,ClipboardList,Clock,DoorOpen,FileBadge,HeartPulse,IdCard,ListChecks,LogOut,MousePointerClick,Eye,Printer,Pill as PillIcon,Scissors,Send,SprayCan,User,Users,UserRound,X} from "lucide-react";
+import {ArrowRight,ArrowRightLeft,Ban,Bed,BedDouble,Bookmark,Building2,Check,ClipboardCheck,ClipboardList,Clock,DoorOpen,FileBadge,HeartPulse,IdCard,ListChecks,LogOut,MousePointerClick,Eye,Printer,Pill as PillIcon,Scissors,Send,SprayCan,User,Users,UserRound,X} from "lucide-react";
 import {cachedGetJson,invalidateRequests} from "../../../../lib/request-cache.mjs";
 import {bff} from "../../../../lib/clinical-bff";
 import {dischargeSummaryPrintPath} from "../../../../lib/print-bound/source-links";
 import {screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
 import {facilityDayOf,facilityToday,showTime,useFacilityProfile} from "../../../../lib/facility-profile";
 import {useStaffDirectory} from "../../../../lib/hr/staff-directory";
+import {useCurrentStaff} from "../../../app-shell/CurrentStaff";
 import {usePatientIdentities,patientLabel} from "../../../shared-pickers/pickers";
 import {PatientTaskLink} from "../../../encounters/PatientTaskLink";
 import {OpenOrdersNotice} from "../../../encounters/OpenOrdersNotice";
 import {StayOpenWork} from "../../../encounters/StayOpenWork";
-import {vitalsLine,type VitalRead} from "../../../../lib/clinical/vitals-line.mjs";
+import {latestReading,vitalsLine,type VitalRead} from "../../../../lib/clinical/vitals-line.mjs";
+import {dischargePlan,dischargeSummaryRoom,leftWords,tooLong} from "../../../../lib/clinical/kept-text.mjs";
 import {nursingCall} from "../../../../lib/nursing/client";
 import {commandIds,directedTaskRequest,refusal} from "../../../../lib/nursing/task-direction";
-import {serverMessage} from "../../../../lib/clinical/server-message";
+import {serverMessage,stateLabel} from "../../../../lib/clinical/server-message";
 import {confirmAccessible,facilityInputToIso,SameNameNote} from "../../kit";
 import {sameNames} from "../../../../lib/registry/same-name";
 import {intentIds,uuidV4} from "../../../../lib/uuid";
@@ -38,6 +40,7 @@ import {heldForAnother,placeInBed} from "../../../../lib/beds/place-in-bed.mjs";
 import {EncounterPicker,PatientPicker} from "../../../shared-pickers/pickers";
 import {adtCommand,commandLedger,createNoteDraft,readEncounterSummary,refusedWords} from "./encounter-commands";
 import {isDischargeWait,type DischargeWaitCode,type WithoutPayment} from "../../../../lib/beds/discharge-payment.mjs";
+import {bedKind} from "../../../../lib/beds/bed-kind";
 import {PaymentWait} from "../../../beds/PaymentWait";
 import {NotARelease} from "../../../beds/NotARelease";
 import {askFollowUp,confirmStayOutcome,proposeStayOutcome,sendAdmissionDetails} from "./ward-handoffs";
@@ -48,7 +51,7 @@ import {AdmissionAssessmentDrawn,TransferCoordinationDrawn} from "./DoctorAdtFor
 import {Acts,Bars,Btn,Card,Chart,Charts,Detail,Drawer,Field,Head,Ic,ListBar,Page,Panel,PatientWho,Pill,Ring,Table,Tabs,Tiles,Unread,cx,matches,useLang,useToast,type Lang} from "./Kit";
 
 type Visit={encounterId:string;patientId:string;stage:string;startedAt:string|null;recordNumber:string|null};
-type Placement={ward:string|null;bed:string|null}|null|"unread";
+type Placement={ward:string|null;bed:string|null;/** null: not known. */nurses:string[]|null}|null|"unread";
 /** Reads of one kind sent at the same time, so a large hospital does not flood the services. */
 const AT_ONCE=6;
 type Ward={wardId:string;ward:string;name:string;free:number;occupied:number};
@@ -105,7 +108,7 @@ const TEXT={
   freeBeds:"Free beds",tabs:"Inpatient lists",wardBeds:"Ward & beds",discharges:"Discharges",bed:"Bed",patient:"Patient",mrn:"MRN",day:"Day",diagnosis:"Diagnosis",vitals:"Latest vitals",state:"State",
   action:"Action",open:"Open",assignments:"Assignments",bedBoard:"Bed board",
   charts:"Inpatient charts",daysIn:"Days in hospital",byWard:"Patients by ward",patients:"patients",wardRound:"Ward round",theatre:"Theatre list",death:"Death record",admitTransfer:"Admit or transfer",
-  discharge:"Discharge",pageButtons:"Inpatient pages",occupied:"Occupied",free:"Free",reserved:"Reserved",cleaning:"Cleaning",readyFor:"Ready for a patient",heldFor:"Held for an admission",
+  discharge:"Discharge",pageButtons:"Inpatient pages",occupied:"Occupied",free:"Free",reserved:"Reserved",cleaning:"Cleaning",out:"Out of service",outLine:"Choose another bed",readyFor:"Ready for a patient",heldFor:"Held for an admission",
   beingCleaned:"Being cleaned",what:"your patients",whatBeds:"wards and beds",planned:"Discharge planned",active:"Admitted",bedWord:"Bed {b}",nurse:"Nurse in charge",note:"Ward round note",
   notePh:"How is the patient today? What changes?",saveRound:"Save ward round",order:"Order or prescribe",task:"Give a task",transfer:"Transfer",full:"Open record",admitBed:"Admit to this bed",
   reserve:"Reserve",release:"Release the bed",needsCleaning:"Needs cleaning",reason:"Reason",ward:"Ward",request:"Request admission",toWard:"To ward",doTransfer:"Transfer",condition:"Condition",
@@ -131,7 +134,7 @@ const TEXT={
   freeBeds:"Lits libres",tabs:"Listes des hospitalisés",wardBeds:"Salles et lits",discharges:"Sorties",bed:"Lit",patient:"Patient",mrn:"N° de dossier",day:"Jour",diagnosis:"Diagnostic",vitals:"Dernières constantes",state:"État",
   action:"Action",open:"Ouvrir",assignments:"Affectations",bedBoard:"Tableau des lits",
   charts:"Graphiques des hospitalisés",daysIn:"Jours d’hospitalisation",byWard:"Patients par service",patients:"patients",wardRound:"Tour de salle",theatre:"Programme opératoire",death:"Constat de décès",admitTransfer:"Admettre ou transférer",
-  discharge:"Sortie",pageButtons:"Pages des hospitalisés",occupied:"Occupés",free:"Libres",reserved:"Réservés",cleaning:"Nettoyage",readyFor:"Prêt pour un patient",heldFor:"Réservé pour une admission",
+  discharge:"Sortie",pageButtons:"Pages des hospitalisés",occupied:"Occupés",free:"Libres",reserved:"Réservés",cleaning:"Nettoyage",out:"Hors service",outLine:"Choisissez un autre lit",readyFor:"Prêt pour un patient",heldFor:"Réservé pour une admission",
   beingCleaned:"En nettoyage",what:"vos patients",whatBeds:"services et lits",planned:"Sortie prévue",active:"Hospitalisé",bedWord:"Lit {b}",nurse:"Infirmier responsable",note:"Note de tournée",
   notePh:"Comment va le patient aujourd’hui ? Qu’est-ce qui change ?",saveRound:"Enregistrer la tournée",order:"Prescrire ou demander",task:"Donner une tâche",transfer:"Transférer",full:"Ouvrir le dossier",admitBed:"Admettre dans ce lit",
   reserve:"Réserver",release:"Libérer le lit",needsCleaning:"À nettoyer",reason:"Motif",ward:"Service",request:"Demander l’admission",toWard:"Vers le service",doTransfer:"Transférer",condition:"État",
@@ -179,7 +182,7 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
  useEffect(()=>{const c=new AbortController();
   void pool(visits,AT_ONCE,async v=>{if(c.signal.aborted)return;const r=await cachedGetJson("/api/beds/proxy/placement/"+v.encounterId,{signal:c.signal,ttlMs:25000});if(c.signal.aborted)return;
    const b=r.status===200&&r.body&&typeof r.body==="object"?r.body as Record<string,unknown>:null;
-   setPlaces(p=>({...p,[v.encounterId]:r.status===404?null:b?{ward:str(b.ward),bed:str(b.bed)}:"unread"}));});
+   setPlaces(p=>({...p,[v.encounterId]:r.status===404?null:b?{ward:str(b.ward),bed:str(b.bed),nurses:Array.isArray(b.nursesInCharge)?(b.nursesInCharge as {name?:unknown}[]).map(n=>str(n.name)).filter((n):n is string=>!!n):null}:"unread"}));});
   return()=>c.abort();},[visits]);
  useEffect(()=>{const c=new AbortController();
   void pool(occupancy.data??[],AT_ONCE,async w=>{if(c.signal.aborted)return;const r=await cachedGetJson("/api/beds/proxy/board/"+encodeURIComponent(w.wardId),{signal:c.signal,ttlMs:25000});if(c.signal.aborted)return;
@@ -273,15 +276,18 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
   }finally{setDrawerBusy(false);}};
  /** Signs the discharge, proposes its outcome to the ward (the bed is freed when it is confirmed; the doctor may confirm it unless the hospital asks for a second person) and books the follow-up. Each step
   *  already done is skipped, so pressing again after a failure sends only what is missing. */
+ /** The plan the service keeps: the summary whole, the condition and the follow-up date. The box says how much room the summary has. */
+ const condWord=disCondition==="Improved"?t.improved:disCondition==="Unchanged"?t.unchanged:t.against;
+ const planParts={summaryLabel:t.planFold,conditionLabel:t.condition,condition:condWord,followLabel:t.fuDate,follow:disFollow},summaryRoom=dischargeSummaryRoom(planParts);
  const signDischarge=async(v:Visit)=>{
   if(!disSummary.trim()){setDrawerError(t.dischargeSummaryFirst);return;}
+  const long=tooLong(lang,t.summary,disSummary.trim(),summaryRoom);if(long){setDrawerError(long);document.getElementById("ip-ds")?.focus();return;}
   if(!disAuthority.trim()){setDrawerError(t.needAuthority);return;}
   if(disFollow&&disFollow<facilityToday()){setDrawerError(t.followPast);return;}
   if(!(await confirmAccessible(t.confirmDischarge,lang,{title:t.discharge,confirmLabel:t.sign,tone:"danger"})))return;
   setDrawerBusy(true);setDrawerError("");setDrawerMsg("");
   const summary=await readEncounterSummary(v.patientId,v.encounterId);
   if(!("revision" in summary)){setDrawerBusy(false);setDrawerError(t.refused+refusedWords(summary.code,lang));return;}
-  const condWord=disCondition==="Improved"?t.improved:disCondition==="Unchanged"?t.unchanged:t.against;
   const against=disCondition==="Against advice",why=condWord+": "+disSummary.trim();
   // Leaving against advice is proposed while the visit is still open (the bed service refuses it on a closed one).
   if(against&&summary.stage!=="DISCHARGED"){
@@ -289,8 +295,7 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
    if(!left.ok){setDrawerBusy(false);setDrawerError(t.refused+refusedWords(left.code,lang));return;}
   }
   if(summary.stage==="ACTIVE"){
-   const plan=[t.planFold+": "+disSummary.trim().slice(0,2000),t.condition+": "+condWord,disFollow?t.fuDate+": "+disFollow:""].filter(Boolean).join("\n");
-   const planned=await adtCommand(v.patientId,v.encounterId,"encounter.submit_discharge_plan",{plan:plan.slice(0,4096)},encounters);
+   const planned=await adtCommand(v.patientId,v.encounterId,"encounter.submit_discharge_plan",{plan:dischargePlan({...planParts,summary:disSummary})},encounters);
    if(!planned.ok){setDrawerBusy(false);setDrawerError(t.refused+refusedWords(planned.code,lang));return;}
   }
   if(summary.stage!=="DISCHARGED"){
@@ -397,9 +402,8 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
  const where=(v:Visit)=>{const p=places[v.encounterId];return p===undefined?"…":p==="unread"?t.unknown:p===null?t.noBed:[p.ward,p.bed].filter(Boolean).join(" · ");};
  const name=(id:string)=>patientLabel(who[id]?{...who[id],age:null}:undefined,lang);
  const list=(tab==="discharges"?planned:visits).filter(v=>matches(q,name(v.patientId),where(v)));
- const kind=(b:BedRow)=>b.assignmentId?"occupied":b.reserved?"reserved":b.evs==="DIRTY"||b.evs==="IN_PROGRESS"?"cleaning":"free";
- const allBeds=Object.values(boards).flatMap(b=>b==="unread"?[]:b);
- const counts={occupied:0,free:0,reserved:0,cleaning:0};for(const b of allBeds)counts[kind(b)]++;
+ const kind=bedKind,allBeds=Object.values(boards).flatMap(b=>b==="unread"?[]:b);
+ const counts={occupied:0,free:0,reserved:0,cleaning:0,out:0};for(const b of allBeds)counts[kind(b)]++;
  // The totals are shown once every ward is read; a part of the wards never passes for the whole hospital.
  const wardReads=(occupancy.data??[]).map(w=>boards[w.wardId]),bedCount=(n:number)=>wardReads.includes("unread")?"—":wardReads.some(b=>b===undefined)?"…":String(n);
  const byWard=new Map<string,number>();for(const v of visits){const p=places[v.encounterId];if(p&&p!=="unread"&&p.ward)byWard.set(p.ward,(byWard.get(p.ward)??0)+1);}
@@ -407,6 +411,9 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
  const tasksGiven=useJsonRead<Record<string,unknown>[]>(sub===1?"/api/nursing/proxy/tasks-assigned-by-me?limit=100":null,pTasks);
  const staff=useStaffDirectory();
  const taskWho=usePatientIdentities([...(tasksMine.data??[]),...(tasksGiven.data??[])].map(x=>String(x.patientId??"").toLowerCase()).filter(x=>UUID.test(x)));
+ // The doctor who opens the discharge is proposed as the one who authorises it; the field stays theirs to change.
+ const me=useCurrentStaff(),myName=staff.entries.find(x=>me&&x.userRef?.toLowerCase()===me.toLowerCase())?.displayName??"";
+ useEffect(()=>{if(drawer?.kind==="discharge"&&myName)setDisAuthority(a=>a||myName);},[drawer,myName]);
  const sname=(ref:unknown)=>typeof ref==="string"?staff.find(ref)?.displayName??"—":"—";
  const taskState=(x:Record<string,unknown>)=>["PERFORMED","REVIEWED","CHECKED","VERIFIED"].includes(String(x.status??"").toUpperCase())?<Pill tone="ok">{t.doneW}</Pill>:x.overdue===true?<Pill tone="urg">{t.lateW}</Pill>:<Pill tone="warn">{t.dueW}</Pill>;
  const wired={
@@ -418,14 +425,14 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
   2:(q:string)=>({phase:occupancy.phase,what:t.whatBeds,rows:(occupancy.data??[]).flatMap(w=>{const b=boards[w.wardId];return Array.isArray(b)?b.map(x=>({w,x})):[];})
    .filter(({w,x})=>matches(q,w.name,x.bed,x.patientId?who[x.patientId.toLowerCase()]?.name:null)).map(({w,x})=><tr key={x.bedId}>
     <td><BedMark/>{(w.name||w.ward)+" · "+t.bedWord.replace("{b}",x.bed)}</td><td>{x.patientId&&UUID.test(x.patientId)?<PatientWho who={who[x.patientId.toLowerCase()]} lang={lang}/>:"—"}</td>
-    <td>{x.assignedAt?showTime(x.assignedAt):"—"}</td><td>{({occupied:t.occupied,free:t.free,reserved:t.reserved,cleaning:t.cleaning} as const)[kind(x)]}</td>
+    <td>{x.assignedAt?showTime(x.assignedAt):"—"}</td><td>{({occupied:t.occupied,free:t.free,reserved:t.reserved,cleaning:t.cleaning,out:t.out} as const)[kind(x)]}</td>
     <td><span data-row-actions=""><Btn primary icon={ArrowRight} onClick={()=>{setSub(0);setDrawer({kind:"bed",ward:w.name||w.ward,b:x});}}>{t.open}</Btn></span></td></tr>)}),
  };
  // Read before the early return below: a hook that is sometimes skipped makes the page fail when Admission or Transfer is opened.
  const dx=useStayDiagnoses(visits.map(v=>v.encounterId));
  if(sub>0)return <Page data-drawn-doctor="inpatients-other"><GenericDrawn item={{en:"Inpatients",fr:"Hospitalisés"}} icon={Bed} screens={INPATIENT_SCREENS} sub={sub} onSub={setSub} lang={lang} wired={wired}>{sub===3?<AdmissionAssessmentDrawn lang={lang}/>:sub===4?<TransferCoordinationDrawn lang={lang}/>:undefined}</GenericDrawn><div className={cx.end}/></Page>;
  const dxText=(id:string)=>{const d=dx[id];return d===undefined||d==="reading"?"…":d==="unread"?<span className={cx.why}>{t.dxUnread}</span>:d.length?d.join("; "):t.dxNone;};
- const BEDWORD={occupied:t.occupied,free:t.free,reserved:t.reserved,cleaning:t.cleaning},BEDLINE={free:t.readyFor,reserved:t.heldFor,cleaning:t.beingCleaned,occupied:""};
+ const BEDWORD={occupied:t.occupied,free:t.free,reserved:t.reserved,cleaning:t.cleaning,out:t.out},BEDLINE={free:t.readyFor,reserved:t.heldFor,cleaning:t.beingCleaned,out:t.outLine,occupied:""};
  return <Page data-drawn-doctor="inpatients">
   {/* Page actions belong in the heading row, one size, the main one last at the right. */}
   <Head icon={Bed} title={t.title} line={t.line} id="ip-title" actions={<>
@@ -445,12 +452,13 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
     <Unread phase={occupancy.phase} lang={lang} what={t.whatBeds}/>
     {occupancy.phase==="ready"&&<><div className={cx.bar}>
      <span className={cx.pill+" "+cx.rou}><Ic icon={BedDouble}/>{t.occupied}: {bedCount(counts.occupied)}</span><span className={cx.pill+" "+cx.ok}><Ic icon={Bed}/>{t.free}: {bedCount(counts.free)}</span>
-     <span className={cx.pill+" "+cx.warn}><Ic icon={Bookmark}/>{t.reserved}: {bedCount(counts.reserved)}</span><span className={cx.pill+" "+cx.grey}><Ic icon={SprayCan}/>{t.cleaning}: {bedCount(counts.cleaning)}</span></div>
+     <span className={cx.pill+" "+cx.warn}><Ic icon={Bookmark}/>{t.reserved}: {bedCount(counts.reserved)}</span><span className={cx.pill+" "+cx.grey}><Ic icon={SprayCan}/>{t.cleaning}: {bedCount(counts.cleaning)}</span>
+     {counts.out>0&&<span className={cx.pill+" "+cx.grey}><Ic icon={Ban}/>{t.out}: {bedCount(counts.out)}</span>}</div>
      {(occupancy.data??[]).map(w=>{const beds=boards[w.wardId];return <div key={w.wardId} className={cx.gap10+" "+cx.wardBlock}>
       <Card icon={Building2} title={w.name||w.ward} id={"ip-w-"+w.wardId}>
        {beds===undefined?<Unread phase="reading" lang={lang} what={t.whatBeds}/>:beds==="unread"?<Unread phase="failed" lang={lang} what={w.name}/>:
         <div className={cx.beds}>{beds.map(b=>{const k=kind(b),pid=(b.patientId??"").toLowerCase();return <button key={b.bedId} type="button" className={cx.bedTile} data-kind={k} onClick={()=>setDrawer({kind:"bed",ward:w.name||w.ward,b})}>
-         <span className={cx.f+" "+cx.between}><b><Ic icon={k==="occupied"?BedDouble:k==="reserved"?Bookmark:Bed}/> {t.bedWord.replace("{b}",b.bed)}</b><span className={cx.bedState} data-kind={k}>{BEDWORD[k]}</span></span>
+         <span className={cx.f+" "+cx.between}><b><Ic icon={k==="occupied"?BedDouble:k==="reserved"?Bookmark:k==="out"?Ban:Bed}/> {t.bedWord.replace("{b}",b.bed)}</b><span className={cx.bedState} data-kind={k}>{BEDWORD[k]}</span></span>
          {k==="occupied"&&UUID.test(pid)?<span className={cx.bedWho}><PatientWho who={who[pid]} lang={lang} line={(lang==="fr"?"Jour ":"Day ")+(daysSince(b.assignedAt,now)??"—")}/></span>:<small className={cx.bedLine}>{BEDLINE[k]}</small>}
         </button>;})}</div>}
       </Card></div>;})}</>}
@@ -460,7 +468,7 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
     {ready&&<Table lang={lang} caption={t.mine} empty={list.length===0} cols={[{icon:Bed,label:t.bed},{icon:User,label:t.patient},{icon:IdCard,label:t.mrn},{icon:Clock,label:t.day},{icon:ClipboardList,label:t.diagnosis},{icon:HeartPulse,label:t.vitals},{icon:ListChecks,label:t.state},{icon:MousePointerClick,label:t.action}]}>
      {list.map(v=><tr key={v.encounterId}>
       <td>{places[v.encounterId]&&places[v.encounterId]!=="unread"?<BedMark/>:null}{where(v)}</td><td><PatientWho who={who[v.patientId]} lang={lang}/><SameNameNote is={same.get(v.patientId)} lang={lang}/></td>
-      <td>{v.recordNumber?v.recordNumber:<><span aria-hidden="true">—</span><span className={cx.why}>{t.noDetail}</span></>}</td><td>{daysSince(v.startedAt,now)??"—"}</td>
+      <td>{v.recordNumber||who[v.patientId]?.number?v.recordNumber||who[v.patientId]?.number:who[v.patientId]?.loading?"…":<><span aria-hidden="true">—</span><span className={cx.why}>{t.noDetail}</span></>}</td><td>{daysSince(v.startedAt,now)??"—"}</td>
       <td>{dxText(v.encounterId)}</td><td><LatestVitals patientId={v.patientId} encounterId={v.encounterId} lang={lang}/></td>
       <td>{v.stage==="DISCHARGED"?<Pill tone="warn">{t.signedInBed}</Pill>:v.stage==="DISCHARGE_PLANNED"?<Pill tone="warn">{t.planned}</Pill>:seenToday(v)?<Pill tone="ok">{t.seenToday}</Pill>:<Pill tone="rou">{t.active}</Pill>}</td>
       <td><span data-row-actions=""><Btn primary icon={ArrowRight} onClick={()=>setDrawer({kind:"stay",v})}>{t.open}</Btn></span></td>
@@ -475,7 +483,7 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
   <div className={cx.end}/>
   {drawer?.kind==="stay"&&<Drawer title={where(drawer.v)} onClose={()=>setDrawer(null)} lang={lang}>
    <PatientWho who={who[drawer.v.patientId]} lang={lang}/><div className={cx.gap10}/>
-   <Detail lang={lang} rows={[[t.diagnosis,dxText(drawer.v.encounterId)],[t.day,String(daysSince(drawer.v.startedAt,now)??"—")],[t.vitals,<LatestVitals key="v" patientId={drawer.v.patientId} encounterId={drawer.v.encounterId} lang={lang}/>],[t.nurse,"—"]]}/>
+   <Detail lang={lang} rows={[[t.diagnosis,dxText(drawer.v.encounterId)],[t.day,String(daysSince(drawer.v.startedAt,now)??"—")],[t.vitals,<LatestVitals key="v" patientId={drawer.v.patientId} encounterId={drawer.v.encounterId} lang={lang}/>],[t.nurse,(()=>{const p=places[drawer.v.encounterId];if(p===undefined)return "…";if(p===null)return "—";if(p==="unread"||!p.nurses)return t.unknown;return p.nurses.join(", ")||(lang==="fr"?"Personne n’est affecté":"Nobody is assigned");})()]]}/>
    <div className={cx.gap10}/>
    <Field id="ip-note" label={t.note}><textarea id="ip-note" className={cx.in} placeholder={t.notePh} value={noteText} onChange={e=>setNoteText(e.target.value)}/></Field>
    {showTask&&<><div className={cx.gap10}/>
@@ -486,7 +494,7 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
     <Field id="ip-tp" label={t.taskPriority}><select id="ip-tp" className={cx.in} value={taskPri} onChange={e=>setTaskPri(e.target.value)}>
      <option value="ROUTINE">{t.routine??"Routine"}</option><option value="URGENT">{t.urgent??"Urgent"}</option><option value="ASAP">ASAP</option><option value="STAT">STAT</option></select></Field>
     {activePolicies.length>1&&<Field id="ip-tk" label={t.taskWhat}><select id="ip-tk" className={cx.in} value={taskPolicy} onChange={e=>setTaskPolicy(e.target.value)}>
-     <option value="">—</option>{activePolicies.map(p=><option key={String(p.policyId)} value={String(p.policyId)}>{String(p.categoryDisplay??p.categoryCode??"")}</option>)}</select></Field>}
+     <option value="">—</option>{activePolicies.map(p=><option key={String(p.policyId)} value={String(p.policyId)}>{p.categoryDisplay?String(p.categoryDisplay):stateLabel(p.categoryCode,lang)}</option>)}</select></Field>}
     {!activePolicies.length&&<span className={cx.why}>{policies?.failed?t.policyDown:t.noPolicy}</span>}
    </>}
    {drawerError&&<p role="alert">{drawerError}</p>}{drawerMsg&&<p role="status">{drawerMsg}</p>}
@@ -501,7 +509,7 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
    </Acts>
   </Drawer>}
   {drawer?.kind==="bed"&&<Drawer title={drawer.ward+" · "+t.bedWord.replace("{b}",drawer.b.bed)} onClose={()=>setDrawer(null)} lang={lang}>
-   <Pill tone={kind(drawer.b)==="reserved"?"warn":kind(drawer.b)==="occupied"?"rou":"ok"}>{BEDWORD[kind(drawer.b)]}</Pill><div className={cx.gap10}/>
+   <Pill tone={kind(drawer.b)==="reserved"?"warn":kind(drawer.b)==="occupied"?"rou":kind(drawer.b)==="out"?"grey":"ok"}>{BEDWORD[kind(drawer.b)]}</Pill><div className={cx.gap10}/>
    {kind(drawer.b)==="occupied"&&drawer.b.patientId&&drawer.b.assignmentId?<><PatientWho who={who[drawer.b.patientId.toLowerCase()]} lang={lang}/><div className={cx.gap10}/>
     <Field id="ip-brel" label={t.releaseReason}><select id="ip-brel" className={cx.in} value={bedReleaseReason} onChange={e=>setBedReleaseReason(e.target.value)}>
      <option value="DISCHARGED">{t.relDischarge}</option>
@@ -512,6 +520,10 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
     <Acts><Btn red icon={LogOut} busy={drawerBusy} onClick={()=>void bedRelease(drawer.b)}>{t.release}</Btn>
      <Btn icon={SprayCan} busy={drawerBusy} onClick={()=>void bedNeedsCleaning(drawer.b)}>{t.needsCleaning}</Btn></Acts></>
    :kind(drawer.b)==="occupied"?<PatientWho who={drawer.b.patientId?who[drawer.b.patientId.toLowerCase()]:undefined} lang={lang}/>
+   :kind(drawer.b)==="out"?<>
+    {/* No admission and no reservation here: the bed service refuses both. A place still kept in it can be given back. */}
+    <p>{t.outLine}</p>{drawerError&&<p role="alert">{drawerError}</p>}{drawerMsg&&<p role="status">{drawerMsg}</p>}
+    {drawer.b.reserved&&<Acts><Btn icon={Bookmark} busy={drawerBusy} onClick={()=>void bedUnreserve(drawer.b)}>{t.release}</Btn></Acts>}</>
    :<>
     <PatientPicker id="ip-bp" lang={lang} label={t.patient} value={bedPatient} onChange={v=>{setBedPatient(v);setBedEncounter("");}}/>
     {bedPatient&&<EncounterPicker id="ip-be" lang={lang} patient={bedPatient} value={bedEncounter} onChange={setBedEncounter}/>}
@@ -548,7 +560,7 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
    <OpenOrdersNotice patient={drawer.v.patientId} encounter={drawer.v.encounterId} lang={lang}/><div className={cx.gap10}/>
    <StayOpenWork patient={drawer.v.patientId} encounter={drawer.v.encounterId} lang={lang}/><div className={cx.gap10}/>
    <Field id="ip-dc" label={t.condition}><select id="ip-dc" className={cx.in} value={disCondition} onChange={e=>setDisCondition(e.target.value)}><option value="Improved">{t.improved}</option><option value="Unchanged">{t.unchanged}</option><option value="Against advice">{t.against}</option></select></Field>
-   <Field id="ip-ds" label={t.summary}><textarea id="ip-ds" className={cx.in} maxLength={4000} value={disSummary} onChange={e=>setDisSummary(e.target.value)}/></Field>
+   <Field id="ip-ds" label={t.summary}><textarea id="ip-ds" className={cx.in} value={disSummary} aria-describedby="ip-ds-left" aria-invalid={disSummary.trim().length>summaryRoom||undefined} onChange={e=>setDisSummary(e.target.value)}/><small id="ip-ds-left">{leftWords(lang,disSummary.trim().length,summaryRoom)}</small></Field>
    <Field id="ip-dd" label={t.fuDate}><DateInput id="ip-dd" type="date" min={facilityToday()} className={cx.in} value={disFollow} onChange={e=>setDisFollow(e.target.value)}/></Field>
    <Field id="ip-da" label={t.authority}><input id="ip-da" className={cx.in} maxLength={256} autoComplete="off" value={disAuthority} onChange={e=>setDisAuthority(e.target.value)}/></Field>
    {drawerError&&<p role="alert">{drawerError}</p>}{drawerMsg&&<p role="status">{drawerMsg}</p>}
@@ -625,7 +637,6 @@ function DeathRecordDrawn({lang,onClose}:{lang:Lang;onClose:()=>void}){
   </fieldset>
   <div className={cx.gap10}/>
   <p className={cx.why}>{t.witnessNote}</p>
-  {saved&&<p role="status">{saved}</p>}{err&&<p role="alert">{err}</p>}
   {/* Preview of the confirmation as typed so far (nothing is saved until "Sign death record"). */}
   {preview&&<section aria-label={t.previewDeath} data-death-preview="">
    <h3>{t.deathTitle}</h3>
@@ -634,21 +645,23 @@ function DeathRecordDrawn({lang,onClose}:{lang:Lang;onClose:()=>void}){
     <dt>{t.witness}</dt><dd>{witness||"—"}</dd><dt>{t.nextSteps}</dt><dd>{[nextSteps.trim(),mortuary?t.toMortuary:"",belong?t.belongings:""].filter(Boolean).join(" · ")||"—"}</dd></dl>
    <Acts><Btn icon={X} onClick={()=>setPreview(false)}>{t.closePreview}</Btn><Btn icon={Printer} onClick={()=>window.print()}>{t.paperCopy}</Btn></Acts>
   </section>}
-  <Acts><Btn icon={X} onClick={onClose}>{t.close}</Btn><Btn primary icon={FileBadge} onClick={sign}>{t.signDeath}</Btn></Acts>
+  {/* Beside the button: above an open preview the answer was out of sight. */}
+  {saved&&<p role="status">{saved}</p>}{err&&<p role="alert">{err}</p>}
+  <Acts><Btn icon={X} onClick={onClose}>{t.close}</Btn><Btn primary icon={FileBadge} busy={busy} onClick={sign}>{t.signDeath}</Btn></Acts>
  </Drawer>;
 }
 export default DoctorInpatients;
 
-/** The latest vital signs of a stay, one read per measure from the longitudinal record (the chart's own read): "—" when none is recorded, words when a read failed. */
-const VITAL_CODES=["BP_SYSTOLIC","BP_DIASTOLIC","HEART_RATE","BODY_TEMPERATURE","SPO2"] as const;
+/** The latest vital signs of a stay, each measure read to its newest value from the longitudinal record (the chart's own read): "—" when none is recorded, words when a read failed. */
+// Oxygen is written as "on room air" or "on oxygen"; the newer of the two is shown.
+const VITAL_CODES=[["BP_SYSTOLIC"],["BP_DIASTOLIC"],["HEART_RATE"],["BODY_TEMPERATURE"],["SPO2","SPO2_ROOM_AIR","SPO2_ON_OXYGEN"]] as const;
 function LatestVitals({patientId,encounterId,lang}:{patientId:string;encounterId:string;lang:Lang}){
  const [line,setLine]=useState<string|null>(null);
  useEffect(()=>{
   const c=new AbortController();
-  const base="/api/clinical/longitudinal/"+encodeURIComponent(patientId)+"/"+encodeURIComponent(encounterId)+"/observations?limit=1&code=";
-  void Promise.all(VITAL_CODES.map((code):Promise<VitalRead>=>fetch(base+code,{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"},signal:c.signal})
-   .then(r=>r.ok?r.json():null).then((b:{data?:{observations?:{value?:unknown;unit?:unknown}[]}}|null):VitalRead=>{const list=b?.data?.observations;if(!Array.isArray(list))return {ok:false};
-    const o=list[0];return {ok:true,v:typeof o?.value==="string"?o.value:null,u:typeof o?.unit==="string"?o.unit:""};}).catch(():VitalRead=>({ok:false}))))
+  const base="/api/clinical/longitudinal/"+encodeURIComponent(patientId)+"/"+encodeURIComponent(encounterId);
+  const get=(address:string):Promise<unknown>=>fetch(address,{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"},signal:c.signal}).then(r=>r.ok?r.json():null);
+  void Promise.all(VITAL_CODES.map(codes=>latestReading(base,codes,get).catch(():VitalRead=>({ok:false}))))
    .then(v=>{if(!c.signal.aborted)setLine(vitalsLine(v,lang));});
   return()=>c.abort();
  },[patientId,encounterId,lang]);

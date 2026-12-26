@@ -10,7 +10,9 @@
 .root :global(.cx-empty) svg{width:34px;height:34px}
 .root :global(.cx-search) svg{width:15px;height:15px;flex:none}
 .root :global(.crumb) svg{width:14px;height:14px}
-.root :global(.pill.crit){background:var(--danger);color:var(--on-danger);border:1px solid var(--danger)}
+/* The drawing's .crit is its wide alert bar: a pill keeps its own size, gap and white icon. */
+.root :global(.pill.crit){display:inline-flex;gap:0;margin-bottom:0;padding:0 9px;background:var(--danger);color:var(--on-danger);border:1px solid var(--danger)}
+.root :global(.pill.crit) svg{color:inherit}
 .root :global(.pill.urg){border:1px solid var(--danger)}
 .root :global(.pill.off){background:var(--neutral-bg);color:var(--neutral-fg);border:1px solid var(--neutral-border)}
 .root :global(.pill.rou){border:1px solid var(--info-border)}

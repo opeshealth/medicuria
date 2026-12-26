@@ -80,7 +80,8 @@ test("a reviewer of access reads the steps of the access reviews, and other regi
  assert.equal(featureStatuses({operations:ok(["m37:inbox"])})["read.accessReviewSteps"],"role");
  const store=read("services/operations-core/src/main/java/org/medicuria/operations/AdminStepStore.java");
  assert.match(store,/if\(!\("reviews"\.equals\(register\)&&a\.permissions\(\)\.contains\("m33:read"\)\)\)a\.require\("m31:read"\);/);
- assert.match(store,/a\.require\("m31:amend"\)/,"recording a step is unchanged");
+ assert.match(store,/AdminRecordStore\.requireKeeper\(a\)/,"recording a step is for those who keep the registers");
+ assert.match(read("services/operations-core/src/main/java/org/medicuria/operations/AdminRecordStore.java"),/a\.require\("m31:amend"\);\s*if\(Collections\.disjoint\(a\.permissions\(\),KEEPERS\)\)/);
  assert.match(read("apps/web/lib/identity-and-access/admin-it/bindings/with-steps.ts"),/mayRead\(register==="reviews"\?"accessReviewSteps":"adminSteps"\)/);
  const page=read("apps/web/components/identity-and-access/admin-it/Register.tsx");
  assert.doesNotMatch(page,/are not shown to your job/);

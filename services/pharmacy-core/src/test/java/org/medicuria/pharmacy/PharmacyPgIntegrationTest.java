@@ -55,6 +55,9 @@ class PharmacyPgIntegrationTest {
   final AtomicInteger confirmed=new AtomicInteger(),stops=new AtomicInteger();volatile boolean failConfirm=false;volatile Boolean lastOccurred=null;
   @Override public void confirmHandover(Actor a,UUID c,UUID t,UUID d,UUID by,Instant at,Quantity q){if(failConfirm)throw new OutcomeUnknown();confirmed.incrementAndGet();}
   @Override public void resolveStop(Actor a,UUID c,UUID t,UUID d,boolean occurred,UUID resolvedBy){stops.incrementAndGet();lastOccurred=occurred;}
+  /** The dispenses whose undecided ticket the pharmacy ended after it put the stock back. */
+  final List<UUID> ended=new java.util.concurrent.CopyOnWriteArrayList<>();
+  @Override public void reservationReleased(Actor a,UUID c,UUID t,UUID d){if(away)throw new OutcomeUnknown();ended.add(d);}
   final AtomicInteger errors=new AtomicInteger();
   @Override public void givenInError(Actor a,UUID c,UUID t,UUID d,UUID recordedBy){errors.incrementAndGet();}
  }
@@ -434,6 +437,22 @@ class PharmacyPgIntegrationTest {
   same("0",bal(b,"reserved"));same("10",bal(b,"on_hand"));
   assertEquals(true,queued(o).get("waiting"));
   assertNotNull(given(o,"2"),"it can be given later");
+ }
+ /** Stock put back before the second check: the prescribing service hears it at once, or before the next release when it did not answer. */
+ @Test void stockPutBackBeforeTheSecondCheckEndsTheTicketAtThePrescribingService(){
+  configure();batch(PROD,"FREED",days(90),"10");
+  UUID o=order("2"),first=prepared(o,"2");
+  m08.ended.clear();m08.away=true;
+  try{assertEquals("RESERVATION_RELEASED",body(dispense.releaseReservation(pharm,k(),first)).get("status"),"the stock is free even when nobody answers");}finally{m08.away=false;}
+  assertEquals(List.of(),m08.ended);
+  UUID second=prepared(o,"2");
+  assertEquals(List.of(first),m08.ended,"said before the new release is asked");
+  m08.ended.clear();
+  dispense.releaseReservation(pharm,k(),second);
+  assertTrue(m08.ended.contains(second),"said at once");
+  UUID never=reserved(o,"2");m08.ended.clear();
+  dispense.releaseReservation(pharm,k(),never);
+  assertFalse(m08.ended.contains(never),"without a ticket there is nothing to end");
  }
  @Test void notSuppliedTakesThePrescriptionOffTheListAndTheDoctorReadsWhy(){
   configure();batch(PROD,"NOSUP",days(90),"10");

@@ -6,6 +6,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {randomUUID} from "node:crypto";
+import {readFileSync} from "node:fs";
 import pg from "pg";
 import {createGrantAdminService} from "../apps/web/lib/identity-and-access/grant-admin-service.mjs";
 import {createScreensService} from "../apps/web/lib/identity-and-access/screens-service.mjs";
@@ -229,4 +230,46 @@ test("an administrator may add an evidence right to a job, and the person gets i
  await run(null,`INSERT INTO ${P}permission_catalog(cell_id,permission) VALUES($1,'m34:export_review') ON CONFLICT DO NOTHING`,[cell]);
  await run(null,`UPDATE ${P}role_profiles SET permissions=permissions||'{m34:export_review}'::text[],version=version+1 WHERE cell_id=$1 AND profile_code='JOB_CLERK'`,[cell]);
  assert.ok((await audit()).includes("m34:export_review"));
+});
+
+test("the approver is told of an access request once, the person who asked is told the answer, and nobody is told about their own",async()=>{
+ // The stack applies this file after the new sign-in service; here twice, because every update may apply it again.
+ const file=readFileSync(new URL("../services/identity/db/access_request_notice_v1.sql",import.meta.url),"utf8"),c=await pool.connect();
+ try{await c.query("SET ROLE medicuria_identity_owner");for(let i=0;i<2;i++)await c.query(file);await c.query("RESET ROLE");}finally{c.release(true);}
+ await setting("HUMAN_RESOURCES");
+ const it=await hire("JOB_IT"),hr=await hire("JOB_HR"),hr2=await hire("JOB_HR"),x=await hire("JOB_NURSE"),h=3600e3,at=ms=>new Date(Date.now()+ms).toISOString();
+ const wish=(actorId,requestId=randomUUID())=>({requestId,actorId,permissions:["m33:read"],shiftFrom:at(-h),shiftUntil:at(h),validUntil:at(h),reason:WHY});
+ const notices=(kind,request)=>run(null,`SELECT recipient,status,facts FROM ${P}staff_notices WHERE cell_id=$1 AND kind=$2 AND facts->>'request'='ACCESS' AND facts->>'access'=$3`,[cell,kind,request]);
+ const told=async(kind,request)=>(await notices(kind,request)).map(n=>n.recipient);
+ const one=wish(x.person);
+ await grants.submit(id(it.person),one);await grants.submit(id(it.person),one);
+ const asked=await told("REQUEST",one.requestId);
+ assert.equal(new Set(asked).size,asked.length,"once for each approver, also after the same command again");
+ assert.ok(asked.includes(hr.person)&&asked.includes(hr2.person));
+ assert.ok(!asked.includes(it.person)&&!asked.includes(x.person));
+ const [first1]=await notices("REQUEST",one.requestId);
+ assert.equal(first1.facts.reason,WHY);assert.match(first1.facts.person,/^Person\d+ Test$/);
+ assert.deepEqual(await told("DECISION",one.requestId),[]);
+ await grants.decide(id(hr.person),one.requestId,true);
+ await grants.decide(id(hr.person),one.requestId,true).catch(()=>{}); // a second answer, whatever the service says to it
+ const answers=await notices("DECISION",one.requestId);
+ assert.deepEqual(answers.map(n=>[n.recipient,n.facts.outcome]),[[it.person,"APPROVED"]]);
+ assert.ok((await notices("REQUEST",one.requestId)).every(n=>n.status==="NOT_NEEDED"),"nobody is asked any more");
+ // An approver for whom access is asked is not asked to decide it.
+ const own=wish(hr2.person);
+ await grants.submit(id(it.person),own);
+ const others=await told("REQUEST",own.requestId);
+ assert.ok(others.includes(hr.person)&&!others.includes(hr2.person));
+ await grants.decide(id(hr.person),own.requestId,false);
+ assert.deepEqual((await notices("DECISION",own.requestId)).map(n=>n.facts.outcome),["REFUSED"]);
+ // Somebody without a staff account: no notice, and the request is kept and decided as before.
+ const none=wish(randomUUID());
+ await grants.submit(id(it.person),none);
+ await grants.decide(id(hr.person),none.requestId,false);
+ assert.equal(await number("grant_requests","request_id=$2 AND status='REJECTED'",none.requestId),1);
+ assert.deepEqual([...await told("REQUEST",none.requestId),...await told("DECISION",none.requestId)],[]);
+ // An administrator who asks without a staff account (the first one of a new hospital): the request works and the approvers are told.
+ const early=wish(x.person);
+ await grants.submit(id(first),early);
+ assert.ok((await told("REQUEST",early.requestId)).includes(hr.person));
 });

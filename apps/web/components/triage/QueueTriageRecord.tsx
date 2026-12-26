@@ -4,7 +4,7 @@ import {showTime} from "../../lib/facility-profile";
 import {TriangleAlert} from "lucide-react";
 import {Badge,StateMessage} from "../dashboards/kit";
 import {NEWS_NOT_FOR,NEWS_RESPONSE,newsApplies,newsSign,pregnancyInNote,triageNews} from "../../lib/triage-news.mjs";
-import {triageRows,type TriageRowKey} from "../../lib/consultation/triage-rows.mjs";
+import {answerIn,triageRows,type TriageRowKey} from "../../lib/consultation/triage-rows.mjs";
 import {usePatientIdentities} from "../shared-pickers/pickers";
 import styles from "./TriageAssessmentWorkspace.module.css";
 const BASE="/api/clinical/triage/consultation/queue";
@@ -16,6 +16,8 @@ const VITALS:Record<string,[string,string]>={HEART_RATE:["Heart rate","Fréquenc
  SPO2_ROOM_AIR:["Oxygen saturation (room air)","Saturation (air ambiant)"],SPO2_ON_OXYGEN:["Oxygen saturation (on oxygen)","Saturation (sous oxygène)"],BODY_TEMPERATURE:["Temperature","Température"],
  BP_SYSTOLIC:["Systolic blood pressure","Pression systolique"],BP_DIASTOLIC:["Diastolic blood pressure","Pression diastolique"],AVPU:["Consciousness (AVPU)","Conscience (AVPU)"],
  BODY_WEIGHT:["Weight","Poids"],HEIGHT:["Height","Taille"],BODY_HEIGHT:["Height","Taille"],GCS_TOTAL:["Glasgow Coma Scale","Échelle de Glasgow"],OXYGEN_FLOW_RATE:["Oxygen flow rate","Débit d’oxygène"],PAIN_SCORE:["Pain score","Score de douleur"],BLOOD_GLUCOSE:["Blood glucose","Glycémie"]};
+/** A reading's code in words, for every page that lists triage readings; an unknown code is written without its underscores. */
+export const signWord=(code:string,fr:boolean)=>VITALS[code]?.[fr?1:0]??code.replace(/_/g," ").toLowerCase().replace(/^./,c=>c.toUpperCase());
 /** The drawn triage card of the consultation page (2-doctor.html): one row per answer. */
 const ROWS:Record<TriageRowKey,[string,string]>={complaint:["Complaint","Motif"],since:["Since","Depuis"],danger:["Danger signs","Signes de danger"],medicine:["Medicine taken","Médicament pris"],pregnant:["Pregnant","Enceinte"],pain:["Pain","Douleur"],
  reason:["Reason at arrival","Motif à l’arrivée"],allergies:["Allergies said","Allergies déclarées"],notes:["Notes","Notes"],free:["Assessment","Évaluation"],addendum:["Added","Ajout"]};
@@ -59,7 +61,7 @@ export function QueueTriageRecord({entryId,encounterId,patientId,lang,part="all"
  if(part==="rows")return <div data-triage-rows="">
   {!record.signed&&<p className={styles.hint} role="note">{t.unsigned}</p>}
   {alarm&&<p className={styles.newsRow} role="alert"><TriangleAlert aria-hidden="true"/><span><strong>{t.news.replace("{total}",String(news.total))}</strong> · {NEWS_RESPONSE[news.response][lang]}</span></p>}
-  <dl className={styles.rows}>{triageRows(record).map((r,i)=><div key={r.key+i} data-row={r.key} data-long={r.value!==null&&r.value.length>32||undefined}><dt>{ROWS[r.key][lang==="fr"?1:0]}</dt><dd data-empty={r.value===null||undefined}>{r.value??NOT_SAID[lang]}</dd></div>)}</dl>
+  <dl className={styles.rows}>{triageRows(record).map((r,i)=><div key={r.key+i} data-row={r.key} data-long={r.value!==null&&r.value.length>32||undefined}><dt>{ROWS[r.key][lang==="fr"?1:0]}</dt><dd data-empty={r.value===null||undefined}>{r.value===null?NOT_SAID[lang]:["danger","pregnant","allergies"].includes(r.key)?answerIn(r.value,lang):r.value}</dd></div>)}</dl>
  </div>;
  return <div>
   {!record.signed&&<p className={styles.hint} role="note">{t.unsigned}</p>}

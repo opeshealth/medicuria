@@ -12,7 +12,23 @@ public final class TriageAssessmentService {
   // A repeat triage (reassessment in progress: started, not yet completed) appends its readings the same way, in stages
   // ASSESSED/PRIORITIZED/ASSIGNED. Readings stay append-only: replaces must be null and ids unique, so the signed
   // first assessment's readings are never altered. Outside those two windows the stage rule is unchanged.
-  return TriageMutation.change(a,e,c,q,"triage:assess","OBSERVATION_RECORD",d->{boolean reassessing=d.metadata.containsKey("reassessmentStartedAt")&&(d.stage==TriageCase.Stage.ASSESSED||d.stage==TriageCase.Stage.PRIORITIZED||d.stage==TriageCase.Stage.ASSIGNED);if(d.stage!=TriageCase.Stage.ASSESSING&&!reassessing)throw new IllegalStateException("triage action invalid in current stage");if(obs==null||!obs.recordedBy().equals(a.actorId())||obs.takenAt().isAfter(q.trustedNow())||obs.takenAt().isBefore(c.arrivedAt())||obs.replaces()!=null||d.observations.containsKey(obs.id()))throw new IllegalArgumentException("observation rejected");d.observations.put(obs.id(),obs);});
+  return TriageMutation.change(a,e,c,q,"triage:assess","OBSERVATION_RECORD",d->append(a,c,q,d,obs));
+ }
+ /** The most measurements one set of vital signs may hold. A limit of the request size, not a hospital choice: a full set is about a dozen. */
+ public static final int MAX_SET=20;
+ /**
+  * Adds a whole set of vital signs in one step: one revision, one event, one receipt. Each measurement follows the rules of
+  * {@link #recordObservation}; when one is refused, none is recorded.
+  */
+ public TriageCase recordObservationSet(TrustedAccessContext a,TrustedClinicalAccessEvidence e,TriageCase c,TriageCommand q,List<TriageCase.Observation> set){
+  if(set==null||set.isEmpty()||set.size()>MAX_SET)throw new IllegalArgumentException("observation set size");
+  return TriageMutation.change(a,e,c,q,"triage:assess","OBSERVATION_SET",d->{for(var obs:set)append(a,c,q,d,obs);});
+ }
+ private static void append(TrustedAccessContext a,TriageCase c,TriageCommand q,TriageMutation.Draft d,TriageCase.Observation obs){
+  boolean reassessing=d.metadata.containsKey("reassessmentStartedAt")&&(d.stage==TriageCase.Stage.ASSESSED||d.stage==TriageCase.Stage.PRIORITIZED||d.stage==TriageCase.Stage.ASSIGNED);
+  if(d.stage!=TriageCase.Stage.ASSESSING&&!reassessing)throw new IllegalStateException("triage action invalid in current stage");
+  if(obs==null||!obs.recordedBy().equals(a.actorId())||obs.takenAt().isAfter(q.trustedNow())||obs.takenAt().isBefore(c.arrivedAt())||obs.replaces()!=null||d.observations.containsKey(obs.id()))throw new IllegalArgumentException("observation rejected");
+  d.observations.put(obs.id(),obs);
  }
  public TriageCase correctObservation(TrustedAccessContext a,TrustedClinicalAccessEvidence e,TriageCase c,TriageCommand q,TriageCase.Observation correction){
   return TriageMutation.change(a,e,c,q,"triage:assess","OBSERVATION_CORRECTION",d->{d.require(TriageCase.Stage.ASSESSING);if(correction==null||correction.replaces()==null||!d.observations.containsKey(correction.replaces())||d.observations.containsKey(correction.id())||!correction.recordedBy().equals(a.actorId())||correction.takenAt().isAfter(q.trustedNow()))throw new IllegalArgumentException("invalid correction lineage");var original=d.observations.get(correction.replaces());if(!original.code().equals(correction.code())||!original.unit().equals(correction.unit()))throw new IllegalArgumentException("correction changes measurement type");d.observations.put(correction.id(),correction);});

@@ -40,7 +40,7 @@ test("the radiologist's decision goes to the review that waits: the order's firs
 });
 test("the emergency doctor takes the next patient from the file, where Start treatment records the step that keeps the patient listed",()=>{
  const home=readFileSync("apps/web/components/dashboards/triage/emergency/EdScreens.tsx","utf8"),file=readFileSync("apps/web/components/dashboards/triage/emergency/EdCase.tsx","utf8");
- assert.match(home,/next&&role==="doctor"\?<Btn primary icon=\{Play\} label=\{t\.takeNext\} onClick=\{\(\)=>go\("patients",\{case:next\.caseId/);
+ assert.match(home,/next&&\(role==="doctor"\|\|!mayTriage\)\?<Btn primary icon=\{Play\} label=\{t\.takeNext\} onClick=\{\(\)=>go\("patients",\{case:next\.caseId/);
  assert.match(file,/record\(row\.caseId,row\.patientId,"STAGE","TREATMENT",null\)/);
 });
 test("the scan room can ask the questions on the web, and a finished request never hides work to do",()=>{

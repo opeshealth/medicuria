@@ -6,7 +6,9 @@ export type Field={name:string;labelEn:string;labelFr:string;type:"text"|"intege
  /** json: the value is a list. asText: the service takes every value as text. sendEmpty: an emptied field is sent, so the value is cleared. */
  array?:boolean;asText?:boolean;sendEmpty?:boolean;
  /** An automatic safety check: switching it off asks again with a warning. */
- safety?:boolean};
+ safety?:boolean;
+ /** What stops when this is switched off, in words: said before saving, and asked a second time. */
+ offEn?:string;offFr?:string};
 export type Setting={key:string;module:string;labelEn:string;labelFr:string;type:string;default?:unknown;min?:number;max?:number;allowed?:string|string[];
  ownerService:string;readApi:string;writeApi:string;screenId:string;permission:string;effect:string;basis:string;state:"working"|"form_here"|"gap"|"installation";/** Read-only here: where the server's administrator changes it. */changedEn?:string;changedFr?:string;safety?:boolean;clinical?:boolean;gapEn?:string;gapFr?:string;helpEn?:string;helpFr?:string;
  web:{read:string;valuePath?:string;/** How the value is changed (tools/build_facility_settings.py). */screen?:"module"|"form"|"page"|"installation"|"reception"|"profile"|"governance";
@@ -92,6 +94,16 @@ export function limits(s:{min?:number;max?:number;allowed?:string|string[]}):str
  return [Array.isArray(s.allowed)?s.allowed.join(", "):s.allowed||"",range].filter(Boolean).join("; ");
 }
 const WHY=new Set(["reason","reasonCode"]);
+/** Words of the codes many settings share, so that a form never shows the code itself. A field's own words (optionLabels) come first. */
+const SHARED_WORDS:Record<string,[string,string]>={en:["English","English"],fr:["Français","Français"],
+ HOSPITAL_POLICY:["Decision of the hospital","Décision de l’hôpital"],STAFFING:["Number of staff available","Effectif disponible"],
+ SAFETY_REVIEW:["After a safety review","À la suite d’une revue de sécurité"],CORRECTION:["Correction of a mistake","Correction d’une erreur"],
+ AT_ONCE:["At once","Immédiatement"],TODAY:["Today","Aujourd’hui"],END_OF_SHIFT:["Before the end of the shift","Avant la fin du poste"]};
+export function optionWord(field:Pick<Field,"optionLabels"|"options">,code:string,locale:Locale):string{
+ // Beside "At once" and "Today" the same code says by when, not why.
+ const when=code==="HOSPITAL_POLICY"&&field.options?.includes("AT_ONCE")?["As the hospital’s policy says","Selon la règle de l’hôpital"]:undefined;
+ return (field.optionLabels?.[code]??when??SHARED_WORDS[code])?.[locale==="fr"?1:0]??code;
+}
 /**
  * What a form shows first: the values in force, so that a value the administrator does not touch is sent back unchanged. A yes/no whose present
  * value the answer does not carry is left out: the form then asks for it instead of sending "no".
@@ -115,6 +127,9 @@ export function presentInput(web:Setting["web"],read:unknown):Record<string,stri
 export const unanswered=(write:NonNullable<Setting["web"]["write"]>,input:Record<string,string|boolean>)=>write.fields.find(f=>(f.type==="boolean"||f.type==="flag")&&input[f.name]===undefined)?.name??null;
 /** The automatic safety checks this change switches off. */
 export const switchedOff=(write:NonNullable<Setting["web"]["write"]>,before:Record<string,string|boolean>,input:Record<string,string|boolean>)=>write.fields.filter(f=>f.safety&&before[f.name]!==false&&input[f.name]===false);
+/** What stops with this change, or an empty text: the confirmation says it and asks once more. */
+export const stopsWith=(write:NonNullable<Setting["web"]["write"]>,before:Record<string,string|boolean>,input:Record<string,string|boolean>,locale:Locale)=>write.fields
+ .filter(f=>f.offEn&&before[f.name]!==false&&input[f.name]===false).map(f=>(locale==="fr"?f.offFr:f.offEn)??f.offEn).join(" ");
 /** Body of a proposal, or the name of the first bad field. Empty optional fields are left out. */
 export function proposal(write:NonNullable<Setting["web"]["write"]>,input:Record<string,string|boolean>,commandId:string,read?:unknown):{body:Record<string,unknown>}|{bad:string}{
  const body:Record<string,unknown>={...(write.command?{commandId}:{}),...(write.fixed||{})};

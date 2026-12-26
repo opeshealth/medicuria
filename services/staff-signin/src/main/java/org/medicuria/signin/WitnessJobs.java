@@ -39,7 +39,8 @@ final class WitnessJobs {
         try (var r = s.executeQuery()) { return r.next() ? r.getString(1) : null; }
       }
     }));
-    sources.add(person -> Files.isReadable(personas) ? lineOf(Files.readAllLines(personas), person) : null);
+    // Without an identity database and without the file there is no list of jobs at all: mayActNow then says nothing against anybody.
+    if (identity.configured() || Files.isReadable(personas)) sources.add(person -> Files.isReadable(personas) ? lineOf(Files.readAllLines(personas), person) : null);
     return new WitnessJobs(System.getenv("MEDICURIA_SIGNIN_PHARMACY_WITNESS_JOBS"), sources);
   }
 
@@ -59,6 +60,15 @@ final class WitnessJobs {
       if (line != null) return eligible(line);
     }
     return false;
+  }
+
+  /**
+   * Does this person have access to the hospital now? The same two sources let a person sign in, so whoever can sign in passes, whatever the job. It says
+   * nothing about who may witness: the professional register and the job's rights decide that in clinical-core. True where an installation has no list of jobs.
+   */
+  boolean mayActNow(UUID person) throws Exception {
+    for (Lines source : sources) if (source.of(person) != null) return true;
+    return sources.isEmpty();
   }
 
   /** May this person witness a dose on a ward by their job: it holds the right medication:witness, which clinical-core also asks of a witness who signs in themselves. */

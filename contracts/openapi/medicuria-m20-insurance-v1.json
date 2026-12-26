@@ -392,7 +392,10 @@
     "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
     "x-parity-level": "routes, methods, permissions and request DTO field names; response bodies are JSON documented by the Java service",
     "x-java-service-method": "store.recordAuthorizationDecision",
-    "x-required-permission": "m20:auth_record",
+    "x-required-permission-any": [
+     "m20:auth_record",
+     "m20:auth_record_officer"
+    ],
     "parameters": [
      {
       "name": "id",
@@ -622,6 +625,7 @@
     "x-java-service-method": "store.closeAuthorization",
     "x-required-permission-any": [
      "m20:auth_record",
+     "m20:auth_record_officer",
      "m20:cancel"
     ],
     "parameters": [

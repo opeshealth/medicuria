@@ -62,7 +62,7 @@ function Body(){
    rows:inpatient,subjects:areaSubjects(inpatient)});
  };
  const head=<PageHead title="title.dashboard" intro="intro.dashboard">
-  <Button variant="primary" icon={FilePlus2} href={screenHref("M28-S24")}>{t("dash.prepareMonthly")}</Button>
+  <Button variant="primary" icon={FilePlus2} href={screenHref("M28-S24","?do=new")}>{t("dash.prepareMonthly")}</Button>
   <Button icon={Printer} disabled={!today} onClick={census}>{t("dash.printCensus")}</Button>
   <Button icon={SearchCheck} href={screenHref("M28-S23")}>{t("dash.reviewMissing")}</Button>
  </PageHead>;

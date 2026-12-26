@@ -324,7 +324,9 @@ async function confirmIdentity(page, lang, s) {
   await open(page, lang, "identify", `arrival=${encodeURIComponent(s.arrivalId)}&patient=${encodeURIComponent(s.patientId)}`);
   const pg = page.locator("[data-reception-identify-page]");
   await pg.waitFor({ timeout: 15000 });
-  await pg.locator("[data-reception-service-point]").selectOption(s.pointId);
+  await pg.locator("[data-reception-send-queue]").waitFor({ timeout: 20000 });
+  // A hospital with one consultation point is not asked which: the list then does not stand on the page.
+  if (await pg.locator("[data-reception-service-point]").count()) await pg.locator("[data-reception-service-point]").selectOption(s.pointId);
   if ((await fieldByLabel(pg, t.visitType).count()) !== 1) throw new Error(`no field labelled ${t.visitType}`);
   await pg.locator("[data-reception-visit-type]").selectOption("NEW_PROBLEM");
   await pg.locator("[data-reception-payment-intent]").selectOption("INSURANCE_CHECKED");
@@ -618,7 +620,9 @@ async function freshIdentified(page, lang, vp, tag, { visitType, paymentIntent, 
   await register(page, lang, s);
   const pg = page.locator("[data-reception-identify-page]");
   await pg.waitFor({ timeout: 15000 });
-  await pg.locator("[data-reception-service-point]").selectOption(s.pointId);
+  await pg.locator("[data-reception-send-queue]").waitFor({ timeout: 20000 });
+  // A hospital with one consultation point is not asked which: the list then does not stand on the page.
+  if (await pg.locator("[data-reception-service-point]").count()) await pg.locator("[data-reception-service-point]").selectOption(s.pointId);
   await pg.locator("[data-reception-visit-type]").selectOption(visitType);
   await pg.locator("[data-reception-payment-intent]").selectOption(paymentIntent);
   if (payLater) await pg.locator("[data-reception-pay-later]").fill(payLater);
@@ -650,8 +654,8 @@ const triageUntilCashier = (browser, s, personas = { cashier: "labtech" }) =>
   releaseArrival({ browser, signIn, web: WEB, arrivalId: s.arrivalId, patientId: s.patientId, pointId: s.pointId, personas, timeoutMs: 60000 });
 
 // consultation_fee_charge_point (M19, registers/facility-settings.d/consultation-charge-point.json; ReceptionArrivalCharges.java).
-// RECEPTION: confirming identity creates the consultation fee keyed on the arrival id (visitRef = arrivalId) and the held visit shows
-// At cashier. TRIAGE (shipped): no fee at identify; the fee appears for the triage case once triage asks for payment.
+// RECEPTION (shipped): confirming identity creates the consultation fee keyed on the arrival id (visitRef = arrivalId) and the held visit shows
+// At cashier. TRIAGE: no fee at identify; the fee appears for the triage case once triage asks for payment.
 async function chargePoint(page, lang, vp, value) {
   const t = T[lang];
   const browser = page.context().browser();

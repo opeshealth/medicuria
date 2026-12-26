@@ -250,6 +250,7 @@
    "valuePath": "emergencyArrivalAlert",
    "write": {
     "path": "/api/clinical/triage/arrivals/settings",
+    "secondPerson": false,
     "command": true,
     "versionFrom": "version",
     "fields": [
@@ -303,6 +304,7 @@
    "valuePath": "reassessmentAlert",
    "write": {
     "path": "/api/clinical/triage/arrivals/settings",
+    "secondPerson": false,
     "command": true,
     "versionFrom": "version",
     "fields": [
@@ -361,6 +363,7 @@
    "valuePath": "glucoseUnit",
    "write": {
     "path": "/api/clinical/triage/arrivals/settings",
+    "secondPerson": false,
     "command": true,
     "versionFrom": "version",
     "fields": [
@@ -419,6 +422,7 @@
    "valuePath": "vitalRanges",
    "write": {
     "path": "/api/clinical/triage/arrivals/settings",
+    "secondPerson": false,
     "command": true,
     "versionFrom": "version",
     "fields": [

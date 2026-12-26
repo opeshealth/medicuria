@@ -162,7 +162,9 @@ test("finance shows invoices, today's payments in configured currency digits, di
  const {loaded}=await loadAll(board,all,ok);
  const t=text(render(board,all,loaded));
  assert.match(t,/1 payment has an unknown outcome/);assert.match(t,/1 invoice dispute is open/);assert.match(t,/1 prior authorisation is past/);
- assert.match(t,/Payments today 2/,"yesterday's and unconfirmed payments are excluded");assert.match(t,/Collected: 42,500 XAF/);
+ assert.match(t,/Receipts today 2/,"yesterday's and unconfirmed payments are excluded");assert.match(t,/Collected: 42,500 XAF/);
+ const day={...loaded,totals:{...loaded.totals,body:{currencies:[{currency:"XAF",todayMinor:5000,todayReceipts:1,todayDepositsMinor:3000,todayDepositReceipts:2,todayGivenBackMinor:1000}]}}};
+ assert.match(text(render(board,all,day)),/Receipts today 3 Collected: 8,000 XAF · Given back: 1,000 XAF/,"deposits are money received; what was paid back is said beside it");
  assert.match(t,/Open invoices 2/);assert.match(t,/Patient balance due: 135,000 XAF/);
  assert.match(t,/Submitted 2 100,000 XAF/,"claims grouped by status with their amount");
  assert.match(t,/SYN-INV-0032/);assert.match(t,/Disputed/);assert.match(t,/Overdue/);
@@ -443,8 +445,10 @@ test("reception drawn pages: every menu page opens as drawn in English and Frenc
  }finally{delete globalThis.__officeSearch;}
  const src=readFileSync(path.join(root,"apps/web/components/dashboards/office/ReceptionPages.tsx"),"utf8");
  // Confirm identity is the arrivals desk's own command with the ticket's revision; sex is shown only when recorded (male or female).
- assert.match(src,/arrival\.arrivalId\+"\/identify",\{expectedRevision:arrival\.revision,patientId:linked/);
- assert.match(src,/visitType\?\{\s*visitType\s*\}/);
+ // The arrival, the link and the way of payment are one piece of work, shared by every page that sends a patient on (visit-job.ts).
+ assert.match(src,/sendVisit\(visit\.job\(linked,/);
+ assert.match(readFileSync(path.join(root,"apps/web/components/dashboards/office/visit-job.ts"),"utf8"),/\+"\/identify",\{expectedRevision:at\.revision,patientId:job\.patientId/);
+ assert.match(readFileSync(path.join(root,"apps/web/components/dashboards/office/visit-job.ts"),"utf8"),/visitType:job\.type/);
  // Calling and removing a ticket are the consultation queue's own commands (one command key kept across a retry); removal needs a reason.
  assert.match(src,/sendQueueCommand\(command as unknown as QueueCommand,body=>postDeskAction\(e\.entryId,body as unknown as DeskBody\)\)/);
  // The desk calls and reads through the front-desk queue (consultation:arrival), never the clinical queue that needs triage:read / triage:queue.

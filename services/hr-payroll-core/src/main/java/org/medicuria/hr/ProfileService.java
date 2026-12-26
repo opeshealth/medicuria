@@ -369,6 +369,16 @@ public class ProfileService {
   });
  }
 
+ /**
+  * Who did something, by name: account reference, name and job title of everybody with an account, and nothing else of the staff file. Same permission
+  * and row-level rule as {@link #directory}, so a confidential record stays hidden from whoever may not read it.
+  */
+ public Map<String,Object> names(Actor a){
+  if(!a.has(Perm.STAFF_READ))a.require(Perm.SELF_PROFILE);
+  return db.scoped(a,()->m("items",db.rows("SELECT s.user_ref,concat_ws(' ',s.given_name,s.family_name) AS display_name,p.title AS role "+
+   "FROM medicuria_hr.staff s JOIN medicuria_hr.positions p ON p.id=s.position_id WHERE s.user_ref IS NOT NULL ORDER BY s.family_name,s.given_name,s.id LIMIT 5000")));
+ }
+
  // ---------------------------------------------------------------- "Choose where you are working" (22-account-recovery-and-role.html, V738)
  public record WorkspaceChoice(UUID facilityId,UUID positionId,UUID shiftTemplateId){}
  /** What the signed-in person may choose: their own facility (from the token), their own job and this facility's shifts; and the last choice. */

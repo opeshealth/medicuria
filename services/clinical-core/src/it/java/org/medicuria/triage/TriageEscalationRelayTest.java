@@ -54,6 +54,14 @@ class TriageEscalationRelayTest {
   assertEquals("alert:emergency",sent.get("recipientRef"));assertEquals("HIGH",sent.get("severity"));
   assertFalse(sent.toString().contains(P.toString())||sent.toString().contains(CASE.toString()));
  }
+ /** A takeover tells the doctor who had started the consultation, by their own address, once, without the patient, the ticket or the reason. */
+ @Test void aTakeoverTellsTheFirstDoctorOnly()throws Exception{
+  var seen=new ArrayList<Map<String,Object>>();UUID first=UUID.randomUUID(),entry=UUID.randomUUID();
+  var event=new ClinicalOutboxDispatcher.Event(T,F,E,TriageEscalationRelay.TAKEOVER,entry,3,TriageEscalationRelay.TAKEN_OVER,1,UUID.randomUUID(),"{\"entryId\":\""+entry+"\",\"firstDoctorId\":\""+first+"\"}",1);
+  new TriageEscalationRelay(m37(seen,accepted())).publish(event);new TriageEscalationRelay(m37(seen,accepted())).publish(event);
+  assertEquals(first.toString(),seen.getFirst().get("recipientRef"));assertEquals("MEDIUM",seen.getFirst().get("severity"));
+  assertEquals(seen.get(0),seen.get(1),"a retry is the same message");assertFalse(seen.getFirst().toString().contains(entry.toString()));
+ }
  @Test void aReassessmentThatCannotBeCheckedStaysPending(){
   var seen=new ArrayList<Map<String,Object>>();
   TriageEscalationRelay.ScopedConnections down=a->{throw new java.sql.SQLException("down");};

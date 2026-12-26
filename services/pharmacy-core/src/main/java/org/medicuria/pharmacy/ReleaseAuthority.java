@@ -17,7 +17,7 @@ import org.medicuria.pharmacy.Domain.Violation;
  * consuming a one-use release ticket bound to revision and order version").
  *
  * M08 owns eligibility and release decisions and is implemented in clinical-core. The interface is docs/program/mega600/M08_RELEASE_TICKET_CONTRACT_2026-11-09.md (contract v1).
- * This port mirrors it: issue 4.1, consume 4.2 (Outcome.AUTHORIZED is AUTHORIZED_FOR_HANDOVER), query 4.3, confirmation 4.4, stop resolution 4.5.
+ * This port mirrors it: issue 4.1, consume 4.2 (Outcome.AUTHORIZED is AUTHORIZED_FOR_HANDOVER), query 4.3, confirmation 4.4, stop resolution 4.5, reservation release 4.6.
  * {@link HttpReleaseAuthority} is the HTTP adapter. It is selected only by configuration; with none, {@link Unavailable} refuses every call, so nothing can be released or handed over.
  * Implementations are never called while a database transaction is open. M13 never issues, evaluates or fabricates a decision itself.
  */
@@ -93,6 +93,9 @@ public interface ReleaseAuthority {
  void resolveStop(Actor actor,UUID commandId,UUID ticketId,UUID dispenseId,boolean occurred,UUID resolvedBy);
  /** Contract 4.5, GIVEN_IN_ERROR: the handover happened, to the wrong person. The quantity can be released again. */
  default void givenInError(Actor actor,UUID commandId,UUID ticketId,UUID dispenseId,UUID recordedBy){throw new Violation("release_authority_unavailable");}
+
+ /** Contract 4.6: the reserved stock was put back before the release was decided, so the ticket stops counting against the prescription. Idempotent; it never authorises anything. */
+ default void reservationReleased(Actor actor,UUID commandId,UUID ticketId,UUID dispenseId){throw new Violation("release_authority_unavailable");}
 
  /** The pharmacist asked the prescriber a question: M08 sends the prescriber one message. Idempotent per question. */
  default void questionAsked(Actor actor,UUID question,UUID order){throw new Violation("release_authority_unavailable");}

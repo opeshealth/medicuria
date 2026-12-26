@@ -252,7 +252,7 @@ paths:
       tags: [Orders]
       operationId: approveOrder
       summary: Independent clinical check (m26:order_approve)
-      description: The approver must not be the prescriber (403 `approver_must_be_independent`). Requires a fresh allergy snapshot that the order's excluded allergens cover; otherwise 422 `allergy_reconciliation_required` / `allergen_not_excluded`. Approving an amendment supersedes the previous order atomically and holds its undelivered meals.
+      description: The approver must not be the prescriber (403 `approver_must_be_independent`). Requires a fresh allergy snapshot that the order's excluded allergens cover; otherwise 422 `allergy_reconciliation_required` (`details` says ALLERGY_UNKNOWN or ALLERGY_OUTDATED; an unread list is never taken as no allergy) / `allergen_not_excluded` (`details` holds every recorded allergen code the order does not exclude, so that the screen names the allergy in words). Allergies known only in words (feed `allergyWords`) are confirmed by the approver with `confirmedAllergyVersion`; without it, or with another version, 422 `allergy_words_confirmation_required` (`details` holds the words). Hospital setting `allergies_in_words_accepted` 0 refuses them as ALLERGY_UNKNOWN. Approving an amendment supersedes the previous order atomically and holds its undelivered meals.
       parameters: [{$ref: '#/components/parameters/OrderId'}, {$ref: '#/components/parameters/IdempotencyKey'}]
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Transition'}}}}
       responses: &orderTransitionResponses
@@ -382,7 +382,7 @@ paths:
       tags: [Production]
       operationId: approveBatchDispatch
       summary: Independent dispatch approval (m26:dispatch_approve)
-      description: The approver can be neither the planner nor the person who recorded preparation (403 `dispatch_must_be_independent`). Lines are re-checked once more.
+      description: The approver is never the person who recorded preparation, and the planner only where the hospital setting `meal_dispatch_people` is 1, as shipped (403 `dispatch_must_be_independent`). Lines are re-checked once more.
       parameters: [{$ref: '#/components/parameters/BatchId'}, {$ref: '#/components/parameters/IdempotencyKey'}]
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/BatchTransition'}}}}
       responses: *batchTransitionResponses
@@ -666,7 +666,7 @@ components:
       required: [error, details]
       properties:
         error: {type: string, description: Stable machine code; never contains patient data.}
-        details: {type: array, items: {type: string}, description: 'Safety codes such as ALLERGY_OUTDATED, FASTING_ACTIVE, DIET_REVOKED.'}
+        details: {type: array, items: {type: string}, description: 'Safety codes such as ALLERGY_OUTDATED, FASTING_ACTIVE, DIET_REVOKED; for allergen_not_excluded the codes of the recorded allergens the order leaves in.'}
     Code: {type: string, pattern: '^[A-Z0-9_]{2,40}$'}
     DietCategory: {type: string, enum: [REGULAR, DIABETIC, RENAL, CARDIAC, LOW_SODIUM, HIGH_PROTEIN, CLEAR_LIQUID, FULL_LIQUID, PUREED, NIL_BY_MOUTH]}
     Texture: {type: string, enum: [NORMAL, SOFT_BITE_SIZED, MINCED_MOIST, PUREED, LIQUIDISED, NONE]}
@@ -698,6 +698,7 @@ components:
         allergenCodes: {type: array, maxItems: 64, items: {$ref: '#/components/schemas/Code'}, description: Omitted state retains legacy verified semantics. UNKNOWN and WITHDRAWN invalidate the previous assessment.}
         verifiedAt: {type: string, format: date-time}
         state: {type: string, enum: [LISTED, NO_KNOWN, UNKNOWN, WITHDRAWN]}
+        allergyWords: {type: array, minItems: 1, maxItems: 64, items: {type: string, minLength: 1, maxLength: 200}, description: 'Only with WITHDRAWN: every current allergy in the words of the record, for a person to read. Left out when one entry has no words. Never compared by the service.'}
       allOf:
         - if: {required: [state], properties: {state: {const: LISTED}}}
           then: {properties: {allergenCodes: {minItems: 1}}}
@@ -807,6 +808,7 @@ components:
       properties:
         expectedVersion: {type: integer, minimum: 1}
         reason: {type: string, maxLength: 300, description: Required for cancel, revoke.}
+        confirmedAllergyVersion: {type: [integer, 'null'], minimum: 1, description: 'Approval only: the version of the allergies in words that the approver read and confirms.'}
     Order:
       type: object
       properties:
@@ -826,6 +828,7 @@ components:
         approverId: {type: [string, 'null'], format: uuid}
         approvedAt: {type: [string, 'null'], format: date-time}
         reconciledAllergyVersion: {type: [integer, 'null']}
+        allergyWordsConfirmed: {type: [array, 'null'], items: {type: string}, description: The allergies in words that the approver confirmed.}
         supersedesId: {type: [string, 'null'], format: uuid}
         statusReason: {type: [string, 'null']}
         version: {type: integer, minimum: 1}
@@ -857,6 +860,8 @@ components:
         restrictions: {type: [array, 'null'], items: {type: string}}
         excludedAllergens: {type: [array, 'null'], items: {type: string}}
         allergenCodes: {type: [array, 'null'], items: {type: string}}
+        allergyWords: {type: [array, 'null'], items: {type: string}, description: 'Allergies without a code, in the words of the record. Shown whether or not a diet was confirmed against them.'}
+        allergyWordsVersion: {type: [integer, 'null']}
         allergyVerifiedAt: {type: [string, 'null'], format: date-time}
         fastingReason: {type: [string, 'null']}
         fastingUntil: {type: [string, 'null'], format: date-time}

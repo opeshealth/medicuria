@@ -154,7 +154,8 @@ export function NurseTasksList({lang,onOpen,onChanged}:{lang:Lang;onOpen?:(task:
        <td data-label={t.state}><span className={d2.pill} data-tone={TONE[k]||undefined}>{kindWord(k)}</span></td>
        <td data-label={t.action} data-action=""><div className={d2.acts}>
         {mineRow&&can.accept&&<button type="button" className={"button-secondary "+d2.rowBtn} disabled={!!busy} aria-busy={busy==="accept"+id||undefined} onClick={()=>void act("accept",x)}><Check aria-hidden="true"/>{busy==="accept"+id?t.saving:t.accept}</button>}
-        {mineRow&&!can.accept&&can.done&&<button type="button" className={"button-secondary "+d2.rowBtn} disabled={!!busy} aria-busy={busy==="perform"+id||undefined} onClick={()=>void act("perform",x)}><Check aria-hidden="true"/>{busy==="perform"+id?t.saving:t.done}</button>}
+        {/* Done in one press: the service does not ask that the task was accepted first, only that it is this person's own. */}
+        {mineRow&&can.done&&<button type="button" className={"button-secondary "+d2.rowBtn} disabled={!!busy} aria-busy={busy==="perform"+id||undefined} onClick={()=>void act("perform",x)}><Check aria-hidden="true"/>{busy==="perform"+id?t.saving:t.done}</button>}
         {mineRow&&can.notDone&&<button type="button" className={"button-secondary "+d2.rowBtn} disabled={!!busy} onClick={()=>setNotDone({task:x,reason:"",note:"",error:"",busy:false})}><Ban aria-hidden="true"/>{t.cannot}</button>}
         {/* Drawn "Verify" (3-nurse.html, To verify tab): the task's own verify command, as the task panel sends it. */}
         {tab==="verify"&&k==="verify"&&<button type="button" className={"button-primary "+d2.rowBtn} disabled={!!busy} aria-busy={busy==="verify"+id||undefined} data-task-verify="" onClick={()=>void act("verify",x)}><CheckCheck aria-hidden="true"/>{busy==="verify"+id?t.saving:t.verify}</button>}

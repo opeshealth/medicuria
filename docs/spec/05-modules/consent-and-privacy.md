@@ -63,6 +63,12 @@ How settings work: [configuration](../04-configuration.md).
 ## Connections
 
 - Service: privacy-core. Contract: 3 files, 53 operations.
+<!-- BEGIN FROM MODULE-MAP -->
+- Tables (17, in the database of privacy-core, schema `medicuria_privacy`): every table.
+- Sends: own outbox, only counted by analytics-feed; consent is asked through privacy-client.
+- Receives: consent follow-ups from M03; copy requests from M18.
+- Code, web folders and first tests: [module map](../../architecture/MODULE-MAP.md).
+<!-- END FROM MODULE-MAP -->
 - Reception (M01) sends consent still to be collected. The portal (M18) sends requests for copies.
 - Referrals (M16) and catering (M26) ask here before sharing.
 - Who opened a record is shown by audit (M34).

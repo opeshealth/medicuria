@@ -38,7 +38,7 @@ export const monthOf=(v:unknown,c:Clock)=>facilityDay(instant(v),c.zone).slice(0
 // ---------------------------------------------------------------- words and values
 /** The names of lib/stores-stock-classes.json, which node cannot import as it is; the test keeps the two the same. */
 export const STOCK_CLASSES:Record<string,Bi>={GENERAL_SUPPLIES:["General supplies","Fournitures générales"],HOUSEKEEPING:["Housekeeping","Entretien ménager"],LINEN:["Linen","Linge"],STATIONERY:["Stationery","Papeterie"],
- MAINTENANCE_SPARES:["Maintenance spares","Pièces de maintenance"],MEDICAL_CONSUMABLES:["Medical consumables","Consommables médicaux"]};
+ MAINTENANCE_SPARES:["Maintenance spares","Pièces de maintenance"],LABORATORY_SUPPLIES:["Laboratory supplies and reagents","Fournitures et réactifs de laboratoire"],MEDICAL_CONSUMABLES:["Medical consumables","Consommables médicaux"]};
 const s=(v:unknown)=>v===null||v===undefined?"":String(v).trim();
 const n=(v:unknown):number|null=>{const t=s(v);if(!t)return null;const x=Number(t);return Number.isFinite(x)?x:null;};
 const yes=(v:unknown)=>v===true||s(v)==="true";

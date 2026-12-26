@@ -142,3 +142,19 @@ test("the ward home reads every ward, six at a time",async()=>{
  const s=read("apps/web/components/wards-maternity/WardsHome.tsx");
  assert.doesNotMatch(s,/ws\.slice\(/);assert.match(s,/boards=await readBoards\(ws\.map\(x=>x\.wardId\)/);
 });
+test("papers write quantities, places and dates as people read them, in both languages",()=>{
+ const {docTable}=loader()("apps/web/components/pharmacy/drawn/prints-data.ts");
+ const d={today:"2026-12-25",med:()=>"AMOXICILLIN 500MG TABS",person:()=>"Test Patient",stock:[{productCode:"A",batchNo:"B1",locationCode:"MAIN_SHELVES",available:"94.0000",reserved:"0.0000",onHand:"94.0000",unit:"TABLET",status:"ACTIVE",expiryDate:"2027-02-28"}]};
+ const restock=docTable("restock",d).rows[0];
+ assert.equal(restock[2],"Rayons principaux · Main shelves");assert.equal(restock[3],"94");assert.equal(restock[5],"28/02/2027");
+ assert.equal(docTable("expiry",d).rows[0][4],"94 comprimés · tablets");
+ assert.equal(docTable("partial",{...d,summary:{partials:[{productCode:"A",given:"4.0000",ordered:"9.0000",unit:"UNIT"}]}}).rows[0][2],"4 / 9 unités · units");
+});
+test("the controlled register names who received a delivery and who approved it, never one person twice",()=>{
+ const {docTable}=loader()("apps/web/components/pharmacy/drawn/prints-data.ts");
+ const d={today:"2026-12-25",med:()=>"DIAZEPAM",person:()=>"Test Patient",staff:id=>({t:"Technician",p:"Pharmacist"})[id],clock:v=>v,register:{from:"2026-12-01",to:"2026-12-25",medicines:[{productCode:"D",unit:"UNIT",opening:"0",closing:"35",lines:[
+  {batchNo:"B1",at:"2026-12-25",entryType:"RECEIPT",change:"40",actorId:"p",proposedBy:"t",witnessId:"p",balance:"40"},
+  {batchNo:"B1",at:"2026-12-25",entryType:"DISPENSE",patientRef:"x",change:"-5",actorId:"p",witnessId:"t",balance:"35"}]}]}};
+ const rows=docTable("controlled",d).rows;
+ assert.deepEqual(rows[1].slice(4,6),["Technician","Pharmacist"]);assert.deepEqual(rows[2].slice(4,6),["Pharmacist","Technician"]);
+});

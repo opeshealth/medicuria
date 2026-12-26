@@ -58,6 +58,12 @@ public enum WorkflowRule {
  /** M10 (V1385): a handover goes on when no published shift covers the nurse, or the roster cannot be read, and says so. On by default: work never stops
   *  on an empty roster. Off: the sender and the receiver need a published shift. A nurse whom HR has stopped is refused in both cases. */
  NURSING_HANDOVER_WITHOUT_VERIFIED_SHIFT("nursing.handover_without_verified_shift",true),
+ /** M10 (V1455): a nursing task is given, taken and recorded as done or not done when no published shift covers the nurse, or the roster cannot be read. On by default.
+  *  Off: a published shift is needed. The shift is recorded when there is one. A nurse whom HR has stopped is refused in both cases, and a different person still verifies. */
+ NURSING_TASK_WITHOUT_VERIFIED_SHIFT("nursing.task_without_verified_shift",true),
+ /** M10 (V1500): a handover nobody accepted yet may be withdrawn, with a reason, by another person who may hand patients over. On by default: a patient has one open handover at a time,
+  *  and its sender and receiver may both have gone home. Off: the sender only. Accepting stays with the named receiver. The database stamps the rule on the withdrawal. */
+ NURSING_HANDOVER_WITHDRAWN_BY_COLLEAGUE("nursing.handover_withdrawn_by_colleague",true),
  // The doctor finishes alone (V1219; owner, 22 December 2026: the doctor has the final say on their notes, results, consultations and treatment).
  // Each rule below asks for a second person at one step, and is off until a hospital switches it on. The step still needs its own right, and the
  // record always names who did it. The database reads the same rule and stamps it on the row.
@@ -86,8 +92,13 @@ public enum WorkflowRule {
  /** M09 (V1390): a second person confirms a dose given without scanning, before it is given. On by default. Off: the nurse who states why no scan was made goes on alone. A controlled
   *  medicine, and one the administration policy names, always keep their witness. The database stamps the rule on the check and on the dose record. */
  MEDICATION_MANUAL_DOSE_SECOND_PERSON("medication.manual_dose_second_person",true),
+ /** M09 (V1500): the form of a dose asks for the batch number and expiry. On by default, as before. Off: they may be left empty. What was written is always kept. */
+ MEDICATION_DOSE_BATCH_AND_EXPIRY("medication.dose_batch_and_expiry",true),
  /** A second reader verifies an imaging report. Off: the radiologist who wrote it may verify it. */
- IMAGING_REPORT_SECOND_READER("imaging.report_second_reader",false);
+ IMAGING_REPORT_SECOND_READER("imaging.report_second_reader",false),
+ /** The hospital director may read the signed notes of a patient (V1453). Closed by default (owner, 24 December 2026). Open: reading only, never a confidential note, and every
+  *  opening is in the audit log. Only an administrator who is not the director changes it. An unreadable rule is closed. */
+ NOTE_DIRECTOR_READS("note.director_reads",false);
 
  private final String key;private final boolean defaultOn;
  WorkflowRule(String key,boolean defaultOn){this.key=key;this.defaultOn=defaultOn;}

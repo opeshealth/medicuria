@@ -17,7 +17,7 @@ export const HR_PATH={
 
 /** The role menu profile chosen by the shell (role-nav.json) to the drawn role. A profile that holds both officer and manager is told apart by permission, in persona(). */
 const BY_PROFILE:Record<string,Role>={R31:"officer",R31R:"head",R58:"self",R32:"payroll",R38:"director",R38A:"director"};
-export type Granted={staffManage?:boolean|null;staffApprove?:boolean|null;payrollPrepare?:boolean|null;rosterManage?:boolean|null};
+export type Granted={staffManage?:boolean|null;staffApprove?:boolean|null;payrollPrepare?:boolean|null;rosterManage?:boolean|null;exposureTreat?:boolean|null};
 export function personaOf(profile:string|null|undefined,can:Granted):Role{
  const base=profile?BY_PROFILE[profile]:undefined;
  if(base==="officer")return can.staffApprove?"manager":"officer";
@@ -26,5 +26,7 @@ export function personaOf(profile:string|null|undefined,can:Granted):Role{
  if(can.staffManage)return "officer";
  if(can.payrollPrepare)return "payroll";
  if(can.rosterManage)return "head";
+ // The medical director treats blood exposure reports when the hospital chose that job: shown as the drawn health service.
+ if(can.exposureTreat)return "health";
  return "self";
 }

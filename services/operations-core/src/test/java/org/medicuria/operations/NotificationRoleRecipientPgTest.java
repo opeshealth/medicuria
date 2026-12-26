@@ -342,6 +342,7 @@ final class NotificationRoleRecipientPgTest {
   assertEquals(1,s.putAlertCover(worker(),Map.of("DOCTOR",List.of("JOB_SURGEON")),List.of("JOB_MEDICAL_DIRECTOR"),0));
   var c=s.getAlertCover(worker());
   assertEquals(List.of("JOB_SURGEON"),c.roles().getFirst().jobs());assertEquals(List.of("JOB_MEDICAL_DIRECTOR"),c.escalationJobs());
+  assertEquals(List.of("JOB_FINANCE_MANAGER"),c.otherRoles().stream().filter(r->r.role().equals("IMAGING_PRICE_REVIEWER")).findFirst().orElseThrow().jobs(),"finance hears of a price imaging asks for");
   refused("stale_revision",()->s.putAlertCover(worker(),Map.of(),List.of("JOB_DOCTOR"),0));
  }
 

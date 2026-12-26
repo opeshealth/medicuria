@@ -1,6 +1,6 @@
 // The prescribing routes of the web server.
 // Types only: the code and the reasons are in medication-bff.mjs; a change there is made here too.
-export type MedicationVerb="entryRoutes"|"allergyCheck"|"worklist"|"queue"|"reviewDue"|"reviewSettings"|"reviewSettingsChange"|"patientOrders"|"reconciliations"|"detail"|"draft"|"revise"|"assess"|"check"|"authorize"|"reassess"|"transition"|"prepare"|"decide"|"contentReview"|"configList"|"configPropose"|"configApprove"|"configRetire"|"doses"|"asNeededDose"|"roundTimes"|"roundTimesChange"|"interactionScreen"|"interactionReview"|"prescription";
+export type MedicationVerb="entryRoutes"|"allergyCheck"|"worklist"|"queue"|"reviewDue"|"reviewSettings"|"reviewSettingsChange"|"patientOrders"|"reconciliations"|"detail"|"draft"|"revise"|"assess"|"check"|"authorize"|"reassess"|"transition"|"prepare"|"decide"|"contentReview"|"configList"|"configPropose"|"configApprove"|"configRetire"|"doses"|"asNeededDose"|"roundTimes"|"roundTimesChange"|"witnessList"|"witnessListChange"|"interactionScreen"|"interactionReview"|"prescription";
 export interface VerbSpec{method:"GET"|"POST";subject:"none"|"patient"|"order"|"reconciliation"|"configVersion"|"entryVersion";cap:string;path:(id:string)=>string}
 export const VERBS:Readonly<Record<MedicationVerb,VerbSpec>>;
 export const VOCABULARY:Readonly<Record<string,readonly string[]>>;

@@ -125,7 +125,7 @@ export function PatientRecord({patientId,encounterId,lang,initialTab="summary"}:
  const owner=ownerOf(e),workVisit=owner===p?e:visits.data?.find(v=>v.patientId===p)?.encounterId??null;
  const base=e?`/api/clinical/longitudinal/${owner}/${e}/`:null;
  const NI=base&&base+"note-index?limit=50",PL=workVisit&&`/api/beds/proxy/placement/${workVisit}`;
- const obsUrls=base?VISIT_VITALS.map(([code])=>`${base}observations?code=${code}&limit=20`):[];
+ const obsUrls=base?VISIT_VITALS.map(([code])=>`${base}observations?code=${code}&limit=100`):[];
  const TR=e?`/api/clinical/triage/consultation/queue/encounter/${e}/triage`:null;
  const visit=useReads([NI||null,PL||null,TR,...obsUrls]);
  // The triage record of this visit (same per-visit read as QueueTriageRecord): why the patient came, the assessment and addenda as question and answer.
@@ -225,8 +225,8 @@ export function PatientRecord({patientId,encounterId,lang,initialTab="summary"}:
    {name:t.tabs.notes,phase:e?notes.phase:"ready",entries:noteRows.map(n=>({key:n.id,at:n.signedAt,what:n.title||t.note,state:words(n.status),by:n.author}))}]}/>,
   triage:()=><><h2>{t.triageAnswers}</h2><div className={r.tw}><table className="tb list-rows"><thead><tr><th>{t.question}</th><th>{t.answer}</th></tr></thead><tbody>{triage.phase==="ready"&&triage.data?.length?triage.data.map(([q,a],i)=><tr key={i}><td>{q}</td><td>{a}</td></tr>):<tr><td colSpan={2}>—</td></tr>}</tbody></table></div>{triage.phase==="ready"?(triage.data?.length?null:<p className={r.state}>{t.none}</p>):triage.phase==="off"?<p className={r.state}>{t.noVisit}</p>:triage.phase==="denied"?nc(t.triageWhy):<p className={r.state}>{ph(triage.phase)}</p>}</>,
   consultations:()=>visitsTable(true),
-  vitals:()=>e?guard(vitalsPhase,()=>table([t.time,t.temp,t.bp,t.pulse,t.spo2,t.weight],vitals.map((v:Record<string,string>)=><tr key={v.at}><td>{showTime(v.at)}</td><td>{v.temp||"—"}</td>
-   <td>{v.sys||v.dia?(v.sys||"—")+"/"+(v.dia||"—"):"—"}</td><td>{v.pulse||"—"}</td><td>{v.spo2||"—"}</td><td>{v.weight||"—"}</td></tr>),!vitals.length)):<p className={r.state}>{t.noVisit}</p>,
+  vitals:()=>e?guard(vitalsPhase,()=><>{table([t.time,t.temp,t.bp,t.pulse,t.spo2,t.weight],vitals.map((v:Record<string,string>)=><tr key={v.at}><td>{showTime(v.at)}</td><td>{v.temp||"—"}</td>
+   <td>{v.sys||v.dia?(v.sys||"—")+"/"+(v.dia||"—"):"—"}</td><td>{v.pulse||"—"}</td><td>{v.spo2||"—"}</td><td>{v.weight||"—"}</td></tr>),!vitals.length&&obsUrls.every(u=>visit[u]?.phase==="ready"))}{obsUrls.some(u=>visit[u]?.phase!=="ready")&&<p className={r.state}>{t.failed}</p>}</>):<p className={r.state}>{t.noVisit}</p>,
   results:()=><>
    {guard(labs.phase,()=><>{table([t.test,t.result,t.date,t.status,""],labRows.flatMap(o=>{
      // One line per verified value; an order without one keeps its own line and says why there is no value.

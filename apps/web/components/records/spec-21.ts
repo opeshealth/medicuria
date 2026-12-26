@@ -86,7 +86,7 @@ export const SPEC_21:DrawnSpec={
   {
    "id": "records",
    "en": "Medical records officer",
-   "fr": "Archiviste médicale",
+   "fr": "Agent des dossiers médicaux",
    "menu": [
     "duplicates",
     "merges",

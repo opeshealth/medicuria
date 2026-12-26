@@ -147,7 +147,10 @@ test("the six canonical routes, hub and guarded proxy exist", () => {
   const screenId = `M24-S0${index + 1}`;
   const page = `app/workforce/hr/${dir}/page.tsx`;
   assert.ok(existsSync(join(web, page)), page);
-  assert.ok(read(page).includes(`redirect(screenPath("${screenId}"))`));
+  // The approvals address sends the director to their own page and everybody else to this screen.
+  assert.ok(read(dir === "approval" ? "app/workforce/hr/decisions-address.ts" : page).includes(`screenPath("${screenId}")`));
+  if (dir === "approval") assert.match(read(page), /return decisionsAddress\(\)/);
+  else assert.ok(read(page).includes(`redirect(screenPath("${screenId}"))`));
   assert.match(canonical, new RegExp(`"${screenId}"\\s*:\\s*${comp}\\b`));
   assert.ok(existsSync(join(web, `components/hr/${comp}.tsx`)));
  }
@@ -268,4 +271,11 @@ test("nobody approves their own pay: the line is held out on the server, in the 
  const run=read("components/hr/pay/Runs.tsx");
  assert.ok(run.includes('"held-pay/approval"')&&run.includes('t("run.paysMe")')&&run.includes("r.heldPayIsMine===true"));
  assert.ok(read("components/hr/pay/PayApprovals.tsx").includes("r.heldPayWaiting===true"));
+});
+test("the roster page offers its forms only to those who make rosters, and says a refusal once",()=>{
+ const src=read("components/hr/Roster.tsx");
+ assert.match(src,/const makes=caps\.phase!=="loading"&&caps\.can\(M24\.rosterManage\)!==false;/);
+ for(const k of ["ro.new","ro.addTemplate","ro.coverage","ro.addShift"])assert.match(src,new RegExp('\\{makes&&<form [^\\n]*\\r?\\n\\s*<h3>\\{t\\("'+k.replace(".","\\.")+'"\\)\\}</h3>'),k);
+ assert.match(src,/list\.failure\?\.status===403\)return /);
+ assert.match(src,/useMayRead\("hrRosters"\);if\(!may\)return null;/);
 });

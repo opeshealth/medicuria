@@ -5,7 +5,10 @@ import {setFacilityLanguage} from "./app-shell/lang-sync.ts";
 import {facilityDay,showDateTime,showLongDate,type DateStyle} from "./facility-format.ts";
 import {dayStart} from "./dashboards/my-work-totals.ts";
 
-// One read of the M29 hospital profile for the whole page. A failed read gives the neutral profile and is tried again by the next screen.
+// One read of the M29 hospital profile for the whole page. A failed read gives the neutral profile; it is tried again after two and after six seconds, and
+// by the next screen. Without that, a paper opened while the service was slow stayed without the hospital's name until the page was opened again.
+const AGAIN_MS=[2000,6000];
+let missed=0;
 let current:Profile=NEUTRAL_PROFILE;
 let reading:Promise<void>|null=null;
 const listeners=new Set<()=>void>();
@@ -19,7 +22,10 @@ export function adoptFacilityProfile(p:Profile):void{if(p!==current)take(p);}
 function load():void{
  if(current!==NEUTRAL_PROFILE)return;
  reading??=readFacilityProfile().then(p=>{
-  if(p===NEUTRAL_PROFILE)reading=null;
+  if(p===NEUTRAL_PROFILE){
+   reading=null;
+   if(missed<AGAIN_MS.length)setTimeout(load,AGAIN_MS[missed++]);
+  }
   take(p);
  });
 }

@@ -9,11 +9,12 @@
  */
 import {useEffect,useMemo,useRef,useState} from "react";
 import {TriangleAlert,Building2,CalendarClock,ClipboardPlus,RefreshCw,Send,UserRound,UserRoundCog} from "lucide-react";
-import {InFrontDialog,Field,FacilityDateTimeInput,StateMessage,facilityInputToIso} from "../dashboards/kit";
+import {InFrontDialog,Field,FacilityDateTimeInput,StateMessage,facilityInputToIso,isoToFacilityInput} from "../dashboards/kit";
+import {bff} from "../../lib/clinical-bff";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useFacilityProfile,showTime} from "../../lib/facility-profile";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
-import {serverMessage} from "../../lib/clinical/server-message";
+import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {uuidV4} from "../../lib/uuid";
 import {nursingCall} from "../../lib/nursing/client";
 import {reasonLabel} from "../../lib/nursing/reason-codes";
@@ -107,7 +108,8 @@ export function TaskAssignment({initialWard="",heading=true}:{
  const policy=(policies.rows??[]).find(p=>str(p.policyId)===f.policyId);
  const form:DirectedForm=useMemo(()=>({scope:f.scope,ward:f.ward,encounter:f.encounter,patient:f.patient,
   policy:policy?{categorySystem:str(policy.categorySystem),categoryCode:str(policy.categoryCode)}:null,
-  categoryDisplay:f.categoryDisplay,description:f.description,instructions:f.instructions,priority:f.priority,
+  // No short name given: the task itself is the name.
+  categoryDisplay:f.categoryDisplay.trim()||f.description.trim().slice(0,200),description:f.description,instructions:f.instructions,priority:f.priority,
   dueAt:f.dueLocal?facilityInputToIso(f.dueLocal,profile.timeZone||undefined):"",assignee:f.assignee}),[f,policy,profile.timeZone]);
 
  const submit=async()=>{
@@ -136,13 +138,29 @@ export function TaskAssignment({initialWard="",heading=true}:{
   setNotice(fill(t.reassigned,{nurse:nurseName(reassign.to)}));setReassign(null);setTick(n=>n+1);
  };
  const err=(k:string)=>missing.includes(k)?t.missing:null;
+ // Opens with the usual answers written: routine, the next full hour. Each can be changed; what to do is always asked.
+ const start=()=>{setNotice("");setSaved(false);setF(p=>({...p,priority:p.priority||"ROUTINE",dueLocal:p.dueLocal||isoToFacilityInput(new Date(Math.floor(Date.now()/3600000+1)*3600000),profile.timeZone||undefined)}));setOpen(true);};
+ // One active task category: it is not asked.
+ useEffect(()=>{const only=policies.rows?.length===1?str(policies.rows[0].policyId):"";if(only&&open)setF(p=>p.policyId?p:{...p,policyId:only});},[policies.rows,open]);
+ // The one nurse in charge of the chosen patient is proposed; a nurse the person chose is never changed.
+ const proposed=useRef("");
+ useEffect(()=>{
+  let live=true;const was=proposed.current;proposed.current="";
+  if(was)setF(p=>p.assignee===was?{...p,assignee:""}:p);
+  if(isId(f.encounter))void bff<{nursesInCharge?:{staffId?:string}[]|null}>("beds","GET","placement/"+f.encounter.toLowerCase()).then(r=>{
+   if(!live||!r.ok||!Array.isArray(r.data?.nursesInCharge))return;
+   const pick=r.data.nursesInCharge.map(n=>str(n?.staffId)).filter(isId);
+   if(pick.length===1)setF(p=>{if(p.assignee)return p;proposed.current=pick[0];return {...p,assignee:pick[0]};});
+  });
+  return()=>{live=false;};
+ },[f.encounter]);
 
  return <section className={styles.section} aria-labelledby="ta-heading">
   <div className={styles.head}>
    {heading?<h2 id="ta-heading">{t.assignedByMe}</h2>:<span id="ta-heading" hidden>{t.assignedByMe}</span>}
    <div className={styles.actions}>
     <button type="button" className={styles.button} onClick={()=>setTick(n=>n+1)}><RefreshCw aria-hidden="true"/>{t.refresh}</button>
-    <button type="button" className={`${styles.button} ${styles.primary}`} onClick={()=>{setNotice("");setSaved(false);setOpen(true);}}><ClipboardPlus aria-hidden="true"/>{t.assignOpen}</button>
+    <button type="button" className={`${styles.button} ${styles.primary}`} onClick={start}><ClipboardPlus aria-hidden="true"/>{t.assignOpen}</button>
    </div>
   </div>
   <p className={styles.notice} role="status" aria-live="polite">{notice}</p>
@@ -180,8 +198,8 @@ export function TaskAssignment({initialWard="",heading=true}:{
     {policies.rows===null&&!policies.failed&&<StateMessage kind="loading" message={t.loading}/>}
     {policies.failed&&<StateMessage kind="unavailable" message={t.policyDown}/>}
     {policies.rows&&!policies.rows.length&&<StateMessage kind="empty" message={t.noPolicy}/>}
-    {policies.rows&&policies.rows.length>0&&<Field lang={lang} label={t.category} required error={err("policy")}><select id="ta-policy" value={f.policyId} required onChange={e=>set("policyId")(e.target.value)}><option value="">{t.select}</option>{policies.rows.map(p=><option key={str(p.policyId)} value={str(p.policyId)}>{str(p.categoryCode)}{str(p.sourceRef)?" · "+str(p.sourceRef):""}</option>)}</select></Field>}
-    <Field lang={lang} label={t.categoryName} required error={err("categoryDisplay")}><input id="ta-name" value={f.categoryDisplay} maxLength={200} required onChange={e=>set("categoryDisplay")(e.target.value)}/></Field>
+    {policies.rows&&policies.rows.length>1&&<Field lang={lang} label={t.category} required error={err("policy")}><select id="ta-policy" value={f.policyId} required onChange={e=>set("policyId")(e.target.value)}><option value="">{t.select}</option>{policies.rows.map(p=><option key={str(p.policyId)} value={str(p.policyId)}>{stateLabel(p.categoryCode,lang)}{str(p.sourceRef)?" · "+str(p.sourceRef):""}</option>)}</select></Field>}
+    <Field lang={lang} label={t.categoryName} optional error={err("categoryDisplay")}><input id="ta-name" value={f.categoryDisplay} maxLength={200} onChange={e=>set("categoryDisplay")(e.target.value)}/></Field>
     <Field lang={lang} label={t.description} required error={err("description")}><textarea id="ta-desc" rows={2} maxLength={500} value={f.description} required onChange={e=>set("description")(e.target.value)}/></Field>
     <Field lang={lang} label={t.instructions} optional error={err("instructions")}><textarea id="ta-instr" rows={4} maxLength={2000} value={f.instructions} onChange={e=>set("instructions")(e.target.value)}/></Field>
     <Field lang={lang} label={t.priority} required error={err("priority")}><select id="ta-priority" value={f.priority} required onChange={e=>set("priority")(e.target.value)}><option value="">{t.select}</option>{PRIORITIES.map(p=><option key={p.code} value={p.code}>{p[lang]}</option>)}</select></Field>

@@ -11,7 +11,8 @@ import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {PatientPicker} from "../shared-pickers/pickers";
 import {api as insurance} from "../../lib/insurance/client";
 import {UHC_PAGES,word,type UhcSlug} from "../../lib/programmes/pages";
-import {Badge,Decide,HealthIdPanel,Loaded,PageIcon,Pick,Table,Text,lines,useCommand,useData,type Ctx,type Paged,type Row} from "./ExchangeWorkspace";
+import {wholeAmount} from "../../lib/programmes/whole-amount";
+import {AmountText,Badge,Decide,HealthIdPanel,Loaded,PageIcon,Pick,Table,Text,lines,useCommand,useData,type Ctx,type Paged,type Row} from "./ExchangeWorkspace";
 import {OwnerScreens,Unavailable} from "./CareWorkspace";
 import {cellText} from "../../lib/programmes/codes";
 import {IndicatorsPanel} from "./IndicatorsPanel";
@@ -49,7 +50,7 @@ const APP_COLS:[string,string,string][]=[["createdAt","Submitted","Soumis"],["pa
 /** Applications of one kind (enrolment, subsidy, grievance and so on), with the form for a new one. */
 function Applications({c,kind,money,owner}:{c:Ctx;kind:string;money?:boolean;owner?:boolean}){
  const {r,reload}=useData<{items:Row[]}>("uhc/applications?kind="+kind);
- const [patient,setPatient]=useState("");const [f,setF]=useState<Record<string,string>>({});const cmd=useCommand(c,reload);
+ const [patient,setPatient]=useState("");const [f,setF]=useState<Record<string,string>>({});const cmd=useCommand(c,reload);const amount=wholeAmount(money?f.amount:"");
  return <>
   <section className={styles.panel}><Loaded c={c} r={r} reload={reload}>{d=><Table c={c} rows={d.items} cols={money?APP_COLS:APP_COLS.filter(x=>!["amountMinor","currency","ownerRecordRef"].includes(x[0]))}
    action={x=><AppActions c={c} x={x} after={reload} owner={owner}/>}/>}</Loaded></section>
@@ -58,12 +59,12 @@ function Applications({c,kind,money,owner}:{c:Ctx;kind:string;money?:boolean;own
    <div className={styles.formGrid}>
     <Text id={"a-scheme-"+kind} label={c.w("scheme")} value={f.scheme??""} set={v=>setF({...f,scheme:v})}/>
     <Text id={"a-subject-"+kind} label={c.w("subject")} value={f.subject??""} set={v=>setF({...f,subject:v})}/>
-    {money&&<Text id={"a-amount-"+kind} label={c.w("amount")} value={f.amount??""} set={v=>setF({...f,amount:v})} type="number"/>}
+    {money&&<AmountText id={"a-amount-"+kind} label={c.w("amount")} value={f.amount??""} set={v=>setF({...f,amount:v})}/>}
     {money&&<Text id={"a-cur-"+kind} label={c.w("currency")} value={f.cur??""} set={v=>setF({...f,cur:v})}/>}
     <Text id={"a-evidence-"+kind} label={c.w("evidence")} value={f.evidence??""} set={v=>setF({...f,evidence:v})} area/>
     <Text id={"a-reason-"+kind} label={c.w("reason")} value={f.reason??""} set={v=>setF({...f,reason:v})} area/></div>
-   <div className={styles.actions}><button type="button" className="button-primary" disabled={cmd.busy||!patient} onClick={()=>void cmd.run("uhc/applications",{kind,patientRef:patient,schemeRef:f.scheme,subject:f.subject,
-    evidenceRefs:lines(f.evidence??""),amountMinor:money&&f.amount?Number(f.amount):null,currency:money?f.cur:null,reason:f.reason})}><Send aria-hidden="true"/>{c.w("submit2")}</button></div>{cmd.view}</section></>;
+   <div className={styles.actions}><button type="button" className="button-primary" disabled={cmd.busy||!patient||!amount.ok&&amount.reason!=="empty"} onClick={()=>void cmd.run("uhc/applications",{kind,patientRef:patient,schemeRef:f.scheme,subject:f.subject,
+    evidenceRefs:lines(f.evidence??""),amountMinor:amount.ok?amount.minor:null,currency:money?f.cur:null,reason:f.reason})}><Send aria-hidden="true"/>{c.w("submit2")}</button></div>{cmd.view}</section></>;
 }
 /** The next steps of one application, according to its state. A decision carries the reference of the authority. */
 function AppActions({c,x,after,owner}:{c:Ctx;x:Row;after:()=>void;owner?:boolean}){
@@ -125,17 +126,17 @@ function TariffLookup({c}:{c:Ctx}){
 }
 /** Packages and tariffs the hospital copies from the payer's publication; a second person approves each one. Shipped empty. */
 function Tariffs({c}:{c:Ctx}){
- const {r,reload}=useData<{items:Row[]}>("uhc/tariffs");const [f,setF]=useState<Record<string,string>>({covered:"true"});const cmd=useCommand(c,reload);
+ const {r,reload}=useData<{items:Row[]}>("uhc/tariffs");const [f,setF]=useState<Record<string,string>>({covered:"true"});const cmd=useCommand(c,reload);const amount=wholeAmount(f.amount);
  const t=(k:string,label:string,type?:string)=><Text id={"tf-"+k} label={c.w(label)} value={f[k]??""} set={v=>setF({...f,[k]:v})} type={type}/>;
  return <section className={styles.panel}><h2>{c.w("tariffs")}</h2>
   <Loaded c={c} r={r} reload={reload}>{d=><Table c={c} rows={d.items} cols={[["sourceRef","Payer","Payeur"],["packageCode","Package","Forfait"],["serviceCode","Service","Service"],[c.lang==="fr"?"labelFr":"labelEn","Name","Nom"],
    ["amountMinor","Amount","Montant"],["currency","Currency","Devise"],["effectiveFrom","From","Du"],["status","Status","Statut"]]}
    action={x=>x.status==="DRAFT"?<Decide c={c} path={"uhc/tariffs/"+String(x.id)+"/decision"} version={x.version} after={reload} buttons={[{label:c.w("approve"),body:{approve:true}},{label:c.w("reject"),body:{approve:false},danger:true}]}/>
     :x.status==="ACTIVE"?<Decide c={c} path={"uhc/tariffs/"+String(x.id)+"/retire"} version={x.version} after={reload} buttons={[{label:c.w("retire"),body:{},danger:true}]}/>:null}/>}</Loaded>
-  <h3>{c.w("newDraft")}</h3><div className={styles.formGrid}>{t("source","payer")}{t("pkg","packageCode")}{t("svc","code")}{t("en","labelEn")}{t("fr","labelFr")}{t("amount","amount","number")}{t("cur","currency")}
+  <h3>{c.w("newDraft")}</h3><div className={styles.formGrid}>{t("source","payer")}{t("pkg","packageCode")}{t("svc","code")}{t("en","labelEn")}{t("fr","labelFr")}<AmountText id="tf-amount" label={c.w("amount")} value={f.amount??""} set={v=>setF({...f,amount:v})}/>{t("cur","currency")}
    <Pick id="tf-covered" label={c.w("covered")} value={f.covered??"true"} set={v=>setF({...f,covered:v})} options={["true","false"]}/>{t("from","effectiveFrom","date")}{t("to","effectiveTo","date")}{t("pub","publicationRef")}{t("reason","reason")}</div>
-  <div className={styles.actions}><button type="button" className="button-primary" disabled={cmd.busy} onClick={()=>void cmd.run("uhc/tariffs",{sourceRef:f.source,packageCode:f.pkg,serviceCode:f.svc,labelEn:f.en,labelFr:f.fr,
-   amountMinor:f.amount?Number(f.amount):null,currency:f.cur,covered:f.covered==="true",effectiveFrom:f.from||null,effectiveTo:f.to||null,publicationRef:f.pub,reason:f.reason})}><Send aria-hidden="true"/>{c.w("submit2")}</button></div>{cmd.view}</section>;
+  <div className={styles.actions}><button type="button" className="button-primary" disabled={cmd.busy||!amount.ok&&amount.reason!=="empty"} onClick={()=>void cmd.run("uhc/tariffs",{sourceRef:f.source,packageCode:f.pkg,serviceCode:f.svc,labelEn:f.en,labelFr:f.fr,
+   amountMinor:amount.ok?amount.minor:null,currency:f.cur,covered:f.covered==="true",effectiveFrom:f.from||null,effectiveTo:f.to||null,publicationRef:f.pub,reason:f.reason})}><Send aria-hidden="true"/>{c.w("submit2")}</button></div>{cmd.view}</section>;
 }
 /** X-F-P01 for coverage: one person drafts an adapter, a second activates it; anyone with the right may stop it. Secrets are named, never typed here. */
 function Adapters({c}:{c:Ctx}){

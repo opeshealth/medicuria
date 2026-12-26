@@ -11,7 +11,7 @@ import {Ban,CalendarCheck,CalendarX,Check,Eye,LogIn,Pause,Play,Plus,Power,PowerO
 import {showTime} from "../../lib/facility-profile";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {call,code as CODE,type Result} from "../../lib/patient-portal/client";
-import {toCode} from "../../lib/patient-portal/words";
+import {PORTAL_RIGHTS,isPortalRight,rightWord,toCode} from "../../lib/patient-portal/words";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {api as schedulingApi} from "../../lib/scheduling/client";
 import {PatientPicker,patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
@@ -59,6 +59,8 @@ const D={
   // accounts (PA-06)
   accounts:"Portal accounts",accountsEmpty:"No patient has a portal account yet.",
   accountsNote:"Each step of opening an account is done by a different member of staff: one invites the patient, another confirms the identity check, a third opens the account. A suspended account can be reinstated only by someone other than the person who suspended it.",
+  accountsNoteOne:"One member of staff may check the patient’s identity and open the account. The reference of the identity check is always kept. A suspended account can be reinstated only by another person.",
+  openAction:"Confirm the identity and open the portal",openNote:"Check the patient’s identity document first, then open the portal in one press.",
   waiting:"Waiting",activeTab:"Active",suspendedTab:"Suspended",closedTab:"Closed",opened:"Invited",
   invite:"Invite a patient to the portal",invitePatient:"Patient to invite",inviteAction:"Send the invitation",needPatient:"Choose the patient first.",
   inviteNote:"The patient receives the invitation once the account is checked and opened.",
@@ -72,10 +74,11 @@ const D={
   settings:"Portal settings",settingsNote:"These lists feed the family access, booking and message forms. Turning an entry off hides it from new requests; past records keep it.",
   kinds:{RELATIONSHIP:"Relationships for family and carer access",SCOPE:"What a family member or carer may do",SERVICE:"Services patients can ask to book",TEAM:"Care teams patients can write to"} as Record<string,string>,
   settingsEmpty:"Nothing is set up in this list yet.",entry:"Entry",entryState:"In use",addEntry:"Add an entry",entryLabel:"Entry, in a few words",
-  entryHint:"For example: parent. It is saved as a short code.",add:"Add",turnOff:"Turn off",turnOn:"Turn on",inUse:"In use",off:"Off",
-  needEntry:"Give the entry in 2 to 64 letters or numbers.",list:"List",
+  entryHint:{RELATIONSHIP:"For example: parent. It is saved as a short code.",SCOPE:"An entry marked “gives no right” is not known to the portal: turn it off and add the right one.",SERVICE:"For example: general consultation. It is saved as a short code.",TEAM:"For example: maternity team. It is saved as a short code."} as Record<string,string>,add:"Add",turnOff:"Turn off",turnOn:"Turn on",inUse:"In use",off:"Off",
+  needEntry:"Give the entry in 2 to 64 letters or numbers.",rightLabel:"Right",chooseRight:"Choose a right",needRight:"Choose a right from the list.",allRights:"Every right is already in the list. Turn one on or off above.",
+list:"List",
   selected:"Selected",
- cut:"This list shows 100 items: those still waiting come first, the oldest at the top. Finished ones may be missing here.",
+ threadsCut:"This list shows 100 conversations: patients waiting for an answer come first, the newest message at the top. Older answered or closed ones may be missing here.",cut:"This list shows 100 items: those still waiting come first, the oldest at the top. Finished ones may be missing here.",
   codes:{independent_checker_required:"A different member of staff must do this step.",stale_version:"Someone changed this record a moment ago. Refresh and try again.",
    invalid_transition:"This record is no longer waiting for this step.",thread_closed:"This conversation is closed.",permission_denied:"Your role does not allow this action.",
    idempotency_collision:"This request was already sent with other values. Refresh and try again.",
@@ -108,6 +111,8 @@ const D={
   noStatement:"Pas de texte (demande ouverte par le personnel avec une référence).",
   accounts:"Comptes du portail",accountsEmpty:"Aucun patient n’a encore de compte sur le portail.",
   accountsNote:"Chaque étape de l’ouverture d’un compte est faite par un membre du personnel différent : l’un invite le patient, un autre confirme la vérification d’identité, un troisième ouvre le compte. Un compte suspendu ne peut être rétabli que par une autre personne que celle qui l’a suspendu.",
+  accountsNoteOne:"Un seul membre du personnel peut vérifier l’identité du patient et ouvrir le compte. La référence de la vérification d’identité est toujours conservée. Un compte suspendu ne peut être rétabli que par une autre personne.",
+  openAction:"Confirmer l’identité et ouvrir le portail",openNote:"Vérifiez d’abord la pièce d’identité du patient, puis ouvrez le portail en une seule fois.",
   waiting:"En attente",activeTab:"Actifs",suspendedTab:"Suspendus",closedTab:"Fermés",opened:"Invité le",
   invite:"Inviter un patient sur le portail",invitePatient:"Patient à inviter",inviteAction:"Envoyer l’invitation",needPatient:"Choisissez d’abord le patient.",
   inviteNote:"Le patient reçoit l’invitation une fois le compte vérifié et ouvert.",
@@ -120,10 +125,11 @@ const D={
   settings:"Paramètres du portail",settingsNote:"Ces listes alimentent les formulaires d’accès des proches, de rendez-vous et de messages. Désactiver une entrée la masque pour les nouvelles demandes ; les dossiers passés la conservent.",
   kinds:{RELATIONSHIP:"Liens pour l’accès des proches et aidants",SCOPE:"Ce qu’un proche ou un aidant peut faire",SERVICE:"Services que les patients peuvent réserver",TEAM:"Équipes soignantes auxquelles les patients peuvent écrire"} as Record<string,string>,
   settingsEmpty:"Rien n’est encore configuré dans cette liste.",entry:"Entrée",entryState:"Utilisée",addEntry:"Ajouter une entrée",entryLabel:"Entrée, en quelques mots",
-  entryHint:"Par exemple : parent. Elle est enregistrée sous forme de code court.",add:"Ajouter",turnOff:"Désactiver",turnOn:"Activer",inUse:"Utilisée",off:"Désactivée",
-  needEntry:"Indiquez l’entrée en 2 à 64 lettres ou chiffres.",list:"Liste",
+  entryHint:{RELATIONSHIP:"Par exemple : parent. Elle est enregistrée sous forme de code court.",SCOPE:"Une entrée marquée « ne donne aucun droit » est inconnue du portail : désactivez-la et ajoutez le bon droit.",SERVICE:"Par exemple : consultation générale. Elle est enregistrée sous forme de code court.",TEAM:"Par exemple : équipe de la maternité. Elle est enregistrée sous forme de code court."} as Record<string,string>,add:"Ajouter",turnOff:"Désactiver",turnOn:"Activer",inUse:"Utilisée",off:"Désactivée",
+  needEntry:"Indiquez l’entrée en 2 à 64 lettres ou chiffres.",rightLabel:"Droit",chooseRight:"Choisir un droit",needRight:"Choisissez un droit dans la liste.",allRights:"Tous les droits sont déjà dans la liste. Activez-les ou désactivez-les ci-dessus.",
+list:"Liste",
   selected:"Sélection",
- cut:"Cette liste montre 100 éléments : ceux qui attendent encore d’abord, le plus ancien en premier. Des éléments terminés peuvent manquer ici.",
+ threadsCut:"Cette liste montre 100 conversations : d’abord les patients qui attendent une réponse, le message le plus récent en haut. Des conversations plus anciennes, déjà traitées ou fermées, peuvent manquer ici.",cut:"Cette liste montre 100 éléments : ceux qui attendent encore d’abord, le plus ancien en premier. Des éléments terminés peuvent manquer ici.",
   codes:{independent_checker_required:"Un autre membre du personnel doit faire cette étape.",stale_version:"Quelqu’un vient de modifier cet élément. Actualisez et réessayez.",
    invalid_transition:"Cet élément n’attend plus cette étape.",thread_closed:"Cette conversation est fermée.",permission_denied:"Votre rôle ne permet pas cette action.",
    idempotency_collision:"Cette demande a déjà été envoyée avec d’autres valeurs. Actualisez et réessayez.",
@@ -257,7 +263,7 @@ function MessagesDesk(s:Shared){
    <FormError message={openFail||null}/>
    {list.phase==="ready"&&(list.rows.length===0?<StateMessage kind="empty" message={t.threadsEmpty}/>:<div className={styles.tools}>
     <ListTools t={t} lang={lang} query={query} setQuery={setQuery} view={view} setView={setView} counts={counts} idPrefix="m18-threads"/>
-    {list.rows.length>=100&&<p className={styles.note} role="status">{t.cut}</p>}
+    {list.rows.length>=100&&<p className={styles.note} role="status">{t.threadsCut}</p>}
     <TabPanel idPrefix="m18-threads" tabKey={view} active>
      <WorklistTable caption={t.threads} columns={columns} rows={visible} rowKey={r=>r.id} state={visible.length?undefined:{kind:"empty",message:t.noMatch}}/>
     </TabPanel>
@@ -548,7 +554,11 @@ function AccountsDesk(s:Shared){
  const [selected,setSelected]=useState<AccountRow|null>(null);
  const [patient,setPatient]=useState("");const [evidence,setEvidence]=useState("");const [reason,setReason]=useState("");
  const [error,setError]=useState("");const [inviteError,setInviteError]=useState("");const [ask,setAsk]=useState<AccountAsk>(null);
- const inviteIntent=useIntentKey(),stepIntent=useIntentKey();
+ const inviteIntent=useIntentKey(),stepIntent=useIntentKey(),checkIntent=useIntentKey(),openIntent=useIntentKey();
+ const [inviteEvidence,setInviteEvidence]=useState("");
+ // Whether this hospital lets one person open an account. Until that is read, the page keeps to the separate steps.
+ const [onePerson,setOnePerson]=useState(false);
+ useEffect(()=>{let live=true;void call<{onePerson?:boolean}>("GET","accounts/opening-rule").then(r=>{if(live&&r.ok)setOnePerson(r.data?.onePerson===true);});return()=>{live=false;};},[]);
  const who=usePatientIdentities([...list.rows.map(r=>r.subject_ref),patient].filter(Boolean));
  const name=(id:string)=>who[id]?.name?patientLabel(who[id],lang):t.noName;
  // A new selection, or the same account at a new version, starts a new intent.
@@ -566,7 +576,29 @@ function AccountsDesk(s:Shared){
   {key:"open",label:t.action,render:r=><button type="button" className="button-open" aria-haspopup="dialog" aria-label={t.open+": "+name(r.subject_ref)} onClick={()=>setSelected(r)}><Eye aria-hidden="true"/>{t.open}</button>},
  ];
  const after=async(ok:string|null)=>{if(ok){stepIntent.done();setAsk(null);await list.reload(true);}};
+ /** Identity check and opening in one press. Each step keeps its key until the account is open, so pressing again goes on where it stopped. */
+ const checkAndOpen=async(id:string,version:number,reference:string):Promise<string|null>=>{
+  const check={expectedVersion:version,evidenceRef:reference},open={expectedVersion:version+1};
+  if(!await command(s,"accounts/"+id+"/verify",check,checkIntent.key(id+JSON.stringify(check))))return null;
+  const ok=await command(s,"accounts/"+id+"/activate",open,openIntent.key(id+JSON.stringify(open)));
+  if(ok){checkIntent.done();openIntent.done();}
+  return ok;
+ };
+ const inviteAndOpen=async()=>{
+  const reference=inviteEvidence.trim();
+  if(!patient){setInviteError(t.needPatient);return;}
+  if(reference.length<3){setInviteError(t.needRef);return;}
+  if(s.busy)return;
+  setInviteError("");s.setBusy(true);
+  const r=await call<{id?:string}>("POST","accounts",{body:{subjectRef:patient},key:inviteIntent.key(patient)});
+  s.setBusy(false);
+  if(!r.ok||!r.data?.id){s.say(failText(t,r.ok?{code:"invalid_response"}:r,lang),false);return;}
+  const ok=await checkAndOpen(r.data.id,1,reference);
+  if(ok){inviteIntent.done();setPatient("");setInviteEvidence("");}
+  await list.reload(true);
+ };
  const invite=async()=>{
+  if(onePerson){await inviteAndOpen();return;}
   if(!patient){setInviteError(t.needPatient);return;}
   setInviteError("");
   const ok=await command(s,"accounts",{subjectRef:patient},inviteIntent.key(patient));
@@ -577,6 +609,7 @@ function AccountsDesk(s:Shared){
   let body:object={expectedVersion:selected.version};
   if(action==="verify"){
    if(evidence.trim().length<3){setError(t.needRef);return;}
+   if(onePerson){setError("");const ok=await checkAndOpen(selected.id,selected.version,evidence.trim());if(ok)await after(ok);else await list.reload(true);return;}
    body={expectedVersion:selected.version,evidenceRef:evidence.trim()};
   }
   setError("");
@@ -596,7 +629,7 @@ function AccountsDesk(s:Shared){
  };
  const st=selected?.status??"";
  return <>
-  <p className={styles.note} role="note">{t.accountsNote}</p>
+  <p className={styles.note} role="note">{onePerson?t.accountsNoteOne:t.accountsNote}</p>
   <Panel title={t.accounts} action={<Button icon={RefreshCw} onClick={()=>void list.reload()} disabled={s.busy}>{t.refresh}</Button>}>
    <ListState phase={list.phase} t={t} lang={lang} onRetry={()=>void list.reload()}/>
    {list.phase==="ready"&&(list.rows.length===0?<StateMessage kind="empty" message={t.accountsEmpty}/>:<div className={styles.tools}>
@@ -618,7 +651,7 @@ function AccountsDesk(s:Shared){
     <FormError message={error||null}/>
     <Steps of="M18">{st==="INVITED"&&<FormSection legend={t.identity}>
      <Field label={t.evidence} lang={lang} required hint={t.evidenceHint}><input value={evidence} maxLength={160} spellCheck={false} autoComplete="off" onChange={e=>setEvidence(e.target.value)}/></Field>
-     <div className="form-actions"><Button variant="primary" icon={ShieldCheck} busy={s.busy} disabled={s.offline} onClick={()=>void step("verify")}>{t.verify}</Button></div>
+     <div className="form-actions"><Button variant="primary" icon={ShieldCheck} busy={s.busy} disabled={s.offline} onClick={()=>void step("verify")}>{onePerson?t.openAction:t.verify}</Button></div>
     </FormSection>}
     {st==="VERIFIED"&&<div className="form-actions"><Button variant="primary" icon={Play} busy={s.busy} disabled={s.offline} onClick={()=>void step("activate")}>{t.activate}</Button></div>}
     {st==="SUSPENDED"&&<div className="form-actions"><Button variant="primary" icon={Play} busy={s.busy} disabled={s.offline} onClick={()=>request("REINSTATE")}>{t.reinstate}</Button></div>}
@@ -633,10 +666,11 @@ function AccountsDesk(s:Shared){
   </DetailPanel>
   <Steps of="M18"><Panel title={t.invite}>
    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void invite();}}>
-    <p className="text-helper">{t.inviteNote}</p>
+    <p className="text-helper">{onePerson?t.openNote:t.inviteNote}</p>
     <FormError message={inviteError||null}/>
     <PatientPicker id="m18-invite-patient" lang={lang} label={t.invitePatient} value={patient} onChange={setPatient}/>
-    <div className="form-actions"><Button type="submit" variant="primary" icon={UserPlus} busy={s.busy} disabled={s.offline||!patient}>{t.inviteAction}</Button></div>
+    {onePerson&&<Field label={t.evidence} lang={lang} required hint={t.evidenceHint}><input value={inviteEvidence} maxLength={160} spellCheck={false} autoComplete="off" onChange={e=>setInviteEvidence(e.target.value)}/></Field>}
+    <div className="form-actions"><Button type="submit" variant="primary" icon={onePerson?ShieldCheck:UserPlus} busy={s.busy} disabled={s.offline||!patient}>{onePerson?t.openAction:t.inviteAction}</Button></div>
    </form>
   </Panel></Steps>
   <ConfirmDialog open={ask!==null&&Boolean(selected)} lang={lang} tone={ask==="REINSTATE"?"primary":"danger"} busy={s.busy}
@@ -659,6 +693,9 @@ function SettingsDesk(s:Shared){
  const [entry,setEntry]=useState("");const [error,setError]=useState("");
  const addIntent=useIntentKey(),toggleIntent=useIntentKey();
  const rows=list.rows.filter(r=>r.kind===kind).sort((a,b)=>Number(b.active)-Number(a.active)||a.code.localeCompare(b.code));
+ /** Family rights are chosen, never typed: the service checks exact codes, so a typed word was saved and gave no right. */
+ const rights=kind==="SCOPE",word=(code:string)=>rights?rightWord(code,lang):stateLabel(code,lang);
+ const free=Object.keys(PORTAL_RIGHTS).filter(c=>!rows.some(r=>r.code===c));
  const save=async(code:string,active:boolean,intent:ReturnType<typeof useIntentKey>)=>{
   const body={kind,code,active};
   const ok=await command(s,"config",body,intent.key(JSON.stringify(body)));
@@ -666,15 +703,15 @@ function SettingsDesk(s:Shared){
   return ok;
  };
  const add=async()=>{
-  const code=toCode(entry);
-  if(!CODE.test(code)){setError(t.needEntry);return;}
+  const code=rights?entry:toCode(entry);
+  if(rights?!isPortalRight(code):!CODE.test(code)){setError(rights?t.needRight:t.needEntry);return;}
   setError("");
   if(await save(code,true,addIntent))setEntry("");
  };
  const columns:Column<ConfigRow>[]=[
-  {key:"entry",label:t.entry,render:r=><strong>{stateLabel(r.code,lang)}</strong>},
-  {key:"state",label:t.status,render:r=><Badge tone={r.active?"good":undefined}>{r.active?t.inUse:t.off}</Badge>},
-  {key:"open",label:t.action,render:r=><button type="button" disabled={s.busy||s.offline} aria-label={(r.active?t.turnOff:t.turnOn)+": "+stateLabel(r.code,lang)}
+  {key:"entry",label:t.entry,render:r=><strong>{word(r.code)}</strong>},
+  {key:"state",label:t.status,render:r=><Badge tone={!r.active?undefined:rights&&!isPortalRight(r.code)?"warning":"good"}>{r.active?t.inUse:t.off}</Badge>},
+  {key:"open",label:t.action,render:r=>!r.active&&rights&&!isPortalRight(r.code)?"—":<button type="button" disabled={s.busy||s.offline} aria-label={(r.active?t.turnOff:t.turnOn)+": "+word(r.code)}
    onClick={()=>void save(r.code,!r.active,toggleIntent)}>{r.active?<PowerOff aria-hidden="true"/>:<Power aria-hidden="true"/>}{r.active?t.turnOff:t.turnOn}</button>},
  ];
  return <>
@@ -688,8 +725,10 @@ function SettingsDesk(s:Shared){
      <WorklistTable caption={t.kinds[kind]} columns={columns} rows={rows} rowKey={r=>r.id} state={rows.length?undefined:{kind:"empty",message:t.settingsEmpty}}/>
      <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void add();}}>
       <FormSection legend={t.addEntry}>
-       <Field label={t.entryLabel} lang={lang} required hint={t.entryHint} error={error||undefined}><input value={entry} maxLength={64} autoComplete="off" onChange={e=>setEntry(e.target.value)}/></Field>
-       <div className="form-actions"><Button type="submit" variant="primary" icon={Plus} busy={s.busy} disabled={s.offline}>{t.add}</Button></div>
+       {rights?<Field label={t.rightLabel} lang={lang} required={free.length>0} hint={free.length?t.entryHint[kind]:t.allRights} error={error||undefined}><select value={entry} disabled={!free.length} onChange={e=>setEntry(e.target.value)}>
+        <option value="">{t.chooseRight}</option>{free.map(c=><option key={c} value={c}>{rightWord(c,lang)}</option>)}</select></Field>:
+       <Field label={t.entryLabel} lang={lang} required hint={t.entryHint[kind]} error={error||undefined}><input value={entry} maxLength={64} autoComplete="off" onChange={e=>setEntry(e.target.value)}/></Field>}
+       <div className="form-actions"><Button type="submit" variant="primary" icon={Plus} busy={s.busy} disabled={s.offline||(rights&&!free.length)}>{t.add}</Button></div>
       </FormSection>
      </form>
     </TabPanel>

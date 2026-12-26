@@ -5,8 +5,7 @@ export type VitalsForm={t:string;sys:string;dia:string;hr:string;rr:string;o2:st
 export function newsReadings(f:Partial<VitalsForm>):{code:string;value:string}[];
 export function newsOf(f:Partial<VitalsForm>):{total:number;band:string;extreme:boolean;response:"emergency"|"urgent"|"ward"|"routine";points:Record<string,number>;outside:string[]}|null;
 export function checkVitals(f:VitalsForm,t:Record<string,string>):string;
-export type VitalsCommand={operation:string;inputs:Record<string,string>;commandId:string;observationId:string;code:string};
-export function vitalsCommands(f:VitalsForm,measuredAt:string,newId:()=>string,who?:{age?:number|null;pregnant?:boolean}|null):VitalsCommand[];
+export function vitalsEntries(f:VitalsForm,who?:{age?:number|null;pregnant?:boolean}|null):{entries:import("../observations/vital-set.mjs").VitalSetEntry[];source:string};
 export function againSteps(text:string,rationale:string,readings?:Record<string,string>[],sendTo?:string,declined?:{text:string;rationale:string}[]):{action:string;extra?:Record<string,unknown>}[];
 export const WHY_NOT:readonly {code:string;en:string;fr:string}[];
 export type HandoverNote={patientId:string;s:string;b:string;a:string;r:string;td:string;pd:string;lvText:string};

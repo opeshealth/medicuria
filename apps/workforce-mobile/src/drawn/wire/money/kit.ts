@@ -201,6 +201,11 @@ export async function tenders(): Promise<Tender[]> {
 export const tenderOptions = async (ctx: Ctx): Promise<Option[]> => (await tenders()).map((t) => ({ value: t.code, label: tenderName(t.code, ctx.lang) }));
 export const tenderOf = async (ctx: Ctx, code: string): Promise<Tender> => (await tenders()).find((t) => t.code === code) ?? refuse(ctx, 'Choose a way of paying.', 'Choisissez un mode de paiement.');
 export const METHOD: WireField = { l: 'Method|Moyen', ty: 'select', req: true, options: (ctx) => tenderOptions(ctx) };
+/** Refuses, in words, while the hospital has not chosen the account that holds advances: said before the cashier takes the money. A read that fails closes nothing. */
+export async function advancesAccount(ctx: Ctx): Promise<void> {
+  const set = await bill('config/system-accounts').then(rowsOf, () => null);
+  if (set && !set.some((r) => r.role === 'PATIENT_DEPOSITS' && r.status === 'ACTIVE')) refuse(ctx, 'Do not take this money yet: the account that holds advances is not chosen. The finance manager sets it in Billing setup, under System accounts, and another person approves it.', 'N’encaissez pas encore cet argent : le compte des avances n’est pas choisi. Le responsable financier le définit dans les paramètres de facturation, sous Comptes système, et une autre personne l’approuve.');
+}
 export const REFERENCE: WireField = { l: 'Transaction number (not for cash)|Numéro de transaction (sauf espèces)', ty: 'text' };
 /** The transaction number of a payment that is not cash: asked for, and never sent for cash. */
 export function reference(ctx: Ctx, t: Tender, typed: string): string | undefined {

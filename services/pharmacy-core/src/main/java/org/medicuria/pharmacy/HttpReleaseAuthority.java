@@ -311,6 +311,11 @@ final class HttpReleaseAuthority implements ReleaseAuthority {
   JsonNode receipt=expectOk(actor,"POST","/orders/"+order+"/pharmacy-questions",Db.m("commandId",question.toString())).body();
   if(!question.equals(uuid(receipt,"questionId")))throw malformed();
  }
+ /** Ends the undecided ticket of stock that was put back. The receipt must be a denial of the same ticket and dispense. */
+ @Override public void reservationReleased(Actor actor,UUID commandId,UUID ticketId,UUID dispenseId){
+  Decision receipt=decision(expectOk(actor,"POST","/release-tickets/"+ticketId+"/reservation-release",Db.m("commandId",commandId.toString(),"dispenseId",dispenseId.toString())).body());
+  if(receipt.outcome()!=Outcome.DENIED||!ticketId.equals(receipt.ticketId())||!dispenseId.equals(receipt.dispenseId()))throw malformed();
+ }
  /** Reports how a stop was settled after the release. The receipt must name the same ticket, dispense and outcome. */
  private void settle(Actor actor,UUID commandId,UUID ticketId,UUID dispenseId,String outcome,UUID resolvedBy){
   JsonNode receipt=expectOk(actor,"POST","/release-tickets/"+ticketId+"/stop-resolution",Db.m("commandId",commandId.toString(),"dispenseId",dispenseId.toString(),"outcome",outcome,"resolvedBy",resolvedBy.toString())).body();

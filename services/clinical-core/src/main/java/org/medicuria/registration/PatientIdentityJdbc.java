@@ -515,12 +515,14 @@ public final class PatientIdentityJdbc {
  }
  /** The most patients one names read answers: the longest list page. */
  public static final int MAX_NAMES=50;
+ /** Only who a patient is: name and patient number. For the jobs that carry or fetch a patient and never open the record (dispatcher, ambulance crew). */
+ static final String NAMES="patient:names";
  /**
-  * Who the patients of one list are, in one read: legal name, birth date, estimated age and sex. The same permission and row-level security as
-  * {@link #read}; a patient the caller may not see, or who does not exist, is left out of the answer, so the two cannot be told apart.
+  * Who the patients of one list are, in one read: legal name, birth date, estimated age and sex. Permission patient:read as {@link #read}; a holder of
+  * {@link #NAMES} alone gets the name and the patient number, and null for the rest. The same row-level security as {@link #read}; a patient the caller may not see, or who does not exist, is left out of the answer, so the two cannot be told apart.
   */
  public Map<String,Object> names(TrustedAccessContext a,Collection<UUID> patients){
-  need(a,"patient:read");
+  boolean details=a.capabilities().contains("patient:read");if(!details)need(a,NAMES);
   if(patients.isEmpty()||patients.size()>MAX_NAMES)throw new Refused("invalid_limit");
   return tx(c->{
    List<Map<String,Object>> items=new ArrayList<>();
@@ -529,9 +531,9 @@ public final class PatientIdentityJdbc {
     try(ResultSet r=s.executeQuery()){while(r.next()){
      Map<String,Object> m=new LinkedHashMap<>();
      m.put("patientId",r.getObject(1).toString());m.put("legalName",r.getString(2));
-     m.put("dateOfBirth",r.getDate(3)==null?null:r.getDate(3).toString());
-     int age=r.getInt(4);m.put("estimatedAgeYears",r.wasNull()?null:age);
-     m.put("administrativeSex",RegistrationDraft.AdministrativeSex.recordedOrNull(r.getString(5)));m.put("patientNumber",r.getString(6));
+     m.put("dateOfBirth",!details||r.getDate(3)==null?null:r.getDate(3).toString());
+     int age=r.getInt(4);m.put("estimatedAgeYears",!details||r.wasNull()?null:age);
+     m.put("administrativeSex",details?RegistrationDraft.AdministrativeSex.recordedOrNull(r.getString(5)):null);m.put("patientNumber",r.getString(6));
      items.add(m);
     }}
    }

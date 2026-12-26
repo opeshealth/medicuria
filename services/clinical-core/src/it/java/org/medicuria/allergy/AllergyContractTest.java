@@ -120,7 +120,17 @@ final class AllergyContractTest {
    assertEquals(reason,r.reason());assertTrue(r.ready());assertEquals(List.of("sourceEventId","sourceVersion","allergenCodes","verifiedAt","state"),new ArrayList<>(r.feed().keySet()));
    assertEquals("WITHDRAWN",r.feed().get("state"));assertEquals(List.of(),r.feed().get("allergenCodes"));assertEquals(8L,r.feed().get("sourceVersion"));
   });
-  assertEquals("FEED_UNCONFIGURED",AllergyFeedProjection.project(tenant,patient,new AllergyFeedProjection.HeadView("NO_KNOWN_ALLERGIES",9,verified),List.of(),null,null).reason());
+  // The kitchen gets such a list in the words of the record: every entry that may matter, even outside the inclusion policy, or no words at all.
+  var peanut=new AllergyFeedProjection.ItemView("allergy","active","confirmed",null,null,null," Synthetic peanut ");
+  var milk=new AllergyFeedProjection.ItemView("intolerance","inactive","unconfirmed","urn:synthetic:substances","NOMAP",null,"Synthetic milk");
+  var refuted=new AllergyFeedProjection.ItemView("allergy","active","refuted",null,null,null,"Synthetic refuted");
+  for(var r:List.of(AllergyFeedProjection.project(tenant,patient,h,List.of(peanut,milk,refuted),policy,map),AllergyFeedProjection.project(tenant,patient,h,List.of(peanut,milk,refuted),null,null))){
+   assertEquals("WITHDRAWN",r.feed().get("state"));assertEquals(List.of(),r.feed().get("allergenCodes"));assertEquals(List.of("Synthetic milk","Synthetic peanut"),r.feed().get("allergyWords"));
+  }
+  assertFalse(AllergyFeedProjection.project(tenant,patient,h,List.of(peanut,item),null,null).feed().containsKey("allergyWords"),"one entry without words: a partial list is never sent");
+  // An explicit "no known allergies" needs no translation list; it is a verified empty list, not a withdrawn one.
+  var unconfigured=AllergyFeedProjection.project(tenant,patient,new AllergyFeedProjection.HeadView("NO_KNOWN_ALLERGIES",9,verified),List.of(),null,null);
+  assertTrue(unconfigured.ready());assertNull(unconfigured.reason());assertNull(unconfigured.feed().get("state"));assertEquals(List.of(),unconfigured.feed().get("allergenCodes"));
   assertEquals("INVALID_STATE",AllergyFeedProjection.project(tenant,patient,new AllergyFeedProjection.HeadView("NONE",1,verified),List.of(),policy,map).reason());
   var nka=AllergyFeedProjection.project(tenant,patient,new AllergyFeedProjection.HeadView("NO_KNOWN_ALLERGIES",9,verified),List.of(),policy,map);
   assertTrue(nka.ready());assertEquals(List.of(),nka.feed().get("allergenCodes"));

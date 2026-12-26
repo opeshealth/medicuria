@@ -415,7 +415,7 @@ The owner decided (20 Dec): hospital local time is Africa/Douala, and every othe
 | Date and number display locale | `m01.facility.displayLocaleFr`, `m01.facility.displayLocaleEn` | `fr-CM`, `en-CM` | Admin settings, Reception (M01-S01) | `m01:configure` |
 | Waiting-room "Earlier" line length | `m03.queueDisplay.earlierCount` | `6` | Admin settings, consultation queue | `consultation:manage` |
 | Emergency visits defer payment (pay later) | `m03.reception.emergencyVisitBypassesPayment` | `false` | Admin settings, clinical workflow rules | `clinical:workflow_rules` |
-| Where the consultation fee is charged | `consultation_fee_charge_point` | charged at triage | Billing → M19 card | `m19:config` |
+| Where the consultation fee is charged | `consultation_fee_charge_point` | charged at reception | Billing → M19 card | `m19:config` |
 | Hospital time zone | facility time-zone settings (`m13/m18/m24.facilityTimeZone`) | `Africa/Douala` (owner confirmed) | Admin settings, facility | facility configure permission |
 
 ## Settings proven both ways

@@ -363,13 +363,15 @@ test('rights: reception, the guard and the records officer are offered what thei
   assert.equal(open('reception', 'w-visitors', 'jobcashier'), false);
   assert.equal(open('security', 'w-visitors', 'jobgateattendant'), true);
   assert.equal(open('security', 'w-gate-roll', 'jobgateattendant'), true);
-  assert.equal(open('security', 'w-sec-rounds', 'jobgateattendant'), false);
+  // A round is recorded as an incident report, which the guard may write.
+  assert.equal(open('security', 'w-sec-rounds', 'jobgateattendant'), true);
   assert.deepEqual(mine('security', 'w-visitors', 'actions', 'jobgateattendant'), ['Sign a visitor in']);
   assert.deepEqual(mine('security', 'w-visitors', 'rowActions', 'jobgateattendant'), ['Visitor pass', 'Let in', 'Sign visitor out']);
   assert.equal(open('records', 'w-duplicate-records', 'jobmedicalrecordsofficer'), true);
-  assert.equal(open('records', 'w-request-a-merge', 'jobmedicalrecordsofficer'), false);
-  assert.equal(open('records', 'w-record-corrections', 'jobmedicalrecordsofficer'), false);
-  assert.ok(!mine('records', 'w-duplicate-records', 'rowActions', 'jobmedicalrecordsofficer').includes('Send for merge'));
+  // The records officer may ask for a merge and a correction too; the service refuses the same person as the one who decides.
+  assert.equal(open('records', 'w-request-a-merge', 'jobmedicalrecordsofficer'), true);
+  assert.equal(open('records', 'w-record-corrections', 'jobmedicalrecordsofficer'), true);
+  assert.ok(mine('records', 'w-duplicate-records', 'rowActions', 'jobmedicalrecordsofficer').includes('Send for merge'));
   assert.ok(mine('reception', 'w-patients', 'actions', 'jobreceptionist').includes('Request merge'));
   assert.ok(mine('reception', 'arrivals', 'rowActions', 'jobreceptionist').includes('Confirm arrival'));
 });

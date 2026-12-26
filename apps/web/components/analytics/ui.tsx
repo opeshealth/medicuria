@@ -10,7 +10,7 @@ import {ChevronLeft,ChevronRight,LogIn} from "lucide-react";
 import type {LucideIcon} from "lucide-react";
 import {Badge as KitBadge,Button,StateMessage} from "../dashboards/kit";
 import type {StateKind,Tone as KitTone} from "../dashboards/kit";
-import {useStaffNames} from "../notes/use-staff-names";
+import {colleague,useStaffNames} from "../notes/use-staff-names";
 import {createContext,useCallback,useContext,useEffect,useId,useRef,useState} from "react";
 import type {ReactNode} from "react";
 import styles from "./analytics.module.css";
@@ -42,7 +42,7 @@ export function AnFrame({active,intro,children}:{active:string;intro:Key;childre
  // People are shown by name. When the staff list cannot be read, or the person is not in it, the screen says so in words.
  const who=useCallback((id:string|null|undefined)=>{
   if(!id)return "—";
-  const hit=staff.people.find(p=>p.practitionerId.toLowerCase()===id.toLowerCase());
+  const hit=colleague(staff,id);
   return hit?hit.displayName:lang==="fr"?"Nom non disponible":"Name not available";
  },[staff,lang]);
  return <AnContext.Provider value={{lang,t,online,who}}>

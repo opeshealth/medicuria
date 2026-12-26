@@ -26,6 +26,7 @@
    "valuePath": "samePersonMayReceive",
    "write": {
     "path": "/api/lab/proxy/lab-settings",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -91,6 +92,7 @@
    "valuePath": "managerMayApproveOwnProposal",
    "write": {
     "path": "/api/lab/proxy/lab-settings",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -156,6 +158,7 @@
    "valuePath": "paperRequestCallSecondPerson",
    "write": {
     "path": "/api/lab/proxy/lab-settings",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {

@@ -32,6 +32,7 @@ for my $f (@files) {
       my $x=$b[$1]; $x=~s/--[^\n]*//g;
       while ($x=~/DROP\s+(TABLE|FUNCTION|TRIGGER|POLICY|CONSTRAINT|INDEX|VIEW|COLUMN)\s+(?:IF\s+EXISTS\s+)?($Q)/gi) { my $n=base($2); gone(qr/\|\Q$n\E$/) }
       while ($x=~/pg_get_functiondef\(\s*'($Q)/gi) { my $n=name($1); if (my $w=delete $body{$n}) { made($w->[0],'function',$n) } }   # its text is changed in place
+      while ($x=~/EXECUTE\s+'CREATE OR REPLACE FUNCTION\s+($Q)\s*\(/gi) { my $n=name($1); if (my $w=delete $body{$n}) { made($w->[0],'function',$n) } }   # written again from what the database holds (V1500)
       next;
     }
     if ($t=~/^CREATE (?:UNLOGGED )?TABLE (?:IF NOT EXISTS )?($Q)/i) { made($f,'table',name($1)) }

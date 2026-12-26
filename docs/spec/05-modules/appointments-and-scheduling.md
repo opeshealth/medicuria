@@ -18,6 +18,7 @@ Books appointments against clinics, staff and rooms, records arrival, and holds 
 - The identity proof made by the registrar is accepted for a booking.
 - The patient arrives, is seen, and the appointment is closed. A cancellation or a missed appointment keeps its reason.
 - Full clinics use the waiting list. The doctor's follow-up request becomes a booking.
+- When a shift is taken back, or the doctor is on approved leave, suspended or gone, reception gets one message and the list of booked patients. Nothing is cancelled or moved by itself.
 - Times follow the hospital's time zone; the default is Africa/Douala.
 - Printed here: appointment/preparation slip.
 
@@ -50,7 +51,13 @@ How settings work: [configuration](../04-configuration.md).
 
 ## Connections
 
-- Service: scheduling-core. Contract: 3 files, 45 operations.
+- Service: scheduling-core. Contract: 3 files, 47 operations.
+<!-- BEGIN FROM MODULE-MAP -->
+- Tables (26, in the database of scheduling-core, schema `medicuria_schedule`): every table.
+- Sends: own outbox, counted by analytics-feed; the patient portal reads its moved and cancelled bookings (`appointments/changes`).
+- Receives: revoked proofs and deaths from M01; roster read from M24.
+- Code, web folders and first tests: [module map](../../architecture/MODULE-MAP.md).
+<!-- END FROM MODULE-MAP -->
 - Registration (M01) gives the patient and the identity proof. A cancelled proof or a death reaches scheduling.
 - Arrivals go to the triage queue (M03).
 - Requests made in the patient portal (M18) are answered here.

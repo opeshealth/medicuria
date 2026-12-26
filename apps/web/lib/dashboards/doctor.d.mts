@@ -49,6 +49,7 @@ export function patientNeeds(data:Data,patients?:MyPatient[]):NeedRow[];
 export function assignedPatients(assigned:Encounter[]|undefined,placements?:Record<string,Placement|null|"unavailable">,now?:Date):MyPatient[];
 export function notReviewed(labResults:Result[]|null,reviewsBody:unknown):Result[]|null;
 export function resultsToReview(data:{labCritical?:Result[];labResults?:Result[];imagingResults?:Result[]}):Result[];
+export function markCritical<R extends {critical:boolean;item?:{source:string;sourceId:string}}>(rows:readonly R[],told:readonly {orderId:string;replaced:boolean}[]|null):(R&{marked:boolean})[];
 export function urgentItems(data:Data):Urgent[];
 export function criticalResults(data:Data):Result[];
 export const HOME_LINES:number;

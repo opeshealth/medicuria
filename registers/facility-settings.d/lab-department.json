@@ -28,6 +28,7 @@
    "valuePath": "resultReleaseRoles",
    "write": {
     "path": "/api/lab/proxy/lab-settings",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -96,6 +97,7 @@
    "valuePath": "retireSecondPerson",
    "write": {
     "path": "/api/lab/proxy/lab-settings",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {

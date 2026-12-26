@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.*;
+import org.medicuria.facility.api.StayChecks;
 import org.medicuria.security.TrustedAccessContext;
 
 /**
@@ -12,7 +13,8 @@ import org.medicuria.security.TrustedAccessContext;
  * markers that no server stored.
  * <ul>
  *  <li>A round is appended for the patient who ACTIVELY occupies the bed at that moment: the patient, encounter and assignment are read from
- *  bed_assignments in the same transaction, never taken from the caller. Idempotent by command id; a reused id with another bed is refused.</li>
+ *  bed_assignments in the same transaction, never taken from the caller. The caller names the stay it showed: when the bed now holds somebody
+ *  else the round is refused, so it never goes into the next patient's record. Idempotent by command id; a reused id with another bed is refused.</li>
  *  <li>Bed markers are an append-only history; the caller states the revision it saw and a concurrent change fails as "conflict".</li>
  * </ul>
  * Every write adds an outbox row in the same transaction. Scope (tenant, facility, actor) comes only from the bound connection and RLS.
@@ -26,12 +28,18 @@ public final class WardBoardJdbc {
  /** The bedside checks, in the order of the panel. */
  public static final List<String> CHECKS=List.of("checkPain","checkPosition","checkToileting","checkPossessions","checkIvSite","checkSkinFalls");
 
- public record Round(UUID command,UUID bed,String type,boolean[] checks,Integer pain,Integer news2,boolean escalation,String note){}
+ /** encounter: the stay the page showed when the round was written; null from a page of an older version, which does not send it. */
+ public record Round(UUID command,UUID bed,UUID encounter,String type,boolean[] checks,Integer pain,Integer news2,boolean escalation,String note){
+  public Round(UUID command,UUID bed,String type,boolean[] checks,Integer pain,Integer news2,boolean escalation,String note){this(command,bed,null,type,checks,pain,news2,escalation,note);}
+ }
  public record Markers(long expectedRevision,String cleaning,String isolation,String cohort,String acuity,LocalDate expectedDischarge){}
  public record Recorded(UUID roundId,boolean replayed){}
 
  private final BedOccupancyJdbc.Connections connections;
- public WardBoardJdbc(BedOccupancyJdbc.Connections connections){this.connections=Objects.requireNonNull(connections);}
+ private final StayChecks checks;
+ public WardBoardJdbc(BedOccupancyJdbc.Connections connections){this(connections,StayChecks.NONE);}
+ /** @param checks when nursing last recorded a check of the ward round for a stay; it counts as a round */
+ public WardBoardJdbc(BedOccupancyJdbc.Connections connections,StayChecks checks){this.connections=Objects.requireNonNull(connections);this.checks=Objects.requireNonNull(checks);}
 
  private interface Work<T> { T run(Connection c) throws SQLException; }
  private <T> T tx(Work<T> work){
@@ -87,8 +95,8 @@ public final class WardBoardJdbc {
   need(a,"bed:read");need(a,"observation.write");
   validate(round);
   return tx(c->{
-   try(PreparedStatement s=prepare(c,"SELECT round_id,bed_id FROM ward_rounds WHERE command_id=?",round.command());ResultSet r=s.executeQuery()){
-    if(r.next()){if(!round.bed().equals(r.getObject(2,UUID.class)))throw new BedOccupancyJdbc.Refused("command_id_reused");return new Recorded(r.getObject(1,UUID.class),true);}
+   try(PreparedStatement s=prepare(c,"SELECT round_id,bed_id,encounter_id FROM ward_rounds WHERE command_id=?",round.command());ResultSet r=s.executeQuery()){
+    if(r.next()){if(!round.bed().equals(r.getObject(2,UUID.class))||round.encounter()!=null&&!round.encounter().equals(r.getObject(3,UUID.class)))throw new BedOccupancyJdbc.Refused("command_id_reused");return new Recorded(r.getObject(1,UUID.class),true);}
    }
    UUID assignment,patient,encounter;
    try(PreparedStatement s=prepare(c,"SELECT x.assignment_id,x.patient_id,x.encounter_id,w.status FROM ward_beds b JOIN ward_units w ON w.tenant_id=b.tenant_id AND w.facility_id=b.facility_id AND w.ward_id=b.ward_id "+
@@ -98,6 +106,8 @@ public final class WardBoardJdbc {
     if(r.getObject(1)==null)throw new BedOccupancyJdbc.Refused("not_placed");
     assignment=r.getObject(1,UUID.class);patient=r.getObject(2,UUID.class);encounter=r.getObject(3,UUID.class);
    }
+   // PATIENT SAFETY: the patient the page showed has left this bed and somebody else is in it now.
+   if(round.encounter()!=null&&!round.encounter().equals(encounter))throw new BedOccupancyJdbc.Refused("bed_occupant_changed");
    UUID id=UUID.randomUUID();boolean[] k=round.checks();
    exec(c,"INSERT INTO ward_rounds (tenant_id,facility_id,round_id,command_id,ward_id,bed_id,assignment_id,patient_id,encounter_id,round_type,check_pain,check_position,check_toileting,check_possessions,check_iv_site,check_skin_falls,pain_score,news2_score,escalation_needed,note,recorded_at,recorded_by) "+
      "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
@@ -175,15 +185,21 @@ public final class WardBoardJdbc {
   BedOccupancyJdbc.VISIT_PATIENT_NOT_MERGED+
   "AND NOT patient_is_deceased(i.tenant_id,i.patient_id) ";
 
- /** Current markers and last round of every bed of a ward, keyed by bed id; added to the bed board read. A written note without any check is not a round. */
+ /**
+  * Current markers and last round of every bed of a ward, keyed by bed id; added to the bed board read. A written note without any check is not a round;
+  * a check nursing recorded for the stay is one. lastNews2 is the last warning score somebody recorded for this visit, in whichever bed, with its time:
+  * it is never worked out here, so it stays empty until a complete set of vital signs was scored.
+  */
  public Map<String,Map<String,Object>> boardExtras(TrustedAccessContext a,UUID ward){
   need(a,"bed:read");
   return tx(c->{
    Map<String,Map<String,Object>> out=new LinkedHashMap<>();
+   Map<UUID,Map<String,Object>> stays=new HashMap<>();
    try(PreparedStatement s=prepare(c,"SELECT b.bed_id,m.revision,m.cleaning,m.isolation,m.cohort,m.acuity,m.expected_discharge,"+
-     "(SELECT max(r.recorded_at) FROM ward_rounds r WHERE r.tenant_id=b.tenant_id AND r.facility_id=b.facility_id AND r.bed_id=b.bed_id AND r.assignment_id=x.assignment_id AND (r.round_type<>'MULTIDISCIPLINARY' OR r.check_pain OR r.check_position OR r.check_toileting OR r.check_possessions OR r.check_iv_site OR r.check_skin_falls OR r.pain_score IS NOT NULL OR r.news2_score IS NOT NULL)),h.encounter_id,h.patient_id "+
+     "(SELECT max(r.recorded_at) FROM ward_rounds r WHERE r.tenant_id=b.tenant_id AND r.facility_id=b.facility_id AND r.bed_id=b.bed_id AND r.assignment_id=x.assignment_id AND (r.round_type<>'MULTIDISCIPLINARY' OR r.check_pain OR r.check_position OR r.check_toileting OR r.check_possessions OR r.check_iv_site OR r.check_skin_falls OR r.pain_score IS NOT NULL OR r.news2_score IS NOT NULL)),h.encounter_id,h.patient_id,x.encounter_id,n.news2_score,n.recorded_at "+
      "FROM ward_beds b LEFT JOIN bed_assignments x ON x.tenant_id=b.tenant_id AND x.facility_id=b.facility_id AND x.bed_id=b.bed_id AND x.released_at IS NULL "+
      "LEFT JOIN LATERAL (SELECT * FROM ward_bed_markers k WHERE k.tenant_id=b.tenant_id AND k.facility_id=b.facility_id AND k.bed_id=b.bed_id ORDER BY k.revision DESC LIMIT 1) m ON true "+
+     "LEFT JOIN LATERAL (SELECT r.news2_score,r.recorded_at FROM ward_rounds r WHERE r.tenant_id=x.tenant_id AND r.facility_id=x.facility_id AND r.encounter_id=x.encounter_id AND r.news2_score IS NOT NULL ORDER BY r.recorded_at DESC,r.round_id LIMIT 1) n ON true "+
      // V1176: who a free bed is held for (HOLDS_BED); the oldest reservation when two visits name the same bed
      "LEFT JOIN LATERAL (SELECT i.encounter_id,i.patient_id FROM encounter_worklist_index i WHERE x.assignment_id IS NULL AND i.tenant_id=b.tenant_id AND i.facility_id=b.facility_id AND i.proposed_bed_id=b.bed_id AND "+HOLDS_BED+
      "ORDER BY i.updated_at,i.encounter_id LIMIT 1) h ON true WHERE b.ward_id=?",ward);ResultSet r=s.executeQuery()){
@@ -201,8 +217,15 @@ public final class WardBoardJdbc {
      String held=r.getString(9);Map<String,Object> reservation=null;
      if(held!=null){reservation=new LinkedHashMap<>();reservation.put("encounterId",held);reservation.put("patientId",r.getString(10));}
      e.put("reservation",reservation);
+     Object score=r.getObject(12);e.put("lastNews2",score==null?null:((Number)score).intValue());
+     Timestamp scored=r.getTimestamp(13);e.put("lastNews2At",scored==null?null:scored.toInstant().toString());
+     UUID stay=r.getObject(11,UUID.class);if(stay!=null)stays.put(stay,e);
      out.put(r.getString(1),e);
     }
+   }
+   for(var last:checks.last(c,a,stays.keySet()).entrySet()){
+    var e=stays.get(last.getKey());
+    if(e!=null&&(e.get("lastRoundAt")==null||last.getValue().isAfter(Instant.parse((String)e.get("lastRoundAt")))))e.put("lastRoundAt",last.getValue().toString());
    }
    return out;
   });

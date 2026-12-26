@@ -60,9 +60,8 @@ const ROLE_CONFIGS:Record<string,RoleWidgetConfig>={
   title:{en:"Mortuary Bay Occupancy & Chain of Custody",fr:"Occupation des cases mortuaires et traçabilité"},
   primaryScreen:"M27-S01",
   endpoint:"/api/operations/proxy/M27/cases?limit=40",
-  secondaryEndpoint:"/api/operations/proxy/M27/items?limit=40",
-  secondaryListKey:"items",
-  secondaryTitle:{en:"Custody Register & Document Evidence",fr:"Registre de garde et pièces justificatives"},
+  secondaryEndpoint:"/api/operations/proxy/M27/registers?kind=MOVE&limit=40",
+  secondaryTitle:{en:"Custody register",fr:"Registre de garde"},
   secondaryTarget:"M27-S01",
  },
  M28:{
@@ -312,7 +311,7 @@ export function FallbackRoleWidgets({workArea,state,lang,refreshKey=0}:{workArea
  const sourceItems:PriorityItem[]=config.mode==="analytics"?freshness.slice(0,8).flatMap((s,i)=>{const name=s.source??s.domain??s.name;
   return typeof name==="string"?[{key:"src"+i,title:codeLabel(name,lang),meta:formatWhen(s.watermarkAt??s.refreshedAt??s.updatedAt,lang),badge:s.stale?t.stale:t.fresh,tone:s.stale?"urgent" as const:"good" as const}]:[];}):[];
  const linkedItems:PriorityItem[]=secondaryRows.slice(0,6).flatMap((r,i)=>{
-  const f=fieldsOf(r),title=str(r.plate??r.vehicleCode??r.wardCode??r.title??r.caseNumber??r.partner_code??r.code??r.name??f.title),status=String(r.freshness??r.status??r.state??r.mealStatus??f.status??"ACTIVE");
+  const f=fieldsOf(r),title=str(r.plate??r.vehicleCode??r.wardCode??r.title??r.caseNumber??r.recordRef??r.partner_code??r.code??r.name??f.title),status=String(r.freshness??r.status??r.state??r.mealStatus??f.status??"ACTIVE");
   if(title==="—")return [];
   const urgent=isUrgentRow(r)||/STALE|NO_FIX|CONFLICT|HOLD|FAILED/.test(status.toUpperCase());
   return [{key:"linked"+i,title,meta:r.mealType?`${codeLabel(String(r.mealType),lang)} · ${str(r.mealDate)}`:formatWhen(r.updatedAt??r.created_at??r.createdAt??r.lastSeenAt,lang),badge:codeLabel(status,lang),tone:urgent?"urgent" as const:"info" as const}];});

@@ -6935,6 +6935,10 @@ components:
           format: uuid
           description: Step order only (mtest, plan, severe), required there. The laboratory order, prescription or stay that the hospital already keeps. Written
             once.
+        condition:
+          type: string
+          description: Step a0 of signals only (Make a case), required there. The approved condition of the case. The case is opened, or the open case of the same
+            patient and condition is joined, in the same transaction; the answer names it as caseId.
     Handover:
       type: object
       additionalProperties: false
@@ -6977,6 +6981,10 @@ components:
           - EMAIL
           - ONLINE
           description: Step sent only, required there. The way it was sent.
+        condition:
+          type: string
+          description: Step a0 of labreview only (Review and notify), required there unless the result already belongs to a case. The approved condition of the case
+            that is opened or joined in the same transaction; the answer names it as caseId.
     Correction:
       type: object
       additionalProperties: false

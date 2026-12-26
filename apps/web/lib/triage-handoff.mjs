@@ -1,3 +1,4 @@
+import {hasDoctor} from "./consultation-rooms.mjs";
 /**
  * Nurse side of the first delivery (triage → doctor's queue → consultation). Pure helpers shared by the triage queue, the triage
  * assessment, the "move to another consultation point" form and their tests.
@@ -13,6 +14,9 @@ const LIVE=["WAITING","CALLED","IN_CONSULTATION"];
 
 /** No answer from the service: the request never completed (0), the wait ended, or a gateway answered for it. The step may have been recorded. */
 export const lostReply=status=>status===0||status===408||status>=500;
+
+/** The step that records the vital signs of one press: the whole set together, or none when nothing was measured. */
+export const observationSteps=observations=>observations.length?[{action:"OBSERVATION_SET",extra:{observations}}]:[];
 
 const intentKey=(caseId,action,extra)=>JSON.stringify([caseId,action,extra??null]);
 const casePrefix=caseId=>JSON.stringify([caseId]).slice(0,-1)+",";
@@ -101,9 +105,10 @@ export function arrivalPoint(arrivals,patientId){
  return best?best.pointId:null;
 }
 
-/** The point offered first: the arrival ticket's point when it is open, else the only open point, else none (the nurse chooses). */
+/** The point offered first: the arrival ticket's point when it is open, else the only open point, else none (the nurse chooses). A point known to have
+ * no doctor is never offered by itself. */
 export function defaultPoint(points,arrivalPointId){
- const open=(Array.isArray(points)?points:[]).filter(p=>p&&p.active===true);
+ const open=(Array.isArray(points)?points:[]).filter(p=>p&&p.active===true&&hasDoctor(p)!==false);
  if(arrivalPointId&&open.some(p=>p.pointId===arrivalPointId))return arrivalPointId;
  return open.length===1?open[0].pointId:"";
 }

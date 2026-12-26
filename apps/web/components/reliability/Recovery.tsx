@@ -66,7 +66,7 @@ function Body(){
     list.data.items.length===0?<Empty message="rc.none" hint={false}/>:<>
     <ul className={styles.list}>{list.data.items.map(x=><li key={x.id} className={styles.card}>
      <strong>{enumLabel(lang,"scenario",x.scenario)}</strong> <Badge tone={toneFor(x.state)}>{enumLabel(lang,"rec",x.state)}</Badge> {!x.exercise&&<Badge tone="danger">{t("rc.real")}</Badge>}
-     <p className={styles.hint}>{x.baseSnapshot} → {x.targetLsn} · {fmtTime(lang,x.outageStartedAt)}</p>
+     <p className={styles.hint}>{partWord(lang,x.baseSnapshot)} → {x.targetLsn} · {fmtTime(lang,x.outageStartedAt)}</p>
      <button type="button" className="button-secondary" aria-pressed={sel===x.id} onClick={()=>{setSel(x.id);setLastTx("");setMsg(null);setFail(null);}}><MousePointerClick aria-hidden="true"/>{t("common.select")}</button>
     </li>)}</ul>
     <Pager page={page} size={10} total={list.data.total} onPage={setPage}/>

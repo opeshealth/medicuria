@@ -10,7 +10,7 @@ const WORDS: Record<string, Pair> = {
   COUNT_GAIN: ['More found when counting', 'Excédent constaté au comptage'], COUNT_LOSS: ['Less found when counting', 'Manquant constaté au comptage'], COUNT_VARIANCE: ['Difference found when counting', 'Écart constaté au comptage'],
   OPENING_STOCK: ['Opening stock', 'Stock d’ouverture'], SUPPLIER_DELIVERY: ['Delivery from the supplier', 'Livraison du fournisseur'], TRANSFER_IN: ['Received from another store', 'Reçu d’un autre magasin'], TRANSFER_OUT: ['Sent to another store', 'Envoyé à un autre magasin'],
   WARD_RETURN: ['Returned unused by a ward', 'Retourné non utilisé par un service'], RETURN: ['Return', 'Retour'], RETURN_TO_SUPPLIER: ['Returned to the supplier', 'Retourné au fournisseur'],
-  DAMAGED: ['Damaged or broken', 'Abîmé ou cassé'], EXPIRED: ['Expired', 'Périmé'], STOCK_CORRECTION: ['Correction of an error', 'Correction d’une erreur'], MISCOUNT: ['Miscount', 'Erreur de comptage'], MISSING: ['Missing', 'Manquant'],
+  DAMAGED: ['Damaged or broken', 'Abîmé ou cassé'], LOST: ['Lost', 'Perdu'], EXPIRED: ['Expired', 'Périmé'], STOCK_CORRECTION: ['Correction of an error', 'Correction d’une erreur'], MISCOUNT: ['Miscount', 'Erreur de comptage'], MISSING: ['Missing', 'Manquant'],
   NOT_RECORDED: ['Movement not recorded', 'Mouvement non enregistré'], EMR_FILE_CORRECTION: ['Corrected from the hospital’s own file', 'Corrigé d’après le fichier de l’hôpital'],
   // the state of a batch
   ACTIVE: ['In use', 'Utilisable'], QUARANTINED: ['Set aside', 'Isolé'], RECALLED: ['Recalled', 'Rappelé'],

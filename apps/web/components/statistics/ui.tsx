@@ -9,7 +9,7 @@ import {Badge,StateMessage} from "../dashboards/kit";
 import type {StateKind,Tone} from "../dashboards/kit";
 import {useFacilityProfile} from "../../lib/facility-profile";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
-import {useStaffNames} from "../notes/use-staff-names";
+import {colleague,useStaffNames} from "../notes/use-staff-names";
 import {fmtDay,fmtTime,humanize,useLoad} from "../analytics/ui";
 import an from "../analytics/analytics.module.css";
 import {isModuleDisabled} from "../../lib/statistics/client";
@@ -45,7 +45,7 @@ export function StatProvider({screen,children}:{screen:string;children:ReactNode
  const t=useCallback<T>((k,v)=>tr(lang,k,v),[lang]);
  const who=useCallback((id:string|null|undefined)=>{
   if(!id)return "—";
-  const hit=staff.people.find(p=>p.practitionerId.toLowerCase()===id.toLowerCase());
+  const hit=colleague(staff,id);
   return hit?hit.displayName:tr(lang,"common.nameUnavailable");
  },[staff,lang]);
  const code=(profile.values as Record<string,unknown>).facilityCode;

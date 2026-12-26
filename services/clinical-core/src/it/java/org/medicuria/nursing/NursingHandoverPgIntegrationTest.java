@@ -28,7 +28,6 @@ final class NursingHandoverPgIntegrationTest {
   // maker-checker: the sender can never acknowledge; nobody but the designated receiver can
   refused("maker_checker_violation",()->hs.acknowledge(sender,UUID.randomUUID(),h.handoverId(),f.now));
   refused("not_designated_receiver",()->f.handovers(third).acknowledge(third,UUID.randomUUID(),h.handoverId(),f.now));
-  refused("not_sender",()->f.handovers(third).withdraw(third,UUID.randomUUID(),h.handoverId(),"NOT_THE_SENDER",f.now));
   var noRole=f.who(Set.of("nursing_handover:read"));
   refused("permission_denied",()->f.handovers(noRole).acknowledge(noRole,UUID.randomUUID(),h.handoverId(),f.now));
   UUID ack=UUID.randomUUID();var rs=f.handovers(receiver);var done=rs.acknowledge(receiver,ack,h.handoverId(),f.now);
@@ -47,6 +46,77 @@ final class NursingHandoverPgIntegrationTest {
   var h3=hs.submit(sender,UUID.randomUUID(),st.encounter(),st.patient(),receiver.actorId(),sbar(),List.of(),f.now);
   assertEquals("WITHDRAWN",hs.withdraw(sender,UUID.randomUUID(),h3.handoverId(),"WRONG_RECEIVER",f.now).status());
   assertEquals(3,hs.forEncounter(sender,st.encounter()).size());
+ }
+
+ /** V1500: nobody waits for a sender and a receiver who have gone home. A colleague withdraws the handover with a reason and hands the patient over again. */
+ @Test void aColleagueWithdrawsAnOpenHandoverAndHandsThePatientOver()throws Exception{
+  var f=fixture();var st=f.admitted();var sender=f.who();var receiver=f.who();var colleague=f.who();
+  f.shifts.put(sender.actorId());f.shifts.put(receiver.actorId());f.shifts.put(colleague.actorId());
+  var h=f.handovers(sender).submit(sender,UUID.randomUUID(),st.encounter(),st.patient(),receiver.actorId(),sbar(),List.of(),f.now);
+  var cs=f.handovers(colleague);
+  refused("handover_open_exists",()->cs.submit(colleague,UUID.randomUUID(),st.encounter(),st.patient(),receiver.actorId(),sbar(),List.of(),f.now));
+  refused("not_designated_receiver",()->cs.acknowledge(colleague,UUID.randomUUID(),h.handoverId(),f.now));
+  var reader=f.who(Set.of("nursing_handover:read"));
+  refused("permission_denied",()->f.handovers(reader).withdraw(reader,UUID.randomUUID(),h.handoverId(),"HANDOVER_SUPERSEDED",f.now));
+  // the hospital that wants the sender only: refused by the service, and by the database for a caller that does not ask the rule
+  f.handoverWithdrawnByColleague(false);
+  refused("not_sender",()->cs.withdraw(colleague,UUID.randomUUID(),h.handoverId(),"HANDOVER_SUPERSEDED",f.now));
+  try(Connection c=NursingFixture.admin();PreparedStatement p=c.prepareStatement("UPDATE nursing_handovers SET status='WITHDRAWN',decision_command_id=gen_random_uuid(),decided_by=?,decided_at=now(),decision_reason_code='HANDOVER_SUPERSEDED',decision_authorization_ref='SYNTHETIC-TEST' WHERE handover_id=?")){
+   p.setObject(1,colleague.actorId());p.setObject(2,h.handoverId());
+   assertEquals("23514",assertThrows(SQLException.class,p::executeUpdate).getSQLState());
+  }
+  f.handoverWithdrawnByColleague(true);
+  UUID cmd=UUID.randomUUID();
+  assertEquals("WITHDRAWN",cs.withdraw(colleague,cmd,h.handoverId(),"HANDOVER_SUPERSEDED",f.now).status());
+  assertTrue(cs.withdraw(colleague,cmd,h.handoverId(),"HANDOVER_SUPERSEDED",f.now).replayed());
+  var kept=cs.get(colleague,h.handoverId());assertEquals(colleague.actorId().toString(),kept.get("decidedBy"));assertEquals("HANDOVER_SUPERSEDED",kept.get("decisionReasonCode"));assertEquals(sender.actorId().toString(),kept.get("senderId"));
+  assertEquals(1L,f.count("SELECT count(*) FROM clinical_outbox WHERE aggregate_id=? AND event_type='nursing_handover.withdrawn'",h.handoverId()));
+  assertEquals("SUBMITTED",cs.submit(colleague,UUID.randomUUID(),st.encounter(),st.patient(),receiver.actorId(),sbar(),List.of(),f.now).status());
+ }
+
+ /** Without a list the doses nobody recorded go with the handover, of one patient and of a whole ward; a list, even an empty one, is kept as sent. */
+ @Test void theDosesStillToBeGivenGoWithTheHandover()throws Exception{
+  var f=fixture();var st=f.admitted();var sender=f.who();var receiver=f.who();f.shifts.put(sender.actorId());f.shifts.put(receiver.actorId());
+  UUID order=UUID.randomUUID(),soon=UUID.randomUUID(),later=UUID.randomUUID(),stoppedOrder=UUID.randomUUID(),stopped=UUID.randomUUID();
+  try(Connection c=NursingFixture.admin()){try(Statement s=c.createStatement()){s.execute("SET session_replication_role=replica");}
+   for(var o:List.of(order,stoppedOrder))try(PreparedStatement s=c.prepareStatement("INSERT INTO medication_orders(tenant_id,facility_id,order_id,patient_id,encounter_id,prescriber_id,current_version,status,created_at,updated_at) VALUES(?,?,?,?,?,?,1,?,now(),now())")){
+    s.setObject(1,f.tenant);s.setObject(2,f.fac);s.setObject(3,o);s.setObject(4,st.patient());s.setObject(5,st.encounter());s.setObject(6,UUID.randomUUID());s.setString(7,o==order?"AUTHORIZED":"DISCONTINUED");s.executeUpdate();}
+   for(var d:List.of(List.of(later,order,8),List.of(soon,order,2),List.of(stopped,stoppedOrder,1)))try(PreparedStatement s=c.prepareStatement("INSERT INTO medication_order_doses(tenant_id,facility_id,dose_id,order_id,order_version,patient_id,scheduled_at,command_id,issued_by,issued_at,authorization_ref) VALUES(?,?,?,?,1,?,now()+make_interval(hours=>?),?,?,now(),?)")){
+    s.setObject(1,f.tenant);s.setObject(2,f.fac);s.setObject(3,d.get(0));s.setObject(4,d.get(1));s.setObject(5,st.patient());s.setObject(6,d.get(2));s.setObject(7,UUID.randomUUID());s.setObject(8,UUID.randomUUID());s.setString(9,NursingFixture.AUTH);s.executeUpdate();}}
+  var hs=f.handovers(sender);var open=List.of(soon.toString(),later.toString()).stream().sorted().toList();UUID cmd=UUID.randomUUID();
+  var h=hs.submit(sender,cmd,st.encounter(),st.patient(),receiver.actorId(),sbar(),null,null,f.now);
+  assertEquals(open,hs.get(sender,h.handoverId()).get("dueDoseIds"));
+  assertTrue(hs.submit(sender,cmd,st.encounter(),st.patient(),receiver.actorId(),sbar(),null,null,f.now).replayed(),"a retry makes no second handover");
+  hs.withdraw(sender,UUID.randomUUID(),h.handoverId(),"WRONG_RECEIVER",f.now);
+  var none=hs.submit(sender,UUID.randomUUID(),st.encounter(),st.patient(),receiver.actorId(),sbar(),List.of(),List.of(),f.now);
+  assertEquals(List.of(),hs.get(sender,none.handoverId()).get("dueDoseIds"));hs.withdraw(sender,UUID.randomUUID(),none.handoverId(),"WRONG_RECEIVER",f.now);
+  hs.submitWard(sender,UUID.randomUUID(),st.ward(),receiver.actorId(),null,null,sbar(),null,List.of(),null,List.of(),List.of(),f.now);
+  assertEquals(open,f.handovers(receiver).inbox(receiver).getFirst().get("dueDoseIds"),"the ward handover names them too");
+ }
+
+ /** A whole ward: one press hands over every patient who is not waiting already, and one press of the receiver accepts them all, with each one's tasks. */
+ @Test void aWardOfSeveralPatientsIsHandedOverAndAccepted()throws Exception{
+  var f=fixture();var st=f.admitted();var st2=f.admittedTo(st.ward());var waiting=f.admittedTo(st.ward());
+  var sender=f.who();var receiver=f.who();f.shifts.put(sender.actorId());f.shifts.put(receiver.actorId());
+  var hs=f.handovers(sender);var rs=f.handovers(receiver);f.activate("HO-W",60,false,false,null);
+  List<UUID> tasks=new ArrayList<>();
+  for(var s:List.of(st,st2))tasks.add(f.tasks(sender).create(sender,UUID.randomUUID(),new NursingTaskJdbc.Create(s.encounter(),s.patient(),null,f.cat("HO-W"),"synthetic","ROUTINE",f.now.plusSeconds(600)),f.now).taskId());
+  for(UUID t:tasks)f.tasks(sender).assign(sender,UUID.randomUUID(),t,sender.actorId(),1,f.now);
+  hs.submit(sender,UUID.randomUUID(),waiting.encounter(),waiting.patient(),receiver.actorId(),sbar(),List.of(),f.now);
+  UUID cmd=UUID.randomUUID();
+  var w=hs.submitWard(sender,cmd,st.ward(),receiver.actorId(),null,null,sbar(),null,List.of(),null,List.of(),List.of(),f.now);
+  assertEquals(2,w.patientCount(),"the patient who already waits for the receiver is left out");
+  assertEquals(2L,f.count("SELECT count(*) FROM nursing_handovers WHERE ward_batch_id=?",w.batchId()));
+  var again=hs.submitWard(sender,cmd,st.ward(),receiver.actorId(),null,null,sbar(),null,List.of(),null,List.of(),List.of(),f.now);
+  assertTrue(again.replayed());assertEquals(w.batchId(),again.batchId());
+  refused("handover_open_exists",()->hs.submitWard(sender,UUID.randomUUID(),st.ward(),receiver.actorId(),null,null,sbar(),null,List.of(),null,List.of(),List.of(),f.now));
+  UUID ack=UUID.randomUUID();
+  assertEquals("ACKNOWLEDGED",rs.ackWard(receiver,ack,w.batchId(),f.now).status());
+  assertTrue(rs.ackWard(receiver,ack,w.batchId(),f.now).replayed());
+  refused("already_decided",()->rs.ackWard(receiver,UUID.randomUUID(),w.batchId(),f.now));
+  assertEquals(2L,f.count("SELECT count(*) FROM nursing_handovers WHERE ward_batch_id=? AND status='ACKNOWLEDGED'",w.batchId()));
+  for(UUID t:tasks)assertEquals(receiver.actorId().toString(),f.str("SELECT assigned_to::text FROM nursing_tasks WHERE task_id=?",t));
+  assertEquals(1,rs.inbox(receiver).size(),"the handover sent before stays open");
  }
 
  /** V1240: without a published shift, or when the roster cannot be read, the handover goes on and says that the shift was not verified. */

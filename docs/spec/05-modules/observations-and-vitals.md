@@ -55,6 +55,12 @@ How settings work: [configuration](../04-configuration.md).
 ## Connections
 
 - Service: clinical-core. Contract: 2 files, 28 operations.
+<!-- BEGIN FROM MODULE-MAP -->
+- Tables (7, in the database of clinical-core, schema `public`): `observation*`. The main table of visits, notes and vital signs is shared: `medicuria_longitudinal_cases_quarantine`.
+- Sends: `observation.alert.raised`, `observation.alert.escalated` to M37.
+- Receives: no event.
+- Code, web folders and first tests: [module map](../../architecture/MODULE-MAP.md).
+<!-- END FROM MODULE-MAP -->
 - Read by triage (M03), the consultation (M05), nursing (M10) and theatre.
 - Alerts go out through notifications (M37).
 - Devices (M36) can supply readings.

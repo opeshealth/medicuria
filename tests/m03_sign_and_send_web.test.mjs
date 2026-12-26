@@ -80,7 +80,12 @@ test("the triage queue gives each row one filled next step and shows a signed pa
  assert.match(queue,/const next=triageNextStep\(r,canAssess\);/);
  // Drawn row (3-nurse.html): the one filled button; starting or continuing the assessment reads "Triage".
  assert.match(queue,/const first=list\.find\(a=>a\.key===main\)/);
- assert.match(queue,/if\(next==="continue"\)return <Link className="button-primary" href=\{caseHref\(r\)\}/);
+ assert.match(queue,/if\(next==="continue"\|\|card\)return <Link className="button-primary" href=\{caseHref\(r\)\}/);
+ // One press for who may assess: a held or paused patient is not among the steps, and every single step stays in the row's panel.
+ assert.match(queue,/const card=canAssess===true&&\["firstLook","enqueue","call","start"\]\.includes\(next\);/);
+ assert.match(queue,/const rest=list\.filter\(a=>card\|\|a\.key!==main\);/);
+ // An arrival from reception opens its triage card at once, not a row that asks for four more presses.
+ assert.match(queue,/if\(canAssess!==false\)\{setPatientHandoff\(a\.patientId\);setGoCard\(screenPath\("M03-S03"\)\+"\?"\+new URLSearchParams\(\{patient:a\.patientId,case:answer\.caseId\}\)/);
  assert.match(queue,/className="button-primary" onClick=\{first\.run\}/);
  // One read of the signed assessments serves the count at the top of the queue and the list at its foot.
  assert.match(queue,/const signed=useSignedCases\(phase==="ready"\);/);

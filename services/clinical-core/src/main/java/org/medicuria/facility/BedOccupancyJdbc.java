@@ -335,15 +335,32 @@ public final class BedOccupancyJdbc {
   try{return tx(c->WardObservationSettings.approvedRoundHours(c,a));}catch(Refused r){return null;}
  }
 
+ /** The same as {@link #placementOf}, with the nurses whose running shift covers the bed or its whole ward. A nurse the staff register does not name has a null name; the whole
+  *  list is null when it could not be read, so the place of the patient never depends on it. */
+ public Map<String,Object> placementWithNurses(TrustedAccessContext a,UUID encounter,Instant now){
+  var out=new LinkedHashMap<>(placementOf(a,encounter));
+  UUID patient=UUID.fromString((String)out.get("patientId"));
+  List<Map<String,Object>> inCharge=null;
+  try{inCharge=tx(c->{
+   var nurses=NurseShiftAssignmentJdbc.onDutyFor(c,a.tenantId(),a.facilityId(),patient,now,12);
+   var names=org.medicuria.facility.api.PractitionerReads.names(c,nurses);
+   List<Map<String,Object>> rows=new ArrayList<>();
+   for(UUID n:nurses){Map<String,Object> m=new LinkedHashMap<>();m.put("staffId",n.toString());m.put("name",names.get(n));rows.add(m);}
+   return rows;
+  });}catch(Refused unread){/* null: not known */}
+  out.put("nursesInCharge",inCharge);
+  return out;
+ }
+
  /** Where the patient of this visit lies now. Needs bed:read. */
  public Map<String,Object> placementOf(TrustedAccessContext a,UUID encounter){
   need(a,"bed:read");
   return tx(c->{
-   try(PreparedStatement s=c.prepareStatement("SELECT x.assignment_id,x.bed_id,x.patient_id,x.assigned_at,w.ward_code,b.bed_code FROM bed_assignments x JOIN ward_beds b ON b.tenant_id=x.tenant_id AND b.facility_id=x.facility_id AND b.bed_id=x.bed_id JOIN ward_units w ON w.tenant_id=b.tenant_id AND w.facility_id=b.facility_id AND w.ward_id=b.ward_id WHERE x.encounter_id=? AND x.released_at IS NULL")){
+   try(PreparedStatement s=c.prepareStatement("SELECT x.assignment_id,x.bed_id,x.patient_id,x.assigned_at,w.ward_code,b.bed_code,b.ward_id FROM bed_assignments x JOIN ward_beds b ON b.tenant_id=x.tenant_id AND b.facility_id=x.facility_id AND b.bed_id=x.bed_id JOIN ward_units w ON w.tenant_id=b.tenant_id AND w.facility_id=b.facility_id AND w.ward_id=b.ward_id WHERE x.encounter_id=? AND x.released_at IS NULL")){
     s.setQueryTimeout(5);s.setObject(1,encounter);
     try(ResultSet r=s.executeQuery()){
      if(!r.next())throw new Refused("not_found");
-     Map<String,Object> m=new LinkedHashMap<>();m.put("assignmentId",r.getString(1));m.put("bedId",r.getString(2));m.put("patientId",r.getString(3));m.put("assignedAt",r.getTimestamp(4).toInstant().toString());m.put("ward",r.getString(5));m.put("bed",r.getString(6));return m;
+     Map<String,Object> m=new LinkedHashMap<>();m.put("assignmentId",r.getString(1));m.put("bedId",r.getString(2));m.put("patientId",r.getString(3));m.put("assignedAt",r.getTimestamp(4).toInstant().toString());m.put("ward",r.getString(5));m.put("bed",r.getString(6));m.put("wardId",r.getString(7));return m;
     }
    }
   });

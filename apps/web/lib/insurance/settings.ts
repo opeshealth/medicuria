@@ -28,6 +28,8 @@ const REFUSALS:Record<string,[string,string]>={
  grant_denied:["Your role does not allow this step.","Votre rôle ne permet pas cette étape."],
  grant_expired:["Your access has expired. Sign in again.","Votre accès a expiré. Reconnectez-vous."],
  independent_checker_required:["A different person must do this step. You cannot confirm what you recorded yourself.","Une autre personne doit faire cette étape. Vous ne pouvez pas confirmer ce que vous avez saisi vous-même."],
+ answer_recorder_other_job:["The hospital chose another job to record the insurer's answer. Nothing was changed.","L'hôpital a choisi un autre poste pour enregistrer la réponse de l'assureur. Rien n'a été modifié."],
+ own_access_forbidden:["This choice would give you more access yourself. Another person must propose and approve it.","Ce choix vous donnerait davantage d'accès. Une autre personne doit le proposer et l'approuver."],
  stale_version:["Someone else changed this record while you were working. Refresh and try again.","Une autre personne a modifié ce dossier pendant votre travail. Actualisez et réessayez."],
  invalid_transition:["This step is not possible for this record as it stands now. Refresh and check its status.","Cette étape n'est pas possible pour ce dossier dans sa situation actuelle. Actualisez et vérifiez son état."],
  not_found:["The record was not found. Check the ID.","Le dossier est introuvable. Vérifiez l'identifiant."],

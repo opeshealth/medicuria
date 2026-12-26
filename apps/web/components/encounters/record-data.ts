@@ -5,6 +5,7 @@
  */
 import {useEffect,useMemo,useState} from "react";
 import {inChart} from "../../lib/patients/chart-of.mjs";
+import {comesInPages,everyPage} from "../../lib/clinical/vitals-line.mjs";
 import {stateLabel} from "../../lib/clinical/server-message";
 
 export const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -149,19 +150,21 @@ export function parseVisits(body:unknown,patient:string):Visit[]|null{
 }
 
 /** The measurements shown per visit: the service's code and the column it fills. */
-export const VISIT_VITALS=[["BODY_TEMPERATURE","temp"],["BP_SYSTOLIC","sys"],["BP_DIASTOLIC","dia"],["HEART_RATE","pulse"],["SPO2_ROOM_AIR","spo2"],["BODY_WEIGHT","weight"]] as const;
+export const VISIT_VITALS=[["BODY_TEMPERATURE","temp"],["BP_SYSTOLIC","sys"],["BP_DIASTOLIC","dia"],["HEART_RATE","pulse"],["SPO2_ROOM_AIR","spo2"],["SPO2_ON_OXYGEN","spo2"],["BODY_WEIGHT","weight"]] as const;
 export type VitalRow={at:string}&Record<string,string>;
 /** One row per moment of measurement, newest first; `urls` are the reads of VISIT_VITALS in the same order. A rejected or replaced value is left out. */
 export function vitalRows(reads:Record<string,FetchState>,urls:readonly string[]):VitalRow[]{
  const by=new Map<string,Record<string,string>>();
- VISIT_VITALS.forEach(([,col],i)=>{const s=urls[i]?reads[urls[i]]:undefined;if(s?.phase!=="ready")return;
+ VISIT_VITALS.forEach(([code,col],i)=>{const s=urls[i]?reads[urls[i]]:undefined;if(s?.phase!=="ready")return;
   for(const o of listOf(s.body,["observations"])??[]){const at=timeOf(o,["measuredAt"]);if(!at||/^(REJECTED|INVALIDATED|CORRECTED|SUPERSEDED)/.test(str(o.status)))continue;
-   const row=by.get(at)??{};row[col]=str(o.value)+(str(o.unit)&&col!=="temp"?" "+str(o.unit):"");by.set(at,row);}});
+   const row=by.get(at)??{};row[col]=str(o.value)+(str(o.unit)&&col!=="temp"?" "+str(o.unit):"")+(code==="SPO2_ON_OXYGEN"?" (O₂)":"");by.set(at,row);}});
  return [...by].sort((a,b)=>Date.parse(b[0])-Date.parse(a[0])).map(([at,v])=>({...v,at}));
 }
 
+const listName=(address:string)=>address.includes("/observations")?"observations":address.includes("/note-index")?"notes":"history";
 export type FetchState={phase:"reading"|"ready"|"denied"|"failed";body:unknown};
-/** One GET per address, all at once; a refusal or a failure is said as such, never as an empty list. */
+/** The lists of a visit that come in pages are read to their end (vitals-line.mjs), each address once per page; one that was not read in full is "failed".
+ *  One GET per address otherwise, all at once; a refusal or a failure is said as such, never as an empty list. */
 export function useReads(urls:readonly (string|null)[]):Record<string,FetchState>{
  const key=urls.filter(Boolean).join("\n");
  const [out,setOut]=useState<Record<string,FetchState>>({});
@@ -170,12 +173,17 @@ export function useReads(urls:readonly (string|null)[]):Record<string,FetchState
   const c=new AbortController();
   setOut(prev=>Object.fromEntries(wanted.map(u=>[u,prev[u]??{phase:"reading" as const,body:null}])));
   for(const u of wanted)void (async()=>{
-   let next:FetchState={phase:"failed",body:null};
-   try{
-    const r=await fetch(u,{method:"GET",headers:{Accept:"application/json"},credentials:"same-origin",cache:"no-store",redirect:"error",signal:c.signal});
-    if(r.status===401||r.status===403||r.status===404)next={phase:"denied",body:null};
-    else if(r.ok)next={phase:"ready",body:await r.json()};
-   }catch{/* failed */}
+   const one=async(address:string):Promise<FetchState>=>{try{
+    const r=await fetch(address,{method:"GET",headers:{Accept:"application/json"},credentials:"same-origin",cache:"no-store",redirect:"error",signal:c.signal});
+    if(r.status===401||r.status===403||r.status===404)return {phase:"denied",body:null};
+    if(r.ok)return {phase:"ready",body:await r.json()};
+   }catch{/* failed */}return {phase:"failed",body:null};};
+   let next:FetchState;
+   if(comesInPages(u)){
+    let refused=false;
+    const rows=await everyPage(u,async a=>{const page=await one(a);refused=page.phase==="denied";return page.body;});
+    next=rows?{phase:"ready",body:{data:{[listName(u)]:rows}}}:{phase:refused?"denied":"failed",body:null};
+   }else next=await one(u);
    if(!c.signal.aborted)setOut(prev=>({...prev,[u]:next}));
   })();
   return()=>c.abort();

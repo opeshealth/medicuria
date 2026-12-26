@@ -71,10 +71,11 @@ final class ClinicalChangeAuditPgIntegrationTest {
   }
   assertEquals(1,count("SELECT count(*) FROM safety_command_audit WHERE patient_id='"+patient+"' AND actor_id='"+actor+"' AND operation='patient.death_mark_deceased' AND detail_code IS NULL"));
  }
- /** 30 of V1280 and one of V1450 (a hand-off told another way). */
+ /** 30 of V1280, one of V1450 (a hand-off told another way) and one of V1507 (the hospital's own witness list). */
  @Test void everyTableOfTheMigrationHasItsTrigger()throws Exception{
   assertEquals(1,count("SELECT count(*) FROM pg_trigger t JOIN pg_proc p ON p.oid=t.tgfoid WHERE p.proname='clinical_change_audited' AND t.tgrelid='public.clinical_outbox_told_another_way'::regclass AND t.tgenabled='O'"));
-  assertEquals(31,count("SELECT count(*) FROM pg_trigger t JOIN pg_proc p ON p.oid=t.tgfoid WHERE p.proname='clinical_change_audited' AND NOT t.tgisinternal AND t.tgenabled='O'"));
+  assertEquals(1,count("SELECT count(*) FROM pg_trigger t JOIN pg_proc p ON p.oid=t.tgfoid WHERE p.proname='clinical_change_audited' AND t.tgrelid='public.medication_witness_lists'::regclass AND t.tgenabled='O'"));
+  assertEquals(32,count("SELECT count(*) FROM pg_trigger t JOIN pg_proc p ON p.oid=t.tgfoid WHERE p.proname='clinical_change_audited' AND NOT t.tgisinternal AND t.tgenabled='O'"));
  }
  @Test void theTriageAuditTakesOnlyRowsOfARealEventAndIsNeverChangedOrRead()throws Exception{
   UUID patient=UUID.randomUUID();

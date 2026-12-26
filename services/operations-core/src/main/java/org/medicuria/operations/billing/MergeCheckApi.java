@@ -26,7 +26,7 @@ public final class MergeCheckApi {
   a.require(RIGHT);
   return core.scoped(a,()->Map.of("OPEN_BILL",count(a,patient,"m19_accounts a WHERE a.cell_id=? AND a.facility_id=? AND a.patient_ref=? AND ("+
     "EXISTS(SELECT 1 FROM "+T+"m19_invoices i WHERE i.cell_id=a.cell_id AND i.facility_id=a.facility_id AND i.account_id=a.account_id AND (i.status='DRAFT' OR (i.status='ISSUED' AND i.paid_minor+i.payer_settled_minor<i.total_minor))) "+
-    "OR EXISTS(SELECT 1 FROM "+T+"m19_charges c WHERE c.cell_id=a.cell_id AND c.facility_id=a.facility_id AND c.account_id=a.account_id AND c.status='POSTED'))"),
+    "OR EXISTS(SELECT 1 FROM "+T+"m19_charges c WHERE c.cell_id=a.cell_id AND c.facility_id=a.facility_id AND c.account_id=a.account_id AND c.status IN('CALCULATED','POSTED')))"),
    "DEPOSIT",count(a,patient,"m19_folio_deposits d JOIN "+T+"m19_accounts a ON a.cell_id=d.cell_id AND a.facility_id=d.facility_id AND a.account_id=d.account_id "+
     "WHERE a.cell_id=? AND a.facility_id=? AND a.patient_ref=? AND d.amount_minor>d.applied_minor+d.refunded_minor")));
  }

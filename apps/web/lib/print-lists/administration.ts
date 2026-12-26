@@ -190,7 +190,7 @@ export function settingsSheet(h:Hospital|null,zone:string|null,parts:readonly Se
    ...(secret?[say(l,["Secret values are never printed. Left out: ","Les valeurs secrètes ne sont jamais imprimées. Omises : "])+secret+"."]:[])]};
 }
 
-export type Diet={patientLabel:string;wardCode:string;bedCode:string;orderStatus:string|null;dietCategory:string|null;texture:string|null;restrictions:string[]|null;allergenCodes:string[]|null;noKnownAllergies:boolean|null;fastingReason:string|null;fastingUntil:string|null};
+export type Diet={patientLabel:string;wardCode:string;bedCode:string;orderStatus:string|null;dietCategory:string|null;texture:string|null;restrictions:string[]|null;allergenCodes:string[]|null;allergyWords?:string[]|null;noKnownAllergies:boolean|null;fastingReason:string|null;fastingUntil:string|null};
 const FOOD:Record<string,Bi>={PEANUT:["Peanut","Arachide"],PEANUTS:["Peanut","Arachide"],MILK:["Milk","Lait"],EGG:["Egg","Œuf"],EGGS:["Egg","Œuf"],FISH:["Fish","Poisson"],SHELLFISH:["Shellfish","Crustacés"],CRUSTACEANS:["Shellfish","Crustacés"],GLUTEN:["Gluten","Gluten"],WHEAT:["Wheat","Blé"],
  SOY:["Soya","Soja"],SOYA:["Soya","Soja"],NUTS:["Nuts","Fruits à coque"],TREE_NUTS:["Nuts","Fruits à coque"],SESAME:["Sesame","Sésame"],LACTOSE:["Lactose","Lactose"],PORK:["Pork","Porc"],BEEF:["Beef","Bœuf"]};
 /** An allergy is never dropped: one without a known name is printed as it was written. */
@@ -202,9 +202,9 @@ export function dietsSheet(list:readonly Diet[],wards:Names|null,l:Lang,c:Clock)
   sections:[...groups].sort((a,b)=>byWords(l)(a[0],b[0])).map(([title,xs])=>({title,rows:xs.sort((a,b)=>byWords(l)(a.bedCode,b.bedCode)).map((x):Cell[]=>[{text:x.bedCode,bold:true},x.patientLabel,
    !x.dietCategory?{text:say(l,["No diet ordered","Aucun régime prescrit"]),tone:"high"}:x.orderStatus==="APPROVED"?enumLabel(l,"diet",x.dietCategory):{text:enumLabel(l,"diet",x.dietCategory)+say(l,[" – not approved"," – non approuvé"]),tone:"high"},
    x.texture?enumLabel(l,"texture",x.texture):null,x.restrictions?.length?food(x.restrictions,l):null,
-   x.allergenCodes?.length?{text:food(x.allergenCodes,l),tone:"danger"}:x.noKnownAllergies?say(l,["None known","Aucune connue"]):{text:say(l,["Not checked","Non vérifiées"]),tone:"high"},
+   x.allergyWords?.length?{text:x.allergyWords.join(", "),tone:"danger"}:x.allergenCodes?.length?{text:food(x.allergenCodes,l),tone:"danger"}:x.noKnownAllergies?say(l,["None known","Aucune connue"]):{text:say(l,["Not checked","Non vérifiées"]),tone:"high"},
    x.fastingReason?{text:momentOf(x.fastingUntil,c)??say(l,["Until further notice","Jusqu’à nouvel ordre"]),tone:"danger"}:null])})),
-  facts:[asked(l,c),[say(l,["Patients","Patients"]),String(list.length)],[say(l,["Fasting","À jeun"]),String(list.filter(x=>x.fastingReason).length)],[say(l,["With a food allergy","Avec une allergie alimentaire"]),String(list.filter(x=>x.allergenCodes?.length).length)]]};
+  facts:[asked(l,c),[say(l,["Patients","Patients"]),String(list.length)],[say(l,["Fasting","À jeun"]),String(list.filter(x=>x.fastingReason).length)],[say(l,["With a food allergy","Avec une allergie alimentaire"]),String(list.filter(x=>x.allergenCodes?.length||x.allergyWords?.length).length)]]};
 }
 
 /** The 22 chapters of ICD-10: first and last three-character code. */

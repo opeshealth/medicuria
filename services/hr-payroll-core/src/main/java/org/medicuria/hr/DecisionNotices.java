@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 import org.medicuria.hr.domain.Domain.Actor;
+import org.medicuria.hr.domain.Domain.ChangeKind;
 
 /**
  * Tells the person who asked that their request is decided, and whoever may decide it that it waits. The notice is a row written in the
@@ -19,16 +20,25 @@ final class DecisionNotices {
  static final Matter HEADCOUNT=new Matter("Number of posts","Effectif d’un poste",false),RUN=new Matter("Payroll run","Paie",true),
   HELD_PAY=new Matter("Pay held for another approver","Paie en attente d’un autre approbateur",true),
   HEAD=new Matter("Head of department","Chef de service",false),ASSISTANT=new Matter("Assistant head of department","Adjoint au chef de service",false),
-  STAFF_CHANGE=new Matter("Change of a staff file","Changement d’un dossier du personnel",false),CONTRACT=new Matter("Contract","Contrat",false),
+ CONTRACT=new Matter("Contract","Contrat",false),
   CONTRACT_END=new Matter("End of contract","Fin de contrat",true),UNIT_CLOSE=new Matter("Closing of a unit","Fermeture d’un service",true);
+ /** The dated changes of a staff file that a second person decides: each kind by its own name. */
+ static final Map<ChangeKind,Matter> CHANGE=Map.of(ChangeKind.ACTIVATE,new Matter("Start of work","Prise de service",true),ChangeKind.SUSPEND,new Matter("Suspension","Suspension",true),ChangeKind.REINSTATE,new Matter("Return from suspension","Retour de suspension",false),
+  ChangeKind.TRANSFER,new Matter("Transfer","Mutation",true),ChangeKind.TERMINATE,new Matter("End of employment","Fin d’emploi",true),ChangeKind.REHIRE,new Matter("Rehire","Réembauche",true));
+ /** What a person asked about themselves (SelfRequestService). */
+ static final Map<String,Matter> OWN=Map.of("CARD_LOST",new Matter("Card reported lost","Badge déclaré perdu",false),"ATTENDANCE_CORRECTION",new Matter("Clock correction","Correction de pointage",true),
+  "PAY_QUERY",new Matter("Question about pay","Question sur la paie",true),"RESIGNATION",new Matter("Resignation","Démission",true),"TRANSFER",new Matter("Transfer asked by the person","Mutation demandée par la personne",true),
+  "OVERTIME",new Matter("Overtime","Heures supplémentaires",true),"BADGE_NEW",new Matter("New badge","Nouveau badge",false));
  /** The jobs that hold the deciding rights. The notification service finds who holds a job now, and a hospital can name other jobs there. */
  enum Job{
-  DIRECTOR("JOB_HOSPITAL_DIRECTOR"),HR("JOB_HR_OFFICER"),PAYROLL("JOB_PAYROLL_OFFICER"),ADMINISTRATOR("JOB_IT_ADMINISTRATOR");
+  DIRECTOR("JOB_HOSPITAL_DIRECTOR"),HR("JOB_HR_OFFICER"),PAYROLL("JOB_PAYROLL_OFFICER"),ADMINISTRATOR("JOB_IT_ADMINISTRATOR"),MEDICAL_DIRECTOR("JOB_MEDICAL_DIRECTOR");
   final String code;Job(String code){this.code=code;}
  }
  /** The records of the register that the hospital decides through a request (DecisionRules); the other lists show their own state. */
  static final Map<String,Matter> RECORDS=Map.of("vacancies",new Matter("Vacancy","Offre d’emploi",true),"establishment",new Matter("Request for posts","Demande de postes",true),
   "workforce-plan",new Matter("Staffing plan","Plan d’effectifs",false),"offers",new Matter("Job offer","Proposition d’embauche",true));
+ /** Names the matter only: who was exposed and to what is read on the page, by the job the hospital chose. */
+ static final Matter EXPOSURE=new Matter("Blood exposure report","Déclaration d’exposition au sang",true);
  static Matter leave(Object from,Object to){
   String a=DAY.format(LocalDate.parse(String.valueOf(from))),b=DAY.format(LocalDate.parse(String.valueOf(to)));
   return new Matter("Leave from "+a+" to "+b,"Congé du "+a+" au "+b,false);
@@ -41,16 +51,35 @@ final class DecisionNotices {
    (approved?"Votre demande a été approuvée.":"Votre demande a été refusée. Ouvrez la page pour lire le motif.");
   for(Object p:new LinkedHashSet<>(Arrays.asList(people)))if(p!=null&&!p.equals(a.id()))write(db,a,cmd,(UUID)p,null,title,body,link);
  }
- /** Tells the jobs that may decide it that something waits. The director decides on the approvals page, everybody else on the given page. */
- static void ask(Db db,Actor a,UUID cmd,Matter what,String link,Collection<Job> jobs){
-  for(Job j:jobs)write(db,a,cmd,null,j,"Waits for your decision: "+what.en()+" / Attend votre décision : "+what.fr(),
-   "Somebody asked for this. Open the page to read it and decide.\nQuelqu’un a fait cette demande. Ouvrez la page pour la lire et décider.",j==Job.DIRECTOR?"/workforce/hr/approval":link);
+ /**
+  * Where a job reads and decides the request. The director has every kind of request on the Approvals page, which opens the one with this id; everybody
+  * else has the given page. The id is the one of GET /pending-decisions; null for a matter that this list does not hold: then the list opens.
+  * The id stands in the path, because the database takes no "?" in an address (V1547).
+  */
+ static String pageOf(Job job,UUID request,String link){
+  return job!=Job.DIRECTOR?link:"/workforce/hr/approval"+(request==null?"":"/"+request);
  }
+ /** Tells the jobs that may decide it that the request waits. */
+ static void ask(Db db,Actor a,UUID cmd,Matter what,UUID request,String link,Collection<Job> jobs){
+  for(Job j:jobs)write(db,a,cmd,null,j,ASK_EN+what.en()+" / "+ASK_FR+what.fr(),ASK_BODY,pageOf(j,request,link));
+ }
+ static final Matter RUN_CHECK=new Matter("Payroll run to check before its approval","Paie à contrôler avant son approbation",true);
+ /** The check of a 3-step run. It opens the run itself: the approvals list holds a run only after its check. The words say what the check costs. */
+ static void askCheck(Db db,Actor a,UUID cmd,UUID run){
+  for(Job j:List.of(Job.HR,Job.DIRECTOR))write(db,a,cmd,null,j,ASK_EN+RUN_CHECK.en()+" / "+ASK_FR+RUN_CHECK.fr(),
+   "Whoever checks it cannot approve it afterwards: another person does.\nLa personne qui la contrôle ne peut pas l’approuver ensuite : une autre personne le fait.","/workforce/hr/payroll/runs/"+run);
+ }
+ /** The same for one person: the head of the department, whose post is a relationship and not a job. */
+ static void askPerson(Db db,Actor a,UUID cmd,Matter what,UUID person,String link){
+  write(db,a,cmd,person,null,ASK_EN+what.en()+" / "+ASK_FR+what.fr(),ASK_BODY,link);
+ }
+ private static final String ASK_EN="Waits for your decision: ",ASK_FR="Attend votre décision : ",
+  ASK_BODY="Somebody asked for this. Open the page to read it and decide.\nQuelqu’un a fait cette demande. Ouvrez la page pour la lire et décider.";
  /** After a transfer: what the person may open is decided in Administration, never by HR, so the administrators are asked to look at it. */
  static void checkJob(Db db,Actor a,UUID cmd,Object staffNumber){
   write(db,a,cmd,null,Job.ADMINISTRATOR,"Check this person’s job: "+staffNumber+" / Vérifiez la fonction de cette personne : "+staffNumber,
    "This person moved to another department or post. Their sign-in still has the rights of the earlier job. Check the job on Staff accounts.\n"
-   +"Cette personne a changé de service ou de poste. Sa connexion garde les droits de l’ancienne fonction. Vérifiez la fonction dans Comptes du personnel.","/workforce/staff-accounts");
+   +"Cette personne a changé de service ou de poste. Sa connexion garde les droits de l’ancienne fonction. Vérifiez la fonction dans Comptes du personnel.","/workforce/access/workforce-accounts");
  }
  /** Tells the person that their approved leave was ended early; lastDay is null when the whole leave was cancelled. */
  static void leaveEnded(Db db,Actor a,UUID cmd,Object from,Object to,LocalDate lastDay,Object person){

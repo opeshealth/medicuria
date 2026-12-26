@@ -164,7 +164,7 @@ test("a registered patient without a declared name gets the registry's name; not
 test("no reception address carries a patient's name",()=>{
  const pages=read("apps/web/components/dashboards/office/ReceptionPages.tsx");
  assert.doesNotMatch(pages,/[?&]name=/);assert.doesNotMatch(pages,/params\.get\("name"\)/);
- assert.match(pages,/walkin=1&patient="\+id\)\)/);
+ assert.match(pages,/walkin=1&patient="\+id\);/);
 });
 test("a desk walk-in reads Desk and Guichet",()=>{
  const desk=read("apps/web/components/consultation/ArrivalDesk.tsx");

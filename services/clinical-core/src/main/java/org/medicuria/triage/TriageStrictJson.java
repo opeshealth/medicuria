@@ -9,7 +9,7 @@ import java.util.*;
  */
 public final class TriageStrictJson {
  private TriageStrictJson() {}
- private static final Set<String> FIELDS=Set.of("commandId","expectedRevision","action","text","reference","rationale","appointment","observation","caseIds","stationOrClinician","after");
+ private static final Set<String> FIELDS=Set.of("commandId","expectedRevision","action","text","reference","rationale","appointment","observation","observations","caseIds","stationOrClinician","after");
  /** Parses one flat object, at most 16 KB. A repeated key, bad UTF-8 or trailing text is refused. */
  public static Map<String,Object> parse(byte[] input) {
   if(input==null||input.length==0||input.length>16384)throw new IllegalArgumentException("invalid triage JSON size");
@@ -55,7 +55,13 @@ public final class TriageStrictJson {
    }
    return List.copyOf(result);
   }
-  /** The measurement object, the only nested value allowed. All values are text, so no number is rounded on the way. */
+  /** One set of vital signs: one to {@link TriageAssessmentService#MAX_SET} measurements. */
+  Object observations(){
+   need('[');List<Object> result=new ArrayList<>();
+   do{if(result.size()==TriageAssessmentService.MAX_SET)throw new IllegalArgumentException("observation set exceeds bound");result.add(observation());}while(eat(','));
+   need(']');return List.copyOf(result);
+  }
+  /** The measurement object, the only nested value allowed besides the set of them. All values are text, so no number is rounded on the way. */
   Object observation(){
    need('{');Map<String,Object> o=new LinkedHashMap<>();
    Set<String> fields=Set.of("id","code","value","unit","takenAt","replaces");
@@ -82,7 +88,7 @@ public final class TriageStrictJson {
   }
   Map<String,Object> read(){need('{');Map<String,Object> map=new LinkedHashMap<>();if(eat('}'))throw new IllegalArgumentException("empty JSON command");
    while(true){String key=string();if(!FIELDS.contains(key)||map.containsKey(key))throw new IllegalArgumentException("duplicate or unknown JSON key");need(':');
-    Object val=key.equals("observation")?observation():key.equals("caseIds")?array():value();if(key.equals("expectedRevision")!= (val instanceof Integer)||key.equals("observation")!= (val instanceof Map)||key.equals("caseIds")!=(val instanceof List))throw new IllegalArgumentException("JSON field type mismatch");
+    Object val=key.equals("observation")?observation():key.equals("observations")?observations():key.equals("caseIds")?array():value();if(key.equals("expectedRevision")!= (val instanceof Integer)||key.equals("observation")!= (val instanceof Map)||(key.equals("caseIds")||key.equals("observations"))!=(val instanceof List))throw new IllegalArgumentException("JSON field type mismatch");
     map.put(key,val);if(eat('}'))break;need(',');
    }
    ws();if(i!=s.length())throw new IllegalArgumentException("JSON trailing data");return Map.copyOf(map);

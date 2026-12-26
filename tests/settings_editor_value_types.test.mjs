@@ -65,6 +65,24 @@ test("the settings area reads one setting of a module's settings list by its key
  }
  assert.match(read("components/facility-configuration/SettingsRegister.tsx"),/s\.helpFr:s\.helpEn/);
 });
+// 25 December 2026: a rule that applies at once was announced as "Sent for approval", and a choice was shown and typed as its code.
+test("a setting saved at once is never announced as waiting for a second person",()=>{
+ const all=JSON.parse(readFileSync(new URL("../apps/web/lib/facility-configuration/facility-settings.json",import.meta.url),"utf8"));
+ const rules=all.filter(s=>s.web.write?.path==="/api/hospital-settings/proxy/workflow-rules"&&s.clinical);
+ assert.ok(rules.length>20);for(const s of rules)assert.equal(s.web.write.secondPerson,false,s.key);
+ for(const s of all.filter(s=>s.web.write?.path==="/api/beds/proxy/ward-observation-settings"))assert.equal(s.web.write.secondPerson,true,s.key+" really waits");
+ const page=read("components/facility-configuration/SettingsRegister.tsx");
+ assert.match(page,/stated\?how\?\.secondPerson===true/);assert.match(page,/s\.clinical&&secondPerson&&<Badge/);
+});
+test("a choice is shown and chosen in plain words, also when the service sends the list as the rule of a text",()=>{
+ const panel=read("components/settings/ModuleSettingsPanel.tsx");
+ const from=panel.indexOf("export function choicesOf"),body=panel.slice(from,panel.indexOf("\n}",from)+2).replace("export function choicesOf(s:Setting):string[]","function choicesOf(s)");
+ const choicesOf=new Function(body+";return choicesOf;")();
+ assert.deepEqual(choicesOf(setting({type:"TEXT",min:2,max:24,pattern:"^MEDICAL_DIRECTOR|HR|EITHER$"})),["MEDICAL_DIRECTOR","HR","EITHER"]);
+ assert.deepEqual(choicesOf(setting({type:"CHOICE",options:["ALL","OWN"]})),["ALL","OWN"]);
+ for(const pattern of ["^[0-9]{2,10}$","^[A-Z]{2,6}$","^ANY|(JPEG|PNG)(,(JPEG|PNG)){0,7}$",undefined])assert.deepEqual(choicesOf(setting({type:"TEXT",min:2,pattern})),[],String(pattern));
+ for(const code of ["MEDICAL_DIRECTOR","HR","EITHER","DIRECTOR","REVIEWER","EN","FR","BOTH","ALL_STAFF","ED","WRD","THR","EMERGENCY_TEAM","EXACT_TIME","MIDNIGHT"])assert.match(panel,new RegExp("[ ,{]"+code+":\\{en:\"[^\"]+\",fr:\"[^\"]+\"\\}"),code);
+});
 test("a list of whole numbers (the billing age bands) is 1 to maxEntries increasing numbers within the range",()=>{
  const days=setting({type:"WHOLE_NUMBERS",min:1,max:3650,maxEntries:6});
  assert.deepEqual(parseWholeNumbers(days,"30, 60, 90"),[30,60,90]);

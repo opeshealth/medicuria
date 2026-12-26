@@ -11,8 +11,9 @@ export function yearsOfService(x:HireDated,day:string):number|null{
  const years=Number(day.slice(0,4))-Number(x.hireDate.slice(0,4))-(day.slice(5)<x.hireDate.slice(5)?1:0);
  return Math.max(0,years);
 }
-/** A leave figure: null is "not counted because the hire date is not known", never 0. */
-export const leaveFigure=(figure:string|null|undefined,fr:boolean)=>figure===null?toConfirm(fr):figure??"—";
+/** A leave figure: null is "not counted because the hire date is not known", never 0.
+ *  The service sends four decimals ("10.5000"); the zeros say nothing to a reader. */
+export const leaveFigure=(figure:string|null|undefined,fr:boolean)=>figure===null?toConfirm(fr):figure===undefined?"—":String(figure).replace(/(\.\d*?)0+$/,"$1").replace(/\.$/,"").replace(".",fr?",":".");
 /** Why a certificate or an attestation is not printed; null when it may be. */
 export const certificateRefusal=(x:HireDated,fr:boolean)=>hireDateKnown(x)?null:fr
  ?"Ce document indique la date d’embauche, qui n’est pas encore connue. Les Ressources humaines la saisissent dans Registre du personnel, « Dates d’embauche à confirmer »."

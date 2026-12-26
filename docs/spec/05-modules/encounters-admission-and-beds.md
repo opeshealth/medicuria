@@ -18,6 +18,7 @@ Opens visits, admits patients, assigns and moves beds, transfers between wards a
 - The ward places the patient in a free bed in one step. A failed reservation is never shown as a bed.
 - Transfers and moves keep their history. The receiving ward accepts.
 - Discharge has a plan, a decision and a leaving time. The bed of an unpaid inpatient is freed once the cashier is paid (`workflowRules.discharge.payment_before_bed_release`, on).
+- Whoever ends a stay sees the work that is still open (laboratory, imaging, nursing tasks, theatre, blood) and chooses for each line: cancel or keep. Leaving never waits for this.
 - At night the ward may let an unpaid patient leave, with a written reason (`discharge_night_release`, on). Billing sees the list.
 - A doctor signs a death. There is one signed death for each patient, and a death register.
 - Printed here: discharge summary.
@@ -70,7 +71,13 @@ How settings work: [configuration](../04-configuration.md).
 
 ## Connections
 
-- Service: clinical-core. Contract: 6 files, 67 operations.
+- Service: clinical-core. Contract: 6 files, 68 operations.
+<!-- BEGIN FROM MODULE-MAP -->
+- Tables (31, in the database of clinical-core, schema `public`): `bed_*`, `ward_*`, `admission_*`, `encounter_outcomes`, `death_confirmations`, `death_civil_registrations`, `discharge_payment_checks`, `encounter_worklist_index`, `practitioner_*`, `professional_authority_*`, `adt_ward_list_settings`, `adt_fluid_balance_entries`, `adt_stay_details`, `adt_ward_observation_settings`, `adt_discharge_plan_lines`, `adt_discharge_cancellations`. The main table of visits, notes and vital signs is shared: `medicuria_longitudinal_cases_quarantine`.
+- Sends: ward, bed and diet context to M26; bed changes to its own bed list.
+- Receives: payment before discharge asked from M19.
+- Code, web folders and first tests: [module map](../../architecture/MODULE-MAP.md).
+<!-- END FROM MODULE-MAP -->
 - Notes (M05), medicines (M08, M09), nursing (M10), orders (M11, M12) and theatre (M14) all belong to an encounter.
 - Billing (M19) charges the stay and answers whether it is paid.
 - The kitchen (M26) receives ward and bed. The mortuary (M27) receives the deceased.

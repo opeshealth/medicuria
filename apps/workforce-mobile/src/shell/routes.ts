@@ -1,6 +1,6 @@
 /** The menu of the older pages and the first page of each job. */
 import { asStaffRole, getSession, type StaffRole } from './session';
-import { hasAny, P } from '../medicuria/permissions';
+import { hasAny, P, PRIVACY_OFFICE } from '../medicuria/permissions';
 import { desksOf, jobOf } from '../medicuria/jobs';
 import type { IconName } from '../components/Icon';
 
@@ -81,7 +81,7 @@ const ROLE_ITEMS: Record<StaffRole, MenuItem[]> = {
     item('admin-backups', 'archive', '/(staff)/admin-backups', 'Backups', 'Sauvegardes', [P.backupRead]),
     item('admin-reports', 'book', '/(staff)/admin-reports', 'Reports', 'Rapports', [P.reportRead]),
     item('admin-audit', 'search', '/(staff)/admin-audit', 'Audit search', 'Recherche d’audit', [P.auditSearch]),
-    item('admin-privacy', 'lock', '/(staff)/admin-privacy', 'Privacy requests', 'Demandes de confidentialité', [P.privacyRead]),
+    item('admin-privacy', 'lock', '/(staff)/admin-privacy', 'Privacy requests', 'Demandes de confidentialité', PRIVACY_OFFICE),
     item('admin-setup', 'settings', '/(staff)/admin-setup', 'Facility setup', 'Configuration de l’établissement'),
     item('admin-patients', 'users', '/(staff)/admin-patients', 'Request a merge', 'Demander une fusion', [P.patientMergeRequest]),
     WARDS,

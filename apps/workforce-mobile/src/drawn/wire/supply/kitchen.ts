@@ -42,10 +42,12 @@ const place = (r: { wardCode: string | null; bedCode: string | null }, lang: Lan
 const patient = (r: { patientLabel: string | null }, lang: Lang) => r.patientLabel || say('Name not shown|Nom non affiché', lang);
 /** Allergies are shown only as the ward recorded them; when unknown, that is said. */
 const allergy = (w: WorkRow | undefined, lang: Lang) => {
+  // An allergy without a code is read out in the words of the record, before the foods left out.
+  const said = w?.allergyWords ?? [];
   const all = [...new Set([...(w?.allergenCodes ?? []), ...(w?.excludedAllergens ?? [])])];
-  return all.length ? all.map((a) => codeWords(a, lang)).join(', ') : say(w?.noKnownAllergies ? 'None known|Aucune connue' : 'Not recorded: ask the ward|Non notée : demander au service', lang);
+  return said.length || all.length ? [...said, ...all.map((a) => codeWords(a, lang))].join(', ') : say(w?.noKnownAllergies ? 'None known|Aucune connue' : 'Not recorded: ask the ward|Non notée : demander au service', lang);
 };
-const allergyTone = (w: WorkRow | undefined): Tone => ((w?.allergenCodes ?? []).length || (w?.excludedAllergens ?? []).length ? 'bad' : w?.noKnownAllergies ? 'plain' : 'warn');
+const allergyTone = (w: WorkRow | undefined): Tone => ((w?.allergyWords ?? []).length || (w?.allergenCodes ?? []).length || (w?.excludedAllergens ?? []).length ? 'bad' : w?.noKnownAllergies ? 'plain' : 'warn');
 const TRAY: Words = {
   AWAITING: { label: 'To put on a tray|À mettre sur plateau', tone: 'warn' }, LOADED: { label: 'To check|À vérifier', tone: 'warn' }, IN_TRANSIT: { label: 'On its way|En route', tone: 'info' }, DELIVERED: { label: 'Given|Remis', tone: 'ok' }, ACKNOWLEDGED: { label: 'Given|Remis', tone: 'ok' },
   EXCEPTION: { label: 'Problem|Problème', tone: 'bad' }, RETURNED: { label: 'Returned|Retourné', tone: 'plain' },

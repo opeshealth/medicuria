@@ -37,7 +37,10 @@ function row(r:Raw,ref:string,state:string,v:string[],at?:unknown):Item{
   patientRef:typeof r.patientRef==="string"?r.patientRef:undefined};
 }
 const link=(page:string,f:(r:Raw)=>string[]):Conn=>({read:{path:"mal/links?page="+page,list:items,row:r=>row(r,str(r.targetRef),st(r.status,LINK_STATE),f(r),r.createdAt)}});
-const caseOf=(r:Raw)=>str(r.episodeRef)||short(str(r.caseId));
+/** The whole number of the case, never a cut one: the page finds the patient by it (caseWords). */
+const caseOf=(r:Raw)=>str(r.episodeRef)||str(r.caseId);
+/** The same, short, for the reference printed beside the line. */
+const caseRefOf=(r:Raw)=>str(r.episodeRef)||short(str(r.caseId));
 
 export const PART_B:Record<string,Conn>={
  // MAL-F-P04: laboratory results the lab relay brought in (LAB_RESULT links): patient, test, result.
@@ -52,8 +55,8 @@ export const PART_B:Record<string,Conn>={
  // Health ID requests sent to OHN; the Health ID column is only what OHN issued.
  lookup:{read:{path:"health-ids/requests",list:items,row:r=>row(r,str(r.healthId),st(r.status,HID_STATE),[str(r.healthId),str(r.patientRef),""],r.createdAt)}},
  // Every recorded outcome with its case.
- outcome:{read:{path:"mal/outcomes",list:items,row:r=>row(r,caseOf(r),st(r.status,OUTCOME_STATE),[caseOf(r),OUTCOME_WORD[str(r.outcome)]??str(r.outcome),day(r.outcomeDate),str(r.reason)],r.createdAt)}},
- outcomes:{read:{path:"mal/outcomes",list:items,row:r=>row(r,caseOf(r),st(r.status,OUTCOME_STATE),[caseOf(r),OUTCOME_WORD[str(r.outcome)]??str(r.outcome),str(r.sourceRef)],r.createdAt)}},
+ outcome:{read:{path:"mal/outcomes",list:items,row:r=>row(r,caseRefOf(r),st(r.status,OUTCOME_STATE),[caseOf(r),OUTCOME_WORD[str(r.outcome)]??str(r.outcome),day(r.outcomeDate),str(r.reason)],r.createdAt)}},
+ outcomes:{read:{path:"mal/outcomes",list:items,row:r=>row(r,caseRefOf(r),st(r.status,OUTCOME_STATE),[caseOf(r),OUTCOME_WORD[str(r.outcome)]??str(r.outcome),str(r.sourceRef)],r.createdAt)}},
  // MAL-F-P01 breakdown by month (GET mal/overview/breakdown). The programmes service keeps no ward, so the unit column stays empty.
  mover:{read:{path:"mal/overview/breakdown",list:items,row:r=>row({...r,id:str(r.period)},str(r.period),"OPEN",[str(r.unit),num(r.feverCases),num(r.tested),num(r.positive),num(r.deaths),str(r.period)])}},
  // FIN-F-P08 payers (GET fin/receivables): billed = the payer's open and settled allocations on issued invoices; received = its settled allocations (billing M19).

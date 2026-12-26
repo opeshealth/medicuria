@@ -37,10 +37,11 @@ Other pages in the menus: Transport requests, Dispatch board, Trips and handover
 
 ## Settings
 
-8 settings, from the settings register.
+9 settings, from the settings register.
 
 | Setting | Meaning | Default | Changed |
 |---|---|---|---|
+| `escalated_delay_second_person` | A second person resolves an escalated delay (1 = yes, 0 = no) | `0` | on a page |
 | `exception_kinds` | Trip exception types | `[{"code": "DELAY", "en": "Delay", "fr": "Retard"}, {"code...` | on a page |
 | `position_max_age_minutes` | Oldest vehicle position accepted from the tracker, in minutes | `1440` | on a page |
 | `position_stale_minutes` | Minutes before a vehicle position is shown as stale | `15` | on a page |
@@ -54,7 +55,13 @@ How settings work: [configuration](../04-configuration.md).
 
 ## Connections
 
-- Service: operations-core. Contract: 3 files, 26 operations.
+- Service: operations-core. Contract: 3 files, 27 operations.
+<!-- BEGIN FROM MODULE-MAP -->
+- Tables (17, in the database of operations-core, schema `medicuria_operations`): `transport_*`, `vehicle_*`.
+- Sends: own outbox, only counted by analytics-feed.
+- Receives: transport cases from M16.
+- Code, web folders and first tests: [module map](../../architecture/MODULE-MAP.md).
+<!-- END FROM MODULE-MAP -->
 - Billing (M19) says whether the trip is paid.
 - The driver's reference points to staff records (M24).
 

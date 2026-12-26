@@ -45,5 +45,41 @@ final class ImagingFollowersPgIntegrationTest {
    assertEquals(List.of(s.requester.toString(),now.toString()),List.copyOf(told.values()),type+": two people, one message each");
    assertEquals(4,posts,"the retry repeats the same two commands");
   }
+  // Imaging sends the request back: the doctor who asked and the doctor who answers for the patient now, one message each; an approval tells nobody.
+  var checks=s.who(UUID.randomUUID(),ImagingPgSupport.REVIEWER);
+  s.svc(checks).vet(checks,UUID.randomUUID(),request,new ImagingJdbc.VetInput("RETURN",null,null,null,"UNCLEAR_INDICATION"),java.time.Instant.now());
+  for(var back:Map.of(ImagingAlertRelay.RETURNED,"\"reasonCode\":\"UNCLEAR_INDICATION\"",ImagingAlertRelay.REVIEWED,"\"decision\":\"DECLINED\"").entrySet()){
+   told.clear();posts=0;loseAnswer=true;
+   var event=new ClinicalOutboxDispatcher.Event(s.tenant,s.fac,UUID.randomUUID(),"imaging",request,2,back.getKey(),1,UUID.randomUUID(),"{\"requestId\":\""+request+"\","+back.getValue()+"}",1);
+   assertThrows(ClinicalOutboxDispatcher.Unavailable.class,()->relay.publish(event),back.getKey());
+   loseAnswer=false;relay.publish(event);
+   assertEquals(List.of(s.requester.toString(),now.toString()),List.copyOf(told.values()),back.getKey());
+  }
+  told.clear();
+  relay.publish(new ClinicalOutboxDispatcher.Event(s.tenant,s.fac,UUID.randomUUID(),"imaging",request,3,ImagingAlertRelay.REVIEWED,1,UUID.randomUUID(),"{\"requestId\":\""+request+"\",\"decision\":\"CLEARED\"}",1));
+  assertTrue(told.isEmpty());
+ }
+
+ /** The price request of imaging reaches finance with what was asked, once, also when the reason was pasted with a tab. One from long before the first start is not announced;
+  * one that was tried before is, however long the messages did not answer. */
+ @Test void aPriceRequestReachesFinance()throws Exception{
+  String body=String.valueOf(ImagingAlertRelay.message(UUID.randomUUID(),ImagingAlertRelay.PRICE,Map.of("chargeCode","SYN-CT","proposedMinor",25000L,"reason","Synthetic\treason\nnew line")).get("body"));
+  assertTrue(body.contains("SYN-CT")&&body.contains("25000")&&body.endsWith("Synthetic reason new line"),body);
+  assertTrue(body.chars().noneMatch(c->c<32),"M37 refuses control characters");
+  Assumptions.assumeTrue("1".equals(ImagingPgSupport.env("MEDICURIA_CC_PG_TEST")));
+  s.fixtures();
+  var asks=s.who(s.maker,ImagingPgSupport.CONFIG_MAKER);var relay=new ImagingAlertRelay(m37,s::scoped,Clock.systemUTC());
+  UUID today=s.svc(asks).requestPriceChange(asks,UUID.randomUUID(),"SYN-CT",25000L,"Synthetic\treason",java.time.Instant.now()).id(),
+   old=s.svc(asks).requestPriceChange(asks,UUID.randomUUID(),"SYN-MR",26000L,"Synthetic old reason",java.time.Instant.now().minus(java.time.Duration.ofDays(3))).id();
+  relay.publish(price(today,1));relay.publish(price(today,1));
+  assertEquals(List.of("role:IMAGING_PRICE_REVIEWER"),List.copyOf(told.values()),"a retry is the same message");
+  relay.publish(price(old,1));assertEquals(1,told.size(),"old at the first start: not announced");
+  relay.publish(price(old,2));assertEquals(2,told.size(),"tried before: still told");
+ }
+ private final Map<UUID,UUID> events=new HashMap<>();
+ /** The event the service wrote, read back from the outbox. */
+ private ClinicalOutboxDispatcher.Event price(UUID id,int attempt)throws Exception{
+  return new ClinicalOutboxDispatcher.Event(s.tenant,s.fac,events.computeIfAbsent(id,k->UUID.randomUUID()),"imaging",id,1,ImagingAlertRelay.PRICE,1,UUID.randomUUID(),
+   s.str("SELECT payload::text FROM clinical_outbox WHERE aggregate_id=? AND event_type='"+ImagingAlertRelay.PRICE+"'",id),attempt);
  }
 }

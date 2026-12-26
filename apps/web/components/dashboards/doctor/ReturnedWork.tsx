@@ -69,11 +69,12 @@ export type ReturnedReads={items:Returned[];phases:Record<Source,ReadPhase>;/** 
 const ownRow=(rows:readonly Returned[]|null,me:string|null)=>!!me&&(rows??[]).some(r=>r.owner?.toLowerCase()===me.toLowerCase());
 /** The four reads behind the card and the home's "Needs attention" line. `rx`: the prescriptions this doctor may see, already read by the page.
  *  `on` false holds every read back (the home reads its queue first). A list that can add nothing is not asked for: pharmacist questions without a
- *  prescription of this doctor, and "was it ordered again" without a returned order or a refused blood request of this doctor. */
-export function useReturnedWork(rx:readonly MedicationOrder[]|null|undefined,on=true):ReturnedReads{
+ *  prescription of this doctor, and "was it ordered again" without a returned order or a refused blood request of this doctor. `everyMs`: how often
+ *  the timer reads them again; the home shows one line and reads them once a minute, the page itself every 30 seconds. */
+export function useReturnedWork(rx:readonly MedicationOrder[]|null|undefined,on=true,everyMs?:number):ReturnedReads{
  const me=useCurrentStaff();
  const [again,setAgain]=useState(0);
- useAutoRefresh(()=>setAgain(n=>n+1));
+ useAutoRefresh(()=>setAgain(n=>n+1),true,everyMs);
  const img=useJsonRead<Returned[]>(on?"/api/imaging/proxy/worklists/requests":null,parseReturnedImaging,again);
  const lab=useJsonRead<Returned[]>(on?"/api/lab/proxy/orders/status/CANCELLED":null,parseReturnedLab,again);
  // Only to know that a returned test was ordered again; when it cannot be read the returned order simply stays on the list.

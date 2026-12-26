@@ -254,7 +254,7 @@ test("pages that take an identifier in their address only render behind a readab
    assert.match(read("apps/web/components/programmes/drawn/areaPage.tsx"),/if\(res\.kind==="none"\)notFound\(\);/);continue;}
   // 2026-12-19: a work area whose drawing (0ffed1cb5) gives its screens plain-word slugs on the old [screen] page renders only a slug of its
   // drawn group; an old screen code still only redirects, and anything else is refused first.
-  if(/\/\[screen\]\/page\.tsx$/.test(file)&&/if\(inGroup_\d+\("\/workforce\/[a-z-]+\/?",screen\)\)return </.test(read(file))){const src=read(file);
+  if(/\/\[screen\]\/page\.tsx$/.test(file)&&/if\(inGroup_\d+\("\/workforce\/[a-z-]+\/?",screen\)\)(?:return |\{[^{}]*return )</.test(read(file))){const src=read(file);
    assert.match(src,/notFound\(\);\s*redirect\(screenPath\(screen\)\);/,file);
    assert.equal(src.match(/return\s*</g).length,1,file+" renders only the drawn slug");continue;}
   // 2026-12-19: the public printed-paper check is the fixed QR target printed on every letterhead (components/print/letterhead-model.ts), so it
@@ -272,6 +272,9 @@ test("pages that take an identifier in their address only render behind a readab
    continue;
   }
   // Every other identifier page is a saved-link entry: it must do nothing but redirect to the readable address.
+  // The address in a notice of human resources goes through one shared step, which itself only redirects.
+  if(file==="apps/web/app/workforce/hr/approval/[id]/page.tsx"){assert.match(read(file),/\{return decisionsAddress\(\(await params\)\.id\);\}/,file);
+   const step=read("apps/web/app/workforce/hr/decisions-address.ts");assert.match(step,/Promise<never>/);assert.doesNotMatch(step,/return\s*</);continue;}
   const source=read(file);
   assert.match(source,/redirect\(screenPath\(/,file+" must only redirect to the readable address");
   assert.doesNotMatch(source,/return\s*</,file+" must not render at a coded address");

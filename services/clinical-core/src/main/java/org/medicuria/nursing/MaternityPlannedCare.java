@@ -72,6 +72,7 @@ public final class MaternityPlannedCare {
    if(!WorkflowRules.on(c,a,rule(k)))throw new Refused("payment_first_off");
    UUID patient=id(MaternityJdbc.one(c,"SELECT patient_id AS \"patientId\" FROM maternity_pregnancies WHERE pregnancy_id=?",pregnancy),"patientId");
    NursingDb.checkPatient(c,a,patient);
+   MaternityJdbc.openPregnancy(c,pregnancy);
    if(!MaternityJdbc.rows(c,ROW+"WHERE pregnancy_id=? AND kind=? AND state IN('WAITING','STARTED')",pregnancy,k).isEmpty())throw new Refused("already_planned");
    UUID id=UUID.randomUUID();
    try(PreparedStatement s=MaternityJdbc.ps(c,"INSERT INTO maternity_planned_care (tenant_id,facility_id,plan_id,command_id,kind,pregnancy_id,patient_id,birth_mode,planned_by,planned_at) VALUES (?,?,?,?,?,?,?,?,?,?)",

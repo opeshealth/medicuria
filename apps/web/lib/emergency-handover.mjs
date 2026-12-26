@@ -9,7 +9,7 @@ import {admission,ok,reject,safeFetch,validUuid} from "./clinical-cell.mjs";
 const BASE="/api/v1/triage/emergency/handovers";
 const lower=id=>validUuid(id)&&id===id.toLowerCase();
 const REFUSALS=["already_accepted","own_handover","command_id_reused","constraint_violation","conflict","serialization_conflict"];
-const PAIRS=/^$|^[0-9a-f-]{36}:[0-9a-f-]{36}(?:,[0-9a-f-]{36}:[0-9a-f-]{36}){0,49}$/;
+const PAIRS=/^$|^[0-9a-f-]{36}:[0-9a-f-]{36}(?:,[0-9a-f-]{36}:[0-9a-f-]{36}){0,99}$/;
 
 /** Browser segments (under /api/clinical/triage/emergency) to {path, write, action}, or null. */
 export function handoverUpstream(method,segments,query){
@@ -62,7 +62,7 @@ export async function handover(request,segments,options={}){
   if(request.headers.get("origin")!==web)return reject(403,"origin_denied");
   if(!csrfMatches(request))return reject(403,"csrf_denied");
   if(!/^application\/json(?:;\s*charset=utf-8)?$/i.test(request.headers.get("content-type")||""))return reject(415,"unsupported_media_type");
-  body=parseHandoverCommand(route.action,await readBounded(request,16384));
+  body=parseHandoverCommand(route.action,await readBounded(request,32768));
   if(!body)return reject(400,"invalid_request");
  }
  const scope=await admission(request,{...options,capability:route.write?"triage:assess":"triage:read"});

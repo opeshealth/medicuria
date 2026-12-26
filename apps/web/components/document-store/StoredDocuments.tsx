@@ -22,13 +22,17 @@ export function StoredDocuments({owner,subject,lang,label,accept,readOnly,onStor
  const t=T[lang];const id=useId();const input=useRef<HTMLInputElement>(null);
  const ok=!!subject&&validSubject(subject);
  const [list,setList]=useState<DocumentList|null>(null);const [problem,setProblem]=useState("");const [notice,setNotice]=useState("");const [busy,setBusy]=useState(false);
+ const place=owner+"|"+(subject??""),shownFor=useRef(place);
  const load=useCallback(async()=>{
   if(!ok)return;
+  // The files of the record that was open before are never shown under this one, not even while reading or after a failure.
+  if(shownFor.current!==place){shownFor.current=place;setList(null);setNotice("");}
   setProblem("");
   const r=await listDocuments(owner,subject!);
+  if(shownFor.current!==place)return;
   if(r.ok){setList(r.list);if(!r.list.storeReady)setProblem(documentError("document_store_not_configured",lang));}
   else setProblem(documentError(r.code,lang));
- },[ok,owner,subject,lang]);
+ },[ok,owner,subject,lang,place]);
  useEffect(()=>{void load();},[load]);
  if(!ok)return <p className="fnote">{t.noSubject}</p>;
  const onFile=async(file:File|undefined)=>{
@@ -39,6 +43,7 @@ export function StoredDocuments({owner,subject,lang,label,accept,readOnly,onStor
   setBusy(true);setProblem("");
   const r=await storeDocument(owner,subject!,file);
   setBusy(false);
+  if(shownFor.current!==place)return;   // stored for the record that was open; another one is on screen now
   if(input.current)input.current.value="";
   if(!r.ok){setProblem(documentError(r.code,lang));return;}
   setNotice(t.stored);

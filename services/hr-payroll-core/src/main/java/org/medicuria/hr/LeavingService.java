@@ -74,14 +74,24 @@ public class LeavingService {
     r.kind(),urgent,urgent,a.id(),urgent,reason,id);
    log(a,cmd,id,"RECORD",null,"REQUESTED",m("staffId",staffId.toString(),"lastDay",r.lastDay().toString(),"kind",r.kind(),"urgent",urgent));
    Map<String,Object> c=db.one("SELECT * FROM medicuria_hr.leaving_cases WHERE id=?",id);
-   if(!Boolean.TRUE.equals(c.get("secondPersonRequired"))){
-    // The hospital lets one person decide a leaving; the database stamped that choice on the change.
-    db.jdbc.update("UPDATE medicuria_hr.staff_changes SET status='SCHEDULED',decided_at=clock_timestamp(),version=version+1 WHERE id=? AND status='REQUESTED'",id);
-    log(a,cmd,id,"APPROVE","REQUESTED","APPROVED",m("onePersonAllowed",true));
-    plan(a,cmd,id);
-   }else if(urgent)order(a,cmd,id,"SUSPEND",db.clock.instant());
+   // The hospital lets one person decide a leaving; the database stamped that choice on the change.
+   if(!Boolean.TRUE.equals(c.get("secondPersonRequired")))approveAlone(a,cmd,id,m("onePersonAllowed",true));
+   else if(urgent)order(a,cmd,id,"SUSPEND",db.clock.instant());
    return new Reply(201,view(a,id));
   });
+ }
+ private void approveAlone(Actor a,UUID cmd,UUID id,Map<String,Object> why){
+  db.jdbc.update("UPDATE medicuria_hr.staff_changes SET status='SCHEDULED',decided_at=clock_timestamp(),version=version+1 WHERE id=? AND status='REQUESTED'",id);
+  log(a,cmd,id,"APPROVE","REQUESTED","APPROVED",why);
+  plan(a,cmd,id);
+ }
+ /** Inside the approval of a person's own resignation (SelfRequestService, V1560): the person asked and the caller approves, so the case opens approved. */
+ void resign(Actor a,UUID cmd,Map<String,Object> request){
+  notOwn((UUID)request.get("staffId"));
+  UUID id=staff.changeFromOwnRequest(a,cmd,ChangeKind.TERMINATE,request);
+  db.jdbc.update("UPDATE medicuria_hr.leaving_cases SET reason_kind='RESIGNATION',version=version+1 WHERE id=?",id);
+  log(a,cmd,id,"RECORD",null,"REQUESTED",m("staffId",request.get("staffId").toString(),"lastDay",request.get("workDate"),"kind","RESIGNATION","ownRequest",request.get("id").toString()));
+  approveAlone(a,cmd,id,m("ownRequest",request.get("id").toString()));
  }
  /**
   * Second person: approves or refuses the leaving. Never the person who recorded it or the one who leaves. Approval plans the end of employment and

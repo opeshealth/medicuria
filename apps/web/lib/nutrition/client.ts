@@ -45,7 +45,12 @@ export async function call<T>(method: "GET" | "POST", path: string, opts?: {
    headers["Idempotency-Key"] = opts?.key ?? clientIntents.id(requestIntent(method, buildPath(path, opts?.query), opts?.body));
    headers["x-synq-ops-csrf"] = csrf();
   }
-  const res = await fetch(buildPath(path, opts?.query), {
+  // A search asks in the body, like the patient search. It stays a read, so it needs no idempotency key.
+  const words = method === "GET" && path === "worklist" && !!opts?.query?.q;
+  const res = words ? await fetch("/api/nutrition/search/worklist", {
+   method: "POST", headers: { ...headers, "Content-Type": "application/json", "x-synq-ops-csrf": csrf() },
+   credentials: "same-origin", cache: "no-store", signal: opts?.signal, body: JSON.stringify(opts?.query)
+  }) : await fetch(buildPath(path, opts?.query), {
    method, headers, credentials: "same-origin", cache: "no-store", signal: opts?.signal,
    body: method === "POST" ? JSON.stringify(opts?.body ?? {}) : undefined
   });
@@ -68,7 +73,7 @@ export type Page<T> = { items: T[]; page: number; size: number; total: number };
 export type WorklistRow = {
  patientRef: string; patientLabel: string; wardCode: string; bedCode: string; orderId: string | null; orderStatus: string | null;
  dietCategory: string | null; texture: string | null; restrictions: string[] | null; excludedAllergens: string[] | null;
- allergenCodes: string[] | null; noKnownAllergies: boolean | null; allergyVerifiedAt: string | null;
+ allergenCodes: string[] | null; allergyWords?: string[] | null; allergyWordsVersion?: number | null; noKnownAllergies: boolean | null; allergyVerifiedAt: string | null;
  fastingReason: string | null; fastingUntil: string | null; fastingRef?: string | null; fastingVersion?: number | null; fastingOrigin?: string | null; approvedAt?: string | null; wardDiet?: string | null; wardDietAt?: string | null; mealId: string | null; mealStatus: string | null; mealType: string | null;
  mealUpdatedAt: string | null; holdReason: string | null; openIncidents: number; hasException: boolean; exceptions: string[];
 };

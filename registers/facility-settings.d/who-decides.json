@@ -1,0 +1,121 @@
+[
+ {
+  "key": "insurer_answer_recorder",
+  "module": "M20",
+  "labelEn": "Who records the insurer’s answer to a request",
+  "labelFr": "Qui enregistre la réponse de l’assureur à une demande",
+  "type": "enum",
+  "default": "FINANCE_MANAGER",
+  "options": [
+   "FINANCE_MANAGER",
+   "INSURANCE_OFFICER",
+   "EITHER"
+  ],
+  "scope": "facility",
+  "ownerService": "insurance-core",
+  "readApi": "GET /api/v1/insurance/registers/settings",
+  "writeApi": "POST /api/v1/insurance/registers/settings/proposals {key: insurer_answer_recorder, choice} (decision: POST .../proposals/{id}/decision)",
+  "screenId": "M20-S02",
+  "permission": "m20:configure",
+  "effect": "immediate",
+  "approval": "two-person",
+  "clinical": false,
+  "basis": "Owner, 24 December 2026: every decision is a configuration. The default is the rule until now: the finance manager. The insurance officer never records the answer to a request they wrote or sent, unless the hospital lets one person do both steps. Nobody proposes or approves a change that gives the step to themselves. The database checks the same rule and stamps for which job the answer was recorded (V1290)."
+ },
+ {
+  "key": "m30.governance.decider",
+  "module": "M30",
+  "labelEn": "Who decides the clinical governance reviews",
+  "labelFr": "Qui décide des revues de gouvernance clinique",
+  "type": "enum",
+  "default": "MEDICAL_DIRECTOR",
+  "options": [
+   "MEDICAL_DIRECTOR",
+   "HOSPITAL_DIRECTOR",
+   "EITHER"
+  ],
+  "scope": "facility",
+  "ownerService": "clinical-content-core",
+  "readApi": "GET /api/v1/content/governance/settings",
+  "writeApi": "POST /api/v1/content/governance/settings",
+  "screenId": "M29-S01",
+  "permission": "m30:governance_settings",
+  "effect": "immediate",
+  "basis": "Owner, 24 December 2026: every decision is a configuration. The medical director by default. Whoever sent a review in never decides it, and the person who changes this setting may not give the decision to themselves. The database checks the same rule and stamps for which job it was decided (V563)."
+ },
+ {
+  "key": "exposure_report_reader",
+  "module": "M24",
+  "labelEn": "Who reads and treats blood exposure reports of staff: MEDICAL_DIRECTOR (medical director), HR (human resources) or EITHER",
+  "labelFr": "Qui lit et prend en charge les déclarations d’exposition au sang du personnel : MEDICAL_DIRECTOR (directeur médical), HR (ressources humaines) ou EITHER (l’un ou l’autre)",
+  "type": "TEXT",
+  "default": "MEDICAL_DIRECTOR",
+  "min": 2,
+  "max": 24,
+  "scope": "facility",
+  "ownerService": "hr-payroll-core",
+  "readApi": "GET /api/v1/hr/facility-settings",
+  "writeApi": "POST /api/v1/hr/facility-settings/{key}",
+  "screenId": "M24-S03",
+  "permission": "m24:roster_manage",
+  "effect": "immediate",
+  "approval": "two-person",
+  "clinical": true,
+  "allowed": "Pattern MEDICAL_DIRECTOR|HR|EITHER",
+  "basis": "Owner, 24 December 2026: every decision is a configuration. A needle injury needs medicine within hours and until now no job could treat the report. MEDICAL_DIRECTOR is the holder of m24:exposure_treat, HR the holder of m24:staff_approve. Only blood exposure reports, never another health record of staff. The person exposed never treats their own report, every reading is recorded, and nobody opens the reports for themselves. The separate setting hr_occupational_health_visible_to_hr still decides whether human resources may see them. The database checks the same rule (V1555)."
+ },
+ {
+  "key": "workflowRules.note.director_reads",
+  "module": "M05",
+  "labelEn": "The hospital director may read patients’ signed notes",
+  "labelFr": "La direction de l’hôpital peut lire les notes signées des patients",
+  "type": "boolean",
+  "default": false,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/note.director_reads",
+  "screenId": "M29-S01",
+  "permission": "clinical:record_access_rule",
+  "effect": "immediate",
+  "basis": "Owner, 24 December 2026: closed by default, opened by an administrator. Open: reading only, by the number of one patient; no draft, no confidential note. The patient’s consent is respected and every opening is in the audit log. The hospital director can never change this rule. The database refuses the reading while the rule is off (V1453, R1453). Every change is kept with author, time and reason.",
+  "table": "clinical_workflow_rules",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "Off (default): the director opens no patient note. On: the director reads the signed notes of one patient at a time; each opening is recorded.",
+  "helpFr": "Désactivé (défaut) : la direction n’ouvre aucune note de patient. Activé : la direction lit les notes signées d’un patient à la fois ; chaque ouverture est enregistrée.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "note_director_reads",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "key": "note.director_reads"
+    }
+   }
+  }
+ }
+]

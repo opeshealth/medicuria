@@ -53,8 +53,10 @@ test("money is only added: payments, refunds, shifts and decisions are POSTs; no
 });
 test("nobody decides their own request; a refusal needs its reason",()=>{
  const ap=read("Approvals.tsx");
- assert.match(ap,/const mine=r\.requestedByMe===true\|\|r\.capturedByMe===true/);assert.match(ap,/disabled:mine\?w\("You asked for it: another person decides\."\)/);
- assert.match(ap,/if\(v\.d==="REJECT"&&!v\.n\?\.trim\(\)\)return w\("Give the reason for refusing"\)/);
+ assert.match(ap,/const mine=r\.requestedByMe===true\|\|r\.capturedByMe===true/);assert.match(ap,/const closed=mine\?w\("You asked for it: another person decides\."\)/);
+ // Two presses: choose the request, then Approve. Both buttons are closed for the person who asked, and a refusal still needs its reason.
+ assert.equal((ap.match(/disabled:closed\?\?\(deciding/g)??[]).length,2);assert.match(ap,/onClick:\(\)=>\{if\(busyRef\.current\)return;/);
+ assert.match(ap,/if\(!v\.n\?\.trim\(\)\)return w\("Give the reason for refusing"\);const e=await decide\("REJECT"/);
  const pl=read("PriceListPage.tsx");assert.match(pl,/disabled=\{r\.proposedByMe===true\|\|!flow\.can\("m19:config_approve"\)\}/);
 });
 test("the drawn page is the only UI on every billing route; the older screens are deleted",()=>{
@@ -90,4 +92,63 @@ test("a drawn control without a backend stays drawn, disabled, with its reason f
  const kit=read("Kit.tsx");assert.match(kit,/aria-describedby/);
  assert.match(read("CashierDesk.tsx"),/discount-requests/,"whole-bill discount is wired to the billing service");
  assert.match(read("MyShift.tsx"),/BANK_DEPOSIT/,"deposit to bank is wired to the ledger transfers");
+});
+
+// The owner's rule of 24 December 2026: one press opens the payment of that patient, filled in; one press records it.
+test("taking a payment: the button opens that patient's form, filled in, and the receipt opens at the desk",()=>{
+ const read=p=>readFileSync(new URL("../apps/web/components/"+p,import.meta.url),"utf8");
+ const desk=read("billing-and-cashier/cx/CashierDesk.tsx"),home=read("dashboards/cashier/CashierHome.tsx"),kit=read("billing-and-cashier/cx/Kit.tsx");
+ assert.match(home,/label:t\.takeNext,icon:Play,href:nextPay/);assert.match(home,/t\.takePayment,nextPay/);
+ assert.match(desk,/setOpen\(k\?"pay":null\)/);assert.doesNotMatch(desk,/Paying for"\),type/);
+ assert.match(desk,/label:w\("Way to pay"\),type:"select",options:tenderOpts,def:usual/);assert.match(desk,/label:w\("Cash received"\),type:"money" as const,def:dueText/);
+ assert.match(desk,/receipt\.print\("payments\/"\+paymentId\+"\/receipt\/print"/);assert.match(kit,/open===a\.id&&a\.kind!=="p"\?null:a\.id/);
+});
+// 25 Dec 2026: the money forms open ready to confirm; nothing is asked that the system knows.
+test("a bill or a shift of an earlier day shows its day, and an invoice number says what it is",()=>{
+ const desk=read("CashierDesk.tsx");
+ assert.match(desk,/f\.when\(myShift\.openedAt\)/);assert.match(desk,/f\.when\(r\.createdAt/);assert.match(read("MyShift.tsx"),/f\.when\(current\.openedAt\)/);
+ assert.match(desk,/w\("Invoice"\)\+" "\+str\(r\.invoiceNumber\)/);
+});
+test("cashier desk: while it is read, no shift is called closed and nothing is called empty",()=>{
+ const desk=read("CashierDesk.tsx");
+ assert.match(desk,/shiftRead\?w\("Closed"\):"—"/);assert.match(desk,/info:!shift&&shiftRead\?/);assert.match(desk,/debt\.data\?w\("Nothing to show\."\):w\("Loading…"\)/);
+});
+test("direct payment and pay back: the way, the exact cash and the slip are filled in",()=>{
+ const desk=read("CashierDesk.tsx"),rr=read("ReceiptsRefunds.tsx"),dep=read("Deposits.tsx"),words=read("words.ts");
+ assert.match(desk,/def:usualWay\}/);assert.equal((desk.match(/toMinor\(\(v\.got\?\?""\)\.trim\(\)\|\|v\.amt,dec\)/g)||[]).length,2,"no cash typed = the exact amount");
+ assert.match(rr,/def:paidCash&&p\.receiptNumber!=null\?receiptNo\(p\.receiptNumber\):undefined/);assert.match(dep,/type:"text",def:slip\}/);
+ assert.match(words,/"Money is given back the way it was paid\."/);
+});
+test("every cashier page shows the money of the day as My shift counts it: payments and deposits, and what was given back",async()=>{
+ const {totalsOf,mainTotals,receiptsToday}=await import("../apps/web/lib/billing-and-cashier/totals.ts");
+ const one={currency:"XAF",todayMinor:5000,todayReceipts:1,todayDepositsMinor:3000,todayDepositReceipts:2,todayGivenBackMinor:1000,byDay:[{day:"2026-12-25",amountMinor:5000,depositsMinor:3000}],depositsByTender:[{tenderCode:"CASH",amountMinor:3000,receipts:2}]};
+ const [t]=totalsOf({currencies:[one]});
+ assert.equal(t.receivedMinor,8000);assert.equal(t.givenBackMinor,1000);assert.equal(receiptsToday([t]),3);assert.equal(t.byDay[0].amountMinor,8000,"the bar of today is the figure of today");
+ assert.deepEqual(t.depositsByTender,[{tenderCode:"CASH",amountMinor:3000}]);
+ assert.equal(mainTotals(totalsOf({currencies:[{currency:"EUR",todayReceipts:2},one]})).currency,"XAF","deposits count when the main currency is chosen");
+ assert.equal(totalsOf({currencies:[{currency:"XAF",todayMinor:5000,todayReceipts:1}]})[0].receivedMinor,5000,"an answer without deposits still reads");
+ for(const f of ["CashierDesk.tsx","Reports.tsx"]){assert.match(read(f),/receivedMinor\?\?0/,f);assert.match(read(f),/w\("Given back"\)/,f);assert.doesNotMatch(read(f),/todayMinor/,f);}
+ for(const f of ["ReceiptsRefunds.tsx","Reports.tsx"])assert.match(read(f),/depositsByTender/,f);
+ assert.match(read("words.ts"),/"Given back":"Rendu"/);
+ const schema=JSON.parse(readFileSync(new URL("../contracts/openapi/medicuria-operations-m19-billing-v1.json",import.meta.url),"utf8")).components.schemas.PaymentTotals.properties.currencies.items;
+ for(const k of ["todayDepositsMinor","todayDepositReceipts","todayGivenBackMinor","depositsByTender"])assert.ok(schema.required.includes(k)&&schema.properties[k],k);
+ assert.ok(schema.properties.byDay.items.properties.depositsMinor);
+});
+test("the payment form opens only when the ways to pay are known, and charts name the money as the pages do",()=>{
+ const desk=read("CashierDesk.tsx");assert.match(desk,/open==="pay"&&!tenders\.known\?null:open/);assert.equal((desk.match(/<DeskPanel /g)||[]).length,1);
+ assert.match(read("ReceiptsRefunds.tsx"),/unit=\{currencyName\(cur\)\}/);assert.equal((read("Reports.tsx").match(/unit=\{currencyName\(cur\)\}/g)||[]).length>=4,true);
+});
+test("the desk names automatic charges, an approved exemption and a discount that comes too late",()=>{
+ const desk=read("CashierDesk.tsx");assert.match(desk,/autoReady&&readyCharge\(c\)/);assert.match(desk,/Exemption approved: the patient goes on without paying\./);assert.match(desk,/toIssue\?undefined:w\("This bill is already issued/);assert.match(desk,/The deposit is saved, but its receipt was not printed\./);
+ assert.equal((read("CheckDocument.tsx").match(/numberOf\((hit|x)\)/g)||[]).length,2);
+});
+test("a patient with two bills is counted once and the other bill is one press away; Close never covers the name",()=>{
+ const desk=read("CashierDesk.tsx");assert.match(desk,/String\(patients\?\?unpaid\.total\)/);assert.match(desk,/others=\{otherBills\(r\)\}/);assert.match(desk,/Open the other bill/);
+ assert.match(read("cx-overrides.css"),/\.cx-panel \{\s*padding-top: 62px/);
+});
+test("the cashier desk reads everyone who waits, so the search finds the last arrival",()=>{
+ assert.match(read("CashierDesk.tsx"),/usePaged\("worklists\/unpaid",\{\},\[tick\],1000\)/);
+});
+test("the help and the shift page say what the cashier really does at the end of the day",()=>{
+ assert.match(read("Help.tsx"),/My shift → Count and close/);assert.match(read("words.ts"),/"My shift → Count and close":"Mon poste → Compter et clôturer"/);assert.match(read("MyShift.tsx"),/alone\|\|!current\?"Open, take payments, count and close\."/);
 });

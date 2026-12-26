@@ -187,7 +187,7 @@ const MODULES=[
  {proxy:"scheduling",policy:"lib/scheduling/proxy-policy.ts",allow:m=>m.policy,up:(m,_,r)=>m.upstreamRoute(r),service:"scheduling-core",contracts:["medicuria-m02-scheduling-v1.yaml"]},
  {proxy:"specialty",policy:"lib/specialty/proxy-policy.ts",allow:m=>m.policy,up:(m,_,r)=>m.upstreamRoute(r),service:"specialty-core",contracts:[]},
  {proxy:"billing-and-cashier",policy:"lib/billing-and-cashier/proxy-policy.ts",allow:m=>m.isAllowed,up:(m,_,r)=>m.upstreamPath(r),service:"operations-core",contracts:["medicuria-operations-m19-billing-v1.json"]},
- {proxy:"hospital-settings",policy:"lib/hospital-settings/proxy-policy.ts",allow:m=>m.policy,up:(m,meth,r)=>m.upstreamRoute(meth,r,r==="hand-offs"?"3f1d2c4b-5a69-4e7f-8a1b-2c3d4e5f6a7b":"triage.payment_before_consultation"),contracts:["medicuria-clinical-workflow-rules-v1.json","medicuria-clinical-hand-offs-v1.json"],routes:4}, // two paths, read and change
+ {proxy:"hospital-settings",policy:"lib/hospital-settings/proxy-policy.ts",allow:m=>m.policy,up:(m,meth,r)=>m.upstreamRoute(meth,r,r==="hand-offs"?"3f1d2c4b-5a69-4e7f-8a1b-2c3d4e5f6a7b":"triage.payment_before_consultation"),contracts:["medicuria-clinical-workflow-rules-v1.json","medicuria-clinical-hand-offs-v1.json"],routes:6}, // three paths, each with GET and POST
  {proxy:"restricted-records",policy:"lib/restricted-records/proxy-policy.ts",allow:m=>m.policy,up:(m,_,r)=>m.upstreamRoute(r),contracts:["medicuria-clinical-restricted-records-v1.json"],routes:6},
  {proxy:"blood-bank",policy:"lib/blood-bank/proxy-policy.ts",allow:m=>m.policy,up:(m,_,r)=>m.upstreamRoute(r),service:"operations-core",contracts:[]},
  {proxy:"devices-and-gateways",policy:"lib/devices-and-gateways/proxy-policy.mjs",allow:m=>m.allowed,up:(_,__,r)=>"/api/v1/operations/M36/"+r,service:"operations-core",contracts:[]},
@@ -217,7 +217,6 @@ const KNOWN_GAPS={
  * The value says what the screen does then. Remove an entry when the service gets the route (and the proxy with it) or the screen stops calling it.
  */
 const REFUSED_AND_NOT_SERVED={
- "address billing-and-cashier GET ledger/accounts/{}/movements":"the general ledger then adds up the latest entries of the account (Books.tsx)",
  "address billing-and-cashier GET ledger/opening-balances":"asked only when the setting ledger_opening_balance_approval exists (Books.tsx)",
  "address billing-and-cashier POST ledger/opening-balances":"offered only when the setting ledger_opening_balance_approval exists (Books.tsx)",
  "address billing-and-cashier POST ledger/opening-balances/{}/decision":"offered only for a waiting opening balance, which the service does not have (Books.tsx)",

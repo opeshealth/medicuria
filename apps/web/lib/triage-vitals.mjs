@@ -66,8 +66,10 @@ export function buildObservations(form,now=new Date(),makeId=()=>uuidV4(),arrive
  else{const d=new Date(form.takenAt);if(!Number.isFinite(d.getTime())||d.getTime()>now.getTime()+60000)errors.takenAt="time";else takenAt=d.toISOString();}
  // The server refuses a measurement taken before arrival. The time input has minute precision, so the arrival minute itself counts as arrival.
  const arrived=arrivedAt?Date.parse(arrivedAt):NaN;
- if(takenAt&&Number.isFinite(arrived)&&Date.parse(takenAt)<arrived){
-  if(Date.parse(takenAt)>=Math.floor(arrived/60000)*60000)takenAt=new Date(arrived).toISOString();else errors.takenAt="arrival";
+ // The service keeps the arrival to the microsecond and this browser reads milliseconds: a cut-off arrival time would lie before the arrival and be
+ // refused, so the arrival is then sent exactly as the service wrote it.
+ if(takenAt&&Number.isFinite(arrived)&&Date.parse(takenAt)<=arrived){
+  if(Date.parse(takenAt)>=Math.floor(arrived/60000)*60000)takenAt=/\.\d{4,}Z$/.test(arrivedAt)?arrivedAt:new Date(arrived).toISOString();else errors.takenAt="arrival";
  }
  const values={};
  for(const f of VITAL_FIELDS){

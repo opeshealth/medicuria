@@ -97,3 +97,4 @@ FacilityProfileChangesPgTest
 MergeCheckPgTest
 MoneySearchPgTest
 AdminStepNotesPgTest
+M31UsualTemplatesPgTest

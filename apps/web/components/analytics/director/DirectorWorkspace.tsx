@@ -43,6 +43,7 @@ import {NotificationsView} from "../../dashboards/dw/dw-inbox";
 import type {ShellState} from "../../../lib/app-shell/load-shell-state";
 import {StatProvider} from "../../statistics/ui";
 import dirCss from "./director.module.css";
+import {SavedNotice,useSavedNotice} from "../../ui/SavedNotice";
 import {MENUS,TITLE,type View} from "./shared";
 import {useDirector,type Director} from "./context";
 import {homePage} from "./Home";
@@ -72,7 +73,7 @@ const PAGES:Record<View,(w:Director)=>ReactNode>={home:homePage,approvals:approv
  account:accountPage,notices:()=><NotificationsView/>,help:helpPage};
 
 function Body({state,profile}:{state:ShellState;profile:string|null}){
- const w=useDirector(state,profile);
+ const w=useDirector(state,profile),notice=useSavedNotice();
  const {role,view,L,doc,askedRole,tr,go,form,setForm,dlg,setDlg,sheet,docTitle,docNode}=w;
  const allowed=MENUS[role].includes(view);
  const ctx={L,doc};
@@ -83,7 +84,9 @@ function Body({state,profile}:{state:ShellState;profile:string|null}){
     {allowed?PAGES[view](w)
      :<Head icon={ShieldAlert} title={tr("Not allowed","Non autorisé")} sub={tr("Your job cannot open this page.","Votre poste ne permet pas d’ouvrir cette page.")}>
       <Btn primary icon={ArrowLeft} label={tr("Back to work","Revenir")} onClick={()=>go("home")}/></Head>}
-    {form&&<FormDrawer spec={form} onClose={()=>setForm(null)}/>}
+    {/* A saved form closes by itself and one line says what was saved. */}
+    {form&&<FormDrawer spec={form} onClose={()=>setForm(null)} onSaved={()=>{notice.say(form.title+tr(": saved"," : enregistré"));setForm(null);}}/>}
+    <SavedNotice notice={notice} className={dirCss.toast}/>
     {dlg&&<Drawer title={dlg.title} onClose={()=>setDlg(null)}>{dlg.body}</Drawer>}
    </div></DwCtx.Provider>
   </Dw>

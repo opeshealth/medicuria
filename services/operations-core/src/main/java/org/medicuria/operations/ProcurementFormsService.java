@@ -46,6 +46,9 @@ public final class ProcurementFormsService {
    String taxNumber, String registrationValidUntil, UUID commandId) {}
  public record SupplierEditRequest(String kind, UUID categoryId, String contact, String phone, String email, String address,
    String taxNumber, UUID commandId) {}
+ /** The registration of a supplier that is already in the list: its name stays, the rest is what the new-supplier form asks. */
+ public record SupplierRegistrationRequest(String kind, UUID categoryId, String contact, String phone, String email, String address,
+   String taxNumber, String registrationValidUntil, UUID commandId) {}
  public record ApprovalRequest(Boolean checked, String note, UUID commandId) {}
  public record DecisionRequest(Boolean accept, String note, UUID commandId) {}
  public record StatementTotalRequest(Long totalMinor, String currency, UUID commandId) {}
@@ -58,7 +61,11 @@ public final class ProcurementFormsService {
  public record QuotationRequest(UUID supplierId, Long totalMinor, String currency, Integer deliveryDays, Boolean noInterest, UUID commandId) {}
  public record ChoiceRequest(UUID supplierId, String reason, String paymentTerms, Integer taxPercent, UUID commandId) {}
  public record RequisitionRequest(UUID stockItemId, Long packs, Long pricePerPackMinor, UUID stockItemId2, Long packs2,
-   Long pricePerPack2Minor, String reason, String currency, UUID commandId) {}
+   Long pricePerPack2Minor, String reason, String currency, /** The department that pays; left out, the requester's own. */ String costCentre, UUID commandId) {
+  public RequisitionRequest(UUID stockItemId, Long packs, Long pricePerPackMinor, UUID stockItemId2, Long packs2, Long pricePerPack2Minor, String reason, String currency, UUID commandId) {
+   this(stockItemId, packs, pricePerPackMinor, stockItemId2, packs2, pricePerPack2Minor, reason, currency, null, commandId);
+  }
+ }
 
  // ---------------------------------------------------------------- input checks
  private static String opt(String v, int max) {
@@ -224,13 +231,40 @@ public final class ProcurementFormsService {
    if (f.get("address") instanceof String s) item.put("address", s);
    if (f.get("taxNumber") instanceof String s && s.matches("[A-Za-z0-9_.:/-]{1,160}")) item.put("taxRef", s);
    var created = store.create(a, "M21", new OperationsApi.NewItem("SUPPLIER", item, derived(r.commandId(), "supplier")));
-   if (docUntil != null) {
-    FacilitySettings.requireCode(jdbc, a.cell(), a.facility(), "M21", "supplier_document_kinds", "REGISTRATION", "invalid_supplier_document");
-    jdbc.update("INSERT INTO medicuria_operations.procurement_supplier_documents (doc_id,cell_id,facility_id,supplier_id,doc_kind,doc_ref,"
-      + "valid_until,recorded_by) VALUES (?,?,?,?,'REGISTRATION',?,?,?)", UUID.randomUUID(), a.cell(), a.facility(), created.id(),
-      "REG-" + r.commandId().toString().substring(0, 8), java.sql.Date.valueOf(docUntil), a.actor());
-   }
+   registrationDocument(a, created.id(), docUntil, r.commandId());
    return insert(a, "SUPPLIER_REGISTRATION", created.id(), null, f, null, null, true, r.commandId());
+  });
+ }
+ /** Keeps the date of the registration document, when one was given, in the V021 document register. */
+ private void registrationDocument(OperationWorkflow.Actor a, UUID supplierId, java.time.LocalDate until, UUID command) {
+  if (until == null) return;
+  FacilitySettings.requireCode(jdbc, a.cell(), a.facility(), "M21", "supplier_document_kinds", "REGISTRATION", "invalid_supplier_document");
+  jdbc.update("INSERT INTO medicuria_operations.procurement_supplier_documents (doc_id,cell_id,facility_id,supplier_id,doc_kind,doc_ref,"
+    + "valid_until,recorded_by) VALUES (?,?,?,?,'REGISTRATION',?,?,?)", UUID.randomUUID(), a.cell(), a.facility(), supplierId,
+    "REG-" + command.toString().substring(0, 8), java.sql.Date.valueOf(until), a.actor());
+ }
+ /** Registers a supplier that is already in the list without a registration, for example one loaded from the hospital's earlier list. It gets the
+  * same waiting form as a new supplier; no second supplier is made, its status does not change, and approval (supapp) stays a separate step. */
+ public Map<String, Object> registerListedSupplier(OperationWorkflow.Actor a, UUID supplierId, SupplierRegistrationRequest r) {
+  a.require("m21:create");
+  if (r == null) throw new WorkflowViolation("invalid_procurement_form");
+  command(r.commandId());
+  var f = details(opt(r.kind, 240), r.categoryId, opt(r.contact, 160), opt(r.phone, 40), opt(r.email, 160), opt(r.address, 240), opt(r.taxNumber, 60));
+  var docUntil = r.registrationValidUntil == null || r.registrationValidUntil.isBlank() ? null : date(r.registrationValidUntil, "invalid_date");
+  if (docUntil != null) f.put("registrationValidUntil", docUntil.toString());
+  return store.scoped(a, () -> {
+   var prior = replay(a, r.commandId(), "SUPPLIER_REGISTRATION", supplierId);
+   if (prior != null) return prior;
+   supplier(a, supplierId);
+   // Two people pressing at the same time wait for each other here; the second one finds the registration of the first.
+   var item = store.getLocked("M21", supplierId, true);
+   Long registered = jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.procurement_office_forms WHERE cell_id=? AND facility_id=?"
+     + " AND subject_id=? AND form_kind='SUPPLIER_REGISTRATION'", Long.class, a.cell(), a.facility(), supplierId);
+   if (!"SUPPLIER_DRAFT".equals(item.status()) || registered == null || registered > 0) throw new WorkflowViolation("invalid_transition");
+   activeCategory(a, r.categoryId);
+   f.put("name", String.valueOf(item.fields().get("title")));
+   registrationDocument(a, supplierId, docUntil, r.commandId());
+   return insert(a, "SUPPLIER_REGISTRATION", supplierId, null, f, null, null, true, r.commandId());
   });
  }
  /** Edit details (drawn supedit): a new version of the supplier's details; nothing earlier is overwritten. Waits for confirmation
@@ -633,28 +667,39 @@ public final class ProcurementFormsService {
    if (title.length() > 240) title = title.substring(0, 240);
    Map<String, Object> fields = new LinkedHashMap<>();
    fields.put("title", title); fields.put("description", reason); fields.put("currency", cur); fields.put("amountMinor", total);
-   // Cost centre: the requester's department (their stores request unit, M22); the supplier is chosen at the quotation stage.
-   String centre = requesterUnit(a);
+   // Cost centre: the department chosen in the form, otherwise the requester's own (their stores request unit, M22); the supplier is
+   // chosen at the quotation stage. A chosen one must be a department of this hospital or have a budget.
+   String chosen = opt(r.costCentre, 160);
+   if (chosen != null && !Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM medicuria_operations.stock_request_units WHERE cell_id=? AND facility_id=? AND unit_code=? AND active)"
+     + " OR EXISTS(SELECT 1 FROM medicuria_operations.procurement_budgets WHERE cell_id=? AND facility_id=? AND cost_centre=?)", Boolean.class,
+     a.cell(), a.facility(), chosen, a.cell(), a.facility(), chosen))) throw new WorkflowViolation("department_not_found");
+   String centre = chosen != null ? chosen : requesterUnit(a);
    if (centre != null) fields.put("costCentre", centre);
-   var item = store.create(a, "M21", new OperationsApi.NewItem("REQUISITION", fields, derived(r.commandId(), "requisition")));
+   // The requester's own record comes back from the command itself, so the right to read all of procurement is not asked for. A retry after a
+   // lost reply finds it already sent (its lines are frozen then): nothing is written again and the same requisition is answered.
+   var now = store.createOrCurrent(a, "M21", new OperationsApi.NewItem("REQUISITION", fields, derived(r.commandId(), "requisition")));
    List<ProcurementService.LineInput> lines = new ArrayList<>();
-   lines.add(new ProcurementService.LineInput(1, null, r.packs, p1, null, r.stockItemId, null));
-   if (two) lines.add(new ProcurementService.LineInput(2, null, r.packs2, p2, null, r.stockItemId2, null));
-   procurement.recordLines(a, item.id(), new ProcurementService.LinesRequest(lines, derived(r.commandId(), "lines")));
-   // Submitted at once when the requester may submit and a cost centre is known (shortest path); otherwise it stays a draft.
-   var now = item;
-   if (centre != null && a.permissions().contains("m21:submit")) {
-    var cur1 = store.one(a, "M21", item.id());
-    now = "DRAFT".equals(cur1.status()) ? store.transition(a, "M21", item.id(),
-      new OperationsApi.TransitionItem("SUBMIT", cur1.version(), Map.of(), derived(r.commandId(), "submit"))) : cur1;
+   lines.add(new ProcurementService.LineInput(1, null, r.packs, p1, null, r.stockItemId, packUnit(a, r.stockItemId)));
+   if (two) lines.add(new ProcurementService.LineInput(2, null, r.packs2, p2, null, r.stockItemId2, packUnit(a, r.stockItemId2)));
+   if ("DRAFT".equals(now.status())) {
+    procurement.recordLines(a, now.id(), new ProcurementService.LinesRequest(lines, derived(r.commandId(), "lines")));
+    // Submitted at once when the requester may submit and a cost centre is known (shortest path); otherwise it stays a draft.
+    if (centre != null && a.permissions().contains("m21:submit")) now = store.transition(a, "M21", now.id(),
+      new OperationsApi.TransitionItem("SUBMIT", now.version(), Map.of(), derived(r.commandId(), "submit")));
    }
    Map<String, Object> out = new LinkedHashMap<>();
-   out.put("itemId", item.id().toString()); out.put("status", now.status()); out.put("costCentre", centre); out.put("title", title);
+   out.put("itemId", now.id().toString()); out.put("status", now.status()); out.put("costCentre", centre); out.put("title", title);
    out.put("amountMinor", total); out.put("currency", cur); out.put("lines", lines.size());
    return out;
   });
  }
 
+ /** The unit an item is bought in, when its settings turn packs into issue units; null leaves the item's own unit. Without it packs would be received as single pieces. */
+ private String packUnit(OperationWorkflow.Actor a, UUID stockItemId) {
+  var u = jdbc.queryForList("SELECT purchase_unit FROM medicuria_operations.stock_item_profiles WHERE cell_id=? AND facility_id=? AND item_id=?"
+    + " AND pack_factor IS NOT NULL AND btrim(purchase_unit)<>'' AND purchase_unit IS DISTINCT FROM issue_unit", String.class, a.cell(), a.facility(), stockItemId);
+  return u.isEmpty() ? null : u.getFirst();
+ }
  /** The requester's department code (first stores request unit they belong to), or null. */
  private String requesterUnit(OperationWorkflow.Actor a) {
   if (!a.permissions().contains("m22:request")) return null;

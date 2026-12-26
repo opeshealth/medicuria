@@ -11,33 +11,24 @@ import {stashOrder,takeOrder,stashDispense,takeDispense,clearPharmacySelection} 
 import {dispenseStage} from "../apps/web/lib/dashboards/diagnostics.mjs";
 const a="10000000-1111-4111-8111-111111111111",b="20000000-2222-4222-8222-222222222222";
 const entries=[["HEART_RATE","72","/min"],["CONSCIOUSNESS_AVPU","A","{AVPU}"]];
-test("bedside vitals use typed, independent observations and consecutive revisions",()=>{
+test("bedside vitals are one command with typed, independent observations",()=>{
  const draft=prepareBedsideCapture(entries,25,"MANUAL_ENTRY","synthetic-session");
- assert.deepEqual(draft.commands.map(cmd=>cmd.expectedRevision),[25,26,27,28,29,30]);
- assert.equal(draft.commands[0].operation,"observation.capture_numeric");
- assert.equal(draft.commands[3].operation,"observation.capture_categorical");
- assert.equal(draft.commands[0].inputs.observationId,draft.commands[2].inputs.observationId);
- assert.notEqual(draft.commands[0].inputs.observationId,draft.commands[3].inputs.observationId);
- assert.equal(new Set(draft.commands.map(c=>c.commandId)).size,6);
+ assert.equal(draft.commands.length,1);assert.equal(draft.commands[0].expectedRevision,25);
+ const {readings,source}=draft.commands[0].inputs;
+ assert.deepEqual(readings.map(r=>r.kind),["numeric","categorical"]);assert.equal(source,"MANUAL_ENTRY");
+ assert.equal(new Set(readings.map(r=>r.observationId)).size,2);
 });
-test("lost bedside acknowledgement replays the identical command while completed steps stay completed",async()=>{
- const draft=prepareBedsideCapture(entries,5,"MANUAL_ENTRY","synthetic-session");
- const received=new Map();let calls=0;
- const send=async cmd=>{
-  const prior=received.get(cmd.commandId);
-  if(prior)assert.deepEqual(cmd,prior);
-  received.set(cmd.commandId,cmd);
-  if(++calls===3)throw new Error("acknowledgement lost");
-  return Response.json({revision:cmd.expectedRevision+1});
- };
+test("lost bedside acknowledgement replays the identical command",async()=>{
+ const draft=prepareBedsideCapture(entries,5,"MANUAL_ENTRY","synthetic-session"),sent=[];
+ const send=async cmd=>{sent.push(JSON.stringify(cmd));if(sent.length===1)throw new Error("acknowledgement lost");return Response.json({revision:cmd.expectedRevision+1});};
  await assert.rejects(sendBedsideCapture(draft,send,()=>true));
- assert.equal(draft.next,2);
  assert.equal(await sendBedsideCapture(draft,send,()=>true),"complete");
- assert.equal(received.size,6);assert.equal(calls,7);
+ assert.equal(sent.length,2);assert.equal(sent[0],sent[1]);
 });
 test("changing sessions while a write is pending cannot send the next observation",async()=>{
  let current=true,calls=0;
  const draft=prepareBedsideCapture(entries,7,"MANUAL_ENTRY","synthetic-session");
+ draft.commands.push({...draft.commands[0],commandId:a,expectedRevision:8});
  const status=await sendBedsideCapture(draft,async cmd=>{calls++;current=false;return Response.json({revision:cmd.expectedRevision+1});},()=>current);
  assert.equal(status,"interrupted");assert.equal(calls,1);
 });

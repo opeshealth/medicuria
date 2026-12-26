@@ -33,7 +33,7 @@ test("a loader asks unless the right is known to be missing",()=>{
 test("patient names are not asked of the registry without the right",async()=>{
  const id="11111111-1111-4111-8111-111111111111";let asked=0;const got={};
  const get=async()=>{asked++;return {status:200,body:{items:[{patientId:id,legalName:"A"}]}};};
- globalThis.window??={};setViewerAccess({"read.patients":"role"});
+ globalThis.window??={};setViewerAccess({"read.patientNames":"role"});
  await readNamesTogether([id],a=>Object.assign(got,a),{get});
  assert.equal(asked,0);assert.equal(got[id],null);
  setViewerAccess(null);
@@ -91,4 +91,13 @@ test("nobody approves their own overtime, allowance or advance on the server",()
  const body=(file,start)=>{const t=fs.readFileSync(new URL("../services/hr-payroll-core/src/main/java/org/medicuria/hr/"+file,import.meta.url),"utf8"),i=t.indexOf(start);assert.ok(i>0,start);return t.slice(i,t.indexOf("\n public ",i+10));};
  for(const [file,start] of [["TimeService.java","public Reply authorizeOvertime("],["PayrollService.java","public Reply decideAdjustment("]])assert.match(body(file,start),/decider_is_subject/,start);
  assert.match(body("PayRegisterService.java","public Reply decideAdvance("),/notSubject\(x\)/);
+});
+
+test("the emergency page offers arrivals and triage only to the jobs that may record them",()=>{
+ const of=permissions=>featureStatuses({clinical:{ok:true,permissions}});
+ const manager=of(["triage:read","bed:assign"]),nurse=of(["triage:read","triage:intake","triage:emergency-intake","triage:assess"]);
+ for(const r of ["arrivals","emergencyIntake","triageEntry"]){assert.equal(manager["read."+r],"role",r);assert.equal(nurse["read."+r],"available",r);}
+ assert.equal(of(["consultation:arrival"])["read.arrivals"],"available","reception reads the arrivals");
+ const at=f=>web("components/dashboards/triage/emergency/"+f);
+ assert.match(at("EmergencyWorkspace.tsx"),/useMayRead\("arrivals"\)&&/);assert.match(at("EdScreens.tsx"),/useMayRead\("emergencyIntake"\)&&MENUS/);assert.match(at("ed-context.tsx"),/at&&mayTriage&&/);
 });

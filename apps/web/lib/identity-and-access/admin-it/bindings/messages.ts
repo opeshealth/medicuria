@@ -3,6 +3,7 @@
  */
 import {call as operations} from "../../../facility-configuration/api";
 import {stateWord as word} from "../../../../components/reliability/state-words";
+import {noticeKind} from "../../../app-shell/notice-words";
 import {fromThrown,s,row,stateOf,arr,plain,when,type R,type Binding} from "./shared";
 import {opsPost,opsOnce} from "./operations-calls";
 
@@ -38,9 +39,9 @@ export const DELIVERY:Binding={
   const by=new Map(told.map(x=>[s(x.item_id),x]));
   return {ok:true,items:q.map(x=>({...x,_told:by.get(s(x.item_id))??null}))};}catch(e){return fromThrown(e);}},
  map:(r,ctx)=>row(s(r.item_id),r._told?"CLOSED":"FAILED",
-  {msg:plain(r.template_ref),to:word(ctx.lang,r.channel),tries:s(r.delivery_attempts)+(r.max_attempts!=null?" / "+s(r.max_attempts):""),
+  {msg:noticeKind(plain(r.template_ref),ctx.lang),to:word(ctx.lang,r.channel),tries:s(r.delivery_attempts)+(r.max_attempts!=null?" / "+s(r.max_attempts):""),
    err:word(ctx.lang,r.last_error_code),owner:""},
-  {title:plain(r.template_ref)||word(ctx.lang,r.channel),at:s(r.dead_lettered_at??r.created_at),urgent:Boolean(r.escalated_at)&&!r._told,
+  {title:noticeKind(plain(r.template_ref),ctx.lang)||word(ctx.lang,r.channel),at:s(r.dead_lettered_at??r.created_at),urgent:Boolean(r.escalated_at)&&!r._told,
    extra:r._told?[[ctx.lang==="fr"?"Informé autrement":"Told another way",s((r._told as R).how)]]:undefined,
    log:r._told?[{at:when((r._told as R).recorded_at,ctx.lang),by:ctx.who((r._told as R).actor_id),what:ctx.lang==="fr"?"Informé autrement":"Told another way",
      note:s((r._told as R).how)}]:[]}),

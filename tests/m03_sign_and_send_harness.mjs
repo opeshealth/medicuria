@@ -121,7 +121,7 @@ export function syntheticHospital({points=ONE,arrivals=[],canSend=true,sign,send
     if(body.action==="ASSESSMENT_NARRATIVE")state.narrative=body.text;
     if(body.action==="ESCALATION_RAISED")state.escalated=true;
     if(body.action==="MEASUREMENT_DECLINED")state.declined.push({code:body.text,reason:body.rationale});
-    if(body.action==="OBSERVATION_RECORD")state.observations.push({...body.observation,replaces:null,replacedBy:null});
+    if(body.action==="OBSERVATION_SET")state.observations.push(...body.observations.map(o=>({...o,replaces:null,replacedBy:null})));
     state.revision++;return json(res,200,{revision:state.revision,eventDigest:DIGEST,replay:false});
    }
    state.signs.push(text);
@@ -199,7 +199,7 @@ export async function runSignAndSendCases(openPage,{log=console.log,only=null}={
     needPoint:"Choose the consultation point to send the patient to.",pointClosed:"That consultation point is closed. Choose another.",
     staleGone:"This patient is no longer in your triage queue: someone else has signed or moved the record. Nothing was recorded from this screen.",
     inConsultation:"Already with the doctor.",alreadyConsulted:"This visit has already been seen by a doctor.",moved:`${NAME} was moved to Outpatient room 2.`,move:"Move to this point",
-    resume:"Triage",triagedToday:"Triaged today (1)",room1:"Outpatient room 1",triageCard:"Sign triage",waitingAt:"Waiting for the doctor at Outpatient room 1",cashier:"Waiting for payment at the cashier",outCashier:"Waiting for payment at the cashier.",noAction:"Nothing to do",
+    resume:"Triage",triagedToday:"Triaged today (1)",room1:"Outpatient room 1",triageCard:"Sign and send to the doctor",waitingAt:"Waiting for the doctor at Outpatient room 1",cashier:"Waiting for payment at the cashier",outCashier:"Waiting for payment at the cashier.",noAction:"Nothing to do",
     signedOut:"1 patient with a signed assessment is not in a doctor's queue.",listNotInQueue:"Not in a doctor's queue",listUnsure:"Not in a doctor's queue: not sent, or waiting for payment",
     whereNotSure:`${NAME} is not in a doctor's queue: not sent yet, or waiting for payment.`,
     whereUnread:"Where the patient is could not be checked. Check again, or look at the signed assessments on the triage queue.",checkAgain:"Check again",
@@ -215,7 +215,7 @@ export async function runSignAndSendCases(openPage,{log=console.log,only=null}={
     needPoint:"Choisissez le point de consultation où envoyer le patient.",pointClosed:"Ce point de consultation est fermé. Choisissez-en un autre.",
     staleGone:"Ce patient n'est plus dans votre file de triage : quelqu'un d'autre a signé ou déplacé le dossier. Rien n'a été enregistré depuis cet écran.",
     inConsultation:"Déjà avec le médecin.",alreadyConsulted:"Cette visite a déjà été vue par un médecin.",moved:`${NAME} a été déplacé vers Salle de consultation 2.`,move:"Déplacer vers ce point",
-    resume:"Trier",triagedToday:"Triés aujourd’hui (1)",room1:"Salle de consultation 1",triageCard:"Signer le triage",waitingAt:"En attente du médecin : Salle de consultation 1",cashier:"En attente de paiement à la caisse",outCashier:"En attente de paiement à la caisse.",noAction:"Rien à faire",
+    resume:"Trier",triagedToday:"Triés aujourd’hui (1)",room1:"Salle de consultation 1",triageCard:"Signer et envoyer au médecin",waitingAt:"En attente du médecin : Salle de consultation 1",cashier:"En attente de paiement à la caisse",outCashier:"En attente de paiement à la caisse.",noAction:"Rien à faire",
     signedOut:"1 patient dont l'évaluation est signée n'est dans la file d'aucun médecin.",listNotInQueue:"Dans la file d'aucun médecin",listUnsure:"Dans la file d'aucun médecin : pas envoyé, ou en attente de paiement",
     whereNotSure:`${NAME} n'est dans la file d'aucun médecin : pas encore envoyé, ou en attente de paiement.`,
     whereUnread:"L'emplacement du patient n'a pas pu être vérifié. Vérifiez de nouveau, ou consultez les évaluations signées dans la file de triage.",checkAgain:"Vérifier de nouveau",
@@ -534,7 +534,8 @@ export async function runSignAndSendCases(openPage,{log=console.log,only=null}={
      assert.equal(await c.ask("__t.type('m03-s03-temperature','39.1')"),"ok");
      await c.press("form button",t.save);
      await c.until("(e=>!!e&&__t.norm(e.textContent)==="+JSON.stringify(t.saved)+")(document.querySelector('#m03-s03-sign [role=status]'))","Saved, said in the sign card");
-     assert.equal(await c.ask("document.activeElement===document.querySelector('#m03-s03-sign [role=status]')"),true,"focus is on the confirmation");
+     // The page moves the focus one frame after the words are shown, so this waits for it.
+     await c.until("document.activeElement===document.querySelector('#m03-s03-sign [role=status]')","focus on the confirmation");
      assert.ok((await c.ask("__t.norm(document.querySelector('[data-m03-recorded-sign=BODY_TEMPERATURE]').innerText)")).includes(t.temp("39.1")),"the saved value is on screen when Saved is said");
      assert.equal(c.state.commands.length,1);
      await c.filledIs([t.signSend],"signing is the next step");

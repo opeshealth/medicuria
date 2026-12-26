@@ -132,7 +132,7 @@ public final class ClinicalCaseCore {
     }
     /** Takes back a planned or signed discharge; reached only through M04 (StayVisits), which checks the bed, the outcome and the right. */
     static final String CANCEL_DISCHARGE="encounter.cancel_discharge";
-    private static final Set<String> WRITES_IN_STAY=Set.of("note.create_draft","observation.capture_numeric","observation.capture_text","observation.capture_categorical","observation.capture_correction","observation.create_set");
+    private static final Set<String> WRITES_IN_STAY=Set.of("note.create_draft","observation.capture_numeric","observation.capture_text","observation.capture_categorical","observation.capture_correction","observation.create_set",VitalSignsSet.OPERATION);
     /** A new note: the visit is open, or it was a stay (the notes about its end are often written afterwards). */
     static boolean takesNotes(State s){return s.stage==Stage.ACTIVE||s.stage==Stage.DISCHARGE_PLANNED||s.stage==Stage.DISCHARGED&&s.stayUntil!=null;}
     /** A new measurement taken at {@code at} (null for a set): the visit is open, or it was measured before the patient left the bed. */

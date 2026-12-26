@@ -225,4 +225,77 @@ final class ObservationAdmissionTest {
   var again=gw.command(who(A),proof(A),scope,cmd,"observation.capture_numeric",in,NOW);
   assertTrue(again.replay());assertEquals(first.revision(),again.revision());assertTrue(rec.quarantined.isEmpty());
  }
+ // ------------------------------------------------------------------------------------------------ one set of vital signs, one command
+ /** The inputs of a set exactly as they arrive: through the decoder of the HTTP boundary. Each reading is code, value and optional context. */
+ private static Map<String,String> set(UUID[] ids,String source,String... codeValue){
+  var rows=new StringJoiner(",");
+  for(int i=0;i<codeValue.length;i++){
+   String[] x=codeValue[i].split("=");
+   rows.add("{\"observationId\":\""+ids[i]+"\",\"kind\":\""+(x[0].equals("AVPU")?"categorical":"numeric")+"\",\"code\":\""+x[0]+"\",\"unit\":\"u\",\"value\":\""+x[1]+"\""
+    +(x.length>2?",\"context\":\""+x[2]+"\"":"")+"}");
+  }
+  String json="{\"commandId\":\""+UUID.randomUUID()+"\",\"expectedRevision\":0,\"operation\":\"observation.capture_vitals\",\"inputs\":{\"measuredAt\":\""+NOW.minusSeconds(5)
+   +"\",\"source\":\""+source+"\",\"readings\":["+rows+"]}}";
+  return org.medicuria.longitudinal.LongitudinalStrictJson.decode(json.getBytes(java.nio.charset.StandardCharsets.UTF_8)).inputs();
+ }
+ private static UUID[] ids(int n){var out=new UUID[n];for(int i=0;i<n;i++)out[i]=UUID.randomUUID();return out;}
+ private static final String VITALS="observation.capture_vitals";
+
+ @Test void aSetOfVitalSignsIsOneStepOfTheRecordAndARepeatStoresNothingTwice(){
+  var store=new Store(scope);var rec=new Recorder();var gw=gateway(store,withPolicies(),rec);
+  long before=store.current.revision;int events=store.current.events.size();var ids=ids(3);
+  var in=set(ids,"MANUAL_ENTRY:NEWS2=2","PULSE=80=sitting","TEMP=37.2","AVPU=A");
+  var cmd=new Command(UUID.randomUUID(),before,NOW);
+  var first=gw.command(who(A),proof(A),scope,cmd,VITALS,in,NOW);
+  assertEquals(before+1,first.revision());assertEquals(events+1,store.current.events.size(),"one press, one event");
+  assertEquals(3,store.current.observations.size());
+  for(UUID id:ids){
+   var o=store.current.observations.get(id);
+   assertEquals(Observation.Status.PENDING,o.status,"waits for verification, as after the single steps");
+   assertEquals("MANUAL_ENTRY:NEWS2=2",o.metadata.get("evidence-source"));assertEquals("NOT_EVALUATED",o.metadata.get("system:interpretation"));
+  }
+  assertEquals("sitting",store.current.observations.get(ids[0]).context);assertEquals("categorical",store.current.observations.get(ids[2]).kind);
+  var again=gw.command(who(A),proof(A),scope,cmd,VITALS,in,NOW);
+  assertTrue(again.replay());assertEquals(first.revision(),again.revision());assertEquals(3,store.current.observations.size());
+  assertTrue(ClinicalCaseCore.auditValid(store.current));
+ }
+ @Test void aRefusedReadingRefusesTheWholeSet(){
+  var store=new Store(scope);var rec=new Recorder();var gw=gateway(store,withPolicies(),rec);long before=store.current.revision;
+  assertThrows(IllegalArgumentException.class,()->send(gw,store,A,VITALS,set(ids(2),"MANUAL_ENTRY","PULSE=80","TEMP=warm")));
+  var one=UUID.randomUUID();
+  assertThrows(IllegalArgumentException.class,()->send(gw,store,A,VITALS,set(new UUID[]{one,one},"MANUAL_ENTRY","PULSE=80","TEMP=37")),"one id, two readings");
+  assertThrows(IllegalArgumentException.class,()->send(gw,store,A,VITALS,set(ids(1),"DEVICE_VERIFIED","PULSE=80")),"a device claim needs its own proof");
+  assertThrows(IllegalArgumentException.class,()->set(ids(21),"MANUAL_ENTRY",Collections.nCopies(21,"PULSE=80").toArray(String[]::new)),"a set is bounded");
+  assertThrows(IllegalArgumentException.class,()->set(ids(1),"MANUAL_ENTRY","PULSE=80=a\\u001fb"),"the separators cannot be written by a client");
+  var noWrite=new TrustedAccessContext(TENANT,FACILITY,B,Set.of("observation.read"),Set.of(PATIENT));
+  assertThrows(SecurityException.class,()->gw.command(noWrite,proof(B),scope,new Command(UUID.randomUUID(),before,NOW),VITALS,set(ids(1),"MANUAL_ENTRY","PULSE=80"),NOW));
+  assertEquals(before,store.current.revision);assertTrue(store.current.observations.isEmpty());
+ }
+ @Test void heldReadingsAreNamedAndNothingOfTheSetIsRecorded(){
+  var store=new Store(scope);var rec=new Recorder();var gw=gateway(store,withPolicies(policy(PolicyKind.PLAUSIBILITY,"0","100",null,null)),rec);
+  long before=store.current.revision;var ids=ids(3);var in=set(ids,"MANUAL_ENTRY","PULSE=80","TEMP=370","RATE=16");
+  var cmd=new Command(UUID.randomUUID(),before,NOW);
+  var held=assertThrows(ObservationAdmissionGuard.SetHeld.class,()->gw.command(who(A),proof(A),scope,cmd,VITALS,in,NOW));
+  assertEquals(List.of(ids[1]),held.observations());assertTrue(held.problem().contains("\"observation_set_held\"")&&held.problem().contains(ids[1].toString()));
+  assertEquals(before,store.current.revision);assertTrue(store.current.observations.isEmpty());
+  var q=rec.quarantined.getFirst();
+  assertEquals(1,rec.quarantined.size());assertEquals("observation.capture_numeric",q.operation());assertEquals("370",q.inputs().get("value"));assertEquals("IMPLAUSIBLE_VALUE",q.reasonCode());
+  // the same request after a lost answer: the held reading keeps its command, so the store keeps one row
+  assertThrows(ObservationAdmissionGuard.SetHeld.class,()->gw.command(who(A),proof(A),scope,cmd,VITALS,in,NOW));
+  assertEquals(q.commandId(),rec.quarantined.get(1).commandId());assertEquals(q.inputs(),rec.quarantined.get(1).inputs());
+  // the reviewed item goes back in like any single reading
+  gw.reenterReleased(who(A),proof(A),scope,new Command(q.commandId(),before,NOW),q.operation(),q.inputs(),NOW);
+  assertEquals(1,store.current.observations.size());
+ }
+ @Test void everyCriticalReadingOfASetRaisesItsAlertInTheSameStep(){
+  var store=new Store(scope);var rec=new Recorder();var gw=gateway(store,withPolicies(policy(PolicyKind.CRITICAL,"40","130",null,null)),rec);
+  var ids=ids(3);long before=store.current.revision;rec.storeDown=true;
+  assertThrows(SourceUnavailableException.class,()->send(gw,store,A,VITALS,set(ids,"MANUAL_ENTRY","PULSE=30","TEMP=80","RATE=180")));
+  assertEquals(before,store.current.revision,"no value without its alert");
+  rec.storeDown=false;send(gw,store,A,VITALS,set(ids,"MANUAL_ENTRY","PULSE=30","TEMP=80","RATE=180"));
+  assertEquals(List.of("LOW","HIGH"),rec.notices.stream().map(ObservationAlert::direction).toList());
+  assertEquals(List.of(ids[0],ids[2]),rec.notices.stream().map(ObservationAlert::observation).toList());
+  assertEquals("CRITICAL_LOW",store.current.observations.get(ids[0]).metadata.get("system:interpretation"));
+  assertEquals("NO_CRITICAL_LIMIT_BREACHED",store.current.observations.get(ids[1]).metadata.get("system:interpretation"));
+ }
 }

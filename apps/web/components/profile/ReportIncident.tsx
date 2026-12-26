@@ -16,7 +16,7 @@ const texts={
 } as const;
 const EMPTY={category:"",severity:"",place:"",description:"",immediateAction:"",hideReporter:false};
 /** Any member of staff reports an incident. The same text keeps the same command id, so pressing again after a lost answer files one report. */
-export function ReportIncident(){
+export function ReportIncident({className="button-secondary"}:{className?:string}){
  const [lang]=useShellLanguage(),t=texts[lang];
  const [open,setOpen]=useState(false),[form,setForm]=useState(EMPTY),[busy,setBusy]=useState(false),[said,setSaid]=useState<{text:string;ok:boolean}|null>(null);
  const intent=useRef<{key:string;id:string}|null>(null);
@@ -34,7 +34,7 @@ export function ReportIncident(){
    else setSaid({text:incidentRefusal(r.error,lang)??(r.status===403?t.refused:t.failed),ok:false});
   }finally{setBusy(false);}
  };
- return <div><button type="button" className="button-secondary" onClick={()=>{setSaid(null);setOpen(true);}}><CircleAlert aria-hidden="true"/>{t.open}</button>
+ return <div><button type="button" className={className} onClick={()=>{setSaid(null);setOpen(true);}}><CircleAlert aria-hidden="true"/>{t.open}</button>
   <InFrontDialog open={open} onClose={()=>setOpen(false)} title={t.open} icon={CircleAlert} lang={lang} busy={busy} saved={said?.ok===true}>{open&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void send();}}>
    <label>{t.kind+" *"}<select value={form.category} aria-required="true" onChange={e=>set({category:e.target.value})}><option value="">{t.choose}</option>{INCIDENT_CATEGORIES.map(c=><option key={c.code} value={c.code}>{c[lang]}</option>)}</select></label>
    <label>{t.harm+" *"}<select value={form.severity} aria-required="true" onChange={e=>set({severity:e.target.value})}><option value="">{t.choose}</option>{INCIDENT_SEVERITIES.map(c=><option key={c.code} value={c.code}>{c[lang]}</option>)}</select></label>

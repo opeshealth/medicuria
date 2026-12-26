@@ -2,7 +2,7 @@
 import {serverMessage} from "../clinical/server-message.ts";
 export type Locale="en"|"fr";
 export type PrintKind="ORIGINAL"|"COPY"|"REPRINT";
-export type ArchiveRow={itemId:string;title:string;status:string;itemVersion:number;documentVersion:number|null;language:Locale|null;
+export type ArchiveRow={itemId:string;title:string;/** The patient the document is about, when it was written for one. */patientRef?:string|null;status:string;itemVersion:number;documentVersion:number|null;language:Locale|null;
  contentDigest:string|null;signatureRef:string|null;signedAt:string|null;
  accessScope:{facilityId:string;readPermission:string;printPermission:string;canPrint:boolean};
  retentionCode:string|null;retentionPeriodMonths:number|null;retentionCodeStatus:string|null;retentionBasisRef:string|null;retentionReviewAt:string|null;

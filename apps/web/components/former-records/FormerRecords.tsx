@@ -44,7 +44,9 @@ export function FormerRecords(){
  const [rows,setRows]=useState<Read<FormerPage>>({phase:"loading"});
  // Every row found, read on request for paper or a file; dropped as soon as the question changes.
  const [whole,setWhole]=useState<FormerRow[]|null>(null),[progress,setProgress]=useState<[number,number]|null>(null),[broken,setBroken]=useState(false);
- const job=useRef<AbortController|null>(null);
+ const job=useRef<AbortController|null>(null),output_=useRef<HTMLDivElement>(null);
+ // The rows were read because the person asked to print: the print panel opens by itself, without a second press.
+ useEffect(()=>{if(whole)output_.current?.querySelector<HTMLButtonElement>("button[aria-haspopup=dialog]")?.click();},[whole]);
 
  useEffect(()=>{
   const c=new AbortController();setSets({phase:"loading"});
@@ -137,7 +139,7 @@ export function FormerRecords(){
     {filters}
     {body()}
    </div>
-   <div className="listtools">{output()}</div></>}
+   <div className="listtools" ref={output_}>{output()}</div></>}
  </StockShell>;
 }
 function Failed({text,retry,onRetry}:{text:string;retry:string;onRetry:()=>void}){

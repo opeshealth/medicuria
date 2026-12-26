@@ -2373,7 +2373,7 @@
   "/api/v1/clinical/adt/encounters/{encounterId}/stay-details": {
    "get": {
     "operationId": "getStayDetails",
-    "summary": "V820 stay details of a stay that holds a bed (admission reason, responsible doctor, diet, allergies, resuscitation status) and the stay history newest first, at most 200 (nursing_task:read, nursing_task:perform or medication:prescribe, and bed:read; RLS). A stay without a bed yet is found through its open encounter (planned, active or discharge planned); its patient must be in the caller's care scope.",
+    "summary": "V820 stay details of a stay that holds a bed (admission reason, responsible doctor, diet, allergies, resuscitation status) and the stay history newest first, at most 200 (nursing_task:read, nursing_task:perform or medication:prescribe, and bed:read; RLS). A stay without a bed yet is found through its open encounter (planned, active or discharge planned); its patient must be in the caller's care scope. requestedReason is what the doctor wrote when asking for the admission (V1163), null when nobody asked; pages show it while the ward has written no reason of its own.",
     "responses": {
      "200": {
       "description": "Summary and history",
@@ -2386,6 +2386,7 @@
           "patientId",
           "revision",
           "details",
+          "requestedReason",
           "history",
           "historyTruncated"
          ],
@@ -2457,6 +2458,13 @@
              "format": "date-time"
             }
            }
+          },
+          "requestedReason": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "maxLength": 1000
           },
           "history": {
            "type": "array",

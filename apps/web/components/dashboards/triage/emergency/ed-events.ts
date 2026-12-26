@@ -10,6 +10,8 @@ import {csrfHeader} from "../../../../lib/clinical-bff";
 import {uuidV4} from "../../../../lib/uuid";
 import {alertOutcome,type AlertOutcome} from "../../../../lib/alert-outcome";
 
+/** Who came with the patient, as written at the arrival. */
+export type EdCompanion={name:string;relationship:string|null;phone:string|null};
 export type EdEvent={eventId:string;caseId:string;patientId:string;kind:"ARRIVAL_MODE"|"STAGE"|"OBS_BED"|"OBS_REVIEW"|"OUTCOME"|"DOCUMENT"|"CARE_NOTE"|"ESCALATION"|"SECOND_OPINION"|"OUTCOME_CONFIRMED"|"HANDOVER_SENT"|"HANDOVER_ACCEPTED"|"MORTUARY_SENT"|"POLICE_CASE";code:string|null;note:string|null;recordedBy:string;recordedAt:string;
  /** V1169: the receiver of a hand-off, the mortuary seal, and when the next observation review is due. */
  party?:string|null;sealNumber?:string|null;dueAt?:string|null};
@@ -67,7 +69,7 @@ export function useBoard(enabled=true){
  return useRead<EdBoard>(enabled?base+"board":null,d=>Array.isArray(d.cases)?d as unknown as EdBoard:null);
 }
 export function useCaseEvents(caseId:string|null){
- return useRead<{events:EdEvent[];eventsNotShown:number}>(caseId?base+"cases/"+caseId+"/events":null,d=>Array.isArray(d.events)?d as unknown as {events:EdEvent[];eventsNotShown:number}:null);
+ return useRead<{events:EdEvent[];eventsNotShown:number;companion?:EdCompanion|null}>(caseId?base+"cases/"+caseId+"/events":null,d=>Array.isArray(d.events)?d as unknown as {events:EdEvent[];eventsNotShown:number;companion?:EdCompanion|null}:null);
 }
 export function useEdSettings(enabled=true){
  return useRead<EdSettings>(enabled?base+"settings":null,d=>d.settings&&typeof d.settings==="object"?d.settings as EdSettings:null,300000);
@@ -141,6 +143,12 @@ export const KIND_WORDS:Record<EdEvent["kind"],Bi>={ARRIVAL_MODE:["Arrival mode"
  HANDOVER_SENT:["Handover sent","Transmission envoyée"],HANDOVER_ACCEPTED:["Handover accepted","Transmission acceptée"],MORTUARY_SENT:["Sent to mortuary","Envoyé à la morgue"],POLICE_CASE:["Police case","Cas de police"]};
 export const SEX_KEYS:[string,Bi][]=[["MALE",["Male","Homme"]],["FEMALE",["Female","Femme"]],["NOT_RECORDED",["Not recorded","Non renseigné"]]];
 export const word=(w:Record<string,Bi>,code:string|null|undefined,fr:boolean)=>code?(w[code]?w[code][fr?1:0]:code):"—";
+/** What was planned for this observation: the last plan written with a bed since the observation began; a later change of bed without a plan keeps it. */
+export function observationPlan(events:readonly {kind:string;code?:string|null;note?:string|null}[]):string|null{
+ let plan:string|null=null;
+ for(const e of events){if(e.kind==="STAGE"&&e.code!=="OBSERVATION")plan=null;else if(e.kind==="OBS_BED"&&e.note)plan=e.note;}
+ return plan;
+}
 /** The refusal words of the event service. */
 export function refusalText(code:string,fr:boolean):string{
  const m:Record<string,Bi>={own_handover:["Somebody else accepts the handover you sent.","Une autre personne accepte la transmission que vous avez envoyée."],

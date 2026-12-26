@@ -35,6 +35,8 @@
 .root button:focus-visible,.root a:focus-visible,.root input:focus-visible,.root select:focus-visible,.root textarea:focus-visible,.dialog button:focus-visible,.dialog input:focus-visible,.dialog select:focus-visible,.dialog textarea:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 .edge td:first-child{border-left:3px solid var(--danger)}
 .dialog{border:1px solid var(--border-strong);border-radius:8px;padding:18px;width:min(640px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;background:var(--surface);color:var(--text)}
+/* The drawn reset (.dw-9 *) takes the margins away, which put every HR form in the top left corner: centred again. */
+.dialog.dialog{margin:auto}
 .dialog::backdrop{background:var(--overlay)}
 .dialog.wide{width:min(900px,calc(100vw - 24px))}
 .dialog form{margin:0}

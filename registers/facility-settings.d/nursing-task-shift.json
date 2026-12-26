@@ -1,0 +1,55 @@
+[
+ {
+  "key": "workflowRules.nursing.task_without_verified_shift",
+  "module": "M10",
+  "labelEn": "A nursing task goes on without a published shift",
+  "labelFr": "Une tâche infirmière est possible sans service publié",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/nursing.task_without_verified_shift",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Default on, so that nursing work never stops while the roster is empty or cannot be read; the shift is recorded when there is one, and the task keeps what the roster answered when there is none. A hospital that publishes every roster may switch it off. Never a setting: a person whom HR has suspended, who has left or whose licence has run out is refused in both cases, and a task that needs verification is verified by a different person. Enforced by the service and, for the assignment and the outcome, by the database (V1455). Changing this rule is audited (author, time and reason are kept with every version).",
+  "table": "clinical_workflow_rules",
+  "state": "form_here",
+  "clinical": false,
+  "helpEn": "On (default): a nurse without a published shift may be given a task, take it, and record it as done or not done. Off: a published shift is needed.",
+  "helpFr": "Activé (défaut) : un infirmier sans service publié peut recevoir une tâche, la prendre et la noter faite ou non faite. Désactivé : un service publié est nécessaire.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "nursing_task_without_verified_shift",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "key": "nursing.task_without_verified_shift"
+    }
+   }
+  }
+ }
+]

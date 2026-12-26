@@ -12,7 +12,8 @@ import {Field,FormActions,FormError,FormSection,Panel,StateMessage} from "../das
 import type {Locale} from "./text";
 
 type Mode="THREE_JOBS"|"MEDICAL_DIRECTORS";
-type Values={competencyMaxDays:number;approvalMaxDays:number;rulePackageApproval:Mode;revision:number};
+type Decider="MEDICAL_DIRECTOR"|"HOSPITAL_DIRECTOR"|"EITHER";
+type Values={/** Absent from a service of an earlier release. */governanceDecider?:Decider;competencyMaxDays:number;approvalMaxDays:number;rulePackageApproval:Mode;revision:number};
 const W={
  en:{title:"Clinical rules and reviews",sub:"Who writes and approves the prescribing rule package, and how long reviews stay valid. The writer and the two reviewers are always three different people.",
   loading:"Reading the clinical settings",failed:"The clinical settings could not be read.",denied:"Your job cannot read these settings. The hospital director, the facility administrator or the IT administrator can.",
@@ -26,12 +27,12 @@ const within=(v:string,max:number)=>/^[0-9]{1,4}$/.test(v)&&Number(v)>=1&&Number
 export function GovernanceSettingsForm({locale}:{locale:Locale}){
  const t=W[locale];
  const [read,setRead]=useState<Values|"loading"|"denied"|"failed">("loading");
- const [mode,setMode]=useState<Mode>("THREE_JOBS"),[approval,setApproval]=useState(""),[competency,setCompetency]=useState("");
+ const [mode,setMode]=useState<Mode>("THREE_JOBS"),[decider,setDecider]=useState<Decider|undefined>(),[approval,setApproval]=useState(""),[competency,setCompetency]=useState("");
  const [busy,setBusy]=useState(false),[msg,setMsg]=useState<{ok:boolean;text:string}|null>(null);
  const load=useCallback(async()=>{
   const r=await call<Values>("GET","governance/settings");
   if(!r.ok){setRead(r.status===401||r.status===403?"denied":"failed");return;}
-  setRead(r.data);setMode(r.data.rulePackageApproval);setApproval(String(r.data.approvalMaxDays));setCompetency(String(r.data.competencyMaxDays));
+  setRead(r.data);setMode(r.data.rulePackageApproval);setDecider(r.data.governanceDecider);setApproval(String(r.data.approvalMaxDays));setCompetency(String(r.data.competencyMaxDays));
  },[]);
  // eslint-disable-next-line react-hooks/set-state-in-effect -- reads the service; state is set after the answer
  useEffect(()=>{void load();},[load]);
@@ -41,16 +42,17 @@ export function GovernanceSettingsForm({locale}:{locale:Locale}){
  const ready=within(approval,366)&&within(competency,1096);
  const submit=async(e:FormEvent)=>{
   e.preventDefault();if(busy||!ready)return;setBusy(true);setMsg(null);
-  const r=await call<Values>("POST","governance/settings",{body:{competencyMaxDays:Number(competency),approvalMaxDays:Number(approval),expectedRevision:read.revision,rulePackageApproval:mode}});
+  const r=await call<Values>("POST","governance/settings",{body:{competencyMaxDays:Number(competency),approvalMaxDays:Number(approval),expectedRevision:read.revision,rulePackageApproval:mode,...(decider?{governanceDecider:decider}:{})}});
   setBusy(false);
   if(r.ok){setMsg({ok:true,text:t.saved});await load();return;}
   if(r.code==="stale_version"){setMsg({ok:false,text:t.stale});await load();return;}
-  setMsg({ok:false,text:r.status===401||r.status===403?t.notAllowed:translate(locale,errorKey(r.code))});
+  setMsg({ok:false,text:r.code!=="own_access_forbidden"&&(r.status===401||r.status===403)?t.notAllowed:translate(locale,errorKey(r.code))});
  };
  return <Panel title={t.title} description={t.sub}>
   <form className="form-stack" noValidate onSubmit={e=>void submit(e)} data-governance-settings-form>
    <FormSection legend={t.title} columns={2}>
     <Field lang={locale} label={translate(locale,"gv.rulePackage")} required wide><select id="governance-setting-rule-package" value={mode} onChange={e=>setMode(e.target.value as Mode)}><option value="THREE_JOBS">{translate(locale,"gv.rulePackage.THREE_JOBS")}</option><option value="MEDICAL_DIRECTORS">{translate(locale,"gv.rulePackage.MEDICAL_DIRECTORS")}</option></select></Field>
+    {decider&&<Field lang={locale} label={translate(locale,"gv.decider")} required wide><select id="governance-setting-decider" value={decider} onChange={e=>setDecider(e.target.value as Decider)}><option value="MEDICAL_DIRECTOR">{translate(locale,"gv.decider.MEDICAL_DIRECTOR")}</option><option value="HOSPITAL_DIRECTOR">{translate(locale,"gv.decider.HOSPITAL_DIRECTOR")}</option><option value="EITHER">{translate(locale,"gv.decider.EITHER")}</option></select></Field>}
     <Field lang={locale} label={translate(locale,"gv.maxApproval")} required><input type="text" inputMode="numeric" maxLength={3} autoComplete="off" value={approval} onChange={e=>setApproval(e.target.value.trim())}/></Field>
     <Field lang={locale} label={translate(locale,"gv.maxCompetency")} required><input type="text" inputMode="numeric" maxLength={4} autoComplete="off" value={competency} onChange={e=>setCompetency(e.target.value.trim())}/></Field>
    </FormSection>

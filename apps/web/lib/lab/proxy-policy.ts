@@ -82,9 +82,11 @@ export type LabModuleState="enabled"|"module_not_authorized";
 export function labModuleState(env:Record<string,string|undefined>):LabModuleState{
  return env.MEDICURIA_M11_ENABLED==="true"&&typeof env.MEDICURIA_M11_AUTHORIZATION_REF==="string"&&REF.test(env.MEDICURIA_M11_AUTHORIZATION_REF)?"enabled":"module_not_authorized";
 }
+/** Two to 20 order numbers with commas between them (results/first/...): longer than any other part of an address. */
+const ORDER_LIST=new RegExp("^"+U+"(?:,"+U+"){1,19}$");
 export function validSegments(parts:unknown):parts is string[]{
  return Array.isArray(parts)&&parts.length>=1&&parts.length<=4&&
-  parts.every(x=>typeof x==="string"&&x.length>0&&x.length<=80&&/^[a-zA-Z0-9_-]+$/.test(x));
+  parts.every(x=>typeof x==="string"&&(x.length>0&&x.length<=80&&/^[a-zA-Z0-9_-]+$/.test(x)||ORDER_LIST.test(x)));
 }
 export function policy(method:"GET"|"POST",route:string){return (method==="GET"?GET_ROUTES:POST_ROUTES).some(r=>r.test(route));}
 export function upstreamRoute(route:string){return LAB_UPSTREAM_BASE+route;}

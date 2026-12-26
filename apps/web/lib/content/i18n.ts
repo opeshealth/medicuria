@@ -104,6 +104,14 @@ const en = {
  "gv.rulePackage.MEDICAL_DIRECTORS": "Medical directors only",
  "err.rule_package_medical_directors_only": "At this hospital only the medical directors write and approve the rule package. Ask a medical director.",
  "err.invalid_rule_package_approval": "Choose who writes and approves the rule package.",
+ "gv.decider": "Who decides the clinical governance reviews",
+ "gv.decider.MEDICAL_DIRECTOR": "Medical director",
+ "gv.decider.HOSPITAL_DIRECTOR": "Hospital director",
+ "gv.decider.EITHER": "Medical director or hospital director",
+ "gv.waits": "This review waits for the decision of",
+ "err.invalid_governance_decider": "Choose who decides the clinical governance reviews.",
+ "err.decider_other_job": "The hospital chose another job for this decision. Nothing was changed.",
+ "err.own_access_forbidden": "This choice would give you the decision yourself. Another administrator must make it.",
  "gv.title": "Clinical module governance",
  "gv.note": "Each module version needs its own review by a competent person who did not write it. Nothing here is approved by default, and this page does not open a module.",
  "gv.module": "Module",
@@ -139,6 +147,12 @@ const en = {
  "tm.effective": "Effective version", "tm.noVersion": "No published version", "tm.rejectedImports": "{n} rejected imports", "tm.concepts": "Concepts",
  "tm.labelEn": "English label", "tm.labelFr": "French label", "tm.synonyms": "Synonyms", "tm.children": "Narrower concepts",
  "tm.ancestors": "Broader concepts", "tm.mappings": "Approved mappings", "tm.select": "Select a code system, then a concept.", 
+ "tm.usual": "Fill in the usual list", "tm.usualSource": "Usual list, to be confirmed by the hospital",
+ "tm.usualAdded": "Every published code is kept. {count} usual codes are added at the end. Read the list, then press Verify and import.", "tm.usualNothing": "This list already holds every usual code. There is nothing to publish.",
+ "pk.fromActive": "Start from the version in force", "pk.fromActiveDone": "Version {version} of {key} is loaded completely: {rules} rules, {cases} test cases, {codes} codes, {groups} route groups. Change only what must change.",
+ "pk.fromActiveNone": "No rule package is in force at this hospital.", "pk.fromActiveChoose": "More than one rule package is in force. Select one in the list first.",
+ "pk.usual": "Add the usual units, routes and times", "pk.usualDone": "The usual units, routes, times and route groups are added. What was there is unchanged. Read them before you create the package.",
+ "pk.usualSome": "Added what is published. A list of units, routes or times is still missing or incomplete: publish it under Terminology, then press again.", "pk.usualNone": "Nothing added: publish the lists of units, routes and times under Code systems first.",
  "tm.import": "Import a new version", "tm.versionLabel": "Version label", "tm.effectiveFrom": "Effective from", "tm.provenance": "Source and provenance",
  "tm.csv": "Concepts (CSV: code,status,displayEn,displayFr,parent,synonyms separated by ;)", "tm.checksum": "Computed checksum (SHA-256)",
  "tm.importAction": "Verify and import", "tm.newSystem": "Register a code system", "tm.uri": "System URI", "tm.name": "Name", "tm.licensing": "Licensing",
@@ -203,7 +217,12 @@ const en = {
  "ac.check": "Check impact (dry run)", "ac.activate": "Activate", "ac.rollback": "Roll back", "ac.rollbackReason": "Reason for rollback", "ac.canActivate": "Ready to activate",
  "ac.blocked": "Blocked", "ac.blockers": "Blockers", "ac.currentlyActive": "Currently active version", "ac.none": "Nothing is active.",
  "ac.noImpact": "Run the impact check first.", "ac.done": "Done.", "ac.since": "Since", "ac.dryRunNote": "A dry run changes nothing.",
- "ac.rulesAdded": "Rules added", "ac.rulesRemoved": "Rules removed"
+ "ac.rulesAdded": "Rules added", "ac.rulesRemoved": "Rules removed",
+ "pk.left": "This version leaves out what version {version}, now in force, has. What is left out stops working when this version is put in force.",
+ "pk.leftRules": "Rules ({count}):", "pk.leftCodes": "Units, routes and times ({count}):", "pk.leftGroups": "Route groups ({count}):", "pk.leftWithout": "without",
+ "pk.leftUnread": "Your job could not read the version in force, so this page cannot say whether this version leaves out a rule.", "pk.leftAgain": "Press Create draft again to create it all the same.",
+ "pk.kindUnit": "unit", "pk.kindRoute": "route", "pk.kindTime": "time", "ap.nothingLeft": "Every rule, code and route group in force is also in this version.",
+ "ap.until": "Approved until", "ap.endsAt": "This approval would end on {date}. After that day the rules cannot be used until they are approved again."
 } as const;
 
 export type Key = keyof typeof en;
@@ -234,6 +253,14 @@ const fr: Record<Key, string> = {
  "gv.rulePackage.MEDICAL_DIRECTORS": "Directeurs médicaux seulement",
  "err.rule_package_medical_directors_only": "Dans cet hôpital, seuls les directeurs médicaux rédigent et approuvent les règles de prescription. Adressez-vous à un directeur médical.",
  "err.invalid_rule_package_approval": "Choisissez qui rédige et approuve les règles de prescription.",
+ "gv.decider": "Qui décide des revues de gouvernance clinique",
+ "gv.decider.MEDICAL_DIRECTOR": "Directeur médical",
+ "gv.decider.HOSPITAL_DIRECTOR": "Directeur de l’hôpital",
+ "gv.decider.EITHER": "Directeur médical ou directeur de l’hôpital",
+ "gv.waits": "Cette revue attend la décision de :",
+ "err.invalid_governance_decider": "Choisissez qui décide des revues de gouvernance clinique.",
+ "err.decider_other_job": "L’hôpital a choisi un autre poste pour cette décision. Rien n’a été modifié.",
+ "err.own_access_forbidden": "Ce choix vous donnerait la décision à vous-même. Un autre administrateur doit le faire.",
  "gv.title": "Gouvernance des modules cliniques",
  "gv.note": "Chaque version d’un module exige sa propre revue par une personne compétente qui n’en est pas l’auteur. Rien n’est approuvé par défaut et cette page n’ouvre aucun module.",
  "gv.module": "Module",
@@ -345,6 +372,12 @@ const fr: Record<Key, string> = {
  "tm.effective": "Version en vigueur", "tm.noVersion": "Aucune version publiée", "tm.rejectedImports": "{n} imports rejetés", "tm.concepts": "Concepts",
  "tm.labelEn": "Libellé anglais", "tm.labelFr": "Libellé français", "tm.synonyms": "Synonymes", "tm.children": "Concepts plus étroits",
  "tm.ancestors": "Concepts plus larges", "tm.mappings": "Correspondances approuvées", "tm.select": "Sélectionnez une terminologie, puis un concept.", 
+ "tm.usual": "Remplir avec la liste habituelle", "tm.usualSource": "Liste habituelle, à confirmer par l’hôpital",
+ "tm.usualAdded": "Tous les codes publiés sont gardés. {count} codes habituels sont ajoutés à la fin. Relisez la liste, puis appuyez sur Vérifier et importer.", "tm.usualNothing": "Cette liste contient déjà tous les codes habituels. Il n’y a rien à publier.",
+ "pk.fromActive": "Partir de la version en vigueur", "pk.fromActiveDone": "La version {version} de {key} est chargée en entier : {rules} règles, {cases} cas de test, {codes} codes, {groups} groupes de voies. Ne changez que ce qui doit changer.",
+ "pk.fromActiveNone": "Aucun paquet de règles n’est en vigueur dans cet hôpital.", "pk.fromActiveChoose": "Plusieurs paquets de règles sont en vigueur. Sélectionnez-en un dans la liste d’abord.",
+ "pk.usual": "Ajouter les unités, voies et horaires habituels", "pk.usualDone": "Les unités, voies, horaires et groupes de voies habituels sont ajoutés. Ce qui y était est inchangé. Relisez-les avant de créer le paquet.",
+ "pk.usualSome": "Ce qui est publié est ajouté. Une liste d’unités, de voies ou d’horaires manque encore ou est incomplète : publiez-la dans la terminologie, puis appuyez de nouveau.", "pk.usualNone": "Rien n’est ajouté : publiez d’abord les listes d’unités, de voies et d’horaires dans les terminologies.",
  "tm.import": "Importer une nouvelle version", "tm.versionLabel": "Libellé de version", "tm.effectiveFrom": "En vigueur à partir du", "tm.provenance": "Source et provenance",
  "tm.csv": "Concepts (CSV : code,status,displayEn,displayFr,parent,synonymes séparés par ;)", "tm.checksum": "Somme de contrôle calculée (SHA-256)",
  "tm.importAction": "Vérifier et importer", "tm.newSystem": "Enregistrer une terminologie", "tm.uri": "URI du système", "tm.name": "Nom", "tm.licensing": "Licence",
@@ -404,7 +437,12 @@ const fr: Record<Key, string> = {
  "ac.check": "Vérifier l’impact (essai à blanc)", "ac.activate": "Activer", "ac.rollback": "Revenir en arrière", "ac.rollbackReason": "Motif du retour arrière", "ac.canActivate": "Prêt à activer",
  "ac.blocked": "Bloqué", "ac.blockers": "Blocages", "ac.currentlyActive": "Version actuellement active", "ac.none": "Rien n’est actif.",
  "ac.noImpact": "Lancez d’abord la vérification d’impact.", "ac.done": "Terminé.", "ac.since": "Depuis", "ac.dryRunNote": "Un essai à blanc ne change rien.",
- "ac.rulesAdded": "Règles ajoutées", "ac.rulesRemoved": "Règles retirées"
+ "ac.rulesAdded": "Règles ajoutées", "ac.rulesRemoved": "Règles retirées",
+ "pk.left": "Cette version laisse de côté des éléments de la version {version}, en vigueur. Ce qui est laissé de côté cesse de fonctionner dès que cette version entre en vigueur.",
+ "pk.leftRules": "Règles ({count}) :", "pk.leftCodes": "Unités, voies et horaires ({count}) :", "pk.leftGroups": "Groupes de voies ({count}) :", "pk.leftWithout": "sans",
+ "pk.leftUnread": "Votre poste n’a pas pu lire la version en vigueur : cette page ne peut pas dire si cette version laisse une règle de côté.", "pk.leftAgain": "Appuyez de nouveau sur Créer le brouillon pour la créer quand même.",
+ "pk.kindUnit": "unité", "pk.kindRoute": "voie", "pk.kindTime": "horaire", "ap.nothingLeft": "Toutes les règles, tous les codes et tous les groupes de voies en vigueur sont aussi dans cette version.",
+ "ap.until": "Approuvée jusqu’au", "ap.endsAt": "Cette approbation prendrait fin le {date}. Après ce jour, les règles ne peuvent plus servir tant qu’elles ne sont pas approuvées de nouveau."
 };
 
 export const dictionaries: Record<Lang, Record<Key, string>> = { en, fr };

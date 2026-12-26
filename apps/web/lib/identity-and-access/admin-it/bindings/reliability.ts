@@ -4,7 +4,7 @@
  */
 import {call as reliability} from "../../../reliability/client";
 import type {Bi} from "../spec-types.ts";
-import {stateWord as word} from "../../../../components/reliability/state-words";
+import {partWord,stateWord as word} from "../../../../components/reliability/state-words";
 import {s,pageList,versions,row,stateOf,when,fromKind,pick,type Binding,type ActResult,type Wire} from "./shared";
 
 const todayAt=(hhmm:unknown)=>{const m=/^(\d{2}):(\d{2})$/.exec(s(hhmm));if(!m)return null;const d=new Date();d.setHours(Number(m[1]),Number(m[2]),0,0);
@@ -41,6 +41,9 @@ export const HEALTH:Binding={
  map:r=>{const sig=(r.signals as Record<string,unknown>)||{};
   return row(s(r.id??r.serviceKey),stateOf(r.health),
    {svc:s(r.name),resp:s(sig.responseMs??sig.response_ms??""),back:s(sig.backlog??""),cap:s(sig.capacityPct??sig.capacity_pct??"")},{title:s(r.name)});},
+ /* An empty list would read as "all is well". */
+ none:["No service reports its health to this list yet, so an empty list does not mean that everything works. The state of the server and of the links between services is under Other forms.",
+  "Aucun service n’envoie encore son état à cette liste : une liste vide ne veut pas dire que tout fonctionne. L’état du serveur et des liens entre les services est sous Autres formulaires."],
  why:REL_WHY
 };
 const incStatus=new Map<string,string>();
@@ -50,6 +53,10 @@ const SEV:Record<string,string>={Low:"SEV3",High:"SEV2",Critical:"SEV1"};
 
 export const INCIDENTS:Binding={
  read:async()=>pageList(reliability("GET","incidents",{query:{page:0,size:100}})),
+ /* The list has no timeline: the incident itself gives it, oldest first. */
+ history:async(key,ctx)=>{const r=await reliability<{timeline?:Record<string,unknown>[]}>("GET","incidents/"+key);if(!r.ok)return [];
+  return (r.data.timeline??[]).map(l=>({at:when(l.at,ctx.lang),by:ctx.who(l.actorId),
+   what:s(l.kind)==="NOTE"?(ctx.lang==="fr"?"Ajout à la chronologie":"Added to the timeline"):word(ctx.lang,l.kind),note:s(l.text)||undefined})).reverse();},
  create:{check:v=>SEV[s(v.sev)]&&s(v.title).trim()&&s(v.impact).trim()?null:"sev",
   run:async v=>relPost("incidents",{title:s(v.title).trim().slice(0,200),severity:SEV[s(v.sev)],serviceKey:null,impact:s(v.impact).trim().slice(0,500)})},
  acts:{
@@ -70,6 +77,9 @@ export const INCIDENTS:Binding={
  why:REL_WHY
 };
 
+/** A small backup is told in kB: "0 MB" would look like an empty one. */
+const sizeWord=(n:number)=>n<1048576?Math.ceil(n/1024)+" kB":Math.round(n/1048576)+" MB";
+
 export const BACKUPS:Binding={
  /* Record a restore test: the service's artifact verification, with the drawn result as the restore-readiness evidence. */
  acts:{verify:{noReason:true,check:v=>{const x=s(v.res).trim();return x&&x.length<=500?null:"res";},
@@ -83,7 +93,7 @@ export const BACKUPS:Binding={
   for(const target of targets){const r=await reliability<unknown>("POST","backup-runs",{body:{target,keyRef}});if(!r.ok)return {ok:false,code:r.code};}
   return {ok:true,text:"done"};}},
  map:(r,ctx)=>row(s(r.id),r.status==="VERIFIED"||r.status==="SUCCEEDED"||r.status==="COMPLETED"?"DONE":stateOf(r.status),
-  {at:when(r.finishedAt,ctx.lang),what:word(ctx.lang,r.kind),size:r.sizeBytes!=null?String(Math.round(Number(r.sizeBytes)/1048576))+" MB":"",
+  {at:when(r.finishedAt,ctx.lang),what:[r.snapshotId?partWord(ctx.lang,r.snapshotId):"",word(ctx.lang,r.kind)].filter(Boolean).join(" · "),size:r.sizeBytes!=null?sizeWord(Number(r.sizeBytes)):"",
    keys:r.keyRef?(ctx.lang==="fr"?"Oui":"Yes"):"",restore:""},{title:when(r.finishedAt,ctx.lang),at:s(r.finishedAt)}),
  why:REL_WHY
 };
@@ -125,7 +135,7 @@ export const RECOVERY:Binding={
  acts:RECOVERY_ACTS,
  read:()=>pageList(reliability("GET","recoveries",{query:{page:0,size:50}})),
  map:(r,ctx)=>(recVer.set(s(r.id),Number(r.version??0)),
-  row(s(r.id),stateOf(r.state),{point:s(r.targetTime)?when(r.targetTime,ctx.lang):s(r.baseSnapshot),
+  row(s(r.id),stateOf(r.state),{point:s(r.targetTime)?when(r.targetTime,ctx.lang):r.baseSnapshot?partWord(ctx.lang,r.baseSnapshot):"",
     why:r.exercise?(ctx.lang==="fr"?"Exercice":"Exercise"):word(ctx.lang,r.scenario),scope:word(ctx.lang,r.scenario)},
    {title:when(r.outageStartedAt,ctx.lang),at:s(r.outageStartedAt)})),
  why:REL_WHY

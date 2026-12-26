@@ -49,7 +49,7 @@ Every action takes the same road: **screen, web proxy, service (checks the right
 |---|---|---|
 | Backend | Java with Spring Boot: Spring MVC controllers, Spring Security resource server, Spring JDBC on HikariCP | Java 25 LTS, Spring Boot 4.1.2 |
 | Database | PostgreSQL, one database per service, plain SQL migrations (`V###` versioned, `R###` runtime role files) | 18.6 |
-| Web | Next.js and TypeScript; a front end and backend-for-frontend (pages, session, proxies) with no business rules and no SQL in new code | Next 16.4.5, React 19.3.1; Node 26 in CI |
+| Web | Next.js and TypeScript; a front end and backend-for-frontend (pages, session, proxies) with no business rules and no SQL in new code | Next 16.4.5, React 19.3.1; Node 24 in the web image; the checks use 22, 24 and 26 |
 | Phone apps | Expo and React Native. `apps/workforce-mobile` is the staff app for every job; `apps/staff-mobile` is an older small app (gate attendance, offline queue); `apps/patient-mobile` is the patient app | Staff app: Expo 58, React Native 0.88. The two others: Expo 54, React Native 0.81 |
 | Durable hand-offs | Transactional outbox in PostgreSQL, delivered by a relay; consumer inbox for deduplication | — |
 | Sign-in | Staff ID plus password or PIN through the staff sign-in service and the platform's own OIDC issuer | — |
@@ -164,7 +164,7 @@ Kept from architecture v2.1 §7 and §22:
 
 ## 6. Hand-offs between services
 
-A service tells another one something in one of three ways.
+A service tells another one something in one of three ways. Chain by chain, with times and what happens on failure: [how the modules talk](../architecture/HOW-MODULES-TALK.md).
 
 1. **It asks, and waits for the answer.** Used when the answer decides the next step: is this paid, is this person on shift, is this account active.
 2. **It writes an event in its outbox**, in the same transaction as the change. A relay sends it afterwards and tries again until it arrives. Used for alerts and for work that another department must do.

@@ -710,7 +710,7 @@ public class PatientStore {
   out.sort(Comparator.comparing((Object o)->String.valueOf(((Map<?,?>)o).get("at"))).reversed());
   return out.size()>100?new ArrayList<>(out.subList(0,100)):out;
  }
- /** What is new for the patient: replies, appointment answers, released results and decided corrections. */
+ /** What is new for the patient: replies, appointment answers, bookings the desk cancelled, released results and decided corrections. */
  public List<Object> notices(PatientSession s,UUID requested){
   Actor a=actor(s);
   return store.scoped(a,()->{
@@ -720,8 +720,10 @@ public class PatientStore {
     "ON t.id=m.thread_id AND t.cell_id=m.cell_id AND t.facility_id=m.facility_id WHERE m.cell_id=? AND m.facility_id=? AND t.subject_ref=? "+
     "AND m.sender_kind='STAFF' AND m.read_at IS NULL GROUP BY t.id,t.subject_line",a.cell(),a.facility(),sub));
    parts.put(SCOPE_APPOINTMENTS,sub->jsonRows("SELECT jsonb_build_object('id','APPT-'||id||'-'||version,'kind','APPOINTMENT_'||status,'targetId',id,"+
-    "'text',service_code,'priority',CASE WHEN status='DECLINED' THEN 'URGENT' ELSE 'ROUTINE' END,'startsAt',starts_at,'at',updated_at)::text "+
-    "FROM medicuria_portal.appointment_requests WHERE cell_id=? AND facility_id=? AND subject_ref=? AND status IN ('CONFIRMED','DECLINED') "+
+    "'text',service_code,'priority',CASE WHEN status IN ('DECLINED','CANCELLED') THEN 'URGENT' ELSE 'ROUTINE' END,'startsAt',starts_at,'at',updated_at)::text "+
+    "FROM medicuria_portal.appointment_requests WHERE cell_id=? AND facility_id=? AND subject_ref=? "+
+    // BookingChanges: cancelled at the desk, so the patient must hear of it. Their own cancellation is no news to them.
+    "AND (status IN ('CONFIRMED','DECLINED') OR status='CANCELLED' AND cancel_reason='BOOKING_CANCELLED') "+
     "ORDER BY updated_at DESC LIMIT 50",a.cell(),a.facility(),sub));
    parts.put(SCOPE_RECORD,sub->jsonRows("SELECT jsonb_build_object('id','REL-'||id,'kind','RESULT_RELEASED','targetId',id,'text',resource_ref,"+
     "'priority','ROUTINE','at',updated_at)::text FROM medicuria_portal.result_releases WHERE cell_id=? AND facility_id=? AND subject_ref=? "+

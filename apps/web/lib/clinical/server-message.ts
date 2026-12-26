@@ -12,13 +12,17 @@ const NOT_UNDERSTOOD=p("The request was not understood. Nothing was saved.","La 
 const CHANGED=p("The record changed since you opened it. Reload it and check before trying again.","Le dossier a changé depuis son ouverture. Rechargez-le et vérifiez avant de réessayer.");
 const NO_ANSWER=p("The service gave no usable answer. Check the record before trying again.","Le service n’a pas donné de réponse exploitable. Vérifiez le dossier avant de réessayer.");
 /** A service that did not answer. The name of a whole service with _unavailable is what the web server says when it gets no answer from it. */
-const OUTAGE=/(_upstream_unavailable|_service_unavailable|_database_unavailable)$|^(analytics|audit|billing|content|evidence|fleet|hr|insurance|medication|notes|nursing|nutrition|offline|operations|portal|privacy|reliability|statistics|triage)_unavailable$/;
+const OUTAGE=/(_upstream_unavailable|_service_unavailable|_database_unavailable)$|^(analytics|audit|billing|content|evidence|fleet|hr|insurance|medication|notes|nursing|nutrition|offline|operations|pharmacy|portal|privacy|reliability|statistics|triage)_unavailable$/;
 const NOT_REACHED=p("The service cannot be reached. Try again, and contact support if it continues.","Le service est injoignable. Réessayez et contactez l’assistance si le problème persiste.");
 const NOT_SET_UP=p("This service is not set up on this deployment. An administrator must complete the setup.","Ce service n’est pas configuré sur ce déploiement. Un administrateur doit terminer la configuration.");
 const ROLE=p("Your role does not allow this action.","Votre rôle ne permet pas cette action.");
 const SESSION=p("The session check failed. Reload the page and try again.","Le contrôle de session a échoué. Rechargez la page et réessayez.");
 
 const KNOWN:Record<string,Pair>={
+ admission_not_approved:p("The admission of this patient is not accepted yet. Ask for it with “Admit a patient”. Once the ward has accepted it, the bed can be given. Nothing was saved.","L’hospitalisation de ce patient n’est pas encore acceptée. Demandez-la avec « Admettre un patient ». Une fois acceptée par le service, le lit peut être attribué. Rien n’a été enregistré."),
+ bed_out_of_service:p("This bed is out of service. Choose another free bed.","Ce lit est hors service. Choisissez un autre lit libre."),
+ bed_occupant_changed:p("The patient shown has left this bed and another patient is in it now. Nothing was saved, and your text is still here. Go back to the list and open the right patient.","Le patient affiché a quitté ce lit et un autre patient l’occupe maintenant. Rien n’a été enregistré et votre texte est conservé. Revenez à la liste et ouvrez le bon patient."),
+ encounter_not_in_bed:p("This patient has no bed yet. Place the patient in a bed first, then try again. Nothing was saved.","Ce patient n’a pas encore de lit. Placez d’abord le patient dans un lit, puis réessayez. Rien n’a été enregistré."),
  consent_withdrawn:p("This person has withdrawn sharing with family members in their portal, so you can no longer see their information here. Nothing was changed.","Cette personne a retiré le partage avec ses proches dans son portail : vous ne pouvez plus voir ses informations ici. Rien n’a été modifié."),
  patient_deceased:p("This patient is recorded as deceased, so nothing new can be opened or ordered. If this is wrong, the mark is corrected on the patient’s identity page. Nothing was saved.","Ce patient est enregistré comme décédé : rien de nouveau ne peut être ouvert ni prescrit. En cas d’erreur, la mention se corrige sur la page d’identité du patient. Rien n’a été enregistré."),
  no_discharge_to_cancel:p("No discharge is planned or signed for this patient. Nothing was changed.","Aucune sortie n’est prévue ni signée pour ce patient. Rien n’a été modifié."),
@@ -88,6 +92,9 @@ const KNOWN:Record<string,Pair>={
  maker_checker_denied:p("Another person must do this.","Une autre personne doit le faire."),
  second_person_required:p("Another person must do this.","Une autre personne doit le faire."),
  donor_not_eligible:p("This donor is outside the hospital’s age or haemoglobin limits.","Ce donneur est hors des limites d’âge ou d’hémoglobine de l’hôpital."),
+ invalid_blood_donor:p("Check the donor's details: name, age, haemoglobin, telephone and bag number.","Vérifiez les données du donneur : nom, âge, hémoglobine, téléphone et numéro de poche."),
+ invalid_blood_reference:p("Check the numbers and dates. Numbers use letters, digits and . _ : / - only, and a collection date cannot be in the future.","Vérifiez les numéros et les dates. Les numéros utilisent uniquement des lettres, des chiffres et . _ : / -, et la date de prélèvement ne peut pas être dans le futur."),
+ blood_integrity_conflict:p("Not saved. This bag number may already be in the blood bank: look for it in the list.","Non enregistré. Ce numéro de poche est peut-être déjà dans la banque de sang : cherchez-le dans la liste."),
  bag_ref_taken:p("This bag number is already used.","Ce numéro de poche est déjà utilisé."),
  mortuary_full:p("Every cold place is taken.","Toutes les places froides sont occupées."),
  mortuary_body_not_matched:p("No single body in the mortuary has this name. Write the mortuary number (MIN-…) with the name.","Aucun corps unique à la morgue ne porte ce nom. Écrivez le numéro de morgue (MIN-…) avec le nom."),
@@ -112,11 +119,15 @@ const KNOWN:Record<string,Pair>={
  workforce_shift_inactive:p("No active shift for this workspace. Check your shift with the person who manages your roster.","Aucune période de travail active pour cet espace. Vérifiez votre planning auprès de votre responsable."),
  module_not_authorized:p("This module is switched off on this deployment. An administrator must turn it on.","Ce module est désactivé sur ce déploiement. Un administrateur doit l’activer."),
  cell_not_integrated:NOT_SET_UP,
+ independent_checker_required:p("Another person must do this step.","Une autre personne doit faire cette étape."),
+ answer_recorder_other_job:p("The hospital chose another job to record the insurer’s answer.","L’hôpital a choisi un autre poste pour enregistrer la réponse de l’assureur."),
+ limit_on_a_refusal:p("A refusal has no limit. Remove the amount or choose Approved.","Un refus n’a pas de plafond. Retirez le montant ou choisissez Accordé."),
+ invalid_amount:p("The amount is not valid.","Le montant n’est pas valable."),
  stale_revision:CHANGED,stale_version:CHANGED,revision_conflict:CHANGED,version_conflict:CHANGED,conflict:CHANGED,concurrent_modification:CHANGED,expected_version_mismatch:CHANGED,
  not_an_urgent_transfer:p("Only a patient sent to another hospital goes without the cashier. Record that in the patient’s record first.","Seul un patient transféré vers un autre hôpital part sans passer par la caisse. Notez-le d’abord dans son dossier."),
  night_release_closed:p("The ward releases an unpaid patient only at night, when the hospital allows it and in the hours it set. Now the cashier or hospital management does it.","Le service ne laisse sortir un patient qui n’a pas payé que la nuit, si l’hôpital le permet et aux heures qu’il a fixées. Pour l’instant, c’est la caisse ou la direction."),
  transfer_is_not_a_release:p("A transfer does not free the bed this way. Use the transfer for another bed, or record “Sent to another hospital” in the patient’s record.","Un transfert ne libère pas le lit ainsi. Utilisez le transfert pour un autre lit, ou notez « Transféré vers un autre hôpital » dans le dossier du patient."),
- death_already_recorded:p("The death of this patient is already signed. If it was signed by mistake, the records office corrects it first. Nothing was saved.","Le décès de ce patient est déjà signé. S’il a été signé par erreur, le service des dossiers le corrige d’abord. Rien n’a été enregistré."),
+ death_already_recorded:p("The death of this patient is already signed. If it was signed by mistake, the records office corrects it first. Nothing was saved.","Le décès de ce patient est déjà signé. S’il a été signé par erreur, le bureau des dossiers le corrige d’abord. Rien n’a été enregistré."),
  death_not_recorded:p("Record the death first. The bed is then freed without waiting for the cashier.","Enregistrez d’abord le décès. Le lit est alors libéré sans attendre la caisse."),
  invalid_payment_reason:p("Write the reason (3 to 500 letters).","Écrivez le motif (3 à 500 lettres)."),
  payment_required:p("Waiting for payment: send the patient to the cashier.","En attente du paiement : envoyez le patient à la caisse."),
@@ -214,13 +225,15 @@ const STATES:Record<string,Pair>={
  RECOVERY:p("Recovery","Salle de réveil"),ELECTIVE:p("Elective","Programmé"),
  LEFT:p("Left","Gauche"),RIGHT:p("Right","Droite"),BILATERAL:p("Bilateral","Bilatéral"),MIDLINE:p("Midline","Médian"),
  SENDER:p("Sender","Expéditeur"),RECIPIENT:p("Recipient","Destinataire"),
+ // The side a referral waits for.
+ REFERRING:p("Referring team","Équipe d’origine"),RECEIVING:p("Receiving team","Équipe d’accueil"),
  // Reasons and checks of the pharmacy, reasons for prescribing despite a warning, and the kinds of nursing task.
  COUNT_GAIN:p("More found when counting","Excédent constaté au comptage"),COUNT_LOSS:p("Less found when counting","Manquant constaté au comptage"),
  EMR_FILE_CORRECTION:p("Corrected from the hospital’s own file","Corrigé d’après le fichier de l’hôpital"),
  OPENING_STOCK:p("Opening stock","Stock d’ouverture"),RETURN:p("Return","Retour"),
  SUPPLIER_DELIVERY:p("Delivery from the supplier","Livraison du fournisseur"),TRANSFER_IN:p("Received from another store","Reçu d’un autre magasin"),TRANSFER_OUT:p("Sent to another store","Envoyé à un autre magasin"),
  WARD_RETURN:p("Returned unused by a ward","Retourné non utilisé par un service"),RETURN_TO_SUPPLIER:p("Returned to the supplier","Retourné au fournisseur"),
- DAMAGED:p("Damaged or broken","Abîmé ou cassé"),STOCK_CORRECTION:p("Correction of an error","Correction d’une erreur"),
+ DAMAGED:p("Damaged or broken","Abîmé ou cassé"),LOST:p("Lost","Perdu"),STOCK_CORRECTION:p("Correction of an error","Correction d’une erreur"),
  // Storage places of the pharmacy (5-pharmacy.html).
  MAIN_SHELVES:p("Main shelves","Rayons principaux"),FRIDGE:p("Fridge","Réfrigérateur"),
  PRODUCT_CHECKED:p("Product checked","Produit vérifié"),LABEL_CHECKED:p("Label checked","Étiquette vérifiée"),
@@ -249,6 +262,7 @@ const OBSERVATION_STEPS:Record<string,Pair>={
  "observation.capture_numeric":p("Record numeric value","Enregistrer une valeur numérique"),
  "observation.capture_text":p("Record text value","Enregistrer une valeur en texte"),
  "observation.capture_categorical":p("Record coded value","Enregistrer une valeur codée"),
+ "observation.capture_vitals":p("Record vital signs","Enregistrer les constantes"),
  "observation.capture_correction":p("Record correction","Enregistrer la correction"),
  "observation.add_metadata":p("Add details","Ajouter des détails"),
  "observation.attach_device":p("Attach device","Associer l’appareil"),

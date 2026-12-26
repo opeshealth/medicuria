@@ -9,6 +9,7 @@ import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useLayoutEffect,useRef,useState} from "react";
 import "./observation-governance.css";
 import {csrfHeader} from "../../lib/clinical-bff";
+import {allReadings} from "../../lib/clinical/vitals-line.mjs";
 import {observationReason} from "../../lib/observations/source-reasons.mjs";
 import {FacilityDateTimeInput,Field,FormActions,FormSection,StateMessage,confirmAccessible,useConfirmDialog} from "../dashboards/kit";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
@@ -161,19 +162,19 @@ function Context({e,x,lang}:{e:ReturnType<typeof useEncounter>;x:typeof t.en;lan
 /** The recorded values of one measurement, to pick the one to act on. Staff never type a record reference. */
 function Chooser({e,x,lang,value,onChoose}:{e:ReturnType<typeof useEncounter>;x:typeof t.en;lang:"en"|"fr";value:string;onChoose:(id:string)=>void}){
  const [code,setCode]=useState(""),[list,setList]=useState<Row[]>([]),[state,setState]=useState<"idle"|"loading"|"ready"|"failed">("idle"),[turn,setTurn]=useState(0);
- const url=e.loaded&&code?"/api/clinical/longitudinal/"+e.patient+"/"+e.encounter+"/observations?code="+encodeURIComponent(code):"";
+ const url=e.loaded&&code?"/api/clinical/longitudinal/"+e.patient+"/"+e.encounter:"";
  useLayoutEffect(()=>{setCode("");},[e.generation]);
  useEffect(()=>{
   if(!url){setList([]);setState("idle");return;}
   let live=true;setState("loading");
-  fetch(url,{credentials:"same-origin",cache:"no-store",redirect:"error"}).then(async r=>{
-   const j=r.status===200?await r.json():null;
+  // Every page: the reading to act on is most often the newest one, and it stands on the last page.
+  allReadings(url,code,async a=>{const r=await fetch(a,{credentials:"same-origin",cache:"no-store",redirect:"error"});return r.status===200?r.json():null;}).then(rows=>{
    if(!live)return;
-   if(!Array.isArray(j?.data?.observations)){setList([]);setState("failed");return;}
-   setList(j.data.observations);setState("ready");
+   if(!rows){setList([]);setState("failed");return;}
+   setList(rows as unknown as Row[]);setState("ready");
   }).catch(()=>{if(live){setList([]);setState("failed");}});
   return()=>{live=false;};
- },[url,e.revision,turn]);
+ },[url,code,e.revision,turn]);
  return <div className="syn-m06-plain">
   <label>{x.pickMeasure}<select value={code} onChange={ev=>{setCode(ev.target.value);onChoose("");}}><option value="">{x.pickNone}</option>{PRESETS.map(p=><option key={p[0]} value={p[0]}>{lang==="fr"?p[3]:p[2]}</option>)}</select></label>
   {state==="loading"&&<StateMessage kind="loading" message={x.loading} lang={lang}/>}

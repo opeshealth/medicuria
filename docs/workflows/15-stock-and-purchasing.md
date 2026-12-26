@@ -57,7 +57,7 @@ Quarantine is for a doubt: departments are not asked, and closing it puts the st
 | Setting | Default |
 | --- | --- |
 | `request_head_approval_required` | 0 (no) |
-| `request_office_approval_required` | 1 (yes) |
+| `request_office_approval_required` | 0 (no) |
 | `request_receipt_by_other_required` | 1 (yes) |
 | `receipt_quarantine_on_receipt` | 1 (yes) |
 | `recall_answers_required_to_close` | 1 (yes) |
@@ -66,6 +66,7 @@ Quarantine is for a doubt: departments are not asked, and closing it puts the st
 | `match_tolerance_percent` | 2 |
 | `supplier_payment_needs_match`, `supplier_payment_separate_people` | 1 (yes) |
 | `procurement_forms_single_person_allowed` | 0 (no) |
+| `order_needs_budget` | 0 (no) |
 | `two_signatures_above_minor` | 0 (off) |
 | `cold_chain_min_celsius`, `cold_chain_max_celsius` | 2, 8 |
 

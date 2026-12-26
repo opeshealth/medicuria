@@ -124,6 +124,13 @@ public final class EmergencyCaseEvents {
   return tx(c->SafetySql.query(c,"SELECT "+COLS+" FROM emergency_case_events WHERE case_id=? ORDER BY recorded_at,event_id LIMIT 500",EmergencyCaseEvents::event,caseId));
  }
 
+ /** Who came with the patient, as written at the arrival (V740); relationship and telephone may be missing. */
+ public record Companion(UUID patientId,String name,String relationship,String phone){}
+ public Optional<Companion> companion(UUID caseId){
+  return tx(c->SafetySql.one(c,"SELECT patient_id,companion_name,relationship,phone FROM m03_emergency_intake_companions WHERE case_id=?",
+   r->new Companion(r.getObject(1,UUID.class),r.getString(2),r.getString(3),r.getString(4)),caseId));
+ }
+
  /** The most events one patient's timeline gives. */
  public static final int PATIENT_EVENTS=500;
  /** REC-14: the emergency events of one patient over every case, newest first, with those of a record merged into this one. The read is recorded with it. */

@@ -175,6 +175,25 @@ final class LedgerReportPgTest {
   assertTrue(((List<?>)other.ledger.reconciliations(other.reader,null).get("items")).isEmpty(),"another hospital sees none");
  }
 
+ /** The general ledger of one account: brought forward, running balance on every page, closing balance; read only with the right and never another hospital's. */
+ @Test void theLedgerOfAnAccountRunsOnFromPageToPage(){
+  ready();var b=new Books();var f=b.f;
+  for(long x:new long[]{500,200,300})b.ledger.postManualJournal(f.c(b.accountant),b.od(b.line("A_CASH",x,0),b.line("A_BANK",0,x)));
+  var all=b.ledger.accountMovements(b.reader,"A_CASH","XTS",null,null,0,100);
+  @SuppressWarnings("unchecked") var rows=(List<Map<String,Object>>)all.get("items");
+  assertEquals(3L,n(all.get("total")));assertEquals(0L,n(all.get("broughtForwardMinor")));assertEquals(1000L,n(all.get("closingMinor")));
+  assertEquals(List.of(500L,700L,1000L),rows.stream().map(r->n(r.get("balanceMinor"))).toList());assertEquals("MANUAL_JOURNAL",rows.getFirst().get("kind"));
+  @SuppressWarnings("unchecked") var last=(List<Map<String,Object>>)b.ledger.accountMovements(b.reader,"A_CASH",null,null,null,2,1).get("items");
+  assertEquals(rows.getLast(),last.getFirst(),"the second page keeps the running balance");
+  String tomorrow=LocalDate.now(ZoneOffset.UTC).plusDays(1).toString();
+  var later=b.ledger.accountMovements(b.reader,"A_CASH","XTS",tomorrow,null,0,100);
+  assertEquals(1000L,n(later.get("broughtForwardMinor")));assertEquals(1000L,n(later.get("closingMinor")));assertEquals(0L,n(later.get("total")));
+  code("not_found",()->b.ledger.accountMovements(b.reader,"NOPE","XTS",null,null,0,100));
+  code("invalid_limit",()->b.ledger.accountMovements(b.reader,"A_CASH","XTS",null,null,0,201));
+  code("capability_denied",()->b.ledger.accountMovements(f.actor("m19:post"),"A_CASH","XTS",null,null,0,100));
+  var other=new Books();assertEquals(0L,n(other.ledger.accountMovements(other.reader,"A_CASH","XTS",null,null,0,100).get("total")));
+ }
+
  /** V1281, as drawn: started with the account only; the statement and the ticks are stored when it is closed. */
  @Test void aReconciliationStartsWithTheAccountAndKeepsItsTicksWhenClosed(){
   ready();var b=new Books();var f=b.f;

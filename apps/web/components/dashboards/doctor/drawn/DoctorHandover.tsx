@@ -21,6 +21,7 @@ import {ArrowLeft,CalendarDays,Check,CircleCheck,Eye,FileText,Inbox,MessageCircl
 import {nursingCall} from "../../../../lib/nursing/client";
 import {refusal} from "../../../../lib/nursing/task-direction";
 import {serverMessage} from "../../../../lib/clinical/server-message";
+import {linesTooLong} from "../../../../lib/clinical/kept-text.mjs";
 import {uuidV4} from "../../../../lib/uuid";
 import {bff} from "../../../../lib/clinical-bff";
 import {postQueueAction} from "../../../../lib/consultation/queue-client";
@@ -32,6 +33,7 @@ import {usePatientIdentities,patientLabel} from "../../../shared-pickers/pickers
 import {PatientTaskLink} from "../../../encounters/PatientTaskLink";
 import {useAutoRefresh} from "../../../../lib/app-shell/auto-refresh";
 import {steady,useJsonRead} from "../DrawnMore";
+import {notNamed,parseAwaitedImaging,withAwaitedImaging,type AwaitedImaging} from "../../../../lib/dashboards/awaited-imaging.mjs";
 import {NewTask} from "./DoctorTasks";
 import {Acts,Btn,Card,Drawer,Field,Head,Ic,Page,Panel,PatientWho,Pill,Steps,Table,Tabs,Tiles,Unread,cx,fill,useLang,useToast,type Lang} from "./Kit";
 
@@ -42,7 +44,7 @@ type Tab="mine"|"sent"|"history";
 const STATUS_WORD={en:{REJECTED:"Sent back",WITHDRAWN:"Withdrawn"},fr:{REJECTED:"Renvoyée",WITHDRAWN:"Retirée"}} as const;
 const TEXT={
  en:{with:"Taken over with this handover",takeAnswer:"I answer for these patients from now on",takeResults:"Take over the awaited laboratory results offered to me",takeTickets:"Take over the {n} consultations {a} has not finished",
-  offerResults:"Offer the laboratory results I still wait for to the receiver. Imaging is not offered: write it under Waiting for",notTaken:"The handover is accepted, but this was not taken over. Press Accept handover to try again: ",answerFor:"Responsibility for {p}",resultsWord:"Laboratory results",ticketsWord:"Unfinished consultations",
+  offerResults:"Offer the laboratory results I still wait for to the receiver",imagingUnread:"The imaging you still wait for could not be read. Write it under Waiting for.",imagingAwaited:"Imaging you still wait for: {n}",notTaken:"The handover is accepted, but this was not taken over. Press Accept handover to try again: ",answerFor:"Responsibility for {p}",resultsWord:"Laboratory results",ticketsWord:"Unfinished consultations",
   changedNow:"changed meanwhile",listUnread:"the list could not be read",notRecorded:"not recorded",notOffered:" Some awaited laboratory results were not offered to the receiver. Offer them from your list of awaited results.",takeReason:"Handover accepted",
   title:"Handover",line:"Pass your patients safely to the next shift. Nothing is handed over until the receiver accepts it.",write:"Write handover",tiles:"Handovers",waitingMe:"Waiting for me",
   unstable:"Unstable patients",sentNot:"Sent, not accepted",accepted:"Accepted",tabs:"Handover lists",forMe:"For me",sentByMe:"Sent by me",history:"History",list:"Handovers",number:"Number",
@@ -61,7 +63,7 @@ const TEXT={
   noTodos:"Nothing to do was written.",ticked:"Done",unanswered:"Not answered yet",answerBy:"Answer",asked:"Question sent",stabilityOf:"Stability",
   nothing:"No handover is waiting for you.",reply:"Reply",replied:"Answer sent",replyTo:"Reply to: {q}",noQuestions:"No question was asked.",questionsUnread:"The questions could not be read. This does not mean that nobody asked.",toAnswer:"Questions to answer: {n}",wrote:"{n} wrote the handover",sentYou:"Sent to you",someone:"Someone",dayNight:"Day to Night",nightDay:"Night to Day"},
  fr:{with:"Repris avec cette transmission",takeAnswer:"Je réponds désormais de ces patients",takeResults:"Reprendre les résultats de laboratoire attendus qui me sont proposés",takeTickets:"Reprendre les {n} consultations que {a} n’a pas terminées",
-  offerResults:"Proposer au destinataire les résultats de laboratoire que j’attends encore. L’imagerie n’est pas proposée : écrivez-la dans « En attente de »",notTaken:"La transmission est acceptée, mais ceci n’a pas été repris. Appuyez sur Accepter la transmission pour réessayer : ",answerFor:"Responsabilité de {p}",resultsWord:"Résultats de laboratoire",ticketsWord:"Consultations non terminées",
+  offerResults:"Proposer au destinataire les résultats de laboratoire que j’attends encore",imagingUnread:"L’imagerie que vous attendez encore n’a pas pu être lue. Écrivez-la dans « En attente de ».",imagingAwaited:"Imagerie que vous attendez encore : {n}",notTaken:"La transmission est acceptée, mais ceci n’a pas été repris. Appuyez sur Accepter la transmission pour réessayer : ",answerFor:"Responsabilité de {p}",resultsWord:"Résultats de laboratoire",ticketsWord:"Consultations non terminées",
   changedNow:"modifié entre-temps",listUnread:"la liste n’a pas pu être lue",notRecorded:"non enregistré",notOffered:" Certains résultats de laboratoire attendus n’ont pas été proposés au destinataire. Proposez-les depuis votre liste de résultats attendus.",takeReason:"Transmission acceptée",
   title:"Relève",line:"Transmettez vos patients en sécurité. Rien n’est transmis tant que le destinataire n’accepte pas.",write:"Rédiger la transmission",tiles:"Transmissions",waitingMe:"En attente de moi",
   unstable:"Patients instables",sentNot:"Envoyées, non acceptées",accepted:"Acceptées",tabs:"Listes de transmissions",forMe:"Pour moi",sentByMe:"Envoyées par moi",history:"Historique",list:"Transmissions",number:"Numéro",
@@ -482,6 +484,16 @@ function WriteHandover({lang,onBack,onSent}:{lang:Lang;onBack:()=>void;onSent:(m
   setNotice(TEXT[lang].draftBack);
  },[kept.data,lang]);
  useEffect(()=>{setD(p=>{const n={...p};for(const v of stays)if(!n[v.encounterId])n[v.encounterId]={include:true,s:"",b:"",a:"",r:"",st:"",todo:"",wait:""};return n;});},[stays]);
+ // The imaging the doctor still waits for is written under Waiting for, once, after the kept draft is filled in. What the doctor then removes stays removed.
+ const imaging=useJsonRead<AwaitedImaging[]>("/api/imaging/proxy/worklists/requests",parseAwaitedImaging),filled=useRef(new Set<string>()).current;
+ const awaitedOf=(enc:string)=>(imaging.data??[]).filter(x=>x.encounterId===enc.toLowerCase()).map(x=>x.study);
+ useEffect(()=>{
+  if(!imaging.data||kept.phase==="reading")return;
+  const rows=imaging.data,now=stays.filter(v=>!filled.has(v.encounterId)&&rows.some(x=>x.encounterId===v.encounterId));
+  if(!now.length)return;
+  for(const v of now)filled.add(v.encounterId);
+  setD(p=>{const n={...p};for(const v of now){const was=n[v.encounterId];if(was)n[v.encounterId]={...was,wait:withAwaitedImaging(was.wait,rows.filter(x=>x.encounterId===v.encounterId).map(x=>x.study),500)??was.wait};}return n;});
+ },[imaging.data,kept.phase,stays,filled]);
  const set=(enc:string,k:keyof Draft,v:string|boolean)=>setD(p=>({...p,[enc]:{...p[enc],[k]:v}}));
  /** Save draft: keeps the whole form on the server for this person. Patient text never goes to browser storage. */
  const saveDraft=async()=>{
@@ -528,6 +540,8 @@ function WriteHandover({lang,onBack,onSent}:{lang:Lang;onBack:()=>void;onSent:(m
   if(!chosen.length){setError(t.includeOne);return;}
   const bad=chosen.find(v=>!d[v.encounterId].s.trim()||!d[v.encounterId].r.trim());
   if(bad){setError(fill(t.fillSit,{n:patientLabel(who[bad.patientId]?{...who[bad.patientId],age:null}:undefined,lang)}));return;}
+  // The service keeps 20 things to do of 500 characters each: more is said before anything is sent, and the patient is named.
+  for(const v of chosen){const long=linesTooLong(lang,t.todoLines+" · "+patientLabel(who[v.patientId]?{...who[v.patientId],age:null}:undefined,lang),d[v.encounterId].todo,20,500);if(long){setError(long);return;}}
   setBusy(true);setError("");
   // One id for the whole sending, so that its patients share one number, shift and message. A changed receiver, shift, ward or message is another sending.
   const head={...(shift?{shiftLabel:shift}:{}),...(general.trim()?{generalMessage:general.trim()}:{}),...(ward?{wardId:ward}:{})};
@@ -542,7 +556,7 @@ function WriteHandover({lang,onBack,onSent}:{lang:Lang;onBack:()=>void;onSent:(m
    if(UUID.test(hid)){
     const extra:[string,Record<string,unknown>][]=[];
     if(x.st)extra.push(["handovers/"+hid+"/stability",{stability:x.st}]);
-    for(const line of x.todo.split("\n").map(l=>l.trim()).filter(Boolean).slice(0,20))extra.push(["handovers/"+hid+"/todos",{text:line.slice(0,500)}]);
+    for(const line of x.todo.split("\n").map(l=>l.trim()).filter(Boolean))extra.push(["handovers/"+hid+"/todos",{text:line}]);
     for(const [route,b] of extra){
      const k=route+JSON.stringify(b);if(!cmds.has(k))cmds.set(k,uuidV4());
      const e=await nursingCall("POST",route,{commandId:cmds.get(k),...b});
@@ -569,6 +583,7 @@ function WriteHandover({lang,onBack,onSent}:{lang:Lang;onBack:()=>void;onSent:(m
    <Field id="hw-gen" label={t.general}><textarea id="hw-gen" className={cx.in} value={general} maxLength={1000} onChange={e=>setGeneral(e.target.value)}/></Field>
    <label className={cx.f}><input type="checkbox" data-offer-results="" checked={offer} onChange={e=>setOffer(e.target.checked)}/> {t.offerResults}</label>
   </Card>
+  {imaging.phase!=="reading"&&!imaging.data?<p className={cx.note} role="status">{t.imagingUnread}</p>:null}
   <Unread phase={visits.phase} lang={lang} what={t.mineWhat}/>
   {stays.map(v=>{const x=d[v.encounterId];if(!x)return null;const id="hw-"+v.encounterId;return <div key={v.encounterId}><div className={cx.gap10}/>
    <Card icon={FileText} title={patientLabel(who[v.patientId]?{...who[v.patientId],age:null}:undefined,lang)} id={id}>
@@ -582,6 +597,7 @@ function WriteHandover({lang,onBack,onSent}:{lang:Lang;onBack:()=>void;onSent:(m
     <Field id={id+"-r"} label={t.whatReq}><textarea id={id+"-r"} className={cx.in} maxLength={1000} value={x.r} onChange={e=>set(v.encounterId,"r",e.target.value)}/></Field>
     <Field id={id+"-t"} label={t.todoLines}><textarea id={id+"-t"} className={cx.in} maxLength={1000} value={x.todo} onChange={e=>set(v.encounterId,"todo",e.target.value)}/></Field>
     <Field id={id+"-w"} label={t.waitingFor}><input id={id+"-w"} className={cx.in} value={x.wait} maxLength={500} onChange={e=>set(v.encounterId,"wait",e.target.value)}/></Field>
+    {notNamed(x.wait,awaitedOf(v.encounterId)).length?<p className={cx.note}>{fill(t.imagingAwaited,{n:notNamed(x.wait,awaitedOf(v.encounterId)).join(", ")})}</p>:null}
    </Card></div>;})}
   {error&&<p className={cx.note} role="alert">{error}</p>}
   <p className={cx.note} role="status">{notice}</p>

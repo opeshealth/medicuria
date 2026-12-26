@@ -59,6 +59,23 @@ final class NurseShiftAssignmentPgIntegrationTest {
  @SuppressWarnings("unchecked") private static List<Map<String,Object>> patients(Map<String,Object> mine){return (List<Map<String,Object>>)mine.get("patients");}
  private static Set<Object> ids(List<Map<String,Object>> rows,String key){Set<Object> out=new HashSet<>();for(var r:rows)out.add(r.get(key));return out;}
 
+ /** The doctor's stay page: who the nurse in charge is, by name, for the bed or its whole ward; nobody planned is an empty list. */
+ @Test void theBedOfAVisitNamesTheNursesInCharge()throws Exception{
+  ready();var m=manager();var w=ward(m);UUID e1=UUID.randomUUID(),e2=UUID.randomUUID();place(m,w.b1(),e1);place(m,w.b2(),e2);
+  var beds=new BedOccupancyJdbc(scoped(m));
+  assertEquals(List.of(),beds.placementWithNurses(m,e1,now).get("nursesInCharge"));
+  try(Connection c=admin()){exec(c,"INSERT INTO practitioner_registry(tenant_id,facility_id,practitioner_id,command_id,display_name,profession_code,recorded_by) VALUES(?,?,?,?,'Test Nurse','SYNTHETIC_PROFESSION',?)",tenant,fac,nurse,UUID.randomUUID(),UUID.randomUUID());}
+  svc(m).assign(m,w.ward(),shift(nurse,w.b1()),now);
+  var there=beds.placementWithNurses(m,e1,now);
+  assertNotNull(UUID.fromString((String)there.get("wardId")),"the ward, so that a round can be recorded from the stay");assertEquals("B1",there.get("bed"));assertEquals(List.of(Map.of("staffId",nurse.toString(),"name","Test Nurse")),there.get("nursesInCharge"));
+  assertEquals(List.of(),beds.placementWithNurses(m,e2,now).get("nursesInCharge"),"the shift is for the other bed");
+  assertEquals(List.of(),beds.placementWithNurses(m,e1,now.plus(Duration.ofHours(8))).get("nursesInCharge"),"the shift is over");
+  // a nurse the register does not name is still counted, without a name
+  svc(m).assign(m,w.ward(),shift(nurse2,null),now);
+  assertEquals(Set.of(nurse.toString(),nurse2.toString()),ids(rows(beds.placementWithNurses(m,e1,now)),"staffId"));
+ }
+ @SuppressWarnings("unchecked") private static List<Map<String,Object>> rows(Map<String,Object> placement){return (List<Map<String,Object>>)placement.get("nursesInCharge");}
+
  @Test void aNurseSeesThePatientsInTheBedsAssignedToThemNow()throws Exception{
   ready();var m=manager();var w=ward(m);UUID e1=UUID.randomUUID(),e2=UUID.randomUUID();
   UUID p1=place(m,w.b1(),e1),p2=place(m,w.b2(),e2);

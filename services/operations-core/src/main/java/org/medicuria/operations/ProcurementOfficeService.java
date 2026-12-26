@@ -84,7 +84,7 @@ public final class ProcurementOfficeService {
  public List<Map<String, Object>> requisitions(OperationWorkflow.Actor a, ListPage page) {
   a.require("m21:read");
   return q(a, page.sql("title,purchaseRef,supplierRef,costCentre", "SELECT i.id::text AS \"itemId\",i.status,i.fields->>'title' AS title,i.fields->>'currency' AS currency,"
-    + "i.fields->>'costCentre' AS \"costCentre\",i.fields->>'urgencyCode' AS urgency,"
+    + "i.fields->>'costCentre' AS \"costCentre\",i.fields->>'urgencyCode' AS urgency,i.fields->>'description' AS reason,"
     + "COALESCE((SELECT count(*) FROM medicuria_operations.procurement_lines l WHERE l.cell_id=i.cell_id AND l.facility_id=i.facility_id AND l.item_id=i.id),0) AS lines,"
     + "COALESCE((SELECT sum(l.quantity*l.unit_price_minor) FROM medicuria_operations.procurement_lines l WHERE l.cell_id=i.cell_id AND l.facility_id=i.facility_id AND l.item_id=i.id),0) AS \"estimateMinor\","
     + "o.purchase_ref AS \"purchaseRef\",o.supplier_ref AS \"supplierRef\",o.state AS \"orderState\",o.amount_minor AS \"orderAmountMinor\","
@@ -114,7 +114,7 @@ public final class ProcurementOfficeService {
     + " WHERE o.cell_id=? AND o.facility_id=? ORDER BY o.ordered_at DESC,o.purchase_ref"), page.args(a.cell(), a.facility()));
  }
  /** Budget category (the cost centre the order committed against, V020), the latest due delivery date (V660) and the first goods receipt. */
- private static final String ORDER_EXTRA = "c.cost_centre AS \"costCentre\",d.due_on::text AS \"dueDeliveryOn\","
+ private static final String ORDER_EXTRA = "COALESCE(c.cost_centre,i.fields->>'costCentre') AS \"costCentre\",(c.item_id IS NULL) AS \"withoutBudget\",d.due_on::text AS \"dueDeliveryOn\","
    + "fr.first_received_at::text AS \"firstReceivedAt\"";
  private static final String ORDER_JOINS =
    " LEFT JOIN medicuria_operations.procurement_budget_commitments c ON c.cell_id=o.cell_id AND c.facility_id=o.facility_id AND c.item_id=o.item_id"
@@ -246,7 +246,11 @@ public final class ProcurementOfficeService {
   return q(a, page.sql("invoiceRef,purchaseRef,supplierTitle", "SELECT v.invoice_ref AS \"invoiceRef\",v.item_id::text AS \"itemId\",i.fields->>'title' AS title,"
     + "o.purchase_ref AS \"purchaseRef\",o.supplier_ref AS \"supplierRef\",s.fields->>'title' AS \"supplierTitle\","
     + "v.amount_minor AS \"amountMinor\",v.currency,v.recorded_at::text AS \"recordedAt\","
-    + "o.amount_minor AS \"orderedMinor\",m.accepted_minor AS \"acceptedMinor\",m.invoice_minor AS \"invoiceMinor\","
+    // Received value: from the match when there is one, else from the goods accepted so far at the order price; empty while nothing arrived.
+    + "o.amount_minor AS \"orderedMinor\",COALESCE(m.accepted_minor,(SELECT sum(rl.quantity_accepted::numeric*l.unit_price_minor)::bigint"
+    + " FROM medicuria_operations.procurement_receipt_lines rl JOIN medicuria_operations.procurement_lines l"
+    + " ON l.cell_id=rl.cell_id AND l.facility_id=rl.facility_id AND l.item_id=rl.item_id AND l.line_no=rl.line_no"
+    + " WHERE rl.cell_id=v.cell_id AND rl.facility_id=v.facility_id AND rl.item_id=v.item_id)) AS \"acceptedMinor\",m.invoice_minor AS \"invoiceMinor\","
     + "CASE WHEN m.match_id IS NOT NULL OR EXISTS(SELECT 1 FROM medicuria_operations.procurement_office_forms f WHERE f.cell_id=v.cell_id AND f.facility_id=v.facility_id"
     + " AND f.subject_id=v.item_id AND f.form_kind='INVOICE_MATCH' AND f.fields->>'outcome'='MATCHED') THEN 'MATCHED'"
     + " WHEN EXISTS(SELECT 1 FROM medicuria_operations.procurement_office_forms f WHERE f.cell_id=v.cell_id AND f.facility_id=v.facility_id"
@@ -291,12 +295,12 @@ public final class ProcurementOfficeService {
  public List<Map<String, Object>> quotationsOverview(OperationWorkflow.Actor a, int limit) {
   a.require("m21:read"); bounded(limit);
   return q(a, "SELECT i.id::text AS \"itemId\",i.fields->>'title' AS title,i.status,"
-    + "count(q.quote_id) AS quotations,min(q.amount_minor) AS \"lowestMinor\",min(q.currency) AS currency,"
+    + "count(q.quote_id) AS quotations,(SELECT count(*) FROM medicuria_operations.procurement_lines l WHERE l.cell_id=i.cell_id AND l.facility_id=i.facility_id AND l.item_id=i.id) AS lines,min(q.amount_minor) AS \"lowestMinor\",min(q.currency) AS currency,"
     + "bool_and(q.valid_until<medicuria_operations.hospital_today()) AS \"allExpired\",max(q.valid_until)::text AS \"lastValidUntil\""
     + " FROM medicuria_operations.items i JOIN medicuria_operations.procurement_quotations q"
     + "  ON q.cell_id=i.cell_id AND q.facility_id=i.facility_id AND q.item_id=i.id"
     + " WHERE i.cell_id=? AND i.facility_id=? AND i.module_id='M21' AND i.record_type='REQUISITION'"
-    + " GROUP BY i.id,i.fields->>'title',i.status ORDER BY min(q.amount_minor),i.id LIMIT ?", a.cell(), a.facility(), limit);
+    + " GROUP BY i.id,i.cell_id,i.facility_id,i.fields->>'title',i.status ORDER BY min(q.amount_minor),i.id LIMIT ?", a.cell(), a.facility(), limit);
  }
  /** All framework contracts of the facility, joined to the supplier name. */
  public List<Map<String, Object>> contracts(OperationWorkflow.Actor a, int limit) {

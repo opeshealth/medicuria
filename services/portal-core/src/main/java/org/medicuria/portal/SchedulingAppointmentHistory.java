@@ -22,6 +22,7 @@ import org.medicuria.portal.Rules.Problem;
  * _CLIENT_ID, _CLIENT_SECRET, _AUDIENCE: all or none). The service client needs m02:read_patient. Without the connection no bean is
  * made and the portal shows its own requests only. Every failure refuses (scheduling_history_unavailable); nothing is guessed.
  * Also cancels one booking of the patient (POST /api/v1/scheduling/appointments/{id}/cancel, m02:cancel), so that a place the patient gives up is free again.
+ * Reads the bookings the desk moved or cancelled as well (GET .../appointments/changes, m02:read_patient), for BookingChanges.
  * Called outside any portal database transaction.
  */
 public final class SchedulingAppointmentHistory implements AppointmentHistorySource,BookingCancelSource {
@@ -94,6 +95,23 @@ public final class SchedulingAppointmentHistory implements AppointmentHistorySou
   catch(IOException|RuntimeException e){/* answered below: the booking stands */}
   throw new Problem("booking_cancel_unavailable");
  }
+ /** Every booking moved or cancelled in the last days. A page that cannot be read refuses the whole answer; the next round reads it again. */
+ List<BookingChanges.Change> changes(UUID cell,UUID facility)throws IOException,InterruptedException{
+  Scope s=new Scope(cell,facility);List<BookingChanges.Change> out=new ArrayList<>();String after="";
+  while(true){
+   HttpResponse<byte[]> r=http.send(HttpRequest.newBuilder(URI.create(connection.get("BASE_URL").replaceAll("/+$","")+"/api/v1/scheduling/appointments/changes?limit=200"+after))
+    .timeout(Duration.ofSeconds(5)).header("Authorization","Bearer "+token(s,clock.instant())).header("Accept","application/json").header("Cache-Control","no-store").GET().build(),
+    HttpResponse.BodyHandlers.limiting(HttpResponse.BodyHandlers.ofByteArray(),MAX_BODY));
+   if(r.statusCode()==401)tokens.remove(s);
+   if(r.statusCode()!=200)throw new IOException("scheduling_status");
+   JsonNode body=JSON.readTree(r.body()),items=body.get("items");
+   if(items==null||!items.isArray())throw new IOException("scheduling_answer");
+   for(JsonNode n:items)out.add(new BookingChanges.Change(UUID.fromString(n.get("changeId").asString()),UUID.fromString(n.get("appointmentId").asString()),
+    UUID.fromString(n.get("patientRef").asString()),"CANCELLED".equals(n.get("status").asString()),Instant.parse(n.get("startsAt").asString()),Instant.parse(n.get("changedAt").asString())));
+   if(items.isEmpty()||!body.hasNonNull("hasMore")||!body.get("hasMore").asBoolean())return out;
+   after="&after="+out.getLast().booking();
+  }
+ }
  /** The one booking, only when it is in this patient's own list: a reference to another patient's booking finds nothing. */
  private static JsonNode booking(byte[] body,UUID appointment)throws IOException{
   JsonNode items=JSON.readTree(body).get("items");
@@ -143,6 +161,9 @@ public final class SchedulingAppointmentHistory implements AppointmentHistorySou
   @Bean Link schedulingLink(Clock clock){return new Link(from(System.getenv(),"MEDICURIA_PORTAL_",clock));}
   @Bean AppointmentHistorySource schedulingAppointmentHistory(Link link){
    return link.scheduling().<AppointmentHistorySource>map(x->x::history).orElse(AppointmentHistorySource.UNAVAILABLE);
+  }
+  @Bean BookingChanges.Source schedulingBookingChanges(Link link){
+   return link.scheduling().<BookingChanges.Source>map(x->x::changes).orElse(BookingChanges.Source.NOT_CONNECTED);
   }
   @Bean BookingCancelSource schedulingBookingCancel(Link link){
    return link.scheduling().<BookingCancelSource>map(x->x::cancel).orElse(BookingCancelSource.NOT_CONNECTED);
