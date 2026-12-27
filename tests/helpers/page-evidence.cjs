@@ -25,7 +25,10 @@ function listen(page) {
   page.on("requestfinished", end);
   // A read cancelled because the page was left is no failure; the browser names it ERR_ABORTED.
   page.on("requestfailed", r => { end(r); if (api(r) && !/ERR_ABORTED/.test(r.failure()?.errorText || "")) s.failed.push("lost " + new URL(r.url()).pathname); });
-  page.on("response", r => { if (!api(r.request()) || r.status() < 400) return; const said = r.status() + " " + new URL(r.url()).pathname; s.failed.push(said); });
+  page.on("response", r => { if (!api(r.request()) || r.status() < 400) return; const said = r.status() + " " + new URL(r.url()).pathname;
+    // One answer is no failure, and only with its own code: a hospital that has not connected the issuing of authority proofs has no such settings to read.
+    if (r.status() === 503 && said.endsWith("/evidence/settings")) { r.text().catch(() => "").then(body => { if (!body.includes("evidence_issuer_not_configured")) s.failed.push(said); }); return; }
+    s.failed.push(said); });
   return s;
 }
 /** Until no read has been running for half a second; at most `most` milliseconds, since the shell also polls. */
