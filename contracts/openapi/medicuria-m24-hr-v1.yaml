@@ -2324,8 +2324,8 @@ paths:
       operationId: issueCard
       summary: Issue card
       description: Requires `m24:staff_manage`. Issues (or reissues, raising the revision so every earlier printed card stops verifying) the signed
-        card token MCV1.<payload>.<signature> printed in the card's QR code. Not a credential; different from the gate badge. 503 card_signing_not_configured
-        until the installation key is set.
+        card token MCV1.<payload>.<signature> printed in the card's QR code. Not a credential; different from the gate badge. Nobody issues their
+        own card (403 decider_must_be_independent). 503 card_signing_not_configured until the installation key is set.
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - name: id

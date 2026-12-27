@@ -221,7 +221,7 @@ gate_response("/staff/{id}/badge/revoke", "post", {"status": "String", "revision
 # V736 staff card verification: the public read needs no sign-in; issue and mine return the signed QR token.
 gate_response("/staff/{id}/card", "post", {"status": "String", "revision": "long", "token": "String"})
 paths["/staff/{id}/card"]["post"]["description"] += (" Issues (or reissues, raising the revision so every earlier printed card stops verifying) the signed card token "
-    "MCV1.<payload>.<signature> printed in the card's QR code. Not a credential; different from the gate badge. 503 card_signing_not_configured until the installation key is set.")
+    "MCV1.<payload>.<signature> printed in the card's QR code. Not a credential; different from the gate badge. Nobody issues their own card (403 decider_must_be_independent). 503 card_signing_not_configured until the installation key is set.")
 gate_response("/staff/{id}/card/revoke", "post", {"status": "String", "revision": "long"})
 paths["/final-settlements"]["post"]["description"] += (" When the settlement owes end-of-service pay (dismissal at or beyond `severance_min_years`) and any governed "
     "severance tier (`severance_percent_years_1_5`, `severance_percent_years_6_10`, `severance_percent_years_over_10`) has not been set by the hospital, "

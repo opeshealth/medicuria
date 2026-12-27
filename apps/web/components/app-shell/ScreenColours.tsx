@@ -18,5 +18,5 @@ export function ScreenColours({printing}:{printing:Record<string,unknown>|null})
  const readAt=useRef(Date.now());
  useAutoRefresh(()=>{if(Date.now()-readAt.current<FOLLOW_MS)return;readAt.current=Date.now();return readPrintBranding(true);});
  const css=screenCss(read??sent);
- return css?<style data-screen-colours dangerouslySetInnerHTML={{__html:css}}/>:null;
+ return css?<style data-screen-colours>{css}</style>:null;
 }
