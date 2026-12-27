@@ -705,8 +705,9 @@ public final class MedicationJdbc extends MedicationSupport {
    .orElseGet(()->{try{return map("enabled",true,"reviewAfterHours",SafetySql.one(c,"SELECT medication_review_default_hours()",r->r.getLong(1)).orElseThrow(),"version",0L,"changedAt",null);}
     catch(SQLException e){throw new IllegalStateException(e);}});
  }
+ /** The review-due setting in force. Whoever may change it reads it without medication:read, which opens the prescriptions. */
  public Map<String,Object> reviewSettings(TrustedAccessContext a){
-  gate.authorizationRef();need(a,"medication:read");
+  gate.authorizationRef();if(!a.capabilities().contains("clinical:workflow_rules"))need(a,"medication:read");
   return tx(c->reviewSetting(c,a));
  }
  /** A new version of the setting (clinical:workflow_rules, the hospital-settings capability). Same command id: same answer. */
@@ -728,6 +729,8 @@ public final class MedicationJdbc extends MedicationSupport {
    SafetySql.exec(c,"INSERT INTO medication_review_settings(tenant_id,facility_id,version,command_id,enabled,review_after_hours,reason_code,changed_by,changed_at) VALUES(?,?,?,?,?,?,?,?,?)",
     a.tenantId(),a.facilityId(),version,command,enabled,hours,reasonCode,a.actorId(),java.sql.Timestamp.from(now));
    event(c,a,"medication_review_setting",a.facilityId(),version,"medication.review_setting.changed",command,map("facilityId",a.facilityId().toString(),"version",version,"enabled",enabled,"reviewAfterHours",(long)hours));
+   // Audit row in this transaction, with the reason; the old and new hours stay in the versions of the setting.
+   SafetyAudit.record(c,a,null,MedicationModel.MODULE,"medication.review_setting.change",command,gate.authorizationRef(),"OK",reasonCode.toLowerCase(Locale.ROOT));
    var m=reviewSetting(c,a);m.put("replay",false);return m;
   });
  }
@@ -870,20 +873,25 @@ public final class MedicationJdbc extends MedicationSupport {
  }
 
  // ------------------------------------------------------------------------------------------------ governed configuration
+ /** Audit row of a permitted change of the governed configuration, in its transaction; the kind is the detail. Refusals are recorded by guarded. */
+ private static void configAudit(Connection c,TrustedAccessContext a,String operation,String kind,String auth)throws SQLException{
+  SafetyAudit.record(c,a,null,MedicationModel.MODULE,operation,null,auth,"OK",kind.toLowerCase(Locale.ROOT));
+ }
  public Map<String,Object> proposeConfig(TrustedAccessContext a,String kind,Map<String,Object> payload,String evidenceRef,Instant now){
   String auth=gate.authorizationRef();
-  return guarded(a,null,"medication.config.propose",null,auth,"medication:config:propose",c->map("kind",kind,"version",(long)MedicationConfig.propose(c,a,kind,payload,evidenceRef,auth,now),"status","DRAFT"));
+  return guarded(a,null,"medication.config.propose",null,auth,"medication:config:propose",c->{long version=MedicationConfig.propose(c,a,kind,payload,evidenceRef,auth,now);configAudit(c,a,"medication.config.propose",kind,auth);return map("kind",kind,"version",version,"status","DRAFT");});
  }
  public Map<String,Object> approveConfig(TrustedAccessContext a,String kind,int version,Instant now){
   String auth=gate.authorizationRef();
-  return guarded(a,null,"medication.config.approve",null,auth,"medication:config:approve",c->{MedicationConfig.approve(c,a,kind,version,now);return map("kind",kind,"version",(long)version,"status","ACTIVE");});
+  return guarded(a,null,"medication.config.approve",null,auth,"medication:config:approve",c->{boolean alone=MedicationConfig.approve(c,a,kind,version,now);configAudit(c,a,"medication.config.approve",kind,auth);if(alone)configAudit(c,a,"medication.config.one_person",kind,auth);return map("kind",kind,"version",(long)version,"status","ACTIVE");});
  }
  public Map<String,Object> retireConfig(TrustedAccessContext a,String kind,int version,Instant now){
   String auth=gate.authorizationRef();
-  return guarded(a,null,"medication.config.retire",null,auth,"medication:config:approve",c->{MedicationConfig.retire(c,a,kind,version,now);return map("kind",kind,"version",(long)version,"status","RETIRED");});
+  return guarded(a,null,"medication.config.retire",null,auth,"medication:config:approve",c->{MedicationConfig.retire(c,a,kind,version,now);configAudit(c,a,"medication.config.retire",kind,auth);return map("kind",kind,"version",(long)version,"status","RETIRED");});
  }
+ /** The rule versions of the hospital. The people who propose or approve them read them without medication:read. */
  public List<Map<String,Object>> listConfig(TrustedAccessContext a){
-  gate.authorizationRef();need(a,"medication:read");
+  gate.authorizationRef();if(!a.capabilities().contains("medication:config:propose")&&!a.capabilities().contains("medication:config:approve"))need(a,"medication:read");
   return tx(c->MedicationConfig.list(c,a));
  }
 }

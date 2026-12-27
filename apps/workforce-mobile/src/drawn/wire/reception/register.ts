@@ -1,8 +1,8 @@
 /** Registering a patient (POST clinical/patients) and what goes with it: phone, other name, address, insurance card. Same rules as the web form. */
 import { mx } from '../../../medicuria/gateway';
-import type { Ctx, FormWire, Values, WireField } from '../types';
+import type { Ctx, FormWire, Option, Values, WireField } from '../types';
 import { hospitalToday, isoDate, join, num, showDate, stepKey } from '../util';
-import { noOf, once, patientPath, people, pick, plain, recordNo, refuse, RIGHT, search } from './common';
+import { noOf, once, patientPath, people, pick, plain, recordNo, receptionChoices, refuse, RIGHT, search } from './common';
 import { arriveAndIdentify, pointOptions, ticketNo, type Placed } from './queue';
 
 const DOCS: Record<string, string> = {
@@ -10,14 +10,27 @@ const DOCS: Record<string, string> = {
 };
 const hasNumber = (v: string | undefined) => !!v && v !== 'No document presented';
 export const SEX: WireField = { l: 'Sex|Sexe', ty: 'select', req: true, o: ['Female|Féminin', 'Male|Masculin'] };
-const DOC: WireField = {
-  l: 'Identity document|Pièce d’identité', ty: 'select', req: true,
-  o: ['National ID card|Carte nationale d’identité', 'Passport|Passeport', 'Birth certificate|Acte de naissance', 'Driving licence|Permis de conduire', 'Residence permit|Titre de séjour', 'No document presented|Aucun document présenté'],
-};
+/** The types whose issuer the hospital asks for, as its own list last said. */
+let askIssuer: ReadonlySet<string> = new Set();
+const BUILT_IN = ['National ID card|Carte nationale d’identité', 'Passport|Passeport', 'Birth certificate|Acte de naissance', 'Driving licence|Permis de conduire', 'Residence permit|Titre de séjour', 'No document presented|Aucun document présenté'];
+type Code = { codeKind: string; code: string; labelEn: string; labelFr: string; issuerRequired?: boolean; status: string };
+/** The documents this hospital accepts (its patient document codes); the built-in list when they cannot be read or none is set. */
+async function documentTypes(ctx: Ctx): Promise<Option[]> {
+  const builtIn = BUILT_IN.map((x) => { const [en, fr] = x.split('|'); return { value: en, label: pick(ctx, en, fr) }; });
+  let codes: Code[] = [];
+  try { codes = ((await mx.get<{ items?: Code[] }>('clinical', 'clinical/patients/attribute-codes')).items ?? []).filter((c) => c.codeKind === 'IDENTIFIER_SYSTEM' && c.status === 'ACTIVE'); } catch { /* not read: the built-in list */ }
+  if (!codes.length) { askIssuer = new Set(); return builtIn; }
+  // A type the app knows keeps its word as value, so a form paused before the list was read still fits.
+  const word = (code: string) => Object.keys(DOCS).find((k) => DOCS[k] === code) ?? code;
+  askIssuer = new Set(codes.filter((c) => c.issuerRequired).map((c) => word(c.code)));
+  return [...codes.map((c) => ({ value: word(c.code), label: pick(ctx, c.labelEn, c.labelFr) || c.code })), builtIn[builtIn.length - 1]];
+}
+const DOC: WireField = { l: 'Identity document|Pièce d’identité', ty: 'select', req: true, options: documentTypes };
+const issuerFor = (at: number): WireField => ({ l: 'Issued by|Délivrée par', ty: 'text', req: true, when: (v) => askIssuer.has(v[at] ?? '') });
 const SAME_NAME: WireField = { l: 'I checked: this is not someone who already has a record under this name|J’ai vérifié : ce n’est pas une personne qui a déjà un dossier à ce nom', ty: 'checkbox' };
 
 export type NewPatient = {
-  family: string; given: string; dob?: string; age?: string; sex: string; language?: string; document: string; documentNumber?: string; checkedNames: boolean;
+  family: string; given: string; dob?: string; age?: string; sex: string; language?: string; document: string; documentNumber?: string; documentIssuer?: string; checkedNames: boolean;
   phone?: string; alias?: string; town?: string; kinPhone?: string; insurer?: string; member?: string;
 };
 const refuseBirth = (p: Pick<NewPatient, 'dob' | 'age'>) => {
@@ -47,8 +60,8 @@ export async function createPatient(ctx: Ctx, p: NewPatient, key: string): Promi
   const made = await mx.command<{ patientId: string; patientNumber?: string | null }>('clinical', 'POST', 'clinical/patients', {
     commandId: key, legalName, ...(dateOfBirth ? { dateOfBirth } : {}), ...(!dateOfBirth && age !== null ? { estimatedAgeYears: age } : {}),
     birthInformation: dateOfBirth ? 'KNOWN' : age !== null ? 'ESTIMATED_AGE' : 'UNKNOWN', language: p.language === 'English' ? 'en' : p.language === 'French' ? 'fr' : ctx.lang,
-    administrativeSex: p.sex === 'Male' ? 'male' : 'female', identityDocumentType: DOCS[p.document],
-    ...(hasNumber(p.document) ? { identityDocumentNumber: (p.documentNumber ?? '').trim() } : {}), duplicateReviewCleared: true, // reached only when the look-up above found nobody, or the person has looked and ticked the box
+    administrativeSex: p.sex === 'Male' ? 'male' : 'female', identityDocumentType: DOCS[p.document] ?? p.document,
+    ...(hasNumber(p.document) ? { identityDocumentNumber: (p.documentNumber ?? '').trim(), ...(p.documentIssuer?.trim() ? { identityDocumentIssuer: p.documentIssuer.trim() } : {}) } : {}), duplicateReviewCleared: true, // reached only when the look-up above found nobody, or the person has looked and ticked the box
   }, key).catch(plain(ctx));
   // The record exists from here on: a detail that is not confirmed is named in the answer, never a reason to register the person twice.
   const t = (s?: string) => (s ?? '').trim();
@@ -86,16 +99,22 @@ const fields: WireField[] = [
   { l: 'Insurance member number|Numéro d’adhérent', ty: 'text' },
   { l: 'Visit type|Type de visite', ty: 'select', req: true, o: ['Consultation|Consultation', 'Emergency|Urgence', 'No visit today|Pas de visite aujourd’hui'] },
   { l: 'Service|Service', ty: 'select', req: true, options: pointOptions, when: (v) => v[14] === 'Consultation' || v[14] === 'Emergency' },
-  { l: 'What is wrong|Motif', ty: 'textarea', req: true, when: (v) => v[14] === 'Emergency', hint: 'The person is seen first and pays later.|La personne est vue d’abord et paie plus tard.' },
+  { l: 'What is wrong|Motif', ty: 'textarea', req: true, when: (v) => v[14] === 'Emergency', hint: 'The person is seen first, and pays later where the hospital allows it.|La personne est vue d’abord, et paie plus tard si l’hôpital le permet.' },
   SAME_NAME,
+  issuerFor(6),
 ];
 const from = (v: Values): NewPatient => ({
-  family: v[0], given: v[1], dob: v[2], age: v[2] ? '' : v[3], sex: v[4], phone: v[5], document: v[6], documentNumber: v[7], alias: v[8], language: v[9], town: v[10], kinPhone: v[11], insurer: v[12], member: v[13], checkedNames: v[17] === 'yes',
+  family: v[0], given: v[1], dob: v[2], age: v[2] ? '' : v[3], sex: v[4], phone: v[5], document: v[6], documentNumber: v[7], alias: v[8], language: v[9], town: v[10], kinPhone: v[11], insurer: v[12], member: v[13], checkedNames: v[17] === 'yes', documentIssuer: v[18],
 });
 /** The drawn "Register" form: the record, then today's ticket when there is a visit. */
 export const registerForm: FormWire = {
   needs: RIGHT.register,
   fields,
+  // The hospital's own choices stand ready: the first language, and "No document presented" where the document is optional.
+  async initial() {
+    const { language, documentOptional } = await receptionChoices();
+    return { ...(language ? { 9: language } : {}), ...(documentOptional ? { 6: 'No document presented' } : {}) };
+  },
   note: 'The name of a relative, the photo, the Health ID and the agreements are added on the hospital computer.|Le nom d’un proche, la photo, l’identifiant santé et les accords s’ajoutent sur l’ordinateur de l’hôpital.',
   check: (v) => [...refuseBirth(from(v)), ...(v[12] && !v[13] ? ['Give the member number with the insurer.|Donnez le numéro d’adhérent avec l’assureur.'] : [])],
   async submit({ values: v, key, ctx }) {
@@ -122,8 +141,9 @@ export const newRecordFields: WireField[] = [
   { l: 'Telephone|Téléphone', ty: 'tel' },
   DOC,
   { l: 'Document number|Numéro de la pièce', ty: 'text', req: true, when: (v) => hasNumber(v[6]) },
-  { l: 'Emergency: what is wrong|Urgence : motif', ty: 'textarea', hint: 'Only for an emergency: the person is seen first and pays later.|Seulement en urgence : la personne est vue d’abord et paie plus tard.' },
+  { l: 'Emergency: what is wrong|Urgence : motif', ty: 'textarea', hint: 'Only for an emergency: the person is seen first, and pays later where the hospital allows it.|Seulement en urgence : la personne est vue d’abord, et paie plus tard si l’hôpital le permet.' },
   SAME_NAME,
+  issuerFor(6),
 ];
-export const newRecordFrom = (v: Values): NewPatient => ({ family: v[0], given: v[1], sex: v[2], dob: v[3], age: v[3] ? '' : v[4], phone: v[5], document: v[6], documentNumber: v[7], checkedNames: v[9] === 'yes' });
+export const newRecordFrom = (v: Values): NewPatient => ({ family: v[0], given: v[1], sex: v[2], dob: v[3], age: v[3] ? '' : v[4], phone: v[5], document: v[6], documentNumber: v[7], checkedNames: v[9] === 'yes', documentIssuer: v[10] });
 export const birthProblems = refuseBirth;

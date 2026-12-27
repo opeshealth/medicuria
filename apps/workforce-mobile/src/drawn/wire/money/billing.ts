@@ -66,7 +66,7 @@ async function newestInvoice(ctx: Ctx, row: WireRow | null): Promise<DocData> {
 }
 const draft = async (ctx: Ctx, accountId: string, key: string) => {
   await send(ctx, `accounts/${seg(accountId)}/invoices`, {}, key);
-  return { kind: 'sent' as const, message: 'Draft invoice made. Another person issues it.|Facture en brouillon créée. Une autre personne l’émet.' };
+  return { kind: 'sent' as const, message: 'Draft invoice made. It waits to be issued.|Facture en brouillon créée. Elle attend d’être émise.' };
 };
 
 // ---------------------------------------------------------------- charges
@@ -146,7 +146,7 @@ const PRICES: ScreenWire = {
     'Ask to change a price': {
       when: (r) => rawOf(r).status === 'ACTIVE',
       fields: [{ l: 'New price FCFA|Nouveau tarif FCFA', ty: 'number', req: true }, { l: 'Reason|Motif', ty: 'textarea', req: true }],
-      note: 'The price changes only when another person approves it.|Le tarif ne change que lorsqu’une autre personne l’approuve.',
+      note: 'The price changes only once it is approved.|Le tarif ne change qu’une fois approuvé.',
       submit: async ({ values, row, key, ctx }) => {
         const p = rawOf(row);
         // It applies from now, once approved.

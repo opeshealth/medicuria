@@ -37,10 +37,10 @@ public final class SyntheticRoster implements TrustedSessionAdmission.PrivilegeS
  private static final Pattern CAP=Pattern.compile("^[a-z][a-z0-9._:-]{1,63}$");
  private static final Pattern UUID_RE=Pattern.compile("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$");
  private static final Pattern KEY=Pattern.compile("^grant\\.([0-9]{1,3})\\.(actor|tenant|facility|capabilities|patients|facilityActive|shiftActive|revoked)$");
- /** Patients registered at a facility. A failure is thrown, and the listed patients are then all the grant covers. */
+ /** Patients registered at a facility. A failure is thrown: the request then answers 503. */
  @FunctionalInterface public interface PatientDirectory { Set<UUID> registered(UUID tenant,UUID facility,UUID actor); }
  private final Map<Key,Grant> grants;private final boolean facilityScope;private final PatientDirectory directory;
- /** The clinical rights of a staff member who is not in the file; empty when there are none now or they cannot be read. */
+ /** The clinical rights of a staff member who is not in the file; empty when there are none now. A failed read is thrown. */
  @FunctionalInterface public interface StaffRights {
   Optional<Held> of(UUID actor,UUID tenant,UUID facility);
   /** The patients an emergency access in force opens for this person; none when it cannot be read. */
@@ -62,7 +62,12 @@ public final class SyntheticRoster implements TrustedSessionAdmission.PrivilegeS
  private Optional<Held> staff(Key k){
   if(staff==null||grants.containsKey(k))return Optional.empty();
   try{return staff.of(k.actor(),k.tenant(),k.facility()).filter(h->!h.capabilities().isEmpty()&&h.capabilities().stream().allMatch(c->CAP.matcher(c).matches()));}
-  catch(RuntimeException e){return Optional.empty();}   // unreadable: no access
+  catch(AdmissionUnavailable e){throw e;}
+  catch(RuntimeException e){throw new AdmissionUnavailable("staff rights",e);}   // unreadable is not "no rights": 503, never 401
+ }
+ private Set<UUID> registered(TrustedSessionAdmission.VerifiedIdentity i){
+  try{return directory.registered(i.tenant(),i.facility(),i.actor());}
+  catch(RuntimeException e){throw new AdmissionUnavailable("patient directory",e);}   // an unread registry must not look like "no such patient"
  }
  /** The facilities of the staff file for one tenant, in a fixed order. */
  public List<String> facilities(UUID tenant){return grants.keySet().stream().filter(k->k.tenant().equals(tenant)).map(k->k.facility().toString()).distinct().sorted().toList();}
@@ -125,16 +130,14 @@ public final class SyntheticRoster implements TrustedSessionAdmission.PrivilegeS
    var held=staff(key);
    if(held.isEmpty())return Optional.empty();
    Set<UUID> registered=Set.of();
-   if(held.get().patientScope()&&facilityScope&&directory!=null)
-    try{registered=directory.registered(i.tenant(),i.facility(),i.actor());}catch(RuntimeException e){registered=Set.of();}   // registry unreadable: no patient
+   if(held.get().patientScope()&&facilityScope&&directory!=null)registered=registered(i);
    if(registered.isEmpty())registered=withEmergency(key,registered);
    return Optional.of(new TrustedSessionAdmission.Privileges(held.get().capabilities(),registered,true,true));
   }
   if(g.revoked())return Optional.empty();
   Set<UUID> patients=g.patients();
   if(facilityScope&&directory!=null&&!patients.isEmpty()){
-   try{Set<UUID> all=new HashSet<>(patients);all.addAll(directory.registered(i.tenant(),i.facility(),i.actor()));patients=all;}
-   catch(RuntimeException e){patients=g.patients();}   // registry unreadable: only the listed patients
+   Set<UUID> all=new HashSet<>(patients);all.addAll(registered(i));patients=all;
   }else patients=withEmergency(key,patients);
   return Optional.of(new TrustedSessionAdmission.Privileges(g.capabilities(),patients,g.facilityActive(),g.shiftActive()));
  }

@@ -38,7 +38,8 @@ public class CountsCounsellingService {
  /** The reason of a count difference in the lists a hospital starts with (first-day setup); used when its list does not name COUNT_VARIANCE. */
  private static final Map<String,String> COUNT_REASON_BY_TYPE=Map.of("ADJUST_IN","COUNT_GAIN","ADJUST_OUT","COUNT_LOSS");
  private final Db db;
- public CountsCounsellingService(Db db){this.db=db;}
+ private final SecondPersonService people;
+ public CountsCounsellingService(Db db,SecondPersonService people){this.db=db;this.people=people;}
 
  private static BigDecimal countedQty(String v){
   if(v==null||!QTY_OR_ZERO.matcher(v).matches())throw new Violation("invalid_quantity");
@@ -190,11 +191,13 @@ public class CountsCounsellingService {
  public Reply decideCount(Actor a,UUID key,UUID id,DecideCount b){
   a.require(Perm.STOCK_APPROVE);
   if(b.note()!=null&&b.note().length()>400)throw new Violation("invalid_text");
+  var ask=people.ask(a,SecondPersonService.STOCK);
   return db.command(a,key,"count.decide",List.of(id,b),()->{
    Map<String,Object> head=db.one("SELECT status,started_by,scope_label FROM "+S+"stock_counts WHERE count_id=? FOR UPDATE",id);
    if(!"WAITING_APPROVAL".equals(head.get("status")))throw new Violation("invalid_transition");
    UUID starter=Db.uuid(head.get("startedBy"));
-   if(a.id().equals(starter))throw new Violation("approver_must_be_independent");
+   // Any controlled medicine in the count, with or without a difference, keeps the second person.
+   boolean both=people.check(a,ask,starter,"approver_must_be_independent",()->db.rows("SELECT DISTINCT batch_id FROM "+S+"stock_count_lines WHERE count_id=?",id).stream().map(l->Db.uuid(l.get("batchId"))).toList());
    String to=b.approve()?"APPROVED":"REJECTED";
    List<Map<String,Object>> diffs=db.rows("SELECT batch_id,location_code,unit,variance FROM "+S+"stock_count_lines WHERE count_id=? AND variance<>0 ORDER BY batch_id,location_code",id);
    Map<String,UUID> movementConfigs=new HashMap<>();
@@ -231,7 +234,7 @@ public class CountsCounsellingService {
      UUID.randomUUID(),a.cell(),a.facility(),batch,loc,type,type.equals("ADJUST_OUT")?v:v,mv,a.id());
     applied++;
    }
-   db.audit(a,key,"COUNT",id,to,"WAITING_APPROVAL",to,m("differences",diffs.size(),"applied",applied));
+   db.audit(a,key,"COUNT",id,to,"WAITING_APPROVAL",to,SecondPersonService.alone(both,m("differences",diffs.size(),"applied",applied)));
    return new Reply(200,m("countId",id,"status",to,"applied",applied));
   });
  }

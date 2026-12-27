@@ -31,6 +31,10 @@ source=source.replaceAll('"'+gate+'"','"'+pathToFileURL(resolve("apps/web/lib/is
 const arriving="../../../../../lib/identity-and-access/arriving-rights.mjs";
 assert.ok(source.includes('"'+arriving+'"'),"route still imports "+arriving);
 source=source.replaceAll('"'+arriving+'"','"'+pathToFileURL(resolve("apps/web/lib/identity-and-access/arriving-rights.mjs")).href+'"');
+// And the short list of reads that need no right.
+const members="../../../../../lib/service-token-exchange.mjs";
+assert.ok(source.includes('"'+members+'"'),"route still imports "+members);
+source=source.replaceAll('"'+members+'"','"'+pathToFileURL(resolve("apps/web/lib/service-token-exchange.mjs")).href+'"');
 const dir=mkdtempSync(join(tmpdir(),"ops-proxy-route-"));
 writeFileSync(join(dir,"route.ts"),source);
 const route=await import(pathToFileURL(join(dir,"route.ts")).href);

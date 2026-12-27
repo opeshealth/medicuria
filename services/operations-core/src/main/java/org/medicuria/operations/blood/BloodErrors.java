@@ -26,7 +26,7 @@ public class BloodErrors {
   "bag_ref_taken","donor_not_eligible","donor_correction_after_eligibility","nothing_to_correct");
  /** Configured-policy gaps: the workflow is blocked until an independent authority loads reviewed data. */
  private static final Set<String> NOT_CONFIGURED=Set.of("compatibility_policy_not_configured","screening_policy_not_configured","storage_policy_not_configured","emergency_units_not_configured");
- private static final Set<String> BAD=Set.of("invalid_blood_donor","invalid_blood_action","invalid_blood_reference","missing_required_identifier","idempotency_key_required","invalid_limit","invalid_range","invalid_reaction_detail","blood_request_patient_mismatch","refusal_reason_required","emergency_reason_required","invalid_payment_reason");
+ private static final Set<String> BAD=Set.of("invalid_blood_donor","invalid_blood_action","invalid_blood_reference","missing_required_identifier","idempotency_key_required","invalid_limit","invalid_range","invalid_reaction_detail","blood_request_patient_mismatch","refusal_reason_required","blood_product_not_offered","blood_units_over_maximum","blood_sample_validity_too_long","emergency_reason_required","invalid_payment_reason");
  /** A missing blood policy is told apart (reason policy_not_configured), so the screen can say what the hospital must still set up. */
  @ExceptionHandler(WorkflowViolation.class)
  public ResponseEntity<Map<String,String>> denied(WorkflowViolation ex){

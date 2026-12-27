@@ -4,6 +4,11 @@
   "module": "M22",
   "labelEn": "Departments that may request medicines from the stores",
   "labelFr": "Services pouvant demander des médicaments au magasin",
+  "helpEn": "Only these departments can ask the stores for medicines.",
+  "helpFr": "Seuls ces services peuvent demander des médicaments au magasin.",
+  "columnsEn": ["Department code", "In English", "In French"],
+  "columnsFr": ["Code du service", "En anglais", "En français"],
+  "columnsFrom": [{"path": "/api/operations/proxy/M22/stores/request-unit-directory", "value": "unitCode", "labelEn": ["en"], "labelFr": ["fr"]}],
   "type": "CODES",
   "default": [
    {

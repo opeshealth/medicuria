@@ -21,7 +21,17 @@ OPTIONAL_IN = {("ReleaseReservation", "reason"), ("ReleaseQuarantine", "reason")
                ("Handover", "occurredAt"), ("Handover", "witnessProof"), ("Handover", "collectedBy"), ("Handover", "recipientName"), ("Handover", "recipientPhone"), ("Handover", "paymentOverrideReason"),
                ("Reserve", "restFollows"), ("AskDoctor", "hold"), ("NewMovement", "dispenseId"), ("NewMovement", "returnOutcome"), ("NewMovement", "returnCondition"), ("NewMovement", "patientRef"), ("NewMovement", "refundAsked"), ("NotSupplied", "note")}
 NOTES = {
-    "configList": "Every version of this kind, never cut. Above 10,000 rows it answers 409 list_too_long instead of a cut list.",
+    "secondPersonRead": ("Whether the pharmacy needs a second person: stock (movements, moves, counts, a batch out of quarantine), settings (rules and lists of reasons), problems (outcome of "
+                         "a problem, closing a supply), supplier (claims and the supplier's answer) and reference (facts, interactions and substitutes of a medicine). Each is {required, version, reason, changedAt, request}: request is a wish to switch it off that waits for another person (requestId, reason, requestedBy, requestedAt) or null. required true and version 0 until the "
+                         "hospital changes it. mayChange: the reader holds pharmacy.config.review. Any pharmacy job may read it."),
+    "secondPersonChange": ("Switches one rule (stock, settings, problems, supplier or reference) with its reason, 5 to 300 letters. Permission pharmacy.config.review. required true is saved at once (200). required false answers 202 with a requestId: another person decides it. 409 second_person_request_waiting when one is already open. "
+                           "409 stale_version when expectedVersion is not the version in force. A controlled medicine keeps two people whatever the rule says: 403 controlled_needs_two_people."),
+    "secondPersonAnswer": ("Another person agrees that one person is enough (approve true), or refuses it. 403 approver_must_be_independent for the person who asked, who may only take it "
+                           "back with approve false. 409 stale_version when the rule changed meanwhile. Permission pharmacy.config.review."),
+    "configRetire": ("Takes the version in force out of use. The control rule of a controlled medicine needs two people, whatever the settings say: the first call answers 202 "
+                     "RETIREMENT_WAITING, another person's call retires it, and the same person gets 403 controlled_needs_two_people. The medicine still counts as controlled for the stock."),
+    "configList": "Every version of this kind, never cut. Above 10,000 rows it answers 409 list_too_long instead of a cut list."
+                  " Each version carries proposedByMe (boolean): the reader proposed it, retirementAskedByMe (null: nobody asked to retire it; otherwise whether the reader did), and ownProposalAllowed: when it is false another person reviews it, and the review refuses the proposer (reviewer_must_be_independent). Needs pharmacy.read, pharmacy.config.propose or pharmacy.config.review.",
     "stockList": "Every batch with its balances, earliest expiry first, never cut. Above 10,000 rows it answers 409 list_too_long instead of a cut list. "
                  "productCode is the code the batch was saved with and never changes. medicineCodes lists every code certain to name the same medicine "
                  "(medicines-list entry id, its earlier versions, its product code). medicineCandidates is empty, or the entries that share the saved product code when it names more than one medicine.",
@@ -123,7 +133,7 @@ RECORD = re.compile(r"record (\w+)\(([^)]*)\)")
 
 def records():
     found = {}
-    for name in ("ConfigService", "StockService", "DispenseService", "ExceptionService", "CountsCounsellingService", "ReportsService", "SupplyService"):
+    for name in ("ConfigService", "StockService", "DispenseService", "ExceptionService", "CountsCounsellingService", "ReportsService", "SupplyService", "SecondPersonService"):
         for match in RECORD.finditer((JAVA / (name + ".java")).read_text(encoding="utf-8")):
             found[(name, match.group(1))] = match.group(2)
     return found

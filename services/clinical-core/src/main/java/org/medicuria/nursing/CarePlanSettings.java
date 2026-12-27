@@ -16,7 +16,8 @@ public final class CarePlanSettings {
  public static final String CHANGE="clinical:workflow_rules",EVENT="nursing_care_plan.settings_changed";
  private final org.medicuria.facility.BedOccupancyJdbc.Connections connections;private final String authRef;
  public CarePlanSettings(org.medicuria.facility.BedOccupancyJdbc.Connections connections,String authorizationRef){this.connections=Objects.requireNonNull(connections);this.authRef=NursingDb.authRef(authorizationRef);}
- public record Outcome(boolean replayed,long version){}
+ /** waiting: letting one person decide waits for another person, who makes the same change (V1590); version is then the one still in force. */
+ public record Outcome(boolean replayed,long version,boolean waiting){public Outcome(boolean replayed,long version){this(replayed,version,false);}}
 
  /** The setting in force, or the installation default with version 0. Needs nursing_plan:read or the right to change it. */
  public Map<String,Object> settings(TrustedAccessContext a){
@@ -62,6 +63,7 @@ public final class CarePlanSettings {
     s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());try(ResultSet r=s.executeQuery()){r.next();inForce=r.getLong(1);}
    }
    if(inForce!=seenVersion)throw new Refused("version_conflict");
+   if(!secondPerson&&secondPerson(c,a)&&org.medicuria.workflowrules.WorkflowRules.choiceWaits(c,a,command,"m10.carePlan.secondPerson",inForce,reasonCode,now))return new Outcome(false,inForce,true);
    long version=inForce+1;
    NursingDb.exec(c,"INSERT INTO nursing_care_plan_settings(tenant_id,facility_id,version,command_id,second_person,reason_code,changed_by,changed_at) VALUES(?,?,?,?,?,?,?,?)",
     a.tenantId(),a.facilityId(),version,command,secondPerson,reasonCode,a.actorId(),now);

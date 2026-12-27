@@ -20,6 +20,7 @@ import {rowFacts} from "../../../../lib/consultation/queue-row-words.mjs";
 import {recordNumber} from "../../../../lib/registry/patient-search";
 import {showTime} from "../../../../lib/facility-profile";
 import {screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
+import {useModuleOn} from "../../../../lib/app-shell/viewer-access";
 import {usePatientAllergyStatus} from "../../../../lib/allergies/use-patient-allergy";
 import {allergyGapWords} from "../../../../lib/allergies/allergy-reading.mjs";
 import type {PatientIdentity} from "../../../shared-pickers/pickers";
@@ -72,7 +73,7 @@ async function load(item:ResultItem):Promise<Loaded|null>{
 
 export function ResultReviewDrawer({lang,item,who,desk,done,onClose,onReviewed}:{lang:Lang;item:ResultItem;who:PatientIdentity|undefined;desk:Desk;/** Set when it is opened from Reviewed. */done?:{action:string|null}|null;
  onClose:()=>void;onReviewed:(item:ResultItem)=>void}){
- const t=TEXT[lang];
+ const t=TEXT[lang],booking=useModuleOn("M02");
  const [data,setData]=useState<Loaded|null>(null),[phase,setPhase]=useState<"reading"|"ready"|"failed">("reading");
  const [did,setDid]=useState(""),[readBack,setReadBack]=useState(false),[busy,setBusy]=useState(false),[err,setErr]=useState(""),[owned,setOwned]=useState(false),[calling,setCalling]=useState(false);
  const ids=useRef(intentIds()),paper=useRef<HTMLDivElement>(null);
@@ -175,7 +176,7 @@ export function ResultReviewDrawer({lang,item,who,desk,done,onClose,onReviewed}:
    <PatientTaskLink screen={item.source==="IMAGING"?"M12-S02":"M11-S02"} patient={item.patientId} className={cx.sm}><Ic icon={Repeat}/>{t.repeat}</PatientTaskLink>
    <Btn icon={Phone} onClick={()=>setCalling(v=>!v)}>{t.call}</Btn>
    <PatientTaskLink screen="M04-S03" patient={item.patientId} className={cx.sm}><Ic icon={Bed}/>{t.admit}</PatientTaskLink>
-   <PatientTaskLink screen="M02-S04" patient={item.patientId} query={{view:"book"}} className={cx.sm}><Ic icon={CalendarPlus}/>{t.follow}</PatientTaskLink>
+   {booking&&<PatientTaskLink screen="M02-S04" patient={item.patientId} query={{view:"book"}} className={cx.sm}><Ic icon={CalendarPlus}/>{t.follow}</PatientTaskLink>}
    <PatientTaskLink screen="M01-S03" patient={item.patientId} className={cx.sm}><Ic icon={User}/>{t.record}</PatientTaskLink>
    {phase==="ready"&&<Btn icon={Printer} onClick={()=>{if(paper.current)printElement(paper.current,fill(t.title,{n:patient}),lang);}}>{t.print}</Btn>}
    {item.source==="BLOOD"?<Btn icon={FlaskConical} href={screenPath("M15-S03")}>{t.full}</Btn>

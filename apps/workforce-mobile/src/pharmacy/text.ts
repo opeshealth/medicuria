@@ -14,6 +14,7 @@ const en = {
   requestRelease: 'Ask release', prepare: 'Prepare', prepChecks: 'Preparation checks',
   consume: 'Get decision', lookup: 'Check', handover: 'Confirm handover', retryConfirm: 'Resend',
   cancel: 'Cancel', cancelled: 'Reservation cancelled; the stock is back.',
+  lessWhy: 'Why less is given', takenBy: 'Taken by', PATIENT: 'The patient', RELATIVE: 'A relative', WARD_STAFF: 'Ward staff', takerName: 'Name of the person who collects',
   recipient: 'Patient or person collecting', recipientCheck: 'Identity check done', instructions: 'Instructions given to the person collecting',
   witnessNeeded: 'This medicine needs a witness. Finish this hand-over on the pharmacy computer, where the witness types their own staff ID and PIN.',
   notSetUp: 'Not set up at this hospital yet:', prepNotSet: 'preparation checks', recipNotSet: 'recipient identity checks',
@@ -22,7 +23,7 @@ const en = {
   RESERVED: 'Stock reserved', RELEASE_REQUESTED: 'Release requested – prepare', PREPARED: 'Prepared – awaiting release decision', CONSUME_PENDING: 'Outcome unknown',
   AUTHORIZED: 'Authorized for handover', DENIED: 'Release denied', HANDED_OVER: 'Handed over', RECONCILED: 'Reconciled', RESERVATION_RELEASED: 'Reservation cancelled',
   hold: 'Batch actions', reason: 'Reason (3 to 200 characters)', quarantine: 'Quarantine', recall: 'Recall batch', releaseHold: 'Release',
-  holdNote: 'Releasing from quarantine must be done by a different person from the one who quarantined it.', close: 'Close', holdDone: 'Batch updated.',
+  holdNote: 'The hospital decides whether a different person releases a batch from quarantine. A controlled medicine always needs one.', close: 'Close', holdDone: 'Batch updated.',
   lowNoGrant: 'Your role cannot read the stores reorder report.',
 };
 type PharmacyText = typeof en;
@@ -37,6 +38,7 @@ const fr: PharmacyText = {
   requestRelease: 'Demander l’accord', prepare: 'Préparer', prepChecks: 'Contrôles de préparation',
   consume: 'Lire la décision', lookup: 'Vérifier', handover: 'Confirmer la remise', retryConfirm: 'Renvoyer',
   cancel: 'Annuler', cancelled: 'Réservation annulée ; le stock est rendu.',
+  lessWhy: 'Pourquoi remettre moins', takenBy: 'Remis à', PATIENT: 'Le patient', RELATIVE: 'Un proche', WARD_STAFF: 'Le personnel du service', takerName: 'Nom de la personne qui retire',
   recipient: 'Patient ou personne qui retire', recipientCheck: 'Vérification d’identité effectuée', instructions: 'Instructions données à la personne qui retire',
   witnessNeeded: 'Ce médicament exige un témoin. Terminez cette remise sur l’ordinateur de la pharmacie, où le témoin saisit son propre identifiant et son PIN.',
   notSetUp: 'Pas encore configuré dans cet établissement :', prepNotSet: 'contrôles de préparation', recipNotSet: 'vérifications d’identité du destinataire',
@@ -45,7 +47,7 @@ const fr: PharmacyText = {
   RESERVED: 'Stock réservé', RELEASE_REQUESTED: 'Libération demandée – à préparer', PREPARED: 'Préparé – en attente de décision', CONSUME_PENDING: 'Résultat inconnu',
   AUTHORIZED: 'Autorisé pour la remise', DENIED: 'Libération refusée', HANDED_OVER: 'Remis', RECONCILED: 'Rapproché', RESERVATION_RELEASED: 'Réservation annulée',
   hold: 'Actions sur le lot', reason: 'Motif (3 à 200 caractères)', quarantine: 'Isoler', recall: 'Rappeler le lot', releaseHold: 'Libérer',
-  holdNote: 'La sortie de quarantaine doit être faite par une autre personne que celle qui l’a mise en quarantaine.', close: 'Fermer', holdDone: 'Lot mis à jour.',
+  holdNote: 'L’hôpital décide si une autre personne sort un lot de quarantaine. Un médicament contrôlé l’exige toujours.', close: 'Fermer', holdDone: 'Lot mis à jour.',
   lowNoGrant: 'Votre rôle ne permet pas de lire le rapport de réapprovisionnement du magasin.',
 };
 
@@ -60,9 +62,9 @@ const CODES: Record<string, [string, string]> = {
   counselling_waiting: ['The patient must first be told how to take this medicine. Record it under Counselling, then hand it over.', 'Il faut d’abord expliquer au patient comment prendre ce médicament. Notez-le dans Conseils, puis remettez-le.'],
   order_on_hold: ['This prescription is on hold. The hold must be lifted first.', 'Cette ordonnance est en attente. L’attente doit d’abord être levée.'],
   patient_deceased: ['This patient is recorded as deceased. Do not hand anything over.', 'Ce patient est enregistré comme décédé. Ne remettez rien.'],
-  partial_reason_required: ['This is less than the prescription. The reason must be given on the pharmacy computer, or prepare the full quantity.', 'C’est moins que l’ordonnance. Le motif se donne sur l’ordinateur de la pharmacie, ou préparez la quantité complète.'],
+  partial_reason_required: ['This is less than the prescription. Choose the reason, or prepare the full quantity.', 'C’est moins que l’ordonnance. Choisissez le motif, ou préparez la quantité complète.'],
   release_reason_required: ['A reason is needed. Do this on the pharmacy computer.', 'Un motif est nécessaire. Faites-le sur l’ordinateur de la pharmacie.'],
-  recipient_name_required: ['The name of the person who collects is needed. Finish on the pharmacy computer.', 'Le nom de la personne qui retire est nécessaire. Terminez sur l’ordinateur de la pharmacie.'],
+  recipient_name_required: ['The name of the person who collects is needed.', 'Le nom de la personne qui retire est nécessaire.'],
   witness_not_confirmed: ['The witness must confirm with their own staff ID and PIN. Finish on the pharmacy computer. Nothing was handed over.', 'Le témoin doit confirmer avec son propre identifiant et son code PIN. Terminez sur l’ordinateur de la pharmacie. Rien n’a été remis.'],
   witness_pin_refused: ['The witness could not be confirmed. Finish on the pharmacy computer. Nothing was handed over.', 'Le témoin n’a pas pu être confirmé. Terminez sur l’ordinateur de la pharmacie. Rien n’a été remis.'],
   witness_pin_unavailable: ['The witness cannot be confirmed at the moment. Nothing was handed over. Try again shortly on the pharmacy computer.', 'Le témoin ne peut pas être confirmé pour le moment. Rien n’a été remis. Réessayez sous peu sur l’ordinateur de la pharmacie.'],
@@ -116,6 +118,7 @@ const CODES: Record<string, [string, string]> = {
   invalid_quantity: ['Enter a quantity above zero.', 'Saisissez une quantité supérieure à zéro.'],
   invalid_text: ['A text field is missing, too short or too long.', 'Un champ de texte est manquant, trop court ou trop long.'],
   invalid_code: ['One of the codes is not in the hospital’s list.', 'Un des codes n’est pas dans la liste de l’établissement.'],
+  controlled_needs_two_people: ['A controlled medicine always needs a second person.', 'Un médicament contrôlé exige toujours une seconde personne.'],
   approver_must_be_independent: ['The person who quarantined this batch cannot release it. Ask a different authorised person.', 'La personne qui a mis ce lot en quarantaine ne peut pas l’en sortir. Demandez à une autre personne autorisée.'],
   idempotency_collision: ['This request was already used for different content. Reload and try again.', 'Cette demande a déjà servi pour un autre contenu. Rechargez et réessayez.'],
   idempotency_key_required: ['The request was not identified. Try again.', 'La demande n’était pas identifiée. Réessayez.'],
@@ -137,6 +140,8 @@ export function pharmacyError(e: unknown, lang: 'en' | 'fr'): string {
 const PLACES_AND_CHECKS: Record<string, [string, string]> = {
   PRODUCT_CHECKED: ['Product checked', 'Produit vérifié'], LABEL_CHECKED: ['Label checked', 'Étiquette vérifiée'],
   NAME_CHECKED: ['Name checked', 'Nom vérifié'], BIRTH_DATE_CHECKED: ['Date of birth checked', 'Date de naissance vérifiée'],
+  LOW_STOCK: ['Low stock', 'Stock bas'], PATIENT_ASKED_PART: ['Patient asked for part', 'Le patient n’en veut qu’une partie'],
+  DOCTOR_CHANGED: ['Doctor changed it', 'Le médecin a changé'], ALLERGY_DOCTOR_ASKED: ['Allergy, doctor asked', 'Allergie, le médecin a demandé'],
   MAIN_SHELVES: ['Main shelves', 'Rayons principaux'], FRIDGE: ['Fridge', 'Réfrigérateur'],
 };
 /** A check or a storage place as words, the same as on the web (apps/web/lib/clinical/server-message.ts). A place the hospital named itself is shown as written. */

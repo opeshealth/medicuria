@@ -210,11 +210,13 @@ export function assignedPatients(assigned,placements={},now=new Date()){
  return myPatients((assigned??[]).filter(e=>e.responsibleIsMe||e.onMyCareTeam),placements,now);
 }
 
-/** Laboratory orders this doctor has not reviewed yet in exactly this version (clinical-core V1172, the inbox's own rule): a corrected report comes back. */
+/** Laboratory orders this doctor has not reviewed yet in exactly this version (clinical-core V1172, the inbox's own rule): a corrected report comes back,
+ * one released with the values the doctor had read does not (unchangedReportRef). */
 export function notReviewed(labResults,reviewsBody){
  const kept=arr(reviewsBody,"items");
  if(!labResults||!kept)return labResults;
- const done=new Set(kept.filter(v=>v&&v.source==="LAB").map(v=>String(v.sourceId).toLowerCase()+(typeof v.versionRef==="string"?v.versionRef.toLowerCase():"")));
+ const done=new Set(kept.filter(v=>v&&v.source==="LAB")
+  .flatMap(v=>[typeof v.versionRef==="string"?v.versionRef:"",...(typeof v.unchangedReportRef==="string"?[v.unchangedReportRef]:[])].map(version=>(v.sourceId+version).toLowerCase())));
  return labResults.filter(r=>!done.has(r.sourceId+(r.versionRef??"")));
 }
 /** Results to review, critical first, then oldest first (the longest-waiting result is reviewed first). */
@@ -383,17 +385,17 @@ export function acuityCounts(entries){
  for(const e of entries??[])if(e&&(e.state==="WAITING"||e.state==="CALLED"))out[queueAcuity(e)]++;
  return out;
 }
-/** A ticket of the evening is not old at midnight: the day must have changed and this many hours passed. */
+/** A ticket of the evening is not old at midnight: the day must have changed and this many hours passed (hospital setting oldTicketHours; this is its default). */
 const OLD_AFTER_HOURS=6;
 /**
  * A waiting ticket of an earlier hospital day: the person has most probably gone home. It stays in the list, marked, and its own Attend still works.
  * A patient called today is here, so the call counts. Without the hospital's time zone (`dayOf` answers null) nothing is judged.
- * @param {{state:string,queuedAt?:string|null,calledAt?:string|null}} row @param {number} now @param {(at:string|number)=>string|null} dayOf
+ * @param {{state:string,queuedAt?:string|null,calledAt?:string|null}} row @param {number} now @param {(at:string|number)=>string|null} dayOf @param {number} [hours]
  */
-export function ticketOfEarlierDay(row,now,dayOf){
+export function ticketOfEarlierDay(row,now,dayOf,hours=OLD_AFTER_HOURS){
  if(row.state!=="WAITING"&&row.state!=="CALLED")return false;
  const at=row.state==="CALLED"&&row.calledAt?row.calledAt:row.queuedAt,ms=Date.parse(at??"");
- if(!Number.isFinite(ms)||now-ms<OLD_AFTER_HOURS*3_600_000)return false;
+ if(!Number.isFinite(ms)||now-ms<hours*3_600_000)return false;
  const day=dayOf(at),today=dayOf(now);
  return !!day&&!!today&&day<today;
 }

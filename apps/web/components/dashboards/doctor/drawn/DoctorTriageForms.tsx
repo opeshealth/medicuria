@@ -6,8 +6,8 @@
  *
  *  - Emergency intake: a registered patient (the typed record number is a patient UUID) goes through
  *    POST /api/clinical/triage/intake; a name registers a provisional emergency arrival through
- *    POST /api/clinical/triage/emergency-intake (arrival modes are the service's closed set:
- *    WALK_IN, REFERRAL, TRANSFER, APPOINTMENT). The complaint and the immediate danger signs are then
+ *    POST /api/clinical/triage/emergency-intake (the arrival modes are the hospital's own, setting
+ *    emergency.arrival_modes; the four drawn ones when it cannot be read). The complaint and the immediate danger signs are then
  *    recorded on the case with ARRIVAL_REASON, exactly as EmergencyIntakeWorkbench saves its concern.
  *    The drawn Priority is not sent at intake: the priority is set after the signed assessment.
  *  - Triage assessment: the case is picked from the facility queue; ASSESSMENT_BEGIN (when not yet
@@ -29,6 +29,7 @@ import {againSteps} from "../../../../lib/nursing/carry-out.mjs";
 import {TriageCasePicker,type TriageRow} from "../../../shared-pickers/pickers";
 import {deriveProgress} from "../../../triage/TriageCommandPanel";
 import {noteServiceTime,serviceNow} from "../../../triage/service-clock";
+import {MODE_WORDS,useEdSettings,word} from "../../triage/emergency/ed-events";
 import {tooLong} from "../../../../lib/clinical/kept-text.mjs";
 import {Btn,Field,cx,useLang,type Lang} from "./Kit";
 
@@ -104,6 +105,10 @@ export function EmergencyIntakeDrawn({lang:asked}:{lang?:Lang}){
  const [busy,setBusy]=useState(false),[error,setError]=useState(""),[done,setDone]=useState("");
  const intent=useRef<{key:string;caseId:string;commandId:string;patientId:string;revision:number}|null>(null);
  const {ledger,postFor}=useTriagePost();
+ const set=useEdSettings().value,own=set&&typeof set==="object"&&set.arrivalModes.length?set.arrivalModes:null;
+ const ways=own?own.map(v=>[v,word(MODE_WORDS,v,lang==="fr")]):ARRIVALS.map(([v,k])=>[v,t[k]]);
+ // The way chosen first stays valid when the hospital does not use it.
+ const way=ways.some(([v])=>v===mode)?mode:ways[0][0];
  const submit=async()=>{
   if(busy)return;
   const who=ref.trim();
@@ -124,10 +129,10 @@ export function EmergencyIntakeDrawn({lang:asked}:{lang?:Lang}){
     if(r.status!==200||!v||typeof v.patientId!=="string"||typeof v.caseId!=="string"){setError(r.status===401||r.status===403||r.status===404?t.intakeDenied:t.intakeFailed);return;}
     patientId=v.patientId;caseId=v.caseId;revision=typeof v.revision==="number"?v.revision:0;replay=v.replay===true;
    }else{
-    const key=who+"|"+mode;
+    const key=who+"|"+way;
     intent.current??={key,caseId:"",commandId:uuidV4(),patientId:"",revision:0};
     if(intent.current.key!==key)intent.current={key,caseId:"",commandId:uuidV4(),patientId:"",revision:0};
-    const body:Record<string,unknown>={commandId:intent.current.commandId,arrivalMode:mode,birthInformation:"UNKNOWN",language:lang};
+    const body:Record<string,unknown>={commandId:intent.current.commandId,arrivalMode:way,birthInformation:"UNKNOWN",language:lang};
     if(who)body.legalName=who;
     const r=await fetch("/api/clinical/triage/emergency-intake",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},cache:"no-store",credentials:"same-origin",redirect:"error",body:JSON.stringify(body)});
     let v:{patientId?:unknown;caseId?:unknown;revision?:unknown;replay?:unknown}|null=null;try{v=await r.json();}catch{v=null;}
@@ -146,7 +151,7 @@ export function EmergencyIntakeDrawn({lang:asked}:{lang?:Lang}){
  return <form className={cx.card} onSubmit={e=>{e.preventDefault();void submit();}} aria-label={t.intakeTitle} noValidate>
   <div className={cx.formGrid}>
    <div className={cx.full}><Field id="ti-ref" label={t.patientRef}><input id="ti-ref" className={cx.in} value={ref} onChange={e=>setRef(e.target.value)} aria-describedby="ti-ref-hint"/><small id="ti-ref-hint">{t.patientRefHint}</small></Field></div>
-   <Field id="ti-mode" label={t.arrivalMode}><select id="ti-mode" className={cx.in} value={mode} onChange={e=>setMode(e.target.value)}>{ARRIVALS.map(([v,k])=><option key={v} value={v}>{t[k]}</option>)}</select></Field>
+   <Field id="ti-mode" label={t.arrivalMode}><select id="ti-mode" className={cx.in} value={way} onChange={e=>setMode(e.target.value)}>{ways.map(([v,label])=><option key={v} value={v}>{label}</option>)}</select></Field>
    <Field id="ti-priority" label={t.priority}><select id="ti-priority" className={cx.in} disabled aria-describedby="ti-priority-why"><option>{t.urgent}</option><option>{t.stat}</option></select><small id="ti-priority-why">{t.priorityWhy}</small></Field>
    <div className={cx.full}><Field id="ti-complaint" label={t.complaint}><textarea id="ti-complaint" className={cx.in} maxLength={500} value={complaint} onChange={e=>setComplaint(e.target.value)}/></Field></div>
    <div className={cx.full}><Field id="ti-danger" label={t.danger}><textarea id="ti-danger" className={cx.in} maxLength={500} value={danger} onChange={e=>setDanger(e.target.value)}/></Field></div>

@@ -28,7 +28,7 @@ import {Team,Settings,StockRequests} from "./drawn/LabTeamSettings";
 import {AnalyserResults,SentOutTests} from "./drawn/LabAnalyserSendout";
 import {NotConnected} from "./drawn/NotConnected";
 import {DrawnTable as Table,EmptyLine as Empty,OlderHidden,ReadLine,StaleLine} from "./lab-drawn-bits";
-import {mayRead,useMayRead} from "../../lib/app-shell/viewer-access";
+import {mayRead,useMayRead,useModuleOn} from "../../lib/app-shell/viewer-access";
 import {call as billingCall} from "../../lib/billing-and-cashier/client";
 import {pages as css,f as flow} from "./lab-classes";
 import {SidePanel} from "./drawn/SidePanel";
@@ -100,7 +100,7 @@ const LIST={
   priceBy:"The billing officer proposes the price in the price list and links it to the test's code in Billing setup, Services charged automatically. The finance manager approves both.",priceLink:"Open the price list",noPrice:"no price yet",
   noCrit:"no critical limits set",critShort:"critical",onlyNoCrit:"Without critical limits",critBtn:"Critical limits",critLow:"Critical when below",critHigh:"Critical when above",
   critHelp:"A validated result below or above these values alerts the doctor, who must read it back. The value itself is not critical. Enter the limits your hospital approved; one side alone is allowed.",critUnitHelp:"Write the unit exactly as results are entered. In another unit no alert is raised.",
-  critUnit:(u:string)=>`The normal range of this line is in ${u}. Results in ${u} would raise no critical alert with this unit.`,noTimer:"No escalation time of your own is approved: the time in the laboratory settings applies (30 minutes unless changed), then the doctors on duty are told. To name another time or role, propose it under Escalation timer.",
+  critUnit:(u:string)=>`The normal range of this line is in ${u}. Results in ${u} would raise no critical alert with this unit.`,noTimer:"No escalation time of your own is approved: the time in the laboratory settings applies (30 minutes unless changed), then the doctors on duty are told. To change the time, open the laboratory settings; to name another role, propose it under Escalation timer.",
   isNew:"New",now:"now",unitChange:"The range in the old unit is proposed for removal at the same time. Both need approval.",oldKept:"The new range was sent. The range in the old unit is still in use: its removal was not sent.",
   critical:(u:string)=>`The critical limit of this line is in ${u}. Results in the new unit raise no critical alert until a critical limit in that unit is also approved.`,
   fields:{name:"Name",terminology:"Terminology",sample:"Sample",section:"Section",analytes:"Result lines",readyIn:"Ready in (min)",container:"Container",volume:"Volume (mL)",collect:"How to collect",unit:"Unit",range:"Range"} as Record<ChangeField,string>},
@@ -113,7 +113,7 @@ const LIST={
   priceBy:"L’agent de facturation propose le prix dans la liste des prix et le relie au code de l’analyse dans la configuration de la facturation, Services facturés automatiquement. Le responsable financier approuve les deux.",priceLink:"Ouvrir la liste des prix",noPrice:"pas encore de prix",
   noCrit:"aucune limite critique fixée",critShort:"critique",onlyNoCrit:"Sans limites critiques",critBtn:"Limites critiques",critLow:"Critique en dessous de",critHigh:"Critique au-dessus de",
   critHelp:"Un résultat validé en dessous ou au-dessus de ces valeurs alerte le médecin, qui doit le relire. La valeur elle-même n’est pas critique. Entrez les limites approuvées par votre hôpital ; un seul côté suffit.",critUnitHelp:"Écrivez l’unité exactement comme à la saisie des résultats. Dans une autre unité, aucune alerte n’est donnée.",
-  critUnit:(u:string)=>`Les valeurs normales de cette ligne sont en ${u}. Avec cette unité, les résultats en ${u} ne donneraient aucune alerte critique.`,noTimer:"Aucun délai d’escalade propre n’est approuvé : le délai des paramètres du laboratoire s’applique (30 minutes sauf changement), puis les médecins de garde sont prévenus. Pour un autre délai ou un autre rôle, proposez-le dans Minuteur d’escalade.",
+  critUnit:(u:string)=>`Les valeurs normales de cette ligne sont en ${u}. Avec cette unité, les résultats en ${u} ne donneraient aucune alerte critique.`,noTimer:"Aucun délai d’escalade propre n’est approuvé : le délai des paramètres du laboratoire s’applique (30 minutes sauf changement), puis les médecins de garde sont prévenus. Pour changer le délai, ouvrez les paramètres du laboratoire ; pour un autre rôle, proposez-le dans Minuteur d’escalade.",
   isNew:"Nouveau",now:"actuellement",unitChange:"Le retrait de l’intervalle dans l’ancienne unité est proposé en même temps. Les deux doivent être approuvés.",oldKept:"Le nouvel intervalle est envoyé. L’intervalle dans l’ancienne unité reste en service : son retrait n’a pas été envoyé.",
   critical:(u:string)=>`La limite critique de cette ligne est en ${u}. Les résultats dans la nouvelle unité ne déclenchent aucune alerte critique tant qu’une limite critique dans cette unité n’est pas aussi approuvée.`,
   fields:{name:"Nom",terminology:"Terminologie",sample:"Échantillon",section:"Section",analytes:"Lignes de résultat",readyIn:"Délai (min)",container:"Récipient",volume:"Volume (mL)",collect:"Comment prélever",unit:"Unité",range:"Intervalle"} as Record<ChangeField,string>},
@@ -179,9 +179,11 @@ function TestCatalog({t}:{t:LabPageText}){
  // Sample types is not drawn: the tab shows only where the hospital switched it on (GET lab-settings, showSampleTypesTab, off by default).
  // One person may retire a setting only where the hospital switched the second person off (retireSecondPerson); the service enforces it.
  const [sampleTypes,setSampleTypes]=useState(false),[onePerson,setOnePerson]=useState(false);
+ // The laboratory settings open the escalation timer here ("?tab=timer").
+ useEffect(()=>{if(new URLSearchParams(window.location.search).get("tab")==="timer")setTab("timer");},[]);
  useEffect(()=>{let live=true;void get<{showSampleTypesTab?:unknown;retireSecondPerson?:unknown}>("lab-settings",true).then(r=>{if(live){setSampleTypes(r?.showSampleTypesTab===true);setOnePerson(r?.retireSecondPerson===false);}});return()=>{live=false;};},[get]);
  const staff=useStaffNames();
- const prices=useLabTestPrices(own),maySetPrice=useMayRead("billing"); // the way to the price list, only for whoever may open billing
+ const prices=useLabTestPrices(own),billingOn=useModuleOn("M19"),mayBill=useMayRead("billing"),maySetPrice=billingOn&&mayBill; // the way to the price list, only for whoever may open billing, and while it is switched on
  const priceOf=(r:Row)=>prices instanceof Map?prices.get(s(r.testCode))?.text??"—":"—";
  // Proposals to retire (GET config/retirements): they wait on the same tab as the other proposals, for another person's decision.
  const [retiring,setRetiring]=useState<Row[]|null>(null),[retiringFailed,setRetiringFailed]=useState(false);
@@ -289,7 +291,7 @@ function TestCatalog({t}:{t:LabPageText}){
  const retireChosen=async()=>{
   if(!chosen)return;
   // The proposal cites a source: the one of the version it would retire. Another person approves it (V1178).
-  if(!await confirm({title:t.proposeRetire,message:s(chosen.testCode)+" "+name(chosen)+". "+(onePerson?(lang==="fr"?"L’analyse est retirée tout de suite.":"The test is retired at once."):lang==="fr"?"Une autre personne doit approuver le retrait.":"Another person must approve the retirement."),confirmLabel:onePerson?t.proposeRetire:PROPOSE[lang==="fr"?"fr":"en"].send,tone:"primary"}))return;
+  if(!await confirm({title:t.proposeRetire,message:s(chosen.testCode)+" "+name(chosen)+". "+(onePerson?(lang==="fr"?"L’analyse est retirée tout de suite.":"The test is retired at once."):lang==="fr"?"Le retrait doit ensuite être approuvé.":"The retirement must then be approved."),confirmLabel:onePerson?t.proposeRetire:PROPOSE[lang==="fr"?"fr":"en"].send,tone:"primary"}))return;
   if(onePerson){if(await post("config/versions/"+s(chosen.configId)+"/retire")){setOpen("");void load();}return;}
   if(await post("config/versions/"+s(chosen.configId)+"/retirement",{sourceRef:s(chosen.sourceRef)||s(chosen.testCode)})){setOpen("");toast(PROPOSE[lang==="fr"?"fr":"en"].sent);void loadRetiring();}
  };

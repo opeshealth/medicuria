@@ -14,7 +14,7 @@ type Words={
  fillIn:string;fillNumber:string;fillDate:string;fillTime:string;tickConfirm:string;secondPerson:string;recordOnly:string;recordOnlyWhy:string;createNote:string;noted:string;correctNote:string;whoTakes:(who:string,steps:string)=>string;listsLoading:string;saved:string;refused:string;done:string;
  required:string;optional:string;chooseOne:string;sending:string;
  showing:(a:number,b:number)=>string;records:(n:number)=>string;
- printPreviewTitle:string;paperList:string;
+ paperList:string;
  hierarchyNote:string;
  settingsSub:string;settingsNote:string;settingsOpen:string;sectionsLabel:string;discard:string;sendForApproval:string;alwaysOn:string;on:string;off:string;
  breadcrumb:string;back:string;
@@ -44,9 +44,9 @@ const EN:Words={
  saved:"Saved",refused:"The action was refused. Check the details, then try again.",done:"Done.",
  required:"required",optional:"optional",chooseOne:"—",sending:"Sending…",
  showing:(a,b)=>a+" / "+b,records:n=>n===1?"1 record":n+" records",
- printPreviewTitle:"HÔPITAL PADRE PIO",paperList:"List",
+ paperList:"List",
  hierarchyNote:"",
- settingsSub:"Chosen at installation; a change needs a second person.",settingsNote:"These settings are read and changed in Hospital settings. This drawn page has no setting store of its own, so no value is shown and nothing is saved from it.",
+ settingsSub:"Chosen at installation. A change applies at once, unless the setting asks for a second person.",settingsNote:"These settings are read and changed in Hospital settings. This drawn page has no setting store of its own, so no value is shown and nothing is saved from it.",
  settingsOpen:"Open Hospital settings",sectionsLabel:"Settings sections",discard:"Discard",sendForApproval:"Send for approval",alwaysOn:"Always on",on:"On",off:"Off",
  breadcrumb:"Path",back:"Back",
  verifyIntegrity:"Verify integrity",verifyResult:(ok,bad,n)=>bad?"The audit trail is not intact ("+bad+" of "+n+" parts).":"The audit trail is intact ("+ok+" checked).",verifyNone:"No stream is listed to check.",
@@ -75,9 +75,9 @@ const FR:Words={
  saved:"Enregistré",refused:"L’action a été refusée. Vérifiez les informations, puis réessayez.",done:"Terminé.",
  required:"obligatoire",optional:"facultatif",chooseOne:"—",sending:"Envoi…",
  showing:(a,b)=>a+" / "+b,records:n=>n===1?"1 enregistrement":n+" enregistrements",
- printPreviewTitle:"HÔPITAL PADRE PIO",paperList:"Liste",
+ paperList:"Liste",
  hierarchyNote:"",
- settingsSub:"Choisis à l’installation ; un changement exige une seconde personne.",settingsNote:"Ces paramètres se lisent et se changent dans Paramètres de l’hôpital. Cette page dessinée n’a pas de réserve de paramètres : aucune valeur n’est affichée et rien n’y est enregistré.",
+ settingsSub:"Choisis à l’installation. Un changement s’applique aussitôt, sauf si le réglage demande une seconde personne.",settingsNote:"Ces paramètres se lisent et se changent dans Paramètres de l’hôpital. Cette page dessinée n’a pas de réserve de paramètres : aucune valeur n’est affichée et rien n’y est enregistré.",
  settingsOpen:"Ouvrir les paramètres de l’hôpital",sectionsLabel:"Sections des paramètres",discard:"Annuler",sendForApproval:"Envoyer pour approbation",alwaysOn:"Toujours actif",on:"Activé",off:"Désactivé",
  breadcrumb:"Chemin",back:"Retour",
  verifyIntegrity:"Vérifier l’intégrité",verifyResult:(ok,bad,n)=>bad?"Le journal d’audit n’est pas intact ("+bad+" partie(s) sur "+n+").":"Le journal d’audit est intact (contrôlé : "+ok+").",verifyNone:"Aucun flux à vérifier.",

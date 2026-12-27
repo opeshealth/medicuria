@@ -140,7 +140,7 @@ test("signing and sending ask for confirmation, and refusals are shown",()=>{
  assert.match(view,/text\.trim\(\)\.length<10/);
  assert.match(view,/<ActionAlert failure=\{fail\}>/);
  assert.match(i18n.dictionaries.en["rep.submitExplain"],/does not transmit/);
- assert.match(i18n.dictionaries.en["rep.independent"],/different person from the preparer must approve/);
+ assert.match(i18n.dictionaries.en["rep.independent"],/different person from the preparer approves, unless the hospital settings/);
  assert.equal(i18n.dictionaries.en["err.forbidden"],"Your account is not allowed to do this.");
  assert.equal(i18n.dictionaries.en["err.moduleOff"],"This module is not switched on at this hospital.");
  const ui=read("ui.tsx");

@@ -102,7 +102,7 @@
           }
         ],
         "x-java-controller": "StockControlApi",
-        "x-required-permission": "m22:reorder",
+        "x-required-permission": "m22:reorder or m22:settings_manage",
         "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
         "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
         "responses": {
@@ -175,7 +175,7 @@
           }
         ],
         "x-java-controller": "StockControlApi",
-        "x-required-permission": "m22:read",
+        "x-required-permission": "m22:read or m22:reorder or m22:settings_manage",
         "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
         "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
         "responses": {
@@ -524,7 +524,7 @@
             }
           }
         },
-        "description": "The optional note is kept with the decision and returned as reviewNote on the adjustment."
+        "description": "The optional note is kept with the decision and returned as reviewNote on the adjustment. Refused with maker_checker_denied for the person who asked for the adjustment or made the count, unless the hospital set M22 adjustment_needs_second_person to 0 (default 1). Then the same person may decide, and the audit log says so (STOCK_ADJUSTMENT_DECIDED_WITHOUT_SECOND_PERSON)."
       }
     },
     "/api/v1/operations/M22/stores/adjustments": {
@@ -915,7 +915,8 @@
               }
             }
           }
-        }
+        },
+        "description": "Refused with maker_checker_denied for the person who recorded the return, unless the hospital set M22 stock_check_needs_second_person to 0 (default 1). Then the same person may decide, and the audit log says so (STOCK_RETURN_DECIDED_WITHOUT_SECOND_PERSON)."
       }
     },
     "/api/v1/operations/M22/stores/reports/returns-review": {
@@ -956,7 +957,7 @@
             "description": "Unprocessable command."
           }
         },
-        "description": "Returns to receive or decide. A department's return the store has not received yet comes first: waiting true, formId, reason, movementId null, referenceCode RET- and the form id. It is received with the RETURN movement under that reference."
+        "description": "Returns to receive or decide. A department's return the store has not received yet comes first: waiting true, formId, reason, movementId null, referenceCode RET- and the form id. It is received with the RETURN movement under that reference. Each row carries ownDecisionAllowed: true when the hospital set M22 stock_check_needs_second_person to 0, so the person who recorded it may also decide."
       }
     },
     "/api/v1/operations/M22/stores/reports/classification-review": {
@@ -1036,7 +1037,8 @@
           "422": {
             "description": "Unprocessable command."
           }
-        }
+        },
+        "description": "Each row carries ownDecisionAllowed: true when the hospital set M22 stock_count_needs_second_person to 0, so the person who recorded it may also decide."
       }
     },
     "/api/v1/operations/M22/stores/office/linked-records": {
@@ -2485,7 +2487,8 @@
           "422": {
             "description": "Unprocessable."
           }
-        }
+        },
+        "description": "Each row carries ownDecisionAllowed: true when the hospital set M22 stock_exit_needs_second_person to 0, so the person who recorded it may also decide."
       }
     },
     "/api/v1/operations/M22/stores/office/loans": {
@@ -2634,7 +2637,8 @@
           "422": {
             "description": "Unprocessable."
           }
-        }
+        },
+        "description": "Each row carries ownDecisionAllowed: true when the hospital set M22 stock_exit_needs_second_person to 0, so the person who recorded it may also decide."
       }
     },
     "/api/v1/operations/M22/stores/office/complaints": {
@@ -2746,7 +2750,8 @@
           "422": {
             "description": "Unprocessable."
           }
-        }
+        },
+        "description": "Each row carries ownDecisionAllowed: true when the hospital set M22 stock_hold_needs_second_person to 0, so the person who recorded it may also decide."
       }
     },
     "/api/v1/operations/M22/stores/office/inspections": {
@@ -3011,7 +3016,8 @@
               "maxLength": 80
             }
           }
-        ]
+        ],
+        "description": "Each row carries ownDecisionAllowed: true when the hospital set M22 stock_exit_needs_second_person to 0, so the person who recorded it may also decide."
       }
     },
     "/api/v1/operations/M22/stores/office/recalls": {
@@ -3114,7 +3120,8 @@
           "422": {
             "description": "Unprocessable."
           }
-        }
+        },
+        "description": "Each row carries ownDecisionAllowed: true when the hospital set M22 stock_hold_needs_second_person to 0, so the person who recorded it may also decide. For a temperature excursion it follows M22 stock_excursion_needs_second_person instead, and covers the decision and the closure."
       }
     },
     "/api/v1/operations/M22/stores/office/recalls/department": {
@@ -3241,6 +3248,7 @@
     },
     "/api/v1/operations/M22/stores/office/periods": {
       "get": {
+        "description": "Each stored month carries ownDecisionAllowed: true when the hospital set M22 stock_month_needs_second_person to 0, so the person who closed it may also sign it.",
         "operationId": "StockOfficeApi_get_periods",
         "tags": [
           "StockOfficeApi"
@@ -3570,7 +3578,8 @@
             }
           }
         },
-        "x-required-permission": "m22:adjust"
+        "x-required-permission": "m22:adjust",
+        "description": "Refused with maker_checker_denied for the person who recorded it, unless the hospital set M22 stock_exit_needs_second_person to 0 (default 1). Then the same person may decide, and the audit log says so (DONATION_DECIDED_WITHOUT_SECOND_PERSON)."
       }
     },
     "/api/v1/operations/M22/stores/office/loans/{loanId}/approve": {
@@ -3630,7 +3639,8 @@
             }
           }
         },
-        "x-required-permission": "m22:adjust"
+        "x-required-permission": "m22:adjust",
+        "description": "Refused with maker_checker_denied for the person who recorded it, unless the hospital set M22 stock_exit_needs_second_person to 0 (default 1). Then the same person may decide, and the audit log says so (LOAN_APPROVED_WITHOUT_SECOND_PERSON)."
       }
     },
     "/api/v1/operations/M22/stores/office/loans/{loanId}/return": {
@@ -3878,7 +3888,8 @@
             }
           }
         },
-        "x-required-permission": "m22:adjust"
+        "x-required-permission": "m22:adjust",
+        "description": "Refused with maker_checker_denied for the person who recorded it, unless the hospital set M22 stock_hold_needs_second_person to 0 (default 1). Then the same person may decide, and the audit log says so (QUALITY_COMPLAINT_CLOSED_WITHOUT_SECOND_PERSON)."
       }
     },
     "/api/v1/operations/M22/stores/office/disposals/{disposalId}/decision": {
@@ -3947,7 +3958,7 @@
             }
           }
         },
-        "description": "Allows or refuses a disposal somebody else asked for. The narrower right for a director who approves and does not correct stock is enough too: disposal_approve of M22.",
+        "description": "Allows or refuses a disposal somebody else asked for. The narrower right for a director who approves and does not correct stock is enough too: disposal_approve of M22. Refused with maker_checker_denied for the person who recorded it, unless the hospital set M22 stock_exit_needs_second_person to 0 (default 1). Then the same person may decide, and the audit log says so (DISPOSAL_DECIDED_WITHOUT_SECOND_PERSON).",
         "x-required-permission": "m22:adjust"
       }
     },
@@ -4008,7 +4019,8 @@
             }
           }
         },
-        "x-required-permission": "m22:adjust"
+        "x-required-permission": "m22:adjust",
+        "description": "Refused with maker_checker_denied for the person who allowed it, unless the hospital set M22 stock_exit_needs_second_person to 0 (default 1). Then the same person may decide, and the audit log says so (DISPOSAL_COMPLETED_WITHOUT_SECOND_PERSON)."
       }
     },
     "/api/v1/operations/M22/stores/office/recalls/{recallId}/close": {
@@ -4069,7 +4081,7 @@
           }
         },
         "x-required-permission": "m22:adjust",
-        "description": "Closed by another person than the one who started it. 409 recall_answers_waiting, recall_stock_still_held, disposal_already_open or pharmacist_decision_required says what comes first (settings M22 recall_answers_required_to_close and recall_close_releases_stock). A retry by the person who closed it answers the closed recall."
+        "description": "Refused with maker_checker_denied for the person who started it, unless the hospital set M22 stock_hold_needs_second_person to 0 (default 1). Then the same person may decide, and the audit log says so (RECALL_CLOSED_WITHOUT_SECOND_PERSON). For a temperature excursion the setting is M22 stock_excursion_needs_second_person (default 1), and the audit log says EXCURSION_CLOSED_WITHOUT_SECOND_PERSON. 409 recall_answers_waiting, recall_stock_still_held, disposal_already_open or pharmacist_decision_required says what comes first (settings M22 recall_answers_required_to_close and recall_close_releases_stock). A retry by the person who closed it answers the closed recall."
       }
     },
     "/api/v1/operations/M22/stores/office/periods/close": {
@@ -4138,6 +4150,7 @@
     },
     "/api/v1/operations/M22/stores/office/periods/sign": {
       "post": {
+        "description": "Signs a closed month. Refused with maker_checker_denied for the person who closed it, unless the hospital set M22 stock_month_needs_second_person to 0 (default 1). Then the same person may decide, and the audit log says so (PERIOD_SIGNED_WITHOUT_SECOND_PERSON). A retry by that person answers the signed month.",
         "operationId": "StockOfficeApi_post_periods_sign",
         "tags": [
           "StockOfficeApi"
@@ -4244,7 +4257,8 @@
               "type": "integer"
             }
           }
-        ]
+        ],
+        "description": "Each row carries ownDecisionAllowed: true when the hospital set M22 stock_hold_needs_second_person to 0, so the person who recorded it may also decide."
       },
       "post": {
         "tags": [
@@ -4457,7 +4471,7 @@
             }
           }
         ],
-        "description": "Deliveries held after receipt. confirmBy is set when the goods expire soon and wait for that person (setting short_dated_acceptance = OTHER_PERSON_CONFIRMS); shortDatedReason is what the receiver wrote."
+        "description": "Deliveries held after receipt. confirmBy is set when the goods expire soon and wait for that person (setting short_dated_acceptance = OTHER_PERSON_CONFIRMS); shortDatedReason is what the receiver wrote. Each row carries ownDecisionAllowed: true when the hospital set M22 stock_check_needs_second_person to 0, so the person who recorded it may also decide."
       }
     },
     "/api/v1/operations/M22/stores/office/items/{itemId}/stock-card": {
@@ -4800,7 +4814,8 @@
               "format": "uuid"
             }
           }
-        ]
+        ],
+        "description": "Refused with maker_checker_denied for the person who started it, unless the hospital set M22 stock_hold_needs_second_person to 0 (default 1). Then the same person may decide, and the audit log says so (COUNT_FREEZE_ENDED_WITHOUT_SECOND_PERSON)."
       }
     },
     "/api/v1/operations/M22/stores/office/counts/{countId}/sign": {
@@ -4872,7 +4887,8 @@
               "format": "uuid"
             }
           }
-        ]
+        ],
+        "description": "Refused with maker_checker_denied for the person who counted, unless the hospital set M22 stock_count_needs_second_person to 0 (default 1). Then the same person may decide, and the audit log says so (COUNT_SIGNED_WITHOUT_SECOND_PERSON)."
       }
     },
     "/api/v1/operations/M22/stores/office/excursions": {
@@ -5012,7 +5028,7 @@
             }
           }
         },
-        "description": "Release ends the inspection. While a recall, quarantine or excursion of the batch is open, the stock stays held by that record until it is closed; openRecallKind and openRecallReason in the answer (and in the list) say so. When confirmBy is set, only that person may release (short_dated_confirmation_needed for anyone else); any inspector may reject.",
+        "description": "Release ends the inspection. While a recall, quarantine or excursion of the batch is open, the stock stays held by that record until it is closed; openRecallKind and openRecallReason in the answer (and in the list) say so. When confirmBy is set, only that person may release (short_dated_confirmation_needed for anyone else); any inspector may reject. Refused with maker_checker_denied for the person who received the goods, unless the hospital set M22 stock_check_needs_second_person to 0 (default 1). Then the same person may decide, and the audit log says so (INTAKE_DECIDED_WITHOUT_SECOND_PERSON).",
         "operationId": "StockOfficeApi_post_intake_holds_holdId_decision",
         "x-required-permission": "m22:adjust",
         "parameters": [
@@ -5389,6 +5405,7 @@
             }
           }
         },
+        "description": "Records the decision on a batch that was out of its temperature range. Refused with maker_checker_denied for the person who held the batch, unless the hospital set M22 stock_excursion_needs_second_person to 0 (default 1). Then the same person may decide, and the audit log says so (EXCURSION_DECIDED_WITHOUT_SECOND_PERSON).",
         "operationId": "StockOfficeApi_post_recalls_recallId_excursion_decision",
         "x-required-permission": "m22:adjust",
         "parameters": [
@@ -6887,6 +6904,49 @@
         "x-java-service-method": "service.approvals",
         "x-required-permission": "m22:read",
         "description": "Drawn Approval queue (S340): requests, requisitions, orders and inspections waiting, with requester name and value."
+      }
+    },
+    "/api/v1/operations/M22/stores/office/currency-names": {
+      "get": {
+        "operationId": "StockOfficeReadsApi_get_currencyNames",
+        "tags": [
+          "StockOfficeReadsApi"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "StockOfficeReadsApi",
+        "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+        "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+        "description": "The names the hospital shows for its currencies (M19 setting currency_display_names, or the shipped ones): {items:[{code,en,fr}]}. m22:read or m21:read.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Authorized response."
+          },
+          "400": {
+            "description": "Malformed."
+          },
+          "401": {
+            "description": "Unauthenticated."
+          },
+          "403": {
+            "description": "Forbidden."
+          },
+          "404": {
+            "description": "Not found."
+          },
+          "409": {
+            "description": "Conflict."
+          },
+          "422": {
+            "description": "Unprocessable."
+          }
+        },
+        "x-java-service-method": "service.losses",
+        "x-required-permission": "m22:read"
       }
     },
     "/api/v1/operations/M22/stores/office/losses": {

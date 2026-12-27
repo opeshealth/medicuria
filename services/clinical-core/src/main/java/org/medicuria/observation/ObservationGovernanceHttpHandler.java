@@ -214,7 +214,7 @@ public final class ObservationGovernanceHttpHandler implements HttpHandler {
    try{
     if(settings){settings(x,a,body,now,rid);return;}
     if(device){
-     ObservationGovernanceJdbc.DeviceVerification d;
+     ObservationGovernanceJdbc.DeviceVerification d;boolean waits=false;
      Instant at=now.truncatedTo(java.time.temporal.ChronoUnit.MICROS);
      if(body==null)d=svc.deviceVerification(a);
      else if(m.group(14)!=null){allow(body,Set.of(),Set.of());d=svc.decideDeviceVerification(a,UUID.fromString(m.group(14)),m.group(15).equals("approve"),at);}
@@ -222,6 +222,7 @@ public final class ObservationGovernanceHttpHandler implements HttpHandler {
       allow(body,Set.of("commandId","version","secondPerson","reason"),Set.of());
       if(!(body.get("secondPerson") instanceof Boolean on)||!(body.get("version") instanceof Long v)||v<0)throw new IllegalArgumentException("secondPerson");
       d=svc.changeDeviceApprovalMode(a,uuid(body.get("commandId")),v,on,text(body,"reason"),at);
+      waits=d.secondPerson()&&!on; // letting one person decide waits for another one, who makes the same change (V1590)
      }else{
       allow(body,Set.of("commandId","version","required","reason"),Set.of());
       if(!(body.get("required") instanceof Boolean on)||!(body.get("version") instanceof Long v)||v<0)throw new IllegalArgumentException("required");
@@ -229,7 +230,7 @@ public final class ObservationGovernanceHttpHandler implements HttpHandler {
      }
      var pd=d.pending();
      String pending=pd==null?"null":"{\"proposalId\":"+id(pd.proposalId())+",\"required\":"+pd.required()+",\"reason\":"+json(pd.reason())+",\"proposedBy\":"+id(pd.proposedBy())+",\"proposedAt\":"+when(pd.proposedAt())+"}";
-     send(x,200,"{\"version\":"+d.version()+",\"required\":"+d.required()+",\"reason\":"+json(d.reason())+",\"changedBy\":"+id(d.changedBy())+",\"changedAt\":"+when(d.changedAt())
+     send(x,waits?202:200,"{\"version\":"+d.version()+",\"required\":"+d.required()+",\"reason\":"+json(d.reason())+",\"changedBy\":"+id(d.changedBy())+",\"changedAt\":"+when(d.changedAt())
       +",\"secondPerson\":"+d.secondPerson()+",\"modeVersion\":"+d.modeVersion()+",\"pending\":"+pending+"}",rid);
      return;
     }

@@ -21,6 +21,7 @@ import {bi,canCreate,csvText,fieldLabel,LIST_PAGE,readerWords,registerText,saved
 import {stepsFor,type Rights} from "../../../lib/identity-and-access/admin-it/who-decides";
 import type {ActDef,ScreenDef,ToolDef} from "../../../lib/identity-and-access/admin-it/spec-types";
 import {FormDialog,type FormSpec} from "./FormDialog";
+import {LiveHandRuns} from "../../facility-configuration/control-panel/Backups";
 import {OlderFormsButton,useOpenOlderForms} from "./OlderForms";
 import {pageHref} from "./nav";
 import {UsualTemplates} from "./UsualTemplates";
@@ -71,12 +72,16 @@ function useForms(page:string,s:ScreenDef,role:RoleKey,data:AdminData,items:Reco
    const x=await correctRecord(page,r.key,v,typeof v.why==="string"?v.why:"");if(x.ok)setTrailVersion(n=>n+1);return x;}}}));
  const attach=(row:Row,maxBytes?:number)=>setDlg(base(t.attachAFile,t.attach,{subject:row.title,fields:[{k:"file",en:"File",fr:"Fichier",type:"file",opts:"",req:true}],row,
   wire:{noReason:true,run:async(r,v)=>{const f=v.file;if(!(f instanceof File))return {ok:false,code:"file"};const x=await attachFile(page,r.key,f,maxBytes);if(x.ok)setTrailVersion(n=>n+1);return x;}}}));
+ /** Counts what the tools were asked, so the state of a backup that was just started is read at once. */
+ const [asked,setAsked]=useState(0);
  const tool=(x:ToolDef)=>{
   const run=binding?.tools?.[x.id];
   setDlg(base(lang==="fr"?x.fr:x.en,x.id==="verify"?t.confirm:t.confirm,{fields:[...x.fields,...(binding?.toolAdd?.[x.id]??[])],
    create:run?async(values)=>{
     const r=await run(items,ctx,values as Values);
+    setAsked(n=>n+1);
     if(!r.ok)return {ok:false as const,code:r.code};
+    if(r.text==="started")return {ok:true as const,text:lang==="fr"?"Sauvegarde lancée sur le serveur. Son état est affiché au-dessus de la liste.":"Backup started on the server. Its state is shown above the list."};
     if(x.id==="verify"){if(r.text==="none")return {ok:true as const,text:t.verifyNone};const [bad,n]=r.text.split("/").map(Number);return {ok:true as const,text:t.verifyResult(n-bad,bad,n)};}
     return {ok:true as const,text:t.done};
    }:undefined}));
@@ -86,7 +91,7 @@ function useForms(page:string,s:ScreenDef,role:RoleKey,data:AdminData,items:Reco
   <Toast notice={notice}/>
  </>;
  void role;
- return {create,act,correct,attach,tool,node,say,trailVersion};
+ return {create,act,correct,attach,tool,node,say,trailVersion,asked};
 }
 
 /** Steps the account page above already carries for an account prepared on screen: its approval and its jobs. */
@@ -154,6 +159,7 @@ function ListView({s,page,role,user,rights,data,rows,phase,forms,preview,name,wh
   {ready&&page==="audit"&&<p className="fnote">{lang==="fr"?"Cette page montre les 100 dernières écritures. Une recherche vide ici ne prouve rien : pour chercher plus loin, ouvrez ":"This page shows the latest 100 entries. Finding nothing here proves nothing: to search further back, open "}
    <Link className="lnk" href="/workforce/activity-log">{lang==="fr"?"le journal d’activité":"the activity log"}</Link>.</p>}
   {ready&&page==="templates"&&<UsualTemplates lang={lang} onDone={()=>void data.reloadAll()}/>}
+  {ready&&page==="backups"&&<LiveHandRuns locale={lang} asked={forms.asked} onEnded={()=>void data.reload()}/>}
   <div className="cx-card">
    {states.length>1&&<div className="cx-chips" role="group" aria-label={name}>
     {[["",t.all,rows.length] as const,...states.map(k=>[k,stateText(k,lang),rows.filter(r=>r.st===k).length] as const)].map(([k,l,n])=>

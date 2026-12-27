@@ -141,7 +141,7 @@ export const MAIN_ACTIONS:{form:string;label:Bi;icon:LucideIcon;primary?:boolean
 export const GOES_STRAIGHT=["give","prescribe","stop"];
 
 /** Ward settings sections as drawn (setupPage 'wards'). Values come from facility settings once connected. */
-export type SettingRow={k:string;label:Bi;type:"number"|"toggle"|"chips"|"lock";unit?:string;help?:Bi};
+export type SettingRow={k:string;label:Bi;type:"number"|"toggle"|"chips"|"lock"|"panel";unit?:string;help?:Bi};
 export const WARD_SETTINGS:{id:string;name:Bi;desc?:Bi;rows:SettingRow[]}[]=[
  {id:"rounds",name:["Rounds and observations","Tournées et constantes"],desc:["How often patients are seen.","Fréquence de surveillance."],rows:[
   {k:"round",type:"number",unit:"h",label:["Hours between nursing rounds","Heures entre les tournées"],help:["Used to mark a round as late.","Sert à signaler un retard."]},
@@ -153,8 +153,8 @@ export const WARD_SETTINGS:{id:string;name:Bi;desc?:Bi;rows:SettingRow[]}[]=[
  {id:"beds",name:["Beds and admissions","Lits et admissions"],rows:[
   {k:"clean",type:"toggle",label:["A bed is cleaned before it is used again","Nettoyage avant réutilisation"],help:["A freed bed shows as To clean.","Le lit libéré est « À nettoyer »."]},
   {k:"iso",type:"toggle",label:["Warn when an infectious patient gets a normal bed","Alerte isolement"]},{k:"wards",type:"chips",label:["Wards","Services"]}]},
- {id:"safety",name:["Safety rules","Règles de sécurité"],desc:["These cannot be switched off.","Non désactivables."],rows:[
+ {id:"safety",name:["Safety rules","Règles de sécurité"],desc:["What is always on cannot be switched off.","Ce qui est toujours actif n’est pas désactivable."],rows:[
   {k:"a",type:"lock",label:["Allergy check before a medicine is prescribed","Vérification des allergies"]},
-  {k:"b",type:"lock",label:["A discharge is authorised by another person","Sortie autorisée par une autre personne"]},
+  {k:"b",type:"panel",label:["A discharge is authorised by another person","Sortie autorisée par une autre personne"]},
   {k:"c",type:"lock",label:["One patient per bed","Un patient par lit"]}]},
 ];

@@ -44,6 +44,7 @@ import {SessionKeeper,askSession} from "./SessionKeeper";
 import {IdleWarning} from "./IdleWarning";
 import {answerTabs,hasUnsavedText,leaveForGood,otherTabsUnsaved,watchTyping} from "./unsaved-text.ts";
 import {SignOutQuestion} from "./SignOutQuestion";
+import {OffModuleLinks} from "./OffModuleLinks";
 import {READS_BACK} from "../../lib/steady-reads.mjs";
 import {oneAtATime} from "./session-keeper.mjs";
 import {ACTIVITY_EVENTS,LAST_USED_STORE,LOCK_NAME_STORE,SCREEN_LOCK_ROUTE,coverAfter,idleDelay,idleLeft,joinTabs,lastUsedEntry,leftUnused,lockChange,lockMarkerPresent,warningLength,type Tabs} from "./screen-lock.mjs";
@@ -650,12 +651,12 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
  useEffect(()=>{
   if(!lockable)return;
   let live=true,again=0;
-  // One lost answer must not leave the page without its lock for as long as it is open: it is asked again every minute.
-  const retry=()=>{if(live)again=window.setTimeout(read,60_000);};
+  // Asked again every minute: one lost answer must not leave the page without its lock, and a page open all shift follows a change of the setting.
+  const retry=()=>{if(live)again=window.setTimeout(()=>{if(document.visibilityState==="visible")read();else retry();},60_000);};
   const read=()=>void fetch(SCREEN_LOCK_ROUTE,{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}})
    .then(res=>res.ok?res.json():null)
-   .then((body:{unlockTries?:number;idleMinutes?:number}|null)=>{if(!live)return;if(body&&Number.isInteger(body.unlockTries)&&Number.isInteger(body.idleMinutes))setLockSettings({unlockTries:body.unlockTries!,idleMinutes:body.idleMinutes!});else retry();})
-   .catch(retry);
+   .then((body:{unlockTries?:number;idleMinutes?:number}|null)=>{if(!live)return;if(body&&Number.isInteger(body.unlockTries)&&Number.isInteger(body.idleMinutes)){const next={unlockTries:body.unlockTries!,idleMinutes:body.idleMinutes!};setLockSettings(old=>old&&old.unlockTries===next.unlockTries&&old.idleMinutes===next.idleMinutes?old:next);}})
+   .catch(()=>{/* asked again below */}).finally(retry);
   read();
   return()=>{live=false;window.clearTimeout(again);};
  },[lockable,activeScope]);
@@ -753,6 +754,7 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
   {locked&&<ScreenLock lang={lang} personName={state.signedIn?personName:lockName} personJob={state.signedIn?titleLine:null} idleMinutes={lockSettings?.idleMinutes??null} hospital={{name:hospital,city:facility.city,address:facility.address,phone:facility.phone,sealMediaType:facility.sealMediaType,sealBase64:facility.sealBase64}}
    sessionEnded={lockEnded} onUnlocked={()=>{uncover();tellTabs("unlocked");}}
    onSignedOut={()=>{forgetSession();tellTabs("signedOut");try{sessionStorage.removeItem(LOCK_NAME_STORE);}catch{/* storage unavailable */}leaveForGood(()=>{window.location.href="/";});}}/>}
+  {state.signedIn&&!locked&&<OffModuleLinks lang={lang} statuses={state.statuses}/>}
   {signOutAsk&&!locked&&<SignOutQuestion lang={lang} where={signOutAsk} onStay={()=>setSignOutAsk(null)} onSignOut={()=>void signOut(true)}/>}
   {locksAt!==null&&!locked&&<IdleWarning lang={lang} locksAt={locksAt}/>}
   <a className={styles.skip} href="#app-content">{t.skip}</a>

@@ -227,17 +227,41 @@ final class StockOfficeFormsPgTest {
   assertEquals("3/0", balance(other)); assertEquals("3/0", balance(burnt));
  }
 
+ /** The approvals list of a person who may decide a disposal but no adjustment (the director) shows the disposal, and only until it is decided. */
+ @Test void theDirectorsApprovalsListShowsADisposalWithOnlyTheDisposalRight() {
+  ready();
+  var jdbc = new JdbcTemplate(ds);
+  var s = new OperationsStore(jdbc, JsonMapper.builder().build(), new DataSourceTransactionManager(ds), "medicuria_operations_runtime");
+  var office = new StockOfficeService(s, jdbc);
+  var reads = new StockOfficeReadsService(s, jdbc, new ProcurementService(s, jdbc), java.util.List.of(), "Africa/Douala");
+  UUID item = stocked("DQ1", 6);
+  UUID removal = UUID.fromString((String) office.requestDisposal(actor(keeper, facility),
+    new StockOfficeService.DisposalRequest(item, "DQ1", "B1", 2, "expired", "INCINERATION", UUID.randomUUID())).get("disposalId"));
+  var director = new OperationWorkflow.Actor(UUID.randomUUID(), cell, facility, Set.of("m22:read", "m22:disposal_approve"));
+  var reader = new OperationWorkflow.Actor(UUID.randomUUID(), cell, facility, Set.of("m22:read"));
+  assertTrue(waits(reads.approvals(director), removal), "the disposal waits for the director");
+  assertFalse(waits(reads.approvals(reader), removal), "a person who may not decide it is not told to");
+  office.decideDisposal(director, removal, true, UUID.randomUUID());
+  assertFalse(waits(reads.approvals(director), removal), "a decided disposal no longer waits");
+  // The same readers get the hospital's names of its currencies without the right to read billing settings.
+  assertTrue(String.valueOf(reads.currencyNames(reader).get("items")).contains("FCFA"));
+  assertEquals("capability_denied", denied(() -> reads.currencyNames(new OperationWorkflow.Actor(UUID.randomUUID(), cell, facility, Set.of("m19:read")))));
+ }
+ private static boolean waits(Map<String, Object> answer, UUID id) {
+  return ((java.util.List<?>) answer.get("items")).stream().anyMatch(x -> x instanceof Map<?, ?> m && "DISPOSAL".equals(m.get("kind")) && id.toString().equals(m.get("id")));
+ }
+
  /** The purchase return is recorded on the order line that delivered the batch, in the order's units, and once. */
  @Test void aReturnToTheSupplierIsPutOnTheOrderThatDeliveredTheBatch() {
   ready();
   var jdbc = new JdbcTemplate(ds);
   var s = new OperationsStore(jdbc, JsonMapper.builder().build(), new DataSourceTransactionManager(ds), "medicuria_operations_runtime");
   var f = forms(); f.setPurchases(new ProcurementExtService(s, jdbc, new ProcurementService(s, jdbc)));
-  UUID item = stocked("OL1", 20), order = UUID.randomUUID(), receipt = UUID.randomUUID();
+  UUID item = stocked("OL1", 20), order = UUID.randomUUID(), receipt = UUID.randomUUID(), orderer = UUID.randomUUID();
   String note = "GRN-" + receipt;
   var a = admin();
   a.update("INSERT INTO medicuria_operations.items(id,cell_id,facility_id,module_id,record_type,status,version,created_by,last_actor,fields)"
-    + " VALUES(?,?,?,'M21','REQUISITION','RECEIVED',1,?,?,'{\"title\":\"synthetic order\",\"currency\":\"XAF\"}'::jsonb)", order, cell, facility, signer, signer);
+    + " VALUES(?,?,?,'M21','REQUISITION','RECEIVED',1,?,?,'{\"title\":\"synthetic order\",\"currency\":\"XAF\"}'::jsonb)", order, cell, facility, orderer, orderer);
   a.update("INSERT INTO medicuria_operations.procurement_lines(line_id,cell_id,facility_id,item_id,line_no,description,quantity,unit_price_minor,recorded_by) VALUES(?,?,?,?,1,'gauze',2,100,?)",
     UUID.randomUUID(), cell, facility, order, signer);
   a.execute("ALTER TABLE medicuria_operations.procurement_receipts DISABLE TRIGGER m21_receipt_order_guard");

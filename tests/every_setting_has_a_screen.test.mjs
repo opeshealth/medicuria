@@ -19,13 +19,14 @@ const SERVICE={ // where the settings of each module API are declared, and the f
  "/api/analytics/proxy/facility-settings":J("analytics-core/src/main/java/org/medicuria/analytics/FacilitySettings.java"),
  "/api/nutrition/proxy/facility-settings":J("nutrition-core/src/main/java/org/medicuria/nutrition/FacilitySettings.java"),
  "/api/offline/proxy/facility-settings":J("offline-sync-core/src/main/java/org/medicuria/offline/FacilitySettings.java"),
+ "/api/privacy/proxy/facility-settings":J("privacy-core/src/main/java/org/medicuria/privacy/PersonRules.java"),
  "/api/integrations/proxy/facility-settings":J("integration-management-core/src/main/java/org/medicuria/integrationmanagement/IntegrationStore.java"),
 };
 const OPERATIONS=J("operations-core/src/main/java/org/medicuria/operations/FacilitySettings.java");
 const sourceOf=base=>{const s=SERVICE[base]??(/^\/api\/operations\/proxy\/M\d\d\/facility-settings$/.test(base)?"operations":null);return s==="operations"?OPERATIONS:s;};
 
 test("every registered setting has a way to be changed, or says where it is set at installation",()=>{
- assert.deepEqual(settings.filter(s=>!["module","form","page","installation","reception","profile","governance"].includes(s.web.screen)).map(s=>s.key),[]);
+ assert.deepEqual(settings.filter(s=>!["module","form","page","installation","profile","governance"].includes(s.web.screen)).map(s=>s.key),[]);
  assert.deepEqual(settings.filter(s=>s.state==="gap").map(s=>s.key),[]);
  for(const s of settings.filter(x=>x.web.screen==="installation")){assert.ok(s.changedEn&&s.changedFr,s.key);assert.equal(s.web.write,undefined,s.key);}
  for(const s of settings.filter(x=>x.web.screen==="form"))assert.ok(s.web.write?.path&&s.web.write.fields.length,s.key);
@@ -36,7 +37,7 @@ test("the payment settings added on 23 December have their form too",()=>{
 });
 // Some services keep a group of their settings in a file beside FacilitySettings.java.
 const folders=new Map();
-const declared=file=>{const dir=path.posix.dirname(file);if(!folders.has(dir))folders.set(dir,readdirSync(new URL("../"+dir,import.meta.url)).filter(f=>f.endsWith(".java")).map(f=>read(dir+"/"+f)).filter(t=>/SettingSpec\.|new Spec\(/.test(t)).join("\n"));return folders.get(dir);};
+const declared=file=>{const dir=path.posix.dirname(file);if(!folders.has(dir))folders.set(dir,readdirSync(new URL("../"+dir,import.meta.url)).filter(f=>f.endsWith(".java")).map(f=>read(dir+"/"+f)).filter(t=>/SettingSpec\.|new Spec\(|class PersonRules /.test(t)).join("\n"));return folders.get(dir);};
 test("a module setting is one its service knows, under a key its table and the browser proxy accept",()=>{
  for(const s of settings.filter(x=>x.web.screen==="module")){
   const {base,key}=s.web.module,file=sourceOf(base);
@@ -50,7 +51,7 @@ test("a module setting is one its service knows, under a key its table and the b
 test("a setting a service keeps is in the register, so it reaches the settings pages",()=>{
  const registered=new Set(settings.filter(s=>s.web.module).map(s=>s.web.module.key)),missing=[];
  for(const file of new Set([OPERATIONS,...Object.values(SERVICE).filter(x=>x!=="operations")]))
-  for(const m of declared(file).matchAll(/(?:SettingSpec\.\w+|new SettingSpec|new Spec)\(\s*"([a-z][a-z0-9_]{2,59})"/g))if(!registered.has(m[1]))missing.push(m[1]+" ("+file.split("/")[1]+")");
+  for(const m of declared(file).matchAll(/(?:(?:SettingSpec\.\w+|new SettingSpec|new Spec)\(\s*|\b[A-Z_]+=)"([a-z][a-z0-9_]{2,59}_second_person|(?<!=")[a-z][a-z0-9_]{2,59})"/g))if(!registered.has(m[1]))missing.push(m[1]+" ("+file.split("/")[1]+")");
  assert.deepEqual(missing,[]);
 });
 test("a page that owns a setting still sends its change",()=>{
@@ -59,10 +60,12 @@ test("a page that owns a setting still sends its change",()=>{
 test("every change is refused by the server without the right",()=>{
  for(const base of new Set(settings.filter(x=>x.web.screen==="module").map(s=>s.web.module.base))){
   const file=sourceOf(base),java=read(file);
-  assert.match(java,file===OPERATIONS?/a\.require\(editPermission\(module\)\)/:/a\.require\((?:Perm\.[A-Z_]*(?:MANAGE|RELEASE)|"m35:[a-z_-]+")\)|a\.requireHrSettings\(\);\n/,file);
+  // The privacy rules: whoever changes one and whoever decides on the change need the same right.
+  if(file.endsWith("/PersonRules.java")){assert.equal(java.match(/public PrivacyStore\.Reply (?:change|decide)\([^{]*\{\s*a\.requireSetting\("m32:case_review"\);/g)?.length,2,file);continue;}
+  assert.match(java,file===OPERATIONS?/a\.requireAny\(editPermission\(module\),settingsPermission\(module\)\)/:/a\.require\((?:Perm\.[A-Z_]*(?:MANAGE|RELEASE)|"m35:[a-z_-]+")\)|a\.requireHrSettings\(\);\r?\n/,file);
  }
  const m37=read(J("operations-core/src/main/java/org/medicuria/operations/NotificationDeliveryService.java"));
- assert.match(m37.slice(m37.indexOf("putDoctorOnDutyRole(")),/^putDoctorOnDutyRole\([^{]*\{\s*a\.require\("m37:approve"\)/);
+ assert.match(m37.slice(m37.indexOf("putDoctorOnDutyRole(")),/^putDoctorOnDutyRole\([^{]*\{\s*a\.requireAny\("m37:approve",SETTINGS\)/);
 });
 test("a form opens on the values in force, so what is not touched is sent back unchanged",()=>{
  const lab=settings.find(s=>s.key==="lab.qcStopOnFail").web,now={statTurnaroundMinutes:45,qcStopOnFail:true,version:4};
@@ -100,7 +103,7 @@ function load(file){
  if(native.has(file))return native.get(file);
  if(cache.has(file))return cache.get(file).exports;
  const module={exports:{}};cache.set(file,module);
- const out=ts.transpileModule(readFileSync(file,"utf8"),{fileName:file,compilerOptions:{esModuleInterop:true,jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+ const out=ts.transpileModule(readFileSync(file,"utf8"),{fileName:file.replace(/\.mjs$/,".ts"),compilerOptions:{esModuleInterop:true,jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
  const need=name=>{
   if(name.endsWith(".css"))return {__esModule:true,default:new Proxy({},{get:(_,k)=>String(k)})};
   if(name.endsWith("/viewer-access"))return {useMayChange:()=>holds};
@@ -116,22 +119,25 @@ function load(file){
 }
 const {SettingCard}=load(path.join(root,"apps/web/components/facility-configuration/SettingsRegister.tsx"));
 const card=(key,answer,locale="en")=>renderToStaticMarkup(React.createElement(SettingCard,{s:settings.find(s=>s.key===key),locale,read:answer&&{state:"ready",data:answer},reload(){}}));
+/** Every button, field or list except the "?" that only explains the setting, known by its own mark. */
+const CONTROL=/<button(?![^>]*\sdata-explain-button)|<input|<select/;
 test("a wrong role sees the value and who changes it, and gets no editor",()=>{
+ assert.match("<button type=\"button\">",CONTROL);assert.doesNotMatch("<button data-explain-button=\"true\">",CONTROL);
  const one=canEdit=>({canEdit,settings:[{key:"trips_wait_for_payment",type:"INTEGER",labelEn:"x",labelFr:"x",value:1,default:0,min:0,max:1,locked:[],version:2}]});
  assert.match(card("trips_wait_for_payment",one(true)),/role="switch"/);
  const refused=card("trips_wait_for_payment",one(false));
- assert.doesNotMatch(refused,/<button|<input|<select/);assert.match(refused,/Your job can see (?:it|this value), not change it\./);
+ assert.doesNotMatch(refused,CONTROL);assert.match(refused,/Your job can see (?:it|this value), not change it\./);
  holds=false;
- try{assert.doesNotMatch(card("workflowRules.medication.manual_dose_second_person",{medication_manual_dose_second_person:true}),/<button|<input|<select/);}finally{holds=true;}
+ try{assert.doesNotMatch(card("workflowRules.medication.manual_dose_second_person",{medication_manual_dose_second_person:true}),CONTROL);}finally{holds=true;}
 });
 test("a value set at installation is read-only and says where it is changed, in both languages",()=>{
  for(const [locale,words] of [["en","Where it is changed"],["fr","Où elle se modifie"]]){
   const html=card("m37.callbackKeys",undefined,locale);
-  assert.doesNotMatch(html,/<button/);assert.ok(html.includes(words),locale);
+  assert.doesNotMatch(html,CONTROL);assert.ok(html.includes(words),locale);
  }
 });
 test("a form waits for the values in force before it can be opened",()=>{
- assert.doesNotMatch(card("lab.qcStopOnFail",undefined),/<button|<input|<select/);
+ assert.doesNotMatch(card("lab.qcStopOnFail",undefined),CONTROL);
  assert.match(card("lab.qcStopOnFail",{statTurnaroundMinutes:45,qcStopOnFail:true,version:4}),/role="switch"[^>]*checked=""/);
 });
 test("no secret and no safety rule of the platform becomes a value on the page",()=>{

@@ -49,7 +49,7 @@ class StaffTokenGateTest {
   @Test void onlyATokenOfThisIssuerForThisHospitalNamesAPerson() throws Exception {
     var v = verifier(() -> Map.of("k1", KEY.getPublic()));
     long now = Instant.now().getEpochSecond();
-    assertEquals(new StaffTokenVerifier.Person(ADMIN, FACILITY), v.check(good(), CELL));
+    assertEquals(new StaffTokenVerifier.Person(ADMIN, FACILITY, java.util.Set.of("m33:account_manage")), v.check(good(), CELL));
     for (String bad : new String[] {null, "", "x", good() + "x", good().substring(0, good().lastIndexOf('.') + 1),
         token(STRANGER, ISSUER, AUDIENCE, CELL, FACILITY, ADMIN, now - 5, now + 600, 0), token(KEY, "https://other.example.org", AUDIENCE, CELL, FACILITY, ADMIN, now - 5, now + 600, 0),
         token(KEY, ISSUER, "clinical", CELL, FACILITY, ADMIN, now - 5, now + 600, 0), token(KEY, ISSUER, AUDIENCE, OTHER, FACILITY, ADMIN, now - 5, now + 600, 0),

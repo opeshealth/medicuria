@@ -5,7 +5,7 @@
 const uuid = "[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[1-8][a-fA-F0-9]{3}-[89aAbB][a-fA-F0-9]{3}-[a-fA-F0-9]{12}";
 const re = (p: string) => new RegExp("^" + p + "$");
 const GET_ROUTES = [
- "facility-settings",
+ "facility-settings", "facility-settings/counting", "facility-settings/history",
  "freshness", "metrics", "metric-values", "dashboard", "cell-aggregates", "reports", "runs", `runs/${uuid}`, "schedules", "exports", "suppression-policies", "sources", "feed-settings",
  "programme-indicators",
  // Hospital statistician: report types, statutory reports, the reporting calendar, hand-entered figures and correction requests.
@@ -14,7 +14,7 @@ const GET_ROUTES = [
  "stat-templates", `stat-templates/${uuid}`, "stat-templates/active", `stat-reports/${uuid}/(?:content|dhis2|transmissions)`
 ].map(re);
 const POST_ROUTES = [
- "facility-settings/[a-z][a-z0-9_]{2,59}",
+ "facility-settings/[a-z][a-z0-9_]{2,59}(?:/decision)?",
  `reports/${uuid}/runs`, `runs/${uuid}/exports`, `exports/${uuid}/decision`, `exports/${uuid}/download`, "runs/process", "suppression-policies", `suppression-policies/${uuid}/decision`,
  "metrics", `metrics/${uuid}/decision`, "reports", `reports/${uuid}/decision`, `reports/${uuid}/schedule`,
  "sources", `sources/${uuid}/verification`, `sources/${uuid}/suspension`, `sources/${uuid}/resubmission`, "feed-settings",
@@ -53,7 +53,10 @@ export function isSafeSegments(parts: unknown): parts is string[] {
 }
 const QUERY_KEYS = new Set(["domain", "metricKey", "from", "to", "status", "page", "size", "limit", "pageId", "type", "area",
  // Official report forms by report type and period; the rows of a report read in pages, or its record without them.
- "reportType", "period", "offset", "withContent"]);
+ "reportType", "period", "offset", "withContent",
+ // The history of the settings: a period, a person and a page.
+ "staff"
+]);
 export function safeQuery(search: URLSearchParams): URLSearchParams | null {
  const out = new URLSearchParams();
  for (const [k, v] of search.entries()) {

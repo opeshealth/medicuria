@@ -4,23 +4,20 @@
   "module": "M33",
   "labelEn": "Jobs that may ask for emergency access",
   "labelFr": "Fonctions qui peuvent demander un accès d'urgence",
+  "helpEn": "Only people with these jobs can open a record they normally may not see, in an emergency and with a reason. At least one job stays. Nobody can add a job they hold themselves.",
+  "helpFr": "Seules les personnes occupant ces postes peuvent ouvrir, en urgence et avec un motif, un dossier qu’elles ne voient pas d’habitude. Il reste toujours au moins un poste. Personne ne peut ajouter un poste qu’il occupe lui-même.",
   "type": "text",
   "default": "JOB_DOCTOR,JOB_SPECIALIST_DOCTOR,JOB_SURGEON,JOB_ANAESTHETIST,JOB_NURSE,JOB_TRIAGE_NURSE,JOB_WARD_MANAGER,JOB_THEATRE_NURSE",
   "scope": "facility",
-  "ownerService": "web identity administration",
-  "readApi": "GET /api/identity-and-access/screens/break-glass",
-  "writeApi": "",
-  "screenId": "M33-S07",
-  "permission": "emergency access reviewer",
+  "ownerService": "staff-signin",
+  "readApi": "GET /internal/workforce/settings",
+  "writeApi": "POST /internal/workforce/settings/proposals",
+  "screenId": "M33-S06",
+  "permission": "m33:read",
   "effect": "immediate",
-  "basis": "The jobs that care for patients. Industry default: short access with a reason, recorded and reviewed afterwards by another person.",
+  "basis": "The jobs that care for patients. Industry default: short access with a reason, recorded and reviewed afterwards by another person. staff-signin V445; AdministrationSettingsSync first reads the value in force in the identity database, then copies each change there (emergency_access_settings_v1.sql).",
   "table": "medicuria_identity.job_access.may_ask_emergency_access",
-  "state": "gap",
-  "clinical": false,
-  "gapEn": "Stored per job in the identity database (empty = this default). No settings screen or write API yet; the installer changes it there.",
-  "gapFr": "Enregistré par fonction dans la base d'identité (vide = cette valeur par défaut). Pas encore d'écran ni d'API d'écriture ; l'installateur le modifie dans cette base.",
-  "web": {
-   "read": ""
-  }
+  "state": "working",
+  "clinical": false
  }
 ]

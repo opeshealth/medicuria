@@ -31,7 +31,9 @@ test("the ward's order page has no button that can never save, and offers an ord
 test("ward settings: a job that may not change them is offered no form, and a reason is chosen in words",()=>{
  const page=read("apps/web/components/wards-maternity/InpatientRecord.tsx"),java=read("services/clinical-core/src/main/java/org/medicuria/wardlist/WardListSettings.java");
  assert.match(java,/CHANGE="clinical:workflow_rules"/);assert.match(page,/CHANGE_RIGHT="clinical:workflow_rules"/);
- assert.match(page,/mayChange&&<div className="cx-row"><WardFormButton k="rule"/);assert.match(page,/cur&&mayChange&&<p/);assert.match(page,/!mayChange\?"":x\.state==="PROPOSED"/);
+ assert.match(page,/mayChange&&<div className="cx-row"><WardFormButton k="rule"/);assert.match(page,/cur&&mayChange&&<p/);
+ // The task rules now come from the one nursing register; an earlier ward rule can only be retired, still by who may change the settings alone.
+ assert.match(page,/mayChange&&x\.state==="ACTIVE"\?<RetireRuleButton/);assert.equal(page.match(/<RetireRuleButton/g).length,1);assert.match(page,/<NursingTaskRules key=\{n\} lang=\{l\} listOnly\/>/);
  assert.doesNotMatch(page+dialogs,/LOCAL_POLICY\)|capital letters/);
  for(const code of [...page.match(/CHANGE_REASONS=[^\n]+/)[0].matchAll(/\["([A-Z_]+)",tr/g)].map(m=>m[1]))assert.match(code,/^[A-Z][A-Z0-9_]{2,63}$/);
 });

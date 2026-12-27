@@ -383,6 +383,8 @@
         "driverRef",
         "originRef",
         "destinationRef",
+        "equipmentCheckRef",
+        "vehicleOverrideReason",
         "description"
       ],
       "movements": [],

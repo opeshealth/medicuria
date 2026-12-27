@@ -1,7 +1,11 @@
 -- Undo of V1580. Swap pharmacy-core back first. It stops when a change with a dose or a controlled name was already written: those records stay.
+-- Run by a person, never by the migrator. The migrator's list (medicuria_migrator.applied) still names V1580 afterwards: remove that line by hand, or it will not apply it again.
 BEGIN;
+LOCK TABLE medicuria_pharmacy.substitution_approvals, medicuria_pharmacy.dispenses, medicuria_pharmacy.dispense_exceptions IN ACCESS EXCLUSIVE MODE;
 SET LOCAL row_security = off;
 DO $u$ BEGIN
+ -- V1581 replaced guard_dispense after this one: putting back the older one under it would refuse a lifted stop.
+ IF EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid = 'medicuria_pharmacy.dispense_exceptions'::regclass AND attname = 'lifted_at' AND NOT attisdropped) THEN RAISE EXCEPTION 'run U1581 first'; END IF;
  IF EXISTS(SELECT 1 FROM medicuria_pharmacy.substitution_approvals WHERE new_dose_value IS NOT NULL)
     OR EXISTS(SELECT 1 FROM medicuria_pharmacy.dispenses WHERE covers_quantity IS NOT NULL OR controlled_by_name) THEN
   RAISE EXCEPTION 'records of V1580 exist: keep it';

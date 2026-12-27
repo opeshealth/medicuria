@@ -119,6 +119,10 @@ final class DirectorNotesPgIntegrationTest {
   assertEquals("own_access_forbidden",assertThrows(WorkflowRules.Refused.class,()->rule(people.get(tok("DIRECTOR")),true)).code());
   assertEquals("own_access_forbidden",assertThrows(WorkflowRules.Refused.class,()->rule(ctx(DIRECTOR,scope.facility(),Set.of(WorkflowRules.DIRECTOR_READER,WorkflowRules.RECORD_ACCESS),Set.of()),true)).code());
   assertEquals("permission_denied",assertThrows(WorkflowRules.Refused.class,()->rule(ctx(ITADMIN,scope.facility(),Set.of(WorkflowRules.CHANGE),Set.of()),true)).code());
+  // the director may close the notes again, and that opens nothing
+  rule(ctx(ITADMIN,scope.facility(),Set.of(WorkflowRules.RECORD_ACCESS),Set.of()),true);
+  rule(ctx(DIRECTOR,scope.facility(),Set.of(WorkflowRules.DIRECTOR_READER,WorkflowRules.RECORD_ACCESS),Set.of()),false);
+  assertEquals("{\"open\":false}",get(tok("DIRECTOR")).body());
   // the administrator of record access changes no other rule
   var it=ctx(ITADMIN,scope.facility(),Set.of(WorkflowRules.RECORD_ACCESS),Set.of());
   try(Connection c=scoped(it).open()){assertEquals("permission_denied",assertThrows(WorkflowRules.Refused.class,()->WorkflowRules.change(c,it,UUID.randomUUID(),"lab.payment_before_collection",null,false,"HOSPITAL_POLICY",Instant.now())).code());}

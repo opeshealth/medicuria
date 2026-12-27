@@ -69,7 +69,9 @@ test("the settings area reads one setting of a module's settings list by its key
 test("a setting saved at once is never announced as waiting for a second person",()=>{
  const all=JSON.parse(readFileSync(new URL("../apps/web/lib/facility-configuration/facility-settings.json",import.meta.url),"utf8"));
  const rules=all.filter(s=>s.web.write?.path==="/api/hospital-settings/proxy/workflow-rules"&&s.clinical);
- assert.ok(rules.length>20);for(const s of rules)assert.equal(s.web.write.secondPerson,false,s.key);
+ assert.ok(rules.length>20);for(const s of rules){assert.equal(s.web.write.secondPerson,false,s.key);
+  // A rule that asks for a second person is switched off by two people (V1590): the service says for each one whether the change would wait.
+  const key=s.web.write.fixed.key;assert.equal(s.web.write.secondPersonFrom,/(second_person|second_check|second_reader|second_review_required)$/.test(key)?key.replaceAll(".","_")+"_waits":undefined,s.key);}
  for(const s of all.filter(s=>s.web.write?.path==="/api/beds/proxy/ward-observation-settings"))assert.equal(s.web.write.secondPerson,true,s.key+" really waits");
  const page=read("components/facility-configuration/SettingsRegister.tsx");
  assert.match(page,/stated\?how\?\.secondPerson===true/);assert.match(page,/s\.clinical&&secondPerson&&<Badge/);

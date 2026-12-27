@@ -55,6 +55,7 @@ const REFUSALS: Record<string, Bi> = {
   confirmer_must_be_independent: SAME, checker_must_be_independent: SAME, verifier_must_be_independent: 'You declared or handled this incident. Another person must confirm that it is solved.|Vous avez déclaré ou traité cet incident. Une autre personne doit confirmer qu’il est résolu.',
   independent_checker_required: 'You opened this request. Another person must close it.|Vous avez ouvert cette demande. Une autre personne doit la clore.',
   editor_must_be_independent: 'You cannot change your own record here. Use your profile, or ask a colleague in human resources.|Vous ne pouvez pas modifier votre propre dossier ici. Utilisez votre profil ou demandez à un collègue des ressources humaines.',
+  second_person_no_account: 'Another person must approve this. One person alone can do it only when your own staff file and this file both have a linked account, so that nobody approves their own.|Une autre personne doit approuver. Une seule personne ne suffit que si votre propre dossier et celui-ci ont chacun un compte lié, pour que personne n’approuve le sien.',
   self_delegation_refused: 'You cannot name yourself.|Vous ne pouvez pas vous désigner vous-même.',
   reason_required: 'Write a reason (at least five letters).|Indiquez un motif (cinq lettres au moins).',
   evidence_required: 'Write how you checked that it works again (at least five letters).|Indiquez comment vous avez vérifié que tout fonctionne (cinq lettres au moins).',
@@ -101,7 +102,7 @@ const REFUSALS: Record<string, Bi> = {
 const CHECK_FIRST: Bi = 'This pay run must be checked by a second person before it is approved.|Cette paie doit être contrôlée par une deuxième personne avant d’être approuvée.';
 /** A date the staff service refuses: its detail says which rule. */
 const DATE_REFUSED: Record<string, Bi> = {
-  TOO_FAR_AHEAD: 'This date is more than one year ahead. Choose an earlier date.|Cette date est dans plus d’un an. Choisissez une date plus proche.',
+  TOO_FAR_AHEAD: 'This date is further ahead than your hospital allows. Choose an earlier date.|Cette date est plus lointaine que votre hôpital ne le permet. Choisissez une date plus proche.',
   BEFORE_HIRE: 'This date is before the person’s start date.|Cette date précède la date de début de la personne.',
   BEFORE_LAST_CHANGE: 'This date is earlier than the last change recorded for this person.|Cette date précède le dernier changement enregistré pour cette personne.',
   REHIRE_NOT_AFTER_TERMINATION: 'The new start must be after the day the person left.|Le nouveau début doit être après le jour du départ.',

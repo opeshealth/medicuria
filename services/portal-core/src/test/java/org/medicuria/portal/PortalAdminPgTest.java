@@ -49,7 +49,9 @@ class PortalAdminPgTest {
   admin.execute("DROP SCHEMA IF EXISTS medicuria_portal CASCADE");
   try(Connection c=administrator.getConnection();Statement s=c.createStatement()){
    for(String f:new String[]{"V110__m18_portal_accounts_proxy_grants.sql","V111__m18_portal_transition_guards.sql",
-     "V112__m18_portal_rls_grants.sql","V319__m18_portal_settings_installer_steps.sql"})
+     "V112__m18_portal_rls_grants.sql","V319__m18_portal_settings_installer_steps.sql",
+     "V1572__m18_one_person_opens_an_account.sql","V1573__m18_portal_settings_by_one_person_is_a_setting.sql",
+     "V1574__m18_result_and_correction_by_one_person_is_a_setting.sql","V1575__m18_access_by_one_person_is_a_setting.sql"})
     s.execute(Files.readString(Path.of("db","migration",f)));
   }
   var runtime=ds("medicuria_portal_runtime","m18-ci-only");
@@ -85,6 +87,53 @@ class PortalAdminPgTest {
   assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_portal.setting_changes SET status='APPLIED',"+
    "decided_by=requested_by,decided_at=now(),version=version+1 WHERE id=?",rid(req)));
   assertThrows(DataAccessException.class,()->admin.update("DELETE FROM medicuria_portal.setting_changes WHERE id=?",rid(req)));
+ }
+
+ /** Nothing decided by the hospital: the shipped rule holds, and the runtime login cannot forge the stamp on any setting. */
+ @Test void aForgedStampOpensNothingWhileTheHospitalHasDecidedNothing(){
+  var req=store.requestChange(who(A),UUID.randomUUID(),new PortalAdminStore.ChangeRequest("m18.portalOpen",false,"Maintenance week"));
+  var e=assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_portal.setting_changes SET status='APPLIED',single_person_allowed=true,"+
+   "decided_by=requested_by,decided_at=now(),version=version+1 WHERE id=?",rid(req)));
+  assertTrue(String.valueOf(e.getMostSpecificCause().getMessage()).contains("setting_changes_other_person_decides"));
+  // Decided by another person with the same forged value: accepted, and the row says that two people were asked for.
+  assertEquals(1,admin.update("UPDATE medicuria_portal.setting_changes SET status='APPLIED',single_person_allowed=true,"+
+   "decided_by=?,decided_at=now(),version=version+1 WHERE id=?",B,rid(req)));
+  assertEquals(false,admin.queryForObject("SELECT single_person_allowed FROM medicuria_portal.setting_changes WHERE id=?",Boolean.class,rid(req)));
+ }
+
+ /** m18.settingsSecondPerson: switched off by two people, then one person decides at once; switching the rule itself always takes two. */
+ @Test void onePersonDecidesOnlyWhereTheHospitalSaysSo_andNeverTheRuleItself(){
+  assertEquals(Boolean.TRUE,setting(who(A),"m18.portalOpen").get("secondPerson"));
+  var off=store.requestChange(who(A),UUID.randomUUID(),new PortalAdminStore.ChangeRequest("m18.settingsSecondPerson",false,"One administrator only"));
+  assertEquals("independent_checker_required",code(()->store.approve(who(A),UUID.randomUUID(),rid(off),new PortalAdminStore.Decision(1,null))));
+  store.approve(who(B),UUID.randomUUID(),rid(off),new PortalAdminStore.Decision(1,null));
+  assertEquals(Boolean.FALSE,setting(who(A),"m18.portalOpen").get("secondPerson"));
+  var alone=store.requestChange(who(A),UUID.randomUUID(),new PortalAdminStore.ChangeRequest("m18.portalOpen",false,"Maintenance week"));
+  assertEquals("APPLIED",body(alone).get("status"));
+  assertEquals(false,setting(who(A),"m18.portalOpen").get("value"));
+  assertEquals(2L,admin.queryForObject("SELECT count(*) FROM medicuria_portal.audit_events WHERE aggregate_id=?",Long.class,rid(alone)));
+  assertEquals(true,admin.queryForObject("SELECT single_person_allowed FROM medicuria_portal.setting_changes WHERE id=?",Boolean.class,rid(alone)));
+  var on=store.requestChange(who(A),UUID.randomUUID(),new PortalAdminStore.ChangeRequest("m18.settingsSecondPerson",true,"Two again"));
+  assertEquals("PENDING",body(on).get("status"));
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_portal.setting_changes SET status='APPLIED',single_person_allowed=true,"+
+   "decided_by=requested_by,decided_at=now(),version=version+1 WHERE id=?",rid(on)));
+ }
+
+ /** The two rules about a second person for access and for results: never changed by one person, not even where one person may change the other settings. */
+ @Test void theRulesOnASecondPersonAlwaysTakeTwoPeople(){
+  var off=store.requestChange(who(A),UUID.randomUUID(),new PortalAdminStore.ChangeRequest("m18.settingsSecondPerson",false,"One administrator only"));
+  store.approve(who(B),UUID.randomUUID(),rid(off),new PortalAdminStore.Decision(1,null));
+  for(String key:List.of("m18.accessSecondPerson","m18.resultsSecondPerson")){
+   assertEquals(true,setting(who(A),key).get("value"));assertEquals(true,setting(who(A),key).get("secondPerson"));
+   assertEquals("invalid_reason",code(()->new PortalAdminStore.ChangeRequest(key,false,"")));
+   var ask=store.requestChange(who(A),UUID.randomUUID(),new PortalAdminStore.ChangeRequest(key,false,"One records officer"));
+   assertEquals("PENDING",body(ask).get("status"));
+   assertEquals("independent_checker_required",code(()->store.approve(who(A),UUID.randomUUID(),rid(ask),new PortalAdminStore.Decision(1,null))));
+   assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_portal.setting_changes SET status='APPLIED',single_person_allowed=true,"+
+    "decided_by=requested_by,decided_at=now(),version=version+1 WHERE id=?",rid(ask)));
+   store.approve(who(B),UUID.randomUUID(),rid(ask),new PortalAdminStore.Decision(1,null));
+   assertEquals(false,setting(who(A),key).get("value"));
+  }
  }
 
  @Test void retryAfterLostReplyMakesNoDuplicate_andOnlyOnePendingPerSetting(){
@@ -134,5 +183,25 @@ class PortalAdminPgTest {
   assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_portal.installer_steps SET state='DONE' WHERE id=?",rid(first)));
   assertThrows(DataAccessException.class,()->admin.update("DELETE FROM medicuria_portal.installer_steps WHERE id=?",rid(first)));
   assertEquals("unknown_step",code(()->new PortalAdminStore.StepRecord("PAINT","x","DONE")));
+ }
+ /** The change history shows the question and the approval with the value before, and never the changes of another hospital. */
+ @Test @SuppressWarnings("unchecked") void settingHistoryTellsWhoAskedAndWhoApprovedInThisHospitalOnly(){
+  // One data source for both: the store opens the transaction and names the hospital in it, the history reads on the same connection.
+  var runtime=ds("medicuria_portal_runtime","m18-ci-only");var jdbc=new JdbcTemplate(runtime);var json=JsonMapper.builder().build();
+  var history=new SettingHistory(new PortalStore(jdbc,json,new DataSourceTransactionManager(runtime),Clock.systemUTC(),"medicuria_portal_runtime"),jdbc,json);
+  for(int hours:List.of(24,48)){
+   var asked=store.requestChange(who(A),UUID.randomUUID(),new PortalAdminStore.ChangeRequest("m18.resultsReleaseHours",hours,"Release after "+hours+" hours"));
+   store.approve(who(B),UUID.randomUUID(),rid(asked),new PortalAdminStore.Decision(1,null));
+  }
+  var items=(List<Map<String,Object>>)history.list(who(A),null,null,null,0,50).get("items");
+  assertEquals(List.of("APPROVED","PROPOSED","APPROVED","PROPOSED"),items.stream().map(x->x.get("step")).toList());
+  assertEquals(List.of(B.toString(),A.toString(),B.toString(),A.toString()),items.stream().map(x->x.get("actorId")).toList());
+  var last=items.getFirst();
+  assertEquals("m18.resultsReleaseHours",last.get("key"));assertEquals("Release after 48 hours",last.get("reason"));
+  assertEquals(24L,((Number)last.get("previousValue")).longValue());assertEquals(48L,((Number)last.get("value")).longValue());
+  assertNull(items.get(3).get("previousValue"),"before the first change the value of the installation was in force");
+  assertEquals(2,((List<?>)history.list(who(A),null,null,B,0,50).get("items")).size());
+  assertEquals(List.of(),history.list(elsewhere(A),null,null,null,0,50).get("items"),"another hospital sees nothing");
+  assertEquals("permission_denied",code(()->history.list(reader(A),null,null,null,0,50)));
  }
 }

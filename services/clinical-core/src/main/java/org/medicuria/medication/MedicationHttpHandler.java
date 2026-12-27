@@ -88,6 +88,11 @@ public final class MedicationHttpHandler implements HttpHandler {
    quantity(b.get("duration")),quantity(b.get("dispenseQuantity")),optUuid(b,"indicationDiagnosisId"),optText(b,"indicationText"),quantity(b.get("weight")));
  }
  private static final Set<String> ORDER_REQ=Set.of("commandId","patientId","encounterId","formularyEntryId","formularyVersion","priority","dose","route","frequency","asNeeded"),ORDER_OPT=Set.of("duration","dispenseQuantity","indicationDiagnosisId","indicationText","weight");
+ /** A configuration proposal. Only the interaction list may be long; every other kind is read again with the limits of all other bodies. */
+ static Map<String,Object> configBody(byte[] raw){
+  Map<String,Object> b=object(MedicationInteractions.read(raw));
+  return MedicationInteractions.KIND.equals(b.get("kind"))?b:SafetyJson.parseObject(raw);
+ }
  private static List<ReconLine> lines(Object v){
   if(!(v instanceof List<?> l))throw new IllegalArgumentException("lines");
   List<ReconLine> out=new ArrayList<>();
@@ -106,7 +111,7 @@ public final class MedicationHttpHandler implements HttpHandler {
    case "command_id_reused","conflict","patient_merged","patient_deceased","order_not_as_needed","as_needed_too_soon","patient_not_in_bed","illegal_state","not_review_required","safety_inputs_incomplete","rule_rejected","review_required","override_not_permitted","independent_check_required","reconciliation_open","reconciliation_closed","unresolved_lines",
         "allergies_not_acknowledged","allergies_changed","allergy_match_reason_required","dose_not_replaceable","not_given_unconfirmed","gap_reason_required","interaction_screening_not_acknowledged","interaction_contraindicated","interaction_override_required","interaction_review_required",
         "dispense_already_ticketed","order_not_active","order_version_changed","order_review_required","release_quantity_exceeded","ticket_binding_mismatch","ticket_already_decided","no_authorized_decision","no_open_stop"->409;
-   case "invalid_order","invalid_reconciliation","invalid_quantity","unit_mismatch","quantity_exceeds_ticket","reason_required","invalid_config","constraint_violation","invalid_settings","no_round_times","new_time_not_allowed","formulary_entry_not_active","invalid_safety_change"->422;
+   case "invalid_order","invalid_reconciliation","invalid_quantity","unit_mismatch","quantity_exceeds_ticket","reason_required","invalid_config","config_not_readable","constraint_violation","invalid_settings","no_round_times","new_time_not_allowed","formulary_entry_not_active","invalid_safety_change"->422;
    case "invalid_request"->400;
    default->503;   // module_not_authorized, *_unconfigured, formulary_unavailable, input_not_registered, lock_timeout, serialization_conflict, evidence_expired, unavailable
   };
@@ -138,7 +143,8 @@ public final class MedicationHttpHandler implements HttpHandler {
    if(write){
     var ct=h.get("Content-Type");var len=h.get("Content-Length");
     if(ct==null||ct.size()!=1||!"application/json".equals(ct.get(0).trim().toLowerCase(Locale.ROOT))){send(x,415,problem(415,"unsupported_media_type"),rid);return;}
-    if(len==null||len.size()!=1||!len.get(0).matches("[1-9][0-9]{0,4}")||Integer.parseInt(len.get(0))>MAX_BODY){send(x,400,problem(400,"invalid_request"),rid);return;}
+    int limit=isCf?MedicationInteractions.MAX_LIST_BODY:MAX_BODY;   // a proposal may carry the interaction list; configBody holds the other kinds to MAX_BODY
+    if(len==null||len.size()!=1||!len.get(0).matches("[1-9][0-9]{0,6}")||Integer.parseInt(len.get(0))>limit){send(x,400,problem(400,"invalid_request"),rid);return;}
    }else if(h.containsKey("Content-Type")||(h.containsKey("Content-Length")&&!"0".equals(h.getFirst("Content-Length")))){send(x,400,problem(400,"invalid_request"),rid);return;}
    Instant now=clock.instant();
    Optional<TrustedAccessContext> identity=bearer.admit(h,now);
@@ -146,9 +152,9 @@ public final class MedicationHttpHandler implements HttpHandler {
    TrustedAccessContext a=identity.get();
    Map<String,Object> b=null;
    if(write){
-    byte[] raw=x.getRequestBody().readNBytes(MAX_BODY+1);
-    if(raw.length>MAX_BODY||raw.length!=Integer.parseInt(h.getFirst("Content-Length"))){send(x,400,problem(400,"invalid_request"),rid);return;}
-    try{b=SafetyJson.parseObject(raw);}catch(RuntimeException e){send(x,400,problem(400,"invalid_request"),rid);return;}
+    byte[] raw=x.getRequestBody().readNBytes((isCf?MedicationInteractions.MAX_LIST_BODY:MAX_BODY)+1);
+    if(raw.length!=Integer.parseInt(h.getFirst("Content-Length"))){send(x,400,problem(400,"invalid_request"),rid);return;}
+    try{b=isCf?configBody(raw):SafetyJson.parseObject(raw);}catch(RuntimeException e){send(x,400,problem(400,"invalid_request"),rid);return;}
    }
    var conn=connections.forActor(a);var svc=services.orders(conn);var rel=services.release(conn);var doses=services.doses(conn);
    try{

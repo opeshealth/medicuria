@@ -9,7 +9,7 @@
   "/api/v1/specialty/config": {
    "get": {
     "operationId": "getSpecialtyConfiguration",
-    "summary": "The programmes, pathways and closing reasons of this hospital, and the one-person setting",
+    "summary": "The programmes, pathways and closing reasons of this hospital, and the one-person setting. Also read by the people who propose or approve it (m17:configure, m17:approve_config).",
     "security": [
      {
       "hospitalWorkforceBearer": []
@@ -72,9 +72,66 @@
             },
             "maySwitchOn": {
              "type": "boolean"
+            },
+            "waiting": {
+             "type": "object",
+             "description": "Only while a wish to go back to one person waits (V114): reason, askedBy, askedAt, askedByMe"
             }
            },
            "description": "version 0: the shipped default. maySwitchOn: the setting is yes and the caller holds m17:configure and m17:approve_config."
+          },
+          "confidential": {
+           "type": "object",
+           "description": "The specialties kept apart (V113)",
+           "required": [
+            "value",
+            "version",
+            "mayChange"
+           ],
+           "properties": {
+            "value": {
+             "type": "string"
+            },
+            "version": {
+             "type": "integer",
+             "format": "int64",
+             "minimum": 0
+            },
+            "mayChange": {
+             "type": "boolean"
+            },
+            "waiting": {
+             "type": [
+              "object",
+              "null"
+             ],
+             "required": [
+              "codes",
+              "reason",
+              "askedBy",
+              "askedAt",
+              "askedByMe"
+             ],
+             "properties": {
+              "codes": {
+               "type": "string"
+              },
+              "reason": {
+               "type": "string"
+              },
+              "askedBy": {
+               "type": "string",
+               "format": "uuid"
+              },
+              "askedAt": {
+               "type": "string"
+              },
+              "askedByMe": {
+               "type": "boolean"
+              }
+             }
+            }
+           }
           }
          }
         }
@@ -141,7 +198,7 @@
   "/api/v1/specialty/config/one-person": {
    "post": {
     "operationId": "changeOnePersonSwitchesOn",
-    "summary": "Saves a new version of the setting, with a reason",
+    "summary": "Saves a new version of the setting, with a reason. From no to yes it first waits for another person, who sends yes too; no refuses the wish (V114)",
     "security": [
      {
       "hospitalWorkforceBearer": []
@@ -215,6 +272,274 @@
            "type": "integer",
            "format": "int64",
            "minimum": 0
+          }
+         }
+        }
+       }
+      }
+     },
+     "202": {
+      "description": "Asked for, not in force: another person decides",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "key",
+          "value",
+          "version"
+         ],
+         "properties": {
+          "key": {
+           "type": "string"
+          },
+          "value": {
+           "type": "boolean"
+          },
+          "version": {
+           "type": "integer",
+           "format": "int64",
+           "minimum": 0
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "malformed_request",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "error"
+         ],
+         "properties": {
+          "error": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Missing or invalid bearer token, or no current grant",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "error"
+         ],
+         "properties": {
+          "error": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "permission_denied",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "error"
+         ],
+         "properties": {
+          "error": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "stale_version or idempotency_collision",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "error"
+         ],
+         "properties": {
+          "error": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "invalid_request or idempotency_key_required",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "error"
+         ],
+         "properties": {
+          "error": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "The service or its database is not available",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "error"
+         ],
+         "properties": {
+          "error": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/specialty/config/confidential": {
+   "post": {
+    "operationId": "changeConfidentialSpecialties",
+    "summary": "The specialties kept apart (V113). More of them apply at once (200). Taking one off waits (202) until another person sends the same list; sending the list in force withdraws the wish",
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-required-permission-any": [
+     "m17:approve_config"
+    ],
+    "parameters": [
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": true,
+      "description": "One key per intent: a retry of the same command reuses it.",
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "codes",
+         "expectedVersion",
+         "reason"
+        ],
+        "properties": {
+         "codes": {
+          "type": "string",
+          "maxLength": 1200,
+          "description": "Specialty codes joined with commas; empty keeps none apart"
+         },
+         "expectedVersion": {
+          "type": "integer",
+          "format": "int64",
+          "minimum": 0
+         },
+         "reason": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 300
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Saved, or the same answer for a retry",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "key",
+          "value",
+          "version",
+          "status"
+         ],
+         "properties": {
+          "key": {
+           "type": "string"
+          },
+          "value": {
+           "type": "string"
+          },
+          "version": {
+           "type": "integer",
+           "format": "int64",
+           "minimum": 0
+          },
+          "status": {
+           "type": "string",
+           "enum": [
+            "IN_FORCE",
+            "ASKED"
+           ]
+          }
+         }
+        }
+       }
+      }
+     },
+     "202": {
+      "description": "Waits for another person; nothing has changed yet",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "key",
+          "value",
+          "version",
+          "status"
+         ],
+         "properties": {
+          "key": {
+           "type": "string"
+          },
+          "value": {
+           "type": "string"
+          },
+          "version": {
+           "type": "integer",
+           "format": "int64",
+           "minimum": 0
+          },
+          "status": {
+           "type": "string",
+           "enum": [
+            "IN_FORCE",
+            "ASKED"
+           ]
           }
          }
         }

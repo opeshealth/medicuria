@@ -158,7 +158,7 @@ function RosterTab({d}:{d:Dept}){
 function AddShift({roster,week,dayName,people,onAdded}:{roster:Roster;week:string[];dayName:(d:string)=>string;people:{id:string;name:string}[];onAdded:()=>void}){
  const {t}=usePeople();
  const days=rosterDays(roster,week);
- const tpl=useAnswer<{id:string;code:string;startTime:string;active?:boolean}[]>(s=>call("GET","shift-templates",{signal:s}),"templates");
+ const tpl=useAnswer<{id:string;code:string;startTime:string;retired?:boolean}[]>(s=>call("GET","shift-templates",{signal:s}),"templates");
  const [v,setV]=useState({staff:"",day:"",template:"",overtime:false});
  const cmd=useCommand();
  const ready=!!v.day&&!!v.template&&!!v.staff;
@@ -166,7 +166,7 @@ function AddShift({roster,week,dayName,people,onAdded}:{roster:Roster;week:strin
   <h3>{t("Add a shift","Ajouter une vacation")}</h3>
   <DwField required label={t("Employee","Employé")}><select value={v.staff} onChange={e=>setV({...v,staff:e.target.value})}><option value="">—</option>{people.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}<option value="VACANT">{t("Nobody yet","Personne encore")}</option></select></DwField>
   <DwField required label={t("Day","Jour")}><select value={v.day} onChange={e=>setV({...v,day:e.target.value})}><option value="">—</option>{days.map(d=><option key={d} value={d}>{dayName(d)}</option>)}</select></DwField>
-  <DwField required label={t("Shift","Vacation")} hint={tpl.phase==="failed"?t("The shifts could not be read.","Les vacations n’ont pas pu être lues."):tpl.data&&!tpl.data.length?t("No shift is defined yet. HR defines them on the weekly roster.","Aucune vacation n’est définie. Les RH les définissent dans le planning."):undefined}><select value={v.template} onChange={e=>setV({...v,template:e.target.value})}><option value="">—</option>{(tpl.data??[]).filter(x=>x.active!==false).map(x=><option key={x.id} value={x.id}>{x.code} · {String(x.startTime).slice(0,5)}</option>)}</select></DwField>
+  <DwField required label={t("Shift","Vacation")} hint={tpl.phase==="failed"?t("The shifts could not be read.","Les vacations n’ont pas pu être lues."):tpl.data&&!tpl.data.some(x=>x.retired!==true)?t("No shift is defined yet. HR defines them on the weekly roster.","Aucune vacation n’est définie. Les RH les définissent dans le planning."):undefined}><select value={v.template} onChange={e=>setV({...v,template:e.target.value})}><option value="">—</option>{(tpl.data??[]).filter(x=>x.retired!==true).map(x=><option key={x.id} value={x.id}>{x.code} · {String(x.startTime).slice(0,5)}</option>)}</select></DwField>
   <label className={styles.confirm}><input type="checkbox" checked={v.overtime} onChange={e=>setV({...v,overtime:e.target.checked})}/> {t("This is overtime (a second person authorises it)","Heures supplémentaires (une seconde personne les autorise)")}</label>
   {cmd.error}
   <button type="submit" className="button-primary b" disabled={!ready||cmd.busy}><CalendarPlus aria-hidden="true"/><span>{t("Add shift","Ajouter")}</span></button>

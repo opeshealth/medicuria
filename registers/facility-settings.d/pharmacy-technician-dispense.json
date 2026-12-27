@@ -4,6 +4,8 @@
   "module": "M13",
   "labelEn": "Pharmacy technicians may dispense ordinary medicines",
   "labelFr": "Les préparateurs en pharmacie peuvent dispenser les médicaments ordinaires",
+  "helpEn": "On: technicians and assistants can dispense ordinary medicines at the counter. Off: only a pharmacist can dispense.",
+  "helpFr": "Activé : les techniciens et assistants peuvent dispenser les médicaments ordinaires au guichet. Désactivé : seul un pharmacien peut dispenser.",
   "type": "BOOLEAN",
   "default": true,
   "scope": "facility",
@@ -15,7 +17,8 @@
   "effect": "immediate",
   "state": "working",
   "clinical": true,
-  "allowed": "true or false (config key TECHNICIAN_MAY_DISPENSE, body {\"required\":true}). It only ever narrows: it gives nobody a right, and no value lets a technician release a controlled medicine, dispense against an allergy on record, approve a change of medicine or approve stock.",
+  "allowed": "Yes or no. A technician never releases a controlled medicine, dispenses against an allergy, or approves a change of medicine or stock.",
+  "allowedFr": "Oui ou non. Un technicien ne délivre jamais un médicament contrôlé, ne passe pas outre une allergie, et n’approuve ni un changement de médicament ni le stock.",
   "basis": "Hospital practice given with the training request of 22 December 2026: technicians and assistants dispense at the counter. A technician holds pharmacy.dispense without pharmacy.exception.resolve; pharmacy-core refuses with 403 technician_dispensing_off when the setting is off.",
   "table": "medicuria_pharmacy.governed_config_versions"
  }

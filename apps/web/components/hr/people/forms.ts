@@ -10,6 +10,7 @@ import {localiseCurrency} from "../../../lib/facility-currency";
 import {facilityCurrencyCode,facilityDayOf,facilityInstant,facilityToday,showTime} from "../../../lib/facility-profile";
 import {AMOUNT_WORDS,typedMajor} from "../../../lib/typed-amount";
 import {addDays} from "../../../lib/hr/people/staff-work";
+import {leaveNotice} from "../../../lib/hr/leave-notice";
 import type {FormField,FormSpec} from "./Frame";
 /** Drops empty values: the service keeps only what was filled in. */
 const clean=(v:Record<string,string|undefined>)=>Object.fromEntries(Object.entries(v).filter(([,x])=>typeof x==="string"&&x.trim()!=="").map(([k,x])=>[k,(x as string).trim()]));
@@ -108,10 +109,12 @@ export function createSpec(c:Collection,env:Env,o:{staffId?:string;own?:boolean;
  const fields=withRoom(c,formFields(c,env,{noStaff:!!o.staffId||own})).filter(f=>!NOT_KEPT[c.key]?.includes(f.k)&&!(c.key==="advances"&&self&&f.k==="kind"))
   .map(f=>c.key==="leave"&&f.k==="type"?{...f,opts:[],choices:leaveChoices(c,lang),
    noChoice:t("No leave type is set up yet. Human Resources adds them under Attendance and leave, Balances and policy.","Aucun type de congé n’est encore défini. Les Ressources humaines les ajoutent sous Présence et congés, Soldes et règles.")}:f);
- let run:FormSpec["run"];let note:string|undefined;
+ let run:FormSpec["run"];let note:string|undefined,noteRead:FormSpec["noteRead"];
  if(c.key==="leave"){
   // The service keeps no file with a leave request, so none is asked for: a chosen file would be lost without a word.
   note=t("If this leave needs a certificate or proof, give the paper to Human Resources.","Si ce congé demande un certificat ou un justificatif, remettez le document aux Ressources humaines.");
+  // Only the person who asks for themselves is told: whoever enters it for somebody else sees the mark on the request.
+  if(self||!o.staffId)noteRead=async()=>{const r=await call<{noticeDays?:number}>("GET","me/leave");return r.ok?leaveNotice(r.data?.noticeDays,lang==="fr"):null;};
   run=async(v,key)=>{
    const id=v.type;
    if(v.to<v.from)return local(t("The last day is before the first day.","Le dernier jour précède le premier jour."));
@@ -132,7 +135,7 @@ export function createSpec(c:Collection,env:Env,o:{staffId?:string;own?:boolean;
   if(!(total>0))return local(t("Give the amount.","Indiquez le montant."));
   return call("POST","me/advances",{key,body:{totalAmount:String(total),monthlyAmount:String(Math.ceil(total/months)),firstMonth:facilityToday().slice(0,7)+"-01",reason:v.reason}});};
  if(!run)run=CREATE_CALLS[c.key]?.(env,o.staffId);
- return {title:pick(c.createLabel??["New","Nouveau"],lang),fields,ok:sendWord(c,env),run,note,notConnected:notConnectedText(c,env),onDone:o.onDone};
+ return {title:pick(c.createLabel??["New","Nouveau"],lang),fields,ok:sendWord(c,env),run,note,noteRead,notConnected:notConnectedText(c,env),onDone:o.onDone};
 }
 
 /** The staff record a change is raised on: its version (optimistic lock), current department and latest contract. */
@@ -151,6 +154,8 @@ async function positionId(job:string|undefined,dept:string|undefined,env:Env):Pr
 /** The instant of a clock time of the hospital's day, never of this device's time zone unless the hospital's is not known. */
 const at=(day:string,hm:string|undefined)=>{const x=(hm??"").trim().padStart(5,"0");
  return /^([01]\d|2[0-3]):[0-5]\d$/.test(x)?facilityInstant(day,x)??new Date(`${day}T${x}:00`).toISOString():null;};
+/** Start of the visitor pass being written, by the key of its form. */
+let passStart:{key:string;at:number}|null=null;
 /** The time out: before the time in means the next morning (a night shift), which the service would refuse on the same day. */
 const outAt=(day:string,clockIn:string,hm:string|undefined)=>{const x=at(day,hm);return x&&x<clockIn?at(addDays(day,1),hm):x;};
 /** A second, fixed command key made from the form's key: the service takes only a plain identifier, and a retry replays both writes. */
@@ -259,7 +264,17 @@ const CREATE_CALLS:Record<string,(env:Env,staffId?:string)=>FormSpec["run"]>={
  },
  visitors:env=>async(v,key)=>{
   if(!v.name||!v.date)return local(env.t("Give the visitor and the date.","Indiquez le visiteur et la date."));
-  const from=at(v.date,"00:00"),until=at(v.date,"23:59");
+  let from=at(v.date,"00:00"),until=at(v.date,"23:59");
+  // A hospital may allow less than a whole day: the pass then starts now, and only on the day itself.
+  const limit=await call<{maxHours?:number}>("GET","visitors/passes");if(!limit.ok)return limit;
+  const hours=limit.data?.maxHours??24;
+  if(hours<24){
+   if(v.date!==facilityToday())return local(env.t(`A pass lasts at most ${hours} h in this hospital. Issue it on the day of the visit.`,`Un laissez-passer dure au plus ${hours} h dans cet hôpital. Délivrez-le le jour de la visite.`));
+   // The start is kept with the key: sending the same form again after a lost answer is the same pass.
+   if(passStart?.key!==key)passStart={key,at:Date.now()};
+   from=new Date(passStart.at).toISOString();const end=new Date(passStart.at+hours*3_600_000).toISOString();
+   if(!until||end<until)until=end;
+  }
   return call("POST","visitors/passes",{key,body:{visitorName:v.name.trim(),phone:null,patientRef:null,wardLabel:(v.why??"").trim()||null,validFrom:from,validUntil:until}});
  },
  advances:(env,fixed)=>async(v,key)=>{

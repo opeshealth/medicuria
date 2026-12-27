@@ -18,7 +18,7 @@ import org.medicuria.security.TrustedAccessContext;
 /**
  * Hospital workflow rules HTTP adapter (V504, {@link WorkflowRules}). Scope comes only from the verified bearer; both routes need clinical:workflow_rules, or clinical:record_access_rule for the rule note.director_reads.
  *   GET  /api/v1/clinical/workflow-rules           every rule: value in force, default, version, last change
- *   POST /api/v1/clinical/workflow-rules/{key}     {commandId,enabled,reasonCode,version?}  a new version of one rule, applied at once
+ *   POST /api/v1/clinical/workflow-rules/{key}     {commandId,enabled,reasonCode,version?}  a new version of one rule, applied at once; 202 when a protected rule waits for a second person
  */
 public final class WorkflowRulesHttpHandler implements HttpHandler {
  public static final String PATH="/api/v1/clinical/workflow-rules";
@@ -85,7 +85,7 @@ public final class WorkflowRulesHttpHandler implements HttpHandler {
     if(body.get("version")!=null){if(!(body.get("version") instanceof Number n)||n.longValue()<0)throw new IllegalArgumentException("version");seen=n.longValue();}
     final Long seenVersion=seen;
     var o=tx(a,c->WorkflowRules.change(c,a,UUID.fromString(cmd),m.group(1),seenVersion,enabled,reason,now));
-    send(x,o.replayed()?200:201,"{\"key\":\""+m.group(1)+"\",\"version\":"+o.version()+",\"replayed\":"+o.replayed()+"}",rid);
+    send(x,o.waiting()?202:o.replayed()?200:201,"{\"key\":\""+m.group(1)+"\",\"version\":"+o.version()+",\"replayed\":"+o.replayed()+",\"waiting\":"+o.waiting()+"}",rid);
    }catch(WorkflowRules.Refused r){int st=statusFor(r.code());send(x,st,ClinicalResponse.problem(st,r.code()),rid);}
    catch(IllegalArgumentException e){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);}
   }catch(java.sql.SQLException|RuntimeException e){send(x,503,ClinicalResponse.problem(503,"unavailable"),rid);}

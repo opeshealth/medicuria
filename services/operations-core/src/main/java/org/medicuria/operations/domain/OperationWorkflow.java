@@ -24,6 +24,11 @@ public final class OperationWorkflow {
   public void require(String permission) {
    if(!permissions.contains(permission))throw new WorkflowViolation("capability_denied");
   }
+  /** One of these rights is enough. Used where a right that opens more has a narrower one beside it, for the settings alone. */
+  public void requireAny(String... any) {
+   for(String permission:any)if(permissions.contains(permission))return;
+   throw new WorkflowViolation("capability_denied");
+  }
  }
  /** Filled ONLY by reviewed trusted integrations, never from HTTP request body. */
  public record TrustedEvidence(Set<String> verified) {
@@ -59,9 +64,12 @@ public final class OperationWorkflow {
    spec.initial(type),1L,actor.actor,actor.actor,fields);
  }
  /** Capability then maker-checker. Callers run this before any evidence lookup, so an unauthorized caller learns nothing about evidence state. */
- public static void authorize(Item current,ModuleCatalog.Step step,Actor actor){
-  actor.require(step.permission());
-  if(step.makerChecker()&&actor.actor.equals(current.createdBy))
+ public static void authorize(Item current,ModuleCatalog.Step step,Actor actor){authorize(current,step,actor,false);}
+ /** ownAllowed: the hospital lets the person who wrote this record also decide it (read from its settings by the caller). */
+ public static void authorize(Item current,ModuleCatalog.Step step,Actor actor,boolean ownAllowed){
+  // Approving a template or a retention period is a setting; m31:approve also opens the signing keys and the signatures of others.
+  if(Set.of("m31:approve","m31:publish").contains(step.permission()))actor.requireAny(step.permission(),"m31:settings_approve");else actor.require(step.permission());
+  if(step.makerChecker()&&!ownAllowed&&actor.actor.equals(current.createdBy))
    throw new WorkflowViolation("maker_checker_denied");
  }
  /**
@@ -70,13 +78,18 @@ public final class OperationWorkflow {
   */
  public static Next advance(Item current,String action,long expectedVersion,Actor actor,
                              TrustedEvidence evidence,Map<String,Object> changedFields){
+  return advance(current,action,expectedVersion,actor,evidence,changedFields,false);
+ }
+ /** The same step; ownAllowed as in {@link #authorize(Item,ModuleCatalog.Step,Actor,boolean)}. */
+ public static Next advance(Item current,String action,long expectedVersion,Actor actor,
+                             TrustedEvidence evidence,Map<String,Object> changedFields,boolean ownAllowed){
   Objects.requireNonNull(current);Objects.requireNonNull(actor);Objects.requireNonNull(evidence);
   if(!actor.cell.equals(current.cell)||!actor.facility.equals(current.facility))
    throw new WorkflowViolation("scope_denied");
   if(expectedVersion!=current.version)throw new WorkflowViolation("stale_version");
   ModuleCatalog.Module spec=ModuleCatalog.require(current.module);
   var step=spec.transition(current.status,action);
-  authorize(current,step,actor);
+  authorize(current,step,actor,ownAllowed);
   if(!evidence.proves(step.evidence()))throw new WorkflowViolation("trusted_evidence_required");
   changedFields=proseOnOneLine(changedFields);
   validateFields(spec,changedFields);
@@ -95,7 +108,7 @@ public final class OperationWorkflow {
  private static Map<String,Object> proseOnOneLine(Map<String,Object> fields){
   if(fields==null)return null;
   var out=new LinkedHashMap<>(fields);
-  for(String prose:List.of("description","decisionNote"))out.computeIfPresent(prose,(k,v)->v instanceof String s?oneLine(s):v);
+  for(String prose:List.of("description","decisionNote","vehicleOverrideReason"))out.computeIfPresent(prose,(k,v)->v instanceof String s?oneLine(s):v);
   return out;
  }
  /** Allows only the module's own fields, with short text, references without spaces and no negative number, so no free structure is ever stored. */

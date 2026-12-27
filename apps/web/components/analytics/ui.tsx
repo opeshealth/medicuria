@@ -19,7 +19,8 @@ import type {Key,Lang} from "../../lib/analytics/i18n";
 import type {Failure,Result} from "../../lib/analytics/client";
 
 type Ctx={lang:Lang;t:(k:Key,v?:Record<string,string|number>)=>string;online:boolean;who:(id:string|null|undefined)=>string};
-const AnContext=createContext<Ctx>({lang:"en",t:(k,v)=>translate("en",k,v),online:true,who:()=>"—"});
+/** Lets a part of these screens (the small-number rules) be shown in a dialog elsewhere, without the page frame. */
+export const AnContext=createContext<Ctx>({lang:"en",t:(k,v)=>translate("en",k,v),online:true,who:()=>"—"});
 export function useAn(){return useContext(AnContext);}
 
 const SCREEN:Record<string,string>={dashboard:"M28-S01",clinical:"M28-S02",financial:"M28-S03",reports:"M28-S04",exports:"M28-S05"};

@@ -133,20 +133,8 @@ public class ServerWatch {
   return late==0?List.of():List.of(new Finding("backup-late","Automatic backups are late: none for more than "+(intervalHours+6)+" hours / Sauvegardes automatiques en retard : aucune depuis plus de "+(intervalHours+6)+" heures"));
  }
 
- /** Newest checksum file of backup-nightly.sh in the backup folder; EPOCH when there is none, null when the folder cannot be read. */
- Instant newestNightlySet(){
-  Instant newest=null;
-  for(var d:destinations.destinations){
-   if(!"LOCAL_DISK".equals(d.kind()))continue;
-   Path dir=BackupDestinations.root(d);
-   if(!Files.isDirectory(dir)||!Files.isReadable(dir))continue;
-   if(newest==null)newest=Instant.EPOCH;
-   try(var files=Files.newDirectoryStream(dir,"medicuria-*.sha256")){
-    for(Path f:files){Instant at=Files.getLastModifiedTime(f).toInstant();if(at.isAfter(newest))newest=at;}
-   }catch(IOException|DirectoryIteratorException e){return null;}
-  }
-  return newest;
- }
+ /** Time of the newest nightly set; EPOCH when there is none, null when the folder cannot be read. */
+ Instant newestNightlySet(){var set=destinations.newestNightlySet();return set==null?null:set.at();}
  /** A finding when there is no new nightly backup within the allowed hours. Zero hours switches this off. */
  static List<Finding> nightly(Instant newest,Instant now,long maxAgeHours){
   if(maxAgeHours==0||newest==null||newest.isAfter(now.minus(Duration.ofHours(maxAgeHours))))return List.of();
@@ -155,18 +143,7 @@ public class ServerWatch {
    :"No new nightly backup for more than "+maxAgeHours+" hours / Aucune nouvelle sauvegarde de nuit depuis plus de "+maxAgeHours+" heures"));
  }
 
- /** What backup-nightly.sh wrote down about things only the server itself can see. Empty when it never ran or the folder cannot be read. */
- Map<String,String> serverStatus(){
-  Map<String,String> out=new HashMap<>();
-  for(var d:destinations.destinations){
-   if(!"LOCAL_DISK".equals(d.kind()))continue;
-   Path file=BackupDestinations.root(d).resolve("medicuria-server.status");
-   if(!Files.isReadable(file))continue;
-   try{for(String line:Files.readAllLines(file,StandardCharsets.UTF_8)){int at=line.indexOf('=');if(at>0)out.put(line.substring(0,at),line.substring(at+1).strip());}}
-   catch(IOException e){log.warn("server status not read: {}",e.getMessage());}
-  }
-  return out;
- }
+ Map<String,String> serverStatus(){return destinations.serverStatus();}
  /** The nightly set is good but did not leave the server: the set's own age cannot show that. NOT_WANTED is the hospital's written choice. */
  static List<Finding> outsideCopy(String state){
   if("FAILED".equals(state))return List.of(new Finding("outside-copy","The backup copy outside the server failed; see the backup log / La copie de sauvegarde hors du serveur a échoué ; voir le journal des sauvegardes"));

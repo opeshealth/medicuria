@@ -50,6 +50,53 @@ class GuardTest(unittest.TestCase):
         self.assertTrue(self.run_guard(SAMPLES["currency"] * 2, [self.entry()]))
         self.assertTrue(self.run_guard("", [self.entry()]))
 
+    def run_two_people(self, java="", sql="", entries=(), baseline=None):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name, text in (("src/main/java/A.java", java), ("db/migration/V1__a.sql", sql)):
+                path = root / "services/x" / name
+                path.parent.mkdir(parents=True)
+                path.write_text(text, encoding="utf-8")
+            (root / "apps/web").mkdir(parents=True)
+            (root / "registers").mkdir()
+            (root / guard.ALLOWLIST).write_text(json.dumps({"entries": list(entries)}), encoding="utf-8")
+            if baseline is not None:
+                (root / guard.BASELINE).write_text(json.dumps(baseline), encoding="utf-8")
+            errors = guard.check(root)[0]
+            guard.shrink(root)
+            return errors, guard.check(root)[0]
+
+    REFUSAL = 'if(a.actor().equals(row.get("created_by")))throw new WorkflowViolation("maker_checker_denied");'
+
+    def test_a_second_person_without_a_setting_is_refused(self):
+        self.assertIn("Read a setting", self.run_two_people(java=self.REFUSAL)[0][0])
+        self.assertEqual(1, len(self.run_two_people(java='if(a.actor().equals(author))throw new Violation("no");')[0]))
+        for sql in ("CREATE TABLE t(CHECK(approved_by IS NULL OR approved_by<>created_by));", "BEGIN\n IF NEW.decided_by=OLD.asked_by THEN RAISE EXCEPTION 'x'; END IF;"):
+            self.assertEqual(1, len(self.run_two_people(sql=sql)[0]), sql)
+
+    def test_a_second_person_that_reads_a_setting_passes(self):
+        for java in ('if(alone&&!SecondPerson.oneMay(jdbc,a,"M22",COUNT))throw new WorkflowViolation("maker_checker_denied");',
+                     'if(!a.actor().equals(row.get("created_by")))throw new WorkflowViolation("only_the_author");', "// " + self.REFUSAL):
+            self.assertEqual([], self.run_two_people(java=java)[0], java)
+        for sql in ("ALTER TABLE t ADD CHECK(approved_by<>created_by OR single_person_allowed);",
+                    "IF NEW.created_by<>OLD.created_by THEN RAISE EXCEPTION 'immutable'; END IF;", "-- approved_by<>created_by"):
+            self.assertEqual([], self.run_two_people(sql=sql)[0], sql)
+
+    def test_the_lists_of_two_people_only_shrink(self):
+        row = {"file": "services/x/src/main/java/A.java", "text": 'throw new WorkflowViolation("maker_checker_denied"', "count": 1}
+        self.assertEqual([], self.run_two_people(java=self.REFUSAL, baseline={"most": 1, "entries": [row]})[0])
+        self.assertEqual([], self.run_two_people(java=self.REFUSAL, entries=[{**row, "kind": "second_person", "category": "never_setting", "reason": "own pay is never one's own decision"}])[0])
+        grown, _ = self.run_two_people(java=self.REFUSAL * 2, baseline={"most": 1, "entries": [{**row, "count": 2}]})
+        self.assertTrue(any("only shrinks" in e for e in grown))
+        gone, after = self.run_two_people(baseline={"most": 1, "entries": [row]})
+        self.assertTrue(any("--shrink" in e for e in gone))
+        self.assertEqual([], after)
+
+    def test_a_pattern_is_tried_only_near_its_words_and_loses_nothing(self):
+        text = "\n".join(["int a = 1;"] * 5 + list(SAMPLES.values()) + ["now.plusDays(", "  30)", "x"] + ["int b = 2;"] * 5)
+        for kind, pattern in guard.PATTERNS.items():
+            self.assertEqual([m.span() for m in pattern.finditer(text)], [m.span() for m in guard.matches(text, kind, text.lower())], kind)
+
     def test_repository(self):
         self.assertEqual([], guard.check(ROOT)[0])
 
@@ -85,6 +132,15 @@ class RegisterTest(unittest.TestCase):
                     [self.entry(clinical=True, web={"decision": decision})], [self.entry(type="secret", default="x")],
                     [self.entry(web={"read": "https://example.org/x"})]):
             self.assertTrue(self.build(*bad)[0], bad)
+
+    def test_a_module_with_topics_leaves_few_settings_without_one(self):
+        errors, text = register.build(ROOT)
+        self.assertEqual([], errors)
+        rows = json.loads(text)
+        headed = {row["module"] for row in rows if "topic" in row}
+        # A new setting without a topic stands under "Other rules"; many there means that a topic is missing.
+        self.assertLess(len([row["key"] for row in rows if row["module"] in headed and "topic" not in row]), 20)
+        self.assertIn("M11", headed)
 
     def test_generated_file_is_current(self):
         errors, text = register.build(ROOT)

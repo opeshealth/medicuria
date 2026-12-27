@@ -50,6 +50,18 @@ final class LedgerReportPgTest {
   code("capability_denied",()->b.ledger.aging(b.f.actor("m19:post"),"XTS",null));
  }
 
+ /** The hospital's own ages of debts: the list of the statistics, one amount for each band. */
+ @Test void agingFollowsTheHospitalsOwnBands(){
+  ready();var b=new Books();b.f.issuedInvoice();
+  String in45=LocalDate.now(ZoneOffset.UTC).plusDays(45).toString();
+  var usual=b.ledger.aging(b.reader,"XTS",in45);
+  assertEquals(List.of(30,60,90),usual.get("ageLimits"));assertEquals(List.of(0L,2200L,0L,0L),((Map<?,?>)usual.get("patientSummary")).get("byAge"));
+  host.admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,version,updated_by) VALUES(?,?,'M19','statistics_ageing_days','[40,44]'::jsonb,1,?)",b.f.cell,b.f.fac,b.f.clerk.actor());
+  var own=b.ledger.aging(b.reader,"XTS",in45);
+  assertEquals(List.of(0L,0L,2200L),((Map<?,?>)own.get("patientSummary")).get("byAge"));
+  assertEquals(2,((Number)((Map<?,?>)((List<?>)own.get("receivableRows")).getFirst()).get("ageBand")).intValue());
+ }
+
  /** Money moves between money accounts only; cash comes from the own drawer or from cash already counted, never more than is there. */
  @Test void aTransferMovesOnlyCashThatIsThere(){
   ready();var b=new Books();var f=b.f;

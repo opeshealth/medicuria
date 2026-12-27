@@ -37,11 +37,13 @@ public final class ConsultationJdbc {
  /** Longest reason for the visit a ticket keeps (V508 CHECK). */
  static final int REASON_MAX=200;
  /**
-  * The case's arrival reason as one line for the list: control characters and runs of white space become one space, at most 200 characters
+  * The complaint the nurse wrote at triage, else the case's arrival reason, as one line for the list: control characters and runs of white space become one space, at most 200 characters
   * (cut on a whole character, ending with "\u2026"). Null when the case has none.
   */
  static String reasonForVisit(TriageCase c){
-  return oneLine(c==null?null:c.metadata().get("arrivalReason"));
+  if(c==null)return null;
+  String said=oneLine(TriageReadService.complaint(c.metadata()));
+  return said!=null?said:oneLine(c.metadata().get("arrivalReason"));
  }
  private static String oneLine(String raw){
   if(raw==null)return null;
@@ -304,6 +306,8 @@ public final class ConsultationJdbc {
    .orElse(new HomeSettings(SHOW_ALL_WORKFLOWS_DEFAULT,LOOKBACK_DEFAULT,OPEN_HOURS_DEFAULT,false,FOLLOW_UP_DAYS_DEFAULT,0,null,null,null));
  }
  public HomeSettings homeSettings(){return tx(c->homeSettings(c));}
+ /** Every arrival option in force by its field name, defaults included. */
+ Map<String,Object> options(){return tx(c->ArrivalOption.withDefaults(ArrivalOption.SafetySqlText.latestOptions(c)));}
  /**
   * A new version of the home settings (consultation:manage at the caller). {@code seenVersion} is the version the administrator saw (0 = the
   * defaults); another version in force is {@code stale_revision}. The same command with the same values answers as a replay, with other values

@@ -46,6 +46,7 @@ Other pages in the menus: Portal invitations, Installer, Settings.
 
 | Setting | Meaning | Default | Changed |
 |---|---|---|---|
+| `m18.accessSecondPerson` | Another person decides an access to a patient’s portal record | on | on a page |
 | `m18.deathClosesAccess` | A recorded death closes the patient's portal account and the family's access | on | at installation |
 | `m18.facilityTimeZone` | Patient portal time zone (from M02) | none (the hospital enters it) | on a page |
 | `m18.onePersonOpensAccount` | One person may check the identity and open a portal account | on | on a page |
@@ -54,12 +55,13 @@ Other pages in the menus: Portal invitations, Installer, Settings.
 | `m18.portalCodes` | Portal relationships, scopes, services and care teams | none (the hospital enters it) | on a page |
 | `m18.portalOpen` | Patient portal open to patients | on | on a page |
 | `m18.resultsReleaseHours` | Release results to patients after (hours) | `72` | on a page |
+| `m18.settingsSecondPerson` | A change of a patient portal setting needs a second person | on | on a page |
 
 How settings work: [configuration](../04-configuration.md).
 
 ## Connections
 
-- Service: portal-core. Contract: 7 files, 37 operations.
+- Service: portal-core. Contract: 7 files, 40 operations.
 <!-- BEGIN FROM MODULE-MAP -->
 - Tables (23, in the database of portal-core, schema `medicuria_portal`): every table.
 - Sends: choices on care team and SMS to clinical-core and M37.

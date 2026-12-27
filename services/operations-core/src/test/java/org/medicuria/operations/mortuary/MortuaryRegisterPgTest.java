@@ -190,6 +190,28 @@ final class MortuaryRegisterPgTest {
   assertThrows(Exception.class,()->admin().update("UPDATE medicuria_operations.mortuary_register_records SET status='OK',decided_by=created_by,version=version+1 WHERE record_id=?",rel2.recordId()));
  }
 
+ /** V1760: one person authorises an own release only while the hospital switched the second person off; the release and its history say so. */
+ @Test void onePersonReleasesABodyOnlyWhenTheHospitalAllowsIt(){
+  pgOnly();var s=store();var a=as(attendant,fac,ALL);
+  body(s,a,"Synthetic Ten");body(s,a,"Synthetic Eleven");
+  var r=s.create(a,release("Synthetic Ten",null));assertEquals(Boolean.TRUE,r.secondPersonRequired());
+  s.step(a,r.recordId(),step(1,"CHECK",null));
+  assertEquals("second_person_required",code(()->s.step(a,r.recordId(),step(2,"AUTHORISE",null))));
+  assertEquals("second_person_required",code(()->s.step(a,r.recordId(),step(2,"REFUSE","Papers missing"))));
+  // The database refuses too, whatever stamp the writer sends.
+  assertThrows(Exception.class,()->admin().update("UPDATE medicuria_operations.mortuary_register_records SET status='OK',decided_by=created_by,single_person_allowed=true,version=version+1 WHERE record_id=?",r.recordId()));
+  admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M27','body_release_needs_second_person','0'::jsonb,?)",cell,fac,director);
+  assertEquals(Boolean.FALSE,s.get(a,r.recordId()).secondPersonRequired());
+  assertEquals("capability_denied",code(()->s.step(as(attendant,fac,"m27:read"),r.recordId(),step(2,"AUTHORISE",null))));
+  var go=step(2,"AUTHORISE",null);
+  assertEquals("OK",s.step(a,r.recordId(),go).status());assertEquals(3L,s.step(a,r.recordId(),go).version(),"a retry changes nothing");
+  assertEquals(1L,admin().queryForObject("SELECT count(*) FROM medicuria_operations.mortuary_register_events WHERE record_id=? AND action='AUTHORISE_ALONE'",Long.class,r.recordId()));
+  admin().update("UPDATE medicuria_operations.facility_settings SET value='1'::jsonb,version=version+1 WHERE cell_id=? AND setting_key='body_release_needs_second_person'",cell);
+  assertEquals(Boolean.FALSE,s.get(a,r.recordId()).secondPersonRequired(),"a decided release keeps its rule");
+  var next=s.create(a,release("Synthetic Eleven",null));
+  assertEquals("second_person_required",code(()->s.step(a,next.recordId(),step(1,"REFUSE","Papers missing"))));
+ }
+
  @Test void wrongPermissionOtherFacilityAndBadFieldsAreRefused(){
   pgOnly();var s=store();
   var f=Map.of("sex","Other","from","X","authorisingDocument","Y","belongings","Z","timeReceived","03:10");

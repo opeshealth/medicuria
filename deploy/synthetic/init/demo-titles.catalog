@@ -1,0 +1,18 @@
+# Demo sign-ins for hospital titles that have no job account of their own: key|title|same rights as|given names|family name|profession|room.
+# DEMO ONLY: init/demo-titles.sh makes them where MEDICURIA_SYNTHETIC_DEMO_TITLES=1, which only the demo release sets; compose.live.yaml keeps it off.
+# Each holds exactly what the account in the third column holds on this stack: a new person, no new job and no new right.
+# staffselfservice opens a person's own pages only (profile, roster, leave, pay slip, notices). A student doctor therefore holds no doctor's right.
+# profession: the entry in the practitioner register (init/job-clinicians.sh); empty = none. room: the consultation point
+# (e2e/seed-demo-consultation-points.mjs). Department and staff number: e2e/demo-jobs.mjs and e2e/seed-demo-roster.mjs. The people are invented.
+titleantenatalmidwife|Midwife, antenatal care|midwife|Clarisse|Ndzie Manga||
+titlegynaecologist|Gynaecologist|jobspecialistdoctor|Emmanuel|Tabi Mbah|SPECIALIST_DOCTOR|GYNAECOLOGY_CONSULT
+titlepaediatrician|Paediatrician|jobspecialistdoctor|Hortense|Kamdem Tchoua|SPECIALIST_DOCTOR|PAEDIATRIC_CONSULT
+titlecardiologist|Cardiologist|jobspecialistdoctor|Roland|Ebode Mvogo|SPECIALIST_DOCTOR|CARDIOLOGY_CONSULT
+titledermatologist|Dermatologist|jobspecialistdoctor|Nathalie|Fongang|SPECIALIST_DOCTOR|DERMATOLOGY_CONSULT
+titlerheumatologist|Rheumatologist|jobspecialistdoctor|Hamidou|Issa Yaya|SPECIALIST_DOCTOR|RHEUMATOLOGY_CONSULT
+titledentist|Dentist|jobspecialistdoctor|Prudence|Ayuk Tarh|SPECIALIST_DOCTOR|DENTAL_CONSULT
+titlegeneralpractitioner|General practitioner|jobdoctor|Lucien|Mbouda Teguia|DOCTOR|GENERAL_CONSULT_1
+titleemergencydoctor|Emergency doctor|jobdoctor|Sabine|Olinga Etoga|DOCTOR|EMERGENCY_CONSULT
+titlestudentdoctor|Student doctor|staffselfservice|Cedric|Nkwi Fon||
+titlesurfacetechnician|Surface technician|staffselfservice|Jacqueline|Mengue Obam||
+titlecustomerservice|Customer service|staffselfservice|Landry|Tchatchoua||

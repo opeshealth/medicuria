@@ -1,5 +1,6 @@
 import {BadgeCheck,ShieldCheck,ShieldX,User} from "lucide-react";
 import s from "./staff-card.module.css";
+import {IssuedDay} from "./IssuedDay";
 
 /**
  * Public staff identity card check (no sign-in). The QR code on a printed card (components/profile/StaffIdCard.tsx) opens this
@@ -56,7 +57,7 @@ export default async function StaffCardCheck({searchParams}:{searchParams:Promis
        <dt>{t.job}</dt><dd>{v(a.jobTitle)}</dd>
        <dt>{t.department}</dt><dd>{v(a.department)}</dd>
        <dt>{t.staffId}</dt><dd>{v(a.staffNumber)}</dd>
-       <dt>{t.issued}</dt><dd>{a.issuedAt&&a.issuedAt!=="null"?a.issuedAt.slice(0,10):t.notRecorded}</dd>
+       <dt>{t.issued}</dt><dd>{a.issuedAt&&a.issuedAt!=="null"?<IssuedDay at={a.issuedAt}/>:t.notRecorded}</dd>
       </dl>
      </div>
     </>

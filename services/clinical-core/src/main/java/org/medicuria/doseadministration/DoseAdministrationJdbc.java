@@ -99,17 +99,22 @@ public final class DoseAdministrationJdbc {
   return next;
  }
  /**
-  * Puts a drafted set of rules for giving medicines into force. The approver is another person than the author. The rules in force before are retired in
+  * Puts a drafted set of rules for giving medicines into force. The approver is another person than the author, unless the hospital lets one person do both (medication.policy_second_person). The rules in force before are retired in
   * the same transaction, so one set applies at any time.
   */
  public void approvePolicy(Connection c,TrustedAccessContext a,int version,Instant now) throws SQLException {
   gate.authorizationRef();need(a,DoseAdministrationModel.CAP_APPROVE);
   var d=SafetySql.one(c,"SELECT proposed_by,status,payload::text FROM medication_admin_policy WHERE tenant_id=? AND policy_version=? FOR UPDATE",r->new Object[]{r.getObject(1,UUID.class),r.getString(2),r.getString(3)},a.tenantId(),version).orElseThrow(()->new SafetyRefused("not_found"));
   if(!"DRAFT".equals(d[1]))throw new SafetyRefused("policy_not_draft");
-  if(a.actorId().equals(d[0]))throw new SafetyRefused("maker_checker_violation");
+  boolean alone=a.actorId().equals(d[0]);
+  if(alone&&WorkflowRules.on(c,a,WorkflowRule.MEDICATION_POLICY_SECOND_PERSON))throw new SafetyRefused("maker_checker_violation");
+  // One person never puts rules in force that ask for fewer witnesses or identity checks than before, or the very first rules (V1610; the database checks it again).
+  if(alone&&SafetySql.one(c,"SELECT medication_admin_policy_loosens((SELECT p.payload FROM medication_admin_policy p WHERE p.tenant_id=? AND p.approved_at IS NOT NULL ORDER BY p.approved_at DESC,p.policy_version DESC LIMIT 1),?::jsonb)",
+    r->r.getBoolean(1),a.tenantId(),(String)d[2]).orElse(true))throw new SafetyRefused("witness_rules_need_second_person");
   DoseAdministrationModel.parsePolicy(version,SafetyJson.parseObject((String)d[2]));
   SafetySql.exec(c,"UPDATE medication_admin_policy SET status='RETIRED',retired_at=? WHERE tenant_id=? AND status='ACTIVE'",now,a.tenantId());
   SafetySql.exec(c,"UPDATE medication_admin_policy SET status='ACTIVE',approved_by=?,approved_at=? WHERE tenant_id=? AND policy_version=? AND status='DRAFT'",a.actorId(),now,a.tenantId(),version);
+  if(alone)SafetyAudit.record(c,a,null,DoseAdministrationModel.MODULE,"medication.policy.approve_one_person",null,gate.authorizationRef(),"OK",null);
  }
  /** Maker over HTTP: its own audited transaction. A commandId is usable once; a retry answers command_id_reused and never creates a second DRAFT. Ships no values: the payload is the hospital's. */
  public int proposePolicy(TrustedAccessContext a,UUID command,Map<String,Object> payload,String evidenceRef,Instant now){
@@ -418,17 +423,24 @@ public final class DoseAdministrationJdbc {
  }
 
  // ------------------------------------------------------------------------------------------------ M09-S03 POST /medication-administrations (capability medication.administer, event MedicationAdministered)
- public RecordResult administer(TrustedAccessContext a,UUID command,AdministerInput in,Instant now){return administer(a,command,in,EntryDetails.NONE,now);}
- /** details is what the nurse typed besides the five rights (V1161). It is stored as entered and decides nothing. */
- public RecordResult administer(TrustedAccessContext a,UUID command,AdministerInput in,EntryDetails details,Instant now){
+ /** A dose as the phone app in use sends it, without the typed details. */
+ public RecordResult administer(TrustedAccessContext a,UUID command,AdministerInput in,Instant now){return administer(a,command,in,EntryDetails.NONE,DoseAdministrationModel.PHONE,false,null,now);}
+ /**
+  * details is what the nurse typed besides the five rights (V1161), stored as entered. A dose given is never lost: without the batch, expiry or place the hospital
+  * asks for it is kept with a mark for the ward manager (V1572), and notKnownReason says why (V1610). Only a form that asked the nurse for them (detailsAsked) and sends neither the
+  * details nor a reason is refused; the phone in use, a downtime paper and a page opened before the update do not say so.
+  */
+ public RecordResult administer(TrustedAccessContext a,UUID command,AdministerInput in,EntryDetails details,String enteredOn,boolean detailsAsked,String notKnownReason,Instant now){
+  if(enteredOn!=null&&!DoseAdministrationModel.PHONE.equals(enteredOn))throw new SafetyRefused("invalid_administration");
   String auth=gate.authorizationRef();Objects.requireNonNull(command);
   if(in==null||in.doseId()==null||in.patientId()==null||in.orderVersion()<1||in.safetyRevision()<1||!DoseAdministrationModel.valid(in.medication())||in.doseValue()==null||!DoseAdministrationModel.valid(in.unit())||!DoseAdministrationModel.valid(in.route())
      ||(in.site()!=null&&!DoseAdministrationModel.valid(in.site()))||in.occurredAt()==null||in.occurredAt().isAfter(now)||in.entryMode()==null||!DoseAdministrationModel.ENTRY_MODES.contains(in.entryMode())
-     ||(in.lateReasonCode()!=null&&!DoseAdministrationModel.REASON.matcher(in.lateReasonCode()).matches())||(in.downtimeRef()!=null&&!DoseAdministrationModel.REF.matcher(in.downtimeRef()).matches())||details==null||!details.valid())throw new SafetyRefused("invalid_administration");
+     ||(in.lateReasonCode()!=null&&!DoseAdministrationModel.REASON.matcher(in.lateReasonCode()).matches())||(in.downtimeRef()!=null&&!DoseAdministrationModel.REF.matcher(in.downtimeRef()).matches())||details==null||!details.valid()
+     ||!DoseAdministrationModel.text(notKnownReason,200)||notKnownReason!=null&&notKnownReason.strip().length()<3)throw new SafetyRefused("invalid_administration");
   boolean downtime="DOWNTIME".equals(in.entryMode());
   if(downtime!=(in.downtimeRef()!=null)||("REALTIME".equals(in.entryMode()))!=(in.lateReasonCode()==null))throw new SafetyRefused("invalid_administration");
   if(downtime&&in.checkId()!=null)throw new SafetyRefused("invalid_administration");
-  String h=hash(a.actorId()+"|"+in+(EntryDetails.NONE.equals(details)?"":"|"+details));   // without details the hash is the one stored before V1161, so an old retry still replays
+  String h=hash(a.actorId()+"|"+in+(EntryDetails.NONE.equals(details)?"":"|"+details)+(notKnownReason==null?"":"|"+notKnownReason.strip()));   // without details the hash is the one stored before V1161, so an old retry still replays
   return guarded(a,in.patientId(),"medication.administer",command,auth,DoseAdministrationModel.CAP_ADMINISTER,f->downtime?null:early(a,in.doseId(),null,f),e->c->{
    // DOWNTIME skips the bedside, content and check steps below. Whether and how that may happen is an open clinical decision, so it is refused while the M36 and M30 ports do not exist.
    if(downtime&&!ports.bedsideAndContentIntegrated())throw new SafetyRefused("downtime_entry_unavailable");
@@ -452,6 +464,12 @@ public final class DoseAdministrationJdbc {
    privilege(c,a,p,now);
    List<ContentPin> pins=downtime?List.of():content(e,o);
    systems(p,in.unit(),in.route(),in.site());
+   boolean siteMissing=in.site()==null&&DoseAdministrationModel.siteAsked(p,in.route());
+   boolean packMissing=(details.batchNumber()==null||details.productExpiry()==null)&&WorkflowRules.on(c,a,WorkflowRule.MEDICATION_DOSE_BATCH_AND_EXPIRY);
+   if(detailsAsked&&notKnownReason==null&&enteredOn==null&&!downtime){
+    if(packMissing)throw new SafetyRefused("batch_and_expiry_required");
+    if(siteMissing)throw new SafetyRefused("site_required");
+   }
    rights(o,in.medication(),in.doseValue(),in.unit(),in.route());
    // Given late only at the very time the nurse stated and the check judged; a paper record of a downtime states it by itself.
    boolean stated=downtime||in.checkId()!=null&&SafetySql.one(c,"SELECT 1 FROM medication_dose_checks WHERE tenant_id=? AND facility_id=? AND check_id=? AND dose_id=? AND given_late AND given_at=?",
@@ -483,10 +501,10 @@ public final class DoseAdministrationJdbc {
    if(witness&&attestation==null)throw new SafetyRefused("witness_required");
    UUID witnessId=attestation==null?null:witnessOf(c,a,attestation,in.doseId(),"ADMINISTRATION");
    long committed=advanceIfRegistered(c,a,l,in.doseId(),1,"ADMINISTERED",command,auth,now);
-   SafetySql.exec(c,"INSERT INTO medication_dose_records (tenant_id,facility_id,dose_id,command_id,request_hash,patient_id,order_id,order_version,outcome,check_id,entry_mode,medication_system,medication_code,medication_version,medication_display,dose_value,dose_unit_system,dose_unit_code,route_system,route_code,site_system,site_code,occurred_at,late_reason_code,downtime_ref,witness_attestation_id,witness_id,actor_id,recorded_at,safety_snapshot_state,safety_inputs,checked_safety_revision,committed_safety_revision,policy_version,authorization_ref,batch_number,product_expiry,infusion_rate,pain_score,wasted_amount,comment_text,supplied_by,given_late) VALUES (?,?,?,?,?,?,?,?,'ADMINISTERED',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?::jsonb,?,?,?,?,?,?,?,?,?,?,?,?)",
+   SafetySql.exec(c,"INSERT INTO medication_dose_records (tenant_id,facility_id,dose_id,command_id,request_hash,patient_id,order_id,order_version,outcome,check_id,entry_mode,medication_system,medication_code,medication_version,medication_display,dose_value,dose_unit_system,dose_unit_code,route_system,route_code,site_system,site_code,occurred_at,late_reason_code,downtime_ref,witness_attestation_id,witness_id,actor_id,recorded_at,safety_snapshot_state,safety_inputs,checked_safety_revision,committed_safety_revision,policy_version,authorization_ref,batch_number,product_expiry,infusion_rate,pain_score,wasted_amount,comment_text,supplied_by,given_late,entered_on,missing_details,details_reason) VALUES (?,?,?,?,?,?,?,?,'ADMINISTERED',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?::jsonb,?,?,?,?,?,?,?,?,?,?,?,?,?,CASE WHEN ? THEN ARRAY['SITE'] END,?)",
     a.tenantId(),a.facilityId(),in.doseId(),command,h,in.patientId(),o.orderId(),o.orderVersion(),in.checkId(),in.entryMode(),o.medication().system(),o.medication().code(),o.medicationVersion(),o.medicationDisplay(),in.doseValue(),in.unit().system(),in.unit().code(),in.route().system(),in.route().code(),
     in.site()==null?null:in.site().system(),in.site()==null?null:in.site().code(),in.occurredAt(),in.lateReasonCode(),in.downtimeRef(),attestation,witnessId,a.actorId(),now,downtime?"NOT_EVALUATED":"COMPLETE",downtime?"[]":inputsJson(s),l.revision(),committed,p.version(),auth,
-    DoseAdministrationModel.strip(details.batchNumber()),details.productExpiry(),DoseAdministrationModel.strip(details.rate()),details.painScore(),DoseAdministrationModel.strip(details.wastedAmount()),DoseAdministrationModel.strip(details.comment()),details.suppliedBy(),givenLate);
+    DoseAdministrationModel.strip(details.batchNumber()),details.productExpiry(),DoseAdministrationModel.strip(details.rate()),details.painScore(),DoseAdministrationModel.strip(details.wastedAmount()),DoseAdministrationModel.strip(details.comment()),details.suppliedBy(),givenLate,enteredOn,siteMissing,packMissing||siteMissing?DoseAdministrationModel.strip(notKnownReason):null);
    ContentPin.record(c,a,ContentPin.DOSE_RECORD,in.doseId(),pins,now,auth);
    fault.at("after_effect");
    Map<String,Object> ev=new LinkedHashMap<>();ev.put("doseId",in.doseId().toString());ev.put("patientId",in.patientId().toString());ev.put("orderId",o.orderId().toString());ev.put("orderVersion",o.orderVersion());ev.put("entryMode",in.entryMode());ev.put("safetyRevision",committed);if(givenLate)ev.put("givenLate",true);
@@ -568,9 +586,11 @@ public final class DoseAdministrationJdbc {
  }
 
  // ------------------------------------------------------------------------------------------------ reads (each one audited)
- private static final String REC="dose_id,patient_id,order_id,order_version,outcome,entry_mode,medication_system,medication_code,medication_version,medication_display,dose_value,dose_unit_system,dose_unit_code,route_system,route_code,site_system,site_code,occurred_at,reason_code,escalation_ref,review_at,late_reason_code,downtime_ref,witness_id,actor_id,recorded_at,safety_snapshot_state,checked_safety_revision,committed_safety_revision,batch_number,product_expiry,infusion_rate,pain_score,wasted_amount,comment_text,details_text,supplied_by,medication_dose_given_late(tenant_id,dose_id)";
+ private static final String REC="dose_id,patient_id,order_id,order_version,outcome,entry_mode,medication_system,medication_code,medication_version,medication_display,dose_value,dose_unit_system,dose_unit_code,route_system,route_code,site_system,site_code,occurred_at,reason_code,escalation_ref,review_at,late_reason_code,downtime_ref,witness_id,actor_id,recorded_at,safety_snapshot_state,checked_safety_revision,committed_safety_revision,batch_number,product_expiry,infusion_rate,pain_score,wasted_amount,comment_text,details_text,supplied_by,medication_dose_given_late(tenant_id,dose_id),entered_on,array_to_string(missing_details,','),details_reason";
  private static String coded(String s,String c){return s==null?null:s+" | "+c;}
  private static BigDecimal plain(BigDecimal d){return d==null?null:new BigDecimal(d.stripTrailingZeros().toPlainString());}
+ /** The mark of V1572 as a list; empty when nothing is missing. */
+ private static List<Object> missing(String joined){return joined==null||joined.isEmpty()?List.of():new ArrayList<>(List.of(joined.split(",")));}
  private static Map<String,Object> recordMap(ResultSet r) throws SQLException {
   Map<String,Object> m=new LinkedHashMap<>();
   m.put("doseId",r.getString(1));m.put("patientId",r.getString(2));m.put("orderId",r.getString(3));m.put("orderVersion",r.getLong(4));m.put("outcome",r.getString(5));m.put("entryMode",r.getString(6));
@@ -580,6 +600,7 @@ public final class DoseAdministrationJdbc {
   m.put("witnessId",r.getString(24));m.put("actorId",r.getString(25));m.put("recordedAt",r.getTimestamp(26).toInstant().toString());m.put("safetySnapshotState",r.getString(27));m.put("checkedSafetyRevision",r.getLong(28));m.put("committedSafetyRevision",r.getLong(29));
   long pain=r.getLong(33);Long painScore=r.wasNull()?null:pain;
   m.put("batchNumber",r.getString(30));m.put("productExpiry",r.getString(31));m.put("rate",r.getString(32));m.put("painScore",painScore);m.put("wastedAmount",r.getString(34));m.put("comment",r.getString(35));m.put("details",r.getString(36));m.put("suppliedBy",r.getString(37));m.put("givenLate",r.getBoolean(38));
+  m.put("enteredOn",r.getString(39));m.put("missingDetails",missing(r.getString(40)));m.put("missingReason",r.getString(41));
   return m;
  }
  private static Optional<Map<String,Object>> record(Connection c,TrustedAccessContext a,UUID dose) throws SQLException {
@@ -748,6 +769,16 @@ public final class DoseAdministrationJdbc {
    Map<String,Object> out=new LinkedHashMap<>();
    out.put("from",from.toString());out.put("to",to.toString());out.put("recorded",total);out.put("given",given);
    out.put("byOutcome",byOutcome);out.put("byRoute",byRoute);out.put("truncated",truncated);
+   // The doses kept without the batch, expiry or place the hospital asks for (V1572), newest first: the ward manager has them completed.
+   List<Object> incomplete=new ArrayList<>();
+   if(facilityWide||!a.permittedPatientIds().isEmpty())
+    for(Object[] r:SafetySql.query(c,"SELECT patient_id,dose_id,medication_display,occurred_at,actor_id,entered_on,array_to_string(missing_details,','),details_reason FROM medication_dose_records WHERE tenant_id=? AND facility_id=? AND recorded_at>=? AND recorded_at<? AND missing_details IS NOT NULL ORDER BY recorded_at DESC LIMIT ?",
+      r->new Object[]{r.getObject(1,UUID.class),r.getString(2),r.getString(3),r.getTimestamp(4).toInstant().toString(),r.getString(5),r.getString(6),r.getString(7)},a.tenantId(),a.facilityId(),from,to,WITNESS_CAP)){
+     if(!MedicationModel.inScope(a,(UUID)r[0]))continue;
+     Map<String,Object> m=new LinkedHashMap<>();m.put("patientId",r[0].toString());m.put("doseId",r[1]);m.put("medicationDisplay",r[2]);m.put("occurredAt",r[3]);m.put("actorId",r[4]);m.put("enteredOn",r[5]);m.put("missingDetails",missing((String)r[6]));m.put("missingReason",r[7]);
+     incomplete.add(m);
+    }
+   out.put("incomplete",incomplete);
    SafetyAudit.record(c,a,null,DoseAdministrationModel.MODULE,"medication.read.day_summary",null,auth,"OK",null);
    return out;
   });
@@ -804,6 +835,7 @@ public final class DoseAdministrationJdbc {
   String auth=gate.authorizationRef();
   return guarded(a,null,"medication.read.countersign_queue",null,auth,DoseAdministrationModel.CAP_READ,c->{
    boolean facilityWide=a.capabilities().contains(MedicationModel.FACILITY);
+   boolean two=WorkflowRules.on(c,a,WorkflowRule.MEDICATION_CORRECTION_SECOND_PERSON);
    List<Map<String,Object>> items=new ArrayList<>();
    if(facilityWide||!a.permittedPatientIds().isEmpty()){
     var rows=SafetySql.query(c,"SELECT k.correction_id,k.dose_id,k.patient_id,k.correction_seq,k.kind,k.reason_code,k.dose_value,k.dose_unit_code,k.route_code,k.occurred_at,k.actor_id,k.recorded_at,"
@@ -822,7 +854,8 @@ public final class DoseAdministrationJdbc {
     for(var m:rows){
      if(items.size()>=WITNESS_CAP)break;
      if(!MedicationModel.inScope(a,UUID.fromString((String)m.get("patientId"))))continue;
-     m.put("own",a.actorId().toString().equals(m.get("correctedBy")));
+     boolean own=a.actorId().toString().equals(m.get("correctedBy"));m.put("own",own);
+     m.put("mayCountersign",!own||!two&&oneIsEnough(c,a,UUID.fromString((String)m.get("doseId"))));
      items.add(m);
     }
    }
@@ -831,7 +864,11 @@ public final class DoseAdministrationJdbc {
    return out;
   });
  }
- /** A different person countersigns an unwitnessed correction. Add-only: one countersignature per correction; idempotent by command id. */
+ /** Whether one person may ever be enough for a correction of this dose: it was given, not from a downtime paper, and needed no witness (a controlled medicine always does). */
+ private static boolean oneIsEnough(Connection c,TrustedAccessContext a,UUID dose)throws SQLException{
+  return SafetySql.one(c,"SELECT 1 FROM medication_dose_records WHERE tenant_id=? AND facility_id=? AND dose_id=? AND outcome='ADMINISTERED' AND entry_mode<>'DOWNTIME' AND witness_id IS NULL",r->1,a.tenantId(),a.facilityId(),dose).isPresent();
+ }
+ /** A different person countersigns an unwitnessed correction, unless the hospital lets the person who corrected do it (medication.correction_second_person). Add-only: one countersignature per correction; idempotent by command id. */
  public CountersignResult countersign(TrustedAccessContext a,UUID command,UUID correction,String note,Instant now){
   String auth=gate.authorizationRef();Objects.requireNonNull(command);Objects.requireNonNull(correction);
   if(note!=null&&(note.isBlank()||note.length()>512))throw new SafetyRefused("invalid_correction");
@@ -849,7 +886,8 @@ public final class DoseAdministrationJdbc {
    }
    var k=SafetySql.one(c,"SELECT dose_id,actor_id,witness_id,correction_seq FROM medication_dose_corrections WHERE tenant_id=? AND facility_id=? AND correction_id=?",
     r->new Object[]{r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getObject(3,UUID.class),r.getInt(4)},a.tenantId(),a.facilityId(),correction).orElseThrow(()->new SafetyRefused("not_found"));
-   if(a.actorId().equals(k[1]))throw new SafetyRefused("witness_same_as_actor");
+   boolean alone=a.actorId().equals(k[1]);
+   if(alone&&(WorkflowRules.on(c,a,WorkflowRule.MEDICATION_CORRECTION_SECOND_PERSON)||!oneIsEnough(c,a,(UUID)k[0])))throw new SafetyRefused("witness_same_as_actor");
    if(k[2]!=null)throw new SafetyRefused("correction_not_applicable");
    if(SafetySql.one(c,"SELECT 1 FROM medication_dose_correction_countersigns WHERE tenant_id=? AND facility_id=? AND correction_id=?",r->1,a.tenantId(),a.facilityId(),correction).isPresent())throw new SafetyRefused("conflict");
    UUID id=UUID.randomUUID();UUID dose=(UUID)k[0];
@@ -857,7 +895,7 @@ public final class DoseAdministrationJdbc {
     a.tenantId(),a.facilityId(),id,command,correction,dose,patient,k[1],a.actorId(),now,note==null?null:note.strip(),auth);
    Map<String,Object> ev=new LinkedHashMap<>();ev.put("doseId",dose.toString());ev.put("patientId",patient.toString());ev.put("correctionId",correction.toString());ev.put("correctionSeq",k[3]);ev.put("countersignId",id.toString());
    outbox(c,a,dose,((Integer)k[3])+1L,DoseAdministrationModel.EVENT_COUNTERSIGNED,command,ev);
-   SafetyAudit.record(c,a,patient,DoseAdministrationModel.MODULE,"medication.countersign_correction",command,auth,"OK",null);
+   SafetyAudit.record(c,a,patient,DoseAdministrationModel.MODULE,"medication.countersign_correction",command,auth,"OK",alone?"one_person":null);
    return new CountersignResult(id,false);
   });
  }
@@ -894,7 +932,9 @@ public final class DoseAdministrationJdbc {
  /** W1-04: the governed pick lists of the ACTIVE policy (identity methods, reasons), with their reviewed wording. Nothing is listed when no policy is active: the screens then say so. */
  public Map<String,Object> pickLists(TrustedAccessContext a,Instant now){
   String auth=gate.authorizationRef();
-  return guarded(a,null,"medication.read.pick_lists",null,auth,DoseAdministrationModel.CAP_READ,c->{
+  // The people who propose or approve these lists read them without medication:read, which opens the patients' doses.
+  String right=a.capabilities().contains(DoseAdministrationModel.CAP_PROPOSE)?DoseAdministrationModel.CAP_PROPOSE:a.capabilities().contains(DoseAdministrationModel.CAP_APPROVE)?DoseAdministrationModel.CAP_APPROVE:DoseAdministrationModel.CAP_READ;
+  return guarded(a,null,"medication.read.pick_lists",null,auth,right,c->{
    Policy p=policy(c,a);
    Map<String,Object> out=new LinkedHashMap<>();
    out.put("policyVersion",(long)p.version());

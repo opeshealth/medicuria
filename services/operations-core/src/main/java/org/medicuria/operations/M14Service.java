@@ -205,7 +205,7 @@ public final class M14Service {
 
  // ---------- configuration (ships EMPTY; maker-checker) ----------
  public Map<String,Object> proposeConfig(Actor a,Map<String,Object> b){
-  a.require("m14:configure");
+  a.requireAny("m14:configure","m14:settings_manage");
   String kind=oneOf(b.get("kind"),KINDS,"invalid_kind"),code=code(b.get("code"),"invalid_code");
   String phase=b.get("phase")==null?null:oneOf(b.get("phase"),PHASES,"invalid_phase");
   if((kind.equals("CHECKLIST_ITEM"))!=(phase!=null))throw new WorkflowViolation("invalid_phase");
@@ -249,7 +249,8 @@ public final class M14Service {
   });
  }
  public List<Map<String,Object>> listConfig(Actor a,String kind){
-  a.require("m14:read");
+  // The people who propose or approve these lists read them without m14:read, which opens the operations and their patients.
+  if(!a.permissions().contains("m14:configure")&&!a.permissions().contains("m14:settings_manage")&&!a.permissions().contains("m14:configure_approve"))a.require("m14:read");
   if(kind!=null&&!KINDS.contains(kind))throw new WorkflowViolation("invalid_kind");
   return store.scoped(a,()->rows("SELECT kind,code,phase,label_en AS \"labelEn\",label_fr AS \"labelFr\",requires_laterality AS \"requiresLaterality\",usual_minutes AS \"usualMinutes\",status,created_by AS \"createdBy\",approved_by AS \"approvedBy\" "+
    "FROM medicuria_operations.m14_config_entries WHERE cell_id=? AND facility_id=? AND (?::text IS NULL OR kind=?) ORDER BY kind,phase NULLS FIRST,code LIMIT 500",a.cell(),a.facility(),kind,kind));
@@ -745,11 +746,13 @@ public final class M14Service {
  private void bindHandoverActor(Actor a){
   jdbc.queryForObject("SELECT set_config('medicuria.m14_actor',?,true)",String.class,a.actor().toString());
  }
+ /** The hospital chooses whether the person who hands over may also receive (setting recovery_handover_needs_second_person, ships 1). Inside the scoped transaction. */
+ private boolean oneReceives(Actor a){return FacilitySettings.number(jdbc,a.cell(),a.facility(),"M14","recovery_handover_needs_second_person")==0;}
  /** Staff the roster shows as current, active, on shift here and able to receive. Identifiers only: this service holds no staff names. */
  public List<Map<String,Object>> handoverReceivers(Actor a){
   a.require("m14:handover");
   return store.scoped(a,()->rows("SELECT actor_id AS \"receiverId\",shift_until AS \"shiftUntil\" FROM medicuria_operations.workforce_grants "+
-   "WHERE cell_id=? AND facility_id=? AND actor_id<>? AND medicuria_operations.m14_receiver_on_shift(cell_id,facility_id,actor_id) ORDER BY actor_id LIMIT 500",a.cell(),a.facility(),a.actor()));
+   "WHERE cell_id=? AND facility_id=? AND (actor_id<>? OR ?) AND medicuria_operations.m14_receiver_on_shift(cell_id,facility_id,actor_id) ORDER BY actor_id LIMIT 500",a.cell(),a.facility(),a.actor(),oneReceives(a)));
  }
  /** Handovers currently awaiting the signed-in receiver. Needs only m14:receive, so ward staff do not need the theatre record. */
  public List<Map<String,Object>> incomingHandovers(Actor a){
@@ -792,7 +795,7 @@ public final class M14Service {
   a.require("m14:handover");
   String dest=code(b.get("destinationCode"),"invalid_destination"),receiver=text(b.get("receiverName"),"invalid_receiver",200,true);
   UUID receiverId=uuid(b.get("receiverId"),"invalid_receiver");
-  if(receiverId.equals(a.actor()))throw new WorkflowViolation("independent_receiver_required");
+  if(receiverId.equals(a.actor())&&!store.scoped(a,()->oneReceives(a)))throw new WorkflowViolation("independent_receiver_required");
   UUID previous=b.get("previousRequestId")==null?null:uuid(b.get("previousRequestId"),"invalid_request");
   String[] parts={"situation","background","assessment","recommendation"},sbar=new String[4];
   for(int i=0;i<4;i++)sbar[i]=text(b.get(parts[i]),"invalid_sbar",1000,true);
@@ -837,7 +840,7 @@ public final class M14Service {
    jdbc.update("INSERT INTO medicuria_operations.m14_handovers(cell_id,facility_id,case_id,destination_code,receiver_name,receiver_id,completed_by,request_id,acknowledged_by,identity_confirmed,read_back) "+
     "SELECT cell_id,facility_id,case_id,destination_code,receiver_name,receiver_id,submitted_by,request_id,?,true,? FROM medicuria_operations.m14_handover_requests "+
     "WHERE cell_id=? AND facility_id=? AND case_id=? AND request_id=?",a.actor(),readBack,a.cell(),a.facility(),caseId,requestId);
-   return moved(a,b.get("commandId"),caseId,c,"COMPLETED","HANDOVER_COMPLETED",req);
+   return moved(a,b.get("commandId"),caseId,c,"COMPLETED",a.actor().toString().equals(String.valueOf(pending.get("submittedBy")))?"HANDOVER_ONE_PERSON":"HANDOVER_COMPLETED",req);
   });
  }
 }

@@ -39,6 +39,8 @@ export type Details = {
   case: CaseRow; checklist: ChecklistAnswer[]; phaseStatus: Record<string, string>; consentProofs: ConsentProof[]; exceptions: Exception[];
   /** The hospital lets an emergency go on with a consent exception that the second person confirms afterwards (setting, on by default). */
   exceptionBeforeConfirmation?: boolean;
+  /** The hospital asks for the readiness check (setting theatre_readiness_check, on by default). Only false means it does not. */
+  readinessCheckRequired?: boolean;
   readiness: Readiness[]; outcome: { completedAt: string; summary: string } | null;
 };
 export type OperativeSummary = {
@@ -62,6 +64,10 @@ export const confirmReadiness = (id: string, b: {
   expectedVersion: number; confirmedLaterality: string; consentProofId?: string; consentExceptionId?: string; investigationsNote?: string; equipmentNote?: string;
 }, commandId: string) =>
   mx.command('operations', 'POST', `${BASE}/cases/${seg(id)}/readiness`, { ...b, identityConfirmed: true, commandId }, commandId);
+
+/** The hospital does not ask for the readiness check: the theatre nurse or the surgeon marks the case ready alone. Refused while the check is on. */
+export const markReady = (id: string, expectedVersion: number, commandId: string) =>
+  mx.command('operations', 'POST', `${BASE}/cases/${seg(id)}/readiness`, { withoutCheck: true, expectedVersion, commandId }, commandId);
 
 export const recordException = (id: string, b: { scope: 'CONSENT' | 'CHECKLIST'; phase?: Phase; reasonCode: string; rationale: string }, commandId: string) =>
   mx.command<{ exceptionId: string; status: string }>('operations', 'POST', `${BASE}/cases/${seg(id)}/exceptions`, { ...b, commandId }, commandId);

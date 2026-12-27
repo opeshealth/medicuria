@@ -81,7 +81,7 @@ test("PA-06: portal accounts can be invited, checked, opened, suspended, reinsta
  // The three-person opening and the different-person reinstatement are stated; the server enforces them (independent_checker_required).
  assert.ok(ui.includes("A suspended account can be reinstated only by someone other than the person who suspended it."));
  const java=read("services/portal-core/src/main/java/org/medicuria/portal/PortalStore.java");
- assert.ok(java.includes('if(actor.id().equals(a.get("suspended_by")))throw new Problem("independent_checker_required");'));
+ assert.ok(java.includes('boolean alone=actor.id().equals(a.get("suspended_by"));'));
  const wb=read(root+"components/patient-portal/ProxyAccessWorkbench.tsx");
  assert.ok(wb.includes('{key:"ACCOUNTS" as const,label:t.accounts}')&&wb.includes('{key:"SETTINGS" as const,label:t.settings}'));
 });

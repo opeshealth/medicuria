@@ -876,7 +876,7 @@ function PaymentPage(){
 }
 
 // ---------------- approvals, audit trail, settings ----------------
-type ConfigRowT={configId:string;configKind:string;configKey:string;version:number;status:string;draftedBy?:string|null;draftedName?:string|null;draftedByMe?:boolean;approvedBy?:string|null};
+type ConfigRowT={configId:string;configKind:string;configKey:string;version:number;status:string;draftedBy?:string|null;draftedName?:string|null;draftedByMe?:boolean;ownProposalAllowed?:boolean;approvedBy?:string|null};
 /** Imaging settings of every kind that wait for a decision. A kind that could not be read is counted and said. */
 function ApprovalsPage(){
  const {lang,t}=useWords();const [title,sub]=TITLES[lang].approvals;
@@ -914,7 +914,7 @@ function ApprovalsPage(){
       <Pill key="s" tone={x.status==="ACTIVE"?"ok":x.status==="DRAFT"?"warn":"rou"}>{stateLabel(x.status,lang)}</Pill>,
       (x.draftedName||staffName(staff,x.draftedBy,lang)),
       <span key="a" className={css.actions}>
-       {x.status==="DRAFT"&&!x.draftedByMe&&pickButton(t.approveBtn,CheckCheck,()=>void act(x,"approve"),"ap")}
+       {x.status==="DRAFT"&&(!x.draftedByMe||x.ownProposalAllowed===true)&&pickButton(t.approveBtn,CheckCheck,()=>void act(x,"approve"),"ap")}
        {x.status!=="RETIRED"&&pickButton(t.retireBtn,Archive,()=>void act(x,"retire"),"re")}
       </span>]}))}/>}
    <Pager lang={lang} page={at} pages={pages} total={shown.length} shown={[(at-1)*PER_PAGE+1,Math.min(at*PER_PAGE,shown.length)]} onPage={setPg}/>

@@ -12,7 +12,7 @@ import { showDateTime } from '../../../src/drawn/wire/util';
 import { idempotencyKey } from '../../../src/medicuria/gateway';
 import { P, useCan } from '../../../src/medicuria/permissions';
 import {
-  activeOf, approveException, confirmReadiness, getCase, getConfig, getOperativeSummary, itemsForPhase, LATERALITY, liveProofs, needsNewTime, phaseDone, PHASES, recordChecklist, recordException, usableConsentExceptions,
+  activeOf, approveException, confirmReadiness, getCase, getConfig, getOperativeSummary, itemsForPhase, LATERALITY, liveProofs, markReady, needsNewTime, phaseDone, PHASES, recordChecklist, recordException, usableConsentExceptions,
   type ConfigRow, type Details, type OperativeSummary, type Phase,
 } from '../../../src/theatre/api';
 import { theatreError, useTheatreT } from '../../../src/theatre/i18n';
@@ -30,6 +30,8 @@ export default function TheatreCase() {
   const canRead = useCan(P.theatreRead);
   const canChecklist = useCan(P.theatreChecklist);
   const canReadiness = useCan(P.theatreReadiness);
+  // Without the check the surgeon may mark the case ready too (M14Service.readyWithoutCheck).
+  const canMarkReady = useCan(P.theatreReadiness, 'm14:perform');
   // The surgeon and the anaesthetist of an emergency record the exception themselves (M14Service.recordException).
   const canException = useCan(P.theatreEmergencyRecord, 'm14:perform', P.theatreAnaesthesia);
   const canApprove = useCan(P.theatreEmergencyApprove);
@@ -203,6 +205,12 @@ export default function TheatreCase() {
       () => { setIdentity(false); setSite(''); setBasis(''); setInv(''); setEquip(''); });
   };
 
+  const submitReady = async () => {
+    if (!(await ask(t.markReadyTitle, `${subject}. ${t.markReadyBody}`))) return;
+    const sig = `ready|${c.caseId}|${c.version}`;
+    await run(async () => { await markReady(c.caseId, c.version, keyFor(sig)); keys.current.delete(sig); });
+  };
+
   // ---- emergency exceptions ----
   const reasons = activeOf(config, 'EMERGENCY_REASON');
   const submitException = async () => {
@@ -243,6 +251,10 @@ export default function TheatreCase() {
           {d.readiness.map((r) => (
             <ListRow key={r.reviewId} title={t.readinessDone} values={[{ label: t.confirmedSite, value: t.lateralities[r.confirmedLaterality] ?? r.confirmedLaterality, tone: 'success' }, { label: t.time, value: when(r.reviewedAt) }]} />
           ))}
+          {d.readinessCheckRequired === false && canMarkReady && c.state === 'BOOKED' ? (<>
+            <AppText variant="secondary">{t.noCheck}</AppText>
+            <RowAction label={t.markReady} icon="tick" tone="primary" disabled={busy} onPress={submitReady} />
+          </>) : null}
           {canReadiness && c.state === 'BOOKED' ? (<>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(3), minHeight: minTarget }}>
               <Switch value={identity} onValueChange={setIdentity} disabled={busy} accessibilityLabel={t.identity} />

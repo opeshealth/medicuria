@@ -7,7 +7,6 @@ import { app, ctx, hospital, KEY } from './bench.mjs';
 
 const ts = createRequire(import.meta.url)('typescript');
 const { SCREENS } = await app('src/drawn/wire/lab.ts');
-const { ARRIVAL_ANSWERS_KEPT } = await app('src/drawn/wire/lab/imaging.ts');
 const { SPEC } = await app('src/drawn/spec.ts');
 const { buttonsOf } = await app('src/drawn/buttons.ts');
 const { answersOf, eventName, modalityName } = await app('src/imaging/words.ts');
@@ -19,9 +18,15 @@ const load = (screen, x, more = {}) => { hospital({ ...names, [REQ]: { items: [x
 
 test('the safety questions are offered on arrival, page and line, only when the hospital can keep the answers', async () => {
   const spec = SPEC.screens['radiologist:w-scanning'], [row] = await load('w-scanning', IMG);
-  assert.equal(buttonsOf('radiologist', 'w-scanning', spec, 'page').find((b) => b.key === 'Safety screening').target.kind === 'form', ARRIVAL_ANSWERS_KEPT);
+  const page = buttonsOf('radiologist', 'w-scanning', spec, 'page').find((b) => b.key === 'Safety screening').target;
+  assert.equal(page.kind, 'form');
   const f = SCREENS['w-scanning'].rowActions['Safety screening|Questionnaire de sécurité'];
-  assert.equal(f.when(row), ARRIVAL_ANSWERS_KEPT);
+  // An earlier server does not say it can keep them: no button on the line, and the page's form gives the paper questionnaire.
+  assert.equal(f.when(row), false);
+  assert.match(await page.wire.blocked(rad), /paper questionnaire/);
+  await load('w-scanning', IMG, { 'GET clinical/imaging/settings': { arrivalAnswersKept: true } });
+  assert.equal(f.when(row), true);
+  assert.equal(await page.wire.blocked(rad), null);
   const calls = hospital({ [`POST clinical/imaging/requests/${O1}/arrival-screening`]: { requestId: O1 } });
   await f.submit({ values: { ...f.initial(rad, row), 1: 'No', 2: 'No', 3: 'No', 4: 'No', 5: 'No', 6: 'Yes', 7: 'Yes', 8: '' }, row, key: KEY, ctx: rad });
   assert.deepEqual([calls[0].body.outcome, calls[0].body.expectedVersion], ['CLEARED', 4]);

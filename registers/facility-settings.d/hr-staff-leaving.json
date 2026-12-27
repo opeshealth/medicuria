@@ -4,6 +4,8 @@
   "module": "M24",
   "labelEn": "A second person must approve that somebody leaves (1 = yes, 0 = no)",
   "labelFr": "Une seconde personne doit approuver un départ (1 = oui, 0 = non)",
+  "helpEn": "On: another person must approve the departure. Off: the person who records it may complete it, when both staff files have a linked account. Never for one’s own leaving. Risk: nobody else looks at a mistake or an abuse. A change of this setting needs a reason and a second person.",
+  "helpFr": "Activé : une autre personne doit approuver le départ. Désactivé : la personne qui l’enregistre peut le terminer, si les deux dossiers ont un compte lié. Jamais pour son propre départ. Risque : personne d’autre ne voit une erreur ou un abus. Changer ce réglage demande un motif et une seconde personne.",
   "type": "INTEGER",
   "default": 1,
   "min": 0,
@@ -15,6 +17,7 @@
   "screenId": "M24-S03",
   "permission": "m24:rules_manage",
   "effect": "immediate",
+  "approval": "two-person",
   "clinical": false,
   "basis": "The rule in force before (V001): the end of employment is decided by a person other than the one who asked. The choice is stamped on each request and the database checks it (V1539). Never a setting: nobody records or approves their own leaving, and an urgent removal of access waits for nobody."
  },
@@ -23,6 +26,8 @@
   "module": "M24",
   "labelEn": "Hour the sign-in closes on the last working day (24 = end of the day, hospital time)",
   "labelFr": "Heure de fermeture de l’accès le dernier jour (24 = fin de la journée, heure de l’hôpital)",
+  "helpEn": "On the last day of work the person can no longer sign in after this hour, even when a step is still open.",
+  "helpFr": "Le dernier jour de travail, la personne ne peut plus se connecter après cette heure, même si une étape reste ouverte.",
   "type": "INTEGER",
   "default": 24,
   "min": 1,
@@ -40,8 +45,12 @@
  {
   "key": "leaving_required_steps",
   "module": "M24",
-  "labelEn": "Steps that must be confirmed before a leaving can be completed (codes separated by commas: TASKS, ROSTER, HEAD_ROLE, CLINICAL_WORK, FINAL_PAY, EQUIPMENT, DOCUMENTS)",
-  "labelFr": "Étapes à confirmer avant de clore un départ (codes séparés par des virgules : TASKS, ROSTER, HEAD_ROLE, CLINICAL_WORK, FINAL_PAY, EQUIPMENT, DOCUMENTS)",
+  "labelEn": "Steps that must be confirmed before a leaving can be completed",
+  "labelFr": "Étapes à confirmer avant de clore un départ",
+  "helpEn": "Each of these steps must be confirmed before somebody’s departure is complete. Closing the sign-in is always asked for.",
+  "helpFr": "Chacune de ces étapes doit être confirmée avant que le départ d’une personne soit terminé. La fermeture de la connexion est toujours exigée.",
+  "tick": ["TASKS", "ROSTER", "HEAD_ROLE", "CLINICAL_WORK", "FINAL_PAY", "EQUIPMENT", "DOCUMENTS"],
+  "optionLabels": {"TASKS": ["Tasks handed over", "Tâches transmises"], "ROSTER": ["Future shifts given to somebody else or marked vacant", "Gardes à venir confiées ou marquées vacantes"], "HEAD_ROLE": ["Head or assistant role ended and the director told", "Rôle de chef ou d’adjoint terminé et directeur informé"], "CLINICAL_WORK": ["Open clinical work handed over", "Travail clinique en cours transmis"], "FINAL_PAY": ["Leave balance and final pay sent to payroll", "Solde de congés et solde de tout compte transmis à la paie"], "EQUIPMENT": ["Equipment, keys and badge returned", "Matériel, clés et badge rendus"], "DOCUMENTS": ["Documents given to the person", "Documents remis à la personne"]},
   "type": "TEXT",
   "default": "TASKS,ROSTER,HEAD_ROLE,CLINICAL_WORK,FINAL_PAY,EQUIPMENT,DOCUMENTS",
   "min": 5,
@@ -55,6 +64,7 @@
   "effect": "immediate",
   "clinical": false,
   "basis": "Owner request, 22 December 2026: a clear way to offboard a member of staff. All seven steps by default. The confirmed closure of the sign-in is always required and is not in this list.",
-  "allowed": "Pattern (STEP)(,STEP)* with the step codes TASKS, ROSTER, HEAD_ROLE, CLINICAL_WORK, FINAL_PAY, EQUIPMENT, DOCUMENTS"
+  "allowed": "One or more steps",
+  "allowedFr": "Une ou plusieurs étapes"
  }
 ]

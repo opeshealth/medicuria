@@ -6,6 +6,7 @@
  * head, chips, filters, columns and empty line; a chip or column the service does not give stays with no count or "—". Nothing is computed
  * here except counting the rows that were read. The decisions stay on the existing stores screens, which the service re-authorises.
  */
+import {useCurrentStaff} from "../app-shell/CurrentStaff";
 import {colleague,useStaffNames} from "../notes/use-staff-names";
 import Link from "next/link";
 import {useCallback,useEffect,useMemo,useState,type ReactNode} from "react";
@@ -23,6 +24,7 @@ import {StockShell} from "./StockShell";
 import {askOnce,listRows} from "./stock-lists";
 import {ShortDeliveries} from "../stores/ShortDeliveries";
 import {StockFormBar,StockFormButton} from "./StockDrawnForms";
+import {countWaits} from "./count-decision";
 import {StockListPreview} from "./StockHeadActions";
 import {STOCK_EXISTING,STOCK_SPEC,stockRecordName} from "./stock-office-text";
 import {STOCK_ICON} from "./StockOfficePages";
@@ -31,6 +33,7 @@ import {StockPager,useOwnStaffRecord,useStockDisplay} from "./StockOfficeShared"
 import {useCapabilities} from "../ui/ActionButton";
 import {officeRefusal} from "../../lib/stock-requests/labels";
 import {useCurrencyCode} from "../../lib/facility-currency";
+import {amountText,useCurrencyNames} from "../../lib/currency-names";
 import {stepHref,useOpenOnce,useOpenStep} from "./open-step";
 
 export type LivePage="reorder"|"batches-and-expiry"|"adjustments"|"stock-counts";
@@ -50,11 +53,7 @@ async function suggestions():Promise<Map<string,Row>>{
  }}catch{/* the two columns keep "—" */}
  return out;
 }
-const moneyMinor=(minor:number|null,currency:string,lang:Lang)=>{
- if(minor===null||!Number.isFinite(minor))return "—";
- if(/^[A-Z]{3}$/.test(currency)){try{return new Intl.NumberFormat(lang==="fr"?"fr-FR":"en-GB",{style:"currency",currency,currencyDisplay:"code"}).format(minor);}catch{/* plain */}}
- return new Intl.NumberFormat(lang==="fr"?"fr-FR":"en-GB").format(minor);
-};
+const moneyMinor:(minor:number|null,currency:string,lang:Lang)=>string=amountText;
 // Rows per page as drawn (7-stock-office.html): 10 for batches and the ledger-like lists, 8 for the rest.
 const timeOf=(r:Row)=>str(r.requestedAt)?showTime(str(r.requestedAt)):"";
 const PER_PAGE_OF:Record<LivePage,number>={reorder:8,"batches-and-expiry":10,adjustments:8,"stock-counts":8};
@@ -151,6 +150,7 @@ function cells(page:LivePage,r:Row,w:Words,href:string,acts:RowActions):ReactNod
 
 /** The stock pages with live lists: items, batches and expiry, counts, movements, reorder. */
 export function StockLivePage({page}:{page:LivePage}){
+ useCurrencyNames();
  useFacilityProfile();// drawn again when the hospital's time zone has been read
  const [raw]=useShellLanguage();const lang:Lang=raw==="fr"?"fr":"en";const w=W[lang];
  const spec=STOCK_SPEC[page][lang];const existing=STOCK_EXISTING[page];
@@ -169,8 +169,11 @@ export function StockLivePage({page}:{page:LivePage}){
  const selId=(r:Row)=>str(r.adjustmentId)||str(r.countId);
  /** Days before expiry when a batch counts as expiring: the hospital's setting; null until it is read. */
  const [warnDays,setWarnDays]=useState<number|null>(null);
- useEffect(()=>{if(page!=="batches-and-expiry")return;let live=true;
-  void call<{settings?:{key?:string;value?:unknown}[]}>("M22/facility-settings").then(v=>{const n=num((v.settings??[]).find(x=>x.key==="expiry_warning_days")?.value);if(live)setWarnDays(n);},()=>{/* the heading then names no number */});
+ /** The hospital lets the person who asked for an adjustment, or counted, also decide it (settings adjustment_ and stock_count_needs_second_person = 0). False until it is read. */
+ const [alone,setAlone]=useState(false);
+ useEffect(()=>{if(page!=="batches-and-expiry"&&page!=="adjustments"&&page!=="stock-counts")return;let live=true;
+  void call<{settings?:{key?:string;value?:unknown}[]}>("M22/facility-settings").then(v=>{const of=(key:string)=>num((v.settings??[]).find(x=>x.key===key)?.value);
+   if(live){setWarnDays(of("expiry_warning_days"));setAlone(of(page==="stock-counts"?"stock_count_needs_second_person":"adjustment_needs_second_person")===0);}},()=>{/* the heading then names no number, and another person decides */});
   return ()=>{live=false;};},[page]);
  const load=useCallback(()=>{void (page==="batches-and-expiry"?batches():read(ROUTE[page])).then(async got=>{
    // The list of open counts carries no number and no name: both come from the office list of the same counts.
@@ -181,9 +184,9 @@ export function StockLivePage({page}:{page:LivePage}){
    const more=await suggestions();setData({state:"ok",rows:got.rows.map(r=>({...r,...more.get(str(r.itemId))}))});});},[page]);
  const act=useCallback(async(fn:()=>Promise<unknown>)=>{setBusy(true);setProblem(null);setDone(null);
   try{await fn();load();}catch(e){setProblem(e instanceof OperationsError?e.message:"operations_unavailable");}finally{setBusy(false);}},[load]);
- const mine=useOwnStaffRecord().actorId,rights=useCapabilities("operations",[page==="adjustments"?"m22:adjust":null]);
+ const signedIn=useCurrentStaff(),linked=useOwnStaffRecord().actorId,mine=signedIn??linked,rights=useCapabilities("operations",[page==="adjustments"?"m22:adjust":null]);
  const rowActs:RowActions={
-  mayDecide:r=>rights.can("m22:adjust")!==false&&(!mine||str(r.requestedBy).toLowerCase()!==mine.toLowerCase()),
+  mayDecide:r=>rights.can("m22:adjust")!==false&&(alone||!mine||str(r.requestedBy).toLowerCase()!==mine.toLowerCase()),
   quick:display("stock_show_batch_quick_actions"),
   useFirst:r=>void act(async()=>{await commandOnce(OFFICE+"lots/use-first",{itemId:str(r.itemId),lot:str(r.lot),commandId:uuidV4()});}),
   decide:(r,accept)=>void act(async()=>{await call("M22/stores/adjustments/"+str(r.adjustmentId)+"/decision",{method:"POST",body:{accept}});}),
@@ -223,7 +226,9 @@ export function StockLivePage({page}:{page:LivePage}){
      rows.filter(r=>{const d=num(r.daysToExpiry);return d!==null&&d>=0&&d<=180;}).length):null;
  const failed=data.state==="failed"?data:null;
  // The drawn heading carries an example number: the hospital's own number stands there, or none while it is not known.
- const sub=page!=="batches-and-expiry"?spec.sub:warnDays!==null?spec.sub?.replace(/\d+/,String(warnDays)):lang==="fr"?"L’alerte commence avant péremption (réglage)":"Warning starts before expiry (setting)";
+ const sub=page==="adjustments"&&alone?(lang==="fr"?"Dommages, pertes et articles retrouvés. Rien ne change avant l’approbation":"Damage, loss and found stock. Nothing changes until it is approved")
+  :page==="stock-counts"&&alone?(lang==="fr"?"Les compteurs ne voient pas le chiffre du système. La différence est approuvée ensuite":"Counters never see the system figure. The difference is approved afterwards")
+  :page!=="batches-and-expiry"?spec.sub:warnDays!==null?spec.sub?.replace(/\d+/,String(warnDays)):lang==="fr"?"L’alerte commence avant péremption (réglage)":"Warning starts before expiry (setting)";
  return <StockShell>
   <Head variant="stock" icon={STOCK_ICON[page]} title={spec.title} sub={sub} actions={spec.actions?.length?HEAD_FORM[page]?<>{page==="stock-counts"&&<StockFormButton page={page} id="docount" lang={lang} label={lang==="fr"?"Compter le stock":"Count stock"} title={lang==="fr"?"Compter le stock":"Count stock"} onSaved={load}/>}<StockFormButton page={page} id={HEAD_FORM[page]!} lang={lang} label={spec.actions[0]} primary onSaved={load}/></>
    :<StockListPreview label={spec.actions[0]} title={spec.title} lang={lang} cols={cols.filter(c=>c!=="")} rows={(page==="batches-and-expiry"&&chip===0?shown.filter(r=>str(r.status)!=="AVAILABLE")/* the expiry list on paper */:shown).map((r,i)=>({key:str(r.itemId)+str(r.lot)+i,cells:cells(page,r,w,href,rowActs)}))}/>:undefined}/>
@@ -258,7 +263,8 @@ export function StockLivePage({page}:{page:LivePage}){
   {existing&&display("stock_show_other_screen_links")&&<p className={css.line}><Link className={css.link} href={href}>{w.today+screenLabel(existing,lang)}<ArrowRight aria-hidden="true"/></Link></p>}
   <StockFormBar page={page} lang={lang} row={sel??undefined} omit={HEAD_FORM[page]?[HEAD_FORM[page]!]:undefined}/>
   {/* Counting sits in the page head: a count that waits is already counted. */}
-  <StockFormBar page={page} lang={lang} record omit={["docount"]} onSaved={load} row={sel??undefined} refText={sel?stockRecordName(sel,timeOf(sel),str(sel.askedBy)):undefined}/>
+  {/* The forms of one record show once a row is chosen (its "Forms" button): without a record they could not be saved. A signed or refused count has none. */}
+  {sel&&<StockFormBar page={page} lang={lang} record omit={page==="stock-counts"&&!countWaits(sel)?["docount","countok"]:["docount"]} onSaved={load} row={sel} refText={stockRecordName(sel,timeOf(sel),str(sel.askedBy))}/>}
  </StockShell>;
 }
 
@@ -271,7 +277,9 @@ function FreezePanel({lang,hideIdle=false}:{lang:Lang;hideIdle?:boolean}){
  const [rows,setRows]=useState<Row[]|null>(null);const [reason,setReason]=useState("");const [problem,setProblem]=useState<string|null>(null);const [busy,setBusy]=useState(false);
  const load=useCallback(async()=>{try{setRows(await call<Row[]>(OFFICE+"count-freezes?limit=20"));}catch{setRows([]);}},[]);
  useEffect(()=>{void load();},[load]);
- const active=rows?.find(r=>!r.endedAt)??null;
+ const active=rows?.find(r=>!r.endedAt)??null,me=useCurrentStaff();
+ /** Who started the freeze ends it only where the hospital lets one person do both. */
+ const mine=!!active&&active.ownDecisionAllowed!==true&&!!me&&str(active.startedBy).toLowerCase()===me.toLowerCase();
  const run=async(fn:()=>Promise<unknown>)=>{setBusy(true);setProblem(null);try{await fn();setReason("");await load();}catch(e){setProblem(e instanceof OperationsError?e.message:"operations_unavailable");}finally{setBusy(false);}};
  if(hideIdle&&!active)return null;
  return <section className={cx(css.card,css.flush)} aria-label={L.title}>
@@ -279,7 +287,8 @@ function FreezePanel({lang,hideIdle=false}:{lang:Lang;hideIdle?:boolean}){
   {problem&&<p className={css.crit} role="alert">{officeRefusal(lang,problem)}</p>}
   {rows===null?<StateMessage kind="loading" lang={lang} message={fr?"Chargement…":"Loading…"}/>
    :active?<><p className={css.line} role="status">{L.active} {L.by} {colleague(staff,str(active.startedBy))?.displayName??(fr?"un membre du personnel":"a member of staff")} {L.at} {showTime(str(active.startedAt))} — {str(active.reason)}</p>
-    <div className={css.bar}><button type="button" className={cx("button-primary",css.rowBtn)} disabled={busy} onClick={()=>void run(async()=>{await commandOnce(OFFICE+"count-freezes/"+str(active.freezeId)+"/end",{commandId:uuidV4()});})}><Check aria-hidden="true"/>{L.end}</button></div></>
+    {mine?<p className={css.line}>{fr?"Vous avez démarré ce gel : une autre personne le termine.":"You started this freeze: another person ends it."}</p>
+    :<div className={css.bar}><button type="button" className={cx("button-primary",css.rowBtn)} disabled={busy} onClick={()=>void run(async()=>{await commandOnce(OFFICE+"count-freezes/"+str(active.freezeId)+"/end",{commandId:uuidV4()});})}><Check aria-hidden="true"/>{L.end}</button></div>}</>
    :<><div className={css.bar}><p className={css.line} role="status">{L.none}</p></div>
     <div className={css.bar}><label className={css.filter}>{L.reason}<input className={css.select} value={reason} onChange={e=>setReason(e.target.value)}/></label>
     <button type="button" className={cx("button-secondary",css.rowBtn)} disabled={busy||reason.trim().length<5} onClick={()=>void run(async()=>{await commandOnce(OFFICE+"count-freezes",{reason:reason.trim(),commandId:uuidV4()});})}><Snowflake aria-hidden="true"/>{L.start}</button></div></>}

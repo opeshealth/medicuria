@@ -14,12 +14,12 @@ export function M29ScreenFrame({screenId,title,lead,locale,setLocale,state,onRef
  const t=AREA[locale];
  const retry=<button type="button" className="button-secondary" onClick={onRefresh}><RefreshCw aria-hidden="true"/>{t.retry}</button>;
  return <section className={styles.page} aria-labelledby="m29-heading" lang={locale} data-module-id="M29" data-screen-id={screenId}>
-  <div className={styles.head}>
+  <div className={styles.head} data-compact={screenId==="M29-S01"||undefined}>
    <div className={styles.titleRow}><span className={styles.mark}><Settings aria-hidden="true"/></span><div><h1 id="m29-heading">{title}</h1>{lead&&<p className={styles.lead}>{lead}</p>}</div></div>
    <div className={styles.toolbar}>
     <OutsideShell><select value={locale} onChange={e=>setLocale(e.target.value as Locale)} aria-label="Language / Langue">
      <option value="en">English</option><option value="fr">Français</option></select></OutsideShell>
-    {state==="authorized"&&<button type="button" className="button-secondary" onClick={onRefresh}><RefreshCw aria-hidden="true"/>{t.refresh}</button>}
+    {state==="authorized"&&<button type="button" className="button-secondary" aria-label={t.refresh} title={t.refresh} onClick={onRefresh}><RefreshCw aria-hidden="true"/><span>{t.refresh}</span></button>}
    </div>
   </div>
   {state==="loading"&&<StateMessage kind="loading" message={t.loadingPage}/>}

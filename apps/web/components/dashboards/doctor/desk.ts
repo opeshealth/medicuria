@@ -11,7 +11,7 @@ import {useJsonRead} from "./DrawnMore";
 export type Lang="en"|"fr";
 export type Kind="rx"|"lab"|"img"|"blood";
 export type ReviewAction={code:string;en:string;fr:string};
-export type Desk={orderButtons:"OTHER_SCREENS"|"PAGE_HEAD";resultLists:"OTHER_SCREENS"|"TABS";reviewActions:ReviewAction[];roles:Record<Kind,string>};
+export type Desk={orderButtons:"OTHER_SCREENS"|"PAGE_HEAD";resultLists:"OTHER_SCREENS"|"TABS";reviewActions:ReviewAction[];roles:Record<Kind,string>;/** The hospital's settings could not be read: the page works with the usual ones and says so. */unread?:boolean};
 /** The drawing's own choices, the same as the service's install defaults (DoctorDeskSettings.DEFAULTS). */
 export const DESK_DEFAULTS:Desk={orderButtons:"OTHER_SCREENS",resultLists:"OTHER_SCREENS",reviewActions:[
  {code:"PATIENT_INFORMED",en:"Patient informed",fr:"Patient informé"},{code:"TREATMENT_STARTED",en:"Treatment started",fr:"Traitement commencé"},
@@ -30,17 +30,19 @@ export function parseDesk(body:unknown):Desk|null{
   reviewActions:actions.length?actions:DESK_DEFAULTS.reviewActions,
   roles:{lab:role("laboratoryRole",d.lab),img:role("imagingRole",d.img),rx:role("pharmacyRole",d.rx),blood:role("bloodBankRole",d.blood)}};
 }
-export function useDesk():Desk{return useJsonRead<Desk>(DESK_URL,parseDesk).data??DESK_DEFAULTS;}
+const DESK_UNREAD:Desk={...DESK_DEFAULTS,unread:true};
+export const deskUnreadWords=(lang:Lang)=>lang==="fr"?"Les réglages de cette page n’ont pas pu être lus : les réglages habituels sont utilisés.":"The settings of this page could not be read: the usual ones are used.";
+export function useDesk():Desk{const r=useJsonRead<Desk>(DESK_URL,parseDesk);return r.data??(r.phase==="reading"?DESK_DEFAULTS:DESK_UNREAD);}
 
 export type Source="LAB"|"LAB_CRITICAL"|"IMAGING"|"BLOOD";
 /** One reviewed version of a result. sourceId: the laboratory order, the imaging request, or the blood bank result. */
-export type Review={id:string;source:Source;sourceId:string;versionRef:string|null;patientId:string;name:string;critical:boolean;action:string|null;at:string};
+export type Review={id:string;source:Source;sourceId:string;versionRef:string|null;/** The report released later with exactly the values that were read. */unchangedReportRef?:string|null;patientId:string;name:string;critical:boolean;action:string|null;at:string};
 export type Reviews={rows:Review[];truncated:boolean};
 export function parseReviews(body:unknown):Reviews|null{
  const b=body as {items?:unknown;truncated?:unknown}|null;
  if(!b||typeof b!=="object"||!Array.isArray(b.items))return null;
  return {truncated:b.truncated===true,rows:(b.items as Record<string,unknown>[]).flatMap(r=>text(r?.reviewId)&&text(r?.sourceId)&&text(r?.patientId)?[{id:String(r.reviewId),source:String(r.source) as Source,
-  sourceId:String(r.sourceId).toLowerCase(),versionRef:text(r.versionRef)?.toLowerCase()??null,patientId:String(r.patientId).toLowerCase(),name:text(r.resultName)??"—",critical:r.critical===true,action:text(r.actionCode),at:String(r.reviewedAt??"")}]:[])};
+  sourceId:String(r.sourceId).toLowerCase(),versionRef:text(r.versionRef)?.toLowerCase()??null,unchangedReportRef:text(r.unchangedReportRef)?.toLowerCase()??null,patientId:String(r.patientId).toLowerCase(),name:text(r.resultName)??"—",critical:r.critical===true,action:text(r.actionCode),at:String(r.reviewedAt??"")}]:[])};
 }
 
 /** What the drawer and the lists need to know of one result, whichever service it comes from. */

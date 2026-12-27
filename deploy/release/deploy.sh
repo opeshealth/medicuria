@@ -52,6 +52,7 @@ if [ "$TARGET" = demo ]; then
   export MEDICURIA_SYNTHETIC_BIND_ADDRESS=0.0.0.0 MEDICURIA_SYNTHETIC_WEB_HOST=medicuria.hospital MEDICURIA_SYNTHETIC_OIDC_PORT=443 \
          MEDICURIA_SYNTHETIC_HTTP_PORT=80 MEDICURIA_E2E_BFF_BACKENDS=1 MEDICURIA_SYNTHETIC_FAILOVER=1 MEDICURIA_SYNTHETIC_PILOT_ROLES=1 \
          MEDICURIA_SYNTHETIC_PATIENT_SCOPE=facility-registered MEDICURIA_BACKUP_HOST_DIR=D:/MedicuriaBackups
+  export MEDICURIA_SYNTHETIC_DEMO_TITLES=1   # the demo's own sign-ins for hospital titles (init/demo-titles.catalog)
   FILES=(compose.yaml compose.e2e.yaml compose.ha.yaml compose.staff-signin.yaml compose.identity.yaml compose.tz-m02.yaml compose.images.yaml)
   # The demo reads the hospital's time zone from its own setting (compose.tz-m02.yaml, made for the demo only). Without this file the care service
   # finds half a connection among its secrets and refuses to start.
@@ -63,6 +64,7 @@ else
   [ -r "$LIVE_ENV" ] || die "cannot read $LIVE_ENV"
   set -a; # shellcheck disable=SC1090
   . "$LIVE_ENV"; set +a
+  export MEDICURIA_SYNTHETIC_DEMO_TITLES=0   # demo sign-ins only, whatever the settings file says; compose.live.yaml says the same
   FILES=(compose.yaml compose.e2e.yaml compose.live.yaml compose.staff-signin.yaml compose.identity.yaml compose.images.yaml)
   BACKUP_DIR=${MEDICURIA_LIVE_BACKUP_DIR:-/opt/medicuria/backups}
   # Without it compose.yaml falls back to a folder of the demo, and nobody is told that the nightly backup failed.
@@ -537,7 +539,7 @@ if [ "$REHEARSE" = 0 ]; then echo "sign-in tokens on the services that run now:"
 echo "to run again, safe to repeat:"
 for f in "$REPO"/services/operations-core/db/source-authority/*__m19_*.sql; do echo "  capture grants ${f##*/}"; done
 echo "  identity files of init/identity-init.sh, sources of the audit log, rights of the job accounts, urgent alert receivers"
-CATALOGS=$(cat init/*.catalog init/refresh-personas.sh init/round3-links.sh init/pilot-roles.sh init/job-accounts.sh init/mobile-gateway.sh init/staff-self-profile.sh | sha256sum | cut -d' ' -f1)
+CATALOGS=$(cat init/*.catalog init/refresh-personas.sh init/round3-links.sh init/pilot-roles.sh init/job-accounts.sh init/demo-titles.sh init/mobile-gateway.sh init/staff-self-profile.sh | sha256sum | cut -d' ' -f1)
 PHASH_FILE="$BACKUP_DIR/release-personas-$TARGET.sha256"
 ROLES_CHANGED=1; [ "$REHEARSE" = 1 ] || [ "$(cat "$PHASH_FILE" 2>/dev/null || true)" != "$CATALOGS" ] || ROLES_CHANGED=0
 echo "roles catalogue: $([ "$ROLES_CHANGED" = 1 ] && echo 'changed; staff sign in again afterwards' || echo unchanged)"
@@ -824,6 +826,10 @@ fi
 HRLINK=$("${DC[@]}" run --rm --no-deps -T --entrypoint sh staff-signin-init /init/hr-signin-link.sh </dev/null)
 echo "$HRLINK"
 case "$HRLINK" in *"link: changed"*) REDO+="staff-signin hr-payroll-core " ;; esac
+# The read-only secret with which the patient portal asks whether its module is switched off.
+PORTALLINK=$("${DC[@]}" run --rm --no-deps -T --entrypoint sh staff-signin-init /init/portal-signin-link.sh </dev/null)
+echo "$PORTALLINK"
+case "$PORTALLINK" in *"link: changed"*) REDO+="staff-signin portal-core " ;; esac
 WITNESS=$("${DC[@]}" run --rm --no-deps -T --entrypoint sh staff-signin-init /init/witness-keys.sh </dev/null)
 echo "$WITNESS"
 case "$WITNESS" in *"keys: changed"*) REDO+="clinical-core pharmacy-core " ;; esac

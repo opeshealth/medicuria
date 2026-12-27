@@ -1,0 +1,14 @@
+[
+ {"id": "antenatal-midwife", "persona": "titleantenatalmidwife", "home": "/workforce/wards/maternity?view=anc", "menu": "R57", "en": "Midwife, antenatal care", "fr": "Sage-femme, consultation prénatale", "department": "Maternity"},
+ {"id": "gynaecologist", "persona": "titlegynaecologist", "home": "/workforce/specialties/obstetrics-and-gynaecology?role=specialist", "menu": "JOB-SPECIALISTDOCTOR", "en": "Gynaecologist", "fr": "Gynécologue", "department": "Gynaecology and obstetrics"},
+ {"id": "paediatrician", "persona": "titlepaediatrician", "area": "M05", "menu": "JOB-DOCTOR", "en": "Paediatrician", "fr": "Pédiatre", "department": "Paediatrics"},
+ {"id": "cardiologist", "persona": "titlecardiologist", "home": "/workforce/specialties/cardiology?role=specialist", "menu": "JOB-SPECIALISTDOCTOR", "en": "Cardiologist", "fr": "Cardiologue", "department": "Cardiology"},
+ {"id": "dermatologist", "persona": "titledermatologist", "home": "/workforce/specialties/dermatology?role=specialist", "menu": "JOB-SPECIALISTDOCTOR", "en": "Dermatologist", "fr": "Dermatologue", "department": "Dermatology"},
+ {"id": "rheumatologist", "persona": "titlerheumatologist", "area": "M05", "menu": "JOB-DOCTOR", "en": "Rheumatologist", "fr": "Rhumatologue", "department": "Rheumatology"},
+ {"id": "dentist", "persona": "titledentist", "home": "/workforce/specialties/dentistry?role=specialist", "menu": "JOB-SPECIALISTDOCTOR", "en": "Dentist", "fr": "Dentiste", "department": "Dental care"},
+ {"id": "general-practitioner", "persona": "titlegeneralpractitioner", "area": "M05", "menu": "JOB-DOCTOR", "en": "General practitioner", "fr": "Médecin généraliste", "department": "Medicine"},
+ {"id": "emergency-doctor", "persona": "titleemergencydoctor", "home": "/workforce/emergency", "menu": "R04", "en": "Emergency doctor", "fr": "Médecin urgentiste", "department": "Emergency"},
+ {"id": "student-doctor", "persona": "titlestudentdoctor", "home": "/workforce/my-profile", "menu": "R58", "en": "Student doctor", "fr": "Étudiant en médecine", "department": "Medicine"},
+ {"id": "surface-technician", "persona": "titlesurfacetechnician", "home": "/workforce/my-profile", "menu": "R58", "en": "Surface technician", "fr": "Technicien de surface", "department": "Cleaning and hygiene"},
+ {"id": "customer-service", "persona": "titlecustomerservice", "home": "/workforce/my-profile", "menu": "R58", "en": "Customer service", "fr": "Service client", "department": "Reception"}
+]

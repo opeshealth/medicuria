@@ -184,6 +184,9 @@ public final class WardBoardJdbc {
   "AND NOT EXISTS (SELECT 1 FROM encounter_outcomes o WHERE o.tenant_id=i.tenant_id AND o.facility_id=i.facility_id AND o.encounter_id=i.encounter_id AND o.status='CONFIRMED') "+
   BedOccupancyJdbc.VISIT_PATIENT_NOT_MERGED+
   "AND NOT patient_is_deceased(i.tenant_id,i.patient_id) ";
+ /** Beds in service (alias b) without a patient (alias x, the live assignment) that are held for a visit: they are not free. For the ward counts. */
+ static final String BEDS_HELD="count(DISTINCT b.bed_id) FILTER (WHERE b.status='IN_SERVICE' AND x.assignment_id IS NULL AND EXISTS "+
+  "(SELECT 1 FROM encounter_worklist_index i WHERE i.tenant_id=b.tenant_id AND i.facility_id=b.facility_id AND i.proposed_bed_id=b.bed_id AND "+HOLDS_BED+"))";
 
  /**
   * Current markers and last round of every bed of a ward, keyed by bed id; added to the bed board read. A written note without any check is not a round;

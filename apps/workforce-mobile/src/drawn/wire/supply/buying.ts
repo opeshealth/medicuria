@@ -4,7 +4,7 @@ import type { Bi } from '../../spec';
 import type { Ctx, DocData, DocWire, FormWire, Lang, Option, ScreenMap, ScreenWire, Tone, WireField, WireList, WireRow } from '../types';
 import { hospitalToday, isoDate, join, showDate } from '../util';
 import {
-  P, PF, PO, SO, amount, batchOf, batchOptions, get, goodSupplierOptions, itemNames, itemOptions, missing, money, paperOf, post, quantityAt, reasonAt, rec, refAt, refFrom, say, seg, sent, state, supplierOptions,
+  P, PF, PO, SO, amount, batchOf, batchOptions, get, goodSupplierOptions, itemNames, itemOptions, missing, money, personNote, paperOf, post, quantityAt, reasonAt, rec, refAt, refFrom, say, seg, sent, state, supplierOptions,
   supplierStatement, text, tick, transitionItem, unitNames, unitOptions, whole, type Rec, type Words,
 } from './common';
 
@@ -112,14 +112,14 @@ const newSupplier: FormWire = {
     return sent('Recorded. The supplier must be approved before the first order.|Enregistré. Le fournisseur doit être agréé avant la première commande.');
   },
 };
-/** A new supplier is approved by another person than the one who registered it; from then on it can be ordered from. */
+/** A new supplier is approved by another person than the one who registered it (setting supplier_approval_needs_second_person); from then on it can be ordered from. */
 const approveSupplier = async (supplierId: string, note: string, key: string) => {
   await post(`${PF}/suppliers/${seg(supplierId)}/approve`, { checked: true, note }, key);
   return sent('The supplier is approved. It can be ordered from.|Le fournisseur est agréé. On peut lui commander.');
 };
 const askStatus = async (supplierId: string, to: 'SUPPLIER_SUSPENDED' | 'SUPPLIER_QUALIFIED', reason: string, key: string) => {
   const r = await post(`${PF}/suppliers/${seg(supplierId)}/status-requests`, { to, reason }, key);
-  return sent(text(r, 'state') === 'PENDING' ? 'Asked. It takes effect once another person approves it.|Demandé. Cela prend effet après l’accord d’une autre personne.' : 'The supplier status is recorded.|L’état du fournisseur est enregistré.');
+  return sent(text(r, 'state') === 'PENDING' ? 'Asked. It takes effect once it is approved.|Demandé. Cela prend effet une fois approuvé.' : 'The supplier status is recorded.|L’état du fournisseur est enregistré.');
 };
 
 /** Asking to buy: whole packs of one article, with the price expected. The supplier is chosen later, from the quotations. */
@@ -266,11 +266,11 @@ export const BUYING: ScreenMap = {
       'Start a purchase order': { ...newRequisition, when: is('status', 'SUPPLIER_QUALIFIED'), note: 'This starts with a purchase request. The supplier is confirmed from the quotations.|Cela commence par une demande d’achat. Le fournisseur est confirmé d’après les devis.' },
       'Approve supplier|Agréer fournisseur': {
         when: is('status', 'SUPPLIER_DRAFT'), fields: [tick('I have seen the supplier’s papers and they are in order|J’ai vu les documents du fournisseur et ils sont en règle'), { l: 'Note|Note', ty: 'textarea' }],
-        note: 'Another person than the one who registered the supplier.|Une autre personne que celle qui a enregistré le fournisseur.', submit: ({ values: v, row, key }) => approveSupplier(text(rec(row), 'supplierId'), v[1] ?? '', key),
+        noteRead: personNote('M21', 'Another person than the one who registered the supplier|Une autre personne que celle qui a enregistré le fournisseur', 'supplier_approval_needs_second_person'), submit: ({ values: v, row, key }) => approveSupplier(text(rec(row), 'supplierId'), v[1] ?? '', key),
       },
       'Decide change|Décider changement': {
         when: (row) => !!text(rec(row), 'statusRequested'), fields: [{ l: 'Decision|Décision', ty: 'select', req: true, o: ['Accept|Accepter', 'Refuse|Refuser'] }, { l: 'Reason|Motif', ty: 'textarea', req: true, when: (v) => v[0] === 'Refuse' }],
-        note: 'Another person than the one who asked.|Une autre personne que celle qui a demandé.',
+        noteRead: personNote('M21', 'Another person than the one who asked|Une autre personne que celle qui a demandé', 'supplier_approval_needs_second_person'),
         submit: async ({ values: v, row, key }) => {
           const accept = v[0] === 'Accept';
           await post(`${PF}/suppliers/${seg(text(rec(row), 'supplierId'))}/change-decision`, { accept, note: accept ? null : v[1] }, key);

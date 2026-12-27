@@ -10,7 +10,8 @@ import org.medicuria.operations.domain.WorkflowViolation;
  * The pharmacy's "Request from stores" for medicines (5-pharmacy.html, Procurement: Waiting for stores, Approved, Received).
  * Medicines stay refused in the general stock office (StockClassGuard, V027): this service keeps only the request, the stores' answer and
  * the receipt (V1289). It never touches a stock item, batch, balance or movement; the pharmacy records the delivery in its own inventory.
- * Rules: only a member of a unit named by the setting M22 medicine_request_units may ask (default: the pharmacy); another person answers;
+ * Rules: only a member of a unit named by the setting M22 medicine_request_units may ask (default: the pharmacy); another person answers, unless the
+ * hospital set M22 medicine_request_needs_second_person to 0 (V1663);
  * a member of the unit confirms what arrived. Permissions: m22:request for the pharmacy, m22:approve for the answer. Every write is
  * exactly-once per commandId and writes its audit and outbox rows in the same transaction, as the department requests do.
  */
@@ -102,7 +103,7 @@ public final class MedicineRequestService {
   });
  }
 
- /** The stores answer: approve, or refuse with a reason. Never the person who asked. */
+ /** The stores answer: approve, or refuse with a reason. The person who asked only when the hospital lets one person do both; the audit then says so. */
  public Map<String, Object> decide(OperationWorkflow.Actor a, String requestNo, MedicineDecision req) {
   a.require("m22:approve");
   String no = number(requestNo);
@@ -115,12 +116,14 @@ public final class MedicineRequestService {
    var r = lock(a, no);
    if (requests.replayNo(a, req.commandId(), hash) != null) return one(a, no);
    expect(r, "WAITING", req.expectedVersion());
-   if (a.actor().equals(r.get("requested_by"))) throw new WorkflowViolation("self_approval_denied");
+   boolean alone = a.actor().equals(r.get("requested_by"));
+   if (alone && FacilitySettings.number(jdbc, a.cell(), a.facility(), "M22", "medicine_request_needs_second_person") != 0) throw new WorkflowViolation("self_approval_denied");
    String to = approve ? "APPROVED" : "REJECTED";
    jdbc.update("UPDATE medicuria_operations.stock_request_medicines SET status=?,decided_by=?,decided_at=clock_timestamp(),decision_note=?,"
      + "version=version+1 WHERE cell_id=? AND facility_id=? AND request_no=?", to, a.actor(), note, a.cell(), a.facility(), no);
    requests.claimCommand(a, req.commandId(), hash, no, "MEDICINE_" + to);
    requests.audit(a, "STOCK_MEDICINE_REQUEST_" + to, "WAITING", to, req.commandId(), no, hash);
+   if (alone) requests.auditRow(a, "STOCK_MEDICINE_REQUEST_DECIDED_WITHOUT_SECOND_PERSON", "WAITING", to, req.commandId(), no, hash);
    return one(a, no);
   });
  }

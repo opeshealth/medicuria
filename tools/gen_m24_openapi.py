@@ -81,7 +81,7 @@ PERM_OVERRIDES = {
     ("PayCatalogService", "decideOvertimeRate"): (PERM_CONST["RULES_APPROVE"], None),
     # V1538: these also open for the head or assistant of the roster's own department, so the check is no longer the first line of the method
     **{("TimeService", _m): (PERM_CONST["ROSTER_MANAGE"], None) for _m in ("createRoster", "revise", "addShift", "copyLastWeek", "removeShift", "submit")},
-    **{("TimeService", _m): (PERM_CONST["ROSTER_READ"], None) for _m in ("templates", "check", "getRoster", "listRosters", "listSwaps")},
+    **{("TimeService", _m): (PERM_CONST["ROSTER_READ"], None) for _m in ("check", "getRoster", "listRosters", "listSwaps")},
     # The kind exposures alone also opens for the job the hospital chose (exposure_report_reader)
     ("StaffRecordService", "list"): (PERM_CONST["STAFF_READ"], None),
     ("TimeService", "listLeave"): (PERM_CONST["LEAVE_READ"], None),
@@ -96,9 +96,31 @@ PERM_OVERRIDES = {
     ("StaffService", "decideHeadcount"): (PERM_CONST["RECRUITMENT_DECIDE"], None),
     ("StaffRecordService", "step"): (PERM_CONST["STAFF_APPROVE"], None),
 }
+# Any one of several rights opens the route: x-permission is the list, and the sentence says it. Actor.requireHrSettings in Domain.java is the
+# rule of the two changes; the check below stops the generator when that rule names other rights than the list here.
+_HR_SETTINGS = [PERM_CONST[c] for c in ("SETTINGS_MANAGE", "RULES_MANAGE", "RULES_APPROVE", "STAFF_APPROVE", "DEPARTMENT_HEAD_MANAGE", "STAFF_MANAGE")]
+_HR_SETTINGS_WORDS = ("Human Resources, the hospital director or the hospital administrator: any one of `m24:settings_manage`, `m24:rules_manage`, `m24:rules_approve`, "
+                      "`m24:staff_approve`, `m24:department_head_manage`, or `m24:staff_manage` together with `m24:leave_request` and `m24:roster_manage`. "
+                      "A person never approves a change they proposed.")
+_named = {PERM_CONST[c] for c in re.findall(r"has\(Perm\.([A-Z_]+)\)", re.search(r"boolean managesHrSettings\(\)\{(.*?)\}", perm_src, re.S).group(1))}
+if _named != {*_HR_SETTINGS, PERM_CONST["LEAVE_REQUEST"], PERM_CONST["ROSTER_MANAGE"]}:
+    sys.exit("the rights of managesHrSettings changed: update _HR_SETTINGS and its words")
+_TEMPLATE_WORDS = "The shift templates are a hospital setting. Requires `m24:roster_manage` or `m24:settings_manage`."
+ANY_OF = {
+    ("TimeService", "createTemplate"): ([PERM_CONST["ROSTER_MANAGE"], PERM_CONST["SETTINGS_MANAGE"]], _TEMPLATE_WORDS),
+    ("TimeService", "setTemplateRetired"): ([PERM_CONST["ROSTER_MANAGE"], PERM_CONST["SETTINGS_MANAGE"]], _TEMPLATE_WORDS),
+    ("TimeService", "templates"): ([PERM_CONST["ROSTER_READ"], PERM_CONST["SETTINGS_MANAGE"]], "Requires `m24:roster_read` or `m24:settings_manage`, or to be head or assistant of a department."),
+    ("PayrollService", "listRuleSets"): ([PERM_CONST[c] for c in ("PAYROLL_READ", "RULES_MANAGE", "RULES_APPROVE", "SETTINGS_MANAGE")],
+                                         "Requires `m24:payroll_read`, `m24:rules_manage`, `m24:rules_approve` or `m24:settings_manage`."),
+    ("FacilitySettings", "view"): ([PERM_CONST["ROSTER_READ"], PERM_CONST["SETTINGS_MANAGE"]], "Requires `m24:roster_read` or `m24:settings_manage`."),
+    ("SettingHistory", "list"): ([PERM_CONST["ROSTER_READ"], PERM_CONST["SETTINGS_MANAGE"]], "Who changed which setting, from which value to which, and why; newest first. "
+                                 "Requires `m24:roster_read` or `m24:settings_manage`."),
+    ("FacilitySettings", "change"): (_HR_SETTINGS, _HR_SETTINGS_WORDS),
+    ("FacilitySettings", "decide"): (_HR_SETTINGS, _HR_SETTINGS_WORDS),
+}
 for _k, (_p, _) in PERM_OVERRIDES.items():
     perm_by_method.setdefault(_k, _p)
-FIELD_TO_SERVICE = {"staff": "StaffService", "time": "TimeService", "payroll": "PayrollService", "settings": "FacilitySettings", "profile": "ProfileService", "visitors": "VisitorService", "records": "StaffRecordService", "registers": "PayRegisters", "payRegisters": "PayRegisterService", "cards": "CardService", "payCatalog": "PayCatalogService", "myDocuments": "MyDocumentsService"}
+FIELD_TO_SERVICE = {"staff": "StaffService", "time": "TimeService", "payroll": "PayrollService", "settings": "FacilitySettings", "settingHistory": "SettingHistory", "profile": "ProfileService", "visitors": "VisitorService", "records": "StaffRecordService", "registers": "PayRegisters", "payRegisters": "PayRegisterService", "cards": "CardService", "payCatalog": "PayCatalogService", "myDocuments": "MyDocumentsService"}
 
 paths = {}
 op_ids = set()
@@ -127,6 +149,9 @@ for m in re.finditer(r'@(Get|Post)Mapping\("([^"]+)"\)\s*public ResponseEntity<(
         if body_ref not in schemas:
             sys.exit(f"unknown request record {body_ref} for {op}")
     desc = f"Requires `{perm}`." if perm else "Requires a read permission checked in the service."
+    if (FIELD_TO_SERVICE[field], method) in ANY_OF:
+        perm, desc = ANY_OF[(FIELD_TO_SERVICE[field], method)]
+        perm = list(perm)
     operation = {"operationId": op, "summary": re.sub(r"([a-z])([A-Z])", r"\1 \2", op).capitalize(), "description": desc, "parameters": parameters,
                  "x-permission": perm,
                  "responses": {"401": {"$ref": "#/components/responses/Unauthorized"}, "403": {"$ref": "#/components/responses/Forbidden"}}}
@@ -265,7 +290,7 @@ READ_NOTES = {
     "myStaffRecordStep": "The person's own steps only: claim (missions), selfSend, ack and appeal (appraisals), reply and appeal (discipline), explain (absences), ack (assets). selfSend, reply and appeal need a `note` (1 to 300 characters), kept as lastNote. Except for the claim, whoever raised the record is refused (`403 decider_must_be_independent`).",
     "domainSteps": "Each item carries `canDecide`, true when the reader can decide it now.",
     "staffRecordStep": _RECRUITS + " This covers approve and reject of `vacancies` and `workforce-plan`, approve, freeze and thaw of `establishment`, and approve of `offers`. The finance check (`fin`) of a plan is also open to `m24:payroll_prepare`; every other step needs `m24:staff_approve`. The asker of these four kinds gets a message when it is approved or rejected.",
-    "onDutyNow": "Counts each person once: an open clock-in, or an entry at the gate without an exit, in the last 24 hours.",
+    "onDutyNow": "Counts each person once: an open clock-in, or an entry at the gate without an exit, in the last hours (setting `on_duty_window_hours`, 24 by default).",
     "rosterGet": _LEAD_READ + " Adds `createdByMe`, `preparedByMe` and `canApprove`.",
     "rosters": _LEAD_READ, "swaps": _LEAD_READ,
     "leaves": _LEAD_READ + " Deciding a request still needs `m24:leave_decide`. With `staffId`, `m24:staff_manage`, `m24:staff_approve` or `m24:staff_private_read` reads that one person's leave. Each item carries `post` (HEAD, ASSISTANT or null) and `canDecide`, true when the reader can decide it now.", "templates": "The head and the assistant of any department may read it too.",
@@ -282,6 +307,21 @@ READ_NOTES = {
     "attendanceImports": "Attendance device imports, one row per import command: `importedAt`, `importedBy`, `records`, `skipped`, `approved`, `disputed`, `fromDate`, `toDate`. Requires `m24:attendance_review` or `m24:attendance_capture`. Derived from the capture audit trail; no writes.",
     "overtimeList": "Roster shifts flagged as overtime. `status` REQUESTED until a second person authorises it, then AUTHORIZED; `worked` is true once an APPROVED attendance record overlaps the shift. No writes.",
 }
+# 27 December 2026: values that were fixed in the service and are hospital settings now.
+READ_NOTES["changes"] = (READ_NOTES.get("changes", "") + " " + "Each item carries `canDecide` and `singlePersonAllowed`.").strip()
+READ_NOTES["changeDecision"] = (READ_NOTES.get("changeDecision", "") + " " + "Never the person the change is about (`403 decider_is_subject`), and not the one who asked (`403 approver_must_be_independent`) unless the setting of that kind was off when the change was asked for (`singlePersonAllowed`, stamped by the database): `start_work_second_person_required` (ACTIVATE, REHIRE), `transfer_second_person_required` or `suspension_second_person_required` (SUSPEND, REINSTATE). One person alone also needs a linked account on both staff files (`403 second_person_no_account`). A leaving has its own path.").strip()
+READ_NOTES["contractDecision"] = (READ_NOTES.get("contractDecision", "") + " " + "Never the person the contract is about, and not the one who wrote it (`403 approver_must_be_independent`) unless the setting `contract_second_person_required` was off when the row was made (`singlePersonAllowed`, stamped by the database) and both staff files have a linked account (`403 second_person_no_account`).").strip()
+_ALONE = "Not the one who made it (403) unless the setting `%s` was off when it was made; then `403 decider_is_subject` when it concerns the caller's own pay or file, and `403 second_person_no_account` when a staff file without a linked account leaves that open."
+for _name, _key in {**dict.fromkeys(("headcountDecide", "domainStepDecide", "onboardingStep"), "people_second_person_required"),
+                    **dict.fromkeys(("rosterReview", "attDecision"), "roster_second_person_required"),
+                    **dict.fromkeys(("bankLayoutDecide", "payGradeDecide", "gradeAssignmentDecide", "allowanceTypeDecide", "overtimeRateDecide", "confirm"), "pay_second_person_required")}.items():
+    READ_NOTES[_name] = (READ_NOTES.get(_name, "") + " " + _ALONE % _key).strip()
+READ_NOTES["onboard"] = (READ_NOTES.get("onboard", "") + " " + "The hire date may be at most `staff_date_max_days_ahead` days ahead (setting, 366 by default).").strip()
+READ_NOTES["template"] = (READ_NOTES.get("template", "") + " " + "The length must be within the settings `shift_min_minutes` and `shift_max_minutes` (30 and 960 by default).").strip()
+READ_NOTES["roster"] = (READ_NOTES.get("roster", "") + " " + "At most `roster_max_days` days (setting, 63 by default).").strip()
+READ_NOTES["myLeave"] = (READ_NOTES.get("myLeave", "") + " " + "`noticeDays` is the notice the hospital asks for before leave (setting `leave_notice_days`); a later request is not refused.").strip()
+READ_NOTES["issueVisitorPass"] = (READ_NOTES.get("issueVisitorPass", "") + " " + "Validity at most `visitor_pass_max_hours`; the start at most `visitor_pass_max_hours_back` hours ago and `visitor_pass_max_days_ahead` days ahead (settings).").strip()
+READ_NOTES["visitorPasses"] = (READ_NOTES.get("visitorPasses", "") + " " + "Answers items and maxHours, the longest validity of a pass in this hospital (setting visitor_pass_max_hours).").strip()
 for _name in ("adjustments", "runs", "run", "paymentList", "payments", "reconciliation", "runPaymentMethods", "declarations", "declaration", "declarationReturn", "payJournal", "payrollReportSummary"):
     READ_NOTES[_name] = _PAY
 for _name in ("advances", "advanceGet", "partMonthList", "partMonthGet", "settlements", "settlementGet"):

@@ -19,7 +19,8 @@ import { answerCode, maybeRecorded } from '../../../src/ward/answers';
 import { patientLine, useWardT, wardError } from '../../../src/ward/i18n';
 import { people, type People } from '../../../src/drawn/wire/doctor/common';
 import type { Ctx } from '../../../src/drawn/wire/types';
-import { showDateTime } from '../../../src/drawn/wire/util';
+import { hospitalToday, showDateTime } from '../../../src/drawn/wire/util';
+import { batchAsked, doseDetails, sitesFor } from '../../../src/ward/doseDetails';
 import { readingName, readingValue } from '../../../src/drawn/wire/ward/common';
 import { WardPatientPanels } from '../../../src/medOrders/PatientSafetyPanels';
 
@@ -193,6 +194,9 @@ function DoseAction({ dose, name, patientId, pick, lang, onClose, onDone, onErro
   const [check, setCheck] = useState<DoseCheck | null>(null);
   const [attestation, setAttestation] = useState<string | null>(null);
   const [lateReason, setLateReason] = useState<string[]>([]);
+  const [pack, setPack] = useState({ batch: '', expiry: '', site: '' });
+  /** "Not known", with its reason: a dose given is never impossible to record. */
+  const [unknown, setUnknown] = useState<{ on: boolean; why: string }>({ on: false, why: '' });
   const [outcome, setOutcome] = useState<NotGiven[]>([]);
   const [reason, setReason] = useState<string[]>([]);
   const [told, setTold] = useState('');
@@ -203,6 +207,7 @@ function DoseAction({ dose, name, patientId, pick, lang, onClose, onDone, onErro
   const sending = useRef(false);
 
   if (!pick) return <AppText>{t.noPolicy}</AppText>;
+  const sites = sitesFor(pick, dose);
   const manual = pick.identityMethods.find((m) => m.code === method[0])?.manual === true;
   const run = async (fn: () => Promise<void>, which?: 'check' | 'give' | 'outcome') => {
     if (sending.current) return;
@@ -230,7 +235,10 @@ function DoseAction({ dose, name, patientId, pick, lang, onClose, onDone, onErro
   });
   const doGive = () => run(async () => {
     if (!check) return;
-    await administerDose(patientId, dose, check, { witnessAttestationId: attestation ?? undefined, lateReasonCode: dose.late ? lateReason[0] : undefined }, keys.current.give);
+    // The hospital decides whether batch and expiry are written, and which places on the body are offered.
+    const typed = doseDetails(pick, dose, pack, hospitalToday(), unknown.on ? unknown.why : null);
+    if ('problem' in typed) { setNote(t.detailProblem[typed.problem]); return; }
+    await administerDose(patientId, dose, check, { witnessAttestationId: attestation ?? undefined, lateReasonCode: dose.late ? lateReason[0] : undefined, details: typed.details }, keys.current.give);
     keys.current.give = idempotencyKey();
     onDone(t.charted);
   }, 'give');
@@ -255,6 +263,11 @@ function DoseAction({ dose, name, patientId, pick, lang, onClose, onDone, onErro
         <>
           {check.witnessRequired && !attestation ? <Button label={t.checkWitness} variant="secondary" onPress={doWitnessCheck} disabled={busy} /> : null}
           {dose.late ? <Choices<string> label={t.lateReason} value={lateReason} onChange={setLateReason} options={(pick.reasonCodes.LATE ?? []).map((c) => ({ value: c, label: pickLabel(pick, c, lang) }))} /> : null}
+          <Field label={batchAsked(pick) ? t.batch : `${t.batch} ${t.optional}`} value={pack.batch} onChange={(v) => setPack({ ...pack, batch: v })} />
+          <Field label={batchAsked(pick) ? t.expiry : `${t.expiry} ${t.optional}`} value={pack.expiry} onChange={(v) => setPack({ ...pack, expiry: v })} />
+          {sites.length ? <Choices<string> label={t.site} value={pack.site ? [pack.site] : []} onChange={(v) => setPack({ ...pack, site: v[0] ?? '' })} options={sites.map((s) => ({ value: s.code, label: s[lang] }))} /> : null}
+          {batchAsked(pick) || sites.length ? <Choices<string> label={t.unknownAsk} value={unknown.on ? ['yes'] : []} onChange={(v) => setUnknown({ ...unknown, on: v[0] === 'yes' })} options={[{ value: 'yes', label: t.unknown }]} /> : null}
+          {unknown.on ? <Field label={t.unknownWhy} value={unknown.why} onChange={(v) => setUnknown({ ...unknown, why: v })} /> : null}
           <Button label={t.recordGiven} onPress={doGive} loading={busy} disabled={busy || (check.witnessRequired && !attestation) || (dose.late && !lateReason[0])} />
         </>
       )}

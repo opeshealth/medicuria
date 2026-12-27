@@ -20,9 +20,10 @@ public class Api {
  private final ExceptionService exceptions;
  private final CountsCounsellingService counts;
  private final ReportsService reports;
+ private final SecondPersonService people;
 
- public Api(Clock clock,ConfigService config,StockService stock,DispenseService dispense,ExceptionService exceptions,CountsCounsellingService counts,ReportsService reports){
-  this.clock=clock;this.config=config;this.stock=stock;this.dispense=dispense;this.exceptions=exceptions;this.counts=counts;this.reports=reports;
+ public Api(Clock clock,ConfigService config,StockService stock,DispenseService dispense,ExceptionService exceptions,CountsCounsellingService counts,ReportsService reports,SecondPersonService people){
+  this.clock=clock;this.config=config;this.stock=stock;this.dispense=dispense;this.exceptions=exceptions;this.counts=counts;this.reports=reports;this.people=people;
  }
  private Actor actor(Jwt jwt){return Platform.actorFrom(jwt,clock.instant());}
  private static UUID key(String header){
@@ -42,6 +43,13 @@ public class Api {
  public ResponseEntity<Object> configReview(@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody ConfigService.Review b,@AuthenticationPrincipal Jwt jwt){return out(config.review(actor(jwt),key(k),id,req(b)));}
  @PostMapping("/config/versions/{id}/retire")
  public ResponseEntity<Object> configRetire(@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String k,@AuthenticationPrincipal Jwt jwt){return out(config.retire(actor(jwt),key(k),id));}
+ // ---- whether a second person is needed
+ @GetMapping("/second-person")
+ public ResponseEntity<Map<String,Object>> secondPersonRead(@AuthenticationPrincipal Jwt jwt){return ok(people.read(actor(jwt)));}
+ @PostMapping("/second-person/{rule}")
+ public ResponseEntity<Object> secondPersonChange(@PathVariable String rule,@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody SecondPersonService.Change b,@AuthenticationPrincipal Jwt jwt){return out(people.change(actor(jwt),key(k),rule,req(b)));}
+ @PostMapping("/second-person/requests/{id}/decision")
+ public ResponseEntity<Object> secondPersonAnswer(@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody SecondPersonService.Answer b,@AuthenticationPrincipal Jwt jwt){return out(people.answer(actor(jwt),key(k),id,req(b)));}
 
  // ---- consumed M08 feeds
  @PutMapping("/feed/orders/{order}")

@@ -13,19 +13,28 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import org.medicuria.reliability.domain.Domain.Actor;
 import org.medicuria.reliability.domain.Domain.Perm;
 import org.springframework.boot.context.properties.bind.Bindable;
 import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.core.env.Environment;
+import org.springframework.dao.NonTransientDataAccessResourceException;
+import org.springframework.dao.RecoverableDataAccessException;
+import org.springframework.dao.TransientDataAccessException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.TransactionException;
 
 /**
  * The IT administrator's live view of the server: processor load, memory, disk, uptime (read from the kernel the service runs on), every
  * configured service health address probed now, the database, and errors in the last 24 hours. The probe list is deployment configuration
  * ({@code medicuria.reliability.server-health.probes}: name, url); a service answers "up" when its address replies below HTTP 500 within the
  * timeout (401 counts: the service is running and refusing an anonymous caller). Nothing here changes anything; a figure that cannot be read
- * is returned as null, never guessed.
+ * is returned as null, never guessed. The view also answers while the database is down: the right comes from the signed token, not from a table.
  */
 @Service
 public class ServerHealth {
@@ -34,12 +43,17 @@ public class ServerHealth {
  final Db db;final BackupConfig cfg;final List<Probe> probes;final HttpClient http;final Instant started=Instant.now();
  /** The stack's own https address (the one notices are sent through); its certificate is the one whose end date is shown. Null when none is configured. */
  URI tls;
+ /** When each service last answered well. Kept in memory only: after a restart of this service it is unknown until the next good answer. */
+ private final Map<String,Instant> lastUp=new ConcurrentHashMap<>();
+ /** Whether the server starts a service again that ended by itself; null when the installation did not say. */
+ Boolean automaticRestart;
 
  @org.springframework.beans.factory.annotation.Autowired
  public ServerHealth(Db db,BackupConfig cfg,Environment env){
   this(db,cfg,Binder.get(env).bind("medicuria.reliability.server-health.probes",Bindable.listOf(Probe.class)).orElse(List.of()));
   String origin=env.getProperty("medicuria.reliability.notify.origin","");
   if(origin.startsWith("https://"))tls=URI.create(origin);
+  automaticRestart=restarts(env.getProperty("medicuria.reliability.server-health.restart-policy"));
  }
  /** Checks the addresses to watch at start-up; a wrong one stops it. Redirects are never followed. */
  public ServerHealth(Db db,BackupConfig cfg,List<Probe> probes){
@@ -61,7 +75,51 @@ public class ServerHealth {
   List<CompletableFuture<Map<String,Object>>> checks=probes.stream().map(this::probe).toList();
   CompletableFuture<Instant> certificate=certificateEnd();
   Map<String,Object> host=host();
-  Map<String,Object> data=db.scoped(a,()->{
+  Map<String,Object> data=database(a);
+  List<Map<String,Object>> services=checks.stream().map(CompletableFuture::join).toList();
+  Map<String,Object> out=m("serverTime",db.clock.instant().toString(),"host",host,"services",services,
+   "servicesUp",services.stream().filter(s->Boolean.TRUE.equals(s.get("up"))).count(),"servicesTotal",services.size());
+  Instant ends=certificate.join();
+  out.put("certificate",m("expiresAt",ends==null?null:ends.toString(),"daysLeft",ends==null?null:Duration.between(db.clock.instant(),ends).toDays()));
+  out.putAll(data);
+  if(automaticRestart!=null)out.put("automaticRestart",automaticRestart);
+  return out;
+ }
+
+ /** The restart rule of the containers (Docker's own words) as yes or no; null for a missing or unknown word, because it is never guessed. */
+ static Boolean restarts(String policy){
+  if(policy==null)return null;
+  return switch(policy.strip().replaceFirst(":[0-9]+$","")){case "always","unless-stopped","on-failure"->true;case "no"->false;default->null;};
+ }
+
+ /**
+  * The database and the errors of the last day. A database that refuses, or does not answer in time, gives "reachable": false and figures that are
+  * null, so the rest of the view still reaches the reader. Any other fault is passed on: it must not look like a database that is down.
+  */
+ private Map<String,Object> database(Actor a){
+  FutureTask<Map<String,Object>> read=new FutureTask<>(()->readDatabase(a));
+  Thread.ofVirtual().start(read);
+  // Longer than the wait for a connection and shorter than the wait of the web application, which would otherwise give up on the whole view.
+  try{return read.get(TIMEOUT.multipliedBy(2).toMillis(),TimeUnit.MILLISECONDS);}
+  catch(TimeoutException e){return databaseDown();}
+  catch(InterruptedException e){Thread.currentThread().interrupt();return databaseDown();}
+  catch(ExecutionException e){
+   return switch(e.getCause()){
+    case TransactionException x->databaseDown();
+    case NonTransientDataAccessResourceException x->databaseDown();
+    case RecoverableDataAccessException x->databaseDown();
+    case TransientDataAccessException x->databaseDown();
+    case RuntimeException x->throw x;
+    case null,default->throw new IllegalStateException(e.getCause());
+   };
+  }
+ }
+ private static Map<String,Object> databaseDown(){
+  return m("database",m("reachable",false),"errors",m("telemetryErrors",null,"telemetryWarnings",null,"openIncidents",null,"failedBackups",null,"failedCopies",null,"recent",List.of()));
+ }
+ /** Reads the figures of the database, limited to the caller's facility. */
+ private Map<String,Object> readDatabase(Actor a){
+  return db.scoped(a,()->{
    Map<String,Object> d=m();
    Map<String,Object> pg=db.rows("SELECT current_setting('server_version') AS version,pg_database_size(current_database()) AS size_bytes,"+
      "(SELECT count(*) FROM pg_stat_activity) AS connections,current_setting('max_connections')::int AS max_connections,"+
@@ -78,13 +136,6 @@ public class ServerHealth {
    d.put("errors",e);
    return d;
   });
-  List<Map<String,Object>> services=checks.stream().map(CompletableFuture::join).toList();
-  Map<String,Object> out=m("serverTime",db.clock.instant().toString(),"host",host,"services",services,
-   "servicesUp",services.stream().filter(s->Boolean.TRUE.equals(s.get("up"))).count(),"servicesTotal",services.size());
-  Instant ends=certificate.join();
-  out.put("certificate",m("expiresAt",ends==null?null:ends.toString(),"daysLeft",ends==null?null:Duration.between(db.clock.instant(),ends).toDays()));
-  out.putAll(data);
-  return out;
  }
 
  /** When the certificate the stack answers with ends; null when it cannot be read (no address, no answer). Any HTTP status will do. */
@@ -105,9 +156,14 @@ public class ServerHealth {
   long t0=System.nanoTime();
   HttpRequest r=HttpRequest.newBuilder(URI.create(p.url())).timeout(TIMEOUT).GET().build();
   return http.sendAsync(r,HttpResponse.BodyHandlers.discarding())
-   .thenApply(res->m("name",p.name(),"up",res.statusCode()<500,"httpStatus",res.statusCode(),"responseMs",(System.nanoTime()-t0)/1_000_000))
-   .exceptionally(x->m("name",p.name(),"up",false,"httpStatus",null,"responseMs",null,"error",x.getCause()==null?"unreachable":x.getCause().getClass().getSimpleName()));
+   .thenApply(res->{
+    if(res.statusCode()<500)lastUp.put(p.name(),db.clock.instant());
+    return m("name",p.name(),"up",res.statusCode()<500,"httpStatus",res.statusCode(),"responseMs",(System.nanoTime()-t0)/1_000_000,"lastUpAt",lastUp(p));
+   })
+   .exceptionally(x->m("name",p.name(),"up",false,"httpStatus",null,"responseMs",null,"lastUpAt",lastUp(p),"error",x.getCause()==null?"unreachable":x.getCause().getClass().getSimpleName()));
  }
+
+ private String lastUp(Probe p){Instant at=lastUp.get(p.name());return at==null?null:at.toString();}
 
  /** Kernel figures; on a container host these are the host (or Docker virtual machine) the containers share. */
  Map<String,Object> host(){

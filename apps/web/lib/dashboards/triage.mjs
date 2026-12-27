@@ -57,7 +57,8 @@ export function parseQueue(b){
    ...TICKET(x.standing),
    // What the patient came for, one line of at most 200 characters; absent from an older service.
    concern:short(x.visitReason,200),
-   arrivalChannel:["WALK_IN","AMBULANCE","APPOINTMENT","REFERRAL","TRANSFER","PRIVATE_VEHICLE","POLICE","OTHER"].includes(x.arrivalChannel)?x.arrivalChannel:null});
+   // The hospital names its own ways of arriving in the control panel.
+   arrivalChannel:short(x.arrivalChannel,40)});
  }
  return rows;
 }

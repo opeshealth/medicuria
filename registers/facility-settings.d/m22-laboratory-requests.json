@@ -4,6 +4,8 @@
   "module": "M22",
   "labelEn": "Laboratory staff may raise stock requests (1 = yes, 0 = no)",
   "labelFr": "Le personnel du laboratoire peut faire des demandes de stock (1 = oui, 0 = non)",
+  "helpEn": "On: laboratory staff can ask the stores for supplies. Off: somebody else must ask for them.",
+  "helpFr": "Activé : le personnel du laboratoire peut demander des articles au magasin. Désactivé : quelqu’un d’autre doit les demander.",
   "type": "INTEGER",
   "default": 1,
   "min": 0,

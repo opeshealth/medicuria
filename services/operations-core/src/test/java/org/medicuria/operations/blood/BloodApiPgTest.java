@@ -342,6 +342,9 @@ final class BloodApiPgTest {
   step(mvc,id,both,BOTH,with(act("ISSUE",3),"receiverId",courier,"transportRef","TR-M"),200,null);
   step(mvc,id,both,BOTH,with(act("RETURN",4),"conditionCode","COND-SYN"),200,null);
   step(mvc,id,both,BOTH,with(act("RETURN_REVIEW",5),"reasonCode","QA","disposition","DISCARD"),409,"maker_checker_denied");
+  // V1780: the hospital with one person on duty switched the second person off.
+  admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M15','blood_release_needs_second_person','0'::jsonb,?)",cell,fac,authority);
+  step(mvc,id,both,BOTH,with(act("RETURN_REVIEW",5),"reasonCode","QA","disposition","DISCARD"),200,null);
  }
 
  @Test void databaseRefusesIllegalTransitionsEvenForOwnerWrites()throws Exception{

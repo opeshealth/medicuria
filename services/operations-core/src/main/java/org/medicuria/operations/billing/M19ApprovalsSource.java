@@ -10,7 +10,8 @@ import org.springframework.stereotype.Component;
 /**
  * M19's part of the approvals inbox: every money request that waits for a second person. Discounts (m19:discount_approve); refunds of payments and
  * deposits, supplier bills, invoice cancellations and corrections (m19:refund_approve); credit and exemptions (m19:coverage_approve); proposed prices
- * (m19:price_approve or m19:config_approve). Never an item the viewer asked for, captured or already signed: the same rules as the services that decide.
+ * (m19:price_approve or m19:config_approve). Never an item the viewer already signed, nor one they asked for or captured unless
+ * the hospital lets one person do both: the same rules as the services that decide.
  * Read-only.
  */
 @Component
@@ -32,13 +33,13 @@ public class M19ApprovalsSource implements ApprovalsSource {
   DISCOUNTS=new Source("DISCOUNT","Discount: ",
    "SELECT c.charge_id AS id,c.description AS title,c.discount_requested_minor AS amount,c.currency,c.discount_requested_by AS asked_by,c.discount_requested_at AS asked_at,c.discount_request_basis AS reason,c.version,"+
    "c.discount_request_status AS decision,c.discount_decided_at AS decided_at,c.discount_decision_note AS note FROM "+S+"m19_charges c WHERE c.cell_id=? AND c.facility_id=? ",
-   "AND c.status='CALCULATED' AND c.discount_request_status='PENDING' ","AND c.discount_requested_by<>? AND c.created_by<>? ","c.discount_requested_at,c.charge_id","c.discount_decided_by","c.discount_decided_at"),
-  DEPOSIT_REFUNDS=new Source("DEPOSIT_REFUND","Deposit refund: ",refunds("m19_deposit_refunds"),"AND x.status='REQUESTED' ","AND x.requested_by<>? ","x.requested_at,x.refund_id","x.decided_by","x.decided_at"),
-  PAYMENT_REFUNDS=new Source("PAYMENT_REFUND","Payment refund: ",refunds("m19_refunds"),"AND x.status='REQUESTED' ","AND x.requested_by<>? ","x.requested_at,x.refund_id","x.decided_by","x.decided_at"),
+   "AND c.status='CALCULATED' AND c.discount_request_status='PENDING' ","AND (c.discount_requested_by<>? AND c.created_by<>? OR "+oneMay("c","discount_needs_second_person")+") ","c.discount_requested_at,c.charge_id","c.discount_decided_by","c.discount_decided_at"),
+  DEPOSIT_REFUNDS=new Source("DEPOSIT_REFUND","Deposit refund: ",refunds("m19_deposit_refunds"),"AND x.status='REQUESTED' ","AND (x.requested_by<>? OR "+oneMay("x","refund_needs_second_person")+") ","x.requested_at,x.refund_id","x.decided_by","x.decided_at"),
+  PAYMENT_REFUNDS=new Source("PAYMENT_REFUND","Payment refund: ",refunds("m19_refunds"),"AND x.status='REQUESTED' ","AND (x.requested_by<>? OR "+oneMay("x","refund_needs_second_person")+") ","x.requested_at,x.refund_id","x.decided_by","x.decided_at"),
   CANCELLATIONS=new Source("INVOICE_CANCELLATION","Invoice cancellation: ",
    "SELECT q.request_id AS id,q.reason AS title,i.total_minor AS amount,i.currency,i.invoice_number,q.requested_by AS asked_by,q.requested_at AS asked_at,q.reason,q.version,q.status AS decision,q.decided_at,q.decision_note AS note "+
    "FROM "+S+"m19_cancellation_requests q JOIN "+S+"m19_invoices i ON i.cell_id=q.cell_id AND i.facility_id=q.facility_id AND i.invoice_id=q.invoice_id WHERE q.cell_id=? AND q.facility_id=? ",
-   "AND q.status='REQUESTED' ","AND q.requested_by<>? ","q.requested_at,q.request_id","q.decided_by","q.decided_at"),
+   "AND q.status='REQUESTED' ","AND (q.requested_by<>? OR "+oneMay("q","invoice_cancellation_needs_second_person")+") ","q.requested_at,q.request_id","q.decided_by","q.decided_at"),
   CORRECTIONS=new Source("CORRECTION","Correction: ",
    "SELECT q.request_id AS id,q.reason AS title,q.amount_minor AS amount,q.currency,q.kind AS correction_kind,q.requested_by AS asked_by,q.requested_at AS asked_at,q.reason,q.version,q.status AS decision,q.decided_at,q.decision_note AS note "+
    "FROM "+S+"m19_correction_requests q WHERE q.cell_id=? AND q.facility_id=? ","AND q.status='REQUESTED' ","AND q.requested_by<>? ","q.requested_at,q.request_id","q.decided_by","q.decided_at"),
@@ -46,11 +47,13 @@ public class M19ApprovalsSource implements ApprovalsSource {
   COVERAGES=new Source(null,null,
    "SELECT v.coverage_id AS id,v.kind AS coverage_kind,v.basis_ref AS title,v.limit_minor AS amount,ac.currency,v.valid_until,v.requested_by AS asked_by,v.requested_at AS asked_at,v.basis_ref AS reason,v.version,v.status AS decision,v.decided_at,v.decision_note AS note "+
    "FROM "+S+"m19_coverages v JOIN "+S+"m19_accounts ac ON ac.cell_id=v.cell_id AND ac.facility_id=v.facility_id AND ac.account_id=v.account_id WHERE v.cell_id=? AND v.facility_id=? AND v.kind IN('CREDIT','EXEMPTION') ",
-   "AND v.status='REQUESTED' ","AND v.requested_by<>? ","v.requested_at,v.coverage_id","v.decided_by","v.decided_at"),
+   "AND v.status='REQUESTED' ","AND (v.requested_by<>? OR "+oneMay("v","credit_exemption_needs_second_person")+") ","v.requested_at,v.coverage_id","v.decided_by","v.decided_at"),
   EXPENSES=new Source("EXPENSE","Supplier bill: ",
    "SELECT e.expense_id AS id,e.vendor_name AS title,e.net_minor+e.tax_minor AS amount,e.currency,e.due_date,COALESCE(e.bill_number,'EXP-'||e.voucher_number) AS bill_number,sg.signer,sg.signed_at,e.created_by AS asked_by,e.created_at AS asked_at,e.description AS reason,e.version,"+
    "e.status AS decision,COALESCE(e.refused_at,e.approved_at) AS decided_at,e.refusal_reason AS note FROM "+S+"m19_expenses e LEFT JOIN "+S+"m19_expense_signatures sg ON sg.cell_id=e.cell_id AND sg.facility_id=e.facility_id AND sg.expense_id=e.expense_id "+
-   "WHERE e.cell_id=? AND e.facility_id=? ","AND e.status='DRAFT' ","AND e.created_by<>? ","e.created_at,e.expense_id","COALESCE(e.refused_by,e.approved_by)","COALESCE(e.refused_at,e.approved_at)");
+   "WHERE e.cell_id=? AND e.facility_id=? ","AND e.status='DRAFT' ","AND (e.created_by<>? OR "+oneMay("e","supplier_bill_needs_second_person")+") ","e.created_at,e.expense_id","COALESCE(e.refused_by,e.approved_by)","COALESCE(e.refused_at,e.approved_at)");
+ /** The hospital lets one person ask and decide (V1660, V1661): the own request then waits here too, or nobody would find it. */
+ private static String oneMay(String row,String key){return S+"hospital_setting("+row+".cell_id,"+row+".facility_id,'M19','"+key+"',1)=0";}
  /** Money given back on a person's request. NOT_RECEIVED rows are the service's own entry for a transfer that never arrived: nobody asked for a refund. */
  private static String refunds(String table){
   return "SELECT x.refund_id AS id,x.reason AS title,x.amount_minor AS amount,x.currency,x.requested_by AS asked_by,x.requested_at AS asked_at,x.reason,x.version,x.status AS decision,x.decided_at,x.decision_note AS note "+
@@ -100,7 +103,7 @@ public class M19ApprovalsSource implements ApprovalsSource {
   *  the Price list, which approves the item and its price in one press; the price waits here once only the price is left to decide. */
  private List<Map<String,Object>> prices(OperationWorkflow.Actor a,String permission){
   List<Map<String,Object>> out=new ArrayList<>();
-  for(var r:core.jdbc.queryForList(PRICE_SELECT+"WHERE tp.cell_id=? AND tp.facility_id=? AND tp.status='DRAFT' AND cc.status='ACTIVE' AND tp.created_by<>? ORDER BY tp.created_at,tp.price_id LIMIT ?",a.cell(),a.facility(),a.actor(),LIMIT)){
+  for(var r:core.jdbc.queryForList(PRICE_SELECT+"WHERE tp.cell_id=? AND tp.facility_id=? AND tp.status='DRAFT' AND cc.status='ACTIVE' AND (tp.created_by<>? OR "+oneMay("tp","price_needs_second_person")+") ORDER BY tp.created_at,tp.price_id LIMIT ?",a.cell(),a.facility(),a.actor(),LIMIT)){
    Map<String,Object> m=line("PRICE_CHANGE",r,"Price: "+r.get("title"));
    m.put("since",ApprovalsSource.moment(r.get("asked_at")));m.put("decidePermission",permission);
    out.add(priced(m,r));

@@ -2,7 +2,7 @@
  * Web door to the prescribing service. Answers 503 until the module is switched on with its authorisation reference. The address shape and the size of
  * what is sent are checked here; the service decides who may prescribe.
  */
-import {handleMedicationRequest,moduleAuthorized,MAX_BODY} from "../../../../../lib/medication/medication-bff.mjs";
+import {handleMedicationRequest,moduleAuthorized,bodyLimit} from "../../../../../lib/medication/medication-bff.mjs";
 import {readBoundedBody} from "../../../../../lib/bounded-body";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
@@ -16,9 +16,10 @@ async function run(request:Request,context:Context,method:"GET"|"POST"):Promise<
  if(!Array.isArray(segments)||segments.length<1||segments.length>2||!segments.every(x=>typeof x==="string"&&/^[a-zA-Z0-9-]{1,46}$/.test(x)))return fail(404,"not_found");
  let body:string|null=null;
  if(method==="POST"){
+  const limit=bodyLimit(segments[0]);
   const length=Number(request.headers.get("content-length")||"0");
-  if(!Number.isFinite(length)||length>MAX_BODY)return fail(413,"payload_too_large");
-  const read=await readBoundedBody(request,MAX_BODY);
+  if(!Number.isFinite(length)||length>limit)return fail(413,"payload_too_large");
+  const read=await readBoundedBody(request,limit);
   if(!read.ok)return fail(read.status,read.status===413?"payload_too_large":"invalid_request");
   body=read.text;
  }

@@ -173,6 +173,12 @@ export const KITCHEN: ScreenMap = {
     },
     actions: {
       'Plan a meal': {
+        // The closing time the hospital proposes: its number of hours from now (meal_cutoff_hours), as on the computer. Nothing when that is tomorrow.
+        initial: async () => {
+          const rules = await kget<{ settings?: { key: string; value: unknown }[] }>('facility-settings').then((r) => r.settings ?? [], () => []);
+          const hours = rules.find((x) => x.key === 'meal_cutoff_hours')?.value, at = typeof hours === 'number' ? new Date(Date.now() + hours * 3600000).toISOString() : '';
+          return at && hospitalToday(new Date(at)) === hospitalToday() ? { 2: showTime(at, 'en') } : {};
+        },
         fields: [
           { l: 'Meal|Repas', ty: 'select', req: true, o: MEAL_CHOICE }, { l: 'Date|Date', ty: 'date', req: true }, { l: 'List closes at|Liste close à', ty: 'time', req: true },
           { l: 'Ward|Service', ty: 'select', req: true, options: async () => [...new Set((await getWorklist()).items.map((w) => w.wardCode).filter((w): w is string => !!w))].sort().map((w) => ({ value: w, label: w })) },

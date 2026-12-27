@@ -20,7 +20,7 @@ import styles from "./portal-support-desk.module.css";
 import {Badge,Button,CheckField,ConfirmDialog,FacilityDateTimeInput,Field,FormActions,FormError,FormSection,Panel,RequiredNote,StateMessage,TabList,TabPanel,WorklistTable,facilityInputToIso,type Column,type Tone} from "../dashboards/kit";
 import {PatientPicker,patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
-import {PortalStaffDesk,useIntentKey,type DeskSection} from "./PortalStaffDesk";
+import {PortalStaffDesk,useIntentKey,usePortalRules,type DeskSection} from "./PortalStaffDesk";
 import {Steps} from "../ui/Steps";
 import {useLooksOnly} from "../../lib/app-shell/viewer-access";
 import {DetailPanel} from "../ui/DetailPanel";
@@ -39,7 +39,7 @@ const READABLE:readonly Section[]=["ACCOUNTS","ACCESS","BOOKINGS","RELEASES","CO
 const dict={
  en:{
   intro:"Let one person see and manage the portal record of another, for example a parent for a child.",
-  warning:"Access for another person needs proof of the relationship, one member of staff to check it and a different one to approve it. It ends on its end date or when it is withdrawn.",
+  warning:"Access for another person needs proof of the relationship, one member of staff to check it and a different one to approve it. It ends on its end date or when it is withdrawn.",warningOne:"Access for another person needs proof of the relationship. One person may prepare, check and approve it, but never an access for themselves. It ends on its end date or when it is withdrawn.",notOwn:"I am not this patient, and I am not the person who receives this access.",
   refresh:"Refresh",loading:"Loading access records",empty:"No one has been given access to another person’s record yet.",noMatch:"No access record matches this search or tab.",
   signIn:"Sign in with your hospital account to see this page.",signInAction:"Sign in",forbidden:"Your role does not allow you to see or change access for another person.",
   unavailable:"The access records could not be loaded. Nothing was changed.",offline:"You are offline. Changes cannot be saved until the connection is back.",
@@ -59,7 +59,7 @@ const dict={
  },
  fr:{
   intro:"Permettre à une personne de consulter et de gérer le dossier du portail d’une autre, par exemple un parent pour son enfant.",
-  warning:"L’accès au dossier d’une autre personne exige une preuve du lien, un membre du personnel pour la vérifier et un autre pour l’approuver. Il prend fin à sa date de fin ou lorsqu’il est retiré.",
+  warning:"L’accès au dossier d’une autre personne exige une preuve du lien, un membre du personnel pour la vérifier et un autre pour l’approuver. Il prend fin à sa date de fin ou lorsqu’il est retiré.",warningOne:"L’accès au dossier d’une autre personne exige une preuve du lien. Une seule personne peut le préparer, le vérifier et l’approuver, mais jamais un accès pour elle-même. Il prend fin à sa date de fin ou lorsqu’il est retiré.",notOwn:"Je ne suis pas ce patient, ni la personne qui reçoit cet accès.",
   refresh:"Actualiser",loading:"Chargement des accès",empty:"Personne n’a encore reçu l’accès au dossier d’une autre personne.",noMatch:"Aucun accès ne correspond à cette recherche ou à cet onglet.",
   signIn:"Connectez-vous avec votre compte hospitalier pour voir cette page.",signInAction:"Se connecter",forbidden:"Votre rôle ne vous permet pas de consulter ni de modifier l’accès pour une autre personne.",
   unavailable:"Les accès n’ont pas pu être chargés. Rien n’a été modifié.",offline:"Vous êtes hors connexion. Les modifications ne peuvent pas être enregistrées avant le retour de la connexion.",
@@ -91,6 +91,7 @@ export function ProxyAccessWorkbench(){
  const [lang,setLang]=useShellLanguage();
  const t=dict[lang];
  const [form,setForm]=useState<Form>(blank);
+ const oneDecides=usePortalRules().onePersonDecidesAccess===true;const [notOwn,setNotOwn]=useState(false);
  const [rows,setRows]=useState<GrantRow[]>([]);
  const [selected,setSelected]=useState<GrantRow|null>(null);
  const [phase,setPhase]=useState<Phase>("loading");
@@ -140,7 +141,7 @@ export function ProxyAccessWorkbench(){
   try{
    const r=await call<{status:string}>("POST",route,{body,key:intent.key(route+"|"+JSON.stringify(body))});
    if(!r.ok){fail(serverMessage(r.code,lang));return;}
-   intent.done();
+   intent.done();setNotOwn(false);
    if(route==="proxy-grants")setForm(blank);await refresh(true);setMessage({text:t.ok+stateLabel(r.data.status,lang).toLowerCase()+".",good:true});
   }finally{setBusy(false);}
  };
@@ -160,11 +161,11 @@ export function ProxyAccessWorkbench(){
   const path="proxy-grants/"+selected.id+"/"+action;
   if(action==="verify"){
    if(form.verifyRef.trim().length<3){fail(t.needRef);return;}
-   void run(path,{expectedVersion:selected.version,evidenceRef:form.verifyRef.trim()});
+   void run(path,{expectedVersion:selected.version,evidenceRef:form.verifyRef.trim(),...(notOwn?{notOwnAccess:true}:{})});
   }else if(action==="revoke"){
    if(!code.test(toCode(form.reason))){fail(t.needReason);return;}
    setConfirmRevokeOpen(true);
-  }else void run(path,{expectedVersion:selected.version});
+  }else void run(path,{expectedVersion:selected.version,...(notOwn?{notOwnAccess:true}:{})});
  };
  const executeRevoke=()=>{
   setConfirmRevokeOpen(false);
@@ -191,7 +192,7 @@ export function ProxyAccessWorkbench(){
   {key:"relationship",label:t.relationship,render:r=>stateLabel(r.relationship_code,lang)},
   {key:"scopes",label:t.scopes,render:r=>r.scopes.map(x=>rightWord(x,lang)).join(", ")||"—"},
   {key:"expires",label:t.expires,render:r=>showTime(r.expires_at)},
-  {key:"open",label:t.open,render:r=><button type="button" className="button-open" aria-haspopup="dialog" aria-label={t.select+": "+name(r.subject_ref)} onClick={()=>{setSelected(r);setForm(f=>({...f,verifyRef:"",reason:""}));}}><Eye aria-hidden="true"/>{t.select}</button>},
+  {key:"open",label:t.open,render:r=><button type="button" className="button-open" aria-haspopup="dialog" aria-label={t.select+": "+name(r.subject_ref)} onClick={()=>{setSelected(r);setNotOwn(false);setForm(f=>({...f,verifyRef:"",reason:""}));}}><Eye aria-hidden="true"/>{t.select}</button>},
  ];
  return <div className={styles.workbench} lang={lang} data-screen-id="M18-S07">
   <Dw20>
@@ -214,7 +215,7 @@ export function ProxyAccessWorkbench(){
   </TabPanel>}
   {section==="ACCESS"&&<TabPanel idPrefix="m18-section" tabKey="ACCESS" active>
   <div className={styles.workbench}>
-  <p className={styles.note} role="note">{t.warning}</p>
+  <p className={styles.note} role="note">{oneDecides?t.warningOne:t.warning}</p>
   {offline&&<p role="alert" className={styles.banner} data-tone="danger">{t.offline}</p>}
   {message&&<p role={message.good?"status":"alert"} aria-live="polite" className={styles.banner} data-tone={message.good?"good":"danger"}>{message.text}</p>}
   {phase==="loading"&&<StateMessage kind="loading" message={t.loading}/>}
@@ -237,6 +238,7 @@ export function ProxyAccessWorkbench(){
     {selected&&<div className="form-stack">
      <Steps of="M18"><FormSection legend={t.checkTitle}>
       <Field label={t.verifyRef} lang={lang}><input value={form.verifyRef} onChange={e=>set("verifyRef")(e.target.value)} spellCheck={false} autoComplete="off"/></Field>
+      {oneDecides&&(selected.status==="DRAFT"||selected.status==="VERIFIED")&&<CheckField label={t.notOwn} lang={lang} checked={notOwn} onChange={setNotOwn}/>}
       <div className="form-actions">
        <Button icon={ShieldCheck} disabled={busy||offline||selected.status!=="DRAFT"} onClick={()=>act("verify")}>{t.verify}</Button>
        <Button icon={Play} disabled={busy||offline||selected.status!=="VERIFIED"} onClick={()=>act("activate")}>{t.activate}</Button>

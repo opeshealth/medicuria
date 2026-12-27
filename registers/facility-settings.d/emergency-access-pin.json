@@ -4,6 +4,8 @@
   "module": "M33",
   "labelEn": "Ask for the PIN again before emergency access",
   "labelFr": "Redemander le code PIN avant un accès d'urgence",
+  "helpEn": "On: the person types their PIN once more before a closed record opens. Off: the record opens without it.",
+  "helpFr": "Activé : la personne saisit de nouveau son code PIN avant l’ouverture d’un dossier fermé. Désactivé : le dossier s’ouvre sans cela.",
   "type": "boolean",
   "default": true,
   "scope": "facility",

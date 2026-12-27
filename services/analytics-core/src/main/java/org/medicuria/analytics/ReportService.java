@@ -63,7 +63,8 @@ public class ReportService {
    Map<String,Object> x=rows.getFirst();
    if(((Number)x.get("version")).longValue()!=d.expectedVersion())throw new Violation("stale_version");
    if(!"DRAFT".equals(x.get("status")))throw new Violation("invalid_transition");
-   if(a.id().equals(x.get("createdBy")))throw new Violation("approver_must_be_independent");
+   boolean alone=a.id().equals(x.get("createdBy"));
+   if(alone&&!FacilitySettings.onePersonAllowed(db,"report_definition_needs_second_person"))throw new Violation("approver_must_be_independent");
    if(!d.approve()&&(d.note()==null||d.note().isBlank()))throw new Violation("reason_required");
    if(d.approve())
     for(Map<String,Object> old:db.rows("SELECT id,version FROM medicuria_analytics.report_definitions WHERE report_key=? AND status='APPROVED' FOR UPDATE",x.get("reportKey"))){
@@ -73,6 +74,7 @@ public class ReportService {
    String to=d.approve()?"APPROVED":"REJECTED";
    db.jdbc.update("UPDATE medicuria_analytics.report_definitions SET status=?,approved_by=?,approved_at=clock_timestamp(),version=version+1 WHERE id=?",to,a.id(),id);
    db.audit(a,cmd,"REPORT",id,d.approve()?"APPROVE":"REJECT","DRAFT",to,d.expectedVersion()+1,m());
+   if(alone)db.auditAlone(a,cmd,"REPORT",id,"DRAFT",to,d.expectedVersion()+1);
    return new Reply(200,report(id));
   });
  }
@@ -334,11 +336,12 @@ public class ReportService {
    Map<String,Object> x=rows.getFirst();
    if(((Number)x.get("version")).longValue()!=d.expectedVersion())throw new Violation("stale_version");
    if(!"REQUESTED".equals(x.get("status")))throw new Violation("invalid_transition");
-   if(a.id().equals(x.get("requestedBy")))throw new Violation("approver_must_be_independent");
+   if(a.id().equals(x.get("requestedBy"))&&!FacilitySettings.onePersonAllowed(db,"export_needs_second_person"))throw new Violation("approver_must_be_independent");
    if(!d.approve()){
     if(d.note()==null||d.note().isBlank())throw new Violation("reason_required");
     db.jdbc.update("UPDATE medicuria_analytics.exports SET status='REJECTED',version=version+1 WHERE id=?",id);
     db.audit(a,cmd,"EXPORT",id,"REJECT","REQUESTED","REJECTED",d.expectedVersion()+1,m());
+    if(a.id().equals(x.get("requestedBy")))db.auditAlone(a,cmd,"EXPORT",id,"REQUESTED","REJECTED",d.expectedVersion()+1);
     return new Reply(200,exportView(id));
    }
    Map<String,Object> run=runView((UUID)x.get("runId"));
@@ -358,6 +361,7 @@ public class ReportService {
    db.jdbc.update("UPDATE medicuria_analytics.exports SET status='READY',approved_by=?,approved_at=?,artifact=?,artifact_sha256=?,artifact_bytes=?,expires_at=?,watermark=?,version=version+1 WHERE id=?",
     a.id(),Timestamp.from(now),bytes,Domain.sha256(bytes),bytes.length,Timestamp.from(now.plus(Duration.ofHours(FacilitySettings.number(FacilitySettings.current(db),"export_ttl_hours")))),watermark.length()>300?watermark.substring(0,300):watermark,id);
    db.audit(a,cmd,"EXPORT",id,"APPROVE","REQUESTED","READY",d.expectedVersion()+1,m("bytes",bytes.length));
+   if(a.id().equals(x.get("requestedBy")))db.auditAlone(a,cmd,"EXPORT",id,"REQUESTED","READY",d.expectedVersion()+1);
    return new Reply(200,exportView(id));
   });
  }

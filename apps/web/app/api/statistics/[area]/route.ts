@@ -1,6 +1,7 @@
 import {NextRequest,NextResponse} from "next/server";
 import {OPS_COOKIE} from "../../../../lib/operations-auth";
 import {serviceBearer} from "../../../../lib/service-token";
+import {censusMethod,countsPatients} from "../../../../lib/statistics/census-method.mjs";
 import {isStatArea,statOrigin,statPassThrough,statQuery,statServiceName,statUpstream} from "../../../../lib/statistics/proxy-policy.mjs";
 
 /**
@@ -42,18 +43,22 @@ export async function GET(request:NextRequest,context:Context){
  if(!origin)return fail("statistics_not_configured",503);
  const endpoint=statUpstream(area,query.query,origin);
  if(!endpoint)return fail("unknown_area",404);
- const exchange=await serviceBearer(request.cookies.get(OPS_COOKIE.token)?.value,service);
+ const session=request.cookies.get(OPS_COOKIE.token)?.value;
+ // The way patients are counted is the hospital's setting: it goes with the question and comes back with the figures.
+ const [exchange,method]=await Promise.all([serviceBearer(session,service),
+  countsPatients(area)?censusMethod({bearer:()=>serviceBearer(session,"analytics",true),origin:process.env.MEDICURIA_ANALYTICS_API_ORIGIN}):null]);
  if(!exchange.ok)return fail(exchange.error,exchange.status);
  const access=exchange.token;
  if(!access||access.length<80||access.length>16000)return fail("identity_denied",401);
  try{
-  const upstream=await fetch(endpoint,{method:"GET",headers:{"Accept":"application/json","Authorization":"Bearer "+access},
+  const upstream=await fetch(method?endpoint+"&censusMethod="+method:endpoint,{method:"GET",headers:{"Accept":"application/json","Authorization":"Bearer "+access},
    cache:"no-store",redirect:"error",signal:AbortSignal.timeout(20000)});
   if(!statPassThrough(upstream.status))return fail("statistics_unavailable",503);
   const raw=await boundedText(upstream.body,4*1024*1024);
   if(raw===null)return fail("statistics_unavailable",503);
   let data;
   try{data=JSON.parse(raw);}catch{return fail("statistics_unavailable",503);}
+  if(method&&upstream.ok&&data&&typeof data==="object")data.censusMethod=method;
   return NextResponse.json(data,{status:upstream.status,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
  }catch{return fail("statistics_unavailable",503);}
 }

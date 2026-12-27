@@ -47,8 +47,8 @@ Other pages in the menus: Arrivals, Register patient, Appointments, Today's queu
 
 | Setting | Meaning | Default | Changed |
 |---|---|---|---|
-| `m01.facility.displayLocaleEn` | Date and number format for screens shown in English | `en-CM` | on a page |
-| `m01.facility.displayLocaleFr` | Date and number format for screens shown in French | `fr-CM` | on a page |
+| `m01.facility.displayLocaleEn` | Reception pages in English: how a day is written in words | `en-CM` | on a page |
+| `m01.facility.displayLocaleFr` | Reception pages in French: how a day is written in words | `fr-CM` | on a page |
 | `m01.facility.installationType` | Where the hospital's server runs | `ON_PREMISES` | on a page |
 | `m01.identityProof.documentTypes` | Accepted identity documents | `NATIONAL_ID, PASSPORT, BIRTH_CERTIFICATE, RESIDENCE_PERMI...` | on a page |
 | `m01.identityProof.evidenceKinds` | Accepted identity checks | `DEMOGRAPHICS,MRN,DOCUMENT,GUARDIAN,PROVISIONAL_RECORD` | on a page |
@@ -84,7 +84,6 @@ Other pages in the menus: Arrivals, Register patient, Appointments, Today's queu
 | `m01.registration.patientNumberDigits` | Digits in the patient number | `7` | on a page |
 | `m01.registration.patientNumberPrefix` | Letters in front of the patient number | `SPH` | on a page |
 | `m01.registration.patientSearchesPerMinute` | Patient searches one person may make in a minute | `120` | on a page |
-| `workflowRules.registration.sex_required` | Patient's sex (male or female) required at registration | on | on a page |
 
 How settings work: [configuration](../04-configuration.md).
 

@@ -28,7 +28,8 @@ public final class BloodModels {
   boolean reactionOpen,int bedsideChecksPassed,UUID issueReceiver,Instant issuedAt,Instant holdUntil,
   UUID wardReceivedBy,Instant wardReceivedAt,
   /** V1334: reserved on a doctor's signed emergency release, before the group and crossmatch were known. */ boolean emergencyRelease,
-  /** Finished transfusions only: until when a reaction can still be reported here. Null while it runs. */ Instant reactionReportUntil){}
+  /** Finished transfusions only: until when a reaction can still be reported here. Null while it runs. */ Instant reactionReportUntil,
+  /** The unit is still reserved although blood_reservation_hold_hours have passed. Nothing frees it by itself. */ boolean holdEnded){}
  public record UnitView(UUID unitId,String unitRef,String productCode,String groupCode,String state,long version,
   String storageCode,Instant receivedAt,Instant expiresAt,boolean expired,ReservationView reservation,boolean expiringSoon,String originRef,String intakeStorageCode,
   Instant collectedAt,int screeningResults,
@@ -50,13 +51,17 @@ public final class BloodModels {
  public record PolicyProposal(UUID commandId,String kind,String action,UUID targetPolicyId,java.util.Map<String,Object> body,String sourceRef,String validFrom,String validUntil){}
  public record PolicyDecision(int expectedVersion,boolean approve,String note){}
  /** Laboratory step 1 (maker): a patient's grouping or a patient/unit crossmatch, typed by staff. It counts only after a different person verifies it. */
- public record LabResult(UUID commandId,String kind,UUID patientRef,String groupCode,UUID unitId,String resultCode,String sampleRef,Instant validUntil){}
+ public record LabResult(UUID commandId,String kind,UUID patientRef,String groupCode,UUID unitId,String resultCode,String sampleRef,Instant validUntil,
+  /** Why the sample is used longer than the hospital's days (V1690); null when it is not, or from an app that does not ask. */ String pastValidityReason){
+  public LabResult(UUID commandId,String kind,UUID patientRef,String groupCode,UUID unitId,String resultCode,String sampleRef,Instant validUntil){this(commandId,kind,patientRef,groupCode,unitId,resultCode,sampleRef,validUntil,null);}
+ }
  /** Laboratory step 2 (checker, a different person): VERIFY writes the evidence row, REJECT closes the result; REVOKE withdraws verified evidence with a reason; CONFIRM is the later second
   * check of a result that one person recorded and validated alone (setting blood_lab_one_person_allowed). */
  public record LabDecision(int expectedVersion,String decision,String note,String reasonCode){}
  public record LabResultView(UUID resultId,String kind,UUID patientRef,String groupCode,UUID unitId,String unitRef,String resultCode,String sampleRef,Instant validUntil,
   UUID recordedBy,Instant recordedAt,String status,UUID decidedBy,Instant decidedAt,String note,UUID revokedBy,Instant revokedAt,String revokeReason,int version,
-  /** V1334: recorded and validated by the same person; another person confirms it afterwards (secondCheckedBy). */ boolean singlePerson,UUID secondCheckedBy,Instant secondCheckedAt){}
+  /** V1334: recorded and validated by the same person; another person confirms it afterwards (secondCheckedBy). */ boolean singlePerson,UUID secondCheckedBy,Instant secondCheckedAt,
+  /** V1690: the sample is used longer than the hospital's days, and why (null: no reason was sent). */ boolean pastValidity,String pastValidityReason){}
  /** A unit whose transfusion has an open reaction waiting for a physician review. */
  public record OpenReaction(UUID unitId,String unitRef,String productCode,String groupCode,UUID patientRef,long version,String category,String severity,
   Boolean transfusionStopped,Instant onsetAt,UUID reportedBy,Instant reportedAt){}

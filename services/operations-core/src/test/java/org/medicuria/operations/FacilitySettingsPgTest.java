@@ -54,6 +54,8 @@ final class FacilitySettingsPgTest {
  @Test void aChangeNeedsThePermissionTheCurrentVersionAReasonAndASafeValue(){
   ready();var s=settings();var a=configurer("m22");
   assertEquals("capability_denied",denied(()->s.view(act(facility,"m21:read"),"M22")));
+  for(String m:List.of("M14","M25","M27"))assertEquals(true,s.view(act(facility,m.toLowerCase()+":configure"),m).get("canEdit"),"whoever changes "+m+" reads it");
+  assertEquals("capability_denied",denied(()->s.view(act(facility,"m25:configure"),"M27")),"the right of one module opens no other");
   assertEquals("capability_denied",denied(()->s.change(act(facility,"m22:read"),"M22","expiry_warning_days",ch(60,0))));
   assertEquals("not_found",denied(()->s.view(act(facility,"m24:read"),"M24")));
   assertEquals("not_found",denied(()->s.change(a,"M22","unknown_key",ch(60,0))));

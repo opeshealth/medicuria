@@ -11,7 +11,7 @@ import "../drawn/Dw17";
 import {useCallback,useEffect,useRef,useState} from "react";
 import type {ReactElement,ReactNode} from "react";
 import {Activity,Check,CheckCheck,CircleAlert,CircleCheck,CircleX,ClipboardCheck,Eye,FlaskConical,PackagePlus,Play,Plus,Printer,RotateCw,ScanLine,Send,ShieldAlert,Stethoscope,TestTube,Trash2,Undo2,Unlock,UserSearch} from "lucide-react";
-import {Badge,FacilityDateTimeInput,Field,FormActions,FormError,FormSection,Panel,PatientBanner,RequiredNote,SearchFilterBar,StateMessage,TabList,TabPanel,WorklistTable,facilityInputToIso,InFrontDialog,useInFrontAwareConfirm,type Column,type Tone} from "../dashboards/kit";
+import {Badge,FacilityDateTimeInput,Field,FormActions,FormError,FormSection,Panel,PatientBanner,RequiredNote,SearchFilterBar,StateMessage,TabList,TabPanel,WorklistTable,facilityInputToIso,isoToFacilityInput,InFrontDialog,useInFrontAwareConfirm,type Column,type Tone} from "../dashboards/kit";
 import {PatientPicker,patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {staffName,useStaffNames} from "../notes/use-staff-names";
 import {OutsideShell} from "../app-shell/ShellControls";
@@ -23,6 +23,7 @@ import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import {recordNumber} from "../../lib/registry/patient-search";
 import {lateReactionPossible,allUnits,api,uuid,ref,type Unit,type Screening,type TxEvent,type Trace,type PolicyStatus,type LabResult,type OpenReaction} from "../../lib/blood-bank/client";
+import {pastValidity,reasonMissing,useBloodOptions,validityWarning} from "../../lib/blood-bank/options";
 import {productWords,readWristband,compareIdentity,shortRecord} from "../../lib/blood-bank/bedside";
 import {createCommandIntents} from "../../lib/allergies/command-intent";
 import {transfusionRecordPrintPath} from "../../lib/print-bound/source-links";
@@ -75,11 +76,11 @@ const d={
   reviewReaction:"Record the reaction review",complete:"Complete transfusion",reactionOpen:"A reaction is open and escalated. The transfusion cannot be completed until a second person has reviewed it.",
   timeline:"Transfusion timeline",trace:"Unit history",noEvents:"Nothing recorded yet.",step:"Step",from:"From",to:"To",time:"Time",what:"Event",
   invalid:"Check the values. References use letters, digits and . _ : / - only.",incompleteRows:"Fill in both the test and the result on each line, or remove the line.",
-  confirmDiscard:"Discard this unit? This cannot be undone.",confirmQuarantine:"Quarantine this unit?",confirmReserve:"Reserve this unit for this patient?",confirmRelease:"Release this reservation?",
+  confirmDiscard:"Discard this unit? This cannot be undone.",confirmQuarantine:"Quarantine this unit?",confirmReserve:"Reserve this unit for this patient?",confirmRelease:"Release this reservation?",whyLonger:"Why the sample can still be used",holdEnded:"Reservation ended",holdEndedTitle:"Reservations that have ended",holdEndedHelp:"These units were kept longer than the hospital allows. They stay with the patient until you free them.",keptUntil:"Kept until",freeUnit:"Free the unit",
   confirmIssue:"Issue this unit for this patient?",confirmReturn:"Record this unit as returned?",confirmAdminister:"Both bedside checks passed. Start the transfusion of this unit for this patient?",
   confirmReaction:"Report a transfusion reaction? It is escalated at once.",confirmComplete:"Record this transfusion as complete?",
   success:"Saved.",denied:"Not saved. ",changed:"This unit changed. It was refreshed: check it and try again.",
-  labTab:"Laboratory results",labIntro:"A blood group or a crossmatch counts for a reservation only after a second person verifies it. Type each value exactly as the laboratory reported it.",
+  labTab:"Laboratory results",labIntro:"A blood group or a crossmatch counts for a reservation only once it is verified. Type each value exactly as the laboratory reported it.",
   groupingSection:"Record a patient's blood group",crossmatchSection:"Record a crossmatch of this unit for the patient",patientGroup:"Patient's blood group",sampleRef:"Sample reference",
   validUntil:"Result valid until",xmResult:"Crossmatch result",xmHint:"Accepted results in the hospital's rules: ",xmNoRule:"No approved compatibility rule names an accepted result yet.",recordResult:"Record result",
   completeSection:"Complete the transfusion",volume:"Volume transfused (mL)",volumeHint:"Whole millilitres, as read at the bedside.",by:"By",
@@ -87,7 +88,7 @@ const d={
   decisionNote:"Reason for rejecting (needed to reject)",withdrawReason:"Reason for withdrawing a verified result",confirmVerify:"Verify this result? It will be used for reservations until it expires or is withdrawn.",
   confirmWithdraw:"Withdraw this verified result? A unit reserved on it can no longer be issued or transfused.",confirmReject:"Reject this result? It will not be used.",
   noLab:"No laboratory result is recorded yet.",labUnread:"The laboratory results could not be loaded. This does not mean there are none.",patientEvidence:"Laboratory results for this patient",
-  verifiedGroup:"Verified blood group",verifiedXm:"Verified crossmatch with this unit",awaiting:"Waiting for verification by a second person",noneYet:"None yet",
+  verifiedGroup:"Verified blood group",verifiedXm:"Verified crossmatch with this unit",awaiting:"Waiting for verification",noneYet:"None yet",
   printCrossmatch:"Print crossmatch worksheet",printIssue:"Print issue slip",printReaction:"Print reaction report",printRecord:"Print transfusion monitoring record",
   scanWristband:"Scan the patient's wristband",scanHint:"Scan the barcode on the wristband with the scanner.",recordOnly:"This scan holds only the record number. Scan the wristband barcode, or choose the patient from the list.",
   unreadable:"The wristband could not be read. Scan again, or choose the patient from the list.",cannotScan:"Wristband cannot be scanned: choose the patient",useScan:"Scan the wristband instead",
@@ -122,11 +123,11 @@ const d={
   reviewReaction:"Enregistrer la revue de la réaction",complete:"Terminer la transfusion",reactionOpen:"Une réaction est ouverte et escaladée. La transfusion ne peut pas être terminée avant sa revue par une deuxième personne.",
   timeline:"Chronologie de la transfusion",trace:"Historique de l’unité",noEvents:"Rien d’enregistré pour l’instant.",step:"Étape",from:"De",to:"Vers",time:"Heure",what:"Événement",
   invalid:"Vérifiez les valeurs. Les références utilisent uniquement des lettres, des chiffres et . _ : / -.",incompleteRows:"Renseignez le test et le résultat sur chaque ligne, ou retirez la ligne.",
-  confirmDiscard:"Éliminer cette unité ? Cette action est irréversible.",confirmQuarantine:"Mettre cette unité en quarantaine ?",confirmReserve:"Réserver cette unité pour ce patient ?",confirmRelease:"Libérer cette réservation ?",
+  confirmDiscard:"Éliminer cette unité ? Cette action est irréversible.",confirmQuarantine:"Mettre cette unité en quarantaine ?",confirmReserve:"Réserver cette unité pour ce patient ?",confirmRelease:"Libérer cette réservation ?",whyLonger:"Pourquoi l’échantillon peut encore servir",holdEnded:"Réservation terminée",holdEndedTitle:"Réservations terminées",holdEndedHelp:"Ces poches sont gardées plus longtemps que l’hôpital ne le prévoit. Elles restent réservées au patient jusqu’à ce que vous les libériez.",keptUntil:"Gardée jusqu’au",freeUnit:"Libérer la poche",
   confirmIssue:"Délivrer cette unité pour ce patient ?",confirmReturn:"Enregistrer le retour de cette unité ?",confirmAdminister:"Les deux contrôles au chevet sont réussis. Débuter la transfusion de cette unité pour ce patient ?",
   confirmReaction:"Signaler une réaction transfusionnelle ? Elle est escaladée aussitôt.",confirmComplete:"Enregistrer la fin de cette transfusion ?",
   success:"Enregistré.",denied:"Non enregistré. ",changed:"Cette unité a changé. Elle a été actualisée : vérifiez-la et réessayez.",
-  labTab:"Résultats du laboratoire",labIntro:"Un groupe sanguin ou une épreuve de compatibilité ne compte pour une réservation qu’après validation par une deuxième personne. Saisissez chaque valeur exactement comme le laboratoire l’a rendue.",
+  labTab:"Résultats du laboratoire",labIntro:"Un groupe sanguin ou une épreuve de compatibilité ne compte pour une réservation qu’une fois validé. Saisissez chaque valeur exactement comme le laboratoire l’a rendue.",
   groupingSection:"Enregistrer le groupe sanguin d’un patient",crossmatchSection:"Enregistrer une épreuve de compatibilité de cette unité pour le patient",patientGroup:"Groupe sanguin du patient",sampleRef:"Référence de l’échantillon",
   validUntil:"Résultat valable jusqu’au",xmResult:"Résultat de l’épreuve de compatibilité",xmHint:"Résultats acceptés par les règles de l’hôpital : ",xmNoRule:"Aucune règle de compatibilité approuvée ne nomme encore de résultat accepté.",recordResult:"Enregistrer le résultat",
   completeSection:"Terminer la transfusion",volume:"Volume transfusé (mL)",volumeHint:"En millilitres entiers, tel que lu au chevet.",by:"Par",
@@ -134,7 +135,7 @@ const d={
   decisionNote:"Motif du rejet (obligatoire pour rejeter)",withdrawReason:"Motif du retrait d’un résultat validé",confirmVerify:"Valider ce résultat ? Il servira aux réservations jusqu’à son expiration ou son retrait.",
   confirmWithdraw:"Retirer ce résultat validé ? Une unité réservée sur cette base ne pourra plus être délivrée ni transfusée.",confirmReject:"Rejeter ce résultat ? Il ne sera pas utilisé.",
   noLab:"Aucun résultat de laboratoire n’est encore enregistré.",labUnread:"Les résultats du laboratoire n’ont pas pu être chargés. Cela ne signifie pas qu’il n’y en a pas.",patientEvidence:"Résultats du laboratoire pour ce patient",
-  verifiedGroup:"Groupe sanguin validé",verifiedXm:"Épreuve de compatibilité validée avec cette unité",awaiting:"En attente de validation par une deuxième personne",noneYet:"Aucun pour l’instant",
+  verifiedGroup:"Groupe sanguin validé",verifiedXm:"Épreuve de compatibilité validée avec cette unité",awaiting:"En attente de validation",noneYet:"Aucun pour l’instant",
   printCrossmatch:"Imprimer la fiche de compatibilité",printIssue:"Imprimer le bon de délivrance",printReaction:"Imprimer la déclaration de réaction",printRecord:"Imprimer la fiche de surveillance transfusionnelle",
   scanWristband:"Scanner le bracelet du patient",scanHint:"Scannez le code-barres du bracelet avec le lecteur.",recordOnly:"Cette lecture ne contient que le numéro de dossier. Scannez le code-barres du bracelet, ou choisissez le patient dans la liste.",
   unreadable:"Le bracelet n’a pas pu être lu. Scannez à nouveau, ou choisissez le patient dans la liste.",cannotScan:"Bracelet illisible : choisir le patient",useScan:"Scanner le bracelet à la place",
@@ -251,6 +252,10 @@ function ClassicBloodBankWorkbench({screen,first="",onLeave}:{screen:Screen;firs
  const [typedRef,setTypedRef]=useState(false);
  const [state,setState]=useState<"loading"|"ready"|"signin"|"forbidden"|"error">("loading"),[stale,setStale]=useState(false);
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState<{kind:"saved"|"problem";text:string}|null>(null),[stop,setStop]=useState(false);
+ // The end of a sample's validity is written in from the hospital's setting (blood_sample_validity_days); another end can be chosen; a later one warns, or is refused where the hospital chose that (blood_sample_after_validity).
+ const bloodOptions=useBloodOptions(),{sampleValidityDays}=bloodOptions,[longer,setLonger]=useState(""),[sampleEnd,setSampleEnd]=useState("");
+ useEffect(()=>{setSampleEnd(isoToFacilityInput(new Date(Date.now()+sampleValidityDays*86_400_000)));},[sampleValidityDays]);
+ useEffect(()=>{if(sampleEnd)setForm(s=>({...s,grpUntil:s.grpUntil||sampleEnd,xmUntil:s.xmUntil||sampleEnd}));},[sampleEnd]);
  const change=(k:keyof Form)=>(v:string)=>{setForm(s=>({...s,[k]:v}));setFormError("");};
  const explain=(code:string)=>reasons[code]?reasons[code][lang]:serverMessage(code,lang);
  const detailWanted=useRef("");
@@ -306,7 +311,7 @@ function ClassicBloodBankWorkbench({screen,first="",onLeave}:{screen:Screen;firs
  },[screen,form.patient]);
  useAutoRefresh(()=>refresh(selected?.unitId),!busy);
  // Entries belong to one unit and one person: they are cleared on a new selection and after every saved step.
- const clearEntries=()=>{setForm(initial);setScreenRows(EMPTY_ROWS);setFormError("");setSigns([]);setPickPatient(false);};
+ const clearEntries=()=>{setForm({...initial,grpUntil:sampleEnd,xmUntil:sampleEnd});setLonger("");setScreenRows(EMPTY_ROWS);setFormError("");setSigns([]);setPickPatient(false);};
  const pick=(u:Unit|null)=>{choices.current++;clearEntries();intents.clear();setNotice(null);setStop(false);setSelected(u);setScreening(null);setEvents(null);setTrace(null);setDetailFor("");detailWanted.current="";if(u)void loadDetail(u.unitId);};
  /** Sends one intent. Its command id is kept until it succeeds, so a retry with the same values is the same command. */
  const post=async(route:string,body:Record<string,unknown>,keep?:string,intent?:string,commandField:"commandId"|null="commandId",preserve?:Partial<Form>)=>{
@@ -344,6 +349,12 @@ function ClassicBloodBankWorkbench({screen,first="",onLeave}:{screen:Screen;firs
   }
   void post("action/"+sel.unitId,{action,expectedVersion:sel.version,...fields},sel.unitId,`${action}:${sel.unitId}:${sel.version}`);
  };
+ // Kept longer than the hospital's reservation time: a person decides, nothing is freed by itself.
+ const ended=units.filter(u=>u.reservation?.holdEnded===true);
+ const free=async(u:Unit)=>{
+  if(!await ask({title:t.freeUnit,message:[t.confirmRelease,unitWords(u),u.reservation?patientName(u.reservation.patientRef):""].filter(Boolean).join(" · "),confirmLabel:t.freeUnit,tone:"primary"}))return;
+  void post("action/"+u.unitId,{action:"RELEASE_RESERVATION",expectedVersion:u.version},undefined,`RELEASE_RESERVATION:${u.unitId}:${u.version}`);
+ };
  const invalid=(message:string=t.invalid)=>setFormError(message);
  // Short texts the service keeps as codes: "Box 4" is sent as Box-4 instead of being refused.
  const reason=coded(form.reason),condition=coded(form.condition),transport=coded(form.transport),obsCode=coded(form.obsCode),obsRef=coded(form.obsRef);
@@ -377,20 +388,29 @@ function ClassicBloodBankWorkbench({screen,first="",onLeave}:{screen:Screen;firs
  const future=(iso:string)=>!!iso&&Date.parse(iso)>Date.now();
  const forPatient=(p:string)=>(lab??[]).filter(x=>x.patientRef===p);
  const verifiedGroup=(p:string)=>forPatient(p).find(x=>x.kind==="GROUPING"&&x.status==="VERIFIED"&&future(x.validUntil));
- const recordGrouping=()=>{
+ /** The warning and its reason, under an end of validity later than the hospital's days. */
+ const overdue=(value:string)=>{
+  const until=isoOf(value);if(!until||!pastValidity(until,sampleValidityDays))return null;
+  return <div className={ui.notice} role="status" data-past-validity=""><p>{validityWarning(bloodOptions)[lang]}</p>
+   {bloodOptions.sampleAfterValidity==="WARN"&&field(t.whyLonger,<input value={longer} maxLength={300} onChange={e=>setLonger(e.target.value)}/>)}</div>;
+ };
+ const why=(until:string)=>pastValidity(until,sampleValidityDays)&&longer.trim().length>=3?{pastValidityReason:longer.trim()}:{};
+ const recordGrouping=async()=>{
   const until=isoOf(form.grpUntil);
   const sample=coded(form.grpSample);
   if(!uuid.test(form.grpPatient)||!/^[A-Za-z0-9_.:/+-]{1,40}$/.test(form.grpCode)||!ref.test(sample)||!future(until)){invalid(t.invalidLab);return;}
-  void post("lab-results",{kind:"GROUPING",patientRef:form.grpPatient,groupCode:form.grpCode,sampleRef:sample,validUntil:until},undefined,"lab:grouping");
+  if(await reasonMissing(form.grpPatient,until,longer,bloodOptions)){invalid(serverMessage("blood_sample_reason_needed",lang));return;}
+  void post("lab-results",{kind:"GROUPING",patientRef:form.grpPatient,groupCode:form.grpCode,sampleRef:sample,validUntil:until,...why(until)},undefined,"lab:grouping");
  };
  /** Records a crossmatch between the chosen unit and one patient, with its sample and end of validity. An end in the past is refused here and by the
   * service. */
- const recordCrossmatch=()=>{
+ const recordCrossmatch=async()=>{
   if(!sel)return;
   const until=isoOf(form.xmUntil);
   const sample=coded(form.xmSample);
   if(!uuid.test(xmPatient)||!ref.test(form.xmResult)||!ref.test(sample)||!future(until)){invalid(t.invalidLab);return;}
-  void post("lab-results",{kind:"CROSSMATCH",patientRef:xmPatient,unitId:sel.unitId,resultCode:form.xmResult,sampleRef:sample,validUntil:until},sel.unitId,"lab:crossmatch:"+sel.unitId,"commandId",{patient:form.patient,request:form.request});
+  if(await reasonMissing(xmPatient,until,longer,bloodOptions)){invalid(serverMessage("blood_sample_reason_needed",lang));return;}
+  void post("lab-results",{kind:"CROSSMATCH",patientRef:xmPatient,unitId:sel.unitId,resultCode:form.xmResult,sampleRef:sample,validUntil:until,...why(until)},sel.unitId,"lab:crossmatch:"+sel.unitId,"commandId",{patient:form.patient,request:form.request});
  };
  /** The laboratory's second look at a grouping or crossmatch: verify, confirm, reject or withdraw. A rejection needs a note, a withdrawal a coded
   * reason, and the person confirms unit and patient before it is sent. */
@@ -470,7 +490,7 @@ function ClassicBloodBankWorkbench({screen,first="",onLeave}:{screen:Screen;firs
   {key:"unit",label:t.unit,render:u=><span className={ui.accession}>{u.unitRef}</span>},
   {key:"product",label:t.product,render:u=>productWords(u.productCode,lang)},
   {key:"group",label:t.group,render:u=><strong>{u.groupCode}</strong>},
-  {key:"state",label:t.state,render:u=><><Badge tone={stateTone(u.state)}>{stateLabel(u.state,lang)}</Badge>{u.paymentHolds===true&&<Badge tone="warning">{paymentWords(u,"lab",lang==="fr")}</Badge>}</>},
+  {key:"state",label:t.state,render:u=><><Badge tone={stateTone(u.state)}>{stateLabel(u.state,lang)}</Badge>{u.reservation?.holdEnded===true&&<Badge tone="warning">{t.holdEnded}</Badge>}{u.paymentHolds===true&&<Badge tone="warning">{paymentWords(u,"lab",lang==="fr")}</Badge>}</>},
   {key:"expiry",label:t.expiry,render:expiry},
   {key:"storage",label:t.storage,render:u=>u.storageCode??"—"},
   {key:"patient",label:t.patient,render:u=>u.reservation?patientName(u.reservation.patientRef):"—"},
@@ -502,7 +522,7 @@ function ClassicBloodBankWorkbench({screen,first="",onLeave}:{screen:Screen;firs
       <PatientPicker id="m15-grp-patient" lang={lang} label={t.patient} value={form.grpPatient} onChange={change("grpPatient")}/>
       {select(t.patientGroup,"grpCode",ABO_RH_GROUPS)}
       {text(t.sampleRef,"grpSample")}
-      <FacilityDateTimeInput label={t.validUntil} lang={lang} required value={form.grpUntil} onChange={change("grpUntil")}/>
+      <FacilityDateTimeInput label={t.validUntil} lang={lang} required value={form.grpUntil} onChange={change("grpUntil")}/>{overdue(form.grpUntil)}
      </FormSection>
      {submit(t.recordResult,<TestTube aria-hidden="true"/>)}</form>
     <Panel title={t.labList}>
@@ -542,6 +562,13 @@ function ClassicBloodBankWorkbench({screen,first="",onLeave}:{screen:Screen;firs
        {key:"stopped",label:t.stopped,render:x=>x.transfusionStopped==null?"—":x.transfusionStopped?t.yes:t.no},
        {key:"reported",label:t.reportedAt,render:x=>x.reportedAt?<>{showTime(x.reportedAt)}<br/>{staffName(staffList,x.reportedBy,lang)}</>:"—"},
        {key:"action",label:t.action,render:x=><button type="button" className={ui.primary} onClick={()=>void openUnit(x.unitId)}><Stethoscope aria-hidden="true"/>{t.reviewOpen}</button>}]}/>}
+    </Panel>}
+    {screen==="M15-S03"&&ended.length>0&&<Panel title={t.holdEndedTitle} tone="urgent">
+     <p className="form-note">{t.holdEndedHelp}</p>
+     <WorklistTable caption={t.holdEndedTitle} rows={ended} rowKey={u=>u.unitId} clinical columns={[
+      {key:"unit",label:t.unit,render:u=><span className={ui.accession}>{u.unitRef}</span>},{key:"product",label:t.product,render:u=>productWords(u.productCode,lang)},{key:"group",label:t.group,render:u=><strong>{u.groupCode}</strong>},
+      {key:"patient",label:t.patient,render:u=>u.reservation?patientName(u.reservation.patientRef):"—"},{key:"until",label:t.keptUntil,render:u=>u.reservation?.holdUntil?showTime(u.reservation.holdUntil):"—"},
+      {key:"action",label:t.action,render:u=><button type="button" className={ui.secondary} disabled={busy} onClick={()=>void free(u)}><Unlock aria-hidden="true"/>{t.freeUnit}</button>}]}/>
     </Panel>}
     <TabList tabs={tabs.map(x=>({...x,count:inTab(x.key).length}))} active={activeTab} onChange={setTab} label={t.tabs} idPrefix="m15-units"/>
     <SearchFilterBar query={query} onQueryChange={setQuery} placeholder={t.search} totalCount={here.length} filteredCount={shown.length} lang={lang}/>
@@ -631,7 +658,7 @@ function ClassicBloodBankWorkbench({screen,first="",onLeave}:{screen:Screen;firs
        {field(t.xmResult,<input value={form.xmResult} required list="m15-xm-accepted" spellCheck={false} autoComplete="off" onChange={e=>change("xmResult")(e.target.value)}/>)}
        <datalist id="m15-xm-accepted">{xmAccepted.map(x=><option key={x} value={x}/>)}</datalist>
        {text(t.sampleRef,"xmSample")}
-       <FacilityDateTimeInput label={t.validUntil} lang={lang} required value={form.xmUntil} onChange={change("xmUntil")}/>
+       <FacilityDateTimeInput label={t.validUntil} lang={lang} required value={form.xmUntil} onChange={change("xmUntil")}/>{overdue(form.xmUntil)}
       </FormSection>
       {submit(t.recordResult,<TestTube aria-hidden="true"/>)}</form>}
      {sel.state==="AVAILABLE"&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(!uuid.test(form.patient)||!ref.test(request)){invalid();return;}void act("RESERVE",{patientRef:form.patient,requestRef:request},{label:t.reserve,question:t.confirmReserve,patient:form.patient});}}>

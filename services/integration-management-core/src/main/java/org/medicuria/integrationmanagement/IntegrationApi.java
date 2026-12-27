@@ -1,6 +1,7 @@
 package org.medicuria.integrationmanagement;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.util.*;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -33,6 +34,13 @@ public class IntegrationApi{
  @GetMapping("/facility-settings")
  public ResponseEntity<Map<String,Object>> settings(@AuthenticationPrincipal Jwt jwt){
   return ResponseEntity.ok().header("Cache-Control","no-store").body(store.settings(a(jwt)));
+ }
+ @org.springframework.beans.factory.annotation.Autowired private SettingHistory settingHistory;
+ /** Who changed which setting, from which value to which, and why; newest first. */
+ @GetMapping("/facility-settings/history")
+ public ResponseEntity<Map<String,Object>> settingsHistory(@AuthenticationPrincipal Jwt jwt,@RequestParam(required=false)Instant from,@RequestParam(required=false)Instant to,
+  @RequestParam(required=false)UUID staff,@RequestParam(defaultValue="0")int offset,@RequestParam(defaultValue="50")int limit){
+  return ResponseEntity.ok().header("Cache-Control","no-store").body(settingHistory.list(a(jwt),from,to,staff,offset,limit));
  }
  @PostMapping("/facility-settings/{settingKey}")
  public ResponseEntity<Object> changeSetting(@AuthenticationPrincipal Jwt jwt,@PathVariable String settingKey,

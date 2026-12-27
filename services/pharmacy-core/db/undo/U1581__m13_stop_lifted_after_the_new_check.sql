@@ -1,7 +1,10 @@
 -- Undo of V1581. Swap m13-feed-relay and pharmacy-core back first. It stops when a stop was already lifted: that record stays.
+-- Run by a person, never by the migrator. The migrator's list (medicuria_migrator.applied) still names V1581 afterwards: remove that line by hand, or it will not apply it again.
 BEGIN;
+LOCK TABLE medicuria_pharmacy.dispenses, medicuria_pharmacy.dispense_exceptions, medicuria_pharmacy.feed_deliveries IN ACCESS EXCLUSIVE MODE;
 SET LOCAL row_security = off;
 DO $u$ BEGIN
+ IF EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid = 'medicuria_pharmacy.dispenses'::regclass AND attname = 'single_person_allowed' AND NOT attisdropped) THEN RAISE EXCEPTION 'run U1582 first'; END IF;
  IF EXISTS(SELECT 1 FROM medicuria_pharmacy.dispense_exceptions WHERE lifted_at IS NOT NULL) OR EXISTS(SELECT 1 FROM medicuria_pharmacy.feed_deliveries WHERE kind = 'LIFT') THEN
   RAISE EXCEPTION 'records of V1581 exist: keep it';
  END IF;

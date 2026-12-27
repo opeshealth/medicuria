@@ -45,6 +45,8 @@ final class ObservationGovernancePgIntegrationTest {
  private static void refused(String code,Runnable r){var e=assertThrows(ObservationGovernanceJdbc.Refused.class,r::run);assertEquals(code,e.code());}
 
  /** The hospital asks for a second person at a measurement rule (observation.policy_second_person, V1220; off by default). */
+ /** The audit rows of one policy, in order, found through the event that carries the same command id. */
+ private String audited(UUID policy)throws SQLException{return str("SELECT string_agg(a.operation||' '||a.actor_id,',' ORDER BY a.audit_seq) FROM safety_command_audit a JOIN clinical_outbox o ON o.tenant_id=a.tenant_id AND o.correlation_id=a.command_id AND o.event_type=a.operation WHERE a.module='M06' AND a.outcome='OK' AND o.aggregate_id=?",policy);}
  private void askForASecondPerson()throws SQLException{
   try(Connection c=admin()){exec(c,"INSERT INTO clinical_workflow_rules(tenant_id,facility_id,rule_key,version,command_id,enabled,reason_code,changed_by,changed_at) VALUES(?,?,'observation.policy_second_person',1,gen_random_uuid(),true,'HOSPITAL_CHOICE',gen_random_uuid(),clock_timestamp())",tenant,fac);}
  }
@@ -109,6 +111,8 @@ final class ObservationGovernancePgIntegrationTest {
   svc(checker).retire(checker,v2.id(),now);
   assertEquals(0,svc(maker).active(tenant,fac,"code-x","unit-x").size(),"retirement stops evaluation; nothing is substituted");
   refused("policy_not_active",()->svc(checker).retire(checker,v2.id(),now));
+  // Each step is in the command audit once, with the person; the command id leads through the event to the policy. The refused step left nothing.
+  assertEquals("observation_policy.proposed "+maker.actorId()+",observation_policy.activated "+checker.actorId()+",observation_policy.retired "+checker.actorId(),audited(v2.id()));
  }
 
  /** A limit on SPO2 judges the room-air and on-oxygen readings of the ward as it does at triage; other codes, units and kinds stay exact. */
@@ -131,6 +135,7 @@ final class ObservationGovernancePgIntegrationTest {
   refused("maker_checker",()->s.reject(maker,p.id(),"mine",now));
   svc(checker).reject(checker,p.id(),"wrong source",now);
   assertEquals("REJECTED",str("SELECT status FROM observation_policy_versions WHERE policy_id=?",p.id()));
+  assertEquals("observation_policy.proposed "+maker.actorId()+",observation_policy.rejected "+checker.actorId(),audited(p.id()));
   refused("policy_not_pending",()->svc(checker).activate(checker,p.id(),"x",now));
   refused("invalid_policy",()->s.propose(maker,UUID.randomUUID(),range(PolicyKind.PLAUSIBILITY,null,null),now));
   refused("invalid_policy",()->s.propose(maker,UUID.randomUUID(),range(PolicyKind.PLAUSIBILITY,"10","1"),now));

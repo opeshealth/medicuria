@@ -159,6 +159,8 @@ final class M14SurgeryPgTest {
   ready();var e=new Env();
   assertEquals("procedure_not_configured",code(()->e.s.submitBooking(e.A(),cmd("patientRef","x","procedureCode","NOPE","laterality","LEFT","surgeonId",e.p3.toString(),"priority","ELECTIVE"))));
   assertTrue(e.s.listConfig(e.A(),null).isEmpty());
+  for(String right:List.of("m14:configure","m14:configure_approve"))assertTrue(e.s.listConfig(e.a(e.p1,right),null).isEmpty(),right);
+  assertEquals("capability_denied",code(()->e.s.listConfig(e.a(e.p1,"m31:read"),null)));
   assertEquals(0L,((Number)e.s.configStatus(e.A()).get("PROCEDURE")).longValue());
   // a case can exist with only a procedure+room configured, but every clinical gate still refuses
   e.cfg("PROCEDURE","P",null,false);e.cfg("ROOM","R",null,false);

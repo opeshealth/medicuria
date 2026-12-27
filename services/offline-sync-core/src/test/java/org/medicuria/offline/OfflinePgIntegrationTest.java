@@ -88,6 +88,9 @@ class OfflinePgIntegrationTest {
  // ------------------------------------------------------------------ B01 contracts
  @Test void contractsNeedIndependentApprovalAndGatedOperationsCannotBeOffline(){
   Map<String,Object> c=body(ok(sync.createContract(maker,k(),new ContractRequest("note.add","note","docs",true,false,false,60))));
+  // Whoever writes or approves these rules sees them; another right does not open the list.
+  for(String right:List.of(Perm.SYNC_READ,Perm.CONTRACT_MANAGE,Perm.CONTRACT_APPROVE))assertEquals(1,sync.contracts(actor(cell,facility,right)).size(),right);
+  assertEquals("permission_denied",code(()->sync.contracts(actor(cell,facility,Perm.DOMAIN_CONFIRM))));
   assertEquals("approver_must_be_independent",code(()->sync.decideContract(new Actor(maker.id(),cell,facility,Set.of(Perm.CONTRACT_APPROVE)),k(),id(c),new Decision(ver(c),true))));
   assertEquals("permission_denied",code(()->sync.decideContract(maker,k(),id(c),new Decision(ver(c),true))));
   assertEquals("gate_means_online_only",code(()->sync.createContract(maker,k(),new ContractRequest("meds.give","note","clinical",true,true,false,60))));
@@ -600,6 +603,8 @@ class OfflinePgIntegrationTest {
   FacilitySettings fs=new FacilitySettings(db);
   baseline();UUID dev=device(nurse);UUID cf=staleConflict(dev,"n1",false);Map<String,Object> detail=sync.conflict(resolver,cf);
   assertEquals(60L,setting(fs.view(maker),"device_stale_minutes").get("value"));
+  assertEquals(60L,setting(fs.view(actor(cell,facility,Perm.CONTRACT_MANAGE)),"device_stale_minutes").get("value"),"whoever changes the settings reads them");
+  assertEquals("permission_denied",code(()->fs.view(actor(cell,facility,Perm.HISTORY_READ))));
   assertEquals("permission_denied",code(()->fs.change(nurse,k(),"device_stale_minutes",new FacilitySettings.Change(240,0L,"Remote clinic"))));
   assertEquals("invalid_setting_value",code(()->fs.change(maker,k(),"device_stale_minutes",new FacilitySettings.Change(4,0L,"Remote clinic"))));
   admin.update("UPDATE medicuria_offline.devices SET last_seen_at=?",java.sql.Timestamp.from(clock.instant().minusSeconds(7200)));assertEquals(Boolean.TRUE,staleFlag());
@@ -613,5 +618,23 @@ class OfflinePgIntegrationTest {
   ok(sync.resolve(resolver,k(),cf,new Resolution(ver(detail),"KEEP_AUTHORITATIVE","PAPER_COPY",null,2)));
   assertEquals(60L,setting(fs.view(actor(cell,UUID.randomUUID(),Perm.SYNC_READ)),"device_stale_minutes").get("value"));
   assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_offline.facility_setting_history SET reason='rewritten'"));
+ }
+ /** The change history says who changed a setting, from which value to which and why, and never shows the changes of another hospital. */
+ @Test @SuppressWarnings("unchecked") void settingHistoryTellsWhoChangedWhatInThisHospitalOnly(){
+  SettingHistory history=new SettingHistory(db);
+  Actor manager=actor(cell,facility,Perm.CONTRACT_MANAGE),elsewhere=actor(cell,k(),Perm.SYNC_READ);
+  ok(new FacilitySettings(db).change(manager,k(),"device_stale_minutes",new FacilitySettings.Change(240L,0L,"First value of the test")));
+  ok(new FacilitySettings(db).change(manager,k(),"device_stale_minutes",new FacilitySettings.Change(120L,1L,"Second value of the test")));
+  var items=(List<Map<String,Object>>)history.list(manager,null,null,null,0,50).get("items");
+  assertEquals(2,items.size());
+  var last=items.getFirst();
+  assertEquals("device_stale_minutes",last.get("key"));assertEquals("CHANGED",last.get("step"));assertEquals(2L,((Number)last.get("version")).longValue());
+  assertEquals(240L,((Number)last.get("previousValue")).longValue());assertEquals(120L,((Number)last.get("value")).longValue());
+  assertEquals(manager.id().toString(),String.valueOf(last.get("actorId")));assertEquals("Second value of the test",last.get("reason"));assertNotNull(last.get("occurredAt"));
+  assertNull(items.get(1).get("previousValue"),"before the first change the standard value was in force");
+  var page=history.list(manager,Instant.parse("2000-01-01T00:00:00Z"),null,manager.id(),0,1);
+  assertEquals(1,((List<?>)page.get("items")).size());assertEquals(1,page.get("nextOffset"));
+  assertEquals(List.of(),history.list(manager,null,null,UUID.randomUUID(),0,50).get("items"),"another person changed nothing");
+  assertEquals(List.of(),history.list(elsewhere,null,null,null,0,50).get("items"),"another hospital sees nothing");
  }
 }

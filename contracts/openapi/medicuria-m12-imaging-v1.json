@@ -1254,7 +1254,7 @@
   "/api/v1/imaging/config/{kind}": {
    "get": {
     "operationId": "listConfiguration",
-    "summary": "Governed configuration versions (empty by default). Each carries draftedName, the registered name of the person who drafted it (null when not registered).",
+    "summary": "Governed configuration versions (empty by default; imaging:read, imaging:settings_propose or imaging:settings_approve). Each carries draftedName, the registered name of the person who drafted it (null when not registered).",
     "security": [
      {
       "bearerAuth": []
@@ -1308,7 +1308,7 @@
   "/api/v1/imaging/config": {
    "post": {
     "operationId": "draftConfiguration",
-    "summary": "Draft a governed configuration version (maker); the content is supplied by the clinical authority, never by this build",
+    "summary": "Draft a governed configuration version (maker; imaging:config-draft or imaging:settings_propose); the content is supplied by the clinical authority, never by this build",
     "security": [
      {
       "bearerAuth": []
@@ -1386,7 +1386,7 @@
   "/api/v1/imaging/config/{configId}/approve": {
    "post": {
     "operationId": "approveConfiguration",
-    "summary": "Checker activates a draft and retires the previous ACTIVE version; the checker is never the maker",
+    "summary": "Checker activates a draft and retires the previous ACTIVE version; the checker is never the maker (imaging:config-approve or imaging:settings_approve)",
     "security": [
      {
       "bearerAuth": []
@@ -1451,7 +1451,7 @@
   "/api/v1/imaging/config/{configId}/retire": {
    "post": {
     "operationId": "retireConfiguration",
-    "summary": "Retire a draft or active configuration version",
+    "summary": "Retire a draft or active configuration version (imaging:config-approve or imaging:settings_approve)",
     "security": [
      {
       "bearerAuth": []
@@ -1986,7 +1986,7 @@
   "/api/v1/imaging/settings": {
    "get": {
     "operationId": "getImagingSettings",
-    "summary": "Imaging settings in force (V509): critical-finding acknowledgement minutes and escalation role, whether vetting is required before scheduling, and the order-flow walk-in value. Without a stored row the facility defaults apply. V870: also riskyScreeningSecondPerson, onlyOrderingDoctorAcknowledges, paymentBeforeScan, sonographerPreliminaryReports. V1170: also scanAfterArrival. V1247: also arrivalQuestionsRequired. V1350: also machineRequired and dateLocale.",
+    "summary": "Imaging settings in force (V509; imaging:read, imaging:settings_propose or imaging:settings_approve): critical-finding acknowledgement minutes and escalation role, whether vetting is required before scheduling, and the order-flow walk-in value. Without a stored row the facility defaults apply. V870: also riskyScreeningSecondPerson, onlyOrderingDoctorAcknowledges, paymentBeforeScan, sonographerPreliminaryReports. V1170: also scanAfterArrival. V1247: also arrivalQuestionsRequired. V1350: also machineRequired and dateLocale. arrivalAnswersKept: this server can store the safety questions asked on arrival (POST requests/{id}/arrival-screening); absent from an earlier service, treat as false.",
     "security": [
      {
       "bearerAuth": []
@@ -2021,7 +2021,7 @@
    },
    "post": {
     "operationId": "changeImagingSettings",
-    "summary": "Store a new imaging settings version (imaging:config-approve). The values stamped on new critical alerts and enforced by the vetting check come from the version in force. V870 adds the four drawn workflow rules (optional, all four together).",
+    "summary": "Store a new imaging settings version (imaging:config-approve or imaging:settings_approve). The values stamped on new critical alerts and enforced by the vetting check come from the version in force. V870 adds the four drawn workflow rules (optional, all four together).",
     "security": [
      {
       "bearerAuth": []
@@ -2124,6 +2124,9 @@
      },
      "503": {
       "description": "module_not_authorized while the module flag or authorization reference is missing (every route, before any other check); also unavailable dependencies"
+     },
+     "202": {
+      "description": "Asked for: nothing changed. The change weakens a check, so it waits until another person makes the same change (rule settings.switch_off_second_person). The answer keeps the version in force."
      }
     }
    }

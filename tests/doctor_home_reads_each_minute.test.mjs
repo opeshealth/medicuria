@@ -67,7 +67,8 @@ dom.window.setInterval=(run,every)=>{timers.push({run,every});return timers.leng
 dom.window.clearInterval=id=>{if(timers[id-1])timers[id-1].run=()=>{};};
 /** One beat of 30 seconds: the timers of 15 and 30 seconds run, those of a minute at every second beat. */
 async function halfMinute(beat){ahead+=30_000;asked=[];await act(async()=>{for(const x of [...timers])if(x.every===15_000||x.every===30_000||(x.every===60_000&&beat%2===0))x.run();});await wait(150);return [...asked];}
-const SAFETY=[/referrals\/proxy\/page/,/critical\/open/,/orders\/status\/VERIFIED/,/worklists\/results/,/observation-governance\/alerts/,/facility-queue/,/medication\/proxy\/worklist/];
+// Updated 2026-12-27: since 26 December the home reads every order with a verified or outside result, finished or not (WITH_RESULTS), not only the finished ones.
+const SAFETY=[/referrals\/proxy\/page/,/critical\/open/,/orders\/status\/WITH_RESULTS/,/worklists\/results/,/observation-governance\/alerts/,/facility-queue/,/medication\/proxy\/worklist/];
 const ONCE_A_MINUTE=[/appointments\/day/,/worklists\/requests/,/status\/CANCELLED/,/blood-bank\/proxy\/requests\?status=REFUSED/];
 const has=(list,address)=>list.some(p=>address.test(p));
 

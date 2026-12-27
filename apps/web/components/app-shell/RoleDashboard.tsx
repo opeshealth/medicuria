@@ -6,6 +6,7 @@ import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import Link from "next/link";
 import {AlertTriangle,ArrowRight,CalendarDays,CircleCheck,CloudOff,LayoutGrid,RefreshCw,RotateCw} from "lucide-react";
 import type {LucideIcon} from "lucide-react";
+import {useFacilityProfile} from "../../lib/facility-profile";
 import {MODULE_ICONS} from "./module-icons.mjs";
 import catalog from "../../lib/app-shell/catalog.json";
 import {workspaceNavigationIntent} from "../../lib/app-shell/navigation-intent";
@@ -39,7 +40,8 @@ export function RoleHome({lang,role,note,controls,actions=[],onRefresh,busy,attr
 }){
  const t=HOME_TEXT[lang],sidebar=useSidebarRoutes();
  const shown=actions.filter(a=>!sidebar.includes(pathOf(a.href))).slice(0,HOME_ACTION_LIMIT);
- const today=now.toLocaleDateString(lang==="fr"?"fr-FR":"en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
+ const timeZone=useFacilityProfile().timeZone||undefined;
+ const today=now.toLocaleDateString(lang==="fr"?"fr-FR":"en-GB",{timeZone,weekday:"long",day:"numeric",month:"long",year:"numeric"});
  return <section className={styles.home} aria-labelledby="my-work" lang={lang} data-role-home {...attributes}>
   <header className={styles.homeHead}>
    <div className={styles.homeTitle}>

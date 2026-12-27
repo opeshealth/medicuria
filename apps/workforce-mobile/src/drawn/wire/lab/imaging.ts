@@ -143,7 +143,8 @@ const arrival: FormWire = { needs: ['imaging:schedule'],
  * as they are, and the service itself refuses to scan a patient who is held.
  */
 async function withArrival(ctx: Ctx, xs: R[]): Promise<R[]> {
-  const state = new Map((await queue(ctx, 'acquisition').catch(() => [] as R[])).map((x) => [s(x.requestId), x.arrivalScreening]));
+  const [seen] = await Promise.all([queue(ctx, 'acquisition').catch(() => [] as R[]), readSettings()]);
+  const state = new Map(seen.map((x) => [s(x.requestId), x.arrivalScreening]));
   return xs.map((x) => ({ ...x, arrivalScreening: x.arrivalScreening ?? state.get(s(x.requestId)) ?? null }));
 }
 /** A safety answer waits for the radiologist, or the radiologist held the examination: only the radiologist's decision ends it. */
@@ -151,11 +152,19 @@ const held = (x: R) => waiting(x) && ['REVIEW', 'DECLINED'].includes(s(x.arrival
 const HELD: { label: Bi; tone: Tone } = { label: 'Held: safety answer needed|Suspendu : avis de sécurité', tone: 'bad' };
 const mayAsk = (x: R) => waiting(x) && !x.noShowAt && !held(x);
 /**
- * False until the hospital runs migration R1399 (M12 outbox scope): before it the service refuses every arrival questionnaire, so the button would be
- * a dead end on a safety form. Set to true with the first app update after that server release.
+ * What the imaging service says of itself and of the hospital's rules (GET imaging/settings). arrivalAnswersKept is true once the server has R1399
+ * (M12 outbox scope): before it the service refuses every arrival questionnaire, so the form says to use paper. Unread means no.
  */
-export const ARRIVAL_ANSWERS_KEPT: boolean = false;
+type ImagingSettings = { arrivalAnswersKept?: boolean; machineRequired?: boolean };
+let answersKept = false;
+const readSettings = async (): Promise<ImagingSettings> => {
+  const x = await mx.get<ImagingSettings>('clinical', 'imaging/settings').catch(() => null);
+  if (x) answersKept = x.arrivalAnswersKept === true;
+  return x ?? {};
+};
+const ON_PAPER: Bi = 'The hospital’s system cannot keep these answers yet. Use the paper questionnaire and tell the radiologist.|Le système de l’hôpital ne peut pas encore garder ces réponses. Utilisez le questionnaire papier et prévenez le radiologue.';
 const screening: FormWire = { needs: ['imaging:acquire'],
+  blocked: async () => { await readSettings(); return answersKept ? null : ON_PAPER; },
   fields: [
     pick(mayAsk, undefined, withArrival),
     { l: 'Could be pregnant|Grossesse possible', ty: 'select', req: true, o: ['No|Non', 'Yes|Oui', 'Not applicable|Sans objet'] }, { l: 'Implant or metal|Implant ou métal', ty: 'select', req: true, o: ['No|Non', 'Yes|Oui'] },
@@ -178,15 +187,18 @@ const screening: FormWire = { needs: ['imaging:acquire'],
 const machineRows = (ctx: Ctx) => queue(ctx, 'machines');
 const machineOptions = async (ctx: Ctx): Promise<Option[]> => (await machineRows(ctx)).filter((m) => s(m.stateCode) !== 'OUT_OF_SERVICE').map((m) => ({ value: s(m.machineId), label: join(s(m.room), s(m.name)) }));
 const CONTRAST = (v: Values) => v[5] === 'Yes';
-const recordScan = (title?: Bi): FormWire => ({
-  needs: ['imaging:acquire'],
-  ...(title ? { title } : {}),
-  fields: [
+const SCAN_FIELDS: WireField[] = [
     pick((x) => scannable(x) && !held(x), undefined, withArrival), tick('Right patient, right examination|Bon patient, bon examen'), { l: 'Room|Salle', ty: 'select', options: machineOptions }, { l: 'Images taken|Nombre d’images', ty: 'number', req: true },
     { l: 'Dose mGy, 0 for echo|Dose mGy, 0 en écho', ty: 'number', req: true }, { l: 'Contrast given|Contraste injecté', ty: 'select', req: true, o: ['No|Non', 'Yes|Oui'] },
     { l: 'Contrast product|Produit de contraste', ty: 'text', req: true, when: CONTRAST }, { l: 'Contrast mL|Contraste mL', ty: 'number', when: CONTRAST },
     { l: 'Finished|Terminé', ty: 'select', req: true, o: ['Yes|Oui', 'Only in part|En partie seulement'] }, { l: 'Done at|Fait à', ty: 'datetime', req: true },
-  ],
+];
+const recordScan = (title?: Bi): FormWire => ({
+  needs: ['imaging:acquire'],
+  ...(title ? { title } : {}),
+  fields: SCAN_FIELDS,
+  // Setting imaging.machineRequired: the service refuses a scan that names no machine, so the room is asked for before sending.
+  fieldsRead: async () => { const must = (await readSettings()).machineRequired === true; return SCAN_FIELDS.map((f, i) => (i === 2 && must ? { ...f, req: true } : f)); },
   initial: (ctx, row) => ({ ...own(row), 8: 'Yes', 9: nowTyped(), ...(ctx.desk === 'sonographer' ? { 4: '0' } : {}) }),
   check: (v) => [
     ...(whole(v[3] ?? '') ? [] : [WHOLE]), ...((num(v[4] ?? '') ?? -1) < 0 ? ['Write the dose as a number, 0 when there is none.|Écrivez la dose en chiffres, 0 s’il n’y en a pas.'] : []),
@@ -670,12 +682,12 @@ export const IMAGING: ScreenMap = {
   'w-scanning': { needs: ['imaging:read'],
     list: { load: (ctx) => byRequest(ctx, (x) => expected(x) || scannable(x) || missed(x) || s(x.lifecycleState) === 'ACQUIRED', (x) => ({ tags: scanTags(x), ...(held(x) ? { status: HELD } : {}) }), withArrival), empty: 'No patient is expected.|Aucun patient attendu.' },
     actions: {
-      'Check in': checkIn(), 'Safety screening': ARRIVAL_ANSWERS_KEPT ? screening : missing('The hospital’s system cannot keep these answers yet. Use the paper questionnaire and tell the radiologist.|Le système de l’hôpital ne peut pas encore garder ces réponses. Utilisez le questionnaire papier et prévenez le radiologue.'), 'Record the scan': recordScan(), 'Patient did not come': noShow, 'Vet and set protocol': vetPage,
+      'Check in': checkIn(), 'Safety screening': screening, 'Record the scan': recordScan(), 'Patient did not come': noShow, 'Vet and set protocol': vetPage,
       'Attach images': missing('Images come from the machine by themselves. Add any other picture on the hospital computer.|Les images viennent de l’appareil. Ajoutez toute autre image sur l’ordinateur de l’hôpital.'),
       'Register an order': missing('The doctor asks for the examination in the patient’s visit, and it arrives here.|Le médecin demande l’examen dans la visite du patient, et la demande arrive ici.'),
     },
     rowActions: {
-      'Check in|Arrivée': { ...checkIn('Check in|Arrivée'), when: (r) => expected(rawOf(r)) }, 'Safety screening|Questionnaire de sécurité': { ...screening, title: 'Safety screening|Questionnaire de sécurité', when: (r) => ARRIVAL_ANSWERS_KEPT && mayAsk(rawOf(r)) },
+      'Check in|Arrivée': { ...checkIn('Check in|Arrivée'), when: (r) => expected(rawOf(r)) }, 'Safety screening|Questionnaire de sécurité': { ...screening, title: 'Safety screening|Questionnaire de sécurité', when: (r) => answersKept && mayAsk(rawOf(r)) },
       'Record the scan|Enregistrer l’examen': { ...recordScan('Record the scan|Enregistrer l’examen'), when: (r) => scannable(rawOf(r)) && !held(rawOf(r)) }, 'Repeat or reject an image|Reprise ou rejet': { ...repeat, title: 'Repeat or reject an image|Reprise ou rejet', when: (r) => scanned(rawOf(r)) },
     },
   },
@@ -705,7 +717,7 @@ export const IMAGING: ScreenMap = {
   'w-arrival-queue': { needs: ['imaging:read'],
     list: { load: (ctx) => byRequest(ctx, (x) => waiting(x) && (expected(x) || !!x.arrivedAt), (x) => (held(x) ? { status: HELD } : {}), withArrival), empty: 'No patient is expected.|Aucun patient attendu.' },
     actions: { 'Preparation and identity check': checkIn() },
-    rowActions: { ...NO_PROFILE, 'Record arrival': { ...arrival, when: (r) => expected(rawOf(r)) }, 'Safety questions|Questions de sécurité': { ...screening, title: 'Safety questions|Questions de sécurité', when: (r) => ARRIVAL_ANSWERS_KEPT && mayAsk(rawOf(r)) } },
+    rowActions: { ...NO_PROFILE, 'Record arrival': { ...arrival, when: (r) => expected(rawOf(r)) }, 'Safety questions|Questions de sécurité': { ...screening, title: 'Safety questions|Questions de sécurité', when: (r) => answersKept && mayAsk(rawOf(r)) } },
   },
   'w-scanning-queue': { needs: ['imaging:read'],
     list: {

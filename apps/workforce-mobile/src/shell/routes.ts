@@ -2,6 +2,7 @@
 import { asStaffRole, getSession, type StaffRole } from './session';
 import { hasAny, P, PRIVACY_OFFICE } from '../medicuria/permissions';
 import { desksOf, jobOf } from '../medicuria/jobs';
+import { moduleIsOff } from '../medicuria/modulesOff';
 import type { IconName } from '../components/Icon';
 
 /** `requires`: any one of these permissions shows the item (none = always shown). `roles`: also limited to these roles. */
@@ -104,8 +105,13 @@ const COMMON: MenuItem[] = [
   item('offline', 'swap', '/(staff)/offline-sync', 'Offline sync', 'Synchro hors ligne'),
 ];
 
+/** Working pages that live on the roster and the gate records, open to every job: not offered while human resources is switched off. */
+const HR_PAGES = new Set(['/(staff)/shifts', '/(staff)/timetable', '/(staff)/gate-attendance']);
+/** The rooms of the waiting patients belong to reception and triage, and the page asks for no right of its own. */
+export const pageIsOff = (href: string): boolean => (HR_PAGES.has(href.split('?')[0]) && moduleIsOff('M24')) || (href.split('?')[0] === '/(staff)/nurse-rooms' && moduleIsOff('M03'));
+
 const allowed = (role: StaffRole | null, permissions?: readonly string[]) => (i: MenuItem) =>
-  (!i.roles || (role != null && i.roles.includes(role))) && (permissions === undefined || hasAny(permissions, i.requires));
+  !pageIsOff(i.href) && (!i.roles || (role != null && i.roles.includes(role))) && (permissions === undefined || hasAny(permissions, i.requires));
 
 /** Drawn desks without older screens of their own that use those of a close one. */
 const LIKE: Record<string, StaffRole[]> = { emergency: ['nurse'], maternity: ['ward_nurse', 'obstetrician'], kiosk: [] };

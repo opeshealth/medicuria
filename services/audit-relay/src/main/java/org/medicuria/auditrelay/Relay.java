@@ -153,7 +153,7 @@ public final class Relay {
   String action=s.action()==null?"NULL":"t."+s.action()+"::text";
   String subject=s.subject()==null?"NULL::uuid":"t."+s.subject();
   String outcome=s.outcome()==null?"NULL":"t."+s.outcome()+"::text";
-  String sql="SELECT t."+s.eventId()+",t."+s.actor()+","+subject+","+action+","+outcome+",t."+s.occurredAt()+",to_jsonb(t)::text FROM "+s.table()+" t "+
+  String sql="SELECT t."+s.eventId()+",t."+s.actor()+","+subject+","+action+","+outcome+",t."+s.occurredAt()+",to_jsonb(t)::text,"+(s.setting()==null?"NULL":s.setting().sql())+" FROM "+s.table()+" t "+
    "WHERE t."+s.scopeColumns().get(0)+"=? AND t."+s.scopeColumns().get(1)+"=? AND (t."+s.occurredAt()+",t."+s.eventId()+")>(?,?::uuid) "+
    "ORDER BY t."+s.occurredAt()+",t."+s.eventId()+" LIMIT ?";
   List<Evidence.SourceRow> out=new ArrayList<>();
@@ -161,7 +161,7 @@ public final class Relay {
    p.setQueryTimeout(30);p.setObject(1,scope.first(s));p.setObject(2,scope.facility());p.setTimestamp(3,Timestamp.from(after));p.setObject(4,afterId);p.setInt(5,policy.batch());
    try(ResultSet r=p.executeQuery()){
     while(r.next())out.add(new Evidence.SourceRow(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getObject(3,UUID.class),
-     s.fixedAction()!=null?s.fixedAction():r.getString(4),r.getString(5),r.getTimestamp(6).toInstant(),r.getString(7)));
+     Evidence.settingAction(s,s.fixedAction()!=null?s.fixedAction():r.getString(4),r.getString(8)),r.getString(5),r.getTimestamp(6).toInstant(),r.getString(7)));
    }
   }
   return out;

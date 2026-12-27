@@ -41,11 +41,13 @@ public final class ProcurementGovernanceService {
  private static final String EFFECTIVE="SELECT p.version,p.min_quotes FROM medicuria_operations.procurement_policy p "+
   "JOIN medicuria_operations.procurement_policy_activations a ON a.policy_id=p.policy_id AND a.cell_id=p.cell_id "+
   "AND a.facility_id=p.facility_id WHERE p.cell_id=? AND p.facility_id=? ORDER BY p.version DESC LIMIT 1";
- /** The buying policy in force, its versions and its history. Needs m21:read. */
+ /** The buying policy in force, its versions and its history. Needs m21:read, or m21:configure to change it. */
  public Map<String,Object> policy(OperationWorkflow.Actor actor){
-  actor.require("m21:read");
+  actor.requireAny("m21:read","m21:configure","m21:settings_manage");
   return store.scoped(actor,()->policyView(actor));
  }
+ /** The hospital's choice (purchasing_rules_need_second_person = 0): who proposes may also put it in force. PostgreSQL reads the same setting (V1725). */
+ private boolean one(OperationWorkflow.Actor a){return SecondPerson.oneMay(jdbc,a,"M21",SecondPerson.RULES);}
  /** The same view inside a running transaction, returned after every change. */
  private Map<String,Object> policyView(OperationWorkflow.Actor a){
   var eff=jdbc.queryForList(EFFECTIVE,a.cell(),a.facility());
@@ -54,7 +56,9 @@ public final class ProcurementGovernanceService {
   out.put("minQuotes",min);
   out.put("activeVersion",eff.isEmpty()?null:eff.getFirst().get("version"));
   out.put("minQuotesEnforced",min!=null);
-  out.put("note","Minimum quotation count is a hospital policy. Empty means not enforced; no default is shipped. A proposal takes effect only after a different actor activates it.");
+  boolean own=one(a);
+  out.put("ownDecisionAllowed",own);
+  out.put("note","Minimum quotation count is a hospital policy. Empty means not enforced; no default is shipped. A proposal takes effect only after "+(own?"it is activated; the hospital lets the person who proposed it do so.":"a different actor activates it."));
   out.put("versions",jdbc.queryForList("SELECT p.version,p.min_quotes,p.reason,p.set_by AS proposed_by,p.set_at AS proposed_at,"+
    "a.activated_by,a.activated_at,(a.policy_id IS NOT NULL) AS activated FROM medicuria_operations.procurement_policy p "+
    "LEFT JOIN medicuria_operations.procurement_policy_activations a ON a.policy_id=p.policy_id AND a.cell_id=p.cell_id AND a.facility_id=p.facility_id "+
@@ -69,11 +73,11 @@ public final class ProcurementGovernanceService {
   catch(DataIntegrityViolationException e){throw new WorkflowViolation("concurrent_conflict");}
  }
  /**
-  * Proposes a minimum number of quotations; empty means none is asked. Needs m21:configure. The same proposal sent again by the same person
+  * Proposes a minimum number of quotations; empty means none is asked. Needs m21:configure or m21:settings_manage. The same proposal sent again by the same person
   * changes nothing.
   */
  private Map<String,Object> setPolicyOnce(OperationWorkflow.Actor actor,PolicyRequest r){
-  actor.require("m21:configure");
+  actor.requireAny("m21:configure","m21:settings_manage");
   String reason=r==null||r.reason()==null?"":r.reason().trim();
   if(r==null||reason.isEmpty()||reason.length()>500||reason.chars().anyMatch(c->c<32)||
     (r.minQuotes()!=null&&(r.minQuotes()<1||r.minQuotes()>20)))
@@ -96,17 +100,17 @@ public final class ProcurementGovernanceService {
   });
  }
  public record ActivationRequest(String reason,UUID commandId){}
- /** Checker step: a DIFFERENT actor activates a proposed version (also enforced by trigger m21_policy_activation_check). */
+ /** Checker step: a DIFFERENT actor activates a proposed version, or the same one where the hospital allows it (purchasing_rules_need_second_person = 0; also enforced by trigger m21_policy_activation_check). */
  public Map<String,Object> activatePolicy(OperationWorkflow.Actor actor,int version,ActivationRequest r){
   try{return activateOnce(actor,version,r);}
   catch(DataIntegrityViolationException e){throw new WorkflowViolation("concurrent_conflict");}
  }
  /**
-  * Puts a proposed policy in force. Needs m21:configure and a person other than the proposer. A version older than one already activated is
+  * Puts a proposed policy in force. Needs m21:configure or m21:settings_manage and a person other than the proposer, unless the hospital lets one person do both. A version older than one already activated is
   * refused.
   */
  private Map<String,Object> activateOnce(OperationWorkflow.Actor actor,int version,ActivationRequest r){
-  actor.require("m21:configure");
+  actor.requireAny("m21:configure","m21:settings_manage");
   String reason=r==null||r.reason()==null?"":r.reason().trim();
   if(reason.isEmpty()||reason.length()>500||reason.chars().anyMatch(c->c<32))throw new WorkflowViolation("invalid_policy");
   return store.scoped(actor,()->{
@@ -119,12 +123,15 @@ public final class ProcurementGovernanceService {
     if(actor.actor().equals(done.getFirst().get("activated_by")))return policyView(actor); // idempotent replay
     throw new WorkflowViolation("policy_already_activated");
    }
-   if(actor.actor().equals(p.getFirst().get("set_by")))throw new WorkflowViolation("maker_checker_denied");
+   boolean alone=actor.actor().equals(p.getFirst().get("set_by"));
+   if(alone&&!one(actor))throw new WorkflowViolation("maker_checker_denied");
    Long newer=jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.procurement_policy_activations WHERE cell_id=? AND facility_id=? AND version>=?",
     Long.class,actor.cell(),actor.facility(),version);
    if(newer!=null&&newer>0)throw new WorkflowViolation("policy_version_superseded");
    jdbc.update("INSERT INTO medicuria_operations.procurement_policy_activations (policy_id,cell_id,facility_id,version,activated_by,reason) VALUES (?,?,?,?,?,?)",
     policyId,actor.cell(),actor.facility(),version,actor.actor(),reason);
+   // A second audit row says that the person who proposed it also put it in force.
+   if(alone)SecondPerson.audit(jdbc,actor,"M21",null,"PURCHASING_POLICY_ACTIVATED_WITHOUT_SECOND_PERSON",r.commandId(),"policy|"+version);
    return policyView(actor);
   });
  }

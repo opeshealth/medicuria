@@ -108,7 +108,7 @@ test("a long item list is read to its last page, a growing one by its latest pag
 test("the gate home shows visitors, takes one step per press and says when a list is not in the job",async()=>{
  const pass=(n,status)=>({id:id(n),code:"ABCD-"+n,visitorName:"Visitor "+n,phone:null,wardLabel:"Ward A",validFrom:"2026-12-01T08:00:00Z",validUntil:"2099-12-22T18:00:00Z",status,checkedInAt:"2026-12-22T08:00:00Z"});
  const {count,text}=await asked("components/gate/GateHome.tsx","GateHome",{user:"Test"},
-  u=>u.includes("visitors/on-site")?{items:[pass(2,"CHECKED_IN")]}:u.includes("visitors/passes")?{items:[pass(1,"ISSUED"),pass(2,"CHECKED_IN")]}:u.includes("visitors/blocked")?{items:[]}:undefined);
+  u=>u.includes("visitors/on-site")?{items:[pass(2,"CHECKED_IN")]}:u.includes("visitors/passes")?{items:[pass(1,"ISSUED"),pass(2,"CHECKED_IN")],maxHours:3}:u.includes("visitors/blocked")?{items:[]}:undefined);
  for(const x of ["passes","on-site","blocked"])assert.equal(often(count,"visitors/"+x),1,x);
  assert.match(text,/Visitor 1/);assert.match(text,/Check out/);assert.equal(text.match(/Visitor 2/g).length,1,"a visitor inside is listed once");
  assert.doesNotMatch(text,/payroll|leave|Today's arrivals|could not be read/i);

@@ -24,8 +24,10 @@ public final class QueueCalls {
  public static final Set<String> OUTCOMES=Set.of("CALLED","RECALLED","NO_ANSWER"),STAGES=Set.of("TRIAGE","CONSULTATION");
  /** A laboratory call for a sample. Recorded by the laboratory (M11), only shown here, so it is never a stage this class records. */
  public static final String LABORATORY="LABORATORY";
- /** How long a call stays on the waiting-room display and in the patient's live status. */
+ /** Install default of how long a call stays on the waiting-room display and in the patient's live status; the hospital's own value is m03.queueDisplay.callShownMinutes. */
  public static final Duration SHOWN=Duration.ofMinutes(15);
+ /** The moment before which a call is no longer shown, by the hospital's setting in force: one rule for the screen, the patient's phone and the laboratory's calls. */
+ private static Instant shownSince(Connection c,Instant now) throws SQLException {return now.minus(Duration.ofMinutes((Integer)ArrivalOption.CALL_SHOWN_MINUTES.in(c)));}
  private static final Pattern DOOR=Pattern.compile("^[^\\p{Cntrl}<>]{1,24}$");
  public record Call(UUID callId,String stage,UUID subject,UUID patient,UUID pointId,Integer queueNumber,String door,String outcome,UUID calledBy,Instant calledAt){}
  /** block and floor (V506) are typed by the administrator like the door; null until set. */
@@ -121,16 +123,17 @@ public final class QueueCalls {
   var call=new Call(id,stage,subject,patient,point,number,door,outcome,a.actorId(),now);
   if(!"NO_ANSWER".equals(outcome)){
    SafetySql.exec(c,"INSERT INTO clinical_outbox (tenant_id,facility_id,event_id,aggregate_type,aggregate_id,aggregate_revision,event_type,schema_version,correlation_id,payload) VALUES (?,?,?,?,?,1,?,1,?,?::jsonb)",
-    a.tenantId(),a.facilityId(),UUID.randomUUID(),AGGREGATE,id,EVENT,subject,ContentJson.canonical(payload(call)));
+    a.tenantId(),a.facilityId(),UUID.randomUUID(),AGGREGATE,id,EVENT,subject,ContentJson.canonical(payload(call,(Integer)ArrivalOption.CALL_SHOWN_MINUTES.in(c))));
   }
   return call;
  }
- /** References only: no name, no contact, no clinical content. The relay drops a call older than {@link #SHOWN}. */
- static Map<String,Object> payload(Call call){
+ /** References only: no name, no contact, no clinical content. {@code shownMinutes} is the hospital's setting when the patient was called: the relay, which reads no database, drops an older call. */
+ static Map<String,Object> payload(Call call,int shownMinutes){
   var p=new LinkedHashMap<String,Object>();
   p.put("callId",call.callId().toString());p.put("patientId",call.patient().toString());p.put("stage",call.stage());p.put("outcome",call.outcome());
   p.put("queueNumber",call.queueNumber()==null?null:call.queueNumber().longValue());p.put("door",call.door());
   p.put("pointId",call.pointId()==null?null:call.pointId().toString());p.put("calledAt",call.calledAt().toString());
+  p.put("shownMinutes",(long)shownMinutes);
   return p;
  }
  /**
@@ -185,7 +188,7 @@ public final class QueueCalls {
      +"SELECT DISTINCT ON (k.subject_id) k.* FROM consultation_queue_calls k WHERE k.point_id=? AND k.called_at>?::timestamptz ORDER BY k.subject_id,k.called_at DESC,k.call_id) latest "
      +"WHERE outcome<>'NO_ANSWER' AND queue_number IS NOT NULL AND (stage<>'CONSULTATION' OR EXISTS (SELECT 1 FROM consultation_queue_entries e WHERE e.entry_id=latest.subject_id AND e.state='CALLED')) "
      +"ORDER BY called_at DESC,call_id LIMIT 8",
-    r->new Shown(r.getObject(1,UUID.class),r.getInt(2),r.getString(3),r.getString(4),r.getString(5),r.getTimestamp(6).toInstant()),pointId,now.minus(SHOWN));
+    r->new Shown(r.getObject(1,UUID.class),r.getInt(2),r.getString(3),r.getString(4),r.getString(5),r.getTimestamp(6).toInstant()),pointId,shownSince(c,now));
    called=withLaboratory(c,called,pointId,now);
    var waiting=SafetySql.query(c,"SELECT (SELECT a.queue_number FROM consultation_arrivals a WHERE a.tenant_id=q.tenant_id AND a.facility_id=q.facility_id AND a.patient_id=q.patient_id "
      +"AND a.state<>'CANCELLED' AND a.recorded_at<=q.queued_at AND a.recorded_at>q.queued_at-interval '1 day' ORDER BY (a.point_id=q.point_id) DESC,a.recorded_at DESC LIMIT 1) "
@@ -212,7 +215,7 @@ public final class QueueCalls {
   */
  private static List<Shown> withLaboratory(Connection c,List<Shown> called,UUID pointId,Instant now) throws SQLException {
   var all=new ArrayList<Shown>(called);
-  for(var k:LabPatientCallReads.active(c,null,now.minus(SHOWN),20)){
+  for(var k:LabPatientCallReads.active(c,null,shownSince(c,now),20)){
    var held=SafetySql.query(c,"SELECT queue_number,point_id FROM consultation_arrivals WHERE patient_id=? AND state<>'CANCELLED' AND recorded_at<=?::timestamptz AND recorded_at>?::timestamptz-interval '1 day' "
      +"ORDER BY recorded_at DESC LIMIT 1",r->new Object[]{r.getInt(1),r.getObject(2,UUID.class)},k.patientId(),now,now);
    if(held.isEmpty()||(Integer)held.get(0)[0]<1||!pointId.equals(held.get(0)[1]))continue;
@@ -224,11 +227,11 @@ public final class QueueCalls {
  /** The patient's number today and the call they should act on now (recent and not unanswered), if any. */
  public PatientStatus patient(UUID patient,Instant now){
   return tx(c->{
-   Integer number=number(c,patient,null,now);
-   var latest=SafetySql.one(c,CALL+"WHERE patient_id=? AND called_at>?::timestamptz ORDER BY called_at DESC,call_id LIMIT 1",QueueCalls::call,patient,now.minus(SHOWN))
+   Integer number=number(c,patient,null,now);Instant since=shownSince(c,now);
+   var latest=SafetySql.one(c,CALL+"WHERE patient_id=? AND called_at>?::timestamptz ORDER BY called_at DESC,call_id LIMIT 1",QueueCalls::call,patient,since)
     .filter(k->!"NO_ANSWER".equals(k.outcome())).orElse(null);
    // The newer of the two calls: the queue's own, or the laboratory's.
-   var lab=LabPatientCallReads.active(c,patient,now.minus(SHOWN),1);
+   var lab=LabPatientCallReads.active(c,patient,since,1);
    if(!lab.isEmpty()&&(latest==null||lab.get(0).calledAt().isAfter(latest.calledAt()))){
     var l=lab.get(0);latest=new Call(l.callId(),LABORATORY,l.orderId(),patient,null,number,null,l.again()?"RECALLED":"CALLED",null,l.calledAt());
    }
@@ -241,7 +244,7 @@ public final class QueueCalls {
   */
  public Optional<Call> current(UUID subject,Instant now){
   if(subject==null)return Optional.empty();
-  return tx(c->SafetySql.one(c,CALL+"WHERE subject_id=? AND called_at>?::timestamptz ORDER BY called_at DESC,call_id LIMIT 1",QueueCalls::call,subject,now.minus(SHOWN))
+  return tx(c->SafetySql.one(c,CALL+"WHERE subject_id=? AND called_at>?::timestamptz ORDER BY called_at DESC,call_id LIMIT 1",QueueCalls::call,subject,shownSince(c,now))
    .filter(k->!"NO_ANSWER".equals(k.outcome())));
  }
  /** The calls of one ticket, oldest first: the attempt history staff see for a recall. */

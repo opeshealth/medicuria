@@ -12,6 +12,8 @@ export class IdentityDenied extends Error {
  constructor(code="identity_denied"){super(code);this.name="IdentityDenied";}
 }
 function deny(code){throw new IdentityDenied(code);}
+/** Whether a failed check says nothing about the person: the issuer's keys could not be read. Answer 503 then, never 401 ("sign in again"). */
+export const undecided=e=>!(e instanceof IdentityDenied)||["jwks_unavailable","identity_config_invalid"].includes(e.message);
 function exactOrigin(url){
  let u;try{u=new URL(url);}catch{deny("identity_config_invalid");}
  if(u.protocol!=="https:"||u.username||u.password||u.hash||u.search)deny("identity_config_invalid");

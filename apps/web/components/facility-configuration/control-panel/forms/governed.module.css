@@ -1,0 +1,17 @@
+/* The dialogs of the rules that wait for a second person. Tokens only; flat, 1px borders. */
+.stack{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;min-width:0}
+.lines{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.line{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px 12px;align-items:end;padding:12px;border:1px solid var(--border);border-radius:8px}
+.line label{display:grid;gap:4px;font-size:14px;font-weight:500}
+.line input:not([type=checkbox]),.line select{width:100%;min-height:44px}
+.line label.tick{display:flex;gap:8px;align-items:center;min-height:44px;font-weight:400}
+.version{display:grid;gap:8px;padding:12px;border:1px solid var(--border);border-radius:8px}
+.version p{margin:0;overflow-wrap:anywhere}
+.version ul{margin:0;padding-left:20px;list-style:disc;font-size:14px;overflow-wrap:anywhere}
+.buttons{display:flex;flex-wrap:wrap;gap:8px}
+.note{margin:0;color:var(--muted);font-size:14px;line-height:20px}
+.warn{display:flex;gap:8px;align-items:flex-start;margin:0;padding:12px;border:1px solid var(--warning);border-radius:8px;background:var(--warning-bg);color:var(--warning)}
+.warn svg{flex:none;width:20px;height:20px}
+.done{margin:0;color:var(--success)}
+.title{margin:0;font-size:16px;font-weight:600;color:var(--navy)}
+@media(max-width:767px){.line input:not([type=checkbox]),.line select,.line label.tick{min-height:48px}}

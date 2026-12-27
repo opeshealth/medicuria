@@ -23,6 +23,15 @@ export function triageAnswers(narrative){
  return {answers,free:free.join("\n")};
 }
 
+/**
+ * What the patient came for, for a list or a summary: the complaint the nurse wrote at triage (the newer words), else the reason recorded at
+ * arrival, else the first line of a note without labels. A note that has labels but no complaint gives null: "Arrived: Walking" is not a complaint.
+ */
+export function complaintOf(record){
+ const {answers,free}=triageAnswers(record?.narrative),reason=typeof record?.arrivalReason==="string"?record.arrivalReason.trim():"";
+ return answers.complaint||reason||(Object.keys(answers).length?"":free.split("\n")[0])||null;
+}
+
 /** The answers the nurse chooses from a list, in both languages. They are stored in the nurse's language and read in the reader's. */
 const CHOSEN=[["None","Aucun"],["No","Non"],["Yes","Oui"],["Not known","Ne sait pas"],["Not applicable","Sans objet"],["No known allergy","Aucune allergie connue"],["Penicillin","Pénicilline"],
  ["Difficulty breathing","Difficulté à respirer"],["Severe bleeding","Saignement important"],["Unconscious or confused","Inconscient ou confus"],["Severe chest pain","Douleur thoracique intense"],["Convulsions","Convulsions"]];

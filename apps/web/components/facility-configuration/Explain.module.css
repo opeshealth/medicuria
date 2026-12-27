@@ -1,0 +1,19 @@
+/* The "?" beside a name and the box it opens. Flat: a 1px border, no shadow. */
+.wrap{display:inline-block;margin-inline-start:var(--space-1);vertical-align:middle;line-height:0;font-weight:var(--weight-body,400);white-space:normal;text-align:start}
+.button{position:relative;display:inline-grid;place-items:center;width:28px;height:28px;min-width:0;min-height:0;margin-block:-3px;padding:0;border:0;border-radius:var(--radius-control);background:none;color:var(--link);cursor:pointer}
+.button:hover,.button[aria-expanded="true"]{background:var(--surface-hover)}
+.button:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+.button svg{width:18px;height:18px}
+/* A finger gets 48px; the row does not grow. */
+@media(max-width:1023px),(pointer:coarse){.button::after{content:"";position:absolute;inset:-10px}}
+/* The browser hides a closed popover; one that is open stands where Explain.tsx puts it. */
+.box{position:fixed;inset:auto;z-index:var(--z-tooltip);box-sizing:border-box;width:min(420px,calc(100vw - 16px));margin:0;padding:var(--space-3) var(--space-4);overflow-y:auto;overscroll-behavior:contain;border:1px solid var(--control-border);border-radius:var(--radius-card);background:var(--surface);color:var(--text);font-size:var(--type-helper);line-height:var(--lh-helper);overflow-wrap:anywhere}
+.box p{margin:0;color:var(--text);font-size:inherit;line-height:inherit;max-width:none}
+.box .name{margin-bottom:var(--space-1);font-weight:var(--weight-title);color:var(--navy)}
+.facts{display:grid;gap:var(--space-2);margin:var(--space-3) 0 0}
+.facts dt{color:var(--secondary)}
+.facts dd{margin:0}
+.box details{margin-top:var(--space-2)}
+.box summary{min-height:28px;color:var(--link);cursor:pointer;align-content:center}
+.box ul{margin:var(--space-1) 0 0;padding-inline-start:var(--space-4)}
+@media(max-width:1023px),(pointer:coarse){.box summary{min-height:var(--control-height-bedside)}.box a{display:inline-block;padding-block:12px}}

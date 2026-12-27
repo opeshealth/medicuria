@@ -28,6 +28,8 @@ public final class FacilitySettings {
    SettingSpec.payerCategories("statistics_payer_categories","Statistics category of each third-party payer","Catégorie statistique de chaque tiers payant"),
    SettingSpec.wholeNumbers("statistics_ageing_days","Upper limits, in days since issue, of the age bands of what is still owed",
     "Limites supérieures, en jours depuis l'émission, des tranches d'ancienneté des montants dus",List.of(30,60,90),1,3650),
+   SettingSpec.wholeNumbers("supplier_ageing_days","Upper limits, in days after the due date, of the age bands of what the hospital owes its suppliers",
+    "Limites supérieures, en jours après l'échéance, des tranches d'ancienneté de ce que l'hôpital doit à ses fournisseurs",List.of(30,60),1,3650),
    // Cash counting at the cashier: the notes and coins of the hospital's currency, in minor units. No default: until set, nothing is assumed.
    SettingSpec.amounts("cash_denominations","Notes and coins counted at the cash desk, in the smallest currency unit",
     "Billets et pièces comptés à la caisse, dans la plus petite unité monétaire",1,1_000_000_000_000L),
@@ -68,56 +70,79 @@ public final class FacilitySettings {
    // account waits for a second person's confirmation. Extra approval off by default (shortest real path); the value is stamped on each entry.
    SettingSpec.codes("director_announcement_audiences","Audiences an announcement to staff can be sent to","Destinataires possibles d'une annonce au personnel",40,Set.of(),
     "ALL_STAFF","All staff","Tout le personnel","OPD","Outpatients","Consultations externes","ED","Emergency","Urgences","WRD","Wards","Hospitalisation","THR","Theatre","Bloc opératoire","MAT","Maternity","Maternité","LAB","Laboratory","Laboratoire","IMG","Imaging","Imagerie","PHA","Pharmacy","Pharmacie"),
-   SettingSpec.number("director_account_second_person","An entry of the director's own account waits for a second person's confirmation (1 = yes, 0 = no)",
-    "Une écriture du compte propre du directeur attend la confirmation d'une seconde personne (1 = oui, 0 = non)",0,0,1),
+   SettingSpec.number("director_account_second_person","An entry of the director's own account waits for a second person's confirmation",
+    "Une écriture du compte propre du directeur attend la confirmation d'une seconde personne",0,0,1),
    SettingSpec.number("director_info_request_days","Days the requester has to answer the director's request for more information","Jours dont dispose le demandeur pour répondre à une demande de complément du directeur",3,1,60),
    // Drawing 1 (cashier, billing officer, finance manager): what the drawn pages show or ask. Read by the web pages only; defaults follow the drawing.
-   SettingSpec.number("reports_show_print_shortcuts","Reports shows a button for every document that is printed from a record (1 = yes, 0 = no)",
-    "Les rapports affichent un bouton pour chaque document imprimé à partir d'un dossier (1 = oui, 0 = non)",0,0,1),
-   SettingSpec.number("tariff_basis_reference_required","A new price list item asks for the approved tariff reference (1 = yes, 0 = no)",
-    "Un nouvel article du tarif demande la référence du tarif approuvé (1 = oui, 0 = non)",0,0,1),
-   SettingSpec.number("insurance_not_connected_note","The insurance pages say that the system is not connected to insurers (1 = yes, 0 = no)",
-    "Les pages d'assurance indiquent que le système n'est pas relié aux assureurs (1 = oui, 0 = non)",1,0,1),
+   SettingSpec.number("reports_show_print_shortcuts","Reports shows a button for every document that is printed from a record",
+    "Les rapports affichent un bouton pour chaque document imprimé à partir d'un dossier",0,0,1),
+   SettingSpec.number("tariff_basis_reference_required","A new price list item asks for the approved tariff reference",
+    "Un nouvel article du tarif demande la référence du tarif approuvé",0,0,1),
+   SettingSpec.number("insurance_not_connected_note","The insurance pages say that the system is not connected to insurers",
+    "Les pages d'assurance indiquent que le système n'est pas relié aux assureurs",1,0,1),
    // The English label is what an insurer's rule stores as its code system (a setting code cannot hold a dash).
    SettingSpec.codes("insurance_code_systems","Code systems offered for an insurer's rule","Systèmes de codes proposés pour une règle d'assureur",40,Set.of(),
     "ICD_10","ICD-10","CIM-10","TARIFF","Tariff","Tarif","NONE","None","Aucun"),
    // Drawn "Cancel" acts at once; 1 replaces it by a request that a second person decides on Approvals.
    // Money rules (V1326): each ships so that one person can finish the work; a hospital with more staff switches the second person on.
-   SettingSpec.number("shift_close_second_person","Another person than the cashier counts and closes the shift (1 = yes, 0 = no: the cashier may close the own shift)",
-    "Une autre personne que le caissier compte et clôture le poste (1 = oui, 0 = non : le caissier peut clôturer son propre poste)",0,0,1),
-   SettingSpec.number("credit_note_needs_second_person","A credit note waits for a second person (1 = yes, 0 = no)",
-    "Un avoir attend l'accord d'une seconde personne (1 = oui, 0 = non)",0,0,1),
-   SettingSpec.number("charge_reversal_needs_second_person","Reversing a charge waits for a second person (1 = yes, 0 = no)",
-    "L'annulation d'un acte facturé attend l'accord d'une seconde personne (1 = oui, 0 = non)",0,0,1),
-   SettingSpec.number("money_transfer_needs_second_person","Moving money between accounts waits for a second person (1 = yes, 0 = no)",
-    "Un transfert d'argent entre comptes attend l'accord d'une seconde personne (1 = oui, 0 = non)",0,0,1),
+   SettingSpec.number("shift_close_second_person","Another person than the cashier counts and closes the shift (if not, the cashier may close the own shift)",
+    "Une autre personne que le caissier compte et clôture le poste (sinon, le caissier peut clôturer son propre poste)",0,0,1),
+   SettingSpec.number("credit_note_needs_second_person","A credit note waits for a second person",
+    "Un avoir attend l'accord d'une seconde personne",0,0,1),
+   SettingSpec.number("charge_reversal_needs_second_person","Reversing a charge waits for a second person",
+    "L'annulation d'un acte facturé attend l'accord d'une seconde personne",0,0,1),
+   SettingSpec.number("money_transfer_needs_second_person","Moving money between accounts waits for a second person",
+    "Un transfert d'argent entre comptes attend l'accord d'une seconde personne",0,0,1),
+   // Money leaving the hospital or no longer owed (V1740). Shipped 1; these protect money, so each of them is itself changed by two people (TWO_PERSON_KEYS).
+   SettingSpec.number("refund_needs_second_person","A refund is decided by another person than the one who asked for it (if not, the same person may)",
+    "Un remboursement est décidé par une autre personne que celle qui l'a demandé (sinon, la même personne peut le faire)",1,0,1),
+   SettingSpec.number("invoice_cancellation_needs_second_person","The cancellation of an invoice is decided by another person than the one who asked for it (if not, the same person may)",
+    "L'annulation d'une facture est décidée par une autre personne que celle qui l'a demandée (sinon, la même personne peut le faire)",1,0,1),
+   SettingSpec.number("transfer_check_needs_second_person","A payment or deposit that did not come in cash is checked by another person than the one who recorded it (if not, the same person may)",
+    "Un paiement ou un dépôt reçu autrement qu'en espèces est vérifié par une autre personne que celle qui l'a saisi (sinon, la même personne peut le faire)",1,0,1),
+   SettingSpec.number("credit_exemption_needs_second_person","Credit and exemptions are decided by another person than the one who asked for them (if not, the same person may)",
+    "Les crédits et exonérations sont décidés par une autre personne que celle qui les a demandés (sinon, la même personne peut le faire)",1,0,1),
+   SettingSpec.number("dispute_needs_second_person","A disputed invoice is answered by another person than the one who recorded the dispute (if not, the same person may)",
+    "Une facture contestée reçoit la réponse d'une autre personne que celle qui a saisi la contestation (sinon, la même personne peut le faire)",1,0,1),
+   SettingSpec.number("supplier_bill_needs_second_person","A supplier bill is approved or refused by another person than the one who recorded it (if not, the same person may)",
+    "Une facture de fournisseur est approuvée ou refusée par une autre personne que celle qui l'a saisie (sinon, la même personne peut le faire)",1,0,1),
+   // Shipped 1, as the service always asked (V1660, V1661).
+   SettingSpec.number("discount_needs_second_person","A discount is decided by another person than the one who asked for it or recorded the charge (if not, the same person may)",
+    "Une remise est décidée par une autre personne que celle qui l'a demandée ou qui a saisi l'acte (sinon, la même personne peut le faire)",1,0,1),
+   SettingSpec.number("price_needs_second_person","A new price is approved by another person than the one who proposed it (if not, the same person may)",
+    "Un nouveau prix est approuvé par une autre personne que celle qui l'a proposé (sinon, la même personne peut le faire)",1,0,1),
+   // Shipped 1, as the service always asked (V1664, V1665). Accounts, currencies, taxes and the payment rules are not in the second one.
+   SettingSpec.number("invoice_issue_needs_second_person","An invoice is issued by another person than the one who drafted it (if not, the same person may)",
+    "Une facture est émise par une autre personne que celle qui l'a préparée (sinon, la même personne peut le faire)",1,0,1),
+   SettingSpec.number("billing_setup_needs_second_person","Tariff items, ways to pay, automatic services and paper wording are approved by another person than the one who proposed them (if not, the same person may)",
+    "Les articles du tarif, moyens de paiement, services automatiques et textes des documents sont approuvés par une autre personne que celle qui les a proposés (sinon, la même personne peut le faire)",1,0,1),
    // Charges on their way to the cashier, medicines and insurer shares (V1330).
-   SettingSpec.number("cashier_collects_own_posted_charges","A cashier may collect a bill holding a charge they posted themselves (1 = yes, 0 = no: another person collects it)",
-    "Un caissier peut encaisser une facture contenant un acte qu'il a validé lui-même (1 = oui, 0 = non : une autre personne encaisse)",1,0,1),
-   SettingSpec.number("automatic_charges_go_to_cashier","Charges captured automatically at the approved price are on the cashier desk at once (1 = yes, 0 = no: a person posts them first)",
-    "Les actes saisis automatiquement au tarif approuvé arrivent aussitôt à la caisse (1 = oui, 0 = non : une personne les valide d'abord)",1,0,1),
+   SettingSpec.number("cashier_collects_own_posted_charges","A cashier may collect a bill holding a charge they posted themselves (if not, another person collects it)",
+    "Un caissier peut encaisser une facture contenant un acte qu'il a validé lui-même (sinon, une autre personne encaisse)",1,0,1),
+   SettingSpec.number("automatic_charges_go_to_cashier","Charges captured automatically at the approved price are on the cashier desk at once (if not, a person posts them first)",
+    "Les actes saisis automatiquement au tarif approuvé arrivent aussitôt à la caisse (sinon, une personne les valide d'abord)",1,0,1),
    // Payment before service (V1336). The database reads the same three values.
-   SettingSpec.number("procedures_wait_for_payment","A planned procedure waits until the patient has paid (1 = yes, 0 = no)",
-    "Une intervention programmée attend que le patient ait payé (1 = oui, 0 = non)",1,0,1),
-   SettingSpec.number("transfusions_wait_for_payment","Blood leaves the blood bank once the patient has paid (1 = yes, 0 = no)",
-    "Le sang quitte la banque de sang quand le patient a payé (1 = oui, 0 = non)",1,0,1),
-   SettingSpec.number("trips_wait_for_payment","A planned ambulance trip leaves once the patient has paid (1 = yes, 0 = no)",
-    "Un trajet d'ambulance programmé part quand le patient a payé (1 = oui, 0 = non)",1,0,1),
-   SettingSpec.number("specialty_sessions_wait_for_payment","A clinic session (dialysis, dental, physiotherapy and other specialties) waits until the patient has paid (1 = yes, 0 = no)",
-    "Une séance de spécialité (dialyse, soins dentaires, kinésithérapie et autres) attend que le patient ait payé (1 = oui, 0 = non)",0,0,1),
+   SettingSpec.number("procedures_wait_for_payment","A planned procedure waits until the patient has paid",
+    "Une intervention programmée attend que le patient ait payé",1,0,1),
+   SettingSpec.number("transfusions_wait_for_payment","Blood leaves the blood bank once the patient has paid",
+    "Le sang quitte la banque de sang quand le patient a payé",1,0,1),
+   SettingSpec.number("trips_wait_for_payment","A planned ambulance trip leaves once the patient has paid",
+    "Un trajet d'ambulance programmé part quand le patient a payé",1,0,1),
+   SettingSpec.number("specialty_sessions_wait_for_payment","A clinic session (dialysis, dental, physiotherapy and other specialties) waits until the patient has paid",
+    "Une séance de spécialité (dialyse, soins dentaires, kinésithérapie et autres) attend que le patient ait payé",0,0,1),
    SettingSpec.number("medicine_charged_when_prepared","When a medicine is on the bill (2 = when the prescription reaches the pharmacy, 1 = when the pharmacy has prepared it, 0 = when it is handed over)",
     "Quand un médicament est sur la facture (2 = quand l'ordonnance arrive à la pharmacie, 1 = quand la pharmacie l'a préparé, 0 = à la remise)",2,0,2),
-   SettingSpec.number("claim_refused_part_written_off","The part of a claim the insurer does not pay is written off with a credit note (1 = yes, 0 = no: the patient owes it)",
-    "La part refusée par l'assureur est annulée par un avoir (1 = oui, 0 = non : le patient la doit)",0,0,1),
-   SettingSpec.number("payer_share_needs_second_person","A payer's share typed on the invoice waits for a second person (1 = yes, 0 = no)",
-    "La part d'un payeur saisie sur la facture attend l'accord d'une seconde personne (1 = oui, 0 = non)",0,0,1),
+   SettingSpec.number("claim_refused_part_written_off","The part of a claim the insurer does not pay is written off with a credit note (if not, the patient owes it)",
+    "La part refusée par l'assureur est annulée par un avoir (sinon, le patient la doit)",0,0,1),
+   SettingSpec.number("payer_share_needs_second_person","A payer's share typed on the invoice waits for a second person",
+    "La part d'un payeur saisie sur la facture attend l'accord d'une seconde personne",0,0,1),
    // The agreed share (AgreedShare, V1396).
-   SettingSpec.number("insurer_share_follows_agreement","An insurer's share must be the one agreed with the insurer; another one needs a written reason and the right to approve credit (1 = yes, 0 = no)",
-    "La part d'un assureur doit être celle convenue avec lui ; une autre demande un motif écrit et le droit d'approuver un crédit (1 = oui, 0 = non)",1,0,1),
-   SettingSpec.number("invoice_cancellation_needs_request","Cancelling an invoice is a request that a second person decides (1 = yes, 0 = no)",
-    "L'annulation d'une facture est une demande qu'une seconde personne décide (1 = oui, 0 = non)",0,0,1),
-   SettingSpec.number("ledger_show_official_layout","Ledger statements also show the official SYSCOHADA lines and the VAT position (1 = yes, 0 = no)",
-    "Les états du grand livre affichent aussi les lignes officielles SYSCOHADA et la situation de TVA (1 = oui, 0 = non)",1,0,1),
+   SettingSpec.number("insurer_share_follows_agreement","An insurer's share must be the one agreed with the insurer; another one needs a written reason and the right to approve credit",
+    "La part d'un assureur doit être celle convenue avec lui ; une autre demande un motif écrit et le droit d'approuver un crédit",1,0,1),
+   SettingSpec.number("invoice_cancellation_needs_request","Cancelling an invoice is a request that a second person decides",
+    "L'annulation d'une facture est une demande qu'une seconde personne décide",0,0,1),
+   SettingSpec.number("ledger_show_official_layout","Ledger statements also show the official SYSCOHADA lines and the VAT position",
+    "Les états du grand livre affichent aussi les lignes officielles SYSCOHADA et la situation de TVA",1,0,1),
    SettingSpec.choice("stock_requests_menu","Stock requests in the cashier, billing and finance menu","Demandes de stock dans le menu de la caisse, de la facturation et des finances",
     "HIDDEN","HIDDEN","SHOWN"),
    // Consultation fee before triage (ConsultationFeeService): how far back the cashier's list of arriving patients reaches.
@@ -131,71 +156,75 @@ public final class FacilitySettings {
     "Lieu de facturation des frais de consultation : à l'arrivée au triage ou à la confirmation d'identité par l'accueil","RECEPTION","TRIAGE","RECEPTION"),
    // Drawing 1 (Cashier desk): a posted charge is on the desk at once and becomes an invoice when the cashier takes the money
    // (BillingService.payableInvoice). 0: only an invoice a second person issued is listed. The drafter or poster never issues in either case.
-   SettingSpec.number("cashier_collects_posted_charges","The cashier collects posted charges at once, without waiting for billing to issue the invoice (1 = yes, 0 = no)",
-    "La caisse encaisse les actes comptabilisés aussitôt, sans attendre que la facturation émette la facture (1 = oui, 0 = non)",1,0,1),
+   SettingSpec.number("cashier_collects_posted_charges","The cashier collects posted charges at once, without waiting for billing to issue the invoice",
+    "La caisse encaisse les actes comptabilisés aussitôt, sans attendre que la facturation émette la facture",1,0,1),
    // Drawing 4 (reception): "Insurance card checked" sends the patient to the queue (PaymentClearance.visit); the fee stays owed.
-   SettingSpec.number("insurance_checked_clears_queue","A patient whose insurance card reception checked joins the queue without paying first (1 = yes, 0 = no)",
-    "Un patient dont l'accueil a vérifié la carte d'assurance rejoint la file sans payer d'abord (1 = oui, 0 = non)",1,0,1),
+   SettingSpec.number("insurance_checked_clears_queue","A patient whose insurance card reception checked joins the queue without paying first",
+    "Un patient dont l'accueil a vérifié la carte d'assurance rejoint la file sans payer d'abord",1,0,1),
    // A consultation fee the hospital has not set yet never stops care by itself (PaymentClearance.visit). 1 holds the routine patient as before.
-   SettingSpec.number("missing_consultation_fee_holds_patient","A routine patient waits when the hospital has set no consultation fee (1 = yes, 0 = no: the patient goes on without paying)",
-    "Un patient non urgent attend lorsque l'hôpital n'a défini aucun tarif de consultation (1 = oui, 0 = non : le patient continue sans payer)",0,0,1),
+   SettingSpec.number("missing_consultation_fee_holds_patient","A routine patient waits when the hospital has set no consultation fee (if not, the patient goes on without paying)",
+    "Un patient non urgent attend lorsque l'hôpital n'a défini aucun tarif de consultation (sinon, le patient continue sans payer)",0,0,1),
    // Payment of the visit itself (PaymentClearance.visit): the same choice as at discharge, and as the laboratory, imaging and the pharmacy already do.
-   SettingSpec.number("consultation_accepts_unverified_transfer","A transfer or mobile payment recorded by the cashier lets the patient go on to triage and the doctor before a second person has checked it (1 = yes, 0 = no)",
-    "Un virement ou paiement mobile enregistré par le caissier laisse le patient continuer vers le triage et le médecin avant le contrôle d'une seconde personne (1 = oui, 0 = non)",1,0,1),
+   SettingSpec.number("consultation_accepts_unverified_transfer","A transfer or mobile payment recorded by the cashier lets the patient go on to triage and the doctor before a second person has checked it",
+    "Un virement ou paiement mobile enregistré par le caissier laisse le patient continuer vers le triage et le médecin avant le contrôle d'une seconde personne",1,0,1),
+   SettingSpec.number("services_accept_unverified_transfer","A transfer or mobile payment recorded by the cashier lets the laboratory, imaging, the pharmacy and the procedures go on before a second person has checked it",
+    "Un virement ou paiement mobile enregistré par le caissier laisse le laboratoire, l'imagerie, la pharmacie et les actes continuer avant le contrôle d'une seconde personne",1,0,1),
+   SettingSpec.number("transaction_number_min_length","Shortest transaction number accepted for a payment that is not cash",
+    "Longueur minimale du numéro de transaction d'un paiement autre qu'en espèces",6,1,40),
    // Inpatient folios (FolioService, V499). Bed days: one per patient per hospital day whose census time (local hour of the facility) the stay
    // covers; the usual midnight census ships. A stay that never crosses a census (day case) is charged one day when the hospital keeps the minimum.
    SettingSpec.number("bed_day_census_hour","Hour of the day (facility time, 0 = midnight) at which admitted patients are counted for the bed-day charge",
     "Heure de la journée (heure de l'établissement, 0 = minuit) à laquelle les patients hospitalisés sont comptés pour la journée d'hospitalisation",0,0,23),
    // Deposits (DepositService, V511): a folio is closed only once what the patient left on deposit is applied to a bill or given back.
-   SettingSpec.number("account_close_requires_deposits_settled","Refuse to close a patient account while a deposit still holds money (1 = yes, 0 = no)",
-    "Refuser de clôturer un compte patient tant qu'un dépôt détient encore de l'argent (1 = oui, 0 = non)",1,0,1),
+   SettingSpec.number("account_close_requires_deposits_settled","Refuse to close a patient account while a deposit still holds money",
+    "Refuser de clôturer un compte patient tant qu'un dépôt détient encore de l'argent",1,0,1),
    // Supplier bills (ExpenseService, V512): an approved bill is recognised in the books at approval (Dr expense / Cr supplier
    // payable SYSCOHADA 4011); paying then settles the payable. 0 keeps the legacy single posting at payment.
-   SettingSpec.number("expense_accrual_on_approve","Recognise a supplier bill in the books when it is approved, not only when paid (1 = yes, 0 = no)",
-    "Constater une facture fournisseur dans les livres dès son approbation, et pas seulement au paiement (1 = oui, 0 = non)",1,0,1),
+   SettingSpec.number("expense_accrual_on_approve","Recognise a supplier bill in the books when it is approved, not only when paid",
+    "Constater une facture fournisseur dans les livres dès son approbation, et pas seulement au paiement",1,0,1),
    // Supplier bills (ExpenseService, V1280): VAT rate, own VAT on a bill, and which bills a cashier sees. Reconciliations (LedgerReportService, V1281).
    SettingSpec.number("expense_vat_rate_bp","VAT rate of supplier bills, in hundredths of a percent (1925 = 19.25%)",
     "Taux de TVA des factures fournisseurs, en centièmes de pour cent (1925 = 19,25 %)",1925,0,10000),
-   SettingSpec.number("expense_allow_custom_vat","Allow a supplier bill to carry its own VAT (1 = yes, 0 = no)",
-    "Autoriser une TVA propre à la facture fournisseur (1 = oui, 0 = non)",1,0,1),
+   SettingSpec.number("expense_allow_custom_vat","Allow a supplier bill to carry its own VAT",
+    "Autoriser une TVA propre à la facture fournisseur",1,0,1),
    SettingSpec.choice("expense_cashier_can_list","Supplier bills a cashier can see: all, only their own, or none",
     "Factures fournisseurs visibles par un caissier : toutes, seulement les siennes, ou aucune","ALL","ALL","OWN","NONE"),
-   SettingSpec.number("reconciliation_statement_at_start","Ask for the statement balance when a reconciliation is started (1 = yes, 0 = when it is closed)",
-    "Demander le solde du relevé au début du rapprochement (1 = oui, 0 = à la clôture)",0,0,1),
+   SettingSpec.number("reconciliation_statement_at_start","Ask for the statement balance when a reconciliation is started (otherwise when it is closed)",
+    "Demander le solde du relevé au début du rapprochement (sinon à la clôture)",0,0,1),
    // Owner decision 21 December 2026 ("make that configurable, we will no longer hardcode critical decisions"): the finance manager's
    // money buttons of drawing 1 (New bill, New reconciliation, Propose new, Change settings). The job holds the rights; each is also a
    // hospital setting, shipped ON as drawn. At 0 the server refuses a finance manager (marker m19:finance_manager) even holding the right.
-   SettingSpec.number("finance_manager_may_create_bill","The finance manager may record a supplier bill (New bill) (1 = yes, 0 = no)",
-    "Le responsable financier peut enregistrer une facture fournisseur (Nouvelle facture) (1 = oui, 0 = non)",1,0,1),
-   SettingSpec.number("finance_manager_may_reconcile","The finance manager may start and close a bank reconciliation (1 = yes, 0 = no)",
-    "Le responsable financier peut ouvrir et clôturer un rapprochement bancaire (1 = oui, 0 = non)",1,0,1),
-   SettingSpec.number("finance_manager_may_propose_price","The finance manager may propose a new price-list or billing setup entry (Propose new) (1 = yes, 0 = no)",
-    "Le responsable financier peut proposer une nouvelle entrée de tarif ou de paramétrage (Proposer) (1 = oui, 0 = non)",1,0,1),
-   SettingSpec.number("finance_manager_may_change_settings","The finance manager may change the billing settings (Change settings) (1 = yes, 0 = no)",
-    "Le responsable financier peut modifier les paramètres de facturation (Modifier les paramètres) (1 = oui, 0 = non)",1,0,1),
+   SettingSpec.number("finance_manager_may_create_bill","The finance manager may record a supplier bill (New bill)",
+    "Le responsable financier peut enregistrer une facture fournisseur (Nouvelle facture)",1,0,1),
+   SettingSpec.number("finance_manager_may_reconcile","The finance manager may start and close a bank reconciliation",
+    "Le responsable financier peut ouvrir et clôturer un rapprochement bancaire",1,0,1),
+   SettingSpec.number("finance_manager_may_propose_price","The finance manager may propose a new price-list or billing setup entry (Propose new)",
+    "Le responsable financier peut proposer une nouvelle entrée de tarif ou de paramétrage (Proposer)",1,0,1),
+   SettingSpec.number("finance_manager_may_change_settings","The finance manager may change the billing settings (Change settings)",
+    "Le responsable financier peut modifier les paramètres de facturation (Modifier les paramètres)",1,0,1),
    // An unpaid inpatient's discharge waits for the cashier (DischargeClearance, V1325; owner decision, 22 December 2026). Whether it waits at all is the
    // ward's rule discharge.payment_before_bed_release (clinical-core V1231).
    SettingSpec.codes("discharge_release_jobs","Jobs that may let a patient who cannot pay leave","Postes pouvant laisser sortir un patient qui ne peut pas payer",48,Set.of(),
     "JOB_HOSPITAL_DIRECTOR","Hospital director","Directeur de l'hôpital","JOB_FINANCE_MANAGER","Finance manager","Responsable financier"),
    // Nobody who may release an unpaid patient is on duty at night: during these hours the ward does it, with a reason that is kept. The debt stays owed.
-   SettingSpec.number("discharge_night_release","At night the ward may let an unpaid patient leave, with a written reason; the debt stays owed (1 = yes, 0 = no)",
-    "La nuit, le service peut laisser sortir un patient qui n'a pas payé, avec un motif écrit ; la somme reste due (1 = oui, 0 = non)",1,0,1),
+   SettingSpec.number("discharge_night_release","At night the ward may let an unpaid patient leave, with a written reason; the debt stays owed",
+    "La nuit, le service peut laisser sortir un patient qui n'a pas payé, avec un motif écrit ; la somme reste due",1,0,1),
    SettingSpec.number("discharge_night_release_from_hour","From this hour the ward may let an unpaid patient leave, with a written reason (facility time; the same hour in both settings = never)",
     "À partir de cette heure, le service peut laisser sortir un patient qui n'a pas payé, avec un motif écrit (heure de l'établissement ; la même heure aux deux paramètres = jamais)",20,0,23),
    SettingSpec.number("discharge_night_release_until_hour","Until this hour the ward may let an unpaid patient leave, with a written reason (facility time)",
     "Jusqu'à cette heure, le service peut laisser sortir un patient qui n'a pas payé, avec un motif écrit (heure de l'établissement)",7,0,23),
-   SettingSpec.number("finance_lists_night_releases","Finance and billing see the list of patients who left unpaid at night (1 = yes, 0 = no)",
-    "Les finances et la facturation voient la liste des patients sortis la nuit sans payer (1 = oui, 0 = non)",1,0,1),
-   SettingSpec.number("discharge_waits_for_unpriced_services","The bed of a patient who leaves waits while services of the stay have no price yet (1 = yes, 0 = no)",
-    "Le lit d'un patient sortant attend tant que des prestations du séjour n'ont pas de prix (1 = oui, 0 = non)",1,0,1),
-   SettingSpec.number("discharge_accepts_unverified_transfer","A transfer or mobile payment recorded by the cashier ends the wait at discharge before a second person has checked it (1 = yes, 0 = no)",
-    "Un virement ou paiement mobile enregistré par le caissier met fin à l'attente de sortie avant le contrôle d'une seconde personne (1 = oui, 0 = non)",1,0,1),
-   SettingSpec.number("bed_day_minimum_one","Charge one bed day for a stay that ends before the first census (1 = yes, 0 = no)",
-    "Facturer une journée pour un séjour terminé avant le premier comptage (1 = oui, 0 = non)",1,0,1),
+   SettingSpec.number("finance_lists_night_releases","Finance and billing see the list of patients who left unpaid at night",
+    "Les finances et la facturation voient la liste des patients sortis la nuit sans payer",1,0,1),
+   SettingSpec.number("discharge_waits_for_unpriced_services","The bed of a patient who leaves waits while services of the stay have no price yet",
+    "Le lit d'un patient sortant attend tant que des prestations du séjour n'ont pas de prix",1,0,1),
+   SettingSpec.number("discharge_accepts_unverified_transfer","A transfer or mobile payment recorded by the cashier ends the wait at discharge before a second person has checked it",
+    "Un virement ou paiement mobile enregistré par le caissier met fin à l'attente de sortie avant le contrôle d'une seconde personne",1,0,1),
+   SettingSpec.number("bed_day_minimum_one","Charge one bed day for a stay that ends before the first census",
+    "Facturer une journée pour un séjour terminé avant le premier comptage",1,0,1),
    // Medicines are charged at pharmacy dispense (shipped). A hospital that charges at the bedside instead turns eMAR dose billing on, and maps
    // only one of the two, so a medicine is never charged twice.
-   SettingSpec.number("emar_dose_billing","Charge each medicine dose given on the ward (eMAR) (1 = yes, 0 = no: medicines are charged at pharmacy dispense)",
-    "Facturer chaque dose administrée dans le service (eMAR) (1 = oui, 0 = non : les médicaments sont facturés à la délivrance)",0,0,1),
+   SettingSpec.number("emar_dose_billing","Charge each medicine dose given on the ward (eMAR) (if not, medicines are charged at pharmacy dispense)",
+    "Facturer chaque dose administrée dans le service (eMAR) (sinon, les médicaments sont facturés à la délivrance)",0,0,1),
    // Which recorded ward rounds are a billable visit. Ships with the physician round; nursing safety rounds are not billed unless the hospital adds them.
    SettingSpec.codes("billable_ward_round_types","Ward round types that are charged as a visit","Types de visites de service facturées",20,Set.of(),
     "PHYSICIAN_ROUND","Physician round","Visite médicale"),
@@ -203,12 +232,12 @@ public final class FacilitySettings {
    SettingSpec.codes("discount_reasons","Reasons offered for a discount","Motifs proposés pour une remise",24,Set.of("OTHER"),
     "SOCIAL_CASE","Social case","Cas social","HOSPITAL_STAFF","Hospital staff","Personnel de l'hôpital","BILLING_ERROR","Billing error","Erreur de facturation","OTHER","Other","Autre"),
    // Drawn "Credit or exemption": no limit and no end date are asked; the balance and the default number of days are sent. 1 asks both.
-   SettingSpec.number("coverage_ask_limit_and_end_date","Ask for a limit and an end date when credit or exemption is requested at the cashier desk (1 = yes, 0 = no)",
-    "Demander un plafond et une date de fin pour un crédit ou une exonération à la caisse (1 = oui, 0 = non)",0,0,1),
+   SettingSpec.number("coverage_ask_limit_and_end_date","Ask for a limit and an end date when credit or exemption is requested at the cashier desk",
+    "Demander un plafond et une date de fin pour un crédit ou une exonération à la caisse",0,0,1),
    SettingSpec.number("coverage_default_days","Days a credit or exemption asked at the cashier desk stays valid when no end date is asked",
     "Jours de validité d'un crédit ou d'une exonération demandé à la caisse sans date de fin",30,1,366),
-   SettingSpec.number("shift_show_move_money","Show Move money on My shift as well as in the ledger (1 = yes, 0 = no)",
-    "Afficher Virement interne sur Mon poste en plus du grand livre (1 = oui, 0 = non)",0,0,1),
+   SettingSpec.number("shift_show_move_money","Show Move money on My shift as well as in the ledger",
+    "Afficher Virement interne sur Mon poste en plus du grand livre",0,0,1),
    // Drawn "Move money" fee: the ledger account (SYSCOHADA 631 "Frais bancaires" ships) that takes a bank or mobile-money fee charged on a transfer.
    SettingSpec.number("bank_charges_account","Ledger account number that takes bank and mobile-money fees on a transfer",
     "Numéro du compte qui reçoit les frais bancaires et de mobile money d'un transfert",631,1,99_999_999),
@@ -264,12 +293,15 @@ public final class FacilitySettings {
     "RS","Income tax [89]","Impôts sur le résultat [89]")));
   m.put("M21",List.of(
    // Who confirms the papers of a delivery and its invoice (V1399, RecordsOfficeProof). Off: the person who holds the right to the step.
-   SettingSpec.number("delivery_proof_by_records_office","The records office confirms the delivery papers and the invoice before a purchase moves on (1 = yes, 0 = no: the person who receives or matches does)","Le bureau des documents confirme le bon de livraison et la facture avant la suite d'un achat (1 = oui, 0 = non : la personne qui réceptionne ou rapproche le fait)",0,0,1),
+   SettingSpec.number("delivery_proof_by_records_office","The records office confirms the delivery papers and the invoice before a purchase moves on (if not, the person who receives or matches does)","Le bureau des documents confirme le bon de livraison et la facture avant la suite d'un achat (sinon, la personne qui réceptionne ou rapproche le fait)",0,0,1),
    // Supplier payments (V1327): the usual three-way match before a payment is recorded, by someone who neither asked for nor received the goods.
-   SettingSpec.number("supplier_payment_needs_match","A supplier is paid only after order, delivery and invoice are matched (1 = yes, 0 = no)",
-    "Un fournisseur n'est payé qu'après le rapprochement de la commande, de la livraison et de la facture (1 = oui, 0 = non)",1,0,1),
-   SettingSpec.number("supplier_payment_separate_people","The person who asked for or received the goods does not record the payment (1 = yes, 0 = no)",
-    "La personne qui a demandé ou reçu les marchandises n'enregistre pas le paiement (1 = oui, 0 = non)",1,0,1),
+   SettingSpec.number("supplier_payment_needs_match","A supplier is paid only after order, delivery and invoice are matched",
+    "Un fournisseur n'est payé qu'après le rapprochement de la commande, de la livraison et de la facture",1,0,1),
+   // Match and payment of a supplier's invoice (V1741). Shipped 1; changed by two people (TWO_PERSON_KEYS).
+   SettingSpec.number("supplier_invoice_needs_second_person","A supplier's invoice is matched and paid by other people than those who asked for the goods or recorded the invoice (if not, the same person may)",
+    "La facture d'un fournisseur est rapprochée et payée par d'autres personnes que celles qui ont demandé les marchandises ou saisi la facture (sinon, la même personne peut le faire)",1,0,1),
+   SettingSpec.number("supplier_payment_separate_people","The person who asked for or received the goods does not record the payment",
+    "La personne qui a demandé ou reçu les marchandises n'enregistre pas le paiement",1,0,1),
    SettingSpec.codes("return_reasons","Reasons for a return to supplier","Motifs de retour au fournisseur",16,Set.of(),
     "DAMAGED","Damaged","Endommagé","WRONG_ITEM","Wrong item","Article erroné","EXCESS","Excess","Excédent","QUALITY","Quality","Qualité","OTHER","Other","Autre"),
    SettingSpec.codes("supplier_document_kinds","Supplier document types","Types de documents fournisseur",24,Set.of(),
@@ -284,14 +316,25 @@ public final class FacilitySettings {
    SettingSpec.number("delivery_on_time_grace_days","Days after the due delivery date that a delivery still counts as on time","Jours après la date de livraison prévue pendant lesquels une livraison compte encore à temps",0,0,60),
    // Drawn procurement forms (V980): approvals are made by a second person unless the hospital allows one person (stamped on each row).
    // Off until a hospital keeps budgets: an order then goes out without one and is marked so. A budget that exists is always respected.
-   SettingSpec.number("order_needs_budget","An order needs a budget of the department that pays (1 = yes, 0 = no: without a budget the order goes out and is marked)",
-    "Une commande exige un budget du service qui paie (1 = oui, 0 = non : sans budget la commande part et est signalée)",0,0,1),
-   SettingSpec.number("procurement_forms_single_person_allowed","One person may record and approve the same procurement form (1 = yes, 0 = no: a second person approves)",
-    "Une même personne peut saisir et approuver le même formulaire d'achat (1 = oui, 0 = non : une seconde personne approuve)",0,0,1),
-   SettingSpec.number("supplier_approval_opens_orders","Approving a supplier makes it available for orders (1 = yes, 0 = no: a separate qualification proof is also needed)","L'approbation d'un fournisseur l'ouvre aux commandes (1 = oui, 0 = non : une preuve de qualification distincte est aussi nécessaire)",1,0,1),
-   SettingSpec.number("supplier_approval_needs_valid_documents","Refuse to approve a supplier whose documents have expired (1 = yes, 0 = no)","Refuser d'approuver un fournisseur dont les documents sont expirés (1 = oui, 0 = non)",1,0,1),
-   SettingSpec.number("supplier_change_confirmation","A change to a supplier's details waits for a second person's confirmation (1 = yes, 0 = no)",
-    "Une modification des coordonnées d'un fournisseur attend la confirmation d'une seconde personne (1 = oui, 0 = non)",1,0,1),
+   SettingSpec.number("order_needs_budget","An order needs a budget of the department that pays (if not, without a budget the order goes out and is marked)",
+    "Une commande exige un budget du service qui paie (sinon, sans budget la commande part et est signalée)",0,0,1),
+   SettingSpec.number("procurement_forms_single_person_allowed","One person may record and approve the same procurement form (if not, a second person approves)",
+    "Une même personne peut saisir et approuver le même formulaire d'achat (sinon, une seconde personne approuve)",0,0,1),
+   SettingSpec.number("supplier_approval_opens_orders","Approving a supplier makes it available for orders (if not, a separate qualification proof is also needed)","L'approbation d'un fournisseur l'ouvre aux commandes (sinon, une preuve de qualification distincte est aussi nécessaire)",1,0,1),
+   SettingSpec.number("supplier_approval_needs_valid_documents","Refuse to approve a supplier whose documents have expired","Refuser d'approuver un fournisseur dont les documents sont expirés",1,0,1),
+   SettingSpec.number("supplier_change_confirmation","A change to a supplier's details waits for a second person's confirmation",
+    "Une modification des coordonnées d'un fournisseur attend la confirmation d'une seconde personne",1,0,1),
+   // Shipped 1, as the service always asked (SecondPerson, V1725 to V1727, V1730, V1731); PostgreSQL reads the same values.
+   SettingSpec.number("purchasing_rules_need_second_person","The purchasing lists and the buying policy are put in force by another person than the one who proposed them (if not, the same person may)",
+    "Les listes d'achat et la politique d'achat sont mises en vigueur par une autre personne que celle qui les a proposées (sinon, la même personne peut le faire)",1,0,1),
+   SettingSpec.number("requisition_approval_needs_second_person","A purchase request is approved or refused by another person than the one who asked (if not, the same person may)",
+    "Une demande d'achat est approuvée ou refusée par une autre personne que celle qui l'a faite (sinon, la même personne peut le faire)",1,0,1),
+   SettingSpec.number("two_signatures_need_second_person","The two signatures of a large purchase are given by two people (if not, one person may give both)",
+    "Les deux signatures d'un achat important sont données par deux personnes (sinon, une seule personne peut donner les deux)",1,0,1),
+   SettingSpec.number("supplier_approval_needs_second_person","A supplier, or a change to it, is approved by another person than the one who recorded it (if not, the same person may)",
+    "Un fournisseur, ou sa modification, est approuvé par une autre personne que celle qui l'a enregistré (sinon, la même personne peut le faire)",1,0,1),
+   SettingSpec.number("receipt_needs_second_person","Goods are received into stock by another person than the one who asked for or ordered them (if not, the same person may)",
+    "Les marchandises sont reçues en stock par une autre personne que celle qui les a demandées ou commandées (sinon, la même personne peut le faire)",1,0,1),
    SettingSpec.number("quotation_validity_days","Days a quotation entered on the comparison stays valid","Jours de validité d'un devis saisi dans la comparaison",30,1,365),
    // Two signatures (V1020): off by default (0, one approval is enough). A hospital that switches it on sets an amount (smallest currency
    // unit); a requisition above it needs a first signature by a second person. The value is stamped on each approval row and the database checks it.
@@ -309,7 +352,7 @@ public final class FacilitySettings {
    SettingSpec.number("donation_min_shelf_life_days","Minimum shelf life left when a donation is accepted (days)","Durée de vie restante minimale pour accepter un don (jours)",365,0,3650),
    // Receiving (drawn stock office): goods go to intake quarantine until inspected when the hospital keeps the check;
    // short-dated deliveries inside the minimum shelf life need a reason and a second person's approval.
-   SettingSpec.number("receipt_quarantine_on_receipt","Received goods wait in intake quarantine until inspected (1 = yes, 0 = no: accepted lots go straight to their bin)","Les marchandises reçues attendent en quarantaine d'entrée jusqu'à inspection (1 = oui, 0 = non)",1,0,1),
+   SettingSpec.number("receipt_quarantine_on_receipt","Received goods wait in intake quarantine until inspected (if not, accepted lots go straight to their bin)","Les marchandises reçues attendent en quarantaine d'entrée jusqu'à inspection",1,0,1),
    SettingSpec.number("receipt_min_shelf_life_days","Minimum shelf life left a delivery may arrive with without a reason and a second approval (days)","Durée de vie restante minimale à la livraison sans motif ni seconde approbation (jours)",90,0,3650),
    // Who accepts such a delivery (ShortDatedDelivery). Stamped on the receipt line; PostgreSQL checks the same rule (V1460).
    SettingSpec.choice("short_dated_acceptance","Who accepts a delivery that expires soon","Qui accepte une livraison qui périme bientôt",
@@ -322,14 +365,14 @@ public final class FacilitySettings {
     // Department stock requests (drawn stock office rules): whether the head of department approves a
     // request before the stock office sees it, whether the stock office approves it at all, and whether
     // the person who issued the stock may also confirm its receipt. Stamped on each request at submit.
-    SettingSpec.number("request_head_approval_required","Department head approves a stock request before the stock office sees it (1 = yes, 0 = no)",
-     "Le chef de service approuve une demande de stock avant le magasin (1 = oui, 0 = non)",0,0,1),
+    SettingSpec.number("request_head_approval_required","Department head approves a stock request before the stock office sees it",
+     "Le chef de service approuve une demande de stock avant le magasin",0,0,1),
     // Off until a hospital decides: with it on and no stores supervisor named yet, nobody could serve a department. A saved choice is kept.
-    SettingSpec.number("request_office_approval_required","Stock office approves a department stock request before picking (1 = yes, 0 = no: a submitted request goes straight to picking)",
-     "Le magasin approuve une demande de stock avant la préparation (1 = oui, 0 = non : la demande part directement en préparation)",0,0,1),
+    SettingSpec.number("request_office_approval_required","Stock office approves a department stock request before picking (if not, a submitted request goes straight to picking)",
+     "Le magasin approuve une demande de stock avant la préparation (sinon, la demande part directement en préparation)",0,0,1),
     // Who may ask for a unit without being added by hand: the people HR recorded in that department (StockRequestService.followDepartment).
-    SettingSpec.number("request_unit_from_department","A person's department in the staff register gives them its stock request unit (1 = yes, 0 = no: the stock office adds each person)",
-     "Le service inscrit au dossier du personnel donne à la personne son unité demandeuse de stock (1 = oui, 0 = non : le magasin ajoute chaque personne)",1,0,1),
+    SettingSpec.number("request_unit_from_department","A person's department in the staff register gives them its stock request unit (if not, the stock office adds each person)",
+     "Le service inscrit au dossier du personnel donne à la personne son unité demandeuse de stock (sinon, le magasin ajoute chaque personne)",1,0,1),
     // The stores request unit the Reception "Stock requests" page asks from (2026-12-20, AGENTS §4: never hardcoded). One code, the
     // first entry; the drawn department RECEPTION ships as the default. V1276 checks in PostgreSQL that the code is a request unit.
     SettingSpec.codes("reception_stock_unit","Stock request unit used by the Reception page (one code)","Service demandeur de stock utilisé par la page Accueil (un code)",32,Set.of(),
@@ -337,26 +380,46 @@ public final class FacilitySettings {
     // Units that may ask the stores for medicines (5-pharmacy.html draws the pharmacy only); V1289 reads the same row.
     SettingSpec.codes("medicine_request_units","Departments that may request medicines from the stores","Services pouvant demander des médicaments au magasin",32,Set.of(),
      "PHARMACY","Pharmacy","Pharmacie"),
-    SettingSpec.number("request_receipt_by_other_required","The person who issued stock cannot confirm its receipt (1 = yes, 0 = no)",
-     "La personne qui a servi le stock ne peut pas confirmer sa réception (1 = oui, 0 = non)",1,0,1),
+    // Shipped 1, as the service always asked (V1662, V1663); PostgreSQL reads the same values.
+    SettingSpec.number("adjustment_needs_second_person","A stock adjustment is decided by another person than the one who asked for it or counted (if not, the same person may)",
+     "Un ajustement de stock est décidé par une autre personne que celle qui l'a demandé ou qui a compté (sinon, la même personne peut le faire)",1,0,1),
+    // The same for the other steps of the stores (SecondPerson, V1720 to V1724, V1728, V1729).
+    SettingSpec.number("stock_count_needs_second_person","A stock count is checked and signed by another person than the one who counted (if not, the same person may)",
+     "Un inventaire est vérifié et signé par une autre personne que celle qui a compté (sinon, la même personne peut le faire)",1,0,1),
+    SettingSpec.number("stock_exit_needs_second_person","A donation, a loan or a disposal is decided by another person than the one who recorded it (if not, the same person may)",
+     "Un don, un prêt ou une destruction est décidé par une autre personne que celle qui l'a enregistré (sinon, la même personne peut le faire)",1,0,1),
+    SettingSpec.number("stock_hold_needs_second_person","A recall, a quarantine, a quality complaint or a count freeze is closed by another person than the one who opened it (if not, the same person may)",
+     "Un rappel, une quarantaine, une réclamation de qualité ou un gel d'inventaire est clôturé par une autre personne que celle qui l'a ouvert (sinon, la même personne peut le faire)",1,0,1),
+    SettingSpec.number("stock_excursion_needs_second_person","After a temperature out of range, a batch is decided on and released by another person than the one who held it (if not, the same person may)",
+     "Après un écart de température, un lot est décidé et libéré par une autre personne que celle qui l'a bloqué (sinon, la même personne peut le faire)",1,0,1),
+    SettingSpec.number("stock_month_needs_second_person","A closed month of the stores is signed by another person than the one who closed it (if not, the same person may)",
+     "Un mois clôturé du magasin est signé par une autre personne que celle qui l'a clôturé (sinon, la même personne peut le faire)",1,0,1),
+    SettingSpec.number("stock_check_needs_second_person","Goods held on arrival and returned goods are released by another person than the one who received or inspected them (if not, the same person may)",
+     "Les marchandises retenues à l'arrivée et les retours sont libérés par une autre personne que celle qui les a reçus ou contrôlés (sinon, la même personne peut le faire)",1,0,1),
+    SettingSpec.number("stock_request_needs_second_person","A department's stock request is decided by another person than the one who asked (if not, the same person may)",
+     "La demande de stock d'un service est décidée par une autre personne que celle qui l'a faite (sinon, la même personne peut le faire)",1,0,1),
+    SettingSpec.number("medicine_request_needs_second_person","A pharmacy request to the stores is answered by another person than the one who asked (if not, the same person may)",
+     "Une demande de la pharmacie au magasin reçoit la réponse d'une autre personne que le demandeur (sinon, la même personne peut le faire)",1,0,1),
+    SettingSpec.number("request_receipt_by_other_required","The person who issued stock cannot confirm its receipt",
+     "La personne qui a servi le stock ne peut pas confirmer sa réception",1,0,1),
     // Owner decision 21 Dec 2026: laboratory staff may request stock (drawn default on); StockRequestService refuses a LABORATORY request when 0.
     // Blocks of the stock office pages that the drawing does not have. The pages read these keys already; until now the service did not know them, so
     // a change was refused. The defaults are what the pages ship (StockOfficeShared.STOCK_DISPLAY).
-    SettingSpec.number("stock_show_other_screen_links","Stock pages show the link to the earlier screen where the same work can be done (1 = shown, 0 = hidden)",
-     "Les pages du magasin montrent le lien vers l'écran antérieur où le même travail se fait (1 = affiché, 0 = masqué)",0,0,1),
-    SettingSpec.number("stock_show_count_freeze","Stock counts page shows the freeze of stock movements during a count (1 = shown, 0 = hidden)",
-     "La page Inventaires montre le gel des mouvements pendant un inventaire (1 = affiché, 0 = masqué)",1,0,1),
-    SettingSpec.number("stock_show_count_plan","Stock counts page shows the cycle count plan by ABC and VEN class (1 = shown, 0 = hidden)",
-     "La page Inventaires montre le plan d'inventaire tournant par classe ABC et VEN (1 = affiché, 0 = masqué)",0,0,1),
-    SettingSpec.number("stock_show_batch_quick_actions","Batches and expiry shows Use first and Dispose on each batch row (1 = shown, 0 = hidden)",
-     "Lots et péremption montre À utiliser en premier et Détruire sur chaque lot (1 = affiché, 0 = masqué)",0,0,1),
-    SettingSpec.number("stock_show_expiry_windows","Batches and expiry shows the number of batches expiring within 30, 90 and 180 days (1 = shown, 0 = hidden)",
-     "Lots et péremption montre le nombre de lots qui périment sous 30, 90 et 180 jours (1 = affiché, 0 = masqué)",0,0,1),
-    SettingSpec.number("stock_show_send_to_finance","Stock ledger shows Send to finance, which posts the closed month's stores journal (1 = shown, 0 = hidden)",
-     "Le registre des stocks montre Envoyer à la comptabilité, qui transmet le journal du mois clôturé (1 = affiché, 0 = masqué)",0,0,1),
+    SettingSpec.number("stock_show_other_screen_links","Stock pages show the link to the earlier screen where the same work can be done",
+     "Les pages du magasin montrent le lien vers l'écran antérieur où le même travail se fait",0,0,1),
+    SettingSpec.number("stock_show_count_freeze","Stock counts page shows the freeze of stock movements during a count",
+     "La page Inventaires montre le gel des mouvements pendant un inventaire",1,0,1),
+    SettingSpec.number("stock_show_count_plan","Stock counts page shows the cycle count plan by ABC and VEN class",
+     "La page Inventaires montre le plan d'inventaire tournant par classe ABC et VEN",0,0,1),
+    SettingSpec.number("stock_show_batch_quick_actions","Batches and expiry shows Use first and Dispose on each batch row",
+     "Lots et péremption montre À utiliser en premier et Détruire sur chaque lot",0,0,1),
+    SettingSpec.number("stock_show_expiry_windows","Batches and expiry shows the number of batches expiring within 30, 90 and 180 days",
+     "Lots et péremption montre le nombre de lots qui périment sous 30, 90 et 180 jours",0,0,1),
+    SettingSpec.number("stock_show_send_to_finance","Stock ledger shows Send to finance, which posts the closed month's stores journal",
+     "Le registre des stocks montre Envoyer à la comptabilité, qui transmet le journal du mois clôturé",0,0,1),
     // The key was "m22.laboratory.mayRequestStock": the table takes only small letters, digits and underscores (V200), so it could never be saved.
-    SettingSpec.number("laboratory_may_request_stock","Laboratory staff may raise stock requests (1 = yes, 0 = no)",
-     "Le personnel du laboratoire peut faire des demandes de stock (1 = oui, 0 = non)",1,0,1),
+    SettingSpec.number("laboratory_may_request_stock","Laboratory staff may raise stock requests",
+     "Le personnel du laboratoire peut faire des demandes de stock",1,0,1),
     // Stores journal posted to finance (StockOfficeCommandsService, V661). Account numbers ship with the SYSCOHADA (revised 2017) chart used in
     // Cameroon; the hospital's accountant confirms them at installation. The journal of a month is posted once, only after the period is closed.
     SettingSpec.number("stores_journal_inventory_account","Stores journal: stock account (SYSCOHADA 32, other supplies)","Journal du magasin : compte de stock (SYSCOHADA 32, autres approvisionnements)",32,1,99_999_999),
@@ -364,27 +427,27 @@ public final class FacilitySettings {
     SettingSpec.number("stores_journal_consumption_account","Stores journal: consumption by departments (SYSCOHADA 6033, change in stock of other supplies)","Journal du magasin : consommation des services (SYSCOHADA 6033, variation des stocks d'autres approvisionnements)",6033,1,99_999_999),
     SettingSpec.number("stores_journal_write_off_account","Stores journal: stock written off, disposed of or lost (SYSCOHADA 6588)","Journal du magasin : stock sorti, détruit ou perdu (SYSCOHADA 6588)",6588,1,99_999_999),
     SettingSpec.number("stores_journal_adjustment_gain_account","Stores journal: stock found on count (SYSCOHADA 7588)","Journal du magasin : stock retrouvé à l'inventaire (SYSCOHADA 7588)",7588,1,99_999_999),
-    SettingSpec.number("retire_with_stock_allowed","Allow an item, store or bin to be taken out of use while stock remains (1 = yes, what remains is used up, returned or written off; 0 = no, it must be at zero first)","Permettre de retirer un article, un magasin ou un casier alors qu'il reste du stock (1 = oui, le reste est épuisé, retourné ou sorti ; 0 = non, il doit être à zéro)",0,0,1),
-    SettingSpec.number("stores_journal_requires_signed_period","Post the stores journal only after the closed month is signed by a second person (1 = yes, 0 = no: closing is enough)","N'envoyer le journal du magasin qu'après la signature du mois clôturé par une seconde personne (1 = oui, 0 = non : la clôture suffit)",1,0,1),
+    SettingSpec.number("retire_with_stock_allowed","Allow an item, store or bin to be taken out of use while stock remains (if so, what remains is used up, returned or written off; if not, it must be at zero first)","Permettre de retirer un article, un magasin ou un casier alors qu'il reste du stock (si oui, le reste est épuisé, retourné ou sorti ; sinon, il doit être à zéro)",0,0,1),
+    SettingSpec.number("stores_journal_requires_signed_period","Post the stores journal only after the closed month is signed by a second person (if not, closing is enough)","N'envoyer le journal du magasin qu'après la signature du mois clôturé par une seconde personne (sinon, la clôture suffit)",1,0,1),
     // Reasons recorded against what a ward used above or below its expected consumption (drawn ward consumption page).
     SettingSpec.codes("ward_consumption_reasons","Reasons recorded for a ward's consumption variance","Motifs enregistrés pour un écart de consommation d'un service",24,Set.of(),
      "MORE_PATIENTS","More patients than usual","Plus de patients que d'habitude","WASTAGE","Wastage","Gaspillage","STOCK_KEPT_ON_WARD","Stock kept on the ward","Stock gardé dans le service",
      "RECORDING_ERROR","Recording error","Erreur d'enregistrement","OTHER","Other","Autre"),
     // Drawn stock office forms (StockOfficeFormsService, V900): counts, adjustments, urgent issues, balance checks, reconciliations and
     // destruction are signed or witnessed by a second person. A small facility may let one person do both (audited setting, stamped per row).
-    SettingSpec.number("stock_forms_single_person_allowed","One person may record and sign the same stock office form (1 = yes, 0 = no: a second person signs or witnesses)",
-     "Une même personne peut enregistrer et signer un formulaire du magasin (1 = oui, 0 = non : une seconde personne signe ou témoigne)",0,0,1),
+    SettingSpec.number("stock_forms_single_person_allowed","One person may record and sign the same stock office form (if not, a second person signs or witnesses)",
+     "Une même personne peut enregistrer et signer un formulaire du magasin (sinon, une seconde personne signe ou témoigne)",0,0,1),
     // Closing a batch recall (StockOfficeService.closeRecall). As drawn, a recall is open until every department that received the batch has answered.
-    SettingSpec.number("recall_answers_required_to_close","A recall is closed only after every department that received the batch has answered (1 = yes, 0 = no)",
-     "Un rappel n'est clôturé qu'après la réponse de chaque service ayant reçu le lot (1 = oui, 0 = non)",1,0,1),
+    SettingSpec.number("recall_answers_required_to_close","A recall is closed only after every department that received the batch has answered",
+     "Un rappel n'est clôturé qu'après la réponse de chaque service ayant reçu le lot",1,0,1),
     // A recalled batch does not go back on the shelf by closing the record: it leaves by disposal or return to the supplier first.
-    SettingSpec.number("recall_close_releases_stock","Closing a recall puts the stock still held back into use (1 = yes, 0 = no: it must first be destroyed or returned to the supplier)",
-     "La clôture d'un rappel remet en service le stock encore bloqué (1 = oui, 0 = non : il doit d'abord être détruit ou retourné au fournisseur)",0,0,1)));
+    SettingSpec.number("recall_close_releases_stock","Closing a recall puts the stock still held back into use (if not, it must first be destroyed or returned to the supplier)",
+     "La clôture d'un rappel remet en service le stock encore bloqué (sinon, il doit d'abord être détruit ou retourné au fournisseur)",0,0,1)));
   m.put("M23",List.of(
    // Who confirms the inspection of a repair (V1399, RecordsOfficeProof). Off: the person who holds the right to the step.
-   SettingSpec.number("repair_proof_by_records_office","The records office confirms the inspection before a repair is finished, verified or the equipment returns to service (1 = yes, 0 = no: the person who does the step does)","Le bureau des documents confirme l'inspection avant la fin ou la vérification d'une réparation ou la remise en service (1 = oui, 0 = non : la personne qui fait l'étape le fait)",0,0,1),
+   SettingSpec.number("repair_proof_by_records_office","The records office confirms the inspection before a repair is finished, verified or the equipment returns to service (if not, the person who does the step does)","Le bureau des documents confirme l'inspection avant la fin ou la vérification d'une réparation ou la remise en service (sinon, la personne qui fait l'étape le fait)",0,0,1),
    // Who confirms the first inspection of new equipment (V1640, RecordsOfficeProof). Off: the technician, by the reference of the tests.
-   SettingSpec.number("commissioning_proof_by_records_office","The records office confirms the inspection before new equipment is put into service (1 = yes, 0 = no: the technician who records the tests does)","Le bureau des documents confirme l'inspection avant la mise en service d'un nouvel équipement (1 = oui, 0 = non : le technicien qui enregistre les essais le fait)",0,0,1),
+   SettingSpec.number("commissioning_proof_by_records_office","The records office confirms the inspection before new equipment is put into service (if not, the technician who records the tests does)","Le bureau des documents confirme l'inspection avant la mise en service d'un nouvel équipement (sinon, le technicien qui enregistre les essais le fait)",0,0,1),
    SettingSpec.codes("facility_categories","Facility request categories","Catégories de demande d'installation",32,Set.of(),
     "ELECTRICAL","Electrical","Électricité","PLUMBING","Plumbing","Plomberie","HVAC","Heating, ventilation and cooling","Chauffage, ventilation et climatisation",
     "MEDICAL_GAS","Medical gas","Gaz médicaux","STRUCTURAL","Structural","Bâtiment","CLEANING","Cleaning","Nettoyage","OTHER","Other","Autre"),
@@ -399,30 +462,45 @@ public final class FacilitySettings {
     "SUPPLIER_REPORT","Supplier report","Rapport du fournisseur","ENGINEER_CERTIFICATE","Engineer certificate","Certificat de l'ingénieur",
     "MANUFACTURER_BULLETIN","Manufacturer bulletin","Bulletin du fabricant"),
    SettingSpec.number("planner_horizon_days","Days ahead that maintenance is planned","Jours de planification de la maintenance",30,1,365),
-   SettingSpec.number("planner_stale_minutes","Minutes without a planner run before it is shown as stale","Minutes sans planification avant l'état périmé",120,1,1440)));
+   SettingSpec.number("planner_stale_minutes","Minutes without a planner run before it is shown as stale","Minutes sans planification avant l'état périmé",120,1,1440),
+   // Who approves a plan or an interval, and who closes planned work (V1702). The verification of a repair always needs another person.
+   SettingSpec.number("maintenance_plan_needs_second_person","A maintenance plan or interval is approved by another person than the one who wrote it (if not, the same person may)",
+    "Un plan ou un intervalle de maintenance est approuvé par une autre personne que celle qui l'a écrit (sinon, la même personne peut le faire)",1,0,1),
+   SettingSpec.number("planned_work_needs_second_person","Planned maintenance is closed by another person than the one who started or did the work (if not, the same person may)",
+    "Une maintenance prévue est clôturée par une autre personne que celle qui a lancé ou fait le travail (sinon, la même personne peut le faire)",1,0,1),
+   // These two protect patients: a change needs a reason and a second person (TWO_PERSON_KEYS). Stamped on the row by V1704.
+   SettingSpec.number("safety_hold_needs_second_person","A safety hold on equipment is released by another person than the one who placed it (if not, the same person may)",
+    "Un blocage de sécurité d'un équipement est levé par une autre personne que celle qui l'a posé (sinon, la même personne peut le faire)",1,0,1),
+   SettingSpec.number("repair_check_needs_second_person","A repair is verified by another person than the one who did or opened it (if not, the same person may)",
+    "Une réparation est vérifiée par une autre personne que celle qui l'a faite ou ouverte (sinon, la même personne peut le faire)",1,0,1)));
   m.put("M25",List.of(
+   SettingSpec.number("trip_cost_needs_second_person","The cost of a trip is approved by another person than the one who recorded it (if not, the same person may)",
+    "Le coût d'un trajet est approuvé par une autre personne que celle qui l'a enregistré (sinon, la même personne peut le faire)",1,0,1),
    SettingSpec.number("position_stale_minutes","Minutes before a vehicle position is shown as stale","Minutes avant qu'une position soit signalée périmée",15,1,1440),
    SettingSpec.number("position_max_age_minutes","Oldest vehicle position accepted from the tracker, in minutes","Âge maximal d'une position acceptée, en minutes",1440,5,1440),
    SettingSpec.codes("exception_kinds","Trip exception types","Types d'incident de trajet",24,Set.of("DELAY","CANCELLATION_REQUEST","ESCALATION"),
     "DELAY","Delay","Retard","VEHICLE_ISSUE","Vehicle issue","Problème de véhicule","CANCELLATION_REQUEST","Cancellation request","Demande d'annulation",
     "ESCALATION","Escalation","Escalade","OTHER","Other","Autre"),
    // Drawn transport registers (TransportRegisterService, V920): may one person take a second-person step (default 0 = no, four eyes).
-   SettingSpec.number("register_single_person_allowed","One person may take the second-person steps of the drawn transport registers (1 = yes, 0 = no)",
-    "Une seule personne peut faire les étapes à deux personnes des registres de transport dessinés (1 = oui, 0 = non)",0,0,1),
-   // Delays and exceptions: who escalated (or reported) an escalated delay may also resolve it, unless the hospital asks for a second person (default 0 = off).
-   SettingSpec.number("escalated_delay_second_person","A second person resolves an escalated delay (1 = yes, 0 = no)",
-    "Une seconde personne résout un retard escaladé (1 = oui, 0 = non)",0,0,1),
+   SettingSpec.number("register_single_person_allowed","One person may take the second-person steps of the transport registers",
+    "Une seule personne peut faire les étapes à deux personnes des registres de transport",0,0,1),
+   // Delays and exceptions: who escalated (or reported) an escalated delay may also resolve it, unless the hospital asks for a second person (default 0 = off). The trip screen follows it too (V1701).
+   SettingSpec.number("escalated_delay_second_person","A second person resolves an escalated delay",
+    "Une seconde personne résout un retard escaladé",0,0,1),
    // Drawing 17 settings: when a hospital sets this to 1, a dispatch (assign a1) needs the vehicle check reference (default 0 = off; V1270 stamps it on the step).
-   SettingSpec.number("vehicle_check_before_dispatch","Vehicle check needed before dispatch (1 = yes, 0 = no)",
-    "Contrôle du véhicule exigé avant le départ (1 = oui, 0 = non)",0,0,1),
-   SettingSpec.number("refuse_unfit_vehicle","Refuse to dispatch a vehicle out of service or with an unfixed fault (1 = yes, 0 = no)",
-    "Refuser le départ d'un véhicule hors service ou avec une panne non réparée (1 = oui, 0 = non)",1,0,1),
+   SettingSpec.number("vehicle_check_before_dispatch","Vehicle check needed before dispatch",
+    "Contrôle du véhicule exigé avant le départ",0,0,1),
+   SettingSpec.number("refuse_unfit_vehicle","Refuse to dispatch a vehicle out of service or with an unfixed fault",
+    "Refuser le départ d'un véhicule hors service ou avec une panne non réparée",1,0,1),
    SettingSpec.number("vehicle_check_valid_hours","Hours a signed vehicle check stays valid for dispatch",
     "Heures de validité d'un contrôle du véhicule signé pour le départ",24,1,168),
+   // The way out of the vehicle rules for a trip nobody said is planned (V1700): the reason and the person who sent it are kept.
+   SettingSpec.number("emergency_leaves_with_reason","In an emergency, a vehicle that is not fit may leave with a written reason (if not, it never leaves)",
+    "En urgence, un véhicule non conforme peut partir avec un motif écrit (sinon, il ne part jamais)",1,0,1),
    // Patient consent and acceptance of the receiving hospital before a patient is handed over. Off by default: both proofs
    // can only come from an outside system, so without one nobody could hand over. Stamped on the trip and read by the database (V1329).
-   SettingSpec.number("transport_handover_check","A patient is handed over only with their consent and the receiving hospital's acceptance (1 = yes, 0 = no)",
-    "Un patient n'est remis qu'avec son consentement et l'acceptation de l'hôpital receveur (1 = oui, 0 = non)",0,0,1)));
+   SettingSpec.number("transport_handover_check","A patient is handed over only with their consent and the receiving hospital's acceptance",
+    "Un patient n'est remis qu'avec son consentement et l'acceptation de l'hôpital receveur",0,0,1)));
   // M14 theatre sterilisation (M14CssdService, V538). Programmes of the hospital's sterilisers, the shelf life it gives a wrapped set after a
   // released cycle (stamped on the cycle at release) and whether a steriliser needs today's passing daily (Bowie-Dick) test before a cycle.
   // Release by a second person and a passing chemical indicator are safety rules of the database, never settings.
@@ -431,16 +509,22 @@ public final class FacilitySettings {
     "PREVAC_134","Prevacuum 134 °C","Prévide 134 °C","PREVAC_121","Prevacuum 121 °C (heat-sensitive)","Prévide 121 °C (thermosensible)",
     "GRAVITY_121","Gravity 121 °C","Gravité 121 °C"),
    SettingSpec.number("cssd_sterile_shelf_life_days","Days a wrapped set stays usable after its cycle is released","Jours pendant lesquels une boîte emballée reste utilisable après la libération de son cycle",30,1,365),
-   SettingSpec.number("cssd_daily_test_required","A steriliser needs today's passing daily test before a cycle starts (1 = yes, 0 = no)",
-    "Un stérilisateur doit avoir réussi le test du jour avant le lancement d'un cycle (1 = oui, 0 = non)",1,0,1),
+   SettingSpec.number("cssd_daily_test_required","A steriliser needs today's passing daily test before a cycle starts",
+    "Un stérilisateur doit avoir réussi le test du jour avant le lancement d'un cycle",1,0,1),
    // Drawn theatre settings (13-theatre.html, V781): lists start at 07:30 (minutes after midnight, the theatre list and booking form start
    // there), a set holds 1 to 500 pieces (the database keeps 500 as its ceiling), a recorded consent is valid 30 days (common hospital practice).
    SettingSpec.number("theatre_list_start_minutes","Minutes after midnight at which theatre lists start","Minutes après minuit du début du programme opératoire",450,0,1439),
    SettingSpec.number("cssd_set_max_pieces","Most pieces an instrument set may hold","Nombre maximal de pièces d'une boîte",500,1,500),
+   // Ships 1, as the service always asked (V538). 0: a hospital with one person in sterilisation can finish its loads (V1673).
+   SettingSpec.number("cssd_release_needs_second_person","A steriliser load is released by another person than the one who started the cycle",
+    "Une charge de stérilisateur est libérée par une autre personne que celle qui a lancé le cycle",1,0,1),
+   // Ships 1, as the service always asked (V084). 0: with one nurse on duty, the person who hands over also receives, and the audit log says so (V1780).
+   SettingSpec.number("recovery_handover_needs_second_person","The patient is received from recovery by another person than the one who hands over (if not, the same person may)",
+    "Le patient est reçu à la sortie du réveil par une autre personne que celle qui le transmet (sinon, la même personne peut le faire)",1,0,1),
    // Drawn "A second person approves" (V1070): 1 = every M14 setting change is proposed and decided by another holder of m14:configure.
    // An extra approval, so off by default (owner rule: extra approvals default to OFF).
-   SettingSpec.number("settings_second_person","Theatre settings change only after a second person approves (1 = yes, 0 = no)",
-    "Les paramètres du bloc ne changent qu'après approbation d'une seconde personne (1 = oui, 0 = non)",0,0,1),
+   SettingSpec.number("settings_second_person","Theatre settings change only after a second person approves",
+    "Les paramètres du bloc ne changent qu'après approbation d'une seconde personne",0,0,1),
    // Drawn settings rows (V1072/V1073), industry-standard defaults: 30 minutes between two cases in a room (room turnover), Aldrete 9 of 10
    // to leave recovery, an emergency consent exception confirmed by a second person within 24 hours, and the case team roles offered.
    SettingSpec.number("theatre_turnover_minutes","Minutes kept free in a room between two cases","Minutes libres dans une salle entre deux interventions",30,0,240),
@@ -448,30 +532,30 @@ public final class FacilitySettings {
    SettingSpec.number("theatre_consent_exception_confirm_hours","Hours within which a second person confirms an emergency consent exception",
     "Heures dans lesquelles une seconde personne confirme une exception de consentement en urgence",24,1,168),
    // V1331: an emergency goes on before the second person confirms the consent exception, and may take a room a planned case holds.
-   SettingSpec.number("theatre_exception_before_confirmation","In an emergency, theatre goes on before a second person confirms the consent exception (1 = yes, 0 = no)",
-    "En urgence, le bloc continue avant qu'une seconde personne confirme l'exception de consentement (1 = oui, 0 = non)",1,0,1),
-   SettingSpec.number("theatre_emergency_may_displace","An emergency may take a theatre room that a planned operation holds (1 = yes, 0 = no)",
-    "Une urgence peut prendre une salle réservée à une opération programmée (1 = oui, 0 = non)",1,0,1),
+   SettingSpec.number("theatre_exception_before_confirmation","In an emergency, theatre goes on before a second person confirms the consent exception",
+    "En urgence, le bloc continue avant qu'une seconde personne confirme l'exception de consentement",1,0,1),
+   SettingSpec.number("theatre_emergency_may_displace","An emergency may take a theatre room that a planned operation holds",
+    "Une urgence peut prendre une salle réservée à une opération programmée",1,0,1),
    // Who may schedule, start and cancel an operation besides the surgeon's job: the doctor named as its surgeon (M14Service.operates).
-   SettingSpec.number("theatre_operating_doctor_runs_case","The doctor named as surgeon of an operation may schedule, start and cancel it without the surgeon's job (1 = yes, 0 = no)",
-    "Le médecin désigné comme chirurgien d'une opération peut la programmer, la commencer et l'annuler sans la fonction de chirurgien (1 = oui, 0 = non)",1,0,1),
+   SettingSpec.number("theatre_operating_doctor_runs_case","The doctor named as surgeon of an operation may schedule, start and cancel it without the surgeon's job",
+    "Le médecin désigné comme chirurgien d'une opération peut la programmer, la commencer et l'annuler sans la fonction de chirurgien",1,0,1),
    SettingSpec.codes("theatre_team_roles","Roles offered when the case team is named","Rôles proposés pour l'équipe de l'intervention",40,Set.of("SCRUB_NURSE","CIRCULATING_NURSE"),
     "SCRUB_NURSE","Scrub nurse","Instrumentiste","CIRCULATING_NURSE","Circulating nurse","Circulant","ASSISTANT","Assistant","Assistant"),
    SettingSpec.number("m14_consent_valid_days","Days a recorded consent stays valid","Jours de validité d'un consentement noté",30,1,365),
    // Drawing 13 (V1315): the case team is named and the first count of every item is done before "Start the operation". Safety checks, so on
    // by default; stamped on the case at the start and repeated by the database from the stamp.
-   SettingSpec.number("theatre_team_before_entry","The case team must be named before the operation starts (1 = yes, 0 = no)",
-    "L'équipe doit être nommée avant le début de l'intervention (1 = oui, 0 = non)",1,0,1),
-   SettingSpec.number("theatre_first_count_before_incision","Every count item must have a first count before the incision (1 = yes, 0 = no)",
-    "Chaque élément compté doit avoir un premier comptage avant l'incision (1 = oui, 0 = non)",1,0,1),
+   SettingSpec.number("theatre_team_before_entry","The case team must be named before the operation starts",
+    "L'équipe doit être nommée avant le début de l'intervention",1,0,1),
+   SettingSpec.number("theatre_first_count_before_incision","Every count item must have a first count before the incision",
+    "Chaque élément compté doit avoir un premier comptage avant l'incision",1,0,1),
    // Readiness check before theatre (identity, site, consent, sign-in list). On by default; stamped on the case and read by the database (V1328).
-   SettingSpec.number("theatre_readiness_check","The readiness check must be done before a patient goes to theatre (1 = yes, 0 = no)",
-    "Le contrôle de préparation doit être fait avant l'entrée au bloc (1 = oui, 0 = non)",1,0,1),
+   SettingSpec.number("theatre_readiness_check","The readiness check must be done before a patient goes to theatre",
+    "Le contrôle de préparation doit être fait avant l'entrée au bloc",1,0,1),
    // Drawing 13 gives the ward manager a theatre menu (Theatre schedule, Book a procedure, Readiness). Shown by default as drawn; a hospital
    // whose ward managers do not book theatre hides it. It only hides menu items; what the job may do is still its M14 rights.
    // Drawing 13 "Allergies checked" before a medicine is given in theatre or recovery (V1315). A safety check: on by default, stamped on the row.
-   SettingSpec.number("theatre_medicine_allergy_tick","A medicine given in theatre needs the allergies-checked tick (1 = yes, 0 = no)",
-    "Un médicament donné au bloc exige la case allergies vérifiées (1 = oui, 0 = non)",1,0,1),
+   SettingSpec.number("theatre_medicine_allergy_tick","A medicine given in theatre needs the allergies-checked tick",
+    "Un médicament donné au bloc exige la case allergies vérifiées",1,0,1),
    SettingSpec.choice("theatre_ward_manager_menu","Ward manager sees the theatre menu","Le responsable de service voit le menu du bloc","SHOWN","SHOWN","HIDDEN"),
    // Theatre case incidents (M14CaseRecordsService, V539): the kinds offered in "Report an incident". OTHER stays so any event can be reported.
    SettingSpec.codes("theatre_incident_kinds","Kinds of incident offered when one is reported on a theatre case","Types d'incident proposés lors d'un signalement sur une intervention",40,Set.of("OTHER"),
@@ -495,36 +579,68 @@ public final class FacilitySettings {
    // Shelf life by product (BloodStore.receive, V1260): used only when a unit is received without an expiry date (drawn "Receive a unit").
    // Defaults: whole blood in CPDA-1 35 days, red cells in SAGM 42 days, frozen plasma 365 days, platelets 5 days (WHO / AABB Technical Manual).
    SettingSpec.number("blood_shelf_life_days_whole_blood","Shelf life of whole blood, in days from collection","Durée de conservation du sang total, en jours après prélèvement",35,1,60),
+   // Blood requests and samples (V1690). Defaults: the four products and the 20 units the service had fixed; a sample for grouping and cross-match serves 3 days
+   // (AABB Technical Manual, for a patient transfused or pregnant in the last three months). The database stamps and checks them.
+   SettingSpec.codes("blood_request_products","Blood products a doctor may ask for","Produits sanguins qu'un médecin peut demander",24,Set.of(),
+    "PACKED_RED_CELLS","Packed red cells","Culot globulaire","WHOLE_BLOOD","Whole blood","Sang total","PLATELETS","Platelets","Plaquettes","PLASMA","Plasma","Plasma"),
+   SettingSpec.number("blood_request_max_units","Largest number of units in one blood request","Nombre maximal de poches par demande de sang",20,1,100),
+   SettingSpec.number("blood_sample_validity_days","Days a blood sample may be used for a group or a cross-match","Jours de validité d'un échantillon pour un groupage ou une épreuve de compatibilité",3,1,90),
+   // After those days (BloodStore.recordLab, V1690): WARN = accepted, marked, with the reason (default: an update refuses nothing by itself), REFUSE = refused, never for an emergency.
+   SettingSpec.choice("blood_sample_after_validity","When a blood sample is used after its days: warn, or refuse","Quand un échantillon de sang est utilisé après ses jours de validité : avertir, ou refuser","WARN","WARN","REFUSE"),
    SettingSpec.number("blood_shelf_life_days_red_cells","Shelf life of red cells, in days from collection","Durée de conservation des globules rouges, en jours après prélèvement",42,1,60),
    SettingSpec.number("blood_shelf_life_days_plasma","Shelf life of frozen plasma, in days from collection","Durée de conservation du plasma congelé, en jours après prélèvement",365,1,1095),
    // Transfusion consent before a blood request (BloodRequestStore.create, V1261): 1 = required (WHO / AABB informed consent for transfusion), 0 = the request is never held for it (default, owner 22 Dec 2026).
    // What was ticked is recorded either way, and the consent before the transfusion itself is another check that does not change.
-   SettingSpec.number("blood_request_consent_required","Recorded transfusion consent is required before blood is requested (1 = yes, 0 = no)","Consentement transfusionnel enregistré exigé avant une demande de sang (1 = oui, 0 = non)",0,0,1),
+   SettingSpec.number("blood_request_consent_required","Recorded transfusion consent is required before blood is requested","Consentement transfusionnel enregistré exigé avant une demande de sang",0,0,1),
    // One person may record and validate a blood group or a crossmatch (BloodStore.decideLab, V1334): 0 = two people (default, AABB Technical Manual),
    // 1 = one person may, for a shift with one technician; the row says so and another person confirms it afterwards. The bedside checks do not change.
-   SettingSpec.number("blood_lab_one_person_allowed","One person may record and validate a blood group or a cross-match (1 = yes, 0 = no)","Une seule personne peut saisir et valider un groupage ou une épreuve de compatibilité (1 = oui, 0 = non)",0,0,1),
+   SettingSpec.number("blood_lab_one_person_allowed","One person may record and validate a blood group or a cross-match","Une seule personne peut saisir et valider un groupage ou une épreuve de compatibilité",0,0,1),
    // A reaction after the bag is finished (BloodStore.requireReportInTime): 28 days covers a delayed haemolytic reaction (ISBT / CDC haemovigilance definitions: 24 hours to 28 days).
    SettingSpec.number("blood_reaction_report_days_after_end","Days after the end of a transfusion during which a reaction can be reported","Jours après la fin d’une transfusion pendant lesquels une réaction peut être signalée",28,0,180),
    // Who may do the second check of a group, a cross-match or a received unit (BloodStore.checkerAllowed): 1 = also a colleague who holds m15:second_check (default, two scientists on duty
    // work without the head), 0 = the reviewer only. Nobody checks their own work as a colleague.
-   SettingSpec.number("blood_second_check_by_colleague","A second qualified person of the blood bank may do the second check (1 = yes, 0 = no: the head only)","Une deuxième personne qualifiée de la banque de sang peut faire le second contrôle (1 = oui, 0 = non : le responsable seulement)",1,0,1),
+   SettingSpec.number("blood_second_check_by_colleague","A second qualified person of the blood bank may do the second check (if not, the head only)","Une deuxième personne qualifiée de la banque de sang peut faire le second contrôle (sinon, le responsable seulement)",1,0,1),
+   // Checks by a second person that were fixed until V1780. Each ships 1, as before; every M15 setting is changed by two people.
+   SettingSpec.number("blood_release_needs_second_person","A unit of blood is released by another person than the one who received, tested or returned it (if not, the same person may)",
+    "Une poche de sang est libérée par une autre personne que celle qui l’a reçue, testée ou rendue (sinon, la même personne peut le faire)",1,0,1),
+   SettingSpec.number("blood_bedside_needs_second_person","The second check at the bedside before a transfusion is done by another person (if not, the same person may)",
+    "Le second contrôle au lit du patient avant une transfusion est fait par une autre personne (sinon, la même personne peut le faire)",1,0,1),
+   SettingSpec.number("blood_review_needs_second_person","Blood given in an emergency, and a transfusion reaction, are reviewed by another person (if not, the same person may)",
+    "Le sang donné en urgence et une réaction transfusionnelle sont revus par une autre personne (sinon, la même personne peut le faire)",1,0,1),
+   // The last three (V1691). Each ships 1, as before.
+   SettingSpec.number("blood_request_answer_needs_second_person","A blood request is accepted or refused by another person than the one who asked (if not, the same person may)",
+    "Une demande de sang est acceptée ou refusée par une autre personne que celle qui l’a faite (sinon, la même personne peut le faire)",1,0,1),
+   SettingSpec.number("blood_handover_needs_second_person","A bag of blood is handed to another person than the one who issues it (if not, the same person may carry and sign for it)",
+    "Une poche de sang est remise à une autre personne que celle qui la délivre (sinon, la même personne peut la porter et signer)",1,0,1),
+   SettingSpec.number("blood_lists_need_second_person","The lists of the blood bank are approved by another person than the one who proposed the change (if not, the same person may)",
+    "Les listes de la banque de sang sont approuvées par une autre personne que celle qui a proposé la modification (sinon, la même personne peut le faire)",1,0,1),
    SettingSpec.number("blood_shelf_life_days_platelets","Shelf life of platelets, in days from collection","Durée de conservation des plaquettes, en jours après prélèvement",5,1,7)));
   m.put("M27",List.of(
    SettingSpec.number("identity_max_age_seconds","Seconds an identity check stays valid for a release step","Secondes de validité du contrôle d'identité pour une remise",15,5,120),
    // Drawn mortuary registers (MortuaryRegisterStore, V940): drawing 16 settings "Cold places" and "Daily storage fee".
    SettingSpec.number("cold_places","Cold places in the mortuary (an intake is refused when all are taken)","Cases froides de la morgue (admission refusée quand toutes sont occupées)",6,1,500),
    SettingSpec.number("daily_storage_fee","Daily storage fee (hospital currency), stamped on a release","Frais journaliers de conservation (monnaie de l’hôpital), inscrits sur la sortie",5000,0,10_000_000),
-   // Who confirms a body move (MortuaryRegisterStore, V1401): 0 = the attendant who recorded it may (default, one attendant on duty), 1 = another person. A release always needs a second person.
-   SettingSpec.number("custody_move_second_person","A body move is confirmed by another person (1 = yes, 0 = no: the attendant who recorded the move may confirm it)","Un déplacement de corps est confirmé par une autre personne (1 = oui, 0 = non : l’agent qui a noté le déplacement peut le confirmer)",0,0,1),
-   // Who authorises a release when nobody holds the right to (MortuaryRegisterStore, V1650). Never the person who asked for it or checked its documents.
-   SettingSpec.number("release_by_director","When no head doctor may authorise the release of a body, the hospital director does (1 = yes, 0 = no)","Quand aucun médecin chef ne peut autoriser la sortie d’un corps, le directeur de l’hôpital le fait (1 = oui, 0 = non)",1,0,1)));
+   // Who confirms a body move (MortuaryRegisterStore, V1401): 0 = the attendant who recorded it may (default, one attendant on duty), 1 = another person.
+   SettingSpec.number("custody_move_second_person","A body move is confirmed by another person (if not, the attendant who recorded the move may confirm it)","Un déplacement de corps est confirmé par une autre personne (sinon, l’agent qui a noté le déplacement peut le confirmer)",0,0,1),
+   // Who authorises the release of a body (MortuaryRegisterStore, V1760): 1 = another person than who asked for it or checked its documents (default), 0 = the same person may.
+   // Switching it off takes a reason and a second person (safeValue, V1666).
+   SettingSpec.number("body_release_needs_second_person","The release of a body is authorised by another person than the one who asked for it or checked the documents (if not, the same person may)","La sortie d’un corps est autorisée par une autre personne que celle qui l’a demandée ou qui a contrôlé les documents (sinon, la même personne peut le faire)",1,0,1),
+   // Who authorises a release when nobody holds the right to (MortuaryRegisterStore, V1650). body_release_needs_second_person binds the director too.
+   SettingSpec.number("release_by_director","When no head doctor may authorise the release of a body, the hospital director does","Quand aucun médecin chef ne peut autoriser la sortie d’un corps, le directeur de l’hôpital le fait",1,0,1)));
   // Administration record pages (drawing 15, AdminRecordStore, V1240): the largest file accepted on a record's Attachments card.
   m.put("M31",List.of(
    SettingSpec.number("admin_attachment_max_bytes","Largest file, in bytes, that can be attached to an administration record",
     "Taille maximale, en octets, d'un fichier joint à un enregistrement d'administration",5_242_880,1024,20_971_520),
    // Drawing 15 steps drawn for a second person (AdminStepStore, V1241): the person differs from the previous step's when 1. Off by default (extra approvals off).
-   SettingSpec.number("admin_step_second_person","A second person confirms each drawn administration step marked for a second person (for example Migration done) (1 = yes, 0 = no)",
-    "Une seconde personne confirme chaque étape d'administration dessinée pour une seconde personne (par exemple Migration terminée) (1 = oui, 0 = non)",0,0,1),
+   SettingSpec.number("admin_step_second_person","A second person confirms the administration steps marked for two people, for example Migration done",
+    "Une seconde personne confirme les étapes d'administration prévues pour deux personnes, par exemple Migration terminée",0,0,1),
+   // Shipped 1, as the service always asked (V1671). Signing keys and signatures are not in these: they always need another person.
+   SettingSpec.number("template_needs_second_person","A document template is approved by another person than the one who wrote it (if not, the same person may)",
+    "Un modèle de document est approuvé par une autre personne que celle qui l'a rédigé (sinon, la même personne peut le faire)",1,0,1),
+   SettingSpec.number("retention_needs_second_person","How long documents are kept is approved by another person than the one who proposed it (if not, the same person may)",
+    "La durée de conservation des documents est approuvée par une autre personne que celle qui l'a proposée (sinon, la même personne peut le faire)",1,0,1),
+   SettingSpec.number("signing_settings_need_second_person","The settings of signatures are approved by another person than the one who proposed them (if not, the same person may)",
+    "Les paramètres des signatures sont approuvés par une autre personne que celle qui les a proposés (sinon, la même personne peut le faire)",1,0,1),
    // How long the documents written on the usual templates are kept (UsualTemplates). Read when the set is prepared and approved with it.
    SettingSpec.number("usual_documents_keep_months","How long documents written on the usual templates are kept (months)",
     "Durée de conservation des documents rédigés sur les modèles usuels (mois)",240,12,1200),
@@ -538,16 +654,67 @@ public final class FacilitySettings {
   // The hospital itself: who confirms a change of its configuration or its profile (M29ConfigurationStore, FacilityProfileChanges), and who is told about a
   // major incident (EmergencyStatus). The defaults are the shortest path; nobody approves their own change, whatever is set.
   m.put("M29",List.of(
-   SettingSpec.number("approval_covers_impact","The person who approves a change of the hospital configuration also confirms its impact (1 = yes, 0 = no: the records office approves the impact first)",
-    "La personne qui approuve une modification de la configuration de l'hôpital en confirme aussi l'impact (1 = oui, 0 = non : le bureau des documents approuve d'abord l'impact)",1,0,1),
-   SettingSpec.number("profile_second_person","Every change of the hospital profile waits for a second person (1 = yes, 0 = no)",
-    "Toute modification du profil de l'hôpital attend une deuxième personne (1 = oui, 0 = non)",0,0,1),
+   // Shipped 1 (V1666). The key is itself such a setting, so switching this rule off also takes two people.
+   SettingSpec.number("switch_off_needs_second_person","Switching off a rule that asks for a second person takes a reason and a second person (if not, one person may)",
+    "Désactiver une règle qui demande une deuxième personne exige un motif et une deuxième personne (sinon, une seule personne peut le faire)",1,0,1),
+   SettingSpec.number("approval_covers_impact","The person who approves a change of the hospital configuration also confirms its impact (if not, the records office approves the impact first)",
+    "La personne qui approuve une modification de la configuration de l'hôpital en confirme aussi l'impact (sinon, le bureau des documents approuve d'abord l'impact)",1,0,1),
+   SettingSpec.number("profile_second_person","Every change of the hospital profile waits for a second person",
+    "Toute modification du profil de l'hôpital attend une deuxième personne",0,0,1),
+   // Shipped 1, as the device service always asked (V1672, V1675). The keys of the gateways and the clock rules always need another person.
+   SettingSpec.number("device_enrolment_needs_second_person","Another person approves a device model and its fields, and activates the device (if not, the same person may)",
+    "Une autre personne approuve le modèle d'un appareil et ses champs, et met l'appareil en service (sinon, la même personne peut le faire)",1,0,1),
+   SettingSpec.number("device_patient_link_needs_second_person","The link between a device and a patient is confirmed by another person than the one who made it (if not, the same person may)",
+    "Le lien entre un appareil et un patient est confirmé par une autre personne que celle qui l'a créé (sinon, la même personne peut le faire)",1,0,1),
+   SettingSpec.number("device_reading_needs_second_person","A held reading is released or refused by another person than the one who sent it (if not, the same person may)",
+    "Une mesure retenue est transmise ou refusée par une autre personne que celle qui l'a envoyée (sinon, la même personne peut le faire)",1,0,1),
+   SettingSpec.number("device_release_needs_second_person","A device held for review goes back to work by another person than the last one who handled it (if not, the same person may)",
+    "Un appareil retenu pour contrôle est remis en service par une autre personne que la dernière qui s'en est occupée (sinon, la même personne peut le faire)",1,0,1),
+   // Messages (V1674), kept here because the message service has no settings list of this kind.
+   SettingSpec.number("message_routes_need_second_person","Who receives the messages for a role is approved by another person than the one who proposed it (if not, the same person may)",
+    "Les destinataires des messages d'un rôle sont approuvés par une autre personne que celle qui les a proposés (sinon, la même personne peut le faire)",1,0,1),
+   SettingSpec.number("message_texts_need_second_person","The text of a message is put in use by another person than the one who wrote it (if not, the same person may)",
+    "Le texte d'un message est mis en service par une autre personne que celle qui l'a rédigé (sinon, la même personne peut le faire)",1,0,1),
    SettingSpec.number("profile_director_change","What the hospital director may do with the hospital profile (0 = read only, 1 = propose a change, 2 = change it directly)",
     "Ce que le directeur de l'hôpital peut faire du profil de l'hôpital (0 = lecture seule, 1 = proposer une modification, 2 = modifier directement)",1,0,2),
    SettingSpec.choice("emergency_status_audience","Who is told when a major incident is declared, raised or ended","Qui est prévenu quand un incident majeur est déclaré, relevé ou terminé",
-    "ALL_STAFF","ALL_STAFF","ED","WRD","THR","EMERGENCY_TEAM")));
+    "ALL_STAFF","ALL_STAFF","ED","WRD","THR","EMERGENCY_TEAM"),
+   // Until 27 December 2026 these were set on the server only. The value given there stays in force until an administrator saves another one.
+   SettingSpec.choice("display_page_size","Size of the staff pages on a desktop screen","Taille des pages du personnel sur un écran d'ordinateur",
+    "large".equalsIgnoreCase(installed("MEDICURIA_DISPLAY_SIZE"))?"LARGE":"DRAWN","DRAWN","LARGE"),
+   SettingSpec.text("staff_app_download","Address of the staff app offered on the sign-in page (https only; off = not offered; empty = the usual address)",
+    "Adresse de l'application du personnel proposée sur la page de connexion (https seulement ; off = non proposée ; vide = l'adresse habituelle)",
+    installed("MEDICURIA_STAFF_APP_URL").isEmpty()?STAFF_APP_DEFAULT:installed("MEDICURIA_STAFF_APP_URL"),300,HTTPS_OR_OFF),
+   SettingSpec.text("privacy_notice_en","The hospital's own privacy notice in English (empty = the standard notice; || starts a new paragraph)",
+    "La notice de protection des données de l'hôpital en anglais (vide = la notice habituelle ; || commence un nouveau paragraphe)",oneLine(installed("MEDICURIA_PRIVACY_NOTICE_EN")),7500,null),
+   SettingSpec.text("privacy_notice_fr","The hospital's own privacy notice in French (empty = the standard notice; || starts a new paragraph)",
+    "La notice de protection des données de l'hôpital en français (vide = la notice habituelle ; || commence un nouveau paragraphe)",oneLine(installed("MEDICURIA_PRIVACY_NOTICE_FR")),7500,null),
+   SettingSpec.number("paused_form_hours","Hours a paused form is kept on a staff phone before it is erased",
+    "Heures de conservation d'un formulaire en pause sur le téléphone du personnel avant son effacement",12,1,72)));
   return Collections.unmodifiableMap(m);
  }
+ /** The usual address of the staff app; the same as STAFF_APP_DEFAULT of the web server (apps/web/lib/staff-app-download.mjs). */
+ private static final String STAFF_APP_DEFAULT="https://www.medicuria.com/downloads/Medicuria.apk";
+ /** "off", or an https address without a name or password in it. */
+ private static final String HTTPS_OR_OFF="off|https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~%/+=&?-]*)?";
+ /** What the server was given at installation, or empty text. */
+ private static String installed(String name){String v=System.getenv(name);return v==null?"":v.strip();}
+ /** A notice given over several lines, written on one line with || between its paragraphs. */
+ private static String oneLine(String text){return text.replaceAll("\\R\\s*\\R"," || ").replaceAll("\\s+"," ");}
+ /** What the hospital chose for its public pages; a null means "never chosen here", and the web server then keeps its own installed value. */
+ public record HospitalDisplay(String pageSize,String staffAppDownload,String privacyNoticeEn,String privacyNoticeFr,String privacyNoticeVersion){}
+ /** Read without a permission: these five values are shown on pages that anybody can open. Cell and facility are the server's own. */
+ public HospitalDisplay hospitalDisplay(OperationWorkflow.Actor a){
+  return store.scoped(a,()->{
+   Long changes=jdbc.queryForObject("SELECT COALESCE(sum(version),0) FROM medicuria_operations.facility_settings WHERE cell_id=? AND facility_id=? AND module_id='M29' "+
+    "AND setting_key IN('privacy_notice_en','privacy_notice_fr')",Long.class,a.cell(),a.facility());
+   return new HospitalDisplay((String)stored(jdbc,a.cell(),a.facility(),"M29","display_page_size"),(String)stored(jdbc,a.cell(),a.facility(),"M29","staff_app_download"),
+    (String)stored(jdbc,a.cell(),a.facility(),"M29","privacy_notice_en"),(String)stored(jdbc,a.cell(),a.facility(),"M29","privacy_notice_fr"),
+    changes==null||changes==0?null:"hospital-"+changes);
+  });
+ }
+ /** Hours a paused form stays on a staff phone: every signed-in member may read it, because every staff phone needs it. */
+ public int pausedFormHours(OperationWorkflow.Actor a){return store.scoped(a,()->(int)number(jdbc,a.cell(),a.facility(),"M29","paused_form_hours"));}
  public record Change(Object value,Long expectedVersion,String reason,UUID commandId){}
  private final OperationsStore store;private final JdbcTemplate jdbc;private final JsonMapper json;private final long identitySeconds;
  public FacilitySettings(OperationsStore store,JdbcTemplate jdbc,JsonMapper json,
@@ -605,9 +772,13 @@ public final class FacilitySettings {
  private static final Map<String,String> EDIT_PERMISSION=Map.of("M19","m19:config","M29","m29:settings_manage");
  static String readPermission(String module){return lower(module)+":read";}
  static String editPermission(String module){return EDIT_PERMISSION.getOrDefault(module,lower(module)+":configure");}
+ /** The control panel's right: the settings of the module alone. The edit permission above also opens daily work in some modules (budgets, stock items, plans). */
+ static String settingsPermission(String module){return lower(module)+":settings_manage";}
+ static boolean mayEdit(Set<String> held,String module){return held.contains(editPermission(module))||held.contains(settingsPermission(module));}
+ /** The values of one module. Whoever may change them may read them too: that right opens no other list of the module. */
  public Map<String,Object> view(OperationWorkflow.Actor a,String module){
   if(module==null||!SPECS.containsKey(module))throw new WorkflowViolation("not_found");
-  a.require(readPermission(module));
+  if(!mayEdit(a.permissions(),module))a.require(readPermission(module));
   return store.scoped(a,()->viewOf(a,module));
  }
  @SuppressWarnings("unchecked")
@@ -622,8 +793,9 @@ public final class FacilitySettings {
    out.add(s.view(r==null?shipped:json.readValue((String)r.get("value"),Object.class),shipped,r==null?0:((Number)r.get("version")).longValue()));
   }
   Map<String,Object> m=new LinkedHashMap<>();
-  m.put("module",module);m.put("settings",out);m.put("canEdit",a.permissions().contains(editPermission(module)));
-  if(hasTwoPerson(module)||secondPersonOn(a,module)){
+  m.put("module",module);m.put("settings",out);m.put("canEdit",mayEdit(a.permissions(),module));
+  boolean guarded=switchOffGuarded(a)&&SPECS.get(module).stream().anyMatch(s->safeValue(s.key())!=null);
+  if(hasTwoPerson(module)||guarded||secondPersonOn(a,module)||hasOpenProposal(a,module)){
    m.put("twoPerson",secondPersonOn(a,module)||hasTwoPerson(module));
    m.put("proposals",jdbc.queryForList("SELECT proposal_id AS \"proposalId\",setting_key AS \"key\",base_version AS \"baseVersion\",value::text AS \"value\",reason,"+
     "proposed_by AS \"proposedBy\",proposed_at AS \"proposedAt\",status,decided_by AS \"decidedBy\",decision_note AS \"decisionNote\",decided_at AS \"decidedAt\" "+
@@ -633,9 +805,12 @@ public final class FacilitySettings {
    boolean all=secondPersonOn(a,module);
    for(int i=0;i<out.size();i++){
     String key=(String)out.get(i).get("key");
-    if(!all&&!twoPerson(module,key))continue;
+    var waiting=((List<Map<String,Object>>)m.get("proposals")).stream().filter(p->key.equals(p.get("key"))&&"PROPOSED".equals(p.get("status"))).findFirst().orElse(null);
+    // A rule that is on can only be switched off, which waits for a second person; a rule that is off is switched on at once.
+    boolean switchOff=guarded&&safeValue(key)!=null&&out.get(i).get("value") instanceof Number n&&n.longValue()==safeValue(key);
+    if(!all&&!twoPerson(module,key)&&!switchOff&&waiting==null)continue;
     var one=new LinkedHashMap<String,Object>(out.get(i));
-    one.put("proposal",((List<Map<String,Object>>)m.get("proposals")).stream().filter(p->key.equals(p.get("key"))&&"PROPOSED".equals(p.get("status"))).findFirst().orElse(null));
+    one.put("proposal",waiting);
     out.set(i,one);
    }
   }
@@ -644,7 +819,15 @@ public final class FacilitySettings {
  /** Modules whose settings change only with a second person (V656): a change is proposed, and another holder of the edit permission decides it. */
  static final Set<String> TWO_PERSON=Set.of("M15");
  /** Single settings of other modules that also change only with a second person (module/key). */
- static final Set<String> TWO_PERSON_KEYS=Set.of("M25/register_single_person_allowed","M25/escalated_delay_second_person","M25/vehicle_check_before_dispatch","M25/refuse_unfit_vehicle","M25/vehicle_check_valid_hours");
+ static final Set<String> TWO_PERSON_KEYS=Set.of("M25/register_single_person_allowed","M25/escalated_delay_second_person","M25/vehicle_check_before_dispatch","M25/refuse_unfit_vehicle","M25/vehicle_check_valid_hours","M25/emergency_leaves_with_reason",
+  // Checks that protect money: switching one off needs a reason and a second person (V1740, V1741).
+  "M19/refund_needs_second_person","M19/invoice_cancellation_needs_second_person","M19/transfer_check_needs_second_person",
+  "M19/credit_exemption_needs_second_person","M19/dispute_needs_second_person","M19/supplier_bill_needs_second_person","M21/supplier_invoice_needs_second_person",
+  "M23/maintenance_plan_needs_second_person","M23/planned_work_needs_second_person","M23/safety_hold_needs_second_person","M23/repair_check_needs_second_person","M25/trip_cost_needs_second_person","M29/device_enrolment_needs_second_person",
+  // Rules whose name does not say it, and the address where staff fetch the app they type their PIN into: any change of that address takes two people (V1666).
+  "M21/supplier_payment_separate_people","M22/request_receipt_by_other_required","M29/staff_app_download",
+  // An amount: a higher one, or 0, lets one person approve more, so every change waits (V1666).
+  "M21/two_signatures_above_minor");
  static boolean twoPerson(String module,String key){return TWO_PERSON.contains(module)||TWO_PERSON_KEYS.contains(module+"/"+key);}
  /** Modules where a second person is a hospital setting (settings_second_person, default 0). */
  static final Set<String> SECOND_PERSON_SETTING=Set.of("M14");
@@ -652,6 +835,40 @@ public final class FacilitySettings {
   if(!SECOND_PERSON_SETTING.contains(module))return false;
   Object v=stored(jdbc,a.cell(),a.facility(),module,"settings_second_person");
   return v instanceof Number n&&n.longValue()==1;
+ }
+ /** Protections whose name does not say which value is the safe one. PostgreSQL has the same list (V1666); tests/second_person_guard_coverage.test.mjs finds a missing one. */
+ static final Map<String,Long> NAMED_SAFE=Map.ofEntries(Map.entry("supplier_payment_separate_people",1L),
+  Map.entry("request_receipt_by_other_required",1L),
+  Map.entry("invoice_cancellation_needs_request",1L),
+  Map.entry("supplier_change_confirmation",1L),
+  Map.entry("stores_journal_requires_signed_period",1L),
+  Map.entry("theatre_exception_before_confirmation",0L),
+  Map.entry("recall_close_releases_stock",0L),
+  Map.entry("cashier_collects_own_posted_charges",0L),
+  Map.entry("consultation_accepts_unverified_transfer",0L),
+  Map.entry("services_accept_unverified_transfer",0L),
+  Map.entry("discharge_accepts_unverified_transfer",0L));
+ /**
+  * The value with which a setting asks for a second person, or null when the setting is about something else. Read from the name, so that a new setting is
+  * covered without a line here: "..._second_person" asks with 1, "..._person_allowed" asks with 0. PostgreSQL reads the name the same way (V1666).
+  */
+ static Long safeValue(String key){return NAMED_SAFE.containsKey(key)?NAMED_SAFE.get(key):key.endsWith("second_person")?Long.valueOf(1):key.endsWith("_person_allowed")?Long.valueOf(0):null;}
+ private boolean switchOffGuarded(OperationWorkflow.Actor a){return number(jdbc,a.cell(),a.facility(),"M29","switch_off_needs_second_person")==1;}
+ private boolean hasOpenProposal(OperationWorkflow.Actor a,String module){
+  Long open=jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.facility_setting_proposals WHERE cell_id=? AND facility_id=? AND module_id=? AND status='PROPOSED'",
+   Long.class,a.cell(),a.facility(),module);
+  return open!=null&&open>0;
+ }
+ /** True when this change switches a second-person rule off and so waits for another person. A value already off stays as it is. Call inside the scoped transaction. */
+ private boolean switchesOff(OperationWorkflow.Actor a,String module,String key,Object value,UUID command){
+  Long safe=safeValue(key);
+  if(safe==null||!(value instanceof Number n)||n.longValue()==safe)return false;
+  // The retry of a proposal whose answer was lost, also after it was decided.
+  Long asked=jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.facility_setting_proposals WHERE cell_id=? AND facility_id=? AND proposed_by=? AND command_id=?",
+   Long.class,a.cell(),a.facility(),a.actor(),command);
+  if(asked!=null&&asked>0)return true;
+  Object now=stored(jdbc,a.cell(),a.facility(),module,key);
+  return (!(now instanceof Number v)||v.longValue()==safe)&&switchOffGuarded(a);
  }
  static boolean hasTwoPerson(String module){return TWO_PERSON.contains(module)||TWO_PERSON_KEYS.stream().anyMatch(k->k.startsWith(module+"/"));}
  public record ProposalDecision(Boolean approve,String note,UUID commandId){}
@@ -679,10 +896,30 @@ public final class FacilitySettings {
    return viewOf(a,module);
   });
  }
+ /** The changes of these modules that wait for a second person, oldest first, each with its value in force. The caller has checked the edit right of every module named. */
+ List<Map<String,Object>> waiting(OperationWorkflow.Actor a,List<String> modules){
+  return store.scoped(a,()->{
+   List<Map<String,Object>> out=new ArrayList<>();
+   for(var r:jdbc.queryForList("SELECT proposal_id,module_id,setting_key,value::text AS value,reason,proposed_by,proposed_at FROM medicuria_operations.facility_setting_proposals "+
+     "WHERE cell_id=? AND facility_id=? AND status='PROPOSED' AND module_id=ANY(string_to_array(?,',')) ORDER BY proposed_at,proposal_id LIMIT 200",a.cell(),a.facility(),String.join(",",modules))){
+    String module=(String)r.get("module_id"),key=(String)r.get("setting_key");
+    SettingSpec s=SPECS.getOrDefault(module,List.of()).stream().filter(x->x.key().equals(key)).findFirst().orElse(null);
+    if(s==null)continue;
+    Map<String,Object> m=new LinkedHashMap<>();
+    m.put("proposalId",r.get("proposal_id"));m.put("module",module);m.put("key",key);m.put("labelEn",s.labelEn());m.put("labelFr",s.labelFr());
+    m.put("value",valueOrDefault(jdbc,a.cell(),a.facility(),module,key));m.put("proposed",json.readValue((String)r.get("value"),Object.class));
+    m.put("reason",r.get("reason"));m.put("proposedBy",r.get("proposed_by"));m.put("proposedAt",((java.sql.Timestamp)r.get("proposed_at")).toInstant().toString());
+    m.put("mine",a.actor().equals(r.get("proposed_by")));out.add(m);
+   }
+   return out;
+  });
+ }
  /** Approve or reject a proposed change. Never by the proposer; approval applies the value and writes the history in the same transaction. */
  public Map<String,Object> decide(OperationWorkflow.Actor a,String module,UUID proposalId,ProposalDecision d){
-  if(module==null||!(hasTwoPerson(module)||SECOND_PERSON_SETTING.contains(module)))throw new WorkflowViolation("not_found");
-  a.require(editPermission(module));
+  if(module==null||!SPECS.containsKey(module))throw new WorkflowViolation("not_found");
+  a.requireAny(editPermission(module),settingsPermission(module));
+  if("M19".equals(module)&&store.scoped(a,()->financeManagerRightOff(jdbc,a,"finance_manager_may_change_settings")))
+   throw new WorkflowViolation("finance_manager_settings_off");
   if(d==null||d.commandId()==null)throw new WorkflowViolation("idempotency_key_required");
   if(d.approve()==null)throw new WorkflowViolation("invalid_setting_value");
   String note=d.note()==null?"":d.note().strip();
@@ -699,6 +936,9 @@ public final class FacilitySettings {
    }
    if(a.actor().equals(p.get("proposed_by")))throw new WorkflowViolation("second_person_required");
    String key=(String)p.get("setting_key");
+   // Decided first: PostgreSQL lets a second-person rule be switched off only when it finds this approval (V1666). A refusal below takes both back.
+   jdbc.update("UPDATE medicuria_operations.facility_setting_proposals SET status=?,decided_by=?,decision_command_id=?,decision_note=?,decided_at=clock_timestamp() "+
+    "WHERE cell_id=? AND facility_id=? AND proposal_id=?",d.approve()?"APPROVED":"REJECTED",a.actor(),d.commandId(),note.isEmpty()?null:note,a.cell(),a.facility(),proposalId);
    if(d.approve()){
     spec(module,key);
     var now=jdbc.queryForList("SELECT value::text AS value,version FROM medicuria_operations.facility_settings WHERE cell_id=? AND facility_id=? AND module_id=? AND setting_key=? FOR UPDATE",
@@ -714,14 +954,12 @@ public final class FacilitySettings {
      "VALUES(?,?,?,?,?,?,?::jsonb,?::jsonb,?,?,?)",UUID.randomUUID(),a.cell(),a.facility(),module,key,version+1,now.isEmpty()?null:now.getFirst().get("value"),encoded,
      (String)p.get("reason"),a.actor(),d.commandId());
    }
-   jdbc.update("UPDATE medicuria_operations.facility_setting_proposals SET status=?,decided_by=?,decision_command_id=?,decision_note=?,decided_at=clock_timestamp() "+
-    "WHERE cell_id=? AND facility_id=? AND proposal_id=?",d.approve()?"APPROVED":"REJECTED",a.actor(),d.commandId(),note.isEmpty()?null:note,a.cell(),a.facility(),proposalId);
    return viewOf(a,module);
   });
  }
  public Map<String,Object> change(OperationWorkflow.Actor a,String module,String key,Change c){
   SettingSpec s=spec(module,key);
-  a.require(editPermission(module));
+  a.requireAny(editPermission(module),settingsPermission(module));
   // Owner decision 21 December 2026: the finance manager changes billing settings only while finance_manager_may_change_settings is 1.
   // Another holder of m19:config (billing officer, IT administrator) can always set it back.
   if("M19".equals(module)&&store.scoped(a,()->financeManagerRightOff(jdbc,a,"finance_manager_may_change_settings")))
@@ -730,10 +968,10 @@ public final class FacilitySettings {
   String reason=c.reason()==null?"":c.reason().strip();
   if(c.expectedVersion()==null||c.expectedVersion()<0||reason.length()<5||reason.length()>300||reason.chars().anyMatch(x->x<32))
    throw new WorkflowViolation("invalid_setting_value");
-  Object value;
+  final Object value;
   try{value=s.check(c.value());}catch(IllegalArgumentException e){throw new WorkflowViolation("invalid_setting_value");}
   String encoded=json.writeValueAsString(value);
-  if(twoPerson(module,key)||store.scoped(a,()->secondPersonOn(a,module)))return propose(a,module,key,c,encoded,reason);
+  if(twoPerson(module,key)||store.scoped(a,()->secondPersonOn(a,module)||switchesOff(a,module,key,value,c.commandId())))return propose(a,module,key,c,encoded,reason);
   return store.scoped(a,()->{
    jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?,200))::text","facility-settings|"+a.cell()+"|"+a.facility()+"|"+module);
    var replay=jdbc.queryForList("SELECT 1 FROM medicuria_operations.facility_setting_history WHERE cell_id=? AND facility_id=? AND actor_id=? AND command_id=?",

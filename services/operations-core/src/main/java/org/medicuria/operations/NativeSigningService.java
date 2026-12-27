@@ -61,6 +61,9 @@ public final class NativeSigningService {
  }
 
  // ------------------------------------------------------------------ keys of signers
+ /** The control panel's right: the signing and printing settings. It opens no key and no signature of anybody. */
+ static final String SETTINGS_APPROVE="m31:settings_approve";
+ private static boolean settingsOfficer(OperationWorkflow.Actor a){return a.permissions().contains("m31:approve")||a.permissions().contains(SETTINGS_APPROVE);}
  private static void requireSigner(OperationWorkflow.Actor a){if(!a.permissions().contains("m14:sign"))a.require("m31:sign");}
  private static final String KEY="SELECT *,COALESCE(valid_until<=clock_timestamp(),false) lapsed FROM medicuria_operations.m31_signer_credentials WHERE cell_id=? AND facility_id=? ";
  private static Map<String,Object> keyView(OperationWorkflow.Actor a,Map<String,Object> r){
@@ -80,23 +83,25 @@ public final class NativeSigningService {
  public Map<String,Object> credentials(OperationWorkflow.Actor a){
   boolean officer=a.permissions().contains("m31:approve");
   if(!officer)requireSigner(a);
-  return store.scoped(a,()->Map.of("configured",keys.configured(),"canDecide",officer,"revocationReasons",store.signingSettings(a).keyReasons(),
+  return store.scoped(a,()->Map.of("configured",keys.configured(),"canDecide",officer,"revocationReasons",store.signingSettings(a).keyReasons(),"keyDaysMax",store.signingSettings(a).keyDaysMax(),
    "credentials",jdbc.queryForList(KEY+"AND (? OR signer_id=?) ORDER BY requested_at DESC LIMIT 100",a.cell(),a.facility(),officer,a.actor()).stream().map(r->keyView(a,r)).toList()));
  }
  // ------------------------------------------------------------------ settings of the facility (V183)
  private long latest(OperationWorkflow.Actor a,String table){
   return Objects.requireNonNull(jdbc.queryForObject("SELECT COALESCE(max(settings_version),0) FROM medicuria_operations."+table+" WHERE cell_id=? AND facility_id=?",Long.class,a.cell(),a.facility()));
  }
+ /** The hospital lets the person who proposed the signing settings also approve them (V1671); keys and signatures keep their second person. */
+ private boolean proposerMayDecide(OperationWorkflow.Actor a){return FacilitySettings.number(jdbc,a.cell(),a.facility(),"M31","signing_settings_need_second_person")==0;}
  /** Any signer may read who signs what; only whether the key files are mounted is shown, never a secret. */
  public Map<String,Object> settings(OperationWorkflow.Actor a){
-  boolean officer=a.permissions().contains("m31:approve");
+  boolean officer=settingsOfficer(a);
   if(!officer)requireSigner(a);
   return store.scoped(a,()->{
    var out=new LinkedHashMap<String,Object>();long version=latest(a,"m31_signing_settings");
    out.put("version",version);out.put("canEdit",officer);out.put("configured",keys.configured());out.put("settings",store.signingSettings(a));
    var open=jdbc.queryForList("SELECT settings::text body,changed_by,changed_at FROM medicuria_operations.m31_signing_settings s WHERE cell_id=? AND facility_id=? AND settings_version=? "+
     "AND NOT EXISTS(SELECT 1 FROM medicuria_operations.m31_signing_settings_decisions d WHERE d.cell_id=s.cell_id AND d.facility_id=s.facility_id AND d.settings_version=s.settings_version)",a.cell(),a.facility(),version);
-   out.put("pending",open.isEmpty()?null:Map.of("version",version,"settings",store.signingSettings((String)open.getFirst().get("body")),"mine",a.actor().equals(open.getFirst().get("changed_by")),
+   out.put("pending",open.isEmpty()?null:Map.of("version",version,"settings",store.signingSettings((String)open.getFirst().get("body")),"mine",a.actor().equals(open.getFirst().get("changed_by"))&&!proposerMayDecide(a),
     "proposedBy",open.getFirst().get("changed_by").toString(),"proposedAt",iso(open.getFirst().get("changed_at"))));
    out.put("printVersion",latest(a,"m31_print_settings"));out.put("print",store.printSettings(a,null));
    out.put("templates",jdbc.queryForList("SELECT id::text AS \"templateRef\",fields->>'title' AS title FROM medicuria_operations.items WHERE cell_id=? AND facility_id=? "+
@@ -106,7 +111,7 @@ public final class NativeSigningService {
  }
  /** Stores a proposal. It changes nothing until another officer approves this version; a newer proposal replaces it. */
  public Map<String,Object> saveSettings(OperationWorkflow.Actor a,SettingsRequest req){
-  a.require("m31:approve");
+  a.requireAny("m31:approve",SETTINGS_APPROVE);
   if(req==null||req.expectedVersion()==null||req.expectedVersion()<0||req.settings()==null)throw new WorkflowViolation("invalid_signing_settings");
   String body=store.encode(req.settings().checked());
   command(a,req.commandId(),"SETTINGS",Map.of("expectedVersion",req.expectedVersion(),"settings",body),()->{
@@ -118,18 +123,21 @@ public final class NativeSigningService {
   return settings(a);
  }
  /**
-  * Approves or rejects proposed signing settings. Needs m31:approve and a person other than the proposer. Only the latest version can be
+  * Approves or rejects proposed signing settings. Needs m31:approve and a person other than the proposer, unless the hospital allows the same one. Only the latest version can be
   * decided.
   */
  public Map<String,Object> decideSettings(OperationWorkflow.Actor a,long version,SettingsDecisionRequest req){
-  a.require("m31:approve");
+  a.requireAny("m31:approve",SETTINGS_APPROVE);
   if(req==null||req.approve()==null)throw new WorkflowViolation("invalid_signing_settings");
   command(a,req.commandId(),"SETTINGS_DECISION",Map.of("version",version,"approve",req.approve()),()->{
    var rows=jdbc.queryForList("SELECT changed_by FROM medicuria_operations.m31_signing_settings WHERE cell_id=? AND facility_id=? AND settings_version=?",UUID.class,a.cell(),a.facility(),version);
    if(rows.isEmpty())throw new WorkflowViolation("not_found");
-   if(a.actor().equals(rows.getFirst()))throw new WorkflowViolation("second_person_required");
+   if(a.actor().equals(rows.getFirst())&&!proposerMayDecide(a))throw new WorkflowViolation("second_person_required");
    if(latest(a,"m31_signing_settings")!=version||jdbc.update("INSERT INTO medicuria_operations.m31_signing_settings_decisions(cell_id,facility_id,settings_version,proposed_by,approved,decided_by) "+
      "VALUES(?,?,?,?,?,?) ON CONFLICT DO NOTHING",a.cell(),a.facility(),version,rows.getFirst(),req.approve(),a.actor())!=1)throw new WorkflowViolation("stale_version");
+   // The hospital let the proposer decide: a line of its own, for the audit only.
+   if(a.actor().equals(rows.getFirst()))jdbc.update("INSERT INTO medicuria_operations.m31_signing_audit_events(event_id,cell_id,facility_id,subject_id,action,actor_id,command_id,detail) VALUES(?,?,?,?,?,?,?,?::jsonb)",
+    UUID.randomUUID(),a.cell(),a.facility(),a.facility(),"SIGNING_SETTINGS_DECIDED_WITHOUT_SECOND_PERSON",a.actor(),req.commandId(),store.encode(Map.of("version",version)));
    event(a,req.commandId(),a.facility(),req.approve()?"SIGNING_SETTINGS_APPROVED":"SIGNING_SETTINGS_REJECTED",Map.of("version",version,"proposedBy",rows.getFirst().toString()));
    return Map.of("version",version);
   });
@@ -137,7 +145,7 @@ public final class NativeSigningService {
  }
  /** Branding and the reopening window apply at once. */
  public Map<String,Object> savePrintSettings(OperationWorkflow.Actor a,PrintSettingsRequest req){
-  a.require("m31:approve");
+  a.requireAny("m31:approve",SETTINGS_APPROVE);
   if(req==null||req.expectedVersion()==null||req.expectedVersion()<0||req.settings()==null)throw new WorkflowViolation("invalid_signing_settings");
   var next=req.settings().checked();String body=store.encode(next);
   command(a,req.commandId(),"PRINT_SETTINGS",Map.of("expectedVersion",req.expectedVersion(),"settings",body),()->{
@@ -148,8 +156,8 @@ public final class NativeSigningService {
   });
   return settings(a);
  }
- /** Letterhead of every print. Not secret, so any admitted member of staff of the facility reads it. */
- public Map<String,Object> branding(OperationWorkflow.Actor a){return store.scoped(a,()->Map.of("branding",store.printSettings(a,null).branding()));}
+ /** Letterhead of every print, and the note titles that make a discharge summary. Not secret, so any admitted member of staff of the facility reads them. */
+ public Map<String,Object> branding(OperationWorkflow.Actor a){return store.scoped(a,()->Map.of("branding",store.printSettings(a,null).branding(),"dischargeSummaryTitles",store.signingSettings(a).summaryTitles()));}
  private void retire(OperationWorkflow.Actor a,UUID command,UUID id,String reason){
   jdbc.update("UPDATE medicuria_operations.m31_signer_credentials SET status='REVOKED',revoked_by=?,revoked_at=clock_timestamp(),revoke_reason=? WHERE credential_id=?",a.actor(),reason,id);
   event(a,command,id,"SIGNER_KEY_REVOKED",Map.of("reason",reason));

@@ -14,7 +14,7 @@ const DOMAINS=["OPERATIONS","CLINICAL","FINANCIAL"];
 const intIn=(v:string,min:number,max:number)=>/^[0-9]{1,4}$/.test(v)&&Number(v)>=min&&Number(v)<=max;
 
 /** Maker-checker administration of small-group suppression thresholds. No value is pre-filled or suggested: the facility's governance body supplies it. */
-export default function SuppressionPolicies(){
+export default function SuppressionPolicies({onSaved}:{onSaved?:()=>void}={}){
  const {t,lang}=useAn();
  const [page,setPage]=useState(0);
  const [domain,setDomain]=useState("");const [cellFloor,setCellFloor]=useState("");const [facilities,setFacilities]=useState("");const [gov,setGov]=useState("");
@@ -25,7 +25,7 @@ export default function SuppressionPolicies(){
  const act=async(p:ReturnType<typeof call>,done:string)=>{
   setBusy(true);setFail(null);setMsg(null);
   const r=await p;setBusy(false);setPending(null);
-  if(r.ok){setMsg(done);list.reload();}else setFail(r);
+  if(r.ok){setMsg(done);list.reload();onSaved?.();}else setFail(r);
  };
  const createWhy=!domain?t("disabled.input"):!intIn(cellFloor,1,1000)||!intIn(facilities,2,1000)?t("sp.bounds"):gov.trim().length<3?t("disabled.input"):null;
  const create=()=>act(call("POST","suppression-policies",{body:{domain,minCellFloor:Number(cellFloor),minFacilities:Number(facilities),governanceRef:gov.trim()}}),t("sp.proposed"));

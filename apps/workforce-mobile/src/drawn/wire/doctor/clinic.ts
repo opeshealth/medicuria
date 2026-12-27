@@ -71,7 +71,9 @@ const goTo = (focus?: string) => ({ ...opens((row) => consultHref(rawOf(row), fo
 
 // ---------------------------------------------------------------- results
 
-const LOOK_BACK = 14;
+const LOOK_BACK = 30;
+/** How many days back orders and results are listed: the hospital's setting m03.doctorHome.orderLookback, as on the web; its default when it cannot be read. */
+export const lookBack = () => mx.get<Raw>('clinical', 'triage/consultation-queue/home-settings').then((r) => (int(r.orderLookback) >= 1 ? int(r.orderLookback) : LOOK_BACK), () => LOOK_BACK);
 const since = (days: number) => hospitalToday(new Date(Date.now() - days * 86_400_000));
 export type OrderKind = 'medication' | 'lab' | 'imaging';
 export const orderSearch = (kind: OrderKind, days: number, extra: Record<string, string> = {}) =>
@@ -90,19 +92,46 @@ async function parts<T>(calls: Promise<T[]>[]): Promise<T[][]> {
 }
 /** A critical value is said with how critical it is, and whether the laboratory has validated or corrected it since. */
 const valueOf = (r: Raw) => str(r.shown) || (r.value ? `${str(r.value)} ${str(r.unit)}`.trim() : '');
+const low = (v: unknown) => str(v).toLowerCase();
+/**
+ * The laboratory orders this doctor has read, by the web inbox's rule: read in exactly this version, or released later with the same values
+ * (unchangedReportRef). A server that does not send that field yet is asked for the newest report: one released after the reading was not read.
+ * What cannot be known stays in the list: a corrected result is never hidden.
+ */
+async function readLabs(mine: Raw[], seen: Raw[], versions: Map<string, Raw>): Promise<Set<string>> {
+  const done = new Set<string>();
+  await Promise.all(mine.map(async (o) => {
+    const id = low(o.orderId), reviews = seen.filter((x) => str(x.source) === 'LAB' && low(x.sourceId) === id);
+    if (!reviews.length) return;
+    const now = versions.get(id), version = low(now?.newestUnreported) || low(now?.latestReportId);
+    if (version && reviews.some((x) => low(x.versionRef) === version || low(x.unchangedReportRef) === version)) { done.add(id); return; }
+    // Another version than the one read, and the server compared the values, or no report holds the newest value yet.
+    if (version && (now?.newestUnreported || reviews.every((x) => 'unchangedReportRef' in x))) return;
+    try {
+      const reports = rows((await mx.get<{ reports?: Raw[] }>('clinical', `clinical/lab/orders/${seg(str(o.orderId))}/reports`)).reports);
+      const released = Math.max(0, ...reports.map((x) => Date.parse(str(x.releasedAt)))), readAt = Math.max(...reviews.map((x) => Date.parse(str(x.reviewedAt))));
+      if (released <= readAt) done.add(id);
+    } catch { /* shown: see above */ }
+  }));
+  return done;
+}
 /** Laboratory and imaging results for the doctor to read, with the dangerous ones known. */
 async function results(ctx: Ctx): Promise<WireRow[]> {
-  const [critical, imaging, labs, seen] = await parts<Raw>([
-    openCritical(), imagingToRead(), orderSearch('lab', LOOK_BACK),
+  const [critical, imaging, labs, seen, versions] = await parts<Raw>([
+    openCritical(), imagingToRead(), lookBack().then((days) => orderSearch('lab', days)),
     mx.get<{ items?: Raw[] }>('clinical', 'clinical/orders/result-reviews').then((r) => rows(r.items)),
+    // The order search names no version. When this list cannot be read, the reports themselves are asked.
+    mx.get<{ orders?: Raw[] }>('clinical', 'clinical/lab/orders/status/WITH_RESULTS').then((r) => rows(r.orders), () => []),
   ]);
-  const read = new Set(seen.filter((x) => str(x.source) === 'LAB').map((x) => str(x.sourceId).toLowerCase()));
+  const byOrder = new Map(versions.map((x) => [low(x.orderId), x]));
+  const mine = labs.filter((r) => str(r.status) === 'VERIFIED' && low(r.orderedBy) === ctx.userId.toLowerCase());
+  const read = await readLabs(mine, seen, byOrder);
   const urgent = new Set(critical.map((x) => str(x.orderId).toLowerCase()));
   const all: ResultRaw[] = [
     ...critical.map((r): ResultRaw => ({ ...r, source: 'LAB_CRITICAL', sourceId: str(r.orderId), patientId: str(r.patientId), name: words(r.analyteCode) || words(r.testCode), critical: true, at: r.createdAt, shown: criticalValue(r as unknown as CriticalResult, ctx.lang) })),
     ...imaging.map((r): ResultRaw => ({ ...r, source: 'IMAGING', sourceId: str(r.requestId), patientId: str(r.patientId), name: str(r.procedureDisplay), critical: r.criticalFinding === true, at: r.verifiedAt })),
-    ...labs.filter((r) => str(r.status) === 'VERIFIED' && str(r.orderedBy).toLowerCase() === ctx.userId.toLowerCase() && !read.has(str(r.orderId).toLowerCase()) && !urgent.has(str(r.orderId).toLowerCase()))
-      .map((r): ResultRaw => ({ ...r, source: 'LAB', sourceId: str(r.orderId), patientId: str(r.patientId), name: str(r.display) || words(r.code), critical: false, at: r.orderedAt })),
+    ...mine.filter((r) => !read.has(low(r.orderId)) && !urgent.has(low(r.orderId)))
+      .map((r): ResultRaw => ({ ...r, source: 'LAB', sourceId: str(r.orderId), patientId: str(r.patientId), name: str(r.display) || words(r.code), critical: false, at: r.orderedAt, unreported: str(byOrder.get(low(r.orderId))?.newestUnreported) })),
   ];
   const who = await people(all.map((r) => r.patientId), ctx);
   return all.map((r) => ({
@@ -159,7 +188,9 @@ const markRead: FormWire = {
         await mx.command('clinical', 'POST', `imaging/reports/${seg(version)}/acknowledge`, { commandId: key }, key);
       } else {
         const reports = rows((await mx.get<{ reports?: Raw[] }>('clinical', `clinical/lab/orders/${seg(r.sourceId)}/reports`)).reports).sort((a, b) => int(b.reportVersion) - int(a.reportVersion));
-        if (reports[0]) { version = str(reports[0].reportId); if (!reports[0].acknowledgedAt) await mx.command('clinical', 'POST', `clinical/lab/reports/${seg(version)}/acknowledge`, { commandId: key }, key); }
+        // A value no report holds yet is kept under its own version, as on the web.
+        version = str(r.unreported);
+        if (reports[0]) { const report = str(reports[0].reportId); version ||= report; if (!reports[0].acknowledgedAt) await mx.command('clinical', 'POST', `clinical/lab/reports/${seg(report)}/acknowledge`, { commandId: key }, key); }
       }
       const id = stepKey(key, 1);
       await mx.command('clinical', 'POST', 'clinical/orders/result-reviews', {
@@ -204,16 +235,25 @@ const correctIntake: FormWire = {
       } },
     { l: 'Correct value|Valeur correcte', ty: 'number', req: true }, { l: 'Reason|Motif', ty: 'text', req: true },
   ],
-  note: 'The first value stays in the record next to the corrected one. A second person then confirms the correction.|La première valeur reste au dossier à côté de la valeur corrigée. Une deuxième personne confirme ensuite la correction.',
+  note: 'The first value stays in the record next to the corrected one. Where the hospital asks for it, a second person then confirms the correction.|La première valeur reste au dossier à côté de la valeur corrigée. Si l’hôpital le demande, une deuxième personne confirme ensuite la correction.',
   async submit({ values, row, key, ctx }) {
     const p = str(rawOf(row).patientId), e = str(rawOf(row).encounterId) || (await openVisit(p, ctx));
     const prior = (await readingsOf(row, ctx)).find((x) => x.id === values[0]) ?? refuse(ctx, 'This measure is no longer in the visit. Open the form again.|Cette mesure n’est plus dans la visite. Rouvrez le formulaire.');
     const observationId = stepKey(key, 50).toLowerCase();
-    await onVisit(ctx, p, e, [
+    const steps: [string, Record<string, string>][] = [
       ['observation.capture_correction', { observationId, priorId: prior.id, code: prior.code, unit: prior.unit, value: String(num(values[1])), measuredAt: prior.measuredAt }],
       ['observation.add_metadata', { observationId, key: 'correction-reason', metadata: values[2].trim() }],
       ['observation.attach_source', { observationId, source: 'MANUAL_ENTRY' }], ['observation.request_verification', { observationId }],
-    ], key);
+    ];
+    const revision = await onVisit(ctx, p, e, steps, key), id = stepKey(key, steps.length);
+    // The author confirms it at once unless the hospital asks for a second person (rule observation.verification_second_person): the service decides.
+    try {
+      await mx.command('clinical', 'POST', `${visitPath(p, e)}/commands`, { commandId: id, expectedRevision: revision, operation: 'observation.verify_correction', inputs: { observationId } }, id);
+      return sent('Correction recorded and confirmed.|Correction enregistrée et confirmée.');
+    } catch (err) {
+      // Only a clear refusal means that another person is needed; a lost answer is sent again with the same key.
+      if (!(err instanceof ApiError && [403, 409, 422].includes(err.status))) throw err;
+    }
     return sent('Correction recorded. Another person still has to confirm it.|Correction enregistrée. Une autre personne doit encore la confirmer.');
   },
 };

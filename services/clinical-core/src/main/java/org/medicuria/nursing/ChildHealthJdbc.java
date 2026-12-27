@@ -46,7 +46,7 @@ final class ChildHealthJdbc {
   var items=rows(c,CALENDAR+IN_USE);
   Map<String,Object> m=new LinkedHashMap<>();m.put("items",items);m.put("doses",items.size());return m;
  }
- Map<String,Object> calendar(TrustedAccessContext a){read(a);return NursingDb.tx(connections.forActor(a),ChildHealthJdbc::calendarBody);}
+ Map<String,Object> calendar(TrustedAccessContext a){MaternityJdbc.readRules(a);return NursingDb.tx(connections.forActor(a),ChildHealthJdbc::calendarBody);}
  /** Adds one dose to the calendar, changes its age, or takes it out of use. */
  Result changeCalendar(TrustedAccessContext a,UUID command,String vaccine,long dose,long dueAgeDays,boolean inUse,String reasonCode,Instant now){
   NursingDb.need(a,"clinical:workflow_rules");NursingDb.reason(reasonCode);

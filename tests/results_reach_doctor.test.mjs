@@ -93,3 +93,10 @@ test("the alert the journey waits for is the one triage sends for an emergency a
  for(const p of ["apps/web/components/nursing/NurseTriage.tsx","apps/web/app/workforce/clinical/TriageQueueWorkspace.tsx"])
   assert.match(read(p),/ESCALATION_RAISED/,p+" tells the doctor after an emergency first look");
 });
+test("a result read before its release stays reviewed when it is released unchanged, and is new again when a value changed",()=>{
+ const read={source:"LAB",sourceId:A,versionRef:null};
+ assert.deepEqual(notReviewed([lab(A)],{items:[read]}),[],"before the release");
+ assert.deepEqual(notReviewed([lab(A,{versionRef:V})],{items:[{...read,unchangedReportRef:V}]}),[],"released as it was read");
+ assert.equal(notReviewed([lab(A,{versionRef:V})],{items:[{...read,unchangedReportRef:null}]}).length,1,"released with a change");
+ assert.equal(notReviewed([lab(A,{versionRef:B})],{items:[{...read,unchangedReportRef:V}]}).length,1,"amended after the release");
+});

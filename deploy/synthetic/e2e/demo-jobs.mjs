@@ -1,7 +1,7 @@
 // SYNTHETIC DEMO ONLY. The real job title and department of each demo person, used by seed-demo-roster.mjs. Without it every person was
 // "Clinical staff / Clinical services", the cashier and the storekeeper included, and a list of clinicians could not be told from a list of everybody.
 const D = {
-  MED: "Medicine", EMERG: "Emergency", SURG: "Surgery and theatre", WARDS: "Nursing and wards", MATERNITY: "Maternity", PHARM: "Pharmacy", LAB: "Laboratory", IMAGING: "Imaging",
+  MED: "Medicine", EMERG: "Emergency", SURG: "Surgery and theatre", WARDS: "Nursing and wards", MATERNITY: "Maternity", GYNAE: "Gynaecology and obstetrics", PAED: "Paediatrics", CARDIO: "Cardiology", DERMA: "Dermatology", RHEUM: "Rheumatology", DENTAL: "Dental care", CLEANING: "Cleaning and hygiene", PHARM: "Pharmacy", LAB: "Laboratory", IMAGING: "Imaging",
   NUTRITION: "Nutrition and kitchen", RECEPTION: "Reception", FINANCE: "Finance and billing", HR: "Human resources", STORES: "Stores and procurement", TECH: "Biomedical and facilities",
   IT: "Information technology", TRANSPORT: "Transport and security", RECORDS: "Medical records", MORTUARY: "Mortuary", ADMIN: "Administration",
 };
@@ -25,6 +25,10 @@ const JOBS = {
   jobtransportofficer: ["Transport officer", "TRANSPORT"], jobtriagenurse: ["Triage nurse", "EMERG"], jobwardmanager: ["Ward manager", "WARDS"],
   jobinsuranceofficer: ["Insurance officer", "FINANCE"], jobinsuranceofficer2: ["Insurance officer", "FINANCE"], midwife: ["Midwife", "MATERNITY"], recoverynurse: ["Recovery nurse", "SURG"],
   sterilisationtech: ["Sterilisation technician", "SURG"],
+  // The demo sign-ins for hospital titles (init/demo-titles.catalog).
+  titleantenatalmidwife: ["Midwife", "MATERNITY"], titlegynaecologist: ["Gynaecologist", "GYNAE"], titlepaediatrician: ["Paediatrician", "PAED"], titlecardiologist: ["Cardiologist", "CARDIO"],
+  titledermatologist: ["Dermatologist", "DERMA"], titlerheumatologist: ["Rheumatologist", "RHEUM"], titledentist: ["Dentist", "DENTAL"], titlegeneralpractitioner: ["General practitioner", "MED"],
+  titleemergencydoctor: ["Emergency doctor", "EMERG"], titlestudentdoctor: ["Student doctor", "MED"], titlesurfacetechnician: ["Surface technician", "CLEANING"], titlecustomerservice: ["Customer service", "RECEPTION"],
 };
 /** Department and position (codes: capital letters, digits and hyphens, at most 32) of a persona; null for one the table does not know. */
 export function jobOf(persona) {

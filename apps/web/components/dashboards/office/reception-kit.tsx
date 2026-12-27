@@ -276,16 +276,19 @@ function optionsOf(v:unknown):ReceptionOption[]|null{
 }
 /** A BCP 47 tag the browser can format with; anything else keeps the default. */
 const localeOk=(v:unknown,d:string)=>{if(typeof v!=="string"||!v)return d;try{return Intl.DateTimeFormat.supportedLocalesOf([v]).length?v:d;}catch{return d;}};
-/** One read per page load, shared by every reception screen and helper (the settings change rarely; a reload picks up changes). */
-let settingsRead:Promise<ReceptionSettings>|null=null;
+/** One read shared by every reception screen and helper, kept for a minute: a change on the settings page reaches an open desk without a reload.
+ *  While a new read runs, and when it fails, the last values read stay. */
+const SETTINGS_KEPT_MS=60_000;
+let settingsRead:Promise<ReceptionSettings>|null=null,settingsAt=0,settingsLast:ReceptionSettings|null=null;
 function readReceptionSettings():Promise<ReceptionSettings>{
+ if(Date.now()-settingsAt>=SETTINGS_KEPT_MS){settingsRead=null;settingsAt=Date.now();}
  settingsRead??=getJson<{settings?:{key:string;value:unknown}[]}>("/api/registry/proxy/reception-settings").then(r=>{
-  if(!r.ok||!Array.isArray(r.data.settings)){settingsRead=null;return {...RECEPTION_DEFAULTS,loaded:true};}
+  if(!r.ok||!Array.isArray(r.data.settings)){settingsRead=null;return settingsLast??{...RECEPTION_DEFAULTS,loaded:true};}
   const list=r.data.settings,val=(k:string)=>list.find(x=>x.key===k)?.value;
   // A text setting may be empty on purpose (no default ward); only a missing one takes the registered default.
   const words=(k:string,d:string)=>{const v=val("m01.reception."+k);return typeof v==="string"?v:d;};
   const lg=val("m01.reception.defaultRegistrationLanguage"),ss=val("m01.reception.stockRequestsScreen"),fw=val("m01.reception.frenchWording"),uw=val("m01.reception.unsavedChangesWarning");
-  return {loaded:true,blocks:optionsOf(val("m01.reception.pointBlocks"))??RECEPTION_DEFAULTS.blocks,floors:optionsOf(val("m01.reception.pointFloors"))??RECEPTION_DEFAULTS.floors,
+  return settingsLast={loaded:true,blocks:optionsOf(val("m01.reception.pointBlocks"))??RECEPTION_DEFAULTS.blocks,floors:optionsOf(val("m01.reception.pointFloors"))??RECEPTION_DEFAULTS.floors,
    departments:optionsOf(val("m01.reception.pointDepartments"))??RECEPTION_DEFAULTS.departments,registrationLanguage:lg==="en"||lg==="fr"?lg:RECEPTION_DEFAULTS.registrationLanguage,
    stockRequestsScreen:ss==="HIDDEN"||ss==="STOCK_REQUESTS"?ss:RECEPTION_DEFAULTS.stockRequestsScreen,frenchWording:fw==="DRAWING"||fw==="CORRECTED"?fw:RECEPTION_DEFAULTS.frenchWording,
    unsavedChangesWarning:uw===true||uw==="ON",
@@ -300,8 +303,15 @@ function readReceptionSettings():Promise<ReceptionSettings>{
 }
 /** The hospital's reception settings (GET registry reception-settings), falling back to the registered defaults. */
 export function useReceptionSettings():ReceptionSettings{
- const [s,setS]=useState<ReceptionSettings>(RECEPTION_DEFAULTS);
- useEffect(()=>{let live=true;void readReceptionSettings().then(v=>{if(live)setS(v);});return()=>{live=false;};},[]);
+ const [s,setS]=useState<ReceptionSettings>(()=>settingsLast??RECEPTION_DEFAULTS);
+ useEffect(()=>{
+  let live=true;
+  // The same values keep the same object, so an unchanged read redraws nothing under the person's hands.
+  const read=()=>{if(document.visibilityState!=="hidden")void readReceptionSettings().then(v=>{if(live)setS(o=>JSON.stringify(o)===JSON.stringify(v)?o:v);});};
+  void readReceptionSettings().then(v=>{if(live)setS(v);});
+  const timer=window.setInterval(read,SETTINGS_KEPT_MS);
+  return()=>{live=false;window.clearInterval(timer);};
+ },[]);
  return s;
 }
 /** The locale every reception date, time and number is formatted with (hospital setting; fr-CM / en-CM by default). Speech keeps fr-FR. */

@@ -1,0 +1,17 @@
+/* The forms of the patient, reception and clinical settings. Tokens only; flat, 1px borders. */
+.list{display:grid;gap:12px;margin:0;padding:0;list-style:none}
+.entry{display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) auto;gap:8px 12px;align-items:end;padding:12px;border:1px solid var(--border);border-radius:8px}
+.entry[data-columns="3"]{grid-template-columns:minmax(0,110px) repeat(2,minmax(0,1fr)) auto}
+.entry[data-wide]{grid-template-columns:minmax(0,2fr) repeat(2,minmax(0,1fr)) auto}
+.entry[data-bad]{border-color:var(--danger)}
+.ticks{display:grid;gap:4px;margin:0;padding:12px;border:1px solid var(--border);border-radius:8px;min-width:0}
+.ticks legend{max-width:100%;overflow-wrap:anywhere;padding:0 4px;font-size:14px;font-weight:600}
+.waiting{display:grid;gap:8px;padding:16px;border:1px solid var(--warning-border);border-radius:8px}
+.waiting p,.note{margin:0;color:var(--muted);font-size:14px;line-height:20px}
+.pairs{display:grid;gap:4px;margin:0;padding-left:20px;list-style:disc;font-size:14px;overflow-wrap:anywhere}
+.scroll{overflow-x:auto}
+.scroll table{width:100%;border-collapse:collapse}
+.scroll th,.scroll td{text-align:left;padding:8px;border-top:1px solid var(--border)}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.entry>*{min-width:0}
+@media(max-width:767px){.entry,.entry[data-columns="3"],.entry[data-wide]{grid-template-columns:minmax(0,1fr)}}

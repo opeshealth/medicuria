@@ -2,7 +2,7 @@
 /**
  * Billing setup, as drawn (PAGES["Billing setup"] of 1-cashier-billing-finance.html): the drawn tabs, "Propose new" (one person proposes),
  * the list (Code, Name or value, State; chips Active, Proposed, Retired) and the row panel (a second person approves or refuses; an active
- * entry is retired, never deleted). The fields of each proposal are the service's own (CONFIG_FIELDS); nothing is pre-filled.
+ * entry is retired, never deleted). The fields of each proposal are the service's own (CONFIG_FIELDS); only a payment rule opens with the values in force.
  */
 import {useEffect,useState} from "react";
 import {Checks as CheckCheck,Plus,Send,Settings,X} from "./icons";
@@ -19,6 +19,7 @@ import {facilityCurrencyCode} from "../../../lib/facility-profile";
 import type {Row as R} from "./data";
 import {refusal} from "./CashierDesk";
 import {papersToApprove,papersWithoutTemplate} from "../../../lib/billing-and-cashier/print-papers";
+import {clearanceStart} from "../../../lib/billing-and-cashier/clearance-now";
 import {overlappingServices} from "../../../lib/billing-and-cashier/overlapping-services";
 import {ConsultationFeeCard} from "./ConsultationFee";
 import {useW} from "./words";
@@ -33,9 +34,9 @@ const valueOf=(k:string,r:R,opt:(s:string)=>string)=>k==="system-accounts"?opt(s
 const stateOf=(r:R)=>str(r.status)==="ACTIVE"?"Active":str(r.status)==="DRAFT"?"Proposed":"Retired";
 
 /** The propose form of one setup kind, from the service's own field list; the body is built by buildConfigBody (shared with the old screen). */
-export function proposeForm(kind:string,lang:"en"|"fr",w:(s:string)=>string,opt:(s:string)=>string,done:(m:string)=>void,title:string,/** The ledger accounts in use: an account is chosen, not typed from memory. */accounts:{v:string;l:string}[]=[]):FormDef{
+export function proposeForm(kind:string,lang:"en"|"fr",w:(s:string)=>string,opt:(s:string)=>string,done:(m:string)=>void,title:string,/** The ledger accounts in use: an account is chosen, not typed from memory. */accounts:{v:string;l:string}[]=[],/** The values the form opens with. */start:Record<string,string>={}):FormDef{
  const isAccount=(n:string)=>accounts.length>0&&/^(ledger|revenue)?accountCode$/i.test(n);
- const fields:Field[]=(CONFIG_FIELDS[kind]??[]).map(f=>({k:f.name,label:f.label[lang],optional:f.optional,
+ const fields:Field[]=(CONFIG_FIELDS[kind]??[]).map(f=>({k:f.name,label:f.label[lang],optional:f.optional,def:start[f.name],
   type:f.type==="select"||f.type==="bool"||isAccount(f.name)?"select":"text",options:isAccount(f.name)?accounts:f.type==="select"?(f.options??[]).map(o=>({v:o,l:opt(o)})):f.type==="bool"?[{v:"true",l:w("Yes")},{v:"false",l:w("No")}]:undefined}));
  return {title,ok:w("Send for approval"),icon:<Send aria-hidden="true"/>,fields,
   run:async v=>{const b=buildConfigBody(kind,Object.fromEntries(Object.entries(v).map(([k,x])=>[k,x.trim()])));if(!b.ok)return w("Fill in:")+" "+(CONFIG_FIELDS[kind]?.find(f=>f.name===b.field)?.label[lang]??b.field);
@@ -70,8 +71,8 @@ const [tick,setTick]=useState(0);const [open,setOpen]=useState<string|null>(null
  const accounts=listOf(chart.data).filter(r=>str(r.status)==="ACTIVE").map(r=>({v:str(r.code),l:str(r.code)+" "+str(r.name)}));
  const rolesLeft=kind==="system-accounts"?(CONFIG_FIELDS["system-accounts"]?.find(x=>x.name==="role")?.options??[]).filter(o=>!rows.some(r=>str(r.role)===o&&str(r.status)==="ACTIVE")):[];
  const label=w(SETUP_TABS.find(t=>t[0]===kind)![1]);
- const add:Act={id:"sadd",label:w("Propose new"),icon:<Plus aria-hidden="true"/>,kind:"p",disabled:flow.can("m19:config")?undefined:w("Your job does not change billing setup."),
-  form:proposeForm(kind,lang,w,opt,done,w("Propose:")+" "+label.toLowerCase(),accounts)};
+ const add:Act={id:"sadd",label:w("Propose new"),icon:<Plus aria-hidden="true"/>,kind:"p",disabled:!flow.can("m19:config")?w("Your job does not change billing setup."):kind==="clearance-policies"&&(!own||failure)?w("The billing service is not answering"):undefined,// A payment rule is not proposed without the one in force: its other choices would be lost.
+  form:proposeForm(kind,lang,w,opt,done,w("Propose:")+" "+label.toLowerCase(),accounts,kind==="clearance-policies"?clearanceStart(rows):{})};
  // The drawn "Change settings" (EXTRA["Billing setup"]): the "Cashier settings" form, saved to the M19 facility settings; the other settings stay in the panel below.
  const mod:Act={id:"mod",label:w("Change settings"),icon:<Settings aria-hidden="true"/>,disabled:flow.can("m19:config")?undefined:w("Your job does not change billing setup."),
   form:{title:w("Cashier settings"),ok:w("Save settings"),fields:[{k:"den",label:w("Cash notes and coins counted"),type:"text",def:denNow},{k:"cur",label:w("Currency shown as"),type:"text",def:curNow},{k:"why",label:w("Reason for the change"),type:"text"}],
@@ -97,6 +98,8 @@ const [tick,setTick]=useState(0);const [open,setOpen]=useState<string|null>(null
  // Services charged automatically have the same steps as the lists above: one person proposes, another approves, and an active one is retired.
  const addAuto:Act={id:"aadd",label:w("Propose new"),icon:<Plus aria-hidden="true"/>,disabled:flow.can("m19:config")?undefined:w("Your job does not change billing setup."),
   form:proposeForm("service-tariffs",lang,w,opt,done,w("Propose:")+" "+w("Services charged automatically").toLowerCase())};
+ /** The own proposal: whether this hospital lets the same person approve it (the service says so per list), or another person must. */
+ const alone=(r:R)=>r.proposedByMe===true&&r.ownDecisionAllowed===true,barred=(r:R)=>r.proposedByMe===true&&!alone(r);
  const step=async(r:R,op:"approve"|"retire",of:string=kind)=>{const x=await call("POST",pathOf(of)+"/"+encodeURIComponent(keyOf(of,r))+"/"+op);if(!x.ok){toast.fail(refusal(w,x.code));return;}done(w("Saved"));};
  // The papers of a new hospital: one press proposes the standard wording of every paper that has none, one press of a second person puts them in use.
  const templates=listOf(tpl.data);const waiting=papersToApprove(templates);const missing=papersWithoutTemplate(templates);
@@ -112,8 +115,9 @@ const [tick,setTick]=useState(0);const [open,setOpen]=useState<string|null>(null
   <List key={kind} loading={!long&&!own} startChip={kind===asked?"Proposed":undefined} label={label} rows={rows} server={long?{q:paged.typed,onQ:paged.setTyped,chip,onChip:setChip,counts:{All:inAll,Active:states.ACTIVE??0,Proposed:states.DRAFT??0,Retired:states.RETIRED??0},sort:0,onSort:()=>undefined,page:paged.page,onPage:paged.onPage,total:paged.total,all:inAll,hasNext:paged.hasNext,busy:paged.busy}:undefined} cols={cols} rowKey={r=>keyOf(kind,r)} search={r=>keyOf(kind,r)+" "+valueOf(kind,r,opt)} chips={["Active","Proposed","Retired"].map(k=>({key:k,label:w(k)}))} chipOf={r=>[stateOf(r)]}
    sel={sel} onSel={setSel} empty={w("Nothing to show.")}
    panel={r=><><h2>{valueOf(kind,r,opt)}</h2><KV rows={[[w("Code"),keyOf(kind,r)],[w("State"),<Badge key="s" s={stateOf(r)}/>]]}/>
-    {stateOf(r)==="Proposed"&&<Row><Btn kind="p" label={w("Second person: approve")} icon={<CheckCheck aria-hidden="true"/>} onClick={()=>void step(r,"approve")}
-      disabled={r.proposedByMe===true||!flow.can("m19:config_approve")} reason={r.proposedByMe===true?w("You proposed it: another person must approve"):w("Your job does not approve billing setup.")}/>
+    {stateOf(r)==="Proposed"&&alone(r)&&flow.can("m19:config_approve")&&<Note>{w("You decide your own request: this hospital allows one person")}</Note>}
+    {stateOf(r)==="Proposed"&&<Row><Btn kind="p" label={w(alone(r)?"Approve":"Second person: approve")} icon={<CheckCheck aria-hidden="true"/>} onClick={()=>void step(r,"approve")}
+      disabled={barred(r)||!flow.can("m19:config_approve")} reason={barred(r)?w("You proposed it: another person must approve"):w("Your job does not approve billing setup.")}/>
      {/* A proposed paper wording cannot be taken back: the service keeps it, and another proposal replaces it. */}
      {kind!=="print-templates"&&<Btn label={w("Refuse")} icon={<X aria-hidden="true"/>} disabled={!flow.can("m19:config_approve")} reason={w("Your job does not approve billing setup.")} onClick={()=>void step(r,"retire")}/>}</Row>}
     {stateOf(r)==="Active"&&<RetireAsk closed={flow.can("m19:config_approve")?undefined:w("Your job does not approve billing setup.")} run={()=>step(r,"retire")}/>}</>}/>
@@ -124,8 +128,8 @@ const [tick,setTick]=useState(0);const [open,setOpen]=useState<string|null>(null
    {auto.failure?<Note tone="urg">{w("The billing service is not answering")}</Note>
    :autoRows.length?<table className="list-rows cx-tb"><caption className="sr">{w("Services charged automatically")}</caption><thead><tr><th scope="col">{w("When")}</th><th scope="col">{w("Tariff item")}</th><th scope="col">{w("State")}</th><th scope="col"><span className="sr">{w("Action")}</span></th></tr></thead>
     <tbody>{autoRows.map(r=><tr key={str(r.mapping_id)}><td data-l={w("When")}>{opt(str(r.source_kind))}{/* A medicine is linked by a long reference: the price item beside it names it. */ str(r.source_code)&&!/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(str(r.source_code))?" · "+str(r.source_code):""}</td><td data-l={w("Tariff item")}><code>{str(r.charge_code??"—")}</code> {str(r.charge_description)}</td><td data-l={w("State")}><Badge s={stateOf(r)}/></td>
-     <td>{stateOf(r)==="Proposed"&&<Row><Btn label={w("Second person: approve")} icon={<CheckCheck aria-hidden="true"/>} onClick={()=>void step(r,"approve","service-tariffs")}
-       disabled={r.proposedByMe===true||!flow.can("m19:config_approve")} reason={r.proposedByMe===true?w("You proposed it: another person must approve"):w("Your job does not approve billing setup.")}/>
+     <td>{stateOf(r)==="Proposed"&&<Row><Btn label={w(alone(r)?"Approve":"Second person: approve")} icon={<CheckCheck aria-hidden="true"/>} onClick={()=>void step(r,"approve","service-tariffs")}
+       disabled={barred(r)||!flow.can("m19:config_approve")} reason={barred(r)?w("You proposed it: another person must approve"):w("Your job does not approve billing setup.")}/>
       <Btn label={w("Refuse")} icon={<X aria-hidden="true"/>} disabled={!flow.can("m19:config_approve")} reason={w("Your job does not approve billing setup.")} onClick={()=>void step(r,"retire","service-tariffs")}/></Row>}
       {stateOf(r)==="Active"&&<RetireAsk closed={flow.can("m19:config_approve")?undefined:w("Your job does not approve billing setup.")} run={()=>step(r,"retire","service-tariffs")}/>}</td></tr>)}</tbody></table>
    :<p style={{color:"var(--muted)"}}>{auto.busy?w("Searching…"):w("Nothing to show.")}</p>}

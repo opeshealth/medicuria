@@ -1,6 +1,7 @@
 [
  {
   "key": "lab.emptyResultLinesAllowed",
+  "approval": "two-person",
   "module": "M11",
   "labelEn": "Result lines may be left empty (at least one line filled)",
   "labelFr": "Des lignes de résultat peuvent rester vides (au moins une ligne remplie)",
@@ -15,18 +16,18 @@
   "screenId": "M29-S01",
   "permission": "lab:config_propose",
   "effect": "immediate",
-  "basis": "Coordinator instruction of 22 December 2026, after the hospital's own laboratory forms were loaded (urine microscopy has 26 lines). 1 (default): an order can be released when every ordered test has at least one verified line and no value waits for validation; empty lines are shown and printed as Not reported. 0: every line needs a verified value (V143). A test of one line always needs its value and the second-person validation is unchanged. The database stamps the choice on each order when it is requested (lab_orders.empty_lines_allowed) and lab_panel_complete reads the stamp, so a change applies to new orders only. Stored on lab_settings_versions.empty_lines_allowed (V1213); the web form sends it as emptyLinesAllowed (true = 1).",
+  "basis": "Coordinator instruction of 22 December 2026, after the hospital's own laboratory forms were loaded (urine microscopy has 26 lines). 1 (default): an order can be released when every ordered test has at least one verified line and no value waits for validation; empty lines are shown and printed as Not reported. 0: every line needs a verified value (V143). A test of one line always needs its value and the second-person validation is unchanged. The database stamps the choice on each order when it is requested (lab_orders.empty_lines_allowed) and lab_panel_complete reads the stamp, so a change applies to new orders only. Stored on lab_settings_versions.empty_lines_allowed (V1213); the web form sends it as emptyLinesAllowed (true = 1). Taking this check away waits for a second person (V1590); adding it does not.",
   "table": "lab_settings_versions",
   "state": "working",
   "clinical": true,
-  "helpEn": "Applies to orders requested after the change. Empty lines are shown and printed as Not reported.",
-  "helpFr": "S’applique aux demandes faites après la modification. Les lignes vides sont affichées et imprimées comme « Non rendu ».",
+  "helpEn": "On: a result can be released with one line filled; empty lines are printed as Not reported. Off: every line needs a value; this applies to new orders.",
+  "helpFr": "Activé : un résultat peut être libéré avec une seule ligne remplie ; les lignes vides s’impriment Non rendu. Désactivé : chaque ligne exige une valeur ; cela vaut pour les nouvelles demandes.",
   "web": {
    "read": "/api/lab/proxy/lab-settings",
    "valuePath": "emptyLinesAllowed",
    "write": {
     "path": "/api/lab/proxy/lab-settings",
-    "secondPerson": false,
+    "secondPerson": false, "secondPersonFrom": "emptyLinesAllowed_waits",
     "command": true,
     "fields": [
      {

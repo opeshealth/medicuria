@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.*;
 import org.medicuria.security.TrustedAccessContext;
+import org.medicuria.wardlist.WardListSettings;
 
 /**
  * M04/M10 nurse shift assignments on PostgreSQL (V494, R494): which nurse looks after which beds of a ward during a shift.
@@ -24,8 +25,8 @@ public final class NurseShiftAssignmentJdbc {
  public static final String MANAGE="nursing_assignment:manage";
  /** The longest shift window one assignment may cover. */
  public static final Duration LONGEST_SHIFT=Duration.ofHours(24);
- /** How far ahead a shift may be planned. */
- public static final Duration PLANNING_HORIZON=Duration.ofDays(14);
+ /** How far ahead a shift may be planned while the hospital has not chosen (setting m04.wards.shiftPlanDays, V1544). */
+ public static final Duration PLANNING_HORIZON=Duration.ofDays(WardListSettings.DEFAULT_SHIFT_PLAN_DAYS);
 
  public record Assign(UUID command,UUID nurse,UUID bed,Instant shiftStart,Instant shiftEnd){}
  public record Result(UUID assignmentId,boolean replayed){}
@@ -74,12 +75,14 @@ public final class NurseShiftAssignmentJdbc {
   try{return Instant.parse(s);}catch(DateTimeParseException e){throw new BedOccupancyJdbc.Refused("invalid_input");}
  }
  /** The shift window rules: it ends after it starts, lasts at most a day, has not already ended and is not planned too far ahead. */
- public static void validate(Assign w,Instant now){
+ public static void validate(Assign w,Instant now){validate(w,now,PLANNING_HORIZON);}
+ /** The same with the hospital's own planning horizon. */
+ public static void validate(Assign w,Instant now,Duration horizon){
   if(w==null||w.command()==null||w.nurse()==null||w.shiftStart()==null||w.shiftEnd()==null||now==null)throw new BedOccupancyJdbc.Refused("invalid_input");
   if(!w.shiftEnd().isAfter(w.shiftStart()))throw new BedOccupancyJdbc.Refused("invalid_input");
   if(Duration.between(w.shiftStart(),w.shiftEnd()).compareTo(LONGEST_SHIFT)>0)throw new BedOccupancyJdbc.Refused("invalid_input");
   if(!w.shiftEnd().isAfter(now))throw new BedOccupancyJdbc.Refused("invalid_input");
-  if(w.shiftStart().isAfter(now.plus(PLANNING_HORIZON)))throw new BedOccupancyJdbc.Refused("invalid_input");
+  if(w.shiftStart().isAfter(now.plus(horizon)))throw new BedOccupancyJdbc.Refused("invalid_input");
  }
  /** An end reason: 3 to 300 characters, no control characters. */
  public static String reason(String r){
@@ -92,7 +95,7 @@ public final class NurseShiftAssignmentJdbc {
  public Result assign(TrustedAccessContext a,UUID ward,Assign w,Instant now){
   need(a,"bed:read",MANAGE);
   if(ward==null)throw new BedOccupancyJdbc.Refused("invalid_input");
-  validate(w,now);
+  validate(w,now,Duration.ofDays(WardListSettings.MAX_DAYS));   // the hospital's own days are read below, in the transaction
   return tx(c->{
    try(PreparedStatement s=prepare(c,"SELECT assignment_id,ward_id,bed_id,nurse_id,shift_start,shift_end FROM nurse_shift_assignments WHERE command_id=?",w.command());ResultSet r=s.executeQuery()){
     if(r.next()){
@@ -103,6 +106,7 @@ public final class NurseShiftAssignmentJdbc {
      return new Result(r.getObject(1,UUID.class),true);
     }
    }
+   validate(w,now,Duration.ofDays(WardListSettings.shiftPlanDays(c,a)));
    // one assigner at a time per ward, so the overlap check below cannot be raced
    try(PreparedStatement s=prepare(c,"SELECT pg_advisory_xact_lock(hashtextextended('nurse_shift_assignment:'||?::text,0))",ward.toString());ResultSet r=s.executeQuery()){r.next();}
    try(PreparedStatement s=prepare(c,"SELECT status FROM ward_units WHERE ward_id=?",ward);ResultSet r=s.executeQuery()){

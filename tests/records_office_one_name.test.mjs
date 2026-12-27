@@ -7,7 +7,10 @@ test("no page, form or message of the web app uses another French name for the r
  const found=[];
  for(const dir of ["app","components","lib"])for(const f of readdirSync(new URL(dir+"/",web),{recursive:true})){
   if(!/\.(tsx?|mjs|json)$/.test(f)||/\.test\./.test(f))continue;
-  if(other.test(readFileSync(new URL(dir+"/"+f.replaceAll("\\","/"),web),"utf8")))found.push(dir+"/"+f);
+  let text=readFileSync(new URL(dir+"/"+f.replaceAll("\\","/"),web),"utf8");
+  // The demonstration's sign-in list also holds words a visitor may type to find a job; they are searched, never shown.
+  if(f==="demo-signin-departments.json")text=JSON.stringify(JSON.parse(text),(k,v)=>k==="words"?undefined:v);
+  if(other.test(text))found.push(dir+"/"+f);
  }
  assert.deepEqual(found,[]);
 });

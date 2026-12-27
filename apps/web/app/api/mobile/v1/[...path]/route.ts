@@ -1,8 +1,9 @@
 import {createMobileGateway} from "../../../../../lib/mobile-gateway.mjs";
-import {createServiceTokenExchanger} from "../../../../../lib/service-token-exchange.mjs";
+import {createServiceTokenExchanger,saidOff} from "../../../../../lib/service-token-exchange.mjs";
 import {opsConfig} from "../../../../../lib/operations-auth";
 import {tokenEndpointFor} from "../../../../../lib/service-token";
 import {fetchIssuerJwks} from "../../../../../lib/verified-oidc-session.mjs";
+import {modulesOff} from "../../../../../lib/modules-off.mjs";
 import {verifiedClaims} from "../../../../../lib/app-shell/verified-claims.mjs";
 
 /**
@@ -12,19 +13,22 @@ import {verifiedClaims} from "../../../../../lib/app-shell/verified-claims.mjs";
 export const dynamic="force-dynamic";
 const exchanger=createServiceTokenExchanger();
 const gateway=createMobileGateway({
+ switchedOff:async()=>[...(await modulesOff()).off],
  verify:async (token:string)=>{
   const audience=process.env.MEDICURIA_MOBILE_GATEWAY_AUDIENCE;
   if(!audience)return null;
   const {issuer}=opsConfig();
   return verifiedClaims(token,{issuer,audience,jwks:await fetchIssuerJwks(issuer)});
  },
- exchange:async(token:string,service:string)=>{
+ exchange:async(token:string,service:string,member=false)=>{
   const clientId=process.env.MEDICURIA_MOBILE_GATEWAY_CLIENT_ID,clientSecret=process.env.MEDICURIA_MOBILE_GATEWAY_CLIENT_SECRET;
   if(!clientId||!clientSecret)return {ok:false,status:503,error:"mobile_gateway_not_configured"};
   try{
    const config=opsConfig();
-   const {token_endpoint}=await tokenEndpointFor(config);
-   return await exchanger(token,service,{audiences:process.env,clientId,clientSecret,tokenEndpoint:token_endpoint,maxLoginAgeSeconds:process.env.MEDICURIA_OIDC_MAX_LOGIN_AGE_SECONDS});
+   // The version of the module switches goes along, so a phone follows a switch as the web pages do.
+   const [{token_endpoint},{version,off}]=await Promise.all([tokenEndpointFor(config),modulesOff()]);
+   const answer=await exchanger(token,service,{audiences:process.env,clientId,clientSecret,tokenEndpoint:token_endpoint,maxLoginAgeSeconds:process.env.MEDICURIA_OIDC_MAX_LOGIN_AGE_SECONDS,modulesVersion:version||undefined});
+   return member?answer:saidOff(answer,service,off);
   }catch{return {ok:false,status:503,error:"service_token_unavailable"};}
  }
 });

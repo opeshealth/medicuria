@@ -244,8 +244,8 @@ export const SPEC_21:DrawnSpec={
     "Fusion et traçabilité"
    ],
    "sub": [
-    "A second person approves; both histories are kept and it can be undone.",
-    "Seconde personne, historique gardé, réversible."
+    "Approved by a second person unless the hospital chose otherwise; both histories are kept and it can be undone.",
+    "Seconde personne sauf choix contraire de l’hôpital, historique gardé, réversible."
    ],
    "pre": "MRG",
    "start": "PENDING",
@@ -1659,7 +1659,7 @@ export const SPEC_21:DrawnSpec={
    "rows": [
     {
      "k": "two",
-     "type": "lock",
+     "type": "toggle",
      "label": [
       "A second person approves a merge",
       "Seconde personne pour une fusion"

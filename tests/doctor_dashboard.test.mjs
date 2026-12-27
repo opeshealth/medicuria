@@ -30,7 +30,8 @@ function load(relative){
   if(name==="next/link")return {__esModule:true,default:({children,...p})=>React.createElement("a",p,children)};
   if(name.endsWith(".css"))return {__esModule:true,default:new Proxy({},{get:(_,k)=>String(k)})};
   if(name.endsWith("dashboards/doctor.mjs"))return doc;
-  if(name.includes("facility-profile"))return {useFacilityProfile(){return {values:{},timeZone:"Africa/Douala"};},showTime:v=>"04/12/2026 "+new Date(v).toISOString().slice(11,16),homeTime:v=>"04/12/2026 "+new Date(v).toISOString().slice(11,16)};
+  // facilityDayOf: since 26 December the "next patient" button passes over tickets of an earlier hospital day (Douala, one hour ahead all year).
+  if(name.includes("facility-profile"))return {facilityDayOf:v=>new Date(new Date(v).getTime()+3_600_000).toISOString().slice(0,10),useFacilityProfile(){return {values:{},timeZone:"Africa/Douala"};},showTime:v=>"04/12/2026 "+new Date(v).toISOString().slice(11,16),homeTime:v=>"04/12/2026 "+new Date(v).toISOString().slice(11,16)};
   if(name.startsWith(".")&&!path.extname(name)){
    const t=path.resolve(path.dirname(file),name),base=existsSync(t+".ts")||existsSync(t+".tsx")?t:path.join(t,"index");
    return load(path.relative(root,base+(existsSync(base+".ts")?".ts":".tsx")));
@@ -41,6 +42,8 @@ function load(relative){
 }
 const id=n=>"00000000-0000-4000-8000-"+String(n).padStart(12,"0");
 const NOW=new Date("2026-12-04T12:00:00Z");
+// The queue is judged against the clock ("of an earlier day"), so the clock stands at the day of these tickets.
+Date.now=()=>NOW.getTime();
 
 test("clinician work areas pick the doctor home; other roles keep the generic cards",()=>{
  for(const a of ["M03","M05","M14","M16"])assert.ok(doc.isDoctorHome(a),a);

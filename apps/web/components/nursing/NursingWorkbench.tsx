@@ -3,6 +3,7 @@
 // The drawing's own sheet first, so this page's overrides come after it.
 import {SIGN_IN_AGAIN,useForgetOnNewPerson} from "../../lib/ui/forget-on-new-person";
 import {DateInput} from "../ui/DateInput";
+import {useModuleOn} from "../../lib/app-shell/viewer-access";
 import {WordIcon} from "../ui/WordIcon";
 import "../drawn/Dw3";
 import "../drawn/Dw14";
@@ -84,7 +85,7 @@ const dict={
   newTask:"New care task",newTaskBtn:"New task",taskPolicy:"Task category",categoryName:"Category name",taskDescription:"Task description",dueAt:"Due date and time",carePlanLink:"Care plan (optional)",createTask:"Create task",noPolicy:"The hospital has not set up task categories yet, so tasks cannot be created. Ask the administrator.",
   routine:"Routine",urgent:"Urgent",asap:"As soon as possible",stat:"Immediate",outcome:"Outcome",assignment:"Assignment and cancellation",unassigned:"Not assigned",isAssigned:"Assigned",critical:"Critical",needsCheck:"Needs independent verification",escalated:"Escalated",
   refHint:"The staff list could not be loaded. Enter the staff reference issued by the hospital.",reasonHint:"Capital letters, digits and underscores.",openTasks:"Outstanding tasks to hand over",noOpenTasks:"No open task for this stay.",sent:"Handovers of this stay",noHandovers:"No handover is waiting for you.",noSent:"No handover recorded for this stay.",withdraw:"Withdraw",submittedAt:"Submitted",
-  reviewQueue:"Plans waiting for publication or review",noReview:"No plan is waiting.",openPlan:"Open plan",closePlan:"Close the care plan",complete:"Complete plan",cancelPlan:"Cancel plan",
+  wholeWard:"Whole ward",seeOpenTasks:"Open tasks",reviewQueue:"Plans waiting for publication or review",noReview:"No plan is waiting.",openPlan:"Open plan",closePlan:"Close the care plan",complete:"Complete plan",cancelPlan:"Cancel plan",
   approve:"Approve revised plan",pending:"Pending revision",decisionReason:"Decision reason",noPending:"No revision is waiting for review.",retry:"Try again",roleRefused:"Your role does not allow this step. Your entries and the selected patient are kept.",noRole:"Your role cannot do this step.",chooseReason:"Choose a reason",staffDown:"The staff directory is unavailable, so a colleague cannot be chosen now. Nothing is lost; try again.",noStaff:"No colleague with a sign-in is listed in the staff directory.",policyWhere:"Task category rules are set on the Care plan review screen.",confirm:"{action} for {name}?",badAnswer:"The answer could not be read. Check the list before trying again.",tabs:"Task lists",tabWard:"Ward tasks",noVerify:"No task is waiting for verification.",wardFirst:"Choose a ward to see its tasks.",search:"Search patient, category or task",openFor:"Open for this patient",chart:"Patient chart",vitals:"Vital signs",mar:"Medication chart",print:"Print handover",colleague:"Choose a colleague"},
  fr:{hoNotesTitle:"Transmission de l’équipe : notes à accepter",hoNightTitle:"Transmission de nuit : notes à accepter",hoFrom:"De",hoState:"État",hoAction:"Action",hoSearch:"Chercher un patient ou une note",writeHandover:"Écrire la transmission",
   tWaiting:"À accepter",tUnstable:"Patients instables",tSentOpen:"Envoyées, non acceptées",tAccepted:"Acceptées",tilesLabel:"Chiffres des transmissions",noFigure:"Pas encore de liste",
@@ -108,7 +109,7 @@ const dict={
   newTask:"Nouvelle tâche de soins",newTaskBtn:"Nouvelle tâche",taskPolicy:"Catégorie de tâche",categoryName:"Nom de la catégorie",taskDescription:"Description de la tâche",dueAt:"Date et heure d’échéance",carePlanLink:"Plan de soins (facultatif)",createTask:"Créer la tâche",noPolicy:"L’hôpital n’a pas encore défini de catégories de tâches ; aucune tâche ne peut être créée. Contactez l’administrateur.",
   routine:"Courante",urgent:"Urgente",asap:"Dès que possible",stat:"Immédiate",outcome:"Résultat",assignment:"Assignation et annulation",unassigned:"Non assignée",isAssigned:"Assignée",critical:"Critique",needsCheck:"Vérification indépendante requise",escalated:"Escaladée",
   refHint:"La liste du personnel n’a pas pu être chargée. Saisissez la référence délivrée par l’hôpital.",reasonHint:"Majuscules, chiffres et traits de soulignement.",openTasks:"Tâches en cours à transmettre",noOpenTasks:"Aucune tâche en cours pour ce séjour.",sent:"Transmissions de ce séjour",noHandovers:"Aucune transmission ne vous attend.",noSent:"Aucune transmission pour ce séjour.",withdraw:"Retirer",submittedAt:"Envoyée",
-  reviewQueue:"Plans en attente de publication ou de revue",noReview:"Aucun plan en attente.",openPlan:"Ouvrir le plan",closePlan:"Clôturer le plan de soins",complete:"Terminer le plan",cancelPlan:"Annuler le plan",
+  wholeWard:"Tout le service",seeOpenTasks:"Ouvrir les tâches",reviewQueue:"Plans en attente de publication ou de revue",noReview:"Aucun plan en attente.",openPlan:"Ouvrir le plan",closePlan:"Clôturer le plan de soins",complete:"Terminer le plan",cancelPlan:"Annuler le plan",
   approve:"Approuver le plan révisé",pending:"Révision en attente",decisionReason:"Motif de la décision",noPending:"Aucune révision n'attend de revue.",retry:"Réessayer",roleRefused:"Votre rôle ne permet pas cette étape. Vos saisies et le patient sélectionné sont conservés.",noRole:"Votre rôle ne permet pas cette étape.",chooseReason:"Choisir un motif",staffDown:"L’annuaire du personnel est indisponible ; aucun collègue ne peut être choisi pour l’instant. Rien n’est perdu ; réessayez.",noStaff:"Aucun collègue disposant d’un compte n’est inscrit dans l’annuaire du personnel.",policyWhere:"Les règles des catégories de tâches se définissent dans l’écran Revue du plan de soins.",confirm:"{action} pour {name} ?",badAnswer:"La réponse n’a pas pu être lue. Vérifiez la liste avant de réessayer.",tabs:"Listes de tâches",tabWard:"Tâches du service",noVerify:"Aucune tâche n’attend de vérification.",wardFirst:"Choisissez un service pour voir ses tâches.",search:"Rechercher patient, catégorie ou tâche",openFor:"Ouvrir pour ce patient",chart:"Dossier patient",vitals:"Signes vitaux",mar:"Feuille d’administration",print:"Imprimer la transmission",colleague:"Choisir un collègue"}
 } as const;
 type Json=Record<string,unknown>;
@@ -222,6 +223,7 @@ const nurseView=(screen:Screen,drawnOnly:boolean):Screen=>drawnOnly&&(screen==="
 /** The nurse has the page Incidents of the nurse menu; the incident desk (M40) refuses a nurse. */
 const NURSE_INCIDENTS="/workforce/nurse?view=incidents";
 export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOnly?:boolean}){
+ const incidentsOn=useModuleOn("M40");
  useFacilityProfile();
  const [view,setView]=useState<Screen>(nurseView(screen,drawnOnly));
  useEffect(()=>{setView(nurseView(screen,drawnOnly));},[screen,drawnOnly]);
@@ -429,18 +431,20 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
  const unverified=(h:Record<string,unknown>)=>h.senderShiftVerified===false||h.receiverShiftVerified===false?" · "+(lang==="fr"?"Service non vérifié":"Shift not verified"):"";
  const side=(list:Listing,empty:string,body:(rows:Json[])=>ReactNode)=>list.failure?unread(list.failure,()=>setTick(n=>n+1)):!list.rows?<StateMessage kind="loading" message={t.loading}/>:!list.rows.length?<StateMessage kind="empty" message={empty}/>:body(list.rows);
 
+ /** A task for the whole ward has no patient and no stay: there is no care plan to open; it is done on the Tasks page. */
+ const wardTask=(r:Json)=>!str(r.patientId)&&!str(r.encounterId);
  const taskTable=(rows:Json[],open:(row:Json)=>void,label:string=t.open)=>!rows.length?<StateMessage kind="empty" message={t.empty}/>:
   <div className={styles.tableWrap+" "+listIn}><table className={styles.table}><thead><tr><th>{t.patientName}</th><th>{t.category}</th><th>{t.priority}</th><th>{t.due}</th><th>{t.status}</th><th>{t.assigned}</th><th></th></tr></thead>
-   <tbody>{rows.map(r=><tr key={str(r.taskId)}><td data-label={t.patientName}>{patientName(r.patientId)}</td><td data-label={t.category}>{str(r.categoryDisplay)}<br/><span className={styles.muted}>{str(r.description)}</span></td><td data-label={t.priority}>{display(r.priority)}{r.critical===true?" · "+t.critical:""}</td><td data-label={t.due}>{when(r.dueAt)}</td>
+   <tbody>{rows.map(r=><tr key={str(r.taskId)}><td data-label={t.patientName}>{wardTask(r)?t.wholeWard:patientName(r.patientId)}</td><td data-label={t.category}>{str(r.categoryDisplay)}<br/><span className={styles.muted}>{str(r.description)}</span></td><td data-label={t.priority}>{display(r.priority)}{r.critical===true?" · "+t.critical:""}</td><td data-label={t.due}>{when(r.dueAt)}</td>
     <td data-label={t.status}>{display(r.status)}{r.verificationPending===true?" · "+t.toVerify:""}{" "}<strong>{r.overdue===true?t.overdue:r.overdue===false?t.onTime:""}</strong></td><td data-label={t.assigned}>{str(r.assignedTo)?t.isAssigned:t.unassigned}</td>
-    <td><button type="button" disabled={busy||loading} onClick={()=>open(r)}><ChevronRight size={20} aria-hidden="true"/>{label}</button></td></tr>)}</tbody></table></div>;
+    <td>{wardTask(r)?view==="M10-S03"?null:<a className="button-secondary" href={screenPath("M10-S03")} data-whole-ward-task=""><ListChecks size={20} aria-hidden="true"/>{t.seeOpenTasks}</a>:<button type="button" disabled={busy||loading} onClick={()=>open(r)}><ChevronRight size={20} aria-hidden="true"/>{label}</button>}</td></tr>)}</tbody></table></div>;
 
  const locked=state==="gated"||state==="integrated"||state==="signin"||state==="forbidden";
  const head=<>
   <DrawnHead icon={view==="M10-S01"?ListChecks:view==="M10-S02"?FileText:view==="M10-S03"?ClipboardCheck:view==="M10-S04"?MessagesSquare:FilePen} title={t[view==="M10-S01"?"s01":view==="M10-S02"?"s02":view==="M10-S03"?"dTasks":view==="M10-S04"?"dHandover":"s05"]} sub={view==="M10-S01"||view==="M10-S03"?t.sub01:view==="M10-S04"?t.sub04:undefined}>
    {(view==="M10-S01"||view==="M10-S03")&&!locked&&(drawnOnly?<button type="button" className={"button-primary "+headAction} aria-expanded={newTask} aria-controls="nt-new-title" data-nurse-new-task-open="" onClick={()=>setNewTask(true)}><Plus aria-hidden="true"/>{t.newTaskBtn}</button>
     :<a className={"button-primary "+headAction} href={screenPath("M10-S02")}><Plus aria-hidden="true"/>{t.newTaskBtn}</a>)}
-   {(view==="M10-S01"||view==="M10-S03")&&(reportsHere?<ReportIncident className={"button-secondary "+headAction}/>:<a className={"button-secondary "+headAction} href={drawnOnly?NURSE_INCIDENTS:screenPath("M40-S02")} data-report-incident=""><CircleAlert aria-hidden="true"/>{t.reportIncident}</a>)}
+   {(view==="M10-S01"||view==="M10-S03")&&incidentsOn&&(reportsHere?<ReportIncident className={"button-secondary "+headAction}/>:<a className={"button-secondary "+headAction} href={drawnOnly?NURSE_INCIDENTS:screenPath("M40-S02")} data-report-incident=""><CircleAlert aria-hidden="true"/>{t.reportIncident}</a>)}
    {view==="M10-S04"&&!locked&&<button type="button" className={"button-primary "+headAction} data-open-new-handover="" aria-haspopup={drawnOnly?undefined:"dialog"} onClick={()=>drawnOnly?(setWritingHandover(true),window.scrollTo(0,0)):setHandoverOpen(true)}>{/* <total-nurse-3>: drawnOnly opens the drawn page */}<Pencil aria-hidden="true"/>{t.writeHandover}</button>}
    <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={e=>changeLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></DrawnHead>
   {!drawnOnly&&<p className={styles.warning} role="note">{t.gated}</p>}
@@ -460,7 +464,7 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
  const taskReady=!busy&&ok(f.encounter)&&ok(f.patient)&&activePolicies.some(p=>p.policyId===f.policy)&&!!f.categoryName.trim()&&!!f.taskDescription.trim()&&!!f.priority&&!Number.isNaN(Date.parse(f.dueAt));
  const handoverReady=!busy&&ok(f.encounter)&&ok(f.patient)&&ok(f.receiver)&&[f.situation,f.background,f.assessment,f.recommendation].every(x=>x.trim().length>0);
  const taskOptions=[...tasks,...(toVerify.rows??[]).filter(v=>!tasks.some(r=>r.taskId===v.taskId))];
- const taskLabel=(r:Json)=>patientName(r.patientId)+" · "+str(r.categoryDisplay)+" · "+str(r.description)+" · "+when(r.dueAt);
+ const taskLabel=(r:Json)=>(wardTask(r)?t.wholeWard:patientName(r.patientId))+" · "+str(r.categoryDisplay)+" · "+str(r.description)+" · "+when(r.dueAt);
  const planContent=(c:Json|undefined)=><><h3>{str(c?.title)}</h3><h4>{t.goals}</h4><ul>{arr(c?.goals).map((goal,index)=><li key={index}>{str(goal.description)}{str(goal.targetDate)?" · "+str(goal.targetDate):""}</li>)}</ul><h4>{t.activities}</h4><ul>{arr(c?.activities).map((activity,index)=><li key={index}>{str(activity.description)}{str(activity.frequencyText)?" · "+str(activity.frequencyText):""}</li>)}</ul>{str(c?.reviewDate)?<p>{t.reviewDate}: {str(c?.reviewDate)}</p>:null}</>;
  const sbar=(h:Json)=><dl className={styles.sbar}>{(["situation","background","assessment","recommendation"] as const).map(key=><div key={key}><dt>{t[key]}</dt><dd>{str(h[key])}</dd></div>)}</dl>;
  const planOption=(p:Json)=><option key={str(p.planId)} value={str(p.planId)}>{display(p.status)} · {t.created} {when(p.createdAt)}</option>;

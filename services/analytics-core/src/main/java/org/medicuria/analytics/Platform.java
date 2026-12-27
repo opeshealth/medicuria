@@ -58,7 +58,10 @@ public class Platform {
  private static final int MAX_GRANTS=512;
 
  /** Verified JWT (issuer, audience, signature validated by Spring) to scoped actor. */
- public static Actor actorFrom(Jwt jwt,Instant now){
+ public static Actor actorFrom(Jwt jwt,Instant now){return actorFrom(jwt,now,false);}
+ /** Any person of the hospital, also one without a right in this service: only for what every member may read (how the patients are counted). */
+ static Actor memberFrom(Jwt jwt,Instant now){return actorFrom(jwt,now,true);}
+ private static Actor actorFrom(Jwt jwt,Instant now,boolean member){
   if(jwt==null)throw new Violation("identity_denied");
   try{
    UUID id=UUID.fromString(jwt.getSubject());
@@ -66,14 +69,16 @@ public class Platform {
    UUID facility=UUID.fromString(jwt.getClaimAsString("medicuria_facility"));
    Object permissions=jwt.getClaims().get("medicuria_permissions");
    if(!(permissions instanceof List<?> grants))throw new Violation("grant_denied");
-   Set<String> distinct=known(grants,Perm.ALL);
+   // A member gets no right here, whatever the token lists.
+   Set<String> rights=Set.of();
+   if(!member){Set<String> distinct=known(grants,Perm.ALL);rights=distinct;}
    Object expiry=jwt.getClaims().get("medicuria_grant_expires");
    if(!(expiry instanceof Integer||expiry instanceof Long))throw new Violation("grant_expired");
    long grantExpiry=((Number)expiry).longValue();
    long t=now.getEpochSecond();
    if(jwt.getExpiresAt()==null||grantExpiry<=t||grantExpiry>t+900||grantExpiry>jwt.getExpiresAt().getEpochSecond())
     throw new Violation("grant_expired");
-   return new Actor(id,cell,facility,distinct);
+   return new Actor(id,cell,facility,rights);
   }catch(IllegalArgumentException|NullPointerException e){throw new Violation("identity_denied");}
  }
 
@@ -84,7 +89,15 @@ public class Platform {
    http.csrf(AbstractHttpConfigurer::disable)
     .sessionManagement(s->s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
     .authorizeHttpRequests(a->a.anyRequest().authenticated())
-    .oauth2ResourceServer(o->o.jwt(Customizer.withDefaults()));
+    .oauth2ResourceServer(o->o.jwt(Customizer.withDefaults()))
+    // Sign-in keys that could not be read say nothing about the person: 503, and the page asks again. Without this the fault ends as 401, "signed out".
+    .addFilterBefore((q,r,next)->{
+     try{next.doFilter(q,r);}
+     catch(org.springframework.security.authentication.AuthenticationServiceException e){
+      var a=(jakarta.servlet.http.HttpServletResponse)r;a.setStatus(503);a.setHeader("Cache-Control","no-store");a.setContentType("application/json");
+      a.getWriter().write("{\"error\":\"identity_unavailable\"}");
+     }
+    },org.springframework.security.web.authentication.logout.LogoutFilter.class);
    return http.build();
   }
   @Bean JwtDecoder hrJwtDecoder(@Value("${medicuria.analytics.issuer}")String issuer,
@@ -114,7 +127,7 @@ public class Platform {
     case "stale_version","idempotency_collision","duplicate_record","invalid_transition","source_not_verified","credential_already_issued","metric_not_approved","report_not_approved",
      "export_not_ready","export_expired","evidence_mismatch","still_invalid","retry_limit","report_exists","revision_open",
      "template_exists","template_not_in_force","report_not_signed","report_superseded","dhis2_template_missing","dhis2_org_unit_missing","dhis2_data_set_missing",
-     "dhis2_period_unsupported","payload_changed","nothing_to_send"->HttpStatus.CONFLICT;
+     "dhis2_period_unsupported","payload_changed","nothing_to_send","setting_proposal_open"->HttpStatus.CONFLICT;
     case "facility_time_zone_unavailable","database_role_denied"->HttpStatus.SERVICE_UNAVAILABLE;
     case "identity_denied","grant_expired"->HttpStatus.UNAUTHORIZED;
     case "permission_denied","grant_denied","approver_must_be_independent","verifier_must_be_independent","reviewer_must_be_independent","feed_credential_denied"->HttpStatus.FORBIDDEN;

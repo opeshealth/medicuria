@@ -126,6 +126,12 @@ public class M36Service {
   jdbc.update("INSERT INTO medicuria_operations.m36_outbox(event_id,cell_id,facility_id,event_type,entity_id,payload) "+
    "VALUES(?,?,?,?,?,?::jsonb)",ev,a.cell(),a.facility(),eventType,entity,json.writeValueAsString(body));
  }
+ /** A line of its own when one person did both steps, as the hospital allowed (V1672). For the audit only: no other service is told. */
+ private void auditAlone(OperationWorkflow.Actor a,UUID command,String type,UUID entity,String from,String to){
+  jdbc.update("INSERT INTO medicuria_operations.m36_audit_events(event_id,cell_id,facility_id,entity_type,entity_id,action,"+
+   "from_state,to_state,actor_id,command_id) VALUES(?,?,?,?,?,?,?,?,?,?)",
+   UUID.randomUUID(),a.cell(),a.facility(),type,entity,"DEVICE_DECIDED_WITHOUT_SECOND_PERSON",from,to,a.actor(),command);
+ }
  private static int limit(int v){
   if(v<1||v>200)throw new WorkflowViolation("invalid_limit");
   return v;
@@ -151,8 +157,10 @@ public class M36Service {
     if(!from.equals("APPROVED"))throw new WorkflowViolation("invalid_state_transition");
    }else{
     if(!from.equals("PENDING"))throw new WorkflowViolation("decision_already_made");
-    if(a.actor().equals(cur.get("proposed_by")))throw new WorkflowViolation("maker_checker_denied");
+    boolean enrolment=type.equals("MODEL")||type.equals("MAPPING");
+    if(a.actor().equals(cur.get("proposed_by"))&&!(enrolment&&onePersonEnrols(a)))throw new WorkflowViolation("maker_checker_denied");
    }
+   boolean alone=!d.equals("RETIRE")&&a.actor().equals(cur.get("proposed_by"));
    if(d.equals("APPROVE"))jdbc.update(retirePriorSql,a.cell(),a.facility(),id);
    String to=switch(d){case "APPROVE"->"APPROVED";case "REJECT"->"REJECTED";default->"RETIRED";};
    if(d.equals("RETIRE"))
@@ -163,9 +171,14 @@ public class M36Service {
      "WHERE cell_id=? AND facility_id=? AND "+idCol+"=?",to,a.actor(),a.cell(),a.facility(),id);
    finish(a,req.commandId(),id,1);
    audit(a,req.commandId(),type,id,d,from,to,"m36."+type.toLowerCase(Locale.ROOT)+"."+to.toLowerCase(Locale.ROOT),Map.of());
+   if(alone)auditAlone(a,req.commandId(),type,id,from,to);
    return one(view,a.cell(),a.facility(),id);
   });
  }
+ /** The hospital lets one person propose and approve a model or its fields, and enrol and activate a device (V1672; PostgreSQL reads the same setting). */
+ private boolean onePersonEnrols(OperationWorkflow.Actor a){return oneMay(a,"device_enrolment_needs_second_person");}
+ /** The same question for the link to a patient, a held reading and the release of a held device (V1675). */
+ private boolean oneMay(OperationWorkflow.Actor a,String key){return org.medicuria.operations.FacilitySettings.number(jdbc,a.cell(),a.facility(),"M29",key)==0;}
  // ---------- approved model catalogue ----------
  public List<Map<String,Object>> models(OperationWorkflow.Actor a,int limit){
   int n=limit(limit);
@@ -195,8 +208,12 @@ public class M36Service {
    "AND o.vendor_ref=n.vendor_ref AND o.model_ref=n.model_ref AND o.decision='APPROVED'");
  }
  // ---------- facility clock / heartbeat policy ----------
+ /** The control panel's right: the clock and silence limits. The signing keys of the gateways stay with m36:policy_decide. */
+ static final String SETTINGS_DECIDE="m36:settings_decide";
  public List<Map<String,Object>> policies(OperationWorkflow.Actor a){
-  return scoped(a,"m36:read",()->rows("SELECT * FROM medicuria_operations.m36_facility_policy WHERE cell_id=? AND facility_id=? "+
+  // Who proposes or decides the limits reads them without m36:read, which opens the devices of the patients.
+  String right=a.permissions().contains("m36:policy_propose")?"m36:policy_propose":a.permissions().contains("m36:policy_decide")?"m36:policy_decide":a.permissions().contains(SETTINGS_DECIDE)?SETTINGS_DECIDE:"m36:read";
+  return scoped(a,right,()->rows("SELECT * FROM medicuria_operations.m36_facility_policy WHERE cell_id=? AND facility_id=? "+
    "ORDER BY proposed_at DESC LIMIT 20",a.cell(),a.facility()));
  }
  /** Proposes how far a device clock may differ and after how long a silent device is stale. Without an approved policy every reading is quarantined. */
@@ -218,7 +235,7 @@ public class M36Service {
   });
  }
  public Map<String,Object> decidePolicy(OperationWorkflow.Actor a,UUID id,DecisionReq r){
-  return decide(a,"m36:policy_decide","m36_facility_policy","policy_id","POLICY",id,r,
+  return decide(a,a.permissions().contains("m36:policy_decide")?"m36:policy_decide":SETTINGS_DECIDE,"m36_facility_policy","policy_id","POLICY",id,r,
    "UPDATE medicuria_operations.m36_facility_policy o SET decision='RETIRED' FROM medicuria_operations.m36_facility_policy n "+
    "WHERE n.cell_id=? AND n.facility_id=? AND n.policy_id=? AND o.cell_id=n.cell_id AND o.facility_id=n.facility_id AND o.decision='APPROVED'");
  }
@@ -518,7 +535,7 @@ public class M36Service {
  }
  /**
   * One step in the life of a device ({@link M36Workflow#deviceStep}). Activating needs an approved mapping, a location and another person than
-  * the one who enrolled it; releasing from quarantine another person than the last one who acted. A device still tied to a patient cannot be retired.
+  * the one who enrolled it; releasing from quarantine another person than the last one who acted, unless the hospital chose otherwise. A device still tied to a patient cannot be retired.
   */
  public Map<String,Object> deviceAction(OperationWorkflow.Actor a,UUID id,DeviceActionReq r){
   if(r==null||id==null||r.expectedVersion()<1)throw new WorkflowViolation("invalid_device_action");
@@ -534,8 +551,9 @@ public class M36Service {
    a.require(step.permission());
    if(((Number)cur.get("version")).longValue()!=r.expectedVersion())throw new WorkflowViolation("stale_version");
    if(step.needsReason()&&reason==null)throw new WorkflowViolation("reason_required");
-   if(step.independentOfCreator()&&a.actor().equals(cur.get("created_by")))throw new WorkflowViolation("maker_checker_denied");
-   if(step.independentOfLastActor()&&a.actor().equals(cur.get("last_actor")))throw new WorkflowViolation("maker_checker_denied");
+   if(step.independentOfCreator()&&a.actor().equals(cur.get("created_by"))&&!onePersonEnrols(a))throw new WorkflowViolation("maker_checker_denied");
+   boolean alone=step.independentOfCreator()&&a.actor().equals(cur.get("created_by"))||step.independentOfLastActor()&&a.actor().equals(cur.get("last_actor"));
+   if(step.independentOfLastActor()&&alone&&!oneMay(a,"device_release_needs_second_person"))throw new WorkflowViolation("maker_checker_denied");
    if("RELOCATE".equals(r.action())&&loc==null)throw new WorkflowViolation("location_required");
    if("RETIRE".equals(r.action())){
     Integer open=jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.m36_associations WHERE cell_id=? AND facility_id=? "+
@@ -557,6 +575,7 @@ public class M36Service {
    finish(a,r.commandId(),id,r.expectedVersion()+1);
    audit(a,r.commandId(),"DEVICE",id,r.action(),from,step.next(),"m36.device."+r.action().toLowerCase(Locale.ROOT),
     Map.of("version",r.expectedVersion()+1));
+   if(alone)auditAlone(a,r.commandId(),"DEVICE",id,from,step.next());
    return one(q,a.cell(),a.facility(),id);
   });
  }
@@ -624,7 +643,7 @@ public class M36Service {
    return one(q,a.cell(),a.facility(),id);
   });
  }
- /** VERIFY or REJECT by another person than the one who made the tie (m36:verify), or END it (m36:associate). */
+ /** VERIFY or REJECT by another person than the one who made the tie, unless the hospital chose otherwise (m36:verify), or END it (m36:associate). */
  public Map<String,Object> associationAction(OperationWorkflow.Actor a,UUID id,AssociationActionReq r){
   if(r==null||id==null||r.action()==null||!Set.of("VERIFY","REJECT","END").contains(r.action()))
    throw new WorkflowViolation("invalid_association_action");
@@ -636,6 +655,7 @@ public class M36Service {
    var cur=one(q+" FOR UPDATE",a.cell(),a.facility(),id);
    String from=(String)cur.get("state");
    String to;
+   boolean alone=!r.action().equals("END")&&a.actor().equals(cur.get("created_by"));
    if(r.action().equals("END")){
     if(!from.equals("ACTIVE"))throw new WorkflowViolation("invalid_state_transition");
     to="ENDED";
@@ -643,7 +663,7 @@ public class M36Service {
      "WHERE cell_id=? AND facility_id=? AND association_id=?",a.actor(),a.cell(),a.facility(),id);
    }else{
     if(!from.equals("PENDING_VERIFICATION"))throw new WorkflowViolation("invalid_state_transition");
-    if(a.actor().equals(cur.get("created_by")))throw new WorkflowViolation("maker_checker_denied");
+    if(alone&&!oneMay(a,"device_patient_link_needs_second_person"))throw new WorkflowViolation("maker_checker_denied");
     to=r.action().equals("VERIFY")?"ACTIVE":"REJECTED";
     jdbc.update("UPDATE medicuria_operations.m36_associations SET state=?,verified_by=?,verified_at=clock_timestamp() "+
      "WHERE cell_id=? AND facility_id=? AND association_id=?",to,a.actor(),a.cell(),a.facility(),id);
@@ -651,6 +671,7 @@ public class M36Service {
    finish(a,r.commandId(),id,1);
    audit(a,r.commandId(),"ASSOCIATION",id,r.action(),from,to,"m36.association."+to.toLowerCase(Locale.ROOT),
     Map.of("deviceId",String.valueOf(cur.get("device_id"))));
+   if(alone)auditAlone(a,r.commandId(),"ASSOCIATION",id,from,to);
    return one(q,a.cell(),a.facility(),id);
   });
  }
@@ -729,7 +750,7 @@ public class M36Service {
    a.cell(),a.facility(),status,status,deviceId,deviceId,n));
  }
  /**
-  * Releases or rejects a quarantined reading. Needs m36:review, never the one who sent it. Releasing needs a verified tie between device and
+  * Releases or rejects a quarantined reading. Needs m36:review; not the one who sent it, unless the hospital chose otherwise. Releasing needs a verified tie between device and
   * patient that covers the time of the reading; some reasons can never be released.
   */
  public Map<String,Object> review(OperationWorkflow.Actor a,UUID id,ReviewReq r){
@@ -741,7 +762,8 @@ public class M36Service {
    if(prior!=null)return one(q,a.cell(),a.facility(),prior);
    var cur=one(q+" FOR UPDATE",a.cell(),a.facility(),id);
    if(!"QUARANTINED".equals(cur.get("status")))throw new WorkflowViolation("invalid_state_transition");
-   if(a.actor().equals(cur.get("ingested_by")))throw new WorkflowViolation("reviewer_must_be_independent");
+   boolean alone=a.actor().equals(cur.get("ingested_by"));
+   if(alone&&!oneMay(a,"device_reading_needs_second_person"))throw new WorkflowViolation("reviewer_must_be_independent");
    String reason=(String)cur.get("quarantine_reason");
    boolean release=r.decision().equals("RELEASE");
    Object assocId=cur.get("association_id");
@@ -770,6 +792,7 @@ public class M36Service {
     payload.put("value",String.valueOf(cur.get("value_num")));payload.put("deviceTime",String.valueOf(cur.get("device_time")));
    }
    audit(a,r.commandId(),"READING",id,r.decision(),"QUARANTINED",to,release?"m36.reading.released":"m36.reading.rejected",payload);
+   if(alone)auditAlone(a,r.commandId(),"READING",id,"QUARANTINED",to);
    return one(q,a.cell(),a.facility(),id);
   });
  }

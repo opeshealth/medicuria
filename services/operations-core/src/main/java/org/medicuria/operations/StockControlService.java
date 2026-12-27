@@ -77,17 +77,22 @@ public final class StockControlService {
   org.medicuria.operations.domain.StockClassGuard.checkStored((String)rows.getFirst().get("med"),(String)rows.getFirst().get("cls"));
   return rows.getFirst();
  }
- /** Audit row and outbox event of one stores action on a stock item, in the caller's transaction. */
- private void audit(OperationWorkflow.Actor actor,UUID item,String action,UUID command,String digestSource){
+ /** Audit row of one stores action on a stock item, in the caller's transaction; the id of the row. */
+ private UUID auditRow(OperationWorkflow.Actor actor,UUID item,String action,UUID command,String digestSource){
   var it=jdbc.queryForMap("SELECT status,version FROM medicuria_operations.items WHERE id=?",item);
   UUID id=UUID.randomUUID();
   jdbc.update("INSERT INTO medicuria_operations.audit_events (event_id,cell_id,facility_id,item_id,module_id,"+
    "action,from_status,to_status,item_version,actor_id,command_id,field_digest) VALUES (?,?,?,?,'M22',?,?,?,?,?,?,?)",
    id,actor.cell(),actor.facility(),item,action,it.get("status"),it.get("status"),num(it.get("version")),
    actor.actor(),command,sha(digestSource));
+  return id;
+ }
+ /** Audit row and outbox event of one stores action on a stock item, in the caller's transaction. */
+ private void audit(OperationWorkflow.Actor actor,UUID item,String action,UUID command,String digestSource){
+  UUID id=auditRow(actor,item,action,command,digestSource);
   jdbc.update("INSERT INTO medicuria_operations.outbox (event_id,cell_id,facility_id,item_id,module_id,event_type,"+
    "event_version,payload) VALUES (?,?,?,?,'M22',?,?,?::jsonb)",
-   id,actor.cell(),actor.facility(),item,action,num(it.get("version")),
+   id,actor.cell(),actor.facility(),item,action,num(jdbc.queryForMap("SELECT version FROM medicuria_operations.items WHERE id=?",item).get("version")),
    "{\"itemId\":\""+item+"\",\"module\":\"M22\",\"action\":\""+action+"\"}");
  }
  private Map<String,Object> balanceRow(UUID item,String lot,String bin,boolean lock){
@@ -130,11 +135,11 @@ public final class StockControlService {
  // ---------------------------------------------------------------- reorder levels and reports
  public record ReorderRequest(long reorderPoint,long reorderQuantity,Long maxLevel,Long expectedVersion){}
  /**
-  * Sets when an item is reordered and how much. Needs m22:reorder. expectedVersion 0 creates the level; any other value must be the present
+  * Sets when an item is reordered and how much. Needs m22:reorder or m22:settings_manage. expectedVersion 0 creates the level; any other value must be the present
   * version.
   */
  public Map<String,Object> setReorderLevel(OperationWorkflow.Actor actor,UUID itemId,ReorderRequest req){
-  actor.require("m22:reorder");
+  actor.requireAny("m22:reorder","m22:settings_manage");
   if(req==null||req.reorderPoint()<0||req.reorderPoint()>1_000_000_000||req.reorderQuantity()<1||
      req.reorderQuantity()>1_000_000_000||(req.maxLevel()!=null&&(req.maxLevel()<req.reorderPoint()||req.maxLevel()>1_000_000_000)))
    throw new WorkflowViolation("invalid_reorder_level");
@@ -160,9 +165,9 @@ public final class StockControlService {
  }
  /** Usable stock excludes expired lots, reserved quantity and quarantined returns; items at or below the reorder point sort first. */
  public List<Map<String,Object>> reorderReport(OperationWorkflow.Actor actor,int limit) { return reorderReport(actor, ListPage.first(limit)); }
- /** Every item with a reorder level, the ones to reorder first. Needs m22:read. Expired, reserved and held stock does not count as usable. */
+ /** Every item with a reorder level, the ones to reorder first. Needs m22:read, or m22:reorder to change the levels. Expired, reserved and held stock does not count as usable. */
  public List<Map<String,Object>> reorderReport(OperationWorkflow.Actor actor,ListPage page){
-  actor.require("m22:read");
+  actor.requireAny("m22:read","m22:reorder","m22:settings_manage");
   return store.scoped(actor,()->jdbc.queryForList(
    page.sql("sku,title","SELECT * FROM (SELECT i.id::text AS \"itemId\",i.fields->>'title' AS title,i.fields->>'sku' AS sku,COALESCE(NULLIF(i.fields->>'stockClass',''),'GENERAL_SUPPLIES') AS \"stockClass\","+
    "r.reorder_point AS \"reorderPoint\",r.reorder_quantity AS \"reorderQuantity\",r.max_level AS \"maxLevel\",r.version AS \"version\","+
@@ -249,6 +254,12 @@ public final class StockControlService {
    var bal=balanceRow(itemId,lot,bin,true);
    if("DECREASE".equals(req.direction())&&num(bal.get("on_hand"))<req.quantity())
     throw new WorkflowViolation("adjustment_exceeds_on_hand");
+   // The same limits as the decision: a decrease that could never be approved (a recalled or quarantined batch, reserved stock) is refused at once.
+   if("DECREASE".equals(req.direction())){
+    long left=num(bal.get("on_hand"))-req.quantity(),reserved=num(bal.get("reserved"));
+    if(left<reserved)throw new WorkflowViolation("adjustment_would_breach_reservations");
+    if(left-reserved<num(bal.get("held")))throw new WorkflowViolation("adjustment_would_breach_quarantine");
+   }
    UUID id=UUID.randomUUID();
    jdbc.update("INSERT INTO medicuria_operations.stock_adjustments (adjustment_id,cell_id,facility_id,item_id,lot_code,bin_code,"+
     "direction,quantity,reason_code,narrative,stock_version,requested_by,command_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
@@ -291,7 +302,9 @@ public final class StockControlService {
    return oneAdjustment(id);
   });
  }
- /** Checker step: independent approver applies (or rejects) the adjustment; applied atomically with a ledger row. */
+ /** The hospital's choice (adjustment_needs_second_person = 0): the person who asked or counted may also decide. PostgreSQL reads the same setting (V1662). */
+ private boolean oneMayDecide(OperationWorkflow.Actor a){return FacilitySettings.number(jdbc,a.cell(),a.facility(),"M22","adjustment_needs_second_person")==0;}
+ /** Checker step: independent approver (unless the hospital lets one person do both) applies (or rejects) the adjustment; applied atomically with a ledger row. */
  public Map<String,Object> decideAdjustment(OperationWorkflow.Actor actor,UUID adjustmentId,boolean accept){return decideAdjustment(actor,adjustmentId,accept,null);}
  /** The same step with the optional note of the person who decides; it is kept with the decision and shown on the adjustment. */
  public Map<String,Object> decideAdjustment(OperationWorkflow.Actor actor,UUID adjustmentId,boolean accept,String note){
@@ -304,14 +317,15 @@ public final class StockControlService {
    if(rows.size()!=1)throw new WorkflowViolation("not_found");
    var a=rows.getFirst();
    if(!"PENDING".equals(a.get("state")))throw new WorkflowViolation("adjustment_already_decided");
-   if(actor.actor().equals(a.get("requested_by")))throw new WorkflowViolation("maker_checker_denied");
+   boolean alone=actor.actor().equals(a.get("requested_by"));
    UUID itemId=(UUID)a.get("item_id");
    if(a.get("count_id")!=null){
     // The person who counted may not approve the correction of their own count either.
     UUID counter=jdbc.queryForObject("SELECT requested_by FROM medicuria_operations.stock_counts WHERE count_id=?",
      UUID.class,a.get("count_id"));
-    if(actor.actor().equals(counter))throw new WorkflowViolation("maker_checker_denied");
+    alone|=actor.actor().equals(counter);
    }
+   if(alone&&!oneMayDecide(actor))throw new WorkflowViolation("maker_checker_denied");
    if(accept){
     String lot=(String)a.get("lot_code"),bin=(String)a.get("bin_code");
     long qty=num(a.get("quantity"));boolean up="INCREASE".equals(a.get("direction"));
@@ -337,6 +351,8 @@ public final class StockControlService {
      "WHERE adjustment_id=? AND state='PENDING'",accept?"APPROVED":"REJECTED",actor.actor(),words,adjustmentId)!=1)
     throw new WorkflowViolation("adjustment_already_decided");
    audit(actor,itemId,accept?"STOCK_ADJUSTMENT_APPROVED":"STOCK_ADJUSTMENT_REJECTED",adjustmentId,"adj-decision|"+adjustmentId+"|"+accept);
+   // A second audit row says that one person asked (or counted) and decided. It is a fact for the audit only: no other service is told.
+   if(alone)auditRow(actor,itemId,"STOCK_ADJUSTMENT_DECIDED_WITHOUT_SECOND_PERSON",adjustmentId,"adj-one-person|"+adjustmentId+"|"+accept);
    return oneAdjustment(adjustmentId);
   });
  }
@@ -356,7 +372,7 @@ public final class StockControlService {
   return store.scoped(actor,()->jdbc.queryForList(
    "SELECT c.count_id::text AS \"countId\",c.item_id::text AS \"itemId\",i.fields->>'title' AS title,c.lot_code AS lot,"+
    "c.bin_code AS bin,c.expected_on_hand AS \"expectedOnHand\",c.counted_on_hand AS \"countedOnHand\","+
-   "(c.counted_on_hand-c.expected_on_hand) AS variance,c.state,c.requested_at::text AS \"requestedAt\" "+
+   "(c.counted_on_hand-c.expected_on_hand) AS variance,c.requested_by::text AS \"requestedBy\","+SecondPerson.own("c",SecondPerson.COUNT)+"c.state,c.requested_at::text AS \"requestedAt\" "+
    "FROM medicuria_operations.stock_counts c JOIN medicuria_operations.items i "+
    " ON i.cell_id=c.cell_id AND i.facility_id=c.facility_id AND i.id=c.item_id "+
    "WHERE c.cell_id=? AND c.facility_id=? AND (c.state='PENDING' OR (c.state='REVIEWED' "+
@@ -617,7 +633,7 @@ public final class StockControlService {
  public List<Map<String,Object>> returnsNeedingReview(OperationWorkflow.Actor actor,int limit){
   actor.require("m22:read");bounded(limit);
   return store.scoped(actor,()->jdbc.queryForList(
-   "SELECT q.*,(SELECT x.fields->>'title' FROM medicuria_operations.items x WHERE x.module_id='M22' AND x.id::text=q.\"itemId\") AS title FROM (SELECT NULL::text AS \"movementId\",f.fields->>'itemId' AS \"itemId\",'RET-'||f.form_id AS \"referenceCode\","+
+   "SELECT q.*,"+SecondPerson.own("w",SecondPerson.CHECK)+"(SELECT x.fields->>'title' FROM medicuria_operations.items x WHERE x.module_id='M22' AND x.id::text=q.\"itemId\") AS title FROM (SELECT NULL::text AS \"movementId\",f.fields->>'itemId' AS \"itemId\",'RET-'||f.form_id AS \"referenceCode\","+
    "f.fields->>'dept' AS \"unitRef\",NULL::text AS \"conditionCode\",f.subject_ref AS lot,f.fields->>'bin' AS bin,(f.fields->>'q')::bigint AS quantity,"+
    "0::bigint AS \"heldQuantity\",f.recorded_at::text AS \"recordedAt\",NULL::text AS \"returnedAt\",true AS waiting,f.form_id::text AS \"formId\","+
    "f.fields->>'why' AS reason,f.recorded_at AS at,0 AS part,f.form_id AS id "+
@@ -635,7 +651,7 @@ public final class StockControlService {
    "LEFT JOIN medicuria_operations.stock_custody_records c ON c.movement_id=m.movement_id "+
    "WHERE m.cell_id=? AND m.facility_id=? AND m.movement='RETURN' "+
    "AND (h.state='HELD' OR (h.movement_id IS NULL AND c.condition_code<>'SERVICEABLE'))) q "+
-   "ORDER BY part,at DESC,id LIMIT ?",actor.cell(),actor.facility(),actor.cell(),actor.facility(),limit).stream().map(row->{
+   "CROSS JOIN (SELECT ?::uuid AS cell_id,?::uuid AS facility_id) w ORDER BY part,at DESC,id LIMIT ?",actor.cell(),actor.facility(),actor.cell(),actor.facility(),actor.cell(),actor.facility(),limit).stream().map(row->{
     // The sorting columns are not part of the answer.
     Map<String,Object> v=new LinkedHashMap<>(row);v.keySet().removeAll(Set.of("part","at","id"));return v;}).toList());
  }
@@ -646,7 +662,7 @@ public final class StockControlService {
  public record DispositionRequest(String outcome,String referenceCode,String narrative,UUID commandId){}
  /**
   * The only way out of quarantine (WHO TRS 1025 Annex 7, returned goods): after the condition is recorded, a person other
-  * than the returner and the inspector releases the whole hold to available stock, disposes of it or sends it back to the
+  * than the returner and the inspector (or one of them, stock_check_needs_second_person = 0) releases the whole hold to available stock, disposes of it or sends it back to the
   * supplier, with exactly one ledger row. Only a SERVICEABLE return, or one whose QUARANTINE_REVIEW this decision
   * concludes, can be restocked, and never into an expired lot.
   */
@@ -675,8 +691,8 @@ public final class StockControlService {
    }
    if(!"HELD".equals(h.get("state")))throw new WorkflowViolation("return_already_decided");
    if(h.get("inspected_by")==null)throw new WorkflowViolation("return_inspection_required");
-   if(actor.actor().equals(h.get("returned_by"))||actor.actor().equals(h.get("inspected_by")))
-    throw new WorkflowViolation("maker_checker_denied");
+   boolean alone=actor.actor().equals(h.get("returned_by"))||actor.actor().equals(h.get("inspected_by"));
+   if(alone&&!SecondPerson.oneMay(jdbc,actor,"M22",SecondPerson.CHECK))throw new WorkflowViolation("maker_checker_denied");
    String lot=(String)h.get("lot_code"),bin=(String)h.get("bin_code");long qty=num(h.get("quantity"));
    if(restock){
     if(!Set.of("SERVICEABLE","QUARANTINE_REVIEW").contains(String.valueOf(h.get("condition_code"))))
@@ -705,6 +721,7 @@ public final class StockControlService {
      "decided_by=?,command_id=?,request_hash=?,decided_at=clock_timestamp() WHERE movement_id=? AND state='HELD'",
      state,mv,ref,why,actor.actor(),req.commandId(),hash,movementId)!=1)throw new WorkflowViolation("return_already_decided");
    audit(actor,itemId,"STOCK_"+state,req.commandId(),"return-disposition|"+hash);
+   if(alone)auditRow(actor,itemId,"STOCK_RETURN_DECIDED_WITHOUT_SECOND_PERSON",req.commandId(),"return-one-person|"+hash);
    return dispositionView(movementId);
   });
  }

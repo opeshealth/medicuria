@@ -46,6 +46,11 @@ Other pages in the menus: Payers and plans, Eligibility, Authorisation requests,
 |---|---|---|---|
 | `m20.payerRules` | Payer rules | none (the hospital enters it) | on a page |
 | `m20_register_single_person_allowed` | Let one person take the second-person steps of the drawn insurance registers | off | on a page |
+| `claim_check_second_person` | Another person checks a claim before it is sent | on | on a page |
+| `insurer_setup_second_person` | Another person approves an insurer, its terms and its rules | on | on a page |
+| `insurer_agreement_second_person` | Another person records the insurer’s agreement | on | on a page |
+| `claim_payment_answer_second_person` | Another person confirms the insurer’s payment answer | on | on a page |
+| `claim_write_off_second_person` | Another person decides that a refused claim is given up | on | on a page |
 | `claim_second_person_required` | A second person approves claims | off | on a page |
 | `payer_chase_days` | Chase a payer after (days) | `30` | on a page |
 
@@ -66,6 +71,7 @@ How settings work: [configuration](../04-configuration.md).
 ## Not built or not proven
 
 - No insurer is connected. Claims, papers and answers are handled by hand.
+- The insurer and claim pages have five settings of their own, all on as shipped (V1301, stamped on the row): `insurer_setup_second_person`, `insurer_agreement_second_person`, `claim_check_second_person`, `claim_payment_answer_second_person` and `claim_write_off_second_person`. Switching one off takes a reason and a second person; one person doing both steps has its own audit line.
 - The write-off of an appeal asks for a second person unless `m20_register_single_person_allowed` is switched on. The approval of a claim asks for one only when `claim_second_person_required` is on.
 - None of the 47 acceptance items of this module is accepted. Automatic tests on GitHub use fictional data; they are not hospital approval.
 

@@ -155,6 +155,7 @@ components:
         wardReceivedAt: {type: [string, 'null'], format: date-time}
         emergencyRelease: {type: boolean, description: 'V1334: reserved on a signed emergency release'}
         reactionReportUntil: {type: [string, 'null'], format: date-time, description: 'Finished transfusion only: REPORT_REACTION is accepted until then (setting blood_reaction_report_days_after_end), afterwards reaction_report_too_late'}
+        holdEnded: {type: boolean, description: 'True while the unit is still RESERVED although holdUntil has passed (setting blood_reservation_hold_hours). Only shown: a person frees the unit with RELEASE_RESERVATION'}
     BloodUnit:
       type: object
       required: [unitId, unitRef, productCode, groupCode, state, version, receivedAt, expiresAt, expired]

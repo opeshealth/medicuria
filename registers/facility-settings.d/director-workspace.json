@@ -4,6 +4,8 @@
   "module": "M19",
   "labelEn": "Audiences an announcement to staff can be sent to",
   "labelFr": "Destinataires possibles d'une annonce au personnel",
+  "helpEn": "The director chooses one of these groups when sending an announcement to staff.",
+  "helpFr": "Le directeur choisit l’un de ces groupes quand il envoie une annonce au personnel.",
   "type": "CODES",
   "default": [
    {
@@ -66,13 +68,16 @@
    "read": "/api/billing-and-cashier/proxy/settings",
    "valuePath": "settings.key=director_announcement_audiences.value"
   },
-  "allowed": "Codes of 2 to 40 capital letters, digits or _"
+  "allowed": "One or more groups of staff",
+  "allowedFr": "Un ou plusieurs groupes de personnel"
  },
  {
   "key": "director_account_second_person",
   "module": "M19",
   "labelEn": "An entry of the director's own account waits for a second person's confirmation (1 = yes, 0 = no)",
   "labelFr": "Une écriture du compte propre du directeur attend la confirmation d'une seconde personne (1 = oui, 0 = non)",
+  "helpEn": "On: the entry counts only after another person confirms it. Off: it counts at once.",
+  "helpFr": "Activé : l’écriture ne compte qu’après la confirmation d’une autre personne. Désactivé : elle compte aussitôt.",
   "type": "INTEGER",
   "default": 0,
   "min": 0,
@@ -91,13 +96,16 @@
    "read": "/api/billing-and-cashier/proxy/settings",
    "valuePath": "settings.key=director_account_second_person.value"
   },
-  "allowed": "0 or 1"
+  "allowed": "Yes or no",
+  "allowedFr": "Oui ou non"
  },
  {
   "key": "director_info_request_days",
   "module": "M19",
   "labelEn": "Days the requester has to answer the director's request for more information",
   "labelFr": "Jours dont dispose le demandeur pour répondre à une demande de complément du directeur",
+  "helpEn": "When the director asks for more information, the answer is due after this many days.",
+  "helpFr": "Quand le directeur demande des précisions, la réponse est attendue après ce nombre de jours.",
   "type": "INTEGER",
   "default": 3,
   "min": 1,
@@ -116,6 +124,7 @@
    "read": "/api/billing-and-cashier/proxy/settings",
    "valuePath": "settings.key=director_info_request_days.value"
   },
-  "allowed": "1 to 60 days"
+  "allowed": "1 to 60 days",
+  "allowedFr": "1 à 60 jours"
  }
 ]

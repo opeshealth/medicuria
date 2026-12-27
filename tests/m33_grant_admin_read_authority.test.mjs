@@ -5,19 +5,20 @@
  */
 import test from "node:test";
 import assert from "node:assert/strict";
+import {IdentityDenied} from "../apps/web/lib/verified-oidc-session.mjs";
 import {handleGrantAdmin,resolveAdminIdentity} from "../apps/web/lib/identity-and-access/grant-admin-http.mjs";
 import {createGrantAdminService} from "../apps/web/lib/identity-and-access/grant-admin-service.mjs";
 import {syntheticGrantAdminService} from "../apps/web/lib/synthetic-preview/identity-and-access.mjs";
 
 const cell="11111111-1111-4111-8111-111111111111",facility="22222222-2222-4222-8222-222222222222";
 const admin="33333333-3333-4333-8333-333333333333",nurse="44444444-4444-4444-8444-444444444444";
-const READS=[["requests"],["grants"],["profiles"],["audit"]];
+const READS=[["requests"],["grants"],["profiles"],["rights"],["audit"]];
 const id=adminId=>({adminId,cell,facility});
 
 function recordingService({canRead}={}){
  const calls=[];
  const list=name=>async()=>{calls.push(name);return [{name}];};
- const service={listRequests:list("listRequests"),listGrants:list("listGrants"),listProfiles:list("listProfiles"),listAudit:list("listAudit")};
+ const service={listRequests:list("listRequests"),listGrants:list("listGrants"),listProfiles:list("listProfiles"),listRights:list("listRights"),listAudit:list("listAudit")};
  if(canRead)service.canRead=async identity=>{calls.push("canRead");return canRead(identity);};
  return {service,calls};
 }
@@ -81,4 +82,10 @@ test("the data service asks the database for an active, unexpired grant-administ
 
 test("the in-process preview service still answers the authority question, so the preview keeps working",async()=>{
  assert.equal(await syntheticGrantAdminService().canRead(id(admin)),true);
+});
+test("sign-in keys that cannot be read answer 503, a refused token 401",async()=>{
+ const with_=verify=>resolveAdminIdentity("t".repeat(90),{issuer:"https://i.example",audience:"a",verify});
+ await assert.rejects(()=>with_(async()=>{throw new IdentityDenied("jwks_unavailable");}),e=>e.status===503&&e.code==="identity_unavailable");
+ await assert.rejects(()=>with_(async()=>{throw new TypeError("fetch failed");}),e=>e.status===503);
+ await assert.rejects(()=>with_(async()=>{throw new IdentityDenied("identity_denied");}),e=>e.status===401);
 });

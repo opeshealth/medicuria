@@ -11,12 +11,14 @@ const PAGES={results:"results",patients:"patients",catalog:"test-catalog",qc:"qu
 test("the laboratory sidebar is the drawn one: every item, in the drawn order, opens a page the laboratory work area holds",()=>{
  const nav=JSON.parse(read(web+"lib/app-shell/role-nav.json"));
  const items=nav.drawn.R15.sections.flatMap(s=>s.items);
- assert.deepEqual(items.map(i=>i.en),["Samples","Worklist","Results","Analyser results","Sent out tests","Patients","Test Catalog","Quality Control","Equipment","Reagents & Inventory","Reports","Team & Tasks","Settings","Stock requests"]);
+ assert.deepEqual(items.map(i=>i.en),["Samples","Worklist","Results","Analyser results","Sent out tests","Patients","Test Catalog","Quality Control","Equipment","Reagents & Inventory","Reports","Team & Tasks","Settings","Stock requests","Stock requests"]);
  assert.equal(nav.drawn.R15.home.en,"Dashboard");
  for(const i of items.slice(0,2))assert.ok(!i.href&&i.ids.length,i.en+" opens its laboratory screen");
- for(const i of items.slice(2,-1)){assert.match(i.href,/^\/workforce\/laboratory\/[a-z-]+$/,i.en);assert.equal(i.area,"M11",i.en);}
+ for(const i of items.slice(2,-2)){assert.match(i.href,/^\/workforce\/laboratory\/[a-z-]+$/,i.en);assert.equal(i.area,"M11",i.en);}
   // Stock requests is the shared department page (drawings 1 to 6, SYNC-CONTRACT), as in the doctor, nurse and imaging drawn menus: the live /workforce/stock-requests, not the laboratory stub page.
-  const stockReq=items.at(-1);assert.equal(stockReq.href,"/workforce/stock-requests",stockReq.en);assert.equal(stockReq.area,undefined,stockReq.en);
+  // Where the hospital chose the laboratory's own page (lab.stockRequestsPage), the second line stands in its place; never both.
+  const stockReq=items.at(-2),own=items.at(-1);assert.deepEqual([stockReq.setting.hideWhen,own.setting.showWhen,own.href],["LABORATORY","LABORATORY","/workforce/laboratory/stock-requests"]);
+assert.equal(stockReq.href,"/workforce/stock-requests",stockReq.en);assert.equal(stockReq.area,undefined,stockReq.en);
  assert.ok(items.find(i=>i.en==="Results").ids.includes("M11-S07"),"verification and release stays on the menu under Results");
  assert.equal(items.at(-1).icon,"Box");
  assert.match(read(web+"components/app-shell/AppShell.tsx"),/const DRAWN_ICONS:Record<string,LucideIcon>=\{[^}]*\bBox\b/);

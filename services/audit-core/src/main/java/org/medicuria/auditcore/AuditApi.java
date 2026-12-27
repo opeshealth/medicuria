@@ -125,8 +125,8 @@ public class AuditApi{
     @RequestBody Decision decision){
   return reply(store.reviewRetention(actor(jwt),key(key),id,decision));
  }
- private static ActivityStore.Query query(java.time.Instant from,java.time.Instant to,UUID staff,UUID patient,String department,String action,String outcome,String source){
-  return new ActivityStore.Query(from,to,staff,patient,department,action,outcome,source);
+ private static ActivityStore.Query query(java.time.Instant from,java.time.Instant to,UUID staff,UUID patient,String department,String action,String outcome,String source,Boolean settings){
+  return new ActivityStore.Query(from,to,staff,patient,department,action,outcome,source,Boolean.TRUE.equals(settings));
  }
  @GetMapping("/activity")
  public ResponseEntity<Map<String,Object>> activity(@AuthenticationPrincipal Jwt jwt,
@@ -134,22 +134,33 @@ public class AuditApi{
     @RequestParam(required=false)UUID staff,@RequestParam(required=false)UUID patient,
     @RequestParam(required=false)String department,@RequestParam(required=false)String action,
     @RequestParam(required=false)String outcome,@RequestParam(required=false)String source,
-    @RequestParam(required=false)String cursor,@RequestParam(defaultValue="25")int limit){
-  return ok(activity.activity(actor(jwt),query(from,to,staff,patient,department,action,outcome,source),cursor,limit));
+    @RequestParam(required=false)Boolean settings,@RequestParam(required=false)String cursor,@RequestParam(defaultValue="25")int limit){
+  return ok(activity.activity(actor(jwt),query(from,to,staff,patient,department,action,outcome,source,settings),cursor,limit));
  }
  @GetMapping("/activity/export")
  public ResponseEntity<Map<String,Object>> activityExport(@AuthenticationPrincipal Jwt jwt,
     @RequestParam(required=false)java.time.Instant from,@RequestParam(required=false)java.time.Instant to,
     @RequestParam(required=false)UUID staff,@RequestParam(required=false)UUID patient,
     @RequestParam(required=false)String department,@RequestParam(required=false)String action,
-    @RequestParam(required=false)String outcome,@RequestParam(required=false)String source){
-  return ok(activity.export(actor(jwt),query(from,to,staff,patient,department,action,outcome,source)));
+    @RequestParam(required=false)String outcome,@RequestParam(required=false)String source,
+    @RequestParam(required=false)Boolean settings){
+  return ok(activity.export(actor(jwt),query(from,to,staff,patient,department,action,outcome,source,settings)));
  }
  @PostMapping("/activity/people")
  public ResponseEntity<Map<String,Object>> activityPeople(@AuthenticationPrincipal Jwt jwt,
     @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody ActivityStore.PeopleAsked body){
   key(key); // Every POST of this service carries one; this one changes nothing, so there is nothing to replay.
   return ok(activity.people(actor(jwt),body));
+ }
+ /** The setting of the log (m34.audit.departmentMaxAgeHours), for the settings page. */
+ @GetMapping("/settings")
+ public ResponseEntity<Map<String,Object>> settings(@AuthenticationPrincipal Jwt jwt){
+  return ok(activity.settings(actor(jwt)));
+ }
+ @PostMapping("/settings")
+ public ResponseEntity<Object> changeSettings(@AuthenticationPrincipal Jwt jwt,
+    @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody ActivityStore.SettingsChange body){
+  return reply(activity.changeSettings(actor(jwt),key(key),body));
  }
  @GetMapping("/health/sources")
  public ResponseEntity<List<Map<String,Object>>> sourceHealth(@AuthenticationPrincipal Jwt jwt){

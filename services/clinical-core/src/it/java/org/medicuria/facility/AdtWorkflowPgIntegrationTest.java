@@ -105,6 +105,13 @@ final class AdtWorkflowPgIntegrationTest {
    exec(c,"INSERT INTO encounter_worklist_index(tenant_id,facility_id,patient_id,encounter_id,stage,revision,updated_at,proposed_bed_id) VALUES(?,?,?,?,'ACTIVE',1,now()-make_interval(days=>?),?)",tenant,fac,p,enc,daysAgo,bed);
   }
  }
+ /** Both ward counts agree: a bed held for a visit is reserved, not free. The wards of these tests have three beds. */
+ private void counts(TrustedAccessContext a,FakeGateway g,UUID ward,long occupied,long reserved,long free)throws Exception{
+  var here=new BedOccupancyJdbc(scoped(a)).occupancy(a).stream().filter(m->m.get("wardId").equals(ward.toString())).findFirst().orElseThrow();
+  @SuppressWarnings("unchecked") var wards=(List<Map<String,Object>>)adt(a,g).census(a,now).get("wards");
+  var census=wards.stream().filter(m->m.get("wardId").equals(ward.toString())).findFirst().orElseThrow();
+  for(var row:List.of(here,census)){assertEquals(occupied,row.get("occupied"));assertEquals(reserved,row.get("reserved"));assertEquals(free,row.get("free"));}
+ }
  private void index(String change,UUID enc)throws SQLException{try(Connection c=admin()){exec(c,"UPDATE encounter_worklist_index SET "+change+" WHERE encounter_id=?",enc);}}
  @Test void aBedHeldForAnotherVisitIsRefusedUntilTheReservationIsReleased()throws Exception{
   ready();fixtures();var mgr=who(MANAGER);var nurse=who(NURSE);var w=ward(mgr);var g=new FakeGateway();
@@ -113,13 +120,16 @@ final class AdtWorkflowPgIntegrationTest {
   holds(e1,first,w.b1(),9);
   var board=new WardBoardJdbc(scoped(nurse));
   assertEquals(Map.of("encounterId",e1.toString(),"patientId",first.toString()),board.boardExtras(nurse,w.ward()).get(w.b1().toString()).get("reservation"));
+  counts(nurse,g,w.ward(),0,1,2);
   refused("bed_reserved",()->guarded(nurse,g,now).assign(nurse,UUID.randomUUID(),w.b1(),e2,urgent,now));
   assertEquals(0L,count("SELECT count(*) FROM bed_assignments WHERE encounter_id=?",e2));
   // a patient already in a bed is not moved onto it either
   g.set(e2,urgent,Stage.ACTIVE,true,w.b2(),false,false);guarded(nurse,g,now).assign(nurse,UUID.randomUUID(),w.b2(),e2,urgent,now);
   refused("bed_reserved",()->guarded(nurse,g,now).transfer(nurse,UUID.randomUUID(),e2,w.b1(),"BED_CHANGE",now));
   // the way out: released (encounter.release_bed_proposal), the bed goes to the urgent patient at once
+  counts(nurse,g,w.ward(),1,1,1);
   index("proposed_bed_id=NULL",e1);
+  counts(nurse,g,w.ward(),1,0,2);
   assertEquals(w.b1(),guarded(nurse,g,now).transfer(nurse,UUID.randomUUID(),e2,w.b1(),"BED_CHANGE",now).bedId());
  }
  @Test void theVisitTheBedIsHeldForIsPlacedAndAVisitThatEndedHoldsNoBed()throws Exception{

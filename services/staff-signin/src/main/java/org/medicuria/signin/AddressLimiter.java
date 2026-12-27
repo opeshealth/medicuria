@@ -17,7 +17,8 @@ import java.util.LinkedHashMap;
 final class AddressLimiter {
   static final int DEFAULT_CAPACITY = 10_000;
   private static final Duration WINDOW = Duration.ofSeconds(60);
-  private final int perMinute, capacity;
+  private final int capacity;
+  private int perMinute;
   /** Ordered by last counted attempt, oldest first: a counted attempt moves its address to the end. */
   private final LinkedHashMap<String, ArrayDeque<Instant>> attempts = new LinkedHashMap<>();
 
@@ -26,6 +27,12 @@ final class AddressLimiter {
     if (capacity < 1) throw new IllegalArgumentException("capacity");
     this.perMinute = perMinute;
     this.capacity = capacity;
+  }
+
+  /** A new limit counts from the next attempt on; what was counted before stays counted. */
+  synchronized void setPerMinute(int tries) {
+    if (tries < 1) throw new IllegalArgumentException("perMinute");
+    perMinute = tries;
   }
 
   /** True when this attempt may go on; it is then counted. */

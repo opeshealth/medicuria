@@ -25,6 +25,8 @@ export async function capabilityAnswer(request:NextRequest,service:Service){
  let issuer:string;
  try{issuer=opsConfig().issuer;}catch{return send({granted:null});}
  const exchange=await serviceBearer(request.cookies.get(OPS_COOKIE.token)?.value,service);
+ // Every right of the person here belongs to switched-off modules: none of the buttons is offered.
+ if(!exchange.ok&&exchange.error==="module_not_authorized")return send({granted:[]});
  if(!exchange.ok)return exchange.status===401?send({error:"identity_denied"},401):send({granted:null});
  const audience=process.env[AUDIENCE_ENV[service]]||"";
  try{

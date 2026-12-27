@@ -51,6 +51,7 @@ import {DOSE_WORD,PLAN_WORD,ROUND_WORD,TASK_WORD,word} from "./ward-words";
 import {WHY_NOT} from "../../lib/nursing/carry-out.mjs";
 import {WardAccessCard,useStayFacts} from "./WardLists";
 import {PrintListButton,RetireRuleButton,WardFormButton,ruleWords} from "./WardDialogs";
+import {NursingTaskRules} from "../nursing/NursingTaskRules";
 import {useWardNames} from "./use-ward-names";
 import {TrendChart} from "../dashboards/kit/Visuals";
 import {postEncounterCommand,readEncounterSummary} from "../dashboards/doctor/drawn/encounter-commands";
@@ -565,7 +566,7 @@ export function WardStayList({kind}:{kind:"transfers"|"discharges"}){
    {x.moveDue&&<PatientTaskLink screen="M04-S05" patient={x.patientId} encounter={x.encounterId} className="button-primary b"><ArrowLeftRight aria-hidden="true"/>{tr(l,["Give the bed","Attribuer le lit"])}</PatientTaskLink>}</span>]}));
  return <div lang={l} data-ward-view={kind}><WardShell>
   <Head variant="stock" icon={kind==="transfers"?ArrowLeftRight:DoorOpen} title={tr(l,kind==="transfers"?["Transfers","Transferts"]:["Discharges","Sorties"])}
-   sub={tr(l,kind==="transfers"?["A transfer happens when the receiving ward accepts.","Le transfert a lieu quand le service accepte."]:["Planned by one person, authorised by another.","Préparées par l’un, autorisées par l’autre."])}/>
+   sub={tr(l,kind==="transfers"?["A transfer happens when the receiving ward accepts.","Le transfert a lieu quand le service accepte."]:["Planned here. A second person authorises when the hospital asks for it.","Préparées ici. Une seconde personne autorise si l’hôpital le demande."])}/>
   {(stays==="denied"||stays==="unavailable")&&<NotConnected lang={l} why={readWhy}/>}
   {/* div, not p: the preview is a dialog, which may not stand inside a paragraph */}
   <div className="cx-row"><PrintListButton l={l} title={kind==="transfers"?["Transfers","Transferts"]:["Discharges","Sorties"]} cols={[["Bed","Lit"],["Patient","Patient"],["Reason","Motif"],["Alerts","Alertes"],["State","État"]]}
@@ -582,9 +583,9 @@ export function WardStayList({kind}:{kind:"transfers"|"discharges"}){
  *  (m04.wards.*): one administrator proposes a version, another approves or declines it (the server refuses the proposer). Safety rules are
  *  always on. The wards chip row lists the wards the bed service lets this user read. */
 const OBS_KEY:Record<string,string>={round:"roundHours",late:"taskLateMinutes",temp:"feverTenthsC",spo2:"lowSpo2",hrlo:"slowPulse",hrhi:"fastPulse",rr:"fastBreathing",clean:"cleanBeforeReuse",iso:"isolationWarning"};
-type ObsVals=Record<string,number|boolean>;
+type ObsVals=Record<string,number|boolean|null>;
 type ObsView={values:ObsVals;defaults:ObsVals;bounds:{name:string;min:number;max:number}[];version:number;approvedAt:string|null;pending:{version:number;values:ObsVals;reasonCode:string;proposedBy:string;proposedAt:string}|null};
-const showObs=(k:string,v:number|boolean|undefined,l:L)=>v===undefined?"—":typeof v==="boolean"?tr(l,v?["On","Activé"]:["Off","Désactivé"]):k==="temp"?(v/10).toFixed(1):String(v);
+const showObs=(k:string,v:number|boolean|null|undefined,l:L)=>v===undefined?"—":v===null?tr(l,["Not in force until a version is approved","Pas en vigueur tant qu’aucune version n’est approuvée"]):typeof v==="boolean"?tr(l,v?["On","Activé"]:["Off","Désactivé"]):k==="temp"?(v/10).toFixed(1):String(v);
 /** Why a ward setting changes: chosen in words, kept by the service as a code. Nobody types a code. */
 const CHANGE_REASONS=(l:L):[string,string][]=>[["LOCAL_POLICY",tr(l,["Hospital policy","Politique de l’hôpital"])],["CLINICAL_DECISION",tr(l,["Decision of the clinicians","Décision des cliniciens"])],["CORRECTION",tr(l,["Correction of a wrong value","Correction d’une valeur erronée"])]];
 /** The right the bed service asks for before it changes a ward setting or a task rule (WardListSettings.CHANGE). */
@@ -607,19 +608,20 @@ export function WardSettings(){
   const r=await bff("beds","POST","ward-observation-settings/"+cur.pending.version+"/decision",{body:{commandId:crypto.randomUUID(),decision,reasonCode:decision==="APPROVE"?"SECOND_PERSON_APPROVED":"SECOND_PERSON_DECLINED"}});
   if(r.ok){setN(x=>x+1);return;}setMsg(refusedWords(r.status));};
  const rowsOf=(sec:typeof WARD_SETTINGS[number])=>sec.rows.map(r=>[tr(l,r.label),r.type==="lock"?<span key={r.k}><Lock aria-hidden="true"/> {tr(l,["Always on","Toujours actif"])}</span>
+  :r.type==="panel"?tr(l,["Your hospital decides, in the control panel","Votre hôpital décide, au panneau de contrôle"])
   :r.type==="chips"?<span key={r.k}>{wards&&wards.length?wards.join(" · "):"—"}</span>
-  :<span key={r.k}>{showObs(r.k,cur?.values[OBS_KEY[r.k]],l)}{r.unit&&cur?" "+r.unit:""}{cur&&OBS_KEY[r.k]?<small> · {tr(l,["default","par défaut"])} {showObs(r.k,cur.defaults[OBS_KEY[r.k]],l)}</small>:null}{r.help?<small> · {tr(l,r.help)}</small>:null}</span>] as [string,React.ReactNode]);
+  :<span key={r.k}>{showObs(r.k,cur?.values[OBS_KEY[r.k]],l)}{r.unit&&cur&&cur.values[OBS_KEY[r.k]]!==null?" "+r.unit:""}{cur&&OBS_KEY[r.k]?<small> · {cur.values[OBS_KEY[r.k]]===null?tr(l,["suggested","proposé"]):tr(l,["default","par défaut"])} {showObs(r.k,cur.defaults[OBS_KEY[r.k]],l)}</small>:null}{r.help?<small> · {tr(l,r.help)}</small>:null}</span>] as [string,React.ReactNode]);
  const numField=(k:string,label:string)=>{const b=cur?.bounds.find(x=>x.name===OBS_KEY[k]);const val=cur?.values[OBS_KEY[k]];
   return {name:k,label:label+(b?(k==="temp"?" ("+(b.min/10).toFixed(1)+"–"+(b.max/10).toFixed(1)+")":" ("+b.min+"–"+b.max+")"):""),type:"number" as const,required:true,value:typeof val==="number"?(k==="temp"?(val/10).toFixed(1):String(val)):undefined};};
  return <div lang={l} data-ward-view="settings"><WardShell>
-  <Head variant="stock" icon={Settings} title={tr(l,["Ward settings","Paramètres des services"])} sub={tr(l,["Chosen at installation; changed here afterwards. A second person approves.","Choisis à l’installation ; modifiables ici avec approbation."])}/>
+  <Head variant="stock" icon={Settings} title={tr(l,["Ward settings","Paramètres des services"])} sub={tr(l,["Chosen at installation; changed here afterwards, once approved.","Choisis à l’installation ; modifiables ici avec approbation."])}/>
   {(v==="denied"||v==="unavailable")&&<NotConnected lang={l} why={v==="denied"?tr(l,["your role may not read the ward settings.","votre rôle ne peut pas lire les paramètres des services."]):tr(l,["the bed service did not answer; try again later.","le service des lits n’a pas répondu ; réessayez plus tard."])}/>}
   {!mayChange&&<p className="fnote" role="status">{tr(l,["Your job reads these settings. An administrator changes them.","Votre poste lit ces paramètres. Un administrateur les modifie."])}</p>}
   {/* A rule is retired from its own line in the Task rules list. */}
   {mayChange&&<div className="cx-row"><WardFormButton k="rule" l={l}/>
    {cur&&!cur.pending&&<button type="button" className="button-secondary b" aria-haspopup="dialog" onClick={()=>{setCmd(crypto.randomUUID());setOpen(true);}}><Settings aria-hidden="true"/>{tr(l,["Change","Modifier"])}</button>}</div>}
   {msg&&<p className="fnote" role="alert">{msg}</p>}
-  {cur?.pending&&<Card id="ws-pending" title={tr(l,["Waiting for a second person","En attente d’une seconde personne"])}>
+  {cur?.pending&&<Card id="ws-pending" title={tr(l,["Waiting for approval","En attente d’approbation"])}>
    <Kv rows={WARD_SETTINGS.flatMap(sec=>sec.rows.filter(r=>OBS_KEY[r.k]).map(r=>[tr(l,r.label),showObs(r.k,cur.pending!.values[OBS_KEY[r.k]],l)+(r.unit?" "+r.unit:"")] as [string,string]))}/>
    {mayChange&&<p className="cx-row"><button type="button" className="button-primary b" onClick={()=>void decide("APPROVE")}><Check aria-hidden="true"/>{tr(l,["Approve","Approuver"])}</button>
     <button type="button" className="button-secondary b" onClick={()=>void decide("DECLINE")}><X aria-hidden="true"/>{tr(l,["Decline","Refuser"])}</button></p>}
@@ -629,7 +631,7 @@ export function WardSettings(){
    {sec.desc&&<p className="fnote">{tr(l,sec.desc)}</p>}
    <Kv rows={rowsOf(sec)}/>
   </Card>)}</Stack>
-  {open&&cur&&<FormDialog title={tr(l,["Ward settings","Paramètres des services"])} intro={tr(l,["Another administrator approves before the change applies.","Un autre administrateur approuve avant que la modification s’applique."])} ok={tr(l,["Propose","Proposer"])} close={tr(l,["Close","Fermer"])} lang={l} onClose={()=>setOpen(false)}
+  {open&&cur&&<FormDialog title={tr(l,["Ward settings","Paramètres des services"])} intro={tr(l,["The change applies once it is approved, by another person unless your hospital lets one person do both.","La modification s’applique une fois approuvée, par une autre personne sauf si votre hôpital laisse une seule personne faire les deux."])} ok={tr(l,["Propose","Proposer"])} close={tr(l,["Close","Fermer"])} lang={l} onClose={()=>setOpen(false)}
    fields={[...WARD_SETTINGS.flatMap(sec=>sec.rows.filter(r=>r.type==="number").map(r=>numField(r.k,tr(l,r.label)))),
     ...WARD_SETTINGS.flatMap(sec=>sec.rows.filter(r=>r.type==="toggle").map(r=>({name:r.k,label:tr(l,r.label),type:"select" as const,required:true,value:cur.values[OBS_KEY[r.k]]===false?"off":"on",options:[["on",tr(l,["On","Activé"])],["off",tr(l,["Off","Désactivé"])]] as [string,string][]}))),
     {name:"reason",label:tr(l,["Reason","Motif"]),type:"select" as const,required:true,value:"LOCAL_POLICY",options:CHANGE_REASONS(l)}]}
@@ -897,27 +899,19 @@ function useRecordTab(tab:string,patientId?:string,encounter?:string,n=0,l:L="en
  return st;
 }
 
-/** V661 ward task rules: every rule of the facility; a proposal is approved or declined by someone other than its author (the server refuses
- *  self-approval), an active rule is retired with the drawn confirmation. */
+/** One set of task rules: the nursing task rules decide when a task is late and who is told, and "Propose a rule" on this page writes them. Rules written here before that
+ *  (V661) never reached a task: they stay readable below as a record, and one still marked active can be retired. */
 function TaskRulesCard({l}:{l:L}){
  type R={ruleId:string;categoryCode:string;minutesBeforeOverdue:number;critical:boolean;escalateAfterMinutes:number|null;secondNurseVerifies:boolean;policyReference:string;state:string;version:number};
- const [rows,setRows]=useState<R[]|"denied"|"unavailable"|null>(null);const [n,setN]=useState(0);const [msg,setMsg]=useState<string|null>(null);
- useEffect(()=>{const on=()=>setN(x=>x+1);window.addEventListener("ward-task-rules-changed",on);return()=>window.removeEventListener("ward-task-rules-changed",on);},[]);
- useEffect(()=>{let live=true;void bff<{rules?:R[]}>("beds","GET","ward-task-rules").then(r=>{if(!live)return;
-  setRows(r.ok&&Array.isArray(r.data?.rules)?r.data.rules:r.status===401||r.status===403?"denied":"unavailable");});return()=>{live=false;};},[n]);
- const decide=async(x:R,decision:"APPROVE"|"DECLINE")=>{setMsg(null);
-  const r=await bff("beds","POST","ward-task-rules/"+x.ruleId+"/decision",{body:{commandId:crypto.randomUUID(),version:x.version,decision}});
-  if(r.ok){setN(k=>k+1);return;}
-  setMsg(r.status===403?tr(l,["You cannot decide on your own proposal, or your role may not.","Vous ne pouvez pas décider de votre propre proposition, ou votre rôle ne le permet pas."]):r.status===409?tr(l,["The rule changed meanwhile.","La règle a changé entre-temps."]):tr(l,["Not saved; try again.","Non enregistré ; réessayez."]));};
- const STATE:Record<string,[string,string]>={PROPOSED:["Awaiting approval","En attente d’approbation"],ACTIVE:["Active","Active"],DECLINED:["Declined","Refusée"],RETIRED:["Retired","Retirée"]};
- const list=Array.isArray(rows)?rows:[],mayChange=useMayChange(CHANGE_RIGHT);
+ const [old,setOld]=useState<R[]>([]);const [n,setN]=useState(0);
+ useEffect(()=>{const on=()=>setN(x=>x+1);window.addEventListener("nursing-task-rules-changed",on);return()=>window.removeEventListener("nursing-task-rules-changed",on);},[]);
+ useEffect(()=>{let live=true;void bff<{rules?:R[]}>("beds","GET","ward-task-rules").then(r=>{if(live)setOld(r.ok&&Array.isArray(r.data?.rules)?r.data.rules:[]);});return()=>{live=false;};},[n]);
+ const mayChange=useMayChange(CHANGE_RIGHT);
  return <Card id="ws-task-rules" title={tr(l,["Task rules","Règles de tâches"])}>
-  {(rows==="denied"||rows==="unavailable")&&<NotConnected lang={l} why={rows==="denied"?tr(l,["your role may not read the task rules.","votre rôle ne peut pas lire les règles."]):tr(l,["the bed service did not answer; try again later.","le service des lits n’a pas répondu ; réessayez plus tard."])}/>}
-  {msg&&<p className="fnote" role="alert">{msg}</p>}
-  <Table caption={tr(l,["Task rules","Règles de tâches"])} cols={[tr(l,["Category","Catégorie"]),tr(l,["Overdue after","En retard après"]),tr(l,["Escalation","Alerte"]),tr(l,["Second nurse","Second infirmier"]),tr(l,["Policy","Politique"]),tr(l,["State","État"]),""]}
-   rows={list.map(x=>({key:x.ruleId,cells:[ruleWords(x.categoryCode),x.minutesBeforeOverdue+" min",x.critical&&x.escalateAfterMinutes?x.escalateAfterMinutes+" min":"—",x.secondNurseVerifies?tr(l,["Yes","Oui"]):tr(l,["No","Non"]),x.policyReference,tr(l,STATE[x.state]??[x.state,x.state]),
-    !mayChange?"":x.state==="PROPOSED"?<span key="a" className="cx-row"><button type="button" className="button-secondary b" onClick={()=>void decide(x,"APPROVE")}><Check aria-hidden="true"/>{tr(l,["Approve","Approuver"])}</button><button type="button" className="button-secondary b" onClick={()=>void decide(x,"DECLINE")}><X aria-hidden="true"/>{tr(l,["Decline","Refuser"])}</button></span>
-    :x.state==="ACTIVE"?<RetireRuleButton key="r" l={l} rule={{ruleId:x.ruleId,version:x.version}} onDone={()=>setN(k=>k+1)}/>:""]}))}/>
-  {rows!==null&&list.length===0&&<Empty>{tr(l,["No rule yet.","Aucune règle."])}</Empty>}
+  <NursingTaskRules key={n} lang={l} listOnly/>
+  {old.length>0&&<><p className="fnote">{tr(l,["Earlier ward rules, kept as a record. No task uses them.","Anciennes règles du service, conservées pour mémoire. Aucune tâche ne les utilise."])}</p>
+  <Table caption={tr(l,["Earlier ward rules","Anciennes règles du service"])} cols={[tr(l,["Category","Catégorie"]),tr(l,["Overdue after","En retard après"]),tr(l,["Escalation","Alerte"]),tr(l,["Second nurse","Second infirmier"]),tr(l,["Policy","Politique"]),""]}
+   rows={old.map(x=>({key:x.ruleId,cells:[ruleWords(x.categoryCode),x.minutesBeforeOverdue+" min",x.critical&&x.escalateAfterMinutes?x.escalateAfterMinutes+" min":"—",x.secondNurseVerifies?tr(l,["Yes","Oui"]):tr(l,["No","Non"]),x.policyReference,
+    mayChange&&x.state==="ACTIVE"?<RetireRuleButton key="r" l={l} rule={{ruleId:x.ruleId,version:x.version}} onDone={()=>setN(k=>k+1)}/>:""]}))}/></>}
  </Card>;
 }

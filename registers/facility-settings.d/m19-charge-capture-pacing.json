@@ -4,6 +4,8 @@
   "module": "M19",
   "labelEn": "Seconds between charge capture runs while new services are being recorded",
   "labelFr": "Secondes entre deux captures des prestations tant que de nouvelles prestations sont enregistrées",
+  "helpEn": "New services are collected for the bill this often. A smaller number puts them at the cashier sooner and asks more of the server.",
+  "helpFr": "Les nouvelles prestations sont relevées pour la facture à ce rythme. Un nombre plus petit les amène plus tôt à la caisse et sollicite plus le serveur.",
   "type": "INTEGER",
   "default": 10,
   "scope": "facility",
@@ -22,13 +24,16 @@
   },
   "min": 5,
   "max": 600,
-  "allowed": "Whole number of seconds, 5 to 600"
+  "allowed": "5 to 600 seconds",
+  "allowedFr": "5 à 600 secondes"
  },
  {
   "key": "charge_capture_idle_max_seconds",
   "module": "M19",
   "labelEn": "Longest wait, in seconds, between charge capture runs when nothing new was recorded",
   "labelFr": "Attente la plus longue, en secondes, entre deux captures des prestations quand rien de nouveau n'a été enregistré",
+  "helpEn": "In quiet hours the wait between two collections grows up to this limit, to spare the server.",
+  "helpFr": "Aux heures calmes, l’attente entre deux relevés augmente jusqu’à cette limite, pour ménager le serveur.",
   "type": "INTEGER",
   "default": 20,
   "scope": "facility",
@@ -47,13 +52,16 @@
   },
   "min": 5,
   "max": 3600,
-  "allowed": "Whole number of seconds, 5 to 3600"
+  "allowed": "5 to 3600 seconds",
+  "allowedFr": "5 à 3600 secondes"
  },
  {
   "key": "charge_capture_unpriced_retry_minutes",
   "module": "M19",
   "labelEn": "Minutes before a service that could not be priced is tried again",
   "labelFr": "Minutes avant une nouvelle tentative de tarification d'une prestation non tarifée",
+  "helpEn": "A service without a price stays on the cashier’s list and is tried again after this time, in case the price was added.",
+  "helpFr": "Une prestation sans prix reste sur la liste du caissier et est réessayée après ce délai, au cas où le prix a été ajouté.",
   "type": "INTEGER",
   "default": 5,
   "scope": "facility",
@@ -72,6 +80,7 @@
   },
   "min": 0,
   "max": 1440,
-  "allowed": "Whole number of minutes, 0 to 1440"
+  "allowed": "0 to 1440 minutes",
+  "allowedFr": "0 à 1440 minutes"
  }
 ]

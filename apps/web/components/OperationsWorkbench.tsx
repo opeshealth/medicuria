@@ -86,7 +86,7 @@ const SHAPES:Record<string,{recordTypes:string[];fields:Field[]}>={
   D("inspectionRef","Vehicle safety certificate"),D("vehicleType","Ambulance / transport type"),
   D("transferKind","PATIENT or NON_PATIENT (set at assignment; undeclared = PATIENT)"),D("consentRef","Patient transfer consent proof reference"),
   D("receivingFacilityRef","Receiving facility acceptance proof reference"),
-  D("requesterRef","Requester reference"),D("neededAt","Time needed","datetime"),D("crewRef","Crew reference"),D("routeRef","Route reference"),D("equipmentCheckRef","Equipment check reference"),D("departedAt","Departure time","datetime"),D("arrivedAt","Arrival time","datetime"),D("receiverRef","Receiver reference"),D("delayReason","Delay reason"),D("cancellationReason","Cancellation reason"),
+  D("requesterRef","Requester reference"),D("neededAt","Time needed","datetime"),D("crewRef","Crew reference"),D("routeRef","Route reference"),D("equipmentCheckRef","Equipment check reference"),D("departedAt","Departure time","datetime"),D("arrivedAt","Arrival time","datetime"),D("receiverRef","Receiver reference"),D("delayReason","Delay reason"),D("cancellationReason","Cancellation reason"),D("vehicleOverrideReason","Emergency: why it leaves anyway"),
   D("capacity","Passenger capacity","number"),D("description","Route notes")]},
  M29:{recordTypes:["CONFIGURATION","SERVICE"],fields:[
   D("title","Department / service","text",true),D("locationRef","Place"),

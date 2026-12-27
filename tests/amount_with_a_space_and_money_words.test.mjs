@@ -12,6 +12,7 @@ registerHooks({resolve(spec,ctx,next){
  return next(spec,ctx);
 }});
 const file=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8"),web=p=>file("apps/web/"+p);
+const {ageLabels}=await import("../apps/web/lib/billing-and-cashier/hospital-choices.ts");
 const {toMinor,unreadAmount}=await import("../apps/web/lib/billing-and-cashier/amount.ts");
 const {chargeKind,costCentreName}=await import("../apps/web/lib/billing-and-cashier/charge-kind.ts");
 const {leaveWords,knownLeave}=await import("../apps/web/lib/hr/leave-words.ts");
@@ -37,8 +38,8 @@ test("the one billing form says it before it sends and after a refusal, in both 
  for(const l of ["en","fr"])for(const k of ["amount.format","amount.whole"])assert.match(dictionaries[l][k],/25 000/,l+k);
 });
 test("the ages of supplier bills are French in French",()=>{
- const words=web("components/billing-and-cashier/cx/words.ts");
- for(const age of web("components/billing-and-cashier/cx/Books.tsx").match(/<Kpis items=\{\[([^\]]+)\]\.map/)[1].match(/"[^"]+"/g))assert.ok(words.includes("\n "+age+":"),age);
+ assert.match(web("components/billing-and-cashier/cx/words.ts"),/\n "Not due":/);assert.match(web("components/billing-and-cashier/cx/Books.tsx"),/ageLabels\(limits,lang==="fr",1\)/);
+ for(const age of ageLabels([30,60],true,1))assert.match(age,/jours$/);
 });
 test("the director reads what was billed, whose budget and which leave in words",()=>{
  assert.deepEqual(["en","fr"].map(l=>chargeKind("TRIAGE_ARRIVAL",l)),["Consultation fee","Frais de consultation"]);

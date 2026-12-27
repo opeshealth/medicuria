@@ -358,10 +358,10 @@ paths:
           required: true
           schema: {type: string, format: uuid}
       responses:
-        '200': {description: Acknowledged by a different person}
+        '200': {description: 'Acknowledged; by another person than the one who raised it while referral_escalation_second_person is on (the default)'}
         '401': {description: Authentication required}
         '403': {description: Access denied}
-        '409': {description: Already acknowledged or same person}
+        '409': {description: 'Already acknowledged, or the same person while referral_escalation_second_person is on'}
   /api/v1/referrals/{id}/{action}:
     post:
       operationId: transitionReferral

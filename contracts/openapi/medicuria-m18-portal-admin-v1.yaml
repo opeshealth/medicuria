@@ -3,9 +3,11 @@ info:
   title: Medicuria M18 Patient Portal Settings and Installer Steps API
   version: 1.0.0
   description: |
-    Staff-side, facility-scoped. Three patient portal settings (registers/facility-settings.d/portal-admin.json)
+    Staff-side, facility-scoped. Patient portal settings (registers/facility-settings.d/portal-admin.json)
     are read here and changed only by a two-person change: one person requests, a different person approves or
-    rejects. The database refuses an approval by the requester. The current value is the latest applied change,
+    rejects. The database refuses an approval by the requester. A hospital may switch
+    the second person off (m18.settingsSecondPerson, on as shipped; V1573): a change asked for by somebody who may also approve then
+    applies at once (the answer says APPLIED). A change of m18.settingsSecondPerson itself always needs two people. The current value is the latest applied change,
     else the installation default. The installer step log is append-only: a step is corrected by recording it again.
     Every change writes its audit record and outbox event in the same transaction.
   contact:
@@ -28,6 +30,23 @@ paths:
               schema: {type: array, items: {$ref: '#/components/schemas/Setting'}}
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
+  /settings/history:
+    get:
+      operationId: readPortalSettingHistory
+      summary: Who asked for, approved or declined which portal setting, and why
+      description: 'One page, newest first, of who changed which setting (`key`), from which value (`previousValue`, null when the value set at installation was in force) to which (`value`), when (`occurredAt`), by whom (`actorId`) and why (`reason`). `step` is CHANGED, PROPOSED (asked for, not in force), APPROVED (in force from there) or REJECTED. `nextOffset` is null on the last page. 422 invalid_range for a page or a period that cannot be.'
+      x-medicuria-permission: m18:portal_settings
+      parameters:
+        - {name: from, in: query, required: false, schema: {type: string, format: date-time}}
+        - {name: to, in: query, required: false, schema: {type: string, format: date-time}}
+        - {name: staff, in: query, required: false, schema: {type: string, format: uuid}}
+        - {name: offset, in: query, required: false, schema: {type: integer, minimum: 0, maximum: 100000, default: 0}}
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
+      responses:
+        '200': {description: One page of the history, content: {application/json: {schema: {type: object, required: [items, nextOffset], properties: {items: {type: array, items: {type: object, required: [id, key, step, value, actorId, occurredAt], properties: {id: {type: string, format: uuid}, key: {type: string}, step: {type: string, enum: [CHANGED, PROPOSED, APPROVED, REJECTED]}, version: {type: integer}, previousValue: {}, value: {}, reason: {type: [string, 'null']}, actorId: {type: string, format: uuid}, occurredAt: {type: string, format: date-time}}}}, nextOffset: {type: [integer, 'null']}}}}}}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
   /settings/changes:
     post:
       operationId: requestPortalSettingChange
@@ -114,18 +133,19 @@ components:
     Error: {description: Error, content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
   schemas:
     Error: {type: object, required: [error], properties: {error: {type: string}}}
-    SettingKey: {type: string, enum: [m18.portalOpen, m18.resultsReleaseHours, m18.patientAppointmentRequests, m18.onePersonOpensAccount]}
+    SettingKey: {type: string, enum: [m18.portalOpen, m18.resultsReleaseHours, m18.patientAppointmentRequests, m18.onePersonOpensAccount, m18.settingsSecondPerson, m18.resultsSecondPerson, m18.accessSecondPerson]}
     SettingValue:
-      description: boolean for m18.portalOpen, m18.patientAppointmentRequests and m18.onePersonOpensAccount; whole hours 0-720 for m18.resultsReleaseHours
+      description: boolean for m18.portalOpen, m18.patientAppointmentRequests, m18.onePersonOpensAccount, m18.settingsSecondPerson, m18.accessSecondPerson (an access to a patient's record is decided by another person; V1575; a change always needs two people) and m18.resultsSecondPerson (a result and a correction request are decided by another person; V1574); whole hours 0-720 for m18.resultsReleaseHours
       oneOf: [{type: boolean}, {type: integer, minimum: 0, maximum: 720}]
     Setting:
       type: object
-      required: [key, value, default, source, pending]
+      required: [key, value, default, source, secondPerson, pending]
       properties:
         key: {$ref: '#/components/schemas/SettingKey'}
         value: {$ref: '#/components/schemas/SettingValue'}
         default: {$ref: '#/components/schemas/SettingValue'}
         source: {type: string, enum: [DEFAULT, CHANGED]}
+        secondPerson: {type: boolean, description: true when a change sent by the reader waits for another person}
         changedAt: {type: string}
         requestedBy: {type: string, format: uuid}
         approvedBy: {type: string, format: uuid}

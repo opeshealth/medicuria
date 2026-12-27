@@ -57,7 +57,9 @@ export function errorText(lang: Lang, e: unknown): string {
   return COMMON.loadError[lang];
 }
 
-export type Notice = { kind: 'ok' | 'problem'; text: string } | null;
+/** `code` is the refusal code of the service, for a step that may go on with one more answer (steps.tsx, `after`). */
+export type Notice = { kind: 'ok' | 'problem'; text: string; code?: string } | null;
+const codeOf = (e: ApiError) => { const d = e.data as { error?: unknown } | undefined; return d && typeof d.error === 'string' ? d.error : undefined; };
 export function NoticeView({ notice }: { notice: Notice }) {
   if (!notice) return null;
   return notice.kind === 'problem'
@@ -90,7 +92,7 @@ export function useSender(lang: Lang, reload: () => Promise<void> | void) {
     } catch (e) {
       if (e instanceof ApiError && afterSend(e.status) !== 'unknown') {
         pending.current = null; haptic('called');
-        setNotice({ kind: 'problem', text: errorText(lang, e) });
+        setNotice({ kind: 'problem', text: errorText(lang, e), code: codeOf(e) });
         await reload();
       } else setNotice({ kind: 'problem', text: COMMON.resend[lang] });
     } finally { sending.current = false; setBusy(false); }

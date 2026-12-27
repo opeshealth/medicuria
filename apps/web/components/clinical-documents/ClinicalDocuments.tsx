@@ -282,7 +282,10 @@ export default function ClinicalDocuments({role,pageMore}:{role?:"nurse";pageMor
   if(doc.type!=="note"||!doc.encounterId){setOpened({doc,phase:"ready",note:null});return;}
   setOpened({doc,phase:"loading",note:null});
   const owner=doc.patientId??patient;
-  const r=await getJson("/api/clinical/longitudinal/"+owner+"/"+doc.encounterId+"/notes/"+doc.id,new AbortController().signal);
+  const [r,visits]=await Promise.all([getJson("/api/clinical/longitudinal/"+owner+"/"+doc.encounterId+"/notes/"+doc.id,new AbortController().signal),
+   doc.visitAt===undefined?bff<{items:EncounterRow[]}>("beds","GET","encounter-worklist-chart/"+owner):null]);
+  const visit=visits?.ok&&Array.isArray(visits.data?.items)?visits.data.items.find(x=>x.encounterId?.toLowerCase()===doc.encounterId?.toLowerCase()):null;
+  if(visit)doc={...doc,visitAt:visit.startedAt??visit.updatedAt??null};
   const note=r.status===200?documentDetail(r.body,owner,doc.encounterId,doc.id) as Note|null:null;
   setOpened(prev=>prev?.doc.key!==doc.key?prev:note?{doc,phase:"ready",note}:{doc,phase:r.status===401||r.status===403||r.status===404?"denied":"failed",note:null});
  },[patient]);
@@ -292,6 +295,8 @@ export default function ClinicalDocuments({role,pageMore}:{role?:"nurse";pageMor
  const counts=useMemo(()=>typeCounts(docs) as Record<Filter,number>,[docs]);
  const typed=useMemo(()=>filterByType(docs,filter) as Doc[],[docs,filter]);
  const when=(v:unknown)=>typeof v==="string"&&v?showTime(v):"—";
+ // "Not started" is said only of a visit that was read and has no date. A document opened from "my documents" brings no visit: its date is read on opening.
+ const visitWords=(d:Doc)=>d.visitAt?t.visitOn+" "+when(d.visitAt):d.visitAt===null&&!SIGNED_STATES.has(d.status)?t.notStarted:"—";
  const who=(v:unknown)=>staffName(staff,typeof v==="string"&&v?v:null,lang as Lang);
  const word=(v:unknown)=>typeof v==="string"&&v?stateLabel(v,lang):"—";
  const kind=(type:DocType)=>t[("one_"+type) as `one_${DocType}`];
@@ -428,20 +433,21 @@ export default function ClinicalDocuments({role,pageMore}:{role?:"nurse";pageMor
      <dl className={styles.facts}>
       {fact(t.number,openNumber,openNumber!=="—")}
       {fact(t.status,<><Badge tone={TONE[note.status]}>{word(note.status)}</Badge>{note.confidential&&<Badge tone="warning" icon={Lock}>{t.confidential}</Badge>}</>)}
-      {fact(t.visit,d.visitAt?t.visitOn+" "+when(d.visitAt):t.notStarted)}
+      {fact(t.visit,visitWords(d))}
       {fact(t.author,who(note.author))}
       {fact(t.signer,note.signer?who(note.signer):t.notSigned)}
       {fact(t.signedAt,when(note.signedAt),!!note.signedAt)}
       {fact(t.cosign,t.cosignPending,note.cosignPending)}
      </dl>
-     <h3 className={styles.h3}>{t.body}</h3>
-     <p className={styles.text}>{note.body.trim()||t.noBody}</p>
+     {/* A note written in its parts has no text of its own: "No text recorded" above the parts would be wrong. */}
+     {(note.body.trim()||!Object.values(note.sections).some(v=>v.trim()))&&<><h3 className={styles.h3}>{t.body}</h3>
+      <p className={styles.text}>{note.body.trim()||t.noBody}</p></>}
      {Object.keys(note.sections).length>0&&<><h3 className={styles.h3}>{t.sections}</h3>
       <dl className={styles.sections}>{Object.entries(note.sections).map(([k,v])=><div key={k}><dt>{sectionLabel(k,lang)}</dt><dd className={styles.text}>{v}</dd></div>)}</dl></>}
     </>}
     {d.type==="discharge"&&<dl className={styles.facts}>
      {fact(t.outcome,<Badge tone={TONE[d.status]}>{word(data.outcome)}</Badge>)}
-     {fact(t.visit,d.visitAt?t.visitOn+" "+when(d.visitAt):t.notStarted)}
+     {fact(t.visit,visitWords(d))}
      {fact(t.reason,word(data.reason))}
      {fact(t.proposed,when(data.proposedAt))}{fact(t.proposedBy,who(data.proposedBy),!!data.proposedBy)}
      {fact(t.confirmed,when(data.confirmedAt))}{fact(t.confirmedBy,who(data.confirmedBy),!!data.confirmedBy)}
@@ -449,7 +455,7 @@ export default function ClinicalDocuments({role,pageMore}:{role?:"nurse";pageMor
     {d.type==="imaging"&&<dl className={styles.facts}>
      {fact(t.status,<Badge tone={TONE[d.status]}>{word(d.status)}</Badge>)}
      {fact(t.tests,d.title||"—")}
-     {fact(t.visit,d.visitAt?t.visitOn+" "+when(d.visitAt):t.notStarted)}
+     {fact(t.visit,visitWords(d))}
     </dl>}
     {d.type==="lab"&&<>
      <dl className={styles.facts}>

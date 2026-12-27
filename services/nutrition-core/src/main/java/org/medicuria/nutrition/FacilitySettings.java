@@ -19,7 +19,13 @@ public class FacilitySettings {
   // 1: whoever writes a diet order may also put it in force. 2: a second person does (the rule of the first versions).
   SettingSpec.number("diet_order_people","People needed to put a diet order in force (1: the person who wrote it may do it alone)","Personnes nécessaires pour mettre en vigueur une prescription de régime (1 : la personne qui l’a rédigée peut le faire seule)",1,1,2),
   // 1: whoever planned a meal may also allow it to leave the kitchen, so one dietitian can work alone. 2: a second person does. The person who cooked it never may.
-  SettingSpec.number("meal_dispatch_people","People needed to let a meal leave the kitchen (1: the person who planned it may allow it; never the person who cooked it)","Personnes nécessaires pour autoriser le départ d’un repas (1 : la personne qui l’a planifié peut l’autoriser ; jamais celle qui l’a préparé)",1,1,2),
+  SettingSpec.number("meal_dispatch_people","People needed to let a meal leave the kitchen (1: the person who planned it may allow it)","Personnes nécessaires pour autoriser le départ d’un repas (1 : la personne qui l’a planifié peut l’autoriser)",1,1,2),
+  // The person who cooked a meal sees least well what is wrong with it: loosening this needs a reason and a second person (V017).
+  SettingSpec.guarded("cooked_meal_release_people","People needed when the person who cooked a meal lets it leave (1: the cook may, 2: another person does)","Personnes nécessaires quand la personne qui a préparé un repas autorise son départ (1 : le cuisinier peut le faire, 2 : une autre personne le fait)",2,1,2),
+  // Three steps of the kitchen: 2 as in the first versions, 1 where one person works alone. The answer is stamped on the row (V017).
+  SettingSpec.guarded("tray_acknowledgement_people","People needed before the ward confirms a tray (1: the person who delivered it may confirm it)","Personnes nécessaires pour que le service confirme un plateau (1 : la personne qui l’a livré peut le confirmer)",2,1,2),
+  SettingSpec.guarded("incident_resolution_people","People needed to close a kitchen incident (1: the person who reported it may close it)","Personnes nécessaires pour clôturer un incident de cuisine (1 : la personne qui l’a signalé peut le clôturer)",2,1,2),
+  SettingSpec.guarded("substitution_people","People needed to replace a food of a meal (1: the person who proposed it may decide it; the allergies are always checked)","Personnes nécessaires pour remplacer un aliment d’un repas (1 : la personne qui l’a proposé peut en décider ; les allergies sont toujours vérifiées)",2,1,2),
   SettingSpec.governed("allergy_max_age_hours","Longest time since allergies were last verified before a tray is blocked, in hours","Délai maximal depuis la dernière vérification des allergies avant blocage du plateau, en heures",1,72),
   // 1: the ward's daily news that the allergy list is unchanged counts as recent. 0: only a new check of the allergies does (the rule of the first versions).
   SettingSpec.number("accept_daily_allergy_news","Kitchen accepts the daily allergy news of the ward (1: yes, 0: somebody confirms the allergies again)","La cuisine accepte les nouvelles quotidiennes du service sur les allergies (1 : oui, 0 : quelqu’un confirme de nouveau les allergies)",1,0,1),
@@ -31,6 +37,10 @@ public class FacilitySettings {
    "DIETITIAN","Dietitian","Diététicien","NUTRITION_MANAGER","Nutrition service manager","Responsable du service de nutrition",
    "KITCHEN_SUPERVISOR","Kitchen supervisor","Chef de cuisine","WARD_MANAGER","Ward manager","Cadre de santé du service",
    "NURSE_IN_CHARGE","Nurse in charge","Infirmier responsable"));
+ /** Ship 1 and protect the patient once a hospital chose 2: going back to 1 waits for a second person (also in the database, V018); going up does not. */
+ static final Set<String> FEWER_NEEDS_TWO=Set.of("diet_order_people","meal_dispatch_people");
+ /** Weakens a check of the patient's allergies when it is switched on: 0 to 1 waits in the same way, 1 to 0 does not. */
+ static final Set<String> ON_NEEDS_TWO=Set.of("allergies_in_words_accepted");
  /** The codes of a pick-list setting in force. */
  @SuppressWarnings("unchecked")
  static Set<String> codes(Db db,String key){
@@ -47,11 +57,13 @@ public class FacilitySettings {
  /** Values in force. Call inside the scoped transaction that uses them; row level security limits the rows to the facility. A governed value without approval is the seed or null. */
  static Map<String,Object> current(Db db){
   Map<String,Object> out=new HashMap<>();
-  for(SettingSpec s:SPECS)out.put(s.key(),s.twoPerson()?db.settingSeed(s.key()):s.fallback());
+  for(SettingSpec s:SPECS)out.put(s.key(),start(db,s));
   for(var r:db.rows("SELECT setting_key,value::text AS value FROM medicuria_nutrition.facility_settings"))
    if(out.containsKey((String)r.get("settingKey")))out.put((String)r.get("settingKey"),spec((String)r.get("settingKey")).check(db.decode((String)r.get("value"))));
   return out;
  }
+ /** The value before anybody saved one: the shipped one, or the deployment's seed of a governed value, which has none. */
+ private static Object start(Db db,SettingSpec s){return s.twoPerson()&&s.fallback()==null?db.settingSeed(s.key()):s.fallback();}
  static long number(Map<String,Object> current,String key){return ((Number)current.get(key)).longValue();}
  /** A governed number in force, or setting_not_approved naming the key when nobody has approved one and the deployment gave no seed. */
  static long governed(Db db,String key){
@@ -59,7 +71,8 @@ public class FacilitySettings {
   if(v==null)throw new Violation("setting_not_approved",List.of(key));
   return ((Number)v).longValue();
  }
- public Map<String,Object> view(Actor a){a.require(Perm.WORKLIST_READ);return db.scoped(a,()->viewOf(a));}
+ /** The settings only. Whoever may change them reads them without the worklist right, which opens the patients' diets. */
+ public Map<String,Object> view(Actor a){if(!a.grants().contains(Perm.SETTINGS_MANAGE))a.require(Perm.WORKLIST_READ);return db.scoped(a,()->viewOf(a));}
  /** Each setting with its value, where it comes from (approved, installation or not set) and the open proposal. */
  private Map<String,Object> viewOf(Actor a){
   Map<String,Map<String,Object>> rows=new HashMap<>();
@@ -70,29 +83,45 @@ public class FacilitySettings {
   List<Map<String,Object>> out=new ArrayList<>();
   for(SettingSpec s:SPECS){
    var r=rows.get(s.key());
-   Object seed=s.twoPerson()?db.settingSeed(s.key()):null;
+   Object seed=s.twoPerson()?start(db,s):null;
    Map<String,Object> v=new LinkedHashMap<>(s.view(r!=null?db.decode((String)r.get("value")):s.twoPerson()?seed:s.fallback(),s.fallback(),r==null?0:((Number)r.get("version")).longValue()));
    if(s.twoPerson()){
-    v.put("source",r!=null?"approved":seed!=null?"deployment_seed":"not_set");
+    v.put("source",r!=null?"approved":s.fallback()!=null?"shipped":seed!=null?"deployment_seed":"not_set");
     var p=open.get(s.key());
     if(p!=null){
-     Map<String,Object> pm=new LinkedHashMap<>();
-     pm.put("proposalId",p.get("proposalId"));pm.put("value",db.decode((String)p.get("value")));pm.put("baseVersion",p.get("baseVersion"));
-     pm.put("reason",p.get("reason"));pm.put("proposedBy",p.get("proposedBy"));pm.put("proposedAt",p.get("proposedAt"));
-     pm.put("canDecide",a.grants().contains(Perm.SETTINGS_MANAGE)&&!a.id().equals(p.get("proposedBy")));
-     v.put("proposal",pm);
+     v.put("proposal",proposal(a,p));
     }else v.put("proposal",null);
+   }else if(guarded(s.key())){
+    // The key is there only while the next change can wait, so the page says "asked" and not "saved".
+    var p=open.get(s.key());
+    if(p!=null||(ON_NEEDS_TWO.contains(s.key())?((Number)v.get("value")).longValue()==0:((Number)v.get("value")).longValue()>1))v.put("proposal",p==null?null:proposal(a,p));
    }
    out.add(v);
   }
   return m("settings",out,"canEdit",a.grants().contains(Perm.SETTINGS_MANAGE));
+ }
+ /** An open wish as the pages read it. */
+ private Map<String,Object> proposal(Actor a,Map<String,Object> p){
+  Map<String,Object> pm=new LinkedHashMap<>();
+  pm.put("proposalId",p.get("proposalId"));pm.put("value",db.decode((String)p.get("value")));pm.put("baseVersion",p.get("baseVersion"));
+  pm.put("reason",p.get("reason"));pm.put("proposedBy",p.get("proposedBy"));pm.put("proposedAt",p.get("proposedAt"));
+  pm.put("canDecide",a.grants().contains(Perm.SETTINGS_MANAGE)&&!a.id().equals(p.get("proposedBy")));
+  return pm;
+ }
+ private static boolean guarded(String key){return FEWER_NEEDS_TWO.contains(key)||ON_NEEDS_TWO.contains(key);}
+ /** True when this change asks for fewer people than the value in force, or switches a weaker allergy check on, and so waits for a second person. */
+ private boolean fewer(SettingSpec s,List<Map<String,Object>> now,Object value){
+  if(!guarded(s.key()))return false;
+  Object held=now.isEmpty()?s.fallback():db.decode((String)now.getFirst().get("value"));
+  long wanted=((Number)value).longValue(),before=((Number)held).longValue();
+  return ON_NEEDS_TWO.contains(s.key())?wanted>before:wanted<before;
  }
  private static String reason(String raw){
   String reason=raw==null?"":raw.strip();
   if(reason.length()<5||reason.length()>300||reason.chars().anyMatch(x->x<32))throw new Violation("invalid_setting_value");
   return reason;
  }
- /** Changes a setting, with a reason. A setting that needs two people only becomes a proposal here; the others take effect at once. */
+ /** Changes a setting, with a reason. A setting that needs two people, or asking for fewer people, only becomes a proposal here; the others take effect at once. */
  public Reply change(Actor a,UUID cmd,String key,Change c){
   a.require(Perm.SETTINGS_MANAGE);
   SettingSpec s=spec(key);
@@ -106,7 +135,7 @@ public class FacilitySettings {
    long version=now.isEmpty()?0:((Number)now.getFirst().get("version")).longValue();
    if(version!=c.expectedVersion())throw new Violation("stale_version");
    String encoded=db.encode(value);
-   if(s.twoPerson()){
+   if(s.twoPerson()||fewer(s,now,value)){
     // A newer proposal replaces the open one; nothing takes force until an independent person approves.
     db.jdbc.update("UPDATE medicuria_nutrition.facility_setting_proposals SET status='SUPERSEDED',decided_at=clock_timestamp() WHERE setting_key=? AND status='PROPOSED'",key);
     UUID id=UUID.randomUUID();
@@ -115,6 +144,8 @@ public class FacilitySettings {
     db.audit(a,cmd,"SETTING",id,"PROPOSE",null,"PROPOSED",1,m("key",key));
     return new Reply(202,viewOf(a));
    }
+   // A change that applies at once ends a wish that still waited for this setting.
+   db.jdbc.update("UPDATE medicuria_nutrition.facility_setting_proposals SET status='SUPERSEDED',decided_at=clock_timestamp() WHERE setting_key=? AND status='PROPOSED'",key);
    write(a,cmd,key,now,version,encoded,reason);
    return new Reply(200,viewOf(a));
   });
@@ -123,7 +154,7 @@ public class FacilitySettings {
  public Reply decide(Actor a,UUID cmd,String key,Decision d){
   a.require(Perm.SETTINGS_MANAGE);
   SettingSpec s=spec(key);
-  if(!s.twoPerson()||d.proposalId()==null||!("APPROVE".equals(d.decision())||"REJECT".equals(d.decision())))throw new Violation("invalid_setting_value");
+  if(!(s.twoPerson()||guarded(key))||d.proposalId()==null||!("APPROVE".equals(d.decision())||"REJECT".equals(d.decision())))throw new Violation("invalid_setting_value");
   String note=d.note()==null||d.note().isBlank()?null:reason(d.note());
   if("REJECT".equals(d.decision())&&note==null)throw new Violation("invalid_setting_value");
   return db.command(a,cmd,"FACILITY_SETTING_DECISION|"+key,d,()->{

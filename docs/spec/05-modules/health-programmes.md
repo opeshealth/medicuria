@@ -146,7 +146,7 @@ The 58 hospital pages, from `registers/health-programmes.json`.
 
 | Setting | Meaning | Default | Changed |
 |---|---|---|---|
-| `programmes.ageing_bucket_days` | Days in each payer ageing band (four bands; the last is open) | `30` | on a page |
+| `programmes.ageing_bucket_days` | Days in each payer ageing band, kept until the ages of debts are changed in billing (`statistics_ageing_days`) | `30` | on a page |
 | `programmes.certificate_notify` | Send a message to the people who set up the OHN connection when its certificate is about to expire (0 off, 1 on) | `1` | on a page |
 | `programmes.certificate_warning_days` | Days before the client certificate expires when the warning starts | `30` | on a page |
 | `programmes.circuit_failures` | Failures in a row before sending pauses | `5` | on a page |
@@ -160,6 +160,7 @@ The 58 hospital pages, from `registers/health-programmes.json`.
 | `programmes.receipt_overdue_minutes` | Minutes before a message without receipt is raised | `60` | on a page |
 | `programmes.reconcile_interval_hours` | Hours between automatic reconciliations | `24` | on a page |
 | `programmes.register_single_person_verify` | Let the author also take a programme register step drawn for a second person (0 off, 1 on) | `0` | on a page |
+| `programmes.money_second_person_required` | A second person decides on payment differences, the monthly close and payer prices (1 yes, 0 no); switching it off needs a reason and a second person | `1` | on a page |
 | `programmes.request_timeout_ms` | Time limit for one OHN request, in milliseconds | `10000` | on a page |
 | `programmes.require_client_certificate` | Require a client certificate before a real-data OHN connection is approved (0 off, 1 on) | `1` | on a page |
 | `programmes.retry_base_seconds` | First wait after a failed send, in seconds | `30` | on a page |

@@ -7,7 +7,7 @@ import {departmentName} from "../../../lib/service-names";
 import {costCentreName} from "../../../lib/billing-and-cashier/charge-kind";
 import {displayValue} from "../../../lib/statistics/table.mjs";
 import type {FlatRow} from "../../../lib/statistics/types";
-import {type DRow,type SupplierDebts,cashBankFigure,closingsByDay,dmy,nOf,perCurrency} from "./shared";
+import {type DRow,type SupplierDebts,cashBankFigure,closingsByDay,dmy,expiringTitle,nOf,perCurrency} from "./shared";
 import type {DirectorData} from "./data";
 import type {DirectorPieces} from "./pieces";
 
@@ -82,7 +82,7 @@ export function directorDocuments(w:DirectorData&DirectorPieces){
     ?<DocTable head={[tr("Department","Service"),tr("Active","Actifs")]}
      rows={(f.byDepartment as DRow[]).map(x=>[departmentName(String(x.name??x.code),L)??"",String(x.active??0)])}/>
     :<p className="note">{tr("Staff by department could not be read.","Le personnel par service n’a pas pu être lu.")}</p>}
-   {f&&(f.expiring as DRow[]).length>0&&<DocTable head={[tr("Expiring in 90 days","Expire sous 90 jours"),tr("Count","Nombre"),tr("First","Premier")]}
+   {f&&(f.expiring as DRow[]).length>0&&<DocTable head={[expiringTitle(f,tr),tr("Count","Nombre"),tr("First","Premier")]}
     rows={(f.expiring as DRow[]).map(x=>[whatOf(String(x.kind),L),String(x.count??0),dmy(x.firstOn)])}/>}
   </>);};
  const staffReady=[staffCount,onDuty,onLeave,vacant,staffFig].every(v=>v!==null);

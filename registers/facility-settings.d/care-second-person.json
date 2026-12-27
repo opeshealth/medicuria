@@ -1,0 +1,519 @@
+[
+ {
+  "key": "workflowRules.registration.unmerge_second_person",
+  "module": "M01",
+  "labelEn": "Another person decides that joined records are separated again",
+  "labelFr": "Une autre personne décide de séparer à nouveau des dossiers réunis",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/registration.unmerge_second_person",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Default yes, as the service always asked. The database stamps the rule in force on the decision and checks it (V1590). A decision by one person writes its own line in the audit log. Switched off by two people.",
+  "table": "clinical_workflow_rules; patient_unmerge_requests; patient_reversal_items",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "On (default): two people. Off: one person may do both. Risk: test results, allergies or medicines may end in the wrong patient’s record, and nobody sees the mistake.",
+  "helpFr": "Activé (défaut) : deux personnes. Désactivé : une seule personne peut faire les deux. Risque : des résultats, allergies ou médicaments peuvent finir dans le dossier d’un autre patient sans que personne ne voie l’erreur.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "registration_unmerge_second_person",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "secondPerson": false, "secondPersonFrom": "registration_unmerge_second_person_waits",
+    "fixed": {
+     "key": "registration.unmerge_second_person"
+    }
+   }
+  }
+ },
+ {
+  "key": "workflowRules.registration.codes_second_person",
+  "module": "M01",
+  "labelEn": "Another person approves the hospital’s own codes for identifiers and contacts",
+  "labelFr": "Une autre personne approuve les codes de l’hôpital pour les identifiants et les contacts",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/registration.codes_second_person",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Default yes, as the service always asked. The database stamps the rule in force on the decision and checks it (V1590). A decision by one person writes its own line in the audit log. Switched off by two people.",
+  "table": "clinical_workflow_rules; patient_attribute_codes",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "On (default): the person who proposed a code, or put it in use, cannot approve or remove it alone. Off: the same person may.",
+  "helpFr": "Activé (défaut) : la personne qui a proposé un code ou l’a mis en service ne peut pas l’approuver ou le retirer seule. Désactivé : elle le peut.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "registration_codes_second_person",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "secondPerson": false, "secondPersonFrom": "registration_codes_second_person_waits",
+    "fixed": {
+     "key": "registration.codes_second_person"
+    }
+   }
+  }
+ },
+ {
+  "key": "workflowRules.imaging.archive_second_person",
+  "module": "M12",
+  "labelEn": "Another person approves the connection to the image archive",
+  "labelFr": "Une autre personne approuve la connexion à l’archive d’images",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/imaging.archive_second_person",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Default yes, as the service always asked. The database stamps the rule in force on the decision and checks it (V1590). A decision by one person writes its own line in the audit log. Switched off by two people.",
+  "table": "clinical_workflow_rules; imaging_config_items; imaging_patient_identifiers",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "On (default): two people, also for the number a patient has in the archive. Off: one person may. Risk: a wrong connection or number shows the images of another patient.",
+  "helpFr": "Activé (défaut) : deux personnes, aussi pour le numéro du patient dans l’archive. Désactivé : une seule suffit. Risque : une mauvaise connexion ou un mauvais numéro montre les images d’un autre patient.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "imaging_archive_second_person",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "secondPerson": false, "secondPersonFrom": "imaging_archive_second_person_waits",
+    "fixed": {
+     "key": "imaging.archive_second_person"
+    }
+   }
+  }
+ },
+ {
+  "key": "workflowRules.observation.held_second_person",
+  "module": "M06",
+  "labelEn": "Another person decides about a measurement that was held back",
+  "labelFr": "Une autre personne décide d’une mesure mise en attente",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/observation.held_second_person",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Default yes, as the service always asked. The database stamps the rule in force on the decision and checks it (V1590). A decision by one person writes its own line in the audit log. Switched off by two people.",
+  "table": "clinical_workflow_rules; observation_quarantine",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "A measurement that looks impossible is held back. On (default): somebody else releases or discards it. Off: the person who measured may. Risk: a typing error enters the record unchecked.",
+  "helpFr": "Une mesure qui semble impossible est mise en attente. Activé (défaut) : quelqu’un d’autre la libère ou l’écarte. Désactivé : la personne qui a mesuré le peut. Risque : une erreur de saisie entre dans le dossier sans contrôle.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "observation_held_second_person",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "secondPerson": false, "secondPersonFrom": "observation_held_second_person_waits",
+    "fixed": {
+     "key": "observation.held_second_person"
+    }
+   }
+  }
+ },
+ {
+  "key": "workflowRules.practitioner.credential_second_person",
+  "module": "M05",
+  "labelEn": "Another person checks the licence of a professional",
+  "labelFr": "Une autre personne vérifie l’autorisation d’exercer d’un professionnel",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/practitioner.credential_second_person",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Default yes, as the service always asked. The database stamps the rule in force on the decision and checks it (V1590). A decision by one person writes its own line in the audit log. Switched off by two people.",
+  "table": "clinical_workflow_rules; practitioner_credentials",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "On (default): somebody else than the person who recorded the licence checks it. Off: the same person may. Nobody ever checks their own licence. Risk: a false or expired licence is accepted.",
+  "helpFr": "Activé (défaut) : une autre personne que celle qui a saisi l’autorisation la vérifie. Désactivé : la même personne le peut. Personne ne vérifie jamais la sienne. Risque : une autorisation fausse ou expirée est acceptée.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "practitioner_credential_second_person",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "secondPerson": false, "secondPersonFrom": "practitioner_credential_second_person_waits",
+    "fixed": {
+     "key": "practitioner.credential_second_person"
+    }
+   }
+  }
+ },
+ {
+  "key": "workflowRules.incident.close_second_person",
+  "module": "M10",
+  "labelEn": "Another person closes an incident report",
+  "labelFr": "Une autre personne clôt un signalement d’incident",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/incident.close_second_person",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Default yes, as the service always asked. The database stamps the rule in force on the decision and checks it (V1590). A decision by one person writes its own line in the audit log. Switched off by two people.",
+  "table": "clinical_workflow_rules; incident_follow_up_events",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "On (default): the person who reported an incident cannot close it. Off: they may, with the right to close. Risk: an incident is closed without anybody else looking at it.",
+  "helpFr": "Activé (défaut) : la personne qui a signalé un incident ne peut pas le clore. Désactivé : elle le peut si elle en a le droit. Risque : un incident est clos sans qu’une autre personne l’ait examiné.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "incident_close_second_person",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "secondPerson": false, "secondPersonFrom": "incident_close_second_person_waits",
+    "fixed": {
+     "key": "incident.close_second_person"
+    }
+   }
+  }
+ },
+ {
+  "key": "workflowRules.settings.switch_off_second_person",
+  "module": "M29",
+  "labelEn": "Switching off a clinical rule that asks for a second person takes two people",
+  "labelFr": "Désactiver une règle clinique qui demande une seconde personne exige deux personnes",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/settings.switch_off_second_person",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Default yes, as the service always asked. The database stamps the rule in force on the decision and checks it (V1590). A decision by one person writes its own line in the audit log. Switched off by two people.",
+  "table": "clinical_workflow_rules; clinical_workflow_rule_off_requests",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "On (default): one administrator asks with a reason, another one switches the rule off; until then it stays on. Off: one administrator is enough. Switching this setting off always takes two people.",
+  "helpFr": "Activé (défaut) : un administrateur demande avec un motif, un autre désactive la règle ; d’ici là, elle reste active. Désactivé : un seul administrateur suffit. Désactiver ce réglage exige toujours deux personnes.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "settings_switch_off_second_person",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "secondPerson": false, "secondPersonFrom": "settings_switch_off_second_person_waits",
+    "fixed": {
+     "key": "settings.switch_off_second_person"
+    }
+   }
+  }
+ },
+ {
+  "key": "blood_release_needs_second_person",
+  "module": "M15",
+  "labelEn": "A unit of blood is released by another person than the one who received, tested or returned it (1 = yes, 0 = no: the same person may)",
+  "labelFr": "Une poche de sang est libérée par une autre personne que celle qui l’a reçue, testée ou rendue (1 = oui, 0 = non : la même personne peut le faire)",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "Yes or no",
+  "allowedFr": "Oui ou non",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M15/facility-settings",
+  "writeApi": "POST /api/v1/operations/M15/facility-settings/{key} (two-person proposal, decision on .../proposals/{id}/decision)",
+  "screenId": "M15-S01",
+  "permission": "m15:configure",
+  "effect": "immediate",
+  "state": "working",
+  "approval": "two-person",
+  "clinical": false,
+  "basis": "Ships 1, as the service always asked. The rule in force is read and stamped by PostgreSQL (V1780). A step by one person has its own action in the audit log. Switched off by two people, with a reason.",
+  "helpEn": "On (default): two people. Off: one person may do both. The screening tests stay required. Risk: a wrong test result or a bag kept too warm reaches a patient, and nobody sees it.",
+  "helpFr": "Activé (défaut) : deux personnes. Désactivé : une seule peut faire les deux. Les tests de dépistage restent exigés. Risque : un mauvais résultat ou une poche mal conservée arrive au patient sans que personne ne le voie.",
+  "table": "medicuria_operations.blood_units",
+  "web": {
+   "read": "/api/operations/proxy/M15/facility-settings",
+   "valuePath": "settings.key=blood_release_needs_second_person.value"
+  }
+ },
+ {
+  "key": "blood_bedside_needs_second_person",
+  "module": "M15",
+  "labelEn": "The second check at the bedside before a transfusion is done by another person (1 = yes, 0 = no: the same person may)",
+  "labelFr": "Le second contrôle au lit du patient avant une transfusion est fait par une autre personne (1 = oui, 0 = non : la même personne peut le faire)",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "Yes or no",
+  "allowedFr": "Oui ou non",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M15/facility-settings",
+  "writeApi": "POST /api/v1/operations/M15/facility-settings/{key} (two-person proposal, decision on .../proposals/{id}/decision)",
+  "screenId": "M15-S01",
+  "permission": "m15:configure",
+  "effect": "immediate",
+  "state": "working",
+  "approval": "two-person",
+  "clinical": false,
+  "basis": "Ships 1, as the service always asked. The rule in force is read and stamped by PostgreSQL (V1780). A step by one person has its own action in the audit log. Switched off by two people, with a reason.",
+  "helpEn": "On (default): two people each scan the patient and the bag. Off: the same person may do both scans; two scans are always needed. Risk: blood given to the wrong patient can kill.",
+  "helpFr": "Activé (défaut) : deux personnes scannent chacune le patient et la poche. Désactivé : la même personne peut faire les deux ; deux contrôles restent exigés. Risque : du sang donné au mauvais patient peut tuer.",
+  "table": "medicuria_operations.blood_bedside_checks",
+  "web": {
+   "read": "/api/operations/proxy/M15/facility-settings",
+   "valuePath": "settings.key=blood_bedside_needs_second_person.value"
+  }
+ },
+ {
+  "key": "blood_review_needs_second_person",
+  "module": "M15",
+  "labelEn": "Blood given in an emergency, and a transfusion reaction, are reviewed by another person (1 = yes, 0 = no: the same person may)",
+  "labelFr": "Le sang donné en urgence et une réaction transfusionnelle sont revus par une autre personne (1 = oui, 0 = non : la même personne peut le faire)",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "Yes or no",
+  "allowedFr": "Oui ou non",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M15/facility-settings",
+  "writeApi": "POST /api/v1/operations/M15/facility-settings/{key} (two-person proposal, decision on .../proposals/{id}/decision)",
+  "screenId": "M15-S01",
+  "permission": "m15:configure",
+  "effect": "immediate",
+  "state": "working",
+  "approval": "two-person",
+  "clinical": false,
+  "basis": "Ships 1, as the service always asked. The rule in force is read and stamped by PostgreSQL (V1780). A step by one person has its own action in the audit log. Switched off by two people, with a reason.",
+  "helpEn": "On (default): the person who signed the emergency release, or reported the reaction, does not review it. Off: they may; the review is still written. Risk: nobody else learns from a mistake.",
+  "helpFr": "Activé (défaut) : la personne qui a signé la sortie en urgence ou signalé la réaction ne fait pas la revue. Désactivé : elle le peut ; la revue reste écrite. Risque : personne d’autre ne tire les leçons d’une erreur.",
+  "table": "medicuria_operations.blood_emergency_releases",
+  "web": {
+   "read": "/api/operations/proxy/M15/facility-settings",
+   "valuePath": "settings.key=blood_review_needs_second_person.value"
+  }
+ },
+ {
+  "key": "recovery_handover_needs_second_person",
+  "module": "M14",
+  "labelEn": "The patient is received from recovery by another person than the one who hands over (1 = yes, 0 = no: the same person may)",
+  "labelFr": "Le patient est reçu à la sortie du réveil par une autre personne que celle qui le transmet (1 = oui, 0 = non : la même personne peut le faire)",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "Yes or no",
+  "allowedFr": "Oui ou non",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M14/facility-settings",
+  "writeApi": "POST /api/v1/operations/M14/facility-settings/{key} (two-person proposal, decision on .../proposals/{id}/decision)",
+  "screenId": "M14-S01",
+  "permission": "m14:configure",
+  "effect": "immediate",
+  "state": "working",
+  "approval": "two-person",
+  "clinical": false,
+  "basis": "Ships 1, as the service always asked. The rule in force is read and stamped by PostgreSQL (V1780). A step by one person has its own action in the audit log. Switched off by two people, with a reason.",
+  "helpEn": "On (default): two people. Off: with one nurse on duty, the same person hands over and receives. Risk: the ward does not hear about bleeding, pain or the orders after the operation.",
+  "helpFr": "Activé (défaut) : deux personnes. Désactivé : avec un seul infirmier de service, la même personne transmet et reçoit. Risque : le service n’apprend pas un saignement, une douleur ou les consignes après l’opération.",
+  "table": "medicuria_operations.m14_handover_requests",
+  "web": {
+   "read": "/api/operations/proxy/M14/facility-settings",
+   "valuePath": "settings.key=recovery_handover_needs_second_person.value"
+  }
+ },
+ {
+  "key": "m18.resultsSecondPerson",
+  "module": "M18",
+  "labelEn": "Another person releases a result to the patient and answers a correction request",
+  "labelFr": "Une autre personne publie un résultat au patient et répond à une demande de correction",
+  "helpEn": "On (default): the person who prepared it does not decide it. Off: the same person may. Risk: the wrong result reaches a patient. Changing this rule always needs two people.",
+  "helpFr": "Activé (défaut) : la personne qui l’a préparé ne décide pas. Désactivé : la même personne le peut. Risque : un mauvais résultat arrive au patient. Changer cette règle exige toujours deux personnes.",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "portal-core (M18)",
+  "readApi": "GET /api/v1/portal/admin/settings",
+  "writeApi": "POST /api/v1/portal/admin/settings/changes (a second person approves at /changes/{id}/approve)",
+  "screenId": "M18-S07",
+  "permission": "m18:portal_settings",
+  "effect": "immediate",
+  "state": "working",
+  "basis": "Two people, as since V110. The rule in force is stamped on the row and checked by the database (V1574). Reopening a suspended account and family access have their own setting."
+ }
+]

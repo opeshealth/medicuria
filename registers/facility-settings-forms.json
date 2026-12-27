@@ -3,6 +3,54 @@
  "forms": [
   {
    "settings": {
+    "m31.nativeProvider": "settings.nativeProvider",
+    "m31.externalProvider": "settings.externalProvider",
+    "m31.keyDaysMax": "settings.keyDaysMax"
+   },
+   "read": "/api/operations/proxy/M31/signing-settings",
+   "write": {
+    "path": "/api/operations/proxy/M31/signing-settings",
+    "command": true,
+    "secondPerson": true,
+    "versionFrom": "version",
+    "keep": {
+     "settings": "settings"
+    },
+    "mayPath": "canEdit",
+    "whoEn": "Your job can see this value, not change it.",
+    "whoFr": "Votre poste peut voir cette valeur, pas la modifier.",
+    "fields": [
+     {
+      "name": "settings.nativeProvider",
+      "labelEn": "Allow internal signatures",
+      "labelFr": "Autoriser les signatures internes",
+      "type": "boolean",
+      "currentPath": "settings.nativeProvider",
+      "offEn": "Nobody can sign a document in the platform.",
+      "offFr": "Personne ne peut signer un document dans la plateforme."
+     },
+     {
+      "name": "settings.externalProvider",
+      "labelEn": "Allow signatures made by an outside provider",
+      "labelFr": "Autoriser les signatures d’un prestataire extérieur",
+      "type": "boolean",
+      "currentPath": "settings.externalProvider"
+     },
+     {
+      "name": "settings.keyDaysMax",
+      "labelEn": "Longest validity of a signing key (days)",
+      "labelFr": "Validité maximale d’une clé de signature (jours)",
+      "type": "integer",
+      "currentPath": "settings.keyDaysMax",
+      "required": true,
+      "min": 1,
+      "max": 365
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
     "m04.wards.roundHours": "values.roundHours",
     "m04.wards.taskLateMinutes": "values.taskLateMinutes",
     "m04.wards.feverTenthsC": "values.feverTenthsC",
@@ -218,8 +266,10 @@
      },
      {
       "name": "immediateAlertSeverities",
-      "labelEn": "Severities told to the head of department at once",
-      "labelFr": "Gravités signalées aussitôt au chef de service",
+      "labelEn": "Incidents told to the head of department at once",
+      "labelFr": "Incidents signalés aussitôt au chef de service",
+      "tick": ["NO_HARM", "MINOR", "MODERATE", "SEVERE", "DEATH"],
+      "optionLabels": {"NO_HARM": ["No harm", "Aucun dommage"], "MINOR": ["Small injury, simple care", "Petite blessure, soins simples"], "MODERATE": ["Needed treatment or a longer stay", "Traitement ou séjour prolongé nécessaire"], "SEVERE": ["Lasting or serious injury", "Blessure durable ou grave"], "DEATH": ["The person died", "La personne est décédée"]},
       "type": "list",
       "sendEmpty": true
      },
@@ -286,6 +336,8 @@
       "name": "reagentStoreCategories",
       "labelEn": "Words that mark a stores item as the laboratory's",
       "labelFr": "Mots qui rattachent un article du magasin au laboratoire",
+      "columnsEn": ["Word"],
+      "columnsFr": ["Mot"],
       "type": "list",
       "required": true
      },
@@ -341,6 +393,7 @@
       "name": "receiver",
       "labelEn": "Who receives it",
       "labelFr": "Destinataire",
+      "optionLabels": {"ON_DUTY": ["The doctor on duty", "Le médecin de garde"], "PRESCRIBER_FOR_MEDICINES": ["For medicines the doctor who prescribed, otherwise the doctor on duty", "Pour les médicaments le prescripteur, sinon le médecin de garde"]},
       "type": "select",
       "required": true,
       "options": [
@@ -352,6 +405,7 @@
       "name": "doseNotGiven",
       "labelEn": "Doses told to the doctor",
       "labelFr": "Doses signalées au médecin",
+      "optionLabels": {"ALL": ["Every dose not given", "Toute dose non donnée"], "HELD_ONLY": ["Only doses held back", "Seulement les doses suspendues"], "OFF": ["None", "Aucune"]},
       "type": "select",
       "required": true,
       "options": [
@@ -482,13 +536,15 @@
       "name": "diagnosisChecks",
       "labelEn": "Checks for each diagnosis (* means every patient)",
       "labelFr": "Contrôles pour chaque diagnostic (* signifie tous les patients)",
+      "rows": "checksByCode",
       "type": "json",
       "required": true
      },
      {
       "name": "worryingRules",
-      "labelEn": "Answers that worry (one block for each answer)",
-      "labelFr": "Réponses préoccupantes (un bloc par réponse)",
+      "labelEn": "Answers that worry",
+      "labelFr": "Réponses préoccupantes",
+      "rows": "rules",
       "type": "json",
       "array": true,
       "required": true
@@ -605,8 +661,8 @@
     "fields": [
      {
       "name": "onDutyRole",
-      "labelEn": "On-duty team (M37 role)",
-      "labelFr": "Équipe de garde (rôle M37)",
+      "labelEn": "Team that receives the alerts",
+      "labelFr": "Équipe qui reçoit les alertes",
       "type": "text",
       "currentPath": "settings.onDutyRole",
       "required": true,
@@ -615,8 +671,8 @@
      },
      {
       "name": "alertTemplate",
-      "labelEn": "M37 message template",
-      "labelFr": "Modèle de message M37",
+      "labelEn": "Message that is sent",
+      "labelFr": "Message envoyé",
       "type": "text",
       "currentPath": "settings.alertTemplate",
       "required": true,
@@ -666,7 +722,10 @@
     "m12.workflow.arrivalQuestionsRequired": "arrivalQuestionsRequired",
     "m12.acquisition.machineRequired": "machineRequired",
     "m12.display.dateLocale": "dateLocale",
-    "m12.workflow.unreportedAlertMinutes": "unreportedAlertMinutes"
+    "m12.workflow.unreportedAlertMinutes": "unreportedAlertMinutes",
+    "m12.workflow.vettingRequired": "vettingRequired",
+    "m12.workflow.criticalAckMinutes": "ackMinutes",
+    "m12.workflow.criticalEscalationRole": "escalateToRoleCode"
    },
    "read": "/api/imaging/proxy/settings",
    "write": {
@@ -793,7 +852,7 @@
    "read": "/api/referrals/proxy/register-settings",
    "write": {
     "path": "/api/referrals/proxy/register-setting-propose",
-    "secondPerson": true,
+    "secondPersonFrom": "changesNeedSecond",
     "fixed": {
      "key": "register_single_person_allowed"
     },
@@ -828,7 +887,7 @@
    "read": "/api/referrals/proxy/register-settings",
    "write": {
     "path": "/api/referrals/proxy/register-setting-propose",
-    "secondPerson": true,
+    "secondPersonFrom": "changesNeedSecond",
     "fixed": {
      "key": "urgent_referral_answer_hours"
     },
@@ -866,7 +925,7 @@
    "read": "/api/referrals/proxy/register-settings",
    "write": {
     "path": "/api/referrals/proxy/register-setting-propose",
-    "secondPerson": true,
+    "secondPersonFrom": "changesNeedSecond",
     "fixed": {
      "key": "referral_letter_on_each_row"
     },
@@ -901,7 +960,7 @@
    "read": "/api/referrals/proxy/register-settings",
    "write": {
     "path": "/api/referrals/proxy/register-setting-propose",
-    "secondPerson": true,
+    "secondPersonFrom": "changesNeedSecond",
     "fixed": {
      "key": "referral_second_person"
     },
@@ -936,7 +995,7 @@
    "read": "/api/referrals/proxy/register-settings",
    "write": {
     "path": "/api/referrals/proxy/register-setting-propose",
-    "secondPerson": true,
+    "secondPersonFrom": "changesNeedSecond",
     "fixed": {
      "key": "referral_consent_required"
     },
@@ -971,7 +1030,7 @@
    "read": "/api/referrals/proxy/register-settings",
    "write": {
     "path": "/api/referrals/proxy/register-setting-propose",
-    "secondPerson": true,
+    "secondPersonFrom": "changesNeedSecond",
     "fixed": {
      "key": "m16.doctor.mayEscalateAnswerClose"
     },
@@ -1054,6 +1113,176 @@
       "labelFr": "Une seconde personne approuve les demandes de remboursement",
       "type": "boolean",
       "currentPath": "settings.key=claim_second_person_required.value"
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 3,
+      "max": 300
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
+    "claim_check_second_person": "settings.key=claim_check_second_person.value"
+   },
+   "read": "/api/insurance/proxy/register-settings",
+   "write": {
+    "path": "/api/insurance/proxy/register-setting-propose",
+    "secondPerson": true,
+    "fixed": {
+     "key": "claim_check_second_person"
+    },
+    "mayPath": "canEdit",
+    "whoEn": "Your job can see this value, not change it.",
+    "whoFr": "Votre poste peut voir cette valeur, pas la modifier.",
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "Another person checks a claim before it is sent",
+      "labelFr": "Une autre personne vérifie une demande de remboursement avant son envoi",
+      "type": "boolean",
+      "currentPath": "settings.key=claim_check_second_person.value"
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 3,
+      "max": 300
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
+    "insurer_setup_second_person": "settings.key=insurer_setup_second_person.value"
+   },
+   "read": "/api/insurance/proxy/register-settings",
+   "write": {
+    "path": "/api/insurance/proxy/register-setting-propose",
+    "secondPerson": true,
+    "fixed": {
+     "key": "insurer_setup_second_person"
+    },
+    "mayPath": "canEdit",
+    "whoEn": "Your job can see this value, not change it.",
+    "whoFr": "Votre poste peut voir cette valeur, pas la modifier.",
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "Another person approves an insurer, its terms and its rules",
+      "labelFr": "Une autre personne approuve un assureur, ses conditions et ses règles",
+      "type": "boolean",
+      "currentPath": "settings.key=insurer_setup_second_person.value"
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 3,
+      "max": 300
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
+    "insurer_agreement_second_person": "settings.key=insurer_agreement_second_person.value"
+   },
+   "read": "/api/insurance/proxy/register-settings",
+   "write": {
+    "path": "/api/insurance/proxy/register-setting-propose",
+    "secondPerson": true,
+    "fixed": {
+     "key": "insurer_agreement_second_person"
+    },
+    "mayPath": "canEdit",
+    "whoEn": "Your job can see this value, not change it.",
+    "whoFr": "Votre poste peut voir cette valeur, pas la modifier.",
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "Another person records the insurer’s agreement",
+      "labelFr": "Une autre personne note l’accord de l’assureur",
+      "type": "boolean",
+      "currentPath": "settings.key=insurer_agreement_second_person.value"
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 3,
+      "max": 300
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
+    "claim_payment_answer_second_person": "settings.key=claim_payment_answer_second_person.value"
+   },
+   "read": "/api/insurance/proxy/register-settings",
+   "write": {
+    "path": "/api/insurance/proxy/register-setting-propose",
+    "secondPerson": true,
+    "fixed": {
+     "key": "claim_payment_answer_second_person"
+    },
+    "mayPath": "canEdit",
+    "whoEn": "Your job can see this value, not change it.",
+    "whoFr": "Votre poste peut voir cette valeur, pas la modifier.",
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "Another person confirms the insurer’s payment answer",
+      "labelFr": "Une autre personne confirme la réponse de paiement de l’assureur",
+      "type": "boolean",
+      "currentPath": "settings.key=claim_payment_answer_second_person.value"
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 3,
+      "max": 300
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
+    "claim_write_off_second_person": "settings.key=claim_write_off_second_person.value"
+   },
+   "read": "/api/insurance/proxy/register-settings",
+   "write": {
+    "path": "/api/insurance/proxy/register-setting-propose",
+    "secondPerson": true,
+    "fixed": {
+     "key": "claim_write_off_second_person"
+    },
+    "mayPath": "canEdit",
+    "whoEn": "Your job can see this value, not change it.",
+    "whoFr": "Votre poste peut voir cette valeur, pas la modifier.",
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "Another person decides that a refused claim is given up",
+      "labelFr": "Une autre personne décide l’abandon d’une demande refusée",
+      "type": "boolean",
+      "currentPath": "settings.key=claim_write_off_second_person.value"
      },
      {
       "name": "reason",
@@ -1176,6 +1405,8 @@
       "name": "value",
       "labelEn": "Authorities accepted as issuers of referral consent, receiving decision, handover and follow-up evidence",
       "labelFr": "Autorités acceptées comme émettrices des preuves de consentement, de décision d'accueil, de remise et de suivi des références",
+      "columnsEn": ["Name of the authority"],
+      "columnsFr": ["Nom de l’autorité"],
       "type": "list",
       "currentPath": "settings.key=issuers.approved.value",
       "required": true
@@ -1244,6 +1475,8 @@
       "name": "value",
       "labelEn": "Authorities accepted as issuers of consent and privacy attestations",
       "labelFr": "Autorités acceptées comme émettrices des attestations de consentement et de confidentialité",
+      "columnsEn": ["Name of the authority"],
+      "columnsFr": ["Nom de l’autorité"],
       "type": "list",
       "currentPath": "settings.key=issuers.approved.value",
       "required": true
@@ -1312,6 +1545,8 @@
       "name": "value",
       "labelEn": "Authorities accepted as issuers of mortuary death, identity, custody and release evidence",
       "labelFr": "Autorités acceptées comme émettrices des preuves de décès, d'identité, de garde et de remise de la morgue",
+      "columnsEn": ["Name of the authority"],
+      "columnsFr": ["Nom de l’autorité"],
       "type": "list",
       "currentPath": "settings.key=issuers.approved.value",
       "required": true
@@ -1370,7 +1605,7 @@
    "read": "/api/patient-portal/proxy/admin/settings",
    "write": {
     "path": "/api/patient-portal/proxy/admin/settings/changes",
-    "secondPerson": true,
+    "secondPersonFrom": "key=m18\\.portalOpen.secondPerson",
     "fixed": {
      "key": "m18.portalOpen"
     },
@@ -1401,7 +1636,7 @@
    "read": "/api/patient-portal/proxy/admin/settings",
    "write": {
     "path": "/api/patient-portal/proxy/admin/settings/changes",
-    "secondPerson": true,
+    "secondPersonFrom": "key=m18\\.resultsReleaseHours.secondPerson",
     "fixed": {
      "key": "m18.resultsReleaseHours"
     },
@@ -1435,7 +1670,7 @@
    "read": "/api/patient-portal/proxy/admin/settings",
    "write": {
     "path": "/api/patient-portal/proxy/admin/settings/changes",
-    "secondPerson": true,
+    "secondPersonFrom": "key=m18\\.patientAppointmentRequests.secondPerson",
     "fixed": {
      "key": "m18.patientAppointmentRequests"
     },
@@ -1466,7 +1701,7 @@
    "read": "/api/patient-portal/proxy/admin/settings",
    "write": {
     "path": "/api/patient-portal/proxy/admin/settings/changes",
-    "secondPerson": true,
+    "secondPersonFrom": "key=m18\\.onePersonOpensAccount.secondPerson",
     "fixed": {
      "key": "m18.onePersonOpensAccount"
     },
@@ -1477,6 +1712,99 @@
       "labelFr": "Une seule personne peut vérifier l’identité et ouvrir un compte du portail",
       "type": "boolean",
       "currentPath": "key=m18\\.onePersonOpensAccount.value"
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 3,
+      "max": 500
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
+    "m18.settingsSecondPerson": "key=m18\\.settingsSecondPerson.value"
+   },
+   "read": "/api/patient-portal/proxy/admin/settings",
+   "write": {
+    "path": "/api/patient-portal/proxy/admin/settings/changes",
+    "secondPersonFrom": "key=m18\\.settingsSecondPerson.secondPerson",
+    "fixed": {
+     "key": "m18.settingsSecondPerson"
+    },
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "A change of a patient portal setting needs a second person",
+      "labelFr": "Un changement d’un réglage du portail patient exige une seconde personne",
+      "type": "boolean",
+      "currentPath": "key=m18\\.settingsSecondPerson.value"
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 3,
+      "max": 500
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
+    "m18.resultsSecondPerson": "key=m18\\.resultsSecondPerson.value"
+   },
+   "read": "/api/patient-portal/proxy/admin/settings",
+   "write": {
+    "path": "/api/patient-portal/proxy/admin/settings/changes",
+    "secondPersonFrom": "key=m18\\.resultsSecondPerson.secondPerson",
+    "fixed": {
+     "key": "m18.resultsSecondPerson"
+    },
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "Another person releases a result to the patient and answers a correction request",
+      "labelFr": "Une autre personne publie un résultat au patient et répond à une demande de correction",
+      "type": "boolean",
+      "currentPath": "key=m18\\.resultsSecondPerson.value"
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 3,
+      "max": 500
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
+    "m18.accessSecondPerson": "key=m18\\.accessSecondPerson.value"
+   },
+   "read": "/api/patient-portal/proxy/admin/settings",
+   "write": {
+    "path": "/api/patient-portal/proxy/admin/settings/changes",
+    "secondPersonFrom": "key=m18\\.accessSecondPerson.secondPerson",
+    "fixed": {
+     "key": "m18.accessSecondPerson"
+    },
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "Another person decides an access to a patient’s portal record",
+      "labelFr": "Une autre personne décide d’un accès au dossier d’un patient sur le portail",
+      "type": "boolean",
+      "currentPath": "key=m18\\.accessSecondPerson.value"
      },
      {
       "name": "reason",
@@ -1582,15 +1910,20 @@
     "fields": [
      {
       "name": "observationBeds",
-      "labelEn": "Emergency observation beds (labels)",
-      "labelFr": "Lits d’observation des urgences (libellés)",
+      "labelEn": "Emergency observation beds",
+      "labelFr": "Lits d’observation des urgences",
+      "columnsEn": ["Name of the bed"],
+      "columnsFr": ["Nom du lit"],
       "type": "lines",
       "currentPath": "settings.observationBeds"
      },
      {
       "name": "arrivalModes",
-      "labelEn": "Emergency arrival modes (codes)",
-      "labelFr": "Modes d’arrivée aux urgences (codes)",
+      "labelEn": "Ways a patient arrives at the emergency department",
+      "labelFr": "Modes d’arrivée aux urgences",
+      "tickOpen": true,
+      "tick": ["WALK_IN", "AMBULANCE", "PRIVATE_VEHICLE", "POLICE", "REFERRAL", "OTHER"],
+      "optionLabels": {"WALK_IN": ["Walk-in", "À pied"], "AMBULANCE": ["Ambulance", "Ambulance"], "PRIVATE_VEHICLE": ["Private vehicle", "Véhicule privé"], "POLICE": ["Police", "Police"], "REFERRAL": ["Referral", "Référence"], "OTHER": ["Other", "Autre"]},
       "type": "lines",
       "currentPath": "settings.arrivalModes",
       "required": true
@@ -1599,6 +1932,8 @@
       "name": "commonConcerns",
       "labelEn": "Common presenting concerns offered at arrival",
       "labelFr": "Motifs courants proposés à l’arrivée",
+      "columnsEn": ["Reason for coming"],
+      "columnsFr": ["Motif de venue"],
       "type": "lines",
       "currentPath": "settings.commonConcerns"
      },
@@ -1866,8 +2201,11 @@
      },
      {
       "name": "routineSeverities",
-      "labelEn": "Routine severities",
-      "labelFr": "Gravités courantes",
+      "labelEn": "Messages treated as routine (they wait when many are sent)",
+      "labelFr": "Messages traités comme courants (ils attendent quand il y en a beaucoup)",
+      "tickOpen": true,
+      "tick": ["LOW", "MEDIUM", "ROUTINE"],
+      "optionLabels": {"LOW": ["Low", "Faible"], "MEDIUM": ["Medium", "Moyenne"], "ROUTINE": ["Routine", "Courante"]},
       "type": "list",
       "sendEmpty": true
      }
@@ -2024,6 +2362,8 @@
       "name": "jobs",
       "labelEn": "Jobs whose holders receive every urgent clinical alert",
       "labelFr": "Postes dont les titulaires reçoivent chaque alerte clinique urgente",
+      "tick": ["JOB_ANAESTHETIST", "JOB_BILLING_OFFICER", "JOB_BIOMEDICAL_TECHNICIAN", "JOB_BLOOD_BANK_SCIENTIST", "JOB_CASHIER", "JOB_DIETITIAN", "JOB_DOCTOR", "JOB_DRIVER", "JOB_FINANCE_MANAGER", "JOB_GATE_ATTENDANT", "JOB_HOSPITAL_DIRECTOR", "JOB_HR_OFFICER", "JOB_INSURANCE_OFFICER", "JOB_IT_ADMINISTRATOR", "JOB_KITCHEN_STAFF", "JOB_LABORATORY_MANAGER", "JOB_LABORATORY_SCIENTIST", "JOB_MEDICAL_DIRECTOR", "JOB_RECORDS_OFFICER", "JOB_MORTUARY_ATTENDANT", "JOB_NURSE", "JOB_PAYROLL_OFFICER", "JOB_PHARMACIST", "JOB_PHARMACY_TECHNICIAN", "JOB_PRIVACY_AUDIT_OFFICER", "JOB_PROCUREMENT_OFFICER", "JOB_RADIOGRAPHER", "JOB_RADIOLOGIST", "JOB_RECEPTIONIST", "JOB_SPECIALIST_DOCTOR", "JOB_STATISTICIAN", "JOB_STOREKEEPER", "JOB_SURGEON", "JOB_THEATRE_NURSE", "JOB_TRANSPORT_OFFICER", "JOB_TRIAGE_NURSE", "JOB_WARD_MANAGER"],
+      "optionLabels": {"JOB_ANAESTHETIST": ["Anaesthetist", "Anesthésiste"], "JOB_BILLING_OFFICER": ["Billing officer", "Agent de facturation"], "JOB_BIOMEDICAL_TECHNICIAN": ["Biomedical and facilities technician", "Technicien biomédical et maintenance"], "JOB_BLOOD_BANK_SCIENTIST": ["Blood bank scientist", "Technicien de banque de sang"], "JOB_CASHIER": ["Cashier", "Caissier"], "JOB_DIETITIAN": ["Dietitian", "Diététicien"], "JOB_DOCTOR": ["Doctor", "Médecin"], "JOB_DRIVER": ["Driver / ambulance crew", "Chauffeur / équipage d'ambulance"], "JOB_FINANCE_MANAGER": ["Finance manager", "Responsable financier"], "JOB_GATE_ATTENDANT": ["Gate attendant", "Agent d'accueil à l'entrée"], "JOB_HOSPITAL_DIRECTOR": ["Hospital director", "Directeur de l'hôpital"], "JOB_HR_OFFICER": ["HR officer", "Agent des ressources humaines"], "JOB_INSURANCE_OFFICER": ["Insurance officer", "Agent des assurances"], "JOB_IT_ADMINISTRATOR": ["IT administrator", "Administrateur informatique"], "JOB_KITCHEN_STAFF": ["Kitchen staff", "Personnel de cuisine"], "JOB_LABORATORY_MANAGER": ["Laboratory manager", "Responsable du laboratoire"], "JOB_LABORATORY_SCIENTIST": ["Laboratory scientist", "Technicien de laboratoire"], "JOB_MEDICAL_DIRECTOR": ["Medical director", "Directeur médical"], "JOB_RECORDS_OFFICER": ["Medical records officer", "Agent des dossiers médicaux"], "JOB_MORTUARY_ATTENDANT": ["Mortuary attendant", "Agent de la morgue"], "JOB_NURSE": ["Nurse", "Infirmier"], "JOB_PAYROLL_OFFICER": ["Payroll officer", "Agent de paie"], "JOB_PHARMACIST": ["Pharmacist", "Pharmacien"], "JOB_PHARMACY_TECHNICIAN": ["Pharmacy technician", "Préparateur en pharmacie"], "JOB_PRIVACY_AUDIT_OFFICER": ["Privacy and audit officer", "Agent de confidentialité et d'audit"], "JOB_PROCUREMENT_OFFICER": ["Procurement officer", "Agent des achats"], "JOB_RADIOGRAPHER": ["Radiographer", "Manipulateur en radiologie"], "JOB_RADIOLOGIST": ["Radiologist", "Radiologue"], "JOB_RECEPTIONIST": ["Receptionist", "Réceptionniste"], "JOB_SPECIALIST_DOCTOR": ["Specialist doctor", "Médecin spécialiste"], "JOB_STATISTICIAN": ["Statistician", "Statisticien"], "JOB_STOREKEEPER": ["Storekeeper", "Magasinier"], "JOB_SURGEON": ["Surgeon", "Chirurgien"], "JOB_THEATRE_NURSE": ["Theatre nurse", "Infirmier de bloc"], "JOB_TRANSPORT_OFFICER": ["Transport officer", "Responsable du transport"], "JOB_TRIAGE_NURSE": ["Triage nurse", "Infirmier de triage"], "JOB_WARD_MANAGER": ["Ward manager", "Responsable de service"]},
       "type": "list",
       "required": true
      }
@@ -2284,6 +2624,294 @@
   },
   {
    "settings": {
+    "m33.signin.triesPerMinutePerAddress": "values.tpm"
+   },
+   "read": "/api/identity-and-access/workforce/settings",
+   "write": {
+    "path": "/api/identity-and-access/workforce/settings/proposals",
+    "command": true,
+    "secondPersonFrom": "secondPersonRequired",
+    "fields": [
+     {
+      "name": "values.tpm",
+      "labelEn": "Sign-in tries a minute from one network address",
+      "labelFr": "Tentatives de connexion par minute depuis une même adresse réseau",
+      "type": "integer",
+      "min": 20,
+      "max": 1000,
+      "currentPath": "values.tpm",
+      "required": true,
+      "asText": true
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 5,
+      "max": 300
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
+    "m13.handover.witnessJobs": "values.wit"
+   },
+   "read": "/api/identity-and-access/workforce/settings",
+   "write": {
+    "path": "/api/identity-and-access/workforce/settings/proposals",
+    "command": true,
+    "secondPersonFrom": "secondPersonRequired",
+    "fields": [
+     {
+      "name": "values.wit",
+      "labelEn": "Jobs that may witness a controlled medicine at the pharmacy",
+      "labelFr": "Emplois qui peuvent être témoins d’un médicament contrôlé à la pharmacie",
+      "type": "text",
+      "tick": [
+       "jobanaesthetist",
+       "jobdoctor",
+       "jobnurse",
+       "jobpharmacist",
+       "jobspecialistdoctor",
+       "jobsurgeon",
+       "jobtheatrenurse",
+       "jobtriagenurse",
+       "jobwardmanager"
+      ],
+      "tickOpen": false,
+      "optionLabels": {
+       "jobanaesthetist": [
+        "Anaesthetist",
+        "Anesthésiste"
+       ],
+       "jobdoctor": [
+        "Doctor",
+        "Médecin"
+       ],
+       "jobnurse": [
+        "Nurse",
+        "Infirmier"
+       ],
+       "jobpharmacist": [
+        "Pharmacist",
+        "Pharmacien"
+       ],
+       "jobspecialistdoctor": [
+        "Specialist doctor",
+        "Médecin spécialiste"
+       ],
+       "jobsurgeon": [
+        "Surgeon",
+        "Chirurgien"
+       ],
+       "jobtheatrenurse": [
+        "Theatre nurse",
+        "Infirmier de bloc"
+       ],
+       "jobtriagenurse": [
+        "Triage nurse",
+        "Infirmier de triage"
+       ],
+       "jobwardmanager": [
+        "Ward manager",
+        "Responsable de service"
+       ]
+      },
+      "currentPath": "values.wit",
+      "required": true,
+      "asText": true
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 5,
+      "max": 300
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
+    "m33.emergencyAccess.requestJobs": "values.ejobs"
+   },
+   "read": "/api/identity-and-access/workforce/settings",
+   "write": {
+    "path": "/api/identity-and-access/workforce/settings/proposals",
+    "command": true,
+    "secondPersonFrom": "secondPersonRequired",
+    "fields": [
+     {
+      "name": "values.ejobs",
+      "labelEn": "Jobs that may ask for emergency access",
+      "labelFr": "Fonctions qui peuvent demander un accès d’urgence",
+      "type": "text",
+      "tick": [
+       "JOB_ANAESTHETIST",
+       "JOB_BLOOD_BANK_SCIENTIST",
+       "JOB_DOCTOR",
+       "JOB_LABORATORY_MANAGER",
+       "JOB_LABORATORY_SCIENTIST",
+       "JOB_MEDICAL_DIRECTOR",
+       "JOB_NURSE",
+       "JOB_PHARMACIST",
+       "JOB_RADIOGRAPHER",
+       "JOB_RADIOLOGIST",
+       "JOB_SPECIALIST_DOCTOR",
+       "JOB_SURGEON",
+       "JOB_THEATRE_NURSE",
+       "JOB_TRIAGE_NURSE",
+       "JOB_WARD_MANAGER"
+      ],
+      "tickOpen": true,
+      "optionLabels": {
+       "JOB_ANAESTHETIST": [
+        "Anaesthetist",
+        "Anesthésiste"
+       ],
+       "JOB_BLOOD_BANK_SCIENTIST": [
+        "Blood bank scientist",
+        "Technicien de banque de sang"
+       ],
+       "JOB_DOCTOR": [
+        "Doctor",
+        "Médecin"
+       ],
+       "JOB_LABORATORY_MANAGER": [
+        "Laboratory manager",
+        "Responsable du laboratoire"
+       ],
+       "JOB_LABORATORY_SCIENTIST": [
+        "Laboratory scientist",
+        "Technicien de laboratoire"
+       ],
+       "JOB_MEDICAL_DIRECTOR": [
+        "Medical director",
+        "Directeur médical"
+       ],
+       "JOB_NURSE": [
+        "Nurse",
+        "Infirmier"
+       ],
+       "JOB_PHARMACIST": [
+        "Pharmacist",
+        "Pharmacien"
+       ],
+       "JOB_RADIOGRAPHER": [
+        "Radiographer",
+        "Manipulateur en radiologie"
+       ],
+       "JOB_RADIOLOGIST": [
+        "Radiologist",
+        "Radiologue"
+       ],
+       "JOB_SPECIALIST_DOCTOR": [
+        "Specialist doctor",
+        "Médecin spécialiste"
+       ],
+       "JOB_SURGEON": [
+        "Surgeon",
+        "Chirurgien"
+       ],
+       "JOB_THEATRE_NURSE": [
+        "Theatre nurse",
+        "Infirmier de bloc"
+       ],
+       "JOB_TRIAGE_NURSE": [
+        "Triage nurse",
+        "Infirmier de triage"
+       ],
+       "JOB_WARD_MANAGER": [
+        "Ward manager",
+        "Responsable de service"
+       ]
+      },
+      "currentPath": "values.ejobs",
+      "required": true,
+      "asText": true
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 5,
+      "max": 300
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
+    "m33.emergencyAccess.reviewHours": "values.erh"
+   },
+   "read": "/api/identity-and-access/workforce/settings",
+   "write": {
+    "path": "/api/identity-and-access/workforce/settings/proposals",
+    "command": true,
+    "secondPersonFrom": "secondPersonRequired",
+    "fields": [
+     {
+      "name": "values.erh",
+      "labelEn": "Hours to review an emergency access after it ended",
+      "labelFr": "Heures pour examiner un accès d’urgence après sa fin",
+      "type": "integer",
+      "min": 1,
+      "max": 720,
+      "currentPath": "values.erh",
+      "required": true,
+      "asText": true
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 5,
+      "max": 300
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
+    "m34.audit.departmentMaxAgeHours": "departmentMaxAgeHours"
+   },
+   "read": "/api/audit/proxy/settings",
+   "write": {
+    "path": "/api/audit/proxy/settings",
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "departmentMaxAgeHours",
+      "labelEn": "Hours after which an unconfirmed list of departments no longer opens the log to a head of department",
+      "labelFr": "Heures après lesquelles une liste de services non confirmée n’ouvre plus le journal au chef de service",
+      "type": "integer",
+      "required": true,
+      "min": 1,
+      "max": 720
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 5,
+      "max": 300
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
     "m33.emergencyAccess.directorReviews": "values.drv"
    },
    "read": "/api/identity-and-access/workforce/settings",
@@ -2448,6 +3076,72 @@
   },
   {
    "settings": {
+    "m33.signin.pinLength": "values.len"
+   },
+   "read": "/api/identity-and-access/workforce/settings",
+   "write": {
+    "path": "/api/identity-and-access/workforce/settings/proposals",
+    "command": true,
+    "secondPersonFrom": "secondPersonRequired",
+    "fields": [
+     {
+      "name": "values.len",
+      "labelEn": "Digits in a staff PIN",
+      "labelFr": "Nombre de chiffres du code PIN du personnel",
+      "type": "integer",
+      "currentPath": "values.len",
+      "required": true,
+      "min": 6,
+      "max": 8,
+      "asText": true
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 5,
+      "max": 300
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
+    "m33.recovery.codeTries": "values.try"
+   },
+   "read": "/api/identity-and-access/workforce/settings",
+   "write": {
+    "path": "/api/identity-and-access/workforce/settings/proposals",
+    "command": true,
+    "secondPersonFrom": "secondPersonRequired",
+    "fields": [
+     {
+      "name": "values.try",
+      "labelEn": "Wrong tries before an account-recovery code is closed",
+      "labelFr": "Essais erronés avant la fermeture d'un code de récupération de compte",
+      "type": "integer",
+      "currentPath": "values.try",
+      "required": true,
+      "min": 1,
+      "max": 20,
+      "asText": true
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 5,
+      "max": 300
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
     "m33.staff.oneTimePasswordHours": "values.otp"
    },
    "read": "/api/identity-and-access/workforce/settings",
@@ -2556,15 +3250,120 @@
      }
     ]
    }
+  },
+  {
+   "settings": {
+    "m19.clearancePolicy.routineCheck": "status=ACTIVE.routine_check",
+    "m19.clearancePolicy.acceptInsurance": "status=ACTIVE.accept_insurance",
+    "m19.clearancePolicy.acceptCredit": "status=ACTIVE.accept_credit",
+    "m19.clearancePolicy.acceptExemption": "status=ACTIVE.accept_exemption",
+    "m19.clearancePolicy.maxCoverageDays": "status=ACTIVE.max_coverage_days"
+   },
+   "read": "/api/billing-and-cashier/proxy/config/clearance-policies",
+   "write": {
+    "path": "/api/billing-and-cashier/proxy/config/clearance-policies",
+    "secondPerson": true,
+    "keep": {
+     "creditCurrency": "status=ACTIVE.credit_currency",
+     "maxCreditMinor": "status=ACTIVE.max_credit_minor"
+    },
+    "whoEn": "Your job can see this value, not change it.",
+    "whoFr": "Votre poste peut voir cette valeur, pas la modifier.",
+    "fields": [
+     {
+      "name": "routineCheck",
+      "labelEn": "Check the payment before a routine call",
+      "labelFr": "Vérifier le règlement avant un appel de routine",
+      "type": "boolean",
+      "currentPath": "status=ACTIVE.routine_check"
+     },
+     {
+      "name": "acceptInsurance",
+      "labelEn": "Insurance counts as paid",
+      "labelFr": "L’assurance vaut paiement",
+      "type": "boolean",
+      "currentPath": "status=ACTIVE.accept_insurance"
+     },
+     {
+      "name": "acceptCredit",
+      "labelEn": "Approved credit counts as paid",
+      "labelFr": "Un crédit approuvé vaut paiement",
+      "type": "boolean",
+      "currentPath": "status=ACTIVE.accept_credit"
+     },
+     {
+      "name": "acceptExemption",
+      "labelEn": "Approved exemption counts as paid",
+      "labelFr": "Une exonération approuvée vaut paiement",
+      "type": "boolean",
+      "currentPath": "status=ACTIVE.accept_exemption"
+     },
+     {
+      "name": "maxCoverageDays",
+      "labelEn": "Longest cover (days)",
+      "labelFr": "Durée maximale de la prise en charge (jours)",
+      "type": "integer",
+      "min": 1,
+      "max": 366,
+      "required": true,
+      "currentPath": "status=ACTIVE.max_coverage_days"
+     },
+     {
+      "name": "basisRef",
+      "labelEn": "Decision or document behind this change",
+      "labelFr": "Décision ou document à l’origine du changement",
+      "type": "text",
+      "min": 3,
+      "max": 160,
+      "required": true
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
+    "m21.procurementPolicy": "minQuotes"
+   },
+   "read": "/api/operations/proxy/M21/procurement/policy",
+   "write": {
+    "path": "/api/operations/proxy/M21/procurement/policy",
+    "command": true,
+    "secondPerson": true,
+    "whoEn": "Your job can see this value, not change it.",
+    "whoFr": "Votre poste peut voir cette valeur, pas la modifier.",
+    "fields": [
+     {
+      "name": "minQuotes",
+      "labelEn": "Fewest quotations before a purchase (empty: no rule)",
+      "labelFr": "Nombre minimal de devis avant un achat (vide : aucune règle)",
+      "type": "integer",
+      "min": 1,
+      "max": 20,
+      "currentPath": "minQuotes"
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 1,
+      "max": 500
+     }
+    ]
+   }
   }
  ],
  "pages": [
   {
    "settings": [
-    "m04.wards.taskRules"
+    "m01.reception.pointBlocks",
+    "m01.reception.pointFloors",
+    "m01.reception.pointDepartments",
+    "m01.reception.dayPlan"
    ],
-   "file": "apps/web/components/wards-maternity/InpatientRecord.tsx",
-   "text": "ward-task-rules"
+   "file": "apps/web/components/facility-configuration/control-panel/forms/ReceptionSetting.tsx",
+   "text": "reception-settings"
   },
   {
    "settings": [
@@ -2591,14 +3390,7 @@
   },
   {
    "settings": [
-    "m01.identityProof.verifiedDays",
-    "m01.identityProof.provisionalDays",
-    "m01.identityProof.presentMinutes",
-    "m01.identityProof.intakeMinutes",
-    "m01.identityProof.verifiedPurposes",
-    "m01.identityProof.evidenceKinds",
-    "m01.identityProof.documentTypes",
-    "m01.identityProof.registrarMayProve"
+    "m01.identityProof.documentTypes"
    ],
    "file": "apps/web/components/registry/IdentityProofSettings.tsx",
    "text": "identity-proof-settings"
@@ -2700,11 +3492,6 @@
     "m19.tariff-prices",
     "m19.tax-rates",
     "m19.tender-types",
-    "m19.clearancePolicy.routineCheck",
-    "m19.clearancePolicy.acceptInsurance",
-    "m19.clearancePolicy.acceptCredit",
-    "m19.clearancePolicy.acceptExemption",
-    "m19.clearancePolicy.maxCoverageDays",
     "m19.clearancePolicy.creditCurrency",
     "m19.clearancePolicy.maxCreditMinor"
    ],
@@ -2724,13 +3511,6 @@
    ],
    "file": "apps/web/components/ProcurementGovernancePanel.tsx",
    "text": "code-sets"
-  },
-  {
-   "settings": [
-    "m21.procurementPolicy"
-   ],
-   "file": "apps/web/components/ProcurementGovernancePanel.tsx",
-   "text": "BASE+\"policy\""
   },
   {
    "settings": [
@@ -2786,9 +3566,6 @@
     "m31.keyRevocationReasons",
     "m31.signatureRevocationReasons",
     "m31.dischargeSummaryTitles",
-    "m31.nativeProvider",
-    "m31.externalProvider",
-    "m31.keyDaysMax",
     "m31.operativePrivileges",
     "m31.documentRules"
    ],
@@ -2857,8 +3634,8 @@
    "fr": "Défini à l’installation ; l’administrateur du serveur le modifie : MEDICURIA_M10_REMINDER_SWEEP_SECONDS sur le service clinique. Il s’applique au redémarrage de ce service."
   },
   "handOffs.lateAfterMinutes": {
-   "en": "Set at installation; the server's administrator changes it: MEDICURIA_HAND_OFF_LATE_MINUTES on the clinical and pharmacy services. It applies when that service restarts.",
-   "fr": "Défini à l’installation ; l’administrateur du serveur le modifie : MEDICURIA_HAND_OFF_LATE_MINUTES sur les services clinique et pharmacie. Il s’applique au redémarrage de ce service."
+   "en": "Set at installation; the server's administrator changes it: MEDICURIA_HAND_OFF_LATE_MINUTES. Six services use the same number (clinical, pharmacy, operations, referrals, specialty and the audit relay), so it changes for all of them together when they restart.",
+   "fr": "Défini à l’installation ; l’administrateur du serveur le modifie : MEDICURIA_HAND_OFF_LATE_MINUTES. Six services utilisent le même nombre (clinique, pharmacie, opérations, références, spécialités et relais d’audit) ; il change donc pour tous ensemble, à leur redémarrage."
   },
   "m18.deathClosesAccess": {
    "en": "Set at installation; the server's administrator changes it: MEDICURIA_PORTAL_SETTING_DEATH_CLOSES_ACCESS on the patient portal service. It applies when that service restarts.",
@@ -2868,69 +3645,29 @@
    "en": "Set at installation; the server's administrator changes it: MEDICURIA_PORTAL_SETTING_PHONE_PAYMENTS on the patient portal service. It applies when that service restarts.",
    "fr": "Défini à l’installation ; l’administrateur du serveur le modifie : MEDICURIA_PORTAL_SETTING_PHONE_PAYMENTS sur le service du portail patient. Il s’applique au redémarrage de ce service."
   },
-  "m13.handover.witnessJobs": {
-   "en": "Set at installation; the server's administrator changes it: MEDICURIA_SIGNIN_PHARMACY_WITNESS_JOBS on the sign-in service. It applies when that service restarts.",
-   "fr": "Défini à l’installation ; l’administrateur du serveur le modifie : MEDICURIA_SIGNIN_PHARMACY_WITNESS_JOBS sur le service de connexion. Il s’applique au redémarrage de ce service."
-  },
-  "m17.specialty.restrictedPackages": {
-   "en": "Set at installation; the server's administrator changes it: MEDICURIA_SPECIALTY_RESTRICTED_PACKAGES on the specialty service. It applies when that service restarts.",
-   "fr": "Défini à l’installation ; l’administrateur du serveur le modifie : MEDICURIA_SPECIALTY_RESTRICTED_PACKAGES sur le service des spécialités. Il s’applique au redémarrage de ce service."
-  },
   "billing.eventReceiverHosts": {
    "en": "Set at installation; the server's administrator changes it: MEDICURIA_M19_RELAY_ALLOWED_HOSTS on the operations service. It applies when that service restarts.",
    "fr": "Défini à l’installation ; l’administrateur du serveur le modifie : MEDICURIA_M19_RELAY_ALLOWED_HOSTS sur le service des opérations. Il s’applique au redémarrage de ce service."
-  },
-  "m29.display.pageSize": {
-   "en": "Set at installation; the server's administrator changes it: MEDICURIA_DISPLAY_SIZE on the web server. It applies when that service restarts.",
-   "fr": "Défini à l’installation ; l’administrateur du serveur le modifie : MEDICURIA_DISPLAY_SIZE sur le serveur web. Il s’applique au redémarrage de ce service."
   },
   "privacy.clinicalConsentCheck": {
    "en": "Set at installation; the server's administrator changes it: MEDICURIA_CLINICAL_CONSENT_CHECK on the clinical service. It applies when that service restarts.",
    "fr": "Défini à l’installation ; l’administrateur du serveur le modifie : MEDICURIA_CLINICAL_CONSENT_CHECK sur le service clinique. Il s’applique au redémarrage de ce service."
   },
-  "privacy.noticeText": {
-   "en": "Set at installation; the server's administrator changes it: MEDICURIA_PRIVACY_NOTICE_EN, MEDICURIA_PRIVACY_NOTICE_FR, MEDICURIA_PRIVACY_NOTICE_VERSION on the web server. It applies when that service restarts.",
-   "fr": "Défini à l’installation ; l’administrateur du serveur le modifie : MEDICURIA_PRIVACY_NOTICE_EN, MEDICURIA_PRIVACY_NOTICE_FR, MEDICURIA_PRIVACY_NOTICE_VERSION sur le serveur web. Il s’applique au redémarrage de ce service."
-  },
   "m33.signin.oneClickFor": {
    "en": "Set at installation; the server's administrator changes it: MEDICURIA_DEMO_LOGIN_FOR on the web server and the sign-in issuer. It applies when that service restarts.",
    "fr": "Défini à l’installation ; l’administrateur du serveur le modifie : MEDICURIA_DEMO_LOGIN_FOR sur le serveur web et l’émetteur de connexion. Il s’applique au redémarrage de ce service."
-  },
-  "m33.signin.triesPerMinutePerAddress": {
-   "en": "Set at installation; the server's administrator changes it: MEDICURIA_SIGNIN_ATTEMPTS_PER_MINUTE on the sign-in service. It applies when that service restarts.",
-   "fr": "Défini à l’installation ; l’administrateur du serveur le modifie : MEDICURIA_SIGNIN_ATTEMPTS_PER_MINUTE sur le service de connexion. Il s’applique au redémarrage de ce service."
   },
   "m34.audit.deliveriesPerSecond": {
    "en": "Set at installation; the server's administrator changes it: MEDICURIA_AUDIT_RELAY_DELIVERIES_PER_SECOND on the audit relay. It applies when that service restarts.",
    "fr": "Défini à l’installation ; l’administrateur du serveur le modifie : MEDICURIA_AUDIT_RELAY_DELIVERIES_PER_SECOND sur le relais d’audit. Il s’applique au redémarrage de ce service."
   },
-  "m34.audit.departmentMaxAgeHours": {
-   "en": "Set at installation; the server's administrator changes it: MEDICURIA_AUDIT_DEPARTMENT_MAX_AGE_HOURS on the audit service. It applies when that service restarts.",
-   "fr": "Défini à l’installation ; l’administrateur du serveur le modifie : MEDICURIA_AUDIT_DEPARTMENT_MAX_AGE_HOURS sur le service d’audit. Il s’applique au redémarrage de ce service."
-  },
-  "web.staffAppDownload": {
-   "en": "Set at installation; the server's administrator changes it: MEDICURIA_STAFF_APP_URL on the web server. It applies when that service restarts.",
-   "fr": "Défini à l’installation ; l’administrateur du serveur le modifie : MEDICURIA_STAFF_APP_URL sur le serveur web. Il s’applique au redémarrage de ce service."
-  },
   "m34.audit.localSealing": {
    "en": "Set by the installer in the audit database, with a reason: it protects the audit record, so no page can switch it off.",
    "fr": "Défini par l’installateur dans la base d’audit, avec un motif : il protège le journal d’audit, donc aucune page ne peut le désactiver."
   },
-  "m33.emergencyAccess.requestJobs": {
-   "en": "Set by the installer in the identity database, one row for each job. No page changes it yet.",
-   "fr": "Défini par l’installateur dans la base des identités, une ligne par fonction. Aucune page ne le modifie pour l’instant."
-  },
-  "m33.emergencyAccess.reviewHours": {
-   "en": "Set by the installer in the identity database. No page changes it yet.",
-   "fr": "Défini par l’installateur dans la base des identités. Aucune page ne le modifie pour l’instant."
-  },
   "mobile.outsideUpdates": {
    "en": "Chosen when the phone app is built (APP_OUTSIDE_UPDATES). An installed app changes only with a new version.",
    "fr": "Choisi à la fabrication de l’application mobile (APP_OUTSIDE_UPDATES). Une application installée ne change qu’avec une nouvelle version."
-  },
-  "mobile.pausedForm.ttlHours": {
-   "en": "Fixed at 12 hours in this version of the staff app. It changes only with a new version of the app.",
-   "fr": "Fixé à 12 heures dans cette version de l’application du personnel. Il ne change qu’avec une nouvelle version de l’application."
   },
   "m37.callbackKeys": {
    "en": "Kept in the server's secret store and changed there by the server's administrator. This page only says whether the keys are set.",
@@ -2949,12 +3686,46 @@
    "fr": "Défini à l’installation ; l’administrateur du serveur le modifie : MEDICURIA_MEMORY_LIMITS, au démarrage des services."
   }
  },
+ "safetyWhenOn": [
+  "m01.identityProof.registrarMayProve",
+  "workflowRules.triage.emergency_handover_same_person",
+  "workflowRules.prescription.unknown_inputs_doctor_may_proceed",
+  "maternity.newborn.confirm_single_person_allowed",
+  "lab.samePersonMayReceive",
+  "lab.managerMayApproveOwnProposal",
+  "lab.ownResultValidationAllowed",
+  "lab.emptyResultLinesAllowed",
+  "m13.dispensing.technicianMayDispense",
+  "theatre_exception_before_confirmation",
+  "blood_lab_one_person_allowed",
+  "m16_register_single_person_allowed",
+  "m17.specialty.onePersonSwitchesOn",
+  "m18.onePersonOpensAccount",
+  "stock_forms_single_person_allowed",
+  "recall_close_releases_stock",
+  "register_single_person_allowed",
+  "allergies_in_words_accepted"
+ ],
  "safety": [
   "theatre_readiness_check",
   "theatre_team_before_entry",
   "theatre_first_count_before_incision",
   "theatre_medicine_allergy_tick",
   "cssd_daily_test_required",
+  "cssd_release_needs_second_person",
+  "workflowRules.registration.unmerge_second_person",
+  "workflowRules.registration.codes_second_person",
+  "workflowRules.imaging.archive_second_person",
+  "workflowRules.observation.held_second_person",
+  "workflowRules.practitioner.credential_second_person",
+  "workflowRules.incident.close_second_person",
+  "workflowRules.settings.switch_off_second_person",
+  "blood_release_needs_second_person",
+  "blood_bedside_needs_second_person",
+  "blood_review_needs_second_person",
+  "recovery_handover_needs_second_person",
+  "m18.resultsSecondPerson",
+  "m18.accessSecondPerson",
   "lab.qcStopOnFail",
   "m04.wards.isolationWarning",
   "m04.wards.cleanBeforeReuse",
@@ -2963,6 +3734,71 @@
   "workflowRules.prescription.allergies_read_before_signing",
   "workflowRules.medication.manual_dose_second_person",
   "refuse_unfit_vehicle",
-  "m33.emergencyAccess.pinRecheck"
+  "m33.emergencyAccess.pinRecheck",
+  "workflowRules.registration.merge_second_person",
+  "workflowRules.registration.identity_second_person",
+  "workflowRules.triage.priority_policy_second_person",
+  "workflowRules.triage.first_look_before_call",
+  "workflowRules.triage.triage_before_consultation",
+  "workflowRules.triage.signed_assessment_before_consultation",
+  "workflowRules.ward.limits_second_person",
+  "workflowRules.note.second_review_required",
+  "workflowRules.note.registration_before_signing",
+  "workflowRules.observation.verification_second_person",
+  "workflowRules.observation.alert_second_person",
+  "workflowRules.observation.policy_second_person",
+  "workflowRules.allergy.reconciliation_second_person",
+  "workflowRules.medication.reconciliation_second_person",
+  "workflowRules.medication.high_alert_second_check",
+  "workflowRules.medication.lists_second_person",
+  "workflowRules.medication.dose_batch_and_expiry",
+  "workflowRules.lab.critical_tells_responsible_doctor",
+  "workflowRules.lab.critical_tells_ward_nurses",
+  "workflowRules.imaging.report_second_reader",
+  "workflowRules.imaging.lists_second_person",
+  "orderFlow.triageSecondCheck",
+  "emergency.settings_two_person",
+  "observation.device_readings_must_be_verified",
+  "observation.device_verification.second_person",
+  "m09.witness.bedsidePin",
+  "m10.carePlan.secondPerson",
+  "lab.retireSecondPerson",
+  "lab.paperRequestCallSecondPerson",
+  "lab.outsideLabSecondPerson",
+  "lab.analyserSecondPerson",
+  "m12.workflow.riskyScreeningSecondPerson",
+  "m12.workflow.arrivalQuestionsRequired",
+  "m12.workflow.vettingRequired",
+  "m13.counselling.blocksHandover",
+  "m13.secondPerson.stock",
+  "m13.secondPerson.settings",
+  "m13.secondPerson.problems",
+  "m13.secondPerson.reference",
+  "settings_second_person",
+  "blood_request_answer_needs_second_person",
+  "blood_handover_needs_second_person",
+  "blood_lists_need_second_person",
+  "referral_escalation_second_person",
+  "receipt_quarantine_on_receipt",
+  "recall_answers_required_to_close",
+  "stock_hold_needs_second_person",
+  "stock_check_needs_second_person",
+  "stock_excursion_needs_second_person",
+  "safety_hold_needs_second_person",
+  "repair_check_needs_second_person",
+  "maintenance_plan_needs_second_person",
+  "planned_work_needs_second_person",
+  "transport_handover_check",
+  "vehicle_check_before_dispatch",
+  "accept_daily_allergy_news",
+  "device_patient_link_needs_second_person",
+  "device_reading_needs_second_person",
+  "device_release_needs_second_person",
+  "case_closing_needs_second_person",
+  "consent_steps_need_second_person",
+  "message_texts_need_second_person",
+  "suppression_policy_needs_second_person",
+  "cooked_meal_release_people",
+  "diet_order_people"
  ]
 }

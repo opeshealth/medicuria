@@ -269,6 +269,8 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
  }
 
 
+ /** The control panel's right: the message settings, texts and receivers by job. Whether one person or patient wants messages (setPreference) stays with m37:approve. */
+ static final String SETTINGS="m37:settings_manage";
  public record Settings(boolean internal,boolean email,boolean sms,boolean push,String locale,int ack,int receipt,long revision){
   boolean enabled(String c){return switch(c){case "internal"->internal;case "email"->email;case "sms"->sms;case "push"->push;default->false;};}
  }
@@ -299,7 +301,7 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
  }
  /** Changes the emergency alert role (m37:approve, optimistic revision; audited by the V194 trigger). A hospital with no settings row gets one with the safe defaults. */
  public long putEmergencyAlertRole(OperationWorkflow.Actor a,String roleKey,long expectedRevision){
-  a.require("m37:approve");
+  a.requireAny("m37:approve",SETTINGS);
   if(roleKey==null||!roleKey.matches("[A-Z][A-Z0-9_]{2,63}"))throw new WorkflowViolation("invalid_settings");
   return store.scoped(a,()->{
    jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtext(?))::text","m37settings|"+a.cell()+"|"+a.facility());
@@ -320,7 +322,7 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
  }
  /** Changes the role a ward nurse's Escalate reaches (m37:approve, optimistic revision; audited by the V194 trigger). A hospital with no settings row gets one with the safe defaults. */
  public long putDoctorOnDutyRole(OperationWorkflow.Actor a,String roleKey,long expectedRevision){
-  a.require("m37:approve");
+  a.requireAny("m37:approve",SETTINGS);
   if(roleKey==null||!roleKey.matches("[A-Z][A-Z0-9_]{2,63}"))throw new WorkflowViolation("invalid_settings");
   return store.scoped(a,()->{
    jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtext(?))::text","m37settings|"+a.cell()+"|"+a.facility());
@@ -347,7 +349,7 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
  }
  /** Changes the note rule (m37:approve, optimistic revision; audited by the V194 trigger). A hospital with no settings row gets one with the safe defaults. */
  public long putCriticalNote(OperationWorkflow.Actor a,String rule,long expectedRevision){
-  a.require("m37:approve");
+  a.requireAny("m37:approve",SETTINGS);
   if(rule==null||!Set.of("FORM","ALWAYS","OFF").contains(rule))throw new WorkflowViolation("invalid_settings");
   return store.scoped(a,()->{
    jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtext(?))::text","m37settings|"+a.cell()+"|"+a.facility());
@@ -375,7 +377,7 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
  }
  /** Changes the interval, 5 to 60 minutes (m37:approve, optimistic revision; audited by the V194 trigger). It cannot be switched off. */
  public long putCriticalRepeat(OperationWorkflow.Actor a,int minutes,long expectedRevision){
-  a.require("m37:approve");
+  a.requireAny("m37:approve",SETTINGS);
   if(minutes<5||minutes>60)throw new WorkflowViolation("invalid_settings");
   return store.scoped(a,()->{
    jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtext(?))::text","m37settings|"+a.cell()+"|"+a.facility());
@@ -394,7 +396,7 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
  /** Optimistic revision check prevents lost updates between two administrators. */
  public long putSettings(OperationWorkflow.Actor a,boolean internal,boolean email,boolean sms,boolean push,String locale,
   int ack,int receipt,long expectedRevision){
-  a.require("m37:approve");
+  a.requireAny("m37:approve",SETTINGS);
   if(!Set.of("en","fr").contains(locale)||ack<1||ack>1440||receipt<1||receipt>240)throw new WorkflowViolation("invalid_settings");
   return store.scoped(a,()->{
    jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtext(?))::text","m37settings|"+a.cell()+"|"+a.facility());
@@ -424,7 +426,7 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
  }
  /** The sum of all allocations never exceeds the account, so an allocation is a real share and not a wish. */
  public long putAllocation(OperationWorkflow.Actor a,int perMinute,long expectedRevision){
-  a.require("m37:approve");
+  a.requireAny("m37:approve",SETTINGS);
   if(perMinute<0||perMinute>100000)throw new WorkflowViolation("invalid_settings");
   return store.scoped(a,()->{
    jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtext(?))::text","m37allocation|"+dispatcher.provider());
@@ -447,7 +449,7 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
   * they always keep the reserved share.
   */
  public long putLimits(OperationWorkflow.Actor a,int facilityPerMinute,int recipient,int reservePercent,List<String> routineSeverities,long expectedRevision){
-  a.require("m37:approve");
+  a.requireAny("m37:approve",SETTINGS);
   if(facilityPerMinute<1||facilityPerMinute>100000||recipient<1||recipient>60||reservePercent<5||reservePercent>50||routineSeverities==null||routineSeverities.size()>10)throw new WorkflowViolation("invalid_settings");
   String[] routine=routineSeverities.stream().map(v->v==null?"":v.strip().toUpperCase(Locale.ROOT)).distinct().toArray(String[]::new);
   for(String v:routine)if(!v.matches("[A-Z][A-Z0-9_]{0,19}")||Set.of("CRITICAL","EMERGENCY").contains(v))throw new WorkflowViolation("invalid_settings");
@@ -645,7 +647,7 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
  }
  /** Changes the jobs of the alert roles and of the second call (m37:approve, optimistic revision; audited by the V194 trigger). A role left out keeps what it has. */
  public long putAlertCover(OperationWorkflow.Actor a,Map<String,List<String>> roles,List<String> escalation,long expectedRevision){
-  a.require("m37:approve");
+  a.requireAny("m37:approve",SETTINGS);
   if(!jobList(escalation)||roles==null||roles.size()>20||roles.entrySet().stream().anyMatch(e->!ROLE.matcher("role:"+e.getKey()).matches()||MANAGEMENT.equals(e.getKey())||!jobList(e.getValue())))
    throw new WorkflowViolation("invalid_settings");
   return store.scoped(a,()->{
@@ -738,7 +740,7 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
  }
  /** Changes the jobs (m37:approve, optimistic revision; audited by the V194 trigger). A hospital with no settings row gets one with the safe defaults. */
  public long putUrgentAlertReceivers(OperationWorkflow.Actor a,List<String> jobs,long expectedRevision){
-  a.require("m37:approve");
+  a.requireAny("m37:approve",SETTINGS);
   if(jobs==null||jobs.isEmpty()||jobs.size()>10||jobs.stream().anyMatch(j->j==null||!j.matches("[A-Z][A-Z0-9_]{2,47}"))||new HashSet<>(jobs).size()!=jobs.size())
    throw new WorkflowViolation("invalid_settings");
   return store.scoped(a,()->{
@@ -914,7 +916,7 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
  }
  /** First person of the two-person rule: proposes which M02 resources form the role and who is asked when nobody is on duty. */
  public int proposeRoleRoute(OperationWorkflow.Actor a,String role,List<UUID> resourceIds,String escalationRef,String reason){
-  a.require("m37:approve");
+  a.requireAny("m37:approve",SETTINGS);
   // The management role is built in (m37.urgentAlertJobs): a route of that name would never be read.
   if(role==null||MANAGEMENT.equals(role)||!ROLE.matcher("role:"+role).matches()||resourceIds==null||resourceIds.isEmpty()||resourceIds.size()>32||resourceIds.stream().anyMatch(Objects::isNull)
      ||new HashSet<>(resourceIds).size()!=resourceIds.size()||escalationRef==null||!(STAFF.matcher(escalationRef).matches()||ROLE.matcher(escalationRef).matches())
@@ -929,16 +931,18 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
    return v;
   });
  }
- /** Second person: a different principal activates the proposal; the previous active version is superseded. */
+ /** The hospital lets one person do both steps of this rule of the messages (V1674; PostgreSQL reads the same setting and writes the audit line). */
+ private boolean oneMay(OperationWorkflow.Actor a,String key){return FacilitySettings.number(jdbc,a.cell(),a.facility(),"M29",key)==0;}
+ /** Second person, unless the hospital lets the proposer do it: activates the proposal; the previous active version is superseded. */
  public void activateRoleRoute(OperationWorkflow.Actor a,String role,int version){
-  a.require("m37:activate");
+  a.requireAny("m37:activate",SETTINGS);
   store.scoped(a,()->{
    jdbc.queryForObject("SELECT set_config('medicuria.actor',?,true)",String.class,a.actor().toString());
    var rows=jdbc.queryForList("SELECT proposed_by,status FROM medicuria_operations.notification_role_routes WHERE cell_id=? AND facility_id=? AND role_key=? AND version=? FOR UPDATE",
     a.cell(),a.facility(),role,version);
    if(rows.isEmpty())throw new WorkflowViolation("not_found");
    if(!"PROPOSED".equals(rows.getFirst().get("status")))throw new WorkflowViolation("role_route_not_proposed");
-   if(a.actor().equals(rows.getFirst().get("proposed_by")))throw new WorkflowViolation("maker_checker_required");
+   if(a.actor().equals(rows.getFirst().get("proposed_by"))&&!oneMay(a,"message_routes_need_second_person"))throw new WorkflowViolation("maker_checker_required");
    jdbc.update("UPDATE medicuria_operations.notification_role_routes SET status='SUPERSEDED' WHERE cell_id=? AND facility_id=? AND role_key=? AND status='ACTIVE'",
     a.cell(),a.facility(),role);
    jdbc.update("UPDATE medicuria_operations.notification_role_routes SET status='ACTIVE',approved_by=?,approved_at=clock_timestamp() WHERE cell_id=? AND facility_id=? "+
@@ -947,13 +951,13 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
   });
  }
  /**
-  * Drawing 15: refuse a proposed route (second person, never the proposer) or stop an active one, with a reason (5 to 300 characters).
+  * Drawing 15: refuse a proposed route (second person, unless the hospital lets the proposer) or stop an active one, with a reason (5 to 300 characters).
   * Idempotent on commandId: the same command replays without a second decision. The status change is audited by the V202/V1066 trigger
   * in this transaction; the decision row keeps the reason.
   */
  public void decideRoleRoute(OperationWorkflow.Actor a,String role,int version,String decision,String reason,UUID commandId){
   if(!"REJECT".equals(decision)&&!"RETIRE".equals(decision))throw new WorkflowViolation("invalid_decision");
-  a.require("REJECT".equals(decision)?"m37:activate":"m37:approve");
+  if("REJECT".equals(decision))a.requireAny("m37:activate",SETTINGS);else a.requireAny("m37:approve",SETTINGS);
   if(commandId==null)throw new WorkflowViolation("command_id_required");
   if(reason==null||reason.strip().length()<5||reason.length()>300)throw new WorkflowViolation("reason_required");
   store.scoped(a,()->{
@@ -967,7 +971,7 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
    String st=(String)rows.getFirst().get("status");
    if("REJECT".equals(decision)){
     if(!"PROPOSED".equals(st))throw new WorkflowViolation("role_route_not_proposed");
-    if(a.actor().equals(rows.getFirst().get("proposed_by")))throw new WorkflowViolation("maker_checker_required");
+    if(a.actor().equals(rows.getFirst().get("proposed_by"))&&!oneMay(a,"message_routes_need_second_person"))throw new WorkflowViolation("maker_checker_required");
     jdbc.update("UPDATE medicuria_operations.notification_role_routes SET status='REJECTED',approved_by=?,approved_at=clock_timestamp() WHERE cell_id=? AND facility_id=? "+
      "AND role_key=? AND version=?",a.actor(),a.cell(),a.facility(),role,version);
    }else{
@@ -997,9 +1001,9 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
    return Boolean.TRUE;
   });
  }
- /** The latest 200 messages that were passed on by other means. Needs m37:redrive. */
+ /** The latest 200 messages that were passed on by other means. Needs m37:redrive, or m37:deliver, which reads the same undelivered messages. */
  public List<Map<String,Object>> toldAnotherWayList(OperationWorkflow.Actor a){
-  a.require("m37:redrive");
+  a.requireAny("m37:redrive","m37:deliver");
   return store.scoped(a,()->jdbc.queryForList("SELECT item_id,how,actor_id,recorded_at FROM medicuria_operations.notification_told_another_way "+
    "WHERE cell_id=? AND facility_id=? ORDER BY recorded_at DESC LIMIT 200",a.cell(),a.facility()));
  }
@@ -1756,7 +1760,7 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
  }
  /** Adds a new version of a message template. Needs m37:approve. The version is not in use until it is activated. */
  public int registerTemplate(OperationWorkflow.Actor a,String ref,String locale,String body){
-  a.require("m37:approve");
+  a.requireAny("m37:approve",SETTINGS);
   if(ref==null||ref.isBlank()||ref.length()>160||!Set.of("en","fr").contains(locale))throw new WorkflowViolation("template_invalid");
   NotificationTemplates.validateTemplateBody(body);
   return store.scoped(a,()->{
@@ -1768,18 +1772,30 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
    return v;
   });
  }
- /** Maker-checker: the activating principal must differ from the author. */
+ /** One version of a message text. state: ACTIVE is sent now; WAITING is newer than it, or nothing is active; EARLIER is older. mine: the reader wrote it. */
+ public record TemplateRow(String templateRef,String locale,int version,String body,String state,UUID createdBy,boolean mine,String createdAt){}
+ /** The message texts of the facility, newest first. For who writes them (m37:approve) or puts them in use (m37:activate). */
+ public List<TemplateRow> listTemplates(OperationWorkflow.Actor a){
+  if(!a.permissions().contains("m37:activate"))a.requireAny("m37:approve",SETTINGS);
+  return store.scoped(a,()->jdbc.query("SELECT t.template_ref,t.locale,t.version,t.body,CASE WHEN t.active THEN 'ACTIVE' WHEN t.version>COALESCE((SELECT x.version "+
+   "FROM medicuria_operations.notification_templates x WHERE x.cell_id=t.cell_id AND x.facility_id=t.facility_id AND x.template_ref=t.template_ref AND x.locale=t.locale AND x.active),0) "+
+   "THEN 'WAITING' ELSE 'EARLIER' END,t.created_by,t.created_at FROM medicuria_operations.notification_templates t WHERE t.cell_id=? AND t.facility_id=? "+
+   "ORDER BY t.created_at DESC,t.template_ref,t.locale,t.version DESC LIMIT 500",
+   (rs,i)->new TemplateRow(rs.getString(1),rs.getString(2),rs.getInt(3),rs.getString(4),rs.getString(5),rs.getObject(6,UUID.class),a.actor().equals(rs.getObject(6,UUID.class)),
+    rs.getTimestamp(7).toInstant().toString()),a.cell(),a.facility()));
+ }
+ /** Puts a text in use: another person than its author, unless the hospital lets the author do it. PostgreSQL asks the same of the name written here (V1670, V1674). */
  public void activateTemplate(OperationWorkflow.Actor a,String ref,String locale,int version){
-  a.require("m37:activate");
+  a.requireAny("m37:activate",SETTINGS);
   store.scoped(a,()->{
    var rows=jdbc.queryForList("SELECT created_by FROM medicuria_operations.notification_templates WHERE cell_id=? AND facility_id=? "+
     "AND template_ref=? AND locale=? AND version=? FOR UPDATE",a.cell(),a.facility(),ref,locale,version);
    if(rows.isEmpty())throw new WorkflowViolation("not_found");
-   if(a.actor().equals(rows.getFirst().get("created_by")))throw new WorkflowViolation("maker_checker_required");
+   if(a.actor().equals(rows.getFirst().get("created_by"))&&!oneMay(a,"message_texts_need_second_person"))throw new WorkflowViolation("maker_checker_required");
    jdbc.update("UPDATE medicuria_operations.notification_templates SET active=false WHERE cell_id=? AND facility_id=? "+
     "AND template_ref=? AND locale=? AND active",a.cell(),a.facility(),ref,locale);
-   jdbc.update("UPDATE medicuria_operations.notification_templates SET active=true WHERE cell_id=? AND facility_id=? "+
-    "AND template_ref=? AND locale=? AND version=?",a.cell(),a.facility(),ref,locale,version);
+   jdbc.update("UPDATE medicuria_operations.notification_templates SET active=true,activated_by=? WHERE cell_id=? AND facility_id=? "+
+    "AND template_ref=? AND locale=? AND version=?",a.actor(),a.cell(),a.facility(),ref,locale,version);
    return Boolean.TRUE;
   });
  }

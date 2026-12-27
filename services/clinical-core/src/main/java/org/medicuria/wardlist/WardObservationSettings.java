@@ -6,7 +6,10 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.*;
 import java.util.regex.Pattern;
+import org.medicuria.safety.SafetyAudit;
 import org.medicuria.security.TrustedAccessContext;
+import org.medicuria.workflowrules.WorkflowRule;
+import org.medicuria.workflowrules.WorkflowRules;
 
 /**
  * M04 ward settings (V821/R821): hours between nursing rounds, when a task is late, observation thresholds and two bed rules, facility settings
@@ -80,7 +83,9 @@ public final class WardObservationSettings {
   checkRead(a);
   UUID t=a.tenantId(),f=a.facilityId();
   Map<String,Object> res=new LinkedHashMap<>();
-  res.put("values",defaults());res.put("defaults",defaults());res.put("version",0L);res.put("approvedBy",null);res.put("approvedAt",null);
+  // Two values apply only once the hospital approved a version: until then no round is late and the task's own rule decides. The answer says so instead of showing a default nobody uses.
+  Map<String,Object> now=defaults();now.put("roundHours",null);now.put("taskLateMinutes",null);
+  res.put("values",now);res.put("defaults",defaults());res.put("version",0L);res.put("approvedBy",null);res.put("approvedAt",null);
   List<Map<String,Object>> bounds=new ArrayList<>();
   for(Bound b:NUMBERS){Map<String,Object> m=new LinkedHashMap<>();m.put("name",b.name());m.put("min",b.min());m.put("max",b.max());bounds.add(m);}
   res.put("bounds",bounds);
@@ -167,11 +172,13 @@ public final class WardObservationSettings {
    if(r.getBoolean(2))throw new Refused("stale_revision");
    author=r.getObject(1,UUID.class);
   }
-  if(author.equals(a.actorId()))throw new Refused("self_approval");
+  boolean alone=author.equals(a.actorId());
+  if(alone&&WorkflowRules.on(c,a,WorkflowRule.WARD_LIMITS_SECOND_PERSON))throw new Refused("self_approval");
   long v=next(c,a);
   try(PreparedStatement s=ps(c,"INSERT INTO adt_ward_observation_settings(tenant_id,facility_id,version,command_id,kind,refers_version,reason_code,proposed_by,changed_by,changed_at) VALUES(?,?,?,?,?,?,?,?,?,?)",
     a.tenantId(),a.facilityId(),v,command,kind,proposalVersion,reasonCode,author,a.actorId(),now)){s.executeUpdate();}
   outbox(c,a,v,"APPROVED".equals(kind)?"ward.settings_approved":"ward.settings_declined",command);
+  if(alone)SafetyAudit.record(c,a,null,"M04","settings.ward_limits_one_person",command,"STAFF-JOB-RIGHT","OK",null);
   return new Outcome(false,v);
  }
 }

@@ -43,7 +43,14 @@ const PEOPLE = [
   ["jobnurse2", "SYNK-040", "Nurse Colleague"], ["jobpharmacist2", "SYNK-041", "Pharmacist Colleague"], ["jobradiologist2", "SYNK-042", "Radiologist Colleague"],
   ["jobinsuranceofficer", "SYNK-043", "Insurance officer"], ["jobinsuranceofficer2", "SYNK-044", "Insurance officer Head"],
   ["midwife", "SYNK-045", "Midwife"], ["recoverynurse", "SYNK-046", "Recovery nurse"], ["sterilisationtech", "SYNK-047", "Sterilisation technician"],
+  // The demo sign-ins for hospital titles (init/demo-titles.catalog); left out below on a stack that does not have them.
+  ["titleantenatalmidwife", "SYNK-048", "Midwife, antenatal care"], ["titlegynaecologist", "SYNK-049", "Gynaecologist"], ["titlepaediatrician", "SYNK-050", "Paediatrician"],
+  ["titlecardiologist", "SYNK-051", "Cardiologist"], ["titledermatologist", "SYNK-052", "Dermatologist"], ["titlerheumatologist", "SYNK-053", "Rheumatologist"], ["titledentist", "SYNK-054", "Dentist"],
+  ["titlegeneralpractitioner", "SYNK-055", "General practitioner"], ["titleemergencydoctor", "SYNK-056", "Emergency doctor"], ["titlestudentdoctor", "SYNK-057", "Student doctor"],
+  ["titlesurfacetechnician", "SYNK-058", "Surface technician"], ["titlecustomerservice", "SYNK-059", "Customer service"],
 ].map(([persona, staffNumber, family]) => ({persona, staffNumber, given: "Staff", family}));
+for (const p of [...PEOPLE].filter(p => p.persona.startsWith("title")))
+  if (!await signIn(p.persona).then(() => true, () => false)) { PEOPLE.splice(PEOPLE.indexOf(p), 1); console.log(`${p.persona}: no such sign-in on this stack, left out`); }
 
 let failed = 0;
 const must = (r, what) => { if (!r.ok) throw new Error(`${what}: HTTP ${r.status} ${JSON.stringify(r.data).slice(0, 240)}`); return r.data; };

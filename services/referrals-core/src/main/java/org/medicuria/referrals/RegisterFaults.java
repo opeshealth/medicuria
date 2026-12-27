@@ -25,7 +25,9 @@ final class RegisterFaults{
   final String title;
   Kind(String title){this.title=title;}
  }
- record Fault(Kind kind,UUID id,UUID caseId){}
+ record Fault(Kind kind,UUID id,UUID caseId,boolean referral){
+  Fault(Kind kind,UUID id,UUID caseId){this(kind,id,caseId,false);}
+ }
  private static final System.Logger LOG=System.getLogger(RegisterFaults.class.getName());
  private final ReferralStore store;private final JdbcTemplate jdbc;private final RegisterReminderRelay.Inbox inbox;private final UUID serviceActor;private final Duration late;private final Clock clock;
  private final Set<UUID> told=ConcurrentHashMap.newKeySet();
@@ -55,16 +57,16 @@ final class RegisterFaults{
  }
  static Map<String,Object> message(Fault f,UUID command){
   return Map.of("recordType","MESSAGE","commandId",command.toString(),"fields",Map.of("title",f.kind().title,"recipientRef","role:HOSPITAL_MANAGEMENT",
-   "templateRef","HAND_OFF_UNDELIVERED","channel","internal","severity","HIGH","escalationRef","m16:register/"+f.caseId()));
+   "templateRef","HAND_OFF_UNDELIVERED","channel","internal","severity","HIGH","escalationRef",(f.referral()?"m16:referral/":"m16:register/")+f.caseId()));
  }
  private List<Fault> faults(RegisterReminderRelay.Scope s){
   Instant now=clock.instant();
   Timestamp recent=Timestamp.from(now.minus(RECENT)),waited=Timestamp.from(now.minus(late));
   return store.scoped(new Actor(serviceActor,s.cell(),s.facility(),Set.of()),()->jdbc.query(
-   "SELECT CASE state WHEN 'PENDING' THEN 'TRANSPORT_WAITS' ELSE 'TRANSPORT_REFUSED' END AS kind,id,case_id,created_at FROM medicuria_referral.register_handoffs "+
+   "SELECT CASE state WHEN 'PENDING' THEN 'TRANSPORT_WAITS' ELSE 'TRANSPORT_REFUSED' END AS kind,id,case_id,created_at,false AS referral FROM medicuria_referral.register_handoffs "+
    "WHERE cell_id=? AND facility_id=? AND created_at>? AND (state='DEAD_LETTERED' OR state='PENDING' AND created_at<?) UNION ALL "+
-   "SELECT 'REMINDER_REFUSED',id,case_id,created_at FROM medicuria_referral.register_reminders WHERE cell_id=? AND facility_id=? AND created_at>? AND state='DEAD_LETTERED' "+
+   "SELECT 'REMINDER_REFUSED',id,COALESCE(case_id,referral_id),created_at,referral_id IS NOT NULL FROM medicuria_referral.register_reminders WHERE cell_id=? AND facility_id=? AND created_at>? AND state='DEAD_LETTERED' "+
    "ORDER BY created_at DESC,id LIMIT 100",
-   (r,n)->new Fault(Kind.valueOf(r.getString(1)),r.getObject(2,UUID.class),r.getObject(3,UUID.class)),s.cell(),s.facility(),recent,waited,s.cell(),s.facility(),recent));
+   (r,n)->new Fault(Kind.valueOf(r.getString(1)),r.getObject(2,UUID.class),r.getObject(3,UUID.class),r.getBoolean(5)),s.cell(),s.facility(),recent,waited,s.cell(),s.facility(),recent));
  }
 }

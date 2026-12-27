@@ -257,6 +257,16 @@ final class NursingHandoverPgIntegrationTest {
   assertEquals("synthetic situation",f.str("SELECT situation FROM nursing_handovers WHERE handover_id=?",h.handoverId()));
  }
 
+ /** A change of the escalation hours leaves one audit row, with the person and the command that leads to the version; a refused change leaves none. */
+ @Test void aChangeOfTheEscalationHoursIsInTheAudit()throws Exception{
+  var f=fixture();var admin=f.who(Set.of("clinical:workflow_rules"));UUID done=UUID.randomUUID(),late=UUID.randomUUID();
+  assertEquals(1L,f.handovers(admin).changeSettings(admin,done,0L,6,"WARD_PRACTICE",f.now).get("version"));
+  refused("version_conflict",()->f.handovers(admin).changeSettings(admin,late,0L,8,"WARD_PRACTICE",f.now));
+  assertEquals(1L,f.count("SELECT count(*) FROM nursing_audit_chain WHERE command_id=? AND actor_id=? AND operation='nursing_handover.settings_changed' AND aggregate_id=?",done,admin.actorId(),f.fac));
+  assertEquals("6 WARD_PRACTICE",f.str("SELECT s.unaccepted_escalation_hours||' '||s.reason_code FROM nursing_handover_settings s JOIN nursing_audit_chain a USING (tenant_id,facility_id,command_id) WHERE command_id=?",done));
+  assertEquals(0L,f.count("SELECT count(*) FROM nursing_audit_chain WHERE command_id=?",late));
+ }
+
  /** Reception certification: a handover note (Reception "Handover" page) is invisible to, and cannot be acknowledged from, another facility or tenant. */
  @Test void handoverNotesAreRefusedAcrossFacilitiesAndTenants()throws Exception{
   var f=fixture();var sender=f.who();var receiver=f.who();

@@ -8,9 +8,10 @@ import { mx, seg } from '../../../medicuria/gateway';
 import { heldBy, tokenPermissions } from '../../../medicuria/permissions';
 import { getSession } from '../../../shell/session';
 import { actOnUnit, decideLab, getPolicies, getReceivers, listLabResults, recordLab, type PolicyRow } from '../../../bloodBank/api';
+import { offerNow, pastValidity, readOffer, readRequiredTests, START_TESTS, type Named } from '../../../bloodBank/options';
 import type { Bi } from '../../spec';
 import type { Ctx, DocWire, FormWire, HomeWire, Lang, Option, ScreenMap, Tone, Values, WireField, WireRow } from '../types';
-import { hospitalInstant, join, num, showDate, showSex, stepKey } from '../util';
+import { hospitalDateTime, hospitalInstant, join, num, showDate, showSex, stepKey } from '../util';
 import {
   NO_PROFILE, WAITS_PAYMENT, YES_NO, digits, home, instant, label, n, notFuture, nowTyped, only, pack, patientNames, payment, rawOf, reasonCode, REASON_CHECK, s, say, sent, staffNames, status, stop, tick, unpack, when, whole, words, type R,
 } from './common';
@@ -52,6 +53,9 @@ export const checkedReadBack = (kind: unknown, typed: unknown, recorded: unknown
 const isUnit = (r: WireRow) => !!rawOf(r).unitId;
 const inState = (...states: string[]) => (r: WireRow) => isUnit(r) && states.includes(s(rawOf(r).state));
 
+/** Kept longer than the hospital's reservation time (the service's own clock): said on the unit; a person frees it, nothing does it alone. */
+const holdEnded = (x: R) => s(x.state) === 'RESERVED' && resv(x).holdEnded === true;
+const HOLD_ENDED: { label: Bi; tone: Tone } = { label: 'Reservation ended|Réservation terminée', tone: 'warn' };
 const toTest = (x: R) => s(x.state) === 'RECEIVED' && n(x.screeningResults) === 0;
 const unitTags = (x: R) => [
   ...(s(x.state) === 'AVAILABLE' && x.expired !== true ? ['Available'] : []), ...(toTest(x) ? ['To test'] : []), ...(['QUARANTINED', 'RETURNED', 'RECEIVED'].includes(s(x.state)) ? ['Held'] : []), ...(x.expiringSoon === true || x.expired === true ? ['Expiring'] : []),
@@ -62,7 +66,7 @@ async function unitRows(xs: R[], ctx: Ctx): Promise<WireRow[]> {
     const st = s(x.state) === 'RECEIVED' && n(x.screeningResults) > 0 ? TESTED : UNIT[s(x.state)] ?? UNIT.RECEIVED, who = resv(x).patientRef ? name(resv(x).patientRef) : '', last = ['ADMINISTERED', 'DISCARDED'].includes(s(x.state));
     return {
       id: s(x.unitId), title: `${s(x.groupCode)} · ${say(label(PRODUCT, x.productCode), ctx.lang)}`, sub: join(s(x.unitRef), who, `${say('expires|périme', ctx.lang)} ${showDate(s(x.expiresAt), ctx.lang)}`),
-      status: resv(x).reactionOpen === true ? { label: 'Reaction reported|Réaction signalée', tone: 'bad' } : x.expired === true && !last ? { label: 'Expired|Périmée', tone: 'bad' } : x.expiringSoon === true && s(x.state) === 'AVAILABLE' ? { label: 'Expires soon|Bientôt périmée', tone: 'warn' } : x.paymentHolds === true && s(x.state) === 'RESERVED' ? WAITS_PAYMENT : { label: st[0], tone: st[1] },
+      status: resv(x).reactionOpen === true ? { label: 'Reaction reported|Réaction signalée', tone: 'bad' } : x.expired === true && !last ? { label: 'Expired|Périmée', tone: 'bad' } : x.expiringSoon === true && s(x.state) === 'AVAILABLE' ? { label: 'Expires soon|Bientôt périmée', tone: 'warn' } : holdEnded(x) ? HOLD_ENDED : x.paymentHolds === true && s(x.state) === 'RESERVED' ? WAITS_PAYMENT : { label: st[0], tone: st[1] },
       tags: unitTags(x),
       facts: [
         ['Unit number|Numéro de poche', s(x.unitRef)], ['Group|Groupe', s(x.groupCode)], ['Product|Produit', say(label(PRODUCT, x.productCode), ctx.lang)], ['Patient', who], ['State|État', say(st[0], ctx.lang)], ['Expires|Péremption', when(x.expiresAt, ctx.lang)],
@@ -126,27 +130,34 @@ const answer = (title?: Bi): FormWire => ({
 const inDays = (days: number) => nowTyped(new Date(Date.now() + days * 86_400_000));
 const accepted = (p: PolicyRow[]) => { const c = new Set(p.filter((x) => x.kind === 'COMPATIBILITY').map((x) => s(x.crossmatchAcceptedResult)).filter(Boolean)); return c.size === 1 ? [...c][0] : 'COMPATIBLE'; };
 const COMPAT: Bi[] = ['Compatible', 'Incompatible'];
+/** Does the end written on the form pass the hospital's days, where the hospital only warns? */
+const sampleLate = (v: Values) => offerNow().sampleAfterValidity === 'WARN' && pastValidity(hospitalDateTime(v[4] ?? ''));
 const crossmatch: FormWire = { needs: ['m15:intake'],
-  note: 'Another person checks this before the unit can be set aside. Without a unit, only the patient’s group is recorded.|Une autre personne vérifie avant que la poche soit réservée. Sans poche, seul le groupe du patient est enregistré.',
+  note: 'This is checked before the unit can be set aside. Without a unit, only the patient’s group is recorded.|Une vérification est faite avant que la poche soit réservée. Sans poche, seul le groupe du patient est enregistré.',
   fields: [
     { ...unitPick('Unit number|Numéro de poche', 'AVAILABLE'), req: false }, { l: 'Patient’s group|Groupe du patient', ty: 'select', req: true, o: GROUPS }, { l: 'Result|Résultat', ty: 'select', req: true, o: COMPAT, when: (v) => !!v[0] },
     { l: 'Blood sample number|Numéro de l’échantillon de sang', ty: 'text', req: true }, { l: 'Sample valid until|Échantillon valable jusqu’à', ty: 'datetime', req: true },
+    // Later than the hospital's days: said here, and the service refuses it only where the hospital chose that (never for an emergency request).
+    { l: 'Longer than this hospital’s days for a sample: why it can still be used|Au-delà des jours prévus par l’hôpital : pourquoi l’échantillon peut encore servir', ty: 'textarea', when: (v) => sampleLate(v) },
   ],
-  initial: () => ({ 4: inDays(3) }),
-  check: (v) => refOk(v[3]),
+  // The hospital's setting blood_sample_validity_days; another end can be written.
+  initial: async () => ({ 4: inDays((await readOffer()).sampleValidityDays) }),
+  check: (v, _, row) => [...refOk(v[3]), ...(sampleLate(v) && s(rawOf(row).urgency) !== 'EMERGENCY' && (v[5] ?? '').trim().length < 3 ? ['The sample is used longer than this hospital’s days. Write why it can still be used.|L’échantillon est utilisé au-delà des jours prévus. Écrivez pourquoi il peut encore servir.'] : [])],
   async submit({ values: v, row, key, ctx }) {
-    const patientRef = s(rawOf(row).patientId), [unitId] = unpack(v[0]), sampleRef = code(v[3]), validUntil = instant(v[4], ctx.lang), mine = group(v[1]);
+    const patientRef = s(rawOf(row).patientId), [unitId] = unpack(v[0]), sampleRef = code(v[3]), validUntil = instant(v[4], ctx.lang), mine = group(v[1]), longer = (v[5] ?? '').replace(/\s+/g, ' ').trim().slice(0, 300), why = longer.length >= 3 ? { pastValidityReason: longer } : {};
     const [known, policies] = await Promise.all([listLabResults(), getPolicies()]);
     const live = known.filter((x) => x.kind === 'GROUPING' && x.patientRef === patientRef && ['RECORDED', 'VERIFIED'].includes(x.status) && Date.parse(x.validUntil) > Date.now());
     if (live.some((x) => group(x.groupCode) !== mine)) stop('Another group is already recorded for this patient. Stop and test a new sample.|Un autre groupe est déjà enregistré pour ce patient. Arrêtez et testez un nouvel échantillon.', ctx.lang);
     // The group is kept once: an entry sent again finds it and goes on to the crossmatch.
-    if (!live.length) await recordLab({ kind: 'GROUPING', patientRef, groupCode: mine, sampleRef, validUntil }, stepKey(key, 1));
-    if (!unitId) return sent('Group recorded. Ask another person for the second check.|Groupe enregistré. Demandez le double contrôle à une autre personne.');
-    await recordLab({ kind: 'CROSSMATCH', patientRef, unitId, resultCode: v[2] === 'Compatible' ? accepted(policies) : 'INCOMPATIBLE', sampleRef, validUntil }, key);
-    return sent('Recorded. Ask another person for the second check.|Enregistré. Demandez le double contrôle à une autre personne.');
+    if (!live.length) await recordLab({ kind: 'GROUPING', patientRef, groupCode: mine, sampleRef, validUntil, ...why }, stepKey(key, 1));
+    if (!unitId) return sent('Group recorded. It must now be checked.|Groupe enregistré. Il doit maintenant être vérifié.');
+    await recordLab({ kind: 'CROSSMATCH', patientRef, unitId, resultCode: v[2] === 'Compatible' ? accepted(policies) : 'INCOMPATIBLE', sampleRef, validUntil, ...why }, key);
+    return sent('Recorded. It must now be checked.|Enregistré. Le résultat doit maintenant être vérifié.');
   },
 };
-const secondCheck: FormWire = { needs: ['m15:screen_review'],
+/** The reviewer, or a qualified colleague: the service refuses the colleague where the hospital switched that off (blood_second_check_by_colleague). */
+const CHECKER = ['m15:screen_review', 'm15:second_check'];
+const secondCheck: FormWire = { needs: CHECKER,
   fields: [
     {
       l: 'Result to check|Résultat à vérifier', ty: 'select', req: true, options: async (ctx) => {
@@ -172,6 +183,12 @@ const secondCheck: FormWire = { needs: ['m15:screen_review'],
 const setAside: FormWire = { needs: ['m15:reserve'],
   title: 'Set a unit aside|Réserver une poche', submitLabel: 'Set aside|Réserver', note: 'The group and the crossmatch must be checked first.|Le groupe et la compatibilité doivent d’abord être vérifiés.', fields: [unitPick('Unit|Poche', 'AVAILABLE')],
   async submit({ values: v, row, key }) { const [unitId, version] = unpack(v[0]); await actOnUnit({ unitId, version: Number(version) }, { action: 'RESERVE', patientRef: s(rawOf(row).patientId), requestRef: s(row?.id) }, key); return sent('Unit set aside for this patient.|Poche réservée pour ce patient.'); },
+};
+
+const freeUnit: FormWire = { needs: ['m15:reserve'],
+  title: 'Free this unit|Libérer cette poche', submitLabel: 'Free|Libérer', note: 'The reservation time of the hospital has passed. The unit goes back to stock and is no longer kept for this patient.|Le délai de réservation de l’hôpital est dépassé. La poche revient en stock et n’est plus gardée pour ce patient.',
+  fields: [tick('The patient no longer needs this unit|Le patient n’a plus besoin de cette poche')],
+  async submit({ row, key }) { await actOnUnit({ unitId: s(row?.id), version: n(rawOf(row).version) }, { action: 'RELEASE_RESERVATION' }, key); return sent('Unit back in stock.|Poche remise en stock.'); },
 };
 
 // ---------------------------------------------------------------- issue, return, reaction
@@ -232,23 +249,32 @@ const investigate = (title?: Bi): FormWire => ({
 // ---------------------------------------------------------------- units
 /** The hospital's own screening rules for a product: which code of each test means "good". */
 const TESTS: [string, RegExp][] = [['HIV', /HIV|VIH/], ['HBSAG', /HBS|HBV|HEP.*B/], ['HCV', /HCV|HEP.*C/], ['SYPHILIS', /SYPH|TPHA|VDRL|RPR/]];
-export function screeningCodes(policies: PolicyRow[], product: string): { test: string; good: string }[] {
+export function screeningCodes(policies: PolicyRow[], product: string, required: readonly Named[] = START_TESTS): { test: string; good: string }[] {
   const rules = policies.filter((p) => p.kind === 'SCREENING').map((p) => /^(\S+) · (.+) = (\S+)$/.exec(p.label)).filter((m): m is RegExpExecArray => !!m && m[1] === product);
-  return TESTS.map(([test, like]) => { const r = rules.find((m) => m[2] === test) ?? rules.find((m) => like.test(m[2])); return { test: r?.[2] ?? test, good: r?.[3] ?? 'NEGATIVE' }; });
+  return required.map(({ code: test }) => {
+    const like = TESTS.find(([k]) => k === test)?.[1], r = rules.find((m) => m[2] === test) ?? (like && rules.find((m) => like.test(m[2])));
+    return { test: r?.[2] ?? test, good: r?.[3] ?? 'NEGATIVE' };
+  });
 }
 const badOf = (good: string) => (/^NON[-_ ]?REACTIVE$/.test(good) ? 'REACTIVE' : 'POSITIVE');
 const NEG: Bi[] = ['Negative|Négatif', 'Positive|Positif'];
+const GROUP_FIELD: WireField = { l: 'Blood group|Groupe', ty: 'select', req: true, o: GROUPS };
+/** One question for each test the hospital requires (blood_screening_tests_required). An answer carries its own test, so it can never be sent for another. */
+const testFields = (tests: readonly Named[]): WireField[] => [GROUP_FIELD, ...tests.map((t): WireField => ({
+  l: t.en === t.fr ? t.en : `${t.en}|${t.fr}`, ty: 'select', req: true, options: async (ctx) => NEG.map((o) => ({ value: pack(t.code, o.split('|')[0]), label: say(o, ctx.lang) })),
+}))];
 const testUnit: FormWire = { needs: ['m15:intake'],
   note: 'Another person approves the unit after this.|Une autre personne valide ensuite la poche.',
-  fields: [{ l: 'Blood group|Groupe', ty: 'select', req: true, o: GROUPS }, { l: 'HIV|VIH', ty: 'select', req: true, o: NEG }, { l: 'Hepatitis B|Hépatite B', ty: 'select', req: true, o: NEG }, { l: 'Hepatitis C|Hépatite C', ty: 'select', req: true, o: NEG }, { l: 'Syphilis', ty: 'select', req: true, o: NEG }],
+  fields: testFields(START_TESTS), fieldsRead: async () => testFields(await readRequiredTests()),
   check: (v, _, row) => (group(v[0]) === group(rawOf(row).groupCode) ? [] : ['This is not the group written for the unit. Hold the unit and test it again.|Ce n’est pas le groupe inscrit pour la poche. Mettez-la en attente et refaites le test.']),
   async submit({ values: v, row, key }) {
-    const codes = screeningCodes(await getPolicies(), s(rawOf(row).productCode));
-    await act(s(row?.id), n(rawOf(row).version), { action: 'RECORD_SCREENING', results: codes.map((c, i) => ({ testCode: c.test, resultCode: v[i + 1] === 'Negative' ? c.good : badOf(c.good) })) }, key);
-    return sent(['1', '2', '3', '4'].some((i) => v[i] === 'Positive') ? 'Results recorded. Do not use this unit.|Résultats enregistrés. N’utilisez pas cette poche.' : 'Results recorded. Another person now approves the unit.|Résultats enregistrés. Une autre personne valide la poche.');
+    const answers = Object.keys(v).filter((i) => i !== '0' && v[i]).map((i) => { const [test, found] = unpack(v[i]); return found ? { test, found } : { test: START_TESTS[Number(i) - 1].code, found: v[i] }; });
+    const codes = screeningCodes(await getPolicies(), s(rawOf(row).productCode), answers.map((a) => ({ code: a.test, en: a.test, fr: a.test })));
+    await act(s(row?.id), n(rawOf(row).version), { action: 'RECORD_SCREENING', results: codes.map((c, i) => ({ testCode: c.test, resultCode: answers[i].found === 'Negative' ? c.good : badOf(c.good) })) }, key);
+    return sent(answers.some((a) => a.found !== 'Negative') ? 'Results recorded. Do not use this unit.|Résultats enregistrés. N’utilisez pas cette poche.' : 'Results recorded. Another person now approves the unit.|Résultats enregistrés. Une autre personne valide la poche.');
   },
 };
-const approve: FormWire = { needs: ['m15:screen_review'],
+const approve: FormWire = { needs: CHECKER,
   title: 'Approve the unit|Valider la poche', submitLabel: 'Approve|Valider', note: 'A unit with a positive result is held by itself.|Une poche avec un résultat positif est mise en attente automatiquement.',
   fields: [tick('I checked the group and the test results|J’ai vérifié le groupe et les résultats'), { l: 'Fridge|Réfrigérateur', ty: 'select', req: true, options: storage, hint: 'No choice here: the hospital has not listed its blood fridges yet. The head of the blood bank does it on a computer.|Aucun choix ici : l’hôpital n’a pas encore inscrit ses réfrigérateurs à sang. Le responsable de la banque de sang le fait sur un ordinateur.' }],
   async submit({ values: v, row, key }) {
@@ -402,6 +428,7 @@ const EMPTY: Bi = 'No blood unit in the bank.|Aucune poche dans la banque.';
 const unitList = { load: async (ctx: Ctx) => unitRows(soonest(await unitsIn()), ctx), empty: EMPTY };
 /** Steps of a unit that the drawing has no button for, offered only in the state they belong to. */
 const unitSteps = {
+  'Free this unit|Libérer cette poche': { ...freeUnit, when: (r: WireRow) => isUnit(r) && holdEnded(rawOf(r)) },
   'Approve the unit|Valider la poche': { ...approve, when: (r: WireRow) => inState('RECEIVED')(r) && n(rawOf(r).screeningResults) > 0 },
   'Decide on the returned unit|Décider pour la poche rapportée': { ...decideReturn, when: inState('RETURNED') },
 };
@@ -415,7 +442,7 @@ const crossmatchPage: ScreenMap[string] = {
     }, empty: 'No blood request and no unit set aside.|Aucune demande de sang ni poche réservée.',
   },
   rowActions: {
-    ...NO_PROFILE, 'Record crossmatch': { ...crossmatch, when: isRequest(...OPEN) }, 'Set a unit aside|Réserver une poche': { ...setAside, when: isRequest(...OPEN) }, 'Issue the unit|Délivrer la poche': { ...issue, title: 'Issue the unit|Délivrer la poche', when: inState('RESERVED') }, 'Unit came back unused|Poche rapportée': { ...cameBack, title: 'Unit came back unused|Poche rapportée', when: inState('ISSUED') },
+    ...NO_PROFILE, 'Record crossmatch': { ...crossmatch, when: isRequest(...OPEN) }, 'Set a unit aside|Réserver une poche': { ...setAside, when: isRequest(...OPEN) }, 'Issue the unit|Délivrer la poche': { ...issue, title: 'Issue the unit|Délivrer la poche', when: inState('RESERVED') }, 'Unit came back unused|Poche rapportée': { ...cameBack, title: 'Unit came back unused|Poche rapportée', when: inState('ISSUED') }, 'Free this unit|Libérer cette poche': unitSteps['Free this unit|Libérer cette poche'],
     'Report a reaction|Signaler une réaction': { ...reaction, title: 'Report a reaction|Signaler une réaction', when: (r) => inState('ADMINISTERED')(r) && resv(rawOf(r)).reactionOpen !== true }, 'Blood issue slip': { ...slip, when: isUnit }, 'Decide on the returned unit|Décider pour la poche rapportée': unitSteps['Decide on the returned unit|Décider pour la poche rapportée'],
   },
 };
@@ -475,7 +502,7 @@ export const BLOOD: ScreenMap = {
 };
 
 /** Only the second person approves units and checks results: nobody else is told that such work waits for them. */
-const mayCheck = async () => (tokenPermissions(await getToken().catch(() => null)) ?? heldBy(getSession())).includes('m15:screen_review');
+const mayCheck = async () => { const held = tokenPermissions(await getToken().catch(() => null)) ?? heldBy(getSession()); return CHECKER.some((p) => held.includes(p)); };
 const lines: Parameters<typeof home>[0] = [
   async () => [{ label: 'Reactions to review|Réactions à examiner', count: (await get('open-reactions')).length, screen: 'w-bb-safety', tone: 'bad' }],
   async () => [{ label: 'New blood requests|Nouvelles demandes de sang', count: (await requests()).filter((x) => s(x.status) === 'REQUESTED').length, screen: 'w-bb-requests', tone: 'warn' }],

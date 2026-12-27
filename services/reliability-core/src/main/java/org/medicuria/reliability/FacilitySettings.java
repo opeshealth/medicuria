@@ -28,19 +28,22 @@ public class FacilitySettings {
   SettingSpec.number("backup_full_interval_hours","Hours between full backups","Heures entre deux sauvegardes complètes",24,1,720),
   // Backups a day or more apart start at this time of the hospital (LogicalBackupService.nextDue); the administrator's settings page shows it as a time.
   SettingSpec.number("backup_night_minute","Start of the nightly backup (minutes after midnight, 120 = 02:00)","Début de la sauvegarde de nuit (minutes après minuit, 120 = 02:00)",120,0,1439),
-  SettingSpec.number("backup_auto_enabled","Automatic backups (1 = on, 0 = off)","Sauvegardes automatiques (1 = activées, 0 = désactivées)",1,0,1),
-  SettingSpec.number("backup_auto_verify","Automatic checking of each backup (1 = on, 0 = off)","Vérification automatique de chaque sauvegarde (1 = activée, 0 = désactivée)",1,0,1),
+  SettingSpec.number("backup_auto_enabled","Automatic backups","Sauvegardes automatiques",1,0,1),
+  SettingSpec.number("backup_auto_verify","Automatic checking of each backup","Vérification automatique de chaque sauvegarde",1,0,1),
   // Read by ServerWatch, which tells the administrator before the server stops.
-  SettingSpec.number("server_watch_enabled","Warn the administrator when the server needs attention (1 = on, 0 = off)","Prévenir l'administrateur quand le serveur demande une intervention (1 = activé, 0 = désactivé)",1,0,1),
+  SettingSpec.number("server_watch_enabled","Warn the administrator when the server needs attention","Prévenir l'administrateur quand le serveur demande une intervention",1,0,1),
   SettingSpec.number("disk_warn_free_pct","Disk warning when less than this share is free (%)","Alerte disque quand il reste moins de cette part libre (%)",20,1,90),
   SettingSpec.number("certificate_warn_days","Days before the server certificate ends to start warning","Jours avant la fin du certificat du serveur pour commencer à prévenir",30,1,365),
   SettingSpec.number("nightly_backup_max_age_hours","Hours without a new nightly backup set before a warning (0 = not used)","Heures sans nouvelle sauvegarde de nuit avant une alerte (0 = non utilisé)",30,0,720),
   SettingSpec.number("failover_takeover_seconds","Seconds without contact before the standby database takes over","Secondes sans contact avant que la base de secours prenne le relais",30,20,300),
   SettingSpec.number("failover_max_lag_kb","Most data (KB) the standby may be behind and still take over","Retard maximal (Ko) de la base de secours pour pouvoir prendre le relais",1024,0,1048576),
-  SettingSpec.number("failover_synchronous","Confirm every save on both database servers (1 = on, 0 = off)","Confirmer chaque enregistrement sur les deux serveurs de base de données (1 = activé, 0 = désactivé)",1,0,1),
+  SettingSpec.number("failover_synchronous","Confirm every save on both database servers","Confirmer chaque enregistrement sur les deux serveurs de base de données",1,0,1),
   // Read by the web speed alarm (apps/web/lib/speed-alarm.mjs), which times staff requests; see docs/operations/PERFORMANCE-TUNING.md.
   SettingSpec.number("speed_alarm_p95_ms","Speed alarm: 95% of requests within (ms) over 5 minutes","Alarme de lenteur : 95 % des requêtes en moins de (ms) sur 5 minutes",1000,100,60000),
-  SettingSpec.number("speed_alarm_repeat_minutes","Speed alarm: minutes before the same alarm is sent again","Alarme de lenteur : minutes avant de renvoyer la même alarme",30,5,1440));
+  SettingSpec.number("speed_alarm_repeat_minutes","Speed alarm: minutes before the same alarm is sent again","Alarme de lenteur : minutes avant de renvoyer la même alarme",30,5,1440),
+  // 1 = another person than its owner and the one who reported it (default), 0 = the same person may. Stamped on the row by the database (V611).
+  SettingSpec.number("incident_check_needs_second_person","A solved incident is confirmed by another person than the one who handled it (if not, the same person may)","Un incident résolu est confirmé par une autre personne que celle qui l’a traité (sinon, la même personne peut le faire)",1,0,1),
+  SettingSpec.number("backup_policy_needs_second_person","The backup objectives are approved by another person than the one who wrote them (if not, the same person may)","Les objectifs de sauvegarde sont approuvés par une autre personne que celle qui les a rédigés (sinon, la même personne peut le faire)",1,0,1));
  public record Change(Object value,Long expectedVersion,String reason){}
  private final Db db;
  public FacilitySettings(Db db){this.db=db;}
@@ -54,6 +57,8 @@ public class FacilitySettings {
   return out;
  }
  static long number(Map<String,Object> current,String key){return ((Number)current.get(key)).longValue();}
+ /** True when the hospital lets one person do both steps of this rule (its setting is 0). Call inside the scoped transaction. */
+ static boolean onePersonAllowed(Db db,String key){return number(current(db),key)==0;}
  static Thresholds thresholds(Map<String,Object> c){
   return new Thresholds(number(c,"latency_warn_ms"),number(c,"latency_crit_ms"),number(c,"error_rate_warn_pct"),number(c,"error_rate_crit_pct"),
    number(c,"saturation_warn_pct"),number(c,"saturation_crit_pct"),number(c,"backlog_warn"),number(c,"backlog_crit"));

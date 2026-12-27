@@ -29,8 +29,9 @@ import java.util.TreeMap;
  *   the bed row as DISCHARGED, so it comes from the confirmed encounter outcome. Any other end without a successor is OTHER.
  * - Census at an instant t: rows with assigned_at < t and (not released or released_at >= t). So per ward, and for the facility,
  *   opening + admissions + transfers in - transfers out - exits = closing, and at facility level transfers in and out cancel.
- * - Bed-days are EXACT TIME, not a midnight count: occupied = stay time inside the period / 24 h; available = time each bed was IN_SERVICE inside
- *   the period / 24 h (no configurable census hour exists in this service).
+ * - Bed-days follow the hospital's census method ({@link StatisticsAreas.Settings#censusMethod}). EXACT_TIME: occupied = stay time inside the period
+ *   / 24 h; available = time each bed was IN_SERVICE inside the period / 24 h. MIDNIGHT: the patients present, and the beds in service, at the end of
+ *   each day of the period that has ended. The names of the two figures say which method was used.
  */
 public final class InpatientArea implements StatArea {
  private static final String[] OUTCOMES={"DISCHARGED","LEFT_AGAINST_ADVICE","DECEASED","OTHER"};
@@ -86,6 +87,7 @@ public final class InpatientArea implements StatArea {
   Instant start=p.start(),cutoff=p.cutoff();
   Instant end=p.endExclusive().isAfter(cutoff)?cutoff:p.endExclusive();
   if(end.isBefore(start))end=start;
+  boolean midnight="MIDNIGHT".equals(settings.censusMethod());
   StatResult out=new StatResult(key(),p)
    .indicator("inpatient.opening_census","Inpatients at the start of the period","Patients hospitalisés au début de la période","COUNT","PEOPLE")
    .indicator("inpatient.admissions","Admissions (first placement in a bed; internal transfers are not admissions)","Admissions (première installation dans un lit ; les transferts internes ne sont pas des admissions)","COUNT","EVENTS")
@@ -93,8 +95,10 @@ public final class InpatientArea implements StatArea {
    .indicator("inpatient.transfers_out","Transfers out to another ward","Transferts sortants vers un autre service","COUNT","EVENTS")
    .indicator("inpatient.exits","Exits from hospital stay, by outcome","Sorties d'hospitalisation, par issue","COUNT","EVENTS")
    .indicator("inpatient.closing_census","Inpatients at the end of the period","Patients hospitalisés à la fin de la période","COUNT","PEOPLE")
-   .indicator("inpatient.occupied_bed_days","Occupied bed-days (computed from exact stay time)","Journées-lits occupées (calculées sur la durée exacte des séjours)","DAYS","BED_DAYS")
-   .indicator("inpatient.available_bed_days","Available bed-days (time each bed was in service)","Journées-lits disponibles (temps pendant lequel chaque lit était en service)","DAYS","BED_DAYS")
+   .indicator("inpatient.occupied_bed_days",midnight?"Occupied bed-days (patients present at midnight)":"Occupied bed-days (computed from exact stay time)",
+    midnight?"Journées-lits occupées (patients présents à minuit)":"Journées-lits occupées (calculées sur la durée exacte des séjours)","DAYS","BED_DAYS")
+   .indicator("inpatient.available_bed_days",midnight?"Available bed-days (beds in service at midnight)":"Available bed-days (time each bed was in service)",
+    midnight?"Journées-lits disponibles (lits en service à minuit)":"Journées-lits disponibles (temps pendant lequel chaque lit était en service)","DAYS","BED_DAYS")
    .indicator("inpatient.bed_occupancy_rate","Bed occupancy rate (occupied bed-days ÷ available bed-days)","Taux d'occupation des lits (journées-lits occupées ÷ journées-lits disponibles)","PERCENT","BED_DAYS")
    .indicator("inpatient.stays_ended","Hospital stays that ended in the period","Séjours hospitaliers terminés pendant la période","COUNT","VISITS")
    .indicator("inpatient.average_length_of_stay","Average length of stay, admission to final exit across transfers (days)","Durée moyenne de séjour, de l'admission à la sortie finale, transferts compris (jours)","DAYS","VISITS")
@@ -144,6 +148,8 @@ public final class InpatientArea implements StatArea {
    +"FROM h CROSS JOIN p JOIN ward_units w ON w.tenant_id=h.tenant_id AND w.facility_id=h.facility_id AND w.ward_id=h.ward_id "
    +"WHERE h.status='IN_SERVICE' AND h.f<p.e AND (h.t IS NULL OR h.t>p.s) GROUP BY w.ward_code",
    r->{Ward w=wards.computeIfAbsent(r.getString(1),k->new Ward());w.available=seconds(r,2);w.care=true;},start,end);
+
+  if(midnight)atMidnight(c,p,wards);
 
   // Hospital stays (one per encounter) whose last bed stay ended in the period; the ward is the ward of the final exit.
   query(c,"WITH enc AS (SELECT x.tenant_id,x.facility_id,x.encounter_id,min(x.assigned_at) a,max(x.released_at) r,(array_agg(x.bed_id ORDER BY x.released_at DESC,x.assigned_at DESC))[1] last_bed "
@@ -205,6 +211,26 @@ public final class InpatientArea implements StatArea {
   return out;
  }
 
+ /**
+  * Replaces the exact times by the midnight counts: per ward, the patients present and the beds in service at the end of each day of the period, added
+  * up. A day that has not ended at the cutoff is not counted yet. One person or bed at one midnight is one day.
+  */
+ private static void atMidnight(Connection c,StatPeriod p,Map<String,Ward> wards) throws SQLException {
+  for(Ward w:wards.values()){w.occupied=BigDecimal.ZERO;w.available=BigDecimal.ZERO;}
+  String nights="WITH n AS (SELECT t FROM (SELECT ((d::date+1)::timestamp AT TIME ZONE ?) t FROM generate_series(?::date,?::date,interval '1 day') d) x WHERE t<=?::timestamptz) ";
+  nights(c,p,nights+"SELECT w.ward_code,count(*) FROM n JOIN bed_assignments x ON x.assigned_at<n.t AND (x.released_at IS NULL OR x.released_at>=n.t) "+WARD_OF_X
+   +"WHERE "+NOT_ERROR+"GROUP BY w.ward_code",r->wards.computeIfAbsent(r.getString(1),k->new Ward()).occupied=DAY.multiply(r.getBigDecimal(2)));
+  nights(c,p,nights+",h AS (SELECT tenant_id,facility_id,ward_id,status,effective_from f,lead(effective_from) OVER (PARTITION BY tenant_id,facility_id,bed_id ORDER BY effective_from,history_id) u FROM ward_bed_service_history) "
+   +"SELECT w.ward_code,count(*) FROM n JOIN h ON h.status='IN_SERVICE' AND h.f<n.t AND (h.u IS NULL OR h.u>=n.t) "
+   +"JOIN ward_units w ON w.tenant_id=h.tenant_id AND w.facility_id=h.facility_id AND w.ward_id=h.ward_id GROUP BY w.ward_code",
+   r->wards.computeIfAbsent(r.getString(1),k->new Ward()).available=DAY.multiply(r.getBigDecimal(2)));
+ }
+ private static void nights(Connection c,StatPeriod p,String sql,Each each) throws SQLException {
+  try(PreparedStatement s=c.prepareStatement(sql)){
+   s.setQueryTimeout(15);s.setString(1,p.zone().getId());s.setObject(2,p.from());s.setObject(3,p.to());s.setTimestamp(4,Timestamp.from(p.cutoff()));
+   try(ResultSet r=s.executeQuery()){while(r.next())each.row(r);}
+  }
+ }
  /**
   * Admissions of the period (the same events as inpatient.admissions) by sex and by age on the local date of admission. Only groups that occur are
   * written. An admission with no recorded sex is in no sex row; it is counted in the quality figure inpatient.admissions_sex_not_recorded.

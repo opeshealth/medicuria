@@ -4,7 +4,10 @@ import java.sql.*;
 import java.time.Instant;
 import java.util.*;
 import org.medicuria.facility.BedOccupancyJdbc;
+import org.medicuria.safety.SafetyAudit;
 import org.medicuria.security.TrustedAccessContext;
+import org.medicuria.workflowrules.WorkflowRule;
+import org.medicuria.workflowrules.WorkflowRules;
 
 /**
  * M03 acuity policy governance on PostgreSQL (V035 + R036): versioned policy with maker-checker reviewed activation (reviewer differs from
@@ -99,31 +102,41 @@ public final class TriageAcuityPolicyJdbc implements TriageAcuityPolicy.Source {
    try(ResultSet r=s.executeQuery()){if(!r.next())throw new Refused("not_found");statusOut[0]=r.getString(1);return r.getObject(2,UUID.class);}
   }
  }
- /** Maker-checker activation; the previous ACTIVE version is retired atomically. */
+ /** Whether the person decides their own proposal; refused unless the hospital allows one person (rule triage.priority_policy_second_person, V1542). */
+ private static boolean decidesOwn(Connection c,TrustedAccessContext reviewer,UUID proposer)throws SQLException{
+  if(!proposer.equals(reviewer.actorId()))return false;
+  if(WorkflowRules.on(c,reviewer,WorkflowRule.TRIAGE_PRIORITY_POLICY_SECOND_PERSON))throw new Refused("maker_checker");
+  return true;
+ }
+ /** Says in the audit that one person proposed and decided, in the transaction of the decision. */
+ private static void onePerson(Connection c,TrustedAccessContext a)throws SQLException{
+  SafetyAudit.record(c,a,null,"M03","settings.acuity_policy_one_person",null,"STAFF-JOB-RIGHT","OK",null);
+ }
+ /** Activation by another person than the proposer, unless the hospital allows one person; the previous ACTIVE version is retired atomically. */
  public void activate(TrustedAccessContext reviewer,UUID policyId,String note,Instant now){
   need(reviewer,"triage:policy_review");
   tx(reviewer,c->{
    String[] st=new String[1];UUID proposer=proposerOf(c,policyId,st);
    if(!"PROPOSED".equals(st[0]))throw new Refused("policy_not_pending");
-   if(proposer.equals(reviewer.actorId()))throw new Refused("maker_checker");
+   boolean alone=decidesOwn(c,reviewer,proposer);
    exec(c,"UPDATE triage_acuity_policy_versions SET status='RETIRED',retired_by=?,retired_at=? WHERE status='ACTIVE'",reviewer.actorId(),now);
    if(exec(c,"UPDATE triage_acuity_policy_versions SET status='ACTIVE',reviewed_by=?,reviewed_at=?,review_note=? WHERE policy_id=? AND status='PROPOSED'",
       reviewer.actorId(),now,note==null||note.isBlank()?null:note.strip(),policyId)!=1)throw new Refused("policy_not_pending");
-   outbox(c,reviewer,policyId,"triage_acuity_policy.activated",UUID.randomUUID());
+   outbox(c,reviewer,policyId,"triage_acuity_policy.activated",UUID.randomUUID());if(alone)onePerson(c,reviewer);
    return null;
   });
  }
- /** Rejects a proposed policy with a note. Needs triage:policy_review; the proposer may not reject their own. */
+ /** Rejects a proposed policy with a note. Needs triage:policy_review; the proposer may reject their own only where the hospital allows one person. */
  public void reject(TrustedAccessContext reviewer,UUID policyId,String note,Instant now){
   need(reviewer,"triage:policy_review");
   if(note==null||note.isBlank()||note.length()>300)throw new Refused("review_note_required");
   tx(reviewer,c->{
    String[] st=new String[1];UUID proposer=proposerOf(c,policyId,st);
    if(!"PROPOSED".equals(st[0]))throw new Refused("policy_not_pending");
-   if(proposer.equals(reviewer.actorId()))throw new Refused("maker_checker");
+   boolean alone=decidesOwn(c,reviewer,proposer);
    if(exec(c,"UPDATE triage_acuity_policy_versions SET status='REJECTED',reviewed_by=?,reviewed_at=?,review_note=? WHERE policy_id=? AND status='PROPOSED'",
       reviewer.actorId(),now,note.strip(),policyId)!=1)throw new Refused("policy_not_pending");
-   outbox(c,reviewer,policyId,"triage_acuity_policy.rejected",UUID.randomUUID());
+   outbox(c,reviewer,policyId,"triage_acuity_policy.rejected",UUID.randomUUID());if(alone)onePerson(c,reviewer);
    return null;
   });
  }

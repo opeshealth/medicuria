@@ -192,7 +192,10 @@ const SECTION_SETTINGS:Record<string,{key:string;drawn:string;unit?:[string,stri
  recovery:[{key:"m14_consent_valid_days",drawn:"Record consent",unit:["days","jours"]},{key:"theatre_recovery_score_to_leave",drawn:"Recovery score needed to leave",unit:["/ 10","/ 10"]},
   {key:"theatre_consent_exception_confirm_hours",drawn:"Emergency consent exception confirmed within",unit:["hours","heures"]}],
  steril:[{key:"cssd_sterile_shelf_life_days",drawn:"Sterile shelf life",unit:["days","jours"]},{key:"cssd_set_max_pieces",drawn:"Number of pieces",unit:["pieces","pièces"]},
-  {key:"cssd_daily_test_required",drawn:"Daily test",choice:[["Yes","Oui"],["No","Non"]]}],
+  {key:"cssd_daily_test_required",drawn:"Daily test",choice:[["Yes","Oui"],["No","Non"]]},
+  // V1673: a hospital with one person in sterilisation may let the starter of a cycle release it.
+  {key:"cssd_release_needs_second_person",drawn:"Release or fail",choice:[["By a second person","Par une seconde personne"],["No second person","Sans seconde personne"]]},
+  {key:"recovery_handover_needs_second_person",drawn:"Hand over from recovery",choice:[["To a second person","À une seconde personne"],["No second person","Sans seconde personne"]]}],
 };
 /** The stored label explains the figures 1 and 0; the page offers the words themselves, so that explanation is left out. */
 const plainLabel=(s:string)=>s.replace(/\s*\(1 = [^)]*\)/g,"");
@@ -212,7 +215,7 @@ function M14SettingRows({section,lang}:{section:string;lang:Locale}){
  const dirty=rows.filter(r=>r.key in draft&&draft[r.key]!==shown(r));
  const save=async()=>{
   if(busy||!dirty.length)return;
-  if(why.trim().length<3){setMsg(lang==="fr"?"Donnez le motif du changement.":"Give the reason for the change.");return;}
+  if(why.trim().length<5){setMsg(lang==="fr"?"Donnez le motif du changement (5 caractères au moins).":"Give the reason for the change (at least 5 characters).");return;}
   setBusy(true);setMsg("");
   try{for(const r of dirty){const st=live(r.key)!;const raw=draft[r.key].trim();
     const value=r.time?(/^\d{1,2}:\d{2}$/.test(raw)?Number(raw.split(":")[0])*60+Number(raw.split(":")[1]):NaN):Number(raw);
@@ -246,7 +249,7 @@ function M14SettingRows({section,lang}:{section:string;lang:Locale}){
    <button type="button" className="button-secondary b" disabled={!dirty.length} onClick={()=>{setDraft({});setWhy("");}}><Undo2 aria-hidden="true"/><span>{w("Discard")}</span></button>
    <button type="button" className="button-primary b" disabled={!dirty.length||busy} onClick={()=>void save()}>{data.twoPerson?<Send aria-hidden="true"/>:<Check aria-hidden="true"/>}<span>{data.twoPerson?w("Send for approval"):(lang==="fr"?"Enregistrer":"Save changes")}</span></button></div>}
   {section==="steril"&&<div className="su-row"><div><b>{w("Rules")}</b><small>{w("These cannot be switched off.")}</small></div>
-   <ul className="fnote">{["WHO surgical safety checklist","Instrument, sponge and needle counts","A second person releases a steriliser load"].map(k=><li key={k}><ShieldCheck aria-hidden="true"/> {w(k)} · {w("Always on")}</li>)}</ul></div>}
+   <ul className="fnote">{["WHO surgical safety checklist","Instrument, sponge and needle counts",lang==="fr"?"Une charge dont l’indicateur est non conforme n’est jamais libérée":"A load with a failed indicator is never released"].map(k=><li key={k}><ShieldCheck aria-hidden="true"/> {w(k)} · {w("Always on")}</li>)}</ul></div>}
   {section==="steril"&&live("cssd_programmes")&&<ProgrammeRow st={live("cssd_programmes")!} lang={lang} canEdit={data.canEdit} twoPerson={!!data.twoPerson} reload={load}/>}
   {msg&&<p className="fnote" role="status">{msg}</p>}
  </div>;

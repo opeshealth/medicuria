@@ -4,6 +4,8 @@
   "module": "M20",
   "labelEn": "Who records the insurer’s answer to a request",
   "labelFr": "Qui enregistre la réponse de l’assureur à une demande",
+  "helpEn": "It decides who may write what the insurer answered to a request.",
+  "helpFr": "Ce choix décide qui peut inscrire la réponse de l’assureur à une demande.",
   "type": "enum",
   "default": "FINANCE_MANAGER",
   "options": [
@@ -27,6 +29,8 @@
   "module": "M30",
   "labelEn": "Who decides the clinical governance reviews",
   "labelFr": "Qui décide des revues de gouvernance clinique",
+  "helpEn": "It decides who gives the final answer on a clinical review. Whoever sent the review in never decides it.",
+  "helpFr": "Ce choix décide qui donne la réponse finale à une revue clinique. La personne qui l’a soumise n’en décide jamais.",
   "type": "enum",
   "default": "MEDICAL_DIRECTOR",
   "options": [
@@ -46,8 +50,10 @@
  {
   "key": "exposure_report_reader",
   "module": "M24",
-  "labelEn": "Who reads and treats blood exposure reports of staff: MEDICAL_DIRECTOR (medical director), HR (human resources) or EITHER",
-  "labelFr": "Qui lit et prend en charge les déclarations d’exposition au sang du personnel : MEDICAL_DIRECTOR (directeur médical), HR (ressources humaines) ou EITHER (l’un ou l’autre)",
+  "labelEn": "Who reads and treats blood exposure reports of staff",
+  "labelFr": "Qui lit et prend en charge les déclarations d’exposition au sang du personnel",
+  "helpEn": "It decides who receives a report of a needle injury or contact with blood. The injured person needs treatment within hours.",
+  "helpFr": "Ce choix décide qui reçoit le signalement d’une piqûre ou d’un contact avec du sang. La personne blessée doit être traitée en quelques heures.",
   "type": "TEXT",
   "default": "MEDICAL_DIRECTOR",
   "min": 2,
@@ -61,7 +67,8 @@
   "effect": "immediate",
   "approval": "two-person",
   "clinical": true,
-  "allowed": "Pattern MEDICAL_DIRECTOR|HR|EITHER",
+  "allowed": "The medical director, human resources, or either",
+  "allowedFr": "Le directeur médical, les ressources humaines, ou l’un des deux",
   "basis": "Owner, 24 December 2026: every decision is a configuration. A needle injury needs medicine within hours and until now no job could treat the report. MEDICAL_DIRECTOR is the holder of m24:exposure_treat, HR the holder of m24:staff_approve. Only blood exposure reports, never another health record of staff. The person exposed never treats their own report, every reading is recorded, and nobody opens the reports for themselves. The separate setting hr_occupational_health_visible_to_hr still decides whether human resources may see them. The database checks the same rule (V1555)."
  },
  {

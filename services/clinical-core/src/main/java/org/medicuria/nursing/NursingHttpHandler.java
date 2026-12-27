@@ -463,7 +463,7 @@ public final class NursingHttpHandler implements HttpHandler {
      case "planRule.changeSettings"->{
       allow(body,Set.of("commandId","expectedVersion","secondPerson","reasonCode"),Set.of());
       var res=new CarePlanSettings(conn,ref).change(a,uuid(body.get("commandId")),num(body,"expectedVersion"),bool(body,"secondPerson"),text(body,"reasonCode"),now);
-      send(x,res.replayed()?200:201,ok(Map.of("version",res.version(),"replay",res.replayed())),rid);}
+      send(x,res.waiting()?202:res.replayed()?200:201,ok(Map.of("version",res.version(),"replay",res.replayed(),"waiting",res.waiting())),rid);}
      case "remind.sweep"->{
       allow(body,Set.of("limit"),Set.of());
       var ids=new NursingTaskReminders(conn::open,ref).remindDue(a,(int)Math.min(1000,num(body,"limit")),now);

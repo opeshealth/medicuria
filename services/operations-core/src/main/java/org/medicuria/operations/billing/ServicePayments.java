@@ -33,6 +33,8 @@ public class ServicePayments implements ServicePaymentGate {
  static final String SESSIONS_WAIT="specialty_sessions_wait_for_payment";
  /** The M19 settings that make a service of this database wait for its payment (V1336 reads the same ones). */
  private static final Map<String,String> WAITS=Map.of(PROCEDURE,"procedures_wait_for_payment",TRANSFUSION,"transfusions_wait_for_payment",AMBULANCE,"trips_wait_for_payment");
+ /** 1 (as shipped): a transfer or mobile payment the cashier recorded lets the service go on, and is checked afterwards. 0: the service waits for that check. */
+ static final String TRANSFER_SETTING="services_accept_unverified_transfer";
  static final int MOST=100;
  private final BillingCore core;
  private final PaymentClearance clearance;
@@ -92,11 +94,13 @@ public class ServicePayments implements ServicePaymentGate {
     "WHERE b.cell_id=? AND b.facility_id=? AND b.source_kind=? AND b.status<>'VOID' AND b.cancel_outcome IS DISTINCT FROM 'REMOVED' AND (b.source_ref=ANY(?::uuid[]) OR b.prescription_ref=ANY(?::uuid[]))",
     a.cell(),a.facility(),KINDS.get(kind)[0],ids,ids);
   Map<UUID,String> accounts=new HashMap<>();
+  boolean strict=!rows.isEmpty()&&FacilitySettingValues.number(core.jdbc,a.cell(),a.facility(),"M19",TRANSFER_SETTING)==0;
+  Map<UUID,Boolean> unchecked=new HashMap<>();
   List<Found> out=new ArrayList<>();
   for(UUID ref:new LinkedHashSet<>(refs)){
    List<String> states=new ArrayList<>();Asked first=null;
    for(var r:rows)if(ref.equals(r.get("source_ref"))||ref.equals(r.get("prescription_ref"))){
-    states.add(state(a,r,accounts));
+    states.add(state(a,r,accounts,strict?unchecked:null));
     Timestamp at=(Timestamp)r.get("occurred_at");
     if(first==null||at.before(first.ordered()))first=new Asked((UUID)r.get("patient_ref"),at);
    }
@@ -203,15 +207,19 @@ public class ServicePayments implements ServicePaymentGate {
   for(int i:later)out.remove(of.get(i));
   return out;
  }
- /** One charge. The bill it is on answers first; an open bill asks what covers the whole account. */
- private String state(OperationWorkflow.Actor a,Map<String,Object> r,Map<UUID,String> accounts){
+ /**
+  * One charge. The bill it is on answers first; an open bill asks what covers the whole account. {@code unchecked}: only when the hospital makes services wait
+  * for the check of a transfer, the bills already asked about; a bill with such money is not paid yet.
+  */
+ private String state(OperationWorkflow.Actor a,Map<String,Object> r,Map<UUID,String> accounts,Map<UUID,Boolean> unchecked){
   if(!"CHARGED".equals(r.get("item_status")))return "NO_PRICE";
   // Taken off the bill by a person, while the service itself still stands.
   if("REVERSED".equals(r.get("charge_status")))return "NOT_CHARGED";
   Supplier<String> account=()->accounts.computeIfAbsent((UUID)r.get("account_id"),x->clearance.derive(a,x).state());
   if("SETTLED".equals(r.get("invoice_status"))){
    // Closed by a credit note alone (money given back, or a bill taken back): nobody paid for the service. A gift is an exemption.
-   if(!Boolean.TRUE.equals(r.get("given_back")))return "PAID";
+   if(!Boolean.TRUE.equals(r.get("given_back")))
+    return unchecked!=null&&unchecked.computeIfAbsent((UUID)r.get("invoice_id"),x->clearance.uncheckedMoney(a,x))&&!Set.of("CREDIT","EXEMPT").contains(account.get())?"NOT_PAID":"PAID";
    return "EXEMPT".equals(account.get())?"EXEMPT":"NOT_PAID";
   }
   if(r.get("amount") instanceof Number n&&n.longValue()==0)return "EXEMPT";

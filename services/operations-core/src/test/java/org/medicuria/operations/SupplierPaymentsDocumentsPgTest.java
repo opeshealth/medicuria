@@ -51,6 +51,16 @@ final class SupplierPaymentsDocumentsPgTest {
   return new ProcurementOfficeService.SupplierPaymentRequest(inv,ref,amt,"BANK_TRANSFER","2026-12-18","RCPT-"+ref,reverses,cmd);
  }
 
+ /** The person who recorded the invoice records its payment only when the hospital says so (V1741). */
+ @Test void theInvoiceRecorderPaysOnlyWhenTheHospitalSaysSo(){
+  ready();var s=svc();var f=invoice();var same=actor(recorder,"m21:match","m21:read");
+  assertEquals("supplier_payment_same_person",assertThrows(WorkflowViolation.class,()->s.recordSupplierPayment(same,pay(f[1],"OWN",100,null,UUID.randomUUID()))).getMessage());
+  admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M21','supplier_invoice_needs_second_person','0'::jsonb,?)",cell,facility,UUID.randomUUID());
+  UUID paid=UUID.fromString(String.valueOf(s.recordSupplierPayment(same,pay(f[1],"OWN",100,null,UUID.randomUUID())).get("paymentId")));
+  assertEquals(true,admin().queryForObject("SELECT single_person_allowed FROM medicuria_operations.procurement_supplier_payments WHERE payment_id=?",Boolean.class,paid));
+  assertEquals(1,admin().queryForObject("SELECT count(*) FROM medicuria_operations.audit_events WHERE cell_id=? AND facility_id=? AND action='INVOICE_PAID_WITHOUT_SECOND_PERSON'",Integer.class,cell,facility));
+ }
+
  @Test void paymentIsCappedAtBalanceIdempotentSeparatedFromInvoiceRecorderAuditedAndReversible(){
   ready();var s=svc();var f=invoice();var w=actor(payer,"m21:match","m21:read");
   assertThrows(WorkflowViolation.class,()->s.recordSupplierPayment(actor(recorder,"m21:match"),pay(f[1],"P0",100,null,UUID.randomUUID())));

@@ -220,6 +220,30 @@ final class LaboratoryAreaPgTest {
   assertTrue(json.contains("{\"indicator\":\"laboratory.turnaround_hours_median\",\"breakdown\":{},\"value\":null,\"numerator\":null,\"denominator\":null,\"status\":\"UNDEFINED\"}"),json);
  }
 
+ /** The count of one entry that needs attention. */
+ private static long attention(String json,String key){
+  var m=java.util.regex.Pattern.compile("\"key\":\""+java.util.regex.Pattern.quote(key)+"\"[^}]*\"count\":\\s*\"?(\\d+)").matcher(json);
+  assertTrue(m.find(),"missing quality entry "+key);return Long.parseLong(m.group(1));
+ }
+ /** Setting statistics.orderOverdueDays: 7 days until the hospital chooses; the list of records follows the same days as the figure. */
+ @Test void theHospitalSaysAfterHowManyDaysAnOrderIsOverdue()throws Exception{
+  ready();String key="laboratory.orders_open_over_7_days";
+  test("SYN-T1");
+  orders(clinician).createOrder(ctx(clinician),UUID.randomUUID(),new LabOrderService.NewOrder(patient(),UUID.randomUUID(),"ROUTINE",List.of("SYN-T1"),null,null),Instant.now().minus(Duration.ofDays(3)));
+  assertEquals(0L,attention(statistics(),key));
+  UUID other=UUID.randomUUID();
+  String choice="INSERT INTO consultation_arrival_settings(tenant_id,facility_id,version,command_id,reason_code,changed_by,changed_at,options) VALUES(?,?,1,?,'HOSPITAL_POLICY',?,now(),?::jsonb)";
+  try(Connection c=admin()){
+   exec(c,"INSERT INTO hospital_facilities(tenant_id,cell_id,facility_id,facility_code,facility_status) VALUES(?,?,?,?,'ACTIVE')",tenant,cell,other,"ST3-"+other);
+   exec(c,choice,tenant,other,UUID.randomUUID(),clinician,"{\"orderOverdueDays\":2}");
+  }
+  assertEquals(0L,attention(statistics(),key),"the choice of another facility changes nothing here");
+  try(Connection c=admin()){exec(c,choice,tenant,fac,UUID.randomUUID(),clinician,"{\"orderOverdueDays\":2}");}
+  assertEquals(1L,attention(statistics(),key));
+  var detail=new TrustedAccessContext(tenant,fac,UUID.randomUUID(),Set.of("statistics:detail"),Set.of());LocalDate today=LocalDate.now(ZoneOffset.UTC);
+  assertTrue(StatRecordsPgTest.sameAsAggregate(scoped(detail),new LaboratoryArea(),new StatPeriod(today.minusDays(1),today.plusDays(1),ZoneOffset.UTC,Instant.now())).contains(key));
+ }
+
  @Test void anotherFacilitySeesNoneOfTheseFigures()throws Exception{
   ready();
   test("SYN-T1");

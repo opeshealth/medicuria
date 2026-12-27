@@ -22,6 +22,7 @@ import { offline } from '../../src/offline/runtime';
 import { apiCall } from '../../../../packages/mobile-runtime/src/enrollment.ts';
 import type { Api } from '../../../../packages/mobile-runtime/src/enrollment.ts';
 import { hospitalClaims } from '../../src/medicuria/claims';
+import { HR_OFF, useModulesOff } from '../../src/medicuria/modulesOff';
 import { isCrossing, recordCrossing, scanKind } from '../../../../packages/mobile-runtime/src/attendance.ts';
 import type { Crossing, Direction, ScanKind, Witness } from '../../../../packages/mobile-runtime/src/attendance.ts';
 import { formatHospitalDate } from '../../src/drawn/hospitalTime';
@@ -107,6 +108,10 @@ export default function GateAttendance() {
   const router = useRouter();
   const params = useLocalSearchParams<{ mode?: string }>();
   const access = useAttendanceAccess();
+  const hrOff = useModulesOff().includes('M24');
+  // Switched off by the hospital: said plainly, without a camera or a button that would only be refused.
+  if (hrOff) return <KScreen dark label={t.title}><KHeading k={k} eyebrow={t.eyebrow} title={t.title} /><KMessage k={k} text={HR_OFF[locale]} />
+    <KButton k={k} kind="ghost" label={locale === 'fr' ? 'Accueil' : 'Home'} onPress={() => router.navigate('/(staff)/desk' as never)} /></KScreen>;
   if (access === null) return <KScreen dark label={t.title}><KHeading k={k} eyebrow={t.eyebrow} title={t.title} /></KScreen>;
   if (access === 'none') return <KScreen dark label={t.title}><KHeading k={k} eyebrow={t.eyebrow} title={t.title} /><KMessage k={k} error text={t.signIn} />
     <KButton k={k} kind="ghost" label={t.myShifts} onPress={() => router.navigate('/(staff)/shifts' as never)} /></KScreen>;

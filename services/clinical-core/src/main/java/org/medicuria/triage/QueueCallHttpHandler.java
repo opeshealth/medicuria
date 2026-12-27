@@ -138,7 +138,8 @@ public final class QueueCallHttpHandler implements HttpHandler {
      if(calls.isEmpty()||!covered(a,calls.get(0).patient(),now))throw new ConsultationJdbc.Refused("not_found");
      send(x,200,map("calls",calls.stream().map(QueueCallHttpHandler::call).toList()),rid);return;
     }
-    need(a,ConsultationHttpHandler.MANAGE);
+    // The settings alone also open with the control panel's right; the doors of the points do not.
+    if(settings)need(a,ConsultationHttpHandler.MANAGE,ConsultationHttpHandler.SETTINGS);else need(a,ConsultationHttpHandler.MANAGE);
     if(settings){
      if(!write){send(x,200,displaySettings(db.displaySettings()),rid);return;}
      if(!b.keySet().equals(Set.of("commandId","expectedVersion","earlierCount","reasonCode")))throw new IllegalArgumentException("fields");

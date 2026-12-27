@@ -30,7 +30,7 @@ function renderer(){
    if(name==="next/navigation")return {__esModule:true,useRouter:()=>({push(){},replace(){},refresh(){},back(){},prefetch(){}}),usePathname:()=>"/workforce/triage",useSearchParams:()=>new URLSearchParams()};
    if(name.endsWith(".css"))return {__esModule:true,default:new Proxy({},{get:(_,k)=>String(k)})};
    if(name.endsWith("dashboards/triage.mjs"))return triage;
-   if(name.includes("facility-profile"))return {useFacilityProfile(){},showTime:v=>"04/12/2026 "+String(v).slice(11,16)};
+   if(name.includes("facility-profile"))return {useFacilityProfile:()=>({timeZone:"Africa/Douala"}),showTime:v=>"04/12/2026 "+String(v).slice(11,16)};
    if(name.includes("navigation-intent"))return {workspaceNavigationIntent(){}};
    if(name.startsWith(".")){const r=resolveLocal(file,name);if(r)return load(r);}
    return from(name);

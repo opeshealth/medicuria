@@ -6,8 +6,8 @@ public record RegistrationDraft(String legalName, LocalDate dateOfBirth, Integer
  public enum BirthInformation { KNOWN, ESTIMATED_AGE, UNKNOWN }
  /**
   * Administrative sex: male or female, nothing else (owner decision 2026-12-13: the platform has two sexes). Not yet recorded is not a sex: it is
-  * a null {@code administrativeSex}, allowed only where a patient may be registered before their details are known (M03 emergency intake), or
-  * where the facility switched off {@code workflowRules.registration.sex_required}. {@link #dicom()} gives the DICOM PatientSex (0010,0040) value.
+  * a null {@code administrativeSex}, allowed only where a patient may be registered before their details are known (M03 emergency intake,
+  * mass casualty). {@link #dicom()} gives the DICOM PatientSex (0010,0040) value.
   */
  public enum AdministrativeSex {
   MALE("male","M"), FEMALE("female","F");

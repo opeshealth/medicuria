@@ -5,7 +5,7 @@ info:
   description: >-
     Fleet register (registration, kind, insurance and service dates; sent for service and back, m25:dispatch), pre-shift vehicle checks
     (recorded, signed or reported faulty by crew with m25:respond; fault fixed by m25:dispatch) and trip cost decisions (approve or refuse
-    a cost added with POST /trips/{tripId}/costs; m25:cost, never by the person who recorded it). Lists need m25:read. Every write
+    a cost added with POST /trips/{tripId}/costs; m25:cost, by another person than the one who recorded it unless trip_cost_needs_second_person is 0). Lists need m25:read. Every write
     carries a commandId for exactly-once retry and is audited with an outbox row in the same transaction. Storage: operations-core V622.
 servers:
   - url: https://operations.invalid

@@ -71,10 +71,12 @@ export function ReportView({id,onOpen,onBack}:{id:string;onOpen:(id:string)=>voi
   {role:"prepared",name:x.preparedBy&&(x.readyAt||x.status!=="DRAFT")?who(x.preparedBy):"",title:identity?.preparerTitle??null,at:x.readyAt??x.createdAt??""},
   {role:"approved",name:APPROVED.has(x.status)&&x.approvedBy?who(x.approvedBy):"",title:identity?.approverTitle??null,at:x.approvedAt??""},
   {role:"submitted",name:x.submittedBy||x.submittedAt?who(x.submittedBy):"",title:identity?.submitterTitle??null,at:x.submittedAt??""}],[x,identity,who]);
+ // How the patients were counted, as kept with the figures; a report without it was counted by exact time.
+ const counted=rows.some(q=>q.area==="inpatient")?rt(lang,x?.content?.censusMethod==="MIDNIGHT"?"count.MIDNIGHT":"count.EXACT_TIME"):"";
  const subjects=useMemo(()=>x?[{subject:"STAT_REPORT" as const,reportId:x.id,rows:rows.length}]:[],[x,rows.length]);
  const doc=useMemo<StatDoc|null>(()=>!x||rows.length===0||formPending?null:{title,name:x.reportType.toLowerCase().replaceAll("_","-"),periodStart:x.periodStart,periodEnd:x.periodEnd,cutoff:x.cutoffAt??"",
-  status:t(("status."+x.status) as Key),revision:t("doc.revisionNo",{n:x.revisionNo??1}),rows,subjects,rma,layout:assigned,form:formWords,identity:signed,signatures},
-  [x,rows,title,rma,t,formPending,subjects,assigned,formWords,signed,signatures]);
+  status:t(("status."+x.status) as Key),revision:t("doc.revisionNo",{n:x.revisionNo??1}),rows,subjects,rma,layout:assigned,form:formWords,identity:signed,signatures,counted},
+  [x,rows,title,rma,t,formPending,subjects,assigned,formWords,signed,signatures,counted]);
 
  const head=<PageHead title="title.reports" intro="intro.report"><DocActions doc={doc}/></PageHead>;
  const back=<p><Button variant="quiet" icon={ArrowLeft} onClick={onBack}>{t("rep.back")}</Button></p>;
@@ -175,6 +177,8 @@ export function ReportView({id,onOpen,onBack}:{id:string;onOpen:(id:string)=>voi
     <div><dt>{r("facil.code")}</dt><dd>{identity?.facilityCode||facilityCode||r(identity?"facil.notConfigured":"facil.unread")}</dd></div>
     {setting("facil.district",identity?.district)}
     {setting("facil.region",identity?.region)}
+    {setting("facil.focal",identity?.surveillanceFocalPerson)}
+    {counted&&<div><dt>{r("count.label")}</dt><dd>{counted}</dd></div>}
    </dl>
    <h3>{r("sign.heading")}</h3>
    <dl className={styles.facts}>

@@ -150,6 +150,17 @@ final class ProcurementFormsPgTest {
    "the signed contract row is never changed");
  }
 
+ /** Setting M21 supplier_approval_needs_second_person = 0 (V1726): who registered the supplier may approve it, and the audit says so. */
+ @Test void onePersonApprovesASupplierOnlyWhenTheHospitalAllowsIt(){
+  ready();var s=svc();var both=actor(maker,"m21:create","m21:qualify");
+  UUID sup=UUID.fromString(String.valueOf(s.registerSupplier(both,new ProcurementFormsService.SupplierRequest("Synthetic One Keeper",null,null,null,null,null,null,null,"2040-01-01",UUID.randomUUID())).get("subjectId")));
+  assertEquals("second_person_required",assertThrows(WorkflowViolation.class,()->s.approveSupplier(both,sup,new ProcurementFormsService.ApprovalRequest(true,null,UUID.randomUUID()))).getMessage());
+  admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M21','supplier_approval_needs_second_person','0'::jsonb,?)",cell,facility,checker);
+  assertEquals("SIGNED",s.approveSupplier(both,sup,new ProcurementFormsService.ApprovalRequest(true,null,UUID.randomUUID())).get("state"));
+  assertEquals(1L,count("SELECT count(*) FROM medicuria_operations.items WHERE id=? AND status='SUPPLIER_QUALIFIED'",sup));
+  assertEquals(1L,count("SELECT count(*) FROM medicuria_operations.audit_events WHERE item_id=? AND actor_id=? AND action='SUPPLIER_APPROVED_WITHOUT_SECOND_PERSON'",sup,maker));
+ }
+
  /** An order of 1000 XAF (one line, 10 x 100), goods accepted by {@code maker}, invoice recorded by {@code maker}, ordered by {@code maker}. */
  UUID order(long invoiced){
   UUID sup=item("M21","SUPPLIER","SUPPLIER_QUALIFIED",maker,"{\"title\":\"synthetic supplier\"}");

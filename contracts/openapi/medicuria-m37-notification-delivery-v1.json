@@ -1407,6 +1407,62 @@
             "minimum": 0
           }
         }
+      },
+      "TemplateRow": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "templateRef",
+          "locale",
+          "version",
+          "body",
+          "state",
+          "createdBy",
+          "mine",
+          "createdAt"
+        ],
+        "properties": {
+          "templateRef": {
+            "type": "string",
+            "maxLength": 160
+          },
+          "locale": {
+            "type": "string",
+            "enum": [
+              "en",
+              "fr"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "body": {
+            "type": "string",
+            "maxLength": 480
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "WAITING",
+              "EARLIER"
+            ],
+            "description": "ACTIVE: sent now. WAITING: newer than the active version, or no version is active. EARLIER: older than the active version."
+          },
+          "createdBy": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "mine": {
+            "type": "boolean",
+            "description": "The reader wrote this version, so somebody else puts it in use."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
       }
     }
   },
@@ -2494,6 +2550,7 @@
         ],
         "x-java-controller": "NotificationDeliveryApi",
         "x-required-permission": "m37:approve",
+        "x-or-permission": "m37:settings_manage",
         "x-scope-policy": "Validated OIDC JWT AND current workforce grant; cell/facility from the grant only (never from the request); PostgreSQL FORCE RLS",
         "requestBody": {
           "required": true,
@@ -2617,6 +2674,7 @@
         ],
         "x-java-controller": "NotificationDeliveryApi",
         "x-required-permission": "m37:approve",
+        "x-or-permission": "m37:settings_manage",
         "x-scope-policy": "Validated OIDC JWT AND current workforce grant; cell/facility from the grant only (never from the request); PostgreSQL FORCE RLS",
         "requestBody": {
           "required": true,
@@ -2982,6 +3040,98 @@
       }
     },
     "/api/v1/operations/connectors/M37/templates": {
+      "get": {
+        "operationId": "NotificationDeliveryApi_templates",
+        "summary": "The message texts of the facility with their language, versions and state, newest first (at most 500). For people who write them (m37:approve) or put them in use (m37:activate)",
+        "tags": [
+          "M37 notification delivery"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "NotificationDeliveryApi",
+        "x-required-permission": "m37:approve",
+        "x-or-permission": "m37:settings_manage",
+        "x-scope-policy": "Validated OIDC JWT AND current workforce grant; cell/facility from the grant only (never from the request); PostgreSQL FORCE RLS",
+        "responses": {
+          "400": {
+            "description": "Malformed request or invalid input.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, or no current workforce grant.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden: missing m37 permission.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or deliberately concealed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicting or stale state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable command.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "maxItems": 500,
+                  "items": {
+                    "$ref": "#/components/schemas/TemplateRow"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
       "post": {
         "operationId": "NotificationDeliveryApi_template",
         "summary": "Register a new template version (inactive until a different person activates it)",
@@ -2995,6 +3145,7 @@
         ],
         "x-java-controller": "NotificationDeliveryApi",
         "x-required-permission": "m37:approve",
+        "x-or-permission": "m37:settings_manage",
         "x-scope-policy": "Validated OIDC JWT AND current workforce grant; cell/facility from the grant only (never from the request); PostgreSQL FORCE RLS",
         "requestBody": {
           "required": true,
@@ -3101,7 +3252,7 @@
           }
         ],
         "x-java-controller": "NotificationDeliveryApi",
-        "x-required-permission": "m37:activate",
+        "x-required-permission": "m37:activate", "x-or-permission": "m37:settings_manage",
         "x-scope-policy": "Validated OIDC JWT AND current workforce grant; cell/facility from the grant only (never from the request); PostgreSQL FORCE RLS",
         "requestBody": {
           "required": true,
@@ -3487,6 +3638,7 @@
         ],
         "x-java-controller": "NotificationDeliveryApi",
         "x-required-permission": "m37:approve",
+        "x-or-permission": "m37:settings_manage",
         "x-scope-policy": "Validated OIDC JWT AND current workforce grant; cell/facility from the grant only (never from the request); PostgreSQL FORCE RLS",
         "requestBody": {
           "required": true,
@@ -3796,6 +3948,7 @@
         ],
         "x-java-controller": "NotificationDeliveryApi",
         "x-required-permission": "m37:approve",
+        "x-or-permission": "m37:settings_manage",
         "x-scope-policy": "Validated OIDC JWT AND current workforce grant; cell/facility from the grant only (never from the request); PostgreSQL FORCE RLS",
         "requestBody": {
           "required": true,
@@ -3991,6 +4144,7 @@
         ],
         "x-java-controller": "NotificationDeliveryApi",
         "x-required-permission": "m37:approve",
+        "x-or-permission": "m37:settings_manage",
         "x-scope-policy": "Validated OIDC JWT AND current workforce grant; cell/facility from the grant only (never from the request); PostgreSQL FORCE RLS",
         "requestBody": {
           "required": true,
@@ -4189,6 +4343,7 @@
         ],
         "x-java-controller": "NotificationDeliveryApi",
         "x-required-permission": "m37:approve",
+        "x-or-permission": "m37:settings_manage",
         "x-scope-policy": "Validated OIDC JWT AND current workforce grant; cell/facility from the grant only (never from the request); PostgreSQL FORCE RLS",
         "requestBody": {
           "required": true,
@@ -4297,7 +4452,7 @@
           }
         ],
         "x-java-controller": "NotificationDeliveryApi",
-        "x-required-permission": "m37:activate",
+        "x-required-permission": "m37:activate", "x-or-permission": "m37:settings_manage",
         "x-scope-policy": "Validated OIDC JWT AND current workforce grant; cell/facility from the grant only (never from the request); PostgreSQL FORCE RLS",
         "requestBody": {
           "required": true,
@@ -4390,6 +4545,7 @@
         ],
         "x-java-controller": "NotificationDeliveryApi",
         "x-required-permission": "m37:approve",
+        "x-or-permission": "m37:settings_manage",
         "x-scope-policy": "Validated OIDC JWT AND current workforce grant; cell/facility from the grant only (never from the request); PostgreSQL FORCE RLS",
         "responses": {
           "400": {
@@ -4792,6 +4948,7 @@
         ],
         "x-java-controller": "NotificationDeliveryApi",
         "x-required-permission": "m37:approve",
+        "x-or-permission": "m37:settings_manage",
         "x-scope-policy": "Validated OIDC JWT AND current workforce grant; cell/facility from the grant only (never from the request); PostgreSQL FORCE RLS",
         "requestBody": {
           "required": true,
@@ -4958,6 +5115,7 @@
         ],
         "x-java-controller": "NotificationDeliveryApi",
         "x-required-permission": "m37:approve",
+        "x-or-permission": "m37:settings_manage",
         "x-scope-policy": "Validated OIDC JWT AND current workforce grant; cell/facility from the grant only (never from the request); PostgreSQL FORCE RLS",
         "requestBody": {
           "required": true,
@@ -5065,7 +5223,7 @@
           }
         ],
         "x-java-controller": "NotificationDeliveryApi",
-        "x-required-permission": "m37:activate",
+        "x-required-permission": "m37:activate", "x-or-permission": "m37:settings_manage",
         "x-scope-policy": "Validated OIDC JWT AND current workforce grant; cell/facility from the grant only (never from the request); PostgreSQL FORCE RLS",
         "requestBody": {
           "required": true,
@@ -5158,6 +5316,7 @@
         ],
         "x-java-controller": "NotificationDeliveryApi",
         "x-required-permission": "m37:approve",
+        "x-or-permission": "m37:settings_manage",
         "x-scope-policy": "Validated OIDC JWT AND current workforce grant; cell/facility from the grant only (never from the request); PostgreSQL FORCE RLS",
         "requestBody": {
           "required": true,
@@ -5441,7 +5600,7 @@
           }
         ],
         "x-java-controller": "NotificationDeliveryApi",
-        "x-required-permission": "m37:redrive",
+        "x-required-permission": "m37:redrive", "x-or-permission": "m37:deliver",
         "x-scope-policy": "Validated OIDC JWT AND current workforce grant; cell/facility from the grant only (never from the request); PostgreSQL FORCE RLS",
         "responses": {
           "400": {
@@ -5763,6 +5922,7 @@
         ],
         "x-java-controller": "NotificationDeliveryApi",
         "x-required-permission": "m37:approve",
+        "x-or-permission": "m37:settings_manage",
         "x-scope-policy": "Validated OIDC JWT AND current workforce grant; cell/facility from the grant only (never from the request); PostgreSQL FORCE RLS",
         "requestBody": {
           "required": true,
@@ -5971,6 +6131,7 @@
         ],
         "x-java-controller": "NotificationDeliveryApi",
         "x-required-permission": "m37:approve",
+        "x-or-permission": "m37:settings_manage",
         "x-scope-policy": "Validated OIDC JWT AND current workforce grant; cell/facility from the grant only (never from the request); PostgreSQL FORCE RLS",
         "requestBody": {
           "required": true,

@@ -7,7 +7,7 @@ import java.util.*;
  * code before, so nothing changes until an administrator saves another one. Pure: the caller stores the value and turns a refusal into its own error.
  */
 public record SettingSpec(String key,Type type,String labelEn,String labelFr,Object fallback,long min,long max,Set<String> locked){
- public enum Type{INTEGER,CODES,WHOLE_NUMBERS,PAYER_CATEGORIES,AMOUNTS,CHOICE}
+ public enum Type{INTEGER,CODES,WHOLE_NUMBERS,PAYER_CATEGORIES,AMOUNTS,CHOICE,TEXT}
  /** Names the statistics of M19 give to the parts of an invoice that no third-party payer bears; a hospital payer category may not reuse one. */
  static final Set<String> RESERVED_PAYER_CATEGORIES=Set.of("SELF_PAY","EXEMPTION","CREDIT","UNPAID","THIRD_PARTY_UNMAPPED");
  /** Most entries of a payer mapping: with payer references of up to 120 characters the stored value stays inside the 16 KiB of the column. */
@@ -40,6 +40,20 @@ public record SettingSpec(String key,Type type,String labelEn,String labelFr,Obj
   if(!codes.contains(fallback))throw new IllegalArgumentException("fallback");
   return new SettingSpec(key,Type.CHOICE,en,fr,fallback,1,allowed.length,Collections.unmodifiableSet(codes));
  }
+ /** One line of text of at most {@code max} characters, or empty. {@code rule}: the form it must have (kept in {@code locked}), or null for any text. */
+ static SettingSpec text(String key,String en,String fr,String fallback,int max,String rule){
+  return new SettingSpec(key,Type.TEXT,en,fr,fallback,0,max,rule==null?Set.of():Set.of(rule));
+ }
+ /** Most bytes of a text, so that the stored value stays inside the 16 KiB of the column. */
+ private static final int MAX_TEXT_BYTES=15000;
+ /** Empty text, or one line inside the length and in the form asked for. */
+ private String checkText(Object raw){
+  if(!(raw instanceof String s))throw new IllegalArgumentException("text");
+  String v=s.strip();
+  if(v.length()>max||v.chars().anyMatch(c->c<32||c==127)||v.getBytes(java.nio.charset.StandardCharsets.UTF_8).length>MAX_TEXT_BYTES)throw new IllegalArgumentException("text");
+  if(!v.isEmpty()&&!locked.isEmpty()&&!v.matches(locked.iterator().next()))throw new IllegalArgumentException("form");
+  return v;
+ }
  /** A pick list. {@code maxCode} is the width of the column that stores the chosen code; locked codes carry a rule of the module and cannot be removed. */
  static SettingSpec codes(String key,String en,String fr,int maxCode,Set<String> locked,String... codeEnFr){
   List<Map<String,String>> all=new ArrayList<>();
@@ -64,6 +78,7 @@ public record SettingSpec(String key,Type type,String labelEn,String labelFr,Obj
   if(type==Type.WHOLE_NUMBERS)return checkWholeNumbers(raw);
   if(type==Type.AMOUNTS)return checkAmounts(raw);
   if(type==Type.PAYER_CATEGORIES)return checkPayerCategories(raw);
+  if(type==Type.TEXT)return checkText(raw);
   if(type==Type.CHOICE){
    if(!(raw instanceof String v)||!locked.contains(v))throw new IllegalArgumentException("choice");
    return v;
@@ -128,11 +143,12 @@ public record SettingSpec(String key,Type type,String labelEn,String labelFr,Obj
  Map<String,Object> view(Object value,Object shipped,long version){
   Map<String,Object> m=new LinkedHashMap<>();
   m.put("key",key);m.put("type",type.name());m.put("labelEn",labelEn);m.put("labelFr",labelFr);m.put("value",value);m.put("default",shipped);
-  m.put("min",min);m.put("max",max);m.put("locked",new TreeSet<>(locked));m.put("version",version);
+  m.put("min",min);m.put("max",max);m.put("locked",type==Type.TEXT?List.of():new TreeSet<>(locked));m.put("version",version);
   // What the web editor needs to check a value before it is sent; the service checks it again.
   if(type==Type.WHOLE_NUMBERS)m.put("maxEntries",MAX_NUMBERS);
   if(type==Type.AMOUNTS)m.put("maxEntries",MAX_AMOUNTS);
-  if(type==Type.CHOICE)m.put("allowed",List.copyOf(locked));
+  if(type==Type.CHOICE){m.put("allowed",List.copyOf(locked));m.put("options",List.copyOf(locked));}
+  if(type==Type.TEXT&&!locked.isEmpty())m.put("pattern",locked.iterator().next());
   if(type==Type.PAYER_CATEGORIES)m.put("reserved",new TreeSet<>(RESERVED_PAYER_CATEGORIES));
   return m;
  }

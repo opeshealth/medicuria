@@ -56,6 +56,17 @@ final class M15SettingsTwoPersonPgTest {
   assertThrows(Exception.class,()->root().update("UPDATE medicuria_operations.facility_setting_proposals SET status='REJECTED' WHERE proposal_id=?",id));
  }
 
+ /** A check that protects money is switched off by two people, with a reason (V1740). */
+ @Test void aMoneyCheckIsSwitchedOffByTwoPeople(){
+  ready();var s=settings();var m=who(maker,facility,"m19:read","m19:config");var c=who(checker,facility,"m19:read","m19:config");String key="refund_needs_second_person";
+  assertEquals("invalid_setting_value",denied(()->s.change(m,"M19",key,new FacilitySettings.Change(0,0L,"",UUID.randomUUID()))));
+  var v=s.change(m,"M19",key,new FacilitySettings.Change(0,0L,"One cashier at night",UUID.randomUUID()));
+  assertEquals(1,((Number)entry(v,key).get("value")).intValue(),"two people until another person approves");
+  UUID id=UUID.fromString(String.valueOf(proposals(v).getFirst().get("proposalId")));
+  assertEquals("second_person_required",denied(()->s.decide(m,"M19",id,new FacilitySettings.ProposalDecision(true,null,UUID.randomUUID()))));
+  assertEquals(0,((Number)entry(s.decide(c,"M19",id,new FacilitySettings.ProposalDecision(true,null,UUID.randomUUID())),key).get("value")).intValue());
+ }
+
  @Test void aRejectionNeedsANoteAndLeavesTheValue(){
   ready();var s=settings();
   var m=who(maker,facility,"m15:read","m15:configure");var c=who(checker,facility,"m15:read","m15:configure");

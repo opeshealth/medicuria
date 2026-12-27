@@ -16,7 +16,8 @@ public class ReferralApi{
  private final ReferralStore store;private final Clock clock;
  public ReferralApi(ReferralStore store,Clock clock){this.store=store;this.clock=clock;}
  private Actor a(Jwt jwt){return actor(jwt,clock.instant());}
- private static String commandScope(Actor actor){
+ /** Who a browser's change belongs to: sent with a read, and asked back with the change. */
+ static String commandScope(Actor actor){
   return sha("m16/v1|"+actor.cell()+"|"+actor.facility()+"|"+actor.id());
  }
  @ModelAttribute

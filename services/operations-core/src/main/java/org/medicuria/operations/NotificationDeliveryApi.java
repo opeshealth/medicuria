@@ -109,6 +109,9 @@ public final class NotificationDeliveryApi {
  public ResponseEntity<Void> preference(@RequestBody PreferenceRequest r,@AuthenticationPrincipal Jwt jwt){
   service.setPreference(actor(jwt),r.recipientRef(),r.channel(),r.optedIn(),r.allowRestricted(),r.consentScope(),r.locale());
   return ResponseEntity.noContent().build();}
+ /** The message texts with their versions and state, for the people who write them or put them in use. */
+ @GetMapping("/api/v1/operations/connectors/M37/templates")
+ public List<NotificationDeliveryService.TemplateRow> templates(@AuthenticationPrincipal Jwt jwt){return service.listTemplates(actor(jwt));}
  @PostMapping("/api/v1/operations/connectors/M37/templates")
  public Map<String,Integer> template(@RequestBody TemplateRequest r,@AuthenticationPrincipal Jwt jwt){
   return Map.of("version",service.registerTemplate(actor(jwt),r.templateRef(),r.locale(),r.body()));}
@@ -156,7 +159,7 @@ public final class NotificationDeliveryApi {
   service.schedule(actor(jwt),itemId,at);return ResponseEntity.noContent().build();}
  /** Receipt (callback) keys live in the secret store; the administrator sees only whether they are set (M37-S03). */
  @GetMapping("/api/v1/operations/connectors/M37/receipt-keys")
- public Map<String,Object> receiptKeys(@AuthenticationPrincipal Jwt jwt){var a=actor(jwt);a.require("m37:approve");return signature.status();}
+ public Map<String,Object> receiptKeys(@AuthenticationPrincipal Jwt jwt){var a=actor(jwt);a.requireAny("m37:approve",NotificationDeliveryService.SETTINGS);return signature.status();}
  public record EmergencyAlertRoleRequest(String roleKey,long expectedRevision){}
  @GetMapping("/api/v1/operations/connectors/M37/settings/emergency-alert-role")
  public NotificationDeliveryService.EmergencyAlertRole emergencyAlertRole(@AuthenticationPrincipal Jwt jwt){return service.getEmergencyAlertRole(actor(jwt));}

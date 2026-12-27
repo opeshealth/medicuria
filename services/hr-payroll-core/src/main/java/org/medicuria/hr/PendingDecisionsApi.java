@@ -88,7 +88,7 @@ public class PendingDecisionsApi {
    }
   }
   for(var r:db.rows("SELECT h.id,h.planned_headcount,h.reason,h.proposed_by,"+NAME_OF.formatted("h.proposed_by")+" AS asker,h.proposed_at,h.version,p.title,d.name AS department FROM medicuria_hr.position_headcount_plans h "+
-    "JOIN medicuria_hr.positions p ON p.id=h.position_id JOIN medicuria_hr.departments d ON d.id=p.department_id WHERE h.status='PROPOSED' AND h.proposed_by<>? ORDER BY h.proposed_at,h.id LIMIT ?",a.id(),LIMIT)){
+    "JOIN medicuria_hr.positions p ON p.id=h.position_id JOIN medicuria_hr.departments d ON d.id=p.department_id WHERE h.status='PROPOSED' AND (h.proposed_by<>? OR h.single_person_allowed) ORDER BY h.proposed_at,h.id LIMIT ?",a.id(),LIMIT)){
    Map<String,Object> m=item("HEADCOUNT",r.get("id"),r.get("title")+" × "+r.get("plannedHeadcount"),r.get("proposedBy"),r.get("asker"),r.get("proposedAt"),r.get("version"),permission);
    m.put("who",r.get("department"));m.put("refusable",true);m.put("reason",r.get("reason"));
    out.add(m);
@@ -103,10 +103,10 @@ public class PendingDecisionsApi {
  }
  /** The dated changes of a staff file, by the kind shown in the inbox. */
  static final Map<String,String> STAFF_CHANGES=Map.of("ACTIVATE","STAFF_START","SUSPEND","STAFF_SUSPENSION","REINSTATE","STAFF_RETURN","TRANSFER","STAFF_TRANSFER","TERMINATE","STAFF_LEAVING","REHIRE","STAFF_REHIRE");
- /** The changes that wait. The same three rules as StaffService.decideChange and LeavingService.decide: the right, not one's own request, not one's own file. */
+ /** The changes that wait. The same three rules as StaffService.decideChange and LeavingService.decide: the right, not one's own request (unless the hospital chose one person, V1563), not one's own file. */
  private void changes(Actor a,List<Map<String,Object>> out){
   for(var r:db.rows("SELECT c.id,c.kind,s.given_name||' '||s.family_name AS who,p.title AS post,c.effective_date,c.reason,c.requested_by,"+NAME_OF.formatted("c.requested_by")+" AS asker,c.created_at,c.version "+CHANGE_FROM+
-    "WHERE c.status='REQUESTED' AND c.requested_by<>? AND NOT medicuria_hr.leaving_is_own(c.staff_id) ORDER BY c.created_at,c.id LIMIT ?",a.id(),LIMIT)){
+    "WHERE c.status='REQUESTED' AND (c.requested_by<>? OR (c.single_person_allowed AND c.kind<>'TERMINATE' AND medicuria_hr.one_person_may_decide(c.staff_id))) AND NOT medicuria_hr.leaving_is_own(c.staff_id) ORDER BY c.created_at,c.id LIMIT ?",a.id(),LIMIT)){
    Map<String,Object> m=item(STAFF_CHANGES.get(r.get("kind")),r.get("id"),changeTitle(r),r.get("requestedBy"),r.get("asker"),r.get("createdAt"),r.get("version"),Perm.STAFF_APPROVE);
    m.put("who",r.get("who"));
    if(a.readsPrivate())m.put("reason",r.get("reason"));   // private, as in the list of changes

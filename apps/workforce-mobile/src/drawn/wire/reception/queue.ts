@@ -6,7 +6,7 @@ import { mx, seg } from '../../../medicuria/gateway';
 import type { Bi } from '../../spec';
 import type { Ctx, DocWire, FormWire, Option, Tone, Wire, WireField, WireRow } from '../types';
 import { join, serviceCode, showDate, showDateTime, showTime, stepKey } from '../util';
-import { CHECKED_WITH, chosenRecord, nameOf, noOf, once, optional, otherRecord, people, personLine, pick, plain, patientCard, recordFields, refuse, RIGHT, search, statusOf, type Person } from './common';
+import { CHECKED_WITH, chosenRecord, nameOf, noOf, once, optional, otherRecord, people, personLine, pick, plain, patientCard, recordFields, receptionChoices, refuse, RIGHT, search, statusOf, type Person } from './common';
 
 const A = 'triage/consultation-arrivals', Q = 'triage/reception-queue';
 export type Point = { pointId: string; nameEn: string; nameFr: string; department?: string | null };
@@ -19,7 +19,7 @@ export type Arrival = {
 type Day = { serviceDay: string; arrivals: Arrival[]; points: Point[]; truncated: boolean; counts?: { byStage?: Record<string, number> } };
 type Entry = { entryId: string; arrivalId: string | null; state: string; revision: number; calledCount?: number; calledAt?: string | null; sentInAt?: string | null };
 /** What a row carries for its forms. */
-export type Live = { arrival: Arrival; entry: Entry | null; patientId: string | null; step: Step };
+export type Live = { arrival: Arrival; entry: Entry | null; patientId: string | null; step: Step; /** The hospital shows "No answer" at reception (m01.reception.noAnswerButton). */ noAnswer?: boolean };
 export type Step = 'New' | 'At cashier' | 'Waiting' | 'Called' | 'Seen' | 'Removed';
 
 export const ticketNo = (n: number) => `G-${String(n).padStart(3, '0')}`;
@@ -39,7 +39,7 @@ export function stepOf(a: Arrival, e: Entry | null): Step {
 const PAY: Record<string, Bi> = {
   AWAITING_PAYMENT: 'At cashier|À la caisse', PAID: 'Cashier confirmed|Caisse confirmée', INSURED: 'Cashier confirmed|Caisse confirmée', TO_BE_PAID: 'To be paid|À payer',
   EMERGENCY_PAYMENT_DEFERRED: 'Pays later (emergency)|Paiera plus tard (urgence)', PAY_LATER: 'Pays later (emergency)|Paiera plus tard (urgence)', EMERGENCY_BYPASS: 'No payment needed|Sans paiement',
-  PAYMENT_NOT_REQUIRED: 'No payment needed|Sans paiement', FEE_NOT_CONFIGURED: 'The fee is not set yet|Le tarif n’est pas encore fixé',
+  NOT_REQUIRED: 'No payment needed|Sans paiement', PAYMENT_NOT_REQUIRED: 'No payment needed|Sans paiement', CREDIT: 'On credit|À crédit', EXEMPT: 'Exempt from payment|Exonéré de paiement', FEE_NOT_CONFIGURED: 'The fee is not set yet|Le tarif n’est pas encore fixé',
 };
 const VISIT: Record<string, Bi> = { NEW_PROBLEM: 'New problem|Nouveau problème', FOLLOW_UP: 'Follow-up|Suivi', EMERGENCY: 'Emergency|Urgence' };
 const CAME: Record<string, Bi> = { SELF: 'Own phone|Son téléphone', GATE: 'Reception|Accueil', TRIAGE: 'Triage|Triage', APPOINTMENT: 'Appointment|Rendez-vous' };
@@ -72,11 +72,11 @@ export function arrivalRow(a: Arrival, e: Entry | null, names: Map<string, Perso
 }
 /** Today's people with the ticket each holds. The queue adds who was called; a job that may not read it still sees the arrivals. */
 export async function loadArrivals(ctx: Ctx, keep: (a: Arrival) => boolean = () => true): Promise<WireRow[]> {
-  const [day, queue] = await Promise.all([readDay(), optional(mx.get<{ entries?: Entry[] }>('clinical', Q), { entries: [] })]);
+  const [day, queue, { noAnswer }] = await Promise.all([readDay(), optional(mx.get<{ entries?: Entry[] }>('clinical', Q), { entries: [] }), receptionChoices()]);
   const entries = new Map((queue.entries ?? []).filter((e) => e.arrivalId).map((e) => [e.arrivalId!, e]));
   const arrivals = day.arrivals.filter(keep), names = await people(arrivals.map((a) => a.patientId));
   const order: Step[] = ['Called', 'New', 'Waiting', 'At cashier', 'Seen', 'Removed'];
-  return arrivals.map((a) => arrivalRow(a, entries.get(a.arrivalId) ?? null, names, ctx, day.serviceDay))
+  return arrivals.map((a) => arrivalRow(a, entries.get(a.arrivalId) ?? null, names, ctx, day.serviceDay)).map((r) => ({ ...r, raw: { ...live(r), noAnswer } }))
     .sort((x, y) => { const [p, q] = [live(x), live(y)]; return order.indexOf(p.step) - order.indexOf(q.step) || byTicket(p.arrival, q.arrival); });
 }
 /** Tickets in the order they were given: numbers start again each day, and people still waiting since an earlier day come first. */
@@ -111,8 +111,9 @@ export async function identify(arrivalId: string, expectedRevision: number, body
     return placed(await mx.command<Admitted>('clinical', 'POST', `${A}/${seg(arrivalId)}/identify`, { expectedRevision, ...body }, key));
   } catch (e) {
     // Some installations cannot store the written reason of an emergency (503). An emergency never waits for that: the visit goes on as an
-    // emergency, which is what lets the person be seen first, and the answer says that the reason must be told.
-    if (statusOf(e) === 503 && body.payLaterReason) {
+    // emergency, which is what lets the person be seen first, and the answer says that the reason must be told. Only the service's own answer
+    // counts: any other 503 (the session could not be read, the service is away) stored nothing, so the same try with its reason is sent again.
+    if (statusOf(e) === 503 && serviceCode(e) === 'unavailable' && body.payLaterReason) {
       const p = await identify(arrivalId, expectedRevision, { patientId: body.patientId, visitType: 'EMERGENCY', ...(body.pointId ? { pointId: body.pointId } : {}) }, stepKey(key, 90));
       return { ...p, en: `${p.en} The reason was not kept: tell the triage nurse yourself.`, fr: `${p.fr} Le motif n’a pas été gardé : dites-le vous-même à l’infirmier du triage.` };
     }
@@ -228,7 +229,7 @@ export const CALL = (title: Bi) => act('CALL', 'Called.|Appel lancé.', title, w
 export const callActions: Record<string, Wire & { when?: (r: WireRow) => boolean }> = {
   'Call again|Rappeler': act('CALL_AGAIN', 'Called again.|Rappel lancé.', 'Call again|Rappeler', called),
   'Gone in|Entré': act('SENT_IN', 'Recorded: the person has gone in.|Noté : la personne est entrée.', 'Gone in|Entré', called),
-  'No answer|Pas de réponse': act('NO_ANSWER', 'Recorded: no answer. The person waits again.|Noté : pas de réponse. La personne attend de nouveau.', 'No answer|Pas de réponse', called),
+  'No answer|Pas de réponse': act('NO_ANSWER', 'Recorded: no answer. The person waits again.|Noté : pas de réponse. La personne attend de nouveau.', 'No answer|Pas de réponse', (l) => l.noAnswer === true && called(l)),
 };
 
 const REASONS: Record<string, string> = { Left: 'PATIENT_LEFT', 'Registered twice': 'REGISTERED_TWICE', 'Wrong queue': 'OTHER', 'Sent to emergency': 'SENT_TO_EMERGENCY' };

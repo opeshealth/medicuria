@@ -7,6 +7,8 @@ import java.sql.SQLException;
 import java.time.Instant;
 import java.util.*;
 import org.medicuria.security.TrustedAccessContext;
+import org.medicuria.workflowrules.WorkflowRule;
+import org.medicuria.workflowrules.WorkflowRules;
 
 /**
  * The hospital's own laboratory settings drawn on the laboratory Settings page that are a hospital choice and are enforced
@@ -19,7 +21,9 @@ import org.medicuria.security.TrustedAccessContext;
  * release (enforced here and by the database), whether a retirement needs an approved proposal (enforced by both too), the urgent target, and what the
  * laboratory pages show. V1221 adds the two one-person choices (lab-one-person.json): receiving a sample one collected oneself, and the manager approving
  * their own proposal. V1246 adds lab.ownResultValidationAllowed (one person may validate the result they entered; OFF unless the hospital switches it on,
- * stamped by the database on the result and shown on the report) and lab.criticalEscalationMinutes (used while no escalation timer is active).
+ * stamped by the database on the result and shown on the report) and lab.criticalEscalationMinutes. V1550: once the hospital has set these minutes they apply to every
+ * new critical alert; an escalation timer approved earlier gives the minutes only until then. V1550 also adds lab.outsideLabSecondPerson.
+ * V1590: a change that takes a check away ({@link #choices}) waits until another person makes the same change; adding a check takes one person.
  */
 public final class LabSettingsService {
  static final int DEFAULT_STAT_MINUTES = 60;
@@ -42,6 +46,9 @@ public final class LabSettingsService {
 
  /** lab.ownResultValidationAllowed default (registers/facility-settings.d/lab-results-safety.json): OFF, another person validates. */
  static final boolean DEFAULT_OWN_RESULT_VALIDATION = false;
+
+ /** lab.outsideLabSecondPerson default (registers/facility-settings.d/lab-one-person.json): ON, another person approves an outside laboratory. */
+ static final boolean DEFAULT_OUTSIDE_LAB_SECOND_PERSON = true;
 
  /** Registered default of the urgent target; the hospital's own value replaces it. */
  static final int DEFAULT_URGENT_MINUTES = 120;
@@ -74,6 +81,25 @@ public final class LabSettingsService {
  static final int DEFAULT_ESCALATION_MINUTES = 30;
  public record Current(int statTurnaroundMinutes, boolean qcStopOnFail, boolean analyserSecondPerson, boolean phoneAcknowledgement, Department department, int version) {}
 
+ /** The answer to a change. waiting: nothing changed yet, another person must make the same change. */
+ public record Changed(UUID id, boolean replayed, boolean waiting) {}
+ /** One check of the laboratory that a second person must agree to take away: its key in the register, its name in the request, its value that takes the check away. */
+ record Choice(String key, String field, boolean loose, boolean value) {}
+ /** Every such check with the value it has or would have. clinical_second_person_flags (V1590) holds the same list and refuses the row itself. */
+ private static List<Choice> choices(boolean qcStop, boolean analyserSecond, boolean phone, boolean retireSecond, boolean managerValidates, boolean emptyLines, boolean ownReceipt, boolean ownReview, boolean paperSecond, boolean outsideSecond, boolean ownResult) {
+  return List.of(new Choice("lab.qcStopOnFail", "qcStopOnFail", false, qcStop), new Choice("lab.analyserSecondPerson", "analyserSecondPerson", false, analyserSecond),
+   new Choice("lab.criticalPhoneAcknowledgement", "phoneAcknowledgement", true, phone), new Choice("lab.retireSecondPerson", "retireSecondPerson", false, retireSecond),
+   new Choice("m08.manager.mayValidate", "managerMayValidate", true, managerValidates), new Choice("lab.emptyResultLinesAllowed", "emptyLinesAllowed", true, emptyLines),
+   new Choice("lab.samePersonMayReceive", "samePersonMayReceive", true, ownReceipt), new Choice("lab.managerMayApproveOwnProposal", "managerMayApproveOwnProposal", true, ownReview),
+   new Choice("lab.paperRequestCallSecondPerson", "paperRequestCallSecondPerson", false, paperSecond), new Choice("lab.outsideLabSecondPerson", "outsideLabSecondPerson", false, outsideSecond),
+   new Choice("lab.ownResultValidationAllowed", "ownResultValidationAllowed", true, ownResult));
+ }
+ /** The same list with the values in force. */
+ private static List<Choice> choices(Connection c, Current cur) throws SQLException {
+  return choices(cur.qcStopOnFail(), cur.analyserSecondPerson(), cur.phoneAcknowledgement(), cur.department().retireSecondPerson(), managerMayValidate(c), emptyLinesAllowed(c),
+   samePersonMayReceive(c), managerMayApproveOwn(c), paperCallSecondPerson(c), outsideLabSecondPerson(c), ownResultValidation(c));
+ }
+
  private final LabKernel k;
  public LabSettingsService(LabKernel k) { this.k = Objects.requireNonNull(k); }
 
@@ -96,14 +122,21 @@ public final class LabSettingsService {
  static boolean requireReleaseRole(Connection c, TrustedAccessContext a) throws SQLException {
   boolean supervisor = supervisor(a);
   // m08.manager.mayValidate (V1208, owner decision 21 December 2026): the laboratory manager job holds both laboratory settings roles (maker and
-  // checker) besides technician and validator. When the hospital switches this off, that person may not validate or release, whatever rights they hold.
+  // checker) besides technician and validator (isManager). When the hospital switches this off, that person may not validate or release, whatever rights they hold.
   if (isManager(a) && !managerMayValidate(c)) throw new Refused("manager_validation_off");
   if (!supervisor && SUPERVISOR_ONLY.equals(current(c).department().resultReleaseRoles())) throw new Refused("supervisor_required");
   return supervisor;
  }
 
- /** The laboratory manager job: the only job holding both the propose and the review right of laboratory settings (job-accounts.catalog). */
- static boolean isManager(TrustedAccessContext a) { return a.capabilities().contains("lab:config_propose") && a.capabilities().contains("lab:config_review"); }
+ /**
+  * The laboratory manager job: both the propose and the review right of laboratory settings, and the laboratory's own work (entering or validating results).
+  * The hospital administrator, the hospital director and the IT administrator hold the two settings rights too, but do no laboratory work: they never count as
+  * the manager, so another person always approves what they propose.
+  */
+ static boolean isManager(TrustedAccessContext a) {
+  var held = a.capabilities();
+  return held.contains("lab:config_propose") && held.contains("lab:config_review") && (held.contains("lab:result_enter") || held.contains("lab:verify"));
+ }
 
  /** m08.manager.mayValidate in force: the latest hospital row, or the registered default ON (as drawn) before any change. */
  static boolean managerMayValidate(Connection c) throws SQLException {
@@ -140,7 +173,25 @@ public final class LabSettingsService {
   Boolean v = one(c, "SELECT own_result_validation_allowed FROM lab_settings_versions ORDER BY version DESC LIMIT 1", r -> r.getBoolean(1));
   return v == null ? DEFAULT_OWN_RESULT_VALIDATION : v;
  }
- /** lab.criticalEscalationMinutes in force (V1246): the hospital row, or the column's own default before any change. */
+ /** lab.outsideLabSecondPerson in force (V1550): ON unless the hospital changed it. The database stamps and checks it at the approval of an outside laboratory. */
+ static boolean outsideLabSecondPerson(Connection c) throws SQLException {
+  Boolean v = one(c, "SELECT outside_lab_second_person FROM lab_settings_versions ORDER BY version DESC LIMIT 1", r -> r.getBoolean(1));
+  return v == null ? DEFAULT_OUTSIDE_LAB_SECOND_PERSON : v;
+ }
+ /** Has the hospital set lab.criticalEscalationMinutes itself (V1550)? From then on an older ESCALATION_TIMER no longer gives the minutes. */
+ static boolean escalationFromPanel(Connection c) throws SQLException {
+  return Boolean.TRUE.equals(one(c, "SELECT critical_escalation_from_panel FROM lab_settings_versions ORDER BY version DESC LIMIT 1", r -> r.getBoolean(1)));
+ }
+ /** How long a critical alert written now waits for an answer, who is told then, and where the minutes come from (PANEL, TIMER or DEFAULT). */
+ record Escalation(UUID timerId, int seconds, String roleCode, String source) {}
+ static Escalation escalation(Connection c) throws SQLException {
+  Object[] timer = LabConfigService.active(c, "ESCALATION_TIMER", null, null, null, null);
+  boolean panel = escalationFromPanel(c);
+  String role = timer == null ? LabCriticalService.ON_DUTY : (String) timer[4];
+  if (timer != null && !panel) return new Escalation((UUID) timer[0], (Integer) timer[3], role, "TIMER");
+  return new Escalation(null, Math.toIntExact(criticalEscalationMinutes(c) * 60L), role, panel ? "PANEL" : "DEFAULT");
+ }
+ /** The minutes stored for lab.criticalEscalationMinutes (V1246): the hospital row, or the column's own default before any change. See {@link #escalation} for what applies. */
  static int criticalEscalationMinutes(Connection c) throws SQLException {
   Integer v = one(c, "SELECT critical_escalation_minutes FROM lab_settings_versions ORDER BY version DESC LIMIT 1", r -> r.getInt(1));
   return v == null ? DEFAULT_ESCALATION_MINUTES : v;
@@ -150,7 +201,7 @@ public final class LabSettingsService {
 
  /** The settings of the laboratory now in force. Needs lab:read. */
  public Map<String, Object> view(TrustedAccessContext a) {
-  k.guard(a, "lab:read");
+  k.guardSetup(a);
   return k.tx(c -> {
    Current cur = current(c);
    Map<String, Object> out = new LinkedHashMap<>();
@@ -175,48 +226,72 @@ public final class LabSettingsService {
    out.put("managerMayApproveOwnProposal", managerMayApproveOwn(c));
    out.put("paperRequestCallSecondPerson", paperCallSecondPerson(c));
    out.put("ownResultValidationAllowed", ownResultValidation(c));
-   out.put("criticalEscalationMinutes", criticalEscalationMinutes(c));
+   // The minutes that apply to an alert written now, and which of the two places they come from.
+   Escalation esc = escalation(c);
+   out.put("criticalEscalationMinutes", (esc.seconds() + 59) / 60);
+   out.put("criticalEscalationSource", esc.source());
+   out.put("outsideLabSecondPerson", outsideLabSecondPerson(c));
    out.put("readerIsSupervisor", supervisor(a));
+   // The same answer as requireReleaseRole: whether this reader may validate and release under the hospital's own choices.
+   out.put("readerMayRelease", !(isManager(a) && !managerMayValidate(c)) && (supervisor(a) || !SUPERVISOR_ONLY.equals(dep.resultReleaseRoles())));
    out.put("settingsShown", supervisor(a) || "ALL_LABORATORY".equals(dep.settingsVisibleTo()));
    out.put("version", cur.version());
    out.put("source", cur.version() == 0 ? "default" : "hospital");
+   // V1590: what somebody asked for and waits for another person, and for each check whether taking it away now would wait ("<name>_waits").
+   List<Map<String, Object>> asked = new ArrayList<>();
+   boolean two = WorkflowRules.on(c, a, WorkflowRule.SETTINGS_SWITCH_OFF_SECOND_PERSON);
+   List<Map<String, Object>> wishes = WorkflowRules.choicesAsked(c, a);
+   for (Choice choice : choices(c, cur)) {
+    var wish = wishes.stream().filter(w -> choice.key().equals(w.get("key"))).findFirst();
+    boolean open = choice.value() != choice.loose();
+    out.put(choice.field() + "_waits", two && open && (wish.isEmpty() || a.actorId().toString().equals(wish.get().get("by"))));
+    if (open && wish.isPresent()) { var one = new LinkedHashMap<>(wish.get()); one.put("field", choice.field()); asked.add(one); }
+   }
+   out.put("choicesAsked", asked);
    return out;
   });
  }
 
- public Result change(TrustedAccessContext a, UUID command, int statMinutes, boolean qcStop, String reasonCode, int expectedVersion, Instant now) {
+ public Changed change(TrustedAccessContext a, UUID command, int statMinutes, boolean qcStop, String reasonCode, int expectedVersion, Instant now) {
   return change(a, command, statMinutes, qcStop, null, null, reasonCode, expectedVersion, now);
  }
- public Result change(TrustedAccessContext a, UUID command, int statMinutes, boolean qcStop, Boolean analyserSecondPerson, Boolean phoneAcknowledgement, String reasonCode, int expectedVersion, Instant now) {
+ public Changed change(TrustedAccessContext a, UUID command, int statMinutes, boolean qcStop, Boolean analyserSecondPerson, Boolean phoneAcknowledgement, String reasonCode, int expectedVersion, Instant now) {
   return change(a, command, statMinutes, qcStop, analyserSecondPerson, phoneAcknowledgement, Department.UNCHANGED, reasonCode, expectedVersion, now);
  }
  /** A null switch means the caller did not send it: the value in force is kept, so an older form never resets a setting it does not show. */
- public Result change(TrustedAccessContext a, UUID command, int statMinutes, boolean qcStop, Boolean analyserSecondPerson, Boolean phoneAcknowledgement, Department sent, String reasonCode, int expectedVersion, Instant now) {
+ public Changed change(TrustedAccessContext a, UUID command, int statMinutes, boolean qcStop, Boolean analyserSecondPerson, Boolean phoneAcknowledgement, Department sent, String reasonCode, int expectedVersion, Instant now) {
   return change(a, command, statMinutes, qcStop, analyserSecondPerson, phoneAcknowledgement, sent, null, reasonCode, expectedVersion, now);
  }
  /** As above, with m08.manager.mayValidate (V1208); null keeps the value in force. Same audited, versioned, reasoned write as every laboratory setting. */
- public Result change(TrustedAccessContext a, UUID command, int statMinutes, boolean qcStop, Boolean analyserSecondPerson, Boolean phoneAcknowledgement, Department sent, Boolean managerMayValidate, String reasonCode, int expectedVersion, Instant now) {
+ public Changed change(TrustedAccessContext a, UUID command, int statMinutes, boolean qcStop, Boolean analyserSecondPerson, Boolean phoneAcknowledgement, Department sent, Boolean managerMayValidate, String reasonCode, int expectedVersion, Instant now) {
   return change(a, command, statMinutes, qcStop, analyserSecondPerson, phoneAcknowledgement, sent, managerMayValidate, null, reasonCode, expectedVersion, now);
  }
  /** As above, with lab.emptyResultLinesAllowed (V1213); null keeps the value in force. It applies to orders requested after the change. */
- public Result change(TrustedAccessContext a, UUID command, int statMinutes, boolean qcStop, Boolean analyserSecondPerson, Boolean phoneAcknowledgement, Department sent, Boolean managerMayValidate, Boolean emptyLinesAllowed, String reasonCode, int expectedVersion, Instant now) {
+ public Changed change(TrustedAccessContext a, UUID command, int statMinutes, boolean qcStop, Boolean analyserSecondPerson, Boolean phoneAcknowledgement, Department sent, Boolean managerMayValidate, Boolean emptyLinesAllowed, String reasonCode, int expectedVersion, Instant now) {
   return change(a, command, statMinutes, qcStop, analyserSecondPerson, phoneAcknowledgement, sent, managerMayValidate, emptyLinesAllowed, OnePerson.UNCHANGED, reasonCode, expectedVersion, now);
  }
- /** The one-person choices of V1221 and V1252. In a change, a null member means "not sent": the value in force is kept. */
- public record OnePerson(Boolean samePersonMayReceive, Boolean managerMayApproveOwnProposal, Boolean paperRequestCallSecondPerson) {
+ /** The one-person choices of V1221, V1252 and V1550. In a change, a null member means "not sent": the value in force is kept. */
+ public record OnePerson(Boolean samePersonMayReceive, Boolean managerMayApproveOwnProposal, Boolean paperRequestCallSecondPerson, Boolean outsideLabSecondPerson) {
   static final OnePerson UNCHANGED = new OnePerson(null, null);
   public OnePerson(Boolean samePersonMayReceive, Boolean managerMayApproveOwnProposal) { this(samePersonMayReceive, managerMayApproveOwnProposal, null); }
+  public OnePerson(Boolean samePersonMayReceive, Boolean managerMayApproveOwnProposal, Boolean paperRequestCallSecondPerson) { this(samePersonMayReceive, managerMayApproveOwnProposal, paperRequestCallSecondPerson, null); }
  }
  /** The V1246 choices about results. In a change, a null member means "not sent": the value in force is kept. */
  public record ResultSafety(Boolean ownResultValidationAllowed, Integer criticalEscalationMinutes) {
   static final ResultSafety UNCHANGED = new ResultSafety(null, null);
  }
+ /** Appended only when sent; the V1550 member stands apart, so the digest of an earlier request does not change. */
+ private static String onePersonSent(OnePerson p) {
+  boolean earlier = p.samePersonMayReceive() != null || p.managerMayApproveOwnProposal() != null || p.paperRequestCallSecondPerson() != null;
+  return (earlier ? "|OnePerson[samePersonMayReceive=" + p.samePersonMayReceive() + ", managerMayApproveOwnProposal=" + p.managerMayApproveOwnProposal() + ", paperRequestCallSecondPerson=" + p.paperRequestCallSecondPerson() + "]" : "")
+   + (p.outsideLabSecondPerson() == null ? "" : "|outsideLabSecondPerson=" + p.outsideLabSecondPerson());
+ }
  /** As above, with the one-person choices (V1221). */
- public Result change(TrustedAccessContext a, UUID command, int statMinutes, boolean qcStop, Boolean analyserSecondPerson, Boolean phoneAcknowledgement, Department sent, Boolean managerMayValidate, Boolean emptyLinesAllowed, OnePerson onePerson, String reasonCode, int expectedVersion, Instant now) {
+ public Changed change(TrustedAccessContext a, UUID command, int statMinutes, boolean qcStop, Boolean analyserSecondPerson, Boolean phoneAcknowledgement, Department sent, Boolean managerMayValidate, Boolean emptyLinesAllowed, OnePerson onePerson, String reasonCode, int expectedVersion, Instant now) {
   return change(a, command, statMinutes, qcStop, analyserSecondPerson, phoneAcknowledgement, sent, managerMayValidate, emptyLinesAllowed, onePerson, ResultSafety.UNCHANGED, reasonCode, expectedVersion, now);
  }
  /** As above, with the choices about results (V1246). */
- public Result change(TrustedAccessContext a, UUID command, int statMinutes, boolean qcStop, Boolean analyserSecondPerson, Boolean phoneAcknowledgement, Department sent, Boolean managerMayValidate, Boolean emptyLinesAllowed, OnePerson onePerson, ResultSafety safety, String reasonCode, int expectedVersion, Instant now) {
+ public Changed change(TrustedAccessContext a, UUID command, int statMinutes, boolean qcStop, Boolean analyserSecondPerson, Boolean phoneAcknowledgement, Department sent, Boolean managerMayValidate, Boolean emptyLinesAllowed, OnePerson onePerson, ResultSafety safety, String reasonCode, int expectedVersion, Instant now) {
   String ref = k.guard(a, "lab:config_propose");
   sent.check();
   if (safety.criticalEscalationMinutes() != null && (safety.criticalEscalationMinutes() < 1 || safety.criticalEscalationMinutes() > 1440)) throw new Refused("invalid_settings");
@@ -228,11 +303,11 @@ public final class LabSettingsService {
    // Appended only when sent, so the digest of an earlier request does not change.
    + (managerMayValidate == null ? "" : "|managerMayValidate=" + managerMayValidate)
    + (emptyLinesAllowed == null ? "" : "|emptyLinesAllowed=" + emptyLinesAllowed)
-   + (OnePerson.UNCHANGED.equals(onePerson) ? "" : "|" + onePerson)
+   + onePersonSent(onePerson)
    + (ResultSafety.UNCHANGED.equals(safety) ? "" : "|" + safety));
   return k.tx(c -> {
    UUID done = k.replay(c, command, "lab.settings.change", d);
-   if (done != null) return new Result(done, true);
+   if (done != null) return new Changed(done, true, false);
    Current cur = current(c);
    if (expectedVersion != cur.version()) throw new Refused("stale_version");
    UUID id = UUID.randomUUID();
@@ -241,17 +316,38 @@ public final class LabSettingsService {
    boolean ownReceipt = onePerson.samePersonMayReceive() == null ? samePersonMayReceive(c) : onePerson.samePersonMayReceive(),
     ownReview = onePerson.managerMayApproveOwnProposal() == null ? managerMayApproveOwn(c) : onePerson.managerMayApproveOwnProposal(),
     paperCall = onePerson.paperRequestCallSecondPerson() == null ? paperCallSecondPerson(c) : onePerson.paperRequestCallSecondPerson(),
+    outsideSecond = onePerson.outsideLabSecondPerson() == null ? outsideLabSecondPerson(c) : onePerson.outsideLabSecondPerson(),
+    fromPanel = safety.criticalEscalationMinutes() != null || escalationFromPanel(c),
     ownResult = safety.ownResultValidationAllowed() == null ? ownResultValidation(c) : safety.ownResultValidationAllowed();
    int escalation = safety.criticalEscalationMinutes() == null ? criticalEscalationMinutes(c) : safety.criticalEscalationMinutes();
+   boolean analyserSecond = analyserSecondPerson == null ? cur.analyserSecondPerson() : analyserSecondPerson, phone = phoneAcknowledgement == null ? cur.phoneAcknowledgement() : phoneAcknowledgement;
+   // V1590: a check that would be taken away waits for another person. Every wish of this change is kept, and nothing else of it is saved.
+   Map<String, Boolean> before = new HashMap<>();
+   for (Choice choice : choices(c, cur)) before.put(choice.key(), choice.value());
+   boolean waits = false, others = statMinutes != cur.statTurnaroundMinutes() || !dep.equals(withRetire(cur.department(), dep.retireSecondPerson())) || escalation != criticalEscalationMinutes(c) || fromPanel != escalationFromPanel(c);
+   for (Choice choice : choices(qcStop, analyserSecond, phone, dep.retireSecondPerson(), mayValidate, emptyAllowed, ownReceipt, ownReview, paperCall, outsideSecond, ownResult)) {
+    if (choice.value() == before.get(choice.key())) continue;
+    if (choice.value() != choice.loose()) { others = true; continue; }
+    try { waits |= WorkflowRules.choiceWaits(c, a, wishId(command, choice.key()), choice.key(), cur.version(), reasonCode, now); }
+    catch (WorkflowRules.Refused r) { throw new Refused(r.code()); }
+   }
+   // The rest of the change would be lost without a word, so it is sent on its own.
+   if (waits && others) throw new Refused("send_change_alone");
+   if (waits) return new Changed(command, false, true);
    exec(c, "INSERT INTO lab_settings_versions (tenant_id,facility_id,settings_id,command_id,version,stat_turnaround_minutes,qc_stop_on_fail,analyser_second_person,phone_acknowledgement,reason_code,changed_by,changed_at,"
-    + "result_release_roles,retire_second_person,urgent_turnaround_minutes,show_sample_types_tab,show_equipment_administration,show_control_run_table,settings_visible_to,stock_requests_page,reagent_store_categories,manager_may_validate,empty_lines_allowed,same_person_receipt_allowed,self_review_allowed,own_result_validation_allowed,critical_escalation_minutes,paper_call_second_person) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+    + "result_release_roles,retire_second_person,urgent_turnaround_minutes,show_sample_types_tab,show_equipment_administration,show_control_run_table,settings_visible_to,stock_requests_page,reagent_store_categories,manager_may_validate,empty_lines_allowed,same_person_receipt_allowed,self_review_allowed,own_result_validation_allowed,critical_escalation_minutes,paper_call_second_person,outside_lab_second_person,critical_escalation_from_panel) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
     a.tenantId(), a.facilityId(), id, command, cur.version() + 1, statMinutes, qcStop,
-    analyserSecondPerson == null ? cur.analyserSecondPerson() : analyserSecondPerson, phoneAcknowledgement == null ? cur.phoneAcknowledgement() : phoneAcknowledgement, reasonCode, a.actorId(), now,
+    analyserSecond, phone, reasonCode, a.actorId(), now,
     dep.resultReleaseRoles(), dep.retireSecondPerson(), dep.urgentTurnaroundMinutes(), dep.showSampleTypesTab(), dep.showEquipmentAdministration(), dep.showControlRunTable(), dep.settingsVisibleTo(), dep.stockRequestsPage(),
-    dep.reagentStoreCategories().toArray(String[]::new), mayValidate, emptyAllowed, ownReceipt, ownReview, ownResult, escalation, paperCall);
+    dep.reagentStoreCategories().toArray(String[]::new), mayValidate, emptyAllowed, ownReceipt, ownReview, ownResult, escalation, paperCall, outsideSecond, fromPanel);
    k.outbox(c, a, "lab_settings", id, cur.version() + 1, "lab.settings.changed", command, Map.of("settingsId", id.toString(), "version", String.valueOf(cur.version() + 1)));
    k.audit(c, a, ref, command, "lab.settings.change", "lab_settings", id, id, d);
-   return new Result(id, false);
+   return new Changed(id, false, false);
   });
+ }
+ /** One wish for each check of a change; the same again when the change is sent again. */
+ static UUID wishId(UUID command, String key) { return UUID.nameUUIDFromBytes((command + "|" + key).getBytes(java.nio.charset.StandardCharsets.UTF_8)); }
+ private static Department withRetire(Department d, Boolean retire) {
+  return new Department(d.resultReleaseRoles(), retire, d.urgentTurnaroundMinutes(), d.showSampleTypesTab(), d.showEquipmentAdministration(), d.showControlRunTable(), d.settingsVisibleTo(), d.stockRequestsPage(), d.reagentStoreCategories());
  }
 }

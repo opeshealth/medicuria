@@ -10,6 +10,7 @@ import {notAllowedReason} from "../ui/ActionButton";
 import {StaffPicker} from "./StaffPicker";
 import {PrintListButton} from "./HrPrint";
 import {DwBar,DwCard,DwChips,DwEmpty,DwField,DwNote,DwPages,DwPill,DwRow,DwTable,DwTools,DwWho,pillTone} from "./dw/Dw";
+import {facilityDayOf} from "../../lib/facility-profile";
 import {ActionButton,ActionError,FailureView,fmtDay,fmtTime,Loading,M24,Notice,toneFor,useHr,useLoad} from "./ui";
 
 const SWAP_STATUSES=["REQUESTED","APPROVED","REJECTED"] as const;
@@ -80,7 +81,7 @@ export function SwapList({version}:{version:number}){
    {list.data&&list.data.items.length>0&&list.phase!=="failed"&&<>
     <DwTable label={t("sw.title")} keys={list.data.items.map((x:any)=>x.id)} cols={[t("common.date"),t("pr.colFrom"),t("pr.colTo"),t("pr.colReason"),t("common.status"),t("common.actions")]}
      rows={list.data.items.map((x:any)=>[
-      <>{fmtDay(String(x.startsAt).slice(0,10))}<small>{fmtTime(lang,x.startsAt)} → {fmtTime(lang,x.endsAt)}</small></>,
+      <>{fmtDay(facilityDayOf(x.startsAt)??String(x.startsAt).slice(0,10))}<small>{fmtTime(lang,x.startsAt)} → {fmtTime(lang,x.endsAt)}</small></>,
       <DwWho name={`${x.familyName} ${x.givenName}`} sub={x.staffNumber}/>,
       <DwWho name={`${x.colleagueFamilyName} ${x.colleagueGivenName}`} sub={x.colleagueStaffNumber}/>,
       <>{x.reason}{x.decisionNote&&<small>{t("sw.decisionNote")}: {x.decisionNote}</small>}</>,
@@ -103,7 +104,7 @@ export function SwapList({version}:{version:number}){
     for(let p=0;p<20;p++){
      const res=await call<Page<any>>("GET","roster-swaps",{query:{status:status||undefined,page:p,size:100}});
      if(!res.ok)return res;
-     for(const x of res.data.items)out.push([fmtDay(String(x.startsAt).slice(0,10)),who(x.familyName,x.givenName,x.staffNumber),who(x.colleagueFamilyName,x.colleagueGivenName,x.colleagueStaffNumber),x.reason,enumLabel(lang,"swap",x.status)]);
+     for(const x of res.data.items)out.push([fmtDay(facilityDayOf(x.startsAt)??String(x.startsAt).slice(0,10)),who(x.familyName,x.givenName,x.staffNumber),who(x.colleagueFamilyName,x.colleagueGivenName,x.colleagueStaffNumber),x.reason,enumLabel(lang,"swap",x.status)]);
      if((p+1)*100>=res.data.total)break;
     }
     return out;

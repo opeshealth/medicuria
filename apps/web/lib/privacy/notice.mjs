@@ -1,6 +1,6 @@
 /**
  * The privacy notice shown before and after sign-in. The standard text says in plain words what the system does with information; it claims no legal
- * basis and names no authority. A hospital replaces it with its own approved wording at installation (registers/facility-settings.d/privacy-notice.json):
+ * basis and names no authority. A hospital replaces it with its own approved wording on the settings page, or at installation (registers/facility-settings.d/privacy-notice.json):
  * MEDICURIA_PRIVACY_NOTICE_EN, MEDICURIA_PRIVACY_NOTICE_FR and MEDICURIA_PRIVACY_NOTICE_VERSION. A blank line, or " || ", starts a new paragraph.
  */
 export const STANDARD_VERSION="standard-1";

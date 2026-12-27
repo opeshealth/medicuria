@@ -42,6 +42,11 @@ public final class LabKernel {
   return ref;
  }
 
+ /** The laboratory's set-up without any result: read with lab:read, or by whoever proposes or approves it (lab:config_propose, lab:config_review). */
+ public String guardSetup(TrustedAccessContext a) {
+  return guard(a, a.capabilities().contains("lab:config_propose") ? "lab:config_propose" : a.capabilities().contains("lab:config_review") ? "lab:config_review" : "lab:read");
+ }
+
  /** Runs the work in one transaction on the caller's own connection. A refusal or a database error undoes everything. */
  public <T> T tx(Work<T> work) {
   try (Connection c = connections.open()) {
@@ -78,6 +83,7 @@ public final class LabKernel {
     if (m.contains("separation of duties") || m.contains("lab_analyser_messages_two_people")) return "separation_of_duties";
     if (m.contains("lab_config_retirements_two_people") || m.contains("lab_config_versions_two_people")) return "self_review_refused";
     if (m.contains("lab_specimens_receipt_two_people")) return "self_receipt_refused";
+    if (m.contains("needs a second person")) return "second_person_required";
     if (m.contains("LAB_RESULT_VERIFIER")) return "verifier_not_qualified";
     if (m.contains("payment before the sample")) return "payment_required";
     if (m.contains("(H05)")) return "critical_notification_missing";

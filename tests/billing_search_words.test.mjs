@@ -29,7 +29,9 @@ const {POST,GET}=await import(web("app/api/billing-and-cashier/search/[list]/rou
 const proxy=await import(web("app/api/billing-and-cashier/proxy/[...segments]/route.ts").href);
 const policy=await import(web("lib/billing-and-cashier/proxy-policy.ts").href);
 const client=await import(web("lib/billing-and-cashier/client.ts").href);
-const WORDS="Synthetic Name 690000000",LISTS=["accounts","invoices","payments","deposits"];
+const WORDS="Synthetic Name 690000000",LISTS=["accounts","invoices","payments","deposits","charges"];
+/** The charges not yet invoiced are a worklist on the service. */
+const upstream=list=>list==="charges"?"worklists/uninvoiced":list;
 const signedIn=()=>({bearer:{ok:true,token:"t".repeat(120)},origin:true,csrf:true});
 /** Runs f with the network replaced and gives back what was asked. */
 async function asking(answer,f){
@@ -57,7 +59,7 @@ test("the web route reads the list with the person's own token and writes nothin
   const {result,asked}=await asking(()=>Response.json({items:[],total:0}),()=>post(list,{q:" "+WORDS+" ",offset:200,limit:200}));
   assert.equal(result.status,200);assert.equal(result.headers.get("cache-control"),"no-store");
   assert.equal(asked.length,1);assert.equal(asked[0].method,"GET");assert.equal(asked[0].body,undefined);assert.equal(asked[0].headers.Authorization,"Bearer "+"t".repeat(120));
-  const url=new URL(asked[0].url);assert.equal(url.origin+url.pathname,"https://ops.example.test/api/v1/operations/M19/billing/"+list);
+  const url=new URL(asked[0].url);assert.equal(url.origin+url.pathname,"https://ops.example.test/api/v1/operations/M19/billing/"+upstream(list));
   assert.deepEqual(Object.fromEntries(url.searchParams),{q:WORDS,offset:"200",limit:"200"});
  }
  assert.equal(GET,undefined,"there is no address to put the words in");
@@ -75,7 +77,7 @@ test("without a sign-in, from another site or without the form token nothing is 
   assert.equal(result.status,status);assert.equal(asked.length,0);
  }
 });
-test("only the four lists, only the words and the part to read",async()=>{
+test("only the five lists, only the words and the part to read",async()=>{
  globalThis.__signIn=signedIn();
  const refused=async(status,...a)=>{const {result,asked}=await asking(()=>Response.json({}),()=>post(...a));assert.equal(result.status,status,JSON.stringify(a));assert.equal(asked.length,0);};
  for(const list of ["refunds","expenses","ledger","settings","config","..",""])await refused(404,list,{q:WORDS});
@@ -88,8 +90,8 @@ test("the words cannot come back into an address: the list proxy refuses them, a
  const get=(path,query)=>{const href="https://web.example.test/api/billing-and-cashier/proxy/"+path+"?"+query;
   return asking(()=>Response.json([]),()=>proxy.GET(Object.assign(new Request(href),{cookies:{get:()=>({value:"s"})},nextUrl:new URL(href)}),{params:Promise.resolve({segments:path.split("/")})}));};
  for(const list of LISTS){
-  const no=await get(list,"q=ab&limit=50");assert.equal(no.result.status,400,list);assert.equal(no.asked.length,0);
-  const yes=await get(list,"limit=50&offset=50");assert.equal(yes.result.status,200,list);assert.equal(yes.asked.length,1);
+  const no=await get(upstream(list),"q=ab&limit=50");assert.equal(no.result.status,400,list);assert.equal(no.asked.length,0);
+  const yes=await get(upstream(list),"limit=50&offset=50");assert.equal(yes.result.status,200,list);assert.equal(yes.asked.length,1);
  }
  assert.equal((await get("price-list","q=paracetamol")).result.status,200,"the price list holds no person");
  assert.deepEqual([...policy.SEARCHED_LISTS],LISTS);
@@ -97,5 +99,11 @@ test("the words cannot come back into an address: the list proxy refuses them, a
 test("the pages search these lists only through the body",()=>{
  const cx="components/billing-and-cashier/cx/",data=read(cx+"data.tsx");
  assert.match(data,/export function useSeek\(path:SearchedList,/);assert.match(data,/usePaged\(on\?path:null,\{q\},deps,limit,inBody\)/);
- for(const f of ["Accounts.tsx","ReceiptsRefunds.tsx","CashierDesk.tsx","Insurance.tsx"])assert.doesNotMatch(read(cx+f),/"GET","(?:accounts|invoices|payments|deposits)",\{query:\{[^}]*\bq\b/,f);
+ for(const f of ["Accounts.tsx","ReceiptsRefunds.tsx","CashierDesk.tsx","Insurance.tsx"])assert.doesNotMatch(read(cx+f),/"GET","(?:accounts|invoices|payments|deposits|worklists\/uninvoiced)",\{query:\{[^}]*\bq\b/,f);
+});
+test("a list the service does not search reads its older rows once words are typed, and says when some were left out",()=>{
+ const cx="components/billing-and-cashier/cx/",kit=read(cx+"Kit.tsx");
+ assert.match(read(cx+"data.tsx"),/all:\(\)=>setPages\(p=>Math\.max\(p,Math\.ceil\(SEARCH_ROWS\/limit\)\)\)/);
+ assert.match(kit,/readAll=!server&&!seek&&q\.trim\(\)\.length>1&&more\?\.has\?more\.all:undefined/);assert.match(kit,/The oldest records are not searched/);
+ for(const f of ["Books.tsx","CashierDesk.tsx"])assert.match(read(cx+f),/more=\{[a-z]+\.more\}/,f+" gives its list the way to read on");
 });

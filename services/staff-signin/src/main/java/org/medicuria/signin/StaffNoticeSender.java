@@ -185,8 +185,8 @@ final class StaffNoticeSender {
     private static final Pattern TOKEN = Pattern.compile("\"access_token\"\\s*:\\s*\"([A-Za-z0-9._~+/=-]{1,16000})\""), EXPIRES = Pattern.compile("\"expires_in\"\\s*:\\s*([0-9]{1,9})");
     private static final Pattern CHOSEN = Pattern.compile("\"configured\"\\s*:\\s*true"), LANGUAGE = Pattern.compile("\"defaultLanguage\"\\s*:\\s*\"(en|fr)\""),
         ZONE = Pattern.compile("\"timeZone\"\\s*:\\s*\"([A-Za-z0-9_+/-]{1,64})\"");
-    /** The profile carries the logo, so it is not read for every message; after a failure it is asked again sooner. */
-    static final Duration KEEP = Duration.ofMinutes(15), AGAIN = Duration.ofMinutes(1);
+    /** The profile carries the logo, so it is not read for every message; a new language or time zone is followed within a minute. */
+    static final Duration KEEP = Duration.ofMinutes(1), AGAIN = Duration.ofMinutes(1);
     private Hospital hospital; private UUID hospitalFacility; private Instant hospitalUntil = Instant.EPOCH;
     private final URI base, tokenEndpoint;
     private final String clientId, clientSecret, audience;

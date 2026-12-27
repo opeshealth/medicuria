@@ -67,7 +67,8 @@ test("the panel is mounted only for the existing M23 screens and no screen route
  const flows=JSON.parse(read("apps/web/lib/operations-screen-flows.json")).flows;
  assert.deepEqual(Object.keys(flows).filter(k=>k.startsWith("M23")),["M23-S01","M23-S02","M23-S03","M23-S04","M23-S05"]);
  const created=readdirSync(new URL("apps/web/components/maintenance/",root));
- assert.deepEqual(created.sort(),["AssetDetailScreens.tsx","MaintenancePanel.tsx","MaintenancePlans.tsx","MaintenancePolicyForm.tsx"],"four components (S01/S03/S05 read panel, S02/S04/S05 detail, S03 interval settings form, S03 plans and planner), no duplicate screens");
+ // hospital-choices.ts (27 December 2026) is no screen: it reads the hospital's own settings for these panels.
+ assert.deepEqual(created.sort(),["AssetDetailScreens.tsx","MaintenancePanel.tsx","MaintenancePlans.tsx","MaintenancePolicyForm.tsx","hospital-choices.ts"],"four components (S01/S03/S05 read panel, S02/S04/S05 detail, S03 interval settings form, S03 plans and planner), no duplicate screens");
  // No parallel module URL: under /workforce/maintenance there are only drawing 18's equipment-group screens ([screen], with the work orders list and
  // the one-record work order page). Drawing 18 added these on purpose; the five canonical M23 screens above are still the only M23 screens.
  const maintenanceDir=new URL("apps/web/app/workforce/maintenance/",root);

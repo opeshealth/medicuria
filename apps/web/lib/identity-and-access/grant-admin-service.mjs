@@ -106,6 +106,11 @@ export function createGrantAdminService({pool}){
     FROM medicuria_identity.role_profiles p WHERE p.facility_id=$1 ORDER BY p.category,p.profile_code LIMIT 200`,[identity.facility]);
    return r.rows;
   }),
+  /** The rights a profile may hold: the active entries of this installation's catalogue, which save_role_profile checks as well. */
+  listRights:identity=>tx(identity,async c=>{
+   const r=await c.query("SELECT permission FROM medicuria_identity.permission_catalog WHERE cell_id=$1 AND active ORDER BY permission",[identity.cell]);
+   return r.rows.map(x=>x.permission);
+  }),
   listAudit:identity=>tx(identity,async c=>{
    const r=await c.query(`SELECT seq::text AS seq,kind,request_id,actor_id,admin_id,occurred_at,prev_hash,entry_hash
     FROM medicuria_identity.admin_audit WHERE facility_id=$1 ORDER BY seq DESC LIMIT 200`,[identity.facility]);

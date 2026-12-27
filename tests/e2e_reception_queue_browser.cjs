@@ -134,7 +134,7 @@ async function bffGet(page, url) {
   return page.evaluate(async u => { const r = await fetch(u, { cache: "no-store" }); let json = null; try { json = await r.json(); } catch {} return { status: r.status, json }; }, url);
 }
 // Blocks, floors and departments for the point wizard come from reception settings; when empty the facility administrator sets
-// synthetic ones by posting the full current object back with only those lists filled (as ReceptionSettingsForm does).
+// synthetic ones by posting the full current object back with only those lists filled.
 async function ensurePlaces(page) {
   await signIn(page, "registrar");
   const r = await bffGet(page, "/api/registry/proxy/reception-settings");
@@ -144,7 +144,7 @@ async function ensurePlaces(page) {
   const have = k => lines(val(k)).trim().length > 0;
   if (have("pointBlocks") && have("pointFloors") && have("pointDepartments")) return "present";
   // Empty lists on a fresh stack: the reception settings administrator (helpers/reception-settings.cjs RECEPTION_ADMIN) fills synthetic
-  // ones and they are kept (the wizard needs them for the rest of the run). The helper posts the whole object, as ReceptionSettingsForm does.
+  // ones and they are kept (the wizard needs them for the rest of the run). The helper posts the whole object.
   const fill = {};
   if (!have("pointBlocks")) fill.pointBlocks = "A|Block A|Bloc A\nB|Block B|Bloc B";
   if (!have("pointFloors")) fill.pointFloors = "0|Ground floor|Rez-de-chaussée\n1|First floor|Premier étage";

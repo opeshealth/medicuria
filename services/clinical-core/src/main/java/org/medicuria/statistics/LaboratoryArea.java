@@ -3,6 +3,7 @@ package org.medicuria.statistics;
 import java.math.BigDecimal;
 import java.sql.*;
 import java.util.*;
+import org.medicuria.triage.api.ArrivalSettingReads;
 
 /**
  * Hospital statistician, area "laboratory" (M11). Reads lab_orders, lab_order_items, lab_specimens, lab_results and lab_reports of the bound facility:
@@ -109,8 +110,10 @@ public final class LaboratoryArea implements StatArea {
    scalar(c,p,"SELECT count(*) FROM lab_results r JOIN lab_specimens s ON (s.tenant_id,s.facility_id,s.specimen_id)=(r.tenant_id,r.facility_id,r.specimen_id) CROSS JOIN p"
     +" WHERE r.status IN ('VERIFIED','AMENDED') AND r.verified_at>=p.s AND r.verified_at<p.e AND s.collected_at IS NULL"));
   out.quality("laboratory.verified_before_collection_time","Tests verified before the recorded collection time (left out of the turnaround time)","Analyses validées avant l'heure de prélèvement enregistrée (exclues du délai)",negative);
-  out.quality("laboratory.orders_open_over_7_days","Orders requested more than 7 days ago that are neither verified nor cancelled","Demandes de plus de 7 jours ni validées ni annulées",
-   scalar(c,p,"SELECT count(*) FROM lab_orders o CROSS JOIN p WHERE o.requested_at<p.cut-interval '7 days' AND o.status NOT IN ('VERIFIED','CANCELLED')"));
+  // The hospital's own days (setting statistics.orderOverdueDays); the name of the figure keeps its first form, so earlier reports still match.
+  long late=scalar(c,p,"SELECT "+ArrivalSettingReads.ORDER_OVERDUE_DAYS);
+  out.quality("laboratory.orders_open_over_7_days","Orders requested more than "+late+" days ago that are neither verified nor cancelled","Demandes de plus de "+late+" jours ni validées ni annulées",
+   scalar(c,p,"SELECT count(*) FROM lab_orders o CROSS JOIN p WHERE o.requested_at<p.cut-make_interval(days=>"+ArrivalSettingReads.ORDER_OVERDUE_DAYS+") AND o.status NOT IN ('VERIFIED','CANCELLED')"));
   return out;
  }
 

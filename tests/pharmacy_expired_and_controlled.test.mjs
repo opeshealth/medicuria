@@ -68,10 +68,23 @@ test("the medicines list finds expired only, controlled and not classified",()=>
  assert.deepEqual(names("expiredOnly"),["Aspirin"],"stock that is in date but reserved is not expired only");
  assert.deepEqual(names("controlled"),["Morphine"]);assert.deepEqual(names("unclassified"),["Aspirin"]);
 });
-test("the pharmacist may propose a classification; whoever proposes never approves it",()=>{
+test("the pharmacist may propose a classification; a second person approves it as shipped, and always for a controlled medicine",()=>{
  const rights=read("deploy/synthetic/init/pilot-roles.catalog").split("\n").filter(l=>l.startsWith("pharmacist|pharmacy|")).flatMap(l=>l.split("|")[3].split(","));
  assert.ok(rights.includes("pharmacy.config.propose"));
- assert.match(read("services/pharmacy-core/src/main/java/org/medicuria/pharmacy/ConfigService.java"),/a\.id\(\)\.equals\(c\.get\("proposedBy"\)\)\)throw new Violation\("reviewer_must_be_independent"\)/);
+ // Since 27 December 2026 a hospital with one pharmacist may let one person approve its own rules (V1582). It ships with two people.
+ const java="services/pharmacy-core/src/main/java/org/medicuria/pharmacy/",people=read(java+"SecondPersonService.java"),sql=read("services/pharmacy-core/db/migration/V1582__m13_second_person_is_a_setting.sql");
+ assert.match(read(java+"ConfigService.java"),/people\.checkRule\(a,ask,c\.get\("proposedBy"\),/);
+ assert.match(people,/check\(a,ask,first,"reviewer_must_be_independent"/);assert.match(people,/if\(!ask\.alone\(\)\|\|required\(a,ask\.rule\(\)\)\)throw new Violation\(refusal\);/);
+ assert.match(sql,/ORDER BY s\.version DESC LIMIT 1\),true\)/,"without a decision of the hospital: two people");
+ assert.equal(JSON.parse(read("registers/facility-settings.d/pharmacy-second-person.json")).find(s=>s.key==="m13.secondPerson.settings").default,true);
+ // Switching the second person off takes a reason and another person, in the service and in the database.
+ assert.match(people,/String reason=Domain\.text\(b\.reason\(\),5,300,"invalid_text"\)/);assert.match(people,/if\(b\.approve\(\)&&a\.id\(\)\.equals\(Db\.uuid\(q\.get\("requestedBy"\)\)\)\)throw new Violation\("approver_must_be_independent"\);/);
+ assert.match(sql,/second_person_request_two_people CHECK\(approved IS NOT TRUE OR decided_by <> requested_by\)/);
+ // Whatever the setting says: the control rule of a medicine that is or ever was controlled needs two people, in the service and in the database.
+ assert.match(people,/if\(both&&"PRODUCT_CONTROL"\.equals\(kind\)\)neverControlled\(a,ask,Set\.of\(key\)\);/);
+ assert.match(people,/ever_controlled\([^\n]*throw new Violation\("controlled_needs_two_people"\)/);
+ assert.match(sql,/NEW\.single_person_allowed := NOT controlled AND NOT medicuria_pharmacy\.second_person_required\(/);
+ assert.match(sql,/CONSTRAINT TRIGGER control_rule_retired_by_two/);
 });
 test("the medicine page offers stock steps only to a job that may record stock",()=>{
  const src=read("apps/web/components/pharmacy/PharmacyDetailPages.tsx");

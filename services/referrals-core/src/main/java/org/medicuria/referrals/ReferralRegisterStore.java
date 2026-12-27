@@ -77,7 +77,9 @@ public class ReferralRegisterStore{
  }
  public List<Map<String,Object>> list(Actor a,String screen,int limit){
   a.require("m16:read");String sc=screen(screen);int l=Math.max(1,Math.min(limit,100));
-  return store.scoped(a,()->jdbc.queryForList("SELECT "+COLS+" FROM "+S+"register_cases WHERE cell_id=? AND facility_id=? AND screen=? ORDER BY updated_at DESC LIMIT ?",
+  // A referral form that waits says whether a consent is still missing, so the page can warn before it is signed or sent.
+  String missing="rprep".equals(sc)?",status IN('NEW','PENDING') AND fields->>'f5' IS DISTINCT FROM 'Emergency' AND "+S+"form_consent(cell_id,facility_id,patient_ref,COALESCE(fields->>'f1',''),'"+a.id()+"'::uuid) IS NULL AS consent_missing":"";
+  return store.scoped(a,()->jdbc.queryForList("SELECT "+COLS+missing+" FROM "+S+"register_cases WHERE cell_id=? AND facility_id=? AND screen=? ORDER BY updated_at DESC LIMIT ?",
    a.cell(),a.facility(),sc,l).stream().map(this::shape).toList());
  }
  public List<Map<String,Object>> steps(Actor a,UUID id){
@@ -109,6 +111,24 @@ public class ReferralRegisterStore{
   if("Emergency".equals(f.get("f5")))w.put("f3","Emergency");
   follow(a,key,"rworklist",w,c.get("patient_ref"),id);
   follow(a,key,"raccept",new TreeMap<>(Map.of("f0",(shortId(id)+" "+to).strip())),c.get("patient_ref"),id);
+ }
+ /**
+  * The patient's valid consent for the hospital a drawn referral form names (V570, form_consent), kept with the form. Without one the form still goes: the page
+  * says so before. It is refused only where the hospital chose that (referral_form_consent_required, off by default). A form whose disclosure basis is
+  * Emergency is never asked for one. The database asks for the same.
+  */
+ private UUID consentOf(Actor a,Map<String,Object> c){
+  Map<String,Object> f=decode(String.valueOf(c.get("fields")));
+  if("Emergency".equals(f.get("f5")))return null;
+  boolean refuse=yesNoNow(a,FORM_CONSENT_KEY,false);UUID patient=(UUID)c.get("patient_ref");
+  UUID id=patient==null?null:jdbc.queryForObject("SELECT "+S+"form_consent(?,?,?,?,?)",UUID.class,a.cell(),a.facility(),patient,String.valueOf(f.getOrDefault("f1","")),a.id());
+  if(id!=null)try{
+   UUID to=jdbc.queryForObject("SELECT recipient_facility FROM "+S+"authority_proofs WHERE cell_id=? AND facility_id=? AND proof_id=?",UUID.class,a.cell(),a.facility(),id);
+   store.proof(a,id,patient,to,null,"PATIENT_CONSENT"); // locked and checked again, as on an ordinary referral
+   return id;
+  }catch(Problem withdrawn){/* withdrawn a moment ago: the same as none */}
+  if(refuse)throw new Problem("form_consent_missing");
+  return null;
  }
  /** A departure handover asks the transport desk for a vehicle (setting handover_requests_transport). Only what the form says is handed over. */
  private void requestTransport(Actor a,UUID id,Map<String,String> f,UUID patient){
@@ -190,8 +210,9 @@ public class ReferralRegisterStore{
    boolean single=singlePersonNow(a);
    if(second&&!single&&(a.id().equals(creator)||a.id().equals(previous)))throw new Problem("independent_checker_required");
    String to=(String)tr.get("to_status");long v=r.expectedVersion()+1;
-   jdbc.update("UPDATE "+S+"register_cases SET status=?,version=?,last_actor=?,updated_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND id=?",
-    to,v,a.id(),a.cell(),a.facility(),id);
+   UUID consent="rprep".equals(sc)&&Set.of("PENDING","SENT").contains(to)?consentOf(a,c):null;
+   jdbc.update("UPDATE "+S+"register_cases SET status=?,version=?,last_actor=?,consent_proof_id=?::uuid,updated_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND id=?",
+    to,v,a.id(),consent,a.cell(),a.facility(),id);
    jdbc.update("INSERT INTO "+S+"register_steps(id,cell_id,facility_id,case_id,screen,step,from_status,to_status,actor_id,case_creator,previous_actor,second_person,single_person_allowed,note,version) "+
     "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",UUID.randomUUID(),a.cell(),a.facility(),id,sc,r.step(),from,to,a.id(),creator,previous,second,single,note,v);
    event(a,key,id,sc,r.step(),to,v,Boolean.TRUE.equals(tr.get("outward")));
@@ -211,11 +232,21 @@ public class ReferralRegisterStore{
  /** Drawing 17: the number setting of this service (urgent_referral_answer_hours), registered in registers/facility-settings.d/drawn-registers-17.json. */
  static final String NUMBER_KEY="urgent_referral_answer_hours";static final int NUMBER_MAX=168;
  @Value("${medicuria.referrals.register.urgent-answer-hours:2}") int numberSeed=2;
+ /** The number of a setting: its limits and the value used until a change is approved. */
+ private record NumberRule(int max,int seed){}
+ /** "Answer wanted in" of a new referral: the three choices offered, in days (V570). */
+ static final List<String> REPLY_KEYS=List.of("referral_reply_days_1","referral_reply_days_2","referral_reply_days_3");
+ private NumberRule rule(String settingKey){
+  if(NUMBER_KEY.equals(settingKey))return new NumberRule(NUMBER_MAX,numberSeed);
+  int i=settingKey==null?-1:REPLY_KEYS.indexOf(settingKey);
+  return i<0?null:new NumberRule(90,List.of(1,3,7).get(i));
+ }
  /** The number in force: the newest approved change, else the deployment seed. */
- int numberNow(Actor a){
+ int numberNow(Actor a){return numberNow(a,NUMBER_KEY);}
+ private int numberNow(Actor a,String settingKey){
   var r=jdbc.queryForList("SELECT int_value FROM "+S+"register_setting_changes WHERE cell_id=? AND facility_id=? AND setting_key=? AND status='APPROVED' "+
-   "ORDER BY decided_at DESC LIMIT 1",a.cell(),a.facility(),NUMBER_KEY);
-  return r.isEmpty()?numberSeed:((Number)r.getFirst().get("int_value")).intValue();
+   "ORDER BY decided_at DESC LIMIT 1",a.cell(),a.facility(),settingKey);
+  return r.isEmpty()?rule(settingKey).seed():((Number)r.getFirst().get("int_value")).intValue();
  }
  public record SettingDecision(Boolean approve,String note){}
  /** "Print letter on each row" of the doctor's referral lists (V563). The drawing prints the letter from the open referral, so the default is off. */
@@ -224,7 +255,12 @@ public class ReferralRegisterStore{
  /** V564: a departure handover asks the transport desk for a vehicle. On by default; the transport desk can cancel a request that is not needed. */
  static final String TRANSPORT_KEY="handover_requests_transport";
  @Value("${medicuria.referrals.handover-requests-transport:true}") boolean transportSeed=true;
- private static final Set<String> YES_NO_KEYS=Set.of("register_single_person_allowed",LETTER_KEY,TRANSPORT_KEY,ReferralStore.DOCTOR_RIGHTS_KEY,ReferralStore.SECOND_PERSON_KEY,ReferralStore.CONSENT_KEY);
+ /** V570: a second person approves a change of these settings. On by default; switching it off is itself approved by a second person. */
+ static final String CHANGE_KEY="referral_settings_second_person";
+ /** V570: refuses the drawn referral form without a recorded consent. Off by default: the page warns and the form goes. */
+ static final String FORM_CONSENT_KEY="referral_form_consent_required";
+ private static final Set<String> YES_NO_KEYS=Set.of("register_single_person_allowed",LETTER_KEY,TRANSPORT_KEY,ReferralStore.DOCTOR_RIGHTS_KEY,ReferralStore.SECOND_PERSON_KEY,ReferralStore.CONSENT_KEY,CHANGE_KEY,FORM_CONSENT_KEY,ReferralStore.ESCALATION_KEY);
+ private boolean changeNeedsSecond(Actor a){return Boolean.TRUE.equals(jdbc.queryForObject("SELECT "+S+"referral_settings_need_second(?,?)",Boolean.class,a.cell(),a.facility()));}
  /** The value in force: the newest approved change, else the deployment seed. Call inside the scoped transaction that uses it. */
  private boolean singlePersonNow(Actor a){return yesNoNow(a,"register_single_person_allowed",singlePersonAllowed);}
  /** A yes/no setting in force: the newest approved change, else the seed given. */
@@ -233,38 +269,48 @@ public class ReferralRegisterStore{
    "ORDER BY decided_at DESC LIMIT 1",a.cell(),a.facility(),settingKey);
   return r.isEmpty()?seed:Boolean.TRUE.equals(r.getFirst().get("value"));
  }
+ private Map<String,Object> reply(Actor a,int i){return Map.of("key",REPLY_KEYS.get(i),"value",numberNow(a,REPLY_KEYS.get(i)),"max",90);}
  /** The register settings in force, the last 20 change proposals and whether the caller may change them. Needs m16:read. */
  public Map<String,Object> settings(Actor a){
-  a.require("m16:read");
+  // Whoever may change these settings reads them without m16:read, which opens the referred patients.
+  if(!a.permissions().contains("m16:evidence_configure"))a.require("m16:read");
   return store.scoped(a,()->{
    Map<String,Object> m=new LinkedHashMap<>();
    m.put("key","register_single_person_allowed");m.put("value",singlePersonNow(a));
-   m.put("settings",List.of(Map.of("key","register_single_person_allowed","value",singlePersonNow(a)),Map.of("key",NUMBER_KEY,"value",numberNow(a),"max",NUMBER_MAX),Map.of("key",LETTER_KEY,"value",yesNoNow(a,LETTER_KEY,letterSeed)),Map.of("key",TRANSPORT_KEY,"value",yesNoNow(a,TRANSPORT_KEY,transportSeed)),Map.of("key",ReferralStore.DOCTOR_RIGHTS_KEY,"value",yesNoNow(a,ReferralStore.DOCTOR_RIGHTS_KEY,store.doctorRightsSeed)),Map.of("key",ReferralStore.SECOND_PERSON_KEY,"value",yesNoNow(a,ReferralStore.SECOND_PERSON_KEY,false)),
-   Map.of("key",ReferralStore.CONSENT_KEY,"value",yesNoNow(a,ReferralStore.CONSENT_KEY,false))));m.put("canEdit",a.permissions().contains("m16:evidence_configure"));
+   m.put("settings",List.<Map<String,Object>>of(Map.of("key","register_single_person_allowed","value",singlePersonNow(a)),Map.of("key",NUMBER_KEY,"value",numberNow(a),"max",NUMBER_MAX),Map.of("key",LETTER_KEY,"value",yesNoNow(a,LETTER_KEY,letterSeed)),Map.of("key",TRANSPORT_KEY,"value",yesNoNow(a,TRANSPORT_KEY,transportSeed)),Map.of("key",ReferralStore.DOCTOR_RIGHTS_KEY,"value",yesNoNow(a,ReferralStore.DOCTOR_RIGHTS_KEY,store.doctorRightsSeed)),Map.of("key",ReferralStore.SECOND_PERSON_KEY,"value",yesNoNow(a,ReferralStore.SECOND_PERSON_KEY,false)),
+   Map.of("key",ReferralStore.CONSENT_KEY,"value",yesNoNow(a,ReferralStore.CONSENT_KEY,false)),Map.of("key",CHANGE_KEY,"value",changeNeedsSecond(a)),
+   Map.of("key",FORM_CONSENT_KEY,"value",yesNoNow(a,FORM_CONSENT_KEY,false)),Map.of("key",ReferralStore.ESCALATION_KEY,"value",yesNoNow(a,ReferralStore.ESCALATION_KEY,true)),
+   reply(a,0),reply(a,1),reply(a,2)));
+   m.put("changesNeedSecond",changeNeedsSecond(a));m.put("canEdit",a.permissions().contains("m16:evidence_configure"));
    // The referral form asks for the list of issued consents only when this person may read it.
    m.put("mayReadProofs",a.permissions().contains("m16:evidence_request")||a.permissions().contains("m16:evidence_issue"));
+   // The same question ReferralStore.requireDoctorRight asks, so the page does not offer a doctor the steps the hospital leaves to the referral office.
+   m.put("mayEscalateAnswerClose",!a.permissions().contains("m16:create")||a.permissions().contains("m16:authorize")||yesNoNow(a,ReferralStore.DOCTOR_RIGHTS_KEY,store.doctorRightsSeed));
    m.put("proposals",jdbc.queryForList("SELECT id::text AS \"proposalId\",setting_key AS \"key\",value,int_value AS \"number\",reason,proposed_by::text AS \"proposedBy\",proposed_at::text AS \"proposedAt\",status,"+
     "decided_by::text AS \"decidedBy\",decision_note AS \"decisionNote\" FROM "+S+"register_setting_changes WHERE cell_id=? AND facility_id=? ORDER BY proposed_at DESC LIMIT 20",a.cell(),a.facility()));
    return m;
   });
  }
- /** Proposes a new value for a register setting, with a reason. Needs m16:evidence_configure. Nothing changes until another person approves it. */
+ /** Proposes a new value for a register setting, with a reason. Needs m16:evidence_configure. Nothing changes until another person approves it, unless the hospital lets one person change these settings: then it is in force at once. */
  public Reply proposeSetting(Actor a,UUID key,SettingProposal p){
-  boolean num=p!=null&&NUMBER_KEY.equals(p.key());
+  NumberRule number=p==null?null:rule(p.key());boolean num=number!=null;
   if(p==null||(p.key()!=null&&!num&&!YES_NO_KEYS.contains(p.key())))throw new Problem("invalid_request");
-  if(num?(p.number()==null||p.number()<1||p.number()>NUMBER_MAX):p.value()==null)throw new Problem("invalid_request");
+  if(num?(p.number()==null||p.number()<1||p.number()>number.max()):p.value()==null)throw new Problem("invalid_request");
   String why=p.reason()==null?"":p.reason().strip();
   if(why.length()<3||why.length()>500)throw new Problem("reason_required");
   return command(a,key,"register.setting.propose",p,()->{
    a.require("m16:evidence_configure");
    UUID id=UUID.randomUUID();
    jdbc.update("INSERT INTO "+S+"register_setting_changes(id,cell_id,facility_id,setting_key,value,int_value,reason,proposed_by,command_id) VALUES(?,?,?,?,?,?,?,?,?)",
-    id,a.cell(),a.facility(),num?NUMBER_KEY:p.key()==null?"register_single_person_allowed":p.key(),num?null:p.value(),num?p.number():null,why,a.id(),key);
+    id,a.cell(),a.facility(),p.key()==null?"register_single_person_allowed":p.key(),num?null:p.value(),num?p.number():null,why,a.id(),key);
    event(a,key,id,"settings","proposed","PROPOSED",1,false);
-   return new Reply(201,Map.of("proposalId",id.toString(),"status","PROPOSED"));
+   if(changeNeedsSecond(a))return new Reply(201,Map.of("proposalId",id.toString(),"status","PROPOSED"));
+   jdbc.update("UPDATE "+S+"register_setting_changes SET status='APPROVED',decided_by=?,decided_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND id=?",a.id(),a.cell(),a.facility(),id);
+   event(a,derived(key,"approved"),id,"settings","approved","APPROVED",2,false);
+   return new Reply(201,Map.of("proposalId",id.toString(),"status","APPROVED"));
   });
  }
- /** Approves or rejects a proposed setting. Needs m16:evidence_configure and never the person who proposed it; a rejection needs a reason. */
+ /** Approves or rejects a proposed setting. Needs m16:evidence_configure and another person than the one who proposed it, while the hospital asks for a second person; a rejection needs a reason. */
  public Reply decideSetting(Actor a,UUID key,UUID proposal,SettingDecision d){
   if(d==null||d.approve()==null)throw new Problem("invalid_request");
   String note=d.note()==null||d.note().isBlank()?null:d.note().strip();
@@ -275,7 +321,7 @@ public class ReferralRegisterStore{
    var r=jdbc.queryForList("SELECT proposed_by,status FROM "+S+"register_setting_changes WHERE cell_id=? AND facility_id=? AND id=? FOR UPDATE",a.cell(),a.facility(),proposal);
    if(r.isEmpty())throw new Problem("not_found");
    if(!"PROPOSED".equals(r.getFirst().get("status")))throw new Problem("invalid_transition");
-   if(a.id().equals(r.getFirst().get("proposed_by")))throw new Problem("independent_checker_required");
+   if(a.id().equals(r.getFirst().get("proposed_by"))&&changeNeedsSecond(a))throw new Problem("independent_checker_required");
    String to=d.approve()?"APPROVED":"REJECTED";
    jdbc.update("UPDATE "+S+"register_setting_changes SET status=?,decided_by=?,decided_at=clock_timestamp(),decision_note=? WHERE cell_id=? AND facility_id=? AND id=?",
     to,a.id(),note,a.cell(),a.facility(),proposal);
@@ -335,13 +381,19 @@ public class ReferralRegisterStore{
  }
 
  // ---------------------------------------------------------------- urgent_referral_answer_hours reminders (drawing 17, V503), handed to M37 by RegisterReminderRelay
- /** Records one reminder for each case version that has waited longer than the setting in force, with its audit and outbox rows, in one transaction. */
+ /**
+  * Records one reminder for each URGENT question that has waited longer than the setting in force, with its audit and outbox rows, in one transaction:
+  * a form on the Acceptance register that comes from an emergency form or an urgent referral, and an ordinary referral, sent or received, that was
+  * written as urgent or made urgent since. An ordinary referral with an entry on the Acceptance register is reminded there only.
+  */
  int raiseReminders(Actor a){
   return store.scoped(a,()->{
    int limit=numberNow(a);
    var due=jdbc.queryForList("SELECT c.id,c.screen,c.version FROM "+S+"register_cases c WHERE c.cell_id=? AND c.facility_id=? AND c.screen='raccept' AND c.status='PENDING' "+
     "AND c.updated_at<clock_timestamp()-make_interval(hours=>?) AND NOT EXISTS(SELECT 1 FROM "+S+"register_reminders r WHERE r.cell_id=c.cell_id "+
-    "AND r.facility_id=c.facility_id AND r.case_id=c.id AND r.case_version=c.version) ORDER BY c.updated_at,c.id LIMIT 200 FOR UPDATE OF c SKIP LOCKED",
+    "AND r.facility_id=c.facility_id AND r.case_id=c.id AND r.case_version=c.version) "+
+    "AND (EXISTS(SELECT 1 FROM "+S+"register_cases f WHERE f.cell_id=c.cell_id AND f.facility_id=c.facility_id AND f.id=c.source_case AND f.fields->>'f5'='Emergency') "+
+    "OR EXISTS(SELECT 1 FROM "+S+"referrals q WHERE q.cell_id=c.cell_id AND q.id=c.source_referral AND ("+URGENT_SINCE+") IS NOT NULL)) ORDER BY c.updated_at,c.id LIMIT 200 FOR UPDATE OF c SKIP LOCKED",
     a.cell(),a.facility(),limit);
    for(var c:due){
     UUID id=UUID.randomUUID(),caseId=(UUID)c.get("id");long v=((Number)c.get("version")).longValue();
@@ -349,7 +401,26 @@ public class ReferralRegisterStore{
      id,a.cell(),a.facility(),caseId,v,NUMBER_KEY,limit);
     event(a,id,caseId,(String)c.get("screen"),"reminder_due","PENDING",v,false);
    }
-   return due.size();
+   int told=due.size();
+   // updated_at of a sent referral is the time it was sent: every change of the row is a change of its status.
+   var open=jdbc.queryForList("SELECT q.id,q.facility_id,q.version FROM "+S+"referrals q WHERE q.cell_id=? AND (q.facility_id=? OR q.recipient_facility=?) AND q.status='SENT' "+
+    "AND ("+URGENT_SINCE+")<clock_timestamp()-make_interval(hours=>?) "+
+    "AND NOT EXISTS(SELECT 1 FROM "+S+"referral_notices n WHERE n.cell_id=q.cell_id AND n.sender_facility=q.facility_id AND n.referral_id=q.id AND n.referral_version=q.version AND n.kind IN('ACCEPTED','DECLINED','INFORMATION_REQUEST','OUTSIDE_REPLY')) "+
+    "AND NOT EXISTS(SELECT 1 FROM "+S+"register_cases c WHERE c.cell_id=q.cell_id AND c.facility_id=? AND c.source_referral=q.id) "+
+    "AND NOT EXISTS(SELECT 1 FROM "+S+"register_reminders r WHERE r.cell_id=q.cell_id AND r.facility_id=? AND r.referral_id=q.id AND r.case_version=q.version) ORDER BY q.updated_at,q.id LIMIT 200",
+    a.cell(),a.facility(),a.facility(),limit,a.facility(),a.facility());
+   for(var q:open){
+    UUID id=UUID.randomUUID(),referral=(UUID)q.get("id");long v=((Number)q.get("version")).longValue();
+    // Two workers may read the same referral; the second one writes nothing.
+    if(jdbc.update("INSERT INTO "+S+"register_reminders(id,cell_id,facility_id,referral_id,referral_facility,case_version,setting_key,limit_value) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING",
+     id,a.cell(),a.facility(),referral,q.get("facility_id"),v,NUMBER_KEY,limit)!=1)continue;
+    event(a,id,referral,"referral","reminder_due","SENT",v,false);told++;
+   }
+   return told;
   });
  }
+ /** Since when a referral "q" is both sent and urgent; NULL when it is not urgent. The receiving hospital sees the notice, the sender also its own escalation. */
+ private static final String URGENT_SINCE="SELECT CASE WHEN q.urgency IN('URGENT','EMERGENCY') THEN q.updated_at WHEN u.at IS NOT NULL THEN GREATEST(u.at,q.updated_at) END FROM (SELECT min(x.at) AS at FROM ("+
+  "SELECT n.recorded_at AS at FROM medicuria_referral.referral_notices n WHERE n.cell_id=q.cell_id AND n.sender_facility=q.facility_id AND n.referral_id=q.id AND n.kind='URGENT' UNION ALL "+
+  "SELECT e.raised_at FROM medicuria_referral.referral_escalations e WHERE e.cell_id=q.cell_id AND e.facility_id=q.facility_id AND e.referral_id=q.id) x) u";
 }

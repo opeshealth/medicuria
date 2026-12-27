@@ -396,7 +396,8 @@ public final class ConsultationArrivals {
  /** Asks whether an identified arrival (arrival id, patient) still owes the consultation fee, charged at reception or at triage; never throws. */
  @FunctionalInterface public interface ReceptionFee{boolean owed(UUID arrival,UUID patient);
   ReceptionFee NONE=(arrival,patient)->false;
-  /** The state to show: AWAITING_PAYMENT, or FEE_NOT_CONFIGURED for a patient who goes on because the hospital has set no consultation fee, or null. */
+  /** The state to show: AWAITING_PAYMENT, FEE_NOT_CONFIGURED for a patient who goes on because the hospital has set no consultation fee,
+   *  NOT_REQUIRED where nothing is asked before the consultation (hospital rule, or billing says so), or null. */
   default String shown(UUID arrival,UUID patient){return owed(arrival,patient)?"AWAITING_PAYMENT":null;}
   /**
    * Over the M03 view of M19 clearance, read by arrival id; any failure is "not owed". NO_ACCOUNT means that nothing is charged on the arrival
@@ -410,6 +411,7 @@ public final class ConsultationArrivals {
      try{
       var answer=clearance.current(actor,patient,arrival);
       if(answer!=null&&answer.cleared()&&"FEE_NOT_CONFIGURED".equals(answer.state()))return "FEE_NOT_CONFIGURED";
+      if(answer!=null&&answer.cleared()&&TriageQueueService.PAYMENT_NOT_REQUIRED.equals(answer.state()))return TriageQueueService.PAYMENT_NOT_REQUIRED;
       return (answer!=null&&"NO_ACCOUNT".equals(answer.state())?triage.held(actor,patient):owedAtReception(answer))?"AWAITING_PAYMENT":null;
      }catch(RuntimeException unreadable){return null;}
     }

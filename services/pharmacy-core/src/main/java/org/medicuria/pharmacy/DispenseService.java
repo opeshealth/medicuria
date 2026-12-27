@@ -275,11 +275,13 @@ public class DispenseService {
  // The shapes M08 accepts for a Quantity (contract section 3). The code is capped at the width of the M13 unit column.
  private static final java.util.regex.Pattern UNIT_SYSTEM=java.util.regex.Pattern.compile("^[A-Za-z0-9][A-Za-z0-9:/_.\\-]{0,199}$"),UNIT_CODE=java.util.regex.Pattern.compile("^[A-Za-z0-9][A-Za-z0-9._\\-/%{}\\[\\]]{0,19}$"),SOURCE_STATUS=java.util.regex.Pattern.compile("^[A-Z_]{1,20}$");
  private final Db db;
+ private final SecondPersonService people;
  private final ReleaseAuthority authority;
  private final MedicineList medicines;
  private final WitnessPin witnesses;
  private final MedicinePayments payments;
- public DispenseService(Db db,ReleaseAuthority authority,org.springframework.beans.factory.ObjectProvider<MedicineList> medicines,org.springframework.beans.factory.ObjectProvider<WitnessPin> witnesses,org.springframework.beans.factory.ObjectProvider<MedicinePayments> payments){
+ public DispenseService(Db db,ReleaseAuthority authority,org.springframework.beans.factory.ObjectProvider<MedicineList> medicines,org.springframework.beans.factory.ObjectProvider<WitnessPin> witnesses,org.springframework.beans.factory.ObjectProvider<MedicinePayments> payments,SecondPersonService people){
+  this.people=people;
   this.payments=payments.getIfAvailable(()->MedicinePayments.NONE);
   this.db=db;this.authority=authority;this.medicines=medicines.getIfAvailable(()->MedicineList.NONE);this.witnesses=witnesses.getIfAvailable(()->WitnessPin.NONE);
  }
@@ -1032,16 +1034,23 @@ public class DispenseService {
   });
  }
 
- /** Closes a completed dispense: a different person from the one who handed over, with no unresolved exception. */
+ /** The batch of a supply, for the one-person rule. A supply that had a witness, or was reserved as controlled, keeps two people whatever the rules say today. */
+ List<UUID> batchForOnePerson(UUID id){
+  Map<String,Object> d=db.one("SELECT batch_id,witness_required OR controlled_by_name AS two FROM "+S+"dispenses WHERE dispense_id=?",id);
+  if(Boolean.TRUE.equals(d.get("two")))throw new Violation("controlled_needs_two_people");
+  return List.of(Db.uuid(d.get("batchId")));
+ }
+ /** Closes a completed dispense, with no unresolved exception: a different person from the one who handed over, unless the hospital says one is enough. */
  public Reply reconcile(Actor a,UUID key,UUID id){
   a.require(Perm.EXCEPTION_RESOLVE);
+  var ask=people.ask(a,SecondPersonService.PROBLEMS);
   return db.command(a,key,"reconcile",id,()->{
    Map<String,Object> d=lock(id);
    if(!"HANDED_OVER".equals(d.get("status")))throw new Violation("invalid_transition");
-   if(a.id().equals(d.get("handedOverBy")))throw new Violation("reconciler_must_be_independent");
+   boolean both=people.check(a,ask,d.get("handedOverBy"),"reconciler_must_be_independent",()->batchForOnePerson(id));
    if(!db.rows("SELECT 1 FROM "+S+"dispense_exceptions WHERE dispense_id=? AND status<>'RESOLVED'",id).isEmpty())throw new Violation("unresolved_exception");
    db.jdbc.update("UPDATE "+S+"dispenses SET status='RECONCILED',reconciled_by=?,row_version=row_version+1 WHERE dispense_id=?",a.id(),id);
-   db.audit(a,key,"DISPENSE",id,"RECONCILED","HANDED_OVER","RECONCILED",m());
+   db.audit(a,key,"DISPENSE",id,"RECONCILED","HANDED_OVER","RECONCILED",SecondPersonService.alone(both,m()));
    return new Reply(200,m("dispenseId",id,"status","RECONCILED"));
   });
  }

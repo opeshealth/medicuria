@@ -778,28 +778,28 @@ public final class AdtWorkflowJdbc {
  }
 
  // ---------------------------------------------------------------- projections (read only, scoped by RLS)
- /** Current census per active ward at {@code now}: beds, occupied, free, occupancy rate and stay age. No patient identifiers. */
+ /** Current census per active ward at {@code now}: beds, occupied, reserved for a visit, free (a reserved bed is not free), occupancy rate and stay age. No patient identifiers. */
  public Map<String,Object> census(TrustedAccessContext a,Instant now){
   need(a,"bed:read");
   return tx(c->{
-   List<Map<String,Object>> wards=new ArrayList<>();long inService=0,occupied=0,oos=0;
+   List<Map<String,Object>> wards=new ArrayList<>();long inService=0,occupied=0,oos=0,reserved=0;
    try(PreparedStatement s=c.prepareStatement("SELECT w.ward_id,w.ward_code,w.ward_name,count(DISTINCT b.bed_id) FILTER (WHERE b.status='IN_SERVICE'),count(DISTINCT b.bed_id) FILTER (WHERE b.status='OUT_OF_SERVICE'),count(x.assignment_id),"
-     +"COALESCE(round(max(extract(epoch FROM (?::timestamptz - x.assigned_at)))/3600.0,2),0),COALESCE(round(avg(extract(epoch FROM (?::timestamptz - x.assigned_at)))/3600.0,2),0) "
+     +"COALESCE(round(max(extract(epoch FROM (?::timestamptz - x.assigned_at)))/3600.0,2),0),COALESCE(round(avg(extract(epoch FROM (?::timestamptz - x.assigned_at)))/3600.0,2),0),"+WardBoardJdbc.BEDS_HELD+" "
      +"FROM ward_units w LEFT JOIN ward_beds b ON b.tenant_id=w.tenant_id AND b.facility_id=w.facility_id AND b.ward_id=w.ward_id "
      +"LEFT JOIN bed_assignments x ON x.tenant_id=b.tenant_id AND x.facility_id=b.facility_id AND x.bed_id=b.bed_id AND x.released_at IS NULL "
      +"WHERE w.status='ACTIVE' GROUP BY w.ward_id,w.ward_code,w.ward_name ORDER BY w.ward_code")){
     s.setQueryTimeout(5);s.setTimestamp(1,Timestamp.from(now));s.setTimestamp(2,Timestamp.from(now));
     try(ResultSet r=s.executeQuery()){while(r.next()){
-     long ins=r.getLong(4),o=r.getLong(5),occ=r.getLong(6);
+     long ins=r.getLong(4),o=r.getLong(5),occ=r.getLong(6),held=r.getLong(9);
      Map<String,Object> m=new LinkedHashMap<>();m.put("wardId",r.getString(1));m.put("ward",r.getString(2));m.put("name",r.getString(3));
-     m.put("bedsInService",ins);m.put("bedsOutOfService",o);m.put("occupied",occ);m.put("free",Math.max(0,ins-occ));m.put("occupancyPercent",ratePercent(occ,ins));
+     m.put("bedsInService",ins);m.put("bedsOutOfService",o);m.put("occupied",occ);m.put("reserved",held);m.put("free",Math.max(0,ins-occ-held));m.put("occupancyPercent",ratePercent(occ,ins));
      m.put("longestStayHours",r.getBigDecimal(7));m.put("averageStayHours",r.getBigDecimal(8));wards.add(m);
-     inService+=ins;oos+=o;occupied+=occ;
+     inService+=ins;oos+=o;occupied+=occ;reserved+=held;
     }}
    }
    Map<String,Object> out=new LinkedHashMap<>();out.put("asOf",now.toString());out.put("wards",wards);
    Map<String,Object> total=new LinkedHashMap<>();total.put("bedsInService",inService);total.put("bedsOutOfService",oos);total.put("occupied",occupied);
-   total.put("free",Math.max(0,inService-occupied));total.put("occupancyPercent",ratePercent(occupied,inService));out.put("facility",total);
+   total.put("reserved",reserved);total.put("free",Math.max(0,inService-occupied-reserved));total.put("occupancyPercent",ratePercent(occupied,inService));out.put("facility",total);
    return out;
   });
  }

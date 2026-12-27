@@ -4,6 +4,8 @@
   "module": "M24",
   "labelEn": "Largest file attached to a pay record, in bytes",
   "labelFr": "Taille maximale d’un fichier joint à un dossier de paie, en octets",
+  "helpEn": "A larger file is refused when it is attached to a pay record. A larger limit fills the disk sooner.",
+  "helpFr": "Un fichier plus gros est refusé quand on le joint à une pièce de paie. Une limite plus grande remplit le disque plus vite.",
   "type": "INTEGER",
   "default": 5242880,
   "min": 1024,
@@ -21,8 +23,13 @@
  {
   "key": "pay_attachment_kinds",
   "module": "M24",
-  "labelEn": "Kinds of file accepted on a pay record: JPEG, PNG, WEBP, HEIC, PDF, XLSX, DOCX, CSV (comma separated), or ANY",
-  "labelFr": "Types de fichier acceptés sur un dossier de paie : JPEG, PNG, WEBP, HEIC, PDF, XLSX, DOCX, CSV (séparés par des virgules), ou ANY",
+  "labelEn": "Kinds of file accepted on a pay record",
+  "labelFr": "Types de fichier acceptés sur un dossier de paie",
+  "helpEn": "Only files of these kinds can be attached to a pay record.",
+  "helpFr": "Seuls les fichiers de ces types peuvent être joints à une pièce de paie.",
+  "tickAlone": "ANY",
+  "tick": ["PDF", "JPEG", "PNG", "WEBP", "HEIC", "XLSX", "DOCX", "CSV", "ANY"],
+  "optionLabels": {"PDF": ["PDF document", "Document PDF"], "JPEG": ["JPEG photo", "Photo JPEG"], "PNG": ["PNG image", "Image PNG"], "WEBP": ["WebP image", "Image WebP"], "HEIC": ["iPhone photo (HEIC)", "Photo d’iPhone (HEIC)"], "XLSX": ["Excel sheet", "Feuille Excel"], "DOCX": ["Word document", "Document Word"], "CSV": ["Table as text (CSV)", "Tableau en texte (CSV)"], "ANY": ["Any kind of file", "Tout type de fichier"]},
   "type": "TEXT",
   "default": "JPEG,PNG,WEBP,HEIC,PDF,XLSX,DOCX,CSV",
   "min": 3,
@@ -36,6 +43,7 @@
   "effect": "immediate",
   "clinical": false,
   "basis": "The usual office and phone photo formats. Whatever the setting, a file whose first bytes do not match its stated type is refused.",
-  "allowed": "Pattern ANY|(JPEG|PNG|WEBP|HEIC|PDF|XLSX|DOCX|CSV)(,(JPEG|PNG|WEBP|HEIC|PDF|XLSX|DOCX|CSV)){0,7}"
+  "allowed": "One or more kinds of file, or any file",
+  "allowedFr": "Un ou plusieurs types de fichier, ou tout fichier"
  }
 ]

@@ -27,7 +27,7 @@ test("available medicines: groups, order, quantities, expiry, price and state",(
  assert.deepEqual(x.cols.map(c=>c.label[0]),["Medicine","Strength","Form and pack","Available","Unit","Nearest expiry","Selling price","State"]);
  assert.deepEqual(x.sections.map(y=>y.title),["Tablets, capsules and sachets","Other medicines"]);
  assert.deepEqual(names(x),["ACLAV 1G/125MG SACHTS","ZINC 20MG TABS","OLD NAME"],"the expired-only syrup is not available");
- assert.deepEqual(find(x,"ZINC 20MG TABS"),["ZINC 20MG TABS","20 mg","Sold per box of 12","1,000","unit","31/01/2028","4,350 XAF","Low stock"]);
+ assert.deepEqual(find(x,"ZINC 20MG TABS"),["ZINC 20MG TABS","20 mg","Sold per box of 12","1,000","unit","31/01/2028","4\u202f350\u00a0XAF","Low stock"]);
  assert.deepEqual(find(x,"ACLAV 1G/125MG SACHTS").slice(1),["1G/125MG","Sold per box of 12","7","unit","10/01/2027",null,"Expires soon"]);
 });
 test("all medicines, French, by class and by letter; a refused price or reference is said, never shown as zero",()=>{

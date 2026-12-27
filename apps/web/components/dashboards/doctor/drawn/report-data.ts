@@ -21,6 +21,8 @@ import {useJsonRead,type ReadPhase} from "../DrawnMore";
 import {parseFollowUps,parseWaitlist,type FollowUp,type Wait} from "./DoctorFollowUps";
 import {activeDiagnoses} from "./DoctorInpatients";
 import {useAllPages,type Row} from "./read-all";
+import {useHomeRules} from "../../../../lib/consultation/home-rules";
+import {useModuleOn} from "../../../../lib/app-shell/viewer-access";
 
 export type Period="today"|"week"|"month";
 export type ByWhen="AT_ONCE"|"TODAY"|"END_OF_SHIFT"|"HOSPITAL_POLICY";
@@ -121,7 +123,7 @@ const ACTIVE_PERIOD_LIMIT=200,FOLLOW_LIMIT=100;
 
 export function useReportData(period:Period,day:string,zone:string|null){
  const me=(useCurrentStaff()??"").toLowerCase();
- const now=useMemo(()=>new Date(),[]);
+ const now=useMemo(()=>new Date(),[]),booking=useModuleOn("M02");
  const bounds=useMemo(()=>zone?periodBounds(period,day,zone):null,[period,day,zone]);
  const inside=(at:string|null|undefined)=>!!bounds&&!!at&&Date.parse(at)>=Date.parse(bounds.from)&&Date.parse(at)<Date.parse(bounds.to);
  const totals=useJsonRead<Totals>(myWorkTotalsUrl(period,day,zone),parseTotals);
@@ -154,9 +156,9 @@ export function useReportData(period:Period,day:string,zone:string|null){
  const incidents=useOwnIncidents();
  const handovers=useJsonRead<Row[]>("/api/nursing/proxy/handovers?scope=mine&limit=100",pHandovers);
  // Follow-ups counted exactly as the Follow-ups page counts them: the waitlist entry and its follow-up are one row.
- const waits=useJsonRead<Wait[]>("/api/scheduling/proxy/waitlist/page?limit=100",parseWaitlist);
- const [since]=useState(()=>facilityDay(Date.now()-90*86400000,zone));
- const fus=useJsonRead<FollowUp[]>("/api/scheduling/proxy/follow-ups?limit=100&from="+since,parseFollowUps);
+ const waits=useJsonRead<Wait[]>(booking?"/api/scheduling/proxy/waitlist/page?limit=100":null,parseWaitlist);
+ const {reasonLookbackDays}=useHomeRules(),[start]=useState(()=>Date.now()),since=facilityDay(start-reasonLookbackDays*86400000,zone);
+ const fus=useJsonRead<FollowUp[]>(booking?"/api/scheduling/proxy/follow-ups?limit=100&from="+since:null,parseFollowUps);
  const follow=useMemo(()=>{
   const dayOf=(v:string|null)=>v?facilityDay(v,zone):"",today=facilityToday();
   const list=(waits.data??[]).filter(w=>w.status!=="CANCELLED"),taken=new Set(list.map(w=>w.patientId+"|"+dayOf(w.from??w.createdAt)));

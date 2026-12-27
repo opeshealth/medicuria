@@ -55,7 +55,7 @@ export async function loadBlood(code:BloodCode,reference:string|null,read:Read):
   if(trace.status!==200)return fail(trace.status,trace.body);
   const steps=list(trace.body);
   if(code==="HT-BLO-006"){
-   const issues=steps.filter(t=>t.action==="ISSUE");
+   const issues=steps.filter(t=>["ISSUE","ISSUE_WITHOUT_PAYMENT","ISSUE_ONE_PERSON"].includes(s(t.action)));
    if(!issues.length)return {reason:"noIssue"};
    const last=issues[issues.length-1];
    return {records:{unit:u,trace:steps,issue:last,patient:await patient(last.patientRef)}};
@@ -70,11 +70,11 @@ export async function loadBlood(code:BloodCode,reference:string|null,read:Read):
 }
 
 const WORDS:Record<Locale,Record<string,string>>={
- en:{unit:"Unit",product:"product",group:"group",expires:"expires",crossmatch:"Crossmatch result",sample:"sample",validUntil:"valid until",recordedBy:"Recorded by",verifiedBy:"Verified by (second person)",
+ en:{unit:"Unit",product:"product",group:"group",expires:"expires",crossmatch:"Crossmatch result",sample:"sample",validUntil:"valid until",recordedBy:"Recorded by",verifiedBy:"Verified by (second person)",verifiedAlone:"Verified by (the same person)",checkedBy:"Second check by",
   verifiedAt:"Verified at",noGrouping:"No verified patient grouping is on record",grouping:"Patient grouping",issued:"Issued",issuedBy:"Issued by",receiver:"Received by",checks:"Bedside checks passed",
   returned:"Returned",administered:"Administered",reaction:"Reaction",severity:"severity",onset:"onset",stopped:"transfusion stopped",notStopped:"transfusion not stopped",signs:"signs",
   review:"Physician review",imputability:"imputability",noReview:"Waiting for physician review",reportedBy:"Reported by",note:"Note",action:"step"},
- fr:{unit:"Unité",product:"produit",group:"groupe",expires:"péremption",crossmatch:"Résultat de compatibilité",sample:"échantillon",validUntil:"valable jusqu’au",recordedBy:"Saisi par",verifiedBy:"Vérifié par (seconde personne)",
+ fr:{unit:"Unité",product:"produit",group:"groupe",expires:"péremption",crossmatch:"Résultat de compatibilité",sample:"échantillon",validUntil:"valable jusqu’au",recordedBy:"Saisi par",verifiedBy:"Vérifié par (seconde personne)",verifiedAlone:"Vérifié par (la même personne)",checkedBy:"Second contrôle par",
   verifiedAt:"Vérifié le",noGrouping:"Aucun groupage vérifié du patient n’est enregistré",grouping:"Groupage du patient",issued:"Délivré",issuedBy:"Délivré par",receiver:"Reçu par",checks:"Contrôles au lit réussis",
   returned:"Retourné",administered:"Administré",reaction:"Réaction",severity:"gravité",onset:"début",stopped:"transfusion arrêtée",notStopped:"transfusion non arrêtée",signs:"signes",
   review:"Revue médicale",imputability:"imputabilité",noReview:"En attente de la revue médicale",reportedBy:"Signalé par",note:"Note",action:"étape"},
@@ -104,7 +104,8 @@ export function presentBlood(code:BloodCode,records:Record<string,unknown>,local
   fields.patient_2=numberOf(p);
   fields.transfusion_1=cell(join(unitLine,w.crossmatch+" "+s(x.resultCode),w.sample+" "+s(x.sampleRef),w.validUntil+" "+stamp(x.validUntil,zone)));
   fields.transfusion_2=g?cell(join(w.grouping+" "+s(g.groupCode),w.sample+" "+s(g.sampleRef),w.verifiedAt+" "+stamp(g.decidedAt,zone))):{value:w.noGrouping};
-  facts.push([w.crossmatch,cell(x.resultCode)],[w.recordedBy,cell(join(x.recordedBy,stamp(x.recordedAt,zone)))],[w.verifiedBy,cell(join(x.decidedBy,stamp(x.decidedAt,zone)))]);
+  facts.push([w.crossmatch,cell(x.resultCode)],[w.recordedBy,cell(join(x.recordedBy,stamp(x.recordedAt,zone)))],[x.singlePerson===true?w.verifiedAlone:w.verifiedBy,cell(join(x.decidedBy,stamp(x.decidedAt,zone)))]);
+  if(x.singlePerson===true&&s(x.secondCheckedAt))facts.push([w.checkedBy,cell(join(x.secondCheckedBy,stamp(x.secondCheckedAt,zone)))]);
   if(s(x.note))facts.push([w.note,cell(x.note)]);
  }else if(code==="HT-BLO-006"){
   const i=obj(records.issue),r=obj(u.reservation);

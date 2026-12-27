@@ -12,6 +12,7 @@ import { beds, freeBed, MOVE_REASONS, moveToBed, placement, wards, type Bed, typ
 import { ApiError } from '../api/client';
 import { showDateTime } from '../drawn/wire/util';
 import { maybeRecorded } from '../ward/answers';
+import { isolationNote } from './isolation';
 import { useBedMoveText } from './text';
 
 export function BedMovePanel({ encounterId }: { encounterId: string }) {
@@ -32,6 +33,8 @@ export function BedMovePanel({ encounterId }: { encounterId: string }) {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const key = useRef(idempotencyKey());
+  /** The isolation warning of this bed; the next press goes on. */
+  const [warned, setWarned] = useState<{ bedId: string; text: string } | null>(null);
 
   const loadPlace = useCallback(() => { setPlaceErr(null); placement(encounterId).then(setPlace, (e) => { if (e instanceof ApiError && e.status === 404) setPlace('none'); else setPlaceErr(errorText(e, language)); }); }, [encounterId, language]);
   // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -42,8 +45,13 @@ export function BedMovePanel({ encounterId }: { encounterId: string }) {
   const pickWard = (w: WardSummary) => { setWard(w); setTarget(null); setBedList(null); setReason(place !== 'none' && place?.ward === w.ward ? 'BED_CHANGE' : 'TRANSFERRED'); beds(w.wardId).then(setBedList, (e) => setErr(errorText(e, language))); };
   const move = async () => {
     if (!target) return;
-    setBusy(true);
-    try { const r = await moveToBed(encounterId, target.bedId, reason as typeof MOVE_REASONS[number], key.current); setMsg({ ok: true, text: r.replay ? t.replay : t.moved }); setOpen(false); loadPlace(); }
+    setBusy(true); setMsg(null);
+    try {
+      if (warned?.bedId !== target.bedId) {
+        const note = await isolationNote(target.bedId, { encounterId });
+        if (note) { setWarned({ bedId: target.bedId, text: note.split('|')[language === 'fr' ? 1 : 0] }); return; }
+      }
+      const r = await moveToBed(encounterId, target.bedId, reason as typeof MOVE_REASONS[number], key.current); setMsg({ ok: true, text: r.replay ? t.replay : t.moved }); setOpen(false); setWarned(null); loadPlace(); }
     catch (e) { if (!maybeRecorded(e)) key.current = idempotencyKey(); setMsg({ ok: false, text: errorText(e, language) }); }
     finally { setBusy(false); }
   };
@@ -69,9 +77,10 @@ export function BedMovePanel({ encounterId }: { encounterId: string }) {
               {!bedList ? (err ? null : <StateView kind="loading" message={t.loading} />) : free.length === 0 ? <StateView kind="empty" message={t.noFree} /> : (
                 <>
                   <AppText variant="secondary" weight="semibold">{t.chooseBed}</AppText>
-                  <Pick label={t.bed} options={free.map((b) => b.bedId)} value={target?.bedId ?? ''} onChange={(id) => { key.current = idempotencyKey(); setTarget(free.find((b) => b.bedId === id) ?? null); }}
+                  <Pick label={t.bed} options={free.map((b) => b.bedId)} value={target?.bedId ?? ''} onChange={(id) => { key.current = idempotencyKey(); setWarned(null); setTarget(free.find((b) => b.bedId === id) ?? null); }}
                     names={Object.fromEntries(free.map((b) => [b.bedId, b.bed]))} />
                   <Pick label={t.reason} options={MOVE_REASONS} value={reason} onChange={(v) => { key.current = idempotencyKey(); setReason(v || reason); }} names={t.v} />
+                  {warned && target?.bedId === warned.bedId ? <AppText accessibilityRole="alert" weight="semibold" color={palette.danger}>{`${warned.text} ${t.again}`}</AppText> : null}
                   {target ? <RowAction label={t.confirm(`${ward.name || ward.ward} · ${t.bed} ${target.bed}`)} icon="tick" tone="primary" disabled={busy} onPress={move} /> : null}
                 </>
               )}

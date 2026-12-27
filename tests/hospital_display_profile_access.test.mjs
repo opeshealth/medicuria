@@ -148,7 +148,7 @@ test("operations-core admits a permission-less member on the display route only"
  assert.deepEqual(display.match(/@(Get|Post|Put|Delete|Patch|Request)Mapping\("[^"]*"\)/g),['@RequestMapping("/api/v1/operations/M29")','@GetMapping("/facility-profile/display")']);
  assert.ok(!/@RequestParam|@PathVariable|@RequestHeader|@RequestBody|getParameter|getHeader/.test(display),"nothing in the request can name a facility");
  assert.ok(!/service\.(history|change)/.test(display));
- assert.match(display,/public record Display\(boolean configured,FacilityProfileService\.Values values,String timeZone\)/);
+ assert.match(display,/public record Display\(boolean configured,FacilityProfileService\.Values values,String timeZone,int pausedFormHours\)/);
  const membership=java("FacilityMembership.java");
  assert.ok(membership.includes("new OperationWorkflow.Actor(actor,cell,facility,Set.of())"),"the member carries no permission");
  assert.ok(membership.includes('jwt.getClaimAsString("medicuria_cell")')&&membership.includes('jwt.getClaimAsString("medicuria_facility")'));
@@ -183,6 +183,7 @@ export const opsConfig=()=>({apiOrigin:"https://ops.example.test"});
 export const opsCheckOrigin=()=>true;
 export const opsCheckCsrf=()=>true;`),
  "../../../../../lib/issue71-module-gate.mjs":pathToFileURL(resolve("apps/web/lib/issue71-module-gate.mjs")).href,
+ "../../../../../lib/service-token-exchange.mjs":pathToFileURL(resolve("apps/web/lib/service-token-exchange.mjs")).href,
  "../../../../../lib/identity-and-access/arriving-rights.mjs":pathToFileURL(resolve("apps/web/lib/identity-and-access/arriving-rights.mjs")).href,
 };
 let source=readFileSync(resolve("apps/web/app/api/operations/proxy/[...segments]/route.ts"),"utf8");

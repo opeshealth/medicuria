@@ -109,6 +109,12 @@ public class SpecialtyApi{
    @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody OnePersonRequest req){
   return reply(store.changeOnePerson(a(jwt),key(key),req));
  }
+ /** The hospital setting: the specialties kept apart (V113). 202: taking one off waits for another person. */
+ @PostMapping("/config/confidential")
+ public ResponseEntity<Object> confidential(@AuthenticationPrincipal Jwt jwt,
+   @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody ConfidentialRequest req){
+  return reply(store.changeConfidential(a(jwt),key(key),req));
+ }
  @PostMapping("/config/packages")
  public ResponseEntity<Object> proposePackage(@AuthenticationPrincipal Jwt jwt,
    @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody ActivationRequest req){

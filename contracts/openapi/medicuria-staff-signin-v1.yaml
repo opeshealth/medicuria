@@ -6,14 +6,14 @@ info:
     certification. The browser pages of the service (/start, /signin, /signin/first, /signin/pin, /change-pin, /recover, /recover/code) are HTML forms and are not
     described here. CALLERS: /internal/redeem is called only by the hospital sign-in issuer with the redeem secret; /internal/unlock and
     /internal/screen-lock-settings only by the Medicuria web server with its own unlock secret (MEDICURIA_SIGNIN_UNLOCK_SECRET, at least 32
-    characters, never the redeem secret). Without an unlock secret both screen-lock addresses answer 404. SCREEN LOCK: the web server names
+    characters, never the redeem secret). The web server passes idleMinutes and unlockTries on to the staff phone app (GET /api/mobile/v1/screen-lock, with the phone''s token). Without an unlock secret both screen-lock addresses answer 404. SCREEN LOCK: the web server names
     the person by the user_ref of the session it has verified (the sub claim of the session token), never by anything the browser typed.
     A wrong PIN counts in the same failure counter as a wrong sign-in and slows the answers in the same way (up to 5 seconds);
     it never pauses or locks the account; a success resets it as a
     sign-in does. After the hospital''s unlockTries wrong PINs in a row (the right PIN is still accepted), or when the account is locked, password-only, has PIN sign-in
     off or must still set its PIN, the answer is refused with signOut true and stays so until the person signs in again. The answer never
     says why. Every attempt is audited (SCREEN_UNLOCKED, SCREEN_UNLOCK_DENIED) without the PIN. At most 5 unlock attempts per person per
-    minute (software ceiling). All answers carry Cache-Control: no-store.'
+    minute (software ceiling), checked one after the other; one more while two already wait is refused without being checked. All answers carry Cache-Control: no-store.'
 servers:
 - url: http://staff-signin:8095
 paths:
@@ -740,6 +740,7 @@ paths:
   /internal/workforce/settings:
     get:
       operationId: readWorkforceSettings
+      description: Opens for administrator authority in the identity database, or with m33:settings_manage among the signed rights of the staff token.
       summary: 'Drawing 15 Settings page (V434): the values in force by drawing key (lock, try, len, ema, rev, lang, tz, otp, pfx, appr, hrs, unl, rcm, rcs, rci, epr, sp, drv), the change waiting for a second person, the most recent 50 decided changes and their total count (logTotal). The caller needs M33 ONBOARD authority (identity database).'
       security:
       - unlockSecret: []
@@ -768,6 +769,7 @@ paths:
   /internal/workforce/settings/proposals:
     post:
       operationId: proposeWorkforceSettings
+      description: Opens for administrator authority in the identity database, or with m33:settings_manage among the signed rights of the staff token. A director (identity:emergency_access_overview) may switch drv off, never on.
       summary: 'Propose a change of the drawing-15 settings with a reason. Only values that differ from those in force are kept; one change waits at a time. With the hospital setting identity.settings_second_person_required off, the change applies at once (APPLIED); otherwise it waits (PENDING). The proposal and its audit row commit together.'
       security:
       - unlockSecret: []
@@ -802,17 +804,22 @@ paths:
                 epr: {type: string, enum: ['true', 'false'], description: 'The PIN is asked again before emergency access (m33.emergencyAccess.pinRecheck)'}
                 sp: {type: string, enum: ['true', 'false'], description: 'A settings change needs a second person (identity.settings_second_person_required)'}
                 drv: {type: string, enum: ['true', 'false'], description: 'The hospital director may review emergency accesses, never their own (m33.emergencyAccess.directorReviews, V442)'}
+                tpm: {type: string, description: 'Sign-in tries a minute from one network address, 20 to 300 (m33.signin.triesPerMinutePerAddress, V445). In force within 15 seconds'}
+                ejobs: {type: string, maxLength: 1200, pattern: '^JOB_[A-Z0-9_]+(,JOB_[A-Z0-9_]+)*$', description: 'Jobs that may ask for emergency access (m33.emergencyAccess.requestJobs, V445). Nobody adds a job they hold themselves'}
+                wit: {type: string, maxLength: 600, pattern: '^job[a-z]+(,job[a-z]+)*$', description: 'Jobs that may witness a controlled medicine at the pharmacy (m13.handover.witnessJobs, V444). Only jobs of registered staff, and never none. Whoever holds the right to witness by their job may always do so'}
+                erh: {type: string, description: 'Hours to review an emergency access after it ended, 1 to 720 (m33.emergencyAccess.reviewHours, V445). The review itself is never off'}
       responses:
         '200': {description: 'PENDING, APPLIED, or REPLAYED for the same command_id.', content: {application/json: {schema: {type: object, required: [status], properties: {status: {type: string}}}}}}
         '400': {description: invalid_request}
         '401': {description: unauthorized (back-channel secret)}
-        '403': {description: authority_denied}
+        '403': {description: 'authority_denied, or own_access_forbidden (a director switching drv on, or somebody adding their own job to ejobs)'}
         '409': {description: change_waiting or signin_settings_missing}
         '422': {description: reason_required, invalid_value or nothing_changed}
         '503': {description: not_configured or unavailable}
   /internal/workforce/settings/proposals/{proposalId}/decision:
     post:
       operationId: decideWorkforceSettings
+      description: Opens for administrator authority in the identity database, or with m33:settings_manage among the signed rights of the staff token. A director never approves a change that switches drv on.
       summary: 'Second person approves (the values take effect, with the sign-in settings history and audit rows in the same transaction) or refuses a waiting change. The database refuses an approval by the proposer (maker_checker_required) unless the proposal was stamped single-person.'
       security:
       - unlockSecret: []
@@ -836,10 +843,107 @@ paths:
         '200': {description: 'APPROVED, REFUSED, or REPLAYED for the same command_id.', content: {application/json: {schema: {type: object, required: [status], properties: {status: {type: string}}}}}}
         '400': {description: invalid_request}
         '401': {description: unauthorized (back-channel secret)}
-        '403': {description: authority_denied or maker_checker_required}
+        '403': {description: 'authority_denied, maker_checker_required or own_access_forbidden (a director approving drv on)'}
         '404': {description: not_found (no waiting change with this id)}
         '422': {description: invalid_value}
         '503': {description: not_configured or unavailable}
+  /internal/workforce/modules:
+    get:
+      operationId: readModuleSwitches
+      summary: 'Every module of the hospital, on or off, and the latest 50 changes (V443). For the hospital director, the hospital administrator and the IT administrator (identity database, module_switch_authority).'
+      security:
+      - unlockSecret: []
+        staffToken: []
+      parameters:
+      - {name: actor_ref, in: query, required: true, schema: {type: string, format: uuid}}
+      - {name: facility_id, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The modules and the changes
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [version, modules, log]
+                properties:
+                  version: {type: integer, minimum: 0, description: 'Counts all changes of the hospital; the version of the whole list'}
+                  modules: {type: array, items: {$ref: '#/components/schemas/ModuleSwitch'}}
+                  log: {type: array, maxItems: 50, items: {$ref: '#/components/schemas/ModuleSwitchChange'}}
+        '400': {description: 'invalid_request', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '401': {description: 'unauthorized (back-channel secret) or staff_token_required', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '403': {description: 'authority_denied or actor_mismatch', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '503': {description: 'not_configured or unavailable', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+  /internal/workforce/modules/{id}/switch:
+    post:
+      operationId: switchModule
+      summary: 'Switch one module off or on, at once and by one person. State, change and audit row (MODULE_SWITCHED) commit together. The sign-in issuer then leaves the rights of a module that is off out of every person''s new service tokens, within 5 seconds or at once when the exchange names listVersion as modules_version; a token given before ends at its own time, 15 minutes at most. Background services keep their rights, so hand-offs still arrive.'
+      security:
+      - unlockSecret: []
+        staffToken: []
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, pattern: '^(M[0-9]{2}|PROGRAMMES)$'}}
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [actor_ref, facility_id, command_id, 'on', version, reason]
+              properties:
+                actor_ref: {type: string, format: uuid}
+                facility_id: {type: string, format: uuid}
+                command_id: {type: string, format: uuid, description: 'Sent again with the same command_id the earlier result is answered and nothing changes'}
+                'on': {type: string, enum: ['true', 'false']}
+                version: {type: integer, minimum: 0, description: 'The version of the module on the person''s screen'}
+                reason: {type: string, minLength: 5, maxLength: 300}
+      responses:
+        '200':
+          description: Done now (APPLIED) or by the same command before (REPLAYED)
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [status, id, 'on', version, listVersion]
+                properties:
+                  status: {type: string, enum: [APPLIED, REPLAYED]}
+                  id: {type: string}
+                  'on': {type: boolean}
+                  version: {type: integer, minimum: 1, description: 'The new version of this module'}
+                  listVersion: {type: integer, minimum: 1, description: 'The new version of the whole list'}
+        '400': {description: 'invalid_request', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '401': {description: 'unauthorized (back-channel secret) or staff_token_required', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '403': {description: 'authority_denied or actor_mismatch', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '404': {description: 'not_found (no such module)', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '409': {description: 'stale_revision (somebody switched it since), module_always_on (M01, M29, M30, M32, M33, M34 and M40 can never be off) or idempotency_conflict (the command was used for something else)', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '422': {description: 'reason_required or nothing_changed', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '503': {description: 'not_configured or unavailable', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+  /internal/modules-off:
+    get:
+      operationId: readModulesOff
+      summary: 'What is switched off now, for the web server, the sign-in issuer and the patient portal, each with its own secret. No personal data.'
+      security:
+      - unlockSecret: []
+      - redeemSecret: []
+      - modulesReadSecret: []
+      responses:
+        '200':
+          description: 'The list. The longest beginning in prefixes and kept decides about a permission of that service; one in kept stays. The fields come in this order and without spaces: the issuer reads no other shape.'
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [version, 'off', prefixes, kept]
+                properties:
+                  version: {type: integer, minimum: 0}
+                  'off': {type: array, items: {type: string}, description: 'Module ids'}
+                  prefixes: {type: object, description: 'By service: beginnings of the permissions to take away', additionalProperties: {type: array, items: {type: string}}}
+                  kept: {type: object, description: 'By service: longer beginnings inside them that belong to a module that is on, or that modules which stay on need (module-permissions.json, stays)', additionalProperties: {type: array, items: {type: string}}}
+              example: {version: 3, 'off': [M08], prefixes: {clinical: ['medication:']}, kept: {clinical: ['medication:administer']}}
+        '401': {description: 'unauthorized', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '503': {description: 'unavailable', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
   /internal/workforce/staff-jobs:
     get:
       operationId: listStaffJobs
@@ -1329,6 +1433,10 @@ components:
       type: http
       scheme: bearer
       description: The sign-in issuer's redeem secret.
+    modulesReadSecret:
+      type: http
+      scheme: bearer
+      description: The patient portal's read-only secret (MEDICURIA_SIGNIN_MODULES_READ_SECRET, init/portal-signin-link.sh). It opens GET /internal/modules-off and nothing else.
   schemas:
     StaffJob:
       type: object
@@ -1406,6 +1514,30 @@ components:
               status: {type: string, enum: [check_in_clinical_service]}
               recorded_by: {type: string}
               check: {type: string}
+    ModuleSwitch:
+      type: object
+      additionalProperties: false
+      required: [id, 'on', alwaysOn, version, changedAt, changedBy, reason]
+      properties:
+        id: {type: string, description: 'M01 to M40, or PROGRAMMES'}
+        'on': {type: boolean}
+        alwaysOn: {type: boolean, description: 'Can never be switched off'}
+        version: {type: integer, minimum: 0, description: '0: never switched'}
+        changedAt: {type: [string, 'null'], format: date-time}
+        changedBy: {type: [string, 'null'], format: uuid}
+        reason: {type: [string, 'null']}
+    ModuleSwitchChange:
+      type: object
+      additionalProperties: false
+      required: [version, id, from, to, reason, changedBy, changedAt]
+      properties:
+        version: {type: integer, minimum: 1, description: 'The version of the whole list after this change'}
+        id: {type: string}
+        from: {type: boolean}
+        to: {type: boolean}
+        reason: {type: string}
+        changedBy: {type: string, format: uuid}
+        changedAt: {type: string, format: date-time}
     SettingsChange:
       type: object
       required: [proposalId, proposedBy, changes, reason, proposedAt]

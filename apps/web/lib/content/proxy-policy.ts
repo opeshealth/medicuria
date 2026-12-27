@@ -6,7 +6,7 @@ const GET_ROUTES = [
  `code-system-versions/${uuid}/concepts/[A-Za-z0-9._-]{1,64}`, "mappings",
  "formulary", `formulary/${uuid}`, "stock-list/reference", "stock-list/imaging", "stock-list/imaging/offered", "stock-list/lab", "stock-list/lab/offered", "stock-list/operations", "stock-list/operations/offered", "packages", "packages/approval-rule", `packages/${uuid}`,
  "activations/active", "activations", "activations/impact",
- "governance/modules", "governance/settings", "governance/submissions", `governance/submissions/${uuid}`, "governance/competencies"
+ "governance/modules", "governance/settings", "governance/settings/history", "governance/submissions", `governance/submissions/${uuid}`, "governance/competencies"
 ].map(re);
 const POST_ROUTES = [
  "code-systems", `code-systems/${uuid}/imports`, `code-systems/${uuid}/terms`, `code-systems/${uuid}/terms/[A-Za-z0-9._-]{1,64}/retirement`, "mappings", `mappings/${uuid}/decision`,
@@ -24,7 +24,10 @@ export function isSafeSegments(parts: unknown): parts is string[] {
  return Array.isArray(parts) && parts.length >= 1 && parts.length <= 5 &&
   parts.every(p => typeof p === "string" && p.length > 0 && p.length <= 80 && !p.includes("%") && !p.includes(".."));
 }
-const QUERY_KEYS = new Set(["systemId", "versionId", "q", "status", "includeInactive", "page", "size", "key", "subjectKey", "subjectType", "subjectId", "kind", "tier", "selected", "modality", "discipline", "category"]);
+const QUERY_KEYS = new Set(["systemId", "versionId", "q", "status", "includeInactive", "page", "size", "key", "subjectKey", "subjectType", "subjectId", "kind", "tier", "selected", "modality", "discipline", "category",
+ // The history of the settings: a period, a person and a page.
+ "from", "to", "staff", "offset", "limit"
+]);
 export function safeQuery(search: URLSearchParams): URLSearchParams | null {
  const out = new URLSearchParams();
  for (const [k, v] of search.entries()) {

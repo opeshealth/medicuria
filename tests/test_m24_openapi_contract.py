@@ -87,7 +87,9 @@ for path, ops in spec["paths"].items():
                 errors.append(f"{path} must require the permission matching the scanned QR type")
         elif verb == "post" and not op.get("x-permission"):
             errors.append(f"post {path} has no permission check in its service method")
-        if op.get("x-permission") and op["x-permission"] not in doc_perms:
+        # one right, or a list of which any one opens the route
+        asked = op.get("x-permission") or []
+        if not set([asked] if isinstance(asked, str) else asked) <= doc_perms:
             errors.append(f"{path} {verb}: unknown permission")
 # the generated document is current: regenerating produces identical text
 import subprocess

@@ -14,6 +14,8 @@ public final class Rules {
   public void require(String permission){
    if(!permissions.contains(permission))throw new Problem("permission_denied");
   }
+  /** A step on the settings of the privacy module: the office's right for it, or the control panel's right. */
+  public void requireSetting(String officeRight){if(!permissions.contains(SETTINGS))require(officeRight);}
   /** The privacy office's own lists: the right to read, and one right of the office's work. */
   public void requireOffice(){
    require("m32:read");
@@ -25,6 +27,8 @@ public final class Rules {
    if(Collections.disjoint(permissions,OFFICE)&&Collections.disjoint(permissions,CONSENT_CHECKERS))throw new Problem("permission_denied");
   }
  }
+ /** The control panel's right: the consent settings and the retention periods. Not among the office's rights, so it opens no case, no consent and no list that names a patient. */
+ public static final String SETTINGS="m32:settings_manage";
  /** The rights of the privacy office's work. The rights of a desk or of the care team (reading, writing down a consent, asking for one later) are not among them. */
  static final Set<String> OFFICE=Set.of("m32:case_create","m32:case_review","m32:disclosure_request","m32:disclosure_review","m32:disclosure_account",
   "m32:retention_manage","m32:retention_review","m32:hold_manage","m32:erasure_request","m32:erasure_review","m32:erasure_fulfil",
@@ -37,7 +41,7 @@ public final class Rules {
   "m32:disclosure_request","m32:disclosure_review","m32:policy_evaluate",
   "m32:case_create","m32:case_review","m32:retention_manage","m32:retention_review",
   "m32:hold_manage","m32:erasure_request","m32:erasure_review","m32:erasure_fulfil",
-  "m32:disclosure_account","m32:evidence_request","m32:evidence_issue","m32:evidence_configure");
+  "m32:disclosure_account","m32:evidence_request","m32:evidence_issue","m32:evidence_configure",SETTINGS);
  public static final class Problem extends RuntimeException {
   private final String code;
   public Problem(String code){super(code);this.code=code;}

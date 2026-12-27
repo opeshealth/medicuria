@@ -247,6 +247,18 @@ final class M31NativeSigningPgTest {
     new SigningSettings(true,true,9,List.of(),List.of(),null,null,List.of()),new SigningSettings(true,true,9,List.of(),List.of(),null,null,List.of("x"))))
    assertEquals("invalid_signing_settings",code(()->save(approver,bad)));
  }
+ /** The control panel's right writes and approves these settings, two people as before; it decides no key and withdraws nobody's signature or key. */
+ @Test void theSettingsRightOpensTheSettingsAndNoSigningKey(){
+  ready();var one=actor(fac,UUID.randomUUID(),"m31:settings_approve");var two=actor(fac,UUID.randomUUID(),"m31:settings_approve");
+  assertEquals(true,signing.settings(one).get("canEdit"));
+  signing.saveSettings(one,new SettingsRequest(0L,NativeSigningFixture.settings(0,List.of()),UUID.randomUUID()));
+  assertEquals("second_person_required",code(()->signing.decideSettings(one,1,new SettingsDecisionRequest(true,UUID.randomUUID()))));
+  signing.decideSettings(two,1,new SettingsDecisionRequest(true,UUID.randomUUID()));
+  UUID key=UUID.fromString((String)signing.request(checker,cmd()).get("credentialId"));
+  assertEquals("capability_denied",code(()->signing.credentials(one)));
+  assertEquals("capability_denied",code(()->signing.decide(one,key,new DecisionRequest(true,30,UUID.randomUUID()))));
+  assertNotNull(code(()->signing.revokeKey(one,key,reason("SIGNER_LEFT"))));
+ }
  @Test void aChangeOfWhoSignsCountsOnlyAfterADifferentOfficerApprovesThatVersion(){
   ready();var other=actor(fac,UUID.randomUUID(),"m31:approve");
   assertEquals("capability_denied",code(()->signing.saveSettings(counter,new SettingsRequest(0L,NativeSigningFixture.settings(0,List.of()),UUID.randomUUID()))));
@@ -271,5 +283,16 @@ final class M31NativeSigningPgTest {
   assertEquals(5,count("m31_signing_audit_events a JOIN medicuria_operations.m31_signing_outbox o USING(event_id) WHERE a.facility_id=? AND a.action LIKE 'SIGNING_SETTINGS_%'",fac));
   for(String t:List.of("m31_signing_settings","m31_signing_settings_decisions"))
    assertThrows(DataAccessException.class,()->admin().execute("DELETE FROM medicuria_operations."+t+" WHERE facility_id='"+fac+"'"),t);
+ }
+ /** V1671: the person who proposed the signing settings approves them where the hospital chose it. */
+ @Test void theProposerMayApproveTheSigningSettingsWhereTheHospitalChoseIt(){
+  ready();String key="signing_settings_need_second_person";int value=0;
+  signing.saveSettings(approver,new SettingsRequest(0L,NativeSigningFixture.settings(1,List.of()),UUID.randomUUID()));
+  assertEquals("second_person_required",code(()->signing.decideSettings(approver,1,new SettingsDecisionRequest(true,UUID.randomUUID()))));
+  admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M31',?,?::jsonb,?) "+
+   "ON CONFLICT(cell_id,facility_id,module_id,setting_key) DO UPDATE SET value=EXCLUDED.value,version=facility_settings.version+1",CELL,fac,key,String.valueOf(value),UUID.randomUUID());
+  assertNull(signing.decideSettings(approver,1,new SettingsDecisionRequest(true,UUID.randomUUID())).get("pending"));
+  assertEquals(1,count("m31_signing_audit_events WHERE facility_id=? AND action='SIGNING_SETTINGS_DECIDED_WITHOUT_SECOND_PERSON'",fac));
+  assertEquals(true,admin().queryForObject("SELECT single_person_allowed FROM medicuria_operations.m31_signing_settings_decisions WHERE facility_id=?",Boolean.class,fac));
  }
 }

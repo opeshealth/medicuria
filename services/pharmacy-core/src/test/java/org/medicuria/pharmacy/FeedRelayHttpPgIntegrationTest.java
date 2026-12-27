@@ -36,7 +36,7 @@ import org.medicuria.pharmacy.Domain.*;
  * The relay against the real clinical-core schema (all migrations and overlays, read through the restricted reader role and the printed authority SQL) and the real M13 HTTP API with signed JWTs,
  * on PostgreSQL 18.6. M08's release authority is the labelled TEST DOUBLE of PharmacyPgIntegrationTest; synthetic data only, seeded straight into the M08 tables.
  */
-@SpringBootTest(classes={Api.class,Platform.Errors.class,Db.class,ConfigService.class,StockService.class,DispenseService.class,ExceptionService.class,SupplyService.class,CountsCounsellingService.class,ReportsService.class,FeedRelayHttpPgIntegrationTest.Cfg.class},
+@SpringBootTest(classes={Api.class,Platform.Errors.class,Db.class,SecondPersonService.class,ConfigService.class,StockService.class,DispenseService.class,ExceptionService.class,SupplyService.class,CountsCounsellingService.class,ReportsService.class,FeedRelayHttpPgIntegrationTest.Cfg.class},
  webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT,properties={"medicuria.pharmacy.db-runtime-role=medicuria_pharmacy_runtime","medicuria.pharmacy.facility-zone=UTC"})
 class FeedRelayHttpPgIntegrationTest {
  static final String ISSUER="https://issuer.synthetic.test",AUDIENCE="medicuria-pharmacy",READER_PW="m13-feed-reader-ci-only",UNIT="SYN-UNIT",LOC="SYN-LOC",SYSTEM="urn:synthetic:units",PROD_ACTOR="SYN-PROD-A";

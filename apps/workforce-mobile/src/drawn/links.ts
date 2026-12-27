@@ -4,7 +4,7 @@
  * shown (its buttons and forms) with "Open the working screen", the app's connected screen for the same job.
  */
 import { useMemo } from 'react';
-import { staffMenu } from '../shell/routes';
+import { pageIsOff, staffMenu } from '../shell/routes';
 import { useSession } from '../shell/session';
 import { usePermissions } from '../medicuria/permissions';
 import type { StaffRole } from '../shell/session';
@@ -53,7 +53,7 @@ const base = (h: string) => h.split('?')[0];
 /** Existing app routes a person may open (the same rule the app menu uses). A link is only shown when allowed. */
 export function routesFor(role: StaffRole | null, held: readonly string[]): (href: string) => boolean {
   const ok = new Set(staffMenu(role, held).map((i) => base(i.href)));
-  return (href) => FREE.has(base(href)) || ok.has(base(href));
+  return (href) => !pageIsOff(href) && (FREE.has(base(href)) || ok.has(base(href)));
 }
 export function useAllowedRoutes() {
   const { role } = useSession();

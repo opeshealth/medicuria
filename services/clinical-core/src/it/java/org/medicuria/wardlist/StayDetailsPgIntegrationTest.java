@@ -92,7 +92,9 @@ final class StayDetailsPgIntegrationTest {
   assertEquals("proposal_open",assertThrows(WardObservationSettings.Refused.class,()->tx(admin2,c->WardObservationSettings.propose(c,admin2,new WardObservationSettings.Proposal(UUID.randomUUID(),nums,p.flags(),"LOCAL_POLICY"),now))).code());
   assertEquals("self_approval",assertThrows(WardObservationSettings.Refused.class,()->tx(admin1,c->WardObservationSettings.decide(c,admin1,UUID.randomUUID(),v,"APPROVE","SECOND_PERSON_APPROVED",now))).code());
   var before=tx(reader,c->WardObservationSettings.view(c,reader));
-  assertEquals(4,((Map<?,?>)before.get("values")).get("roundHours"),"defaults until approved");
+  // Hours between rounds and the late minutes are in force only once a version is approved: the page says so instead of showing 4 hours.
+  assertNull(((Map<?,?>)before.get("values")).get("roundHours"));assertNull(((Map<?,?>)before.get("values")).get("taskLateMinutes"));
+  assertEquals(4,((Map<?,?>)before.get("defaults")).get("roundHours"));
   assertNotNull(before.get("pending"));
   tx(admin2,c->WardObservationSettings.decide(c,admin2,UUID.randomUUID(),v,"APPROVE","SECOND_PERSON_APPROVED",now));
   var after=tx(reader,c->WardObservationSettings.view(c,reader));

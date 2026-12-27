@@ -109,6 +109,8 @@ function DocPage({doc,generated,titleId,identity}:{doc:StatDoc;generated:string;
     <span>{code?t("print.facilityCode",{code}):identity?t("print.noFacilityCode"):r("facil.codeUnread")}</span>
     <span>{r("facil.district")}{t("common.colon")}{setting(lang,identity,identity?.district)}</span>
     <span>{r("facil.region")}{t("common.colon")}{setting(lang,identity,identity?.region)}</span>
+    <span>{r("facil.focal")}{t("common.colon")}{setting(lang,identity,identity?.surveillanceFocalPerson)}</span>
+    {doc.counted&&<span>{r("count.label")}{t("common.colon")}{doc.counted}</span>}
    </div>
    <span>{t("print.generated",{time:generated})}</span>
   </header>

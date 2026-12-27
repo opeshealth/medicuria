@@ -29,11 +29,11 @@ test("theatre asks for blood, receives, checks and starts it; the surgeon works 
 test("a job an administrator edited receives the same rights once",()=>{
  const sql=read("services/identity/db/job_roles_added_rights_v3.sql"),undo=read("services/identity/undo/U_job_roles_added_rights_v3_2026-12-26.sql");
  const rows=t=>[...t.matchAll(/\('(JOB_[A-Z_]+)',ARRAY\[([^\]]*)\]\)/g)].map(m=>[m[1],m[2]]);
- assert.deepEqual(rows(sql).map(r=>r[0]),["JOB_SURGEON","JOB_ANAESTHETIST","JOB_THEATRE_NURSE"]);assert.deepEqual(rows(undo),rows(sql));
- const job={JOB_SURGEON:"jobsurgeon",JOB_ANAESTHETIST:"jobanaesthetist",JOB_THEATRE_NURSE:"jobtheatrenurse"};
+ assert.deepEqual(rows(sql).map(r=>r[0]),["JOB_SURGEON","JOB_ANAESTHETIST","JOB_THEATRE_NURSE","JOB_WARD_MANAGER"]);assert.deepEqual(rows(undo),rows(sql));
+ const job={JOB_SURGEON:"jobsurgeon",JOB_ANAESTHETIST:"jobanaesthetist",JOB_THEATRE_NURSE:"jobtheatrenurse",JOB_WARD_MANAGER:"jobwardmanager"};
  for(const [code,list] of rows(sql))for(const r of list.replaceAll("'","").split(","))assert.ok(phone[job[code]].rights.includes(r),code+" "+r);
  assert.match(sql,/NOT EXISTS\(SELECT 1 FROM medicuria_identity\.role_profile_versions/);
- assert.match(undo,/min\(w\.version\)/,"a right the job was installed with stays");
+ assert.match(undo,/v\.version<s\.version ORDER BY v\.version DESC LIMIT 1\) before/,"a right the job held just before stays");
  const hash=createHash("sha256").update(sql).digest("hex");assert.ok(read("services/identity/db/MANIFEST.sha256").includes(hash+" identity owner job_roles_added_rights_v3.sql"));
  for(const f of ["deploy/synthetic/init/identity-init.sh",".github/workflows/staff-signin-ci.yml"])assert.match(read(f),/ job_roles_added_rights_v3 /,f);
 });
@@ -88,7 +88,7 @@ test("the doctor named as surgeon runs their own operation, as a setting that sh
  for(const r of ["schedule","cancel","perform"])assert.ok(java.includes('requireOnCase(a,c,"m14:'+r+'");expect('),r);
  assert.match(read("apps/web/components/surgery-and-theatre/M14Workbench.tsx"),/roleFilter="surgeon\|chirurgien\|doctor\|médecin\|medecin"/);
 });
-test("the director releases a body only when nobody else can, never their own request",()=>{
+test("the director releases a body only when nobody else can, and follows the second-person setting",()=>{
  const s=setting("mortuary-registers.json","release_by_director"),java=read(OPS+"mortuary/MortuaryRegisterStore.java"),sql=read("services/operations-core/db/migration/V1650__m27_director_authorises_a_release.sql");
  assert.equal(s.default,1);assert.notEqual(s.labelEn,s.labelFr);
  assert.match(java,/if\(Boolean\.FALSE\.equals\(r\.directorDecides\(\)\)\)throw new WorkflowViolation\("mortuary_head_doctor_authorises"\)/);

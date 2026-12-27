@@ -4,6 +4,8 @@
   "module": "M14",
   "labelEn": "Steriliser programmes offered when a cycle is started",
   "labelFr": "Programmes de stérilisateur proposés au lancement d'un cycle",
+  "helpEn": "Staff choose one of these programmes when they start a steriliser. List only those your machines have.",
+  "helpFr": "Le personnel choisit l’un de ces programmes quand il lance un stérilisateur. N’inscrivez que ceux de vos appareils.",
   "type": "CODES",
   "default": [
    "PREVAC_134",
@@ -24,6 +26,8 @@
   "module": "M14",
   "labelEn": "Days a wrapped set stays usable after its cycle is released",
   "labelFr": "Jours pendant lesquels une boîte emballée reste utilisable après la libération de son cycle",
+  "helpEn": "After this many days a wrapped set no longer counts as sterile and must be processed again. A smaller number is safer and means more work.",
+  "helpFr": "Après ce nombre de jours, un plateau emballé n’est plus considéré stérile et doit être retraité. Un nombre plus petit est plus sûr et demande plus de travail.",
   "type": "INTEGER",
   "default": 30,
   "min": 1,
@@ -42,6 +46,8 @@
   "module": "M14",
   "labelEn": "A steriliser needs today's passing daily test before a cycle starts (1 = yes, 0 = no)",
   "labelFr": "Un stérilisateur doit avoir réussi le test du jour avant le lancement d'un cycle (1 = oui, 0 = non)",
+  "helpEn": "On: a steriliser starts a cycle only after it passed today's test. Off: a cycle can start without today's test.",
+  "helpFr": "Activé : un stérilisateur ne lance un cycle qu’après avoir réussi le test du jour. Désactivé : un cycle peut commencer sans le test du jour.",
   "type": "INTEGER",
   "default": 1,
   "min": 0,
@@ -60,6 +66,8 @@
   "module": "M14",
   "labelEn": "Kinds of incident offered when one is reported on a theatre case",
   "labelFr": "Types d'incident proposés lors d'un signalement sur une intervention",
+  "helpEn": "Staff choose one of these kinds when they report that something went wrong during an operation.",
+  "helpFr": "Le personnel choisit l’un de ces types quand il signale un problème pendant une opération.",
   "type": "CODES",
   "default": [
    "WRONG_COUNT",
@@ -77,5 +85,27 @@
   "permission": "m14:configure",
   "effect": "immediate",
   "basis": "Drawing 13-theatre.html Report an incident (Kind). Ships with the drawn kinds, which follow the WHO Surgical Safety Checklist events (count, equipment, burn or pressure injury, medicine, wrong site); OTHER cannot be removed so any event can be reported. The chosen code is stored on the incident."
+ },
+ {
+  "key": "cssd_release_needs_second_person",
+  "module": "M14",
+  "labelEn": "A steriliser load is released by another person than the one who started the cycle",
+  "labelFr": "Une charge de stérilisateur est libérée par une autre personne que celle qui a lancé le cycle",
+  "helpEn": "On (default): two people. Off: the person who started the cycle may also release it, for a hospital with one person in sterilisation. A load with a failed indicator is never released. Switching it off waits until another person agrees.",
+  "helpFr": "Activé (défaut) : deux personnes. Désactivé : la personne qui a lancé le cycle peut aussi libérer la charge, pour un hôpital avec une seule personne en stérilisation. Une charge dont l’indicateur est non conforme n’est jamais libérée. Le désactiver attend l’accord d’une autre personne.",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "Yes or no",
+  "allowedFr": "Oui ou non",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M14/facility-settings",
+  "writeApi": "POST /api/v1/operations/M14/facility-settings/{key}",
+  "screenId": "M14-S01",
+  "permission": "m14:configure",
+  "effect": "immediate",
+  "basis": "Ships 1, as the service always asked (V538). The rule in force is stamped on the cycle and PostgreSQL checks it (V1673). A release by one person writes its own line in the audit log."
  }
 ]

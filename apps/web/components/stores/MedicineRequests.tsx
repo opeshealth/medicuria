@@ -2,7 +2,7 @@
 /**
  * The stores' side of the pharmacy's "Request from stores" (5-pharmacy.html, Procurement: "The stores approve and deliver. The pharmacy
  * records the delivery under Inventory."). Shown on the request queue, under the department requests. Medicines are never stock office
- * items: this list only answers the request. The server refuses an answer from the person who asked.
+ * items: this list only answers the request. The server refuses an answer from the person who asked, unless the hospital allows it.
  */
 import {useCallback,useEffect,useState} from "react";
 import {Check,Pill as PillIcon,X} from "lucide-react";

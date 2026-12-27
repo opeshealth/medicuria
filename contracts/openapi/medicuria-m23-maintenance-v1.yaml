@@ -29,6 +29,7 @@ paths:
       operationId: listMaintenancePolicies
       summary: Effective policy per safety class (approved facility policy or explicit safe default)
       x-medicuria-permission: m23:read
+      description: Also open to m23:pm_propose, m23:pm_approve and m23:settings_manage, who write and approve the policy.
       responses:
         '200': {description: Four classes, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/Result'}}}}}
         '401': {$ref: '#/components/responses/Denied'}
@@ -38,6 +39,7 @@ paths:
       operationId: proposeMaintenancePolicy
       summary: Propose a facility policy version (never looser than the safe default; needs independent approval)
       x-medicuria-permission: m23:pm_propose
+      x-or-permission: m23:settings_manage
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/PolicyRequest'}}}}
       responses:
         '201': {$ref: '#/components/responses/Result'}
@@ -48,8 +50,9 @@ paths:
     post:
       tags: [Policy]
       operationId: decideMaintenancePolicy
-      summary: Approve or reject a pending policy version (maker-checker)
+      summary: Approve or reject a pending policy version; by another person than the proposer unless maintenance_plan_needs_second_person is 0 (403 maker_checker_denied)
       x-medicuria-permission: m23:pm_approve
+      x-or-permission: m23:settings_manage
       parameters: [{$ref: '#/components/parameters/SafetyClass'}, {$ref: '#/components/parameters/Version'}]
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Decision'}}}}
       responses:
@@ -96,7 +99,7 @@ paths:
     post:
       tags: [Plans]
       operationId: decideMaintenancePlanVersion
-      summary: Approve or reject a pending plan version (maker-checker); approval supersedes the previous version and withdraws unlinked future occurrences
+      summary: Approve or reject a pending plan version, by another person than the proposer unless maintenance_plan_needs_second_person is 0 (403 maker_checker_denied); approval supersedes the previous version and withdraws unlinked future occurrences
       x-medicuria-permission: m23:pm_approve
       parameters: [{$ref: '#/components/parameters/PlanId'}, {$ref: '#/components/parameters/Version'}]
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Decision'}}}}
@@ -172,7 +175,7 @@ paths:
     post:
       tags: [Plans]
       operationId: completeMaintenanceOccurrence
-      summary: Close an occurrence after the independently verified work order (and calibration evidence where required); never changes the asset
+      summary: Close an occurrence after the independently verified work order (and calibration evidence where required), by another person than the one who linked or did the work unless planned_work_needs_second_person is 0 (403 completion_must_be_independent); never changes the asset
       x-medicuria-permission: m23:pm_complete
       parameters: [{$ref: '#/components/parameters/OccurrenceId'}]
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/CompleteRequest'}}}}
@@ -209,7 +212,7 @@ paths:
     get:
       tags: [Inspection and calibration]
       operationId: pendingMaintenanceInspections
-      summary: Work awaiting verification that the caller may independently verify, with a fail-closed evidenceReady flag
+      summary: Work awaiting verification that the caller may verify (never their own unless repair_check_needs_second_person is 0), with a fail-closed evidenceReady flag
       x-medicuria-permission: m23:return
       parameters: [{$ref: '#/components/parameters/Limit'}]
       responses:
@@ -289,6 +292,16 @@ paths:
         '200': {$ref: '#/components/responses/Result'}
         '401': {$ref: '#/components/responses/Denied'}
         '403': {$ref: '#/components/responses/Denied'}
+  /M23/maintenance/technicians:
+    get:
+      tags: [Work orders]
+      operationId: listMaintenanceTechniciansOnDuty
+      summary: Accounts (actorRef) that can be given a work order now, by the same rule as ASSIGN_WORK - one current workforce grant with m23:maintenance. At most 200.
+      x-medicuria-permission: m23:read
+      responses:
+        '200': {$ref: '#/components/responses/Result'}
+        '401': {$ref: '#/components/responses/Denied'}
+        '403': {$ref: '#/components/responses/Denied'}
   /M23/maintenance/holds:
     get:
       tags: [Safety holds]
@@ -319,7 +332,7 @@ paths:
     post:
       tags: [Safety holds]
       operationId: releaseMaintenanceSafetyHold
-      summary: Release a hold; the releaser must differ from the placer
+      summary: Release a hold, by another person than the one who placed it unless safety_hold_needs_second_person is 0
       x-medicuria-permission: m23:hold_release
       parameters: [{$ref: '#/components/parameters/HoldId'}]
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/HoldReleaseRequest'}}}}

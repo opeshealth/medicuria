@@ -18,11 +18,13 @@ export function RequiredNote({lang}:{lang:Lang}){
 }
 
 /** A checkbox with its label beside it and its error below. */
-export function CheckField({label,lang,checked,onChange,required,error,id}:{label:string;lang:Lang;checked:boolean;onChange:(v:boolean)=>void;required?:boolean;error?:string|null;id?:string}){
+/** `help`: the "?" of the label, beside it and outside it, so that pressing it does not tick the box. */
+export function CheckField({label,lang,checked,onChange,required,error,id,help}:{help?:ReactNode;label:string;lang:Lang;checked:boolean;onChange:(v:boolean)=>void;required?:boolean;error?:string|null;id?:string}){
  const generatedId=useId(),own=id??generatedId,errorId=error?own+"-error":undefined;
+ const line=<label htmlFor={own} data-required-marker="managed"><input id={own} type="checkbox" checked={checked} required={required} aria-invalid={error?true:undefined} aria-describedby={errorId} onChange={e=>onChange(e.target.checked)}/>
+   <span>{label}{required&&<span className="form-required" aria-hidden="true"> *</span>}{required&&<span className="visually-hidden"> ({REQUIRED[lang]})</span>}</span></label>;
  return <div className="field-check">
-  <label htmlFor={own} data-required-marker="managed"><input id={own} type="checkbox" checked={checked} required={required} aria-invalid={error?true:undefined} aria-describedby={errorId} onChange={e=>onChange(e.target.checked)}/>
-   <span>{label}{required&&<span className="form-required" aria-hidden="true"> *</span>}{required&&<span className="visually-hidden"> ({REQUIRED[lang]})</span>}</span></label>
+  {help?<div className="field-name">{line}{help}</div>:line}
   {error&&<span id={errorId} className="field-error">{error}</span>}
  </div>;
 }
@@ -31,7 +33,8 @@ export function CheckField({label,lang,checked,onChange,required,error,id}:{labe
  * Visible label, required mark or "(optional)", hint and inline error wired to one control by id and aria-describedby.
  * The control keeps its own value, handlers and name; Field only adds id, required and the ARIA links.
  */
-export function Field({label,lang,required,optional,hint,error,wide,children}:{
+export function Field({label,lang,required,optional,hint,error,wide,help,children}:{
+ /** The "?" that explains the field; it stands after the label, outside it. */help?:ReactNode;
  label:string;lang:Lang;required?:boolean;optional?:boolean;hint?:string;error?:string|null;wide?:boolean;children:ReactElement<Record<string,unknown>>;
 }){
  const generatedId=useId();
@@ -40,8 +43,9 @@ export function Field({label,lang,required,optional,hint,error,wide,children}:{
  const hintId=hint?id+"-hint":undefined,errorId=error?id+"-error":undefined;
  const existingDescription=typeof children.props["aria-describedby"]==="string"?children.props["aria-describedby"].split(/\s+/):[];
  const describedBy=[...new Set([...existingDescription,hintId,errorId].filter(Boolean))].join(" ")||undefined;
+ const line=<label htmlFor={id} data-required-marker="managed">{label}{isRequired&&<span className="form-required" aria-hidden="true"> *</span>}{isRequired&&<span className="visually-hidden"> ({REQUIRED[lang]})</span>}{optional&&!isRequired&&<span className="field-optional"> {OPTIONAL[lang]}</span>}</label>;
  return <div className={"field"+(wide?" field-wide":"")}>
-  <label htmlFor={id} data-required-marker="managed">{label}{isRequired&&<span className="form-required" aria-hidden="true"> *</span>}{isRequired&&<span className="visually-hidden"> ({REQUIRED[lang]})</span>}{optional&&!isRequired&&<span className="field-optional"> {OPTIONAL[lang]}</span>}</label>
+  {help?<div className="field-name">{line}{help}</div>:line}
   {cloneElement(children,{id,required:isRequired,"aria-invalid":error?true:children.props["aria-invalid"],"aria-describedby":describedBy})}
   {hint&&<span id={hintId} className="field-hint">{hint}</span>}
   {error&&<span id={errorId} className="field-error">{error}</span>}

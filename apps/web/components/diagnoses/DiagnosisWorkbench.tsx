@@ -10,7 +10,7 @@ import {usePatientNames} from "../../lib/app-shell/patient-names";
 import {NotePicker} from "../shared-pickers/pickers";
 import {Badge,Field,FormActions,RequiredNote,StateMessage,confirmAccessible} from "../dashboards/kit";
 import {PatientContextBar,takeHandedPatient} from "../encounters/PatientContext";
-import {showTime,useFacilityProfile} from "../../lib/facility-profile";
+import {facilityToday,showTime,useFacilityProfile} from "../../lib/facility-profile";
 import act from "../shared-pickers/actions.module.css";
 import {RefusalState} from "../app-shell/RefusalState";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -50,7 +50,8 @@ const dict={
   warning:"Vous saisissez vous-même le diagnostic : le système ne suggère, ne déduit et ne code jamais un diagnostic. Une correction remplace l’entrée précédente et la conserve dans l’historique.",
   recordedBy:"Saisi par",supersedes:"Remplace"}
 } as const;
-const today=()=>{const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);};
+/** The hospital's day, not the day of this computer's clock. */
+const today=()=>facilityToday();
 export function DiagnosisWorkbench(){
  const [lang,setLang]=useShellLanguage();const t=dict[lang];
  useFacilityProfile();const staff=useStaffNames();

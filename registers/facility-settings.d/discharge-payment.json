@@ -64,6 +64,12 @@
   "key": "discharge_release_jobs",
   "labelEn": "Jobs that may let a patient who cannot pay leave",
   "labelFr": "Postes pouvant laisser sortir un patient qui ne peut pas payer",
+  "helpEn": "People with these jobs can let a patient go home before the bill is paid, with a written reason. The debt stays owed.",
+  "helpFr": "Les personnes qui occupent ces postes peuvent laisser sortir un patient avant le paiement, avec un motif écrit. La dette reste due.",
+  "findEn": "unpaid patient leave without paying indigent",
+  "findFr": "sortie sans payer patient indigent impayé",
+  "tick": ["JOB_ANAESTHETIST", "JOB_BILLING_OFFICER", "JOB_BIOMEDICAL_TECHNICIAN", "JOB_BLOOD_BANK_SCIENTIST", "JOB_CASHIER", "JOB_DIETITIAN", "JOB_DOCTOR", "JOB_DRIVER", "JOB_FINANCE_MANAGER", "JOB_GATE_ATTENDANT", "JOB_HOSPITAL_DIRECTOR", "JOB_HR_OFFICER", "JOB_INSURANCE_OFFICER", "JOB_IT_ADMINISTRATOR", "JOB_KITCHEN_STAFF", "JOB_LABORATORY_MANAGER", "JOB_LABORATORY_SCIENTIST", "JOB_MEDICAL_DIRECTOR", "JOB_RECORDS_OFFICER", "JOB_MORTUARY_ATTENDANT", "JOB_NURSE", "JOB_PAYROLL_OFFICER", "JOB_PHARMACIST", "JOB_PHARMACY_TECHNICIAN", "JOB_PRIVACY_AUDIT_OFFICER", "JOB_PROCUREMENT_OFFICER", "JOB_RADIOGRAPHER", "JOB_RADIOLOGIST", "JOB_RECEPTIONIST", "JOB_SPECIALIST_DOCTOR", "JOB_STATISTICIAN", "JOB_STOREKEEPER", "JOB_SURGEON", "JOB_THEATRE_NURSE", "JOB_TRANSPORT_OFFICER", "JOB_TRIAGE_NURSE", "JOB_WARD_MANAGER"],
+  "optionLabels": {"JOB_ANAESTHETIST": ["Anaesthetist", "Anesthésiste"], "JOB_BILLING_OFFICER": ["Billing officer", "Agent de facturation"], "JOB_BIOMEDICAL_TECHNICIAN": ["Biomedical and facilities technician", "Technicien biomédical et maintenance"], "JOB_BLOOD_BANK_SCIENTIST": ["Blood bank scientist", "Technicien de banque de sang"], "JOB_CASHIER": ["Cashier", "Caissier"], "JOB_DIETITIAN": ["Dietitian", "Diététicien"], "JOB_DOCTOR": ["Doctor", "Médecin"], "JOB_DRIVER": ["Driver / ambulance crew", "Chauffeur / équipage d'ambulance"], "JOB_FINANCE_MANAGER": ["Finance manager", "Responsable financier"], "JOB_GATE_ATTENDANT": ["Gate attendant", "Agent d'accueil à l'entrée"], "JOB_HOSPITAL_DIRECTOR": ["Hospital director", "Directeur de l'hôpital"], "JOB_HR_OFFICER": ["HR officer", "Agent des ressources humaines"], "JOB_INSURANCE_OFFICER": ["Insurance officer", "Agent des assurances"], "JOB_IT_ADMINISTRATOR": ["IT administrator", "Administrateur informatique"], "JOB_KITCHEN_STAFF": ["Kitchen staff", "Personnel de cuisine"], "JOB_LABORATORY_MANAGER": ["Laboratory manager", "Responsable du laboratoire"], "JOB_LABORATORY_SCIENTIST": ["Laboratory scientist", "Technicien de laboratoire"], "JOB_MEDICAL_DIRECTOR": ["Medical director", "Directeur médical"], "JOB_RECORDS_OFFICER": ["Medical records officer", "Agent des dossiers médicaux"], "JOB_MORTUARY_ATTENDANT": ["Mortuary attendant", "Agent de la morgue"], "JOB_NURSE": ["Nurse", "Infirmier"], "JOB_PAYROLL_OFFICER": ["Payroll officer", "Agent de paie"], "JOB_PHARMACIST": ["Pharmacist", "Pharmacien"], "JOB_PHARMACY_TECHNICIAN": ["Pharmacy technician", "Préparateur en pharmacie"], "JOB_PRIVACY_AUDIT_OFFICER": ["Privacy and audit officer", "Agent de confidentialité et d'audit"], "JOB_PROCUREMENT_OFFICER": ["Procurement officer", "Agent des achats"], "JOB_RADIOGRAPHER": ["Radiographer", "Manipulateur en radiologie"], "JOB_RADIOLOGIST": ["Radiologist", "Radiologue"], "JOB_RECEPTIONIST": ["Receptionist", "Réceptionniste"], "JOB_SPECIALIST_DOCTOR": ["Specialist doctor", "Médecin spécialiste"], "JOB_STATISTICIAN": ["Statistician", "Statisticien"], "JOB_STOREKEEPER": ["Storekeeper", "Magasinier"], "JOB_SURGEON": ["Surgeon", "Chirurgien"], "JOB_THEATRE_NURSE": ["Theatre nurse", "Infirmier de bloc"], "JOB_TRANSPORT_OFFICER": ["Transport officer", "Responsable du transport"], "JOB_TRIAGE_NURSE": ["Triage nurse", "Infirmier de triage"], "JOB_WARD_MANAGER": ["Ward manager", "Responsable de service"]},
   "type": "CODES",
   "default": [
    "JOB_HOSPITAL_DIRECTOR",
@@ -78,9 +84,12 @@
  },
  {
   "key": "discharge_accepts_unverified_transfer",
+  "approval": "two-person",
   "module": "M19",
   "labelEn": "A transfer or mobile payment recorded by the cashier ends the wait at discharge before a second person has checked it (1 = yes, 0 = no)",
   "labelFr": "Un virement ou paiement mobile enregistré par le caissier met fin à l'attente de sortie avant le contrôle d'une seconde personne (1 = oui, 0 = non)",
+  "helpEn": "On: the patient may leave once the cashier recorded the payment; it is checked afterwards. Off: the patient waits until a second person has checked the payment.",
+  "helpFr": "Activé : le patient peut sortir dès que le caissier a enregistré le paiement ; il est vérifié ensuite. Désactivé : le patient attend qu’une seconde personne ait vérifié le paiement.",
   "type": "INTEGER",
   "default": 1,
   "scope": "facility",
@@ -99,13 +108,16 @@
   },
   "min": 0,
   "max": 1,
-  "allowed": "1 (yes) or 0 (no)"
+  "allowed": "Yes or no",
+  "allowedFr": "Oui ou non"
  },
  {
   "key": "discharge_waits_for_unpriced_services",
   "module": "M19",
   "labelEn": "The bed of a patient who leaves waits while services of the stay have no price yet (1 = yes, 0 = no)",
   "labelFr": "Le lit d'un patient sortant attend tant que des prestations du séjour n'ont pas de prix (1 = oui, 0 = non)",
+  "helpEn": "On: the bed is freed once billing has set the missing prices, or management releases the patient. Off: the patient leaves; the missing prices are added later.",
+  "helpFr": "Activé : le lit est libéré quand la facturation a fixé les prix manquants, ou que la direction laisse sortir le patient. Désactivé : le patient sort ; les prix manquants sont ajoutés plus tard.",
   "type": "INTEGER",
   "default": 1,
   "scope": "facility",
@@ -124,6 +136,7 @@
   },
   "min": 0,
   "max": 1,
-  "allowed": "1 (yes) or 0 (no)"
+  "allowed": "Yes or no",
+  "allowedFr": "Oui ou non"
  }
 ]

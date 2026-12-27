@@ -7,4 +7,6 @@ export function profileFromPermissions(permissions:Iterable<string>|null|undefin
 export function resolveRoleProfile(input?:{claims?:unknown;demoMenu?:string|null;permissions?:Iterable<string>|null}):string|null;
 export function profileHome(profile:string|null|undefined):string|null;
 export function ownHomeArea(profile:string|null|undefined,statuses:Record<string,string|undefined>|null|undefined):string|null;
+/** The person's own home cannot be chosen because the rights were not read. */
+export function homeUnread(profile:string|null|undefined,statuses:Record<string,string|undefined>|null|undefined):boolean;
 export function hiddenMenuEntries(known:Record<string,string[]|null|undefined>|null|undefined):string[];

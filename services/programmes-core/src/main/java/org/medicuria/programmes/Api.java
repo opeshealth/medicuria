@@ -32,7 +32,12 @@ public class Api {
  private static <T> T req(T b){if(b==null)throw new Violation("malformed_request");return b;}
 
  @GetMapping("/facility-settings") public ResponseEntity<Map<String,Object>> settingsView(@AuthenticationPrincipal Jwt j){return ok(settings.view(actor(j)));}
+ @org.springframework.beans.factory.annotation.Autowired private SettingHistory settingHistory;
+ /** Who changed which setting, from which value to which, and why; newest first. */
+ @GetMapping("/facility-settings/history") public ResponseEntity<Map<String,Object>> settingsHistory(@RequestParam(required=false)Instant from,@RequestParam(required=false)Instant to,@RequestParam(required=false)UUID staff,@RequestParam(defaultValue="0")int offset,@RequestParam(defaultValue="50")int limit,@AuthenticationPrincipal Jwt j){return ok(settingHistory.list(actor(j),from,to,staff,offset,limit));}
  @PostMapping("/facility-settings/{settingKey}") public ResponseEntity<Object> settingsChange(@PathVariable String settingKey,@RequestHeader(value=K,required=false)String k,@RequestBody FacilitySettings.Change b,@AuthenticationPrincipal Jwt j){return out(settings.change(actor(j),key(k),settingKey,req(b)));}
+ @GetMapping("/facility-settings/proposals") public ResponseEntity<Map<String,Object>> settingsProposals(@AuthenticationPrincipal Jwt j){return ok(settings.proposals(actor(j)));}
+ @PostMapping("/facility-settings/proposals/{id}/decision") public ResponseEntity<Object> settingsDecision(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody FacilitySettings.ProposalDecision b,@AuthenticationPrincipal Jwt j){return out(settings.decide(actor(j),key(k),id,req(b)));}
  // ---- X-F-P01
  @GetMapping("/connection") public ResponseEntity<Map<String,Object>> connection(@AuthenticationPrincipal Jwt j){return ok(g.connections(actor(j)));}
  @PostMapping("/connection") public ResponseEntity<Object> connectionCreate(@RequestHeader(value=K,required=false)String k,@RequestBody Governance.ConnectionRequest b,@AuthenticationPrincipal Jwt j){return out(g.createConnection(actor(j),key(k),req(b)));}

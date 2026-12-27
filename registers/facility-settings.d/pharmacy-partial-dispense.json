@@ -4,6 +4,8 @@
   "module": "M13",
   "labelEn": "Giving less than ordered needs a reason",
   "labelFr": "Délivrer moins que prescrit exige un motif",
+  "helpEn": "On: whoever gives less than was ordered must choose a reason, which stays in the record. Off: less can be given without a reason.",
+  "helpFr": "Activé : la personne qui donne moins que prescrit doit choisir un motif, gardé au dossier. Désactivé : on peut donner moins sans motif.",
   "type": "BOOLEAN",
   "default": true,
   "scope": "facility",
@@ -15,7 +17,8 @@
   "effect": "immediate",
   "state": "working",
   "clinical": true,
-  "allowed": "true or false (config key PARTIAL_REASON_REQUIRED, body {\"required\":true|false})",
+  "allowed": "Yes or no",
+  "allowedFr": "Oui ou non",
   "basis": "Default on: good dispensing practice that a short supply is explained and traceable; the drawn pharmacy screen asks for it. Maker-checker governed configuration kind DISPENSING (V562); until a version is approved the default applies.",
   "table": "medicuria_pharmacy.governed_config_versions"
  },
@@ -24,6 +27,8 @@
   "module": "M13",
   "labelEn": "Reasons allowed for giving less than ordered",
   "labelFr": "Motifs admis pour délivrer moins que prescrit",
+  "helpEn": "One of these reasons is chosen when the pharmacy gives less than the doctor ordered.",
+  "helpFr": "L’un de ces motifs est choisi quand la pharmacie donne moins que ce que le médecin a prescrit.",
   "type": "LIST",
   "default": ["LOW_STOCK", "PATIENT_ASKED_PART", "DOCTOR_CHANGED", "ALLERGY_DOCTOR_ASKED"],
   "scope": "facility",
@@ -35,7 +40,8 @@
   "effect": "immediate",
   "state": "working",
   "clinical": true,
-  "allowed": "1 to 64 codes, each up to 40 characters A-Z 0-9 _ . - (config key PARTIAL_REASONS, body {\"codes\":[...]})",
+  "allowed": "1 to 64 reasons",
+  "allowedFr": "1 à 64 motifs",
   "basis": "Defaults are the four give-less reasons on the drawn pharmacy screen (5-pharmacy.html). Maker-checker governed configuration kind DISPENSING (V562); until a version is approved the defaults apply.",
   "table": "medicuria_pharmacy.governed_config_versions"
  }

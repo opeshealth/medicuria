@@ -9,7 +9,7 @@ import { codeWords, done, lotKey, lotOf, isMedicine, medicines, namer, n, oneMed
 
 /** The pharmacy gives a batch until the day before its expiry (batches.expiry_date > today). */
 const expiredOn = (day: string) => !!day && day <= hospitalToday();
-const PROPOSED = 'Asked. The stock changes when another person approves it.|Demandé. Le stock change quand une autre personne l’approuve.';
+const PROPOSED = 'Asked. The stock changes when it is approved.|Demandé. Le stock change après approbation.';
 const SOON_DAYS = 90;
 const soon = () => new Date(Date.parse(`${hospitalToday()}T00:00:00Z`) + SOON_DAYS * 86_400_000).toISOString().slice(0, 10);
 
@@ -77,8 +77,8 @@ async function count(ctx: Ctx, lot: string, typed: string, key: string) {
     throw e;
   });
   counting.delete(mine);
-  if (r.status === 'NEEDS_REASONS') return done('Count sent. It differs from the stock list: write the reason under “Medicine stock”, “Explain a count”. Then another person approves it.|Comptage envoyé. Il diffère de la liste du stock : écrivez le motif sous « Expliquer comptage ». Puis une autre personne l’approuve.');
-  return done('Count sent. A difference is applied when another person approves it.|Comptage envoyé. Un écart est appliqué quand une autre personne l’approuve.');
+  if (r.status === 'NEEDS_REASONS') return done('Count sent. It differs from the stock list: write the reason under “Medicine stock”, “Explain a count”. Then it is approved.|Comptage envoyé. Il diffère de la liste du stock : écrivez le motif sous « Expliquer comptage ». Le comptage est ensuite approuvé.');
+  return done('Count sent. A difference is applied when it is approved.|Comptage envoyé. Un écart est appliqué après approbation.');
 }
 
 const openCounts = (state: string, mine: boolean) => async (ctx: Ctx): Promise<Option[]> => {
@@ -206,7 +206,7 @@ export const SCREENS: ScreenMap = {
         submit: async ({ values: v, key, ctx }) => {
           const c = await readOne(`counts/${seg(v[0])}`), lines = rowsOf(c.lines).filter((l) => n(l.variance) !== 0);
           await send(ctx, `counts/${seg(v[0])}/reasons`, { lines: lines.map((l) => ({ batchId: s(l.batchId), locationCode: s(l.locationCode), reasonCode: v[1], reasonNote: v[2].trim() })) }, key);
-          return done('The reason is recorded. Another person approves the count.|Le motif est enregistré. Une autre personne approuve le comptage.');
+          return done('The reason is recorded. The count now waits for approval.|Le motif est enregistré. Le comptage attend une approbation.');
         },
       },
       'Approve a count|Approuver comptage': { fields: [{ l: 'Count|Comptage', ty: 'select', req: true, options: openCounts('WAITING_APPROVAL', false) }, ...DECISION], submit: async ({ values: v, key, ctx }) => { await send(ctx, `counts/${seg(v[0])}/decision`, decision(v), key); return decided(v); } },
@@ -218,7 +218,7 @@ export const SCREENS: ScreenMap = {
       },
       'Quarantine or recall': {
         fields: [{ l: 'Batch|Lot', ty: 'select', req: true, options: wholeBatches }, { l: 'Action|Action', ty: 'select', req: true, options: async (ctx) => batchSteps(ctx) }, { l: 'Why|Motif', ty: 'textarea', req: true }],
-        note: 'A batch set aside or recalled is no longer given. Another person releases it.|Un lot isolé ou rappelé n’est plus remis. Une autre personne le libère.',
+        note: 'A batch set aside or recalled is no longer given. The pharmacy releases a batch set aside; a recall is final.|Un lot isolé ou rappelé n’est plus remis. La pharmacie libère un lot isolé ; un rappel est définitif.',
         submit: async ({ values: v, key, ctx }) => { await send(ctx, `batches/${seg(v[0])}/${v[1] === 'Quarantine' ? 'quarantine' : v[1] === 'Recall' ? 'recall' : 'quarantine-release'}`, { reason: v[2].trim().slice(0, 200) }, key); return done(v[1] === 'Release' ? 'Batch released.|Lot libéré.' : 'Batch set aside.|Lot isolé.'); },
       },
       'Print restock list': { kind: 'doc', load: restockDoc }, 'Print expiry list': { kind: 'doc', load: expiryDoc },

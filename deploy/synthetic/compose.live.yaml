@@ -5,6 +5,11 @@
 # which serves the web app, the issuer under /oidc and the phone apps' APIs under /api/v1/{portal,hr,offline} (e2e/edge-routes.mjs).
 # Nothing here listens on a public interface. Synthetic data and throw-away secrets only.
 services:
+  # The demo sign-ins for hospital titles (init/demo-titles.catalog) are never made here. A plain value: no line in live.env can switch them on.
+  secrets-init:
+    environment:
+      MEDICURIA_SYNTHETIC_DEMO_TITLES: "0"
+
   tls-edge:
     ports: !override ["127.0.0.1:13443:8444"]
     # Only Caddy reaches that address, so the sign-in limit counts by the visitor's address Caddy passes on, not by Caddy's own.

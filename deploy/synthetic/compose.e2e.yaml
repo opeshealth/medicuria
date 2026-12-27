@@ -18,6 +18,8 @@ services:
       MEDICURIA_M05_TEST_CHARTER: ${MEDICURIA_M05_TEST_CHARTER:-0}
       MEDICURIA_SYNTHETIC_PATIENT_SCOPE: ${MEDICURIA_SYNTHETIC_PATIENT_SCOPE:-listed}
       MEDICURIA_SYNTHETIC_PILOT_ROLES: ${MEDICURIA_SYNTHETIC_PILOT_ROLES:-0}
+      # Demo sign-ins for hospital titles (init/demo-titles.catalog). Only a demo switches it on; compose.live.yaml holds it at 0.
+      MEDICURIA_SYNTHETIC_DEMO_TITLES: ${MEDICURIA_SYNTHETIC_DEMO_TITLES:-0}
       MEDICURIA_SYNTHETIC_CERT_DAYS: ${MEDICURIA_SYNTHETIC_CERT_DAYS:-825}
       # Sign-in service address, written into every service's settings. Set it under the web host (https://<web host>/oidc) to let phones sign in.
       MEDICURIA_SYNTHETIC_ISSUER: ${MEDICURIA_SYNTHETIC_ISSUER:-https://oidc-synthetic.test}

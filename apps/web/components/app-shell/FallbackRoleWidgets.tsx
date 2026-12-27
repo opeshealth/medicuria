@@ -3,6 +3,7 @@
 import {useEffect,useMemo,useState} from "react";
 import {Activity,Ambulance,ArrowRight,BarChart3,BellRing,BookOpenCheck,ChevronsDownUp,ChevronsUpDown,Cpu,Download,FileSignature,FolderOpen,Globe2,Lock,ShieldAlert,Snowflake,UserCheck,UtensilsCrossed,WifiOff} from "lucide-react";
 import type {LucideIcon} from "lucide-react";
+import {facilityToday,facilityZone} from "../../lib/facility-profile";
 import catalog from "../../lib/app-shell/catalog.json";
 import type {ShellState} from "../../lib/app-shell/load-shell-state";
 import {codeLabel} from "../../lib/dashboards/doctor.mjs";
@@ -178,7 +179,7 @@ function formatWhen(v:unknown,lang:Lang):string{
  if(!v)return "—";
  const ts=Date.parse(String(v));
  if(!Number.isFinite(ts))return "—";
- return new Intl.DateTimeFormat(lang==="fr"?"fr-FR":"en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}).format(ts);
+ return new Intl.DateTimeFormat(lang==="fr"?"fr-FR":"en-GB",{timeZone:facilityZone()??undefined,day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}).format(ts);
 }
 function isUrgentRow(r:Row):boolean{
  if(r.stale===true)return true;
@@ -281,7 +282,7 @@ export function FallbackRoleWidgets({workArea,state,lang,refreshKey=0}:{workArea
   const lines=filtered.map(row=>[labelOf(config!,row,lang),codeLabel(statusOf(row),lang),isUrgentRow(row)?"1":"0",whenOf(row)??""].map(csvCell).join(","));
   const url=URL.createObjectURL(new Blob(["\uFEFF"+[header,...lines].join("\r\n")],{type:"text/csv;charset=utf-8"}));
   const a=document.createElement("a");
-  a.href=url;a.download=`${routeOf(config!.primaryScreen).split("/").filter(Boolean).pop()}-${new Date().toISOString().slice(0,10)}.csv`;
+  a.href=url;a.download=`${routeOf(config!.primaryScreen).split("/").filter(Boolean).pop()}-${facilityToday()}.csv`;
   document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
  }
 

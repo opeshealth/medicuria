@@ -912,7 +912,7 @@ paths:
   /api/v1/scheduling/reception-publish-settings:
     get:
       operationId: getReceptionPublishSettings
-      description: 'Hospital setting m02.reception.mayPublishSlots (ON when never set) and whether the caller may publish slots now. Requires m02:read.'
+      description: 'Hospital setting m02.reception.mayPublishSlots (ON when never set) and whether the caller may publish slots now. Requires m02:read, or m02:facility_settings.'
       responses:
         '200':
           description: Current setting
@@ -941,7 +941,7 @@ paths:
   /api/v1/scheduling/doctor-appointment-settings:
     get:
       operationId: getDoctorAppointmentSettings
-      description: 'Hospital setting m02.doctor.mayManageAppointments (owner decision 21 Dec 2026; ON when never set, as drawn) and whether the caller may confirm, cancel, mark not come, start and complete appointments now (viewerMayManage). Requires m02:read. Response fields as ReceptionPublishSettingsView with viewerMayManage in place of viewerMayPublish/viewerMayBlock.'
+      description: 'Hospital setting m02.doctor.mayManageAppointments (owner decision 21 Dec 2026; ON when never set, as drawn) and whether the caller may confirm, cancel, mark not come, start and complete appointments now (viewerMayManage). Requires m02:read, or m02:facility_settings. Response fields as ReceptionPublishSettingsView with viewerMayManage in place of viewerMayPublish/viewerMayBlock.'
       responses:
         '200': {description: 'Current setting: configured, mode (OFF|ON), version (0 when never set), reasonCode, viewerMayManage'}
         '401': {description: Authentication required}

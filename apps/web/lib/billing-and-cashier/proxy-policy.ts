@@ -25,7 +25,7 @@ const POST_ROUTES = [
  `invoices/${uuid}/(?:issue|cancel|disputes)`, `disputes/${uuid}/resolve`, "shifts", `shifts/${uuid}/(?:submit|close)`, "payments", "payments/batch",
  `payments/${uuid}/(?:lookup|refunds|receipt/print|verification|not-received)`, `print/invoices/${uuid}`, `print/shifts/${uuid}`, `print/credit-notes/${uuid}`, "print/statements",
  "print/charge-requests", `print/advance-acknowledgments/${uuid}`, `print/cash-authorizations/${uuid}`, "print/daily-reports", `refunds/${uuid}/(?:decision|settle)`,
- "settings/[a-z][a-z0-9_]{1,63}", `consultation-fees/${uuid}/collect`, "folios/census-accrue", `folios/${uuid}/(?:bed-accrual|deposits|interim-bill)`,
+ "settings/[a-z][a-z0-9_]{1,63}", `settings/proposals/${uuid}/decision`, `consultation-fees/${uuid}/collect`, "folios/census-accrue", `folios/${uuid}/(?:bed-accrual|deposits|interim-bill)`,
  `invoices/${uuid}/allocations`, "ledger/journals", "expenses", `expenses/${uuid}/(?:first-signature|approve|refuse|pay)`, "reconciliations", `reconciliations/${uuid}/close`,
  `print/deposits/${uuid}`, `print/refunds/${uuid}`, `print/accounts/${uuid}/(?:statement|preview-summary|discharge-receipt)`, "print/ledger/statements", `print/expenses/${uuid}`,
  `deposits/${uuid}/(?:applications|refunds|verification|not-received)`, `deposit-refunds/${uuid}/(?:decision|settle)`,
@@ -58,9 +58,11 @@ const QUERY_KEYS = new Set(["status", "unchecked", "limit", "offset", "invoiceId
  * Lists that are searched by a patient's name, a phone number or a receipt number. Typed words never stand in an address (browser history,
  * server records), so these lists take them only in the body of POST /api/billing-and-cashier/search/{list}; in an address "q" is refused.
  */
-export const SEARCHED_LISTS = ["accounts", "invoices", "payments", "deposits"] as const;
+export const SEARCHED_LISTS = ["accounts", "invoices", "payments", "deposits", "charges"] as const;
 export type SearchedList = typeof SEARCHED_LISTS[number];
 export const isSearchedList = (path: string): path is SearchedList => (SEARCHED_LISTS as readonly string[]).includes(path);
+/** The service list behind a searched list. "charges" are the charges not yet on an invoice: a worklist on the service, one word in the web route. */
+export const searchedPath = (list: SearchedList): string => list === "charges" ? "worklists/uninvoiced" : list;
 /** The body of such a search as the question for the service, or null when it holds anything but the words and the part of the list to read. */
 export function searchQuestion(body: unknown): URLSearchParams | null {
  if (!body || typeof body !== "object" || Array.isArray(body)) return null;
@@ -70,7 +72,7 @@ export function searchQuestion(body: unknown): URLSearchParams | null {
  return new URLSearchParams({ q: q.trim(), offset: String(offset), limit: String(limit) });
 }
 export function safeQuery(search: URLSearchParams, path = ""): URLSearchParams | null {
- if (isSearchedList(path) && search.has("q")) return null;
+ if ((isSearchedList(path) || path === searchedPath("charges")) && search.has("q")) return null;
  const out = new URLSearchParams();
  for (const [k, v] of search.entries()) {
   if (!QUERY_KEYS.has(k) || v.length > (k === "name" ? 240 : 80) || /[\u0000-\u001f]/.test(v)) return null;

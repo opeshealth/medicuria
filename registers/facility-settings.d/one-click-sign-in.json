@@ -4,12 +4,12 @@
   "module": "M33",
   "labelEn": "Who may use the one-click job sign-in",
   "labelFr": "Qui peut utiliser la connexion en un clic par poste",
+  "helpEn": "It decides who can enter with one click, without a password. The wider the choice, the less the patient data is protected.",
+  "helpFr": "Ce choix décide qui peut entrer en un clic, sans mot de passe. Plus le choix est large, moins les données des patients sont protégées.",
   "type": "enum",
   "default": "reviewers",
-  "allowed": [
-   "everyone",
-   "reviewers"
-  ],
+  "allowed": "Everybody, or named reviewers only",
+  "allowedFr": "Tout le monde, ou seulement les relecteurs désignés",
   "scope": "facility",
   "ownerService": "staff-signin",
   "readApi": "",

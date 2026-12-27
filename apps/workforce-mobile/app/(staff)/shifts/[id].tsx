@@ -8,6 +8,7 @@ import { ActivityIndicator, Pressable, StyleSheet, useWindowDimensions, View } f
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { AppText, Button, Screen, Watermark } from '../../../src/components';
 import { useA11y } from '../../../src/a11y/A11yProvider';
+import { useModulesOff } from '../../../src/medicuria/modulesOff';
 import { space } from '../../../src/theme';
 import { Duty, getMyShifts, jobName, Shift } from '../../../src/profile/api';
 
@@ -29,6 +30,7 @@ function Card({ title, children }: { title: string; children: React.ReactNode })
 
 export default function ShiftDetail() {
   const t = useT();
+  const gateOn = !useModulesOff().includes('M24');
   const tt = useTT();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -164,7 +166,7 @@ export default function ShiftDetail() {
             {duty.clocked_in_at && duty.on_duty ? <AppText variant="secondary" color={palette.slate}>{t.clockedAt(hm(duty.clocked_in_at))}</AppText> : null}
             {/* Clock in/out hidden: setDuty ends in notYet() (attendance is recorded at the gate). */}
             <AppText variant="secondary" color={palette.slate}>{language === 'fr' ? 'Votre présence est enregistrée au portail du personnel.' : 'Your attendance is recorded at the staff gate.'}</AppText>
-            <Button variant="secondary" label={language === 'fr' ? 'Pointage' : 'Attendance'} onPress={() => router.push('/(staff)/gate-attendance' as never)} />
+            {gateOn ? <Button variant="secondary" label={language === 'fr' ? 'Pointage' : 'Attendance'} onPress={() => router.push('/(staff)/gate-attendance' as never)} /> : null}
           </Card>
         ) : null}
 

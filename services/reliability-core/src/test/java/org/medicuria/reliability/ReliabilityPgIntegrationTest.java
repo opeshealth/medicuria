@@ -400,6 +400,25 @@ class ReliabilityPgIntegrationTest {
   assertEquals(a.status(),b.status());assertEquals(1L,count("SELECT count(*) FROM medicuria_reliability.recovery_steps"));
   assertEquals("idempotency_collision",code(()->rec.step(ops,key,id(body(a)),new StepRequest(s.expectedVersion(),"FENCE","other",true,true,null,null,null,null,null))));
  }
+ /** V611: one person does both steps only while the hospital switched the rule off; the row and the audit record say so. */
+ @Test void onePersonConfirmsAnIncidentAndApprovesObjectivesOnlyWhenTheHospitalAllowsIt(){
+  FacilitySettings fs=new FacilitySettings(db);PolicyService pol=new PolicyService(db);service("alone-api","CRITICAL",List.of());
+  Actor all=actor(cell,facility,ALL_ALONE);
+  Map<String,Object> i=body(ok(inc.declare(all,k(),new Declare("Slow","SEV2","alone-api","Wards wait"))));
+  Map<String,Object> a=body(ok(inc.acknowledge(all,k(),id(i),new Ack(ver(i)))));
+  Map<String,Object> m=body(ok(inc.status(all,k(),id(i),new StatusChange(ver(a),"MITIGATED","Restarted the service"))));
+  Map<String,Object> p=body(ok(pol.create(all,k(),new PolicyService.PolicyRequest("FACILITY-POLICY-9",3600,7200,86400,604800))));
+  assertEquals("verifier_must_be_independent",code(()->inc.resolve(all,k(),id(i),new Resolve(ver(m),"smoke tests green"))));
+  assertEquals("approver_must_be_independent",code(()->pol.approve(all,k(),id(p),new PolicyService.Transition(1))));
+  // The database refuses too, whatever stamp the writer sends.
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_reliability.backup_policies SET status='ACTIVE',approved_by=created_by,single_person_allowed=true,version=version+1 WHERE id=?",id(p)));
+  for(String key:List.of("incident_check_needs_second_person","backup_policy_needs_second_person"))
+   ok(fs.change(all,k(),key,new FacilitySettings.Change(0,0L,"One person on duty at night")));
+  assertEquals("RESOLVED",body(ok(inc.resolve(all,k(),id(i),new Resolve(ver(m),"smoke tests green")))).get("status"));
+  assertEquals("ACTIVE",body(ok(pol.approve(all,k(),id(p),new PolicyService.Transition(1)))).get("status"));
+  assertEquals(2L,count("SELECT count(*) FROM medicuria_reliability.audit_events WHERE action LIKE '%\\_WITHOUT\\_SECOND\\_PERSON'"));
+ }
+ private static final String[] ALL_ALONE={Perm.POLICY_MANAGE,Perm.POLICY_APPROVE,Perm.INCIDENT_VERIFY,Perm.INCIDENT_MANAGE,Perm.HEALTH_READ,Perm.BACKUP_READ};
  @Test void backupPolicyIsMakerCheckerAndPostureFailsClosedUntilEvidenceExists(){
   PolicyService pol=new PolicyService(db);
   Actor pm=actor(cell,facility,Perm.POLICY_MANAGE,Perm.BACKUP_READ),pa=actor(cell,facility,Perm.POLICY_APPROVE,Perm.BACKUP_READ);
@@ -545,5 +564,23 @@ class ReliabilityPgIntegrationTest {
   assertEquals(300L,setting(fs.view(actor(cell,UUID.randomUUID(),Perm.HEALTH_READ)),"signal_freshness_seconds").get("value"));
   assertEquals(3L,count("SELECT count(*) FROM medicuria_reliability.facility_setting_history"));
   assertThrows(DataAccessException.class,()->admin.update("DELETE FROM medicuria_reliability.facility_setting_history"));
+ }
+ /** The change history says who changed a setting, from which value to which and why, and never shows the changes of another hospital. */
+ @Test @SuppressWarnings("unchecked") void settingHistoryTellsWhoChangedWhatInThisHospitalOnly(){
+  SettingHistory history=new SettingHistory(db);
+  Actor manager=actor(cell,facility,Perm.POLICY_MANAGE,Perm.HEALTH_READ),elsewhere=actor(cell,k(),Perm.HEALTH_READ);
+  ok(new FacilitySettings(db).change(manager,k(),"signal_freshness_seconds",new FacilitySettings.Change(600L,0L,"First value of the test")));
+  ok(new FacilitySettings(db).change(manager,k(),"signal_freshness_seconds",new FacilitySettings.Change(900L,1L,"Second value of the test")));
+  var items=(List<Map<String,Object>>)history.list(manager,null,null,null,0,50).get("items");
+  assertEquals(2,items.size());
+  var last=items.getFirst();
+  assertEquals("signal_freshness_seconds",last.get("key"));assertEquals("CHANGED",last.get("step"));assertEquals(2L,((Number)last.get("version")).longValue());
+  assertEquals(600L,((Number)last.get("previousValue")).longValue());assertEquals(900L,((Number)last.get("value")).longValue());
+  assertEquals(manager.id().toString(),String.valueOf(last.get("actorId")));assertEquals("Second value of the test",last.get("reason"));assertNotNull(last.get("occurredAt"));
+  assertNull(items.get(1).get("previousValue"),"before the first change the standard value was in force");
+  var page=history.list(manager,Instant.parse("2000-01-01T00:00:00Z"),null,manager.id(),0,1);
+  assertEquals(1,((List<?>)page.get("items")).size());assertEquals(1,page.get("nextOffset"));
+  assertEquals(List.of(),history.list(manager,null,null,UUID.randomUUID(),0,50).get("items"),"another person changed nothing");
+  assertEquals(List.of(),history.list(elsewhere,null,null,null,0,50).get("items"),"another hospital sees nothing");
  }
 }

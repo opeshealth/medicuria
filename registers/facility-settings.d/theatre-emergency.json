@@ -1,6 +1,7 @@
 [
  {
   "key": "theatre_exception_before_confirmation",
+  "approval": "two-person",
   "module": "M14",
   "labelEn": "In an emergency, theatre goes on before a second person confirms the consent exception (1 = yes, 0 = no)",
   "labelFr": "En urgence, le bloc continue avant qu'une seconde personne confirme l'exception de consentement (1 = oui, 0 = non)",
@@ -112,6 +113,8 @@
   "module": "M14",
   "labelEn": "The doctor named as surgeon of an operation may schedule, start and cancel it without the surgeon's job (1 = yes, 0 = no)",
   "labelFr": "Le médecin désigné comme chirurgien d'une opération peut la programmer, la commencer et l'annuler sans la fonction de chirurgien (1 = oui, 0 = non)",
+  "helpEn": "On: the doctor named as surgeon runs that one operation, without holding the surgeon's job. Off: only staff with the surgeon's job may do so.",
+  "helpFr": "Activé : le médecin désigné comme chirurgien gère cette seule opération, sans avoir le poste de chirurgien. Désactivé : seul le personnel ayant le poste de chirurgien peut le faire.",
   "type": "INTEGER",
   "default": 1,
   "min": 0,

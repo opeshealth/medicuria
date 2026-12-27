@@ -98,6 +98,12 @@
 .dw-1 .cx-period .in {
     min-height: 44px
 }
+/* A short label (From, To) stays on one line, also when the row is narrow. */
+.dw-1 .cx-period label {
+    white-space: nowrap;
+    flex: 0 1 auto;
+    min-width: max-content
+}
 .dw-1 #cx-preview {
     z-index: var(--layer-modal)
 }

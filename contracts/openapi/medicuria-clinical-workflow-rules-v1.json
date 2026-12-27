@@ -76,7 +76,9 @@
                           "version": 1,
                           "changedAt": "2026-12-12T09:10:00Z",
                           "changedBy": "00000000-0000-4000-8000-00000000a001",
-                          "reasonCode": "HOSPITAL_POLICY"
+                          "reasonCode": "HOSPITAL_POLICY",
+                          "protected": false,
+                          "offAsked": null
                         }
                       ],
                       "triage_payment_before_consultation": false
@@ -183,7 +185,7 @@
           "Hospital settings"
         ],
         "summary": "Switch one workflow rule on or off",
-        "description": "Stores a new version of one rule at the caller's facility, with the caller, the time and the reason; it applies to the next action at once. `version` is the version the administrator saw (0 for the default): a change made meanwhile by someone else is refused with 409 `stale_revision`. Without it the change goes on top of the version in force. The same `commandId` with the same values answers the first result again with `replayed` true; with other values it is refused with 409 `command_id_reused`. `clinical:record_access_rule` changes only the rule `note.director_reads` (may the hospital director read signed notes; off by default), and `clinical:workflow_rules` does not change that one. Whoever holds the reading right it opens (`note.read.by_hospital_rule`) is refused with 403 `own_access_forbidden`.",
+        "description": "Stores a new version of one rule at the caller's facility, with the caller, the time and the reason; it applies to the next action at once. `version` is the version the administrator saw (0 for the default): a change made meanwhile by someone else is refused with 409 `stale_revision`. Without it the change goes on top of the version in force. The same `commandId` with the same values answers the first result again with `replayed` true; with other values it is refused with 409 `command_id_reused`. `clinical:record_access_rule` changes only the rule `note.director_reads` (may the hospital director read signed notes; off by default), and `clinical:workflow_rules` does not change that one. Whoever holds the reading right it opens (`note.read.by_hospital_rule`) may switch it off again, and is refused with 403 `own_access_forbidden` when switching it on. A rule whose key ends in second_person, second_check, second_reader or second_review_required is switched off by two people: the first request answers 202 and waits, the request of another administrator switches it off (201). While `settings.switch_off_second_person` is off, one person is enough for the others; that rule itself always takes two. Switching on takes one person and drops a wish that waits.",
         "security": [
           {
             "bearerAuth": []
@@ -237,7 +239,8 @@
                     "value": {
                       "key": "triage.payment_before_consultation",
                       "version": 1,
-                      "replayed": true
+                      "replayed": true,
+                      "waiting": false
                     }
                   }
                 }
@@ -261,7 +264,33 @@
                     "value": {
                       "key": "triage.payment_before_consultation",
                       "version": 1,
-                      "replayed": false
+                      "replayed": false,
+                      "waiting": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A rule that asks for a second person stays on: the wish to switch it off is stored and waits for another administrator, who sends enabled=false too. The version is the one still in force.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowRuleReceipt"
+                },
+                "examples": {
+                  "example": {
+                    "value": {
+                      "key": "observation.held_second_person",
+                      "version": 0,
+                      "replayed": false,
+                      "waiting": true
                     }
                   }
                 }
@@ -852,7 +881,9 @@
           "version",
           "changedAt",
           "changedBy",
-          "reasonCode"
+          "reasonCode",
+          "protected",
+          "offAsked"
         ],
         "properties": {
           "key": {
@@ -895,12 +926,49 @@
               "null"
             ],
             "pattern": "^[A-Z][A-Z0-9_]{2,63}$"
+          },
+          "protected": {
+            "type": "boolean",
+            "description": "Switching this rule off takes two people."
+          },
+          "offAsked": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "by",
+                  "at",
+                  "reasonCode"
+                ],
+                "properties": {
+                  "by": {
+                    "$ref": "#/components/schemas/Uuid"
+                  },
+                  "at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "reasonCode": {
+                    "type": "string"
+                  }
+                }
+              }
+            ],
+            "description": "The wish to switch the rule off that waits for another person, or null."
+          },
+          "looseValue": {
+            "type": "boolean",
+            "description": "For a protected rule: the value that weakens the protection and needs two people. False for most; true for a rule that allows more when it is on."
           }
         }
       },
       "WorkflowRuleList": {
         "type": "object",
-        "description": "`rules` lists every rule; each value is repeated under its key with `_` for `.`.",
+        "description": "`rules` lists every rule; each value is repeated under its key with `_` for `.`. A rule that asks for a second person also has `<key with _>_waits`: whether switching it off now would wait for another person.",
         "required": [
           "rules"
         ],
@@ -909,6 +977,40 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/WorkflowRule"
+            }
+          },
+          "choicesAsked": {
+            "type": "array",
+            "description": "Wishes on choices that live in the settings of a department (for example the second reader of a triage priority) and wait for another person, who makes the same change there.",
+            "items": {
+              "type": "object",
+              "required": [
+                "key",
+                "by",
+                "at",
+                "reasonCode",
+                "asked"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "by": {
+                  "$ref": "#/components/schemas/Uuid"
+                },
+                "at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "reasonCode": {
+                  "type": "string"
+                },
+                "asked": {
+                  "type": "boolean",
+                  "description": "The value asked for."
+                }
+              }
             }
           }
         },
@@ -949,7 +1051,8 @@
         "required": [
           "key",
           "version",
-          "replayed"
+          "replayed",
+          "waiting"
         ],
         "properties": {
           "key": {
@@ -957,10 +1060,14 @@
           },
           "version": {
             "type": "integer",
-            "minimum": 1
+            "minimum": 0
           },
           "replayed": {
             "type": "boolean"
+          },
+          "waiting": {
+            "type": "boolean",
+            "description": "True when another administrator must switch the rule off too."
           }
         }
       },

@@ -4,6 +4,7 @@
  * documents) in "English|French" strings. Sample rows and figures from the drawing are never shipped.
  */
 import type { DRAWN_ICONS } from '../components/drawnIcons.generated';
+import { withCurrency } from './wire/util';
 import raw from './spec.generated.json';
 import type { StaffRole } from '../shell/session';
 
@@ -22,7 +23,7 @@ export const SPEC = raw as unknown as DrawnSpec;
 export const tr = (s: Bi | null | undefined, lang: 'en' | 'fr') => {
   if (!s) return '';
   const [en, fr] = String(s).split('|');
-  return lang === 'fr' && fr ? fr : en;
+  return withCurrency(lang === 'fr' && fr ? fr : en);
 };
 
 /** Menu entries in the drawing are "=<screen id>". */

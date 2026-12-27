@@ -13,3 +13,18 @@ The grants named below are not defined here. They come from `init/pilot-roles.ca
 | `registrar` (receptionist) | `nursing_task:desk_perform` | Add, start, finish and reopen reception's own department tasks, and those assigned to the receptionist (V1159). No patient, critical or independently verified task, and no ward or stay task list |
 | `wardnurse` (existing) | `nursing_task:perform`, `nursing_handover:*` | Accept the assigned task, record done or not done with a reason; hand over in SBAR with open tasks and doses due; tasks move to the receiving nurse when she acknowledges |
 | `hospitaldirector`, `orgeditor` (administrator) | `nursing_task:staff_totals` | Counts of the tasks one person was given and finished in a period, for the staff file. No title, ward or patient |
+
+## Demo sign-ins for hospital titles
+
+`init/demo-titles.catalog` lists titles that have no job account of their own. `init/demo-titles.sh` makes each one a new person with exactly the rights of the account in its third column, on every run of `init/refresh-personas.sh`. Demo only: it does nothing unless `MEDICURIA_SYNTHETIC_DEMO_TITLES=1`, which `deploy/release/deploy.sh --target demo` sets; `compose.live.yaml` holds it at 0 (`tests/demo_title_accounts.test.mjs`).
+
+| Sign-in | Same rights as | First page |
+| --- | --- | --- |
+| Midwife, antenatal care | `midwife` | Antenatal register |
+| Gynaecologist, cardiologist, dermatologist, dentist | `jobspecialistdoctor` | Own specialty clinic |
+| Paediatrician, rheumatologist | `jobspecialistdoctor` | Doctor's page; its queue holds the patients of the rooms the doctor works in |
+| General practitioner | `jobdoctor` | Doctor's page |
+| Emergency doctor | `jobdoctor` | Emergency |
+| Student doctor, surface technician, customer service | `staffselfservice` | Own staff profile |
+
+After a demo update that brings them, in this order: the release itself (accounts, operations grants, issuer and clinical-core restarted), `job-clinicians-init` (practitioner register), `e2e/seed-demo-roster.mjs` (staff record, department, roster), `e2e/seed-demo-consultation-points.mjs` (rooms). Each adds only what is missing.

@@ -54,7 +54,7 @@ test("a suspended account, a withdrawn right and another facility stop the very 
 });
 test("a failed discovery refuses and is not remembered",async()=>{
  const c=cell(),good=c.discovery;
- c.discovery=()=>json({},503);assert.equal(await c.list(),401);
+ c.discovery=()=>json({},503);assert.equal(await c.list(),503,"slow is not signed out");
  c.discovery=good;const s=await c.list();assert.notEqual(s,401);assert.ok(c.calls.includes("list"));
 });
 

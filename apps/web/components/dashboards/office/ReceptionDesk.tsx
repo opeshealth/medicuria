@@ -3,6 +3,7 @@
  * and consultation point services; the other reception pages are in ReceptionPages.tsx. */
 import {SavedNotice,useSavedNotice} from "../../ui/SavedNotice";
 import {SAVED_NOTICE_MS} from "../../../lib/saved-notice.mjs";
+import {useModuleOn} from "../../../lib/app-shell/viewer-access";
 import {Home} from "./reception-home";
 import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
 import qrcode from "qrcode-generator";
@@ -53,7 +54,7 @@ const identifyHref=(a:{arrivalId:string})=>"/workforce?desk=identify&arrival="+e
 /* Wording of the drawing (4-reception.html, 13 December 2026: "My work", Arrivals, Check-in points, Patient phone, Waiting room screen), with the French. */
 const TEXT={
  en:{welcome:"Welcome back,",receptionist:"Receptionist",reception:"Reception",takeNext:"Take next arrival",find:"Find patient",resume:"Resume",actions:"Page actions",
-  emergency:"Emergency? Send to the emergency room first. Register and pay afterwards.",alertNurse:"Alert emergency nurse",alertSent:"Emergency nurse alerted",alertUnsure:"Alert sent, not confirmed yet. Call or go to the emergency room now.",alertFailed:"The alert could not be sent. Try again.",alertDenied:"Your role cannot send this alert",alertHeld:"Nobody has been alerted: no receiver is named for this alert, or nobody is on duty. Go to or call the emergency room, and tell the administrator.",alertBody:"Reception: a patient at the front desk needs the emergency nurse now.",notYet:"Not connected: no service for this yet",
+  emergency:"Emergency? Send to the emergency room first. Register and pay afterwards.",alertNurse:"Alert emergency nurse",alertSent:"Emergency nurse alerted",alertUnsure:"Alert sent, not confirmed yet. Call or go to the emergency room now.",alertFailed:"The alert could not be sent. Try again.",alertDenied:"Your role cannot send this alert",alertOff:"Messages are switched off at this hospital: go to or call the emergency room.",alertHeld:"Nobody has been alerted: no receiver is named for this alert, or nobody is on duty. Go to or call the emergency room, and tell the administrator.",alertBody:"Reception: a patient at the front desk needs the emergency nurse now.",notYet:"Not connected: no service for this yet",
   toConfirm:"To confirm",atDesk:"at the desk",atCashier:"At cashier",toPay:"waiting to pay",inQueue:"In the queue",called:"called",apptsLeft:"Appointments left",today:"today",
   arrivalsToday:"Arrivals today",seen:"seen",counts:"Counts",
   desk:"Waiting at the desk",viewAll:"View all",number:"Number",person:"Person",cameBy:"Came by",action:"Action",nobody:"Nobody is waiting",
@@ -78,7 +79,7 @@ const TEXT={
   openHandover:"Open handover",newPoint:"New point",poster:"Poster",doorCard:"Door card",edit:"Edit",closePoint:"Close",openPoint:"Open",scans:"Scans and desk arrivals",scansSub:"Today",
   play:"Play announcement",voices:{en:"Voice: English",fr:"Voice: Français"},nobodyCalled:"Nobody is being called",say:"Number {n}, please go to {d}",sayDoor:"door ",posterTitle:"Poster and door card",posterSheet:"Check-in wall poster",noOrigin:"The web address of this system is not configured, so no QR code can be made.",inactivePrint:"This point is closed. Open it before printing its poster and door card."},
  fr:{welcome:"Bon retour,",receptionist:"Réceptionniste",reception:"Accueil",takeNext:"Prendre l’arrivée suivante",find:"Chercher un patient",resume:"Reprendre",actions:"Actions de la page",
-  emergency:"Urgence ? Envoyez d’abord aux urgences. Enregistrer et payer après.",alertNurse:"Alerter l’infirmier des urgences",alertSent:"Infirmier des urgences alerté",alertUnsure:"Alerte envoyée, pas encore confirmée. Appelez les urgences ou allez-y maintenant.",alertFailed:"L’alerte n’a pas pu être envoyée. Réessayez.",alertDenied:"Votre rôle ne peut pas envoyer cette alerte",alertHeld:"Personne n’a été alerté : aucun destinataire n’est désigné pour cette alerte, ou personne n’est de garde. Allez ou appelez aux urgences, et prévenez l’administrateur.",alertBody:"Accueil : un patient à l’accueil a besoin de l’infirmier des urgences maintenant.",notYet:"Non relié : pas encore de service pour cela",
+  emergency:"Urgence ? Envoyez d’abord aux urgences. Enregistrer et payer après.",alertNurse:"Alerter l’infirmier des urgences",alertSent:"Infirmier des urgences alerté",alertUnsure:"Alerte envoyée, pas encore confirmée. Appelez les urgences ou allez-y maintenant.",alertFailed:"L’alerte n’a pas pu être envoyée. Réessayez.",alertDenied:"Votre rôle ne peut pas envoyer cette alerte",alertOff:"La messagerie est désactivée dans cet hôpital : allez aux urgences ou appelez-les.",alertHeld:"Personne n’a été alerté : aucun destinataire n’est désigné pour cette alerte, ou personne n’est de garde. Allez ou appelez aux urgences, et prévenez l’administrateur.",alertBody:"Accueil : un patient à l’accueil a besoin de l’infirmier des urgences maintenant.",notYet:"Non relié : pas encore de service pour cela",
   toConfirm:"À confirmer",atDesk:"au guichet",atCashier:"À la caisse",toPay:"en attente de paiement",inQueue:"Dans la file",called:"appelés",apptsLeft:"Rendez-vous restants",today:"aujourd’hui",
   arrivalsToday:"Arrivées du jour",seen:"vus",counts:"Compteurs",
   desk:"En attente au guichet",viewAll:"Tout voir",number:"Numéro",person:"Personne",cameBy:"Venu par",action:"Action",nobody:"Personne n’attend",
@@ -433,11 +434,12 @@ function CashierConfirmed({a,entries,t}:{a:Arrival;entries:QEntry[]|null;t:T}){
  * facility's two-person m37 role route). One Idempotency-Key per press, kept until the server answers, so a retry after a lost reply sends once. */
 function AlertNurse({t,lang}:{t:T;lang:Lang}){
  const key=useRef<string|null>(null);
- const [st,setSt]=useState<"idle"|"busy"|"sent"|"held"|"unsure"|"failed"|"denied">("idle");
+ const [st,setSt]=useState<"idle"|"busy"|"sent"|"held"|"unsure"|"failed"|"denied"|"off">("idle"),messages=useModuleOn("M37");
  /** Calls the emergency nurse with a critical message. The key is kept until the message is accepted, and the screen then says whether somebody received
   * it, so the desk knows when to phone. */
  const send=async()=>{
   if(st==="busy")return;
+  if(!messages){setSt("off");return;}
   key.current??=uuidV4();setSt("busy");
   try{
    const r=await fetch("/api/operations/proxy/connectors/M37/compose",{method:"POST",credentials:"same-origin",
@@ -448,7 +450,7 @@ function AlertNurse({t,lang}:{t:T;lang:Lang}){
  };
  // The answer is a toast, as drawn: a success goes after a few seconds, a failure or refusal stays until the next press.
  useEffect(()=>{if(st!=="sent")return;const timer=setTimeout(()=>setSt("idle"),SAVED_NOTICE_MS);return()=>clearTimeout(timer);},[st]);
- const msg=st==="sent"?t.alertSent:st==="held"?t.alertHeld:st==="unsure"?t.alertUnsure:st==="failed"?t.alertFailed:st==="denied"?t.alertDenied:"";
+ const msg=st==="sent"?t.alertSent:st==="held"?t.alertHeld:st==="unsure"?t.alertUnsure:st==="failed"?t.alertFailed:st==="denied"?t.alertDenied:st==="off"?t.alertOff:"";
  return <><button type="button" className="button-secondary" disabled={st==="busy"} aria-busy={st==="busy"} title={msg||undefined} onClick={()=>void send()} data-reception-action="alert-nurse">
   <Ambulance aria-hidden="true"/><span>{t.alertNurse}</span></button><SavedNotice notice={{text:msg,error:st!=="sent",clear:()=>setSt("idle")}} className="toast" data={{"data-reception-said":""}}/></>;
 }

@@ -4,6 +4,10 @@
   "module": "M31",
   "labelEn": "Largest image or attachment, in bytes, kept in the document store",
   "labelFr": "Taille maximale, en octets, d'une image ou d'une pièce jointe conservée dans le stockage des documents",
+  "helpEn": "A larger picture or file is refused when it is added to a record. A larger limit fills the disk sooner.",
+  "helpFr": "Une image ou un fichier plus gros est refusé quand on l’ajoute à un dossier. Une limite plus grande remplit le disque plus vite.",
+  "findEn": "upload photo too large",
+  "findFr": "photo trop grande téléverser",
   "type": "INTEGER",
   "default": 10485760,
   "scope": "facility",
@@ -18,13 +22,18 @@
   "basis": "Owner decision 19 Dec 2026: images and attachments are kept on the hospital backup server or drive (DocumentStore, V1140). 10 MiB covers a phone photo, a scanned page or an exported radiograph; the ceiling keeps the base64 upload under the JSON reader's 20 million character limit. Stamped on each row.",
   "min": 1024,
   "max": 14680064,
-  "allowed": "Whole number of bytes, 1024 to 14680064"
+  "allowed": "Up to 14 MB",
+  "allowedFr": "14 Mo au plus"
  },
  {
   "key": "document_store_media_types",
   "module": "M31",
   "labelEn": "File types accepted by the document store",
   "labelFr": "Types de fichiers acceptés par le stockage des documents",
+  "helpEn": "Only pictures and files of these types can be added to a record.",
+  "helpFr": "Seuls les images et fichiers de ces types peuvent être ajoutés à un dossier.",
+  "tick": ["IMAGE_JPEG", "IMAGE_PNG", "IMAGE_WEBP", "APPLICATION_PDF", "APPLICATION_DICOM"],
+  "optionLabels": {"IMAGE_JPEG": ["JPEG image", "Image JPEG"], "IMAGE_PNG": ["PNG image", "Image PNG"], "IMAGE_WEBP": ["WebP image", "Image WebP"], "APPLICATION_PDF": ["PDF document", "Document PDF"], "APPLICATION_DICOM": ["DICOM file (stored only, not viewed)", "Fichier DICOM (conservé seulement, non affiché)"]},
   "type": "CODES",
   "default": [
    "IMAGE_JPEG",

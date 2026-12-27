@@ -78,7 +78,7 @@ final class SyntheticTestDeploymentPgIntegrationTest {
   e.put("MEDICURIA_TEST_PORT",String.valueOf(Math.max(port,1024)));
   e.put("MEDICURIA_TEST_DB_URL","jdbc:postgresql://127.0.0.1:5432/synthetic_test_db");
   var cfg=SyntheticDeploymentConfig.fromEnvironment(e);
-  server=SyntheticTestCompositionRoot.start(cfg,runtime(),Clock.systemUTC());
+  server=SyntheticTestCompositionRoot.start(cfg,runtime(),Clock.systemUTC(),k->"MEDICURIA_CLINICAL_CONSENT_CHECK".equals(k)?"0":System.getenv(k));
   base=URI.create("http://127.0.0.1:"+server.port());
  }
  private String tok(UUID actor,UUID f){return SyntheticTestKit.mint(priv,KEY.kid(),ISSUER,AUDIENCE,actor,tenant,f,Instant.now().minusSeconds(5),300);}

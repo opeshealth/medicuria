@@ -193,7 +193,7 @@ public final class PatientRegistryHttpHandler implements HttpHandler {
   return switch(code){
    case "permission_denied"->403;case "not_found"->404;
    case "stale_revision","command_id_reused","conflict","already_decided","stale_merge_basis","open_work","patient_merged","patient_deceased","not_provisional","verified_requires_correction","maker_checker_same_person","not_merged","survivor_merged_elsewhere","stale_impact_preview","evidence_mismatch","provisional_reason_required","registrar_unknown","verifier_unknown","second_person_required","proof_expired","proof_revoked","evidence_kind_not_accepted","document_type_not_accepted","verified_identity_required","code_not_active","identifier_in_use"->409;
-   case "invalid_reason","invalid_evidence","implausible_birth_date","administrative_sex_required","identity_document_required","identity_document_number_required","issuer_required","invalid_value","invalid_limit","invalid_cursor","invalid_lookup","same_patient","constraint_violation","invalid_impact_digest","not_a_party","invalid_settings","day_step_not_in_plan"->422; // invalid_settings: a settings change outside its bounds; day_step_not_in_plan: no such step in the day plan now
+   case "invalid_reason","invalid_evidence","implausible_birth_date","administrative_sex_required","identity_document_required","identity_document_number_required","issuer_required","invalid_value","invalid_limit","invalid_cursor","invalid_lookup","same_patient","constraint_violation","invalid_impact_digest","not_a_party","invalid_settings","send_change_alone","day_step_not_in_plan"->422; // invalid_settings: a settings change outside its bounds; day_step_not_in_plan: no such step in the day plan now
    default->503;
   };
  }
@@ -289,8 +289,10 @@ lineage="lineage".equals(sub),unmerge=m.group(6)!=null,queue="merge-queue".equal
      // V1156: every choice is optional in the body; one left out keeps the value in force.
      Map<String,String> screen=new LinkedHashMap<>();
      for(var o:ReceptionSettings.ScreenOption.values())if(body.containsKey(o.field()))screen.put(o.field(),text(body,o.field(),true));
-     var o=ReceptionSettings.change(connections.forActor(a),a,uuid(body.get("commandId")),new ReceptionSettings(whole(body,"expectedVersion"),text(body,"pointBlocks",true),text(body,"pointFloors",true),
-      text(body,"pointDepartments",true),text(body,"defaultRegistrationLanguage",true),
+     var o=ReceptionSettings.change(connections.forActor(a),a,uuid(body.get("commandId")),new ReceptionSettings(whole(body,"expectedVersion"),
+      // One value can be changed alone: a list or the language left out (null) keeps the one in force too.
+      body.containsKey("pointBlocks")?text(body,"pointBlocks",true):null,body.containsKey("pointFloors")?text(body,"pointFloors",true):null,
+      body.containsKey("pointDepartments")?text(body,"pointDepartments",true):null,body.containsKey("defaultRegistrationLanguage")?text(body,"defaultRegistrationLanguage",true):null,
       // V1150: optional in the body so older admin screens keep working; absent (null) keeps the value in force.
       body.containsKey("stockRequestsScreen")?text(body,"stockRequestsScreen",true):null,body.containsKey("frenchWording")?text(body,"frenchWording",true):null,
       // V1151: same rule, absent keeps the value in force.
@@ -306,7 +308,8 @@ lineage="lineage".equals(sub),unmerge=m.group(6)!=null,queue="merge-queue".equal
      if(!(alone instanceof Boolean mayProve))throw new IllegalArgumentException("registrarMayProve");
      var o=IdentityProofSettings.change(connections.forActor(a),a,uuid(body.get("commandId")),new IdentityProofSettings(seen,whole(body,"verifiedDays"),whole(body,"provisionalDays"),whole(body,"presentMinutes"),whole(body,"intakeMinutes"),
       text(body,"verifiedPurposes",false),text(body,"evidenceKinds",true),text(body,"documentTypes",false),mayProve),text(body,"reasonCode",true),now);
-     send(x,200,"{\"version\":"+o.revision()+",\"replay\":"+o.replayed()+"}",rid);return;
+     boolean waits=!o.replayed()&&o.revision()==seen;
+     send(x,waits?202:200,"{\"version\":"+o.revision()+",\"replay\":"+o.replayed()+",\"waiting\":"+waits+"}",rid);return;
     }
     if(unmerge&&m.group(8)==null){
      allow(body,"commandId","sourcePatientId","evidenceRef","impactDigest");

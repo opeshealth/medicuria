@@ -31,7 +31,7 @@ const optionBuffers=(definition:Definition)=>definition.sections.map(section=>se
 const stringBuffers=(definition:Definition)=>({en:linesOf(definition.strings?.en),fr:linesOf(definition.strings?.fr)});
 
 /** M31-S02 persists only through the existing scoped template API. */
-export function TemplateDesigner({name,nameFr}:{name:string;nameFr:string}){
+export function TemplateDesigner({name,nameFr,onSaved}:{name:string;nameFr:string;onSaved?:()=>void}){
  const {locale,setLocale,t}=useLocale();
  const {state,notice,setNotice,items,load}=useTemplates();
  const x=COPY[locale];
@@ -162,7 +162,7 @@ export function TemplateDesigner({name,nameFr}:{name:string;nameFr:string}){
    const item=await call<unknown>("M31/items",{method:"POST",body:{recordType:"TEMPLATE",fields:{title:currentTitle},commandId:pendingCreate.current.commandId}});
    if(!requests.current.current(ticket))return;
    if(!isTemplateItem(item)){setNotice(x.invalidResponse);return;}
-   pendingCreate.current=null;setTitle("");await load();
+   pendingCreate.current=null;setTitle("");await load();onSaved?.();
    if(requests.current.current(ticket))await loadDefinition(item);
   }catch(error){if(requests.current.current(ticket)&&!rejectAccess(error))setNotice(x.unconfirmed);}
   finally{if(operation===commandGeneration.current){busyRef.current=false;setBusy(false);}}
@@ -182,7 +182,7 @@ export function TemplateDesigner({name,nameFr}:{name:string;nameFr:string}){
    const found=await call<unknown>("M31/templates/"+item.id+"/definition");
    if(!requests.current.current(ticket))return false;
    if(!isStoredDefinition(found,acknowledgement,true)||editorValueKey(normalise(found.definition))!==editorValueKey(sent)){setNotice(x.unconfirmed);return false;}
-   installDefinition(acknowledgement,found.definition,found,ticket);setNotice(t.saved);await load();return requests.current.current(ticket);
+   installDefinition(acknowledgement,found.definition,found,ticket);setNotice(t.saved);await load();onSaved?.();return requests.current.current(ticket);
   }catch(error){if(requests.current.current(ticket)&&!rejectAccess(error))setNotice(error instanceof OperationsError&&error.status===409?t.failed+message(error,locale):x.unconfirmed);return false;}
   finally{if(operation===commandGeneration.current){busyRef.current=false;setBusy(false);}}
  };

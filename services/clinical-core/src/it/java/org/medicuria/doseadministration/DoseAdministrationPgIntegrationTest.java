@@ -410,13 +410,46 @@ final class DoseAdministrationPgIntegrationTest {
   assertEquals(3L,count("SELECT count(*) FROM safety_command_audit WHERE patient_id=? AND operation='medication.administer' AND outcome='REFUSED' AND detail_code='downtime_entry_unavailable'",p));
  }
 
+ /** V1610: rules with a missing key never pass as "nothing loosened"; the database then asks for the second person. */
+ @Test void rulesWithAMissingKeyCountAsFewerWitnesses()throws Exception{
+  String flags="\"witnessRequiredFlags\":[\"CONTROLLED\"]",ids="\"identityMethods\":[\"SCAN\",\"MANUAL\"]",manual="\"manualIdentityMethods\":[\"MANUAL\"]",fix="\"correctionWitnessRequired\":true";
+  String full="{"+String.join(",",flags,ids,manual,fix)+"}";
+  assertFalse(loosens(full,full),"the same rules");
+  assertTrue(loosens(null,full),"no rules before");
+  assertTrue(loosens(full,"{"+String.join(",",ids,manual,fix)+"}"),"no witness list");
+  assertTrue(loosens(full,"{"+String.join(",",flags,ids,fix)+"}"),"no list of manual ways");
+  assertTrue(loosens(full,"{"+String.join(",",flags,ids,manual)+"}"),"no word on corrections");
+  assertTrue(loosens(full,"{}"),"nothing at all");
+ }
+ private static boolean loosens(String before,String after)throws Exception{
+  try(Connection c=admin();PreparedStatement s=c.prepareStatement("SELECT medication_admin_policy_loosens(?::jsonb,?::jsonb)")){
+   s.setString(1,before);s.setString(2,after);
+   try(ResultSet r=s.executeQuery()){r.next();boolean yes=r.getBoolean(1);assertFalse(r.wasNull(),"never unknown");return yes;}
+  }
+ }
+ @Test void aDoseWithoutItsDetailsIsKeptAndMarkedAndOnlyASilentOmissionIsRefused()throws Exception{
+  ready();m.setup(false);UUID p=assessed();var a=m.nurse();var none=new EntryDetails(null,null,null,null,null,null);
+  // The form asked and got nothing: refused, and nothing is stored. With a reason the same dose is kept, with its mark and the reason.
+  var o=m.dose(p,Set.of());var ck=checked(a,o);
+  refused("batch_and_expiry_required",()->m.svc(a).administer(a,UUID.randomUUID(),give(o,ck.checkId(),ck.safetyRevision(),null,fx.now),none,null,true,null,fx.now));
+  assertEquals(0L,records(o.doseId()));
+  m.svc(a).administer(a,UUID.randomUUID(),give(o,ck.checkId(),ck.safetyRevision(),null,fx.now),none,null,true,"Label torn",fx.now);
+  var rec=(Map<?,?>)m.svc(a).history(seeing(a,p),o.doseId(),fx.now).get("record");
+  assertEquals(List.of("BATCH","EXPIRY"),rec.get("missingDetails"));assertEquals("Label torn",rec.get("missingReason"));assertNull(rec.get("enteredOn"));
+  // A page opened before the update does not say that it asked: the dose is kept and marked.
+  var old=m.dose(p,Set.of());var ck2=checked(a,old);
+  m.svc(a).administer(a,UUID.randomUUID(),give(old,ck2.checkId(),ck2.safetyRevision(),null,fx.now),none,null,false,null,fx.now);
+  var kept=(Map<?,?>)m.svc(a).history(seeing(a,p),old.doseId(),fx.now).get("record");
+  assertEquals(List.of("BATCH","EXPIRY"),kept.get("missingDetails"));assertNull(kept.get("missingReason"));
+ }
+
  @Test void whatTheNurseTypesIsStoredReturnedAndNeverMixedBetweenGivenAndNotGiven()throws Exception{
   ready();m.setup(false);UUID p=assessed();var a=m.nurse();var o=m.dose(p,Set.of());var ck=checked(a,o);UUID command=UUID.randomUUID();
   var typed=new EntryDetails("LOT-7","2027-06","100 mL/hour",4,"0.5 mL","Synthetic comment");
   for(var bad:List.of(new EntryDetails(" ",null,null,null,null,null),new EntryDetails(null,"06/2027",null,null,null,null),new EntryDetails(null,null,null,11,null,null),new EntryDetails(null,null,null,null,null,"x".repeat(501))))
-   refused("invalid_administration",()->m.svc(a).administer(a,UUID.randomUUID(),give(o,ck.checkId(),ck.safetyRevision(),null,fx.now),bad,fx.now));
-  m.svc(a).administer(a,command,give(o,ck.checkId(),ck.safetyRevision(),null,fx.now),typed,fx.now);
-  assertTrue(m.svc(a).administer(a,command,give(o,ck.checkId(),ck.safetyRevision(),null,fx.now),typed,fx.now).replayed());
+   refused("invalid_administration",()->m.svc(a).administer(a,UUID.randomUUID(),give(o,ck.checkId(),ck.safetyRevision(),null,fx.now),bad,null,false,null,fx.now));
+  m.svc(a).administer(a,command,give(o,ck.checkId(),ck.safetyRevision(),null,fx.now),typed,null,false,null,fx.now);
+  assertTrue(m.svc(a).administer(a,command,give(o,ck.checkId(),ck.safetyRevision(),null,fx.now),typed,null,false,null,fx.now).replayed());
   refused("command_id_reused",()->m.svc(a).administer(a,command,give(o,ck.checkId(),ck.safetyRevision(),null,fx.now),fx.now));
   var rec=(Map<?,?>)m.svc(a).history(seeing(a,p),o.doseId(),fx.now).get("record");
   assertEquals("LOT-7",rec.get("batchNumber"));assertEquals("2027-06",rec.get("productExpiry"));assertEquals("100 mL/hour",rec.get("rate"));assertEquals(4L,rec.get("painScore"));
@@ -496,6 +529,9 @@ final class DoseAdministrationPgIntegrationTest {
   refused("no_active_privilege",()->checked(a,o));
   // The round says it before the form is filled in, and asks for batch and expiry unless the hospital decided otherwise.
   assertEquals(false,m.svc(a).pickLists(a,fx.now).get("mayRecordDoses"));assertEquals(true,m.svc(a).pickLists(a,fx.now).get("batchAndExpiryRequired"));
+  // Whoever proposes or approves the lists reads them without medication:read; another right does not open them.
+  for(String right:List.of("medication:policy:propose","medication:policy:approve")){var x=fx.who(Set.of(right));assertNotNull(m.svc(x).pickLists(x,fx.now).get("identityMethods"),right);}
+  var none=fx.who(Set.of("clinical:workflow_rules"));refused("permission_denied",()->m.svc(none).pickLists(none,fx.now));
   try(Connection c=admin()){exec(c,"INSERT INTO professional_authority_settings(tenant_id,facility_id,version,command_id,work_by_job,reason_code,changed_by) VALUES(?,?,1,?,true,'HOSPITAL_POLICY',?)",fx.tenant,fx.fac,UUID.randomUUID(),UUID.randomUUID());}
   assertEquals(true,m.svc(a).pickLists(a,fx.now).get("mayRecordDoses"));
   var ck=checked(a,o);assertTrue(ck.witnessRequired());

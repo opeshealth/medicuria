@@ -2,6 +2,7 @@
 import { ApiError } from '../../../api/client';
 import { mx } from '../../../medicuria/gateway';
 import { jobOf } from '../../../medicuria/jobs';
+import { rightIsOff } from '../../../medicuria/modulesOff';
 import { staffDirectory, type DirectoryRow } from '../../../self/api';
 import { getSession } from '../../../shell/session';
 import type { Bi } from '../../spec';
@@ -19,7 +20,7 @@ export const noRoute = (e: unknown) => e instanceof ApiError && e.status === 404
 /** Does the person's job hold one of these rights ("a+b": both)? Used to leave out a read that would only be refused. A job the app does not know is always asked for. */
 export const can = (...needs: Needs): boolean => {
   const j = jobOf(getSession().job);
-  return !j || needs.some((n) => n.split('+').every((r) => j.rights.includes(r)));
+  return needs.some((n) => n.split('+').every((r) => !rightIsOff(r) && (!j || j.rights.includes(r))));
 };
 /** The services take one line of text: line breaks typed on the phone become spaces. */
 export const oneLine = (v: string) => v.replace(/[\u0000-\u001f\u007f\s]+/g, ' ').trim();

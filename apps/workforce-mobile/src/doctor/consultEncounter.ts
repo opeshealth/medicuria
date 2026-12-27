@@ -209,9 +209,9 @@ export async function requestAdmission(v: Pick<Visit, 'patientId' | 'encounterId
 }
 
 /** Discharges under way: the revision after each step the server answered. */
-const discharging = new Map<string, { plan?: number; authorized?: number }>();
+const discharging = new Map<string, { plan?: number; authorized?: number; outcome?: string }>();
 
-/** Discharge: discharge plan → authorize (stage DISCHARGED) → ADT outcome DISCHARGED (PROPOSED; a second person confirms it). */
+/** Discharge: discharge plan → authorize (stage DISCHARGED) → ADT outcome DISCHARGED (PROPOSED), confirmed at once unless the hospital asks for a second person (rule encounter.outcome_second_person). */
 export async function discharge(v: Visit, revision: number, plan: string): Promise<void> {
   if (!plan.trim()) throw new ApiError(422, w().needPlan);
   // A step that was answered is not sent again when a later one is retried: the server would refuse it, and the discharge would never finish.
@@ -221,10 +221,20 @@ export async function discharge(v: Visit, revision: number, plan: string): Promi
   done.plan ??= await encounterCommand(v.patientId, v.encounterId, revision, 'encounter.submit_discharge_plan', { plan: plan.trim().slice(0, 4096) });
   const authority = (getSession().name ?? w().authority).slice(0, 256);
   done.authorized ??= await encounterCommand(v.patientId, v.encounterId, Math.max(done.plan, revision), 'encounter.authorize_discharge', { authority });
-  await withIntent(`outcome|${v.encounterId}`, () => {
+  done.outcome ??= (await withIntent(`outcome|${v.encounterId}`, () => {
     const id = idempotencyKey();
     return { id, body: { commandId: id, patientId: v.patientId, outcome: 'DISCHARGED', reason: w().dischargeReason } };
-  }, (id, body) => mx.command('clinical', 'POST', `clinical/adt/encounters/${seg(v.encounterId)}/outcome`, body, id));
+  }, (id, body) => mx.command<{ outcomeId?: string }>('clinical', 'POST', `clinical/adt/encounters/${seg(v.encounterId)}/outcome`, body, id))).outcomeId ?? '';
+  if (done.outcome) {
+    const outcome = done.outcome;
+    try {
+      await withIntent(`outcome-confirm|${outcome}`, () => { const id = idempotencyKey(); return { id, body: { commandId: id } }; },
+        (id, body) => mx.command('clinical', 'POST', `clinical/adt/outcomes/${seg(outcome)}/confirm`, body, id));
+    } catch (e) {
+      // Another person or the cashier still has a step to do: the outcome waits on their list, and the discharge itself is signed.
+      if (!(e instanceof ApiError && [403, 409, 422].includes(e.status))) throw e;
+    }
+  }
   discharging.delete(flowKey);
 }
 

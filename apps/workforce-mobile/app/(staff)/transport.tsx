@@ -36,6 +36,7 @@ const W = {
   dispatch: { en: 'Dispatch', fr: 'Lancer' }, arrive: { en: 'Arrived', fr: 'Arrivé' }, handover: { en: 'Record handover', fr: 'Enregistrer la remise' },
   complete: { en: 'Complete trip', fr: 'Terminer le trajet' }, cancelTrip: { en: 'Cancel trip', fr: 'Annuler le trajet' },
   handoverRef: { en: 'Handover proof reference', fr: 'Référence de la preuve de remise' }, handoverHint: { en: 'Issued by the receiving team; the server checks it.', fr: 'Délivrée par l’équipe qui reçoit ; le serveur la vérifie.' },
+  unfitWhy: { en: 'Emergency: why it leaves anyway (your name is kept with it)', fr: 'Urgence : pourquoi il part quand même (votre nom est gardé avec)' },
   stepDone: { en: 'Step recorded.', fr: 'Étape enregistrée.' },
   accept: { en: 'Accept trip', fr: 'Accepter le trajet' }, decline: { en: 'Decline trip', fr: 'Refuser le trajet' },
   reason: { en: 'Reason for declining (5 to 200 characters)', fr: 'Motif du refus (5 à 200 caractères)' },
@@ -91,7 +92,8 @@ export default function Transport() {
   if (!can.read) return <Screen><StateView kind="empty" message={t.title} detail={t.noAccess} /></Screen>;
 
   const steps: StepDef[] = [
-    { action: 'DISPATCH', from: ['ASSIGNED'], label: t.dispatch, icon: 'send', allowed: can.dispatch, keep: ['vehicleRef', 'driverRef', 'originRef', 'destinationRef'], ok: t.stepDone },
+    { action: 'DISPATCH', from: ['ASSIGNED'], label: t.dispatch, icon: 'send', allowed: can.dispatch, keep: ['vehicleRef', 'driverRef', 'originRef', 'destinationRef'], ok: t.stepDone,
+      after: { codes: ['vehicle_out_of_service_reason', 'vehicle_fault_open_reason', 'vehicle_check_required_reason'], key: 'vehicleOverrideReason', label: t.unfitWhy } },
     { action: 'ARRIVE', from: ['DISPATCHED'], label: t.arrive, icon: 'mapPin', allowed: can.arrive, ok: t.stepDone },
     { action: 'HANDOVER', from: ['ARRIVED'], label: t.handover, icon: 'users', allowed: can.handover, inputs: [{ key: 'handoverRef', label: t.handoverRef, hint: t.handoverHint }], ok: t.stepDone },
     { action: 'COMPLETE', from: ['HANDED_OVER'], label: t.complete, icon: 'tick', allowed: can.complete, ok: t.stepDone },

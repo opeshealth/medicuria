@@ -88,7 +88,8 @@ public final class LabSendoutService {
    int version = (Integer) row[2];
    if (approve) {
     if (!"PROPOSED".equals(status)) throw new Refused("config_not_proposed");
-    if (a.actorId().equals(row[1])) throw new Refused("self_review_refused");
+    // lab.outsideLabSecondPerson: another person approves unless the hospital switched it off; the database stamps and checks the same value.
+    if (a.actorId().equals(row[1]) && LabSettingsService.outsideLabSecondPerson(c)) throw new Refused("self_review_refused");
     exec(c, "UPDATE lab_outside_laboratories SET status='ACTIVE', approved_by=?, approved_at=?, version=version+1 WHERE outside_lab_id=?", a.actorId(), now, labId);
    } else {
     if ("INACTIVE".equals(status)) throw new Refused("config_not_active");

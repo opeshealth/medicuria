@@ -8,6 +8,7 @@ import {useEffect,useState,type ReactNode} from "react";
 import {Dw7} from "../drawn/Dw7";
 import {Tabs,Line,Card,Table,drawnCss as css,type Lang} from "../drawn-work/DrawnWork";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
+import {facilityDayOf,useFacilityProfile} from "../../lib/facility-profile";
 import {toBinStores} from "./stock-filters";
 
 type Tab=[key:string,en:string,fr:string,sections:[string,string][],money?:boolean];
@@ -34,6 +35,8 @@ const KINDS={supplier:SUPPLIER,item:ITEM,batch:BATCH};
 
 type Row=Record<string,unknown>;
 const str=(v:unknown)=>typeof v==="string"?v:typeof v==="number"?String(v):"";
+/** The hospital's day of a moment; a plain day is written as it is. */
+const dayOf=(v:unknown)=>{const x=str(v);return x.length>10?facilityDayOf(x)??x.slice(0,10):x||"—";};
 /** The item's stock card (GET M22/stores/office/items/{id}/stock-card, m22:read): balances per lot and bin, and every movement.
  * undefined = loading, null = could not be read. */
 function useStockCard(itemId:string|undefined){
@@ -61,7 +64,7 @@ function itemSection(tab:string,section:string,card:Row,fr:boolean,bins:Record<s
    {key:"total",cells:[fr?"Total en stock":"Total on hand","",tot("onHand"),tot("reserved"),tot("available"),""]}]}/>;}
  const word=(m:string)=>m.replace(/_/g," ").toLowerCase();
  const moves=(rows:Row[])=>rows.length?<Table caption={section} cols={[fr?"Date":"Date",fr?"Mouvement":"Movement",fr?"Lot":"Batch",fr?"Quantité":"Quantity",fr?"Solde":"Balance",fr?"Référence":"Reference"]}
-  rows={rows.map((m,i)=>({key:str(m.movementId)||String(i),cells:[str(m.occurredAt).slice(0,10)||"—",word(str(m.movement))||"—",str(m.lot)||"—",str(m.signed)||str(m.quantity)||"0",str(m.balance)||"—",str(m.referenceCode)||str(m.costCentre)||"—"]}))}/>:none;
+  rows={rows.map((m,i)=>({key:str(m.movementId)||String(i),cells:[dayOf(m.occurredAt),word(str(m.movement))||"—",str(m.lot)||"—",str(m.signed)||str(m.quantity)||"0",str(m.balance)||"—",str(m.referenceCode)||str(m.costCentre)||"—"]}))}/>:none;
  if(tab==="moves")return moves(mv);
  // Overview and Price (round 3): stock position, levels per store, the item's settings, and cost by batch, from the stock card.
  const set=(card.settings&&typeof card.settings==="object"?card.settings:{}) as Row;
@@ -87,7 +90,7 @@ function itemSection(tab:string,section:string,card:Row,fr:boolean,bins:Record<s
  if(tab==="price"&&section===(fr?"Prix par conditionnement commandé":"Pack prices ordered")){
   const ol=(Array.isArray(card.orderPrices)?card.orderPrices:[]) as Row[];
   return ol.length?<Table caption={section} cols={[fr?"Commande":"Order",fr?"Date":"Date",fr?"Quantité":"Quantity",fr?"Prix du conditionnement":"Pack price",fr?"Reçu":"Received",fr?"Facture de la commande":"Order invoice"]}
-   rows={ol.map((o,i)=>({key:str(o.purchaseRef)+i,cells:[str(o.purchaseRef)||"—",str(o.orderedAt).slice(0,10)||"—",str(o.quantity)+(str(o.unit)?" "+str(o.unit):""),
+   rows={ol.map((o,i)=>({key:str(o.purchaseRef)+i,cells:[str(o.purchaseRef)||"—",dayOf(o.orderedAt),str(o.quantity)+(str(o.unit)?" "+str(o.unit):""),
     str(o.unitPriceMinor)+(str(o.currency)?" "+str(o.currency):""),str(o.acceptedQuantity),o.invoiceMinor==null?(fr?"Pas encore facturée":"Not invoiced yet"):str(o.invoiceMinor)+(str(o.currency)?" "+str(o.currency):"")]}))}/>:none;}
  if(tab==="issues")return moves(mv.filter(m=>/ISSUE/.test(str(m.movement))));
  return undefined;
@@ -119,6 +122,7 @@ function SetLevels({itemId,set,fr}:{itemId:string;set:Row;fr:boolean}){
  * itemId (item 360): the stock card fills Batches, Stock by location, Movements and Issued to services. */
 export function Stock360({kind,shown=[],money=false,itemId}:{kind:keyof typeof KINDS;shown?:string[];money?:boolean;itemId?:string}){
  const [raw]=useShellLanguage();const lang:Lang=raw==="fr"?"fr":"en";const fr=lang==="fr";
+ useFacilityProfile(); // drawn again when the hospital's time zone arrives
  const tabs=KINDS[kind].filter(t=>money||!t[4]);const [at,setAt]=useState(tabs[0][0]);const tab=tabs.find(t=>t[0]===at)??tabs[0];
  const card=useStockCard(kind==="item"?itemId:undefined);
  const [bins,setBins]=useState<Record<string,string>>({});

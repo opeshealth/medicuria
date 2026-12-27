@@ -4,6 +4,8 @@
   "module": "M24",
   "labelEn": "Show each person's work phone in the staff directory to signed-in staff (1 = yes, 0 = no); personal numbers are never shown",
   "labelFr": "Afficher le téléphone professionnel de chacun dans l’annuaire du personnel (1 = oui, 0 = non) ; les numéros personnels ne sont jamais affichés",
+  "helpEn": "On: signed-in staff see each other's work phone; personal numbers are never shown. Off: no telephone is shown.",
+  "helpFr": "Activé : le personnel connecté voit les téléphones professionnels ; les numéros personnels ne sont jamais affichés. Désactivé : aucun téléphone n’est affiché.",
   "type": "INTEGER",
   "default": 1,
   "min": 0,

@@ -70,6 +70,16 @@ const inDepartment = async (ctx: Ctx): Promise<Option[]> => (await patients(ctx)
 const picked = (v: string) => { const [patientId, caseId] = pair(v); return { patientId, caseId }; };
 
 const CAME: Record<string, string> = { Walked: 'WALK_IN', Family: 'PRIVATE_VEHICLE', Ambulance: 'AMBULANCE', Police: 'POLICE' };
+const CAME_WORD: Record<string, Bi> = { Walked: 'Walked|À pied', Family: 'Family|Famille', Ambulance: 'Ambulance', Police: 'Police', REFERRAL: 'Referred|Orienté', TRANSFER: 'From another hospital|D’un autre hôpital', APPOINTMENT: 'Appointment|Rendez-vous', OTHER: 'Other|Autre' };
+/** What the hospital set for its emergency department; null when it cannot be read, and then the drawn choices are offered. */
+const settings = () => mx.get<Raw>('clinical', `${E}/settings`).then((r) => (r.settings ?? null) as Raw | null, () => null);
+/** The ways of arriving the hospital uses (setting emergency.arrival_modes), as on the web. One it added itself is shown as it wrote it. */
+const cameOptions = async (ctx: Ctx): Promise<Option[]> => {
+  const set = (await settings())?.arrivalModes, all = Object.keys(CAME_WORD);
+  const known = new Set(all.map((k) => CAME[k] ?? k));
+  const chosen = Array.isArray(set) ? [...all.filter((k) => set.includes(CAME[k] ?? k)), ...set.filter((k): k is string => typeof k === 'string' && !known.has(k))] : [];
+  return (chosen.length ? chosen : Object.keys(CAME)).map((k) => ({ value: k, label: CAME_WORD[k] ? say(CAME_WORD[k], ctx) : k }));
+};
 const CAME_BY: Record<string, Bi> = { PRIVATE_VEHICLE: 'Family|Famille', POLICE: 'Police' };
 /** Opens the file of someone who has just arrived, then writes why they came in it. */
 async function arrive(ctx: Ctx, key: string, a: { name: string; sex: string; age?: string; came: string; what: string }) {
@@ -79,7 +89,7 @@ async function arrive(ctx: Ctx, key: string, a: { name: string; sex: string; age
   const r = await intake(a.came).catch((e: unknown) => {
     // An older service knows only walked in, ambulance and referred. Its refusal recorded nothing: how they came goes in the note.
     if (!(e instanceof ApiError) || e.status !== 400 || ['WALK_IN', 'AMBULANCE'].includes(a.came)) throw e;
-    const by = CAME_BY[a.came];
+    const by: Bi | undefined = CAME_BY[a.came] ?? (['REFERRAL', 'WALK_IN', 'OTHER'].includes(a.came) ? undefined : a.came as Bi);
     if (by) what = `${say('Came by|Venu avec', ctx)}: ${say(by, ctx)}. ${a.what}`;
     return intake('WALK_IN');
   });
@@ -97,9 +107,9 @@ const newCasualty: FormWire = {
 };
 const age = (v: Values, i: number): Bi[] => ranges(v, [[i, 'Age|Âge', 0, 120]]);
 const registerArrival: FormWire = {
-  fields: [{ l: 'Name, if known|Nom, s’il est connu', ty: 'text' }, SEX, { l: 'Age, about|Âge approximatif', ty: 'number' }, { l: 'Came by|Venu avec', ty: 'select', req: true, o: ['Walked|À pied', 'Family|Famille', 'Ambulance', 'Police'] }, { l: 'Main problem|Problème principal', ty: 'textarea', req: true }],
+  fields: [{ l: 'Name, if known|Nom, s’il est connu', ty: 'text' }, SEX, { l: 'Age, about|Âge approximatif', ty: 'number' }, { l: 'Came by|Venu avec', ty: 'select', req: true, options: cameOptions }, { l: 'Main problem|Problème principal', ty: 'textarea', req: true }],
   check: (v) => age(v, 2),
-  submit: ({ values: v, key, ctx }) => arrive(ctx, key, { name: v[0], sex: v[1], age: v[2], came: CAME[v[3]], what: v[4] }),
+  submit: ({ values: v, key, ctx }) => arrive(ctx, key, { name: v[0], sex: v[1], age: v[2], came: CAME[v[3]] ?? v[3], what: v[4] }),
 };
 
 const AWAKE: Record<string, string> = { Alert: 'A', Voice: 'V', Pain: 'P', 'No response': 'U' };
@@ -232,6 +242,8 @@ const leaving: FormWire = {
 };
 const MINUTES: Record<string, number> = { 'In 15 minutes': 15, 'In 30 minutes': 30, 'In 1 hour': 60, 'In 2 hours': 120, 'In 4 hours': 240 };
 const repeat: FormWire = {
+  // The hospital's usual time to the next review is chosen already (setting emergency.observation_review_minutes).
+  initial: async (): Promise<Values> => { const m = (await settings())?.observationReviewMinutes, at = Object.keys(MINUTES).find((k) => MINUTES[k] === m); return at ? { 5: at } : {}; },
   note: 'Fill only what you measured. The patient is then under observation until the next review.|Ne remplissez que ce que vous avez mesuré. Le patient est alors en surveillance jusqu’à la prochaine revue.',
   fields: [{ l: 'Patient', ty: 'select', req: true, options: inDepartment }, { l: 'Pulse (per minute)|Pouls (/min)', ty: 'number' }, { l: 'Blood pressure|Tension', ty: 'text', hint: 'For example 120/80|Par exemple 120/80' }, { l: 'SpO₂ (%)|SpO₂ (%)', ty: 'number' }, { l: 'Temperature (°C)|Température (°C)', ty: 'number' },
     { l: 'Next review|Prochaine revue', ty: 'select', req: true, o: ['In 15 minutes|Dans 15 minutes', 'In 30 minutes|Dans 30 minutes', 'In 1 hour|Dans 1 heure', 'In 2 hours|Dans 2 heures', 'In 4 hours|Dans 4 heures'] }],

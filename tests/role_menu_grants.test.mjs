@@ -226,17 +226,17 @@ test("the surgeon keeps the drawn lines for booking, readiness, recovery and the
   for(const id of item.ids)assert.ok(!roleNav.permissions[id]||!hidden.has(id),"the surgeon is offered "+line+" ("+id+")");
  }
 });
-test("the hospital director changes the work-by-job setting by a right that opens nothing else, and gains nothing by it",()=>{
+test("the hospital director and the IT administrator change the work-by-job setting by a right that opens nothing else, and gain nothing by it",()=>{
  const jobs=new Map(read("deploy/synthetic/init/job-accounts.catalog").split("\n").filter(l=>l&&!l.startsWith("#")).map(l=>[l.split("|")[0],l.split("|")[2].split(/[;,]/).filter(Boolean)]));
  const clinical=job=>new Set(jobs.get(job).flatMap(m=>personas.get(m)?.ents.clinical??[]));
- const director=clinical("jobhospitaldirector");
- assert.ok(director.has("authority:work_by_job"));
+ const holders=["jobhospitaldirector","jobitadministrator"];
+ for(const job of holders)assert.ok(clinical(job).has("authority:work_by_job"),job);
  // The rights the setting opens (PractitionerRegistryJdbc.OPENED_BY_JOB), read from the service so that the two never differ.
  const source=read("services/clinical-core/src/main/java/org/medicuria/facility/PractitionerRegistryJdbc.java");
  const opened=[...source.match(/OPENED_BY_JOB=Set\.of\(([^)]*)\)/)[1].matchAll(/"([^"]+)"/g)].map(m=>m[1]);
  assert.ok(opened.length>=8);
- for(const right of [...opened,"authority:grant","authority:record","authority:verify"])assert.ok(!director.has(right),"the director does not hold "+right);
- for(const job of jobs.keys())assert.equal(clinical(job).has("authority:work_by_job"),job==="jobhospitaldirector",job);
+ for(const right of [...opened,"authority:grant","authority:record","authority:verify"])for(const job of holders)assert.ok(!clinical(job).has(right),job+" does not hold "+right);
+ for(const job of jobs.keys())assert.equal(clinical(job).has("authority:work_by_job"),holders.includes(job),job);
 });
 test("a job that only looks at the anaesthesia chart or the theatre settings is not offered their forms",()=>{
  const of=permissions=>{const s=featureStatuses({operations:{ok:true,permissions}});return ["read.theatreAnaesthesiaEntry","read.theatreMedicineEntry","read.theatreSettingsPropose","read.theatreSettingsApprove"].map(k=>s[k]==="role");};

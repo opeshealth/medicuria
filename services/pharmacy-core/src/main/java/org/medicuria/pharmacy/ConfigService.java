@@ -22,7 +22,8 @@ public class ConfigService {
  private static final int MAX_STATISTICS_CODES=200;
  private final Db db;
  private final MedicineList medicines;
- public ConfigService(Db db,org.springframework.beans.factory.ObjectProvider<MedicineList> medicines){this.db=db;this.medicines=medicines.getIfAvailable(()->MedicineList.NONE);}
+ private final SecondPersonService people;
+ public ConfigService(Db db,org.springframework.beans.factory.ObjectProvider<MedicineList> medicines,SecondPersonService people){this.people=people;this.db=db;this.medicines=medicines.getIfAvailable(()->MedicineList.NONE);}
 
  /**
   * A medicine whose name is on the fixed controlled list ({@link ControlledNames}) is never written as "not controlled", by a person or by an import. A
@@ -127,9 +128,10 @@ public class ConfigService {
  public Reply review(Actor a,UUID key,UUID id,Review b){
   a.require(Perm.CONFIG_REVIEW);
   List<MedicineCodes.Entry> list=b.approve()?medicines.entries(a):null; // read with no transaction open
+  var ask=people.ask(a,SecondPersonService.SETTINGS);
   return db.command(a,key,"config.review",b,()->{
    Map<String,Object> c=db.one("SELECT kind,config_key,body,proposed_by,status FROM "+S+"governed_config_versions WHERE config_id=? FOR UPDATE",id);
-   if(a.id().equals(c.get("proposedBy")))throw new Violation("reviewer_must_be_independent");
+   boolean both=people.checkRule(a,ask,c.get("proposedBy"),(String)c.get("kind"),(String)c.get("configKey"));
    if(!"PROPOSED".equals(c.get("status")))throw new Violation("invalid_transition");
    // A rule proposed before the witness was fixed for controlled medicines: it can be refused, never put into use.
    if(b.approve()&&"PRODUCT_CONTROL".equals(c.get("kind"))){
@@ -141,17 +143,29 @@ public class ConfigService {
    if(b.approve())db.jdbc.update("UPDATE "+S+"governed_config_versions o SET status='RETIRED',retired_by=?,retired_at=?,row_version=o.row_version+1 FROM "+S+"governed_config_versions n "+
     "WHERE n.config_id=? AND o.kind=n.kind AND o.config_key=n.config_key AND o.status='ACTIVE' AND o.cell_id=n.cell_id AND o.facility_id=n.facility_id",a.id(),db.ts(db.now()),id);
    db.jdbc.update("UPDATE "+S+"governed_config_versions SET status=?,reviewed_by=?,reviewed_at=?,review_note=?,row_version=row_version+1 WHERE config_id=?",to,a.id(),db.ts(db.now()),b.note(),id);
-   db.audit(a,key,"CONFIG",id,b.approve()?"ACTIVATED":"REJECTED","PROPOSED",to,m());
+   db.audit(a,key,"CONFIG",id,b.approve()?"ACTIVATED":"REJECTED","PROPOSED",to,SecondPersonService.alone(both,m()));
    return new Reply(200,m("configId",id,"status",to));
   });
  }
 
- /** Takes the active version out of use. What depended on it is then not configured. Needs CONFIG_REVIEW. */
+ /**
+  * Takes the active version out of use. What depended on it is then not configured. Needs CONFIG_REVIEW. The rule of a controlled medicine is taken out of
+  * use by two people, always: the first call writes the request (202), the call of another person does it. The database checks the same.
+  */
  public Reply retire(Actor a,UUID key,UUID id){
   a.require(Perm.CONFIG_REVIEW);
   return db.command(a,key,"config.retire",id,()->{
-   Map<String,Object> c=db.one("SELECT status FROM "+S+"governed_config_versions WHERE config_id=? FOR UPDATE",id);
+   Map<String,Object> c=db.one("SELECT status,kind='PRODUCT_CONTROL' AND body->>'controlled'='true' AS two FROM "+S+"governed_config_versions WHERE config_id=? FOR UPDATE",id);
    if(!"ACTIVE".equals(c.get("status")))throw new Violation("invalid_transition");
+   if(Boolean.TRUE.equals(c.get("two"))){
+    var asked=db.rows("SELECT requested_by FROM "+S+"control_rule_retirements WHERE config_id=?",id);
+    if(asked.isEmpty()){
+     db.jdbc.update("INSERT INTO "+S+"control_rule_retirements(cell_id,facility_id,config_id,requested_by,command_id) VALUES (?,?,?,?,?)",a.cell(),a.facility(),id,a.id(),key);
+     db.audit(a,key,"CONFIG",id,"RETIREMENT_ASKED","ACTIVE","ACTIVE",m());
+     return new Reply(202,m("configId",id,"status","RETIREMENT_WAITING"));
+    }
+    if(a.id().equals(Db.uuid(asked.getFirst().get("requestedBy"))))throw new Violation("controlled_needs_two_people");
+   }
    db.jdbc.update("UPDATE "+S+"governed_config_versions SET status='RETIRED',retired_by=?,retired_at=?,row_version=row_version+1 WHERE config_id=?",a.id(),db.ts(db.now()),id);
    db.audit(a,key,"CONFIG",id,"RETIRED","ACTIVE","RETIRED",m());
    return new Reply(200,m("configId",id,"status","RETIRED"));
@@ -159,7 +173,9 @@ public class ConfigService {
  }
 
  public List<Map<String,Object>> list(Actor a,String kind){
-  a.require(Perm.READ);kind(kind);
-  return db.scoped(a,()->db.whole("SELECT config_id,kind,config_key,version,body,source_citation,status,proposed_by,proposed_at,reviewed_by,reviewed_at,review_note FROM "+S+"governed_config_versions WHERE kind=? ORDER BY config_key,version DESC",kind));
+  // Who proposes or reviews the rules reads them without pharmacy.read, which opens the prescriptions.
+  if(!a.grants().contains(Perm.CONFIG_PROPOSE)&&!a.grants().contains(Perm.CONFIG_REVIEW))a.require(Perm.READ);
+  kind(kind);
+  return db.scoped(a,()->db.whole("SELECT config_id,kind,config_key,version,body,source_citation,status,proposed_by,proposed_by=? AS proposed_by_me,NOT "+S+"second_person_required(cell_id,facility_id,'SETTINGS') AND NOT (kind='PRODUCT_CONTROL' AND "+S+"ever_controlled(cell_id,facility_id,ARRAY[config_key::text])) AS own_proposal_allowed,(SELECT r.requested_by=? FROM "+S+"control_rule_retirements r WHERE r.config_id="+S+"governed_config_versions.config_id) AS retirement_asked_by_me,proposed_at,reviewed_by,reviewed_at,review_note FROM "+S+"governed_config_versions WHERE kind=? ORDER BY config_key,version DESC",a.id(),a.id(),kind));
  }
 }

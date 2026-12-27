@@ -5,6 +5,7 @@ import {useState} from "react";
 import Link from "next/link";
 import {AlertTriangle,LogOut,Moon,RefreshCw,Wallet} from "lucide-react";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
+import {useModuleOn} from "../../lib/app-shell/viewer-access";
 import {withoutPayment,type DischargeWaitCode,type WithoutPayment} from "../../lib/beds/discharge-payment.mjs";
 import {Field} from "../dashboards/kit/Form";
 import act from "../shared-pickers/actions.module.css";
@@ -12,7 +13,7 @@ import bb from "./bed-board.module.css";
 
 /** `transfer`: the outcome is "Sent to another hospital", so the urgent transfer may be written here. Every other departure waits. */
 export function PaymentWait({lang,code,busy,patientId,transfer=false,onRetry,onGoOn}:{lang:"en"|"fr";code:DischargeWaitCode;busy:boolean;patientId?:string|null;transfer?:boolean;onRetry?:()=>void;onGoOn:(ground:WithoutPayment)=>void}){
- const fr=lang==="fr",silent=code==="billing_not_answering";
+ const billingOn=useModuleOn("M19"),fr=lang==="fr",silent=code==="billing_not_answering";
  const [why,setWhy]=useState("");
  // At night nobody who may release a patient is there. Billing checks the hospital's hours, so this never opens the bed by day.
  const [night,setNight]=useState(""),nightGround=withoutPayment("NIGHT_RELEASE",night);
@@ -27,7 +28,7 @@ export function PaymentWait({lang,code,busy,patientId,transfer=false,onRetry,onG
    {onRetry&&<button type="button" className={act.secondary+" button"} disabled={busy} onClick={onRetry}><RefreshCw aria-hidden="true"/>{fr?"Vérifier de nouveau":"Check again"}</button>}
    {(silent||transfer)&&<button type="button" className={act.secondary+" button"} disabled={busy||!ground} onClick={()=>{if(ground)onGoOn(ground);}}><LogOut aria-hidden="true"/>{silent?(fr?"Libérer le lit":"Free the bed"):(fr?"Transfert urgent : libérer le lit":"Urgent transfer: free the bed")}</button>}
    {!silent&&!transfer&&<button type="button" className={act.secondary+" button"} disabled={busy||!nightGround} onClick={()=>{if(nightGround)onGoOn(nightGround);}}><Moon aria-hidden="true"/>{fr?"Sortie de nuit : libérer le lit":"Night release: free the bed"}</button>}
-   {patientId&&<Link className="button-secondary b" href={screenPath("M19-S01")+"?tab=folios&patientId="+patientId.toLowerCase()}><Wallet size={14} aria-hidden="true"/>{fr?"Ouvrir le folio patient":"Open patient folio"}</Link>}
+   {patientId&&billingOn&&<Link className="button-secondary b" href={screenPath("M19-S01")+"?tab=folios&patientId="+patientId.toLowerCase()}><Wallet size={14} aria-hidden="true"/>{fr?"Ouvrir le folio patient":"Open patient folio"}</Link>}
   </div>
  </div>;
 }

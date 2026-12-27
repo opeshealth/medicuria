@@ -41,8 +41,9 @@ test("parseEmergencyIntake refuses scope, clinical and unknown members and bad v
  for(const extra of [{tenantId:tenant},{facilityId:facility},{actorId:actor},{patientId:patient},{acuity:"RED"},{priority:1},{disposition:"OPEN"},{presentingConcern:"x"},{at:"2026-01-01T00:00:00Z"}])
   assert.equal(parseEmergencyIntake(good(extra)),null,Object.keys(extra)[0]);
  assert.ok(parseEmergencyIntake(good({arrivalMode:"AMBULANCE"})),"Ambulance is in the server channel set");
- assert.equal(parseEmergencyIntake(good({arrivalMode:"HELICOPTER"})),null);
- assert.equal(parseEmergencyIntake(good({arrivalMode:"walk_in"})),null);
+ // A way the hospital added in the control panel passes here; the service checks it against the hospital's list (V1570).
+ assert.ok(parseEmergencyIntake(good({arrivalMode:"HELICOPTER"})));
+ for(const bad of ["","a\nb","<b>","x".repeat(41),7])assert.equal(parseEmergencyIntake(good({arrivalMode:bad})),null,String(bad));
  assert.equal(parseEmergencyIntake(good({birthInformation:"GUESS"})),null);
  assert.equal(parseEmergencyIntake(good({language:"de"})),null);
  assert.equal(parseEmergencyIntake(good({commandId:"x"})),null);

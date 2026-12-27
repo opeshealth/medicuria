@@ -86,13 +86,13 @@ public class Care {
    a.require(perm((String)r.get("programme"),"approve"));
    at(r,d.expectedVersion());
    if(!"DRAFT".equals(r.get("status")))throw new Violation("invalid_transition");
-   if(a.id().equals(r.get("createdBy")))throw new Violation("second_person_required");
+   FacilitySettings.otherPerson(a,r);
    if(yes)for(var old:db.rows("SELECT id,version FROM "+S+"code_lists WHERE programme=? AND purpose=? AND status='ACTIVE' FOR UPDATE",r.get("programme"),r.get("purpose"))){
     db.jdbc.update("UPDATE "+S+"code_lists SET status='RETIRED',version=version+1 WHERE id=?",old.get("id"));
     db.audit(a,cmd,"CODE_LIST",(UUID)old.get("id"),"RETIRED","ACTIVE","RETIRED",version(old)+1,m("by",id.toString()));
    }
    db.jdbc.update("UPDATE "+S+"code_lists SET status=?,approved_by=?,decided_at=clock_timestamp(),version=version+1 WHERE id=?",yes?"ACTIVE":"REJECTED",a.id(),id);
-   db.audit(a,cmd,"CODE_LIST",id,yes?"ACTIVATED":"REJECTED","DRAFT",yes?"ACTIVE":"REJECTED",version(r)+1,m("reason",why));
+   db.audit(a,cmd,"CODE_LIST",id,yes?"ACTIVATED":"REJECTED","DRAFT",yes?"ACTIVE":"REJECTED",version(r)+1,FacilitySettings.decided(a,r,m("reason",why)));
    return new Reply(200,db.one("SELECT * FROM "+S+"code_lists WHERE id=?",id));
   });
  }
@@ -275,7 +275,7 @@ public class Care {
    var o=db.one("SELECT * FROM "+S+"episode_outcomes WHERE id=? FOR UPDATE",id);
    at(o,q.expectedVersion());
    if(!"PROPOSED".equals(o.get("status")))throw new Violation("invalid_transition");
-   if(a.id().equals(o.get("createdBy")))throw new Violation("second_person_required");
+   FacilitySettings.otherPerson(a,o);
    UUID caseId=(UUID)o.get("caseId");UUID event=null;
    if(yes){
     var before=db.rows("SELECT * FROM "+S+"episode_outcomes WHERE case_id=? AND status='REVIEWED' FOR UPDATE",caseId);
@@ -287,7 +287,7 @@ public class Care {
     if(!previous.equals(o.get("attribution")))event=sur.notifyAttribution(a,cmd,caseId,previous.toLowerCase(Locale.ROOT),((String)o.get("attribution")).toLowerCase(Locale.ROOT),why);
    }
    db.jdbc.update("UPDATE "+S+"episode_outcomes SET status=?,reviewed_by=?,review_reason=?,reviewed_at=clock_timestamp(),event_id=?,version=version+1 WHERE id=?",yes?"REVIEWED":"REJECTED",a.id(),why,event,id);
-   db.audit(a,cmd,"EPISODE_OUTCOME",id,yes?"REVIEWED":"REJECTED","PROPOSED",yes?"REVIEWED":"REJECTED",version(o)+1,m("event",event==null?null:event.toString()));
+   db.audit(a,cmd,"EPISODE_OUTCOME",id,yes?"REVIEWED":"REJECTED","PROPOSED",yes?"REVIEWED":"REJECTED",version(o)+1,FacilitySettings.decided(a,o,m("event",event==null?null:event.toString())));
    return new Reply(200,db.one("SELECT * FROM "+S+"episode_outcomes WHERE id=?",id));
   });
  }
@@ -340,14 +340,14 @@ public class Care {
    var r=db.one("SELECT * FROM "+S+"interventions WHERE id=? FOR UPDATE",id);
    at(r,q.expectedVersion());
    if(!"RECORDED".equals(r.get("status")))throw new Violation("invalid_transition");
-   if(a.id().equals(r.get("createdBy")))throw new Violation("second_person_required");
+   FacilitySettings.otherPerson(a,r);
    Map<String,Object> p=new TreeMap<>();
    p.put("intervention_ref",id.toString());p.put("programme","MAL");p.put("campaign_round","ANTENATAL".equals(r.get("kind"))?"antenatal":"VACCINATION".equals(r.get("kind"))?"vaccination":r.get("campaignRound"));p.put("product_code",r.get("productCode"));
    p.put("quantity",r.get("quantity"));p.put("unit",r.get("unit"));p.put("delivery_status","voided");p.put("delivered_at",r.get("deliveredAt"));p.put("policy_version",r.get("policyVersion"));
    exchange.enqueue(a,cmd,new Exchange.Event(UUID.randomUUID(),PRODUCT_DATASET,"1.0.0","PROGRAMMES",id.toString(),"intervention",id.toString(),2,(UUID)r.get("eventId"),"retract",
     Instant.parse((String)r.get("deliveredAt")),db.clock.instant(),id,null,(Boolean)r.get("synthetic"),(UUID)r.get("patientRef"),null,null,p));
    db.jdbc.update("UPDATE "+S+"interventions SET status='VOIDED',voided_by=?,void_reason=?,version=version+1 WHERE id=?",a.id(),why,id);
-   db.audit(a,cmd,"INTERVENTION",id,"VOIDED","RECORDED","VOIDED",version(r)+1,m("reason",why));
+   db.audit(a,cmd,"INTERVENTION",id,"VOIDED","RECORDED","VOIDED",version(r)+1,FacilitySettings.decided(a,r,m("reason",why)));
    return new Reply(200,db.one("SELECT * FROM "+S+"interventions WHERE id=?",id));
   });
  }

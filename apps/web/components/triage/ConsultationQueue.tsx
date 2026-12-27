@@ -15,7 +15,9 @@ import {frenchRoleTitle} from "../../lib/app-shell/role-titles-fr.mjs";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import {useCurrentStaff} from "../app-shell/CurrentStaff";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
+import {useModuleOn} from "../../lib/app-shell/viewer-access";
 import {ofEarlierDay} from "../../lib/consultation/earlier-day";
+import {useHomeRules} from "../../lib/consultation/home-rules";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {workspaceNavigationIntent} from "../../lib/app-shell/navigation-intent";
 import {handOffActivePatient} from "../../lib/patient-context/active-patient";
@@ -79,7 +81,7 @@ const TEXT={
   stageHidden:"Patients outside your care area who are not shown: {n}",stageResults:"results ready",stageCompleted:"completed",
   colWaitingFor:"Waiting for",colState:"State",colResult:"Result",colDiagnosis:"Diagnosis",requested:"Requested",critical:"Critical",newResult:"New",endedAt:"Completed {time}",
   noTestName:"Test name not sent",noDiagnosis:"No diagnosis recorded",diagnosisUnread:"Diagnosis not read",open:"Open",openRecord:"Open record",healthRecord:"Health record",book:"Book appointment",refer:"Refer",
-  emergency:"Emergency",unranked:"Not set",unrankedFull:"Priority not set",ranked:"Priority set",unpaid:"Payment not cleared",toPay:"To be paid",SCAN:"Checked in by QR code",TRIAGE:"Sent by triage",REGISTRATION:"From registration",
+  emergency:"Emergency",unranked:"Not set",unrankedFull:"Priority not set",ranked:"Priority set",unpaid:"Payment not cleared",paysLater:"Pays later",toPay:"To be paid",SCAN:"Checked in by QR code",TRIAGE:"Sent by triage",REGISTRATION:"From registration",
   WAITING:"Waiting",CALLED:"Called",IN_CONSULTATION:"In consultation",gone:"No longer in this queue",colNumber:"#",colPatient:"Patient",colRecord:"MRN",colReason:"Reason for visit",colWait:"Waiting",colPriority:"Acuity",colAction:"Action",
   triaged:"Triage:",waitedFor:"Waiting {t}",more:"More",prescribeOrder:"Prescribe or order",messageColleague:"Message a colleague",moreFor:"More actions: {name}",showing:"Showing {from}–{to} of {n} {stage} patients",pageTitle:"Triage queue",pageSearch:"Search patient or MRN",pageShowing:"Showing {from}–{to} of {n}",pageAttendNone:"Nobody is waiting.",stageWaiting:"waiting",stageActive:"in consultation",page:"Page {page}",previous:"Previous",next:"Next",pages:"Pages of the queue",
   since:"Since",seen:"Being seen",point:"Consultation point: ",thisPatient:"this patient",patientNo:"patient No. {n}",labelFor:"{action}: {name}",
@@ -105,7 +107,7 @@ const TEXT={
   stageHidden:"Patients hors de votre secteur de soins, non affichés\u00a0: {n}",stageResults:"avec résultats prêts",stageCompleted:"terminés",
   colWaitingFor:"Examens attendus",colState:"État",colResult:"Résultat",colDiagnosis:"Diagnostic",requested:"Demandé",critical:"Critique",newResult:"Nouveau",endedAt:"Terminé à {time}",
   noTestName:"Nom de l’examen non envoyé",noDiagnosis:"Aucun diagnostic enregistré",diagnosisUnread:"Diagnostic non lu",open:"Ouvrir",openRecord:"Ouvrir le dossier",healthRecord:"Dossier de santé",book:"Prendre rendez-vous",refer:"Orienter",
-  emergency:"Urgence",unranked:"Non définie",unrankedFull:"Priorité non définie",ranked:"Priorité définie",unpaid:"Paiement non validé",toPay:"À payer",SCAN:"Arrivée par code QR",TRIAGE:"Envoyé par le triage",REGISTRATION:"Depuis l’accueil",
+  emergency:"Urgence",unranked:"Non définie",unrankedFull:"Priorité non définie",ranked:"Priorité définie",unpaid:"Paiement non validé",paysLater:"Paie plus tard",toPay:"À payer",SCAN:"Arrivée par code QR",TRIAGE:"Envoyé par le triage",REGISTRATION:"Depuis l’accueil",
   WAITING:"En attente",CALLED:"Appelé",IN_CONSULTATION:"En consultation",gone:"N’est plus dans cette file",colNumber:"N°",colPatient:"Patient",colRecord:"N° de dossier",colReason:"Motif",colWait:"Attente",colPriority:"Priorité",colAction:"Action",
   triaged:"Triage\u00a0:",waitedFor:"Attente\u00a0: {t}",more:"Plus",prescribeOrder:"Prescrire ou demander",messageColleague:"Écrire à un collègue",moreFor:"Plus d’actions\u00a0: {name}",showing:"{from}–{to} sur {n} patients {stage}",pageTitle:"File de triage",pageSearch:"Chercher un patient ou un n° de dossier",pageShowing:"Affichage de {from} à {to} sur {n}",pageAttendNone:"Personne n’attend.",stageWaiting:"en attente",stageActive:"en consultation",page:"Page {page}",previous:"Précédente",next:"Suivante",pages:"Pages de la file",
   since:"Depuis",seen:"Pris en charge",point:"Point de consultation\u00a0: ",thisPatient:"ce patient",patientNo:"le patient n°\u00a0{n}",labelFor:"{action}\u00a0: {name}",
@@ -125,6 +127,8 @@ const TEXT={
 } as const;
 type Words=typeof TEXT[Lang];
 const CLEARED=["PAID","INSURED","CREDIT","EXEMPT","NOT_REQUIRED","EMERGENCY_BYPASS"];
+/** Treated first and paid afterwards, as the hospital's rule allows (admitted and emergency patients): nothing is owed before the consultation. */
+const PAYS_LATER=["EMERGENCY_PAYMENT_DEFERRED","PAY_LATER"];
 const BASE=QUEUE_API;
 /** The wait for the queue read; past it the read counts as failed (shown as such, never as an empty queue). */
 const READ_TIMEOUT_MS=20000;
@@ -256,7 +260,8 @@ export function ConsultationQueue({lang,onRead,reload,headerAction,otherDay=fals
  /** Drawn at the right of the card's title (the doctor's home puts its day button there). */headerAction?:ReactNode;
  /** True when the page around the queue shows another day: the queue says it shows the patients waiting now. */otherDay?:boolean}){
  // Times are shown on the hospital's clock: the list renders again when the hospital profile arrives.
- const hospital=useFacilityProfile();
+ const hospital=useFacilityProfile(),booking=useModuleOn("M02");
+ useHomeRules(); // from how many hours on a ticket of an earlier day is passed over
  const t=TEXT[lang],me=useCurrentStaff(),ids=useId();
  // One read of the staff directory for the whole queue, to name the colleague a patient is with.
  const directory=useStaffDirectory();
@@ -586,7 +591,7 @@ export function ConsultationQueue({lang,onRead,reload,headerAction,otherDay=fals
         <td data-label={t.colPriority}><div className={q.badges}>
          {e.emergency&&<span className={q.pill} data-tone="urgent"><Siren aria-hidden="true"/>{t.emergency}</span>}
          {ranked?<span className={q.pill} data-tone={urgentLevel(e)?"urgent":"routine"}>{urgentLevel(e)?<TriangleAlert aria-hidden="true"/>:<Info aria-hidden="true"/>}{(lang==="fr"?e.priorityLabelFr:e.priorityLabelEn)??t.ranked}</span>:!e.emergency&&<span className={q.sub} data-queue-unranked=""><span className="visually-hidden">{t.unrankedFull}</span><span aria-hidden="true">{t.unranked}</span></span>}
-         {e.paymentState&&!CLEARED.includes(e.paymentState)&&<span className={q.pill} data-tone="warning"><CreditCard aria-hidden="true"/>{e.paymentState==="TO_BE_PAID"?t.toPay:t.unpaid}</span>}
+         {e.paymentState&&!CLEARED.includes(e.paymentState)&&<span className={q.pill} data-tone={PAYS_LATER.includes(e.paymentState)?undefined:"warning"}><CreditCard aria-hidden="true"/>{PAYS_LATER.includes(e.paymentState)?t.paysLater:e.paymentState==="TO_BE_PAID"?t.toPay:t.unpaid}</span>}
         </div></td>
         <td data-label={t.colAction} data-action="">
         {e.gone?<span className={q.sub}>—</span>:removing===e.entryId?<form className={q.remove} noValidate aria-label={t.removeFor.replace("{name}",named(e))}
@@ -615,7 +620,7 @@ export function ConsultationQueue({lang,onRead,reload,headerAction,otherDay=fals
             <Link href={CARE_CHART} prefetch={false} className="button-quiet" aria-label={labelFor(t.healthRecord)} onClick={event=>{workspaceNavigationIntent(event,CARE_CHART);handOffActivePatient({patient:e.patientId,encounter:e.encounterId,target:"care-chart"});}}><FileHeart aria-hidden="true"/>{t.healthRecord}</Link>
             {(main==="call"||main==="start")&&<RowButton className="button-quiet" icon={Stethoscope} describedBy={nameId} pressed={busy===key("START")} blocked={blocked("START")} onPress={event=>{if(event.detail<=1){setMenuFor("");act(e,"START");}}}>{t.start}</RowButton>}
             <PatientTaskLink screen="M08-S01" patient={e.patientId} encounter={e.encounterId} className="button-quiet" aria-label={labelFor(t.prescribeOrder)}><Pill aria-hidden="true"/>{t.prescribeOrder}</PatientTaskLink>
-            <PatientTaskLink screen="M02-S02" patient={e.patientId} encounter={e.encounterId} className="button-quiet" aria-label={labelFor(t.book)}><CalendarPlus aria-hidden="true"/>{t.book}</PatientTaskLink>
+            {booking&&<PatientTaskLink screen="M02-S02" patient={e.patientId} encounter={e.encounterId} className="button-quiet" aria-label={labelFor(t.book)}><CalendarPlus aria-hidden="true"/>{t.book}</PatientTaskLink>}
             <PatientTaskLink screen="M16-S02" patient={e.patientId} encounter={e.encounterId} className="button-quiet" aria-label={labelFor(t.refer)}><Send aria-hidden="true"/>{t.refer}</PatientTaskLink>
             <Link href={screenRoute("M37-S03")} prefetch={false} className="button-quiet" onClick={()=>setMenuFor("")}><MessagesSquare aria-hidden="true"/>{t.messageColleague}</Link>
             {main==="call"&&<RowButton className="button-quiet" icon={PhoneCall} describedBy={nameId} pressed={busy===key("CALL")} blocked={blocked("CALL")} onPress={event=>{if(event.detail<=1){setMenuFor("");act(e,"CALL");}}}>{e.calledAt?t.recall:t.call}</RowButton>}

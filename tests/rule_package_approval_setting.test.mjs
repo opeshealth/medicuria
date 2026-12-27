@@ -38,7 +38,8 @@ test("the administrators save the setting from Hospital settings; their right op
  assert.ok(!JSON.parse(m30.slice(21)).some(p=>"m30:governance_settings".startsWith(p)),"the right does not open the clinical content module");
  assert.match(read("apps/web/components/facility-configuration/SettingsArea.tsx"),/active==="clinical"&&<GovernanceSettingsForm/);
  const form=read("apps/web/components/facility-configuration/GovernanceSettingsForm.tsx");assert.match(form,/expectedRevision:read\.revision/);assert.match(form,/stale_version/);
- assert.match(read("apps/web/components/analytics/director/shared.tsx"),/section=clinical/);
+ // The director opens the same control panel as the administrators (26 December 2026): its section "clinical" has the form.
+ assert.match(read("apps/web/components/analytics/director/shared.tsx"),/CONTROL_PANEL=screenPath\("M29-S01"\)/);
 });
 test("the database keeps the guards of the first migration and refuses a shared approval in the other mode",()=>{
  const sql=read("services/clinical-content-core/db/migration/V562__m30_rule_package_approval_setting.sql");

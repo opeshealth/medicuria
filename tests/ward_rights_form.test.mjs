@@ -32,6 +32,8 @@ test("the rules in Java and in the newest catalogue are the same, with the same 
   const rules=[...added.matchAll(/\('([a-z._]+)', (true|false), \d+\)/g)].map(m=>[m[1],m[2]]);assert.ok(rules.length,f+" adds no rule");
   sql={...sql,...Object.fromEntries(rules)};
  }
+ // Whether a patient's sex may be left out is no longer a choice (27 December 2026): the database keeps the old row, on, and the service reads it nowhere.
+ assert.equal(sql["registration.sex_required"],"true");assert.ok(!("registration.sex_required" in java));delete sql["registration.sex_required"];
  assert.deepEqual(sql,java,files.at(-1));
  assert.equal(java["admission.ward_grant_required"],"false");
 });

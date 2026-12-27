@@ -97,7 +97,7 @@
     operationId: staffFigures
     summary: Staff figures for the director overview
     description: 'Requires `m24:on_duty_read`. Counts only, no names: active staff by department, verified credentials expiring within expiringWithinDays
-      (1 to 365, default 90) by kind, approved leave overlapping the current month (staff and days), and `onLeaveToday`, the people on approved leave on the hospital''s day. The read is audited (aggregate STAFF_FIGURES,
+      (1 to 365; without it the hospital setting hr_expiry_warning_days, up to 3650 days, and withinDays in the answer says which) by kind, approved leave overlapping the current month (staff and days), and `onLeaveToday`, the people on approved leave on the hospital''s day. The read is audited (aggregate STAFF_FIGURES,
       action READ) in the same transaction.
 
       '
@@ -110,7 +110,6 @@
         type: integer
         minimum: 1
         maximum: 365
-        default: 90
     responses:
       '200':
         description: OK
@@ -1114,3 +1113,29 @@
         $ref: '#/components/responses/NotFound'
       '422':
         $ref: '#/components/responses/Invalid'
+/shift-templates:
+  get:
+    operationId: templates
+    summary: Shift templates
+    description: Requires `m24:roster_read`. The head and the assistant of any department may read it too. Retired templates are listed and marked; they are offered for no new shift.
+    x-permission: m24:roster_read
+    responses:
+      '200':
+        description: OK
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                type: object
+                required: [id, code, startTime, durationMinutes, retired]
+                properties:
+                  id: {type: string, format: uuid}
+                  code: {type: string}
+                  startTime: {type: string}
+                  durationMinutes: {type: integer, minimum: 15, maximum: 1440}
+                  retired: {type: boolean}
+      '401':
+        $ref: '#/components/responses/Unauthorized'
+      '403':
+        $ref: '#/components/responses/Forbidden'

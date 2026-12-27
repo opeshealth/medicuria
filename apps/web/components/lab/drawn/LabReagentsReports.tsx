@@ -24,11 +24,11 @@ import {facilityToday,showTime,useFacilityProfile} from "../../../lib/facility-p
 import {OperationsError,call} from "../../../lib/facility-configuration/api";
 import {call as hrCall} from "../../../lib/hr/client";
 import {commandIds} from "../../../lib/nursing/task-direction";
-import {createRequest,failure,getCatalogue,getRequestUnits,type RequestUnit} from "../../../lib/stock-requests/api";
+import {askingUnits,createRequest,failure,getCatalogue,getRequestUnits,type RequestUnit} from "../../../lib/stock-requests/api";
 import {refusalText} from "../../../lib/stock-requests/labels";
 import {call as billingCall} from "../../../lib/billing-and-cashier/client";
 import {uuidV4} from "../../../lib/uuid";
-import {useMayRead} from "../../../lib/app-shell/viewer-access";
+import {useMayRead,useModuleOn} from "../../../lib/app-shell/viewer-access";
 import {PrintFooter,PrintLetterhead,PrintTitle,PrintWatermark,usePrintLetterhead} from "../../print/Letterhead";
 import type {LabPageText} from "../lab-pages-text";
 import {DrawnRow,DrawnTable,EmptyLine,ReadLine,StaleLine,Tiles,minutes,num,useLabStock,type StockLot} from "../lab-drawn-bits";
@@ -64,7 +64,7 @@ export function Reagents({t}:{t:LabPageText}){
  useFacilityProfile();
  const stock=useLabStock();
  // The stores decide who counts and who records a delivered batch. A job without the right is not offered a form that can only be refused.
- const mayCount=useMayRead("stockCount"),mayReceive=useMayRead("stockReceive");
+ const mayCount=useMayRead("stockCount"),mayReceive=useMayRead("stockReceive"),storesOn=useModuleOn("M22");
  /** One command id per intent, kept until the stores answer: trying again after a lost reply never records twice. */
  const cmds=useRef(commandIds(()=>uuidV4())).current;
  const [form,setForm]=useState<FormKind>(null),[busy,setBusy]=useState(false),[err,setErr]=useState(""),[done,setDone]=useState(false);
@@ -125,17 +125,19 @@ export function Reagents({t}:{t:LabPageText}){
  const requestItems=useMemo(()=>[...new Map([...(stock.lots??[]).map(l=>({id:l.itemId,title:l.title})),...items.map(r=>({id:s(r.id),title:s((r.fields as Row)?.title)})),...extra].filter(x=>x.id).map(x=>[x.id,x])).values()]
   .sort((a,b)=>a.title.localeCompare(b.title)),[stock.lots,items,extra]);
  const refusal=(e:unknown)=>refusalText(lang,failure(e).code);
+ /** Switched off by the hospital (m22.laboratory.mayRequestStock), or no department at all. */
+ const [askOff,setAskOff]=useState(false),noUnit=()=>askOff?refusalText(lang,"laboratory_stock_requests_off"):t.rgNoUnit;
  const ask=(item="")=>{
   setRq({item,unit:units?.length===1?units[0].unitCode:"",quantity:"",needed:"week",note:""});setRqErr("");setSent("");setAsking(true);
-  if(!units)getRequestUnits().then(list=>{setUnits(list);if(list.length===1)setRq(x=>({...x,unit:x.unit||list[0].unitCode}));if(!list.length)setRqErr(t.rgNoUnit);},e=>setRqErr(refusal(e)));
-  else if(!units.length)setRqErr(t.rgNoUnit);
+  if(!units)getRequestUnits().then(all=>{const list=askingUnits(all);setUnits(list);setAskOff(all.length>0&&!list.length);if(list.length===1)setRq(x=>({...x,unit:x.unit||list[0].unitCode}));if(!list.length)setRqErr(all.length?refusalText(lang,"laboratory_stock_requests_off"):t.rgNoUnit);},e=>setRqErr(refusal(e)));
+  else if(!units.length)setRqErr(noUnit());
   if(!item&&!requestItems.length)getCatalogue().then(list=>setExtra(list.map(x=>({id:x.stockItemId,title:x.title}))),e=>setRqErr(refusal(e)));
  };
  /** Asks the stock office for reagents in a unit the item really has. */
  const submitRequest=async()=>{
   const quantity=Number(rq.quantity);
   if(!rq.item||!Number.isInteger(quantity)||quantity<1){setRqErr(t.rgRequestNeed);return;}
-  if(!rq.unit){setRqErr(units&&!units.length?t.rgNoUnit:t.rgUnitAsking);return;}
+  if(!rq.unit){setRqErr(units&&!units.length?noUnit():t.rgUnitAsking);return;}
   const today=facilityToday();
   // The service needs a reason; the drawn note is optional, so an empty note says what the request is.
   const body={unitCode:rq.unit,neededBy:rq.needed==="today"?today:endOfWeek(today),priority:"ROUTINE" as const,reason:rq.note.trim()||t.rgRequestDefault,lines:[{stockItemId:rq.item,quantity}],submit:true};
@@ -157,9 +159,9 @@ export function Reagents({t}:{t:LabPageText}){
    {mayCount&&<button type="button" className={css.chip} disabled={busy||!lots.length} onClick={()=>open("count",lotKey)}><ClipboardCheck aria-hidden="true"/>{t.stockCount}</button>}
    {/* What the store sent is confirmed on the laboratory's own requests; recording a new batch belongs to who receives for the stores. */}
    {mayReceive?<button type="button" className={css.chip} disabled={busy} onClick={()=>open("receive")}><PackagePlus aria-hidden="true"/>{t.receiveDelivery}</button>
-    :<Link className={css.chip} href={STOCK_REQUESTS}><PackagePlus aria-hidden="true"/>{t.receiveDelivery}</Link>}
+    :storesOn&&<Link className={css.chip} href={STOCK_REQUESTS}><PackagePlus aria-hidden="true"/>{t.receiveDelivery}</Link>}
    <span className={css.spacer}/>
-   <button type="button" className={css.chip+" "+css.chipPrimary} disabled={busy} aria-haspopup="dialog" onClick={()=>ask()}><Send aria-hidden="true"/>{t.requestFromStore}</button>
+   {storesOn&&<button type="button" className={css.chip+" "+css.chipPrimary} disabled={busy} aria-haspopup="dialog" onClick={()=>ask()}><Send aria-hidden="true"/>{t.requestFromStore}</button>}
   </div>
   <p className={css.hint} style={{marginBlock:8}}>{t.rgMarkerNote}</p>
   {done&&<p className={css.okNote} role="status">{lt.saved}</p>}

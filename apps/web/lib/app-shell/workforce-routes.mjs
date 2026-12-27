@@ -58,7 +58,10 @@ function legacyScreenId(path){
 const ORIGIN="https://medicuria.invalid";
 /** Do two addresses ask for the same view of a page? The language (?lang=fr) is how the page is read, not which page it is. */
 export function sameView(a,b){
- const plain=search=>{const p=new URLSearchParams(search);p.delete("lang");return p.toString();};
+ const plain=search=>{const p=new URLSearchParams(search);p.delete("lang");
+  // The control panel is one menu line, whichever of its sections is open.
+  if(p.get("view")==="settings"){p.delete("section");p.delete("area");}
+  return p.toString();};
  return plain(a)===plain(b);
 }
 export function screenIdForHref(href){

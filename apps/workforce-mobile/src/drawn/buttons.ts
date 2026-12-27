@@ -42,9 +42,9 @@ export const leadTo = (p: Place): Target => ({ kind: 'open', wire: { kind: 'open
 /** The buttons of a drawn page or record, each with what it does; a button that does not fit this record is left out. */
 export function buttonsOf(desk: string, screen: string, s: DrawnScreen, of: 'page' | 'record', row?: WireRow | null): Button[] {
   const wire = wireOf(desk, screen);
-  const map: Record<string, Wire & { when?: (r: WireRow) => boolean }> = (of === 'record' ? wire?.rowActions : wire?.actions) ?? {};
+  const map: Record<string, Wire & { when?: (r: WireRow) => boolean; offered?: () => boolean }> = (of === 'record' ? wire?.rowActions : wire?.actions) ?? {};
   const byEn = new Map(Object.entries(map).map(([k, w]) => [en(k), [k, w] as const]));
-  const fits = (w?: { when?: (r: WireRow) => boolean }) => !w?.when || !row || w.when(row);
+  const fits = (w?: { when?: (r: WireRow) => boolean; offered?: () => boolean }) => w?.offered?.() !== false && (!w?.when || !row || w.when(row));
   const out: Button[] = [];
   const seen = new Set<string>();
   for (const b of of === 'record' ? s.rowButtons : s.buttons) {

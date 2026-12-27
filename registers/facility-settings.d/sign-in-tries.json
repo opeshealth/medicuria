@@ -4,23 +4,24 @@
   "module": "M33",
   "labelEn": "Sign-in tries a minute from one network address",
   "labelFr": "Tentatives de connexion par minute depuis une même adresse réseau",
+  "unitEn": "a minute",
+  "unitFr": "par minute",
+  "helpEn": "More sign-ins a minute than this from one network are slowed down. Raise it when many staff begin at the same time. It counts within 15 seconds. It is between 20 and 300: never under 20, so that nobody can shut the whole hospital out.",
+  "helpFr": "Au-delà de ce nombre de connexions par minute depuis un même réseau, les suivantes sont ralenties. Augmentez-le si beaucoup de personnes commencent en même temps. Le nouveau nombre compte dans les 15 secondes. Il est compris entre 20 et 300 : jamais inférieur à 20, pour que personne ne puisse fermer l’accès à tout l’hôpital.",
   "type": "integer",
   "default": 120,
-  "allowed": [],
   "scope": "facility",
   "ownerService": "staff-signin",
-  "readApi": "",
-  "writeApi": "",
-  "screenId": "M33-S01",
-  "permission": "m29:settings_manage",
-  "effect": "after_restart",
-  "basis": "A hospital often reaches the server through one shared address, so a class or a shift change signs in from the same one. Wrong tries never freeze an account; they only slow the answer. Behind the hospital's own reverse proxy (MEDICURIA_EDGE_BEHIND_PROXY=1) each visitor's own address counts.",
-  "state": "gap",
+  "readApi": "GET /internal/workforce/settings",
+  "writeApi": "POST /internal/workforce/settings/proposals",
+  "screenId": "M33-S06",
+  "permission": "m33:read",
+  "effect": "immediate",
+  "basis": "A hospital often reaches the server through one shared address, so a class or a shift change signs in from the same one. Wrong tries never freeze an account; they only slow the answer. Behind the hospital's own reverse proxy (MEDICURIA_EDGE_BEHIND_PROXY=1) each visitor's own address counts. Until it is changed on the page, the number set at installation (MEDICURIA_SIGNIN_ATTEMPTS_PER_MINUTE) is in force. staff-signin V445.",
+  "state": "working",
   "clinical": false,
-  "gapEn": "Set at installation as MEDICURIA_SIGNIN_ATTEMPTS_PER_MINUTE on the sign-in service; it applies when that service restarts. No settings screen yet.",
-  "gapFr": "Défini à l'installation par MEDICURIA_SIGNIN_ATTEMPTS_PER_MINUTE sur le service de connexion ; s'applique au redémarrage de ce service. Pas encore d'écran de paramètres.",
-  "web": {
-   "read": ""
-  }
+  "min": 20,
+  "max": 300,
+  "table": "medicuria_signin.admin_settings.sign_in_tries_per_minute"
  }
 ]

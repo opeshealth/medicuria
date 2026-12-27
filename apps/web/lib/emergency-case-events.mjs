@@ -22,10 +22,10 @@ export function caseEventsUpstream(method,segments,query){
  if(query)return null;
  const s=Array.isArray(segments)?segments:[];
  if(s.length===1&&s[0]==="board")return method==="GET"?{path:BASE+"/board",write:false,capability:"triage:read"}:null;
- if(s.length===1&&s[0]==="settings")return method==="GET"?{path:BASE+"/settings",write:false,capability:"triage:read"}
+ if(s.length===1&&s[0]==="settings")return method==="GET"?{path:BASE+"/settings",write:false,capability:["triage:read","clinical:workflow_rules"]}
   :method==="POST"?{path:BASE+"/settings",write:true,action:"settings",capability:"clinical:workflow_rules"}:null;
  // V844 second-person approval of emergency settings.
- if(s.length===2&&s[0]==="settings"&&s[1]==="proposals")return method==="GET"?{path:BASE+"/settings/proposals",write:false,capability:"triage:read"}:null;
+ if(s.length===2&&s[0]==="settings"&&s[1]==="proposals")return method==="GET"?{path:BASE+"/settings/proposals",write:false,capability:["triage:read","clinical:workflow_rules"]}:null;
  if(s.length===4&&s[0]==="settings"&&s[1]==="proposals"&&lower(s[2])&&s[3]==="decision")return method==="POST"?{path:BASE+"/settings/proposals/"+s[2]+"/decision",write:true,action:"decision",capability:"clinical:workflow_rules"}:null;
  if(s.length===3&&s[0]==="cases"&&lower(s[1])&&s[2]==="events")return method==="GET"?{path:BASE+"/cases/"+s[1]+"/events",write:false,capability:"triage:read"}
   :method==="POST"?{path:BASE+"/cases/"+s[1]+"/events",write:true,action:"event",capability:"triage:assess"}:null;

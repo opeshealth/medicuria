@@ -4,6 +4,7 @@
  * .pill, .cx-kv, .tl, .hero, .cx-kpis, .su) inside the scoped sheet of components/drawn/Dw18.tsx and Dw21.tsx. Every row comes from a service through
  * a connection (connections-18.ts, connections-21.ts); a register or step with no service says "Not connected" and the reason. No sample value exists.
  */
+import {useCapabilities} from "../../ui/ActionButton";
 import {SavedNotice,useSavedNotice} from "../../ui/SavedNotice";
 import Link from "next/link";
 import {useCallback,useEffect,useMemo,useRef,useState,type ComponentType,type CSSProperties,type ReactNode} from "react";
@@ -101,7 +102,7 @@ function show(f:FieldDef,v:string|undefined,lang:Lang):string{
  if(f.type==="select"){const o=f.opts.find(x=>x[0]===v);return o?pick(o,lang):v;}
  return v;
 }
-const actsFor=(scr:ScreenDef,row:Row,conn:Conn|undefined,role:string|null|undefined)=>[...scr.acts,...(conn?.moreActs??[])].filter(a=>a.from.includes(row.stepsOf??row.state)&&
+const actsFor=(scr:ScreenDef,row:Row,conn:Conn|undefined,role:string|null|undefined,can:(right:string|undefined)=>boolean|null)=>[...scr.acts,...(conn?.moreActs??[])].filter(a=>a.from.includes(row.stepsOf??row.state)&&can(conn?.rights?.[a.id])!==false&&
  // A page opened without the job in its address offers every step, and the service decides.
  (!conn?.jobs||!role||(conn.jobs[a.id]??a.by).includes(role)));
 function csv(name:string,rows:string[][]){
@@ -191,7 +192,8 @@ function RegisterScreen(p:WorkspaceProps&{id:string;lang:Lang;w:Words}){
  const asksReason=(a:ActDef)=>a.reason&&!conn?.noReason?.includes(a.id);
  const asksTick=(a:ActDef)=>a.confirm&&!(conn?.plain?.includes(a.id)&&!a.second);
  /** The step a row's own button takes: the first one that works. A step no service takes is never put forward when another one is. */
- const mainOf=(row:Row)=>{const l=actsFor(scr,row,conn,p.role),works=l.filter(a=>conn?.acts?.[a.id]);
+ const {can}=useCapabilities("operations",Object.values(conn?.rights??{}));
+ const mainOf=(row:Row)=>{const l=actsFor(scr,row,conn,p.role,can),works=l.filter(a=>conn?.acts?.[a.id]);
   return works.find(a=>conn?.main?.includes(a.id))??works[0]??l[0];};
  /** Where a step that runs on another screen opens, with this record already chosen there. */
  const elsewhere=(a:ActDef,row:Row)=>conn?.acts?.[a.id]?undefined:conn?.openAt?.(row,a.id)??undefined;
@@ -215,10 +217,11 @@ function RegisterScreen(p:WorkspaceProps&{id:string;lang:Lang;w:Words}){
    const told=(c:ActCheck)=>{if(mine===formTurn.current)setForm(f=>f&&{...f,notes:c.notes,fields:[...fields,...(c.fields??[])],stop:c.stop??null,warn:c.warn??null});};
    void check(row,lang,{}).then(told,()=>told({notes:[],stop:w.unread}));
   }
-  setForm({title:pick([a.en,a.fr],lang),intro:titleOf(row),fields,stop:check?w.checking:null,reason:asksReason(a),confirm:asksTick(a),second:a.second,submit:pick([a.en,a.fr],lang),off:off(step),
+  setForm({title:pick([a.en,a.fr],lang),intro:titleOf(row),fields,stop:check?w.checking:null,reason:asksReason(a),confirm:asksTick(a),second:a.second,secondMaybe:conn?.secondBySetting?.includes(a.id),submit:pick([a.en,a.fr],lang),off:off(step),
    run:async v=>{const r=await step!(row,v,keyFor("act|"+id+"|"+row.id+"|"+a.id+"|"+JSON.stringify(v)));
     if(!r.ok){if(r.status===409)reload();return refusal(r.error,lang,r.details);}
     keys.current.clear();setForm(null);reload();notice.say(w.saved);return null;}});
+  if(a.second)void conn?.alone?.[a.id]?.().then(yes=>{if(yes&&mine===formTurn.current)setForm(f=>f&&{...f,second:false});},()=>undefined);
  };
  const openEdit=(row:Row)=>{
   const step=conn?.acts?.edit;
@@ -249,7 +252,7 @@ function RegisterScreen(p:WorkspaceProps&{id:string;lang:Lang;w:Words}){
    return;
   }
   if(!selected)return;
-  const step=actsFor(scr,selected,conn,p.role).find(a=>a.id===p.press)??mainOf(selected);
+  const step=actsFor(scr,selected,conn,p.role,can).find(a=>a.id===p.press)??mainOf(selected);
   if(step&&conn?.acts?.[step.id])openAct(step,selected);
  },[p.press,p.recordId,read.phase,selected?.id]);// eslint-disable-line react-hooks/exhaustive-deps -- the rest is read at that moment
 
@@ -268,7 +271,7 @@ function RegisterScreen(p:WorkspaceProps&{id:string;lang:Lang;w:Words}){
   if(read.phase!=="ready")return <><ReadNote read={read} w={w} reason={conn?pick(conn.why,lang):""} retry={reload}/>{dialogs}</>;
   if(seek)return <p className={css.state} role="status">{w.loading}</p>;
   if(!selected)return <><Empty text={w.notWaiting}/><Btn ic="arrow-back-up" label={pick(scr.n,lang)} href={href(id)}/>{dialogs}</>;
-  const acts=looks?[]:actsFor(scr,selected,conn,p.role);
+  const acts=looks?[]:actsFor(scr,selected,conn,p.role,can);
   return <>
    <p className="crumb"><Link className="lnk" href={href(id)}>{pick(scr.n,lang)}</Link> / {refOf(selected,lang)}</p>
    <Head title={titleOf(selected)} sub={refOf(selected,lang)+(selected.by?" · "+w.by+" "+selected.by:"")} ic={scr.icon}
@@ -322,7 +325,8 @@ function Home(p:WorkspaceProps&{lang:Lang;w:Words}){
  const fp=useFacilityProfile() as {timeZone?:string|null;values?:{sealBase64?:string|null;sealMediaType?:string|null}};
  const seal=fp?.values?.sealBase64&&fp.values.sealMediaType?"url(data:"+fp.values.sealMediaType+";base64,"+fp.values.sealBase64+")":null;
  const loading=ids.some(i=>!data[i]||data[i].phase==="loading");
- const todo=ids.flatMap(id=>(data[id]?.rows??[]).filter(r=>!spec.done.includes(r.state)&&!conns[id]?.settled?.includes(r.state)&&actsFor(spec.screens[id],r,conns[id],p.role).length).map(r=>({id,r})));
+ const {can}=useCapabilities("operations",ids.flatMap(id=>Object.values(conns[id]?.rights??{})));
+ const todo=ids.flatMap(id=>(data[id]?.rows??[]).filter(r=>!spec.done.includes(r.state)&&!conns[id]?.settled?.includes(r.state)&&actsFor(spec.screens[id],r,conns[id],p.role,can).length).map(r=>({id,r})));
  const names=usePatientNames(todo.map(x=>x.r.patientRef));
  /** The form of this very item: on its register, or on the screen where its step runs. */
  const goTo=(id:string,r:Row)=>(conns[id]?.acts?null:conns[id]?.openAt?.(r))??pressHref(href(id),r.id);
@@ -504,7 +508,7 @@ function Settings(p:WorkspaceProps&{lang:Lang;w:Words}){
     {cur.rows.map(r=><div key={r.k} className="su-row"><div><b>{pick(r.label,lang)}</b>{toggles[r.k]?.note&&<p className="fnote">{pick(toggles[r.k].note!,lang)}</p>}</div>
      {r.type==="lock"?<span className="su-lock">{w.alwaysOn}</span>
       :r.type==="toggle"&&toggles[r.k]?(()=>{const v=vals[r.k];const on=draft[r.k]??(typeof v==="object"?v.on:false);
-       return <label className="su-in"><input type="checkbox" role="switch" checked={on} disabled={typeof v!=="object"||busy||!canSet} aria-label={pick(r.label,lang)}
+       return <label className="su-in"><input type="checkbox" role="switch" checked={on} disabled={typeof v!=="object"||busy||!canSet||!!toggles[r.k].readOnly} aria-label={pick(r.label,lang)}
         onChange={e=>{const x=e.currentTarget.checked;setDraft(d=>({...d,[r.k]:x}));}}/>{v==="failed"?<b>{w.settingsNone}</b>:v===undefined?<b>…</b>:null}</label>;})()
       :r.type==="chips"?<div className="su-chips">{(r.chips??[]).map(c=><span key={c[0]}>{pick(c,lang)}<button type="button" disabled aria-label={(lang==="fr"?"Retirer ":"Remove ")+pick(c,lang)} title={w.chipsOff}>×</button></span>)}</div>
       :<div className="su-in"><input type="text" disabled value="" placeholder={w.settingsNone} aria-label={pick(r.label,lang)}/>{r.unit&&<b>{pick(r.unit,lang)}</b>}</div>}</div>)}

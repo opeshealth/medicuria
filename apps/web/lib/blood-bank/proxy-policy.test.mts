@@ -20,6 +20,11 @@ test("emergency release and its review (V1334) are explicit",()=>{
  }
  assert.equal(policy("POST","request-emergency-close/"+id),false);
 });
+test("what a request form may offer is read, never written",()=>{
+ assert.equal(policy("GET","request-options"),true);
+ assert.equal(policy("POST","request-options"),false);
+ assert.equal(upstreamRoute("request-options"),"/api/v1/operations/M15/requests/options");
+});
 test("request filters are checked",()=>{
  assert.equal(scopedQuery("GET",new URLSearchParams({status:"REQUESTED",patientRef:id}))?.toString(),"status=REQUESTED&patientRef="+id);
  assert.equal(scopedQuery("GET",new URLSearchParams({status:"DONE"})),null);

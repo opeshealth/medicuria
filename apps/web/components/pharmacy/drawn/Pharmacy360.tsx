@@ -13,6 +13,7 @@ import {screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import {stateLabel} from "../../../lib/clinical/server-message";
 import {useCurrencyCode} from "../../../lib/facility-currency";
+import {amountText,useCurrencyNames} from "../../../lib/currency-names";
 import {css} from "./dw-classes";
 import {NotConnected} from "./NotConnected";
 import {readBatchCost,showMoney,type BatchCost} from "../../../lib/pharmacy/batch-cost";
@@ -119,12 +120,13 @@ const HEAD_TABS:[SK,LucideIcon,Pair][]=[["money",Coins,["Balance and payments","
 /** `accounts`: the viewer holds the head-of-pharmacy permission (pharmacy.stock.approve), checked on the server by the page that renders this. */
 type SupplyRead={sup:Row|null;orders:Row[];receipts:Row[];invoices:Row[];returns:Row[];payments:Row[];docs:Row[];contracts:Row[]}|"denied"|"failed"|null;
 const money=(minor:unknown,cur:unknown,lang:Lang,fallback:string|null)=>{const n=Number(minor);const c=s(cur)||fallback||"";if(minor===null||minor===undefined||!Number.isFinite(n)||!c)return "—";
- try{const f=new Intl.NumberFormat(lang,{style:"currency",currency:c});const d=f.resolvedOptions().maximumFractionDigits??0;return f.format(n/Math.pow(10,d));}catch{return String(n);}};
+ return amountText(n,c,lang);};
 /**
  * One supplier: orders, deliveries, invoices, returns, documents and contracts from procurement. Payments are read only for people who may see the
  * accounts.
  */
 export function SupplierProfilePage({supplier,lang,accounts=false}:{supplier:string;lang:Lang;accounts?:boolean}){
+ useCurrencyNames();
  const [t,setT]=useState<SK>("info");const say=(en:string,fr:string)=>lang==="fr"?fr:en;const p=(x:Pair)=>lang==="fr"?x[1]:x[0];
  const [read,setRead]=useState<SupplyRead>(null);const cur=useCurrencyCode();useFacilityProfile();
  useEffect(()=>{let live=true;setRead(null);(async()=>{const {call,OperationsError}=await import("../../../lib/facility-configuration/api");

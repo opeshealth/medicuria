@@ -5,7 +5,9 @@ import {useState} from "react";
 import {ActionButton,ActionError,Badge,FailureView,Loading,Notice,fmtTime,styles,toneFor,useLoad,useRl} from "./ui";
 import {call} from "../../lib/reliability/client";
 import type {Failure} from "../../lib/reliability/client";
+import {errorKey} from "../../lib/reliability/i18n";
 import type {Key} from "../../lib/reliability/i18n";
+import {WhyDialog} from "../facility-configuration/control-panel/parts";
 import {bytes} from "./ServerPanel";
 
 type LastCopy={outcome:string;detail:string|null;copiedAt:string}|null;
@@ -14,16 +16,27 @@ type Archive={path:string|null;connected:boolean;freeBytes:number|null;totalByte
 type View={archive:Archive;destinations:Dest[]};
 const ICON:Record<Dest["kind"],LucideIcon>={LOCAL_DISK:HardDrive,NETWORK_SHARE:Network,OFFSITE:Globe};
 
-/** M40-S03: where backups are stored, how much room is left, when each place last received a copy; turn a place on or off and copy now. The server checks the IT permission and refuses a place that is not connected. */
+/** M40-S03: where backups are stored, how much room is left, when each place last received a copy; turn a place on or off (off with a reason, kept in the audit record) and copy now. The server checks the IT permission and refuses a place that is not connected. */
 export function Destinations({refreshKey}:{refreshKey:number}){
  const {t,lang}=useRl();
  const v=useLoad<View>(s=>call<View>("GET","backup-destinations",{signal:s}),[refreshKey]);
  const [fail,setFail]=useState<Failure|null>(null);const [msg,setMsg]=useState<string|null>(null);const [busy,setBusy]=useState(false);
+ const [off,setOff]=useState<Dest|null>(null);
+ const tr=(en:string,fr:string)=>lang==="fr"?fr:en;
  const run=async(path:string,body:unknown,ok:(d:Record<string,unknown>)=>string)=>{
   setBusy(true);setFail(null);setMsg(null);
   const r=await call<Record<string,unknown>>("POST",path,{body});
   setBusy(false);
   if(r.ok){setMsg(ok(r.data));v.reload();}else setFail(r);
+ };
+ /** Turns a place off with its reason. What the server refuses is said in the window, which stays open. */
+ const turnOff=async(d:Dest,why:string):Promise<string|void>=>{
+  setFail(null);setMsg(null);
+  const r=await call("POST",`backup-destinations/${d.key}/choice`,{body:{enabled:false,reason:why}});
+  v.reload();
+  if(r.ok){setMsg(t("bd.off"));return;}
+  const key=errorKey(r.code);
+  return key==="err.generic"?t("err.generic",{code:r.code.replace(/[_.\-]+/g," ")}):t(key);
  };
  if(v.phase==="loading"&&!v.data)return <Loading/>;
  if(v.phase==="failed"||!v.data)return <FailureView failure={v.failure!} onRetry={v.reload}/>;
@@ -57,7 +70,7 @@ export function Destinations({refreshKey}:{refreshKey:number}){
     </dl>
     <div className={styles.actions}>
      {d.enabled
-      ?<ActionButton label={t("bd.turnOff")} icon={PowerOff} tone="secondary" busy={busy} onClick={()=>void run(`backup-destinations/${d.key}/choice`,{enabled:false},()=>t("bd.off"))}/>
+      ?<ActionButton label={t("bd.turnOff")} icon={PowerOff} tone="secondary" busy={busy} onClick={()=>setOff(d)}/>
       :<ActionButton label={t("bd.turnOn")} icon={Power} tone="secondary" busy={busy} reason={d.connected?null:t("bd.notConnected")} onClick={()=>void run(`backup-destinations/${d.key}/choice`,{enabled:true},()=>t("bd.on"))}/>}
      <ActionButton label={t("bd.copyNow")} icon={Copy} busy={busy} reason={d.connected?null:t("bd.notConnected")} onClick={()=>void run("backup-copies",{destination:d.key},r=>t("bd.copied",{n:Number(r.copied??0),p:Number(r.alreadyThere??0),f:Number(r.failed??0)}))}/>
     </div>
@@ -66,5 +79,8 @@ export function Destinations({refreshKey}:{refreshKey:number}){
   <p className={styles.hint}>{t("bd.auto")}</p>
   <ActionError failure={fail} onReload={v.reload}/>
   {msg&&<Notice>{msg}</Notice>}
+  <WhyDialog open={off!==null} title={tr("Stop the copies to this place?","Arrêter les copies vers cet emplacement ?")} locale={lang} icon={FolderSync} danger confirm={t("bd.turnOff")} onClose={()=>setOff(null)} send={async why=>off?turnOff(off,why):undefined}>
+   <p>{off?.label}. {tr("New backups will no longer be copied there. The copies already there stay.","Les nouvelles sauvegardes n’y seront plus copiées. Les copies déjà présentes restent.")}</p>
+  </WhyDialog>
  </section>;
 }

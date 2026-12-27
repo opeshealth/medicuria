@@ -22,6 +22,7 @@ import {ChevronRight,ArrowLeftRight,Ban,BarChart3,Calendar,CircleCheck,Clipboard
 import {SOURCES,fullLists,imagingState,type MedicationOrder,type Result} from "../../../lib/dashboards/doctor.mjs";
 import {LAB_ORDER_STATUSES} from "../../../lib/dashboards/diagnostics.mjs";
 import {rowFacts} from "../../../lib/consultation/queue-row-words.mjs";
+import {useModuleOn} from "../../../lib/app-shell/viewer-access";
 import {stateLabel} from "../../../lib/clinical/server-message";
 import {screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
@@ -36,9 +37,9 @@ import {HoldMedicineDrawer,TransfusionCheckDrawer} from "./drawn/DoctorOrderForm
 import {TransfusionRequestDrawer,type BloodRequest} from "./drawn/TransfusionRequestForm";
 import {ReturnedCard,productWords,useReturnedWork} from "./ReturnedWork";
 import {useCurrentStaff} from "../../app-shell/CurrentStaff";
-import {CountRows,DrawnChart,DrawnCharts,drawnMore,shownPhase,useJsonRead,type ReadPhase} from "./DrawnMore";
+import {CountRows,DrawnChart,DrawnCharts,NotConnected,drawnMore,shownPhase,useJsonRead,type ReadPhase} from "./DrawnMore";
 import {PageMore,type MoreItem} from "./PageMore";
-import {STEP_WORDS,progressOf,text,useDesk,type Kind as DeskKind} from "./desk";
+import {STEP_WORDS,deskUnreadWords,progressOf,text,useDesk,type Kind as DeskKind} from "./desk";
 import {OrderPanel,type Order} from "./drawn/OrderPanel";
 import {OrderForPatient,type OrderKind} from "./drawn/OrderForPatient";
 import {Drawer,Steps,Pill as StatePill,useToast,type Icon} from "./drawn/Kit";
@@ -158,7 +159,7 @@ export function OrdersPage({lang:asked}:{lang?:Lang}){
  const [ordering,setOrdering]=useState<{kind?:OrderKind;patient?:string;orderId?:string}|null>(null);
  /** The patient of the blood request to make again; "" asks for the patient. */
  const [bloodFor,setBloodFor]=useState("");
- const [toast,say]=useToast(),desk=useDesk();
+ const [toast,say]=useToast(),desk=useDesk(),blood=useModuleOn("M15"),medicines=useModuleOn("M08");
  const [again,setAgain]=useState(0);
  // Every minute, not every half: this page reads some ten lists. Never behind an open form or order.
  useAutoRefresh(()=>setAgain(n=>n+1),!form&&!chosen&&!ordering,60_000);
@@ -220,8 +221,9 @@ export function OrdersPage({lang:asked}:{lang?:Lang}){
  const newOrder:OrderKind|null=sidebar.includes(screenPath("M08-S03"))?"rx":sidebar.includes(screenPath("M11-S02"))?"lab":null;
  const progress=[...new Set(orders.map(stepWord))].map(w=>({key:w,label:w,value:orders.filter(o=>stepWord(o)===w).length}));
  // The four extra buttons: under More in the page head, or as buttons beside it when the hospital sets it (doctorDesk.orderButtons).
- const extras:MoreItem[]=[{key:"hold",icon:Ban,label:t.hold,onClick:()=>setForm("hold")},{key:"tx",icon:Droplets,label:t.check,onClick:()=>setForm("tx")},
-  {key:"req",icon:Droplets,label:t.transfuse,onClick:()=>setForm("req")},{key:"bank",icon:Send,label:t.toBank,href:screenPath("M15-S03")}];
+ // A step of a module the hospital switched off is not offered.
+ const extras:MoreItem[]=[...(medicines?[{key:"hold",icon:Ban,label:t.hold,onClick:()=>setForm("hold")}]:[]),...(blood?[{key:"tx",icon:Droplets,label:t.check,onClick:()=>setForm("tx")},
+  {key:"req",icon:Droplets,label:t.transfuse,onClick:()=>setForm("req")},{key:"bank",icon:Send,label:t.toBank,href:screenPath("M15-S03")}]:[])];
  const inHead=desk.orderButtons==="PAGE_HEAD",units:MoreItem={key:"units",icon:Droplet,label:t.unitsTitle,onClick:()=>setForm("units")};
  // The panel follows the list: after a change it shows the row as it was read again.
  const opened=chosen?[...orders,...found].find(o=>o.key===chosen)??null:null;
@@ -230,8 +232,9 @@ export function OrdersPage({lang:asked}:{lang?:Lang}){
    actions={<>{newOrder&&<button type="button" className={"button-primary "+drawn.headAction} aria-haspopup="dialog" onClick={()=>setOrdering({kind:newOrder})}><Plus aria-hidden="true"/>{t.newOrder}</button>}
     {inHead&&extras.map(({key,icon:I=ChevronRight,label,onClick,href})=>href?<Link key={key} className={"button-secondary "+drawn.headMinor} href={href} prefetch={false}><I aria-hidden="true"/>{label}</Link>
      :<button key={key} type="button" className={"button-secondary "+drawn.headMinor} onClick={onClick}><I aria-hidden="true"/>{label}</button>)}
-    <PageMore items={inHead?[units]:[...extras,units]} screens={ORDER_SCREENS} lang={lang}/></>}/>
+    <PageMore items={[...(inHead?[]:extras),...(blood?[units]:[])]} screens={ORDER_SCREENS} lang={lang}/></>}/>
   {toast}
+  {desk.unread&&<NotConnected>{deskUnreadWords(lang)}</NotConnected>}
   {form==="units"&&<Drawer title={t.unitsTitle} width={860} lang={lang} onClose={()=>setForm(null)}><BloodUnits lang={lang}/></Drawer>}
   {opened&&!form&&<OrderPanel key={opened.key} lang={lang} order={{...opened,dispense:dispenses[opened.id]??null}} what={what(opened)} who={who[opened.patientId]} mine={!!me&&opened.by?.toLowerCase()===me} desk={desk}
    onClose={()=>setChosen(null)} onChanged={m=>{setChosen(null);say(m);setAgain(n=>n+1);}} onOrderBlood={()=>{setBloodFor(opened.patientId);setChosen(null);setForm("req");}}

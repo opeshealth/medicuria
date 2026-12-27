@@ -15,7 +15,7 @@ import { Chip, Field, SectionTitle, useAnnounce } from '../../../src/doctor/ui';
 import { idempotencyKey } from '../../../src/medicuria/gateway';
 import { P, useCan } from '../../../src/medicuria/permissions';
 import {
-  allowedActions, CODE_RE, issuedProofs, referralAction, referralDetail, referralHistory,
+  allowedActions, CODE_RE, issuedProofs, mayAnswerReferrals, referralAction, referralDetail, referralHistory,
   type IssuedProof, type ProofKind, type ReferralAction, type ReferralDetail, type Transition,
 } from '../../../src/referrals/api';
 import { referralError, serviceCode, useReferralText } from '../../../src/referrals/text';
@@ -37,9 +37,13 @@ export default function ReferralScreen() {
   const { palette } = useA11y();
   const announce = useAnnounce();
   const mayAuthorize = useCan(P.referralAuthorize), writes = useCan(P.referralCreate), sends = useCan(P.referralSend);
+  // The hospital may leave the answer to the referral office; until the setting is read the steps show, and the service decides.
+  const [answers, setAnswers] = useState(true);
+  useEffect(() => { let live = true; void mayAnswerReferrals().then((yes) => { if (live) setAnswers(yes); }); return () => { live = false; }; }, [id]);
+  const reviews = useCan(P.referralReview) && answers;
   const grants: Record<ReferralAction, boolean> = {
     // Whoever writes and sends referrals may also authorize their own, unless the hospital asks for a second person; the service decides.
-    authorize: mayAuthorize || (writes && sends), send: sends, accept: useCan(P.referralReview), reject: useCan(P.referralReview),
+    authorize: mayAuthorize || (writes && sends), send: sends, accept: reviews, reject: reviews,
     attend: useCan(P.referralAttend), cancel: useCan(P.referralCancel), withdraw: useCan(P.referralWithdraw), reopen: writes,
   };
   const [d, setD] = useState<ReferralDetail | null>(null);
@@ -156,6 +160,7 @@ export default function ReferralScreen() {
             </View>
           )}
           {['DRAFT', 'AUTHORIZED'].includes(d.status) ? <AppText variant="secondary" color={palette.slate}>{t.independent}</AppText> : null}
+          {!answers && d.status === 'SENT' ? <AppText variant="secondary" color={palette.slate}>{t.answerOffice}</AppText> : null}
           {['ACCEPTED', 'ATTENDED'].includes(d.status) ? <AppText variant="secondary" color={palette.slate}>{t.closeWeb}</AppText> : null}
           {step ? (
             <View style={{ gap: space(3), marginTop: space(3) }}>

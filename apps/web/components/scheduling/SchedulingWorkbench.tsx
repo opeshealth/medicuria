@@ -1,7 +1,9 @@
 "use client";
 /** Appointments: free times, booking, the day's list, the waiting list and resources. The patient's reference is never kept in the page
    address, and a retried booking does not book twice. */
-import {facilityToday} from "../../lib/facility-profile";
+import {facilityToday,useFacilityProfile} from "../../lib/facility-profile";
+import {showDateTime} from "../../lib/facility-format";
+import {useModuleOn} from "../../lib/app-shell/viewer-access";
 import {stayOpen} from "../../lib/ui/forget-on-new-person";
 import {DateInput} from "../ui/DateInput";
 import {uuidV4} from "../../lib/uuid";
@@ -246,6 +248,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
  const [selected,setSelected]=useState<Row|null>(null);
  const [busy,setBusy]=useState(false);
  const [facility,setFacility]=useState<Facility>({configured:false});
+ const hospital=useFacilityProfile(),arrivals=useModuleOn("M03");
  const [open,setOpen]=useState<Open|null>(null);
  const [alternatives,setAlternatives]=useState<Open|null>(null),[altNote,setAltNote]=useState("");
  const [links,setLinks]=useState<LinkView|null>(null);
@@ -327,12 +330,8 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
   void confirmAccessible(t.leave,lang).then(ok=>{if(ok){setDirty(false);if(href)window.location.assign(href);}});
  };
  const zone=facility.configured?facility.timeZone:undefined;
- /** Day first and the 24-hour clock in both languages: plain "en" would write 12/28/2026, 11:40:00 AM. */
- const clockLang=lang==="fr"?"fr-FR":"en-GB",WHEN={day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"} as const;
- const when=(iso:string)=>{
-  try{return new Date(iso).toLocaleString(clockLang,{...WHEN,...(zone?{timeZone:zone}:{})});}
-  catch{return new Date(iso).toLocaleString(clockLang,WHEN);}
- };
+ /** In the date and time format of the hospital profile, on the clock of the diary. */
+ const when=(iso:string)=>showDateTime(iso,hospital.values,{noZone:true},zone??hospital.timeZone);
  const hourOf=(iso:string)=>{
   try{
    const s=new Date(iso).toLocaleTimeString("en-GB",{hour:"2-digit",hour12:false,...(zone?{timeZone:zone}:{})});
@@ -344,10 +343,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
   try{return new Intl.DateTimeFormat("en-CA",{year:"numeric",month:"2-digit",day:"2-digit",...(zone?{timeZone:zone}:{})}).format(new Date(iso));}
   catch{return iso.slice(0,10);}
  };
- const hhmm=(iso:string)=>{
-  try{return new Date(iso).toLocaleTimeString(clockLang,{hour:"2-digit",minute:"2-digit",...(zone?{timeZone:zone}:{})});}
-  catch{return iso.slice(11,16);}
- };
+ const hhmm=(iso:string)=>showDateTime(iso,hospital.values,{noZone:true,part:"time"},zone??hospital.timeZone);
  /** A local day (YYYY-MM-DD) in words, for example "Thu 10 Dec 2026". */
  const dayWords=(isoDay:string)=>{
   try{return new Date(isoDay+"T12:00:00Z").toLocaleDateString(lang,{weekday:"short",day:"numeric",month:"short",year:"numeric",timeZone:"UTC"});}
@@ -873,7 +869,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
     {selected.patient_ref&&["CONFIRMED","ARRIVED","FULFILLED"].includes(selected.status)&&<section className={styles.section} aria-labelledby="ap-next">
      <h3 id="ap-next"><ArrowRight aria-hidden="true"/>{t.nextClinical}</h3>
      <div className={styles.actions}>
-      <Link className="button-secondary" href={screenPath("M03-S01")} onClick={e=>{guard(e);if(!e.defaultPrevented&&selected.patient_ref)setPatientHandoff(selected.patient_ref);}}><Activity aria-hidden="true"/>{t.sendTriage}</Link>
+      {arrivals&&<Link className="button-secondary" href={screenPath("M03-S01")} onClick={e=>{guard(e);if(!e.defaultPrevented&&selected.patient_ref)setPatientHandoff(selected.patient_ref);}}><Activity aria-hidden="true"/>{t.sendTriage}</Link>}
       <Link className="button-secondary" href={screenPath("M04-S01")} onClick={e=>{guard(e);if(!e.defaultPrevented&&selected.patient_ref)setPatientHandoff(selected.patient_ref);}}><Stethoscope aria-hidden="true"/>{t.openEncounter}</Link>
       <Link className="button-secondary" href={screenPath("M05-S01")} onClick={e=>{guard(e);if(!e.defaultPrevented&&selected.patient_ref)setPatientHandoff(selected.patient_ref);}}><FolderOpen aria-hidden="true"/>{t.openChart}</Link>
      </div>

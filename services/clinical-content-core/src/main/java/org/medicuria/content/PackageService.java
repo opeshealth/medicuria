@@ -214,7 +214,8 @@ public class PackageService {
    else if("POLICY".equals(role))right=rightFor(a,Perm.REVIEW_POLICY,Perm.REVIEW_POLICY_SHARED);
    else throw new Violation("invalid_role");
    if(r.reason()==null||r.reason().isBlank()||r.reason().length()>500)throw new Violation("reason_required");
-   if(r.validForDays()<1||r.validForDays()>365)throw new Violation("invalid_validity");
+   // The hospital's own limit (m30.governance.approvalMaxDays); a year is the most the approval table takes.
+   if(r.validForDays()<1||r.validForDays()>Math.min(365,GovernanceService.approvalMaxDays(db)))throw new Violation("invalid_validity");
    Map<String,Object> p=lock(id,r.expectedVersion());
    if(!"IN_REVIEW".equals(p.get("status")))throw new Violation("invalid_transition");
    if(a.id().equals(p.get("authorId")))throw new Violation("reviewer_must_be_independent");

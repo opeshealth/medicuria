@@ -127,7 +127,7 @@ export function qualityPage(w:Director){
     {one&&incidentPill(one)}
     {/* The acting director reads incidents; only the director holds the right to assign and close them. */}
     {one&&one.status!=="CLOSED"&&role!=="acting"&&<><Btn icon={UserCog} label={tr("Assign","Confier")} onClick={form_("assign")}/>
-     <Btn primary icon={Check} label={tr("Close incident","Clore")} why={one.reportedByMe?tr("Another person closes your own report.","Une autre personne clôt votre propre signalement.")
+     <Btn primary icon={Check} label={tr("Close incident","Clore")} why={one.reportedByMe&&!one.ownCloseAllowed?tr("Another person closes your own report.","Une autre personne clôt votre propre signalement.")
       :one.assigneeId?undefined:tr("Assign it first.","Confiez-le d’abord.")}
       onClick={form_("closeInc")}/></>}
     <Btn icon={Printer} label={tr("Print","Imprimer")} disabled={!one}

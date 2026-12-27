@@ -651,7 +651,7 @@
       "post": {
         "operationId": "decideM14CssdCycle",
         "summary": "Release or fail",
-        "description": "CHECK to RELEASED or FAILED, by a person other than the one who started the cycle (enforced by the database, never a setting). RELEASE needs a passing indicator; its sets become STERILE until today plus the setting cssd_sterile_shelf_life_days, stamped on the cycle. FAIL needs a note and sends every set back to DIRTY. Permission: m14:readiness or m14:intraop.",
+        "description": "CHECK to RELEASED or FAILED, by a person other than the one who started the cycle, unless the hospital lets one person do both (setting cssd_release_needs_second_person = 0; the database checks the same, V1673). RELEASE needs a passing indicator; its sets become STERILE until today plus the setting cssd_sterile_shelf_life_days, stamped on the cycle. FAIL needs a note and sends every set back to DIRTY. Permission: m14:readiness or m14:intraop.",
         "security": [
           {
             "staffBearer": []

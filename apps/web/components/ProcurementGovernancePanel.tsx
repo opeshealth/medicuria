@@ -17,8 +17,8 @@ import {useIntentCall} from "../lib/operations/use-intent-call";
 
 type CodeRow={code:string;version:number;label_en:string;label_fr:string};
 type CodeSet={codeSet:string;field:string;configured:boolean;active:CodeRow[]};
-type CodeSets={sets:CodeSet[];versions:Row[];audit:Row[]};
-type Policy={minQuotes:number|null;activeVersion:number|null;versions:Row[];audit:Row[]};
+type CodeSets={sets:CodeSet[];versions:Row[];audit:Row[];/** The hospital lets the person who proposed also put it in force. */ownDecisionAllowed?:boolean};
+type Policy={minQuotes:number|null;activeVersion:number|null;versions:Row[];audit:Row[];ownDecisionAllowed?:boolean};
 const CODE=/^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/;
 const SETS=["URGENCY","DEPARTMENT","DELIVERY_NEED","PAYMENT_TERMS"];
 /** Names of the governed code lists in the screen language; a list added later is shown through the shared state names. */
@@ -66,7 +66,7 @@ function PolicySection({call:rawCall}:{call:Call}){
     const min=p.minQuotes.trim();
     await call(BASE+"policy",{method:"POST",body:{commandId:uuidV4(),reason:p.reason.trim(),minQuotes:min===""?null:whole(min)}});
     setP({minQuotes:"",reason:""});await load();
-   },t("m21g.proposed"));}}>
+   },t(policy?.ownDecisionAllowed?"m21g.proposedAlone":"m21g.proposed"));}}>
    <RequiredNote lang={lang}/>
    <FormSection legend={t("m21g.propose")} columns={2}>
     <Field label={t("m21g.minQuotes")} lang={lang}><input value={p.minQuotes} type="number" min={1} max={20} step={1} inputMode="numeric" onChange={e=>setP(o=>({...o,minQuotes:e.target.value}))}/></Field>
@@ -120,7 +120,7 @@ function CodeSetSection({call:rawCall}:{call:Call}){
     await call(BASE+"code-sets/"+p.codeSet+"/codes",{method:"POST",body:{commandId:uuidV4(),code:p.code.trim(),active:!p.retire,
      labelEn:p.labelEn.trim()||null,labelFr:p.labelFr.trim()||null,reason:p.reason.trim()}});
     setP(empty);await load();
-   },t("m21g.proposed"));}}>
+   },t(view?.ownDecisionAllowed?"m21g.proposedAlone":"m21g.proposed"));}}>
    <RequiredNote lang={lang}/>
    <FormSection legend={t("m21g.propose")} columns={2}>
     <Field label={t("m21g.set")} lang={lang} required><select value={p.codeSet} onChange={e=>setP(o=>({...o,codeSet:e.target.value}))}>{setOptions}</select></Field>

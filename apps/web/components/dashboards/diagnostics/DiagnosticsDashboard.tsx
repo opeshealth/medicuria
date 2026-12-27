@@ -322,6 +322,16 @@ function useWho(user?:string|null,person?:ShellPerson|null):Who{
 }
 
 /**
+ * The key of the line with today's date. The server may write another day than the hospital's (its own clock runs on UTC, so just after midnight it is still
+ * yesterday), and React keeps the server's text on such a line: a new key makes only this line afresh once in the browser, on the hospital's clock.
+ */
+function useDayKey():string{
+ const [inBrowser,setInBrowser]=useState(false);
+ useEffect(()=>{setInBrowser(true);},[]);
+ return inBrowser?"browser":"server";
+}
+
+/**
  * The owner's approved pharmacy drawing (D:\Medicuria-drawings\5-pharmacy.html, 13 December 2026, first screen "Dashboard"), element
  * for element: welcome card, four count cards, the prescription queue beside the patient and prescription details, then quick actions,
  * common medicines and stock alerts. Figures and rows come only from the pharmacy and stores reads; a drawn element with no read keeps
@@ -481,6 +491,7 @@ function PharmacyHome({reads,t,lang,now,who,readAt,round,refresh}:{reads:Reads;t
   };
   window.addEventListener("keydown",onKey);return()=>window.removeEventListener("keydown",onKey);
  },[]);
+ const dayKey=useDayKey();
  // The hospital's own day, "Saturday, 12 December 2026" as drawn; French writes no comma.
  const today=(()=>{const at=new Date(now),zone=facilityZone()??undefined,day=new Intl.DateTimeFormat(lang,{weekday:"long",timeZone:zone}).format(at),part=(o:Intl.DateTimeFormatOptions)=>new Intl.DateTimeFormat(lang,{...o,timeZone:zone}).format(at);
   return day+(fr?" ":", ")+[part({day:"numeric"}),part({month:"long"}),part({year:"numeric"})].join(" ");})();
@@ -513,7 +524,7 @@ function PharmacyHome({reads,t,lang,now,who,readAt,round,refresh}:{reads:Reads;t
   {!drawn.style&&(items.length>0||down>0)&&<Retry.Provider value={{refresh,lang}}><UrgentStrip role="pharmacy" reads={reads} t={t} now={now}/></Retry.Provider>}
   <div className={ph.phFit}><div className={ph.phCanvas} ref={drawn.ref} style={drawn.style}>
    <section className={ph.phWelcome} data-long={(who.name??p.title).length>15||jobLine.length>30?"":undefined} aria-label={w("Welcome","Bienvenue")}><span>{w("Welcome back,","Bon retour,")}</span><b title={who.name??p.title}>{who.name??p.title}</b>
-    <small title={jobLine}>{jobLine}</small><small suppressHydrationWarning>{today}</small></section>
+    <small title={jobLine}>{jobLine}</small><small key={dayKey} suppressHydrationWarning>{today}</small></section>
    <div className={ph.phKpis} data-kpi-row role="group" aria-label={p.kpis}>
     {stat(0,FileText,ph.phBlueBg,w("Prescription Queue","File des ordonnances"),qText,
      known(qPhase)?<><span className={ph.phRed}>{w(`${urgentCount} Urgent`,`${urgentCount} urgentes`)}</span>{w(` · ${normalCount} Normal · ${counselCount} couns.`,` · ${normalCount} normales · ${counselCount} cons.`)}</>:stateFor(qPhase,t)?.message,g.queue)}
@@ -760,6 +771,7 @@ function LabHome({reads,t,lang,now,who,round}:{reads:Reads;t:T;lang:Lang;now:num
  const viewAll=(screen:string)=>link(screen,w("View All","Tout voir"),("link "+lab.lhLink));
  const benchPhase=combinedPhase(reads,["bench"]);
  // Today against yesterday up to the same hour, in the hospital's day (GET day-figures). A refused or failed read keeps the counts of the lists.
+ const dayKey=useDayKey();
  const [day,setDay]=useState<{today?:Record<string,number>;previousDay?:Record<string,number>;late?:number}|null>(null);
  useEffect(()=>{let live=true;void bff<NonNullable<typeof day>>("lab","GET","day-figures").then(r=>{if(live&&r.ok)setDay(r.data);});return()=>{live=false;};},[round]);
  // Register Sample creates a laboratory request, so it is offered only to who may order one, or enter the paper request of an outside doctor.
@@ -825,7 +837,7 @@ function LabHome({reads,t,lang,now,who,round}:{reads:Reads;t:T;lang:Lang;now:num
   <div className={lab.lhCanvas} ref={drawn.ref} style={drawn.style}>
   <section className={lab.lhWelcome}><span>{w("Welcome back,","Bon retour,")}</span><strong ref={fit.ref} style={fit.style} data-fit={fit.wrap?"wrap":undefined}>{who.name??l.title}</strong>
    <small>{[who.job?(lang==="fr"?frenchRoleTitle(who.job)??who.job:who.job):who.name?l.title:null,departmentName(who.department,lang)??facility.name].filter(Boolean).join("  |  ")}</small>
-   <small suppressHydrationWarning><IconCalendar aria-hidden="true"/>{new Date(now).toLocaleDateString(fr?"fr-FR":"en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:facilityZone()??undefined})}</small></section>
+   <small key={dayKey} suppressHydrationWarning><IconCalendar aria-hidden="true"/>{new Date(now).toLocaleDateString(fr?"fr-FR":"en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:facilityZone()??undefined})}</small></section>
   {kpis.map((k,i)=>{const I=k.icon,to=target(k.to);
    const body=<><span className={lab.lhKpiIcon+" "+k.tone}><I aria-hidden="true"/></span><span className={lab.lhKpiText}><span>{k.title}</span><strong>{k.n===null?"—":k.n}</strong><small>{k.sub}</small></span>
     {/* The drawn trend beside the figure: no read gives yesterday's figure, so the place shows a dash, never a made-up percentage. */}
@@ -1064,7 +1076,7 @@ function BloodPanels({reads,t,lang,now}:{reads:Reads;t:T;lang:Lang;now:number}){
       {key:"unit",label:c.unit,render:r=><span className={styles.mono}>{show(r.unitRef)}</span>},
       {key:"group",label:c.group,render:r=><strong>{show(r.groupCode)}</strong>},
       {key:"request",label:c.request,render:r=>show(r.reservation?.requestRef)},
-      {key:"reservation",label:c.reservation,render:r=>show(r.reservation?.status)},
+      {key:"reservation",label:c.reservation,render:r=>r.reservation?.holdEnded===true?<Badge tone="warning">{fr?"Réservation terminée":"Reservation ended"}</Badge>:show(r.reservation?.status)},
       {key:"expires",label:c.expires,render:expires},
       {key:"act",label:fr?"Délivrance":"Issue / Match",render:r=><div className={styles.rowActions}>
        <RowChip screen={g.issue} onNavigate={()=>handOffUnit(g.issue,r.unitId)} variant="primary">{fr?"Délivrer":"Issue unit"}<ArrowRight aria-hidden="true"/></RowChip>

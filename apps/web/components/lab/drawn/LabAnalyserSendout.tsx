@@ -8,7 +8,7 @@
  */
 import {shownPatientNumber} from "../../../lib/registry/patient-number.mjs";
 import {DateInput} from "../../ui/DateInput";
-import {useState,type ReactNode} from "react";
+import {useEffect,useState,type ReactNode} from "react";
 import {Check,CheckCheck,Eye,FileInput,Filter,Link2,List,Plus,Printer,RefreshCw,Truck,X} from "lucide-react";
 import {DualPreview,type PreviewContent} from "../../drawn-support/DualPreview";
 import {useCurrencyCode} from "../../../lib/facility-currency";
@@ -18,7 +18,7 @@ import {plainCode} from "../lab-text";
 import {dispatchBatch} from "../../../lib/lab/row-words";
 import {facilityDayOf,useFacilityProfile} from "../../../lib/facility-profile";
 import {criticalGap} from "../../../lib/lab/critical-check.mjs";
-import {DrawnTable,EmptyLine,ReadLine} from "../lab-drawn-bits";
+import {DrawnTable,EmptyLine,ReadLine,readLabSettings} from "../lab-drawn-bits";
 import {NotConnected} from "./NotConnected";
 import {staffName} from "../../notes/use-staff-names";
 import {useStaffNames} from "../lab-kit";
@@ -30,13 +30,13 @@ const WORDS={
   anNone:"The laboratory service does not list analyser results waiting for review. A result from a machine reaches the patient record only through the service.",
   anCols:["Received","Analyser","Sample","Patient","Values","Machine note","State"],anEmpty:"No analyser result is waiting for review.",anFailed:"The analyser results could not be read. This does not mean there are none.",anLabel:"Analyser results",review:"Review",log:"Connection log",printList:"Print worklist of analyser results",
   soTabs:["All","To send","Sent","Result received","Reviewed"],soCols:["N°","Patient","Test","Outside laboratory","Result due","State"],soLabel:"Tests sent to outside laboratories",
-  soNone:"The laboratory service has no record of tests sent to outside laboratories.",soNew:"New send-out",soFailed:"The send-outs could not be read. This does not mean there are none.",soEmpty:"No send-out in this list.",labsFailed:"The outside laboratories could not be read.",labsEmpty:"No outside laboratory is registered yet. Add one; another person approves it.",
+  soNone:"The laboratory service has no record of tests sent to outside laboratories.",soNew:"New send-out",soFailed:"The send-outs could not be read. This does not mean there are none.",soEmpty:"No send-out in this list.",labsFailed:"The outside laboratories could not be read.",labsEmpty:"No outside laboratory is registered yet. Add one.",labsSecond:"Another person approves each new laboratory before it is used.",labsAlone:"The person who adds a laboratory may also approve it.",
   labsTitle:"Outside laboratories",labsCols:["Name","Does","Telephone"],labsNone:"The laboratory service keeps no list of the hospital's outside laboratories.",labsAdd:"Add a laboratory",logCols:["Time","Analyser","Message"],steps:"Steps for one result (not connected)",logNone:"The laboratory service does not keep a log of analyser connections."},
  fr:{later:"Pas encore disponible",
   anNone:"Le service du laboratoire ne liste pas les résultats d’automate à vérifier. Un résultat d’appareil n’entre dans le dossier du patient que par le service.",
   anCols:["Reçu","Automate","Échantillon","Patient","Valeurs","Note de l’appareil","État"],anEmpty:"Aucun résultat d’automate n’attend de vérification.",anFailed:"Les résultats des automates n’ont pas pu être lus. Cela ne veut pas dire qu’il n’y en a pas.",anLabel:"Résultats des automates",review:"Vérifier",log:"Journal de connexion",printList:"Imprimer la liste des résultats d’automate",
   soTabs:["Toutes","À envoyer","Envoyées","Résultat reçu","Vérifiées"],soCols:["N°","Patient","Analyse","Laboratoire extérieur","Résultat attendu","État"],soLabel:"Analyses envoyées à des laboratoires extérieurs",
-  soNone:"Le service du laboratoire n’a aucun enregistrement des analyses envoyées à l’extérieur.",soNew:"Nouvel envoi",soFailed:"Les envois n’ont pas pu être lus. Cela ne veut pas dire qu’il n’y en a pas.",soEmpty:"Aucun envoi dans cette liste.",labsFailed:"Les laboratoires extérieurs n’ont pas pu être lus.",labsEmpty:"Aucun laboratoire extérieur enregistré. Ajoutez-en un ; une autre personne l’approuve.",
+  soNone:"Le service du laboratoire n’a aucun enregistrement des analyses envoyées à l’extérieur.",soNew:"Nouvel envoi",soFailed:"Les envois n’ont pas pu être lus. Cela ne veut pas dire qu’il n’y en a pas.",soEmpty:"Aucun envoi dans cette liste.",labsFailed:"Les laboratoires extérieurs n’ont pas pu être lus.",labsEmpty:"Aucun laboratoire extérieur enregistré. Ajoutez-en un.",labsSecond:"Une autre personne approuve chaque nouveau laboratoire avant son utilisation.",labsAlone:"La personne qui ajoute un laboratoire peut aussi l’approuver.",
   labsTitle:"Laboratoires extérieurs",labsCols:["Nom","Fait","Téléphone"],labsNone:"Le service du laboratoire ne tient aucune liste des laboratoires extérieurs de l’hôpital.",labsAdd:"Ajouter un laboratoire",logCols:["Heure","Automate","Message"],steps:"Étapes pour un résultat (non connecté)",logNone:"Le service du laboratoire ne tient pas de journal des connexions des automates."},
 };
 
@@ -145,7 +145,7 @@ function UnmatchedMessages({lang,onMatched}:{lang:"en"|"fr";onMatched:()=>void})
   {cur&&!rejecting&&<LiveDialog lang={lang} title={AN_DLG.match!.title[i]} save={AN_DLG.match!.save![i]} busy={busy} onSave={()=>void save()} onClose={()=>setCur(null)}>
    <Fld id="an-ms" label={fr?"Échantillon":"Sample"}><input id="an-ms" className={f.in} maxLength={64} autoComplete="off" value={sample} onChange={e=>setSample(e.target.value)}/></Fld>
    <Fld id="an-mh" label={fr?"Comment vérifié":"How you checked"}><input id="an-mh" className={f.in} maxLength={300} value={how} onChange={e=>setHow(e.target.value)}/></Fld>
-   <p>{fr?"Une autre personne valide ensuite le résultat.":"Another person then validates the result."}</p>
+   <p>{fr?"Le résultat attend ensuite la validation.":"The result then waits for validation."}</p>
    {err&&<p role="alert">{err}</p>}</LiveDialog>}</>;
 }
 
@@ -190,7 +190,7 @@ export function AnalyserResults(){
    {mode==="reject"&&<Fld id="an-why" label={i?"Motif":"Reason"}><select id="an-why" className={f.in} value={af.why} onChange={e=>setAf({...af,why:e.target.value})}><option value="">—</option>{AN_DLG.reject!.fields![0]!.options!.map(o=><option key={o[0]} value={o[0]}>{o[i]}</option>)}</select></Fld>}
    <Fld id="an-c" label={i?"Commentaire":"Comment"}><input id="an-c" className={f.in} maxLength={250} value={af.c} onChange={e=>setAf({...af,c:e.target.value})}/></Fld>
    {mode==="accept"&&str(cur.interpretation).startsWith("CRITICAL")&&<Fld id="an-crit" label={AN_DLG.accept!.fields![1]![i?"fr":"en"]}><input id="an-crit" className={f.in} maxLength={200} value={af.crit} onChange={e=>setAf({...af,crit:e.target.value})}/></Fld>}
-   {mode==="accept"&&<p>{i?"Il attend ensuite la validation par une autre personne.":"It then waits for validation by another person."}</p>}
+   {mode==="accept"&&<p>{i?"Il attend ensuite la validation.":"It then waits for validation."}</p>}
    {err&&<p role="alert">{err}</p>}
   </LiveDialog>}
   <DualPreview content={pv} lang={l} onClose={()=>setPv(null)}/>
@@ -260,6 +260,9 @@ export function SentOutTests(){
  const [nf,setNf]=useState({order:"",test:"",code:"",lab:"",why:"",due:"",cost:""}),[lf,setLf]=useState({n:"",d:"",t:""});
  const [sf,setSf]=useState({who:"",temp:"",n:"",res:"",ref:"",ok:"",c:"",why:""}),[err,setErr]=useState("");
  const testNames=useTestNames();
+ // Hospital setting lab.outsideLabSecondPerson: the service refuses the proposer's own approval while it is on.
+ const [secondForLab,setSecondForLab]=useState(true);
+ useEffect(()=>{let live=true;void readLabSettings().then(r=>{if(live&&r)setSecondForLab(r.outsideLabSecondPerson!==false);});return()=>{live=false;};},[]);
  // Choosing the order writes its test, so it is not typed again; a test typed by hand is kept.
  const testsOf=(id:string)=>{const o=(orders.rows??[]).find(x=>str(x.orderId)===id);return o?testNames(o.testCodes).replace(/^—$/,"").slice(0,200):"";};
  // The test that goes out is chosen by its code: the answer then stands for that test and does not hold the others.
@@ -372,7 +375,7 @@ export function SentOutTests(){
    <td>{x.status==="PROPOSED"&&<button type="button" className={css.chip} disabled={busy} onClick={()=>void labAction(x,"approve")}><Check aria-hidden="true"/>{i?"Approuver":"Approve"}</button>}
     {x.status!=="INACTIVE"&&<button type="button" className={css.chip} disabled={busy} onClick={()=>void labAction(x,"retire")}><X aria-hidden="true"/>{i?"Ne plus utiliser":"Stop using"}</button>}</td>
   </tr>)}</DrawnTable>
-  <div className={css.bar} style={{margin:0}}><button type="button" className={css.chip} aria-haspopup="dialog" onClick={()=>{setErr("");setOpen("lab");}}><Plus aria-hidden="true"/>{w.labsAdd}</button></div></section>
+  <div className={css.bar} style={{margin:0}}><button type="button" className={css.chip} aria-haspopup="dialog" onClick={()=>{setErr("");setOpen("lab");}}><Plus aria-hidden="true"/>{w.labsAdd}</button><span className={css.hint}>{secondForLab?w.labsSecond:w.labsAlone}</span></div></section>
  </div>;
 }
 function PatientName({id}:{id:unknown}){return <>{usePatientLabel(id)||"—"}</>;}

@@ -18,7 +18,7 @@ function stage(r: Rec): { label: string; tone: Tone } {
   if (d === 'CONSUME_PENDING') return { label: 'Result unknown|Résultat inconnu', tone: 'bad' };
   if (d === 'DENIED') return { label: 'Refused at the check|Refusé au contrôle', tone: 'bad' };
   if (d === 'RESERVED') return { label: 'To prepare|À préparer', tone: 'info' };
-  if (d === 'PREPARED' || d === 'RELEASE_REQUESTED') return { label: 'Waiting for the second check|En attente de second contrôle', tone: 'warn' };
+  if (d === 'PREPARED' || d === 'RELEASE_REQUESTED') return { label: 'Check before giving|À contrôler avant remise', tone: 'warn' };
   if (d === 'AUTHORIZED') return { label: 'Ready to hand over|Prêt à remettre', tone: 'ok' };
   return n(r.suppliedQuantity) > 0 ? { label: 'Part given|Remis en partie', tone: 'info' } : { label: 'To check|À vérifier', tone: 'info' };
 }
@@ -117,7 +117,7 @@ const QUEUE_ACTIONS: NonNullable<ScreenMap[string]['rowActions']> = {
 // ---------------------------------------------------------------- dispensing steps
 
 const STEP: Record<string, { label: string; tone: Tone; tag: string }> = {
-  RESERVED: { label: 'To prepare|À préparer', tone: 'info', tag: 'To prepare' }, PREPARED: { label: 'Second check|Double contrôle', tone: 'warn', tag: 'Second check' }, RELEASE_REQUESTED: { label: 'Second check|Double contrôle', tone: 'warn', tag: 'Second check' },
+  RESERVED: { label: 'To prepare|À préparer', tone: 'info', tag: 'To prepare' }, PREPARED: { label: 'Check before giving|À contrôler avant remise', tone: 'warn', tag: 'Second check' }, RELEASE_REQUESTED: { label: 'Check before giving|À contrôler avant remise', tone: 'warn', tag: 'Second check' },
   AUTHORIZED: { label: 'Ready|Prête', tone: 'ok', tag: 'Ready' }, HANDED_OVER: { label: 'Handed over|Remise', tone: 'plain', tag: 'Handed over' }, RECONCILED: { label: 'Handed over|Remise', tone: 'plain', tag: 'Handed over' }, RESERVATION_RELEASED: { label: 'Not prepared, back in stock|Non préparée, remise en stock', tone: 'plain', tag: 'Exceptions' },
   CONSUME_PENDING: { label: 'Result unknown|Résultat inconnu', tone: 'bad', tag: 'Exceptions' }, DENIED: { label: 'Refused at the check|Refusé au contrôle', tone: 'bad', tag: 'Exceptions' },
 };

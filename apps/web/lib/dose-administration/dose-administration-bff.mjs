@@ -40,7 +40,8 @@ export const VERBS=Object.freeze({
  // Unused CORRECTION attestations by other people for one dose, picked by the witness's name.
  correctionWitnesses:{method:"GET",subject:"dose",cap:"medication:correct",path:id=>A+"/"+id+"/correction-witnesses"},
  // Identity methods and reason codes of the ACTIVE governed policy, with their reviewed wording.
- pickLists:{method:"GET",subject:"none",cap:"medication:read",path:()=>P+"/medication-administration-pick-lists"},
+ // "or": the people who propose or approve these lists read them too; no dose and no patient opens with it.
+ pickLists:{method:"GET",subject:"none",cap:"medication:read",or:["medication:policy:propose","medication:policy:approve"],path:()=>P+"/medication-administration-pick-lists"},
  // Drawing 21: unwitnessed corrections nobody has countersigned yet (V1060), and the countersignature of one by a different person.
  countersignQueue:{method:"GET",subject:"none",cap:"medication:read",path:()=>P+"/medication-correction-countersigns"},
  countersign:{method:"POST",upstreamMethod:"POST",subject:"correction",cap:"medication:witness",path:id=>P+"/medication-correction-countersigns/"+id},
@@ -92,10 +93,10 @@ export function parseBody(verb,v){
    return Object.freeze({...b});
   }
   case "administer":{
-   const b=closed(v,["commandId","doseId","patientId","orderVersion","safetyRevision","medication","doseValue","unit","route","occurredAt","entryMode"],["checkId","site","witnessAttestationId","lateReasonCode","downtimeRef","batchNumber","productExpiry","rate","painScore","wastedAmount","comment","suppliedBy"]);
+   const b=closed(v,["commandId","doseId","patientId","orderVersion","safetyRevision","medication","doseValue","unit","route","occurredAt","entryMode"],["checkId","site","witnessAttestationId","lateReasonCode","downtimeRef","batchNumber","productExpiry","rate","painScore","wastedAmount","comment","suppliedBy","detailsAsked","notKnownReason"]);
    if(!b||!id(b.commandId)||!id(b.doseId)||!id(b.patientId)||!version(b.orderVersion)||!version(b.safetyRevision)||!given(b)||!when(b.occurredAt)||!ENTRY_MODES.includes(b.entryMode))return null;
    if(!opt(b,"checkId",id)||!opt(b,"site",coded)||!opt(b,"witnessAttestationId",id)||!opt(b,"lateReasonCode",reason)||!opt(b,"downtimeRef",ref))return null;
-   if(!opt(b,"batchNumber",text(64))||!opt(b,"productExpiry",x=>typeof x==="string"&&EXPIRY.test(x))||!opt(b,"rate",text(60))||!opt(b,"painScore",x=>Number.isInteger(x)&&x>=0&&x<=10)||!opt(b,"wastedAmount",text(60))||!opt(b,"comment",text(500))||!opt(b,"suppliedBy",x=>["HOSPITAL","FAMILY"].includes(x)))return null;
+   if(!opt(b,"batchNumber",text(64))||!opt(b,"productExpiry",x=>typeof x==="string"&&EXPIRY.test(x))||!opt(b,"rate",text(60))||!opt(b,"painScore",x=>Number.isInteger(x)&&x>=0&&x<=10)||!opt(b,"wastedAmount",text(60))||!opt(b,"comment",text(500))||!opt(b,"suppliedBy",x=>["HOSPITAL","FAMILY"].includes(x))||!opt(b,"detailsAsked",x=>typeof x==="boolean")||!opt(b,"notKnownReason",x=>text(200)(x)&&x.trim().length>2))return null;
    if((b.entryMode==="DOWNTIME")!==(b.downtimeRef!==undefined)||(b.entryMode==="REALTIME")!==(b.lateReasonCode===undefined))return null;
    return Object.freeze({...b});
   }
@@ -225,7 +226,7 @@ export async function handleDoseAdministrationRequest(request,verb,subjectId,bod
   if(!m)return problem(400,"invalid_request");
   ifMatch=Number(m[1]);
  }
- const scope=await admission(request,{...options,env,capability:spec.cap});
+ const scope=await admission(request,{...options,env,capability:[spec.cap,...(spec.or??[])]});
  if(scope.error)return scope.error;
  if(spec.pinProof){
   const checked=await bedsideWitnessBody(body,scope.staff.actorId,env,scope.fetcher);

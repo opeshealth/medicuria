@@ -14,6 +14,7 @@ import {rowFacts,waitPhrase} from "../../../../lib/consultation/queue-row-words.
 import {queueAcuity} from "../../../../lib/dashboards/doctor.mjs";
 import {stateLabel} from "../../../../lib/clinical/server-message";
 import {showDate,showTime} from "../../../../lib/facility-profile";
+import {useModuleOn} from "../../../../lib/app-shell/viewer-access";
 import {useStaffDirectory} from "../../../../lib/hr/staff-directory";
 import {INCIDENT_CATEGORIES,INCIDENT_SEVERITIES,incidentNo} from "../../../../lib/nursing/incidents";
 import {documentNo,useDocumentTitles} from "../../../../lib/clinical-documents/own-documents";
@@ -101,7 +102,7 @@ export type SheetInput={data:ReportData;type:ReportType;figures:readonly Figure[
 export function ReportSheet({input,lang,innerRef}:{input:SheetInput;lang:Lang;innerRef?:Ref<HTMLDivElement>}){
  const {data:d,type,figures,periodWords,check,number,checkQr}=input;
  const t:W=TEXT[lang],head=usePrintLetterhead(lang),directory=useStaffDirectory();
- const kept:readonly SectionKey[]=REPORT_TYPES.find(x=>x[0]===type)![3];
+ const booking=useModuleOn("M02"),kept:readonly SectionKey[]=REPORT_TYPES.find(x=>x[0]===type)![3].filter(k=>booking||k!=="follow"); // no follow-ups while appointments are switched off
  const typeName=REPORT_TYPES.find(x=>x[0]===type)![lang==="fr"?2:1];
  const me=directory.find(d.me);
  const drafts=d.drafts.rows;

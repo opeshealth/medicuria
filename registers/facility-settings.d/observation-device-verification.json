@@ -17,11 +17,12 @@
   "table": "observation_device_verification_settings",
   "state": "working",
   "clinical": true,
-  "helpEn": "When on, a reading taken from a device waits for a second person to verify it before it counts. Changed on the Records and corrections settings page, with a reason.",
-  "helpFr": "Si activé, une mesure prise par un appareil attend qu'une seconde personne la vérifie avant de compter. Se modifie dans les réglages Dossiers et corrections, avec un motif."
+  "helpEn": "On: a reading sent by a device counts after a second person checked it. Off: it counts at once.",
+  "helpFr": "Activé : une mesure envoyée par un appareil compte après le contrôle d’une seconde personne. Désactivé : elle compte aussitôt."
  },
  {
   "key": "observation.device_verification.second_person",
+  "approval": "two-person",
   "module": "M06",
   "labelEn": "A change of the device-reading rule needs a second person",
   "labelFr": "Le changement de la règle des mesures d'appareils exige une seconde personne",
@@ -38,7 +39,7 @@
   "table": "observation_device_verification_approval_mode",
   "state": "working",
   "clinical": false,
-  "helpEn": "When on, the Save button of Records and corrections settings becomes Send for approval and another administrator must approve the change.",
-  "helpFr": "Si activé, le bouton Enregistrer des réglages Dossiers et corrections devient Envoyer pour approbation et un autre administrateur doit approuver le changement."
+  "helpEn": "On: a change of that rule waits for another administrator. Off: it applies at once.",
+  "helpFr": "Activé : une modification de cette règle attend un autre administrateur. Désactivé : elle s’applique aussitôt."
  }
 ]

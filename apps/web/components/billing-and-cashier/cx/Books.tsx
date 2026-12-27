@@ -24,6 +24,8 @@ import type {Act,Col} from "./Kit";
 import {isCashAccount,isRequest,listOf,moneyAccounts,numv,sentOrSaved,stateWord,str,useAccountMissing,useFmt,useGet,usePaged,useStartView,useTenders} from "./data";
 import type {Row as R} from "./data";
 import {expenseState as st,oneList,sameBill,stillOwed} from "../../../lib/billing-and-cashier/receipt-state";
+import {agesOf,owedByAge,ageLabels} from "../../../lib/billing-and-cashier/hospital-choices";
+import {useModuleOn} from "../../../lib/app-shell/viewer-access";
 import {refusal} from "./CashierDesk";
 import {usePrint} from "./Preview";
 import {useW} from "./words";
@@ -294,13 +296,17 @@ export function Ledger(){
 /* ------------------------------------------------------------------ Expenses */
 /** The drawn Claims page (catalogue screen M20-S05). */
 const CLAIMS_PAGE="/workforce/insurance/claim-submission-and-adjudication";
-const band=(e:R)=>{const d=str(e.dueDate);if(!d||str(e.status)==="PAID")return "Not due";const days=Math.floor((Date.now()-new Date(d).getTime())/86400000);return days<=0?"Not due":days<=30?"1–30 days":days<=60?"31–60 days":"Over 60 days";};
+/** Which age of the hospital's list (setting supplier_ageing_days) an unpaid bill has reached: 0 not due yet, then one number per age, the last one open. */
+const bandOf=(e:R,limits:number[])=>{const d=str(e.dueDate);if(!d||str(e.status)==="PAID")return 0;const days=Math.floor((Date.now()-new Date(d).getTime())/86400000);if(days<=0)return 0;const i=limits.findIndex(x=>days<=x);return i<0?limits.length+1:i+1;};
 export function Expenses(){
- const w=useW();const f=useFmt();const {digits,lang}=useBilling();const flow=useBillingFlow();const toast=useToast();const tenders=useTenders();const pr=usePrint();const setting=useSetting();
+ const w=useW();const f=useFmt();const {digits,lang}=useBilling();const flow=useBillingFlow();const toast=useToast();const tenders=useTenders();const pr=usePrint();const setting=useSetting();const claimsOn=useModuleOn("M20");
  const noPrint=flow.can("m19:print")?undefined:w("Your job does not print these papers.");
  const [tick,setTick]=useState(0);const [open,setOpen]=useState<string|null>(null);const [sel,setSel]=useState<string|null>(null);
  // A bill is booked as owed to the supplier when it is approved, unless the hospital switched that off: then the account is not needed.
  const missing=useAccountMissing("SUPPLIER_PAYABLE"),noSupplier=numv(setting("expense_accrual_on_approve"))===1?missing:undefined;
+ // The ages of the supplier bills are the hospital's; 30 and 60 days until the setting is read.
+ const agesSet=setting("supplier_ageing_days"),limits=Array.isArray(agesSet)&&agesSet.length?agesSet.map(Number):[30,60];
+ const bands=[w("Not due"),...ageLabels(limits,lang==="fr",1)],band=(e:R)=>bands[bandOf(e,limits)];
  const startView=useStartView();
  const list=usePaged("expenses",{},[tick],200);
  // Every bill still to be paid is read apart, so that the ages and the duplicate check never lose the oldest ones.
@@ -330,18 +336,18 @@ export function Expenses(){
      ...(setting("expense_vat_rate_bp")!=null?{vatMode:o.vat==="rate"?"STANDARD":o.vat==="custom"?"CUSTOM":"EXEMPT"}:{}),currency:cur}});
     if(!r.ok)return refusal(w,r.code);twice.current="";done(w("Saved"));return "";}}};
  const cols:Col<R>[]=[{t:w("Bill"),f:e=><b>{str(e.voucherNumber)||str(e.billNumber)||str(e.expenseId).slice(0,8)}</b>},{t:w("Supplier"),f:e=><><b>{str(e.vendorName)}</b><small>{str(e.description)}</small></>,sort:e=>str(e.vendorName)},
-  {t:w("Due"),f:e=><>{f.day(e.dueDate)}<small>{w(band(e))}</small></>,sort:e=>str(e.dueDate)},{t:w("Amount"),num:true,f:e=>f.money(e.totalMinor,e.currency),sort:e=>numv(e.totalMinor)},{t:w("State"),f:e=><Badge s={st(e)}/>}];
+  {t:w("Due"),f:e=><>{f.day(e.dueDate)}<small>{band(e)}</small></>,sort:e=>str(e.dueDate)},{t:w("Amount"),num:true,f:e=>f.money(e.totalMinor,e.currency),sort:e=>numv(e.totalMinor)},{t:w("State"),f:e=><Badge s={st(e)}/>}];
  const openBills=owed.items.filter(stillOwed);const cut=owed.items.length>=READ_ALL;
  return <Page>
   <Head icon={<Wallet aria-hidden="true"/>} title={w("Expenses")} sub={w("Supplier bills: record, approve, pay")}><Actions items={[newBill]} open={open} setOpen={setOpen} onDone={done}/></Head>
-  <Kpis items={["Not due","1–30 days","31–60 days","Over 60 days"].map((b,k)=>({t:w(b),v:owed.failure||owed.loading&&!owed.items.length?"—":f.money(openBills.filter(e=>band(e)===b).reduce((s,e)=>s+numv(e.totalMinor),0),cur),icon:<CalendarClock/>,tone:k===3?"urg" as const:k?"warn" as const:undefined}))}/>
+  <Kpis items={bands.map((b,k)=>({t:b,v:owed.failure||owed.loading&&!owed.items.length?"—":f.money(openBills.filter(e=>bandOf(e,limits)===k).reduce((s,e)=>s+numv(e.totalMinor),0),cur),icon:<CalendarClock/>,tone:k===bands.length-1?"urg" as const:k?"warn" as const:undefined}))}/>
   {list.failure&&<Note tone="urg">{w("The billing service is not answering")}</Note>}
-  {cut&&<Note tone="warn">{w("There are more unpaid bills than this page adds up. The four amounts are not complete.")}</Note>}
+  {cut&&<Note tone="warn">{w("There are more unpaid bills than this page adds up. The amounts are not complete.")}</Note>}
   {/* "Supplier bills to approve" on Approvals opens the drafts only. */}
   <List key={startView} startChip={startView==="draft"?"Draft":undefined} label={w("Expenses")} rows={rows} more={list.more} cols={cols} rowKey={e=>str(e.expenseId)} search={e=>str(e.billNumber)+" "+str(e.vendorName)+" "+str(e.description)} chips={["Draft","Approved","Paid",...(rows.some(e=>st(e)==="Refused")?["Refused"]:[])].map(k=>({key:k,label:w(k)}))} chipOf={e=>[st(e)]}
    sel={sel} onSel={k=>{setSel(k);setOpen(null);}} empty={w("Nothing to show.")} panel={e=>{
-    const appr:Act={id:"appr",label:w("Approve"),icon:<CheckCheck aria-hidden="true"/>,kind:"p",disabled:e.recordedByMe===true?w("You recorded it: another person must approve"):!flow.can("m19:refund_approve")?w("Your job does not approve bills."):e.canApprove===false?w("Another person must give the second signature."):undefined,
-     form:{title:w("Approve"),ok:w("Approve"),disabled:noSupplier,info:noSupplier??w("Never your own expense."),fields:[{k:"c",label:w("Bill and delivery checked"),type:"check"}],
+    const appr:Act={id:"appr",label:w("Approve"),icon:<CheckCheck aria-hidden="true"/>,kind:"p",disabled:e.recordedByMe===true&&e.ownDecisionAllowed!==true?w("You recorded it: another person must approve"):!flow.can("m19:refund_approve")?w("Your job does not approve bills."):e.canApprove===false?w("Another person must give the second signature."):undefined,
+     form:{title:w("Approve"),ok:w("Approve"),disabled:noSupplier,info:noSupplier??(e.recordedByMe===true?w("You decide your own request: this hospital allows one person"):w("Never your own expense.")),fields:[{k:"c",label:w("Bill and delivery checked"),type:"check"}],
       run:async o=>{if(o.c!=="1")return w("Fill in:")+" "+w("Bill and delivery checked");const r=await call("POST","expenses/"+str(e.expenseId)+"/approve",{body:{}});if(!r.ok)return refusal(w,r.code);done(w("Saved"));return "";}}};
     // Above the hospital's limit two people sign: the first signature is its own step.
     const sign:Act={id:"signex",label:w("Sign first"),icon:<CheckCheck aria-hidden="true"/>,kind:"p",form:{title:w("Sign first"),ok:w("Sign first"),info:w("This amount needs two signatures. Another person approves it after you."),fields:[{k:"c",label:w("Bill and delivery checked"),type:"check"}],
@@ -352,14 +358,14 @@ export function Expenses(){
      form:{title:w("Record payment"),ok:w("Record and print voucher"),icon:<Printer aria-hidden="true"/>,fields:[{k:"how",label:w("Paid by"),type:"select",options:tenders.active.map(x=>({v:str(x.code),l:tenders.name(x.code)}))},{k:"ref",label:w("Reference"),type:"text"}],
       run:async o=>{const r=await call("POST","expenses/"+str(e.expenseId)+"/pay",{body:{tenderCode:o.how,paymentRef:o.ref.trim()}});if(!r.ok)return refusal(w,r.code);
        const p=await pr.print("print/expenses/"+str(e.expenseId),w("Payment voucher"));done(p?refusal(w,p):w("Saved"));return "";}}};
-    return <><h2>{str(e.vendorName)}</h2><KV rows={[[w("Number"),str(e.voucherNumber)||str(e.billNumber)||"—"],[w("For"),str(e.description)],[w("Amount"),f.money(e.totalMinor,e.currency)],[w("Due"),f.day(e.dueDate)||"—"],[w("Age"),w(band(e))],[w("Recorded by"),e.recordedByMe===true?w("You"):str(e.createdByName)||w("Another person")],[w("State"),<Badge key="s" s={st(e)}/>],...(str(e.refusalReason)?[[w("Why"),str(e.refusalReason)] as [string,string]]:[])]}/>
+    return <><h2>{str(e.vendorName)}</h2><KV rows={[[w("Number"),str(e.voucherNumber)||str(e.billNumber)||"—"],[w("For"),str(e.description)],[w("Amount"),f.money(e.totalMinor,e.currency)],[w("Due"),f.day(e.dueDate)||"—"],[w("Age"),band(e)],[w("Recorded by"),e.recordedByMe===true?w("You"):str(e.createdByName)||w("Another person")],[w("State"),<Badge key="s" s={st(e)}/>],...(str(e.refusalReason)?[[w("Why"),str(e.refusalReason)] as [string,string]]:[])]}/>
      <Actions items={[st(e)==="Draft"&&(e.canSign===true?sign:appr),e.canRefuse===true&&refuse,st(e)==="Approved"&&pay]} open={open} setOpen={setOpen} onDone={done}/>
      {st(e)==="Paid"&&<Row><Btn label={w("Print voucher")} icon={<Printer aria-hidden="true"/>} disabled={pr.busy||!!noPrint} reason={noPrint??w("Working…")} onClick={()=>void pr.print("print/expenses/"+str(e.expenseId),w("Payment voucher")).then(x=>{if(x)toast.fail(refusal(w,x));})}/></Row>}</>;}}/>
   <Card title={w("What patients and insurers owe, by age")}>{aging.failure?<Note tone="urg">{w("The billing service is not answering")}</Note>
-   :<table className="list-rows cx-tb"><caption className="sr">{w("What patients and insurers owe, by age")}</caption><thead><tr>{["Who","0–30 days","31–60","61–90","Over 90",""].map(h=><th key={h} scope="col">{h?w(h):<span className="sr">{w("Action")}</span>}</th>)}</tr></thead>
-    <tbody>{([["Patients",aging.data?.patientSummary],["Insurers",aging.data?.insurerSummary]] as [string,R|undefined][]).map(([n,x])=><tr key={n}><td data-l={w("Who")}>{w(n)}</td>
-     {([["0–30 days","d0_30"],["31–60","d31_60"],["61–90","d61_90"],["Over 90","d90p"]] as const).map(([h,k])=><td key={k} data-l={w(h)}>{x?f.money(x[k],aging.data?.currency):"—"}</td>)}
-     <td>{n==="Patients"?<Btn label={w("Collect")} icon={<Banknote aria-hidden="true"/>} onClick={()=>flow.go("reports")}/>:<Btn label={w("Collect")} icon={<Send aria-hidden="true"/>} onClick={()=>window.location.assign(CLAIMS_PAGE)}/>}</td></tr>)}</tbody></table>}</Card>
+   :<table className="list-rows cx-tb"><caption className="sr">{w("What patients and insurers owe, by age")}</caption><thead><tr>{[w("Who"),...agesOf(aging.data,lang==="fr"),""].map(h=><th key={h} scope="col">{h||<span className="sr">{w("Action")}</span>}</th>)}</tr></thead>
+    <tbody>{([["Patients",owedByAge(aging.data,"patientSummary")],["Insurers",owedByAge(aging.data,"insurerSummary")]] as [string,number[]|null][]).map(([n,x])=><tr key={n}><td data-l={w("Who")}>{w(n)}</td>
+     {agesOf(aging.data,lang==="fr").map((h,k)=><td key={h} data-l={h}>{x?f.money(x[k],aging.data?.currency):"—"}</td>)}
+     <td>{n==="Patients"?<Btn label={w("Collect")} icon={<Banknote aria-hidden="true"/>} onClick={()=>flow.go("reports")}/>:claimsOn&&<Btn label={w("Collect")} icon={<Send aria-hidden="true"/>} onClick={()=>window.location.assign(CLAIMS_PAGE)}/>}</td></tr>)}</tbody></table>}</Card>
   <Grid2 insight><Chart title={w("Bills by supplier")} sub={w("Amount")}><HBars rows={sumBy(rows,e=>str(e.vendorName),e=>numv(e.totalMinor))} fmt={n=>f.money(n,cur)} none={w("Nothing yet")}/></Chart>
    <Chart title={w("Bills by state")} sub={w("Amount")}><Donut rows={sumBy(rows,e=>w(st(e)),e=>numv(e.totalMinor))} label={w("Bills by state")} fmt={n=>f.money(n,cur)} short={n=>f.short(n,cur)} unit={cur} none={w("Nothing yet")}/></Chart></Grid2>
   {pr.node}{toast.node}

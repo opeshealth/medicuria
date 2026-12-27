@@ -67,6 +67,8 @@ export type SettingToggle={
   pending?:{id:string;on:boolean;reason:string}|null}|{ok:false;status:number;error:string}>;
  write:(on:boolean,version:number,reason:string,key:string)=>Promise<ActResult>;
  decide?:(proposalId:string,approve:boolean)=>Promise<ActResult>;
+ /** Shown here, changed in the control panel. */
+ readOnly?:boolean;
  /** A plain statement shown under the row (for example what the setting does not do yet). */
  note?:Both;
 };
@@ -100,8 +102,13 @@ export type Conn={
  noReason?:readonly string[];
  /** Steps whose own press is the whole of it: they run at once when they ask nothing. */
  quick?:readonly string[];
+ /** Steps drawn for a second person that the hospital may let one person do. True only when its setting was read and says so; the form then drops the
+  * sentence about another person. Keyed by step id. */
+ alone?:Record<string,()=>Promise<boolean>>;
  /** Office steps whose button is itself the confirmation: no extra tick. Never a safety, signature, identity or second-person step. */
  plain?:readonly string[];
+ /** Steps that need a second person only where the hospital chose it (control panel): the form says so instead of promising a refusal. */
+ secondBySetting?:readonly string[];
  /** Where a new record is really made, when that is a page of its own and not the drawn form. */
  createHref?:string;
  /** Steps the service has and the drawing lacks; they follow the drawn ones. */
@@ -109,6 +116,9 @@ export type Conn={
  /** Present: a step is offered only to the jobs that may take it, from the drawing's "by" list or, by step id, from here. Without it every step is
   * offered and the service decides. */
  jobs?:Record<string,readonly string[]>;
+ /** By step id: the right of the operations service a step needs. A step the person is known not to hold is not offered to them; while that is not
+  * known it is, and the service decides. */
+ rights?:Record<string,string>;
  /** Another page of the same work, always offered on the list. */
  also?:{label:Both;href:string};
  /** Why the register cannot be read yet. */

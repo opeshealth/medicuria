@@ -4,6 +4,7 @@
  */
 import { useCallback, useMemo } from 'react';
 import { usePermissions } from '../medicuria/permissions';
+import { moduleIsOff, needsOff } from '../medicuria/modulesOff';
 import { useSession, type StaffRole } from '../shell/session';
 import { staffMenu } from '../shell/routes';
 import { buttonsOf, leadTo, type Button } from './buttons';
@@ -23,8 +24,14 @@ const REG20_NEEDS: Record<string, Needs> = {
 
 export type Who = { desk: string | null; role: StaffRole | null; job?: string | null; held: readonly string[]; /** A reviewer: offered "Switch role". */ switches?: boolean };
 
+/** Pages that only show or make gate records, without a right of their own on the list: nothing is left of them without human resources. */
+const GATE_PAGES = new Set(['r20-gate', 'w-gate-code']);
+/** The hospital switched off what this page or button works with; said instead of "not your job". */
+export const switchedOff = (desk: string, id: string, needs?: Needs): boolean =>
+  (GATE_PAGES.has(id) && moduleIsOff('M24')) || needsOff(REG20_NEEDS[id] ?? wireOf(desk, id)?.needs) || needsOff(needs);
+
 /** The person's job may open this page. */
-export const pageAllowed = (desk: string, id: string, held: readonly string[]): boolean => mayUse(REG20_NEEDS[id] ?? wireOf(desk, id)?.needs, held);
+export const pageAllowed = (desk: string, id: string, held: readonly string[]): boolean => !(GATE_PAGES.has(id) && moduleIsOff('M24')) && mayUse(REG20_NEEDS[id] ?? wireOf(desk, id)?.needs, held);
 
 const ROLES: StaffRole[] = ['doctor', 'nurse', 'ward_nurse', 'lab', 'radiologist', 'sonographer', 'pediatrician', 'obstetrician', 'pharmacist', 'cashier', 'security', 'admin'];
 let known: Set<string> | null = null;

@@ -55,6 +55,19 @@ class WitnessJobsTest {
     assertFalse(jobs.eligible(line("jobnurse", NURSE, "")));
   }
 
+  /** V444: the choice on the settings page comes before the installed list; a choice that cannot be read is never a yes. */
+  @Test void theChoiceOfTheSettingsPageComesFirst() throws Exception {
+    var file = List.of(line("jobdoctor", CASHIER, "x-clinical=note.sign"));
+    String[] own = {null};
+    var jobs = new WitnessJobs(null, List.of(p -> WitnessJobs.lineOf(file, p))).chosenBy(() -> own[0]);
+    assertTrue(jobs.mayWitness(CASHIER), "nobody chose: as installed");
+    own[0] = "jobnurse,jobpharmacist";
+    assertFalse(jobs.mayWitness(CASHIER));
+    assertThrows(java.sql.SQLException.class, () -> new WitnessJobs(null, List.of()).chosenBy(() -> { throw new java.sql.SQLException("down"); }).mayWitness(CASHIER));
+    for (String bad : List.of("", " , ", "jobcashier", "jobnurse,jobcashier", "JOB_NURSE")) assertThrows(AdminSettingsStore.Refused.class, () -> AdminSettingsStore.check("wit", bad), bad);
+    assertEquals("jobdoctor,jobnurse", AdminSettingsStore.check("wit", "jobnurse, jobdoctor"));
+  }
+
   @Test void aJobThatCannotBeReadIsNeverAYes() {
     var jobs = new WitnessJobs(null, List.of(p -> { throw new java.sql.SQLException("down"); }));
     assertThrows(java.sql.SQLException.class, () -> jobs.mayWitness(NURSE));

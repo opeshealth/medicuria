@@ -23,7 +23,7 @@ test("the public route forwards no cookie or header of the visitor and is cached
  const r=read("apps/web/app/api/public/hospital-identity/route.ts");
  // The read is shared with the sign-in page since 22 December 2026 (lib/patient-portal/read-public-identity.ts); both files are checked.
  const shared=read("apps/web/lib/patient-portal/read-public-identity.ts");
- assert.ok(r.includes("readPublicIdentity(")&&r.includes("max-age=300"));
+ assert.ok(r.includes("readPublicIdentity(")&&r.includes("max-age=60"));
  assert.ok(shared.includes('"/api/v1/operations/public/hospital-identity"')&&shared.includes("publicIdentity("));
  for(const src of [r,shared])assert.ok(!/cookies\(|request\.headers|Authorization|searchParams/.test(src),"nothing of the request is forwarded");
  assert.ok(shared.includes('headers:{Accept:"application/json"}'),"the only header sent");

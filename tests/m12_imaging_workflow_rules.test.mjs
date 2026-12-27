@@ -43,7 +43,7 @@ test("settings form saves the rules only when the service returned them (an olde
 
 test("drawn forms carry the drawn titles and post to real routes",()=>{
  assert.ok(pages.includes('"Find a patient or order"')&&pages.includes('"Name, patient number or order number"'));
- assert.ok(extras.includes('"Image system connection"')&&/post\("config",\{kind:"PACS_CONNECTION",key:"default",content\}\)/.test(extras));
+ assert.ok(extras.includes('"Image system connection"')&&/post\("config",made\.body\)/.test(extras)&&/kind:"PACS_CONNECTION",key:"default",content/.test(read("apps/web/lib/facility-configuration/medicine-settings.ts")));
  assert.ok(!/Africa\/Douala/.test(extras),"time zone comes from the facility profile");
  assert.ok(pages.includes('"Draft a configuration version"'));
  assert.ok(read("apps/web/components/imaging-drawn/imaging-drawn-text.ts").includes('recordMovement:"Record use, wastage or count"'));

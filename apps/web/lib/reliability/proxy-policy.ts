@@ -2,7 +2,7 @@
 // Service registration, health signals, telemetry ingestion and backup recording are machine-to-machine and are NOT reachable from a browser.
 const uuid = "[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[1-8][a-fA-F0-9]{3}-[89aAbB][a-fA-F0-9]{3}-[a-fA-F0-9]{12}";
 const re = (p: string) => new RegExp("^" + p + "$");
-const GET_ROUTES = ["health-board", "incidents", `incidents/${uuid}`, "backups", `backups/${uuid}`, "wal-continuity", "recoveries", `recoveries/${uuid}`, "recovery-measurements", "telemetry/events", "telemetry/access-log", "backup-policies", "backup-posture", "posture-alarms", "facility-settings", "backup-schedule", "restore-requests", "failover", "server-health", "backup-destinations", "interruptions",
+const GET_ROUTES = ["health-board", "incidents", `incidents/${uuid}`, "backups", `backups/${uuid}`, "wal-continuity", "recoveries", `recoveries/${uuid}`, "recovery-measurements", "telemetry/events", "telemetry/access-log", "backup-policies", "backup-posture", "posture-alarms", "facility-settings", "facility-settings/history", "backup-schedule", `backup-runs/${uuid}`, "restore-requests", "failover", "server-health", "backup-destinations", "interruptions",
  // V609 support requests: any member of staff files one and reads their own
  "support-requests/mine"].map(re);
 const POST_ROUTES = [
@@ -21,7 +21,10 @@ export function isSafeSegments(parts: unknown): parts is string[] {
  return Array.isArray(parts) && parts.length >= 1 && parts.length <= 3 &&
   parts.every(p => typeof p === "string" && p.length > 0 && p.length <= 80 && !p.includes("%") && !p.includes(".."));
 }
-const QUERY_KEYS = new Set(["status", "kind", "page", "size", "baseBackupId", "targetLsn", "correlationId", "serviceKey", "level", "from", "to"]);
+const QUERY_KEYS = new Set(["status", "kind", "page", "size", "baseBackupId", "targetLsn", "correlationId", "serviceKey", "level", "from", "to",
+ // The history of the settings: a period, a person and a page.
+ "staff", "offset", "limit"
+]);
 export function safeQuery(search: URLSearchParams): URLSearchParams | null {
  const out = new URLSearchParams();
  for (const [k, v] of search.entries()) {

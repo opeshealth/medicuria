@@ -4,6 +4,7 @@ import java.util.*;
 import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.stereotype.Service;
 import org.medicuria.operations.domain.OperationWorkflow;
+import org.medicuria.operations.api.FacilitySettingValues;
 import org.medicuria.operations.billing.BillingCore.Cmd;
 
 /**
@@ -93,9 +94,11 @@ public class BillingConfigService {
    default->Body.of(raw,"code","kind","requiresGateway","ledgerAccountCode");
   };
   String req=BillingCore.fingerprint("config.create:"+kindName,"body",new TreeMap<>(raw));
+  Object sentBasis=raw.get("basisRef");
+  boolean noBasis=PRICES.equals(kindName)&&(sentBasis==null||sentBasis instanceof String s&&(s.isBlank()||NO_BASIS.equals(s.strip())));
   return core.command(c,req,()->{
    // Owner decision 21 December 2026: the finance manager proposes (Propose new) only while finance_manager_may_propose_price is 1.
-   // Approval stays with another person: approve() refuses the creator (maker_checker_violation).
+   // Approval stays with another person: approve() refuses the creator (maker_checker_violation), except for a price when price_needs_second_person is 0.
    if(org.medicuria.operations.FacilitySettings.financeManagerRightOff(core.jdbc,a,"finance_manager_may_propose_price"))throw BillingException.denied("finance_manager_propose_off");
    Object key;
    switch(kindName){
@@ -130,7 +133,7 @@ public class BillingConfigService {
      core.jdbc.update("INSERT INTO medicuria_operations.m19_tariff_prices(cell_id,facility_id,price_id,charge_code,currency,unit_price_minor,effective_from,effective_until,basis_ref,created_by) "+
       "VALUES(?,?,?,?,?,?,?,?,?,?)",a.cell(),a.facility(),id,b.code("chargeCode"),b.currency("currency"),b.minor("unitPriceMinor"),
       java.sql.Timestamp.from(b.instant("effectiveFrom")),b.optInstant("effectiveUntil")==null?null:java.sql.Timestamp.from(b.optInstant("effectiveUntil")),
-      b.text("basisRef",160),a.actor());
+      noBasis?NO_BASIS:b.text("basisRef",160),a.actor());
     }
     case "clearance-policies"->{
      UUID id=UUID.randomUUID();key=id;
@@ -152,6 +155,9 @@ public class BillingConfigService {
    }
    UUID entity=key instanceof UUID u?u:UUID.nameUUIDFromBytes((kindName+"|"+key).getBytes());
    core.event(c,"CONFIG_"+k.table(),entity,"CREATED",null,"DRAFT",null,Map.of("kind",kindName,"key",String.valueOf(key)));
+   // The proposal is kept, because another person still decides it; the answer says that the hospital asks for the reference (tariff_basis_reference_required).
+   if(noBasis&&FacilitySettingValues.number(core.jdbc,a.cell(),a.facility(),"M19","tariff_basis_reference_required")==1)
+    return Map.<String,Object>of("kind",kindName,"key",String.valueOf(key),"status","DRAFT","warning","tariff_basis_missing");
    return Map.of("kind",kindName,"key",String.valueOf(key),"status","DRAFT");
   });
  }
@@ -172,7 +178,8 @@ public class BillingConfigService {
    Object keyVal=k.uuidKey()?uuid(key):key;
    Map<String,Object> row=load(a,k,keyVal);
    if(!"DRAFT".equals(row.get("status")))throw BillingException.conflict("invalid_state");
-   if(a.actor().equals(row.get("created_by")))throw BillingException.denied("maker_checker_violation");
+   boolean alone=a.actor().equals(row.get("created_by"));
+   if(alone&&!oneMayDecide(core,a,kindName))throw BillingException.denied("maker_checker_violation");
    switch(kindName){
     case "ledger-accounts","currencies","tax-rates"->{}
     // one policy applies at a time: the approved one replaces its predecessor in the same transaction
@@ -199,6 +206,7 @@ public class BillingConfigService {
     a.actor(),a.cell(),a.facility(),keyVal);
    UUID entity=keyVal instanceof UUID u?u:UUID.nameUUIDFromBytes((kindName+"|"+key).getBytes());
    core.event(c,"CONFIG_"+k.table(),entity,"APPROVED","DRAFT","ACTIVE",null,Map.of("kind",kindName,"key",key));
+   if(alone)core.event(c,"CONFIG_"+k.table(),entity,PRICES.equals(kindName)?"PRICE_DECIDED_WITHOUT_SECOND_PERSON":"BILLING_SETUP_DECIDED_WITHOUT_SECOND_PERSON","DRAFT","ACTIVE",null,Map.of("kind",kindName,"key",key));
    tellProposer(c,kindName,row,true,null);
    return Map.of("kind",kindName,"key",key,"status","ACTIVE");
   });
@@ -220,17 +228,32 @@ public class BillingConfigService {
    String from=String.valueOf(row.get("status"));boolean refused="DRAFT".equals(from);
    if(!refused&&!"ACTIVE".equals(from))throw BillingException.conflict("invalid_state");
    if(!refused&&(pricesOnly||reason!=null))throw BillingException.conflict("invalid_state");
-   if(refused&&pricesOnly&&a.actor().equals(row.get("created_by")))throw BillingException.denied("maker_checker_violation");
+   boolean ownPrice=refused&&PRICES.equals(kindName)&&a.actor().equals(row.get("created_by"));
+   if(ownPrice&&pricesOnly&&!oneMayDecide(core,a,kindName))throw BillingException.denied("maker_checker_violation");
    // A colleague may have decided in the meantime: the change applies only to the state that was read.
    if(core.jdbc.update("UPDATE medicuria_operations."+k.table()+" SET status='RETIRED',retired_at=clock_timestamp()"+(reason==null?"":",refusal_reason=?")+" WHERE cell_id=? AND facility_id=? AND "+k.keyCol()+"=? AND status=?",
     args(reason,a,keyVal,from))!=1)throw BillingException.conflict("invalid_state");
    UUID entity=keyVal instanceof UUID u?u:UUID.nameUUIDFromBytes((kindName+"|"+key).getBytes());
    core.event(c,"CONFIG_"+k.table(),entity,refused?"REFUSED":"RETIRED",from,"RETIRED",null,Map.of("kind",kindName,"key",key));
+   if(ownPrice)core.event(c,"CONFIG_"+k.table(),entity,"PRICE_DECIDED_WITHOUT_SECOND_PERSON",from,"RETIRED",null,Map.of("kind",kindName,"key",key));
    if(refused)tellProposer(c,kindName,row,false,reason);
    return Map.of("kind",kindName,"key",key,"status","RETIRED");
   });
  }
+ /** Recorded as the basis of a price proposed without an approved tariff reference (the web page sends the same words). */
+ private static final String NO_BASIS="New item";
  private static final String PRICES="tariff-prices";
+ /** The everyday lists whose second person is the hospital's choice (V1665), with the wording of the papers. Accounts, currencies, taxes and the payment rules with
+  *  the credit limit are not here: they always need another person. */
+ private static final Set<String> EVERYDAY=Set.of("charge-codes","tender-types","service-tariffs","print-templates");
+ /** Whether a list has a second-person setting at all; the answers of the others do not speak of one. */
+ static boolean hasChoice(String kindName){return PRICES.equals(kindName)||EVERYDAY.contains(kindName);}
+ /** The hospital's choice: the person who proposed may also decide, for a price (price_needs_second_person = 0, V1661) or for an everyday list
+  *  (billing_setup_needs_second_person = 0, V1665). PostgreSQL reads the same settings. Call inside the scoped transaction. */
+ static boolean oneMayDecide(BillingCore core,OperationWorkflow.Actor a,String kindName){
+  if(!hasChoice(kindName))return false;
+  return org.medicuria.operations.FacilitySettings.number(core.jdbc,a.cell(),a.facility(),"M19",PRICES.equals(kindName)?"price_needs_second_person":"billing_setup_needs_second_person")==0;
+ }
  /** Billing setup is decided with m19:config_approve; a price also with m19:price_approve, which opens nothing else. */
  private static void requireDecider(OperationWorkflow.Actor a,String kindName){
   if(!PRICES.equals(kindName)){a.require("m19:config_approve");return;}
@@ -268,8 +291,8 @@ public class BillingConfigService {
  /** Every entry of one kind of configuration, drafts and retired ones included, with whether the caller proposed it. Needs m19:read. */
  public List<Map<String,Object>> list(OperationWorkflow.Actor a,String kindName){
   Kind k=kind(kindName);a.require("m19:read");
-  return core.scoped(a,()->whole(core.jdbc.queryForList("SELECT * FROM medicuria_operations."+k.table()+" WHERE cell_id=? AND facility_id=? ORDER BY "+k.keyCol()+" LIMIT "+(WHOLE_LIST+1),
-   a.cell(),a.facility())).stream().map(r->{Map<String,Object> m=clean(r);m.put("proposedByMe",a.actor().equals(r.get("created_by")));return m;}).toList());
+  return core.scoped(a,()->{boolean own=oneMayDecide(core,a,kindName);return whole(core.jdbc.queryForList("SELECT * FROM medicuria_operations."+k.table()+" WHERE cell_id=? AND facility_id=? ORDER BY "+k.keyCol()+" LIMIT "+(WHOLE_LIST+1),
+   a.cell(),a.facility())).stream().map(r->{Map<String,Object> m=clean(r);m.put("proposedByMe",a.actor().equals(r.get("created_by")));if(hasChoice(kindName))m.put("ownDecisionAllowed",own);return m;}).toList();});
  }
  /**
   * The price list in force (active charge codes with their current active price), read-only. For m19:config_read (a configuration

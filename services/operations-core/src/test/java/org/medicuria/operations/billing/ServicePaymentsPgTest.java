@@ -78,6 +78,19 @@ final class ServicePaymentsPgTest {
    assertEquals(Map.of(),d.pay.waiting(d.theatre,"TRANSFUSION",asked));
   }
  }
+ /** A recorded transfer lets the service go on as shipped; a hospital that waits for the check gets "not paid" until a second person has done it. */
+ @Test void aServiceWaitsForTheCheckOfATransferOnlyWhenTheHospitalSaysSo(){
+  ready();
+  try(var d=new Desk()){
+   UUID test=d.service("LAB_TEST",0),bill=d.bill();
+   UUID paid=d.f.id(d.f.pay(d.f.cashierA,bill,"BANK",((Number)d.f.invoice(bill).get("patientDueMinor")).longValue(),"svc-1","externalRef","MOMO-1"),"paymentId");
+   assertEquals("PAID",d.state(test));
+   d.f.setting("services_accept_unverified_transfer",0);
+   assertEquals("NOT_PAID",d.state(test));
+   d.f.billing.clearance.verifyPayment(d.f.c(d.f.actor("m19:payment_verify")),paid,d.f.m("evidenceRef","bank statement line 7"));
+   assertEquals("PAID",d.state(test));
+  }
+ }
  /** The seconds before the service reaches the bill: no charge is not a payment. */
  @Test void aServiceThatIsNotOnTheBillYetIsHeld(){
   ready();

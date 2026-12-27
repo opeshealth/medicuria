@@ -114,6 +114,9 @@ public final class MaintenanceApi {
  @GetMapping("/reports/lifecycle")
  public List<Map<String,Object>> lifecycle(@AuthenticationPrincipal Jwt jwt){return service.lifecycleSummary(admission.requireAuthoritativeGrant(jwt));}
 
+ /** Who can be given a repair now: the people the step "assign" accepts. Accounts only; the page names them from the staff directory. */
+ @GetMapping("/technicians")
+ public List<Map<String,Object>> technicians(@AuthenticationPrincipal Jwt jwt){return service.technicians(admission.requireAuthoritativeGrant(jwt));}
  @GetMapping("/holds")
  public List<Map<String,Object>> holds(@RequestParam(defaultValue="true") boolean activeOnly,@RequestParam(defaultValue="100") int limit,@AuthenticationPrincipal Jwt jwt){
   return service.holds(admission.requireAuthoritativeGrant(jwt),activeOnly,limit);

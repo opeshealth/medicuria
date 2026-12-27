@@ -45,6 +45,8 @@ public final class MaternityJdbc {
  static void read(TrustedAccessContext a){
   if(!a.capabilities().contains("maternity:read")&&!a.capabilities().contains("maternity:write"))throw new Refused("permission_denied");
  }
+ /** The hospital's maternity settings and vaccine calendar hold no patient: whoever may change them (clinical:workflow_rules) reads them too. */
+ static void readRules(TrustedAccessContext a){if(!a.capabilities().contains("clinical:workflow_rules"))read(a);}
  static PreparedStatement ps(Connection c,String sql,Object... binds) throws SQLException {
   PreparedStatement s=c.prepareStatement(sql);s.setQueryTimeout(5);
   for(int i=0;i<binds.length;i++){Object b=binds[i];
@@ -106,7 +108,7 @@ public final class MaternityJdbc {
   return m;
  }
  public Map<String,Object> readSettings(TrustedAccessContext a){
-  read(a);return NursingDb.tx(connections.forActor(a),c->settingsBody(settings(c,a)));
+  readRules(a);return NursingDb.tx(connections.forActor(a),c->settingsBody(settings(c,a)));
  }
  /** Changes the fetal heart and contraction limits of the partograph. Needs clinical:workflow_rules. Writes a new version; readings already taken keep the version they were judged by. */
  public Result changeSettings(TrustedAccessContext a,UUID command,Long expectedVersion,int low,int high,int maxC,String reasonCode,Instant now){
@@ -143,7 +145,7 @@ public final class MaternityJdbc {
   return m;
  }
  public Map<String,Object> readPressureSettings(TrustedAccessContext a){
-  read(a);return NursingDb.tx(connections.forActor(a),c->pressureBody(pressureSettings(c,a)));
+  readRules(a);return NursingDb.tx(connections.forActor(a),c->pressureBody(pressureSettings(c,a)));
  }
  /** Changes the blood pressure limits. Needs clinical:workflow_rules. Writes a new version, like {@link #changeSettings}. */
  public Result changePressureSettings(TrustedAccessContext a,UUID command,Long expectedVersion,long systolicLow,long systolicHigh,long diastolicHigh,String reasonCode,Instant now){
@@ -703,7 +705,7 @@ public final class MaternityJdbc {
   Map<String,Object> m=new LinkedHashMap<>();m.put("version",s.version());m.put("bloodLossAlertMl",s.bloodLossAlertMl());return m;
  }
  public Map<String,Object> readBirthAlertSettings(TrustedAccessContext a){
-  read(a);return NursingDb.tx(connections.forActor(a),c->birthAlertBody(birthAlertSettings(c,a)));
+  readRules(a);return NursingDb.tx(connections.forActor(a),c->birthAlertBody(birthAlertSettings(c,a)));
  }
  /** Changes the blood loss that raises the mother alert. Needs clinical:workflow_rules. Writes a new version. */
  public Result changeBirthAlertSettings(TrustedAccessContext a,UUID command,Long expectedVersion,long bloodLossAlertMl,String reasonCode,Instant now){
@@ -735,7 +737,7 @@ public final class MaternityJdbc {
   Map<String,Object> m=new LinkedHashMap<>();m.put("version",s.version());m.put("singlePersonAllowed",s.singlePersonAllowed());return m;
  }
  public Map<String,Object> readNewbornSettings(TrustedAccessContext a){
-  read(a);return NursingDb.tx(connections.forActor(a),c->newbornSettingsBody(newbornSettings(c,a)));
+  readRules(a);return NursingDb.tx(connections.forActor(a),c->newbornSettingsBody(newbornSettings(c,a)));
  }
  /** Changes whether the person who checked the tag may also confirm the newborn record. Needs clinical:workflow_rules. Writes a new version. */
  public Result changeNewbornSettings(TrustedAccessContext a,UUID command,Long expectedVersion,boolean singlePersonAllowed,String reasonCode,Instant now){
@@ -745,8 +747,12 @@ public final class MaternityJdbc {
     if(r.next())return new Result(newbornSettingsBody(newbornSettings(c,a)),true);
    }
    try(PreparedStatement s=ps(c,"SELECT pg_advisory_xact_lock(hashtextextended(?,0))","maternity_newborn_settings:"+a.tenantId()+":"+a.facilityId())){s.execute();}
-   long cur=newbornSettings(c,a).version();
+   NewbornSettings held=newbornSettings(c,a);long cur=held.version();
    if(expectedVersion!=null&&cur!=expectedVersion)throw new Refused("version_conflict");
+   // Letting one person do both steps waits for another person, who makes the same change (V1590).
+   if(singlePersonAllowed&&!held.singlePersonAllowed()&&org.medicuria.workflowrules.WorkflowRules.choiceWaits(c,a,command,"maternity.newborn.confirm_single_person_allowed",cur,reasonCode,now)){
+    Map<String,Object> asked=newbornSettingsBody(held);asked.put("waiting",true);return new Result(asked,false);
+   }
    try(PreparedStatement s=ps(c,"INSERT INTO maternity_newborn_settings (tenant_id,facility_id,version,command_id,single_person_allowed,reason_code,authorization_ref,changed_by,changed_at) VALUES (?,?,?,?,?,?,?,?,?)",
      a.tenantId(),a.facilityId(),cur+1,command,singlePersonAllowed,reasonCode,authRef,a.actorId(),now)){s.executeUpdate();}
    event(c,a,"maternity_newborn_settings",new UUID(a.facilityId().getMostSignificantBits(),a.facilityId().getLeastSignificantBits()),cur+1,"newborn_settings_changed",command,"\"version\":"+(cur+1));

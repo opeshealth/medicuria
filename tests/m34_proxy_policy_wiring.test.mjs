@@ -10,7 +10,7 @@ const policy=readFileSync("apps/web/lib/audit/proxy-policy.ts","utf8");
 test("M34 proxy allow-lists provenance and hold endpoints strictly and never ingest",()=>{
  assert.match(policy,/subjects\/"\+uuid\+"\/provenance\$/);
  assert.match(policy,/retention\/holds\/"\+uuid\+"\/rescind\$/);
- assert.match(policy,/writers=\["activity\/people","exports","retention\/reviews","retention\/holds"\]/);
+ assert.match(policy,/writers=\["activity\/people","exports","retention\/reviews","retention\/holds","settings"\]/); // settings: how fresh each department's records must be; the service asks for m34:activity_all
  assert.ok(!policy.includes('"ingest"'));
  // The names question is the only writer under activity; nothing that receives audit records is reachable from a browser.
  for(const path of ["ingest","relay/departments","relay/sources","activity","activity/records"])assert.equal(allowed("POST",path),false,path);

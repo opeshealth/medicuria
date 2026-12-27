@@ -747,6 +747,16 @@ test("A sent referral to an outside hospital: no reminder; the reply is written,
  await page.close();
  serve({...referrals(),route:route(false)});page=await open();assert.ok(anyButton("Send a reminder"));assert.equal(anyButton(close),undefined);assert.equal(document.querySelector("#rs-reply"),null);await page.close();
 });
+test("Where the hospital leaves urgent, answer and close to the referral office, a doctor is told so and is not offered those steps",async()=>{
+ const row={id:R,patient_ref:P,recipient_facility:H,reason_code:"SPECIALIST_OPINION",status:"SENT",urgency:"ROUTINE",created_at:"2026-12-24T08:00:00Z",version:3},rest=referrals();
+ const {ReferralsPage}=real("apps/web/components/dashboards/doctor/pages/ReferralsPage.tsx");
+ for(const may of [true,false]){
+  serve({...rest,route:(p,m)=>/register-settings/.test(p)?{settings:[],mayEscalateAnswerClose:may}:/proxy\/page/.test(p)?{items:[row],nextCursor:null}:/proxy\/detail\//.test(p)?row:/proxy\/(notices|registers|received)/.test(p)?[]:rest.route(p,m)});
+  const page=await show(h(ReferralsPage,{lang:"en"}));await wait(400);await press([...document.querySelectorAll("table button")].find(b=>/^Open/.test(b.textContent.trim())));await wait(300);
+  assert.equal(!!anyButton("Make it urgent"),may);assert.equal(/the referral office makes a referral urgent/.test(document.body.textContent),!may);
+  assert.ok(anyButton("Send a reminder"),"a reminder stays");await page.close();
+ }
+});
 /** React ids hold characters a selector must escape. */
 function CSS_ID(id){return id.replace(/[^\w-]/g,c=>"\\"+c);}
 test("Portal: bills and a queue number that no service supplies are said plainly, never as \"no bill\"",async()=>{

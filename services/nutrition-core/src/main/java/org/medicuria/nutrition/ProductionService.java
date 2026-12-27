@@ -180,20 +180,21 @@ public class ProductionService {
   });
  }
 
- /** Allows the meals to leave the kitchen. Never the person who cooked them; the person who planned them only where the hospital lets one person do both (meal_dispatch_people). */
+ /** Allows the meals to leave the kitchen. The person who planned or cooked them only where the hospital lets one person do both (meal_dispatch_people, cooked_meal_release_people). */
  public Reply approveDispatch(Actor a,UUID cmd,UUID id,Transition t){
   a.require(Perm.DISPATCH_APPROVE);
   return db.command(a,cmd,"BATCH_DISPATCH|"+id,t,()->{
    Map<String,Object> b=batchLock(id,t.expectedVersion());
    // The answer of the setting is stamped on the batch, so the database holds the same rule.
-   boolean ownAllowed=FacilitySettings.number(FacilitySettings.current(db),"meal_dispatch_people")<2;
-   if((!ownAllowed&&a.id().equals(b.get("plannedBy")))||a.id().equals(b.get("preparedBy")))throw new Violation("dispatch_must_be_independent");
+   var rules=FacilitySettings.current(db);
+   boolean ownAllowed=FacilitySettings.number(rules,"meal_dispatch_people")<2,cooked=a.id().equals(b.get("preparedBy")),cookAllowed=FacilitySettings.number(rules,"cooked_meal_release_people")<2;
+   if((!ownAllowed&&a.id().equals(b.get("plannedBy")))||(cooked&&!cookAllowed))throw new Violation("dispatch_must_be_independent");
    advance(a,cmd,id,t,BatchStatus.DISPATCH_APPROVED,"DISPATCH",List.of("PREPARED"),"DISPATCHED");
    db.jdbc.update("UPDATE medicuria_nutrition.production_batches SET status='DISPATCH_APPROVED',dispatch_approved_by=?,dispatch_approved_at=clock_timestamp(),"+
     "own_dispatch_allowed=?,version=version+1,updated_at=clock_timestamp() WHERE id=?",a.id(),ownAllowed,id);
    // The history says whether the planner allowed their own meal out, and that the hospital let them.
    db.audit(a,cmd,"BATCH",id,"DISPATCH_APPROVE","PREPARED","DISPATCH_APPROVED",t.expectedVersion()+1,
-    m("ownPlan",a.id().equals(b.get("plannedBy")),"ownPlanAllowed",ownAllowed));
+    m("ownPlan",a.id().equals(b.get("plannedBy")),"ownPlanAllowed",ownAllowed,"ownCooking",cooked,"ownCookingAllowed",cookAllowed));
    return new Reply(200,detail(id));
   });
  }
@@ -235,7 +236,7 @@ public class ProductionService {
  }
 
  /**
-  * Approves or rejects a substitute food. Never by the person who proposed it. An approval is refused when the allergies are unknown or the substitute
+  * Approves or rejects a substitute food. By the person who proposed it only where the hospital lets one person do both (substitution_people). An approval is refused when the allergies are unknown or the substitute
   * contains one of them.
   */
  public Reply decide(Actor a,UUID cmd,UUID id,Decision d){
@@ -246,7 +247,8 @@ public class ProductionService {
    Map<String,Object> s=r.getFirst();
    if(((Number)s.get("version")).longValue()!=d.expectedVersion())throw new Violation("stale_version");
    if(!"PROPOSED".equals(s.get("status")))throw new Violation("invalid_transition");
-   if(a.id().equals(s.get("proposedBy")))throw new Violation("decider_must_be_independent");
+   boolean own=a.id().equals(s.get("proposedBy")),ownAllowed=FacilitySettings.number(FacilitySettings.current(db),"substitution_people")<2;
+   if(own&&!ownAllowed)throw new Violation("decider_must_be_independent");
    if(d.note()!=null&&d.note().length()>300)throw new Violation("invalid_note");
    if(d.approve()){
     Map<String,Object> meal=db.one("SELECT * FROM medicuria_nutrition.meal_services WHERE id=? FOR UPDATE",s.get("mealServiceId"));
@@ -258,9 +260,9 @@ public class ProductionService {
     if(!clash.isEmpty())throw new Violation("substitution_allergen_conflict",clash);
    }
    String to=d.approve()?"APPROVED":"REJECTED";
-   db.jdbc.update("UPDATE medicuria_nutrition.substitutions SET status=?,decided_by=?,decided_at=clock_timestamp(),decision_note=?,version=version+1 WHERE id=?",
-    to,a.id(),d.note(),id);
-   db.audit(a,cmd,"SUBSTITUTION",id,d.approve()?"APPROVE":"REJECT","PROPOSED",to,d.expectedVersion()+1,m());
+   db.jdbc.update("UPDATE medicuria_nutrition.substitutions SET status=?,decided_by=?,decided_at=clock_timestamp(),decision_note=?,own_decision_allowed=?,version=version+1 WHERE id=?",
+    to,a.id(),d.note(),ownAllowed,id);
+   db.audit(a,cmd,"SUBSTITUTION",id,d.approve()?"APPROVE":"REJECT","PROPOSED",to,d.expectedVersion()+1,m("ownProposal",own,"ownAllowed",ownAllowed));
    return new Reply(200,db.one("SELECT * FROM medicuria_nutrition.substitutions WHERE id=?",id));
   });
  }

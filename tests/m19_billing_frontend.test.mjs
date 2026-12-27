@@ -15,7 +15,8 @@ const fmt = await imp("lib/billing-and-cashier/format.ts");
 const client = await imp("lib/billing-and-cashier/client.ts");
 const amt = await imp("lib/billing-and-cashier/amount.ts");
 // The old billing screens were deleted on 22 December 2026 (owner order): every rule they carried is checked on the drawn pages in cx/.
-const cx = f => readFileSync(join(web, "components/billing-and-cashier/cx", f), "utf8");
+// A Windows working copy may hold CRLF: the rules below are about the text, not the line endings.
+const cx = f => readFileSync(join(web, "components/billing-and-cashier/cx", f), "utf8").replaceAll("\r\n", "\n");
 const cxPages = readdirSync(join(web, "components/billing-and-cashier/cx")).filter(f => f.endsWith(".tsx"));
 const cxAll = cxPages.map(cx).join("\n");
 const U = "123e4567-e89b-42d3-a456-426614174000";
@@ -400,8 +401,9 @@ test("billing pages and actions follow the person's billing permissions; approva
  // a discount is requested by one person and decided by another
  assert.ok(cx("Accounts.tsx").includes('+"/discount"') && inbox.includes("/discount") && inbox.includes('r.requestedByMe===true||r.capturedByMe===true'), "the requester or capturer is not offered the decision");
  assert.ok(inbox.includes('Give the reason for refusing'), "a rejection needs a reason");
- // setup never offers Approve to the proposer: neither in the lists nor for the services charged automatically
- assert.equal((setup.match(/disabled=\{r\.proposedByMe===true\|\|!flow\.can\("m19:config_approve"\)\}/g) ?? []).length, 2);
+ // setup does not offer Approve to the proposer: neither in the lists nor for the services charged automatically
+ assert.equal((setup.match(/disabled=\{barred\(r\)\|\|!flow\.can\("m19:config_approve"\)\}/g) ?? []).length, 2);
+ assert.ok(setup.includes('alone=(r:R)=>r.proposedByMe===true&&r.ownDecisionAllowed===true,barred=(r:R)=>r.proposedByMe===true&&!alone(r)'), "unless the service says that this hospital allows one person for that list");
  for (const k of ["tab.approvals", "approvals.title", "approvals.approveDiscount", "setup.proposedBy", "print.daily", "code.discount_decision_pending"]) {
   assert.ok(i18n.dictionaries.en[k] && i18n.dictionaries.fr[k] && i18n.dictionaries.en[k] !== i18n.dictionaries.fr[k], k);
  }

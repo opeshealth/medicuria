@@ -94,6 +94,8 @@ public class PrivacyStore {
   return Map.of("id",id.toString(),"status",String.valueOf(row.get("status")),
    "version",((Number)row.get("version")).longValue());
  }
+ /** The hospital lets one person do both steps of this rule (V013; PostgreSQL reads the same one). */
+ private boolean oneMay(Actor actor,String rule){return PersonRules.oneMay(jdbc,actor.cell(),actor.facility(),rule);}
  /** The JDBC handle, for sibling M32 components (ConsentFollowups) that run inside {@link #command}/{@link #scoped}. */
  JdbcTemplate jdbc(){return jdbc;}
  /** Audit record and outbox row for one state change, written in the caller's transaction. */
@@ -117,7 +119,7 @@ public class PrivacyStore {
   var matches=jdbc.queryForList(
    "SELECT proof_id FROM medicuria_privacy.authority_evidence "+
    "WHERE cell_id=? AND facility_id=? AND proof_id=? AND subject_ref=? "+
-   "AND purpose=? AND recipient=? AND operation=? AND approved_by<>? "+
+   "AND purpose=? AND recipient=? AND operation=? AND (approved_by<>? OR medicuria_privacy.person_rule_off(cell_id,facility_id,'consent_steps_need_second_person')) "+
    "AND revoked_at IS NULL AND valid_from<=clock_timestamp() AND valid_until>clock_timestamp() "+
    "",actor.cell(),actor.facility(),proof,directive.get("subject_ref"),
    directive.get("purpose"),directive.get("recipient"),directive.get("operation"),actor.id());
@@ -169,7 +171,7 @@ public class PrivacyStore {
    return new Reply(201,result("directives",actor,id));
   });
  }
- /** Confirms a draft against its proof. Needs m32:directive_verify and never the person who recorded it. */
+ /** Confirms a draft against its proof. Needs m32:directive_verify and, unless the hospital chose otherwise, not the person who recorded it. */
  public Reply verify(Actor actor,UUID key,UUID id,Verification v){
   actor.require("m32:directive_verify");
   if(v==null)throw new Problem("invalid_evidence");
@@ -177,17 +179,19 @@ public class PrivacyStore {
    var d=row("directives",actor,id);
    version(d,v.expectedVersion());
    transition((String)d.get("status"),"VERIFIED");
-   if(actor.id().equals(d.get("creator_id")))throw new Problem("independent_checker_required");
+   boolean alone=actor.id().equals(d.get("creator_id"));
+   if(alone&&!oneMay(actor,PersonRules.CONSENTS))throw new Problem("independent_checker_required");
    attested(actor,d,v.evidenceId());
    jdbc.update("UPDATE medicuria_privacy.directives SET status='VERIFIED',version=version+1,"+
     "verified_by=?,proof_id=?,updated_at=clock_timestamp() WHERE id=? AND cell_id=? AND facility_id=?",
     actor.id(),v.evidenceId(),id,actor.cell(),actor.facility());
    event(actor,key,"directive",id,"VERIFY",v.expectedVersion()+1);
+   if(alone)event(actor,key,"directive",id,"CONSENT_DECIDED_WITHOUT_SECOND_PERSON",v.expectedVersion()+1);
    return new Reply(200,result("directives",actor,id));
   });
  }
  /**
-  * Puts a verified consent in force. Needs m32:directive_activate and a person who neither recorded nor verified it. The proof is checked again, the
+  * Puts a verified consent in force. Needs m32:directive_activate and a person who neither recorded nor verified it, unless the hospital chose otherwise. The proof is checked again, the
   * earlier consent for the same use is replaced, and for a care consent the open follow-ups are closed.
   */
  public Reply activate(Actor actor,UUID key,UUID id,Version v){
@@ -197,8 +201,8 @@ public class PrivacyStore {
    var d=row("directives",actor,id);
    version(d,v.expectedVersion());
    transition((String)d.get("status"),"ACTIVE");
-   if(actor.id().equals(d.get("creator_id"))||actor.id().equals(d.get("verified_by")))
-    throw new Problem("independent_checker_required");
+   boolean alone=actor.id().equals(d.get("creator_id"))||actor.id().equals(d.get("verified_by"));
+   if(alone&&!oneMay(actor,PersonRules.CONSENTS))throw new Problem("independent_checker_required");
    attested(actor,d,(UUID)d.get("proof_id"));
    if(!((java.sql.Timestamp)d.get("expires_at")).toInstant().isAfter(clock.instant()))
     throw new Problem("invalid_effective_window");
@@ -206,6 +210,7 @@ public class PrivacyStore {
     "activated_by=?,updated_at=clock_timestamp() WHERE id=? AND cell_id=? AND facility_id=?",
     actor.id(),id,actor.cell(),actor.facility());
    event(actor,key,"directive",id,"ACTIVATE",v.expectedVersion()+1);
+   if(alone)event(actor,key,"directive",id,"CONSENT_DECIDED_WITHOUT_SECOND_PERSON",v.expectedVersion()+1);
    supersede(actor,key,id,d);
    if(CareConsents.isCare((String)d.get("purpose"),(String)d.get("recipient"),(String)d.get("operation")))
     ConsentFollowups.closeOnConsentRecorded(this,actor,key,(UUID)d.get("subject_ref"),id,true);
@@ -408,7 +413,8 @@ public class PrivacyStore {
   if(!decision.approve()&&decision.reason().startsWith("ACCEPTED_"))throw new Problem("contradictory_decision");
   return decision.approve()&&!decision.reason().startsWith("REFUSED_");
  }
- /** Answers a case. An accepted request to limit or stop a use ends, at once, what earlier consents allowed for anything but care (see {@link #limited}). */
+ /** Answers a case. Another person than the one who opened it, unless the hospital chose otherwise for a patient's request; never a case about oneself, and a
+  * complaint or an incident always by another person, since it may be about the one who opened it. An accepted request to limit or stop a use ends, at once, what earlier consents allowed for anything but care (see {@link #limited}). */
  public Reply closeCase(Actor actor,UUID key,UUID id,Decision decision){
   actor.require("m32:case_review");
   if(decision==null)throw new Problem("invalid_decision");
@@ -417,11 +423,14 @@ public class PrivacyStore {
    var c=row("privacy_cases",actor,id);
    version(c,decision.expectedVersion());
    if(!"OPEN".equals(c.get("status")))throw new Problem("invalid_transition");
-   if(actor.id().equals(c.get("opened_by")))throw new Problem("independent_checker_required");
+   boolean alone=actor.id().equals(c.get("opened_by"));
+   if(actor.id().equals(c.get("subject_ref"))||alone&&(Set.of("COMPLAINT","INCIDENT").contains(c.get("category"))||!oneMay(actor,PersonRules.CASES)))
+    throw new Problem("independent_checker_required");
    jdbc.update("UPDATE medicuria_privacy.privacy_cases SET status='CLOSED',version=version+1,"+
     "closed_by=?,close_reason=?,granted=?,closed_at=clock_timestamp() WHERE id=? AND cell_id=? AND facility_id=?",
     actor.id(),decision.reason(),granted,id,actor.cell(),actor.facility());
    event(actor,key,"privacy_case",id,granted?"CLOSE":"REFUSE",decision.expectedVersion()+1);
+   if(alone)event(actor,key,"privacy_case",id,"CASE_CLOSED_WITHOUT_SECOND_PERSON",decision.expectedVersion()+1);
    if(granted&&Set.of("RESTRICTION","OBJECTION").contains(c.get("category")))
     for(var d:jdbc.queryForList("SELECT id FROM medicuria_privacy.directives WHERE cell_id=? AND facility_id=? AND subject_ref=? AND purpose NOT IN ('CARE','PATIENT_ACCESS') ORDER BY id",
       actor.cell(),actor.facility(),c.get("subject_ref")))reevaluateDisclosures(actor,key,(UUID)d.get("id"),"USE_LIMITED");
@@ -441,7 +450,7 @@ public class PrivacyStore {
  }
  /** Adds a draft for each usual kind of record that has no draft and no active period yet. Asking twice adds nothing. */
  public Reply proposeUsualPolicies(Actor actor,UUID key){
-  actor.require("m32:retention_manage");
+  actor.requireSetting("m32:retention_manage");
   return command(actor,key,"PROPOSE_USUAL_RETENTION",Map.of(),()->{
    jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?,32))::text","m32|usual-retention|"+actor.cell()+"|"+actor.facility());
    int added=0;
@@ -463,7 +472,7 @@ public class PrivacyStore {
   return id;
  }
  public Reply createPolicy(Actor actor,UUID key,RetentionPolicy p){
-  actor.require("m32:retention_manage");
+  actor.requireSetting("m32:retention_manage");
   if(p==null)throw new Problem("invalid_policy");
   return command(actor,key,"CREATE_RETENTION_POLICY",p,()->{
    return new Reply(201,result("retention_policies",actor,insertPolicy(actor,key,p)));
@@ -471,7 +480,7 @@ public class PrivacyStore {
  }
  /** Puts a retention rule in force. Needs m32:retention_review and never the person who wrote it. */
  public Reply activatePolicy(Actor actor,UUID key,UUID id,Version v){
-  actor.require("m32:retention_review");
+  actor.requireSetting("m32:retention_review");
   if(v==null)throw new Problem("invalid_version");
   return command(actor,key,"ACTIVATE_RETENTION_POLICY",List.of(id,v),()->{
    var p=row("retention_policies",actor,id);
@@ -487,7 +496,7 @@ public class PrivacyStore {
  }
  /** Takes a retention rule out of use; the row is kept. Needs m32:retention_review. */
  public Reply retirePolicy(Actor actor,UUID key,UUID id,Version v){
-  actor.require("m32:retention_review");
+  actor.requireSetting("m32:retention_review");
   if(v==null)throw new Problem("invalid_version");
   return command(actor,key,"RETIRE_RETENTION_POLICY",List.of(id,v),()->{
    var p=row("retention_policies",actor,id);
@@ -513,7 +522,7 @@ public class PrivacyStore {
    return new Reply(201,result("legal_holds",actor,id));
   });
  }
- /** Ends a hold that stops records from being erased. Needs m32:hold_manage and never the person who placed it. */
+ /** Ends a hold that stops records from being erased. Needs m32:hold_manage and, unless the hospital chose otherwise, not the person who placed it. */
  public Reply releaseHold(Actor actor,UUID key,UUID id,Version v){
   actor.require("m32:hold_manage");
   if(v==null)throw new Problem("invalid_version");
@@ -521,11 +530,13 @@ public class PrivacyStore {
    var h=row("legal_holds",actor,id);
    version(h,v.expectedVersion());
    if(!"ACTIVE".equals(h.get("status")))throw new Problem("invalid_transition");
-   if(actor.id().equals(h.get("placed_by")))throw new Problem("independent_checker_required");
+   boolean alone=actor.id().equals(h.get("placed_by"));
+   if(alone&&!oneMay(actor,PersonRules.HOLDS))throw new Problem("independent_checker_required");
    jdbc.update("UPDATE medicuria_privacy.legal_holds SET status='RELEASED',version=version+1,"+
     "released_by=?,released_at=clock_timestamp() WHERE id=? AND cell_id=? AND facility_id=?",
     actor.id(),id,actor.cell(),actor.facility());
    event(actor,key,"legal_hold",id,"RELEASE",v.expectedVersion()+1);
+   if(alone)event(actor,key,"legal_hold",id,"HOLD_RELEASED_WITHOUT_SECOND_PERSON",v.expectedVersion()+1);
    return new Reply(200,result("legal_holds",actor,id));
   });
  }
@@ -603,7 +614,7 @@ public class PrivacyStore {
  /** Bounded, scoped listing with offset pagination and an optional exact status filter. Needs m32:read; the office's own lists also need a right of the office. */
  public List<Map<String,Object>> listing(Actor actor,String table,int limit,int offset,String status){
   // How long records are kept is a rule of the hospital, about no patient. Every other list is about patients.
-  if("retention_policies".equals(table))actor.require("m32:read");
+  if("retention_policies".equals(table))actor.requireSetting("m32:read");
   else if("directives".equals(table))actor.requireConsentList();
   else actor.requireOffice();
   if(!TABLES.contains(table))throw new Problem("invalid_collection");

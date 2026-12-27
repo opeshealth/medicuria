@@ -23,6 +23,10 @@ test("every rule is off by default, and the newest catalogue in the database equ
   now={...now,...Object.fromEntries(rules)};
  }
  const java=read("services/clinical-core/src/main/java/org/medicuria/workflowrules/WorkflowRule.java");
+ // Updated 2026-12-27: whether a patient's sex may be left out is no longer a choice (standard registration always records it). The database keeps the old
+ // row, on, and the service reads it nowhere.
+ assert.equal(now["registration.sex_required"],"true");delete now["registration.sex_required"];
+ assert.doesNotMatch(java,/"registration\.sex_required"/);
  assert.deepEqual(now,Object.fromEntries([...java.matchAll(/^ [A-Z_]+\("([a-z._]+)",(true|false)\)/gm)].map(m=>[m[1],m[2]])));
 });
 test("an administrator finds a switch for every rule, in English and French",()=>{

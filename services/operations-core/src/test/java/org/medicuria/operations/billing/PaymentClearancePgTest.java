@@ -174,6 +174,27 @@ final class PaymentClearancePgTest {
  }
 
 
+ /** A limit and an end date that are not sent are filled in: the balance, and the usual days inside the payment rule. The answer names them only when the hospital asks for them. */
+ @Test void aMissingLimitAndEndDateAreFilledInFromTheSettings(){
+  ready();var v=new Visit(false).invoiced();var f=v.f;f.setting("coverage_default_days",10);
+  var r=v.clr.requestCoverage(f.c(v.requester),v.account,f.m("kind","CREDIT","basisRef","TEST-BASIS"));
+  assertFalse(r.containsKey("filled"));
+  UUID id=f.id(r,"coverageId");
+  var row=host.admin().queryForMap("SELECT limit_minor,valid_until FROM medicuria_operations.m19_coverages WHERE coverage_id=?",id);
+  assertEquals(2200L,((Number)row.get("limit_minor")).longValue());
+  assertEquals(10,Math.round(Duration.between(Instant.now(),((java.sql.Timestamp)row.get("valid_until")).toInstant()).toMinutes()/1440.0));
+  v.clr.decideCoverage(f.c(v.approver),id,f.m("decision","APPROVE"));v.is("CREDIT",true);
+  // The hospital asks for both, and its payment rule allows fewer days than the usual number.
+  var w=new Visit(false).invoiced();var g=w.f;g.setting("coverage_ask_limit_and_end_date",1);g.setting("coverage_default_days",60);
+  g.cfg("clearance-policies",g.m("maxCoverageDays",5,"basisRef","P"));
+  var asked=w.clr.requestCoverage(g.c(w.requester),w.account,g.m("kind","CREDIT","basisRef","TEST-BASIS"));
+  assertEquals(List.of("limitMinor","validUntil"),asked.get("filled"));
+  Instant until=host.admin().queryForObject("SELECT valid_until FROM medicuria_operations.m19_coverages WHERE coverage_id=?",java.sql.Timestamp.class,g.id(asked,"coverageId")).toInstant();
+  assertTrue(until.isBefore(Instant.now().plus(Duration.ofDays(5)).plusSeconds(5)),"never longer than the payment rule");
+  // Nothing is owed any more: there is no balance to give credit for.
+  var paid=new Visit(false).invoiced();paid.f.openShift(paid.f.cashierA,0);paid.cash(2200);
+  code("invalid_limitMinor",()->paid.clr.requestCoverage(paid.f.c(paid.requester),paid.account,paid.f.m("kind","CREDIT","basisRef","TEST-BASIS")));
+ }
  @Test void theFacilityPolicyIsApprovedByASecondPersonAndAppliesAtOnce(){
   ready();var v=new Visit(false).invoiced();var f=v.f;
   var config=f.config;var maker=f.actor("m19:config","m19:read");var checker=f.actor("m19:config_approve","m19:read");

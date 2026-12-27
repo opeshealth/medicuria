@@ -135,7 +135,12 @@ export async function admission(request,{env=process.env,fetcher=fetch,capabilit
  if(sessionResolver!==null){
   if(typeof sessionResolver!=="function")
    return {error:reject(503,"session_resolver_invalid")};
-  try{staff=await sessionResolver(request);}catch{return {error:reject(401,"authentication_required")};}
+  try{staff=await sessionResolver(request);}catch(e){
+   // Not read is not signed out: 503 is read again by the page (lib/steady-reads.mjs).
+   if(e?.status===503)return {error:reject(503,"session_unavailable")};
+   if(e?.status===404)return {error:reject(404,"not_found")};
+   return {error:reject(401,"authentication_required")};
+  }
   const validSession=staff&&validUuid(staff.actorId)&&validUuid(staff.tenantId)&&
    validUuid(staff.facilityId)&&Number.isSafeInteger(staff.sessionExpiresAt)&&
    staff.sessionExpiresAt>Date.now()&&typeof staff.bearer==="string"&&
@@ -151,7 +156,8 @@ export async function admission(request,{env=process.env,fetcher=fetch,capabilit
   catch{return {error:reject(404,"not_found")};}
  }
 
- if(!staff.capabilities.includes(capability)||!additionalCapabilities.every(c=>staff.capabilities.includes(c)))return {error:reject(404,"not_found")};
+ // Several rights in a list: any one of them opens the read (a settings page is read by who may change it too).
+ if(![capability].flat().some(c=>staff.capabilities.includes(c))||!additionalCapabilities.every(c=>staff.capabilities.includes(c)))return {error:reject(404,"not_found")};
  const origin=configuredCellOrigin(env);
  if(!origin)return {error:reject(503,"cell_not_integrated")};
  const facility=await (facilityRead?.bearer===staff.bearer?facilityRead.answer:safeFetch(origin,"/api/v1/facility/context",staff.bearer,fetcher));

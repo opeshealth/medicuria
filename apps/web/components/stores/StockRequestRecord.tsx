@@ -16,6 +16,7 @@ import {ActionProblem,Done,LoadProblem,PageHead,actorOf,css,cx,useCommand,useDat
 import {useCapabilities} from "../ui/ActionButton";
 import {StockShell} from "../stock-office/StockShell";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
+import {useCurrentStaff} from "../app-shell/CurrentStaff";
 import {StockLinkedRecords} from "../stock-office/StockLinkedRecords";
 import {rememberStockRecord,useStockUnitNames} from "../stock-office/StockOfficeShared";
 import {DrawnDialog} from "../drawn-work/DrawnKit";
@@ -43,7 +44,7 @@ export function StockRequestRecord({requestNo}:{requestNo:string}){
  const unitName=useStockUnitNames(true,lang);
  const staff=useStaffDirectory();
  // Approving is the step of the stores supervisor (m22:approve). Anybody else is told whom the request waits for, not given a button that is refused.
- const may=useCapabilities("operations",["m22:approve"]),mayApprove=may.can("m22:approve")!==false;
+ const may=useCapabilities("operations",["m22:approve"]),mayApprove=may.can("m22:approve")!==false,me=useCurrentStaff();
  // "Resume" on My work comes back to the last record opened.
  useEffect(()=>rememberStockRecord(OFFICE_BASE+"/"+requestNo),[requestNo]);
  // A worded button (Approve, Pick, Issue, "Take next request") brings the person here: the form of the next step opens at once.
@@ -60,6 +61,8 @@ export function StockRequestRecord({requestNo}:{requestNo:string}){
  const after=(out:StockRequest|null,message:string)=>{if(out){set(out);setView("record");setNote("");setDone(message);}};
  const backOrder=r.lines.reduce((n,l)=>n+(!r.followedBy&&(l.quantityIssued>0||r.issueRef!==null)?Math.max(0,(l.quantityApproved??0)-l.quantityIssued):0),0);
  const lineOf=(n:number)=>r.lines.find(l=>l.lineNo===n);
+ /** One's own request is decided by another person, unless the hospital lets one person do both; the service decides again. */
+ const own=r.ownDecisionAllowed!==true&&!!me&&r.requestedBy.toLowerCase()===me.toLowerCase();
  const openPicks=r.picks.filter(p=>p.state!=="UNDONE");
  const requester=r.history.find(h=>h.fromStatus===null)?.actorName??t.unknownPerson;
 
@@ -69,7 +72,7 @@ export function StockRequestRecord({requestNo}:{requestNo:string}){
   getPickSuggestion(r.requestNo).then(picks=>setSuggestion({state:"ok",picks,qty:picks.map(p=>String(p.quantity))}),e=>setSuggestion({state:"failed",f:failure(e)}));
  }
  openNext.current=()=>{
-  if(r.status==="SUBMITTED"){if(mayApprove)openApprove();}
+  if(r.status==="SUBMITTED"){if(mayApprove&&!own)openApprove();}
   else if(r.status==="APPROVED"||r.status==="PART_ISSUED")openPick();
   else if(r.status==="PICKED")openIssue();
  };
@@ -122,7 +125,7 @@ export function StockRequestRecord({requestNo}:{requestNo:string}){
 
  return <StockShell>
   <PageHead icon={ClipboardList} title={r.requestNo} sub={`${unitName(r.unitCode)} · ${requester} · ${t.neededBy.toLowerCase()} ${day(r.neededBy)}`}>
-   {r.status==="SUBMITTED"&&may.phase!=="loading"&&mayApprove&&<><button type="button" className={cx("button-primary",css.btn)} onClick={openApprove}><Check aria-hidden="true"/>{t.approve}</button>
+   {r.status==="SUBMITTED"&&may.phase!=="loading"&&mayApprove&&!own&&<><button type="button" className={cx("button-primary",css.btn)} onClick={openApprove}><Check aria-hidden="true"/>{t.approve}</button>
     <button type="button" className={cx("button-secondary",css.btn)} onClick={()=>{setNote("");setView("reject");}}><X aria-hidden="true"/>{t.reject}</button></>}
    {r.status==="APPROVED"&&<button type="button" className={cx("button-primary",css.btn)} onClick={openPick}><Boxes aria-hidden="true"/>{t.pickFefo}</button>}
    {r.status==="PICKED"&&<><button type="button" className={cx("button-primary",css.btn)} onClick={openIssue}><Truck aria-hidden="true"/>{t.issueToDept}</button>
@@ -137,6 +140,7 @@ export function StockRequestRecord({requestNo}:{requestNo:string}){
   <ol className={css.steps}>{STEPS.map((s,i)=><li key={s} className={cx(css.step,i<=at&&css.stepOn)}>{i<=at?<CircleCheck aria-hidden="true"/>:<Circle aria-hidden="true"/>}{t.steps[i]}</li>)}</ol>
   {view==="record"&&<ActionProblem f={problem} lang={lang} t={t} onReload={load}/>}
   <Done message={done}/>
+  {r.status==="SUBMITTED"&&mayApprove&&own&&<p className={css.note} role="status">{lang==="fr"?"Vous avez fait cette demande : une autre personne l’approuve ou la refuse.":"You made this request: another person approves or rejects it."}</p>}
   {r.status==="SUBMITTED"&&!mayApprove&&<p className={css.note} role="status">{lang==="fr"?"En attente : le responsable du magasin doit approuver cette demande avant la préparation.":"Waiting: the stores supervisor has to approve this request before it is picked."}</p>}
 
   {view==="approve"&&<DrawnDialog label={t.approveTitle(r.requestNo)} onClose={()=>setView("record")} wide><section className={css.form} aria-labelledby="so-approve">

@@ -1,5 +1,7 @@
-/** Public check of a printed document by its QR code: whether this hospital issued it. No sign-in is needed. */
-import {styles} from "../../components/billing-and-cashier/ui";
+/** Check of a printed billing document by its QR code: whether this hospital issued it. Anybody can open the page; the billing service answers signed-in
+ * staff only, and the page says so. Papers of the other modules are checked without a sign-in at /verify/print/... */
+// The style sheet itself: names taken from the client module ui.tsx are empty in a page made on the server, so the page had no margins.
+import styles from "../../components/billing-and-cashier/billing.module.css";
 import {VerifyPanel} from "../../components/billing-and-cashier/VerifyPanel";
 
 export const dynamic="force-dynamic";

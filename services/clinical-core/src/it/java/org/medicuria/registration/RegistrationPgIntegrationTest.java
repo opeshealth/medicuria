@@ -246,24 +246,16 @@ final class RegistrationPgIntegrationTest {
   }
  }
 
- /** Owner decision 2026-12-13: two sexes. Standard registration records male or female while the facility rule registration.sex_required is on (default, V505). */
- @Test void standardRegistrationWithoutSexIsRefusedWhileTheFacilityRuleIsOnAndAcceptedEmptyWhenItIsOff()throws Exception{
+ /** Owner decision 2026-12-13: two sexes. Standard registration always records male or female. */
+ @Test void standardRegistrationWithoutSexIsAlwaysRefused()throws Exception{
   ready();fixtures();var a=actor(tenantA,facA1);
   var noSex=command(new RegistrationDraft("No Sex Given",LocalDate.of(1990,5,17),null,RegistrationDraft.BirthInformation.KNOWN,"en",true));
   assertEquals(RegistrationJdbc.State.SEX_REQUIRED,register(a,noSex).state());
   assertEquals(0L,count("SELECT count(*) FROM patient_master_index WHERE patient_id=?",noSex.patientId()),"nothing is written");
   assertEquals(0L,count("SELECT count(*) FROM patient_registration_command_claim WHERE command_id=?",noSex.commandId()),"the command id stays free");
-  // The facility's administrator switches the rule off: the sex may then be left not recorded (NULL), never 'unknown'.
-  var admin=new TrustedAccessContext(tenantA,facA1,UUID.randomUUID(),Set.of(org.medicuria.workflowrules.WorkflowRules.CHANGE),Set.of());
-  try(Connection c=scoped(admin).open()){
-   org.medicuria.workflowrules.WorkflowRules.change(c,admin,UUID.randomUUID(),org.medicuria.workflowrules.WorkflowRule.REGISTRATION_SEX_REQUIRED.key(),0L,false,"HOSPITAL_POLICY",now);
-   c.commit();
-  }
-  assertEquals(RegistrationJdbc.State.COMMITTED,register(a,noSex).state());
-  assertEquals(1L,count("SELECT count(*) FROM patient_registration_demographics WHERE patient_id=? AND administrative_sex IS NULL",noSex.patientId()));
-  // The rule is per facility: the other facility of the same tenant still requires it.
-  var other=actor(tenantA,facA2);
-  assertEquals(RegistrationJdbc.State.SEX_REQUIRED,register(other,command(new RegistrationDraft("Other Facility",LocalDate.of(1990,5,17),null,RegistrationDraft.BirthInformation.KNOWN,"en",true))).state());
+  // A hospital that once switched the former rule off (V505) is no longer asked: the stored value is not read.
+  try(Connection c=admin()){exec(c,"INSERT INTO clinical_workflow_rules(tenant_id,facility_id,rule_key,version,command_id,enabled,reason_code,changed_by,changed_at) VALUES(?,?,'registration.sex_required',1,?,false,'HOSPITAL_POLICY',?,now())",tenantA,facA1,UUID.randomUUID(),UUID.randomUUID());}
+  assertEquals(RegistrationJdbc.State.SEX_REQUIRED,register(a,noSex).state());
  }
 
  @Test void theDatabaseStoresOnlyMaleOrFemaleOrNothing()throws Exception{

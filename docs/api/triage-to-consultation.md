@@ -981,9 +981,9 @@ This operation takes no body.
 | `items[].paymentCleared` | yes | true or false or null | Whether payment is cleared under the hospital's rule, read at the time of the request. Null when it was not read (an emergency, a later stage, another view, billing not connected, or the limit of billing reads for one request was reached). |
 | `items[].priorityCode` | yes | text or null | The priority a clinician set; null until then. |
 | `items[].consultationPoint` | yes | text or null | The destination recorded at handover (a consultation point code or free text); null until then. |
-| `items[].arrivalChannel` | no | one of `WALK_IN`, `AMBULANCE`, `APPOINTMENT`, `REFERRAL`, `TRANSFER`, `PRIVATE_VEHICLE`, `POLICE`, `OTHER`, `null` | How the patient arrived (intake arrival channel); null when not recorded. |
+| `items[].arrivalChannel` | no | text or null, at most 40 characters | How the patient arrived (intake arrival channel); null when not recorded. One of the usual ways (WALK_IN, AMBULANCE, ...) or a way the hospital added in its settings. |
 | `items[].signedAt` | no | text (date-time) or null | When the triage assessment was signed; null while it is not signed. |
-| `items[].visitReason` | no | text or null, at most 200 characters | What the patient came for: the first line of the reason recorded at arrival, else of the nurse's note, at most 200 characters; null when neither is recorded. |
+| `items[].visitReason` | no | text or null, at most 200 characters | What the patient came for: the complaint the nurse wrote at triage, else the reason recorded at arrival, else the first line of a note without the form's labels, at most 200 characters; null when none is recorded. How the patient arrived is never given here. |
 | `items[].standing` | no | object or null | Present in the views AWAITING_ASSIGNMENT and AWAITING_PRIORITY only: where the patient stands for the doctor's queue at the time of the request, as readTriageHandoff answers it. Null when it could not be read or the limit of 300 for one request was reached; null never means that the patient was not sent. A list that carries it is never answered from a kept copy. |
 | `truncated` | yes | true or false | True when a limit was reached and the list is not complete. |
 
@@ -3205,7 +3205,7 @@ Each ticket in the doctor's queue can carry the reason for the visit and the tim
 
 Added:
 
-- Every ConsultationQueueEntry carries `reasonForVisit` (the triage case's arrival reason as one line, at most 200 characters) and `triagedAt` (when the assessment was signed). Both are copied onto the ticket when triage sends the patient and are null for a ticket queued without triage; a client written for 1.1.0 can ignore them.
+- Every ConsultationQueueEntry carries `reasonForVisit` (the complaint the nurse wrote at triage, else the triage case's arrival reason, as one line, at most 200 characters) and `triagedAt` (when the assessment was signed). Both are copied onto the ticket when triage sends the patient and are null for a ticket queued without triage; a client written for 1.1.0 can ignore them.
 
 ### Version 1.1.0
 

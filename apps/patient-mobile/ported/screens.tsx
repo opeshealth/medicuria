@@ -60,6 +60,7 @@ export function PatientDashboard({ portal, locale, go, name, openTab }: Nav & { 
  const { highContrast, textScale } = useDisplay();
  const wide = useWindowDimensions().width >= 768;
  const q = useLoad<Queue>(portal, 'queue-status');
+ const taken = useBookingTaken(portal);
  const hour = new Date().getHours();
  const greeting = hour < 12 ? t.goodMorning : hour < 18 ? t.goodAfternoon : t.goodEvening;
  const number = q.data?.queueNumber ?? null;
@@ -87,13 +88,19 @@ export function PatientDashboard({ portal, locale, go, name, openTab }: Nav & { 
 
   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
    <Tile wide={wide} label={t.checkIn} icon="checkIn" onPress={() => go({ id: 'appointments' })} />
-   <Tile wide={wide} label={t.bookVisit} icon="calendar" onPress={() => openTab('appointments')} />
+   {taken ? <Tile wide={wide} label={t.bookVisit} icon="calendar" onPress={() => openTab('appointments')} /> : null}
    <Tile wide={wide} label={t.results} icon="flask" onPress={() => openTab('records')} />
    <Tile wide={wide} label={t.medicines} icon="pill" onPress={() => openTab('records')} />
    <Tile wide={wide} label={t.payBill} icon="card" onPress={() => go({ id: 'pay' })} />
    <Tile wide={wide} label={t.feedback} icon="message" onPress={() => go({ id: 'unavailable', topic: 'feedback', title: 'feedback' })} />
   </View>
  </View>;
+}
+
+/** Does the hospital take requests for a visit (portal setting patientAppointmentRequests)? Off, the service lists nothing to ask for. Not read yet: yes, the Visits tab decides. */
+function useBookingTaken(portal: Portal | null): boolean {
+ const services = useLoad<string[]>(portal, 'appointments/services');
+ return !(services.phase === 'ready' && Array.isArray(services.data) && services.data.length === 0);
 }
 
 /** Parked ticket.tsx: the visit number and the call to act on now (GET /me/queue-status). */
@@ -122,16 +129,17 @@ export function TicketScreen({ portal, locale, go }: Nav) {
 export function AppointmentsScreen({ portal, locale, go }: Nav) {
  const t = COPY[locale];
  const list = useLoad<Appointment[]>(portal, 'appointments');
+ const taken = useBookingTaken(portal);
  const items = list.data ?? [];
  return <Page title={t.appointmentsTitle} t={t} go={go}>
   <LoadState l={list} t={t} />
-  {list.phase === 'ready' && items.length === 0 ? <Card><AppText>{t.noAppointments}</AppText><AppText variant="secondary">{t.bookHint}</AppText></Card> : null}
+  {list.phase === 'ready' && items.length === 0 ? <Card><AppText>{t.noAppointments}</AppText><AppText variant="secondary">{taken ? t.bookHint : t.noBooking}</AppText></Card> : null}
   {items.length > 0 ? <Card>{items.map(a => {
    const st = statusOf(a.status, locale);
    return <LinkRow key={a.id} icon="calendar" label={codeLabel('service', a.serviceCode, locale)}
     detail={[st[locale === 'fr' ? 1 : 0], when(a.startsAt ?? a.windowStart, locale)].join(' · ')} onPress={() => go({ id: 'appointment', appointmentId: a.id })} />;
   })}</Card> : null}
-  <Notice text={t.bookHint} />
+  <Notice text={taken ? t.bookHint : t.noBooking} />
  </Page>;
 }
 

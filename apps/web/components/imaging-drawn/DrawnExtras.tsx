@@ -11,6 +11,8 @@ import {Bars,Card,GoButton,Line,NotBuilt,Table,type Icon,type Lang} from "../dra
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {DrawnDialog,FormDialog} from "../drawn-work/DrawnKit";
 import {useFacilityProfile} from "../../lib/facility-profile";
+import {archiveChange} from "../../lib/facility-configuration/medicine-settings";
+import {imaging} from "../../lib/imaging/client";
 import {refusalText,useImagingPost} from "./ImagingDrawnForms";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {MODALITY,PRIORITY,STATUS,imagingHref,modOf,type Drawn,type Pri} from "./imaging-drawn-text";
@@ -164,7 +166,7 @@ export function PacsConnectionDialog({lang,onClose}:{lang:Lang;onClose:()=>void}
  const post=useImagingPost();const zone=useFacilityProfile().timeZone||"";
  const https=(v:string)=>/^https:\/\/[^\s]{3,490}$/.test(v);
  return <FormDialog lang={lang} title={pick(lang,["Image system connection","Connexion au système d’images"])} ok={pick(lang,["Save","Enregistrer"])} close={pick(lang,["Close","Fermer"])}
-  intro={pick(lang,["Saved as a draft: a second person approves it in Approvals before it is used. No connection is made from this form.","Enregistré comme brouillon : une seconde personne l’approuve dans Approbations avant usage. Ce formulaire ne se connecte à rien."])}
+  intro={pick(lang,["Saved as a draft: it is approved in Approvals before it is used. A field left empty keeps the value in force. No connection is made from this form.","Enregistré comme brouillon : il est approuvé dans Approbations avant usage. Un champ laissé vide garde la valeur en vigueur. Ce formulaire ne se connecte à rien."])}
   fields={[{name:"viewerUrl",label:pick(lang,["Viewer address (https)","Adresse de la visionneuse (https)"]),required:true},
    {name:"dicomwebUrl",label:pick(lang,["Image archive address, DICOMweb (https)","Adresse de l’archive d’images, DICOMweb (https)"]),required:true},
    {name:"worklistUrl",label:pick(lang,["DICOM worklist address","Adresse de la liste de travail DICOM"])},
@@ -172,8 +174,12 @@ export function PacsConnectionDialog({lang,onClose}:{lang:Lang;onClose:()=>void}
   onSubmit={async v=>{
    if(!https(v.viewerUrl)||!https(v.dicomwebUrl)||(v.worklistUrl&&!https(v.worklistUrl)))return pick(lang,["Use an https address.","Utilisez une adresse https."]);
    if(v.worklistUrl&&!(v.worklistZone||zone))return pick(lang,["Fill in: Scanner time zone","Renseignez : Fuseau horaire des appareils"]);
-   const content:Record<string,string>={viewerUrl:v.viewerUrl,dicomwebUrl:v.dicomwebUrl,...(v.worklistUrl?{worklistUrl:v.worklistUrl,worklistZone:v.worklistZone||zone}:{})};
-   const r=await post("config",{kind:"PACS_CONNECTION",key:"default",content});
+   // An approved version replaces the whole connection: the values this form does not show go along with it.
+   const saved=await imaging<{items?:{status:string;content:Record<string,unknown>}[]}>("GET","config/pacs-connections");
+   if(!saved.ok)return pick(lang,["The connection in force could not be read. Nothing was saved. Try again.","La connexion en vigueur n’a pas pu être lue. Rien n’est enregistré. Réessayez."]);
+   const made=archiveChange(saved.data?.items?.find(x=>x.status==="ACTIVE")?.content,{viewerUrl:v.viewerUrl,dicomwebUrl:v.dicomwebUrl,...(v.worklistUrl?{worklistUrl:v.worklistUrl,worklistZone:v.worklistZone||zone}:{})});
+   if("bad" in made)return pick(lang,["Check the entered values.","Vérifiez les valeurs saisies."]);
+   const r=await post("config",made.body);
    if(!r.ok)return pick(lang,["Refused: ","Refusé : "])+refusalText(r.error,lang);
    onClose();return null;}}
   onClose={onClose}/>;

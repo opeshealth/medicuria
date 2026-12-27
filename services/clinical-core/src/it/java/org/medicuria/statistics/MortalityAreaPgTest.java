@@ -291,6 +291,21 @@ final class MortalityAreaPgTest {
   for(UUID secret:List.of(noOutcome,uncoded,p1,p6))assertFalse(json.contains(secret.toString()));
  }
 
+ /** Setting statistics.outcomeLateHours: 48 hours until the hospital chooses; the list of records follows the same hours as the figure. */
+ @Test void theHospitalSaysAfterHowManyHoursAnOutcomeWaitsTooLong()throws Exception{
+  ready();fixtures();String key="quality.outcomes_awaiting_confirmation_48h";
+  proposed(UUID.randomUUID(),adult(),cutoff.minus(Duration.ofHours(72)));proposed(UUID.randomUUID(),adult(),cutoff.minus(Duration.ofHours(120)));
+  assertEquals(2L,quality(run(new ClinicalQualityArea()),key));
+  UUID other=UUID.randomUUID();sql("INSERT INTO hospital_facilities(tenant_id,cell_id,facility_id,facility_code,facility_status) VALUES(?,?,?,?,'ACTIVE')",tenant,cell,other,"S3-"+other);
+  String choice="INSERT INTO consultation_arrival_settings(tenant_id,facility_id,version,command_id,reason_code,changed_by,changed_at,options) VALUES(?,?,1,?,'HOSPITAL_POLICY',?,now(),?::jsonb)";
+  sql(choice,tenant,other,UUID.randomUUID(),staff,"{\"outcomeLateHours\":200}");
+  assertEquals(2L,quality(run(new ClinicalQualityArea()),key),"the choice of another facility changes nothing here");
+  sql(choice,tenant,fac,UUID.randomUUID(),staff,"{\"outcomeLateHours\":96}");
+  assertEquals(1L,quality(run(new ClinicalQualityArea()),key));
+  var detail=new TrustedAccessContext(tenant,fac,UUID.randomUUID(),Set.of("statistics:detail"),Set.of());
+  assertTrue(StatRecordsPgTest.sameAsAggregate(()->{Connection c=runtime();c.setAutoCommit(false);ScopedDbTransaction.bind(c,detail);return c;},new ClinicalQualityArea(),period).contains(key));
+ }
+
  @Test void anotherFacilitySeesNothing()throws Exception{
   ready();fixtures();
   UUID enc=UUID.randomUUID(),dead=patient("1950-01-01","female");bed(enc,dead,"DECEASED");dx(enc,dead,"ICD-10","A41.9","CONFIRMED","PRIMARY");confirmed(enc,dead,"DECEASED");

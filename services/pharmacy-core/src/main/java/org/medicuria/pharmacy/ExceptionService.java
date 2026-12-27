@@ -22,7 +22,8 @@ public class ExceptionService {
  private static final Set<String> UNSETTLED=Set.of("CONSUME_PENDING","AUTHORIZED");
  private final Db db;
  private final DispenseService dispenses;
- public ExceptionService(Db db,DispenseService dispenses){this.db=db;this.dispenses=dispenses;}
+ private final SecondPersonService people;
+ public ExceptionService(Db db,DispenseService dispenses,SecondPersonService people){this.people=people;this.db=db;this.dispenses=dispenses;}
 
  /** Reports a stock difference on a dispense, with evidence. It is closed by a proposal and a decision, never by the report itself. */
  public Reply openDiscrepancy(Actor a,UUID key,Open b){
@@ -53,6 +54,7 @@ public class ExceptionService {
  /** Applies the reconciled physical outcome. HANDED_OVER records what really happened; it can never produce a second handover or ledger entry. */
  public Reply resolve(Actor a,UUID key,UUID id){
   a.require(Perm.EXCEPTION_RESOLVE);
+  var ask=people.ask(a,SecondPersonService.PROBLEMS);
   Reply reply=db.command(a,key,"exception.resolve",id,()->{
    // The prescription first, as at the counter: its "supplied" mark may be written below.
    UUID order=Db.uuid(db.one("SELECT d.order_ref FROM "+S+"dispense_exceptions e JOIN "+S+"dispenses d ON d.cell_id=e.cell_id AND d.facility_id=e.facility_id AND d.dispense_id=e.dispense_id WHERE e.exception_id=?",id).get("orderRef"));
@@ -61,7 +63,7 @@ public class ExceptionService {
    if("RESOLVED".equals(e.get("status"))&&"STOP_REQUESTED".equals(e.get("kind"))&&e.get("liftedAt")==null)
     return new Reply(200,m("exceptionId",id,"status","RESOLVED","dispenseId",e.get("dispenseId"),"stopOutcome",true));
    if(!"PROPOSED".equals(e.get("status")))throw new Violation("invalid_transition");
-   if(a.id().equals(e.get("proposedBy")))throw new Violation("resolver_must_be_independent");
+   boolean both=people.check(a,ask,e.get("proposedBy"),"resolver_must_be_independent",()->dispenses.batchForOnePerson(Db.uuid(e.get("dispenseId"))));
    UUID did=Db.uuid(e.get("dispenseId"));
    Map<String,Object> d=db.one("SELECT * FROM "+S+"dispenses WHERE dispense_id=? FOR UPDATE",did);
    String status=(String)d.get("status"),outcome=(String)e.get("proposedOutcome");
@@ -86,7 +88,7 @@ public class ExceptionService {
     default->{if(unsettled)throw new Violation("physical_outcome_required");}
    }
    db.jdbc.update("UPDATE "+S+"dispense_exceptions SET status='RESOLVED',resolved_by=?,resolved_at=?,row_version=row_version+1 WHERE exception_id=?",a.id(),db.ts(db.now()),id);
-   db.audit(a,key,"EXCEPTION",id,"RESOLVED","PROPOSED","RESOLVED",m("outcome",outcome,"dispenseId",did.toString()));
+   db.audit(a,key,"EXCEPTION",id,"RESOLVED","PROPOSED","RESOLVED",SecondPersonService.alone(both,m("outcome",outcome,"dispenseId",did.toString())));
    return new Reply(200,m("exceptionId",id,"status","RESOLVED","dispenseId",did,"stopOutcome",stop?true:null,"notGiven",notGiven?true:null));
   });
   Map<String,Object> out=new LinkedHashMap<>(db.map(reply.body()));

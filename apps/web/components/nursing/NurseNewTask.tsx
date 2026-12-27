@@ -23,6 +23,7 @@ import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import {serverMessage} from "../../lib/clinical/server-message";
 import {uuidV4} from "../../lib/uuid";
 import {nursingCall} from "../../lib/nursing/client";
+import {sendSurely} from "../../lib/nursing/lost-reply.mjs";
 import {commandIds,directedTaskRequest,isId,refusal,type DirectedForm} from "../../lib/nursing/task-direction";
 import {facilityInputToIso,isoToFacilityInput} from "../dashboards/kit";
 import {bff} from "../../lib/clinical-bff";
@@ -40,7 +41,7 @@ export const NEW_TASK_TEXT={
   bedsDown:"The ward's beds could not be read. Try again later.",staffDown:"The staff list could not be read. Try again later.",
   noPolicy:"Tasks cannot be given yet: the hospital has no active task category. An administrator sets this up.",policyDown:"The task categories could not be read. Try again later.",
   needPatient:"Choose the patient",needWhat:"Write what to do",needTo:"Choose who does it",needDue:"Enter when it is due",needKind:"Choose the kind of task",
-  saving:"Saving…",saved:"Task saved and given to {n}.",refused:"Not saved: ",
+  answerLost:"The answer did not come back, so it is not known whether this task was saved. Press Save again: nothing is saved twice.",saving:"Saving…",saved:"Task saved and given to {n}.",refused:"Not saved: ",
    ins:"Instructions",patientOpt:"Patient (optional)",noPatient:"No patient (the whole ward)",often:"How often",once:"Once",daily:"Every day",weekly:"Every week",
    hour:"First time (hour)",times:"Number of times",priority:"Priority",routine:"Routine",urgent:"Urgent",repeatBad:"Choose how many times (2 to 366) and when it is due.",assign:"Assign",
    h2:"Every 2 hours",h4:"Every 4 hours",h8:"Every 8 hours",twice:"Twice a day"},
@@ -49,7 +50,7 @@ export const NEW_TASK_TEXT={
   bedsDown:"Les lits du service n’ont pas pu être lus. Réessayez plus tard.",staffDown:"La liste du personnel n’a pas pu être lue. Réessayez plus tard.",
   noPolicy:"Impossible de confier une tâche : l’hôpital n’a pas de type de tâche actif. Un administrateur le configure.",policyDown:"Les types de tâche n’ont pas pu être lus. Réessayez plus tard.",
   needPatient:"Choisissez le patient",needWhat:"Écrivez ce qu’il faut faire",needTo:"Choisissez qui le fait",needDue:"Indiquez l’échéance",needKind:"Choisissez le type de tâche",
-  saving:"Enregistrement…",saved:"Tâche enregistrée et confiée à {n}.",refused:"Non enregistré : ",
+  answerLost:"La réponse n’est pas revenue : on ne sait pas si cette tâche est enregistrée. Appuyez de nouveau sur Enregistrer : rien n’est enregistré deux fois.",saving:"Enregistrement…",saved:"Tâche enregistrée et confiée à {n}.",refused:"Non enregistré : ",
    ins:"Consignes",patientOpt:"Patient (facultatif)",noPatient:"Aucun patient (tout le service)",often:"Fréquence",once:"Une fois",daily:"Chaque jour",weekly:"Chaque semaine",
    hour:"Première fois (heure)",times:"Nombre de fois",priority:"Priorité",routine:"Normal",urgent:"Urgente",repeatBad:"Choisissez le nombre de fois (2 à 366) et l’échéance.",assign:"Confier",
    h2:"Toutes les 2 heures",h4:"Toutes les 4 heures",h8:"Toutes les 8 heures",twice:"Deux fois par jour"},
@@ -136,8 +137,10 @@ export function NurseNewTask({onClose,onSaved,initialTo="",initialWard="",initia
   const req=directedTaskRequest(form);
   if(!req.ok){setError(req.missing.includes("description")?t.needWhat:req.missing.includes("dueAt")?t.needDue:req.missing.includes("repeatTotal")?t.repeatBad:t.needPatient);return;}
   setBusy(true);setError("");
-  const r=await nursingCall("POST",req.route,{commandId:cmds.id("create",req),...req.body});
+  // The same command is repeated after a lost answer: the service answers with the task it saved the first time.
+  const r=await sendSurely(()=>nursingCall("POST",req.route,{commandId:cmds.id("create",req),...req.body}));
   setBusy(false);
+  if(!r.ok&&r.error==="answer_lost"){setError(t.answerLost);return;}
   if(!r.ok){setError(t.refused+refusal(r.error,lang,serverMessage));return;}
   cmds.done("create",req);
   onSaved(t.saved.replace("{n}",staff.find(f.to)?.displayName??"—"));

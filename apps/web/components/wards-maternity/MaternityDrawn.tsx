@@ -45,7 +45,7 @@ import {w14} from "../drawn-work/words14";
 import {maternityForm,type MaternityFormKey} from "./maternity-forms";
 import {maternity,refusal,type Birth,type Labour,type Newborn,type NewbornCare,type NewbornCareItem,type Page,type PostnatalCheck,type Pregnancy,type Reading,type Visit} from "../../lib/maternity/client";
 import {newIntentKey} from "../../lib/clinical-bff";
-import {mayRead,useMayRead} from "../../lib/app-shell/viewer-access";
+import {mayRead,useMayRead,useModuleOn} from "../../lib/app-shell/viewer-access";
 import type {FieldSpec} from "../drawn-work/DrawnKit";
 import {WARD_ROUTES,wardViewPath,type MaternityView} from "./ward-routes";
 import {WardShell} from "./WardShell";
@@ -111,7 +111,8 @@ function csv(name:string,head:string[],rows:(string|number)[][]){
 export function MaternityDrawn({view="anc",id}:{view?:MaternityView;id?:string}={}){
  useFacilityProfile();
  const [locale,setLocale]=useShellLanguage(); const t=T[locale];
- const bedsPage=useBedsPage(),noEnrolment=useRefusedScreen("M17-S02"),noVisitScreen=useRefusedScreen("M17-P01-S03"),noBirthScreen=useRefusedScreen("M17-P01-S02");
+ // The three pages belong to the specialty module: no link to them when the hospital switched it off.
+ const bedsPage=useBedsPage(),noSpecialty=!useModuleOn("M17"),noEnrolment=useRefusedScreen("M17-S02")||noSpecialty,noVisitScreen=useRefusedScreen("M17-P01-S03")||noSpecialty,noBirthScreen=useRefusedScreen("M17-P01-S02")||noSpecialty;
  const [ancPhase,setAncPhase]=useState<Phase>("loading");
  const [episodes,setEpisodes]=useState<EpisodeRow[]>([]);
  const [query,setQuery]=useState("");

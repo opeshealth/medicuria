@@ -185,6 +185,7 @@ test("a refresh while locked shows the lock page alone and keeps the session; wi
   if(name.endsWith("verified-claims.mjs"))return {verifiedClaims:token=>token==="good"?{}:null};
   if(name.endsWith("screen-lock.mjs"))return {LOCKED_MARKER};
   if(name.endsWith("session-renewal.mjs"))return {sessionRefused:async token=>token==="good"&&refused};
+  if(name.endsWith("modules-off.mjs"))return {modulesOff:async()=>({version:null,off:[]}),switchedOffModule:()=>null};
   if(name.endsWith("return-page.mjs"))return {LAST_PERSON_COOKIE:"person",RETURN_PAGE_COOKIE:"return",RETURN_PAGE_SECONDS:3600,returnAddress:()=>null};
   throw new Error("unexpected "+name);
  },mod,mod.exports);

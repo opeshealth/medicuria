@@ -11,29 +11,29 @@ import {UnreadList} from "../app-shell/ListRead";
 import {Field,FormActions,FormSection,RequiredNote} from "../dashboards/kit";
 import actions from "../shared-pickers/actions.module.css";
 /**
- * M31-S06 retention periods. A retention code is an M31 RETENTION_CODE item: draft, approval by a DIFFERENT person, publication into the catalogue,
+ * M31-S06 retention periods. A retention code is an M31 RETENTION_CODE item: draft, approval by a DIFFERENT person (setting M31 retention_needs_second_person), publication into the catalogue,
  * retirement. operations-core enforces the permissions, the independent approval, the optimistic version and the audit; the catalogue table refuses a
- * publisher who also created the code. No period or legal basis is suggested: the hospital enters them from its records policy.
+ * publisher who also created the code while that setting is on. No period or legal basis is suggested: the hospital enters them from its records policy.
  */
 type Item={id:string;recordType:string;status:string;version:number;fields:Record<string,unknown>};
 const text={
- en:{title:"Retention periods",intro:"A new retention code is used only after another authorised person approves it and it is published. Documents keep the code they were signed with.",
+ en:{title:"Retention periods",intro:"A new retention code is used only after it is approved (by another person, unless the hospital settings allow the same one) and published. Documents keep the code they were signed with.",
   code:"Retention code",months:"Period (months, 1 to 1200)",basis:"Legal or policy basis (reference)",label:"Name",create:"Save draft",approve:"Approve",publish:"Publish",retire:"Retire",
   none:"No retention code yet.",status:"Status",ok:"Saved.",invalid:"Check the values: code letters, digits and . _ : / - ; period 1 to 1200 months; a basis reference.",
   states:{DRAFT:"Draft",APPROVED:"Approved, not yet in use",PUBLISHED:"In use",RETIRED:"Retired"} as Record<string,string>},
- fr:{title:"Durées de conservation",intro:"Un nouveau code de conservation n'est utilisé qu'après l'approbation d'une autre personne autorisée et sa publication. Les documents gardent le code avec lequel ils ont été signés.",
+ fr:{title:"Durées de conservation",intro:"Un nouveau code de conservation n'est utilisé qu'après son approbation (par une autre personne, sauf si les paramètres de l'hôpital permettent la même) et sa publication. Les documents gardent le code avec lequel ils ont été signés.",
   code:"Code de conservation",months:"Durée (mois, 1 à 1200)",basis:"Fondement légal ou de politique (référence)",label:"Nom",create:"Enregistrer le brouillon",approve:"Approuver",publish:"Publier",retire:"Retirer",
   none:"Aucun code de conservation pour l'instant.",status:"État",ok:"Enregistré.",invalid:"Vérifiez les valeurs : code en lettres, chiffres et . _ : / - ; durée de 1 à 1200 mois ; une référence de fondement.",
   states:{DRAFT:"Brouillon",APPROVED:"Approuvé, pas encore en usage",PUBLISHED:"En usage",RETIRED:"Retiré"} as Record<string,string>},
 };
 const NEXT:Record<string,"APPROVE"|"PUBLISH"|"RETIRE">={DRAFT:"APPROVE",APPROVED:"PUBLISH",PUBLISHED:"RETIRE"};
-export function RetentionCatalogueForm({lang}:{lang:"en"|"fr"}){
+export function RetentionCatalogueForm({lang,onSaved}:{lang:"en"|"fr";onSaved?:()=>void}){
  const t=text[lang];
  const [items,setItems]=useState<Item[]>([]),[f,setF]=useState<Record<string,string>>({}),[busy,setBusy]=useState(false),[notice,setNotice]=useState("");
  const [read,setRead]=useState<{status:number;code:string}|"reading"|"ok">("reading");
  const load=useCallback(async()=>{try{const all=await call<Item[]>("M31/items");setItems(all.filter(i=>i.recordType==="RETENTION_CODE"));setRead("ok");}catch(e){setRead({status:e instanceof OperationsError?e.status:0,code:e instanceof Error?e.message:""});setNotice(message(e));}},[]);
  useEffect(()=>{void load();},[load]);
- const run=async(work:()=>Promise<unknown>)=>{if(busy)return;setBusy(true);setNotice("");try{await work();setNotice(t.ok);await load();}catch(e){setNotice(message(e,lang));}finally{setBusy(false);}};
+ const run=async(work:()=>Promise<unknown>)=>{if(busy)return;setBusy(true);setNotice("");try{await work();setNotice(t.ok);await load();onSaved?.();}catch(e){setNotice(message(e,lang));}finally{setBusy(false);}};
  const create=()=>{
   const fields=retentionFields(f);
   if(!fields){setNotice(t.invalid);return;}

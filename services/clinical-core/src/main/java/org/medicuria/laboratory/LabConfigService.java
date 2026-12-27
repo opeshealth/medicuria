@@ -247,7 +247,7 @@ public final class LabConfigService {
 
  /** Every version of a kind (all statuses), newest first. An empty list is the normal state of an unconfigured deployment. */
  public List<Map<String, Object>> list(TrustedAccessContext a, String kind) {
-  k.guard(a, "lab:read");
+  k.guardSetup(a);
   if (!KINDS.contains(kind)) throw new Refused("invalid_config");
   List<Map<String, Object>> all = k.tx(c -> { boolean own = LabSettingsService.mayApproveOwn(c, a); return query(c, "SELECT config_id,config_kind,test_code,analyte_code,unit,reason_code,display,terminology_system,terminology_code,specimen_type_code,lower_bound,upper_bound,timer_seconds,escalate_to_role_code,version,source_ref,status,proposed_by,proposed_at,reviewed_by,reviewed_at,review_note,required_analytes,section_code,ready_in_minutes,container_text,volume_ml,collection_note,applies_to_sex,age_from_days,age_to_days FROM lab_config_versions WHERE config_kind = ? ORDER BY config_key, version DESC LIMIT 10001", r -> {
    Map<String, Object> m = new LinkedHashMap<>();

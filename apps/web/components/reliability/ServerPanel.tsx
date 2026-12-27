@@ -12,7 +12,8 @@ type Disk={name:string;totalBytes:number|null;freeBytes:number|null};
 type Host={processors:number;load1?:number|null;uptimeSeconds:number|null;memoryTotalBytes?:number|null;memoryAvailableBytes?:number|null;serviceUptimeSeconds:number;disks:Disk[]};
 type Db={reachable:boolean;version?:string;sizeBytes?:number;connections?:number;maxConnections?:number;uptimeSeconds?:number};
 type Ev={occurredAt:string;level:string;eventType:string;message:string};
-type Errs={telemetryErrors:number;telemetryWarnings:number;openIncidents:number;failedBackups:number;failedCopies:number;recent:Ev[]};
+/** null: not counted, because the database that keeps them did not answer. */
+type Errs={telemetryErrors:number|null;telemetryWarnings:number|null;openIncidents:number|null;failedBackups:number|null;failedCopies:number|null;recent:Ev[]};
 type Certificate={expiresAt:string|null;daysLeft:number|null};
 type View={serverTime:string;host:Host;certificate?:Certificate;services:Probe[];servicesUp:number;servicesTotal:number;database:Db;errors:Errs};
 
@@ -49,10 +50,10 @@ export function ServerPanel(){
   {icon:HardDrive,label:"sh.disk",value:diskFreePct==null?"—":`${diskFreePct} %`,sub:disk?`${bytes(disk.freeBytes)} / ${bytes(disk.totalBytes)}`:undefined,state:diskFreePct==null?"UNKNOWN":diskFreePct<=5?"DOWN":diskFreePct<=15?"DEGRADED":"HEALTHY"},
   {icon:Clock,label:"sh.uptime",value:dur(h.uptimeSeconds),sub:`${t("sh.svcUptime")}: ${dur(h.serviceUptimeSeconds)}`,state:"HEALTHY"},
   {icon:Server,label:"sh.services",value:`${d.servicesUp} / ${d.servicesTotal}`,state:d.servicesTotal===0?"UNKNOWN":d.servicesUp===d.servicesTotal?"HEALTHY":"DOWN"},
-  {icon:Database,label:"sh.db",value:d.database.reachable?t("sh.dbUp"):t("sh.dbDown"),sub:d.database.reachable?`${t("sh.dbConn")}: ${d.database.connections} / ${d.database.maxConnections}`:undefined,state:d.database.reachable?"HEALTHY":"DOWN"},
+  {icon:Database,label:"sh.db",value:d.database.reachable?t("sh.dbUp"):lang==="fr"?"Pas de réponse":"No answer",sub:d.database.reachable?`${t("sh.dbConn")}: ${d.database.connections} / ${d.database.maxConnections}`:undefined,state:d.database.reachable?"HEALTHY":"DOWN"},
  ];
  const e=d.errors;
- const counts:[Key,number][]=[["sh.errErrors",e.telemetryErrors],["sh.errWarnings",e.telemetryWarnings],["sh.errIncidents",e.openIncidents],["sh.errBackups",e.failedBackups],["sh.errCopies",e.failedCopies]];
+ const counts:[Key,number|null][]=[["sh.errErrors",e.telemetryErrors],["sh.errWarnings",e.telemetryWarnings],["sh.errIncidents",e.openIncidents],["sh.errBackups",e.failedBackups],["sh.errCopies",e.failedCopies]];
  const down=d.services.filter(s=>!s.up);
  return <section className={styles.panel} aria-labelledby="sh-h">
   <h2 id="sh-h">{t("sh.title")}</h2>
@@ -80,9 +81,9 @@ export function ServerPanel(){
    {d.certificate&&<><dt>{t("sh.certEnds")}</dt><dd>{d.certificate.expiresAt===null?t("sh.unknown"):`${fmtTime(lang,d.certificate.expiresAt)} (${t("sh.certDays",{n:d.certificate.daysLeft??0})})`}</dd></>}
   </dl>}
   <h3><AlertTriangle aria-hidden="true" size={18}/> {t("sh.errors")}</h3>
-  <ul className={styles.hub}>{counts.map(([k,n])=><li key={k} className={styles.card}><h3>{t(k)}</h3><strong className={styles.mono}>{n}</strong> </li>)}</ul>
+  <ul className={styles.hub}>{counts.map(([k,n])=><li key={k} className={styles.card}><h3>{t(k)}</h3><strong className={styles.mono}>{n??"—"}</strong> </li>)}</ul>
   <h3><Clock aria-hidden="true" size={18}/> {t("sh.recent")}</h3>
-  {e.recent.length===0?<p className={styles.hint}>{t("sh.noRecent")}</p>:
+  {!d.database.reachable?<p className={styles.hint}>{lang==="fr"?"La base de données ne répond pas : les problèmes récents n’ont pas pu être lus.":"The database does not answer: the recent problems could not be read."}</p>:e.recent.length===0?<p className={styles.hint}>{t("sh.noRecent")}</p>:
    <ul className={styles.list}>{e.recent.map((r,i)=><li key={i}><Badge tone={toneFor(r.level==="ERROR"?"DOWN":"DEGRADED")}>{enumLabel(lang,"level",r.level)}</Badge> {fmtTime(lang,r.occurredAt)} <span>{humanize(r.eventType)}</span> — {r.message}</li>)}</ul>}
  </section>;
 }

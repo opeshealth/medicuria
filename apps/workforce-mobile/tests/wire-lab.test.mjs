@@ -201,6 +201,35 @@ test('donors and units: the unit row and its screening results use the hospital�
   assert.deepEqual(c.body.results, [{ testCode: 'HIV', resultCode: 'NON_REACTIVE' }, { testCode: 'HBSAG', resultCode: 'NEGATIVE' }, { testCode: 'HCV', resultCode: 'REACTIVE' }, { testCode: 'SYPHILIS', resultCode: 'NEGATIVE' }]);
 });
 
+test('blood unit tests: one question for each test this hospital requires, each answer sent for its own test', async () => {
+  const f = SCREENS['w-donors-and-units'].rowActions['Test the unit'], row = { id: U1, title: 'Unit', raw: UNIT };
+  hospital({ [`GET ${B}/facility-settings`]: { settings: [{ key: 'blood_screening_tests_required', value: [{ code: 'MALARIA', en: 'Malaria', fr: 'Paludisme' }, { code: 'HIV', en: 'HIV', fr: 'VIH' }] }] } });
+  const fields = await f.fieldsRead(blood, row);
+  assert.deepEqual(fields.map((x) => x.l), ['Blood group|Groupe', 'Malaria|Paludisme', 'HIV|VIH']);
+  const [no] = await fields[1].options(blood, row), [, yes] = await fields[2].options(blood, row);
+  const calls = hospital({ [`GET ${B}/policies`]: [{ kind: 'SCREENING', policyId: '1', label: 'PACKED_RED_CELLS · HIV = NON_REACTIVE' }], [`POST ${B}/units/${U1}/actions`]: UNIT });
+  await f.submit({ values: { 0: 'O+', 1: no.value, 2: yes.value }, row, key: KEY, ctx: blood });
+  assert.deepEqual(calls.at(-1).body.results, [{ testCode: 'MALARIA', resultCode: 'NEGATIVE' }, { testCode: 'HIV', resultCode: 'REACTIVE' }]);
+  hospital({});
+  assert.equal((await f.fieldsRead(blood, row)).length, 5, 'not readable: the four starting tests');
+});
+test('blood reservation: ended is said and one button frees the unit; before the end there is none', async () => {
+  const free = SCREENS['bloodbank:w-blood-bank'].rowActions['Free this unit|Libérer cette poche'], at = (holdEnded) => ({ ...UNIT, state: 'RESERVED', version: 3, reservation: { patientRef: P1, holdEnded } });
+  for (const [ended, words] of [[true, /^Reservation ended/], [false, /^Set aside/]]) {
+    hospital({ ...names, [`GET ${B}/units`]: [at(ended)] });
+    const [row] = await SCREENS['bloodbank:w-blood-bank'].list.load(blood);
+    assert.match(row.status.label, words); assert.equal(free.when(row), ended);
+    if (!ended) continue;
+    const calls = hospital({ [`POST ${B}/units/${U1}/actions`]: UNIT });
+    await free.submit({ values: { 0: 'yes' }, row, key: KEY, ctx: blood });
+    assert.equal(calls[0].body.action, 'RELEASE_RESERVATION'); assert.equal(calls[0].body.expectedVersion, 3);
+  }
+});
+test('a scan names its room only where the hospital requires the machine', async () => {
+  const f = SCREENS['w-scanning'].actions['Record the scan'];
+  for (const machineRequired of [true, false]) { hospital({ 'GET clinical/imaging/settings': { machineRequired } }); assert.equal((await f.fieldsRead(rad, null))[2].req === true, machineRequired); }
+});
+
 test('crossmatch: the group once, then the crossmatch; another group stops it', async () => {
   const f = SCREENS['w-grouping-and-crossmatch'].rowActions['Record crossmatch'], done = [];
   const routes = { [`GET ${B}/lab-results`]: () => done, [`GET ${B}/policies`]: [], [`POST ${B}/lab-results`]: (c) => { if (c.body.kind === 'GROUPING') done.push({ kind: 'GROUPING', patientRef: P1, groupCode: c.body.groupCode, status: 'RECORDED', validUntil: '2099-01-01T00:00:00Z' }); return { resultId: X1 }; } };
@@ -210,6 +239,17 @@ test('crossmatch: the group once, then the crossmatch; another group stops it', 
   assert.deepEqual(p.map((c) => c.body.kind), ['GROUPING', 'CROSSMATCH', 'CROSSMATCH']); assert.deepEqual(p[1], p[2]);
   assert.equal(p[1].body.sampleRef, 'S-1'); assert.equal(p[1].key, KEY);
   await assert.rejects(() => f.submit({ ...args, values: { ...args.values, 1: 'A+' } }), /Another group/);
+});
+
+test('crossmatch: a sample used longer than the hospital’s days asks why, an emergency request never, and the reason is sent with the result', async () => {
+  const f = SCREENS['w-grouping-and-crossmatch'].rowActions['Record crossmatch'];
+  const values = { 0: pack(U1, 1, 'BAG-1', 'O+', 'x'), 1: 'O+', 2: 'Compatible', 3: 'S 1', 4: '20/12/2099 10:00' };
+  const ask = (v, r = row({ patientId: P1, requestId: O1 }, O1)) => f.check(v, blood, r).length;
+  assert.equal(ask(values), 1); assert.equal(ask({ ...values, 5: 'No new sample possible' }), 0);
+  assert.equal(ask(values, row({ patientId: P1, requestId: O1, urgency: 'EMERGENCY' }, O1)), 0);
+  const calls = hospital({ [`GET ${B}/lab-results`]: [], [`GET ${B}/policies`]: [], [`POST ${B}/lab-results`]: { resultId: X1 } });
+  await f.submit({ values: { ...values, 5: 'No new sample possible' }, row: row({ patientId: P1, requestId: O1 }, O1), key: KEY, ctx: blood });
+  assert.deepEqual(posts(calls).map((c) => c.body.pastValidityReason), ['No new sample possible', 'No new sample possible']);
 });
 
 test('issue: the number read back must be the unit’s, and a refusal is shown', async () => {
@@ -427,7 +467,8 @@ test('each job is offered what its services allow, and nothing else', () => {
   for (const id of ['collect', 'result', 'w-results-to-validate', 'w-worklist', 'w-critical-results', 'w-quality-control', 'w-equipment', 'w-reagents-inventory', 'w-team-tasks', 'w-test-catalog', 'w-settings']) assert.equal(page(id, 'joblaboratoryscientist'), true, id);
   assert.equal(button('w-reagents-inventory', 'Request from store', 'joblaboratoryscientist'), true);
   for (const k of ['Stock count', 'Receive delivery', 'Discard a lot']) assert.equal(button('w-reagents-inventory', k, 'joblaboratoryscientist'), false, k);
-  assert.equal(button('w-bb-requests', 'Second check', 'jobbloodbankscientist'), false); assert.equal(button('w-bb-requests', 'Second check', 'jobbloodbankscientist2'), true);
+  // A qualified colleague may do the second check (m15:second_check); the service refuses it where the hospital switched that off.
+  assert.equal(button('w-bb-requests', 'Second check', 'jobbloodbankscientist'), true); assert.equal(button('w-bb-requests', 'Second check', 'joblaboratoryscientist'), false); assert.equal(button('w-bb-requests', 'Second check', 'jobbloodbankscientist2'), true);
   assert.equal(button('w-bb-units', 'Receive a unit', 'jobbloodbankscientist'), true);
   for (const id of ['w-reporting-queue', 'w-verification-queue', 'w-screening-review']) { assert.equal(page(id, 'jobradiographer'), false, id); assert.equal(page(id, 'jobradiologist'), true, id); }
   assert.equal(button('w-scanning', 'Record the scan', 'jobradiographer'), true); assert.equal(button('w-scanning', 'Vet and set protocol', 'jobradiographer'), false);
@@ -613,10 +654,11 @@ test('blood home: results to check and units to approve only for somebody who ma
   const u = { state: 'RECEIVED', groupCode: 'O+', productCode: 'PLASMA', unitId: 'a', screeningResults: 4 };
   const answers = { [`GET ${B}/units`]: [u], [`GET ${B}/requests`]: [], [`GET ${B}/open-reactions`]: [{ unitId: 'r' }], [`GET ${B}/lab-results`]: [{ status: 'RECORDED' }] };
   const linesFor = async (job) => { setStaffSession('bloodbank', 'Test', 'staff-1', job); const calls = hospital(answers), lines = (await HOME.bloodbank(blood)).map((l) => l.label.split('|')[0]); return [lines, calls.some((c) => c.path.endsWith('/lab-results'))]; };
-  assert.deepEqual(await linesFor('jobbloodbankscientist'), [['Reactions to review'], false]);
+  assert.deepEqual(await linesFor('joblaboratoryscientist'), [['Reactions to review'], false]);
+  assert.deepEqual(await linesFor('jobbloodbankscientist'), [['Reactions to review', 'Units to approve', 'Results to check'], true]);
   assert.deepEqual(await linesFor('jobbloodbankscientist2'), [['Reactions to review', 'Units to approve', 'Results to check'], true]);
   setStaffSession('bloodbank', 'Test', 'staff-1', 'jobbloodbankscientist');
-  hospital({ [`GET ${B}/units`]: [403, {}], [`GET ${B}/requests`]: [403, {}], [`GET ${B}/open-reactions`]: [403, {}] });
+  hospital({ [`GET ${B}/units`]: [403, {}], [`GET ${B}/requests`]: [403, {}], [`GET ${B}/open-reactions`]: [403, {}], [`GET ${B}/lab-results`]: [403, {}] });
   await assert.rejects(() => HOME.bloodbank(blood), (e) => e.status === 403);
 });
 

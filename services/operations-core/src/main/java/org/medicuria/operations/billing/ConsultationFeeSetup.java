@@ -27,6 +27,7 @@ public class ConsultationFeeSetup {
   a.require("m19:read");
   Map<String,Object> out=new LinkedHashMap<>();
   core.scoped(a,()->{
+   boolean own=BillingConfigService.oneMayDecide(core,a,"service-tariffs");
    out.put("holdsPatient",org.medicuria.operations.FacilitySettings.number(core.jdbc,a.cell(),a.facility(),"M19",PaymentClearance.MISSING_FEE_SETTING)==1);
    out.put("fees",core.jdbc.queryForList("SELECT s.mapping_id,s.source_code,s.charge_code,s.status,s.created_by,c.description,c.description_fr,c.currency,p.unit_price_minor FROM "+T+"m19_service_tariffs s "+
      "LEFT JOIN "+T+"m19_charge_codes c ON c.cell_id=s.cell_id AND c.facility_id=s.facility_id AND c.code=s.charge_code "+
@@ -38,7 +39,7 @@ public class ConsultationFeeSetup {
       m.put("mappingId",r.get("mapping_id").toString());m.put("sourceCode",r.get("source_code"));m.put("chargeCode",r.get("charge_code"));m.put("status",r.get("status"));
       m.put("description",r.get("description"));m.put("descriptionFr",r.get("description_fr"));
       m.put("currency",r.get("currency")==null?null:r.get("currency").toString().trim());m.put("amountMinor",r.get("unit_price_minor"));
-      m.put("proposedByMe",a.actor().equals(r.get("created_by")));
+      m.put("proposedByMe",a.actor().equals(r.get("created_by")));m.put("ownDecisionAllowed",own);
       return m;
      }).toList());
    return out;   // never null: scoped() refuses an empty answer

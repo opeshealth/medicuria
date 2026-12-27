@@ -34,10 +34,10 @@ function failure(r:Reply):Reason{
 }
 
 const CLOSED_APPOINTMENT=["CANCELLED","NO_SHOW","FULFILLED"];
-/** Shipped default; a facility sets its own titles in the M31 signing settings (two-person approval). */
+/** Shipped default; a facility sets its own titles in the M31 signing settings. They are read with the letterhead, which every member of staff may read. */
 const SUMMARY_TITLES=["discharge summary","résumé de sortie"];
 const summaryTitles=(settings:Optional):string[]=>{
- const v="body" in settings?obj(obj(settings.body).settings).dischargeSummaryTitles:null;
+ const v="body" in settings?obj(settings.body).dischargeSummaryTitles:null;
  return Array.isArray(v)&&v.length>0&&v.every(x=>typeof x==="string")?v.map(x=>x.trim().toLowerCase()):SUMMARY_TITLES;
 };
 const PATIENT="/api/registry/proxy/read/";
@@ -92,7 +92,7 @@ export async function load(code:BoundCode,reference:string|null,read:Read):Promi
     after=index.nextId;
    }
    const final=notes.filter(n=>n.status==="SIGNED"||n.status==="AMENDED");
-   const titles=summaryTitles(await maybe("/api/operations/proxy/M31/signing-settings"));
+   const titles=summaryTitles(await maybe("/api/operations/proxy/M31/print-branding"));
    const isSummary=(n:Json)=>titles.includes(s(n.title).trim().toLowerCase());
    const roots=final.filter(n=>isSummary(n)&&!final.some(p=>p.id===n.parent));
    if(roots.length===0)throw new Refusal("noSummary");

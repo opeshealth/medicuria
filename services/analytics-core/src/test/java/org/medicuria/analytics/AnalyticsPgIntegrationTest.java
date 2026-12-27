@@ -883,6 +883,16 @@ class AnalyticsPgIntegrationTest {
   Map<String,Object> p=body(ok(metrics.createPolicy(maker,k(),new PolicyRequest(domain,floor,facilities,"SYNTHETIC-GOV-REF-1"))));
   return body(ok(metrics.decidePolicy(policyChecker(f),k(),id(p),new PolicyDecision(ver(p),true,null))));
  }
+ /** V017: with the setting at 0 one person proposes and approves; PostgreSQL stamps the row from the setting, and the audit says one person did both. */
+ @Test void onePersonDecidesWhereTheHospitalChoseIt(){
+  Actor both=new Actor(k(),cell,f1.facility,Set.of(Perm.POLICY_MANAGE,Perm.POLICY_APPROVE,Perm.REPORT_READ));
+  UUID draft=id(body(ok(metrics.createPolicy(both,k(),new PolicyRequest("OPERATIONS",3,2,"SYNTHETIC-GOV-REF-1")))));
+  assertThrows(org.springframework.dao.DataAccessException.class,()->admin.update("UPDATE medicuria_analytics.suppression_policies SET status='APPROVED',approved_by=created_by,approved_at=now(),version=2,single_person_allowed=true WHERE id=?",draft),"the stamp follows the setting, not the writer");
+  admin.update("INSERT INTO medicuria_analytics.facility_settings(cell_id,facility_id,setting_key,value,updated_by) VALUES(?,?,'suppression_policy_needs_second_person','0'::jsonb,?)",cell,f1.facility,k());
+  assertEquals("APPROVED",body(ok(metrics.decidePolicy(both,k(),draft,new PolicyDecision(1,true,null)))).get("status"));
+  assertEquals(true,admin.queryForObject("SELECT single_person_allowed FROM medicuria_analytics.suppression_policies WHERE id=?",Boolean.class,draft));
+  assertEquals(1L,admin.queryForObject("SELECT count(*) FROM medicuria_analytics.audit_events WHERE aggregate_id=? AND action='POLICY_DECIDED_WITHOUT_SECOND_PERSON'",Long.class,draft));
+ }
  @Test void suppressionPolicyIsGovernedAndReplacesTheHardCodedMinimumCellFloor(){
   source(f1,"beds","OPERATIONS","ward","status");
   Map<String,Object> def=occupancyDef();
@@ -980,5 +990,23 @@ class AnalyticsPgIntegrationTest {
   assertEquals(24L,((Number)setting(fs.view(elsewhere)).get("value")).longValue(),"another hospital keeps its own value");
   assertEquals(1L,admin.queryForObject("SELECT count(*) FROM medicuria_analytics.facility_setting_history",Long.class));
   assertThrows(org.springframework.dao.DataAccessException.class,()->admin.update("DELETE FROM medicuria_analytics.facility_setting_history"));
+ }
+ /** The change history says who changed a setting, from which value to which and why, and never shows the changes of another hospital. */
+ @Test @SuppressWarnings("unchecked") void settingHistoryTellsWhoChangedWhatInThisHospitalOnly(){
+  SettingHistory history=new SettingHistory(db);
+  Actor manager=new Actor(k(),cell,f1.facility,Set.of(Perm.SOURCE_MANAGE,Perm.REPORT_READ)),elsewhere=new Actor(k(),cell,k(),Set.of(Perm.REPORT_READ));
+  ok(new FacilitySettings(db).change(manager,k(),"export_ttl_hours",new FacilitySettings.Change(48L,0L,"First value of the test")));
+  ok(new FacilitySettings(db).change(manager,k(),"export_ttl_hours",new FacilitySettings.Change(72L,1L,"Second value of the test")));
+  var items=(List<Map<String,Object>>)history.list(manager,null,null,null,0,50).get("items");
+  assertEquals(2,items.size());
+  var last=items.getFirst();
+  assertEquals("export_ttl_hours",last.get("key"));assertEquals("CHANGED",last.get("step"));assertEquals(2L,((Number)last.get("version")).longValue());
+  assertEquals(48L,((Number)last.get("previousValue")).longValue());assertEquals(72L,((Number)last.get("value")).longValue());
+  assertEquals(manager.id().toString(),String.valueOf(last.get("actorId")));assertEquals("Second value of the test",last.get("reason"));assertNotNull(last.get("occurredAt"));
+  assertNull(items.get(1).get("previousValue"),"before the first change the standard value was in force");
+  var page=history.list(manager,Instant.parse("2000-01-01T00:00:00Z"),null,manager.id(),0,1);
+  assertEquals(1,((List<?>)page.get("items")).size());assertEquals(1,page.get("nextOffset"));
+  assertEquals(List.of(),history.list(manager,null,null,UUID.randomUUID(),0,50).get("items"),"another person changed nothing");
+  assertEquals(List.of(),history.list(elsewhere,null,null,null,0,50).get("items"),"another hospital sees nothing");
  }
 }

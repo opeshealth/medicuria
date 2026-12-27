@@ -1,7 +1,8 @@
 /**
  * Resolves the clinical staff context for a request from the staff session cookie: exchanges the session token for a clinical-audience token, then asks clinical-core who
  * that token is. Actor, tenant, facility and capabilities therefore come only from the service's own verification of its own token, never from the browser.
- * Configuration is all-or-nothing and there is no fallback; a failure is a refusal by admission(). The person and their rights are re-resolved on each request and never kept.
+ * Configuration is all-or-nothing and there is no fallback. A failure lets nobody in; it is a SessionNotRead that says whether the session was refused
+ * (401) or could not be read just now (503). The person and their rights are re-resolved on each request and never kept.
  * Only the issuer's public discovery document (which address exchanges tokens) is kept, for five minutes.
  */
 import {createServiceTokenExchanger,sharedServiceTokenExchanger} from "./service-token-exchange.mjs";
@@ -10,6 +11,13 @@ const COOKIE="__Host-synq_ops_access";
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const capability=/^[a-z][a-z0-9:._-]{2,63}$/;
 const SESSION_MS=60000;
+/**
+ * Why no session came. 401: the person is not signed in, or a service refused this session. 404: signed in, but without any right here. 503: a service was
+ * slow, down or answered nonsense; that says nothing about the session, so the page reads again and nobody is told that their sign-in has ended.
+ */
+export class SessionNotRead extends Error{
+ constructor(message,status){super(message);this.name="SessionNotRead";this.status=status;}
+}
 const exchangers=new WeakMap();
 function exchangerFor(fetcher){
  // The web server's own fetch: one memory of exchanged tokens with the other proxies.
@@ -62,21 +70,26 @@ export function toBffCapabilities(capabilities){
  return [...new Set(capabilities.map(c=>c==="patient:read"?"patient:view":c))];
 }
 /**
- * Throws on anything other than a verified session; admission() turns that into 401. `beside` is called with the exchanged bearer as the session read
+ * Throws SessionNotRead on anything other than a verified session; admission() answers with its status. `beside` is called with the exchanged bearer as the session read
  * starts, so a second read of the same admission can travel at the same time; its answer counts only when the session was accepted.
  */
 export function createExchangedSessionResolver({env,origin,fetcher=fetch,now=Date.now,exchange=exchangerFor(fetcher),beside=null}){
  return async request=>{
+  try{return await resolve(request);}
+  catch(e){throw e instanceof SessionNotRead?e:new SessionNotRead("session unavailable",503);}
+ };
+ async function resolve(request){
   const subject=sessionToken(request);
-  if(!subject)throw new Error("no session");
+  if(!subject)throw new SessionNotRead("no session",401);
   const endpoint=await tokenEndpoint(env,fetcher);
   const result=await exchange(subject,"clinical",{audiences:env,clientId:env.MEDICURIA_OPS_OIDC_CLIENT_ID,clientSecret:env.MEDICURIA_OPS_OIDC_CLIENT_SECRET,tokenEndpoint:endpoint,maxLoginAgeSeconds:env.MEDICURIA_OIDC_MAX_LOGIN_AGE_SECONDS});
-  if(!result.ok)throw new Error(result.error);
+  if(!result.ok)throw new SessionNotRead(result.error,result.status===503?503:401);
   beside?.(result.token);
   const r=await fetcher(origin+"/api/v1/security/session",{headers:{Accept:"application/json",Authorization:"Bearer "+result.token},cache:"no-store",credentials:"omit",redirect:"error",signal:AbortSignal.timeout(7000)});
-  if(r.status!==200)throw new Error("session refused");
+  if(r.status!==200)throw new SessionNotRead("session refused",r.status===401||r.status===403?401:503);
   const body=await r.json();
-  if(!validSession(body))throw new Error("invalid session");
+  if(Array.isArray(body?.capabilities)&&!body.capabilities.length)throw new SessionNotRead("no right",404);
+  if(!validSession(body))throw new SessionNotRead("invalid session",503);
   return Object.freeze({...body,capabilities:toBffCapabilities(body.capabilities),bearer:result.token,sessionExpiresAt:now()+SESSION_MS});
- };
+ }
 }

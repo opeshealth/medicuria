@@ -31,7 +31,8 @@ public class TrustedSessionAdmissionTest {
   var offShift=new TrustedSessionAdmission(t->Optional.of(valid),c->Optional.of(new TrustedSessionAdmission.Privileges(Set.of("patient:read"),Set.of(),true,false)),valid.issuer(),valid.audience());
   ok(offShift.admit(token,now).isEmpty(),"off shift denied");
   var failure=new TrustedSessionAdmission(t->{throw new IllegalStateException("secret");},grant,valid.issuer(),valid.audience());
-  ok(failure.admit(token,now).isEmpty(),"verifier failure denied");
+  boolean unavailable=false;try{failure.admit(token,now);}catch(AdmissionUnavailable e){unavailable=true;}
+  ok(unavailable,"a verifier that fails lets nobody in and does not call the session ended");
   ok(calls.get()==1,"invalid identities never query grants");
   System.out.println("PASS: "+n+" session admission assertions (verifier stub, NO OIDC signature test)");
  }

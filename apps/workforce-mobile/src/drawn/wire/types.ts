@@ -78,11 +78,17 @@ export type FormWire = {
   kind?: 'form';
   /** Used instead of the drawn fields when the service needs more or other answers. Keep the drawn wording and order where it fits. */
   fields?: WireField[];
+  /** The fields as this hospital's settings make them, read when the form opens; when they cannot be read the form keeps `fields`. */
+  fieldsRead?: (ctx: Ctx, row: WireRow | null) => Promise<WireField[]>;
+  /** Why the form cannot be used in this hospital now, read when it opens and said before anyone types; null when it can. */
+  blocked?: (ctx: Ctx) => Promise<Bi | null>;
   /** Title and button wording when the drawing has no form for this button. */
   title?: Bi;
   submitLabel?: Bi;
   /** Short plain note above the fields. */
   note?: Bi;
+  /** A further note that is read first, for example a value of this hospital; null when there is nothing to say. */
+  noteRead?: () => Promise<Bi | null>;
   /** Values filled in from the record. */
   initial?: (ctx: Ctx, row: WireRow | null) => Prefill | Promise<Prefill>;
   /** Extra checks: messages to show, or empty. Required and format checks are done already. */
@@ -115,8 +121,8 @@ export type ScreenWire = {
   list?: WireList;
   /** Figures on top of the page. */
   figures?: (ctx: Ctx) => Promise<Figure[]>;
-  /** Page buttons. */
-  actions?: Record<string, Wire>;
+  /** Page buttons. `offered` answers no when the hospital switched the step off; the page asks again each time it is drawn. */
+  actions?: Record<string, Wire & { offered?: () => boolean }>;
   /** Buttons of one record. `when` hides a button that does not fit the record's state. */
   rowActions?: Record<string, Wire & { when?: (row: WireRow) => boolean }>;
   /** Why there is no list, in plain words, when the hospital's system cannot give one yet. */

@@ -608,7 +608,7 @@
       "post": {
         "operationId": "proposeM14Config",
         "summary": "Propose a configuration entry",
-        "description": "PROCEDURE entries may carry usualMinutes (1 to 1440, 'Usual minutes'), fixed once proposed; it proposes a booking's end time. Maker-checker unchanged. Permission: m14:configure.",
+        "description": "PROCEDURE entries may carry usualMinutes (1 to 1440, 'Usual minutes'), fixed once proposed; it proposes a booking's end time. Maker-checker unchanged. Permission: m14:configure or m14:settings_manage.",
         "security": [
           {
             "staffBearer": []

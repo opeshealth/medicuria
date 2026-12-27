@@ -62,6 +62,17 @@ final class NotificationRouteDecisionPgTest {
   assertThrows(Exception.class,()->admin().update("UPDATE medicuria_operations.notification_role_routes SET status='ACTIVE' WHERE cell_id=? AND version=?",cell,v2));
  }
 
+ /** V1674: the person who proposed the receivers approves them where the hospital chose it; the stamp and the audit say so. */
+ @Test void onePersonDecidesOnReceiversWhereTheHospitalChoseIt(){
+  var s=service();
+  admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M29','message_routes_need_second_person','0'::jsonb,?)",cell,facility,checker);
+  int v=s.proposeRoleRoute(as(maker,"m37:approve"),"WARD_TEAM",List.of(ward),"staff:"+lead,"Synthetic route");
+  s.activateRoleRoute(as(maker,"m37:activate"),"WARD_TEAM",v);
+  assertEquals("ACTIVE",s.listRoleRoutes(as(maker,"m37:deliver")).getFirst().status());
+  assertEquals(true,admin().queryForObject("SELECT single_person_allowed FROM medicuria_operations.notification_role_routes WHERE cell_id=? AND version=?",Boolean.class,cell,v));
+  assertEquals(List.of("M37_ROLE_ROUTE_PROPOSED","M37_ROLE_ROUTE_ACTIVATED","M37_DECIDED_WITHOUT_SECOND_PERSON"),events());
+ }
+
  @Test void aDeadLetterIsRecordedAsToldAnotherWayOnceAndKeptAsEvidence(){
   var s=service();
   UUID id=UUID.randomUUID();

@@ -88,14 +88,14 @@ public class PayCatalogService {
    return r;
   });
  }
- /** APPROVE or REJECT a proposal, or RETIRE an approved row; always by someone other than the proposer. */
+ /** APPROVE or REJECT a proposal, or RETIRE an approved row; by someone other than the proposer unless pay_second_person_required was off (V1565); a rate that counts for the decider always needs another person. */
  private Reply decide(Actor a,UUID cmd,String table,String cols,String type,UUID id,CatalogueDecision r,String...money){
   a.require(Perm.RULES_APPROVE);
   return db.command(a,cmd,type+"_DECISION|"+id,r,()->{
    if(r==null||r.decision()==null)throw new Violation("malformed_request");
    Map<String,Object> x=locked(table,id);
    if(version(x)!=r.expectedVersion())throw new Violation("stale_version");
-   if(a.id().equals(x.get("proposedBy")))throw new Violation("decider_must_be_independent");
+   boolean alone=HrLimits.alone(db,a,table,x,x.get("proposedBy"),"decider_must_be_independent");
    String from=(String)x.get("status"),to;
    switch(r.decision()){
     case "APPROVE"->{if(!"PROPOSED".equals(from))throw new Violation("invalid_transition");to="APPROVED";}
@@ -112,7 +112,7 @@ public class PayCatalogService {
     db.jdbc.update("UPDATE medicuria_hr."+table+" SET status='RETIRED',decision_note=?,version=version+1 WHERE id=?",n,id);
    else
     db.jdbc.update("UPDATE medicuria_hr."+table+" SET status=?,decided_by=?,decided_at=clock_timestamp(),decision_note=?,version=version+1 WHERE id=?",to,a.id(),n,id);
-   db.audit(a,cmd,type,id,r.decision(),from,to,r.expectedVersion()+1,m("code",String.valueOf(x.get("code"))));
+   db.audit(a,cmd,type,id,r.decision(),from,to,r.expectedVersion()+1,alone?m("code",String.valueOf(x.get("code")),"singlePerson",true):m("code",String.valueOf(x.get("code"))));
    return new Reply(200,plain(new LinkedHashMap<>(db.one("SELECT "+cols+" FROM medicuria_hr."+table+" WHERE id=?",id)),money));
   });
  }

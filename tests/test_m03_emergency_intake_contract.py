@@ -37,8 +37,13 @@ class EmergencyIntakeContract(unittest.TestCase):
         self.assertFalse(REQ_FORBIDDEN & set(s['properties']))
 
     def test_arrival_modes_equal_the_existing_channel_set(self):
-        enum = set(self.d['components']['schemas']['EmergencyIntakeRequest']['properties']['arrivalMode']['enum'])
-        self.assertEqual(enum, strings(SERVICE, 'ARRIVAL_CHANNELS'))
+        # The built-in ways are always taken; a hospital adds its own in the setting emergency.arrival_modes, so the contract gives a pattern and names the built-in ones.
+        for form in ('EmergencyIntakeRequest', 'EmergencyKnownPatientIntakeRequest'):
+            mode = self.d['components']['schemas'][form]['properties']['arrivalMode']
+            named = set(re.findall(r'\b[A-Z]{3,}(?:_[A-Z]+)*\b', mode['description'].split(' are always taken')[0]))
+            self.assertEqual(named, strings(SERVICE, 'ARRIVAL_CHANNELS'))
+            for way in named:
+                self.assertRegex(way, mode['pattern'])
 
     def test_result_closed_and_without_clinical_values(self):
         s = self.d['components']['schemas']['EmergencyIntakeResult']

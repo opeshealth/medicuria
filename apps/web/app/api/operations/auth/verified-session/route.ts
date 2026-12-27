@@ -2,6 +2,7 @@ import {serviceBearer} from "../../../../../lib/service-token";
 import {NextRequest,NextResponse} from "next/server";
 import {OPS_COOKIE,opsConfig} from "../../../../../lib/operations-auth";
 import {verifiedOperationsSession} from "../../../../../lib/operations-verified-session.mjs";
+import {undecided} from "../../../../../lib/verified-oidc-session.mjs";
 
 /**
  * Canonical P03 device-safe, server-verified session identity.
@@ -36,8 +37,9 @@ export async function GET(request:NextRequest){
    issuer:config.issuer,audience,requiredPermission:"m38:sync_read",
   });
   return NextResponse.json(verified,{headers:HEADERS});
- }catch{
-  // No fallback to unverified JWT payloads, previous sessions or stale JWKS.
+ }catch(e){
+  // No fallback to unverified JWT payloads, previous sessions or stale JWKS. Keys that could not be read: ask again, the session has not ended.
+  if(undecided(e))return failure("identity_unavailable",503);
   return failure("identity_unavailable_or_denied",401);
  }
 }

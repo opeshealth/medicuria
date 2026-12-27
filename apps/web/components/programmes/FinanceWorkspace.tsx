@@ -5,6 +5,7 @@ import type {ReactNode} from "react";
 import styles from "../offline/offline.module.css";
 import {InFrontDisclosure,StateMessage} from "../dashboards/kit";
 import {FIN_PAGES,type FinSlug} from "../../lib/programmes/pages";
+import {ageLabels} from "../../lib/billing-and-cashier/hospital-choices";
 import {remittanceRows,wholeAmount} from "../../lib/programmes/whole-amount";
 import {AmountText,Decide,Loaded,Pick,Table,Text,lines,useCommand,useData,type Ctx,type Paged,type Row} from "./ExchangeWorkspace";
 import {CodeLists,OwnerReadings,OwnerScreens,Unavailable} from "./CareWorkspace";
@@ -96,13 +97,15 @@ function Snapshot({c,centre,after}:{c:Ctx;centre:string;after:()=>void}){
 
 // ---- FIN-F-P08: payer ageing read live from M19
 function Receivables({c}:{c:Ctx}){
- const {r,reload}=useData<{state:string;bandDays:number;owners:Row[];payers:Row[]}>("fin/receivables");
+ const {r,reload}=useData<{state:string;bandDays:number;ageLimits?:number[];agesFrom?:string;owners:Row[];payers:Row[]}>("fin/receivables");
  return <section className={styles.panel}><Loaded c={c} r={r} reload={reload}>{d=>{
   const band=(p:Row,i:number)=>String(((p.bands as Row[])??[])[i]?.amountMinor??"—");const n=d.bandDays;
-  return <><OwnerReadings c={c} owners={d.owners}/><p>{c.w("bandDays")}: <strong>{n}</strong></p>
+  // The ages of debts set in billing, shared by every page; an earlier service answers three bands of the same length.
+  const limits=d.ageLimits?.length?d.ageLimits:[n,2*n,3*n];const en=ageLabels(limits,false),fr=ageLabels(limits,true);
+  return <><OwnerReadings c={c} owners={d.owners}/><p>{d.agesFrom==="PROGRAMMES"?(c.lang==="fr"?"Tranches d’ancienneté, réglées dans les programmes de santé":"Ages of debts, set in health programmes"):(c.lang==="fr"?"Tranches d’ancienneté, réglées dans la facturation":"Ages of debts, set in billing")}: <strong>{(c.lang==="fr"?fr:en).join(" · ")}</strong></p>
    {d.state!=="READ"?<div className={`${styles.banner} ${styles.bannerDanger}`} role="alert" data-fail-closed="true">{c.w("ageingDown")}</div>
-   :<Table c={c} rows={d.payers.map(p=>({...p,b0:band(p,0),b1:band(p,1),b2:band(p,2),b3:band(p,3)}))} cols={[["payerRef","Payer","Payeur"],["currency","Currency","Devise"],
-     ["b0",`0–${n} days`,`0–${n} jours`],["b1",`${n+1}–${2*n} days`,`${n+1}–${2*n} jours`],["b2",`${2*n+1}–${3*n} days`,`${2*n+1}–${3*n} jours`],["b3",`Over ${3*n} days`,`Plus de ${3*n} jours`],
+   :<Table c={c} rows={d.payers.map(p=>({...p,...Object.fromEntries(en.map((_,i)=>["b"+i,band(p,i)]))}))} cols={[["payerRef","Payer","Payeur"],["currency","Currency","Devise"],
+     ...en.map((l,i):[string,string,string]=>["b"+i,l,fr[i]]),
      ["openMinor","Open","Ouvert"],["overdueMinor",`Over ${n} days`,`Plus de ${n} jours`],["oldestIssued","Oldest issue date","Plus ancienne émission"],["claimRefsMissing","Shares without claim","Parts sans demande"]]}/>}
    <p className={styles.hint}>{c.lang==="fr"?"Montants en unités mineures de la devise. Les soldes se corrigent uniquement dans la facturation et l’assurance.":"Amounts in minor units of the currency. Balances are corrected only in billing and insurance."}</p>
    <p><button type="button" className="button-primary" onClick={reload}><RefreshCw aria-hidden="true"/>{c.lang==="fr"?"Relire":"Read again"}</button></p></>;}}</Loaded></section>;

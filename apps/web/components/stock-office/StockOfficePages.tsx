@@ -29,6 +29,7 @@ import {useHomeSeal} from "../../lib/nursing/home-seal";
 import {useFacilityProfile} from "../../lib/facility-profile";
 import {StockFindDialog,StockRing,stockActionWords,stockClassName,stockMoney,useStockDisplay,useStockUnitNames} from "./StockOfficeShared";
 import {HOME_WAIT,ask,askOnce,listRows,requestsOnce,unreadWords,type Unread} from "./stock-lists";
+import {useCurrencyNames} from "../../lib/currency-names";
 import {OFFICE_STATUS} from "../../lib/stock-requests/labels";
 import {colleague,useStaffNames} from "../notes/use-staff-names";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
@@ -159,6 +160,7 @@ const KPI_ICONS:Record<HomeRole,Icon[]>={manager:[],auditor:[],requester:[],stor
 
 /** Home of each stock and purchasing job. Amounts in different currencies are never added together. */
 export function StockOfficeHome({user,area,profile}:{user:string|null;area:"M21"|"M22";profile?:string|null}){
+ useCurrencyNames();
  const lang=useLang();const w=HOME[lang];const role:HomeRole=area==="M21"?"procurement":profile==="R29M"?"manager":profile==="R29A"?"auditor":profile==="R29D"?"requester":"storekeeper";const seal=useHomeSeal();
  const staff=useStaffNames(),directory=useStaffDirectory();
  // S342/S355: remember the role for Help, and read the last record opened in this tab for Resume (after mount: sessionStorage).
@@ -229,7 +231,9 @@ export function StockOfficeHome({user,area,profile}:{user:string|null;area:"M21"
  // S351: date and time of each activity line in the hospital time zone (setting), the person's name, and a phrase.
  const atText=(iso:string)=>{const d=new Date(iso);return isNaN(d.getTime())?iso:new Intl.DateTimeFormat(lang==="fr"?"fr-FR":"en-GB",{dateStyle:"short",timeStyle:"short",timeZone:facilityZone||undefined}).format(d);};
  const nameOf=(id:string)=>{if(!id)return "—";const p=colleague(staff,id);return p?.displayName||directory.find(id)?.displayName||w.someone;};
- const today=useMemo(()=>new Intl.DateTimeFormat(lang==="fr"?"fr-FR":"en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:facilityZone||undefined}).format(new Date()),[lang,facilityZone]);
+ // The day is written only on the hospital's clock. Without the zone the server wrote its own day and the browser another one between midnight and one
+ // o'clock (React error 418); the line then waits for the zone instead.
+ const today=useMemo(()=>facilityZone?new Intl.DateTimeFormat(lang==="fr"?"fr-FR":"en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:facilityZone}).format(new Date()):"",[lang,facilityZone]);
  const rank=(r:StockRequestSummary)=>r.priority==="EMERGENCY"?0:r.priority==="URGENT"?1:2;
  const urgentFirst=(list:StockRequestSummary[]|null)=>list?[...list].sort((x,y)=>rank(x)-rank(y)||String(x.createdAt).localeCompare(String(y.createdAt))):null;
  const toPick=urgentFirst(rows?rows.filter(r=>r.status==="APPROVED"||r.status==="PART_ISSUED"):null),toIssue=urgentFirst(rows?rows.filter(r=>r.status==="PICKED"):null);
@@ -286,7 +290,7 @@ export function StockOfficeHome({user,area,profile}:{user:string|null;area:"M21"
  return <div className={seal.on?glassClass:undefined} style={seal.style}><StockShell><div data-stock-home={role}>
   <h1 id="my-work" className="visually-hidden">{lang==="fr"?"Mon travail":"My work"}</h1>
   <div className={css.homeTop}>
-   <div className={css.welcome}><span>{w.welcome}</span><b>{user??""}</b><span>{w[role]}{role==="requester"&&department?" · "+department:""}{role!=="requester"&&myStore?" · "+myStore:""} · {today}</span></div>
+   <div className={css.welcome}><span>{w.welcome}</span><b>{user??""}</b><span>{w[role]}{role==="requester"&&department?" · "+department:""}{role!=="requester"&&myStore?" · "+myStore:""}{today&&" · "+today}</span></div>
    {role==="requester"?<Link className={cx("button-primary",css.big)} href="/workforce/stock-requests/new"><CirclePlus aria-hidden="true"/>{lang==="fr"?"Nouvelle demande":"New request"}</Link>
     :role==="manager"||role==="auditor"?<Link className={cx("button-primary",css.big)} href={stepHref(stockHref("approval-queue"),"next")}><Play aria-hidden="true"/>{lang==="fr"?"Prendre la prochaine approbation":"Take next approval"}</Link>
     :role==="procurement"?<Link className={cx("button-primary",css.big)} href={stepHref(stockHref("reorder"),"requisition")}><Play aria-hidden="true"/>{lang==="fr"?"Prendre le prochain achat":"Take next purchase"}</Link>

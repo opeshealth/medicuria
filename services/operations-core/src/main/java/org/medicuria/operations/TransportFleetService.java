@@ -182,7 +182,7 @@ public final class TransportFleetService {
   a.require("m25:read");limit(limit);
   return store.scoped(a,()->jdbc.queryForList("SELECT "+KCOLS+KFROM+" WHERE k.cell_id=? AND k.facility_id=? ORDER BY k.recorded_at DESC LIMIT ?",a.cell(),a.facility(),limit));
  }
- /** Approves or refuses a trip cost. Needs m25:cost and a person other than the one who recorded it. Decided once; a refusal needs a note. */
+ /** Approves or refuses a trip cost. Needs m25:cost and a person other than the one who recorded it, unless the hospital lets one person do both (trip_cost_needs_second_person). Decided once; a refusal needs a note. */
  public Map<String,Object> decideCost(OperationWorkflow.Actor a,UUID costId,CostDecision r){
   a.require("m25:cost");
   if(r==null||r.commandId()==null)throw new WorkflowViolation("idempotency_key_required");
@@ -199,11 +199,13 @@ public final class TransportFleetService {
      return jdbc.queryForMap("SELECT "+KCOLS+KFROM+" WHERE k.cost_id=?",costId);
     throw new WorkflowViolation("cost_already_decided");
    }
-   if(a.actor().equals(c.get("recorded_by")))throw new WorkflowViolation("decider_must_be_independent");
+   boolean own=a.actor().equals(c.get("recorded_by"));
+   if(own&&FacilitySettings.number(jdbc,a.cell(),a.facility(),"M25","trip_cost_needs_second_person")!=0)throw new WorkflowViolation("decider_must_be_independent");
    try{jdbc.update("INSERT INTO medicuria_operations.transport_cost_decisions(cost_id,cell_id,facility_id,decision,note,decided_by,command_id) VALUES(?,?,?,?,?,?,?)",
     costId,a.cell(),a.facility(),dec,n,a.actor(),r.commandId());}
    catch(DataIntegrityViolationException e){throw new WorkflowViolation("cost_already_decided");}
    audit(a,"TRIP_COST_"+dec,r.commandId(),"cost|"+costId+"|"+dec);
+   if(own)audit(a,"TRIP_COST_WITHOUT_SECOND_PERSON",r.commandId(),"cost|"+costId+"|"+dec);
    return jdbc.queryForMap("SELECT "+KCOLS+KFROM+" WHERE k.cost_id=?",costId);
   });
  }

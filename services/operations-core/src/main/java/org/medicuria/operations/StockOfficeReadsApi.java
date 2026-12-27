@@ -48,6 +48,9 @@ public final class StockOfficeReadsApi {
  }
  @GetMapping("/approvals")
  public Map<String, Object> approvals(@AuthenticationPrincipal Jwt jwt) { return service.approvals(actor(jwt)); }
+ /** The hospital's own names of its currencies (M19 setting), for amounts on the stores and purchasing pages: "FCFA" instead of the code. */
+ @GetMapping("/currency-names")
+ public Map<String, Object> currencyNames(@AuthenticationPrincipal Jwt jwt) { return service.currencyNames(actor(jwt)); }
  @GetMapping("/losses")
  public Map<String, Object> losses(@RequestParam(required = false) String month, @AuthenticationPrincipal Jwt jwt) {
   return service.losses(actor(jwt), plain(month));

@@ -268,7 +268,7 @@
                       "female",
                       null
                     ],
-                    "description": "Sex: male or female only (owner decision 2026-12-13). Absent or null means not recorded (stored as NULL), never inferred and never a third value. Registration refuses a missing sex with 422 administrative_sex_required while the facility rule workflowRules.registration.sex_required is on (default); a demographics change refuses to clear a recorded sex with the same code. Any other value is 400 invalid_request. Sent to imaging worklists as DICOM PatientSex M or F, empty when not recorded."
+                    "description": "Sex: male or female only (owner decision 2026-12-13). Absent or null means not recorded (stored as NULL), never inferred and never a third value. Registration refuses a missing sex with 422 administrative_sex_required (always; not a setting; only the M03 emergency and mass casualty intake may leave it empty); a demographics change refuses to clear a recorded sex with the same code. Any other value is 400 invalid_request. Sent to imaging worklists as DICOM PatientSex M or F, empty when not recorded."
                   },
                   "identityDocumentType": {
                     "type": ["string", "null"],
@@ -321,7 +321,7 @@
             "description": "command_id_reused: this command id already registered a patient with different details. identifier_in_use: the document number is already on another patient of this hospital. code_not_active: the hospital does not use this document type. Nothing was written."
           },
           "422": {
-            "description": "administrative_sex_required: no sex was given while the facility rule workflowRules.registration.sex_required is on (default). Nothing was written; the same command id may be retried with a sex. identity_document_required: no document type was chosen while m01.reception.identityDocumentType is REQUIRED (default). identity_document_number_required: a document type without its number. issuer_required: this type needs its issuer. invalid_value: a document value outside its bounds. Nothing was written in any of these cases."
+            "description": "administrative_sex_required: no sex was given; standard registration always needs one. Nothing was written; the same command id may be retried with a sex. identity_document_required: no document type was chosen while m01.reception.identityDocumentType is REQUIRED (default). identity_document_number_required: a document type without its number. issuer_required: this type needs its issuer. invalid_value: a document value outside its bounds. Nothing was written in any of these cases."
           },
           "413": {
             "description": "Body too large"
@@ -645,7 +645,7 @@
                       "female",
                       null
                     ],
-                    "description": "Sex: male or female only (owner decision 2026-12-13). Absent or null means not recorded (stored as NULL), never inferred and never a third value. Registration refuses a missing sex with 422 administrative_sex_required while the facility rule workflowRules.registration.sex_required is on (default); a demographics change refuses to clear a recorded sex with the same code. Any other value is 400 invalid_request. Sent to imaging worklists as DICOM PatientSex M or F, empty when not recorded."
+                    "description": "Sex: male or female only (owner decision 2026-12-13). Absent or null means not recorded (stored as NULL), never inferred and never a third value. Registration refuses a missing sex with 422 administrative_sex_required (always; not a setting; only the M03 emergency and mass casualty intake may leave it empty); a demographics change refuses to clear a recorded sex with the same code. Any other value is 400 invalid_request. Sent to imaging worklists as DICOM PatientSex M or F, empty when not recorded."
                   }
                 }
               }
@@ -749,7 +749,7 @@
             "description": "Verified or replayed"
           },
           "409": {
-            "description": "Maker-checker, not provisional, stale revision, merged or command id reused"
+            "description": "Maker-checker (while the rule registration.identity_second_person is on, the default), not provisional, stale revision, merged or command id reused"
           },
           "422": {
             "description": "Invalid evidence"
@@ -834,6 +834,7 @@
     "/api/v1/clinical/patients/merge-requests/{requestId}/decision": {
       "post": {
         "operationId": "decidePatientMerge",
+        "description": "Another person than the one who asked decides (409 maker_checker_same_person), unless the hospital switched the workflow rule registration.merge_second_person off (on by default, V1540). The history of the record then says that one person asked and decided. Taking a merge back always needs another person.",
         "security": [
           {
             "bearerAuth": []
@@ -903,7 +904,7 @@
             "description": "Decided or replayed"
           },
           "409": {
-            "description": "Same person as requester, already decided, stale merge basis or command id reused"
+            "description": "Same person as requester (while the rule registration.merge_second_person is on), already decided, stale merge basis or command id reused"
           }
         }
       }
@@ -993,7 +994,7 @@
                       "type": "array",
                       "items": {
                         "type": "object",
-                        "description": "DETAILS_CHANGED carries the OLD legalName, dateOfBirth, estimatedAgeYears, birthInformation, administrativeSex, language and phone, with changeKind (UPDATE or CORRECTION) and reasonCode. PHONE_CHANGED carries the OLD phone. IDENTITY_VERIFIED carries evidenceKind and, with patient:attribute-read, evidenceRef.",
+                        "description": "DETAILS_CHANGED carries the OLD legalName, dateOfBirth, estimatedAgeYears, birthInformation, administrativeSex, language and phone, with changeKind (UPDATE or CORRECTION) and reasonCode. PHONE_CHANGED carries the OLD phone. IDENTITY_VERIFIED carries evidenceKind and, with patient:attribute-read, evidenceRef; onePerson is true when the person who registered the patient verified too.",
                         "required": [
                           "kind",
                           "at",
@@ -2326,7 +2327,7 @@
       },
       "post": {
         "operationId": "changeReceptionSettings",
-        "summary": "Store a new version of the reception desk settings; applies at once. Needs patient:identity-settings. The version row is the audit record and a facility.reception_settings.changed outbox event is written in the same transaction. Repeating a commandId with the same content is a replay.",
+        "summary": "Store a new version of the reception desk settings; applies at once. Needs patient:identity-settings. The version row is the audit record and a facility.reception_settings.changed outbox event is written in the same transaction. Repeating a commandId with the same content is a replay. Every value left out keeps the one in force, so one value can be changed alone.",
         "requestBody": {
           "required": true,
           "content": {
@@ -2337,10 +2338,6 @@
                 "required": [
                   "commandId",
                   "expectedVersion",
-                  "pointBlocks",
-                  "pointFloors",
-                  "pointDepartments",
-                  "defaultRegistrationLanguage",
                   "reasonCode"
                 ],
                 "properties": {
@@ -2355,17 +2352,17 @@
                   "pointBlocks": {
                     "type": "string",
                     "maxLength": 4000,
-                    "description": "One entry per line: code|English label|French label. 1 to 50 lines, unique codes."
+                    "description": "One entry per line: code|English label|French label. 1 to 50 lines, unique codes. Left out: the list in force is kept."
                   },
                   "pointFloors": {
                     "type": "string",
                     "maxLength": 4000,
-                    "description": "One entry per line: code|English label|French label. 1 to 50 lines, unique codes."
+                    "description": "One entry per line: code|English label|French label. 1 to 50 lines, unique codes. Left out: the list in force is kept."
                   },
                   "pointDepartments": {
                     "type": "string",
                     "maxLength": 4000,
-                    "description": "One entry per line: code|English label|French label. 1 to 50 lines, unique codes."
+                    "description": "One entry per line: code|English label|French label. 1 to 50 lines, unique codes. Left out: the list in force is kept."
                   },
                   "defaultRegistrationLanguage": {
                     "type": "string",

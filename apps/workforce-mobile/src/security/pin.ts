@@ -11,8 +11,11 @@ const TRIES_KEY = 'opes.lock.attempts';
 const OLD_PIN_KEY = 'opes.lock.pin';
 /** Kiosk exit PIN (set by staff when the tablet is put in kiosk mode; survives sign-out). */
 export const KIOSK_PIN_KEY = 'opes.kiosk.pin';
-/** Wrong tries in a row at the lock page before the person is signed out. */
+/** Wrong tries in a row at the lock page before the person is signed out, until the hospital's setting (m33.screenLock.unlockTries) has been read. */
 export const MAX_PIN_ATTEMPTS = 5;
+const HOSPITAL_TRIES_KEY = 'medicuria.hospital.unlockTries';
+/** Keeps the hospital's number, as read by profile/hospitalLock.ts; it is no secret and stays after sign-out. */
+export const setHospitalTries = (n: number): Promise<void> => writeKey(HOSPITAL_TRIES_KEY, String(n));
 
 /** The kiosk PIN: 4 to 6 digits. */
 export const isValidPin = (pin: string): boolean => /^\d{4,6}$/.test(pin);
@@ -33,7 +36,8 @@ export async function readSignInName(person: string | number | null): Promise<st
 export async function countWrongTry(): Promise<number> {
   const used = (parseInt((await readKey(TRIES_KEY)) ?? '0', 10) || 0) + 1;
   await writeKey(TRIES_KEY, String(used));
-  return Math.max(0, MAX_PIN_ATTEMPTS - used);
+  const most = parseInt((await readKey(HOSPITAL_TRIES_KEY)) ?? '', 10) || MAX_PIN_ATTEMPTS;
+  return Math.max(0, most - used);
 }
 export const clearWrongTries = (): Promise<void> => writeKey(TRIES_KEY, null);
 

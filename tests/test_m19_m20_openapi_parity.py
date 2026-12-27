@@ -189,8 +189,9 @@ class M20InsuranceContractTest(unittest.TestCase):
 
     def test_payer_decision_is_recorded_by_someone_outside_the_request(self):
         decide = "".join(bodies(self.store, "recordAuthorizationDecision"))
-        self.assertIn('a.id().equals(au.get("submitted_by"))', decide)
-        self.assertIn('a.id().equals(au.get("created_by"))', decide)
+        # Neither the author nor the sender of the request, unless the hospital lets one person do both (setting insurer_agreement_second_person).
+        self.assertIn('alone(a,AGREEMENT,au.get("submitted_by"),au.get("created_by"))', decide)
+        self.assertIn('if(!onePerson(a,setting))throw new Problem("independent_checker_required")', self.store)
         self.assertNotEqual(declared(self.ops[("post", "/api/v1/insurance/authorizations")]), declared(self.ops[("post", "/api/v1/insurance/authorizations/{id}/decision")]))
 
 

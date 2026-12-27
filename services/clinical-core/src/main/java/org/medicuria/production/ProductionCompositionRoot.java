@@ -186,7 +186,7 @@ public final class ProductionCompositionRoot {
   catch(IOException|RuntimeException e){throw no("oidc_jwks_unavailable");}
 
   BearerAdmission bearer=new BearerAdmission(new ProductionAdmissionBoundary(verifier,roster,roster,cfg.issuer(),cfg.audience()));
-  var evidence=new ConsentBackedEvidenceSource(consent);
+  var evidence=ClinicalConsentCheck.source(env::get,consent);
 
   Scoped scoped=actor->{
    Connection c=clinical.getConnection();

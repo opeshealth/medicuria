@@ -109,7 +109,15 @@ public class Platform {
    http.csrf(AbstractHttpConfigurer::disable)
     .sessionManagement(s->s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
     .authorizeHttpRequests(a->a.anyRequest().authenticated())
-    .oauth2ResourceServer(o->o.jwt(Customizer.withDefaults()));
+    .oauth2ResourceServer(o->o.jwt(Customizer.withDefaults()))
+    // Sign-in keys that could not be read say nothing about the person: 503, and the page asks again. Without this the fault ends as 401, "signed out".
+    .addFilterBefore((q,r,next)->{
+     try{next.doFilter(q,r);}
+     catch(org.springframework.security.authentication.AuthenticationServiceException e){
+      var a=(jakarta.servlet.http.HttpServletResponse)r;a.setStatus(503);a.setHeader("Cache-Control","no-store");a.setContentType("application/json");
+      a.getWriter().write("{\"error\":\"identity_unavailable\"}");
+     }
+    },org.springframework.security.web.authentication.logout.LogoutFilter.class);
    return http.build();
   }
   @Bean JwtDecoder pharmacyJwtDecoder(@Value("${medicuria.pharmacy.issuer}")String issuer,@Value("${medicuria.pharmacy.audience}")String audience){
@@ -147,7 +155,7 @@ public class Platform {
     case "module_not_authorized","release_authority_unavailable","release_outcome_unknown","service_token_unavailable","database_role_denied","allergy_status_unread","substitute_check_unavailable","witness_pin_unavailable"->HttpStatus.SERVICE_UNAVAILABLE;
     case "identity_denied","grant_expired"->HttpStatus.UNAUTHORIZED;
     case "permission_denied","grant_denied","service_access_denied","tenant_not_mapped","tenant_mapping_mismatch","reviewer_must_be_independent","approver_must_be_independent",
-     "resolver_must_be_independent","release_approver_must_be_independent","witness_must_be_independent","reconciler_must_be_independent",
+     "resolver_must_be_independent","release_approver_must_be_independent","witness_must_be_independent","reconciler_must_be_independent","controlled_needs_two_people",
      "pharmacist_required","technician_dispensing_off","allergy_needs_pharmacist","witness_pin_refused","witness_not_confirmed"->HttpStatus.FORBIDDEN;
     case "invalid_quantity","invalid_code","invalid_text","invalid_configuration","controlled_needs_witness","controlled_by_name","substitution_dose_required","idempotency_key_required","malformed_request"->HttpStatus.UNPROCESSABLE_ENTITY;
     default->HttpStatus.CONFLICT;

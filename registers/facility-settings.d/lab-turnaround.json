@@ -4,6 +4,8 @@
   "module": "M11",
   "labelEn": "Turnaround target for a STAT sample (minutes)",
   "labelFr": "Délai cible pour un échantillon STAT (minutes)",
+  "helpEn": "A sample needed at once is coloured as late after this time, and the reports count how many were ready in time.",
+  "helpFr": "Un prélèvement à traiter immédiatement est coloré en retard après ce délai, et les rapports comptent ceux qui étaient prêts à temps.",
   "type": "integer",
   "default": 60,
   "scope": "facility",
@@ -17,8 +19,6 @@
   "table": "lab_settings_versions",
   "state": "form_here",
   "clinical": false,
-  "helpEn": "The laboratory settings form sets the STAT target and the failed-control switch together, with a reason.",
-  "helpFr": "Le formulaire des paramètres du laboratoire règle ensemble le délai STAT et l’arrêt après un contrôle en échec, avec un motif.",
   "web": {
    "read": "/api/lab/proxy/lab-settings",
    "valuePath": "statTurnaroundMinutes",
@@ -58,6 +58,7 @@
  },
  {
   "key": "lab.qcStopOnFail",
+  "approval": "two-person",
   "module": "M11",
   "labelEn": "Stop patient results when a control fails",
   "labelFr": "Bloquer les résultats des patients quand un contrôle échoue",
@@ -70,18 +71,18 @@
   "screenId": "M29-S01",
   "permission": "lab:config_propose",
   "effect": "immediate",
-  "basis": "Drawn laboratory settings (6-laboratory.html), per analyzer as drawn: a FAILED quality-control run marks its registered analyzer qc_failed and out of service (V512), and while this switch is on result entry naming that analyzer is refused in the laboratory service. Industry default ON (ISO 15189: quality control must be acceptable before patient results are released). Turning it off is an audited hospital decision recorded with a reason in lab_settings_versions.",
+  "basis": "Drawn laboratory settings (6-laboratory.html), per analyzer as drawn: a FAILED quality-control run marks its registered analyzer qc_failed and out of service (V512), and while this switch is on result entry naming that analyzer is refused in the laboratory service. Industry default ON (ISO 15189: quality control must be acceptable before patient results are released). Turning it off is an audited hospital decision recorded with a reason in lab_settings_versions. Taking this check away waits for a second person (V1590); adding it does not.",
   "table": "lab_settings_versions",
   "state": "form_here",
   "clinical": true,
-  "helpEn": "The laboratory settings form sets the STAT target and the failed-control switch together, with a reason.",
-  "helpFr": "Le formulaire des paramètres du laboratoire règle ensemble le délai STAT et l’arrêt après un contrôle en échec, avec un motif.",
+  "helpEn": "On: no patient result can be entered from a machine whose control failed. Off: results can be entered although the control failed.",
+  "helpFr": "Activé : aucun résultat ne peut être saisi depuis un appareil dont le contrôle a échoué. Désactivé : les résultats peuvent être saisis malgré l’échec du contrôle.",
   "web": {
    "read": "/api/lab/proxy/lab-settings",
    "valuePath": "qcStopOnFail",
    "write": {
     "path": "/api/lab/proxy/lab-settings",
-    "secondPerson": false,
+    "secondPerson": false, "secondPersonFrom": "qcStopOnFail_waits",
     "command": true,
     "fields": [
      {
@@ -116,6 +117,7 @@
  },
  {
   "key": "lab.analyserSecondPerson",
+  "approval": "two-person",
   "module": "M11",
   "labelEn": "Second person validates an accepted analyser result",
   "labelFr": "Une seconde personne valide un résultat d’automate accepté",
@@ -128,18 +130,18 @@
   "screenId": "M29-S01",
   "permission": "lab:config_propose",
   "effect": "immediate",
-  "basis": "Drawn (6-laboratory.html, Accept the analyser result: it then waits for validation by another person). Default ON. While on, an analyser result is verified only after somebody else accepted it; the laboratory service and the database (V1167) read the same lab_settings_versions row. Off: one qualified person may accept and verify in one step; the verification row records that the acceptance was waived. The person who accepted never verifies, whatever the setting.",
+  "basis": "Drawn (6-laboratory.html, Accept the analyser result: it then waits for validation by another person). Default ON. While on, an analyser result is verified only after somebody else accepted it; the laboratory service and the database (V1167) read the same lab_settings_versions row. Off: one qualified person may accept and verify in one step; the verification row records that the acceptance was waived. The person who accepted never verifies, whatever the setting. Taking this check away waits for a second person (V1590); adding it does not.",
   "table": "lab_settings_versions",
   "state": "form_here",
   "clinical": true,
-  "helpEn": "The laboratory settings form sets the STAT target and the laboratory switches together, with a reason.",
-  "helpFr": "Le formulaire des paramètres du laboratoire règle ensemble le délai STAT et les choix du laboratoire, avec un motif.",
+  "helpEn": "On: the result waits for another person after it was accepted. Off: one qualified person may accept and validate it.",
+  "helpFr": "Activé : le résultat attend une autre personne après son acceptation. Désactivé : une seule personne qualifiée peut l’accepter et le valider.",
   "web": {
    "read": "/api/lab/proxy/lab-settings",
    "valuePath": "analyserSecondPerson",
    "write": {
     "path": "/api/lab/proxy/lab-settings",
-    "secondPerson": false,
+    "secondPerson": false, "secondPersonFrom": "analyserSecondPerson_waits",
     "command": true,
     "fields": [
      {
@@ -180,6 +182,7 @@
  },
  {
   "key": "lab.criticalPhoneAcknowledgement",
+  "approval": "two-person",
   "module": "M11",
   "labelEn": "Laboratory may record a critical result read back by telephone",
   "labelFr": "Le laboratoire peut enregistrer un résultat critique relu au téléphone",
@@ -192,18 +195,18 @@
   "screenId": "M29-S01",
   "permission": "lab:config_propose",
   "effect": "immediate",
-  "basis": "Drawn (6-laboratory.html, Tell the doctor: critical result: the clinician read the result back correctly, Record acknowledgement). Default ON. The record names the clinician told and the laboratory recorder, two different people, and rests on a recorded call that reached the clinician; before the escalation only the requesting doctor counts (service and V1167 database guard). Off: only the doctor's own session, or a holder of the escalated alert, may acknowledge.",
+  "basis": "Drawn (6-laboratory.html, Tell the doctor: critical result: the clinician read the result back correctly, Record acknowledgement). Default ON. The record names the clinician told and the laboratory recorder, two different people, and rests on a recorded call that reached the clinician; before the escalation only the requesting doctor counts (service and V1167 database guard). Off: only the doctor's own session, or a holder of the escalated alert, may acknowledge. Taking this check away waits for a second person (V1590); adding it does not.",
   "table": "lab_settings_versions",
   "state": "form_here",
   "clinical": true,
-  "helpEn": "The laboratory settings form sets the STAT target and the laboratory switches together, with a reason.",
-  "helpFr": "Le formulaire des paramètres du laboratoire règle ensemble le délai STAT et les choix du laboratoire, avec un motif.",
+  "helpEn": "On: the laboratory records that the doctor read the result back on the telephone. Off: the doctor must confirm it in their own account.",
+  "helpFr": "Activé : le laboratoire enregistre que le médecin a relu le résultat au téléphone. Désactivé : le médecin doit le confirmer dans son propre compte.",
   "web": {
    "read": "/api/lab/proxy/lab-settings",
    "valuePath": "phoneAcknowledgement",
    "write": {
     "path": "/api/lab/proxy/lab-settings",
-    "secondPerson": false,
+    "secondPerson": false, "secondPersonFrom": "phoneAcknowledgement_waits",
     "command": true,
     "fields": [
      {

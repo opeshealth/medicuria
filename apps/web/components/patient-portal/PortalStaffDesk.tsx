@@ -15,7 +15,7 @@ import {PORTAL_RIGHTS,isPortalRight,rightWord,toCode} from "../../lib/patient-po
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {api as schedulingApi} from "../../lib/scheduling/client";
 import {PatientPicker,patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
-import {Badge,Button,ConfirmDialog,Field,FormError,FormSection,Panel,StateMessage,TabList,TabPanel,WorklistTable,type Column,type Tone} from "../dashboards/kit";
+import {Badge,Button,CheckField,ConfirmDialog,Field,FormError,FormSection,Panel,StateMessage,TabList,TabPanel,WorklistTable,type Column,type Tone} from "../dashboards/kit";
 import {Steps} from "../ui/Steps";
 import {DetailPanel} from "../ui/DetailPanel";
 import {StoredDocuments} from "../document-store/StoredDocuments";
@@ -50,16 +50,16 @@ const D={
   // releases
   releases:"Result releases",releasesEmpty:"No result is waiting to be released to the portal.",resource:"Document",requested:"Requested",
   approve:"Release to the patient",withdraw:"Withdraw from the portal",withdrawTitle:"Withdraw",withdrawMessage:"The patient will no longer see this document in the portal.",
-  releaseNote:"A different member of staff from the one who asked for the release must approve it.",
+  releaseNote:"A different member of staff from the one who asked for the release must approve it.",releaseNoteOne:"The person who asked for the release may also approve it. The record says when one person did both.",
   // corrections
   corrections:"Correction requests",correctionsEmpty:"No patient has asked for a correction.",item:"Record item",statement:"What the patient says",
   accept:"Accept the correction",reject:"Decline the correction",resolution:"Outcome in a few words",resolutionHint:"For example: allergy removed after review.",
-  resolveTitle:"Record the outcome",resolveMessage:"The outcome is final and the patient sees it.",correctionNote:"A different member of staff from the one who opened the request must record the outcome. The record itself is changed in its own module.",
+  resolveTitle:"Record the outcome",resolveMessage:"The outcome is final and the patient sees it.",correctionNote:"A different member of staff from the one who opened the request must record the outcome. The record itself is changed in its own module.",correctionNoteOne:"The person who opened the request may also record the outcome. The record itself is changed in its own module.",
   noStatement:"No statement text (opened by staff with a reference).",
   // accounts (PA-06)
   accounts:"Portal accounts",accountsEmpty:"No patient has a portal account yet.",
-  accountsNote:"Each step of opening an account is done by a different member of staff: one invites the patient, another confirms the identity check, a third opens the account. A suspended account can be reinstated only by someone other than the person who suspended it.",
-  accountsNoteOne:"One member of staff may check the patient’s identity and open the account. The reference of the identity check is always kept. A suspended account can be reinstated only by another person.",
+  accountsNote:"Each step of opening an account is done by a different member of staff: one invites the patient, another confirms the identity check, a third opens the account.",reopenOther:"A suspended account can be reinstated only by someone other than the person who suspended it.",reopenOne:"The person who suspended an account may also reinstate it.",notOwn:"I am not this patient, and I do not use this account.",
+  accountsNoteOne:"One member of staff may check the patient’s identity and open the account. The reference of the identity check is always kept.",
   openAction:"Confirm the identity and open the portal",openNote:"Check the patient’s identity document first, then open the portal in one press.",
   waiting:"Waiting",activeTab:"Active",suspendedTab:"Suspended",closedTab:"Closed",opened:"Invited",
   invite:"Invite a patient to the portal",invitePatient:"Patient to invite",inviteAction:"Send the invitation",needPatient:"Choose the patient first.",
@@ -104,14 +104,14 @@ list:"List",
   needAppointment:"Choisissez d’abord le rendez-vous réservé.",windowTooLong:"Les dates souhaitées couvrent plus de 31 jours ; seuls les 31 premiers jours sont recherchés.",
   releases:"Communication des résultats",releasesEmpty:"Aucun résultat n’attend d’être communiqué au portail.",resource:"Document",requested:"Demandé",
   approve:"Communiquer au patient",withdraw:"Retirer du portail",withdrawTitle:"Retirer",withdrawMessage:"Le patient ne verra plus ce document dans le portail.",
-  releaseNote:"Un autre membre du personnel que celui qui a demandé la communication doit l’approuver.",
+  releaseNote:"Un autre membre du personnel que celui qui a demandé la communication doit l’approuver.",releaseNoteOne:"La personne qui a demandé la communication peut aussi l’approuver. L’historique indique quand une seule personne a fait les deux.",
   corrections:"Demandes de correction",correctionsEmpty:"Aucun patient n’a demandé de correction.",item:"Élément du dossier",statement:"Ce que dit le patient",
   accept:"Accepter la correction",reject:"Refuser la correction",resolution:"Résultat en quelques mots",resolutionHint:"Par exemple : allergie retirée après vérification.",
-  resolveTitle:"Enregistrer le résultat",resolveMessage:"Le résultat est définitif et le patient le voit.",correctionNote:"Un autre membre du personnel que celui qui a ouvert la demande doit enregistrer le résultat. Le dossier lui-même est modifié dans son propre module.",
+  resolveTitle:"Enregistrer le résultat",resolveMessage:"Le résultat est définitif et le patient le voit.",correctionNote:"Un autre membre du personnel que celui qui a ouvert la demande doit enregistrer le résultat. Le dossier lui-même est modifié dans son propre module.",correctionNoteOne:"La personne qui a ouvert la demande peut aussi enregistrer le résultat. Le dossier lui-même est modifié dans son propre module.",
   noStatement:"Pas de texte (demande ouverte par le personnel avec une référence).",
   accounts:"Comptes du portail",accountsEmpty:"Aucun patient n’a encore de compte sur le portail.",
-  accountsNote:"Chaque étape de l’ouverture d’un compte est faite par un membre du personnel différent : l’un invite le patient, un autre confirme la vérification d’identité, un troisième ouvre le compte. Un compte suspendu ne peut être rétabli que par une autre personne que celle qui l’a suspendu.",
-  accountsNoteOne:"Un seul membre du personnel peut vérifier l’identité du patient et ouvrir le compte. La référence de la vérification d’identité est toujours conservée. Un compte suspendu ne peut être rétabli que par une autre personne.",
+  accountsNote:"Chaque étape de l’ouverture d’un compte est faite par un membre du personnel différent : l’un invite le patient, un autre confirme la vérification d’identité, un troisième ouvre le compte.",reopenOther:"Un compte suspendu ne peut être rétabli que par une autre personne que celle qui l’a suspendu.",reopenOne:"La personne qui a suspendu un compte peut aussi le rétablir.",notOwn:"Je ne suis pas ce patient et je n’utilise pas ce compte.",
+  accountsNoteOne:"Un seul membre du personnel peut vérifier l’identité du patient et ouvrir le compte. La référence de la vérification d’identité est toujours conservée.",
   openAction:"Confirmer l’identité et ouvrir le portail",openNote:"Vérifiez d’abord la pièce d’identité du patient, puis ouvrez le portail en une seule fois.",
   waiting:"En attente",activeTab:"Actifs",suspendedTab:"Suspendus",closedTab:"Fermés",opened:"Invité le",
   invite:"Inviter un patient sur le portail",invitePatient:"Patient à inviter",inviteAction:"Envoyer l’invitation",needPatient:"Choisissez d’abord le patient.",
@@ -186,6 +186,13 @@ function ListState({phase,t,lang,onRetry}:{phase:Phase;t:Words;lang:Lang;onRetry
  return null;
 }
 
+type Rules={onePerson?:boolean;onePersonDecidesAccess?:boolean;onePersonAnswers?:boolean};
+/** Which steps this hospital lets one person do alone. Until that is read, or when it cannot be read, the page speaks of two people; the service decides. */
+export function usePortalRules():Rules{
+ const [rules,setRules]=useState<Rules>({});
+ useEffect(()=>{let live=true;void call<Rules>("GET","accounts/opening-rule").then(r=>{if(live&&r.ok)setRules(r.data??{});});return()=>{live=false;};},[]);
+ return rules;
+}
 type Shared={lang:Lang;t:Words;busy:boolean;setBusy:(b:boolean)=>void;offline:boolean;
  say:(text:string,good:boolean)=>void;notice?:{text:string;good:boolean}|null};
 /** The page's last result, repeated inside an open record so a refusal is seen without closing it. */
@@ -404,7 +411,7 @@ function BookingsDesk(s:Shared){
 type ReleaseRow={id:string;subject_ref:string;resource_ref:string;status:string;version:number;created_at:string;updated_at?:string};
 /** What may be shown to the patient in the portal: release it, or withdraw it with a reason. */
 function ReleasesDesk(s:Shared){
- const {t,lang}=s;const list=useStaffList<ReleaseRow>("releases");
+ const {t,lang}=s;const list=useStaffList<ReleaseRow>("releases");const rules=usePortalRules();
  useAutoRefresh(()=>list.reload(true),!s.busy);
  const [view,setView]=useState<View>("TODO");const [query,setQuery]=useState("");
  const [selected,setSelected]=useState<ReleaseRow|null>(null);const [reason,setReason]=useState("");const [error,setError]=useState("");
@@ -439,7 +446,7 @@ function ReleasesDesk(s:Shared){
   await after(await command(s,"releases/"+selected.id+"/withdraw",body,withdrawIntent.key(JSON.stringify(body))));
  };
  return <>
-  <p className={styles.note} role="note">{t.releaseNote}</p>
+  <p className={styles.note} role="note">{rules.onePersonAnswers?t.releaseNoteOne:t.releaseNote}</p>
   <Panel title={t.releases} action={<Button icon={RefreshCw} onClick={()=>void list.reload()} disabled={s.busy}>{t.refresh}</Button>}>
    <ListState phase={list.phase} t={t} lang={lang} onRetry={()=>void list.reload()}/>
    {list.phase==="ready"&&(list.rows.length===0?<StateMessage kind="empty" message={t.releasesEmpty}/>:<div className={styles.tools}>
@@ -473,7 +480,7 @@ type CorrectionRow={id:string;subject_ref:string;target_ref:string;statement_ref
  created_at:string;resolution_code?:string|null;resolved_at?:string|null};
 /** Corrections asked for by patients, accepted or declined with an outcome. */
 function CorrectionsDesk(s:Shared){
- const {t,lang}=s;const list=useStaffList<CorrectionRow>("corrections");
+ const {t,lang}=s;const list=useStaffList<CorrectionRow>("corrections");const rules=usePortalRules();
  useAutoRefresh(()=>list.reload(true),!s.busy);
  const [view,setView]=useState<View>("TODO");const [query,setQuery]=useState("");
  const [selected,setSelected]=useState<CorrectionRow|null>(null);const [outcome,setOutcome]=useState("");const [error,setError]=useState("");
@@ -505,7 +512,7 @@ function CorrectionsDesk(s:Shared){
   if(ok){acceptIntent.done();declineIntent.done();setSelected(null);await list.reload(true);}
  };
  return <>
-  <p className={styles.note} role="note">{t.correctionNote}</p>
+  <p className={styles.note} role="note">{rules.onePersonAnswers?t.correctionNoteOne:t.correctionNote}</p>
   <Panel title={t.corrections} action={<Button icon={RefreshCw} onClick={()=>void list.reload()} disabled={s.busy}>{t.refresh}</Button>}>
    <ListState phase={list.phase} t={t} lang={lang} onRetry={()=>void list.reload()}/>
    {list.phase==="ready"&&(list.rows.length===0?<StateMessage kind="empty" message={t.correctionsEmpty}/>:<div className={styles.tools}>
@@ -557,12 +564,11 @@ function AccountsDesk(s:Shared){
  const inviteIntent=useIntentKey(),stepIntent=useIntentKey(),checkIntent=useIntentKey(),openIntent=useIntentKey();
  const [inviteEvidence,setInviteEvidence]=useState("");
  // Whether this hospital lets one person open an account. Until that is read, the page keeps to the separate steps.
- const [onePerson,setOnePerson]=useState(false);
- useEffect(()=>{let live=true;void call<{onePerson?:boolean}>("GET","accounts/opening-rule").then(r=>{if(live&&r.ok)setOnePerson(r.data?.onePerson===true);});return()=>{live=false;};},[]);
+ const rules=usePortalRules(),onePerson=rules.onePerson===true;const [notOwn,setNotOwn]=useState(false);
  const who=usePatientIdentities([...list.rows.map(r=>r.subject_ref),patient].filter(Boolean));
  const name=(id:string)=>who[id]?.name?patientLabel(who[id],lang):t.noName;
  // A new selection, or the same account at a new version, starts a new intent.
- useEffect(()=>{setEvidence("");setReason("");setError("");setAsk(null);stepIntent.done();
+ useEffect(()=>{setEvidence("");setReason("");setError("");setAsk(null);setNotOwn(false);stepIntent.done();
   // eslint-disable-next-line react-hooks/exhaustive-deps
  },[selected?.id,selected?.version]);
  useEffect(()=>{setSelected(p=>p?list.rows.find(r=>r.id===p.id)??null:null);},[list.rows]);
@@ -624,12 +630,12 @@ function AccountsDesk(s:Shared){
   const what=ask;setAsk(null);
   if(!selected||!what)return;
   const route="accounts/"+selected.id+"/"+(what==="SUSPEND"?"suspend":what==="CLOSE"?"close":"reinstate");
-  const body=what==="REINSTATE"?{expectedVersion:selected.version}:{expectedVersion:selected.version,reason:toCode(reason)};
+  const body=what==="REINSTATE"?{expectedVersion:selected.version,...(notOwn?{notOwnAccess:true}:{})}:{expectedVersion:selected.version,reason:toCode(reason)};
   await after(await command(s,route,body,stepIntent.key(what+"|"+JSON.stringify(body))));
  };
  const st=selected?.status??"";
  return <>
-  <p className={styles.note} role="note">{onePerson?t.accountsNoteOne:t.accountsNote}</p>
+  <p className={styles.note} role="note">{onePerson?t.accountsNoteOne:t.accountsNote} {rules.onePersonDecidesAccess?t.reopenOne:t.reopenOther}</p>
   <Panel title={t.accounts} action={<Button icon={RefreshCw} onClick={()=>void list.reload()} disabled={s.busy}>{t.refresh}</Button>}>
    <ListState phase={list.phase} t={t} lang={lang} onRetry={()=>void list.reload()}/>
    {list.phase==="ready"&&(list.rows.length===0?<StateMessage kind="empty" message={t.accountsEmpty}/>:<div className={styles.tools}>
@@ -654,6 +660,7 @@ function AccountsDesk(s:Shared){
      <div className="form-actions"><Button variant="primary" icon={ShieldCheck} busy={s.busy} disabled={s.offline} onClick={()=>void step("verify")}>{onePerson?t.openAction:t.verify}</Button></div>
     </FormSection>}
     {st==="VERIFIED"&&<div className="form-actions"><Button variant="primary" icon={Play} busy={s.busy} disabled={s.offline} onClick={()=>void step("activate")}>{t.activate}</Button></div>}
+    {st==="SUSPENDED"&&rules.onePersonDecidesAccess&&<CheckField label={t.notOwn} lang={lang} checked={notOwn} onChange={setNotOwn}/>}
     {st==="SUSPENDED"&&<div className="form-actions"><Button variant="primary" icon={Play} busy={s.busy} disabled={s.offline} onClick={()=>request("REINSTATE")}>{t.reinstate}</Button></div>}
     {st!=="CLOSED"&&<FormSection legend={st==="ACTIVE"?t.suspendTitle+" / "+t.closeTitle:t.closeTitle}>
      <Field label={t.reason} lang={lang} required hint={t.suspendHint}><input value={reason} maxLength={64} autoComplete="off" onChange={e=>setReason(e.target.value)}/></Field>

@@ -162,7 +162,7 @@ paths:
       operationId: listEmergencySettingsProposals
       summary: V844 settings changes waiting for a second person (emergency.settings_two_person on), newest first
       x-module: M03
-      x-permission: triage:read
+      x-permission: triage:read or clinical:workflow_rules
       responses:
         "200": {description: OK, content: {application/json: {schema: {type: object, required: [proposals], properties: {proposals: {type: array, items: {$ref: "#/components/schemas/EmergencySettingsProposal"}}}}}}}
         "403": {description: Permission denied}

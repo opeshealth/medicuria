@@ -167,21 +167,26 @@ public final class TransportService {
    return Map.of("exceptionId",id.toString(),"duplicate",false);
   });
  }
- /** An independent actor (never the one who raised it) resolves or dismisses an exception once. Resolving does not move the trip; the dispatcher then performs the guarded RESUME/CANCEL. */
+ /** Resolves or dismisses an exception once: another person than the one who raised it, unless the hospital lets one person do both. Resolving does not move the trip; the dispatcher then performs the guarded RESUME/CANCEL. */
  public Map<String,Object> resolveException(OperationWorkflow.Actor a,UUID exceptionId,String outcome,String note){
   a.require("m25:resolve");
   if(exceptionId==null)throw new WorkflowViolation("invalid_reference");
   if(!"RESOLVED".equals(outcome)&&!"DISMISSED".equals(outcome))throw new WorkflowViolation("invalid_outcome");
   String n=text(note,5,300,"invalid_note");
   return store.scoped(a,()->{
-   List<Map<String,Object>> ex=jdbc.queryForList("SELECT trip_ref,raised_by FROM medicuria_operations.transport_exceptions WHERE cell_id=? AND facility_id=? AND exception_id=?",a.cell(),a.facility(),exceptionId);
+   List<Map<String,Object>> ex=jdbc.queryForList("SELECT trip_ref,raised_by,kind FROM medicuria_operations.transport_exceptions WHERE cell_id=? AND facility_id=? AND exception_id=?",a.cell(),a.facility(),exceptionId);
    if(ex.size()!=1)throw new WorkflowViolation("not_found");
-   if(a.actor().equals(ex.getFirst().get("raised_by")))throw new WorkflowViolation("maker_checker_denied");
+   // The same settings as the drawn register: a delay or an escalation asks escalated_delay_second_person, the other kinds register_single_person_allowed (V1701).
+   boolean own=a.actor().equals(ex.getFirst().get("raised_by"));
+   if(own&&!(java.util.Set.of("DELAY","ESCALATION").contains(String.valueOf(ex.getFirst().get("kind")))
+     ?FacilitySettings.number(jdbc,a.cell(),a.facility(),"M25","escalated_delay_second_person")!=1
+     :FacilitySettings.number(jdbc,a.cell(),a.facility(),"M25","register_single_person_allowed")==1))throw new WorkflowViolation("maker_checker_denied");
    Trip t=trip(a,(UUID)ex.getFirst().get("trip_ref"));
    int ins=jdbc.update("INSERT INTO medicuria_operations.transport_exception_resolutions(exception_id,cell_id,facility_id,outcome,note,resolved_by) VALUES(?,?,?,?,?,?) ON CONFLICT(exception_id) DO NOTHING",
     exceptionId,a.cell(),a.facility(),outcome,n,a.actor());
    if(ins==0)throw new WorkflowViolation("already_resolved");
    audit(a,t,"EXCEPTION_"+outcome,Map.of("exceptionId",exceptionId.toString(),"outcome",outcome));
+   if(own)audit(a,t,"EXCEPTION_WITHOUT_SECOND_PERSON",Map.of("exceptionId",exceptionId.toString(),"outcome",outcome));
    return Map.of("exceptionId",exceptionId.toString(),"outcome",outcome);
   });
  }

@@ -86,7 +86,8 @@ public class PayrollService {
   });
  }
  public List<Map<String,Object>> listRuleSets(Actor a){
-  a.require(Perm.PAYROLL_READ);
+  // The pay rules name no person: whoever changes the hospital's settings, proposes or approves these rules reads them without the payroll right, which opens the salaries.
+  if(!a.has(Perm.SETTINGS_MANAGE)&&!a.has(Perm.RULES_MANAGE)&&!a.has(Perm.RULES_APPROVE))a.require(Perm.PAYROLL_READ);
   return db.scoped(a,()->db.rows("SELECT id,country_code,employer_code,rule_version,currency,effective_from,rules,rules_hash,source_reference,status,created_by,approved_by,version FROM medicuria_hr.rule_sets ORDER BY country_code,employer_code,rule_version DESC"));
  }
 
@@ -646,7 +647,7 @@ public class PayrollService {
    return new Reply(201,m("created",created,"missingAccounts",missing,"heldPayWaiting",waiting,"note","Instructions are NOT payments: funds move only when an external provider confirms and a second person records the evidence."));
   });
  }
- /** Records external evidence. The confirmer must differ from the instructor; amounts must match exactly; provider references are single-use. */
+ /** Records external evidence. The confirmer differs from the instructor unless pay_second_person_required was off (V1565), and always when the run pays the confirmer; amounts must match exactly; provider references are single-use. */
  public Reply confirm(Actor a,UUID cmd,UUID instructionId,Confirmation c){
   a.require(Perm.PAYMENT_CONFIRM);
   return db.command(a,cmd,"PAY_CONFIRM|"+instructionId,c,()->{
@@ -654,12 +655,12 @@ public class PayrollService {
    if(rows.isEmpty())throw new Violation("not_found");
    Map<String,Object> x=rows.getFirst();
    if(!"INSTRUCTED".equals(x.get("status")))throw new Violation("invalid_transition");
-   if(a.id().equals(x.get("instructedBy")))throw new Violation("confirmer_must_be_independent");
+   boolean alone=HrLimits.alone(db,a,"payment_instructions",x,x.get("instructedBy"),"confirmer_must_be_independent");
    if(!"APPROVED".equals(db.one("SELECT status FROM medicuria_hr.payroll_runs WHERE id=?",x.get("runId")).get("status")))throw new Violation("invalid_transition");
    if(!c.success()){
     if(c.failureReason()==null||c.failureReason().isBlank()||c.failureReason().length()>300)throw new Violation("reason_required");
     db.jdbc.update("UPDATE medicuria_hr.payment_instructions SET status='FAILED',failure_reason=?,version=version+1 WHERE id=?",c.failureReason().strip(),instructionId);
-    db.audit(a,cmd,"PAYMENT",instructionId,"FAIL","INSTRUCTED","FAILED",((Number)x.get("version")).longValue()+1,m());
+    db.audit(a,cmd,"PAYMENT",instructionId,"FAIL","INSTRUCTED","FAILED",((Number)x.get("version")).longValue()+1,alone?m("singlePerson",true):m());
     return new Reply(200,db.one("SELECT * FROM medicuria_hr.payment_instructions WHERE id=?",instructionId));
    }
    if(c.providerRef()==null||!c.providerRef().matches("[A-Za-z0-9._:/-]{6,120}")||c.amount()==null||!c.amount().matches("\\d{1,16}(\\.\\d{1,4})?")||c.confirmedAt()==null||c.currency()==null)throw new Violation("invalid_confirmation");
@@ -670,7 +671,7 @@ public class PayrollService {
     db.jdbc.update("UPDATE medicuria_hr.payment_instructions SET status='CONFIRMED',provider_ref=?,confirmed_amount=?,confirmed_by=?,confirmed_at=?,version=version+1 WHERE id=?",c.providerRef(),amt,a.id(),Timestamp.from(c.confirmedAt()),instructionId);
    else
     db.jdbc.update("UPDATE medicuria_hr.payment_instructions SET status='MISMATCH',provider_ref=?,confirmed_amount=?,confirmed_by=?,confirmed_at=?,failure_reason=?,version=version+1 WHERE id=?",c.providerRef(),amt,a.id(),Timestamp.from(c.confirmedAt()),"amount or currency differs from instruction",instructionId);
-   db.audit(a,cmd,"PAYMENT",instructionId,match?"CONFIRM":"MISMATCH","INSTRUCTED",match?"CONFIRMED":"MISMATCH",((Number)x.get("version")).longValue()+1,m());
+   db.audit(a,cmd,"PAYMENT",instructionId,match?"CONFIRM":"MISMATCH","INSTRUCTED",match?"CONFIRMED":"MISMATCH",((Number)x.get("version")).longValue()+1,alone?m("singlePerson",true):m());
    return new Reply(200,db.one("SELECT * FROM medicuria_hr.payment_instructions WHERE id=?",instructionId));
   });
  }

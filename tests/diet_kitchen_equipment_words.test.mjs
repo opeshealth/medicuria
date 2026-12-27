@@ -144,3 +144,18 @@ test("a kitchen page never holds a second page; the earlier screen opens on its 
  assert.match(web("components/nutrition/ui.tsx"),/path\+"\?view=detailed"/);
  assert.doesNotMatch(web("components/support-clinics/connections-18.ts"),/link:link\("M26-/);
 });
+test("the diet order form drops 'a second person' only when the hospital's setting says one is enough",()=>{
+ const c=file("connections-18.ts"),w=file("register/Workspace.tsx"),orders=c.slice(c.indexOf("const orders:Conn"),c.indexOf("const production:Conn"));
+ assert.match(orders,/alone:\{a0:dietOrderAlone\}/);
+ assert.match(c,/r\.ok&&r\.view\.settings\.find\(x=>x\.key==="diet_order_people"\)\?\.value===1/,"unread or 2: another person is still asked for");
+ assert.match(w,/if\(a\.second\)void conn\?\.alone\?\.\[a\.id\]/);
+ assert.doesNotMatch(file("register/words.ts"),/a change needs a second person|un changement exige une seconde personne/);
+});
+test("a repair is given to maintenance people on duty, and accepting equipment is offered only to who may do it",()=>{
+ const at=f=>readFileSync(new URL("../"+f,import.meta.url),"utf8"),conn=at("apps/web/components/support-clinics/connections-18.ts"),work=at("apps/web/components/support-clinics/register/Workspace.tsx");
+ assert.match(conn,/maintenance\/technicians/);assert.equal((conn.match(/await technicianChoices\(/g)||[]).length,2);
+ assert.match(conn,/COMMISSION_RIGHTS=\{a0:"m23:commission",a1:"m23:activate",a2:"m23:commission"\}/);
+ assert.match(work,/can\(conn\?\.rights\?\.\[a\.id\]\)!==false/);
+ assert.match(at("apps/web/app/api/operations/proxy/[...segments]/route.ts"),/holds\|technicians\|/);
+ assert.match(at("contracts/openapi/medicuria-m23-maintenance-v1.yaml"),/\/M23\/maintenance\/technicians:/);
+});

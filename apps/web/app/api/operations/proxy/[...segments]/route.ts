@@ -5,6 +5,7 @@
  */
 import {operationsSegmentAuthorized} from "../../../../../lib/issue71-module-gate.mjs";
 import {serviceBearer} from "../../../../../lib/service-token";
+import {memberRead} from "../../../../../lib/service-token-exchange.mjs";
 import {askWithArrivingRights} from "../../../../../lib/identity-and-access/arriving-rights.mjs";
 import {NextRequest,NextResponse} from "next/server";
 import {readBoundedBody} from "../../../../../lib/bounded-body";
@@ -55,6 +56,8 @@ type ExtraQuery={test:(path:string)=>boolean;keys:string[];validate?:(params:URL
 const extraGet:RegExp[]=[];
 // M37-S03: whether receipt (callback) keys are set. Read only; the keys stay in the secret store.
 extraGet.push(/^connectors\/M37\/receipt-keys$/);
+// M37 message texts with their versions and state (read only here; the writes are in m37Writes). The service asks m37:approve or m37:activate.
+extraGet.push(/^connectors\/M37\/templates$/);
 const extraPost:RegExp[]=[];
 // M37-S03 role routes: read (GET), propose (POST) and activate (POST). The server requires two different people (m37:approve proposes, m37:activate activates).
 const m37RoleRoutes=/^connectors\/M37\/role-routes$/;
@@ -262,7 +265,7 @@ extraQuery.push({test:p=>p==="M22/stores/office/linked-records",keys:["kind","re
 // Drawn stock office figures (StockOfficeReadsApi, S315 to S377): reconciliations, batches in every state, reorder suggestions,
 // count sheets, approvals, losses, report tabs, list totals, supplier scores and balance. The service checks m22:read (m21:read for
 // buying figures); every list answers with the total of all records and one page, so nothing is capped silently.
-const m22OfficeReads=/^M22\/stores\/office\/(?:reconciliations\/(?:three-way-match|ward-consumption|controlled-register|supplier-statements|stock-and-accounts|batch-trace)|batches|reorder-suggestions|count-sheets|approvals|losses|reports\/(?:stock|usage|expiry|requests|buying)|list-totals|supplier-scores|supplier-balance)$/;
+const m22OfficeReads=/^M22\/stores\/office\/(?:reconciliations\/(?:three-way-match|ward-consumption|controlled-register|supplier-statements|stock-and-accounts|batch-trace)|batches|reorder-suggestions|count-sheets|approvals|currency-names|losses|reports\/(?:stock|usage|expiry|requests|buying)|list-totals|supplier-scores|supplier-balance)$/;
 extraGet.push(m22OfficeReads);
 extraLimited.push(/^M22\/stores\/office\/(?:reconciliations\/[a-z-]+|batches|reorder-suggestions|count-sheets|supplier-scores)$/);
 extraQuery.push({test:p=>/^M22\/stores\/office\/(?:reconciliations\/[a-z-]+|batches)$/.test(p),keys:["state","view","q"],validate:(sp,url)=>{
@@ -309,7 +312,7 @@ extraLimited.push(new RegExp("^M22/stores/lots/"+storesCode+"/trace$"));
 // ===== proxy slot M23 begin =====
 // M23 holds, asset history, calibration, work-order costs/parts/service refs, occurrence link/completion and reports.
 const m23Maint="^M23/maintenance/";
-const m23ExtraRead=new RegExp(m23Maint+"(?:holds|reports/lifecycle|reports/availability|assets/"+uuid+"/history|work-orders/"+uuid+"/parts)$");
+const m23ExtraRead=new RegExp(m23Maint+"(?:holds|technicians|reports/lifecycle|reports/availability|assets/"+uuid+"/history|work-orders/"+uuid+"/parts)$");
 const m23ExtraWrite=new RegExp(m23Maint+"(?:assets/"+uuid+"/(?:holds|calibrations)|holds/"+uuid+"/release|work-orders/"+uuid+"/(?:service-references|costs|parts)|occurrences/"+uuid+"/(?:work-order|completion))$");
 extraGet.push(m23ExtraRead);
 extraPost.push(m23ExtraWrite);
@@ -389,6 +392,18 @@ extraGet.push(m29ProfileChanges);
 extraPost.push(m29ProfileChanges,new RegExp("^M29/facility-profile/changes/"+uuid+"/decision$"));
 // M29 settings: who approves a change of the configuration and of the profile.
 extraGet.push(/^M29\/facility-settings$/);
+// Who changed which setting, over every module the person may read: a module, a period, a person and a page.
+extraGet.push(/^facility-settings\/history$/);
+extraLimited.push(/^facility-settings\/history$/);
+extraQuery.push({test:p=>p==="facility-settings/history",keys:["module","from","to","staff","offset"],validate:(sp,url)=>{
+ for(const [k,ok] of [["module",/^M\d{2}$/],["from",isoInstant],["to",isoInstant],["staff",new RegExp("^"+uuid+"$")],["offset",/^\d{1,6}$/]] as [string,RegExp][]){
+  const v=sp.get(k);
+  if(v===null)continue;
+  if(!ok.test(v))return "invalid_filter";
+  url.searchParams.set(k,v);
+ }
+ return null;
+}});
 extraPost.push(/^M29\/facility-settings\/[a-z][a-z0-9_]{2,59}$/);
 // M29 display profile: hospital name and print identity for any signed-in member of the facility. GET only, no query; the service scopes it to the token's facility.
 const m29ProfileDisplay=/^M29\/facility-profile\/display$/;
@@ -510,6 +525,12 @@ extraPost.push(m14CssdWrites);
 extraPost.push(new RegExp("^M14/facility-settings/proposals/"+uuid+"/decision$"));
 // Drawing 17 settings: M25 two-person settings (register_single_person_allowed, vehicle_check_before_dispatch) are decided by another person.
 extraPost.push(new RegExp("^M25/facility-settings/proposals/"+uuid+"/decision$"));
+// Putting a device in service without a second person (M29 device_enrolment_needs_second_person) is itself decided by another person.
+extraPost.push(new RegExp("^M29/facility-settings/proposals/"+uuid+"/decision$"));
+// Changes of settings that wait for a second person, over every module the person may change (V1666); no filter.
+extraGet.push(/^facility-settings\/proposals$/);
+// Switching off a second-person rule waits for another person in every module; M15 and M19 are decided through their own proxies.
+extraPost.push(new RegExp("^M(?:21|22|23|27|31)/facility-settings/proposals/"+uuid+"/decision$"));
 extraLimited.push(/^M14\/cssd\/(?:sets|cycles)$/);
 // M14 case incidents and implants and their registers (contracts/openapi/medicuria-m14-case-records-v1.json).
 const m14CaseRecordReads=new RegExp(m14Case+"/(?:incidents|implants|times|preop-assessments|operative-notes|medications)$|^M14/registers/(?:incidents|implants)$");
@@ -688,7 +709,7 @@ async function proxy(request:NextRequest,context:RouteContext,method:"GET"|"POST
   return send("invalid_path",404);
  const path=parts.join("/");
  if(!allow(path,method))return send("route_denied",404);
- const exchange=await serviceBearer(request.cookies.get(OPS_COOKIE.token)?.value,"operations");
+ const exchange=await serviceBearer(request.cookies.get(OPS_COOKIE.token)?.value,"operations",memberRead(method,path));
  if(!exchange.ok)return send(exchange.error,exchange.status);
  const token=exchange.token;
  if(!token||token.length>16000||token.length<80)return send("sign_in_required",401);

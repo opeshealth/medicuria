@@ -13,8 +13,8 @@ export const generateMetadata=bilingualTitle("Privacy notice · Medicuria","Prot
 /** Public: linked from the sign-in page, the patient portal and "My profile". Holds no personal information. */
 export default async function PrivacyNoticePage({searchParams}:{searchParams:Promise<{lang?:string|string[]}>}){
  const locale=await requestLanguage((await searchParams).lang),fr=locale==="fr",other=fr?"en":"fr";
- const {identity}=await readPublicIdentity(2000);
- const notice=privacyNotice(locale,identity,process.env);
+ const {identity,display}=await readPublicIdentity(2000);
+ const notice=privacyNotice(locale,identity,display);
  return <main className={styles.page} lang={locale} data-privacy-notice={notice.version}>
   <nav className={styles.nav} aria-label={fr?"Navigation":"Navigation"}>
    <Link href={"/login?lang="+locale}><LogIn aria-hidden="true" className="icon-sm"/>{fr?"Page de connexion":"Sign-in page"}</Link>

@@ -7,7 +7,7 @@ import {Bars,Btn,Card,Grid,Head,Kpis,Kv,NotConnected,Table,type Kpi} from "../..
 import {whatOf} from "../../../lib/audit/activity";
 import {departmentName} from "../../../lib/service-names";
 import {Busy} from "../../statistics/ui";
-import {PAGE,type DRow,nOf} from "./shared";
+import {PAGE,type DRow,expiringTitle,nOf} from "./shared";
 import type {Director} from "./context";
 
 export function staffPage(w:Director){
@@ -43,7 +43,7 @@ export function staffPage(w:Director){
      byDepartment.filter(x=>nOf(x.active)>0).length>8?tr("The eight largest; all are in the tabs below.","Les huit plus grands ; tous sont dans les onglets ci-dessous.")
       :undefined)}
    </Card>
-   <Card title={tr("Expiring in 90 days","Expire sous 90 jours")} id="st-exp">
+   <Card title={expiringTitle(staffFig,tr)} id="st-exp">
     {staffCard((staffFig&&typeof staffFig==="object"?staffFig.expiring as DRow[]??[]:[]).map(x=>[whatOf(String(x.kind),L),nOf(x.count)] as [string,number]),
      tr("Nothing expires.","Rien n’expire."))}
    </Card>

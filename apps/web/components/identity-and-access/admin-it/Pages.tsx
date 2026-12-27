@@ -26,6 +26,7 @@ import {HomeUrgentAlerts,own} from "../../notifications/HomeUrgentAlerts";
 import {decideSettings,proposeSettings,readModuleRows,readSettings,saveModuleRow,type ModuleRow,type SettingsChange,type SettingsRead} from "../../../lib/identity-and-access/admin-it/settings";
 import {Unsaved} from "../../facility-configuration/under-settings";
 import {MODULE_ROWS} from "../../../lib/identity-and-access/admin-it/module-rows.mjs";
+import {FieldHelp} from "../../facility-configuration/Explain";
 import css from "./admin-it.module.css";
 
 /** My work: only what this person can really do, for every part of the job (`profile`), and the way to each record. `job` is the job's own title; without it the drawing's words stand. */
@@ -266,14 +267,14 @@ export function SettingsPage({role,only}:{role:RoleKey;only?:string}){
     const name=bi(r.label,lang),other=sharedRow(r.k);
     if(other){
      const at=shared[r.k];
-     return <div key={r.k} className="su-row"><div><b>{name}</b><small>{bi(other.note,lang)}</small></div>
+     return <div key={r.k} className="su-row"><div><div className={css.nameLine}><b>{name}</b><FieldHelp id={r.k} name={name} locale={lang}/></div><small>{bi(other.note,lang)}</small></div>
       <div className={css.sharedValue}><b>{at.refused?(fr?"Votre poste ne permet pas de le lire.":"Your job cannot read it."):settingValue(r.k,at.value,lang)}</b><Link href={at.href}>{bi(other.link,lang)}</Link></div></div>;
     }
     // A key the store keeps is editable by a setter; the second sign-in step is not kept yet, so it shows "—" and stays off.
     const own=r.k in MODULE_ROWS,kept=own?!!store.rows[r.k]:SETTING_KEYS.includes(r.k);
     const v=kept?valueOf(r.k):undefined;
     const dis=readOnly||!kept||(own&&!store.rows[r.k]?.canEdit);
-    return <div key={r.k} className={cx("su-row",r.type==="chips"&&"wide_",r.k in draft&&"ch_")}><div><b>{name}</b><small>{r.help?bi(r.help,lang):own&&!dis?(fr?"S’applique aussitôt enregistré.":"Applies as soon as it is saved."):""}</small></div>
+    return <div key={r.k} className={cx("su-row",r.type==="chips"&&"wide_",r.k in draft&&"ch_")}><div><div className={css.nameLine}><b>{name}</b><FieldHelp id={r.k} name={name} locale={lang}/></div><small>{r.help?bi(r.help,lang):own&&!dis?(fr?"S’applique aussitôt enregistré.":"Applies as soon as it is saved."):""}</small></div>
      {r.type==="lock"?<span className="su-lock"><Ico name="lock"/>{t.alwaysOn}</span>
       :r.type==="toggle"?<span className={cx("pill",css.off)}>{fr?"Pas encore disponible":"Not available yet"}</span>
       :r.type==="select"?<select disabled={dis} aria-label={name} value={v??""} onChange={e=>set(r.k,e.target.value)}>{v==null&&<option value="">—</option>}{(r.opts??[]).map(o=><option key={o[0]} value={o[0]}>{fr&&o[2]?o[2]:o[1]}</option>)}</select>
@@ -305,4 +306,4 @@ function useSettingsStore(){
  return {...state,rows,reload:()=>setTick(x=>x+1)} as ({phase:"loading"}|{phase:"ready";data:SettingsRead}|{phase:"error";code:string})&{rows:Record<string,ModuleRow>;reload:()=>void;data?:SettingsRead;code?:string};
 }
 /** The keys the store keeps (AdminSettingsStore.KEYS in staff-signin). */
-const SETTING_KEYS=["lock","try","len","ema","rev","lang","tz","otp","pfx","appr","hrs","unl","rcm","rcs","rci","epr","sp","drv"];
+const SETTING_KEYS=["lock","try","len","ema","rev","lang","tz","otp","pfx","appr","hrs","unl","rcm","rcs","rci","epr","sp","drv","tpm","ejobs","erh","wit"];

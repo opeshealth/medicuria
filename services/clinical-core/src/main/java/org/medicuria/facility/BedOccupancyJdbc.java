@@ -415,17 +415,17 @@ public final class BedOccupancyJdbc {
   });
  }
 
- /** Occupancy per active ward: beds in service, occupied and free. */
+ /** Occupancy per active ward: beds in service, occupied, reserved for a visit, and free. A reserved bed is not free. */
  public List<Map<String,Object>> occupancy(TrustedAccessContext a){
   need(a,"bed:read");
   return tx(c->{
    List<Map<String,Object>> out=new ArrayList<>();
-   try(PreparedStatement s=c.prepareStatement("SELECT w.ward_id,w.ward_code,w.ward_name,count(b.bed_id) FILTER (WHERE b.status='IN_SERVICE'),count(b.bed_id) FILTER (WHERE b.status='OUT_OF_SERVICE'),count(x.assignment_id),w.revision,w.ward_number,w.floor_label,w.wing_label,w.round_frequency_hours FROM ward_units w LEFT JOIN ward_beds b ON b.tenant_id=w.tenant_id AND b.facility_id=w.facility_id AND b.ward_id=w.ward_id LEFT JOIN bed_assignments x ON x.tenant_id=b.tenant_id AND x.facility_id=b.facility_id AND x.bed_id=b.bed_id AND x.released_at IS NULL WHERE w.status='ACTIVE' GROUP BY w.ward_id,w.ward_code,w.ward_name,w.revision,w.ward_number,w.floor_label,w.wing_label,w.round_frequency_hours ORDER BY w.ward_code")){
+   try(PreparedStatement s=c.prepareStatement("SELECT w.ward_id,w.ward_code,w.ward_name,count(b.bed_id) FILTER (WHERE b.status='IN_SERVICE'),count(b.bed_id) FILTER (WHERE b.status='OUT_OF_SERVICE'),count(x.assignment_id),w.revision,w.ward_number,w.floor_label,w.wing_label,w.round_frequency_hours,"+WardBoardJdbc.BEDS_HELD+" FROM ward_units w LEFT JOIN ward_beds b ON b.tenant_id=w.tenant_id AND b.facility_id=w.facility_id AND b.ward_id=w.ward_id LEFT JOIN bed_assignments x ON x.tenant_id=b.tenant_id AND x.facility_id=b.facility_id AND x.bed_id=b.bed_id AND x.released_at IS NULL WHERE w.status='ACTIVE' GROUP BY w.ward_id,w.ward_code,w.ward_name,w.revision,w.ward_number,w.floor_label,w.wing_label,w.round_frequency_hours ORDER BY w.ward_code")){
     s.setQueryTimeout(5);
     try(ResultSet r=s.executeQuery()){while(r.next()){
-     long inService=r.getLong(4),oos=r.getLong(5),occ=r.getLong(6);
+     long inService=r.getLong(4),oos=r.getLong(5),occ=r.getLong(6),held=r.getLong(12);
      Map<String,Object> m=new LinkedHashMap<>();m.put("wardId",r.getString(1));m.put("ward",r.getString(2));m.put("name",r.getString(3));
-     m.put("bedsInService",inService);m.put("bedsOutOfService",oos);m.put("occupied",occ);m.put("free",Math.max(0,inService-occ));
+     m.put("bedsInService",inService);m.put("bedsOutOfService",oos);m.put("occupied",occ);m.put("reserved",held);m.put("free",Math.max(0,inService-occ-held));
      // V482 ward setup: null when not set up; the round frequency is the approved one only.
      m.put("revision",r.getLong(7));m.put("wardNumber",r.getString(8));m.put("floor",r.getString(9));m.put("wing",r.getString(10));
      int h=r.getInt(11);m.put("roundingHours",r.wasNull()?null:h);out.add(m);

@@ -247,7 +247,7 @@ Object.assign(STOCK_WIRES,{
 export const FORM_RIGHT:Record<string,string>={"purchase-requisitions/newpr":"m21:create","purchase-requisitions/prok":"m21:approve","purchase-requisitions/prno":"m21:approve",
  "purchase-orders/pook":"m21:approve","purchase-orders/pono":"m21:approve","purchase-orders/pocancel":"m21:order","quotations/addq":"m21:create","quotations/choose":"m21:order",
  "suppliers/newsup":"m21:create","suppliers/listedsup":"m21:create","suppliers/supedit":"m21:create","suppliers/supapp":"m21:qualify","suppliers/supok":"m21:qualify","suppliers/supno":"m21:qualify",
- "contracts/ctext":"m21:configure","contracts/ctend":"m21:configure","invoice-matching/match":"m21:match","adjustments/adjok":"m22:adjust","adjustments/adjno":"m22:adjust"};
+ "contracts/ctext":"m21:configure","contracts/ctend":"m21:configure","invoice-matching/match":"m21:match","stock-counts/countok":"m22:adjust","adjustments/adjok":"m22:adjust","adjustments/adjno":"m22:adjust"};
 
 /** A return to the supplier changes the stock record (m22:adjust), which the storekeeper does not hold. */
 export const RETURN_RIGHT="m22:adjust";
@@ -268,8 +268,8 @@ const RETURN_REQUEST:Wire={key:null,path:()=>OFFICE+"disposals",prefill:batchOf,
   if(!why||reason.length<5)return "reason_required";
   return {itemId:b.itemId,lot:b.lot,bin:b.bin,quantity:Number(q),method:"RETURN_TO_SUPPLIER",reason};},
  after:a=>a.batchHeld===true
-  ?["Asked for, and the batch is held. Another person approves it under Disposal. The return still has to be recorded on the order.","Demande enregistrée, et le lot est bloqué. Une autre personne l’approuve dans Élimination. Le retour doit encore être noté sur la commande."]
-  :["Asked for, but the batch is not held: put it in quarantine. Another person approves the request under Disposal.","Demande enregistrée, mais le lot n’est pas bloqué : mettez-le en quarantaine. Une autre personne approuve la demande dans Élimination."]};
+  ?["Asked for, and the batch is held. It is then approved under Disposal. The return still has to be recorded on the order.","Demande enregistrée, et le lot est bloqué. Elle est ensuite approuvée dans Élimination. Le retour doit encore être noté sur la commande."]
+  :["Asked for, but the batch is not held: put it in quarantine. The request is then approved under Disposal.","Demande enregistrée, mais le lot n’est pas bloqué : mettez-le en quarantaine. La demande est ensuite approuvée dans Élimination."]};
 /** The step behind a drawn form for this person. While the rights are not known the usual step stands, and the service decides. */
 export function wireForPerson(page:string,formId:string,mayReturn:boolean|null):Wire|undefined{
  const w=wireFor(page,formId);
@@ -278,8 +278,8 @@ export function wireForPerson(page:string,formId:string,mayReturn:boolean|null):
 
 type Drawn={k:string;en:string;fr:string;type:string;source?:string};
 const BATCH:Drawn={k:"lot",en:"Batch and bin",fr:"Lot et casier",type:"select",source:"batches"};
-const SENT_BACK:[string,string]=["The whole batch is held at once: nobody can issue it. The removal of this quantity from the stock is asked for at the same time, under Disposal: another person approves it, and the stock is lowered when it is completed there, once the goods have left.",
- "Tout le lot est bloqué aussitôt : personne ne peut le sortir. La sortie de cette quantité du stock est demandée en même temps, dans Élimination : une autre personne l’approuve, et le stock diminue quand elle y est terminée, une fois la marchandise partie."];
+const SENT_BACK:[string,string]=["The whole batch is held at once: nobody can issue it. The removal of this quantity from the stock is asked for at the same time, under Disposal: it is approved there, and the stock is lowered when it is completed there, once the goods have left.",
+ "Tout le lot est bloqué aussitôt : personne ne peut le sortir. La sortie de cette quantité du stock est demandée en même temps, dans Élimination : elle y est approuvée, et le stock diminue quand elle y est terminée, une fois la marchandise partie."];
 const KEPT:[string,string]=["This is kept as a note only: it changes no stock, kit, return or adjustment.","Ceci est gardé en note seulement : aucun stock, kit, retour ni ajustement ne change."];
 /** What a form needs to do its work and the drawing leaves out. "replace" stands for the drawn fields, "first" goes before them. */
 export const FORM_FIELDS:Record<string,{replace?:Drawn[];first?:Drawn[];/** What the form does and does not do to the stock [EN, FR]. */note?:[string,string]}>={

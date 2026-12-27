@@ -19,7 +19,7 @@ import {w13} from "../drawn-work/words13";
 import {TheatreShell} from "./TheatreShell";
 import {THEATRE_ROUTES,cyclePath,setPath} from "./theatre-routes";
 import {csv,dash,useTheatreCases,type Phase} from "./theatre-data";
-import {cssdError,newCommand,post,useCssd,type BioTests,type CssdCycle,type CssdHistory,type CssdSet,type CycleDetails,type Machines,type Programme,type SetDetails} from "./cssd-data";
+import {cssdError,newCommand,post,useCssd,useM14Setting,type BioTests,type CssdCycle,type CssdHistory,type CssdSet,type CycleDetails,type Machines,type Programme,type SetDetails} from "./cssd-data";
 
 export type CssdView="sets"|"cycles"|"sterilisers";
 
@@ -53,6 +53,8 @@ export function TheatreCssdScreen({view,id}:{view:CssdView|"set"|"cycle";id?:str
  const identities=usePatientIdentities(refs);
  const who=(ref:string)=>patientLabel(identities[ref],l);
  const openCases=useTheatreCases();
+ // Hospital setting cssd_set_max_pieces; 500 is the hard ceiling of the database.
+ const maxPieces=useM14Setting<number>("cssd_set_max_pieces")??500;
  const staffNames=useStaffNames();
  const staffName=(id:string|null)=>id?colleague(staffNames,id)?.displayName??"—":"—";
 
@@ -77,7 +79,7 @@ export function TheatreCssdScreen({view,id}:{view:CssdView|"set"|"cycle";id?:str
   const t=form?.target??"";
   switch(k){
    case "newSet":return {title:w("New set"),ok:w("Save"),fields:[{name:"name",label:w("Name"),required:true},{name:"pieces",label:w("Number of pieces"),type:"number",required:true,min:1}],
-    onSubmit:submit("cssd/sets",v=>{const n=Number(v.pieces);return Number.isInteger(n)&&n>=1&&n<=500?{name:v.name,pieces:n}:pick(l,"Number of pieces: 1 to 500.","Nombre de pièces : 1 à 500.");})};
+    onSubmit:submit("cssd/sets",v=>{const n=Number(v.pieces);return Number.isInteger(n)&&n>=1&&n<=maxPieces?{name:v.name,pieces:n}:pick(l,"Number of pieces: 1 to "+maxPieces+".","Nombre de pièces : 1 à "+maxPieces+".");})};
    case "startCycle":{
     const packed=(sets.data?.items??[]).filter(s=>s.state==="PACKED");
     return {title:w("Start a cycle"),ok:w("Start"),fields:[{name:"steriliser",label:w("Steriliser"),type:"select",required:true,options:machineOptions.filter(([mid])=>machines.data?.items.find(m=>m.sterilizerId===mid)?.state==="IN_SERVICE")},

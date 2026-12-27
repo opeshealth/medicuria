@@ -6,6 +6,7 @@
 import {uuidV4} from "../lib/uuid";
 import {serverMessage,stateLabel} from "../lib/clinical/server-message";
 import {useFacilityProfile} from "../lib/facility-profile";
+import {amountText,useCurrencyNames} from "../lib/currency-names";
 import {useCallback,useEffect,useState} from "react";
 import styles from "../app/workforce/operations/operations.module.css";
 import {StructuredRecord} from "./StructuredRecord";
@@ -38,11 +39,7 @@ function money(minor:number|string,currency:string|null|undefined,lang:Lang,unit
  const n=typeof minor==="number"?minor:Number(minor);
  if(String(minor).trim()===""||!Number.isSafeInteger(n))return String(minor)+" "+unit;
  if(currency&&/^[A-Z]{3}$/.test(currency)){
-  try{
-   const shown=new Intl.NumberFormat(lang,{style:"currency",currency,currencyDisplay:"code"});
-   const decimals=shown.resolvedOptions().maximumFractionDigits??0;
-   return shown.format(n/10**decimals);
-  }catch{/* a code this browser does not know: fall through to the plain number */}
+  return amountText(n,currency,lang);
  }
  return new Intl.NumberFormat(lang).format(n)+" "+unit;
 }
@@ -59,6 +56,7 @@ function message(error:unknown,t:TFn){return error instanceof Error?serverMessag
  */
 export function ProcurementPanel({call:rawCall,itemId,status,version,screenId,onChanged}:Props){
  const call=useIntentCall(rawCall);
+ useCurrencyNames();
  const {t,lang}=useT();
  const [summary,setSummary]=useState<Summary|null>(null);
  const [notice,setNotice]=useState("");

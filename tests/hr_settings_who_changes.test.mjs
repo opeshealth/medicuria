@@ -1,4 +1,5 @@
-// Who changes and approves the hospital's pay and staff settings: Human Resources and the hospital director. The rule of the HR service is read from its
+// Who changes and approves the hospital's pay and staff settings: Human Resources, the hospital director and the hospital
+// administrator (whose persona the IT administrator's job holds). The rule of the HR service is read from its
 // source and tried with the rights each job really holds, on a new installation and with the first rights of an older one.
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -17,10 +18,15 @@ const may=rights=>{
 const phone=JSON.parse(read("apps/workforce-mobile/src/medicuria/jobRights.generated.json")),jobs={};
 (function walk(o,key){if(!o||typeof o!=="object")return;if(Array.isArray(o.rights)){jobs[key]=o.rights;return;}for(const [k,v] of Object.entries(o))walk(v,k);})(phone,"");
 
-test("Human Resources and the directors change the settings, and no other job does",()=>{
+test("Human Resources, the directors and the administrators change the settings, and no other job does",()=>{
  const holders=Object.keys(jobs).filter(k=>may(jobs[k])).sort();
- assert.deepEqual(holders,["actingdirector","hospitalreviewer2","jobhospitaldirector","jobhospitaldirector2","jobhrofficer","jobhrofficer2"]);
+ assert.deepEqual(holders,["actingdirector","hospitalreviewer","hospitalreviewer2","jobhospitaldirector","jobhospitaldirector2","jobhrofficer","jobhrofficer2","jobitadministrator","jobitadministrator2"].concat(Object.keys(jobs).filter(k=>/^hospitalreviewer[345]$/.test(k))).sort());
  assert.ok(Object.keys(jobs).length>70,"every job was tried");
+ // The administrators do it by a right that opens nothing else: no pay, no roster, no payroll work.
+ for(const k of ["hospitalreviewer","jobitadministrator"]){
+  assert.ok(jobs[k].includes("m24:settings_manage"),k);
+  assert.deepEqual(jobs[k].filter(r=>/^m24:(rules|payroll|roster|payment|comp|confidential|reconcile|staff_approve|staff_private|leave)/.test(r)),[],k);
+ }
 });
 test("the first rights of the HR officer, before any later release added one, are enough",()=>{
  const line=read("deploy/synthetic/init/secrets.sh").match(/^HRM="([^"]+)"$/m)[1].split(",");
@@ -41,7 +47,7 @@ test("the service asks for that rule on a change, on a decision and in the answe
 test("rosters keep their own rights: the planner, and a head for the own department",()=>{
  const departments=read(HR+"DepartmentService.java");
  assert.match(departments,/if\(a\.has\(Perm\.ROSTER_MANAGE\)\)return "HR";\n {2}return of\(leads\(db,a\.id\(\)\),department\)/);
- assert.match(settings,/public Map<String,Object> view\(Actor a\)\{a\.require\(Perm\.ROSTER_READ\);/,"the roster page still reads its values");
+ assert.match(settings,/public Map<String,Object> view\(Actor a\)\{if\(!a\.has\(Perm\.SETTINGS_MANAGE\)\)a\.require\(Perm\.ROSTER_READ\);/,"the roster page still reads its values");
 });
 test("the pay settings page follows the service's word and says who changes them, in both languages",()=>{
  const page=read("apps/web/components/hr/pay/Misc.tsx");

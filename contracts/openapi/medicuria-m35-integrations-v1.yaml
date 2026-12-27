@@ -213,6 +213,7 @@ paths:
     get:
       operationId: listIntegrationFacilitySettings
       summary: Settings of this hospital with their shipped defaults and bounds
+      description: Requires `m35:read` or `m35:configure`.
       x-permission: m35:read
       responses:
         '200':
@@ -221,6 +222,27 @@ paths:
             application/json: {schema: {$ref: '#/components/schemas/FacilitySettings'}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/integrations/facility-settings/history:
+    get:
+      operationId: listIntegrationFacilitySettingHistory
+      summary: Who changed which setting of this hospital, and why
+      description: 'Requires `m35:read` or `m35:configure`. One page, newest first, of who changed which setting (`key`), from which value (`previousValue`, null when the standard value was in force) to which (`value`), when (`occurredAt`), by whom (`actorId`) and why (`reason`). `step` is CHANGED. `nextOffset` is null on the last page. 422 invalid_range for a page or a period that cannot be.'
+      x-permission: m35:read
+      parameters:
+        - {name: from, in: query, required: false, schema: {type: string, format: date-time}}
+        - {name: to, in: query, required: false, schema: {type: string, format: date-time}}
+        - {name: staff, in: query, required: false, schema: {type: string, format: uuid}}
+        - {name: offset, in: query, required: false, schema: {type: integer, minimum: 0, maximum: 100000, default: 0}}
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
+      responses:
+        '200':
+          description: One page of the history.
+          content:
+            application/json: {schema: {type: object, required: [items, nextOffset], properties: {items: {type: array, items: {type: object, required: [id, key, step, value, actorId, occurredAt], properties: {id: {type: string, format: uuid}, key: {type: string}, step: {type: string, enum: [CHANGED, PROPOSED, APPROVED, REJECTED]}, version: {type: integer}, previousValue: {}, value: {}, reason: {type: [string, 'null']}, actorId: {type: string, format: uuid}, occurredAt: {type: string, format: date-time}}}}, nextOffset: {type: [integer, 'null']}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {description: invalid_range}
         '503': {$ref: '#/components/responses/Unavailable'}
   /api/v1/integrations/facility-settings/{settingKey}:
     post:

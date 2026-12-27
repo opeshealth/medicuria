@@ -12,7 +12,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "services/offline-sync-core/src/main/java/org/medicuria/offline"
 api = (SRC / "Api.java").read_text(encoding="utf-8")
-services = {n: (SRC / f"{n}.java").read_text(encoding="utf-8") for n in ("SyncService", "TransferService", "FacilitySettings")}
+services = {n: (SRC / f"{n}.java").read_text(encoding="utf-8") for n in ("SyncService", "TransferService", "FacilitySettings", "SettingHistory")}
 perm_src = (SRC / "domain/Domain.java").read_text(encoding="utf-8")
 
 PERM_CONST = dict(re.findall(r'\b([A-Z_]+)="(m38:[a-z_]+)"', perm_src))
@@ -68,7 +68,11 @@ perm_by_method = {}
 for sname, body in services.items():
     for m in re.finditer(r"public (?:Reply|Map<String,Object>|List<Map<String,Object>>) (\w+)\(([^)]*)\)\{\s*a\.require\(Perm\.([A-Z_]+)\);", body):
         perm_by_method[(sname, m.group(1))] = PERM_CONST[m.group(3)]
-FIELD_TO_SERVICE = {"sync": "SyncService", "transfers": "TransferService", "settings": "FacilitySettings"}
+# Also open to whoever changes the settings, so the check is not the first call of these methods.
+for one in (("FacilitySettings", "view"), ("SettingHistory", "list")):
+    perm_by_method[one] = PERM_CONST["SYNC_READ"]
+ALSO = {("FacilitySettings", "view"): PERM_CONST["CONTRACT_MANAGE"], ("SettingHistory", "list"): PERM_CONST["CONTRACT_MANAGE"]}
+FIELD_TO_SERVICE = {"sync": "SyncService", "transfers": "TransferService", "settings": "FacilitySettings", "settingHistory": "SettingHistory"}
 
 paths = {}
 op_ids = set()
@@ -95,7 +99,8 @@ for m in re.finditer(r'@(Get|Post)Mapping\("([^"]+)"\)\s*public ResponseEntity<(
         body_ref = rb.group(1).split(".")[-1]
         if body_ref not in schemas:
             sys.exit(f"unknown request record {body_ref} for {op}")
-    desc = f"Requires `{perm}`." if perm else "Requires a read permission checked in the service."
+    also = ALSO.get((FIELD_TO_SERVICE[field], method))
+    desc = f"Requires `{perm}` or `{also}`." if also else f"Requires `{perm}`." if perm else "Requires a read permission checked in the service."
     operation = {"operationId": op, "summary": re.sub(r"([a-z])([A-Z])", r"\1 \2", op).capitalize(), "description": desc, "parameters": parameters,
                  "x-permission": perm,
                  "responses": {"401": {"$ref": "#/components/responses/Unauthorized"}, "403": {"$ref": "#/components/responses/Forbidden"}}}

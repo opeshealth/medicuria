@@ -14,10 +14,12 @@ import { idempotencyKey } from '../../src/medicuria/gateway';
 import { myLeave, requestMyLeave, type MyLeave } from '../../src/self/api';
 import { selfError, useSelfText } from '../../src/self/text';
 import { leaveName } from '../../src/drawn/wire/shared/work';
-import { isoDate, showDate } from '../../src/drawn/wire/util';
+import { dayHint, isoDate, showDate, typedDate } from '../../src/drawn/wire/util';
 
 /** A day typed as 24/12/2026, as on every other form (2026-12-24 is still understood); empty when it is not a date. */
 const dayOf = (v: string) => isoDate(v) ?? isoDate(v.trim().split('-').reverse().join('/')) ?? '';
+/** The label of a day with the hospital's own order in it. */
+const dayLabel = (label: string, lang: 'en' | 'fr') => label.replace(/(DD|JJ)\/MM\/(YYYY|AAAA)/, dayHint(lang));
 type Load = { kind: 'loading' } | { kind: 'ok'; data: MyLeave } | { kind: 'fail'; message: string };
 
 export default function MyLeaveScreen() {
@@ -75,8 +77,8 @@ export default function MyLeaveScreen() {
               <Chip key={lt.id} label={leaveName(lt.code, language)} selected={type === lt.id} onPress={() => edit(setType)(type === lt.id ? '' : lt.id)} />
             ))}
           </View>
-          <Field label={t.from} value={from} onChangeText={edit(setFrom)} placeholder="24/12/2026" autoCapitalize="none" maxLength={10} />
-          <Field label={t.to} value={to} onChangeText={edit(setTo)} placeholder="31/12/2026" autoCapitalize="none" maxLength={10} />
+          <Field label={dayLabel(t.from, language)} value={from} onChangeText={edit(setFrom)} placeholder={typedDate('2026-12-24')} autoCapitalize="none" maxLength={10} />
+          <Field label={dayLabel(t.to, language)} value={to} onChangeText={edit(setTo)} placeholder={typedDate('2026-12-31')} autoCapitalize="none" maxLength={10} />
           {note ? <AppText accessibilityRole={note.ok ? undefined : 'alert'} weight="semibold" color={note.ok ? palette.success : palette.danger}>{note.text}</AppText> : null}
           <Button label={t.send} onPress={() => void send()} loading={busy} disabled={busy} icon={<Icon name="send" size={18} color={palette.white} />} />
 

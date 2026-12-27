@@ -291,7 +291,7 @@
       "description": "Unavailable (fail closed)"
      },
      "200": {
-      "description": "Beds in service, out of service, occupied and free per active ward",
+      "description": "Beds in service, out of service, occupied, reserved and free per active ward",
       "content": {
        "application/json": {
         "schema": {
@@ -327,8 +327,13 @@
                "occupied": {
                 "type": "integer"
                },
+               "reserved": {
+                "type": "integer",
+                "description": "Beds in service without a patient that are held for a visit. A bed counts once."
+               },
                "free": {
-                "type": "integer"
+                "type": "integer",
+                "description": "Beds in service that are neither occupied nor reserved."
                }
               }
              }
@@ -1217,7 +1222,7 @@
   "/api/v1/clinical/wards/{wardId}/details": {
    "post": {
     "operationId": "updateWardDetails",
-    "summary": "Edit the floor, wing and ward number (bed:manage)",
+    "summary": "Edit the floor, wing and ward number (bed:manage or bed:settings_manage)",
     "security": [
      {
       "bearerAuth": []
@@ -1329,7 +1334,7 @@
   "/api/v1/clinical/wards/{wardId}/round-frequency": {
    "get": {
     "operationId": "wardRoundFrequency",
-    "summary": "The ward setup and its round-frequency proposals (bed:read)",
+    "summary": "The ward setup and its round-frequency proposals (bed:read or bed:settings_manage)",
     "security": [
      {
       "bearerAuth": []
@@ -1404,7 +1409,7 @@
   "/api/v1/clinical/wards/{wardId}/round-frequency/proposals": {
    "post": {
     "operationId": "proposeWardRoundFrequency",
-    "summary": "Propose a nursing round frequency for the ward (bed:manage). Takes effect only after a different person confirms it.",
+    "summary": "Propose a nursing round frequency for the ward (bed:manage or bed:settings_manage). Takes effect only after a different person confirms it.",
     "security": [
      {
       "bearerAuth": []
@@ -1569,7 +1574,7 @@
   "/api/v1/clinical/ward-round-frequency-proposals/{proposalId}/withdraw": {
    "post": {
     "operationId": "withdrawWardRoundFrequency",
-    "summary": "Withdraw an open proposal (its proposer, or a person with bed:round_frequency:approve). The ward keeps its current frequency.",
+    "summary": "Withdraw an open proposal (its proposer with bed:manage or bed:settings_manage, or a person with bed:round_frequency:approve). The ward keeps its current frequency.",
     "security": [
      {
       "bearerAuth": []

@@ -937,6 +937,7 @@
   },
   "/api/v1/operations/M19/billing/accounts/{id}/coverages": {
    "post": {
+    "description": "Asks for credit or an exemption. limitMinor (credit) and validUntil may be left out: the service fills in the balance of the account and M19 coverage_default_days within the payment rules. When M19 coverage_ask_limit_and_end_date is 1 the answer names them in filled; the request is kept either way.",
     "operationId": "BillingApi_post_accounts_id_coverages",
     "tags": [
      "BillingApi"
@@ -1309,6 +1310,7 @@
   "/api/v1/operations/M19/billing/charges/{id}/discount/decision": {
    "post": {
     "operationId": "BillingApi_post_charges_id_discount_decision",
+    "description": "Refused with 403 maker_checker_violation for the person who asked for the discount or recorded the charge, unless the hospital set M19 discount_needs_second_person to 0 (default 1). Then the same person may decide, and the audit log says so (DISCOUNT_DECIDED_WITHOUT_SECOND_PERSON).",
     "tags": [
      "BillingApi"
     ],
@@ -2110,6 +2112,14 @@
              "proposedByMe": {
               "type": "boolean"
              },
+             "ownDecisionAllowed": {
+              "type": "boolean",
+              "description": "True when the hospital lets the person who proposed a price approve it (M19 price_needs_second_person = 0)."
+             },
+             "ownItemAllowed": {
+              "type": "boolean",
+              "description": "The same for the item of a first price (M19 billing_setup_needs_second_person = 0)."
+             },
              "sourceCodes": {
               "type": "array",
               "items": {
@@ -2295,7 +2305,7 @@
   "/api/v1/operations/M19/billing/config/{kind}/page": {
    "get": {
     "operationId": "listConfigurationPage",
-    "summary": "One page of a configuration list, with the same rows as GET /config/{kind}; a tariff price and a service mapping also carry charge_description, the name of their charge code. status=DRAFT and limit=1 give the number waiting for approval in total.",
+    "summary": "One page of a configuration list, with the same rows as GET /config/{kind}; a tariff price and a service mapping also carry charge_description, the name of their charge code. A tariff price carries ownDecisionAllowed, as in GET /config/{kind}. status=DRAFT and limit=1 give the number waiting for approval in total.",
     "tags": [
      "BillingApi"
     ],
@@ -2440,7 +2450,7 @@
   "/api/v1/operations/M19/billing/config/{kind}": {
    "get": {
     "operationId": "BillingApi_get_config_kind",
-    "summary": "Every row of a configuration list, never cut. Above 10,000 rows it answers 409 list_too_long_use_paging: read /config/{kind}/page (or /price-list) instead.",
+    "summary": "Every row of a configuration list, never cut. Above 10,000 rows it answers 409 list_too_long_use_paging: read /config/{kind}/page (or /price-list) instead. A tariff price carries ownDecisionAllowed: true when the hospital lets the person who proposed it approve it (M19 price_needs_second_person = 0). So do charge codes, tender types and service tariffs (M19 billing_setup_needs_second_person = 0).",
     "tags": [
      "BillingApi"
     ],
@@ -2491,6 +2501,7 @@
     }
    },
    "post": {
+    "description": "Proposes an entry. For tariff-prices basisRef may be left out: New item is recorded. When M19 tariff_basis_reference_required is 1 the answer then carries warning tariff_basis_missing; the proposal is kept for the person who decides it.",
     "operationId": "BillingApi_post_config_kind",
     "tags": [
      "BillingApi"
@@ -2693,7 +2704,7 @@
       "description": "Workflow rule or missing facility configuration."
      }
     },
-    "description": "A proposal comes into force. A tariff price may also be approved with m19:price_approve alone. replacesCurrent=true (tariff-prices only) ends the price in force on the moment the new one starts; without it an overlap answers 409 m19_tariff_window_overlap. Never the person who proposed it.",
+    "description": "A proposal comes into force. A tariff price may also be approved with m19:price_approve alone. replacesCurrent=true (tariff-prices only) ends the price in force on the moment the new one starts; without it an overlap answers 409 m19_tariff_window_overlap. Never the person who proposed it (403 maker_checker_violation), except for a tariff price when the hospital set M19 price_needs_second_person to 0 (default 1), and for a charge code, a tender type or a service tariff when it set M19 billing_setup_needs_second_person to 0 (default 1); the audit log then says so (PRICE_DECIDED_WITHOUT_SECOND_PERSON, BILLING_SETUP_DECIDED_WITHOUT_SECOND_PERSON).",
     "x-required-permission-any": [
      "m19:config_approve",
      "m19:price_approve"
@@ -2720,7 +2731,7 @@
   "/api/v1/operations/M19/billing/config/{kind}/{key}/retire": {
    "post": {
     "operationId": "BillingApi_post_config_kind_key_retire",
-    "description": "Ends an entry in use, or refuses a proposal: a DRAFT entry becomes RETIRED without an approver and may be proposed again under the same name. With m19:price_approve alone: only a tariff price still in DRAFT.",
+    "description": "Ends an entry in use, or refuses a proposal: a DRAFT entry becomes RETIRED without an approver and may be proposed again under the same name. With m19:price_approve alone: only a tariff price still in DRAFT, and the own one only when M19 price_needs_second_person is 0.",
     "tags": [
      "BillingApi"
     ],
@@ -3041,6 +3052,7 @@
   "/api/v1/operations/M19/billing/coverages/{id}/decision": {
    "post": {
     "operationId": "BillingApi_post_coverages_id_decision",
+    "description": "Setting M19 credit_exemption_needs_second_person: 1 (as shipped) asks for another person than the one who took the first step (403 maker_checker_violation, also a database check); 0 lets the same person decide, which writes DECIDED_WITHOUT_SECOND_PERSON in the audit record.",
     "tags": [
      "BillingApi"
     ],
@@ -3317,6 +3329,7 @@
   "/api/v1/operations/M19/billing/disputes/{id}/resolve": {
    "post": {
     "operationId": "BillingApi_post_disputes_id_resolve",
+    "description": "Setting M19 dispute_needs_second_person: 1 (as shipped) asks for another person than the one who took the first step (403 maker_checker_violation, also a database check); 0 lets the same person decide, which writes DECIDED_WITHOUT_SECOND_PERSON in the audit record.",
     "tags": [
      "BillingApi"
     ],
@@ -4053,6 +4066,7 @@
   "/api/v1/operations/M19/billing/invoices/{id}": {
    "get": {
     "operationId": "BillingApi_get_invoices_id",
+    "description": "One invoice with its lines, payer shares and payments. draftedByMe: the caller drafted it; ownDecisionAllowed: the hospital lets the drafter issue it (M19 invoice_issue_needs_second_person = 0).",
     "tags": [
      "BillingApi"
     ],
@@ -4261,6 +4275,7 @@
   "/api/v1/operations/M19/billing/invoices/{id}/issue": {
    "post": {
     "operationId": "BillingApi_post_invoices_id_issue",
+    "description": "Issues a draft and gives it its number. Never the person who drafted it (403 maker_checker_violation), unless M19 invoice_issue_needs_second_person is 0 (default 1); the audit log then says so (INVOICE_ISSUED_WITHOUT_SECOND_PERSON).",
     "tags": [
      "BillingApi"
     ],
@@ -4620,7 +4635,7 @@
       "description": "Workflow rule or missing facility configuration."
      }
     },
-    "description": "The checker found no trace of a payment without cash at the operator or the bank: its amount is owed again, with a reason. 403 maker_checker_violation: the person who took the payment. 409 payment_already_verified, payment_has_refund, verification_not_applicable (cash)."
+    "description": "The checker found no trace of a payment without cash at the operator or the bank: its amount is owed again, with a reason. 403 maker_checker_violation: the person who took the payment. 409 payment_already_verified, payment_has_refund, verification_not_applicable (cash). Setting M19 transfer_check_needs_second_person: 1 (as shipped) asks for another person than the one who took the first step (403 maker_checker_violation, also a database check); 0 lets the same person decide, which writes DECIDED_WITHOUT_SECOND_PERSON in the audit record."
    }
   },
   "/api/v1/operations/M19/billing/deposits/{id}/not-received": {
@@ -4698,7 +4713,7 @@
       "description": "Workflow rule or missing facility configuration."
      }
     },
-    "description": "The checker found that a deposit without cash never arrived: it leaves the deposits held, with a reason. 409 deposit_already_verified, deposit_already_used, verification_not_applicable (cash)."
+    "description": "The checker found that a deposit without cash never arrived: it leaves the deposits held, with a reason. 409 deposit_already_verified, deposit_already_used, verification_not_applicable (cash). Setting M19 transfer_check_needs_second_person: 1 (as shipped) asks for another person than the one who took the first step (403 maker_checker_violation, also a database check); 0 lets the same person decide, which writes DECIDED_WITHOUT_SECOND_PERSON in the audit record."
    }
   },
   "/api/v1/operations/M19/billing/worklists/cancelled-services": {
@@ -6199,6 +6214,7 @@
   "/api/v1/operations/M19/billing/payments/{id}/verification": {
    "post": {
     "operationId": "BillingApi_post_payments_id_verification",
+    "description": "Setting M19 transfer_check_needs_second_person: 1 (as shipped) asks for another person than the one who took the first step (403 maker_checker_violation, also a database check); 0 lets the same person decide, which writes DECIDED_WITHOUT_SECOND_PERSON in the audit record.",
     "tags": [
      "BillingApi"
     ],
@@ -7137,6 +7153,7 @@
   "/api/v1/operations/M19/billing/print/templates": {
    "get": {
     "operationId": "PrintApi_get_print_templates",
+    "description": "The wording of the papers. proposedByMe: the caller proposed it; ownDecisionAllowed: the hospital lets the proposer approve it (M19 billing_setup_needs_second_person = 0).",
     "tags": [
      "PrintApi"
     ],
@@ -7253,6 +7270,7 @@
   "/api/v1/operations/M19/billing/print/templates/{id}/approve": {
    "post": {
     "operationId": "PrintApi_post_print_templates_id_approve",
+    "description": "Puts a proposed wording in force. Never the person who proposed it, unless M19 billing_setup_needs_second_person is 0 (default 1).",
     "tags": [
      "PrintApi"
     ],
@@ -7483,7 +7501,7 @@
       "description": "Workflow rule or missing facility configuration."
      }
     },
-    "description": "One person puts the listed proposals in force in one step; none of them may be their own. All are approved, or none.",
+    "description": "One person puts the listed proposals in force in one step; none of them may be their own, unless M19 billing_setup_needs_second_person is 0. All are approved, or none.",
     "requestBody": {
      "required": true,
      "content": {
@@ -7514,6 +7532,7 @@
   "/api/v1/operations/M19/billing/refunds": {
    "get": {
     "operationId": "BillingApi_get_refunds",
+    "description": "OwnDecisionAllowed: the hospital lets the person of the first step decide too (M19 refund_needs_second_person is 0).",
     "tags": [
      "BillingApi"
     ],
@@ -7557,6 +7576,7 @@
   "/api/v1/operations/M19/billing/refunds/{id}/decision": {
    "post": {
     "operationId": "BillingApi_post_refunds_id_decision",
+    "description": "Setting M19 refund_needs_second_person: 1 (as shipped) asks for another person than the one who took the first step (403 maker_checker_violation, also a database check); 0 lets the same person decide, which writes DECIDED_WITHOUT_SECOND_PERSON in the audit record.",
     "tags": [
      "BillingApi"
     ],
@@ -8149,7 +8169,7 @@
     "x-required-permission": "m19:read",
     "responses": {
      "200": {
-      "description": "Authorized response (JSON). Every entry carries requestedBy, the staff reference of the person who asked."
+      "description": "Authorized response (JSON). Every entry carries requestedBy, the staff reference of the person who asked. requestedByMe and capturedByMe say that the caller asked for the discount or recorded the charge; ownDecisionAllowed says that the hospital lets that same person decide (M19 discount_needs_second_person = 0)."
      },
      "400": {
       "description": "Malformed request or invalid input."
@@ -8234,7 +8254,39 @@
     "x-browser-reachable": true,
     "x-java-service-method": "worklists.uninvoiced",
     "x-required-permission": "m19:read",
-    "parameters": [],
+    "parameters": [
+     {
+      "name": "q",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "maxLength": 80
+      },
+      "description": "Finds the patient's name or words of the service; total counts what was found."
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 0,
+       "default": 0
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 200,
+       "default": 50
+      }
+     }
+    ],
     "responses": {
      "200": {
       "description": "Authorized response (JSON)."
@@ -9109,7 +9161,7 @@
       "description": "Workflow rule or missing facility configuration."
      }
     },
-    "description": "Supplier bills, newest first: {currency, scope, items}. M19 setting expense_cashier_can_list limits a cashier who does not approve bills: ALL (default), OWN (bills recorded or paid by the caller) or NONE (403 expense_list_not_allowed); scope says which applied. Status is DRAFT, APPROVED, PAID or REFUSED. Each item has vatMode, vatRateBp, canApprove (never true for the person who recorded the bill) and canPay. Also stage (APPROVE, FIRST_SIGNATURE or SECOND_SIGNATURE while DRAFT, else null), canSign, canRefuse, firstSignedBy, firstSignedAt, refusedBy, refusedAt and refusalReason.",
+    "description": "Supplier bills, newest first: {currency, scope, items}. M19 setting expense_cashier_can_list limits a cashier who does not approve bills: ALL (default), OWN (bills recorded or paid by the caller) or NONE (403 expense_list_not_allowed); scope says which applied. Status is DRAFT, APPROVED, PAID or REFUSED. Each item has vatMode, vatRateBp, canApprove (never true for the person who recorded the bill) and canPay. Also stage (APPROVE, FIRST_SIGNATURE or SECOND_SIGNATURE while DRAFT, else null), canSign, canRefuse, firstSignedBy, firstSignedAt, refusedBy, refusedAt and refusalReason. Unpaid ages on the pages follow M19 supplier_ageing_days. ownDecisionAllowed: the hospital lets the person of the first step decide too (M19 supplier_bill_needs_second_person is 0).",
     "x-required-permission": "m19:read"
    },
    "post": {
@@ -9332,7 +9384,7 @@
      }
     },
     "x-required-permission": "m19:refund_approve",
-    "description": "A person other than the recorder approves. Above the hospital's limit for two signatures: 409 second_signature_required until somebody signed first, 403 same_person_cannot_sign_twice for that person. The person who recorded the bill is told."
+    "description": "Above the hospital's limit for two signatures: 409 second_signature_required until somebody signed first, 403 same_person_cannot_sign_twice for that person. The person who recorded the bill is told. Setting M19 supplier_bill_needs_second_person: 1 (as shipped) asks for another person than the one who took the first step (403 self_approval_refused, also a database check); 0 lets the same person decide, which writes DECIDED_WITHOUT_SECOND_PERSON in the audit record."
    }
   },
   "/api/v1/operations/M19/billing/expenses/{id}/first-signature": {
@@ -9698,7 +9750,7 @@
       "description": "Workflow rule or missing facility configuration."
      }
     },
-    "description": "Recorded advance deposits, newest first, with the patient's name (disclosure recorded).",
+    "description": "What patients and insurers owe on issued invoices, by days since issue. ageLimits are the hospital's own bands (M19 statistics_ageing_days, shipped 30, 60, 90); byAge of patientSummary and insurerSummary holds one amount per band, the last one open, and ageBand of a row is its band counted from 0. The fields d0_30, d31_60, d61_90 and d90p stay fixed for earlier readers. Supplier bills (payableSummary) keep the fixed bands. Supplier bills: payableAgeLimits are the hospital's own ages after the due date (M19 supplier_ageing_days, shipped 30, 60); payableSummary.byAge holds one amount per band (not due, then each band, the last one open) and ageBand the band of each payable row; the older fields d0_30 to d90p stay.",
     "x-required-permission": "m19:read"
    }
   },
@@ -10143,7 +10195,7 @@
       "description": "Workflow rule or missing facility configuration."
      }
     },
-    "description": "A second person confirms, against a statement or the provider, that a deposit received without cash really arrived. Until then what was used from it on a bill counts as not verified in payment clearance. 403 maker_checker_violation: the person who received the deposit. 409 verification_not_applicable (cash) or deposit_already_verified."
+    "description": "A second person confirms, against a statement or the provider, that a deposit received without cash really arrived. Until then what was used from it on a bill counts as not verified in payment clearance. 403 maker_checker_violation: the person who received the deposit. 409 verification_not_applicable (cash) or deposit_already_verified. Setting M19 transfer_check_needs_second_person: 1 (as shipped) asks for another person than the one who took the first step (403 maker_checker_violation, also a database check); 0 lets the same person decide, which writes DECIDED_WITHOUT_SECOND_PERSON in the audit record."
    }
   },
   "/api/v1/operations/M19/billing/deposits/{id}/refunds": {
@@ -10266,7 +10318,7 @@
       "description": "Workflow rule or missing facility configuration."
      }
     },
-    "description": "Deposit refund requests, newest first, at most 200. status: REQUESTED, APPROVED, REJECTED or SETTLED."
+    "description": "Deposit refund requests, newest first, at most 200. status: REQUESTED, APPROVED, REJECTED or SETTLED. OwnDecisionAllowed: the hospital lets the person of the first step decide too (M19 refund_needs_second_person is 0)."
    }
   },
   "/api/v1/operations/M19/billing/deposit-refunds/{id}/decision": {
@@ -10346,7 +10398,7 @@
       "description": "Workflow rule or missing facility configuration."
      }
     },
-    "description": "APPROVE or REJECT (a reason is required to reject) a deposit refund. Never by the person who asked: 403 maker_checker_violation, also a database CHECK."
+    "description": "APPROVE or REJECT (a reason is required to reject) a deposit refund. Setting M19 refund_needs_second_person: 1 (as shipped) asks for another person than the one who took the first step (403 maker_checker_violation, also a database check); 0 lets the same person decide, which writes DECIDED_WITHOUT_SECOND_PERSON in the audit record."
    }
   },
   "/api/v1/operations/M19/billing/deposit-refunds/{id}/settle": {
@@ -10683,6 +10735,7 @@
   "/api/v1/operations/M19/billing/worklists/cancellation-requests": {
    "get": {
     "operationId": "BillingApi_get_worklists_cancellation_requests",
+    "description": "OwnDecisionAllowed: the hospital lets the person of the first step decide too (M19 invoice_cancellation_needs_second_person is 0).",
     "tags": [
      "BillingApi"
     ],
@@ -10906,6 +10959,7 @@
   "/api/v1/operations/M19/billing/cancellation-requests/{id}/decision": {
    "post": {
     "operationId": "BillingApi_post_cancellation_requests_id_decision",
+    "description": "Setting M19 invoice_cancellation_needs_second_person: 1 (as shipped) asks for another person than the one who took the first step (403 maker_checker_violation, also a database check); 0 lets the same person decide, which writes DECIDED_WITHOUT_SECOND_PERSON in the audit record.",
     "tags": [
      "BillingApi"
     ],
@@ -11106,6 +11160,7 @@
   "/api/v1/operations/M19/billing/worklists/coverage-requests": {
    "get": {
     "operationId": "BillingApi_get_worklists_coverage_requests",
+    "description": "OwnDecisionAllowed: the hospital lets the person of the first step decide too (M19 credit_exemption_needs_second_person is 0).",
     "tags": [
      "BillingApi"
     ],
@@ -13957,7 +14012,7 @@
      "m19:session_capture"
     ],
     "x-browser-reachable": true,
-    "summary": "Whether the patient has paid for ordered services, for the department that gives them: laboratory order items (LAB_TEST), imaging requests (IMAGING), prescription lines (MEDICINE), theatre cases (PROCEDURE), reserved units of blood (TRANSFUSION) transport requests (AMBULANCE), planned antenatal visits (ANTENATAL) and births (BIRTH), or booked clinic sessions (SPECIALTY). The state only, never an amount. Read-only; m19:clearance_read or m19:read, or m19:lab_price_read for LAB_TEST m19:medicine_price_read for MEDICINE and m19:session_capture for SPECIALTY.",
+    "summary": "Whether the patient has paid for ordered services, for the department that gives them: laboratory order items (LAB_TEST), imaging requests (IMAGING), prescription lines (MEDICINE), theatre cases (PROCEDURE), reserved units of blood (TRANSFUSION) transport requests (AMBULANCE), planned antenatal visits (ANTENATAL) and births (BIRTH), or booked clinic sessions (SPECIALTY). The state only, never an amount. With M19 services_accept_unverified_transfer = 0 a bill paid by a transfer or mobile payment stays NOT_PAID until a second person has checked it. Read-only; m19:clearance_read or m19:read, or m19:lab_price_read for LAB_TEST m19:medicine_price_read for MEDICINE and m19:session_capture for SPECIALTY.",
     "security": [
      {
       "hospitalWorkforceBearer": []

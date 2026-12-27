@@ -6,7 +6,8 @@ import {TRIAGE_ACTIONS} from "../apps/web/lib/triage-connected.mjs";
 import {nextToAttend,ticketOfEarlierDay} from "../apps/web/lib/dashboards/doctor.mjs";
 import {criticalWatch} from "../apps/web/lib/app-shell/new-critical.mjs";
 import {speak} from "../apps/web/lib/audit/activity-words.ts";
-const read=f=>readFileSync(new URL("../"+f,import.meta.url),"utf8");
+// A Windows working copy may hold CRLF: the rules below are about the text, not the line endings.
+const read=f=>readFileSync(new URL("../"+f,import.meta.url),"utf8").replaceAll("\r\n","\n");
 const T="services/clinical-core/src/main/java/org/medicuria/triage/",O="services/operations-core/src/main/java/org/medicuria/operations/";
 
 test("an emergency saved at reception tells the doctor, once for one coming",()=>{

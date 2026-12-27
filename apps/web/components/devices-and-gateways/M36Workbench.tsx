@@ -29,7 +29,7 @@ type Load="loading"|"ready"|"signin"|"forbidden"|"error";
 // One line under the page title: what the screen is for.
 const LEADS:Record<Screen,[string,string]>={
  "M36-S01":["Devices and gateways registered at this hospital, with their state and connection.","Appareils et passerelles enregistrés dans cet hôpital, avec leur état et leur connexion."],
- "M36-S02":["Approve device models, enrol devices and match their fields to observations. A second person approves each proposal.","Approuver les modèles, enrôler les appareils et faire correspondre leurs champs aux observations. Une seconde personne approuve chaque proposition."],
+ "M36-S02":["Approve device models, enrol devices and match their fields to observations. A second person approves each proposal, unless the hospital settings allow the same one.","Approuver les modèles, enrôler les appareils et faire correspondre leurs champs aux observations. Une seconde personne approuve chaque proposition, sauf si les paramètres de l’hôpital permettent la même."],
  "M36-S03":["Link a device to a patient at the bedside. The link counts once a second person has checked identity and bed.","Associer un appareil à un patient au chevet. L’association compte dès qu’une seconde personne a vérifié l’identité et le lit."],
  "M36-S04":["Readings held back before they reach the chart. Release a reading to the linked patient or reject it.","Mesures retenues avant d’atteindre le dossier. Transmettez une mesure au patient associé ou refusez-la."],
  "M36-S05":["Gateway health, signing keys and the clock rules that decide when a reading is held back.","État des passerelles, clés de signature et règles d’horloge qui décident quand une mesure est retenue."]
@@ -46,7 +46,7 @@ const T={
   confirmRelease:"Release this device from review?",confirmRetire:"Retire it for good? This cannot be undone.",
   gateways:"Gateways",gateway:"Gateway",queue:"Waiting messages",
   models:"Approved device models",vendor:"Supplier reference",modelRef:"Model reference",protocol:"Protocol reference",proposeModel:"Propose model",
-  approve:"Approve",reject:"Reject",retireModel:"Retire",decision:"Decision",pendingHint:"Approval must come from a different person than the proposer.",
+  approve:"Approve",reject:"Reject",retireModel:"Retire",decision:"Decision",pendingHint:"Another person than the proposer approves, unless the hospital settings allow the same one.",
   enrol:"Enrol device",credentialRef:"Credential reference (vault pointer only)",noModels:"No approved model exists. Propose and approve a model first.",
   mappings:"Field matching",source:"Source field code",observation:"Observation code",unit:"Unit (as declared, no conversion)",proposeMapping:"Propose a field match",
   mapNote:"No unit conversion or plausibility limit is applied: a reading whose unit differs from the approved match is held for review.",
@@ -84,7 +84,7 @@ const T={
   confirmRelease:"Lever la retenue de cet appareil ?",confirmRetire:"Le retirer définitivement ? Action irréversible.",
   gateways:"Passerelles",gateway:"Passerelle",queue:"Messages en attente",
   models:"Modèles d'appareils approuvés",vendor:"Référence fournisseur",modelRef:"Référence du modèle",protocol:"Référence du protocole",proposeModel:"Proposer le modèle",
-  approve:"Approuver",reject:"Refuser",retireModel:"Retirer",decision:"Décision",pendingHint:"L'approbation doit venir d'une autre personne que le proposant.",
+  approve:"Approuver",reject:"Refuser",retireModel:"Retirer",decision:"Décision",pendingHint:"L'approbation vient d'une autre personne que le proposant, sauf si les paramètres de l'hôpital permettent la même personne.",
   enrol:"Enrôler l'appareil",credentialRef:"Référence d'identifiant (pointeur du coffre uniquement)",noModels:"Aucun modèle approuvé. Proposez et approuvez d'abord un modèle.",
   mappings:"Correspondance des champs",source:"Code du champ source",observation:"Code d'observation",unit:"Unité (déclarée, sans conversion)",proposeMapping:"Proposer une correspondance",
   mapNote:"Aucune conversion d'unité ni limite de plausibilité n'est appliquée : une mesure dont l'unité diffère de la correspondance approuvée est retenue pour revue.",

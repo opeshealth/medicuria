@@ -14,6 +14,8 @@
   "clinical": false,
   "labelEn": "Identity documents and phone numbers a patient record can keep (kind|code|English|French per line)",
   "labelFr": "Pièces d’identité et numéros de téléphone qu’un dossier patient peut garder (type|code|anglais|français par ligne)",
+  "helpEn": "These are the documents and phone numbers that staff can write in a patient’s record. Removing a line stops new entries of that kind.",
+  "helpFr": "Ce sont les documents et numéros de téléphone que le personnel peut inscrire dans le dossier d’un patient. Retirer une ligne empêche d’en ajouter de nouveaux.",
   "default": [
    "IDENTIFIER_SYSTEM|NATIONAL_ID|National ID card|Carte nationale d’identité",
    "IDENTIFIER_SYSTEM|PASSPORT|Passport|Passeport",

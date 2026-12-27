@@ -1,0 +1,278 @@
+{
+"registration.unmerge_second_person": [
+"Another person decides that joined records are separated again",
+"Une autre personne décide de séparer à nouveau des dossiers réunis"
+],
+"registration.codes_second_person": [
+"Another person approves the hospital’s own codes for identifiers and contacts",
+"Une autre personne approuve les codes de l’hôpital pour les identifiants et les contacts"
+],
+"registration.merge_second_person": [
+"Another person decides whether two patient records are joined",
+"Une autre personne décide si deux dossiers patients sont réunis"
+],
+"registration.identity_second_person": [
+"Another person than the registrar verifies the patient’s identity",
+"Une autre personne que celle qui a enregistré le patient vérifie son identité"
+],
+"emergency.outcome_second_person": [
+"Another person must confirm the outcome of an emergency case",
+"Une autre personne doit confirmer l'issue d'un cas d'urgence"
+],
+"triage.emergency_handover_same_person": [
+"The person who sent an emergency handover may also accept it",
+"La personne qui a envoyé une transmission d'urgence peut aussi l'accepter"
+],
+"reception.emergency_visit_bypasses_payment": [
+"Emergency visit at reception does not wait for the cashier",
+"Une visite d'urgence à l'accueil n'attend pas la caisse"
+],
+"triage.priority_policy_second_person": [
+"Another person approves the triage priorities",
+"Une autre personne approuve les priorités du triage"
+],
+"triage.first_look_before_call": [
+"First look before a routine patient is called",
+"Premier regard avant d'appeler un patient non urgent"
+],
+"triage.payment_before_consultation": [
+"Payment cleared before a routine patient is called and sees the doctor",
+"Paiement réglé avant qu'un patient non urgent soit appelé et voie le médecin"
+],
+"triage.triage_before_consultation": [
+"Triage before the doctor's queue",
+"Triage avant la file du médecin"
+],
+"triage.signed_assessment_before_consultation": [
+"Signed triage assessment before the doctor's queue",
+"Évaluation de triage signée avant la file du médecin"
+],
+"admission.consent_required": [
+"A bed is given only once consent to admission is recorded",
+"Un lit n'est attribué qu'après l'enregistrement du consentement à l'hospitalisation"
+],
+"discharge.payment_before_bed_release": [
+"An unpaid inpatient's bed is freed only once the cashier is paid",
+"Le lit d'un patient hospitalisé qui n'a pas payé est libéré seulement après la caisse"
+],
+"encounter.admission_second_person": [
+"Another person must approve an admission",
+"Une autre personne doit approuver une admission"
+],
+"encounter.transfer_second_person": [
+"Another person must accept a transfer to a ward",
+"Une autre personne doit accepter un transfert vers un service"
+],
+"encounter.outcome_second_person": [
+"Another person must confirm how a stay ended (discharge, death)",
+"Une autre personne doit confirmer l'issue d'un séjour (sortie, décès)"
+],
+"admission.ward_grant_required": [
+"Only staff named for a ward may place patients in it",
+"Seul le personnel désigné pour un service peut y placer des patients"
+],
+"ward.round_hours_second_person": [
+"Another person confirms the hours between rounds of a ward",
+"Une autre personne confirme les heures entre les tournées d’un service"
+],
+"ward.limits_second_person": [
+"Another person approves the ward settings (rounds, warning limits, bed rules)",
+"Une autre personne approuve les paramètres des services (tournées, seuils d’alerte, règles des lits)"
+],
+"practitioner.credential_second_person": [
+"Another person checks the licence of a professional",
+"Une autre personne vérifie l’autorisation d’exercer d’un professionnel"
+],
+"note.registration_before_signing": [
+"A doctor's professional registration must be recorded before they can sign notes",
+"L'inscription professionnelle du médecin doit être enregistrée avant qu'il puisse signer des notes"
+],
+"note.second_review_required": [
+"A second clinician must review a doctor's note before it is signed",
+"Un second clinicien doit relire la note du médecin avant signature"
+],
+"note.director_reads": [
+"The hospital director may read patients’ signed notes",
+"La direction de l’hôpital peut lire les notes signées des patients"
+],
+"observation.held_second_person": [
+"Another person decides about a measurement that was held back",
+"Une autre personne décide d’une mesure mise en attente"
+],
+"observation.verification_second_person": [
+"Another person must verify a measurement",
+"Une autre personne doit vérifier une mesure"
+],
+"observation.alert_second_person": [
+"Another person must acknowledge a critical measurement",
+"Une autre personne doit accuser réception d'une mesure critique"
+],
+"observation.policy_second_person": [
+"Another person must approve a critical limit",
+"Une autre personne doit approuver une limite critique"
+],
+"allergy.reconciliation_second_person": [
+"Another person must confirm an allergy reconciliation",
+"Une autre personne doit confirmer un rapprochement des allergies"
+],
+"medication.reconciliation_second_person": [
+"Another person must confirm a medicines reconciliation",
+"Une autre personne doit confirmer un rapprochement des médicaments"
+],
+"medication.high_alert_second_check": [
+"Another person must check a high-alert prescription before it is signed",
+"Une autre personne doit contrôler une ordonnance à haut risque avant signature"
+],
+"prescription.allergies_read_before_signing": [
+"The prescriber confirms having read the allergies before signing a prescription",
+"Le prescripteur confirme avoir lu les allergies avant de signer une ordonnance"
+],
+"prescription.unknown_inputs_doctor_may_proceed": [
+"The prescriber may go on when safety information cannot be known",
+"Le prescripteur peut poursuivre lorsqu'une information de sécurité ne peut pas être connue"
+],
+"medication.lists_second_person": [
+"Another person approves the prescribing rules and the interaction list",
+"Une autre personne approuve les règles de prescription et la liste des interactions"
+],
+"medication.dose_batch_and_expiry": [
+"The nurse writes the batch number and expiry of every dose",
+"L’infirmier note le numéro de lot et la péremption de chaque dose"
+],
+"medication.manual_dose_second_person": [
+"A second person confirms a dose given without scanning",
+"Une deuxième personne confirme une dose donnée sans scanner"
+],
+"medication.policy_second_person": [
+"Another person approves the rules for giving medicines",
+"Une autre personne approuve les règles d’administration des médicaments"
+],
+"medication.correction_second_person": [
+"Another person countersigns a corrected dose",
+"Une autre personne contresigne une dose corrigée"
+],
+"incident.close_second_person": [
+"Another person closes an incident report",
+"Une autre personne clôt un signalement d’incident"
+],
+"maternity.payment_before_visit": [
+"An antenatal visit is paid before it starts",
+"Une consultation prénatale est payée avant de commencer"
+],
+"maternity.payment_before_planned_birth": [
+"A planned birth is paid before the woman is received for it",
+"Un accouchement prévu est payé avant l'accueil de la patiente"
+],
+"nursing.handover_without_verified_shift": [
+"A handover goes on without a published shift",
+"Une transmission est possible sans service publié"
+],
+"nursing.handover_withdrawn_by_colleague": [
+"A colleague may withdraw a handover nobody has accepted",
+"Un collègue peut retirer une transmission que personne n’a acceptée"
+],
+"nursing.task_without_verified_shift": [
+"A nursing task goes on without a published shift",
+"Une tâche infirmière est possible sans service publié"
+],
+"nursing.task_rules_second_person": [
+"Another person activates the nursing task rules",
+"Une autre personne active les règles de tâches infirmières"
+],
+"lab.critical_tells_responsible_doctor": [
+"A critical laboratory value is also sent to the doctor now responsible for the patient",
+"Un résultat critique du laboratoire est aussi envoyé au médecin actuellement responsable du patient"
+],
+"lab.critical_tells_ward_nurses": [
+"A critical laboratory value of a patient in a bed is also sent to the ward nurses on duty",
+"Un résultat critique du laboratoire d'un patient hospitalisé est aussi envoyé aux infirmiers de garde du service"
+],
+"lab.payment_before_collection": [
+"A laboratory test is paid before the sample is taken",
+"Une analyse est payée avant le prélèvement"
+],
+"imaging.archive_second_person": [
+"Another person approves the connection to the image archive",
+"Une autre personne approuve la connexion à l’archive d’images"
+],
+"imaging.report_second_reader": [
+"A second reader must verify an imaging report",
+"Un second lecteur doit vérifier un compte rendu d'imagerie"
+],
+"imaging.lists_second_person": [
+"Another person approves the lists of the imaging department (safety questions, report forms, critical findings, rooms)",
+"Une autre personne approuve les listes du service d’imagerie (questions de sécurité, modèles de compte rendu, résultats critiques, salles)"
+],
+"settings.switch_off_second_person": [
+"Switching off a clinical rule that asks for a second person takes two people",
+"Désactiver une règle clinique qui demande une seconde personne exige deux personnes"
+],
+"m01.identityProof.registrarMayProve": [
+"The person who registered a patient may also prove the identity",
+"La personne qui a enregistré un patient peut aussi prouver son identité"
+],
+"orderFlow.triageSecondCheck": [
+"Second clinician sets the triage priority",
+"Un second clinicien définit la priorité de triage"
+],
+"observation.device_verification.second_person": [
+"A change of the device-reading rule needs a second person",
+"Le changement de la règle des mesures d'appareils exige une seconde personne"
+],
+"maternity.newborn.confirm_single_person_allowed": [
+"Newborn record number: the midwife who checked the tag may also confirm it",
+"Numéro de dossier du nouveau-né : la sage-femme qui a vérifié le bracelet peut aussi le confirmer"
+],
+"m10.carePlan.secondPerson": [
+"A care plan waits for a second person",
+"Un plan de soins attend une seconde personne"
+],
+"lab.retireSecondPerson": [
+"A second person approves the retirement of a test or limit",
+"Une seconde personne approuve le retrait d’une analyse ou d’une limite"
+],
+"lab.emptyResultLinesAllowed": [
+"Result lines may be left empty (at least one line filled)",
+"Des lignes de résultat peuvent rester vides (au moins une ligne remplie)"
+],
+"m08.manager.mayValidate": [
+"The laboratory manager may validate and release results",
+"Le responsable du laboratoire peut valider et diffuser les résultats"
+],
+"lab.samePersonMayReceive": [
+"The person who collected a sample may receive it in the laboratory",
+"La personne qui a prélevé un échantillon peut le réceptionner au laboratoire"
+],
+"lab.managerMayApproveOwnProposal": [
+"The laboratory manager may approve their own proposal",
+"Le responsable du laboratoire peut approuver sa propre proposition"
+],
+"lab.paperRequestCallSecondPerson": [
+"Another person must record the call to the doctor of a paper request",
+"Une autre personne doit enregistrer l'appel au médecin d'une demande papier"
+],
+"lab.outsideLabSecondPerson": [
+"Another person must approve an outside laboratory",
+"Une autre personne doit approuver un laboratoire extérieur"
+],
+"lab.ownResultValidationAllowed": [
+"One person may validate the result they entered",
+"Une personne peut valider le résultat qu'elle a saisi"
+],
+"lab.qcStopOnFail": [
+"Stop patient results when a control fails",
+"Bloquer les résultats des patients quand un contrôle échoue"
+],
+"lab.analyserSecondPerson": [
+"Second person validates an accepted analyser result",
+"Une seconde personne valide un résultat d’automate accepté"
+],
+"lab.criticalPhoneAcknowledgement": [
+"Laboratory may record a critical result read back by telephone",
+"Le laboratoire peut enregistrer un résultat critique relu au téléphone"
+],
+"m12.workflow.riskyScreeningSecondPerson": [
+"A risky screening is reviewed by someone other than the requester",
+"Un dépistage à risque est revu par une autre personne que le demandeur"
+]
+}

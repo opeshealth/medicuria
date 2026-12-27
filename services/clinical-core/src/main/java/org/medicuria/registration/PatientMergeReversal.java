@@ -302,7 +302,7 @@ public final class PatientMergeReversal {
    }
    if(done!=null){if(!done.at().equals(decidedAt))throw no("command_id_reused");return new Outcome(true,done.revision());}
    if(!"PENDING".equals(status))throw no("already_decided");
-   if(requester.equals(a.actorId()))throw no("maker_checker_same_person");
+   if(requester.equals(a.actorId())&&org.medicuria.workflowrules.WorkflowRules.on(c,a,org.medicuria.workflowrules.WorkflowRule.REGISTRATION_UNMERGE_SECOND_PERSON))throw no("maker_checker_same_person");
    Master[] pair=db.lockPair(c,source,target);Master s=pair[0],t=pair[1];Impact impact=null;
    if(approve){
     if(s.revision()!=mergedRev||targetRev==null||t.revision()!=targetRev)throw no("stale_merge_basis");
@@ -397,7 +397,7 @@ public final class PatientMergeReversal {
    return new Outcome(false,expectedVersion+1);
   });
  }
- /** A different person confirms the attribution, or returns the record to the open list. */
+ /** A different person (rule registration.unmerge_second_person) confirms the attribution, or returns the record to the open list. */
  public Outcome confirm(TrustedAccessContext a,UUID command,UUID item,long expectedVersion,boolean approve,String reasonCode,Instant now){
   need(a,"patient:merge-decide");reason(reasonCode);
   return db.tx(c->{
@@ -406,7 +406,7 @@ public final class PatientMergeReversal {
    if(done!=null)return replayed(c,command,item,expectedVersion);
    r=row(c,item);
    if(!"PROPOSED".equals(r.status())||r.version()!=expectedVersion)throw no("stale_revision");
-   if(a.actorId().equals(r.proposer()))throw no("maker_checker_same_person");
+   if(a.actorId().equals(r.proposer())&&org.medicuria.workflowrules.WorkflowRules.on(c,a,org.medicuria.workflowrules.WorkflowRule.REGISTRATION_UNMERGE_SECOND_PERSON))throw no("maker_checker_same_person");
    Master m=db.lock(c,r.filed());
    int n=approve?exec(c,"UPDATE patient_reversal_items SET status='ASSIGNED',version=version+1,decided_by=?,decided_at=? WHERE item_id=? AND version=? AND status='PROPOSED'",a.actorId(),now,item,expectedVersion)
     :exec(c,"UPDATE patient_reversal_items SET status='OPEN',version=version+1,assigned_patient_id=NULL,evidence_ref=NULL,proposed_by=NULL,proposed_at=NULL WHERE item_id=? AND version=? AND status='PROPOSED'",item,expectedVersion);

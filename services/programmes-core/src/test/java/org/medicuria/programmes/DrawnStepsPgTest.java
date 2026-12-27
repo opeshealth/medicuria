@@ -145,8 +145,16 @@ class DrawnStepsPgTest {
   assertEquals("not_found",code(()->drawn.step(other,k(),"mtest",id,"a1",new DrawnSteps.DrawnStep(1L,null))));
  }
 
+ /** One person asks, another agrees: the only way to let one person do both steps (V110). */
+ void loosen(String key,long value,String reason){
+  settings.change(maker,k(),key,new FacilitySettings.Change(value,0L,reason));
+  @SuppressWarnings("unchecked") var wish=((List<Map<String,Object>>)settings.proposals(checker).get("items")).stream().filter(w->key.equals(w.get("key"))).findFirst().orElseThrow();
+  UUID id=UUID.fromString(String.valueOf(wish.get("proposalId")));
+  assertEquals("second_person_required",code(()->settings.decide(maker,k(),id,new FacilitySettings.ProposalDecision(true,null,null))));
+  settings.decide(checker,k(),id,new FacilitySettings.ProposalDecision(true,null,null));
+ }
  @Test void singlePersonSettingIsStampedOnTheRow(){
-  settings.change(maker,k(),"register_single_person_verify",new FacilitySettings.Change(1L,0L,"One laboratory officer on site"));
+  loosen("register_single_person_verify",1L,"One laboratory officer on site");
   UUID id=testOrder(facility);
   assertEquals(Boolean.TRUE,b(drawn.step(maker,k(),"mtest",id,"a0",new DrawnSteps.DrawnStep(0L,"Result read"))).get("singlePersonAllowed"));
   assertEquals("DONE",b(drawn.step(maker,k(),"mtest",id,"a1",new DrawnSteps.DrawnStep(1L,null))).get("status"));

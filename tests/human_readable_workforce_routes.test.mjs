@@ -47,7 +47,7 @@ test("role home mapping preserves every demo persona and removes coded query sel
   assert.equal(canonicalRedirect("/workforce","area="+area+"&lang=fr"),path+"?lang=fr");
   assert.equal(canonicalRedirect(path,"area=M01"),path);
  }
- for(const r of DEMO_ROLES){assert.doesNotMatch(r.home,code);assert.ok(r.portal?r.home.startsWith("/portal/"):homeArea(r.home),r.id);}
+ for(const r of DEMO_ROLES){assert.doesNotMatch(r.home,code);assert.ok(r.portal?r.home.startsWith("/portal/"):homeArea(r.home)||r.id==="midwife"&&r.home==="/workforce/wards/maternity?view=labour",r.id);}
  assert.equal(canonicalRedirect("/workforce","area=//external.invalid"),"/workforce");
  assert.equal(canonicalRedirect("/workforce","area=M01&area=M05"),"/workforce");
  assert.equal(homePath("constructor"),"/workforce");

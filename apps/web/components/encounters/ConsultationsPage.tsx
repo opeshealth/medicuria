@@ -24,6 +24,7 @@ import {PatientRecord} from "./PatientRecord";
 import {cx} from "../dashboards/doctor/drawn/Kit";
 import {showDate,showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {ofEarlierDay} from "../../lib/consultation/earlier-day";
+import {useHomeRules} from "../../lib/consultation/home-rules";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {StateMessage} from "../dashboards/kit";
 import {DrawnCard,DrawnHead,DrawnStrip,DrawnTabs,DrawnTools,ThIcon,drawn} from "../dashboards/doctor/DrawnPage";
@@ -222,6 +223,7 @@ export function ConsultationsPage({lang,own,ownMore=false,ownPhase,onResume,onRe
   // After a lost answer the row keeps its revision, so the kept command still matches it; any other answer reads the queue again.
   if(problem!=="unknown")setAgain(n=>n+1);
  };
+ useHomeRules(); // from how many hours on a ticket of an earlier day is passed over
  /** "Consult next patient": the first of the queue's own order starts at once. With nobody to start, the waiting list opens and says why. */
  const startNext=()=>{const next=queue.phase==="ready"?nextToAttend(queue.data??[],ofEarlierDay) as WaitingTicket|null:null;setTab("waiting");if(next)void start(next);};
  const priority=(e:WaitingTicket)=>{const level=queueAcuity(e),label=lang==="fr"?e.priorityLabelFr??e.priorityLabelEn:e.priorityLabelEn??e.priorityLabelFr;

@@ -78,7 +78,7 @@ export function DoctorTeam({lang:asked,initialTab="duty"}:{lang?:Lang;initialTab
  const span=(x:Shift)=>showTime(x.startsAt,{part:"time"})+(x.endsAt?"–"+showTime(x.endsAt,{part:"time"}):"");
  const todayShift=(id:string)=>list.find(x=>x.staffId===id&&facilityDay(x.startsAt,zone)===today);
  const onDuty=people.filter(p=>list.some(x=>x.staffId===p.id&&Date.parse(x.startsAt)<=now&&(!x.endsAt||Date.parse(x.endsAt)>now)));
- const week=useMemo(()=>{const d=new Date(),out:{key:string;date:Date}[]=[];const mon=new Date(d.getFullYear(),d.getMonth(),d.getDate()-((d.getDay()+6)%7),12);for(let i=0;i<7;i++){const x=new Date(mon.getFullYear(),mon.getMonth(),mon.getDate()+i,12);out.push({key:facilityDay(x,zone),date:x});}return out;},[zone]);
+ const week=useMemo(()=>{const d=new Date(facilityToday(zone)+"T12:00:00"),out:{key:string;date:Date}[]=[];const mon=new Date(d.getFullYear(),d.getMonth(),d.getDate()-((d.getDay()+6)%7),12);for(let i=0;i<7;i++){const x=new Date(mon.getFullYear(),mon.getMonth(),mon.getDate()+i,12);out.push({key:facilityDay(x),date:x});}return out;},[zone]);
  const dept=people[0]?.department??"";
  const mine=own?list.filter(x=>x.staffId===own&&Date.parse(x.startsAt)>now):[];
  const ready=staff.phase==="ready";

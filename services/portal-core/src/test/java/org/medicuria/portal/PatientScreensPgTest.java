@@ -122,6 +122,16 @@ class PatientScreensPgTest {
   apply(admin2,"m18.portalOpen",false);
   assertEquals("portal_closed",code(()->ps.touchSession(sess(patientAcct),"a".repeat(64),"Firefox")));
  }
+ /** M18 switched off in the control panel closes the patient side with the same answer as a closed portal; switched on again, the patient is back. */
+ @Test void theModuleSwitchClosesThePatientSideToo(){
+  var off=new AtomicBoolean(true);ps.moduleSwitch(off::get);
+  var jwt=org.springframework.security.oauth2.jwt.Jwt.withTokenValue("t").header("alg","none").subject(patientAcct.toString()).claim("sid","s1").build();
+  var api=new PatientApi(ps,j->sess(patientAcct),store,Clock.systemUTC(),null);
+  assertEquals("portal_closed",code(()->api.profile(jwt)));
+  assertEquals("portal_closed",code(()->api.record(jwt,null)));
+  off.set(false);
+  assertEquals(200,api.record(jwt,null).getStatusCode().value());
+ }
  private void apply(PortalAdminStore settings,String name,Object value){
   var asked=settings.requestChange(who(A),key(),new PortalAdminStore.ChangeRequest(name,value,"Decided by the hospital"));
   settings.approve(who(B),key(),rid(asked),new PortalAdminStore.Decision(1,null));

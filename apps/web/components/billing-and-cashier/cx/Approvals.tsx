@@ -21,6 +21,7 @@ import type {Act,Col} from "./Kit";
 import {listOf,numv,receiptNo,stateWord,str,useFmt,useGet,useTenders} from "./data";
 import type {Row as R} from "./data";
 import {refusal} from "./CashierDesk";
+import {atLeast} from "../../dashboards/cashier/finance-home";
 import {WrittenOff,useIns} from "./Insurance";
 import {api as insApi} from "../../../lib/insurance/client";
 import {insuranceRefusal} from "../../../lib/insurance/settings";
@@ -45,7 +46,7 @@ export function Approvals(){
  const wo=useIns("claim-writeoffs",{limit:100},[tick]);const woFailed=!!wo.failure&&!["permission_denied","grant_denied","identity_denied","module_not_authorized","insurance_not_configured"].includes(wo.failure);
  const invAll=useGet<R[]>("invoices",{limit:100},[tick]);const invById=new Map(listOf(invAll.data).map(x=>[str(x.invoiceId),x]));
   // The drawn shortcut row (PAGES["Approvals"], after the head): shifts counted, draft invoices, disputes, price changes and setup proposals, each counted from its own read and opening its page. A count that could not be read shows a dash, never a number.
-  const sh=useGet<R[]>("shifts",{status:"SUBMITTED"},[tick]);const inv=useGet<R[]>("invoices",{status:"DRAFT",limit:100},[tick]);const dsp=useGet<R[]>("disputes",undefined,[tick]);const bl=useGet<{items?:R[]}>("expenses",{status:"DRAFT",limit:200},[tick]);
+  const sh=useGet<R[]>("shifts",{status:"SUBMITTED"},[tick]);const inv=useGet<R[]>("invoices",{status:"DRAFT",limit:200},[tick]);const dsp=useGet<R[]>("disputes",undefined,[tick]);const bl=useGet<{items?:R[]}>("expenses",{status:"DRAFT",limit:200},[tick]);
   // Waiting entries are counted by the service: the price list itself is never read here.
   const tp=useGet<{total?:number}>("config/tariff-prices/page",{status:"DRAFT",limit:1},[tick]);const sv=useGet<{total?:number}>("config/service-tariffs/page",{status:"DRAFT",limit:1},[tick]);
   const [setupN,setSetupN]=useState<number|null>(null);const [setupAt,setSetupAt]=useState("");
@@ -57,7 +58,7 @@ export function Approvals(){
   ...listOf(cxReq.data).map(x=>{const inv=invById.get(str(x.invoiceId));return {...x,refundId:x.requestId,amountMinor:inv?numv(inv.totalMinor):undefined,currency:inv?str(inv.currency):undefined,reason:x.reason,patientName:str(x.patientName)||(()=>{const n=names(x.patientRef);return n&&n!=="—"?n:"";})(),kind:"Cancellation" as const,path:"cancellation-requests/"+str(x.requestId)};}),
   ...listOf(covR.data).map(x=>({...x,refundId:x.coverageId,amountMinor:x.limitMinor??undefined,reason:x.basisRef,patientName:str(x.patientName)||(()=>{const n=names(x.patientRef);return n&&n!=="—"?n:"";})(),kind:(str(x.kind)==="EXEMPTION"?"Exemption":"Credit") as Req["kind"],path:"coverages/"+str(x.coverageId)})),
   ...listOf(corr.data).filter(x=>!!CORRECTIONS[str(x.kind)]).map(x=>({...x,refundId:x.requestId,patientName:str(x.patientName)||(()=>{const n=x.patientRef?names(x.patientRef):"";return n&&n!=="—"?n:"";})(),kind:CORRECTIONS[str(x.kind)],path:"correction-requests/"+str(x.requestId)})),
-  ...wo.rows.map(x=>({...x,refundId:x.claim_id,amountMinor:x.amount_minor,patientName:(()=>{const n=names(x.patient_ref);return n&&n!=="—"?n:"";})(),requestedBy:x.requested_by,requestedByMe:x.requested_by_me===true,decisionNote:x.decision_note,kind:"Write-off" as const,path:"claim-writeoff-decision/"+str(x.id)}))];
+  ...wo.rows.map(x=>({...x,refundId:x.claim_id,amountMinor:x.amount_minor,patientName:(()=>{const n=names(x.patient_ref);return n&&n!=="—"?n:"";})(),requestedBy:x.requested_by,requestedByMe:x.requested_by_me===true,ownDecisionAllowed:x.own_decision_allowed===true,decisionNote:x.decision_note,kind:"Write-off" as const,path:"claim-writeoff-decision/"+str(x.id)}))];
  // What waits for a decision stands first; the rest keeps its order.
  rows.sort((x,y)=>Number(str(y.status)==="REQUESTED")-Number(str(x.status)==="REQUESTED"));
  const st=(r:R)=>stateWord(r.status);const dir=useStaffDirectory();
@@ -65,9 +66,9 @@ export function Approvals(){
  const cols:Col<Req>[]=[{t:w("Request"),f:r=><><b>{w(r.kind)}</b><small>{str(r.refundId).slice(0,8).toUpperCase()}</small></>,sort:r=>r.kind},
   {t:w("Patient"),f:r=>str(r.patientName)?<Who n={str(r.patientName)}/>:"—"},{t:w("Amount"),num:true,f:r=>r.amountMinor==null?"—":f.money(r.amountMinor,r.currency),sort:r=>numv(r.amountMinor)},
   {t:w("Reason"),f:r=>str(r.reason)||"—"},{t:w("Asked by"),f:r=>asker(r)},{t:w("State"),f:r=><Badge s={st(r)}/>,sort:r=>st(r)}];
- /** The chosen request with its decision. Whoever asked cannot decide, a refusal needs a note, and the version read is sent except for refunds, where
+ /** The chosen request with its decision. Whoever asked cannot decide, unless the service says that this hospital allows one person (ownDecisionAllowed); a refusal needs a note, and the version read is sent except for refunds, where
   * the service checks the state. An approved credit or exemption can be revoked with a reason. */
- const panel=(r:Req)=>{const mine=r.requestedByMe===true||r.capturedByMe===true;const perm=r.kind==="Discount"?"m19:discount_approve":r.kind==="Credit"||r.kind==="Exemption"?"m19:coverage_approve":"m19:refund_approve";
+ const panel=(r:Req)=>{const asked=r.requestedByMe===true||r.capturedByMe===true,alone=asked&&r.ownDecisionAllowed===true,mine=asked&&!alone;const perm=r.kind==="Discount"?"m19:discount_approve":r.kind==="Credit"||r.kind==="Exemption"?"m19:coverage_approve":"m19:refund_approve";
   const noPerm=r.kind==="Credit"||r.kind==="Exemption"?w("Your job does not decide credit or exemptions."):w("Your job does not decide refunds.");
   // The billing permissions say nothing about insurance: for a write-off the insurance service answers when the job may not decide.
   const closed=mine?w("You asked for it: another person decides."):r.kind==="Write-off"||flow.can(perm)?undefined:noPerm;
@@ -91,11 +92,13 @@ export function Approvals(){
    <KV rows={[[w("Reason"),str(r.reason)||"—"],[w("Asked by"),asker(r)],[w("State"),<Badge key="s" s={st(r)}/>],...(str(r.decisionNote)?[[w("Note"),str(r.decisionNote)] as [string,string]]:[])]}/>
    {r.kind==="Write-off"&&st(r)==="Waiting"&&<Note>{w("If you approve, the claim is closed and the insurer's share goes back to what the patient owes.")}</Note>}
    {r.kind==="Write-off"&&st(r)==="Approved"&&<WrittenOff r={r}/>}
+   {alone&&!closed&&st(r)==="Waiting"&&<Note>{w("You decide your own request: this hospital allows one person")}</Note>}
    <Actions items={[st(r)==="Waiting"&&approve,st(r)==="Waiting"&&refuse,(r.kind==="Credit"||r.kind==="Exemption")&&st(r)==="Approved"&&revoke]} open={open} setOpen={setOpen} onDone={m=>{setTick(t=>t+1);toast.show(m);}}/>
   </>;};
- const withN=(label:string,n:number|null)=>label+": "+(n===null?"—":n);
+ const withN=(label:string,n:number|string|null)=>label+": "+(n===null?"—":n);
  const shN=sh.failure||sh.data===undefined?null:listOf(sh.data).length;
- const invN=inv.failure||inv.data===undefined?null:listOf(inv.data).length;
+ // The list is read up to 200: a full one says "200+", never a number that stops there.
+ const invN=inv.failure||inv.data===undefined?null:atLeast(listOf(inv.data).length);
  // Supplier bills nobody has approved yet. They are signed on the Expenses page, where the bill can be read; this count opens only those.
  const billN=bl.failure||bl.data===undefined?null:listOf(bl.data).length;
  const dspN=dsp.failure||dsp.data===undefined?null:listOf(dsp.data).filter(x=>str(x.status)==="OPEN").length;

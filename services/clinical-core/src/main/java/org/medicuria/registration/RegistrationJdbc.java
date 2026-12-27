@@ -1,12 +1,10 @@
 package org.medicuria.registration;
 import org.medicuria.security.TrustedAccessContext;
-import org.medicuria.workflowrules.WorkflowRule;
-import org.medicuria.workflowrules.WorkflowRules;
 import java.sql.*;import java.time.*;import java.util.*;
 /** P05-B0005/P05-B0006. One explicit DB transaction: patient, demographics, audit, outbox and command claim. Called by PatientRegistryHttpHandler for the registration desk. */
 final class RegistrationJdbc {
  @FunctionalInterface public interface Connections { Connection open() throws SQLException; }
- /** SEX_REQUIRED: no administrative sex was given while the facility's workflowRules.registration.sex_required is on; nothing was written.
+ /** SEX_REQUIRED: no administrative sex was given; nothing was written. Only an emergency or mass casualty registration may leave it empty, and it does not come here.
   * REPLAYED: this command id already registered a patient with the same details (a retry after a lost reply); nothing new was written and
   * the patient first created is returned. CONFLICT: this command id already registered a patient with different details; nothing was written. */
  // IDENTITY_DOCUMENT_REQUIRED: no document type was chosen while m01.reception.identityDocumentType is REQUIRED; nothing was written.
@@ -57,9 +55,8 @@ final class RegistrationJdbc {
       }
      }
     }
-    // Standard registration records male or female (owner decision 2026-12-13). The facility setting is read in this transaction, so a change applies
-    // to the next registration; a setting that cannot be read fails the registration rather than switching the requirement off.
-    if(command.draft().administrativeSex()==null&&WorkflowRules.on(c,actor,WorkflowRule.REGISTRATION_SEX_REQUIRED)){
+    // Standard registration records male or female (owner decision 2026-12-13): not a setting.
+    if(command.draft().administrativeSex()==null){
      try{c.rollback();}catch(SQLException ignored){}
      return new Result(State.SEX_REQUIRED,null);
     }

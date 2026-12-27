@@ -9,7 +9,7 @@ import {Activity,Ambulance,BedDouble,CircleHelp,ClipboardList,Download,Eye,Heart
 import {useCallback,useEffect,useMemo,useState} from "react";
 import {CriticalAlert,StateMessage} from "../../kit";
 import {Alerts,Banner,Bars,Btn,Card,Chips,Crumb,Empty,Fnote,Head,Kpis,Kv,ListTools,NcTable,NotConnected,Pill,Row,SetupPage,Table,Tile,Tiles,Timeline,dwm,useDw,useForms,type PillTone,type SetSection} from "../../dw/dw";
-import {useMayChange,useMayRead} from "../../../../lib/app-shell/viewer-access";
+import {useMayChange,useMayRead,useModuleOn} from "../../../../lib/app-shell/viewer-access";
 import {facilityDayOf,facilityToday,homeTime,showTime} from "../../../../lib/facility-profile";
 import {nextForTriage,waitsForPayment} from "../../../../lib/triage/next-patient.mjs";
 import {screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
@@ -342,7 +342,7 @@ export function HandoverView({keyId,nav}:{keyId:string|null;nav:(k:string|null)=
 const PRIORITY_WORD:Record<string,[string,string]>={ROUTINE:["Routine","Routine"],URGENT:["Urgent","Urgent"],EMERGENCY:["Emergency","Urgence"]};
 const stockTone=(s:StockRequest["status"]):PillTone=>{const x=DEPT_TONE[s];return x==="good"?"ok":x==="urgent"?"urg":x==="warning"?"warn":x==="info"?"rou":"off";};
 export function StockView({keyId,nav}:{keyId:string|null;nav:(k:string|null)=>void}){
- const {t,L}=useEd();const tr=useTrEd();const f=useEdForms();const {doc}=useDw();
+ const {t,L}=useEd();const tr=useTrEd();const f=useEdForms();const {doc}=useDw(),stockOn=useModuleOn("M22");
  const [rows,setRows]=useState<StockRequestSummary[]|null>(null);
  const [one,setOne]=useState<StockRequest|null>(null);
  const [fail,setFail]=useState<Failure|null>(null);
@@ -372,7 +372,7 @@ export function StockView({keyId,nav}:{keyId:string|null;nav:(k:string|null)=>vo
  }
  return <>
   <Head icon={PackageOpen} title={t.v_stock} sub={tr("Asked from the stock office; its answer comes back here.","Demandes au magasin ; la réponse revient ici.")}>
-   <Btn primary icon={Plus} label={tr("New request","Nouvelle demande")} href="/workforce/stock-requests/new"/></Head>
+   {stockOn&&<Btn primary icon={Plus} label={tr("New request","Nouvelle demande")} href="/workforce/stock-requests/new"/>}</Head>
   {problem}
   <div className="cx-card">{fail?null:rows===null?<StateMessage kind="loading" message={t.loading} lang={L}/>:rows.length===0?<Empty>{tr("No stock request.","Aucune demande de stock.")}</Empty>
    :<Table cols={[tr("Reference","Référence"),tr("Items","Articles"),tr("Priority","Priorité"),tr("Status","Statut"),""]} rows={rows.map(r=>({key:r.requestNo,cells:[<><b>{r.requestNo}</b><small>{r.requestedByName??"—"}</small></>,String(r.lineCount),prio(r.priority),<Pill key="s" tone={stockTone(r.status)}>{DEPT_STATUS[L][r.status]}</Pill>,<Btn key="o" icon={Eye} label={tr("Open","Ouvrir")} onClick={()=>nav(r.requestNo)}/>]}))}/>}</div>

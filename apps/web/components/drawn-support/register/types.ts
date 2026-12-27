@@ -40,6 +40,8 @@ export type RegRow={
  facts?:Extra;
  /** A second tag beside the state, when something else holds the record (not paid yet). */
  mark?:Bi;
+ /** What the person should know before the next step of this row. It stops nothing. `link`: the page where it is put right. */
+ warning?:{text:Bi;link?:{l:Bi;href:string}};
  /** The hospital lets one person finish this row: the drawn "Another person must do this" is not said. */
  onePerson?:boolean;
  /** The holder of the connector's office right decides this record, because nobody with the ordinary right can. */
@@ -81,7 +83,8 @@ export type Connector={
  /** Why the screen's list, or its steps, are not connected. */
  reasonRead?:Bi;reasonAct?:Bi;reasonCreate?:Bi;
  /** More about one open record: its history and extra details (read when a record is opened). */
- detail?:(row:RegRow)=>Promise<{log?:RegRow["log"];extra?:Extra}|null>;
+ /** null: the record could not be read. unread: why its history cannot be shown (not read, or not this job's). */
+ detail?:(row:RegRow)=>Promise<{log?:RegRow["log"];extra?:Extra;unread?:Bi}|null>;
  /** One record by its key, for an address that names a record the list did not carry. */
  one?:(key:string)=>Promise<RegRow|null>;
  /** The route of the working screen that does what the drawn step cannot yet (keeps every existing action reachable). */

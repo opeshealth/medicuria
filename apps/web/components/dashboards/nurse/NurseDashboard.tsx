@@ -4,6 +4,7 @@ import {useCurrentStaff} from "../../app-shell/CurrentStaff";
 import {handsSince} from "../../app-shell/person-now";
 import {SavedNotice,useSavedNotice} from "../../ui/SavedNotice";
 import {BedMark} from "../../ui/BedMark";
+import {DosesToComplete} from "../../dose-administration/missing-details";
 import "../../drawn/Dw3";
 import {useEffect,useMemo,useRef,useState,type ReactNode,type RefObject} from "react";
 import {NURSE_SCREEN_EXTRAS_DRAWN,readNurseScreenExtras,type NurseScreenExtras} from "../../nursing/nurse-doctor-report";
@@ -30,7 +31,7 @@ import {prepareBedsideCapture,sendBedsideCapture,type BedsideCapture,type VitalE
 import {readOpenAlerts} from "../../../lib/nursing/patient-alerts.mjs";
 import {heldWords} from "../../../lib/observations/vital-set.mjs";
 import {observationSessionBoundary} from "../../../lib/clinical-notes-and-diagnoses/observation-handoff";
-import {homeTime,showTime,useFacilityProfile} from "../../../lib/facility-profile";
+import {facilityClock,homeTime,showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import {countWords,oneOnly,unitWords} from "../../../lib/dashboards/count-words";
 import {waitText} from "../../../lib/wait-text";
 import {useWaitingArrivals} from "../../../lib/triage/use-waiting-arrivals";
@@ -220,14 +221,16 @@ const MAR_SLOTS=[
 ] as const;
 type MarSlotId=typeof MAR_SLOTS[number]["id"];
 
+/** The hour on the hospital's clock (this device's own while the time zone is not known). */
+const hourOf=(at:Date)=>{const at24=facilityClock(at);return at24?Number(at24.slice(0,2)):at.getHours();};
 const slotOfIso=(iso:string|null):MarSlotId=>{
  if(!iso)return "06";
  const dt=new Date(iso);
- const h=Number.isNaN(dt.getTime())?8:dt.getHours();
+ const h=Number.isNaN(dt.getTime())?8:hourOf(dt);
  return MAR_SLOTS.find(s=>h>=s.from&&h<=s.to)?.id??"06";
 };
 const currentShiftSlot=():MarSlotId=>{
- const h=new Date().getHours();
+ const h=hourOf(new Date());
  return MAR_SLOTS.find(s=>h>=s.from&&h<=s.to)?.id??"06";
 };
 
@@ -1794,6 +1797,9 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
    {charge&&side("staffing")&&<Panel id="nurse-staffing" title={t.staffing} icon={Users} span={4} action={<OpenAll screen={SCREENS.roster} t={t}/>}>
     <Staff staffing={home.staffing} t={t}/>
    </Panel>}
+
+   {/* V1572: doses kept from the phone without the batch, expiry or place the hospital asks for. */}
+   {charge&&<DosesToComplete lang={lang}/>}
 
    {/* V494: the ward manager assigns nurses to the beds of the chosen ward; the nurse then sees those patients under "My patients". */}
    {charge&&currentWard&&<Panel id="nurse-assignments" title={lang==="fr"?"Infirmiers du poste":"Nurses on this shift"} icon={Users} span={4}

@@ -85,6 +85,12 @@ public final class ObservationGovernanceJdbc implements PolicySource, Quarantine
  }
 
  // ------------------------------------------------------------------ policy ------------------------------------------------------------
+ private static final String POLICY_AUTHORITY="medicuria:m06/observation-policy";
+ /** Event and audit row of one step of a policy, in its transaction, under one id: it leads from the audit row to the policy, whose versions keep values and note. */
+ private void policyChanged(Connection c,TrustedAccessContext a,UUID policyId,String step,UUID command) throws SQLException {
+  outbox(c,a,"observation_policy",policyId,"observation_policy."+step,command);
+  org.medicuria.safety.SafetyAudit.record(c,a,null,"M06","observation_policy."+step,command,POLICY_AUTHORITY,"OK",null);
+ }
  private static void validate(PolicyProposal p){
   if(p==null||p.kind()==null||p.code()==null||p.code().isBlank()||p.code().length()>128||!p.code().equals(p.code().strip())
      ||p.unit()==null||p.unit().isBlank()||p.unit().length()>64||!p.unit().equals(p.unit().strip())
@@ -122,7 +128,7 @@ public final class ObservationGovernanceJdbc implements PolicySource, Quarantine
    exec(c,"INSERT INTO observation_policy_versions (tenant_id,facility_id,policy_id,command_id,policy_kind,observation_code,unit,version,lower_bound,upper_bound,max_age_seconds,max_future_skew_seconds,source_ref,population_note,status,proposed_by,proposed_at,age_from_months,age_to_months) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,'PROPOSED',?,?,?::int,?::int)",
     a.tenantId(),a.facilityId(),id,command,p.kind().name(),p.code(),p.unit(),version,p.lower(),p.upper(),p.maxAgeSeconds(),p.maxFutureSkewSeconds(),p.sourceRef().strip(),
     p.populationNote()==null?null:p.populationNote().strip(),a.actorId(),now,p.fromMonths(),p.toMonths());
-   outbox(c,a,"observation_policy",id,"observation_policy.proposed",command);
+   policyChanged(c,a,id,"proposed",command);
    return new Result(id,false);
   });
  }
@@ -149,7 +155,7 @@ public final class ObservationGovernanceJdbc implements PolicySource, Quarantine
     reviewer.actorId(),now,key[0],key[1],key[2],policyId);
    if(exec(c,"UPDATE observation_policy_versions SET status='ACTIVE',reviewed_by=?,reviewed_at=?,review_note=? WHERE policy_id=? AND status='PROPOSED'",
       reviewer.actorId(),now,note==null||note.isBlank()?null:note.strip(),policyId)!=1)throw new Refused("policy_not_pending");
-   outbox(c,reviewer,"observation_policy",policyId,"observation_policy.activated",UUID.randomUUID());
+   policyChanged(c,reviewer,policyId,"activated",UUID.randomUUID());
    return null;
   });
  }
@@ -163,7 +169,7 @@ public final class ObservationGovernanceJdbc implements PolicySource, Quarantine
    if(proposer[0].equals(reviewer.actorId())&&WorkflowRules.on(c,reviewer,WorkflowRule.OBSERVATION_POLICY_SECOND_PERSON))throw new Refused("maker_checker");
    if(exec(c,"UPDATE observation_policy_versions SET status='REJECTED',reviewed_by=?,reviewed_at=?,review_note=? WHERE policy_id=? AND status='PROPOSED'",
       reviewer.actorId(),now,note.strip(),policyId)!=1)throw new Refused("policy_not_pending");
-   outbox(c,reviewer,"observation_policy",policyId,"observation_policy.rejected",UUID.randomUUID());
+   policyChanged(c,reviewer,policyId,"rejected",UUID.randomUUID());
    return null;
   });
  }
@@ -172,7 +178,7 @@ public final class ObservationGovernanceJdbc implements PolicySource, Quarantine
   need(a,"observation:policy_review");
   tx(c->{
    if(exec(c,"UPDATE observation_policy_versions SET status='RETIRED',retired_by=?,retired_at=? WHERE policy_id=? AND status='ACTIVE'",a.actorId(),now,policyId)!=1)throw new Refused("policy_not_active");
-   outbox(c,a,"observation_policy",policyId,"observation_policy.retired",UUID.randomUUID());
+   policyChanged(c,a,policyId,"retired",UUID.randomUUID());
    return null;
   });
  }
@@ -285,7 +291,7 @@ public final class ObservationGovernanceJdbc implements PolicySource, Quarantine
    return null;
   });
  }
- /** A different person decides the quarantine: RELEASED (reviewed, plausible) or DISCARDED. Neither writes an observation; a RELEASED item is re-entered once through ObservationReentryService (V054). */
+ /** A different person (rule observation.held_second_person) decides the quarantine: RELEASED (reviewed, plausible) or DISCARDED. Neither writes an observation; a RELEASED item is re-entered once through ObservationReentryService (V054). */
  public void resolve(TrustedAccessContext a,UUID quarantineId,boolean release,String resolutionCode,Instant now){
   need(a,"observation:quarantine_resolve");
   if(resolutionCode==null||!REASON.matcher(resolutionCode).matches())throw new Refused("invalid_resolution");
@@ -296,7 +302,7 @@ public final class ObservationGovernanceJdbc implements PolicySource, Quarantine
     try(ResultSet r=s.executeQuery()){if(!r.next())throw new Refused("not_found");by=r.getObject(1,UUID.class);status=r.getString(2);}
    }
    if(!"QUARANTINED".equals(status))throw new Refused("quarantine_resolved");
-   if(by.equals(a.actorId()))throw new Refused("maker_checker");
+   if(by.equals(a.actorId())&&WorkflowRules.on(c,a,WorkflowRule.OBSERVATION_HELD_SECOND_PERSON))throw new Refused("maker_checker");
    if(exec(c,"UPDATE observation_quarantine SET status=?,resolved_by=?,resolved_at=?,resolution_code=? WHERE quarantine_id=? AND status='QUARANTINED'",
       release?"RELEASED":"DISCARDED",a.actorId(),now,resolutionCode,quarantineId)!=1)throw new Refused("quarantine_resolved");
    outbox(c,a,"observation_quarantine",quarantineId,release?"observation.quarantine_released":"observation.quarantine_discarded",UUID.randomUUID());
@@ -479,7 +485,10 @@ public final class ObservationGovernanceJdbc implements PolicySource, Quarantine
      return deviceSetting(c,a);
     }}
    }
-   if(deviceSetting(c,a).modeVersion()!=expected)throw new Refused("stale_version");
+   DeviceVerification held=deviceSetting(c,a);
+   if(held.modeVersion()!=expected)throw new Refused("stale_version");
+   // Letting one person do both steps waits for another person, who makes the same change (V1590): the setting still asks for two. The words are kept with the change.
+   if(held.secondPerson()&&!secondPerson&&org.medicuria.workflowrules.WorkflowRules.choiceWaits(c,a,command,"observation.device_verification.second_person",expected,"HOSPITAL_CHOICE",now))return held;
    exec(c,"INSERT INTO observation_device_verification_approval_mode (tenant_id,facility_id,version,command_id,second_person,reason,changed_by,changed_at) VALUES (?,?,?,?,?,?,?,?)",
     a.tenantId(),a.facilityId(),expected+1,command,secondPerson,reason.strip(),a.actorId(),now);
    deviceEvent(c,a,expected+1,"observation.device_verification_mode.changed",command,"{\"secondPerson\":"+secondPerson+"}");

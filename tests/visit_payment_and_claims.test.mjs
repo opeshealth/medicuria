@@ -10,7 +10,10 @@ test("a recorded mobile payment releases the visit: a setting, on by default, th
  const key="consultation_accepts_unverified_transfer",s=JSON.parse(read("registers/facility-settings.d/consultation-fee.json")).find(x=>x.key===key);
  assert.equal(s.default,1);
  const java=read("services/operations-core/src/main/java/org/medicuria/operations/FacilitySettings.java");
- assert.match(java,new RegExp(`"${key}"[\\s\\S]{0,500}?",1,0,1\\)`));assert.ok(java.includes(s.labelEn)&&java.includes(s.labelFr));
+ assert.match(java,new RegExp(`"${key}"[\\s\\S]{0,500}?",1,0,1\\)`));
+ // The register says the two answers as "1 = yes, 0 = no: …"; the service says the same in a sentence.
+ const plain=label=>label.replace(/ \(1 = (?:yes, 0 = no|oui, 0 = non)\)$/,"").replace(/ \(1 = yes, 0 = no: (.*)\)$/," (if not, $1)").replace(/ \(1 = oui, 0 = non : (.*)\)$/," (sinon, $1)");
+ assert.ok(java.includes(plain(s.labelEn))&&java.includes(plain(s.labelFr)));
  assert.ok(read("apps/web/lib/facility-configuration/facility-settings.json").includes(key));
  const pay=read(B+"PaymentClearance.java");
  assert.match(pay,/cleared=d\.cleared\(\)\|\|recordedTransferCovers\(a,account,d\)&&[^\n]*TRANSFER_SETTING\)==1/);

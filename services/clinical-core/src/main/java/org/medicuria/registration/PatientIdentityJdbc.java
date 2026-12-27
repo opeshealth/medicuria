@@ -6,10 +6,13 @@ import java.util.*;
 import java.util.regex.Pattern;
 import org.medicuria.registration.api.MergedRecords;
 import org.medicuria.security.TrustedAccessContext;
+import org.medicuria.workflowrules.WorkflowRule;
+import org.medicuria.workflowrules.WorkflowRules;
 
 /**
  * M01 identity lifecycle on PostgreSQL: demographic update and correction with superseded-state lineage, identity verification (maker-checker),
- * duplicate-candidate lookup and merge governance (a request with evidence, a DIFFERENT person decides, never automatic).
+ * duplicate-candidate lookup and merge governance (a request with evidence, a DIFFERENT person decides unless the hospital switched
+ * registration.merge_second_person off, never automatic).
  * Every operation runs in ONE explicit transaction on a connection already bound to the verified scope (ScopedDbTransaction); the database
  * (FORCE RLS, V023 transition guard, R003 grants) is the last line of defence, these checks give typed refusals before it.
  * Idempotent: a repeated commandId with the same effect replays the recorded result, also when the retries are concurrent;
@@ -171,7 +174,8 @@ public final class PatientIdentityJdbc {
    return new Outcome(false,next);
  }
 
- /** PROVISIONAL -> VERIFIED with evidence, by someone other than the person who registered the patient. */
+ /** PROVISIONAL -> VERIFIED with evidence, by someone other than the person who registered the patient, unless the hospital allows one person
+  *  (rule registration.identity_second_person). The event then says that one person did both, and so does the audit (V1543). */
  public Outcome verifyIdentity(TrustedAccessContext a,UUID command,UUID patient,long expectedRevision,String evidenceRef,Instant now){
   need(a,"patient:identity-verify");evidence(evidenceRef);
   return tx(c->{
@@ -181,14 +185,17 @@ public final class PatientIdentityJdbc {
    if("MERGED".equals(m.status()))throw new Refused("patient_merged");
    if(!"PROVISIONAL".equals(m.status()))throw new Refused("not_provisional");
    if(m.revision()!=expectedRevision)throw new Refused("stale_revision");
+   boolean alone;
    try(PreparedStatement s=c.prepareStatement("SELECT 1 FROM patient_registration_audit WHERE patient_id=? AND actor_id=?")){
     s.setQueryTimeout(5);s.setObject(1,patient);s.setObject(2,a.actorId());
-    try(ResultSet r=s.executeQuery()){if(r.next())throw new Refused("maker_checker_same_person");}
+    try(ResultSet r=s.executeQuery()){alone=r.next();}
    }
+   if(alone&&WorkflowRules.on(c,a,WorkflowRule.REGISTRATION_IDENTITY_SECOND_PERSON))throw new Refused("maker_checker_same_person");
    long next=m.revision()+1;
    event(c,a,command,patient,next,"IDENTITY_VERIFIED",null,evidenceRef,null,now);
    if(exec(c,"UPDATE patient_master_index SET identity_status='VERIFIED',revision=? WHERE patient_id=? AND revision=?",next,patient,m.revision())!=1)throw new Refused("stale_revision");
    outbox(c,a,patient,next,"patient.identity.verified",command);
+   if(alone)org.medicuria.safety.SafetyAudit.record(c,a,patient,"M01","patient.identity_verified_one_person",command,"STAFF-JOB-RIGHT","OK",null);
    return new Outcome(false,next);
   });
  }
@@ -236,7 +243,7 @@ public final class PatientIdentityJdbc {
   });}catch(RuntimeException unread){return Set.of();}
  }
 
- /** A different person approves (source becomes MERGED into target, terminal) or rejects. Refused if either record changed since the evidence. */
+ /** A different person (rule registration.merge_second_person) approves (source becomes MERGED into target, terminal) or rejects. Refused if either record changed since the evidence. */
  public Outcome decideMerge(TrustedAccessContext a,UUID command,UUID requestId,boolean approve,String reasonCode,Instant now){
   return decideMerge(a,command,requestId,approve,reasonCode,true,now);
  }
@@ -265,7 +272,9 @@ public final class PatientIdentityJdbc {
     }
    }
    String kind=approve?"MERGE_APPROVED":"MERGE_REJECTED";
-   Recorded done=recorded(c,a,command,source,kind,reasonCode,null,target);
+   // The same person asked and decides: written on the identity event, so the history says it without comparing two records.
+   boolean alone=requester.equals(a.actorId());String evidence=alone?"one-person:"+requestId:null;
+   Recorded done=recorded(c,a,command,source,kind,reasonCode,evidence,target);
    // Read after the command lock: a concurrent retry must see the decision the first one committed.
    String status;Timestamp decidedAt;
    try(PreparedStatement q=c.prepareStatement("SELECT status,decided_at FROM patient_merge_requests WHERE request_id=?")){
@@ -278,7 +287,7 @@ public final class PatientIdentityJdbc {
     return new Outcome(true,done.revision());
    }
    if(!"PENDING".equals(status))throw new Refused("already_decided");
-   if(requester.equals(a.actorId()))throw new Refused("maker_checker_same_person");
+   if(alone&&WorkflowRules.on(c,a,WorkflowRule.REGISTRATION_MERGE_SECOND_PERSON))throw new Refused("maker_checker_same_person");
    Master[] pair=lockPair(c,source,target);Master s=pair[0],t=pair[1];
    if(approve&&("MERGED".equals(s.status())||"MERGED".equals(t.status())))throw new Refused("patient_merged");
    if(approve&&(s.revision()!=srcRev||t.revision()!=tgtRev))throw new Refused("stale_merge_basis");
@@ -287,13 +296,13 @@ public final class PatientIdentityJdbc {
    long rev=s.revision();
    if(approve){
     rev=s.revision()+1;
-    event(c,a,command,source,rev,kind,reasonCode,null,target,now);
+    event(c,a,command,source,rev,kind,reasonCode,evidence,target,now);
     if(exec(c,"UPDATE patient_master_index SET identity_status='MERGED',merged_into_patient_id=?,revision=? WHERE patient_id=? AND revision=?",target,rev,source,s.revision())!=1)throw new Refused("stale_merge_basis");
     outbox(c,a,source,rev,"patient.merged",command,target);
     follow(c,a,command,target,source,now);
     PatientIdentityProofService.revokeOnIdentityChange(this,c,a,command,source,rev,"PATIENT_MERGED",now);
    }else{
-    event(c,a,command,source,rev,kind,reasonCode,null,target,now);
+    event(c,a,command,source,rev,kind,reasonCode,evidence,target,now);
     outbox(c,a,source,rev,"patient.merge.rejected",command);
    }
    return new Outcome(false,rev);
@@ -446,12 +455,12 @@ public final class PatientIdentityJdbc {
      out.add(new Entry(at,m));
     }}
    }
-   try(PreparedStatement s=c.prepareStatement("SELECT recorded_at,actor_id,evidence_ref FROM patient_identity_events WHERE patient_id=? AND event_kind='IDENTITY_VERIFIED' ORDER BY recorded_at LIMIT 100")){
+   try(PreparedStatement s=c.prepareStatement("SELECT recorded_at,actor_id,evidence_ref,single_person_allowed FROM patient_identity_events WHERE patient_id=? AND event_kind='IDENTITY_VERIFIED' ORDER BY recorded_at LIMIT 100")){
     s.setQueryTimeout(5);s.setObject(1,patient);
     try(ResultSet r=s.executeQuery()){while(r.next()){
      Instant at=r.getTimestamp(1).toInstant();String ref=r.getString(3);var kind=EVIDENCE_KIND.matcher(ref==null?"":ref);
      Map<String,Object> m=new LinkedHashMap<>();m.put("kind","IDENTITY_VERIFIED");m.put("at",at.toString());m.put("actorId",r.getObject(2).toString());
-     m.put("evidenceKind",kind.matches()?kind.group(1):null);m.put("evidenceRef",fullEvidence?ref:null);
+     m.put("evidenceKind",kind.matches()?kind.group(1):null);m.put("evidenceRef",fullEvidence?ref:null);m.put("onePerson",r.getBoolean(4));
      out.add(new Entry(at,m));
     }}
    }

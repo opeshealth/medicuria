@@ -1,10 +1,25 @@
 /** Small shared pieces for the wiring files. No React Native here, so node can test it. */
+import { HR_OFF } from '../../medicuria/modulesOff';
 import type { Lang, Values, WireField } from './types';
 
 /** The hospital's zone; replaced by the hospital's own setting once read (hospitalTime.ts). */
 let zone = 'Africa/Douala';
 export const setWireZone = (z: string) => { zone = z; };
 export const wireZone = () => zone;
+
+/** The hospital's way of writing a day and the name of its currency, from its profile (hospital/display.ts). Shown days, typed days and the hint in the field always agree. */
+export type DayOrder = 'DD/MM/YYYY' | 'MM/DD/YYYY' | 'YYYY-MM-DD';
+let order: DayOrder = 'DD/MM/YYYY';
+let currency = 'FCFA';
+export const setDayOrder = (o: DayOrder) => { order = o; };
+/** The CFA franc is FCFA as people write it here; any other currency is shown by its code. */
+export const setCurrency = (code: string) => { currency = code === 'XAF' ? 'FCFA' : code; };
+/** Text of a page that names the currency of the hospital ("Amount FCFA"). */
+export const withCurrency = (text: string) => (currency === 'FCFA' ? text : text.replace(/\bFCFA\b/g, currency));
+/** Turns the day of "24/12/2026" or "24/12/2026, 14:00" into the hospital's order. */
+const inOrder = (text: string) => (order === 'DD/MM/YYYY' ? text : text.replace(/(\d{2})\/(\d{2})\/(\d{4})/, order === 'MM/DD/YYYY' ? '$2/$1/$3' : '$3-$2-$1'));
+/** The hint of a field where a day is typed: DD/MM/YYYY, in French JJ/MM/AAAA. */
+export const dayHint = (lang: Lang) => (lang === 'fr' ? order.replace('DD', 'JJ').replace('YYYY', 'AAAA') : order);
 
 const pad = (n: number) => String(n).padStart(2, '0');
 type Wall = { y: number; mo: number; d: number; h: number; mi: number };
@@ -35,16 +50,17 @@ export function showNumber(n: number, lang: Lang, digits: { min?: number; max?: 
     return `${n < 0 ? '-' : ''}${w.replace(/\B(?=(\d{3})+$)/g, lang === 'fr' ? '\u202f' : ',')}${cut ? (lang === 'fr' ? ',' : '.') + cut : ''}`;
   }
 }
-/** "24/12/2026" → "2026-12-24"; null when it is not a real date. */
+/** "24/12/2026" → "2026-12-24", read in the order the hospital writes a day; null when it is not a real date. */
 export function isoDate(v: string): string | null {
-  const m = /^\s*(\d{1,2})[/.\- ](\d{1,2})[/.\- ](\d{4})\s*$/.exec(v ?? '');
+  const yearFirst = order === 'YYYY-MM-DD';
+  const m = (yearFirst ? /^\s*(\d{4})[/.\- ](\d{1,2})[/.\- ](\d{1,2})\s*$/ : /^\s*(\d{1,2})[/.\- ](\d{1,2})[/.\- ](\d{4})\s*$/).exec(v ?? '');
   if (!m) return null;
-  const [d, mo, y] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const [a, b, c] = [Number(m[1]), Number(m[2]), Number(m[3])], [d, mo, y] = yearFirst ? [c, b, a] : order === 'MM/DD/YYYY' ? [b, a, c] : [a, b, c];
   const t = new Date(Date.UTC(y, mo - 1, d));
   return t.getUTCFullYear() === y && t.getUTCMonth() === mo - 1 && t.getUTCDate() === d ? `${y}-${pad(mo)}-${pad(d)}` : null;
 }
-/** "2026-12-24…" → "24/12/2026", for filling a date field. */
-export const typedDate = (iso: string | null | undefined) => (iso && /^\d{4}-\d{2}-\d{2}/.test(iso) ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '');
+/** "2026-12-24…" → "24/12/2026" in the hospital's order, for filling a date field. */
+export const typedDate = (iso: string | null | undefined) => (iso && /^\d{4}-\d{2}-\d{2}/.test(iso) ? inOrder(`${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`) : '');
 export function isoTime(v: string): string | null {
   const m = /^\s*(\d{1,2})[:hH](\d{2})\s*$/.exec(v ?? '');
   return m && Number(m[1]) < 24 && Number(m[2]) < 60 ? `${pad(Number(m[1]))}:${m[2]}` : null;
@@ -98,12 +114,12 @@ export const showAs = (at: string | Date | null | undefined, o: Intl.DateTimeFor
 export const hospitalHour = (iso: string) => Number(showTime(iso, 'en').slice(0, 2));
 /** "2026-12-24" and n days later. */
 export const daysAfter = (day: string, n: number) => new Date(Date.parse(`${day}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
-export const showDate = (iso: string | null | undefined, lang: Lang) => fmt(iso, { day: '2-digit', month: '2-digit', year: 'numeric' }, lang);
+export const showDate = (iso: string | null | undefined, lang: Lang) => inOrder(fmt(iso, { day: '2-digit', month: '2-digit', year: 'numeric' }, lang));
 export const showTime = (iso: string | null | undefined, lang: Lang) => fmt(iso, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }, lang);
-export const showDateTime = (iso: string | null | undefined, lang: Lang) => fmt(iso, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }, lang);
+export const showDateTime = (iso: string | null | undefined, lang: Lang) => inOrder(fmt(iso, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }, lang));
 /** Today on the hospital's clock, "2026-12-24". */
 export const hospitalToday = (now = new Date()) => { const w = wallClock(now.getTime(), zone); return `${w.y}-${pad(w.mo)}-${pad(w.d)}`; };
-export const fcfa = (n: number | string | null | undefined, lang: Lang) => (n === null || n === undefined || n === '' ? '' : `${showNumber(Number(n), lang, { max: 0 })} FCFA`);
+export const fcfa = (n: number | string | null | undefined, lang: Lang) => (n === null || n === undefined || n === '' ? '' : `${showNumber(Number(n), lang, { max: 0 })} ${currency}`);
 /** Parts that exist, joined with " · ". */
 export const join = (...x: (string | number | null | undefined | false)[]) => x.filter((v) => v !== null && v !== undefined && v !== false && String(v).trim() !== '').join(' · ');
 /** Male and female are the only two; not yet recorded is said, never chosen. */
@@ -161,6 +177,7 @@ export function refusalWords(status: number, message: string | undefined, fr: bo
   if (message === 'payment_price_missing') return fr ? 'Il n’y a pas encore de prix. Demandez à la caisse de fixer le prix ; le patient paie ensuite.' : 'There is no price yet. Ask the cash desk to set the price; the patient then pays.';
   if (status === 0) return fr ? 'Pas de réponse de l’hôpital. Vérifiez le réseau, puis réessayez.' : 'No answer from the hospital. Check the network, then try again.';
   if (status === 401) return fr ? 'Votre session a pris fin. Reconnectez-vous ; votre saisie est gardée.' : 'Your session has ended. Sign in again; what you typed is kept.';
+  if (status === 403 && (message === HR_OFF.en || message === HR_OFF.fr)) return HR_OFF[fr ? 'fr' : 'en'];
   if (status === 403) return fr ? 'Vous n’avez pas l’autorisation de faire ceci. Demandez à votre responsable.' : 'You do not have permission to do this. Ask your manager.';
   if (status === 404) return own || (fr ? 'Introuvable. Il a peut-être été retiré.' : 'Not found. It may have been removed.');
   if (status === 409 || status === 412) return (fr ? 'Quelqu’un a modifié ce dossier entre-temps, ou il est déjà enregistré. Vérifiez la liste. ' : 'Someone changed this record in the meantime, or it is already recorded. Check the list. ') + own;

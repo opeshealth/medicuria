@@ -7904,6 +7904,9 @@
      },
      "503": {
       "description": "Unavailable (fail closed)"
+     },
+     "202": {
+      "description": "Asked for: nothing changed. The change weakens a check, so it waits until another person makes the same change (rule settings.switch_off_second_person). The answer keeps the version in force."
      }
     }
    }

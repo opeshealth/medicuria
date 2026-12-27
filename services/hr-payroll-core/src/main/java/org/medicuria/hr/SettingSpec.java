@@ -25,6 +25,10 @@ public record SettingSpec(String key,Type type,String labelEn,String labelFr,Obj
  static SettingSpec text(String key,String en,String fr,String fallback,int minLength,int maxLength,String pattern){
   return new SettingSpec(key,Type.TEXT,en,fr,fallback,minLength,maxLength,Set.of(),false,pattern);
  }
+ /** A yes (1) or no (0) that starts as yes: every change needs a reason and a second, independent person. */
+ static SettingSpec governedYes(String key,String en,String fr){return new SettingSpec(key,Type.INTEGER,en,fr,1L,0,1,Set.of(),true,null);}
+ /** The same, for an approval the hospital does not ask for unless it chooses so. */
+ static SettingSpec governedNo(String key,String en,String fr){return new SettingSpec(key,Type.INTEGER,en,fr,0L,0,1,Set.of(),true,null);}
  /** A choice between named jobs that opens confidential records: it has a shipped value, and every change needs a second, independent person. */
  static SettingSpec governedChoice(String key,String en,String fr,String fallback,String pattern){
   return new SettingSpec(key,Type.TEXT,en,fr,fallback,2,24,Set.of(),true,pattern);

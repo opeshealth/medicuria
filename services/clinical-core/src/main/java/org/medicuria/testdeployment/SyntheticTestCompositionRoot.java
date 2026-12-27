@@ -119,10 +119,10 @@ public final class SyntheticTestCompositionRoot {
   // its last start. Each token keeps its own short life (OidcTemporalFence).
   var verifier=new SyntheticTestIdentityVerifier(cfg,clock,clock.instant().plus(java.time.Duration.ofDays(3650)));
   BearerAdmission bearer=SyntheticRoster.admission(verifier,roster,cfg);
-  // Hospital setting MEDICURIA_CLINICAL_CONSENT_CHECK (off by default: consent never holds up care, owner 22 December 2026). On: every chart, triage and
-  // encounter request also asks the privacy service, under the purpose agreed for patient.demographics, and a refusal or no answer refuses it.
+  // Hospital setting MEDICURIA_CLINICAL_CONSENT_CHECK, read as in every other image. On: the privacy service is asked under the purpose agreed for
+  // patient.demographics, and a refusal or no answer refuses the request.
   final org.medicuria.production.ConsentEvidencePort consentAnswer=consent;
-  org.medicuria.longitudinal.LongitudinalHttpHandler.ClinicalEvidenceSource evidence="1".equals(optionalSetting(env,"MEDICURIA_CLINICAL_CONSENT_CHECK"))
+  org.medicuria.longitudinal.LongitudinalHttpHandler.ClinicalEvidenceSource evidence=org.medicuria.production.ClinicalConsentCheck.on(env)
    ?new org.medicuria.production.ConsentBackedEvidenceSource((a,patient,capability,now)->consentAnswer.evaluate(a,patient,"patient.demographics",now))
    :roster.evidence(clock);
   var keys=new SyntheticKeyResolver(cfg);

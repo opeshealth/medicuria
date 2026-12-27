@@ -78,6 +78,33 @@ final class ImagingPgIntegrationTest {
   }
   s.svc(k).retireConfig(k,d2.id(),s.now);
   assertEquals(0L,s.count("SELECT count(*) FROM imaging_config_items WHERE status='ACTIVE' AND tenant_id=?",s.tenant));
+  assertEquals("m12.config.propose "+s.maker+",m12.config.approve "+s.checker,s.str("SELECT string_agg(operation||' '||actor_id,',' ORDER BY audit_seq) FROM safety_command_audit WHERE command_id=?",cmd),"each step is audited once, a retry and a refusal add nothing");
+  assertEquals(1L,s.count("SELECT count(*) FROM safety_command_audit WHERE tenant_id=? AND actor_id=? AND operation='m12.config.retire'",s.tenant,s.checker));
+ }
+
+ /** The hospital's own choice for one rule, in one facility: two administrators, because switching off a second-person rule takes both. */
+ private void onePersonAllowed(UUID facility,String rule)throws Exception{
+  for(var admin:List.of(s.who(s.tenant,facility,UUID.randomUUID(),Set.of("clinical:workflow_rules")),s.who(s.tenant,facility,UUID.randomUUID(),Set.of("clinical:workflow_rules"))))try(Connection c=s.scoped(admin).open()){
+   org.medicuria.workflowrules.WorkflowRules.change(c,admin,UUID.randomUUID(),rule,null,false,"STAFFING",s.now);c.commit();}
+ }
+
+ /** Rule imaging.lists_second_person (V1541): on until the hospital chooses; off, one person drafts and approves a list. The archive connection keeps two people. */
+ @Test void onePersonMayApproveAListOnlyWhenTheHospitalAllowsIt()throws Exception{
+  ready();s.fixtures();var me=s.who(s.maker,Set.of("imaging:config-draft","imaging:config-approve","imaging:read"));
+  UUID id=s.svc(me).draftConfig(me,UUID.randomUUID(),"REPORT_TEMPLATE","CT",new LinkedHashMap<>(Map.of("synthetic","fixture-only")),s.now).id();
+  UUID archive=s.svc(me).draftConfig(me,UUID.randomUUID(),"PACS_CONNECTION","default",new LinkedHashMap<>(Map.of("launchSeconds",60L)),s.now).id();
+  String forged="UPDATE imaging_config_items SET status='ACTIVE',approved_by=drafted_by,approved_at=now(),approve_authorization_ref='SYNTH-AUTH-REF-0001',single_person_allowed=true WHERE config_id=?";
+  // While the rule is on the database refuses it too, even when the writer claims the stamp.
+  try(Connection c=ImagingPgSupport.admin()){assertTrue(assertThrows(SQLException.class,()->s.exec(c,forged,id)).getMessage().contains("maker-checker"));}
+  // The choice of another facility changes nothing here.
+  onePersonAllowed(s.fac2,"imaging.lists_second_person");
+  refused("separation_of_duties",()->s.svc(me).approveConfig(me,id,s.now));
+  onePersonAllowed(s.fac,"imaging.lists_second_person");
+  s.svc(me).approveConfig(me,id,s.now);
+  assertEquals("ACTIVE true",s.str("SELECT status||' '||single_person_allowed FROM imaging_config_items WHERE config_id=?",id));
+  assertEquals(1L,s.count("SELECT count(*) FROM safety_command_audit WHERE tenant_id=? AND actor_id=? AND operation='m12.config.one_person'",s.tenant,s.maker));
+  refused("separation_of_duties",()->s.svc(me).approveConfig(me,archive,s.now));
+  try(Connection c=ImagingPgSupport.admin()){assertTrue(assertThrows(SQLException.class,()->s.exec(c,forged,archive)).getMessage().contains("maker-checker"));}
  }
 
  @Test void fiveStateLifecycleWithVerifiedReportAndHashChainedHistory()throws Exception{

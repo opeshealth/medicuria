@@ -161,10 +161,31 @@ final class StockControlPgTest {
   assertEquals(1,s.adjustments(ck,"APPROVED",50).stream().filter(r->id.toString().equals(r.get("adjustmentId"))).count());
  }
 
+ /** Setting adjustment_needs_second_person = 0 (V1662): the same person may decide, and the audit says so. */
+ @Test void onePersonMayDecideAnAdjustmentOnlyWhenTheHospitalAllowsIt(){
+  ready();var s=svc();UUID item=stock("ADJ-ONE");balance(item,"O1","B1",10,0);var me=actor(maker,"m22:count","m22:adjust","m22:read");
+  UUID id=UUID.fromString((String)s.requestAdjustment(me,item,adj("O1","B1","DECREASE",3,"DAMAGED")).get("adjustmentId"));
+  assertEquals("maker_checker_denied",assertThrows(WorkflowViolation.class,()->s.decideAdjustment(me,id,true)).getMessage());
+  // The database refuses it too while the setting is 1, whatever stamp the writer sends.
+  assertThrows(RuntimeException.class,()->admin().update("UPDATE medicuria_operations.stock_adjustments SET state='APPROVED',reviewed_by=requested_by,reviewed_at=now(),single_person_allowed=true WHERE adjustment_id=?",id));
+  // The choice of another facility changes nothing here.
+  admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M22','adjustment_needs_second_person','0'::jsonb,?)",cell,UUID.randomUUID(),checker);
+  assertEquals("maker_checker_denied",assertThrows(WorkflowViolation.class,()->s.decideAdjustment(me,id,true)).getMessage());
+  admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M22','adjustment_needs_second_person','0'::jsonb,?)",cell,facility,checker);
+  assertEquals("APPROVED",s.decideAdjustment(me,id,true).get("state"));assertEquals(7,onHand(item,"O1","B1"));
+  assertEquals(1L,admin().queryForObject("SELECT count(*) FROM medicuria_operations.audit_events WHERE item_id=? AND action='STOCK_ADJUSTMENT_DECIDED_WITHOUT_SECOND_PERSON' AND actor_id=?",Long.class,item,maker));
+  assertEquals(0L,admin().queryForObject("SELECT count(*) FROM medicuria_operations.outbox WHERE item_id=? AND event_type='STOCK_ADJUSTMENT_DECIDED_WITHOUT_SECOND_PERSON'",Long.class,item));
+ }
+
  @Test void adjustmentIsDeniedWhenStockChangedOrReservationsWouldBeBreachedAndRejectLeavesStockAlone(){
   ready();var s=svc();UUID item=stock("ADJ-2");balance(item,"A2","B1",10,8);
   var mk=actor(maker,"m22:count");var ck=actor(checker,"m22:adjust");
+  // What can never be approved is refused when it is asked for.
+  assertEquals("adjustment_would_breach_reservations",assertThrows(WorkflowViolation.class,()->s.requestAdjustment(mk,item,adj("A2","B1","DECREASE",5,"LOST"))).getMessage());
+  // Reserved after the request (same row version here): the decision checks it again.
+  admin().update("UPDATE medicuria_operations.stock_balances SET reserved=5 WHERE item_id=?",item);
   var breach=s.requestAdjustment(mk,item,adj("A2","B1","DECREASE",5,"LOST"));
+  admin().update("UPDATE medicuria_operations.stock_balances SET reserved=8 WHERE item_id=?",item);
   var ex=assertThrows(WorkflowViolation.class,()->s.decideAdjustment(ck,UUID.fromString((String)breach.get("adjustmentId")),true));
   assertEquals("adjustment_would_breach_reservations",ex.getMessage());
   var stale=s.requestAdjustment(mk,item,adj("A2","B1","INCREASE",1,"FOUND"));
@@ -512,9 +533,7 @@ final class StockControlPgTest {
   returned(w,item,"T1","B1",2,"RET-T1");
   assertEquals("insufficient_available_stock",code(()->s.transfer(w,item,
    new StockControlService.TransferRequest("T1","B1","B2",4,"XF-T1",UUID.randomUUID()))));
-  var a=s.requestAdjustment(w,item,adj("T1","B1","DECREASE",4,"LOST"));
-  assertEquals("adjustment_would_breach_quarantine",code(()->s.decideAdjustment(actor(checker,"m22:adjust"),
-   UUID.fromString((String)a.get("adjustmentId")),true)));
+  assertEquals("adjustment_would_breach_quarantine",code(()->s.requestAdjustment(w,item,adj("T1","B1","DECREASE",4,"LOST"))),"refused when asked for, not days later");
   s.setReorderLevel(w,item,new StockControlService.ReorderRequest(1,1,null,null));
   var row=s.reorderReport(w,100).stream().filter(r->item.toString().equals(r.get("itemId"))).findFirst().orElseThrow();
   assertEquals(3L,((Number)row.get("usableAvailable")).longValue());
@@ -559,5 +578,17 @@ final class StockControlPgTest {
   }finally{pool.shutdownNow();}
   assertEquals(1,rows("stock_movements","item_id=? AND movement IN('RETURN_RESTOCKED','RETURN_DISPOSED')",item));
   assertEquals(0L,bal(item,"R1").get("held"));
+ }
+
+ /** Setting M22 stock_check_needs_second_person (V1723): one person returns, inspects and decides only where the hospital chose so. */
+ @Test void onePersonDecidesTheirOwnReturnOnlyByTheHospitalsChoice(){
+  ready();var s=svc();UUID item=stock("RQ-ONE");balance(item,"O1","B1",5,0);
+  var w=actor(maker,"m22:reserve","m22:issue","m22:return","m22:adjust","m22:read");
+  UUID mv=returned(w,item,"O1","B1",2,"RET-O1");inspect(maker,mv,"SERVICEABLE");var req=decide("RESTOCK");
+  assertEquals("maker_checker_denied",code(()->s.disposeReturn(w,mv,req)));
+  admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M22','stock_check_needs_second_person','0'::jsonb,?)",cell,facility,checker);
+  s.disposeReturn(w,mv,req);
+  assertEquals(Map.of("on_hand",7L,"reserved",0L,"held",0L),bal(item,"O1"));
+  assertEquals(1L,rows("audit_events","cell_id=? AND action='STOCK_RETURN_DECIDED_WITHOUT_SECOND_PERSON' AND actor_id=?",cell,maker));
  }
 }

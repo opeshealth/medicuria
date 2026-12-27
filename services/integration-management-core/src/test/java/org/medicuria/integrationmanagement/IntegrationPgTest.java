@@ -595,4 +595,24 @@ class IntegrationPgTest{
   assertEquals(30L,((Number)setting(store.settings(elsewhere),"retry_base_seconds").get("value")).longValue());
   assertThrows(org.springframework.dao.DataAccessException.class,()->admin.update("DELETE FROM medicuria_integration.facility_setting_history"));
  }
+ /** The change history says who changed a setting, from which value to which and why, and never shows the changes of another hospital. */
+ @Test @SuppressWarnings("unchecked") void settingHistoryTellsWhoChangedWhatInThisHospitalOnly(){
+  // One data source for both: the store opens the transaction and names the hospital in it, the history reads on the same connection.
+  var runtime=ds("medicuria_integration_runtime","m35-ci-only");store=storeWith(runtime,List.of());
+  SettingHistory history=new SettingHistory(store,new JdbcTemplate(runtime),JsonMapper.builder().build());
+  Actor manager=new Actor(CHECKER,CELL,FAC,Set.of("m35:read","m35:configure")),elsewhere=new Actor(CHECKER,CELL,key(),Set.of("m35:read"));
+  store.changeSetting(manager,key(),"retry_base_seconds",new IntegrationStore.SettingChange(60,0L,"First value of the test"));
+  store.changeSetting(manager,key(),"retry_base_seconds",new IntegrationStore.SettingChange(90,1L,"Second value of the test"));
+  var items=(List<Map<String,Object>>)history.list(manager,null,null,null,0,50).get("items");
+  assertEquals(2,items.size());
+  var last=items.getFirst();
+  assertEquals("retry_base_seconds",last.get("key"));assertEquals("CHANGED",last.get("step"));assertEquals(2L,((Number)last.get("version")).longValue());
+  assertEquals(60L,((Number)last.get("previousValue")).longValue());assertEquals(90L,((Number)last.get("value")).longValue());
+  assertEquals(manager.id().toString(),String.valueOf(last.get("actorId")));assertEquals("Second value of the test",last.get("reason"));assertNotNull(last.get("occurredAt"));
+  assertNull(items.get(1).get("previousValue"),"before the first change the standard value was in force");
+  var page=history.list(manager,java.time.Instant.parse("2000-01-01T00:00:00Z"),null,manager.id(),0,1);
+  assertEquals(1,((List<?>)page.get("items")).size());assertEquals(1,page.get("nextOffset"));
+  assertEquals(List.of(),history.list(manager,null,null,UUID.randomUUID(),0,50).get("items"),"another person changed nothing");
+  assertEquals(List.of(),history.list(elsewhere,null,null,null,0,50).get("items"),"another hospital sees nothing");
+ }
 }

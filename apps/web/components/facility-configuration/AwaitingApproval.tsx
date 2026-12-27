@@ -8,12 +8,16 @@ import Link from "next/link";
 import {useCallback,useEffect,useMemo,useState} from "react";
 import {screenPath,screenLabel} from "../../lib/app-shell/workforce-routes.mjs";
 import {call,OperationsError} from "../../lib/facility-configuration/api";
-import register from "../../lib/facility-configuration/facility-settings.json";
+import decided from "../../lib/facility-configuration/settings-decided.json";
+import ruleNames from "../../lib/facility-configuration/rule-names.json";
+import {clinicalWaiting,governedWaiting,labWaiting,operationsWaiting,programmesWaiting,type SwitchOff} from "../../lib/facility-configuration/switch-off";
 import {changedAt,changedBy,rowsOf} from "../../lib/facility-configuration/facility-settings";
 import type {Setting} from "../../lib/facility-configuration/facility-settings";
 import {STRINGS,actionBlocked,actionsFor,transitionBody} from "../../lib/facility-configuration/hierarchy";
 import type {Impact} from "../../lib/facility-configuration/hierarchy";
-import {mayRead} from "../../lib/app-shell/viewer-access";
+import {mayRead,useMayChange} from "../../lib/app-shell/viewer-access";
+import {offRequests} from "../../lib/pharmacy/second-person";
+import {confidentialWish,onePersonWish,specialtyNames} from "../../lib/specialty/confidential";
 import {decideSettings,readSettings,type SettingsRead} from "../../lib/identity-and-access/admin-it/settings";
 import {useCurrentStaff} from "../app-shell/CurrentStaff";
 import {settingLabel,settingValue} from "../identity-and-access/admin-it/settings-words";
@@ -26,11 +30,24 @@ import styles from "./facility-configuration.module.css";
 
 type Item={id:string;recordType:string;status:string;version:number;createdBy?:string;lastActor?:string;fields:Record<string,string|number>};
 type Change={field:string;old:string;next:string};
-export type Waiting={key:string;what:string;who:string;when:string;state:string;changes:Change[];blockers:string[];approve?:()=>Promise<boolean>;refuse?:()=>Promise<boolean>;
+export type Waiting={key:string;what:string;/** The same in one plain sentence, for the overview. */says:string;who:string;when:string;state:string;changes:Change[];blockers:string[];approve?:()=>Promise<boolean>;refuse?:()=>Promise<boolean>;
  /** Approving this step only lets the template be published; it changes nothing in use yet. */publishedLater?:boolean;
  /** Said in place of the buttons: who takes the decision. */decides?:string;
  /** The page that shows the whole change. */reviewScreen?:string};
-const DECIDED=(register as unknown as Setting[]).filter(s=>s.web.decision&&s.web.read&&!s.clinical);
+/** The settings approved on this page (tools/build_facility_settings.py takes them out of the register, so that the page opens without it). */
+const DECIDED=decided as unknown as Setting[];
+const NONE:string[]=[];
+/** Wishes of the pharmacy to work without a second person (V1582): asked only of a person who may decide them. */
+const PHARMACY_RULES="/api/pharmacy/proxy/second-person";
+/** A wish to take a specialty off the confidential list (V113): another person sends the same list, or the list in force to refuse it. */
+const SPECIALTIES="/api/specialty/proxy/config";
+/** Changes of settings that wait in the operations service (V1666), and clinical rules being switched off (V1590). */
+const OPERATIONS_WAITING="/api/operations/proxy/facility-settings/proposals",CLINICAL_RULES="/api/hospital-settings/proxy/workflow-rules",LAB_SETTINGS="/api/lab/proxy/lab-settings";
+/** Settings of Human Resources, of the kitchen, of the statistics and of the privacy office that two people change. */
+const HR_SETTINGS="/api/hr/proxy/facility-settings",KITCHEN_SETTINGS="/api/nutrition/proxy/facility-settings",STATISTICS_SETTINGS="/api/analytics/proxy/facility-settings",PRIVACY_SETTINGS="/api/privacy/proxy/facility-settings",GOVERNED=[HR_SETTINGS,KITCHEN_SETTINGS,STATISTICS_SETTINGS,PRIVACY_SETTINGS];
+/** The money check of the health programmes that waits to be switched off (V110). */
+const PROGRAMME_MONEY="/api/programmes/proxy/facility-settings/proposals";
+const RULE_NAMES=ruleNames as unknown as Record<string,[string,string]>;
 const WAITING_STATUS=new Set(["DRAFT","SERVICE_DRAFT","REVIEWED","SERVICE_REVIEWED"]);
 const blockerWord=(locale:Locale,code:string)=>(STRINGS[locale] as Record<string,string>)["blocker_"+code]||stateWord(locale,code);
 
@@ -40,16 +57,21 @@ async function transition(module:string,item:Item,action:string):Promise<boolean
  try{await call(path,{method:"POST",body:{...body,commandId:clientIntents.id(intent)}});clientIntents.settle(intent,200);return true;}
  catch(e){if(e instanceof OperationsError)clientIntents.settle(intent,e.status);return false;}
 }
-/** Every change that waits for a second person: proposals on settings, changes to departments and services, sign-in settings and templates. */
-export function useApprovals(locale:Locale){
+/** Every change that waits for a second person: proposals on settings, changes to departments and services, sign-in settings and templates.
+ * `now`: read them; the page waits with it when it opens on something else. `detail`: also what each change of the departments would do. */
+export function useApprovals(locale:Locale,now=true,detail=true){
  const t=AREA[locale];
  const may=useMayWork(),me=useCurrentStaff();
- const {reads,reload:reloadReads}=useReads(DECIDED.map(s=>s.web.read));
+ const pharmacy=useMayChange("pharmacy.config.review");
+ const clinicalRules=useMayChange("clinical:workflow_rules"),specialties=useMayChange("m17:approve_config"),hr=useMayChange("m24:rules_manage"),kitchen=useMayChange("m26:settings_manage"),statistics=useMayChange("m28:source_manage"),privacyCases=useMayChange("m32:case_review"),privacyRules=useMayChange("m32:settings_manage"),programmes=useMayChange("programmes:settings:manage"),laboratory=useMayChange("lab:config_propose");
+ const {reads,reload:reloadReads}=useReads(now?[...DECIDED.map(s=>s.web.read),OPERATIONS_WAITING,...(clinicalRules?[CLINICAL_RULES]:NONE),...(laboratory?[LAB_SETTINGS]:NONE),...(hr?[HR_SETTINGS]:NONE),...(kitchen?[KITCHEN_SETTINGS]:NONE),...(statistics?[STATISTICS_SETTINGS]:NONE),...(privacyCases||privacyRules?[PRIVACY_SETTINGS]:NONE),...(programmes?[PROGRAMME_MONEY]:NONE),...(pharmacy?[PHARMACY_RULES]:NONE),...(specialties?[SPECIALTIES]:NONE)]:NONE);
  const [items,setItems]=useState<Item[]|null>(null);
  const [impacts,setImpacts]=useState<Record<string,Impact>>({});
  const [itemsFailed,setItemsFailed]=useState(false);
  const [signIn,setSignIn]=useState<SettingsRead|null>(null);
  const [templates,setTemplates]=useState<Item[]>([]);
+ /** The hospital lets the author approve a template (M31 template_needs_second_person = 0). Unread: another person, as the service asks by default. */
+ const [ownTemplates,setOwnTemplates]=useState(false);
  const [othersFailed,setOthersFailed]=useState(false);
  /** The two lists other jobs hold: each is asked only of a person who may read it, and a refusal is not a failed read. */
  const loadOthers=useCallback(async()=>{
@@ -61,7 +83,9 @@ export function useApprovals(locale:Locale){
   };
   const forms=async()=>{
    if(!mayRead("adminSteps"))return true;
-   try{setTemplates((await call<Item[]>("M31/items?limit=100")).filter(i=>i.recordType==="TEMPLATE"&&(i.status==="DRAFT"||i.status==="APPROVED")));return true;}
+   try{setTemplates((await call<Item[]>("M31/items?limit=100")).filter(i=>i.recordType==="TEMPLATE"&&(i.status==="DRAFT"||i.status==="APPROVED")));
+    const rules=await call<{settings?:{key?:string;value?:unknown}[]}>("M31/facility-settings").catch(()=>null);
+    setOwnTemplates(rules?.settings?.find(s=>s.key==="template_needs_second_person")?.value===0);return true;}
    catch(e){return e instanceof OperationsError&&e.status===403;}
   };
   const read=await Promise.all([settings(),forms()]);
@@ -71,11 +95,17 @@ export function useApprovals(locale:Locale){
   try{
    const all=(await call<Item[]>("M29/items?limit=100")).filter(i=>WAITING_STATUS.has(i.status));
    setItems(all);setItemsFailed(false);
-   const found=await Promise.all(all.filter(i=>!i.status.endsWith("DRAFT")).map(i=>call<Impact>("M29/items/"+i.id+"/impact").catch(()=>null)));
-   setImpacts(Object.fromEntries(found.filter((x):x is Impact=>x!==null).map(x=>[x.itemId,x])));
   }catch(e){const denied=e instanceof OperationsError&&(e.status===401||e.status===403);setItems(denied?[]:null);setItemsFailed(!denied);}
  },[]);
- useEffect(()=>{void loadItems();void loadOthers();},[loadItems,loadOthers]);
+ useEffect(()=>{if(now){void loadItems();void loadOthers();}},[now,loadItems,loadOthers]);
+ // One read for each change that can be published, so only where the changes are decided.
+ useEffect(()=>{
+  if(!detail||!items)return;
+  let left=false;
+  void Promise.all(items.filter(i=>!i.status.endsWith("DRAFT")).map(i=>call<Impact>("M29/items/"+i.id+"/impact").catch(()=>null))).then(found=>{
+   if(!left)setImpacts(Object.fromEntries(found.filter((x):x is Impact=>x!==null).map(x=>[x.itemId,x])));});
+  return ()=>{left=true;};
+ },[detail,items]);
  const reload=useCallback(()=>{reloadReads();void loadItems();void loadOthers();},[reloadReads,loadItems,loadOthers]);
  /** One row per waiting proposal, with the value in use beside it when the owning page reports one, so the approver sees what would change. */
  const rows=useMemo(()=>{
@@ -88,17 +118,58 @@ export function useApprovals(locale:Locale){
    const keys=(s.web.write?.fields??[]).filter(f=>f.type==="select"&&f.required).map(f=>f.name);
    for(const row of all.filter(r=>r[d.statusField]===d.statusValue)){
     const before=keys.length?all.find(r=>r!==row&&r[d.statusField]!==d.statusValue&&keys.every(k=>r[k]===row[k])):undefined;
-    out.push({key:s.key+":"+String(row[d.idField]),what:settingName(s,locale),who:person(changedBy(row),t)||t.notSaid,when:when(changedAt(row))||t.notSaid,state:t.awaitingSecond,blockers:[],
+    out.push({key:s.key+":"+String(row[d.idField]),what:settingName(s,locale),says:fill(t.waitsSecond,{name:settingName(s,locale)}),who:person(changedBy(row),t)||t.notSaid,when:when(changedAt(row))||t.notSaid,state:t.awaitingSecond,blockers:[],
      changes:[{field:"",old:before?plain(before,locale):t.nothingBefore,next:plain(row,locale)}],
      // One key per approval intent: kept after a lost answer (status 0 or 5xx) so pressing Approve again is a replay, not a second decision.
      approve:async()=>{const path=d.path.replace("{id}",encodeURIComponent(String(row[d.idField]))),intent=requestIntent("POST",path,{});
       const status=await post(path,{},clientIntents.id(intent)).catch(()=>0);clientIntents.settle(intent,status);return status>=200&&status<300;}});
    }
   }
+  const rules=reads[PHARMACY_RULES];
+  if(rules?.state==="ready")for(const q of offRequests(rules.data)){
+   const name=q.name[locale==="fr"?1:0],mine=!!me&&q.by.toLowerCase()===me.toLowerCase();
+   const decide=async(approve:boolean)=>{const path="/api/pharmacy/proxy/second-person/requests/"+encodeURIComponent(q.id.toLowerCase())+"/decision",intent=requestIntent("POST",path,{approve});
+    const status=await post(path,{approve},clientIntents.id(intent)).catch(()=>0);clientIntents.settle(intent,status);return status>=200&&status<300;};
+   out.push({key:"m13.secondPerson:"+q.id,what:name+(q.reason?" ("+q.reason+")":""),says:fill(t.waitsSecond,{name}),who:person(q.by,t)||t.notSaid,when:when(q.at)||t.notSaid,state:t.awaitingSecond,blockers:[],
+    changes:[{field:"",old:locale==="fr"?"Deux personnes":"Two people",next:locale==="fr"?"Une seule personne":"One person"}],
+    decides:mine?t.otherDecides:undefined,approve:mine?undefined:()=>decide(true),refuse:()=>decide(false)});
+  }
+  const kept=reads[SPECIALTIES]?.state==="ready"?confidentialWish(reads[SPECIALTIES].data):null;
+  if(kept){
+   const name=locale==="fr"?"Spécialités gardées à part (confidentielles)":"Specialties kept apart (confidential)";
+   const send=async(codes:string,reason:string)=>{const path="/api/specialty/proxy/cfg-confidential",body={codes,expectedVersion:kept.version,reason},intent=requestIntent("POST",path,body);
+    const status=await post(path,body,clientIntents.id(intent)).catch(()=>0);clientIntents.settle(intent,status);return status>=200&&status<300;};
+   out.push({key:"m17.confidential:"+kept.version,what:name+" ("+kept.reason+")",says:fill(t.waitsSecond,{name}),who:person(kept.by,t)||t.notSaid,when:when(kept.at)||t.notSaid,state:t.awaitingSecond,blockers:[],
+    changes:[{field:"",old:specialtyNames(kept.now,locale),next:specialtyNames(kept.codes,locale)}],
+    decides:kept.mine?t.otherDecides:undefined,approve:kept.mine?undefined:()=>send(kept.codes,"Agreed: "+kept.reason.slice(0,280)),refuse:()=>send(kept.now,"Kept as it was")});
+  }
+  const alone=reads[SPECIALTIES]?.state==="ready"?onePersonWish(reads[SPECIALTIES].data):null;
+  if(alone){
+   const name=locale==="fr"?"Une seule personne peut activer un programme de spécialité":"One person may switch on a specialty programme";
+   const send=async(value:boolean,reason:string)=>{const path="/api/specialty/proxy/cfg-one-person",body={value,expectedVersion:alone.version,reason},intent=requestIntent("POST",path,body);
+    const status=await post(path,body,clientIntents.id(intent)).catch(()=>0);clientIntents.settle(intent,status);return status>=200&&status<300;};
+   out.push({key:"m17.onePerson:"+alone.version,what:name+" ("+alone.reason+")",says:fill(t.waitsSecond,{name}),who:person(alone.by,t)||t.notSaid,when:when(alone.at)||t.notSaid,state:t.awaitingSecond,blockers:[],
+    changes:[{field:"",old:t.off,next:t.on}],
+    decides:alone.mine?t.otherDecides:undefined,approve:alone.mine?undefined:()=>send(true,"Agreed: "+alone.reason.slice(0,280)),refuse:()=>send(false,"Kept as it was")});
+  }
+  const asked:SwitchOff[]=[...(reads[OPERATIONS_WAITING]?.state==="ready"?operationsWaiting(reads[OPERATIONS_WAITING].data):[]),
+   ...(reads[PROGRAMME_MONEY]?.state==="ready"?programmesWaiting(reads[PROGRAMME_MONEY].data):[]),
+   ...(reads[CLINICAL_RULES]?.state==="ready"?clinicalWaiting(reads[CLINICAL_RULES].data,key=>RULE_NAMES[key]??[t.notSaid,t.notSaid]):[]),
+   ...(reads[LAB_SETTINGS]?.state==="ready"?labWaiting(reads[LAB_SETTINGS].data,key=>RULE_NAMES[key]??[t.notSaid,t.notSaid]):[]),
+   ...GOVERNED.flatMap(url=>reads[url]?.state==="ready"?governedWaiting(url,reads[url].data):[])];
+  for(const q of asked){
+   const name=q.name[locale==="fr"?1:0].replace(/ \(1 = [^)]*\)$/,""),mine=q.mine??(!!me&&q.by.toLowerCase()===me.toLowerCase());
+   const value=(v:unknown)=>v===true||v===1?t.on:v===false||v===0?t.off:v===null||v===undefined||v===""?t.notSaid:typeof v==="object"?plain({value:v},locale):String(v);
+   const decide=async(step:{path:string;body:Record<string,unknown>})=>{const intent=requestIntent("POST",step.path,step.body),id=clientIntents.id(intent);
+    const status=await post(step.path,q.headerOnly?step.body:{...step.body,commandId:id},id).catch(()=>0);clientIntents.settle(intent,status);return status>=200&&status<300;};
+   out.push({key:"setting:"+q.id,what:name+(q.reason?" ("+q.reason+")":""),says:fill(t.waitsSecond,{name}),who:person(q.by,t)||t.notSaid,when:when(q.at)||t.notSaid,state:t.awaitingSecond,blockers:[],
+    changes:[{field:"",old:value(q.now),next:value(q.asked)}],decides:mine?t.otherDecides:q.approve?undefined:t.sameChange,approve:mine||!q.approve?undefined:()=>decide(q.approve!),refuse:mine||!q.refuse?undefined:()=>decide(q.refuse!)});
+  }
   for(const i of items??[]){
    const impact=impacts[i.id],draft=i.status.endsWith("DRAFT"),action=actionsFor(i.status)[0];
    const record=i as unknown as Record<string,unknown>;
-   out.push({key:i.id,what:fill(t.cfgChange,{name:String(i.fields.title||stateWord(locale,i.recordType))}),who:person(i.lastActor||i.createdBy,t)||t.notSaid,when:when(changedAt(record))||t.notSaid,
+   const named=String(i.fields.title||stateWord(locale,i.recordType));
+   out.push({key:i.id,what:fill(t.cfgChange,{name:named}),says:fill(draft?t.cfgReview:t.cfgPublish,{name:named}),who:person(i.lastActor||i.createdBy,t)||t.notSaid,when:when(changedAt(record))||t.notSaid,
     state:draft?t.awaitingReview:t.awaitingPublication,
     changes:(impact?.changes??[]).map(c=>({field:fieldWord(c.field,locale),old:isId(c.inForce)?"—":c.inForce||t.nothingBefore,next:isId(c.proposed)?"—":c.proposed||t.empty})),
     blockers:impact?impact.publishBlockers.map(b=>blockerWord(locale,b)):[],
@@ -113,25 +184,25 @@ export function useApprovals(locale:Locale){
   const waiting=signIn?.pending;
   if(signIn&&waiting){
    const mine=signIn.secondPersonRequired&&waiting.proposedBy===me;
-   out.push({key:waiting.proposalId,what:t.signInSettings+(waiting.reason?" ("+waiting.reason+")":""),who:person(waiting.proposedBy,t)||t.notSaid,when:when(waiting.proposedAt)||t.notSaid,state:t.awaitingSecond,blockers:[],
+   out.push({key:waiting.proposalId,what:t.signInSettings+(waiting.reason?" ("+waiting.reason+")":""),says:fill(t.waitsSecond,{name:t.signInSettings}),who:person(waiting.proposedBy,t)||t.notSaid,when:when(waiting.proposedAt)||t.notSaid,state:t.awaitingSecond,blockers:[],
     changes:Object.entries(waiting.changes).map(([k,c])=>({field:settingLabel(k,locale),old:settingValue(k,c.from,locale),next:settingValue(k,c.to,locale)})),
     decides:mine?t.otherDecides:undefined,
     approve:mine?undefined:async()=>(await decideSettings(waiting.proposalId,true)).ok,refuse:mine?undefined:async()=>(await decideSettings(waiting.proposalId,false)).ok});
   }
   for(const i of templates){
    const draft=i.status==="DRAFT",holds=may(draft?"templates.send":"templates.ok");
-   // The one who wrote or last changed a template neither approves nor refuses it; the same person may publish what they approved.
-   const mine=!!me&&[i.lastActor,...(draft?[i.createdBy]:[])].includes(me);
-   out.push({key:i.id,what:fill(t.templateChange,{name:String(i.fields.title||t.notSaid)}),who:person(i.createdBy,t)||t.notSaid,when:when(changedAt(i as unknown as Record<string,unknown>))||t.notSaid,
+   // The one who wrote or last changed a template neither approves nor refuses it, unless the hospital lets them; the same person may publish what they approved.
+   const mine=!ownTemplates&&!!me&&[i.lastActor,...(draft?[i.createdBy]:[])].includes(me);
+   out.push({key:i.id,what:fill(t.templateChange,{name:String(i.fields.title||t.notSaid)}),says:fill(draft?t.waitsSecond:t.waitsPublish,{name:fill(t.templateChange,{name:String(i.fields.title||t.notSaid)})}),who:person(i.createdBy,t)||t.notSaid,when:when(changedAt(i as unknown as Record<string,unknown>))||t.notSaid,
     state:draft?t.awaitingSecond:t.awaitingPublication,blockers:[],changes:[],reviewScreen:"M31-S03",publishedLater:draft,
     decides:!holds?t.directorDecides:draft&&mine?t.otherDecides:undefined,
     approve:holds&&!(draft&&mine)?()=>transition("M31",i,draft?"APPROVE":"PUBLISH"):undefined,
     refuse:!draft&&!mine&&may("templates.no")?()=>transition("M31",i,"REJECT"):undefined});
   }
   return out;
- },[reads,items,impacts,signIn,templates,may,me,locale,t]);
+ },[reads,items,impacts,signIn,templates,ownTemplates,may,me,locale,t]);
  const pendingReads=DECIDED.some(s=>!reads[s.web.read]||reads[s.web.read].state==="loading");
- const failed=itemsFailed||othersFailed||DECIDED.some(s=>reads[s.web.read]?.state==="failed");
+ const failed=itemsFailed||othersFailed||reads[OPERATIONS_WAITING]?.state==="failed"||reads[CLINICAL_RULES]?.state==="failed"||reads[LAB_SETTINGS]?.state==="failed"||reads[PROGRAMME_MONEY]?.state==="failed"||GOVERNED.some(url=>reads[url]?.state==="failed")||DECIDED.some(s=>reads[s.web.read]?.state==="failed");
  return {rows,loading:(items===null&&!itemsFailed)||pendingReads,failed,reload};
 }
 export type Approvals=ReturnType<typeof useApprovals>;

@@ -109,9 +109,11 @@ export function PriceListPage(){
  // "This item is the consultation fee": the consultation points are read when an item in use is open, for a job that may propose it.
  const feeSetup=useGet<FeeSetup>(canConfig&&chosen&&priceStands(chosen)?"consultation-fees/setup":null,undefined,[tick]).data??null;
  const fee=useFeeAct({chargeCode:chosen?.chargeCode,setup:feeSetup,done});
- /** The second person's two buttons for a proposed price. */
- const decide=(r:PriceItem)=><Row><Btn kind="p" label={w("Second person: approve")} icon={<CheckCheck aria-hidden="true"/>} disabled={r.proposedByMe===true||!flow.can("m19:config_approve")} reason={r.proposedByMe===true?w("You proposed it: another person approves"):w("Your job does not approve prices.")} onClick={()=>void step(r,"approve")}/>
-  <Btn label={w("Refuse")} icon={<X aria-hidden="true"/>} disabled={!flow.can("m19:config_approve")} reason={w("Your job does not approve prices.")} onClick={()=>void step(r,"retire")}/></Row>;
+ /** The two buttons for a proposed price: the second person's, or the proposer's own where the hospital allows one person. The price of a new item also
+  *  approves the item, which has its own setting (ownItemAllowed). */
+ const decide=(r:PriceItem)=>{const alone=r.proposedByMe===true&&r.ownDecisionAllowed===true&&(r.chargeCodeStatus!=="DRAFT"||r.ownItemAllowed===true);const barred=r.proposedByMe===true&&!alone;
+  return <>{alone&&flow.can("m19:config_approve")&&<Note>{w("You decide your own request: this hospital allows one person")}</Note>}<Row><Btn kind="p" label={w(alone?"Approve":"Second person: approve")} icon={<CheckCheck aria-hidden="true"/>} disabled={barred||!flow.can("m19:config_approve")} reason={barred?w("You proposed it: another person approves"):w("Your job does not approve prices.")} onClick={()=>void step(r,"approve")}/>
+  <Btn label={w("Refuse")} icon={<X aria-hidden="true"/>} disabled={!flow.can("m19:config_approve")} reason={w("Your job does not approve prices.")} onClick={()=>void step(r,"retire")}/></Row></>;};
  const panel=(r:PriceItem)=>{const active=priceStands(r);const prop=r.status==="DRAFT";
   const next=active&&waiting?.chargeCode===r.chargeCode?waiting:undefined;
   const by=next?.proposedByMe===true?w("You"):dir.find(str(next?.createdBy))?.displayName?.trim()||w("Another person");

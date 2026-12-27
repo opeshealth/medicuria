@@ -6,6 +6,8 @@ import java.time.Instant;
 import java.util.*;
 import java.util.regex.Pattern;
 import org.medicuria.security.TrustedAccessContext;
+import org.medicuria.workflowrules.WorkflowRule;
+import org.medicuria.workflowrules.WorkflowRules;
 
 /**
  * M04 ward setup on PostgreSQL (V482, R482): the ward number, floor and wing (plain administrative fields, {@code bed:manage}) and the
@@ -13,7 +15,7 @@ import org.medicuria.security.TrustedAccessContext;
  * <ul>
  *  <li>A person holding {@code bed:manage} proposes a frequency (1 to 24 hours) with a reason. One open proposal per ward.</li>
  *  <li>A DIFFERENT person holding {@link #APPROVE} confirms it; only then is it written to the ward. The proposer can never confirm their own
- *  proposal: refused here ({@code second_person_required}) and by the database (CHECK confirmed_by &lt;&gt; proposed_by).</li>
+ *  proposal: refused here ({@code second_person_required}) and by the database, unless the hospital switched {@code ward.round_hours_second_person} off (V1571).</li>
  *  <li>The proposer or an approver may withdraw an open proposal.</li>
  * </ul>
  * Nothing has a default: a ward with no confirmed frequency has none, and no round is shown as due. Scope comes only from the bound connection.
@@ -21,6 +23,8 @@ import org.medicuria.security.TrustedAccessContext;
 public final class WardSetupJdbc {
  /** Capability that confirms a proposed round frequency (the second person). */
  public static final String APPROVE="bed:round_frequency:approve";
+ /** The control panel's right: a ward's floor, wing, number and proposed round frequency. It opens no bed, no isolation and no ward to a colleague (bed:manage). */
+ public static final String SETTINGS="bed:settings_manage";
  public static final int MIN_HOURS=1,MAX_HOURS=24;
  private static final Pattern NUMBER=Pattern.compile("^[A-Za-z0-9][A-Za-z0-9 ._/-]{0,15}$");
 
@@ -118,7 +122,7 @@ public final class WardSetupJdbc {
 
  /** Edits the floor, wing and number of a ward; the caller states the revision it saw. Returns the new revision. */
  public long updateDetails(TrustedAccessContext a,UUID ward,long expectedRevision,Details d){
-  need(a,"bed:manage");
+  need(a,"bed:manage",SETTINGS);
   if(ward==null||expectedRevision<1||d==null)throw new BedOccupancyJdbc.Refused("invalid_input");
   return tx(c->{
    Setup now=setupRow(c,ward,true);
@@ -136,7 +140,7 @@ public final class WardSetupJdbc {
 
  /** Proposes a round frequency for a ward. Idempotent by command id: the same id with other values is refused. */
  public Proposal propose(TrustedAccessContext a,UUID command,UUID ward,int hours,String reason,Instant now){
-  need(a,"bed:manage");
+  need(a,"bed:manage",SETTINGS);
   String why=reason==null?"":reason.strip();
   if(command==null||ward==null||hours<MIN_HOURS||hours>MAX_HOURS||why.length()<3||why.length()>500)throw new BedOccupancyJdbc.Refused("invalid_input");
   return tx(c->{
@@ -173,17 +177,19 @@ public final class WardSetupJdbc {
     p=proposal(r,false);
    }
    if(!"PROPOSED".equals(p.status()))throw new BedOccupancyJdbc.Refused("already_decided");
-   requireSecondPerson(p.proposedBy(),a.actorId());
+   boolean alone=a.actorId().equals(p.proposedBy())&&!WorkflowRules.on(c,a,WorkflowRule.WARD_ROUND_HOURS_SECOND_PERSON);   // the hospital may let one person do both (V1571)
+   if(!alone)requireSecondPerson(p.proposedBy(),a.actorId());
    setupRow(c,p.wardId(),true);
    exec(c,"UPDATE ward_round_frequency_proposals SET status='CONFIRMED',confirm_command_id=?,confirmed_by=?,confirmed_at=? WHERE proposal_id=?",command,a.actorId(),now,proposalId);
    exec(c,"UPDATE ward_units SET round_frequency_hours=?,round_frequency_proposal_id=?,revision=revision+1 WHERE ward_id=?",(short)p.hours(),proposalId,p.wardId());
+   if(alone)FacilityAudit.done(c,a,null,"M04","settings.round_hours_one_person",command);
    return new Proposal(p.proposalId(),p.wardId(),p.hours(),p.reason(),"CONFIRMED",p.proposedBy(),p.proposedAt(),a.actorId(),now,false);
   });
  }
 
  /** The proposer, or a person who may approve, withdraws an open proposal. The ward keeps its current frequency. */
  public boolean withdraw(TrustedAccessContext a,UUID proposalId,Instant now){
-  need(a,"bed:manage",APPROVE);
+  need(a,"bed:manage",SETTINGS,APPROVE);
   if(proposalId==null)throw new BedOccupancyJdbc.Refused("invalid_input");
   return tx(c->{
    Proposal p;
@@ -201,7 +207,7 @@ public final class WardSetupJdbc {
 
  /** The ward's setup and its round-frequency proposals, newest first (at most 20). */
  public Map<String,Object> view(TrustedAccessContext a,UUID ward){
-  need(a,"bed:read");
+  need(a,"bed:read",SETTINGS);
   return tx(c->{
    Setup s=setupRow(c,ward,false);
    List<Map<String,Object>> list=new ArrayList<>();
@@ -210,7 +216,7 @@ public final class WardSetupJdbc {
    }
    Map<String,Object> m=fields(s);
    m.put("proposals",list);
-   m.put("canPropose",a.capabilities().contains("bed:manage"));
+   m.put("canPropose",a.capabilities().contains("bed:manage")||a.capabilities().contains(SETTINGS));
    m.put("canApprove",a.capabilities().contains(APPROVE));
    return m;
   });

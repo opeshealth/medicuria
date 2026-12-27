@@ -2,8 +2,12 @@
  {
   "key": "recruitment_approver",
   "module": "M24",
-  "labelEn": "Who decides vacancies, posts, the staffing plan and job offers: DIRECTOR (hospital director), HR (human resources) or EITHER",
-  "labelFr": "Qui décide des offres d’emploi, des postes, du plan d’effectifs et des propositions d’embauche : DIRECTOR (directeur de l’hôpital), HR (ressources humaines) ou EITHER (l’un ou l’autre)",
+  "labelEn": "Who decides vacancies, posts, the staffing plan and job offers",
+  "labelFr": "Qui décide des offres d’emploi, des postes, du plan d’effectifs et des propositions d’embauche",
+  "helpEn": "It decides who agrees to new posts, vacancies and job offers.",
+  "helpFr": "Ce choix décide qui accepte les nouveaux postes, les vacances de poste et les offres d’emploi.",
+  "findEn": "hire new staff",
+  "findFr": "embaucher nouveau personnel",
   "type": "TEXT",
   "default": "DIRECTOR",
   "min": 2,
@@ -17,13 +21,18 @@
   "effect": "immediate",
   "clinical": false,
   "basis": "Owner drawing 9-hr and 12-director: the hospital director decides recruitment. DIRECTOR is the holder of m24:recruitment_decide, HR the holder of m24:staff_approve. Whoever asked never decides, whatever the setting.",
-  "allowed": "Pattern DIRECTOR|HR|EITHER"
+  "allowed": "The hospital director, human resources, or either",
+  "allowedFr": "Le directeur de l’hôpital, les ressources humaines, ou l’un des deux"
  },
  {
   "key": "head_leave_approver",
   "module": "M24",
-  "labelEn": "Who decides the leave of a head of department or assistant: DIRECTOR (hospital director), HR (human resources) or EITHER",
-  "labelFr": "Qui décide du congé d’un chef de service ou de son adjoint : DIRECTOR (directeur de l’hôpital), HR (ressources humaines) ou EITHER (l’un ou l’autre)",
+  "labelEn": "Who decides the leave of a head of department or assistant",
+  "labelFr": "Qui décide du congé d’un chef de service ou de son adjoint",
+  "helpEn": "It decides who answers a leave request made by a head of department or an assistant. Nobody decides their own leave.",
+  "helpFr": "Ce choix décide qui répond à une demande de congé d’un chef de service ou de son adjoint. Personne ne décide de son propre congé.",
+  "findEn": "holiday leave approval approve",
+  "findFr": "validation approbation congé",
   "type": "TEXT",
   "default": "EITHER",
   "min": 2,
@@ -37,13 +46,18 @@
   "effect": "immediate",
   "clinical": false,
   "basis": "Owner drawing 12-director: the director decides the leave of a head. EITHER keeps human resources able to decide, so that a director who also heads a department is not left without anybody to decide. DIRECTOR is the holder of m24:department_head_manage, HR the holder of m24:leave_decide. Nobody ever decides their own leave (Java and database, V1543).",
-  "allowed": "Pattern DIRECTOR|HR|EITHER"
+  "allowed": "The hospital director, human resources, or either",
+  "allowedFr": "Le directeur de l’hôpital, les ressources humaines, ou l’un des deux"
  },
  {
   "key": "staff_leave_approver",
   "module": "M24",
-  "labelEn": "Who decides the leave of staff: HEAD (head of the department; the hospital director where there is no head; human resources always can) or HR (human resources only)",
-  "labelFr": "Qui décide des congés du personnel : HEAD (chef du service ; le directeur de l’hôpital s’il n’y a pas de chef ; les ressources humaines le peuvent toujours) ou HR (ressources humaines seulement)",
+  "labelEn": "Who decides the leave of staff",
+  "labelFr": "Qui décide des congés du personnel",
+  "findEn": "holiday leave approval approve",
+  "findFr": "validation approbation congé",
+  "helpEn": "Where a department has no head, the hospital director decides. Human resources always can.",
+  "helpFr": "Quand un service n’a pas de chef, le directeur de l’hôpital décide. Les ressources humaines le peuvent toujours.",
   "type": "TEXT",
   "default": "HEAD",
   "min": 2,
@@ -57,6 +71,7 @@
   "effect": "immediate",
   "clinical": false,
   "basis": "Owner order of 25 December 2026: the head of the department answers, otherwise the hospital director or human resources, never the person themselves. HEAD is a relationship to one department (or the assistant standing in), not a permission. Where no head is named, or the head is away and nobody stands in, the holder of m24:department_head_manage answers. The holder of m24:leave_decide always can. Nobody decides their own leave or a request they entered (Java and database, V1543).",
-  "allowed": "Pattern HEAD|HR"
+  "allowed": "The head of the department, or human resources only",
+  "allowedFr": "Le chef du service, ou les ressources humaines seulement"
  }
 ]

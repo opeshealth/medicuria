@@ -56,10 +56,12 @@ import s from "./nurse-triage.module.css";
 import {fullAddress} from "../../lib/patient-context/plain-address.ts";
 import {NurseTriageAgain} from "./NurseTriageAgain";
 import {tooLong} from "../../lib/clinical/kept-text.mjs";
+import {arrivalAnswer} from "../../lib/triage/arrival.mjs";
+import {complaintOf} from "../../lib/consultation/triage-rows.mjs";
 // <total-nurse-3> end
 
 type Lang="en"|"fr";
-type Row={patientId:string;caseId:string;stage:string;revision:number;station:string|null;arrivedAt:string;paused:boolean;safetyHold:boolean;manualEscalation?:boolean;emergency:boolean;/** What reception said, for the lists only: never for calling or starting. */saidEmergency?:boolean;firstLook:string|null;paymentCleared?:boolean|null;/** Absent from an older service. */visitReason?:string|null;paymentState?:string|null;
+type Row={patientId:string;caseId:string;stage:string;revision:number;station:string|null;arrivedAt:string;paused:boolean;safetyHold:boolean;manualEscalation?:boolean;emergency:boolean;/** What reception said, for the lists only: never for calling or starting. */saidEmergency?:boolean;firstLook:string|null;paymentCleared?:boolean|null;/** Absent from an older service. */visitReason?:string|null;/** How the patient was registered: ambulance, without appointment… */arrivalChannel?:string|null;paymentState?:string|null;
  /** Registered at reception and waiting for triage; the case is opened by the "Triage" press. */arrival?:WaitingArrival};
 type Point={pointId:string;nameEn:string;nameFr:string;active:boolean}&RoomStaff;
 type Label={code:string;labelEn:string;labelFr:string};
@@ -85,7 +87,7 @@ export const NURSE_TRIAGE_TEXT={
   oxygen:"SpO₂ taken on",air:"Room air",onOxygen:"Oxygen",notes:"Notes",routine:"Routine",urgent:"Urgent",
   cancel:"Cancel",sign:"Sign triage",signing:"Signing…",measureAgain:"Measure again",allergyTodo:"{p}: the allergy answer given at triage ({a}) is only in the triage note. Add it to the allergy record: the medicine checks read that record.",allergyAdd:"Add to the allergy record",allergyLater:"Later",outside:"Outside normal range: {l}",
   noPoint:"No consultation point is open",listsUnread:"Could not be read: {l}. What is shown may be incomplete.",listNames:{priorities:"priority names",points:"consultation points",stations:"triage stations"},
-  eComplaint:"Enter the main complaint",eDanger:"Record the danger signs, or None",eAllergy:"Ask about allergies",ePregnant:"Ask about pregnancy",eChild:"Weigh the child: doses depend on it",
+  eArrived:"Choose how the patient arrived",eComplaint:"Enter the main complaint",eDanger:"Record the danger signs, or None",eAllergy:"Ask about allergies",ePregnant:"Ask about pregnancy",eChild:"Weigh the child: doses depend on it",
   eVital:"Enter {l}",eWrong:"{l} looks wrong. Check and retype.",eBp:"BP bottom must be lower than BP top",ePain:"Pain is 0 to 10",eOxygen:"Say whether SpO₂ was taken on room air or oxygen",ePriority:"Choose the priority",
   eDangerEm:"A danger sign means this priority: {p}",eAbnormal:"Readings are abnormal. Choose a higher priority.",
   okQueued:"Triage signed. Patient is in the doctor's queue.",okHeldPayment:"Triage signed. The patient joins the doctor's queue when payment is confirmed at the cashier.",
@@ -116,7 +118,7 @@ export const NURSE_TRIAGE_TEXT={
   measureAgain:"À remesurer",allergyTodo:"{p} : l’allergie dite au triage ({a}) figure seulement dans la note de triage. Ajoutez-la au dossier d’allergies : les contrôles des médicaments lisent ce dossier.",allergyAdd:"Ajouter au dossier d’allergies",allergyLater:"Plus tard",
   listsUnread:"Lecture impossible : {l}. L’affichage peut être incomplet.",listNames:{priorities:"noms des priorités",points:"points de consultation",stations:"postes de triage"},
   noPoint:"Aucun point de consultation n’est ouvert",
-  eComplaint:"Saisissez le motif principal",eDanger:"Notez les signes de danger, ou Aucun",eAllergy:"Demandez les allergies",ePregnant:"Demandez si la patiente est enceinte",eChild:"Pesez l’enfant : les doses en dépendent",
+  eArrived:"Choisissez comment le patient est arrivé",eComplaint:"Saisissez le motif principal",eDanger:"Notez les signes de danger, ou Aucun",eAllergy:"Demandez les allergies",ePregnant:"Demandez si la patiente est enceinte",eChild:"Pesez l’enfant : les doses en dépendent",
   eVital:"Saisissez {l}",eWrong:"{l} semble faux. Vérifiez et ressaisissez.",eBp:"La TA diastolique doit être plus basse que la TA systolique",ePain:"La douleur va de 0 à 10",eOxygen:"Indiquez si la SpO₂ a été prise à l’air ambiant ou sous oxygène",ePriority:"Choisissez la priorité",
   eDangerEm:"Un signe de danger impose cette priorité : {p}",eAbnormal:"Les mesures sont anormales. Choisissez une priorité plus haute.",
   okQueued:"Triage signé. Le patient est dans la file du médecin.",okHeldPayment:"Triage signé. Le patient rejoint la file du médecin dès que le paiement est confirmé à la caisse.",
@@ -151,7 +153,7 @@ const VIT=[
  {id:"o2",key:"spo2",label:"o2",icon:Droplet},
 ] as const;
 type Form={arr:string;cc:string;since:string;ds:string;al:string;pg:string;wt:string;t:string;sys:string;dia:string;hr:string;rr:string;o2:string;oxygen:string;pain:string;tn:string;ac:string;to:string;/** The line of the paper sheet this triage is copied from, and the real time of its measurements. */paper:string;paperAt:string;/** Measured when needed: consciousness, Glasgow score, glucose, height, oxygen flow. */avpu:string;gcs:string;glucose:string;height:string;flow:string};
-const blank=(cc=""):Form=>({arr:"0",cc,since:"",ds:"",al:"",pg:"",wt:"",t:"",sys:"",dia:"",hr:"",rr:"",o2:"",oxygen:"",pain:"",tn:"",ac:"",to:"",paper:"",paperAt:"",avpu:"",gcs:"",glucose:"",height:"",flow:""});
+const blank=(cc="",arr=""):Form=>({arr,cc,since:"",ds:"",al:"",pg:"",wt:"",t:"",sys:"",dia:"",hr:"",rr:"",o2:"",oxygen:"",pain:"",tn:"",ac:"",to:"",paper:"",paperAt:"",avpu:"",gcs:"",glucose:"",height:"",flow:""});
 const num=(v:string)=>Number(v.replace(",","."));
 const minutesSince=(iso:string,now:number)=>{const t=Date.parse(iso);return Number.isFinite(t)?Math.max(0,Math.round((now-t)/60000)):0;};
 const post=(patientId:string,caseId:string)=>async(text:string)=>{
@@ -239,12 +241,15 @@ export function NurseTriage({again:openAgain=false}:{again?:boolean}={}){
  const wanted=[...rows,...signedRows].slice(0,30).filter(r=>!(r.caseId in said)).map(r=>r.patientId+"|"+r.caseId).join(",");
  useEffect(()=>{if(!wanted)return;let live=true;void (async()=>{const queue=wanted.split(",");
   const worker=async()=>{for(let k=queue.shift();k&&live;k=queue.shift()){const [p,c]=k.split("|");const r=await readRecordedAssessment(p,c);if(!live)return;
-   setAsked(m=>({...m,[c]:r.state==="ready"?(r.record.arrivalReason??r.record.narrative?.split("\n")[0]??null):null}));}};
+   setAsked(m=>({...m,[c]:r.state==="ready"?complaintOf(r.record):null}));}};
   await Promise.all([worker(),worker(),worker(),worker()]);})();return()=>{live=false;};},[wanted]);// eslint-disable-line react-hooks/exhaustive-deps
  // A patient opened from another page (home, "Take next", a link) finds the form as if the row had been pressed here: what was said at reception is
  // filled in and, when the service can already call them, they are called and started. Once per patient, and never over what the nurse typed.
  const greeted=useRef(""),looked=useRef(0),atReception=row?row.visitReason??said[row.caseId]??saidAtReception(arrivals,row.caseId)[L]:null;
  useEffect(()=>{if(sel&&atReception)setForm(f=>f.cc?f:{...f,cc:atReception});},[sel,atReception]);
+ // A case opened by its address starts from how the patient was registered, like a pressed row; what is not known stays empty and is asked.
+ const arrivedBy=arrivalAnswer(row?.arrivalChannel);
+ useEffect(()=>{if(sel&&arrivedBy)setForm(f=>f.arr?f:{...f,arr:arrivedBy});},[sel,arrivedBy]);
  useEffect(()=>{
   if(!sel||phase!=="ready"||greeted.current===sel)return;
   // The place in the queue needs the station: a patient who can be called now is greeted once the stations are read.
@@ -355,9 +360,9 @@ export function NurseTriage({again:openAgain=false}:{again?:boolean}={}){
  function openCard(r:Row){
   greeted.current=r.caseId;
   const short=r.visitReason??said[r.caseId]??"";
-  setSel(r.caseId);setForm(blank(short));setWhy({});setSure([]);setBad("");setToast("");
+  setSel(r.caseId);setForm(blank(short,arrivalAnswer(r.arrivalChannel)));setWhy({});setSure([]);setBad("");setToast("");
   // The list carries one short line. The opened card starts from the whole text, unless the nurse has already changed it.
-  if(short&&r.visitReason!==undefined)void readRecordedAssessment(r.patientId,r.caseId).then(x=>{const whole=x.state==="ready"?x.record.arrivalReason?.trim():"";
+  if(short&&r.visitReason!==undefined)void readRecordedAssessment(r.patientId,r.caseId).then(x=>{const whole=x.state==="ready"?complaintOf(x.record):"";
    if(whole&&whole!==short&&whole.startsWith(short))setForm(f=>f.cc===short?{...f,cc:whole}:f);});
   const u=new URL(fullAddress().href);u.searchParams.set("case",r.caseId);window.history.replaceState(null,"",u.toString());
   window.scrollTo(0,0);
@@ -415,6 +420,7 @@ export function NurseTriage({again:openAgain=false}:{again?:boolean}={}){
  const set=(k:keyof Form)=>(e:{target:{value:string}})=>setForm(f=>({...f,[k]:e.target.value}));
 
  function check():string{
+  if(!form.arr)return "arr:"+t.eArrived;
   if(!form.cc.trim())return "cc:"+t.eComplaint;
   if(!form.ds)return "ds:"+t.eDanger;
   if(!form.al)return "al:"+t.eAllergy;
@@ -461,7 +467,7 @@ export function NurseTriage({again:openAgain=false}:{again?:boolean}={}){
    // did not go through right after the first look.
    const raise=emergency&&(!urgent(row)||marked.current.has(row.caseId))&&row.manualEscalation!==true&&!flagged.current.has(row.caseId);
    const n=t.narrative,al=form.al==="none"?t.noAllergy:form.al==="penicillin"?t.penicillin:t.otherAllergy;
-   const text=[[n.arrived,t.arrivedOpts[Number(form.arr)]],[n.main,form.cc.trim()],[n.since,form.since.trim()],[n.danger,form.ds==="none"?t.none:danger],[n.allergies,al],
+   const text=[[n.arrived,form.arr&&t.arrivedOpts[Number(form.arr)]],[n.main,form.cc.trim()],[n.since,form.since.trim()],[n.danger,form.ds==="none"?t.none:danger],[n.allergies,al],
     [n.pregnant,pregnancyAsked?({no:t.no,yes:t.yes,unknown:t.notKnown} as Record<string,string>)[form.pg]:""],[n.notes,form.tn.trim()],
     [n.priority,priorities.find(p=>p.value===form.ac)?.label??""],[n.sendTo,pointName(sendTo)]].filter(([,v])=>v).map(([k,v])=>k+": "+v).join("\n").slice(0,form.paper?1999-form.paper.length:2000)+(form.paper?"\n"+form.paper:"");
    // The same values keep the same observation (same id) across presses, so a repeat after a lost reply is a replay, never a second reading.
@@ -537,7 +543,7 @@ export function NurseTriage({again:openAgain=false}:{again?:boolean}={}){
      <button type="submit" className={"button-primary "+s.btn} disabled={busy} aria-busy={busy||undefined} data-triage-to-cashier=""><Send aria-hidden="true"/>{MORE[L].toCashier}</button>
     </div>
    </form>:<form className={s.card} onSubmit={e=>{e.preventDefault();void sign();}} noValidate data-nurse-triage-card="">
-    {opt("arr",t.arrived,WalkIcon,t.arrivedOpts.map((l,i)=>[String(i),l]))}
+    {opt("arr",t.arrived,WalkIcon,[["",t.choose],...t.arrivedOpts.map((l,i)=>[String(i),l] as [string,string])])}
     <div className={s.row}>{fld("cc",t.main,MessageIcon)}{fld("since",t.since,History)}</div>
     <div className={s.row}>
      {dangerField}

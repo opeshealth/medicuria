@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import { AppText } from '../../../components';
 import { useA11y } from '../../../a11y/A11yProvider';
 import { space } from '../../../theme';
+import { useModulesOff } from '../../../medicuria/modulesOff';
 import { useLayout } from '../../layout';
 import { Figures, Note, Pill } from '../../parts';
 import { tr } from '../../spec';
@@ -18,6 +19,7 @@ export function Attendance({ ctx, title }: { ctx: Ctx; title: string }) {
   const { palette } = useA11y();
   const { wide } = useLayout();
   const router = useRouter();
+  const gate = !useModulesOff().includes('M24');
   const fr = ctx.lang === 'fr';
   const month = useLoad(`attendance:${ctx.lang}`, () => attendance(ctx), fr);
   const asked = useLoad(`attendance-asked:${ctx.lang}`, () => attendanceRequests(ctx), fr);
@@ -57,7 +59,7 @@ export function Attendance({ ctx, title }: { ctx: Ctx; title: string }) {
       {problem(month)}
       {month.data ? <Figures items={month.data.figures} /> : null}
       <ButtonGrid wide items={[
-        { label: fr ? 'Pointer' : 'Check in/out', icon: 'checkIn', go: true, onPress: go('/(staff)/gate-attendance') },
+        ...(gate ? [{ label: fr ? 'Pointer' : 'Check in/out', icon: 'checkIn' as const, go: true, onPress: go('/(staff)/gate-attendance') }] : []),
         { label: fr ? 'Expliquer un jour' : 'Explain a day', icon: 'edit', onPress: to('/(staff)/desk/form', 'Explain a day or a missed badge') },
         { label: fr ? 'Imprimer le relevé' : 'Print statement', icon: 'records', onPress: to('/(staff)/desk/doc', 'Preview and print statement') },
         { label: fr ? 'Mes gardes' : 'My shifts', icon: 'calendar', onPress: go('/(staff)/desk/w-my-shifts') },

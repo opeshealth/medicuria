@@ -97,6 +97,10 @@ public final class OperationalRules {
  }
  /** The reason of a purchase decision is written by the person who decides, with the decision: the person who asks cannot fill it in. */
  static void noteOnlyWithDecision(String module,String action,Map<String,Object> sent){
+  // Why an unfit vehicle leaves in an emergency is written by the person who sends it, with the departure: never beforehand by somebody else.
+  if(module.equals("M25")&&sent.containsKey("vehicleOverrideReason")&&(!action.equals("DISPATCH")
+    ||!(sent.get("vehicleOverrideReason") instanceof String why)||why.strip().length()<3||why.length()>500))
+   throw new WorkflowViolation("invalid_vehicle_reason");
   if(!module.equals("M21")||!sent.containsKey("decisionNote"))return;
   if(!Set.of("APPROVE","REJECT").contains(action)||!(sent.get("decisionNote") instanceof String s)||s.isBlank()||s.length()>500)
    throw new WorkflowViolation("invalid_decision_note");

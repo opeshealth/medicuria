@@ -8,8 +8,8 @@ const en = {
   substance: 'Substance (as named by the patient or record)', type: 'Type', category: 'Category', criticality: 'Criticality', verification: 'Verification', clinical: 'Clinical status',
   source: 'Source', reason: 'Reason', reasonNeeded: 'Choose a reason.', substanceNeeded: 'Name the substance.', saved: 'Saved.', replay: 'Already saved.',
   correcting: 'Correcting', coded: 'Coded substance: the code is kept.', disposition: 'Decision for each entry', context: 'When', declared: 'Patient’s allergy status after review',
-  submitRecon: 'Submit for checking', openRecon: 'Reconciliation waiting for a second person', confirm: 'Confirm', reject: 'Reject', withdraw: 'Withdraw',
-  preparedAt: 'Prepared', status: 'Status', checkerNote: 'A different person must confirm; the service refuses the preparer.',
+  submitRecon: 'Submit for checking', openRecon: 'List check waiting for confirmation', confirm: 'Confirm', reject: 'Reject', withdraw: 'Withdraw',
+  preparedAt: 'Prepared', status: 'Status', checkerNote: 'The list changes only when the check is confirmed. You may confirm your own, unless your hospital asks for a second person.',
   v: {
     allergy: 'Allergy', intolerance: 'Intolerance', medication: 'Medicine', food: 'Food', environment: 'Environment', biologic: 'Biologic',
     low: 'Low', high: 'High', 'unable-to-assess': 'Unable to assess', unconfirmed: 'Unconfirmed', presumed: 'Presumed', confirmed: 'Confirmed', refuted: 'Refuted', 'entered-in-error': 'Entered in error',
@@ -29,8 +29,8 @@ const fr: AllergyText = {
   substance: 'Substance (telle que nommée par le patient ou le dossier)', type: 'Type', category: 'Catégorie', criticality: 'Criticité', verification: 'Vérification', clinical: 'Statut clinique',
   source: 'Source', reason: 'Motif', reasonNeeded: 'Choisissez un motif.', substanceNeeded: 'Indiquez la substance.', saved: 'Enregistré.', replay: 'Déjà enregistré.',
   correcting: 'Correction de', coded: 'Substance codée : le code est conservé.', disposition: 'Décision pour chaque entrée', context: 'Moment', declared: 'Statut allergique après revue',
-  submitRecon: 'Soumettre pour vérification', openRecon: 'Rapprochement en attente d’une seconde personne', confirm: 'Confirmer', reject: 'Rejeter', withdraw: 'Retirer',
-  preparedAt: 'Préparé', status: 'Statut', checkerNote: 'Une autre personne doit confirmer ; le service refuse le préparateur.',
+  submitRecon: 'Soumettre pour vérification', openRecon: 'Rapprochement en attente de confirmation', confirm: 'Confirmer', reject: 'Rejeter', withdraw: 'Retirer',
+  preparedAt: 'Préparé', status: 'Statut', checkerNote: 'La liste ne change qu’une fois le rapprochement confirmé. Vous pouvez confirmer le vôtre, sauf si votre hôpital demande une deuxième personne.',
   v: {
     allergy: 'Allergie', intolerance: 'Intolérance', medication: 'Médicament', food: 'Aliment', environment: 'Environnement', biologic: 'Biologique',
     low: 'Faible', high: 'Élevée', 'unable-to-assess': 'Impossible à évaluer', unconfirmed: 'Non confirmée', presumed: 'Présumée', confirmed: 'Confirmée', refuted: 'Réfutée', 'entered-in-error': 'Saisie par erreur',

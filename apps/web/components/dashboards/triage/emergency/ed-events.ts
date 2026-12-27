@@ -136,8 +136,8 @@ type Bi=[string,string];
 export const STAGE_WORDS:Record<string,Bi>={TREATMENT:["In treatment","En soins"],OBSERVATION:["In observation","En observation"],LEAVING:["Leaving: to confirm","Sortie à confirmer"]};
 export const OUTCOME_WORDS:Record<string,Bi>={DISCHARGED:["Discharged home","Sortie à domicile"],ADMITTED:["Admitted","Hospitalisé"],TRANSFERRED:["Transferred","Transféré"],
  DECEASED:["Died","Décédé"],DEAD_ON_ARRIVAL:["Brought in dead","Arrivé décédé"],LEFT_AGAINST_ADVICE:["Left against advice","Sortie contre avis médical"],LEFT_UNSEEN:["Left before being seen","Parti avant d’être vu"],ABSCONDED:["Left without notice","Parti sans prévenir"]};
-export const MODE_WORDS:Record<string,Bi>={WALK_IN:["Walk-in","À pied"],AMBULANCE:["Ambulance","Ambulance"],PRIVATE_VEHICLE:["Private vehicle","Véhicule privé"],
- POLICE:["Police","Police"],REFERRAL:["Referral","Référence"],OTHER:["Other","Autre"]};
+export const MODE_WORDS:Record<string,Bi>={WALK_IN:["Walk-in","Sans rendez-vous"],AMBULANCE:["Ambulance","Ambulance"],PRIVATE_VEHICLE:["Private vehicle","Véhicule privé"],
+ POLICE:["Police","Police"],REFERRAL:["Referral","Référence"],TRANSFER:["Transfer","Transfert"],APPOINTMENT:["Appointment","Rendez-vous"],OTHER:["Other","Autre"]};
 export const KIND_WORDS:Record<EdEvent["kind"],Bi>={ARRIVAL_MODE:["Arrival mode","Mode d’arrivée"],STAGE:["Moved","Déplacé"],OBS_BED:["Observation bed","Lit d’observation"],
  OBS_REVIEW:["Observation review","Revue d’observation"],OUTCOME:["Outcome","Issue"],DOCUMENT:["Document","Document"],CARE_NOTE:["Care note","Note de soins"],ESCALATION:["Escalation","Signalement"],SECOND_OPINION:["Second opinion on priority","Second avis sur la priorité"],OUTCOME_CONFIRMED:["Outcome confirmed","Issue confirmée"],
  HANDOVER_SENT:["Handover sent","Transmission envoyée"],HANDOVER_ACCEPTED:["Handover accepted","Transmission acceptée"],MORTUARY_SENT:["Sent to mortuary","Envoyé à la morgue"],POLICE_CASE:["Police case","Cas de police"]};

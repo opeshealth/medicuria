@@ -22,10 +22,13 @@ import {OPTION_SOURCES,toOptions,type Opt} from "./stock-form-options";
 import {listRows} from "./stock-lists";
 import {payingDepartments} from "./OrderSentButton";
 import {askedAmount,quoteWords,whyNotOrdered,type AskedFor} from "./order-sent";
+import {officeRefusal} from "../../lib/stock-requests/labels";
 import {getRequestUnits} from "../../lib/stock-requests/api";
 import {STOCK_CLASSES,supplierNeedsRegistration,supplierOmit,supplierStatusStep} from "./stock-lifecycle";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import {RULE_SETTINGS,ruleChanges,type RuleSetting} from "./stock-rules";
+import {useStockRuleOff} from "./StockOfficeShared";
+import {amountText,useCurrencyNames} from "../../lib/currency-names";
 
 type Lang="en"|"fr";
 /** Page forms the page already records through its connected register form (StockDrawnPages FORMS): kept there, not repeated. */
@@ -171,7 +174,7 @@ const WIRE_MSG:Record<string,[string,string]>={department_not_found:["Choose the
  recall_already_open:["This batch is already held.","Ce lot est déjà bloqué."],subject_required:["Pick the record from the list.","Choisissez l’élément dans la liste."],
  witness_required:["Pick the witness from the staff list.","Choisissez le témoin dans la liste du personnel."],witness_not_staff:["The witness must be staff of this facility.","Le témoin doit faire partie du personnel de cet établissement."],
  fields_required:["Fill in the required fields.","Renseignez les champs obligatoires."],select_row_first:["Select a row in the list first.","Sélectionnez d’abord une ligne de la liste."],answer_unread:["We could not read the answer. Press again, it is saved once.","Nous n’avons pas pu lire la réponse. Appuyez à nouveau, l’enregistrement ne se fait qu’une fois."],operations_unavailable:["The service could not be reached. Nothing was saved.","Le service est injoignable. Rien n’a été enregistré."]};
-const wireSay=(c:string,fr:boolean)=>{const m=WIRE_MSG[c];return m?(fr?m[1]:m[0]):(fr?"Refusé : ":"Refused: ")+c;};
+const wireSay=(c:string,fr:boolean)=>{const m=WIRE_MSG[c];return m?(fr?m[1]:m[0]):officeRefusal(fr?"fr":"en",c);};
 
 /** Drawn page buttons that open no form in the drawing; each runs its service step (StockStepActions). */
 const PAGE_STEPS:Record<string,[string,string][]>={"ward-par-levels":[["Request what is below par","Demander ce qui est sous le niveau"]],reorder:[["Create requisition for all","Créer une demande d’achat pour tout"]],
@@ -210,13 +213,15 @@ export function StockFormButton({page,id,lang,label,primary,row,refText,onSaved,
 
 /** Steps of one supplier that fit its state (drawing 7): approve, confirm or refuse, edit, documents, and suspension or reinstatement on request. */
 export function SupplierSteps({row,lang,onSaved}:{row:WireRow;lang:Lang;onSaved?:()=>void}){
+ /** The hospital lets one person ask for and confirm a supplier decision: no other person is announced. */
+ const alone=useStockRuleOff("supplier_approval_needs_second_person","M21"),by=alone?(lang==="fr"?"à confirmer":"still to be confirmed"):lang==="fr"?"à confirmer par une autre personne":"another person must confirm";
  const fr=lang==="fr",name=String(row.title??""),step=supplierStatusStep(row),unregistered=supplierNeedsRegistration(row),orders=Number(row.openOrders??0);
  const ask=step==="reinstate"?(fr?"Demander la réintégration":"Request reinstatement"):(fr?"Demander la suspension":"Request suspension");
- return <>{row.statusRequested?<p role="status">{(row.statusRequested==="SUPPLIER_SUSPENDED"?(fr?"Suspension demandée, à confirmer par une autre personne. Motif : ":"Suspension requested, another person must confirm. Reason: ")
-   :(fr?"Réintégration demandée, à confirmer par une autre personne. Motif : ":"Reinstatement requested, another person must confirm. Reason: "))+String(row.statusReason??"")}</p>
+ return <>{row.statusRequested?<p role="status">{(row.statusRequested==="SUPPLIER_SUSPENDED"?(fr?"Suspension demandée, ":"Suspension requested, ")+by+(fr?". Motif : ":". Reason: ")
+   :(fr?"Réintégration demandée, ":"Reinstatement requested, ")+by+(fr?". Motif : ":". Reason: "))+String(row.statusReason??"")}</p>
    :row.status==="SUPPLIER_SUSPENDED"&&row.statusReason?<p>{(fr?"Suspendu. Motif : ":"Suspended. Reason: ")+String(row.statusReason)}</p>:null}
   {step==="suspend"&&orders>0&&<p>{fr?`${orders} commande(s) en cours chez ce fournisseur : elles restent à recevoir ou à annuler.`:`${orders} open order(s) with this supplier: still to be received or cancelled.`}</p>}
-  {unregistered&&<><p>{fr?"Pas encore enregistré : enregistrez ce fournisseur, puis une autre personne l’approuve. Ensuite on peut lui commander.":"Not registered yet: register this supplier, then another person approves it. After that it can be ordered from."}</p>
+  {unregistered&&<><p>{alone?(fr?"Pas encore enregistré : enregistrez ce fournisseur, puis approuvez-le. Ensuite on peut lui commander.":"Not registered yet: register this supplier, then approve it. After that it can be ordered from."):fr?"Pas encore enregistré : enregistrez ce fournisseur, puis une autre personne l’approuve. Ensuite on peut lui commander.":"Not registered yet: register this supplier, then another person approves it. After that it can be ordered from."}</p>
    <Dw7><div className="cx-acts"><StockFormButton page="suppliers" id="listedsup" lang={lang} primary label={fr?"Enregistrer ce fournisseur":"Register this supplier"} title={(fr?"Enregistrer : ":"Register: ")+name} row={row} refText={name} onSaved={onSaved}/></div></Dw7></>}
   <StockFormBar page="suppliers" lang={lang} record row={row} refText={name} omit={supplierOmit(row)} onSaved={onSaved}/>
   {step&&<Dw7><div className="cx-acts"><StockFormButton page="suppliers" id="supst" lang={lang} label={ask} title={ask+" : "+name} row={row} refText={name} onSaved={onSaved}/></div></Dw7>}</>;
@@ -239,7 +244,7 @@ function QuoteRows({itemId,lang,row}:{itemId:string;lang:Lang;row:WireRow}){
  const form=(STOCK_FORMS.quotations??[]).find(f=>f.id==="choose");
  if(!rows||!form||asked===undefined)return null;
  // The amount the order must keep stands beside every price, so nobody learns only at "Mark sent" that a quotation cannot be ordered.
- const money=(n:number|null,c?:unknown)=>n===null?"—":n.toLocaleString(fr?"fr-FR":"en-GB")+" "+String(c??"").trim(),limit=askedAmount(asked);
+ const money=(n:number|null,c?:unknown)=>amountText(n,c,fr?"fr":"en"),limit=askedAmount(asked);
  const verdicts=rows.map(q=>whyNotOrdered(q,asked)),noneFits=rows.length>0&&verdicts.every(v=>v!==null&&v!==""),otherPrice=verdicts.includes("amount");
  const amountName=asked?.status==="DRAFT"||asked?.status==="SUBMITTED"?(fr?"Montant demandé":"Requested amount"):(fr?"Montant approuvé":"Approved amount");
  return <section aria-label={fr?"Comparaison des devis":"Quotation comparison"}>
@@ -247,7 +252,7 @@ function QuoteRows({itemId,lang,row}:{itemId:string;lang:Lang;row:WireRow}){
   <table className="list-rows"><caption>{fr?"Comparaison des devis":"Quotation comparison"}</caption>
    <thead><tr><th scope="col">{fr?"Fournisseur":"Supplier"}</th><th scope="col">{fr?"Total":"Total"}</th>{limit!==null&&<th scope="col">{amountName}</th>}<th scope="col">{fr?"Valable jusqu’au":"Valid until"}</th><th scope="col"><span className="visually-hidden">{fr?"Action":"Action"}</span></th></tr></thead>
    <tbody>{rows.map(q=>{const sup=String(q.supplier_ref??"");return <tr key={sup+String(q.quote_ref??"")}>
-    <td>{names[sup]??(fr?"Fournisseur non nommé":"Supplier not named")}</td><td>{typeof q.amount_minor==="number"?q.amount_minor.toLocaleString(fr?"fr-FR":"en-GB")+" "+(q.currency??""):"—"}</td>
+    <td>{names[sup]??(fr?"Fournisseur non nommé":"Supplier not named")}</td><td>{money(typeof q.amount_minor==="number"?q.amount_minor:null,q.currency)}</td>
     {limit!==null&&<td>{money(limit,asked?.fields?.currency)}</td>}
     <td>{dayWords(q.valid_until,fr)}</td>
     <td>{quoteWords(q,asked,fr)&&<p style={{margin:"0 0 4px"}}>{quoteWords(q,asked,fr)}</p>}<button type="button" className="button-secondary b" disabled={q.expired===true||!!whyNotOrdered(q,asked)} onClick={()=>setPick(sup)}><Check aria-hidden="true" strokeWidth={2}/>{/* The supplier stands in the same row: the button says the act alone, never the "{ref}" of the drawing. */}<span>{(fr?form.fr:form.en).replace("{ref}","").trim()}</span></button></td></tr>;})}</tbody>

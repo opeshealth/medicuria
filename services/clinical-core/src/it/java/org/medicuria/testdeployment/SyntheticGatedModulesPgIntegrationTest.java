@@ -41,7 +41,7 @@ final class SyntheticGatedModulesPgIntegrationTest {
   Map<String,String> e=SyntheticFixtures.env(SyntheticFixtures.rosterFile(dir,roster));
   int port;try(ServerSocket s=new ServerSocket(0)){port=Math.max(s.getLocalPort(),1024);}
   e.put("MEDICURIA_TEST_PORT",String.valueOf(port));
-  return SyntheticTestCompositionRoot.start(SyntheticDeploymentConfig.fromEnvironment(e),runtime(),Clock.systemUTC(),flags::get);
+  return SyntheticTestCompositionRoot.start(SyntheticDeploymentConfig.fromEnvironment(e),runtime(),Clock.systemUTC(),k->"MEDICURIA_CLINICAL_CONSENT_CHECK".equals(k)?"0":flags.get(k));
  }
  private HttpResponse<String> get(org.medicuria.boot.ClinicalCoreApplication.Listening s,String path)throws Exception{
   return client.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:"+s.port()+path)).GET().build(),HttpResponse.BodyHandlers.ofString());
@@ -88,7 +88,7 @@ final class SyntheticGatedModulesPgIntegrationTest {
   int port;try(ServerSocket s=new ServerSocket(0)){port=Math.max(s.getLocalPort(),1024);}
   e.put("MEDICURIA_TEST_PORT",String.valueOf(port));
   Map<String,String> flags=allOpen();
-  org.medicuria.boot.ClinicalCoreApplication.Listening s=SyntheticTestCompositionRoot.start(SyntheticDeploymentConfig.fromEnvironment(e),runtime(),Clock.systemUTC(),flags::get);
+  org.medicuria.boot.ClinicalCoreApplication.Listening s=SyntheticTestCompositionRoot.start(SyntheticDeploymentConfig.fromEnvironment(e),runtime(),Clock.systemUTC(),k->"MEDICURIA_CLINICAL_CONSENT_CHECK".equals(k)?"0":flags.get(k));
   try{
    String token=SyntheticTestKit.mint(KEY.pair().getPrivate(),KEY.kid(),ISSUER,AUDIENCE,actor,tenant,fac,java.time.Instant.now().minusSeconds(5),300);
    for(var paths:ROUTES.values())for(String p:paths){

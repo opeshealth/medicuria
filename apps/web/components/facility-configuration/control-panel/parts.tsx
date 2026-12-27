@@ -5,6 +5,8 @@ import type {ComponentType,ReactNode} from "react";
 import {Lock} from "lucide-react";
 import {InFrontDialog} from "../../dashboards/kit";
 import type {Locale} from "../text";
+import {sectionHelp} from "../../../lib/facility-configuration/setting-help";
+import {Explain,FieldHelp} from "../Explain";
 import styles from "./control-panel.module.css";
 
 export {styles};
@@ -15,9 +17,9 @@ export type PanelProps={locale:Locale;go:(section:string,area?:string)=>void};
 /** Two languages in one place: tr("English","Français"). */
 export const words=(locale:Locale)=>(en:string,fr:string)=>locale==="fr"?fr:en;
 
-/** Title, one line and the buttons of a section. */
-export function Head({title,note,children}:{title:string;note?:string;children?:ReactNode}){
- return <div className={styles.sh}><div><h2 id="m29-section-title">{title}</h2>{note&&<p>{note}</p>}</div>{children}</div>;
+/** Title with its "?" (`about`: its words in setting-help.ts), one line and the buttons of a section. */
+export function Head({title,note,about,locale,children}:{title:string;note?:string;about:string;locale:Locale;children?:ReactNode}){
+ return <div className={styles.sh}><div><div className={styles.headline}><h2 id="m29-section-title">{title}</h2><Explain name={title} lead={sectionHelp(about,locale)} locale={locale}/></div>{note&&<p>{note}</p>}</div>{children}</div>;
 }
 /** A state in words; the colour only supports the word. */
 export function Pill({tone,icon:I,children}:{tone:Tone;icon?:Icon;children:ReactNode}){
@@ -33,10 +35,11 @@ export function Tile({icon:I,label,value,note,tone="off",onOpen,locale}:{icon:Ic
 /** A share of a whole, as a bar with its words. */
 export function Meter({icon:I,label,value,note,percent}:{icon:Icon;label:string;value:string|null;note?:string;percent:number|null}){
  return <div className={styles.card+" "+styles.gg}><h3><I aria-hidden="true"/>{label}</h3><b>{value??"—"}</b>
-  {percent!==null&&<div className={styles.meter} aria-hidden="true"><i style={{width:Math.max(0,Math.min(100,percent))+"%"}}/></div>}{note&&<small>{note}</small>}</div>;
+  {percent!==null&&<div className={styles.meter} aria-hidden="true"><i style={{width:Math.max(0,Math.min(100,percent))+"%"}}/></div>}{note&&<small className={styles.note}>{note}</small>}</div>;
 }
-export function Card({icon:I,title,children}:{icon?:Icon;title:string;children:ReactNode}){
- return <section className={styles.card} aria-label={title}><h3>{I&&<I aria-hidden="true"/>}{title}</h3>{children}</section>;
+/** `help`: the words of its "?" in form-help.ts, for a card that shows a rule. */
+export function Card({icon:I,title,help,locale="en",children}:{icon?:Icon;title:string;help?:string;locale?:Locale;children:ReactNode}){
+ return <section className={styles.card} aria-label={title}><div className={styles.cardHead}><h3>{I&&<I aria-hidden="true"/>}{title}</h3>{help&&<FieldHelp id={help} name={title} locale={locale}/>}</div>{children}</section>;
 }
 /** Which rows to show, each choice with its count. */
 export function Chips<K extends string>({label,value,choices,onChange}:{label:string;value:K;choices:{id:K;name:string;count?:number}[];onChange:(id:K)=>void}){

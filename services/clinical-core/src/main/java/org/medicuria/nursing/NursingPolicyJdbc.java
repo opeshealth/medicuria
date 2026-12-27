@@ -5,7 +5,10 @@ import java.time.Instant;
 import java.util.*;
 import org.medicuria.facility.BedOccupancyJdbc;
 import org.medicuria.nursing.NursingDb.Refused;
+import org.medicuria.safety.SafetyAudit;
 import org.medicuria.security.TrustedAccessContext;
+import org.medicuria.workflowrules.WorkflowRule;
+import org.medicuria.workflowrules.WorkflowRules;
 
 /**
  * M10 governed task-policy store (V080). EMPTY BY DEFAULT: no category, grace, criticality, escalation delay or verification mark is shipped.
@@ -62,12 +65,14 @@ public final class NursingPolicyJdbc {
     try(ResultSet r=s.executeQuery()){if(!r.next())throw new Refused("not_found");status=r.getString(1);proposer=r.getObject(2,UUID.class);system=r.getString(3);code=r.getString(4);}
    }
    if(!"PROPOSED".equals(status))throw new Refused("policy_not_proposed");
-   if(proposer.equals(a.actorId()))throw new Refused("maker_checker_violation");
+   boolean alone=proposer.equals(a.actorId());
+   if(alone&&WorkflowRules.on(c,a,WorkflowRule.NURSING_TASK_RULES_SECOND_PERSON))throw new Refused("maker_checker_violation");
    if(activate){
     NursingDb.exec(c,"UPDATE nursing_task_policies SET status='RETIRED',retired_by=?,retired_at=? WHERE category_system=? AND category_code=? AND status='ACTIVE'",a.actorId(),now,system,code);
    }
    if(NursingDb.exec(c,"UPDATE nursing_task_policies SET status=?,reviewed_by=?,reviewed_at=?,review_note=? WHERE policy_id=? AND status='PROPOSED'",activate?"ACTIVE":"REJECTED",a.actorId(),now,note==null?null:note.strip(),policyId)!=1)throw new Refused("policy_not_proposed");
    NursingDb.outbox(c,a,"nursing_policy",policyId,2,activate?"nursing_policy.activated":"nursing_policy.rejected",UUID.randomUUID(),authRef,null);
+   if(alone)SafetyAudit.record(c,a,null,"M10","settings.task_rule_one_person",null,authRef,"OK",null);
    return null;
   });
  }

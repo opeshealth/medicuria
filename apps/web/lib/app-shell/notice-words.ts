@@ -31,9 +31,13 @@ const LABELS:[RegExp,string,string][]=([["Reason / Motif","Reason","Motif"],["Du
  ["Price asked, in the smallest unit of the currency / Prix demandé, dans la plus petite unité de la monnaie","Price asked, in the smallest unit of the currency","Prix demandé, dans la plus petite unité de la monnaie"]
  ] as const).map(([both,en,fr])=>[new RegExp("(^|· |\\. |\\n)"+both+" ?: ","g"),"$1"+en+": ","$1"+fr+" : "]);
 /** The same for a number or dates that follow without a colon. */
-const LEADS:[RegExp,string,string][]=[[/^Stock request \/ Demande de stock /,"Stock request ","Demande de stock "],[/^From \/ Du (\S.*?) to \/ au /,"From $1 to ","Du $1 au "]];
+const LEADS:[RegExp,string,string][]=[[/^Stock request \/ Demande de stock /,"Stock request ","Demande de stock "],[/^Laboratory analyser fault: /,"Laboratory analyser fault: ","Panne d’un automate du laboratoire : "],[/^Laboratory analyser out of service: /,"Laboratory analyser out of service: ","Automate du laboratoire hors service : "],
+ [/^From \/ Du (\S.*?) to \/ au /,"From $1 to ","Du $1 au "]];
 /** Notices that were written in English only; those already stored are read in French too. */
 const ENGLISH_ONLY:Record<string,string>={"Critical observation awaiting acknowledgement":"Constantes vitales critiques en attente d’accusé de réception",
+ "Critical laboratory result, not yet validated":"Résultat critique du laboratoire, pas encore validé","Critical laboratory result awaiting acknowledgement":"Résultat critique du laboratoire en attente d’accusé de réception",
+ "Critical laboratory result escalated":"Résultat critique du laboratoire sans accusé de réception : transmis plus haut","Laboratory request returned to you":"Demande de laboratoire qui vous est renvoyée",
+ "Laboratory sample rejected, a new sample is needed":"Échantillon rejeté par le laboratoire : un nouveau prélèvement est nécessaire",
  "Messages to another service were not delivered":"Des messages vers un autre service n’ont pas été remis","Messages to another service are late":"Des messages vers un autre service sont en retard"};
 /** "English / Français" → the reader's half. Anything that is not exactly such a pair is given back whole. */
 function half(x:string,fr:boolean):string{
@@ -41,6 +45,8 @@ function half(x:string,fr:boolean):string{
  const end=/^(.* \/ .*) \(([^()]* \/ [^()]*)\)$/.exec(x);
  if(end)return half(end[1],fr)+" ("+half(end[2],fr)+")";
  const p=x.split(" / ");
+ // Reminders stored before 27 December 2026 say "Référence" for a referral; every page says "Orientation".
+ if(fr&&p[1]==="Référence en attente de réponse")return "Orientation en attente de réponse";
  return p.length===2&&FRENCH.test(p[1])?p[fr?1:0]:x;
 }
 /** Two languages one under the other: the decision notices ("Your request was ...\nVotre demande a été ...") and two plain lines. */

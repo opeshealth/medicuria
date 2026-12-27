@@ -30,7 +30,7 @@ import {uuidV4} from "../../../../lib/uuid";
 import {activeCodes,type GovernedCode} from "../../../../lib/registry/attributes";
 import {DOCUMENT_TEXT,NO_DOCUMENT,STANDARD_DOCUMENT_TYPES,documentBody,documentProblem,documentRefusal,isDocument,problemText} from "../../../../lib/registry/identity-document";
 import {useReceptionSettings} from "../../office/reception-kit";
-import {showTime} from "../../../../lib/facility-profile";
+import {facilityToday,showTime} from "../../../../lib/facility-profile";
 import {PatientPicker} from "../../../shared-pickers/pickers";
 import {PatientTaskLink} from "../../../encounters/PatientTaskLink";
 import {Acts,Btn,Drawer,Field,cx,type Lang} from "./Kit";
@@ -155,14 +155,14 @@ type Dup=null|"checking"|"failed"|"noName"|{patientId:string;name:string|null;do
  * provisional. */
 export function RegisterDrawer({lang,onClose,onDone}:{lang:Lang;onClose:()=>void;onDone:(m:string)=>void}){
  const t:W=T[lang];
- const [v,setV]=useState({name:"",birth:"KNOWN" as "KNOWN"|"ESTIMATED_AGE"|"UNKNOWN",dob:"",age:"",sex:"" as ""|"male"|"female",language:lang as string,cleared:false});
+ const [v,setV]=useState({name:"",birth:"KNOWN" as "KNOWN"|"ESTIMATED_AGE"|"UNKNOWN",dob:"",age:"",sex:"" as ""|"male"|"female",language:"",cleared:false});
  const [unknown,setUnknown]=useState(false);
  const [dup,setDup]=useState<Dup>(null),[errors,setErrors]=useState<Record<string,string>>({}),[busy,setBusy]=useState(false),[failure,setFailure]=useState(""),[done,setDone]=useState<string|null>(null);
  /** Registered as unknown, but the reason is not recorded yet: the patient and the one command id of that reason. */
  const [owed,setOwed]=useState<{patientId:string;commandId:string}|null>(null);
  const run=useRef(0),command=useRef<{key:string;id:string}|null>(null);
  // The identity document: the type is compulsory (hospital setting), except for an unknown patient, whose document is completed later.
- const {identityDocumentRequired}=useReceptionSettings();
+ const {identityDocumentRequired,registrationLanguage}=useReceptionSettings();
  const [idDoc,setIdDoc]=useState({type:"",number:"",issuer:""}),[types,setTypes]=useState<readonly Pick<GovernedCode,"code"|"labelEn"|"labelFr"|"issuerRequired">[]>(STANDARD_DOCUMENT_TYPES);
  useEffect(()=>{let live=true;void bff<{items:GovernedCode[]}>("registry","GET","attribute-codes").then(r=>{const own=r.ok&&Array.isArray(r.data?.items)?activeCodes(r.data.items,"IDENTIFIER"):[];if(live&&own.length)setTypes(own);});return()=>{live=false;};},[]);
  const docLater=unknown||!v.name.trim()?"UNKNOWN_PATIENT" as const:null,docRequired=identityDocumentRequired&&!docLater,issuerNeeded=!!types.find(x=>x.code===idDoc.type)?.issuerRequired;
@@ -181,7 +181,7 @@ export function RegisterDrawer({lang,onClose,onDone}:{lang:Lang;onClose:()=>void
   const found=await Promise.all(r.data.items.slice(0,10).map(async h=>{const d=await bff<{legalName:string|null;dateOfBirth:string|null}>("registry","GET","read/"+h.patientId);
    return {patientId:h.patientId,name:d.ok?d.data.legalName:null,dob:d.ok?d.data.dateOfBirth:null};}));
   if(n===run.current)setDup(found);};
- const today=new Date().toLocaleDateString("en-CA");
+ const today=facilityToday();
  const send=async()=>{
   const e:Record<string,string>={};
   if(v.birth==="KNOWN"&&(!/^\d{4}-\d{2}-\d{2}$/.test(v.dob)||v.dob>today))e.dob=v.dob?t.badDate:t.required;
@@ -191,7 +191,7 @@ export function RegisterDrawer({lang,onClose,onDone}:{lang:Lang;onClose:()=>void
   setErrors(e);if(Object.keys(e).length||(!unknown&&(!Array.isArray(dup)||!v.cleared)))return;
   // Unknown emergency patient: no name to compare, so there is no duplicate search; the record is marked provisional below and reconciled later.
   const payload={legalName:unknown?null:v.name.trim()||null,dateOfBirth:v.birth==="KNOWN"?v.dob:null,estimatedAgeYears:v.birth==="ESTIMATED_AGE"?Number(v.age):null,
-   birthInformation:unknown?"UNKNOWN":v.birth,language:v.language,administrativeSex:v.sex,duplicateReviewCleared:unknown?true:v.cleared,...documentBody(idDoc,docLater)};
+   birthInformation:unknown?"UNKNOWN":v.birth,language:v.language||registrationLanguage,administrativeSex:v.sex,duplicateReviewCleared:unknown?true:v.cleared,...documentBody(idDoc,docLater)};
   const key=JSON.stringify(payload);if(command.current?.key!==key)command.current={key,id:uuidV4()};
   setBusy(true);setFailure("");
   const r=await bff<{patientId:string}>("registry","POST","register",{body:{commandId:command.current.id,...payload}});
@@ -223,7 +223,7 @@ export function RegisterDrawer({lang,onClose,onDone}:{lang:Lang;onClose:()=>void
    {v.birth==="UNKNOWN"&&<div/>}
    <Field label={t.sex+" *"} id="pa-r-sex"><select id="pa-r-sex" className={cx.in} value={v.sex} onChange={e=>set("sex")(e.target.value as typeof v.sex)}>
     <option value="">{t.choose}</option><option value="male">{t.male}</option><option value="female">{t.female}</option></select><Err text={errors.sex}/></Field>
-   <Field label={t.language+" *"} id="pa-r-lang"><select id="pa-r-lang" className={cx.in} value={v.language} onChange={e=>set("language")(e.target.value)}>
+   <Field label={t.language+" *"} id="pa-r-lang"><select id="pa-r-lang" className={cx.in} value={v.language||registrationLanguage} onChange={e=>set("language")(e.target.value)}>
     <option value="en">{t.english}</option><option value="fr">{t.french}</option></select></Field>
    <Field label={t.idType+(docRequired?" *":"")} id="pa-r-idtype"><select id="pa-r-idtype" className={cx.in} value={idDoc.type} aria-required={docRequired} onChange={e=>setDoc("type")(e.target.value)}>
     <option value="">{t.choose}</option><option value={NO_DOCUMENT}>{DOCUMENT_TEXT[lang].none}</option>{types.map(x=><option key={x.code} value={x.code}>{lang==="fr"?x.labelFr:x.labelEn}</option>)}</select><Err text={errors.idType}/></Field>

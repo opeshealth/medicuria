@@ -154,7 +154,7 @@ async function caseCall(path:string,payload?:Record<string,unknown>):Promise<Cas
   if(res.ok)return {ok:true,data:body};
   const error=body&&typeof body==="object"&&"error" in body?str((body as Record<string,unknown>).error):"request_failed";
   // These refusals are about the vehicle or the trip, not about the person's role: the form then shows their own words.
-  return {ok:false,error,status:VEHICLE_REFUSALS.includes(error)?422:res.status};
+  return {ok:false,error,status:VEHICLE_REFUSALS.includes(error.replace(/_reason$/,""))?422:res.status};
  }catch{return {ok:false,error:"operations_unavailable",status:0};}
 }
 /** One command of a register case, whose id is kept until a definite answer, so that a retry repeats the same command. */

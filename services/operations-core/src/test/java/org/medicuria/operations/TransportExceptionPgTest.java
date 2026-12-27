@@ -57,8 +57,10 @@ final class TransportExceptionPgTest {
   return UUID.fromString(t.raiseException(a,trip,req(kind,"DELAY".equals(kind)?20:null,"Operational note for "+kind,"key-"+UUID.randomUUID())).get("exceptionId").toString());
  }
 
+ private void secondPersonForDelays(){admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M25','escalated_delay_second_person','1'::jsonb,?)",cell,facility,supervisor);}
+
  @Test void escalatedTripCanOnlyResumeAfterAnIndependentResolutionForThatEpisode(){
-  ready();var s=store();var t=svc(s);var trip=dispatched(s);
+  ready();secondPersonForDelays();var s=store();var t=svc(s);var trip=dispatched(s);
   trip=next(s,trip,"ESCALATE");
   assertEquals("ESCALATED",trip.status());
   var esc=trip;
@@ -83,6 +85,16 @@ final class TransportExceptionPgTest {
   var again=next(s,resumed,"ESCALATE");
   assertEquals("escalation_resolution_required",code(()->next(s,again,"RESUME")));
   assertEquals(2L,admin().queryForObject("SELECT count(*) FROM medicuria_operations.outbox WHERE item_id=? AND event_type IN('M25_EXCEPTION_RESOLVED','M25_EXCEPTION_DISMISSED')",Long.class,trip.id()));
+ }
+
+ /** As shipped one dispatcher raises and answers a delay, as on the drawn register; another kind of problem still needs another person. */
+ @Test void oneDispatcherAnswersADelayAsShippedAndTheHistorySaysSo(){
+  ready();var s=store();var t=svc(s);var trip=dispatched(s);
+  UUID delay=raise(t,dispatch(),trip.id(),"DELAY"),issue=raise(t,dispatch(),trip.id(),"VEHICLE_ISSUE");
+  t.resolveException(dispatch(),delay,"RESOLVED","The road is open again");
+  assertEquals(Boolean.TRUE,admin().queryForObject("SELECT single_person_allowed FROM medicuria_operations.transport_exception_resolutions WHERE exception_id=?",Boolean.class,delay));
+  assertEquals(1L,admin().queryForObject("SELECT count(*) FROM medicuria_operations.audit_events WHERE cell_id=? AND action='EXCEPTION_WITHOUT_SECOND_PERSON'",Long.class,cell));
+  assertEquals("maker_checker_denied",code(()->t.resolveException(dispatch(),issue,"RESOLVED","Closed by the same person")));
  }
 
  @Test void cancellingADispatchedTripNeedsAnIndependentlyResolvedCancellationRequestAndFreesTheVehicle(){

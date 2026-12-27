@@ -69,7 +69,7 @@ export const URGENT_LEVELS:readonly string[];
 export type Acuity="urgent"|"routine"|"unset";
 export function queueAcuity(entry:{emergency?:boolean;priorityCode?:string|null;priorityLabelEn?:string|null;priorityLabelFr?:string|null}|null|undefined):Acuity;
 export function acuityCounts(entries:{state:string;emergency?:boolean;priorityCode?:string|null;priorityLabelEn?:string|null;priorityLabelFr?:string|null}[]|undefined):Record<Acuity,number>;
-export function ticketOfEarlierDay(row:{state:string;queuedAt?:string|null;calledAt?:string|null},now:number,dayOf:(at:string|number)=>string|null):boolean;
+export function ticketOfEarlierDay(row:{state:string;queuedAt?:string|null;calledAt?:string|null},now:number,dayOf:(at:string|number)=>string|null,hours?:number):boolean;
 export function nextToAttend(rows:QueueTicket[]|undefined,old?:(row:QueueTicket)=>boolean):QueueTicket|null;
 export function consultationToResume(rows:QueueTicket[]|undefined,me:string|null|undefined):QueueTicket|null;
 export function panelOrder(workArea?:string):PanelId[];

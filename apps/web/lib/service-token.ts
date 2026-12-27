@@ -26,13 +26,16 @@ export function tokenEndpointFor(config:ReturnType<typeof opsConfig>):Promise<{t
  return value;
 }
 
-/** Exchanges the staff session token for this service's token. Never returns the session token itself. */
-export async function serviceBearer(sessionToken:string|undefined,service:ServiceName):Promise<ServiceBearer>{
+/**
+ * Exchanges the staff session token for this service's token. Never returns the session token itself.
+ * member: for the reads that need no right, only membership of the hospital (memberRead).
+ */
+export async function serviceBearer(sessionToken:string|undefined,service:ServiceName,member=false):Promise<ServiceBearer>{
  if(!sessionToken)return {ok:false,status:401,error:"identity_denied"};
  try{
   const config=opsConfig();
   if(!config.clientSecret)return {ok:false,status:503,error:"service_token_not_configured"};
   const discovery=await tokenEndpointFor(config);
-  return await exchange(sessionToken,service,{audiences:process.env,clientId:config.clientId,clientSecret:config.clientSecret,tokenEndpoint:discovery.token_endpoint,maxLoginAgeSeconds:process.env.MEDICURIA_OIDC_MAX_LOGIN_AGE_SECONDS}) as ServiceBearer;
+  return await exchange(sessionToken,service,{audiences:process.env,clientId:config.clientId,clientSecret:config.clientSecret,tokenEndpoint:discovery.token_endpoint,maxLoginAgeSeconds:process.env.MEDICURIA_OIDC_MAX_LOGIN_AGE_SECONDS,member}) as ServiceBearer;
  }catch{return {ok:false,status:503,error:"service_token_unavailable"};}
 }

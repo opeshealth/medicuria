@@ -66,7 +66,7 @@ const blood:HomeSpec={id:"M15",dw:16,role:b("Blood bank technician","Technicien 
  {id:"issue",label:b("Issue and return","Délivrance et retour"),icon:Send,target:"M15-S04",sources:["units"],
   pick:d=>d.units.filter(u=>["RESERVED","RETURNED","ISSUED"].includes(upper(u.state))).map(u=>{
    const s=upper(u.state);
-   return unit(u,s==="RESERVED"?b("Reserved","Réservée"):s==="RETURNED"?b("Returned","Retournée"):b("Issued","Délivrée"),s==="RETURNED"?"warn":"rou",s!=="ISSUED");})},
+   return unit(u,s==="RESERVED"?(u.reservation as Row|null|undefined)?.holdEnded===true?b("Reservation ended","Réservation terminée"):b("Reserved","Réservée"):s==="RETURNED"?b("Returned","Retournée"):b("Issued","Délivrée"),s==="RETURNED"||s==="RESERVED"&&(u.reservation as Row|null|undefined)?.holdEnded===true?"warn":"rou",s!=="ISSUED");})},
  {id:"reactions",label:b("Transfusion reactions","Réactions transfusionnelles"),icon:TriangleAlert,target:"/workforce/blood-bank/transfusion-reactions",sources:["reactions"],
   pick:d=>d.reactions.map(r=>{
    const grave=["LIFE_THREATENING","DEATH"].includes(upper(r.severity));

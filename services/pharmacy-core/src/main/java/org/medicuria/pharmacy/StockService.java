@@ -49,8 +49,8 @@ public class StockService {
   if(quarantinePlaces().contains(destination))return;
   throw new Violation("RECALLED".equals(b.get("status"))?"batch_recalled":"ACTIVE".equals(b.get("status"))?"batch_expired":"batch_quarantined");
  }
- private final Db db;private final MedicineList medicines;
- public StockService(Db db,org.springframework.beans.factory.ObjectProvider<MedicineList> medicines){this.db=db;this.medicines=medicines.getIfAvailable(()->MedicineList.NONE);}
+ private final Db db;private final MedicineList medicines;private final SecondPersonService people;
+ public StockService(Db db,org.springframework.beans.factory.ObjectProvider<MedicineList> medicines,SecondPersonService people){this.people=people;this.db=db;this.medicines=medicines.getIfAvailable(()->MedicineList.NONE);}
 
  /**
   * Registers a batch under the medicines-list entry in force, the code prescriptions carry. A product code is turned into that entry here; one that names
@@ -88,20 +88,21 @@ public class StockService {
   });
  }
 
- /** Returns a batch to use: must be a different person from the one who quarantined it. The reason is kept on the batch and in the audit record. */
+ /** Returns a batch to use: a different person from the one who quarantined it, unless the hospital says one is enough. The reason is kept on the batch and in the audit record. */
  public Reply releaseQuarantine(Actor a,UUID key,UUID batch){return releaseQuarantine(a,key,batch,null);}
- /** Puts a batch back into use. Never by the person who quarantined it, and never a recalled batch. */
+ /** Puts a batch back into use. Never a recalled batch; by the person who quarantined it only where the hospital says one person is enough. */
  public Reply releaseQuarantine(Actor a,UUID key,UUID batch,ReleaseQuarantine b){
   a.require(Perm.STOCK_APPROVE);
   String reason=b==null||b.reason()==null||b.reason().isBlank()?null:Domain.text(b.reason(),3,200,"invalid_text").strip();
+  var ask=people.ask(a,SecondPersonService.STOCK);
   return db.command(a,key,"batch.release",reason==null?batch:List.of(batch,reason),()->{
    Map<String,Object> row=db.one("SELECT status,quarantined_by FROM "+S+"batches WHERE batch_id=? FOR UPDATE",batch);
    // Recalled while it was in quarantine: it never goes back to use, and the person is told so (the database refuses it too, V011).
    if("RECALLED".equals(row.get("status")))throw new Violation("batch_recalled");
    if(!"QUARANTINED".equals(row.get("status")))throw new Violation("invalid_transition");
-   if(a.id().equals(row.get("quarantinedBy")))throw new Violation("approver_must_be_independent");
+   boolean both=people.check(a,ask,row.get("quarantinedBy"),"approver_must_be_independent",()->List.of(batch));
    db.jdbc.update("UPDATE "+S+"batches SET status='ACTIVE',status_reason=NULL,quarantine_released_by=?,quarantine_release_reason=?,row_version=row_version+1 WHERE batch_id=?",a.id(),reason,batch);
-   db.audit(a,key,"BATCH",batch,"QUARANTINE_RELEASED","QUARANTINED","ACTIVE",reason==null?m():m("reason",reason));
+   db.audit(a,key,"BATCH",batch,"QUARANTINE_RELEASED","QUARANTINED","ACTIVE",SecondPersonService.alone(both,reason==null?m():m("reason",reason)));
    return new Reply(200,m("batchId",batch,"status","ACTIVE"));
   });
  }
@@ -161,12 +162,13 @@ public class StockService {
   });
  }
 
- /** Another person approves or refuses; approval changes the stock and writes the ledger. A correction never takes stock that is reserved. */
+ /** Another person approves or refuses (or the same one, where the hospital says one is enough); approval changes the stock and writes the ledger. A correction never takes stock that is reserved. */
  public Reply decideMovement(Actor a,UUID key,UUID id,Decide b){
   a.require(Perm.STOCK_APPROVE);
+  var ask=people.ask(a,SecondPersonService.STOCK);
   return db.command(a,key,"movement.decide",List.of(id,b),()->{
    Map<String,Object> mv=db.one("SELECT movement_type,batch_id,location_code,quantity,status,proposed_by,return_outcome FROM "+S+"movement_requests WHERE movement_id=? FOR UPDATE",id);
-   if(a.id().equals(mv.get("proposedBy")))throw new Violation("approver_must_be_independent");
+   boolean both=people.check(a,ask,mv.get("proposedBy"),"approver_must_be_independent",()->List.of(Db.uuid(mv.get("batchId"))));
    if(!"PROPOSED".equals(mv.get("status")))throw new Violation("invalid_transition");
    String to=b.approve()?"APPROVED":"REJECTED";
    db.jdbc.update("UPDATE "+S+"movement_requests SET status=?,decided_by=?,decided_at=?,decision_note=?,row_version=row_version+1 WHERE movement_id=?",to,a.id(),db.ts(db.now()),b.note(),id);
@@ -184,7 +186,7 @@ public class StockService {
     db.jdbc.update("INSERT INTO "+S+"stock_ledger(entry_id,cell_id,facility_id,batch_id,location_code,entry_type,on_hand_delta,reserved_delta,movement_id,actor_id) VALUES (?,?,?,?,?,?,?,0,?,?)",
      UUID.randomUUID(),a.cell(),a.facility(),batch,loc,type,"ADJUST_OUT".equals(type)?q.negate():q,id,a.id());
    }
-   db.audit(a,key,"MOVEMENT",id,to,"PROPOSED",to,m());
+   db.audit(a,key,"MOVEMENT",id,to,"PROPOSED",to,SecondPersonService.alone(both,m()));
    return new Reply(200,m("movementId",id,"status",to));
   });
  }
@@ -242,9 +244,10 @@ public class StockService {
  public Reply decideTransfer(Actor a,UUID key,UUID id,Decide b){
   a.require(Perm.STOCK_APPROVE);
   if(b.note()!=null&&b.note().length()>400)throw new Violation("invalid_text");
+  var ask=people.ask(a,SecondPersonService.STOCK);
   return db.command(a,key,"transfer.decide",List.of(id,b),()->{
    Map<String,Object> t=db.one("SELECT batch_id,source_location_code,destination_location_code,quantity,status,proposed_by FROM "+S+"stock_transfers WHERE transfer_id=? FOR UPDATE",id);
-   if(a.id().equals(t.get("proposedBy")))throw new Violation("approver_must_be_independent");
+   boolean both=people.check(a,ask,t.get("proposedBy"),"approver_must_be_independent",()->List.of(Db.uuid(t.get("batchId"))));
    if(!"PROPOSED".equals(t.get("status")))throw new Violation("invalid_transition");
    String to=b.approve()?"APPROVED":"REJECTED";
    BigDecimal q=new BigDecimal(t.get("quantity").toString());
@@ -261,7 +264,7 @@ public class StockService {
     db.jdbc.update("INSERT INTO "+S+"stock_ledger(entry_id,cell_id,facility_id,batch_id,location_code,entry_type,on_hand_delta,reserved_delta,transfer_id,actor_id) VALUES (?,?,?,?,?, 'TRANSFER_IN',?,0,?,?)",
      UUID.randomUUID(),a.cell(),a.facility(),batch,dest,q,id,a.id());
    }
-   db.audit(a,key,"TRANSFER",id,to,"PROPOSED",to,m());
+   db.audit(a,key,"TRANSFER",id,to,"PROPOSED",to,SecondPersonService.alone(both,m()));
    return new Reply(200,m("transferId",id,"status",to));
   });
  }

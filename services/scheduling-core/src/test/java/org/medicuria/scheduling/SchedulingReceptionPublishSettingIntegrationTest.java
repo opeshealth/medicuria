@@ -57,6 +57,15 @@ class SchedulingReceptionPublishSettingIntegrationTest{
  }
  private Slot slotIn(UUID res,long hours){return new Slot(res,Instant.now().plusSeconds(hours*3600),Instant.now().plusSeconds(hours*3600+1800));}
 
+ /** The administrator's settings right reads the settings of this service, and no appointment or follow-up. */
+ @Test void theSettingsRightAloneReadsTheSettingsAndNoAppointment(){
+  Actor only=new Actor(ADMIN,CELL,FAC,Set.of("m02:facility_settings"));
+  assertEquals("ON",store.receptionPublish(only).get("mode"));assertEquals("ON",store.doctorAppointments(only).get("mode"));
+  assertNotNull(store.facility(only));assertNotNull(store.staffResources(only));
+  code("permission_denied",()->store.history(only,UUID.randomUUID(),10));
+  code("permission_denied",()->store.receptionPublish(new Actor(ADMIN,CELL,FAC,Set.of("m02:waitlist"))));
+ }
+
  @Test void onByDefaultThenOnAllowsAndStampsThenOffRefusesAndOtherFacilityIsUnaffected(){
   UUID res=resource(FAC),otherRes=resource(OTHER_FAC);
   // Never configured = ON as drawn: the registrar publishes and the slot is stamped with version 0 (installation default).

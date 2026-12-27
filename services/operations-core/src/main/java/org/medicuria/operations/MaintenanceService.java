@@ -133,7 +133,7 @@ public final class MaintenanceService {
   * proposal per class may be open.
   */
  public Map<String,Object> proposePolicy(OperationWorkflow.Actor a,PolicyRequest r){
-  a.require("m23:pm_propose");
+  a.requireAny("m23:pm_propose","m23:settings_manage");
   String cls=MaintenanceRules.requireClass(r.safetyClass());
   int interval=bounded(r.intervalDays(),1,730,"invalid_interval"),grace=bounded(r.graceHours(),0,720,"invalid_grace"),esc=bounded(r.escalateAfterHours(),1,2160,"invalid_escalation");
   Integer cal=r.calibrationIntervalDays()==null?null:bounded(r.calibrationIntervalDays(),1,1095,"invalid_calibration_interval");
@@ -152,26 +152,31 @@ public final class MaintenanceService {
   }));
  }
  public record Decision(boolean approve,UUID commandId){}
- /** Approves or rejects a proposed policy. Needs m23:pm_approve and a person other than the proposer. An approval replaces the policy in force. */
+ private static final String PLAN_PEOPLE="maintenance_plan_needs_second_person";
+ /** The hospital lets one person do both steps. PostgreSQL reads the same setting, stamps it on the row and checks it (V1702). */
+ private boolean oneMay(OperationWorkflow.Actor a,String key){return FacilitySettings.number(jdbc,a.cell(),a.facility(),"M23",key)==0;}
+ /** Approves or rejects a proposed policy. Needs m23:pm_approve and a person other than the proposer, unless the hospital lets one person do both. An approval replaces the policy in force. */
  public Map<String,Object> decidePolicy(OperationWorkflow.Actor a,String safetyClass,int version,Decision d){
-  a.require("m23:pm_approve");
+  a.requireAny("m23:pm_approve","m23:settings_manage");
   String cls=MaintenanceRules.requireClass(safetyClass);
   return store.scoped(a,()->command(a,d.commandId(),"POLICY_DECISION|"+cls+"|"+version+"|"+d.approve(),()->{
    Map<String,Object> row;
    try{row=jdbc.queryForMap("SELECT proposed_by,decision FROM medicuria_operations.pm_policy_versions WHERE cell_id=? AND facility_id=? AND safety_class=? AND version=? FOR UPDATE",
      a.cell(),a.facility(),cls,version);}catch(org.springframework.dao.EmptyResultDataAccessException e){throw new WorkflowViolation("not_found");}
    if(!"PENDING".equals(String.valueOf(row.get("decision")).strip()))throw new WorkflowViolation("decision_already_made");
-   if(a.actor().equals(row.get("proposed_by")))throw new WorkflowViolation("maker_checker_denied");
+   boolean own=a.actor().equals(row.get("proposed_by"));
+   if(own&&!oneMay(a,PLAN_PEOPLE))throw new WorkflowViolation("maker_checker_denied");
    if(d.approve())jdbc.update("UPDATE medicuria_operations.pm_policy_versions SET decision='SUPERSEDED' WHERE cell_id=? AND facility_id=? AND safety_class=? AND decision='APPROVED'",a.cell(),a.facility(),cls);
    jdbc.update("UPDATE medicuria_operations.pm_policy_versions SET decision=?,decided_by=?,decided_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND safety_class=? AND version=?",
      d.approve()?"APPROVED":"REJECTED",a.actor(),a.cell(),a.facility(),cls,version);
    audit(a,policyLedger(a),d.approve()?"PM_POLICY_APPROVED":"PM_POLICY_REJECTED",d.commandId(),Map.of("safetyClass",cls,"version",version));
+   if(own)audit(a,policyLedger(a),"PM_POLICY_DECIDED_WITHOUT_SECOND_PERSON",d.commandId(),Map.of("safetyClass",cls,"version",version));
    return Map.of("safetyClass",cls,"version",version,"decision",d.approve()?"APPROVED":"REJECTED");
   }));
  }
- /** The policy in force for each safety class and the proposal that waits. Needs m23:read. */
+ /** The policy in force for each safety class and the proposal that waits. Needs m23:read, or the right to propose or approve it. */
  public List<Map<String,Object>> policies(OperationWorkflow.Actor a){
-  a.require("m23:read");
+  a.requireAny("m23:read","m23:pm_propose","m23:pm_approve","m23:settings_manage");
   return store.scoped(a,()->{
    List<Map<String,Object>> out=new ArrayList<>();
    for(String cls:List.of("CRITICAL","HIGH","MEDIUM","LOW")){
@@ -260,7 +265,7 @@ public final class MaintenanceService {
    return v;
   }));
  }
- /** Approves or rejects a plan version. Needs m23:pm_approve and a person other than the proposer. */
+ /** Approves or rejects a plan version. Needs m23:pm_approve and a person other than the proposer, unless the hospital lets one person do both. */
  public Map<String,Object> decidePlan(OperationWorkflow.Actor a,UUID planId,int version,Decision d){
   a.require("m23:pm_approve");
   need(planId);
@@ -270,7 +275,8 @@ public final class MaintenanceService {
      "WHERE v.cell_id=? AND v.facility_id=? AND v.plan_id=? AND v.version=? FOR UPDATE OF v",a.cell(),a.facility(),planId,version);}
    catch(org.springframework.dao.EmptyResultDataAccessException e){throw new WorkflowViolation("not_found");}
    if(!"PENDING".equals(String.valueOf(row.get("decision")).strip()))throw new WorkflowViolation("decision_already_made");
-   if(a.actor().equals(row.get("proposed_by")))throw new WorkflowViolation("maker_checker_denied");
+   boolean own=a.actor().equals(row.get("proposed_by"));
+   if(own&&!oneMay(a,PLAN_PEOPLE))throw new WorkflowViolation("maker_checker_denied");
    Asset asset=asset(a,(UUID)row.get("asset_ref"),true);
    if(d.approve()){
     jdbc.update("UPDATE medicuria_operations.pm_plan_versions SET decision='SUPERSEDED' WHERE plan_id=? AND decision='APPROVED'",planId);
@@ -279,6 +285,7 @@ public final class MaintenanceService {
    }
    jdbc.update("UPDATE medicuria_operations.pm_plan_versions SET decision=?,decided_by=?,decided_at=clock_timestamp() WHERE plan_id=? AND version=?",d.approve()?"APPROVED":"REJECTED",a.actor(),planId,version);
    audit(a,asset,d.approve()?"PM_PLAN_APPROVED":"PM_PLAN_REJECTED",d.commandId(),Map.of("planId",planId.toString(),"version",version));
+   if(own)audit(a,asset,"PM_PLAN_DECIDED_WITHOUT_SECOND_PERSON",d.commandId(),Map.of("planId",planId.toString(),"version",version));
    return Map.of("planId",planId.toString(),"version",version,"decision",d.approve()?"APPROVED":"REJECTED");
   }));
  }
@@ -452,7 +459,7 @@ public final class MaintenanceService {
   }));
  }
  public record CompleteRequest(UUID commandId){}
- /** Closes the occurrence only after the existing, independently verified work order (and calibration evidence when required). Never touches the asset. */
+ /** Closes the occurrence only after the existing, independently verified work order (and calibration evidence when required). The hospital chooses whether that is another person than the one who linked or did the work. Never touches the asset. */
  public Map<String,Object> completeOccurrence(OperationWorkflow.Actor a,UUID occurrenceId,CompleteRequest r){
   a.require("m23:pm_complete");need(occurrenceId);
   return store.scoped(a,()->command(a,r.commandId(),"COMPLETE|"+occurrenceId,()->{
@@ -461,7 +468,8 @@ public final class MaintenanceService {
     "ON m.item_id=o.work_order_ref AND m.cell_id=o.cell_id AND m.facility_id=o.facility_id WHERE o.cell_id=? AND o.facility_id=? AND o.occurrence_id=? FOR UPDATE OF o",a.cell(),a.facility(),occurrenceId);}
    catch(org.springframework.dao.EmptyResultDataAccessException e){throw new WorkflowViolation("not_found");}
    if(!"WORK_LINKED".equals(String.valueOf(o.get("state")).strip()))throw new WorkflowViolation("occurrence_not_in_service");
-   if(a.actor().equals(o.get("linked_by"))||a.actor().toString().equalsIgnoreCase(String.valueOf(o.get("technician_ref"))))throw new WorkflowViolation("completion_must_be_independent");
+   boolean own=a.actor().equals(o.get("linked_by"))||a.actor().toString().equalsIgnoreCase(String.valueOf(o.get("technician_ref")));
+   if(own&&!oneMay(a,"planned_work_needs_second_person"))throw new WorkflowViolation("completion_must_be_independent");
    Asset asset=asset(a,(UUID)o.get("asset_ref"),true);
    try{jdbc.update("UPDATE medicuria_operations.pm_occurrences SET state='COMPLETED',completed_by=?,completed_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND occurrence_id=?",a.actor(),a.cell(),a.facility(),occurrenceId);}
    catch(DataIntegrityViolationException e){
@@ -471,6 +479,7 @@ public final class MaintenanceService {
     throw new WorkflowViolation("occurrence_integrity_conflict");
    }
    audit(a,asset,"PM_OCCURRENCE_COMPLETED",r.commandId(),Map.of("occurrenceId",occurrenceId.toString()));
+   if(own)audit(a,asset,"PM_OCCURRENCE_COMPLETED_WITHOUT_SECOND_PERSON",r.commandId(),Map.of("occurrenceId",occurrenceId.toString()));
    return Map.of("occurrenceId",occurrenceId.toString(),"state","COMPLETED");
   }));
  }
@@ -666,8 +675,8 @@ public final class MaintenanceService {
    "FROM medicuria_operations.items i JOIN medicuria_operations.maintenance_orders m ON m.item_id=i.id AND m.cell_id=i.cell_id AND m.facility_id=i.facility_id "+
    "LEFT JOIN medicuria_operations.items s ON s.cell_id=m.cell_id AND s.facility_id=m.facility_id AND s.id=m.asset_ref "+
    "WHERE i.cell_id=? AND i.facility_id=? AND i.module_id='M23' AND i.record_type='WORK_ORDER' AND i.status='WORK_COMPLETE_PENDING_VERIFICATION' "+
-   "AND i.created_by::text<>? AND i.last_actor::text<>? AND coalesce(m.technician_ref,'')<>? ORDER BY m.due_at,i.id LIMIT ?",
-   !RecordsOfficeProof.asked(jdbc,a.cell(),a.facility(),"M23"),a.cell(),a.facility(),me,me,me,limit).stream().map(MaintenanceService::clean).toList());
+   "AND (? OR (i.created_by::text<>? AND i.last_actor::text<>? AND coalesce(m.technician_ref,'')<>?)) ORDER BY m.due_at,i.id LIMIT ?",
+   !RecordsOfficeProof.asked(jdbc,a.cell(),a.facility(),"M23"),a.cell(),a.facility(),oneMay(a,MaintenanceGuards.REPAIR_PEOPLE),me,me,me,limit).stream().map(MaintenanceService::clean).toList());
  }
 
  // ---------------------------------------------------------------- safety recall / out-of-service holds (V030)
@@ -695,7 +704,7 @@ public final class MaintenanceService {
    return Map.of("holdId",id.toString(),"state","ACTIVE");
   }));
  }
- /** Maker-checker release: the releaser must hold m23:hold_release and must not be the person who placed the hold. */
+ /** Needs m23:hold_release and a person other than the one who placed the hold, unless the hospital lets one person do both (safety_hold_needs_second_person). */
  public Map<String,Object> releaseHold(OperationWorkflow.Actor a,UUID holdId,HoldReleaseRequest r){
   a.require("m23:hold_release");need(holdId);
   String ref=MaintenanceRules.requireRef(r.releaseRef());
@@ -705,15 +714,24 @@ public final class MaintenanceService {
    if(rows.size()!=1)throw new WorkflowViolation("not_found");
    Map<String,Object> row=rows.getFirst();
    if(row.get("released_at")!=null)throw new WorkflowViolation("hold_already_released");
-   if(a.actor().equals(row.get("placed_by")))throw new WorkflowViolation("releaser_must_differ_from_placer");
+   boolean own=a.actor().equals(row.get("placed_by"));
+   if(own&&!oneMay(a,"safety_hold_needs_second_person"))throw new WorkflowViolation("releaser_must_differ_from_placer");
    Asset asset=asset(a,(UUID)row.get("asset_ref"),true);
    jdbc.update("UPDATE medicuria_operations.pm_safety_holds SET released_by=?,released_at=clock_timestamp(),release_ref=? WHERE cell_id=? AND facility_id=? AND hold_id=?",
     a.actor(),ref,a.cell(),a.facility(),holdId);
    audit(a,asset,"PM_HOLD_RELEASED",r.commandId(),Map.of("holdId",holdId.toString()));
+   if(own)audit(a,asset,"PM_HOLD_RELEASED_WITHOUT_SECOND_PERSON",r.commandId(),Map.of("holdId",holdId.toString()));
    return Map.of("holdId",holdId.toString(),"state","RELEASED");
   }));
  }
  /** Holds for the caller's facility; staff identities are shown only with m23:audit_read. */
+ /** The people on duty who do maintenance, by the same rule as MaintenanceGuards.requireLiveTechnician (one current grant with m23:maintenance; a person has one grant per facility). */
+ public List<Map<String,Object>> technicians(OperationWorkflow.Actor a){
+  a.require("m23:read");
+  return store.scoped(a,()->jdbc.queryForList("SELECT actor_id::text AS actor_ref FROM medicuria_operations.workforce_grants WHERE cell_id=? AND facility_id=? "+
+   "AND active AND 'm23:maintenance'=ANY(permissions) AND shift_from<=clock_timestamp() AND shift_until>clock_timestamp() AND valid_until>clock_timestamp() "+
+   "ORDER BY actor_id LIMIT 200",a.cell(),a.facility()).stream().map(MaintenanceService::clean).toList());
+ }
  public List<Map<String,Object>> holds(OperationWorkflow.Actor a,boolean activeOnly,int limit){
   a.require("m23:read");limit(limit,200);
   boolean identities=a.permissions().contains("m23:audit_read");

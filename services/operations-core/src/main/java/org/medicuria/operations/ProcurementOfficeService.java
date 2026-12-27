@@ -515,7 +515,8 @@ public final class ProcurementOfficeService {
      + " WHERE v.cell_id=? AND v.facility_id=? AND v.invoice_ref=?", a.cell(), a.facility(), invoice);
    if (inv.isEmpty() || inv.getFirst().get("supplier_ref") == null) throw new WorkflowViolation("supplier_invoice_not_found");
    var v = inv.getFirst();
-   if (a.actor().equals(v.get("recorded_by"))) throw new WorkflowViolation("supplier_payment_same_person");
+   boolean alone = a.actor().equals(v.get("recorded_by"));
+   if (alone && !SecondPerson.oneMay(jdbc, a, "M21", SecondPerson.INVOICE)) throw new WorkflowViolation("supplier_payment_same_person");
    if (!reversal && FacilitySettings.number(jdbc, a.cell(), a.facility(), "M21", "supplier_payment_needs_match") == 1
      && jdbc.queryForList("SELECT 1 FROM medicuria_operations.procurement_matches WHERE cell_id=? AND facility_id=? AND item_id=?",
       a.cell(), a.facility(), v.get("item_id")).isEmpty()) throw new WorkflowViolation("supplier_payment_needs_match");
@@ -539,6 +540,7 @@ public final class ProcurementOfficeService {
       paidOn, receipt, r.reversesPaymentId(), a.actor(), r.commandId());
    } catch (org.springframework.dao.DataIntegrityViolationException e) { throw new WorkflowViolation("supplier_payment_reversal_invalid"); }
    registerAudit(a, reversal ? "SUPPLIER_PAYMENT_REVERSED" : "SUPPLIER_PAYMENT_RECORDED", r.commandId(), "supplier-payment|" + id);
+   if (alone) SecondPerson.audit(jdbc, a, "M21", (UUID) v.get("item_id"), "INVOICE_PAID_WITHOUT_SECOND_PERSON", r.commandId(), "supplier-payment|" + id);
    return supplierPaymentView(id);
   });
  }

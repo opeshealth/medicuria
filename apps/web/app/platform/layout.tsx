@@ -8,8 +8,8 @@ import {readHospitalProfile} from "../../lib/app-shell/hospital-profile";
 import {requireStaff} from "../../lib/app-shell/require-staff";
 export const dynamic="force-dynamic";
 export default async function PlatformLayout({children}:{children:React.ReactNode}){
- const [state,{identity},read]=await Promise.all([requireStaff(),readPublicIdentity(1500),readHospitalProfile()]);
+ const [state,{identity,display},read]=await Promise.all([requireStaff(),readPublicIdentity(1500),readHospitalProfile()]);
  // The signed-in profile when it was read; otherwise the public identity. One of the two is sent, so the seal travels once.
  const profile=state.signedIn?read.profile:null,branding=state.signedIn?read.branding:null;
- return <FacilitySeedProvider identity={profile?null:identity} profile={profile} branding={branding}><AppShell shell="platform" state={state} size={displaySize()}><ShellControls>{children}</ShellControls></AppShell></FacilitySeedProvider>;
+ return <FacilitySeedProvider identity={profile?null:identity} profile={profile} branding={branding}><AppShell shell="platform" state={state} size={displaySize(display)}><ShellControls>{children}</ShellControls></AppShell></FacilitySeedProvider>;
 }

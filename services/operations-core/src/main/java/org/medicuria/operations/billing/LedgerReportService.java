@@ -4,6 +4,7 @@ import java.time.*;
 import java.time.format.DateTimeParseException;
 import java.util.*;
 import org.springframework.stereotype.Service;
+import org.medicuria.operations.api.FacilitySettingValues;
 import org.medicuria.operations.billing.BillingCore.Cmd;
 import org.medicuria.operations.billing.BillingCore.Line;
 import org.medicuria.operations.domain.OperationWorkflow;
@@ -148,10 +149,34 @@ public class LedgerReportService {
    "coalesce(sum("+col+") FILTER(WHERE days BETWEEN 31 AND 60),0) AS d31_60,coalesce(sum("+col+") FILTER(WHERE days BETWEEN 61 AND 90),0) AS d61_90,"+
    "coalesce(sum("+col+") FILTER(WHERE days>90),0) AS d90p,count(*) FILTER(WHERE "+col+">0) AS count";
  }
+ /** The number of the hospital's age band of an invoice, counted from 0; the last band is open. The limits are whole numbers from the checked setting. */
+ private static String bandOf(List<Integer> limits){
+  StringBuilder sql=new StringBuilder("CASE");
+  for(int i=0;i<limits.size();i++)sql.append(" WHEN days<=").append((int)limits.get(i)).append(" THEN ").append(i);
+  return sql.append(" ELSE ").append(limits.size()).append(" END").toString();
+ }
+ /** The same for supplier bills: one amount per band of supplier_ageing_days, 0 where nothing is owed. {@code from} ends before its WHERE. */
+ private List<Long> payableByAge(List<Integer> limits,String from,Object[] p){
+  long[] sums=new long[limits.size()+1];
+  for(var r:core.jdbc.queryForList("SELECT "+bandOf(limits)+" AS band,coalesce(sum(e.net_minor+e.tax_minor),0) AS owed FROM "+from+PAYABLE_WHERE+"GROUP BY 1",p))
+   sums[((Number)r.get("band")).intValue()]=((Number)r.get("owed")).longValue();
+  return Arrays.stream(sums).boxed().toList();
+ }
+ private static final String PAYABLE_WHERE=" WHERE e.cell_id=? AND e.facility_id=? AND e.status='APPROVED' AND e.currency=? ";
+ /** What is owed in each of the hospital's age bands: one amount per band, 0 where nothing is owed. */
+ private List<Long> byAge(List<Integer> limits,String col,Object[] p){
+  long[] sums=new long[limits.size()+1];
+  for(var r:core.jdbc.queryForList(AGING_CTE+"SELECT "+bandOf(limits)+" AS band,coalesce(sum("+col+"),0) AS owed FROM o GROUP BY 1",p))
+   sums[((Number)r.get("band")).intValue()]=((Number)r.get("owed")).longValue();
+  return Arrays.stream(sums).boxed().toList();
+ }
  /**
   * Accounts-receivable aging of ISSUED invoices with an outstanding patient share or payer share, bucketed by days since issue as of
   * {@code asOf} (default today; days are the hospital's): 0-30, 31-60, 61-90, over 90. Summaries cover every outstanding invoice; rows are the oldest 500.
-  * Payables (supplier bills) are not kept by this service: payableSummary is zero and payableRows empty.
+  * ageLimits are the hospital's own bands (statistics_ageing_days, the same as in the statistics); byAge of each receivable summary and ageBand of each
+  * row follow them. The fixed fields d0_30 to d90p stay for readers of the first version.
+  * Payables are the approved supplier bills not paid yet, by days since they were due; payableAgeLimits (supplier_ageing_days), byAge and ageBand
+  * give the hospital's own bands for them.
   */
  public Map<String,Object> aging(OperationWorkflow.Actor a,String currency,String asOf){
   a.require("m19:read");
@@ -160,31 +185,36 @@ public class LedgerReportService {
    String cur=reportCurrency(a,asked);
    Map<String,Object> out=new LinkedHashMap<>();
    Map<String,Object> zero=new LinkedHashMap<>(Map.of("total",0L,"d0_30",0L,"d31_60",0L,"d61_90",0L,"d90p",0L,"count",0L));
-   out.put("currency",cur);out.put("asOf",day.toString());
+   List<Integer> limits=FacilitySettingValues.numbers(core.jdbc,a.cell(),a.facility(),"M19","statistics_ageing_days");
+   out.put("currency",cur);out.put("asOf",day.toString());out.put("ageLimits",limits);
+   List<Integer> owing=FacilitySettingValues.numbers(core.jdbc,a.cell(),a.facility(),"M19","supplier_ageing_days");
+   out.put("payableAgeLimits",owing);
    if(cur==null){out.put("payableSummary",zero);out.put("payableRows",List.of());out.put("patientSummary",zero);out.put("insurerSummary",zero);out.put("receivableRows",List.of());out.put("truncated",false);return out;}
    // Supplier payables (fault 3 side): approved-but-unpaid bills age by due date (bill date when no due date was recorded).
    // The as-of date is bound once per query: the age is computed in a lateral and reused by every bucket.
-   String payAge="d.pdays";
-   String payFrom=S+"m19_expenses e CROSS JOIN LATERAL (SELECT (?::date-(coalesce(e.due_date,e.bill_date,e.created_at) AT TIME ZONE ?::text)::date) AS pdays) d";
-   out.put("payableSummary",core.jdbc.queryForMap(
+   String payAge="d.days";
+   String payFrom=S+"m19_expenses e CROSS JOIN LATERAL (SELECT (?::date-(coalesce(e.due_date,e.bill_date,e.created_at) AT TIME ZONE ?::text)::date) AS days) d";
+   Map<String,Object> payable=new LinkedHashMap<>(core.jdbc.queryForMap(
     "SELECT coalesce(sum(e.net_minor+e.tax_minor),0) AS total,"+
     "coalesce(sum(e.net_minor+e.tax_minor) FILTER(WHERE "+payAge+"<=30),0) AS d0_30,"+
     "coalesce(sum(e.net_minor+e.tax_minor) FILTER(WHERE "+payAge+" BETWEEN 31 AND 60),0) AS d31_60,"+
     "coalesce(sum(e.net_minor+e.tax_minor) FILTER(WHERE "+payAge+" BETWEEN 61 AND 90),0) AS d61_90,"+
     "coalesce(sum(e.net_minor+e.tax_minor) FILTER(WHERE "+payAge+">90),0) AS d90p,count(*) AS count "+
-    "FROM "+payFrom+" WHERE e.cell_id=? AND e.facility_id=? AND e.status='APPROVED' AND e.currency=?",
-    day.toString(),sql(zone),a.cell(),a.facility(),cur));
+    "FROM "+payFrom+PAYABLE_WHERE,day.toString(),sql(zone),a.cell(),a.facility(),cur));
+   payable.put("byAge",payableByAge(owing,payFrom,new Object[]{day.toString(),sql(zone),a.cell(),a.facility(),cur}));out.put("payableSummary",payable);
    out.put("payableRows",core.jdbc.queryForList(
     "SELECT e.expense_id::text AS \"expenseId\",e.vendor_name AS \"vendorName\",coalesce(e.bill_number,'EXP-'||e.voucher_number) AS \"billNumber\","+
     "e.due_date::text AS \"dueDate\",e.bill_date::text AS \"billDate\",(e.net_minor+e.tax_minor) AS \"totalMinor\",e.currency,"+
-    payAge+" AS \"daysOutstanding\",CASE WHEN "+payAge+"<=30 THEN 'd0_30' WHEN "+payAge+"<=60 THEN 'd31_60' WHEN "+payAge+"<=90 THEN 'd61_90' ELSE 'd90p' END AS bucket "+
-    "FROM "+payFrom+" WHERE e.cell_id=? AND e.facility_id=? AND e.status='APPROVED' AND e.currency=? ORDER BY coalesce(e.due_date,e.bill_date,e.created_at) LIMIT 500",
+    payAge+" AS \"daysOutstanding\",CASE WHEN "+payAge+"<=30 THEN 'd0_30' WHEN "+payAge+"<=60 THEN 'd31_60' WHEN "+payAge+"<=90 THEN 'd61_90' ELSE 'd90p' END AS bucket,"+bandOf(owing)+" AS \"ageBand\" "+
+    "FROM "+payFrom+PAYABLE_WHERE+"ORDER BY coalesce(e.due_date,e.bill_date,e.created_at) LIMIT 500",
     day.toString(),sql(zone),a.cell(),a.facility(),cur));
    Object[] p={day.toString(),sql(zone),a.cell(),a.facility(),cur,day.toString()};
-   out.put("patientSummary",core.jdbc.queryForMap(AGING_CTE+"SELECT "+sums("pd")+" FROM o",p));
-   out.put("insurerSummary",core.jdbc.queryForMap(AGING_CTE+"SELECT "+sums("idue")+" FROM o",p));
+   for(String[] side:new String[][]{{"patientSummary","pd"},{"insurerSummary","idue"}}){
+    Map<String,Object> sum=new LinkedHashMap<>(core.jdbc.queryForMap(AGING_CTE+"SELECT "+sums(side[1])+" FROM o",p));
+    sum.put("byAge",byAge(limits,side[1],p));out.put(side[0],sum);
+   }
    List<Map<String,Object>> rows=core.jdbc.queryForList(AGING_CTE+"SELECT invoice_id::text AS \"invoiceId\",invoice_number AS \"invoiceNumber\",patient_ref::text AS \"patientRef\","+
-    "display_name AS \"patientName\",currency,issued_at::text AS \"issuedAt\",days AS \"daysOutstanding\","+BUCKET+" AS bucket,pd AS \"patientDueMinor\",idue AS \"insurerDueMinor\","+
+    "display_name AS \"patientName\",currency,issued_at::text AS \"issuedAt\",days AS \"daysOutstanding\","+BUCKET+" AS bucket,"+bandOf(limits)+" AS \"ageBand\",pd AS \"patientDueMinor\",idue AS \"insurerDueMinor\","+
     "(pd+idue) AS \"totalDueMinor\",'ISSUED' AS status FROM o ORDER BY issued_at,invoice_id LIMIT 501",p);
    out.put("truncated",rows.size()>500);
    out.put("receivableRows",rows.size()>500?rows.subList(0,500):rows);

@@ -13,6 +13,7 @@ import {getCatalogue,getRequestUnits,getUnitDirectory,listRequests} from "../../
 import {text} from "../../lib/stock-requests/labels";
 import {facilityDayOf,facilityToday} from "../../lib/facility-profile";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
+import {amountText} from "../../lib/currency-names";
 import {DrawnDialog} from "../drawn-work/DrawnKit";
 import {Empty,Table,cx,drawnCss as css,type Lang} from "../drawn-work/DrawnWork";
 
@@ -41,12 +42,8 @@ export function StockRing({data,label,show=String}:{data:[string,number][];label
     return <circle key={name} cx="21" cy="21" r="15.9155" fill="none" stroke={HUES[i%12]} strokeWidth="7" strokeDasharray={`${p} ${100-p}`} strokeDashoffset={at}/>;})}</svg>
   <ul>{d.map(([name,v],i)=><li key={name}><i style={{background:HUES[i%12]}} aria-hidden="true"/><span>{name}</span><b>{show(v)}</b><em>{Math.round(v/total*100)}%</em></li>)}</ul></div>;
 }
-/** A stored amount in the hospital's currency; without a currency only the figure, never a guessed code. */
-export function stockMoney(n:number,currency:string|null|undefined,lang:Lang):string{
- const locale=lang==="fr"?"fr-FR":"en-GB";
- if(currency&&/^[A-Z]{3}$/.test(currency)){try{return new Intl.NumberFormat(locale,{style:"currency",currency,currencyDisplay:"code"}).format(n);}catch{/* plain figure */}}
- return new Intl.NumberFormat(locale).format(n);
-}
+/** A stored amount as the cash desk writes it ("5 000 FCFA"); a page that shows one calls useCurrencyNames() once. */
+export const stockMoney=(n:number,currency:string|null|undefined,lang:Lang):string=>amountText(n,currency,lang);
 
 // ---------- words ----------
 /** The name of an item class. A class outside the shipped word list (one the hospital added) is shown in plain words. */
@@ -75,6 +72,9 @@ const ACTION:Record<string,[string,string]>={
  STOCK_MEDICINE_REQUESTED:["Asked the stores for a medicine","A demandé un médicament au magasin"],STOCK_MEDICINE_REQUEST_APPROVED:["Approved a medicine request","A approuvé une demande de médicament"],
  STOCK_MEDICINE_REQUEST_REJECTED:["Rejected a medicine request","A rejeté une demande de médicament"],STOCK_MEDICINE_REQUEST_RECEIVED:["Received a medicine request","A reçu une demande de médicament"],
  STOCK_ADJUSTMENT_REQUESTED:["Requested an adjustment","A demandé un ajustement"],STOCK_ADJUSTMENT_APPROVED:["Approved an adjustment","A approuvé un ajustement"],STOCK_ADJUSTMENT_REJECTED:["Rejected an adjustment","A rejeté un ajustement"],
+ EXCURSION_DECIDED_WITHOUT_SECOND_PERSON:["Batch out of temperature decided by one person alone","Lot hors température décidé par une seule personne"],EXCURSION_CLOSED_WITHOUT_SECOND_PERSON:["Temperature excursion closed by one person alone","Écart de température clos par une seule personne"],PERIOD_SIGNED_WITHOUT_SECOND_PERSON:["Month closed and signed by one person alone","Mois clôturé et signé par une seule personne"],PURCHASE_REQUEST_DECIDED_WITHOUT_SECOND_PERSON:["Purchase request decided by the person who asked","Demande d’achat décidée par la personne qui l’a faite"],PURCHASE_REQUEST_SIGNED_WITHOUT_SECOND_PERSON:["Purchase request first signed by the person who asked","Demande d’achat signée en premier par la personne qui l’a faite"],PURCHASE_SIGNED_TWICE_WITHOUT_SECOND_PERSON:["Both signatures of a purchase given by one person","Deux signatures d’un achat données par une seule personne"],
+ DONATION_DECIDED_WITHOUT_SECOND_PERSON:["Donation decided by one person alone","Don décidé par une seule personne"],LOAN_APPROVED_WITHOUT_SECOND_PERSON:["Stock loan approved by one person alone","Prêt de stock approuvé par une seule personne"],QUALITY_COMPLAINT_CLOSED_WITHOUT_SECOND_PERSON:["Quality complaint closed by one person alone","Plainte qualité close par une seule personne"],DISPOSAL_DECIDED_WITHOUT_SECOND_PERSON:["Disposal decided by one person alone","Destruction décidée par une seule personne"],DISPOSAL_COMPLETED_WITHOUT_SECOND_PERSON:["Disposal completed by one person alone","Destruction terminée par une seule personne"],RECALL_CLOSED_WITHOUT_SECOND_PERSON:["Recall or quarantine closed by one person alone","Rappel ou quarantaine clos par une seule personne"],INTAKE_DECIDED_WITHOUT_SECOND_PERSON:["Received goods checked by one person alone","Marchandise reçue contrôlée par une seule personne"],COUNT_SIGNED_WITHOUT_SECOND_PERSON:["Stock count signed by one person alone","Inventaire signé par une seule personne"],COUNT_FREEZE_ENDED_WITHOUT_SECOND_PERSON:["Stop of stock movements ended by one person alone","Blocage des mouvements levé par une seule personne"],STOCK_COUNT_REVIEWED_WITHOUT_SECOND_PERSON:["Stock count checked by one person alone","Inventaire vérifié par une seule personne"],STOCK_RETURN_DECIDED_WITHOUT_SECOND_PERSON:["Returned goods decided by one person alone","Retour de marchandise décidé par une seule personne"],STOCK_REQUEST_HEAD_APPROVED_WITHOUT_SECOND_PERSON:["Own stock request approved as head of department","Propre demande de stock approuvée comme chef de service"],STOCK_REQUEST_HEAD_REJECTED_WITHOUT_SECOND_PERSON:["Own stock request rejected as head of department","Propre demande de stock refusée comme chef de service"],STOCK_REQUEST_APPROVED_WITHOUT_SECOND_PERSON:["Stock request approved by one person alone","Demande de stock approuvée par une seule personne"],STOCK_REQUEST_REJECTED_WITHOUT_SECOND_PERSON:["Stock request rejected by one person alone","Demande de stock refusée par une seule personne"],STOCK_SHORT_DELIVERY_CLOSED_WITHOUT_SECOND_PERSON:["Short delivery closed by one person alone","Livraison incomplète close par une seule personne"],PURCHASING_CODE_ACTIVATED_WITHOUT_SECOND_PERSON:["Purchasing list changed by one person alone","Liste des achats modifiée par une seule personne"],PURCHASING_POLICY_ACTIVATED_WITHOUT_SECOND_PERSON:["Purchasing rule changed by one person alone","Règle d’achat modifiée par une seule personne"],SUPPLIER_FORM_DECIDED_WITHOUT_SECOND_PERSON:["Supplier form decided by one person alone","Formulaire fournisseur décidé par une seule personne"],GOODS_RECEIVED_WITHOUT_SECOND_PERSON:["Goods received by the person who ordered them","Marchandise reçue par la personne qui l’a commandée"],SUPPLIER_APPROVED_WITHOUT_SECOND_PERSON:["Supplier approved by one person alone","Fournisseur approuvé par une seule personne"],SUPPLIER_SUSPENDED_WITHOUT_SECOND_PERSON:["Supplier suspended by one person alone","Fournisseur suspendu par une seule personne"],SUPPLIER_REINSTATED_WITHOUT_SECOND_PERSON:["Supplier reinstated by one person alone","Fournisseur réintégré par une seule personne"],
+ STOCK_ADJUSTMENT_DECIDED_WITHOUT_SECOND_PERSON:["Decided an adjustment without a second person","A décidé d’un ajustement sans deuxième personne"],STOCK_MEDICINE_REQUEST_DECIDED_WITHOUT_SECOND_PERSON:["Decided a medicine request without a second person","A décidé d’une demande de médicament sans deuxième personne"],
  STOCK_TRANSFERRED:["Moved stock between bins","A déplacé du stock entre casiers"],STOCK_TRANSFER_DISPATCHED:["Sent a transfer","A envoyé un transfert"],STOCK_TRANSFER_RECEIVED:["Received a transfer","A reçu un transfert"],
  STOCK_CUSTODY_RECORDED:["Recorded where stock went","A enregistré la destination du stock"],STOCK_REORDER_LEVEL_SET:["Set a reorder point","A fixé un seuil de commande"],
  STOCK_VARIANCE_REASON_RECORDED:["Recorded the reason for a difference","A noté le motif d’un écart"],STORES_JOURNAL_POSTED:["Sent the stores journal to finance","A envoyé le journal du magasin à la comptabilité"],
@@ -156,6 +156,20 @@ export function useStockSwitch(key:string):boolean{
   void call<{settings?:{key?:string;value?:unknown}[]}>("M22/facility-settings").then(v=>{if(live)setOn(Number((v.settings??[]).find(x=>x.key===key)?.value??0)===1);},()=>{/* off */});
   return()=>{live=false;};},[key]);
  return on;
+}
+type RuleRows={settings?:{key?:string;value?:unknown}[]};
+const rulesAsked:{M21?:Promise<RuleRows>;M22?:Promise<RuleRows>}={};
+/** One question for all the rules a page asks about at the same moment; the next page asks again, so a changed rule is seen. */
+function stockRules(module:"M21"|"M22"):Promise<RuleRows>{
+ return rulesAsked[module]??=(module==="M21"?call<RuleRows>("M21/facility-settings"):call<RuleRows>("M22/facility-settings")).finally(()=>{rulesAsked[module]=undefined;});
+}
+/** True only when the hospital switched this M22 rule off (0). Until it is read, or when it cannot be, the rule is taken to be on. */
+export function useStockRuleOff(key:string,module:"M21"|"M22"="M22"):boolean{
+ const [off,setOff]=useState(false);
+ useEffect(()=>{let live=true;
+  void stockRules(module).then(v=>{if(live)setOff((v.settings??[]).find(x=>x.key===key)?.value===0);},()=>{/* the rule stays */});
+  return()=>{live=false;};},[key,module]);
+ return off;
 }
 
 // ---------- Resume ----------

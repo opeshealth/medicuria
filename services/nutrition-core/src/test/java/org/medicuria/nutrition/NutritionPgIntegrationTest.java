@@ -592,6 +592,44 @@ class NutritionPgIntegrationTest {
   assertEquals("meal_not_dispatch_approved",code(()->delivery.load(porter,k(),new DeliveryService.LoadRequest(other,"TRAY-0002"))));
  }
 
+ /** Two people is chosen by one person; going back to one waits for another person, in the service and in the database (V018). */
+ @Test void goingBackToOnePersonNeedsASecondPerson(){
+  Actor manager=actor(k(),cell,facility,Perm.SETTINGS_MANAGE,Perm.WORKLIST_READ),other=actor(k(),cell,facility,Perm.SETTINGS_MANAGE,Perm.WORKLIST_READ);
+  var settings=new FacilitySettings(db);
+  for(String key:List.of("diet_order_people","meal_dispatch_people")){
+   ok(settings.change(manager,k(),key,new FacilitySettings.Change(2,0L,"This hospital asks for a second person")));
+   assertEquals(202,settings.change(manager,k(),key,new FacilitySettings.Change(1,1L,"One dietitian works this month")).status());
+   assertEquals("2",admin.queryForObject("SELECT value::text FROM medicuria_nutrition.facility_settings WHERE cell_id=? AND setting_key=?",String.class,cell,key),"nothing changes yet");
+   assertThrows(org.springframework.dao.DataAccessException.class,()->db.scoped(manager,()->db.jdbc.update("UPDATE medicuria_nutrition.facility_settings SET value='1'::jsonb,version=version+1,updated_by=? WHERE setting_key=?",manager.id(),key)),
+    "the database refuses it without the approval");
+   UUID proposal=admin.queryForObject("SELECT proposal_id FROM medicuria_nutrition.facility_setting_proposals WHERE cell_id=? AND setting_key=? AND status='PROPOSED'",UUID.class,cell,key);
+   assertEquals("approver_must_be_independent",code(()->settings.decide(manager,k(),key,new FacilitySettings.Decision(proposal,"APPROVE",null))));
+   ok(settings.decide(other,k(),key,new FacilitySettings.Decision(proposal,"APPROVE",null)));
+   assertEquals("1",admin.queryForObject("SELECT value::text FROM medicuria_nutrition.facility_settings WHERE cell_id=? AND setting_key=?",String.class,cell,key));
+  }
+ }
+
+ /** Allergies read in words is the weaker check: one person switches it off, two people switch it on again (V018). */
+ @Test void theWeakerAllergyCheckIsSwitchedOnByTwoPeople(){
+  Actor manager=actor(k(),cell,facility,Perm.SETTINGS_MANAGE,Perm.WORKLIST_READ);var settings=new FacilitySettings(db);String key="allergies_in_words_accepted";
+  ok(settings.change(manager,k(),key,new FacilitySettings.Change(0,0L,"Only the kitchen's own list")));
+  assertEquals(202,settings.change(manager,k(),key,new FacilitySettings.Change(1,1L,"The list is not ready")).status());
+  assertEquals("0",admin.queryForObject("SELECT value::text FROM medicuria_nutrition.facility_settings WHERE cell_id=? AND setting_key=?",String.class,cell,key));
+ }
+
+ /** Where the hospital lets one person work alone, the one who brought the tray acknowledges it. */
+ @Test void onePersonMayAcknowledgeWhereTheHospitalAllowsIt(){
+  baseline();Actor manager=actor(k(),cell,facility,Perm.SETTINGS_MANAGE,Perm.WORKLIST_READ);var settings=new FacilitySettings(db);
+  // Loosening a check is a proposal: nothing changes until a second person approves it.
+  assertEquals(202,settings.change(manager,k(),"tray_acknowledgement_people",new FacilitySettings.Change(1,0L,"One person serves the ward")).status());
+  UUID proposal=admin.queryForObject("SELECT proposal_id FROM medicuria_nutrition.facility_setting_proposals WHERE cell_id=?",UUID.class,cell);
+  assertEquals("approver_must_be_independent",code(()->settings.decide(manager,k(),"tray_acknowledgement_people",new FacilitySettings.Decision(proposal,"APPROVE",null))));
+  ok(settings.decide(actor(k(),cell,facility,Perm.SETTINGS_MANAGE,Perm.WORKLIST_READ),k(),"tray_acknowledgement_people",new FacilitySettings.Decision(proposal,"APPROVE",null)));
+  Map<String,Object> b=dispatchedBatch(),t=inTransit(mealOf(b,p1),"TRAY-0001");
+  Map<String,Object> d=body(ok(delivery.deliver(porter,k(),id(t),new DeliveryService.DeliverRequest(ver(t),p1,"DUAL_VERBAL"))));
+  ok(delivery.acknowledge(actor(porterId,cell,facility,Perm.ACK_RECORD,Perm.DELIVERY_RECORD,Perm.DELIVERY_READ),k(),id(d),new DeliveryService.Transition(ver(d))));
+ }
+
  @Test void dispatchApprovalMustBeIndependentAndSubstitutionsMustBeDecided(){
   baseline();
   Map<String,Object> b=newBatch();
@@ -602,7 +640,8 @@ class NutritionPgIntegrationTest {
   assertEquals("substitutions_pending",code(()->production.prepared(cook,k(),id(released),new ProductionService.Transition(ver(released)))));
   assertEquals("decider_must_be_independent",code(()->production.decide(
    actor(plannerId,cell,facility,Perm.SUBST_DECIDE),k(),id(s),new ProductionService.Decision(1,true,"self"))));
-  ok(production.decide(approver,k(),id(s),new ProductionService.Decision(1,true,"ok")));
+  admin.update("INSERT INTO medicuria_nutrition.facility_settings(cell_id,facility_id,setting_key,value,updated_by) VALUES(?,?,'substitution_people','1'::jsonb,?)",cell,facility,plannerId);
+  ok(production.decide(actor(plannerId,cell,facility,Perm.SUBST_DECIDE),k(),id(s),new ProductionService.Decision(1,true,"self")));
   @SuppressWarnings("unchecked") List<Map<String,Object>> listed=(List<Map<String,Object>>)production.listSubstitutions(planner,"APPROVED",0,25).get("items");
   assertTrue(listed.stream().anyMatch(x->String.valueOf(x.get("id")).equals(String.valueOf(id(s)))&&meal.equals(x.get("mealServiceId"))&&x.get("wardCode")!=null));
   assertEquals("invalid_status",code(()->production.listSubstitutions(planner,"BOGUS",0,25)));
@@ -1137,6 +1176,8 @@ class NutritionPgIntegrationTest {
  @Test void hospitalSettingIsVersionedPermissionedAndScoped(){
   FacilitySettings fs=new FacilitySettings(db);Actor manager=actor(k(),cell,facility,Perm.SETTINGS_MANAGE,Perm.WORKLIST_READ),viewer=actor(k(),cell,facility,Perm.WORKLIST_READ),elsewhere=actor(k(),cell,UUID.randomUUID(),Perm.WORKLIST_READ);
   assertEquals(4L,((Number)setting(fs.view(viewer)).get("value")).longValue());assertEquals(Boolean.FALSE,fs.view(viewer).get("canEdit"));
+  assertEquals(Boolean.TRUE,fs.view(actor(k(),cell,facility,Perm.SETTINGS_MANAGE)).get("canEdit"),"whoever changes the settings reads them");
+  assertEquals("permission_denied",code(()->fs.view(actor(k(),cell,facility,Perm.ORDER_READ))));
   var c=new FacilitySettings.Change(6,0L,"Local working rule");
   assertEquals("permission_denied",code(()->fs.change(viewer,k(),"meal_cutoff_hours",c)));
   assertEquals("invalid_setting_value",code(()->fs.change(manager,k(),"meal_cutoff_hours",new FacilitySettings.Change(25,0L,"Local working rule"))));
@@ -1195,5 +1236,35 @@ class NutritionPgIntegrationTest {
   assertThrows(org.springframework.dao.DataAccessException.class,()->admin.update("UPDATE medicuria_nutrition.facility_setting_proposals SET decided_by=proposed_by WHERE proposal_id=?",pid));
   assertThrows(org.springframework.dao.DataAccessException.class,()->admin.update("DELETE FROM medicuria_nutrition.facility_setting_proposals"));
   assertEquals("not_set",settingNamed(fs.view(actor(UUID.randomUUID(),cell,UUID.randomUUID(),Perm.WORKLIST_READ)),"meal_window_minutes").get("source"),"another hospital is not affected");
+ }
+ /** The change history says who changed a setting, from which value to which and why, and never shows the changes of another hospital. */
+ @Test @SuppressWarnings("unchecked") void settingHistoryTellsWhoChangedWhatInThisHospitalOnly(){
+  SettingHistory history=new SettingHistory(db);
+  Actor manager=actor(k(),cell,facility,Perm.SETTINGS_MANAGE),elsewhere=actor(k(),cell,k(),Perm.WORKLIST_READ);
+  ok(new FacilitySettings(db).change(manager,k(),"meal_cutoff_hours",new FacilitySettings.Change(6L,0L,"First value of the test")));
+  ok(new FacilitySettings(db).change(manager,k(),"meal_cutoff_hours",new FacilitySettings.Change(8L,1L,"Second value of the test")));
+  var items=(List<Map<String,Object>>)history.list(manager,null,null,null,0,50).get("items");
+  assertEquals(2,items.size());
+  var last=items.getFirst();
+  assertEquals("meal_cutoff_hours",last.get("key"));assertEquals("CHANGED",last.get("step"));assertEquals(2L,((Number)last.get("version")).longValue());
+  assertEquals(6L,((Number)last.get("previousValue")).longValue());assertEquals(8L,((Number)last.get("value")).longValue());
+  assertEquals(manager.id().toString(),String.valueOf(last.get("actorId")));assertEquals("Second value of the test",last.get("reason"));assertNotNull(last.get("occurredAt"));
+  assertNull(items.get(1).get("previousValue"),"before the first change the standard value was in force");
+  var page=history.list(manager,Instant.parse("2000-01-01T00:00:00Z"),null,manager.id(),0,1);
+  assertEquals(1,((List<?>)page.get("items")).size());assertEquals(1,page.get("nextOffset"));
+  assertEquals(List.of(),history.list(manager,null,null,UUID.randomUUID(),0,50).get("items"),"another person changed nothing");
+  assertEquals(List.of(),history.list(elsewhere,null,null,null,0,50).get("items"),"another hospital sees nothing");
+ }
+
+ /** A value that a second person approves appears twice in the history: asked for by one person, approved by the other. */
+ @Test @SuppressWarnings("unchecked") void settingHistoryShowsTheQuestionAndTheApproval(){
+  FacilitySettings fs=new FacilitySettings(db);Actor asks=actor(k(),cell,facility,Perm.SETTINGS_MANAGE),decides=actor(k(),cell,facility,Perm.SETTINGS_MANAGE);
+  assertEquals(202,fs.change(asks,k(),"allergy_max_age_hours",new FacilitySettings.Change(48L,0L,"Asked for in the test")).status());
+  UUID proposal=(UUID)((Map<String,Object>)settingNamed(fs.view(decides),"allergy_max_age_hours").get("proposal")).get("proposalId");
+  ok(fs.decide(decides,k(),"allergy_max_age_hours",new FacilitySettings.Decision(proposal,"APPROVE",null)));
+  var items=(List<Map<String,Object>>)new SettingHistory(db).list(asks,null,null,null,0,50).get("items");
+  assertEquals(List.of("APPROVED","PROPOSED"),items.stream().map(x->x.get("step")).toList());
+  assertEquals(List.of(decides.id().toString(),asks.id().toString()),items.stream().map(x->String.valueOf(x.get("actorId"))).toList());
+  for(var x:items){assertEquals("allergy_max_age_hours",x.get("key"));assertEquals(48L,((Number)x.get("value")).longValue());assertNull(x.get("previousValue"));}
  }
 }

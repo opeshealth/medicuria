@@ -30,7 +30,7 @@ import org.springframework.core.env.MapPropertySource;
 @EnableAutoConfiguration(exclude = {MultipartAutoConfiguration.class, HttpEncodingAutoConfiguration.class, ErrorMvcAutoConfiguration.class,
     JmxAutoConfiguration.class, SpringApplicationAdminJmxAutoConfiguration.class, TaskExecutionAutoConfiguration.class, TaskSchedulingAutoConfiguration.class})
 @Import({SignInController.class, EmergencyAccessOverviewController.class, StaffAdminController.class, StaffAccountController.class, StaffAccessController.class,
-    AdminSettingsController.class, LeavingAccessController.class, ApprovedAccountController.class, SessionController.class})
+    AdminSettingsController.class, LeavingAccessController.class, ApprovedAccountController.class, SessionController.class, ModuleSwitchController.class})
 public class SignInApplication implements org.springframework.web.servlet.config.annotation.WebMvcConfigurer {
   private final SignInServer server;
   SignInApplication(SignInServer server) { this.server = server; }

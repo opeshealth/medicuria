@@ -18,7 +18,7 @@ type Kind="STORAGE"|"SCREENING"|"COMPATIBILITY";
 type Proposal={proposalId:string;kind:Kind;action:"ADD"|"REVOKE";targetPolicyId:string|null;body:Record<string,unknown>;sourceRef:string;status:string;version:number;proposedBy:string;validFrom:string|null;validUntil:string|null};
 type Live={kind:Kind;policyId:string;label:string;validFrom:string;validUntil:string};
 const text={
- en:{title:"Blood bank rules",intro:"A new or removed rule changes nothing until another authorised person approves it. Enter values only from the hospital's reviewed transfusion policy.",
+ en:{title:"Blood bank rules",intro:"A new or removed rule changes nothing until an authorised person approves it: another person, unless the hospital chose otherwise in the control panel. Enter values only from the hospital's reviewed transfusion policy.",
   kind:"Rule type",storageCode:"Storage location code",productCode:"Product code",testCode:"Screening test code",acceptedResultCode:"Accepted result code",
   recipientGroupCode:"Recipient group code",unitGroupCode:"Unit group code",crossmatchRequired:"Crossmatch required",crossmatchAcceptedResult:"Accepted crossmatch result",
   emergency:"Units for an emergency release: add a compatibility rule with the recipient group code GROUP_NOT_KNOWN and no crossmatch, one rule for each product and unit group the hospital allows. Until then no unit can be released before the group is known.",
@@ -27,10 +27,10 @@ const text={
   needSource:"Enter the policy reference below before proposing a removal.",needNote:"Enter the reason for rejecting first.",
   rule:"Rule",value:"Value",change:"Change",status:"Status",action:"Action",yes:"Yes",no:"No",
   loading:"Loading…",unread:"This list could not be loaded.",retry:"Try again",
-  confirmApprove:"Approve this rule change? It takes effect at once.",confirmReject:"Reject this proposal?",confirmRevoke:"Propose the removal of this rule? Another person must approve it.",
+  confirmApprove:"Approve this rule change? It takes effect at once.",confirmReject:"Reject this proposal?",confirmRevoke:"Propose the removal of this rule? It then waits for approval.",
   kinds:{STORAGE:"Storage location",SCREENING:"Screening rule",COMPATIBILITY:"Compatibility rule"} as Record<Kind,string>,
   states:{PROPOSED:"Waiting for approval",APPROVED:"Approved",REJECTED:"Rejected"} as Record<string,string>,add:"Add",remove:"Remove"},
- fr:{title:"Règles de la banque de sang",intro:"Une règle ajoutée ou retirée ne change rien avant l’approbation d’une autre personne autorisée. Saisissez uniquement des valeurs de la politique transfusionnelle revue de l’hôpital.",
+ fr:{title:"Règles de la banque de sang",intro:"Une règle ajoutée ou retirée ne change rien avant l’approbation d’une personne autorisée : une autre personne, sauf si l’hôpital en a décidé autrement dans le panneau de contrôle. Saisissez uniquement des valeurs de la politique transfusionnelle revue de l’hôpital.",
   kind:"Type de règle",storageCode:"Code du lieu de stockage",productCode:"Code du produit",testCode:"Code du test de dépistage",acceptedResultCode:"Code du résultat accepté",
   recipientGroupCode:"Code du groupe du receveur",unitGroupCode:"Code du groupe de l’unité",crossmatchRequired:"Épreuve de compatibilité requise",crossmatchAcceptedResult:"Résultat de compatibilité accepté",
   emergency:"Poches pour une délivrance en urgence vitale : ajoutez une règle de compatibilité avec le code de groupe du receveur GROUP_NOT_KNOWN, sans épreuve de compatibilité, une règle pour chaque produit et groupe de poche que l’hôpital autorise. Avant cela, aucune poche ne peut être délivrée sans groupe connu.",
@@ -39,7 +39,7 @@ const text={
   needSource:"Saisissez la référence de la politique ci-dessous avant de proposer un retrait.",needNote:"Saisissez d’abord le motif du rejet.",
   rule:"Règle",value:"Valeur",change:"Changement",status:"Statut",action:"Action",yes:"Oui",no:"Non",
   loading:"Chargement…",unread:"Cette liste n’a pas pu être chargée.",retry:"Réessayer",
-  confirmApprove:"Approuver ce changement de règle ? Il prend effet aussitôt.",confirmReject:"Rejeter cette proposition ?",confirmRevoke:"Proposer le retrait de cette règle ? Une autre personne doit l’approuver.",
+  confirmApprove:"Approuver ce changement de règle ? Il prend effet aussitôt.",confirmReject:"Rejeter cette proposition ?",confirmRevoke:"Proposer le retrait de cette règle ? Il attend ensuite une approbation.",
   kinds:{STORAGE:"Lieu de stockage",SCREENING:"Règle de dépistage",COMPATIBILITY:"Règle de compatibilité"} as Record<Kind,string>,
   states:{PROPOSED:"En attente d’approbation",APPROVED:"Approuvée",REJECTED:"Rejetée"} as Record<string,string>,add:"Ajout",remove:"Retrait"},
 };

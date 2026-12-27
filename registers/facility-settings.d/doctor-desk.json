@@ -4,6 +4,8 @@
   "module": "M05",
   "labelEn": "Where the doctor’s extra order buttons stand",
   "labelFr": "Emplacement des boutons supplémentaires de demande du médecin",
+  "helpEn": "The extra order buttons, such as holding a medicine or asking for blood, stand on the orders page itself or only on the other pages. None of them is removed.",
+  "helpFr": "Les boutons supplémentaires, comme suspendre un médicament ou demander du sang, sont sur la page des prescriptions ou seulement sur les autres pages. Aucun n’est supprimé.",
   "type": "enum",
   "values": [
    "OTHER_SCREENS",
@@ -21,6 +23,7 @@
       "name": "orderButtons",
       "labelEn": "Place",
       "labelFr": "Emplacement",
+      "optionLabels": {"OTHER_SCREENS": ["On the Other screens page", "Sur la page Autres écrans"], "PAGE_HEAD": ["At the top of Orders and prescriptions", "En haut de Demandes et ordonnances"]},
       "type": "select",
       "required": true,
       "options": [
@@ -55,15 +58,15 @@
   "basis": "2-doctor.html, Orders & prescriptions, draws only New order in the page head. OTHER_SCREENS puts Hold or cancel a medicine, Bedside transfusion check, Request a transfusion and Send to blood bank with the other screens; PAGE_HEAD puts them in the head. All four stay either way.",
   "table": "doctor_desk_settings (V1173)",
   "state": "working",
-  "clinical": false,
-  "helpEn": "Stored per hospital; each change is a new audited version with author, time and reason.",
-  "helpFr": "Enregistré par hôpital ; chaque modification est une nouvelle version journalisée avec auteur, date et motif."
+  "clinical": false
  },
  {
   "key": "doctorDesk.resultLists",
   "module": "M05",
   "labelEn": "Where the doctor’s three extra result lists open",
   "labelFr": "Emplacement des trois listes de résultats supplémentaires du médecin",
+  "helpEn": "The lists of laboratory reports, imaging requests and imaging reports open as tabs of the results page, or from the other pages.",
+  "helpFr": "Les listes des comptes rendus de laboratoire, des demandes et des comptes rendus d’imagerie s’ouvrent en onglets de la page des résultats, ou depuis les autres pages.",
   "type": "enum",
   "values": [
    "OTHER_SCREENS",
@@ -81,6 +84,7 @@
       "name": "resultLists",
       "labelEn": "Place",
       "labelFr": "Emplacement",
+      "optionLabels": {"OTHER_SCREENS": ["On the Other screens page", "Sur la page Autres écrans"], "TABS": ["As tabs of the Results page", "En onglets de la page Résultats"]},
       "type": "select",
       "required": true,
       "options": [
@@ -115,15 +119,15 @@
   "basis": "2-doctor.html, Results inbox, draws four tabs. OTHER_SCREENS opens Laboratory reports, Imaging requests and Imaging reports from the other screens; TABS adds them as tabs.",
   "table": "doctor_desk_settings (V1173)",
   "state": "working",
-  "clinical": false,
-  "helpEn": "Stored per hospital; each change is a new audited version with author, time and reason.",
-  "helpFr": "Enregistré par hôpital ; chaque modification est une nouvelle version journalisée avec auteur, date et motif."
+  "clinical": false
  },
  {
   "key": "doctorDesk.reviewActions",
   "module": "M05",
   "labelEn": "Answers to “What did you do?” after a critical result",
   "labelFr": "Réponses à « Qu’avez-vous fait ? » après un résultat critique",
+  "helpEn": "A doctor must choose one of these answers when acknowledging a critical result. The answer stays in the record.",
+  "helpFr": "Le médecin doit choisir l’une de ces réponses quand il prend acte d’un résultat critique. La réponse reste au dossier.",
   "type": "CODES",
   "web": {
    "read": "/api/beds/proxy/doctor-desk-settings",
@@ -136,8 +140,8 @@
     "fields": [
      {
       "name": "reviewActions",
-      "labelEn": "Answers (one per line: code|English|French)",
-      "labelFr": "Réponses (une par ligne : code|anglais|français)",
+      "labelEn": "Answers the doctor can choose",
+      "labelFr": "Réponses que le médecin peut choisir",
       "type": "codes",
       "required": true
      },
@@ -194,15 +198,15 @@
   "basis": "The five answers 2-doctor.html draws. The doctor must choose one to acknowledge a critical result; the server refuses a code that is not on the list. That a critical result needs an answer is not a setting.",
   "table": "doctor_desk_settings (V1173)",
   "state": "working",
-  "clinical": true,
-  "helpEn": "Stored per hospital; each change is a new audited version with author, time and reason.",
-  "helpFr": "Enregistré par hôpital ; chaque modification est une nouvelle version journalisée avec auteur, date et motif."
+  "clinical": true
  },
  {
   "key": "doctorDesk.laboratoryRole",
   "module": "M05",
   "labelEn": "Role that receives a doctor’s questions and reminders: laboratory",
   "labelFr": "Rôle qui reçoit les questions et rappels du médecin : service du laboratoire",
+  "helpEn": "When a doctor asks the laboratory a question or sends a reminder, the staff of this role receive the message.",
+  "helpFr": "Quand un médecin pose une question au laboratoire ou envoie un rappel, le personnel de ce rôle reçoit le message.",
   "type": "string",
   "web": {
    "read": "/api/beds/proxy/doctor-desk-settings",
@@ -248,15 +252,15 @@
   "basis": "2-doctor.html draws Ask the department and Remind. They send an internal message to this M37 role, never to a patient. Who forms the role is m37.roleRecipients; until that route is active the message waits, held and audited.",
   "table": "doctor_desk_settings (V1173)",
   "state": "working",
-  "clinical": false,
-  "helpEn": "Stored per hospital; each change is a new audited version with author, time and reason.",
-  "helpFr": "Enregistré par hôpital ; chaque modification est une nouvelle version journalisée avec auteur, date et motif."
+  "clinical": false
  },
  {
   "key": "doctorDesk.imagingRole",
   "module": "M05",
   "labelEn": "Role that receives a doctor’s questions and reminders: imaging",
   "labelFr": "Rôle qui reçoit les questions et rappels du médecin : service de l’imagerie",
+  "helpEn": "When a doctor asks imaging a question or sends a reminder, the staff of this role receive the message.",
+  "helpFr": "Quand un médecin pose une question à l’imagerie ou envoie un rappel, le personnel de ce rôle reçoit le message.",
   "type": "string",
   "web": {
    "read": "/api/beds/proxy/doctor-desk-settings",
@@ -302,15 +306,15 @@
   "basis": "2-doctor.html draws Ask the department and Remind. They send an internal message to this M37 role, never to a patient. Who forms the role is m37.roleRecipients; until that route is active the message waits, held and audited.",
   "table": "doctor_desk_settings (V1173)",
   "state": "working",
-  "clinical": false,
-  "helpEn": "Stored per hospital; each change is a new audited version with author, time and reason.",
-  "helpFr": "Enregistré par hôpital ; chaque modification est une nouvelle version journalisée avec auteur, date et motif."
+  "clinical": false
  },
  {
   "key": "doctorDesk.pharmacyRole",
   "module": "M05",
   "labelEn": "Role that receives a doctor’s questions and reminders: pharmacy",
   "labelFr": "Rôle qui reçoit les questions et rappels du médecin : service de la pharmacie",
+  "helpEn": "When a doctor asks the pharmacy a question or sends a reminder, the staff of this role receive the message.",
+  "helpFr": "Quand un médecin pose une question à la pharmacie ou envoie un rappel, le personnel de ce rôle reçoit le message.",
   "type": "string",
   "web": {
    "read": "/api/beds/proxy/doctor-desk-settings",
@@ -356,15 +360,15 @@
   "basis": "2-doctor.html draws Ask the department and Remind. They send an internal message to this M37 role, never to a patient. Who forms the role is m37.roleRecipients; until that route is active the message waits, held and audited.",
   "table": "doctor_desk_settings (V1173)",
   "state": "working",
-  "clinical": false,
-  "helpEn": "Stored per hospital; each change is a new audited version with author, time and reason.",
-  "helpFr": "Enregistré par hôpital ; chaque modification est une nouvelle version journalisée avec auteur, date et motif."
+  "clinical": false
  },
  {
   "key": "doctorDesk.bloodBankRole",
   "module": "M05",
   "labelEn": "Role that receives a doctor’s questions and reminders: blood bank",
   "labelFr": "Rôle qui reçoit les questions et rappels du médecin : service de la banque de sang",
+  "helpEn": "When a doctor asks the blood bank a question or sends a reminder, the staff of this role receive the message.",
+  "helpFr": "Quand un médecin pose une question à la banque de sang ou envoie un rappel, le personnel de ce rôle reçoit le message.",
   "type": "string",
   "web": {
    "read": "/api/beds/proxy/doctor-desk-settings",
@@ -410,8 +414,6 @@
   "basis": "2-doctor.html draws Ask the department and Remind. They send an internal message to this M37 role, never to a patient. Who forms the role is m37.roleRecipients; until that route is active the message waits, held and audited.",
   "table": "doctor_desk_settings (V1173)",
   "state": "working",
-  "clinical": false,
-  "helpEn": "Stored per hospital; each change is a new audited version with author, time and reason.",
-  "helpFr": "Enregistré par hôpital ; chaque modification est une nouvelle version journalisée avec auteur, date et motif."
+  "clinical": false
  }
 ]

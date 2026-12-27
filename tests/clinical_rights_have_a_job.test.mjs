@@ -67,7 +67,7 @@ test("a critical alert of the ward can be answered, passed on and set up by the 
  const answer=["observation:alert_read","observation:alert_acknowledge","observation:alert_act"];
  for(const job of ["jobdoctor","jobspecialistdoctor","jobnurse","jobwardmanager"])for(const right of answer)assert.ok(jobs.get(job).has(right),job+" "+right);
  for(const job of ["jobnurse","jobwardmanager"])assert.ok(jobs.get(job).has("observation:alert_escalate"),job);
- assert.deepEqual([...jobs].filter(([,r])=>r.has("observation:settings_manage")).map(([job])=>job),["jobitadministrator"]);
+ assert.deepEqual([...jobs].filter(([,r])=>r.has("observation:settings_manage")).map(([job])=>job).sort(),["jobhospitaldirector","jobitadministrator"]);
  // Live jobs an administrator edited receive the same rights from the identity file.
  const sql=read("services/identity/db/job_roles_added_rights_v1.sql");
  for(const [job,rights] of [["JOB_DOCTOR",answer.slice(1)],["JOB_SPECIALIST_DOCTOR",answer.slice(1)],["JOB_NURSE",[...answer.slice(1),"observation:alert_escalate"]],["JOB_WARD_MANAGER",[...answer.slice(1),"observation:alert_escalate"]],["JOB_IT_ADMINISTRATOR",["observation:settings_manage"]]]){
@@ -80,7 +80,18 @@ test("ward entries and held-back readings: who enters, who decides",()=>{
  assert.deepEqual(with_("nursing_task:write"),["jobnurse","jobwardmanager"]);
  assert.deepEqual(with_("observation:quarantine_resolve"),["jobdoctor","jobspecialistdoctor","jobwardmanager"]);
  for(const right of ["observation:quarantine_read","observation:quarantine_reenter"])assert.deepEqual(with_(right),["jobdoctor","jobnurse","jobspecialistdoctor","jobwardmanager"]);
- // Nobody decides on a reading they held back themselves: the service and the database both refuse it.
- assert.match(read("services/clinical-core/src/main/java/org/medicuria/observation/ObservationGovernanceJdbc.java"),/if\(by\.equals\(a\.actorId\(\)\)\)throw new Refused\("maker_checker"\)/);
- assert.match(read("services/clinical-core/db/migration/V050__m06_observation_policy_quarantine.sql"),/resolved_by <> quarantined_by/);
+ // Somebody else decides on a reading that was held back. Since 27 December 2026 this second person is a setting (owner's order), which ships on.
+ const rule=JSON.parse(read("registers/facility-settings.d/care-second-person.json")).find(s=>s.key==="workflowRules.observation.held_second_person");
+ const rules=read("services/clinical-core/src/main/java/org/medicuria/workflowrules/WorkflowRule.java"),change=read("services/clinical-core/src/main/java/org/medicuria/workflowrules/WorkflowRules.java");
+ const sql=read("services/clinical-core/db/migration/V1590__m01_m06_m12_the_last_second_person_checks_are_settings.sql");
+ assert.equal(rule.default,true);assert.match(rules,/OBSERVATION_HELD_SECOND_PERSON\("observation\.held_second_person",true\)/);assert.match(sql,/'observation\.held_second_person', true/);
+ // While it is on, one's own decision is refused by the service and by the database, which takes the rule from the setting and never from the sender.
+ assert.match(read("services/clinical-core/src/main/java/org/medicuria/observation/ObservationGovernanceJdbc.java"),/if\(by\.equals\(a\.actorId\(\)\)&&WorkflowRules\.on\(c,a,WorkflowRule\.OBSERVATION_HELD_SECOND_PERSON\)\)throw new Refused\("maker_checker"\)/);
+ assert.match(sql,/CHECK \(resolved_by IS NULL OR resolved_by <> quarantined_by OR single_person_allowed\)/);
+ assert.match(sql,/NEW\.single_person_allowed := NOT clinical_workflow_rule_on\(NEW\.tenant_id, NEW\.facility_id, 'observation\.held_second_person'\)/);
+ // Switching it off takes a reason and, as shipped, another person: in the service and in the database.
+ assert.match(rules,/SETTINGS_SWITCH_OFF_SECOND_PERSON\("settings\.switch_off_second_person",true\)/);
+ assert.ok(new RegExp(rules.match(/PROTECTED=(?:java\.util\.regex\.)?Pattern\.compile\("([^\n]*?)"\)/)[1].replaceAll("\\\\","\\")).test("observation.held_second_person"),"a protected rule");
+ assert.match(change,/enabled==rule\.looseValue\(\)&&onNow!=enabled&&needsSecond\(/);assert.match(change,/return a\.actorId\(\)\.equals\(r\.getObject\(1,UUID\.class\)\);/,"the same person again still waits");
+ assert.match(sql,/reason_code text NOT NULL/);assert.match(sql,/q\.requested_by <> NEW\.changed_by;\n  IF NEW\.asked_by IS NULL THEN RAISE EXCEPTION 'switching off % needs a second person'/);
 });

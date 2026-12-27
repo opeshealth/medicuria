@@ -314,6 +314,17 @@
     "V1510__m11_part_ready_orders_and_closed_tests.sql": "96c623abf0e28ee6723f385ce2f4fac11ca5b83ba61e62df4d865b9fc3e66d6d",
     "V1515__m08_the_ward_sees_the_medicine_given.sql": "0546a946f1b857945f1f3e23d75f4baaba20a439b2b61366e6eaacc2be6cc694",
     "V1516__m08_stop_lifted_after_the_new_check.sql": "6195585bc86626541e0a577ae55287edded532ebc3c4a29be41cdc5539983e96",
-    "V1520__m08_as_needed_dose_again_early.sql": "56945e73874928225071def9d49753b095e2b8790e042cbd77c80d2c19ad9cea"
+    "V1520__m08_as_needed_dose_again_early.sql": "56945e73874928225071def9d49753b095e2b8790e042cbd77c80d2c19ad9cea",
+    "V1540__m01_merge_by_one_person_is_a_setting.sql": "3539ed57445b34a5b1e4062ce9a1615337864265478adae4832f6f53332e4db1",
+    "V1541__m08_m12_lists_by_one_person_are_a_setting.sql": "94755f380abccf2df589693cc8c9e2116d31e7c8fafb1486abcdf89a299a1f27",
+    "V1542__m03_priority_policy_by_one_person_is_a_setting.sql": "a7b2a328e4d49d68e7fcdb427257e4eff491179483897f7f9bdcd8bd6a7b62fb",
+    "V1543__m01_identity_by_one_person_is_a_setting.sql": "9a11d2b5c03b3717a5535bf737daed9483b72cb946b24bf96de2817ee1306c45",
+    "V1544__m04_shift_planning_days_is_a_setting.sql": "aef63d1ac87f09fcb2ebf637f46e9a969c7c0f836c64d2d316fa33f17459aeca",
+    "V1550__m11_outside_laboratory_approval_and_one_critical_timer.sql": "adaa6f0c317cf6c3adee88130f13a6199975dcd394da07caaeeaade9447e12ac",
+    "V1570__m03_arrival_ways_of_the_hospital.sql": "af80078ab083f6c459721707abe9e162ad20a8309bd2ddd8c813af271fe0640a",
+    "V1571__m04_m10_ward_rules_by_one_person_are_settings.sql": "889a71e7127e0c44c6c75017384e1805461fe6beda8fd6117026842d62544096",
+    "V1572__m09_dose_details_not_given.sql": "3082298914dd6a2b421d9af5892ac492178d4aa8c9657cc142c9e701f9a82a94",
+    "V1590__m01_m06_m12_the_last_second_person_checks_are_settings.sql": "17385083e69ee79cca7d027b92acf81e6e9acd7fadec75753706e181fb5704e2",
+    "V1610__m09_unknown_dose_details_and_two_protected_rules.sql": "0ac806d3bb482531d5f542042443749703b2cabb78b047f3ad3e7317843e034a"
   }
 }

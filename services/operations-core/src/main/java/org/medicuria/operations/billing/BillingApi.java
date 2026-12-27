@@ -89,7 +89,7 @@ public final class BillingApi {
  @org.springframework.beans.factory.annotation.Autowired private ChargeCaptureService worklists;
  /** Everyone with a balance; {@code account} keeps one account, so a bill opened from another page is found wherever it stands in the list. */
  @GetMapping("/worklists/unpaid") public Map<String,Object> unpaid(@RequestParam(required=false) String account,@RequestParam(defaultValue="0") int offset,@RequestParam(defaultValue="50") int limit,@AuthenticationPrincipal Jwt jwt){return worklists.unpaid(actor(jwt),account==null||account.isBlank()?null:id(account),offset,limit);}
- @GetMapping("/worklists/uninvoiced") public Map<String,Object> uninvoiced(@RequestParam(defaultValue="0") int offset,@RequestParam(defaultValue="50") int limit,@AuthenticationPrincipal Jwt jwt){return worklists.uninvoiced(actor(jwt),offset,limit);}
+ @GetMapping("/worklists/uninvoiced") public Map<String,Object> uninvoiced(@RequestParam(required=false) String q,@RequestParam(defaultValue="0") int offset,@RequestParam(defaultValue="50") int limit,@AuthenticationPrincipal Jwt jwt){return worklists.uninvoiced(actor(jwt),q,offset,limit);}
  /** What each open folio owes, with deposits and the bed of an admitted patient (V499/V500). kind: ALL, UNCLEARED or INPATIENTS. */
  @GetMapping("/worklists/patient-debt") public Map<String,Object> patientDebt(@RequestParam(defaultValue="ALL") String kind,@RequestParam(defaultValue="0") int offset,@RequestParam(defaultValue="50") int limit,@AuthenticationPrincipal Jwt jwt){
   return folios.patientDebt(actor(jwt),kind,offset,limit);

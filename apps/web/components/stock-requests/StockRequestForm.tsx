@@ -14,8 +14,8 @@ import {ArrowLeft,BriefcaseMedical,ClipboardList,Layers,Plus,Save,Search,Send,X}
 import {StateMessage} from "../dashboards/kit";
 import {facilityToday} from "../../lib/facility-profile";
 import {createRequest,failure,getCatalogue,getRequest,getRequestUnits,getUnitHelpers,saveDraft,submitRequest,PRIORITIES,
- type CatalogueEntry,type UnitHelpers,type Failure,type Priority,type RequestUnit,type StockRequest} from "../../lib/stock-requests/api";
-import {PRIORITY} from "../../lib/stock-requests/labels";
+ askingUnits,type CatalogueEntry,type UnitHelpers,type Failure,type Priority,type RequestUnit,type StockRequest} from "../../lib/stock-requests/api";
+import {PRIORITY,refusalText} from "../../lib/stock-requests/labels";
 import {NoUnit,ActionProblem,LoadProblem,PageHead,css,cx,useCommand,useReceptionUnit,useStockText,type Loaded} from "./shared";
 import {StockShell} from "../stock-office/StockShell";
 import {DEPT_BASE} from "./StockRequestList";
@@ -52,7 +52,7 @@ export function StockRequestForm({requestNo,from}:{requestNo?:string;from?:strin
   getUnitHelpers(unitCode).then(h=>{if(live)setHelpers(h);},()=>{if(live)setHelpers(null);});
   return ()=>{live=false;};},[unitCode]);
 
- const loadUnits=useCallback(()=>{getRequestUnits().then(value=>{setUnits({state:"ok",value});if(value.length===1)setUnitCode(u=>u||value[0].unitCode);},
+ const loadUnits=useCallback(()=>{getRequestUnits().then(value=>{const may=askingUnits(value);setUnits({state:"ok",value});if(may.length===1)setUnitCode(u=>u||may[0].unitCode);},
   e=>setUnits({state:"failed",f:failure(e)}));},[]);
  useEffect(loadUnits,[loadUnits]);
  // The draft to edit, or the request to copy for a reorder.
@@ -133,6 +133,8 @@ export function StockRequestForm({requestNo,from}:{requestNo?:string;from?:strin
 
  if(units.state==="failed")return <StockShell>{head}<LoadProblem f={units.f} lang={lang} t={t}/></StockShell>;
  if(units.state==="ok"&&units.value.length===0)return <StockShell>{head}<NoUnit lang={lang} t={t} onRetry={loadUnits}/></StockShell>;
+ // Switched off by the hospital for every department of this person: said in words instead of a form that cannot be saved. A draft can still be read.
+ if(!requestNo&&units.state==="ok"&&!askingUnits(units.value).length)return <StockShell>{head}<StateMessage kind="unavailable" lang={lang} message={refusalText(lang,"laboratory_stock_requests_off")}/></StockShell>;
  if(source.state==="failed")return <StockShell>{head}<LoadProblem f={source.f} lang={lang} t={t}/></StockShell>;
  if(units.state==="loading"||source.state==="loading")return <StockShell>{head}<StateMessage kind="loading" lang={lang} message={t.loading}/></StockShell>;
  const notDraft=requestNo&&source.value&&source.value.status!=="DRAFT";
@@ -163,9 +165,9 @@ export function StockRequestForm({requestNo,from}:{requestNo?:string;from?:strin
    </section>
    <section className={css.card} aria-labelledby="sr-lines">
     <h2 id="sr-lines">{t.requestCount(lines.length)}</h2>
-    {units.value.length>1&&!requestNo&&<label className={css.field}>{t.unit}
+    {askingUnits(units.value).length>1&&!requestNo&&<label className={css.field}>{t.unit}
      <select className={cx(css.input,css.select)} value={unitCode} onChange={e=>setUnitCode(e.target.value)} required data-stock-unit>
-      <option value="">—</option>{units.value.map(u=><option key={u.unitCode} value={u.unitCode}>{u[lang]}</option>)}
+      <option value="">—</option>{askingUnits(units.value).map(u=><option key={u.unitCode} value={u.unitCode}>{u[lang]}</option>)}
      </select></label>}
     {helpers&&showHelpers&&<div className={css.bar}>
      <button type="button" className={cx("button-secondary",css.btn)} onClick={addBelowPar}><Layers aria-hidden="true"/>{lang==="fr"?"Ajouter ce qui est sous le niveau":"Add items below par"}</button>

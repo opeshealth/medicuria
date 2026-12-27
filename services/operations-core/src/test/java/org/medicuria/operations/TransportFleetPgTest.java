@@ -70,11 +70,14 @@ final class TransportFleetPgTest {
   assertEquals("APPROVED",s.decideCost(as(director,"m25:cost"),cost,new TransportFleetService.CostDecision(cmd,"APPROVED",null)).get("decision"));
   assertEquals("APPROVED",s.decideCost(as(director,"m25:cost"),cost,new TransportFleetService.CostDecision(cmd,"APPROVED",null)).get("decision"),"retry returns the decision");
   assertEquals("cost_already_decided",code(()->s.decideCost(as(UUID.randomUUID(),"m25:cost"),cost,new TransportFleetService.CostDecision(UUID.randomUUID(),"REFUSED","Duplicate receipt"))));
-  // The database refuses a self-decision even without the service.
+  // The database refuses a self-decision even without the service, until the hospital lets one person do both.
   UUID cost2=UUID.randomUUID();
   admin().update("INSERT INTO medicuria_operations.transport_cost_references(cost_id,cell_id,facility_id,trip_ref,amount_minor,currency,cost_centre_ref,note_ref,recorded_by) VALUES(?,?,?,?,500,'XAF','TOLL','RCPT-2',?)",
    cost2,cell,facility,trip,crew);
   assertThrows(Exception.class,()->admin().update("INSERT INTO medicuria_operations.transport_cost_decisions(cost_id,cell_id,facility_id,decision,decided_by,command_id) VALUES(?,?,?,'APPROVED',?,?)",
    cost2,cell,facility,crew,UUID.randomUUID()));
+  admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M25','trip_cost_needs_second_person','0'::jsonb,?)",cell,facility,director);
+  assertEquals("APPROVED",s.decideCost(as(crew,"m25:cost"),cost2,new TransportFleetService.CostDecision(UUID.randomUUID(),"APPROVED",null)).get("decision"));
+  assertEquals(1,admin().queryForObject("SELECT count(*) FROM medicuria_operations.audit_events WHERE cell_id=? AND action='TRIP_COST_WITHOUT_SECOND_PERSON'",Integer.class,cell));
  }
 }

@@ -92,7 +92,8 @@ test("one line in the director's and the acting director's menu, none elsewhere,
  assert.ok(!JSON.stringify(nav.roles).includes(LINE)&&!JSON.stringify(nav.sections).includes(LINE));
  for(const k of holders){
   const lines=nav.drawn[k].sections.flatMap(s=>s.items).filter(i=>i.href===LINE);
-  assert.equal(lines.length,1);assert.deepEqual([lines[0].en,lines[0].fr,lines[0].area],["All registers","Tous les registres","M28"]);assert.ok(lines[0].icon);
+  // No area: the line stays when the statistics module is off (26 December 2026).
+  assert.equal(lines.length,1);assert.deepEqual([lines[0].en,lines[0].fr,lines[0].area],["All registers","Tous les registres",undefined]);assert.ok(lines[0].icon);
  }
 });
 test("the page is for the two directors, asks no service, and any other job is sent back with the reason",()=>{

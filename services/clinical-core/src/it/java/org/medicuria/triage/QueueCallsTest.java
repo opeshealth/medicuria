@@ -3,6 +3,7 @@ package org.medicuria.triage;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.*;
@@ -44,10 +45,10 @@ class QueueCallsTest {
 
  @Test void outboxPayloadCarriesReferencesOnly(){
   var call=new QueueCalls.Call(CALL,"CONSULTATION",UUID.randomUUID(),P,POINT,12,"3B","CALLED",UUID.randomUUID(),NOW);
-  var p=QueueCalls.payload(call);
-  assertEquals(Set.of("callId","patientId","stage","outcome","queueNumber","door","pointId","calledAt"),p.keySet());
+  var p=QueueCalls.payload(call,30);
+  assertEquals(Set.of("callId","patientId","stage","outcome","queueNumber","door","pointId","calledAt","shownMinutes"),p.keySet());assertEquals(30L,p.get("shownMinutes"));
   assertEquals(12L,p.get("queueNumber"));
-  var none=QueueCalls.payload(new QueueCalls.Call(CALL,"TRIAGE",UUID.randomUUID(),P,null,null,null,"CALLED",UUID.randomUUID(),NOW));
+  var none=QueueCalls.payload(new QueueCalls.Call(CALL,"TRIAGE",UUID.randomUUID(),P,null,null,null,"CALLED",UUID.randomUUID(),NOW),15);
   assertNull(none.get("queueNumber"));assertNull(none.get("door"));assertNull(none.get("pointId"));
  }
 
@@ -119,6 +120,16 @@ class QueueCallsTest {
  @Test void aStaleCallSendsNothingAndAnUnknownEventIsNeverMarkedDone(){
   assertEquals(List.of(),relay(NOW.plus(QueueCalls.SHOWN).plusSeconds(1),"sms").requests(event(QueueCalls.EVENT,NOW,12,"3B")));
   assertThrows(IllegalStateException.class,()->relay(NOW,"sms").requests(event("consultation.queue.other",NOW,12,"3B")));
+ }
+
+ /** The hospital's minutes travel with the call; an event written before the setting existed keeps the install default (the test above). */
+ @Test void theHospitalsMinutesDecideWhenAMessageIsTooOld(){
+  var c=new QueueCalls.Call(CALL,"CONSULTATION",UUID.randomUUID(),P,POINT,12,"3B","CALLED",UUID.randomUUID(),NOW);
+  var e=new ClinicalOutboxDispatcher.Event(T,F,UUID.randomUUID(),QueueCalls.AGGREGATE,CALL,1,QueueCalls.EVENT,1,CALL,ContentJson.canonical(QueueCalls.payload(c,30)),1);
+  assertEquals(1,relay(NOW.plus(Duration.ofMinutes(29)),"sms").requests(e).size());
+  assertEquals(List.of(),relay(NOW.plus(Duration.ofMinutes(31)),"sms").requests(e));
+  assertEquals((int)QueueCalls.SHOWN.toMinutes(),ArrivalOption.withDefaults(Map.of()).get("callShownMinutes"));
+  for(int bad:new int[]{0,121})assertThrows(IllegalArgumentException.class,()->ArrivalOption.CALL_SHOWN_MINUTES.checked(bad));
  }
 
  @Test void m37OutageKeepsTheEventPending(){

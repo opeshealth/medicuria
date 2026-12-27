@@ -27,6 +27,7 @@
       "restricted_record_openings",
       "restricted_record_settings",
       "clinical_workflow_rules",
+      "clinical_workflow_rule_off_requests",
       "clinical_order_flow_settings",
       "service_payment_checks",
       "clinical_safety_settings",

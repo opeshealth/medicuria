@@ -10,6 +10,7 @@ import {OpsLangProvider,useLabels,useOpsLang,useT} from "../OpsLang";
 import type {Key} from "../../lib/ops-lang/i18n";
 import {MaintenancePolicyForm} from "./MaintenancePolicyForm";
 import {MaintenancePlans} from "./MaintenancePlans";
+import {useMaintenanceChoice} from "./hospital-choices";
 
 /**
  * Read-only preventive-maintenance views mounted on the EXISTING M23 canonical screens (no new route or screen):
@@ -72,10 +73,15 @@ function Gate({phase}:{phase:Phase}){
  if(phase==="unavailable")return <p role="alert">{L.unavailable}</p>;
  return null;
 }
+/** As far ahead as the hospital plans its maintenance (planner_horizon_days); 90 days when that could not be read. */
 function Calendar(){
+ const ahead=useMaintenanceChoice("planner_horizon_days");
+ return ahead===undefined?<Gate phase="loading"/>:<CalendarOf ahead={ahead??90}/>;
+}
+function CalendarOf({ahead}:{ahead:number}){
  const {lang,t}=useT();const L=useLabels(L_K);const PROJECTION=useLabels(PROJECTION_K);
  // The window is fixed by the client clock only to choose a range; the server bounds it (366 days, 200 rows) and scopes it.
- const [range]=useState(()=>{const now=Date.now();return {from:new Date(now-30*86400000).toISOString(),to:new Date(now+90*86400000).toISOString()};});
+ const [range]=useState(()=>{const now=Date.now();return {from:new Date(now-30*86400000).toISOString(),to:new Date(now+ahead*86400000).toISOString()};});
  const [filter,setFilter]=useState<"all"|"attention"|"critical">("all");
  const {phase,data,reload}=useRead<Row[]>("calendar?from="+encodeURIComponent(range.from)+"&to="+encodeURIComponent(range.to)+"&limit=100");
  const counts=data?{

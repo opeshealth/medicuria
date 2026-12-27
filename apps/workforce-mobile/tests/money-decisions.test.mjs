@@ -79,7 +79,7 @@ test('the other five kinds of setup change send the fields the service asks for'
     [{ 0: 'Clearance rule', 8: '30', 9: 'Policy' }, 'clearance-policies', { maxCoverageDays: 30, basisRef: 'Policy' }],
   ];
   for (const [values, to, body] of cases) {
-    const calls = hospital({ ...lists, [`POST ${B}/config/${to}`]: {} });
+    const calls = hospital({ ...lists, [`GET ${B}/config/clearance-policies`]: [], [`POST ${B}/config/${to}`]: {} });
     await propose.submit({ values, row: null, key: KEY, ctx: f });
     assert.deepEqual(posts(calls).map((c) => [c.path, c.body]), [[`${B}/config/${to}`, body]]);
   }
@@ -104,4 +104,48 @@ test('a month is closed only after the shifts are, and the answer of a closed mo
   assert.deepEqual(posts(calls)[0].body, { period: '2026-11', note: 'Checked' });
   hospital({ [`POST ${B}/ledger/periods`]: [409, { error: 'period_already_locked' }] });
   await assert.rejects(close.submit({ values, row: null, key: KEY, ctx: f }), (e) => /already closed/.test(e.message));
+});
+
+test('a new clearance rule keeps the other choices of the rule in force, and is not sent when that rule cannot be read', async () => {
+  const values = { 0: 'Clearance rule', 8: '30', 9: 'Policy' }, now = { status: 'ACTIVE', routine_check: true, accept_insurance: true, accept_credit: false, accept_exemption: false, credit_currency: 'XAF', max_credit_minor: 50000, max_coverage_days: 90 };
+  let calls = hospital({ ...lists, [`GET ${B}/config/clearance-policies`]: [{ status: 'RETIRED', accept_credit: true }, now], [`POST ${B}/config/clearance-policies`]: {} });
+  await propose.submit({ values, row: null, key: KEY, ctx: f });
+  assert.deepEqual(posts(calls)[0].body, { routineCheck: true, acceptInsurance: true, acceptCredit: false, acceptExemption: false, creditCurrency: 'XAF', maxCreditMinor: 50000, maxCoverageDays: 30, basisRef: 'Policy' });
+  calls = hospital({ ...lists, [`POST ${B}/config/clearance-policies`]: {} });
+  await assert.rejects(propose.submit({ values, row: null, key: KEY, ctx: f }));
+  assert.equal(posts(calls).length, 0);
+});
+test('where the hospital lets one person decide, the phone offers the own discount and the own proposal as the computer does', async () => {
+  hospital({ ...waiting, [`GET ${B}/worklists/discount-requests`]: [{ ...common, chargeId: ONE, discountRequestedMinor: 500, requestedByMe: true, ownDecisionAllowed: true }], ...me([...DIRECTOR, ...DECIDES]) });
+  assert.equal(acts.Approve.when((await page.list.load(d)).find((r) => kind(r) === 'discount')), true);
+  hospital({ [`GET ${B}/config/charge-codes/page`]: { items: [{ code: 'X', status: 'DRAFT', proposedByMe: true, ownDecisionAllowed: true }] } });
+  const row = (await setup.list.load(f)).find((r) => r.id === 'charge-codes:X');
+  assert.equal(setup.rowActions['Approve|Accorder'].when(row), true);
+  assert.match(row.status.label, /Waiting for approval/);
+});
+test('the phone follows the cashier’s settings: end date, reasons of a discount, currency name, shortest number, lists of codes', async () => {
+  const bill = { id: 'x', title: 'x', raw: { accountId: ONE, patientDueMinor: 900, currency: 'XAF' } }, c = ctx('cashier');
+  const own = [{ key: 'coverage_ask_limit_and_end_date', value: 0 }, { key: 'discount_reasons', value: [{ code: 'STAFF', en: 'Staff', fr: 'Personnel' }] }, { key: 'currency_display_names', value: [{ code: 'XAF', en: 'CFA', fr: 'CFA' }] },
+    { key: 'transaction_number_min_length', value: 3 }, { key: 'insurance_code_systems', value: [{ code: 'LOCAL', en: 'Local', fr: 'Locale' }] }];
+  const defer = SCREENS.invoice.rowActions['Defer payment'], discount = SCREENS.invoice.rowActions['Ask for a discount'];
+  const codes = Object.values(SCREENS).map((x) => x.rowActions?.['Add a code|Ajouter un code']).find(Boolean).fields[1];
+  const say = { [`POST ${B}/accounts/${ONE}/coverages`]: {}, [`POST ${B}/accounts/${ONE}/discount-requests`]: {} };
+  const { money: show, reference } = await app('src/drawn/wire/money/kit.ts');
+  // Settings that cannot be read: what the phone always did.
+  hospital({ ...money, ...say });
+  await defer.initial(c, bill);
+  assert.equal(defer.fields[1].when({}), true); assert.equal(discount.fields[2].when({}), false);
+  assert.match((await show(c)).show(900, 'XAF'), /FCFA/); assert.throws(() => reference(c, { kind: 'CARD' }, '12345'), /6/);
+  assert.deepEqual((await codes.options(c, null)).map((x) => x.value), ['ICD-10', 'Tariff', 'None']);
+  forgetMoney();
+  const calls = hospital({ ...money, ...say, 'GET operations/operations/M19/facility-settings': { settings: own } });
+  await defer.initial(c, bill);
+  assert.equal(defer.fields[1].when({}), false);
+  await defer.submit({ values: { 0: 'Pays on Friday', 1: '' }, row: bill, key: KEY, ctx: c });
+  assert.deepEqual(posts(calls)[0].body, { kind: 'CREDIT', limitMinor: 900, basisRef: 'Pays on Friday' });
+  assert.deepEqual([discount.fields[2].when({}), await discount.fields[2].options(c, bill)], [true, [{ value: 'STAFF', label: 'Staff' }]]);
+  await discount.submit({ values: { 0: '100', 1: 'Nurse here', 2: 'STAFF' }, row: bill, key: KEY, ctx: c });
+  assert.deepEqual(posts(calls)[1].body, { discountMinor: 100, basisRef: 'Nurse here', reasonCode: 'STAFF' });
+  assert.match((await show(c)).show(900, 'XAF'), /900.CFA/); assert.equal(reference(c, { kind: 'CARD' }, '123'), '123');
+  assert.deepEqual(await codes.options(c, null), [{ value: 'Local', label: 'Local' }]);
 });

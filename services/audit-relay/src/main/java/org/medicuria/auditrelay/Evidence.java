@@ -45,6 +45,15 @@ public final class Evidence {
   if(!a.matches("[A-Z][A-Z0-9_]{1,63}"))throw new IllegalArgumentException("source_action_unmappable");
   return a;
  }
+ /**
+  * The action of a row about a hospital setting, with the setting in it: SETTING_CHANGE__M22_EXPIRY_WARNING_DAYS. Two underscores part what was done from
+  * the setting, because the name of a setting may hold any word. A longer code is cut at the 64 characters M34 takes. Any other row keeps its own action.
+  */
+ static String settingAction(Registry.Source s,String raw,String setting){
+  if(s.setting()==null||setting==null||setting.isBlank()||raw==null)return raw;
+  String code="SETTING_"+(s.setting().verb()!=null?s.setting().verb():raw)+"__"+setting;
+  return code.length()>64?code.substring(0,64):code;
+ }
  public static String outcome(Registry.Source s,String raw){
   if(s.outcome()==null)return "SUCCESS";
   String mapped=s.outcomeMap().get(raw);

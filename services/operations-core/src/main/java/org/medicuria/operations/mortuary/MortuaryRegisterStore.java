@@ -21,12 +21,13 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * The drawn mortuary registers (M27, drawing 16, V940): intake, the register (identification, police notice), storage and custody moves,
  * release review and the handover record. Contract: contracts/openapi/medicuria-m27-mortuary-registers-v1.yaml.
- * Second person (database-enforced, never a setting): a release is authorised or refused by someone else than who asked for it and who
- * checked the documents. A handover needs an authorised release, once.
+ * Second person (setting body_release_needs_second_person, ships 1): a release is authorised by someone else than who asked for it and who
+ * checked the documents, and refused by someone else than who asked. The rule is stamped on the release and checked by the database (V1760).
+ * A handover needs an authorised release, once.
  * Settings (M27): cold_places (intake refused when every cold place is taken), daily_storage_fee (stamped on a release),
  * custody_move_second_person (1: a move is confirmed by someone else than who recorded it; stamped on the move and checked by the database, V1401).
  * release_by_director (1: when nobody but the asker and the checker holds m27:authorize, the hospital director authorises or refuses; stamped on the release and
- * checked by the database, V1650). The director is bound by the second-person rule like everyone.
+ * checked by the database, V1650). The director is bound by the second-person setting like everyone.
  * The body (V1425): a release names one body held here and needs its identity. A body nobody could identify leaves only by its own route: the release
  * carries unidentifiedReason. Who may authorise is told once the documents are checked.
  * One transaction writes the record, an append-only event and an outbox row with opaque ids only. One command id per intent.
@@ -97,7 +98,9 @@ public final class MortuaryRegisterStore {
   +" FROM medicuria_operations.mortuary_register_events e WHERE x.kind='RELEASE' AND e.cell_id=x.cell_id AND e.facility_id=x.facility_id"
   +" AND e.record_id=x.intake_record_id AND e.action='RECEIVE' LIMIT 1) AS days_held,"
   // V1401: a confirmed move keeps the rule it was confirmed under; one still to confirm shows the hospital's setting in force.
-  +"(CASE WHEN x.kind='MOVE' AND x.status='DONE' THEN NOT x.single_person_allowed"
+  +"(CASE WHEN (x.kind='MOVE' AND x.status='DONE') OR (x.kind='RELEASE' AND x.status IN('OK','REJECTED')) THEN NOT x.single_person_allowed"
+  // V1760: a release does the same.
+  +" WHEN x.kind='RELEASE' THEN medicuria_operations.hospital_setting(x.cell_id,x.facility_id,'M27','body_release_needs_second_person',1)=1"
   +" WHEN x.kind='MOVE' THEN medicuria_operations.hospital_setting(x.cell_id,x.facility_id,'M27','custody_move_second_person',0)=1 END) AS second_person_required,"
   // V1425: who an identified body is, when it left, and the body a move or release is about.
   +"identified_name,identity_evidence,(CASE WHEN x.kind='INTAKE' THEN "+LEFT_AT+" END) AS handed_over_at,"
@@ -249,6 +252,7 @@ public final class MortuaryRegisterStore {
    long v=r.version()+1;
    String k=r.kind(),st=r.status();
    String sql;Object[] args;
+   boolean alone=false;
    switch(k+":"+act){
     case "INTAKE:RECEIVE"->{
      a.require("m27:intake");need(st,"NEW");
@@ -285,14 +289,16 @@ public final class MortuaryRegisterStore {
     case "RELEASE:CHECK"->{a.require("m27:review");need(st,"PENDING");sql="status='PROGRESS',checked_by=?";args=new Object[]{a.actor()};}
     case "RELEASE:AUTHORISE"->{
      boolean director=decidesAsDirector(a,r);need(st,"PROGRESS");
-     if(a.actor().equals(r.createdBy())||a.actor().equals(r.checkedBy()))throw new WorkflowViolation("second_person_required");
+     alone=a.actor().equals(r.createdBy())||a.actor().equals(r.checkedBy());
+     if(alone&&releaseNeedsSecondPerson(a))throw new WorkflowViolation("second_person_required");
      releasable(a,r.intakeRecordId(),(String)r.fields().get("unidentifiedReason"));
      sql="status='OK',decided_by=?,authorised_as_director=?";args=new Object[]{a.actor(),director};
     }
     case "RELEASE:REFUSE"->{
      boolean director=decidesAsDirector(a,r);
      if(!Set.of("PENDING","PROGRESS").contains(st))throw new WorkflowViolation("invalid_state_transition");
-     if(a.actor().equals(r.createdBy()))throw new WorkflowViolation("second_person_required");
+     alone=a.actor().equals(r.createdBy());
+     if(alone&&releaseNeedsSecondPerson(a))throw new WorkflowViolation("second_person_required");
      sql="status='REJECTED',decided_by=?,decision_reason=?,authorised_as_director=?";args=new Object[]{a.actor(),text(s.reason(),3,500),director};
     }
     case "HANDOVER:SIGN"->{a.require("m27:handover");need(st,"NEW");sql="status='DONE',decided_by=?";args=new Object[]{a.actor()};}
@@ -301,7 +307,8 @@ public final class MortuaryRegisterStore {
    var all=new ArrayList<Object>(Arrays.asList(args));
    all.addAll(List.of(v,a.cell(),a.facility(),id));
    jdbc.update("UPDATE medicuria_operations.mortuary_register_records SET "+sql+",version=? WHERE cell_id=? AND facility_id=? AND record_id=?",all.toArray());
-   event(a,id,k,v,act,s.commandId());
+   // The register's history names a release that one person asked for (or checked) and decided.
+   event(a,id,k,v,alone?act+"_ALONE":act,s.commandId());
    if("RELEASE:CHECK".equals(k+":"+act))tellAuthorisers(a,r,s.commandId());
    return one(a,id);
   });
@@ -316,6 +323,10 @@ public final class MortuaryRegisterStore {
   // null: the release is already decided, and the state check says so.
   if(Boolean.FALSE.equals(r.directorDecides()))throw new WorkflowViolation("mortuary_head_doctor_authorises");
   return true;
+ }
+ /** The hospital's rule in force; the database stamps the same setting on the release (V1760). */
+ private boolean releaseNeedsSecondPerson(OperationWorkflow.Actor a){
+  return FacilitySettingValues.number(jdbc,a.cell(),a.facility(),"M27","body_release_needs_second_person")==1;
  }
  /** The body a release is about must be one body held here, and identified; without an identity the release must say why the body leaves. */
  private void releasable(OperationWorkflow.Actor a,UUID intake,String unidentifiedReason){

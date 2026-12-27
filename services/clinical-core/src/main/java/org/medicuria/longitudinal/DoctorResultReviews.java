@@ -75,13 +75,18 @@ final class DoctorResultReviews {
   List<Map<String,Object>> rows=SafetySql.query(c,COLS+"WHERE tenant_id=? AND facility_id=? AND reviewed_by=? AND patient_id=ANY(?) ORDER BY reviewed_at DESC,review_id LIMIT "+(MAX_ROWS+1),r->{
    Entry e=entry(r);
    Map<String,Object> m=new LinkedHashMap<>();
-   m.put("reviewId",r.getString(1));m.put("source",e.source());m.put("sourceId",e.sourceId().toString());m.put("versionRef",e.versionRef()==null?null:e.versionRef().toString());
+   m.put("reviewId",r.getString(1));m.put("source",e.source());m.put("sourceId",e.sourceId().toString());m.put("versionRef",e.versionRef()==null?null:e.versionRef().toString());m.put("unchangedReportRef",null);
    m.put("patientId",e.patient().toString());m.put("recordNumber",null);m.put("resultName",e.resultName());
    m.put("critical",e.critical());m.put("actionCode",e.actionCode());m.put("reviewedAt",r.getTimestamp(9).toInstant().toString());
    return m;
   },a.tenantId(),a.facilityId(),a.actorId(),c.createArrayOf("uuid",a.permittedPatientIds().toArray()));
   var numbers=PatientRecordNumbers.of(c,rows.stream().map(m->UUID.fromString((String)m.get("patientId"))).toList());
   for(var m:rows)m.put("recordNumber",numbers.get(UUID.fromString((String)m.get("patientId"))));
+  // Releasing a report gives the same values a new version. The laboratory says whether anything changed since the doctor read them.
+  var lab=rows.stream().filter(m->"LAB".equals(m.get("source"))).toList();
+  var released=LabOrderReads.unchangedReports(c,a.tenantId(),a.facilityId(),lab.stream().map(m->UUID.fromString((String)m.get("reviewId"))).toList(),
+   lab.stream().map(m->UUID.fromString((String)m.get("sourceId"))).toList(),lab.stream().map(m->Instant.parse((String)m.get("reviewedAt"))).toList());
+  for(var m:lab){UUID report=released.get(UUID.fromString((String)m.get("reviewId")));if(report!=null)m.put("unchangedReportRef",report.toString());}
   boolean more=rows.size()>MAX_ROWS;
   Map<String,Object> out=new LinkedHashMap<>();
   out.put("items",more?rows.subList(0,MAX_ROWS):rows);out.put("truncated",more);

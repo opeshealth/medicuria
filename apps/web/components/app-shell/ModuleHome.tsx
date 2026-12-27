@@ -6,7 +6,7 @@ import Link from "next/link";
 import dynamic from "next/dynamic";
 import {useRouter} from "next/navigation";
 import {workspaceNavigationIntent} from "../../lib/app-shell/navigation-intent";
-import {ClipboardList,LogIn,Settings2,ShieldCheck} from "lucide-react";
+import {ClipboardList,LogIn,RotateCw,Settings2,ShieldCheck} from "lucide-react";
 import type {LucideIcon} from "lucide-react";
 import {MODULE_ICONS} from "./module-icons.mjs";
 import catalog from "../../lib/app-shell/catalog.json";
@@ -25,7 +25,7 @@ import {SupportHome} from "../drawn-support/SupportHome";
 import {supportHomeFor} from "../drawn-support/area-homes";
 import {theatreRoleFor} from "../surgery-and-theatre/theatre-data";
 import {wardRoleFor} from "../wards-maternity/ward-routes";
-import {ownHomeArea,profileHome} from "../../lib/app-shell/role-profile.mjs";
+import {homeUnread,ownHomeArea,profileHome} from "../../lib/app-shell/role-profile.mjs";
 import {adminItHomeRole,clinicHomeRole,drawnProfile,ownHomePage} from "../../lib/app-shell/own-home";
 import {officeRoleFor} from "../../lib/dashboards/office.mjs";
 import {FallbackRoleWidgets,hasFallbackRoleWidget} from "./FallbackRoleWidgets";
@@ -61,8 +61,8 @@ const WARD_PROFILES=new Set(["R03","R07","R10","R57"]);
 const SUPPORT_HOMES:Record<string,string>={R23:"M15",R36:"M27",R27:"M20",R24:"M16",R33:"M25",R49:"M25-crew",R35:"M26-kitchen",R53:"programmes-uhc",R54:"programmes-financing"};
 type StartingTask={id:string;en:string;fr:string;icon:LucideIcon;detailEn:string;detailFr:string};
 const T={
- en:{title:"Platform operations",programmes:"Health programmes",start:"Start a task",platformAction:"Open platform workspace",setup:"Hospital sign-in needs to be configured",setupBody:"Your administrator must connect the hospital identity provider before this workspace can be used.",signin:"Sign in to your workspace",signinBody:"Use your hospital account to open your work tools.",signInAction:"Sign in",refused:"That page is not part of your role, so you are back on your own work. Ask your administrator if you need it.",empty:"No starting tasks",emptyBody:"Use the menu to find your tools.",privacy:"Keep patient information private",privacyBody:"Use your own hospital account and sign out when you leave a shared workstation.",opening:"Opening your work…",openOwn:"Open my work"},
- fr:{title:"Administration de la plateforme",programmes:"Programmes de santé",start:"Commencer une tâche",platformAction:"Ouvrir l’espace plateforme",setup:"La connexion hospitalière doit être configurée",setupBody:"Votre administrateur doit connecter le fournisseur d’identité hospitalier avant l’utilisation de cet espace.",signin:"Connectez-vous à votre espace",signinBody:"Utilisez votre compte hospitalier pour accéder à vos outils de travail.",signInAction:"Se connecter",refused:"Cette page ne fait pas partie de votre rôle : vous êtes revenu à votre propre travail. Demandez à votre administrateur si vous en avez besoin.",empty:"Aucune tâche de départ",emptyBody:"Utilisez le menu pour retrouver vos outils.",privacy:"Protégez les informations des patients",privacyBody:"Utilisez votre propre compte hospitalier et déconnectez-vous en quittant un poste partagé.",opening:"Ouverture de votre travail…",openOwn:"Ouvrir mon travail"}
+ en:{title:"Platform operations",programmes:"Health programmes",start:"Start a task",platformAction:"Open platform workspace",setup:"Hospital sign-in needs to be configured",setupBody:"Your administrator must connect the hospital identity provider before this workspace can be used.",signin:"Sign in to your workspace",signinBody:"Use your hospital account to open your work tools.",signInAction:"Sign in",switchedOff:"This module is switched off. Ask an administrator.",refused:"That page is not part of your role, so you are back on your own work. Ask your administrator if you need it.",empty:"No starting tasks",emptyBody:"Use the menu to find your tools.",privacy:"Keep patient information private",privacyBody:"Use your own hospital account and sign out when you leave a shared workstation.",opening:"Opening your work…",openOwn:"Open my work",unread:"Medicuria is still reading your rights, so your own work is not shown yet. It tries again by itself.",tryAgain:"Try again"},
+ fr:{title:"Administration de la plateforme",programmes:"Programmes de santé",start:"Commencer une tâche",platformAction:"Ouvrir l’espace plateforme",setup:"La connexion hospitalière doit être configurée",setupBody:"Votre administrateur doit connecter le fournisseur d’identité hospitalier avant l’utilisation de cet espace.",signin:"Connectez-vous à votre espace",signinBody:"Utilisez votre compte hospitalier pour accéder à vos outils de travail.",signInAction:"Se connecter",switchedOff:"Ce module est désactivé. Adressez-vous à un administrateur.",refused:"Cette page ne fait pas partie de votre rôle : vous êtes revenu à votre propre travail. Demandez à votre administrateur si vous en avez besoin.",empty:"Aucune tâche de départ",emptyBody:"Utilisez le menu pour retrouver vos outils.",privacy:"Protégez les informations des patients",privacyBody:"Utilisez votre propre compte hospitalier et déconnectez-vous en quittant un poste partagé.",opening:"Ouverture de votre travail…",openOwn:"Ouvrir mon travail",unread:"Medicuria lit encore vos droits : votre propre travail n’est pas encore affiché. Un nouvel essai se fait tout seul.",tryAgain:"Réessayer"}
 } as const;
 /** Starting points of the platform home (its only content). A workforce role home never lists menu destinations (rule 2.3). */
 const TASKS:readonly StartingTask[]=[
@@ -83,6 +83,19 @@ function OpenOwnPage({href,text,stay}:{href:string;text:string;stay:boolean}){
  return <section className={styles.refusal} role="status" data-own-home={href}><div><p><a href={href}>{text}</a></p></div></section>;
 }
 
+// Software timing, not a hospital choice: a service that was busy or restarting usually answers within these pauses.
+const RIGHTS_AGAIN_MS=[2000,5000,10_000,20_000];
+/** The rights of the person were not read, so their own home cannot be chosen. It says so, asks the server again a few times, and offers the button. */
+function RightsUnread({text,again}:{text:string;again:string}){
+ const router=useRouter();
+ useEffect(()=>{
+  const timers=RIGHTS_AGAIN_MS.map(ms=>setTimeout(()=>router.refresh(),ms));
+  return()=>timers.forEach(clearTimeout);
+ },[router]);
+ return <section className={styles.refusal} role="status" data-rights-unread=""><ShieldCheck aria-hidden="true"/><div><p>{text}</p>
+  <button type="button" className={styles.homeRetry} onClick={()=>router.refresh()}><RotateCw aria-hidden="true"/>{again}</button></div></section>;
+}
+
 function TaskLink({task,lang}:{task:StartingTask;lang:Lang}){
  const target=screenById.get(task.id);
  if(!target)return null;
@@ -97,7 +110,7 @@ function TaskLink({task,lang}:{task:StartingTask;lang:Lang}){
  * what needs attention, the main worklist, then secondary lists. Platform: a short list of starting tasks.
  * ShellState is a server-derived visibility hint; each destination re-authorizes its request.
  */
-export function ModuleHome({scope,state,workArea:askedArea,refused=false}:{scope:"workforce"|"platform";state:ShellState;workArea?:string;refused?:boolean}){
+export function ModuleHome({scope,state,workArea:askedArea,refused=false,switchedOff=false}:{scope:"workforce"|"platform";state:ShellState;workArea?:string;refused?:boolean;switchedOff?:boolean}){
  const [lang]=useShellLanguage();const t=T[lang];
  const allowed=state.identityReady&&state.signedIn;
  // Without ?area= (where staff ID and PIN sign-in lands) My work is the home of the person's confirmed role's own area, exactly as
@@ -142,7 +155,7 @@ export function ModuleHome({scope,state,workArea:askedArea,refused=false}:{scope
  const director=home&&(profile==="R38"||profile==="R38A"||profile==="R38D");
  const supportKey=profile&&Object.hasOwn(SUPPORT_HOMES,profile)&&workArea===ownArea?SUPPORT_HOMES[profile]:workArea;
  const supportHome=home&&!triage&&!specialHome&&!nurse&&!doctor&&!office&&!diagnostics&&!director&&!!supportHomeFor(supportKey);
- const roleHome=ownPage?<OpenOwnPage href={ownPage} text={refused?t.openOwn:t.opening} stay={refused}/>
+ const roleHome=ownPage?<OpenOwnPage href={ownPage} text={refused||switchedOff?t.openOwn:t.opening} stay={refused||switchedOff}/>
   :adminItRole?<div data-role-home data-admin-it-home={adminItRole}><AdminItHome role={adminItRole} user={state.user} profile={state.roleProfile}/></div>
   :clinicRole?<div data-role-home data-clinic-home={clinicRole}><ClinicHome screen="home" role={clinicRole} user={state.user}/></div>
   :triage?<TriageDashboard state={state} lang={lang} workArea={workArea}/>:theatre?<TheatreRoleHome role={theatreRoleFor(profile==="R20B"||profile==="R20E"?"R07":profile)} user={state.user}/>
@@ -169,6 +182,8 @@ export function ModuleHome({scope,state,workArea:askedArea,refused=false}:{scope
    :!state.signedIn?<section className={styles.refusal}><ShieldCheck aria-hidden="true"/><div><h1>{t.signin}</h1><p>{t.signinBody}</p><a className={styles.signin} href="/login"><LogIn aria-hidden="true"/>{t.signInAction}</a></div></section>
    :scope==="workforce"?<>
     {refused&&<p className={styles.refusedNotice} role="status" data-refused-notice><ShieldCheck aria-hidden="true"/>{t.refused}</p>}
+    {switchedOff&&<p className={styles.refusedNotice} role="status" data-switched-off-notice><ShieldCheck aria-hidden="true"/>{t.switchedOff}</p>}
+    {!roleHome&&homeUnread(state.roleProfile,state.statuses)&&<RightsUnread text={t.unread} again={t.tryAgain}/>}
     {roleHome??<RoleHome lang={lang} role={areaName} actions={actions} onRefresh={roleWork.refresh} attributes={{"data-work-area":workArea}}>
      <RoleAlerts data={roleWork} lang={lang}/>
      {/* The main worklist: the role's own list with its rows where one is read, otherwise one status row per list. Never both (a list appears once). */}

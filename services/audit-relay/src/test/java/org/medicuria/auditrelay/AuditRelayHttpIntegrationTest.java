@@ -210,7 +210,7 @@ class AuditRelayHttpIntegrationTest {
    new Relay.Policy(Duration.ofMinutes(5),200,60,100,Duration.ofMillis(1),Duration.ofMillis(1)),Clock.systemUTC());
   assertEquals(3,both.runOnce().captured());attestAll();Thread.sleep(5);
   assertEquals(3,both.runOnce().delivered());assertEquals(3,evidence());
-  for(String a:List.of("FACILITY_SETTING_CHANGED","M37_LIMITS_CHANGED","SIGNING_SETTINGS_APPROVED"))
+  for(String a:List.of("SETTING_CHANGE__M22_EXPIRY_WARNING_DAYS","M37_LIMITS_CHANGED","SIGNING_SETTINGS_APPROVED"))
    assertEquals(1,count("SELECT count(*) FROM medicuria_audit_relay.deliveries WHERE facility_id='"+FAC+"' AND source_actor='"+SOURCE_ACTOR+"' AND action='"+a+"'"),a);
   exec("DROP SCHEMA medicuria_operations CASCADE");
  }

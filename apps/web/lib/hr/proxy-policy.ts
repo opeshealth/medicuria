@@ -2,7 +2,7 @@
 const uuid = "[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[1-8][a-fA-F0-9]{3}-[89aAbB][a-fA-F0-9]{3}-[a-fA-F0-9]{12}";
 const re = (p: string) => new RegExp("^" + p + "$");
 const GET_ROUTES = [
- "facility-settings",
+ "facility-settings", "facility-settings/history",
  "me/workday","gate/access","me/leave","me/payslips","me/documents",
  "me/profile","profile-reviews","staff-directory","staff-names",`staff/${uuid}/profile`,
  // A person's shifts, clock records, absences and leave in a period (staff file: timetable and weekly summary)
@@ -83,7 +83,10 @@ export function isSafeSegments(parts: unknown): parts is string[] {
  return Array.isArray(parts) && parts.length >= 1 && parts.length <= 4 &&
   parts.every(p => typeof p === "string" && p.length > 0 && p.length <= 80 && !p.includes("%") && !p.includes(".."));
 }
-const QUERY_KEYS = new Set(["q", "departmentId", "status", "page", "size", "staffId", "from", "to", "kind", "expiringWithinDays"]);
+const QUERY_KEYS = new Set(["q", "departmentId", "status", "page", "size", "staffId", "from", "to", "kind", "expiringWithinDays",
+ // The history of the settings: a period, a person and a page.
+ "staff", "offset", "limit"
+]);
 /** The question a browser may send with an HR route, or null to refuse it. Gate and badge routes take none. The staff search
  * asks in the body of POST /api/hr/search/staff (inBody), like the patient search. */
 export function safeQuery(search: URLSearchParams, path?: string, inBody = false): URLSearchParams | null {

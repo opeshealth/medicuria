@@ -53,7 +53,7 @@ test("critical limits: only the approved ones, and the count of lines without on
 });
 test("catalogue: sample, tube, unit, time and price; refused prices leave the column out and say so",()=>{
  const x=testCatalogue({tests,refs,crits,prices,lang:"en"});
- assert.deepEqual(row(x,"Full blood count").map(say),["Full blood count","Blood","EDTA, purple cap","3 mL","2","g/dL","2 h","5,000"]);
+ assert.deepEqual(row(x,"Full blood count").map(say),["Full blood count","Blood","EDTA, purple cap","3 mL","2","g/dL","2 h","5\u202f000"]);
  assert.deepEqual(row(x,"Potassium").map(say),["Potassium","Serum","–","–","1","mmol/L","45 min","–"]);
  assert.deepEqual(x.cols.at(-1).label,["Price (XAF)","Prix (XAF)"]);
  const none=testCatalogue({tests,refs,crits,prices:null,lang:"fr"});
@@ -69,7 +69,7 @@ test("prices: a test without a price is a dash, never 0; cents and two currencie
  const x=labPrices({tests,prices,lang:"en"});
  assert.equal(say(row(x,"Potassium")[3]),"–");assert.equal(x.facts[2][1],"1");assert.equal(x.notes.length,1);
  const two=labPrices({tests,prices:[prices[0],{testCode:"K",amountMinor:1250,currency:"EUR"},{testCode:"MAL",amountMinor:null,currency:"EUR"}],lang:"en"});
- assert.equal(say(row(two,"Potassium")[3]),"12.50 EUR");assert.equal(say(row(two,"Full blood count")[3]),"5,000 XAF");assert.equal(say(row(two,"Écouvillon test")[3]),"–");
+ assert.equal(say(row(two,"Potassium")[3]),"12.50\u00a0EUR");assert.equal(say(row(two,"Full blood count")[3]),"5\u202f000\u00a0XAF");assert.equal(say(row(two,"Écouvillon test")[3]),"–");
 });
 test("panels: only the tests with several results, each line once",()=>{
  const x=panels({tests,refs,lang:"en"});

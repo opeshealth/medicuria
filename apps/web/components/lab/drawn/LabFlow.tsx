@@ -53,7 +53,7 @@ import {useLabRequestRight,useLabRights,useLabViewer,useMayOrderLab} from "./Lab
 import {LabHeadMore} from "./LabMore";
 import {PrintWorklist} from "../LabWorklistPrint";
 import {pages,f} from "../lab-classes";
-import {EmptyLine,OlderHidden,ReadLine,StaleLine} from "../lab-drawn-bits";
+import {EmptyLine,OlderHidden,ReadLine,StaleLine,readLabSettings} from "../lab-drawn-bits";
 import {PaperSheetLine} from "../../notes/PaperSheetLine";
 import {MoreDetails} from "../MoreDetails";
 import {orderReason,paperLine} from "../../../lib/clinical/paper-sheet";
@@ -296,7 +296,7 @@ export function OrderPanel({id,problem,reject,correct,bench}:{id:string;problem:
  // Doctors and nurses open the same panel: a form the service would refuse them is not offered, they read where the order stands.
  // Verified values do not wait for a sample that is missing: they can go to the doctor now, the rest follows as a new version of the report.
  const part=may("lab:release")&&mayReleasePart(order,results,latest);
- if(part&&sendPart)return <>{latest?<ReleaseCorrection {...props}/>:<Release {...props}/>}{foot}<FocusStep/></>;
+ if(part&&sendPart)return <>{latest?<ReleaseCorrection {...props}/>:<Release {...props}/>}{foot}<FocusStep fields={false}/></>;
  const wait=(title:string,now:number,text:string)=><Waiting {...props} title={title} now={now} text={text}/>;
  const panel=()=>{switch(step){
   case "accept":return may("lab:specimen")?<Accept {...props}/>:wait(say("Accept request","Accepter la demande"),0,say("The laboratory still has to accept this request.","Le laboratoire doit encore accepter cette demande."));
@@ -598,7 +598,17 @@ function MarkCritical({r}:{r:Row}){
 }
 /** Step 5: validate results, or send them back to the bench. Results the reader may not validate (mineToCheck) and analyser values nobody accepted yet
  * are left out. */
+/** Why this person may not validate or release under the hospital's own choices (lab.resultReleaseRoles, m08.manager.mayValidate); "" when they may or when it
+ * is not known. The service refuses it in any case: the button only stops offering what would be refused. */
+function useReleaseBar():string{
+ const {lang}=useLab(),say=L(lang),[set,setSet]=useState<Row|null>(null);
+ useEffect(()=>{let live=true;void readLabSettings().then(r=>{if(live)setSet(r);});return()=>{live=false;};},[]);
+ if(!set)return "";
+ if(set.resultReleaseRoles==="SUPERVISOR_ONLY"&&set.readerIsSupervisor===false)return say("In this hospital only the laboratory supervisor validates and releases results.","Dans cet hôpital, seul le superviseur du laboratoire valide et libère les résultats.");
+ return set.readerMayRelease===false?say("This hospital does not allow the laboratory manager to validate or release results. Another qualified person does it.","Cet hôpital n’autorise pas le responsable du laboratoire à valider ou à libérer les résultats. Une autre personne qualifiée le fait."):"";
+}
 function Validate({order,results,problem}:P){
+ const bar=useReleaseBar();
  const {lang,post,get}=useLab();const say=L(lang);const {toast}=useSteps();const testNames=useTestNames();const staff=useCurrentStaff();const names=useStaffNames();
  const entered=results.filter(r=>r.status==="ENTERED");
  // What this person may send back, and what they may validate: never their own value, never an analyser value nobody accepted yet.
@@ -623,15 +633,16 @@ function Validate({order,results,problem}:P){
     {s(r.paperSheet)&&<small>{say("Copied from paper sheet","Recopié de la feuille papier")} {s(r.paperSheet)} · {say("typed","saisi")} {when(r.enteredAt)}</small>}
     {s(r.criticalToldTo)&&<small>{say("Critical value told to","Valeur critique signalée à")} {s(r.criticalToldTo)}</small>}
     {s(r.acceptanceNote)&&<small>{say("Comment","Commentaire")}: {s(r.acceptanceNote)}</small>}
-    {r.acceptanceRequired===true?<small>{say("Not accepted yet. Accept it on the Analyser results page; another person then validates it here.","Pas encore accepté. Acceptez-le sur la page Résultats des automates ; une autre personne le valide ensuite ici.")}</small>
+    {r.acceptanceRequired===true?<small>{say("Not accepted yet. Accept it on the Analyser results page; it is then validated here.","Pas encore accepté. Acceptez-le sur la page Résultats des automates ; il est ensuite validé ici.")}</small>
      :mineToCheck(r,staff)&&<small>{say("You entered or accepted this one: another person validates it.","Vous avez saisi ou accepté celui-ci : une autre personne le valide.")}</small>}
     {/* Several values: each can be left out, so one is validated or returned without the others. */}
     {theirs.length>1&&theirs.includes(r)&&<label className={f.check}><input type="checkbox" checked={included(r)} onChange={e=>setTicked(x=>({...x,[s(r.resultId)]:e.target.checked}))}/>{isCriticalValue(r)?say("Critical: I have read this result","Critique : j’ai lu ce résultat"):say("Include this result","Inclure ce résultat")}</label>}</div>;})}
   <W tone="y" icon={<Users aria-hidden="true"/>}>{own?say("You entered this result yourself. This hospital allows one person to validate it; the report will say so.","Vous avez saisi ce résultat vous-même. Cet hôpital permet à une seule personne de le valider ; le compte rendu l’indiquera."):say("A second person validates.","Une seconde personne valide.")}</W>
   {returning&&<><label htmlFor="lv-why">{say("What must be entered again","Ce qui doit être ressaisi")}</label><input id="lv-why" className={f.in} value={why} onChange={e=>setWhy(e.target.value)}/></>}
+  {bar&&<W tone="y" icon={<Users aria-hidden="true"/>}>{bar}</W>}
   <Problem text={err||problem}/>
-  <div className={f.acts}><Act primary off={!ready.length} onClick={()=>void verify(ready).then(ok=>ok&&toast(say("Result verified","Résultat vérifié")))}><ClipboardCheck aria-hidden="true"/>{say("Verify","Vérifier")}</Act>
-   <Act onClick={()=>setBulk(true)}><CircleCheck aria-hidden="true"/>{say("Verify all entered results","Vérifier tous les résultats saisis")}</Act>
+  <div className={f.acts}><Act primary off={!ready.length||!!bar} onClick={()=>void verify(ready).then(ok=>ok&&toast(say("Result verified","Résultat vérifié")))}><ClipboardCheck aria-hidden="true"/>{say("Verify","Vérifier")}</Act>
+   <Act off={!!bar} onClick={()=>setBulk(true)}><CircleCheck aria-hidden="true"/>{say("Verify all entered results","Vérifier tous les résultats saisis")}</Act>
    <Act off={!others.length} onClick={()=>returning?void back():setReturning(true)}><RefreshCw aria-hidden="true"/>{say("Return for re-entry","Renvoyer pour ressaisie")}</Act></div></>;
 }
 /** Validates results one after the other and stops at the first refusal. Returns how many were validated. */
@@ -669,6 +680,7 @@ function VerifyAll({problem,onBack}:{problem:string;onBack:()=>void}){
 /** Who closed a test, when and why, in words. */
 const closedWhy=(x:Row,lang:Lang)=>[(o=>o?(lang==="fr"?o[2]:o[1]):x.reasonCode?plainCode(s(x.reasonCode),lang):"")(CLOSE_WHY.find(o=>o[0]===x.reasonCode)),s(x.note),s(x.closedByName),x.closedAt?when(x.closedAt):""].filter(Boolean).join(" · ");
 function Release({order,results,problem}:P){
+ const bar=useReleaseBar();
  const {lang,post}=useLab();const say=L(lang);const {toast}=useSteps();const testNames=useTestNames();const names=useStaffNames();
  const verified=results.filter(r=>r.status==="VERIFIED"),later=testsToFollow(order,results),shut=new Set(rows(order.closedTests).map(x=>s(x.testCode)));
  // A test whose sample is still missing is not an empty line of this report: it follows. A closed one is not measured any more.
@@ -681,8 +693,9 @@ function Release({order,results,problem}:P){
   {rows(order.closedTests).map(x=><div key={"c"+s(x.testCode)} className={f.m}><b>{testNames(x.testCode)}: {x.closureKind==="OUTSIDE_RESULT"?say("answered by an outside laboratory","rendu par un laboratoire extérieur"):say("closed","clos")}</b><small>{closedWhy(x,lang)}</small></div>)}
   {empty.length>0&&<W tone="y" icon={<AlertTriangle aria-hidden="true"/>}>{say("Lines without a value go out as “Not reported”. Enter them first if they were measured.","Les lignes sans valeur partent comme « Non rendu ». Saisissez-les d’abord si elles ont été mesurées.")}</W>}
   <W tone="b" icon={<Send aria-hidden="true"/>}>{say("The doctor sees it at once. The patient sees it when the hospital allows it.","Le médecin le voit aussitôt. Le patient le voit quand l’hôpital le permet.")}</W>
+  {bar&&<W tone="y" icon={<Users aria-hidden="true"/>}>{bar}</W>}
   <Problem text={problem}/>
-  <div className={f.acts}><Act primary off={!verified.length} onClick={()=>void post("orders/"+s(order.orderId)+"/report",{}).then(ok=>{if(ok){announceLabResults();toast(say("Released to the doctor","Libéré au médecin"));}})}><Send aria-hidden="true"/>{say("Release to doctor","Libérer au médecin")}</Act>
+  <div className={f.acts}><Act primary off={!verified.length||!!bar} onClick={()=>void post("orders/"+s(order.orderId)+"/report",{}).then(ok=>{if(ok){announceLabResults();toast(say("Released to the doctor","Libéré au médecin"));}})}><Send aria-hidden="true"/>{say("Release to doctor","Libérer au médecin")}</Act>
    <Act off={!verified.length} onClick={()=>setFixing(true)}><FileText aria-hidden="true"/>{say("Correct or withdraw","Corriger ou retirer")}</Act></div></>;
 }
 
@@ -691,6 +704,7 @@ function Release({order,results,problem}:P){
  * validated the corrected value; this releases it as a new report version (POST reports/{id}/amendments), which sends the doctor's message.
  */
 function ReleaseCorrection({order,results,reports,problem}:P){
+ const bar=useReleaseBar();
  const {lang,post}=useLab();const say=L(lang);const {toast}=useSteps();const testNames=useTestNames();const names=useStaffNames();
  const latest=reports[reports.length-1],inReport=new Set(words(latest?.resultIds));
  const changed=results.filter(r=>r.status==="VERIFIED"&&!inReport.has(s(r.resultId)));
@@ -703,8 +717,9 @@ function ReleaseCorrection({order,results,reports,problem}:P){
    <small>{say("Validated by","Validé par")} {staffName(names,s(r.verifiedBy),lang)} · {when(r.verifiedAt)}</small></div>;})}
   <W tone="y" icon={<RefreshCw aria-hidden="true"/>}>{say("The first report is kept. The new one is marked “Corrected” and the doctor is told.","Le premier compte rendu est conservé. Le nouveau est marqué « Corrigé » et le médecin est prévenu.")}</W>
   <label htmlFor="la-note">{say("Note for the doctor (optional)","Note pour le médecin (facultatif)")}</label><input id="la-note" className={f.in} maxLength={300} value={note} onChange={e=>setNote(e.target.value)}/>
+  {bar&&<W tone="y" icon={<Users aria-hidden="true"/>}>{bar}</W>}
   <Problem text={problem}/>
-  <div className={f.acts}><Act primary off={!latest||!why} onClick={release}><Send aria-hidden="true"/>{say("Release to doctor","Libérer au médecin")}</Act></div></>;
+  <div className={f.acts}><Act primary off={!latest||!why||!!bar} onClick={release}><Send aria-hidden="true"/>{say("Release to doctor","Libérer au médecin")}</Act></div></>;
 }
 
 const AMEND:[string,string][]=[["Wrong value typed","Valeur mal saisie"],["Repeated analysis","Analyse répétée"],["Wrong patient sample","Échantillon du mauvais patient"]];

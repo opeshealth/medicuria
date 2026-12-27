@@ -71,13 +71,13 @@ async function moneyLines(ctx: Ctx): Promise<Line[]> {
   const rest = async () => lines(await read(MONEY, monthStart(), hospitalToday()), { ...MONEY, keys: MONEY.keys.filter((k) => !/collected|invoiced|payer/.test(k)) }, ctx);
   return several([summary(), rest()]);
 }
-type StaffFigures = { byDepartment?: { name: string; active: number }[]; expiring?: { kind: string; count: number }[]; absenceThisMonth?: { staff: number; days: number } };
+type StaffFigures = { byDepartment?: { name: string; active: number }[]; withinDays?: number; expiring?: { kind: string; count: number }[]; absenceThisMonth?: { staff: number; days: number } };
 async function staffLines(ctx: Ctx): Promise<Line[]> {
-  const [f, on] = await Promise.all([mx.get<StaffFigures>('hr', 'hr/staff-figures', { expiringWithinDays: 90 }), mx.get<{ onDuty?: number }>('hr', 'hr/on-duty/now')]), by = f.byDepartment ?? [];
+  const [f, on] = await Promise.all([mx.get<StaffFigures>('hr', 'hr/staff-figures'), mx.get<{ onDuty?: number }>('hr', 'hr/on-duty/now')]), by = f.byDepartment ?? [];
   const area = bi('Whole hospital|Tout l’hôpital', ctx.lang), one = (key: string, label: Bi, v: unknown, a = area): Line => ({ key, label: bi(label, ctx.lang), area: a, value: t(v ?? 0) });
   return [
     one('on', 'On duty now|En service maintenant', on.onDuty), one('active', 'Active staff|Agents actifs', by.reduce((s, d) => s + Number(d.active), 0)), one('away', 'Staff on leave this month|Agents en congé ce mois', f.absenceThisMonth?.staff), one('days', 'Days of leave this month|Jours de congé ce mois', f.absenceThisMonth?.days),
-    one('certificates', 'Certificates expiring in 90 days|Certificats expirant dans 90 jours', (f.expiring ?? []).reduce((s, x) => s + Number(x.count), 0)), ...by.map((d, i) => ({ key: `d${i}`, label: d.name, area: bi('Active staff|Agents actifs', ctx.lang), value: String(d.active) })),
+    one('certificates', f.withinDays ? `Certificates expiring in ${f.withinDays} days|Certificats expirant dans ${f.withinDays} jours` : 'Certificates expiring soon|Certificats bientôt expirés', (f.expiring ?? []).reduce((s, x) => s + Number(x.count), 0)), ...by.map((d, i) => ({ key: `d${i}`, label: d.name, area: bi('Active staff|Agents actifs', ctx.lang), value: String(d.active) })),
   ];
 }
 const list = (load: (ctx: Ctx) => Promise<Line[]>, empty: Bi) => ({ load: async (ctx: Ctx) => (await load(ctx)).map(figureRow), empty });

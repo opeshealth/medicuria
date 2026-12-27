@@ -103,6 +103,34 @@ class WrongTriesPgTest {
     assertFalse(store.firstSignIns(cell, List.of(person)).get(person).locked());
   }
 
+  /** Tries sent together are checked one after the other; other staff and the person's own device do not wait for them. */
+  @Test void triesSentTogetherWaitForEachOtherAndNobodyElseDoes() throws Exception {
+    String other = StaffId.format("PPH", 2), device = "a".repeat(64);
+    store.createAccount(cell, other, UUID.randomUUID(), "first-time-test-pw".toCharArray(), admin);
+    store.recordSignInEvent(cell, person, staffId, true, "Chrome on Windows", null, device, t0);
+    for (int i = 0; i < 5; i++) signIn(Method.PIN, "000001");
+    var inWait = new java.util.concurrent.CountDownLatch(1); var goOn = new java.util.concurrent.CountDownLatch(1);
+    var parallel = new CredentialStore(CredentialStore.scoped(this::connect, cell), HASHER).withWaits(n -> { if (n > 0) { inWait.countDown(); goOn.await(); } });
+    try (var pool = java.util.concurrent.Executors.newCachedThreadPool()) {
+      try {
+        var tries = new ArrayList<java.util.concurrent.Future<Outcome>>();
+        for (int i = 0; i < 3; i++) tries.add(pool.submit(() -> parallel.signIn(cell, staffId, Method.PIN, "000001".toCharArray(), true, t0).outcome()));
+        assertTrue(inWait.await(20, java.util.concurrent.TimeUnit.SECONDS));
+        Thread.sleep(1000);
+        assertEquals("6", one("SELECT count(*) FROM medicuria_signin.audit WHERE kind='SIGNIN_DENIED'"), "one was checked, the others wait for its answer");
+        assertEquals(Outcome.BUSY, parallel.signIn(cell, staffId, Method.PIN, PIN.toCharArray(), true, t0).outcome(), "not checked and not counted");
+        assertEquals(Outcome.MUST_SET_PASSWORD_AND_PIN, parallel.signIn(cell, other, Method.PASSWORD, "first-time-test-pw".toCharArray(), true, t0).outcome());
+        var own = pool.submit(() -> parallel.signIn(cell, staffId, Method.PIN, PIN.toCharArray(), true, device, t0).outcome());
+        for (int i = 0; i < 100 && !"1".equals(one("SELECT count(*) FROM medicuria_signin.audit WHERE kind='SIGNIN_GRANTED'")); i++) Thread.sleep(100);
+        assertEquals("1", one("SELECT count(*) FROM medicuria_signin.audit WHERE kind='SIGNIN_GRANTED'"), "the right PIN on the person's own device is not held up by the line");
+        goOn.countDown();
+        assertEquals(Outcome.GRANTED, own.get());
+        for (var f : tries) assertEquals(Outcome.REFUSED, f.get());
+      } finally { goOn.countDown(); }
+    }
+    assertEquals(Outcome.GRANTED, signIn(Method.PIN, PIN));
+  }
+
   @Test void anUnknownNameWaitsLikeAnAccount() throws Exception {
     for (int i = 0; i < 7; i++) assertEquals(Outcome.REFUSED, store.signIn(cell, StaffId.format("PPH", 999), Method.PASSWORD, "guess".toCharArray(), true, t0).outcome());
     assertEquals(List.of(0, 0, 0, 0, 1, 2, 3), waits);

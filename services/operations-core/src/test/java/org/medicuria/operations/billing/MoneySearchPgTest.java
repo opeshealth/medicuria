@@ -50,6 +50,14 @@ final class MoneySearchPgTest {
    "a search answers whose bill it is, so it leaves a line");
  }
 
+ @Test void chargesNotYetInvoicedAreFoundByPatientBeyondTheFirstPage(){
+  ready();var f=host.new Fx(false).configured();var capture=new ChargeCaptureService(f.core,f.billing);
+  UUID one=f.account(),two=f.account();f.postedCharge(one,"CC1",1);f.postedCharge(two,"CC1",1);name(f,host,one,"Test Amina");
+  assertEquals(1,items(capture.uninvoiced(f.clerk,null,0,1)).size());assertEquals(2L,((Number)capture.uninvoiced(f.clerk,null,0,1).get("total")).longValue());
+  var found=capture.uninvoiced(f.clerk,"AMINA",0,50);assertEquals(1L,((Number)found.get("total")).longValue());assertEquals("Test Amina",items(found).getFirst().get("patientName"));
+  assertEquals(0,items(capture.uninvoiced(f.clerk,"nobody",0,50)).size());
+ }
+
  @Test void theOldestOpenSupplierBillIsReachedAndClearedEntriesAreMarked(){
   ready();var f=host.new Fx(false).configured();var clerk=f.actor("m19:post","m19:read");var chief=f.actor("m19:refund_approve","m19:read");var expenses=new ExpenseService(f.core);
   f.cfg("ledger-accounts",f.m("code","A_EXP","name","Test supplies","accountType","EXPENSE","normalSide","DEBIT"));

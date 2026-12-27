@@ -3,6 +3,7 @@ import {stateLabel} from "../../lib/clinical/server-message";
 import {screenLabel,screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {detailedPath} from "../../lib/app-shell/detailed-view.mjs";
 import {useSidebarRoutes} from "../app-shell/ShellControls";
+import {useModuleOn} from "../../lib/app-shell/viewer-access";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
@@ -32,6 +33,7 @@ const tone=(status:string):Tone|undefined=>status==="VERIFIED"?"good":status==="
 /** M01-S01 reception search and M01-S03 identity profile. Read only; scope always comes from the server session. */
 export function PatientIdentityPanel({screen}:{screen:"M01-S01"|"M01-S03"}){
  const [lang]=useShellLanguage();const t=dict[lang];const sidebar=useSidebarRoutes();
+ const booking=useModuleOn("M02"),arrivals=useModuleOn("M03");
  const [sel,setSel]=useState<Detail|null>(null),[state,setState]=useState<StateProps|null>(null);
  const attributeGuard=useRef<AttributeLeaveGuard>(proceed=>proceed()),openGeneration=useRef(0);
  const registerAttributeGuard=useCallback((guard:AttributeLeaveGuard)=>{attributeGuard.current=guard;},[]);
@@ -82,8 +84,8 @@ export function PatientIdentityPanel({screen}:{screen:"M01-S01"|"M01-S03"}){
     </dl>
     <div className={s.actions}>
      {!sel.mergedInto&&<>
-      {!sel.deceased&&<><Link className={s.primary} href={screenPath("M02-S02")} onClick={()=>setPatientHandoff(sel.patientId)}><CalendarPlus size={20} aria-hidden="true"/>{t.bookAppt}</Link>
-      <Link className={s.secondary} href={screenPath("M03-S01")} onClick={()=>setPatientHandoff(sel.patientId)}><UserCheck size={20} aria-hidden="true"/>{t.sendTriage}</Link></>}
+      {!sel.deceased&&<>{booking&&<Link className={s.primary} href={screenPath("M02-S02")} onClick={()=>setPatientHandoff(sel.patientId)}><CalendarPlus size={20} aria-hidden="true"/>{t.bookAppt}</Link>}
+      {arrivals&&<Link className={s.secondary} href={screenPath("M03-S01")} onClick={()=>setPatientHandoff(sel.patientId)}><UserCheck size={20} aria-hidden="true"/>{t.sendTriage}</Link>}</>}
       <Link className={s.secondary} href={screenPath("M04-S01")} onClick={()=>setPatientHandoff(sel.patientId)}><ClipboardList size={20} aria-hidden="true"/>{t.openEncounters}</Link>
       <Link className={s.secondary} href={screenPath("M05-S01")} onClick={()=>setPatientHandoff(sel.patientId)}><HeartPulse size={20} aria-hidden="true"/>{t.openChart}</Link>
       {sidebar.includes(screenPath("M31-S04"))&&<Link className={s.secondary} href={screenPath("M31-S04")} onClick={()=>setPatientHandoff(sel.patientId)}><FileText size={20} aria-hidden="true"/>{t.documents}</Link>}

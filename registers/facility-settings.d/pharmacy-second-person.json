@@ -1,0 +1,257 @@
+[
+ {
+  "key": "m13.secondPerson.stock",
+  "module": "M13",
+  "labelEn": "Pharmacy: a second person approves stock changes",
+  "labelFr": "Pharmacie : une seconde personne approuve les changements de stock",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "pharmacy-core",
+  "readApi": "GET /api/v1/pharmacy/second-person",
+  "writeApi": "POST /api/v1/pharmacy/second-person/stock",
+  "screenId": "M13-S03",
+  "permission": "pharmacy.config.review",
+  "effect": "immediate",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "On (default): a second person approves deliveries, corrections, returns, moves between places, counts and a batch taken out of quarantine. Off: one person records and approves, for a hospital with one pharmacist. A controlled medicine always needs a second person. Switching it off waits until another authorised person agrees, for example the director.",
+  "helpFr": "Activé (défaut) : une seconde personne approuve les livraisons, corrections, retours, déplacements, inventaires et lots sortis de quarantaine. Désactivé : la même personne enregistre et approuve, pour un hôpital avec un seul pharmacien. Un médicament contrôlé exige toujours une seconde personne. Pour la désactiver, une autre personne autorisée doit donner son accord, par exemple la direction.",
+  "basis": "Default yes: what the pharmacy did until V1582. A hospital with one pharmacist could never finish this work. The rule in force is stamped on the row when the second step is written (single_person_allowed) and checked by the database. Controlled medicines are left out of it. Switched off by two people: one asks with a reason, another one agrees (second_person_requests). Switched on again by one.",
+  "table": "medicuria_pharmacy.second_person_rules; movement_requests; stock_transfers; stock_counts; batches",
+  "web": {
+   "read": "/api/pharmacy/proxy/second-person",
+   "valuePath": "stock.required",
+   "write": {
+    "path": "/api/pharmacy/proxy/second-person/stock",
+    "secondPerson": false,
+    "versionFrom": "stock.version",
+    "mayPath": "mayChange",
+    "whoEn": "Changed by a person who may approve the pharmacy's rules. Switching it off needs a second one.",
+    "whoFr": "Modifié par une personne qui peut approuver les règles de la pharmacie. La désactiver en exige une seconde.",
+    "fields": [
+     {
+      "name": "required",
+      "labelEn": "A second person is needed (tick), or one person is enough",
+      "labelFr": "Une seconde personne est exigée (coché), ou une seule suffit",
+      "type": "boolean",
+      "currentPath": "stock.required"
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 5,
+      "max": 300
+     }
+    ]
+   }
+  }
+ },
+ {
+  "key": "m13.secondPerson.settings",
+  "module": "M13",
+  "labelEn": "Pharmacy: a second person approves rules and lists of reasons",
+  "labelFr": "Pharmacie : une seconde personne approuve les règles et les listes de motifs",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "pharmacy-core",
+  "readApi": "GET /api/v1/pharmacy/second-person",
+  "writeApi": "POST /api/v1/pharmacy/second-person/settings",
+  "screenId": "M13-S03",
+  "permission": "pharmacy.config.review",
+  "effect": "immediate",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "On (default): a second person approves the pharmacy’s own rules, the reasons for stock changes and the checks. Off: one person is enough, for a hospital with one pharmacist. Taking a medicine off the controlled list always needs a second person. Switching it off waits until another authorised person agrees, for example the director.",
+  "helpFr": "Activé (défaut) : une seconde personne approuve les règles de la pharmacie, les motifs des changements de stock et les contrôles. Désactivé : une seule personne suffit, pour un hôpital avec un seul pharmacien. Retirer un médicament de la liste des médicaments contrôlés exige toujours une seconde personne. Pour la désactiver, une autre personne autorisée doit donner son accord, par exemple la direction.",
+  "basis": "Default yes: what the pharmacy did until V1582. A hospital with one pharmacist could never finish this work. The rule in force is stamped on the row when the second step is written (single_person_allowed) and checked by the database. A rule that ends the controlled state of a medicine is left out of it. Switched off by two people: one asks with a reason, another one agrees (second_person_requests). Switched on again by one.",
+  "table": "medicuria_pharmacy.second_person_rules; governed_config_versions",
+  "web": {
+   "read": "/api/pharmacy/proxy/second-person",
+   "valuePath": "settings.required",
+   "write": {
+    "path": "/api/pharmacy/proxy/second-person/settings",
+    "secondPerson": false,
+    "versionFrom": "settings.version",
+    "mayPath": "mayChange",
+    "whoEn": "Changed by a person who may approve the pharmacy's rules. Switching it off needs a second one.",
+    "whoFr": "Modifié par une personne qui peut approuver les règles de la pharmacie. La désactiver en exige une seconde.",
+    "fields": [
+     {
+      "name": "required",
+      "labelEn": "A second person is needed (tick), or one person is enough",
+      "labelFr": "Une seconde personne est exigée (coché), ou une seule suffit",
+      "type": "boolean",
+      "currentPath": "settings.required"
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 5,
+      "max": 300
+     }
+    ]
+   }
+  }
+ },
+ {
+  "key": "m13.secondPerson.problems",
+  "module": "M13",
+  "labelEn": "Pharmacy: a second person closes problems and supplies",
+  "labelFr": "Pharmacie : une seconde personne clôt les problèmes et les remises",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "pharmacy-core",
+  "readApi": "GET /api/v1/pharmacy/second-person",
+  "writeApi": "POST /api/v1/pharmacy/second-person/problems",
+  "screenId": "M13-S03",
+  "permission": "pharmacy.config.review",
+  "effect": "immediate",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "On (default): a second person settles a dispensing problem and closes a medicine that was handed over. Off: one person is enough, for a hospital with one pharmacist. A controlled medicine always needs a second person. Switching it off waits until another authorised person agrees, for example the director.",
+  "helpFr": "Activé (défaut) : une seconde personne règle un problème de dispensation et clôt un médicament remis. Désactivé : une seule personne suffit, pour un hôpital avec un seul pharmacien. Un médicament contrôlé exige toujours une seconde personne. Pour la désactiver, une autre personne autorisée doit donner son accord, par exemple la direction.",
+  "basis": "Default yes: what the pharmacy did until V1582. A hospital with one pharmacist could never finish this work. The rule in force is stamped on the row when the second step is written (single_person_allowed) and checked by the database. A supply that had a witness or was reserved as controlled is left out of it. Switched off by two people: one asks with a reason, another one agrees (second_person_requests). Switched on again by one.",
+  "table": "medicuria_pharmacy.second_person_rules; dispense_exceptions; dispenses",
+  "web": {
+   "read": "/api/pharmacy/proxy/second-person",
+   "valuePath": "problems.required",
+   "write": {
+    "path": "/api/pharmacy/proxy/second-person/problems",
+    "secondPerson": false,
+    "versionFrom": "problems.version",
+    "mayPath": "mayChange",
+    "whoEn": "Changed by a person who may approve the pharmacy's rules. Switching it off needs a second one.",
+    "whoFr": "Modifié par une personne qui peut approuver les règles de la pharmacie. La désactiver en exige une seconde.",
+    "fields": [
+     {
+      "name": "required",
+      "labelEn": "A second person is needed (tick), or one person is enough",
+      "labelFr": "Une seconde personne est exigée (coché), ou une seule suffit",
+      "type": "boolean",
+      "currentPath": "problems.required"
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 5,
+      "max": 300
+     }
+    ]
+   }
+  }
+ },
+ {
+  "key": "m13.secondPerson.supplier",
+  "module": "M13",
+  "labelEn": "Pharmacy: a second person approves claims to a supplier",
+  "labelFr": "Pharmacie : une seconde personne approuve les réclamations aux fournisseurs",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "pharmacy-core",
+  "readApi": "GET /api/v1/pharmacy/second-person",
+  "writeApi": "POST /api/v1/pharmacy/second-person/supplier",
+  "screenId": "M13-S03",
+  "permission": "pharmacy.config.review",
+  "effect": "immediate",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "On (default): a second person approves a claim to a supplier and the supplier’s answer. Off: one person is enough. Supplier bills and payments are not part of this. Switching it off waits until another authorised person agrees, for example the director.",
+  "helpFr": "Activé (défaut) : une seconde personne approuve une réclamation à un fournisseur et la réponse du fournisseur. Désactivé : une seule personne suffit. Les factures et paiements des fournisseurs n’en font pas partie. Pour la désactiver, une autre personne autorisée doit donner son accord, par exemple la direction.",
+  "basis": "Default yes: what the pharmacy did until V1582. A hospital with one pharmacist could never finish this work. The rule in force is stamped on the row when the second step is written (single_person_allowed) and checked by the database. No stock and no money moves with a claim. Switched off by two people: one asks with a reason, another one agrees (second_person_requests). Switched on again by one.",
+  "table": "medicuria_pharmacy.second_person_rules; supplier_claims; supplier_credits",
+  "web": {
+   "read": "/api/pharmacy/proxy/second-person",
+   "valuePath": "supplier.required",
+   "write": {
+    "path": "/api/pharmacy/proxy/second-person/supplier",
+    "secondPerson": false,
+    "versionFrom": "supplier.version",
+    "mayPath": "mayChange",
+    "whoEn": "Changed by a person who may approve the pharmacy's rules. Switching it off needs a second one.",
+    "whoFr": "Modifié par une personne qui peut approuver les règles de la pharmacie. La désactiver en exige une seconde.",
+    "fields": [
+     {
+      "name": "required",
+      "labelEn": "A second person is needed (tick), or one person is enough",
+      "labelFr": "Une seconde personne est exigée (coché), ou une seule suffit",
+      "type": "boolean",
+      "currentPath": "supplier.required"
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 5,
+      "max": 300
+     }
+    ]
+   }
+  }
+ },
+ {
+  "key": "m13.secondPerson.reference",
+  "module": "M13",
+  "labelEn": "Pharmacy: a second person approves the facts of a medicine",
+  "labelFr": "Pharmacie : une seconde personne approuve les informations d’un médicament",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "pharmacy-core",
+  "readApi": "GET /api/v1/pharmacy/second-person",
+  "writeApi": "POST /api/v1/pharmacy/second-person/reference",
+  "screenId": "M13-S03",
+  "permission": "pharmacy.config.review",
+  "effect": "immediate",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "On (default): a second person approves the dose, the caution, the interactions and the substitutes written for a medicine. Off: one person is enough, for a hospital with one pharmacist. Switching it off waits until another authorised person agrees, for example the director.",
+  "helpFr": "Activé (défaut) : une seconde personne approuve la dose, la précaution, les interactions et les substituts notés pour un médicament. Désactivé : une seule personne suffit, pour un hôpital avec un seul pharmacien. Pour la désactiver, une autre personne autorisée doit donner son accord, par exemple la direction.",
+  "basis": "Default yes: what the pharmacy did until V1582 (V014). The rule in force is stamped on the row when the second step is written (single_person_allowed) and checked by the database. Switched off by two people: one asks with a reason, another one agrees (second_person_requests). Switched on again by one.",
+  "table": "medicuria_pharmacy.second_person_rules; medicine_reference; medicine_relations",
+  "web": {
+   "read": "/api/pharmacy/proxy/second-person",
+   "valuePath": "reference.required",
+   "write": {
+    "path": "/api/pharmacy/proxy/second-person/reference",
+    "secondPerson": false,
+    "versionFrom": "reference.version",
+    "mayPath": "mayChange",
+    "whoEn": "Changed by a person who may approve the pharmacy's rules. Switching it off needs a second one.",
+    "whoFr": "Modifié par une personne qui peut approuver les règles de la pharmacie. La désactiver en exige une seconde.",
+    "fields": [
+     {
+      "name": "required",
+      "labelEn": "A second person is needed (tick), or one person is enough",
+      "labelFr": "Une seconde personne est exigée (coché), ou une seule suffit",
+      "type": "boolean",
+      "currentPath": "reference.required"
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 5,
+      "max": 300
+     }
+    ]
+   }
+  }
+ }
+]

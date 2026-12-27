@@ -6,7 +6,6 @@ import java.sql.SQLException;
 import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
-import org.medicuria.facility.ScopedDbTransaction;
 import org.medicuria.safety.SafetySql;
 import org.medicuria.security.TrustedAccessContext;
 
@@ -33,7 +32,7 @@ final class TriageCaseEnd {
  }
  /** In the transaction of "Patient left": the case's waiting tickets, its held requests and the arrival end with it. A doctor who has the patient ends that visit. */
  static void left(Connection c,TrustedAccessContext a,TriageCase after,Instant now) throws SQLException {
-  ScopedDbTransaction.bind(c,a);
+  TriageJdbcScope.bind(c,a);
   ConsultationJdbc.lockPatient(c,a,after.patient());
   if(withDoctor(c,after.patient(),after.id()))throw new TriageCommandConflict(false);
   String why="the patient left before being seen";
@@ -44,7 +43,7 @@ final class TriageCaseEnd {
  static int cancelArrival(TriagePersistencePort cases,TrustedAccessContext a,UUID arrivalId,int expected,String reason,Instant now){
   return cases.transactionWithConnection((c,unit)->{
    try{
-    ScopedDbTransaction.bind(c,a);
+    TriageJdbcScope.bind(c,a);
     UUID patient=SafetySql.one(c,"SELECT patient_id FROM consultation_arrivals WHERE arrival_id=? AND patient_id IS NOT NULL",r->r.getObject(1,UUID.class),arrivalId).orElse(null);
     var scope=patient==null?null:new TriagePersistencePort.Scope(a.tenantId(),a.facilityId(),patient,arrivalId);
     TriageCase open=scope==null?null:unit.loadLocked(scope);
@@ -62,7 +61,7 @@ final class TriageCaseEnd {
   var scope=new TriagePersistencePort.Scope(a.tenantId(),a.facilityId(),patient,caseId);
   return cases.transactionWithConnection((c,unit)->{
    try{
-    ScopedDbTransaction.bind(c,a);
+    TriageJdbcScope.bind(c,a);
     var open=unit.loadLocked(scope);
     if(over(open)||TriageQueueService.emergency(open))return false;
     ConsultationJdbc.lockPatient(c,a,patient);

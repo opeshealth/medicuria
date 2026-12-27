@@ -6,6 +6,7 @@ import { deskFor, SPEC, tr } from '../drawn/spec';
 import { hospitalToday } from '../drawn/wire/util';
 
 import { jobTitle } from '../medicuria/jobs';
+import { moduleIsOff } from '../medicuria/modulesOff';
 
 export type StaffAlert = {
   id: string;
@@ -68,7 +69,7 @@ export async function getMyShifts(): Promise<{ shifts: Shift[]; recent: Shift[];
     w = await mx.get<Workday>('hr', 'hr/me/workday');
   } catch (e) {
     // HR finds the staff record from the signed-in account; an account HR has not linked to a staff record is refused.
-    if (e instanceof ApiError && e.status === 403) throw new NotLinkedToHr();
+    if (e instanceof ApiError && e.status === 403 && !moduleIsOff('M24')) throw new NotLinkedToHr();
     throw e;
   }
   const role = getSession().role ?? '';

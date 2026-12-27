@@ -798,6 +798,8 @@ sh /init/staff-self-profile.sh "$OUT"
 if [ "${MEDICURIA_SYNTHETIC_PILOT_ROLES:-0}" = 1 ]; then sh /init/pilot-roles.sh "$OUT" /init/pilot-roles.catalog; fi
 # The hospital jobs as accounts, on the same stacks that carry the pilot roles (the every-screen stacks stay as they were).
 if [ "${MEDICURIA_SYNTHETIC_PILOT_ROLES:-0}" = 1 ]; then sh /init/job-accounts.sh "$OUT" /init/job-accounts.catalog; fi
+# Demo only: sign-ins for hospital titles, copies of the accounts above (off unless MEDICURIA_SYNTHETIC_DEMO_TITLES=1).
+if [ "${MEDICURIA_SYNTHETIC_PILOT_ROLES:-0}" = 1 ]; then sh /init/demo-titles.sh "$OUT" /init/demo-titles.catalog; fi
 # The staff phone app reaches the services through the web mobile gateway (init/mobile-gateway.sh).
 sh /init/mobile-gateway.sh "$OUT" "$ISSUER"
 # Round 2 and 3 service links (portal consent and scheduling clients, HR card key, public identity, M20/M16 reminder relays and their M37 routes).

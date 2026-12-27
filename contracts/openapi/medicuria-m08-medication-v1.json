@@ -2603,6 +2603,7 @@
   "/api/v1/medication/config": {
    "get": {
     "operationId": "get_config",
+    "description": "Every version of the medicine rules. Also read by the people who propose or approve them (medication:config:propose, medication:config:approve). proposedByMe marks the own proposals; ownProposalAllowed says that the hospital lets the proposer approve (rule medication.lists_second_person off).",
     "x-capability": "medication:read",
     "security": [
      {
@@ -2681,7 +2682,7 @@
              },
              "payload": {
               "type": "object",
-              "description": "Only for a holder of the propose or approve permission; never for a retired version or for the interaction list."
+              "description": "Only for a holder of the propose or approve permission; never for a retired version. The interaction list is sent while it waits (DRAFT), so the approver reads its pairs; the one in force is read from /interaction-list. Absent when the stored content cannot be read: such a version must not be approved."
              },
              "evidenceRef": {
               "type": "string"
@@ -2798,7 +2799,8 @@
        }
       }
      }
-    }
+    },
+    "description": "Proposes a new DRAFT version. A body is at most 16,384 bytes; only an M08_INTERACTION_CONTENT proposal may be longer, up to 1,500,000 bytes and 5,000 pairs. The stored version is read back before the answer: 422 config_not_readable when the service could not read it again, and nothing is kept."
    }
   },
   "/api/v1/medication/config/{kind}/{version}/approve": {
@@ -2882,7 +2884,8 @@
        }
       }
      }
-    }
+    },
+    "description": "Puts a DRAFT in force; the proposer may not approve. The stored content is read again first: 422 config_not_readable when it cannot be read, and the version in force stays."
    }
   },
   "/api/v1/medication/config/{kind}/{version}/retire": {
@@ -3189,7 +3192,7 @@
       }
      }
     },
-    "description": "The hospital's ACTIVE M08_INTERACTION_CONTENT as a display list (MedicationJdbc.interactionList): status CONFIGURED or NOT_CONFIGURED, contentVersion, pairs (a, b ingredient id lists, severity, code, action) and overrideReasonCodes. With no ACTIVE content the status is NOT_CONFIGURED and pairs is empty (never read as \"no interactions\"). Read only; no order is screened.",
+    "description": "The hospital's ACTIVE M08_INTERACTION_CONTENT as a display list (MedicationJdbc.interactionList): status CONFIGURED or NOT_CONFIGURED, contentVersion, pairs (a, b ingredient id lists, severity, code, action) and overrideReasonCodes. With no ACTIVE content the status is NOT_CONFIGURED and pairs is empty (never read as \"no interactions\"). Read only; no order is screened. A list in force that cannot be read answers 503 interaction_content_unavailable, as do screening, prescribing and the pharmacy review: nothing was checked and nothing is saved.",
     "summary": "The ACTIVE approved interaction pair list for display (drawn pharmacy interaction list)"
    }
   },
@@ -3634,7 +3637,7 @@
       }
      }
     },
-    "description": "The review-due setting in force: enabled, reviewAfterHours, version (0 = default), changedAt."
+    "description": "The review-due setting in force: enabled, reviewAfterHours, version (0 = default), changedAt. Also read by whoever may change it (clinical:workflow_rules)."
    },
    "post": {
     "operationId": "post_review_settings",

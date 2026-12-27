@@ -3,7 +3,7 @@ const uuid = "[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[1-8][a-fA-F0-9]{3}-[89aAbB][a-fA-F0
 const re = (p: string) => new RegExp("^" + p + "$");
 
 const GET_ROUTES = [
- "facility-settings",
+ "facility-settings", "facility-settings/history",
  "worklist", `worklist/${uuid}`, "orders", `orders/${uuid}`, `orders/${uuid}/history`,
  "batches", `batches/${uuid}`, "trays", "trays/awaiting", `trays/${uuid}`, "incidents",
  "substitutions",
@@ -32,7 +32,9 @@ export function isSafeSegments(parts: unknown): parts is string[] {
   parts.every(p => typeof p === "string" && p.length > 0 && p.length <= 80 && !p.includes("%") && !p.includes(".."));
 }
 const QUERY_KEYS = new Set([
- "ward", "mealStatus", "orderStatus", "allergy", "fasting", "exception", "q", "sort", "dir", "page", "size", "patientRef", "status"
+ "ward", "mealStatus", "orderStatus", "allergy", "fasting", "exception", "q", "sort", "dir", "page", "size", "patientRef", "status",
+ // The history of the settings: a period, a person and a page.
+ "from", "to", "staff", "offset", "limit"
 ]);
 /** The question a browser may send, or null to refuse it. The worklist search asks in the body of
  * POST /api/nutrition/search/worklist (inBody), like the patient search. */

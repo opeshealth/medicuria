@@ -13,6 +13,10 @@ const reply=(status,value)=>new Response(JSON.stringify(value),{status,headers:p
 const problem=(status,code)=>reply(status,{status,code});
 const REF=/^[A-Za-z0-9][A-Za-z0-9:/_.\-]{5,255}$/;
 export const MAX_BODY=16384;
+/** The hospital's interaction list is the one body that may be long (5,000 pairs are about 1.1 MB). Same value as MedicationInteractions.MAX_LIST_BODY. */
+export const MAX_LIST_BODY=1500000;
+/** The most characters a call of this kind may send. */
+export const bodyLimit=verb=>verb==="configPropose"?MAX_LIST_BODY:MAX_BODY;
 
 export function moduleAuthorized(env=process.env){
  return env?.MEDICURIA_M08_ENABLED==="true"&&typeof env?.MEDICURIA_M08_AUTHORIZATION_REF==="string"&&REF.test(env.MEDICURIA_M08_AUTHORIZATION_REF.trim());
@@ -24,7 +28,8 @@ export const VERBS=Object.freeze({
  queue:{method:"GET",subject:"none",cap:"medication:read",path:()=>P+"/worklists/reassessment"},
  // Drawing 21 Medication reassessment: authorised orders whose review is due (hospital setting medication.review_after_hours, V961).
  reviewDue:{method:"GET",subject:"none",cap:"medication:read",path:()=>P+"/worklists/review-due"},
- reviewSettings:{method:"GET",subject:"none",cap:"medication:read",path:()=>P+"/review-settings"},
+ // "or": the rights to change a hospital setting also read it, here and in the service; they open no order and no patient.
+ reviewSettings:{method:"GET",subject:"none",cap:"medication:read",or:["clinical:workflow_rules"],path:()=>P+"/review-settings"},
  reviewSettingsChange:{method:"POST",subject:"none",cap:"clinical:workflow_rules",path:()=>P+"/review-settings"},
  patientOrders:{method:"GET",subject:"patient",cap:"medication:read",path:id=>P+"/patients/"+id+"/orders"},
  reconciliations:{method:"GET",subject:"patient",cap:"medication:read",path:id=>P+"/patients/"+id+"/reconciliations"},
@@ -40,7 +45,7 @@ export const VERBS=Object.freeze({
  // One dose of an as-needed order, now, for the nurse at the bedside.
  asNeededDose:{method:"POST",subject:"order",cap:"medication:administer",path:id=>P+"/orders/"+id+"/as-needed-dose"},
  // The hospital's round times, from which the doses of a signed ward order are made.
- roundTimes:{method:"GET",subject:"none",cap:"medication:read",path:()=>P+"/round-times"},
+ roundTimes:{method:"GET",subject:"none",cap:"medication:read",or:["clinical:workflow_rules"],path:()=>P+"/round-times"},
  // When the first dose would be given, for the prescriber who is still writing the order: at the next round, or now.
  firstDose:{method:"GET",subject:"frequency",cap:"medication:prescribe",path:id=>P+"/round-times/first-dose/"+id},
  roundTimesChange:{method:"POST",subject:"none",cap:"clinical:workflow_rules",path:()=>P+"/round-times"},
@@ -63,7 +68,7 @@ export const VERBS=Object.freeze({
  // Pharmacy verification before a release ticket: acknowledge "not configured" or record a reviewed override reason. Same capability M13 uses to ask for a ticket.
  interactionReview:{method:"POST",subject:"order",cap:"medication:release:request",path:id=>P+"/orders/"+id+"/interaction-reviews"},
  // M08-S04 settings (governed configuration): versions are proposed with an evidence reference and used only after a DIFFERENT person approves them (service maker-checker).
- configList:{method:"GET",subject:"none",cap:"medication:read",path:()=>P+"/config"},
+ configList:{method:"GET",subject:"none",cap:"medication:read",or:["medication:config:propose","medication:config:approve"],path:()=>P+"/config"},
  configPropose:{method:"POST",subject:"none",cap:"medication:config:propose",path:()=>P+"/config"},
  configApprove:{method:"POST",subject:"configVersion",cap:"medication:config:approve",path:id=>P+"/config/"+configVersionPath(id)+"/approve"},
  configRetire:{method:"POST",subject:"configVersion",cap:"medication:config:approve",path:id=>P+"/config/"+configVersionPath(id)+"/retire"}
@@ -247,12 +252,12 @@ export async function handleMedicationRequest(request,verb,subjectId,bodyText,op
   const origin=request.headers.get("origin");
   if(!origin||origin!==web)return problem(403,"origin_denied");
   if(!/^application\/json(?:;\s*charset=utf-8)?$/i.test(request.headers.get("content-type")||""))return problem(415,"unsupported_media_type");
-  if(typeof bodyText!=="string"||bodyText.length===0||bodyText.length>MAX_BODY)return problem(400,"invalid_request");
+  if(typeof bodyText!=="string"||bodyText.length===0||bodyText.length>bodyLimit(verb))return problem(400,"invalid_request");
   let parsed;try{parsed=JSON.parse(bodyText);}catch{return problem(400,"invalid_request");}
   body=parseBody(verb,parsed);
-  if(!body)return problem(400,"invalid_request");
+  if(!body||bodyText.length>MAX_BODY&&body.kind!=="M08_INTERACTION_CONTENT")return problem(400,"invalid_request");
  }else if(request.headers.get("content-length")!==null&&request.headers.get("content-length")!=="0")return problem(400,"invalid_request");
- const scope=await admission(request,{...options,env,capability:spec.cap});
+ const scope=await admission(request,{...options,env,capability:[spec.cap,...(spec.or??[])]});
  if(scope.error)return scope.error;
  return upstream(scope.origin,spec.path(subjectId?subjectId.toLowerCase():""),scope.staff.bearer,scope.fetcher,{method:spec.method,body});
 }

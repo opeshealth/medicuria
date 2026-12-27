@@ -50,8 +50,8 @@ export function ConsultationFeeCard({tick,changed,fail}:{tick:number;changed:(m:
    <tbody>{fees.map(r=><tr key={r.mappingId}><td data-l={w("Consultation point")}><b>{place(r)}</b></td>
     <td data-l={w("Item")}><code>{r.chargeCode}</code> {itemName({description:str(r.description),descriptionFr:str(r.descriptionFr)},lang)}</td>
     <td data-l={w("Price")}>{r.amountMinor==null?w("No price in force"):f.money(r.amountMinor,r.currency)}</td><td data-l={w("State")}><Badge s={r.status==="DRAFT"?"Proposed":"Active"}/></td>
-    <td>{r.status==="DRAFT"?<Row><Btn kind="p" label={w("Second person: approve")} icon={<CheckCheck aria-hidden="true"/>} onClick={()=>void step(r,"approve")}
-       disabled={!!busy||r.proposedByMe||!flow.can("m19:config_approve")} reason={busy?w("Working…"):r.proposedByMe?w("You proposed it: another person must approve"):w("Your job does not approve billing setup.")}/>
+    <td>{r.status==="DRAFT"?<Row><Btn kind="p" label={w(r.proposedByMe&&r.ownDecisionAllowed===true?"Approve":"Second person: approve")} icon={<CheckCheck aria-hidden="true"/>} onClick={()=>void step(r,"approve")}
+       disabled={!!busy||r.proposedByMe&&r.ownDecisionAllowed!==true||!flow.can("m19:config_approve")} reason={busy?w("Working…"):r.proposedByMe&&r.ownDecisionAllowed!==true?w("You proposed it: another person must approve"):w("Your job does not approve billing setup.")}/>
       <Btn label={w("Refuse")} icon={<X aria-hidden="true"/>} disabled={!!busy||!flow.can("m19:config_approve")} reason={busy?w("Working…"):w("Your job does not approve billing setup.")} onClick={()=>void step(r,"retire")}/></Row>
      :<RetireAsk closed={flow.can("m19:config_approve")?busy?w("Working…"):undefined:w("Your job does not approve billing setup.")} run={()=>step(r,"retire")}/>}</td></tr>)}</tbody></table>}
  </Card>;

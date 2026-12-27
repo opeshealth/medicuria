@@ -13,6 +13,7 @@ import {useEffect,useId,useRef,type ComponentType,type ReactNode,type SVGProps} 
 import Link from "next/link";
 import {X} from "lucide-react";
 import {useShellLanguage} from "../../../../lib/app-shell/lang-sync";
+import {useLinkOn} from "../../../../lib/app-shell/link-on";
 import {rowFacts} from "../../../../lib/consultation/queue-row-words.mjs";
 import {patientLabel,type PatientIdentity} from "../../../shared-pickers/pickers";
 import {Dw2} from "../../../drawn/Dw2";
@@ -54,7 +55,8 @@ export function Head({icon,title,line,small,actions,back,id}:{icon:Icon;title:st
 
 /** btn(): the drawn .sm button (primary .p, red .r), as a button, or a link when it opens a page. `why` disables it and says why. */
 export function Btn({icon,children,primary,red,onClick,href,why,busy,wide,tall,type="button",label}:{icon?:Icon;children:ReactNode;primary?:boolean;red?:boolean;onClick?:()=>void;href?:string|null;why?:string|null;busy?:boolean;wide?:boolean;tall?:boolean;type?:"button"|"submit";label?:string}){
- const id=useId();
+ const id=useId(),on=useLinkOn(href);
+ if(!on)return null; // the page it opens belongs to a module the hospital switched off
  const cls=[s.sm,primary&&s.p,red&&s.r,wide&&s.wide,tall&&s.tall].filter(Boolean).join(" ");
  if(why)return <button type="button" className={cls} disabled aria-describedby={id+"-why"}>{icon&&<Ic icon={icon}/>}{children}<span id={id+"-why"} className={s.why}>{why}</span></button>;
  if(href)return <Link href={href} prefetch={false} className={cls} aria-label={label}>{icon&&<Ic icon={icon}/>}{children}</Link>;

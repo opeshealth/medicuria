@@ -12,6 +12,10 @@ info:
     403 consent_withdrawn when that person's newest FAMILY_SHARING choice is a withdrawal; with no choice recorded the
     proxy grant decides. CARE_TEAM_READ and SMS_MESSAGES are recorded and sent as m18.consent_choice events; the services
     that read the record or send SMS own their enforcement.
+    Closed portal (2026-12-26): every patient endpoint (/me/...) answers 503 portal_closed while the hospital has closed the
+    portal (setting m18.portalOpen) or switched module M18 off in the control panel. The portal reads the switch from the
+    sign-in service (GET /internal/modules-off, medicuria-staff-signin-v1.yaml) and follows it within about five seconds; when
+    the list cannot be read, the last known state stays.
   contact:
     name: OPES Health Systems
 servers:

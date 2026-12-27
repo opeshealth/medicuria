@@ -205,7 +205,8 @@ public class BillingService implements BillingLedgerPort {
   });
  }
  /**
-  * An independent approver (neither the requester nor the person who captured the charge) APPROVES the requested discount, which is
+  * An independent approver (neither the requester nor the person who captured the charge, unless the hospital set discount_needs_second_person to 0;
+  * PostgreSQL reads the same setting, V1660) APPROVES the requested discount, which is
   * applied exactly as requested, or REJECTS it. The amount cannot be changed here; a different amount is a new request.
   */
  public Map<String,Object> decideDiscount(Cmd c,UUID chargeId,Map<String,Object> raw){
@@ -218,8 +219,9 @@ public class BillingService implements BillingLedgerPort {
    expectVersion(ch,b);
    if(!"CALCULATED".equals(ch.get("status")))throw BillingException.conflict("invalid_state");
    if(!"PENDING".equals(ch.get("discount_request_status")))throw BillingException.conflict("no_discount_request");
-   // Two people: neither the one who captured the charge nor the one who asked for the discount may decide it.
-   if(a.actor().equals(ch.get("created_by"))||a.actor().equals(ch.get("discount_requested_by")))throw BillingException.denied("maker_checker_violation");
+   // Two people: neither the one who captured the charge nor the one who asked for the discount may decide it, unless the hospital lets one person do both.
+   boolean alone=a.actor().equals(ch.get("created_by"))||a.actor().equals(ch.get("discount_requested_by"));
+   if(alone&&!oneMayDecideDiscount(a))throw BillingException.denied("maker_checker_violation");
    String note=b.optText("note",240);
    long version=((Number)ch.get("version")).longValue()+1;
    if(decision.equals("REJECT")){
@@ -227,6 +229,7 @@ public class BillingService implements BillingLedgerPort {
     core.jdbc.update("UPDATE medicuria_operations.m19_charges SET discount_request_status='REJECTED',discount_decided_by=?,discount_decided_at=clock_timestamp(),discount_decision_note=?,version=version+1 "+
      "WHERE cell_id=? AND facility_id=? AND charge_id=?",a.actor(),note,a.cell(),a.facility(),chargeId);
     core.event(c,"CHARGE",chargeId,"DISCOUNT_REJECTED","CALCULATED","CALCULATED","m19.charge.discount_rejected",Map.of());
+    if(alone)decidedAlone(c,chargeId,ch,"REJECTED");
     AskerNotice.tell(core,c,ch.get("discount_requested_by"),AskerNotice.Subject.DISCOUNT,false,(String)ch.get("description"),ch.get("discount_requested_minor"),ch.get("currency"),note);
     return Map.of("chargeId",chargeId.toString(),"status","CALCULATED","discountRequestStatus","REJECTED","version",version);
    }
@@ -240,17 +243,24 @@ public class BillingService implements BillingLedgerPort {
     "discount_request_status='APPROVED',discount_decided_by=?,discount_decided_at=clock_timestamp(),discount_decision_note=?,version=version+1 "+
     "WHERE cell_id=? AND facility_id=? AND charge_id=?",disc,a.actor(),net,tax,a.actor(),note,a.cell(),a.facility(),chargeId);
    core.event(c,"CHARGE",chargeId,"DISCOUNT_APPLIED","CALCULATED","CALCULATED",null,Map.of("discountMinor",disc));
+   if(alone)decidedAlone(c,chargeId,ch,"APPROVED");
    AskerNotice.tell(core,c,ch.get("discount_requested_by"),AskerNotice.Subject.DISCOUNT,true,(String)ch.get("description"),disc,ch.get("currency"),note);
    clearance.recalculate(c,(UUID)ch.get("account_id"));
    return Map.of("chargeId",chargeId.toString(),"status","CALCULATED","discountRequestStatus","APPROVED","netMinor",net,"taxMinor",tax,"version",version);
   });
  }
- /** Discount requests waiting for a decision, oldest first, with whether the caller may decide each one. */
+ /** The hospital's choice: may the person who asked for a discount, or recorded the charge, also decide it? Call inside the scoped transaction. */
+ private boolean oneMayDecideDiscount(OperationWorkflow.Actor a){return org.medicuria.operations.FacilitySettings.number(core.jdbc,a.cell(),a.facility(),"M19","discount_needs_second_person")==0;}
+ /** A second audit row says that one person asked (or recorded the charge) and decided, so nobody has to compare two rows to see it. */
+ private void decidedAlone(Cmd c,UUID chargeId,Map<String,Object> charge,String decision){
+  core.event(c,"CHARGE",chargeId,"DISCOUNT_DECIDED_WITHOUT_SECOND_PERSON","CALCULATED","CALCULATED",null,Map.of("decision",decision,"requestedBy",String.valueOf(charge.get("discount_requested_by"))));
+ }
+ /** Discount requests waiting for a decision, oldest first, with whether the caller asked or recorded the charge, and whether the hospital lets that same person decide. */
  public List<Map<String,Object>> pendingDiscounts(OperationWorkflow.Actor a){
   a.require("m19:read");
   return core.scoped(a,()->core.jdbc.queryForList("SELECT c.charge_id AS \"chargeId\",c.account_id AS \"accountId\",ac.patient_ref AS \"patientRef\",c.charge_code AS \"chargeCode\",c.description,c.quantity,c.currency,"+
    "c.unit_price_minor AS \"unitPriceMinor\",c.discount_requested_minor AS \"discountRequestedMinor\",c.discount_request_basis AS \"discountRequestBasis\",c.discount_requested_at AS \"requestedAt\",c.discount_requested_by AS \"requestedBy\",c.version,"+
-   "(c.discount_requested_by=?) AS \"requestedByMe\",(c.created_by=?) AS \"capturedByMe\" "+
+   "(c.discount_requested_by=?) AS \"requestedByMe\",(c.created_by=?) AS \"capturedByMe\",(medicuria_operations.hospital_setting(c.cell_id,c.facility_id,'M19','discount_needs_second_person',1)=0) AS \"ownDecisionAllowed\" "+
    "FROM medicuria_operations.m19_charges c JOIN medicuria_operations.m19_accounts ac ON ac.cell_id=c.cell_id AND ac.facility_id=c.facility_id AND ac.account_id=c.account_id "+
    "WHERE c.cell_id=? AND c.facility_id=? AND c.status='CALCULATED' AND c.discount_request_status='PENDING' ORDER BY c.discount_requested_at,c.charge_id LIMIT 200",
    a.actor(),a.actor(),a.cell(),a.facility()));
@@ -355,14 +365,17 @@ public class BillingService implements BillingLedgerPort {
    return Map.of("invoiceId",id.toString(),"status","DRAFT","subtotalMinor",sub,"taxMinor",tax,"totalMinor",sub+tax,"version",1);
   });
  }
- /** Independent issue: the issuer must not be the drafter. Assigns the gap-free invoice number. */
+ /** The hospital's choice (invoice_issue_needs_second_person = 0): the person who drafted an invoice may also issue it. PostgreSQL reads the same setting (V1664). */
+ private boolean drafterMayIssue(OperationWorkflow.Actor a){return org.medicuria.operations.FacilitySettings.number(core.jdbc,a.cell(),a.facility(),"M19","invoice_issue_needs_second_person")==0;}
+ /** Issues a draft and assigns the gap-free invoice number. Somebody other than the drafter, unless the hospital allows one person; the audit then says so. */
  public Map<String,Object> issueInvoice(Cmd c,UUID invoiceId,Map<String,Object> raw){
   OperationWorkflow.Actor a=c.actor();a.require("m19:issue");
   Body b=Body.of(raw,"expectedVersion");
   return core.command(c,BillingCore.fingerprint("invoice.issue","id",invoiceId,"body",new TreeMap<>(raw)),()->{
    Map<String,Object> inv=lockInvoice(a,invoiceId);expectVersion(inv,b);
    if(!"DRAFT".equals(inv.get("status")))throw BillingException.conflict("invalid_state");
-   if(a.actor().equals(inv.get("drafted_by")))throw BillingException.denied("maker_checker_violation");
+   boolean alone=a.actor().equals(inv.get("drafted_by"));
+   if(alone&&!drafterMayIssue(a))throw BillingException.denied("maker_checker_violation");
    long number=core.nextNumber(a,"INVOICE");
    core.jdbc.update("UPDATE medicuria_operations.m19_invoices SET status='ISSUED',invoice_number=?,issued_by=?,issued_at=clock_timestamp(),version=version+1 WHERE cell_id=? AND facility_id=? AND invoice_id=?",
     number,a.actor(),a.cell(),a.facility(),invoiceId);
@@ -372,6 +385,7 @@ public class BillingService implements BillingLedgerPort {
    Map<String,Object> acc=account(a,(UUID)inv.get("account_id"),false);
    p.put("patientRef",acc.get("patient_ref").toString());if(acc.get("encounter_ref")!=null)p.put("encounterRef",acc.get("encounter_ref").toString());
    core.event(c,"INVOICE",invoiceId,"ISSUED","DRAFT","ISSUED","m19.invoice.issued",p);
+   if(alone)core.event(c,"INVOICE",invoiceId,"INVOICE_ISSUED_WITHOUT_SECOND_PERSON","DRAFT","ISSUED",null,Map.of("invoiceNumber",number));
    return Map.of("invoiceId",invoiceId.toString(),"status","ISSUED","invoiceNumber",number,"version",((Number)inv.get("version")).longValue()+1);
   });
  }
@@ -498,6 +512,7 @@ public class BillingService implements BillingLedgerPort {
    List<Map<String,Object>> r=core.jdbc.queryForList(INVOICE_SQL+"WHERE i.cell_id=? AND i.facility_id=? AND i.invoice_id=?",a.cell(),a.facility(),invoiceId);
    if(r.isEmpty())throw BillingException.notFound("not_found");
    Map<String,Object> out=new LinkedHashMap<>(r.getFirst());
+   out.put("draftedByMe",a.actor().equals(out.get("draftedBy")));out.put("ownDecisionAllowed",drafterMayIssue(a));
    out.put("lines",core.jdbc.queryForList("SELECT line_no AS \"lineNo\",charge_id AS \"chargeId\",description,quantity,unit_price_minor AS \"unitPriceMinor\",discount_minor AS \"discountMinor\","+
     "tax_code AS \"taxCode\",tax_rate_bp AS \"taxRateBp\",net_minor AS \"netMinor\",tax_minor AS \"taxMinor\" FROM medicuria_operations.m19_invoice_lines WHERE cell_id=? AND facility_id=? AND invoice_id=? ORDER BY line_no",
     a.cell(),a.facility(),invoiceId));
@@ -530,7 +545,7 @@ public class BillingService implements BillingLedgerPort {
    return Map.of("disputeId",id.toString(),"status","OPEN");
   });
  }
- /** Resolution by a different actor with a recorded resolution reference. Any monetary adjustment is a separate refund/cancel. */
+ /** Resolution by a different actor (unless the hospital lets one person do both) with a recorded resolution reference. Any monetary adjustment is a separate refund/cancel. */
  public Map<String,Object> resolveDispute(Cmd c,UUID disputeId,Map<String,Object> raw){
   OperationWorkflow.Actor a=c.actor();a.require("m19:dispute_resolve");
   Body b=Body.of(raw,"outcome","resolutionRef");
@@ -541,12 +556,13 @@ public class BillingService implements BillingLedgerPort {
    String outcome=b.text("outcome",10);
    if(!outcome.equals("UPHELD")&&!outcome.equals("REJECTED"))throw BillingException.bad("invalid_outcome");
    if(!"OPEN".equals(d.get("status")))throw BillingException.conflict("invalid_state");
-   if(a.actor().equals(d.get("raised_by")))throw BillingException.denied("maker_checker_violation");
+   boolean alone=core.alone(a,"dispute_needs_second_person",d.get("raised_by"),"maker_checker_violation");
    UUID invoiceId=(UUID)d.get("invoice_id");lockInvoice(a,invoiceId);
    core.jdbc.update("UPDATE medicuria_operations.m19_disputes SET status=?,resolved_by=?,resolved_at=clock_timestamp(),resolution_ref=?,version=version+1 WHERE cell_id=? AND facility_id=? AND dispute_id=?",
     outcome,a.actor(),b.text("resolutionRef",160),a.cell(),a.facility(),disputeId);
    core.jdbc.update("UPDATE medicuria_operations.m19_invoices SET dispute_open=false,version=version+1 WHERE cell_id=? AND facility_id=? AND invoice_id=?",a.cell(),a.facility(),invoiceId);
    core.event(c,"DISPUTE",disputeId,"RESOLVED","OPEN",outcome,"m19.dispute.resolved",Map.of("invoiceId",invoiceId.toString(),"outcome",outcome));
+   if(alone)core.decidedAlone(c,"DISPUTE",disputeId,outcome,"RESOLVED");
    clearance.recalculateInvoice(c,invoiceId);
    return Map.of("disputeId",disputeId.toString(),"status",outcome);
   });
@@ -1006,7 +1022,7 @@ public class BillingService implements BillingLedgerPort {
  }
  /**
   * Cancellation decision by a different person (m19:refund_approve). APPROVE runs the direct-cancellation guards and returns
-  * the invoice's charges to POSTED; the requester can never decide, whatever permissions they hold.
+  * the invoice's charges to POSTED; the requester decides only when the hospital lets one person do both.
   */
  public Map<String,Object> decideCancellation(Cmd c,UUID requestId,Map<String,Object> raw){
   OperationWorkflow.Actor a=c.actor();a.require("m19:refund_approve");
@@ -1019,7 +1035,7 @@ public class BillingService implements BillingLedgerPort {
    catch(EmptyResultDataAccessException e){throw BillingException.notFound("not_found");}
    expectVersion(r,b);
    if(!"REQUESTED".equals(r.get("status")))throw BillingException.conflict("invalid_state");
-   if(a.actor().equals(r.get("requested_by")))throw BillingException.denied("maker_checker_violation");
+   boolean alone=core.alone(a,"invoice_cancellation_needs_second_person",r.get("requested_by"),"maker_checker_violation");
    String next=decision.equals("APPROVE")?"APPROVED":"REJECTED";
    String note=b.optText("note",240);
    if(decision.equals("REJECT")&&note==null)throw BillingException.bad("reason_required");
@@ -1040,6 +1056,7 @@ public class BillingService implements BillingLedgerPort {
    core.jdbc.update("UPDATE medicuria_operations.m19_cancellation_requests SET status=?,decided_by=?,decided_at=clock_timestamp(),decision_note=?,version=version+1 WHERE cell_id=? AND facility_id=? AND request_id=?",
     next,a.actor(),note,a.cell(),a.facility(),requestId);
    core.event(c,"CANCELLATION_REQUEST",requestId,decision,"REQUESTED",next,"m19.cancellation."+next.toLowerCase(Locale.ROOT),Map.of("invoiceId",invoiceId.toString()));
+   if(alone)core.decidedAlone(c,"CANCELLATION_REQUEST",requestId,next,decision);
    Map<String,Object> bill=core.jdbc.queryForMap("SELECT total_minor,currency FROM medicuria_operations.m19_invoices WHERE cell_id=? AND facility_id=? AND invoice_id=?",a.cell(),a.facility(),invoiceId);
    AskerNotice.tell(core,c,r.get("requested_by"),AskerNotice.Subject.INVOICE_CANCELLATION,next.equals("APPROVED"),null,bill.get("total_minor"),bill.get("currency"),note);
    clearance.recalculateInvoice(c,invoiceId);
@@ -1050,7 +1067,7 @@ public class BillingService implements BillingLedgerPort {
  public List<Map<String,Object>> cancellationRequests(OperationWorkflow.Actor a,String status){
   a.require("m19:read");
   if(status!=null&&!status.isBlank()&&!List.of("REQUESTED","APPROVED","REJECTED").contains(status))throw BillingException.bad("invalid_status");
-  return core.scoped(a,()->core.jdbc.queryForList("SELECT r.request_id AS \"requestId\",r.invoice_id AS \"invoiceId\",r.account_id AS \"accountId\",ac.patient_ref AS \"patientRef\",r.reason,r.status,r.requested_by AS \"requestedBy\",r.requested_at AS \"requestedAt\",r.decided_at AS \"decidedAt\",r.decision_note AS \"decisionNote\",r.version,(r.requested_by=?) AS \"requestedByMe\" "+
+  return core.scoped(a,()->core.jdbc.queryForList("SELECT r.request_id AS \"requestId\",r.invoice_id AS \"invoiceId\",r.account_id AS \"accountId\",ac.patient_ref AS \"patientRef\",r.reason,r.status,r.requested_by AS \"requestedBy\",r.requested_at AS \"requestedAt\",r.decided_at AS \"decidedAt\",r.decision_note AS \"decisionNote\",r.version,(r.requested_by=?) AS \"requestedByMe\","+BillingCore.own("r","invoice_cancellation_needs_second_person")+"r.decided_by AS \"decidedBy\" "+
    "FROM medicuria_operations.m19_cancellation_requests r JOIN medicuria_operations.m19_accounts ac ON ac.cell_id=r.cell_id AND ac.facility_id=r.facility_id AND ac.account_id=r.account_id "+
    "WHERE r.cell_id=? AND r.facility_id=? AND (?::text IS NULL OR r.status=?) ORDER BY r.requested_at DESC,r.request_id LIMIT 200",a.actor(),a.cell(),a.facility(),status,status));
  }

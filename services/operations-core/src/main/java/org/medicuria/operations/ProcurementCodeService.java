@@ -41,11 +41,13 @@ public final class ProcurementCodeService {
  }
  private static void set(String codeSet){if(codeSet==null||!SETS.containsKey(codeSet))throw new WorkflowViolation("not_found");}
 
- /** The code sets, their versions and their history. Needs m21:read. */
+ /** The code sets, their versions and their history. Needs m21:read, or m21:configure to change them. */
  public Map<String,Object> view(OperationWorkflow.Actor actor){
-  actor.require("m21:read");
+  actor.requireAny("m21:read","m21:configure","m21:settings_manage");
   return store.scoped(actor,()->viewOf(actor));
  }
+ /** The hospital's choice (purchasing_rules_need_second_person = 0): who proposes may also put it in force. PostgreSQL reads the same setting (V1725). */
+ private boolean one(OperationWorkflow.Actor a){return SecondPerson.oneMay(jdbc,a,"M21",SecondPerson.RULES);}
  /** The same view inside a running transaction, returned after every change. */
  private Map<String,Object> viewOf(OperationWorkflow.Actor a){
   List<Map<String,Object>> sets=new ArrayList<>();
@@ -57,7 +59,9 @@ public final class ProcurementCodeService {
   }
   Map<String,Object> out=new LinkedHashMap<>();
   out.put("sets",sets);
-  out.put("note","Code sets are hospital configuration and ship empty. An empty set leaves its field optional; a code takes effect only after a different actor activates it.");
+  boolean own=one(a);
+  out.put("ownDecisionAllowed",own);
+  out.put("note","Code sets are hospital configuration and ship empty. An empty set leaves its field optional; a code takes effect only after "+(own?"it is activated; the hospital lets the person who proposed it do so.":"a different actor activates it."));
   out.put("versions",jdbc.queryForList("SELECT p.code_set,p.code,p.version,p.active,p.label_en,p.label_fr,p.reason,p.proposed_by,p.proposed_at,"+
    "a.activated_by,a.activated_at,(a.proposal_id IS NOT NULL) AS activated FROM medicuria_operations.procurement_code_proposals p "+
    "LEFT JOIN medicuria_operations.procurement_code_activations a ON a.proposal_id=p.proposal_id AND a.cell_id=p.cell_id AND a.facility_id=p.facility_id "+
@@ -72,9 +76,9 @@ public final class ProcurementCodeService {
   try{return proposeOnce(actor,codeSet,r);}
   catch(DataIntegrityViolationException e){throw new WorkflowViolation("concurrent_conflict");}
  }
- /** Proposes a code, or the retirement of an active one. Needs m21:configure. The same proposal sent again by the same person changes nothing. */
+ /** Proposes a code, or the retirement of an active one. Needs m21:configure or m21:settings_manage. The same proposal sent again by the same person changes nothing. */
  private Map<String,Object> proposeOnce(OperationWorkflow.Actor actor,String codeSet,ProposalRequest r){
-  actor.require("m21:configure");
+  actor.requireAny("m21:configure","m21:settings_manage");
   set(codeSet);
   if(r==null||r.active()==null||r.code()==null||!r.code().matches(CODE))throw new WorkflowViolation("invalid_code_proposal");
   String reason=text(r.reason(),500,true),en=text(r.labelEn(),160,r.active()),fr=text(r.labelFr(),160,r.active());
@@ -96,17 +100,17 @@ public final class ProcurementCodeService {
   });
  }
 
- /** Checker step: a DIFFERENT actor activates a proposed version (also enforced by trigger m21_code_activation_check). */
+ /** Checker step: a DIFFERENT actor activates a proposed version, or the same one where the hospital allows it (purchasing_rules_need_second_person = 0; also enforced by trigger m21_code_activation_check). */
  public Map<String,Object> activate(OperationWorkflow.Actor actor,String codeSet,String code,int version,ActivationRequest r){
   try{return activateOnce(actor,codeSet,code,version,r);}
   catch(DataIntegrityViolationException e){throw new WorkflowViolation("concurrent_conflict");}
  }
  /**
-  * Puts a proposed version in force. Needs m21:configure and a person other than the proposer. A version older than one already activated is
+  * Puts a proposed version in force. Needs m21:configure or m21:settings_manage and a person other than the proposer, unless the hospital lets one person do both. A version older than one already activated is
   * refused.
   */
  private Map<String,Object> activateOnce(OperationWorkflow.Actor actor,String codeSet,String code,int version,ActivationRequest r){
-  actor.require("m21:configure");
+  actor.requireAny("m21:configure","m21:settings_manage");
   set(codeSet);
   if(code==null||!code.matches(CODE))throw new WorkflowViolation("not_found");
   String reason=text(r==null?null:r.reason(),500,true);
@@ -120,12 +124,15 @@ public final class ProcurementCodeService {
     if(actor.actor().equals(done.getFirst().get("activated_by")))return viewOf(actor); // idempotent replay
     throw new WorkflowViolation("code_already_activated");
    }
-   if(actor.actor().equals(p.getFirst().get("proposed_by")))throw new WorkflowViolation("maker_checker_denied");
+   boolean alone=actor.actor().equals(p.getFirst().get("proposed_by"));
+   if(alone&&!one(actor))throw new WorkflowViolation("maker_checker_denied");
    Long newer=jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.procurement_code_activations WHERE cell_id=? AND facility_id=? AND code_set=? AND code=? AND version>=?",
     Long.class,actor.cell(),actor.facility(),codeSet,code,version);
    if(newer!=null&&newer>0)throw new WorkflowViolation("code_version_superseded");
    jdbc.update("INSERT INTO medicuria_operations.procurement_code_activations (proposal_id,cell_id,facility_id,code_set,code,version,activated_by,reason) VALUES (?,?,?,?,?,?,?,?)",
     id,actor.cell(),actor.facility(),codeSet,code,version,actor.actor(),reason);
+   // A second audit row says that the person who proposed it also put it in force.
+   if(alone)SecondPerson.audit(jdbc,actor,"M21",null,"PURCHASING_CODE_ACTIVATED_WITHOUT_SECOND_PERSON",r.commandId(),codeSet+"|"+code+"|"+version);
    return viewOf(actor);
   });
  }

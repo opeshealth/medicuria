@@ -26,6 +26,8 @@ export function safeSegments(parts:unknown):parts is string[]{
 }
 // Consent follow-ups (M32): list/raise, read/propose the due-hours setting, and close one by hand.
 const followupClose=new RegExp("^consent-followups/"+id+"/close$");
+// Which steps of the office need a second person (V013): read, change, and the second person's answer to switching one off.
+const personRule=/^facility-settings\/[a-z][a-z0-9_]{2,59}(?:\/decision)?$/;
 const breachRead=new RegExp("^cases/"+id+"/breach$");
 /** Whether a browser may call this privacy route with this method. A route that is not listed is refused. */
 export function isAllowed(method:"GET"|"POST",path:string){
@@ -35,6 +37,7 @@ export function isAllowed(method:"GET"|"POST",path:string){
  if(path==="care-consents"||path==="care-consents/settings")return true;
  if(method==="POST"&&followupClose.test(path))return true;
  if(path==="evidence/requests")return true;
+ if(method==="GET"&&path==="facility-settings"||method==="POST"&&personRule.test(path))return true;
  if(method==="GET"&&path==="evidence/settings")return true;
  if(method==="POST"&&(evidenceAction.test(path)||evidenceSettingWrite.test(path)))return true;
  if(method==="GET")return (COLLECTIONS as readonly string[]).includes(path)||

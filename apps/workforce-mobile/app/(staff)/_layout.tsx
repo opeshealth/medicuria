@@ -12,6 +12,7 @@ import { usePushRegistration } from '../../src/push';
 import EmergencyMonitor from '../../src/emergency/EmergencyMonitor';
 import { DeskNav } from '../../src/drawn/DeskNav';
 import { currentRequestLanguage, whatBecameOfThem } from '../../src/api/client';
+import { followHospitalDisplay } from '../../src/hospital/display';
 import { followHospitalZone } from '../../src/hospital/zone';
 import { IOS } from '../../src/drawn/look';
 import { DarkTopBar } from '../../src/components/Screen';
@@ -121,8 +122,8 @@ export default function StaffLayout() {
   const fr = language === 'fr';
   const session = useSession();
   const { width } = useWindowDimensions();
-  // Every page, also one opened from a notification, shows the hospital's own time.
-  useEffect(() => { if (session.kind === 'staff') void followHospitalZone(); }, [session.kind]);
+  // Every page, also one opened from a notification, shows the hospital's own time, way of writing a day and currency.
+  useEffect(() => { if (session.kind === 'staff') { void followHospitalZone(); void followHospitalDisplay(); } }, [session.kind]);
   // A reviewer's open job: its next short session is asked for before this one ends, so no page is refused in between.
   const switches = session.kind === 'staff' && !!session.owner;
   useEffect(() => {

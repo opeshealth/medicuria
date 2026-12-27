@@ -171,8 +171,8 @@ test("the quotations show the approved amount beside each price, and only the on
   r.render(React.createElement(load(forms).StockFormBar,{page:"quotations",lang,record:true,row:{itemId:id(9)}}));
   for(let n=0;n<40&&!box.querySelector("tbody tr");n++)await wait(100);await wait(200);return {box,rows:[...box.querySelectorAll("tbody tr")],close:()=>{r.unmount();box.remove();globalThis.fetch=dom.window.fetch=before;}};};
  let d=await draw(quotes,"en");
- for(const r of d.rows)assert.ok(r.textContent.includes("12,500 XAF"),"the approved amount is not in the row: "+r.textContent);
- assert.match(d.rows[0].textContent,/500 XAF above the approved amount/);assert.equal(d.rows[0].querySelector("button").disabled,true);
+ for(const r of d.rows)assert.ok(r.textContent.replace(/[\u00a0\u202f]/g," ").includes("12 500 XAF"),"the approved amount is not in the row: "+r.textContent);
+ assert.match(d.rows[0].textContent,/500\sXAF above the approved amount/);assert.equal(d.rows[0].querySelector("button").disabled,true);
  assert.match(d.rows[1].textContent,/Can be ordered/);assert.equal(d.rows[1].querySelector("button").disabled,false);assert.doesNotMatch(d.box.textContent,/new purchase requisition/);d.close();
  // No quotation fits: the page says the way on, in both languages.
  d=await draw([quotes[0]],"en");assert.match(d.box.textContent,/new purchase requisition at the quoted price/);assert.ok(d.box.querySelector('a[href="/workforce/procurement/purchase-requisitions"]'));d.close();
@@ -220,6 +220,24 @@ test("Release and Reject are shown only to a person who may decide and did not r
  const receiver=await draw(["m22:adjust"],id(5));assert.match(receiver,/H-1/);assert.doesNotMatch(receiver,/Release|Reject/);
  const reader=await draw([],id(4));assert.match(reader,/H-1/);assert.doesNotMatch(reader,/Release|Reject/);
 });
+test("one's own adjustment can be decided, and the headings say so, only where the hospital chose it",async()=>{
+ const before=globalThis.fetch,draw=async(file,name,props,settings,path_)=>{cache.clear();dom.window.sessionStorage.clear();
+  globalThis.fetch=dom.window.fetch=async(u,o)=>{const url=String(u);if(url.includes("/capabilities"))return answer({granted:["m22:adjust","m22:read"]});
+   if(url.includes("M22/facility-settings"))return settings?answer({settings}):{ok:false,status:503,headers:new Headers(),json:async()=>({}),text:async()=>""};
+   if(url.includes("adjustments"))return answer([{adjustmentId:id(1),itemId:id(6),title:"Gauze",lot:"A-1",bin:"B1",direction:"DECREASE",quantity:2,reasonCode:"DAMAGE",state:"PENDING",requestedBy:id(5),requestedAt:"2026-12-20T08:00:00Z"}]);
+   return before(u,o);};
+  await ready(path.join(web,file));const host=dom.window.document.createElement("div");dom.window.document.body.append(host);const r=createRoot(host);
+  const {CurrentStaff}=load(path.join(web,"components/app-shell/CurrentStaff.tsx")),Page=load(path.join(web,file))[name];
+  r.render(React.createElement(CurrentStaff.Provider,{value:id(5)},React.createElement(Page,props)));
+  for(let n=0;n<40&&!host.querySelector("tbody tr");n++)await wait(100);await wait(400);
+  const said=host.textContent.split("Short deliveries")[0]+" ROW "+(host.querySelector("tbody tr")?.textContent??"");r.unmount();host.remove();globalThis.fetch=dom.window.fetch=before;return said;};
+ const live=["components/stock-office/StockLivePages.tsx","StockLivePage",{page:"adjustments"}],rule=value=>[{key:"adjustment_needs_second_person",value}];
+ const own=await draw(...live,rule(0));assert.match(own,/ROW .*A-1.*Approve/);assert.match(own,/until it is approved/);
+ for(const s of [rule(1),null]){const two=await draw(...live,s);assert.match(two,/A-1/);assert.doesNotMatch(two,/ROW .*Approve/);assert.match(two,/another person approves/);}
+ const intake=["components/stock-office/StockDrawnPages.tsx","StockDrawnPage",{page:"receiving-queue"}];
+ assert.match(await draw(...intake,[{key:"receipt_quarantine_on_receipt",value:0}]),/go straight into stock/);
+ assert.match(await draw(...intake,[{key:"receipt_quarantine_on_receipt",value:1}]),/stay in quarantine/);
+});
 test("a stock paper and list give the day of the hospital's clock, not of world time",async()=>{
  const {stockDay}=await import("./stock-words.ts");const at=v=>new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Douala"}).format(new Date(v));
  assert.equal(stockDay("2026-12-25T23:26:39Z","en",at),"26 Dec 2026");assert.equal(stockDay("2026-12-25 23:26:39+00","fr",at),"26 déc. 2026");
@@ -240,7 +258,7 @@ async function forPerson(held,post,run){
 const refused=(status,code)=>({ok:false,status,headers:new Headers({"content-type":"application/json"}),json:async()=>({error:code}),text:async()=>JSON.stringify({error:code})});
 const typeIn=(e,v)=>{Object.getOwnPropertyDescriptor(Object.getPrototypeOf(e),"value").set.call(e,v);e.dispatchEvent(new dom.window.Event(e.tagName==="SELECT"?"change":"input",{bubbles:true}));};
 const buttonIn=(host,word)=>[...host.querySelectorAll("button")].find(b=>b.textContent.trim()===word);
-for(const [lang,open,save,said] of [["en","Return to supplier","Return",/batch is held\. Another person approves it under Disposal/],["fr","Retour au fournisseur","Retourner",/lot est bloqué\. Une autre personne l’approuve dans Élimination/]])
+for(const [lang,open,save,said] of [["en","Return to supplier","Return",/batch is held\. It is then approved under Disposal/],["fr","Retour au fournisseur","Retourner",/lot est bloqué\. Elle est ensuite approuvée dans Élimination/]])
 test("who may not record a return to the supplier asks for it, filled in from the batch ("+lang+")",async()=>{
  rows["office/suppliers"]=[{supplierId:id(4),title:"Depot SYNTHETIC"}];
  const forms=path.join(web,"components/stock-office/StockDrawnForms.tsx");await ready(forms);
@@ -290,4 +308,16 @@ for(const lang of ["en","fr"])test("after a lost answer the page says that the g
  await forPerson(["m22:adjust"],()=>refused(503,"operations_unavailable"),async()=>{const p=await start();assert.doesNotMatch(p.host.textContent,left);assert.ok(buttonIn(p.host,complete));
   assert.match(p.host.textContent,lang==="fr"?/Appuyez à nouveau/:/Press again/);p.close();});
  rows["office/disposals"]=kept;delete rows["office/recalls"];speak("en");
+});
+test("a refusal of the service is said in words, in English and French, never as its code",async()=>{
+ const file=path.join(web,"lib/stock-requests/labels.ts");await ready(file);const {officeRefusal}=load(file);
+ assert.ok(readFileSync(path.join(web,"components/stock-office/StockDrawnForms.tsx"),"utf8").includes('officeRefusal(fr?"fr":"en",c)'));
+ for(const c of ["adjustment_would_breach_quarantine","adjustment_would_breach_reservations","stock_changed_since_count","stock_changed_since_adjustment_request","count_already_reviewed","maker_checker_denied"])
+  for(const l of ["en","fr"])assert.ok(!officeRefusal(l,c).includes(c),l+" "+c+": "+officeRefusal(l,c));
+});
+test("a stock paper goes to a supplier: nothing about medical information or a missing code; patient papers keep their lines",async()=>{
+ const file=path.join(web,"components/print/letterhead-model.ts");await ready(file);const {footNode,letterheadModel}=load(file);
+ const m=letterheadModel({},{},"en"),plain=JSON.stringify(footNode(m,"a4","en",{business:true})),patient=JSON.stringify(footNode(m,"a4","en"));
+ for(const x of ["protected medical information","Not available yet","Scan to verify"]){assert.ok(!plain.includes(x),x);assert.ok(patient.includes(x),x);}
+ assert.match(readFileSync(path.join(web,"components/stock-office/StockDetailPages.tsx"),"utf8"),/<PrintFooter model=\{model\} lang=\{lang\} business /);
 });

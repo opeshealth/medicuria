@@ -1,13 +1,14 @@
 openapi: 3.1.0
 info:
   title: M29 public hospital identity
-  version: 1.0.0
+  version: 1.1.0
   description: >-
     The hospital identity printed on public blank forms (patient portal, /portal/documents) and other pages a visitor sees before signing in.
     No sign-in. Returns only the public letterhead values of the deployment's own facility: name, city, address, telephone, e-mail and the
-    hospital's own seal. The facility is taken from the server configuration (MEDICURIA_OPERATIONS_PUBLIC_IDENTITY_CELL and _FACILITY, else the
+    hospital's own seal; and the values the public pages follow (display): page size, address of the staff app and the hospital's own privacy
+    notice, each saved as an M29 setting. The facility is taken from the server configuration (MEDICURIA_OPERATIONS_PUBLIC_IDENTITY_CELL and _FACILITY, else the
     deployment facility MEDICURIA_M19_CAPTURE_CELL and _FACILITY), never from the request: query strings and headers are ignored. Language,
-    currency, tax and authorisation numbers, logo, version and who changed the profile are not returned. Cacheable for 5 minutes. Read only.
+    currency, tax and authorisation numbers, logo, version and who changed the profile are not returned. Cacheable for 1 minute. Read only.
 servers:
   - url: /api/v1/operations
 paths:
@@ -20,10 +21,10 @@ paths:
       responses:
         "200":
           description: >-
-            The public identity. configured is false (and every value null) when no facility is configured for this deployment or the
+            The public identity. configured is false (and every letterhead value null) when no facility is configured for this deployment or the
             administrators have not saved the hospital profile yet; nothing is ever guessed.
           headers:
-            Cache-Control: {schema: {type: string, example: "public, max-age=300"}}
+            Cache-Control: {schema: {type: string, example: "public, max-age=60"}}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/PublicHospitalIdentity"}
@@ -32,7 +33,7 @@ components:
     PublicHospitalIdentity:
       type: object
       additionalProperties: false
-      required: [configured, hospitalName, city, address, phone, email, sealMediaType, sealBase64]
+      required: [configured, hospitalName, city, address, phone, email, sealMediaType, sealBase64, display]
       properties:
         configured: {type: boolean}
         hospitalName: {type: [string, "null"], maxLength: 160}
@@ -42,3 +43,18 @@ components:
         email: {type: [string, "null"], maxLength: 160}
         sealMediaType: {type: [string, "null"], enum: [image/png, null]}
         sealBase64: {type: [string, "null"], maxLength: 88000}
+        display:
+          description: Null when no facility is configured. A null value inside means the hospital never chose one; the web server then keeps its installed value.
+          oneOf:
+            - {type: "null"}
+            - {$ref: "#/components/schemas/HospitalDisplay"}
+    HospitalDisplay:
+      type: object
+      additionalProperties: false
+      required: [pageSize, staffAppDownload, privacyNoticeEn, privacyNoticeFr, privacyNoticeVersion]
+      properties:
+        pageSize: {type: [string, "null"], enum: [DRAWN, LARGE, null]}
+        staffAppDownload: {type: [string, "null"], maxLength: 300, description: "An https address, off (not offered), or empty text (the usual address)."}
+        privacyNoticeEn: {type: [string, "null"], maxLength: 7500, description: "|| starts a new paragraph; empty text means the standard notice."}
+        privacyNoticeFr: {type: [string, "null"], maxLength: 7500}
+        privacyNoticeVersion: {type: [string, "null"], maxLength: 40, description: Changes each time one of the two texts is saved.}

@@ -75,9 +75,11 @@ test("the page has a plain address; the drawn menus stay as drawn and each job's
  assert.ok(!read("apps/web/lib/app-shell/role-nav.json").includes("first-day-setup"),"never a menu line");
  const link=read("apps/web/components/facility-configuration/FirstDayLink.tsx");assert.ok(link.includes('href="/workforce/clinical/first-day-setup"'));
  // Pharmacist: Drug Information; head pharmacist: pharmacy settings; radiologist: Help; head radiologist and settings approver: imaging settings;
- // hospital settings: facility administrator, IT administrator, approver, director; maternity and ward manager: ward settings; director: own settings page.
+ // hospital settings: facility administrator, IT administrator, approver, director; maternity and ward manager: ward settings; director: the control panel (hospital settings).
  for(const f of ["pharmacy/drawn/PharmacyDrawnPages","imaging-drawn/ImagingDrawnPages","facility-configuration/SettingsArea","wards-maternity/InpatientRecord","content/Packages","content/Approvals"])assert.match(read(`apps/web/components/${f}.tsx`),/<FirstDayLink lang=/,f);
- for(const f of ["pharmacy/PharmacySettings","pharmacy/drawn/PharmacyDrawnPages","analytics/director/shared"])assert.ok(read(`apps/web/components/${f}.tsx`).includes("/workforce/clinical/first-day-setup"),f);
+ for(const f of ["pharmacy/PharmacySettings","pharmacy/drawn/PharmacyDrawnPages"])assert.ok(read(`apps/web/components/${f}.tsx`).includes("/workforce/clinical/first-day-setup"),f);
+ // Since 27 December 2026 the director opens the one control panel, whose settings area has the link.
+ assert.match(read("apps/web/components/analytics/director/shared.tsx"),/CONTROL_PANEL=screenPath\("M29-S01"\)\+"\?view=settings"/);assert.match(read("apps/web/components/analytics/director/HospitalSettings.tsx"),/router\.replace\(to\)/);
 });
 test("the triage priority list is proposed and approved here, by the pharmacists who hold those rights and cannot open triage",()=>{
  const page=read("apps/web/components/facility-configuration/FirstDaySetup.tsx");

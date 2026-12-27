@@ -316,7 +316,7 @@ class SignInHttpPgTest {
   }
   // ---- screen lock over the back channel (contracts/openapi/medicuria-staff-signin-v1.yaml) ----------------------------------
 
-  private static final String UNLOCK = "unlock-secret-for-tests-only-9876543210";
+  private static final String UNLOCK = "unlock-secret-for-tests-only-9876543210", MODULES = "modules-secret-for-tests-only-1234567890";
 
   private HttpResponse<String> unlock(String b, String secret, String userRef, String pin) throws Exception {
     String body = "user_ref=" + enc(userRef) + "&pin=" + enc(pin);
@@ -331,7 +331,7 @@ class SignInHttpPgTest {
     assertThrows(IllegalArgumentException.class, () -> new SignInServer.Config(cell, RETURN, REDEEM, false, 20, "", REDEEM), "the unlock secret is not the redeem secret");
     assertThrows(IllegalArgumentException.class, () -> new SignInServer.Config(cell, RETURN, REDEEM, false, 20, "", "short"));
 
-    var locking = new SignInServer(store, new SignInServer.Config(cell, RETURN, REDEEM, false, 20, "", UNLOCK), Clock.fixed(Instant.parse("2026-12-09T08:00:00Z"), ZoneOffset.UTC));
+    var locking = new SignInServer(store, new SignInServer.Config(cell, RETURN, REDEEM, false, 20, "", UNLOCK), Clock.fixed(Instant.parse("2026-12-09T08:00:00Z"), ZoneOffset.UTC)).withModulesReadSecret(MODULES);
     String b = "http://127.0.0.1:" + locking.start("127.0.0.1", 0);
     try {
       String id = StaffId.format("PPH", ++seq);
@@ -362,8 +362,49 @@ class SignInHttpPgTest {
       // V432 adds the emergency-access PIN re-check setting, on by default.
       assertEquals("{\"unlockTries\":3,\"idleMinutes\":5,\"emergencyAccessPinRecheck\":true}", settings.body());
       assertEquals(401, http.send(HttpRequest.newBuilder(URI.create(b + "/internal/screen-lock-settings")).GET().build(), HttpResponse.BodyHandlers.ofString()).statusCode());
+      // The list of switched-off modules (V443): for the web server and the issuer, each with its own secret, in the shape the issuer reads.
+      for (String secret : new String[] {UNLOCK, REDEEM, MODULES}) {
+        var off = http.send(HttpRequest.newBuilder(URI.create(b + "/internal/modules-off")).header("Authorization", "Bearer " + secret).GET().build(), HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, off.statusCode());
+        assertEquals("{\"version\":0,\"off\":[],\"prefixes\":{},\"kept\":{}}", off.body());
+      }
+      assertEquals(401, http.send(HttpRequest.newBuilder(URI.create(b + "/internal/modules-off")).header("Authorization", "Bearer wrong-secret").GET().build(), HttpResponse.BodyHandlers.ofString()).statusCode());
+      assertEquals(401, http.send(HttpRequest.newBuilder(URI.create(b + "/internal/workforce/modules")).GET().build(), HttpResponse.BodyHandlers.ofString()).statusCode());
     } finally {
       locking.stop();
+    }
+  }
+
+  /** The portal's secret opens the list of switched-off modules and nothing else: everywhere else it answers what a wrong secret answers. */
+  @Test void theSecretForTheListOfModulesIsRefusedEverywhereElse() throws Exception {
+    var plain = new SignInServer.Config(cell, RETURN, REDEEM, false, 20, "", UNLOCK);
+    for (String bad : new String[] {"short", UNLOCK, REDEEM})
+      assertThrows(IllegalArgumentException.class, () -> new SignInServer(store, plain, Clock.systemUTC()).withModulesReadSecret(bad));
+    var addresses = new java.util.TreeSet<String>();
+    var mapping = java.util.regex.Pattern.compile("@(Get|Post|Put|Delete|Patch)Mapping\\((?:value = )?\\{?\"(/internal/[^\"]*)\"");
+    try (var files = java.nio.file.Files.walk(java.nio.file.Path.of("src", "main", "java"))) {
+      for (var f : files.filter(x -> x.toString().endsWith(".java")).toList()) {
+        var m = mapping.matcher(java.nio.file.Files.readString(f));
+        while (m.find()) addresses.add(m.group(1).toUpperCase() + " " + m.group(2).replaceAll("\\{[^}]*}", "11111111-1111-4111-8111-111111111111"));
+      }
+    }
+    assertTrue(addresses.contains("GET /internal/modules-off") && addresses.size() > 40, "found " + addresses.size());
+    var server = new SignInServer(store, plain, Clock.systemUTC()).withModulesReadSecret(MODULES);
+    String b = "http://127.0.0.1:" + server.start("127.0.0.1", 0);
+    try {
+      for (String address : addresses) {
+        String[] a = address.split(" ");
+        java.util.List<HttpResponse<String>> said = new java.util.ArrayList<>();
+        for (String secret : new String[] {MODULES, "wrong-secret-for-tests-only-0000000000"})
+          said.add(http.send(HttpRequest.newBuilder(URI.create(b + a[1])).header("Authorization", "Bearer " + secret).header("Content-Type", "application/x-www-form-urlencoded")
+              .method(a[0], HttpRequest.BodyPublishers.ofString(a[0].equals("GET") ? "" : "user_ref=11111111-1111-4111-8111-111111111111")).build(), HttpResponse.BodyHandlers.ofString()));
+        assertTrue(said.get(1).statusCode() >= 400, address);
+        if (address.equals("GET /internal/modules-off")) { assertEquals(200, said.get(0).statusCode()); continue; }
+        assertEquals(said.get(1).statusCode(), said.get(0).statusCode(), address);
+        assertEquals(said.get(1).body(), said.get(0).body(), address);
+      }
+    } finally {
+      server.stop();
     }
   }
 }

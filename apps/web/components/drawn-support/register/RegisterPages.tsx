@@ -8,6 +8,7 @@ import Link from "next/link";
 import {useCallback,useEffect,useState} from "react";
 import {refusedMessage} from "../../../lib/clinical/server-message";
 import {api as bloodApi} from "../../../lib/blood-bank/client";
+import {screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
 import {clientIntents,requestIntent} from "../../../lib/uuid";
 import {Bell,Check,CheckCheck,CircleCheck,Lock,Printer,Settings,TriangleAlert,Undo2} from "lucide-react";
 import {Dw16} from "../../drawn/Dw16";
@@ -25,6 +26,7 @@ import {m37When,useM37Inbox} from "../../../lib/m37-client";
 import type {RegScreen,RegSpec} from "./types";
 import {SETTINGS_17,type DrawnSettingIO,type DrawnSettingView} from "./settings-17";
 import type {Lang} from "../support-text";
+import {numberAnswers} from "../../settings/ModuleSettingsPanel";
 import {ReceivingHospitals} from "../../referrals/ReceivingHospitals";
 
 const cx=(...c:(string|false|null|undefined)[])=>c.filter(Boolean).join(" ");
@@ -134,6 +136,7 @@ export function RegisterSettings({area,workingSettings}:{area:Area;workingSettin
     <button type="button" className="button-primary b" disabled={!editable||!dirty.length||busy} onClick={()=>void send()}><Check aria-hidden="true"/>{r.sendApproval}</button></div>
    {msg&&<p className="note" role="status">{msg}</p>}
    {area==="referrals"&&editable&&<ReceivingHospitals lang={lang}/>}
+   {area==="blood"&&<p className="note" data-blood-all-settings=""><Link className={css.lnk} href={BLOOD_SETTINGS_PANEL}><u>{lang==="fr"?"Tous les paramètres de la banque de sang (donneurs, conservation, produits, échantillons, réactions)":"All settings of the blood bank (donors, shelf life, products, samples, reactions)"}</u></Link></p>}
    {area==="blood"&&<BloodSettingProposals lang={lang} m15={m15}/>}
    {dw===17&&connected&&<DrawnSettingProposals lang={lang} data={s17.data} load={s17.load} labelOf={k=>spec.settings.flatMap(x=>[...x.rows,...(ADDED_ROWS[x.id]??[])]).find(x=>x.k===k)?.label[lang]??k}/>}</div>
   </div>
@@ -177,6 +180,8 @@ const ADDED_ROWS:Record<string,RegSpec["settings"][number]["rows"]>={
   {k:"alone",type:"toggle",label:{en:"One person may record and validate a blood group or cross-match (another person confirms it afterwards)",fr:"Une seule personne peut saisir et valider un groupage ou une épreuve de compatibilité (une autre personne confirme après)"}}],
  mv:[{k:"cons",type:"toggle",label:{en:"A referral needs the patient’s recorded consent",fr:"Une orientation exige le consentement enregistré du patient"}},
   {k:"esc",type:"toggle",label:{en:"A second person resolves an escalated delay",fr:"Une seconde personne résout un retard escaladé"}}]};
+/** The blood bank's part of the control panel, where every one of its settings stands. */
+const BLOOD_SETTINGS_PANEL=screenPath("M29-S01")+"?view=settings&section=clinical&area=M15";
 /** Drawn row → M15 setting key (registers/facility-settings.d/blood-bank-rules.json). */
 const M15_ROW_KEY:Record<string,string>={warn:"blood_expiry_warning_days",res:"blood_reservation_hold_hours",tests:"blood_screening_tests_required",consent:"blood_request_consent_required",alone:"blood_lab_one_person_allowed"};
 type M15View={settings:SettingRow[];proposals:SettingProposal[];canEdit:boolean};
@@ -193,7 +198,7 @@ function useM15Settings(on:boolean){
  * edit permission other than the proposer approves or rejects (POST .../proposals/{id}/decision). One command id per decision intent, so a
  * retry after a lost answer replays the first decision. The service refuses the proposer (second_person_required) and a stale base version.
  */
-type SettingRow={key:string;labelEn:string;labelFr:string;value:unknown;version:number};
+type SettingRow={key:string;labelEn:string;labelFr:string;type?:string;min?:number;max?:number;value:unknown;version:number};
 type SettingProposal={proposalId:string;key:string;value:unknown;reason:string|null;proposedBy:string;proposedAt:string;status:string;decisionNote?:string|null};
 const PW={en:{title:"Waiting for approval",none:"No change is waiting for approval.",unread:"The proposals could not be read.",setting:"Setting",value:"New value",reason:"Reason",by:"Proposed by",state:"State",
  approve:"Approve",reject:"Reject",note:"Reason for rejecting (at least 3 characters)",saved:"Decision recorded.",refused:"Refused: ",retry:"Try again",
@@ -206,6 +211,8 @@ function BloodSettingProposals({lang,m15}:{lang:Lang;m15:ReturnType<typeof useM1
  const {data,load}=m15;
  const [note,setNote]=useState<Record<string,string>>({});const [msg,setMsg]=useState("");const [busy,setBusy]=useState(false);
  const label=(k:string)=>{const s=data?.settings.find(x=>x.key===k);return s?(lang==="fr"?s.labelFr:s.labelEn):k;};
+ // A proposed number that means yes or no is shown by its word.
+ const said=(p:SettingProposal)=>numberAnswers(data?.settings.find(x=>x.key===p.key)??{},lang).find(o=>o.value===String(p.value))?.label;
  const decide=async(p:SettingProposal,approve:boolean)=>{
   if(busy)return;const n=(note[p.proposalId]??"").trim();
   if(!approve&&n.length<3){setMsg(w.note);return;}
@@ -219,7 +226,7 @@ function BloodSettingProposals({lang,m15}:{lang:Lang;m15:ReturnType<typeof useM1
   {data===undefined?<p className="note">…</p>:data===null?<p className="note" role="alert">{w.unread} <button type="button" className="button-secondary b" onClick={()=>void load()}>{w.retry}</button></p>
    :!data.proposals.length?<p className="note">{w.none}</p>
    :<div className="list-rows-wrap"><table className="list-rows"><thead><tr><th>{w.setting}</th><th>{w.value}</th><th>{w.reason}</th><th>{w.by}</th><th>{w.state}</th><th/></tr></thead><tbody>
-    {data.proposals.map(p=><tr key={p.proposalId}><td>{label(p.key)}</td><td className="tabular">{typeof p.value==="object"?JSON.stringify(p.value):String(p.value)}</td><td>{p.reason??"—"}</td>
+    {data.proposals.map(p=><tr key={p.proposalId}><td>{label(p.key)}</td><td className="tabular">{said(p)??(typeof p.value==="object"?JSON.stringify(p.value):String(p.value))}</td><td>{p.reason??"—"}</td>
      <td className="tabular">{p.proposedBy.slice(0,8).toUpperCase()}</td><td>{w.states[p.status]??p.status}</td>
      <td>{p.status==="PROPOSED"&&data.canEdit&&<div className="cx-row">
       <input aria-label={w.note} placeholder={w.note} value={note[p.proposalId]??""} onChange={e=>setNote(x=>({...x,[p.proposalId]:e.target.value}))}/>

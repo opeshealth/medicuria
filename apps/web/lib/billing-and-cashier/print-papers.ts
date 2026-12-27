@@ -11,9 +11,9 @@ export function papersWithoutTemplate(templates:readonly Template[]):number{
  const there=new Set(templates.filter(t=>t.status!=="RETIRED").map(key));
  return PAPERS.flatMap(c=>[c+" en",c+" fr"]).filter(k=>!there.has(k)).length;
 }
-/** The proposals this person may approve together: not their own, no paper that already has a template in use, and the newest one of each paper (the list is newest first). */
+/** The proposals this person may approve together: not their own unless this hospital allows one person, no paper that already has a template in use, and the newest one of each paper (the list is newest first). */
 export function papersToApprove(templates:readonly Template[]):string[]{
  const done=new Set(templates.filter(t=>t.status==="ACTIVE").map(key)),out:string[]=[];
- for(const t of templates){if(t.status!=="DRAFT"||t.proposedByMe===true||done.has(key(t)))continue;done.add(key(t));out.push(String(t.templateId));}
+ for(const t of templates){if(t.status!=="DRAFT"||t.proposedByMe===true&&t.ownDecisionAllowed!==true||done.has(key(t)))continue;done.add(key(t));out.push(String(t.templateId));}
  return out;
 }

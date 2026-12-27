@@ -9,6 +9,7 @@
  * from the facility profile, and the second-person safety rules shown always on, never as a switch.
  * Stock requests: the laboratory's own requests in the real M22 stock-request system, linked and listed.
  */
+import ruleNames from "../../../lib/facility-configuration/rule-names.json";
 import {serviceWords} from "../../../lib/service-words";
 import {DateInput} from "../../ui/DateInput";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
@@ -20,15 +21,15 @@ import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {plainCode,asCode} from "../lab-text";
 import {serverMessage} from "../../../lib/clinical/server-message";
 import {useFacilityProfile,facilityToday} from "../../../lib/facility-profile";
-import {labSettingBody} from "../../../lib/lab/settings";
-import {escalationChoices} from "../../../lib/lab/row-words";
+import {escalationWords} from "../../../lib/lab/row-words";
 import {nursingCall} from "../../../lib/nursing/client";
 import {canReassign,commandIds,directedTaskRequest,isId} from "../../../lib/nursing/task-direction";
 import {call as hrCall} from "../../../lib/hr/client";
-import {mayRead} from "../../../lib/app-shell/viewer-access";
+import {mayRead,useModuleOn} from "../../../lib/app-shell/viewer-access";
 import {useStaffDirectory} from "../../../lib/hr/staff-directory";
 import {WardPicker} from "../../shared-pickers/pickers";
-import {listRequests,type StockRequestSummary} from "../../../lib/stock-requests/api";
+import {getRequestUnits,listRequests,type StockRequestSummary} from "../../../lib/stock-requests/api";
+import {refusalText} from "../../../lib/stock-requests/labels";
 import type {LabPageText} from "../lab-pages-text";
 import {DrawnRow,EmptyLine,ReadLine,StaleLine,fromLocal} from "../lab-drawn-bits";
 import {LabHeadMore} from "./LabMore";
@@ -186,7 +187,7 @@ export function Team({t}:{t:LabPageText}){
   const [pubFull,dftFull,tpls,lv]=await Promise.all([detailFor(pub),detailFor(dft),hrCall<Row[]>("GET","shift-templates"),hrCall<{items:Row[]}>("GET","leave-requests",{query:{status:"APPROVED",page:0,size:200}})]);
   setLeave(lv.ok?rows(lv.data.items):[]);
   setPublished(pubFull);setDraft(dftFull);setRosterLoaded(true);
-  if(tpls.ok)setTemplates(tpls.data??[]);
+  if(tpls.ok)setTemplates((tpls.data??[]).filter(x=>x.retired!==true));
  },[today]);
  useEffect(()=>{void loadRoster();},[loadRoster]);
  const grid=useMemo(()=>{
@@ -404,7 +405,11 @@ function ReleaseRolesRow({t,version,onSaved,now}:{t:LabPageText;version:number;o
 const LETTERHEAD_ROUTE="/workforce/facility/facility-hierarchy";
 /** A length of time as drawn: "30 min", "1 h", "1 h 30". */
 const span=(n:number)=>n<60?n+" min":Math.floor(n/60)+" h"+(n%60?" "+String(n%60).padStart(2,"0"):"");
-type LabSettingsNow={ownResultValidationAllowed?:boolean;criticalEscalationMinutes?:number;samePersonMayReceive?:boolean;managerMayApproveOwnProposal?:boolean;statTurnaroundMinutes:number;qcStopOnFail:boolean;version:number;source:string};
+/** The names of the settings, as the control panel shows them. */
+const SETTING_NAMES=ruleNames as unknown as Record<string,[string,string]>;
+type LabSettingsNow={/** Checks somebody asked to take away: nothing changed yet, another person makes the same change. */choicesAsked?:{key:string;asked:boolean}[];ownResultValidationAllowed?:boolean;criticalEscalationMinutes?:number;/** Where the minutes in force come from: the settings (PANEL), an escalation timer approved before they were set (TIMER), or the starting value. */criticalEscalationSource?:"PANEL"|"TIMER"|"DEFAULT";samePersonMayReceive?:boolean;managerMayApproveOwnProposal?:boolean;statTurnaroundMinutes:number;qcStopOnFail:boolean;version:number;source:string};
+/** Who is told is an approved entry of the test catalogue. */
+const TIMER_PAGE="/workforce/laboratory/test-catalog?tab=timer";
 /** The choices worded "is a second person needed?". */
 type Second="receive"|"approve"|"validate";
 export function Settings({t}:{t:LabPageText}){
@@ -412,19 +417,20 @@ export function Settings({t}:{t:LabPageText}){
  const profile=useFacilityProfile();
  const [now,setNow]=useState<LabSettingsNow|null>(null),[failed,setFailed]=useState(false);
  const [timer,setTimer]=useState<Row|null>(null);
+ const fr=lang==="fr";
  const [openRow,setOpenRow]=useState<"timer"|"stat"|"qc"|"receive"|"approve"|"validate"|null>(null),[second,setSecond]=useState("off");
  const [minutes,setMinutes]=useState(""),[qcStop,setQcStop]=useState("on"),[reason,setReason]=useState("");
- const [timerMin,setTimerMin]=useState(""),[timerRole,setTimerRole]=useState(""),[timerSource,setTimerSource]=useState("");
+ const [timerMin,setTimerMin]=useState("");
  const [err,setErr]=useState(""),[stale,setStale]=useState(false);
  const load=useCallback(async()=>{
   const [settings,tm]=await Promise.all([get<LabSettingsNow>("lab-settings",true),get<{versions:Row[]}>("config/ESCALATION_TIMER",true)]);
-  if(settings&&typeof settings.statTurnaroundMinutes==="number"){setNow(settings);setMinutes(String(settings.statTurnaroundMinutes));setQcStop(settings.qcStopOnFail?"on":"off");setFailed(false);}
+  if(settings&&typeof settings.statTurnaroundMinutes==="number"){setNow(settings);setMinutes(String(settings.statTurnaroundMinutes));setQcStop(settings.qcStopOnFail?"on":"off");if(settings.criticalEscalationMinutes)setTimerMin(String(settings.criticalEscalationMinutes));setFailed(false);}
   else setFailed(true);
   const active=rows(tm?.versions).find(r=>r.status==="ACTIVE");
-  if(active){setTimer(active);setTimerMin(String(Math.round(Number(active.timerSeconds)/60)));setTimerRole(s(active.escalateToRoleCode));}
+  setTimer(active??null);
  },[get]);
  useEffect(()=>{void load();},[load]);
- const saveSettings=async(next:{stat:number;qc:boolean;more?:Record<string,boolean>})=>{
+ const saveSettings=async(next:{stat:number;qc:boolean;more?:Record<string,boolean|number>})=>{
   if(!now)return;
   const code=asCode(reason);
   if(!Number.isInteger(next.stat)||next.stat<1||next.stat>1440||!/^[A-Z][A-Z0-9_]{2,63}$/.test(code)){setErr(t.setErrForm);return;}
@@ -433,12 +439,15 @@ export function Settings({t}:{t:LabPageText}){
   if(ok){setOpenRow(null);setReason("");void load();}
   else{await load();setStale(true);}
  };
+ /** One place for the minutes: the hospital setting lab.criticalEscalationMinutes, the same value as on the control panel. */
  const saveTimer=async()=>{
-  const body=labSettingBody("ESCALATION_TIMER",{timerSeconds:String(Math.round(Number(timerMin)*60)),escalateToRoleCode:timerRole,sourceRef:timerSource});
-  if(!body||!Number(timerMin)){setErr(t.pfInvalid);return;}
-  setErr("");
-  if(await post("config/ESCALATION_TIMER",body)){setOpenRow(null);setTimerSource("");void load();}
+  const n=Number(timerMin);
+  if(!now||!Number.isInteger(n)||n<1||n>1440){setErr(t.setErrForm);return;}
+  await saveSettings({stat:now.statTurnaroundMinutes,qc:now.qcStopOnFail,more:{criticalEscalationMinutes:n}});
  };
+ const timerFrom=now?.criticalEscalationSource==="TIMER"?(fr?"Valeur en vigueur : le délai d’escalade approuvé auparavant. Dès que vous enregistrez une durée ici, c’est elle qui s’applique.":"Value in force: the escalation timer approved earlier. As soon as you save a time here, that time applies.")
+  :now?.criticalEscalationSource==="PANEL"?(fr?"Valeur en vigueur : celle des paramètres de l’hôpital.":"Value in force: the one from the hospital settings."):(fr?"Valeur en vigueur : la valeur de départ.":"Value in force: the starting value.");
+ const timerRoleWords=timer?escalationWords(s(timer.escalateToRoleCode),fr?"fr":"en"):"";
  const pill=(text:string,tone?:string)=><span className={css.pill+(tone?" "+tone:"")}>{text}</span>;
  const input=(id:string,label:string,value:string,onChange:(e:{target:{value:string}})=>void,extra:Record<string,unknown>={})=>
   <div key={id}><label htmlFor={id}>{label}</label><DateInput id={id} className={css.input} value={value} autoComplete="off" spellCheck={false} onChange={onChange} {...extra}/></div>;
@@ -467,7 +476,7 @@ export function Settings({t}:{t:LabPageText}){
   [secondPill("validate"),secondBtn("validate")],
   // The same choice, read the other way round: one person may do the whole result.
   [now?pill(needs("validate")?t.setOff:t.on,needs("validate")?"":css.ok):pill("—"),secondBtn("validate")],
-  [timer?pill(span(Math.round(Number(timer.timerSeconds)/60)),css.ok):now?.criticalEscalationMinutes?pill(span(now.criticalEscalationMinutes),css.ok):pill(t.notSet),changeBtn("timer")],
+  [now?.criticalEscalationMinutes?<span key="v" title={timerFrom}>{pill(span(now.criticalEscalationMinutes),css.ok)}</span>:timer?pill(span(Math.round(Number(timer.timerSeconds)/60)),css.ok):pill(t.notSet),changeBtn("timer")],
   [now?<span key="v" title={now.source==="default"?t.setDefault:t.setHospital}>{pill(span(now.statTurnaroundMinutes),css.ok)}</span>:pill("—"),changeBtn("stat")],
   [now?pill(now.qcStopOnFail?t.on:t.setOff,now.qcStopOnFail?css.ok:""):pill("—"),changeBtn("qc")],
   [headerSet?pill(t.setHeaderSet,css.ok):pill(t.setHeaderNotSet),<Link key="c" className={css.chip} href={LETTERHEAD_ROUTE} title={t.setProfile}>{t.change}</Link>],
@@ -475,18 +484,18 @@ export function Settings({t}:{t:LabPageText}){
  return <div className={css.page}>
   {(!now||failed)&&<ReadLine failed={failed} reload={()=>void load()}/>}
   {stale&&<p className={css.err} role="alert">{t.setStale}</p>}
+  {(now?.choicesAsked??[]).map(w=><p key={w.key} className={css.okNote} role="status">{t.setWaits.replace("{name}",SETTING_NAMES[w.key]?.[fr?1:0]??t.setThis).replace("{value}",w.asked?t.on:t.setOff)}</p>)}
   {t.settingsRows.map(([title,hint],i)=><div key={title}>
    <DrawnRow c="1fr 150px 90px" children={[<><b>{title}</b><small>{hint}</small></>,rowsSpec[i][0],rowsSpec[i][1]]}/>
    {i===0&&secondForm("receive",title)}
    {i===1&&secondForm("validate",title)}
    {i===3&&openRow==="timer"&&<div className={css.formBox} aria-label={title}>
     <div className={css.formGrid}>
-     {input("set-timer-min",t.pfTimerMin,timerMin,e=>setTimerMin(e.target.value),{type:"number",min:1,inputMode:"numeric"})}
-     <div><label htmlFor="set-timer-role">{t.pfEscalateTo}</label><select id="set-timer-role" className={css.input} value={timerRole} onChange={e=>setTimerRole(e.target.value)}><option value="">—</option>
-      {escalationChoices(timerRole,lang==="fr"?"fr":"en").map(x=><option key={x.code} value={x.code}>{x.words}</option>)}</select></div>
-     {input("set-timer-src",t.pfSource,timerSource,e=>setTimerSource(e.target.value))}
+     {input("set-timer-min",t.pfTimerMin,timerMin,e=>setTimerMin(e.target.value),{type:"number",min:1,max:1440,inputMode:"numeric"})}
+     {reasonField}
     </div>
-    <p className={css.hint}>{t.pfNote}</p>
+    <p className={css.hint}>{timerFrom}</p>
+    <p className={css.hint}>{(fr?"Personnes prévenues : ":"Who is told: ")+(timerRoleWords||(fr?"les médecins de garde":"the doctors on duty"))+". "}<Link href={TIMER_PAGE}><u>{fr?"Changer le rôle prévenu":"Change who is told"}</u></Link></p>
     {err&&<p className={css.err} role="alert">{err}</p>}
     <div className={css.bar} style={{marginTop:12}}>
      <button type="button" className={css.chip+" "+css.chipPrimary} disabled={busy} onClick={()=>void saveTimer()}><Check aria-hidden="true"/>{t.setSave}</button>
@@ -533,6 +542,9 @@ export function StockRequests({t}:{t:LabPageText}){
  useEffect(()=>{let live=true;
   void listRequests({scope:"mine"}).then(r=>{if(live){setList(r);setFailed(false);}}).catch(()=>{if(live)setFailed(true);});
   return()=>{live=false;};},[]);
+ // m22.laboratory.mayRequestStock off: no way into a form the service refuses; the earlier requests stay readable.
+ const [requestsOff,setRequestsOff]=useState(false),storesOn=useModuleOn("M22");
+ useEffect(()=>{let live=true;void getRequestUnits().then(u=>{if(live)setRequestsOff(u.length>0&&u.every(x=>x.requestsOff===true));}).catch(()=>{});return()=>{live=false;};},[]);
  const statusAt=(i:number)=>STOCK_TABS[i][1];
  const shown=(list??[]).filter(r=>{
   const st=statusAt(tab);
@@ -542,8 +554,9 @@ export function StockRequests({t}:{t:LabPageText}){
  });
  return <div className={css.page}>
   <div className={css.bar}><span className={css.spacer}/>
-   <Link className={css.chip} href="/workforce/stock-requests"><Send aria-hidden="true"/>{t.stockOpenSystem}</Link>
-   <Link className={css.chip+" "+css.chipPrimary} href="/workforce/stock-requests/new"><Plus aria-hidden="true"/>{t.stockNewInSystem}</Link></div>
+   {storesOn&&<Link className={css.chip} href="/workforce/stock-requests"><Send aria-hidden="true"/>{t.stockOpenSystem}</Link>}
+   {storesOn&&!requestsOff&&<Link className={css.chip+" "+css.chipPrimary} href="/workforce/stock-requests/new"><Plus aria-hidden="true"/>{t.stockNewInSystem}</Link>}</div>
+  {requestsOff&&<p className={css.hint} role="status">{refusalText(lang==="fr"?"fr":"en","laboratory_stock_requests_off")}</p>}
   <p className={css.hint}>{t.stockManageNote}</p>
   <div className={css.bar} role="group" aria-label={t.title.stock}>
    {t.stockTabs.map((n,i)=><button key={n} type="button" className={css.chip} aria-pressed={tab===i}

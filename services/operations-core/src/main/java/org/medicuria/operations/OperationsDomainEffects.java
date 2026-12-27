@@ -177,9 +177,16 @@ final class OperationsDomainEffects {
      str(item,"originRef"),str(item,"destinationRef"),
      TransportHandoverGuard.transferKind(item.fields().get("transferKind") instanceof String k?k:null));
    }
-   case "DISPATCH","ARRIVE" -> update(jdbc,"UPDATE medicuria_operations.transport_assignments "+
-     "SET state=? WHERE item_id=? AND cell_id=? AND facility_id=? AND active",
-     action.equals("DISPATCH")?"DISPATCHED":"ARRIVED",item.id(),item.cell(),item.facility());
+   // The vehicle must be fit to leave, or an emergency says why it leaves anyway; the reason stays with the person who sent it (V1700).
+   case "DISPATCH" -> {
+    var vehicle=TransportVehicleDeparture.ofTrip(jdbc,item);
+    update(jdbc,"UPDATE medicuria_operations.transport_assignments "+
+     "SET state='DISPATCHED',vehicle_refusal=?,vehicle_override_reason=?,vehicle_override_by=? WHERE item_id=? AND cell_id=? AND facility_id=? AND active",
+     vehicle.refusal(),vehicle.reason(),vehicle.reason()==null?null:item.lastActor(),item.id(),item.cell(),item.facility());
+   }
+   case "ARRIVE" -> update(jdbc,"UPDATE medicuria_operations.transport_assignments "+
+     "SET state='ARRIVED' WHERE item_id=? AND cell_id=? AND facility_id=? AND active",
+     item.id(),item.cell(),item.facility());
    // The handover stamps whether the hospital asked for consent and acceptance (V1329); the database checks the same.
    case "HANDOVER" -> update(jdbc,"UPDATE medicuria_operations.transport_assignments "+
      "SET state='HANDED_OVER',handover_check_required=? WHERE item_id=? AND cell_id=? AND facility_id=? AND active",

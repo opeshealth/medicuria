@@ -15,7 +15,7 @@ export async function POST(request:NextRequest){
  try{
   const config=opsConfig();
   if(!opsCheckOrigin(request,config))return operationsSignInError(request,403,"csrf_denied");
-  const sent=await readBoundedForm(request,4096),role=sent.ok?demoRole(sent.form.get("role")):null;
+  const sent=await readBoundedForm(request,4096),role=sent.ok?demoRole(sent.form.get("role"),demoReviewersOnly(process.env)):null;
   if(!role)return operationsSignInError(request,400,"unknown_demo_role");
   // Reviewers only: this browser must hold a running session, and the server's own proof that this very session began with a reviewer's password.
   const reviewersOnly=demoReviewersOnly(process.env);

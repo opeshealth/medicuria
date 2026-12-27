@@ -209,7 +209,7 @@ export function PlaceOfWork({staffId,departmentCode,department,points}:{staffId:
   [t("Head of department","Chef de service"),heads.phase!=="ready"?say(heads):d?.headCurrent&&d.headName?d.headName:nobody],
   [t("Assistant head","Adjoint du chef"),heads.phase!=="ready"?say(heads):d?.assistantCurrent&&d.assistantName?d.assistantName:nobody],
   [t("Consultation points","Points de consultation"),points===null?t("Not shown or not recorded","Non affichés ou non renseignés"):points.join(", ")||t("None recorded","Aucun renseigné")],
-  [t("Onboarding","Intégration"),!o?say(start):o.status==="NONE"?t("No checklist recorded","Aucune liste enregistrée"):o.status==="DONE"?t("Finished","Terminée"):open?t("Still open: ","Encore à faire : ")+open:t("Ready, waiting for the second person","Prête, en attente de la seconde personne")+(o.startDate?" · "+fmtDate(o.startDate,lang):"")]]}/></DwCard>;
+  [t("Onboarding","Intégration"),!o?say(start):o.status==="NONE"?t("No checklist recorded","Aucune liste enregistrée"):o.status==="DONE"?t("Finished","Terminée"):open?t("Still open: ","Encore à faire : ")+open:t("Ready, waiting for approval","Prête, en attente d’approbation")+(o.startDate?" · "+fmtDate(o.startDate,lang):"")]]}/></DwCard>;
 }
 /** The sign-in account with exactly this staff ID, as the identity service answers it to an administrator or Human Resources. */
 export function AccountCard({staffNo}:{staffNo:string}){

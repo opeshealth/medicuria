@@ -231,6 +231,13 @@ public final class TriageReadHttpIntegrationTest {
       var blank=new TriageCase(UUID.randomUUID(),stored.tenant(),stored.facility(),P,null,null,null,TriageCase.Stage.ARRIVED,1,null,null,null,false,false,false,
         NOW,null,Map.of(),Map.of("arrivalReason"," \n "),List.of());
       ok(ConsultationJdbc.reasonForVisit(blank)==null);
+      // The complaint typed at triage comes first; how the patient arrived is never the reason of the visit.
+      for(var note:Map.of("Arrived: Walking\nMain complaint: Fever\nSince: 2 days","Fever","Arriv\u00e9e : \u00c0 pied\nMotif principal : Toux","Toux").entrySet())
+        ok(note.getValue().equals(TriageReadService.visitReason(Map.of("assessmentNarrative",note.getKey()))));
+      ok(TriageReadService.visitReason(Map.of("assessmentNarrative","Arrived: Walking\nSince: 2 days"))==null);
+      ok("Looks well".equals(TriageReadService.visitReason(Map.of("assessmentNarrative","Looks well\nWaiting"))));
+      ok("Fever".equals(TriageReadService.visitReason(Map.of("arrivalReason","Cough","assessmentNarrative","Main complaint: Fever"))));
+      ok("Cough".equals(TriageReadService.visitReason(Map.of("arrivalReason","Cough"))));
     }
   }
 }

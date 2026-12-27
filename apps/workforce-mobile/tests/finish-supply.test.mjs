@@ -130,3 +130,12 @@ test('the supply pages stay whole: short distinct buttons, both languages, a rig
     }
   }
 });
+test('the note about the second person follows the hospital, and keeps its words when the hospital cannot be asked', async () => {
+  const { personNote } = await app('src/drawn/wire/supply/common.ts');
+  const HOLD = 'stock_hold_needs_second_person', WARM = 'stock_excursion_needs_second_person';
+  const note = async (settings) => { hospital(settings ? { [`GET ${O}/M22/facility-settings`]: { settings: Object.entries(settings).map(([key, value]) => ({ key, value })) } } : {}); return personNote('M22', 'Another person closes it|Une autre personne le clôt', HOLD, WARM)(); };
+  assert.equal(await note({ [HOLD]: 1, [WARM]: 1 }), 'Another person closes it.|Une autre personne le clôt.');
+  assert.match(await note({ [HOLD]: 0, [WARM]: 0 }), /one person may do both steps\.\|.*une seule personne peut faire les deux étapes\.$/);
+  // An older server, two rules that differ, or no answer: true in every hospital.
+  for (const s of [{ [HOLD]: 1 }, { [HOLD]: 0, [WARM]: 1 }, null]) assert.match(await note(s), /unless the hospital lets one person do both\.\|.*sauf si/);
+});

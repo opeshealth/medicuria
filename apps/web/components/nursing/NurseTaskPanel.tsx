@@ -18,6 +18,7 @@ import {WordIcon} from "../ui/WordIcon";
 import Link from "next/link";
 import {InFrontDialog} from "../dashboards/kit";
 import {csrfHeader} from "../../lib/clinical-bff";
+import {useModuleOn} from "../../lib/app-shell/viewer-access";
 import {showTime} from "../../lib/facility-profile";
 import {serverMessage} from "../../lib/clinical/server-message";
 import {intentIds,uuidV4} from "../../lib/uuid";
@@ -76,7 +77,7 @@ export const TASK_PANEL_TEXT={
 
 /** One task opened beside the list: do it, skip this round, stop repeating it, comment, or remind the colleague who holds it. */
 export function NurseTaskPanel({task,mine,lang,onClose,onChanged}:{task:Json;mine:boolean;lang:Lang;onClose:()=>void;onChanged:(message:string)=>void}){
- const t=TASK_PANEL_TEXT[lang];
+ const t=TASK_PANEL_TEXT[lang],messages=useModuleOn("M37");// a reminder is a message
  const staff=useStaffDirectory();
  const cmds=useRef(commandIds(uuidV4)).current;
  const id=str(task.taskId).toLowerCase(),pid=str(task.patientId).toLowerCase();
@@ -200,7 +201,7 @@ export function NurseTaskPanel({task,mine,lang,onClose,onChanged}:{task:Json;min
     <div className={d2.acts}><button type="button" className="button-primary" disabled={!!busy} aria-busy={busy==="perform"||undefined} onClick={markDone}><Check aria-hidden="true"/>{busy==="perform"?t.saving:t.markDone}</button>
      {repeating&&!stopped&&<button type="button" className="button-secondary" disabled={!!busy} aria-busy={busy==="skip"||undefined} onClick={()=>void skipRound()}>{t.skip}</button>}</div>
    </div>}
-   {open&&!mine&&<div className={d2.acts}><button type="button" className="button-secondary" disabled={!!busy} onClick={()=>void remind()}><Bell aria-hidden="true"/>{t.remind}</button></div>}
+   {open&&!mine&&messages&&<div className={d2.acts}><button type="button" className="button-secondary" disabled={!!busy} onClick={()=>void remind()}><Bell aria-hidden="true"/>{t.remind}</button></div>}
    {error&&<p className={d2.alert} role="alert" data-nurse-task-panel-error="">{error}</p>}
    {readFailed&&<p className={d2.quiet} role="status">{t.loadFailed}</p>}
    <section aria-labelledby="ntp-comments">
@@ -218,7 +219,7 @@ export function NurseTaskPanel({task,mine,lang,onClose,onChanged}:{task:Json;min
      {staff.entries.filter(e=>e.userRef&&e.userRef.toLowerCase()!==str(detail.assignedTo).toLowerCase()).map(e=><option key={e.userRef!} value={e.userRef!}>{e.displayName}</option>)}</select></label>
     <div className={d2.acts}>
      <button type="button" className="button-secondary" disabled={!!busy||!to} aria-busy={busy==="assign"||undefined} onClick={()=>void send("assign",{assigneeId:to.toLowerCase()},fill(t.passed,{n:name(to)}))}><ArrowLeftRight aria-hidden="true"/>{t.reassign}</button>
-     {!mine&&<button type="button" className="button-secondary" disabled={!!busy} onClick={()=>void remind()}><Bell aria-hidden="true"/>{t.remind}</button>}
+     {!mine&&messages&&<button type="button" className="button-secondary" disabled={!!busy} onClick={()=>void remind()}><Bell aria-hidden="true"/>{t.remind}</button>}
      {!mine&&repeating&&!stopped&&<button type="button" className="button-secondary" disabled={!!busy} aria-busy={busy==="stopRepeat"||undefined} onClick={()=>void stopRepeating()}><X aria-hidden="true"/>{t.stopRepeat}</button>}
     </div>
     <label className={d2.tpLabel}><WordIcon words={t.cancelReason}/>{t.cancelReason}<select className={d2.tpIn} value={reason} onChange={e=>setReason(e.target.value)}><option value="">{t.choose}</option>

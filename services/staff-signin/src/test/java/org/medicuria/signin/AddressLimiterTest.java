@@ -71,6 +71,11 @@ class AddressLimiterTest {
   }
 
   @Test void argumentsAreChecked() {
+    var limiter = new AddressLimiter(1, 10);
+    Instant now = Instant.parse("2026-12-27T08:00:00Z");
+    assertTrue(limiter.allow("a", now)); assertFalse(limiter.allow("a", now));
+    limiter.setPerMinute(2); assertTrue(limiter.allow("a", now), "a higher limit counts at once"); assertFalse(limiter.allow("a", now));
+    assertThrows(IllegalArgumentException.class, () -> limiter.setPerMinute(0));
     assertThrows(IllegalArgumentException.class, () -> new AddressLimiter(0, 10));
     assertThrows(IllegalArgumentException.class, () -> new AddressLimiter(3, 0));
   }

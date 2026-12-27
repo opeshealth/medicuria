@@ -1120,9 +1120,13 @@ public class SchedulingStore {
   if(tz==null||!ZoneId.getAvailableZoneIds().contains(tz))throw new Denied("invalid_time_zone");
   return tz;
  }
+ /**
+  * The settings of this service: whoever reads appointments, or whoever may only change the settings. That second right opens no appointment and no follow-up.
+  */
+ private static void settingsReader(Actor a){if(!a.grants().contains("m02:facility_settings"))a.require("m02:read");}
  /** The hospital's time zone. Other services read it here; "configured" is false while none is set. */
  public Map<String,Object> facility(Actor a){
-  a.require("m02:read");
+  settingsReader(a);
   return scoped(a,()->{
    var rows=jdbc.queryForList("SELECT time_zone,version FROM medicuria_schedule.facility_settings WHERE cell_id=? AND facility_id=?",a.cell(),a.facility());
    Map<String,Object> out=new LinkedHashMap<>();
@@ -1188,7 +1192,7 @@ public class SchedulingStore {
  }
  /** Reads m02.reception.mayPublishSlots (ON when never set) and whether the viewer may publish slots now (drives the Publish slot button). */
  public Map<String,Object> receptionPublish(Actor a){
-  a.require("m02:read");
+  settingsReader(a);
   return scoped(a,()->{
    var rows=jdbc.queryForList("SELECT mode,version,reason_code,updated_at FROM medicuria_schedule.reception_publish_settings WHERE cell_id=? AND facility_id=?",a.cell(),a.facility());
    String mode=rows.isEmpty()?"ON":str(rows.get(0).get("mode"));
@@ -1247,7 +1251,7 @@ public class SchedulingStore {
  }
  /** Reads m02.doctor.mayManageAppointments (ON when never set) and whether this viewer, as a doctor, may act on appointments now. */
  public Map<String,Object> doctorAppointments(Actor a){
-  a.require("m02:read");
+  settingsReader(a);
   return scoped(a,()->{
    var rows=jdbc.queryForList("SELECT mode,version,reason_code FROM medicuria_schedule.doctor_appointment_settings WHERE cell_id=? AND facility_id=?",a.cell(),a.facility());
    String mode=rows.isEmpty()?"ON":str(rows.get(0).get("mode"));
@@ -1432,9 +1436,9 @@ public class SchedulingStore {
   audit(a,key,"follow_up",id,"requested",1);
   return 1;
  }
- /** Which staff member stands for which bookable resource. Needs m02:read. */
+ /** Which staff member stands for which bookable resource. Needs m02:read or m02:facility_settings. */
  public List<Map<String,Object>> staffResources(Actor a){
-  a.require("m02:read");
+  settingsReader(a);
   return scoped(a,()->{
    List<Map<String,Object>> out=new ArrayList<>();
    for(var r:jdbc.queryForList("SELECT staff_ref,resource_id,active,version,updated_by,updated_at FROM medicuria_schedule.staff_resource_map WHERE cell_id=? AND facility_id=? ORDER BY staff_ref LIMIT 2000",a.cell(),a.facility())){

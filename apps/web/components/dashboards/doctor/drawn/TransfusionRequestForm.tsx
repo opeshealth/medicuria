@@ -10,26 +10,27 @@ import {useEffect,useRef,useState} from "react";
 import {Check,Signature} from "lucide-react";
 import {uuidV4} from "../../../../lib/uuid";
 import {api as bloodApi,type OpenReaction,type PolicyStatus} from "../../../../lib/blood-bank/client";
+import {bloodOptionsNow,useBloodOptions} from "../../../../lib/blood-bank/options";
+import {productWords} from "../../../../lib/blood-bank/bedside";
 import {showTime} from "../../../../lib/facility-profile";
 import {refusedMessage,serverMessage} from "../../../../lib/clinical/server-message";
 import {CriticalAlert,CriticalAlerts} from "../../kit";
 import {Acts,Btn,Drawer,Field,cx,type Lang} from "./Kit";
 
 export type BloodRequest={requestId:string;patientRef:string;product:string;units:number;urgency:string;status:string;version:number;createdAt:string;emergencySignedAt?:string|null;emergencyReviewedAt?:string|null};
-const PRODUCTS=["PACKED_RED_CELLS","WHOLE_BLOOD","PLATELETS","PLASMA"] as const;
 const URGENCY=["ROUTINE","URGENT","EMERGENCY"] as const;
 const REQ={
- en:{title:"Transfusion",request:"Request",patient:"Patient *",choose:"Choose…",product:"Product",products:["Packed red cells","Whole blood","Platelets","Plasma"],units:"Units",urgency:"Urgency",urg:["Routine","Urgent","Emergency"],
+ en:{title:"Transfusion",request:"Request",patient:"Patient *",choose:"Choose…",product:"Product",units:"Units",urgency:"Urgency",urg:["Routine","Urgent","Emergency"],
   hb:"Haemoglobin g/dL",why:"Why it is needed *",consent:"Patient consented after risks were explained",
   now:"The blood cannot wait for the blood group and cross-match. I sign the emergency release.",nowWhy:"Why it cannot wait *",nowHelp:"The blood bank gives a unit the hospital allows for a patient whose group is not known. The two checks at the bedside stay. The group and cross-match are done afterwards, and another person reviews this release.",nowNeed:"Write why the blood cannot wait.",send:"Send request",close:"Close",
-  sent:"Sent to the blood bank.",refused:"Not sent: ",need:"Choose the patient and write why it is needed.",badHb:"Haemoglobin must be a number from 0 to 30.",
+  sent:"Sent to the blood bank.",refused:"Not sent: ",need:"Choose the patient and write why it is needed.",badHb:"Haemoglobin must be a number from 0 to 30.",badUnits:(n:number)=>`Units: a whole number from 1 to ${n}.`,
   rx:"Reaction reported",rxStopped:"Transfusion stopped. Keep the line open with saline, call the senior, send the bag and samples to the blood bank.",rxRunning:"The transfusion is not recorded as stopped. See the patient now.",rxOpen:"Open the reaction",bag:"Bag",rxUnread:"Transfusion reactions could not be read. This does not mean there are none.",
   waiting:"Requests already sent",signed:"Emergency release signed",signNow:"Sign the emergency release",signDone:"Signed. The blood bank can give the blood now.",sentUnread:"The requests already sent could not be read.",
   noRule:"This hospital has not yet named the units that may be given when the blood group is not known, so the blood bank cannot give blood on this signature. The blood bank enters them (Blood bank rules, compatibility rule, recipient GROUP_NOT_KNOWN) and a second person approves. Call the blood bank now."},
- fr:{title:"Transfusion",request:"Demande",patient:"Patient *",choose:"Choisir…",product:"Produit",products:["Culot globulaire","Sang total","Plaquettes","Plasma"],units:"Unités",urgency:"Urgence",urg:["Routine","Urgente","Extrême urgence"],
+ fr:{title:"Transfusion",request:"Demande",patient:"Patient *",choose:"Choisir…",product:"Produit",units:"Unités",urgency:"Urgence",urg:["Routine","Urgente","Extrême urgence"],
   hb:"Hémoglobine g/dL",why:"Motif de la demande *",consent:"Le patient a consenti après explication des risques",
   now:"Le sang ne peut pas attendre le groupage et l’épreuve de compatibilité. Je signe la délivrance en urgence vitale.",nowWhy:"Pourquoi il ne peut pas attendre *",nowHelp:"La banque de sang délivre une poche que l’hôpital autorise quand le groupe est inconnu. Les deux contrôles au chevet restent. Le groupage et l’épreuve de compatibilité sont faits après, et une autre personne revoit cette délivrance.",nowNeed:"Indiquez pourquoi le sang ne peut pas attendre.",send:"Envoyer la demande",close:"Fermer",
-  sent:"Envoyée à la banque de sang.",refused:"Non envoyée : ",need:"Choisissez le patient et indiquez le motif.",badHb:"L’hémoglobine doit être un nombre entre 0 et 30.",
+  sent:"Envoyée à la banque de sang.",refused:"Non envoyée : ",need:"Choisissez le patient et indiquez le motif.",badHb:"L’hémoglobine doit être un nombre entre 0 et 30.",badUnits:(n:number)=>`Unités : un nombre entier de 1 à ${n}.`,
   rx:"Réaction signalée",rxStopped:"Transfusion arrêtée. Garder la voie ouverte avec du sérum physiologique, appeler le senior, envoyer la poche et les échantillons à la banque de sang.",rxRunning:"L’arrêt de la transfusion n’est pas enregistré. Voir le patient maintenant.",rxOpen:"Ouvrir la réaction",bag:"Poche",rxUnread:"Les réactions transfusionnelles n’ont pas pu être lues. Cela ne veut pas dire qu’il n’y en a pas.",
   waiting:"Demandes déjà envoyées",signed:"Délivrance en urgence vitale signée",signNow:"Signer la délivrance en urgence vitale",signDone:"Signée. La banque de sang peut délivrer le sang maintenant.",sentUnread:"Les demandes déjà envoyées n’ont pas pu être lues.",
   noRule:"Cet hôpital n’a pas encore indiqué les poches utilisables quand le groupe sanguin est inconnu : la banque de sang ne peut pas délivrer de sang sur cette signature. La banque de sang les saisit (Règles de la banque de sang, règle de compatibilité, receveur GROUP_NOT_KNOWN) et une deuxième personne approuve. Appelez la banque de sang maintenant."},
@@ -69,14 +70,18 @@ export function EmergencySignature({lang,requestId,onSigned}:{lang:Lang;requestI
   <Acts><Btn primary icon={Signature} busy={busy} onClick={()=>void sign()}>{t.signNow}</Btn></Acts></>;
 }
 
-/** The blood products a doctor may ask for, with their names, for the consultation page's own search field. */
-export const bloodProducts=(lang:Lang):{code:string;label:string}[]=>PRODUCTS.map((code,i)=>({code,label:REQ[lang].products[i]}));
+/** The blood products a doctor may ask for in this hospital (setting blood_request_products), for the consultation page's own search field too. The page also
+ * calls useBloodOptions, so it is drawn again when the hospital's list arrives. */
+export const bloodProducts=(lang:Lang):{code:string;label:string}[]=>bloodOptionsNow().products.map(x=>({code:x.code,label:x[lang]}));
 
 export function TransfusionRequestDrawer({lang,onClose,patients,onSent,firstProduct}:{lang:Lang;/** The product already chosen on the consultation page. */firstProduct?:string;onClose:()=>void;patients:{id:string;label:string}[];onSent?:()=>void}){
- const t=REQ[lang];
+ const t=REQ[lang],options=useBloodOptions(),offered=options.products;
+ const nameOf=(code:string)=>offered.find(x=>x.code===code)?.[lang]??productWords(code,lang);
  // Opened from one patient's chart, the form already names that patient.
- const [patient,setPatient]=useState(patients.length===1?patients[0].id:""),[product,setProduct]=useState<string>(PRODUCTS.find(x=>x===firstProduct)??PRODUCTS[0]),[units,setUnits]=useState("1"),[urgency,setUrgency]=useState<string>(URGENCY[0]);
+ const [patient,setPatient]=useState(patients.length===1?patients[0].id:""),[picked,setProduct]=useState<string>(firstProduct??""),[units,setUnits]=useState("1"),[urgency,setUrgency]=useState<string>(URGENCY[0]);
  const [hb,setHb]=useState(""),[why,setWhy]=useState(""),[consent,setConsent]=useState(false),[now,setNow]=useState(false),[nowWhy,setNowWhy]=useState(""),[busy,setBusy]=useState(false),[msg,setMsg]=useState<string|null>(null);
+ // The product chosen, while the hospital still offers it; otherwise the first of its list.
+ const product=offered.some(x=>x.code===picked)?picked:offered[0]?.code??"";
  const pending=useRef<Record<string,string>>({});
  // Open reactions: null = could not be read (said on the form); a person without the right to read them (403) simply sees none here.
  const [reactions,setReactions]=useState<OpenReaction[]|null>([]);
@@ -95,7 +100,7 @@ export function TransfusionRequestDrawer({lang,onClose,patients,onSent,firstProd
  const mine=(reactions??[]).flatMap(x=>{const p=patients.find(y=>y.id.toLowerCase()===x.patientRef.toLowerCase());return p?[{...x,label:p.label}]:[];});
  /** Another patient: nothing written about the previous one stays on the form, the consent tick included. */
  const pickPatient=(id:string)=>{
-  if(id!==patient){setProduct(PRODUCTS[0]);setUnits("1");setUrgency(URGENCY[0]);setHb("");setWhy("");setConsent(false);setNow(false);setNowWhy("");setMsg(null);}
+  if(id!==patient){setProduct("");setUnits("1");setUrgency(URGENCY[0]);setHb("");setWhy("");setConsent(false);setNow(false);setNowWhy("");setMsg(null);}
   setPatient(id);
  };
  /** Sends the blood request. A reason is always required, and a second one when blood is needed before the tests; the haemoglobin, when given, must be a
@@ -104,9 +109,11 @@ export function TransfusionRequestDrawer({lang,onClose,patients,onSent,firstProd
   if(!patient||why.trim().length<3){setMsg(t.need);return;}
   const signed=urgency==="EMERGENCY"&&now;
   if(signed&&nowWhy.trim().length<3){setMsg(t.nowNeed);return;}
+  const count=Number(units);
+  if(!Number.isInteger(count)||count<1||count>options.maxUnits){setMsg(t.badUnits(options.maxUnits));return;}
   const h=hb.trim()?Number(hb.replace(",",".")):null;
   if(h!==null&&(!Number.isFinite(h)||h<0||h>30)){setMsg(t.badHb);return;}
-  const body={patientRef:patient,product,units:Number(units),urgency,haemoglobin:h,indication:why.trim(),consentRecorded:consent,...(signed?{emergencyReason:nowWhy.trim()}:{})};
+  const body={patientRef:patient,product,units:count,urgency,haemoglobin:h,indication:why.trim(),consentRecorded:consent,...(signed?{emergencyReason:nowWhy.trim()}:{})};
   const intent=JSON.stringify(body);
   const commandId=pending.current[intent]??(pending.current[intent]=uuidV4());
   setBusy(true);
@@ -125,10 +132,10 @@ export function TransfusionRequestDrawer({lang,onClose,patients,onSent,firstProd
   <Field id="txr-pt" label={t.patient}><select id="txr-pt" className={cx.in} value={patient} disabled={busy} onChange={e=>pickPatient(e.target.value)}><option value="">{t.choose}</option>{patients.map(p=><option key={p.id} value={p.id}>{p.label}</option>)}</select></Field>
   {sent===null&&<p role="alert">{t.sentUnread}</p>}
   {!!sent?.length&&<section aria-label={t.waiting} data-blood-sent=""><h3>{t.waiting}</h3>{sent.map(x=><div key={x.requestId}>
-   <p>{(t.products[PRODUCTS.findIndex(y=>y===x.product)]??x.product)+" × "+x.units+" · "+(t.urg[URGENCY.findIndex(y=>y===x.urgency)]??x.urgency)+" · "+showTime(x.createdAt)}{x.emergencySignedAt?" · "+t.signed:""}</p>
+   <p>{nameOf(x.product)+" × "+x.units+" · "+(t.urg[URGENCY.findIndex(y=>y===x.urgency)]??x.urgency)+" · "+showTime(x.createdAt)}{x.emergencySignedAt?" · "+t.signed:""}</p>
    {x.urgency==="EMERGENCY"&&!x.emergencySignedAt&&<EmergencySignature lang={lang} requestId={x.requestId} onSigned={()=>onSent?.()}/>}</div>)}</section>}
-  <Field id="txr-p" label={t.product}><select id="txr-p" className={cx.in} value={product} onChange={e=>setProduct(e.target.value)}>{PRODUCTS.map((x,i)=><option key={x} value={x}>{t.products[i]}</option>)}</select></Field>
-  <Field id="txr-u" label={t.units}><select id="txr-u" className={cx.in} value={units} onChange={e=>setUnits(e.target.value)}>{["1","2","3","4"].map(x=><option key={x}>{x}</option>)}</select></Field>
+  <Field id="txr-p" label={t.product}><select id="txr-p" className={cx.in} value={product} onChange={e=>setProduct(e.target.value)}>{offered.map(x=><option key={x.code} value={x.code}>{x[lang]}</option>)}</select></Field>
+  <Field id="txr-u" label={t.units}><input id="txr-u" className={cx.in} type="number" inputMode="numeric" min={1} max={options.maxUnits} value={units} onChange={e=>setUnits(e.target.value)}/></Field>
   <Field id="txr-g" label={t.urgency}><select id="txr-g" className={cx.in} value={urgency} onChange={e=>setUrgency(e.target.value)}>{URGENCY.map((x,i)=><option key={x} value={x}>{t.urg[i]}</option>)}</select></Field>
   <Field id="txr-h" label={t.hb}><input id="txr-h" className={cx.in} inputMode="decimal" value={hb} onChange={e=>setHb(e.target.value)}/></Field>
   <Field id="txr-w" label={t.why}><textarea id="txr-w" className={cx.in} rows={2} value={why} onChange={e=>setWhy(e.target.value)} maxLength={1000}/></Field>

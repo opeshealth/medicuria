@@ -2,28 +2,36 @@
  {
   "key": "m29.display.pageSize",
   "module": "M29",
-  "labelEn": "Size of the staff pages on a desktop screen (drawn = the size of the drawings, large = about 16% larger at 1440 px)",
-  "labelFr": "Taille des pages du personnel sur un écran d'ordinateur (drawn = la taille des maquettes, large = environ 16 % plus grand à 1440 px)",
-  "type": "string",
-  "default": "drawn",
-  "allowed": [
-   "drawn",
-   "large"
-  ],
+  "labelEn": "Size of the staff pages on a desktop screen",
+  "labelFr": "Taille des pages du personnel sur un écran d'ordinateur",
+  "findEn": "letters too small bigger text zoom",
+  "findFr": "texte trop petit agrandir zoom",
+  "type": "CHOICE",
+  "default": "DRAWN",
+  "allowed": "Normal, or about 16 % larger",
+  "allowedFr": "Normale, ou environ 16 % plus grande",
   "scope": "facility",
-  "ownerService": "web",
-  "readApi": "",
-  "writeApi": "",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M29/facility-settings",
+  "writeApi": "POST /api/v1/operations/M29/facility-settings/{key}",
   "screenId": "M29-S01",
   "permission": "m29:settings_manage",
-  "effect": "after_restart",
-  "basis": "The drawings fit their 1672 px page to the window (0.86 at 1440 px, at most 0.96); drawn follows them. Phones, tablets and bedside screens are never made smaller, and each person can still choose Large text in My profile. Owner rule: the default follows the drawing and it is a setting.",
-  "state": "gap",
+  "effect": "immediate",
+  "basis": "The drawings fit their 1672 px page to the window (0.86 at 1440 px, at most 0.96); drawn follows them. Phones, tablets and bedside screens are never made smaller, and each person can still choose Large text in My profile. Owner rule: the default follows the drawing and it is a setting. MEDICURIA_DISPLAY_SIZE, given at installation, stays in force until an administrator saves a value.",
+  "state": "working",
   "clinical": false,
-  "gapEn": "Set at installation as MEDICURIA_DISPLAY_SIZE (drawn or large) on the web server; it applies when the web server restarts. No settings screen yet.",
-  "gapFr": "Défini à l'installation par MEDICURIA_DISPLAY_SIZE (drawn ou large) sur le serveur web ; s'applique au redémarrage du serveur web. Pas encore d'écran de paramètres.",
-  "web": {
-   "read": ""
-  }
+  "serviceKey": "display_page_size",
+  "optionLabels": {
+   "DRAWN": [
+    "Normal",
+    "Normale"
+   ],
+   "LARGE": [
+    "About 16 % larger",
+    "Environ 16 % plus grande"
+   ]
+  },
+  "helpEn": "Everybody sees the new size when they next open a page.",
+  "helpFr": "Chacun voit la nouvelle taille en ouvrant la page suivante."
  }
 ]

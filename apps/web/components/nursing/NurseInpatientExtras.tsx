@@ -42,10 +42,10 @@ export function useStayPlans(encounterIds:readonly string[]):Record<string,Plan>
 }
 
 export const INPATIENT_TEXT={
- en:{day:"day {n}",freeBeds:"Beds",free:"Free: {l}",noFree:"Free: none",carePlans:"Care plans",carePlansSub:"Written by nurses; a second nurse approves",
+ en:{day:"day {n}",freeBeds:"Beds",free:"Free: {l}",noFree:"Free: none",carePlans:"Care plans",carePlansSub:"Written by nurses; a second nurse approves when the hospital asks for it",
   patient:"Patient",problem:"Problem",review:"Review",state:"State",action:"Action",openPlan:"Open plan",all:"All",published:"Published",toReview:"To review",draft:"Draft",
   noPlans:"No care plan is written for the patients on this ward.",reading:"Reading the care plans…",unread:"Some care plans could not be read.",search:"Search patient or problem"},
- fr:{day:"jour {n}",freeBeds:"Lits",free:"Libres : {l}",noFree:"Libres : aucun",carePlans:"Plans de soins",carePlansSub:"Rédigés par les infirmiers ; un second infirmier approuve",
+ fr:{day:"jour {n}",freeBeds:"Lits",free:"Libres : {l}",noFree:"Libres : aucun",carePlans:"Plans de soins",carePlansSub:"Rédigés par les infirmiers ; un second infirmier approuve si l’hôpital le demande",
   patient:"Patient",problem:"Problème",review:"Révision",state:"État",action:"Action",openPlan:"Ouvrir le plan",all:"Tous",published:"Publié",toReview:"À relire",draft:"Brouillon",
   noPlans:"Aucun plan de soins n’est rédigé pour les patients de ce service.",reading:"Lecture des plans de soins…",unread:"Certains plans de soins n’ont pas pu être lus.",search:"Chercher un patient ou un problème"},
 } as const;

@@ -65,7 +65,7 @@ async function handle(request:NextRequest,context:Context,method:"GET"|"POST"){
   if(!exchanged.ok)return out(exchanged.status,{error:exchanged.error});
   identity=await resolveAdminIdentity(exchanged.token,
    {issuer:config.issuer,audience} as never);
- }catch{return out(401,{error:"identity_denied"});}
+ }catch(e){return (e as {status?:number}).status===401?out(401,{error:"identity_denied"}):out(503,{error:"identity_unavailable"});}
  // M33 emergency access: the PIN step-up (hospital setting emergency_access_pin_recheck, default on) is checked here on the server
  // by the sign-in service for the person of the verified session; the PIN never reaches the database or any log.
  if(method==="POST"&&segments.length===1&&segments[0]==="break-glass"){
@@ -73,7 +73,7 @@ async function handle(request:NextRequest,context:Context,method:"GET"|"POST"){
   try{
    const claims=verifiedClaims(request.cookies.get(OPS_COOKIE.token)?.value??"",{issuer:config.issuer,audience:config.clientId,jwks:await fetchIssuerJwks(config.issuer)}) as {sub?:unknown}|null;
    sub=claims&&typeof claims.sub==="string"&&/^[0-9a-f-]{36}$/i.test(claims.sub)?claims.sub:null;
-  }catch{sub=null;}
+  }catch{return out(503,{error:"identity_unavailable"});}   // the issuer's keys could not be read
   if(!sub)return out(401,{error:"identity_denied"});
   const step=await requireBreakGlassStepUp({body,userRef:sub,channel:signinBackChannel()});
   if(!step.ok)return out(step.status??503,{error:step.error??"pin_check_unavailable"});

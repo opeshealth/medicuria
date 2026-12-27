@@ -9,17 +9,20 @@ import { fieldIconFor } from './icons';
 import { Choice, Note } from './parts';
 import { tr } from './spec';
 import { R, Vb } from './ui';
+import { dayHint } from './wire/util';
 import type { Load } from './useLoad';
 import type { Option, WireField } from './wire/types';
 
 const KEYBOARD: Record<string, 'decimal-pad' | 'phone-pad' | 'email-address' | 'numbers-and-punctuation'> = { number: 'decimal-pad', tel: 'phone-pad', email: 'email-address', date: 'numbers-and-punctuation', time: 'numbers-and-punctuation', datetime: 'numbers-and-punctuation', month: 'numbers-and-punctuation' };
-const HINT: Record<string, [string, string]> = { date: ['DD/MM/YYYY', 'JJ/MM/AAAA'], time: ['HH:MM', 'HH:MM'], datetime: ['DD/MM/YYYY HH:MM', 'JJ/MM/AAAA HH:MM'], month: ['MM/YYYY', 'MM/AAAA'] };
+/** The example in a field: a day in the order the hospital writes it. */
+const hintOf = (ty: string, lang: 'en' | 'fr') => (ty === 'date' ? dayHint(lang) : ty === 'datetime' ? `${dayHint(lang)} HH:MM` : ty === 'time' ? 'HH:MM' : ty === 'month' ? (lang === 'fr' ? 'MM/AAAA' : 'MM/YYYY') : undefined);
 
 export function FormField({ f, id, value, onChange, problem, options, find, disabled }: { f: WireField; id: string; value: string; onChange: (v: string) => void; problem: 'missing' | 'wrong' | null; options: Load<Option[]> | null; find?: (text: string) => Promise<Option[]>; disabled?: boolean }) {
   const { palette, language, highContrast, textScale } = useA11y();
   const fr = language === 'fr';
+  const hint = hintOf(f.ty, fr ? 'fr' : 'en');
   const label = tr(f.l, language) + (f.req ? ' *' : '');
-  const words = problem === 'missing' ? (fr ? 'À renseigner' : 'Fill this in') : problem === 'wrong' ? (fr ? `À corriger${HINT[f.ty] ? ` : ${HINT[f.ty][1]}` : ''}` : `Check this${HINT[f.ty] ? `: ${HINT[f.ty][0]}` : ''}`) : '';
+  const words = problem === 'missing' ? (fr ? 'À renseigner' : 'Fill this in') : problem === 'wrong' ? (fr ? `À corriger${hint ? ` : ${hint}` : ''}` : `Check this${hint ? `: ${hint}` : ''}`) : '';
   let control: React.ReactNode;
   if (f.options) {
     control = options?.error && !options.data ? <Note tone="bad" text={options.error}><Vb label={fr ? 'Réessayer' : 'Retry'} icon="refresh" onPress={options.reload} /></Note>
@@ -41,7 +44,7 @@ export function FormField({ f, id, value, onChange, problem, options, find, disa
   else {
     control = (
       <TextInput accessibilityLabel={label} accessibilityLabelledBy={id} value={value} onChangeText={onChange} multiline={f.ty === 'textarea'} keyboardType={KEYBOARD[f.ty] ?? 'default'} autoComplete="off"
-        placeholder={HINT[f.ty]?.[fr ? 1 : 0]} placeholderTextColor={palette.slate}
+        placeholder={hint} placeholderTextColor={palette.slate}
         style={{ minHeight: f.ty === 'textarea' ? 96 : minTarget, paddingVertical: 10, textAlignVertical: f.ty === 'textarea' ? 'top' : 'center', paddingHorizontal: 10, fontSize: 16 * textScale, color: palette.nightNavy, backgroundColor: palette.white,
           borderWidth: highContrast || problem ? 2 : 1, borderRadius: R.field, borderColor: problem ? palette.danger : highContrast ? palette.ink : palette.silverMist }} />
     );

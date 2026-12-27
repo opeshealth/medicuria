@@ -13,6 +13,8 @@ import java.util.*;
  * {@code menu|name|subject|tenant|facility|cell|audience=permission,...;audience=...}.
  */
 final class WitnessJobs {
+  /** Reads the hospital's own choice of jobs (V444); null: it cannot choose here yet. */
+  @FunctionalInterface interface Chosen { String jobs() throws Exception; }
   /** Job accounts, without the number of a colleague's account. The installation may name others in MEDICURIA_SIGNIN_PHARMACY_WITNESS_JOBS. */
   static final String DEFAULT_JOBS = "jobnurse,jobtriagenurse,jobtheatrenurse,jobwardmanager,jobpharmacist,jobdoctor,jobspecialistdoctor,jobsurgeon,jobanaesthetist";
   /** Rights only a nurse or a pharmacist holds: a person with several jobs is recognised by them whatever job opens the home page. */
@@ -20,13 +22,28 @@ final class WitnessJobs {
   @FunctionalInterface interface Lines { /** The person's line, or null when this source does not know them. */ String of(UUID person) throws Exception; }
 
   private final Set<String> jobs;
+  private Chosen chosen = () -> null;
   private final List<Lines> sources;
 
   WitnessJobs(String jobs, List<Lines> sources) {
-    this.jobs = new HashSet<>();
-    for (String j : (jobs == null || jobs.isBlank() ? DEFAULT_JOBS : jobs).split(",")) if (!j.isBlank()) this.jobs.add(j.strip());
+    this.jobs = setOf(jobs == null || jobs.isBlank() ? DEFAULT_JOBS : jobs);
     this.sources = List.copyOf(sources);
   }
+  /** The hospital's choice comes first and is read at every witness, so a change on the settings page applies to the next one. */
+  WitnessJobs chosenBy(Chosen chosen) { this.chosen = chosen; return this; }
+
+  private static Set<String> setOf(String jobs) {
+    var out = new TreeSet<String>();
+    for (String j : jobs.split(",")) if (!j.isBlank()) out.add(j.strip());
+    return out;
+  }
+  /** The list of the installation, in force while the hospital has not chosen. */
+  static String installed() {
+    String named = System.getenv("MEDICURIA_SIGNIN_PHARMACY_WITNESS_JOBS");
+    return String.join(",", setOf(named == null || named.isBlank() ? DEFAULT_JOBS : named));
+  }
+  /** What the settings page may choose from: jobs of registered staff, and any job the installation named. A clerk is never a witness by a tick on a page. */
+  static Set<String> allowed() { var out = setOf(DEFAULT_JOBS); out.addAll(setOf(installed())); return out; }
 
   /** Looks first in the identity database, then in the installation's own list of job accounts. */
   static WitnessJobs fromEnvironment(StaffAdminController identity, java.util.function.Supplier<UUID> cell) {
@@ -55,9 +72,11 @@ final class WitnessJobs {
 
   /** An exception means that the job could not be read: the caller then says so, and never takes it for a yes. */
   boolean mayWitness(UUID person) throws Exception {
+    String own = chosen.jobs();
+    Set<String> now = own == null || own.isBlank() ? jobs : setOf(own);
     for (Lines source : sources) {
       String line = source.of(person);
-      if (line != null) return eligible(line);
+      if (line != null) return eligible(line, now);
     }
     return false;
   }
@@ -81,7 +100,8 @@ final class WitnessJobs {
   }
 
   /** True for a job on the hospital's witness list (a number at the end of its name does not count) or a job that holds one of the RIGHTS. */
-  boolean eligible(String line) {
+  boolean eligible(String line) { return eligible(line, jobs); }
+  private static boolean eligible(String line, Set<String> jobs) {
     String[] f = line.split("\\|", -1);
     return jobs.contains(f[0].replaceFirst("[0-9]+$", "")) || holds(line, RIGHTS);
   }

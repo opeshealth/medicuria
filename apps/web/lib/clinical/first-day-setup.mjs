@@ -114,7 +114,7 @@ export function versionsOf(item,answer){
  if(!Array.isArray(rows))return null;
  const mine=rows.filter(r=>item.service==="policy"||(item.service==="safety"||item.service==="medication"?r.kind===item.kind:item.service==="lab"?r.reasonCode===item.key:r.configKey===item.key));
  return mine.map(r=>({id:String(r.configId??r.version??r.policyVersion),state:r.status==="ACTIVE"?"inForce":["DRAFT","PROPOSED"].includes(r.status)?"waiting":"past",
-  mine:r.proposedByMe===true&&r.ownProposalAllowed!==true||r.draftedByMe===true,by:r.proposedBy??r.draftedBy??null,content:parsed(r.payload??r.body??r.content)??(item.service==="lab"?{reasonCode:r.reasonCode,display:r.display,sourceRef:r.sourceRef}:null)}));
+  mine:(r.proposedByMe===true||r.draftedByMe===true)&&r.ownProposalAllowed!==true,by:r.proposedBy??r.draftedBy??null,content:parsed(r.payload??r.body??r.content)??(item.service==="lab"?{reasonCode:r.reasonCode,display:r.display,sourceRef:r.sourceRef}:null)}));
 }
 /** Whether an item is settled: a version of the hospital is in force, or none is and the one that comes with Medicuria counts. */
 export const settled=(item,s)=>!!s&&(s.state==="inForce"||!!item.comesWith);

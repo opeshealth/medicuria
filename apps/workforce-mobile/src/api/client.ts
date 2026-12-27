@@ -5,6 +5,7 @@ import { reportNetwork } from '../release/network';
 import { releaseStrings, deviceLanguage } from '../i18n/release';
 
 import { configError, MEDICURIA } from '../medicuria/config';
+import { modulesOffSaid } from '../medicuria/modulesOff';
 // Every call goes through the Medicuria mobile gateway (/api/mobile/v1/<service>/...).
 export const API_URL = MEDICURIA.gatewayUrl;
 export const TOKEN_KEY = 'medicuria.gateway.token';
@@ -110,6 +111,7 @@ async function request<T>(method: string, path: string, body?: unknown, extra?: 
     clearTimeout(timer);
   }
   reportNetwork(true);
+  modulesOffSaid(res.headers?.get('x-medicuria-modules-off'));
 
   let data: unknown = null;
   if (text) {

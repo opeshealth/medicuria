@@ -28,6 +28,11 @@ export async function referralPage(status?: ReferralStatus, after?: string): Pro
   return { items: r.items ?? [], nextCursor: r.nextCursor };
 }
 export const referralDetail = (id: string) => mx.get<ReferralDetail>('referrals', `referrals/${seg(id)}`);
+/**
+ * Whether the hospital lets this person answer a received referral (setting m16.doctor.mayEscalateAnswerClose, worked out by the service for the
+ * reader). A server that does not say it, or could not be read, counts as yes: the service still refuses.
+ */
+export const mayAnswerReferrals = () => mx.get<{ mayEscalateAnswerClose?: unknown }>('referrals', 'referrals/registers/settings').then((r) => r?.mayEscalateAnswerClose !== false, () => true);
 export const referralHistory = (id: string) => mx.get<Transition[]>('referrals', `referrals/${seg(id)}/history`, { limit: 25 });
 
 /** Issued authority proofs (GET /referrals/evidence/requests?state=ISSUED). Only a narrowing aid: the service re-checks the binding. */

@@ -26,3 +26,26 @@ listed one by one in the final report, none is hidden.
 ## Agreed with the owner for after 26 December
 
 - **Results on the page of the head of department** (owner, 25 December, 20:12): a "Results" tab in My department with the figures of that department only: patients seen, waiting time, work done and late, income where the head may see it. Figures come from the existing records; none is invented. Not before the update of 26 December is on live.
+
+## Every area follows the control panel (owner, 27 December)
+
+The owner's question: which module, dashboard, workflow, page, form or feature does not agree with the control panel, is not connected to it or does
+not follow it? A line is ticked only when it is proven, not when the code is written.
+
+- [x] Compare every area with the control panel: ten reports, every area had gaps.
+- [ ] Repair every gap: a setting works, or it is not shown. A rule fixed in the code becomes a setting that starts with today's rule.
+- [ ] One full list, area by area: what was not connected, what is repaired, what stays fixed and why, what the owner decides.
+- [ ] Online checks pass, database tests included.
+- [ ] On the demo: change settings in every area and see the pages, the phone view and the services follow. Put each value back.
+- [ ] Live: only after the practice run, a fresh backup and a message to the owner.
+
+Owner, 27 December: every rule becomes a setting, so nobody touches code to change one.
+
+- [ ] The rules left at "always two people" become settings too: refunds, cancelled invoices, supplier bills, release of a body, second check of blood,
+  undoing a merge and the like. They start with today's rule. Switching one off needs a reason and a second person.
+- [ ] A check refuses new code that hides a rule.
+- [ ] A "?" beside every setting explains, in English and French, what it does, what On and Off change and what the risk is: hover on a computer, tap on a
+  phone.
+
+Stays fixed (AGENTS.md section 5): nobody approves their own access, pay or leave; a witness for controlled drugs; emergency access is reviewed
+afterwards; doses, payments and verified results are only added to; every change is written in the activity log.

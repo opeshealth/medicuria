@@ -318,6 +318,76 @@ class LogicalBackupRestorePgTest {
   assertEquals("2026-12-02T04:31:00Z",lb.schedule(ops).get("nextDueAt"),"several a day count from the last one");
   assertEquals("invalid_setting_value",code(()->settings.change(admin40,k(),"backup_night_minute",new FacilitySettings.Change(1440,1L,"There is no minute 1440"))));
  }
+ String runState(UUID id){return admin.queryForObject("SELECT status FROM "+M40+".backup_runs WHERE id=?",String.class,id);}
+ /** A backup started by hand answers at once, is taken by the worker, and is checked like an automatic one. */
+ @Test void aRunStartedByHandIsTakenInTheBackgroundAndChecked()throws Exception{
+  var runs=new BackupRuns(db,lb,cfg,new AutoBackup(db,lb,cfg));
+  var ask=new BackupRuns.RunRequest("demo-ward","k1",true);UUID cmd=k();
+  Map<String,Object> run=body(runs.start(ops,cmd,ask));UUID id=UUID.fromString(String.valueOf(run.get("id")));
+  assertEquals("WAITING",run.get("status"));
+  assertEquals(0,admin.queryForObject("SELECT count(*) FROM "+M40+".backups",Integer.class),"nothing is taken before the answer");
+  assertEquals(id.toString(),String.valueOf(body(runs.start(ops,cmd,ask)).get("id")),"the same command id is the same run");
+  assertEquals("backup_already_running",code(()->runs.start(ops,k(),ask)),"one run at a time for each database");
+  assertEquals("backup_key_unavailable",code(()->runs.start(ops,k(),new BackupRuns.RunRequest("reliability","none",true))));
+  assertEquals("backup_target_unknown",code(()->runs.start(ops,k(),new BackupRuns.RunRequest("nowhere","k1",true))));
+  assertEquals("permission_denied",code(()->runs.start(verifier,k(),ask)));
+  assertEquals(1,runs.work());assertEquals(0,runs.work());
+  Map<String,Object> done=runs.get(ops,id);
+  assertEquals("DONE",done.get("status"));assertNull(done.get("reasonEn"));
+  assertEquals(1,admin.queryForObject("SELECT count(*) FROM "+M40+".backups WHERE id=? AND status='VERIFIED' AND recorded_by=? AND verified_by=?",Integer.class,done.get("backupId"),ops.id(),AutoBackup.VERIFIER));
+  assertEquals(id.toString(),String.valueOf(body(runs.start(ops,cmd,ask)).get("id")),"a late retry starts nothing");
+  assertEquals(0,runs.work());
+  assertEquals(1,((List<?>)lb.schedule(ops).get("runs")).size());
+  for(String step:List.of("REQUEST","START","FINISH"))assertEquals(1L,audits(id,step),step);
+  assertThrows(org.springframework.dao.DataAccessException.class,()->admin.update("DELETE FROM "+M40+".backup_runs"));
+ }
+ /** With automatic checking off, a backup started by hand waits for a person. */
+ @Test void aRunStartedByHandWaitsForAPersonWhenAutomaticCheckingIsOff()throws Exception{
+  settings.change(admin40,k(),"backup_auto_verify",new FacilitySettings.Change(0L,0L,"checked by hand this week"));
+  var runs=new BackupRuns(db,lb,cfg,new AutoBackup(db,lb,cfg));
+  body(runs.start(ops,k(),new BackupRuns.RunRequest("demo-ward","k1",true)));
+  assertEquals(1,runs.work());
+  assertEquals(1,admin.queryForObject("SELECT count(*) FROM "+M40+".backups WHERE status='RECORDED'",Integer.class));
+ }
+ /** A restart ends the run it cut off, with the reason; a backup recorded just before the restart still counts. */
+ @Test void aRunCutOffByARestartIsClosed()throws Exception{
+  var runs=new BackupRuns(db,lb,cfg,new AutoBackup(db,lb,cfg));
+  UUID cut=UUID.fromString(String.valueOf(body(runs.start(ops,k(),new BackupRuns.RunRequest("demo-ward","k1",true))).get("id")));
+  UUID saved=UUID.fromString(String.valueOf(body(runs.start(ops,k(),new BackupRuns.RunRequest("reliability","k1",true))).get("id")));
+  body(lb.create(ops,saved,new CreateRequest("reliability","k1")));
+  admin.update("UPDATE "+M40+".backup_runs SET status='RUNNING',started_at=clock_timestamp(),version=version+1");
+  // The worker of another process still holds one of them: it is left alone.
+  try(Connection c=DriverManager.getConnection(url,adminUser,adminPassword);Statement s=c.createStatement()){
+   s.execute("SELECT pg_advisory_lock(hashtextextended('m40-backup-run|"+facility+"|demo-ward',40))");
+   assertEquals(1,runs.work());assertEquals("RUNNING",runState(cut));assertEquals("DONE",runState(saved));
+  }
+  for(int i=0;i<50&&!"FAILED".equals(runState(cut));i++){runs.work();Thread.sleep(100);}
+  Map<String,Object> failed=runs.get(ops,cut);
+  assertEquals("FAILED",failed.get("status"));assertEquals("interrupted",failed.get("failure"));assertTrue(String.valueOf(failed.get("reasonEn")).contains("restarted"));
+  body(runs.start(ops,k(),new BackupRuns.RunRequest("demo-ward","k1",true)));
+  assertEquals(1,runs.work(),"a new one may start");
+ }
+ /** A run that cannot be taken says why, and older callers still get the backup itself. */
+ @Test void aFailedRunSaysWhyAndOlderCallersStillGetTheBackup()throws Exception{
+  var runs=new BackupRuns(db,lb,cfg,new AutoBackup(db,lb,cfg));
+  UUID id=UUID.fromString(String.valueOf(body(runs.start(ops,k(),new BackupRuns.RunRequest("demo-ward","k1",true))).get("id")));
+  Path key=secrets.resolve(facility+".k1");byte[] kept=Files.readAllBytes(key);Files.delete(key);
+  assertEquals(1,runs.work());
+  assertEquals("backup_key_unavailable",runs.get(ops,id).get("failure"));
+  Files.write(key,kept);
+  assertEquals("RECORDED",body(runs.start(ops,k(),new BackupRuns.RunRequest("demo-ward","k1",null))).get("status"));
+ }
+ /** Switching a place off keeps its reason in the audit record; a reason that says nothing is refused. */
+ @Test void theReasonForSwitchingAPlaceOffIsKept()throws Exception{
+  var places=new BackupDestinations(db,cfg,List.of(new BackupDestinations.Destination("host-disk","LOCAL_DISK","Server",archive.toString())));
+  Actor it=actor(cell,facility,Perm.BACKUP_DESTINATION_MANAGE,Perm.BACKUP_READ);
+  body(places.choose(it,k(),"host-disk",new BackupDestinations.Choice(true,null)));
+  assertEquals("reason_required",code(()->places.choose(it,k(),"host-disk",new BackupDestinations.Choice(false,"  no  "))));
+  assertEquals("reason_required",code(()->places.choose(it,k(),"host-disk",new BackupDestinations.Choice(false,null))));
+  body(places.choose(it,k(),"host-disk",new BackupDestinations.Choice(false,"The disk is being replaced")));
+  assertEquals("The disk is being replaced",admin.queryForObject("SELECT details->>'reason' FROM "+M40+".audit_events WHERE aggregate_type='BACKUP_DEST' AND to_status='OFF'",String.class));
+  assertEquals("NONE",((Map<?,?>)places.list(it).get("nightly")).get("state"));
+ }
  /** Backups are taken and checked with nobody signed in; the hospital's settings decide when, and whether at all. */
  @Test void backupsAreTakenAndCheckedWithoutAPerson()throws Exception{
   AutoBackup auto=new AutoBackup(db,lb,cfg);

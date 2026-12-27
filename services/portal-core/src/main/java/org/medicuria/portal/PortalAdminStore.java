@@ -7,14 +7,22 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import static org.medicuria.portal.Rules.*;
 
-/** Patient portal settings (two-person change) and the installer step log (M18-S07, installer screen).
+/** Patient portal settings (two-person change unless the hospital switched m18.settingsSecondPerson off) and the installer step log (M18-S07, installer screen).
  * Uses PortalStore's scoped transaction, idempotent command table and audit+outbox writer, so every change
  * writes its audit record and outbox event in the same transaction. The database refuses an approval by the
- * requester (V319), whatever the Java code does. Installation defaults come from configuration whose values
+ * requester (V319) unless that setting, stamped on the row (V1573), allows it, whatever the Java code does. Installation defaults come from configuration whose values
  * are the register defaults in registers/facility-settings.d/portal-admin.json. */
 @Component
 public class PortalAdminStore {
- public static final List<String> KEYS=List.of("m18.portalOpen","m18.resultsReleaseHours","m18.patientAppointmentRequests","m18.onePersonOpensAccount");
+ /** Whether a second person approves a change of these settings. A change of this one always needs a second person. */
+ private static final String SECOND_PERSON="m18.settingsSecondPerson";
+ /** Whether another person releases a result and answers a correction request (V1574). It protects the patient, so changing it always takes two people too. */
+ private static final String RESULTS_SECOND_PERSON="m18.resultsSecondPerson";
+ /** Whether another person decides an access: a suspended account reopened, family access (V1575). */
+ private static final String ACCESS_SECOND_PERSON="m18.accessSecondPerson";
+ public static final List<String> KEYS=List.of("m18.portalOpen","m18.resultsReleaseHours","m18.patientAppointmentRequests","m18.onePersonOpensAccount",SECOND_PERSON,RESULTS_SECOND_PERSON,ACCESS_SECOND_PERSON);
+ /** The rules that say whether a second person is needed: nobody frees themselves from them, so a change always takes two people. */
+ private static final Set<String> TWO_PEOPLE=Set.of(SECOND_PERSON,RESULTS_SECOND_PERSON,ACCESS_SECOND_PERSON);
  public static final List<String> STEPS=List.of("SERVER_CHECK","HOSPITAL_DETAILS","FIRST_ADMINISTRATOR",
   "SERVICES","BACKUP_TARGET","CERTIFICATE_NETWORK","RESTORE_TEST");
  public record ChangeRequest(String key,Object value,String reason){
@@ -62,6 +70,8 @@ public class PortalAdminStore {
   d.put("m18.portalOpen",portalOpen);d.put("m18.resultsReleaseHours",releaseHours);
   d.put("m18.patientAppointmentRequests",appointmentRequests);
   d.put("m18.onePersonOpensAccount",onePersonOpensAccount);
+  d.put(SECOND_PERSON,true); // no installation value: the database asks for two people until the hospital has decided (V1573)
+  d.put(RESULTS_SECOND_PERSON,true);d.put(ACCESS_SECOND_PERSON,true);
   store.settingDefaults(d);
   this.defaults=Collections.unmodifiableMap(d);
  }
@@ -74,6 +84,8 @@ public class PortalAdminStore {
    for(String k:KEYS){
     Map<String,Object> row=new LinkedHashMap<>();
     row.put("key",k);row.put("default",defaults.get(k));
+    // What the page says before a change is sent: does it wait for somebody else?
+    row.put("secondPerson",!alone(actor,k)||!actor.permissions().contains("m18:portal_settings_approve"));
     var applied=jdbc.queryForList("SELECT value_json::text AS v,decided_at,decided_by,requested_by FROM medicuria_portal.setting_changes "+
      "WHERE cell_id=? AND facility_id=? AND setting_key=? AND status='APPLIED' ORDER BY decided_at DESC,id LIMIT 1",
      actor.cell(),actor.facility(),k);
@@ -96,7 +108,8 @@ public class PortalAdminStore {
   });
  }
 
- /** Asks for another value of a portal setting. Needs m18:portal_settings. One open request per setting; nothing changes until someone else approves it. */
+ /** Asks for another value of a portal setting. Needs m18:portal_settings. One open request per setting. Nothing changes until someone else
+  * approves it, unless the hospital lets one person decide and the person asking may approve: then it applies at once. */
  public PortalStore.Reply requestChange(Actor actor,UUID key,ChangeRequest c){
   actor.require("m18:portal_settings");
   if(c==null)throw new Problem("invalid_setting_change");
@@ -108,6 +121,7 @@ public class PortalAdminStore {
    jdbc.update("INSERT INTO medicuria_portal.setting_changes(id,cell_id,facility_id,setting_key,value_json,reason,requested_by) "+
     "VALUES(?,?,?,?,?::jsonb,?,?)",id,actor.cell(),actor.facility(),c.key(),store.encode(c.value()),c.reason(),actor.id());
    store.event(actor,key,"setting",id,"REQUEST",1);
+   if(alone(actor,c.key())&&actor.permissions().contains("m18:portal_settings_approve"))close(actor,key,id,"APPLIED",null,1,true);
    return new PortalStore.Reply(201,change(actor,id));
   });
  }
@@ -116,24 +130,31 @@ public class PortalAdminStore {
   if(d==null||d.reason()==null||d.reason().length()<3)throw new Problem("invalid_reason");
   return decide(actor,key,id,d,false);
  }
- /** Approves or rejects a setting change. Needs m18:portal_settings_approve, and never the person who asked for it. */
+ /** Approves or rejects a setting change. Needs m18:portal_settings_approve, and somebody other than the person who asked while m18.settingsSecondPerson is on. */
  private PortalStore.Reply decide(Actor actor,UUID key,UUID id,Decision d,boolean apply){
   actor.require("m18:portal_settings_approve");
   if(d==null)throw new Problem("invalid_version");
   return store.command(actor,key,apply?"APPROVE_SETTING_CHANGE":"REJECT_SETTING_CHANGE",List.of(id,d),()->{
    Map<String,Object> row;
-   try{row=jdbc.queryForMap("SELECT status,requested_by,version FROM medicuria_portal.setting_changes "+
+   try{row=jdbc.queryForMap("SELECT status,setting_key,requested_by,version FROM medicuria_portal.setting_changes "+
     "WHERE cell_id=? AND facility_id=? AND id=? FOR UPDATE",actor.cell(),actor.facility(),id);}
    catch(EmptyResultDataAccessException e){throw new Problem("not_found");}
    if(((Number)row.get("version")).longValue()!=d.expectedVersion())throw new Problem("stale_version");
    if(!"PENDING".equals(row.get("status")))throw new Problem("change_not_pending");
-   if(actor.id().equals(row.get("requested_by")))throw new Problem("independent_checker_required");
-   jdbc.update("UPDATE medicuria_portal.setting_changes SET status=?,decided_by=?,decision_reason=?,decided_at=clock_timestamp(),"+
-    "version=version+1,updated_at=clock_timestamp() WHERE id=? AND cell_id=? AND facility_id=?",
-    apply?"APPLIED":"REJECTED",actor.id(),d.reason(),id,actor.cell(),actor.facility());
-   store.event(actor,key,"setting",id,apply?"APPLY":"REJECT",d.expectedVersion()+1);
+   boolean alone=alone(actor,(String)row.get("setting_key"));
+   if(!alone&&actor.id().equals(row.get("requested_by")))throw new Problem("independent_checker_required");
+   close(actor,key,id,apply?"APPLIED":"REJECTED",d.reason(),d.expectedVersion(),alone);
    return new PortalStore.Reply(200,change(actor,id));
   });
+ }
+ /** May one person ask for this change and approve it? Inside a scoped transaction. */
+ private boolean alone(Actor actor,String settingKey){return !TWO_PEOPLE.contains(settingKey)&&Boolean.FALSE.equals(store.setting(actor,SECOND_PERSON));}
+ /** Writes the decision with its audit row. The database stamps the rule itself and does not read the value sent (V1573). */
+ private void close(Actor actor,UUID key,UUID id,String status,String reason,long version,boolean alone){
+  jdbc.update("UPDATE medicuria_portal.setting_changes SET status=?,decided_by=?,decision_reason=?,decided_at=clock_timestamp(),"+
+   "single_person_allowed=?,version=version+1,updated_at=clock_timestamp() WHERE id=? AND cell_id=? AND facility_id=?",
+   status,actor.id(),reason,alone,id,actor.cell(),actor.facility());
+  store.event(actor,key,"setting",id,"APPLIED".equals(status)?"APPLY":"REJECT",version+1);
  }
  /** A change request as the screen shows it. */
  private Map<String,Object> change(Actor actor,UUID id){

@@ -4,6 +4,10 @@
   "module": "M19",
   "labelEn": "Ledger account prefixes counted as cash and bank",
   "labelFr": "Préfixes des comptes du grand livre comptés comme caisse et banque",
+  "helpEn": "Accounts that begin with these numbers are added up in the director’s cash and bank figure.",
+  "helpFr": "Les comptes qui commencent par ces numéros sont additionnés dans le chiffre caisse et banque du directeur.",
+  "columnsEn": ["Start of the account number", "In English", "In French"],
+  "columnsFr": ["Début du numéro de compte", "En anglais", "En français"],
   "type": "CODES",
   "default": [
    {
@@ -31,6 +35,7 @@
    "read": "/api/billing-and-cashier/proxy/settings",
    "valuePath": "settings.key=cash_bank_account_prefixes.value"
   },
-  "allowed": "Account code prefixes, 2 to 12 characters"
+  "allowed": "The first 2 to 12 characters of the account numbers",
+  "allowedFr": "Les 2 à 12 premiers caractères des numéros de compte"
  }
 ]

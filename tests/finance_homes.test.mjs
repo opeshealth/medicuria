@@ -140,6 +140,21 @@ test("finance manager home: every kind of request is counted, and each tile open
  assert.match(html,/view=reconciliation/);assert.match(html,/view=proposed/);
  assert.doesNotMatch(show({...src,tariffs:R({items:[],total:0})}),/view=proposed/,"only an automatic charge waits: the tile opens Billing setup");
 });
+test("finance manager home: decisions that wait in the stores, in supplier bills and in prices are counted, and then nothing says all is done",()=>{
+ const none={...cur,payments,totals,refunds:R([]),discounts:R([]),coverages:R([]),depositRefunds:R([]),cancellations:R([]),corrections:R([]),unchecked:R([]),debt:R({items:[]}),expenses:R({items:[]}),reconciliations:R({items:[]}),shifts:R([]),trial:R([]),
+  disputes:R([]),tariffs:R({items:[],total:2}),serviceTariffs:R({items:[],total:0}),claims:{phase:"off"},auths:{phase:"off"}};
+ const show=(s,lang="en")=>renderToStaticMarkup(React.createElement(FinanceManagerHomeView,{lang,statuses:{M19:"available",M22:"available"},now:NOW,src:s,refresh(){}}));
+ const busy={...none,billDrafts:R({items:[{}]}),stockApprovals:R({items:[],total:4})},html=show(busy);
+ assert.match(html,/7 more: stock, supplier bills, prices/);assert.match(html,/No billing request waits\. 7 other decisions wait/);assert.doesNotMatch(html,/All done/);
+ assert.match(html,/data-finance-task="stock"[^>]*href="\/workforce\/stores\/approval-queue"/);assert.match(html,/data-finance-task="billdrafts"/);
+ assert.match(show(busy,"fr"),/7 autres décisions attendent/);
+ const quiet=show({...none,tariffs:R({items:[],total:0}),billDrafts:R({items:[]}),stockApprovals:R({items:[],total:0})});assert.match(quiet,/All done/);
+ assert.doesNotMatch(show({...none,stockApprovals:{phase:"denied"}}),/data-finance-task="stock"/,"a job without the right is not shown the tile");
+});
+test("the billing officer sees 200+ when the list of drafts is full, never a number that stops there",()=>{
+ const html=renderToStaticMarkup(React.createElement(BillingOfficerHomeView,{lang:"en",statuses:open,now:NOW,src:{...cur,uninvoiced:R({items:[]}),drafts:R(Array.from({length:200},()=>({}))),disputes:R([]),debt:R({items:[]})},refresh(){}}));
+ assert.match(html,/200\+ drafts/);
+});
 test("the billing homes are wired only from the finance branch of the office home, and the drawn home is the whole home",()=>{
  const src=readFileSync(path.join(root,"apps/web/components/dashboards/office/OfficeDashboard.tsx"),"utf8");
  assert.match(src,/const job=board\.id==="finance"\?financeJobFor\(state\.roleProfile\):null;/);
@@ -188,9 +203,9 @@ test("cashier, billing officer and finance manager sidebars are the drawn ones, 
   const menu=nav.drawn[key];assert.ok(menu&&typeof menu==="object",key);
   assert.equal(menu.home.en,"My work");assert.equal(menu.home.fr,"Mon travail");assert.equal(menu.help,false,key+": Help is a drawn item, not the foot");
   assert.deepEqual(menu.sections.map(s=>[s.en,s.items.map(i=>i.en)]),sections,key);
-  assert.deepEqual(menu.after.map(i=>[i.en,i.fr,i.href,i.area]),[["Stock requests","Demandes de stock",B+"stock-requests","M19"],
+  assert.deepEqual(menu.after.map(i=>[i.en,i.fr,i.href,i.area]),[["Stock requests","Demandes de stock",B+"stock-requests","M22.request"],
    // 24 December 2026: the finance manager is the only job that may close a stores recall.
-   ...(key==="JOB-FINANCEMANAGER"?[["Recall and quarantine","Rappel et quarantaine","/workforce/stores/recall-and-quarantine","M22"]]:[])],key);
+   ...(key==="JOB-FINANCEMANAGER"?[["Recall and quarantine","Rappel et quarantaine","/workforce/stores/recall-and-quarantine","M22"]]:[])].flatMap(x=>x[0]==="Recall and quarantine"?[["Approval queue","File d’approbation","/workforce/stores/approval-queue","M22"],x]:[x]),key);
   const by=Object.fromEntries(menu.sections.flatMap(s=>s.items).map(i=>[i.en,i]));
   assert.equal(by.Reports.href,B+"reports");assert.equal(by.Help.href,B+"help");assert.equal(by["Price list"].href,B+"prices");
   if(by["Billing setup"])assert.deepEqual(by["Billing setup"].ids,["M19-S08"]);

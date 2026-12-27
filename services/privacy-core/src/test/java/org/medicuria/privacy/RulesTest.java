@@ -43,6 +43,19 @@ class RulesTest {
   // The care team still reads the consents of one patient.
   assertEquals("invalid_limit",assertThrows(Problem.class,()->store.directivesForSubject(careTeam,UUID.randomUUID(),0,0,"ACTIVE")).code());
  }
+ /** The control panel's right opens the consent settings and the retention periods, and no list or case that names a patient. */
+ @Test void theSettingsRightOpensSettingsOnly(){
+  var store=new PrivacyStore(null,null,null,java.time.Clock.systemUTC(),"medicuria_privacy_runtime");
+  var panel=person(SETTINGS);
+  assertTrue(PERMISSIONS.contains(SETTINGS));assertFalse(OFFICE.contains(SETTINGS));
+  for(String right:List.of("m32:read","m32:case_review","m32:retention_manage","m32:retention_review")){
+   panel.requireSetting(right);person(right).requireSetting(right);
+   assertEquals("permission_denied",assertThrows(Problem.class,()->person("m32:care_consent_record").requireSetting(right)).code(),right);
+  }
+  assertEquals("invalid_limit",assertThrows(Problem.class,()->store.listing(panel,"retention_policies",0)).code());
+  for(var actor:List.of(panel,person("m32:read",SETTINGS)))for(String list:List.of("directives","privacy_cases","disclosures","legal_holds","erasure_requests"))
+   assertEquals("permission_denied",assertThrows(Problem.class,()->store.listing(actor,list,0)).code(),list);
+ }
  private static Actor person(String... rights){return new Actor(UUID.randomUUID(),UUID.randomUUID(),UUID.randomUUID(),Set.of(rights));}
  @Test void codesAndTimeAreBounded(){
   assertEquals("invalid_code",assertThrows(Problem.class,()->code("all-patients")).code());

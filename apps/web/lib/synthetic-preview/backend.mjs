@@ -1281,7 +1281,7 @@ function handleM31(path, url, method, body) {
   const st = getM31State();
   const rel = path.replace(/^\/api\/v1\/operations\/M31\//, "");
 
-  if (rel === "print-branding") return jsonRes({branding: st.branding});
+  if (rel === "print-branding") return jsonRes({branding: st.branding, dischargeSummaryTitles: ["Discharge summary", "Résumé de sortie"]});
   if (rel === "signing-settings") {
     return jsonRes({settings: {version: 2, dischargeSummaryTitles: ["Discharge summary", "Résumé de sortie"], requireNativeSignature: true, countersignatureRequired: false}});
   }

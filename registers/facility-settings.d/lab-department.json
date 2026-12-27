@@ -21,8 +21,8 @@
   "table": "lab_settings_versions",
   "state": "form_here",
   "clinical": true,
-  "helpEn": "Each change is a new version with its author, time and reason; a choice that is not sent keeps its value.",
-  "helpFr": "Chaque modification est une nouvelle version avec auteur, date et motif ; un choix non envoyé garde sa valeur.",
+  "helpEn": "With the technicians, the work goes on when the manager is away. Nobody validates alone a result they entered, unless the hospital allows it.",
+  "helpFr": "Avec les techniciens, le travail continue en l’absence du responsable. Personne ne valide seul un résultat qu’il a saisi, sauf si l’hôpital le permet.",
   "web": {
    "read": "/api/lab/proxy/lab-settings",
    "valuePath": "resultReleaseRoles",
@@ -48,6 +48,7 @@
       "name": "resultReleaseRoles",
       "labelEn": "Who may validate and release",
       "labelFr": "Qui peut valider et libérer",
+      "optionLabels": {"SUPERVISOR_AND_TECHNICIANS": ["The laboratory manager and the technicians", "Le responsable du laboratoire et les techniciens"], "SUPERVISOR_ONLY": ["Only the laboratory manager", "Seulement le responsable du laboratoire"]},
       "type": "select",
       "required": true,
       "options": [
@@ -74,6 +75,7 @@
  },
  {
   "key": "lab.retireSecondPerson",
+  "approval": "two-person",
   "module": "M11",
   "labelEn": "A second person approves the retirement of a test or limit",
   "labelFr": "Une seconde personne approuve le retrait d’une analyse ou d’une limite",
@@ -86,18 +88,18 @@
   "screenId": "M29-S01",
   "permission": "lab:config_propose",
   "effect": "immediate",
-  "basis": "Drawing 6-laboratory.html: Test catalog, Propose to retire, Send for approval. Default ON: a version is retired only through a proposal another person approved; the database (V1178) checks the same. Off: a reviewer retires at once.",
+  "basis": "Drawing 6-laboratory.html: Test catalog, Propose to retire, Send for approval. Default ON: a version is retired only through a proposal another person approved; the database (V1178) checks the same. Off: a reviewer retires at once. Taking this check away waits for a second person (V1590); adding it does not.",
   "table": "lab_settings_versions",
   "state": "form_here",
   "clinical": true,
-  "helpEn": "Each change is a new version with its author, time and reason; a choice that is not sent keeps its value.",
-  "helpFr": "Chaque modification est une nouvelle version avec auteur, date et motif ; un choix non envoyé garde sa valeur.",
+  "helpEn": "On: a test or limit is taken out of use after another person approves. Off: one reviewer takes it out at once.",
+  "helpFr": "Activé : une analyse ou une limite est retirée après l’accord d’une autre personne. Désactivé : un seul vérificateur la retire aussitôt.",
   "web": {
    "read": "/api/lab/proxy/lab-settings",
    "valuePath": "retireSecondPerson",
    "write": {
     "path": "/api/lab/proxy/lab-settings",
-    "secondPerson": false,
+    "secondPerson": false, "secondPersonFrom": "retireSecondPerson_waits",
     "command": true,
     "fields": [
      {
@@ -141,6 +143,10 @@
   "module": "M11",
   "labelEn": "Turnaround target for an urgent sample (minutes)",
   "labelFr": "Délai cible pour un échantillon urgent (minutes)",
+  "helpEn": "An urgent sample without a result after this time is listed as late, and the reports count how many were ready in time.",
+  "helpFr": "Un prélèvement urgent sans résultat après ce délai est listé en retard, et les rapports comptent ceux qui étaient prêts à temps.",
+  "findEn": "time for a lab result",
+  "findFr": "délai résultat laboratoire",
   "type": "integer",
   "default": 120,
   "scope": "facility",
@@ -154,8 +160,6 @@
   "table": "lab_settings_versions",
   "state": "form_here",
   "clinical": false,
-  "helpEn": "Each change is a new version with its author, time and reason; a choice that is not sent keeps its value.",
-  "helpFr": "Chaque modification est une nouvelle version avec auteur, date et motif ; un choix non envoyé garde sa valeur.",
   "web": {
    "read": "/api/lab/proxy/lab-settings",
    "valuePath": "urgentTurnaroundMinutes",
@@ -205,6 +209,8 @@
   "module": "M11",
   "labelEn": "Who sees the laboratory settings page",
   "labelFr": "Qui voit la page des paramètres du laboratoire",
+  "helpEn": "It decides who finds the laboratory settings in the menu. Changing one still needs the right to do so.",
+  "helpFr": "Ce choix décide qui trouve les paramètres du laboratoire dans le menu. Les modifier exige toujours le droit de le faire.",
   "type": "enum",
   "values": [
    "SUPERVISOR_ONLY",
@@ -222,8 +228,6 @@
   "table": "lab_settings_versions",
   "state": "form_here",
   "clinical": false,
-  "helpEn": "Each change is a new version with its author, time and reason; a choice that is not sent keeps its value.",
-  "helpFr": "Chaque modification est une nouvelle version avec auteur, date et motif ; un choix non envoyé garde sa valeur.",
   "web": {
    "read": "/api/lab/proxy/lab-settings",
    "valuePath": "settingsVisibleTo",
@@ -248,6 +252,7 @@
       "name": "settingsVisibleTo",
       "labelEn": "Who sees the laboratory settings",
       "labelFr": "Qui voit les paramètres du laboratoire",
+      "optionLabels": {"SUPERVISOR_ONLY": ["Only the laboratory manager", "Seulement le responsable du laboratoire"], "ALL_LABORATORY": ["All laboratory staff", "Tout le personnel du laboratoire"]},
       "type": "select",
       "required": true,
       "options": [
@@ -290,8 +295,8 @@
   "table": "lab_settings_versions",
   "state": "form_here",
   "clinical": false,
-  "helpEn": "Each change is a new version with its author, time and reason; a choice that is not sent keeps its value.",
-  "helpFr": "Chaque modification est une nouvelle version avec auteur, date et motif ; un choix non envoyé garde sa valeur.",
+  "helpEn": "On: the tab is shown. Off: it is hidden.",
+  "helpFr": "Activé : l’onglet est affiché. Désactivé : il est masqué.",
   "web": {
    "read": "/api/lab/proxy/lab-settings",
    "valuePath": "showSampleTypesTab",
@@ -353,8 +358,8 @@
   "table": "lab_settings_versions",
   "state": "form_here",
   "clinical": false,
-  "helpEn": "Each change is a new version with its author, time and reason; a choice that is not sent keeps its value.",
-  "helpFr": "Chaque modification est une nouvelle version avec auteur, date et motif ; un choix non envoyé garde sa valeur.",
+  "helpEn": "On: the three buttons are always shown. Off: they appear only when needed, for example when a machine is out of service.",
+  "helpFr": "Activé : les trois boutons sont toujours affichés. Désactivé : ils n’apparaissent qu’au besoin, par exemple quand un appareil est hors service.",
   "web": {
    "read": "/api/lab/proxy/lab-settings",
    "valuePath": "showEquipmentAdministration",
@@ -416,8 +421,8 @@
   "table": "lab_settings_versions",
   "state": "form_here",
   "clinical": false,
-  "helpEn": "Each change is a new version with its author, time and reason; a choice that is not sent keeps its value.",
-  "helpFr": "Chaque modification est une nouvelle version avec auteur, date et motif ; un choix non envoyé garde sa valeur.",
+  "helpEn": "On: the table is shown on the Quality control page. Off: it is hidden.",
+  "helpFr": "Activé : le tableau est affiché sur la page Contrôle qualité. Désactivé : il est masqué.",
   "web": {
    "read": "/api/lab/proxy/lab-settings",
    "valuePath": "showControlRunTable",
@@ -466,6 +471,8 @@
   "module": "M11",
   "labelEn": "Which stock request page the laboratory opens",
   "labelFr": "Page de demandes de stock ouverte par le laboratoire",
+  "helpEn": "The laboratory asks the stores for supplies on the page shared by all departments, or on its own page. Both pages stay.",
+  "helpFr": "Le laboratoire demande ses articles au magasin sur la page commune à tous les services, ou sur sa propre page. Les deux pages restent.",
   "type": "enum",
   "values": [
    "SHARED",
@@ -483,8 +490,6 @@
   "table": "lab_settings_versions",
   "state": "form_here",
   "clinical": false,
-  "helpEn": "Each change is a new version with its author, time and reason; a choice that is not sent keeps its value.",
-  "helpFr": "Chaque modification est une nouvelle version avec auteur, date et motif ; un choix non envoyé garde sa valeur.",
   "web": {
    "read": "/api/lab/proxy/lab-settings",
    "valuePath": "stockRequestsPage",
@@ -509,6 +514,7 @@
       "name": "stockRequestsPage",
       "labelEn": "Stock request page",
       "labelFr": "Page de demandes de stock",
+      "optionLabels": {"SHARED": ["The page shared by all departments", "La page commune à tous les services"], "LABORATORY": ["The laboratory's own page", "La page propre au laboratoire"]},
       "type": "select",
       "required": true,
       "options": [
@@ -538,6 +544,8 @@
   "module": "M11",
   "labelEn": "Words that mark a stores item as the laboratory's",
   "labelFr": "Mots qui rattachent un article du magasin au laboratoire",
+  "helpEn": "A stores item whose name or code holds one of these words is listed among the laboratory’s reagents.",
+  "helpFr": "Un article du magasin dont le nom ou le code contient l’un de ces mots figure parmi les réactifs du laboratoire.",
   "type": "list",
   "default": [
    "LAB",
@@ -559,8 +567,6 @@
   "table": "lab_settings_versions",
   "state": "working",
   "clinical": false,
-  "helpEn": "Each change is a new version with its author, time and reason; a choice that is not sent keeps its value.",
-  "helpFr": "Chaque modification est une nouvelle version avec auteur, date et motif ; un choix non envoyé garde sa valeur.",
   "web": {
    "read": "/api/lab/proxy/lab-settings",
    "valuePath": "reagentStoreCategories"

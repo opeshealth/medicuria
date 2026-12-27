@@ -3,6 +3,8 @@ import org.medicuria.security.*;
 import java.time.*;
 import java.util.*;
 import java.util.function.*;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 /** Security-filtered read projections only; not a cache, HTTP handler or authorized replacement for PostgreSQL RLS. */
 public final class TriageReadService {
  public record Summary(UUID id,TriageCase.Stage stage,UUID station,UUID assignee,int revision,Instant arrivedAt,boolean paused,boolean safetyHold,boolean manuallyEscalated,String firstLook,String paymentState,Instant paymentCheckedAt,boolean emergency,String priorityCode,String consultationPoint,String arrivalChannel,Instant signedAt,String visitReason){
@@ -16,10 +18,25 @@ public final class TriageReadService {
  private Summary project(TriageCase c){return new Summary(c.id(),c.stage(),c.station(),c.assignee(),c.revision(),c.arrivedAt(),c.paused(),c.safetyHold(),c.escalationReason()!=null,
   c.metadata().get("firstLook"),c.metadata().get("paymentState"),c.metadata().containsKey("paymentCheckedAt")?Instant.parse(c.metadata().get("paymentCheckedAt")):null,TriageQueueService.emergency(c),c.clinicianPriority(),c.metadata().get("handoverDestination"),c.metadata().get("arrivalChannel"),ConsultationJdbc.triagedAt(c),visitReason(c.metadata()));}
  static final int VISIT_REASON_MAX=200;
- /** What the patient came for, as one short line for a list: the reason recorded at arrival, else the first line of the nurse's note; null when neither is recorded. */
+ /** The labels the triage form writes in front of the nurse's answers, in both languages (web: lib/consultation/triage-rows.mjs). */
+ private static final Pattern COMPLAINT_LINE=Pattern.compile("(?i)^(?:Main complaint|Motif principal)\\s*:\\s*(\\S.*)$");
+ private static final Pattern ANSWER_LINE=Pattern.compile("(?iu)^(?:Arrived|Arriv\u00e9e|Main complaint|Motif principal|Since|Depuis|Danger signs|Signes de danger|Medicine taken|M\u00e9dicaments? pris|Allergies|Pregnant|Enceinte|Notes|Proposed priority|Priorit\u00e9 propos\u00e9e|Send to|Envoy\u00e9 \u00e0)\\s*:.*$");
+ /** The complaint the nurse wrote on the triage form, or null when the note has none. */
+ static String complaint(Map<String,String> metadata){
+  return Objects.toString(metadata.get("assessmentNarrative"),"").lines().map(String::strip).map(COMPLAINT_LINE::matcher).filter(Matcher::matches).map(m->m.group(1).strip()).findFirst().orElse(null);
+ }
+ /** The first line of a note that carries none of the form's labels; null for the form's own note, whose first line says how the patient arrived. */
+ private static String freeNote(Map<String,String> metadata){
+  String note=Objects.toString(metadata.get("assessmentNarrative"),"").strip();
+  return note.lines().map(String::strip).anyMatch(l->ANSWER_LINE.matcher(l).matches())?null:note.lines().findFirst().orElse(null);
+ }
+ /**
+  * What the patient came for, as one short line for a list: the complaint the nurse wrote at triage, else the reason recorded at arrival, else the first
+  * line of a note without the form's labels; null when none is recorded. How the patient arrived is never a reason.
+  */
  static String visitReason(Map<String,String> metadata){
-  for(String key:List.of("arrivalReason","assessmentNarrative")){
-   String line=Objects.toString(metadata.get(key),"").strip().lines().findFirst().orElse("").strip();
+  for(String text:new String[]{complaint(metadata),metadata.get("arrivalReason"),freeNote(metadata)}){
+   String line=Objects.toString(text,"").strip().lines().findFirst().orElse("").strip();
    if(line.isEmpty())continue;
    if(line.length()<=VISIT_REASON_MAX)return line;
    int end=Character.isHighSurrogate(line.charAt(VISIT_REASON_MAX-1))?VISIT_REASON_MAX-1:VISIT_REASON_MAX;

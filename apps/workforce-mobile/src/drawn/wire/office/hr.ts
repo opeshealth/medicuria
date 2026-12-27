@@ -12,7 +12,13 @@ import { decideHours, recordHours } from './hours';
 import { addRecord, moveRecord, readRecords, recordRow, step, valuesOf } from './records';
 
 const STAFF: Words = { ONBOARDING: ['Not started yet|Pas encore en service', 'info'], ACTIVE: ['Active|Actif', 'ok'], SUSPENDED: ['Suspended|Suspendu', 'bad'], TERMINATED: ['Left|Parti'] };
-const DAYS_AHEAD = 90;
+/** Days ahead that count as "soon": the hospital's setting hr_expiry_warning_days. Its installation value stands in while it cannot be read. */
+let daysAhead = 90;
+const readDaysAhead = async () => {
+  const v = Number((await mx.get<{ settings?: Rec[] }>('hr', 'hr/facility-settings').catch(() => null))?.settings?.find((s) => s.key === 'hr_expiry_warning_days')?.value);
+  if (Number.isInteger(v) && v > 0) daysAhead = v;
+  return daysAhead;
+};
 
 /** A start date the hospital has not confirmed is only a placeholder: it is never shown nor printed. */
 const hired = (r: Rec) => (r.hireDateKnown === false ? null : r.hireDate);
@@ -126,7 +132,7 @@ const renewCertificate: FormWire = {
 };
 /** Certificates about to expire. The service keeps a renewed one as history, so it is left out once its renewal is verified. */
 async function expiring(): Promise<Rec[]> {
-  const soonest = await every('hr/credentials', { expiringWithinDays: DAYS_AHEAD }, 2);
+  const soonest = await every('hr/credentials', { expiringWithinDays: await readDaysAhead() }, 2);
   if (!soonest.length) return soonest;
   const all = await every('hr/credentials', { status: 'VERIFIED' }), same = (r: Rec) => [r.staffId, r.kind, t(r.title).trim().toLowerCase()].map(t).join('|'), last = new Map<string, string>();
   for (const r of all) if (t(r.expiresOn) > (last.get(same(r)) ?? '')) last.set(same(r), t(r.expiresOn));
@@ -218,7 +224,7 @@ export const rosterPaper: Wire = {
 
 /* ------------------------------------------------------------ registers: recruitment, training, conduct, safety */
 const ends = (r: Rec) => t(r.effectiveTo);
-const soon = () => { const d = new Date(`${hospitalToday()}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + DAYS_AHEAD); return d.toISOString().slice(0, 10); };
+const soon = () => { const d = new Date(`${hospitalToday()}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + daysAhead); return d.toISOString().slice(0, 10); };
 const CONTRACT: Words = { DRAFT: ['Waiting for approval|En attente d’approbation', 'warn'], ACTIVE: ['Active|Actif', 'ok'], SUPERSEDED: ['Replaced|Remplacé'], ENDED: ['Ended|Terminé'], REJECTED: ['Refused|Refusé', 'bad'] };
 const contractRow = (r: Rec, ctx: Ctx): WireRow => ({
   id: `contract:${r.id}`, title: fullName(r), sub: join(bi('Contract|Contrat', ctx.lang), `${day(r.effectiveFrom, ctx.lang)} – ${day(r.effectiveTo, ctx.lang) || bi('no end date|sans terme', ctx.lang)}`), status: status(CONTRACT, r.status),
@@ -300,7 +306,7 @@ export const HR_SCREENS: ScreenMap = {
         id: r.id, title: fullName(r), sub: join(t(r.title), bi(word(CREDENTIAL, r.kind), ctx.lang)), status: { label: `${bi('Expires|Expire le', ctx.lang)} ${day(r.expiresOn, ctx.lang)}`, tone: t(r.expiresOn) < hospitalToday() ? 'bad' as const : 'warn' as const },
         facts: [['Number|Numéro', t(r.number)], ['Issued by|Délivré par', t(r.issuer)], ['Staff number|Matricule', t(r.staffNumber)]], raw: r,
       })),
-      empty: 'No certificate expires in the next 90 days.|Aucun certificat n’expire dans les 90 jours.',
+      empty: 'No certificate expires soon.|Aucun certificat n’expire bientôt.',
     },
     rowActions: { 'Send reminder': missing('The hospital’s system cannot send this reminder to the person from a phone yet.|Le système de l’hôpital ne peut pas encore envoyer ce rappel depuis un téléphone.') },
   },
@@ -334,10 +340,10 @@ export const HR_SCREENS: ScreenMap = {
   }),
   'w-hr-contracts': {
     list: {
-      load: (ctx) => several([
+      load: async (ctx) => (await readDaysAhead(), several([
         items('hr', 'hr/contracts', { status: 'DRAFT', size: 50 }).then((x) => x.map((r) => contractRow(r, ctx))), items('hr', 'hr/contracts', { status: 'ACTIVE', size: 100 }).then((x) => x.map((r) => contractRow(r, ctx))),
         probations().then((x) => x.map((r) => recordRow(r, ctx, null, ['due'], ['Probation']))),
-      ]),
+      ])),
       empty: 'No contract is recorded.|Aucun contrat enregistré.',
     },
     actions: {

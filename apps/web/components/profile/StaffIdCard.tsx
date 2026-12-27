@@ -10,7 +10,7 @@ import {Building2,Printer,User} from "lucide-react";
 import {useEffect,useMemo,useState} from "react";
 import qrcode from "qrcode-generator";
 import {Panel} from "../dashboards/kit";
-import {useFacilityProfile} from "../../lib/facility-profile";
+import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {day} from "./profile-ui";
 import type {Contacts,Credential,Employment,Lang} from "./profile-ui";
 import s from "./staff-id-card.module.css";
@@ -103,7 +103,7 @@ export function StaffIdCardFaces({lang,employment,profile,credentials=[]}:{lang:
     <dl className={s.backFacts}>
      <dt>{t.council}</dt><dd>{licence?.number??t.notRecorded}</dd>
      <dt>{t.department}</dt><dd>{employment.departmentName||t.notRecorded}</dd>
-     <dt>{t.issued}</dt><dd>{card?.status==="ACTIVE"&&card.issuedAt?day(card.issuedAt.slice(0,10)):t.notRecorded}</dd>
+     <dt>{t.issued}</dt><dd>{card?.status==="ACTIVE"&&card.issuedAt?showTime(card.issuedAt,{part:"date"}):t.notRecorded}</dd>
      <dt>{t.emergency}</dt><dd>{profile?.emergencyName||profile?.emergencyPhone?t.onFile:t.notRecorded}</dd>
     </dl>
     <div className={s.sig}>{signatureName(employment.givenName,employment.familyName)}</div><div className={s.muted}>{t.holder}</div>

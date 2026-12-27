@@ -13,6 +13,7 @@ import {DEPT_STATUS} from "../../lib/stock-requests/labels";
 import {ActionProblem,Done,LoadProblem,PageHead,PriorityPill,StatusPill,css,cx,useCommand,useDates,useStockRequest,useStockText} from "./shared";
 import {StockShell} from "../stock-office/StockShell";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
+import {useCurrentStaff} from "../app-shell/CurrentStaff";
 import {DEPT_BASE} from "./StockRequestList";
 import {showForm,useOpenOnce,useOpenStep} from "../stock-office/open-step";
 
@@ -34,7 +35,7 @@ export function StockRequestDetail({requestNo}:{requestNo:string}){
  const [shortReason,setShortReason]=useState("");
  const [units,setUnits]=useState<RequestUnit[]|null>(null);
  const [done,setDone]=useState<string|null>(null);
- const staff=useStaffDirectory();
+ const staff=useStaffDirectory(),me=useCurrentStaff();
  useEffect(()=>{getRequestUnits().then(setUnits,()=>setUnits([]));},[]);
  // "Confirm receipt" in a list opens the receipt here at once; a request that waits for its head opens the decision for that head.
  const openNext=useRef<()=>void>(()=>{});
@@ -50,6 +51,8 @@ export function StockRequestDetail({requestNo}:{requestNo:string}){
  const r=req.value;
  const unit=units?.find(u=>u.unitCode===r.unitCode);
  const isHead=!!unit?.roles.includes("HEAD");
+ /** One's own request is decided by another head, unless the hospital lets one person do both; the service decides again. */
+ const own=r.ownDecisionAllowed!==true&&!!me&&r.requestedBy.toLowerCase()===me.toLowerCase();
  // The service sends no names: people come from the staff directory ("raised by <person> (<job>)", as drawn); a dash when it cannot tell.
  const raiser=staff.find(r.requestedBy);
  const requester=(r.history.find(h=>h.fromStatus===null)?.actorName??raiser?.displayName??t.unknownPerson)+(raiser?.role?` (${raiser.role})`:"");
@@ -57,7 +60,7 @@ export function StockRequestDetail({requestNo}:{requestNo:string}){
  const canReceive=(r.status==="ISSUED"||r.status==="PART_ISSUED")&&r.lines.some(l=>due(l)>0);
  const after=(out:StockRequest|null,message:string)=>{if(out){set(out);setView("detail");setWhy("");setDone(message);}};
  const openReceipt=()=>{setGot(Object.fromEntries(r.lines.map(l=>[l.lineNo,String(l.quantityIssued)])));setShortReason("");setView("receive");};
- openNext.current=()=>{if(canReceive)openReceipt();else if(r.status==="HEAD_APPROVAL"&&isHead){setWhy("");setView("head");}};
+ openNext.current=()=>{if(canReceive)openReceipt();else if(r.status==="HEAD_APPROVAL"&&isHead&&!own){setWhy("");setView("head");}};
 
  async function submit(){after(await run("submit:"+r.version,id=>submitRequest(r.requestNo,{expectedVersion:r.version,commandId:id})),t.done.sent);}
  async function cancel(){const reason=why.trim();after(await run("cancel:"+r.version+":"+reason,id=>cancelRequest(r.requestNo,{reason,expectedVersion:r.version,commandId:id})),t.done.cancelled);}
@@ -77,7 +80,7 @@ export function StockRequestDetail({requestNo}:{requestNo:string}){
   <div className={css.bar}>
    {r.status==="DRAFT"&&<><Link className={cx("button-secondary",css.btn)} href={DEPT_BASE+"/"+r.requestNo+"/edit"} data-stock-edit><Pencil aria-hidden="true"/>{t.editDraft}</Link>
     <button type="button" className={cx("button-primary",css.btn)} disabled={!!busy} onClick={()=>void submit()} data-stock-submit><Send aria-hidden="true"/>{t.submit}</button></>}
-   {r.status==="HEAD_APPROVAL"&&isHead&&<button type="button" className={cx("button-primary",css.btn)} onClick={()=>{setWhy("");setView("head");}}><Check aria-hidden="true"/>{t.headTitle}</button>}
+   {r.status==="HEAD_APPROVAL"&&isHead&&!own&&<button type="button" className={cx("button-primary",css.btn)} onClick={()=>{setWhy("");setView("head");}}><Check aria-hidden="true"/>{t.headTitle}</button>}
    {canReceive&&<button type="button" className={cx("button-primary",css.btn)} onClick={openReceipt} data-stock-receipt-open><Check aria-hidden="true"/>{t.confirmReceipt}</button>}
    <Link className={cx("button-secondary",css.btn)} href={DEPT_BASE+"/new?from="+r.requestNo}><RotateCcw aria-hidden="true"/>{t.reorder}</Link>
    <Link className={cx("button-secondary",css.btn)} href={DEPT_BASE+"/"+r.requestNo+"/print"}><Printer aria-hidden="true"/>{t.print}</Link>
@@ -85,6 +88,7 @@ export function StockRequestDetail({requestNo}:{requestNo:string}){
   </div>
   <ActionProblem f={problem} lang={lang} t={t} onReload={load}/>
   <Done message={done}/>
+  {r.status==="HEAD_APPROVAL"&&isHead&&own&&<p className={css.note} role="status">{lang==="fr"?"Vous avez fait cette demande : une autre personne l’approuve ou la refuse.":"You made this request: another person approves or rejects it."}</p>}
 
   {view==="cancel"&&<section className={css.form} aria-labelledby="sr-cancel">
    <h2 id="sr-cancel">{t.cancelTitle(r.requestNo)}</h2>

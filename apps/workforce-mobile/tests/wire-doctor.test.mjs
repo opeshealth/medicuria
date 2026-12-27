@@ -143,10 +143,41 @@ test('results: critical first, my validated ones, not those already read or of a
   hospital({
     ...names, 'GET clinical/clinical/lab/critical/open': { notifications: [{ notificationId: X, orderId: 'o9', patientId: P1, analyteCode: 'POTASSIUM', value: '6.8', unit: 'mmol/L', createdAt: '2026-12-23T08:00:00Z' }] },
     'GET clinical/imaging/worklists/results': [403, {}], 'GET clinical/clinical/orders/search': { items: [lab('o1', 'staff-1'), lab('o2', 'other'), lab('o3', 'staff-1'), lab('o4', 'staff-1', 'COLLECTED')] },
-    'GET clinical/clinical/orders/result-reviews': { items: [{ source: 'LAB', sourceId: 'o3' }] },
+    'GET clinical/clinical/orders/result-reviews': { items: [{ source: 'LAB', sourceId: 'o3', versionRef: E1, unchangedReportRef: null }] }, 'GET clinical/clinical/lab/orders/status/WITH_RESULTS': { orders: [{ orderId: 'o3', latestReportId: E1 }] },
   });
   const r = await SCREENS['w-results-inbox'].list.load(c);
   assert.deepEqual(r.map((x) => x.raw.sourceId), ['o9', 'o1']); assert.equal(r[0].status.label, 'Critical|Critique');
+});
+test('a report corrected after the doctor read it comes back; one released unchanged does not', async () => {
+  const V1 = '44444444-4444-4444-8444-444444444441', V2 = '44444444-4444-4444-8444-444444444442', at = '2026-12-22T10:00:00Z', later = '2026-12-22T12:00:00Z', before = '2026-12-22T09:00:00Z';
+  const shown = async (review, order, reports) => {
+    hospital({
+      ...names, 'GET clinical/clinical/lab/critical/open': { notifications: [] }, 'GET clinical/imaging/worklists/results': { items: [] },
+      'GET clinical/clinical/orders/search': { items: [{ kind: 'lab', orderId: 'o1', patientId: P1, status: 'VERIFIED', code: 'FBC', orderedAt: before, orderedBy: 'staff-1' }] },
+      'GET clinical/clinical/orders/result-reviews': { items: [].concat(review).map((x) => ({ source: 'LAB', sourceId: 'O1', reviewedAt: at, ...x })) },
+      'GET clinical/clinical/lab/orders/status/WITH_RESULTS': order ? { orders: [{ orderId: 'o1', ...order }] } : [503, {}], 'GET clinical/clinical/lab/orders/o1/reports': reports ? { reports } : [503, {}],
+    });
+    return (await SCREENS['w-results-inbox'].list.load(c)).length;
+  };
+  const latest = { latestReportId: V2, newestUnreported: null };
+  // The server that says whether anything changed.
+  assert.equal(await shown({ versionRef: V2, unchangedReportRef: null }, latest), 0, 'read in this version');
+  assert.equal(await shown({ versionRef: V1, unchangedReportRef: null }, latest), 1, 'corrected since');
+  assert.equal(await shown({ versionRef: null, unchangedReportRef: V2 }, latest), 0, 'released as it was read');
+  assert.equal(await shown([{ versionRef: V1, unchangedReportRef: null }, { versionRef: V2, unchangedReportRef: null }], latest), 0, 'the correction was read too');
+  // The server that does not say it yet: the time of the newest report decides.
+  const reports = (t) => [{ reportId: V1, reportVersion: 1, releasedAt: before }, { reportId: V2, reportVersion: 2, releasedAt: t }];
+  assert.equal(await shown({ versionRef: V1 }, latest, reports(later)), 1, 'newer than the reading');
+  assert.equal(await shown({ versionRef: null }, latest, reports(before)), 0, 'older than the reading');
+  assert.equal(await shown({ versionRef: V1 }, { latestReportId: V1, newestUnreported: X }, reports(before)), 1, 'a value no report holds yet');
+  // What cannot be read is shown, never hidden.
+  assert.equal(await shown({ versionRef: V1, unchangedReportRef: null }, null, reports(later)), 1);
+  assert.equal(await shown({ versionRef: V1, unchangedReportRef: null }, null, null), 1);
+});
+test('a value read before any report is kept with its own version, so it does not come back by itself', async () => {
+  const calls = hospital({ 'GET clinical/clinical/lab/orders/o1/reports': { reports: [] }, 'POST clinical/clinical/orders/result-reviews': {} });
+  await send('w-results-inbox', 'Mark read and act', { row: { source: 'LAB', sourceId: 'o1', patientId: P1, name: 'FBC', critical: false, unreported: X }, values: { 0: 'NO_ACTION', 1: '', 2: '' } });
+  assert.equal(writes(calls).at(-1).body.versionRef, X);
 });
 test('a failing results service is an error, never an empty inbox', async () => {
   hospital({ ...names, 'GET clinical/clinical/lab/critical/open': [500, {}], 'GET clinical/imaging/worklists/results': { items: [] }, 'GET clinical/clinical/orders/search': { items: [] }, 'GET clinical/clinical/orders/result-reviews': { items: [] } });
@@ -223,6 +254,13 @@ test('blood: consent is the doctor’s own answer, never assumed', async () => {
   const calls = hospital({ 'POST operations/operations/M15/requests': {} });
   await send('w-orders-prescriptions', 'Transfusion request', { page: true, values: { 0: P1, 1: 'Red cells', 2: '2', 3: 'Routine', 4: 'Anaemia', 5: 'No', 6: '' } });
   assert.equal(calls[0].body.consentRecorded, false); assert.equal(calls[0].body.product, 'PACKED_RED_CELLS'); assert.equal(calls[0].body.units, 2);
+});
+test('blood: the products and the largest number of units are the hospital’s own', async () => {
+  const f = SCREENS['w-orders-prescriptions'].actions['Transfusion request'], c = ctx('doctor');
+  hospital({ 'GET operations/operations/M15/requests/options': { products: [{ code: 'CRYO', en: 'Cryoprecipitate', fr: 'Cryoprécipité' }], maxUnits: 4, sampleValidityDays: 3 } });
+  assert.deepEqual(await f.fields[1].options(c, null), [{ value: 'CRYO', label: 'Cryoprecipitate' }]);
+  assert.equal(f.check({ 2: '4' }, c, null).length, 0); assert.match(f.check({ 2: '5' }, c, null)[0], /between 1 and 4/);
+  hospital({}); assert.equal((await f.fields[1].options(c, null)).length, 4); assert.equal(f.check({ 2: '20' }, c, null).length, 0);
 });
 test('stopping: the right route per kind, only while it can be stopped, refusal thrown', async () => {
   const stop = SCREENS['w-orders-prescriptions'].rowActions['Stop this order'], raw = { kind: 'lab', id: X, status: 'REQUESTED', patientId: P1 };
@@ -473,10 +511,45 @@ test('previous medicines with different decisions go in one list: the hospital k
   assert.doesNotMatch(f.note ?? '', /Send again/);
   assert.deepEqual([3, 4, 5].filter((i) => f.fields[i].when({ 2: 'Change' })), [3, 5], 'only the other decisions are asked');
 });
+test('a discharge from the consultation is confirmed by the doctor; it waits only where the service refuses that', async () => {
+  const { discharge } = await app('src/doctor/consultEncounter.ts');
+  for (const [n, answer, ok] of [[1, {}, true], [2, [403, { code: 'maker_checker_required' }], true], [3, [500, {}], false]]) {
+    const visit = E1.slice(0, -1) + n, O = '66666666-6666-4666-8666-66666666666' + n;
+    const routes = { [`POST clinical/clinical/patients/${P1}/encounters/${visit}/commands`]: (x) => ({ revision: x.body.expectedRevision + 1 }), [`POST clinical/clinical/adt/encounters/${visit}/outcome`]: { outcomeId: O }, [`POST clinical/clinical/adt/outcomes/${O}/confirm`]: answer };
+    const calls = hospital(routes), run = () => discharge({ patientId: P1, encounterId: visit }, 4, 'Rest at home');
+    if (ok) await run(); else { await assert.rejects(run(), refused(500)); routes[`POST clinical/clinical/adt/outcomes/${O}/confirm`] = {}; await run(); }
+    const w = writes(calls); assert.ok(w.at(-1).path.endsWith(`outcomes/${O}/confirm`));
+    assert.equal(w.filter((x) => x.path.endsWith('/outcome')).length, 1, 'the outcome is written once');
+  }
+});
+test('results and orders go back as many days as the hospital chose, and 30 when the setting cannot be read', async () => {
+  for (const [setting, days] of [[{ orderLookback: 60 }, 60], [[403, {}], 30]]) {
+    const calls = hospital({ ...names, 'GET clinical/triage/consultation-queue/home-settings': setting, 'GET clinical/clinical/lab/critical/open': { notifications: [] }, 'GET clinical/imaging/worklists/results': { items: [] },
+      'GET clinical/clinical/orders/search': { items: [] }, 'GET clinical/clinical/orders/result-reviews': { items: [] } });
+    await SCREENS['w-results-inbox'].list.load(c); await SCREENS['w-orders-prescriptions'].list.load(c).catch(() => null);
+    const from = calls.filter((x) => x.path.endsWith('orders/search')).map((x) => Math.round((Date.now() - Date.parse(x.query.from)) / 86_400_000));
+    assert.equal(from.length, 4); assert.ok(from.every((n) => Math.abs(n - days) <= 1), `${from}`);
+  }
+});
 test('with no measure in the visit, the correction says so instead of an empty choice', async () => {
   hospital({ [`GET clinical/clinical/patients/${P1}/encounters/${E1}/observations`]: { observations: [] } });
   const row = { id: 'r', title: 't', raw: { patientId: P1, encounterId: E1 } };
   await assert.rejects(SCREENS.chart.rowActions['Correct intake answers'].fields[0].options(c, row), /No measure is written in this visit/);
+});
+test('a corrected measure is confirmed by its author, and waits for another person only where the service refuses that', async () => {
+  const path = `clinical/clinical/patients/${P1}/encounters/${E1}`, prior = { id: X, code: 'HEART_RATE', unit: '/min', value: '800', measuredAt: '2030-01-01T08:00:00Z' };
+  const run = async (refusal) => {
+    const key = `${KEY.slice(0, -1)}${refusal ? refusal % 10 : 9}`;
+    const calls = hospital({
+      [`GET ${path}/summary`]: { stage: 'ACTIVE', revision: 8 }, [`GET ${path}/observations`]: (x) => ({ observations: x.query.code === 'HEART_RATE' ? [prior] : [] }),
+      [`POST ${path}/commands`]: (x) => (refusal && x.body.operation === 'observation.verify_correction' ? [refusal, { code: 'refused' }] : { revision: x.body.expectedRevision + 1 }),
+    });
+    return { calls, done: send('chart', 'Correct intake answers', { values: { 0: X, 1: '80', 2: 'Typing error' }, row: { patientId: P1, encounterId: E1 }, key }) };
+  };
+  let r = await run(0); assert.match((await r.done).message, /recorded and confirmed/);
+  const last = writes(r.calls).at(-1).body; assert.equal(last.operation, 'observation.verify_correction'); assert.equal(last.expectedRevision, 12);
+  r = await run(403); assert.match((await r.done).message, /Another person still has to confirm/);
+  r = await run(500); await assert.rejects(r.done, refused(500), 'a lost answer is not called a refusal');
 });
 test('an early antenatal visit needs no fundal height, and figures are sent as the service takes them', async () => {
   const path = `POST clinical/clinical/maternity/pregnancies/${X}/visits`, f = SCREENS['w-antenatal-anc-'].rowActions['Record visit'], calls = hospital({ [path]: {} });

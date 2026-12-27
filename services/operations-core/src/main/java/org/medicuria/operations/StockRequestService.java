@@ -128,6 +128,8 @@ public final class StockRequestService {
  static void requireOffice(OperationWorkflow.Actor a) {
   if (!officeCaller(a)) throw new WorkflowViolation("permission_denied");
  }
+ /** The hospital's choice (stock_request_needs_second_person = 0): the person who asked may also decide. PostgreSQL reads the same setting (V1724). */
+ private boolean oneMayDecide(OperationWorkflow.Actor a) { return SecondPerson.oneMay(jdbc, a, "M22", SecondPerson.REQUEST); }
  private boolean settingOn(OperationWorkflow.Actor a, String key) {
   return FacilitySettings.number(jdbc, a.cell(), a.facility(), "M22", key) == 1;
  }
@@ -243,8 +245,8 @@ public final class StockRequestService {
     id, a.cell(), a.facility(), "M22", a.actor(), a.actor());
   return id;
  }
- /** One audit (+outbox) row in this transaction, against the register subject (the StockOfficeService pattern). */
- void audit(OperationWorkflow.Actor a, String action, String from, String to, UUID command, String requestNo, String digestSource) {
+ /** The audit row alone, against the register subject: a fact for the audit that no other service is told. The id of the row. */
+ UUID auditRow(OperationWorkflow.Actor a, String action, String from, String to, UUID command, String requestNo, String digestSource) {
   UUID subject = registerSubject(a);
   Long ver = jdbc.queryForObject("SELECT version FROM medicuria_operations.items WHERE id=?", Long.class, subject);
   UUID ev = UUID.randomUUID();
@@ -253,6 +255,13 @@ public final class StockRequestService {
     + "action,from_status,to_status,item_version,actor_id,command_id,field_digest) VALUES (?,?,?,?,'M22',?,?,?,?,?,?,?)",
     ev, a.cell(), a.facility(), subject, action, from, to == null ? action : to, v, a.actor(), command,
     sha(a.cell() + "|" + action + "|" + (requestNo == null ? "" : requestNo) + "|" + digestSource));
+  return ev;
+ }
+ /** One audit (+outbox) row in this transaction, against the register subject (the StockOfficeService pattern). */
+ void audit(OperationWorkflow.Actor a, String action, String from, String to, UUID command, String requestNo, String digestSource) {
+  UUID ev = auditRow(a, action, from, to, command, requestNo, digestSource), subject = registerSubject(a);
+  Long ver = jdbc.queryForObject("SELECT version FROM medicuria_operations.items WHERE id=?", Long.class, subject);
+  long v = ver == null ? 1 : ver;
   String payload = requestNo == null
     ? "{\"itemId\":\"" + subject + "\",\"module\":\"M22\",\"action\":\"" + action + "\"}"
     : "{\"itemId\":\"" + subject + "\",\"module\":\"M22\",\"action\":\"" + action + "\",\"requestNo\":\"" + requestNo + "\"}";
@@ -327,6 +336,8 @@ public final class StockRequestService {
    historyViews.add(m);
   }
   out.put("history", historyViews);
+  // True when the hospital lets the person who asked also decide; the pages then offer the buttons on their own request.
+  out.put("ownDecisionAllowed", oneMayDecide(a));
   out.put("version", r.get("version"));
   return out;
  }
@@ -480,6 +491,8 @@ public final class StockRequestService {
     Map<String, Object> m = new LinkedHashMap<>();
     m.put("unitCode", u.get("unitCode")); m.put("en", u.get("en")); m.put("fr", u.get("fr"));
     m.put("roles", List.of(role));
+    // Setting laboratory_may_request_stock = 0: the unit is still shown, so its earlier requests can be read, but the forms offer no new request.
+    m.put("requestsOff", LAB_UNIT.equals(u.get("unitCode")) && !settingOn(a, SETTING_LAB_MAY_REQUEST));
     out.add(m);
    }
    return out;
@@ -907,7 +920,8 @@ public final class StockRequestService {
    requireMember(a, (String) r.get("unit_code"), true);
    if (!"HEAD_APPROVAL".equals(r.get("status"))) throw new WorkflowViolation("invalid_transition");
    if (num(r.get("version")) != req.expectedVersion()) throw new WorkflowViolation("stale_version");
-   if (a.actor().equals(r.get("requested_by"))) throw new WorkflowViolation("self_approval_denied");
+   boolean alone = a.actor().equals(r.get("requested_by"));
+   if (alone && !oneMayDecide(a)) throw new WorkflowViolation("self_approval_denied");
    UUID requestId = (UUID) r.get("request_id");
    if (approve) {
     String status = flag(r, "approval_required") ? "SUBMITTED" : "APPROVED";
@@ -918,6 +932,7 @@ public final class StockRequestService {
     event(a, requestId, "HEAD_APPROVED", "HEAD_APPROVAL", status, why, req.commandId());
     claimCommand(a, req.commandId(), hash, no, "HEAD_APPROVED");
     audit(a, "STOCK_REQUEST_HEAD_APPROVED", "HEAD_APPROVAL", status, req.commandId(), no, hash);
+    if (alone) auditRow(a, "STOCK_REQUEST_HEAD_APPROVED_WITHOUT_SECOND_PERSON", "HEAD_APPROVAL", status, req.commandId(), no, "one-person|" + hash);
    } else {
     if (jdbc.update("UPDATE medicuria_operations.stock_requests SET status='REJECTED',rejected_by=?,rejected_at=clock_timestamp(),"
       + "rejection_reason=?,version=version+1,updated_at=clock_timestamp() WHERE request_id=? AND version=?",
@@ -925,6 +940,7 @@ public final class StockRequestService {
     event(a, requestId, "HEAD_REJECTED", "HEAD_APPROVAL", "REJECTED", why, req.commandId());
     claimCommand(a, req.commandId(), hash, no, "HEAD_REJECTED");
     audit(a, "STOCK_REQUEST_HEAD_REJECTED", "HEAD_APPROVAL", "REJECTED", req.commandId(), no, hash);
+    if (alone) auditRow(a, "STOCK_REQUEST_HEAD_REJECTED_WITHOUT_SECOND_PERSON", "HEAD_APPROVAL", "REJECTED", req.commandId(), no, "one-person|" + hash);
     tellAsker(a, r, no, false, why, req.commandId());
    }
    return view(a, no, officeCaller(a));
@@ -1008,7 +1024,7 @@ public final class StockRequestService {
  }
 
  // ---------------------------------------------------------------- stock office writes
- private static final String SHORT_SQL = "SELECT s.enquiry_id::text AS \"enquiryId\",r.request_no AS \"requestNo\",r.unit_code AS \"unitCode\","
+ private static final String SHORT_SQL = "SELECT s.enquiry_id::text AS \"enquiryId\"," + SecondPerson.own("s", SecondPerson.REQUEST) + "r.request_no AS \"requestNo\",r.unit_code AS \"unitCode\","
    + "s.line_no AS \"lineNo\",s.stock_item_id::text AS \"stockItemId\",l.sku,l.title,l.unit,s.lot_code AS lot,s.bin_code AS bin,"
    + "s.issue_ref AS \"issueRef\",s.quantity_issued AS \"quantityIssued\",s.quantity_missing AS \"quantityMissing\",s.reason,s.state,"
    + "s.reported_by::text AS \"reportedBy\",s.reported_at::text AS \"reportedAt\",s.closed_by::text AS \"closedBy\","
@@ -1024,7 +1040,7 @@ public final class StockRequestService {
     a.cell(), a.facility(), limit, offset));
  }
  public record CloseEnquiryRequest(String finding, UUID commandId) {}
- /** Drawn "Close enquiry": what was found, by a person other than the one who reported it. Same permission as deciding an adjustment. */
+ /** Drawn "Close enquiry": what was found, by a person other than the one who reported it (or the same one, stock_request_needs_second_person = 0). Same permission as deciding an adjustment. */
  public Map<String, Object> closeShortDelivery(OperationWorkflow.Actor a, UUID enquiryId, CloseEnquiryRequest req) {
   a.require("m22:adjust");
   if (enquiryId == null || req == null) throw new WorkflowViolation("invalid_stock_request");
@@ -1039,11 +1055,13 @@ public final class StockRequestService {
    String no = (String) rows.getFirst().get("request_no");
    if (replayNo(a, req.commandId(), hash) == null) {
     if (!"OPEN".equals(rows.getFirst().get("state"))) throw new WorkflowViolation("invalid_transition");
-    if (a.actor().equals(rows.getFirst().get("reported_by"))) throw new WorkflowViolation("self_approval_denied");
+    boolean alone = a.actor().equals(rows.getFirst().get("reported_by"));
+    if (alone && !oneMayDecide(a)) throw new WorkflowViolation("self_approval_denied");
     jdbc.update("UPDATE medicuria_operations.stock_request_short_deliveries SET state='CLOSED',closed_by=?,closed_at=clock_timestamp(),finding=? "
       + "WHERE enquiry_id=?", a.actor(), finding, enquiryId);
     claimCommand(a, req.commandId(), hash, no, "SHORT_DELIVERY_CLOSED");
     audit(a, "STOCK_SHORT_DELIVERY_CLOSED", "OPEN", "CLOSED", req.commandId(), no, hash);
+    if (alone) auditRow(a, "STOCK_SHORT_DELIVERY_CLOSED_WITHOUT_SECOND_PERSON", "OPEN", "CLOSED", req.commandId(), no, "one-person|" + hash);
    }
    return jdbc.queryForMap(SHORT_SQL + "AND s.enquiry_id=?", a.cell(), a.facility(), enquiryId);
   });
@@ -1126,7 +1144,8 @@ public final class StockRequestService {
    if (replay != null) return view(a, no, true);
    if (!"SUBMITTED".equals(r.get("status"))) throw new WorkflowViolation("invalid_transition");
    if (num(r.get("version")) != req.expectedVersion()) throw new WorkflowViolation("stale_version");
-   if (a.actor().equals(r.get("requested_by"))) throw new WorkflowViolation("self_approval_denied");
+   boolean alone = a.actor().equals(r.get("requested_by"));
+   if (alone && !oneMayDecide(a)) throw new WorkflowViolation("self_approval_denied");
    UUID requestId = (UUID) r.get("request_id");
    long approvedTotal = 0;
    for (var l : loadLines(requestId)) {
@@ -1150,6 +1169,7 @@ public final class StockRequestService {
    event(a, requestId, "APPROVED", "SUBMITTED", "APPROVED", whole, req.commandId());
    claimCommand(a, req.commandId(), hash, no, "APPROVED");
    audit(a, "STOCK_REQUEST_APPROVED", "SUBMITTED", "APPROVED", req.commandId(), no, hash);
+   if (alone) auditRow(a, "STOCK_REQUEST_APPROVED_WITHOUT_SECOND_PERSON", "SUBMITTED", "APPROVED", req.commandId(), no, "one-person|" + hash);
    tellAsker(a, r, no, true, whole, req.commandId());
    return view(a, no, true);
   });
@@ -1158,7 +1178,7 @@ public final class StockRequestService {
  private void tellAsker(OperationWorkflow.Actor a, Map<String, Object> request, String no, boolean approved, String note, UUID commandId) {
   DecisionNotices.tell(messages, a, "M22", commandId, (UUID) request.get("requested_by"), approved, "Stock request / Demande de stock " + no, note);
  }
- /** The stock office rejects a request with a reason. Needs m22:approve; never on their own request. */
+ /** The stock office rejects a request with a reason. Needs m22:approve; on their own request only where the hospital allows it (stock_request_needs_second_person = 0). */
  public Map<String, Object> rejectRequest(OperationWorkflow.Actor a, String requestNo, RejectRequest req) {
   a.require("m22:approve");
   String no = requestNo(requestNo);
@@ -1173,7 +1193,8 @@ public final class StockRequestService {
    if (replay != null) return view(a, no, true);
    if (!"SUBMITTED".equals(r.get("status"))) throw new WorkflowViolation("invalid_transition");
    if (num(r.get("version")) != req.expectedVersion()) throw new WorkflowViolation("stale_version");
-   if (a.actor().equals(r.get("requested_by"))) throw new WorkflowViolation("self_approval_denied");
+   boolean alone = a.actor().equals(r.get("requested_by"));
+   if (alone && !oneMayDecide(a)) throw new WorkflowViolation("self_approval_denied");
    UUID requestId = (UUID) r.get("request_id");
    if (jdbc.update("UPDATE medicuria_operations.stock_requests SET status='REJECTED',rejected_by=?,rejected_at=clock_timestamp(),"
      + "rejection_reason=?,version=version+1,updated_at=clock_timestamp() WHERE request_id=? AND version=?",
@@ -1181,6 +1202,7 @@ public final class StockRequestService {
    event(a, requestId, "REJECTED", "SUBMITTED", "REJECTED", why, req.commandId());
    claimCommand(a, req.commandId(), hash, no, "REJECTED");
    audit(a, "STOCK_REQUEST_REJECTED", "SUBMITTED", "REJECTED", req.commandId(), no, hash);
+   if (alone) auditRow(a, "STOCK_REQUEST_REJECTED_WITHOUT_SECOND_PERSON", "SUBMITTED", "REJECTED", req.commandId(), no, "one-person|" + hash);
    tellAsker(a, r, no, false, why, req.commandId());
    return view(a, no, true);
   });

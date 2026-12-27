@@ -25,11 +25,14 @@ import {useCallback,useEffect,useRef,useState,type ReactNode} from "react";
 import {ArrowLeft,ArrowRight,Check,Clock,HelpCircle,Pencil,Phone,Pill,Play,RefreshCw,ScanLine,Send,SquareUser,TriangleAlert,UserCheck,Users,X} from "lucide-react";
 import {WordIcon} from "../ui/WordIcon";
 import {intentIds,keptCommands,uuidV4} from "../../lib/uuid";
+import {useModuleOn} from "../../lib/app-shell/viewer-access";
 import {csrfHeader} from "../../lib/clinical-bff";
 import {serverMessage} from "../../lib/clinical/server-message";
 import {DOCTOR_REPORT_TEXT,doseIsReported} from "./nurse-doctor-report";
 import {NurseSheetButton} from "./NursePrintSheet";
 import {medicationCall} from "../../lib/dose-administration/client";
+import {routeUse as routeUseOf} from "../../lib/dose-administration/route-use.mjs";
+import {missingWords} from "../dose-administration/missing-details";
 import {medicationCall as orderCall} from "../../lib/medication/client";
 import {nursingCall} from "../../lib/nursing/client";
 import {allergyCall} from "../../lib/allergies/client";
@@ -48,7 +51,7 @@ import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import {DateInput} from "../ui/DateInput";
 import {givenDay} from "../../lib/dose-administration/given-day.mjs";
 import {facilityDayOf,facilityInstant,facilityToday,showDate,showTime,useFacilityProfile} from "../../lib/facility-profile";
-import {CriticalAlert,CriticalAlerts,StateMessage,confirmAccessible,facilityInputToIso,type AllergyState} from "../dashboards/kit";
+import {CheckField,CriticalAlert,CriticalAlerts,StateMessage,confirmAccessible,facilityInputToIso,type AllergyState} from "../dashboards/kit";
 import {SubstancePicker,type Substance} from "../allergies/SubstancePicker";
 import {errorText} from "../dose-administration/dose-administration-i18n";
 import {WardStockUse} from "./WardStockUse";
@@ -85,19 +88,13 @@ const noAnswer=(status:number,code:string)=>(status===0||status>=500)&&refusalKi
 /** Answers that say nothing about the dose itself (no connection, a busy service, an amount typed wrongly): the nurse may simply press again. */
 const TRY_AGAIN=/^(offline|aborted|wrong_dose|given_in_future|given_before_prescription|invalid_\w+|lock_timeout|request_failed|medication_\w*(unavailable|error|too_large))$/;
 /** Which drawn fields a route needs, from its code: a drip or vein, another injection, neither, or not known (then the fields are offered, not required). */
-const routeUse=(route:string|null|undefined):"VEIN"|"INJECTION"|"NONE"|"UNKNOWN"=>{
- const c=codeOf(route).toUpperCase();
- if(/^(IV($|[^A-Z])|INTRAVEN|47625008$)/.test(c))return "VEIN";
- if(/^((IM|SC|ID|IO)($|[^A-Z])|INTRAMUSC|SUBCUT|INTRADERM|PARENTER|78421000$|34206005$|372464004$)/.test(c))return "INJECTION";
- if(/^((PO|PR|SL|NG|TD)($|[^A-Z])|ORALE?|BY_MOUTH|RECT|TOPIC|INHAL|NEBUL|SUBLING|BUCC|NASAL|OPHTH|OTIC|VAGIN|TRANSDERM|26643006$)/.test(c))return "NONE";
- return "UNKNOWN";
-};
+const routeUse=(route:string|null|undefined)=>routeUseOf(codeOf(route));
 /** Drawn "month/year" (06/2027) to the contract's YYYY-MM, or "" when it is not one. */
 const expiryOf=(v:string)=>{const m=/^(0[1-9]|1[0-2])\/(20\d\d)$/.exec(v.trim());return m?m[2]+"-"+m[1]:"";};
 const showExpiry=(v:string)=>{const m=/^(\d{4})-(\d{2})(?:-(\d{2}))?$/.exec(v);return m?(m[3]?m[3]+"/":"")+m[2]+"/"+m[1]:v;};
 /** The next time the hospital clock shows HH:MM, for a review by the doctor. */
 const nextAt=(hhmm:string)=>{const iso=todayAt(hhmm),at=iso?Date.parse(iso):NaN;return Number.isFinite(at)?new Date(at<Date.now()?at+86400000:at).toISOString().replace(/\.\d{3}Z$/,"Z"):"";};
-const EMPTY_FORM={amt:"",tm:"",day:"",dayMine:"",lot:"",exp:"",site:"",rate:"",pain:"",lr:"",wid:"",waste:"",com:"",sup:"HOSPITAL",why:"",tryAt:"",det:"",esc:"",rev:"",hold:""};
+const EMPTY_FORM={amt:"",tm:"",day:"",dayMine:"",lot:"",exp:"",site:"",rate:"",pain:"",lr:"",wid:"",waste:"",com:"",sup:"HOSPITAL",why:"",tryAt:"",det:"",esc:"",rev:"",hold:"",nk:"",nkr:""};
 const newCommand=()=>uuidV4().toLowerCase();
 const codeOf=(v:string|null|undefined)=>v?(v.includes(" | ")?v.slice(v.lastIndexOf(" | ")+3):v):"";
 const coded=(v:string|null|undefined)=>{if(!v)return undefined;const i=v.indexOf(" | ");return i>0?{system:v.slice(0,i),code:v.slice(i+3)}:undefined;};
@@ -113,7 +110,7 @@ const nearestDay=(hhmm:string,due:string|null|undefined)=>givenDay(hhmm,due,Date
  * the check for this patient and this version of the order. A repeated press sends the same command, so a lost reply never records a dose twice.
  */
 export function NurseMedicationRound(){
- useFacilityProfile();
+ useFacilityProfile();const messages=useModuleOn("M37");
  const [lang]=useShellLanguage();const t=useCallback((k:MedKey)=>MED_ROUND_TEXT[lang as Lang][k],[lang]);
  const staff=useStaffDirectory();
  const staffName=(ref:unknown)=>typeof ref==="string"?staff.find(ref)?.displayName??t("unknown"):"—";
@@ -381,10 +378,13 @@ export function NurseMedicationRound(){
   if(Date.parse(occurred(d))>Date.now())return toast(t("denied")+failText("given_in_future"));
   const expiry=expiryOf(form.exp);
   // The hospital decides whether batch and expiry must be written (medication.dose_batch_and_expiry). What is written must be readable and not past.
-  if((batchAsked&&!form.lot.trim())||(!expiry&&(batchAsked||form.exp.trim())))return toast(t("tBatch"));
+  // "Not known" with its reason (label torn, brought by the family): the dose is recorded and the ward manager sees what is missing.
+  const unknown=!!form.nk;
+  if(unknown&&form.nkr.trim().length<3)return toast(t("tNotKnown"));
+  if((!unknown&&batchAsked&&!form.lot.trim())||(!expiry&&((!unknown&&batchAsked)||form.exp.trim())))return toast(t("tBatch"));
   if(expiry&&expiry<facilityToday().slice(0,7))return toast(t("tExpired"));
   const site=sitesFor(d).find(s=>s.code===form.site);
-  if(!site&&routeUse(d.route)!=="UNKNOWN"&&sitesFor(d).length)return toast(t("tSite"));
+  if(!unknown&&!site&&routeUse(d.route)!=="UNKNOWN"&&sitesFor(d).length)return toast(t("tSite"));
   if(d.scheduledAt===null&&form.pain==="")return toast(t("tPain"));
   if(isLate(d)&&!form.lr)return toast(t("tLate"));
   const c=await check(d);if(moved())return toast(t("tOtherPatient"));if(!c){clearPin();return;}
@@ -394,7 +394,7 @@ export function NurseMedicationRound(){
    medication:coded(d.medication),doseValue:form.amt.trim(),unit:coded(d.unit),route:coded(d.route),...(site?{site:{system:site.system,code:site.code}}:{}),occurredAt:occurred(d),entryMode:isLate(d)?"LATE":"REALTIME",
    ...(isLate(d)?{lateReasonCode:form.lr}:{}),...(attestation?{witnessAttestationId:attestation}:{}),
    suppliedBy:form.sup,...(form.lot.trim()?{batchNumber:form.lot.trim()}:{}),...(expiry?{productExpiry:expiry}:{}),...(form.rate.trim()?{rate:form.rate.trim()}:{}),...(form.pain!==""?{painScore:Number(form.pain)}:{}),
-   ...(form.waste.trim()?{wastedAmount:form.waste.trim()}:{}),...(form.com.trim()?{comment:form.com.trim()}:{})});
+   ...(form.waste.trim()?{wastedAmount:form.waste.trim()}:{}),...(form.com.trim()?{comment:form.com.trim()}:{}),detailsAsked:true,...(unknown?{notKnownReason:form.nkr.trim()}:{})});
   if(!r.ok&&r.lost)return askAgain(d);
   if(!r.ok){if(r.code==="check_expired"||r.code==="stale_revision")forgetCheck(d.doseId);if(r.code==="late_entry_required")setLateAsked(d.doseId);return toast(t("denied")+failText(r.code));}
   setGiven(g=>({...g,[d.doseId]:form.tm}));saved(t("tRecorded"));if(cur&&!moved()){setOpen("");void loadMar(cur);}
@@ -461,7 +461,7 @@ export function NurseMedicationRound(){
  const [askOpen,setAskOpen]=useState<string|null>(null); // dose id with the question form open
  const [askTo,setAskTo]=useState(""),[askQuestion,setAskQuestion]=useState(""),[askAbout,setAskAbout]=useState("");
  const askKey=useRef<{k:string;id:string}|null>(null);
- const openAsk=(d:Dose)=>{setAskOpen(open=>open===d.doseId?null:d.doseId);setAskTo("");setAskQuestion("");setAskAbout(`${name(cur??"")} · ${d.medicationDisplay??codeOf(d.medication)}`);};
+ const openAsk=(d:Dose)=>{if(!messages){toast(lang==="fr"?"La messagerie est désactivée dans cet hôpital : appelez.":"Messages are switched off at this hospital: please call.");return;}setAskOpen(open=>open===d.doseId?null:d.doseId);setAskTo("");setAskQuestion("");setAskAbout(`${name(cur??"")} · ${d.medicationDisplay??codeOf(d.medication)}`);};
  const sendAsk=async()=>{
   if(!askTo||!staff.entries.some(e=>e.userRef===askTo))return toast(t("askChooseTo"));
   if(!askQuestion.trim())return toast(t("askWriteQuestion"));
@@ -613,6 +613,10 @@ export function NurseMedicationRound(){
      {sites.length>0&&field("mr-site",t("site"),<select className={css.in} id="mr-site" value={form.site} onChange={e=>up("site")(e.target.value)}><option value="">{t("chooseSite")}</option>{sites.map(s=><option key={s.code} value={s.code}>{s[lang as Lang]}</option>)}</select>)}
      {drip&&typed("mr-rate",t("rate"),"rate",60)}
     </div>}
+    {(batchAsked||sites.length>0)&&<div className={css.row}>
+     <CheckField id="mr-nk" lang={lang as Lang} label={t("notKnown")} checked={!!form.nk} onChange={v=>up("nk")(v?"yes":"")}/>
+     {!!form.nk&&typed("mr-nkr",t("notKnownWhy"),"nkr",200)}
+    </div>}
     {d.scheduledAt===null&&<div className={css.row}>{field("mr-pain",t("pain"),<select className={css.in} id="mr-pain" value={form.pain} onChange={e=>up("pain")(e.target.value)}><option value="">{t("choose")}</option>{Array.from({length:11},(_,n)=><option key={n} value={String(n)}>{n}</option>)}</select>)}</div>}
     {isLate(d)&&<div className={css.row}>{reasonSelect("mr-lr",t("late"),form.lr,up("lr"),pick.data?.reasonCodes.LATE)}</div>}
     {needsSecond(d)&&<>
@@ -654,6 +658,7 @@ export function NurseMedicationRound(){
    return <>
     {facts([[t("result"),r.givenLate===true?t("givenLate"):out==="ADMINISTERED"?t("given"):t("notGiven")],[t("time"),typeof r.occurredAt==="string"?lastGiven(r.occurredAt):"—"],[t("by"),staffName(r.actorId)],
      ...kept.filter(([,v])=>has(v)).map(([k,v])=>[k,String(v)] as [string,ReactNode])])}
+    {missingWords(r,lang as Lang)&&<p className={css.note} role="note"><TriangleAlert aria-hidden="true"/> {missingWords(r,lang as Lang)}</p>}
     {h.corrections.map((c,i)=><div key={i} className={css.note}><small className={css.small}>{t("corrections")} · {typeof c.recordedAt==="string"?showTime(c.recordedAt,{part:"time"}):""} · {staffName(c.actorId)}</small>{t(("kind_"+String(c.kind)) as MedKey)??String(c.kind)} — {labelOf(String(c.reasonCode??""))}</div>)}
     {/* The pharmacy has not handed this medicine over: the dose came from the ward's stock, which goes down here. */}
     {out==="ADMINISTERED"&&phOf(d)&&r.suppliedBy!=="FAMILY"&&d.orderId&&<WardStockUse doseId={d.doseId} orderId={d.orderId} lang={lang as Lang}/>}

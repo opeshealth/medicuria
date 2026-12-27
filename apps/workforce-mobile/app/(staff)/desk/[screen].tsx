@@ -12,7 +12,7 @@ import { useOpenDrawn } from '../../../src/drawn/useOpenDrawn';
 import { Register20Page, isRegister20, reg20Title } from '../../../src/drawn/register20';
 import { ScreenBody } from '../../../src/drawn/ScreenBody';
 import { KioskGuard } from '../../../src/drawn/KioskGuard';
-import { pageAllowed, useWho } from '../../../src/drawn/access';
+import { pageAllowed, switchedOff, useWho } from '../../../src/drawn/access';
 import { useCtx } from '../../../src/drawn/useCtx';
 import { wireOf } from '../../../src/drawn/wire';
 import { useA11y } from '../../../src/a11y/A11yProvider';
@@ -32,7 +32,7 @@ export default function DrawnScreenPage() {
   const back = () => (router.canGoBack() ? router.back() : home());
   const bar = <PageBar onBack={back} onHome={home} />;
 
-  if (ctx && !pageAllowed(ctx.desk, id, held)) return <Screen><Stack.Screen options={{ title: '' }} />{bar}<NotYourJob /></Screen>;
+  if (ctx && !pageAllowed(ctx.desk, id, held)) return <Screen><Stack.Screen options={{ title: '' }} />{bar}<NotYourJob off={switchedOff(ctx.desk, id)} /></Screen>;
   if (ctx && isRegister20(id)) {
     return <Screen avoidKeyboard><Stack.Screen options={{ title: reg20Title(id, ctx.lang) }} />{bar}<Register20Page id={id} /></Screen>;
   }

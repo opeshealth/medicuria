@@ -330,6 +330,9 @@ test('every page follows the hospital’s zone once it is read; a failed or wron
     hospital({ [path]: { configured: true, timeZone: 'Nowhere/Never' } }); await refreshHospitalZone(); assert.equal(wireZone(), 'Africa/Douala');
     hospital({ [path]: { configured: true, timeZone: 'Africa/Nairobi' } }); await refreshHospitalZone(); assert.equal(wireZone(), 'Africa/Nairobi');
     const calls = hospital({}); await refreshHospitalZone(); assert.equal(calls.length, 0);
+    // Changed on the settings page: followed after a minute, without a restart.
+    const now = Date.now; Date.now = () => now() + 61_000;
+    try { hospital({ [path]: { configured: true, timeZone: 'Africa/Lagos' } }); await refreshHospitalZone(); assert.equal(wireZone(), 'Africa/Lagos'); } finally { Date.now = now; }
   } finally { setWireZone('Africa/Douala'); }
 });
 
@@ -417,6 +420,11 @@ test('a certificate that was renewed leaves the list of those that expire, and i
   assert.deepEqual((await SCREENS['w-expiring-certificates'].list.load(ctx('hr'))).map((r) => r.id), ['b']);
   assert.deepEqual((await HOME.hr(ctx('hr'))).map((l) => l.count), [1]);
 });
+test('how many days ahead a certificate counts as ending is the hospital\u2019s setting, not a number of the phone', async () => {
+  const asked = [], credentials = (q) => { if (q.query.expiringWithinDays) asked.push(q.query.expiringWithinDays); return page([]); };
+  hospital({ 'GET hr/hr/facility-settings': { settings: [{ key: 'hr_expiry_warning_days', value: 20 }] }, 'GET hr/hr/credentials': credentials });
+  await SCREENS['w-expiring-certificates'].list.load(ctx('hr')); assert.deepEqual(asked, ['20']);
+});
 test('pay changes, settlements, grades and declarations reach those who may approve them, outside the payroll desk', async () => {
   const none = page([]), one = (x) => page([{ id: 'z', ...NAME, version: 2, ...x }]);
   hospital({ ...PAYQ, ...Object.fromEntries(['leave-requests', 'changes', 'contracts', 'leavings', 'rosters', 'runs'].map((k) => [`GET hr/hr/${k}`, none])), 'GET hr/hr/profile-reviews': {}, 'GET hr/hr/staff-figures': [403, {}], 'GET hr/hr/on-duty/now': [403, {}],
@@ -479,7 +487,7 @@ test('the words about a month already calculated say how the change can still co
 test('a refused date says what is wrong with it, not that another change exists', async () => {
   const { refusalFor } = await app('src/drawn/wire/office/base.ts'); const { ApiError } = await app('src/api/client.ts');
   const say = (detail) => refusalFor(new ApiError(409, 'x', { error: 'effective_date_conflict', details: detail ? [detail] : [] }));
-  assert.match(say('TOO_FAR_AHEAD'), /one year.*\|.*un an/); assert.match(say('BEFORE_HIRE'), /start.*\|.*début/); assert.match(say('BEFORE_LAST_CHANGE'), /earlier.*\|.*précède/);
+  assert.match(say('TOO_FAR_AHEAD'), /than your hospital allows.*\|.*votre hôpital/); assert.match(say('BEFORE_HIRE'), /start.*\|.*début/); assert.match(say('BEFORE_LAST_CHANGE'), /earlier.*\|.*précède/);
   assert.match(say('REHIRE_NOT_AFTER_TERMINATION'), /after.*\|.*après/); assert.match(say(), /^Check the date/);
 });
 

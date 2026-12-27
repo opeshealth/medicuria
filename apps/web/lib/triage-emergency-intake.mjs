@@ -6,6 +6,8 @@
 import {csrfMatches} from "./clinical-csrf.mjs";
 import {admission,safeFetch,validUuid,reject,ok} from "./clinical-cell.mjs";
 export const ARRIVAL_MODES=Object.freeze(["WALK_IN","AMBULANCE","APPOINTMENT","REFERRAL","TRANSFER","PRIVATE_VEHICLE","POLICE","OTHER"]);
+/** A way of arriving: one above, or one the hospital added in the control panel. The service asks the hospital's settings whether it is used. */
+const wayOfArriving=v=>typeof v==="string"&&/^[A-Za-z0-9][A-Za-z0-9 _./-]{0,39}$/.test(v);
 export const BIRTH_INFORMATION=Object.freeze(["KNOWN","ESTIMATED_AGE","UNKNOWN"]);
 // language is optional, as in EmergencyIntakeHttpHandler: the drawn arrival form has no patient-language field (absent = not recorded).
 const required=["arrivalMode","birthInformation","commandId"];
@@ -29,7 +31,7 @@ export function parseKnownEmergencyIntake(v){
  const keys=Object.keys(v);
  if(!KNOWN_REQUIRED.every(k=>keys.includes(k))||!keys.every(k=>KNOWN_REQUIRED.includes(k)||KNOWN_OPTIONAL.includes(k)))return null;
  if(![v.commandId,v.caseId,v.patientId].every(x=>validUuid(x)&&x===x.toLowerCase()))return null;
- if(!ARRIVAL_MODES.includes(v.arrivalMode))return null;
+ if(!wayOfArriving(v.arrivalMode))return null;
  const out={commandId:v.commandId,arrivalMode:v.arrivalMode,patientId:v.patientId,caseId:v.caseId};
  return companion(v,out)?Object.freeze(out):null;
 }
@@ -49,7 +51,7 @@ export function parseEmergencyIntake(v){
  const keys=Object.keys(v);
  if(!required.every(k=>keys.includes(k))||!keys.every(k=>required.includes(k)||optional.includes(k)))return null;
  if(!validUuid(v.commandId)||v.commandId!==v.commandId.toLowerCase())return null;
- if(!ARRIVAL_MODES.includes(v.arrivalMode)||!BIRTH_INFORMATION.includes(v.birthInformation))return null;
+ if(!wayOfArriving(v.arrivalMode)||!BIRTH_INFORMATION.includes(v.birthInformation))return null;
  if("language" in v&&v.language!=="en"&&v.language!=="fr")return null;
  const out={commandId:v.commandId,arrivalMode:v.arrivalMode,birthInformation:v.birthInformation};
  if("language" in v)out.language=v.language;

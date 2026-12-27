@@ -5,7 +5,9 @@
  */
 import designed from "./role-nav.json" with {type:"json"};
 import jobs from "./job-nav.json" with {type:"json"};
-const roleNav={...designed,roles:{...designed.roles,...jobs.roles},personas:{...designed.personas,...jobs.personas},homes:{...designed.homes,...jobs.homes},like:jobs.like??{}};
+// The demo sign-ins for hospital titles use the menu of the account they copy.
+import titles from "../demo-title-cards.json" with {type:"json"};
+const roleNav={...designed,roles:{...designed.roles,...jobs.roles},personas:{...designed.personas,...jobs.personas,...Object.fromEntries(titles.map(card=>[card.persona,card.menu]))},homes:{...designed.homes,...jobs.homes},like:jobs.like??{}};
 export default roleNav;
 /** The designed profile whose dashboard this profile uses (itself unless it is a job menu). */
 export function dashboardProfile(profile){return typeof profile==="string"&&Object.hasOwn(roleNav.like,profile)?roleNav.like[profile]:profile??null;}

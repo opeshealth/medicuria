@@ -75,6 +75,8 @@ public final class NursingTaskReminders {
    int hours=alertHours!=null?alertHours:(Integer)view(c,a).get("overdueAlertHours");
    NursingDb.exec(c,"INSERT INTO nursing_task_reminder_settings(tenant_id,facility_id,version,command_id,lead_minutes,overdue_alert_hours,reason_code,changed_by,changed_at) VALUES(?,?,?,?,?,?,?,?,?)",
     a.tenantId(),a.facilityId(),version,command,lead,hours,reasonCode,a.actorId(),now);
+   // Audit row in this transaction; the values, the ones before them and the reason stay in the versions of the setting, found by the command id.
+   NursingDb.audit(c,a,"nursing_task_reminder_settings",a.facilityId(),"nursing_task.reminder_settings_changed",command,authRef);
    return new Outcome(false,version);
   });
  }

@@ -326,11 +326,14 @@ public final class M14CssdService {
    jdbc.update("UPDATE "+S+"m14_cssd_cycles SET state='CHECK',temperature_c=?,pressure_bar=?,holding_minutes=?,indicator=?,values_by=?,values_at=clock_timestamp(),version=version+1 "+
     "WHERE cell_id=? AND facility_id=? AND cycle_id=?",t,p,h,ind,a.actor(),a.cell(),a.facility(),cycleId);
    theatre.audit(a,b.get("commandId"),null,"cycle:"+cycleId,"CSSD_CYCLE_VALUES_RECORDED","RUNNING","CHECK",ver(c)+1,req);
-   theatre.tell(a,theatre.onShift(a,"m14:intraop","m14:readiness"),"Load waiting for release / Charge à libérer","Cycle "+c.get("code")+": another person releases it. / Cycle "+c.get("code")+" : une autre personne le libère.");
+   theatre.tell(a,theatre.onShift(a,"m14:intraop","m14:readiness"),"Load waiting for release / Charge à libérer",oneMayRelease(a)?"Cycle "+c.get("code")+" waits to be released. / Cycle "+c.get("code")+" : à libérer."
+    :"Cycle "+c.get("code")+": another person releases it. / Cycle "+c.get("code")+" : une autre personne le libère.");
    return Map.of("cycleId",cycleId.toString(),"state","CHECK","version",ver(c)+1);
   });
  }
- /** Release or fail, by a person other than the one who started the cycle. FAIL holds every set of the load and sends it back to cleaning. */
+ /** The hospital's choice (cssd_release_needs_second_person = 0): the person who started the cycle may also decide. PostgreSQL reads the same setting (V1673). */
+ private boolean oneMayRelease(Actor a){return FacilitySettings.number(jdbc,a.cell(),a.facility(),MODULE,"cssd_release_needs_second_person")==0;}
+ /** Release or fail, by a person other than the one who started the cycle unless the hospital lets one person do both. FAIL holds every set of the load and sends it back to cleaning. */
  public Map<String,Object> decideCycle(Actor a,UUID cycleId,Map<String,Object> b){
   requireRecorder(a);
   String decision=M14CssdRules.oneOf(b.get("decision"),Set.of("RELEASE","FAIL"),"invalid_decision");
@@ -340,7 +343,8 @@ public final class M14CssdService {
    bindActor(a);
    var c=lockCycle(a,cycleId);
    if(!"CHECK".equals(c.get("state")))throw new WorkflowViolation("m14_cssd_invalid_cycle_transition");
-   if(a.actor().equals(c.get("started_by")))throw new WorkflowViolation("m14_cssd_second_person_required");
+   boolean alone=a.actor().equals(c.get("started_by"));
+   if(alone&&!oneMayRelease(a))throw new WorkflowViolation("m14_cssd_second_person_required");
    boolean release="RELEASE".equals(decision);
    if(release&&!"PASS".equals(c.get("indicator")))throw new WorkflowViolation("m14_cssd_indicator_failed");
    String to=release?"RELEASED":"FAILED";
@@ -353,6 +357,7 @@ public final class M14CssdService {
     setEvent(a,s,release?"STERILE":"FAILED","LOADED",release?"STERILE":"DIRTY",null,cycleId,note);
    }
    theatre.audit(a,b.get("commandId"),null,"cycle:"+cycleId,release?"CSSD_CYCLE_RELEASED":"CSSD_CYCLE_FAILED","CHECK",to,ver(c)+1,req);
+   if(alone)theatre.audit(a,b.get("commandId"),null,"cycle:"+cycleId,"CSSD_CYCLE_DECIDED_WITHOUT_SECOND_PERSON","CHECK",to,ver(c)+1,req);
    return Map.of("cycleId",cycleId.toString(),"state",to,"version",ver(c)+1);
   });
  }

@@ -49,7 +49,8 @@ class PortalPgIntegrationTest {
   try(Connection c=administrator.getConnection();Statement s=c.createStatement()){
    for(String f:new String[]{"V110__m18_portal_accounts_proxy_grants.sql","V111__m18_portal_transition_guards.sql",
      "V112__m18_portal_rls_grants.sql","V319__m18_portal_settings_installer_steps.sql","V562__m18_deceased_patient_closes_access.sql",
-     "V1572__m18_one_person_opens_an_account.sql"})s.execute(Files.readString(Path.of("db","migration",f)));
+     "V1572__m18_one_person_opens_an_account.sql","V1573__m18_portal_settings_by_one_person_is_a_setting.sql",
+     "V1574__m18_result_and_correction_by_one_person_is_a_setting.sql","V1575__m18_access_by_one_person_is_a_setting.sql"})s.execute(Files.readString(Path.of("db","migration",f)));
   }
   runtime=ds("medicuria_portal_runtime","m18-ci-only");
   store=storeAt(Clock.systemUTC());
@@ -85,9 +86,10 @@ class PortalPgIntegrationTest {
  }
 
  /** The hospital's own choice, as an approved change leaves it. */
- private void onePerson(boolean value){
+ private void onePerson(boolean value){decided("m18.onePersonOpensAccount",value);}
+ private void decided(String setting,boolean value){
   admin.update("INSERT INTO medicuria_portal.setting_changes(id,cell_id,facility_id,setting_key,value_json,reason,status,requested_by,decided_by,decided_at) "+
-   "VALUES(?,?,?,'m18.onePersonOpensAccount',?::jsonb,'Decided by the hospital','APPLIED',?,?,clock_timestamp())",UUID.randomUUID(),CELL,FAC,String.valueOf(value),A,B);
+   "VALUES(?,?,?,?,?::jsonb,'Decided by the hospital','APPLIED',?,?,clock_timestamp())",UUID.randomUUID(),CELL,FAC,setting,String.valueOf(value),A,B);
  }
  @Test void oneRecordsOfficerOpensAnAccountButNeverWithoutTheIdentityCheck(){
   UUID id=rid(store.invite(who(A),key(),new Invite(PATIENT)));
@@ -100,7 +102,7 @@ class PortalPgIntegrationTest {
  @Test void theDatabaseKeepsTheHospitalsChoiceWhateverTheServiceSends(){
   UUID id=rid(store.invite(who(A),key(),new Invite(PATIENT)));
   onePerson(false);
-  assertEquals(Map.of("onePerson",false),store.openingRule(who(A)));
+  assertEquals(Map.of("onePerson",false,"onePersonDecidesAccess",false,"onePersonAnswers",false),store.openingRule(who(A)));
   assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_portal.accounts SET status='VERIFIED',verified_by=inviter_id,"+
    "identity_evidence_ref='IDENTITY-X',verify_alone_allowed=true,version=version+1 WHERE id=?",id));
   // Checked by one person while that was allowed, opened by another after it was switched off: the earlier step stays valid.
@@ -166,6 +168,58 @@ class PortalPgIntegrationTest {
   assertEquals("invalid_transition",code(()->store.activateGrant(who(C),key(),id,new Version(4))));
   assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_portal.proxy_grants SET scopes='{OTHER_SCOPE}' WHERE id=?",id));
   assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_portal.proxy_grants SET status='ACTIVE' WHERE id=?",id));
+ }
+
+ private long audited(UUID id,String action){
+  return admin.queryForObject("SELECT count(*) FROM medicuria_portal.audit_events WHERE aggregate_id=? AND action=? AND actor_id=?",Long.class,id,action,A);
+ }
+ /** m18.accessSecondPerson off: one person reopens and gives family access, says it is not their own, and the audit names it. */
+ @Test void onePersonDecidesAnAccessOnlyWhereTheHospitalSaysSo_andNeverTheirOwn(){
+  configureDefaults();UUID proxy=activeAccount(CAREGIVER);long v=3;
+  store.suspendAccount(who(A),key(),proxy,new Reasoned(v,"POLICY_REVIEW"));
+  assertEquals("independent_checker_required",code(()->store.reinstateAccount(who(A),key(),proxy,new Version(4,true))));
+  // Nothing decided, or a forged stamp: the database keeps two people.
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_portal.accounts SET status='ACTIVE',reinstated_by=suspended_by,reinstated_after=?,"+
+   "reinstate_single_person_allowed=true,reinstate_not_own=true,suspended_by=NULL,suspend_reason=NULL,version=version+1 WHERE id=?",B,proxy));
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_portal.accounts SET status='ACTIVE',suspended_by=NULL,suspend_reason=NULL,version=version+1 WHERE id=?",proxy));
+  decided("m18.accessSecondPerson",false);
+  assertEquals("own_access_statement_required",code(()->store.reinstateAccount(who(A),key(),proxy,new Version(4))));
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_portal.accounts SET status='ACTIVE',reinstated_by=suspended_by,"+
+   "suspended_by=NULL,suspend_reason=NULL,version=version+1 WHERE id=?",proxy),"alone without the statement");
+  for(UUID own:List.of(proxy,CAREGIVER)){
+   assertEquals("own_access_denied",code(()->store.reinstateAccount(who(own),key(),proxy,new Version(4,true))));
+   assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_portal.accounts SET status='ACTIVE',reinstated_by=?,reinstate_not_own=true,"+
+    "suspended_by=NULL,suspend_reason=NULL,version=version+1 WHERE id=?",own,proxy));
+  }
+  assertEquals("ACTIVE",body(store.reinstateAccount(who(A),key(),proxy,new Version(4,true))).get("status"));
+  assertEquals(1L,audited(proxy,"ACCOUNT_REINSTATE_ONE_PERSON"));
+
+  UUID g=rid(store.createGrant(who(A),key(),draft(proxy,Instant.now().minusSeconds(5),Instant.now().plusSeconds(600),List.of("TEST_SCOPE_ONE"))));
+  assertEquals("own_access_statement_required",code(()->store.verifyGrant(who(A),key(),g,new Verification(1,"VERIFICATION-REF"))));
+  for(UUID own:List.of(PATIENT,proxy,CAREGIVER))
+   assertEquals("own_access_denied",code(()->store.verifyGrant(who(own),key(),g,new Verification(1,"VERIFICATION-REF",true))));
+  store.verifyGrant(who(A),key(),g,new Verification(1,"VERIFICATION-REF",true));
+  // Two people again: the step already done stays valid, the next one needs somebody else.
+  decided("m18.accessSecondPerson",true);
+  assertEquals("independent_checker_required",code(()->store.activateGrant(who(A),key(),g,new Version(2,true))));
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_portal.proxy_grants SET status='ACTIVE',activated_by=creator_id,"+
+   "activate_single_person_allowed=true,activate_not_own=true,version=version+1 WHERE id=?",g));
+  decided("m18.accessSecondPerson",false);
+  assertEquals("ACTIVE",body(store.activateGrant(who(A),key(),g,new Version(2,true))).get("status"));
+  assertEquals(1L,audited(g,"PROXY_VERIFY_ONE_PERSON"));assertEquals(1L,audited(g,"PROXY_ACTIVATE_ONE_PERSON"));
+ }
+ /** m18.resultsSecondPerson: results and corrections (V1574). */
+ @Test void onePersonAnswersThePatientOnlyWhereTheHospitalSaysSo(){
+  UUID rel=rid(store.requestRelease(who(A),key(),new ReleaseRequest(PATIENT,"RESULT-LAB-9")));
+  UUID cor=rid(store.openCorrection(who(A),key(),new CorrectionRequest(PATIENT,"RECORD-ALLERGY-1","STATEMENT-REF-1")));
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_portal.result_releases SET status='RELEASED',released_by=requested_by,"+
+   "single_person_allowed=true,version=version+1 WHERE id=?",rel));
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_portal.correction_requests SET status='ACCEPTED',resolved_by=opened_by,"+
+   "resolution_code='REVIEWED',resolved_at=now(),single_person_allowed=true,version=version+1 WHERE id=?",cor));
+  decided("m18.resultsSecondPerson",false);
+  assertEquals("RELEASED",body(store.approveRelease(who(A),key(),rel,new Version(1))).get("status"));
+  assertEquals("ACCEPTED",body(store.resolveCorrection(who(A),key(),cor,new Resolution(1,true,"RESOLVED_BY_REVIEW"))).get("status"));
+  assertEquals(1L,audited(rel,"RELEASE_ONE_PERSON"));assertEquals(1L,audited(cor,"ACCEPT_ONE_PERSON"));
  }
 
  @Test void accessDecisionIsTimeOfUseScopedAndReleaseGated(){
@@ -248,6 +302,9 @@ class PortalPgIntegrationTest {
    new Verification(1,"IDENTITY-EVIDENCE"))));
   assertEquals(1,store.listing(who(A),"accounts",25).size());
   assertEquals("permission_denied",code(()->store.listing(new Actor(A,CELL,FAC,Set.of("m18:account_invite")),"accounts",5)));
+  // Whoever changes the portal settings reads that list, and no list that names a patient.
+  assertNotNull(store.listing(new Actor(A,CELL,FAC,Set.of("m18:config_manage")),"config_values",50));
+  assertEquals("permission_denied",code(()->store.listing(new Actor(A,CELL,FAC,Set.of("m18:config_manage")),"accounts",5)));
   // audit + outbox written in the same transaction as the mutation, and immutable
   assertEquals(1,admin.queryForObject("SELECT count(*) FROM medicuria_portal.audit_events",Integer.class));
   assertEquals(1,admin.queryForObject("SELECT count(*) FROM medicuria_portal.outbox",Integer.class));

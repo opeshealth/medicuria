@@ -9,7 +9,9 @@ export type ReportStatus="DRAFT"|"READY"|"APPROVED"|"SUBMITTED"|"ACKNOWLEDGED"|"
 /** What is stored with a report: the flat rows it was built from, their digest, the template used and the areas read. */
 export type ReportContent={rows:FlatRow[];digest:string;template?:{key:string;version:string};areas:StatArea[];
  /** How many indicators the services could not produce, the areas that could not be read when the report was saved, and the data-quality counts read with it. */
- notCaptured?:number;missingAreas?:string[];quality?:{area:string;key:string;en:string;fr:string;count:number}[]};
+ notCaptured?:number;missingAreas?:string[];quality?:{area:string;key:string;en:string;fr:string;count:number}[];
+ /** How the patients in the wards were counted. Absent: by exact time, the only way there was. */
+ censusMethod?:string};
 export type StatReportType={key:string;en?:string;fr?:string;frequency?:string;frequencies?:string[];submissionExpected?:boolean;[extra:string]:unknown};
 export type StatReport={
  id:string;reportType:string;periodStart:string;periodEnd:string;status:ReportStatus;version:number;
@@ -179,9 +181,8 @@ export function listManualEntries(query?:{area?:string;status?:string;from?:stri
  * An account that may not read the hospital settings, or a service without them, gives no ward, so the screens still work.
  */
 export async function loadPaperWards(opts?:Opts):Promise<Result<string[]>>{
- const r=await call<unknown>("GET","facility-settings",opts);
- if(r.ok)return {ok:true,status:r.status,data:paperWardCodes(r.data)};
- return r.status===403||r.status===404?{ok:true,status:r.status,data:[]}:r;
+ const r=await call<unknown>("GET","facility-settings/counting",opts);
+ return r.ok?{ok:true,status:r.status,data:paperWardCodes(r.data)}:r;
 }
 /** What applyPaperRegisters needs for a period: the paper-register wards, the totals entered, and the failure when either could not be read. */
 export type PaperTotals={wards:string[];entries:ManualEntry[];failure:Failure|null};

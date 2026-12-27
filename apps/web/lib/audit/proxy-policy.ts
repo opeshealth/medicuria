@@ -7,9 +7,9 @@ const reviewExport=new RegExp("^exports/"+uuid+"/review$");
 const provenance=new RegExp("^subjects/"+uuid+"/provenance$");
 const rescindHold=new RegExp("^retention/holds/"+uuid+"/rescind$");
 const reviewRetention=new RegExp("^retention/reviews/"+uuid+"/review$");
-const getters=["events","exports","retention/holds","retention/reviews","provenance","record-openings","activity","activity/export","health/sources"];
+const getters=["events","exports","retention/holds","retention/reviews","provenance","record-openings","activity","activity/export","health/sources","settings"];
 /** activity/people writes nothing: it is a POST so that the list of people stays out of the address. */
-const writers=["activity/people","exports","retention/reviews","retention/holds"];
+const writers=["activity/people","exports","retention/reviews","retention/holds","settings"];
 export function safeSegments(parts:unknown):parts is string[]{
  return Array.isArray(parts)&&parts.length>=1&&parts.length<=4&&
   parts.every(x=>typeof x==="string"&&x.length>0&&x.length<=80&&
@@ -24,7 +24,8 @@ export function allowed(method:"GET"|"POST",route:string):boolean{
 const activityFilters:Record<string,RegExp>={
  from:/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/,to:/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/,
  staff:new RegExp("^"+uuid+"$"),patient:new RegExp("^"+uuid+"$"),department:/^[A-Z0-9][A-Z0-9_-]{0,63}$/,action:/^[A-Z][A-Z0-9_]{1,63}$/,
- outcome:/^(SUCCESS|DENIED|ERROR)$/,source:/^[a-z0-9][a-z0-9.-]{1,79}$/};
+ outcome:/^(SUCCESS|DENIED|ERROR)$/,source:/^[a-z0-9][a-z0-9.-]{1,79}$/,
+ /** Only the changes of settings and modules. */settings:/^true$/};
 const pageFilters:Record<string,RegExp>={cursor:/^[A-Za-z0-9_-]{1,200}$/,limit:/^([1-9]\d?|100)$/};
 function strict(source:URLSearchParams,rules:Record<string,RegExp>):URLSearchParams|null{
  const out=new URLSearchParams();
@@ -43,7 +44,7 @@ export const limitsOf=(route:string):{bytes:number;ms:number}=>route==="activity
 export function query(route:string,source:URLSearchParams):URLSearchParams|null{
  if(route==="activity")return strict(source,{...activityFilters,...pageFilters});
  if(route==="activity/export")return strict(source,activityFilters);
- if(route==="health/sources")return strict(source,{});
+ if(route==="health/sources"||route==="settings")return strict(source,{});
  const keys=[...source.keys()];
  if(new Set(keys).size!==keys.length||keys.some(k=>k!=="limit"&&k!=="offset"&&!(route==="record-openings"&&(k==="patient"||k==="staff"))))return null;
  const out=new URLSearchParams();

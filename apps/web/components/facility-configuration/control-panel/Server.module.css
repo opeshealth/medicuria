@@ -1,0 +1,12 @@
+/* "Server and services": the list of services, state and answer time beside the name (drawing 23). Shared rules are in control-panel.module.css. */
+.service{grid-template-columns:minmax(0,1fr) 110px 190px 190px}
+.time{color:var(--muted);font-size:14px;font-variant-numeric:tabular-nums}
+.time small{display:block;font-size:14px}
+.report{justify-self:end}
+.foot{display:grid;gap:12px;justify-items:start}
+@media(max-width:767px){
+.service{grid-template-columns:auto minmax(0,1fr)}
+.service>:first-child,.report{grid-column:1/-1}
+.report{justify-self:start}
+.report:empty{display:none}
+}

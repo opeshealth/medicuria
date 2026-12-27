@@ -48,11 +48,13 @@ public final class Domain {
    /** See and decide everything staff ask Human Resources: lost card, clock correction, question about pay (hospital director). */
    SELF_REQUEST_DECIDE="m24:self_request_decide",
    /** Read and treat the blood exposure reports of colleagues, and no other occupational-health record (medical director). Counts only while the setting exposure_report_reader names that job. */
-   EXPOSURE_TREAT="m24:exposure_treat";
+   EXPOSURE_TREAT="m24:exposure_treat",
+   /** Read, change and approve the hospital's pay and staff settings, and nothing else: no pay, no staff file, no roster (hospital administrator). */
+   SETTINGS_MANAGE="m24:settings_manage";
   public static final Set<String> ALL=Set.of(STAFF_READ,STAFF_MANAGE,STAFF_APPROVE,CONFIDENTIAL_READ,COMP_READ,CONTRACT_MANAGE,CONTRACT_APPROVE,ROSTER_READ,ROSTER_MANAGE,
    ROSTER_REVIEW,OVERTIME_AUTHORIZE,ATTENDANCE_CAPTURE,ATTENDANCE_REVIEW,LEAVE_REQUEST,LEAVE_DECIDE,LEAVE_READ,RULES_MANAGE,RULES_APPROVE,PAYROLL_READ,PAYROLL_PREPARE,
    PAYROLL_APPROVE,PAYMENT_INSTRUCT,PAYMENT_CONFIRM,RECONCILE,EXPORT,SHIFT_AUTHORITY_READ,SELF_WORKDAY_READ,SELF_GATE_SCAN,GATE_RECORD,SELF_PROFILE,
-   VISITOR_ISSUE,VISITOR_READ,VISITOR_BLOCK,ON_DUTY_READ,DEPARTMENT_HEAD_MANAGE,STAFF_PRIVATE_READ,ATTENDANCE_READ,RECRUITMENT_DECIDE,SELF_REQUEST_DECIDE,EXPOSURE_TREAT);
+   VISITOR_ISSUE,VISITOR_READ,VISITOR_BLOCK,ON_DUTY_READ,DEPARTMENT_HEAD_MANAGE,STAFF_PRIVATE_READ,ATTENDANCE_READ,RECRUITMENT_DECIDE,SELF_REQUEST_DECIDE,EXPOSURE_TREAT,SETTINGS_MANAGE);
   /** Checker-side permissions: never combined with the matching maker permission in one role by policy (also enforced per record). */
   public static final Set<String> CHECKER=Set.of(STAFF_APPROVE,CONTRACT_APPROVE,ROSTER_REVIEW,LEAVE_DECIDE,RULES_APPROVE,PAYROLL_APPROVE,PAYMENT_CONFIRM,ATTENDANCE_REVIEW,RECRUITMENT_DECIDE,SELF_REQUEST_DECIDE);
  }
@@ -66,10 +68,10 @@ public final class Domain {
   /** m24:staff_approve held as Human Resources, not as the hospital director. */
   public boolean approvesAsHr(){return has(Perm.STAFF_APPROVE)&&(has(Perm.STAFF_MANAGE)||!has(Perm.DEPARTMENT_HEAD_MANAGE));}
   /** Changes and approves the hospital's pay and staff settings: Human Resources (the pay and work rules, the approval of staff files, or the first HR
-   *  officer's rights) and the hospital director. Built from rights these
-   *  jobs already hold, so nothing has to be given on an installed hospital. Who proposed a change never approves it: FacilitySettings and the database. */
+   *  officer's rights), the hospital director, and the hospital administrator by a right of its own (m24:settings_manage). The others are known by rights
+   *  their jobs already hold, so nothing has to be given to them on an installed hospital. Who proposed a change never approves it: FacilitySettings and the database. */
   public boolean managesHrSettings(){
-   return has(Perm.RULES_MANAGE)||has(Perm.RULES_APPROVE)||has(Perm.STAFF_APPROVE)||has(Perm.DEPARTMENT_HEAD_MANAGE)||(has(Perm.STAFF_MANAGE)&&has(Perm.LEAVE_REQUEST)&&has(Perm.ROSTER_MANAGE));
+   return has(Perm.SETTINGS_MANAGE)||has(Perm.RULES_MANAGE)||has(Perm.RULES_APPROVE)||has(Perm.STAFF_APPROVE)||has(Perm.DEPARTMENT_HEAD_MANAGE)||(has(Perm.STAFF_MANAGE)&&has(Perm.LEAVE_REQUEST)&&has(Perm.ROSTER_MANAGE));
   }
   public void requireHrSettings(){if(!managesHrSettings())throw new Violation("permission_denied");}
   /** Payroll work: any right beyond m24:payroll_read itself. A nurse holds payroll_read alone, for the own pay. */
@@ -119,12 +121,16 @@ public final class Domain {
 
  /** Effective-date rule for a lifecycle change. */
  public static void checkEffectiveDate(ChangeKind kind,LocalDate effective,LocalDate hireDate,LocalDate lastEffective,LocalDate terminationDate,LocalDate today){
+  checkEffectiveDate(kind,effective,hireDate,lastEffective,terminationDate,today,366);
+ }
+ /** maxDaysAhead: the hospital's setting staff_date_max_days_ahead. */
+ public static void checkEffectiveDate(ChangeKind kind,LocalDate effective,LocalDate hireDate,LocalDate lastEffective,LocalDate terminationDate,LocalDate today,int maxDaysAhead){
   if(effective==null)throw new Violation("invalid_effective_date");
   if(effective.isBefore(lastEffective))throw new Violation("effective_date_conflict",List.of("BEFORE_LAST_CHANGE"));
   if(kind==ChangeKind.REHIRE){
    if(terminationDate==null||!effective.isAfter(terminationDate))throw new Violation("effective_date_conflict",List.of("REHIRE_NOT_AFTER_TERMINATION"));
   }else if(effective.isBefore(hireDate))throw new Violation("effective_date_conflict",List.of("BEFORE_HIRE"));
-  if(effective.isAfter(today.plusDays(366)))throw new Violation("effective_date_conflict",List.of("TOO_FAR_AHEAD"));
+  if(effective.isAfter(today.plusDays(maxDaysAhead)))throw new Violation("effective_date_conflict",List.of("TOO_FAR_AHEAD"));
  }
 
  // ================================================================== exact-decimal payroll engine

@@ -55,7 +55,8 @@ test("labour reading, birth and notification open on the woman of the row",()=>{
 });
 test("theatre: the ready case opens on the tab with Start; start and end keep their question; a person chooses the priority",()=>{
  assert.match(th,/caseRow\?\.state==="PRE_OP_VERIFIED"\?"who"/);assert.match(th,/ask\(t\.startTitle,t\.startBody/);assert.match(th,/ask\(t\.outcomeTitle,t\.outcomeBody/);
- assert.match(th,/<select name="priority" required defaultValue=\{fromCall\?"EMERGENCY":""\}>/);assert.match(th,/if\(!bookOpen\)setFromCall\(false\)/,"only a booking opened from an emergency call");
+ assert.match(th,/<select name="priority" required defaultValue=\{fromCall\?"EMERGENCY":""\} onChange=\{e=>setBookPriority\(e\.target\.value\)\}>/); // the choice also decides whether a start time is offered
+ assert.match(th,/if\(!bookOpen\)setFromCall\(false\)/,"only a booking opened from an emergency call");
 });
 test("ward manager: one press on a bed opens the assignment with that bed; the nurse is left to choose; others do not see it",()=>{
  const panel=src("beds/NurseAssignmentsPanel.tsx");

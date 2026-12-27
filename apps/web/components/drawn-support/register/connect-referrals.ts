@@ -56,7 +56,7 @@ const withIncoming=(conn:Connector,state:(r:Incoming)=>string|null,fields:(r:Inc
    return {...mine,rows:[...rows,...mine.rows]};
   },
   detail:async row=>{
-   if(!incoming(row))return conn.detail?conn.detail(row):null;
+   if(!incoming(row))return conn.detail?conn.detail(row):{};
    const r=await api<{kind:string;message:string|null;recorded_by:string;recorded_at:string}[]>("GET","notices/"+row.key);
    return r.ok?{log:r.data.map(n=>({at:n.recorded_at,by:short(n.recorded_by),what:b(NOTICE[n.kind]?.[0]??words(n.kind),NOTICE[n.kind]?.[1]??words(n.kind)),note:n.message??undefined}))}:null;
   }};
@@ -152,11 +152,24 @@ const withAmbulance=(conn:Connector):Connector=>({...conn,read:async()=>{
   return mark?{...x,mark}:state==="DELIVERED"?{...x,facts:[...(x.facts??[]),[b("Ambulance","Ambulance"),b("Requested at the transport desk","Demandée au service de transport")]]}:x;
  })};
 }});
+const NO_CONSENT:Bi=b("No recorded consent for this hospital: record it now or go on.","Aucun consentement enregistré pour cet hôpital : enregistrez-le maintenant ou continuez.");
+const NO_CONSENT_REFUSED:Bi=b("No recorded consent for this hospital. This hospital asks for it before the referral leaves.","Aucun consentement enregistré pour cet hôpital. Votre hôpital le demande avant l’envoi de la référence.");
+/** A referral form without the patient's recorded consent says so before it is signed or sent (V570). It goes anyway, unless the hospital chose to refuse it. An older service says nothing. */
+const withConsent=(conn:Connector):Connector=>({...conn,read:async()=>{
+ const r=await conn.read!();
+ const lacks=(x:RegRow)=>(x.raw as {consent_missing?:unknown}|undefined)?.consent_missing===true;
+ if(r.phase!=="ready"||!r.rows.some(lacks))return r;
+ // Whoever may ask for a consent proof gets the button; the hospital's choice decides the words. Unread settings leave the plain warning.
+ const s=await api<{settings?:{key?:string;value?:unknown}[];mayReadProofs?:boolean}>("GET","register-settings"),set=s.ok?s.data:null;
+ const text=Array.isArray(set?.settings)&&set.settings.some(x=>x?.key==="referral_form_consent_required"&&x.value===true)?NO_CONSENT_REFUSED:NO_CONSENT;
+ const link=set?.mayReadProofs===true?{l:b("Record the consent","Enregistrer le consentement"),href:base+"referral-preparation?classic=1"}:undefined;
+ return {...r,rows:r.rows.map(x=>lacks(x)?{...x,warning:{text,link}}:x)};
+}});
 export const REFERRALS:Connectors={
  rworklist:{quick:["a0"],...withPatient(withCases(withIncoming({...DRAWN.rworklist,act:{a0:tell(()=>({kind:"RECEIVED"}))}},
   r=>["CLOSED"].includes(upper(r.status))||r.receiver_answer==="DECLINED"?"CLOSED":r.received_at||r.receiver_answer||upper(r.status)!=="SENT"?"PROGRESS":"NEW",
   r=>({f0:"",f1:"Incoming",f2:str(r.from_facility),f3:words(str(r.raised_urgency)||str(r.urgency)),f4:day(r.response_deadline)})),"rworklist",io,{patient:linkedPatient}),"f0")},
- rprep:withPatient(withCases(DRAWN.rprep,"rprep",io,{patient:linkedPatient}),"f0"),
+ rprep:withPatient(withConsent(withCases(DRAWN.rprep,"rprep",io,{patient:linkedPatient})),"f0"),
  raccept:withCases(withIncoming({...DRAWN.raccept,act:{a0:acceptIncoming,a1:tell(why=>({kind:"DECLINED",message:why}))}},
   r=>upper(r.status)==="REJECTED"||r.receiver_answer==="DECLINED"?"REJECTED":r.receiver_answer==="ACCEPTED"||["ACCEPTED","TRANSFERRED","ATTENDED"].includes(upper(r.status))?"OK":upper(r.status)==="SENT"?"PENDING":null,
   r=>({f0:(short(r.id)+" "+str(r.from_facility)).trim(),f1:"",f2:""})),"raccept",io),

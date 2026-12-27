@@ -510,6 +510,7 @@
   },
   "/api/v1/pharmacy/config/versions/{id}/retire": {
    "post": {
+    "description": "Takes the version in force out of use. The control rule of a controlled medicine needs two people, whatever the settings say: the first call answers 202 RETIREMENT_WAITING, another person's call retires it, and the same person gets 403 controlled_needs_two_people. The medicine still counts as controlled for the stock.",
     "operationId": "configRetire",
     "parameters": [
      {
@@ -627,7 +628,7 @@
   },
   "/api/v1/pharmacy/config/{kind}": {
    "get": {
-    "description": "Every version of this kind, never cut. Above 10,000 rows it answers 409 list_too_long instead of a cut list.",
+    "description": "Every version of this kind, never cut. Above 10,000 rows it answers 409 list_too_long instead of a cut list. Each version carries proposedByMe (boolean): the reader proposed it, retirementAskedByMe (null: nobody asked to retire it; otherwise whether the reader did), and ownProposalAllowed: when it is false another person reviews it, and the review refuses the proposer (reviewer_must_be_independent). Needs pharmacy.read, pharmacy.config.propose or pharmacy.config.review.",
     "operationId": "configList",
     "parameters": [
      {
@@ -4284,6 +4285,175 @@
      },
      "403": {
       "description": "permission_denied"
+     },
+     "503": {
+      "description": "module_not_authorized"
+     }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "x-gate": "503 module_not_authorized unless MEDICURIA_M13_ENABLED and MEDICURIA_M13_AUTHORIZATION_REF are both set"
+   }
+  },
+  "/api/v1/pharmacy/second-person": {
+   "get": {
+    "description": "Whether the pharmacy needs a second person: stock (movements, moves, counts, a batch out of quarantine), settings (rules and lists of reasons), problems (outcome of a problem, closing a supply), supplier (claims and the supplier's answer) and reference (facts, interactions and substitutes of a medicine). Each is {required, version, reason, changedAt, request}: request is a wish to switch it off that waits for another person (requestId, reason, requestedBy, requestedAt) or null. required true and version 0 until the hospital changes it. mayChange: the reader holds pharmacy.config.review. Any pharmacy job may read it.",
+    "operationId": "secondPersonRead",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "401": {
+      "description": "identity_denied"
+     },
+     "403": {
+      "description": "permission_denied"
+     },
+     "503": {
+      "description": "module_not_authorized"
+     }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "x-gate": "503 module_not_authorized unless MEDICURIA_M13_ENABLED and MEDICURIA_M13_AUTHORIZATION_REF are both set"
+   }
+  },
+  "/api/v1/pharmacy/second-person/requests/{id}/decision": {
+   "post": {
+    "description": "Another person agrees that one person is enough (approve true), or refuses it. 403 approver_must_be_independent for the person who asked, who may only take it back with approve false. 409 stale_version when the rule changed meanwhile. Permission pharmacy.config.review.",
+    "operationId": "secondPersonAnswer",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "Idempotency-Key",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "additionalProperties": false,
+        "properties": {
+         "approve": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "approve"
+        ],
+        "type": "object"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "401": {
+      "description": "identity_denied"
+     },
+     "403": {
+      "description": "permission_denied"
+     },
+     "409": {
+      "description": "business refusal, stable code"
+     },
+     "503": {
+      "description": "module_not_authorized"
+     }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "x-gate": "503 module_not_authorized unless MEDICURIA_M13_ENABLED and MEDICURIA_M13_AUTHORIZATION_REF are both set"
+   }
+  },
+  "/api/v1/pharmacy/second-person/{rule}": {
+   "post": {
+    "description": "Switches one rule (stock, settings, problems, supplier or reference) with its reason, 5 to 300 letters. Permission pharmacy.config.review. required true is saved at once (200). required false answers 202 with a requestId: another person decides it. 409 second_person_request_waiting when one is already open. 409 stale_version when expectedVersion is not the version in force. A controlled medicine keeps two people whatever the rule says: 403 controlled_needs_two_people.",
+    "operationId": "secondPersonChange",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "rule",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "Idempotency-Key",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "additionalProperties": false,
+        "properties": {
+         "expectedVersion": {
+          "type": "string"
+         },
+         "reason": {
+          "type": "string"
+         },
+         "required": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "required",
+         "expectedVersion",
+         "reason"
+        ],
+        "type": "object"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "401": {
+      "description": "identity_denied"
+     },
+     "403": {
+      "description": "permission_denied"
+     },
+     "409": {
+      "description": "business refusal, stable code"
      },
      "503": {
       "description": "module_not_authorized"

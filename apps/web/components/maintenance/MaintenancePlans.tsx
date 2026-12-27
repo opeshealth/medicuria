@@ -1,6 +1,6 @@
 "use client";
-/** Preventive maintenance plans, inside MaintenancePanel. Calls the operations service (/api/operations/proxy/M23/maintenance); the person who proposed
- * a plan cannot approve it. */
+/** Preventive maintenance plans, inside MaintenancePanel. Calls the operations service (/api/operations/proxy/M23/maintenance); the hospital chooses
+ * whether the person who proposed a plan may approve it. */
 import {DateInput} from "../ui/DateInput";
 import {uuidV4} from "../../lib/uuid";
 import {useCallback,useEffect,useRef,useState} from "react";
@@ -10,6 +10,7 @@ import {useT} from "../OpsLang";
 import {csrfHeader} from "../../lib/clinical-bff";
 import {useFacilityProfile} from "../../lib/facility-profile";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
+import {useMaintenanceChoice} from "./hospital-choices";
 import {operationsRefusalText} from "../../lib/operations/refusals.mjs";
 import {intentKey} from "../../lib/operations/intent-call.mjs";
 import {Field,FormActions,FormError,FormSection,RequiredNote} from "../dashboards/kit/Form";
@@ -18,7 +19,7 @@ import actions from "../shared-pickers/actions.module.css";
 import {word} from "./MaintenancePanel";
 
 /**
- * PA-05 / PA-12, M23-S03: preventive maintenance plans. A plan or a new plan version is proposed by one person and decided by another
+ * PA-05 / PA-12, M23-S03: preventive maintenance plans. A plan or a new plan version is proposed, then decided by another person unless the hospital lets one person do both
  * (operations-core refuses the proposer: maker_checker_denied). The planner run and the overdue escalation are explicit, audited commands.
  * Nothing is scheduled without the hospital's configured time zone: without it the form says so and sends nothing.
  */
@@ -29,6 +30,7 @@ const RULES=["EXACT_DAY","NEXT_WEEKDAY"] as const;
 const base="/api/operations/proxy/M23/maintenance/";
 const TEXT={
  en:{title:"Maintenance plans",intro:"A plan, or a change to a plan, applies only after a different authorised person approves it. The interval may not exceed the approved interval policy of the asset's safety class.",
+  introAlone:"A plan, or a change to a plan, applies only after it is approved; in this hospital the same person may do both. The interval may not exceed the approved interval policy of the asset's safety class.",
   propose:"Propose a plan",newVersion:"Propose a new version",asset:"Equipment",pickAsset:"Select the equipment",noAssets:"No equipment is registered.",type:"Service type",
   interval:"Service interval (days, 1 to 730)",calibration:"Calibration interval (days, 1 to 1095)",anchor:"First due date",time:"Time of day",rule:"If the date falls on a weekend",
   EXACT_DAY:"Keep the date",NEXT_WEEKDAY:"Move to the next weekday",send:"Send for approval",plans:"Plans",none:"No maintenance plan yet.",version:"Version",state:"Decision",
@@ -37,6 +39,7 @@ const TEXT={
   planner:"Planner",generate:"Generate due work now",escalate:"Escalate overdue work",plannerDone:"Planner run recorded: {g} occurrences created.",escalated:"Escalation recorded.",
   refresh:"Refresh",cancel:"Cancel",days:"days",offline:"No answer from the service. Nothing is confirmed; try again."},
  fr:{title:"Plans de maintenance",intro:"Un plan, ou une modification de plan, ne s'applique qu'après l'approbation d'une autre personne autorisée. L'intervalle ne peut pas dépasser la politique approuvée pour la classe de sécurité de l'équipement.",
+  introAlone:"Un plan, ou une modification de plan, ne s'applique qu'après son approbation ; dans cet hôpital, la même personne peut faire les deux. L'intervalle ne peut pas dépasser la politique approuvée pour la classe de sécurité de l'équipement.",
   propose:"Proposer un plan",newVersion:"Proposer une nouvelle version",asset:"Équipement",pickAsset:"Sélectionnez l'équipement",noAssets:"Aucun équipement n'est enregistré.",type:"Type d'intervention",
   interval:"Intervalle d'entretien (jours, 1 à 730)",calibration:"Intervalle d'étalonnage (jours, 1 à 1095)",anchor:"Première échéance",time:"Heure",rule:"Si la date tombe un week-end",
   EXACT_DAY:"Garder la date",NEXT_WEEKDAY:"Reporter au jour ouvré suivant",send:"Envoyer pour approbation",plans:"Plans",none:"Aucun plan de maintenance.",version:"Version",state:"Décision",
@@ -51,7 +54,7 @@ const needsCalibration=(type:string)=>type!=="PREVENTIVE";
 export function MaintenancePlans(){
  const {lang}=useT();const l=lang==="fr"?"fr":"en";const t=TEXT[l];
  const profile=useFacilityProfile();const zone=profile.timeZone||null;
- const directory=useStaffDirectory();
+ const directory=useStaffDirectory(),alone=useMaintenanceChoice("maintenance_plan_needs_second_person")===0;
  const [rows,setRows]=useState<Row[]|null>(null),[failure,setFailure]=useState<ReadFailure|null>(null);
  const [assets,setAssets]=useState<Asset[]|null>(null);
  const [form,setForm]=useState<Record<string,string>>({type:"PREVENTIVE",rule:"EXACT_DAY",time:"08:00"});
@@ -98,7 +101,7 @@ export function MaintenancePlans(){
  const assetList=(assets??[]).filter(a=>a.recordType==="ASSET"&&(a as Asset&{status?:string}).status!=="RETIRED");
  return <section className={styles.opsPanel} aria-labelledby="m23-plans-h">
   <div className={styles.opsHeader}><h3 id="m23-plans-h">{t.title}</h3><button type="button" className="button" disabled={busy} onClick={()=>void load()}><RefreshCw aria-hidden="true"/>{t.refresh}</button></div>
-  <p>{t.intro}</p>
+  <p>{alone?t.introAlone:t.intro}</p>
   {!zone&&<p role="alert">{t.noZone}</p>}
   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void submit();}}>
    <RequiredNote lang={l}/>

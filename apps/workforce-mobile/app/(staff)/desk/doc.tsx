@@ -5,7 +5,7 @@ import { Screen, StateView } from '../../../src/components';
 import { useA11y } from '../../../src/a11y/A11yProvider';
 import { SPEC, screenOf, tr } from '../../../src/drawn/spec';
 import { buttonOf, isPrintList, NOT_ON_PHONE } from '../../../src/drawn/buttons';
-import { mayUse, pageAllowed, useWho } from '../../../src/drawn/access';
+import { mayUse, pageAllowed, switchedOff, useWho } from '../../../src/drawn/access';
 import { DocumentViewer } from '../../../src/drawn/DocumentViewer';
 import { Note } from '../../../src/drawn/parts';
 import { NotConnected, NotYourJob, PageBar, PageHead } from '../../../src/drawn/ui';
@@ -47,7 +47,7 @@ export default function DrawnDocPage() {
     <Screen>
       <Stack.Screen options={{ title }} />
       <PageBar onBack={back} onHome={home} />
-      {!mine ? <NotYourJob /> : !ctx || !btn ? <NotConnected reason={fr ? 'ce document n’appartient pas à votre poste' : 'this document is not part of your desk'} />
+      {!mine ? <NotYourJob off={!!ctx && switchedOff(ctx.desk, screen, wire?.needs)} /> : !ctx || !btn ? <NotConnected reason={fr ? 'ce document n’appartient pas à votre poste' : 'this document is not part of your desk'} />
         : btn.target.kind !== 'doc' ? <Note tone="info" text={tr(btn.target.kind === 'missing' ? btn.target.why : NOT_ON_PHONE, language)} />
         : p.of === 'record' && !row ? <NotConnected reason={fr ? 'ouvrez de nouveau le dossier depuis la liste' : 'open the record from the list again'} /> : (
           <>

@@ -37,6 +37,14 @@ final class FacilitySettingsAdmissionTest {
   var a=OperationsActor.fromVerifiedJwt(token(rights.toArray(String[]::new)));
   assertEquals(rights,a.permissions());for(String r:rights)assertDoesNotThrow(()->a.require(r));
  }
+ /** The settings right of a module changes its settings; it is not the wider right and says nothing about another module. */
+ @Test void theSettingsRightOfAModuleOpensItsSettingsOnly(){
+  for(String module:FacilitySettings.SPECS.keySet()){
+   Set<String> held=Set.of(FacilitySettings.settingsPermission(module));
+   for(String other:FacilitySettings.SPECS.keySet())assertEquals(other.equals(module),FacilitySettings.mayEdit(held,other),module+" "+other);
+   if(!"M19".equals(module))assertEquals(held,OperationsActor.fromVerifiedJwt(token(held.toArray(String[]::new))).permissions(),module);
+  }
+ }
  @Test void everyModuleWithSettingsIsAdmittedByAnAdmissionThatKeepsItsPermissions(){
   for(String module:FacilitySettings.SPECS.keySet()){
    if("M19".equals(module))continue;

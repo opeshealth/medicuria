@@ -81,8 +81,8 @@ export function SignatureTable({rows,onRevoked,reasons=SIGNATURE_REASONS}:{rows:
 /** Request, activation by a second person and revocation of signing keys. Hidden while the account holds no signing permission. */
 export function SignerKeys(){
  const {locale,t,busy,notice,run}=useSigning();
- const [data,setData]=useState<{configured:boolean;canDecide:boolean;revocationReasons?:string[];credentials:SignerKey[]}|null>(null);
- const [days,setDays]=useState("365");
+ const [data,setData]=useState<{configured:boolean;canDecide:boolean;revocationReasons?:string[];keyDaysMax?:number;credentials:SignerKey[]}|null>(null);
+ const [typed,setDays]=useState<string|null>(null);
  const who=useStaffNames();
  const load=useCallback(async()=>{
   try{const d=await operations<{configured:boolean;canDecide:boolean;credentials:SignerKey[]}>("M31/signer-credentials");setData(Array.isArray(d.credentials)?d:null);}catch{setData(null);}
@@ -90,7 +90,9 @@ export function SignerKeys(){
  useEffect(()=>{void load();},[load]);
  if(!data)return null;
  const act=async(key:string,path:string,body:Record<string,unknown>)=>{await run(key+JSON.stringify(body),commandId=>operations("M31/signer-credentials"+path,{...body,commandId}),t.done);await load();};
- const valid=/^[0-9]{1,3}$/.test(days)&&+days>=1&&+days<=365;
+ // The longest validity is the hospital's own setting (m31.keyDaysMax); it is also the first value offered.
+ const most=data.keyDaysMax??365,days=typed??String(most);
+ const valid=/^[0-9]{1,4}$/.test(days)&&+days>=1&&+days<=most;
  return <section className={styles.opsPanel} aria-labelledby="signer-keys" lang={locale}><h2 id="signer-keys">{t.keys}</h2>
   <p>{data.configured?t.keysIntro:t.notConfigured}</p>
   <div role="status" aria-live="polite">{notice&&<p className={styles.opsAlert}>{notice}</p>}</div>
@@ -98,7 +100,7 @@ export function SignerKeys(){
    <table className={styles.opsTable}><thead><tr><th scope="col">{t.signer}</th><th scope="col">{t.status}</th><th scope="col">{t.requested}</th><th scope="col">{t.validUntil}</th><th scope="col">{t.action}</th></tr></thead>
     <tbody>{data.credentials.map(k=><tr key={k.credentialId}><td style={{overflowWrap:"anywhere"}}>{k.mine?t.mine:who(k.signerId)}</td><td>{say(t,k.status)}{k.revokeReason?" ("+say(t,k.revokeReason)+")":""}</td>
      <td>{stamp(k.requestedAt,locale)}</td><td>{stamp(k.validUntil,locale)}</td><td>
-      {data.canDecide&&!k.mine&&k.status==="REQUESTED"&&<><Field label={t.days} lang={locale}><input type="number" min={1} max={365} value={days} onChange={e=>setDays(e.target.value)}/></Field>
+      {data.canDecide&&!k.mine&&k.status==="REQUESTED"&&<><Field label={t.days} lang={locale}><input type="number" min={1} max={most} value={days} onChange={e=>setDays(e.target.value)}/></Field>
        <button type="button" disabled={busy||!valid} onClick={()=>void act("a","/"+k.credentialId+"/decision",{approve:true,validDays:+days})}><Check aria-hidden="true"/>{t.activate}</button>
        <button type="button" className={actions.secondary} disabled={busy} onClick={()=>void act("r","/"+k.credentialId+"/decision",{approve:false})}><X aria-hidden="true"/>{t.reject}</button></>}
       {(k.mine||data.canDecide)&&k.status==="ACTIVE"&&<Revoke t={t} reasons={data.revocationReasons??KEY_REASONS} busy={busy} onRevoke={r=>void act("v","/"+k.credentialId+"/revocation",{reasonCode:r})}/>}</td></tr>)}</tbody></table></div>}

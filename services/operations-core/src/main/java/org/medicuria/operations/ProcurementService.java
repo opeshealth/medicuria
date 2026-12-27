@@ -229,7 +229,7 @@ public final class ProcurementService {
     +"AND facility_id=? AND item_id=? AND action='ORDER' ORDER BY occurred_at LIMIT 1",
     actor.cell(),actor.facility(),itemId);
    if(!orderAudit.isEmpty())ordererId=(UUID)orderAudit.getFirst().get("actor_id");
-   boolean separationChecked=false;
+   boolean separationChecked=false,alone=false;
    for(ReceiptLineInput l:request.lines()){
     var ordered=jdbc.queryForList("SELECT quantity,unit_price_minor,stock_item_id,unit FROM medicuria_operations.procurement_lines "+
      "WHERE cell_id=? AND facility_id=? AND item_id=? AND line_no=?",actor.cell(),actor.facility(),itemId,l.lineNo());
@@ -248,7 +248,9 @@ public final class ProcurementService {
      if(!separationChecked){
       separationChecked=true;
       StockControlService.requireNotFrozen(jdbc,actor);
-      if(actor.actor().equals(req.createdBy())||actor.actor().equals(ordererId))
+      // The hospital may let the person who asked or ordered also receive (receipt_needs_second_person = 0); PostgreSQL checks the same (V1727).
+      alone=actor.actor().equals(req.createdBy())||actor.actor().equals(ordererId);
+      if(alone&&!SecondPerson.oneMay(jdbc,actor,"M21",SecondPerson.RECEIPT))
        throw new WorkflowViolation("receiver_is_orderer");
      }
     }
@@ -285,6 +287,7 @@ public final class ProcurementService {
     if(createsStock)createReceiptStock(actor,receipt,request,l,stockItemId,(String)ordered.getFirst().get("unit"),linePrice,supplierRef,orderCurrency,quarantined,expiry);
    }
    audit(actor,request.commandId(),itemId,req,"GOODS_RECEIPT_RECORDED",digest);
+   if(alone)SecondPerson.audit(jdbc,actor,"M21",itemId,"GOODS_RECEIVED_WITHOUT_SECOND_PERSON",request.commandId(),"receipt|"+receipt);
    return summary(actor,itemId);
   });
  }

@@ -62,8 +62,8 @@ final class ProcurementGuards {
   requireTwoSignatures(jdbc,item);
  }
  /**
-  * Two signatures above the hospital limit (setting M21 two_signatures_above_minor, V1020). Above the limit a first signature by a
-  * different person must exist; the limit in force is stamped on the approval row, which the database checks again.
+  * Two signatures above the hospital limit (setting M21 two_signatures_above_minor, V1020). Above the limit a first signature must exist,
+  * by a different person unless M21 two_signatures_need_second_person is 0; the limit in force is stamped on the approval row, which the database checks again.
   */
  static void requireTwoSignatures(JdbcTemplate jdbc,OperationWorkflow.Item item){
   long total=amount(item);
@@ -74,7 +74,12 @@ final class ProcurementGuards {
     item.cell(),item.facility(),item.id());
    if(s.isEmpty())throw new WorkflowViolation("second_signature_required");
    first=(UUID)s.getFirst().get("signer");
-   if(first.equals(item.lastActor()))throw new WorkflowViolation("same_person_cannot_sign_twice");
+   if(first.equals(item.lastActor())){
+    // One person may give both only where the hospital chose so (two_signatures_need_second_person, V1731); the audit says it.
+    var a=new OperationWorkflow.Actor(item.lastActor(),item.cell(),item.facility(),java.util.Set.of());
+    if(!SecondPerson.oneMay(jdbc,a,"M21",SecondPerson.SIGNATURES))throw new WorkflowViolation("same_person_cannot_sign_twice");
+    SecondPerson.audit(jdbc,a,"M21",item.id(),"PURCHASE_SIGNED_TWICE_WITHOUT_SECOND_PERSON",null,item.id()+"|"+total);
+   }
   }
   jdbc.update("INSERT INTO medicuria_operations.m21_approval_stamps(cell_id,facility_id,item_id,approver,amount_minor,threshold_minor,first_signer) VALUES(?,?,?,?,?,?,?)",
    item.cell(),item.facility(),item.id(),item.lastActor(),total,limit,first);

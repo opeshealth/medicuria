@@ -562,6 +562,14 @@
       ],
       "format": "uuid"
      },
+     "unchangedReportRef": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "uuid",
+      "description": "LAB only: the first report of the order, when it was released after this review and carries nothing but values that were already validated when the doctor read them. The result then stays reviewed. Null while no report is out, and when a value was corrected or added after the review: the result is new again."
+     },
      "patientId": {
       "type": "string",
       "format": "uuid"

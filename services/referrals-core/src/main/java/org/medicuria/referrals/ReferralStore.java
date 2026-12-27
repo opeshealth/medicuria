@@ -66,6 +66,8 @@ public class ReferralStore{
  boolean secondPersonNow(Actor a){return settingOn(a,SECOND_PERSON_KEY);}
  /** Setting key: does a referral need the patient's consent proof. No approved row means no; a proof that is given is still checked and kept. */
  static final String CONSENT_KEY="referral_consent_required";
+ /** Setting key: is an escalation confirmed by another person than the one who raised it. No approved row means yes (V570 stamps the answer). */
+ static final String ESCALATION_KEY="referral_escalation_second_person";
  private boolean settingOn(Actor a,String key){
   return Boolean.TRUE.equals(jdbc.queryForObject("SELECT medicuria_referral.referral_setting_on(?,?,?)",Boolean.class,a.cell(),a.facility(),key));
  }
@@ -162,7 +164,7 @@ public class ReferralStore{
   * The proof must exist for exactly this patient, receiving hospital, referral and kind, be valid now, not revoked, and not come from the caller. The
   * lock keeps it from being revoked while it is being used.
   */
- private void proof(Actor actor,UUID proof,UUID patient,UUID recipient,UUID referral,String kind){
+ void proof(Actor actor,UUID proof,UUID patient,UUID recipient,UUID referral,String kind){
   if(proof==null||patient==null||recipient==null)throw new Problem("evidence_unavailable");
   jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?::text,16))",proof.toString());
   var found=jdbc.queryForList("SELECT proof_id FROM medicuria_referral.authority_proofs WHERE "+
@@ -534,7 +536,7 @@ public class ReferralStore{
    return new Reply(201,Map.of("escalationId",eid.toString(),"referralId",id.toString(),"level",req.level()));
   });
  }
- /** Confirms that an escalation was seen. Needs m16:escalation_ack and never the person who raised it. An escalation is confirmed once. */
+ /** Confirms that an escalation was seen. Needs m16:escalation_ack and, while the hospital asks for it, another person than the one who raised it. An escalation is confirmed once. */
  public Reply acknowledgeEscalation(Actor a,UUID key,UUID escalationId){
   a.require("m16:escalation_ack");
   return command(a,key,"ESCALATION_ACK",escalationId,()->{
@@ -542,7 +544,7 @@ public class ReferralStore{
    if(rows.isEmpty())throw new Problem("not_found");
    var e=rows.get(0);
    if(e.get("acknowledged_at")!=null)throw new Problem("already_acknowledged");
-   if(a.id().equals(e.get("raised_by")))throw new Problem("independent_checker_required");
+   if(a.id().equals(e.get("raised_by"))&&Boolean.TRUE.equals(jdbc.queryForObject("SELECT medicuria_referral.escalation_needs_second(?,?)",Boolean.class,a.cell(),a.facility())))throw new Problem("independent_checker_required");
    jdbc.update("UPDATE medicuria_referral.referral_escalations SET acknowledged_by=?,acknowledged_at=clock_timestamp() WHERE id=? AND cell_id=? AND facility_id=? AND acknowledged_at IS NULL",
     a.id(),escalationId,a.cell(),a.facility());
    UUID event=UUID.randomUUID();

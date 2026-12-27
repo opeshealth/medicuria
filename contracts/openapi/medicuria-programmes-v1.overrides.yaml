@@ -68,7 +68,7 @@ paths:
       operationId: finReceivables
       summary: Fin receivables
       description: Requires programmes:finance:read. Each payer also carries billedMinor (its open and settled allocations on issued invoices) and receivedMinor (its
-        settled allocations); only open allocations are aged.
+        settled allocations); only open allocations are aged. The bands (ageLimits) are the list of billing, M19 statistics_ageing_days; ageing_bucket_days, when the hospital chose it, stays until that list is changed. agesFrom says which, BILLING or PROGRAMMES.
       x-permission:
       - programmes:finance:read
       parameters: []

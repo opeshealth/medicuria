@@ -4,6 +4,8 @@
   "module": "M13",
   "labelEn": "A change of medicine needs a second person",
   "labelFr": "Un changement de médicament demande une seconde personne",
+  "helpEn": "It decides when replacing the ordered medicine by another one needs a second person. The allergy check of the new medicine is always made.",
+  "helpFr": "Ce choix décide quand le remplacement du médicament prescrit exige une seconde personne. Le contrôle des allergies du nouveau médicament est toujours fait.",
   "type": "CHOICE",
   "default": "NOT_APPROVED_SUBSTITUTE",
   "scope": "facility",
@@ -15,7 +17,8 @@
   "effect": "immediate",
   "state": "working",
   "clinical": true,
-  "allowed": "one of NOT_APPROVED_SUBSTITUTE, ALWAYS, NEVER (config key SUBSTITUTION_SECOND_PERSON, body {\"codes\":[...]})",
+  "allowed": "When the medicine is not an approved substitute, always, or never",
+  "allowedFr": "Quand le médicament n’est pas un substitut approuvé, toujours, ou jamais",
   "basis": "Default: a substitute the hospital's formulary already approves is one pharmacist's decision; any other change needs a second person. The allergy and interaction check of the new medicine always runs, and a controlled medicine keeps its witness. Governed configuration kind DISPENSING; until a version is approved the default applies.",
   "table": "medicuria_pharmacy.governed_config_versions"
  },
@@ -24,6 +27,8 @@
   "module": "M13",
   "labelEn": "Name of the person who collects the medicine",
   "labelFr": "Nom de la personne qui retire le médicament",
+  "helpEn": "It decides for which medicines the pharmacy must write the name of the person who collects them.",
+  "helpFr": "Ce choix décide pour quels médicaments la pharmacie doit écrire le nom de la personne qui les retire.",
   "type": "CHOICE",
   "default": "CONTROLLED",
   "scope": "facility",
@@ -35,7 +40,8 @@
   "effect": "immediate",
   "state": "working",
   "clinical": true,
-  "allowed": "one of CONTROLLED, ALWAYS, NEVER (config key RECIPIENT_NAME_REQUIRED, body {\"codes\":[...]})",
+  "allowed": "For controlled medicines, always, or never",
+  "allowedFr": "Pour les médicaments contrôlés, toujours, ou jamais",
   "basis": "Default: asked for a controlled medicine, as a controlled medicines register names who received it; optional for the others so that the counter keeps moving. Governed configuration kind DISPENSING; until a version is approved the default applies.",
   "table": "medicuria_pharmacy.governed_config_versions"
  },
@@ -44,6 +50,8 @@
   "module": "M13",
   "labelEn": "Reasons for not supplying a prescription",
   "labelFr": "Motifs de non-remise d’une ordonnance",
+  "helpEn": "One of these reasons is chosen when a prescription is not supplied, and the doctor reads it on the prescription.",
+  "helpFr": "L’un de ces motifs est choisi quand une ordonnance n’est pas servie, et le médecin le lit sur l’ordonnance.",
   "type": "LIST",
   "default": [
    "BOUGHT_OUTSIDE",
@@ -61,7 +69,8 @@
   "effect": "immediate",
   "state": "working",
   "clinical": true,
-  "allowed": "1 to 64 codes, each up to 40 characters (config key NOT_SUPPLIED_REASONS, body {\"codes\":[...]})",
+  "allowed": "1 to 64 reasons",
+  "allowedFr": "1 à 64 motifs",
   "basis": "Defaults are the everyday reasons at a hospital pharmacy counter. The doctor reads the reason on the prescription. Governed configuration kind DISPENSING; until a version is approved the default applies.",
   "table": "medicuria_pharmacy.governed_config_versions"
  },
@@ -70,6 +79,8 @@
   "module": "M13",
   "labelEn": "A medicine brought back by a patient",
   "labelFr": "Un médicament rapporté par un patient",
+  "helpEn": "It is the answer proposed when a patient brings a medicine back. The pharmacist can still choose otherwise. A returned medicine may have been badly kept.",
+  "helpFr": "C’est la réponse proposée quand un patient rapporte un médicament. Le pharmacien peut toujours choisir autrement. Un médicament rapporté a pu être mal conservé.",
   "type": "CHOICE",
   "default": "DESTROY",
   "scope": "facility",
@@ -81,7 +92,8 @@
   "effect": "immediate",
   "state": "working",
   "clinical": true,
-  "allowed": "one of DESTROY, BACK_TO_STOCK (config key RETURN_DEFAULT, body {\"codes\":[...]})",
+  "allowed": "Destroy, or back to stock",
+  "allowedFr": "Détruire, ou remettre en stock",
   "basis": "Default: a medicine that left the pharmacy is destroyed, not given to somebody else (WHO good pharmacy practice). The pharmacist can still choose otherwise for one return. Governed configuration kind DISPENSING; until a version is approved the default applies.",
   "table": "medicuria_pharmacy.governed_config_versions"
  },
@@ -90,8 +102,12 @@
   "module": "M13",
   "labelEn": "Places that may receive expired or recalled stock",
   "labelFr": "Emplacements qui peuvent recevoir le stock périmé ou rappelé",
+  "helpEn": "Expired or recalled medicines can be moved only to these places, away from the stock given to patients.",
+  "helpFr": "Les médicaments périmés ou rappelés ne peuvent être déplacés que vers ces emplacements, loin du stock remis aux patients.",
   "type": "LIST",
-  "default": [],
+  "default": [
+   "QUARANTINE"
+  ],
   "scope": "facility",
   "ownerService": "pharmacy-core",
   "readApi": "GET /api/v1/pharmacy/config/DISPENSING",
@@ -101,8 +117,9 @@
   "effect": "immediate",
   "state": "working",
   "clinical": true,
-  "allowed": "1 to 64 place codes (config key QUARANTINE_PLACES, body {\"codes\":[...]})",
-  "basis": "Empty until the hospital names its quarantine shelves: a place coded QUARANTINE is always accepted. Governed configuration kind DISPENSING; until a version is approved the default applies.",
+  "allowed": "1 to 64 places",
+  "allowedFr": "1 à 64 emplacements",
+  "basis": "The place coded QUARANTINE until the hospital names its own quarantine places; an approved list replaces it (StockService.quarantinePlaces). Governed configuration kind DISPENSING; until a version is approved the default applies.",
   "table": "medicuria_pharmacy.governed_config_versions"
  }
 ]

@@ -59,7 +59,7 @@ test("the answer of an outside laboratory is on the result pages and stands for 
 });
 test("a value waiting for the second person is named on consultation and inbox without its value",()=>{
  for(const p of ["components/dashboards/doctor/ResultsInbox.tsx","components/consultation/ConsultationOverview.tsx"]){
-  assert.match(read(WEB+p),/Entered, waiting for a second person/);assert.match(read(WEB+p),/Saisi, en attente d’une deuxième personne/);
+  assert.match(read(WEB+p),/Entered, waiting for validation/);assert.match(read(WEB+p),/Saisi, en attente de validation/);
  }
  assert.match(read(JAVA+"LabExpectedResultService.java"),/enteredWaiting/);
  // The consultation keeps a number, not the rows.

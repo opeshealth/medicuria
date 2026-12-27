@@ -85,13 +85,14 @@ export const BACKUPS:Binding={
  acts:{verify:{noReason:true,check:v=>{const x=s(v.res).trim();return x&&x.length<=500?null:"res";},
   run:async (row,v)=>relPost("backups/"+row.key+"/artifact-verification",{restoreReadinessEvidence:s(v.res).trim()})}},
  read:()=>pageList(reliability("GET","backups",{query:{page:0,size:50}})),
- /* Back up now: one encrypted full backup of every configured database (the service's own targets), with the key the automatic backups use. */
+ /* Back up now: one encrypted full backup of every configured database (the service's own targets), with the key the automatic backups use.
+    The server takes them in the background; one that is already running is no refusal. */
  tools:{now:async()=>{
   const sc=await reliability<{targets?:string[];keyRef?:string|null}>("GET","backup-schedule");if(!sc.ok)return {ok:false,code:sc.code};
   const keyRef=s(sc.data.keyRef);if(!keyRef)return {ok:false,code:"backup_key_unavailable"};
   const targets=sc.data.targets??[];if(!targets.length)return {ok:false,code:"backup_target_unknown"};
-  for(const target of targets){const r=await reliability<unknown>("POST","backup-runs",{body:{target,keyRef}});if(!r.ok)return {ok:false,code:r.code};}
-  return {ok:true,text:"done"};}},
+  for(const target of targets){const r=await reliability<unknown>("POST","backup-runs",{body:{target,keyRef,background:true}});if(!r.ok&&r.code!=="backup_already_running")return {ok:false,code:r.code};}
+  return {ok:true,text:"started"};}},
  map:(r,ctx)=>row(s(r.id),r.status==="VERIFIED"||r.status==="SUCCEEDED"||r.status==="COMPLETED"?"DONE":stateOf(r.status),
   {at:when(r.finishedAt,ctx.lang),what:[r.snapshotId?partWord(ctx.lang,r.snapshotId):"",word(ctx.lang,r.kind)].filter(Boolean).join(" · "),size:r.sizeBytes!=null?sizeWord(Number(r.sizeBytes)):"",
    keys:r.keyRef?(ctx.lang==="fr"?"Oui":"Yes"):"",restore:""},{title:when(r.finishedAt,ctx.lang),at:s(r.finishedAt)}),

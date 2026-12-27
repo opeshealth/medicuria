@@ -393,13 +393,13 @@ public class UhcAdapters {
    var r=db.one("SELECT * FROM "+S+"uhc_tariffs WHERE id=? FOR UPDATE",id);
    at(r,d.expectedVersion());
    if(!"DRAFT".equals(r.get("status")))throw new Violation("invalid_transition");
-   if(a.id().equals(r.get("createdBy")))throw new Violation("second_person_required");
+   FacilitySettings.otherPerson(a,r);
    if(yes)for(var old:db.rows("SELECT id,version FROM "+S+"uhc_tariffs WHERE source_ref=? AND package_code=? AND service_code=? AND status='ACTIVE' FOR UPDATE",r.get("sourceRef"),r.get("packageCode"),r.get("serviceCode"))){
     db.jdbc.update("UPDATE "+S+"uhc_tariffs SET status='RETIRED',version=version+1 WHERE id=?",old.get("id"));
     db.audit(a,cmd,"UHC_TARIFF",(UUID)old.get("id"),"RETIRED","ACTIVE","RETIRED",version(old)+1,m("by",id.toString()));
    }
    db.jdbc.update("UPDATE "+S+"uhc_tariffs SET status=?,approved_by=?,decided_at=clock_timestamp(),version=version+1 WHERE id=?",yes?"ACTIVE":"REJECTED",a.id(),id);
-   db.audit(a,cmd,"UHC_TARIFF",id,yes?"ACTIVATED":"REJECTED","DRAFT",yes?"ACTIVE":"REJECTED",version(r)+1,m("reason",why));
+   db.audit(a,cmd,"UHC_TARIFF",id,yes?"ACTIVATED":"REJECTED","DRAFT",yes?"ACTIVE":"REJECTED",version(r)+1,FacilitySettings.decided(a,r,m("reason",why)));
    return new Reply(200,db.one("SELECT * FROM "+S+"uhc_tariffs WHERE id=?",id));
   });
  }

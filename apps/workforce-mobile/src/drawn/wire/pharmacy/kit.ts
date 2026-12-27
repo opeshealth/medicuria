@@ -17,6 +17,7 @@ const WORDS: Record<string, string> = {
   order_not_active: 'The doctor has stopped this prescription.|Le médecin a arrêté cette ordonnance.', stop_requested: 'The doctor asked to stop this medicine.|Le médecin a demandé l’arrêt de ce médicament.',
   order_on_hold: 'This prescription is on hold.|Cette ordonnance est en attente.', order_already_on_hold: 'This prescription is already on hold.|Cette ordonnance est déjà en attente.',
   reason_not_configured: 'This reason is not on the hospital’s list.|Ce motif n’est pas sur la liste de l’hôpital.', movement_reasons_not_configured: 'The hospital has not set its reasons for this stock movement yet.|L’hôpital n’a pas encore défini ses motifs pour ce mouvement.',
+  controlled_needs_two_people: 'A controlled medicine always needs a second person.|Un médicament contrôlé exige toujours une seconde personne.',
   approver_must_be_independent: 'Another person must decide: you asked for it.|Une autre personne doit décider : vous l’avez demandé.', insufficient_unreserved_stock: 'There is not enough free stock in this place.|Il n’y a pas assez de stock libre à cet endroit.',
   duplicate_record: 'This is already recorded.|C’est déjà enregistré.', return_more_than_given: 'This is more than what was given.|C’est plus que ce qui a été remis.', batch_expired: 'This batch has expired.|Ce lot est périmé.',
   batch_recalled: 'This batch is recalled.|Ce lot est rappelé.', batch_quarantined: 'This batch is set aside.|Ce lot est isolé.', transfer_same_location: 'Choose another place.|Choisissez un autre endroit.',

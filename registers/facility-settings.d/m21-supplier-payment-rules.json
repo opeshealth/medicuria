@@ -4,11 +4,14 @@
   "module": "M21",
   "labelEn": "A supplier is paid only after order, delivery and invoice are matched (1 = yes, 0 = no)",
   "labelFr": "Un fournisseur n'est payé qu'après le rapprochement de la commande, de la livraison et de la facture (1 = oui, 0 = non)",
+  "helpEn": "On: the payment waits until the order, the delivery and the invoice agree. Off: a supplier can be paid without that comparison.",
+  "helpFr": "Activé : le paiement attend que la commande, la livraison et la facture concordent. Désactivé : un fournisseur peut être payé sans cette comparaison.",
   "type": "INTEGER",
   "default": 1,
   "min": 0,
   "max": 1,
-  "allowed": "1 (yes) or 0 (no)",
+  "allowed": "Yes or no",
+  "allowedFr": "Oui ou non",
   "scope": "facility",
   "ownerService": "operations-core",
   "readApi": "GET /api/v1/operations/M21/facility-settings",
@@ -22,14 +25,18 @@
  },
  {
   "key": "supplier_payment_separate_people",
+  "approval": "two-person",
   "module": "M21",
   "labelEn": "The person who asked for or received the goods does not record the payment (1 = yes, 0 = no)",
   "labelFr": "La personne qui a demandé ou reçu les marchandises n'enregistre pas le paiement (1 = oui, 0 = non)",
+  "helpEn": "On: somebody who did neither records the payment. Off: the same person may do so; whoever recorded the invoice follows the setting for the invoice of a purchase.",
+  "helpFr": "Activé : une personne qui n’a fait ni l’un ni l’autre enregistre le paiement. Désactivé : la même personne peut le faire ; celle qui a enregistré la facture suit le réglage de la facture d’un achat.",
   "type": "INTEGER",
   "default": 1,
   "min": 0,
   "max": 1,
-  "allowed": "1 (yes) or 0 (no)",
+  "allowed": "Yes or no",
+  "allowedFr": "Oui ou non",
   "scope": "facility",
   "ownerService": "operations-core",
   "readApi": "GET /api/v1/operations/M21/facility-settings",
@@ -39,6 +46,6 @@
   "effect": "immediate",
   "state": "working",
   "clinical": false,
-  "basis": "Separation of ordering or receiving goods from paying for them, the usual accounting rule; a hospital with few staff sets 0. The person who recorded the invoice never records its payment. Checked by PostgreSQL (V1327)."
+  "basis": "Separation of ordering or receiving goods from paying for them, the usual accounting rule; a hospital with few staff sets 0. The person who recorded the invoice has its own setting, supplier_invoice_needs_second_person. Checked by PostgreSQL (V1327)."
  }
 ]

@@ -102,6 +102,14 @@ services:
     depends_on:
       staff-signin-init: { condition: service_completed_successfully }
 
+  # The patient portal asks whether the hospital switched its module (M18) off. The secret opens that one list only (init/portal-signin-link.sh).
+  portal-core:
+    environment:
+      MEDICURIA_PORTAL_SIGNIN_ORIGIN: http://staff-signin:8095
+      MEDICURIA_PORTAL_SIGNIN_SECRET_FILE: /run/medicuria/signin_modules_secret
+    depends_on:
+      staff-signin-init: { condition: service_completed_successfully }
+
   # Screen lock and the M33 emergency-access PIN step-up: the web server calls staff-signin's back channel with the shared
   # unlock secret written by staff-signin-init (web secrets subpath, never in the environment or the repository).
   web:

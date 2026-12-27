@@ -62,6 +62,11 @@ public class GovernanceService {
   var r=db.rows("SELECT rule_package_approval FROM medicuria_content.governance_settings ORDER BY revision DESC LIMIT 1");
   return r.isEmpty()?THREE_JOBS:(String)r.getFirst().get("rulePackageApproval");
  }
+ /** The longest validity of an approval, in days, for the rule packages. The caller is inside the facility scope. */
+ static int approvalMaxDays(Db db){
+  var r=db.rows("SELECT approval_max_days FROM medicuria_content.governance_settings ORDER BY revision DESC LIMIT 1");
+  return r.isEmpty()?366:((Number)r.getFirst().get("approvalMaxDays")).intValue();
+ }
  /** The value in force for the rest of this command: a change of the settings waits until the command has ended, and the command waits for a change. */
  static String heldRulePackageApproval(Db db,Actor a){
   db.jdbc.queryForList("SELECT pg_advisory_xact_lock_shared(hashtextextended(?,0))::text",lockName(a,"settings",""));

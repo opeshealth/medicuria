@@ -4,6 +4,10 @@
   "module": "M13",
   "labelEn": "Medicines wait for payment: an outpatient pays before the medicine is handed over",
   "labelFr": "Les médicaments attendent le paiement : un patient externe paie avant la remise",
+  "helpEn": "On: an outpatient receives the medicine once it is paid or covered; admitted and emergency patients are served first. Off: the medicine is handed over and stays on the bill.",
+  "helpFr": "Activé : un patient externe reçoit le médicament une fois payé ou pris en charge ; les patients hospitalisés et des urgences sont servis d’abord. Désactivé : le médicament est remis et reste sur la facture.",
+  "findEn": "pay before pharmacy",
+  "findFr": "payer avant la pharmacie",
   "type": "BOOLEAN",
   "default": true,
   "scope": "facility",
@@ -15,7 +19,8 @@
   "effect": "immediate",
   "state": "working",
   "clinical": true,
-  "allowed": "true or false (config key MEDICINES_WAIT_FOR_PAYMENT, body {\"required\":true}). Preparing never waits. An admitted patient, an emergency, an urgent order, a patient whose insurer, credit or exemption covers the bill, and a billing service that does not answer never hold a medicine back; anybody who dispenses may give it unpaid with a written reason.",
+  "allowed": "Yes or no. Admitted patients, emergencies, urgent orders and covered patients never wait, nor when billing does not answer.",
+  "allowedFr": "Oui ou non. Les patients hospitalisés, les urgences, les ordonnances urgentes et les patients pris en charge n’attendent jamais, ni quand la facturation ne répond pas.",
   "basis": "Owner decision of 23 December 2026: everyone except admitted and emergency patients pays before receiving medicines. Checked by pharmacy-core at the hand-over and stamped on it (V571); the reason for giving it unpaid is on the hand-over and in its audit record.",
   "table": "medicuria_pharmacy.governed_config_versions"
  }

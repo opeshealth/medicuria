@@ -236,6 +236,7 @@ const SETTING: Record<string, Bi> = {
   criticalEscalationMinutes: 'Critical result passed on after, minutes|Résultat critique relancé après, minutes', qcStopOnFail: 'A failed control stops the results|Un contrôle non conforme bloque les résultats',
   analyserSecondPerson: 'A person accepts each analyser result|Une personne accepte chaque résultat d’automate', phoneAcknowledgement: 'The laboratory may close a critical result by telephone|Le laboratoire peut clore un résultat critique par téléphone',
   managerMayValidate: 'The manager may validate results|Le responsable peut valider les résultats', emptyLinesAllowed: 'A result may leave with empty lines|Un résultat peut partir avec des lignes vides',
+  retireSecondPerson: 'A second person approves the retirement of a test|Une deuxième personne approuve le retrait d’une analyse', managerMayApproveOwnProposal: 'The manager may approve their own proposal|Le responsable peut approuver sa propre proposition',
   samePersonMayReceive: 'The person who collected may receive the sample|Le préleveur peut réceptionner l’échantillon', ownResultValidationAllowed: 'A person may validate their own result|Une personne peut valider son propre résultat',
 };
 
@@ -358,6 +359,8 @@ export const BENCH2: ScreenMap = {
     list: {
       async load(ctx) {
         const x = await labGet('lab-settings');
+        // lab.settingsVisibleTo: the service says whether this person sees the laboratory settings.
+        if (x.settingsShown === false) return [];
         return Object.entries(SETTING).filter(([k]) => x[k] !== undefined && x[k] !== null).map(([k, l]): WireRow => ({ id: k, title: say(l, ctx.lang), sub: typeof x[k] === 'boolean' ? say(x[k] ? 'Yes|Oui' : 'No|Non', ctx.lang) : s(x[k]), raw: { key: k } }));
       },
       empty: 'No setting to show.|Aucun réglage à afficher.',

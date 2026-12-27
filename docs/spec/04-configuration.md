@@ -157,6 +157,19 @@ These tables were compared with the settings register on 24 December. They show 
 | Human resources and payroll | Who decides the leave of a head of department or assistant: DIRECTOR (hospital director), HR (human resources) or EITHER | `head_leave_approver` | `EITHER` |
 | Human resources and payroll | Who decides the leave of other staff: HEAD (the head of the department; where there is none, the hospital director or human resources) or HR | `staff_leave_approver` | `HEAD` |
 | Human resources and payroll | Who reads and treats blood exposure reports of staff: MEDICAL_DIRECTOR (medical director), HR (human resources) or EITHER | `exposure_report_reader` | `MEDICAL_DIRECTOR` |
+| Insurance and claims | Another person checks a claim before it is sent | `claim_check_second_person` | On |
+| Insurance and claims | Another person approves an insurer, its terms and its rules | `insurer_setup_second_person` | On |
+| Insurance and claims | Another person records the insurer’s agreement | `insurer_agreement_second_person` | On |
+| Insurance and claims | Another person confirms the insurer’s payment answer | `claim_payment_answer_second_person` | On |
+| Insurance and claims | Another person decides that a refused claim is given up | `claim_write_off_second_person` | On |
+| Billing and cashier | A refund is decided by another person than the one who asked for it (1 = yes, 0 = no: the same person may) | `refund_needs_second_person` | On |
+| Billing and cashier | The cancellation of an invoice is decided by another person than the one who asked for it (1 = yes, 0 = no: the same person may) | `invoice_cancellation_needs_second_person` | On |
+| Billing and cashier | A payment that did not come in cash is checked by another person than the one who recorded it (1 = yes, 0 = no: the same person may) | `transfer_check_needs_second_person` | On |
+| Billing and cashier | Credit and exemptions are decided by another person than the one who asked for them (1 = yes, 0 = no: the same person may) | `credit_exemption_needs_second_person` | On |
+| Billing and cashier | A disputed invoice is answered by another person than the one who recorded the dispute (1 = yes, 0 = no: the same person may) | `dispute_needs_second_person` | On |
+| Billing and cashier | A supplier bill is approved or refused by another person than the one who recorded it (1 = yes, 0 = no: the same person may) | `supplier_bill_needs_second_person` | On |
+| Procurement and suppliers | The invoice of a purchase is matched and paid by a second person (1 = yes, 0 = no: the same person may) | `supplier_invoice_needs_second_person` | On |
+| Billing and cashier | Ages of unpaid supplier bills, in days after the due date | `supplier_ageing_days` | 30, 60 |
 | Insurance and claims | A second person approves claims | `claim_second_person_required` | Off |
 | Insurance and claims | Who records the insurer’s answer to a request | `insurer_answer_recorder` | `FINANCE_MANAGER` |
 | Terminology and clinical content | Who decides the clinical governance reviews | `m30.governance.decider` | `MEDICAL_DIRECTOR` |

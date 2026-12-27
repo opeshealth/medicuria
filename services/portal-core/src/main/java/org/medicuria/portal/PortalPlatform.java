@@ -71,7 +71,15 @@ public class PortalPlatform {
    http.csrf(AbstractHttpConfigurer::disable)
     .sessionManagement(s->s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
     .authorizeHttpRequests(a->a.anyRequest().authenticated())
-    .oauth2ResourceServer(o->o.jwt(Customizer.withDefaults()));
+    .oauth2ResourceServer(o->o.jwt(Customizer.withDefaults()))
+    // Sign-in keys that could not be read say nothing about the person: 503, and the page asks again. Without this the fault ends as 401, "signed out".
+    .addFilterBefore((q,r,next)->{
+     try{next.doFilter(q,r);}
+     catch(org.springframework.security.authentication.AuthenticationServiceException e){
+      var a=(jakarta.servlet.http.HttpServletResponse)r;a.setStatus(503);a.setHeader("Cache-Control","no-store");a.setContentType("application/json");
+      a.getWriter().write("{\"error\":\"identity_unavailable\"}");
+     }
+    },org.springframework.security.web.authentication.logout.LogoutFilter.class);
    return http.build();
   }
   /** Accepts tokens only from the configured https issuer and for this service's audience. Without them the service does not start. */
@@ -96,7 +104,7 @@ public class PortalPlatform {
    HttpStatus status=switch(x.code()){
     case "identity_denied","grant_expired","patient_identity_unverified"->HttpStatus.UNAUTHORIZED;
     case "permission_denied","grant_denied","independent_checker_required","consent_unverified","account_not_found",
-     "no_live_proxy_grant","scope_not_granted","scope_not_configured","result_not_released","own_request","consent_not_given","consent_withdrawn","subject_deceased","phone_payments_off"->HttpStatus.FORBIDDEN;
+     "no_live_proxy_grant","scope_not_granted","scope_not_configured","result_not_released","own_request","own_access_denied","consent_not_given","consent_withdrawn","subject_deceased","phone_payments_off"->HttpStatus.FORBIDDEN;
     case "not_found"->HttpStatus.NOT_FOUND;
     case "stale_version","idempotency_collision","invalid_transition","account_not_active","thread_closed","thread_team_mismatch","checkin_not_eligible","duplicate_open_account",
       "duplicate_release","booking_not_cancellable","appointment_requests_off","duplicate_pending_change","change_not_pending","document_integrity_failed"->HttpStatus.CONFLICT;

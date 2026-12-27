@@ -59,6 +59,11 @@ public final class EmergencyIntakeService {
    if(ins.executeUpdate()!=1)throw new SQLException("emergency companion not persisted");
   }
  }
+ /** The service's own ways of arriving are always taken: an emergency is never refused because a list changed, and phones in use send them. Any other way is one the hospital
+  *  added to its settings (emergency.arrival_modes). Asked only when the arrival is new, so a retry is never refused after a change of the settings. */
+ private static void requireWay(Connection c,String way)throws SQLException{
+  if(!TriageIntakeService.ARRIVAL_CHANNELS.contains(way)&&!EmergencySettings.current(c).arrivalModes().contains(way))throw new IllegalArgumentException("invalid arrival mode");
+ }
  /** V841: the known-patient emergency arrival, counted by the emergency statistics with the V036 first registrations. */
  private static void insertKnownArrival(Connection c,TrustedAccessContext actor,UUID caseId,UUID patientId,String arrivalMode,Instant now)throws SQLException{
   try(var ins=c.prepareStatement("INSERT INTO m03_emergency_known_arrivals (tenant_id,facility_id,case_id,patient_id,arrival_mode,recorded_by,recorded_at) VALUES (?,?,?,?,?,?,?)")){
@@ -75,7 +80,7 @@ public final class EmergencyIntakeService {
   */
  public Result intakeKnown(TrustedAccessContext actor,org.medicuria.security.TrustedClinicalAccessEvidence proof,UUID commandId,UUID caseId,UUID patientId,String arrivalMode,Companion companion,Instant trustedNow){
   if(actor==null||commandId==null||caseId==null||patientId==null||trustedNow==null)throw new SecurityException("emergency intake unavailable");
-  if(arrivalMode==null||!TriageIntakeService.ARRIVAL_CHANNELS.contains(arrivalMode))throw new IllegalArgumentException("invalid arrival mode");
+  if(!TriageIntakeService.writable(arrivalMode))throw new IllegalArgumentException("invalid arrival mode");
   if(!actor.capabilities().contains("triage:intake")||!actor.capabilities().contains("triage:emergency-intake"))throw new SecurityException("emergency intake unavailable");
   Instant now=trustedNow.truncatedTo(ChronoUnit.MICROS);
   TriageAuthorization.require(actor,proof,actor.tenantId(),actor.facilityId(),patientId,"triage:intake",now);
@@ -88,6 +93,7 @@ public final class EmergencyIntakeService {
    var r=coordinator.arriveIn(unit,scope,command,payload,()->{
     var fresh=new TriageIntakeService().registerEmergencyKnown(actor,proof,caseId,patientId,arrivalMode,now);
     try{
+     requireWay(c,arrivalMode);
      if(companion!=null)insertCompanion(c,actor,caseId,patientId,companion,now);
      insertKnownArrival(c,actor,caseId,patientId,arrivalMode,now);
      EmergencyConsentRelay.raise(c,actor,caseId,patientId,commandId);
@@ -105,7 +111,7 @@ public final class EmergencyIntakeService {
  /** As above, plus the optional accompanying person (V740). The patient's sex travels in the draft (male, female or null = not recorded). */
  public Result intake(TrustedAccessContext actor,Gate gate,UUID commandId,RegistrationDraft draft,String arrivalMode,Companion companion,Instant trustedNow){
   if(actor==null||gate==null||commandId==null||draft==null||trustedNow==null)throw new SecurityException("emergency intake unavailable");
-  if(arrivalMode==null||!TriageIntakeService.ARRIVAL_CHANNELS.contains(arrivalMode))throw new IllegalArgumentException("invalid arrival mode");
+  if(!TriageIntakeService.writable(arrivalMode))throw new IllegalArgumentException("invalid arrival mode");
   Instant now=trustedNow.truncatedTo(ChronoUnit.MICROS);
   if(!actor.capabilities().contains("triage:intake")||!actor.capabilities().contains("triage:emergency-intake"))throw new SecurityException("emergency intake unavailable");
   byte[] fp=fingerprint(actor,draft,arrivalMode,companion);
@@ -131,6 +137,7 @@ public final class EmergencyIntakeService {
      var again=coordinator.arriveIn(unit,scope,command,payload,()->{throw new SecurityException("emergency replay must not create");});
      return new Result(existingPatient,existingCase,again.revision(),again.auditDigest(),true);
     }
+    requireWay(c,arrivalMode);
     ProvisionalPatientWriter.write(c,actor,registration,now);
     try(var ins=c.prepareStatement("INSERT INTO m03_emergency_intakes (tenant_id,facility_id,command_id,patient_id,case_id,arrival_mode,request_fingerprint,registered_by,created_at) VALUES (?,?,?,?,?,?,?,?,?)")){
      ins.setObject(1,actor.tenantId());ins.setObject(2,actor.facilityId());ins.setObject(3,commandId);ins.setObject(4,patientId);ins.setObject(5,caseId);

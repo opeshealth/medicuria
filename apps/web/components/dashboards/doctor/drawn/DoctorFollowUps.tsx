@@ -23,6 +23,7 @@ import {CONSULT_PRESS} from "../../../encounters/consult-press";
 import {usePatientIdentities,patientLabel} from "../../../shared-pickers/pickers";
 import {facilityDay} from "../../../../lib/facility-format";
 import {takeActivePatient} from "../../../../lib/patient-context/active-patient";
+import {useHomeRules} from "../../../../lib/consultation/home-rules";
 import {facilityInstant,facilityToday,showTime,useFacilityProfile} from "../../../../lib/facility-profile";
 import {Acts,Btn,Card,Chart,Charts,Detail,Drawer,Field,Head,Ic,ListBar,Page,Panel,PatientWho,Ring,Steps,Table,Tabs,Tiles,Unread,cx,dayWords,fill,matches,useLang,useToast,type Lang} from "./Kit";
 import {api as schedulingApi,uuid as uuidRe} from "../../../../lib/scheduling/client";
@@ -115,8 +116,8 @@ export function DoctorFollowUps({lang:asked,initialSub=0}:{lang?:Lang;initialSub
  const zone=hospital.timeZone??null,today=facilityToday();
  const [tick,setTick]=useState(0),[toast,say]=useToast();
  const read=steady(useWholeList<Wait>(WAITLIST,parseWaitlist,nextWaits,waitKey,tick));
- // The follow-ups of the last year and every later one; the Missed and Done lists say from which day.
- const [since]=useState(()=>addDays(facilityToday(),-365));
+ // The follow-ups of the last days the hospital chose (a year by default) and every later one; the Missed and Done lists say from which day.
+ const {followUpLookbackDays}=useHomeRules(),[openedOn]=useState(()=>facilityToday()),since=addDays(openedOn,-followUpLookbackDays);
  const fus=steady(useWholeList<FollowUp>(FOLLOW_UPS+since,parseFollowUps,nextFollowUps,followUpKey,tick));
  // One row per follow-up. An entry of the waiting list joins the follow-up that names it; an older pair, written before V569, is known by its
  // patient and the day first asked for. An entry that was taken off the list leaves the follow-up as a row of its own.

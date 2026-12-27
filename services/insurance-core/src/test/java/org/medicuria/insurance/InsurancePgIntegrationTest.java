@@ -187,7 +187,9 @@ class InsurancePgIntegrationTest{
   assertEquals("APPEALED",store.claim(who(CLERK),claim).get("status"));
   assertEquals("independent_checker_required",code(()->store.recordAppealDecision(who(CLERK),key(),appeal,claim,5,"OVERTURNED",20000L,"DEC-1",SHA)));
   assertEquals("invalid_adjudication_amount",code(()->store.recordAppealDecision(who(PEER),key(),appeal,claim,5,"OVERTURNED",19000L,"DEC-1",SHA)));
-  store.recordAppealDecision(who(PEER),key(),appeal,claim,5,"OVERTURNED",20000L,"DEC-1",SHA);
+  decided("claim_payment_answer_second_person",false);
+  store.recordAppealDecision(who(CLERK),key(),appeal,claim,5,"OVERTURNED",20000L,"DEC-1",SHA);
+  assertEquals(1,admin.queryForObject("SELECT count(*) FROM medicuria_insurance.audit_events WHERE aggregate_id=? AND action='appeal.one_person_decided'",Integer.class,appeal));
   assertEquals("settlement_variance_refused",code(()->store.settleClaim(who(CLERK),key(),claim,6,"PAY-1",19999L)));
   var settled=store.settleClaim(who(CLERK),key(),claim,6,"PAY-1",20000L);
   assertEquals("SETTLED",body(settled).get("status"));assertEquals(1,postings.get());
@@ -240,6 +242,7 @@ class InsurancePgIntegrationTest{
   store.recordAuthorizationDecision(who(PEER),key(),au,2,"DENIED","D",SHA,null,null,"NOT_COVERED",null);
   assertEquals("invalid_transition",code(()->store.recordAuthorizationDecision(who(PEER),key(),au,3,"APPROVED","D",SHA,1L,null,null,Instant.now().plusSeconds(60))));
   UUID claim=id(store.prepareClaim(who(CLERK),key(),enc,cov,List.of(),List.of()));
+  decided("claim_second_person_required",false);decided("register_single_person_allowed",true); // neither opens the check of a claim
   assertEquals("independent_checker_required",code(()->store.validateClaim(who(CLERK),key(),claim,1)));
   // SCAN requires authorization and none is APPROVED -> validation FAILS, is recorded, claim stays DRAFT and cannot be submitted
   var failed=store.validateClaim(who(CHECKER),key(),claim,1);
@@ -253,7 +256,10 @@ class InsurancePgIntegrationTest{
   UUID adj=id(store.recordAdjudication(who(CLERK),key(),c2,3,"DENIED",0L,List.of(Map.of("code","SCAN")),"R",SHA));
   assertEquals("independent_checker_required",code(()->store.confirmAdjudication(who(CLERK),key(),adj,c2,3)));
   assertEquals("duplicate_entry",code(()->store.recordAdjudication(who(PEER),key(),c2,3,"DENIED",0L,List.of(Map.of("code","SCAN")),"R2",SHA)));
-  store.confirmAdjudication(who(CHECKER),key(),adj,c2,3);
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_insurance.adjudications SET status='CONFIRMED',confirmed_by=recorded_by,confirmed_at=clock_timestamp(),single_person_allowed=true WHERE id=?",adj),"the stamp of the caller is not used");
+  decided("claim_payment_answer_second_person",false);
+  store.confirmAdjudication(who(CLERK),key(),adj,c2,3);
+  assertEquals(1,admin.queryForObject("SELECT count(*) FROM medicuria_insurance.audit_events WHERE aggregate_id=? AND action='adjudication.one_person_decided'",Integer.class,adj));
   assertEquals("nothing_to_settle",code(()->store.settleClaim(who(CLERK),key(),c2,4,"P",0L)));
  }
 
@@ -407,6 +413,36 @@ class InsurancePgIntegrationTest{
   store.decideTerms(who(CHECKER),key(),prop,"APPROVED",null);
   assertEquals(60,admin.queryForObject("SELECT claim_days FROM medicuria_insurance.payers WHERE id=?",Integer.class,payer));
   assertEquals("invalid_transition",code(()->store.decideTerms(who(CHECKER),key(),prop,"REFUSED","late")));
+ }
+ /** A register setting as two people decided it. */
+ private void decided(String setting,boolean value){
+  admin.update("INSERT INTO medicuria_insurance.register_setting_changes(id,cell_id,facility_id,setting_key,value,reason,proposed_by,command_id,status,decided_by,decided_at) VALUES(?,?,?,?,?,'Synthetic decision',?,?,'APPROVED',?,clock_timestamp())",
+   UUID.randomUUID(),CELL,FAC,setting,value,ADMIN,UUID.randomUUID(),CHECKER);
+ }
+ /** One person may take both steps only when the hospital says so (V1301); each step has its own setting, and the database checks the same. */
+ @Test void onePersonDoesBothStepsOnlyWhenTheHospitalSaysSo(){
+  UUID payer=id(store.createPayer(who(ADMIN),key(),"One Officer"));
+  store.addRule(who(ADMIN),key(),payer,"CODE","LOCAL","CONSULT",null,null);store.addRule(who(ADMIN),key(),payer,"CODE","CURRENCY",CUR,null,null);
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_insurance.payers SET status='ACTIVE',version=version+1,activated_by=created_by,single_person_allowed=true WHERE id=?",payer),"the stamp of the caller is not used");
+  assertEquals("independent_checker_required",code(()->store.setPayerStatus(who(ADMIN),key(),payer,1,"ACTIVE")));
+  decided("register_single_person_allowed",true);
+  assertEquals("independent_checker_required",code(()->store.setPayerStatus(who(ADMIN),key(),payer,1,"ACTIVE")),"the setting of the drawn registers opens nothing here");
+  decided("insurer_setup_second_person",false);
+  store.setPayerStatus(who(ADMIN),key(),payer,1,"ACTIVE");
+  assertEquals(Boolean.TRUE,admin.queryForObject("SELECT single_person_allowed FROM medicuria_insurance.payers WHERE id=?",Boolean.class,payer));
+  assertEquals(0,admin.queryForObject("SELECT count(*) FROM medicuria_insurance.payer_rules WHERE payer_id=? AND review_status='PROPOSED'",Integer.class,payer));
+  assertEquals(1,admin.queryForObject("SELECT count(*) FROM medicuria_insurance.audit_events WHERE aggregate_id=? AND action='payer.one_person_decided'",Integer.class,payer));
+  store.decideTerms(who(ADMIN),key(),id(store.proposeTerms(who(ADMIN),key(),payer,new java.math.BigDecimal("10"),60,"Scans","New contract")),"APPROVED",null);
+  decided("insurer_setup_second_person",true);
+  store.setPayerStatus(who(ADMIN),key(),payer,3,"SUSPENDED");
+  assertEquals("independent_checker_required",code(()->store.setPayerStatus(who(ADMIN),key(),payer,4,"ACTIVE")),"a new decision follows the setting of its own day");
+ }
+ /** The officer checks the claim they prepared only after the hospital decided so. */
+ @Test void theOfficerChecksTheirOwnClaimOnlyWhenTheHospitalDecidedSo(){
+  UUID cov=coverage(activePayer(true)),enc=UUID.randomUUID(),claim=id(store.prepareClaim(who(CLERK),key(),enc,cov,List.of(),List.of()));
+  assertEquals("independent_checker_required",code(()->store.validateClaim(who(CLERK),key(),claim,1)),"as shipped another person checks");
+  decided("claim_check_second_person",false);
+  assertEquals("FAIL",body(store.validateClaim(who(CLERK),key(),claim,1)).get("outcome"),"checked, and refused only for the missing agreement");
  }
  /** What insurance answers before a patient record is closed by a merge: numbers only, for one narrow right. */
  @Test void aMergeCheckCountsCoversAndOpenClaims(){

@@ -10,7 +10,7 @@ export type VisitJob={
  /** The arrival, once it exists. */
  arrival:{id:string;revision:number;number:number;pointId:string}|null;
  pointId:string;type:string;pay:string;later:string};
-export type VisitResult={ok:true;number:number;/** No consultation fee is set for this point: the person goes straight to triage, although the cashier was chosen. */noFee?:boolean;/** The person already held this ticket: no second one was kept. */had?:boolean}|{ok:false;reply:{status:number;error:string};
+export type VisitResult={ok:true;number:number;/** Where the hospital's own rules sent the person, whatever was chosen: the cashier or triage. Absent when it could not be read. */to?:"cashier"|"triage";/** The person already held this ticket: no second one was kept. */had?:boolean}|{ok:false;reply:{status:number;error:string};
  /** The service said no: the same request would be refused again. Otherwise no answer came, and the same press finishes the work. */
  refused:boolean};
 type Made={arrivalId:string;queueNumber:number;state?:string;revision?:number;pointId?:string};
@@ -19,6 +19,14 @@ const said=(r:{status:number;error:string}):VisitResult=>({ok:false,reply:{statu
 async function readArrival(id:string):Promise<Arrival|null>{
  const day=await call<{arrivals?:Arrival[]}>("");
  return day.ok&&Array.isArray(day.data?.arrivals)?day.data.arrivals.find(a=>a.arrivalId===id)??null:null;
+}
+/** Nothing is asked at the cashier now: no fee is set, the hospital does not ask for payment first, or it is settled or put off. */
+const FREE=new Set(["FEE_NOT_CONFIGURED","NOT_REQUIRED","PAYMENT_NOT_REQUIRED","EMERGENCY_BYPASS","EMERGENCY_PAYMENT_DEFERRED","PAY_LATER","PAID","INSURED","CREDIT","EXEMPT","TO_BE_PAID"]);
+/** Where this arrival goes, as the service says; undefined when its answer does not tell. */
+export function sentTo(a:Pick<Arrival,"admission"|"paymentState"|"paymentDeferred">|null):"cashier"|"triage"|undefined{
+ if(!a)return undefined;
+ if(a.paymentState==="AWAITING_PAYMENT"||a.admission==="AWAITING_PAYMENT")return "cashier";
+ return a.paymentDeferred===true||(a.paymentState&&FREE.has(a.paymentState))?"triage":undefined;
 }
 const same=(a:string|null|undefined,b:string)=>!!a&&a.toLowerCase()===b.toLowerCase();
 /** The ticket this person already holds at the same point today, other than the given one. */
@@ -39,7 +47,7 @@ export async function sendVisit(job:VisitJob):Promise<VisitResult>{
   const r=await call("/"+at.id+"/identify",{expectedRevision:at.revision,patientId:job.patientId,visitType:job.type,...(job.pointId!==at.pointId?{pointId:job.pointId}:{}),
    paymentIntent:job.pay,...(job.pay==="EMERGENCY_PAY_LATER"?{payLaterReason:job.later}:{})});
   // Read back so that the desk says where the person really went. A read that fails changes nothing: the visit is already sent.
-  if(r.ok)return {ok:true,number:at.number,noFee:job.pay==="SEND_TO_CASHIER"&&(await readArrival(at.id))?.paymentState==="FEE_NOT_CONFIGURED"};
+  if(r.ok)return {ok:true,number:at.number,to:sentTo(await readArrival(at.id))};
   // A colleague registered the same person a moment before. Their ticket stays; the one made here is taken away, so the person holds one number.
   if(r.error==="already_arrived"&&made){
    const first=await otherTicket(job,at.id);

@@ -121,6 +121,15 @@ public class Db {
    "status",to,"version",version)));
  }
 
+ /** A line of its own when one person did both steps, as the hospital allowed (V016). For the audit only: no other service is told. */
+ public void auditAlone(Actor actor,UUID command,String aggregateType,UUID aggregateId,String from,String to,long version){
+  String action=aggregateType+"_DECIDED_WITHOUT_SECOND_PERSON";
+  jdbc.update("INSERT INTO medicuria_analytics.audit_events(event_id,cell_id,facility_id,aggregate_type,aggregate_id,"+
+   "action,from_status,to_status,aggregate_version,actor_id,command_id,details,digest) VALUES (?,?,?,?,?,?,?,?,?,?,?,'{}'::jsonb,?)",
+   UUID.randomUUID(),actor.cell(),actor.facility(),aggregateType,aggregateId,action,from,to,version,actor.id(),command,
+   sha(aggregateType+aggregateId+action+version+"{}"));
+ }
+
  /** Generic row mapper: snake_case to camelCase, arrays to lists, jsonb parsed, scope columns hidden. */
  public Map<String,Object> row(ResultSet rs)throws SQLException{
   ResultSetMetaData md=rs.getMetaData();

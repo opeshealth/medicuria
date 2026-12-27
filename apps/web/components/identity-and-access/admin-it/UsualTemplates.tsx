@@ -12,7 +12,7 @@ import {Btn,Card} from "./ui";
 
 type Two={en:string;fr:string};
 type State="MISSING"|"WAITING"|"PUBLISHED"|"WITHDRAWN";
-type Usual={templates:{code:string;title:Two;about:Two;state:State;changed:boolean}[];keep:{months:number;state:State};canPrepare:boolean;canPublish:boolean};
+type Usual={templates:{code:string;title:Two;about:Two;state:State;changed:boolean}[];keep:{months:number;state:State};canPrepare:boolean;canPublish:boolean;/** The hospital lets one person do both. */onePerson?:boolean};
 const WORD:Record<State,Two>={MISSING:{en:"Not prepared",fr:"Non préparé"},WAITING:{en:"Waiting for approval",fr:"En attente d’approbation"},PUBLISHED:{en:"In use",fr:"En service"},WITHDRAWN:{en:"Withdrawn",fr:"Retiré"}};
 
 export function UsualTemplates({lang,onDone}:{lang:"en"|"fr";onDone:()=>void}){
@@ -40,7 +40,7 @@ export function UsualTemplates({lang,onDone}:{lang:"en"|"fr";onDone:()=>void}){
  const years=data.keep.months%12?data.keep.months+(fr?" mois":" months"):data.keep.months/12+(fr?" ans":" years");
  return <Card title={fr?"Modèles usuels":"Usual templates"} extra={data.canPrepare?<Btn primary icon="file-text" disabled={busy} label={fr?"Préparer les modèles usuels":"Prepare the usual templates"} onClick={()=>void press("prepare")}/>
    :data.canPublish?<Btn primary icon="check" disabled={busy} label={fr?"Approuver et publier":"Approve and publish"} onClick={()=>void press("publish")}/>:undefined}>
-  <p className="fnote">{fr?"Une personne les prépare, une autre les approuve : les documents peuvent alors être rédigés. Documents conservés "+years+".":"One person prepares them, another approves them: documents can then be written. Documents are kept for "+years+"."}</p>
+  <p className="fnote">{data.onePerson?(fr?"Une personne les prépare et peut les approuver elle-même. Documents conservés "+years+".":"One person prepares them and may approve them. Documents are kept for "+years+"."):fr?"Une personne les prépare, une autre les approuve : les documents peuvent alors être rédigés. Documents conservés "+years+".":"One person prepares them, another approves them: documents can then be written. Documents are kept for "+years+"."}</p>
   <ul>{data.templates.map(x=><li key={x.code}><b>{x.title[lang]}</b> · {x.about[lang]} <span>({x.changed?(fr?"modifié : à approuver dans la liste":"changed: approve it in the list"):WORD[x.state][lang]})</span></li>)}</ul>
   <p role={said&&!said.ok?"alert":"status"} aria-live="polite">{said?.text??""}</p>
  </Card>;

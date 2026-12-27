@@ -33,7 +33,7 @@ public final class SyntheticTestIdentityVerifier implements TrustedSessionAdmiss
  }
  private static Instant instant(Object o){if(!(o instanceof Long l)||l<0||l>4_102_444_800L)throw new IllegalArgumentException("time");return Instant.ofEpochSecond(l);}
 
- /** The identity in a token of the test issuer, or empty. All claims must be present, none may be added. */
+ /** The identity in a token of the test issuer, or empty. All claims must be present, none may be added but medicuria_modules_off. */
  @Override public Optional<TrustedSessionAdmission.VerifiedIdentity> verifyOpaqueBearer(String bearer){
   try{
    Instant now=clock.instant();
@@ -42,7 +42,9 @@ public final class SyntheticTestIdentityVerifier implements TrustedSessionAdmiss
    Map<String,Object> header=PatientRegistryHttpHandler.parse(headerBytes);
    Optional<byte[]> payloadBytes=OidcSignedPayload.verify(bearer,headerBytes,header,key,rotation,now);
    if(payloadBytes.isEmpty())return Optional.empty();
-   Map<String,Object> c=PatientRegistryHttpHandler.parse(payloadBytes.get());
+   Map<String,Object> c=org.medicuria.http.StrictJson.parse(payloadBytes.get(),16,ModulesOff.MAX_TEXT);
+   // The one claim that may be missing: it is there only while a clinical module is switched off.
+   ModulesOff modulesOff=ModulesOff.parse(c.remove(ModulesOff.CLAIM));
    if(!c.keySet().equals(CLAIMS))return Optional.empty();
    if(!issuer.equals(c.get("iss"))||!audience.equals(c.get("aud")))return Optional.empty();
    // Staff sign in with a staff ID and a password or PIN: one factor. The token says so truthfully; it must say it, but either answer is admitted.
@@ -50,7 +52,7 @@ public final class SyntheticTestIdentityVerifier implements TrustedSessionAdmiss
    if(!(c.get("jti") instanceof String jti)||!jti.matches("[A-Za-z0-9_-]{12,128}"))return Optional.empty();
    Instant iat=instant(c.get("iat")),nbf=instant(c.get("nbf")),exp=instant(c.get("exp")),auth=instant(c.get("auth_time"));
    if(!OidcTemporalFence.current(iat,nbf,exp,auth,now,LONGEST_SIGN_IN)||now.isBefore(nbf))return Optional.empty();
-   return Optional.of(new TrustedSessionAdmission.VerifiedIdentity(issuer,audience,canonical(c.get("sub")),canonical(c.get("tenant_id")),canonical(c.get("facility_id")),iat,exp,true,false));
+   return Optional.of(new TrustedSessionAdmission.VerifiedIdentity(issuer,audience,canonical(c.get("sub")),canonical(c.get("tenant_id")),canonical(c.get("facility_id")),iat,exp,true,false,modulesOff));
   }catch(RuntimeException e){return Optional.empty();}
  }
  static byte[] utf8(String s){return s.getBytes(StandardCharsets.UTF_8);}

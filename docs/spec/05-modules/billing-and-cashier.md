@@ -67,6 +67,8 @@ Other pages in the menus: Price list, Reports, Check a document, Approvals, Ledg
 | `charge_capture_unpriced_retry_minutes` | Minutes before a service that could not be priced is tried again | `5` | on a page |
 | `charge_reversal_needs_second_person` | Reversing a charge waits for a second person (1 = yes, 0 = no) | `0` | on a page |
 | `claim_refused_part_written_off` | The part of a claim the insurer does not pay is written off with a credit note (1 = yes, 0 = no: the patient owes it) | `0` | on a page |
+| `services_accept_unverified_transfer` | The same for the laboratory, imaging, the pharmacy and the procedures; 0: they show "Not paid" until the check is done | `1` | on a page |
+| `transaction_number_min_length` | Shortest transaction number accepted for a payment that is not cash | `6` | on a page |
 | `consultation_accepts_unverified_transfer` | A transfer or mobile payment recorded by the cashier lets the patient go on to triage and the doctor before a second person has checked it (1 = yes, 0 = no) | `1` | on a page |
 | `consultation_fee_charge_point` | Where the consultation fee is charged: at triage arrival or when reception confirms identity | `RECEPTION` | on a page |
 | `consultation_fee_worklist_hours` | Hours of patient arrivals shown on the cashier's consultation fee list | `24` | on a page |
@@ -132,6 +134,13 @@ Other pages in the menus: Price list, Reports, Check a document, Approvals, Ledg
 | `shift_show_move_money` | Show Move money on My shift as well as in the ledger (1 = yes, 0 = no) | `0` | on a page |
 | `specialty_sessions_wait_for_payment` | A clinic session (dialysis, dental, physiotherapy and other specialties) waits until the patient has paid (1 = yes, 0 = no) | `0` | on a page |
 | `statistics_ageing_days` | Upper limits, in days since issue, of the age bands of what is still owed | `[30, 60, 90]` | on a page |
+| `refund_needs_second_person` | A refund is decided by another person than the one who asked for it (1 = yes, 0 = no: the same person may) | `1` | on a page |
+| `invoice_cancellation_needs_second_person` | The cancellation of an invoice is decided by another person than the one who asked for it (1 = yes, 0 = no: the same person may) | `1` | on a page |
+| `transfer_check_needs_second_person` | A payment that did not come in cash is checked by another person than the one who recorded it (1 = yes, 0 = no: the same person may) | `1` | on a page |
+| `credit_exemption_needs_second_person` | Credit and exemptions are decided by another person than the one who asked for them (1 = yes, 0 = no: the same person may) | `1` | on a page |
+| `dispute_needs_second_person` | A disputed invoice is answered by another person than the one who recorded the dispute (1 = yes, 0 = no: the same person may) | `1` | on a page |
+| `supplier_bill_needs_second_person` | A supplier bill is approved or refused by another person than the one who recorded it (1 = yes, 0 = no: the same person may) | `1` | on a page |
+| `supplier_ageing_days` | Ages of unpaid supplier bills, in days after the due date | `[30, 60]` | on a page |
 | `statistics_payer_categories` | Statistics category of each third-party payer | `[]` | on a page |
 | `stock_requests_menu` | Stock requests in the cashier, billing and finance menu | `HIDDEN` | on a page |
 | `syscohada_balance_sheet_lines` | SYSCOHADA balance sheet lines and their account prefixes | `["AD", "AI", "AQ", "BA", "BB", "BH", "BI", "BJ", "BQ", "B...` | on a page |

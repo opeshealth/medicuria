@@ -307,9 +307,14 @@ public final class ImagingJdbc {
   return content.entrySet().stream().allMatch(e->MODALITY.matcher(e.getKey()).matches()&&e.getValue() instanceof Map<?,?> systems&&!systems.isEmpty()
    &&systems.entrySet().stream().allMatch(x->PROC_SYSTEMS.contains(x.getKey())&&x.getValue() instanceof List<?> codes&&!codes.isEmpty()&&codes.stream().allMatch(v->v instanceof String code&&CODE.matcher(code).matches())));
  }
+ /**
+  * The control panel's rights (hospital administrator, hospital director, IT administrator): the imaging settings and nothing else. No patient number,
+  * machine, dose badge, stock or examination opens with them; imaging:config-draft and imaging:config-approve keep all they opened before.
+  */
+ public static final String SETTINGS_PROPOSE="imaging:settings_propose",SETTINGS_APPROVE="imaging:settings_approve";
  // ---- governed configuration (empty by default; maker-checker) ------------------------------------------------------------------------------------------
  public Result draftConfig(TrustedAccessContext a,UUID command,String kind,String key,Map<String,Object> content,Instant now){
-  need(a,"imaging:config-draft");
+  needAny(a,"imaging:config-draft",SETTINGS_PROPOSE);
   if(!CONFIG_KINDS.contains(kind)||key==null||!KEY.matcher(key).matches()||content==null||content.isEmpty()||("SCHEDULING_RESOURCE".equals(kind)&&!validResource(content))
     ||("PACS_CONNECTION".equals(kind)&&!("default".equals(key)&&ImagingFacilityConnections.valid(content))))throw new ImagingRefusal("invalid_configuration");
   String json=ImagingJson.render(content);
@@ -324,47 +329,54 @@ public final class ImagingJdbc {
    UUID id=UUID.randomUUID();
    exec(c,"INSERT INTO imaging_config_items (tenant_id,facility_id,config_id,command_id,config_kind,config_key,version,status,content,content_digest,drafted_by,drafted_at,draft_authorization_ref) VALUES (?,?,?,?,?,?,?,'DRAFT',?::jsonb,'\\x00'::bytea,?,?,?)",
     a.tenantId(),a.facilityId(),id,command,kind,key,((Number)next.get("v")).intValue(),json,a.actorId(),now,ref);
-   if("PACS_CONNECTION".equals(kind))audit(c,a,null,"m12.pacs_connection.propose",command,ref);
+   audit(c,a,null,configOperation(kind,"propose"),command,ref);
    return new Result(id,false);
   });
  }
- /** Approval activates the version and retires the previous ACTIVE one of the same kind and key, atomically. The approver must differ from the drafter. */
+ /** Name in the command audit of a step of a setting. The archive connection keeps its own name; the other kinds share one, and the command id leads to the row. */
+ private static String configOperation(Object kind,String step){return ("PACS_CONNECTION".equals(kind)?"m12.pacs_connection.":"m12.config.")+step;}
+ /** Approval activates the version and retires the previous ACTIVE one of the same kind and key, atomically. The approver differs from the drafter, unless the hospital allows one
+  *  person (rule imaging.lists_second_person); the archive connection always needs two, it decides where the images of patients are sent. */
  public Result approveConfig(TrustedAccessContext a,UUID configId,Instant now){
-  need(a,"imaging:config-approve");
+  needAny(a,"imaging:config-approve",SETTINGS_APPROVE);
   return tx((c,ref)->{
    var cfg=one(c,"SELECT config_kind,config_key,command_id,status,drafted_by,approved_by FROM imaging_config_items WHERE config_id=?",configId);
    if(cfg==null)throw new ImagingRefusal("not_found");
    if("ACTIVE".equals(cfg.get("status"))&&a.actorId().toString().equals(cfg.get("approvedBy")))return new Result(configId,true);
    if(!"DRAFT".equals(cfg.get("status")))throw new ImagingRefusal("illegal_state");
-   if(a.actorId().toString().equals(cfg.get("draftedBy")))throw new ImagingRefusal("separation_of_duties");
+   boolean alone=a.actorId().toString().equals(cfg.get("draftedBy"));
+   if(alone&&org.medicuria.workflowrules.WorkflowRules.on(c,a,"PACS_CONNECTION".equals(cfg.get("configKind"))?WorkflowRule.IMAGING_ARCHIVE_SECOND_PERSON:WorkflowRule.IMAGING_LISTS_SECOND_PERSON))throw new ImagingRefusal("separation_of_duties");
    exec(c,"UPDATE imaging_config_items SET status='RETIRED',retired_by=?,retired_at=? WHERE config_kind=? AND config_key=? AND status='ACTIVE'",a.actorId(),now,cfg.get("configKind"),cfg.get("configKey"));
    if(exec(c,"UPDATE imaging_config_items SET status='ACTIVE',approved_by=?,approved_at=?,approve_authorization_ref=? WHERE config_id=? AND status='DRAFT'",a.actorId(),now,ref,configId)!=1)throw new ImagingRefusal("illegal_state");
    // Another worklist server does not know the booked examinations yet.
    if("PACS_CONNECTION".equals(cfg.get("configKind"))){
     exec(c,"UPDATE imaging_worklist_entries SET revision=revision+1,updated_at=? WHERE wanted='PRESENT'",now);
-    audit(c,a,null,"m12.pacs_connection.approve",uid(cfg.get("commandId")),ref);
    }
+   audit(c,a,null,configOperation(cfg.get("configKind"),"approve"),uid(cfg.get("commandId")),ref);
+   if(alone)audit(c,a,null,"m12.config.one_person",uid(cfg.get("commandId")),ref);
    return new Result(configId,false);
   });
  }
- /** Takes a setting out of use. Needs imaging:config-approve. Retiring it again changes nothing. A change of the archive connection is also audited. */
+ /** Takes a setting out of use. Needs imaging:config-approve or imaging:settings_approve. Retiring it again changes nothing. */
  public Result retireConfig(TrustedAccessContext a,UUID configId,Instant now){
-  need(a,"imaging:config-approve");
+  needAny(a,"imaging:config-approve",SETTINGS_APPROVE);
   return tx((c,ref)->{
    var cfg=one(c,"SELECT config_kind,command_id,status FROM imaging_config_items WHERE config_id=?",configId);
    if(cfg==null)throw new ImagingRefusal("not_found");
    if("RETIRED".equals(cfg.get("status")))return new Result(configId,true);
    if(exec(c,"UPDATE imaging_config_items SET status='RETIRED',retired_by=?,retired_at=? WHERE config_id=? AND status IN ('DRAFT','ACTIVE')",a.actorId(),now,configId)!=1)throw new ImagingRefusal("illegal_state");
-   if("PACS_CONNECTION".equals(cfg.get("configKind")))audit(c,a,null,"m12.pacs_connection.retire",uid(cfg.get("commandId")),ref);
+   audit(c,a,null,configOperation(cfg.get("configKind"),"retire"),uid(cfg.get("commandId")),ref);
    return new Result(configId,false);
   });
  }
  public List<Map<String,Object>> listConfig(TrustedAccessContext a,String kind){
-  need(a,"imaging:read");
+  needAny(a,"imaging:read",SETTINGS_PROPOSE,SETTINGS_APPROVE);
   if(!CONFIG_KINDS.contains(kind))throw new ImagingRefusal("invalid_configuration");
-  // draftedByMe: the drafter cannot approve their own draft (enforced on approval); the flag lets the screen not offer it.
+  // draftedByMe with ownProposalAllowed: whether the drafter may approve their own draft (enforced on approval); the flags let the screen not offer it.
   return tx((c,ref)->{
    var items=mine(rows(c,"SELECT config_id,config_kind,config_key,version,status,content,drafted_by,drafted_at,approved_by,approved_at,retired_at FROM imaging_config_items WHERE config_kind=? ORDER BY config_key,version",kind),"draftedBy","draftedByMe",a);
+   boolean own=!org.medicuria.workflowrules.WorkflowRules.on(c,a,"PACS_CONNECTION".equals(kind)?WorkflowRule.IMAGING_ARCHIVE_SECOND_PERSON:WorkflowRule.IMAGING_LISTS_SECOND_PERSON);
+   for(var i:items)i.put("ownProposalAllowed",own);
    putNames(c,items,"draftedBy");
    return items;
   });
@@ -915,7 +927,7 @@ public final class ImagingJdbc {
    if(approve){
     if("ACTIVE".equals(status)&&a.actorId().toString().equals(row.get("approvedBy")))return new Result(mapping,true);
     if(!"PROPOSED".equals(status))throw new ImagingRefusal("illegal_state");
-    if(a.actorId().toString().equals(row.get("proposedBy")))throw new ImagingRefusal("separation_of_duties");
+    if(a.actorId().toString().equals(row.get("proposedBy"))&&org.medicuria.workflowrules.WorkflowRules.on(c,a,WorkflowRule.IMAGING_ARCHIVE_SECOND_PERSON))throw new ImagingRefusal("separation_of_duties");
     checkPatient(c,uid(row.get("patientId")));
     exec(c,"UPDATE imaging_patient_identifiers SET status='ACTIVE',approved_by=?,approved_at=? WHERE mapping_id=?",a.actorId(),now,mapping);
    }else exec(c,"UPDATE imaging_patient_identifiers SET status='RETIRED',retired_by=?,retired_at=? WHERE mapping_id=?",a.actorId(),now,mapping);
@@ -945,7 +957,7 @@ public final class ImagingJdbc {
    Boolean.TRUE.equals(r.get("machineRequired")),str(r.get("dateLocale")),((Number)r.get("unreportedAlertMinutes")).intValue());
  }
  public Map<String,Object> imagingSettingsView(TrustedAccessContext a){
-  need(a,"imaging:read");
+  needAny(a,"imaging:read",SETTINGS_PROPOSE,SETTINGS_APPROVE);
   return tx((c,ref)->{
    ImagingSettings s=settingsCurrent(c);
    Map<String,Object> out=new LinkedHashMap<>();
@@ -957,6 +969,8 @@ public final class ImagingJdbc {
    out.put("riskyScreeningSecondPerson",w.riskyScreeningSecondPerson());out.put("onlyOrderingDoctorAcknowledges",w.onlyOrderingDoctorAcknowledges());
    out.put("paymentBeforeScan",w.paymentBeforeScan());out.put("sonographerPreliminaryReports",w.sonographerPreliminaryReports());out.put("scanAfterArrival",w.scanAfterArrival());out.put("arrivalQuestionsRequired",w.arrivalQuestionsRequired());
    out.put("machineRequired",w.machineRequired());out.put("dateLocale",w.dateLocale());out.put("unreportedAlertMinutes",w.unreportedAlertMinutes());
+   // Can this server store the safety questions asked on arrival? Without the right of R1399 every one of them is refused, so the phone must not open the form.
+   out.put("arrivalAnswersKept",one(c,"SELECT 1 AS ok FROM pg_policies WHERE tablename='clinical_outbox' AND policyname='m12_outbox_arrival_price_insert'")!=null);
    return out;
   });
  }
@@ -966,11 +980,11 @@ public final class ImagingJdbc {
  }
  /** As above with the V870 workflow rules; null rules keep the rules in force (an older client never resets them). */
  public Map<String,Object> changeImagingSettings(TrustedAccessContext a,UUID command,int ackMinutes,String escalateToRoleCode,boolean vettingRequired,String reasonCode,WorkflowRules rulesIn,Instant now){
-  need(a,"imaging:config-approve");validateSettingsInput(ackMinutes,escalateToRoleCode,reasonCode);
+  needAny(a,"imaging:config-approve",SETTINGS_APPROVE);validateSettingsInput(ackMinutes,escalateToRoleCode,reasonCode);
   if(rulesIn!=null&&rulesIn.dateLocale()!=null&&!DATE_LOCALE.matcher(rulesIn.dateLocale()).matches())throw new ImagingRefusal("invalid_settings");
   if(rulesIn!=null&&rulesIn.unreportedAlertMinutes()!=null&&(rulesIn.unreportedAlertMinutes()<0||rulesIn.unreportedAlertMinutes()>1440))throw new ImagingRefusal("invalid_settings");
   return tx((c,ref)->{
-   final WorkflowRules inForce=settingsCurrent(c).rules(),rules=rulesIn!=null?rulesIn.orInForce(inForce):inForce;
+   final ImagingSettings held=settingsCurrent(c);final WorkflowRules inForce=held.rules(),rules=rulesIn!=null?rulesIn.orInForce(inForce):inForce;
    try(PreparedStatement s=c.prepareStatement("SELECT pg_advisory_xact_lock(hashtextextended(?,0))")){s.setQueryTimeout(5);s.setString(1,"imaging-settings|"+a.tenantId()+"|"+a.facilityId());s.executeQuery().close();}
    var done=one(c,"SELECT version,ack_minutes,escalate_to_role_code,vetting_required,risky_screening_second_person,only_ordering_doctor_acknowledges,payment_before_scan,sonographer_preliminary_reports,scan_after_arrival,arrival_questions_required,machine_required,date_locale,unreported_alert_minutes FROM imaging_settings WHERE command_id=?",command);
    if(done!=null){
@@ -981,6 +995,14 @@ public final class ImagingJdbc {
    }
    var next=one(c,"SELECT COALESCE(max(version),0)+1 AS v FROM imaging_settings");
    long v=((Number)next.get("v")).longValue();
+   // Letting one person do both steps waits for another person, who makes the same change (V1590).
+   if(inForce.riskyScreeningSecondPerson()&&!rules.riskyScreeningSecondPerson()
+     &&org.medicuria.workflowrules.WorkflowRules.choiceWaits(c,a,command,"m12.workflow.riskyScreeningSecondPerson",v-1,reasonCode,now)){
+    // The rest of the change would be lost without a word, so it is sent on its own.
+    WorkflowRules only=new WorkflowRules(false,inForce.onlyOrderingDoctorAcknowledges(),inForce.paymentBeforeScan(),inForce.sonographerPreliminaryReports(),inForce.scanAfterArrival(),inForce.arrivalQuestionsRequired(),inForce.machineRequired(),inForce.dateLocale(),inForce.unreportedAlertMinutes());
+    if(!rules.equals(only)||held.ackMinutes()!=ackMinutes||!Objects.equals(held.escalateToRoleCode(),escalateToRoleCode)||held.vettingRequired()!=vettingRequired)throw new ImagingRefusal("send_change_alone");
+    return m("version",v-1,"replayed",false,"waiting",true);
+   }
    exec(c,"INSERT INTO imaging_settings (tenant_id,facility_id,version,command_id,ack_minutes,escalate_to_role_code,vetting_required,reason_code,changed_by,changed_at,"
      +"risky_screening_second_person,only_ordering_doctor_acknowledges,payment_before_scan,sonographer_preliminary_reports,scan_after_arrival,arrival_questions_required,machine_required,date_locale,unreported_alert_minutes,payment_rule_saved) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,true)",
     a.tenantId(),a.facilityId(),v,command,ackMinutes,escalateToRoleCode,vettingRequired,reasonCode,a.actorId(),now,
@@ -1582,7 +1604,7 @@ public final class ImagingJdbc {
     +" WHERE (r.requester_id=? OR ? AND r.patient_id=ANY(?)) AND NOT EXISTS (SELECT 1 FROM imaging_events e WHERE e.tenant_id=r.tenant_id AND e.facility_id=r.facility_id AND e.request_id=r.request_id AND e.event_type='REPORT_ACKNOWLEDGED' AND e.detail->>'versionId'=v.version_id::text AND (e.actor_id=? OR r.requester_id<>?))"
     +" ORDER BY v.critical_finding DESC,(r.requester_id=?) DESC,v.verified_at,v.version_id LIMIT 200",a.actorId(),a.actorId(),a.capabilities().contains("imaging:request"),c.createArrayOf("uuid",a.permittedPatientIds().toArray()),a.actorId(),a.actorId(),a.actorId());
    case "modality-worklist"->rows(c,"SELECT w.request_id,r.accession_number,r.procedure_display,w.wanted,w.attempts,w.last_reason,w.updated_at FROM imaging_worklist_entries w JOIN imaging_requests r ON r.tenant_id=w.tenant_id AND r.facility_id=w.facility_id AND r.request_id=w.request_id WHERE w.confirmed_revision<w.revision ORDER BY w.updated_at,w.request_id LIMIT 200");
-   case "patient-identifiers"->mine(rows(c,"SELECT mapping_id,patient_id,issuer,external_id,status,proposed_by,proposed_at,approved_by,approved_at,retired_at FROM imaging_patient_identifiers ORDER BY (status='PROPOSED') DESC,proposed_at DESC,mapping_id LIMIT 200"),"proposedBy","proposedByMe",a);
+   case "patient-identifiers"->ownAllowed(c,a,mine(rows(c,"SELECT mapping_id,patient_id,issuer,external_id,status,proposed_by,proposed_at,approved_by,approved_at,retired_at FROM imaging_patient_identifiers ORDER BY (status='PROPOSED') DESC,proposed_at DESC,mapping_id LIMIT 200"),"proposedBy","proposedByMe",a));
    // 08-H6, 08-H7: each request also says where its latest report stands, so a returned report or an unfinished amendment is found by its author.
    // The caller's own requests come first, so a busy department never pushes a doctor's request out of the list. Then reports waiting for their author, then every request still to finish: an old one must not fall behind 200 newer finished ones.
    case "requests"->mine(mine(rows(c,"SELECT "+REQ_COLS+",(SELECT s.outcome FROM imaging_arrival_screenings s WHERE s.tenant_id=r.tenant_id AND s.facility_id=r.facility_id AND s.request_id=r.request_id ORDER BY s.recorded_at DESC,s.screening_id DESC LIMIT 1) AS arrival_screening,l.report_version_id,l.report_kind,l.report_status,l.report_author_id,l.report_return_reason_code,l.report_returned_at FROM imaging_requests r"
@@ -1640,6 +1662,12 @@ public final class ImagingJdbc {
   for(var r:list)r.put("requesterName",names.get(uid(r.get("requesterId"))));
  }
  private static boolean badNumber(java.math.BigDecimal v){return v!=null&&(v.signum()<0||v.precision()-v.scale()>8||v.scale()>4);}
+ /** ownProposalAllowed: whether the person who proposed an archive number may approve it (V1590); enforced on approval, the flag lets the screen offer it. */
+ private static List<Map<String,Object>> ownAllowed(Connection c,TrustedAccessContext a,List<Map<String,Object>> rows)throws SQLException{
+  boolean own=!rows.isEmpty()&&!org.medicuria.workflowrules.WorkflowRules.on(c,a,WorkflowRule.IMAGING_ARCHIVE_SECOND_PERSON);
+  for(var r:rows)r.put("ownProposalAllowed",own);
+  return rows;
+ }
  private static List<Map<String,Object>> mine(List<Map<String,Object>> rows,String by,String flag,TrustedAccessContext a){
   for(var r:rows)r.put(flag,a.actorId().toString().equals(r.get(by)));
   return rows;

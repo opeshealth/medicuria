@@ -22,14 +22,14 @@ import {isEncounterNavigation} from "../encounters/encounter-context";
 import {knownHits,knownEmergencyBody} from "../../lib/triage/emergency-known.mjs";
 import {useEdSettings} from "../dashboards/triage/emergency/ed-events";
 type Locale="en"|"fr";
-/** Same closed set as TriageIntakeService.ARRIVAL_CHANNELS; the server refuses anything else; add modes there first. */
+/** The ways the service always takes (TriageIntakeService.ARRIVAL_CHANNELS). A hospital adds its own in the control panel (emergency.arrival_modes); they are shown as it wrote them. */
 const ARRIVAL=["WALK_IN","AMBULANCE","APPOINTMENT","REFERRAL","TRANSFER","PRIVATE_VEHICLE","POLICE","OTHER"] as const;
 const ARRIVAL_ORDER=["WALK_IN","AMBULANCE","REFERRAL","TRANSFER","APPOINTMENT","PRIVATE_VEHICLE","POLICE","OTHER"] as const;
 const BIRTH=["UNKNOWN","ESTIMATED_AGE","KNOWN"] as const;
 /** 10-emergency drawn select order: Walk-in, Ambulance, Referral, Transfer, Appointment. */
 const DRAWN_ORDER=["WALK_IN","AMBULANCE","REFERRAL","TRANSFER","APPOINTMENT","PRIVATE_VEHICLE","POLICE","OTHER"] as const;
 type Arrival=typeof ARRIVAL[number];type Birth=typeof BIRTH[number];
-type Done={patientId:string;caseId:string;revision:number;replay:boolean;name:string;arrival:Arrival;at:string};
+type Done={patientId:string;caseId:string;revision:number;replay:boolean;name:string;arrival:string;at:string};
 type FieldError="dob"|"age"|"name";
 /** Why the known patients are not listed: refused, signed out, too many searches, failed, or found without a name to show. */
 type SearchGap="sDenied"|"sSignin"|"sLimited"|"sFailed"|"sUnnamed";
@@ -40,7 +40,7 @@ const CONCERN_PRESETS:Record<Locale,readonly string[]>={
  en:["Chest pain","Shortness of breath","Trauma / injury","Fever / suspected sepsis","Altered mental status","Severe abdominal pain"],
  fr:["Douleur thoracique","Détresse respiratoire","Traumatisme / blessure","Fièvre / suspicion de sepsis","Altération de la conscience","Douleur abdominale aiguë"],
 };
-const emptyArrival=()=>({arrival:"WALK_IN" as Arrival,birth:"UNKNOWN" as Birth,name:"",dob:"",age:"",lang:"en" as Locale,sex:"" as ""|"male"|"female",kin:"",known:""});
+const emptyArrival=()=>({arrival:"WALK_IN" as string,birth:"UNKNOWN" as Birth,name:"",dob:"",age:"",lang:"en" as Locale,sex:"" as ""|"male"|"female",kin:"",known:""});
 const dict={
  en:{title:"Emergency intake",language:"Language",
   arrival:"Arrival mode",arrivalNames:{WALK_IN:"Walk-in",AMBULANCE:"Ambulance",APPOINTMENT:"Appointment",REFERRAL:"Referral",TRANSFER:"Transfer",PRIVATE_VEHICLE:"Private vehicle",POLICE:"Brought by the police",OTHER:"Other"} as Record<Arrival,string>,
@@ -87,19 +87,19 @@ export function EmergencyIntakeWorkbench({embedded=false}:{embedded?:boolean}={}
  useFacilityProfile();
  const {ask,dialog}=useConfirmDialog(lang);
  // E28/E29: the emergency settings (V711, changed on Emergency settings) choose which arrival modes the drawn form offers and
- // which common concerns it suggests. Only the codes the intake service accepts (ARRIVAL, its closed set) are offered; when the
- // settings cannot be read, or list none of those codes, the drawn order is kept so registration is never blocked.
- const edSet=useEdSettings(embedded);
+ // which common concerns it suggests, the ways the hospital added itself included. When the settings cannot be read the drawn order
+ // is kept, so registration is never blocked.
+ const edSet=useEdSettings();
  const setting=edSet.value&&typeof edSet.value==="object"?edSet.value:null;
- const allowedModes=(setting?.arrivalModes??[]).filter((m):m is Arrival=>(ARRIVAL as readonly string[]).includes(m));
- const modeOptions:readonly Arrival[]=allowedModes.length?allowedModes:DRAWN_ORDER;
+ const modeOptions:readonly string[]=setting?.arrivalModes.length?setting.arrivalModes:DRAWN_ORDER;
+ const wayName=(way:string)=>(t.arrivalNames as Record<string,string>)[way]??way;
  const concernOptions:readonly string[]=setting&&setting.commonConcerns.length?setting.commonConcerns:CONCERN_PRESETS[lang];
  const [f,setF]=useState(emptyArrival);
  const [pending,setPending]=useState<{body:string;csrf:string}|null>(null);
  const sending=useRef(false);
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState<Notice|null>(null),[done,setDone]=useState<Done|null>(null);
  // Keep the chosen mode valid when the settings arrive without the default one.
- useEffect(()=>{if(embedded&&!modeOptions.includes(f.arrival)&&!done)setF(x=>({...x,arrival:modeOptions[0]}));
+ useEffect(()=>{if(!modeOptions.includes(f.arrival)&&!done)setF(x=>({...x,arrival:modeOptions[0]}));
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[modeOptions.join("|")]);
  const [touched,setTouched]=useState(false);
@@ -254,8 +254,8 @@ export function EmergencyIntakeWorkbench({embedded=false}:{embedded?:boolean}={}
   {!done&&embedded&&<form className="cx-form" id="arr" onSubmit={e=>{e.preventDefault();void submit();}} noValidate aria-busy={busy} data-drawn-arrival="">
    <fieldset disabled={locked} className={styles.fieldsetReset}>
     <label><span>{t.dKnown}</span><select name="known" value={f.known} onChange={e=>set("known")(e.target.value)}><option value="">—</option>{hits.map(h=><option key={h.id} value={h.id}>{h.label}</option>)}</select></label>
-    <label><span>{t.dArrival} *</span><select name="arrival" required value={f.arrival} onChange={e=>set("arrival")(e.target.value as Arrival)}>
-     {modeOptions.map(x=><option key={x} value={x}>{t.arrivalNames[x]}</option>)}</select></label>
+    <label><span>{t.dArrival} *</span><select name="arrival" required value={f.arrival} onChange={e=>set("arrival")(e.target.value)}>
+     {modeOptions.map(x=><option key={x} value={x}>{wayName(x)}</option>)}</select></label>
     <label htmlFor="ei-name"><span>{t.dName}</span><input id="ei-name" name="name" value={f.name} maxLength={200} spellCheck={false} autoComplete="off" aria-invalid={err==="name"} aria-describedby={err==="name"?"ei-name-err":undefined} onChange={e=>set("name")(e.target.value)}/>{err==="name"&&<span id="ei-name-err" className={styles.fieldError}>{errText.name}</span>}</label>
     <label><span>{t.dSex}</span><select name="sex" value={f.sex} onChange={e=>set("sex")(e.target.value as ""|"male"|"female")}><option value="">—</option><option value="male">{t.male}</option><option value="female">{t.female}</option></select></label>
     <label htmlFor="ei-age"><span>{t.dAge}</span><input id="ei-age" name="age" type="number" min={0} max={130} step={1} inputMode="numeric" value={f.age} autoComplete="off" aria-invalid={err==="age"} aria-describedby={err==="age"?"ei-age-err":undefined}
@@ -271,7 +271,7 @@ export function EmergencyIntakeWorkbench({embedded=false}:{embedded?:boolean}={}
   {!done&&!embedded&&<form className={styles.panel} onSubmit={e=>{e.preventDefault();void submit();}} noValidate aria-busy={busy}>
    <fieldset disabled={locked} className={styles.fieldsetReset}>
     <fieldset className={styles.group}><legend>{t.arrival}</legend><div className={styles.choices}>
-     {ARRIVAL_ORDER.map(x=><label key={x} className={styles.choice}><input type="radio" name="ei-arrival" value={x} checked={f.arrival===x} onChange={()=>set("arrival")(x)}/><span>{(()=>{const I=ARRIVAL_ICON[x];return <I aria-hidden="true"/>;})()}{t.arrivalNames[x]}</span></label>)}
+     {(setting?.arrivalModes.length?setting.arrivalModes:ARRIVAL_ORDER).map(x=><label key={x} className={styles.choice}><input type="radio" name="ei-arrival" value={x} checked={f.arrival===x} onChange={()=>set("arrival")(x)}/><span>{(()=>{const I=(ARRIVAL_ICON as Record<string,LucideIcon>)[x]??MoreHorizontal;return <I aria-hidden="true"/>;})()}{wayName(x)}</span></label>)}
     </div></fieldset>
     <div className={styles.grid}>
      <label className={styles.field} htmlFor="ei-name">{t.name} <span className={styles.hint}>{t.nameHint}</span><input id="ei-name" value={f.name} maxLength={200} spellCheck={false} autoComplete="off" aria-invalid={err==="name"} aria-describedby={err==="name"?"ei-name-err":undefined} onChange={e=>set("name")(e.target.value)}/>{err==="name"&&<span id="ei-name-err" className={styles.fieldError}>{errText.name}</span>}</label>
@@ -294,7 +294,7 @@ export function EmergencyIntakeWorkbench({embedded=false}:{embedded?:boolean}={}
    <p role="status">{t[notice??"ok"]}</p>
    <dl className={styles.summary}>
     <div><dt>{t.sumName}</dt><dd>{done.name||t.unknownName}</dd></div>
-    <div><dt>{t.sumArrival}</dt><dd>{t.arrivalNames[done.arrival]}</dd></div>
+    <div><dt>{t.sumArrival}</dt><dd>{wayName(done.arrival)}</dd></div>
     <div><dt>{t.sumAt}</dt><dd>{showTime(done.at)}</dd></div>
    </dl>
    <div className={styles.presets} role="group" aria-label={t.concernQuick}>

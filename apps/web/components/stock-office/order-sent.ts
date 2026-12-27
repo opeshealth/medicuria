@@ -2,6 +2,7 @@
  * "Mark sent": the purchase order of an approved requisition goes to the supplier (ORDER step of the buying service, right m21:order).
  * Pure parts, unit tested: the order number and the plain reason of a refusal.
  */
+import {amountText} from "../../lib/currency-names.ts";
 /** The order number: the hospital's day and the first eight characters of the requisition, so the same requisition never gets two on one day. */
 export const orderNumber=(itemId:string,today:string)=>`PO-${today.replace(/\D/g,"").slice(0,8)}-${itemId.slice(0,8).toUpperCase()}`;
 /** Shown with an order whose department has no budget (setting order_needs_budget off): it went out and counts against nothing. */
@@ -46,7 +47,7 @@ export function quoteWords(q:QuoteLike,r:AskedFor,fr:boolean):string{
  if(why==="supplier")return fr?"Ne peut pas être commandé : la demande nomme un autre fournisseur":"Cannot be ordered: the request names another supplier";
  const coin=String(r?.fields?.currency??"").trim(),approved=r?.status==="APPROVED",gap=whole(q.amount_minor)!-askedAmount(r)!;
  if(String(q.currency??"").trim()!==coin)return fr?"Ne peut pas être commandé : autre devise que la demande":"Cannot be ordered: another currency than the request";
- const by=Math.abs(gap).toLocaleString(fr?"fr-FR":"en-GB")+" "+coin;
+ const by=amountText(Math.abs(gap),coin,fr?"fr":"en");
  return fr?`Ne peut pas être commandé : ${by} de ${gap>0?"plus":"moins"} que le montant ${approved?"approuvé":"demandé"}`
   :`Cannot be ordered: ${by} ${gap>0?"above":"below"} the ${approved?"approved":"requested"} amount`;
 }

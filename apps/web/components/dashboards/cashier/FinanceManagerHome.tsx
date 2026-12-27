@@ -2,13 +2,13 @@
 // Finance manager "My work", copied from the owner's drawing FINAL-cashier.html (Preview as: Finance manager). Every figure is a real read:
 // billing (M19: payments, approvals waiting, patient debt, supplier bills, bank reconciliations, cashier shifts, trial balance, price
 // proposals) and insurance (M20) only when insurance is switched on. Account numbers are the hospital's ledger accounts as recorded.
-import {AlertTriangle,Banknote,Building2,CheckCheck,Clock,Coins,FileSearch,History,Play,Tags,Wallet} from "lucide-react";
+import {AlertTriangle,Banknote,Building2,CheckCheck,Clock,Coins,FileSearch,History,Package,Play,Tags,Wallet} from "lucide-react";
 import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import {facilityDay} from "../../../lib/facility-format";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {mainTotals,receiptNo,receiptsToday,totalsOf} from "../../../lib/billing-and-cashier/totals";
 import {useStaffDirectory} from "../../../lib/hr/staff-directory";
-import {TEXT,billingHref,dayWords,fill,givenBack,isToday,joined,mainCurrency,num,receiptStateOf,rows,screenHref,str,useFinanceHome,useMoney,tenderWord,
+import {TEXT,atLeast,navigable,billingHref,dayWords,fill,givenBack,isToday,joined,mainCurrency,num,receiptStateOf,rows,screenHref,str,useFinanceHome,useMoney,tenderWord,
  type Lang,type Row,type Src,type Statuses,type Who} from "./finance-home";
 import {Card,Chart,Columns,Hero,HomePage,Kpis,Pill,ReadState,Ring,Rows,Tiles,stateWhy,styles,type Point} from "./FinanceHomeParts";
 
@@ -39,6 +39,9 @@ export function FinanceManagerHomeView({lang,statuses,who,now,src,refresh}:{lang
  // The service counts what waits for approval; the price list itself is not read here.
  const waitingIn=(s:Src|undefined)=>s?.phase==="ready"?Number((s.data as {total?:number}|null)?.total??0):0;
  const newPrices=waitingIn(src.tariffs),prices=newPrices+waitingIn(src.serviceTariffs);
+ // Decisions of the same person on other pages. "All done" is said only when these are empty too.
+ const billDrafts=(rows(src.billDrafts)??[]).length,stockWaits=waitingIn(src.stockApprovals),others=prices+billDrafts+stockWaits;
+ const stockHref=navigable(statuses?.M22)?"/workforce/stores/approval-queue":undefined;
  const disputes=(rows(src.disputes)??[]).filter(d=>d.status==="OPEN").length;
  const claims=(rows(src.claims)??[]).filter(c=>c.status==="SUBMITTED").length,auths=(rows(src.auths)??[]).filter(a=>a.status==="SUBMITTED").length;
  const attention=[src.disputes?.phase==="ready"&&fill(t.disputedInvoice,disputes),src.claims?.phase==="ready"&&fill(t.claimAwaiting,claims),
@@ -63,14 +66,14 @@ export function FinanceManagerHomeView({lang,statuses,who,now,src,refresh}:{lang
    {key:"next",label:t.decideNext,icon:Play,href:approvals,primary:true},{key:"find",label:t.findDocument,icon:FileSearch,href:billingHref(statuses,"verify")},
    {key:"resume",label:t.resumeRec,icon:History,href:recs.length?recHref:undefined,title:t.resumeSoon}]}/>
   <Kpis t={t} items={[
-   {key:"approval",label:t.waitingApproval,value:joined(src.refunds,src.discounts)==="ready"?waiting.length:null,sub:t.discountsRefunds,icon:CheckCheck,tone:waiting.length?"warn":"ok",href:approvals,why:stateWhy(joined(src.refunds,src.discounts),t)},
+   {key:"approval",label:t.waitingApproval,value:joined(src.refunds,src.discounts)==="ready"?waiting.length:null,sub:others?fill(t.moreWait,others):t.discountsRefunds,icon:CheckCheck,tone:waiting.length||others?"warn":"ok",href:approvals,why:stateWhy(joined(src.refunds,src.discounts),t)},
    {key:"received",label:t.receivedToday,value:src.totals?.phase==="ready"?money.sum(received,"receivedMinor"):null,sub:fill(t.receipts,receiptsToday(received))+givenBack(received,money,t.givenBack),icon:Banknote,tone:"ok",href:billingHref(statuses,"reports"),why:stateWhy(ph("totals"),t)},
    {key:"owed",label:t.stillOwedK,value:src.debt?.phase==="ready"?money.sum(debt,"outstandingDebtMinor"):null,sub:t.byPatients,icon:Coins,tone:"warn",href:billingHref(statuses,"reports"),why:stateWhy(ph("debt"),t)},
    {key:"bills",label:t.billsToPay,value:src.expenses?.phase==="ready"?money.sum(bills,"totalMinor"):null,sub:fill(t.overdue,overdue.length),icon:Wallet,tone:overdue.length?"urg":"",href:expensesHref,why:stateWhy(ph("expenses"),t)}]}/>
   <div className={styles.grid3}>
    <Card id="decision" title={t.decision} href={approvals} t={t}>
     <ReadState phase={joined(src.refunds,src.discounts)} t={t} onRetry={refresh}/>
-    {joined(src.refunds,src.discounts)==="ready"&&<Rows caption={t.decision} empty={t.allDone} cols={[{key:"r",label:t.request},{key:"p",label:t.patient},{key:"a",label:t.amount},{key:"b",label:t.askedBy}]}
+    {joined(src.refunds,src.discounts)==="ready"&&<Rows caption={t.decision} empty={others?fill(t.othersWait,others):t.allDone} cols={[{key:"r",label:t.request},{key:"p",label:t.patient},{key:"a",label:t.amount},{key:"b",label:t.askedBy}]}
      rows={waiting.slice(0,6).map(({kind,r})=>kind==="refund"?{key:"r"+str(r.refundId),cells:[<span key="r"><b>{t.refund}</b><small>{str(r.refundId).slice(0,8).toUpperCase()}</small></span>,<span key="p">{patientName(str(r.patientRef))||"—"}</span>,
        <b key="a">{money.one(r.amountMinor,r.currency)}</b>,<span key="b">{asker(r)}</span>]}
       :kind==="depositRefund"||kind==="cancellation"||kind==="correction"?{key:kind+str(r.refundId??r.requestId),cells:[<span key="r"><b>{t[kind]}</b><small>{str(r.refundId??r.requestId).slice(0,8).toUpperCase()}</small></span>,<span key="p">{patientName(str(r.patientRef))||"—"}</span>,
@@ -86,6 +89,8 @@ export function FinanceManagerHomeView({lang,statuses,who,now,src,refresh}:{lang
       {key:"shifts",icon:Clock,title:t.cashierShifts,sub:src.shifts?.phase==="ready"?(shifts.length?fill(t.toClose,shifts.length):t.noneWaiting):stateWhy(ph("shifts"),t),href:screenHref(statuses,"M19-S07"),tone:shifts.length?"urg":"ok"},
       {key:"bank",icon:Building2,title:t.bankRec,sub:src.reconciliations?.phase==="ready"?fill(t.nOpen,recs.length):stateWhy(ph("reconciliations"),t),href:recHref},
       {key:"overdue",icon:Wallet,title:t.overdueBills,sub:src.expenses?.phase==="ready"?fill(t.nBills,overdue.length):stateWhy(ph("expenses"),t),href:expensesHref,tone:overdue.length?"urg":"ok"},
+      ...(src.billDrafts?.phase==="ready"?[{key:"billdrafts",icon:Wallet,title:t.billsToApprove,sub:fill(t.toApprove,atLeast(billDrafts)),href:expensesHref&&expensesHref+"&view=draft",tone:billDrafts?"urg" as const:"ok" as const}]:[]),
+      ...(src.stockApprovals?.phase==="ready"?[{key:"stock",icon:Package,title:t.stockToApprove,sub:fill(t.toApprove,stockWaits),href:stockHref,tone:stockWaits?"urg" as const:"ok" as const}]:[]),
       {key:"prices",icon:Tags,title:t.priceChanges,sub:joined(src.tariffs,src.serviceTariffs)==="ready"?fill(t.toApprove,prices):stateWhy(joined(src.tariffs,src.serviceTariffs),t),
        // A price is decided on the price list; a service charged automatically in Billing setup.
        href:prices&&!newPrices?billingHref(statuses,"setup"):newPrices&&pricesHref?pricesHref+"&view=proposed":pricesHref}]}/>

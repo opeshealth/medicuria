@@ -1,0 +1,274 @@
+[
+ {
+  "key": "workflowRules.ward.round_hours_second_person",
+  "module": "M04",
+  "labelEn": "Another person confirms the hours between rounds of a ward",
+  "labelFr": "Une autre personne confirme les heures entre les tournées d’un service",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/ward.round_hours_second_person",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Default on, as the service always asked. A hospital with one person in charge could never put the hours between rounds in force, so it is a setting. Never a setting: a decided version never changes. The database stamps the rule on the decision (V1571). A decision by one person writes its own line in the audit log.",
+  "table": "clinical_workflow_rules; ward_round_frequency_proposals",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "On (default): the person who proposed cannot decide. Off: the same person may, when they hold the right to decide.",
+  "helpFr": "Activé (défaut) : la personne qui a proposé ne peut pas décider. Désactivé : elle le peut si elle en a le droit.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "ward_round_hours_second_person",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "secondPerson": false, "secondPersonFrom": "ward_round_hours_second_person_waits",
+    "fixed": {
+     "key": "ward.round_hours_second_person"
+    }
+   }
+  }
+ },
+ {
+  "key": "workflowRules.ward.limits_second_person",
+  "module": "M04",
+  "labelEn": "Another person approves the ward settings (rounds, warning limits, bed rules)",
+  "labelFr": "Une autre personne approuve les paramètres des services (tournées, seuils d’alerte, règles des lits)",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/ward.limits_second_person",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Default on, as the service always asked. A hospital with one person in charge could never put the ward settings in force, so it is a setting. Never a setting: a decided version never changes. The database stamps the rule on the decision (V1571). A decision by one person writes its own line in the audit log.",
+  "table": "clinical_workflow_rules; adt_ward_observation_settings",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "On (default): the person who proposed cannot decide. Off: the same person may, when they hold the right to decide.",
+  "helpFr": "Activé (défaut) : la personne qui a proposé ne peut pas décider. Désactivé : elle le peut si elle en a le droit.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "ward_limits_second_person",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "secondPerson": false, "secondPersonFrom": "ward_limits_second_person_waits",
+    "fixed": {
+     "key": "ward.limits_second_person"
+    }
+   }
+  }
+ },
+ {
+  "key": "workflowRules.nursing.task_rules_second_person",
+  "module": "M10",
+  "labelEn": "Another person activates the nursing task rules",
+  "labelFr": "Une autre personne active les règles de tâches infirmières",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/nursing.task_rules_second_person",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Default on, as the service always asked. A hospital with one person in charge could never put the nursing task rules in force, so it is a setting. Never a setting: a decided version never changes. The database stamps the rule on the decision (V1571). A decision by one person writes its own line in the audit log.",
+  "table": "clinical_workflow_rules; nursing_task_policies",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "On (default): the person who proposed cannot decide. Off: the same person may, when they hold the right to decide.",
+  "helpFr": "Activé (défaut) : la personne qui a proposé ne peut pas décider. Désactivé : elle le peut si elle en a le droit.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "nursing_task_rules_second_person",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "secondPerson": false, "secondPersonFrom": "nursing_task_rules_second_person_waits",
+    "fixed": {
+     "key": "nursing.task_rules_second_person"
+    }
+   }
+  }
+ },
+ {
+  "key": "workflowRules.medication.policy_second_person",
+  "module": "M09",
+  "labelEn": "Another person approves the rules for giving medicines",
+  "labelFr": "Une autre personne approuve les règles d’administration des médicaments",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/medication.policy_second_person",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Default on, as the service always asked. Switching it off takes a reason and a second administrator (settings.switch_off_second_person). Never a setting: a policy that asks for fewer witnesses, or adds another way to identify the patient, always needs another person, and so does the first policy. The database stamps the rule on the approval (V1610).",
+  "table": "clinical_workflow_rules; medication_admin_policy",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "On (default): the person who wrote the rules cannot approve them. Off: the same person may. Fewer witnesses for controlled medicines always needs another person. Switching off takes a reason and a second administrator.",
+  "helpFr": "Activé (défaut) : la personne qui a écrit les règles ne peut pas les approuver. Désactivé : elle le peut. Moins de témoins pour les médicaments contrôlés demande toujours une autre personne. Désactiver demande un motif et un second administrateur.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "medication_policy_second_person",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "secondPerson": false,
+    "secondPersonFrom": "medication_policy_second_person_waits",
+    "fixed": {
+     "key": "medication.policy_second_person"
+    }
+   }
+  }
+ },
+ {
+  "key": "workflowRules.medication.correction_second_person",
+  "module": "M09",
+  "labelEn": "Another person countersigns a corrected dose",
+  "labelFr": "Une autre personne contresigne une dose corrigée",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/medication.correction_second_person",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Default on, as the service always asked. Switching it off takes a reason and a second administrator (settings.switch_off_second_person). Never a setting: a dose given with a witness, entered after a downtime or recorded as not given needs another person; the first record is never changed. The database stamps the rule on the countersignature (V1610).",
+  "table": "clinical_workflow_rules; medication_dose_correction_countersigns",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "On (default): the nurse who corrected the dose cannot countersign. Off: the same nurse may. A dose with a witness always needs another person. Switching off takes a reason and a second administrator.",
+  "helpFr": "Activé (défaut) : l’infirmier qui a corrigé la dose ne peut pas contresigner. Désactivé : il le peut. Une dose avec témoin demande toujours une autre personne. Désactiver demande un motif et un second administrateur.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "medication_correction_second_person",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "secondPerson": false,
+    "secondPersonFrom": "medication_correction_second_person_waits",
+    "fixed": {
+     "key": "medication.correction_second_person"
+    }
+   }
+  }
+ }
+]

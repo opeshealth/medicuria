@@ -99,6 +99,14 @@ final class M31DocumentPrintPgTest {
   assertEquals(1L,admin().queryForObject("SELECT count(*) FROM medicuria_operations.audit_events a JOIN medicuria_operations.outbox o "+
    "ON o.event_id=a.event_id WHERE a.item_id=? AND a.action='PRINT' AND a.actor_id=?",Long.class,d.id(),B));
  }
+ /** The letterhead of a signed document is the hospital profile, as on every other print; the print settings serve only where it is empty. */
+ @Test void theLetterheadIsTheHospitalProfile(){
+  ready();var d=signed("en");
+  admin().update("INSERT INTO medicuria_operations.facility_profile_versions(cell_id,facility_id,version,hospital_name,address,phone,default_currency,default_language,date_format,time_format,change_reason,command_id,request_digest,changed_fields,changed_by) "+
+   "VALUES(?,?,1,'Synthetic profile hospital','1 Test Road','+000 000','XAF','en','DD/MM/YYYY','24H','synthetic',?,repeat('a',64),ARRAY['hospital_name'],?)",CELL,fac,UUID.randomUUID(),B);
+  String html=(String)service.release(checker,d.id(),req(d,d.version(),"ORIGINAL")).get("html");
+  for(String s:List.of("Synthetic profile hospital","1 Test Road","+000 000"))assertTrue(html.contains(s),s);
+ }
  /** The portal's client gets a signed document of the named patient; every other question has the same answer. */
  @Test void thePortalReadsOnlySignedDocumentsOfTheNamedPatient(){
   ready();UUID patient=UUID.randomUUID();var portal=actor(fac,UUID.randomUUID(),"documents:patient_portal_read");

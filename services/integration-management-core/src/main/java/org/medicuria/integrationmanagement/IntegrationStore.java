@@ -202,7 +202,7 @@ public class IntegrationStore{
   for(SettingSpec s:specs())out.put(s.key(),rows.containsKey(s.key())?s.check(decode((String)rows.get(s.key()).get("value"))):s.fallback());
   return out;
  }
- public Map<String,Object> settings(Actor a){a.require("m35:read");return scoped(a,()->settingsView(a));}
+ public Map<String,Object> settings(Actor a){if(!a.permissions().contains("m35:configure"))a.require("m35:read");return scoped(a,()->settingsView(a));}
  /** Every setting with its value, default and version. */
  private Map<String,Object> settingsView(Actor a){
   var rows=settingRows();List<Map<String,Object>> out=new ArrayList<>();

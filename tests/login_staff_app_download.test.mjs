@@ -13,7 +13,7 @@ test("the register gives the same usual address as the code",()=>{
  assert.equal(JSON.parse(read("registers/facility-settings.d/staff-app-download.json"))[0].default,STAFF_APP_DEFAULT);
 });
 test("the sign-in page offers it, with every word in English and French",()=>{
- assert.match(read("apps/web/app/login/page.tsx"),/<StaffAppDownload words=/);
+ assert.match(read("apps/web/app/login/page.tsx"),/<StaffAppDownload settings=\{display\} words=/);
  const words=read("apps/web/app/login/login-text.ts");
  for(const k of ["appTitle","appScan","appTap","appButton","appCode"])assert.equal(words.split(k+":").length-1,2,k);
 });
