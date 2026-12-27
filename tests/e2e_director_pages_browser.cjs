@@ -23,14 +23,14 @@ class Blocked extends Error{}
 const {results,note,count,write}=report(OUT,["PASS","NOT PROVEN","FAILED"]);
 // The mark beside the page title, each tile, tab and button must have its icon here.
 const JUDGED={root:"[data-director-workspace]",iconed:".cx-mark,.cx-kpi,[role=tab],button.b,a.b,.button-primary,.button-secondary,.su-nav button",mark:true};
-// The director's settings are the hospital's control panel: the address leads there, and that page has its own title.
+// The director's settings are the hospital's control panel: the address leads there, and that page has its own title. On a phone its menu is a drop-down.
 const PANEL={root:"main",iconed:".button-primary,.button-secondary"};
 async function judge(page,s,name,part=JUDGED){const {why}=await reasons(page,s,part);note(name,why.length?"FAILED":"PASS",why.join("; "));}
 async function open(page,s,view,name){
  s.failed.length=0;
  try{
   await page.goto(address(view),{waitUntil:"domcontentloaded"});
-  if(view==="settings"){await page.waitForURL(/\/facility\/facility-hierarchy\?.*view=settings/,{timeout:30000});await page.locator('main button[aria-current="page"]').first().waitFor({timeout:30000});}
+  if(view==="settings"){await page.waitForURL(/\/facility\/facility-hierarchy\?.*view=settings/,{timeout:30000});await page.locator('main button[aria-current="page"]:visible, main select:has(option[value="approvals"]):visible').first().waitFor({timeout:30000});}
   else await page.locator(`[data-director-workspace][data-view="${view}"]`).waitFor({timeout:30000});
   await settle(s);
   await page.screenshot({path:path.join(OUT,name+".png"),fullPage:true});

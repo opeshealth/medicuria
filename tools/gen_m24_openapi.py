@@ -321,7 +321,8 @@ READ_NOTES["template"] = (READ_NOTES.get("template", "") + " " + "The length mus
 READ_NOTES["roster"] = (READ_NOTES.get("roster", "") + " " + "At most `roster_max_days` days (setting, 63 by default).").strip()
 READ_NOTES["myLeave"] = (READ_NOTES.get("myLeave", "") + " " + "`noticeDays` is the notice the hospital asks for before leave (setting `leave_notice_days`); a later request is not refused.").strip()
 READ_NOTES["issueVisitorPass"] = (READ_NOTES.get("issueVisitorPass", "") + " " + "Validity at most `visitor_pass_max_hours`; the start at most `visitor_pass_max_hours_back` hours ago and `visitor_pass_max_days_ahead` days ahead (settings).").strip()
-READ_NOTES["visitorPasses"] = (READ_NOTES.get("visitorPasses", "") + " " + "Answers items and maxHours, the longest validity of a pass in this hospital (setting visitor_pass_max_hours).").strip()
+READ_NOTES["visitorPasses"] = (READ_NOTES.get("visitorPasses", "") + " " + "Answers items, maxHours, the longest validity of a pass in this hospital (setting visitor_pass_max_hours), and maxHoursBack, how many hours ago a pass may start (setting visitor_pass_max_hours_back).").strip()
+READ_NOTES["declarationReturn"] = (READ_NOTES.get("declarationReturn", "") + " " + "With kind=CNPS the answer has rates: pensionEmployeeBp, pensionEmployerBp, familyEmployerBp, accidentEmployerBp (hundredths of a percent) and ceiling, all read from the approved rule set this run was calculated with, never from the settings; null when the rule set has no single percentage or no ceiling for it.").strip()
 for _name in ("adjustments", "runs", "run", "paymentList", "payments", "reconciliation", "runPaymentMethods", "declarations", "declaration", "declarationReturn", "payJournal", "payrollReportSummary"):
     READ_NOTES[_name] = _PAY
 for _name in ("advances", "advanceGet", "partMonthList", "partMonthGet", "settlements", "settlementGet"):

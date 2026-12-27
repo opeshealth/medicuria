@@ -67,7 +67,7 @@ const twice=()=>asked.filter((u,i)=>asked.indexOf(u)!==i);
 const cards=()=>[...document.querySelectorAll("[data-setting-key]")].map(e=>e.dataset.settingKey);
 const APPROVALS=/print\/templates$|clearance-policies$|M29\/items|M31\/items|M31\/facility-settings$|hospital-settings\/proxy\/workflow-rules$|operations\/proxy\/facility-settings\/proposals$|pharmacy\/proxy\/second-person$/,FEW=/\/modules$/;
 // The other services whose changes can wait for a second person: the overview counts them too.
-const WAITING=/(?:analytics|hr|nutrition|privacy)\/proxy\/facility-settings$|programmes\/proxy\/facility-settings\/proposals$|lab\/proxy\/lab-settings$|specialty\/proxy\/config$/;
+const WAITING=/(?:analytics|hr|nutrition|privacy)\/proxy\/facility-settings$|programmes\/proxy\/facility-settings\/proposals$|lab\/proxy\/lab-settings$|specialty\/proxy\/config$|beds\/proxy\/ward-observation-settings$|observation-governance\/device-verification$/;
 after(()=>{dom.window.close();});
 
 test("the page opens without the whole register, and reads only what the overview shows",async()=>{

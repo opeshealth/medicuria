@@ -32,10 +32,10 @@ const check = (name, ok, detail = "") => { console.log(`${ok ? "PASS" : "FAIL"} 
   const PICKER_ROLES = signInDepartments().flatMap(d => d.roles.map(r => demoRole(r.id)));
   ROLES = Object.fromEntries(PICKER_ROLES.map(r => [r.id, r.persona]));
   // A job whose drawn "My work" is a page of its own (human resources, gate, triage, payroll, programmes, records) is sent on to it by /workforce, so the
-  // address before that never commits. The same rule the server uses names the page; the module's right is the server's to check.
+  // address before that never commits. A job whose sign-in names My profile (customer service, student doctor, surface technician) opens that page itself. The same rule the server uses names the page; the module's right is the server's to check.
   const web = p => import(require("node:url").pathToFileURL(path.join(__dirname, "..", "apps", "web", "lib", "app-shell", p)).href);
   const { ownHomePage } = await web("own-home.ts"), { profileHome } = await web("role-profile.mjs");
-  HOME = Object.fromEntries(PICKER_ROLES.map(r => [r.id, (!r.portal && ownHomePage(r.menu, null, profileHome(r.menu) ?? undefined) || r.home).split("?")[0]]));
+  HOME = Object.fromEntries(PICKER_ROLES.map(r => [r.id, (!r.portal && r.home !== "/workforce/my-profile" && ownHomePage(r.menu, null, profileHome(r.menu) ?? undefined) || r.home).split("?")[0]]));
   const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROME_PATH,
     args: [`--host-resolver-rules=MAP ${WEB_HOST} 127.0.0.1:${WEB_PORT}, MAP oidc-synthetic.test 127.0.0.1:${OIDC_PORT}`, "--no-sandbox"] });
 

@@ -113,9 +113,8 @@ final class StayDetailsPgIntegrationTest {
  /** The rule ward.limits_second_person is off: what one administrator saves is in force at once, once, and nothing is left waiting. */
  @Test void wardSettingsApplyAtOnceWhenOnePersonMayDoBoth() throws Exception {
   var admin=f.who(Set.of("clinical:workflow_rules"));
-  try(Connection c=SafetyPgFixture.admin()){
-   SafetyPgFixture.exec(c,"INSERT INTO clinical_workflow_rules(tenant_id,facility_id,rule_key,version,command_id,enabled,reason_code,changed_by,changed_at) VALUES(?,?,'ward.limits_second_person',1,?,false,'STAFFING',?,now())",f.tenant,f.fac,UUID.randomUUID(),admin.actorId());
-  }
+  // Two administrators switch the rule off: a second-person rule waits for both.
+  for(var who:List.of(admin,f.who(Set.of("clinical:workflow_rules"))))tx(who,c->org.medicuria.workflowrules.WorkflowRules.change(c,who,UUID.randomUUID(),"ward.limits_second_person",null,false,"STAFFING",now));
   Map<String,Integer> nums=new LinkedHashMap<>();for(var b:WardObservationSettings.NUMBERS)nums.put(b.name(),b.dflt());nums.put("roundHours",3);
   var p=new WardObservationSettings.Proposal(UUID.randomUUID(),nums,Map.of("cleanBeforeReuse",true,"isolationWarning",true),"LOCAL_POLICY");
   tx(admin,c->WardObservationSettings.propose(c,admin,p,now));

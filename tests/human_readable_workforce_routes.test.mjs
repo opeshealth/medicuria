@@ -107,3 +107,11 @@ test("every governed setting retains its canonical or supplemental page without 
  }
  for(const lang of ["en","fr"])assert.doesNotMatch(programmeDisplayText("M19 / M20 / X-F-P06",lang),/\b(?:M\d{2}|X-F-P\d{2})\b/);
 });
+
+test("a link to one part of the control panel keeps the part it names",()=>{
+ const page="/workforce/facility/facility-hierarchy";
+ assert.equal(canonicalRedirect(page,"?view=settings&section=profile&area=areaPoints"),null);
+ assert.equal(canonicalRedirect(page,"?view=settings&section=clinical&area=M15&screen=M29-S01"),page+"?view=settings&section=clinical&area=M15");
+ // Elsewhere "area" is still an old selector and leaves the address.
+ assert.equal(canonicalRedirect(page,"?area=M15"),page);
+});

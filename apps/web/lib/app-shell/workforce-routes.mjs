@@ -99,8 +99,10 @@ export function canonicalRedirect(pathname,search){
  if(pathname==="/workforce"&&params.has("area")){
   const area=params.getAll("area");return local(area.length===1?homePath(area[0]):"/workforce",["area","screen"]);
  }
+ // In the control panel (?view=settings&section=...) "area" names the part of the page to open, not a work area: it stays in the address.
+ const extra=params.get("view")==="settings"&&params.has("section")&&pathScreenId(pathname)?["screen"]:["area","screen"];
  // A URL's registered path, not a query selector, chooses the task or work area.
- if((homeArea(pathname)||pathScreenId(pathname)||pathname===billingSettingsPath||pathname===oldBillingSettingsPath)&&(params.has("area")||params.has("screen")))return local(pathname,["area","screen"]);
+ if((homeArea(pathname)||pathScreenId(pathname)||pathname===billingSettingsPath||pathname===oldBillingSettingsPath)&&extra.some(key=>params.has(key)))return local(pathname,extra);
  const programme=pathname.match(/^\/workforce\/programmes\/([a-z]+)((?:\/[a-z0-9]+(?:-[a-z0-9]+)*)?)\/?$/);
  if(programme&&Object.hasOwn(programmeAreaPaths,programme[1]))return local("/workforce/programmes/"+programmeAreaPaths[programme[1]]+programme[2],[]);
  // The staff office was once addressed by an abbreviation. A saved link is an input only: it redirects to the words.
