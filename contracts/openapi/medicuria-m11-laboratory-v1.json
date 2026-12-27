@@ -1219,7 +1219,7 @@
   "/api/v1/clinical/lab/results/first/{orders}": {
    "get": {
     "operationId": "listFirstLabResultOfOrders",
-    "summary": "The first result by entry time of each named order, in one read: 1 to 20 order ids, comma separated; more, or anything that is not an id, answers 422. An order without a result, or outside the caller's scope, has no row",
+    "summary": "The value in force of each named order (the analyte entered first): the value of the latest released report, else a verified, else an entered one; beingCorrected is true while a correction of it waits. In one read: 1 to 20 order ids, comma separated; more, or anything that is not an id, answers 422. An order without a result, or outside the caller's scope, has no row",
     "x-required-capability": "lab:read",
     "x-outbox-events": [],
     "security": [
@@ -2222,7 +2222,7 @@
   "/api/v1/clinical/lab/day-figures": {
    "get": {
     "operationId": "getLabDayFigures",
-    "summary": "Dashboard tiles: samplesReceived, resultsVerified, inProgress and pending for today so far and for the previous day up to the same hour (hospital time zone), and late, the orders past their target now. Needs lab:facility too",
+    "summary": "Dashboard tiles: samplesReceived, resultsVerified, inProgress and pending for today so far and for the previous day up to the same hour (hospital time zone), and late, the orders past their target now. inProgress is the number of samples on the bench worklist. Needs lab:facility too",
     "x-required-capability": "lab:read",
     "x-outbox-events": [],
     "security": [

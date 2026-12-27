@@ -387,13 +387,23 @@ public final class LabResultService {
   return ids;
  }
 
- /** The first result (by entry time) of each named order, for a short list of orders: one query for all of them, patients in the caller's scope only. */
+ /**
+  * One result of each named order, for a short list of orders: the value in force of the analyte entered first. The value the latest released report
+  * carries comes first, then a verified one, then an entered one, so a correction shows only once it is released; beingCorrected says that a correction of
+  * the shown value waits. One query for all orders, patients in the caller's scope only.
+  */
  public List<Map<String, Object>> firstOfOrders(TrustedAccessContext a, String orders) {
   k.guard(a, "lab:read");
   List<UUID> ids = orderIds(orders);
-  return k.tx(c -> query(c, "SELECT DISTINCT ON (r.order_id) r.order_id,r.result_id,r.test_code,r.analyte_code,r.value_kind,r.value_numeric,r.value_text,r.unit,r.status "
-    + "FROM lab_results r WHERE r.order_id = ANY(?) AND (? OR r.patient_id = ANY(?)) ORDER BY r.order_id, r.entered_at, r.result_id",
-   LabRows.map("orderId", "resultId", "testCode", "analyteCode", "valueKind", "valueNumeric", "valueText", "unit", "status"),
+  return k.tx(c -> query(c, "SELECT DISTINCT ON (r.order_id) r.order_id,r.result_id,r.test_code,r.analyte_code,r.value_kind,r.value_numeric,r.value_text,r.unit,r.status,"
+    // A verified correction closes the first value (AMENDED) before the corrected report is out: until then the released value is still the one shown.
+    + "(r.status = 'AMENDED' OR EXISTS (SELECT 1 FROM lab_results n WHERE n.tenant_id=r.tenant_id AND n.facility_id=r.facility_id AND n.amends_result_id=r.result_id AND n.status IN ('ENTERED','VERIFIED'))) "
+    + "FROM lab_results r LEFT JOIN LATERAL (SELECT rp.report_id FROM lab_reports rp WHERE rp.tenant_id=r.tenant_id AND rp.facility_id=r.facility_id AND rp.order_id=r.order_id ORDER BY rp.report_version DESC LIMIT 1) lr ON true "
+    + "LEFT JOIN lab_report_results rr ON rr.tenant_id=r.tenant_id AND rr.facility_id=r.facility_id AND rr.report_id=lr.report_id AND rr.result_id=r.result_id "
+    + "WHERE r.order_id = ANY(?) AND (? OR r.patient_id = ANY(?)) "
+    + "ORDER BY r.order_id, (CASE WHEN rr.result_id IS NOT NULL THEN 0 WHEN r.status='VERIFIED' THEN 1 WHEN r.status='ENTERED' THEN 2 ELSE 3 END), "
+    + "(SELECT min(f.entered_at) FROM lab_results f WHERE f.tenant_id=r.tenant_id AND f.facility_id=r.facility_id AND f.order_id=r.order_id AND f.test_code=r.test_code AND f.analyte_code=r.analyte_code), r.entered_at DESC, r.result_id",
+   LabRows.map("orderId", "resultId", "testCode", "analyteCode", "valueKind", "valueNumeric", "valueText", "unit", "status", "beingCorrected"),
    c.createArrayOf("uuid", ids.toArray()), facilityWide(a), c.createArrayOf("uuid", a.permittedPatientIds().toArray())));
  }
 

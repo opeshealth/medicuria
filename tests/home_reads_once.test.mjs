@@ -58,6 +58,20 @@ async function asked(file,name,props,answer){
 }
 const often=(count,part)=>[...count].filter(([u])=>u.includes(part)).reduce((n,[,c])=>n+c,0);
 
+test("the laboratory home shows the value in force and says when a correction of it waits",async()=>{
+ const order=n=>({orderId:id(n),patientId:id(n),status:"VERIFIED",priority:"ROUTINE",testCodes:["T"],testNames:["Test"],requestedAt:"2026-12-22T08:0"+n+":00Z",releasedAt:"2026-12-22T09:00:00Z"});
+ const value=(n,x,beingCorrected)=>({orderId:id(n),valueNumeric:x,unit:"mmol/L",status:"VERIFIED",beingCorrected});
+ for(const [lang,word] of [["en","Being corrected"],["fr","En cours de correction"]]){
+  const {text}=await asked("components/dashboards/diagnostics/DiagnosticsDashboard.tsx","DiagnosticsDashboard",{role:"laboratory",lang,sessionKey:"s",user:"Test"},
+   u=>u.includes("/orders/status/VERIFIED")?{orders:[1,2].map(order)}:u.includes("results/first/")?{results:[value(1,"5.2",false),value(2,"6.1",true)]}:u.includes("day-figures")?{today:{},previousDay:{},late:0}:u.includes("/api/lab/")?{orders:[],results:[],analyzers:[]}:undefined);
+  assert.ok(text.includes("5.2 mmol/L"));assert.ok(text.includes("6.1 mmol/L"+word));assert.equal(text.split(word).length-1,1);
+ }
+});
+test("tests in progress count the samples of the worklist the tile opens",()=>{
+ const java=readFileSync(path.join(root,"services/clinical-core/src/main/java/org/medicuria/laboratory/LabAggregateService.java"),"utf8");
+ assert.match(java,/s\.status='RECEIVED' AND o\.status<>'CANCELLED' AND \(o\.status<>'VERIFIED' OR EXISTS/);
+ assert.match(readFileSync(path.join(root,"apps/web/components/dashboards/diagnostics/DiagnosticsDashboard.tsx"),"utf8"),/figure\("inProgress",known\(benchPhase\)\?v\.bench\.length:null\)/);
+});
 test("the laboratory home asks for the day's figures once, and for the latest results in one call",async()=>{
  const order=n=>({orderId:id(n),patientId:id(n),status:"VERIFIED",priority:"ROUTINE",testCodes:["T"],testNames:["Test"],requestedAt:"2026-12-22T08:0"+n+":00Z",releasedAt:"2026-12-22T09:00:00Z"});
  const {count}=await asked("components/dashboards/diagnostics/DiagnosticsDashboard.tsx","DiagnosticsDashboard",{role:"laboratory",lang:"en",sessionKey:"s",user:"Test"},

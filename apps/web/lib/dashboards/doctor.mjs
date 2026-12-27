@@ -27,6 +27,8 @@ export const fullLists=counts=>Object.keys(counts).filter(k=>LIST_LIMITS[k]!==un
 
 /** The version of a laboratory order the doctor reviews: the newest verified or outside result that no report holds yet, otherwise the latest report. */
 export const labVersion=r=>isId(r?.newestUnreported)?r.newestUnreported.toLowerCase():isId(r?.latestReportId)?r.latestReportId.toLowerCase():null;
+/** A validated or outside result of the order is not in a released report yet. A service that does not name the reports says nothing, so neither does the page. */
+export const labUnreleased=r=>!!r&&"latestReportId" in r&&(!isId(r.latestReportId)||isId(r.newestUnreported));
 
 /** The hospital's calendar day as an ISO window the services accept; the computer's own day until the hospital's time zone is known. */
 export function localDay(now=new Date(),zone){

@@ -52,3 +52,10 @@ test("an empty session list never reads as nobody signed in",()=>{
  assert.ok(!ui.includes("appears here as soon as"));
  assert.ok(read("apps/web/components/identity-and-access/admin-it/Register.tsx").includes("bi(BINDINGS[page]?.none,lang)||t.nothing"));
 });
+
+test("the right asked for in an emergency is shown in words on both forms, English and French",async()=>{
+ const {stateWord}=await import("../apps/web/components/reliability/state-words.ts"),code="clinical:emergency-patient-access";
+ assert.equal(stateWord("en",code),"Open this patient’s record in an emergency");assert.equal(stateWord("fr",code),"Ouvrir le dossier de ce patient en urgence");
+ assert.match(read("apps/web/components/dashboards/doctor/drawn/PatientActions.tsx"),/\{stateWord\(lang,p\)\}<\/label>/);
+ assert.match(ui,/k==="permissions"\?stateWord\(lang,v\)/);
+});

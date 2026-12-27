@@ -3,6 +3,8 @@
  *  turned into ordinary words ("DB_RESTORED" -> "Db restored") so no raw underscore code is shown. */
 type Lang = "en" | "fr";
 const W: Record<string, [string, string]> = {
+  // The right asked for on the emergency access forms (break_glass_care_scope_v1).
+  "CLINICAL:EMERGENCY-PATIENT-ACCESS": ["Open this patient’s record in an emergency", "Ouvrir le dossier de ce patient en urgence"],
   OK: ["Within policy", "Conforme"], SUCCEEDED: ["Succeeded", "Réussi"], READY: ["Ready", "Prêt"],
   CARE: ["Care", "Soins"], CARE_TEAM: ["Care team", "Équipe de soins"], TEACHING: ["Teaching", "Enseignement"], RESEARCH: ["Research", "Recherche"], CLINICAL_SUMMARY: ["Clinical summary", "Résumé clinique"],
   CONTACT_DETAILS: ["Contact details", "Coordonnées"], CLINICAL_RECORD: ["Clinical record", "Dossier clinique"], LABORATORY_RESULT: ["Laboratory result", "Résultat de laboratoire"], KEEP_THIS_RECORD: ["Keep this record", "Conserver ce dossier"],

@@ -73,8 +73,9 @@ public final class LabAggregateService {
  }
 
  /**
-  * The dashboard tiles: today so far against yesterday up to the same hour, so the difference is fair at any time of day. In progress is counted the
-  * same way for both: samples received before that moment whose order had no released report yet.
+  * The dashboard tiles: today so far against yesterday up to the same hour, so the difference is fair at any time of day. In progress is
+  * exactly the bench worklist its tile opens (LabOrderService.worklist): received samples of orders not validated yet. For yesterday an order validated since
+  * then still counts; the validation of a later correction does not bring an order back.
   */
  public Map<String, Object> dayFigures(TrustedAccessContext a, ZoneId zone, Instant now) {
   k.guard(a, "lab:read");
@@ -93,7 +94,7 @@ public final class LabAggregateService {
  private static Map<String, Object> figures(Connection c, Instant from, Instant at) throws java.sql.SQLException {
   return one(c, "SELECT (SELECT count(*) FROM lab_specimens s WHERE s.received_at>=? AND s.received_at<?),"
     + "(SELECT count(*) FROM lab_results r WHERE r.verified_at>=? AND r.verified_at<? AND r.status IN ('VERIFIED','AMENDED')),"
-    + "(SELECT count(*) FROM lab_specimens s JOIN lab_orders o ON o.order_id=s.order_id WHERE s.received_at<? AND s.status='RECEIVED' AND o.status<>'CANCELLED' AND NOT EXISTS (SELECT 1 FROM lab_reports p WHERE p.order_id=s.order_id AND p.released_at<?)),"
+    + "(SELECT count(*) FROM lab_specimens s JOIN lab_orders o ON o.order_id=s.order_id WHERE s.received_at<? AND s.status='RECEIVED' AND o.status<>'CANCELLED' AND (o.status<>'VERIFIED' OR EXISTS (SELECT 1 FROM lab_results v WHERE v.order_id=s.order_id AND v.amends_result_id IS NULL AND v.verified_at>=?))),"
     + "(SELECT count(*) FROM lab_orders o WHERE o.requested_at<? AND o.status<>'CANCELLED' AND NOT EXISTS (SELECT 1 FROM lab_results r WHERE r.order_id=o.order_id AND r.entered_at<?))",
    LabRows.map("samplesReceived", "resultsVerified", "inProgress", "pending"), from, at, from, at, at, at, at, at);
  }

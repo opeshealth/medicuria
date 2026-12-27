@@ -23,7 +23,7 @@ import {bff} from "../../../lib/clinical-bff";
 import {intentIds} from "../../../lib/uuid";
 import {serverMessage} from "../../../lib/clinical/server-message";
 import {useCurrentStaff} from "../../app-shell/CurrentStaff";
-import {SOURCES,camelKeys,fullLists,imagingState,labVersion,markCritical,resultsToReview,type Result} from "../../../lib/dashboards/doctor.mjs";
+import {SOURCES,camelKeys,fullLists,imagingState,labUnreleased,labVersion,markCritical,resultsToReview,type Result} from "../../../lib/dashboards/doctor.mjs";
 import {rowFacts} from "../../../lib/consultation/queue-row-words.mjs";
 import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
@@ -45,7 +45,7 @@ const TEXT={
   review:"To review",critical:"Critical",waiting:"Waiting",reviewed:"Reviewed",all:"All",lab:"Laboratory",blood:"Blood",xray:"X-ray & CT",us:"Ultrasound",heart:"Heart",
   deptLab:"Laboratory",deptImaging:"Radiology",deptHeart:"Cardiology",toReview:"to review",
   list:"Results to review",criticalList:"Critical results",num:"#",patient:"Patient",mrn:"MRN",result:"Result",time:"Time",flag:"Flag",action:"Action",open:"Open",
-  flagCritical:"Critical",flagNew:"New",labResult:"Laboratory result",imagingResult:"Imaging report",search:"Search this list",showing:"Showing {a}–{b} of {n}",
+  flagCritical:"Critical",flagNew:"New",notReleased:"Not released yet",labResult:"Laboratory result",imagingResult:"Imaging report",search:"Search this list",showing:"Showing {a}–{b} of {n}",
   none:"No result is waiting for your review.",reading:"Reading results…",notListed:"The result of this message is not in your lists. It may have been withdrawn, the patient may no longer be in your care, or the list may be full. Look in the patient’s record.",listFull:"These lists are full: {which}. More may be waiting than is shown here. Look in the patient’s record.",fullOf:{labResults:"laboratory results",labCritical:"critical laboratory values",imagingResults:"imaging reports",imagingRequests:"imaging requests",medication:"prescriptions"},
   failed:"Some results could not be read. This does not mean there are none: {which}.",denied:"Your role cannot read: {which}.",
   srcLab:"laboratory",srcImaging:"imaging",
@@ -57,7 +57,7 @@ const TEXT={
   review:"À examiner",critical:"Critiques",waiting:"En attente",reviewed:"Examinés",all:"Tous",lab:"Laboratoire",blood:"Sang",xray:"Radio et scanner",us:"Échographie",heart:"Cœur",
   deptLab:"Laboratoire",deptImaging:"Radiologie",deptHeart:"Cardiologie",toReview:"à examiner",
   list:"Résultats à lire",criticalList:"Résultats critiques",num:"N°",patient:"Patient",mrn:"N° de dossier",result:"Résultat",time:"Heure",flag:"Alerte",action:"Action",open:"Ouvrir",
-  flagCritical:"Critique",flagNew:"Nouveau",labResult:"Résultat de laboratoire",imagingResult:"Compte rendu d’imagerie",search:"Chercher dans la liste",showing:"Affichage de {a} à {b} sur {n}",
+  flagCritical:"Critique",flagNew:"Nouveau",notReleased:"Pas encore libéré",labResult:"Résultat de laboratoire",imagingResult:"Compte rendu d’imagerie",search:"Chercher dans la liste",showing:"Affichage de {a} à {b} sur {n}",
   none:"Aucun résultat n’attend votre examen.",reading:"Lecture des résultats…",notListed:"Le résultat de ce message n’est pas dans vos listes. Il a peut-être été retiré, vous ne suivez peut-être plus ce patient, ou la liste est pleine. Regardez dans le dossier du patient.",listFull:"Ces listes sont pleines : {which}. Il peut y en avoir plus que ce qui est affiché ici. Regardez dans le dossier du patient.",fullOf:{labResults:"résultats de laboratoire",labCritical:"valeurs critiques de laboratoire",imagingResults:"comptes rendus d’imagerie",imagingRequests:"demandes d’imagerie",medication:"ordonnances"},
   failed:"Certains résultats n’ont pas pu être lus. Cela ne signifie pas qu’il n’y en a aucun : {which}.",denied:"Votre rôle ne peut pas lire : {which}.",
   srcLab:"laboratoire",srcImaging:"imagerie",
@@ -70,7 +70,7 @@ const source=(id:string)=>{const s=SOURCES.find(x=>x.id===id);if(!s)throw new Er
 const LAB_CRITICAL=source("labCritical"),LAB_RESULTS=source("labResults"),IMAGING=source("imagingResults");
 type Raw=Record<string,unknown>;
 /** A row of the shared parsers with what the drawer and the reviews need besides. */
-type Row=Result&{item:Pick<ResultItem,"source"|"ownId"|"sourceId"|"versionRef"|"value"|"mayAcknowledge">;names:string|null;/** false: the service did not say which report version is the latest. */versionKnown:boolean};
+type Row=Result&{item:Pick<ResultItem,"source"|"ownId"|"sourceId"|"versionRef"|"value"|"mayAcknowledge"|"state"|"unreleased">;names:string|null;/** false: the service did not say which report version is the latest. */versionKnown:boolean};
 type Added=Pick<Row,"item"|"names"|"versionKnown">;
 const list=(b:unknown,k:string):Raw[]=>{const l=(b as Raw|null)?.[k];return Array.isArray(l)?l as Raw[]:[];};
 const low=(v:unknown)=>text(v)?.toLowerCase()??null;
@@ -87,7 +87,7 @@ const parseLabCritical=withRaw(LAB_CRITICAL.parse,"notifications",r=>r.notificat
  item:{source:"LAB_CRITICAL",ownId:o.id.toLowerCase(),sourceId:low(r.orderId)??"",versionRef:o.id.toLowerCase(),mayAcknowledge:r.canAcknowledge!==false,
   value:r.value==null?null:[text(r.analyteName)??plainCode(r.analyteCode),String(r.value),text(r.unit)].filter(Boolean).join(" "),state:text(r.resultState)}}));
 const parseLabResults=withRaw(LAB_RESULTS.parse,"orders",r=>r.orderId,(r,o)=>({names:words(r.testNames,r.testCodes),versionKnown:"latestReportId" in r,
- item:{source:"LAB",ownId:o.id.toLowerCase(),sourceId:o.id.toLowerCase(),versionRef:labVersion(r),value:null,mayAcknowledge:true}}));
+ item:{source:"LAB",ownId:o.id.toLowerCase(),sourceId:o.id.toLowerCase(),versionRef:labVersion(r),value:null,mayAcknowledge:true,unreleased:labUnreleased(r)}}));
 const parseImaging=withRaw(IMAGING.parse,"items",r=>r.versionId??r.requestId,(r,o)=>({names:null,versionKnown:true,
  item:{source:"IMAGING",ownId:o.id.toLowerCase(),sourceId:low(r.requestId)??o.id.toLowerCase(),versionRef:low(r.versionId),value:null,mayAcknowledge:true}}));
 /** Critical laboratory values already acknowledged, and by whom: what Reviewed shows for the days before the reviews were kept. */
@@ -221,6 +221,9 @@ export function ResultsInbox({lang:asked}:{lang?:Lang}){
  const counts:Record<Kind,number>={all:inTab.length,lab:0,blood:0,xray:0,us:0,heart:0};
  const kindOf=(r:Row):Exclude<Kind,"all">=>r.item.source==="BLOOD"?"blood":resultKind(r);
  for(const r of inTab)counts[kindOf(r)]++;
+ /** Validated, not released yet: said beside the result. A validated critical value takes it from the row of its order. */
+ const heldOrders=new Set((lab.data??[]).filter(r=>r.item.unreleased).map(r=>r.item.sourceId));
+ const unreleased=(r:Row)=>r.item.source==="LAB"?!!r.item.unreleased:r.item.source==="LAB_CRITICAL"&&r.item.state==="VALIDATED"&&heldOrders.has(r.item.sourceId);
  const bloodOf=(id:string)=>(blood.data??[]).find(b=>b.id===id);
  /** The hospital's own name of the test; a critical value names its test through its order. */
  const what=(r:Row)=>r.item.source==="BLOOD"?(bloodOf(r.id)?.kind==="GROUPING"?t.grouping:t.crossmatch):r.source==="imaging"?(r.procedure??t.imagingResult):(r.item.source==="LAB_CRITICAL"&&r.names?facts.data?.[r.item.sourceId]?.test[r.names]:null)??r.names??t.labResult;
@@ -230,7 +233,7 @@ export function ResultsInbox({lang:asked}:{lang?:Lang}){
  const q=query.trim().toLocaleLowerCase();
  const shown=shownAll.filter(r=>!q||[name(r.patientId),what(r),kindWord(r)].some(x=>x.toLocaleLowerCase().includes(q)));
  const withBlood=(id:string)=>{const b=bloodOf(id);return b?{blood:{kind:b.kind,value:b.value}}:{};};
- const toItem=(r:Row):ResultItem=>({...r.item,key:keyOf(r),patientId:r.patientId,name:what(r),dept:kindWord(r),at:r.at,critical:r.critical,...(r.item.source==="BLOOD"?withBlood(r.id):{})});
+ const toItem=(r:Row):ResultItem=>({...r.item,key:keyOf(r),patientId:r.patientId,name:what(r),dept:kindWord(r),at:r.at,critical:r.critical,unreleased:unreleased(r),...(r.item.source==="BLOOD"?withBlood(r.id):{})});
  /** A reviewed row as the drawer reads it. A blood result is shown from the blood bank's list. */
  const testName=(v:Review)=>v.source==="LAB_CRITICAL"?facts.data?.[v.sourceId]?.test[v.name]??v.name:v.name;
  const doneItem=(v:Review):ResultItem=>({key:"done"+v.id,source:v.source,ownId:v.versionRef??v.sourceId,sourceId:v.sourceId,versionRef:v.versionRef,patientId:v.patientId,name:testName(v),
@@ -311,7 +314,7 @@ export function ResultsInbox({lang:asked}:{lang?:Lang}){
         <td data-label={t.mrn}>{recordNumber(r.patientId)}</td>
         <td data-label={t.result}><span className={drawnMore.who}><span>{what(r)}</span><small>{kindWord(r)}</small></span></td>
         <td data-time="" data-label={t.time}>{r.at?showTime(r.at):"—"}</td>
-        <td data-label={t.flag}><span className={drawn.pill} data-tone={r.marked?"urgent":"info"}>{r.marked?t.flagCritical:t.flagNew}</span></td>
+        <td data-label={t.flag}><span className={drawn.pill} data-tone={r.marked?"urgent":"info"}>{r.marked?t.flagCritical:t.flagNew}</span>{unreleased(r)&&<>{" "}<span className={drawn.pill} data-tone="warning">{t.notReleased}</span></>}</td>
         <td data-action=""><button type="button" className={"button-primary "+drawn.rowAction} aria-label={t.open+": "+what(r)+", "+name(r.patientId)} onClick={()=>setOpened({item:toItem(r),done:null})}><Eye aria-hidden="true"/>{t.open}</button></td>
        </tr>;})}</tbody>
       </table></div>

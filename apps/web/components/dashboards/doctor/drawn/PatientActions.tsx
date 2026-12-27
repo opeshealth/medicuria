@@ -24,6 +24,7 @@ import {CareConsentNotice} from "../../../privacy/CareConsentNotice";
 import {bff} from "../../../../lib/clinical-bff";
 import {call as accessCall,SCREENS} from "../../../../lib/identity-and-access/client";
 import {refusal} from "../../../identity-and-access/AccessFrame";
+import {stateWord} from "../../../reliability/state-words";
 import {handOffActivePatient} from "../../../../lib/patient-context/active-patient";
 import {workspaceNavigationIntent} from "../../../../lib/app-shell/navigation-intent";
 import {uuidV4} from "../../../../lib/uuid";
@@ -279,11 +280,11 @@ export function EmergencyDrawer({lang,onClose,onDone}:{lang:Lang;patients:readon
    <fieldset className={cx.full}><legend>{t.perms} *</legend>
     {perms===null&&<p role="status">…</p>}{perms==="failed"&&<p role="alert">{t.permsFailed}</p>}
     {Array.isArray(perms)&&(perms.length===0?<p>{t.noPerms}</p>:perms.map(p=><label key={p}><input type="checkbox" checked={picked.includes(p)}
-     onChange={e=>setPicked(s=>e.target.checked?[...s,p]:s.filter(x=>x!==p))}/> {p}</label>))}
+     onChange={e=>setPicked(s=>e.target.checked?[...s,p]:s.filter(x=>x!==p))}/> {stateWord(lang,p)}</label>))}
    </fieldset>
    <div className={cx.full}><PatientPicker id="pa-e-patient" label={t.concerned+" *"} value={patient} onChange={setPatient} lang={lang}/></div>
    <div className={cx.full}><Field label={t.reason+" *"} id="pa-e-reason"><textarea id="pa-e-reason" className={cx.in} minLength={10} maxLength={500} value={reason} onChange={e=>setReason(e.target.value)}/></Field></div>
-   {askPin&&<div className={cx.full}><Field label={t.pinAgain+" *"} id="pa-e-pin"><input id="pa-e-pin" className={cx.in} type="password" inputMode="numeric" autoComplete="off" required minLength={4} maxLength={12} aria-describedby="pa-e-pin-nc" value={pin} onChange={e=>setPin(e.target.value.replace(/\D/g,""))}/></Field>
+   {askPin&&<div className={cx.full}><Field label={t.pinAgain} id="pa-e-pin"><input id="pa-e-pin" className={cx.in} type="password" inputMode="numeric" autoComplete="off" required minLength={4} maxLength={12} aria-describedby="pa-e-pin-nc" value={pin} onChange={e=>setPin(e.target.value.replace(/\D/g,""))}/></Field>
     <p id="pa-e-pin-nc">{t.pinNc}</p></div>}
    <label className={cx.full}><input type="checkbox" checked={ack} onChange={e=>setAck(e.target.checked)}/> {t.ack}</label>
    <div className={cx.full}><Err text={error}/>

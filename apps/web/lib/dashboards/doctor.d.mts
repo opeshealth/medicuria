@@ -25,6 +25,7 @@ export const DOCTOR_AREAS:readonly string[];
 export function isDoctorHome(workArea?:string):boolean;
 export const LIMITS:{patients:number;names:number;rows:number;concurrency:number};
 export function labVersion(row:{newestUnreported?:unknown;latestReportId?:unknown}|null|undefined):string|null;
+export function labUnreleased(row:{newestUnreported?:unknown;latestReportId?:unknown}|null|undefined):boolean;
 export function localDay(now?:Date,zone?:string|null):{from:string;to:string};
 export type CountedList="labResults"|"labCritical"|"imagingResults"|"imagingRequests"|"medication";
 export const LIST_LIMITS:Readonly<Record<CountedList,number>>;

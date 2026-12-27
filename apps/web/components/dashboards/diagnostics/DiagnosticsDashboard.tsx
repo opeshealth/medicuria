@@ -666,16 +666,16 @@ function useFitName(name:string,zoom?:unknown){
  return {ref,style:size?{fontSize:size+"px"}:undefined,wrap:size===15};
 }
 
-/** The first result of each of the latest result orders: the list reads carry no values, so those of up to five orders are read together, in one call. */
+/** The value in force of each of the latest result orders (`correcting`: a correction of it waits): the list reads carry no values, so those of up to five orders are read together, in one call. */
 function useResultValues(orders:string[]){
- const [values,setValues]=useState<Record<string,string>>({});
+ const [values,setValues]=useState<Record<string,{text:string;correcting:boolean}>>({});
  const key=orders.join(",");
  useEffect(()=>{
   if(!key)return;
   const controller=new AbortController();
   fetch("/api/lab/proxy/results/first/"+key.toLowerCase(),{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",signal:controller.signal})
    .then(async res=>{const body=await res.json() as {results?:Row[]};if(!res.ok||!Array.isArray(body.results))return;
-    setValues(Object.fromEntries(body.results.map(r=>[String(r.orderId),[r.valueNumeric??r.valueText,r.unit].filter(x=>x!==null&&x!==undefined&&x!=="").join(" ")])));})
+    setValues(Object.fromEntries(body.results.map(r=>[String(r.orderId),{text:[r.valueNumeric??r.valueText,r.unit].filter(x=>x!==null&&x!==undefined&&x!=="").join(" "),correcting:r.beingCorrected===true}])));})
    .catch(()=>{});
   return ()=>controller.abort();
  },[key]);
@@ -784,7 +784,7 @@ function LabHome({reads,t,lang,now,who,round}:{reads:Reads;t:T;lang:Lang;now:num
   const p=Math.round((a-b)/b*100);return (p>0?"+":"")+p+"%";};
  const kpis=[
   {title:w("Samples received","Échantillons reçus"),sub:w("Today","Aujourd’hui"),n:figure("samplesReceived",known(benchPhase)?v.bench.length:null),icon:IconFileText,tone:lab.lhInfo,to:g.orders},
-  {title:w("Tests in progress","Analyses en cours"),sub:w("Active","Actif"),n:figure("inProgress",count(["RECEIVED","PROCESSED"])),icon:IconFlask,tone:lab.lhOk,to:g.bench},
+  {title:w("Tests in progress","Analyses en cours"),sub:w("Active","Actif"),n:figure("inProgress",known(benchPhase)?v.bench.length:null),icon:IconFlask,tone:lab.lhOk,to:g.bench},
   {title:w("Results validated","Résultats validés"),sub:w("Today","Aujourd’hui"),n:figure("resultsVerified",count(["VERIFIED"])),icon:IconCheckbox,tone:lab.lhViolet,to:LAB_PAGE_ROUTES.results},
   // Drawn "Pending (time)": every sample not yet with a result entered (requested, to collect, collected, received), as the drawing counts it.
   {title:w("Pending (time)","En attente (durée)"),sub:w("Since receipt","Depuis la réception"),n:count(["REQUESTED","ACCEPTED","COLLECTED","RECOLLECT_REQUIRED","RECEIVED"]),icon:IconClock,tone:("warn "+lab.lhWarn),to:g.bench}];
@@ -880,7 +880,7 @@ function LabHome({reads,t,lang,now,who,round}:{reads:Reads;t:T;lang:Lang;now:num
    <div className={lab.lhScroll} tabIndex={0} role="region" aria-label={w("Recent results","Résultats récents")}><table className={lab.lhTable}>
     <colgroup><col style={{width:46}}/><col style={{width:160}}/><col style={{width:96}}/><col/><col style={{width:90}}/><col style={{width:74}}/></colgroup>
     <thead><tr><th>{w("Time","Heure")}</th><th>{l.patient}</th><th>{w("Test(s)","Analyse(s)")}</th><th>{w("Result","Résultat")}</th><th>{w("Status","État")}</th><th><span className="visually-hidden">{t.open}</span></th></tr></thead>
-    <tbody>{recent.map(r=>{const id=String(r.orderId??""),name=nameOf(r);return <tr key={id}><LabTime at={r.requestedAt}/><td className={lab.lhWrap}><span className={lab.lhPerson}><span className={("av "+lab.lhAv)} aria-hidden="true">{initials(String(name))}</span><span className={lab.lhWho}>{name}</span></span></td><td className={lab.lhWrap}>{tests(r)}</td><td>{values[id]??"—"}</td>
+    <tbody>{recent.map(r=>{const id=String(r.orderId??""),name=nameOf(r);return <tr key={id}><LabTime at={r.requestedAt}/><td className={lab.lhWrap}><span className={lab.lhPerson}><span className={("av "+lab.lhAv)} aria-hidden="true">{initials(String(name))}</span><span className={lab.lhWho}>{name}</span></span></td><td className={lab.lhWrap}>{tests(r)}</td><td>{values[id]?.text||"—"}{values[id]?.correcting&&<><br/><small>{w("Being corrected","En cours de correction")}</small></>}</td>
      <td><span className={("pill "+lab.lhPill)} data-tone={r.status==="VERIFIED"?"ok":"warn"}>{isReleased(r)?w("Released","Libéré"):r.status==="VERIFIED"?w("Validated","Validé"):w("Entered","Saisi")}</span></td>
      <td>{UUID_RE.test(id)?<Link className={("link "+lab.lhLink)} href={"/workforce/laboratory/results?order="+id}>{t.open}</Link>:null}</td></tr>;})}
      {recent.length===0&&<tr><td colSpan={6} className={lab.lhEmptyCell}>{known(recentPhase)?w("No result yet.","Aucun résultat."):<StateMessage {...stateFor(recentPhase,t)!}/>}</td></tr>}</tbody></table></div></section>

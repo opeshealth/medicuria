@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {markCritical,notReviewed,resultsToReview} from "../apps/web/lib/dashboards/doctor.mjs";
+import {labUnreleased,markCritical,notReviewed,resultsToReview} from "../apps/web/lib/dashboards/doctor.mjs";
 import {handOffResult,resultId,takeResult} from "../apps/web/lib/dashboards/open-result.ts";
 
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8"),CORE="services/clinical-core/src/main/java/org/medicuria/";
@@ -99,4 +99,18 @@ test("a result read before its release stays reviewed when it is released unchan
  assert.deepEqual(notReviewed([lab(A,{versionRef:V})],{items:[{...read,unchangedReportRef:V}]}),[],"released as it was read");
  assert.equal(notReviewed([lab(A,{versionRef:V})],{items:[{...read,unchangedReportRef:null}]}).length,1,"released with a change");
  assert.equal(notReviewed([lab(A,{versionRef:B})],{items:[{...read,unchangedReportRef:V}]}).length,1,"amended after the release");
+});
+test("a validated result that is not released yet says so, in the list and in the drawer",()=>{
+ assert.equal(labUnreleased({latestReportId:null,newestUnreported:null}),true,"validated, no report");
+ assert.equal(labUnreleased({latestReportId:V,newestUnreported:A}),true,"a correction or a later value waits for its report");
+ assert.equal(labUnreleased({latestReportId:V,newestUnreported:null}),false,"released");
+ assert.equal(labUnreleased({}),false,"a service that does not name the reports");
+ const inbox=read("apps/web/components/dashboards/doctor/ResultsInbox.tsx"),drawer=read("apps/web/components/dashboards/doctor/drawn/ResultReviewDrawer.tsx");
+ for(const page of [inbox,drawer]){assert.ok(page.includes('notReleased:"Not released yet"'));assert.ok(page.includes('notReleased:"Pas encore libéré"'));}
+ assert.match(inbox,/\{unreleased\(r\)&&/);assert.match(drawer,/\{unreleased&&/);
+});
+test("on a phone the lines of a result stand as blocks, each value with its column name",()=>{
+ const drawer=read("apps/web/components/dashboards/doctor/drawn/ResultReviewDrawer.tsx"),css=read("apps/web/components/dashboards/doctor/drawn/drawn.module.css");
+ assert.match(drawer,/data-stack=\{head\.length>2/);assert.match(drawer,/data-label=\{head\[j\]\}/);
+ assert.match(css,/@media screen and \(max-width:767px\)\{\s*\.box \.dl\[data-stack\]/);assert.match(css,/td::before\{content:attr\(data-label\)/);
 });

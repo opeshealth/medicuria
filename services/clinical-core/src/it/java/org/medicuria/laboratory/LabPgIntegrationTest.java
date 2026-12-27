@@ -727,6 +727,13 @@ final class LabPgIntegrationTest {
  }
 
  // ------------------------------------------------------------------ slice 5: amendments, report lineage
+ /** The laboratory home shows the released value, marked while a correction waits, and the correction once it is released. */
+ private void shownOnTheHome(org.medicuria.security.TrustedAccessContext who, UUID order, UUID result, boolean beingCorrected) {
+  var rows = results(tech).firstOfOrders(who, order.toString());
+  assertEquals(1, rows.size());
+  assertEquals(result.toString(), String.valueOf(rows.get(0).get("resultId")));
+  assertEquals(beingCorrected, rows.get(0).get("beingCorrected"));
+ }
  @Test void amendmentKeepsTheOriginalAndLinksTheReportLineage() throws Exception {
   ready();
   setUpTest("SYN-T1");
@@ -746,6 +753,7 @@ final class LabPgIntegrationTest {
   assertEquals("invalid_reason", refusal(() -> results(tech).amend(ta, UUID.randomUUID(), res, quantity("SYN-T1", "SYN-A1", "6.0", "SYN-U"), "lower", Instant.now())));
   UUID amend = results(tech).amend(ta, UUID.randomUUID(), res, quantity("SYN-T1", "SYN-A1", "6.0", "SYN-U"), "SYN_CORRECTION", Instant.now()).id();
   assertEquals("VERIFIED", scalar("SELECT status FROM lab_results WHERE result_id=?", res), "the original stays until the amendment is verified");
+  shownOnTheHome(ta, r.order(), res, true);
   assertEquals("amendment_pending", refusal(() -> results(tech).amend(ta, UUID.randomUUID(), res, quantity("SYN-T1", "SYN-A1", "7.0", "SYN-U"), "SYN_CORRECTION", Instant.now())));
   assertEquals("separation_of_duties", refusal(() -> verify(tech, amend)), "the amendment is entered and verified by different people");
   assertEquals("no_verified_amendment", refusal(() -> reports(verifier).amend(va, UUID.randomUUID(), v1, "SYN_CORRECTION", null, null, Instant.now())), "an unverified amendment does not count");
@@ -753,8 +761,10 @@ final class LabPgIntegrationTest {
   assertEquals("AMENDED", scalar("SELECT status FROM lab_results WHERE result_id=?", res));
   assertEquals("VERIFIED", scalar("SELECT status FROM lab_results WHERE result_id=?", amend));
   assertEquals(res.toString(), scalar("SELECT amends_result_id::text FROM lab_results WHERE result_id=?", amend));
+  shownOnTheHome(ta, r.order(), res, true);
   UUID v2 = reports(verifier).amend(va, UUID.randomUUID(), v1, "SYN_CORRECTION", "synthetic note", new LabReportService.Lineage(doc, 2, "b".repeat(64)), Instant.now()).id();
   assertEquals("2", scalar("SELECT report_version::text FROM lab_reports WHERE report_id=?", v2));
+  shownOnTheHome(ta, r.order(), amend, false);
   assertEquals(v1.toString(), scalar("SELECT amends_report_id::text FROM lab_reports WHERE report_id=?", v2));
   assertEquals(res.toString(), scalar("SELECT result_id::text FROM lab_report_results WHERE report_id=?", v1), "the original report still points at the original result");
   assertEquals(amend.toString(), scalar("SELECT result_id::text FROM lab_report_results WHERE report_id=?", v2));

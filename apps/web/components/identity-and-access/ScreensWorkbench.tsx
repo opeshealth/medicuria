@@ -273,7 +273,7 @@ export function ScreensWorkbench({screen}:{screen:ScreensId}){
   <FormSection legend={screen==="M33-S07"?t.bgPerms:t.roles} columns={2}>
    {items.map(c=><CheckField key={c} lang={lang} label={stateWord(lang,c)} checked={picked.includes(c)} onChange={()=>toggle(c)}/>)}</FormSection>;
  const subject=<StaffField lang={lang} label={t.subject} value={f.subject||""} onChange={value=>setF(old=>({...old,subject:value}))}/>;
- const cell=(k:string,x:unknown):ReactNode=>Array.isArray(x)?(x as string[]).join(", "):
+ const cell=(k:string,x:unknown):ReactNode=>Array.isArray(x)?(x as string[]).map(v=>k==="permissions"?stateWord(lang,v):v).join(", "):
   TIME_KEYS.has(k)&&s(x)?showTime(s(x)):
   STATE_KEYS.has(k)?<StatusBadge lang={lang} code={x}/>:
   k==="kind"?stateWord(lang,x):
@@ -354,7 +354,7 @@ export function ScreensWorkbench({screen}:{screen:ScreensId}){
         {r.currently_active&&!r.revoked_at?<RowButton icon={Ban} label={t.revokeBg} disabled={busy} onClick={()=>void decideNow({kind:"bgrevoke",id:s(r.grant_id),person:personOf(r)})}/>:null}
         {r.review_status==="PENDING"&&!r.currently_active?<><RowButton icon={Check} label={t.accept} disabled={busy} onClick={()=>openDlg({kind:"bgreview",id:s(r.grant_id),person:personOf(r),approve:true})}/>
          <RowButton icon={ShieldAlert} label={t.escalate} disabled={busy} onClick={()=>openDlg({kind:"bgreview",id:s(r.grant_id),person:personOf(r),approve:false})}/></>:null}</span>],
-      csv:[personOf(r),Array.isArray(r.permissions)?(r.permissions as string[]).join(", "):"",s(r.reason),s(r.granted_at),s(r.expires_at),s(r.review_deadline),"",stateWord(lang,r.review_status)]}))}/>
+      csv:[personOf(r),Array.isArray(r.permissions)?(r.permissions as string[]).map(v=>stateWord(lang,v)).join(", "):"",s(r.reason),s(r.granted_at),s(r.expires_at),s(r.review_deadline),"",stateWord(lang,r.review_status)]}))}/>
     {decision}
     <Panel title={t.bgRequest}>
     {options.length===0?<StateMessage kind="unavailable" message={t.bgNoEligible}/>:
