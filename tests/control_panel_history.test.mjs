@@ -15,11 +15,11 @@ test("the log is asked for changes of settings only, and the web proxy lets exac
  assert.ok(query("activity/export",new URLSearchParams(q)));
  for(const bad of ["settings=false","settings=1","settings=true&settings=true"])assert.equal(query("activity",new URLSearchParams(bad)),null,bad);
 });
-/** The three expressions of ActivityStore.java, run here on the codes the services write. */
+/** The expressions of ActivityStore.java, run here on the codes the services write. One of them is built with the name of another. */
 function serviceKeeps(){
  const src=read("services/audit-core/src/main/java/org/medicuria/auditcore/ActivityStore.java");
  const words=name=>{const at=src.indexOf(name+"=");assert.ok(at>0,name);let out="",i=at+name.length+1;
-  for(;;){const m=/^\s*\+?\s*"([^"]*)"/.exec(src.slice(i));if(!m)return new RegExp(out);out+=m[1];i+=m[0].length;}};
+  for(;;){const m=/^\s*\+?\s*(?:"([^"]*)"|([A-Z_]+))/.exec(src.slice(i));if(!m)return new RegExp(out);out+=m[1]??words(m[2]).source;i+=m[0].length;}};
  const action=words("SETTING_ACTION"),reads=words("ONLY_READ"),source=words("SETTING_SOURCE");
  return (s,a)=>action.test(a)&&!reads.test(a)||source.test(s+"|"+a);
 }
