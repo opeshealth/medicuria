@@ -72,7 +72,7 @@ public class ProfileService {
  }
  private Map<String,Object> employment(Map<String,Object> s){
   Map<String,Object> out=new LinkedHashMap<>(s);
-  List<Map<String,Object>> place=db.rows("SELECT d.name AS department_name,p.title AS position_title FROM medicuria_hr.departments d JOIN medicuria_hr.positions p ON p.id=? WHERE d.id=?",
+  List<Map<String,Object>> place=db.rows("SELECT d.name AS department_name,d.name_fr AS department_name_fr,p.title AS position_title FROM medicuria_hr.departments d JOIN medicuria_hr.positions p ON p.id=? WHERE d.id=?",
    s.get("positionId"),s.get("departmentId"));
   if(!place.isEmpty())out.putAll(place.getFirst());
   out.remove("departmentId");out.remove("positionId");

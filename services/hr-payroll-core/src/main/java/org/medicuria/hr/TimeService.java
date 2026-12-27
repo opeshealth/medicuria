@@ -146,7 +146,10 @@ public class TimeService {
    }
    boolean entry=request.direction().equals("IN");
    db.audit(a,cmd,"GATE_VISIT",visit,entry?"ENTER":"EXIT",entry?null:"ON_SITE",entry?"ON_SITE":"EXITED",entry?1:2,m("gate",gate,"method",scan.method()));
-   return new Reply(200,m("commandId",cmd,"staffNumber",person.get("staffNumber"),"visitId",visit,"direction",request.direction(),"at",now.toString(),"gate",gate));
+   Map<String,Object> answer=m("commandId",cmd,"staffNumber",person.get("staffNumber"),"visitId",visit,"direction",request.direction(),"at",now.toString(),"gate",gate);
+   // Somebody who scans for themselves reads the staff ID they sign in with; at a badge scan the answer stays as it was.
+   if(scan.self())for(Map<String,Object> own:db.rows("SELECT staff_id AS sign_in_id FROM medicuria_hr.self_staff() WHERE id=? AND staff_id IS NOT NULL",employee))answer.put("signInId",own.get("signInId"));
+   return new Reply(200,answer);
   });
  }
 

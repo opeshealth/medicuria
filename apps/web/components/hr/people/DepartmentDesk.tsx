@@ -86,20 +86,20 @@ export function DepartmentPostsCard({onChanged}:{onChanged?:()=>void}){
   const r:Result<{items:{id:string;givenName:string;familyName:string;jobTitle:string|null;status:string;role:string}[]}>=await call("GET",`departments/${d.id}/staff`);
   if(!r.ok){setError(refusalWords(lang,r));return;}
   const people=r.data.items.filter(x=>x.status==="ACTIVE"&&x.role==="MEMBER");
-  if(!people.length){setError(t("No other active member of staff in this department: ","Aucun autre agent actif dans ce service : ")+d.name);return;}
+  if(!people.length){setError(t("No other active member of staff in this department: ","Aucun autre agent actif dans ce service : ")+departmentName(d.name,lang));return;}
   const holder=post==="head"?d.headName:d.assistantName,held=post==="head"?d.headStaffId:d.assistantStaffId;
   const word=post==="head"?t("Name the head of department","Nommer le chef de service"):t("Name the assistant head","Nommer l’adjoint au chef de service");
   p.openForm({title:word,ok:held?t("Replace","Remplacer"):t("Save","Enregistrer"),
-   intro:d.name+". "+(held?t("This replaces: ","Ceci remplace : ")+(holder??t("name not shown","nom non affiché"))+". ":"")+t("The post gives rights only inside this department and changes no sign-in access.","La fonction ne donne des droits que dans ce service et ne change aucun accès."),
+   intro:departmentName(d.name,lang)+". "+(held?t("This replaces: ","Ceci remplace : ")+(holder??t("name not shown","nom non affiché"))+". ":"")+t("The post gives rights only inside this department and changes no sign-in access.","La fonction ne donne des droits que dans ce service et ne change aucun accès."),
    fields:[{k:"who",label:t("Person","Personne"),type:"select",req:true,opts:people.map(x=>[x.id,`${x.givenName} ${x.familyName}${x.jobTitle?" · "+jobTitle(x.jobTitle,lang):""}`] as [string,string])},{k:"why",label:t("Reason (optional)","Motif (facultatif)"),type:"area"}],
    run:(v,key)=>call("POST",`departments/${d.id}/${post}`,{key,body:{[post==="head"?"headStaffId":"assistantStaffId"]:v.who,reason:v.why?.trim()||undefined}}),
    said:x=>waits(x)?t("Asked for. A second person must confirm it before it takes effect.","Demandé. Une seconde personne doit confirmer avant l’effet."):t("Saved. It is in force now.","Enregistré. En vigueur maintenant."),onDone:done});
  };
- const end=(d:Posts)=>p.openForm({title:t("End the assistant’s post","Mettre fin à la fonction d’adjoint"),ok:t("End the post","Mettre fin"),intro:`${d.name} · ${d.assistantName??""}`,fields:[{k:"why",label:t("Reason","Motif"),type:"area",req:true}],
+ const end=(d:Posts)=>p.openForm({title:t("End the assistant’s post","Mettre fin à la fonction d’adjoint"),ok:t("End the post","Mettre fin"),intro:`${departmentName(d.name,lang)} · ${d.assistantName??""}`,fields:[{k:"why",label:t("Reason","Motif"),type:"area",req:true}],
   run:(v,key)=>call("POST",`departments/${d.id}/assistant/end`,{key,body:{reason:v.why?.trim()}}),
   said:x=>waits(x)?t("Asked for. A second person must confirm it before it takes effect.","Demandé. Une seconde personne doit confirmer avant l’effet."):t("The post is ended.","La fonction a pris fin."),onDone:done});
  const decide=(d:Posts,post:"head"|"assistant",approve:boolean)=>{const id=post==="head"?d.pendingId:d.assistantPendingId,version=post==="head"?d.pendingVersion:d.assistantPendingVersion;
-  p.openForm({title:approve?t("Approve the choice","Approuver le choix"):t("Refuse the choice","Refuser le choix"),ok:approve?t("Approve","Approuver"):t("Refuse","Refuser"),intro:`${d.name} · ${pending(d,post)}`,
+  p.openForm({title:approve?t("Approve the choice","Approuver le choix"):t("Refuse the choice","Refuser le choix"),ok:approve?t("Approve","Approuver"):t("Refuse","Refuser"),intro:`${departmentName(d.name,lang)} · ${pending(d,post)}`,
    fields:approve?[]:[{k:"note",label:t("Reason","Motif"),type:"area",req:true}],run:(v,key)=>call("POST",`department-${post}-changes/${id}/decision`,{key,body:{expectedVersion:version,approve,note:approve?undefined:v.note?.trim()}}),onDone:done});};
  const pending=(d:Posts,post:"head"|"assistant")=>post==="head"?t("Head asked for: ","Chef demandé : ")+(d.pendingHeadName??"—"):d.assistantPendingAction==="END"?t("End of post asked for","Fin de fonction demandée"):t("Assistant asked for: ","Adjoint demandé : ")+(d.assistantPendingName??"—");
  const rows=st.rows??[],gap=(d:Posts)=>st.gaps?.get(d.id);
@@ -114,7 +114,7 @@ export function DepartmentPostsCard({onChanged}:{onChanged?:()=>void}){
   {st.failure?<Refused failure={st.failure} retry={load}/>:!st.rows?<p className="fnote" role="status">{t("Loading…","Chargement…")}</p>:<>
    <DwChips label={title} value={show} onChange={k=>setShow(k as Show)} chips={words.map(([key,label])=>({key,label,count:rows.filter(is[key]).length}))}/>
    {list.length?<DwTable label={title} cols={[t("Department","Service"),t("Head","Chef"),t("Assistant head","Adjoint"),t("Next week’s roster","Planning de la semaine prochaine"),""]} keys={list.map(d=>d.id)}
-    rows={list.map(d=>[<b key="d">{d.name}</b>,cell(d,"head"),cell(d,"assistant"),gap(d)?.noRosterNextWeek?<Pill key="r" tone="w">{t("Not approved yet","Pas encore approuvé")}</Pill>:<Pill key="r" tone="g">{t("Approved","Approuvé")}</Pill>,
+    rows={list.map(d=>[<b key="d">{departmentName(d.name,lang)}</b>,cell(d,"head"),cell(d,"assistant"),gap(d)?.noRosterNextWeek?<Pill key="r" tone="w">{t("Not approved yet","Pas encore approuvé")}</Pill>:<Pill key="r" tone="g">{t("Approved","Approuvé")}</Pill>,
      <span key="a" className="cx-row">{!d.pendingId&&<Btn label={d.headStaffId?t("Change head","Changer le chef"):t("Name a head","Nommer un chef")} icon={UserCheck} onClick={()=>void name(d,"head")}/>}
       {!d.assistantPendingId&&<Btn label={d.assistantStaffId?t("Change assistant","Changer l’adjoint"):t("Name an assistant","Nommer un adjoint")} icon={UserPlus} onClick={()=>void name(d,"assistant")}/>}
       {d.assistantStaffId&&!d.assistantPendingId&&<Btn label={t("End assistant","Fin d’adjoint")} icon={UserX} onClick={()=>end(d)}/>}</span>])}/>

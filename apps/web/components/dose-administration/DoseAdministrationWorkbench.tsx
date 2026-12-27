@@ -5,7 +5,7 @@ import {DateInput} from "../ui/DateInput";
 import {uuidV4} from "../../lib/uuid";
 import {paperTable,printNurse} from "../nursing/NursePrintSheet";
 import {Activity,AlertTriangle,ClipboardList,FileText,ChevronRight,ClipboardCheck,List,Pill,Play,Printer,RefreshCw,Save,ScanBarcode,Send,UserCheck} from "lucide-react";
-import {stateLabel} from "../../lib/clinical/server-message";
+import {refusedWith,stateLabel} from "../../lib/clinical/server-message";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {fullAddress} from "../../lib/patient-context/plain-address.ts";
 import {OutsideShell} from "../app-shell/ShellControls";
@@ -106,7 +106,7 @@ export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationS
  const name=usePatientNames([...(work?.items??[]).map(d=>d.patientId),...witnessQ.items.map(w=>w.patientId),mar?.patientId,f.patient]);
  // A command id survives a lost response, so a retry replays instead of recording twice.
  const pending=useRef<Record<string,string>>({});
- const fail=(code:string)=>{setNotice("");if(isRefusalCode(code)){setRefusal(code);return;}setError(t("denied")+errorText(lang,code));};
+ const fail=(code:string)=>{setNotice("");if(isRefusalCode(code)){setRefusal(code);return;}setError(refusedWith(t("denied"),code,errorText(lang,code)));};
  const invalid=()=>{setNotice("");setError(t("invalid"));};
  /** Sends one command about a dose. Its command id is kept until a definite answer, so a retry never records a dose twice. */
  async function send(verb:string,subject:string,body:Record<string,unknown>,ifMatch?:number,then?:(d:Record<string,unknown>)=>void){

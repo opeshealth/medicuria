@@ -52,7 +52,7 @@ public final class CellEpochWorker {
  /** Carries one order to one database and returns its receipt. The database does the work itself; time limits keep the worker from blocking it for long. */
  private Map<?,?> deliver(Database db,Map<?,?> o)throws SQLException{
   Properties p=new Properties();p.setProperty("user",LOGIN);p.setProperty("password",db.password());
-  p.setProperty("connectTimeout","5");p.setProperty("socketTimeout","90");
+  p.setProperty("loginTimeout","10");p.setProperty("connectTimeout","5");p.setProperty("socketTimeout","90");p.setProperty("tcpKeepAlive","true");
   p.setProperty("options","-c lock_timeout=10s -c statement_timeout=60s");            // new writes queue behind the fence, so it gives up and tries again
   try(Connection c=DriverManager.getConnection(db.jdbcUrl(),p)){
    String schema;

@@ -1,5 +1,6 @@
 "use client";
 import {uuidV4} from "../../lib/uuid";
+import {answerCode} from "../../lib/answer-lost";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {printDocument} from "../print/PrintPreview";
@@ -75,16 +76,19 @@ function csrf(){
 }
 /** One call to the transport service. A refusal is thrown as an error with the service's code and status. */
 async function call<T>(path:string,body?:unknown):Promise<T>{
- const res=await fetch(base+path,{
-  method:body===undefined?"GET":"POST",credentials:"same-origin",cache:"no-store",
+ const method=body===undefined?"GET":"POST",lost=(code:string)=>answerCode("operations",method,path,code);
+ const asked=fetch(base+path,{
+  method,credentials:"same-origin",cache:"no-store",
   headers:{Accept:"application/json",...(body===undefined?{}:{"Content-Type":"application/json","x-synq-ops-csrf":csrf()})},
   ...(body===undefined?{}:{body:JSON.stringify(body)})
  });
+ // A save whose answer was lost may be saved: its key is kept (settle) and the page says that it is not known yet.
+ const res=body===undefined?await asked:await asked.catch(()=>{throw new Error(lost("operations_unavailable"));});
  let value:unknown;
- try{value=await res.json();}catch{throw new Error("operations_unavailable");}
+ try{value=await res.json();}catch{throw new Error(lost("operations_unavailable"));}
  if(!res.ok){
   const code=value&&typeof value==="object"&&"error" in value?String((value as {error:unknown}).error):"operations_unavailable";
-  throw new Error(res.status===401||res.status===403?"capability_denied":code);
+  throw new Error(res.status===401||res.status===403?"capability_denied":lost(code));
  }
  return value as T;
 }
@@ -107,7 +111,7 @@ function keep(ref:{current:Pending|null},key:string,occurredAt?:()=>string):Pend
  return ref.current;
 }
 function settle(ref:{current:Pending|null},err?:unknown){
- if(err===undefined||!(err instanceof Error)||err.message!=="operations_unavailable")ref.current=null;
+ if(err===undefined||!(err instanceof Error)||!["operations_unavailable","operations_answer_lost"].includes(err.message))ref.current=null;
 }
 function text(v:unknown){return v===null||v===undefined||v===""?"—":String(v);}
 function when(v:unknown){

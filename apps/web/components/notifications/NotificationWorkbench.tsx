@@ -2,8 +2,9 @@
 /** Notifications: the person's own inbox, the delivery queue and its failures, and the sending rules. A retry keeps its key until the server
    gives a definite answer, so a lost reply does not send twice. */
 import {stayOpen} from "../../lib/ui/forget-on-new-person";
-import {serverMessage} from "../../lib/clinical/server-message";
+import {refusedMessage} from "../../lib/clinical/server-message";
 import {clientIntents,requestIntent} from "../../lib/uuid";
+import {answerCode} from "../../lib/answer-lost";
 import {stateWord} from "../reliability/state-words";
 import {noticeKind} from "../../lib/app-shell/notice-words";
 import {screenLabel} from "../../lib/app-shell/workforce-routes.mjs";
@@ -84,11 +85,11 @@ export async function api<T>(method:"GET"|"POST"|"PUT",path:string,body?:unknown
   const res=await fetch("/api/operations/proxy/"+path+(qs.size?"?"+qs.toString():""),{method,headers,credentials:"same-origin",cache:"no-store",body:method!=="GET"?JSON.stringify(body??{}):undefined});
   if(method!=="GET")clientIntents.settle(intent,res.status);
   if(res.status===204)return {ok:true,data:undefined as T,status:204};
-  let v:unknown;try{v=await res.json();}catch{return {ok:false,error:"invalid_response",status:503};}
+  let v:unknown;try{v=await res.json();}catch{return {ok:false,error:answerCode("operations",method,path,"invalid_response"),status:503};}
   if(res.ok)return {ok:true,data:v as T,status:res.status};
   const e=v as {error?:unknown;code?:unknown;message?:unknown};
-  return {ok:false,error:typeof e?.error==="string"?e.error:typeof e?.code==="string"?e.code:"request_failed",status:res.status};
- }catch{return {ok:false,error:"operations_unavailable",status:0};}
+  return {ok:false,error:typeof e?.error==="string"?answerCode("operations",method,path,e.error):typeof e?.code==="string"?e.code:"request_failed",status:res.status};
+ }catch{return {ok:false,error:answerCode("operations",method,path,"operations_unavailable"),status:0};}
 }
 export type NotificationApi=typeof api;
 function Field({id,label,value,onChange,lang,numeric}:{id:string;label:string;value:string;onChange:(v:string)=>void;lang:Locale;numeric?:boolean}){
@@ -142,7 +143,7 @@ export function NotificationWorkbench({screen}:{screen:Screen}){
   if(busy)return false;setBusy(true);setNotice("");
   try{
    const r=await api<T>(method,path,body);
-   if(!r.ok){setNotice(t.refused+serverMessage(r.error,lang));return false;}
+   if(!r.ok){setNotice(refusedMessage(t.refused,r.error,lang));return false;}
    setNotice(after?after(r.data):t.ok);if(screen!=="M37-S03")await load();if(sel)await pick(sel);
    return true;
   }finally{setBusy(false);}
@@ -188,7 +189,7 @@ export function NotificationWorkbench({screen}:{screen:Screen}){
   try{
    const r=await api<{revision:number}>("PUT","connectors/M37/settings",{internalEnabled:cfg.internal,emailEnabled:cfg.email,smsEnabled:cfg.sms,pushEnabled:cfg.push,
     defaultLocale:cfg.locale,ackWindowMinutes:cfg.ack,receiptWaitMinutes:cfg.receipt,expectedRevision:cfg.revision});
-   if(!r.ok){setNotice(t.refused+serverMessage(r.error,lang));return;}
+   if(!r.ok){setNotice(refusedMessage(t.refused,r.error,lang));return;}
    setNotice(t.ok);await loadSettings();
   }finally{setBusy(false);}
  };

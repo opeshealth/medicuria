@@ -20,7 +20,7 @@ import {useEffect,useMemo,useRef,useState,type RefObject} from "react";
 import {ArrowLeft,CalendarDays,Check,CircleCheck,Eye,FileText,Inbox,MessageCircleQuestion,NotebookText,Pencil,Plus,Printer,Save,Send,TriangleAlert,User,Building2,IdCard,Clock,Users,ListChecks,MousePointerClick,X,ArrowRightLeft} from "lucide-react";
 import {nursingCall} from "../../../../lib/nursing/client";
 import {refusal} from "../../../../lib/nursing/task-direction";
-import {serverMessage} from "../../../../lib/clinical/server-message";
+import {serverMessage,refusedWith} from "../../../../lib/clinical/server-message";
 import {linesTooLong} from "../../../../lib/clinical/kept-text.mjs";
 import {uuidV4} from "../../../../lib/uuid";
 import {printDocument} from "../../../print/PrintPreview";
@@ -292,7 +292,7 @@ function HandoverOpen({group,ward,lang,who,name,steps,sent,say,onBack,onDone}:{s
    if(done.has("ack"+h.id))continue;
    const key="ack"+h.id;if(!cmds.has(key))cmds.set(key,uuidV4());
    const r=await nursingCall("POST","handovers/"+h.id+"/acknowledge",{commandId:cmds.get(key)});
-   if(!r.ok){setBusy(false);setError(t.refused+refusal(r.error,lang,serverMessage));return;}
+   if(!r.ok){setBusy(false);setError(refusedWith(t.refused,r.error,refusal(r.error,lang,serverMessage)));return;}
    cmds.delete(key);done.add("ack"+h.id);
   }
   const left=await takeOver();
@@ -363,7 +363,7 @@ function TodoList({id,lang,readOnly,onTask,inTasks}:{id:string;lang:Lang;readOnl
   setBusy(todo.id);setError("");
   const res=await nursingCall("POST","handovers/"+id+"/todos/"+todo.id+"/done",{commandId:cmds.get(key)});
   setBusy("");
-  if(!res.ok){setError(t.refused+refusal(res.error,lang,serverMessage));return;}
+  if(!res.ok){setError(refusedWith(t.refused,res.error,refusal(res.error,lang,serverMessage)));return;}
   cmds.delete(key);setAgain(n=>n+1);
  };
  const list=r.data??[];
@@ -388,7 +388,7 @@ function Questions({ids,lang,inputRef}:{ids:string[];lang:Lang;inputRef:RefObjec
   setBusy(true);setError("");setNotice("");
   const res=await nursingCall("POST","handovers/"+first+"/questions",{commandId:cmds.get(key),question:q});
   setBusy(false);
-  if(!res.ok){setError(t.refused+refusal(res.error,lang,serverMessage));return;}
+  if(!res.ok){setError(refusedWith(t.refused,res.error,refusal(res.error,lang,serverMessage)));return;}
   cmds.delete(key);setText("");setNotice(t.asked);setAgain(n=>n+1);
  };
  const list=r.data??[];
@@ -428,7 +428,7 @@ function Answers({items,mine,lang,onDone}:{items:{id:string;patient:string}[];mi
   setBusy(q.id);setError("");
   const r=await nursingCall("POST","handovers/"+q.handoverId+"/questions/"+q.id+"/answer",{commandId:cmds.get(key),answer});
   setBusy("");
-  if(!r.ok){setError(t.refused+refusal(r.error,lang,serverMessage));return;}
+  if(!r.ok){setError(refusedWith(t.refused,r.error,refusal(r.error,lang,serverMessage)));return;}
   cmds.delete(key);setAgain(n=>n+1);onDone(t.replied);
  };
  if(rows===null)return <Unread phase="reading" lang={lang} what={t.questions}/>;
@@ -550,7 +550,7 @@ function WriteHandover({lang,onBack,onSent}:{lang:Lang;onBack:()=>void;onSent:(m
    const x=d[v.encounterId],body={patientId:v.patientId,receiverId:to.toLowerCase(),situation:x.s.trim(),background:x.b.trim(),assessment:x.a.trim(),recommendation:x.r.trim(),outstandingTaskIds:[],dueDoseIds:[],sendId:cmds.get(sendKey),...head,...(x.wait.trim()?{waitingFor:x.wait.trim()}:{})};
    const key=v.encounterId+JSON.stringify(body);if(!cmds.has(key))cmds.set(key,uuidV4());
    const r=await nursingCall("POST","encounters/"+v.encounterId+"/handovers",{commandId:cmds.get(key),...body});
-   if(!r.ok){setBusy(false);setError(t.refused+refusal(r.error,lang,serverMessage));return;}
+   if(!r.ok){setBusy(false);setError(refusedWith(t.refused,r.error,refusal(r.error,lang,serverMessage)));return;}
    // V610/V612: the patient's stability for the shift and the to-do lines go onto the handover just written (one command id each, kept for a retry)
    const hid=s(r.data.handoverId);
    if(UUID.test(hid)){
@@ -560,7 +560,7 @@ function WriteHandover({lang,onBack,onSent}:{lang:Lang;onBack:()=>void;onSent:(m
     for(const [route,b] of extra){
      const k=route+JSON.stringify(b);if(!cmds.has(k))cmds.set(k,uuidV4());
      const e=await nursingCall("POST",route,{commandId:cmds.get(k),...b});
-     if(!e.ok){setBusy(false);setError(t.refused+refusal(e.error,lang,serverMessage));return;}
+     if(!e.ok){setBusy(false);setError(refusedWith(t.refused,e.error,refusal(e.error,lang,serverMessage)));return;}
      cmds.delete(k);
     }
    }

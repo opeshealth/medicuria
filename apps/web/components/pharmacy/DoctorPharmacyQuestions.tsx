@@ -10,7 +10,7 @@ import {Ban,MessageCircleQuestion,PackageCheck,PauseCircle,Replace,Send} from "l
 import {bff} from "../../lib/clinical-bff";
 import {intentIds} from "../../lib/uuid";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
-import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
+import {stateLabel,refusedMessage} from "../../lib/clinical/server-message";
 import {showTime} from "../../lib/facility-profile";
 import {notSuppliedWords} from "../../lib/pharmacy/not-supplied";
 import {handOffReason} from "../../lib/service-links.mjs";
@@ -101,7 +101,7 @@ function Question({q,lang,canReply,onSent}:{q:Row;lang:Lang;canReply:boolean;onS
   ids.settle(intent,r.status);
   setBusy(false);
   if(r.ok){setText("");onSent();}
-  else setErr(r.status===0||r.status>=500?t.lost:t.refused+serverMessage(r.error,lang));
+  else setErr(r.status===0||r.status>=500?t.lost:refusedMessage(t.refused,r.error,lang));
  };
  const code=s(q.reasonCode),why=REASONS[code]?.[lang==="fr"?1:0]??stateLabel(code,lang);
  return <div>

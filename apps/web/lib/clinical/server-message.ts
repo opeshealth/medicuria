@@ -13,6 +13,10 @@ const CHANGED=p("The record changed since you opened it. Reload it and check bef
 const NO_ANSWER=p("The service gave no usable answer. Check the record before trying again.","Le service n’a pas donné de réponse exploitable. Vérifiez le dossier avant de réessayer.");
 /** A service that did not answer. The name of a whole service with _unavailable is what the web server says when it gets no answer from it. */
 const OUTAGE=/(_upstream_unavailable|_service_unavailable|_database_unavailable)$|^(analytics|audit|billing|content|evidence|fleet|hr|insurance|medication|notes|nursing|nutrition|offline|operations|pharmacy|portal|privacy|reliability|statistics|triage)_unavailable$/;
+/** A save whose answer was lost (lib/answer-lost.ts). The next press is the same command, so the promise holds. */
+const ANSWER_LOST=p("We do not know yet whether it was saved. Press again: it will not be recorded twice.","Nous ne savons pas encore si c’est enregistré. Appuyez de nouveau : rien ne sera enregistré deux fois.");
+const IS_LOST=/(^|_)answer_lost$/;
+export const answerLostText=(lang:string):string=>ANSWER_LOST[lang==="fr"?"fr":"en"];
 const NOT_REACHED=p("The service cannot be reached. Try again, and contact support if it continues.","Le service est injoignable. Réessayez et contactez l’assistance si le problème persiste.");
 const NOT_SET_UP=p("This service is not set up on this deployment. An administrator must complete the setup.","Ce service n’est pas configuré sur ce déploiement. Un administrateur doit terminer la configuration.");
 const ROLE=p("Your role does not allow this action.","Votre rôle ne permet pas cette action.");
@@ -162,7 +166,7 @@ const SUPPORT_CODE=/^[a-z0-9_.-]{1,80}$/i;
 /** True when this code has its own plain sentence (not the general one). */
 export function isKnownServerCode(code:unknown):boolean{
  if(typeof code!=="string")return false;
- return Object.hasOwn(KNOWN,code)||/(_not_configured|_not_deployed|_protocol_error)$/.test(code)||OUTAGE.test(code)||/^(stale_|.*_(conflict|stale|version_mismatch|revision_mismatch)$)/.test(code);
+ return Object.hasOwn(KNOWN,code)||IS_LOST.test(code)||/(_not_configured|_not_deployed|_protocol_error)$/.test(code)||OUTAGE.test(code)||/^(stale_|.*_(conflict|stale|version_mismatch|revision_mismatch)$)/.test(code);
 }
 
 /** One plain sentence for a server refusal code, in the language of the screen. */
@@ -170,6 +174,7 @@ export function serverMessage(code:unknown,lang:string):string{
  const l:Lang=lang==="fr"?"fr":"en";
  const c=typeof code==="string"?code.trim():"";
  if(c&&Object.hasOwn(KNOWN,c))return KNOWN[c][l];
+ if(IS_LOST.test(c))return ANSWER_LOST[l];
  if(/(_not_configured|_not_deployed)$/.test(c))return NOT_SET_UP[l];
  // Audit SY-14: any version or revision conflict says to reload and check, never a bare refusal.
  if(/^(stale_|.*_(conflict|stale|version_mismatch|revision_mismatch)$)/.test(c))return CHANGED[l];
@@ -183,7 +188,11 @@ export function serverMessage(code:unknown,lang:string):string{
 
 /** Why a write failed, after the form's own "Not saved" words; without them when the answer was lost, because it may be saved. */
 export function refusedMessage(notSaved:string,code:unknown,lang:string):string{
- return (typeof code==="string"&&/_answer_lost$/.test(code)?"":notSaved)+serverMessage(code,lang);
+ return refusedWith(notSaved,code,serverMessage(code,lang));
+}
+/** The same for a page with refusal sentences of its own: a lost answer gives only the sentence, never "Not saved" before it. */
+export function refusedWith(notSaved:string,code:unknown,sentence:string):string{
+ return (typeof code==="string"&&IS_LOST.test(code)?"":notSaved)+sentence;
 }
 
 /** The language the page is shown in: the shell keeps html[lang] in step with its language switch. Only for helpers that are given no language. */

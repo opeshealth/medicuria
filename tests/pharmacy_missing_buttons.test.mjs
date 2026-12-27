@@ -50,6 +50,6 @@ test("every drawer a pharmacy page opens is also drawn",()=>{
 
 test("the prescription, medicine and batch pages know the technician and who records stock",()=>{
  const bench=read("components/pharmacy/PharmacyWorkbench.tsx"),route=read("app/workforce/clinical/[screenId]/page.tsx");
- assert.match(bench,/<StockRights\.Provider value=\{\{\.\.\.stockRights,record:records\}\}><PharmacyTechnician\.Provider value=\{technician\}><DrawnHost>[\s\S]*<PrescriptionDetailPage[\s\S]*<\/DrawnHost>/);
+ assert.match(bench,/<StockRights\.Provider value=\{\{\.\.\.stockRights,record:records,approve:approves\}\}><PharmacyTechnician\.Provider value=\{technician\}><DrawnHost>[\s\S]*<PrescriptionDetailPage[\s\S]*<\/DrawnHost>/);
  assert.match(route,/focus\?\.order[^\n]*<PharmacyWorkbench[^\n]*technician=\{pharmacyTechnician\}/);
 });

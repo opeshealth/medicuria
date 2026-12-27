@@ -20,7 +20,7 @@ import {WordIcon} from "../ui/WordIcon";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useFacilityProfile} from "../../lib/facility-profile";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
-import {serverMessage} from "../../lib/clinical/server-message";
+import {serverMessage,refusedWith} from "../../lib/clinical/server-message";
 import {uuidV4} from "../../lib/uuid";
 import {nursingCall} from "../../lib/nursing/client";
 import {sendSurely} from "../../lib/nursing/lost-reply.mjs";
@@ -141,7 +141,7 @@ export function NurseNewTask({onClose,onSaved,initialTo="",initialWard="",initia
   const r=await sendSurely(()=>nursingCall("POST",req.route,{commandId:cmds.id("create",req),...req.body}));
   setBusy(false);
   if(!r.ok&&r.error==="answer_lost"){setError(t.answerLost);return;}
-  if(!r.ok){setError(t.refused+refusal(r.error,lang,serverMessage));return;}
+  if(!r.ok){setError(refusedWith(t.refused,r.error,refusal(r.error,lang,serverMessage)));return;}
   cmds.done("create",req);
   onSaved(t.saved.replace("{n}",staff.find(f.to)?.displayName??"—"));
  };

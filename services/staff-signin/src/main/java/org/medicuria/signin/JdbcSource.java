@@ -20,7 +20,7 @@ final class JdbcSource {
   private static final Map<String, HikariDataSource> POOLS = new ConcurrentHashMap<>();
   private JdbcSource() {}
 
-  /** timeoutSeconds 0 keeps the driver defaults for the socket; the login wait is bounded at 10 seconds either way. */
+  /** timeoutSeconds bounds the login and every answer; 0 means 10 seconds for the login and 300 for an answer. */
   static Connection open(String url, String user, String password, int timeoutSeconds) throws SQLException {
     String key = url + "\u0000" + user + "\u0000" + timeoutSeconds;
     return POOLS.computeIfAbsent(key, k -> create(url, user, password, timeoutSeconds)).getConnection();
@@ -34,14 +34,22 @@ final class JdbcSource {
   }
 
   private static HikariDataSource create(String url, String user, String password, int timeoutSeconds) {
+    return new HikariDataSource(config(url, user, password, timeoutSeconds));
+  }
+
+  static HikariConfig config(String url, String user, String password, int timeoutSeconds) {
     HikariConfig c = new HikariConfig();
     c.setPoolName("signin-" + POOLS.size());
     c.setJdbcUrl(url);
     c.setUsername(user);
     c.setPassword(password);
+    // Without these limits one connection that was being opened when the database stopped is waited for without end. A value in the address wins.
+    String login = String.valueOf(timeoutSeconds > 0 ? timeoutSeconds : 10);
+    c.addDataSourceProperty("loginTimeout", login);
+    c.addDataSourceProperty("connectTimeout", login);
+    c.addDataSourceProperty("socketTimeout", String.valueOf(timeoutSeconds > 0 ? timeoutSeconds : 300));
+    c.addDataSourceProperty("tcpKeepAlive", "true");
     if (timeoutSeconds > 0) {
-      c.addDataSourceProperty("loginTimeout", String.valueOf(timeoutSeconds));
-      c.addDataSourceProperty("socketTimeout", String.valueOf(timeoutSeconds));
       c.setConnectionTimeout(Math.max(250L, timeoutSeconds * 1000L));
     } else {
       c.setConnectionTimeout(10_000);
@@ -52,6 +60,6 @@ final class JdbcSource {
     c.setMaxLifetime(600_000);         // a failover never leaves long-lived connections on an old leader
     c.setKeepaliveTime(120_000);
     c.setInitializationFailTimeout(-1); // start even while the database is unreachable; borrowers fail closed as before
-    return new HikariDataSource(c);
+    return c;
   }
 }

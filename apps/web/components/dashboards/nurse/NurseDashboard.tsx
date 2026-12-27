@@ -1267,7 +1267,7 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
        {/* 3-nurse.html Reports > Medicines: "Doses by patient", from the same dose list */}
        <ChartCard title={w.dosesByPatient}>{quiet(dosesState)??<Bars rows={countRows(doses.map(d=>nameOnly(d.patientId)||"—"))} empty={h.nothingYet}/>}</ChartCard>
        {/* 3-nurse.html Reports > Medicines: "Doses by route", doses recorded on the chosen day (M09 day summary) */}
-       <ChartCard title={dayText(lang).byRoute} sub={dayLabel}><DosesByRouteChart lang={lang} rows={dayFigures.byRoute} failed={unread}/></ChartCard>
+       <ChartCard title={dayText(lang).byRoute} sub={dayLabel}><DosesByRouteChart lang={lang} rows={dayFigures.byRoute} notGiven={dayFigures.notGiven} failed={unread}/></ChartCard>
        <ChartCard title={h.dosesTitle} sub={h.dosesSub}>{quiet(dosesState)??<Cols rows={dueRows} label={h.dosesTitle} empty={h.nothingYet}/>}</ChartCard>
        <ReportChart lang={lang} chart={{key:"given7",title:lang==="fr"?"Doses données, 7 derniers jours":"Doses given, last 7 days",days:true,
         rows:(dosesByDay??[]).filter(d=>d.given!==null).map(d=>[dayWord(d.day,lang,{day:"numeric",month:"short"}),d.given!] as [string,number]),

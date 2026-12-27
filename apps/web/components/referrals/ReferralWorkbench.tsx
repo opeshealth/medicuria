@@ -12,7 +12,7 @@ import {StaleBanner,isStale} from "../dashboards/kit/StaleBanner";
 import {RecordLink} from "../record-detail/RecordDetail";
 import {DETAIL_TEXT} from "../record-detail/record-detail-text";
 import {recordPath} from "../record-detail/detail-routes.mjs";
-import {pageLang,serverMessage,stateLabel} from "../../lib/clinical/server-message";
+import {pageLang,serverMessage,stateLabel,refusedMessage} from "../../lib/clinical/server-message";
 import {screenLabel,screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {EvidencePanel} from "../evidence/EvidencePanel";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
@@ -295,7 +295,7 @@ function ClassicReferralWorkbench({screen}:{screen:Screen}){
      await refresh();if(selected)void loadDetail(selected.id);setStale(true);return;
     }
     const uncertain=response.status===0||response.status>=500;
-    setNotice(response.error==="document_not_signed"?t.notSigned:uncertain?t.uncertain:t.denied+serverMessage(response.error,lang));return;
+    setNotice(response.error==="document_not_signed"?t.notSigned:uncertain?t.uncertain:refusedMessage(t.denied,response.error,lang));return;
    }
    await ledger.finish(intent.key);setPending(ledger.list());
    await refresh();if(selected)void loadDetail(selected.id);

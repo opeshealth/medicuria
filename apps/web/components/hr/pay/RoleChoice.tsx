@@ -10,6 +10,7 @@ import {LogIn,LogOut,RefreshCw} from "lucide-react";
 import {useEffect,useMemo,useState} from "react";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {call} from "../../../lib/hr/client";
+import {jobTitle} from "../../../lib/service-names";
 import {useHospitalName} from "../../../lib/hospital-name";
 import {Dw22} from "../../drawn/Dw22";
 
@@ -64,7 +65,7 @@ export function RoleChoice(){
      <option value="">{off?"—":w.choose}</option>{opts?.facilities.map(f=><option key={f.id} value={f.id}>{hospital??w.thisHospital}</option>)}</select>
     <label htmlFor="rc-job">{w.job}</label>
     <select id="rc-job" disabled={off} aria-describedby={off?"rc-off":undefined} value={v.job} onChange={e=>setV({...v,job:e.target.value})}>
-     <option value="">{off?"—":w.choose}</option>{opts?.jobs.map(j=><option key={j.id} value={j.id}>{j.title}</option>)}</select>
+     <option value="">{off?"—":w.choose}</option>{opts?.jobs.map(j=><option key={j.id} value={j.id}>{jobTitle(j.title,lang==="fr"?"fr":"en")}</option>)}</select>
     <label htmlFor="rc-shift">{w.shift}</label>
     <select id="rc-shift" disabled={off} aria-describedby={off?"rc-off":undefined} value={v.shift} onChange={e=>setV({...v,shift:e.target.value})}>
      <option value="">{off?"—":w.choose}</option>{opts?.shifts.map(s=><option key={s.id} value={s.id}>{s.code} {hm(s.startTime)}–{hm(s.endTime)}</option>)}</select>

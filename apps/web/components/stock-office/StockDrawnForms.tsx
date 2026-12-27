@@ -163,7 +163,7 @@ function Dialog({form:drawnForm,page,lang,refText,row,onClose,onSaved,title}:{ti
 }
 
 /** What the web answers when the service was asked but its answer did not come back or could not be read. */
-const NO_ANSWER:ReadonlySet<string>=new Set(["operations_unavailable","operations_upstream_unavailable","operations_protocol_error","response_too_large"]);
+const NO_ANSWER:ReadonlySet<string>=new Set(["operations_answer_lost","operations_unavailable","operations_upstream_unavailable","operations_protocol_error","response_too_large"]);
 const WIRE_MSG:Record<string,[string,string]>={department_not_found:["Choose the department that pays from the list.","Choisissez dans la liste le service qui paie."],confirm_required:["Tick the box to confirm.","Cochez la case pour confirmer."],
  reported_to_required:["Name the authority.","Indiquez l’autorité."],outcome_required:["Write the outcome.","Indiquez la conclusion."],
  reason_required:["Give the reason.","Indiquez le motif."],invalid_transition:["This record has changed: close and open it again.","Ce dossier a changé : fermez et rouvrez-le."],

@@ -122,6 +122,7 @@ class HrPgIntegrationTest {
   assertEquals(station,entry.get("gate"));
   assertEquals("GATE01",entry.get("staffNumber"));
   assertEquals("GATE01",time.myWorkday(employee,null).get("staffNumber"));
+  assertEquals(admin.queryForObject("SELECT staff_id FROM medicuria_hr.staff WHERE id=?",String.class,staffId),entry.get("signInId"),"the person reads the staff ID they sign in with");
   assertTrue(time.myWorkday(employee,null).containsKey("signInId"));
   UUID repeat=k();
   String duplicate=org.medicuria.hr.gate.GateProof.sign(pair.getPrivate(),(String)time.gateIntent(employee,repeat,in).get("challenge"),station,clock.now);
@@ -2121,6 +2122,9 @@ class HrPgIntegrationTest {
   assertEquals(false,profile.myProfile(a(person,Perm.SELF_PROFILE)).get("linked"),"nothing before the second person");
   ok(profile.decideLink(manager,k(),id(asked),new ProfileService.LinkDecision(3,true,null)));
   assertEquals(true,profile.myProfile(a(person,Perm.SELF_PROFILE)).get("linked"));
+  // V1568: the own record names the department in French too, when the hospital gave it a French name
+  ok(staff.nameInFrench(officer,k(),admin.queryForObject("SELECT department_id FROM medicuria_hr.staff WHERE id=?",UUID.class,staffId),new StaffService.FrenchName("Service d’essai")));
+  assertEquals("Service d’essai",((Map<?,?>)profile.myProfile(a(person,Perm.SELF_PROFILE)).get("employment")).get("departmentNameFr"));
   assertEquals("invalid_transition",code(()->profile.requestLinkFor(administrator,k(),staffId,new ProfileService.LinkForRequest(UUID.randomUUID()))));
  }
  /** The account was approved in Administration: the file with exactly its staff ID is linked by itself, once, with the ordinary audit record. */
@@ -3003,11 +3007,23 @@ class HrPgIntegrationTest {
   Actor self=a(k(),Perm.SELF_PROFILE);
   admin.update("UPDATE medicuria_hr.staff SET user_ref=? WHERE id=?",self.id(),staffId);
   assertEquals("NOT_ISSUED",cards.mine(self).get("status"));
+  assertEquals("NOT_ISSUED",cards.of(officer,staffId).get("status"));
+  assertEquals("permission_denied",code(()->cards.of(reader,staffId)));
+  // nobody issues a card to themselves, also with the right to issue
+  Actor ownOfficer=new Actor(self.id(),officer.cell(),officer.facility(),officer.grants());
+  assertEquals("decider_must_be_independent",code(()->cards.issue(ownOfficer,k(),staffId)));
+  assertEquals("NOT_ISSUED",cards.of(officer,staffId).get("status"));
   assertEquals("permission_denied",code(()->cards.issue(reader,k(),staffId)));
   UUID cmd=k();
   String first=(String)body(ok(cards.issue(officer,cmd,staffId))).get("token");
   assertEquals(first,body(ok(cards.issue(officer,cmd,staffId))).get("token"),"a retry returns the same card, not a new revision");
   assertEquals(first,cards.mine(self).get("token"));
+  assertEquals(first,cards.of(officer,staffId).get("token"));
+  Actor lister=new Actor(officer.id(),officer.cell(),officer.facility(),Set.of(Perm.STAFF_READ));
+  @SuppressWarnings("unchecked") List<Map<String,Object>> lines=(List<Map<String,Object>>)staff.listBadges(lister,"ISSUED",0,100).get("items");
+  Map<String,Object> line=lines.stream().filter(x->staffId.toString().equals(String.valueOf(x.get("staffId")))).findFirst().orElseThrow();
+  assertEquals("ACTIVE",line.get("cardStatus"));
+  assertEquals(false,line.get("active"),"a card is not a gate badge");
   var v=cards.verify(first);
   assertEquals(true,v.get("valid"));
   assertEquals("CARD01",v.get("staffNumber"));
@@ -3022,6 +3038,8 @@ class HrPgIntegrationTest {
   ok(cards.revoke(officer,k(),staffId));
   assertEquals(false,cards.verify(second).get("valid"));
   assertEquals("REVOKED",cards.mine(self).get("status"));
+  assertEquals("REVOKED",cards.of(officer,staffId).get("status"));
+  assertNull(cards.of(officer,staffId).get("token"),"a stopped card is not printed");
   assertEquals("not_found",code(()->cards.revoke(officer,k(),staffId)));
   assertThrows(org.springframework.dao.DataAccessException.class,()->admin.update("DELETE FROM medicuria_hr.staff_cards WHERE staff_id=?",staffId));
   assertEquals(1L,admin.queryForObject("SELECT count(*) FROM medicuria_hr.audit_events WHERE aggregate_type='STAFF_CARD' AND action='REVOKE' AND aggregate_id=?",Long.class,staffId));

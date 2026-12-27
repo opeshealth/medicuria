@@ -201,3 +201,8 @@ test("missing buttons of the doctor: the chosen patient goes on, and a signed pr
  const panel=src("dashboards/doctor/drawn/OrderPanel.tsx"),print=src("dashboards/doctor/drawn/OrderForPatient.tsx");
  assert.match(panel,/rx&&order\.status==="AUTHORIZED"&&<Btn icon=\{Printer\}/);assert.match(print,/"detail\/"\+orderId/);assert.match(print,/kind="print" paperKind="rx"/);
 });
+
+test("a document cannot be printed while the patient's name is still being read",()=>{
+ const page=read("apps/web/components/clinical-documents/ClinicalDocuments.tsx");
+ assert.match(page,/disabled=\{printed\[openPatient\]\?\.loading\} onClick=\{\(\)=>print\(d\)\}/);
+});

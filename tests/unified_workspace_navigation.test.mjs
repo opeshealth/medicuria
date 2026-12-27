@@ -727,3 +727,8 @@ test("every drawn menu marks the opened page in the very first render, in Englis
  assert.ok(seen>100,"menus rendered: "+seen);
  assert.deepEqual(wrong,[]);
 });
+test("the programmes' Notifications line is left out for a job without the right to an inbox",()=>{
+ const menu=inbox=>sidebar(render({statuses:{programmes:"available","read.inbox":inbox},extra:{roleProfile:"R51"}}));
+ for(const known of ["available","check"])assert.match(menu(known),/href="\/workforce\/programmes\/notifications"/);
+ assert.doesNotMatch(menu("role"),/programmes\/notifications/);assert.match(menu("role"),/href="\/workforce\/programmes\/help"/);
+});

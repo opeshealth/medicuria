@@ -107,7 +107,7 @@ test("M12 screens S01-S07 mount on their canonical routes only, bilingual and ac
  // the verifier is told it must be a different person; amendments only target verified versions
  assert.ok(ui.includes("sod:")&&ui.includes('r.status==="VERIFIED"'));
  // the client sends the command id as the idempotency key
- assert.ok(read(root+"lib/imaging/client.ts").includes('headers["Idempotency-Key"]=command'));
+ assert.ok(read(root+"lib/imaging/client.ts").includes('headers["Idempotency-Key"]=sent.command.key'));
 });
 
 test("EN and FR dictionaries of the M12 workbench have identical keys", () => {

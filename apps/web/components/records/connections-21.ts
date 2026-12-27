@@ -537,6 +537,9 @@ const returns:Conn={
 };
 
 /* ---------- M01 registry: facility-wide possible duplicate pairs (GET patients/duplicate-pairs) ---------- */
+/** Why the registry names two records as one possible person; a reason it adds later is spelled out. */
+const MATCH_WORDS:Record<string,Both>={KEYED_NAME_DOB_MATCH:b("Same name and date of birth","Même nom et même date de naissance")};
+const matchWords=(code:string)=>{const x=MATCH_WORDS[code];return x?words(x):codeWords(code);};
 type Pair={firstPatientId:string;secondPatientId:string;candidateRevision:number;basis:string};
 const duplicates:Conn={
  ...proposePair,
@@ -555,7 +558,7 @@ const duplicates:Conn={
   if(!r.ok)return {ok:false,phase:phaseOf(r.status,r.error)};
   if(!Array.isArray(r.data?.pairs))return {ok:false,phase:"unavailable"};
   return {ok:true,cut:r.data.pairs.length>=PAIR_LIST_MAX?"end":undefined,rows:r.data.pairs.map(x=>({id:x.firstPatientId+":"+x.secondPatientId,ref:recordNumber(x.firstPatientId),patientRef:x.firstPatientId,refs:{f1:x.secondPatientId},state:"NEW",
-   values:{f0:recordNumber(x.firstPatientId),f1:recordNumber(x.secondPatientId),f2:codeWords(x.basis),f3:""}}))};
+   values:{f0:recordNumber(x.firstPatientId),f1:recordNumber(x.secondPatientId),f2:matchWords(x.basis),f3:""}}))};
  },
  // The person chooses which of the two is kept; a different person decides the merge in Merge approval and history.
  acts:{a0:async(row,v,key)=>{

@@ -4347,7 +4347,7 @@
     },
     "/api/v1/operations/M22/stores/office/count-plan": {
       "get": {
-        "description": "Each row carries frequencyDays (M22 count_frequency_a_days, _b_days or _c_days by class; no class counts as C) and due. Never counted items come first, then those due longest.",
+        "description": "Each row carries frequencyDays (M22 count_frequency_a_days, _b_days or _c_days by class; no class counts as C), lastCountedOn (the day of the last count on the hospital's clock; null when never counted) and due, which is reckoned from that day. Never counted items come first, then those due longest.",
         "x-java-service-method": "service.countPlan",
         "x-java-controller": "StockOfficeApi",
         "security": [
@@ -6829,7 +6829,7 @@
         },
         "x-java-service-method": "service.reorderSuggestions",
         "x-required-permission": "m22:read",
-        "description": "Drawn Reorder (S356): items at or below reorder point with on order, suggested quantity (maximum less available less on order) and the being-bought mark."
+        "description": "Drawn Reorder (S356): items at or below reorder point with on order, suggested quantity (maximum less available less on order) and the being-bought mark. Each row carries usableAvailable, onOrder, openRequisitions, suggestedQuantity and beingBought (something is on order or on an open requisition). office/reorder/requisitions reads the same rows."
       }
     },
     "/api/v1/operations/M22/stores/office/count-sheets": {

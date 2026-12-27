@@ -1096,16 +1096,18 @@ public class PatientStore {
  private volatile PortalModuleSwitch.Source module=PortalModuleSwitch.Source.NOT_CONNECTED;
  @org.springframework.beans.factory.annotation.Autowired(required=false)
  public void moduleSwitch(PortalModuleSwitch.Source source){if(source!=null)this.module=source;}
- /** Records the session on each request and refuses one the patient signed out, and everybody while the hospital has closed the portal or switched M18
+ /** Records the session, its last use to the minute, and refuses one the patient signed out, and everybody while the hospital has closed the portal or switched M18
   * off. The switch is asked before the transaction, so no database connection waits for the sign-in service. Runs in its own scoped transaction. */
  public void touchSession(PatientSession s,String hash,String device){
   Actor a=actor(s);
   if(module.off())throw new Problem("portal_closed");
   store.scoped(a,()->{
    if(!Boolean.TRUE.equals(store.setting(a,"m18.portalOpen")))throw new Problem("portal_closed");
-   var ended=jdbc.queryForList("SELECT 1 FROM medicuria_portal.patient_sessions WHERE cell_id=? AND facility_id=? AND account_id=? AND session_hash=? AND ended_at IS NOT NULL",
-    a.cell(),a.facility(),s.accountId(),hash);
-   if(!ended.isEmpty())throw new Problem("patient_identity_unverified");
+   var known=jdbc.queryForList("SELECT ended_at IS NOT NULL AS ended,last_seen>clock_timestamp()-interval '1 minute' AS recent FROM medicuria_portal.patient_sessions "+
+    "WHERE cell_id=? AND facility_id=? AND account_id=? AND session_hash=?",a.cell(),a.facility(),s.accountId(),hash);
+   if(!known.isEmpty()&&Boolean.TRUE.equals(known.getFirst().get("ended")))throw new Problem("patient_identity_unverified");
+   // A page asks for several things at once. Each of them used to write this same row and waited for the one before, holding a database connection.
+   if(!known.isEmpty()&&Boolean.TRUE.equals(known.getFirst().get("recent")))return Boolean.TRUE;
    jdbc.update("INSERT INTO medicuria_portal.patient_sessions(id,cell_id,facility_id,account_id,session_hash,device) VALUES(?,?,?,?,?,?) "+
     "ON CONFLICT(cell_id,facility_id,account_id,session_hash) DO UPDATE SET last_seen=clock_timestamp() WHERE medicuria_portal.patient_sessions.ended_at IS NULL",
     UUID.randomUUID(),a.cell(),a.facility(),s.accountId(),hash,device);

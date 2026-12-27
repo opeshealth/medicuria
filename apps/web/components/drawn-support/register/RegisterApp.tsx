@@ -18,7 +18,7 @@ import {shellClass} from "../../drawn-work/DrawnWork";
 import {InFrontDialog} from "../../dashboards/kit";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
-import {isKnownServerCode,serverMessage} from "../../../lib/clinical/server-message";
+import {isKnownServerCode,serverMessage,refusedMessage} from "../../../lib/clinical/server-message";
 import {localiseDeep,useCurrencyCode} from "../../../lib/facility-currency";
 import {showTime} from "../../../lib/facility-profile";
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
@@ -340,7 +340,7 @@ function refusalText(res:Extract<ActResult,{ok:false}>,lang:Lang):string{
  if(ANSWER_LOST.test(res.error)&&(res.status===503||res.status===0&&(typeof navigator==="undefined"||navigator.onLine)))return r.answerLost;
  return res.status===0?r.offline:res.status===401?r.login:res.status===403&&!isKnownServerCode(res.error)?r.denied:res.error==="stale_version"?r.changed:
   // The mismatch itself was saved: "Not saved" would send the bag back to the bed.
-  res.error==="bedside_identity_mismatch"?serverMessage(res.error,lang):r.notSaved+serverMessage(res.error,lang);
+  res.error==="bedside_identity_mismatch"?serverMessage(res.error,lang):refusedMessage(r.notSaved,res.error,lang);
 }
 const patientField=(s:RegScreen)=>s.f.find(f=>f.l.en==="Patient record"||f.l.en==="Name")?.k;
 const show=(v:string|undefined,f:Field,lang:Lang)=>{

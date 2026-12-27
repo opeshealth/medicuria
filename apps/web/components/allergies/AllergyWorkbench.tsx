@@ -3,7 +3,7 @@
  * allergies. Calls the allergy service through /api/allergies/proxy (lib/allergies/client). "Not assessed" is never shown as "no allergy". */
 import {useForgetOnNewPerson} from "../../lib/ui/forget-on-new-person";
 import {DateInput} from "../ui/DateInput";
-import {stateLabel} from "../../lib/clinical/server-message";
+import {refusedWith,stateLabel} from "../../lib/clinical/server-message";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {isRefusalCode} from "../../lib/app-shell/module-status.mjs";
@@ -161,7 +161,7 @@ export function AllergyWorkbench({screen}:{screen:AllergyScreen}){
  const changeLang=(v:string)=>{const next:Lang=v==="fr"?"fr":"en";setLang(next);};
  const fail=useCallback((status:number,error:string)=>{
   setState(status===401?"signin":status===403&&error==="permission_denied"?"forbidden":isRefusalCode(error)?"refused":"error");setRefusal(error);
-  setNotice(error==="offline"?t("offline"):t("denied")+errorText(lang,error));
+  setNotice(error==="offline"?t("offline"):refusedWith(t("denied"),error,errorText(lang,error)));
  },[lang,t]);
  useForgetOnNewPerson(()=>choosePatient(""));
  const patientOk=uuid.test(patient),allergyOk=uuid.test(allergy);

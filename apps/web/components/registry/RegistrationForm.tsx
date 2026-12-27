@@ -9,7 +9,7 @@ import {bff,uuid} from "../../lib/clinical-bff";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {useModuleOn} from "../../lib/app-shell/viewer-access";
 import {setPatientHandoff} from "../encounters/patient-handoff";
-import {serverMessage} from "../../lib/clinical/server-message";
+import {serverMessage,refusedMessage} from "../../lib/clinical/server-message";
 import {EMPTY_FORM,activeCodes,attributeBody,type AttributeForm,type AttributeKind,type GovernedCode} from "../../lib/registry/attributes";
 import {DOCUMENT_TEXT,NO_DOCUMENT,STANDARD_DOCUMENT_TYPES,documentBody,documentProblem,documentRefusal,isDocument,problemText} from "../../lib/registry/identity-document";
 import {useReceptionSettings} from "../dashboards/office/reception-kit";
@@ -147,7 +147,7 @@ export function RegistrationForm({lang,register,guard,onRegistered}:{lang:Lang;r
     if(r.error==="administrative_sex_required"){setErrors(e=>({...e,sex:t.sexRequired}));setFailure(t.check);requestAnimationFrame(()=>form.current?.querySelector<HTMLElement>("#rg-sex")?.focus());return;}
     const doc=documentRefusal(r.error,lang);
     if(doc){const k=doc.field==="type"?"idCode":doc.field==="number"?"idValue":"issuer";setErrors(e=>({...e,[k]:doc.text}));setFailure(t.check);requestAnimationFrame(()=>form.current?.querySelector<HTMLElement>("#rg-"+k)?.focus());return;}
-    setFailure(t.refused+serverMessage(r.error,lang));return;
+    setFailure(refusedMessage(t.refused,r.error,lang));return;
    }
    const id=r.data?.patientId;
    if(!id||!uuid.test(id)){setFailure(t.unconfirmed);return;}

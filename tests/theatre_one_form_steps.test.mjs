@@ -295,6 +295,20 @@ test("sterilisation pages: the test is on its machine, a used set opens its oper
  for(const link of [true,false]){p=await show({view:"cycles",machinesLink:link});assert.equal([...p.host.querySelectorAll("a")].some(a=>a.textContent==="Sterilisers"),link);await p.end();}
 });
 
+test("the label of a recalled or expired set says not to use it, a pack not sterilised again names no old cycle, and a machine under repair can be tested",async()=>{
+ const {TheatreCssdScreen}=load("apps/web/components/surgery-and-theatre/TheatreCssd.tsx");
+ const show=async(props,answer)=>{service={cssd:answer};const host=document.createElement("div");document.body.append(host);const r=createRoot(host);
+  await act(async()=>r.render(h(TheatreCssdScreen,props)));await settle();await settle();return {host,end:()=>act(async()=>r.unmount())};};
+ const cycle={cycleId:STAFF,code:"CY-9",sterilizerName:"Autoclave A",programme:"P",state:"RECALLED"};
+ for(const [state,until,unsafe,dated,named] of [["QUARANTINE","2030-02-01",true,false,true],["STERILE","2030-01-01",true,true,true],["STERILE","2030-02-01",false,true,true],["PACKED",null,false,false,false]]){
+  const p=await show({view:"set",id:STAFF},()=>({set:{setId:STAFF,code:"SET-1",name:"Hernia set",state,sterileUntil:until,version:1,pieces:3},cycle,usedFor:[],history:[],today:"2030-01-02"}));
+  await press(p.host,"Print set label");const said=JSON.stringify(papers.at(-1).sections);
+  assert.deepEqual([said.includes("DO NOT USE"),!!until&&said.includes(until),said.includes("CY-9")],[unsafe,dated,named],state+" "+until);await p.end();
+ }
+ const p=await show({view:"sterilisers"},x=>x.startsWith("cssd/sterilisers")?{items:[{sterilizerId:STAFF,name:"Autoclave A",state:"OUT_OF_SERVICE",dailyTestOn:null,dailyTestResult:null,maintenanceDue:"2035-01-01",version:1}],history:[],today:"2030-01-02"}:{items:[],programmes:[]});
+ assert.ok(button(p.host,"Daily test"));assert.ok(button(p.host,"Return to service"));await p.end();
+});
+
 test("urgent blood: the theatre nurse is told to call a doctor, and only a doctor is offered the emergency signature",async()=>{
  const {TransfusionRequestDrawer}=load("apps/web/components/dashboards/doctor/drawn/TransfusionRequestForm.tsx"),{ViewerAccess}=load("apps/web/lib/app-shell/viewer-access.ts");
  const {featureStatuses}=await import("../apps/web/lib/app-shell/module-status.mjs");

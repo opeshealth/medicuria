@@ -205,6 +205,14 @@ gate_response("/gate/access", "get", {"self": "boolean", "attendant": "boolean",
 gate_response("/gate/intent", "post", {"origin": "String", "challenge": "String"})
 gate_response("/gate/punch", "post", {"commandId": "UUID", "staffNumber": "String", "visitId": "UUID",
                                       "direction": "String", "at": "Instant", "gate": "String"})
+# Optional: the staff ID is there only for somebody who scans for themselves and has one.
+_punch = paths["/gate/punch"]["post"]["responses"]["200"]["content"]["application/json"]["schema"]["properties"]
+_fields = list(_punch.items())
+_punch.clear()
+for _name, _shape in _fields:
+    _punch[_name] = _shape
+    if _name == "staffNumber":
+        _punch["signInId"] = {"type": "string", "description": "The staff ID the person signs in with. Only for somebody who scans for themselves and has one."}
 gate_response("/staff/{id}/badge", "post", {"staffNumber": "String", "scan": "String", "revision": "long"})
 badge = paths["/staff/{id}/badge"]["post"]
 badge["description"] += " The badge code is returned once and stored only as a hash. A replay confirms the issue with a null `scan`; issue a replacement badge if the first reply was lost."

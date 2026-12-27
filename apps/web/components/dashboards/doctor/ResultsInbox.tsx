@@ -21,7 +21,7 @@ import {PageMore} from "./PageMore";
 import {recordNumber} from "../../../lib/registry/patient-search";
 import {bff} from "../../../lib/clinical-bff";
 import {intentIds} from "../../../lib/uuid";
-import {serverMessage} from "../../../lib/clinical/server-message";
+import {refusedMessage} from "../../../lib/clinical/server-message";
 import {useCurrentStaff} from "../../app-shell/CurrentStaff";
 import {SOURCES,camelKeys,fullLists,imagingState,labUnreleased,labVersion,markCritical,openImagingAlerts,reportNote,resultsToReview,type Result} from "../../../lib/dashboards/doctor.mjs";
 import {rowFacts} from "../../../lib/consultation/queue-row-words.mjs";
@@ -210,7 +210,7 @@ export function ResultsInbox({lang:asked}:{lang?:Lang}){
  const remind=async(w:Wait)=>{
   setSending(w.key);
   const sent=await askDepartment(desk.roles[w.lab?"lab":"img"],t.remindTitle+" · "+w.request,recordNumber(w.patientId)+" · "+w.request+(w.sent?" · "+showTime(w.sent):""),lang);
-  if(!sent.ok)sayFailed(t.remindFailed+serverMessage(sent.error,lang));
+  if(!sent.ok)sayFailed(refusedMessage(t.remindFailed,sent.error,lang));
   else if(w.lab&&w.lab.revision!==null){
    const intent=w.key+"/"+w.lab.revision,commandId=reminders.id(intent),r=await bff<unknown>("lab","POST","expected-results/"+w.key+"/chase",{body:{commandId,revision:w.lab.revision,outcome:"CONTACTED_LAB"},idempotencyKey:commandId});
    reminders.settle(intent,r.status);

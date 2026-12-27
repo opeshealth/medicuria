@@ -15,7 +15,7 @@
 import {useEffect,useRef,useState} from "react";
 import {BedMark} from "../ui/BedMark";
 import {uuidV4} from "../../lib/uuid";
-import {serverMessage} from "../../lib/clinical/server-message";
+import {serverMessage,refusedWith} from "../../lib/clinical/server-message";
 import {commandIds,isId,refusal} from "../../lib/nursing/task-direction";
 import {Pencil,Send} from "lucide-react";
 import {SOURCES,boardUrl,hasRows,parserFor,readPhase,validId,type Read} from "../../lib/dashboards/nurse.mjs";
@@ -117,7 +117,7 @@ export function NurseHandoverRound({lang,onSent}:{lang:Lang;onSent?:()=>void}){
   setBusy(true);setMsg("");
   try{
    const r=await nursingCall("POST","handovers/ward",{commandId:cmds.id("ward-handover",body),...body});
-   if(!r.ok){setMsg(t.refused+(handoverRefusal(r.error,lang)||refusal(r.error,lang,serverMessage)));return;}
+   if(!r.ok){setMsg(refusedWith(t.refused,r.error,handoverRefusal(r.error,lang)||refusal(r.error,lang,serverMessage)));return;}
    cmds.done("ward-handover",body);
    const n=typeof r.data.patientCount==="number"?r.data.patientCount:beds.length;
    setMsg(t.sentOk.replace("{n}",String(n)).replace("{name}",staff.find(to)?.displayName??to.slice(0,8)));

@@ -32,7 +32,7 @@ export const pageOf=(slug:string)=>PAGES.find(p=>p.slug===slug);
 
 const ERR:Record<string,[string,string]>={
  offline:["You are offline. Nothing was sent.","Vous êtes hors ligne. Rien n'a été envoyé."],
- programmes_unavailable:["The exchange service is not reachable.","Le service d'échange est injoignable."],
+ programmes_answer_lost:["We do not know yet whether it was saved. Press again: it will not be recorded twice.","Nous ne savons pas encore si c’est enregistré. Appuyez de nouveau : rien ne sera enregistré deux fois."],programmes_unavailable:["The exchange service is not reachable.","Le service d'échange est injoignable."],
  programmes_not_configured:["The exchange service is not set up on this system.","Le service d'échange n'est pas installé sur ce système."],
  identity_denied:["Sign in again.","Reconnectez-vous."],grant_expired:["Your session expired. Sign in again.","Votre session a expiré. Reconnectez-vous."],
  permission_denied:["Your role cannot do this.","Votre rôle ne permet pas cette action."],
@@ -100,7 +100,7 @@ const ERR:Record<string,[string,string]>={
  owner_unavailable:["The owner module could not confirm the record. Nothing was linked; try again later.","Le module responsable n'a pas pu confirmer l'enregistrement. Rien n'a été lié ; réessayez plus tard."],
  unknown_dataset:["Unknown message type.","Type de message inconnu."]
 };
-export function errorText(lang:Lang,code:string){const e=ERR[code];return e?programmeDisplayText(e[lang==="fr"?1:0],lang):(lang==="fr"?"Refusé : ":"Refused: ")+code;}
+export function errorText(lang:Lang,code:string){const e=ERR[code.endsWith("_answer_lost")?"programmes_answer_lost":code];return e?programmeDisplayText(e[lang==="fr"?1:0],lang):(lang==="fr"?"Refusé : ":"Refused: ")+code;}
 
 const W:Record<string,[string,string]>={
  language:["Language","Langue"],loading:["Loading","Chargement"],retry:["Try again","Réessayer"],empty:["Nothing to show.","Rien à afficher."],

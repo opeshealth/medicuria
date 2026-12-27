@@ -293,7 +293,7 @@ export const FR:Record<string,string>={
  "Tax":"Taxe",
  "The amount cannot be more than":"Le montant ne peut pas dépasser",
  "The amount cannot be more than the balance":"Le montant ne peut pas dépasser le solde",
- "The billing service is not answering":"Le service de facturation ne répond pas",
+ "We do not know yet whether it was saved. Press again: it will not be recorded twice.":"Nous ne savons pas encore si c’est enregistré. Appuyez de nouveau : rien ne sera enregistré deux fois.","The billing service is not answering":"Le service de facturation ne répond pas",
  "The copy is stored, but it could not be read. Print it again from the reports.":"La copie est enregistrée, mais elle n'a pas pu être lue. Réimprimez-la depuis les rapports.",
  "The billing service refused this":"Le service de facturation a refusé",
  "The cash part must be less than the amount":"La part en espèces doit être inférieure au montant",

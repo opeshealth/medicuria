@@ -792,12 +792,15 @@ function Report({order,results,reports,problem,correct}:P&{correct?:boolean}){
  const latest=reports[reports.length-1],inReport=new Set(words(latest?.resultIds));
  const verified=results.filter(r=>r.status==="VERIFIED"),reported=results.filter(r=>inReport.has(s(r.resultId)));
  const [critical,setCritical]=useState<Row[]|null>(null),[tests,setTests]=useState<Record<string,Row>>({});
+ // The paper is made at the press: before both reads have answered it would say that no call record could be read, and lack the names of the tests.
+ const [paperRead,setPaperRead]=useState(false);
  const may=useLabRights();
  const [fixing,setFixing]=useState(correct===true&&verified.length>0),[which,setWhich]=useState(s(verified[0]?.resultId)),[value,setValue]=useState(""),[newUnit,setNewUnit]=useState<string|null>(null),[withdraw,setWithdraw]=useState(false),[why,setWhy]=useState(""),[otherWhy,setOtherWhy]=useState(""),[signNote,setSignNote]=useState(""),[err,setErr]=useState("");
  useEffect(()=>{let live=true;
   // An older service has no list by order: the hospital's own list serves.
-  void get<{notifications:Row[]}>("orders/"+s(order.orderId)+"/critical",true).then(r=>r??get<{notifications:Row[]}>("critical",true)).then(r=>{if(live&&r)setCritical(rows(r.notifications));});
-  void get<{versions:Row[]}>("config/TEST",true).then(r=>{if(live&&r)setTests(Object.fromEntries(rows(r.versions).filter(v=>v.status==="ACTIVE").map(v=>[s(v.testCode),v])));});
+  const calls=get<{notifications:Row[]}>("orders/"+s(order.orderId)+"/critical",true).then(r=>r??get<{notifications:Row[]}>("critical",true)).then(r=>{if(live&&r)setCritical(rows(r.notifications));});
+  const named=get<{versions:Row[]}>("config/TEST",true).then(r=>{if(live&&r)setTests(Object.fromEntries(rows(r.versions).filter(v=>v.status==="ACTIVE").map(v=>[s(v.testCode),v])));});
+  void Promise.allSettled([calls,named]).then(()=>{if(live)setPaperRead(true);});
   return()=>{live=false;};},[get]);
  // Reading and signing the report is the act of a clinician who orders tests, first of all the one who asked; laboratory staff cannot do it for
  // them. A colleague on duty may sign from their own workspace. The service checks the right (lab:order) again and keeps one signature.
@@ -834,7 +837,7 @@ function Report({order,results,reports,problem,correct}:P&{correct?:boolean}){
    <span className={pages.spacer}/>
    {may("lab:amend")&&<Act off={!verified.length} onClick={()=>setFixing(true)}><FileText aria-hidden="true"/>{say("Correct report","Corriger le compte rendu")}</Act>}
    <Act off={!!signedAt||!maySign} onClick={signOff}><ClipboardCheck aria-hidden="true"/>{say("Doctor: sign off","Médecin : signer")}</Act>
-   <Act primary off={!!who?.loading} onClick={print}><Printer aria-hidden="true"/>{say("Print A4","Imprimer A4")}</Act></div>
+   <Act primary off={!!who?.loading||!paperRead} onClick={print}><Printer aria-hidden="true"/>{say("Print A4","Imprimer A4")}</Act></div>
   {signedAt?<W tone="k" icon={<Check aria-hidden="true"/>}>{say("Signed off by","Signé par")} {staffName(names,s(latest.acknowledgedBy),lang)} · {when(signedAt)}{s(latest.acknowledgementNote)?" · “"+s(latest.acknowledgementNote)+"”":""}</W>
    :maySign?<><label htmlFor="la-sign">{t.signOffNote}</label><input id="la-sign" className={f.in} maxLength={300} value={signNote} onChange={e=>setSignNote(e.target.value)}/></>
    :<p className={pages.hint}>{say("Not signed off yet. Only the requesting doctor can sign, here or on their Results page.","Pas encore signé. Seul le médecin demandeur peut signer, ici ou sur sa page Résultats.")}</p>}

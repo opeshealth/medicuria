@@ -1,6 +1,7 @@
 "use client";
 /** Shows and changes registered hospital settings from their description in facility-settings.json: where each is read, written and approved. Each
  * value stays in the service that owns it, which checks the right and the version. */
+import {answerLostText} from "../../lib/clinical/server-message";
 import {uuidV4} from "../../lib/uuid";
 import {ArrowRight,Eye,Lock,Pencil,Plus,RefreshCw,Send,X} from "lucide-react";
 import Link from "next/link";
@@ -295,7 +296,7 @@ function ProposalForm({s,locale,read,scope,secondPerson,onSent,onClose}:{s:Setti
   const status=await post(write.path,body,command.current.id,write.method,write.scopeHeader&&scope?{[write.scopeHeader]:scope}:{}).catch(()=>0);
   setBusy(false);setBody(null);
   if(status>=200&&status<300){command.current={content:"",id:""};onSent(secondPerson||status===202);return;}
-  setError(status===401||status===403?t.cannotSave:t.notSaved);
+  setError(status===401||status===403?t.cannotSave:status===0||status>=500?answerLostText(locale):t.notSaved);
  };
  const change=(field:string,value:string|boolean)=>setInput(old=>({...old,[field]:value}));
  return <>

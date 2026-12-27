@@ -133,8 +133,8 @@ export function MaternityDrawn({view="anc",id}:{view?:MaternityView;id?:string}=
  /** When the open form was opened: the time it proposes for a birth or a reading. */
  const [opened,setOpened]=useState(()=>new Date().toISOString());
  const [pregList,setPreg]=useState<Pregnancy[]>([]);
- /** The woman picked above the list: hers are asked by patient, because the list holds only the 200 newest pregnancies. ofWoman is null until that answer came. */
- const [pregWoman,setPregWoman]=useState(""),[ofWoman,setOfWoman]=useState<{patient:string;items:Pregnancy[]}|null>(null),pregWomanNow=useRef("");pregWomanNow.current=pregWoman;
+ /** The woman picked above the list: hers are asked by patient, because the list holds only the 200 newest pregnancies. ofWoman is null until that answer came. An open episode asks the same way when that list is cut and she is not in it. */
+ const [pregWoman,setPregWoman]=useState(""),[ofWoman,setOfWoman]=useState<{patient:string;items:Pregnancy[]}|null>(null),pregWomanNow=useRef("");
  const preg=useMemo(()=>{const more=(ofWoman?.items??[]).filter(p=>!pregList.some(x=>x.pregnancyId===p.pregnancyId));return more.length?[...pregList,...more]:pregList;},[pregList,ofWoman]);
  const [labours,setLabours]=useState<Labour[]>([]);
  const [births,setBirths]=useState<Birth[]>([]);
@@ -191,7 +191,9 @@ export function MaternityDrawn({view="anc",id}:{view?:MaternityView;id?:string}=
   if(pregWomanNow.current!==patient)return;
   if(r.ok)setOfWoman({patient,items:r.data.items??[]});else setMatErr(refusal(lang,r));
  },[]);
- useEffect(()=>{setOfWoman(null);void loadWoman(pregWoman,locale);},[pregWoman,loadWoman,locale]);
+ const episodeWoman=view==="anc"&&id&&cut.includes("pregnancies")?episodes.find(x=>x.id===id)?.patient_ref??"":"";
+ const askWoman=episodeWoman&&!pregList.some(p=>p.patientId===episodeWoman)?episodeWoman:pregWoman;pregWomanNow.current=askWoman;
+ useEffect(()=>{setOfWoman(null);void loadWoman(askWoman,locale);},[askWoman,loadWoman,locale]);
  const loadReadings=useCallback(async(labour:string|null,quiet=false)=>{
   if(!labour){setReadings([]);mark(undefined,"readings");return;}
   if(!quiet)mark("loading","readings");
@@ -201,7 +203,7 @@ export function MaternityDrawn({view="anc",id}:{view?:MaternityView;id?:string}=
   mark(undefined,"readings");
  },[mark]);
  // The labour ward and the births change under many hands: read again on the common beat, never under an open form.
- useAutoRefresh(()=>{if(form)return;return Promise.all([loadMat(locale),pregWoman?loadWoman(pregWoman,locale):null,labourSel?loadReadings(labourSel,true):null,birthSel?loadBirth(birthSel,true):null]);},mayMat);
+ useAutoRefresh(()=>{if(form)return;return Promise.all([loadMat(locale),askWoman?loadWoman(askWoman,locale):null,labourSel?loadReadings(labourSel,true):null,birthSel?loadBirth(birthSel,true):null]);},mayMat);
 
  const loadAnc=useCallback(async()=>{
   if(!mayRead("specialty")){setAncPhase("denied");return;}
@@ -405,7 +407,8 @@ const w=(s:string)=>w14(locale,s);
     default:return null;
    }
    if(!r.ok)return refusal(locale,r);
-   setForm(null);await loadMat(locale);if(k==="reading"||k==="birth")await loadReadings(k==="birth"&&v.more!=="1"?null:labourSel);if((k==="birth"&&v.more!=="1")||k==="closure")setLabourSel(null);
+   // A pregnancy older than the list is only in her own answer: read again too, or the next save would use its old version.
+   setForm(null);await Promise.all([loadMat(locale),askWoman?loadWoman(askWoman,locale):null]);if(k==="reading"||k==="birth")await loadReadings(k==="birth"&&v.more!=="1"?null:labourSel);if((k==="birth"&&v.more!=="1")||k==="closure")setLabourSel(null);
    if(k==="pncheck"){if(view==="anc"&&ancPreg)await loadAfter(ancPreg.pregnancyId);else await loadBirth(birthSel);}
    if(k==="visit"&&ancPreg)await loadVisits(ancPreg.pregnancyId);
    return null;
@@ -474,6 +477,8 @@ const w=(s:string)=>w14(locale,s);
    births:{title:w("Births and newborns"),sub:w("Every birth, the baby and the mother after birth."),icon:Baby},
    newborn:{title:w("Newborn records"),sub:w("A record number for each baby, checked against the mother."),icon:Baby}};
   const hd=headFor[view];
+  /** The list is cut and the pregnancy of this address is not in it: nobody may read that as "none registered" and register it twice. */
+  const notInList=view==="anc"&&!!id&&!ancPreg&&cut.includes("pregnancies")&&!(ancEpisode&&ofWoman?.patient===ancEpisode.patient_ref);
   return <div lang={locale} data-maternity-drawn="" data-maternity-view={view}><WardShell>
    <Head variant="stock" icon={hd.icon} title={hd.title} sub={hd.sub} actions={<>{boardLink}
     <OutsideShell><label className="fsel" htmlFor="mat-lang"><span>{t.language}</span><select id="mat-lang" aria-label={t.langLabel} value={locale} onChange={e=>setLocale(e.target.value as "en"|"fr")}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></>}/>
@@ -517,19 +522,20 @@ const w=(s:string)=>w14(locale,s);
 
    {view==="anc"&&id&&(()=>{const e=ancEpisode;return <>
     <p className="crumb"><Link className="lnk" href={tab("anc")}>{w("Antenatal care")}</Link> / {ancPreg?matWho(ancPreg.patientId):e?who(e.patient_ref):"…"}</p>
-    <Card id="anc-bg" title={w("Background")} actions={ancPreg?<div className="cx-row">{formOpener("background",ClipboardCheck)}{!ancPreg.delivered&&!ancPreg.closedAt&&formOpener("pregend",DoorClosed)}{printBtnFor("anc",w("Antenatal card"))}</div>:formOpener("pregnancy",ClipboardCheck,true)}>
+    <Card id="anc-bg" title={w("Background")} actions={ancPreg?<div className="cx-row">{formOpener("background",ClipboardCheck)}{!ancPreg.delivered&&!ancPreg.closedAt&&formOpener("pregend",DoorClosed)}{printBtnFor("anc",w("Antenatal card"))}</div>:notInList?undefined:formOpener("pregnancy",ClipboardCheck,true)}>
      {(e||ancPreg)&&<Kv rows={[...(e?[[t.status,stateLabel(e.status,locale)],[t.since,e.episode_start?showTime(e.episode_start):"—"],[t.nextDue,e.next_followup_due??"—"]] as [string,ReactNode][]:[]),
       ...(ancPreg?[[w("Pregnancies (gravida)"),String(ancPreg.gravida)],[w("Births (para)"),String(ancPreg.para)],[w("Due date"),(ancPreg.dueDate?showDate(ancPreg.dueDate,locale):notRecorded)],[w("Blood group"),groupCell(ancPreg)],
        [w("HIV"),ancPreg.hivStatus?stateLabel(ancPreg.hivStatus,locale):"—"],[w("Risk"),ancPreg.risk??"—"],...(ancPreg.closedAt?[[why("Closed","Close"),showTime(ancPreg.closedAt)+" · "+(maternityForm("pregend",locale).fields[0].options?.find(o=>o[0]===ancPreg.closeReason)?.[1]??"")+(ancPreg.closeNote?" · "+ancPreg.closeNote:"")]]:[])] as [string,ReactNode][]:[])]}/>}
      {matError}
-     {matRead&&!ancPreg&&!matErr&&<Line>{why("No pregnancy is registered for this woman yet.","Aucune grossesse n'est encore enregistrée pour cette patiente.")}</Line>}
+     {matRead&&notInList&&!matErr&&<Line>{why("This pregnancy is not among the 200 most recent. Go back to Antenatal care and choose the woman there.","Cette grossesse n’est pas parmi les 200 plus récentes. Revenez au Suivi prénatal et choisissez-y la patiente.")}</Line>}
+     {matRead&&!ancPreg&&!notInList&&!matErr&&<Line>{why("No pregnancy is registered for this woman yet.","Aucune grossesse n'est encore enregistrée pour cette patiente.")}</Line>}
     </Card>
     {ancPreg&&<MaternityPaidFirst pregnancyId={ancPreg.pregnancyId} lang={locale} recorded={visits.length}/>}
     <Card id="anc-visits" title={w("Visits")} actions={<div className="cx-row">{!ancPreg?.closedAt&&formOpener("visit",Baby,true)}{e&&!noVisitScreen&&<Link className="button-secondary b" href={screenPath("M17-P01-S03")} onClick={()=>handOffEpisode(e.id)}><ClipboardCheck aria-hidden="true"/><span>{t.open}</span></Link>}</div>}>
      <Table caption={w("Visits")} cols={[w("Date"),w("Weeks"),w("Pressure"),w("Weight"),w("Fundal height"),w("Fetal heart"),w("Note"),w("Next")]} rows={visits.map(x=>({key:x.visitId,cells:[
       showTime(x.visitedAt),x.gestationWeeks==null?"—":String(x.gestationWeeks),x.alert?<span key="p"><span className="pill warn">{why("Check now","À vérifier")}</span> {x.bloodPressure}</span>:x.bloodPressure,String(x.weightKg),x.fundalHeightCm==null?"—":String(x.fundalHeightCm),x.fetalHeartRate==null?"—":String(x.fetalHeartRate),x.note??"—",x.nextVisitOn?showDate(x.nextVisitOn,locale):"—"]}))}/>
      {ancPreg&&readNote("visits",()=>void loadVisits(ancPreg.pregnancyId))}
-     {!reads.visits&&visits.length===0&&<Empty>{ancPreg?why("No visit is recorded yet.","Aucune visite n'est encore enregistrée."):why("Register the pregnancy to record visits.","Enregistrez la grossesse pour noter les visites.")}</Empty>}
+     {!reads.visits&&visits.length===0&&!notInList&&<Empty>{ancPreg?why("No visit is recorded yet.","Aucune visite n'est encore enregistrée."):why("Register the pregnancy to record visits.","Enregistrez la grossesse pour noter les visites.")}</Empty>}
     </Card>
     {ancPreg&&<Card id="anc-after" title={why("After a birth elsewhere","Après un accouchement ailleurs")} actions={formOpener("pncheck",HeartPulse)}>
      <small>{why("For a woman who gave birth outside this hospital. A birth in this hospital is followed under Births and newborns.","Pour une femme qui a accouché hors de cet hôpital. Une naissance dans cet hôpital est suivie sous Naissances et nouveau-nés.")}</small>

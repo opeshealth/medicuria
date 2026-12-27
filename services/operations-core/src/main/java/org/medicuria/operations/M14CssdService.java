@@ -46,6 +46,8 @@ public final class M14CssdService {
  /** The facility time zone: M02's setting, else medicuria.ops.facility-zone. */
  private final FacilityZones zones;
  private java.time.ZoneId zone(Actor a){return zones.read(a.cell(),a.facility()).orElseThrow(()->new IllegalStateException("facility_zone_not_configured"));}
+ /** Asked before a transaction opens, so that no database connection waits for the scheduling service; {@link #today} then finds the answer kept. */
+ private void readZone(Actor a){zones.read(a.cell(),a.facility());}
  /** Today in the hospital's time zone; also binds it for the database checks (m14_cssd_today) of this transaction. */
  private LocalDate today(Actor a){
   java.time.ZoneId z=zone(a);
@@ -111,6 +113,7 @@ public final class M14CssdService {
   a.require("m14:read");
   if(state!=null&&!M14CssdRules.SET_STATES.contains(state))throw new WorkflowViolation("invalid_state");
   int n=M14CssdRules.limit(limit);
+  readZone(a);
   return store.scoped(a,()->{
    var items=state==null?rows("SELECT "+SET_COLS+" FROM "+S+"m14_cssd_sets WHERE cell_id=? AND facility_id=? ORDER BY code LIMIT ?",a.cell(),a.facility(),n)
     :rows("SELECT "+SET_COLS+" FROM "+S+"m14_cssd_sets WHERE cell_id=? AND facility_id=? AND state=? ORDER BY code LIMIT ?",a.cell(),a.facility(),state,n);
@@ -119,6 +122,7 @@ public final class M14CssdService {
  }
  public Map<String,Object> setDetails(Actor a,UUID id){
   a.require("m14:read");
+  readZone(a);
   return store.scoped(a,()->{
    var set=rows("SELECT "+SET_COLS+" FROM "+S+"m14_cssd_sets WHERE cell_id=? AND facility_id=? AND set_id=?",a.cell(),a.facility(),id);
    if(set.isEmpty())throw new WorkflowViolation("not_found");
@@ -178,6 +182,7 @@ public final class M14CssdService {
  }
  public Map<String,Object> listSterilisers(Actor a){
   a.require("m14:read");
+  readZone(a);
   return store.scoped(a,()->{
    var m=new LinkedHashMap<String,Object>();
    // What maintenance holds is read from M23 at that moment, never copied: a hold only shows on the machine, it refuses nothing here.
@@ -230,6 +235,7 @@ public final class M14CssdService {
   String condition=details.condition();
   M14CssdRules.requireConditionNote(condition,note);
   var req=new TreeMap<String,Object>();req.put("set",setId.toString());req.put("to",to);req.put("v",expected);req.put("count",String.valueOf(countOk));req.put("note",note==null?"":note);req.put("details",details.toString());req.put("case",String.valueOf(forCase));req.put("cond",String.valueOf(condition));
+  readZone(a);
   return theatre.cmd(a,b.get("commandId"),"CSSD_SET_ADVANCE",req,()->{
    var s=lockSet(a,setId);
    if(ver(s)!=expected)throw new WorkflowViolation("stale_version");
@@ -260,6 +266,7 @@ public final class M14CssdService {
   requireRecorder(a);
   UUID setId=M14CssdRules.uuid(b.get("setId"),"invalid_set");long expected=M14CssdRules.expectedVersion(b.get("expectedVersion"));
   var req=new TreeMap<String,Object>(Map.of("case",caseId.toString(),"set",setId.toString(),"v",expected));
+  readZone(a);
   return theatre.cmd(a,b.get("commandId"),"CSSD_SET_RESERVE",req,()->{
    var c=theatre.lockCase(a,caseId,true);
    if(Set.of("COMPLETED","CANCELLED").contains(c.get("state")))throw new WorkflowViolation("invalid_case_state");
@@ -300,6 +307,7 @@ public final class M14CssdService {
   List<UUID> sets=M14CssdRules.setIds(b.get("setIds"));
   var req=new TreeMap<String,Object>(Map.of("machine",machine.toString(),"programme",programme,"sets",sets.stream().map(UUID::toString).sorted().toList()));
   UUID id=UUID.randomUUID();
+  readZone(a);
   return theatre.cmd(a,b.get("commandId"),"CSSD_CYCLE_START",req,()->{
    FacilitySettings.requireCode(jdbc,a.cell(),a.facility(),MODULE,"cssd_programmes",programme,"m14_cssd_programme_not_configured");
    var m=lockMachine(a,machine);LocalDate today=today(a);
@@ -346,6 +354,7 @@ public final class M14CssdService {
   String decision=M14CssdRules.oneOf(b.get("decision"),Set.of("RELEASE","FAIL"),"invalid_decision");
   String note="FAIL".equals(decision)?M14CssdRules.text(b.get("note"),"note_required",3,500):M14CssdRules.optionalText(b.get("note"),"invalid_note",500);
   var req=new TreeMap<String,Object>();req.put("cycle",cycleId.toString());req.put("decision",decision);req.put("note",note==null?"":note);
+  readZone(a);
   return theatre.cmd(a,b.get("commandId"),"CSSD_CYCLE_DECIDE",req,()->{
    bindActor(a);
    var c=lockCycle(a,cycleId);
@@ -443,6 +452,7 @@ public final class M14CssdService {
   requireRecorder(a);
   String result=M14CssdRules.oneOf(b.get("result"),M14CssdRules.PASS_FAIL,"invalid_result");
   var req=new TreeMap<String,Object>(Map.of("machine",machine.toString(),"result",result));
+  readZone(a);
   return theatre.cmd(a,b.get("commandId"),"CSSD_DAILY_TEST",req,()->{
    var m=lockMachine(a,machine);
    jdbc.update("UPDATE "+S+"m14_cssd_sterilisers SET daily_test_on=?,daily_test_result=?,version=version+1 WHERE cell_id=? AND facility_id=? AND sterilizer_id=?",today(a),result,a.cell(),a.facility(),machine);

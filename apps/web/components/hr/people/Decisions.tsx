@@ -15,6 +15,7 @@ import {M24} from "../ui";
 import type {Posts} from "./DepartmentDesk";
 import {facilityCurrencyCode} from "../../../lib/facility-profile";
 import {AMOUNT_WORDS,typedMajor} from "../../../lib/typed-amount";
+import {departmentName,jobTitle} from "../../../lib/service-names";
 import {ownWord} from "../../../lib/hr/own-requests";
 import {col,pick,statusOf} from "../../../lib/hr/people/model";
 import {DwCard,DwEmpty,DwTable} from "../dw/Dw";
@@ -66,11 +67,11 @@ export function DecisionsCard({headcount=true}:{headcount?:boolean}){
   ...(plans??[]).map(x=>({key:"h"+x.id,what:t("Headcount","Effectif"),detail:`${position(x.positionId)} · ${x.plannedHeadcount}${x.reason?` · ${x.reason}`:""}`,at:x.proposedAt,
    path:`establishment/proposals/${x.id}/decision`,version:x.version,can:x.canDecide!==false})),
   // The person who named the head cannot confirm it, so it is shown here only to somebody who can.
-  ...posts.filter(d=>d.pendingId&&d.pendingCanDecide).map(d=>({key:"c"+d.pendingId,what:t("Head of department","Chef de service"),detail:`${d.name} · ${d.pendingHeadName??t("Name not shown","Nom non affiché")}`,at:undefined,
+  ...posts.filter(d=>d.pendingId&&d.pendingCanDecide).map(d=>({key:"c"+d.pendingId,what:t("Head of department","Chef de service"),detail:`${departmentName(d.name,lang)} · ${d.pendingHeadName??t("Name not shown","Nom non affiché")}`,at:undefined,
    path:`department-head-changes/${d.pendingId}/decision`,version:d.pendingVersion??1,can:true})),
   ...posts.filter(d=>d.assistantPendingId&&d.assistantPendingCanDecide).map(d=>({key:"a"+d.assistantPendingId,what:d.assistantPendingAction==="END"?t("End of an assistant’s post","Fin de fonction d’un adjoint"):t("Assistant head of department","Adjoint au chef de service"),
-   detail:`${d.name} · ${d.assistantPendingName??t("Name not shown","Nom non affiché")}`,at:undefined,path:`department-assistant-changes/${d.assistantPendingId}/decision`,version:d.assistantPendingVersion??1,can:true})),
-  ...own.map(x=>({key:"q"+x.id,what:ownWord(x.kind,lang==="fr"),detail:[`${x.familyName} ${x.givenName}`,x.toPosition&&`${x.toPosition}, ${x.toDepartment}`,ownTimes(x),x.reason].filter(Boolean).join(" · "),at:x.requestedAt,
+   detail:`${departmentName(d.name,lang)} · ${d.assistantPendingName??t("Name not shown","Nom non affiché")}`,at:undefined,path:`department-assistant-changes/${d.assistantPendingId}/decision`,version:d.assistantPendingVersion??1,can:true})),
+  ...own.map(x=>({key:"q"+x.id,what:ownWord(x.kind,lang==="fr"),detail:[`${x.familyName} ${x.givenName}`,x.toPosition&&`${jobTitle(x.toPosition,lang)}, ${departmentName(x.toDepartment,lang)}`,ownTimes(x),x.reason].filter(Boolean).join(" · "),at:x.requestedAt,
    path:`self-requests/${x.id}/decision`,version:x.version,can:x.canDecide!==false,
    // a badge is printed at the staff file, because its code is shown once, to whoever prints it
    }))];

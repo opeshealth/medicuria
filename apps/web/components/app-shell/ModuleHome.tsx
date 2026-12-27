@@ -13,7 +13,7 @@ import catalog from "../../lib/app-shell/catalog.json";
 import roleNav from "../../lib/app-shell/role-nav.mjs";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import type {ShellState} from "../../lib/app-shell/load-shell-state";
-import {isNavigableStatus} from "../../lib/app-shell/navigation-contract.mjs";
+import {isNavigableStatus,PLATFORM_HOME_AREAS} from "../../lib/app-shell/navigation-contract.mjs";
 import {HOME_ACTION_LIMIT,RoleAlerts,RoleHome,RoleWorklists,useRoleDashboard,type HomeAction} from "./RoleDashboard";
 import {roleActions} from "../../lib/app-shell/role-dashboard.mjs";
 import {isNursingArea} from "../../lib/dashboards/nurse.mjs";
@@ -170,7 +170,7 @@ export function ModuleHome({scope,state,workArea:askedArea,refused=false,switche
  const areaName=area&&isNavigableStatus(state.statuses[area.id])?area[lang]:workArea==="programmes"?t.programmes:undefined;
  // Page actions of the generic home: the role's own actions that its menu does not already offer (RoleHome drops menu duplicates and keeps three).
  const drawnRole=!!profile&&Object.hasOwn((roleNav as {drawn?:object}).drawn??{},profile);
- const showPlatform=!drawnRole&&catalog.groups.filter(group=>group.id==="platform").some(group=>group.modules.some(module=>!["M28","M31"].includes(module.id)&&state.statuses[module.id]==="available"));
+ const showPlatform=!drawnRole&&PLATFORM_HOME_AREAS.some(id=>state.statuses[id]==="available");
  const own:HomeAction[]=scope==="workforce"&&allowed&&!roleHome?roleActions(state.statuses,workArea,roleWork.loaded).flatMap(action=>{
   const href=action.target.startsWith("/")?action.target:screenById.get(action.target)?.route;
   return href?[{key:action.target,href,label:action[lang],icon:action.target.startsWith("/")?ClipboardList:(MODULE_ICONS as Record<string,LucideIcon>)[action.target.split("-")[0]]??ClipboardList}]:[];

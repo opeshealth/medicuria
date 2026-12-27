@@ -12,7 +12,7 @@ import {facilityInputToIso,Badge,Button,FacilityDateTimeInput,Field as KitField,
 import {PatientPicker,usePatientIdentities} from "../shared-pickers/pickers";
 import {personName,statusTone,word} from "../integrations/labels";
 import {useStaffNames} from "../notes/use-staff-names";
-import {serverMessage} from "../../lib/clinical/server-message";
+import {serverMessage,refusedMessage} from "../../lib/clinical/server-message";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useState} from "react";
 import type {ReactNode} from "react";
@@ -177,7 +177,7 @@ function useRunner(t:Dict,lang:Locale,after:()=>Promise<unknown>|void){
   setBusy(true);setNoticeText("");
   try{
    const r=await api<Row>("POST",route,{body});
-   if(!r.ok){setNotice(t.actionDenied+serverMessage(r.error,lang));return false;}
+   if(!r.ok){setNotice(refusedMessage(t.actionDenied,r.error,lang));return false;}
    // Recorded once the service confirmed it; the refresh that follows can fail without turning a save into "not done".
    setFailed(false);setNoticeText(t.done);
    try{await after();}catch{/* the lists show their own read failure */}
@@ -460,7 +460,7 @@ function DiagnosticRuns({gatewayId,gatewayName,t,lang,onClosed}:Shared&{gatewayI
    if(!r.ok&&(r.status===0||r.status>=500)){setFailed(true);setNotice(t.diagUnconfirmed);return;}
    setPending(null);
    if(r.ok){setNotice(t.diagSent);}
-   else{const m=diagError[r.error];setFailed(true);setNotice(m?t[m]:t.actionDenied+serverMessage(r.error,lang));}
+   else{const m=diagError[r.error];setFailed(true);setNotice(m?t[m]:refusedMessage(t.actionDenied,r.error,lang));}
    await reload();
   }finally{setBusy(false);}
  };

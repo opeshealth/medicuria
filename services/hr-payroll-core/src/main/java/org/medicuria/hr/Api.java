@@ -128,6 +128,7 @@ public class Api {
  // ---- staff identity card verification (V736)
  @PostMapping("/staff/{id}/card")
  public ResponseEntity<Object> issueCard(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@AuthenticationPrincipal Jwt j){return out(cards.issue(actor(j),key(k),id));}
+ @GetMapping("/staff/{id}/card") public ResponseEntity<Map<String,Object>> cardOf(@PathVariable UUID id,@AuthenticationPrincipal Jwt j){return ok(cards.of(actor(j),id));}
  @PostMapping("/staff/{id}/card/revoke")
  public ResponseEntity<Object> revokeCard(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@AuthenticationPrincipal Jwt j){return out(cards.revoke(actor(j),key(k),id));}
  @GetMapping("/me/card") public ResponseEntity<Map<String,Object>> myCard(@AuthenticationPrincipal Jwt j){return ok(cards.mine(actor(j)));}

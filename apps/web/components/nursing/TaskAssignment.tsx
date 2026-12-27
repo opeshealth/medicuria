@@ -14,7 +14,7 @@ import {bff} from "../../lib/clinical-bff";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useFacilityProfile,showTime} from "../../lib/facility-profile";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
-import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
+import {serverMessage,stateLabel,refusedWith} from "../../lib/clinical/server-message";
 import {uuidV4} from "../../lib/uuid";
 import {nursingCall} from "../../lib/nursing/client";
 import {reasonLabel} from "../../lib/nursing/reason-codes";
@@ -119,7 +119,7 @@ export function TaskAssignment({initialWard="",heading=true}:{
   const commandId=cmds.id("create",req);
   const r=await nursingCall("POST",req.route,{commandId,...req.body});
   setBusy(false);
-  if(!r.ok){setFormError(t.refused+say(r.error));return;}
+  if(!r.ok){setFormError(refusedWith(t.refused,r.error,say(r.error)));return;}
   cmds.done("create",req);
   setSaved(true);setNotice(fill(t.saved,{nurse:nurseName(f.assignee)}));
   setF(p=>({...EMPTY,ward:p.ward,scope:p.scope}));setOpen(false);setTick(n=>n+1);
@@ -130,7 +130,7 @@ export function TaskAssignment({initialWard="",heading=true}:{
   setReassign({...reassign,busy:true,error:""});
   const r=await nursingCall("POST","tasks/"+str(task.taskId).toLowerCase()+"/assign",{commandId:cmds.id("reassign",inputs),expectedVersion:Number(task.version),assigneeId:reassign.to.toLowerCase()});
   if(!r.ok){
-   setReassign(x=>x&&{...x,busy:false,error:t.refused+say(r.error)});
+   setReassign(x=>x&&{...x,busy:false,error:refusedWith(t.refused,r.error,say(r.error))});
    if(r.error==="version_conflict")setTick(n=>n+1);
    return;
   }

@@ -1,6 +1,7 @@
 "use client";
 /** The control of one setting in its row: a switch, a list, a number or a line of text. Touching it opens a strip under the row with the change, its
  * effect, the reason and the buttons, so a value is never saved by a slip of the hand. Lists and longer forms keep their own dialog. */
+import {answerLostText} from "../../lib/clinical/server-message";
 import {Check,Pencil,RotateCcw,Send,TriangleAlert,X} from "lucide-react";
 import {useContext,useEffect,useId,useRef,useState} from "react";
 import {uuidV4} from "../../lib/uuid";
@@ -81,7 +82,7 @@ export function formInline(s:Setting,read:unknown,scope:string|undefined,waits:b
    const made=proposal(write,input(typed,reason),command,read);
    if("bad" in made)return {refused:made.bad===why?.name?fill(t.whyNeed,{n:why.min??3}):t.valueNeed};
    const status=await post(write.path,made.body,command,write.method,write.scopeHeader&&scope?{[write.scopeHeader]:scope}:{}).catch(()=>0);
-   return status>=200&&status<300?waits||status===202?"sent":"saved":{refused:status===401||status===403?t.cannotSave:t.notSaved,reread:status===409};
+   return status>=200&&status<300?waits||status===202?"sent":"saved":{refused:status===401||status===403?t.cannotSave:status===0||status>=500?answerLostText(locale):t.notSaved,reread:status===409};
   }};
 }
 

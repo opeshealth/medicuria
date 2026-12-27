@@ -1,5 +1,5 @@
 "use client";
-import {serverMessage} from "../../lib/clinical/server-message";
+import {refusedMessage} from "../../lib/clinical/server-message";
 import {useCallback,useEffect,useState} from "react";
 import {Save} from "lucide-react";
 import styles from "../../app/workforce/referrals/referrals.module.css";
@@ -29,7 +29,7 @@ export function CriticalNoteRule({api,lang,revision,onRevision}:{api:Notificatio
  useEffect(()=>{void load();},[load]);
  if(rule===null)return failed?<div className={styles.panel}><h2>{t.heading}</h2><UnreadList failure={failed}/></div>:null;
  const save=async()=>{if(busy)return;setBusy(true);setNotice("");
-  try{const r=await api<{revision:number}>("PUT",PATH,{rule,expectedRevision:revision});setNotice(r.ok?t.ok:t.refused+serverMessage(r.error,lang));if(r.ok)onRevision(r.data.revision);}finally{setBusy(false);}};
+  try{const r=await api<{revision:number}>("PUT",PATH,{rule,expectedRevision:revision});setNotice(r.ok?t.ok:refusedMessage(t.refused,r.error,lang));if(r.ok)onRevision(r.data.revision);}finally{setBusy(false);}};
  return <div className={styles.panel}><h2>{t.heading}</h2><p>{t.note}</p>
   <div className="form-stack"><Field label={t.label} lang={lang} hint={rule==="ALWAYS"?t.always:undefined}><select id="cfg-critical-note" value={rule} onChange={e=>{setRule(e.target.value as Rule);setNotice("");}}>{RULES.map(r=><option key={r} value={r}>{t.rule[r]}</option>)}</select></Field></div>
   <div className={styles.actions}><button type="button" className={v24.primary} disabled={busy} onClick={()=>void save()}><Save className="icon-md" aria-hidden="true"/>{t.save}</button></div>

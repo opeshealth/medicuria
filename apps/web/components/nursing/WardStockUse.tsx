@@ -10,7 +10,7 @@ import {WordIcon} from "../ui/WordIcon";
 import {bff} from "../../lib/clinical-bff";
 import {askClearNumber} from "../../lib/clear-number";
 import {intentIds} from "../../lib/uuid";
-import {serverMessage} from "../../lib/clinical/server-message";
+import {refusedMessage} from "../../lib/clinical/server-message";
 import css from "./nurse-medication-round.module.css";
 
 type Place={locationCode:string;available:string};
@@ -44,7 +44,7 @@ export function WardStockUse({doseId,orderId,lang}:{doseId:string;orderId:string
   ids.settle(intent,r.status);setBusy(false);
   if(r.ok)setMsg(t.saved);
   else if(r.error==="already_recorded")setMsg(t.already);
-  else setErr(r.status===0||r.status>=500?t.lost:r.error==="no_eligible_stock"?t.short:t.refused+serverMessage(r.error,lang));
+  else setErr(r.status===0||r.status>=500?t.lost:r.error==="no_eligible_stock"?t.short:refusedMessage(t.refused,r.error,lang));
  };
  if(stock===null)return null;
  const words=msg||(stock==="failed"?t.failed:stock.controlled?t.controlled:!stock.places.length?t.none:"");

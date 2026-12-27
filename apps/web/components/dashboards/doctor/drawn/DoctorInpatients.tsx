@@ -32,7 +32,7 @@ import {fewAtOnce} from "../../../../lib/clinical/few-at-once.mjs";
 import {dischargePlan,dischargeSummaryRoom,leftWords,tooLong} from "../../../../lib/clinical/kept-text.mjs";
 import {nursingCall} from "../../../../lib/nursing/client";
 import {commandIds,directedTaskRequest,refusal} from "../../../../lib/nursing/task-direction";
-import {serverMessage,stateLabel} from "../../../../lib/clinical/server-message";
+import {serverMessage,stateLabel,refusedMessage,refusedWith} from "../../../../lib/clinical/server-message";
 import {confirmAccessible,facilityInputToIso,SameNameNote} from "../../kit";
 import {recordNumber} from "../../../../lib/registry/patient-search";
 import {sameNames} from "../../../../lib/registry/same-name";
@@ -252,7 +252,7 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
   setDrawerBusy(true);setDrawerError("");setDrawerMsg("");
   const r=await nursingCall("POST",req.route,{commandId:taskCmds.id("create",req),...req.body});
   setDrawerBusy(false);
-  if(!r.ok){setDrawerError(t.refused+refusal(r.error,lang,serverMessage));return;}
+  if(!r.ok){setDrawerError(refusedWith(t.refused,r.error,refusal(r.error,lang,serverMessage)));return;}
   taskCmds.done("create",req);
   setDrawerMsg(t.taskSaved.replace("{n}",staff.find(taskTo)?.displayName??"—"));setShowTask(false);setTaskWhat("");};
  const transferCmd=async(v:Visit,operation:string,inputs:Record<string,string>,okWords:string)=>{
@@ -353,7 +353,7 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
     }});
    if(r.ok){freshBoards();setDrawerMsg(t.bedAssigned);return;}
    const kept=r.reservation==="released"?t.placeReleased:r.reservation==="kept"?t.placeKept:"";
-   setDrawerError([r.why||(r.code==="bed_reserved"?t.heldOther:t.refused+serverMessage(r.code,lang)),kept].filter(Boolean).join(" "));
+   setDrawerError([r.why||(r.code==="bed_reserved"?t.heldOther:refusedMessage(t.refused,r.code,lang)),kept].filter(Boolean).join(" "));
    if(kept||r.code==="bed_reserved")freshBoards();
   }finally{bedBusyRef.current=false;setDrawerBusy(false);}
  };

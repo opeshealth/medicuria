@@ -71,7 +71,7 @@ export function PatientSearch({lang,onPick,showRegister=true}:{lang:Lang;onPick?
     if(!r.ok){setState(fail(r.status,r.error));return;}
     const hits=Array.isArray(r.data?.items)?r.data.items:[];
     setTruncated(hits.length>MAX_ROWS);
-    const read=await Promise.all(hits.slice(0,MAX_ROWS).map(async h=>await detail(h.patientId)??{patientId:h.patientId,identityStatus:h.identityStatus,name:null,dob:null,age:null,sex:null}));
+    const read=await Promise.all(hits.slice(0,MAX_ROWS).map(async h=>await detail(h.patientId)??{patientId:h.patientId,identityStatus:h.identityStatus,name:null,dob:null,age:null,ageMonths:null,ageEstimated:false,sex:null}));
     if(epoch!==generation.current)return;
     found=read;
    }

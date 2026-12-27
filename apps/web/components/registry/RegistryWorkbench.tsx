@@ -9,7 +9,7 @@ import {stayOpen} from "../../lib/ui/forget-on-new-person";
 import {DateInput} from "../ui/DateInput";
 import "../drawn/Dw21";
 import {uuidV4} from "../../lib/uuid";
-import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
+import {serverMessage,stateLabel,refusedMessage} from "../../lib/clinical/server-message";
 import {detailedPath} from "../../lib/app-shell/detailed-view.mjs";
 import {showDate,showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
@@ -109,7 +109,7 @@ export function RegistryWorkbench({screen}:{screen:Screen}){
   const epoch=++pickEpoch.current;setSel(prev=>prev?.patientId===id?prev:null);setCands(null);setCandErr(false);
   const r=await bff<Detail>("registry","GET","read/"+id);
   if(epoch!==pickEpoch.current)return;
-  if(!r.ok){setNotice(t.denied+serverMessage(r.error,lang));return;}
+  if(!r.ok){setNotice(refusedMessage(t.denied,r.error,lang));return;}
   if(r.data.patientId!==id){setNotice(t.denied+serverMessage("invalid_response",lang));return;}
   setSel(r.data);
   if(screen==="M01-S05"){const c=await bff<{items:Cand[]}>("registry","GET","candidates/"+id);if(epoch!==pickEpoch.current)return;if(c.ok)setCands(c.data.items);else setCandErr(true);}
@@ -123,7 +123,7 @@ export function RegistryWorkbench({screen}:{screen:Screen}){
    let r=await bff<Record<string,unknown>>("registry","POST",route,{body});
    // The service has two rights for one change: updating and correcting. Whoever holds only the other one is sent that way; the service checks it again.
    if(!r.ok&&r.status===403&&other){r=await bff<Record<string,unknown>>("registry","POST",route,{body:other.body});if(r.ok)delete intents.current[other.intent];}
-   if(!r.ok){setNotice(r.error==="administrative_sex_required"?t.sexRequired:t.denied+serverMessage(r.error,lang));return;}
+   if(!r.ok){setNotice(r.error==="administrative_sex_required"?t.sexRequired:refusedMessage(t.denied,r.error,lang));return;}
    delete intents.current[intent];
    setNotice(t.success);await load();if(sel)await pick(sel.patientId);
   }finally{setBusy(false);}

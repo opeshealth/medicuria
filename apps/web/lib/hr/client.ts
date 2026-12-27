@@ -1,4 +1,6 @@
 import {clientIntents,requestIntent,uuidV4} from "../uuid.ts";
+import {answerCode} from "../answer-lost.ts";
+import {learnFrenchNames} from "../service-names.ts";
 // Typed browser client for the M24 proxy. Never throws for expected failures: it classifies them so
 // every screen renders loading / empty / error / offline / unauthorized / forbidden states explicitly.
 export type FailureKind =
@@ -57,14 +59,16 @@ export async function call<T>(method: "GET" | "POST", path: string, opts?: {
   if (method === "POST" && !opts?.key) clientIntents.settle(requestIntent(method, buildPath(path, opts?.query), opts?.body), res.status);
   let json: any = null;
   try { json = await res.json(); } catch { /* non-JSON error bodies are treated as unavailable */ }
+  // The reads that name departments: every page then shows the French name the hospital gave.
+  if (res.ok && method === "GET" && ["organisation", "me/departments", "me/profile"].includes(path)) learnFrenchNames(json);
   if (res.ok) return { ok: true, status: res.status, data: json as T };
-  const code = typeof json?.error === "string" ? json.error : "hr_unavailable";
+  const code = answerCode("hr", method, path, typeof json?.error === "string" ? json.error : "hr_unavailable");
   const kind = code === "hr_not_configured" ? "notconfigured" : classify(res.status);
   return { ok: false, kind, status: res.status, code, details: Array.isArray(json?.details) ? json.details.map(String) : [] };
  } catch (e) {
   if ((e as Error)?.name === "AbortError") return { ok: false, kind: "unavailable", status: 0, code: "aborted", details: [] };
   return { ok: false, kind: typeof navigator !== "undefined" && navigator.onLine === false ? "offline" : "unavailable",
-   status: 0, code: "hr_unavailable", details: [] };
+   status: 0, code: answerCode("hr", method, path, "hr_unavailable"), details: [] };
  }
 }
 

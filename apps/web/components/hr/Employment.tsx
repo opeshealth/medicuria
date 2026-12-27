@@ -281,7 +281,7 @@ function Inner(){
       <Field id="ch-d" required label={t("emp.effective")}><DateInput id="ch-d" type="date" value={ch.date} onChange={e=>{editChange({...ch,date:e.target.value});key.current=newKey();}}/></Field>
       {ch.kind==="TRANSFER"&&<>
        <Field id="ch-td" required label={t("emp.toDept")}><select id="ch-td" value={ch.dept} onChange={e=>editChange({...ch,dept:e.target.value,pos:""})}><option value="">—</option>{(org.data?.departments??[]).map((d:any)=><option key={d.id} value={d.id}>{d.name||d.code}</option>)}</select></Field>
-       <Field id="ch-tp" required label={t("emp.toPos")}><select id="ch-tp" value={ch.pos} onChange={e=>editChange({...ch,pos:e.target.value})}><option value="">—</option>{posForDept.map((p:any)=><option key={p.id} value={p.id}>{p.title}</option>)}</select></Field></>}
+       <Field id="ch-tp" required label={t("emp.toPos")}><select id="ch-tp" value={ch.pos} onChange={e=>editChange({...ch,pos:e.target.value})}><option value="">—</option>{posForDept.map((p:any)=><option key={p.id} value={p.id}>{jobTitle(p.title,lang)}</option>)}</select></Field></>}
       <Field id="ch-r" required label={t("common.reason")} wide><input id="ch-r" maxLength={300} value={ch.reason} onChange={e=>{editChange({...ch,reason:e.target.value});key.current=newKey();}}/></Field>
      </FormSection>
      <div className={styles.actions}><ActionButton need={M24.staffManage} icon={Send} tone="primary" label={t("emp.requestAction")} confirmFor={s?`${s.familyName}, ${s.givenName} · ${enumLabel(lang,"kind",ch.kind)}`:undefined} reason={changeReason} busy={busy}

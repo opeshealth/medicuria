@@ -7,7 +7,7 @@ import {useCurrencyName} from "../../lib/billing-and-cashier/currency-name";
 import {formatMinor} from "../../lib/billing-and-cashier/format";
 import {uuidV4} from "../../lib/uuid";
 import {Activity,AlertTriangle,ArrowRightLeft,Ban,BedDouble,BedSingle,Bookmark,Check,Clock,FileText,LogOut,Pill,Plus,Search,ShieldCheck,UserPlus,Wallet} from "lucide-react";
-import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
+import {serverMessage,stateLabel,refusedMessage,refusedWith} from "../../lib/clinical/server-message";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
@@ -268,7 +268,7 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
    setBed(cur=>cur?.bedId===b.bedId?{...cur,meta:savedMeta,metaRevision}:cur);
    setNotice(t.success);
   }else{
-   setNotice(t.denied+serverMessage(r.error,lang));
+   setNotice(refusedMessage(t.denied,r.error,lang));
    // Someone else changed this bed's markers: show theirs instead of overwriting them.
    if(r.status===409&&ward)void loadBeds(ward);
   }
@@ -286,7 +286,7 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
    setEvsMeta({});
    setBed(p=>r.data.beds.find(b=>b.bedId===p?.bedId)||null);
   }else if(!quiet||r.status===401||r.status===403){
-   setBeds([]);setBed(null);setWard("");setNotice(t.denied+serverMessage(r.error,lang));
+   setBeds([]);setBed(null);setWard("");setNotice(refusedMessage(t.denied,r.error,lang));
   }
  },[t.denied,lang]);
 
@@ -374,7 +374,7 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
    if(intent&&(r.ok||(r.status>0&&r.status<500&&r.status!==401)))delete intents.current[intent];
    if(!r.ok){
     if(isDischargeWait(r.error)&&route.startsWith("release/"))setClearanceBlocked({route,body:body as Record<string,unknown>,code:r.error});
-    setNotice(t.denied+(BED_REFUSED[r.error]?.[lang]??serverMessage(r.error,lang)));
+    setNotice(refusedWith(t.denied,r.error,BED_REFUSED[r.error]?.[lang]??serverMessage(r.error,lang)));
     return;
    }
    setNotice(t.success);
@@ -419,7 +419,7 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
    }
    if(r.status===403)return {why:t.whoReserves};
    let code="request_failed";try{const e=await r.json() as {error?:string};if(typeof e.error==="string")code=e.error;}catch{/* keep the generic code */}
-   return {why:t.denied+serverMessage(code,lang)};
+   return {why:refusedMessage(t.denied,code,lang)};
   }catch{return {why:t.reserveFailed};}
  };
  /** End the reservation made at this revision of the visit; "" when done. Without the revision nothing is sent: it could end another one. */
@@ -462,7 +462,7 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
     release:revision=>undoReservation(patient,encounter,revision)});
    if(!done.ok){
     const kept=done.reservation==="released"?t.placeReleased:done.reservation==="kept"?(done.status>=400&&done.status<500&&done.status!==401?t.placeKept:t.placeUnsure):"";
-    setNotice([done.why||t.denied+(BED_REFUSED[done.code]?.[lang]??serverMessage(done.code,lang)),kept].filter(Boolean).join(" "));
+    setNotice([done.why||refusedWith(t.denied,done.code,BED_REFUSED[done.code]?.[lang]??serverMessage(done.code,lang)),kept].filter(Boolean).join(" "));
     if((kept||done.code==="bed_reserved")&&ward)await loadBeds(ward);
     return;
    }
@@ -534,7 +534,7 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
  const lookup=async()=>{
   if(!uuid.test(f.encounter)){setNotice(t.needStay);return;}
   const r=await bff<{ward:string;bed:string}>("beds","GET","placement/"+f.encounter.toLowerCase());
-  setNotice(r.ok?t.found+": "+r.data.ward+" / "+r.data.bed:r.status===404?t.none:t.denied+serverMessage(r.error,lang));
+  setNotice(r.ok?t.found+": "+r.data.ward+" / "+r.data.bed:r.status===404?t.none:refusedMessage(t.denied,r.error,lang));
  };
 
  const activeWard=wards.find(w=>w.wardId===ward);
@@ -650,7 +650,7 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
   setMove(m=>({...m,ward:id,beds:null,bedId:""}));
   const r=await bff<{beds:Bed[]}>("beds","GET","board/"+id);
   if(mine!==moveRead.current)return;
-  if(!r.ok)setNotice(t.denied+serverMessage(r.error,lang));
+  if(!r.ok)setNotice(refusedMessage(t.denied,r.error,lang));
   setMove(m=>({...m,beds:r.ok?r.data.beds:[]}));
  };
  const openMove=(b:Bed)=>{

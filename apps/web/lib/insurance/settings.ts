@@ -22,7 +22,7 @@ export function insuranceCodeLabel(code:unknown,lang:"en"|"fr"):string{
 }
 const REFUSALS:Record<string,[string,string]>={
  offline:["You are offline. Nothing was changed.","Vous êtes hors ligne. Rien n'a été modifié."],
- insurance_unavailable:["The insurance service did not answer. Nothing was changed. Try again.","Le service d'assurance n'a pas répondu. Rien n'a été modifié. Réessayez."],
+ insurance_answer_lost:["We do not know yet whether it was saved. Press again: it will not be recorded twice.","Nous ne savons pas encore si c’est enregistré. Appuyez de nouveau : rien ne sera enregistré deux fois."],insurance_unavailable:["The insurance service did not answer. Nothing was changed. Try again.","Le service d'assurance n'a pas répondu. Rien n'a été modifié. Réessayez."],
  billing_ledger_unavailable:["Billing did not answer, so the amounts could not be read. Nothing was changed. Try again.","La facturation n'a pas répondu ; les montants n'ont pas pu être lus. Rien n'a été modifié. Réessayez."],
  permission_denied:["Your role does not allow this step.","Votre rôle ne permet pas cette étape."],
  grant_denied:["Your role does not allow this step.","Votre rôle ne permet pas cette étape."],

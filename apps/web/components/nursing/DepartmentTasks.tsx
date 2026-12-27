@@ -10,7 +10,7 @@ import {CalendarClock,Check,ChevronDown,CircleCheck,ClipboardPlus,Play,RefreshCw
 import {Field,FacilityDateTimeInput,FormError,InFrontDialog,StateMessage,facilityInputToIso} from "../dashboards/kit";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
-import {serverMessage} from "../../lib/clinical/server-message";
+import {serverMessage,refusedWith} from "../../lib/clinical/server-message";
 import {call} from "../../lib/hr/client";
 import {nursingCall} from "../../lib/nursing/client";
 import {reasonLabel} from "../../lib/nursing/reason-codes";
@@ -67,7 +67,7 @@ export function DepartmentTasks({departmentId,heading=true,onChanged}:{
  const more=async()=>{
   if(!list.next)return;
   setBusy("more");const x=await read(list.next);setBusy("");
-  if(!x.rows){setError(t.failed+say(x.error));return;}
+  if(!x.rows){setError(refusedWith(t.failed,x.error,say(x.error)));return;}
   setList(o=>({...o,rows:[...(o.rows??[]),...x.rows!],next:x.next}));
  };
 
@@ -76,7 +76,7 @@ export function DepartmentTasks({departmentId,heading=true,onChanged}:{
   const intent={path,body};setBusy(kind);setError("");setNotice("");
   const r=await nursingCall("POST",path,{commandId:ids.id(kind,intent),...body});
   setBusy("");
-  if(!r.ok){setError(t.refused+say(r.error));if(r.error==="version_conflict"||r.error==="task_state")setTick(n=>n+1);return false;}
+  if(!r.ok){setError(refusedWith(t.refused,r.error,say(r.error)));if(r.error==="version_conflict"||r.error==="task_state")setTick(n=>n+1);return false;}
   ids.done(kind,intent);setNotice(done);setTick(n=>n+1);onChanged?.();
   return true;
  };
@@ -120,7 +120,7 @@ export function DepartmentTasks({departmentId,heading=true,onChanged}:{
   <p className={styles.notice} role="status" aria-live="polite">{notice}</p>
   {error&&!adding&&!asking&&<p className={styles.alert} role="alert">{error}</p>}
   {!list.rows&&!list.error&&<StateMessage kind="loading" message={t.loading}/>}
-  {list.error&&<StateMessage kind={list.error==="not_department_lead"?"denied":"unavailable"} message={t.failed+say(list.error)} onRetry={()=>setTick(n=>n+1)} retryLabel={t.retry} lang={lang}/>}
+  {list.error&&<StateMessage kind={list.error==="not_department_lead"?"denied":"unavailable"} message={refusedWith(t.failed,list.error,say(list.error))} onRetry={()=>setTick(n=>n+1)} retryLabel={t.retry} lang={lang}/>}
   {list.rows&&!list.rows.length&&<StateMessage kind="empty" message={scope==="open"?t.none:t.noneFinished}/>}
   {!!list.rows?.length&&<ul className={styles.list}>{list.rows.map(task=>{
    const s=stepOf(task),can=actionsOf(task,leads),late=task.overdue;

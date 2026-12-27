@@ -106,7 +106,7 @@ function Inner(){
     <DwField required label={t("common.department")}><select value={f.dept} onChange={e=>edit({dept:e.target.value,pos:""})}>
      <option value="">-</option>{(org.data?.departments??[]).map(d=><option key={d.id} value={d.id}>{deptIn(d.name||d.code)}</option>)}</select></DwField>
     <DwField required label={t("common.position")}><select value={f.pos} onChange={e=>edit({pos:e.target.value})}>
-     <option value="">-</option>{positions.map(p=><option key={p.id} value={p.id}>{p.title}</option>)}</select></DwField>
+     <option value="">-</option>{positions.map(p=><option key={p.id} value={p.id}>{jobTitle(p.title,lang)}</option>)}</select></DwField>
     <DwField label={t("dir.classification")}><select value={f.cls} onChange={e=>edit({cls:e.target.value})}>
      {["STANDARD","CONFIDENTIAL"].map(c=><option key={c} value={c}>{enumLabel(lang,"class",c)}</option>)}</select></DwField>
     <DwRow><ActionButton need={M24.staffManage} icon={UserPlus} tone="primary" label={t("dir.create")} reason={onboardReason} busy={busy}

@@ -17,6 +17,9 @@ export const ViewerAccess=createContext<Statuses|null>(null);
 /** For what a component draws: the same answer on the server and in the browser. */
 export function useMayRead(read:ReadName):boolean{return allowed(useContext(ViewerAccess),read);}
 
+/** The same for several reads in one component (a list of tiles). */
+export function useMayReadAny():(read:ReadName)=>boolean{const statuses=useContext(ViewerAccess);return read=>allowed(statuses,read);}
+
 /** May this person change the settings behind that right? Only a right the service said is missing answers no; null (not a known right) is left to the service. */
 export function useMayChange(right:string|null):boolean{const statuses=useContext(ViewerAccess);return !right||statuses?.["set."+right]!=="role";}
 

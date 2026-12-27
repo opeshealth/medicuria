@@ -8,7 +8,8 @@ import {stayOpen} from "../lib/ui/forget-on-new-person";
 import "./drawn/Dw16";
 import "./drawn/Dw17";
 import {uuidV4} from "../lib/uuid";
-import {stateLabel} from "../lib/clinical/server-message";
+import {answerCode} from "../lib/answer-lost";
+import {answerLostText,stateLabel} from "../lib/clinical/server-message";
 import {RecordLink} from "./record-detail/RecordDetail";
 import {recordPath} from "./record-detail/detail-routes.mjs";
 import {screenPath} from "../lib/app-shell/workforce-routes.mjs";
@@ -188,18 +189,21 @@ const unreadList=(why:ReadFailure|"reading")=><UnreadList failure={why==="readin
  * HTTP status.
  */
 async function request<T>(path:string,body?:object):Promise<T>{
- const response=await fetch(apiPrefix+path,{
-  method:body?"POST":"GET",cache:"no-store",credentials:"same-origin",
+ const method=body?"POST":"GET",lost=(code:string)=>answerCode("operations",method,path,code);
+ const asked=fetch(apiPrefix+path,{
+  method,cache:"no-store",credentials:"same-origin",
   headers:body?{"Content-Type":"application/json","x-synq-ops-csrf":csrf()}:
    {"Accept":"application/json"},
   ...(body?{body:JSON.stringify(body)}:{})
  });
+ // A step whose answer was lost may be recorded: the page says that it is not known yet, and its command id is kept for the next press.
+ const response=body?await asked.catch(()=>{throw new Error(lost("operations_unavailable"));}):await asked;
  let value:unknown;
- try{value=await response.json();}catch{throw new Error("invalid_server_response");}
+ try{value=await response.json();}catch{throw new Error(body?lost("invalid_response"):"invalid_server_response");}
  if(!response.ok){
   const code=value&&typeof value==="object"&&"error" in value?
    String((value as {error:unknown}).error):"operation_failed";
-  const err=new Error(code) as Error&{status?:number};
+  const err=new Error(lost(code)) as Error&{status?:number};
   err.status=response.status;throw err;
  }
  return value as T;
@@ -268,6 +272,7 @@ function message(error:unknown,language:"en"|"fr"="en"){
  if(error instanceof Error&&gateMessages[error.message])return gateMessages[error.message][language];
  if(error instanceof Error){
   const code=error.message;
+  if(code==="operations_answer_lost")return answerLostText(language);
   if(plainErrors[code])return plainErrors[code][language];
   if(refusalMessages[code])return refusalMessages[code][language];
   const missing=code.startsWith("required_"),invalid=code.startsWith("invalid_");

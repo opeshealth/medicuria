@@ -16,7 +16,7 @@ import {csrfHeader} from "../../lib/clinical-bff";
 import {cachedGetJson} from "../../lib/request-cache.mjs";
 import type {ShellState} from "../../lib/app-shell/load-shell-state";
 import {Activity,Printer,TestTubeDiagonal,ArrowLeftRight,ArrowRightLeft,Banknote,Barcode,BarChart3,Bed,BookOpen,Box,Building2,Calendar,ChartColumn,Clock,HeartPulse,History,Hospital,House,LayoutDashboard,Microscope,ChevronDown,CircleHelp,CircleUserRound,ClipboardList,FileText,FlaskConical,HeartHandshake,Keyboard,LayoutGrid,Link as LinkIcon,ListChecks,ListOrdered,Lock,LogIn,LogOut,Menu,MessageSquare,MessagesSquare,Monitor,Moon,OctagonAlert,Package,Pill,QrCode,Search,Settings,ShieldCheck,ShoppingCart,Smartphone,Stethoscope,Sun,TestTube,Truck,Tv,Undo2,User,UserCheck,UserPlus,Users,UsersRound,Wallet,Wifi,WifiOff,X,type LucideIcon,CheckCheck,FileBadge,Folders,Landmark,ReceiptText,Tags,BriefcaseMedical,Calculator,CalendarClock,CalendarDays,CirclePlus,ClipboardCheck,Diff,DoorOpen,Droplet,FileOutput,FilePlus,FileSignature,FileSpreadsheet,GitCompare,IdCard,Image as ImageIcon,Inbox,Layers,LockKeyhole,MessageSquareWarning,PackageCheck,PackageMinus,PiggyBank,Radiation,Repeat,Replace,Route as RouteIcon,Scale,ScanBarcode,ScanLine,Send,Shapes,ShoppingBasket,Signature,SlidersHorizontal,SquareCheck,Store,Tag,Thermometer,Trash2,TriangleAlert,Warehouse,Wrench} from "lucide-react";
-import {resolveScreenId,isNavigableStatus} from "../../lib/app-shell/navigation-contract.mjs";
+import {resolveScreenId,isNavigableStatus,PLATFORM_HOME_AREAS} from "../../lib/app-shell/navigation-contract.mjs";
 import {OWN_SEARCH_WORDS,patientSearchBy} from "../../lib/registry/own-patients.ts";
 import {isAdministrator,isDirector,recordsOf,RECORD_WORDS} from "../../lib/app-shell/own-records.ts";
 import {profileHome} from "../../lib/app-shell/role-profile.mjs";
@@ -377,7 +377,9 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
  const effectiveRoleKey=!state.signedIn?null:confirmedProfile??(titled?ROLE_AREAS[titled]??null:null);
  const roleArea=state.signedIn?profileArea??titled:null;
  const hiddenMenu=useMemo(()=>new Set(state.signedIn?state.hiddenMenu??[]:[]),[state.signedIn,state.hiddenMenu]);
- const usable=(id:string,href:string)=>{const key=entryKey(id,href);return !key||!hiddenMenu.has(key);};
+ // The notifications page of the health programmes is the person's own inbox and nothing else: without the right to an inbox it could only refuse.
+ const noInbox=(href:string)=>href==="/workforce/programmes/notifications"&&state.statuses["read.inbox"]==="role";
+ const usable=(id:string,href:string)=>{const key=entryKey(id,href);return !noInbox(href)&&(!key||!hiddenMenu.has(key));};
  const here=new URL(currentHref,"https://medicuria.invalid");
  // A drawn desk page (?desk=patients) stays the current menu item when it is opened on a search or a record (&search=, &patient=).
  const sameDesk=(target:URL)=>[...target.searchParams.keys()].join()==="desk"&&target.searchParams.get("desk")===here.searchParams.get("desk");
@@ -551,19 +553,19 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
  // The signed-in person's own staff record: name, department and position. The server read it with the session (state.person), so the bar is right in the
  // first picture and nothing in it is replaced. Only when the server had no answer in time is it read here (GET /api/hr/proxy/me/profile, the read of
  // "My profile"). Without a linked staff record the bar keeps the account's name, which for job sign-ins is only the job ("Doctor"), and the work area.
- const [ownRecord,setMe]=useState<{name:string|null;title:string|null;department:string|null}|null>(null);
+ const [ownRecord,setMe]=useState<{name:string|null;title:string|null;department:string|null;departmentFr?:string}|null>(null);
  const personRead=!!state.person,me=state.person??ownRecord;
  useEffect(()=>{
   if(personRead||!state.signedIn){setMe(null);return;}
   const control=new AbortController();
   fetch("/api/hr/proxy/me/profile",{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"},signal:control.signal})
    .then(res=>res.ok?res.json():null)
-   .then((body:{linked?:boolean;employment?:{givenName?:unknown;familyName?:unknown;positionTitle?:unknown;departmentName?:unknown}}|null)=>{
+   .then((body:{linked?:boolean;employment?:{givenName?:unknown;familyName?:unknown;positionTitle?:unknown;departmentName?:unknown;departmentNameFr?:unknown}}|null)=>{
     if(control.signal.aborted)return;
     const record=body?.linked?body.employment:undefined;
     const text=(value:unknown)=>typeof value==="string"&&value.trim()?value.trim():null;
     const name=record?[text(record.givenName),text(record.familyName)].filter(Boolean).join(" "):"";
-    setMe(record?{name:name||null,title:text(record.positionTitle),department:text(record.departmentName)}:null);
+    setMe(record?{name:name||null,title:text(record.positionTitle),department:text(record.departmentName),departmentFr:text(record.departmentNameFr)??undefined}:null);
    })
    .catch(()=>{if(!control.signal.aborted)setMe(null);});
   return()=>control.abort();
@@ -571,7 +573,7 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
  // Top bar: the hospital over the person's department (else the work area); the person's name over the job title of this sign-in's menu
  // (else their position), once, when the name already is the title.
  // A drawing that names the line under the hospital (cashier, billing officer, finance manager) shows its words; the hospital and seal stay the profile's.
- const place=drawn?.place?.[lang]??departmentName(me?.department??null,lang)??area;
+ const place=drawn?.place?.[lang]??(lang==="fr"&&me?.departmentFr||departmentName(me?.department??null,lang))??area;
  // drawnBar: the search and scan box of a drawing (pharmacy, laboratory). ownBar: the pharmacy drawing's own bar, the only one that really differs.
  const drawnBar=drawn?.bar??null,ownBar=drawnBar?.sideLogo?drawnBar:null;
  // The drawn words promise a patient search: a job whose service refuses it gets words for what the box does look in (its own lists, or pages).
@@ -739,8 +741,8 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
  };
  signOutRef.current=signOut;
  // Workforce / Platform switch: in the account menu.
- // PG-17: "Platform" is offered only to a person who can open a page of it (reports and documents, M28 and M31, are in the own menu of many jobs).
- const platformLink=shell==="platform"||workAreas.some(group=>group.id==="platform"&&group.modules.some(module=>!["M28","M31"].includes(module.id)));
+ // PG-17: "Platform" is offered only to a person for whom its page holds something; the other administration areas are in the menu and in "All my pages".
+ const platformLink=shell==="platform"||PLATFORM_HOME_AREAS.some(id=>canOpen(id));
  const spaces=<nav className={styles.spaces} aria-label={t.spaces}>
   <Link href={home} onClick={event=>navigateIntent(event,home)} aria-current={shell==="workforce"?"page":undefined}><Users size={20} aria-hidden="true"/>{t.workforce}</Link>
   {platformLink&&<Link href="/platform" onClick={event=>navigateIntent(event,"/platform")} aria-current={shell==="platform"?"page":undefined}><Settings size={20} aria-hidden="true"/>{t.platform}</Link>}

@@ -19,7 +19,7 @@ import {SidePanel} from "./SidePanel";
 import {useLab,rows,s,when,type Row} from "../lab-kit";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {plainCode,asCode} from "../lab-text";
-import {serverMessage} from "../../../lib/clinical/server-message";
+import {refusedMessage} from "../../../lib/clinical/server-message";
 import {useFacilityProfile,facilityToday} from "../../../lib/facility-profile";
 import {escalationWords} from "../../../lib/lab/row-words";
 import {nursingCall} from "../../../lib/nursing/client";
@@ -54,7 +54,7 @@ const TASK_KINDS:[string,string,string][]=[["BENCH","Bench work","Travail de pai
 const TASK_STATE:Record<string,[string,string]>={NOT_ASSIGNED:["Not assigned","Non attribuée"],ASSIGNED:["Assigned","Attribuée"],IN_PROGRESS:["In progress","En cours"],DONE:["Done","Terminée"],CANCELLED:["Cancelled","Annulée"]};
 /** Drawn: one list under the tabs, "Assign a task" above it at the right. onTasks gives the rows to the page, for the count on its tab. */
 function LabTasks({t,onTasks}:{t:LabPageText;onTasks:(tasks:Row[])=>void}){
- const {lang,get,post,busy,t:lt}=useLab();const fr=lang==="fr",i=fr?1:0;
+ const {lang,get,post,busy,t:lt,notSavedText}=useLab();const fr=lang==="fr",i=fr?1:0;
  const directory=useStaffDirectory();
  const [data,setData]=useState<Row|null>(null),[failed,setFailed]=useState(false),[form,setForm]=useState<{task:Row|null}|null>(null),[err,setErr]=useState("");
  const blank={what:"",kind:"BENCH",prio:"ROUTINE",due:"",who:"",note:""};
@@ -70,7 +70,7 @@ function LabTasks({t,onTasks}:{t:LabPageText;onTasks:(tasks:Row[])=>void}){
   const who=v.who?{assigneeId:v.who.toLowerCase()}:{},at=due?{dueAt:due}:{};
   const ok=task?await post("tasks/"+s(task.taskId)+"/assign",{expectedVersion:Number(task.version),...who,...at})
    :await post("tasks",{what:v.what.trim(),taskKind:v.kind,priority:v.prio,...who,...at,...(v.note.trim()?{note:v.note.trim()}:{})});
-  if(ok){setForm(null);void load();}else setErr(lt.notSaved);
+  if(ok){setForm(null);void load();}else setErr(notSavedText());
  };
  const step=async(r:Row,progress:string)=>{if(await post("tasks/"+s(r.taskId)+"/progress",{progress,expectedVersion:Number(r.version)}))void load();};
  const open=(r:Row|null)=>{setV({...blank,who:s(r?.assigneeId)});setErr("");setForm({task:r});};
@@ -136,7 +136,7 @@ export function Team({t}:{t:LabPageText}){
   if(!req.ok){setAssignErr(lt.checkFields);return;}
   setAssignErr("");setSaved(false);
   const r=await nursingCall("POST",req.route,{commandId:cmds.id("lab-create",req),...req.body});
-  if(!r.ok){setAssignErr(lt.notSaved+" "+serverMessage(r.error,lang));return;}
+  if(!r.ok){setAssignErr(refusedMessage(lt.notSaved+" ",r.error,lang));return;}
   cmds.done("lab-create",req);setSaved(true);setAssigning(false);void loadTasks();
  };
  const input=(id:string,label:string,value:string,onChange:(e:{target:{value:string}})=>void,extra:Record<string,unknown>={})=>
@@ -226,7 +226,7 @@ export function Team({t}:{t:LabPageText}){
   setChangeBusy(true);setChangeErr("");
   const r=await nursingCall("POST","tasks/"+s(changing.taskId).toLowerCase()+"/assign",{commandId:cmds.id("lab-reassign",intent),expectedVersion:Number(changing.version),assigneeId:newPerson.toLowerCase()});
   setChangeBusy(false);
-  if(!r.ok){setChangeErr(lt.notSaved+" "+serverMessage(r.error,lang));if(r.error==="version_conflict")void loadTasks();return;}
+  if(!r.ok){setChangeErr(refusedMessage(lt.notSaved+" ",r.error,lang));if(r.error==="version_conflict")void loadTasks();return;}
   cmds.done("lab-reassign",intent);setChanging(null);setSaved(true);void loadTasks();
  };
  /** One drawn task line: what, who (red while nobody has it), until when, state, and Assign or Change while the task is open. */
@@ -243,7 +243,7 @@ export function Team({t}:{t:LabPageText}){
   if(!draft){setShiftErr(t.teamNoDraft);return;}
   setShiftErr("");setShiftSaved(false);
   const r=await hrCall("POST","rosters/"+s(draft.id)+"/shifts",{body:{templateId:shiftTemplate,staffId:shiftStaff||null,date:shiftDate,overtime:false}});
-  if(!r.ok){setShiftErr(lt.notSaved+" "+serverMessage(r.code,lang));return;}
+  if(!r.ok){setShiftErr(refusedMessage(lt.notSaved+" ",r.code,lang));return;}
   setShiftSaved(true);setSettingShift(false);void loadRoster();
  };
  /** Sends the draft roster to the HR service for approval, after a confirmation. */
@@ -251,7 +251,7 @@ export function Team({t}:{t:LabPageText}){
   if(!draft)return;
   if(!await confirm({title:t.sendApproval,message:`${t.title.team}: ${when(draft.periodStart)} – ${when(draft.periodEnd)}`,confirmLabel:t.sendApproval,tone:"primary"}))return;
   const r=await hrCall("POST","rosters/"+s(draft.id)+"/submit",{body:{expectedVersion:Number(draft.version)}});
-  if(!r.ok){setShiftErr(lt.notSaved+" "+serverMessage(r.code,lang));return;}
+  if(!r.ok){setShiftErr(refusedMessage(lt.notSaved+" ",r.code,lang));return;}
   setShiftSaved(true);void loadRoster();
  };
  const technicians=useMemo(()=>{
@@ -380,14 +380,14 @@ export function Team({t}:{t:LabPageText}){
 
 /** Drawn row "Who may validate and release results" (lab.resultReleaseRoles, V1178). The service and the database enforce it. */
 function ReleaseRolesRow({t,version,onSaved,now}:{t:LabPageText;version:number;onSaved:()=>void;now:LabSettingsNow}){
- const {lang,post,busy,t:lt}=useLab();const fr=lang==="fr";
+ const {lang,post,busy,t:lt,notSavedText}=useLab();const fr=lang==="fr";
  const inForce=s((now as unknown as Row).resultReleaseRoles);
  const [open,setOpen]=useState(false),[role,setRole]=useState(inForce),[reason,setReason]=useState(""),[err,setErr]=useState("");
  const word=(r:string)=>r==="SUPERVISOR_ONLY"?(fr?"Responsable seulement":"Supervisor only"):fr?"Responsable et techniciens":"Supervisor and technicians";
  const save=async()=>{
   const code=asCode(reason);
   if(!/^[A-Z][A-Z0-9_]{2,63}$/.test(code)){setErr(t.setErrForm);return;}
-  if(await post("lab-settings",{statTurnaroundMinutes:now.statTurnaroundMinutes,qcStopOnFail:now.qcStopOnFail,resultReleaseRoles:role,reasonCode:code,version})){setOpen(false);setReason("");setErr("");onSaved();}else setErr(lt.notSaved);
+  if(await post("lab-settings",{statTurnaroundMinutes:now.statTurnaroundMinutes,qcStopOnFail:now.qcStopOnFail,resultReleaseRoles:role,reasonCode:code,version})){setOpen(false);setReason("");setErr("");onSaved();}else setErr(notSavedText());
  };
  if(!inForce)return null;
  return <div><DrawnRow c="1fr 150px 90px" children={[<><b>{fr?"Qui peut valider et publier les résultats":"Who may validate and release results"}</b><small>{fr?"Personne ne valide un résultat qu’il a saisi":"A person never validates a result they entered"}</small></>,

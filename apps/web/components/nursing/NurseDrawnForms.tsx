@@ -16,7 +16,7 @@ import {facilityDay} from "../../lib/facility-format";
 import {nursingCall} from "../../lib/nursing/client";
 import {uuidV4} from "../../lib/uuid";
 import {dayOfTime} from "../../lib/beds/ward-record";
-import {serverMessage} from "../../lib/clinical/server-message";
+import {serverMessage,refusedMessage} from "../../lib/clinical/server-message";
 import {facilityToday,showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {facilityInputToIso} from "../dashboards/kit";
 import {Check,FileBadge,Repeat} from "lucide-react";
@@ -55,7 +55,7 @@ export function ReportDeathButton({lang,patients}:{lang:L;patients:DeathPatient[
   const key=JSON.stringify([v.p,foundAt,v.o,v.c]);
   if(cmd.current?.key!==key)cmd.current={key,id:uuidV4()};
   const r=await nursingCall("POST","death-reports",{commandId:cmd.current.id,patientId:v.p.toLowerCase(),foundAt,observations:v.o,colleaguePresent:v.c});
-  if(!r.ok)return t.refused+serverMessage(r.error,lang);
+  if(!r.ok)return refusedMessage(t.refused,r.error,lang);
   cmd.current=null;setOpen(false);setSaid(t.sent);return null;
  };
  return <div className="cx-row end" data-nurse-report-death="">
@@ -104,7 +104,7 @@ export function AskSwapButton({lang}:{lang:L}){
   if(!mine)return t.noShift;
   const k=JSON.stringify([mine.id,v.sc]);if(key.current?.k!==k)key.current={k,id:newKey()};
   const r=await call("POST","roster-swaps",{key:key.current.id,body:{staffId:own,shiftId:mine.id,colleagueStaffId:v.sc,reason:t.title}});
-  if(!r.ok)return t.failed+serverMessage(r.code,lang);
+  if(!r.ok)return refusedMessage(t.failed,r.code,lang);
   key.current=null;setOpen(false);setSaid(t.sent);return null;
  };
  return <>

@@ -2,7 +2,7 @@
 /** Identifiers, contacts, addresses and aliases of a patient. An entry is retired with a reason, not erased. */
 import {SIGN_IN_AGAIN,useForgetOnNewPerson} from "../../lib/ui/forget-on-new-person";
 import {clientIntents,requestIntent,uuidV4} from "../../lib/uuid";
-import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
+import {stateLabel,refusedMessage} from "../../lib/clinical/server-message";
 import {containDialogFocus,focusDialogCancel} from "../../lib/ui/dialog";
 
 import {RefusalState} from "../app-shell/RefusalState";
@@ -76,7 +76,7 @@ export function PatientAttributesPanel({patientId,lang,editable,onGuardReady}:{p
   const body={...payload,commandId:commandId(route,payload)};pendingCommand.current=true;setBusy(true);setNotice("");
   try{const r=await bff<{attributeId:string;replay:boolean}>("registry","POST",route,{body});
    if(epoch!==generation.current||activePatient.current!==id)return false;
-   if(!r.ok){if(!rejected(r.status))setNotice(t.refused+serverMessage(r.error,lang));return false;}
+   if(!r.ok){if(!rejected(r.status))setNotice(refusedMessage(t.refused,r.error,lang));return false;}
    if(!r.data||!uuid.test(r.data.attributeId)||typeof r.data.replay!=="boolean"){setNotice(copy.unknown);return false;}
    const readback=await load();if(activePatient.current!==id||denied.current)return false;
    const saved=readback?.find(item=>item.attributeId===r.data.attributeId&&item.kind===f.kind&&(item.code??"")===(payload.code??"")&&Object.entries(payload).filter(([key])=>!["kind","code"].includes(key)).every(([key,value])=>item.fields[key]===value));
@@ -91,7 +91,7 @@ export function PatientAttributesPanel({patientId,lang,editable,onGuardReady}:{p
   const body={...payload,commandId:commandId(route,payload)};pendingCommand.current=true;setBusy(true);setNotice("");
   try{const r=await bff<{status:string;replay:boolean}>("registry","POST",route,{body});
    if(epoch!==generation.current||activePatient.current!==patient)return;
-   if(!r.ok){if(!rejected(r.status))setNotice(t.refused+serverMessage(r.error,lang));return;}
+   if(!r.ok){if(!rejected(r.status))setNotice(refusedMessage(t.refused,r.error,lang));return;}
    if(r.data?.status!=="RETIRED"||typeof r.data.replay!=="boolean"){setNotice(copy.unknown);return;}
    const readback=await load();if(activePatient.current!==patient||denied.current)return;
    if(!readback||readback.some(item=>item.attributeId===id)){setNotice(copy.unknown);return;}
@@ -162,7 +162,7 @@ export function AttributeCodeGovernance({lang}:{lang:Lang}){
   const plain={reasonCode:g.reasonCode,...body},intent=requestIntent("POST","registry/"+route,plain),commandId=clientIntents.id(intent);
   try{const r=await bff("registry","POST",route,{body:{commandId,...plain},idempotencyKey:commandId});
    clientIntents.settle(intent,r.status);
-   setNotice(r.ok?t.saved:t.refused+serverMessage(r.error,lang));if(r.ok)await load();
+   setNotice(r.ok?t.saved:refusedMessage(t.refused,r.error,lang));if(r.ok)await load();
   }finally{setBusy(false);}
  };
  return <div className={styles.panel} data-m01-code-governance="">

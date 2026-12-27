@@ -62,6 +62,16 @@ test("a stored copy prints its own foot, never the hospital's lines of today",as
  assert.doesNotMatch(paper(stored),/OF TODAY/);assert.equal(paper(stored).match(/Confidential: protected medical information\./g)?.length,1,"the stored line, once");
  assert.match(paper({...stored,record:undefined}),/FOOTER OF TODAY[\s\S]*LINE OF TODAY/,"any other paper keeps them");
 });
+test("a bill printed again keeps the image it was made with, not the logo and seal of today",async()=>{
+ const {layOut}=await import("../apps/web/components/print/print-engine.ts"),{STANDARD_PRINTING}=await import("../apps/web/components/print/print-settings.ts"),{letterheadModel}=await import("../apps/web/components/print/letterhead-model.ts");
+ const then="data:image/png;base64,T0xE",today=letterheadModel({values:{hospitalName:"H",logoMediaType:"image/png",logoBase64:"TkVX",sealMediaType:"image/png",sealBase64:"U0VBTA=="}},{},"en");
+ const images=src=>{const doc=storedCopyDoc(COPIES.invoice("en").replace('src="data:,"',`src="${src}"`),{paper:"A4"}),d=new JSDOM("<body><div></div></body>").window.document,root=d.querySelector("div");
+  layOut(d,root,{doc,lang:"en",settings:STANDARD_PRINTING,hospital:{...today,...doc.issuer},printedAt:"now"});
+  return [root.querySelector(".mc-lh-emblem").getAttribute("src"),root.querySelector(".mc-lh-wm img").getAttribute("src")];};
+ assert.deepEqual(images(then),[then,then]);
+ assert.deepEqual(images("data:,"),[today.emblem,today.seal],"a copy without an image prints as before");
+ assert.deepEqual(images("https://elsewhere.test/x.png"),[today.emblem,today.seal],"only an image the copy holds itself");
+});
 test("a page that is not a stored copy gives no paper",()=>{assert.equal(storedCopyDoc("<html><body>signed out</body></html>",{}),null);});
 test("billing has one way to print",()=>{
  const src=f=>readFileSync(new URL("../apps/web/components/billing-and-cashier/"+f,import.meta.url),"utf8");

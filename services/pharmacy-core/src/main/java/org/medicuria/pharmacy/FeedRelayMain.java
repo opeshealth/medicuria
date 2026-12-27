@@ -25,12 +25,19 @@ final class FeedRelayMain {
   try{return Files.readString(Path.of(need(n,f)),StandardCharsets.UTF_8).strip();}
   catch(java.io.IOException e){throw new IllegalStateException("relay_secret_unreadable_"+f);}
  }
+ /**
+  * Without these limits one connection that was being opened when the database stopped is waited for without end, and the pool never recovers. A value
+  * given in the address, or with the login, wins.
+  */
+ static void limits(com.zaxxer.hikari.HikariConfig h){
+  java.util.Map.of("loginTimeout","10","connectTimeout","10","socketTimeout","300","tcpKeepAlive","true").forEach(h.getDataSourceProperties()::putIfAbsent);
+ }
  private static FeedRelay.Connections db(JsonNode n,CellPlacements placements){
   String url=need(n,"jdbcUrl"),user=need(n,"username"),password=secret(n,"passwordFile");
   // Pooled (install setting MEDICURIA_M13_FEED_RELAY_DB_POOL_SIZE, default 2): every poll used to open a new connection. The relay sets its scope with
   // set_config(...,true), which ends with the transaction, and the pool rolls back and resets auto-commit on return.
   com.zaxxer.hikari.HikariConfig h=new com.zaxxer.hikari.HikariConfig();
-  h.setPoolName("m13-feed-relay");h.setJdbcUrl(url);h.setDataSourceProperties(placements.connect(user,password));
+  h.setPoolName("m13-feed-relay");h.setJdbcUrl(url);h.setDataSourceProperties(placements.connect(user,password));limits(h);
   int size=2;try{String raw=System.getenv("MEDICURIA_M13_FEED_RELAY_DB_POOL_SIZE");if(raw!=null&&!raw.isBlank())size=Math.max(1,Math.min(10,Integer.parseInt(raw.trim())));}catch(NumberFormatException ignored){/* default */}
   h.setMaximumPoolSize(size);h.setMinimumIdle(0);h.setConnectionTimeout(10_000);h.setIdleTimeout(300_000);h.setMaxLifetime(600_000);h.setKeepaliveTime(120_000);h.setInitializationFailTimeout(-1);
   com.zaxxer.hikari.HikariDataSource pool=new com.zaxxer.hikari.HikariDataSource(h);
@@ -82,7 +89,7 @@ final class FeedRelayMain {
      FeedRelay.Summary pass=relay.runOnce();
      System.out.println(json.writeValueAsString(pass));
      wait=FeedRelay.nextPollDelay(pass,wait,pollBase,idleMax);
-     health.moved(wait);
+     health.round(relay.stateKept(),wait);
      Thread.sleep(wait);
     }
     return 0;

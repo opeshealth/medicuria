@@ -27,7 +27,7 @@ import {WordIcon} from "../ui/WordIcon";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {facilityDay} from "../../lib/facility-format";
 import {facilityToday,showTime,useFacilityProfile} from "../../lib/facility-profile";
-import {serverMessage} from "../../lib/clinical/server-message";
+import {serverMessage,refusedWith} from "../../lib/clinical/server-message";
 import {uuidV4} from "../../lib/uuid";
 import {nursingCall} from "../../lib/nursing/client";
 import {medicationCall} from "../../lib/medication/client";
@@ -151,11 +151,11 @@ export function NurseDoctorOrders(){
    const can=nurseActions(x,null);
    if(can.accept){const inputs={task:id,version:x.version,k:"accept"};
     const a=await nursingCall("POST","tasks/"+id+"/accept",{commandId:cmds.id("accept",inputs),expectedVersion:Number(x.version)});
-    if(!a.ok){setToast(t.refused+refusal(a.error,L,serverMessage));if(a.error==="version_conflict")setTick(n=>n+1);return;}
+    if(!a.ok){setToast(refusedWith(t.refused,a.error,refusal(a.error,L,serverMessage)));if(a.error==="version_conflict")setTick(n=>n+1);return;}
     cmds.done("accept",inputs);x.version=typeof a.data.version==="number"?a.data.version:Number(x.version)+1;x.acceptedBy=a.data.acceptedBy??x.acceptedBy;}
    const inputs={task:id,version:x.version};
    const p=await nursingCall("POST","tasks/"+id+"/perform",{commandId:cmds.id("perform",inputs),expectedVersion:Number(x.version)});
-   if(!p.ok){setToast(t.refused+refusal(p.error,L,serverMessage));if(p.error==="version_conflict")setTick(n=>n+1);return;}
+   if(!p.ok){setToast(refusedWith(t.refused,p.error,refusal(p.error,L,serverMessage)));if(p.error==="version_conflict")setTick(n=>n+1);return;}
    cmds.done("perform",inputs);setFinished(f=>[...f,{...r,state:"done",note:new Date().toISOString()}]);say(t.doneOk);setTick(n=>n+1);
   }finally{setBusy("");}
  }
@@ -178,7 +178,7 @@ export function NurseDoctorOrders(){
   setBusy(r.key);setToast("");
   try{
    const n=await nursingCall("POST","tasks/"+id+"/not-done",{commandId:cmds.id("not-done",inputs),expectedVersion:Number(x.version),reasonCode:why.reason,...(details?{note:details}:{})});
-   if(!n.ok){setToast(t.refused+refusal(n.error,L,serverMessage));if(n.error==="version_conflict")setTick(k=>k+1);return;}
+   if(!n.ok){setToast(refusedWith(t.refused,n.error,refusal(n.error,L,serverMessage)));if(n.error==="version_conflict")setTick(k=>k+1);return;}
    cmds.done("not-done",inputs);const label=WHY_NOT.find(w=>w.code===why.reason)?.[L]??why.reason;
    setFinished(f=>[...f,{...r,state:"notDone",note:label}]);setWhy(null);setBad("");say(t.notDoneOk);setTick(k=>k+1);
   }finally{setBusy("");}

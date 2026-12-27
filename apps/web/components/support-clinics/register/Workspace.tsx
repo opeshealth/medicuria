@@ -288,6 +288,8 @@ function RegisterScreen(p:WorkspaceProps&{id:string;lang:Lang;w:Words}){
  const recordPreview=(r:Row)=>preview.open({title:pick(scr.n,lang)+" · "+refOf(r,lang),sections:[
   {heading:w.details,rows:scr.f.map((f,i)=>[lang==="fr"?f.fr:f.en,i===0?titleOf(r):cell(f,r)] as [string,string])},
   {heading:w.state,rows:[[w.state,stateName(r.state)]]},
+  // A paper whose further parts were not read says so: a blocked machine must not look free of blocks.
+  ...(conn?.parts&&!parts?[{heading:w.file,rows:[["",w.partsUnread] as [string,string]]}]:[]),
   ...(parts??[]).map(x=>({heading:pick(x.title,lang),rows:[...(x.note?[["",pick(x.note,lang)] as [string,string]]:[]),...(x.rows?x.rows.map(([k,v])=>[pick(k,lang),lg(v,lang)] as [string,string]):x.table?.rows.length
    ?x.table.rows.map(c=>[lg(c[0],lang)||"-",c.slice(1).map((v,i)=>v?pick(x.table!.columns[i+1],lang)+": "+lg(v,lang):"").filter(Boolean).join(" · ")] as [string,string]):[[pick(x.title,lang),x.none?pick(x.none,lang):""] as [string,string]])]})),
   ...(history&&history.length?[{heading:w.history,rows:history.map(l=>[[showTime(l.at),lg(l.by,lang)].filter(Boolean).join(" · "),lg(l.what,lang)+(l.note?" : "+l.note:"")] as [string,string])}]:[])]});

@@ -13,6 +13,7 @@ import {DrawnDialog,FormDialog} from "../drawn-work/DrawnKit";
 import {useFacilityProfile} from "../../lib/facility-profile";
 import {archiveChange} from "../../lib/facility-configuration/medicine-settings";
 import {imaging} from "../../lib/imaging/client";
+import {useMayChange} from "../../lib/app-shell/viewer-access";
 import {refusalText,useImagingPost} from "./ImagingDrawnForms";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {MODALITY,PRIORITY,STATUS,imagingHref,modOf,type Drawn,type Pri} from "./imaging-drawn-text";
@@ -138,7 +139,7 @@ export const WORKFLOW_RULES:{key:string;label:W;def:boolean}[]=[
  {key:"m12.acquisition.machineRequired",label:["The machine used is named when a scan is recorded","L’appareil utilisé est indiqué lors de l’enregistrement d’un examen"],def:false},
 ];
 export function SettingsExtras({lang,values}:{lang:Lang;values?:{[k:string]:unknown}}){
- const [edit,setEdit]=useState(false);
+ const [edit,setEdit]=useState(false),mayChange=useMayChange("imaging:config-approve");
  // V870: the rules are stored on the imaging settings version and changed in the settings form below; shown here as read.
  const short=(k:string)=>k.replace(/^m12\.\w+\./,"");
  const live=values&&WORKFLOW_RULES.every(r=>typeof values[short(r.key)]==="boolean");
@@ -146,7 +147,7 @@ export function SettingsExtras({lang,values}:{lang:Lang;values?:{[k:string]:unkn
  return <>
   <Card id="set-rules" icon={Settings} title={pick(lang,["Workflow rules","Règles de circuit"])}>
    {WORKFLOW_RULES.map(r=><label key={r.key} className="chk"><input type="checkbox" checked={live?!!values![short(r.key)]:r.def} disabled aria-disabled="true" readOnly/> <span>{pick(lang,r.label)}</span></label>)}
-   <Line>{live?pick(lang,["Change them in the settings form below; every change is audited. A verified report is never edited, whatever the settings say.","Modifiez-les dans le formulaire de réglages ci-dessous ; chaque changement est tracé. Un compte rendu validé n’est jamais modifié, quels que soient les réglages."]):nc(lang,why)}</Line></Card>
+   <Line>{live&&!mayChange?pick(lang,["Shown as they are in force; every change is audited. A verified report is never edited, whatever the settings say.","Affichées telles qu’en vigueur ; chaque changement est tracé. Un compte rendu validé n’est jamais modifié, quels que soient les réglages."]):live?pick(lang,["Change them in the settings form below; every change is audited. A verified report is never edited, whatever the settings say.","Modifiez-les dans le formulaire de réglages ci-dessous ; chaque changement est tracé. Un compte rendu validé n’est jamais modifié, quels que soient les réglages."]):nc(lang,why)}</Line></Card>
   <div className="row">
    <button type="button" className="button-secondary b" onClick={()=>setEdit(true)}><Pencil aria-hidden="true"/><span>{pick(lang,["Edit connection","Modifier la connexion"])}</span></button>
    <DrawnBtn lang={lang} label={["Send worklist to scanners","Envoyer la liste de travail aux scanners"]} icon={Send} href={screenPath("M12-S05")+"?view=settings"}/>

@@ -46,10 +46,16 @@ public final class PooledDataSource {
  }
  /** One pool with bounded waits. */
  private static DataSource create(String name,String url,Properties connect,int size,int minIdle){
+  return new HikariDataSource(config(name,url,connect,size,minIdle));
+ }
+ static HikariConfig config(String name,String url,Properties connect,int size,int minIdle){
   HikariConfig c=new HikariConfig();
   c.setPoolName(name);
   c.setJdbcUrl(url);
   c.setDataSourceProperties(connect);
+  // Without these limits one connection that was being opened when the database stopped is waited for without end, and the pool never recovers. A value
+  // in the address or in connect wins. The outbox listener waits 10 seconds at a time under its own limit, so socketTimeout never cuts it.
+  Map.of("loginTimeout","10","connectTimeout","10","socketTimeout","300","tcpKeepAlive","true").forEach(c.getDataSourceProperties()::putIfAbsent);
   c.setMaximumPoolSize(size);
   c.setMinimumIdle(Math.min(minIdle,size));
   c.setConnectionTimeout(10_000);   // same bound as the former DriverManager login timeout
@@ -58,6 +64,6 @@ public final class PooledDataSource {
   c.setMaxLifetime(600_000);         // recycle regularly so a failover never leaves long-lived connections on an old leader
   c.setKeepaliveTime(60_000);
   c.setInitializationFailTimeout(-1); // start even while the database leader is changing; requests then fail closed as before
-  return new HikariDataSource(c);
+  return c;
  }
 }

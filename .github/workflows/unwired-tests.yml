@@ -47,7 +47,7 @@ jobs:
         run: |
           node --test             tests/idle_lock_keeps_work.test.mjs tests/session_state.test.mjs tests/pharmacy_selling_unit.test.mjs tests/pharmacy_medicines_list_access.test.mjs tests/stock_recall_and_receiving.test.mjs tests/pharmacy_technician_dispensing.test.mjs tests/pharmacy_release_acknowledgements.test.mjs tests/adt_commands_bff.test.mjs \
             tests/app_shell_web.test.mjs tests/pharmacy_witness_pin.test.mjs tests/pharmacy_dose_line.test.mjs tests/prescribe_again.test.mjs tests/triage_limit_reminder.test.mjs tests/steady_reads.test.mjs tests/first_day_setup.test.mjs tests/rule_package_approval_setting.test.mjs \
-            tests/clinical_bff_csrf.test.mjs tests/unread_results_and_open_orders.test.mjs tests/results_reach_doctor.test.mjs tests/modules_say_the_same.test.mjs tests/staff_words_same_everywhere.test.mjs tests/lab_part_results_reach_doctor.test.mjs \
+            tests/clinical_bff_csrf.test.mjs tests/unread_results_and_open_orders.test.mjs tests/results_reach_doctor.test.mjs tests/modules_say_the_same.test.mjs tests/staff_words_same_everywhere.test.mjs tests/hr_staff_card_issue.test.mjs tests/lab_part_results_reach_doctor.test.mjs \
             tests/clinical_admission_same_origin.test.mjs \
             tests/patient_facts_agree_between_modules.test.mjs \
             tests/dark_theme_preview_gate.test.mjs \
@@ -94,7 +94,7 @@ jobs:
             tests/consultation_admin_web.test.mjs \
             tests/diet_order_allergies.test.mjs tests/hr_and_accounts_one_press.test.mjs tests/one_press_doctor.test.mjs tests/one_press_lab_imaging_blood.test.mjs \
             tests/one_press_support.test.mjs tests/one_press_support_steps.test.mjs tests/one_press_wards.test.mjs tests/nurse_handover_withdraw.test.mjs tests/usual_lists_new_hospital.test.mjs tests/support_known_values.test.mjs \
-            tests/reception_one_press.test.mjs tests/triage_one_press.test.mjs tests/ward_walk_repairs.test.mjs \
+            tests/reception_one_press.test.mjs tests/triage_one_press.test.mjs tests/ward_walk_repairs.test.mjs tests/save_answer_lost.test.mjs \
             tests/access_request_notice_link.test.mjs tests/beds_nothing_carried_over.test.mjs tests/blood_bedside_and_retries.test.mjs tests/document_draft_steps.test.mjs tests/follow_up_drawer_phone.test.mjs \
             tests/blood_first_rules.test.mjs tests/imaging_booking_and_names.test.mjs tests/m18_one_person_opens.test.mjs tests/referral_consent_choice.test.mjs tests/staff_names_and_added_rights.test.mjs \
             tests/m24_hr_forms.test.mjs tests/nurse_handover_carry_over.test.mjs tests/theatre_forms_time_and_refusal.test.mjs tests/ward_record_save_again.test.mjs \
@@ -246,7 +246,7 @@ jobs:
             tests/triage_stations.test.mjs \
             tests/waiting_for_triage.test.mjs \
             tests/registration_triage_workflow.test.mjs apps/web/lib/emergency-case-events.test.mjs \
-            tests/ui_audit_v2_css_guards.test.mjs tests/dashboard_open_points.test.mjs tests/nurse_shift_end.test.mjs tests/one_colour_list.test.mjs
+            tests/ui_audit_v2_css_guards.test.mjs tests/dashboard_open_points.test.mjs tests/maternity_imaging_stale_rows.test.mjs tests/nurse_shift_end.test.mjs tests/one_colour_list.test.mjs
       - name: Node contract tests wired 2026-12-19 (drawn pages, source and static checks, each run locally first)
         run: |
           node --test \
@@ -286,6 +286,7 @@ jobs:
             tests/nurse_drawn_tasks.test.mjs \
             tests/nurse_enable_controls.test.mjs \
             tests/nurse_medication_round.test.mjs \
+            tests/doses_not_given_are_named.test.mjs \
             tests/nurse_total_replacement_2.test.mjs \
             tests/nurse_total_replacement_3.test.mjs \
             tests/oidc_session_epoch.test.mjs \
@@ -377,6 +378,7 @@ jobs:
         run: |
           node --test \
             tests/doctor_result_report.test.mjs \
+            tests/verified_report_paper.test.mjs \
             tests/equipment_whole_file.test.mjs \
             tests/office_reports.test.mjs \
             tests/one_print_engine.test.mjs \

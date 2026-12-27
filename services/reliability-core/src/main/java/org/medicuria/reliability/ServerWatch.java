@@ -116,7 +116,7 @@ public class ServerWatch {
 
  /** A finding when too many of the database connections are in use. */
  private List<Finding> connections(Actor a,long warnPct){
-  var r=db.scoped(a,()->db.rows("SELECT (SELECT count(*) FROM pg_stat_activity) AS used,current_setting('max_connections')::int AS most").getFirst());
+  var r=db.scoped(a,()->db.rows("SELECT ("+ServerHealth.CONNECTIONS_IN_USE+") AS used,current_setting('max_connections')::int AS most").getFirst());
   long used=((Number)r.get("used")).longValue(),most=((Number)r.get("most")).longValue();
   return used*100<most*warnPct?List.of():List.of(new Finding("connections","More than "+warnPct+" % of the database connections are in use / Plus de "+warnPct+" % des connexions à la base sont utilisées"));
  }

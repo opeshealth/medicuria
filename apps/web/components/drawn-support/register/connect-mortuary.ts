@@ -5,6 +5,7 @@
  *   custody_move_second_person); a second person authorises or refuses a release (the service and the database refuse the asker and the checker). A handover is recorded only against an authorised release (REL-…), once.
  * - the evidence-based mortuary cases (V005-V211, /M27/cases), shown read-only alongside; their steps stay on the working screen.
  */
+import {answerCode} from "../../../lib/answer-lost";
 import {b,day as utcDay,getRows,short,str,upper} from "./connect-util";
 import {clientIntents,requestIntent} from "../../../lib/uuid";
 import {currencyCodeNow} from "../../../lib/facility-currency";
@@ -16,6 +17,8 @@ import {facilityDayText,stateWords} from "./record-words";
 import type {ActFn,ActResult,Bi,Choices,Connectors,Field,Input,ReadResult,RegRow} from "./types";
 
 const PROXY="/api/operations/proxy/M27/";
+/** The code of a save: when its answer was lost it may be saved, and the page must not say "Not saved" (lib/answer-lost.ts). */
+const lost=(code:string)=>answerCode("operations","POST","",code);
 const CASES=PROXY+"cases?limit=100";
 const WHY:Bi=b("this row is an evidence-based mortuary case: its steps are signed by independently issued evidence on the working screen.",
  "cette ligne est un dossier de morgue fondé sur des preuves : ses étapes sont signées par des preuves délivrées, à l’écran de travail.");
@@ -38,8 +41,8 @@ async function send(route:string,body:Rec):Promise<ActResult>{
   clientIntents.settle(intent,res.status);
   if(res.ok)return {ok:true};
   let code="request_failed";try{const v=await res.json();if(v&&typeof v.error==="string")code=v.error;}catch{/* refusal with no body */}
-  return {ok:false,error:code,status:res.status};
- }catch{return {ok:false,error:"operations_unavailable",status:0};}
+  return {ok:false,error:lost(code),status:res.status};
+ }catch{return {ok:false,error:lost("operations_unavailable"),status:0};}
 }
 const isReg=(row:RegRow)=>!!row.raw&&typeof row.raw==="object"&&"recordRef" in (row.raw as Rec);
 /** One step of a drawn mortuary register. A case of the older workflow is refused here, because its steps belong to the working screen. */
@@ -166,9 +169,9 @@ const receive:ActFn=async(row,input,ctx)=>{
   const res=await fetch(PROXY+"registers",{method:"POST",credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json","Content-Type":"application/json","x-synq-ops-csrf":csrf()},
    body:JSON.stringify({commandId:str(x.confirmationId),kind:"INTAKE",fields})});
   const v=await res.json() as Rec;
-  if(!res.ok)return {ok:false,error:str(v.error)||"request_failed",status:res.status};
+  if(!res.ok)return {ok:false,error:lost(str(v.error)||"request_failed"),status:res.status};
   made=v;
- }catch{return {ok:false,error:"operations_unavailable",status:0};}
+ }catch{return {ok:false,error:lost("operations_unavailable"),status:0};}
  if(upper(made.status)==="DONE")return {ok:true};
  return send("registers/"+str(made.recordId)+"/step",{expectedVersion:Number(made.version),action:"RECEIVE",reason:null});
 };

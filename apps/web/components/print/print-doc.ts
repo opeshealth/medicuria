@@ -85,8 +85,8 @@ export type PrintDoc={
  /** When it was printed, for a copy the service keeps: already in hospital time. */printedAt?:string|null;
  /** A stored copy: its words are in this language only, and the paper opens in it. */
  lang?:PaperLang;
- /** A stored copy: the hospital's name, address and numbers as they stood when it was made. They replace today's. */
- issuer?:Partial<Pick<LetterheadModel,"name"|"altName"|"address"|"phone"|"email"|"taxNumber"|"licenceNumber">>;
+ /** A stored copy: the hospital's name, address, numbers and image (logo or seal) as they stood when it was made. They replace today's. */
+ issuer?:Partial<Pick<LetterheadModel,"name"|"altName"|"address"|"phone"|"email"|"taxNumber"|"licenceNumber"|"emblem"|"seal">>;
  /** More lines in the footer: a legal notice, the number and code of a stored copy to type. */
  footLines?:string[];
  /** A paper without any patient that leaves the hospital (an order to a supplier): no line about medical information. Its print is recorded and carries its code all the same. */

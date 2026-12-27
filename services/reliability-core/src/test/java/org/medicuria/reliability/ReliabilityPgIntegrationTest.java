@@ -69,6 +69,15 @@ class ReliabilityPgIntegrationTest {
 
  // ------------------------------------------------------------------ service interruptions (V209)
  InterruptionService irq;
+ /** The warning about connections counts what the limit counts: the people and services connected, never the server's own processes. */
+ @Test void onlyRealConnectionsCountAgainstTheLimit()throws Exception{
+  String all="SELECT count(*) FROM pg_stat_activity",own=" WHERE backend_type<>'client backend'";
+  assertTrue(admin.queryForObject(all+own,Long.class)>0);
+  try(var held=runtimeDs.getConnection();var s=held.createStatement();var r=s.executeQuery(ServerHealth.CONNECTIONS_IN_USE)){
+   r.next();long used=r.getLong(1);
+   assertTrue(used>=1&&used<admin.queryForObject(all,Long.class),"used "+used);
+  }
+ }
  @Test void interruptionDeclareRestoreCloseIsAuditedIdempotentAndForwardOnly(){
   var declare=new InterruptionService.InterruptionDeclare("Lab system","Ward charts open offline","Paper lab request forms; enter results after restore",clock.instant().minusSeconds(600).toString());
   UUID cmd=k();

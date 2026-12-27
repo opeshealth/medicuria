@@ -14,7 +14,8 @@ import {uuidV4} from "../../lib/uuid";
 import {allergyCall} from "../../lib/allergies/client";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import {saveToldAllergies,toldAllergies} from "../../lib/imaging/arrival-allergy.mjs";
-import {mayRead} from "../../lib/app-shell/viewer-access";
+import {allergyLeft} from "./AllergyLeftNotice";
+import {mayRead,useMayChange} from "../../lib/app-shell/viewer-access";
 import {findingWords,type FindingLike} from "../../lib/imaging/finding-state.mjs";
 import {imagingMessage} from "../../lib/imaging/messages";
 import {departmentDateTime} from "../../lib/imaging/date-format";
@@ -62,7 +63,7 @@ function Field({label,hint,children}:{label:string;hint?:string;children:ReactNo
  return <label className={fcss.field}><span>{label}</span>{children}{hint&&<small>{hint}</small>}</label>;
 }
 function CheckField({label,checked,onChange}:{label:string;checked:boolean;onChange:(v:boolean)=>void}){
- return <span className={fcss.check}><input type="checkbox" checked={checked} onChange={e=>onChange(e.target.checked)}/><span>{label}</span></span>;
+ return <label className={cx("chk",fcss.check)}><input type="checkbox" checked={checked} onChange={e=>onChange(e.target.checked)}/><span>{label}</span></label>;
 }
 const DEC=/^[0-9]{1,8}([.][0-9]{1,4})?$/;
 const decOk=(v:string)=>DEC.test(v.trim().replace(",","."));
@@ -152,8 +153,7 @@ export function CheckInForm({requestId,payment,expectedVersion,lang,t,onDone}:{r
  </form>;
 }
 /** The safety questions, asked again when the patient is here. "Ask the radiologist" holds the patient: nobody scans before the answer. */
-export function SafetyQuestionsForm({requestId,patientId,expectedVersion,lang,t,onDone,onAllergyMissing}:{requestId:string;patientId:string;expectedVersion:number;lang:Lang;t:ImagingText;onDone:()=>void;
- /** The allergies told here that are NOT on the patient's allergy record: the page says so, because this form closes with the answer. */onAllergyMissing:(patientId:string,what:string[])=>void}){
+export function SafetyQuestionsForm({requestId,patientId,expectedVersion,lang,t,onDone}:{requestId:string;patientId:string;expectedVersion:number;lang:Lang;t:ImagingText;onDone:()=>void}){
  const known=usePatientAllergyStatus(patientId,lang),[medicines,setMedicines]=useState("");
  const post=useImagingPost(),[a,setA]=useState<SafetyAnswers>(NO_ANSWERS),[busy,setBusy]=useState(false),[notice,setNotice]=useState<Notice>(null);
  const fr=lang==="fr",no=["No",fr?"Non":"No"],yes=["Yes",fr?"Oui":"Yes"];
@@ -176,7 +176,8 @@ export function SafetyQuestionsForm({requestId,patientId,expectedVersion,lang,t,
   setNotice({kind:"ok",text:t.saved});
   // PATIENT SAFETY: the doctor and the medicine checks read the allergy record, not these answers.
   const told=toldAllergies(a,medicines,known.status==="present"?known.summary:"",lang);
-  void saveToldAllergies({patientId,substances:told.save,newId:uuidV4,call:allergyCall}).then(missing=>{const left=[...missing,...told.ask];if(left.length)onAllergyMissing(patientId,left);});
+  // What does not reach the record is said on every imaging page (AllergyLeftNotice): this form closes, and the person may leave, before the save answers.
+  void allergyLeft.follow(patientId,saveToldAllergies({patientId,substances:told.save,newId:uuidV4,call:allergyCall}),told.ask,told.save);
   onDone();
  };
  return <form className={fcss.form} onSubmit={e=>void submit(e)}>
@@ -553,6 +554,8 @@ export type ImagingSettingsLike={ackMinutes:number;escalateToRoleCode:string|nul
 /** The four drawn workflow rules (V870), stored on the same settings version. */
 export type WorkflowRuleValues={riskyScreeningSecondPerson:boolean;onlyOrderingDoctorAcknowledges:boolean;paymentBeforeScan:boolean;sonographerPreliminaryReports:boolean;scanAfterArrival:boolean;arrivalQuestionsRequired:boolean;machineRequired:boolean};
 export const WORKFLOW_RULE_KEYS=["riskyScreeningSecondPerson","onlyOrderingDoctorAcknowledges","paymentBeforeScan","sonographerPreliminaryReports","scanAfterArrival","arrivalQuestionsRequired","machineRequired"] as const;
+/** Said above the rules to a reader who may not change them. */
+const RULES_READ_ONLY:Record<Lang,string>={en:"Your job reads these rules. The head of radiology or an administrator changes them.",fr:"Votre poste lit ces règles. Le responsable de l’imagerie ou un administrateur les modifie."};
 /** Date formats offered: each is shown with today's date. */
 const DATE_LOCALES=["fr-FR","en-GB","en-US","fr-CA"];
 const WORKFLOW_RULE_WORDS:Record<keyof WorkflowRuleValues,[string,string]>={
@@ -563,7 +566,9 @@ const WORKFLOW_RULE_WORDS:Record<keyof WorkflowRuleValues,[string,string]>={
  scanAfterArrival:["The scanning queue lists a patient only after check-in","La file d’examen n’affiche un patient qu’après son arrivée enregistrée"],
  arrivalQuestionsRequired:["No scan before the safety questions are asked at arrival (off: the screen warns)","Pas d’examen avant les questions de sécurité à l’arrivée (sinon l’écran avertit)"],
  machineRequired:["The machine used must be named when a scan is recorded","L’appareil utilisé doit être indiqué lors de l’enregistrement d’un examen"]};
-/** Imaging rules of the hospital, saved with a reason. Rules the service did not send are left out, so that nothing is reset by a save. */
+/** The right that saves the imaging rules (registers/facility-settings.d/imaging-workflow.json). */
+export const IMAGING_RULES_RIGHT="imaging:config-approve";
+/** Imaging rules of the hospital, saved with a reason. Who may not change them reads the same values, with the reason, and no Save button. Rules the service did not send are left out, so that nothing is reset by a save. */
 export function SettingsForm({initial,lang,t,onDone}:{initial:ImagingSettingsLike;lang:Lang;t:ImagingText;onDone:()=>void}){
  const post=useImagingPost(),[ack,setAck]=useState(String(initial.ackMinutes)),[role,setRole]=useState(initial.escalateToRoleCode??""),
   [vetting,setVetting]=useState(initial.vettingRequired),[words,setWords]=useState(""),[busy,setBusy]=useState(false),[notice,setNotice]=useState<Notice>(null);
@@ -572,9 +577,9 @@ export function SettingsForm({initial,lang,t,onDone}:{initial:ImagingSettingsLik
  const [rules,setRules]=useState<WorkflowRuleValues>({riskyScreeningSecondPerson:initial.riskyScreeningSecondPerson??false,onlyOrderingDoctorAcknowledges:initial.onlyOrderingDoctorAcknowledges??false,
   paymentBeforeScan:initial.paymentBeforeScan??true,sonographerPreliminaryReports:initial.sonographerPreliminaryReports??true,scanAfterArrival:initial.scanAfterArrival??true,arrivalQuestionsRequired:initial.arrivalQuestionsRequired??false,machineRequired:initial.machineRequired??false}),
   [dateLocale,setDateLocale]=useState(initial.dateLocale??""),[unreported,setUnreported]=useState(String(initial.unreportedAlertMinutes??60)),[back,setBack]=useState(String(initial.unreportedLookBackDays??1));
- const code=reasonCode(words);
+ const code=reasonCode(words),mayChange=useMayChange(IMAGING_RULES_RIGHT);
  const submit=async(e:FormEvent)=>{
-  e.preventDefault();if(busy)return;
+  e.preventDefault();if(busy||!mayChange)return;
   const minutes=Number(ack),roleTrim=role.trim().toUpperCase(),wait=Number(unreported),days=Number(back);
   if(!Number.isInteger(days)||days<1||days>30||!unreported.trim()||!Number.isInteger(wait)||wait<0||wait>1440||!Number.isInteger(minutes)||minutes<1||minutes>1440||(roleTrim&&!/^[A-Z][A-Z0-9_]{1,63}$/.test(roleTrim))||!reasonRe.test(code)){setNotice({kind:"err",text:t.invalidForm});return;}
   setBusy(true);setNotice(null);
@@ -585,6 +590,8 @@ export function SettingsForm({initial,lang,t,onDone}:{initial:ImagingSettingsLik
  };
  return <form className={fcss.form} onSubmit={e=>void submit(e)}>
   <h3>{t.workflowRules}</h3>
+  {!mayChange&&<p className={fcss.notice} role="note">{RULES_READ_ONLY[lang]}</p>}
+  <fieldset className={fcss.row2} disabled={!mayChange}>
   <div className={fcss.row2}>
    <Field label={t.ackMinutes}><input className={fcss.input} type="number" min={1} max={1440} value={ack} onChange={e=>setAck(e.target.value)} required/></Field>
    <Field label={t.escalateRole}><input className={fcss.input} value={role} maxLength={64} onChange={e=>setRole(e.target.value)}/></Field>
@@ -596,9 +603,10 @@ export function SettingsForm({initial,lang,t,onDone}:{initial:ImagingSettingsLik
   {hasRules&&initial.dateLocale!==undefined&&<Field label={lang==="fr"?"Format des dates des écrans d’imagerie":"Date format of imaging screens"}><select className={fcss.input} value={dateLocale} onChange={e=>setDateLocale(e.target.value)}>
    <option value="">{lang==="fr"?"Comme le reste de l’hôpital":"As in the rest of the hospital"}</option>
    {[...new Set([...DATE_LOCALES,...(initial.dateLocale?[initial.dateLocale]:[])])].map(x=><option key={x} value={x}>{x} · {departmentDateTime(new Date(),x,facilityZone())}</option>)}</select></Field>}
-  <Field label={t.settingsReason} hint={t.wordsHint}><input className={fcss.input} value={words} onChange={e=>setWords(e.target.value)} required/></Field>
+  </fieldset>
+  {mayChange&&<Field label={t.settingsReason} hint={t.wordsHint}><input className={fcss.input} value={words} onChange={e=>setWords(e.target.value)} required/></Field>}
   <NoticeBox notice={notice}/>
-  <button type="submit" className={cx("button-primary",css.btn)} disabled={busy}><Save aria-hidden="true"/>{t.saveSettings}</button>
+  {mayChange&&<button type="submit" className={cx("button-primary",css.btn)} disabled={busy}><Save aria-hidden="true"/>{t.saveSettings}</button>}
  </form>;
 }
 

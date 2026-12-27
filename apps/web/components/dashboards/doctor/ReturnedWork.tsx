@@ -14,7 +14,7 @@ import {parseBloodAsked,parseLabOrdered,parseOpenQuestions,parseOrderQuestions,p
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
 import {imaging} from "../../../lib/imaging/client";
 import {intentIds} from "../../../lib/uuid";
-import {serverMessage,stateLabel} from "../../../lib/clinical/server-message";
+import {stateLabel,refusedMessage} from "../../../lib/clinical/server-message";
 import {showTime} from "../../../lib/facility-profile";
 import {useCurrentStaff} from "../../app-shell/CurrentStaff";
 import {PatientTaskLink} from "../../encounters/PatientTaskLink";
@@ -149,7 +149,7 @@ function ReturnedDrawer({item:r,lang,name,what,onClose,onDone}:{item:Returned;la
   ids.settle(intent,out.status);
   setBusy(false);
   if(out.ok){onDone();onClose();return;}
-  setMsg(out.status===0||out.status>=500?t.noReply:t.refused+serverMessage(out.error,lang));
+  setMsg(out.status===0||out.status>=500?t.noReply:refusedMessage(t.refused,out.error,lang));
  };
  /** Sends one imaging step with the command id that `send` keeps for these words and this request, so a retry is the same command. */
  const post=(route:string,body:Record<string,unknown>)=>send(route+JSON.stringify(body),async commandId=>{

@@ -57,7 +57,7 @@ export function TheatreRegisters(){
  const cycleRows=cyclesIn.map(c=>[c.code,c.sterilizerName,c.programme,showTime(c.startedAt),String(c.setIds.length),c.indicator==="PASS"?w("Pass"):c.indicator==="FAIL"?w("Fail"):"—",cycleWord(c.state)]);
  const ref=(v?:string)=>v?patientLabel(identities[v],l):"—";
  /** The registers print the chosen period; the theatre list prints the open cases as they are now. */
- const printPaper=(paper:"list"|"cycles"|"implants"|"incidents"|"operations")=>paper==="operations"?printNurseList(w("Operation register"),[w("Time"),w("Patient"),w("Procedure"),why("Side","Côté"),why("Priority","Priorité"),w("Room"),w("State")],opRows(),l,{period:period.words})
+ const printPaper=(paper:"list"|"cycles"|"implants"|"incidents"|"operations")=>paper==="operations"?printNurseList(w("Operation register"),[w("Time"),w("Patient"),w("Procedure"),why("Side","Côté"),why("Priority","Priorité"),w("Room"),w("State")],opRows(),l,{period:period.words,...(opsRead==="failed"?{warnings:[why("Not every operation could be read. This register is not complete.","Toutes les interventions n’ont pas pu être lues. Ce registre n’est pas complet.")]}:{})})
   :paper==="implants"?printNurseList(w("Implant register"),[w("Time"),w("Patient"),w("Procedure"),w("Implant"),w("Lot or serial number")],
    implantsIn.map(i=>[showTime(i.recordedAt),ref(i.patientRef),proc(i.procedureCode??""),i.description+(i.corrected?" ("+why("corrected","corrigé")+")":""),i.lotOrSerial]),l,{period:period.words})
   :paper==="incidents"?printNurseList(w("Incident register"),[w("Time"),w("Patient"),w("Procedure"),w("Kind"),w("What happened and what was done")],
@@ -98,7 +98,7 @@ export function TheatreRegisters(){
    <Card id="tr-docs" title={w("Documents")}>
     <div className="cx-row">
      <button type="button" className="button-secondary b" onClick={()=>printPaper("list")}><Printer aria-hidden="true"/><span>{w("Theatre list")}</span></button>
-     <button type="button" className="button-secondary b" onClick={()=>printPaper("operations")}><Printer aria-hidden="true"/><span>{w("Operation register")}</span></button>
+     <button type="button" className="button-secondary b" disabled={opsRead==="loading"} onClick={()=>printPaper("operations")}><Printer aria-hidden="true"/><span>{w("Operation register")}</span></button>
      <button type="button" className="button-secondary b" disabled={cycles.phase!=="ready"} onClick={()=>printPaper("cycles")}><Printer aria-hidden="true"/><span>{w("Sterilisation register")}</span></button>
     </div>
    </Card>

@@ -379,6 +379,37 @@ test("the patient at the desk is shown with the appointments and visits",async()
  assert.ok(part);assert.match(part.textContent,/04\/01\/2027/);assert.match(part.textContent,/Consultation ended/);
  await p.close();
 });
+test("an arrival that still waits from an earlier day is never called today's, and arrivals not read are not \"no visit\"",async()=>{
+ answer=url=>who(url)??{body:{items:[]}};
+ const {ReceptionPage}=load(OFFICE+"ReceptionPages.tsx");
+ const old={arrivalId:id(4,1),pointId:id(9,1),serviceDay:"2026-12-20",queueNumber:12,channel:"GATE",identified:true,patientId:A.patient,declaredName:"Old Ticket",answers:[],state:"REGISTERED",admission:"AWAITING_TRIAGE",queueState:null,revision:1,recordedAt:"2026-12-20T08:00:00Z"};
+ const fresh={...old,arrivalId:id(4,2),serviceDay:"2026-12-23",queueNumber:3,patientId:B.patient,declaredName:"New Ticket",recordedAt:"2026-12-23T08:00:00Z"};
+ const day={kind:"ready",day:{serviceDay:"2026-12-23",arrivals:[old,fresh],points:[]}};
+ let p=await mount(h(ReceptionPage,{page:"patients",ctx:ctx({day,params:{patient:A.patient}})}));await settle();await settle();
+ let text=p.host.querySelector("[data-reception-visits]").textContent;
+ assert.match(text,/20\/12\/2026/);assert.doesNotMatch(text,/Today/);await p.close();
+ p=await mount(h(ReceptionPage,{page:"patients",ctx:ctx({day:{kind:"failed"},params:{patient:A.patient}})}));await settle();await settle();
+ text=p.host.querySelector("[data-reception-visits]").textContent;
+ assert.doesNotMatch(text,/no visit today/);assert.match(text,/Today: /);await p.close();
+ p=await mount(h(ReceptionPage,{page:"arrivals",ctx:ctx({day})}));await settle();
+ assert.match(p.host.textContent,/Old Ticket/,"the list on the screen keeps who still waits");
+ await press(p.host.querySelector('[data-reception-print="register"]'));await settle();
+ const {createObjectURL,revokeObjectURL}=URL;let file;URL.createObjectURL=x=>{file=x;return "blob:x";};URL.revokeObjectURL=()=>{};
+ try{await press(document.querySelector("[data-print-export]"));}finally{Object.assign(URL,{createObjectURL,revokeObjectURL});}
+ const all=await file.text();
+ assert.match(all,/New Ticket/);assert.doesNotMatch(all,/Old Ticket/,"the register of the day holds the arrivals of the day");
+ await p.close();
+});
+test("a reason the hospital added is read in the reader's language",async()=>{
+ answer=url=>url.includes("arrivals/settings")?{body:{queueRemoveReasons:[{code:"OTHER_HOSPITAL",en:"Sent to another hospital",fr:"Envoyé vers un autre hôpital"}]}}:who(url)??{body:{items:[]}};
+ for(const f of [...cache.keys()])if(/use-hospital-words|ReceptionPages/.test(f))cache.delete(f);// the words are kept for a minute
+ const {ReceptionPage}=load(OFFICE+"ReceptionPages.tsx");
+ const gone={arrivalId:id(4,3),pointId:id(9,1),serviceDay:"2026-12-23",queueNumber:4,channel:"GATE",identified:false,patientId:null,declaredName:"Gone",answers:[],state:"CANCELLED",admission:null,queueState:null,revision:2,recordedAt:"2026-12-23T08:00:00Z",removalReason:"Sent to another hospital"};
+ const p=await mount(h(ReceptionPage,{page:"arrivals",ctx:{...ctx({day:{kind:"ready",day:{serviceDay:"2026-12-23",arrivals:[gone],points:[]}}}),lang:"fr"}}));await settle();
+ if(!/Envoyé vers/.test(p.host.textContent)){await press([...p.host.querySelectorAll("tbody tr")][0]);await settle();}
+ assert.match(p.host.textContent,/Envoyé vers un autre hôpital/);assert.doesNotMatch(p.host.textContent,/Sent to another hospital/);
+ await p.close();
+});
 test("the reception gives a visitor pass only with the right, and shows its code",async()=>{
  for(const allowed of [false,true]){
   const sent=[];for(const f of [...cache.keys()])if(/ActionButton|ReceptionPages/.test(f))cache.delete(f);// the rights are kept for a minute

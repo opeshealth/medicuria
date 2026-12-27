@@ -9,6 +9,7 @@ import {colleague,useStaffNames} from "../notes/use-staff-names";
 import {useCurrentStaff} from "../app-shell/CurrentStaff";
 import {useMayRead} from "../../lib/app-shell/viewer-access";
 import {stateLabel} from "../../lib/clinical/server-message";
+import {answerCode,sameCommand} from "../../lib/answer-lost";
 import {LoadFence,CONFIG_CODE,CONFIG_PHASES,configKindLabel,errorText,intentKeys,missingConfig,type Locale,type ScreenId} from "../../lib/surgery-and-theatre/theatre-workflow";
 import {codeFromName,standardToPropose} from "../../lib/surgery-and-theatre/standard-list";
 
@@ -51,11 +52,15 @@ function csrf(){
  return pair?decodeURIComponent(pair.slice("__Host-synq_ops_csrf=".length)):"";
 }
 async function call<V>(path:string,body?:unknown,signal?:AbortSignal):Promise<V>{
- const res=await fetch(base+path,{method:body===undefined?"GET":"POST",credentials:"same-origin",cache:"no-store",signal,
-  headers:{Accept:"application/json",...(body===undefined?{}:{"Content-Type":"application/json","x-synq-ops-csrf":csrf()})},...(body===undefined?{}:{body:JSON.stringify(body)})});
+ // A save whose answer was lost may be saved: the page says that it is not known yet, and the next press is the same command (lib/answer-lost.ts).
+ const method=body===undefined?"GET":"POST",sent=body===undefined?null:sameCommand("operations",method,"M14/"+path,body,"");
+ const refused=(code:string)=>{const error=answerCode("operations",method,path,code);sent?.settle(error);return error;};
+ const asked=fetch(base+path,{method,credentials:"same-origin",cache:"no-store",signal,
+  headers:{Accept:"application/json",...(body===undefined?{}:{"Content-Type":"application/json","x-synq-ops-csrf":csrf()})},...(body===undefined?{}:{body:JSON.stringify(sent?sent.command.body:body)})});
+ const res=sent?await asked.catch(()=>{throw new CallError(refused("operations_unavailable"),0);}):await asked;
  let value:unknown=null;try{value=await res.json();}catch{/* below */}
- if(!res.ok)throw new CallError(value&&typeof value==="object"&&"error" in value?String((value as {error:unknown}).error):"operations_unavailable",res.status);
- return value as V;
+ if(!res.ok)throw new CallError(refused(value&&typeof value==="object"&&"error" in value?String((value as {error:unknown}).error):"operations_unavailable"),res.status);
+ sent?.settle(null);return value as V;
 }
 const ALL_SCREENS:ScreenId[]=["M14-S01","M14-S02","M14-S03","M14-S04","M14-S05","M14-S06"];
 const SECTIONS:{id:string;en:string;icon:typeof Settings;kinds:readonly string[]}[]=[

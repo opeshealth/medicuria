@@ -8,7 +8,7 @@ import {AlertTriangle,Check,ClipboardPen,Printer,Save,Search,Send,ShieldCheck,Un
 import {dischargeSummaryPrintPath} from "../../lib/print-bound/source-links";
 import Link from "next/link";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
-import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
+import {serverMessage,stateLabel,refusedMessage,refusedWith} from "../../lib/clinical/server-message";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {EncounterPicker,PatientPicker,patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {RefusalState} from "../app-shell/RefusalState";
@@ -164,7 +164,7 @@ export function DispositionPanel({lang}:{lang:Locale}){
   const r=await bff<Outcome>("beds","GET","outcome/"+encounter.toLowerCase());
   if(stayNow.current!==encounter)return;
   if(r.ok){setCurrent(r.data);return;}
-  setCurrent(null);setNotice(r.status===404?t.noOutcome:t.denied+serverMessage(r.error,lang));
+  setCurrent(null);setNotice(r.status===404?t.noOutcome:refusedMessage(t.denied,r.error,lang));
  },[t,lang]);
  const readConsent=useCallback(async(encounter:string)=>{
   const r=await bff<Consent>("beds","GET","consent/"+encounter.toLowerCase());
@@ -185,7 +185,7 @@ export function DispositionPanel({lang}:{lang:Locale}){
    clientIntents.settle(intent,r.status);
    if(!r.ok){
     if(isDischargeWait(r.error)&&route.startsWith("outcome-confirm/"))setClearanceBlockedOutcome({route,code:r.error});
-    setNotice(t.denied+(OUTCOME_REFUSED[r.error]?.[lang]??serverMessage(r.error,lang)));
+    setNotice(refusedWith(t.denied,r.error,OUTCOME_REFUSED[r.error]?.[lang]??serverMessage(r.error,lang)));
     return false;
    }
    setNotice(t.success);

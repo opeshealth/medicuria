@@ -26,6 +26,11 @@ test("name, position, department and the server's place come in one read, then f
  assert.ok(asked.some(([u])=>u==="https://hr.invalid/api/v1/hr/me/profile")&&asked.some(([u])=>u==="https://clinical.invalid/api/v1/clinical/patients/reception-settings"));
  await readShellPerson("b");assert.equal(asked.length,4,"another sign-in is never answered from the first one's memory");
 });
+test("the French name the hospital gave the department comes with it",()=>{
+ const {personOf}=load(null),named={linked:true,employment:{...PROFILE.employment,departmentNameFr:"Pédiatrie A"}};
+ assert.equal(personOf(named).departmentFr,"Pédiatrie A");assert.ok(!("departmentFr" in personOf(PROFILE)));
+ assert.match(read("apps/web/components/app-shell/AppShell.tsx"),/lang==="fr"&&me\?\.departmentFr\|\|departmentName\(/);
+});
 test("an account without a staff record has no name of its own; a refused or late service never stops the page",async()=>{
  const linked=load(async url=>json(String(url).includes("/hr/")?{linked:false,employment:null}:SETTINGS));
  assert.deepEqual(await linked.readShellPerson("a"),{name:null,title:null,department:null,onPremises:true});

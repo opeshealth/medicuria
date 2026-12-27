@@ -19,6 +19,7 @@ import {documentName,notRecorded,type OnboardingIdentity,CLINICAL_STEPS,accountS
  alone,mayPrepare,openedAlone,waitsForPassword,type AccountJob,type Lang,type StaffAccount,type StaffJob} from "../../../lib/identity-and-access/staff-accounts";
 import {onboardingIdentity,askHrLink,personOf,staffFileOf} from "../../../lib/identity-and-access/staff-hr";
 import {loadAccountLink,loadOrg,type Org} from "../../../lib/hr/people/source";
+import {departmentName} from "../../../lib/service-names";
 import {HR_PATH} from "../../../lib/hr/people/routes";
 import {JobRights,StaffRequestDecision} from "../StaffRequestDecision";
 import {pageHref} from "./nav";
@@ -148,7 +149,7 @@ function AccountRecord({first,jobs,lang,role,onChange}:{first:StaffAccount;jobs:
  const ask=async()=>{if(!link.file)return;setBusy(true);const r=await askHrLink(link.file,a.user_ref);setBusy(false);
   (r.ok?say:notice.fail)(r.ok?t("Human Resources were asked to link the staff file.","Le lien avec le dossier a été demandé aux ressources humaines."):t("The link could not be asked for. Try again.","Le lien n’a pas pu être demandé. Réessayez."));void readLink();};
  const requests=requestsWaiting([a]),mine=requests.filter(canDecide),block=requests.map(blockOf).find(Boolean);
- const dept=(id:string|null|undefined)=>org?org.departments.find(d=>d.id===id)?.name??"—":id?t("Not shown","Non affiché"):"—";
+ const dept=(id:string|null|undefined)=>org?departmentName(org.departments.find(d=>d.id===id)?.name,lang)??"—":id?t("Not shown","Non affiché"):"—";
  // A job is ended by whoever prepares accounts or may take access away (staff_administrator_authority_v1.sql).
  const prepares=mayPrepare(useAuthorities()),steps=useGrantSteps(),ends=prepares||!steps||steps.includes("REVOKE");
  const open=a.account_status==="ACTIVE",state=accountState(lang,a.state),cols=[t("Job","Poste"),t("Department","Service"),t("From","Du"),t("Until","Au"),t("State","État")];
@@ -230,7 +231,7 @@ function AddJobDialog({a,jobs,org,lang,onClose,onDone}:{a:StaffAccount;jobs:Staf
   <label><span>{t("Job","Poste")} *</span><select value={code} onChange={e=>{setCode(e.target.value);setHead(false);}}><option value="">—</option>{jobs.filter(j=>!held.has(j.code)).map(j=><option key={j.code} value={j.code}>{jobName(j,lang)}</option>)}</select></label>
   {job?.has_head_rights&&<label className="chk"><input type="checkbox" checked={head} onChange={e=>setHead(e.target.checked)}/> {t("Head of the department","Responsable du service")}</label>}
   {job&&<JobRights job={job} held={{...job,department_head:head}} lang={lang}/>}
-  <label><span>{t("Department","Service")} *</span><select value={dept} onChange={e=>setDept(e.target.value)}><option value="">—</option>{(org?.departments??[]).map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
+  <label><span>{t("Department","Service")} *</span><select value={dept} onChange={e=>setDept(e.target.value)}><option value="">—</option>{(org?.departments??[]).map(d=><option key={d.id} value={d.id}>{departmentName(d.name,lang)}</option>)}</select></label>
   {!org&&<p className="fnote">{t("The departments are kept by Human Resources and are not shown here: your job may not read them, or they did not answer.","Les services sont tenus par les ressources humaines et ne sont pas affichés ici : votre poste ne peut pas les lire, ou ils n’ont pas répondu.")}</p>}
   <label><span>{t("Starts (empty: at once)","Début (vide : tout de suite)")}</span><DateInput type="date" value={from} onChange={e=>setFrom(e.target.value)}/></label>
   <label><span>{t("Ends (empty: no end)","Fin (vide : sans fin)")}</span><DateInput type="date" value={to} onChange={e=>setTo(e.target.value)}/></label>

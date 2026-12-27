@@ -8,7 +8,7 @@
 import {useEffect,useState} from "react";
 import {Save} from "lucide-react";
 import {csrfHeader} from "../../../../lib/clinical-bff";
-import {serverMessage} from "../../../../lib/clinical/server-message";
+import {serverMessage,refusedMessage} from "../../../../lib/clinical/server-message";
 import {Btn,cx,type Lang} from "./Kit";
 
 type Pref={type:string;enabled:boolean;alwaysOn?:boolean};
@@ -42,7 +42,7 @@ export function NotificationPrefs({lang}:{lang:Lang}){
   try{
    const r=await fetch(URL,{method:"PUT",headers:{Accept:"application/json","Content-Type":"application/json",...csrfHeader()},credentials:"same-origin",body:JSON.stringify({preferences:prefs.map(p=>({type:p.type,enabled:p.enabled}))})});
    if(!r.ok){let code="request_failed";try{const e=await r.json() as {error?:string};if(typeof e.error==="string")code=e.error;}catch{/* generic */}
-    setMsg(t.failed+serverMessage(code,lang));return;}
+    setMsg(refusedMessage(t.failed,code,lang));return;}
    const b=await r.json().catch(()=>null) as {preferences?:Pref[]}|null;
    if(b&&Array.isArray(b.preferences))setPrefs(b.preferences);
    setMsg(t.saved);

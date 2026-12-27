@@ -1,7 +1,7 @@
 "use client";
 /** Imaging outside the request flow: examinations the scanner has not confirmed, and the settings of the image archive. */
 import {ARCHIVE_NUMBERS,archiveProposal,stationsOf} from "../../lib/facility-configuration/medicine-settings";
-import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
+import {serverMessage,stateLabel,refusedMessage,refusedWith} from "../../lib/clinical/server-message";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {commandIds,imaging,uuid} from "../../lib/imaging/client";
 import {Badge,Field,FormActions,FormError,FormSection,Panel,RequiredNote,StateMessage,useConfirmDialog} from "../dashboards/kit";
@@ -62,7 +62,7 @@ export function ScannerWorklist({lang}:{lang:Lang}){
  const t=dict[lang],list=useList<Waiting>("modality-worklist"),[notice,setNotice]=useState("");
  const sync=async()=>{if(list.busy)return;list.setBusy(true);setNotice("");
   const r=await imaging<{confirmed:number;reason:string|null}>("POST","modality-worklist/sync",{});list.setBusy(false);
-  if(!r.ok){setNotice(t.denied+reason(t.reasons,r.error,lang));return;}
+  if(!r.ok){setNotice(refusedWith(t.denied,r.error,reason(t.reasons,r.error,lang)));return;}
   // The count shown is the service's; an answer without it is reported as unconfirmed, never as "undefined" confirmed.
   if(typeof r.data?.confirmed!=="number"){setNotice(t.denied+reason(t.reasons,"invalid_response",lang));await list.load();return;}
   setNotice(t.confirmed+r.data.confirmed+(r.data.reason?". "+t.stopped+reason(t.reasons,r.data.reason,lang):""));await list.load();};
@@ -80,7 +80,7 @@ function PacsPatientNumbers({lang}:{lang:Lang}){
  const send=async(route:string,body:Record<string,unknown>)=>{if(list.busy)return;list.setBusy(true);setNotice("");
   const intent=route+" "+JSON.stringify(body);
   const r=await imaging<Record<string,unknown>>("POST",route,Object.keys(body).length?{commandId:intents.current.id(intent),...body}:{});intents.current.settle(intent,r.status);list.setBusy(false);
-  setNotice(r.ok?t.ok:t.denied+serverMessage(r.error,lang));if(r.ok)await list.load();};
+  setNotice(r.ok?t.ok:refusedMessage(t.denied,r.error,lang));if(r.ok)await list.load();};
  const propose=()=>{setTried(true);if(!uuid.test(patient.trim())||!issuer.trim()||!number.trim()){setNotice(t.invalid);return;}
   setTried(false);void send("patient-identifiers",{patientId:patient.trim().toLowerCase(),issuer:issuer.trim(),externalId:number.trim()});};
  const retire=async(x:Mapping)=>{if(await ask({title:t.retireTitle,message:t.retireBody.replace("{number}",x.externalId).replace("{patient}",patientLabel(identities[x.patientId],lang)),confirmLabel:t.retire,tone:"danger"}))void send("patient-identifiers/"+x.mappingId+"/retire",{});};
@@ -134,7 +134,7 @@ function PacsConnection({lang}:{lang:Lang}){
  // eslint-disable-next-line react-hooks/exhaustive-deps -- saved versions are shown when the screen opens
  useEffect(()=>{void load();},[]);
  const intents=useRef(commandIds());
- const send=async(route:string,body:Record<string,unknown>)=>{if(busy)return;setBusy(true);setNotice("");const intent=route+" "+JSON.stringify(body);const r=await imaging<Record<string,unknown>>("POST",route,Object.keys(body).length?{commandId:intents.current.id(intent),...body}:{});intents.current.settle(intent,r.status);setBusy(false);setNotice(r.ok?t.ok:t.denied+serverMessage(r.error,lang));if(r.ok)await load();};
+ const send=async(route:string,body:Record<string,unknown>)=>{if(busy)return;setBusy(true);setNotice("");const intent=route+" "+JSON.stringify(body);const r=await imaging<Record<string,unknown>>("POST",route,Object.keys(body).length?{commandId:intents.current.id(intent),...body}:{});intents.current.settle(intent,r.status);setBusy(false);setNotice(r.ok?t.ok:refusedMessage(t.denied,r.error,lang));if(r.ok)await load();};
  // An approved version replaces the whole connection, so the scanner names of the version in force go with it. They belong to the worklist: without its address they go too.
  const draft=()=>{const made=archiveProposal(values,(values.worklistUrl??"").trim()?stationsOf(values.worklistStationAeTitles):[]);
   if("bad" in made){setNotice(t.invalid);return;}

@@ -3,6 +3,7 @@
  * A form keeps one idempotency key until it gets an answer, so a retry never reports the same case twice.
  */
 import {uuidV4} from "../uuid.ts";
+import {answerCode} from "../answer-lost.ts";
 export type Failure={ok:false;status:number;code:string;details:string[]};
 export type Result<T>={ok:true;status:number;data:T}|Failure;
 function csrf(){
@@ -19,8 +20,8 @@ export async function call<T>(method:"GET"|"POST",path:string,body?:object,key?:
    body:method==="POST"?JSON.stringify(body??{}):undefined});
   const data=await r.json() as {error?:unknown;details?:unknown};
   if(r.ok)return {ok:true,status:r.status,data:data as T};
-  return {ok:false,status:r.status,code:typeof data?.error==="string"?data.error:"request_failed",details:Array.isArray(data?.details)?data.details.map(String):[]};
- }catch{return {ok:false,status:0,code:"programmes_unavailable",details:[]};}
+  return {ok:false,status:r.status,code:typeof data?.error==="string"?answerCode("programmes",method,path,data.error):"request_failed",details:Array.isArray(data?.details)?data.details.map(String):[]};
+ }catch{return {ok:false,status:0,code:answerCode("programmes",method,path,"programmes_unavailable"),details:[]};}
 }
 /** Same-origin proxies of the modules that own a list shown on a programme page (read only). */
 const VIA={billing:"/api/billing-and-cashier/proxy/",insurance:"/api/insurance/proxy/"} as const;
@@ -42,6 +43,6 @@ export async function writeVia<T>(via:keyof typeof VIA,path:string,body:object,k
    headers:{Accept:"application/json","Content-Type":"application/json","Idempotency-Key":key,"x-synq-ops-csrf":csrf()},body:JSON.stringify(body)});
   const data=await r.json() as {error?:unknown;details?:unknown};
   if(r.ok)return {ok:true,status:r.status,data:data as T};
-  return {ok:false,status:r.status,code:typeof data?.error==="string"?data.error:"request_failed",details:Array.isArray(data?.details)?data.details.map(String):[]};
- }catch{return {ok:false,status:0,code:"programmes_unavailable",details:[]};}
+  return {ok:false,status:r.status,code:typeof data?.error==="string"?answerCode(via,"POST",path,data.error):"request_failed",details:Array.isArray(data?.details)?data.details.map(String):[]};
+ }catch{return {ok:false,status:0,code:"programmes_answer_lost",details:[]};}
 }

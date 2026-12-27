@@ -88,12 +88,16 @@ public final class Feed {
    p.setString(1,settings.get(0));p.setString(2,s.cell().toString());p.setString(3,settings.get(1));p.setString(4,s.facility().toString());p.executeQuery();
   }
  }
+ private volatile boolean stateKept=true;
+ /** Whether the last pass could read and write the feed's own records. A source or a receiver that is away does not count: that is a finished pass. */
+ boolean stateKept(){return stateKept;}
  /** One pass over every hospital and source. A source that fails is counted and does not stop the others. */
  public Summary runOnce(){
+  stateKept=true;
   int sent=0,quarantined=0,failed=0;
   for(Scope scope:scopes){Map<String,Target> registry=registry(scope);for(Source s:sources){
    try{int[] r=runSource(scope,s,registry);sent+=r[0];quarantined+=r[1];failed+=r[2];}
-   catch(SQLException|RuntimeException e){failed++;System.err.println("{\"level\":\"ERROR\",\"event\":\"analytics_feed\",\"code\":\"FEED_STATE_UNAVAILABLE\",\"source\":\""+s.key()+"\"}");}
+   catch(SQLException|RuntimeException e){failed++;if(e instanceof SQLException)stateKept=false;System.err.println("{\"level\":\"ERROR\",\"event\":\"analytics_feed\",\"code\":\"FEED_STATE_UNAVAILABLE\",\"source\":\""+s.key()+"\"}");}
   }}
   return new Summary(sent,quarantined,failed);
  }

@@ -4,6 +4,7 @@
  * the refusal banner (the one CriticalAlert) and the command runner that keeps one commandId per intent until the server answers.
  * Nothing here decides a rule; every status, number and refusal is the server's.
  */
+import {answerLostText} from "../../lib/clinical/server-message";
 import {useCallback,useEffect,useRef,useState,type ComponentType,type ReactNode} from "react";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
@@ -84,7 +85,7 @@ export function LoadProblem({f,lang,t,onRetry}:{f:Failure;lang:Lang;t:Text;onRet
 /** A refused or failed action, in the platform's one critical alert. */
 export function ActionProblem({f,lang,t,onReload}:{f:Failure|null;lang:Lang;t:Text;onReload?:()=>void}){
  if(!f)return null;
- const title=f.kind==="notYet"?t.notYetAction:f.kind==="denied"?t.denied:f.kind==="login"?t.login:f.kind==="unavailable"?refusalText(lang,"operations_unavailable"):refusalText(lang,f.code);
+ const title=f.kind==="notYet"?t.notYetAction:f.kind==="denied"?t.denied:f.kind==="login"?t.login:f.code==="operations_answer_lost"?answerLostText(lang):f.kind==="unavailable"?refusalText(lang,"operations_unavailable"):refusalText(lang,f.code);
  const reload=onReload&&(f.code==="stale_version"||f.code==="invalid_transition"||f.code==="stale_stock_balance"||f.code==="idempotency_collision");
  return <div role="alert"><CriticalAlerts label={lang==="fr"?"Problème":"Problem"}>
   <CriticalAlert id={"stock-"+f.code} title={title} detail={reload?<button type="button" className={cx("button-secondary",css.btn)} onClick={onReload}>{t.reload}</button>:undefined}/>

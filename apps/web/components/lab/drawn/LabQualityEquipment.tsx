@@ -42,7 +42,7 @@ const PLAN_WORDS={
   changed:"Le plan de ce contrôle a changé entre-temps. Les valeurs en vigueur sont affichées : vérifiez-les, puis enregistrez à nouveau."}};
 /** Which control each analyser runs every day. The service checks the right, the values and that nobody changed the line in between; a change is a new version. */
 function QcPlanPanel({t,plan,analyzers,onClose,onSaved,onFailed}:{t:LabPageText;plan:Row[];analyzers:Row[];onClose:()=>void;onSaved:()=>void;/** Reads the plan again: the version may be an old one. */onFailed:()=>void}){
- const {lang,post,busy,t:lt}=useLab();const w=PLAN_WORDS[lang==="fr"?"fr":"en"];
+ const {lang,post,busy,t:lt,notSavedText}=useLab();const w=PLAN_WORDS[lang==="fr"?"fr":"en"];
  const lineOf=(code:string,level:string)=>plan.find(x=>s(x.analyzerCode)===code&&s(x.controlLevel)===level);
  const formOf=(code:string,level:string)=>{const x=lineOf(code,level);return {code,level,daily:x?.daily===false?"no":"yes",name:s(x?.controlName),target:s(x?.targetValue),tolerance:s(x?.tolerance),unit:s(x?.unit)};};
  const [form,setForm]=useState(()=>formOf(s(analyzers[0]?.analyzerCode),"LEVEL_1")),[err,setErr]=useState("");
@@ -55,7 +55,7 @@ function QcPlanPanel({t,plan,analyzers,onClose,onSaved,onFailed}:{t:LabPageText;
   setErr("");
   const ok=await post("qc-plan",{analyzerCode:form.code,controlLevel:form.level,daily:form.daily==="yes",expectedVersion:Number(line?.version??0),
    ...(form.name.trim()?{controlName:form.name.trim()}:{}),...(target?{targetValue:target}:{}),...(tolerance?{tolerance}:{}),...(form.unit.trim()?{unit:form.unit.trim()}:{})});
-  if(ok)onSaved();else{setErr(lt.notSaved);onFailed();}
+  if(ok)onSaved();else{setErr(notSavedText());onFailed();}
  };
  const box=(id:"name"|"target"|"tolerance"|"unit",max:number,extra:Record<string,unknown>={})=><div><label htmlFor={"qp-"+id}>{w[id]}</label>
   <input id={"qp-"+id} className={css.input} autoComplete="off" maxLength={max} value={form[id]} onChange={e=>{const v=e.target.value;setForm(x=>({...x,[id]:v}));}} {...extra}/></div>;
@@ -77,7 +77,7 @@ const qcEmptyForm=(analyzer=""):QcForm=>({analyzer,level:"LEVEL_1",lot:"",measur
 
 export function QualityControl({t}:{t:LabPageText}){
  const may=useLabRights();
- const {lang,get,post,busy,t:lt}=useLab();
+ const {lang,get,post,busy,t:lt,notSavedText}=useLab();
  useFacilityProfile();
  const [runs,setRuns]=useState<Row[]|null>(null),[failed,setFailed]=useState(false);
  const [analyzers,setAnalyzers]=useState<Row[]>([]);
@@ -136,7 +136,7 @@ export function QualityControl({t}:{t:LabPageText}){
    ...(measured?{measuredValue:measured}:{}),...(target?{targetValue:target}:{}),...(tolerance?{tolerance}:{}),
    ...(unit?{unit}:{}),...(trio||form.outcome?{qcOutcome:form.outcome||undefined}:{}),
    observedAt:fromLocal(form.at),...(form.note.trim()?{note:form.note.trim()}:{}),...(form.action.trim()?{actionTaken:form.action.trim()}:{}),
-  }).then(ok=>{if(ok){setSaved(true);setForm(null);void load();}else setErr(lt.notSaved);});
+  }).then(ok=>{if(ok){setSaved(true);setForm(null);void load();}else setErr(notSavedText());});
  };
  const set=(k:keyof QcForm)=>(e:{target:{value:string}})=>setForm(f=>f?{...f,[k]:e.target.value}:f);
  const field=(id:string,label:string,node:ReactNode)=><div key={id}><label htmlFor={id}>{label}</label>{node}</div>;

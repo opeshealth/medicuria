@@ -49,7 +49,7 @@ import {nursingCall} from "../../../lib/nursing/client";
 import {facilityInputToIso} from "../kit";
 import {INCIDENT_CATEGORIES,INCIDENT_DESCRIPTION_MAX,incidentBody,incidentNo,incidentsCall,listIncidents,type IncidentRow} from "../../../lib/nursing/incidents";
 import {refusal as nursingRefusal} from "../../../lib/nursing/task-direction";
-import {serverMessage,stateLabel} from "../../../lib/clinical/server-message";
+import {serverMessage,stateLabel,refusedMessage,refusedWith} from "../../../lib/clinical/server-message";
 import {nameWords,nearName} from "../../../lib/registry/near-name";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {RegisterComplaint} from "./RegisterComplaint";
@@ -490,8 +490,8 @@ function removalWords(a:Arrival,t:T,own:readonly HospitalWord[],fr:boolean):stri
  const code=a.removalReasonCode,at=code?(REMOVE_CODES as readonly string[]).indexOf(code):-1;
  if(at>=0)return t.reasons[at];
  if(code)return code==="MOVED"?t.movedPoint:hospitalLabel(own,code,fr)??"";
- const text=a.removalReason??"",known=Math.max(P.en.reasons.indexOf(text),P.fr.reasons.indexOf(text));
- return known>=0?t.reasons[known]:text===P.en.patientLeft||text===P.fr.patientLeft?t.patientLeft:text;
+ const text=a.removalReason??"",known=Math.max(P.en.reasons.indexOf(text),P.fr.reasons.indexOf(text)),word=own.find(o=>o.en===text||o.fr===text);
+ return known>=0?t.reasons[known]:text===P.en.patientLeft||text===P.fr.patientLeft?t.patientLeft:word?(fr?word.fr:word.en):text;
 }
 /** The chosen arrival's panel (arrPanel). */
 function ArrivalPanel({a,ctx,t,q,onRemove}:{a:Arrival;ctx:DeskCtx;t:T;q:QueueDesk;onRemove:(a:Arrival)=>void}){
@@ -742,7 +742,7 @@ function ArrivalsPage({ctx,t}:{ctx:DeskCtx;t:T}){
  return <>
   <Head icon={UserCheck} title={t.arrivals} sub={`${todo} ${t.arrivalsSub}`}
    acts={<><button type="button" className="button-primary" disabled={!canRegister} title={canRegister?undefined:t.denied} onClick={()=>{setWalk(true);setRemoving(null);setVisitor(false);}} data-reception-walk-in><UserPlus aria-hidden="true"/><span>{t.walkIn}</span></button>
-    <SheetButton label={t.printRegister} make={registerSheet(list,q.entries)} lang={ctx.lang} doc="register"/>
+    <SheetButton label={t.printRegister} make={registerSheet(todaysArrivals(ctx.day),q.entries)} lang={ctx.lang} doc="register"/>
     {mayPass&&<button type="button" className="button-secondary" aria-expanded={visitor} onClick={()=>{setVisitor(x=>!x);setWalk(false);setRemoving(null);}} data-reception-visitor-pass><TicketCheck aria-hidden="true"/><span>{PASS_WORD[lang].title}</span></button>}</>}/>
   {visitor&&<VisitorPassForm t={t} lang={lang} onClose={()=>setVisitor(false)} onGiven={p=>{setVisitor(false);setPass(p);}}/>}
   {pass&&<SheetDialog make={passSheet(pass)} lang={lang} paper="80mm" onClose={()=>setPass(null)}/>}
@@ -974,7 +974,7 @@ function FamilyRecords({patientId,family,lang,onLinked}:{patientId:string;family
   setBusy(true);setError("");
   const r=await bff("registry","POST","attributes/"+patientId,{body:{commandId:command.current.id,kind:"PARENT",value:parent}});
   setBusy(false);
-  if(!r.ok){setError(w.failed+serverMessage(r.error,lang));return;}
+  if(!r.ok){setError(refusedMessage(w.failed,r.error,lang));return;}
   command.current=null;setOpen(false);setParent("");onLinked();
  };
  return <div data-reception-family="">
@@ -1140,7 +1140,7 @@ function RegisterPage({ctx,t}:{ctx:DeskCtx;t:T}){
    const payload={legalName:full,dateOfBirth:dob,estimatedAgeYears:v.bk==="ESTIMATED_AGE"?Number(v.age):null,birthInformation:v.bk,language:v.lg,administrativeSex:v.sex,duplicateReviewCleared:true,...documentBody(docForm,docLater)};
    const key=JSON.stringify(payload);if(command.current?.key!==key)command.current={key,id:uuidV4()};
    const r=await bff<{patientId:string}>("registry","POST","register",{body:{commandId:command.current.id,...payload}});
-   if(!r.ok){setError(t.refused+(documentRefusal(r.error,lang)?.text??refusal(t,r)));return;}
+   if(!r.ok){setError(refusedWith(t.refused,r.error,documentRefusal(r.error,lang)?.text??refusal(t,r)));return;}
    const id=r.data.patientId;command.current=null;
    const extras:[string,Record<string,string>|null][]=[];
    const make=(label:string,f:Partial<typeof EMPTY_FORM>)=>extras.push([label,attributeBody({...EMPTY_FORM,...f},codes??[],"")]);
@@ -1665,10 +1665,11 @@ function PatientVisits({patientId,ctx,t}:{patientId:string;ctx:DeskCtx;t:T}){
  const all=state.phase==="ready"?[...state.data.items].sort((a,b)=>(b.starts_at??"").localeCompare(a.starts_at??"")):[],booked=all.slice(0,PATIENT_VISITS),past=earlier?.visits??[];
  const point=(id:string)=>{const p=pointsOf(ctx).find(x=>x.pointId===id);return p?(lang==="fr"?p.nameFr:p.nameEn):"";};
  return <div data-reception-visits=""><h3 className="cx-h">{w.title}</h3>
-  {today.map(a=><div key={a.arrivalId} className="cx-line"><span>{w.today} {time(a.recordedAt)} · {ticketNo(a.queueNumber)} · {(lang==="fr"?a.pointNameFr:a.pointNameEn)||"—"}</span><b><Pill tone={toneOf(stepOf(a))}>{t[stepOf(a)]}</Pill></b></div>)}
+  {today.map(a=><div key={a.arrivalId} className="cx-line"><span>{(ctx.day.kind==="ready"&&earlierDay(a,ctx.day.day,lang))||w.today} {time(a.recordedAt)} · {ticketNo(a.queueNumber)} · {(lang==="fr"?a.pointNameFr:a.pointNameEn)||"—"}</span><b><Pill tone={toneOf(stepOf(a))}>{t[stepOf(a)]}</Pill></b></div>)}
   {booked.map(r=><div key={r.id} className="cx-line"><span>{r.starts_at?dmy(facilityDay(new Date(r.starts_at),ctx.timeZone))+" "+time(r.starts_at):"—"} · {svcOf(r,lang)}</span><b>{words[r.status]??r.status}</b></div>)}
   {past.map(v=><div key={v.pointId+v.endedAt} className="cx-line"><span>{dmy(facilityDay(new Date(v.endedAt),ctx.timeZone))}{point(v.pointId)?" · "+point(v.pointId):""}</span><b>{w.earlier}</b></div>)}
-  {state.phase==="failed"?<p className="g">{w.failed}</p>:state.phase==="loading"?<p className="g">{t.loading}</p>:!today.length&&!booked.length&&!past.length&&may&&<p className="g">{w.none}</p>}
+  {/* Arrivals not read are said, never taken for "no visit today". */ctx.day.kind!=="ready"&&<p className="g">{w.today+(lang==="fr"?" : ":": ")+ctx.why}</p>}
+  {state.phase==="failed"?<p className="g">{w.failed}</p>:state.phase==="loading"?<p className="g">{t.loading}</p>:!today.length&&!booked.length&&!past.length&&may&&ctx.day.kind==="ready"&&<p className="g">{w.none}</p>}
   {state.phase==="ready"&&(all.length>booked.length||!!state.data.nextCursor)&&<p className="g">{w.more}</p>}
  </div>;
 }
@@ -1847,7 +1848,7 @@ function DaySheet({queue,ctx,t,onClose}:{queue:boolean;ctx:DeskCtx;t:T;onClose:(
  const {entries}=useQueueDesk(ctx,t),list=arrivalsOf(ctx.day);
  const [places,setPlaces]=useState<Map<string,{door:string|null}>|null>(null);
  useEffect(()=>{if(!queue)return;let live=true;void readPlaces(false).then(m=>{if(live)setPlaces(m);});return()=>{live=false;};},[queue]);
- return <SheetDialog make={queue?queueSheet(list,entries,places):registerSheet(list,entries)} lang={ctx.lang} paper="A4" onClose={onClose}/>;
+ return <SheetDialog make={queue?queueSheet(list,entries,places):registerSheet(todaysArrivals(ctx.day),entries)} lang={ctx.lang} paper="A4" onClose={onClose}/>;
 }
 /** The appointment list of the day, or the slip of the first confirmed appointment. */
 function ApptSheet({slip,ctx,t,onClose}:{slip:boolean;ctx:DeskCtx;t:T;onClose:()=>void}){
@@ -2155,7 +2156,7 @@ function TaskAddForm({ctx,t,ward,onWard,onDone,onClose}:{ctx:DeskCtx;t:T;ward:st
   setBusy(true);setError("");
   const r=await nursingCall("POST","wards/"+dept.toLowerCase()+"/tasks",{commandId:intent.current.id,...body});
   setBusy(false);
-  if(!r.ok){setError(t.refused+nursingRefusal(r.error,ctx.lang,serverMessage));return;}
+  if(!r.ok){setError(refusedWith(t.refused,r.error,nursingRefusal(r.error,ctx.lang,serverMessage)));return;}
   intent.current=null;markSaved();onDone(t.taskAdded,tkStr(r.data.taskId).toLowerCase());
  }
  return <div data-reception-card="task-add"><FormCard title={t.addTaskTitle} data="task-add"
@@ -2215,7 +2216,7 @@ function useDeskTasks(ctx:DeskCtx,t:T,tick:number,say:(m:string)=>void){
   setBusy(id+cmd);setError("");
   const res=await nursingCall("POST","tasks/"+id+"/"+cmd,{commandId,expectedVersion:version,...extra});
   setBusy("");
-  if(!res.ok){setError(t.refused+nursingRefusal(res.error,lang,serverMessage));return;}
+  if(!res.ok){setError(refusedWith(t.refused,res.error,nursingRefusal(res.error,lang,serverMessage)));return;}
   keys.current.delete(intent);setWhy(null);say(t.taskUpdated);setAgain(n=>n+1);
  }
  const status=(r:DeskTask)=>tkStr(r.status).toUpperCase();
@@ -2381,7 +2382,7 @@ function HandoverPage({ctx,t}:{ctx:DeskCtx;t:T}){
   setBusy(n.noteId);setError("");
   const r=await nursingCall("POST","handover-notes/"+n.noteId+"/acknowledge",{commandId:key});
   setBusy("");
-  if(!r.ok){setError(t.refused+nursingRefusal(r.error,ctx.lang,serverMessage));return;}
+  if(!r.ok){setError(refusedWith(t.refused,r.error,nursingRefusal(r.error,ctx.lang,serverMessage)));return;}
   ackKeys.current.delete(n.noteId);await load();
  }
  /** Leaves a handover note for reception; the same text keeps its command id until it is saved. */
@@ -2392,7 +2393,7 @@ function HandoverPage({ctx,t}:{ctx:DeskCtx;t:T}){
   setBusy("new");setError("");
   const r=await nursingCall("POST","handover-notes",{commandId:addKey.current.id,toRole:"RECEPTION",body:bodyText});
   setBusy("");
-  if(!r.ok){setError(t.refused+nursingRefusal(r.error,ctx.lang,serverMessage));return;}
+  if(!r.ok){setError(refusedWith(t.refused,r.error,nursingRefusal(r.error,ctx.lang,serverMessage)));return;}
   addKey.current=null;setNoteText("");setShowForm(false);setSaid(t.noteWritten);await load();
  }
  // The drawn foot of the sheet: how many wait at the desk (identity or cashier) and in the queue now; a dash when the day was not read.

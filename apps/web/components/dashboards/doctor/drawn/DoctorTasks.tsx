@@ -18,7 +18,7 @@ import {useModuleOn} from "../../../../lib/app-shell/viewer-access";
 import {commandIds,directedTaskRequest,priorityLabel,refusal} from "../../../../lib/nursing/task-direction";
 import {facilityInputToIso} from "../../kit";
 import {NURSING_REASONS} from "../../../../lib/nursing/reason-codes";
-import {serverMessage,stateLabel} from "../../../../lib/clinical/server-message";
+import {serverMessage,stateLabel,refusedWith} from "../../../../lib/clinical/server-message";
 import {intentIds,uuidV4} from "../../../../lib/uuid";
 import {screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../../../lib/facility-profile";
@@ -180,11 +180,11 @@ function TaskDrawer({task,mineSide,lang,who,name,staff,onClose,onDone}:{task:Tas
   const loadComments=async()=>{const r=await nursingCall("GET","tasks/"+id+"/comments");if(r.ok&&Array.isArray(r.data.items))setComments(r.data.items as Record<string,unknown>[]);};
   const postComment=async()=>{const words=commentText.trim();if(!words)return;const inputs={task:id,body:words};setBusy("comment");setError("");
    const r=await nursingCall("POST","tasks/"+id+"/comments",{commandId:cmds.id("comment",inputs),body:words});setBusy("");
-   if(!r.ok){setError(t.refused+refusal(r.error,lang,serverMessage));return;}
+   if(!r.ok){setError(refusedWith(t.refused,r.error,refusal(r.error,lang,serverMessage)));return;}
    cmds.done("comment",inputs);setCommentText("");await loadComments();};
   const stopRepeating=async()=>{const inputs={task:id,version:Number(detail.version)};setBusy("stopRepeat");setError("");
    const r=await nursingCall("POST","tasks/"+id+"/stop-repeating",{commandId:cmds.id("stopRepeat",inputs),expectedVersion:Number(detail.version)});setBusy("");
-   if(!r.ok){setError(t.refused+refusal(r.error,lang,serverMessage));return;}
+   if(!r.ok){setError(refusedWith(t.refused,r.error,refusal(r.error,lang,serverMessage)));return;}
    cmds.done("stopRepeat",inputs);onDone(t.stopDone);};
  /** Sends one step of the task with the version read. Its command id is kept until the service confirms, so a retry records the step once. */
  const send=async(kind:"perform"|"assign"|"cancel",body:Record<string,unknown>,okWords:string)=>{
@@ -192,7 +192,7 @@ function TaskDrawer({task,mineSide,lang,who,name,staff,onClose,onDone}:{task:Tas
   setBusy(kind);setError("");
   const r=await nursingCall("POST","tasks/"+id+"/"+kind,{commandId:cmds.id(kind,inputs),expectedVersion:Number(detail.version),...body});
   setBusy("");
-  if(!r.ok){setError(t.refused+refusal(r.error,lang,serverMessage));return;}
+  if(!r.ok){setError(refusedWith(t.refused,r.error,refusal(r.error,lang,serverMessage)));return;}
   cmds.done(kind,inputs);onDone(okWords);
  };
  const reminderIds=useRef(intentIds()).current;

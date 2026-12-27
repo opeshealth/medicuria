@@ -58,7 +58,7 @@ import {paidState,paidWord,recordHref} from "./purchase-words";
 import {batchKey,batchValues,codeWord,dueDay,invoiceChips,matchStateOf,piecesOnShelf,stockDay,transferNumber} from "./stock-words";
 import {heldAfterReceipt,isShortDated,nextReceiptNumber,openLines,receiptDefaults,receiptMissing,receiptToClose,releaseJobs,shortDatedRule,waitsForRelease} from "./receiving";
 import {readStaffNames,type StaffNameEntry} from "../../lib/hr/staff-names";
-import {titleIn} from "../../lib/service-names";
+import {jobTitle} from "../../lib/service-names";
 const DAY_ZONE = "Africa/Douala"; // platform default time zone (AGENTS section 4) when no facility zone is supplied
 
 export type Row = Record<string, unknown>;
@@ -819,7 +819,7 @@ function LoanActions({row, lang, onDone}: {row: Row; lang: Lang; onDone: () => v
   {status === "PENDING_APPROVAL" && btn(lang === "fr" ? "Annuler" : "Cancel", "cancel")}</div>;
 }
 /** Codes that leave open whether the step was done: the page then reads the record instead of guessing. */
-const UNSURE = new Set(["operations_unavailable", "operations_upstream_unavailable", "operations_protocol_error", "response_too_large"]);
+const UNSURE = new Set(["operations_answer_lost", "operations_unavailable", "operations_upstream_unavailable", "operations_protocol_error", "response_too_large"]);
 /** Approves a disposal, records its certificate, then shows what is still held of the batch. onDone gets the new state when the page must show it at once. */
 function DisposalActions({row, lang, onDone}: {row: Row; lang: Lang; onDone: (status?: string) => void}) {
  const fr = lang === "fr";
@@ -1376,7 +1376,7 @@ function useReleaseWords(lang: Lang): (receiver: unknown) => string {
   void readStaffNames().then(v => { if (live) setNames(v); });
   return () => { live = false; };
  }, []);
- return receiver => waitsForRelease(releaseJobs(people, names, str(receiver), role => titleIn(role, lang)), lang === "fr", own);
+ return receiver => waitsForRelease(releaseJobs(people, names, str(receiver), role => jobTitle(role, lang)), lang === "fr", own);
 }
 /** Quarantined GRN stock awaiting the second person's inspection decision. */
 function IntakePanel({lang, onDone}: {lang: Lang; onDone: () => void}) {

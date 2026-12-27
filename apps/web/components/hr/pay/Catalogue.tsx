@@ -7,6 +7,7 @@ import {Check,Plus,X} from "lucide-react";
 import {useState} from "react";
 import {call,showMoney,validMoney} from "../../../lib/hr/client";
 import type {Page} from "../../../lib/hr/client";
+import {departmentName} from "../../../lib/service-names";
 import {DwCard,DwPill,DwTable} from "../dw/Dw";
 import {Acts,ActionFail,M24,NotConnected,PayBtn,PayForm,useApi,useCommand,usePay,refusal,type FieldSpec} from "./kit";
 
@@ -36,7 +37,7 @@ export function DeptChart({net}:{net?:boolean}){
  const {lang}=usePay();
  const s=useReportSummary();
  if(s.phase==="failed")return <NotConnected reason={refusal(lang,s.failure!)??""}/>;
- return <PayBars rows={(s.data?.byDepartment??[]).map(d=>[d.name,Number(net?d.net:d.gross)])} fmt={v=>showMoney(v,lang)}/>;
+ return <PayBars rows={(s.data?.byDepartment??[]).map(d=>[departmentName(d.name,lang),Number(net?d.net:d.gross)])} fmt={v=>showMoney(v,lang)}/>;
 }
 /** "Where the cost goes": the latest approved run's payslip lines totalled by component on the server. */
 export function MonthChart(){

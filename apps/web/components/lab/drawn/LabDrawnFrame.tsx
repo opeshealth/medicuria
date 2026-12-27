@@ -15,7 +15,8 @@ import {createContext,useCallback,useContext,useEffect,useMemo,useRef,useState} 
 import {Clock4,QrCode,RotateCw,X} from "lucide-react";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {useFacilityProfile} from "../../../lib/facility-profile";
-import {serverMessage} from "../../../lib/clinical/server-message";
+import {answerLostText,serverMessage,refusedWith} from "../../../lib/clinical/server-message";
+import {LOST_CODE} from "../../../lib/answer-lost";
 import {bff} from "../../../lib/clinical-bff";
 import {uuidV4} from "../../../lib/uuid";
 import {LabContext,type Lab} from "../lab-kit";
@@ -58,7 +59,7 @@ export function LabDrawnScreen({page,start}:{page:LabFlowPage|LabPage;start?:"re
  const [step,setStep]=useState<Step>(null),[changed,setChanged]=useState(0);
  const [followUp,setFollowUp]=useState(false);
  const savedId=useRef("");
- const pending=useRef(false),commands=useRef<Record<string,string>>({});
+ const lastLost=useRef(false),pending=useRef(false),commands=useRef<Record<string,string>>({});
  const opened=useRef(false);
  const refuse=useCallback((status:number,error:string)=>{
   if(error==="module_not_authorized"){setBlocked("off");return true;}
@@ -75,17 +76,19 @@ export function LabDrawnScreen({page,start}:{page:LabFlowPage|LabPage;start?:"re
  },[refuse]);
  const post=useCallback(async(route:string,body:Record<string,unknown>={}):Promise<boolean>=>{
   if(pending.current)return false;
-  pending.current=true;setBusy(true);setProblem("");
+  pending.current=true;lastLost.current=false;setBusy(true);setProblem("");
   const intent=route+" "+JSON.stringify(body),commandId=commands.current[intent]??=uuidV4();
   try{
    const r=await bff<unknown>("lab","POST",route,{body:{commandId,...body},idempotencyKey:commandId});
    if(r.ok||(r.status>0&&r.status<500&&r.status!==401))delete commands.current[intent];
    if(r.ok){const id=(r.data as {id?:unknown}|null)?.id;savedId.current=typeof id==="string"?id.toLowerCase():"";setChanged(n=>n+1);return true;}
+   lastLost.current=LOST_CODE.test(r.error);
    // A refused action is said beside the page; only a refused read closes it.
-   if((r.status===403&&r.error==="permission_denied")||!refuse(r.status,r.error))setProblem(t.notSaved+" "+(t.errors[r.error]??serverMessage(r.error,lang)));
+   if((r.status===403&&r.error==="permission_denied")||!refuse(r.status,r.error))setProblem(refusedWith(t.notSaved+" ",r.error,t.errors[r.error]??serverMessage(r.error,lang)));
    return false;
   }finally{pending.current=false;setBusy(false);}
  },[refuse,t,lang]);
+ const notSavedText=useCallback(()=>lastLost.current?answerLostText(lang):t.notSaved,[t,lang]);
  // While a command is being saved, leaving the page is held back so the answer is not lost.
  useEffect(()=>{
   const hold=(event:MouseEvent)=>{if(pending.current&&(event.target as Element|null)?.closest?.("a[href]")){event.preventDefault();event.stopPropagation();}};
@@ -96,7 +99,7 @@ export function LabDrawnScreen({page,start}:{page:LabFlowPage|LabPage;start?:"re
  // A drawn confirmation (the drawing has none of its own; a command that cannot be undone still asks once).
  const [ask,setAsk]=useState<{title:string;message:string;ok:string;resolve:(v:boolean)=>void}|null>(null);
  const confirm=useCallback((request:Parameters<Lab["confirm"]>[0])=>new Promise<boolean>(resolve=>setAsk({title:String(request.title??""),message:String(request.message??""),ok:String(request.confirmLabel??""),resolve})),[]);
- const lab=useMemo<Lab>(()=>({lang,t,busy,get,post,confirm,openSettings:()=>window.location.assign(LAB_PAGE_ROUTES.settings)}),[lang,t,busy,get,post,confirm]);
+ const lab=useMemo<Lab>(()=>({lang,t,busy,get,post,notSavedText,confirm,openSettings:()=>window.location.assign(LAB_PAGE_ROUTES.settings)}),[lang,t,busy,get,post,notSavedText,confirm]);
  const [scanOpen,setScanOpen]=useState(false),[headSlot,setHeadSlot]=useState<HTMLElement|null>(null);
  // The patient handed to this page by the page before (chart, list, alert). Kept in memory for the request panel, never in the address.
  const handed=useRef<{patient:string;encounter?:string|null}|null>(null);

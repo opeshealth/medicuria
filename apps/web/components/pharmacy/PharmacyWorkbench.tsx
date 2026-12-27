@@ -266,7 +266,7 @@ function Table({head,rows,pick,selected,idKey,empty,action=false}:{head:string[]
  * The pharmacy screens M13. It picks the page from the address, sends every command under a key that is kept until a definite answer, and clears
  * everything on screen when another person signs in.
  */
-export function PharmacyWorkbench({screen,records=true,technician=false}:{screen:Screen;/** May register batches and record movements (pharmacy.stock.propose). */records?:boolean;/** A technician: the steps only a pharmacist may take are not offered. */technician?:boolean}){
+export function PharmacyWorkbench({screen,records=true,approves=true,technician=false}:{screen:Screen;/** May decide on stock (pharmacy.stock.approve); the service decides again. */approves?:boolean;/** May register batches and record movements (pharmacy.stock.propose). */records?:boolean;/** A technician: the steps only a pharmacist may take are not offered. */technician?:boolean}){
  const stockRights=useContext(StockRights);
  useFacilityProfile();
  // The drawing's two record pages open inside the screens the pharmacist already has: ?order= on the queue, ?medicine= on stock.
@@ -342,13 +342,13 @@ export function PharmacyWorkbench({screen,records=true,technician=false}:{screen
   {!blocked&&reads.failure&&isOutage(reads.failure)&&<div role="alert"><RefusalState status={reads.failure.status} code={reads.failure.code}>
    {num!=="S02"&&<button type="button" disabled={busy||reads.reading} onClick={()=>setAttempt(n=>n+1)}><RotateCw {...I}/>{t.retryRead}</button>}</RefusalState></div>}
   <ListReadContext.Provider value={reads}>{!blocked&&<fieldset key={screen+":"+person} disabled={busy} className={styles.content}>
-  {/* The drawers of these pages follow the same rights as on the drawn pages. */detail&&<StockRights.Provider value={{...stockRights,record:records}}><PharmacyTechnician.Provider value={technician}><DrawnHost>
+  {/* The drawers of these pages follow the same rights as on the drawn pages. */detail&&<StockRights.Provider value={{...stockRights,record:records,approve:approves}}><PharmacyTechnician.Provider value={technician}><DrawnHost>
   {detail==="order"&&<PrescriptionDetailPage key={orderParam} orderRef={orderParam} lang={lang} get={get} medicine={medicineName} stateWord={v=>label(t,v)}/>}
   {detail==="medicine"&&<DrugDetailPage records={records} key={medicineParam} medicine={medicineParam} lang={lang} get={get} stateWord={v=>label(t,v)}/>}
   {detail==="batch"&&<BatchExpiryPage records={records} key={batchParam} batchId={batchParam} lang={lang} get={get} medicine={medicineName} stateWord={v=>label(t,v)}/>}
   {detail==="expiry"&&<ExpiryListPage lang={lang} get={get} medicine={medicineName}/>}
   {detail==="out"&&<OutOfStockPage lang={lang} get={get} medicine={medicineName}/>}
-  {detail==="count"&&<StockCountPage lang={lang} get={get} medicine={medicineName}/>}
+  {detail==="count"&&<StockCountPage records={records} approve={approves} lang={lang} get={get} medicine={medicineName}/>}
   {detail==="interactions"&&<InteractionListPage lang={lang}/>}
   </DrawnHost></PharmacyTechnician.Provider></StockRights.Provider>}
   {num==="S01"&&!detail&&<Queue {...p}/>}

@@ -26,14 +26,14 @@ const copy={
   belongs:"This card belongs to {h}. Wear it visibly on duty. If found, please return it to the hospital.",theHospital:"the hospital",
   noHospital:"Hospital name not set in hospital settings",noContact:"Address and telephone not set in hospital settings",photo:"Photo not recorded",
   qr:"QR code with the staff ID",bars:"Barcode with the staff ID",
-  signed:"Scan with a phone camera to check this card is current.",notIssued:"Card not yet issued by HR. The code holds the staff ID only.",qrSigned:"QR code that verifies this card"},
+  signed:"Scan with a phone camera to check this card is current.",notIssued:"Card not yet issued by HR. The code holds the staff ID only.",stopped:"Card stopped by HR. The code holds the staff ID only.",qrSigned:"QR code that verifies this card"},
  fr:{title:"Carte professionnelle — recto et verso",print:"Imprimer la carte",card:"Carte professionnelle",front:"recto",back:"verso",staffId:"Matricule",blood:"Groupe",validTo:"Valable jusqu’au",
   verify:"Scanner pour vérifier",qrOnly:"Non connecté : vérification de la carte. Le code contient uniquement le matricule.",council:"N° d’ordre ou d’autorisation",department:"Service",
   issued:"Date de délivrance",emergency:"Personne à prévenir",onFile:"Enregistrée",notRecorded:"Non renseigné",holder:"Signature du titulaire",director:"Directeur de l’hôpital",
   belongs:"Cette carte appartient à {h}. Portez-la de façon visible en service. Si vous la trouvez, merci de la rapporter à l’hôpital.",theHospital:"l’hôpital",
   noHospital:"Nom de l’hôpital non défini dans les paramètres",noContact:"Adresse et téléphone non définis dans les paramètres",photo:"Photo non enregistrée",
   qr:"Code QR contenant le matricule",bars:"Code-barres contenant le matricule",
-  signed:"Scannez avec l’appareil photo d’un téléphone pour vérifier que la carte est valide.",notIssued:"Carte pas encore délivrée par les RH. Le code contient uniquement le matricule.",qrSigned:"Code QR qui vérifie cette carte"}
+  signed:"Scannez avec l’appareil photo d’un téléphone pour vérifier que la carte est valide.",notIssued:"Carte pas encore délivrée par les RH. Le code contient uniquement le matricule.",stopped:"Carte arrêtée par les RH. Le code contient uniquement le matricule.",qrSigned:"Code QR qui vérifie cette carte"}
 };
 
 /* Code 39 (public staff ID only). Each symbol: 9 elements, wide = 1. */
@@ -65,15 +65,18 @@ function Face({label,children}:{label:string;children:React.ReactNode}){
  return <article className={s.face} aria-label={label}><Waves/><div className={s.rule}/><div className={s.inner}>{children}<div className={s.slot} aria-hidden="true"/></div></article>;
 }
 
+export type IssuedCard={status:string;token:string|null;issuedAt?:string;revokedAt?:string|null};
 /** Front and back faces only (no panel), for pages that wrap the card in their own section. */
-export function StaffIdCardFaces({lang,employment,profile,credentials=[]}:{lang:Lang;employment:Employment;profile:Contacts|null;credentials?:Credential[]}){
+export function StaffIdCardFaces({lang,employment,profile,credentials=[],issued}:{lang:Lang;employment:Employment;profile:Contacts|null;credentials?:Credential[];
+ /** The card of the person shown, when somebody else prints it. Absent: the signed-in person's own card is read. */
+ issued?:IssuedCard}){
  const t=copy[lang];
  const hospital=useFacilityProfile().values,hospitalName=useHospitalName(lang);
  const staffId=employment.staffId??employment.staffNumber;
- const [card,setCard]=useState<{status:string;token:string|null;issuedAt?:string}|null>(null);
- useEffect(()=>{let live=true;
-  fetch("/api/hr/proxy/me/card",{cache:"no-store",headers:{Accept:"application/json"}}).then(r=>r.ok?r.json():null).then(d=>{if(live&&d&&typeof d.status==="string")setCard(d);}).catch(()=>{});
-  return()=>{live=false;};},[]);
+ const [own,setOwn]=useState<IssuedCard|null>(null),card=issued??own,theirs=!!issued;
+ useEffect(()=>{if(theirs)return;let live=true;
+  fetch("/api/hr/proxy/me/card",{cache:"no-store",headers:{Accept:"application/json"}}).then(r=>r.ok?r.json():null).then(d=>{if(live&&d&&typeof d.status==="string")setOwn(d);}).catch(()=>{});
+  return()=>{live=false;};},[theirs]);
  const verifyUrl=card?.token&&typeof window!=="undefined"?`${window.location.origin}/verify/staff-card?token=${encodeURIComponent(card.token)}`:null;
  const qr=useMemo(()=>{const q=qrcode(0,"M");q.addData(verifyUrl??staffId);q.make();return q.createDataURL(3,2);},[staffId,verifyUrl]);
  const seal=hospital.sealBase64&&hospital.sealMediaType?`data:${hospital.sealMediaType};base64,${hospital.sealBase64}`:null;
@@ -103,7 +106,7 @@ export function StaffIdCardFaces({lang,employment,profile,credentials=[]}:{lang:
   <Face label={t.card+", "+t.back}>
    <div className={s.backBar}/>
    <div className={s.backBody}>
-    <div className={s.qrRow}><img src={qr} alt={verifyUrl?t.qrSigned:t.qr+" "+staffId}/><div><b>{t.verify}</b><br/><span className={s.muted}>{verifyUrl?t.signed:card?t.notIssued:t.qrOnly}</span></div></div>
+    <div className={s.qrRow}><img src={qr} alt={verifyUrl?t.qrSigned:t.qr+" "+staffId}/><div><b>{t.verify}</b><br/><span className={s.muted}>{verifyUrl?t.signed:card?.status==="REVOKED"?t.stopped:card?t.notIssued:t.qrOnly}</span></div></div>
     <dl className={s.backFacts}>
      <dt>{t.council}</dt><dd>{licence?.number??t.notRecorded}</dd>
      <dt>{t.department}</dt><dd>{departmentName(employment.departmentName,lang)||t.notRecorded}</dd>

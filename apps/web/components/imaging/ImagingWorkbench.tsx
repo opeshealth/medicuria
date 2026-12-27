@@ -6,7 +6,7 @@ import {serviceWords} from "../../lib/service-words";
 import {DateInput} from "../ui/DateInput";
 import "../drawn/Dw8";
 import {OfferedImagingPicker} from "./OfferedImagingPicker";
-import {serverMessage as generalMessage,stateLabel} from "../../lib/clinical/server-message";
+import {serverMessage as generalMessage,stateLabel,refusedWith} from "../../lib/clinical/server-message";
 import {SESSION_RESET,samePersonReset} from "../../lib/ui/forget-on-new-person";
 import {announceQueueChanged} from "../../lib/billing-and-cashier/queue-events";
 import {imagingMessage} from "../../lib/imaging/messages";
@@ -323,7 +323,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
   const generation=scopeEpoch.current,ticket=++detailEpoch.current;setF(previous=>({...previous,request:requested,...(change?{reasonText:""}:{})}));setDetail(null);setViewer(null);
   const r=await imaging<Detail>("GET","requests/"+requested);
   if(!live.current||ticket!==detailEpoch.current||generation!==scopeEpoch.current||selected.current!==requested)return;
-  if(!r.ok){if(!gate(r.status,r.error)){selected.current="";resetReport();setF(previous=>({...previous,request:""}));setNotice(words.current.denied+serverMessage(r.error,locale.current));}return;}
+  if(!r.ok){if(!gate(r.status,r.error)){selected.current="";resetReport();setF(previous=>({...previous,request:""}));setNotice(refusedWith(words.current.denied,r.error,serverMessage(r.error,locale.current)));}return;}
   if(!r.data||r.data.requestId!==requested||!uuid.test(r.data.patientId)||!Array.isArray(r.data.reports)||!Array.isArray(r.data.bookings)||!Array.isArray(r.data.events)){selected.current="";resetReport();setF(previous=>({...previous,request:""}));setNotice(words.current.notRead);return;}
   // The saved draft is brought into the editor, but never over text that is not saved yet.
   if(screen==="M12-S06"&&(change||reportKey(current.current)===baseline.current)){
@@ -360,7 +360,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
    const r=await imaging<Record<string,unknown>>("POST",route,{commandId,...body});
    if(r.ok||(r.status>0&&r.status<500&&r.status!==401))delete commands.current[key];
    if(!live.current||generation!==scopeEpoch.current)return null;
-   if(!r.ok){if(!gate(r.status,r.error))setNotice(t.denied+serverMessage(r.error!=="separation_of_duties"||route.startsWith("reports/")?r.error:route.endsWith("/arrival-screening-review")||route.endsWith("/screening-review")?"screening_second_person":r.error,lang));return null;}
+   if(!r.ok){if(!gate(r.status,r.error))setNotice(refusedWith(t.denied,r.error,serverMessage(r.error!=="separation_of_duties"||route.startsWith("reports/")?r.error:route.endsWith("/arrival-screening-review")||route.endsWith("/screening-review")?"screening_second_person":r.error,lang)));return null;}
    baseline.current=reportKey(current.current);setTried("");setNotice(t.ok);if(after)await after();
    await loadAll(true);
    if(detail&&generation===scopeEpoch.current&&selected.current===detail.requestId)await open(detail.requestId,true);
@@ -381,7 +381,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
    if(!r.ok&&r.status!==401&&r.status!==403&&single?.requestId===alone)return; // a failed refresh keeps the open form
    setSingle(null);
    if(r.ok){setTarget(null);setNotice(locale.current==="fr"?"Cet examen est déjà annulé ou réalisé : il ne peut plus être programmé ni annulé.":"This examination is already cancelled or performed: it can no longer be booked or cancelled.");}
-   else if(!gate(r.status,r.error))setNotice(words.current.denied+serverMessage(r.error,locale.current));
+   else if(!gate(r.status,r.error))setNotice(refusedWith(words.current.denied,r.error,serverMessage(r.error,locale.current)));
   });
   return()=>{on=false;};
  },[alone,rows]); // eslint-disable-line react-hooks/exhaustive-deps -- read again with each refresh of the list, so its version is the current one
@@ -500,7 +500,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
    const r=await imaging<ViewerAnswer>("POST","requests/"+requested+"/viewer-launch",{commandId});
    if(r.ok||(r.status>0&&r.status<500&&r.status!==401))delete commands.current[key];
    if(!live.current||generation!==scopeEpoch.current||selected.current!==requested)return;
-   if(!r.ok){if(!gate(r.status,r.error))setNotice(r.error==="viewer_launch_already_used"?t.launchUsed:t.denied+serverMessage(r.error,lang));return;}
+   if(!r.ok){if(!gate(r.status,r.error))setNotice(r.error==="viewer_launch_already_used"?t.launchUsed:refusedWith(t.denied,r.error,serverMessage(r.error,lang)));return;}
    setViewer(r.data);
   }finally{pending.current=false;if(live.current)setBusy(false);}
  };

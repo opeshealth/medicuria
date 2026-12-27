@@ -55,6 +55,12 @@ test("the page draws the eight figures, keeps the refusals apart and says nothin
  for(const kind of ["loading","empty","denied","error","unavailable"])assert.match(source,new RegExp(`kind="${kind}"`));
  assert.match(source,/first\?[\s\S]{0,140}need\.length\+signedOut\.length\+offline\.length\+unread\.length\+refused\.length===0/);
 });
+test("a list of changes the job may not read is said calmly, never as a failure",()=>{
+ assert.match(source,/logFailed=\[modules,signIn\]\.some\(l=>l\.phase==="failed"&&l\.failure\?\.kind!=="forbidden"\)/);
+ assert.match(source,/logRefused\?<StateMessage kind="denied"/);
+ const work=readFileSync(new URL("../apps/web/components/identity-and-access/admin-it/use-work.ts",import.meta.url),"utf8");
+ assert.match(work,/if\(!r\.ok&&r\.status===403\)return \[\];/);
+});
 test("the module changes are read as the contract names them, and approvals already read are not read again",()=>{
  const contract=readFileSync(new URL("../contracts/openapi/medicuria-staff-signin-v1.yaml",import.meta.url),"utf8").replace(/\r\n/g,"\n");
  const change=/\n    ModuleSwitchChange:\n([\s\S]*?)(?=\n    \S)/.exec(contract)[1],used=/type ModuleChange=\{([^}]*)\}/.exec(source)[1].split(";").map(f=>f.split(":")[0]);

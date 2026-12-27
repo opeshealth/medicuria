@@ -1,5 +1,6 @@
 /** Browser calls to the privacy service through the web app's own address. A write carries the form token; the access token is never seen here. */
 import {clientIntents,requestIntent} from "../uuid.ts";
+import {answerCode} from "../answer-lost.ts";
 export type Failure={ok:false;status:number;code:string};
 export type Success<T>={ok:true;status:number;data:T};
 export type Result<T>=Failure|Success<T>;
@@ -32,8 +33,8 @@ export async function call<T>(method:"GET"|"POST",route:string,opts?:{
   if(response.ok)return {ok:true,status:response.status,data:data as T};
   const e=data as {error?:unknown}|null;
   return {ok:false,status:response.status,
-   code:typeof e?.error==="string"?e.error:"privacy_unavailable"};
- }catch{return {ok:false,status:0,code:"privacy_unavailable"};}
+   code:answerCode("privacy",method,route,typeof e?.error==="string"?e.error:"privacy_unavailable")};
+ }catch{return {ok:false,status:0,code:answerCode("privacy",method,route,"privacy_unavailable")};}
 }
 export type RecordRow={
  id:string;subject_ref:string;status:string;version:number;

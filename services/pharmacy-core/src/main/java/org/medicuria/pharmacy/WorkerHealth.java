@@ -60,6 +60,8 @@ final class WorkerHealth implements AutoCloseable{
  }
  /** A round, or one step of a long one, has ended; the next one starts after this wait. */
  void moved(Duration wait){due=clock.instant().plus(wait).plus(HUNG);}
+ /** A round that could not read or write the worker's own records is not a finished one. When they stay out of reach for HUNG, the answer is 503. */
+ void round(boolean stateKept,Duration wait){if(stateKept)moved(wait);}
  boolean alive(){return !clock.instant().isAfter(due);}
  int port(){return server==null?-1:((WebServerApplicationContext)server).getWebServer().getPort();}
  @Override public void close(){if(server!=null)server.close();}

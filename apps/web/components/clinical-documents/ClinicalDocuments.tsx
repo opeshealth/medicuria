@@ -415,7 +415,8 @@ export default function ClinicalDocuments({role,pageMore}:{role?:"nurse";pageMor
   <DetailPanel open={opened!==null} onClose={()=>setOpened(null)} closeLabel={t.close} wide
    title={d?titleOf(d,note):""}
    actions={d&&opened?.phase==="ready"&&<>
-    <button type="button" className="button-primary" onClick={()=>print(d)}><Printer className="icon-md" aria-hidden="true"/>{t.print}</button>
+    {/* Never a paper without the name while the name is still on its way. */}
+    <button type="button" className="button-primary" disabled={printed[openPatient]?.loading} onClick={()=>print(d)}><Printer className="icon-md" aria-hidden="true"/>{t.print}</button>
     {printForm(d)&&<a className="button-secondary" href={printForm(d)} target="_blank" rel="noopener"><FileSignature className="icon-md" aria-hidden="true"/>{t.printForm}</a>}
     {d.type==="note"&&d.encounterId&&!ofMerged&&(d.status==="SIGNED"||d.status==="AMENDED"||d.status==="ENTERED_IN_ERROR")&&<PatientTaskLink screen="M05-S05" patient={openPatient} encounter={d.encounterId} note={d.id} className="button-secondary"><FileSignature className="icon-md" aria-hidden="true"/>{t.signing}</PatientTaskLink>}
     {d.type==="note"&&d.encounterId&&!ofMerged&&["DRAFT","REVIEW","READY"].includes(d.status)&&<PatientTaskLink screen={d.status==="DRAFT"?"M05-S02":"M05-S04"} patient={openPatient} encounter={d.encounterId} note={d.id} className="button-secondary"><PenLine className="icon-md" aria-hidden="true"/>{d.status==="DRAFT"?t.editor:t.previewSign}</PatientTaskLink>}

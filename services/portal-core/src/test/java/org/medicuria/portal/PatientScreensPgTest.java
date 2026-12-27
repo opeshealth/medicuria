@@ -122,6 +122,23 @@ class PatientScreensPgTest {
   apply(admin2,"m18.portalOpen",false);
   assertEquals("portal_closed",code(()->ps.touchSession(sess(patientAcct),"a".repeat(64),"Firefox")));
  }
+ /** Several reads of one page never wait for each other's write of the session; its last use is still kept, and a session signed out is still refused. */
+ @Test void readsOfOneSessionDoNotWaitForEachOther()throws Exception{
+  String hash="b".repeat(64),old="c".repeat(64),seen="SELECT last_seen>clock_timestamp()-interval '1 minute' FROM medicuria_portal.patient_sessions WHERE session_hash=?";
+  ps.touchSession(sess(patientAcct),hash,"Firefox");
+  try(Connection other=admin.getDataSource().getConnection();Statement s=other.createStatement()){
+   other.setAutoCommit(false);
+   s.execute("SELECT 1 FROM medicuria_portal.patient_sessions WHERE session_hash='"+hash+"' FOR UPDATE");
+   assertTimeoutPreemptively(java.time.Duration.ofSeconds(5),()->ps.touchSession(sess(patientAcct),hash,"Firefox"));
+   other.rollback();
+  }
+  admin.update("INSERT INTO medicuria_portal.patient_sessions(id,cell_id,facility_id,account_id,session_hash,device,first_seen,last_seen) "+
+   "VALUES(?,?,?,?,?,'Firefox',clock_timestamp()-interval '2 hours',clock_timestamp()-interval '1 hour')",key(),CELL,FAC,patientAcct,old);
+  ps.touchSession(sess(patientAcct),old,"Firefox");
+  assertEquals(Boolean.TRUE,admin.queryForObject(seen,Boolean.class,old));
+  admin.update("UPDATE medicuria_portal.patient_sessions SET ended_at=clock_timestamp(),ended_by=? WHERE session_hash=?",patientAcct,hash);
+  assertEquals("patient_identity_unverified",code(()->ps.touchSession(sess(patientAcct),hash,"Firefox")));
+ }
  /** M18 switched off in the control panel closes the patient side with the same answer as a closed portal; switched on again, the patient is back. */
  @Test void theModuleSwitchClosesThePatientSideToo(){
   var off=new AtomicBoolean(true);ps.moduleSwitch(off::get);

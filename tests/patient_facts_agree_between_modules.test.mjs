@@ -67,7 +67,7 @@ test("an allergy told at the scan goes to the allergy record, once, or the page 
   return body.substance.text==="Iodine"?{ok:false,status:409,error:"duplicate_active_entry"}:{ok:false,status:403,error:"permission_denied"};}});
  assert.deepEqual(missing,["Aspirin"]);assert.equal(sent[0].commandId,sent[1].commandId,"a lost reply is asked again with the same command");assert.equal(sent.length,4);
  assert.equal(sent[0].verificationStatus,"unconfirmed");
- const page=web("components/imaging-drawn/ImagingDrawnPages.tsx");assert.match(page,/NOT on the allergy list/);assert.match(page,/PAS dans la liste des allergies/);assert.match(page,/Add to the allergy record/);
+ const page=web("components/imaging-drawn/AllergyLeftNotice.tsx");assert.match(page,/NOT on the allergy list/);assert.match(page,/PAS dans la liste des allergies/);assert.match(page,/Add to the allergy record/);
 });
 test("one age for one patient: months under two years, an estimate says so",()=>{
  const now=new Date("2026-12-27T10:00:00Z");

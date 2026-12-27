@@ -1,5 +1,6 @@
 /** Same-origin client of the M12 imaging BFF. Never builds scope (the server derives it from the session). The Idempotency-Key is the body commandId. */
 import {intentIds,uuidV4} from "../uuid";
+import {answerCode,sameCommand} from "../answer-lost";
 export const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 export const reason=/^[A-Z][A-Z0-9_]{2,63}$/;
 export type Result<T>={ok:true;data:T;status:number}|{ok:false;error:string;status:number};
@@ -13,17 +14,17 @@ export const commandIds=()=>intentIds();
 export async function imaging<T>(method:"GET"|"POST",route:string,body?:Record<string,unknown>):Promise<Result<T>>{
  if(typeof navigator!=="undefined"&&!navigator.onLine)return {ok:false,error:"offline",status:0};
  const headers:Record<string,string>={"Accept":"application/json"};
- if(method==="POST"){
-  const command=typeof body?.commandId==="string"?body.commandId:uuidV4();
-  headers["Content-Type"]="application/json";headers["Idempotency-Key"]=command;headers["x-synq-ops-csrf"]=csrf();
- }
+ // A save whose answer was lost comes back as imaging_answer_lost, and the same step pressed again is the same command (answer-lost.ts).
+ const sent=method==="POST"?sameCommand("imaging",method,route,body??{},typeof body?.commandId==="string"?body.commandId:uuidV4()):null;
+ if(sent){headers["Content-Type"]="application/json";headers["Idempotency-Key"]=sent.command.key;headers["x-synq-ops-csrf"]=csrf();}
+ const refused=(code:string,status:number)=>{const error=answerCode("imaging",method,route,code);sent?.settle(error);return {ok:false as const,error,status};};
  try{
   const res=await fetch("/api/imaging/proxy/"+route,{method,headers,cache:"no-store",credentials:"same-origin",
-   body:method==="POST"?JSON.stringify(body??{}):undefined});
+   body:sent?JSON.stringify(sent.command.body):undefined});
   let value:unknown;
-  try{value=await res.json();}catch{return {ok:false,status:503,error:"invalid_response"};}
-  if(res.ok)return {ok:true,data:value as T,status:res.status};
+  try{value=await res.json();}catch{return refused("invalid_response",503);}
+  if(res.ok){sent?.settle(null);return {ok:true,data:value as T,status:res.status};}
   const err=value as {error?:unknown;code?:unknown};
-  return {ok:false,error:typeof err?.code==="string"?err.code:typeof err?.error==="string"?err.error:"request_failed",status:res.status};
- }catch{return {ok:false,error:"imaging_unavailable",status:0};}
+  return refused(typeof err?.code==="string"?err.code:typeof err?.error==="string"?err.error:"request_failed",res.status);
+ }catch{return refused("imaging_unavailable",0);}
 }

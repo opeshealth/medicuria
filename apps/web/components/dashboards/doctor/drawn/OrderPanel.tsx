@@ -15,7 +15,7 @@ import {medicationCall} from "../../../../lib/medication/client";
 import {api as bloodApi} from "../../../../lib/blood-bank/client";
 import {EmergencySignature} from "./TransfusionRequestForm";
 import {intentIds} from "../../../../lib/uuid";
-import {refusedMessage,serverMessage} from "../../../../lib/clinical/server-message";
+import {refusedMessage} from "../../../../lib/clinical/server-message";
 import {recordNumber} from "../../../../lib/registry/patient-search";
 import {showTime} from "../../../../lib/facility-profile";
 import {screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
@@ -78,7 +78,7 @@ export function OrderPanel({lang,order,what,who,mine,desk,onClose,onChanged,onOr
   setBusy(true);setErr("");setSaid("");
   const r=await askDepartment(desk.roles[kind],t.askTitle+" · "+what,recordNumber(order.patientId)+" · "+what.slice(0,150)/* 1000 characters in all: the name of the order gives way, never the message */+"\n"+msg.trim(),lang);
   setBusy(false);
-  if(!r.ok){setErr(t.notSent+serverMessage(r.error,lang));return;}
+  if(!r.ok){setErr(refusedMessage(t.notSent,r.error,lang));return;}
   setMsg("");setAsking(false);setSaid(t.sent);
  };
  return <Drawer title={fill(t.title,{k:t.kinds[kind],n:who?.name??"—"})} onClose={onClose} width={860} lang={lang}>

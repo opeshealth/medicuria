@@ -2,7 +2,7 @@
 import {heldWords,readHeld,workWords,type Held} from "../../lib/registry/merge-work";
 import {StaleBanner,isStale} from "../dashboards/kit/StaleBanner";
 import {uuidV4} from "../../lib/uuid";
-import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
+import {serverMessage,stateLabel,refusedMessage} from "../../lib/clinical/server-message";
 import {showDate,showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {bff,evidence,reason} from "../../lib/clinical-bff";
@@ -108,7 +108,7 @@ export function MergeGovernance({lang,source,selected,onSelect}:{lang:Locale;sou
   const r=await bff<ReversalPreview>("registry","GET","unmerge-preview/"+patient);
   if(epoch!==previewEpoch.current)return;
   if(r.ok&&r.data.sourcePatientId!==patient){setNotice(t.refused+serverMessage("invalid_response",lang));return;}
-  if(r.ok){setPreview(r.data);if(stale)setNotice(t.stale);}else setNotice(t.refused+serverMessage(r.error,lang));
+  if(r.ok){setPreview(r.data);if(stale)setNotice(t.stale);}else setNotice(refusedMessage(t.refused,r.error,lang));
  };
  useEffect(()=>{previewEpoch.current++;setPreview(null);},[source,closed,selected,kind]);
  const impactFor=(patient:string)=>preview&&preview.sourcePatientId===patient?preview.impactDigest:null;
@@ -123,7 +123,7 @@ export function MergeGovernance({lang,source,selected,onSelect}:{lang:Locale;sou
    else if(r.error==="stale_impact_preview")await loadPreview(patient,true);
    // SY-14: someone else decided or changed this request first. The refusal is definite: reload the queue and show the shared banner.
    else if(isStale(r.status,r.error)){delete intents.current[intent];setPreview(null);await loadQueue();await loadLineage();setStale(true);}
-   else setNotice(t.refused+serverMessage(r.error,lang));
+   else setNotice(refusedMessage(t.refused,r.error,lang));
   }finally{setBusy(false);}
  };
  const pair=kind==="merge"?queue?.merges.find(m=>m.requestId===selected):queue?.unmerges.find(m=>m.requestId===selected);

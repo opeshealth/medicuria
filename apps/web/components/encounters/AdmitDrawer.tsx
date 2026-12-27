@@ -5,7 +5,7 @@
 import {useEffect,useRef,useState} from "react";
 import {BedDouble,ExternalLink,RefreshCw} from "lucide-react";
 import {newIntentKey} from "../../lib/clinical-bff";
-import {serverMessage} from "../../lib/clinical/server-message";
+import {serverMessage,refusedMessage} from "../../lib/clinical/server-message";
 import {Acts,Btn,Drawer,Field} from "../dashboards/doctor/drawn/Kit";
 import {commandLedger} from "../dashboards/doctor/drawn/encounter-commands";
 import {sendAdmissionDetails,wardKnowsAdmission} from "../dashboards/doctor/drawn/ward-handoffs";
@@ -35,7 +35,7 @@ export function AdmitDrawer({patient,encounter,name,lang,onClose,onAsked}:{patie
  const recorded=useRef(false),ledger=useRef(commandLedger()).current;
  const tellWard=async(why:string)=>{
   const told=await sendAdmissionDetails({patientId:patient,encounterId:encounter},ward,why,ledger);
-  if(told.ok){setDone(true);onAsked?.();}else setError(t.notTold+serverMessage(told.code,lang));
+  if(told.ok){setDone(true);onAsked?.();}else setError(refusedMessage(t.notTold,told.code,lang));
  };
  useEffect(()=>{let live=true;setVisit(null);setKnown(null);void readVisit(patient,encounter).then(async v=>{
   // Asked before the form is shown, so that nobody reads "requested" while the patient is on no ward's list.

@@ -20,6 +20,7 @@ import {Crumb,FormDialog,Grid2,Kv,ListShell,Stack,pick,type FieldSpec,type L} fr
 import {colleague,useStaffNames} from "../notes/use-staff-names";
 import {w13} from "../drawn-work/words13";
 import {paperTable,printNurse,printNurseList} from "../nursing/NursePrintSheet";
+import type {Cell} from "../print/print-doc";
 import {TheatreShell} from "./TheatreShell";
 import {THEATRE_ROUTES,cyclePath,setPath} from "./theatre-routes";
 import {csv,dash,screenForState,useTheatreCases,type Phase} from "./theatre-data";
@@ -218,7 +219,7 @@ export function TheatreCssdScreen({view,id,machinesLink}:{view:CssdView|"set"|"c
      <b key="n">{m.name}</b>,m.dailyTestOn===today?(m.dailyTestResult==="PASS"?w("Passed today"):resultWord(m.dailyTestResult)):pick(l,"Not done today","Pas fait aujourd'hui"),
      (()=>{const last=(cycles.data?.items??[]).filter(c=>c.sterilizerId===m.sterilizerId).sort((a,b)=>b.startedAt.localeCompare(a.startedAt))[0];return last?last.code+" · "+showTime(last.startedAt):w("No cycle.");})(),m.maintenanceDue,
      <div key="s" className="cx-row"><Pill tone={m.state==="IN_SERVICE"?"done":"critical"}>{m.state==="IN_SERVICE"?pick(l,"In service","En service"):pick(l,"Out of service","Hors service")}</Pill>{m.heldByMaintenance&&<Pill tone="critical">{pick(l,"Held by maintenance","Bloqué par la maintenance")}</Pill>}</div>,
-     <div key="a" className="cx-row">{m.state==="IN_SERVICE"&&open("dailyTest",w("Daily test"),Activity,false,m.sterilizerId)}{open("outOfService",m.state==="IN_SERVICE"?w("Take out of service"):w("Return to service"),Wrench,false,m.sterilizerId)}{equipment.phase==="ready"&&open("equipment",pick(l,"Equipment record","Fiche d'équipement"),Link2,false,m.sterilizerId)}</div>]}))}/>}
+     <div key="a" className="cx-row">{/* Also out of service: a repaired machine is tested before it goes back into use. */}{open("dailyTest",w("Daily test"),Activity,false,m.sterilizerId)}{open("outOfService",m.state==="IN_SERVICE"?w("Take out of service"):w("Return to service"),Wrench,false,m.sterilizerId)}{equipment.phase==="ready"&&open("equipment",pick(l,"Equipment record","Fiche d'équipement"),Link2,false,m.sterilizerId)}</div>]}))}/>}
    </Card>
    <Card id="th-bio" title={w("Biological tests (weekly)")} actions={open("bioTest",w("Record a test"),CheckCheck,true,undefined,list.length?undefined:pick(l,"No steriliser yet.","Aucun stérilisateur."))}>
     {bio.phase==="loading"?loading:(bio.data?.items.length??0)===0?nothing:<Table caption={w("Biological tests (weekly)")} cols={[w("Test"),w("Date"),w("Result"),w("By")]} rows={bio.data!.items.map(b=>({key:b.testId,urgent:b.result==="FAIL",cells:[b.sterilizerName,showTime(b.at),<Pill key="r" tone={b.result==="PASS"?"done":"critical"}>{resultWord(b.result)}</Pill>,staffName(b.by)]}))}/>}
@@ -239,8 +240,11 @@ export function TheatreCssdScreen({view,id,machinesLink}:{view:CssdView|"set"|"c
   const act=(label:string,Icon:typeof Plus,on:()=>void)=><button type="button" className="button-secondary b" disabled={stepBusy} onClick={on}><Icon aria-hidden="true"/><span>{label}</span></button>;
   const expired=!!s&&s.state==="STERILE"&&!!s.sterileUntil&&s.sterileUntil<(d?.today??"");
   /** The label on the wrapped set: which set, until when it is sterile, and the cycle it came from. */
+  const unsafe=s?.state==="QUARANTINE"||expired;
+  // A set that is not sterilised again yet still names its last cycle: that one says nothing about the pack now in hand.
+  const packCycle=s&&["LOADED","STERILE","ISSUED","QUARANTINE"].includes(s.state)?d?.cycle:null;
   const printLabel=()=>s&&printNurse({kind:"label",title:s.name,number:s.code,label:{width:70,height:40},record:{kind:"NURSING_SHEET",ref:"set:"+s.setId},
-   sections:[{type:"facts",columns:1,rows:[[w("Sterile until"),s.sterileUntil?{text:s.sterileUntil,strong:true}:null],[w("Cycle"),d?.cycle?d.cycle.code+" · "+d.cycle.sterilizerName:null],[w("Pieces"),s.pieces],[w("State"),stateWord(s.state)]]}]},l);
+   sections:[{type:"facts",columns:1,rows:[...(unsafe?[[pick(l,"Warning","Attention"),{text:pick(l,"DO NOT USE","NE PAS UTILISER"),tone:"critical"}] as [string,Cell]]:[]),[w("Sterile until"),s.sterileUntil&&s.state!=="QUARANTINE"?{text:s.sterileUntil,strong:true}:null],[w("Cycle"),packCycle?packCycle.code+" · "+packCycle.sterilizerName:null],[w("Pieces"),s.pieces],[w("State"),stateWord(s.state)]]}]},l);
   return frame(<>
    <Crumb label={w("Instrument sets")} here={s?s.code:(id??"—")} href={THEATRE_ROUTES.sets}/>
    <Head variant="stock" icon={Box} title={s?s.code+" · "+s.name:w("Instrument sets")} sub={s?stateWord(s.state)+(s.sterileUntil?" · "+w("Sterile until")+" "+s.sterileUntil:""):""}

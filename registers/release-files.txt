@@ -647,6 +647,7 @@ services/clinical-core/db/runtime-authority/R160__m06_observation_alerts_runtime
 services/clinical-core/db/runtime-authority/R1610__m09_unknown_dose_details_and_two_protected_rules_runtime_scope.sql
 services/clinical-core/db/runtime-authority/R1620__m12_machine_fault_runtime_scope.sql
 services/clinical-core/db/runtime-authority/R1621__hospital_own_words_runtime_scope.sql
+services/clinical-core/db/runtime-authority/R1622__m10_nurse_report_settings_outbox.sql
 services/clinical-core/db/runtime-authority/R162__m06_m09_facility_safety_settings_runtime_scope.sql
 services/clinical-core/db/runtime-authority/R172__m01_identity_proof_and_reversal_runtime_scope.sql
 services/clinical-core/db/runtime-authority/R177__m05_practitioner_registry_runtime_scope.sql

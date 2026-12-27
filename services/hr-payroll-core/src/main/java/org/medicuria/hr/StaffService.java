@@ -680,11 +680,13 @@ public class StaffService {
   ReadQueries.page(page,size);
   ReadQueries.status(status,BADGE_STATUSES);
   return db.scoped(a,()->{
-   String w=status==null?"":status.equals("ISSUED")?" WHERE b.badge_hash IS NOT NULL":" WHERE b.badge_hash IS NULL";
-   String f=" FROM medicuria_hr.staff_badges b JOIN medicuria_hr.staff s ON s.id=b.staff_id";
+   // One line per person who has, or had, a gate badge or an identity card: in use while either of the two works.
+   String live="(b.badge_hash IS NOT NULL OR COALESCE(c.status='ACTIVE',false))";
+   String w=status==null?"":status.equals("ISSUED")?" AND "+live:" AND NOT "+live;
+   String f=" FROM medicuria_hr.staff s LEFT JOIN medicuria_hr.staff_badges b ON b.staff_id=s.id LEFT JOIN medicuria_hr.staff_cards c ON c.staff_id=s.id WHERE (b.staff_id IS NOT NULL OR c.staff_id IS NOT NULL)";
    long total=db.jdbc.queryForObject("SELECT count(*)"+f+w,Long.class);
    return db.pageOf(db.rows("SELECT s.id,s.id AS staff_id,s.staff_number,s.given_name,s.family_name,(b.badge_hash IS NOT NULL) AS active,"+
-    "CASE WHEN b.badge_hash IS NOT NULL THEN 'ISSUED' ELSE 'REVOKED' END AS status,b.revision,"+
+    "CASE WHEN "+live+" THEN 'ISSUED' ELSE 'REVOKED' END AS status,b.revision,c.status AS card_status,c.issued_at AS card_issued_at,"+
     "(SELECT max(e.occurred_at) FROM medicuria_hr.audit_events e WHERE e.aggregate_type='STAFF_BADGE' AND e.aggregate_id=b.staff_id AND e.action='ISSUE') AS issued_at,"+
     "(SELECT max(e.occurred_at) FROM medicuria_hr.audit_events e WHERE e.aggregate_type='STAFF_BADGE' AND e.aggregate_id=b.staff_id AND e.action='REVOKE') AS revoked_at"+
     f+w+" ORDER BY s.family_name,s.given_name,s.id LIMIT ? OFFSET ?",size,(long)page*size),page,size,total);

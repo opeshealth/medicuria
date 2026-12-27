@@ -337,7 +337,7 @@ export function refusal(w:(s:string)=>string,code:string,number?:string){
  if(code.startsWith("posting_account_not_configured"))return w("A posting account is not set yet. The finance manager sets it in Billing setup, under System accounts.");
  const m:Record<string,string>={shift_not_open:"Open a shift first. A drawer already handed over takes no more money.",no_open_shift:"Open a shift first. A drawer already handed over takes no more money.",
   open_shift_required:"Open a shift first. A drawer already handed over takes no more money.",amount_exceeds_balance:"The amount cannot be more than the balance",
-  billing_unavailable:"The billing service is not answering",idempotency_collision:"This was already sent with other details. Look in Receipts before you take money again.",
+  billing_answer_lost:"We do not know yet whether it was saved. Press again: it will not be recorded twice.",billing_unavailable:"The billing service is not answering",idempotency_collision:"This was already sent with other details. Look in Receipts before you take money again.",
   config_name_in_use:"This name or code is already used in this list.",invalid_state:"A colleague has just changed this entry. Open the list again.",
   amount_exceeds_due:"The amount cannot be more than the balance",external_ref_reused:"That transaction number was already used",duplicate_external_ref:"That transaction number was already used",
   shift_already_open:"You already have an open shift.",variance_reason_required:"The expected cash has changed. Count again, or give the reason for the difference.",

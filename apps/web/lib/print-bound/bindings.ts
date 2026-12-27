@@ -124,12 +124,14 @@ export function at(value:unknown,zone="UTC"):string{
  const format=(timeZone:string)=>new Intl.DateTimeFormat("sv-SE",{timeZone,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"}).format(d)+" "+timeZone;
  try{return format(zone);}catch{return format("UTC");}
 }
-/** Field id to cell. A template field that is absent from the result has no connected source. */
-export function present(code:BoundCode,records:Record<string,unknown>,locale:Locale):Presented{
- if(code==="P03")return presentP03(records,locale);
- if(code==="P04")return presentP04(records,locale);
- if(code==="P05")return presentP05(records,locale);
- const blood=bloodCode(code);if(blood)return presentBlood(blood,records,locale);
+const instant=at;
+/** `zone`: the hospital's time zone, in which every time on the paper is written. Field id to cell. A template field that is absent from the result has no connected source. */
+export function present(code:BoundCode,records:Record<string,unknown>,locale:Locale,zone="UTC"):Presented{
+ if(code==="P03")return presentP03(records,locale,zone);
+ if(code==="P04")return presentP04(records,locale,zone);
+ if(code==="P05")return presentP05(records,locale,zone);
+ const blood=bloodCode(code);if(blood)return presentBlood(blood,records,locale,zone);
+ const at=(v:unknown,own=zone)=>instant(v,own);
  const t=STRINGS[locale],word=(v:unknown)=>t["is_"+s(v)]??s(v);
  const cell=(v:unknown,gap:Gap="notRecorded"):Cell=>s(v)?{value:s(v)}:{gap};
  const fields:Record<string,Cell>={},facts:[string,Cell][]=[],texts:Presented["texts"]=[];
@@ -163,7 +165,7 @@ export function present(code:BoundCode,records:Record<string,unknown>,locale:Loc
  }
  if(code==="P02"){
   const a=obj(records.appointment),facility=records.facility as Optional,links=records.links as Optional;
-  const zone="body" in facility?s(obj(facility.body).timeZone)||"UTC":"UTC",when=at(a.startsAt,zone)+" – "+at(a.endsAt,zone),place=join(word(a.resourceType),a.resourceCode);
+  const own="body" in facility?s(obj(facility.body).timeZone)||zone:zone,when=at(a.startsAt,own)+" – "+at(a.endsAt,own),place=join(word(a.resourceType),a.resourceCode);
   person(a.patientRef,"refused");
   fields.encounter_1="body" in links?cell(obj(links.body).encounterRef):{gap:links.gap};
   fields.encounter_2=cell(place);
@@ -230,8 +232,8 @@ export function present(code:BoundCode,records:Record<string,unknown>,locale:Loc
  }
  if(code==="P14"){
   const u=obj(records.unit),r=obj(u.reservation);
-  person(r.patientRef);fields.transfusion_1=cell(join(u.unitRef,u.productCode));fields.transfusion_3=cell(r.issuedAt);
-  fields.transfusion_4=cell(list(records.events).map(e=>join(e.recordedAt,e.kind,e.observationCode)).join("; "));
+  person(r.patientRef);fields.transfusion_1=cell(join(u.unitRef,u.productCode));fields.transfusion_3=cell(at(r.issuedAt)||r.issuedAt);
+  fields.transfusion_4=cell(list(records.events).map(e=>join(at(e.recordedAt)||e.recordedAt,e.kind,e.observationCode)).join("; "));
  }
  return {fields,facts,texts};
 }

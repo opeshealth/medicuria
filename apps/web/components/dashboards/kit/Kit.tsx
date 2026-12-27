@@ -113,11 +113,11 @@ export function CriticalAlert({title,detail,href,actionLabel,onNavigate,id}:{tit
 
 /** HAZ-24: on the row of a patient whose name another patient of the same list also has (lib/registry/same-name.ts finds them): the words, the record
  * number and the birth date, or the age when no birth date is recorded. Nothing on any other row. */
-export function SameNameNote({is,lang}:{is:{number:string;dob:string|null;age:number|null}|undefined;lang:"en"|"fr"}){
+export function SameNameNote({is,lang}:{is:{number:string;dob:string|null;age:number|null;ageEstimated?:boolean}|undefined;lang:"en"|"fr"}){
  if(!is)return null;
  const fr=lang==="fr",day=is.dob?new Date(is.dob+"T00:00:00Z"):null;
  const born=day&&!Number.isNaN(day.getTime())?(fr?"date de naissance : ":"born ")+new Intl.DateTimeFormat(fr?"fr":"en-GB",{timeZone:"UTC",day:"numeric",month:"long",year:"numeric"}).format(day)
-  :is.age!==null?is.age+(fr?(is.age>1?" ans":" an"):(is.age===1?" year":" years")):fr?"date de naissance non enregistrée":"birth date not recorded";
+  :is.age!==null?is.age+(fr?(is.age>1?" ans":" an"):(is.age===1?" year":" years"))+(is.ageEstimated?(fr?" (estimé)":" (est.)"):""):fr?"date de naissance non enregistrée":"birth date not recorded";
  return <span className={styles.sameName} data-same-name=""><TriangleAlert aria-hidden="true"/><span>{fr?"Même nom qu’un autre patient de cette liste. Vérifiez : N° ":"Same name as another patient in this list. Check: No. "}{is.number} · {born}</span></span>;
 }
 

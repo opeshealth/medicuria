@@ -2,7 +2,7 @@
  * English and French words of the privacy office screens: consent, privacy cases, retention, legal holds and erasure requests.
  * A new text is added in both languages. The words describe the rules; the privacy service enforces them.
  */
-import {serverMessage} from "../clinical/server-message.ts";
+import {refusedWith,serverMessage} from "../clinical/server-message.ts";
 export type Locale="en"|"fr";
 /** EN/FR strings for the retention, legal-hold, erasure and disclosure-accounting lists of the privacy screens. */
 export const gov={
@@ -117,5 +117,5 @@ export const gov={
 } as const;
 export function failureText(locale:Locale,codeValue:string):string{
  const t=gov[locale];
- return t.rejected+(t.errors[codeValue]||serverMessage(codeValue,locale));
+ return refusedWith(t.rejected,codeValue,t.errors[codeValue]||serverMessage(codeValue,locale));
 }

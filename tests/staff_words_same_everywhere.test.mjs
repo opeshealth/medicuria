@@ -54,6 +54,23 @@ test("department and job names are translated where they are shown, and never wh
  assert.match(read("components/audit/ActivityLog.tsx"),/departmentIn\(/);
  assert.match(read("components/hr/Directory.tsx"),/<option key=\{d\.id\} value=\{d\.(id|code)\}>\{deptIn\(/,"the value of a choice stays what the service knows");
 });
+test("the hospital's own French department name is read before the known one, and is forgotten when it is taken away",()=>{
+ const {departmentName,learnFrenchNames}=words;
+ learnFrenchNames({departments:[{name:"X-ray room",nameFr:"Salle de radio"},{name:"Laboratory",nameFr:"Labo central"},{name:"Surgery",nameFr:null}]});
+ assert.deepEqual(["X-ray room","Laboratory","Surgery"].map(x=>departmentName(x,"fr")),["Salle de radio","Labo central","Chirurgie"]);
+ assert.equal(departmentName("X-ray room","en"),"X-ray room");
+ learnFrenchNames({employment:{departmentName:"Laboratory"}});assert.equal(departmentName("Laboratory","fr"),"Labo central","an answer that does not say changes nothing");
+ learnFrenchNames({items:[{name:"X-ray room",nameFr:null}]});learnFrenchNames({employment:{departmentName:"Laboratory",departmentNameFr:null}});
+ assert.deepEqual(["X-ray room","Laboratory"].map(x=>departmentName(x,"fr")),["X-ray room","Laboratoire"]);
+ for(const none of [null,undefined,"",[],{items:[null,1,{}]}])learnFrenchNames(none);
+ assert.match(read("lib/hr/client.ts"),/learnFrenchNames\(json\)/);
+ for(const f of ["hr/people/AccountRequests","hr/people/Decisions","hr/people/DepartmentRoleFields","hr/pay/Catalogue","identity-and-access/admin-it/StaffOnboarding","identity-and-access/admin-it/StaffAccounts"])assert.match(read("components/"+f+".tsx"),/departmentName\(/,f);
+ assert.match(read("components/hr/pay/RoleChoice.tsx"),/jobTitle\(j\.title/);
+});
+test("why two records may be one patient is said in plain words in both languages",()=>{
+ const source=read("components/records/connections-21.ts");
+ assert.match(source,/KEYED_NAME_DOB_MATCH:b\("Same name and date of birth","Même nom et même date de naissance"\)/);assert.match(source,/f2:matchWords\(x\.basis\)/);
+});
 test("the staff ID and the payroll number are never called by the same name",()=>{
  const {shownNumber,numberName}=load("lib/hr/staff-number.ts"),old={staffNumber:"P-0007"},now={staffNumber:"P-0007",signInId:"MED-012"};
  assert.deepEqual([numberName(old,"en"),numberName(old,"fr"),shownNumber(old)],["Staff number (payroll)","Numéro de paie","P-0007"]);

@@ -53,7 +53,7 @@ const expiryText=(lot:StockLot)=>{
  return (lot.statusWord==="EXPIRED"||lot.statusWord==="EXPIRING"?day[3]+"/":"")+day[2]+"/"+day[1];
 };
 /** No usable answer came back, so the stores may have done it: the same command id must be sent again. */
-const noAnswer=(e:unknown)=>!(e instanceof OperationsError)||e.status>=500||e.message==="operations_unavailable";
+const noAnswer=(e:unknown)=>!(e instanceof OperationsError)||e.status>=500||e.message==="operations_unavailable"||e.message==="operations_answer_lost";
 /** The last day of "This week" (Sunday), from the hospital's own day. */
 const endOfWeek=(iso:string)=>{const d=new Date(iso+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+(7-d.getUTCDay())%7);return d.toISOString().slice(0,10);};
 

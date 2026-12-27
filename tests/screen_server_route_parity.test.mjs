@@ -385,13 +385,14 @@ test("C. the call reader follows helper functions, other files, components, defa
  const {records}=readProxyCalls(WEB,{
   "components/x/api.ts":`const BASE="/api/operations/proxy/M14/";
    export async function call<T>(path:string,init?:{method?:string}){return fetch(BASE+path,{method:init?.method??"GET"});}
-   export const send=(path:string,body?:unknown)=>fetch("/api/hr/proxy/"+path,{method:body?"POST":"GET"});`,
-  "components/x/Screen.tsx":`import {call,send} from "./api";
+   export const send=(path:string,body?:unknown)=>fetch("/api/hr/proxy/"+path,{method:body?"POST":"GET"});
+   export async function save(path:string,body?:unknown){const method=body===undefined?"GET":"POST",sent=1;return fetch("/api/nursing/proxy/"+path,{method});}`,
+  "components/x/Screen.tsx":`import {call,send,save} from "./api";
    function List({path}:{path:string}){void fetch(\`/api/lab/proxy/${"${path}"}?state=open\`);return null;}
    export function Screen({id}:{id:string}){const act=(p:string)=>call(p,{method:"POST"});
-    void call("theatre-requests");void act("theatre-requests/"+id+"/close");void send("a/b");void send("a/c",{});return <List path="orders"/>;}`});
+    void call("theatre-requests");void act("theatre-requests/"+id+"/close");void send("a/b");void send("a/c",{});void save("n/r");void save("n/w",{});return <List path="orders"/>;}`});
  assert.deepEqual(records.map(r=>[r.methods.join(),r.proxy,spoken(r.route),r.query].join(" ").trim()).sort(),
-  ["GET hr a/b","GET lab orders state=open","GET operations M14/theatre-requests","POST hr a/c","POST operations M14/theatre-requests/{}/close"]);
+  ["GET hr a/b","GET lab orders state=open","GET nursing n/r","GET operations M14/theatre-requests","POST hr a/c","POST nursing n/w","POST operations M14/theatre-requests/{}/close"]);
 });
 test("C. every call of a screen gets through its proxy with its method, address and query keys",async()=>{
  const {records}=calls();

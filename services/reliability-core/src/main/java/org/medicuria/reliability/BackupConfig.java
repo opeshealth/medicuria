@@ -104,10 +104,21 @@ public class BackupConfig {
  }
  /** A secret the service presents to another component of the deployment (never a database login). */
  String apiSecret(String ref){return password(ref);}
- Connection reader(Target t)throws SQLException{return DriverManager.getConnection(t.jdbcUrl(),t.readerUser(),password(t.readerSecretRef()));}
+ /**
+  * The login is bounded, so a database that stops while it is being opened is tried again instead of waited for without end. A backup or a restore may
+  * read for long, so an answer has no limit here (no socketTimeout); keep-alive ends a connection whose other side is gone. A value in the address wins.
+  */
+ static Properties login(String user,String password){
+  Properties p=new Properties();
+  if(user!=null)p.setProperty("user",user);
+  p.setProperty("password",password);
+  p.setProperty("loginTimeout","10");p.setProperty("connectTimeout","10");p.setProperty("tcpKeepAlive","true");
+  return p;
+ }
+ Connection reader(Target t)throws SQLException{return DriverManager.getConnection(t.jdbcUrl(),login(t.readerUser(),password(t.readerSecretRef())));}
  Connection restorer(Target t)throws SQLException{
   if(t.restoreJdbcUrl()==null||t.restoreJdbcUrl().isBlank())throw new Violation("restore_target_unavailable");
-  return DriverManager.getConnection(t.restoreJdbcUrl(),t.restoreUser(),password(t.restoreSecretRef()));
+  return DriverManager.getConnection(t.restoreJdbcUrl(),login(t.restoreUser(),password(t.restoreSecretRef())));
  }
  /** Files that carry no version number name their order in this file of the same folder, one file name per line. */
  static final String ORDER_FILE="restore-order.txt";

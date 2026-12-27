@@ -15,7 +15,7 @@ import {api as referralApi,type Detail as ReferralDetail} from "../../../../lib/
 import {browserReferralIntents} from "../../../../lib/referrals/intents";
 import {EvidenceProofPicker} from "../../../referrals/EvidenceProofPicker";
 import {screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
-import {serverMessage,stateLabel} from "../../../../lib/clinical/server-message";
+import {serverMessage,stateLabel,refusedMessage} from "../../../../lib/clinical/server-message";
 import {Ambulance,ArrowRight,BarChart3,Bell,CalendarDays,Check,CircleAlert,CircleHelp,FolderOpen,Inbox,ListChecks,MessageSquare,MousePointerClick,PieChart,Send,ArrowRightLeft,User,XCircle,Archive,Building2,MailOpen} from "lucide-react";
 import {REFERRAL_REASONS,referralReasonLabel} from "../../../../lib/referrals/reason-codes";
 import {everyPage} from "../../../../lib/clinical/vitals-line.mjs";
@@ -245,7 +245,7 @@ function useReferralCommand(scope:()=>string,t:Words,lang:Lang){
    const r=await referralApi<unknown>("POST",route,{body,command:{key:intent.key,scope:scope()}});
    // A definite refusal settles the attempt; an answer that never arrived keeps its key for the retry.
    if(r.ok||(r.status>=400&&r.status<500))await ledger.finish(intent.key);
-   if(!r.ok)setError(r.error==="document_not_signed"?t.notSigned:r.status===0||r.status>=500?t.uncertain:t.refused+serverMessage(r.error,lang));
+   if(!r.ok)setError(r.error==="document_not_signed"?t.notSigned:r.status===0||r.status>=500?t.uncertain:refusedMessage(t.refused,r.error,lang));
    if(r.ok)answer?.(r.data);
    return r.ok;
   }catch(e){setError(e instanceof Error&&e.message==="referral_pending_changed"?t.pending:t.refused+serverMessage("request_failed",lang));return false;}

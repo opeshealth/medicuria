@@ -174,13 +174,17 @@ export function storedCopyDoc(html:string,facts:StoredCopyFacts,{day=x=>x,origin
  }
 }
 
+/** The one image the service keeps in a copy: the seal, else the logo, of that day. */
+const IMAGE=/^data:image\/(?:png|jpeg);base64,[A-Za-z0-9+/]+={0,2}$/;
 /** The hospital as it stood when the copy was made. */
 function issuerOf(root:Element):{issuer:PrintDoc["issuer"];series:[string,string]|null}{
  const ids=[...root.querySelectorAll(".lh-ids")].map(said),numbers=ids.find(x=>/^NIU : |^(?:Licence|Autorisation)[^:]* : /.test(x))??"",other=ids.find(x=>x!==numbers)??"";
  const m=numbers.match(/^(?:NIU : (.*?))?\s*(?:(?:Licence|Autorisation)(?: · Licence)? : (.*))?$/),name=said(root.querySelector(".lh-name"));
  const contact=(kind:"pin"|"tel"|"mail")=>said([...root.querySelectorAll(".lh-ct>span")].find(s=>(s.querySelector("rect")?"mail":s.querySelector("circle")?"pin":"tel")===kind))||null;
+ // Its own image stands in the head and faintly behind the sheet. A copy that holds none leaves both out of here, so the paper keeps today's.
+ const image=root.querySelector(".lh-head img")?.getAttribute("src")??"",marks=IMAGE.test(image)?{emblem:image,seal:image}:{};
  const official=!root.ownerDocument.querySelector("[data-not-official]")||!/^(NOT OFFICIAL|NON OFFICIEL)/.test(name),at=other.indexOf(": ");
- return {issuer:{...(name&&official?{name,altName:said(root.querySelector(".lh-alt"))||null}:{}),taxNumber:m?.[1]?.trim()||null,licenceNumber:m?.[2]?.trim()||null,address:contact("pin"),phone:contact("tel"),email:contact("mail")},
+ return {issuer:{...(name&&official?{name,altName:said(root.querySelector(".lh-alt"))||null}:{}),taxNumber:m?.[1]?.trim()||null,licenceNumber:m?.[2]?.trim()||null,address:contact("pin"),phone:contact("tel"),email:contact("mail"),...marks},
   series:at>0?[other.slice(0,at),other.slice(at+2)]:null};
 }
 /** The number and code to check the copy with, who printed it and when, the notices of its template and its line about medical information. */

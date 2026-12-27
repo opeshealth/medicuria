@@ -173,7 +173,7 @@ const PROPOSE:Record<"en"|"fr",{titles:Record<Kind,string>;kind:string;send:stri
   kind:"Nature",send:"Envoyer pour approbation",sent:"Envoyé pour approbation"},
 };
 function TestCatalog({t}:{t:LabPageText}){
- const {lang,post,get,busy,confirm,t:lt}=useLab();
+ const {lang,post,get,busy,confirm,t:lt,notSavedText}=useLab();
  const {lists,failed,load}=useConfig();
  const own=lang==="fr"?"fr":"en",w=LIST[own],may=useSettingRights();
  const [page,setPage]=useState(0);
@@ -262,7 +262,7 @@ function TestCatalog({t}:{t:LabPageText}){
    // The unit is part of a range's identity in the service: a new unit is a new range, so the one in the old unit is proposed for removal with it.
    const removed=!newUnit||await post("config/versions/"+s(was?.configId)+"/retirement",{sourceRef:body.sourceRef});
    setProposeKind(null);setPf({});setWas(null);toast(removed?PROPOSE[own].sent+". "+w.approver:w.oldKept);void load();if(newUnit)void loadRetiring();}
-  else setProposeErr(lt.notSaved);
+  else setProposeErr(notSavedText());
  };
  const proposeBtn=(label:string,kind:Kind,prefill:Record<string,string>,from:Row|null=null)=>(
   <button key={label} type="button" className={css.chip} disabled={busy||!may.propose} title={may.propose?undefined:w.noPropose} onClick={()=>openPropose(kind,prefill,from)}>{label}</button>);

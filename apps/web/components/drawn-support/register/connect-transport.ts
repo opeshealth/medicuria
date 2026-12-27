@@ -4,6 +4,7 @@
  * person from the one who raised it: the service refuses the same person). Requests, assignments, trip start, costs and vehicle checks are
  * recorded against a trip identifier and coded values the drawn forms do not carry. Fleet, vehicle checks and trip cost decisions use V622.
  */
+import {answerCode} from "../../../lib/answer-lost";
 import {b,first,getRows,phaseOf,short,str,upper,words} from "./connect-util";
 import {withFollowers} from "./followed-by";
 import {ofVehicle,type Read} from "./related";
@@ -18,6 +19,8 @@ import {withCases,type CaseAnswer,type CaseIO} from "./connect-cases";
 import {linkedPatient,withPatient} from "./patient-lookup";
 
 const base="/api/operations/proxy/M25/transport/";
+/** The code of a save: when its answer was lost it may be saved, and the page must not say "Not saved" (lib/answer-lost.ts). */
+const lost=(code:string)=>answerCode("operations","POST","",code);
 const classic="/workforce/transport/transport-dispatch-board";
 const WHY:Bi=b("the service records this against a trip identifier with coded values (event type, exception kind, cost centre) that the drawn form does not carry. Use the working screen.",
  "le service enregistre ceci sur un identifiant de course avec des valeurs codées (type d’événement, nature d’incident, centre de coût) que le formulaire dessiné ne porte pas. Utilisez l’écran de travail.");
@@ -60,8 +63,8 @@ const resolve=async(row:RegRow,input:Record<string,string|boolean>):Promise<ActR
    headers:{Accept:"application/json","Content-Type":"application/json","x-synq-ops-csrf":csrf()},body:JSON.stringify({outcome:"RESOLVED",note:str(input.why).trim()})});
   if(res.ok)return {ok:true};
   let code="request_failed";try{const v=await res.json();if(v&&typeof v.error==="string")code=v.error;}catch{/* a refusal with no body */}
-  return {ok:false,error:code,status:res.status};
- }catch{return {ok:false,error:"operations_unavailable",status:0};}
+  return {ok:false,error:lost(code),status:res.status};
+ }catch{return {ok:false,error:lost("operations_unavailable"),status:0};}
 };
 const exceptions:Connector={reasonCreate:WHY,reasonAct:b("escalation is raised from the trip with a coded kind; Resolve is connected.","l’escalade se fait depuis la course avec une nature codée ; Résoudre est connecté."),classic:"/workforce/transport/transport-history-and-exceptions",
  act:{a1:resolve},
@@ -90,8 +93,8 @@ async function send(path:string,payload:Record<string,unknown>):Promise<ActResul
   settle(intent,res.status);
   if(res.ok)return {ok:true};
   let code="request_failed";try{const v=await res.json();if(v&&typeof v.error==="string")code=v.error;}catch{/* a refusal with no body */}
-  return {ok:false,error:code,status:res.status};
- }catch{return {ok:false,error:"operations_unavailable",status:0};}
+  return {ok:false,error:lost(code),status:res.status};
+ }catch{return {ok:false,error:lost("operations_unavailable"),status:0};}
 }
 const note=(input:Record<string,string|boolean>)=>str(input.why).trim()||null;
 const vehicleRow=(r:Record<string,unknown>):RegRow=>({id:str(r.registration),key:str(r.vehicleId),st:upper(r.status)==="OUT_OF_SERVICE"?"OFF":"OK",version:Number(r.version)||undefined,raw:r,
@@ -166,8 +169,8 @@ async function caseCall(path:string,payload?:Record<string,unknown>):Promise<Cas
   if(res.ok)return {ok:true,data:body};
   const error=body&&typeof body==="object"&&"error" in body?str((body as Record<string,unknown>).error):"request_failed";
   // These refusals are about the vehicle or the trip, not about the person's role: the form then shows their own words.
-  return {ok:false,error,status:VEHICLE_REFUSALS.includes(error.replace(/_reason$/,""))?422:res.status};
- }catch{return {ok:false,error:"operations_unavailable",status:0};}
+  return {ok:false,error:payload?lost(error):error,status:VEHICLE_REFUSALS.includes(error.replace(/_reason$/,""))?422:res.status};
+ }catch{return {ok:false,error:payload?lost("operations_unavailable"):"operations_unavailable",status:0};}
 }
 /** One command of a register case, whose id is kept until a definite answer, so that a retry repeats the same command. */
 const keyed=async(path:string,body:Record<string,unknown>)=>{

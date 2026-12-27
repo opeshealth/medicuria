@@ -137,7 +137,7 @@ test("the hospital chooses how many days back a scan without a report is told, a
  assert.deepEqual([posted.type,posted.minimum,posted.maximum],["integer",1,30]);
  const setting=JSON.parse(read("registers/facility-settings.d/imaging-workflow.json")).find(s=>s.key==="m12.workflow.unreportedLookBackDays");assert.equal(setting.default,1);
  assert.match(read(db+"runtime-authority/R1620__m12_machine_fault_runtime_scope.sql"),/event_type='imaging\.machine_fault'/);
- const relay=read("services/clinical-core/src/main/java/org/medicuria/imaging/ImagingAlertRelay.java");assert.match(relay,/PRICE,UNREPORTED,MACHINE_FAULT\)\)/);assert.match(relay,/"role:MAINTENANCE_TEAM"/);
+ const relay=read("services/clinical-core/src/main/java/org/medicuria/imaging/ImagingAlertRelay.java");assert.match(relay,/PRICE,UNREPORTED,MACHINE_FAULT[,)]/);assert.match(relay,/"role:MAINTENANCE_TEAM"/);
  assert.equal(jdbc.split("machineFault(c,a,ref").length-1,2,"a machine out of service and a fault that is reported");
 });
 test("images that nobody reported are told once to the doctor who asked, after the time the hospital chose",()=>{

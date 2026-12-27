@@ -57,6 +57,9 @@ public final class EvidenceIssuerGateway {
    if(url.isBlank()||user.isBlank()||password.isBlank())return new EvidenceIssuerGateway(null);
    HikariDataSource pool=new HikariDataSource();
    pool.setJdbcUrl(url);pool.setUsername(user);pool.setPassword(password);
+   // The same limits as the main pool (application.yml): a database that stops while a connection is opened is not waited for without end.
+   pool.addDataSourceProperty("loginTimeout","10");pool.addDataSourceProperty("connectTimeout","10");
+   pool.addDataSourceProperty("socketTimeout","300");pool.addDataSourceProperty("tcpKeepAlive","true");
    pool.setMaximumPoolSize(2);pool.setMinimumIdle(0);pool.setInitializationFailTimeout(-1);
    pool.setPoolName("evidence-issuer");
    if(placements.declared())pool.addDataSourceProperty("options",placements.options());

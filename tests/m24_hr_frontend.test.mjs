@@ -239,9 +239,13 @@ test("HR screens take their title from the menu and repeat no navigation of thei
   assert.ok(!/\.slice\(0,\s*8\)/.test(read(`components/hr/${f}`)), `${f}: people are shown by name, never an identifier fragment`);
 });
 
-test("a list refused to a job says so, and an action a job may not do is not offered", () => {
+test("a list refused to a job is left out of its area, unless the person can send an entry; and an action a job may not do is not offered", () => {
  const hub = read("components/hr/people/Hub.tsx");
- assert.match(hub, /rows\.failure\?\.kind==="forbidden"\?t\("Your job cannot read this list","Votre poste ne peut pas lire cette liste"\)/);
+ assert.doesNotMatch(hub, /cannot read this list/);
+ assert.match(hub, /refused=rows\.phase==="failed"&&rows\.failure\?\.kind==="forbidden",gone=refused&&!creates;/);
+ assert.match(hub, /if\(gone\)return null;/);
+ assert.match(hub, /return !need\|\|mayRead\(need\)\|\|creates\(c\);/);
+ assert.match(hub, /No list of this area is open to your job\./);
  assert.match(hub, /rows\.phase==="failed"\?failed:/);
  assert.match(read("components/hr/Employment.tsx"), /const may=\(right:string\)=>caps\.phase!=="loading"&&caps\.can\(right\)!==false;[\s\S]*may\(M24\.staffApprove\)&&<div className=\{styles\.actions\}><ActionButton need=\{M24\.staffApprove\} icon=\{CalendarCheck\}/);
 });

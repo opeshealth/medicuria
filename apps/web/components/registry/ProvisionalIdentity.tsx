@@ -1,6 +1,6 @@
 "use client";
 import {clientIntents,requestIntent} from "../../lib/uuid";
-import {serverMessage} from "../../lib/clinical/server-message";
+import {refusedMessage} from "../../lib/clinical/server-message";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useCallback,useEffect,useState} from "react";
 import {bff,evidence,uuid} from "../../lib/clinical-bff";
@@ -66,7 +66,7 @@ export function ProvisionalIdentity({lang,patientId}:{lang:Locale;patientId:stri
    const intent=requestIntent("POST","registry/"+route,plain),commandId=clientIntents.id(intent);
    const r=await bff("registry","POST",route,{body:{commandId,...plain},idempotencyKey:commandId});
    clientIntents.settle(intent,r.status);
-   if(r.ok){setNote(t.saved);await load();}else setNote(t.refused+serverMessage(r.error,lang));
+   if(r.ok){setNote(t.saved);await load();}else setNote(refusedMessage(t.refused,r.error,lang));
   }finally{setBusy(false);}
  };
  return <section aria-labelledby="pv-title"><h3 id="pv-title">{t.title}</h3><p className={styles.muted}>{t.note}</p>

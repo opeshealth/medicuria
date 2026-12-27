@@ -1,6 +1,6 @@
 "use client";
 /** Delivery settings of M37: the jobs that receive an urgent alert. The list always has at least one job, so an urgent alert has a receiver. */
-import {serverMessage} from "../../lib/clinical/server-message";
+import {refusedMessage} from "../../lib/clinical/server-message";
 import {readJobs,type StaffJob} from "../../lib/identity-and-access/staff-accounts";
 import {useCallback,useEffect,useState} from "react";
 import {Save} from "lucide-react";
@@ -39,7 +39,7 @@ export function UrgentAlertReceivers({api,lang,revision,onRevision}:{api:Notific
  const save=async()=>{if(busy)return;
   if(!jobs.length||jobs.length>10){setNotice(jobs.length?t.many:t.one);return;}
   setBusy(true);setNotice("");
-  try{const r=await api<{revision:number}>("PUT",PATH,{jobs,expectedRevision:revision});setNotice(r.ok?t.ok:t.refused+serverMessage(r.error,lang));if(r.ok){onRevision(r.data.revision);await load();}}finally{setBusy(false);}};
+  try{const r=await api<{revision:number}>("PUT",PATH,{jobs,expectedRevision:revision});setNotice(r.ok?t.ok:refusedMessage(t.refused,r.error,lang));if(r.ok){onRevision(r.data.revision);await load();}}finally{setBusy(false);}};
  return <div className={styles.panel}><h2>{t.heading}</h2><p>{t.note}</p>
   {nobody&&<CriticalAlerts label={t.none}><CriticalAlert title={t.none} detail={t.noneDetail}/></CriticalAlerts>}
   <fieldset className="form-stack"><legend>{t.legend}</legend>{codes.map(code=>{const held=data.holders.find(h=>h.job===code);

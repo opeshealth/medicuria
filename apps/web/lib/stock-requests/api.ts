@@ -163,7 +163,7 @@ export function failure(e:unknown):Failure{
  if(e.status===401||code==="sign_in_required")return {kind:"login",code};
  if(e.status===403&&code!=="self_approval_denied"&&code!=="not_unit_member"&&code!=="receipt_by_issuer_denied"&&code!=="self_membership_denied"&&code!=="laboratory_stock_requests_off")return {kind:"denied",code};
  if(e.status===404&&code==="not_found")return {kind:"notFound",code};
- if(e.status===503||code==="operations_unavailable"||code==="operations_upstream_unavailable")return {kind:"unavailable",code};
+ if(e.status===503||code==="operations_unavailable"||code==="operations_answer_lost"||code==="operations_upstream_unavailable")return {kind:"unavailable",code};
  return {kind:"refused",code};
 }
 /** A failure after which the same commandId must be kept, because the server may have done it (lost reply). */

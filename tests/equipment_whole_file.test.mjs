@@ -86,3 +86,9 @@ test("the head of a record keeps one main button and two others; a step that add
  const page=readFileSync(new URL("../apps/web/components/support-clinics/register/Workspace.tsx",import.meta.url),"utf8");
  assert.match(page,/placed\.head\.map/);assert.match(page,/extra=\{onCard\(placed\.details\)\}/);assert.match(page,/onCard\(placed\.onCard\(x\)\)/);
 });
+test("the paper of a record says when the rest of its file was not read, and an incomplete operation register says so too",()=>{
+ const read=p=>readFileSync(new URL("../apps/web/components/"+p,import.meta.url),"utf8");
+ assert.match(read("support-clinics/register/Workspace.tsx"),/conn\?\.parts&&!parts\?\[\{heading:w\.file,rows:\[\["",w\.partsUnread\]/);
+ const theatre=read("surgery-and-theatre/TheatreRegisters.tsx");
+ assert.match(theatre,/opsRead==="failed"\?\{warnings:/);assert.match(theatre,/disabled=\{opsRead==="loading"\} onClick=\{\(\)=>printPaper\("operations"\)\}/);
+});

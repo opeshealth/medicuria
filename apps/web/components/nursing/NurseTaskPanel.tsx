@@ -20,7 +20,7 @@ import {InFrontDialog} from "../dashboards/kit";
 import {csrfHeader} from "../../lib/clinical-bff";
 import {useModuleOn} from "../../lib/app-shell/viewer-access";
 import {showTime} from "../../lib/facility-profile";
-import {serverMessage} from "../../lib/clinical/server-message";
+import {serverMessage,refusedWith} from "../../lib/clinical/server-message";
 import {intentIds,uuidV4} from "../../lib/uuid";
 import {nursingCall} from "../../lib/nursing/client";
 import {NURSING_REASONS} from "../../lib/nursing/reason-codes";
@@ -100,7 +100,7 @@ export function NurseTaskPanel({task,mine,lang,onClose,onChanged}:{task:Json;min
  useEffect(()=>{if(!repeating)return;let live=true;
   void nursingCall("GET","tasks/"+id+"/rounds").then(r=>{if(!live)return;setRounds(r.ok&&Array.isArray(r.data.rounds)?r.data.rounds as Json[]:"failed");});
   return()=>{live=false;};},[id,repeating]);
- const fail=(code:string)=>setError(t.refused+refusal(code,lang,serverMessage));
+ const fail=(code:string)=>setError(refusedWith(t.refused,code,refusal(code,lang,serverMessage)));
  const loadComments=async()=>{const r=await nursingCall("GET","tasks/"+id+"/comments");if(r.ok&&Array.isArray(r.data.items))setComments(r.data.items as Json[]);};
  const send=async(kind:"perform"|"assign"|"cancel",body:Json,ok:string)=>{
   const inputs={task:id,version:detail.version,kind,...body};

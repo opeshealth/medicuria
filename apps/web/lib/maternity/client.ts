@@ -1,5 +1,7 @@
 /** Same-origin client (pass one commandId per user intent so a retry after a lost reply is not a second record) for the maternity BFF (/api/maternity/proxy). Never builds scope; the server derives it from the session. */
 import {csrfHeader,newIntentKey,type Result} from "../clinical-bff";
+import {answerCode,LOST_CODE,sameCommand} from "../answer-lost";
+import {answerLostText} from "../clinical/server-message";
 import {PAYMENT_REFUSALS} from "../payment-state";
 import {invalidateRequests} from "../request-cache.mjs";
 
@@ -28,16 +30,19 @@ export async function maternity<T>(method:"GET"|"POST",path:string,opts?:{body?:
  if(typeof navigator!=="undefined"&&!navigator.onLine)return {ok:false,error:"offline",status:0};
  const qs=new URLSearchParams(opts?.query??{});
  const headers:Record<string,string>={"Accept":"application/json"};
+ // A save whose answer was lost comes back as maternity_answer_lost, and the same step pressed again is the same command (answer-lost.ts).
+ const sent=method==="POST"?sameCommand("maternity",method,path,{commandId:opts?.commandId??newIntentKey(),...(opts?.body??{})},""):null;
  let body:string|undefined;
- if(method==="POST"){headers["Content-Type"]="application/json";Object.assign(headers,csrfHeader());body=JSON.stringify({commandId:opts?.commandId??newIntentKey(),...(opts?.body??{})});}
+ if(sent){headers["Content-Type"]="application/json";Object.assign(headers,csrfHeader());body=JSON.stringify(sent.command.body);}
+ const refused=(code:string,status:number)=>{const error=answerCode("maternity",method,path,code);sent?.settle(error);return {ok:false as const,error,status};};
  try{
   const res=await fetch("/api/maternity/proxy/"+path+(qs.size?"?"+qs.toString():""),{method,headers,body,cache:"no-store",credentials:"same-origin"});
   let value:unknown;
-  try{value=await res.json();}catch{return {ok:false,status:503,error:"invalid_response"};}
-  if(res.ok){if(method==="POST")invalidateRequests();return {ok:true,data:value as T,status:res.status};}
+  try{value=await res.json();}catch{return refused("invalid_response",503);}
+  if(res.ok){sent?.settle(null);if(method==="POST")invalidateRequests();return {ok:true,data:value as T,status:res.status};}
   const e=value as {error?:unknown;code?:unknown;title?:unknown};
-  return {ok:false,status:res.status,error:typeof e?.code==="string"?e.code:typeof e?.error==="string"?e.error:typeof e?.title==="string"?e.title:"request_failed"};
- }catch{return {ok:false,status:0,error:"maternity_unavailable"};}
+  return refused(typeof e?.code==="string"?e.code:typeof e?.error==="string"?e.error:typeof e?.title==="string"?e.title:"request_failed",res.status);
+ }catch{return refused("maternity_unavailable",0);}
 }
 /** One plain sentence for a refusal, English or French. */
 export function refusal(l:"en"|"fr",r:{error:string;status:number}):string{
@@ -74,6 +79,7 @@ export function refusal(l:"en"|"fr",r:{error:string;status:number}):string{
   version_conflict:["Someone changed this record meanwhile. Reload and try again.","Quelqu'un a modifié ce dossier entre-temps. Rechargez et réessayez."],
   offline:["You are offline. Nothing was saved.","Vous êtes hors ligne. Rien n'a été enregistré."]};
  const x=m[r.error];if(x)return l==="fr"?x[1]:x[0];
+ if(LOST_CODE.test(r.error))return answerLostText(l);
  if(r.status===401)return l==="fr"?"Connectez-vous pour continuer.":"Sign in to continue.";
  if(r.status===400||r.status===422)return l==="fr"?"Vérifiez les valeurs saisies. Rien n'a été enregistré.":"Check the values entered. Nothing was saved.";
  return l==="fr"?"Le service n'a pas répondu. Rien n'a été enregistré.":"The service did not answer. Nothing was saved.";

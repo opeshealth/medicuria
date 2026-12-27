@@ -24,7 +24,7 @@ import type {PayFile} from "../../../lib/hr/people/source";
 import {itemName} from "../../../lib/hr/pay-items";
 import {certDoc} from "./printouts";
 import {idOf} from "../../../lib/hr/people/source";
-import {jobTitle} from "../../../lib/service-names";
+import {departmentName,jobTitle} from "../../../lib/service-names";
 
 type Contract={id:string;contractVersion:number;employerCode:string;countryCode:string;currency:string;payBasis:string;baseAmount:string;effectiveFrom:string;effectiveTo?:string|null;status:string};
 type Detail=StaffRow&{contracts?:Contract[];history?:{eventId:string;action:string;fromStatus?:string|null;toStatus?:string|null;actorId?:string|null;occurredAt:string}[];classification?:string};
@@ -33,7 +33,16 @@ const METHODS=["BANK","MOMO","CASH"];
 const METHOD_WORD:Record<string,[string,string]>={BANK:["Bank","Banque"],MOMO:["Mobile money","Mobile money"],CASH:["Cash","Espèces"]};
 const METHOD_CHIP:Record<string,string>={BANK:"BANK",MOBILE_MONEY:"MOMO",CASH:"CASH"};
 
+/** The department as people call it. The staff file only carries the code, which stays when the list of departments cannot be read. */
+function useDepartmentWords(){
+ const {lang}=usePay();
+ const org=useApi<{departments?:{code:string;name:string}[]}>("organisation",undefined,[]);
+ const names=new Map((org.data?.departments??[]).map(d=>[d.code,d.name]));
+ return (code:string)=>departmentName(names.get(code)??code,lang);
+}
+
 export function StaffList(){
+ const department=useDepartmentWords();
  const {t,lang}=usePay();
  const staff=useApi<Page<StaffRow>>("staff",{status:"ACTIVE",page:0,size:100},[],true);
  const lines=useRunLines(undefined,1);
@@ -45,9 +54,9 @@ export function StaffList(){
  const rows:PayRow[]=(staff.data?.items??[]).filter(s=>!chip||methodOf.get(s.id)===chip).map(s=>{
   const l=byStaff.get(s.id);
   const name=`${s.familyName} ${s.givenName}`;
-  return {key:s.id,search:`${name} ${s.staffNumber} ${s.staffId??""} ${s.departmentCode}`,
+  return {key:s.id,search:`${name} ${s.staffNumber} ${s.staffId??""} ${s.departmentCode} ${department(s.departmentCode)}`,
    plain:[`${name} ${idOf(s)}`,l?showMoney(l.gross,lang):"—",l?showMoney(l.net,lang):"—"],
-   cells:[<DwWho name={name} sub={`${idOf(s)} · ${jobTitle(s.positionTitle,lang)} · ${s.departmentCode}`}/>,l?showMoney(l.gross,lang):"—",l?<b>{showMoney(l.net,lang)}</b>:"—",
+   cells:[<DwWho name={name} sub={`${idOf(s)} · ${jobTitle(s.positionTitle,lang)} · ${department(s.departmentCode)}`}/>,l?showMoney(l.gross,lang):"—",l?<b>{showMoney(l.net,lang)}</b>:"—",
     <PayBtn label={t("c.open")} icon={Eye} href={payHref("staff",s.id)}/>]};
  });
  return <>
@@ -85,6 +94,7 @@ export function StaffRecord({id}:{id:string}){
  const proposeGrade=async(v:Record<string,string>)=>{const r=await call("POST",`staff/${id}/grade-assignments`,{body:{gradeId:v.grade,step:Number(v.step)}});
   if(r.ok){setForm(null);assign.reload();return null;}return r.code;};
  // the open grade proposal, decided by a second person (never the proposer or the person; refused by the service otherwise)
+ const department=useDepartmentWords();
  const assign=useApi<{proposed:{id:string;version:number;gradeCode:string;step:number}|null}>(`staff/${id}/grade-assignments`,undefined,[]);
  const open=assign.data?.proposed??null;
  const decideGrade=async(approve:boolean)=>{if(!open)return;const r=await call("POST",`grade-assignments/${open.id}/decision`,{body:{expectedVersion:open.version,approve,note:approve?undefined:(lang==="fr"?"Refusé à la revue de paie":"Refused at pay review")}});if(r.ok)assign.reload();};
@@ -102,7 +112,7 @@ export function StaffRecord({id}:{id:string}){
    <PayBtn label={t("run.payslip")} icon={Printer} reason={paid(run)?null:t("run.afterApproval")} onClick={()=>prev.open(payslipDoc(lang,run,line))}/>]}));
  return <>
   <Crumb label={t("staff.title")} href={payHref("staff")} id={idOf(d)}/>
-  <PayHead title={name} sub={`${jobTitle(d.positionTitle,lang)} · ${d.departmentCode}`} icon={CircleUser} acts={<>
+  <PayHead title={name} sub={`${jobTitle(d.positionTitle,lang)} · ${department(d.departmentCode)}`} icon={CircleUser} acts={<>
    <PayBtn kind="p" label={t("staff.changeGrade")} icon={Layers} need={M24.payrollPrepare} onClick={()=>setForm("stepChange")}/>
    <PayBtn label={t("staff.final")} icon={DoorOpen} need={M24.payrollPrepare} onClick={()=>setForm("settlementNew")}/></>}/>
   <div className="stack"><div>
@@ -129,7 +139,7 @@ export function StaffRecord({id}:{id:string}){
   </div><div>
    <DwCard title={t("staff.numbers")}>
     <DwKv rows={[[t("staff.number"),d.staffNumber],[t("staff.id"),d.staffId??"—"],[t("staff.hired"),hireDateText(d,lang==="fr",fmtDay)],
-     [t("staff.contract"),contract?`${showMoney(contract.baseAmount,lang)} ${String(contract.currency).trim()} · ${contract.payBasis}`:t("staff.noContract")],
+     [t("staff.contract"),contract?`${showMoney(contract.baseAmount,lang)} ${String(contract.currency).trim()} · ${enumLabel(lang,"basis",contract.payBasis)}`:t("staff.noContract")],
      [t("staff.account"),approved[0]?.accountMask??t("c.unknown")],["CNPS · NIU",file.phase==="ready"?`${file.data?.registration?.cnpsNumber||t("c.unknown")} · ${file.data?.registration?.taxNumber||t("c.unknown")}`:file.phase==="loading"?t("c.loading"):t("c.unknown")]]}/>
     <Acts><PayBtn label={t("staff.askAccount")} icon={IdCard} href={`${screenPath("M24-S02")}?staffId=${d.id}`}/></Acts>
     <p className="fnote">{t("staff.accountNote")}</p>

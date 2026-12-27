@@ -31,6 +31,7 @@ import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import Link from "next/link";
 import {useRouter} from "next/navigation";
 import {uuid} from "../../lib/clinical-bff";
+import {answerCode,sameCommand} from "../../lib/answer-lost";
 import {mayRead,useMayRead,useModuleOn} from "../../lib/app-shell/viewer-access";
 import {paperTable,printNurse,type NursePaper} from "../nursing/NursePrintSheet";
 import type {Cell,Section} from "../print/print-doc";
@@ -89,16 +90,20 @@ function csrf(){
 }
 /** One call to the theatre service. A refusal is thrown as an error with the service's code and status. */
 async function call<T>(path:string,body?:unknown,signal?:AbortSignal):Promise<T>{
- const res=await fetch(base+path,{method:body===undefined?"GET":"POST",credentials:"same-origin",cache:"no-store",signal,
+ // A save whose answer was lost may be saved: the page says that it is not known yet, and the next press is the same command (lib/answer-lost.ts).
+ const method=body===undefined?"GET":"POST",sent=body===undefined?null:sameCommand("operations",method,"M14/"+path,body,"");
+ const refused=(code:string)=>{const error=answerCode("operations",method,path,code);sent?.settle(error);return error;};
+ const asked=fetch(base+path,{method,credentials:"same-origin",cache:"no-store",signal,
   headers:{Accept:"application/json",...(body===undefined?{}:{"Content-Type":"application/json","x-synq-ops-csrf":csrf()})},
-  ...(body===undefined?{}:{body:JSON.stringify(body)})});
+  ...(body===undefined?{}:{body:JSON.stringify(sent?sent.command.body:body)})});
+ const res=sent?await asked.catch(()=>{throw Object.assign(new Error(refused("operations_unavailable")),{status:0});}):await asked;
  let value:unknown=null;
  try{value=await res.json();}catch{/* handled below */}
  if(!res.ok){
   const code=value&&typeof value==="object"&&"error" in value?String((value as {error:unknown}).error):"operations_unavailable";
-  throw Object.assign(new Error(code),{status:res.status});
+  throw Object.assign(new Error(refused(code)),{status:res.status});
  }
- return value as T;
+ sent?.settle(null);return value as T;
 }
 /** The six lines of the ward's drawn "Before theatre" form, as M14WardLinkService.TICKS names them. */
 const WARD_TICKS=["nameBand","consentSigned","siteMarked","allergiesWritten","jewelleryRemoved","vitalsTaken"] as const;

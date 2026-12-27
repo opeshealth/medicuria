@@ -27,11 +27,25 @@ export const WORDS:Record<string,[string,string]>={
 /** Whether these words are known in both languages; otherwise serviceWords only spells the code out. */
 export const serviceKey=(code:string)=>code.trim().toUpperCase().replace(/[\s-]+/g,"_").replace(/^(?:SYNTHETIC|SYN|DEMO)_(?=.)/,"");
 export const knownService=(code:unknown):boolean=>typeof code==="string"&&Object.hasOwn(WORDS,serviceKey(code));
-/** A department as the staff record names it, in the reader's language when it is a known one ("General Medicine", "Laboratory department"); else as typed. */
+/** The French names the hospital gave its own departments, by the name in the staff register: filled by the HR client from what the service answers. */
+const OWN_FRENCH=new Map<string,string>();
+const said=(v:unknown)=>typeof v==="string"?v.trim():"";
+/** Keeps the French department names of an HR answer (departments, or the person's own employment). A name taken away is forgotten; an older service names none. */
+export function learnFrenchNames(answer:unknown):void{
+ const a=answer as {departments?:unknown;items?:unknown;employment?:Record<string,unknown>|null}|null;
+ if(!a||typeof a!=="object")return;
+ const own=a.employment,rows=[...(Array.isArray(a.departments)?a.departments:[]),...(Array.isArray(a.items)?a.items:[]),...(own?[{name:own.departmentName,...("departmentNameFr" in own?{nameFr:own.departmentNameFr}:{})}]:[])];
+ for(const d of rows){
+  if(!d||typeof d!=="object"||!said(d.name)||!("nameFr" in d))continue;
+  if(said(d.nameFr))OWN_FRENCH.set(said(d.name),said(d.nameFr));else OWN_FRENCH.delete(said(d.name));
+ }
+}
+/** A department as the staff record names it, in the reader's language: the hospital's own French name, else the known one ("General Medicine", "Laboratory department"); else as typed. */
 export function departmentName(name:string,lang:"en"|"fr"):string;
 export function departmentName(name:string|null|undefined,lang:"en"|"fr"):string|null;
 export function departmentName(name:string|null|undefined,lang:"en"|"fr"):string|null{
  if(!name||lang==="en")return name??null;
+ const own=OWN_FRENCH.get(name.trim());if(own)return own;
  const known=[name,name.replace(/\s+(?:department|service|unit)$/i,"")].find(knownService);
  return known?WORDS[serviceKey(known)][1]:name;
 }

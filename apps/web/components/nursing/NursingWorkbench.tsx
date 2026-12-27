@@ -8,7 +8,8 @@ import {WordIcon} from "../ui/WordIcon";
 import "../drawn/Dw3";
 import "../drawn/Dw14";
 import {uuidV4} from "../../lib/uuid";
-import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
+import {answerCode,sameCommand} from "../../lib/answer-lost";
+import {serverMessage,stateLabel,refusedWith} from "../../lib/clinical/server-message";
 import {refusal} from "../../lib/nursing/task-direction";
 import {handoverRefusal} from "./handover-records.mjs";
 import {containDialogFocus} from "../../lib/ui/dialog";
@@ -126,14 +127,16 @@ async function call(method:"GET"|"POST",route:string,body?:unknown,query?:string
  if(typeof navigator!=="undefined"&&!navigator.onLine)return {ok:false,error:"offline",status:0};
  const headers:Record<string,string>={"Accept":"application/json"};
  if(method==="POST"){headers["Content-Type"]="application/json";headers["x-synq-ops-csrf"]=csrf();}
+ const sent=method==="POST"?sameCommand("nursing",method,route,body??{},""):null;
+ const refused=(code:string,status:number)=>{const error=answerCode("nursing",method,route,code);sent?.settle(error);return {ok:false as const,error,status};};
  try{
-  const res=await fetch("/api/nursing/proxy/"+route+(query?"?"+query:""),{method,headers,cache:"no-store",credentials:"same-origin",body:method==="POST"?JSON.stringify(body??{}):undefined});
+  const res=await fetch("/api/nursing/proxy/"+route+(query?"?"+query:""),{method,headers,cache:"no-store",credentials:"same-origin",body:sent?JSON.stringify(sent.command.body):undefined});
   let value:unknown;
-  try{value=await res.json();}catch{return {ok:false,status:503,error:"invalid_response"};}
+  try{value=await res.json();}catch{return refused("invalid_response",503);}
   const o=(value&&typeof value==="object"?value:{}) as Json;
-  if(res.ok)return {ok:true,data:o,status:res.status};
-  return {ok:false,status:res.status,error:typeof o.code==="string"?o.code:typeof o.error==="string"?o.error:"request_failed"};
- }catch{return {ok:false,error:"nursing_unavailable",status:0};}
+  if(res.ok){sent?.settle(null);return {ok:true,data:o,status:res.status};}
+  return refused(typeof o.code==="string"?o.code:typeof o.error==="string"?o.error:"request_failed",res.status);
+ }catch{return refused("nursing_unavailable",0);}
 }
 const lines=(s:string)=>s.split("\n").map(x=>x.trim()).filter(Boolean);
 const arr=(v:unknown):Json[]=>Array.isArray(v)?v.filter(item=>item&&typeof item==="object"&&!Array.isArray(item)) as Json[]:[];
@@ -345,7 +348,7 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
   // A refusal about the shift, Human Resources or an open handover says so: it is not the role that is missing.
   const own=NOT_THE_ROLE.includes(r.error)?refusal(r.error,lang,serverMessage):handoverRefusal(r.error,lang);
   if(r.status===403){if(stateRef.current==="idle"){setState("forbidden");return;}setNotice(own?t.refused+own:t.roleRefused);return;}
-  setNotice(t.refused+(own||serverMessage(r.error,lang)));
+  setNotice(refusedWith(t.refused,r.error,own||serverMessage(r.error,lang)));
  },[t.refused,lang]);
  const read=useCallback(async(route:string,query?:string)=>{
   const epoch=loadingEpoch.current;

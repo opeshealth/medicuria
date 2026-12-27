@@ -11,7 +11,6 @@
  * on the page says so and reads nothing else.
  */
 // The drawing's own sheet first, so this page's overrides come after it.
-import {PatientTaskLink} from "../encounters/PatientTaskLink";
 import {identityAge} from "../../lib/consultation/queue-row-words.mjs";
 import {stayOpen} from "../../lib/ui/forget-on-new-person";
 import {DateInput} from "../ui/DateInput";
@@ -20,7 +19,7 @@ import Link from "next/link";
 import {FirstDayLink} from "../facility-configuration/FirstDayLink";
 import {Fragment,useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
 import {Archive,TriangleAlert,BookOpen,Banknote,CalendarDays,CalendarPlus,ChartColumn,CheckCheck,CircleHelp,ClipboardCheck,DoorOpen,Droplet,Eye,FilePen,FilePlus,FileText,
- History,IdCard,Image as ImageIcon,Inbox,MessageSquare,Monitor,Phone,Play,Printer,Radiation,Repeat,RotateCcw,ScanLine,Search,Send,Settings,ShieldCheck,ShieldHalf,Signature,Tag,Users,Wrench,CircleAlert,CircleCheck,Minus,Plus,X} from "lucide-react";
+ History,IdCard,Image as ImageIcon,Inbox,MessageSquare,Monitor,Phone,Play,Printer,Radiation,Repeat,RotateCcw,ScanLine,Search,Send,Settings,ShieldCheck,ShieldHalf,Signature,Tag,Users,Wrench,CircleAlert,CircleCheck,Minus,Plus} from "lucide-react";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {findingWords,type FindingLike} from "../../lib/imaging/finding-state.mjs";
@@ -282,7 +281,7 @@ function OrderQueue({page,role}:{page:ImagingPage;role:ImagingRole}){
  const identities=usePatientIdentities([...new Set((rows??[]).map(o=>o.patientId))]);
  const [tab,setTab]=useState("all"),[q,setQ]=useState(""),[pg,setPg]=useState(1),[sort,setSort]=useState(""),[sel,setSel]=useState<string|null>(null);
  /** A row whose button was pressed, here or on the page before: its form in the side panel gets the focus, and a phone scrolls to it. */
- const side=useRef<HTMLElement>(null),[asked,setAsked]=useState(""),[allergyLeft,setAllergyLeft]=useState<{patientId:string;what:string[]}|null>(null);
+ const side=useRef<HTMLElement>(null),[asked,setAsked]=useState("");
  const choose=(id:string)=>{setSel(id);setAsked(id);};
  useEffect(()=>{const id=takeCarried();if(id){setSel(id);setAsked(id);}},[page]);
  const here=!!asked&&!!rows?.some(o=>o.id===asked||rowOf(o)===asked);
@@ -329,7 +328,7 @@ function OrderQueue({page,role}:{page:ImagingPage;role:ImagingRole}){
    if(page==="arrival-queue"&&!imagingWalkIn&&(o.st==="To schedule"||o.st==="New"&&!vettingRequired))return <p>{lang==="fr"?"Cet hôpital fait les examens sur rendez-vous : programmez d’abord cet examen.":"This hospital scans by appointment: book this examination first."}</p>;
    if(page==="arrival-queue"&&o.st==="New")return <p>{lang==="fr"?"Un radiologue accepte d'abord cette demande ; le patient est ensuite enregistré ici.":"A radiologist accepts this order first; the patient is then checked in here."}</p>;
    if(page==="arrival-queue"&&o.st==="Scheduled")return <><CheckInForm requestId={o.id} payment={o} expectedVersion={o.version} lang={lang} t={t} onDone={()=>void load()}/><NoShowForm requestId={o.id} expectedVersion={o.version} lang={lang} t={t} onDone={()=>void load()}/></>;
-   if(asksSafety(o))return <SafetyQuestionsForm requestId={o.id} patientId={o.patientId} onAllergyMissing={(patientId,what)=>setAllergyLeft({patientId,what})} expectedVersion={o.version} lang={lang} t={t} onDone={()=>void load()}/>;
+   if(asksSafety(o))return <SafetyQuestionsForm requestId={o.id} patientId={o.patientId} expectedVersion={o.version} lang={lang} t={t} onDone={()=>void load()}/>;
    if(page==="results-to-release"&&o.st==="Verified")return <ReleaseForm requestId={o.id} expectedVersion={o.version} lang={lang} t={t} onDone={()=>void load()}/>;
    if(page==="critical-findings"&&o.alertId){const a=(lists.alerts??[]).find(x=>x.alertId===o.alertId);return a?<CriticalActions alert={{...a,canAcknowledge:a.status==="OPEN"&&a.canAcknowledge!==false}} lang={lang} t={t} onDone={()=>void load()}/>:null;}
    return null;
@@ -347,9 +346,6 @@ function OrderQueue({page,role}:{page:ImagingPage;role:ImagingRole}){
   <Head variant="imaging" icon={PAGE_ICON[page]} title={title} sub={sub}/>
   <Tabs label={t.status} active={tab} onChange={k=>{setTab(k);setPg(1);setSel(null);}} items={[{key:"all",label:t.all,count:rows?all.length:undefined},...tabs.map(x=>({key:x.key,label:x.label,count:rows&&!x.unknown&&x.test?all.filter(x.test).length:undefined}))]}/>
   <div className={css.tools}><SearchBox value={q} onChange={v=>{setQ(v);setPg(1);}} label={t.search}/><SortSelect lang={lang} sort={sort} onSort={s=>{setSort(s);setPg(1);}} labels={by.map(x=>x[0])}/></div>
-  {allergyLeft&&<div className={css.card} role="alert" data-allergy-todo=""><p>{(lang==="fr"?"PAS dans la liste des allergies de {p} : {a}. Le prescripteur n’est pas averti. Ajoutez-la au dossier d’allergies ou prévenez le médecin.":"NOT on the allergy list of {p}: {a}. The prescriber is not warned. Add it to the allergy record, or tell the doctor.").replace("{p}",identities[allergyLeft.patientId]?.name??recordNumber(allergyLeft.patientId)).replace("{a}",allergyLeft.what.join(", "))}</p>
-   <div className={css.actions}><PatientTaskLink screen="M07-S02" patient={allergyLeft.patientId} className="button-primary"><TriangleAlert aria-hidden="true"/>{lang==="fr"?"Ajouter au dossier d’allergies":"Add to the allergy record"}</PatientTaskLink>
-    <button type="button" className="button-secondary" onClick={()=>setAllergyLeft(null)}><X aria-hidden="true"/>{lang==="fr"?"Fermer":"Close"}</button></div></div>}
   <div className={css.split}>
    <div className={cx(css.card,css.flush)}>
     {def.missing?<><Table caption={title} cols={cols} rows={[]}/><Empty>{notYet(def.missing)}</Empty></>
@@ -512,10 +508,11 @@ function useTariffs(){
 }
 function usePaymentRows(orders:Ord[]|null,tariffs:TariffRead|null|undefined,lang:Lang){
  const [rows,setRows]=useState<PayRow[]|null>(null);
- const key=orders?orders.map(o=>o.id).join(","):"";
+ // What the order says of its payment is part of the key: once the cashier is paid, the row changes with the next refresh.
+ const key=orders?orders.map(o=>[o.id,o.paymentState,o.paysLater,o.version].join(":")).join(","):"";
  useEffect(()=>{let live=true;if(!orders){setRows(null);return;}
   void buildPaymentRows(orders,tariffs??null,lang).then(r=>{if(live)setRows(r);});return()=>{live=false;};
- },[key,tariffs,lang]); // eslint-disable-next-line react-hooks/exhaustive-deps -- order ids are the invalidation key
+ },[key,tariffs,lang]); // eslint-disable-next-line react-hooks/exhaustive-deps -- the orders and their payment are the invalidation key
  return rows;
 }
 /** What is said of the payment of an order: what the order itself says, as its list does; the account of the same visit only when

@@ -64,8 +64,12 @@ public final class Relay {
   return doubled.compareTo(idleMax)>0?idleMax:doubled;
  }
 
+ private volatile boolean stateKept=true;
+ /** Whether the last pass could read and write the relay's own records. A source or a receiver that is away does not count: that is a finished pass. */
+ boolean stateKept(){return stateKept;}
  /** One pass: reads new events from every source, then delivers what waits. A source that fails is reported and does not stop the others. */
  public Summary runOnce(){
+  stateKept=true;
   int captured=0,delivered=0,retrying=0,awaiting=0,blocked=0;
   for(Evidence.Scope scope:scopes){
    for(Registry.Source s:sources){
@@ -74,14 +78,14 @@ public final class Relay {
     try{captured+=capture(s,db,scope);}
     catch(SQLException|RuntimeException e){
      report(s,scope,"SOURCE_CAPTURE_FAILED");
-     try{recordFailedPoll(s,scope);}catch(SQLException unavailable){report(s,scope,"RELAY_STATE_UNAVAILABLE");}
+     try{recordFailedPoll(s,scope);}catch(SQLException unavailable){stateKept=false;report(s,scope,"RELAY_STATE_UNAVAILABLE");}
     }
    }
    try{
     for(UUID stream:claimable(scope)){
      int[] r=deliver(scope,stream);delivered+=r[0];retrying+=r[1];awaiting+=r[2];blocked+=r[3];
     }
-   }catch(SQLException e){report(null,scope,"RELAY_STATE_UNAVAILABLE");}
+   }catch(SQLException e){stateKept=false;report(null,scope,"RELAY_STATE_UNAVAILABLE");}
   }
   return new Summary(captured,delivered,retrying,awaiting,blocked);
  }

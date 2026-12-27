@@ -1,7 +1,7 @@
 import {recordNumber} from "./patient-search.ts";
 /** What tells two patients of the same name apart: the record number, and the birth date or the age when recorded. */
-export type SameName={number:string;dob:string|null;age:number|null};
-type Named={name?:string|null;dob?:string|null;age?:number|null}|undefined;
+export type SameName={number:string;dob:string|null;age:number|null;/** The age is the estimate of the registration: nobody knows the birth date. */ageEstimated?:boolean};
+type Named={name?:string|null;dob?:string|null;age?:number|null;ageEstimated?:boolean}|undefined;
 /** The same name written with other capitals, accents or word order (family name first or last) is the same name. */
 const nameKey=(name:string)=>name.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).sort().join(" ");
 /**
@@ -19,6 +19,6 @@ export function sameNames(ids:readonly (string|null|undefined)[],who:(id:string)
  }
  const same=new Map<string,SameName>();
  for(const people of byName.values())if(people.size>1)
-  for(const {id,named} of people.values())same.set(id,{number:recordNumber(id),dob:named?.dob??null,age:named?.age??null});
+  for(const {id,named} of people.values())same.set(id,{number:recordNumber(id),dob:named?.dob??null,age:named?.age??null,...(named?.ageEstimated===true?{ageEstimated:true}:{})});
  return same;
 }

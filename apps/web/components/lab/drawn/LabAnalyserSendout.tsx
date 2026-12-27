@@ -119,7 +119,7 @@ function ConnectionLog({lang,label,head}:{lang:"en"|"fr";label:string;head:strin
 }
 /** Machine messages whose sample number the laboratory does not know (GET analyser-messages): matched by a person who says how they checked. */
 function UnmatchedMessages({lang,onMatched}:{lang:"en"|"fr";onMatched:()=>void}){
- const fr=lang==="fr",i=fr?1:0,{post,busy,t:lt}=useLab(),list=useLabList("analyser-messages","messages"),may=useLabRights();
+ const fr=lang==="fr",i=fr?1:0,{post,busy,t:lt,notSavedText}=useLab(),list=useLabList("analyser-messages","messages"),may=useLabRights();
  const [cur,setCur]=useState<Row|null>(null),[sample,setSample]=useState(""),[how,setHow]=useState(""),[err,setErr]=useState("");
  // A message that belongs to no sample is rejected with a reason, never deleted.
  const [rejecting,setRejecting]=useState(false),[why,setWhy]=useState("");
@@ -128,11 +128,11 @@ function UnmatchedMessages({lang,onMatched}:{lang:"en"|"fr";onMatched:()=>void})
   if(!cur)return;
   if(rejecting){
    if(!why){setErr(fr?"Choisissez un motif.":"Choose a reason.");return;}
-   if(await post("analyser-messages/"+str(cur.messageId)+"/reject",{reasonCode:why})){setCur(null);void list.load();}else setErr(lt.notSaved);
+   if(await post("analyser-messages/"+str(cur.messageId)+"/reject",{reasonCode:why})){setCur(null);void list.load();}else setErr(notSavedText());
    return;
   }
   if(!sample.trim()||how.trim().length<3){setErr(fr?"Indiquez l’échantillon et comment vous avez vérifié.":"Give the sample and how you checked.");return;}
-  if(await post("analyser-messages/"+str(cur.messageId)+"/match",{accessionNo:sample.trim(),checkedHow:how.trim()})){setCur(null);void list.load();onMatched();}else setErr(lt.notSaved);
+  if(await post("analyser-messages/"+str(cur.messageId)+"/match",{accessionNo:sample.trim(),checkedHow:how.trim()})){setCur(null);void list.load();onMatched();}else setErr(notSavedText());
  };
  if(!waiting.length)return null;
  return <><DrawnTable label={fr?"Résultats sans échantillon":"Unmatched results"} head={fr?["Reçu","Automate","Échantillon","Valeurs","Note","État",""]:["Received","Analyser","Sample","Values","Machine note","State",""]}>{waiting.map(r=><tr key={str(r.messageId)}>
@@ -156,7 +156,7 @@ export function AnalyserResults(){
  const [log,setLog]=useState(false),[pv,setPv]=useState<PreviewContent|null>(null);
  // GET results/submissions (M11): inbound analyser results still ENTERED, waiting for a person to verify them.
  const list=useLabList("results/submissions","submissions");
- const {post,busy,t:lt}=useLab();const may=useLabRights();const i=l==="fr"?1:0;const nameOf=usePaperNames(list.rows??[],l);
+ const {post,busy,t:lt,notSavedText}=useLab();const may=useLabRights();const i=l==="fr"?1:0;const nameOf=usePaperNames(list.rows??[],l);
  const [cur,setCur]=useState<Row|null>(null),[mode,setMode]=useState<""|"accept"|"reject"|"rerun">(""),[af,setAf]=useState({c:"",why:"",crit:""}),[err,setErr]=useState("");
  const valueOf=(r:Row)=>str(r.valueKind)==="QUANTITY"?[str(r.valueNumeric),str(r.unit)].filter(Boolean).join(" "):str(r.valueText);
  const closeAn=()=>{setCur(null);setMode("");setErr("");setAf({c:"",why:"",crit:""});};
@@ -170,7 +170,7 @@ export function AnalyserResults(){
   if(mode==="accept"&&critical&&af.crit.trim().length<2){setErr(i?"Une valeur critique exige le nom de la personne prévenue.":"A critical value needs the name of the person told.");return;}
   const body:Record<string,unknown>={...(mode==="accept"?(critical?{criticalToldTo:af.crit.trim()}:{}):{decision:"RETURNED"}),...(note?{note:note.slice(0,300)}:{})};
   if(await post("results/"+str(cur.resultId)+(mode==="accept"?"/accept":"/verifications"),body)){closeAn();void list.load();}
-  else setErr(lt.notSaved);
+  else setErr(notSavedText());
  };
  const anPaper=():PreviewContent=>{const base=paper("an",l,"");return {...base,warning:null,table:{columns:base.table!.columns,rows:(list.rows??[]).map((r,n)=>[String(n+1),str(r.accessionNo)||"—",nameOf(r.patientId)||"—",plainCode(str(r.analyteCode),l)+": "+(valueOf(r)||"—")])}};};
  return <div className={css.page}>
@@ -254,7 +254,7 @@ function OrderOption({o,names}:{o:Row;names:(codes:unknown)=>string}){
 /** Samples sent to outside laboratories, and the list of those laboratories. */
 export function SentOutTests(){
  const may=useLabRights();
- const {lang,post,busy,confirm,t:lt}=useLab();const l=lang==="fr"?"fr":"en";const w=WORDS[l];const i=l==="fr"?1:0;
+ const {lang,post,busy,confirm,t:lt,notSavedText}=useLab();const l=lang==="fr"?"fr":"en";const w=WORDS[l];const i=l==="fr"?1:0;
  const [tab,setTab]=useState(0),[open,setOpen]=useState<""|"new"|"lab">(""),[dlg,setDlg]=useState(""),[cur,setCur]=useState<Row|null>(null),[pv,setPv]=useState<PreviewContent|null>(null);
  const money=useCurrencyCode()??"";
  useFacilityProfile();
@@ -286,12 +286,12 @@ export function SentOutTests(){
   const quoted=nf.cost.trim()?typedMajor(nf.cost,money):"";if(!need(quoted!==null,AMOUNT_WORDS.en,AMOUNT_WORDS.fr))return;
   if(await post("sendouts",{orderId:nf.order,testText:nf.test.trim(),...(nf.code?{testCode:nf.code}:{}),outsideLabId:nf.lab,reasonCode:nf.why,...(nf.due?{resultDueOn:nf.due}:{}),...(quoted?{quotedPrice:quoted}:{})})){
    setNf({order:"",test:"",code:"",lab:"",why:"",due:"",cost:""});close();reload();}
-  else setErr(lt.notSaved);
+  else setErr(notSavedText());
  };
  const submitLab=async()=>{
   if(!need(!!lf.n.trim()&&!!lf.d.trim(),"Name and tests are needed.","Nom et examens requis."))return;
   if(await post("outside-labs",{name:lf.n.trim(),...(lf.d.trim()?{testsDone:lf.d.trim()}:{}),...(lf.t.trim()?{telephone:lf.t.trim()}:{})})){setLf({n:"",d:"",t:""});close();reload();}
-  else setErr(lt.notSaved);
+  else setErr(notSavedText());
  };
  const labAction=async(x:Row,act:"approve"|"retire")=>{
   const title=act==="approve"?(i?"Approuver":"Approve"):(i?"Ne plus utiliser":"Stop using");
@@ -311,7 +311,7 @@ export function SentOutTests(){
   else if(dlg==="cancel"){if(!need(!!sf.why.trim(),"Give the reason.","Indiquez le motif."))return;route="cancel";body={reason:sf.why.trim()};}
   if(!route)return;
   if(await post("sendouts/"+id+"/"+route,body)){setSf({who:"",temp:"",n:"",res:"",ref:"",ok:"",c:"",why:""});setCur(null);close();reload();}
-  else setErr(lt.notSaved);
+  else setErr(notSavedText());
  };
  const rowsFor=(list:Row[])=>list.map(r=>[str(r.sendoutNo),nameOf(r.patientId)||"—",str(r.testText),pick(SO_REASONS,r.reasonCode,i),pick(SO_TEMPS,lastEvent(r,"DISPATCHED")?.transportTemperature,i)]);
  const paperOf=(k:string,r:Row):PreviewContent=>{

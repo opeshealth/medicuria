@@ -1448,6 +1448,7 @@ This operation takes no body.
 | `entries[].queueNumber` | yes | whole number or null | The arrival number the patient holds for today; null when there is none. |
 | `entries[].waitedMinutes` | yes | whole number, at least 0 | Whole minutes since the patient was queued. |
 | `entries[].ageYears` | no | whole number or null | Age in whole years. Absent when the registry could not be read; null when the registry holds no birth date or estimate. |
+| `entries[].ageMonths` | no | whole number, 0 to 23 | Age in whole months on the hospital's day. Present only when the birth date is known and the child is under two years. |
 | `entries[].ageEstimated` | no | true or false | True when the age is an estimate recorded at registration. |
 | `entries[].administrativeSex` | no | one of `male`, `female`, `null` | male or female (owner decision 2026-12-13: two sexes); null when no sex is recorded. Never another value. |
 | `entries[].reasonForVisit` | yes | text or null, 1 to 200 characters | The reason for the visit given at triage (the case's arrival reason as one line, at most 200 characters), copied onto the ticket when triage sends the patient. Null for a ticket queued without triage, and for tickets queued before 1.3.0. |
@@ -2043,6 +2044,7 @@ This operation takes no body.
 | `demographics.legalName` | yes | text or null |  |
 | `demographics.dateOfBirth` | yes | text (date) or null |  |
 | `demographics.ageYears` | yes | whole number or null | From the birth date, or the estimate recorded at registration; null when neither is known. |
+| `demographics.ageMonths` | no | whole number, 0 to 23 | Age in whole months on the hospital's day. Present only when the birth date is known and the child is under two years. |
 | `demographics.ageEstimated` | yes | true or false |  |
 | `demographics.birthInformation` | yes | text or null | How the birth information was established, as recorded at registration. |
 | `demographics.language` | yes | text or null | Preferred language. |
@@ -2283,7 +2285,7 @@ Body (JSON, required):
 | `commandId` | yes | [Uuid](#type-uuid) | A UUID in lowercase. |
 | `action` | yes | one of `CALL`, `CALL_AGAIN`, `NO_ANSWER`, `SENT_IN`, `REMOVE` |  |
 | `expectedRevision` | yes | whole number, at least 1 |  |
-| `reasonCode` | no | one of `PATIENT_LEFT`, `REGISTERED_TWICE`, `SENT_TO_EMERGENCY`, `OTHER` | Required for REMOVE and refused with any other action. |
+| `reasonCode` | no | text, pattern `^[A-Z][A-Z0-9_]{2,39}$` | A standard code (PATIENT_LEFT, REGISTERED_TWICE, SENT_TO_EMERGENCY, OTHER) or the code of one the hospital added (setting m03.queue.ownRemoveReasons, V1621); any other is refused. Required for REMOVE and refused with any other action. |
 
 No other member is accepted.
 

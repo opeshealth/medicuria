@@ -27,7 +27,7 @@ import {WordIcon} from "../ui/WordIcon";
 import {intentIds,keptCommands,uuidV4} from "../../lib/uuid";
 import {useModuleOn} from "../../lib/app-shell/viewer-access";
 import {csrfHeader} from "../../lib/clinical-bff";
-import {serverMessage} from "../../lib/clinical/server-message";
+import {refusedWith,serverMessage} from "../../lib/clinical/server-message";
 import {DOCTOR_REPORT_TEXT,doseIsReported} from "./nurse-doctor-report";
 import {NurseSheetButton} from "./NursePrintSheet";
 import {medicationCall} from "../../lib/dose-administration/client";
@@ -312,7 +312,7 @@ export function NurseMedicationRound(){
    :await allergyCall("POST","record/"+cur.toLowerCase(),{body:{commandId,type:"allergy",verificationStatus:"unconfirmed",sourceType:alg.source,
      substance:alg.substance.code?{system:alg.substance.system,code:alg.substance.code,...(alg.substance.display?{display:alg.substance.display}:{})}:{text:alg.substance.text.trim()}}});
   setBusy(false);allergyIds.settle(intent,r.status);
-  if(!r.ok)return toast(t("denied")+errorText(lang as Lang,r.error));
+  if(!r.ok)return toast(refusedWith(t("denied"),r.error,errorText(lang as Lang,r.error)));
   if(curNow.current!==cur)return saved(t("allergySaved"));   // the answer belongs to the patient before
   setAlgLocal(alg.choice==="none"?{status:"none"}:{status:"present",summary:alg.substance.display||alg.substance.text.trim()});saved(t("allergySaved"));
  };
@@ -643,7 +643,7 @@ export function NurseMedicationRound(){
    const effect=effPick[doseId];if(!effect){toast(t("tEffect"));return;}
    const key=doseId+"|"+effect;const commandId=effCmds.current[key]??=uuidV4();
    const r=await nursingCall("POST","doses/"+doseId.toLowerCase()+"/effect-checks",{commandId,effect});
-   if(!r.ok){toast(t("denied")+errorText(lang as Lang,r.error));return;}
+   if(!r.ok){toast(refusedWith(t("denied"),r.error,errorText(lang as Lang,r.error)));return;}
    delete effCmds.current[key];setEffPick(p=>({...p,[doseId]:""}));saved(effect==="SIDE_EFFECT"?DOCTOR_REPORT_TEXT[lang==="fr"?"fr":"en"].doseTold:t("effSaved"));void loadEffects(doseId);
   };
   const record=(d:Dose)=>{
@@ -658,7 +658,7 @@ export function NurseMedicationRound(){
     [t("lateBecause"),r.lateReasonCode?labelOf(String(r.lateReasonCode)):null],[t("reason"),r.reasonCode?labelOf(String(r.reasonCode)):null],[t("details"),r.details],
     [t("escalation"),r.escalationRef],[t("review"),typeof r.reviewAt==="string"?showTime(r.reviewAt):null],[t("witness"),r.witnessId?staffName(r.witnessId):null],[t("thrownAway"),r.wastedAmount],[t("commentShort"),r.comment]];
    return <>
-    {facts([[t("result"),r.givenLate===true?t("givenLate"):out==="ADMINISTERED"?t("given"):t("notGiven")],[t("time"),typeof r.occurredAt==="string"?lastGiven(r.occurredAt):"—"],[t("by"),staffName(r.actorId)],
+    {facts([[t("result"),r.givenLate===true?t("givenLate"):out==="ADMINISTERED"?t("given"):t("notGiven")],[t(out==="ADMINISTERED"?"time":"timeNotGiven"),typeof r.occurredAt==="string"?lastGiven(r.occurredAt):"—"],[t("by"),staffName(r.actorId)],
      ...kept.filter(([,v])=>has(v)).map(([k,v])=>[k,String(v)] as [string,ReactNode])])}
     {missingWords(r,lang as Lang)&&<p className={css.note} role="note"><TriangleAlert aria-hidden="true"/> {missingWords(r,lang as Lang)}</p>}
     {h.corrections.map((c,i)=><div key={i} className={css.note}><small className={css.small}>{t("corrections")} · {typeof c.recordedAt==="string"?showTime(c.recordedAt,{part:"time"}):""} · {staffName(c.actorId)}</small>{t(("kind_"+String(c.kind)) as MedKey)??String(c.kind)} — {labelOf(String(c.reasonCode??""))}</div>)}

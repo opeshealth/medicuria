@@ -6,6 +6,7 @@ import {readFileSync} from "node:fs";
 import path from "node:path";
 import {createRequire} from "node:module";
 import {fileURLToPath} from "node:url";
+import * as testNames from "../apps/web/lib/consultation/lab-test-names.mjs";
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
 const app=createRequire(path.join(root,"apps/web/package.json")),ts=app("typescript");
 const read=file=>readFileSync(path.join(root,"apps/web",file),"utf8");
@@ -13,7 +14,7 @@ function load(file,mocks={}){
  const module={exports:{}},out=ts.transpileModule(read(file),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
  new Function("require","module","exports",out)(name=>mocks[name]??(name==="react"?app("react"):{}),module,module.exports);return module.exports;
 }
-const {noticeRecord,criticalFacts,criticalWords}=load("lib/app-shell/notice-record.ts",{"../dashboards/plain-code":{plainCode:v=>v==="POTASSIUM"?"Potassium":v}});
+const {noticeRecord,criticalFacts,criticalWords}=load("lib/app-shell/notice-record.ts",{"../dashboards/plain-code":{plainCode:v=>v==="POTASSIUM"?"Potassium":v},"../consultation/lab-test-names.mjs":testNames});
 const {ownWords,noticeKind}=load("lib/app-shell/notice-words.ts",{"../facility-profile":{},"../facility-format":{}});
 const N="cc95c8e0-f612-43f7-b747-7287683f8072",P="11111111-1111-4111-8111-111111111111";
 
@@ -28,6 +29,12 @@ test("a critical laboratory alert names the patient's number and the test, for a
  assert.deepEqual(Object.keys(facts),[N]);
  assert.equal(criticalWords(facts[N],"SPH-0000123","en"),"Patient SPH-0000123 · Potassium");assert.equal(criticalWords(facts[N],"","fr"),"Potassium");
  assert.deepEqual(criticalFacts({error:"forbidden"}),{});
+});
+test("a critical alert shows the name of the hospital's test list, not the code of the test",()=>{
+ const fact={patientId:P,test:"SYNTH-GLU"},names=testNames.testNameMap([{testCode:"SYNTH-GLU",display:"Blood glucose",status:"ACTIVE"}]);
+ assert.equal(criticalWords(fact,"SPH-0000204","en",names),"Patient SPH-0000204 · Blood glucose");
+ assert.equal(criticalWords(fact,"","en"),"SYNTH-GLU","a test that is not listed keeps its code");
+ const src=read("lib/app-shell/notice-record.ts");assert.ok(src.includes("/api/lab/proxy/config/TEST"));assert.match(src,/criticalWords\(fact,patientNumber\(fact\.patientId\),lang,names\)/);
 });
 test("the laboratory's alerts are read in French too, also those already stored",()=>{
  for(const title of ["Critical laboratory result, not yet validated","Critical laboratory result awaiting acknowledgement","Critical laboratory result escalated","Laboratory request returned to you","Laboratory sample rejected, a new sample is needed","Laboratory analyser fault: XN-1"]){

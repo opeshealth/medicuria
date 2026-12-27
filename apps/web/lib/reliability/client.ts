@@ -1,5 +1,6 @@
 import {readTogether} from "../same-moment-read.ts";
 import {clientIntents,requestIntent,uuidV4} from "../uuid.ts";
+import {answerCode} from "../answer-lost.ts";
 // Typed browser client for the M40 proxy. Never throws for expected failures: it classifies them so
 // every screen renders loading / empty / error / offline / unauthorized / forbidden states explicitly.
 export type FailureKind =
@@ -55,13 +56,13 @@ export async function call<T>(method: "GET" | "POST", path: string, opts?: {
   if (!(res instanceof Response)) json = res.json;
   else try { json = await res.json(); } catch { /* non-JSON error bodies are treated as unavailable */ }
   if (res.ok) return { ok: true, status: res.status, data: json as T };
-  const code = typeof json?.error === "string" ? json.error : "reliability_unavailable";
+  const code = answerCode("reliability", method, path, typeof json?.error === "string" ? json.error : "reliability_unavailable");
   const kind = code === "reliability_not_configured" ? "notconfigured" : classify(res.status);
   return { ok: false, kind, status: res.status, code, details: Array.isArray(json?.details) ? json.details.map(String) : [] };
  } catch (e) {
   if ((e as Error)?.name === "AbortError") return { ok: false, kind: "unavailable", status: 0, code: "aborted", details: [] };
   return { ok: false, kind: typeof navigator !== "undefined" && navigator.onLine === false ? "offline" : "unavailable",
-   status: 0, code: "reliability_unavailable", details: [] };
+   status: 0, code: answerCode("reliability", method, path, "reliability_unavailable"), details: [] };
  }
 }
 

@@ -13,7 +13,7 @@ import {DateInput} from "../../ui/DateInput";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {facilityInstant} from "../../../lib/facility-profile";
 import {documentName,jobName,noAnswer,noAnswerWords,notRecorded,oneByOne,prepareAccount,proposedJob,refusalText,withoutAccount,type HrPerson,type Lang,type OnboardingIdentity,type StaffAccount} from "../../../lib/identity-and-access/staff-accounts";
-import {jobTitle} from "../../../lib/service-names";
+import {departmentName,jobTitle} from "../../../lib/service-names";
 import {askHrLink,loadHrStaff,onboardingIdentity,type HrStaff} from "../../../lib/identity-and-access/staff-hr";
 import {JobRights} from "../StaffRequestDecision";
 import {pageHref} from "./nav";
@@ -69,7 +69,7 @@ export function StaffOnboardingPage({staffId}:{staffId?:string|null}){
  const people=free.filter(p=>picked.has(p.id)),allPicked=page.length>0&&page.every(p=>picked.has(p.id));
  const name=(p:HrPerson)=>p.givenName+" "+p.familyName;
  /* The file and the paper take everybody found, not only the part on the screen. */
- const table=()=>({columns:cols,rows:shown.map(p=>[name(p),p.staffId??p.staffNumber,department(p)?.name??p.departmentCode,jobTitle(p.positionTitle,lang)||"—",
+ const table=()=>({columns:cols,rows:shown.map(p=>[name(p),p.staffId??p.staffNumber,departmentName(department(p)?.name??p.departmentCode,lang),jobTitle(p.positionTitle,lang)||"—",
   jobsOf(p).map(j=>st.jobs.find(x=>x.code===j.code)).map(j=>j?jobName(j,lang):"—").join(", ")])});
  const save=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csvText(cols,table().rows)],{type:"text/csv;charset=utf-8"}));a.download="onboarding.csv";a.click();URL.revokeObjectURL(a.href);};
  const send=async()=>{
@@ -105,7 +105,7 @@ export function StaffOnboardingPage({staffId}:{staffId?:string|null}){
   {phase?<PhaseMessage phase={phase} lang={lang} onRetry={()=>{void st.retry();void load();}}/>:<>
    <div className="cx-card">
     <div className="cx-bar fil"><label className="cx-search"><Ico name="search"/><input type="search" value={q} maxLength={80} placeholder={t("Name, staff number or position","Nom, numéro ou fonction")} aria-label={t("Search staff without an account","Rechercher parmi le personnel sans compte")} onChange={e=>{setQ(e.target.value);setLimit(SHOWN);}}/></label>
-     <label className="fsel">{t("Department","Service")}<select value={dept} onChange={e=>{setDept(e.target.value);setLimit(SHOWN);}}><option value="">{t("All","Tous")}</option>{(hr.data?.org.departments??[]).map(d=><option key={d.id} value={d.code}>{d.name}</option>)}</select></label>
+     <label className="fsel">{t("Department","Service")}<select value={dept} onChange={e=>{setDept(e.target.value);setLimit(SHOWN);}}><option value="">{t("All","Tous")}</option>{(hr.data?.org.departments??[]).map(d=><option key={d.id} value={d.code}>{departmentName(d.name,lang)}</option>)}</select></label>
      <span className="cx-count">{t(`${shown.length} without an account`,`${shown.length} sans compte`)}</span></div>
     {page.length?<>
      <div className="cx-form"><label className="chk"><input type="checkbox" checked={allPicked} disabled={busy!==null} onChange={e=>toggle(page.map(p=>p.id),e.target.checked)}/> {t(`Select the ${page.length} people shown`,`Sélectionner les ${page.length} personnes affichées`)}</label></div>
@@ -114,7 +114,7 @@ export function StaffOnboardingPage({staffId}:{staffId?:string|null}){
       <tbody>{page.map(p=>{const js=jobsOf(p);return <tr key={p.id}>
        <td data-l={t("Select","Sélectionner")}><div><input type="checkbox" aria-label={t("Select ","Sélectionner ")+name(p)} checked={picked.has(p.id)} disabled={busy!==null} onChange={e=>toggle([p.id],e.target.checked)}/></div></td>
        <td data-l={cols[0]}><div><b>{name(p)}</b></div></td><td data-l={cols[1]}><div>{p.staffId??t("Given with the account","Donné avec le compte")}<small>{p.staffNumber}</small></div></td>
-       <td data-l={cols[2]}><div>{department(p)?.name??p.departmentCode}</div></td><td data-l={cols[3]}><div>{jobTitle(p.positionTitle,lang)||"—"}</div></td>
+       <td data-l={cols[2]}><div>{departmentName(department(p)?.name??p.departmentCode,lang)}</div></td><td data-l={cols[3]}><div>{jobTitle(p.positionTitle,lang)||"—"}</div></td>
        <td data-l={cols[4]}><div className="cx-form">{js.map((j,i)=>{const job=st.jobs.find(x=>x.code===j.code);const put=(x:Partial<Choice>)=>{setJobs(p,js.map((o,k)=>k===i?{...o,...x}:o));setError("");};return <div key={i}>
         <select aria-label={t("Job of ","Poste de ")+name(p)+(i?" "+(i+1):"")} value={j.code} disabled={busy!==null} onChange={e=>put({code:e.target.value,head:false})}><option value="">{t("Choose a job","Choisir un poste")}</option>
          {st.jobs.filter(x=>x.code===j.code||!js.some(o=>o.code===x.code)).map(x=><option key={x.code} value={x.code}>{jobName(x,lang)}</option>)}</select>

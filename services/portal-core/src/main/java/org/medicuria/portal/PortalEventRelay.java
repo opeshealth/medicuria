@@ -172,12 +172,19 @@ public class PortalEventRelay implements SmartLifecycle {
   },5,5,TimeUnit.SECONDS);
   running=true;
  }
+ /**
+  * Without these limits one connection that was being opened when the database stopped is waited for without end, and the pool never recovers. A value
+  * given in the address, or with the login, wins.
+  */
+ static void limits(com.zaxxer.hikari.HikariConfig h){
+  java.util.Map.of("loginTimeout","10","connectTimeout","10","socketTimeout","300","tcpKeepAlive","true").forEach(h.getDataSourceProperties()::putIfAbsent);
+ }
  private com.zaxxer.hikari.HikariDataSource pool;
  /** A small pool for the relay's own role, created on first use so an unreadable secret is retried on the next tick; same credentials and M39 options as placements.connect. */
  private synchronized javax.sql.DataSource pool(Config c)throws SQLException{
   if(pool!=null)return pool;
   com.zaxxer.hikari.HikariConfig h=new com.zaxxer.hikari.HikariConfig();
-  h.setJdbcUrl(c.jdbcUrl());h.setDataSourceProperties(placements.connect(c.user(),readSecret(c.passwordFile())));
+  h.setJdbcUrl(c.jdbcUrl());h.setDataSourceProperties(placements.connect(c.user(),readSecret(c.passwordFile())));limits(h);
   h.setUsername(c.user());h.setMaximumPoolSize(2);h.setMinimumIdle(0);h.setInitializationFailTimeout(-1);h.setPoolName(worker);
   pool=new com.zaxxer.hikari.HikariDataSource(h);return pool;
  }

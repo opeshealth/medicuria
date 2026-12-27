@@ -1,6 +1,7 @@
 // Typed browser client for the M19 proxy. Expected failures are classified, never thrown, so every screen can render
 // loading / empty / error / offline / forbidden / not-configured states explicitly.
 import {uuidV4} from "../uuid.ts";
+import {answerCode} from "../answer-lost.ts";
 import { IntentKeys, intentOf } from "./intent-key.ts";
 import type { SearchedList } from "./proxy-policy.ts";
 export type FailureKind = "unauthorized" | "forbidden" | "notfound" | "conflict" | "invalid" | "notconfigured" | "offline" | "unavailable";
@@ -51,11 +52,13 @@ export async function call<T>(method: "GET" | "POST", path: string, opts?: {
    method, headers, credentials: "same-origin", cache: "no-store", signal: opts?.signal,
    body: method === "POST" ? JSON.stringify(opts?.body ?? {}) : undefined
   });
-  const answer = await answerOf<T>(res);
+  const answer = lostAnswer(method, path, await answerOf<T>(res));
   if (answer.ok && intent && !opts?.key) intents.settle(intent);
   return answer;
- } catch (e) { return noAnswer(e); }
+ } catch (e) { return lostAnswer(method, path, noAnswer(e)); }
 }
+/** A save without an answer may be recorded: it gets its own code, so no page says that nothing was changed. */
+const lostAnswer = <T,>(method: string, path: string, r: Result<T>): Result<T> => r.ok || r.kind === "offline" ? r : { ...r, code: answerCode("billing", method, path, r.code) };
 /**
  * Looks for typed words in one of the money lists. The words can be a patient's name, so they go in the body and never in the address (the way
  * the patient search works). It is a read: nothing is written, so it needs no idempotency key.

@@ -22,7 +22,7 @@ const GET_ROUTES = [
  // payroll registers V520-V522
  "bank-layouts", `bank-layouts/${uuid}`, "payment-methods", `runs/${uuid}/payment-methods`, "pay-grades", `pay-grades/${uuid}`,
  // V736 own staff card token; V737 a person's grade and step
- "me/card", `staff/${uuid}/grade-assignments`, "me/workspace", "domain-steps", "payments", `staff/${uuid}/onboarding`,
+ "me/card", `staff/${uuid}/card`, `staff/${uuid}/grade-assignments`, "me/workspace", "domain-steps", "payments", `staff/${uuid}/onboarding`,
  // V761 allowance types, overtime rates, declarations; payroll report figures
  "allowance-types", `allowance-types/${uuid}`, "overtime-rates", `overtime-rates/${uuid}`, "declarations", `declarations/${uuid}`, "payroll-reports/summary", `runs/${uuid}/declaration-return`, `runs/${uuid}/journal`,
  // V1461 a person's own requests (attendance correction, pay query) through the self-requests service

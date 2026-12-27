@@ -216,7 +216,7 @@ test("the laboratory's buttons are complete and follow the rights the service as
  // The daily control plan: offered only when the service says so, and it sends the version that was read.
  assert.match(eq,/plan\?\.canChangePlan===true&&analyzers\.length/);assert.match(eq,/post\("qc-plan",\{analyzerCode:form\.code,controlLevel:form\.level,daily:form\.daily==="yes",expectedVersion:Number\(line\?\.version\?\?0\)/);
  // The plan is read again when the form opens and after a save that failed; a line a colleague changed is shown before it is replaced.
- assert.match(eq,/planAgain\(\);setPlanning\(true\)/);assert.match(eq,/setErr\(lt\.notSaved\);onFailed\(\);/);assert.match(eq,/onFailed=\{planAgain\}/);assert.match(eq,/\[get,runs,planSaved,planAsked\]/);
+ assert.match(eq,/planAgain\(\);setPlanning\(true\)/);assert.match(eq,/setErr\(notSavedText\(\)\);onFailed\(\);/);assert.match(eq,/onFailed=\{planAgain\}/);assert.match(eq,/\[get,runs,planSaved,planAsked\]/);
  assert.match(eq,/before\.key===key&&before\.version!==version\)\{setForm\(formOf\(form\.code,form\.level\)\);setErr\(w\.changed\);\}/);
  const java=n=>read("services/clinical-core/src/main/java/org/medicuria/laboratory/"+n+".java");
  assert.match(java("LabQcPlanService"),/k\.guard\(a, "lab:config_propose"\)/);
