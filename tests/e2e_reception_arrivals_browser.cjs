@@ -557,10 +557,10 @@ async function adminPage(browser, persona) {
   try { await signIn(page, persona); } catch (e) { await ctx.close().catch(() => {}); throw e; }
   return { ctx, page };
 }
-// M19 facility setting (FacilitySettings.change: {value, expectedVersion, reason, commandId}; m19:config, held by persona "cashier",
-// deploy/synthetic/init/secrets.sh:275,363). A two-person M19 would answer a proposal: reported as Blocked, never approved here.
+// M19 facility setting (FacilitySettings.change: {value, expectedVersion, reason, commandId}; m19:config, held by persona "billingconfigmaker"; a cashier is refused unless the hospital allows it,
+// deploy/synthetic/init/personas.catalog). A two-person M19 would answer a proposal: reported as Blocked, never approved here.
 async function withM19Setting(browser, key, value) {
-  const persona = process.env.E2E_M19_CONFIG_PERSONA || "cashier";
+  const persona = process.env.E2E_M19_CONFIG_PERSONA || "billingconfigmaker";
   const { ctx, page } = await adminPage(browser, persona);
   const read = async () => {
     const r = await bff(page, "GET", BILL + "settings");
